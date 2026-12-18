@@ -92,10 +92,6 @@ class RegisterID
             "t7"
         when "csr0"
             "pcBase"
-        when "csr1"
-            "numberTag"
-        when "csr2"
-            "notCellMask"
         when "csr3"
             "metadataTable"
         when "cfr"
@@ -151,17 +147,18 @@ class Immediate
         raise "Immediate cannot be used as an LValue"
     end
     def clValue(type=:intptr)
-        # There is a case of a very large unsigned number (0x8000000000000000)
-        # which we wish to encode.  Unfortunately, the C/C++ compiler
-        # complains if we express that number as a positive decimal integer.
-        # Hence, for positive values, we just convert the number into hex form
-        # to keep the compiler happy.
-        #
-        # However, for negative values, the to_s(16) hex conversion method does
-        # not strip the "-" sign resulting in a meaningless "0x-..." valueStr.
-        # To workaround this, we simply don't encode negative numbers as hex.
-
-        valueStr = (value < 0) ? "#{value}" : "0x#{value.to_s(16)}"
+        # Positive values are formatted in hex so large unsigned constants like
+        # 0x8000000000000000 do not trigger signed decimal overflow warnings.
+        # Ruby's to_s(16) emits "-0x..." for negatives, so negative values stay
+        # decimal except INT64_MIN (-(1 << 63)), whose bare decimal magnitude
+        # exceeds LLONG_MAX in C++.
+        if value == -(1 << 63)
+            valueStr = "0x8000000000000000ULL"
+        elsif value < 0
+            valueStr = "#{value}"
+        else
+            valueStr = "0x#{value.to_s(16)}"
+        end
 
         case type
         when :int8;    "int8_t(#{valueStr})"
@@ -676,6 +673,12 @@ class Instruction
 
         when "noti"
             cloopEmitUnaryOperation(operands, :int32, "~")
+        when "notq"
+            if operands.size == 1
+                $asm.putc "#{operands[0].clLValue(:uint64)} = ~#{operands[0].clValue(:uint64)};"
+            else
+                $asm.putc "#{operands[1].clLValue(:uint64)} = ~#{operands[0].clValue(:uint64)};"
+            end
 
         when "loadi"
             $asm.putc "#{operands[1].clLValue(:uint32)} = #{operands[0].uint32MemRef};"

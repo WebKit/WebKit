@@ -52,7 +52,6 @@ public:
     unsigned numPassedArgs { UINT_MAX };
     unsigned numParameters { UINT_MAX }; // On our machine frame.
     RegisterMap<ValueRecovery> registers;
-    GPRReg numberTagRegister { InvalidGPRReg };
 
     void setupCalleeSaveRegisters(const RegisterAtOffsetList*);
     ValueRecovery callee;

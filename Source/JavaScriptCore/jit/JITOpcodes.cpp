@@ -763,15 +763,9 @@ void JIT::compileOpStrictEq(const JSInstruction* currentInstruction)
     comparePointers.append(branch8(Above, Address(regT1, JSCell::typeInfoTypeOffset()), TrustedImm32(LastValueCompareCellType)));
     addSlowCase(jump());
 
-    // Jump slow if either is a double. First test if it's an integer, which is fine, and then test
-    // if it's a double.
+    // Jump slow if either is a double; regT2 holds regT0 | regT1.
     includesNonCell.link(this);
-    Jump leftOK = branchIfInt32(regT0);
-    addSlowCase(branchIfNumber(regT0));
-    leftOK.link(this);
-    Jump rightOK = branchIfInt32(regT1);
-    addSlowCase(branchIfNumber(regT1));
-    rightOK.link(this);
+    addSlowCase(branchIfDouble(regT2));
     comparePointers.link(this);
     if constexpr (std::is_same_v<Op, OpStricteq>)
         compare64(Equal, regT1, regT0, regT0);
@@ -911,16 +905,11 @@ void JIT::compileOpStrictEqJump(const JSInstruction* currentInstruction)
     }
     addSlowCase(jump());
 
-    // Jump slow if either is a double. First test if it's an integer, which is fine, and then test
-    // if it's a double. We must filter doubles before doing the bitwise identity check below,
+    // Jump slow if either is a double; regT2 holds regT0 | regT1.
+    // We must filter doubles before doing the bitwise identity check below,
     // since NaN === NaN must be false even when both sides have identical encoded bits.
     includesNonCell.link(this);
-    Jump leftOK = branchIfInt32(regT0);
-    addSlowCase(branchIfNumber(regT0));
-    leftOK.link(this);
-    Jump rightOK = branchIfInt32(regT1);
-    addSlowCase(branchIfNumber(regT1));
-    rightOK.link(this);
+    addSlowCase(branchIfDouble(regT2));
 
     // No doubles. At least one operand is a non-cell, so identical encoded bits imply strict equality.
     if constexpr (std::same_as<Op, OpJstricteq>)

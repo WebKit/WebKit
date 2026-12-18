@@ -54,8 +54,8 @@
 # x22 => csr5
 # x23 => csr6 (metadataTable)
 # x24 => csr7 (PB)
-# x25 => csr8 (numberTag)
-# x26 => csr9 (notCellMask)
+# x25 => csr8
+# x26 => csr9
 # x27 => csr10
 # x28 => scratch register
 # x29 => scratch register
@@ -764,7 +764,9 @@ def riscv64LowerOperation(list)
     end
 
     def emitComplementOperation(newList, node, operation, size)
-        riscv64ValidateOperands(node.operands, [RegisterID])
+        riscv64ValidateOperands(node.operands, [RegisterID], [RegisterID, RegisterID])
+        src = node.operands[0]
+        dst = node.operands.size == 2 ? node.operands[1] : node.operands[0]
 
         case operation
         when :neg
@@ -775,8 +777,8 @@ def riscv64LowerOperation(list)
             raise "Invalid operation #{operation}"
         end
 
-        newList << Instruction.new(node.codeOrigin, "rv_#{complementOpcode}", [node.operands[0], node.operands[0]])
-        riscv64LowerEmitMask(newList, node, size, node.operands[0], node.operands[0])
+        newList << Instruction.new(node.codeOrigin, "rv_#{complementOpcode}", [src, dst])
+        riscv64LowerEmitMask(newList, node, size, dst, dst)
     end
 
     def emitBitExtensionOperation(newList, node, extension, fromSize, toSize)

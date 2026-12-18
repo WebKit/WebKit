@@ -347,6 +347,148 @@ void testCheckLessThan()
     CHECK_EQ(invoke<int>(*code, -1), 42);
 }
 
+static Vector<int64_t> signBitOrUnsignedRightShiftOperands()
+{
+    static constexpr std::array<uint64_t, 12> edgeCases {
+        0x8000000000000001ULL, 0x80000000ffffffffULL, 0x8000000100000000ULL, 0x8001000000000000ULL,
+        0x8001000200000000ULL, 0x8001ffffffffffffULL, 0x8002000000000000ULL, 0x7ffe000000000000ULL,
+        0xfffe000000000000ULL, 0x0001000000000000ULL, 0x0001ffffffffffffULL, 0xfffffffffffffffeULL,
+    };
+    Vector<int64_t> result;
+    for (auto& operand : int64Operands())
+        result.append(operand.value);
+    for (uint64_t bits : edgeCases)
+        result.append(static_cast<int64_t>(bits));
+    return result;
+}
+
+static int64_t signBitOrUnsignedRightShift(int64_t value, int32_t amount)
+{
+    return static_cast<int64_t>((static_cast<uint64_t>(value) >> amount) | (1ULL << 63));
+}
+
+static bool evaluateSignBitOrUnsignedRightShiftCompare(B3::Opcode opcode, int64_t left, int64_t biased)
+{
+    switch (opcode) {
+    case LessThan:
+        return left < biased;
+    case GreaterEqual:
+        return left >= biased;
+    case GreaterThan:
+        return biased > left;
+    case LessEqual:
+        return biased <= left;
+    default:
+        RELEASE_ASSERT_NOT_REACHED();
+        return false;
+    }
+}
+
+static Value* appendSignBitOrUnsignedRightShiftCompare(Procedure& proc, BasicBlock* block, B3::Opcode opcode, Value* left, Value* right, int32_t amount)
+{
+    Value* biased = block->appendNew<Value>(proc, BitOr, Origin(),
+        block->appendNew<Value>(proc, ZShr, Origin(), right, block->appendNew<Const32Value>(proc, Origin(), amount)),
+        block->appendNew<Const64Value>(proc, Origin(), std::numeric_limits<int64_t>::min()));
+    if (opcode == GreaterThan || opcode == LessEqual)
+        return block->appendNew<Value>(proc, opcode, Origin(), biased, left);
+    return block->appendNew<Value>(proc, opcode, Origin(), left, biased);
+}
+
+void testBranch64SignBitOrUnsignedRightShift(int32_t amount)
+{
+    auto operands = signBitOrUnsignedRightShiftOperands();
+    for (B3::Opcode opcode : { LessThan, GreaterEqual, GreaterThan, LessEqual }) {
+        for (bool sameOperand : { true, false }) {
+            Procedure proc;
+            BasicBlock* root = proc.addBlock();
+            BasicBlock* thenCase = proc.addBlock();
+            BasicBlock* elseCase = proc.addBlock();
+            auto arguments = cCallArgumentValues<int64_t, int64_t>(proc, root);
+            Value* left = arguments[0];
+            Value* right = sameOperand ? arguments[0] : arguments[1];
+
+            root->setSuccessors(FrequentedBlock(thenCase), FrequentedBlock(elseCase));
+            root->appendNew<Value>(proc, Branch, Origin(), appendSignBitOrUnsignedRightShiftCompare(proc, root, opcode, left, right, amount));
+            thenCase->appendNew<Value>(proc, Return, Origin(), thenCase->appendNew<Const32Value>(proc, Origin(), 1));
+            elseCase->appendNew<Value>(proc, Return, Origin(), elseCase->appendNew<Const32Value>(proc, Origin(), 0));
+
+            auto code = compileProc(proc);
+            if (isARM64() && proc.optLevel() >= 1)
+                checkUsesInstruction(*code, "b.v");
+
+            for (int64_t leftValue : operands) {
+                for (int64_t rightValue : operands) {
+                    int64_t actualRight = sameOperand ? leftValue : rightValue;
+                    bool expected = evaluateSignBitOrUnsignedRightShiftCompare(opcode, leftValue, signBitOrUnsignedRightShift(actualRight, amount));
+                    CHECK_EQ(invoke<int>(*code, leftValue, rightValue), expected ? 1 : 0);
+                }
+            }
+        }
+    }
+}
+
+void testCheck64SignBitOrUnsignedRightShift(int32_t amount)
+{
+    auto operands = signBitOrUnsignedRightShiftOperands();
+    for (B3::Opcode opcode : { LessThan, GreaterEqual }) {
+        Procedure proc;
+        if (proc.optLevel() < 1)
+            return;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<int64_t, int64_t>(proc, root);
+        CheckValue* check = root->appendNew<CheckValue>(proc, Check, Origin(),
+            appendSignBitOrUnsignedRightShiftCompare(proc, root, opcode, arguments[0], arguments[1], amount));
+        check->setGenerator(
+            [&](CCallHelpers& jit, const StackmapGenerationParams& params) {
+                AllowMacroScratchRegisterUsage allowScratch(jit);
+                CHECK(!params.size());
+                jit.move(CCallHelpers::TrustedImm32(42), GPRInfo::returnValueGPR);
+                jit.emitFunctionEpilogue();
+                jit.ret();
+            });
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Const32Value>(proc, Origin(), 0));
+
+        auto code = compileProc(proc);
+        if (isARM64())
+            checkUsesInstruction(*code, "b.v");
+
+        for (int64_t leftValue : operands) {
+            for (int64_t rightValue : operands) {
+                bool expected = evaluateSignBitOrUnsignedRightShiftCompare(opcode, leftValue, signBitOrUnsignedRightShift(rightValue, amount));
+                CHECK_EQ(invoke<int>(*code, leftValue, rightValue), expected ? 42 : 0);
+            }
+        }
+    }
+}
+
+void testBranch64SignBitOrUnsignedRightShiftSharedOperand()
+{
+    constexpr int32_t amount = 15;
+    auto operands = signBitOrUnsignedRightShiftOperands();
+    Procedure proc;
+    BasicBlock* root = proc.addBlock();
+    BasicBlock* thenCase = proc.addBlock();
+    BasicBlock* elseCase = proc.addBlock();
+    auto arguments = cCallArgumentValues<int64_t, int64_t>(proc, root);
+    Value* compare = appendSignBitOrUnsignedRightShiftCompare(proc, root, LessThan, arguments[0], arguments[1], amount);
+    Value* biased = compare->child(1);
+
+    root->setSuccessors(FrequentedBlock(thenCase), FrequentedBlock(elseCase));
+    root->appendNew<Value>(proc, Branch, Origin(), compare);
+    thenCase->appendNew<Value>(proc, Return, Origin(), biased);
+    elseCase->appendNew<Value>(proc, Return, Origin(),
+        elseCase->appendNew<Value>(proc, Add, Origin(), biased, elseCase->appendNew<Const64Value>(proc, Origin(), 1)));
+
+    auto code = compileProc(proc);
+    for (int64_t leftValue : operands) {
+        for (int64_t rightValue : operands) {
+            int64_t biasedValue = signBitOrUnsignedRightShift(rightValue, amount);
+            int64_t expected = leftValue < biasedValue ? biasedValue : static_cast<int64_t>(static_cast<uint64_t>(biasedValue) + 1);
+            CHECK_EQ(invoke<int64_t>(*code, leftValue, rightValue), expected);
+        }
+    }
+}
+
 void testCheckMegaCombo()
 {
     Procedure proc;

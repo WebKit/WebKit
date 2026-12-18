@@ -55,7 +55,7 @@ require "risc"
 # x17  =>                  (scratch)
 # x25  =>             csr6 (metadataTable)
 # x26  =>             csr7 (PB)
-# x27  =>             csr8 (numberTag)
+# x27  =>             csr8
 # x28  =>             csr9
 # x29  => cfr
 #  sp  => sp
@@ -1228,7 +1228,17 @@ class Instruction
         when "negq"
             $asm.puts "sub #{operands[0].arm64Operand(:quad)}, xzr, #{operands[0].arm64Operand(:quad)}"
         when "notq"
-            $asm.puts "mvn #{operands[0].arm64Operand(:quad)}, #{operands[0].arm64Operand(:quad)}"
+            if operands.size == 1
+                $asm.puts "mvn #{operands[0].arm64Operand(:quad)}, #{operands[0].arm64Operand(:quad)}"
+            else
+                $asm.puts "mvn #{operands[1].arm64Operand(:quad)}, #{operands[0].arm64Operand(:quad)}"
+            end
+        when "bcmpqlsro"
+            $asm.puts "cmp #{operands[0].arm64Operand(:quad)}, #{operands[1].arm64Operand(:quad)}, lsr \##{operands[2].value}"
+            $asm.puts "b.vs #{operands[3].asmLabel}"
+        when "bcmpqlsrno"
+            $asm.puts "cmp #{operands[0].arm64Operand(:quad)}, #{operands[1].arm64Operand(:quad)}, lsr \##{operands[2].value}"
+            $asm.puts "b.vc #{operands[3].asmLabel}"
         when "loadi"
             emitARM64Access("ldr", "ldur", operands[1], operands[0], :word)
         when "loadis"

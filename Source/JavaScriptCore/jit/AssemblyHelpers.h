@@ -46,7 +46,6 @@
 #include <JavaScriptCore/RegisterSet.h>
 #include <JavaScriptCore/ScratchRegisterAllocator.h>
 #include <JavaScriptCore/StackAlignment.h>
-#include <JavaScriptCore/TagRegistersMode.h>
 #include <JavaScriptCore/TypeofType.h>
 #include <JavaScriptCore/VM.h>
 #include <wtf/TZoneMalloc.h>
@@ -199,33 +198,23 @@ public:
     JumpList hasMegamorphicProperty(VM&, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl*, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR);
     JumpList loadCacheableIdentifierImpl(GPRReg propertyGPR, GPRReg destGPR, bool propertyIsString, bool propertyIsSymbol, bool canBeRope = true);
 
-    void moveValue(JSValue value, GPRReg valueGPR, TagRegistersMode mode = DoNotHaveTagRegisters)
+    void moveValue(JSValue value, GPRReg valueGPR)
     {
-        if (mode == HaveTagRegisters && tryMoveValueFromNumberTag(value, valueGPR))
-            return;
         move(Imm64(JSValue::encode(value)), valueGPR);
     }
 
-    void moveTrustedValue(JSValue value, GPRReg valueGPR, TagRegistersMode mode = DoNotHaveTagRegisters)
-    {
-        if (mode == HaveTagRegisters && tryMoveValueFromNumberTag(value, valueGPR))
-            return;
-        move(TrustedImm64(JSValue::encode(value)), valueGPR);
-    }
-
-    bool tryMoveValueFromNumberTag(JSValue value, GPRReg valueGPR)
+    void moveTrustedValue(JSValue value, GPRReg valueGPR)
     {
 #if CPU(ARM64)
-        // A small boxed int32 takes two instructions to build but is one add from the number tag.
-        if (value.isInt32() && value.asInt32() > 0 && isUInt12(value.asInt32())) {
-            add64(TrustedImm32(value.asInt32()), GPRInfo::numberTagRegister, valueGPR);
-            return true;
+        // A small negative boxed int32 (0x80000000ffffxxxx) takes 3 instructions via movz/movk,
+        // but only 2 via a zero-extending movn w + logical-immediate orr with Int32Tag.
+        if (value.isInt32() && value.asInt32() < 0 && (~static_cast<uint32_t>(value.asInt32()) <= 0xffff)) {
+            move(TrustedImm32(value.asInt32()), valueGPR);
+            or64(TrustedImm64(JSValue::Int32Tag), valueGPR);
+            return;
         }
-#else
-        UNUSED_PARAM(value);
-        UNUSED_PARAM(valueGPR);
 #endif
-        return false;
+        move(TrustedImm64(JSValue::encode(value)), valueGPR);
     }
 
     void storeValue(JSValue value, Address address)
@@ -258,32 +247,11 @@ public:
 
     void emitSaveCalleeSavesFor(const RegisterAtOffsetList* calleeSaves);
     
-    enum RestoreTagRegisterMode { UseExistingTagRegisterContents, CopyBaselineCalleeSavedRegistersFromBaseFrame };
+    enum CalleeSaveSource { UseExistingRegisterContents, CopyBaselineCalleeSavedRegistersFromBaseFrame };
 
-    void emitSaveOrCopyLLIntBaselineCalleeSavesFor(CodeBlock*, VirtualRegister offsetVirtualRegister, RestoreTagRegisterMode, GPRReg temp1, GPRReg temp2, GPRReg temp3);
+    void emitSaveOrCopyLLIntBaselineCalleeSavesFor(CodeBlock*, VirtualRegister offsetVirtualRegister, CalleeSaveSource, GPRReg temp1, GPRReg temp2, GPRReg temp3);
 
     void emitRestoreCalleeSavesFor(const RegisterAtOffsetList* calleeSaves);
-
-    void emitSaveThenMaterializeTagRegisters()
-    {
-#if CPU(ARM64) || CPU(RISCV64)
-        pushPair(GPRInfo::numberTagRegister, GPRInfo::notCellMaskRegister);
-#else
-        push(GPRInfo::numberTagRegister);
-        push(GPRInfo::notCellMaskRegister);
-#endif
-        emitMaterializeTagCheckRegisters();
-    }
-
-    void emitRestoreSavedTagRegisters()
-    {
-#if CPU(ARM64) || CPU(RISCV64)
-        popPair(GPRInfo::numberTagRegister, GPRInfo::notCellMaskRegister);
-#else
-        pop(GPRInfo::notCellMaskRegister);
-        pop(GPRInfo::numberTagRegister);
-#endif
-    }
 
     // If you use this, be aware that vmGPR will get trashed.
     void copyCalleeSavesToVMEntryFrameCalleeSavesBuffer(GPRReg vmGPR)
@@ -321,14 +289,6 @@ public:
     void restoreCalleeSavesFromVMEntryFrameCalleeSavesBufferImpl(GPRReg entryFrame, const RegisterSet& skipList);
 
     void copyLLIntBaselineCalleeSavesFromFrameOrRegisterToEntryFrameCalleeSavesBuffer(EntryFrame*&, const RegisterSet& usedRegisters = RegisterSet::stubUnavailableRegisters());
-
-    void emitMaterializeTagCheckRegisters()
-    {
-        move(MacroAssembler::TrustedImm64(JSValue::NumberTag), GPRInfo::numberTagRegister);
-#if !CPU(ARM64)
-        or64(MacroAssembler::TrustedImm32(static_cast<int32_t>(JSValue::NotCellMask - JSValue::NumberTag)), GPRInfo::numberTagRegister, GPRInfo::notCellMaskRegister);
-#endif
-    }
 
 #if CPU(X86_64)
     void emitFunctionPrologue()
@@ -516,95 +476,218 @@ public:
         return branch64(Equal, valueGPR, TrustedImm64(JSValue::encode(value)));
     }
 
-    template<typename T>
-    Jump branchIfNotCell(T maybeCell, TagRegistersMode mode = HaveTagRegisters)
+#if CPU(X86_64)
+    Jump branchTestRotatedTag(ResultCondition cond, GPRReg valueAndScratch, int32_t rotatedMask)
     {
-#if CPU(ARM64)
-        UNUSED_PARAM(mode);
-#else
-        if (mode == HaveTagRegisters)
-            return branchTest64(NonZero, maybeCell, GPRInfo::notCellMaskRegister);
+        rotateLeft64(TrustedImm32(JSValue::TagRotationAmount), valueAndScratch);
+        return branchTest32(cond, valueAndScratch, TrustedImm32(rotatedMask));
+    }
 #endif
+
+    template<typename T>
+    Jump branchIfNotCell(T maybeCell)
+    {
+#if CPU(X86_64)
+        if constexpr (std::is_same_v<T, GPRReg>)
+            move(maybeCell, scratchRegister());
+        else
+            load64(maybeCell, scratchRegister());
+        return branchTestRotatedTag(NonZero, scratchRegister(), JSValue::RotatedNotCellMask);
+#else
         return branchTest64(NonZero, maybeCell, TrustedImm64(JSValue::NotCellMask));
+#endif
     }
 
     template<typename T>
-    Jump branchIfCell(T maybeCell, TagRegistersMode mode = HaveTagRegisters)
+    Jump branchIfCell(T maybeCell)
     {
-#if CPU(ARM64)
-        UNUSED_PARAM(mode);
+#if CPU(X86_64)
+        if constexpr (std::is_same_v<T, GPRReg>)
+            move(maybeCell, scratchRegister());
+        else
+            load64(maybeCell, scratchRegister());
+        return branchTestRotatedTag(Zero, scratchRegister(), JSValue::RotatedNotCellMask);
 #else
-        if (mode == HaveTagRegisters)
-            return branchTest64(Zero, maybeCell, GPRInfo::notCellMaskRegister);
-#endif
         return branchTest64(Zero, maybeCell, TrustedImm64(JSValue::NotCellMask));
+#endif
     }
-    
+
     Jump branchIfOther(GPRReg valueGPR, GPRReg tempGPR)
     {
         and64(TrustedImm32(~JSValue::UndefinedTag), valueGPR, tempGPR);
         return branch64(Equal, tempGPR, TrustedImm64(JSValue::ValueNull));
     }
-    
+
     Jump branchIfNotOther(GPRReg valueGPR, GPRReg tempGPR)
     {
         and64(TrustedImm32(~JSValue::UndefinedTag), valueGPR, tempGPR);
         return branch64(NotEqual, tempGPR, TrustedImm64(JSValue::ValueNull));
     }
-    
-    Jump branchIfInt32(GPRReg gpr, TagRegistersMode mode = HaveTagRegisters)
-    {
-        if (mode == HaveTagRegisters)
-            return branch64(AboveOrEqual, gpr, GPRInfo::numberTagRegister);
-        return branch64(AboveOrEqual, gpr, TrustedImm64(JSValue::NumberTag));
-    }
 
-    Jump branchIfNotInt32(GPRReg gpr, TagRegistersMode mode = HaveTagRegisters)
-    {
-        if (mode == HaveTagRegisters)
-            return branch64(Below, gpr, GPRInfo::numberTagRegister);
-        return branch64(Below, gpr, TrustedImm64(JSValue::NumberTag));
-    }
-
-    Jump branchIfNumber(GPRReg gpr, TagRegistersMode mode = HaveTagRegisters)
+    // On ARM64, a boxed Int32 is the only encoding signed-below INT64_MIN + (bits >>> 15), which is a single
+    // compare with a shifted operand.
+    Jump branchIfInt32(GPRReg gpr)
     {
 #if CPU(ARM64)
-        UNUSED_PARAM(mode);
+        return branch64SignBitOrUnsignedRightShift(LessThan, gpr, gpr, TrustedImm32(15));
 #else
-        if (mode == HaveTagRegisters)
-            return branchTest64(NonZero, gpr, GPRInfo::numberTagRegister);
+        return branch64(LessThan, gpr, TrustedImm64(JSValue::Int32UpperBound));
 #endif
-        return branchTest64(NonZero, gpr, TrustedImm64(JSValue::NumberTag));
     }
 
-    Jump branchIfNotNumber(GPRReg gpr, TagRegistersMode mode = HaveTagRegisters)
+    Jump branchIfNotInt32(GPRReg gpr)
     {
 #if CPU(ARM64)
-        UNUSED_PARAM(mode);
+        return branch64SignBitOrUnsignedRightShift(GreaterThanOrEqual, gpr, gpr, TrustedImm32(15));
 #else
-        if (mode == HaveTagRegisters)
-            return branchTest64(Zero, gpr, GPRInfo::numberTagRegister);
+        return branch64(GreaterThanOrEqual, gpr, TrustedImm64(JSValue::Int32UpperBound));
 #endif
-        return branchTest64(Zero, gpr, TrustedImm64(JSValue::NumberTag));
     }
 
-    Jump branchIfNotDoubleKnownNotInt32(GPRReg valueGPR, TagRegistersMode mode = HaveTagRegisters)
+    Jump branchIfNotInt32(Address address)
     {
 #if CPU(ARM64)
-        UNUSED_PARAM(mode);
+        load64(address, getCachedDataTempRegisterIDAndInvalidate());
+        return branch64SignBitOrUnsignedRightShift(GreaterThanOrEqual, dataTempRegister, dataTempRegister, TrustedImm32(15));
 #else
-        if (mode == HaveTagRegisters)
-            return branchTest64(Zero, valueGPR, GPRInfo::numberTagRegister);
+        return branch64(GreaterThanOrEqual, address, TrustedImm64(JSValue::Int32UpperBound));
 #endif
-        return branchTest64(Zero, valueGPR, TrustedImm64(JSValue::NumberTag));
+    }
+
+    Jump branchIfDouble(GPRReg gpr)
+    {
+#if CPU(X86_64)
+        move(gpr, scratchRegister());
+        return branchTestRotatedTag(NonZero, scratchRegister(), JSValue::RotatedDoubleMask);
+#else
+        return branchTest64(NonZero, gpr, TrustedImm64(JSValue::DoubleMask));
+#endif
+    }
+
+    Jump branchIfNotDouble(GPRReg gpr)
+    {
+#if CPU(X86_64)
+        move(gpr, scratchRegister());
+        return branchTestRotatedTag(Zero, scratchRegister(), JSValue::RotatedDoubleMask);
+#else
+        return branchTest64(Zero, gpr, TrustedImm64(JSValue::DoubleMask));
+#endif
+    }
+
+    Jump branchIfInt32KnownNumber(GPRReg gpr)
+    {
+        return branchIfNotDouble(gpr);
+    }
+
+    Jump branchIfCanonicalInt32(GPRReg gpr)
+    {
+#if CPU(ARM64)
+        GPRReg scratch = getCachedDataTempRegisterIDAndInvalidate();
+        urshift64(gpr, TrustedImm32(32), scratch);
+        xor32(TrustedImm32(static_cast<int32_t>(0x80000000u)), scratch);
+        return branchTest32(Zero, scratch);
+#elif CPU(X86_64)
+        GPRReg scratch = scratchRegister();
+        move(gpr, scratch);
+        urshift64(TrustedImm32(32), scratch);
+        return branch32(Equal, scratch, TrustedImm32(static_cast<int32_t>(0x80000000u)));
+#else
+        urshift64(gpr, TrustedImm32(32), scratchRegister());
+        return branch32(Equal, scratchRegister(), TrustedImm32(static_cast<int32_t>(0x80000000u)));
+#endif
+    }
+
+    Jump branchIfInt32KnownNotDouble(GPRReg gpr)
+    {
+#if CPU(ARM64)
+        return branchTest64(NonZero, gpr, TrustedImm64(JSValue::Int32Tag));
+#else
+        return branchTest64(Signed, gpr);
+#endif
+    }
+
+    Jump branchIfNotInt32KnownNotDouble(GPRReg gpr)
+    {
+#if CPU(ARM64)
+        return branchTest64(Zero, gpr, TrustedImm64(JSValue::Int32Tag));
+#else
+        return branchTest64(PositiveOrZero, gpr);
+#endif
+    }
+
+    Jump branchIfEitherDouble(GPRReg op1, GPRReg op2, GPRReg scratch)
+    {
+        or64(op1, op2, scratch);
+#if CPU(X86_64)
+        return branchTestRotatedTag(NonZero, scratch, JSValue::RotatedDoubleMask);
+#else
+        return branchTest64(NonZero, scratch, TrustedImm64(JSValue::DoubleMask));
+#endif
+    }
+
+    JumpList branchIfNotBothInt32(GPRReg op1, GPRReg op2, GPRReg scratch1 = InvalidGPRReg, GPRReg scratch2 = InvalidGPRReg)
+    {
+        JumpList notBoth;
+#if CPU(X86_64)
+        UNUSED_PARAM(scratch2);
+        GPRReg upperBoundGPR = scratch1 != InvalidGPRReg ? scratch1 : scratchRegister();
+        ASSERT(noOverlap(op1, upperBoundGPR) && noOverlap(op2, upperBoundGPR));
+        move(TrustedImm64(JSValue::Int32UpperBound), upperBoundGPR);
+        notBoth.append(branch64(GreaterThanOrEqual, op1, upperBoundGPR));
+        notBoth.append(branch64(GreaterThanOrEqual, op2, upperBoundGPR));
+#else
+#if CPU(ARM64)
+        if (scratch1 != InvalidGPRReg && scratch2 != InvalidGPRReg) {
+            ASSERT(noOverlap(op1, scratch1, scratch2) && noOverlap(op2, scratch1, scratch2));
+            and64(op1, op2, scratch1);
+            or64(op1, op2, scratch2);
+            notBoth.append(branch64SignBitOrUnsignedRightShift(GreaterThanOrEqual, scratch2, scratch1, TrustedImm32(15)));
+            return notBoth;
+        }
+        if (scratch1 != InvalidGPRReg) {
+            ASSERT(noOverlap(op1, scratch1) && noOverlap(op2, scratch1));
+            notBoth.append(branchTest64OrCCMNCarry(op1, op2, scratch1, TrustedImm64(JSValue::DoubleMask), false));
+            return notBoth;
+        }
+#else
+        UNUSED_PARAM(scratch1);
+        UNUSED_PARAM(scratch2);
+#endif
+        notBoth.append(branchIfNotInt32(op1));
+        notBoth.append(branchIfNotInt32(op2));
+#endif
+        return notBoth;
+    }
+
+    Jump branchIfNumber(GPRReg gpr)
+    {
+#if CPU(X86_64)
+        return branchUrshift64(NonZero, gpr, TrustedImm32(JSValue::NumberTagShift), scratchRegister());
+#else
+        return branchTest64(NonZero, gpr, TrustedImm64(JSValue::NumberMask));
+#endif
+    }
+
+    Jump branchIfNotNumber(GPRReg gpr)
+    {
+#if CPU(X86_64)
+        return branchUrshift64(Zero, gpr, TrustedImm32(JSValue::NumberTagShift), scratchRegister());
+#else
+        return branchTest64(Zero, gpr, TrustedImm64(JSValue::NumberMask));
+#endif
+    }
+
+    Jump branchIfNotDoubleKnownNotInt32(GPRReg valueGPR)
+    {
+        return branchIfNotNumber(valueGPR);
     }
 
     void testIsNumber(GPRReg gpr, GPRReg dest)
     {
-#if CPU(ARM64)
-        test64(NonZero, gpr, TrustedImm64(JSValue::NumberTag), dest);
+#if CPU(X86_64)
+        testUrshift64(NonZero, gpr, TrustedImm32(JSValue::NumberTagShift), dest);
 #else
-        test64(NonZero, gpr, GPRInfo::numberTagRegister, dest);
+        test64(NonZero, gpr, TrustedImm64(JSValue::NumberMask), dest);
 #endif
     }
 
@@ -1034,14 +1117,13 @@ public:
 
     // These methods JIT generate dynamic, debug-only checks - akin to ASSERTs.
 #if ASSERT_ENABLED
-    void jitAssertIsInt32(GPRReg);
-    void jitAssertIsJSInt32(GPRReg);
-    void jitAssertIsJSNumber(GPRReg);
-    void jitAssertIsJSDouble(GPRReg);
-    void jitAssertIsCell(GPRReg);
+    JS_EXPORT_PRIVATE void jitAssertIsInt32(GPRReg);
+    JS_EXPORT_PRIVATE void jitAssertIsJSInt32(GPRReg);
+    JS_EXPORT_PRIVATE void jitAssertIsJSNumber(GPRReg);
+    JS_EXPORT_PRIVATE void jitAssertIsJSDouble(GPRReg);
+    JS_EXPORT_PRIVATE void jitAssertIsCell(GPRReg);
     void jitAssertHasValidCallFrame();
     void jitAssertIsNull(GPRReg);
-    void jitAssertTagsInPlace();
     void jitAssertArgumentCountSane();
     inline void jitAssertNoException(VM& vm) { jitReleaseAssertNoException(vm); }
     void jitAssertCodeBlockOnCallFrameWithType(GPRReg scratchGPR, JITType);
@@ -1056,7 +1138,6 @@ public:
     void jitAssertIsCell(GPRReg) { }
     void jitAssertHasValidCallFrame() { }
     void jitAssertIsNull(GPRReg) { }
-    void jitAssertTagsInPlace() { }
     void jitAssertArgumentCountSane() { }
     void jitAssertNoException(VM&) { }
     void jitAssertCodeBlockOnCallFrameWithType(GPRReg, JITType) { }
@@ -1078,50 +1159,33 @@ public:
     void emitDoubleModByPowerOfTwoIgnoringSignOfZero(FPRReg dividendFPR, double divisor, FPRReg resultFPR, FPRReg scratchFPR);
 
     // These methods convert between doubles, and doubles boxed and JSValues.
-    GPRReg boxDouble(FPRReg fpr, GPRReg gpr, TagRegistersMode mode = HaveTagRegisters)
+    GPRReg boxDouble(FPRReg fpr, GPRReg gpr)
     {
         moveDoubleTo64(fpr, gpr);
-        if (mode == DoNotHaveTagRegisters)
-            sub64(TrustedImm64(JSValue::NumberTag), gpr);
-        else {
-            sub64(GPRInfo::numberTagRegister, gpr);
-            jitAssertIsJSDouble(gpr);
-        }
+        not64(gpr);
+        jitAssertIsJSDouble(gpr);
         return gpr;
     }
-    FPRReg unboxDoubleWithoutAssertions(GPRReg gpr, GPRReg resultGPR, FPRReg fpr, TagRegistersMode mode = HaveTagRegisters)
+    FPRReg unboxDoubleWithoutAssertions(GPRReg gpr, GPRReg resultGPR, FPRReg fpr)
     {
-        if (mode == DoNotHaveTagRegisters) {
-            move(TrustedImm64(JSValue::NumberTag), resultGPR);
-            add64(gpr, resultGPR);
-        } else
-            add64(GPRInfo::numberTagRegister, gpr, resultGPR);
+        not64(gpr, resultGPR);
         move64ToDouble(resultGPR, fpr);
         return fpr;
     }
-    FPRReg unboxDouble(GPRReg gpr, GPRReg resultGPR, FPRReg fpr, TagRegistersMode mode = HaveTagRegisters)
+    FPRReg unboxDouble(GPRReg gpr, GPRReg resultGPR, FPRReg fpr)
     {
         jitAssertIsJSDouble(gpr);
-        return unboxDoubleWithoutAssertions(gpr, resultGPR, fpr, mode);
+        return unboxDoubleWithoutAssertions(gpr, resultGPR, fpr);
     }
     void unboxDouble(GPRReg gpr, FPRReg fpr)
     {
         unboxDouble(gpr, gpr, fpr);
     }
 
-    // Unboxing yields bits below NumberTag << 1 for every boxed double, NaNs included because a boxed
-    // NaN is never impure, and bits at or above it for every other JSValue.
     Jump unboxDoubleOrBranchIfNotDouble(GPRReg gpr, GPRReg scratchGPR, FPRReg fpr)
     {
-        constexpr uint64_t firstNonDoubleBits = static_cast<uint64_t>(JSValue::NumberTag) << 1;
-        static_assert(isImpureNaN(std::bit_cast<double>(firstNonDoubleBits)));
-        static_assert(!isImpureNaN(std::bit_cast<double>(firstNonDoubleBits - 1)));
-        add64(GPRInfo::numberTagRegister, gpr, scratchGPR);
-#if CPU(ARM64)
-        Jump notDouble = branch64LeftShift(AboveOrEqual, scratchGPR, GPRInfo::numberTagRegister, TrustedImm32(1));
-#else
-        Jump notDouble = branch64(AboveOrEqual, scratchGPR, TrustedImm64(static_cast<int64_t>(firstNonDoubleBits)));
-#endif
+        Jump notDouble = branchIfNotDouble(gpr);
+        not64(gpr, scratchGPR);
         move64ToDouble(scratchGPR, fpr);
         return notDouble;
     }
@@ -1221,17 +1285,14 @@ public:
         move(TrustedImm32(JSValue::ValueFalse + value), boxedGPR);
     }
 
-    void boxInt32(GPRReg intGPR, GPRReg boxedGPR, TagRegistersMode mode = HaveTagRegisters)
+    void boxInt32(GPRReg intGPR, GPRReg boxedGPR)
     {
-#if CPU(ARM64)
-        UNUSED_PARAM(mode);
+#if CPU(X86_64)
+        move(intGPR, boxedGPR);
+        setBit64(TrustedImm32(63), boxedGPR);
 #else
-        if (mode == HaveTagRegisters) {
-            or64(GPRInfo::numberTagRegister, intGPR, boxedGPR);
-            return;
-        }
+        or64(TrustedImm64(JSValue::Int32Tag), intGPR, boxedGPR);
 #endif
-        or64(TrustedImm64(JSValue::NumberTag), intGPR, boxedGPR);
     }
 
     void boxNativeCallee(GPRReg calleeGPR, GPRReg boxedGPR)

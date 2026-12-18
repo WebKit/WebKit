@@ -3185,11 +3185,73 @@ private:
         append(Air::BranchOnFlags, Arg::relCond(branchCondition));
         return true;
     }
+
+    // Matches the signed comparison of left against BitOr(ZShr(right, amount), INT64_MIN) on Int64. That operand
+    // is INT64_MIN + (right >>> amount), so ARM64 decides LessThan and GreaterThanOrEqual with
+    // cmp left, right, lsr #amount and a branch on the overflow flag.
+    Inst tryCreateBranch64SignBitOrUnsignedRightShift(Value* value, bool inverted)
+    {
+        MacroAssembler::RelationalCondition condition;
+        Value* left;
+        Value* biased;
+        switch (value->opcode()) {
+        case LessThan:
+            condition = MacroAssembler::LessThan;
+            left = value->child(0);
+            biased = value->child(1);
+            break;
+        case GreaterEqual:
+            condition = MacroAssembler::GreaterThanOrEqual;
+            left = value->child(0);
+            biased = value->child(1);
+            break;
+        case GreaterThan:
+            condition = MacroAssembler::LessThan;
+            left = value->child(1);
+            biased = value->child(0);
+            break;
+        case LessEqual:
+            condition = MacroAssembler::GreaterThanOrEqual;
+            left = value->child(1);
+            biased = value->child(0);
+            break;
+        default:
+            return Inst();
+        }
+
+        if (left->type() != Int64 || biased->opcode() != BitOr || !biased->child(1)->isInt64(std::numeric_limits<int64_t>::min()))
+            return Inst();
+        Value* shift = biased->child(0);
+        if (shift->opcode() != ZShr || !shift->child(1)->hasInt32())
+            return Inst();
+        int32_t amount = shift->child(1)->asInt32();
+        if (amount < 1 || amount > 63)
+            return Inst();
+        Arg amountImm = imm(shift->child(1));
+        if (!amountImm || !isValidForm(Air::Branch64SignBitOrUnsignedRightShift, Arg::RelCond, Arg::Tmp, Arg::Tmp, Arg::Imm))
+            return Inst();
+        Value* right = shift->child(0);
+        if (m_locked.contains(left) || m_locked.contains(right))
+            return Inst();
+
+        // A shared intermediate still gets computed for its other users, so nothing it reads may be locked.
+        for (Value* internal : { value, biased, shift }) {
+            if (internal == m_value || !canBeInternal(internal))
+                break;
+            commitInternal(internal);
+        }
+
+        return Inst(Air::Branch64SignBitOrUnsignedRightShift, m_value, Arg::relCond(condition).inverted(inverted), tmp(left), tmp(right), amountImm);
+    }
 #endif // CPU(ARM64)
 
     Inst createBranch(Value* value, bool inverted = false)
     {
         using namespace Air;
+#if CPU(ARM64)
+        if (Inst result = tryCreateBranch64SignBitOrUnsignedRightShift(value, inverted))
+            return result;
+#endif
         return createGenericCompare(
             value,
             [this] (
@@ -4740,6 +4802,23 @@ private:
 
             if (tryAppendOrWithShift(left, right) || tryAppendOrWithShift(right, left))
                 return;
+
+            if constexpr (isX86_64()) {
+                auto tryAppendSetBit64 = [&](Value* value, Value* mask) -> bool {
+                    if (m_value->type() != Int64 || !mask->hasInt64())
+                        return false;
+                    uint64_t bits = static_cast<uint64_t>(mask->asInt64());
+                    if (!hasOneBitSet(bits) || isRepresentableAs<int32_t>(mask->asInt64()))
+                        return false;
+                    unsigned bit = WTF::ctz(bits);
+                    Tmp result = tmp(m_value);
+                    append(Move, tmp(value), result);
+                    append(SetBit64, Arg::imm(bit), result);
+                    return true;
+                };
+                if (tryAppendSetBit64(left, right) || tryAppendSetBit64(right, left))
+                    return;
+            }
 
             appendBinOp<Or32, Or64, OrDouble, OrFloat, Commutative>(left, right);
             return;

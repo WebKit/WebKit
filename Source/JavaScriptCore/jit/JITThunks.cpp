@@ -181,12 +181,6 @@ CodePtr<JITThunkPtrTag> JITThunks::ctiNativeTailCall(VM& vm)
     return ctiStub(vm, CommonJITThunkID::NativeTailCall).code();
 }
 
-CodePtr<JITThunkPtrTag> JITThunks::ctiNativeTailCallWithoutSavedTags(VM& vm)
-{
-    ASSERT(Options::useJIT());
-    return ctiStub(vm, CommonJITThunkID::NativeTailCallWithoutSavedTags).code();
-}
-
 CodePtr<JITThunkPtrTag> JITThunks::ctiInternalFunctionCall(VM& vm)
 {
     ASSERT(Options::useJIT());

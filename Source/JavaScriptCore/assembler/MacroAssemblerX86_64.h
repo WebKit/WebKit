@@ -2461,6 +2461,42 @@ public:
         return jumpAfterFloatingPointCompare(cond, left, right);
     }
 
+    Jump branchDoubleUnordered(FPRegisterID left, FPRegisterID right)
+    {
+        if (supportsAVX())
+            m_assembler.vucomisd_rr(right, left);
+        else
+            m_assembler.ucomisd_rr(right, left);
+        return Jump(m_assembler.jp());
+    }
+
+    void notDouble(FPRegisterID src, FPRegisterID dest)
+    {
+        if (src != dest) {
+            if (supportsAVX()) {
+                m_assembler.vpcmpeqd_rrr(dest, dest, dest);
+                m_assembler.vpxor_rrr(src, dest, dest);
+            } else {
+                m_assembler.pcmpeqd_rr(dest, dest);
+                m_assembler.pxor_rr(src, dest);
+            }
+            return;
+        }
+        ASSERT(dest != fpTempRegister);
+        if (supportsAVX()) {
+            m_assembler.vpcmpeqd_rrr(fpTempRegister, fpTempRegister, fpTempRegister);
+            m_assembler.vpxor_rrr(src, fpTempRegister, dest);
+        } else {
+            m_assembler.pcmpeqd_rr(fpTempRegister, fpTempRegister);
+            m_assembler.pxor_rr(fpTempRegister, dest);
+        }
+    }
+
+    void notDouble(FPRegisterID srcDest)
+    {
+        notDouble(srcDest, srcDest);
+    }
+
     Jump branchFloat(DoubleCondition cond, FPRegisterID left, FPRegisterID right)
     {
         if (cond & DoubleConditionBitInvert) {
@@ -6042,6 +6078,17 @@ public:
         m_assembler.notq_r(srcDest);
     }
 
+    void not64(RegisterID src, RegisterID dest)
+    {
+        move(src, dest);
+        m_assembler.notq_r(dest);
+    }
+
+    void setBit64(TrustedImm32 bit, RegisterID dest)
+    {
+        m_assembler.btsq_ir(bit.m_value, dest);
+    }
+
     void not64(Address dest)
     {
         m_assembler.notq_m(dest.offset, dest.base);
@@ -6890,6 +6937,22 @@ public:
     void test64(ResultCondition cond, RegisterID reg, RegisterID mask, RegisterID dest)
     {
         m_assembler.testq_rr(reg, mask);
+        set32(x86Condition(cond), dest);
+    }
+
+    Jump branchUrshift64(ResultCondition cond, RegisterID src, TrustedImm32 shiftAmount, RegisterID dest)
+    {
+        ASSERT(shiftAmount.m_value > 0 && shiftAmount.m_value < 64);
+        move(src, dest);
+        m_assembler.shrq_i8r(shiftAmount.m_value, dest);
+        return Jump(m_assembler.jCC(x86Condition(cond)));
+    }
+
+    void testUrshift64(ResultCondition cond, RegisterID src, TrustedImm32 shiftAmount, RegisterID dest)
+    {
+        ASSERT(shiftAmount.m_value > 0 && shiftAmount.m_value < 64);
+        move(src, scratchRegister());
+        m_assembler.shrq_i8r(shiftAmount.m_value, scratchRegister());
         set32(x86Condition(cond), dest);
     }
 

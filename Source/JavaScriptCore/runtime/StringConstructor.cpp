@@ -89,13 +89,14 @@ static ALWAYS_INLINE CharCodesKind classifyCharCodes(std::span<const JSValue> ch
     if (!charCodes.front().isInt32())
         return CharCodesKind::NotAllInt32;
 
-    EncodedJSValue commonBits = -1;
-    EncodedJSValue mergedBits = 0;
+    uint64_t commonBits = UINT64_MAX;
+    uint64_t mergedBits = 0;
     for (JSValue charCode : charCodes) {
-        commonBits &= JSValue::encode(charCode);
-        mergedBits |= JSValue::encode(charCode);
+        uint64_t bits = static_cast<uint64_t>(JSValue::encode(charCode));
+        commonBits &= bits;
+        mergedBits |= bits;
     }
-    if (!JSValue::decode(commonBits).isInt32())
+    if (!(commonBits & JSValue::Int32Tag) || (mergedBits & JSValue::DoubleMask))
         return CharCodesKind::NotAllInt32;
     return isLatin1(static_cast<char16_t>(mergedBits)) ? CharCodesKind::AllInt32With8BitChar : CharCodesKind::AllInt32With16BitChar;
 }

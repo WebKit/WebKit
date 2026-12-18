@@ -3743,25 +3743,50 @@ void testNegDouble(double a)
 
 void testImpureNaN()
 {
-    if (isARM64()) {
-        {
-            Procedure proc;
-            BasicBlock* root = proc.addBlock();
-            auto arguments = cCallArgumentValues<double>(proc, root);
-            root->clearSuccessors();
-            root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, Neg, Origin(), arguments[0]));
-            double res = compileAndRun<double>(proc, ImpureNaN);
-            CHECK(!isImpureNaN(res));
+    // DFG's typeOfDoubleNegation() and typeOfDoubleAbs() rely on Neg and Abs keeping a NaN pure or impure.
+    static constexpr uint64_t signBit = 1ULL << 63;
+    static constexpr uint64_t nanBitPatterns[] = {
+        PNaNAsBits,
+        0x7ff0000000000001ULL,
+        0x7ff6000000000001ULL,
+        0x7ffdffffffffffffULL,
+        0x7ffe000000000000ULL,
+        0x7fffffffffffffffULL,
+        ImpureNaNAsBits,
+    };
+    auto checkKeepsPurity = [&](B3::Opcode opcode) {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, opcode, Origin(), arguments[0]));
+        auto code = compileProc(proc);
+        for (uint64_t bits : nanBitPatterns) {
+            for (uint64_t inputBits : { bits & ~signBit, bits | signBit }) {
+                double input = std::bit_cast<double>(inputBits);
+                uint64_t resultBits = std::bit_cast<uint64_t>(invoke<double>(*code, input));
+                CHECK_EQ(resultBits & ~signBit, inputBits & ~signBit);
+                CHECK_EQ(isImpureNaN(std::bit_cast<double>(resultBits)), isImpureNaN(input));
+            }
         }
-        {
-            Procedure proc;
-            BasicBlock* root = proc.addBlock();
-            auto arguments = cCallArgumentValues<double>(proc, root);
-            root->clearSuccessors();
-            root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, Abs, Origin(), arguments[0]));
-            double res = compileAndRun<double>(proc, ImpureNaN);
-            CHECK(!isImpureNaN(res));
-        }
+    };
+    checkKeepsPurity(Neg);
+    checkKeepsPurity(Abs);
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, PurifyNaN, Origin(), root->appendNew<Value>(proc, Neg, Origin(), arguments[0])));
+        CHECK(!isImpureNaN(compileAndRun<double>(proc, ImpureNaN)));
+    }
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, PurifyNaN, Origin(), root->appendNew<Value>(proc, Abs, Origin(), arguments[0])));
+        CHECK(!isImpureNaN(compileAndRun<double>(proc, ImpureNaN)));
     }
 }
 

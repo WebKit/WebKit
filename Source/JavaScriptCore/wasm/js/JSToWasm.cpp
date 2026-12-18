@@ -52,7 +52,7 @@ static void marshallJSResult(CCallHelpers& jit, const RTT& signature, const Call
             break;
         case TypeKind::I32:
             jit.zeroExtend32ToWord(src.gpr(), dst);
-            jit.boxInt32(dst, dst, DoNotHaveTagRegisters);
+            jit.boxInt32(dst, dst);
             break;
         case TypeKind::F32:
             jit.convertFloatToDouble(src.fpr(), src.fpr());
@@ -60,7 +60,7 @@ static void marshallJSResult(CCallHelpers& jit, const RTT& signature, const Call
         case TypeKind::F64: {
             jit.moveTrustedValue(jsNumber(PNaN), dst);
             auto isNaN = jit.branchIfNaN(src.fpr());
-            jit.boxDouble(src.fpr(), dst, DoNotHaveTagRegisters);
+            jit.boxDouble(src.fpr(), dst);
             isNaN.link(&jit);
             break;
         }
@@ -427,16 +427,10 @@ NODELETE static size_t trampolineReservedStackSize()
     return (Options::softReservedZoneSize() - Options::reservedZoneSize()) / 2;
 }
 
-static RegisterAtOffsetList usedCalleeSaveRegisters(const Wasm::RTT& signature)
+static RegisterAtOffsetList usedCalleeSaveRegisters(const Wasm::RTT&)
 {
     // Pessimistically save callee saves in BoundsChecking mode since the IPInt always bounds checks
     RegisterSet calleeSaves = RegisterSet::wasmPinnedRegisters();
-    // FIXME: Is it really worth considering functions that have void() signature? Are those actually common?
-    if (signature.argumentCount() || !signature.returnsVoid()) {
-        RegisterSet tagCalleeSaves = RegisterSet::vmCalleeSaveRegisters();
-        tagCalleeSaves.filter(RegisterSet::runtimeTagRegisters());
-        calleeSaves.merge(tagCalleeSaves);
-    }
     return RegisterAtOffsetList { calleeSaves, RegisterAtOffsetList::OffsetBaseType::FramePointerBased };
 }
 
@@ -512,7 +506,6 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
 
     // Loop backwards so we can use the first FP/GP argument as a scratch.
     FPRReg scratchFPR = Wasm::wasmCallingConvention().fprArgs[0];
-    GPRReg argumentScratchGPR = Wasm::wasmCallingConvention().gprArgs[0];
     CCallHelpers::Address calleeFrame = CCallHelpers::Address(MacroAssembler::stackPointerRegister, 0);
     for (unsigned i = argumentCount(); i--;) {
         CCallHelpers::Address jsParam(GPRInfo::callFrameRegister, jsCallInfo.params[i].location.offsetFromFP());
@@ -523,7 +516,7 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
         switch (type.kind()) {
         case Wasm::TypeKind::I32: {
             jit.loadValue(jsParam, scratchGPR);
-            slowPath.append(jit.branchIfNotInt32(scratchGPR, DoNotHaveTagRegisters));
+            slowPath.append(jit.branchIfNotInt32(scratchGPR));
             if (isStack) {
                 CCallHelpers::Address addr { calleeFrame.withOffset(wasmCallInfo.params[i].location.offsetFromSP()) };
                 jit.store32(scratchGPR, addr.withOffset(LowWordOffset));
@@ -534,20 +527,13 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
         }
         case Wasm::TypeKind::I64: {
             jit.loadValue(jsParam, scratchGPR);
-            slowPath.append(jit.branchIfNotCell(scratchGPR, DoNotHaveTagRegisters));
+            slowPath.append(jit.branchIfNotCell(scratchGPR));
             slowPath.append(jit.branchIfNotHeapBigInt(scratchGPR));
             if (isStack) {
                 jit.toBigInt64(scratchGPR, stackLimitGPR);
                 jit.store64(stackLimitGPR, calleeFrame.withOffset(wasmCallInfo.params[i].location.offsetFromSP()));
-            } else {
-                static_assert(isX86() || noOverlap(GPRInfo::wasmBaseMemoryPointer, GPRInfo::numberTagRegister, GPRInfo::notCellMaskRegister));
-                GPRReg scratch = isX86() ? argumentScratchGPR : GPRInfo::wasmBaseMemoryPointer;
-                if (wasmCallInfo.params[i].location.gpr() == scratch) {
-                    scratch = GPRInfo::numberTagRegister;
-                    // FIXME: In theory this only needs to restore the numberTagRegister not both but this is rare.
-                }
+            } else
                 jit.toBigInt64(scratchGPR, wasmCallInfo.params[i].location.gpr());
-            }
             break;
         }
         case Wasm::TypeKind::Ref:
@@ -560,7 +546,7 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
                 auto isNull = jit.branchIfNull(scratchGPR);
                 if (!type.isNullable())
                     slowPath.append(isNull);
-                slowPath.append(jit.branchIfNotCell(scratchGPR, DoNotHaveTagRegisters));
+                slowPath.append(jit.branchIfNotCell(scratchGPR));
 
                 jit.emitLoadStructure(scratchGPR, scratchGPR);
                 jit.loadPtr(CCallHelpers::Address(scratchGPR, Structure::classInfoOffset()), scratchGPR);
@@ -586,7 +572,7 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
                 auto isNull = jit.branchIfNull(scratchGPR);
                 if (!type.isNullable())
                     slowPath.append(isNull);
-                slowPath.append(jit.branchIfNotInt32(scratchGPR, DoNotHaveTagRegisters));
+                slowPath.append(jit.branchIfNotInt32(scratchGPR));
                 slowPath.append(jit.branch32(CCallHelpers::GreaterThan, scratchGPR, CCallHelpers::TrustedImm32(Wasm::maxI31ref)));
                 slowPath.append(jit.branch32(CCallHelpers::LessThan, scratchGPR, CCallHelpers::TrustedImm32(Wasm::minI31ref)));
                 if (type.isNullable())
@@ -614,9 +600,9 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
                 scratchFPR = wasmCallInfo.params[i].location.fpr();
 
             jit.loadValue(jsParam, scratchGPR);
-            slowPath.append(jit.branchIfNotNumber(scratchGPR, DoNotHaveTagRegisters));
-            auto isInt32 = jit.branchIfInt32(scratchGPR, DoNotHaveTagRegisters);
-            jit.unboxDouble(scratchGPR, stackLimitGPR, scratchFPR, DoNotHaveTagRegisters);
+            slowPath.append(jit.branchIfNotNumber(scratchGPR));
+            auto isInt32 = jit.branchIfInt32(scratchGPR);
+            jit.unboxDouble(scratchGPR, stackLimitGPR, scratchFPR);
             if (argumentType(i).isF32())
                 jit.convertDoubleToFloat(scratchFPR, scratchFPR);
             auto done = jit.jump();
@@ -665,13 +651,10 @@ CodePtr<JSEntryPtrTag> RTT::jsToWasmICEntrypoint() const
 
     // Read results before restoring SP. Results are at the bottom of the arg/result
     // area (at callee's SP + headerSize), so we must read them before restoring SP.
-    // FIXME: This assumes we don't have tag registers but we could just rematerialize them here since we already saved them.
     marshallJSResult(jit, *this, wasmCallInfo, savedResultRegisters, exceptionChecks, resultAreaSizeAligned);
 
     // Restore stack pointer after call.
     jit.addPtr(MacroAssembler::TrustedImm32(-static_cast<int32_t>(totalFrameSize)), MacroAssembler::framePointerRegister, MacroAssembler::stackPointerRegister);
-
-    ASSERT(!RegisterSet::runtimeTagRegisters().contains(GPRInfo::nonPreservedNonReturnGPR, IgnoreVectors));
 
     jit.emitRestore(registersToSpill, GPRInfo::callFrameRegister);
     jit.emitFunctionEpilogue();
