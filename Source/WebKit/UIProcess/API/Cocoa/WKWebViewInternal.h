@@ -240,6 +240,12 @@ std::optional<WebCore::JSHandleIdentifier> jsHandleIdentifierInFrame(const WebFr
 enum class SimilarToOriginalTextTag : uint8_t { Value };
 using TextValidationMapValue = Variant<String, SimilarToOriginalTextTag>;
 
+struct TextValidationThresholds {
+    double minimumSimilarityToRecognizedText { 0 };
+    double minimumRecognizedWordRatio { 0 };
+    bool operator==(const TextValidationThresholds&) const = default;
+};
+
 #if PLATFORM(IOS_FAMILY)
 struct LiveResizeParameters {
     CGFloat viewWidth;
@@ -599,6 +605,7 @@ struct LiveResizeSnapshotState {
 
 #if ENABLE(TEXT_EXTRACTION_FILTER)
     HashMap<unsigned /* string hash */, TextValidationMapValue> _textValidationCache;
+    std::optional<TextValidationThresholds> _textValidationCacheThresholds;
     std::optional<HashSet<String>> _textExtractionRecognizedWords;
     NSUInteger _textExtractionTextRecognitionCount;
 #endif
@@ -823,7 +830,7 @@ struct LiveResizeSnapshotState {
 - (void)_performInteraction:(WebCore::TextExtraction::Interaction)interaction inFrame:(RefPtr<WebKit::WebFrameProxy>)targetFrame actionType:(_WKTextExtractionAction)actionType staleNodeResolution:(const WebKit::StaleNodeResolutionState&)staleNodeResolution completionHandler:(void(^)(_WKTextExtractionInteractionResult *))completionHandler;
 
 #if ENABLE(TEXT_EXTRACTION_FILTER)
-- (void)_validateText:(const String&)text inFrame:(std::optional<WebCore::FrameIdentifier>&&)frameIdentifier inNode:(std::optional<WebCore::NodeIdentifier>&&)nodeIdentifier completionHandler:(CompletionHandler<void(const String&)>&&)completionHandler;
+- (void)_validateText:(const String&)text inFrame:(std::optional<WebCore::FrameIdentifier>&&)frameIdentifier inNode:(std::optional<WebCore::NodeIdentifier>&&)nodeIdentifier thresholds:(TextValidationThresholds)thresholds completionHandler:(CompletionHandler<void(const String&)>&&)completionHandler;
 #endif
 
 - (void)_requestTextExtraction:(nullable _WKTextExtractionConfiguration *)configuration completionHandler:(NS_SWIFT_UI_ACTOR void (^)(WKTextExtractionItem * _Nullable))completionHandler;
