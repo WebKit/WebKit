@@ -154,6 +154,10 @@ https://www.google.com/
 https://www.google.com/search
     NeedsAnchorToBeMouseFocusableQuirk
         elementSelector: [data-expc], [data-expc] *
+    NeedsComputedStyleOverrideQuirk
+        styleOverride: [height: stretch]
+        elementSelector: .pla-unit
+        computedStyle: [height: -webkit-fill-available]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
@@ -166,6 +170,10 @@ https://www.google.com/search/howsearchworks
 https://www.google.co.jp/search
     NeedsAnchorToBeMouseFocusableQuirk
         elementSelector: [data-expc], [data-expc] *
+    NeedsComputedStyleOverrideQuirk
+        styleOverride: [height: stretch]
+        elementSelector: .pla-unit
+        computedStyle: [height: -webkit-fill-available]
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://www.google.com/maps

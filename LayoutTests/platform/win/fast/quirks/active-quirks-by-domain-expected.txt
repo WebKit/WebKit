@@ -144,6 +144,10 @@ https://www.google.com/
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://www.google.com/search
+    NeedsComputedStyleOverrideQuirk
+        styleOverride: [height: stretch]
+        elementSelector: .pla-unit
+        computedStyle: [height: -webkit-fill-available]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -158,6 +162,10 @@ https://www.google.com/search/howsearchworks
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
         documentSelector: body > div.docs-homescreen-freeze-el-full:first-child
 https://www.google.co.jp/search
+    NeedsComputedStyleOverrideQuirk
+        styleOverride: [height: stretch]
+        elementSelector: .pla-unit
+        computedStyle: [height: -webkit-fill-available]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
         secondaryURL: [*://myaccount.google.com/*?*startPath=profile-picture*]
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk

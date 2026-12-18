@@ -607,6 +607,19 @@
             "behaviors": [{ "id": "NeedsAnchorToBeMouseFocusableQuirk", "elementSelector": "[data-expc], [data-expc] *" }]
         },
         {
+            "matches": ["*://*.google.*/search", "*://*.google.*/search?*"],
+            "behaviors": [
+                {
+                    "id": "NeedsComputedStyleOverrideQuirk",
+                    "bugs": ["https://webkit.org/b/336571", "rdar://194703649"],
+                    "comment": "The Featured products carousel cards inserted on scroll resolve -webkit-fill-available against the viewport inside a flex item and turn every card viewport tall. stretch is what other engines resolve -webkit-fill-available to.",
+                    "elementSelector": ".pla-unit",
+                    "computedStyle": { "height": "-webkit-fill-available" },
+                    "styleOverride": { "height": "stretch" }
+                }
+            ]
+        },
+        {
             "matches": ["*://*.google.*/maps", "*://*.google.*/maps?*", "*://*.google.*/maps/*"],
             "behaviors": [
                 {

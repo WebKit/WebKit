@@ -154,6 +154,10 @@ https://www.google.com/
 https://www.google.com/search
     NeedsAnchorToBeMouseFocusableQuirk
         elementSelector: [data-expc], [data-expc] *
+    NeedsComputedStyleOverrideQuirk
+        styleOverride: [height: stretch]
+        elementSelector: .pla-unit
+        computedStyle: [height: -webkit-fill-available]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -170,6 +174,10 @@ https://www.google.com/search/howsearchworks
 https://www.google.co.jp/search
     NeedsAnchorToBeMouseFocusableQuirk
         elementSelector: [data-expc], [data-expc] *
+    NeedsComputedStyleOverrideQuirk
+        styleOverride: [height: stretch]
+        elementSelector: .pla-unit
+        computedStyle: [height: -webkit-fill-available]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
         secondaryURL: [*://myaccount.google.com/*?*startPath=profile-picture*]
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
