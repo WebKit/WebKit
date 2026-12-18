@@ -2784,8 +2784,6 @@ webkit.org/b/335185 http/tests/site-isolation/inspector/network/cross-origin-ifr
 webkit.org/b/332430 media/video-buffering-policy-data-flow-suspension.html [ Skip ]
 
 # Site Isolation enabled by default (webkit.org/b/335051)
-webkit.org/b/335546 imported/w3c/web-platform-tests/html/browsers/origin/inheritance/about-blank-popup-navigated-by-non-opener.window.html?cross-site&1-4 [ Skip ]
-webkit.org/b/335546 imported/w3c/web-platform-tests/html/browsers/origin/inheritance/about-blank-popup-navigated-by-non-opener.window.html?cross-site&5-last [ Skip ]
 webkit.org/b/335547 [ Debug ] imported/w3c/web-platform-tests/FileAPI/url/sandboxed-iframe.html [ Pass Failure ]
 webkit.org/b/335549 inspector/runtime/execution-context-in-frame-with-failed-load.html [ Failure ]
 webkit.org/b/335549 inspector/runtime/executionContextDestroyed-isolated-world.html [ Failure ]

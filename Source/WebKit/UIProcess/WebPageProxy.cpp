@@ -1621,6 +1621,7 @@ bool WebPageProxy::suspendCurrentPageIfPossible(API::Navigation& navigation, con
     // The page stays in its current process until swapToProvisionalPage().
     Ref placeholderBrowsingContextGroup = protect(m_browsingContextGroup)->createWithSameWebsiteDataStore(m_browsingContextGroup->crossOriginMode(), m_browsingContextGroup->lockdownMode(), m_browsingContextGroup->enhancedSecurity());
     Ref suspendedMainFrame = mainFrame.releaseNonNull();
+    removeCachedChildFramesInUnsuspendedRemotePages(suspendedMainFrame, protect(legacyMainFrameProcess()));
     auto cachedChildren = suspendedMainFrame->takeChildFrames();
     URL mainFrameURL { suspendedMainFrame->url() };
     auto mainFrameOrigin = suspendedMainFrame->documentSecurityOriginData();
@@ -1736,6 +1737,7 @@ std::optional<BackForwardItemIdentifiers> WebPageProxy::cacheOutgoingDocumentInP
             iframeProcesses.append(WTF::move(frameProcess));
     }
 
+    removeCachedChildFramesInUnsuspendedRemotePages(mainFrame, previousProcess);
     entry->setCachedChildren(mainFrame.takeChildFrames());
     entry->setMainFrameURLAndOrigin(URL { mainFrame.url() }, mainFrame.documentSecurityOriginData());
     suspendIframeProcessesForBackForwardCache(*fromItem, WTF::move(iframeProcesses), [](bool) { });
@@ -11591,16 +11593,21 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
     // Reattach iframe subtree from BFCache restore. Always drain the pending entry to avoid
     // leaking iframe processes when the BFCache restore fails (RestoredFromBackForwardCache::No).
     if (frame->isMainFrame() && navigation) {
+        bool didAdoptCachedChildren = false;
         RefPtr targetItem = navigation->targetItem();
         if (!targetItem) {
             if (restoredFromBackForwardCache == RestoredFromBackForwardCache::Yes)
                 WEBPAGEPROXY_RELEASE_LOG_ERROR(ProcessSwapping, "didCommitLoadForFrame: BFCache commit but navigation has no target item");
         } else if (auto pendingChildren = internals().pendingBackForwardCachedChildren.take(targetItem->identifier()); !pendingChildren.isEmpty()) {
-            if (restoredFromBackForwardCache == RestoredFromBackForwardCache::Yes)
+            if (restoredFromBackForwardCache == RestoredFromBackForwardCache::Yes) {
                 frame->adoptChildFrames(WTF::move(pendingChildren));
+                didAdoptCachedChildren = true;
+            }
         }
         if (auto pendingRestore = internals().pendingBackForwardIframeRestores.take(navigation->navigationID()))
             restoreOrCancelPendingBackForwardIframes(*pendingRestore, restoredFromBackForwardCache);
+        if (didAdoptCachedChildren)
+            createRestoredChildFramesInUnsuspendedRemotePages(*frame);
     }
 
     m_hasCommittedAnyProvisionalLoads = true;
@@ -25014,6 +25021,60 @@ Vector<Ref<WebProcessProxy>> WebPageProxy::activeRemoteFrameProcesses() const
     return processes;
 }
 
+void WebPageProxy::removeCachedChildFramesInUnsuspendedRemotePages(WebFrameProxy& mainFrame, WebProcessProxy& cachedMainFrameProcess)
+{
+    if (!protect(preferences())->siteIsolationEnabled())
+        return;
+
+    Vector<FrameIdentifier> descendantFrameIDs;
+    HashSet<WebCore::ProcessIdentifier> excludedProcesses { cachedMainFrameProcess.coreProcessIdentifier() };
+    for (RefPtr child = mainFrame.traverseNext().frame; child; child = child->traverseNext().frame) {
+        descendantFrameIDs.append(child->frameID());
+        excludedProcesses.add(child->process().coreProcessIdentifier());
+    }
+    if (descendantFrameIDs.isEmpty())
+        return;
+
+    descendantFrameIDs.reverse();
+
+    protect(browsingContextGroup())->forEachRemotePage(*this, [&](auto& remotePageProxy) {
+        Ref webProcess = remotePageProxy.process();
+        if (!webProcess->hasConnection() || excludedProcesses.contains(webProcess->coreProcessIdentifier()))
+            return;
+        auto pageID = remotePageProxy.pageID();
+        for (auto frameID : descendantFrameIDs)
+            webProcess->sendWithAsyncReply(Messages::WebPage::FrameWasRemovedInAnotherProcess(frameID), [preventProcessShutdownScope = webProcess->shutdownPreventingScope()] { }, pageID);
+    });
+}
+
+void WebPageProxy::createRestoredChildFramesInUnsuspendedRemotePages(WebFrameProxy& mainFrame)
+{
+    if (!protect(preferences())->siteIsolationEnabled())
+        return;
+
+    Vector<Ref<WebFrameProxy>> descendants;
+    HashSet<WebCore::ProcessIdentifier> excludedProcesses { mainFrame.process().coreProcessIdentifier() };
+    for (RefPtr child = mainFrame.traverseNext().frame; child; child = child->traverseNext().frame) {
+        excludedProcesses.add(child->process().coreProcessIdentifier());
+        descendants.append(*child);
+    }
+    if (descendants.isEmpty())
+        return;
+
+    protect(browsingContextGroup())->forEachRemotePage(*this, [&](auto& remotePageProxy) {
+        Ref webProcess = remotePageProxy.process();
+        if (!webProcess->hasConnection() || excludedProcesses.contains(webProcess->coreProcessIdentifier()))
+            return;
+        auto pageID = remotePageProxy.pageID();
+        for (Ref child : descendants) {
+            RefPtr parent = child->parentFrame();
+            if (!parent)
+                continue;
+            webProcess->send(Messages::WebPage::CreateRemoteSubframe(parent->frameID(), child->frameID(), child->frameName(), child->process().coreProcessIdentifier(), child->calculateFrameTreeSyncData()), pageID);
+        }
+    });
+}
+
 // When enabled, resolves a WebContent-supplied identifier through the page's own list.
 // When disabled, falls back to the process-global map.
 static RefPtr<WebBackForwardListItem> backForwardItemForIdentifierFromWebContent(WebBackForwardList& list, BackForwardItemIdentifier itemID)
@@ -25069,6 +25130,8 @@ void WebPageProxy::didCacheBackForwardItem(BackForwardItemIdentifier itemID, Com
 #if PLATFORM(COCOA)
     clearFindOverlayDataOfSubframes(*mainFrame);
 #endif
+
+    removeCachedChildFramesInUnsuspendedRemotePages(*mainFrame, protect(mainFrame->process()));
 
     // WebCore detaches the cached page's subframes from the main frame's FrameTree, so do the same here.
     // They are stored in the cache entry, reattached in didCommitLoadForFrame when the page is restored,
