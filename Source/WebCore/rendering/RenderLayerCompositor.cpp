@@ -4655,21 +4655,12 @@ bool RenderLayerCompositor::canSkipRequirementsTraversalForStickyOffsetChange(co
     return isAsyncScrollableStickyLayer(layer, &enclosingAcceleratedOverflowLayer) && !enclosingAcceleratedOverflowLayer;
 }
 
-bool RenderLayerCompositor::isAsyncScrollableStickyLayer(const RenderLayer& layer, const RenderLayer** enclosingAcceleratedOverflowLayer) const
+// Whether the scroll container that a sticky box sticks to in some axis (null for the view) scrolls asynchronously.
+bool RenderLayerCompositor::isAsyncScrollableStickyScrollContainer(const RenderLayer* scrollContainerLayer) const
 {
-    ASSERT(layer.renderer().isStickilyPositioned());
-
-    CheckedPtr enclosingOverflowLayer = layer.enclosingOverflowClipLayer(ExcludeSelf);
-
-    if (enclosingOverflowLayer && enclosingOverflowLayer->hasCompositedScrollableOverflow()) {
-        if (enclosingAcceleratedOverflowLayer)
-            *enclosingAcceleratedOverflowLayer = enclosingOverflowLayer;
-        return true;
-    }
-
     // If the layer is inside normal overflow, it's not async-scrollable.
-    if (enclosingOverflowLayer)
-        return false;
+    if (scrollContainerLayer)
+        return scrollContainerLayer->hasCompositedScrollableOverflow();
 
     // No overflow ancestor, so see if the frame supports async scrolling.
     if (hasCoordinatedScrolling())
@@ -4681,6 +4672,39 @@ bool RenderLayerCompositor::isAsyncScrollableStickyLayer(const RenderLayer& laye
 #else
     return false;
 #endif
+}
+
+std::optional<ScrollingNodeID> RenderLayerCompositor::asyncScrollingNodeForStickyScrollContainer(const RenderLayer* scrollContainerLayer) const
+{
+    if (!isAsyncScrollableStickyScrollContainer(scrollContainerLayer))
+        return std::nullopt;
+
+    if (!scrollContainerLayer)
+        return m_renderView->frameView().scrollingNodeID();
+
+    if (!scrollContainerLayer->isComposited())
+        return std::nullopt;
+    return scrollContainerLayer->backing()->scrollingNodeIDForRole(ScrollCoordinationRole::Scrolling);
+}
+
+bool RenderLayerCompositor::isAsyncScrollableStickyLayer(const RenderLayer& layer, const RenderLayer** enclosingAcceleratedOverflowLayer) const
+{
+    ASSERT(layer.renderer().isStickilyPositioned());
+
+    // A sticky box can stick to different scroll containers in each axis. It is async-scrollable if either of them
+    // scrolls asynchronously. The scrolling tree keeps the other axis where it was at the last layout.
+    CheckedPtr nearerScrollContainerLayer = layer.enclosingOverflowClipLayer(ExcludeSelf);
+    CheckedPtr horizontalScrollContainerLayer = layer.enclosingScrollContainerLayer(ExcludeSelf, BoxAxis::Horizontal);
+    CheckedPtr fartherScrollContainerLayer = horizontalScrollContainerLayer == nearerScrollContainerLayer ? layer.enclosingScrollContainerLayer(ExcludeSelf, BoxAxis::Vertical) : horizontalScrollContainerLayer.get();
+
+    for (CheckedPtr scrollContainerLayer : { nearerScrollContainerLayer.get(), fartherScrollContainerLayer.get() }) {
+        if (isAsyncScrollableStickyScrollContainer(scrollContainerLayer.get())) {
+            if (enclosingAcceleratedOverflowLayer)
+                *enclosingAcceleratedOverflowLayer = scrollContainerLayer.get();
+            return true;
+        }
+    }
+    return false;
 }
 
 ViewportConstrainedSublayers RenderLayerCompositor::viewportConstrainedSublayers(const RenderLayer& layer, const RenderLayer* compositingAncestor) const
@@ -5970,6 +5994,15 @@ StickyPositionViewportConstraints RenderLayerCompositor::computeStickyViewportCo
     }
 
     auto constraints = renderer.computeStickyPositionConstraints();
+
+    CheckedPtr horizontalScrollContainerLayer = renderer.enclosingClippingBoxForStickyPosition(BoxAxis::Horizontal).second;
+    CheckedPtr verticalScrollContainerLayer = renderer.enclosingClippingBoxForStickyPosition(BoxAxis::Vertical).second;
+    if (horizontalScrollContainerLayer != verticalScrollContainerLayer) {
+        constraints.setPerAxisScrollingNodes(StickyPositionViewportConstraints::PerAxisScrollingNodes {
+            asyncScrollingNodeForStickyScrollContainer(horizontalScrollContainerLayer.get()),
+            asyncScrollingNodeForStickyScrollContainer(verticalScrollContainerLayer.get()),
+        });
+    }
 
     constraints.setViewportRectAtLastLayout(m_renderView->frameView().rectForFixedPositionLayout());
     constraints.setLayerPositionAtLastLayout(scrollingNodeLayer->position());
