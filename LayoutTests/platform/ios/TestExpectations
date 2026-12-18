@@ -529,6 +529,7 @@ http/tests/site-isolation/touch-events/drag-nested-cross-origin-frame-in-offset-
 http/tests/site-isolation/touch-events/drag-nested-cross-origin-frame-in-scrolled-subframe.html [ Skip ]
 pointerevents/pointer-event-twist-on-tap-or-click.html [ Skip ]
 media/modern-media-controls/css/pointer-events-none.html [ Skip ]
+media/modern-media-controls/spatial-video-support/spatial-video-support-pointer-release-outside-frame.html [ Skip ]
 
 # Calls into the Opportunistic Task Scheduler which is currently disabled on IOS
 fast/dom/gc-dom-tree-lifetime.html [ Skip ]

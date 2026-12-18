@@ -1,0 +1,80 @@
+<!-- webkit-test-runner [ SpatialVideoRenderingEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../resources/js-test.js"></script>
+<body>
+<video src="../../content/test.mp4" style="width: 320px; height: 240px;" projection="equirectangular" controls muted autoplay></video>
+<script type="text/javascript">
+
+description("Testing that releasing a drag outside the video ends it. The renderer's pointer listeners are on the media controls container, which a release elsewhere in the page never reaches, so unless it captures the pointer the drag stays live and every later move keeps panning with no button held.");
+
+window.jsTestIsAsync = true;
+
+const media = document.querySelector("video");
+const shadowRoot = window.internals ? internals.shadowRoot(media) : null;
+
+function nextFrame()
+{
+    return new Promise(resolve => requestAnimationFrame(resolve));
+}
+
+// A gesture moves the renderer's camera right away, but the element only learns about it when the
+// draw loop reports the frame it drew, so each read has to come after a frame.
+async function yawAfter(input)
+{
+    input();
+    await nextFrame();
+    await nextFrame();
+    return media.yaw;
+}
+
+function dragFrom(startX, startY, endX, endY)
+{
+    eventSender.mouseMoveTo(startX, startY);
+    eventSender.mouseDown();
+    eventSender.mouseMoveTo(endX, endY);
+    eventSender.mouseUp();
+}
+
+async function runTest()
+{
+    await new Promise(resolve => media.addEventListener("playing", resolve, { once: true }));
+    media.pause();
+    await new Promise(resolve => shouldBecomeEqual("!!shadowRoot.querySelector('canvas')", "true", resolve));
+
+    const bounds = media.getBoundingClientRect();
+    const insideX = Math.round(bounds.left + bounds.width / 2);
+    const insideY = Math.round(bounds.top + bounds.height / 2);
+    const outsideX = Math.round(bounds.right + 60);
+    const outsideY = Math.round(bounds.bottom + 60);
+
+    debug("");
+    debug("Dragging within the video pans it:");
+    window.yawBefore = media.yaw;
+    window.yawAfterDrag = await yawAfter(() => dragFrom(insideX, insideY, insideX + 80, insideY));
+    shouldBeFalse("yawAfterDrag === yawBefore");
+
+    debug("");
+    debug("Moving over it with no button held does not:");
+    window.yawAfterHover = await yawAfter(() => eventSender.mouseMoveTo(insideX - 60, insideY));
+    shouldBe("yawAfterHover", "yawAfterDrag");
+
+    debug("");
+    debug("A drag that leaves the video keeps panning while the button is down:");
+    window.yawAfterLeaving = await yawAfter(() => dragFrom(insideX, insideY, outsideX, outsideY));
+    shouldBeFalse("yawAfterLeaving === yawAfterHover");
+
+    debug("");
+    debug("and releasing out there ends it, so coming back over the video with no button held does not pan:");
+    window.yawAfterReturning = await yawAfter(() => {
+        eventSender.mouseMoveTo(insideX, insideY);
+        eventSender.mouseMoveTo(insideX + 80, insideY);
+    });
+    shouldBe("yawAfterReturning", "yawAfterLeaving");
+
+    finishJSTest();
+}
+
+runTest();
+
+</script>
+</body>

@@ -1,0 +1,22 @@
+Testing that releasing a drag outside the video ends it. The renderer's pointer listeners are on the media controls container, which a release elsewhere in the page never reaches, so unless it captures the pointer the drag stays live and every later move keeps panning with no button held.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS !!shadowRoot.querySelector('canvas') became true
+
+Dragging within the video pans it:
+PASS yawAfterDrag === yawBefore is false
+
+Moving over it with no button held does not:
+PASS yawAfterHover is yawAfterDrag
+
+A drag that leaves the video keeps panning while the button is down:
+PASS yawAfterLeaving === yawAfterHover is false
+
+and releasing out there ends it, so coming back over the video with no button held does not pan:
+PASS yawAfterReturning is yawAfterLeaving
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -462,6 +462,9 @@ class SpatialVideoSupport extends MediaControllerSupport
         this._onPointerDown = (event) => {
             if (!isCameraSurface(event.target))
                 return;
+            try {
+                event.target.setPointerCapture(event.pointerId);
+            } catch { }
             this._activePointers.add(event.pointerId);
             if (this._pinching)
                 return;
