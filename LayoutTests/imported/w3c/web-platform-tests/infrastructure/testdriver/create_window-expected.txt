@@ -1,0 +1,4 @@
+
+FAIL create_window returns a window handle promise_test: Unhandled rejection with value: object "Error: create_window() is not implemented by testdriver-vendor.js"
+FAIL create_window returns a distinct handle for each created window promise_test: Unhandled rejection with value: object "Error: create_window() is not implemented by testdriver-vendor.js"
+

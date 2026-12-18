@@ -1,0 +1,3 @@
+
+FAIL TestDriver click method in window Unhandled rejection: assert_unreached: click failed Reached unreachable code
+

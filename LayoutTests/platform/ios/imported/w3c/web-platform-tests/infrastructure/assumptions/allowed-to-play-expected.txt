@@ -1,0 +1,12 @@
+
+
+Harness Error (FAIL), message = Unhandled rejection: The operation was aborted.
+
+TIMEOUT <audio> autoplay Test timed out
+PASS <video> autoplay
+
+Harness Error (FAIL), message = Unhandled rejection: The operation was aborted.
+
+TIMEOUT <audio> autoplay Test timed out
+PASS <video> autoplay
+
