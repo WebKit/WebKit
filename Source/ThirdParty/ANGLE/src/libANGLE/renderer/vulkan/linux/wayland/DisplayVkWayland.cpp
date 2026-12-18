@@ -63,7 +63,7 @@ void DisplayVkWayland::terminate()
         mOwnDisplay = false;
     }
     mWaylandDisplay = nullptr;
-    DisplayVk::terminate();
+    DisplayVkLinux::terminate();
 }
 
 bool DisplayVkWayland::isValidNativeWindow(EGLNativeWindowType window) const

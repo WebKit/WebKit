@@ -240,6 +240,56 @@ TEST_P(IncompleteTextureTestES3, UnpackBufferBound)
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::black);
 }
 
+// Verify across backends (including IncompleteTextureSet backends) that sampling an incomplete
+// texture after uploading from a PIXEL_UNPACK_BUFFER with custom unpack state does not corrupt the
+// incomplete texture or disturb the client PBO/unpack state for subsequent uploads.
+TEST_P(IncompleteTextureTestES3, UnpackBufferNativelyBoundAndCustomUnpackState)
+{
+    const std::array<GLColor, 4> kPboPixels = {
+        GLColor::blue,
+        GLColor::red,
+        GLColor::yellow,
+        GLColor::cyan,
+    };
+    GLBuffer pbo;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, sizeof(kPboPixels), kPboPixels.data(), GL_STATIC_DRAW);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 2);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 1);
+
+    // Perform an upload so the backend natively binds pbo and applies the custom unpack state.
+    GLTexture syncTex;
+    glBindTexture(GL_TEXTURE_2D, syncTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    ASSERT_GL_NO_ERROR();
+
+    // Draw using an incomplete texture while pbo is still natively bound.
+    GLTexture incompleteTex;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, incompleteTex);
+    draw2DTexturedQuad(0.5f, 1.0f, true);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::black);
+
+    // Without rebinding PBO or resetting unpack state, verify both remain intact for uploads.
+    GLTexture postDrawPboTex;
+    glBindTexture(GL_TEXTURE_2D, postDrawPboTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1, 2);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 2, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    ASSERT_GL_NO_ERROR();
+
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+
+    GLFramebuffer checkFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, checkFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, postDrawPboTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    EXPECT_PIXEL_COLOR_EQ(0, 1, GLColor::cyan);
+}
+
 // Tests that the incomplete multisample texture has the correct alpha value.
 TEST_P(IncompleteTextureTestES31, MultisampleTexture)
 {

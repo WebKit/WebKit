@@ -124,6 +124,32 @@ function generate_Android_bp_file() {
         --output=Android.bp
 }
 
+function resolve_angle_roll_date() {
+    local upstream_hash="${1:-}"
+    local commit_ref="${upstream_hash}"
+    # Skia canary rolls fetch unsubmitted Gerrit CLs (e.g. refs/changes/12/34567/1)
+    # into FETCH_HEAD without creating a local ref, so resolve FETCH_HEAD instead.
+    if [[ "${commit_ref}" == refs/changes/* ]]; then
+        commit_ref="FETCH_HEAD"
+    elif [[ ! "${commit_ref}" =~ ^[[:xdigit:]]{7,64}$ ]]; then
+        echo "Error: ANGLE_UPSTREAM_HASH='${upstream_hash}' must be a commit hash (or Gerrit refs/changes/* ref)." >&2
+        return 1
+    fi
+
+    local roll_date
+    if ! roll_date=$(git log -1 --format=%cs "${commit_ref}^{commit}" --); then
+        echo "Error: Could not resolve commit date for ANGLE_UPSTREAM_HASH='${upstream_hash}'." >&2
+        echo "Ensure the upstream commit is present locally (e.g., git fetch https://chromium.googlesource.com/angle/angle ${upstream_hash})." >&2
+        return 1
+    fi
+
+    if [[ ! "${roll_date}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+        echo "Error: Unexpected commit date '${roll_date}' for ANGLE_UPSTREAM_HASH='${upstream_hash}'." >&2
+        return 1
+    fi
+    echo "${roll_date}"
+}
+
 function generate_angle_commit_file() {
     # Output chromium ANGLE git hash during ANGLE to Android roll into
     # {AndroidANGLERoot}/angle_commit.h.
@@ -138,6 +164,7 @@ function generate_angle_commit_file() {
     vpython3 src/commit_id.py \
         gen \
         angle_commit.h
+    echo "#define ANGLE_ROLL_DATE \"${ANGLE_ROLL_DATE:?ANGLE_ROLL_DATE is not set}\"" >> angle_commit.h
 }
 
 function print_help() {
@@ -239,6 +266,13 @@ done
 if [[ "$GEN_ANDROID_BP" == "true" ]]; then
     generate_Android_bp_file
     exit 0
+fi
+
+# Resolve ANGLE_ROLL_DATE from the upstream commit (never wall-clock time)
+# before cloning/syncing deps, so bad hashes or missing commits fail fast.
+unset ANGLE_ROLL_DATE  # Clear any inherited export so it stays shell-local.
+if ! ANGLE_ROLL_DATE=$(resolve_angle_roll_date "${ANGLE_UPSTREAM_HASH}"); then
+    exit 1
 fi
 
 # Check out depot_tools locally and add it to the path

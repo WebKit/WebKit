@@ -1453,12 +1453,22 @@ type_specifier_nonarray
         $$ = $1;
     }
     | TYPE_NAME {
-        // This is for user defined type names. The lexical phase made sure it's a struct name.
+        // This is for user defined type names. The lexical phase considers it
+        // a struct name, but it may not always be correct (see comment in
+        // glslang.l, check_type()).
         const TSymbol* symbol = context->symbolTable.find(ImmutableString($1.string), context->getShaderVersion());
-        const TStructure *structure = static_cast<const TStructure*>(symbol);
-        // Temporary check until VK and Metal backends support type name like gl_DepthRangeParameters.
-        context->checkIsNotReserved(@1, ImmutableString($1.string));
-        $$.initializeStruct(structure, false, false, @1);
+        if (symbol != nullptr && symbol->isStruct())
+        {
+            const TStructure *structure = static_cast<const TStructure*>(symbol);
+            // Temporary check until VK and Metal backends support type name like gl_DepthRangeParameters.
+            context->checkIsNotReserved(@1, ImmutableString($1.string));
+            $$.initializeStruct(structure, false, false, @1);
+        }
+        else
+        {
+            context->error(@1, "parser limitation: token was lexed as struct name but it is not", ImmutableString($1.string));
+            YYABORT;
+        }
     }
     ;
 

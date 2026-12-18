@@ -141,6 +141,19 @@ bool NamesMatchWithWildcard(const std::string_view &glob, const std::string_view
 
 std::vector<uint8_t> HexStringToUintVector(const std::string_view &hexStr);
 std::string UintStreamToHexString(angle::Span<const uint8_t> uintStream);
+
+constexpr bool IsPrintableAscii(char c)
+{
+    // Printable 7-bit ASCII range: ' ' (0x20) through '~' (0x7E).
+    // Locale-independent and safe for signed char, unlike std::isprint().
+    unsigned char uc = static_cast<unsigned char>(c);
+    return uc >= 0x20 && uc <= 0x7E;
+}
+
+constexpr bool IsOctalDigit(char c)
+{
+    return c >= '0' && c <= '7';
+}
 }  // namespace angle
 
 #endif  // LIBANGLE_STRING_UTILS_H_

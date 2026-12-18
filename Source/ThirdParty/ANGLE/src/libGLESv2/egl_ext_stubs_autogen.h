@@ -94,7 +94,7 @@ EGLBoolean GetSyncAttribKHR(Thread *thread,
                             EGLint attribute,
                             EGLint *value);
 EGLint LabelObjectKHR(Thread *thread,
-                      egl::Display *displayPacked,
+                      egl::ThreadSafeDisplay *displayPacked,
                       ObjectType objectTypePacked,
                       egl::LabeledObject *labeledObject,
                       EGLLabelKHR label);
@@ -145,16 +145,16 @@ EGLBoolean QueryDeviceAttribEXT(Thread *thread,
                                 EGLAttrib *value);
 const char *QueryDeviceStringEXT(Thread *thread, egl::Device *devicePacked, EGLint name);
 EGLBoolean QueryDisplayAttribEXT(Thread *thread,
-                                 egl::Display *dpyPacked,
+                                 egl::ThreadSafeDisplay *dpyPacked,
                                  EGLint attribute,
                                  EGLAttrib *value);
 EGLBoolean QueryDmaBufFormatsEXT(Thread *thread,
-                                 egl::Display *dpyPacked,
+                                 egl::ThreadSafeDisplay *dpyPacked,
                                  EGLint max_formats,
                                  EGLint *formats,
                                  EGLint *num_formats);
 EGLBoolean QueryDmaBufModifiersEXT(Thread *thread,
-                                   egl::Display *dpyPacked,
+                                   egl::ThreadSafeDisplay *dpyPacked,
                                    EGLint format,
                                    EGLint max_modifiers,
                                    EGLuint64KHR *modifiers,
@@ -171,7 +171,7 @@ EGLBoolean QueryStreamu64KHR(Thread *thread,
                              EGLenum attribute,
                              EGLuint64KHR *value);
 EGLBoolean QuerySupportedCompressionRatesEXT(Thread *thread,
-                                             egl::Display *dpyPacked,
+                                             egl::ThreadSafeDisplay *dpyPacked,
                                              egl::Config *configPacked,
                                              const EGLAttrib *attrib_list,
                                              EGLint *rates,
@@ -270,7 +270,10 @@ EGLint ProgramCacheResizeANGLE(Thread *thread,
                                egl::ThreadSafeDisplay *dpyPacked,
                                EGLint limit,
                                EGLint mode);
-const char *QueryStringiANGLE(Thread *thread, egl::Display *dpyPacked, EGLint name, EGLint index);
+const char *QueryStringiANGLE(Thread *thread,
+                              egl::ThreadSafeDisplay *dpyPacked,
+                              EGLint name,
+                              EGLint index);
 void AcquireExternalContextANGLE(Thread *thread,
                                  egl::ThreadSafeDisplay *dpyPacked,
                                  egl::Surface *drawAndReadPacked);
@@ -280,26 +283,30 @@ void UnlockVulkanQueueANGLE(Thread *thread, egl::Display *dpyPacked);
 EGLBoolean PrepareSwapBuffersANGLE(Thread *thread,
                                    egl::ThreadSafeDisplay *dpyPacked,
                                    egl::Surface *surfacePacked);
-void ReleaseHighPowerGPUANGLE(Thread *thread, egl::Display *dpyPacked, gl::Context *ctxPacked);
-void ReacquireHighPowerGPUANGLE(Thread *thread, egl::Display *dpyPacked, gl::Context *ctxPacked);
-void HandleGPUSwitchANGLE(Thread *thread, egl::Display *dpyPacked);
+void ReleaseHighPowerGPUANGLE(Thread *thread,
+                              egl::ThreadSafeDisplay *dpyPacked,
+                              gl::Context *ctxPacked);
+void ReacquireHighPowerGPUANGLE(Thread *thread,
+                                egl::ThreadSafeDisplay *dpyPacked,
+                                gl::Context *ctxPacked);
+void HandleGPUSwitchANGLE(Thread *thread, egl::ThreadSafeDisplay *dpyPacked);
 void ForceGPUSwitchANGLE(Thread *thread,
-                         egl::Display *dpyPacked,
+                         egl::ThreadSafeDisplay *dpyPacked,
                          EGLint gpuIDHigh,
                          EGLint gpuIDLow);
 EGLBoolean QueryDisplayAttribANGLE(Thread *thread,
-                                   egl::Display *dpyPacked,
+                                   egl::ThreadSafeDisplay *dpyPacked,
                                    EGLint attribute,
                                    EGLAttrib *value);
 EGLBoolean ExportVkImageANGLE(Thread *thread,
-                              egl::Display *dpyPacked,
+                              egl::ThreadSafeDisplay *dpyPacked,
                               egl::Image *imagePacked,
                               void *vk_image,
                               void *vk_image_create_info);
 void *CopyMetalSharedEventANGLE(Thread *thread,
                                 egl::ThreadSafeDisplay *dpyPacked,
                                 egl::Sync *syncPacked);
-void WaitUntilWorkScheduledANGLE(Thread *thread, egl::Display *dpyPacked);
+void WaitUntilWorkScheduledANGLE(Thread *thread, egl::ThreadSafeDisplay *dpyPacked);
 void SetValidationEnabledANGLE(Thread *thread, EGLBoolean validationState);
 EGLBoolean LoseDeviceANGLE(Thread *thread, egl::Display *dpyPacked);
 }  // namespace egl

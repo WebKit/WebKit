@@ -519,15 +519,12 @@ const TSymbol *FindMangledBuiltIn(ShShaderSpec shaderSpec,
                                   sh::GLenum shaderType,
                                   const ShBuiltInResources &resources,
                                   const TSymbolTableBase &symbolTable,
-                                  const SymbolRule *rules,
-                                  uint16_t startIndex,
-                                  uint16_t endIndex)
+                                  angle::Span<const SymbolRule> rules)
 {
-    for (uint32_t ruleIndex = startIndex; ruleIndex < endIndex; ++ruleIndex)
+    for (const SymbolRule &rule : rules)
     {
         const TSymbol *symbol =
-            ANGLE_UNSAFE_TODO(rules[ruleIndex])
-                .get(shaderSpec, shaderVersion, shaderType, resources, symbolTable);
+            rule.get(shaderSpec, shaderVersion, shaderType, resources, symbolTable);
         if (symbol)
         {
             return symbol;

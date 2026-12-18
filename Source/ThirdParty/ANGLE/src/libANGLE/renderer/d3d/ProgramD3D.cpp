@@ -452,7 +452,9 @@ class ProgramD3D::LinkTaskD3D final : public LinkLoadTaskD3D
 
   private:
     const gl::Version mClientVersion;
-    const gl::Caps &mCaps;
+    // Copied on the context thread because the context's caps may be mutated or destroyed while
+    // linking.
+    const gl::Caps mCaps;
     const gl::ProvokingVertexConvention mProvokingVertex;
 };
 

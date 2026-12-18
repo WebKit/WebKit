@@ -18,6 +18,8 @@
 #include "libANGLE/validationES.h"
 #include "libANGLE/validationES2.h"
 
+#include <array>
+
 namespace gl
 {
 using namespace err;
@@ -803,8 +805,8 @@ bool ValidateFogxv(const PrivateState &state,
                    GLenum pname,
                    const GLfixed *params)
 {
-    unsigned int paramCount = GetFogParameterCount(pname);
-    GLfloat paramsf[4]      = {};
+    unsigned int paramCount        = GetFogParameterCount(pname);
+    std::array<GLfloat, 4> paramsf = {};
 
     if (pname == GL_FOG_MODE)
     {
@@ -814,11 +816,11 @@ bool ValidateFogxv(const PrivateState &state,
     {
         for (unsigned int i = 0; i < paramCount; i++)
         {
-            ANGLE_UNSAFE_TODO(paramsf[i] = ConvertFixedToFloat(params[i]));
+            paramsf[i] = ConvertFixedToFloat(ANGLE_UNSAFE_TODO(params[i]));
         }
     }
 
-    return ValidateFogCommon(state, errors, entryPoint, pname, paramsf);
+    return ValidateFogCommon(state, errors, entryPoint, pname, paramsf.data());
 }
 
 bool ValidateFrustumf(const PrivateState &state,
@@ -1038,13 +1040,13 @@ bool ValidateLightxv(const PrivateState &state,
                      LightParameter pname,
                      const GLfixed *params)
 {
-    GLfloat paramsf[4];
+    std::array<GLfloat, 4> paramsf;
     for (unsigned int i = 0; i < GetLightParameterCount(pname); i++)
     {
-        ANGLE_UNSAFE_TODO(paramsf[i] = ConvertFixedToFloat(params[i]));
+        paramsf[i] = ConvertFixedToFloat(ANGLE_UNSAFE_TODO(params[i]));
     }
 
-    return ValidateLightCommon(state, errors, entryPoint, light, pname, paramsf);
+    return ValidateLightCommon(state, errors, entryPoint, light, pname, paramsf.data());
 }
 
 bool ValidateLineWidthx(const PrivateState &state,
@@ -1107,14 +1109,14 @@ bool ValidateMaterialxv(const PrivateState &state,
                         MaterialParameter pname,
                         const GLfixed *params)
 {
-    GLfloat paramsf[4];
+    std::array<GLfloat, 4> paramsf;
 
     for (unsigned int i = 0; i < GetMaterialParameterCount(pname); i++)
     {
-        ANGLE_UNSAFE_TODO(paramsf[i] = ConvertFixedToFloat(params[i]));
+        paramsf[i] = ConvertFixedToFloat(ANGLE_UNSAFE_TODO(params[i]));
     }
 
-    return ValidateMaterialSetting(state, errors, entryPoint, face, pname, paramsf);
+    return ValidateMaterialSetting(state, errors, entryPoint, face, pname, paramsf.data());
 }
 
 bool ValidateMatrixMode(const PrivateState &state,
@@ -1255,12 +1257,12 @@ bool ValidatePointParameterxv(const PrivateState &state,
                               PointParameter pname,
                               const GLfixed *params)
 {
-    GLfloat paramsf[4] = {};
+    std::array<GLfloat, 4> paramsf = {};
     for (unsigned int i = 0; i < GetPointParameterCount(pname); i++)
     {
-        ANGLE_UNSAFE_TODO(paramsf[i] = ConvertFixedToFloat(params[i]));
+        paramsf[i] = ConvertFixedToFloat(ANGLE_UNSAFE_TODO(params[i]));
     }
-    return ValidatePointParameterCommon(state, errors, entryPoint, pname, paramsf);
+    return ValidatePointParameterCommon(state, errors, entryPoint, pname, paramsf.data());
 }
 
 bool ValidatePointSize(const PrivateState &state,
@@ -1366,12 +1368,12 @@ bool ValidateTexEnviv(const PrivateState &state,
                       TextureEnvParameter pname,
                       const GLint *params)
 {
-    GLfloat paramsf[4];
+    std::array<GLfloat, 4> paramsf;
     for (unsigned int i = 0; i < GetTextureEnvParameterCount(pname); i++)
     {
-        ANGLE_UNSAFE_TODO(paramsf[i] = static_cast<GLfloat>(params[i]));
+        paramsf[i] = static_cast<GLfloat>(ANGLE_UNSAFE_TODO(params[i]));
     }
-    return ValidateTexEnvCommon(state, errors, entryPoint, target, pname, paramsf);
+    return ValidateTexEnvCommon(state, errors, entryPoint, target, pname, paramsf.data());
 }
 
 bool ValidateTexEnvx(const PrivateState &state,

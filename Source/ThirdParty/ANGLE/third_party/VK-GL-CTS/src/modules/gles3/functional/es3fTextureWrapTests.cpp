@@ -34,10 +34,10 @@
 #include "tcuTexLookupVerifier.hpp"
 #include "deRandom.hpp"
 #include "deStringUtil.hpp"
-#include "deMemory.h"
 
 #include "glwEnums.hpp"
 #include "glwFunctions.hpp"
+#include <cstring>
 
 namespace deqp
 {
@@ -294,7 +294,8 @@ void TextureWrapCase::init(void)
             DE_ASSERT(dataSize % BLOCK_SIZE == 0);
 
             for (int i = 0; i < dataSize / BLOCK_SIZE; i++)
-                deMemcpy(&data[i * BLOCK_SIZE], &blocks[rnd.getInt(0, DE_LENGTH_OF_ARRAY(blocks) - 1)][0], BLOCK_SIZE);
+                std::memcpy(&data[i * BLOCK_SIZE], &blocks[rnd.getInt(0, DE_LENGTH_OF_ARRAY(blocks) - 1)][0],
+                            BLOCK_SIZE);
 
             // \note All blocks are valid LDR blocks so ASTCMODE_* doesn't change anything
             m_texture = new glu::Texture2D(m_renderCtx, m_renderCtxInfo, 1, &compressedTexture,

@@ -36,13 +36,16 @@ const uint32_t kDriverUniformBlockBinding = 0;
 const char kTextureSamplerBindingMarker[] = "@group(1) @binding(@@@@@@) var ";
 // The translator emits split samplers/textures for GLSL's combined textures/samplers (combined
 // textures/samplers are not supported by WGSL). The new variables are prefixed with these
-// constants, respectively.
-const char kAngleSamplerPrefix[] = "ANGLE_sampler_";
+// constants, respectively. Sampler array elements use distinct prefixes so they cannot collide
+// with scalar samplers.
+const char kAngleSamplerPrefix[]      = "ANGLE_sampler_";
+const char kAngleTexturePrefix[]      = "ANGLE_texture_";
+const char kAngleArraySamplerPrefix[] = "ANGLE_array_sampler_";
+const char kAngleArrayTexturePrefix[] = "ANGLE_array_texture_";
 // The translator emits the user uniform blocks with this marker, followed by the name of the block
 // and ") var<uniform> ". The backend replaces "@@@@@@-<block name>" with the index of the block in
 // the program.
 const char kUniformBlockBindingMarker[] = "@group(3) @binding(@@@@@@-";
-const char kAngleTexturePrefix[] = "ANGLE_texture_";
 // The WGSL samplers and textures of the elements of an array of GLSL samplers are named
 // ANGLE_sampler_<name>__<index> and ANGLE_texture_<name>__<index>, as WGSL has no arrays of
 // samplers and textures. GLSL reserves the identifiers that contain two consecutive underscores.

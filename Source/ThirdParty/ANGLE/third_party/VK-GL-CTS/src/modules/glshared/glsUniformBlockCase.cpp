@@ -34,13 +34,13 @@
 #include "tcuSurface.hpp"
 #include "tcuRenderTarget.hpp"
 #include "deInt32.h"
-#include "deMemory.h"
 #include "deRandom.hpp"
 #include "deString.h"
 #include "deStringUtil.hpp"
 
 #include <algorithm>
 #include <map>
+#include <cstring>
 
 using std::map;
 using std::string;
@@ -1378,12 +1378,12 @@ void copyUniformData(const UniformLayoutEntry &dstEntry, void *dstBlockPtr, cons
                     const uint8_t *srcCompPtr =
                         srcElemPtr + (srcEntry.isRowMajor ? rowNdx * srcEntry.matrixStride + colNdx * compSize :
                                                             colNdx * srcEntry.matrixStride + rowNdx * compSize);
-                    deMemcpy(dstCompPtr, srcCompPtr, compSize);
+                    std::memcpy(dstCompPtr, srcCompPtr, compSize);
                 }
             }
         }
         else
-            deMemcpy(dstElemPtr, srcElemPtr, scalarSize * compSize);
+            std::memcpy(dstElemPtr, srcElemPtr, scalarSize * compSize);
     }
 }
 

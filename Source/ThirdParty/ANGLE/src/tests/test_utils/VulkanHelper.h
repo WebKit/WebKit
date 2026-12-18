@@ -163,6 +163,8 @@ class VulkanHelper
     bool useUnifiedImageLayouts() const { return mHasUnifiedImageLayouts; }
 
   private:
+    VkCommandBuffer beginNewCommandBuffer();
+
     bool mInitializedFromANGLE       = false;
     VkInstance mInstance             = VK_NULL_HANDLE;
     VkPhysicalDevice mPhysicalDevice = VK_NULL_HANDLE;

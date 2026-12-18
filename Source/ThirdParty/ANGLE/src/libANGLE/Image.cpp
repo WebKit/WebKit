@@ -11,6 +11,7 @@
 #include "common/debug.h"
 #include "common/utilities.h"
 #include "libANGLE/Context.h"
+#include "libANGLE/ContextMutex.h"
 #include "libANGLE/Display.h"
 #include "libANGLE/Renderbuffer.h"
 #include "libANGLE/Texture.h"
@@ -459,12 +460,12 @@ Image::~Image()
 
 void Image::setLabel(EGLLabelKHR label)
 {
-    mState.label = label;
+    mState.label.store(label, std::memory_order_relaxed);
 }
 
 EGLLabelKHR Image::getLabel() const
 {
-    return mState.label;
+    return mState.label.load(std::memory_order_relaxed);
 }
 
 void Image::addTargetSibling(ImageSibling *sibling)
@@ -697,6 +698,9 @@ void Image::setInitState(gl::InitState initState)
 
 Error Image::exportVkImage(void *vkImage, void *vkImageCreateInfo)
 {
+    // Serialize with GL operations on the source/target contexts (e.g. texture respecification or
+    // tile-memory fallback) that may recreate the backing VkImage in-place.
+    ScopedContextMutexLock lock(mContextMutex);
     return mImplementation->exportVkImage(vkImage, vkImageCreateInfo);
 }
 

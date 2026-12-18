@@ -9,6 +9,8 @@
 
 #include "compiler/translator/tree_ops/spirv/RewriteSamplerExternalTexelFetch.h"
 
+#include <array>
+
 #include "compiler/translator/SymbolTable.h"
 #include "compiler/translator/tree_util/IntermNode_util.h"
 #include "compiler/translator/tree_util/IntermTraverse.h"
@@ -72,8 +74,8 @@ bool Traverser::visitAggregate(Visit visit, TIntermAggregate *node)
     // vec2(textureSize(externalSampler, lod))
     textureSizeCall = TIntermAggregate::CreateConstructor(*vec2Type, {textureSizeCall});
 
-    constexpr float kHalfPixelOffset[2] = {0.5, 0.5};
-    TIntermTyped *halfPixel             = CreateVecNode(kHalfPixelOffset, 2, coordsPrecision);
+    constexpr std::array<float, 2> kHalfPixelOffset = {0.5, 0.5};
+    TIntermTyped *halfPixel = CreateVecNode(kHalfPixelOffset, coordsPrecision);
 
     // vec2(coords)
     TIntermTyped *scaledCoords = TIntermAggregate::CreateConstructor(*vec2Type, {coords});

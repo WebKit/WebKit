@@ -49,6 +49,7 @@ class Device final : public LabeledObject, angle::NonCopyable
 
     EGLLabelKHR mLabel;
 
+    // Devices created with eglCreateDeviceANGLE() have no owning display.
     Display *mOwningDisplay;
     std::unique_ptr<rx::DeviceImpl> mImplementation;
 

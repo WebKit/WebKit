@@ -111,6 +111,14 @@ if(metal_internal_shader_compilation_supported)
 endif()
 
 if(metal_internal_shader_compilation_supported)
+
+    if(angle_metal_toolchain_dir STREQUAL "src/libANGLE/renderer/metal/")
+# Record `xcode_build` in a stamp file and list it in `inputs` below so
+# incremental builds recompile the prebuilt Metal shaders whenever Xcode
+# (and its bundled/spliced Metal toolchain) rolls.
+        set(_xcode_build_file
+        )
+    endif()
     set(_metal_internal_shaders_air_file
     )
     set(_metal_internal_shaders_metallib_file

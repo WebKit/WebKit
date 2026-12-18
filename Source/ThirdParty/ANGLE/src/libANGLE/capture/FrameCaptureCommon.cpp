@@ -30,27 +30,14 @@ std::string GetBinaryDataFilePath(bool compression, const std::string &captureLa
 template <>
 void WriteInlineData<GLchar>(const std::vector<uint8_t> &vec, std::ostream &out)
 {
-    const GLchar *data = reinterpret_cast<const GLchar *>(vec.data());
-    size_t count       = vec.size() / sizeof(GLchar);
-
-    if (data == nullptr || data[0] == '\0')
+    if (vec.empty() || vec[0] == '\0')
     {
         return;
     }
 
-    out << "\"";
-
-    for (size_t dataIndex = 0; dataIndex < count; ++dataIndex)
-    {
-        if (ANGLE_UNSAFE_TODO(data[dataIndex]) == '\0')
-        {
-            break;
-        }
-
-        out << static_cast<GLchar>(ANGLE_UNSAFE_TODO(data[dataIndex]));
-    }
-
-    out << "\"";
+    auto nullPos = std::find(vec.begin(), vec.end(), '\0');
+    std::string str(vec.begin(), nullPos);
+    out << "\"" << EscapeString(str) << "\"";
 }
 
 void WriteBinaryParamReplay(ReplayWriter &replayWriter,
@@ -162,9 +149,26 @@ std::string EscapeString(const std::string &string)
     {
         if (c == '\"' || c == '\\')
         {
-            strstr << "\\";
+            strstr << '\\' << c;
         }
-        strstr << c;
+        else if (c == '\t')
+        {
+            strstr << "\\t";
+        }
+        else if (IsPrintableAscii(c))
+        {
+            strstr << c;
+        }
+        else
+        {
+            // Preserve raw non-printable and non-ASCII bytes (e.g., Shift-JIS or other legacy
+            // encodings in shader comments) as fixed 3-digit octal escapes (\000 to \377) so
+            // generated C/C++ sources stay pure ASCII and avoid -Winvalid-source-encoding while
+            // keeping exact bytes. Unlike \xNN, octal escapes stop after 3 digits, so a following
+            // digit is not absorbed into the escape.
+            strstr << '\\' << std::oct << std::setw(3) << std::setfill('0')
+                   << static_cast<unsigned int>(static_cast<unsigned char>(c));
+        }
     }
 
     return strstr.str();

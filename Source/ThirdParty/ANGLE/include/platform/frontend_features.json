@@ -331,6 +331,13 @@
             "description": [
                 "Validate indirect draw parameters on the CPU for robust or WebGL contexts."
             ]
+        },
+        {
+            "name": "limit_shader_identifier_length",
+            "category": "Workarounds",
+            "description": [
+                "Experimental feature to lower the length limit of identifiers in WebGL shaders."
+            ]
         }
     ]
 }

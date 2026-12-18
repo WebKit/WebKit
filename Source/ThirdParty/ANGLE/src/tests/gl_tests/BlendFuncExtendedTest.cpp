@@ -521,6 +521,163 @@ void main() {
     drawTest();
 }
 
+// Test a shader with EXT_blend_func_extended and gl_FragData.
+// Outputs to a color buffer using primary and secondary frag data.
+// Uses a sub-8-bpp format and an extra unused attachment in the framebuffer.
+TEST_P(EXTBlendFuncExtendedDrawTest, FragDataRGBA4MultiAttachment)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_blend_func_extended"));
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_draw_buffers"));
+
+    constexpr char kFS[] = R"(#extension GL_EXT_blend_func_extended : require
+#extension GL_EXT_draw_buffers : require
+precision mediump float;
+uniform vec4 src0;
+uniform vec4 src1;
+void main() {
+  gl_FragData[0] = src0;
+  gl_SecondaryFragDataEXT[0] = src1;
+})";
+
+    makeProgram(essl1_shaders::vs::Simple(), kFS);
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, getWindowWidth(), getWindowHeight(), 0, GL_RGBA,
+                 GL_UNSIGNED_SHORT_4_4_4_4, nullptr);
+
+    // Add a second attachment, which must be disabled.  Regression test for a bug in the Vulkan
+    // backend, where dither emulation code was generated for this unused attachment.
+    GLTexture tex2;
+    glBindTexture(GL_TEXTURE_2D, tex2);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, getWindowWidth(), getWindowHeight(), 0, GL_RGBA,
+                 GL_UNSIGNED_SHORT_4_4_4_4, nullptr);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, tex2, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    constexpr GLenum kEnabledAttachment = GL_COLOR_ATTACHMENT0;
+    glDrawBuffersEXT(1, &kEnabledAttachment);
+
+    glUseProgram(mProgram);
+
+    const GLint position = getVertexAttribLocation(essl1_shaders::PositionAttrib());
+    const GLint src0     = getFragmentUniformLocation("src0");
+    const GLint src1     = getFragmentUniformLocation("src1");
+
+    glBindBuffer(GL_ARRAY_BUFFER, mVBO);
+    glEnableVertexAttribArray(position);
+    glVertexAttribPointer(position, 2, GL_FLOAT, GL_FALSE, 0, 0);
+    ASSERT_GL_NO_ERROR();
+
+    constexpr std::array<float, 4> kDst  = {0.467f, 0.467f, 0.467f, 0.467f};
+    constexpr std::array<float, 4> kSrc0 = {1.0f, 1.0f, 1.0f, 1.0f};
+    constexpr std::array<float, 4> kSrc1 = {0.333f, 0.6f, 0.867f, 0.667f};
+
+    glUniform4fv(src0, 1, kSrc0.data());
+    glUniform4fv(src1, 1, kSrc1.data());
+
+    glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
+    glViewport(0, 0, kWidth, kHeight);
+    glClearColor(kDst[0], kDst[1], kDst[2], kDst[3]);
+    ASSERT_GL_NO_ERROR();
+
+    glBlendFuncSeparate(GL_SRC1_COLOR_EXT, GL_SRC_ALPHA, GL_ONE_MINUS_SRC1_COLOR_EXT,
+                        GL_ONE_MINUS_SRC1_ALPHA_EXT);
+
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    angle::GLColor color;
+    BlendEquationFuncAdd<GL_SRC1_COLOR_EXT, GL_SRC_ALPHA, GL_ONE_MINUS_SRC1_COLOR_EXT,
+                         GL_ONE_MINUS_SRC1_ALPHA_EXT>(kDst, kSrc0, kSrc1, &color);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, color, 8);
+    ASSERT_GL_NO_ERROR();
+
+    // Render again, this time with blend disabled
+    glDisable(GL_BLEND);
+    glUniform4fv(src0, 1, kSrc1.data());
+
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(85, 153, 221, 170), 8);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test a shader with EXT_blend_func_extended and gl_FragData.
+// Outputs to a color buffer using primary and secondary frag data.
+// Uses a sub-8-bpp format and an extra attachment in the framebuffer, but disable blending.
+TEST_P(EXTBlendFuncExtendedDrawTest, FragDataRGBA4MultiAttachmentBlendDisabled)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_blend_func_extended"));
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_draw_buffers"));
+
+    constexpr char kFS[] = R"(#extension GL_EXT_blend_func_extended : require
+#extension GL_EXT_draw_buffers : require
+precision mediump float;
+uniform vec4 src0;
+uniform vec4 src1;
+void main() {
+  gl_FragData[0] = src0;
+  gl_SecondaryFragDataEXT[0] = src1;
+})";
+
+    makeProgram(essl1_shaders::vs::Simple(), kFS);
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, getWindowWidth(), getWindowHeight(), 0, GL_RGBA,
+                 GL_UNSIGNED_SHORT_4_4_4_4, nullptr);
+
+    // Add a second attachment.  As long as blend is disabled, it's allowed for this attachment to
+    // be enabled.
+    GLTexture tex2;
+    glBindTexture(GL_TEXTURE_2D, tex2);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, getWindowWidth(), getWindowHeight(), 0, GL_RGBA,
+                 GL_UNSIGNED_SHORT_4_4_4_4, nullptr);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, tex2, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    constexpr std::array<GLenum, 2> kEnabledAttachments = {GL_COLOR_ATTACHMENT0,
+                                                           GL_COLOR_ATTACHMENT1};
+    glDrawBuffersEXT(2, kEnabledAttachments.data());
+
+    glUseProgram(mProgram);
+
+    const GLint position = getVertexAttribLocation(essl1_shaders::PositionAttrib());
+    const GLint src0     = getFragmentUniformLocation("src0");
+    const GLint src1     = getFragmentUniformLocation("src1");
+
+    glBindBuffer(GL_ARRAY_BUFFER, mVBO);
+    glEnableVertexAttribArray(position);
+    glVertexAttribPointer(position, 2, GL_FLOAT, GL_FALSE, 0, 0);
+    ASSERT_GL_NO_ERROR();
+
+    constexpr std::array<float, 4> kDst  = {0.467f, 0.467f, 0.467f, 0.467f};
+    constexpr std::array<float, 4> kSrc0 = {0.333f, 0.6f, 0.867f, 0.667f};
+    constexpr std::array<float, 4> kSrc1 = {1.0f, 1.0f, 1.0f, 1.0f};
+
+    glUniform4fv(src0, 1, kSrc0.data());
+    glUniform4fv(src1, 1, kSrc1.data());
+
+    glViewport(0, 0, kWidth, kHeight);
+    glClearColor(kDst[0], kDst[1], kDst[2], kDst[3]);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    ASSERT_GL_NO_ERROR();
+
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(85, 153, 221, 170), 8);
+    ASSERT_GL_NO_ERROR();
+}
+
 // Test that gl_MaxDualSourceDrawBuffersEXT is defined in ESSL 100 shaders.
 TEST_P(EXTBlendFuncExtendedDrawTest, MaxDualSourceDrawBuffers)
 {

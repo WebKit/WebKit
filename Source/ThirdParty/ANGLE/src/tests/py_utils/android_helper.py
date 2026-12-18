@@ -27,6 +27,13 @@ import angle_path_util
 
 ANGLE_TRACE_TEST_SUITE = 'angle_trace_tests'
 
+DEFAULT_PACKAGE = 'com.android.angle.test'
+
+# This file is always written by Android builds and contains a mapping of traces and their
+# containing APKs used for trace-per-APK mode. Its trace list is empty unless the build has
+# angle_trace_per_apk set
+TRACE_APKS_JSON = os.path.join('gen', 'trace_apks.json')
+
 
 class _Global(object):
     initialized = False
@@ -38,7 +45,15 @@ class _Global(object):
     traces_outside_of_apk = False
     base_dir = None
     temp_dir = None
+    data_permissions = ''
     use_run_as = True
+    # Package of the test APK currently in use
+    package = DEFAULT_PACKAGE
+    # Trace-per-APK mode: trace name -> {'apk': path, 'package': name}, see TRACE_APKS_JSON
+    trace_apks = None
+    trace_apks_bundle_angle = False
+    current_trace = None
+    keep_trace_apks = False
 
     @classmethod
     def IsMultiUser(cls):
@@ -54,6 +69,22 @@ def _RemovePrefix(str, prefix):
     return str[len(prefix):]
 
 
+def _SetCurrentPackage(package):
+    _Global.package = package
+    # We use the app's home directory for storing several things
+    _Global.base_dir = '/data/user/' + _Global.current_user + '/' + package + '/'
+    if _Global.has_adb_root:
+        # /data/local/tmp/ is not writable by apps, use the app path
+        _Global.temp_dir = _Global.base_dir + 'tmp/'
+        if _Global.IsMultiUser():
+            _Global.external_storage = _Global.base_dir + 'chromium_tests_root/'
+
+
+def _RunAsPrefix():
+    user_arg = f"--user {_Global.current_user} " if _Global.IsMultiUser() else ""
+    return f"run-as {_Global.package} {user_arg}"
+
+
 def _InitializeAndroid(apk_path):
     # Pull a few pieces of data with a single adb trip
     shell_id, su_path, current_user, data_permissions = _AdbShell(
@@ -63,24 +94,26 @@ def _InitializeAndroid(apk_path):
     # Populate globals with those results
     _Global.has_adb_root = _GetAdbRoot(shell_id, su_path)
     _Global.current_user = _GetCurrentUser(current_user)
-    _Global.use_run_as = _GetRunAs(data_permissions)
+    _Global.data_permissions = data_permissions
+    if IsTracePerApkMode() and _Global.IsMultiUser():
+        # In trace-per-APK mode DEFAULT_PACKAGE isn't installed; defer probing run-as
+        # until _InstallApkAndGrantPermissions installs the target trace package.
+        _Global.use_run_as = not data_permissions.endswith('7')
+    else:
+        _Global.use_run_as = _GetRunAs(data_permissions)
 
     # Storage location varies by user
     _Global.external_storage = '/storage/emulated/' + _Global.current_user + '/chromium_tests_root/'
 
-    # We use the app's home directory for storing several things
-    _Global.base_dir = '/data/user/' + _Global.current_user + '/com.android.angle.test/'
+    _SetCurrentPackage(_Global.package)
 
     if _Global.has_adb_root:
-        # /data/local/tmp/ is not writable by apps.. So use the app path
-        _Global.temp_dir = _Global.base_dir + 'tmp/'
         # Additionally, if we're not the default user, we need to use the app's dir for external storage
         if _Global.IsMultiUser():
             # TODO(b/361388557): Switch to a content provider for this, i.e. `content write`
             logging.warning(
                 '\n\n!!!!! Using app dir for external storage, may not work with chromium scripts, may require `setenforce 0` !!!!!\n'
             )
-            _Global.external_storage = _Global.base_dir + 'chromium_tests_root/'
     else:
         # /sdcard/ is slow (see https://crrev.com/c/3615081 for details)
         # logging will be fully-buffered, can be truncated on crashes
@@ -89,27 +122,88 @@ def _InitializeAndroid(apk_path):
     logging.debug('Temp dir: %s', _Global.temp_dir)
     logging.debug('External storage: %s', _Global.external_storage)
 
-    with zipfile.ZipFile(apk_path) as zf:
-        apk_so_libs = [posixpath.basename(f) for f in zf.namelist() if f.endswith('.so')]
+    if apk_path:
+        with zipfile.ZipFile(apk_path) as zf:
+            apk_so_libs = [posixpath.basename(f) for f in zf.namelist() if f.endswith('.so')]
 
-    # When traces are outside of the apk this lib is also outside
-    interpreter_so_lib = 'libangle_trace_interpreter.so'
-    _Global.traces_outside_of_apk = interpreter_so_lib not in apk_so_libs
+        # When traces are outside of the apk this lib is also outside
+        interpreter_so_lib = 'libangle_trace_interpreter.so'
+        _Global.traces_outside_of_apk = interpreter_so_lib not in apk_so_libs
 
     if logging.getLogger().isEnabledFor(logging.DEBUG):
         logging.debug(_AdbShell('df -h').decode())
 
 
-def Initialize(suite_name):
+def _ReadTraceApksJson():
+    """Returns the content of TRACE_APKS_JSON, or None if the build didn't write it."""
+    if not os.path.exists(TRACE_APKS_JSON):
+        return None
+    with open(TRACE_APKS_JSON) as f:
+        return json.load(f)
+
+
+def _LoadTraceApks():
+    """Loads the trace APKs listed by the build, for --trace-per-apk."""
+    trace_apks = _ReadTraceApksJson()
+    # The build lists no traces when angle_trace_per_apk is not set.
+    if not trace_apks or not trace_apks['traces']:
+        raise Exception('--trace-per-apk requires an Android build with '
+                        'angle_trace_per_apk = true (no trace APKs listed in %s)' %
+                        os.path.abspath(TRACE_APKS_JSON))
+
+    _Global.trace_apks = {
+        entry['trace']: {
+            'apk': entry['apk'],
+            'package': DEFAULT_PACKAGE + entry['package_suffix']
+        } for entry in trace_apks['traces']
+    }
+    _Global.trace_apks_bundle_angle = trace_apks['bundles_angle']
+    logging.info('Trace-per-APK mode: %d trace APKs, ANGLE %s', len(_Global.trace_apks),
+                 'bundled' if _Global.trace_apks_bundle_angle else 'not bundled')
+
+
+def Initialize(suite_name, trace_per_apk):
+    """trace_per_apk: run suite_name (angle_trace_tests) from the build's trace APKs."""
     if _Global.initialized:
         return
 
-    apk_path = _ApkPath(suite_name)
-    if os.path.exists(apk_path):
+    if trace_per_apk:
+        if suite_name != ANGLE_TRACE_TEST_SUITE:
+            raise Exception('--trace-per-apk only applies to %s, not %s' %
+                            (ANGLE_TRACE_TEST_SUITE, suite_name))
+        _LoadTraceApks()
         _Global.is_android = True
-        _InitializeAndroid(apk_path)
+        _InitializeAndroid(None)
+    else:
+        apk_path = _ApkPath(suite_name)
+        if os.path.exists(apk_path):
+            _Global.is_android = True
+            _InitializeAndroid(apk_path)
+        elif suite_name == ANGLE_TRACE_TEST_SUITE:
+            # Only the trace APKs were built, and the flag is missing
+            trace_apks = _ReadTraceApksJson()
+            if trace_apks and trace_apks['traces']:
+                raise Exception('%s is not built. To run the trace APKs of this build '
+                                '(angle_trace_per_apk), add the --trace-per-apk flag' % apk_path)
 
     _Global.initialized = True
+
+
+def IsTracePerApkMode():
+    return _Global.trace_apks is not None
+
+
+def _IsPerTraceSuite(suite_name):
+    return IsTracePerApkMode() and suite_name == ANGLE_TRACE_TEST_SUITE
+
+
+def TracePackageBundlesAngle():
+    assert IsTracePerApkMode()
+    return _Global.trace_apks_bundle_angle
+
+
+def CurrentPackage():
+    return _Global.package
 
 
 def IsAndroid():
@@ -120,6 +214,12 @@ def IsAndroid():
 def _EnsureTestSuite(suite_name):
     assert IsAndroid()
 
+    if _IsPerTraceSuite(suite_name):
+        assert _Global.current_trace, 'Trace-per-APK mode: call PrepareRestrictedTraces([trace]) first'
+        _SetCurrentPackage(_Global.trace_apks[_Global.current_trace]['package'])
+        return
+
+    _SetCurrentPackage(DEFAULT_PACKAGE)
     if _Global.current_suite != suite_name:
         PrepareTestSuite(suite_name)
         _Global.current_suite = suite_name
@@ -165,8 +265,7 @@ def _AdbShell(cmd):
 
 def _AdbShellWithRunAs(cmd):
     if _Global.use_run_as:
-        user_arg = f"--user {_Global.current_user} " if _Global.IsMultiUser() else ""
-        cmd = f"run-as com.android.angle.test {user_arg}sh -c '{cmd}'"
+        cmd = f"{_RunAsPrefix()}sh -c '{cmd}'"
     return _AdbShell(cmd)
 
 
@@ -201,7 +300,7 @@ def _GetRunAs(data_permissions):
 
     # Check if run-as works for the current user
     user_flag = f"--user {_Global.current_user} " if _Global.IsMultiUser() else ""
-    probe_cmd = f"run-as com.android.angle.test {user_flag}id -u 2>/dev/null || true".strip()
+    probe_cmd = f"run-as {_Global.package} {user_flag}id -u 2>/dev/null || true".strip()
     out = _AdbShell(probe_cmd).decode('ascii', errors='replace').strip()
     if out.isdigit():
         return True
@@ -278,12 +377,12 @@ def _AddDeqpFiles(suite_name):
 
 
 def _GetDeviceApkPath():
+    package = _Global.package
     user_flag = f"--user {_Global.current_user} " if _Global.IsMultiUser() else ""
     pm_path = _AdbShell(
-        f"pm path {user_flag}com.android.angle.test || pm path com.android.angle.test || true"
-    ).decode().strip()
+        f"pm path {user_flag}{package} || pm path {package} || true").decode().strip()
     if not pm_path:
-        logging.debug('No installed path found for com.android.angle.test')
+        logging.debug('No installed path found for %s', package)
         return None
     device_apk_path = _RemovePrefix(pm_path, 'package:')
     logging.debug('Device APK path is %s' % device_apk_path)
@@ -316,8 +415,7 @@ def _CompareHashes(local_path, device_path):
 
     if _Global.use_run_as and device_path.startswith('/data'):
         # Use run-as for files that reside on /data, which aren't accessible without root
-        user_arg = f"--user {_Global.current_user} " if _Global.IsMultiUser() else ""
-        cmd = f"run-as com.android.angle.test {user_arg}sh -c '{cmd}'"
+        cmd = f"{_RunAsPrefix()}sh -c '{cmd}'"
 
     device_hash = _AdbShell(cmd).decode().strip()
     if not device_hash:
@@ -340,27 +438,41 @@ def _CheckSameApkInstalled(apk_path):
     return False
 
 
-def PrepareTestSuite(suite_name):
-    apk_path = _ApkPath(suite_name)
-
+def _InstallApkAndGrantPermissions(apk_path):
     if _CheckSameApkInstalled(apk_path):
         logging.info('Skipping APK install because host and device hashes match')
     else:
         logging.info('Installing apk path=%s size=%s' % (apk_path, os.path.getsize(apk_path)))
         _AdbRun(['install', '-r', '-d', apk_path])
 
+    if _Global.IsMultiUser():
+        # Re-probe run-as now that the target package is installed (in trace-per-APK mode,
+        # DEFAULT_PACKAGE may not be installed when _InitializeAndroid runs).
+        _Global.use_run_as = _GetRunAs(_Global.data_permissions)
+
+    package = _Global.package
+    user_flag = f"--user {_Global.current_user} " if _Global.IsMultiUser() else ""
     permissions = [
         'android.permission.CAMERA', 'android.permission.CHANGE_CONFIGURATION',
         'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.RECORD_AUDIO',
         'android.permission.WRITE_EXTERNAL_STORAGE'
     ]
-    _AdbShell('for q in %s;do pm grant com.android.angle.test "$q";done;' %
-              (' '.join(permissions)))
+    _AdbShell('for q in %s;do pm grant %s%s "$q";done;' %
+              (' '.join(permissions), user_flag, package))
 
-    _AdbShell('appops set com.android.angle.test MANAGE_EXTERNAL_STORAGE allow || true')
+    _AdbShell('appops set %s%s MANAGE_EXTERNAL_STORAGE allow || true' % (user_flag, package))
 
     _AdbShell('mkdir -p ' + _Global.external_storage)
     _AdbShell('mkdir -p %s' % _Global.temp_dir)
+
+
+def PrepareTestSuite(suite_name):
+    if _IsPerTraceSuite(suite_name):
+        # Each trace APK is installed by PrepareRestrictedTraces([trace])
+        return
+
+    _SetCurrentPackage(DEFAULT_PACKAGE)
+    _InstallApkAndGrantPermissions(_ApkPath(suite_name))
 
     if suite_name == ANGLE_TRACE_TEST_SUITE:
         _AddRestrictedTracesJson()
@@ -379,7 +491,72 @@ def PrepareTestSuite(suite_name):
         ])
 
 
+def SetKeepTraceApks(keep):
+    """Trace-per-APK mode: keep each trace's APK installed after its tests, instead of
+    uninstalling it before the next trace and at the end of the run."""
+    _Global.keep_trace_apks = keep
+
+
+def PrepareTraceApk(trace):
+    """Trace-per-APK mode: installs (if changed) and sets up the APK of one trace.
+
+    Uninstalls the APK of the previous trace first, unless SetKeepTraceApks(True)."""
+    assert IsTracePerApkMode()
+    if trace not in _Global.trace_apks:
+        raise Exception('No trace APK for %s in %s' % (trace, TRACE_APKS_JSON))
+
+    entry = _Global.trace_apks[trace]
+    if trace == _Global.current_trace:
+        # Installed by the previous call
+        _SetCurrentPackage(entry['package'])
+    else:
+        UninstallCurrentTraceApk()
+        _SetCurrentPackage(entry['package'])
+        _InstallApkAndGrantPermissions(entry['apk'])
+
+    _Global.current_trace = trace
+    _Global.current_suite = None
+
+
+def UninstallCurrentTraceApk():
+    """Trace-per-APK mode: uninstalls the APK of the current trace, unless SetKeepTraceApks(True).
+
+    Does nothing in other modes, so the scripts can call it when they finish whatever the mode."""
+    if not IsTracePerApkMode() or _Global.current_trace is None or _Global.keep_trace_apks:
+        return
+
+    package = _Global.trace_apks[_Global.current_trace]['package']
+    logging.info('Uninstalling %s', package)
+    try:
+        _AdbRun(['uninstall', package])
+    except subprocess.CalledProcessError as e:
+        # Not a test failure, and this may run while handling another exception
+        logging.warning('Failed to uninstall %s: %s', package, e)
+    _Global.current_trace = None
+
+
+def TracePerApkTraces():
+    """Trace-per-APK mode: the traces that have an APK.
+
+    In the build's order (as in gen/trace_list.json), like the tests of angle_trace_tests."""
+    assert IsTracePerApkMode()
+    return list(_Global.trace_apks)
+
+
+def _ListPerTraceTests():
+    tests = ['TraceTest.' + trace for trace in TracePerApkTraces()]
+    return '\n'.join(['Tests list:'] + tests + ['End tests list.'])
+
+
 def PrepareRestrictedTraces(traces):
+    if IsTracePerApkMode():
+        traces = list(traces)
+        if len(traces) != 1:
+            raise Exception('Trace-per-APK mode prepares one trace at a time, got %d' %
+                            len(traces))
+        PrepareTraceApk(traces[0])
+        return
+
     start = time.time()
     total_size = 0
     skipped = 0
@@ -390,12 +567,8 @@ def PrepareRestrictedTraces(traces):
     # of the trace on the device, so keep that in mind as space becomes a problem in the future.
     app_tmp_path = '/data/local/tmp/angle_traces/'
 
-    user_arg = f"--user {_Global.current_user} " if _Global.IsMultiUser() else ""
-
     if _Global.use_run_as:
-        _AdbShell(
-            f"mkdir -p {app_tmp_path} && run-as com.android.angle.test {user_arg}mkdir -p angle_traces"
-        )
+        _AdbShell(f"mkdir -p {app_tmp_path} && {_RunAsPrefix()}mkdir -p angle_traces")
     else:
         _AdbShell('mkdir -p ' + app_tmp_path + ' ' + _Global.base_dir + 'angle_traces/')
 
@@ -429,7 +602,7 @@ def PrepareRestrictedTraces(traces):
             logging.debug('_PushToAppDir: Pushing %s to %s' % (local_path, tmp_path))
             try:
                 _AdbRun(['push', local_path, tmp_path])
-                _AdbShell(f"run-as com.android.angle.test {user_arg}cp {tmp_path} ./angle_traces/")
+                _AdbShell(f"{_RunAsPrefix()}cp {tmp_path} ./angle_traces/")
                 _AdbShell('rm ' + tmp_path)
             finally:
                 _RemoveDeviceFile(tmp_path)
@@ -533,9 +706,12 @@ am instrument --user {user} -w \
     -e org.chromium.native_test.NativeTestInstrumentationTestRunner.ShardNanoTimeout "1000000000000000000" \
     -e org.chromium.native_test.NativeTestInstrumentationTestRunner.NativeTestActivity \
     com.android.angle.test.AngleUnitTestActivity \
-    com.android.angle.test/org.chromium.build.gtest_apk.NativeTestInstrumentationTestRunner
+    {package}/org.chromium.build.gtest_apk.NativeTestInstrumentationTestRunner
         '''.format(
-            user=_Global.current_user, out=temp_device_file, flags=r' '.join(flags)).strip()
+            user=_Global.current_user,
+            out=temp_device_file,
+            flags=r' '.join(flags),
+            package=_Global.package).strip()
 
         capture_out_dir = os.environ.get('ANGLE_CAPTURE_OUT_DIR')
         if capture_out_dir:
@@ -586,6 +762,10 @@ def _RemoveFlag(args, f):
 
 
 def RunTests(test_suite, args, stdoutfile=None, log_output=True):
+    if _IsPerTraceSuite(test_suite) and '--list-tests' in args:
+        # Each trace APK only contains its own trace, so list from the build output instead
+        return 0, _ListPerTraceTests(), {'interrupted': False}
+
     _EnsureTestSuite(test_suite)
 
     args = args[:]

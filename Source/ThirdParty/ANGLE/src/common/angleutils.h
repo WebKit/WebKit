@@ -97,73 +97,88 @@ struct PerfMonitorTriplet
     uint64_t value;
 };
 
-#define ANGLE_VK_PERF_COUNTERS_X(FN)               \
-    FN(commandQueueSubmitCallsTotal)               \
-    FN(vkQueueSubmitCallsTotal)                    \
-    FN(commandQueueWaitSemaphoresTotal)            \
-    FN(renderPasses)                               \
-    FN(writeDescriptorSets)                        \
-    FN(flushedOutsideRenderPassCommandBuffers)     \
-    FN(swapchainCreate)                            \
-    FN(swapchainResolveInSubpass)                  \
-    FN(swapchainResolveOutsideSubpass)             \
-    FN(resolveImageCommands)                       \
-    FN(colorLoadOpClears)                          \
-    FN(colorLoadOpLoads)                           \
-    FN(colorLoadOpNones)                           \
-    FN(colorStoreOpStores)                         \
-    FN(colorStoreOpNones)                          \
-    FN(colorClearAttachments)                      \
-    FN(depthLoadOpClears)                          \
-    FN(depthLoadOpLoads)                           \
-    FN(depthLoadOpNones)                           \
-    FN(depthStoreOpStores)                         \
-    FN(depthStoreOpNones)                          \
-    FN(depthClearAttachments)                      \
-    FN(stencilLoadOpClears)                        \
-    FN(stencilLoadOpLoads)                         \
-    FN(stencilLoadOpNones)                         \
-    FN(stencilStoreOpStores)                       \
-    FN(stencilStoreOpNones)                        \
-    FN(stencilClearAttachments)                    \
-    FN(colorAttachmentUnresolves)                  \
-    FN(depthAttachmentUnresolves)                  \
-    FN(stencilAttachmentUnresolves)                \
-    FN(colorAttachmentResolves)                    \
-    FN(depthAttachmentResolves)                    \
-    FN(stencilAttachmentResolves)                  \
-    FN(readOnlyDepthStencilRenderPasses)           \
-    FN(pipelineCreationCacheHits)                  \
-    FN(pipelineCreationCacheMisses)                \
-    FN(pipelineCreationTotalCacheHitsDurationNs)   \
-    FN(pipelineCreationTotalCacheMissesDurationNs) \
-    FN(monolithicPipelineCreation)                 \
-    FN(descriptorSetAllocations)                   \
-    FN(descriptorSetCacheTotalSize)                \
-    FN(uniformsAndXfbDescriptorSetCacheHits)       \
-    FN(uniformsAndXfbDescriptorSetCacheMisses)     \
-    FN(uniformsAndXfbDescriptorSetCacheTotalSize)  \
-    FN(textureDescriptorSetCacheHits)              \
-    FN(textureDescriptorSetCacheMisses)            \
-    FN(textureDescriptorSetCacheTotalSize)         \
-    FN(uniformBuffersDescriptorSetCacheHits)       \
-    FN(uniformBuffersDescriptorSetCacheMisses)     \
-    FN(uniformBuffersDescriptorSetCacheTotalSize)  \
-    FN(shaderResourcesDescriptorSetCacheHits)      \
-    FN(shaderResourcesDescriptorSetCacheMisses)    \
-    FN(shaderResourcesDescriptorSetCacheTotalSize) \
-    FN(deviceMemoryImageAllocationFallbacks)       \
-    FN(tileMemoryImages)                           \
-    FN(fallbackFromTileMemory)                     \
-    FN(mutableTexturesUploaded)                    \
-    FN(fullImageClears)                            \
-    FN(buffersGhosted)                             \
-    FN(vertexArraySyncStateCalls)                  \
-    FN(allocateNewBufferBlockCalls)                \
-    FN(bufferSuballocationCalls)                   \
-    FN(framebufferCacheSize)                       \
-    FN(pendingSubmissionGarbageObjects)            \
-    FN(graphicsDriverUniformsUpdated)
+#define ANGLE_VK_PERF_COUNTERS_X(FN)                  \
+    FN(commandQueueSubmitCallsTotal)                  \
+    FN(vkQueueSubmitCallsTotal)                       \
+    FN(commandQueueWaitSemaphoresTotal)               \
+    FN(renderPasses)                                  \
+    FN(writeDescriptorSets)                           \
+    FN(flushedOutsideRenderPassCommandBuffers)        \
+    FN(swapchainCreate)                               \
+    FN(swapchainResolveInSubpass)                     \
+    FN(swapchainResolveOutsideSubpass)                \
+    FN(resolveImageCommands)                          \
+    FN(colorLoadOpClears)                             \
+    FN(colorLoadOpLoads)                              \
+    FN(colorLoadOpNones)                              \
+    FN(colorStoreOpStores)                            \
+    FN(colorStoreOpNones)                             \
+    FN(colorClearAttachments)                         \
+    FN(depthLoadOpClears)                             \
+    FN(depthLoadOpLoads)                              \
+    FN(depthLoadOpNones)                              \
+    FN(depthStoreOpStores)                            \
+    FN(depthStoreOpNones)                             \
+    FN(depthClearAttachments)                         \
+    FN(stencilLoadOpClears)                           \
+    FN(stencilLoadOpLoads)                            \
+    FN(stencilLoadOpNones)                            \
+    FN(stencilStoreOpStores)                          \
+    FN(stencilStoreOpNones)                           \
+    FN(stencilClearAttachments)                       \
+    FN(colorAttachmentUnresolves)                     \
+    FN(depthAttachmentUnresolves)                     \
+    FN(stencilAttachmentUnresolves)                   \
+    FN(colorAttachmentResolves)                       \
+    FN(depthAttachmentResolves)                       \
+    FN(stencilAttachmentResolves)                     \
+    FN(readOnlyDepthStencilRenderPasses)              \
+    FN(monolithicPipelineCreation)                    \
+    FN(descriptorSetAllocations)                      \
+    FN(descriptorSetCacheTotalSize)                   \
+    FN(uniformsAndXfbDescriptorSetCacheHits)          \
+    FN(uniformsAndXfbDescriptorSetCacheMisses)        \
+    FN(uniformsAndXfbDescriptorSetCacheTotalSize)     \
+    FN(textureDescriptorSetCacheHits)                 \
+    FN(textureDescriptorSetCacheMisses)               \
+    FN(textureDescriptorSetCacheTotalSize)            \
+    FN(uniformBuffersDescriptorSetCacheHits)          \
+    FN(uniformBuffersDescriptorSetCacheMisses)        \
+    FN(uniformBuffersDescriptorSetCacheTotalSize)     \
+    FN(shaderResourcesDescriptorSetCacheHits)         \
+    FN(shaderResourcesDescriptorSetCacheMisses)       \
+    FN(shaderResourcesDescriptorSetCacheTotalSize)    \
+    FN(deviceMemoryImageAllocationFallbacks)          \
+    FN(tileMemoryImages)                              \
+    FN(fallbackFromTileMemory)                        \
+    FN(mutableTexturesUploaded)                       \
+    FN(fullImageClears)                               \
+    FN(buffersGhosted)                                \
+    FN(vertexArraySyncStateCalls)                     \
+    FN(allocateNewBufferBlockCalls)                   \
+    FN(bufferSuballocationCalls)                      \
+    FN(framebufferCacheSize)                          \
+    FN(pendingSubmissionGarbageObjects)               \
+    FN(graphicsDriverUniformsUpdated)                 \
+                                                      \
+    FN(pipelineCreationCacheHits)                     \
+    FN(pipelineCreationCacheMisses)                   \
+    FN(pipelineCreationCacheHitsDurationNs)           \
+    FN(pipelineCreationCacheMissesDurationNs)         \
+    FN(pipelineCreationCacheDrawHits)                 \
+    FN(pipelineCreationCacheDrawMisses)               \
+    FN(pipelineCreationCacheDrawHitsDurationNs)       \
+    FN(pipelineCreationCacheDrawMissesDurationNs)     \
+                                                      \
+    FN(pipelineCreationCompleteCacheHits)             \
+    FN(pipelineCreationCompleteCacheMisses)           \
+    FN(pipelineCreationCompleteCacheHitsDurationNs)   \
+    FN(pipelineCreationCompleteCacheMissesDurationNs) \
+                                                      \
+    FN(pipelineCreationShadersCacheHits)              \
+    FN(pipelineCreationShadersCacheMisses)            \
+    FN(pipelineCreationShadersCacheHitsDurationNs)    \
+    FN(pipelineCreationShadersCacheMissesDurationNs)
 
 #define ANGLE_VK_API_PERF_COUNTER_GROUPS_X(FN) \
     FN(Command)                                \
@@ -185,6 +200,8 @@ struct PerfMonitorTriplet
 struct VulkanPerfCounters
 {
     ANGLE_VK_PERF_COUNTERS_X(ANGLE_DECLARE_PERF_COUNTER)
+    std::vector<float> pipelineLatencyDataHits;
+    std::vector<float> pipelineLatencyDataMisses;
 };
 
 #undef ANGLE_DECLARE_PERF_COUNTER

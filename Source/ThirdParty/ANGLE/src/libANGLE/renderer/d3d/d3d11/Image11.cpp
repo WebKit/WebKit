@@ -80,7 +80,7 @@ angle::Result Image11::GenerateMipmap(const gl::Context *context,
     uint8_t *destData         = static_cast<uint8_t *>(destMapped.pData);
 
     auto mipGenerationFunction =
-        d3d11::Format::Get(src->getInternalFormat(), rendererCaps).format().mipGenerationFunction;
+        d3d11::Format::Get(src->getInternalFormat(), rendererCaps).format().mipGenerationFunction();
     mipGenerationFunction(src->getWidth(), src->getHeight(), src->getDepth(), sourceData,
                           srcMapped.RowPitch, srcMapped.DepthPitch, destData, destMapped.RowPitch,
                           destMapped.DepthPitch);
@@ -132,10 +132,11 @@ angle::Result Image11::CopyImage(const gl::Context *context,
         destOffset.y * destMapped.RowPitch + destOffset.z * destMapped.DepthPitch);
 
     CopyImageCHROMIUM(sourceData, srcMapped.RowPitch, sourcePixelBytes, srcMapped.DepthPitch,
-                      sourceFormat.pixelReadFunction, destData, destMapped.RowPitch, destPixelBytes,
-                      destMapped.DepthPitch, destFormat.pixelWriteFunction, destUnsizedFormat,
-                      destFormatInfo.componentType, sourceBox.width, sourceBox.height,
-                      sourceBox.depth, unpackFlipY, unpackPremultiplyAlpha, unpackUnmultiplyAlpha);
+                      sourceFormat.pixelReadFunction(), destData, destMapped.RowPitch,
+                      destPixelBytes, destMapped.DepthPitch, destFormat.pixelWriteFunction(),
+                      destUnsizedFormat, destFormatInfo.componentType, sourceBox.width,
+                      sourceBox.height, sourceBox.depth, unpackFlipY, unpackPremultiplyAlpha,
+                      unpackUnmultiplyAlpha);
 
     dest->markDirty();
 
@@ -674,21 +675,7 @@ angle::Result Image11::createStagingTexture(const gl::Context *context)
             desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ | D3D11_CPU_ACCESS_WRITE;
             desc.MiscFlags      = 0;
 
-            if (formatInfo.dataInitializerFunction != nullptr)
-            {
-                gl::TexLevelArray<D3D11_SUBRESOURCE_DATA> initialData;
-                ANGLE_TRY(d3d11::GenerateInitialTextureData(
-                    context, mInternalFormat, mRenderer->getRenderer11DeviceCaps(), width, height,
-                    depth, lodOffset + 1, &initialData));
-
-                ANGLE_TRY(mRenderer->allocateTexture(context11, desc, formatInfo,
-                                                     initialData.data(), &mStagingTexture));
-            }
-            else
-            {
-                ANGLE_TRY(
-                    mRenderer->allocateTexture(context11, desc, formatInfo, &mStagingTexture));
-            }
+            ANGLE_TRY(mRenderer->allocateTexture(context11, desc, formatInfo, &mStagingTexture));
 
             mStagingTexture.setInternalName("Image11::StagingTexture3D");
             mStagingSubresource = D3D11CalcSubresource(lodOffset, 0, lodOffset + 1);
@@ -712,21 +699,7 @@ angle::Result Image11::createStagingTexture(const gl::Context *context)
             desc.CPUAccessFlags     = D3D11_CPU_ACCESS_READ | D3D11_CPU_ACCESS_WRITE;
             desc.MiscFlags          = 0;
 
-            if (formatInfo.dataInitializerFunction != nullptr)
-            {
-                gl::TexLevelArray<D3D11_SUBRESOURCE_DATA> initialData;
-                ANGLE_TRY(d3d11::GenerateInitialTextureData(
-                    context, mInternalFormat, mRenderer->getRenderer11DeviceCaps(), width, height,
-                    1, lodOffset + 1, &initialData));
-
-                ANGLE_TRY(mRenderer->allocateTexture(context11, desc, formatInfo,
-                                                     initialData.data(), &mStagingTexture));
-            }
-            else
-            {
-                ANGLE_TRY(
-                    mRenderer->allocateTexture(context11, desc, formatInfo, &mStagingTexture));
-            }
+            ANGLE_TRY(mRenderer->allocateTexture(context11, desc, formatInfo, &mStagingTexture));
 
             mStagingTexture.setInternalName("Image11::StagingTexture2D");
             mStagingSubresource = D3D11CalcSubresource(lodOffset, 0, lodOffset + 1);
@@ -735,6 +708,29 @@ angle::Result Image11::createStagingTexture(const gl::Context *context)
 
         default:
             UNREACHABLE();
+    }
+
+    // Initialize the staging texture by mapping it rather than passing initial data to
+    // CreateTexture2D/3D, which is known to trigger driver bugs.
+    if (formatInfo.dataInitializerFunction != nullptr)
+    {
+        const UINT mipLevels = static_cast<UINT>(lodOffset + 1);
+        for (UINT mipLevel = 0; mipLevel < mipLevels; ++mipLevel)
+        {
+            const UINT subresource = D3D11CalcSubresource(mipLevel, 0, mipLevels);
+            D3D11_MAPPED_SUBRESOURCE mappedImage;
+            ANGLE_TRY(mRenderer->mapResource(context, mStagingTexture.get(), subresource,
+                                             D3D11_MAP_WRITE, 0, &mappedImage));
+
+            formatInfo.dataInitializerFunction(
+                std::max(static_cast<GLuint>(width) >> mipLevel, 1u),
+                std::max(static_cast<GLuint>(height) >> mipLevel, 1u),
+                std::max(static_cast<GLuint>(depth) >> mipLevel, 1u),
+                static_cast<uint8_t *>(mappedImage.pData), mappedImage.RowPitch,
+                mappedImage.DepthPitch);
+
+            mRenderer->getDeviceContext()->Unmap(mStagingTexture.get(), subresource);
+        }
     }
 
     mDirty = false;

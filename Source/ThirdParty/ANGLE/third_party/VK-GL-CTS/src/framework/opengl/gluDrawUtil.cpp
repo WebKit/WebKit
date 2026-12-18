@@ -27,11 +27,11 @@
 #include "glwFunctions.hpp"
 #include "glwEnums.hpp"
 #include "deInt32.h"
-#include "deMemory.h"
 
 #include <vector>
 #include <set>
 #include <iterator>
+#include <cstring>
 
 namespace glu
 {
@@ -341,11 +341,11 @@ static void copyToLayout(void *dstBasePtr, const VertexAttributeDescriptor &dstV
         const int srcStride = srcPtr.stride != 0 ? srcPtr.stride : elementSize;
 
         for (int ndx = 0; ndx < dstVA.numElements; ndx++)
-            deMemcpy((uint8_t *)dstBasePtr + (uintptr_t)dstVA.pointer + ndx * dstStride,
-                     (const uint8_t *)srcPtr.data + ndx * srcStride, elementSize);
+            std::memcpy((uint8_t *)dstBasePtr + (uintptr_t)dstVA.pointer + ndx * dstStride,
+                        (const uint8_t *)srcPtr.data + ndx * srcStride, elementSize);
     }
     else
-        deMemcpy((uint8_t *)dstBasePtr + (uintptr_t)dstVA.pointer, srcPtr.data, elementSize * dstVA.numElements);
+        std::memcpy((uint8_t *)dstBasePtr + (uintptr_t)dstVA.pointer, srcPtr.data, elementSize * dstVA.numElements);
 }
 
 void uploadBufferData(const glw::Functions &gl, uint32_t buffer, uint32_t usage, const VertexBufferLayout &layout,

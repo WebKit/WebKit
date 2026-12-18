@@ -58,24 +58,38 @@ template_autogen_inl = """// GENERATED FILE - DO NOT EDIT.
 #include "libANGLE/renderer/Format.h"
 #include "libANGLE/cl_types.h"
 
+#include <array>
+
 #include "image_util/copyimage.h"
 #include "image_util/generatemip.h"
 #include "image_util/loadimage.h"
 
 namespace angle
 {{
+namespace
+{{
 
-static constexpr rx::FastCopyFunctionMap::Entry BGRAEntry = {{angle::FormatID::R8G8B8A8_UNORM,
-                                                             CopyBGRA8ToRGBA8}};
-static constexpr rx::FastCopyFunctionMap::Entry RGBAEntry = {{angle::FormatID::R8G8B8A8_UNORM,
-                                                             CopyRGBA8ToRGBA8}};
-static constexpr rx::FastCopyFunctionMap BGRACopyFunctions = {{&BGRAEntry, 1}};
-static constexpr rx::FastCopyFunctionMap RGBACopyFunctions = {{&RGBAEntry, 1}};
-static constexpr rx::FastCopyFunctionMap NoCopyFunctions;
+struct PixelReadWriteFunctions
+{{
+    rx::PixelReadFunction read;
+    rx::PixelWriteFunction write;
+}};
 
-const Format gFormatInfoTable[] = {{
+constexpr std::array<rx::MipGenerationFunction, {num_mip_generation_functions}>
+    kMipGenerationFunctions = {{
+{mip_generation_functions}
+}};
+
+constexpr std::array<PixelReadWriteFunctions, {num_pixel_read_write_functions}>
+    kPixelReadWriteFunctions = {{{{
+{pixel_read_write_functions}
+}}}};
+
+}}  // namespace
+
+extern constexpr Format gFormatInfoTable[] = {{
     // clang-format off
-    {{ FormatID::NONE, GL_NONE, GL_NONE, nullptr, NoCopyFunctions, nullptr, nullptr, GL_NONE, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, false, false, false, false, gl::VertexAttribType::InvalidEnum }},
+    {{ FormatID::NONE, GL_NONE, GL_NONE, 0, 0, GL_NONE, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, false, false, false, false, gl::VertexAttribType::InvalidEnum }},
 {angle_format_info_cases}    // clang-format on
 }};
 
@@ -170,6 +184,21 @@ FormatID Format::CLDEPTHSTENCILFormatToID(cl_channel_type internalChannelType)
     }}
 }}
 #endif  // ANGLE_ENABLE_CL
+
+rx::MipGenerationFunction Format::mipGenerationFunction() const
+{{
+    return kMipGenerationFunctions[mipGenerationFunctionIndex];
+}}
+
+rx::PixelReadFunction Format::pixelReadFunction() const
+{{
+    return kPixelReadWriteFunctions[pixelReadWriteFunctionIndex].read;
+}}
+
+rx::PixelWriteFunction Format::pixelWriteFunction() const
+{{
+    return kPixelReadWriteFunctions[pixelReadWriteFunctionIndex].write;
+}}
 
 const Format *GetFormatInfoTable()
 {{
@@ -283,7 +312,7 @@ def get_color_write_function(angle_format):
     return 'WriteColor<' + channel_struct + ', ' + write_component_type + '>'
 
 
-format_entry_template = """    {{ FormatID::{id}, {glInternalFormat}, {fboImplementationInternalFormat}, {mipGenerationFunction}, {fastCopyFunctions}, {colorReadFunction}, {colorWriteFunction}, {namedComponentType}, {R}, {G}, {B}, {A}, {L}, {D}, {S}, {pixelBytes}, {componentAlignmentMask}, {isBlock}, {isFixed}, {isScaled}, {isSRGB}, {isYUV}, {vertexAttribType} }},
+format_entry_template = """    {{ FormatID::{id}, {glInternalFormat}, {fboImplementationInternalFormat}, {mipGenerationFunctionIndex}, {pixelReadWriteFunctionIndex}, {namedComponentType}, {R}, {G}, {B}, {A}, {L}, {D}, {S}, {pixelBytes}, {componentAlignmentMask}, {isBlock}, {isFixed}, {isScaled}, {isSRGB}, {isYUV}, {vertexAttribType} }},
 """
 
 
@@ -372,13 +401,9 @@ def bool_str(cond):
     return "true" if cond else "false"
 
 
-def json_to_table_data(format_id, json, angle_to_gl):
-
-    table_data = ""
-
+def _build_parsed_table_data(format_id, json, angle_to_gl):
     parsed = {
         "id": format_id,
-        "fastCopyFunctions": "NoCopyFunctions",
     }
 
     for k, v in sorted(json.items()):
@@ -412,15 +437,6 @@ def json_to_table_data(format_id, json, angle_to_gl):
 
     parsed["namedComponentType"] = get_named_component_type(parsed["componentType"])
 
-    if format_id == "B8G8R8A8_UNORM":
-        parsed["fastCopyFunctions"] = "BGRACopyFunctions"
-
-    if format_id == "R8G8B8A8_UNORM":
-        parsed["fastCopyFunctions"] = "RGBACopyFunctions"
-
-    if format_id == "R8G8B8A8_UNORM_SRGB":
-        parsed["fastCopyFunctions"] = "RGBACopyFunctions"
-
     is_block = format_id.endswith("_BLOCK")
 
     pixel_bytes = 0
@@ -447,7 +463,17 @@ def json_to_table_data(format_id, json, angle_to_gl):
 
     parsed["vertexAttribType"] = "gl::VertexAttribType::" + get_vertex_attrib_type(format_id)
 
-    return format_entry_template.format(**parsed)
+    return parsed
+
+
+def _build_indexed_table(items, default_item):
+    # Pin index 0 to default_item to match FormatID::NONE's hardcoded 0.
+    unique_items = sorted({item for item in items if item != default_item})
+    table = [default_item] + unique_items
+    # mipGenerationFunctionIndex and pixelReadWriteFunctionIndex are both uint8_t.
+    assert len(table) <= 256, f"Too many unique entries: {len(table)}"
+    index_map = {item: i for i, item in enumerate(table)}
+    return table, index_map
 
 
 # For convenience of the Vulkan backend, place depth/stencil formats first.  This allows
@@ -470,13 +496,26 @@ def sorted_ds_first(all_angle):
 
 
 def parse_angle_format_table(all_angle, json_data, angle_to_gl):
-    table_data = ''
+    parsed_entries = []
     for format_id in sorted_ds_first(all_angle):
         assert (format_id != 'NONE')
         format_info = json_data[format_id] if format_id in json_data else {}
-        table_data += json_to_table_data(format_id, format_info, angle_to_gl)
+        parsed_entries.append(_build_parsed_table_data(format_id, format_info, angle_to_gl))
 
-    return table_data
+    mip_gen_funcs, mip_gen_map = _build_indexed_table(
+        [p["mipGenerationFunction"] for p in parsed_entries], "nullptr")
+    pixel_rw_funcs, pixel_rw_map = _build_indexed_table(
+        [(p["colorReadFunction"], p["colorWriteFunction"]) for p in parsed_entries],
+        ("nullptr", "nullptr"))
+
+    table_data = ''
+    for parsed in parsed_entries:
+        parsed["mipGenerationFunctionIndex"] = mip_gen_map[parsed["mipGenerationFunction"]]
+        parsed["pixelReadWriteFunctionIndex"] = pixel_rw_map[(parsed["colorReadFunction"],
+                                                              parsed["colorWriteFunction"])]
+        table_data += format_entry_template.format(**parsed)
+
+    return table_data, mip_gen_funcs, pixel_rw_funcs
 
 
 def gen_enum_string(all_angle):
@@ -536,7 +575,8 @@ def main():
     json_data = angle_format.load_json(data_source_name)
     all_angle = angle_to_gl.keys()
 
-    angle_format_cases = parse_angle_format_table(all_angle, json_data, angle_to_gl)
+    angle_format_cases, mip_gen_funcs, pixel_rw_funcs = parse_angle_format_table(
+        all_angle, json_data, angle_to_gl)
     switch_data = gen_map_switch_string(gl_to_angle)
 
     cl_a_switch_data = gen_map_switch_string(cl_a_to_angle)
@@ -553,6 +593,11 @@ def main():
         script_name=os.path.basename(sys.argv[0]),
         angle_format_info_cases=angle_format_cases,
         angle_format_switch=switch_data,
+        num_mip_generation_functions=len(mip_gen_funcs),
+        mip_generation_functions=",\n".join(f"        {fn}" for fn in mip_gen_funcs) + ",",
+        num_pixel_read_write_functions=len(pixel_rw_funcs),
+        pixel_read_write_functions=",\n".join(f"        {{{r}, {w}}}" for r, w in pixel_rw_funcs) +
+        ",",
         data_source_name=data_source_name,
         angle_a_format_switch=cl_a_switch_data,
         angle_r_format_switch=cl_r_switch_data,

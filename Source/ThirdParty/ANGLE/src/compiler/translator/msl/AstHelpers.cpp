@@ -403,3 +403,14 @@ TIntermTyped &sh::AsType(SymbolEnv &symbolEnv, const TType &toType, TIntermTyped
     return symbolEnv.callFunctionOverload(Name("as_type", SymbolType::BuiltIn), toType,
                                           *new TIntermSequence{&fromNode}, 1, &targ);
 }
+
+bool sh::NeedsObscureIndirectIndex(const TType &type)
+{
+    // Resource, interface-block, and fragment-output arrays require constant indices (e.g.
+    // resolved via loop unrolling), so there is no need to obscure them.
+    const TQualifier qualifier = type.getQualifier();
+    return !IsOpaqueType(type.getBasicType()) && !type.isStructureContainingSamplers() &&
+           !type.isInterfaceBlock() && qualifier != EvqFragData &&
+           qualifier != EvqSecondaryFragDataEXT && qualifier != EvqFragmentOut &&
+           qualifier != EvqFragmentInOut;
+}

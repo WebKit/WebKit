@@ -385,12 +385,22 @@ impl BlockStats {
 }
 
 fn transform_blocks_in_reverse_order(state: &mut State, block: &mut Block) -> BlockStats {
+    // First visit the merge chain, last block first.
     let mut merge_block_stats = BlockStats::new();
-    // First visit the merge block
-    if let Some(merge_block) = block.merge_block.as_mut() {
-        merge_block_stats = transform_blocks_in_reverse_order(state, merge_block);
-    }
+    traverser::transformer::for_each_in_merge_chain_reverse(block, |block| {
+        merge_block_stats =
+            transform_block_and_sub_blocks_in_reverse_order(state, block, merge_block_stats);
+    });
+    merge_block_stats
+}
 
+// Transforms the sub-blocks of `block` and then `block` itself, given the stats of its (already
+// transformed) merge block.  The merge block itself is not visited.
+fn transform_block_and_sub_blocks_in_reverse_order(
+    state: &mut State,
+    block: &mut Block,
+    merge_block_stats: BlockStats,
+) -> BlockStats {
     let is_loop = matches!(block.get_terminating_op(), OpCode::Loop | OpCode::DoLoop);
     let is_do_loop = matches!(block.get_terminating_op(), OpCode::DoLoop);
 

@@ -10,6 +10,9 @@
 
 #include "common/debug.h"
 #include "libANGLE/Display.h"
+#include "libANGLE/Texture.h"
+#include "libANGLE/renderer/gl/StateManagerGL.h"
+#include "libANGLE/renderer/gl/renderergl_utils.h"
 
 namespace rx
 {
@@ -101,6 +104,11 @@ egl::Error SurfaceEGL::querySurfacePointerANGLE(EGLint attribute, void **value)
 
 egl::Error SurfaceEGL::bindTexImage(const gl::Context *context, gl::Texture *texture, EGLint buffer)
 {
+    // eglBindTexImage replaces the texture's storage before TextureGL::bindTexImage() runs.
+    if (texture->getState().hasBeenBoundAsAttachment())
+    {
+        GetStateManagerGL(context)->flushBeforeAttachmentReallocation();
+    }
     EGLBoolean success = mEGL->bindTexImage(mSurface, buffer);
     if (success == EGL_FALSE)
     {
@@ -111,6 +119,10 @@ egl::Error SurfaceEGL::bindTexImage(const gl::Context *context, gl::Texture *tex
 
 egl::Error SurfaceEGL::releaseTexImage(const gl::Context *context, EGLint buffer)
 {
+    // eglReleaseTexImage releases the bound texture's storage before TextureGL::releaseTexImage()
+    // runs.  The texture is not known here, so flush whether or not it has been bound as an
+    // attachment.
+    GetStateManagerGL(context)->flushBeforeAttachmentReallocation();
     EGLBoolean success = mEGL->releaseTexImage(mSurface, buffer);
     if (success == EGL_FALSE)
     {

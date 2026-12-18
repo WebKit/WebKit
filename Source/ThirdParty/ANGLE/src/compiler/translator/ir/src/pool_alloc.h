@@ -9,6 +9,8 @@
 #ifndef COMPILER_TRANSLATOR_IR_SRC_POOL_ALLOC_H_
 #define COMPILER_TRANSLATOR_IR_SRC_POOL_ALLOC_H_
 
+#include <stddef.h>
+
 namespace angle
 {
 class PoolAllocator;
@@ -20,8 +22,8 @@ namespace ir
 {
 namespace ffi
 {
-void initialize_global_pool_index();
-void free_global_pool_index();
+bool initialize_global_pool_index(size_t callerId);
+void free_global_pool_index(size_t callerId);
 void set_global_pool_allocator(angle::PoolAllocator *allocator);
 }  // namespace ffi
 }  // namespace ir

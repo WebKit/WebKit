@@ -22,6 +22,8 @@
  *//*--------------------------------------------------------------------*/
 
 #include "deArrayBuffer.hpp"
+#include "deMemory.h"
+#include <cstring>
 
 #if defined(DE_VALGRIND_BUILD) && defined(HAVE_VALGRIND_MEMCHECK_H)
 #include <valgrind/memcheck.h>
@@ -191,7 +193,7 @@ void ArrayBuffer_selfTest(void)
         int dst;
         *source.getElementPtr(1) = 2;
 
-        deMemcpy(&dst, (int *)source.getPtr() + 1, sizeof(int));
+        std::memcpy(&dst, (int *)source.getPtr() + 1, sizeof(int));
 
         DE_TEST_ASSERT(dst == 2);
     }
@@ -202,7 +204,7 @@ void ArrayBuffer_selfTest(void)
         int dst;
         *source.getElementPtr(1) = 2;
 
-        deMemcpy(&dst, (int *)source.getPtr() + 1, sizeof(int));
+        std::memcpy(&dst, (int *)source.getPtr() + 1, sizeof(int));
 
         DE_TEST_ASSERT(dst == 2);
     }
@@ -213,7 +215,7 @@ void ArrayBuffer_selfTest(void)
         int dst;
         *source.getElementPtr(1) = 2;
 
-        deMemcpy(&dst, (uint8_t *)source.getPtr() + 64, sizeof(int));
+        std::memcpy(&dst, (uint8_t *)source.getPtr() + 64, sizeof(int));
 
         DE_TEST_ASSERT(dst == 2);
     }
@@ -224,7 +226,7 @@ void ArrayBuffer_selfTest(void)
         int dst;
         *source.getElementPtr(1) = 2;
 
-        deMemcpy(&dst, (uint8_t *)source.getPtr() + 64, sizeof(int));
+        std::memcpy(&dst, (uint8_t *)source.getPtr() + 64, sizeof(int));
 
         DE_TEST_ASSERT(dst == 2);
     }

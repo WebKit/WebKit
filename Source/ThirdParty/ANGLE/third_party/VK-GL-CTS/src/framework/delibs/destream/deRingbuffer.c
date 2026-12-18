@@ -28,6 +28,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 
 struct deRingbuffer_s
 {
@@ -138,7 +139,7 @@ static deStreamResult producerStream_write(deStreamData *stream, const void *buf
         dst       = ringbuffer->buffer + ringbuffer->blockSize * ringbuffer->inBlock + ringbuffer->inPos;
         src       = (uint8_t *)buf + *written;
 
-        deMemcpy(dst, src, (size_t)writeSize);
+        memcpy(dst, src, (size_t)writeSize);
 
         ringbuffer->inPos += writeSize;
         *written += writeSize;
@@ -234,7 +235,7 @@ static deStreamResult consumerStream_read(deStreamData *stream, void *buf, int32
         src       = ringbuffer->buffer + ringbuffer->blockSize * ringbuffer->outBlock + ringbuffer->outPos;
         dst       = (uint8_t *)buf + *read;
 
-        deMemcpy(dst, src, (size_t)writeSize);
+        memcpy(dst, src, (size_t)writeSize);
 
         ringbuffer->outPos += writeSize;
         *read += writeSize;

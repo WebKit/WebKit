@@ -246,7 +246,7 @@ fn transform_plane_variable_to_inout(
     state
         .ir_meta
         .declare_private_variable(
-            Name::new_temp("pls"),
+            Name::new_temp(b"pls"),
             access_variable_type,
             precision,
             None,
@@ -331,7 +331,7 @@ fn declare_fragcoord_global(
         let fragcoord = state
             .ir_meta
             .declare_private_variable(
-                Name::new_temp("fragcoord"),
+                Name::new_temp(b"fragcoord"),
                 TYPE_ID_IVEC2,
                 Precision::High,
                 None,
@@ -596,7 +596,7 @@ fn transform_store_by_image(
             // a mediump vec4.  Cache in an intermediate highp vec4.  http://anglebug.com/42265995.
             let to_pack = if options.pass_highp_to_pack_unorm_snorm_built_ins {
                 let (highp_value_variable, highp_value) = ir_meta.declare_private_variable(
-                    Name::new_temp("highp_pls_value"),
+                    Name::new_temp(b"highp_pls_value"),
                     TYPE_ID_VEC4,
                     Precision::High,
                     None,
@@ -653,7 +653,7 @@ fn transform_store_by_image(
             // in highp.
             let lowbits = if lowbits.precision != Precision::High {
                 let (highp_value_variable, highp_value) = ir_meta.declare_private_variable(
-                    Name::new_temp("highp_pls_value"),
+                    Name::new_temp(b"highp_pls_value"),
                     lowbits.type_id,
                     Precision::High,
                     None,

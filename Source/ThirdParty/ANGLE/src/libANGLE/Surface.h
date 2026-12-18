@@ -69,7 +69,7 @@ struct SurfaceState final : private angle::NonCopyable
 
     SurfaceID id;
 
-    EGLLabelKHR label;
+    std::atomic<EGLLabelKHR> label;
     const egl::Config *config;
     AttributeMap attributes;
 

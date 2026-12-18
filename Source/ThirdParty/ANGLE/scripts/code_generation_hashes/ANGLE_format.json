@@ -2,7 +2,7 @@
   "src/libANGLE/renderer/FormatID_autogen.h":
     "2b5ac80521dc3ea477b9c748d48da95d",
   "src/libANGLE/renderer/Format_table_autogen.cpp":
-    "80a6465f6125501d0b272b94041eaeb0",
+    "bdbf1028f89763e7fc9459e29e335da4",
   "src/libANGLE/renderer/angle_format.py":
     "ad644811f7f2e1d0b4947534f839a11b",
   "src/libANGLE/renderer/angle_format_data.json":
@@ -10,5 +10,5 @@
   "src/libANGLE/renderer/angle_format_map.json":
     "abad08e462a0839d1600d83f83bcad8b",
   "src/libANGLE/renderer/gen_angle_format_table.py":
-    "d439bdf86276305752983a2ed3373d52"
+    "abd49c4cdd00924d95f79d6f419c5f6f"
 }

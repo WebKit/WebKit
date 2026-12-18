@@ -98,7 +98,7 @@ void ShareGroup::finishAllContexts()
     mState.getContexts().forEach([](gl::Context *shareContext) {
         if (shareContext->hasBeenCurrent() && !shareContext->isDestroyed())
         {
-            shareContext->finish();
+            shareContext->finishImmutable();
         }
     });
 }

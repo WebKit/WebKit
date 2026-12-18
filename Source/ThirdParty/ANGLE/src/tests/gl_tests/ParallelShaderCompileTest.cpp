@@ -497,7 +497,114 @@ TEST_P(ParallelShaderCompileTestES31, LinkAndDispatchManyPrograms)
     runner.run(this, kPollInterval);
 }
 
+class ParallelShaderCompileRequestExtensionTest : public ParallelShaderCompileTest
+{
+  protected:
+    ParallelShaderCompileRequestExtensionTest() { setExtensionsEnabled(false); }
+};
+
+// Tests that requesting extensions (which mutates Context's gl::Caps) while parallel program
+// linking is in progress does not race or cause a use-after-free.
+TEST_P(ParallelShaderCompileRequestExtensionTest, RequestExtensionWhileLinkIsInProgress)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_ANGLE_request_extension"));
+    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_KHR_parallel_shader_compile"));
+
+    // Requestable compressed texture extensions grow gl::Caps::compressedTextureFormats inside
+    // Context::updateCaps().
+    const char *kExtensionsToRequest[] = {
+        "GL_EXT_texture_compression_dxt1",
+        "GL_ANGLE_texture_compression_dxt3",
+        "GL_ANGLE_texture_compression_dxt5",
+        "GL_EXT_texture_compression_s3tc_srgb",
+        "GL_EXT_texture_compression_rgtc",
+        "GL_EXT_texture_compression_bptc",
+        "GL_OES_compressed_ETC1_RGB8_texture",
+        "GL_KHR_texture_compression_astc_ldr",
+        "GL_OES_texture_float",
+        "GL_OES_texture_half_float",
+        "GL_EXT_texture_filter_anisotropic",
+        "GL_OES_standard_derivatives",
+    };
+
+    std::vector<const char *> requestableExtensions;
+    for (const char *ext : kExtensionsToRequest)
+    {
+        if (IsGLExtensionRequestable(ext))
+        {
+            requestableExtensions.push_back(ext);
+        }
+    }
+    ANGLE_SKIP_TEST_IF(requestableExtensions.empty());
+
+    constexpr size_t kProgramsPerExtension = 8;
+    std::vector<GLuint> programs;
+    programs.reserve(requestableExtensions.size() * kProgramsPerExtension);
+
+    size_t shaderId = 0;
+    for (const char *ext : requestableExtensions)
+    {
+        for (size_t i = 0; i < kProgramsPerExtension; ++i)
+        {
+            std::ostringstream vs;
+            vs << R"(precision mediump float;
+attribute vec4 a_pos;
+varying vec4 v_color;
+void main()
+{
+    gl_Position = a_pos;
+    gl_PointSize = 1.0;
+    v_color = vec4()"
+               << static_cast<float>(shaderId) * 0.001f << R"(, 0.5, 0.25, 1.0);
+}
+)";
+
+            std::ostringstream fs;
+            fs << R"(precision mediump float;
+varying vec4 v_color;
+void main()
+{
+    gl_FragColor = v_color + vec4()"
+               << static_cast<float>(shaderId) * 0.002f << R"(, 0.0, 0.0, 0.0);
+}
+)";
+
+            ++shaderId;
+
+            GLuint vsHandle = CompileShader(GL_VERTEX_SHADER, vs.str().c_str());
+            GLuint fsHandle = CompileShader(GL_FRAGMENT_SHADER, fs.str().c_str());
+            ASSERT_NE(0u, vsHandle);
+            ASSERT_NE(0u, fsHandle);
+
+            GLuint program = glCreateProgram();
+            glAttachShader(program, vsHandle);
+            glAttachShader(program, fsHandle);
+            glDeleteShader(vsHandle);
+            glDeleteShader(fsHandle);
+
+            // Kick off async link without waiting.
+            glLinkProgram(program);
+            programs.push_back(program);
+        }
+
+        // Mutate Context's gl::Caps on the main thread while link tasks are running.
+        glRequestExtensionANGLE(ext);
+        EXPECT_GL_NO_ERROR();
+    }
+
+    for (GLuint program : programs)
+    {
+        GLint linkStatus = GL_FALSE;
+        glGetProgramiv(program, GL_LINK_STATUS, &linkStatus);
+        EXPECT_GL_TRUE(linkStatus);
+        glDeleteProgram(program);
+    }
+
+    EXPECT_GL_NO_ERROR();
+}
+
 ANGLE_INSTANTIATE_TEST_ES2(ParallelShaderCompileTest);
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(ParallelShaderCompileRequestExtensionTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ParallelShaderCompileTestES31);
 ANGLE_INSTANTIATE_TEST_ES31(ParallelShaderCompileTestES31);

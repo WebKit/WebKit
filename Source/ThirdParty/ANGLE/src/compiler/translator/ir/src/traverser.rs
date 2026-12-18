@@ -89,41 +89,41 @@ pub mod visitor {
     pub fn visit<State, BlockVisit>(
         state: &mut State,
         block: &Block,
-        kind: BlockKind,
+        mut kind: BlockKind,
         block_visit: &BlockVisit,
         depth: usize,
     ) where
         BlockVisit: Fn(&mut State, &Block, BlockKind, usize) -> VisitAfter,
     {
-        let visit_after = block_visit(state, block, kind, depth);
+        for block in block.merge_chain() {
+            let visit_after = block_visit(state, block, kind, depth);
 
-        let visit_sub_blocks = visit_after == VISIT_SUB_BLOCKS;
-        let visit_merge_block = visit_after != STOP;
-        let parent_op = block.get_terminating_op();
-        let sub_block_depth = depth + 1;
+            let visit_sub_blocks = visit_after == VISIT_SUB_BLOCKS;
+            let visit_merge_block = visit_after != STOP;
+            let parent_op = block.get_terminating_op();
+            let sub_block_depth = depth + 1;
 
-        if visit_sub_blocks {
-            block.loop_condition.as_ref().inspect(|block| {
-                visit(state, block, BlockKind::LoopCondition, block_visit, sub_block_depth)
-            });
-            block.block1.as_ref().inspect(|block| {
-                visit(state, block, block1_kind(parent_op), block_visit, sub_block_depth)
-            });
-            block.block2.as_ref().inspect(|block| {
-                visit(state, block, block2_kind(parent_op), block_visit, sub_block_depth)
-            });
-            if let OpCode::Switch(_, case_ids) = parent_op {
-                block.case_blocks.iter().zip(case_ids).for_each(|(case, &case_id)| {
-                    visit(state, case, BlockKind::Case(case_id), block_visit, sub_block_depth)
+            if visit_sub_blocks {
+                block.loop_condition.as_ref().inspect(|block| {
+                    visit(state, block, BlockKind::LoopCondition, block_visit, sub_block_depth)
                 });
+                block.block1.as_ref().inspect(|block| {
+                    visit(state, block, block1_kind(parent_op), block_visit, sub_block_depth)
+                });
+                block.block2.as_ref().inspect(|block| {
+                    visit(state, block, block2_kind(parent_op), block_visit, sub_block_depth)
+                });
+                if let OpCode::Switch(_, case_ids) = parent_op {
+                    block.case_blocks.iter().zip(case_ids).for_each(|(case, &case_id)| {
+                        visit(state, case, BlockKind::Case(case_id), block_visit, sub_block_depth)
+                    });
+                }
             }
-        }
 
-        if visit_merge_block {
-            block
-                .merge_block
-                .as_ref()
-                .inspect(|merge| visit(state, merge, BlockKind::Merge, block_visit, depth));
+            if !visit_merge_block {
+                break;
+            }
+            kind = BlockKind::Merge;
         }
     }
 
@@ -401,6 +401,32 @@ pub mod transformer {
                 break;
             }
         }
+    }
+
+    // Calls `visit` on each block in `block`'s merge chain (including `block`), last block first,
+    // without recursing.  Breaks the chain into a vector of individual blocks so the borrow
+    // checker allows visiting them in reverse, and restores each `merge_block` link before
+    // visiting the block so `visit` always sees a normal forward subtree.
+    pub fn for_each_in_merge_chain_reverse(block: &mut Block, mut visit: impl FnMut(&mut Block)) {
+        // Gather the merge chain as individual blocks.  The chain has to be broken to satisfy the
+        // borrow checker.
+        let mut merge_chain = Vec::new();
+        let mut next = block.merge_block.take();
+        while let Some(mut merge_block) = next {
+            next = merge_block.merge_block.take();
+            merge_chain.push(merge_block);
+        }
+
+        // Visit the blocks in reverse order, restoring the merge chain before visiting each block.
+        let mut merge_block = None;
+        while let Some(mut current) = merge_chain.pop() {
+            current.merge_block = merge_block;
+            visit(&mut current);
+            merge_block = Some(current);
+        }
+        block.merge_block = merge_block;
+
+        visit(block);
     }
 
     pub fn for_each_instruction<State, InstTransform>(

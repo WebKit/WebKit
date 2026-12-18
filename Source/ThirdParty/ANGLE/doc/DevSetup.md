@@ -276,11 +276,11 @@ The ANGLE [`shader_translator`](../samples/shader_translator/shader_translator.c
 sample demos basic C++ API usage. To translate a GLSL ES shader, call the following
 functions in the same order:
 
- * `sh::Initialize()` initializes the translator library and must be called only once from each process using the translator.
+ * `sh::Initialize()` initializes the translator library. It is thread-safe and reference-counted; each successful call should be matched by a call to `sh::Finalize()`.
  * `sh::ContructCompiler()` creates a translator object for vertex or fragment shader.
  * `sh::Compile()` translates the given shader.
  * `sh::Destruct()` destroys the given translator.
- * `sh::Finalize()` shuts down the translator library and must be called only once from each process using the translator.
+ * `sh::Finalize()` releases an initialization reference and frees global translator state when the last active reference is released.
 
 ## OpenCL Support
 

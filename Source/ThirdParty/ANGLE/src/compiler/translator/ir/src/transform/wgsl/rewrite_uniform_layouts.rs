@@ -102,10 +102,10 @@ impl<'a> State<'a> {
                     self.ir_meta.get_array_type_id(layout_elem, count)
                 }
             }
-            Type::Struct(orig_name, _, StructSpecialization::Struct) => {
+            Type::Struct(Name { name: orig_name, .. }, _, StructSpecialization::Struct) => {
                 match self.get_layout_fields(type_id) {
                     Some(layout_fields) => self.ir_meta.get_struct_type_id(
-                        Name::new_temp(orig_name.name),
+                        Name::new_temp(orig_name),
                         layout_fields,
                         StructSpecialization::Struct,
                     ),

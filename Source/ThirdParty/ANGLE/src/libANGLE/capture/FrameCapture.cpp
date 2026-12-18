@@ -51,12 +51,12 @@
 #include "libANGLE/capture/capture_gles_3_2_autogen.h"
 #include "libANGLE/capture/capture_gles_ext_autogen.h"
 #include "libANGLE/capture/serialize.h"
+#include "libANGLE/capture/validation_expression.h"
 #include "libANGLE/entry_points_utils.h"
 #include "libANGLE/queryconversions.h"
 #include "libANGLE/queryutils.h"
 #include "libANGLE/renderer/driver_utils.h"
 #include "libANGLE/validationEGL.h"
-#include "third_party/ceval/ceval.h"
 
 #define USE_SYSTEM_ZLIB
 #include "compression_utils_portable.h"
@@ -236,7 +236,7 @@ void WriteStringParamReplay(ReplayWriter &replayWriter,
     }
     else
     {
-        out << "\"" << str << "\"";
+        out << "\"" << EscapeString(str) << "\"";
     }
 }
 
@@ -6160,6 +6160,9 @@ bool SkipCall(const CallCapture &call)
 
     switch (call.entryPoint)
     {
+        case EntryPoint::EGLDebugMessageControlKHR:
+        case EntryPoint::EGLLabelObjectKHR:
+        case EntryPoint::EGLQueryDebugKHR:
         case EntryPoint::GLDebugMessageCallback:
         case EntryPoint::GLDebugMessageCallbackKHR:
         case EntryPoint::GLDebugMessageControl:
@@ -6183,6 +6186,7 @@ bool SkipCall(const CallCapture &call)
         case EntryPoint::GLPushDebugGroupKHR:
         case EntryPoint::GLPushGroupMarkerEXT:
             // Purposefully skip entry points from:
+            // - EGL_KHR_debug
             // - KHR_debug
             // - EXT_debug_label
             // - EXT_debug_marker
@@ -8611,17 +8615,8 @@ void FrameCaptureShared::captureCall(gl::Context *context, CallCapture &&inCall,
         // This lets the user pick a subset of calls to check instead of checking every call.
         if (mValidateSerializedState && !mValidationExpression.empty())
         {
-            // Example substitution for frame #2, call #110:
-            // Before: (call == 2) && (frame >= 100) && (frame <= 120) && ((frame % 10) == 0)
-            // After:  (2 == 2) && (110 >= 100) && (110 <= 120) && ((110 % 10) == 0)
-            // Evaluates to 1.0.
-            std::string expression = mValidationExpression;
-
-            angle::ReplaceAllSubstrings(&expression, "frame", std::to_string(mFrameIndex));
-            angle::ReplaceAllSubstrings(&expression, "call", std::to_string(mFrameCalls.size()));
-
-            double result = ceval_result(expression);
-            if (result > 0)
+            if (EvaluateValidationExpression(mValidationExpression, mFrameIndex,
+                                             mFrameCalls.size()))
             {
                 CaptureValidateSerializedState(context, &mFrameCalls);
             }

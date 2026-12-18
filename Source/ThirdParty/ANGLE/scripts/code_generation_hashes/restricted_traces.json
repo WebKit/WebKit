@@ -1,10 +1,10 @@
 {
   "infra/config/representative_traces.star":
-    "bf5f317f92cfd45e4b621755a5fd7756",
+    "1c67afe872fb10c84eca5400ed612035",
   "src/tests/restricted_traces/.gitignore":
     "371f3b4bd514af95e67a73f82116d4b6",
   "src/tests/restricted_traces/gen_restricted_traces.py":
     "3a1eec9822a57d7fe8589baaab9326ad",
   "src/tests/restricted_traces/restricted_traces.json":
-    "78a844c4ee7a80ee55bf1b6709d34564"
+    "9d0358d572ab7dfd65749ff1a7d271de"
 }

@@ -10,8 +10,16 @@
 #include "trace_interpreter.h"
 #include "common/unsafe_buffers.h"
 
+#include <array>
+#include <charconv>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <string_view>
+
 #include "anglebase/no_destructor.h"
 #include "common/gl_enum_utils.h"
+#include "common/span.h"
 #include "common/string_utils.h"
 #include "trace_fixture.h"
 
@@ -25,6 +33,45 @@ namespace
 bool ShouldParseFile(const std::string &file)
 {
     return EndsWith(file, ".c") || EndsWith(file, ".cpp");
+}
+
+void AppendUnescapedChar(std::string_view input, size_t *index, std::string *stringOut)
+{
+    ASSERT(*index < input.size());
+    char c = input[*index];
+    if (IsOctalDigit(c))
+    {
+        // Captures emit fixed 3-digit octal escapes (\000 to \377) for non-printable bytes.
+        Span digits(input.substr(*index, 3));
+        unsigned int value = 0;
+        const std::from_chars_result result =
+            std::from_chars(digits.begin(), digits.end(), value, 8);
+        ASSERT(result.ec == std::errc() && value <= 0xFF);
+        *index += static_cast<size_t>(result.ptr - digits.begin());
+        *stringOut += static_cast<char>(value);
+        return;
+    }
+
+    ++(*index);
+    switch (c)
+    {
+        case 'n':
+            *stringOut += '\n';
+            break;
+        case 't':
+            *stringOut += '\t';
+            break;
+        case '\"':
+            *stringOut += '\"';
+            break;
+        case '\\':
+            *stringOut += '\\';
+            break;
+        default:
+            printf("Unrecognized escape character: \\%c\n", c);
+            UNREACHABLE();
+            break;
+    }
 }
 
 void ReplayTraceFunction(const TraceFunction &func, const TraceFunctionMap &customFunctions)
@@ -138,39 +185,30 @@ class Parser : angle::NonCopyable
             if (peek() == '\\')
             {
                 advance();
-                switch (peek())
-                {
-                    case 'n':
-                        *stringOut += '\n';
-                        break;
-                    case '\"':
-                        *stringOut += '\"';
-                        break;
-                    case '\\':
-                        *stringOut += '\\';
-                        break;
-                    default:
-                        printf("Unrecognized escape character: \\%c\n", peek());
-                        UNREACHABLE();
-                        break;
-                }
+                AppendUnescapedChar(mStream, &mIndex, stringOut);
             }
             else
             {
                 *stringOut += peek();
+                advance();
             }
-            advance();
         }
+    }
+
+    void copyToken(Token &token, size_t startIndex) const
+    {
+        size_t tokenSize = mIndex - startIndex;
+        ASSERT(tokenSize < kMaxTokenSize);
+        Span tokenSpan(token);
+        tokenSpan.copy_prefix_from(Span(mStream).subspan(startIndex, tokenSize));
+        tokenSpan[tokenSize] = '\0';
     }
 
     void readToken(Token &token, char delim)
     {
         size_t startIndex = mIndex;
         advanceTo(delim);
-        size_t tokenSize = mIndex - startIndex;
-        ASSERT(tokenSize < kMaxTokenSize);
-        ANGLE_UNSAFE_TODO(memcpy(token, &mStream[startIndex], tokenSize));
-        ANGLE_UNSAFE_TODO(token[mIndex - startIndex]) = 0;
+        copyToken(token, startIndex);
     }
 
     void skipCast()
@@ -222,7 +260,7 @@ class Parser : angle::NonCopyable
             readToken(nameToken, '(');
             advance();
             ParamBuffer params;
-            Token paramTokens[kMaxParameters];
+            std::array<Token, kMaxParameters> paramTokens;
             size_t numParams = 0;
             skipCast();
             size_t tokenStart = mIndex;
@@ -232,12 +270,7 @@ class Parser : angle::NonCopyable
                 if (peek() == ',' || (peek() == ')' && mIndex != tokenStart))
                 {
                     ASSERT(numParams < kMaxParameters);
-                    size_t tokenSize = mIndex - tokenStart;
-                    ASSERT(tokenSize < kMaxTokenSize);
-                    Token &token = ANGLE_UNSAFE_TODO(paramTokens[numParams++]);
-
-                    ANGLE_UNSAFE_TODO(memcpy(token, &mStream[tokenStart], tokenSize));
-                    ANGLE_UNSAFE_TODO(token[tokenSize]) = 0;
+                    copyToken(paramTokens[numParams++], tokenStart);
                     advance();
                     skipWhitespace();
                     skipCast();
@@ -252,20 +285,20 @@ class Parser : angle::NonCopyable
             // Turn on if you want more spam.
             // if (mVerboseLogging)
             //{
-            //    printf("call: %s(", nameToken);
+            //    std::cout << "call: " << nameToken << "(";
             //    for (size_t paramIndex = 0; paramIndex < numParams; ++paramIndex)
             //    {
             //        if (paramIndex > 0)
             //        {
-            //            printf(", ");
+            //            std::cout << ", ";
             //        }
-            //        printf("%s", paramTokens[paramIndex]);
+            //        std::cout << paramTokens[paramIndex];
             //    }
-            //    printf(")\n");
+            //    std::cout << ")\n";
             //}
 
             // We pass in the strings for specific use with C string array parameters.
-            CallCapture call = ParseCallCapture(nameToken, numParams, paramTokens, mStrings);
+            CallCapture call = ParseCallCapture(nameToken, numParams, paramTokens.data(), mStrings);
             func.push_back(std::move(call));
             skipLine();
         }
@@ -331,12 +364,31 @@ class Parser : angle::NonCopyable
     bool mVerboseLogging = false;
 };
 
+template <typename IntT>
+IntT ParseInt(std::string_view str)
+{
+    IntT value = 0;
+    Span chars(str);
+    std::from_chars(chars.begin(), chars.end(), value);
+    return value;
+}
+
+template <typename IntT>
+IntT ParseBracketedIndex(std::string_view token)
+{
+    size_t start = token.rfind('[');
+    ASSERT(start != std::string_view::npos && !token.empty() && token.back() == ']');
+    if (start == std::string_view::npos)
+    {
+        return 0;
+    }
+    return ParseInt<IntT>(token.substr(start + 1));
+}
+
 void PackResourceID(ParamBuffer &params, const Token &token)
 {
     ASSERT(token[0] == 'g');
-    const char *start = ANGLE_UNSAFE_TODO(strrchr(token, '['));
-    ASSERT(start != nullptr && EndsWith(token, "]"));
-    uint32_t value = static_cast<uint32_t>(atoi(ANGLE_UNSAFE_TODO(start + 1)));
+    uint32_t value = ParseBracketedIndex<uint32_t>(token);
     if (BeginsWith(token, "gShaderProgramMap"))
     {
         gl::ShaderProgramID id = {value};
@@ -389,7 +441,7 @@ void PackResourceID(ParamBuffer &params, const Token &token)
     }
     else
     {
-        ANGLE_UNSAFE_TODO(printf("Unknown resource map: %s\n", token));
+        std::cout << "Unknown resource map: " << std::string_view(token) << "\n";
         UNREACHABLE();
     }
 }
@@ -398,11 +450,12 @@ template <typename IntT>
 void PackIntParameter(ParamBuffer &params, ParamType paramType, const Token &token)
 {
     IntT value;
+    std::string_view tokenView(token);
 
-    if (token[0] == 'G')
+    if (!tokenView.empty() && tokenView[0] == 'G')
     {
         ASSERT(BeginsWith(token, "GL_"));
-        if (ANGLE_UNSAFE_TODO(strchr(token, '|')) == 0)
+        if (tokenView.find('|') == std::string_view::npos)
         {
             value = static_cast<IntT>(gl::StringToGLenum(token));
         }
@@ -413,28 +466,28 @@ void PackIntParameter(ParamBuffer &params, ParamType paramType, const Token &tok
     }
     else
     {
-        if (!isdigit(token[0]) && !(token[0] == '-' && isdigit(token[1])))
+        std::istringstream stream{std::string(tokenView)};
+        stream.unsetf(std::ios::basefield);
+        uint64_t parsedValue = 0;
+        if (!(stream >> parsedValue))
         {
-            ANGLE_UNSAFE_TODO(printf("Expected number, got %s\n", token));
+            std::cout << "Expected number, got " << tokenView << "\n";
             UNREACHABLE();
         }
-        if (token[0] == '0' && token[1] == 'x')
-        {
-            value = static_cast<IntT>(ANGLE_UNSAFE_TODO(strtol(token, nullptr, 16)));
-        }
-        else
-        {
-            value = static_cast<IntT>(atoi(token));
-        }
+        value = static_cast<IntT>(parsedValue);
     }
 
     params.addUnnamedParam(paramType, value);
 }
 
-uint32_t GetStringArrayOffset(const Token &token, const char *prefixString)
+uint32_t GetStringArrayOffset(std::string_view token, std::string_view prefixString)
 {
-    const char *offsetString = &ANGLE_UNSAFE_TODO(token[strlen(prefixString)]);
-    return atoi(offsetString);
+    ASSERT(token.size() >= prefixString.size());
+    if (token.size() < prefixString.size())
+    {
+        return 0;
+    }
+    return ParseInt<uint32_t>(token.substr(prefixString.size()));
 }
 
 template <typename PointerT>
@@ -459,7 +512,7 @@ void PackMutablePointerParameter(ParamBuffer &params, ParamType paramType, const
     }
     else if (token[0] == 'g')
     {
-        ANGLE_UNSAFE_TODO(ASSERT(strcmp(token, "gReadBuffer") == 0));
+        ASSERT(std::string_view(token) == "gReadBuffer");
         params.addUnnamedParam(paramType, reinterpret_cast<T *>(gReadBuffer));
     }
     else
@@ -484,7 +537,7 @@ void PackConstPointerParameter(ParamBuffer &params, ParamType paramType, const T
     }
     else if (token[0] == 'g')
     {
-        if (ANGLE_UNSAFE_TODO(strcmp(token, "gResourceIDBuffer")) == 0)
+        if (std::string_view(token) == "gResourceIDBuffer")
         {
             params.addUnnamedParam(paramType, reinterpret_cast<const T *>(gResourceIDBuffer));
         }
@@ -496,7 +549,7 @@ void PackConstPointerParameter(ParamBuffer &params, ParamType paramType, const T
         }
         else
         {
-            ANGLE_UNSAFE_TODO(printf("Unexpected token: %s\n", token));
+            std::cout << "Unexpected token: " << std::string_view(token) << "\n";
             UNREACHABLE();
         }
     }
@@ -522,7 +575,7 @@ class TraceInterpreter : angle::NonCopyable
     const char *getSerializedContextState(uint32_t frameIndex);
 
   private:
-    void runTraceFunction(const char *name) const;
+    void runTraceFunction(const std::string &name) const;
     void parseTraceUncompressed();
     void parseTraceGz();
 
@@ -533,9 +586,7 @@ class TraceInterpreter : angle::NonCopyable
 
 void TraceInterpreter::replayFrame(uint32_t frameIndex)
 {
-    char funcName[kMaxTokenSize];
-    snprintf(funcName, kMaxTokenSize, "ReplayFrame%u", frameIndex);
-    runTraceFunction(funcName);
+    runTraceFunction("ReplayFrame" + std::to_string(frameIndex));
 }
 
 void TraceInterpreter::parseTraceUncompressed()
@@ -648,12 +699,12 @@ const char *TraceInterpreter::getSerializedContextState(uint32_t frameIndex)
     return nullptr;
 }
 
-void TraceInterpreter::runTraceFunction(const char *name) const
+void TraceInterpreter::runTraceFunction(const std::string &name) const
 {
     auto iter = mTraceFunctions.find(name);
     if (iter == mTraceFunctions.end())
     {
-        ANGLE_UNSAFE_TODO(printf("Cannot find function: %s\n", name));
+        std::cout << "Cannot find function: " << name << "\n";
         UNREACHABLE();
     }
     const TraceFunction &func = iter->second;
@@ -686,9 +737,7 @@ void PackParameter<int32_t>(ParamBuffer &params, const Token &token, const Trace
 {
     if (BeginsWith(token, "gUniformLocations"))
     {
-        const char *start = ANGLE_UNSAFE_TODO(strrchr(token, '['));
-        ASSERT(start != nullptr && EndsWith(token, "]"));
-        int32_t value           = atoi(ANGLE_UNSAFE_TODO(start + 1));
+        int32_t value           = ParseBracketedIndex<int32_t>(token);
         gl::UniformLocation loc = {value};
         params.addUnnamedParam(ParamType::TUniformLocation, loc);
     }
@@ -730,17 +779,17 @@ void PackParameter<int32_t *>(ParamBuffer &params,
 template <>
 void PackParameter<uint64_t>(ParamBuffer &params, const Token &token, const TraceStringMap &strings)
 {
-    params.addUnnamedParam(
-        ParamType::TGLuint64,
-        static_cast<GLuint64>(ANGLE_UNSAFE_TODO(std::strtoull(token, nullptr, 10))));
+    std::string_view tokenView(token);
+    uint64_t value = (!tokenView.empty() && tokenView[0] == '-')
+                         ? static_cast<uint64_t>(ParseInt<int64_t>(tokenView))
+                         : ParseInt<uint64_t>(tokenView);
+    params.addUnnamedParam(ParamType::TGLuint64, static_cast<GLuint64>(value));
 }
 
 template <>
 void PackParameter<int64_t>(ParamBuffer &params, const Token &token, const TraceStringMap &strings)
 {
-    params.addUnnamedParam(
-        ParamType::TGLint64,
-        static_cast<GLint64>(ANGLE_UNSAFE_TODO(std::strtoll(token, nullptr, 10))));
+    params.addUnnamedParam(ParamType::TGLint64, static_cast<GLint64>(ParseInt<int64_t>(token)));
 }
 
 template <>
@@ -772,13 +821,31 @@ void PackParameter<const char *>(ParamBuffer &params,
                                  const Token &token,
                                  const TraceStringMap &strings)
 {
-    if (token[0] == '"')
+    std::string_view tokenView(token);
+    if (!tokenView.empty() && tokenView.front() == '"')
     {
-        ASSERT(EndsWith(token, "\""));
+        ASSERT(tokenView.size() >= 2 && tokenView.back() == '"');
+        std::string_view unquoted =
+            tokenView.size() >= 2 ? tokenView.substr(1, tokenView.size() - 2) : std::string_view();
+
+        std::string unescaped;
+        unescaped.reserve(unquoted.size());
+        for (size_t i = 0; i < unquoted.size();)
+        {
+            if (unquoted[i] == '\\' && i + 1 < unquoted.size())
+            {
+                ++i;
+                AppendUnescapedChar(unquoted, &i, &unescaped);
+            }
+            else
+            {
+                unescaped += unquoted[i++];
+            }
+        }
 
         ParamCapture param(params.getNextParamName(), ParamType::TGLcharConstPointer);
-        std::vector<uint8_t> data(&token[1], &ANGLE_UNSAFE_TODO(token[strlen(token) - 1]));
-        data.push_back(0);
+        std::vector<uint8_t> data(unescaped.size() + 1, 0);
+        Span(data).copy_prefix_from(as_byte_span(unescaped));
         param.data.push_back(std::move(data));
         param.value.GLcharConstPointerVal = reinterpret_cast<const char *>(param.data[0].data());
         params.addParam(std::move(param));
@@ -854,7 +921,7 @@ void PackParameter<const char *const *>(ParamBuffer &params,
     auto iter = strings.find(token);
     if (iter == strings.end())
     {
-        ANGLE_UNSAFE_TODO(printf("Could not find string: %s\n", token));
+        std::cout << "Could not find string: " << std::string_view(token) << "\n";
         UNREACHABLE();
     }
     const TraceString &traceStr = iter->second;

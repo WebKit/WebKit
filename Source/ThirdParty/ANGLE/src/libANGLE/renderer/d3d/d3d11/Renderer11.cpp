@@ -237,9 +237,8 @@ void CopyTriangleFanIndicesWithRestart(const void *indices,
                                        gl::DrawElementsType indexType,
                                        std::vector<GLuint> *bufferOut)
 {
-    GLuint restartIndex    = gl::GetPrimitiveRestartIndex(indexType);
-    GLuint d3dRestartIndex = gl::GetPrimitiveRestartIndex(gl::DrawElementsType::UnsignedInt);
-    const T *srcPtr        = static_cast<const T *>(indices);
+    GLuint restartIndex = gl::GetPrimitiveRestartIndex(indexType);
+    const T *srcPtr     = static_cast<const T *>(indices);
     Optional<GLuint> vertexA;
     Optional<GLuint> vertexB;
 
@@ -251,7 +250,6 @@ void CopyTriangleFanIndicesWithRestart(const void *indices,
 
         if (value == restartIndex)
         {
-            bufferOut->push_back(d3dRestartIndex);
             vertexA.reset();
             vertexB.reset();
         }
@@ -2181,6 +2179,11 @@ angle::Result Renderer11::drawTriangleFan(const gl::Context *context,
 
     GetTriFanIndices(indexPointer, type, count, glState.isPrimitiveRestartEnabled(),
                      &mScratchIndexDataBuffer);
+
+    if (mScratchIndexDataBuffer.empty())
+    {
+        return angle::Result::Continue;
+    }
 
     uint64_t spaceNeeded64 = mScratchIndexDataBuffer.size() * sizeof(unsigned int);
     ANGLE_CHECK(GetImplAs<Context11>(context), spaceNeeded64 <= std::numeric_limits<int>::max(),
@@ -4219,11 +4222,10 @@ angle::Result Renderer11::createStagingTexture(const gl::Context *context,
 angle::Result Renderer11::allocateTexture(d3d::Context *context,
                                           const D3D11_TEXTURE2D_DESC &desc,
                                           const d3d11::Format &format,
-                                          const D3D11_SUBRESOURCE_DATA *initData,
                                           TextureHelper11 *textureOut)
 {
     d3d11::Texture2D texture;
-    ANGLE_TRY(mResourceManager11.allocate(context, this, &desc, initData, &texture));
+    ANGLE_TRY(mResourceManager11.allocate(context, this, &desc, nullptr, &texture));
     textureOut->init(std::move(texture), desc, format);
     return angle::Result::Continue;
 }
@@ -4231,11 +4233,10 @@ angle::Result Renderer11::allocateTexture(d3d::Context *context,
 angle::Result Renderer11::allocateTexture(d3d::Context *context,
                                           const D3D11_TEXTURE3D_DESC &desc,
                                           const d3d11::Format &format,
-                                          const D3D11_SUBRESOURCE_DATA *initData,
                                           TextureHelper11 *textureOut)
 {
     d3d11::Texture3D texture;
-    ANGLE_TRY(mResourceManager11.allocate(context, this, &desc, initData, &texture));
+    ANGLE_TRY(mResourceManager11.allocate(context, this, &desc, nullptr, &texture));
     textureOut->init(std::move(texture), desc, format);
     return angle::Result::Continue;
 }

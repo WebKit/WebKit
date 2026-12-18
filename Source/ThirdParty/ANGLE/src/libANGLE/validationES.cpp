@@ -7699,6 +7699,24 @@ bool ValidateTexParameterBase(const Context *context,
             return false;
     }
 
+    // Parameters that can change the levels of the texture's backing image are disallowed when
+    // texture is active in PLS.
+    if (!texture->getImmutableFormat())
+    {
+        switch (pname)
+        {
+            case GL_TEXTURE_MIN_FILTER:
+            case GL_TEXTURE_BASE_LEVEL:
+            case GL_TEXTURE_MAX_LEVEL:
+                if (ANGLE_UNLIKELY(
+                        !ValidateNotAttachmentWithActivePLS(context, entryPoint, texture->id())))
+                {
+                    // Error already generated.
+                    return false;
+                }
+        }
+    }
+
     return true;
 }
 
@@ -8885,7 +8903,12 @@ bool ValidateNotAttachmentWithActivePLS(const Context *context,
     const Framebuffer *framebuffer = context->getState().getDrawFramebuffer();
     if (ANGLE_UNLIKELY(IsTextureBoundToFramebuffer(context, framebuffer, textureId)))
     {
-        ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kPLSActiveTextureAttachmentRedefinition);
+        // This function may be called via eglBindTexImage, in which case it shouldn't set a GL
+        // error.  That's the only EGL function that calls this.
+        if (entryPoint != angle::EntryPoint::EGLBindTexImage)
+        {
+            ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kPLSActiveTextureAttachmentRedefinition);
+        }
         return false;
     }
 

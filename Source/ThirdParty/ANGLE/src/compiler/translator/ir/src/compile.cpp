@@ -112,8 +112,8 @@ void SetEnabledExtensions(const TExtensionBehavior &behavior, ffi::ExtensionsEna
         IsExtensionEnabled(behavior, TExtension::OES_texture_cube_map_array);
     extensions->OES_texture_storage_multisample_2d_array =
         IsExtensionEnabled(behavior, TExtension::OES_texture_storage_multisample_2d_array);
-    extensions->OVR_multiview       = IsExtensionEnabled(behavior, TExtension::OVR_multiview);
-    extensions->OVR_multiview2      = IsExtensionEnabled(behavior, TExtension::OVR_multiview2);
+    extensions->OVR_multiview  = IsExtensionEnabled(behavior, TExtension::OVR_multiview);
+    extensions->OVR_multiview2 = IsExtensionEnabled(behavior, TExtension::OVR_multiview2);
 }
 
 void SetLimits(const ShBuiltInResources &resources,
@@ -158,6 +158,7 @@ void SetOptions(TCompiler *compiler, const ShCompileOptions &options, ffi::Compi
     opt->expand_fragment_outputs_to_vec4             = options.expandFragmentOutputsToVec4;
     opt->add_vulkan_xfb_emulation_support_code       = options.addVulkanXfbEmulationSupportCode;
     opt->rewrite_texel_fetch_offset                  = options.rewriteTexelFetchOffsetToTexelFetch;
+    opt->emulate_r32f_image_atomic_exchange          = options.emulateR32fImageAtomicExchange;
 
     opt->rewrite_pixel_local_storage = compiler->hasPixelLocalStorageUniforms();
     opt->pls_options.implementation  = static_cast<ffi::PixelLocalStorageImpl>(options.pls.type);
@@ -169,6 +170,16 @@ void SetOptions(TCompiler *compiler, const ShCompileOptions &options, ffi::Compi
 
     // MSL-specific flags
     opt->ensure_loop_forward_progress = options.ensureLoopForwardProgress;
+
+    // ESSL workaround options
+    opt->always_specify_frag_out_location = options.explicitFragmentLocations;
+    opt->emulate_clip_origin              = options.emulateClipOrigin;
+    opt->emulate_atan2_float_function     = options.emulateAtan2FloatFunction;
+}
+
+std::string Str(const rust::Vec<uint8_t> &bytes)
+{
+    return std::string(reinterpret_cast<const char *>(bytes.data()), bytes.size());
 }
 
 std::vector<ShaderVariable> ConvertShaderVariables(const rust::Vec<ffi::ShaderVariable> &variables)
@@ -180,34 +191,33 @@ std::vector<ShaderVariable> ConvertShaderVariables(const rust::Vec<ffi::ShaderVa
         ShaderVariable converted;
         converted.type       = variable.gl_type;
         converted.precision  = variable.gl_precision;
-        converted.name       = static_cast<std::string>(variable.name);
-        converted.mappedName = static_cast<std::string>(variable.mapped_name);
+        converted.name       = Str(variable.name);
+        converted.mappedName = Str(variable.mapped_name);
         converted.arraySizes =
             std::vector<uint32_t>(variable.array_sizes.begin(), variable.array_sizes.end());
-        converted.staticUse         = variable.static_use;
-        converted.active            = variable.active;
-        converted.structOrBlockName = static_cast<std::string>(variable.struct_or_block_name);
-        converted.mappedStructOrBlockName =
-            static_cast<std::string>(variable.mapped_struct_or_block_name);
-        converted.isRowMajorLayout    = variable.is_row_major;
-        converted.location            = variable.location;
-        converted.hasImplicitLocation = variable.is_location_implicit;
-        converted.binding             = variable.binding;
-        converted.imageUnitFormat     = variable.gl_image_unit_format;
-        converted.offset              = variable.offset;
-        converted.rasterOrdered       = variable.raster_ordered;
-        converted.readonly            = variable.readonly;
-        converted.writeonly           = variable.writeonly;
-        converted.isFragmentInOut     = variable.is_fragment_inout;
-        converted.index               = variable.index;
-        converted.yuv                 = variable.yuv;
-        converted.interpolation       = static_cast<InterpolationType>(variable.interpolation);
-        converted.isInvariant         = variable.is_invariant;
-        converted.isShaderIOBlock     = variable.is_io_block;
-        converted.isPatch             = variable.is_patch;
-        converted.texelFetchStaticUse = variable.texel_fetch_static_use;
-        converted.id                  = variable.id;
-        converted.isFloat16           = variable.is_float16;
+        converted.staticUse               = variable.static_use;
+        converted.active                  = variable.active;
+        converted.structOrBlockName       = Str(variable.struct_or_block_name);
+        converted.mappedStructOrBlockName = Str(variable.mapped_struct_or_block_name);
+        converted.isRowMajorLayout        = variable.is_row_major;
+        converted.location                = variable.location;
+        converted.hasImplicitLocation     = variable.is_location_implicit;
+        converted.binding                 = variable.binding;
+        converted.imageUnitFormat         = variable.gl_image_unit_format;
+        converted.offset                  = variable.offset;
+        converted.rasterOrdered           = variable.raster_ordered;
+        converted.readonly                = variable.readonly;
+        converted.writeonly               = variable.writeonly;
+        converted.isFragmentInOut         = variable.is_fragment_inout;
+        converted.index                   = variable.index;
+        converted.yuv                     = variable.yuv;
+        converted.interpolation           = static_cast<InterpolationType>(variable.interpolation);
+        converted.isInvariant             = variable.is_invariant;
+        converted.isShaderIOBlock         = variable.is_io_block;
+        converted.isPatch                 = variable.is_patch;
+        converted.texelFetchStaticUse     = variable.texel_fetch_static_use;
+        converted.id                      = variable.id;
+        converted.isFloat16               = variable.is_float16;
 
         converted.fields = ConvertShaderVariables(variable.fields);
         result.push_back(converted);
@@ -222,18 +232,18 @@ std::vector<InterfaceBlock> ConvertInterfaceBlocks(const rust::Vec<ffi::Interfac
     for (const ffi::InterfaceBlock &block : blocks)
     {
         InterfaceBlock converted;
-        converted.name         = static_cast<std::string>(block.name);
-        converted.mappedName   = static_cast<std::string>(block.mapped_name);
-        converted.instanceName = static_cast<std::string>(block.instance_name);
-        converted.arraySize    = block.array_size;
-        converted.layout       = static_cast<BlockLayoutType>(block.block_layout);
+        converted.name             = Str(block.name);
+        converted.mappedName       = Str(block.mapped_name);
+        converted.instanceName     = Str(block.instance_name);
+        converted.arraySize        = block.array_size;
+        converted.layout           = static_cast<BlockLayoutType>(block.block_layout);
         converted.isRowMajorLayout = block.is_row_major;
-        converted.binding      = block.binding;
-        converted.staticUse    = block.static_use;
-        converted.active       = block.active;
-        converted.isReadOnly   = block.readonly;
-        converted.blockType    = static_cast<BlockType>(block.block_type);
-        converted.id           = block.id;
+        converted.binding          = block.binding;
+        converted.staticUse        = block.static_use;
+        converted.active           = block.active;
+        converted.isReadOnly       = block.readonly;
+        converted.blockType        = static_cast<BlockType>(block.block_type);
+        converted.id               = block.id;
 
         converted.fields = ConvertShaderVariables(block.fields);
         result.push_back(converted);
@@ -253,7 +263,7 @@ Output GenerateAST(IR ir, TCompiler *compiler, const ShCompileOptions &options)
 
     Output out;
     out.root          = output.ast;
-    out.outputSource  = std::string(output.output_source);
+    out.outputSource  = Str(output.output_source);
     out.inputs        = ConvertShaderVariables(output.inputs);
     out.outputs       = ConvertShaderVariables(output.outputs);
     out.uniforms      = ConvertShaderVariables(output.uniforms);

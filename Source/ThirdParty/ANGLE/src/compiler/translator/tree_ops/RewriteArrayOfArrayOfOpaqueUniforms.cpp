@@ -11,6 +11,7 @@
 #include "common/span.h"
 #include "compiler/translator/Compiler.h"
 #include "compiler/translator/ImmutableStringBuilder.h"
+#include "compiler/translator/StaticType.h"
 #include "compiler/translator/SymbolTable.h"
 #include "compiler/translator/tree_util/IntermNode_util.h"
 #include "compiler/translator/tree_util/IntermTraverse.h"
@@ -125,7 +126,7 @@ TIntermTyped *RewriteArrayOfArraySubscriptExpression(TCompiler *compiler,
                                                      const UniformMap &uniformMap)
 {
     // Only interested in opaque uniforms.
-    if (!IsOpaqueType(node->getType().getBasicType()) || node->getOp() == EOpComma)
+    if (!IsOpaqueType(node->getType().getBasicType()))
     {
         return nullptr;
     }
@@ -133,13 +134,29 @@ TIntermTyped *RewriteArrayOfArraySubscriptExpression(TCompiler *compiler,
     TIntermSymbol *opaqueUniform = nullptr;
 
     // Iterate once and find the opaque uniform that's being indexed.
-    TIntermBinary *iter = node;
+    TIntermNode *iter = node;
     while (opaqueUniform == nullptr)
     {
-        ASSERT(iter->getOp() == EOpIndexDirect || iter->getOp() == EOpIndexIndirect);
+        // If this is a comma expression, throw away the left hand side.  THIS IS INCORRECT, but
+        // it's overly complicated to try and support it.  The IR already handles this correctly.
+        while (iter->getAsBinaryNode() && iter->getAsBinaryNode()->getOp() == EOpComma)
+        {
+            iter = iter->getAsBinaryNode()->getRight();
+        }
 
-        opaqueUniform = iter->getLeft()->getAsSymbolNode();
-        iter          = iter->getLeft()->getAsBinaryNode();
+        // After ignoring comma, perhaps we are left with a non-indexed symbol.
+        opaqueUniform = iter->getAsSymbolNode();
+        if (opaqueUniform != nullptr)
+        {
+            break;
+        }
+
+        TIntermBinary *asBinary = iter->getAsBinaryNode();
+        ASSERT(asBinary != nullptr &&
+               (asBinary->getOp() == EOpIndexDirect || asBinary->getOp() == EOpIndexIndirect));
+
+        opaqueUniform = asBinary->getLeft()->getAsSymbolNode();
+        iter          = asBinary->getLeft();
     }
 
     // If not being replaced, there's nothing to do.
@@ -163,6 +180,14 @@ TIntermTyped *RewriteArrayOfArraySubscriptExpression(TCompiler *compiler,
     {
         ASSERT(node);
 
+        while (node->getOp() == EOpComma)
+        {
+            // If this is a comma expression, throw away the left hand side.  THIS IS INCORRECT, but
+            // it's overly complicated to try and support it.  The IR already handles this
+            // correctly.
+            node = node->getRight()->getAsBinaryNode();
+        }
+
         switch (node->getOp())
         {
             case EOpIndexDirect:
@@ -176,6 +201,14 @@ TIntermTyped *RewriteArrayOfArraySubscriptExpression(TCompiler *compiler,
                 // with an array of array of opaque uniform inside that needs to be rewritten.
                 TIntermTyped *indexExpression = node->getRight();
                 RewriteIndexExpression(compiler, indexExpression, uniformMap);
+
+                // Make sure the type of all indices match by using int for all.  GLSL does not
+                // allow mixing int and uint in arithmetic.
+                if (indexExpression->getType().getBasicType() != EbtInt)
+                {
+                    indexExpression = TIntermAggregate::CreateConstructor(
+                        *StaticType::GetBasic<EbtInt, EbpHigh>(), {indexExpression});
+                }
 
                 // Scale and accumulate.
                 if (subArraySize != 1)

@@ -24,12 +24,12 @@
 #include "es3fBufferMapTests.hpp"
 #include "glsBufferTestUtil.hpp"
 #include "tcuTestLog.hpp"
-#include "deMemory.h"
 #include "deString.h"
 #include "glwEnums.hpp"
 #include "glwFunctions.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 using std::set;
 using std::string;
@@ -191,7 +191,7 @@ public:
         GLU_CHECK_MSG("glMapBufferRange");
         TCU_CHECK(ptr);
 
-        deMemcpy(ptr, refBuf.getPtr(m_mapOffset), m_mapSize);
+        std::memcpy(ptr, refBuf.getPtr(m_mapOffset), m_mapSize);
         glUnmapBuffer(m_bufferTarget);
         GLU_CHECK_MSG("glUnmapBuffer");
 
@@ -254,7 +254,7 @@ public:
         GLU_CHECK_MSG("glMapBufferRange");
         TCU_CHECK(ptr);
 
-        deMemcpy((uint8_t *)ptr + mapWriteOffs, refBuf.getPtr(mapOffset + mapWriteOffs), mapSize - mapWriteOffs);
+        std::memcpy((uint8_t *)ptr + mapWriteOffs, refBuf.getPtr(mapOffset + mapWriteOffs), mapSize - mapWriteOffs);
         glUnmapBuffer(m_bufferTarget);
         GLU_CHECK_MSG("glUnmapBuffer");
 
@@ -315,7 +315,7 @@ public:
         GLU_CHECK_MSG("glMapBufferRange");
         TCU_CHECK(ptr);
 
-        deMemcpy((uint8_t *)ptr + mapWriteOffs, refBuf.getPtr(mapOffset + mapWriteOffs), mapSize - mapWriteOffs);
+        std::memcpy((uint8_t *)ptr + mapWriteOffs, refBuf.getPtr(mapOffset + mapWriteOffs), mapSize - mapWriteOffs);
         glUnmapBuffer(m_bufferTarget);
         GLU_CHECK_MSG("glUnmapBuffer");
 
@@ -377,7 +377,7 @@ public:
         GLU_CHECK_MSG("glMapBufferRange");
         TCU_CHECK(ptr);
 
-        deMemcpy(ptr, refBuf.getPtr(mapOffset), mapSize);
+        std::memcpy(ptr, refBuf.getPtr(mapOffset), mapSize);
 
         glFlushMappedBufferRange(m_bufferTarget, sliceAOffs, sliceASize);
         GLU_CHECK_MSG("glFlushMappedBufferRange");
@@ -454,7 +454,7 @@ public:
         TCU_CHECK(ptr);
 
         fillWithRandomBytes(refBuf.getPtr(), size, dataSeed & 0xabcdef);
-        deMemcpy(ptr, refBuf.getPtr(), size);
+        std::memcpy(ptr, refBuf.getPtr(), size);
 
         glUnmapBuffer(m_bufferTarget);
         GLU_CHECK_MSG("glUnmapBuffer");
@@ -523,7 +523,7 @@ public:
             isOk = false;
 
         fillWithRandomBytes(refBuf.getPtr(m_mapOffset), m_mapSize, dataSeed & 0xabcdef);
-        deMemcpy(ptr, refBuf.getPtr(m_mapOffset), m_mapSize);
+        std::memcpy(ptr, refBuf.getPtr(m_mapOffset), m_mapSize);
 
         glUnmapBuffer(m_bufferTarget);
         GLU_CHECK_MSG("glUnmapBuffer");

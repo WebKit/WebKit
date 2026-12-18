@@ -25,10 +25,10 @@
 #include "tcuVectorUtil.hpp"
 #include "deRandom.hpp"
 #include "deMath.h"
-#include "deMemory.h"
 
 #include <limits>
 #include <cmath>
+#include <cstring>
 
 namespace tcu
 {
@@ -1326,7 +1326,7 @@ void copy(const PixelBufferAccess &dst, const ConstPixelBufferAccess &src, const
         // Fast-path for matching formats.
         for (int z = 0; z < depth; z++)
             for (int y = 0; y < height; y++)
-                deMemcpy(dst.getPixelPtr(0, y, z), src.getPixelPtr(0, y, z), srcPixelSize * width);
+                std::memcpy(dst.getPixelPtr(0, y, z), src.getPixelPtr(0, y, z), srcPixelSize * width);
     }
     else if (src.getFormat() == dst.getFormat())
     {
@@ -1334,7 +1334,7 @@ void copy(const PixelBufferAccess &dst, const ConstPixelBufferAccess &src, const
         for (int z = 0; z < depth; z++)
             for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++)
-                    deMemcpy(dst.getPixelPtr(x, y, z), src.getPixelPtr(x, y, z), srcPixelSize);
+                    std::memcpy(dst.getPixelPtr(x, y, z), src.getPixelPtr(x, y, z), srcPixelSize);
     }
     else if (srcHasDepth || srcHasStencil || dstHasDepth || dstHasStencil)
     {

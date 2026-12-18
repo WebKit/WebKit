@@ -25,10 +25,10 @@
 #include "es3fApiCase.hpp"
 #include "gluShaderProgram.hpp"
 #include "gluContextInfo.hpp"
-#include "deMemory.h"
 
 #include "glwDefs.hpp"
 #include "glwEnums.hpp"
+#include <cstring>
 
 using namespace glw; // GL types
 
@@ -258,8 +258,8 @@ void NegativeStateApiTests::init(void)
         GLint range[2];
         GLint precision[1];
 
-        deMemset(&range[0], 0xcd, sizeof(range));
-        deMemset(&precision[0], 0xcd, sizeof(precision));
+        std::memset(&range[0], 0xcd, sizeof(range));
+        std::memset(&precision[0], 0xcd, sizeof(precision));
 
         m_log << TestLog::Section(
             "", "GL_INVALID_ENUM is generated if shaderType or precisionType is not an accepted value.");
@@ -601,7 +601,7 @@ void NegativeStateApiTests::init(void)
         GLint numActiveBlocks = -1;
         GLchar uniformBlockName[128];
 
-        deMemset(&uniformBlockName[0], 0, sizeof(uniformBlockName));
+        std::memset(&uniformBlockName[0], 0, sizeof(uniformBlockName));
 
         glGetProgramiv(program.getProgram(), GL_ACTIVE_UNIFORM_BLOCKS, &numActiveBlocks);
         m_log << TestLog::Message << "// GL_ACTIVE_UNIFORM_BLOCKS = " << numActiveBlocks << " (expected 1)."
@@ -631,7 +631,7 @@ void NegativeStateApiTests::init(void)
         GLenum type    = -1;
         GLchar name[32];
 
-        deMemset(&name[0], 0, sizeof(name));
+        std::memset(&name[0], 0, sizeof(name));
 
         glGetProgramiv(program.getProgram(), GL_ACTIVE_ATTRIBUTES, &numActiveAttributes);
         m_log << TestLog::Message << "// GL_ACTIVE_ATTRIBUTES = " << numActiveAttributes << " (expected 1)."
@@ -954,7 +954,7 @@ void NegativeStateApiTests::init(void)
         const bool isES = glu::isContextTypeES(m_context.getRenderContext().getType());
         GLint params[16];
 
-        deMemset(&params[0], 0xcd, sizeof(params));
+        std::memset(&params[0], 0xcd, sizeof(params));
 
         m_log << TestLog::Section("", "GL_INVALID_VALUE is generated if bufSize is negative.");
         glGetInternalformativ(GL_RENDERBUFFER, GL_RGBA8, GL_NUM_SAMPLE_COUNTS, -1, &params[0]);
@@ -1052,7 +1052,7 @@ void NegativeStateApiTests::init(void)
         GLint values[32];
         GLsync sync;
 
-        deMemset(&values[0], 0xcd, sizeof(values));
+        std::memset(&values[0], 0xcd, sizeof(values));
 
         m_log << TestLog::Section("", "GL_INVALID_VALUE is generated if sync is not the name of a sync object.");
         glGetSynciv(0, GL_OBJECT_TYPE, 32, &length, &values[0]);

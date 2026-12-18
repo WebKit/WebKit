@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -83,24 +84,23 @@ static_assert(SizeAfterTakeFirst(4) == kSpanDataSize - 4);
 TEST(SpanTest, Comparison)
 {
     // Duplicate data to make sure comparison is being done on values (and not addresses).
-    static constexpr unsigned int kSpanDataDup[kSpanDataSize] = {0, 1, 2,  3,  4,  5,  6,  7,
-                                                                 8, 9, 10, 11, 12, 13, 14, 15};
+    static constexpr std::array<unsigned int, kSpanDataSize> kSpanDataDup = {
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+
+    constexpr Span<const unsigned int> data(kSpanData);
+    constexpr Span<const unsigned int> dataDup(kSpanDataDup);
 
     // Don't use ASSERT_EQ at first because the == is more hidden
-    ANGLE_UNSAFE_TODO({
-        ASSERT_TRUE(Span<const unsigned int>() == Span(kSpanData, 0));
-        ASSERT_TRUE(Span(kSpanData + 3, 4) != Span(kSpanDataDup + 5, 4));
-    })
+    ASSERT_TRUE(Span<const unsigned int>() == data.first(0));
+    ASSERT_TRUE(data.subspan(3, 4) != dataDup.subspan(5, 4));
 
     // Check ASSERT_EQ and ASSERT_NE work correctly
-    ANGLE_UNSAFE_TODO({
-        ASSERT_EQ(Span(kSpanData, kSpanDataSize), Span(kSpanDataDup, kSpanDataSize));
-        ASSERT_NE(Span(kSpanData, kSpanDataSize - 1), Span(kSpanDataDup + 1, kSpanDataSize - 1));
-        ASSERT_NE(Span(kSpanData, kSpanDataSize), Span(kSpanDataDup, kSpanDataSize - 1));
-        ASSERT_NE(Span(kSpanData, kSpanDataSize - 1), Span(kSpanDataDup, kSpanDataSize));
-        ASSERT_NE(Span(kSpanData, 0), Span(kSpanDataDup, 1));
-        ASSERT_NE(Span(kSpanData, 1), Span(kSpanDataDup, 0));
-    })
+    ASSERT_EQ(data, dataDup);
+    ASSERT_NE(data.first(kSpanDataSize - 1), dataDup.subspan(1, kSpanDataSize - 1));
+    ASSERT_NE(data, dataDup.first(kSpanDataSize - 1));
+    ASSERT_NE(data.first(kSpanDataSize - 1), dataDup);
+    ASSERT_NE(data.first(0), dataDup.first(1));
+    ASSERT_NE(data.first(1), dataDup.first(0));
 }
 
 // Test indexing
@@ -454,16 +454,12 @@ TEST(SpanTest, TakeFirst)
 // Test conversions from non-const to const spans.
 TEST(SpanTest, ConstConversions)
 {
-    const unsigned int kStorage[kSpanDataSize] = {0, 1, 2,  3,  4,  5,  6,  7,
-                                                  8, 9, 10, 11, 12, 13, 14, 15};
-    unsigned int storage[kSpanDataSize] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
-    auto readable_span = ANGLE_UNSAFE_TODO(angle::Span(kStorage, kSpanDataSize));
-    auto writable_span = ANGLE_UNSAFE_TODO(angle::Span(storage, kSpanDataSize));
-
-    static_assert(
-        std::is_same_v<decltype(readable_span), Span<const unsigned int, dynamic_extent>>);
-
-    static_assert(std::is_same_v<decltype(writable_span), Span<unsigned int, dynamic_extent>>);
+    const std::array<unsigned int, kSpanDataSize> kStorage = {0, 1, 2,  3,  4,  5,  6,  7,
+                                                              8, 9, 10, 11, 12, 13, 14, 15};
+    std::array<unsigned int, kSpanDataSize> storage        = {0, 1, 2,  3,  4,  5,  6,  7,
+                                                              8, 9, 10, 11, 12, 13, 14, 15};
+    Span<const unsigned int> readable_span(kStorage);
+    Span<unsigned int> writable_span(storage);
 
     // Direct comparisons allowed.
     EXPECT_TRUE(readable_span == writable_span);
@@ -660,12 +656,12 @@ TEST(SpanTest, Helpers)
         unsigned int data[4] = {1, 2, 3, 4};
         Span<unsigned int> sp(data);
 
-        auto fixed_sp = sp.to_fixed_extent<4>();
+        std::optional<Span<unsigned int, 4>> fixed_sp = sp.to_fixed_extent<4>();
         ASSERT_TRUE(fixed_sp.has_value());
         EXPECT_EQ(fixed_sp->size(), 4u);
         EXPECT_EQ((*fixed_sp)[0], 1u);
 
-        auto fixed_sp_wrong = sp.to_fixed_extent<5>();
+        std::optional<Span<unsigned int, 5>> fixed_sp_wrong = sp.to_fixed_extent<5>();
         ASSERT_FALSE(fixed_sp_wrong.has_value());
     }
 

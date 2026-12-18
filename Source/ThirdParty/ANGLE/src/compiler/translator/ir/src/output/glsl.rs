@@ -353,27 +353,25 @@ impl Generator {
 
     fn name_str(
         name: &Name,
-        temp_prefix: &'static str,
-        user_prefix: &'static str,
+        temp_prefix: &'static IrStr,
+        user_prefix: &'static IrStr,
         id: u32,
     ) -> String {
-        format!(
-            "{}{}{}",
-            match name.source {
-                // Make sure unnamed interface blocks remain unnamed.
-                NameSource::ShaderInterface if !name.name.is_empty() => user_prefix,
-                NameSource::Temporary => temp_prefix,
-                _ => "",
-            },
-            name.name,
-            if name.source == NameSource::Temporary {
-                format!("_{id}")
-            } else if let Some(suffix) = name.suffix {
-                format!("_{}", suffix)
-            } else {
-                "".to_string()
-            }
-        )
+        let prefix = match name.source {
+            // Make sure unnamed interface blocks remain unnamed.
+            NameSource::ShaderInterface if !name.name.is_empty() => user_prefix,
+            NameSource::Temporary => temp_prefix,
+            _ => b"",
+        };
+        let prefix = utils::display_name(prefix);
+        let base = utils::display_name(name.name);
+        if name.source == NameSource::Temporary {
+            format!("{prefix}{base}_{id}")
+        } else if let Some(suffix) = &name.suffix {
+            format!("{prefix}{base}_{}", utils::display_name(suffix))
+        } else {
+            format!("{prefix}{base}")
+        }
     }
 
     fn variable_declaration_str(
@@ -386,7 +384,7 @@ impl Generator {
         decorations: &Decorations,
         built_in: Option<BuiltIn>,
         initializer: Option<ConstantId>,
-        temp_prefix: &'static str,
+        temp_prefix: &'static IrStr,
         id: u32,
     ) -> (String, String) {
         let type_info = &self.types[&type_id];
@@ -740,7 +738,13 @@ impl ast::Target for Generator {
     fn new_constant(&mut self, _ir_meta: &IRMeta, id: ConstantId, constant: &Constant) {
         let type_info = &self.types[&constant.type_id];
         let constant_text = match &constant.value {
-            &ConstantValue::Float(f) => format!("{f:?}"),
+            &ConstantValue::Float(f) => {
+                if f.is_finite() {
+                    utils::format_finite_float(f, "")
+                } else {
+                    format!("{f:?}")
+                }
+            }
             &ConstantValue::Int(i) => i.to_string(),
             &ConstantValue::Uint(u) => format!("{u}u"),
             &ConstantValue::Bool(b) => b.to_string(),
@@ -1242,7 +1246,11 @@ impl ast::Target for Generator {
             | BuiltInOpCode::InterpolateAtCenter
             | BuiltInOpCode::LoopForwardProgress
             | BuiltInOpCode::Saturate
-            | BuiltInOpCode::ConvertFromUniformLayout => {
+            | BuiltInOpCode::ConvertFromUniformLayout
+            | BuiltInOpCode::ModfFract
+            | BuiltInOpCode::ModfWhole
+            | BuiltInOpCode::FrexpFract
+            | BuiltInOpCode::FrexpExp => {
                 panic!("Internal error: Unexpected non-GLSL opcode for GLSL generator")
             }
         };
@@ -1591,16 +1599,32 @@ impl ast::Target for Generator {
 pub fn generate(ir: &mut IR, options: &compile::Options) {
     {
         let transform_options = transform::monomorphize_unsupported_functions::Options {
-            struct_containing_samplers: false,
+            // rewrite_struct_samplers and rewrite_array_of_array_of_opaque_uniforms require that
+            // structs containing samplers, arrays of arrays of opaque uniforms and atomic counters
+            // are not passed to functions.
+            struct_containing_samplers: true,
             image: options.shader_version >= 310,
-            atomic_counter: false,
-            array_of_array_of_sampler_or_image: false,
+            atomic_counter: true,
+            array_of_array_of_sampler_or_image: true,
             // Already done by common code.
             pixel_local_storage: false,
             sampler: false,
         };
         transform::run!(monomorphize_unsupported_functions, ir, &transform_options);
     }
+
+    // Extract samplers out of structs to avoid driver bugs with samplers in structs.  The extracted
+    // samplers are named after a hash of their path, so that the same uniform has the same name in
+    // every shader stage.
+    transform::run!(
+        rewrite_struct_samplers,
+        ir,
+        &transform::rewrite_struct_samplers::Options { name_by_path: true }
+    );
+    // Flatten the arrays of arrays of opaque uniforms, which may have been produced by
+    // rewrite_struct_samplers for samplers in arrays of structs and are not supported by every GLSL
+    // version.
+    transform::run!(rewrite_array_of_array_of_opaque_uniforms, ir);
 
     if options.rewrite_texel_fetch_offset {
         let transform_options = transform::glsl::pass1::Options {

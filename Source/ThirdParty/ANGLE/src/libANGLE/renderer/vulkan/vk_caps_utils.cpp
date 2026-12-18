@@ -10,6 +10,7 @@
 #include "libANGLE/renderer/vulkan/vk_caps_utils.h"
 #include "common/unsafe_buffers.h"
 
+#include <array>
 #include <type_traits>
 
 #include "common/system_utils.h"
@@ -241,7 +242,7 @@ void LogMissingExtensionsForGLES32(const gl::Extensions &nativeExtensions)
     }
     std::vector<bool> requiredExtensions = GetRequiredGLES32ExtensionList(nativeExtensions);
 
-    constexpr const char *kRequiredExtensionNames[] = {
+    constexpr std::array kRequiredExtensionNames = {
         // From ANDROID_extension_pack_es31a
         "textureCompressionAstcLdrKHR",
         "blendEquationAdvancedKHR",
@@ -267,15 +268,14 @@ void LogMissingExtensionsForGLES32(const gl::Extensions &nativeExtensions)
         "colorBufferFloatEXT",
         "robustnessKHR",
     };
-    ASSERT(std::end(kRequiredExtensionNames) - std::begin(kRequiredExtensionNames) ==
-           requiredExtensions.size());
+    ASSERT(kRequiredExtensionNames.size() == requiredExtensions.size());
 
     for (uint32_t index = 0; index < requiredExtensions.size(); index++)
     {
         if (!requiredExtensions[index])
         {
             INFO() << "The following extension is required for GLES 3.2: "
-                   << ANGLE_UNSAFE_TODO(kRequiredExtensionNames[index]);
+                   << kRequiredExtensionNames[index];
         }
     }
 }

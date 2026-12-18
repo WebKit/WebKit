@@ -2,8 +2,9 @@ Name: RenderDoc API Header
 URL: https://raw.githubusercontent.com/baldurk/renderdoc/v1.1/renderdoc/api/app/renderdoc_app.h
 Revision: 026da176bbcc1678c439984cbbea1c17953c3a0e
 License: MIT
+License File: LICENSE.md
 Version: N/A
-Update Mechanism: Manual
+Update Mechanism: Static (https://crbug.com/590341156)
 Security Critical: no
 Shipped: no
 

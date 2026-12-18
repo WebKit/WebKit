@@ -26,6 +26,16 @@ declare_args() {
   }
 }
 
+assert(!angle_trace_apks_trimmed || angle_trace_per_apk,
+       "angle_trace_apks_trimmed requires angle_trace_per_apk")
+
+if (angle_trace_per_apk) {
+  assert(is_android, "angle_trace_per_apk is only supported on Android")
+  assert(
+      !angle_standalone_benchmark,
+      "angle_trace_per_apk can't be combined with angle_standalone_benchmark_traces")
+}
+
 if (is_android) {
   if (angle_standalone_benchmark) {
     android_assets("angle_standalone_benchmark_assets") {
@@ -61,7 +71,10 @@ if (is_android) {
       sources += [ "test_utils/runner/android/java/src/com/android/angle/test/StandaloneBenchmarkActivity.java" ]
       deps += [ ":angle_standalone_benchmark_assets" ]
     } else {
-      sources += [ "test_utils/runner/android/java/src/com/android/angle/test/AngleUnitTestActivity.java" ]
+      sources += [
+        "test_utils/runner/android/java/src/com/android/angle/test/AngleUnitTestActivity.java",
+        "test_utils/runner/android/java/src/com/android/angle/test/TestDataAssetExtractor.java",
+      ]
     }
   }
 
@@ -130,6 +143,11 @@ config("angle_common_test_utils_config") {
 template("angle_common_test_utils") {
   assert(defined(invoker.angle_util))
 
+  _include_debug_layers = true
+  if (defined(invoker.include_debug_layers)) {
+    _include_debug_layers = invoker.include_debug_layers
+  }
+
   angle_source_set(target_name) {
     testonly = true
     if (is_ios) {
@@ -172,10 +190,10 @@ template("angle_common_test_utils") {
       ]
     }
     data_deps = []
-    if (angle_enable_vulkan_validation_layers) {
+    if (_include_debug_layers && angle_enable_vulkan_validation_layers) {
       data_deps += [ "$angle_root/src/common/vulkan:vulkan_validation_layers" ]
     }
-    if (angle_enable_vulkan_api_dump_layer) {
+    if (_include_debug_layers && angle_enable_vulkan_api_dump_layer) {
       data_deps += [ "$angle_root/src/common/vulkan:lunarg_vulkantools" ]
     }
   }
@@ -232,6 +250,7 @@ angle_test("angle_unittests") {
 
   deps = [
     ":angle_test_expectations",
+    "$angle_root:angle_capture_validation_expression",
     "$angle_root:angle_static",
     "$angle_root:libfeature_support",
     "$angle_root/util:angle_test_blob_cache",
@@ -308,6 +327,9 @@ if (is_win || is_linux || is_chromeos || is_android || is_fuchsia || is_apple) {
     }
     configs += [ "${angle_root}:libANGLE_config" ]
 
+    if (is_android) {
+      sources += angle_end2end_tests_android_sources
+    }
     if (is_ios) {
       sources += angle_end2end_tests_ios_sources
       frameworks = [ "IOSurface.framework" ]
@@ -364,6 +386,7 @@ if (is_win || is_linux || is_chromeos || is_android || is_fuchsia || is_apple) {
       sources += [
         "gl_tests/VulkanExternalImageTest.cpp",
         "gl_tests/VulkanImageTest.cpp",
+        "gl_tests/VulkanMultithreadingEnd2EndTest.cpp",
         "test_utils/VulkanHelper.cpp",
         "test_utils/VulkanHelper.h",
       ]
@@ -667,6 +690,18 @@ angle_perftests_common("angle_perftests_static") {
   test_utils = ":angle_common_test_utils_static"
 }
 
+if (angle_trace_apks_trimmed) {
+  # The trimmed trace APKs don't include the debug layers
+  angle_common_test_utils("angle_common_test_utils_shared_no_debug_layers") {
+    angle_util = "angle_util"
+    include_debug_layers = false
+  }
+
+  angle_perftests_common("angle_perftests_shared_no_debug_layers") {
+    test_utils = ":angle_common_test_utils_shared_no_debug_layers"
+  }
+}
+
 if (is_win || is_linux || is_chromeos || is_android || is_apple) {
   import("angle_perftests.gni")
 
@@ -759,6 +794,24 @@ if (build_angle_perftests) {
     if (angle_build_mesa) {
       data_deps += [ "$angle_root/third_party/mesa" ]
     }
+    if (angle_standalone && angle_enable_vulkan && is_android) {
+      data_deps += [ ":wrap_android_blobcache_perf" ]
+    }
+  }
+
+  # android_blobcache_perf.py runs VulkanPipelineBinaryPerf on Android with the
+  # blob cache limits raised. Like the other wrappers, it's for standalone
+  # ANGLE.
+  if (angle_standalone && angle_enable_vulkan && is_android) {
+    action("wrap_android_blobcache_perf") {
+      script = "//scripts/angle_test_wrapper.py"
+
+      outputs = [ "$root_build_dir/android_blobcache_perf" ]
+      args = [
+        rebase_path(outputs[0], root_build_dir),
+        "src/tests/perf_tests/android_blobcache_perf.py",
+      ]
+    }
   }
 }
 
@@ -838,6 +891,45 @@ if (build_angle_trace_tests) {
     }
   }
 
+  if (angle_trace_per_apk) {
+    # Trace-independent harness of the trace APKs. Only its __library is
+    # used. The restricted_traces:angle_trace_apk_<trace> packages it together
+    # with one trace library and that trace's data.
+    # Mirrors the sources and deps of angle_trace_tests, keep the two in sync
+    angle_test("angle_trace_apk_harness") {
+      sources = [
+        "angle_trace_tests_main.cpp",
+        "perf_tests/TracePerfTest.cpp",
+        "perf_tests/TracePerfTest.h",
+        "perf_tests/TracePerfTestCL.cpp",
+      ]
+
+      deps = [
+        "$angle_root:angle_compression",
+        "$angle_root/util:angle_frame_capture_test_utils_trace_per_apk",
+        "$angle_root/util:angle_png_utils",
+        "$angle_root/util:angle_trace_loader",
+      ]
+
+      defines = [ "ANGLE_TRACE_DATA_IN_APK" ]
+
+      data = []
+      if (angle_trace_apks_trimmed) {
+        deps += [ ":angle_perftests_shared_no_debug_layers" ]
+
+        # Trimmed APKs have no ANGLE, default to the platform EGL loader
+        defines += [ "ANGLE_TRACE_DEFAULT_TO_SYSTEM_EGL" ]
+      } else {
+        deps += [ ":angle_perftests_shared" ]
+        data_deps = [ "${angle_root}:angle" ]
+      }
+
+      if (is_clang) {
+        cflags_cc = [ "-Wno-unused-const-variable" ]
+      }
+    }
+  }
+
   group("angle_trace_perf_tests") {
     testonly = true
 
@@ -845,6 +937,7 @@ if (build_angle_trace_tests) {
       "$angle_root/scripts/process_angle_perf_results.py",
       "$angle_root/src/tests/py_utils/angle_metrics.py",
       "$angle_root/src/tests/py_utils/angle_path_util.py",
+      "$angle_root/src/tests/restricted_traces/frame_times_summary.py",
       "$angle_root/src/tests/restricted_traces/restricted_trace_perf.py",
       "$angle_root/src/tests/run_perf_tests.py",
     ]
@@ -856,6 +949,40 @@ if (build_angle_trace_tests) {
 
     if (restricted_traces_outside_of_apk) {
       deps = [ "restricted_traces:angle_restricted_traces__unpacked_libs" ]
+    }
+  }
+
+  if (angle_trace_per_apk) {
+    # The trace APKs, gen/trace_apks.json and the scripts that run them
+    # with --trace-per-apk, without angle_trace_tests and its trace data
+    group("angle_trace_per_apk_tests") {
+      testonly = true
+
+      data = [
+        "$angle_root/scripts/process_angle_perf_results.py",
+        "$angle_root/src/tests/angle_android_test_runner.py",
+        "$angle_root/src/tests/py_utils/android_helper.py",
+        "$angle_root/src/tests/py_utils/angle_metrics.py",
+        "$angle_root/src/tests/py_utils/angle_path_util.py",
+        "$angle_root/src/tests/py_utils/angle_test_util.py",
+        "$angle_root/src/tests/restricted_traces/frame_times_summary.py",
+        "$angle_root/src/tests/restricted_traces/restricted_trace_perf.py",
+        "$angle_root/src/tests/run_angle_android_test.py",
+        "$angle_root/src/tests/run_perf_tests.py",
+      ]
+
+      data_deps = [
+        ":wrap_restricted_trace_gold_tests",
+        ":wrap_restricted_trace_perf",
+        "restricted_traces:angle_restricted_traces__trace_per_apks",
+        "restricted_traces:gen_trace_list_json",
+        "//testing:run_perf_test",
+      ]
+      if (!angle_trace_apks_trimmed) {
+        # restricted_trace_gold_tests.py queries GPU info via
+        # angle_system_info_test
+        data_deps += [ ":angle_system_info_test" ]
+      }
     }
   }
 

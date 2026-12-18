@@ -32,8 +32,8 @@ class ParseTest : public testing::Test
     {
         if (mTranslator == nullptr)
         {
-            std::unique_ptr<TranslatorESSL> translator =
-                std::make_unique<TranslatorESSL>(GL_FRAGMENT_SHADER, mShaderSpec);
+            std::unique_ptr<TranslatorESSL> translator = std::make_unique<TranslatorESSL>(
+                GL_FRAGMENT_SHADER, mShaderSpec, SH_ESSL_300_OUTPUT);
             if (!translator->Init(mResources))
             {
                 return testing::AssertionFailure() << "Failed to initialize translator";

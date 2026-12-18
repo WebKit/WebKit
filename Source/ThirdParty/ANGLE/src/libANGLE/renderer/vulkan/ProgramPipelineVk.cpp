@@ -103,15 +103,12 @@ angle::Result ProgramPipelineVk::link(const gl::Context *glContext,
                                                       &contextVk->getDescriptorSetLayoutCache(),
                                                       &contextVk->getMetaDescriptorPools()));
 
-    angle::Result result = angle::Result::Continue;
-
-    if (contextVk->getFeatures().warmUpPipelineCacheAtLink.enabled)
-    {
-        ANGLE_TRY(executableVk->warmUpPipelineCache(renderer, contextVk->pipelineRobustness(),
-                                                    contextVk->pipelineProtectedAccess()));
-    }
-
-    return result;
+    // The pipeline cache is not warmed up here, even with warmUpPipelineCacheAtLink.  Program
+    // pipelines are linked lazily when used by a draw call, and again every time a program stage
+    // changes, which some applications do many times per frame.  A warm up here would create
+    // pipelines synchronously in the middle of the frame, which is exactly what warm up is meant to
+    // avoid, while the pipeline the draw call needs is created right after regardless.
+    return angle::Result::Continue;
 }  // namespace rx
 
 }  // namespace rx

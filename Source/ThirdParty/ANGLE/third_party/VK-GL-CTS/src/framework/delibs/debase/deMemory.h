@@ -43,40 +43,6 @@ void deAlignedFree(void *ptr);
 
 char *deStrdup(const char *str);
 
-/*--------------------------------------------------------------------*//*!
- * \brief Fill a block of memory with an 8-bit value.
- * \param ptr        Pointer to memory to free.
- * \param value        Value to fill with.
- * \param numBytes    Number of bytes to write.
- *//*--------------------------------------------------------------------*/
-static inline void deMemset(void *ptr, int value, size_t numBytes)
-{
-    DE_ASSERT((value & 0xFF) == value);
-    memset(ptr, value, numBytes);
-}
-
-static inline int deMemCmp(const void *a, const void *b, size_t numBytes)
-{
-    return memcmp(a, b, numBytes);
-}
-
-/*--------------------------------------------------------------------*//*!
- * \brief Copy bytes between buffers
- * \param dst        Destination buffer
- * \param src        Source buffer
- * \param numBytes    Number of bytes to copy
- * \return Destination buffer.
- *//*--------------------------------------------------------------------*/
-static inline void *deMemcpy(void *dst, const void *src, size_t numBytes)
-{
-    return memcpy(dst, src, numBytes);
-}
-
-static inline void *deMemmove(void *dst, const void *src, size_t numBytes)
-{
-    return memmove(dst, src, numBytes);
-}
-
 void deMemory_selfTest(void);
 
 DE_END_EXTERN_C

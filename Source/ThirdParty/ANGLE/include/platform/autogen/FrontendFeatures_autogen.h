@@ -273,6 +273,12 @@ struct FrontendFeatures : FeatureSetBase
         &members,
     };
 
+    FeatureInfo limitShaderIdentifierLength = {
+        "limitShaderIdentifierLength",
+        FeatureCategory::FrontendWorkarounds,
+        &members,
+    };
+
 };
 
 inline FrontendFeatures::FrontendFeatures()  = default;

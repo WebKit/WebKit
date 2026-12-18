@@ -85,7 +85,7 @@ impl ConstantSwitchInfo {
             continue_variable.1
         } else {
             let variable = ir_meta.declare_variable(
-                Name::new_temp("continue_flag"),
+                Name::new_temp(b"continue_flag"),
                 TYPE_ID_BOOL,
                 Precision::NotApplicable,
                 false,
@@ -1006,7 +1006,7 @@ impl Builder {
         let main_has_discard = self.main_discard_count > 0;
         if main_has_early_return || main_has_discard {
             let wrapped_main = Function::new(
-                "wrapped_main",
+                b"wrapped_main",
                 vec![],
                 TYPE_ID_VOID,
                 Precision::NotApplicable,
@@ -1168,7 +1168,7 @@ impl Builder {
         //
         // Built-ins are always globally declared.
         self.declare_variable(
-            Name::new_exact(""),
+            Name::new_exact(b""),
             type_id,
             precision,
             precise,
@@ -1182,7 +1182,7 @@ impl Builder {
     // preserved in a predictable form for text-based generators.
     pub fn declare_interface_variable(
         &mut self,
-        name: &'static str,
+        name: &'static IrStr,
         type_id: TypeId,
         precision: Precision,
         precise: bool,
@@ -1203,7 +1203,7 @@ impl Builder {
     // as possible, but without any guarantees.
     pub fn declare_temp_variable(
         &mut self,
-        name: &'static str,
+        name: &'static IrStr,
         type_id: TypeId,
         precision: Precision,
         precise: bool,
@@ -1233,7 +1233,7 @@ impl Builder {
         precision: Precision,
         precise: bool,
     ) -> VariableId {
-        self.ir.meta.declare_const_variable(Name::new_temp(""), type_id, precision, precise)
+        self.ir.meta.declare_const_variable(Name::new_temp(b""), type_id, precision, precise)
     }
 
     // Rescope a temporary variable to a `for` loop variable declared in its initializer
@@ -1259,6 +1259,21 @@ impl Builder {
         self.ir.meta.mark_texel_fetch_use(variable_id, fields);
     }
 
+    pub fn prepend_zero_init_to_main(&mut self, variable_id: VariableId, index_zero: bool) {
+        let mut init_block = Block::new();
+        {
+            let mut builder = instruction::Builder::<&mut Block>::new(&mut init_block);
+            let mut target = TypedId::from_variable_id(&self.ir.meta, variable_id);
+            if index_zero {
+                target = builder.index(&mut self.ir.meta, target, TYPED_CONSTANT_ID_INT_ZERO);
+            }
+            let type_id = self.ir.meta.get_pointee_type(target.type_id);
+            let null_value = self.ir.meta.get_constant_null_typed(type_id, target.precision);
+            builder.store(&mut self.ir.meta, target, null_value);
+        }
+        self.ir.prepend_to_main(init_block);
+    }
+
     // When a function prototype is encountered, the following functions are called:
     //
     //     return_type function (...) @new_function;
@@ -1278,7 +1293,7 @@ impl Builder {
 
     pub fn new_function(
         &mut self,
-        name: &'static str,
+        name: &'static IrStr,
         params: Vec<FunctionParam>,
         return_type_id: TypeId,
         return_precision: Precision,
@@ -1293,7 +1308,7 @@ impl Builder {
             return_precise,
             return_decorations,
         );
-        let is_main = name == "main";
+        let is_main = name == b"main";
 
         let id = self.ir.meta.add_function(function);
 
@@ -1307,14 +1322,14 @@ impl Builder {
     pub fn update_function_param_names(
         &mut self,
         id: FunctionId,
-        param_names: &[&'static str],
+        param_names: &[&'static IrStr],
     ) -> Vec<VariableId> {
         let function = self.ir.meta.get_function_mut(id);
         let params = function.params.iter().map(|param| param.variable_id).collect::<Vec<_>>();
 
         debug_assert!(params.len() == param_names.len());
 
-        params.iter().zip(param_names.iter()).for_each(|(&param, name)| {
+        params.iter().zip(param_names.iter()).for_each(|(&param, &name)| {
             self.ir.meta.get_variable_mut(param).name = Name::new_temp(name)
         });
 
@@ -1332,7 +1347,7 @@ impl Builder {
     // isn't followed by a definition, there is no need to assign variable ids to them.
     pub fn declare_function_param(
         &mut self,
-        name: &'static str,
+        name: &'static IrStr,
         type_id: TypeId,
         precision: Precision,
         precise: bool,
@@ -2026,7 +2041,7 @@ impl Builder {
     fn declare_clip_cull_distance_array_length_variable(
         &mut self,
         existing_id: Option<VariableId>,
-        name: &'static str,
+        name: &'static IrStr,
     ) -> VariableId {
         existing_id.unwrap_or_else(|| {
             let name = Name::new_temp(name);
@@ -2101,14 +2116,14 @@ impl Builder {
                     let length_var = if is_clip_distance {
                         let new_var = self.declare_clip_cull_distance_array_length_variable(
                             self.gl_clip_distance_length_var_id,
-                            "clip_distance_length",
+                            b"clip_distance_length",
                         );
                         self.gl_clip_distance_length_var_id = Some(new_var);
                         new_var
                     } else {
                         let new_var = self.declare_clip_cull_distance_array_length_variable(
                             self.gl_cull_distance_length_var_id,
-                            "cull_distance_length",
+                            b"cull_distance_length",
                         );
                         self.gl_cull_distance_length_var_id = Some(new_var);
                         new_var
@@ -3352,12 +3367,12 @@ pub mod ffi {
     }
 
     struct ASTField {
-        name: &'static str,
+        name: &'static [u8],
         ast_type: ASTType,
     }
 
     struct ASTStruct<'a> {
-        name: &'static str,
+        name: &'static [u8],
         fields: &'a [ASTField],
         is_interface_block: bool,
         is_internal: bool,
@@ -3418,16 +3433,17 @@ pub mod ffi {
         fn set_gs_primitive_out(self: &mut BuilderWrapper, value: ASTLayoutPrimitiveType);
         fn set_gs_invocations(self: &mut BuilderWrapper, value: u32);
         fn set_gs_max_vertices(self: &mut BuilderWrapper, value: u32);
+        fn set_compute_local_size(self: &mut BuilderWrapper, x: u32, y: u32, z: u32);
 
         fn declare_interface_variable(
             self: &mut BuilderWrapper,
-            name: &'static str,
+            name: &'static [u8],
             ast_type: &ASTType,
             is_declaration_internal: bool,
         ) -> VariableId;
         fn declare_temp_variable(
             self: &mut BuilderWrapper,
-            name: &'static str,
+            name: &'static [u8],
             ast_type: &ASTType,
         ) -> VariableId;
         fn rescope_as_for_loop_variable(self: &mut BuilderWrapper, variable_id: VariableId);
@@ -3436,7 +3452,7 @@ pub mod ffi {
         fn mark_texel_fetch_use(self: &mut BuilderWrapper, variable_id: VariableId, fields: &[u32]);
         fn new_function(
             self: &mut BuilderWrapper,
-            name: &'static str,
+            name: &'static [u8],
             params: &[VariableId],
             param_directions: &[ASTQualifier],
             return_type_id: TypeId,
@@ -3445,12 +3461,12 @@ pub mod ffi {
         fn update_function_param_names(
             self: &mut BuilderWrapper,
             id: FunctionId,
-            param_names: &[&'static str],
+            param_names: &[&'static [u8]],
             param_ids: &mut [VariableId],
         );
         fn declare_function_param(
             self: &mut BuilderWrapper,
-            name: &'static str,
+            name: &'static [u8],
             type_id: TypeId,
             ast_type: &ASTType,
             direction: ASTQualifier,
@@ -3459,6 +3475,7 @@ pub mod ffi {
         fn end_function(self: &mut BuilderWrapper);
         fn store(self: &mut BuilderWrapper);
         fn initialize(self: &mut BuilderWrapper, id: VariableId);
+        fn prepend_zero_init_to_main(self: &mut BuilderWrapper, id: VariableId, index_zero: bool);
         fn begin_if_true_block(self: &mut BuilderWrapper);
         fn end_if_true_block(self: &mut BuilderWrapper);
         fn begin_if_false_block(self: &mut BuilderWrapper);
@@ -4497,7 +4514,7 @@ impl BuilderWrapper {
                 let built_in = Self::ast_type_built_in(&field.ast_type);
                 Field::new(
                     if built_in.is_some() {
-                        Name::new_exact("")
+                        Name::new_exact(b"")
                     } else if is_internal {
                         Name::new_exact_struct_field(field.name)
                     } else if is_part_of_interface {
@@ -4663,12 +4680,15 @@ impl BuilderWrapper {
     fn set_gs_max_vertices(&mut self, value: u32) {
         self.builder.ir().meta.set_gs_max_vertices(value);
     }
+    fn set_compute_local_size(&mut self, x: u32, y: u32, z: u32) {
+        self.builder.ir().meta.set_compute_local_size(x, y, z);
+    }
 
     // `is_declaration_internal` is used to know if a built-in is redeclared or not, which matters
     // for some backends when generating output.
     fn declare_interface_variable(
         &mut self,
-        name: &'static str,
+        name: &'static IrStr,
         ast_type: &ffi::ASTType,
         is_declaration_internal: bool,
     ) -> ffi::VariableId {
@@ -4709,7 +4729,7 @@ impl BuilderWrapper {
 
     fn declare_temp_variable(
         &mut self,
-        name: &'static str,
+        name: &'static IrStr,
         ast_type: &ffi::ASTType,
     ) -> ffi::VariableId {
         if ast_type.qualifier == ffi::ASTQualifier::Const {
@@ -4746,6 +4766,10 @@ impl BuilderWrapper {
         self.builder.mark_texel_fetch_use(variable_id.into(), fields);
     }
 
+    fn prepend_zero_init_to_main(&mut self, variable_id: ffi::VariableId, index_zero: bool) {
+        self.builder.prepend_zero_init_to_main(variable_id.into(), index_zero);
+    }
+
     fn function_param_direction(qualifier: ffi::ASTQualifier) -> FunctionParamDirection {
         match qualifier {
             ffi::ASTQualifier::ParamIn | ffi::ASTQualifier::ParamConst => {
@@ -4759,7 +4783,7 @@ impl BuilderWrapper {
 
     fn new_function(
         &mut self,
-        name: &'static str,
+        name: &'static IrStr,
         params: &[ffi::VariableId],
         param_directions: &[ffi::ASTQualifier],
         return_type_id: ffi::TypeId,
@@ -4788,7 +4812,7 @@ impl BuilderWrapper {
     fn update_function_param_names(
         self: &mut BuilderWrapper,
         id: ffi::FunctionId,
-        param_names: &[&'static str],
+        param_names: &[&'static IrStr],
         param_ids: &mut [ffi::VariableId],
     ) {
         let ids = self.builder.update_function_param_names(id.into(), param_names);
@@ -4799,7 +4823,7 @@ impl BuilderWrapper {
 
     fn declare_function_param(
         &mut self,
-        name: &'static str,
+        name: &'static IrStr,
         type_id: ffi::TypeId,
         ast_type: &ffi::ASTType,
         direction: ffi::ASTQualifier,

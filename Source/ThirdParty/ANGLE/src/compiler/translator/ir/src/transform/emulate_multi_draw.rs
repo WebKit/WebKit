@@ -22,7 +22,7 @@ pub fn run(ir: &mut IR, options: &Options) {
         replace_with_uniform(
             &mut ir.meta,
             BuiltIn::DrawID,
-            "AngleInternal_DrawID",
+            b"AngleInternal_DrawID",
             EmulatedMultiDraw::DrawID,
         );
     }
@@ -33,13 +33,13 @@ pub fn run(ir: &mut IR, options: &Options) {
         replace_with_uniform(
             &mut ir.meta,
             BuiltIn::BaseVertex,
-            "AngleInternal_BaseVertex",
+            b"AngleInternal_BaseVertex",
             EmulatedMultiDraw::BaseVertex,
         );
         replace_with_uniform(
             &mut ir.meta,
             BuiltIn::BaseInstance,
-            "AngleInternal_BaseInstance",
+            b"AngleInternal_BaseInstance",
             EmulatedMultiDraw::BaseInstance,
         );
     }
@@ -48,7 +48,7 @@ pub fn run(ir: &mut IR, options: &Options) {
 fn replace_with_uniform(
     ir_meta: &mut IRMeta,
     built_in: BuiltIn,
-    name: &'static str,
+    name: &'static IrStr,
     decoration: EmulatedMultiDraw,
 ) {
     if let Some(var_id) = ir_meta.get_built_in_variable(built_in) {
@@ -64,7 +64,7 @@ fn replace_with_uniform(
 fn add_base_vertex_to_vertex_id(ir: &mut IR) {
     if let Some(vertex_id) = ir.meta.get_built_in_variable(BuiltIn::VertexID) {
         let replaced_vertex_id = TypedId::from_variable_id(&ir.meta, vertex_id);
-        let vertex_id = ir.meta.declare_cached_global_for_variable(vertex_id, "VertexID", None).1;
+        let vertex_id = ir.meta.declare_cached_global_for_variable(vertex_id, b"VertexID", None).1;
 
         let base_vertex = ir.meta.get_or_declare_built_in_variable(BuiltIn::BaseVertex).1;
 

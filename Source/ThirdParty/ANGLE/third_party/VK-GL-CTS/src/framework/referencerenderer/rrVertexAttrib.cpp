@@ -24,7 +24,7 @@
 #include "rrVertexAttrib.hpp"
 #include "tcuFloat.hpp"
 #include "deInt32.h"
-#include "deMemory.h"
+#include <cstring>
 
 namespace rr
 {
@@ -60,7 +60,7 @@ template <typename SrcScalarType, typename DstScalarType, typename Order>
 inline void readOrder(typename tcu::Vector<DstScalarType, 4> &dst, const int size, const void *ptr)
 {
     SrcScalarType aligned[4];
-    deMemcpy(aligned, ptr, size * sizeof(SrcScalarType));
+    std::memcpy(aligned, ptr, size * sizeof(SrcScalarType));
 
     dst[Order::T0] = DstScalarType(aligned[0]);
     if (size >= 2)
@@ -77,7 +77,7 @@ inline void readUnormOrder(tcu::Vec4 &dst, const int size, const void *ptr)
     const uint32_t range = (uint32_t)((1ull << (sizeof(SrcScalarType) * 8)) - 1);
 
     SrcScalarType aligned[4];
-    deMemcpy(aligned, ptr, size * sizeof(SrcScalarType));
+    std::memcpy(aligned, ptr, size * sizeof(SrcScalarType));
 
     dst[Order::T0] = float(aligned[0]) / float(range);
     if (size >= 2)
@@ -95,7 +95,7 @@ inline void readSnormClamp(tcu::Vec4 &dst, const int size, const void *ptr)
     const uint32_t range = (uint32_t)((1ull << (sizeof(SrcScalarType) * 8 - 1)) - 1);
 
     SrcScalarType aligned[4];
-    deMemcpy(aligned, ptr, size * sizeof(SrcScalarType));
+    std::memcpy(aligned, ptr, size * sizeof(SrcScalarType));
 
     dst[0] = de::max(-1.0f, float(aligned[0]) / float(range));
     if (size >= 2)
@@ -113,7 +113,7 @@ inline void readSnormScale(tcu::Vec4 &dst, const int size, const void *ptr)
     const uint32_t range = (uint32_t)((1ull << (sizeof(SrcScalarType) * 8)) - 1);
 
     SrcScalarType aligned[4];
-    deMemcpy(aligned, ptr, size * sizeof(SrcScalarType));
+    std::memcpy(aligned, ptr, size * sizeof(SrcScalarType));
 
     dst[0] = (float(aligned[0]) * 2.0f + 1.0f) / float(range);
     if (size >= 2)
@@ -127,7 +127,7 @@ inline void readSnormScale(tcu::Vec4 &dst, const int size, const void *ptr)
 inline void readHalf(tcu::Vec4 &dst, const int size, const void *ptr)
 {
     uint16_t aligned[4];
-    deMemcpy(aligned, ptr, size * sizeof(uint16_t));
+    std::memcpy(aligned, ptr, size * sizeof(uint16_t));
 
     dst[0] = tcu::Float16(aligned[0]).asFloat();
     if (size >= 2)
@@ -141,7 +141,7 @@ inline void readHalf(tcu::Vec4 &dst, const int size, const void *ptr)
 inline void readFixed(tcu::Vec4 &dst, const int size, const void *ptr)
 {
     int32_t aligned[4];
-    deMemcpy(aligned, ptr, size * sizeof(int32_t));
+    std::memcpy(aligned, ptr, size * sizeof(int32_t));
 
     dst[0] = float(aligned[0]) / float(1 << 16);
     if (size >= 2)
@@ -155,7 +155,7 @@ inline void readFixed(tcu::Vec4 &dst, const int size, const void *ptr)
 inline void readDouble(tcu::Vec4 &dst, const int size, const void *ptr)
 {
     double aligned[4];
-    deMemcpy(aligned, ptr, size * sizeof(double));
+    std::memcpy(aligned, ptr, size * sizeof(double));
 
     dst[0] = float(aligned[0]);
     if (size >= 2)
@@ -176,7 +176,7 @@ template <typename DstScalarType>
 inline void readUint2101010Rev(typename tcu::Vector<DstScalarType, 4> &dst, const int size, const void *ptr)
 {
     uint32_t aligned;
-    deMemcpy(&aligned, ptr, sizeof(uint32_t));
+    std::memcpy(&aligned, ptr, sizeof(uint32_t));
 
     dst[0] = DstScalarType((aligned >> 0) & ((1 << 10) - 1));
     if (size >= 2)
@@ -191,7 +191,7 @@ template <typename DstScalarType>
 inline void readInt2101010Rev(typename tcu::Vector<DstScalarType, 4> &dst, const int size, const void *ptr)
 {
     uint32_t aligned;
-    deMemcpy(&aligned, ptr, sizeof(uint32_t));
+    std::memcpy(&aligned, ptr, sizeof(uint32_t));
 
     dst[0] = (DstScalarType)extendSign<10>((aligned >> 0) & ((1 << 10) - 1));
     if (size >= 2)
@@ -209,7 +209,7 @@ inline void readUnorm2101010RevOrder(tcu::Vec4 &dst, const int size, const void 
     const uint32_t range2  = (uint32_t)((1ull << 2) - 1);
 
     uint32_t aligned;
-    deMemcpy(&aligned, ptr, sizeof(uint32_t));
+    std::memcpy(&aligned, ptr, sizeof(uint32_t));
 
     dst[Order::T0] = float((aligned >> 0) & ((1 << 10) - 1)) / float(range10);
     if (size >= 2)
@@ -228,7 +228,7 @@ inline void readSnorm2101010RevClampOrder(tcu::Vec4 &dst, const int size, const 
     const uint32_t range2  = (uint32_t)((1ull << (2 - 1)) - 1);
 
     uint32_t aligned;
-    deMemcpy(&aligned, ptr, sizeof(uint32_t));
+    std::memcpy(&aligned, ptr, sizeof(uint32_t));
 
     dst[Order::T0] = de::max(-1.0f, float(extendSign<10>((aligned >> 0) & ((1 << 10) - 1))) / float(range10));
     if (size >= 2)
@@ -247,7 +247,7 @@ inline void readSnorm2101010RevScaleOrder(tcu::Vec4 &dst, const int size, const 
     const uint32_t range2  = (uint32_t)((1ull << 2) - 1);
 
     uint32_t aligned;
-    deMemcpy(&aligned, ptr, sizeof(uint32_t));
+    std::memcpy(&aligned, ptr, sizeof(uint32_t));
 
     dst[Order::T0] = (float(extendSign<10>((aligned >> 0) & ((1 << 10) - 1))) * 2.0f + 1.0f) / float(range10);
     if (size >= 2)

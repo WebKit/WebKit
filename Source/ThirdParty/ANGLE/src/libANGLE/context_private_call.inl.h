@@ -14,6 +14,8 @@
 #include "libANGLE/queryconversions.h"
 #include "libANGLE/queryutils.h"
 
+#include <array>
+
 namespace
 {
 inline angle::Mat4 FixedMatrixToMat4(const GLfixed *m)
@@ -903,14 +905,13 @@ inline void ContextPrivateFogxv(PrivateState *privateState,
 
     if (paramCount > 0)
     {
-        GLfloat paramsf[4];
+        std::array<GLfloat, 4> paramsf;
         for (int i = 0; i < paramCount; i++)
         {
-            ANGLE_UNSAFE_TODO(paramsf[i]) = pname == GL_FOG_MODE
-                                                ? ConvertToGLenum(ANGLE_UNSAFE_TODO(params[i]))
-                                                : ConvertFixedToFloat(ANGLE_UNSAFE_TODO(params[i]));
+            paramsf[i] = pname == GL_FOG_MODE ? ConvertToGLenum(ANGLE_UNSAFE_TODO(params[i]))
+                                              : ConvertFixedToFloat(ANGLE_UNSAFE_TODO(params[i]));
         }
-        ContextPrivateFogfv(privateState, privateStateCache, pname, paramsf);
+        ContextPrivateFogfv(privateState, privateStateCache, pname, paramsf.data());
     }
     else
     {
@@ -957,13 +958,13 @@ inline void ContextPrivateGetClipPlanex(PrivateState *privateState,
                                         GLenum plane,
                                         GLfixed *equation)
 {
-    GLfloat equationf[4] = {};
+    std::array<GLfloat, 4> equationf = {};
 
-    ContextPrivateGetClipPlanef(privateState, privateStateCache, plane, equationf);
+    ContextPrivateGetClipPlanef(privateState, privateStateCache, plane, equationf.data());
 
     for (int i = 0; i < 4; i++)
     {
-        ANGLE_UNSAFE_TODO(equation[i] = ConvertFloatToFixed(equationf[i]));
+        ANGLE_UNSAFE_TODO(equation[i]) = ConvertFloatToFixed(equationf[i]);
     }
 }
 
@@ -982,12 +983,12 @@ inline void ContextPrivateGetLightxv(PrivateState *privateState,
                                      LightParameter pname,
                                      GLfixed *params)
 {
-    GLfloat paramsf[4];
-    ContextPrivateGetLightfv(privateState, privateStateCache, light, pname, paramsf);
+    std::array<GLfloat, 4> paramsf;
+    ContextPrivateGetLightfv(privateState, privateStateCache, light, pname, paramsf.data());
 
     for (unsigned int i = 0; i < GetLightParameterCount(pname); i++)
     {
-        ANGLE_UNSAFE_TODO(params[i] = ConvertFloatToFixed(paramsf[i]));
+        ANGLE_UNSAFE_TODO(params[i]) = ConvertFloatToFixed(paramsf[i]);
     }
 }
 
@@ -1006,12 +1007,12 @@ inline void ContextPrivateGetMaterialxv(PrivateState *privateState,
                                         MaterialParameter pname,
                                         GLfixed *params)
 {
-    GLfloat paramsf[4];
-    ContextPrivateGetMaterialfv(privateState, privateStateCache, face, pname, paramsf);
+    std::array<GLfloat, 4> paramsf;
+    ContextPrivateGetMaterialfv(privateState, privateStateCache, face, pname, paramsf.data());
 
     for (unsigned int i = 0; i < GetMaterialParameterCount(pname); i++)
     {
-        ANGLE_UNSAFE_TODO(params[i] = ConvertFloatToFixed(paramsf[i]));
+        ANGLE_UNSAFE_TODO(params[i]) = ConvertFloatToFixed(paramsf[i]);
     }
 }
 
@@ -1076,14 +1077,14 @@ inline void ContextPrivateLightModelxv(PrivateState *privateState,
                                        GLenum pname,
                                        const GLfixed *param)
 {
-    GLfloat paramsf[4];
+    std::array<GLfloat, 4> paramsf;
 
     for (unsigned int i = 0; i < GetLightModelParameterCount(pname); i++)
     {
-        ANGLE_UNSAFE_TODO(paramsf[i] = ConvertFixedToFloat(param[i]));
+        paramsf[i] = ConvertFixedToFloat(ANGLE_UNSAFE_TODO(param[i]));
     }
 
-    ContextPrivateLightModelfv(privateState, privateStateCache, pname, paramsf);
+    ContextPrivateLightModelfv(privateState, privateStateCache, pname, paramsf.data());
 }
 
 inline void ContextPrivateLightf(PrivateState *privateState,
@@ -1119,14 +1120,14 @@ inline void ContextPrivateLightxv(PrivateState *privateState,
                                   LightParameter pname,
                                   const GLfixed *params)
 {
-    GLfloat paramsf[4];
+    std::array<GLfloat, 4> paramsf;
 
     for (unsigned int i = 0; i < GetLightParameterCount(pname); i++)
     {
-        ANGLE_UNSAFE_TODO(paramsf[i] = ConvertFixedToFloat(params[i]));
+        paramsf[i] = ConvertFixedToFloat(ANGLE_UNSAFE_TODO(params[i]));
     }
 
-    ContextPrivateLightfv(privateState, privateStateCache, light, pname, paramsf);
+    ContextPrivateLightfv(privateState, privateStateCache, light, pname, paramsf.data());
 }
 
 inline void ContextPrivateLoadIdentity(PrivateState *privateState,
@@ -1183,14 +1184,14 @@ inline void ContextPrivateMaterialxv(PrivateState *privateState,
                                      MaterialParameter pname,
                                      const GLfixed *param)
 {
-    GLfloat paramsf[4];
+    std::array<GLfloat, 4> paramsf;
 
     for (unsigned int i = 0; i < GetMaterialParameterCount(pname); i++)
     {
-        ANGLE_UNSAFE_TODO(paramsf[i] = ConvertFixedToFloat(param[i]));
+        paramsf[i] = ConvertFixedToFloat(ANGLE_UNSAFE_TODO(param[i]));
     }
 
-    ContextPrivateMaterialfv(privateState, privateStateCache, face, pname, paramsf);
+    ContextPrivateMaterialfv(privateState, privateStateCache, face, pname, paramsf.data());
 }
 
 inline void ContextPrivateMatrixMode(PrivateState *privateState,
@@ -1317,12 +1318,12 @@ inline void ContextPrivatePointParameterxv(PrivateState *privateState,
                                            PointParameter pname,
                                            const GLfixed *params)
 {
-    GLfloat paramsf[4] = {};
+    std::array<GLfloat, 4> paramsf = {};
     for (unsigned int i = 0; i < GetPointParameterCount(pname); i++)
     {
-        ANGLE_UNSAFE_TODO(paramsf[i] = ConvertFixedToFloat(params[i]));
+        paramsf[i] = ConvertFixedToFloat(ANGLE_UNSAFE_TODO(params[i]));
     }
-    ContextPrivatePointParameterfv(privateState, privateStateCache, pname, paramsf);
+    ContextPrivatePointParameterfv(privateState, privateStateCache, pname, paramsf.data());
 }
 
 inline void ContextPrivatePointSize(PrivateState *privateState,

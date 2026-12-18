@@ -147,7 +147,7 @@ def main():
 
     logging.basicConfig(level=args.log.upper())
 
-    angle_test_util.Initialize('angle_end2end_tests')
+    angle_test_util.Initialize('angle_end2end_tests', False)
 
     test_name = 'CapturedTest*/ES3_Vulkan*'
     had_error = False

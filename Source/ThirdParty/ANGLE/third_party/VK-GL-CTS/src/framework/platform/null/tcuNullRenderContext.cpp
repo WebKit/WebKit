@@ -31,6 +31,7 @@
 
 #include <string>
 #include <vector>
+#include <cstring>
 
 namespace tcu
 {
@@ -380,7 +381,7 @@ GLW_APICALL void GLW_APIENTRY glGetIntegerv(GLenum pname, GLint *params)
         break;
 
     case GL_COMPRESSED_TEXTURE_FORMATS:
-        deMemcpy(params, &ctx->compressedTextureList[0], ctx->compressedTextureList.size() * sizeof(uint32_t));
+        std::memcpy(params, &ctx->compressedTextureList[0], ctx->compressedTextureList.size() * sizeof(uint32_t));
         break;
 
     case GL_MAX_TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS:
@@ -456,7 +457,7 @@ GLW_APICALL void GLW_APIENTRY glGetInternalformativ(GLenum target, GLenum intern
         break;
 
     case GL_SAMPLES:
-        deMemcpy(params, s_sampleCounts, de::min(bufSize, DE_LENGTH_OF_ARRAY(s_sampleCounts)));
+        std::memcpy(params, s_sampleCounts, de::min(bufSize, DE_LENGTH_OF_ARRAY(s_sampleCounts)));
         break;
 
     default:

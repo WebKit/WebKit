@@ -53,6 +53,15 @@ declare_args() {
   # Benchmark mode golden default directory
   angle_standalone_benchmark_goldens_dir = ""
 
+  # Build one self-contained APK, including ANGLE, libs, and binary data for
+  # each trace This obviates the need to push any additional files.
+  angle_trace_per_apk = false
+
+  # Trim the trace APKs to just what's needed to run the GLES workload,
+  # leaving out ANGLE, the Vulkan validation layers, and any other files
+  # not needed to run the trace.
+  angle_trace_apks_trimmed = false
+
   # Whether the ANGLE translator should be built with IR instead
   # THIS IS CURRENTLY EXPERIMENTAL.
   angle_ir = false
@@ -357,6 +366,8 @@ declare_args() {
   angle_enable_perfetto = defined(angle_perfetto_cpp_dir) && angle_has_build &&
                           (build_with_chromium || is_clang)
   angle_dump_pipeline_cache_graph = false
+  angle_log_pipeline_creation_duration = false
+  angle_log_perf_counters = false
 
   angle_always_log_info = false
 
@@ -412,6 +423,11 @@ declare_args() {
   angle_trace_events_ignore_timestamp = is_android && angle_standalone
 }
 
+# Pipeline creation duration and perf counter logs are emitted at INFO level.
+if (angle_log_pipeline_creation_duration || angle_log_perf_counters) {
+  angle_always_log_info = true
+}
+
 declare_args() {
   angle_enable_cgl = angle_enable_gl && is_mac
 
@@ -432,14 +448,12 @@ if (!defined(angle_zlib_compression_utils_dir)) {
 
 # zstd is only used if build_overrides/angle.gni provides it, so that embedders
 # without it can roll ANGLE.
-# (TODO: b/576387973) It is off until Android has a zstd that ANGLE's
-# libraries, which are built against the NDK, can link; restore
-# defined(angle_zstd_dir) then.
-angle_has_zstd = false
+angle_has_zstd = defined(angle_zstd_dir)
 
 angle_common_configs = [
   angle_root + ":angle_asserts_config",
   angle_root + ":constructor_and_destructor_warnings",
+  angle_root + ":no_lifetime_safety_warnings",
   angle_root + ":no_thread_safety_warnings",
   angle_root + ":extra_warnings",
   angle_root + ":internal_config",

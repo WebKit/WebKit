@@ -75,6 +75,10 @@ class PipelineBinariesCache : angle::NonCopyable
                                      const VkPipelineBinaryKeyKHR &pipelineKey,
                                      PipelineBinarySet *binarySetOut);
 
+    // Synthesizes a global key from VkPhysicalDeviceProperties, for drivers where querying the
+    // global key via vkGetPipelineKeyKHR(device, nullptr, ...) is broken.
+    static VkPipelineBinaryKeyKHR SynthesizeGlobalKey(const VkPhysicalDeviceProperties &properties);
+
     angle::Result init(ErrorContext *context);
 
     // Creates a pipeline from stored binaries if its key has an entry, and otherwise compiles it

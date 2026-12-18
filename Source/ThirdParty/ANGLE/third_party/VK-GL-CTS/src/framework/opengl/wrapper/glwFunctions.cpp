@@ -22,14 +22,14 @@
  *//*--------------------------------------------------------------------*/
 
 #include "glwFunctions.hpp"
-#include "deMemory.h"
+#include <cstring>
 
 namespace glw
 {
 
 Functions::Functions(void)
 {
-    deMemset(this, 0, sizeof(*this));
+    std::memset(this, 0, sizeof(*this));
 }
 
 } // namespace glw

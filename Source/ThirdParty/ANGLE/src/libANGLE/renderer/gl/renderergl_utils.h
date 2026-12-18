@@ -243,9 +243,23 @@ bool GetPowerVRDriverVersion(const std::string &vendorString,
                              const std::string &versionString,
                              std::array<int, 2> *versionOut);
 
-// Conservatively upper-bounds the number of vertex shader outputs consumed across built-ins,
-// downstream shader inputs (or unmatched outputs of a separable vertex program), and transform
-// feedback. Returns false if the count overflows size_t.
+// Link-time varying limit helpers for PowerVR's two distinct 60-entry fixed-size linker tables:
+//
+// 1. CountMaxVertexOutputs (crbug.com/585791244, consumed vertex-output range table):
+//    - Vertex shader outputs only.
+//    - Includes gl_Position (+1).
+//    - Ignores unmatched/unused declared varyings (0).
+//    - Counts fragment-consumed vec3/vec4 varyings up to 2x for partial-component splits (.xz).
+//    - Counts dual FS + transform feedback outputs twice (once per consumer).
+//
+// 2. CountDeclaredShaderVaryingLocations (crbug.com/589315759, per-stage varying location table):
+//    - Vertex shader declared outputs and fragment shader declared inputs.
+//    - Excludes gl_Position (+0; assigned to fixed registers before varying location 1).
+//    - Counts all declared user varyings at 1x per scalar/vector/matrix column even when unread by
+//      downstream stages or transform feedback.
+//    - Does not split vectors or double-count dual FS + XFB captures.
+//
+// Both helpers share built-in varying accounting and return false if the count overflows size_t.
 bool CountMaxVertexOutputs(
     const gl::CompiledShaderState &vertexShader,
     const std::vector<gl::ProgramVaryingRef> &mergedVaryings,
@@ -253,6 +267,19 @@ bool CountMaxVertexOutputs(
     gl::ShaderType linkedTransformFeedbackStage,
     const std::vector<gl::TransformFeedbackVarying> &linkedTransformFeedbackVaryings,
     size_t *outVertexOutputCount);
+
+bool CountDeclaredShaderVaryingLocations(const gl::CompiledShaderState &shader,
+                                         bool isOutput,
+                                         size_t *outVaryingLocationCount);
+
+// Generates GL_OUT_OF_MEMORY if rejectRenderbufferStorageWrappingDriverSize is enabled and the
+// PowerVR driver's 32-bit computation of the byte size of a renderbuffer or multisampled texture
+// with the given native internal format, size and sample count would wrap around.  size.depth is
+// the number of layers.
+angle::Result RejectIfDriverStorageSizeWraps(const gl::Context *context,
+                                             GLenum internalformat,
+                                             const gl::Extents &size,
+                                             GLsizei samples);
 
 }  // namespace rx
 

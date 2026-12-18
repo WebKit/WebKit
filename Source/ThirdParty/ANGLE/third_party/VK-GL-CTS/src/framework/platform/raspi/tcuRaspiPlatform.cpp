@@ -25,7 +25,7 @@
 #include "egluNativeDisplay.hpp"
 #include "egluNativeWindow.hpp"
 #include "egluGLContextFactory.hpp"
-#include "deMemory.h"
+#include <cstring>
 
 tcu::Platform *createPlatform(void)
 {
@@ -138,7 +138,7 @@ Window::Window(int width, int height)
     DISPMANX_UPDATE_HANDLE_T dispmanUpdate = 0;
 
     // \todo [pyry] Error handling.
-    deMemset(&m_nativeWindow, 0, sizeof(m_nativeWindow));
+    std::memset(&m_nativeWindow, 0, sizeof(m_nativeWindow));
 
     VC_RECT_T dstRect, srcRect;
 

@@ -29,8 +29,8 @@ if sys.platform.startswith('linux'):
 ANGLE_TRACE_TEST_SUITE = 'angle_trace_tests'
 
 
-def Initialize(suite_name):
-    android_helper.Initialize(suite_name)
+def Initialize(suite_name, trace_per_apk):
+    android_helper.Initialize(suite_name, trace_per_apk)
 
 
 # Requires .Initialize() to be called first

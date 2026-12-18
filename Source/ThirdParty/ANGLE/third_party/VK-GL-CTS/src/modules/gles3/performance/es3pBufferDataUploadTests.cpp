@@ -39,13 +39,13 @@
 #include "deMath.h"
 #include "deStringUtil.hpp"
 #include "deRandom.hpp"
-#include "deMemory.h"
 #include "deThread.h"
 #include "deMeta.hpp"
 
 #include <algorithm>
 #include <iomanip>
 #include <limits>
+#include <cstring>
 
 namespace deqp
 {
@@ -739,7 +739,7 @@ static uint64_t medianTimeMemcpy(void *dst, const void *src, int numBytes)
         deYield();
 
         startTime = deGetMicroseconds();
-        deMemcpy(dst, src, numBytes);
+        std::memcpy(dst, src, numBytes);
         endTime = deGetMicroseconds();
 
         return endTime - startTime;
@@ -779,8 +779,8 @@ static uint64_t medianTimeMemcpy(void *dst, const void *src, int numBytes)
             uint64_t endTime;
 
             startTime = deGetMicroseconds();
-            deMemcpy((uint8_t *)dst + sectionStarts[sectionNdx], (const uint8_t *)src + sectionStarts[sectionNdx],
-                     sectionLens[sectionNdx]);
+            std::memcpy((uint8_t *)dst + sectionStarts[sectionNdx], (const uint8_t *)src + sectionStarts[sectionNdx],
+                        sectionLens[sectionNdx]);
             endTime = deGetMicroseconds();
 
             sectionTimes[sectionNdx] = endTime - startTime;
@@ -5021,7 +5021,7 @@ void UnrelatedUploadRenderTimeCase::runSample(SampleResult &sample)
         if (!mapPtr)
             throw tcu::Exception("MapBufferRange returned NULL");
 
-        deMemcpy(mapPtr, &vertexData[0], unrelatedUploadSize);
+        std::memcpy(mapPtr, &vertexData[0], unrelatedUploadSize);
 
         // if unmapping fails, just try again later
         unmapSuccessful = gl.unmapBuffer(GL_ARRAY_BUFFER);
@@ -5462,7 +5462,7 @@ void GenericUploadRenderTimeCase<SampleType>::runSample(SampleResult &sample)
             if (!mapPtr)
                 throw tcu::Exception("MapBufferRange returned NULL");
 
-            deMemcpy(mapPtr, source, (int)size);
+            std::memcpy(mapPtr, source, static_cast<size_t>(size));
 
             // if unmapping fails, just try again later
             unmapSuccessful = gl.unmapBuffer(target);
@@ -5799,7 +5799,7 @@ void BufferInUseRenderTimeCase::runSample(SampleResult &sample)
             if (!mapPtr)
                 throw tcu::Exception("MapBufferRange returned NULL");
 
-            deMemcpy(mapPtr, source, (int)size);
+            std::memcpy(mapPtr, source, static_cast<size_t>(size));
 
             // if unmapping fails, just try again later
             unmapSuccessful = gl.unmapBuffer(target);
@@ -6269,7 +6269,7 @@ void UploadWaitDrawCase::uploadBuffer(Sample &sample, Result &result)
         if (!mapPtr)
             throw tcu::Exception("MapBufferRange returned NULL");
 
-        deMemcpy(mapPtr, source, (int)size);
+        std::memcpy(mapPtr, source, static_cast<size_t>(size));
 
         // if unmapping fails, just try again later
         unmapSuccessful = gl.unmapBuffer(target);

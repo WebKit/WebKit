@@ -445,6 +445,7 @@ private:
     std::string m_appName;
     de::cmdline::CommandLine m_cmdLine;
     uint32_t m_logFlags;
+    std::string m_shaderCacheFilename;
 
     std::string m_initialCmdLine;
     bool m_hadHelpSpecified;

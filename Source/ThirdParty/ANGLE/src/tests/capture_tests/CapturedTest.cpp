@@ -6,6 +6,8 @@
 
 #include "test_utils/ANGLETest.h"
 
+#include <array>
+
 #include "test_utils/MultiThreadSteps.h"
 #include "test_utils/gl_raii.h"
 #include "util/EGLWindow.h"
@@ -272,7 +274,7 @@ void MultiFrame::frame1()
     glClear(GL_COLOR_BUFFER_BIT);
     EXPECT_PIXEL_NEAR(0, 0, 64, 128, 128, 128, 1.0);
 
-    static GLfloat vertices[] = {
+    static constexpr std::array vertices = {
         -0.75f, 0.25f,  0.0f,  // Position 0
         0.0f,   0.0f,          // TexCoord 0
         -0.75f, -0.75f, 0.0f,  // Position 1
@@ -287,8 +289,9 @@ void MultiFrame::frame1()
     glUseProgram(activeBeforeProgram);
 
     // Separate glVertexAttribPointer calls from their dependent draw call by a frame boundary
-    glVertexAttribPointer(mPositionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices);
-    glVertexAttribPointer(mTexCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices + 3);
+    glVertexAttribPointer(mPositionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat),
+                          vertices.data());
+    glVertexAttribPointer(mTexCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), &vertices[3]);
     glEnableVertexAttribArray(mPositionLoc);
     glEnableVertexAttribArray(mTexCoordLoc);
 }
@@ -356,7 +359,7 @@ void MultiFrame::frame3()
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-    static GLfloat vertices[] = {
+    static constexpr std::array vertices = {
         -0.25f, 0.75f,  0.0f,  // Position 0
         0.0f,   0.0f,          // TexCoord 0
         -0.25f, -0.25f, 0.0f,  // Position 1
@@ -370,8 +373,8 @@ void MultiFrame::frame3()
 
     glClear(GL_COLOR_BUFFER_BIT);
     glUseProgram(activeDuringProgram);
-    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices);
-    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices + 3);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices.data());
+    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), &vertices[3]);
     glEnableVertexAttribArray(positionLoc);
     glEnableVertexAttribArray(texCoordLoc);
     glUniform1i(samplerLoc, 0);
@@ -399,10 +402,18 @@ void main(void) {
    gl_Position = vec4(attr1, 1.0);
 })";
 
-    constexpr char kFS[] = R"(precision highp float;
-void main(void) {
-   gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-})";
+    // Verify capture escapes non-UTF-8 (Shift-JIS) comments, Shift-JIS '\' trail bytes
+    // (0x95 0x5C), high bytes before octal/hex digits, tabs, quotes, and backslashes so
+    // generated traces stay pure ASCII and compile under -Winvalid-source-encoding.
+    // See https://issuetracker.google.com/590028437.
+    constexpr char kFS[] =
+        "precision highp float;\n"
+        "void main(void) {\n"
+        "\t// Shift-JIS comment: \213t\203K\203\223\203}\225\342\220\263.\n"
+        "\t// Shift-JIS backslash trail byte: \225\\.\n"
+        "\t// High bytes before octal/hex digits: \2000 \2007 \203A \377f \"quoted\"\n"
+        "   gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);\n"
+        "}";
 
     GLBuffer emptyBuffer;
     glBindBuffer(GL_ARRAY_BUFFER, emptyBuffer);
@@ -459,7 +470,7 @@ void MultiFrame::frame5()
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-    static GLfloat vertices[] = {
+    static constexpr std::array vertices = {
         -0.25f, 0.75f,  0.0f,  // Position 0
         0.0f,   0.0f,          // TexCoord 0
         -0.25f, -0.25f, 0.0f,  // Position 1
@@ -473,8 +484,8 @@ void MultiFrame::frame5()
 
     glClear(GL_COLOR_BUFFER_BIT);
     glUseProgram(lateLinkTestProgramActive);
-    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices);
-    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices + 3);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices.data());
+    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), &vertices[3]);
     glEnableVertexAttribArray(positionLoc);
     glEnableVertexAttribArray(texCoordLoc);
     glUniform1i(samplerLoc, 0);
@@ -485,28 +496,28 @@ void MultiFrame::frame5()
 
     // The pointer assignments for the position and texture attributes are swapped.
     glClear(GL_COLOR_BUFFER_BIT);
-    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices + 3);
-    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices);
+    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), &vertices[3]);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices.data());
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, indices);
     EXPECT_PIXEL_EQ(108, 108, 0, 0, 255, 255);
 
     // Redundant pointer assignments are added for the vertex attributes, which will be overridden
     // with their final values before the next draw.
-    GLfloat unusedData[] = {
+    static constexpr std::array unusedData = {
         10.0f, 10.0f, 10.0f, 10.0f, 10.0f, 10.0f, 10.0f, 10.0f,
     };
     glDisableVertexAttribArray(positionLoc);
     glDisableVertexAttribArray(texCoordLoc);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), unusedData + 6);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), &unusedData[6]);
     glEnableVertexAttribArray(positionLoc);
-    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices + 2);
-    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), &vertices[2]);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices.data());
 
-    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices + 5);
-    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), unusedData + 7);
-    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), vertices + 3);
+    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), &vertices[5]);
+    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), &unusedData[7]);
+    glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(GLfloat), &vertices[3]);
     glEnableVertexAttribArray(texCoordLoc);
 
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, indices);
@@ -514,7 +525,7 @@ void MultiFrame::frame5()
 
     // The stride for the position attribute is increased so that the data for the texture attribute
     // falls entirely within its range.
-    GLfloat reorderedData[] = {
+    static constexpr std::array reorderedData = {
         -0.25f, 0.75f,  0.0f,                                      // Position 0
         0.0f,   0.0f,                                              // TexCoord 0
         0.0f,   1.0f,                                              // TexCoord 1
@@ -528,9 +539,10 @@ void MultiFrame::frame5()
         0.75f,  0.75f,  0.0f,                                      // Position 3
     };
     glClear(GL_COLOR_BUFFER_BIT);
-    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 12 * sizeof(GLfloat), reorderedData);
+    glVertexAttribPointer(positionLoc, 3, GL_FLOAT, GL_FALSE, 12 * sizeof(GLfloat),
+                          reorderedData.data());
     glVertexAttribPointer(texCoordLoc, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(GLfloat),
-                          reorderedData + 3);
+                          &reorderedData[3]);
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, indices);
     EXPECT_PIXEL_EQ(108, 108, 0, 0, 255, 255);
 

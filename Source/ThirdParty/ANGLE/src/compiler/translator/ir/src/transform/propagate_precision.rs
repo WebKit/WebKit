@@ -69,16 +69,22 @@ fn propagate_precision_in_block(
     block: &mut Block,
     merge_block_input_precision: Precision,
 ) {
-    // Propagate precision in the current block first
-
     // Propagate precision in the merge block before the sub-blocks of this block.  This is so that
     // if the merge input of the merge block gets a precision, we can propagate it to the Merge()
     // instructions of the sub-blocks without having to revisit them twice.
+    traverser::transformer::for_each_in_merge_chain_reverse(block, |block| {
+        propagate_precision_in_block_and_sub_blocks(state, block, merge_block_input_precision);
+    });
+}
 
-    if let Some(merge_block) = block.merge_block.as_mut() {
-        propagate_precision_in_block(state, merge_block, merge_block_input_precision);
-    }
-
+// Propagates precision in `block` and its sub-blocks, assuming its merge block is already
+// processed.  The merge block itself is not visited.
+fn propagate_precision_in_block_and_sub_blocks(
+    state: &mut State,
+    block: &mut Block,
+    merge_block_input_precision: Precision,
+) {
+    // Propagate precision in the current block first
     propagate_precision_in_instructions(state, block, merge_block_input_precision);
 
     // Because the merge blocks are visited already, we know what the merge block input precision

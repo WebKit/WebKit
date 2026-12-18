@@ -220,10 +220,10 @@ angle::Result PrepareForClear(StateManagerGL *stateManager,
     return angle::Result::Continue;
 }
 
-angle::Result UnbindAttachment(const gl::Context *context,
-                               const FunctionsGL *functions,
-                               GLenum framebufferTarget,
-                               GLenum attachment)
+angle::Result UnbindAttachmentImpl(const gl::Context *context,
+                                   const FunctionsGL *functions,
+                                   GLenum framebufferTarget,
+                                   GLenum attachment)
 {
     // Always use framebufferTexture2D as a workaround for an Nvidia driver bug. See
     // https://anglebug.com/42264072 and FeaturesGL.alwaysUnbindFramebufferTexture2D
@@ -233,14 +233,56 @@ angle::Result UnbindAttachment(const gl::Context *context,
     return angle::Result::Continue;
 }
 
+angle::Result UnbindAttachment(const gl::Context *context,
+                               const FunctionsGL *functions,
+                               GLenum framebufferTarget,
+                               GLenum attachment)
+{
+    GetStateManagerGL(context)->flushQueriesIfNecessary();
+    return UnbindAttachmentImpl(context, functions, framebufferTarget, attachment);
+}
+
 angle::Result UnbindAttachments(const gl::Context *context,
                                 const FunctionsGL *functions,
                                 GLenum framebufferTarget,
                                 const ClearBindTargetVector &bindTargets)
 {
+    if (!bindTargets.empty())
+    {
+        GetStateManagerGL(context)->flushQueriesIfNecessary();
+    }
     for (GLenum bindTarget : bindTargets)
     {
-        ANGLE_TRY(UnbindAttachment(context, functions, framebufferTarget, bindTarget));
+        ANGLE_TRY(UnbindAttachmentImpl(context, functions, framebufferTarget, bindTarget));
+    }
+    return angle::Result::Continue;
+}
+
+// Like UnbindAttachment() and UnbindAttachments(), for a caller's texture that BlitGL rendered to
+// or read from through its own framebuffer.  The texture is not known to be a framebuffer
+// attachment, so it may later be reallocated without a flush.  flushBeforeAttachmentReallocation()
+// retires that work here instead of only flushing queries.
+angle::Result UnbindCallerTextureAttachment(const gl::Context *context,
+                                            const FunctionsGL *functions,
+                                            GLenum framebufferTarget,
+                                            GLenum attachment)
+{
+    GetStateManagerGL(context)->flushBeforeAttachmentReallocation();
+    return UnbindAttachmentImpl(context, functions, framebufferTarget, attachment);
+}
+
+angle::Result UnbindCallerTextureAttachments(const gl::Context *context,
+                                             const FunctionsGL *functions,
+                                             GLenum framebufferTarget,
+                                             const ClearBindTargetVector &bindTargets)
+{
+    if (!bindTargets.empty())
+    {
+        GetStateManagerGL(context)->flushBeforeAttachmentReallocation();
+    }
+    for (GLenum bindTarget : bindTargets)
+    {
+        ANGLE_TRY(UnbindAttachmentImpl(context, functions, framebufferTarget, bindTarget));
     }
     return angle::Result::Continue;
 }
@@ -443,10 +485,7 @@ angle::Result BlitGL::copyImageToLUMAWorkaroundTexture(const gl::Context *contex
         readType = GL_UNSIGNED_BYTE;
     }
 
-    gl::PixelUnpackState unpack;
-    ANGLE_TRY(mStateManager->setPixelUnpackState(context, unpack));
-    ANGLE_TRY(mStateManager->setPixelUnpackBuffer(
-        context, context->getState().getTargetBuffer(gl::BufferBinding::PixelUnpack)));
+    ASSERT(mStateManager->getBufferID(gl::BufferBinding::PixelUnpack) == 0);
     ANGLE_GL_TRY_ALWAYS_CHECK(
         context,
         mFunctions->texImage2D(ToGLenum(target), static_cast<GLint>(level), internalFormat,
@@ -525,13 +564,14 @@ angle::Result BlitGL::copySubImageToLUMAWorkaroundTexture(const gl::Context *con
     // Make a temporary framebuffer using the second scratch texture to render the swizzled result
     // to.
     mStateManager->bindTexture(gl::TextureType::_2D, mScratchTextures[1]);
+    ASSERT(mStateManager->getBufferID(gl::BufferBinding::PixelUnpack) == 0);
     ANGLE_GL_TRY_ALWAYS_CHECK(
         context, mFunctions->texImage2D(GL_TEXTURE_2D, 0, copyTexImageFormat.internalFormat,
                                         sourceArea.width, sourceArea.height, 0,
                                         gl::GetUnsizedFormat(copyTexImageFormat.internalFormat),
                                         readType, nullptr));
 
-    mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+    bindScratchFramebuffer();
     ANGLE_GL_TRY(context, mFunctions->framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                                                            GL_TEXTURE_2D, mScratchTextures[1], 0));
 
@@ -589,6 +629,11 @@ angle::Result BlitGL::copySubImageToLUMAWorkaroundTexture(const gl::Context *con
 
         if (nativegl::UseTexImage3D(textureType))
         {
+            if (mFeatures.finishBeforeRenderingTo3DTextureAttachment.enabled &&
+                textureType == gl::TextureType::_3D)
+            {
+                ANGLE_TRY(GetImplAs<ContextGL>(context)->finish(context));
+            }
             ANGLE_GL_TRY_ALWAYS_CHECK(
                 context, mFunctions->copyTexSubImage3D(ToGLenum(target), static_cast<GLint>(level),
                                                        destOffset.x, destOffset.y, destOffset.z, 0,
@@ -623,7 +668,7 @@ angle::Result BlitGL::blitColorBufferWithShader(const gl::Context *context,
                                                 bool writeAlpha)
 {
     ANGLE_TRY(initializeResources(context));
-    mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+    bindScratchFramebuffer();
     ANGLE_GL_TRY(context, mFunctions->framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                                                            ToGLenum(destTarget), destTexture,
                                                            static_cast<GLint>(destLevel)));
@@ -633,9 +678,11 @@ angle::Result BlitGL::blitColorBufferWithShader(const gl::Context *context,
         return angle::Result::Stop;
     }
     angle::Result result = blitColorBufferWithShader(context, source, mScratchFBO, sourceAreaIn,
-                                                     destAreaIn, filter, writeAlpha);
+                                                     destAreaIn, filter, writeAlpha,
+                                                     /*finishBeforeDraw=*/false);
     // Unbind the texture from the the scratch framebuffer.
-    ANGLE_TRY(UnbindAttachment(context, mFunctions, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0));
+    ANGLE_TRY(
+        UnbindCallerTextureAttachment(context, mFunctions, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0));
     return result;
 }
 
@@ -648,8 +695,10 @@ angle::Result BlitGL::blitColorBufferWithShader(const gl::Context *context,
                                                 bool writeAlpha)
 {
     const FramebufferGL *destGL = GetImplAs<FramebufferGL>(dest);
+    const bool finishBeforeDraw = mFeatures.finishBeforeRenderingTo3DTextureAttachment.enabled &&
+                                  destGL->has3DTextureAttachment();
     return blitColorBufferWithShader(context, source, destGL->getFramebufferID(), sourceAreaIn,
-                                     destAreaIn, filter, writeAlpha);
+                                     destAreaIn, filter, writeAlpha, finishBeforeDraw);
 }
 
 angle::Result BlitGL::blitColorBufferWithShader(const gl::Context *context,
@@ -658,7 +707,8 @@ angle::Result BlitGL::blitColorBufferWithShader(const gl::Context *context,
                                                 const gl::Rectangle &sourceAreaIn,
                                                 const gl::Rectangle &destAreaIn,
                                                 GLenum filter,
-                                                bool writeAlpha)
+                                                bool writeAlpha,
+                                                bool finishBeforeDraw)
 {
     ANGLE_TRY(initializeResources(context));
 
@@ -768,7 +818,16 @@ angle::Result BlitGL::blitColorBufferWithShader(const gl::Context *context,
     mStateManager->bindFramebuffer(GL_DRAW_FRAMEBUFFER, destFramebuffer);
 
     ANGLE_TRY(setVAOState(context));
+    if (finishBeforeDraw)
+    {
+        // Drain the copyTexImage2D read above before rendering to the destination FBO.
+        ANGLE_TRY(GetImplAs<ContextGL>(context)->finish(context));
+    }
     ANGLE_GL_TRY(context, mFunctions->drawArrays(GL_TRIANGLES, 0, 3));
+    // finish() above clears mWorkDoneSinceLastFlush to false, and callers such as color-only
+    // FramebufferGL::blit() return without setting it back to true, which would otherwise cause a
+    // subsequent glFlush() to be skipped.
+    GetImplAs<ContextGL>(context)->markWorkSubmitted();
 
     ANGLE_TRY(scopedState.exit());
     return angle::Result::Continue;
@@ -800,7 +859,7 @@ angle::Result BlitGL::copySubTexture(const gl::Context *context,
 
     // Make sure the destination texture can be rendered to before setting anything else up.  Some
     // cube maps may not be renderable until all faces have been filled.
-    mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+    bindScratchFramebuffer();
     ANGLE_GL_TRY(context, mFunctions->framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                                                            ToGLenum(destTarget), destID,
                                                            static_cast<GLint>(destLevel)));
@@ -887,7 +946,8 @@ angle::Result BlitGL::copySubTexture(const gl::Context *context,
 
     ANGLE_TRY(setVAOState(context));
     ANGLE_GL_TRY(context, mFunctions->drawArrays(GL_TRIANGLES, 0, 3));
-    ANGLE_TRY(UnbindAttachment(context, mFunctions, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0));
+    ANGLE_TRY(
+        UnbindCallerTextureAttachment(context, mFunctions, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0));
 
     *copySucceededOut = true;
     ANGLE_TRY(scopedState.exit());
@@ -925,7 +985,7 @@ angle::Result BlitGL::copySubTextureCPUReadback(const gl::Context *context,
 
     gl::Rectangle readPixelsArea = sourceArea;
 
-    mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+    bindScratchFramebuffer();
     bool supportExternalTarget =
         source->getType() == gl::TextureType::External && context->getExtensions().YUVTargetEXT;
     GLenum status = GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT;
@@ -949,6 +1009,7 @@ angle::Result BlitGL::copySubTextureCPUReadback(const gl::Context *context,
 
         gl::TextureType scratchTextureType = gl::TextureType::_2D;
         mStateManager->bindTexture(scratchTextureType, mScratchTextures[0]);
+        ASSERT(mStateManager->getBufferID(gl::BufferBinding::PixelUnpack) == 0);
         ANGLE_GL_TRY_ALWAYS_CHECK(
             context,
             mFunctions->texImage2D(ToGLenum(scratchTextureType), 0, texImageFormat.internalFormat,
@@ -968,7 +1029,7 @@ angle::Result BlitGL::copySubTextureCPUReadback(const gl::Context *context,
         }
 
         // Bind the scratch texture as the readback texture
-        mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+        bindScratchFramebuffer();
         ANGLE_GL_TRY(context, mFunctions->framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                                                                ToGLenum(scratchTextureType),
                                                                mScratchTextures[0], 0));
@@ -1028,14 +1089,14 @@ angle::Result BlitGL::copySubTextureCPUReadback(const gl::Context *context,
     CopyImageCHROMIUM(
         sourceMemory, readPixelsArea.width * sourcePixelSize, sourcePixelSize, 0, readFunction,
         destMemory, readPixelsArea.width * destInternalFormatInfo.pixelBytes,
-        destInternalFormatInfo.pixelBytes, 0, destFormatInfo.pixelWriteFunction,
+        destInternalFormatInfo.pixelBytes, 0, destFormatInfo.pixelWriteFunction(),
         destInternalFormatInfo.format, destInternalFormatInfo.componentType, readPixelsArea.width,
         readPixelsArea.height, 1, unpackFlipY, unpackPremultiplyAlpha, unpackUnmultiplyAlpha);
 
     gl::PixelUnpackState unpack;
     unpack.alignment = 1;
     ANGLE_TRY(mStateManager->setPixelUnpackState(context, unpack));
-    ANGLE_TRY(mStateManager->setPixelUnpackBuffer(context, nullptr));
+    ASSERT(mStateManager->getBufferID(gl::BufferBinding::PixelUnpack) == 0);
 
     nativegl::TexSubImageFormat texSubImageFormat =
         nativegl::GetTexSubImageFormat(mFunctions, mFeatures, destFormat, destType);
@@ -1065,7 +1126,7 @@ angle::Result BlitGL::copyTexSubImage(const gl::Context *context,
     ANGLE_TRY(initializeResources(context));
 
     // Make sure the source texture can create a complete framebuffer before continuing.
-    mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+    bindScratchFramebuffer();
     TextureGL::NativeLevelTarget sourceNative =
         source->getNativeLevelTarget(NonCubeTextureTypeToTarget(source->getType()), sourceLevel);
     ANGLE_GL_TRY(context, mFunctions->framebufferTexture2D(
@@ -1102,7 +1163,8 @@ angle::Result BlitGL::copyTexSubImage(const gl::Context *context,
     // Even if copyTexSubImage2D fails with GL_INVALID_OPERATION, check for other unexpected errors.
     ANGLE_TRY(CheckError(context, "copyTexSubImage2D", __FILE__, __FUNCTION__, __LINE__));
 
-    ANGLE_TRY(UnbindAttachment(context, mFunctions, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0));
+    ANGLE_TRY(
+        UnbindCallerTextureAttachment(context, mFunctions, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0));
     *copySucceededOut = copyError == GL_NO_ERROR;
     return angle::Result::Continue;
 }
@@ -1122,7 +1184,7 @@ angle::Result BlitGL::clearRenderableTexture(const gl::Context *context,
     ANGLE_TRY(PrepareForClear(mStateManager, sizedInternalFormat, &bindTargets, &unbindTargets,
                               &clearMask));
 
-    mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+    bindScratchFramebuffer();
     ANGLE_TRY(UnbindAttachments(context, mFunctions, GL_FRAMEBUFFER, unbindTargets));
 
     gl::TextureTarget target = imageIndex.getType() == gl::TextureType::CubeMap
@@ -1156,6 +1218,12 @@ angle::Result BlitGL::clearRenderableTexture(const gl::Context *context,
     else
     {
         ASSERT(nativegl::UseTexImage3D(source->getType()));
+
+        if (mFeatures.finishBeforeRenderingTo3DTextureAttachment.enabled &&
+            source->getType() == gl::TextureType::_3D)
+        {
+            ANGLE_TRY(GetImplAs<ContextGL>(context)->finish(context));
+        }
 
         // Check if it's possible to bind all layers of the texture at once
         if (mFunctions->framebufferTexture && !imageIndex.hasLayer())
@@ -1192,6 +1260,10 @@ angle::Result BlitGL::clearRenderableTexture(const gl::Context *context,
 
             for (GLint layer = 0; layer < layerCount; layer++)
             {
+                if (layer > 0)
+                {
+                    mStateManager->flushQueriesIfNecessary();
+                }
                 for (GLenum bindTarget : bindTargets)
                 {
                     ANGLE_GL_TRY(context, mFunctions->framebufferTextureLayer(
@@ -1215,7 +1287,7 @@ angle::Result BlitGL::clearRenderableTexture(const gl::Context *context,
         }
     }
 
-    ANGLE_TRY(UnbindAttachments(context, mFunctions, GL_FRAMEBUFFER, bindTargets));
+    ANGLE_TRY(UnbindCallerTextureAttachments(context, mFunctions, GL_FRAMEBUFFER, bindTargets));
     *clearSucceededOut = true;
     return angle::Result::Continue;
 }
@@ -1232,7 +1304,7 @@ angle::Result BlitGL::clearRenderbuffer(const gl::Context *context,
     ANGLE_TRY(PrepareForClear(mStateManager, sizedInternalFormat, &bindTargets, &unbindTargets,
                               &clearMask));
 
-    mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+    bindScratchFramebuffer();
     ANGLE_TRY(UnbindAttachments(context, mFunctions, GL_FRAMEBUFFER, unbindTargets));
 
     for (GLenum bindTarget : bindTargets)
@@ -1273,6 +1345,7 @@ angle::Result BlitGL::clearRenderbuffer(const gl::Context *context,
     }
 
     // Unbind
+    mStateManager->flushQueriesIfNecessary();
     for (GLenum bindTarget : bindTargets)
     {
         ANGLE_GL_TRY(context, mFunctions->framebufferRenderbuffer(GL_FRAMEBUFFER, bindTarget,
@@ -1345,6 +1418,19 @@ angle::Result BlitGL::clearFramebuffer(const gl::Context *context,
 
     mStateManager->bindFramebuffer(GL_FRAMEBUFFER, source->getFramebufferID());
 
+    // Drain pending GPU reads before robust-init clears of 3D texture attachments. When forceClear
+    // is true (doubleClear), ContextGL::syncState() already finished for Command::Clear. Check
+    // Has3DTextureAttachment() too because robust init can run before FramebufferGL::syncState()
+    // refreshes mHas3DTextureAttachment.
+    if (clearMask != 0 && !forceClear &&
+        mFeatures.finishBeforeRenderingTo3DTextureAttachment.enabled &&
+        (source->has3DTextureAttachment() || Has3DTextureAttachment(source->getState())))
+    {
+        ANGLE_TRY(GetImplAs<ContextGL>(context)->finish(context));
+    }
+
+    bool didClear = false;
+
     // If we're not clearing all attached color attachments, we need to clear them individually with
     // glClearBuffer*
     if ((clearMask & GL_COLOR_BUFFER_BIT) &&
@@ -1395,6 +1481,7 @@ angle::Result BlitGL::clearFramebuffer(const gl::Context *context,
                     UNREACHABLE();
                     break;
             }
+            didClear = true;
         }
 
         // Remove color buffer bit and clear the rest of the attachments with glClear
@@ -1404,6 +1491,15 @@ angle::Result BlitGL::clearFramebuffer(const gl::Context *context,
     if (clearMask != 0)
     {
         ANGLE_TRY(RobustClear(context, mStateManager, mFunctions, clearMask));
+        didClear = true;
+    }
+
+    if (didClear)
+    {
+        // finish() above clears mWorkDoneSinceLastFlush to false, and robust-init callers may
+        // return without setting it back to true, which would otherwise cause a subsequent
+        // glFlush() to be skipped.
+        GetImplAs<ContextGL>(context)->markWorkSubmitted();
     }
 
     return angle::Result::Continue;
@@ -1423,14 +1519,15 @@ angle::Result BlitGL::clearRenderableTextureAlphaToOne(const gl::Context *contex
     mStateManager->setColorMask(false, false, false, true);
     mStateManager->setScissorTestEnabled(false);
 
-    mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+    bindScratchFramebuffer();
     ANGLE_GL_TRY(context, mFunctions->framebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                                                            ToGLenum(target), texture,
                                                            static_cast<GLint>(level)));
     ANGLE_GL_TRY(context, mFunctions->clear(GL_COLOR_BUFFER_BIT));
 
     // Unbind the texture from the the scratch framebuffer
-    ANGLE_TRY(UnbindAttachment(context, mFunctions, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0));
+    ANGLE_TRY(
+        UnbindCallerTextureAttachment(context, mFunctions, GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0));
 
     return angle::Result::Continue;
 }
@@ -1456,7 +1553,7 @@ angle::Result BlitGL::generateMipmap(const gl::Context *context,
     // Copy source to an intermediate texture.
     GLuint intermediateTexture = mScratchTextures[0];
     mStateManager->bindTexture(sourceType, intermediateTexture);
-    mStateManager->bindBuffer(gl::BufferBinding::PixelUnpack, 0, context->isHardenedContext());
+    ASSERT(mStateManager->getBufferID(gl::BufferBinding::PixelUnpack) == 0);
     ANGLE_GL_TRY(context, mFunctions->texParameteri(ToGLenum(sourceTarget), GL_TEXTURE_MIN_FILTER,
                                                     GL_NEAREST));
     ANGLE_GL_TRY(context, mFunctions->texParameteri(ToGLenum(sourceTarget), GL_TEXTURE_MAG_FILTER,
@@ -1475,7 +1572,7 @@ angle::Result BlitGL::generateMipmap(const gl::Context *context,
     ANGLE_GL_TRY(context, mFunctions->uniform1i(blitProgram->unMultiplyAlphaLocation, 0));
     ANGLE_GL_TRY(context, mFunctions->uniform1i(blitProgram->transformLinearToSrgbLocation, 0));
 
-    mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+    bindScratchFramebuffer();
     mStateManager->setFramebufferSRGBEnabled(context, true);
 
     ANGLE_TRY(setVAOState(context));
@@ -1488,6 +1585,13 @@ angle::Result BlitGL::generateMipmap(const gl::Context *context,
     {
         gl::Extents levelSize(std::max(sourceBaseLevelSize.width >> levelIdx, 1),
                               std::max(sourceBaseLevelSize.height >> levelIdx, 1), 1);
+
+        // Flush the previous iteration's rendering into the intermediate texture before
+        // reallocating it.
+        if (levelIdx > 1 && mFeatures.flushBeforeFboAttachmentReallocation.enabled)
+        {
+            mStateManager->forcefullyFlush();
+        }
 
         // Downsample from the source texture into the intermediate texture
         mStateManager->bindTexture(sourceType, intermediateTexture);
@@ -1609,14 +1713,25 @@ angle::Result BlitGL::initializeResources(const gl::Context *context)
     return angle::Result::Continue;
 }
 
+void BlitGL::bindScratchFramebuffer()
+{
+    const bool wasDrawFboBound =
+        (mStateManager->getFramebufferID(angle::FramebufferBindingDraw) == mScratchFBO);
+    mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mScratchFBO);
+    if (wasDrawFboBound)
+    {
+        mStateManager->flushQueriesIfNecessary();
+    }
+}
+
 angle::Result BlitGL::orphanScratchTextures(const gl::Context *context)
 {
+    // The scratch textures may still have pending framebuffer work.
+    mStateManager->flushBeforeAttachmentReallocation();
     for (auto texture : mScratchTextures)
     {
         mStateManager->bindTexture(gl::TextureType::_2D, texture);
-        gl::PixelUnpackState unpack;
-        ANGLE_TRY(mStateManager->setPixelUnpackState(context, unpack));
-        ANGLE_TRY(mStateManager->setPixelUnpackBuffer(context, nullptr));
+        ASSERT(mStateManager->getBufferID(gl::BufferBinding::PixelUnpack) == 0);
         if (mFunctions->isAtLeastGL(gl::Version(3, 3)))
         {
             constexpr GLint swizzle[4] = {GL_RED, GL_GREEN, GL_BLUE, GL_ALPHA};

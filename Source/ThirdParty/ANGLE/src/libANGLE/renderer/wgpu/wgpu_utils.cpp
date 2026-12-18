@@ -142,6 +142,16 @@ bool IsWgpuError(WGPUMapAsyncStatus mapAsyncStatus)
     return mapAsyncStatus != WGPUMapAsyncStatus_Success;
 }
 
+bool IsWgpuError(WGPURequestAdapterStatus requestAdapterStatus)
+{
+    return requestAdapterStatus != WGPURequestAdapterStatus_Success;
+}
+
+bool IsWgpuError(WGPURequestDeviceStatus requestDeviceStatus)
+{
+    return requestDeviceStatus != WGPURequestDeviceStatus_Success;
+}
+
 bool operator==(const PackedRenderPassColorAttachment &a, const PackedRenderPassColorAttachment &b)
 {
     return std::tie(a.view, a.resolveTarget, a.depthSlice, a.loadOp, a.storeOp, a.clearValue) ==

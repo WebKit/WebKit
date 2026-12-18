@@ -10,6 +10,7 @@
 #include "common/unsafe_buffers.h"
 
 #include "common/linux/dma_buf_utils.h"
+#include "common/span.h"
 #include "common/system_utils.h"
 #include "libANGLE/Display.h"
 #include "libANGLE/renderer/vulkan/DisplayVk.h"
@@ -574,8 +575,9 @@ angle::Result DmaBufImageSiblingVkLinux::initWithFormat(DisplayVk *displayVk,
                               modifierProperties, &allocateInfo, &allocateInfoCount));
 
     return mImage->initExternalMemory(
-        displayVk, renderer->getMemoryProperties(), externalMemoryRequirements, allocateInfoCount,
-        allocateInfo.allocateInfoPtr.data(), vk::kForeignDeviceQueueIndex, flags);
+        displayVk, renderer->getMemoryProperties(), externalMemoryRequirements,
+        angle::Span(allocateInfo.allocateInfoPtr).first(allocateInfoCount),
+        vk::kForeignDeviceQueueIndex, flags);
 }
 
 angle::Result DmaBufImageSiblingVkLinux::initImpl(DisplayVk *displayVk)

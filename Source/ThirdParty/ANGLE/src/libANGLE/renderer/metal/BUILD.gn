@@ -27,6 +27,14 @@ config("angle_metal_backend_config") {
 }
 
 if (metal_internal_shader_compilation_supported) {
+  if (angle_metal_toolchain_dir == "") {
+    # Record `xcode_build` in a stamp file and list it in `inputs` below so
+    # incremental builds recompile the prebuilt Metal shaders whenever Xcode
+    # (and its bundled/spliced Metal toolchain) rolls.
+    _xcode_build_file = "$target_gen_dir/xcode_build.txt"
+    write_file(_xcode_build_file, xcode_build)
+  }
+
   template("run_metal_tool") {
     action(target_name) {
       forward_variables_from(invoker,
@@ -37,6 +45,9 @@ if (metal_internal_shader_compilation_supported) {
                                "metal_tool",
                              ])
       script = "shaders/metal_wrapper.py"
+      if (angle_metal_toolchain_dir == "") {
+        inputs = [ _xcode_build_file ]
+      }
       if (angle_metal_toolchain_dir != "") {
         # Explicit Metal toolchain: run the "metal"/"metallib" binaries directly
         # from the provided directory. This bypasses "xcrun" and the hermetic

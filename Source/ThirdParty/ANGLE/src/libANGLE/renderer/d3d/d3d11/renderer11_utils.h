@@ -108,16 +108,6 @@ void MakeValidSize(bool isImage,
                    GLsizei &requestDepth,
                    int &levelOffset);
 
-angle::Result GenerateInitialTextureData(
-    const gl::Context *context,
-    GLint internalFormat,
-    const Renderer11DeviceCaps &renderer11DeviceCaps,
-    GLuint width,
-    GLuint height,
-    GLuint depth,
-    GLuint mipLevels,
-    gl::TexLevelArray<D3D11_SUBRESOURCE_DATA> *outSubresourceData);
-
 UINT GetPrimitiveRestartIndex();
 
 struct PositionTexCoordVertex

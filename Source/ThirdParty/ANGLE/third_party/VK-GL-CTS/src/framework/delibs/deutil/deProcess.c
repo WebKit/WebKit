@@ -24,6 +24,7 @@
 #include "deProcess.h"
 #include "deMemory.h"
 #include "deString.h"
+#include <string.h>
 
 #if (DE_OS == DE_OS_UNIX) || (DE_OS == DE_OS_OSX) || (DE_OS == DE_OS_IOS) || (DE_OS == DE_OS_ANDROID) || \
     (DE_OS == DE_OS_SYMBIAN) || (DE_OS == DE_OS_QNX)
@@ -653,8 +654,8 @@ bool deProcess_start(deProcess *process, const char *commandLine, const char *wo
         process->state = PROCESSSTATE_NOT_STARTED;
     }
 
-    deMemset(&startInfo, 0, sizeof(startInfo));
-    deMemset(&securityAttr, 0, sizeof(securityAttr));
+    memset(&startInfo, 0, sizeof(startInfo));
+    memset(&securityAttr, 0, sizeof(securityAttr));
 
     /* Security attributes for inheriting handle. */
     securityAttr.nLength              = sizeof(SECURITY_ATTRIBUTES);

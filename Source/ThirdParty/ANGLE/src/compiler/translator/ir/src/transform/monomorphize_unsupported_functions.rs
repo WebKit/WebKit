@@ -367,7 +367,7 @@ fn replace_arg(
                             // Replacement parameter to pass this index to.
                             let (new_param_variable, new_param) =
                                 state.ir_meta.declare_private_variable(
-                                    Name::new_temp("index"),
+                                    Name::new_temp(b"index"),
                                     index.type_id,
                                     index.precision,
                                     None,

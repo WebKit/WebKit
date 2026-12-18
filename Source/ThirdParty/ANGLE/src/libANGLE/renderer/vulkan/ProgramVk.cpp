@@ -218,7 +218,8 @@ angle::Result LinkTaskVk::linkImpl(const gl::ProgramLinkedResources &resources,
                                                  &mDescriptorSetLayoutCache, nullptr));
 
     // Warm up the pipeline cache by creating a few placeholder pipelines.  This is not done for
-    // separable programs, and is deferred to when the program pipeline is finalized.
+    // separable programs, since the program pipelines they are used in are only linked at draw
+    // time (see ProgramPipelineVk::link).
     //
     // The cache warm up is skipped for GLES1 for two reasons:
     //

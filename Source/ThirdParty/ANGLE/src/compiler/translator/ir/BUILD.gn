@@ -44,6 +44,7 @@ angle_translator_ir_sources = [
   "src/transform/rewrite_struct_samplers.rs",
   "src/transform/scalarize_vec_and_mat_constructor_args.rs",
   "src/transform/sort_uniforms.rs",
+  "src/transform/stage_call_out_arguments.rs",
   "src/traverser.rs",
   "src/util.rs",
 ]
@@ -71,14 +72,24 @@ if (angle_enable_glsl || angle_enable_hlsl) {
   angle_translator_ir_sources +=
       [ "src/transform/rewrite_texel_fetch_offset.rs" ]
 }
+if (angle_enable_hlsl || angle_enable_wgpu) {
+  angle_translator_ir_sources +=
+      [ "src/transform/remove_switch_fall_through.rs" ]
+}
+if (angle_enable_msl || angle_enable_wgpu) {
+  angle_translator_ir_sources +=
+      [ "src/transform/move_non_finite_global_initializers_to_main.rs" ]
+}
 if (angle_enable_msl) {
   angle_translator_ir_sources += [ "src/output/msl.rs" ]
 }
 if (angle_enable_vulkan) {
   angle_translator_ir_sources += [
     "src/output/spirv.rs",
-    "src/transform/spirv/pass1.rs",
+    "src/transform/spirv/rewrite_depth_range.rs",
+    "src/transform/spirv/rewrite_r32f_images.rs",
     "src/transform/spirv/vertex_instance_id.rs",
+    "src/transform/spirv/vertex_pass1.rs",
   ]
 }
 if (angle_enable_wgpu) {
@@ -87,6 +98,8 @@ if (angle_enable_wgpu) {
     "src/output/wgsl/prelude.rs",
     "src/transform/wgsl/apply_driver_uniforms.rs",
     "src/transform/wgsl/emulate_mutable_function_parameters.rs",
+    "src/transform/wgsl/flatten_shader_io.rs",
+    "src/transform/wgsl/rewrite_sampler_arrays.rs",
     "src/transform/wgsl/rewrite_uniform_layouts.rs",
     "src/transform/wgsl/rewrite_unsupported_operations.rs",
   ]

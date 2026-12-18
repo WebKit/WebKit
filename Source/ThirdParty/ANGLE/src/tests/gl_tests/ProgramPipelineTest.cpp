@@ -1582,8 +1582,8 @@ TEST_P(ProgramPipelineXFBTest31, VaryingIOBlockSeparableProgramWithXFB)
     ASSERT_GL_NO_ERROR();
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
 
-    auto mappedFloats = MapBufferRange<const float>(GL_TRANSFORM_FEEDBACK_BUFFER, 0,
-                                                    sizeof(float) * 8, GL_MAP_READ_BIT);
+    const Span<const float> mappedFloats = MapBufferRange<const float>(
+        GL_TRANSFORM_FEEDBACK_BUFFER, 0, sizeof(float) * 8, GL_MAP_READ_BIT);
     ASSERT_FALSE(mappedFloats.empty());
 
     for (unsigned int cnt = 0; cnt < mappedFloats.size(); ++cnt)
@@ -1661,8 +1661,8 @@ void main()
 
     // Second XFB buffer
     glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 1, transformFeedbackBuffer[1]);
-    auto mappedFloats = MapBufferRange<const float>(GL_TRANSFORM_FEEDBACK_BUFFER, 0,
-                                                    transformFeedbackBufferSize, GL_MAP_READ_BIT);
+    const Span<const float> mappedFloats = MapBufferRange<const float>(
+        GL_TRANSFORM_FEEDBACK_BUFFER, 0, transformFeedbackBufferSize, GL_MAP_READ_BIT);
     ASSERT_FALSE(mappedFloats.empty());
 
     // Expect vec4(1, 2, 3, 4)
@@ -2905,7 +2905,8 @@ void main()
     GLBuffer ubo;
     glBindBuffer(GL_UNIFORM_BUFFER, ubo);
     glBufferData(GL_UNIFORM_BUFFER, 2048, 0, GL_DYNAMIC_DRAW);
-    auto mappedBuffer = MapBufferRange<GLColor32F>(GL_UNIFORM_BUFFER, 0, 2048, GL_MAP_WRITE_BIT);
+    const Span<GLColor32F> mappedBuffer =
+        MapBufferRange<GLColor32F>(GL_UNIFORM_BUFFER, 0, 2048, GL_MAP_WRITE_BIT);
     ASSERT_FALSE(mappedBuffer.empty());
 
     // Only set up three of the five offsets. The other two must be present, but unused.

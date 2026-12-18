@@ -2814,6 +2814,7 @@ angle::Result StateManager11::applyIndexBuffer(const gl::Context *context,
                                    ? DXGI_FORMAT_R32_UINT
                                    : DXGI_FORMAT_R16_UINT;
 
+    bool isStreamed = false;
     if (indexInfo.storage)
     {
         Buffer11 *storage = GetAs<Buffer11>(indexInfo.storage);
@@ -2825,11 +2826,16 @@ angle::Result StateManager11::applyIndexBuffer(const gl::Context *context,
     {
         IndexBuffer11 *indexBuffer = GetAs<IndexBuffer11>(indexInfo.indexBuffer);
         buffer                     = indexBuffer->getBuffer().get();
+        isStreamed                 = indexBuffer->isDynamic();
     }
 
     syncIndexBuffer(buffer, bufferFormat, indexInfo.startOffset);
 
-    mIndexBufferIsDirty = false;
+    // Keep the index buffer dirty whenever a streaming index buffer is bound: only |indexCount|
+    // indices were written to the stream, so subsequent draws (including later sub-draws of a
+    // multi-draw or draws after a shared-context static buffer invalidation) must not reuse this
+    // count-dependent binding.
+    mIndexBufferIsDirty = isStreamed;
 
     mVertexArray11->updateCachedIndexInfo(indexInfo);
     return angle::Result::Continue;

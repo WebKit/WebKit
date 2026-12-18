@@ -1277,7 +1277,7 @@ void main()
     ASSERT_GL_NO_ERROR();
 
     // Verify the XFB stage caught the 1.0 attribute values.
-    auto xfbData1 =
+    const Span<const GLfloat> xfbData1 =
         MapBufferRange<const GLfloat>(GL_TRANSFORM_FEEDBACK_BUFFER, 0, size1, GL_MAP_READ_BIT);
     EXPECT_EQ(Span(data1), xfbData1);
     glUnmapBuffer(GL_TRANSFORM_FEEDBACK_BUFFER);
@@ -1295,7 +1295,7 @@ void main()
     ASSERT_GL_NO_ERROR();
 
     // Verify the XFB stage caught the 2.0 attribute values.
-    auto xfbData2 =
+    const Span<const GLfloat> xfbData2 =
         MapBufferRange<const GLfloat>(GL_TRANSFORM_FEEDBACK_BUFFER, 0, size2, GL_MAP_READ_BIT);
     EXPECT_EQ(Span(data2), xfbData2);
     glUnmapBuffer(GL_TRANSFORM_FEEDBACK_BUFFER);
@@ -4727,7 +4727,7 @@ void main()
     EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(63, 95, 159, 255), 1);
 
     // Verify the output from the second draw call
-    auto results = MapBufferRange<const float>(
+    const Span<const float> results = MapBufferRange<const float>(
         GL_SHADER_STORAGE_BUFFER, 0, Span(kBufferInitValue).size_bytes(), GL_MAP_READ_BIT);
     ASSERT_FALSE(results.empty());
 
@@ -4818,7 +4818,7 @@ void main()
     EXPECT_GL_NO_ERROR();
 
     // Verify that the program wrote the SSBO correctly.
-    auto results = MapBufferRange<const float>(
+    Span<const float> results = MapBufferRange<const float>(
         GL_SHADER_STORAGE_BUFFER, 0, Span(kBufferInitValue).size_bytes(), GL_MAP_READ_BIT);
     ASSERT_FALSE(results.empty());
 
@@ -4928,7 +4928,7 @@ void main()
     EXPECT_GL_NO_ERROR();
 
     // Verify that the program wrote the SSBO correctly.
-    auto results = MapBufferRange<const float>(
+    Span<const float> results = MapBufferRange<const float>(
         GL_SHADER_STORAGE_BUFFER, 0, Span(kBufferInitValue).size_bytes(), GL_MAP_READ_BIT);
     ASSERT_FALSE(results.empty());
 
@@ -5024,7 +5024,7 @@ void main()
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
 
     // Verify the output from the compute shader
-    auto results = MapBufferRange<const float>(
+    const Span<const float> results = MapBufferRange<const float>(
         GL_SHADER_STORAGE_BUFFER, 0, Span(kBufferInitValue).size_bytes(), GL_MAP_READ_BIT);
     ASSERT_FALSE(results.empty());
 
@@ -5101,7 +5101,7 @@ void main()
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
 
     // Verify the output from the compute shader
-    auto results = MapBufferRange<const float>(
+    const Span<const float> results = MapBufferRange<const float>(
         GL_SHADER_STORAGE_BUFFER, 0, Span(kBufferInitValue).size_bytes(), GL_MAP_READ_BIT);
     ASSERT_FALSE(results.empty());
 
@@ -5172,7 +5172,7 @@ void main()
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
 
     // Verify the output from the compute shader
-    auto results =
+    const Span<const uint32_t> results =
         MapBufferRange<const uint32_t>(GL_SHADER_STORAGE_BUFFER, 0, kResultSize, GL_MAP_READ_BIT);
     ASSERT_FALSE(results.empty());
 
@@ -5699,7 +5699,7 @@ TEST_P(ValidationStateChangeTest, RebindBufferShouldPickupBufferChange)
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
 
     // In context2, map color buffer again and draw, should produce produce GL_INVALID_OPERATION
-    auto mappedColors =
+    const Span<GLColor> mappedColors =
         MapBufferRange<GLColor>(GL_ARRAY_BUFFER, 0, colorBufferSize, GL_MAP_WRITE_BIT);
     ASSERT_FALSE(mappedColors.empty());
     std::ranges::fill(mappedColors, GLColor::red);
@@ -6022,7 +6022,7 @@ TEST_P(ValidationStateChangeTestES31, RebindVertexBufferShouldPickupBufferChange
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
 
     // In context2, map color buffer again and draw, should produce produce GL_INVALID_OPERATION
-    auto mappedColors =
+    const Span<GLColor> mappedColors =
         MapBufferRange<GLColor>(GL_ARRAY_BUFFER, 0, colorBufferSize, GL_MAP_WRITE_BIT);
     ASSERT_FALSE(mappedColors.empty());
     std::ranges::fill(mappedColors, GLColor::red);
@@ -6554,8 +6554,8 @@ void main()
     ASSERT_GL_NO_ERROR();
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
 
-    auto xfbData = MapBufferRange<const Vector4>(GL_TRANSFORM_FEEDBACK_BUFFER, 0,
-                                                 kTransformFeedbackSize, GL_MAP_READ_BIT);
+    const Span<const Vector4> xfbData = MapBufferRange<const Vector4>(
+        GL_TRANSFORM_FEEDBACK_BUFFER, 0, kTransformFeedbackSize, GL_MAP_READ_BIT);
     ASSERT_GL_NO_ERROR();
     ASSERT_FALSE(xfbData.empty());
     EXPECT_EQ(Span(positionData), xfbData);
@@ -9837,6 +9837,251 @@ void main()
     ASSERT_GL_NO_ERROR();
 }
 
+// Tests glEnable(GL_BLEND) vs glDrawBuffers with a read-framebuffer-sync before draw.
+TEST_P(StateChangeTestES3, BlendEnableAfterReadFramebufferSync)
+{
+    constexpr uint32_t kWidth  = 5;
+    constexpr uint32_t kHeight = 3;
+
+    std::array<GLenum, 4> drawBuffers = {
+        GL_NONE,
+        GL_COLOR_ATTACHMENT1,
+        GL_COLOR_ATTACHMENT2,
+        GL_COLOR_ATTACHMENT3,
+    };
+
+    std::array<GLTexture, 3> color;
+    for (size_t i = 0; i < color.size(); ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, color[i]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+    }
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, color[0], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, color[1], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, color[2], 0);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    const GLColor kC0(33, 44, 22, 11);
+    const angle::Vector4 kC0Vec4 = kC0.toNormalizedVector();
+    glClearColor(kC0Vec4.x(), kC0Vec4.y(), kC0Vec4.z(), kC0Vec4.w());
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    drawBuffers[2] = GL_NONE;
+    drawBuffers[3] = GL_NONE;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    // Create a program that writes something different to each attachment.
+    constexpr char kVS[] = R"(#version 300 es
+void main()
+{
+    vec2 pos = vec2(0.0);
+    switch (gl_VertexID) {
+        case 0: pos = vec2(-1.0, -1.0); break;
+        case 1: pos = vec2(3.0, -1.0); break;
+        case 2: pos = vec2(-1.0, 3.0); break;
+    };
+    gl_Position = vec4(pos, 0.0, 1.0);
+})";
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform vec4 color1;
+uniform vec4 color2;
+uniform vec4 color3;
+layout(location = 1) out vec4 colorOut1;
+layout(location = 2) out vec4 colorOut2;
+layout(location = 3) out vec4 colorOut3;
+void main()
+{
+    colorOut1 = color1;
+    colorOut2 = color2;
+    colorOut3 = color3;
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+
+    const GLint color1Loc = glGetUniformLocation(program, "color1");
+    const GLint color2Loc = glGetUniformLocation(program, "color2");
+    const GLint color3Loc = glGetUniformLocation(program, "color3");
+    ASSERT_NE(color1Loc, -1);
+    ASSERT_NE(color2Loc, -1);
+    ASSERT_NE(color3Loc, -1);
+
+    // Enable blend and draw once, so the framebuffer is synced and the blend state is applied.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    const GLColor kC1(13, 19, 24, 7);
+    const GLColor kC2(5, 11, 2, 14);
+    const GLColor kC3(27, 4, 51, 67);
+    glUniform4fv(color1Loc, 1, kC1.toNormalizedVector().data());
+    glUniform4fv(color2Loc, 1, kC2.toNormalizedVector().data());
+    glUniform4fv(color3Loc, 1, kC3.toNormalizedVector().data());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Enable color attachment 2 and 3, but sync the framebuffer as a read framebuffer before
+    // drawing again.
+    drawBuffers[2] = GL_COLOR_ATTACHMENT2;
+    drawBuffers[3] = GL_COLOR_ATTACHMENT3;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0,
+                            GLColor(kC0.R + kC1.R, kC0.G + kC1.G, kC0.B + kC1.B, kC0.A + kC1.A), 1);
+
+    const GLColor kC4(27, 4, 51, 67);
+    const GLColor kC5(78, 43, 17, 23);
+    const GLColor kC6(18, 22, 26, 30);
+    glUniform4fv(color1Loc, 1, kC4.toNormalizedVector().data());
+    glUniform4fv(color2Loc, 1, kC5.toNormalizedVector().data());
+    glUniform4fv(color3Loc, 1, kC6.toNormalizedVector().data());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Verify results
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0,
+                            GLColor(kC0.R + kC1.R + kC4.R, kC0.G + kC1.G + kC4.G,
+                                    kC0.B + kC1.B + kC4.B, kC0.A + kC1.A + kC4.A),
+                            1);
+
+    glReadBuffer(GL_COLOR_ATTACHMENT2);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0,
+                            GLColor(kC0.R + kC5.R, kC0.G + kC5.G, kC0.B + kC5.B, kC0.A + kC5.A), 1);
+
+    glReadBuffer(GL_COLOR_ATTACHMENT3);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0,
+                            GLColor(kC0.R + kC6.R, kC0.G + kC6.G, kC0.B + kC6.B, kC0.A + kC6.A), 1);
+
+    ASSERT_GL_NO_ERROR();
+}
+
+// Tests glEnable(GL_BLEND) vs glDrawBuffers with a non-render-pass-closing read-framebuffer-sync
+// before second draw, while the draw framebuffer is not bound.
+TEST_P(StateChangeTestES3, BlendEnableAfterInvalidateWhileDrawBufferUnbound)
+{
+    constexpr uint32_t kWidth  = 5;
+    constexpr uint32_t kHeight = 3;
+
+    std::array<GLenum, 4> drawBuffers = {
+        GL_NONE,
+        GL_COLOR_ATTACHMENT1,
+        GL_COLOR_ATTACHMENT2,
+        GL_COLOR_ATTACHMENT3,
+    };
+
+    std::array<GLTexture, 3> color;
+    for (size_t i = 0; i < color.size(); ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, color[i]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+    }
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, color[0], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, color[1], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, color[2], 0);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    const GLColor kC0(33, 44, 22, 11);
+    const angle::Vector4 kC0Vec4 = kC0.toNormalizedVector();
+    glClearColor(kC0Vec4.x(), kC0Vec4.y(), kC0Vec4.z(), kC0Vec4.w());
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    drawBuffers[2] = GL_NONE;
+    drawBuffers[3] = GL_NONE;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    // Create a program that writes something different to each attachment.
+    constexpr char kVS[] = R"(#version 300 es
+void main()
+{
+    vec2 pos = vec2(0.0);
+    switch (gl_VertexID) {
+        case 0: pos = vec2(-1.0, -1.0); break;
+        case 1: pos = vec2(3.0, -1.0); break;
+        case 2: pos = vec2(-1.0, 3.0); break;
+    };
+    gl_Position = vec4(pos, 0.0, 1.0);
+})";
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform vec4 color1;
+uniform vec4 color2;
+uniform vec4 color3;
+layout(location = 1) out vec4 colorOut1;
+layout(location = 2) out vec4 colorOut2;
+layout(location = 3) out vec4 colorOut3;
+void main()
+{
+    colorOut1 = color1;
+    colorOut2 = color2;
+    colorOut3 = color3;
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+
+    const GLint color1Loc = glGetUniformLocation(program, "color1");
+    const GLint color2Loc = glGetUniformLocation(program, "color2");
+    const GLint color3Loc = glGetUniformLocation(program, "color3");
+    ASSERT_NE(color1Loc, -1);
+    ASSERT_NE(color2Loc, -1);
+    ASSERT_NE(color3Loc, -1);
+
+    // Enable blend and draw once, so the framebuffer is synced and the blend state is applied.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    const GLColor kC1(13, 19, 24, 7);
+    const GLColor kC2(5, 11, 2, 14);
+    const GLColor kC3(27, 4, 51, 67);
+    glUniform4fv(color1Loc, 1, kC1.toNormalizedVector().data());
+    glUniform4fv(color2Loc, 1, kC2.toNormalizedVector().data());
+    glUniform4fv(color3Loc, 1, kC3.toNormalizedVector().data());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Enable color attachment 2 and 3, but unbind the draw framebuffer and invalidate it as the
+    // read FBO before drawing again.  This syncs the FBO as a read framebuffer, while it's not the
+    // draw FBO.  At the same time, drawing again to the FBO may continue the render pass and should
+    // reflect the state changes due to glDrawBuffers.
+    drawBuffers[2] = GL_COLOR_ATTACHMENT2;
+    drawBuffers[3] = GL_COLOR_ATTACHMENT3;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    constexpr GLenum kInvalidate = GL_COLOR_ATTACHMENT1;
+    glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 1, &kInvalidate);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+
+    const GLColor kC4(27, 4, 51, 67);
+    const GLColor kC5(78, 43, 17, 23);
+    const GLColor kC6(18, 22, 26, 30);
+    glUniform4fv(color1Loc, 1, kC4.toNormalizedVector().data());
+    glUniform4fv(color2Loc, 1, kC5.toNormalizedVector().data());
+    glUniform4fv(color3Loc, 1, kC6.toNormalizedVector().data());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Verify results.  Cannot verify attachment 1 as it was invalidated while blend is enabled, and
+    // its content is undefined.
+    glReadBuffer(GL_COLOR_ATTACHMENT2);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0,
+                            GLColor(kC0.R + kC5.R, kC0.G + kC5.G, kC0.B + kC5.B, kC0.A + kC5.A), 1);
+
+    glReadBuffer(GL_COLOR_ATTACHMENT3);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0,
+                            GLColor(kC0.R + kC6.R, kC0.G + kC6.G, kC0.B + kC6.B, kC0.A + kC6.A), 1);
+
+    ASSERT_GL_NO_ERROR();
+}
+
 // Tests state change for draw buffers, with mixed basic and advanced blend modes
 TEST_P(StateChangeTestES3, DrawBuffersWithAdvancedBlend)
 {
@@ -11257,6 +11502,275 @@ void main()
     ASSERT_GL_NO_ERROR();
 }
 
+// Tests glBlendFunc and glBlendEquation vs glDrawBuffers with a read-framebuffer-sync before draw.
+TEST_P(StateChangeTestES3, BlendFuncBlendEquationAfterReadFramebufferSync)
+{
+    constexpr uint32_t kWidth  = 5;
+    constexpr uint32_t kHeight = 3;
+
+    std::array<GLenum, 4> drawBuffers = {
+        GL_NONE,
+        GL_COLOR_ATTACHMENT1,
+        GL_COLOR_ATTACHMENT2,
+        GL_COLOR_ATTACHMENT3,
+    };
+
+    std::array<GLTexture, 3> color;
+    for (size_t i = 0; i < color.size(); ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, color[i]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+    }
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, color[0], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, color[1], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, color[2], 0);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    const GLColor32F kC0(33.0 / 255.0, 44.0 / 255.0, 22.0 / 255.0, 11.0 / 255.0);
+    glClearColor(kC0.R, kC0.G, kC0.B, kC0.A);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    drawBuffers[2] = GL_NONE;
+    drawBuffers[3] = GL_NONE;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    // Create a program that writes something different to each attachment.
+    constexpr char kVS[] = R"(#version 300 es
+void main()
+{
+    vec2 pos = vec2(0.0);
+    switch (gl_VertexID) {
+        case 0: pos = vec2(-1.0, -1.0); break;
+        case 1: pos = vec2(3.0, -1.0); break;
+        case 2: pos = vec2(-1.0, 3.0); break;
+    };
+    gl_Position = vec4(pos, 0.0, 1.0);
+})";
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform vec4 color1;
+uniform vec4 color2;
+uniform vec4 color3;
+layout(location = 1) out vec4 colorOut1;
+layout(location = 2) out vec4 colorOut2;
+layout(location = 3) out vec4 colorOut3;
+void main()
+{
+    colorOut1 = color1;
+    colorOut2 = color2;
+    colorOut3 = color3;
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+
+    const GLint color1Loc = glGetUniformLocation(program, "color1");
+    const GLint color2Loc = glGetUniformLocation(program, "color2");
+    const GLint color3Loc = glGetUniformLocation(program, "color3");
+    ASSERT_NE(color1Loc, -1);
+    ASSERT_NE(color2Loc, -1);
+    ASSERT_NE(color3Loc, -1);
+
+    // Set blend func and equation and draw once, so the framebuffer is synced and the blend state
+    // is applied.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_COLOR, GL_DST_COLOR);
+    glBlendEquation(GL_FUNC_ADD);
+    const GLColor32F kC1(51.0 / 255.0, 102.0 / 255.0, 153.0 / 255.0, 204.0 / 255.0);
+    const GLColor32F kC2(60.0 / 255.0, 70.0 / 255.0, 80.0 / 255.0, 90.0 / 255.0);
+    const GLColor32F kC3(100.0 / 255.0, 110.0 / 255.0, 120.0 / 255.0, 130.0 / 255.0);
+    glUniform4fv(color1Loc, 1, &kC1.R);
+    glUniform4fv(color2Loc, 1, &kC2.R);
+    glUniform4fv(color3Loc, 1, &kC3.R);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Enable color attachment 2 and 3, but sync the framebuffer as a read framebuffer before
+    // drawing again.
+    drawBuffers[2] = GL_COLOR_ATTACHMENT2;
+    drawBuffers[3] = GL_COLOR_ATTACHMENT3;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    auto checkResult = [](uint32_t attachmentIndex, float r, float g, float b, float a,
+                          uint8_t error) {
+        SCOPED_TRACE(::testing::Message() << "Attachment " << attachmentIndex);
+        glReadBuffer(GL_COLOR_ATTACHMENT0 + attachmentIndex);
+        const GLColor expect(gl::floatToNormalized<uint8_t>(gl::clamp01(r)),
+                             gl::floatToNormalized<uint8_t>(gl::clamp01(g)),
+                             gl::floatToNormalized<uint8_t>(gl::clamp01(b)),
+                             gl::floatToNormalized<uint8_t>(gl::clamp01(a)));
+        EXPECT_PIXEL_COLOR_NEAR(0, 0, expect, error);
+    };
+
+    auto blend2 = [](float c0, float c1) { return c0 * c0 + c1 * c1; };
+    auto blend3 = [](float c0, float c1, float c2) {
+        const float draw1c = c0 * c0 + c1 * c1;
+        return draw1c * draw1c + c2 * c2;
+    };
+
+    checkResult(1, blend2(kC0.R, kC1.R), blend2(kC0.G, kC1.G), blend2(kC0.B, kC1.B),
+                blend2(kC0.A, kC1.A), 1);
+
+    const GLColor32F kC4(77.0 / 255.0, 111.0 / 255.0, 88.0 / 255.0, 33.0 / 255.0);
+    const GLColor32F kC5(41.0 / 255.0, 36.0 / 255.0, 31.0 / 255.0, 26.0 / 255.0);
+    const GLColor32F kC6(7.0 / 255.0, 9.0 / 255.0, 7.0 / 255.0, 9.0 / 255.0);
+    glUniform4fv(color1Loc, 1, &kC4.R);
+    glUniform4fv(color2Loc, 1, &kC5.R);
+    glUniform4fv(color3Loc, 1, &kC6.R);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Verify results
+    checkResult(1, blend3(kC0.R, kC1.R, kC4.R), blend3(kC0.G, kC1.G, kC4.G),
+                blend3(kC0.B, kC1.B, kC4.B), blend3(kC0.A, kC1.A, kC4.A), 1);
+
+    checkResult(2, blend2(kC0.R, kC5.R), blend2(kC0.G, kC5.G), blend2(kC0.B, kC5.B),
+                blend2(kC0.A, kC5.A), 1);
+
+    checkResult(3, blend2(kC0.R, kC6.R), blend2(kC0.G, kC6.G), blend2(kC0.B, kC6.B),
+                blend2(kC0.A, kC6.A), 1);
+
+    ASSERT_GL_NO_ERROR();
+}
+
+// Tests glBlendFunc and glBlendEquation vs glDrawBuffers with a non-render-pass-closing
+// read-framebuffer-sync before second draw, while the draw framebuffer is not bound.
+TEST_P(StateChangeTestES3, BlendFuncBlendEquationAfterInvalidateWhileDrawBufferUnbound)
+{
+    constexpr uint32_t kWidth  = 5;
+    constexpr uint32_t kHeight = 3;
+
+    std::array<GLenum, 4> drawBuffers = {
+        GL_NONE,
+        GL_COLOR_ATTACHMENT1,
+        GL_COLOR_ATTACHMENT2,
+        GL_COLOR_ATTACHMENT3,
+    };
+
+    std::array<GLTexture, 3> color;
+    for (size_t i = 0; i < color.size(); ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, color[i]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+    }
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, color[0], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, color[1], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, color[2], 0);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    const GLColor32F kC0(33.0 / 255.0, 44.0 / 255.0, 22.0 / 255.0, 11.0 / 255.0);
+    glClearColor(kC0.R, kC0.G, kC0.B, kC0.A);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    drawBuffers[2] = GL_NONE;
+    drawBuffers[3] = GL_NONE;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    // Create a program that writes something different to each attachment.
+    constexpr char kVS[] = R"(#version 300 es
+void main()
+{
+    vec2 pos = vec2(0.0);
+    switch (gl_VertexID) {
+        case 0: pos = vec2(-1.0, -1.0); break;
+        case 1: pos = vec2(3.0, -1.0); break;
+        case 2: pos = vec2(-1.0, 3.0); break;
+    };
+    gl_Position = vec4(pos, 0.0, 1.0);
+})";
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform vec4 color1;
+uniform vec4 color2;
+uniform vec4 color3;
+layout(location = 1) out vec4 colorOut1;
+layout(location = 2) out vec4 colorOut2;
+layout(location = 3) out vec4 colorOut3;
+void main()
+{
+    colorOut1 = color1;
+    colorOut2 = color2;
+    colorOut3 = color3;
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+
+    const GLint color1Loc = glGetUniformLocation(program, "color1");
+    const GLint color2Loc = glGetUniformLocation(program, "color2");
+    const GLint color3Loc = glGetUniformLocation(program, "color3");
+    ASSERT_NE(color1Loc, -1);
+    ASSERT_NE(color2Loc, -1);
+    ASSERT_NE(color3Loc, -1);
+
+    // Set blend func and equation and draw once, so the framebuffer is synced and the blend state
+    // is applied.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_COLOR, GL_DST_COLOR);
+    glBlendEquation(GL_FUNC_ADD);
+    const GLColor32F kC1(51.0 / 255.0, 102.0 / 255.0, 153.0 / 255.0, 204.0 / 255.0);
+    const GLColor32F kC2(60.0 / 255.0, 70.0 / 255.0, 80.0 / 255.0, 90.0 / 255.0);
+    const GLColor32F kC3(100.0 / 255.0, 110.0 / 255.0, 120.0 / 255.0, 130.0 / 255.0);
+    glUniform4fv(color1Loc, 1, &kC1.R);
+    glUniform4fv(color2Loc, 1, &kC2.R);
+    glUniform4fv(color3Loc, 1, &kC3.R);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Enable color attachment 2 and 3, but unbind the draw framebuffer and invalidate it as the
+    // read FBO before drawing again.  This syncs the FBO as a read framebuffer, while it's not the
+    // draw FBO. At the same time, drawing again to the FBO may continue the render pass and should
+    // reflect the state changes due to glDrawBuffers.
+    drawBuffers[2] = GL_COLOR_ATTACHMENT2;
+    drawBuffers[3] = GL_COLOR_ATTACHMENT3;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    constexpr GLenum kInvalidate = GL_COLOR_ATTACHMENT1;
+    glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 1, &kInvalidate);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+
+    const GLColor32F kC4(77.0 / 255.0, 111.0 / 255.0, 88.0 / 255.0, 33.0 / 255.0);
+    const GLColor32F kC5(41.0 / 255.0, 36.0 / 255.0, 31.0 / 255.0, 26.0 / 255.0);
+    const GLColor32F kC6(7.0 / 255.0, 9.0 / 255.0, 7.0 / 255.0, 9.0 / 255.0);
+    glUniform4fv(color1Loc, 1, &kC4.R);
+    glUniform4fv(color2Loc, 1, &kC5.R);
+    glUniform4fv(color3Loc, 1, &kC6.R);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    auto checkResult = [](uint32_t attachmentIndex, float r, float g, float b, float a,
+                          uint8_t error) {
+        SCOPED_TRACE(::testing::Message() << "Attachment " << attachmentIndex);
+        glReadBuffer(GL_COLOR_ATTACHMENT0 + attachmentIndex);
+        const GLColor expect(gl::floatToNormalized<uint8_t>(gl::clamp01(r)),
+                             gl::floatToNormalized<uint8_t>(gl::clamp01(g)),
+                             gl::floatToNormalized<uint8_t>(gl::clamp01(b)),
+                             gl::floatToNormalized<uint8_t>(gl::clamp01(a)));
+        EXPECT_PIXEL_COLOR_NEAR(0, 0, expect, error);
+    };
+
+    auto blend = [](float c0, float c1) { return c0 * c0 + c1 * c1; };
+
+    // Verify results.  Cannot verify attachment 1 as it was invalidated while blend is enabled, and
+    // its content is undefined.
+    checkResult(2, blend(kC0.R, kC5.R), blend(kC0.G, kC5.G), blend(kC0.B, kC5.B),
+                blend(kC0.A, kC5.A), 1);
+
+    checkResult(3, blend(kC0.R, kC6.R), blend(kC0.G, kC6.G), blend(kC0.B, kC6.B),
+                blend(kC0.A, kC6.A), 1);
+
+    ASSERT_GL_NO_ERROR();
+}
+
 // Tests state change for glColorMaski, with all attachments present.
 TEST_P(StateChangeTestES3, ColorMaskiAllAttachments)
 {
@@ -11836,6 +12350,216 @@ void main()
 
     glReadBuffer(GL_COLOR_ATTACHMENT3);
     EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(51 + kC2.R, 102 + kC2.G, 0, 0), 1);
+
+    ASSERT_GL_NO_ERROR();
+}
+
+// Tests glColorMask vs glDrawBuffers with a read-framebuffer-sync before draw.
+TEST_P(StateChangeTestES3, ColorMaskAfterReadFramebufferSync)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_OES_draw_buffers_indexed"));
+
+    constexpr uint32_t kWidth  = 5;
+    constexpr uint32_t kHeight = 3;
+
+    std::array<GLenum, 4> drawBuffers = {
+        GL_NONE,
+        GL_COLOR_ATTACHMENT1,
+        GL_NONE,
+        GL_COLOR_ATTACHMENT3,
+    };
+
+    std::array<GLTexture, 2> color;
+    for (size_t i = 0; i < color.size(); ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, color[i]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+    }
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, color[0], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, color[1], 0);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    drawBuffers[3] = GL_NONE;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    // Create a program that writes something different to each attachment.
+    constexpr char kVS[] = R"(#version 300 es
+void main()
+{
+    vec2 pos = vec2(0.0);
+    switch (gl_VertexID) {
+        case 0: pos = vec2(-1.0, -1.0); break;
+        case 1: pos = vec2(3.0, -1.0); break;
+        case 2: pos = vec2(-1.0, 3.0); break;
+    };
+    gl_Position = vec4(pos, 0.0, 1.0);
+})";
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform vec4 color1;
+uniform vec4 color3;
+layout(location = 1) out vec4 colorOut1;
+layout(location = 3) out vec4 colorOut3;
+void main()
+{
+    colorOut1 = color1;
+    colorOut3 = color3;
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+
+    const GLint color1Loc = glGetUniformLocation(program, "color1");
+    const GLint color3Loc = glGetUniformLocation(program, "color3");
+    ASSERT_NE(color1Loc, -1);
+    ASSERT_NE(color3Loc, -1);
+
+    // Enable blending so the entire draws can be validated at once.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+
+    // Set color mask and draw once, so the framebuffer is synced and the color mask state is
+    // applied.
+    glColorMaskiOES(1, GL_FALSE, GL_TRUE, GL_TRUE, GL_FALSE);
+    glColorMaskiOES(3, GL_TRUE, GL_TRUE, GL_FALSE, GL_FALSE);
+    const GLColor kC1(13, 19, 24, 7);
+    const GLColor kC2(5, 11, 2, 14);
+    glUniform4fv(color1Loc, 1, kC1.toNormalizedVector().data());
+    glUniform4fv(color3Loc, 1, kC2.toNormalizedVector().data());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Enable color attachment 3, but sync the framebuffer as a read framebuffer before drawing
+    // again.
+    drawBuffers[3] = GL_COLOR_ATTACHMENT3;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(0, kC1.G, kC1.B, 0), 1);
+
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Verify results
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(0, kC1.G * 2, kC1.B * 2, 0), 2);
+
+    glReadBuffer(GL_COLOR_ATTACHMENT3);
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(kC2.R, kC2.G, 0, 0), 1);
+
+    ASSERT_GL_NO_ERROR();
+}
+
+// Tests glColorMask vs glDrawBuffers with a non-render-pass-closing read-framebuffer-sync before
+// second draw, while the draw framebuffer is not bound.
+TEST_P(StateChangeTestES3, ColorMaskAfterInvalidateWhileDrawBufferUnbound)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_OES_draw_buffers_indexed"));
+
+    constexpr uint32_t kWidth  = 5;
+    constexpr uint32_t kHeight = 3;
+
+    std::array<GLenum, 4> drawBuffers = {
+        GL_NONE,
+        GL_COLOR_ATTACHMENT1,
+        GL_NONE,
+        GL_COLOR_ATTACHMENT3,
+    };
+
+    std::array<GLTexture, 2> color;
+    for (size_t i = 0; i < color.size(); ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, color[i]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+    }
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, color[0], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, color[1], 0);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    drawBuffers[3] = GL_NONE;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    // Create a program that writes something different to each attachment.
+    constexpr char kVS[] = R"(#version 300 es
+void main()
+{
+    vec2 pos = vec2(0.0);
+    switch (gl_VertexID) {
+        case 0: pos = vec2(-1.0, -1.0); break;
+        case 1: pos = vec2(3.0, -1.0); break;
+        case 2: pos = vec2(-1.0, 3.0); break;
+    };
+    gl_Position = vec4(pos, 0.0, 1.0);
+})";
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+uniform vec4 color1;
+uniform vec4 color3;
+layout(location = 1) out vec4 colorOut1;
+layout(location = 3) out vec4 colorOut3;
+void main()
+{
+    colorOut1 = color1;
+    colorOut3 = color3;
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+
+    const GLint color1Loc = glGetUniformLocation(program, "color1");
+    const GLint color3Loc = glGetUniformLocation(program, "color3");
+    ASSERT_NE(color1Loc, -1);
+    ASSERT_NE(color3Loc, -1);
+
+    // Set color mask and draw once, so the framebuffer is synced and the color mask state is
+    // applied.
+    glColorMaskiOES(1, GL_FALSE, GL_TRUE, GL_TRUE, GL_FALSE);
+    glColorMaskiOES(3, GL_TRUE, GL_TRUE, GL_FALSE, GL_FALSE);
+    const GLColor kC1(13, 19, 24, 7);
+    const GLColor kC2(5, 11, 2, 14);
+    glUniform4fv(color1Loc, 1, kC1.toNormalizedVector().data());
+    glUniform4fv(color3Loc, 1, kC2.toNormalizedVector().data());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Enable color attachment 3, but unbind the draw framebuffer and invalidate it as the read FBO
+    // before drawing again.  This syncs the FBO as a read framebuffer, while it's not the draw FBO.
+    // At the same time, drawing again to the FBO may continue the render pass and should reflect
+    // the state changes due to glDrawBuffers.
+    drawBuffers[3] = GL_COLOR_ATTACHMENT3;
+    glDrawBuffers(drawBuffers.size(), drawBuffers.data());
+
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    constexpr GLenum kInvalidate = GL_COLOR_ATTACHMENT1;
+    glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 1, &kInvalidate);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    // Verify results.  Cannot verify masked channels of attachment 1 as the attachment was
+    // invalidated.
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    const GLColor attachment1 = angle::ReadColor(0, 0);
+    EXPECT_EQ(attachment1.G, kC1.G);
+    EXPECT_EQ(attachment1.B, kC1.B);
+
+    glReadBuffer(GL_COLOR_ATTACHMENT3);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor(kC2.R, kC2.G, 0, 0));
 
     ASSERT_GL_NO_ERROR();
 }
@@ -14583,37 +15307,21 @@ void main()
     EXPECT_PIXEL_RECT_EQ(0, 0, w / 2 - 1, h / 2 - 1, GLColor::blue);
 }
 
-// Test for a bug with the VK_EXT_graphics_pipeline_library implementation in a scenario such as
-// this:
+// Test that fragment output state is not lost with the VK_EXT_graphics_pipeline_library
+// implementation when pipelines are retrieved from cache, in a scenario such as this:
 //
 // - Use blend function A, draw  <-- a new pipeline is created
-// - Use blend function B, draw  <-- a new pipeline is created,
-//                                   new transition from A to B
+// - Use blend function B, draw  <-- a new pipeline is created
 // - Switch to program 2
 // - Use blend function A, draw  <-- a new pipeline is created
 // - Switch to program 1
-// -                       draw  <-- the first pipeline is retrieved from cache,
-//                                   new transition from B to A
-// - Use blend function B, draw  <-- the second pipeline is retrieved from transition
+// -                       draw  <-- the first pipeline is retrieved from cache
+// - Use blend function B, draw  <-- the second pipeline is retrieved from cache
 // - Switch to program 3
 // -                       draw  <-- a new pipeline is created
 //
-// With graphics pipeline library, the fragment output partial pipeline changes as follows:
-//
-// - Use blend function A, draw  <-- a new fragment output pipeline is created
-// - Use blend function B, draw  <-- a new fragment output pipeline is created,
-//                                   new transition from A to B
-// - Switch to program 2
-// - Use blend function A, draw  <-- the first fragment output pipeline is retrieved from cache
-// - Switch to program 1
-// -                       draw  <-- the first monolithic pipeline is retrieved from cache
-// - Use blend function B, draw  <-- the second monolithic pipeline is retrieved from transition
-// - Switch to program 3
-// -                       draw  <-- the second fragment output pipeline is retrieved from cache
-//
-// The bug was that the dirty blend state was discarded when the monolithic pipeline was retrieved
-// through the transition graph, and the last draw call used a stale fragment output pipeline (from
-// the last draw call with function A)
+// The last draw call must use blend function B, even though the previous pipelines of program 1
+// were retrieved from cache instead of being created with the changed blend state.
 //
 TEST_P(StateChangeTestES3, FragmentOutputStateChangeAfterCachedPipelineTransition)
 {
@@ -14672,7 +15380,7 @@ void main()
     drawQuad(drawColor, essl1_shaders::PositionAttrib(), 0.5f);
     // Framebuffer color is now (0.25, 0, 0.25, 0.25+0.25*0.25)
 
-    // Change to the second fragment output state, so it's retrieved through the transition graph.
+    // Change to the second fragment output state, so the second pipeline is retrieved from cache.
     glBlendFunc(GL_ONE, GL_ONE);
     glUniform4f(colorUniformLocation, 0, 0, 0.5, 0.25 - 0.25 * 0.25);
     drawQuad(drawColor, essl1_shaders::PositionAttrib(), 0.5f);

@@ -82,12 +82,12 @@ Error Sync::initialize(const ThreadSafeDisplay *display,
 
 void Sync::setLabel(EGLLabelKHR label)
 {
-    mLabel = label;
+    mLabel.store(label, std::memory_order_relaxed);
 }
 
 EGLLabelKHR Sync::getLabel() const
 {
-    return mLabel;
+    return mLabel.load(std::memory_order_relaxed);
 }
 
 Error Sync::clientWait(const ThreadSafeDisplay *display,

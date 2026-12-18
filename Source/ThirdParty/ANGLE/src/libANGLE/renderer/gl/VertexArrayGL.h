@@ -121,6 +121,13 @@ class VertexArrayGL : public VertexArrayImpl
 
     angle::Result updateElementArrayBufferBinding(const gl::Context *context) const;
 
+    void setNativeBinding(const gl::Context *context,
+                          size_t bindingIndex,
+                          gl::Buffer *arrayBuffer,
+                          GLuint bufferId,
+                          GLuint stride,
+                          GLintptr offset) const;
+
     angle::Result callVertexAttribPointer(const gl::Context *context,
                                           GLuint attribIndex,
                                           const gl::VertexAttribute &attrib,

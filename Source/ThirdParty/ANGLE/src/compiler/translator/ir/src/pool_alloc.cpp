@@ -19,21 +19,15 @@ namespace ir
 {
 namespace ffi
 {
-void initialize_global_pool_index()
+bool initialize_global_pool_index(size_t callerId)
 {
     // If going through Rust and back has landed us in a different copy of the translator, also
-    // initialize the TLS in this copy.
-    if (!IsGlobalPoolAllocatorInitialized())
-    {
-        InitializePoolIndex();
-    }
+    // initialize and reference-count the TLS in this copy.
+    return sh::InitializeGlobalPoolIndex(callerId);
 }
-void free_global_pool_index()
+void free_global_pool_index(size_t callerId)
 {
-    if (IsGlobalPoolAllocatorInitialized())
-    {
-        FreePoolIndex();
-    }
+    sh::FreeGlobalPoolIndex(callerId);
 }
 
 void set_global_pool_allocator(angle::PoolAllocator *allocator)

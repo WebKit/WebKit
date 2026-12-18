@@ -23,6 +23,7 @@
 #include "common/WorkerThread.h"
 #include "common/backtrace_utils.h"
 #include "common/debug.h"
+#include "common/span.h"
 #include "libANGLE/Error.h"
 #include "libANGLE/Observer.h"
 #include "libANGLE/angletypes.h"
@@ -350,6 +351,8 @@ class [[nodiscard]] ScopedQueueSerialIndex final : angle::NonCopyable
 
 class RefCountedEventsGarbageRecycler;
 
+constexpr uint64_t kNanoSecToMilliSec = 1000000;
+
 // Abstracts error handling. Implemented by ContextVk for GL, DisplayVk for EGL, worker threads,
 // CLContextVk etc.
 class ErrorContext : angle::NonCopyable
@@ -370,11 +373,25 @@ class ErrorContext : angle::NonCopyable
     angle::VulkanPerfCounters &getPerfCounters() { return mPerfCounters; }
     const DeviceQueueIndex &getDeviceQueueIndex() const { return mDeviceQueueIndex; }
 
+    ANGLE_INLINE void recordPipelineLatency(float latencyMs, bool cacheHit)
+    {
+        std::vector<float> &latencyData = cacheHit ? mPerfCounters.pipelineLatencyDataHits
+                                                   : mPerfCounters.pipelineLatencyDataMisses;
+        latencyData.push_back(latencyMs);
+    }
+
+    // Merges perf counters and pipeline latency recorded by a worker task's context, which is
+    // expected to have created exactly one pipeline.
+    void accumulateFromTaskContext(const ErrorContext &task);
+
   protected:
     Renderer *const mRenderer;
     DeviceQueueIndex mDeviceQueueIndex;
     angle::VulkanPerfCounters mPerfCounters;
 };
+
+void LogVulkanPerformanceCounters(const ContextVk *contextVk,
+                                  const angle::VulkanPerfCounters &perfCounters);
 
 // Abstract global operations that are handled differently between EGL and OpenCL.
 class GlobalOps : angle::NonCopyable
@@ -541,18 +558,28 @@ class MemoryProperties final : angle::NonCopyable
         }
 
         ASSERT(memoryType < getMemoryTypeCount());
-        return ANGLE_UNSAFE_TODO(mMemoryProperties.memoryTypes[memoryType]).heapIndex;
+        return getMemoryTypes()[memoryType].heapIndex;
     }
 
     VkDeviceSize getHeapSizeForMemoryType(uint32_t memoryType) const
     {
-        uint32_t heapIndex = ANGLE_UNSAFE_TODO(mMemoryProperties.memoryTypes[memoryType]).heapIndex;
-        return ANGLE_UNSAFE_TODO(mMemoryProperties.memoryHeaps[heapIndex]).size;
+        uint32_t heapIndex = getMemoryTypes()[memoryType].heapIndex;
+        return getMemoryHeaps()[heapIndex].size;
     }
 
     const VkMemoryType &getMemoryType(uint32_t memoryTypeIndex) const
     {
-        return ANGLE_UNSAFE_TODO(mMemoryProperties.memoryTypes[memoryTypeIndex]);
+        return getMemoryTypes()[memoryTypeIndex];
+    }
+
+    // Views of the valid entries of the fixed-size Vulkan arrays.
+    angle::Span<const VkMemoryType> getMemoryTypes() const
+    {
+        return angle::Span(mMemoryProperties.memoryTypes).first(mMemoryProperties.memoryTypeCount);
+    }
+    angle::Span<const VkMemoryHeap> getMemoryHeaps() const
+    {
+        return angle::Span(mMemoryProperties.memoryHeaps).first(mMemoryProperties.memoryHeapCount);
     }
 
     uint32_t getMemoryHeapCount() const { return mMemoryProperties.memoryHeapCount; }
@@ -1326,6 +1353,18 @@ constexpr bool kOutputCumulativePerfCounters = ANGLE_ENABLE_PERF_COUNTER_OUTPUT;
 constexpr bool kOutputCumulativePerfCounters = false;
 #endif
 
+#ifdef ANGLE_LOG_PIPELINE_CREATION_DURATION_STATS
+constexpr bool kEnablePipelineCreationDurationLog = true;
+#else
+constexpr bool kEnablePipelineCreationDurationLog = false;
+#endif
+
+#ifdef ANGLE_LOG_PERF_COUNTERS
+constexpr bool kEnablePerfCountersDump = true;
+#else
+constexpr bool kEnablePerfCountersDump = false;
+#endif
+
 // Performance and resource counters.
 struct RenderPassPerfCounters
 {
@@ -1390,8 +1429,13 @@ constexpr bool IsStorageBuffer(const VkDescriptorType descriptorType)
            descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC;
 }
 
+enum class GraphicsPipelineSubset;
+enum class CacheLookUpFeedback;
+
 void ApplyPipelineCreationFeedback(ErrorContext *context,
-                                   const VkPipelineCreationFeedback &feedback);
+                                   const VkPipelineCreationFeedback &feedback,
+                                   GraphicsPipelineSubset subset,
+                                   CacheLookUpFeedback feedbackOut);
 
 angle::Result SetDebugUtilsObjectName(ContextVk *contextVk,
                                       VkObjectType objectType,

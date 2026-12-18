@@ -25,6 +25,7 @@ class GPUTestConfigTest : public ANGLETest<>
         EXPECT_EQ(IsWindows(), config.getConditions()[GPUTestConfig::kConditionWin]);
         EXPECT_EQ(IsMac(), config.getConditions()[GPUTestConfig::kConditionMac]);
         EXPECT_EQ(IsIOS(), config.getConditions()[GPUTestConfig::kConditionIOS]);
+        EXPECT_EQ(IsIOSSimulator(), config.getConditions()[GPUTestConfig::kConditionIOSSimulator]);
         EXPECT_EQ(IsLinux(), config.getConditions()[GPUTestConfig::kConditionLinux]);
         EXPECT_EQ(IsAndroid(), config.getConditions()[GPUTestConfig::kConditionAndroid]);
         EXPECT_EQ(IsNexus5X(), config.getConditions()[GPUTestConfig::kConditionNexus5X]);

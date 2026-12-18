@@ -412,6 +412,8 @@ void DisplayEGL::terminate()
         mCurrentNativeContexts.clear();
     }
 
+    mDrmFormats.reset();
+
     egl::Error result = mEGL->terminate();
     if (result.isError())
     {
@@ -1130,51 +1132,73 @@ DeviceImpl *DisplayEGL::createDevice()
     return new DeviceEGL(this);
 }
 
-bool DisplayEGL::supportsDmaBufFormat(EGLint format)
+bool DrmFormatCache::contains(const FunctionsEGL *egl, EGLint format)
 {
-    return std::find(std::begin(mDrmFormats), std::end(mDrmFormats), format) !=
-           std::end(mDrmFormats);
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
+    ensureInitialized(egl);
+
+    return std::find(std::begin(mFormats), std::end(mFormats), format) != std::end(mFormats);
 }
 
-egl::Error DisplayEGL::queryDmaBufFormats(EGLint maxFormats, EGLint *formats, EGLint *numFormats)
-
+void DrmFormatCache::query(const FunctionsEGL *egl, angle::Span<EGLint> formats, EGLint *numFormats)
 {
-    if (!mDrmFormatsInitialized)
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
+    ensureInitialized(egl);
+
+    *numFormats = static_cast<EGLint>(mFormats.size());
+    // Do not copy data beyond the limits of either |formats| or the vector
+    const size_t copyCount = std::min(formats.size(), mFormats.size());
+    formats.copy_prefix_from(angle::Span<const EGLint>(mFormats).first(copyCount));
+}
+
+void DrmFormatCache::reset()
+{
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
+    mFormats.clear();
+    mInitialized = false;
+}
+
+void DrmFormatCache::ensureInitialized(const FunctionsEGL *egl)
+{
+    mMutex.assertLocked();
+    if (mInitialized)
     {
-        if (!mNoOpDmaBufImportModifiers)
-        {
-            EGLint numFormatsInit = 0;
-            if (mEGL->queryDmaBufFormatsEXT(0, nullptr, &numFormatsInit) && numFormatsInit > 0)
-            {
-                mDrmFormats.resize(numFormatsInit);
-                if (!mEGL->queryDmaBufFormatsEXT(numFormatsInit, mDrmFormats.data(),
-                                                 &numFormatsInit))
-                {
-                    mDrmFormats.resize(0);
-                }
-            }
-        }
-        mDrmFormatsInitialized = true;
+        return;
     }
 
-    EGLint formatsSize = static_cast<EGLint>(mDrmFormats.size());
-    *numFormats        = formatsSize;
-    if (maxFormats > 0)
+    EGLint numFormats = 0;
+    if (egl->queryDmaBufFormatsEXT(0, nullptr, &numFormats) && numFormats > 0)
     {
-        // Do not copy data beyond the limits of the vector
-        maxFormats = std::min(maxFormats, formatsSize);
-        ANGLE_UNSAFE_TODO(std::memcpy(formats, mDrmFormats.data(), maxFormats * sizeof(EGLint)));
+        mFormats.resize(numFormats);
+        if (!egl->queryDmaBufFormatsEXT(numFormats, mFormats.data(), &numFormats))
+        {
+            mFormats.clear();
+        }
+    }
+    mInitialized = true;
+}
+
+bool ThreadSafeDisplayEGL::supportsDmaBufFormat(EGLint format)
+{
+    return !mNoOpDmaBufImportModifiers && mDrmFormats.contains(mEGL, format);
+}
+
+egl::Error ThreadSafeDisplayEGL::queryDmaBufFormats(angle::Span<EGLint> formats, EGLint *numFormats)
+{
+    *numFormats = 0;
+    if (!mNoOpDmaBufImportModifiers)
+    {
+        mDrmFormats.query(mEGL, formats, numFormats);
     }
 
     return egl::NoError();
 }
 
-egl::Error DisplayEGL::queryDmaBufModifiers(EGLint drmFormat,
-                                            EGLint maxModifiers,
-                                            EGLuint64KHR *modifiers,
-                                            EGLBoolean *externalOnly,
-                                            EGLint *numModifiers)
-
+egl::Error ThreadSafeDisplayEGL::queryDmaBufModifiers(EGLint drmFormat,
+                                                      EGLint maxModifiers,
+                                                      EGLuint64KHR *modifiers,
+                                                      EGLBoolean *externalOnly,
+                                                      EGLint *numModifiers)
 {
     *numModifiers = 0;
     if (!mNoOpDmaBufImportModifiers)

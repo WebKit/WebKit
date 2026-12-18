@@ -1082,11 +1082,6 @@ angle::Result ProgramExecutableMtl::getSpecializedShader(
         UNREACHABLE();
         return angle::Result::Stop;
     }
-    [funcConstants setConstantValue:&(context->getDisplay()
-                                          ->getFeatures()
-                                          .useBarycentricCoordinatesForHelperInvocations.enabled)
-                               type:MTLDataTypeBool
-                           withName:@"ANGLEUseBarycentricCoordinatesForHelperInvocations"];
     ANGLE_TRY(CreateMslShader(context, translatedMslInfo->metalLibrary, SHADER_ENTRY_NAME,
                               funcConstants.get(), &shaderVariant->metalShader));
 

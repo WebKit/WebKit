@@ -59,6 +59,16 @@ def AddCommonParserArgs(parser):
         ])
     parser.add_argument('-l', '--log', help='Logging level.', default='info')
     parser.add_argument(
+        '--trace-per-apk',
+        help='Run angle_trace_tests from the trace APKs of a build with '
+        'angle_trace_per_apk = true.',
+        action='store_true')
+    parser.add_argument(
+        '--keep-trace-apks',
+        help='With --trace-per-apk: keep each trace APK installed after its tests, instead of '
+        'uninstalling it before the next trace and at the end of the run.',
+        action='store_true')
+    parser.add_argument(
         '-f',
         '--filter',
         '--isolated-script-test-filter',
@@ -77,11 +87,105 @@ def AddCommonParserArgs(parser):
         action='store_true')
 
 
+def _MergeTestResults(merged, results):
+    """Merges per-trace JSON test results."""
+    if not merged:
+        return json.loads(json.dumps(results))
+
+    def merge_tests(dst, src):
+        for key, value in src.items():
+            if key in dst and isinstance(value, dict) and 'actual' not in value:
+                merge_tests(dst[key], value)
+            else:
+                dst[key] = value
+
+    merge_tests(merged.setdefault('tests', {}), results.get('tests', {}))
+    for result_type, count in results.get('num_failures_by_type', {}).items():
+        failures = merged.setdefault('num_failures_by_type', {})
+        failures[result_type] = failures.get(result_type, 0) + count
+    merged['interrupted'] = merged.get('interrupted', False) or results.get('interrupted', False)
+    return merged
+
+
+def _MissingTraceResult(test_name):
+    """Result for a trace that produced no results to prevent silent failures."""
+    return {
+        'version': 3,
+        'interrupted': False,
+        'path_delimiter': '.',
+        'num_failures_by_type': {
+            'FAIL': 1
+        },
+        'tests': {
+            test_name: {
+                'actual': 'FAIL',
+                'expected': 'PASS',
+                'is_unexpected': True,
+            }
+        },
+    }
+
+
+def _RunTracePerApks(args, traces, extra_args):
+    """Trace-per-APK builds: each trace runs from its own APK, one after the other."""
+    output_flag = '--isolated-script-test-output='
+    output_paths = [a[len(output_flag):] for a in extra_args if a.startswith(output_flag)]
+    extra_args = [a for a in extra_args if not a.startswith(output_flag)]
+
+    perf_output_flag = '--isolated-script-test-perf-output='
+    if len(traces) > 1 and any(a.startswith(perf_output_flag) for a in extra_args):
+        logging.warning(
+            '%s is not merged across traces: it will only contain the results of the last '
+            'trace (%s). Use run_perf_tests.py for perf results of multiple traces.',
+            perf_output_flag.rstrip('='), traces[-1])
+
+    rc = 0
+    merged_results = {}
+    try:
+        for index, trace in enumerate(traces):
+            logging.info('Trace %d/%d: %s', index + 1, len(traces), trace)
+            android_helper.PrepareRestrictedTraces([trace])
+            if args.prepare_only:
+                continue
+
+            test_name = 'TraceTest.' + trace
+            flags = ['--gtest_filter=' + test_name]
+            trace_rc, _, results = android_helper.RunTests(args.suite, flags + extra_args)
+            rc = rc or trace_rc
+
+            if not results or test_name not in results.get('tests', {}):
+                # Happens if app crashes before writing results. Record a failure so the trace
+                # isn't silently missing from the merged result
+                logging.error('No test results for %s, recording it as failed', test_name)
+                rc = rc or 1
+                results = _MissingTraceResult(test_name)
+            merged_results = _MergeTestResults(merged_results, results)
+    finally:
+        android_helper.UninstallCurrentTraceApk()
+
+    if args.prepare_only:
+        print('Prepared traces: %s' % traces)
+        return 0
+
+    for output_path in output_paths:
+        with open(output_path, 'w') as f:
+            json.dump(merged_results, f, indent=2)
+
+    return rc
+
+
 def RunWithAngleTestRunner(args, extra_args):
     angle_test_util.SetupLogging(args.log.upper())
 
-    android_helper.Initialize(args.suite)
+    android_helper.Initialize(args.suite, args.trace_per_apk)
     assert android_helper.IsAndroid()
+
+    if android_helper.IsTracePerApkMode():
+        # --prepare-only is for running the installed APKs later
+        android_helper.SetKeepTraceApks(args.keep_trace_apks or args.prepare_only)
+        # Trace-per-APK mode always lists and prepares -- lists to pick which APKs to run, and
+        # prepares to install APK if needed and to select it as the package to run
+        args.skip_prepare = False
 
     if not args.skip_prepare:
         rc, output, _ = android_helper.RunTests(
@@ -104,6 +208,11 @@ def RunWithAngleTestRunner(args, extra_args):
 
         if args.suite == 'angle_trace_tests':
             traces = set(android_helper.GetTraceFromTestName(test) for test in tests)
+            if android_helper.IsTracePerApkMode():
+                # In the build's order, like the tests of angle_trace_tests
+                ordered_traces = [t for t in android_helper.TracePerApkTraces() if t in traces]
+                return _RunTracePerApks(args, ordered_traces, extra_args)
+
             android_helper.PrepareRestrictedTraces(traces)
 
             if args.prepare_only:
@@ -153,6 +262,9 @@ def main():
         action='store_true')
 
     args, extra_args = parser.parse_known_args()
+
+    if args.trace_per_apk and args.suite != 'angle_trace_tests':
+        parser.error('--trace-per-apk only applies to --suite=angle_trace_tests')
 
     if not args.help:
         CheckDeviceScreenState()

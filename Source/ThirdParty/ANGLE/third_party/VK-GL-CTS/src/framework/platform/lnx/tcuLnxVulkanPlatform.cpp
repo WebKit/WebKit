@@ -32,9 +32,9 @@
 #include "tcuLnx.hpp"
 #include "tcuFunctionLibrary.hpp"
 #include "deUniquePtr.hpp"
-#include "deMemory.h"
 
 #include <sys/utsname.h>
+#include <cstring>
 
 using de::MovePtr;
 using de::UniquePtr;
@@ -320,11 +320,11 @@ public:
         vk::VkPhysicalDeviceProperties2 deviceProperties2;
         vk::VkPhysicalDeviceDrmPropertiesEXT deviceDrmProperties;
 
-        deMemset(&deviceDrmProperties, 0, sizeof(deviceDrmProperties));
+        std::memset(&deviceDrmProperties, 0, sizeof(deviceDrmProperties));
         deviceDrmProperties.sType = vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRM_PROPERTIES_EXT;
         deviceDrmProperties.pNext = nullptr;
 
-        deMemset(&deviceProperties2, 0, sizeof(deviceProperties2));
+        std::memset(&deviceProperties2, 0, sizeof(deviceProperties2));
         deviceProperties2.sType = vk::VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
         deviceProperties2.pNext = &deviceDrmProperties;
 
@@ -559,7 +559,7 @@ vk::Library *VulkanPlatform::createLibrary(LibraryType libraryType, const char *
 void VulkanPlatform::describePlatform(std::ostream &dst) const
 {
     utsname sysInfo;
-    deMemset(&sysInfo, 0, sizeof(sysInfo));
+    std::memset(&sysInfo, 0, sizeof(sysInfo));
 
     if (uname(&sysInfo) != 0)
         throw std::runtime_error("uname() failed");

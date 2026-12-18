@@ -474,6 +474,13 @@ std::vector<GLint> SupportedSampleSet::sampleCounts() const
     return sampleCounts;
 }
 
+void SupportedSampleSet::limitMaxSamples(GLuint maxSamples)
+{
+    ASSERT(isPow2(maxSamples) || maxSamples == 0);
+    ASSERT(maxSamples <= IMPLEMENTATION_MAX_SAMPLES);
+    mSupportedSamples &= (maxSamples == 0 ? 1 : (maxSamples << 2) - 1);
+}
+
 SupportedSampleSet SupportedSampleSet::operator&(const SupportedSampleSet &other) const
 {
     SupportedSampleSet result;

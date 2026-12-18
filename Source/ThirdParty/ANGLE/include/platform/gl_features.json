@@ -497,7 +497,7 @@
             "description": [
                 "Disable OES_shader_multisample_interpolation extension."
             ],
-            "issue": "http://crbug.com/586988689"
+            "issue": "http://crbug.com/586988689 http://crbug.com/594075916"
         },
         {
             "name": "disable_semaphore_fd",
@@ -622,7 +622,7 @@
             "name": "init_fragment_output_variables",
             "category": "Workarounds",
             "description": [
-                "No init gl_FragColor causes context lost"
+                "No init gl_FragColor causes context lost or crashes on some drivers"
             ],
             "issue": "http://crbug.com/1171371"
         },
@@ -1033,6 +1033,15 @@
             "issue": "https://crbug.com/583945831"
         },
         {
+            "name": "limit_vertex_attributes_at_compile_time",
+            "category": "Workarounds",
+            "description": [
+                "Limit the number of declared vertex attribute locations at compile time to work ",
+                "around a PowerVR driver bug."
+            ],
+            "issue": "https://crbug.com/589469016"
+        },
+        {
             "name": "avoid_complex_expressions_in_struct_constructor",
             "category": "Workarounds",
             "description": [
@@ -1138,8 +1147,8 @@
             "name": "reject_renderbuffer_storage_wrapping_driver_size",
             "category": "Workarounds",
             "description": [
-                "Reject renderbuffer allocations with GL_OUT_OF_MEMORY if they would cause ",
-                "integer wraparound during size computation inside the driver."
+                "Reject renderbuffer and multisampled texture allocations with GL_OUT_OF_MEMORY if ",
+                "they would cause integer wraparound during size computation inside the driver."
             ],
             "issue": "https://crbug.com/546644426"
         },
@@ -1203,10 +1212,10 @@
             "name": "limit_vertex_outputs_at_link_time",
             "category": "Workarounds",
             "description": [
-                "Reject linking programs whose consumed vertex shader outputs exceed ",
-                "GL_MAX_VARYING_COMPONENTS."
+                "Reject linking programs whose consumed vertex shader outputs or declared ",
+                "vertex/fragment varying locations exceed GL_MAX_VARYING_COMPONENTS."
             ],
-            "issue": "https://crbug.com/585791244"
+            "issue": "https://crbug.com/585791244 https://crbug.com/589315759"
         },
         {
             "name": "flush_before_user_framebuffer_read_pixels",
@@ -1217,6 +1226,80 @@
                 "program hash table."
             ],
             "issue": "https://crbug.com/590097247"
+        },
+        {
+            "name": "force_highp_precision",
+            "category": "Workarounds",
+            "description": [
+                "Output every precision qualifier as highp in translated shaders, and initialize ",
+                "fragment shader outputs, to work around driver shader compiler bugs with mediump ",
+                "and lowp."
+            ],
+            "issue": "https://crbug.com/587572772"
+        },
+        {
+            "name": "transpose_uniform_matrices_on_cpu",
+            "category": "Workarounds",
+            "description": [
+                "Transpose uniform matrices on the CPU and pass GL_FALSE to the driver."
+            ],
+            "issue": "https://crbug.com/590378716"
+        },
+        {
+            "name": "check_reset_status_after_readback",
+            "category": "Workarounds",
+            "description": [
+                "Poll the reset status after readbacks and drop the data if the device reset underneath us."
+            ],
+            "issue": "http://crbug.com/558111285"
+        },
+        {
+            "name": "lose_context_on_read_pixels_for_testing",
+            "category": "Workarounds",
+            "description": [
+                "Simulate a device reset during glReadPixels for testing purposes."
+            ],
+            "issue": "http://crbug.com/558111285"
+        },
+        {
+            "name": "disable_robust_buffer_access_behavior",
+            "category": "Workarounds",
+            "description": [
+                "Disable GL_KHR_robust_buffer_access_behavior so ANGLE keeps CPU-side vertex ",
+                "buffer range validation enabled on drivers whose hardware bounds check can ",
+                "underflow when an attribute starts closer to the end of its buffer than one ",
+                "element size."
+            ],
+            "issue": "https://crbug.com/591758812"
+        },
+        {
+            "name": "clamp_texture_max_level_to_consistent_mip_chain",
+            "category": "Workarounds",
+            "description": [
+                "Clamp native GL_TEXTURE_MAX_LEVEL on mutable mipmappable textures to the last ",
+                "consistent mip level starting at GL_TEXTURE_BASE_LEVEL so undefined gap levels ",
+                "cannot be read via texelFetch."
+            ],
+            "issue": "https://crbug.com/591720795"
+        },
+        {
+            "name": "finish_before_rendering_to_3D_texture_attachment",
+            "category": "Workarounds",
+            "description": [
+                "Finish pending GPU work before rendering to a framebuffer with a 3D texture ",
+                "attachment and skip native invalidation on it to avoid driver subpass ",
+                "image-view rebuild issues when renaming busy attachments."
+            ],
+            "issue": "https://crbug.com/592314746"
+        },
+        {
+            "name": "flush_before_fbo_attachment_reallocation",
+            "category": "Workarounds",
+            "description": [
+                "Forcefully flush pending work before reallocating or deleting the storage of a ",
+                "texture or renderbuffer that has been attached to a framebuffer."
+            ],
+            "issue": "https://crbug.com/591789327"
         }
     ]
 }

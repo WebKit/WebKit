@@ -56,19 +56,6 @@ class AtomicSerial : angle::NonCopyable
     std::atomic<uint64_t> mValue{0};
 };
 
-class AtomicCommandBufferError : angle::NonCopyable
-{
-  public:
-    void store(MTLCommandBufferError value);
-    MTLCommandBufferError pop()
-    {
-        return mValue.exchange(MTLCommandBufferErrorNone, std::memory_order_acq_rel);
-    }
-
-  private:
-    std::atomic<MTLCommandBufferError> mValue{MTLCommandBufferErrorNone};
-};
-
 class CommandQueue final : public WrappedObject<id<MTLCommandQueue>>, angle::NonCopyable
 {
   public:
@@ -121,8 +108,12 @@ class CommandQueue final : public WrappedObject<id<MTLCommandQueue>>, angle::Non
     void setActiveTimeElapsedEntry(uint64_t id);
     bool isTimeElapsedEntryComplete(uint64_t id);
     double getTimeElapsedEntryInSeconds(uint64_t id);
-    MTLCommandBufferError popCmdBufferError() { return mCmdBufferError.pop(); }
+    // A command buffer failed because it ran out of memory. The first context that asks reports
+    // GL_OUT_OF_MEMORY; the device is not lost.
+    bool popOutOfMemoryError() { return mOutOfMemoryError.exchange(false); }
 
+    // A command buffer failed for any other reason, so its work was dropped. The loss is sticky:
+    // every context of the display and EGL see it, until a new command queue is set.
     bool isDeviceLost() const { return mIsDeviceLost; }
     // Leaves the queue as a command buffer that fails because the GPU hangs leaves it.
     void loseDevice();
@@ -174,10 +165,9 @@ class CommandQueue final : public WrappedObject<id<MTLCommandQueue>>, angle::Non
     mutable std::mutex mLock;
     mutable std::condition_variable mCompletedBufferSerialCv;
 
-    AtomicCommandBufferError mCmdBufferError;
+    std::atomic_bool mOutOfMemoryError = false;
 
     angle::HashMap<uint64_t, std::vector<std::function<void()>>> mCommandBufferScheduledCallbacks;
-
     std::atomic_bool mIsDeviceLost = false;
 };
 

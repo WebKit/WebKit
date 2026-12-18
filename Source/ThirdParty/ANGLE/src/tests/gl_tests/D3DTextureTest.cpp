@@ -6,10 +6,6 @@
 // D3DTextureTest:
 //   Tests of the EGL_ANGLE_d3d_texture_client_buffer extension
 
-#ifdef UNSAFE_BUFFERS_BUILD
-#    pragma allow_unsafe_buffers
-#endif
-
 #include "test_utils/ANGLETest.h"
 #include "test_utils/gl_raii.h"
 
@@ -17,14 +13,28 @@
 #include <dxgiformat.h>
 #include <windows.h>
 #include <wrl/client.h>
+#include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <vector>
 
+#include "common/span.h"
+#include "common/unsafe_buffers.h"
 #include "util/EGLWindow.h"
 
 namespace angle
 {
+namespace
+{
+template <typename T>
+T ReadFromBytes(Span<const uint8_t> bytes, size_t offset)
+{
+    T value{};
+    byte_span_from_ref(value).copy_from(bytes.subspan(offset, sizeof(T)));
+    return value;
+}
+}  // namespace
 
 class D3DTextureTest : public ANGLETest<>
 {
@@ -1265,24 +1275,24 @@ class D3DTextureClearTestES3 : public D3DTextureTest
         }
         else
         {
-            GLuint readColor[4] = {0, 0, 0, 255};
+            GLColor expectedColor = GLColor::black;
             switch (internalFormat)
             {
                 case GL_RGBA:
                 case GL_BGRA_EXT:
                 case GL_RGB10_A2_EXT:
-                    readColor[0] = readColor[1] = readColor[2] = 255;
+                    expectedColor = GLColor::white;
                     break;
                 case GL_RG_EXT:
-                    readColor[0] = readColor[1] = 255;
+                    expectedColor = GLColor::yellow;
                     break;
                 case GL_RED_EXT:
-                    readColor[0] = 255;
+                    expectedColor = GLColor::red;
                     break;
             }
             // Read back as GL_UNSIGNED_BYTE even though the texture might have more than 8bpc.
-            EXPECT_PIXEL_EQ(static_cast<GLint>(bufferSize) / 2, static_cast<GLint>(bufferSize) / 2,
-                            readColor[0], readColor[1], readColor[2], readColor[3]);
+            EXPECT_PIXEL_COLOR_EQ(static_cast<GLint>(bufferSize) / 2,
+                                  static_cast<GLint>(bufferSize) / 2, expectedColor);
         }
 
         glDeleteFramebuffers(1, &fbo);
@@ -1535,19 +1545,8 @@ TEST_P(D3DTextureTest, TextureArray)
                                D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET);
     EXPECT_TRUE(SUCCEEDED(mD3D11Device->CreateTexture2D(&desc, nullptr, &d3d11Texture)));
 
-    const unsigned char kRFill = 0x12;
-    const unsigned char kGFill = 0x23;
-    const unsigned char kBFill = 0x34;
-    const unsigned char kAFill = 0x45;
-
-    std::vector<unsigned char> imageData(bufferSize * bufferSize * 4, 0);
-    for (size_t i = 0; i < imageData.size(); i += 4)
-    {
-        imageData[i]     = kRFill;
-        imageData[i + 1] = kGFill;
-        imageData[i + 2] = kBFill;
-        imageData[i + 3] = kAFill;
-    }
+    constexpr GLColor kFillColor(0x12, 0x23, 0x34, 0x45);
+    std::vector<GLColor> imageData(bufferSize * bufferSize, kFillColor);
 
     ID3D11DeviceContext *context = nullptr;
     mD3D11Device->GetImmediateContext(&context);
@@ -1555,7 +1554,8 @@ TEST_P(D3DTextureTest, TextureArray)
 
     D3D11_BOX dstBox = {0, 0, 0, bufferSize, bufferSize, 1};
     context->UpdateSubresource(d3d11Texture, arraySize - 1, &dstBox, imageData.data(),
-                               bufferSize * 4, imageData.size());
+                               static_cast<UINT>(bufferSize * sizeof(GLColor)),
+                               static_cast<UINT>(Span(imageData).size_bytes()));
 
     const EGLint attribs[] = {EGL_D3D11_TEXTURE_ARRAY_SLICE_ANGLE, arraySize - 1, EGL_NONE};
     EGLImage image         = eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_D3D11_TEXTURE_ANGLE,
@@ -1583,8 +1583,8 @@ TEST_P(D3DTextureTest, TextureArray)
               static_cast<unsigned>(GL_FRAMEBUFFER_COMPLETE));
     ASSERT_GL_NO_ERROR();
 
-    EXPECT_PIXEL_EQ(static_cast<GLint>(bufferSize) / 2, static_cast<GLint>(bufferSize) / 2, kRFill,
-                    kGFill, kBFill, kAFill);
+    EXPECT_PIXEL_COLOR_EQ(static_cast<GLint>(bufferSize) / 2, static_cast<GLint>(bufferSize) / 2,
+                          kFillColor);
 
     glDeleteFramebuffers(1, &fbo);
     glDeleteTextures(1, &texture);
@@ -2121,11 +2121,13 @@ void main()
 
     D3D11_MAPPED_SUBRESOURCE mapped = {};
     ASSERT_TRUE(SUCCEEDED(d3d11Context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
-    const uint8_t *pixel = static_cast<const uint8_t *>(mapped.pData);
-    EXPECT_EQ(0, pixel[0]);
-    EXPECT_EQ(255, pixel[1]);
-    EXPECT_EQ(0, pixel[2]);
-    EXPECT_EQ(255, pixel[3]);
+
+    // SAFETY: ID3D11DeviceContext::Map succeeded on a DXGI_FORMAT_R8G8B8A8_UNORM (4 bytes per
+    // pixel) 2D staging texture of dimensions (kSize, kSize), so `mapped.pData` points to at least
+    // 4 valid bytes for pixel (0, 0).
+    Span<const uint8_t> pixel =
+        ANGLE_UNSAFE_BUFFERS(Span(static_cast<const uint8_t *>(mapped.pData), 4u));
+    EXPECT_EQ(GLColor::green, GLColor(pixel[0], pixel[1], pixel[2], pixel[3]));
     d3d11Context->Unmap(stagingTexture.Get(), 0);
 
     eglDestroyImageKHR(display, image1);
@@ -2136,6 +2138,82 @@ void main()
 class D3DTextureYUVTestES3 : public D3DTextureTest
 {
   protected:
+    template <typename T>
+    Microsoft::WRL::ComPtr<ID3D11Texture2D>
+    CreatePlanarYUVTexture(const CD3D11_TEXTURE2D_DESC &desc, T yFill, T uFill, T vFill)
+    {
+        const size_t yCount  = static_cast<size_t>(desc.Width) * desc.Height;
+        const size_t uvPairs = yCount / 4;
+        std::vector<T> imageData(yCount + uvPairs * 2);
+        auto [yPlane, uvPlane] = Span(imageData).split_at(yCount);
+        std::ranges::fill(yPlane, yFill);
+        for (size_t i = 0; i < uvPlane.size(); ++i)
+        {
+            uvPlane[i] = i % 2 == 0 ? uFill : vFill;
+        }
+
+        D3D11_SUBRESOURCE_DATA data = {};
+        data.pSysMem                = imageData.data();
+        data.SysMemPitch            = static_cast<UINT>(desc.Width * sizeof(T));
+
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
+        EXPECT_TRUE(SUCCEEDED(mD3D11Device->CreateTexture2D(&desc, &data, &d3d11Texture)));
+        return d3d11Texture;
+    }
+
+    template <typename T>
+    void VerifyPlanarYUVStagingPixels(ID3D11Texture2D *d3d11Texture,
+                                      const CD3D11_TEXTURE2D_DESC &desc,
+                                      T yFill,
+                                      T uFill,
+                                      T vFill)
+    {
+        ASSERT_EQ(desc.Width % 2, 0u);
+        ASSERT_EQ(desc.Height % 2, 0u);
+
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> stagingTexture;
+        CD3D11_TEXTURE2D_DESC stagingDesc = desc;
+        stagingDesc.BindFlags             = 0;
+        stagingDesc.Usage                 = D3D11_USAGE_STAGING;
+        stagingDesc.CPUAccessFlags        = D3D11_CPU_ACCESS_READ;
+
+        ASSERT_TRUE(
+            SUCCEEDED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)));
+
+        Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
+        mD3D11Device->GetImmediateContext(&context);
+
+        context->CopyResource(stagingTexture.Get(), d3d11Texture);
+        ASSERT_GL_NO_ERROR();
+
+        D3D11_MAPPED_SUBRESOURCE mapped = {};
+        ASSERT_TRUE(SUCCEEDED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
+
+        const size_t yRows       = desc.Height;
+        const size_t uvRows      = desc.Height / 2;
+        const size_t rowBytes    = static_cast<size_t>(desc.Width) * sizeof(T);
+        const size_t yPlaneBytes = yRows * mapped.RowPitch;
+        const size_t mappedBytes = yPlaneBytes + (uvRows - 1) * mapped.RowPitch + rowBytes;
+
+        // SAFETY: ID3D11DeviceContext::Map succeeded on a planar 4:2:0 (NV12/P010/P016) staging
+        // texture: `yRows` rows of the Y plane followed by `uvRows` rows of the interleaved UV
+        // plane, `mapped.RowPitch` bytes apart, so `mapped.pData` points to at least `mappedBytes`
+        // valid bytes (the last row may be only `rowBytes` long).
+        Span<const uint8_t> mappedSpan =
+            ANGLE_UNSAFE_BUFFERS(Span(static_cast<const uint8_t *>(mapped.pData), mappedBytes));
+        auto [yPlane, uvPlane] = mappedSpan.split_at(yPlaneBytes);
+
+        const Span<const uint8_t> yRow =
+            yPlane.subspan((desc.Height / 2) * static_cast<size_t>(mapped.RowPitch), rowBytes);
+        const Span<const uint8_t> uvRow =
+            uvPlane.subspan((desc.Height / 4) * static_cast<size_t>(mapped.RowPitch), rowBytes);
+        EXPECT_EQ(ReadFromBytes<T>(yRow, 0), yFill);
+        EXPECT_EQ(ReadFromBytes<T>(uvRow, 0), uFill);
+        EXPECT_EQ(ReadFromBytes<T>(uvRow, sizeof(T)), vFill);
+
+        context->Unmap(stagingTexture.Get(), 0);
+    }
+
     void CreateAndBindImageToTexture(EGLDisplay display,
                                      ID3D11Texture2D *d3d11Texture,
                                      EGLint plane,
@@ -2217,46 +2295,15 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
 
         const UINT bufferSize = 32;
         EXPECT_TRUE(mD3D11Device != nullptr);
-        Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture;
         CD3D11_TEXTURE2D_DESC desc(format, bufferSize, bufferSize, 1, 1,
                                    D3D11_BIND_SHADER_RESOURCE);
-
-        std::vector<unsigned char> imageData;
-
-        if (isNV12)
-        {
-            imageData.resize(bufferSize * bufferSize * 3 / 2);
-            memset(imageData.data(), kYFillValue, bufferSize * bufferSize);
-            const size_t kUVOffset = bufferSize * bufferSize;
-            for (size_t i = 0; i < bufferSize * bufferSize / 2; i += 2)
-            {
-                imageData[kUVOffset + i]     = kUFillValue;
-                imageData[kUVOffset + i + 1] = kVFillValue;
-            }
-        }
-        else
-        {
-            imageData.resize(bufferSize * bufferSize * 3);
-            const size_t kUVOffset = bufferSize * bufferSize * 2;
-            for (size_t i = 0; i < kUVOffset; i += 2)
-            {
-                imageData[i]     = kYFillValue & 0xff;
-                imageData[i + 1] = (kYFillValue >> 8) & 0xff;
-                if (kUVOffset + i < imageData.size())
-                {
-                    // Interleave U & V samples.
-                    const unsigned fill          = (i % 4 == 0) ? kUFillValue : kVFillValue;
-                    imageData[kUVOffset + i]     = fill & 0xff;
-                    imageData[kUVOffset + i + 1] = (fill >> 8) & 0xff;
-                }
-            }
-        }
-
-        D3D11_SUBRESOURCE_DATA data = {};
-        data.pSysMem                = static_cast<const void *>(imageData.data());
-        data.SysMemPitch            = isNV12 ? bufferSize : bufferSize * 2;
-
-        EXPECT_TRUE(SUCCEEDED(mD3D11Device->CreateTexture2D(&desc, &data, &d3d11Texture)));
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> d3d11Texture =
+            isNV12 ? CreatePlanarYUVTexture(desc, static_cast<uint8_t>(kYFillValue),
+                                            static_cast<uint8_t>(kUFillValue),
+                                            static_cast<uint8_t>(kVFillValue))
+                   : CreatePlanarYUVTexture(desc, static_cast<uint16_t>(kYFillValue),
+                                            static_cast<uint16_t>(kUFillValue),
+                                            static_cast<uint16_t>(kVFillValue));
 
         // Create and bind Y plane texture to image.
         EGLImage yImage;
@@ -2623,26 +2670,7 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         drawQuad(program, "position", 1.0f);
         ASSERT_GL_NO_ERROR();
 
-        Microsoft::WRL::ComPtr<ID3D11Texture2D> stagingTexture;
-        CD3D11_TEXTURE2D_DESC stagingDesc = desc;
-        stagingDesc.BindFlags             = 0;
-        stagingDesc.Usage                 = D3D11_USAGE_STAGING;
-        stagingDesc.CPUAccessFlags        = D3D11_CPU_ACCESS_READ;
-        EXPECT_TRUE(
-            SUCCEEDED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)));
-
-        Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
-        mD3D11Device->GetImmediateContext(&context);
-        context->CopyResource(stagingTexture.Get(), d3d11Texture.Get());
-
-        D3D11_MAPPED_SUBRESOURCE mapped = {};
-        EXPECT_TRUE(SUCCEEDED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
-
-        const uint8_t *pixels = reinterpret_cast<const uint8_t *>(mapped.pData);
-        uint32_t packed       = 0;
-        memcpy(&packed, pixels + mapped.RowPitch * (bufferSize / 2) + (bufferSize / 2) * 4,
-               sizeof(packed));
-        context->Unmap(stagingTexture.Get(), 0);
+        const uint32_t packed = ReadY410Word(d3d11Texture.Get(), bufferSize / 2, bufferSize / 2);
 
         // One step of tolerance for the float -> UNORM10 conversion.
         EXPECT_NEAR(packed & 0x3FF, kY410U, 1);
@@ -2720,18 +2748,36 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         stagingDesc.Usage          = D3D11_USAGE_STAGING;
         stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
         Microsoft::WRL::ComPtr<ID3D11Texture2D> stagingTexture;
-        EXPECT_TRUE(
-            SUCCEEDED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)));
+        if (FAILED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)))
+        {
+            ADD_FAILURE() << "CreateTexture2D failed";
+            return 0;
+        }
 
         Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
         mD3D11Device->GetImmediateContext(&context);
         context->CopyResource(stagingTexture.Get(), texture);
 
         D3D11_MAPPED_SUBRESOURCE mapped = {};
-        EXPECT_TRUE(SUCCEEDED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
-        const uint8_t *pixels = reinterpret_cast<const uint8_t *>(mapped.pData);
-        uint32_t word         = 0;
-        memcpy(&word, pixels + mapped.RowPitch * y + x * sizeof(word), sizeof(word));
+        if (FAILED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
+        {
+            ADD_FAILURE() << "Map failed";
+            return 0;
+        }
+
+        const size_t rowBytes = static_cast<size_t>(stagingDesc.Width) * sizeof(uint32_t);
+        const size_t mappedBytes =
+            static_cast<size_t>(mapped.RowPitch) * (stagingDesc.Height - 1) + rowBytes;
+
+        // SAFETY: ID3D11DeviceContext::Map succeeded on a DXGI_FORMAT_Y410 (4-byte texel) 2D
+        // staging texture of dimensions (Width, Height) with byte stride `mapped.RowPitch`, so
+        // `mapped.pData` points to at least `(Height - 1) * RowPitch + Width * 4` valid bytes.
+        Span<const uint8_t> mappedSpan =
+            ANGLE_UNSAFE_BUFFERS(Span(static_cast<const uint8_t *>(mapped.pData), mappedBytes));
+        Span<const uint8_t> row =
+            mappedSpan.subspan(static_cast<size_t>(y) * mapped.RowPitch, rowBytes);
+        const uint32_t word =
+            ReadFromBytes<uint32_t>(row, static_cast<size_t>(x) * sizeof(uint32_t));
         context->Unmap(stagingTexture.Get(), 0);
         return word;
     }
@@ -2781,7 +2827,7 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
 
     // Expects |actual|, the |width| x |height| RGBA16 texels at (|x0|, |y0|), to hold Y210Pattern,
     // within |tolerance| for float conversions. Reports the first mismatch only.
-    void ExpectY210Pattern(const std::vector<uint16_t> &actual,
+    void ExpectY210Pattern(Span<const uint16_t> actual,
                            UINT x0,
                            UINT y0,
                            UINT width,
@@ -2834,22 +2880,40 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         stagingDesc.Usage          = D3D11_USAGE_STAGING;
         stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
         Microsoft::WRL::ComPtr<ID3D11Texture2D> stagingTexture;
-        EXPECT_TRUE(
-            SUCCEEDED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)));
+        if (FAILED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)))
+        {
+            ADD_FAILURE() << "CreateTexture2D failed";
+            return {};
+        }
 
         Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
         mD3D11Device->GetImmediateContext(&context);
         context->CopyResource(stagingTexture.Get(), texture);
 
         D3D11_MAPPED_SUBRESOURCE mapped = {};
-        EXPECT_TRUE(SUCCEEDED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
-        const uint8_t *pixels = reinterpret_cast<const uint8_t *>(mapped.pData);
-        const size_t rowSize  = kY210Width * 4 * sizeof(uint16_t);
-        std::vector<uint16_t> texels(kY210Width * kY210Size * 4);
-        for (UINT y = 0; y < kY210Size; ++y)
+        if (FAILED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
         {
-            memcpy(reinterpret_cast<uint8_t *>(texels.data()) + y * rowSize,
-                   pixels + mapped.RowPitch * y, rowSize);
+            ADD_FAILURE() << "Map failed";
+            return {};
+        }
+
+        // Y210 packs two pixels into one 8-byte texel, so a row holds 4 bytes per pixel.
+        const size_t rowBytes = static_cast<size_t>(stagingDesc.Width) * 4;
+        const size_t mappedBytes =
+            static_cast<size_t>(mapped.RowPitch) * (stagingDesc.Height - 1) + rowBytes;
+
+        // SAFETY: ID3D11DeviceContext::Map succeeded on a DXGI_FORMAT_Y210 (4 bytes per pixel) 2D
+        // staging texture of dimensions (Width, Height) with byte stride `mapped.RowPitch`, so
+        // `mapped.pData` points to at least `(Height - 1) * RowPitch + Width * 4` valid bytes.
+        Span<const uint8_t> mappedSpan =
+            ANGLE_UNSAFE_BUFFERS(Span(static_cast<const uint8_t *>(mapped.pData), mappedBytes));
+        std::vector<uint16_t> texels(rowBytes / sizeof(uint16_t) * stagingDesc.Height);
+        Span<uint8_t> texelBytes = as_writable_byte_span(texels);
+        for (UINT y = 0; y < stagingDesc.Height; ++y)
+        {
+            Span<const uint8_t> row =
+                mappedSpan.subspan(static_cast<size_t>(y) * mapped.RowPitch, rowBytes);
+            texelBytes.subspan(y * rowBytes, rowBytes).copy_from(row);
         }
         context->Unmap(stagingTexture.Get(), 0);
         return texels;
@@ -3052,43 +3116,18 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         drawQuad(program, "position", 1.0f);
         ASSERT_GL_NO_ERROR();
 
-        Microsoft::WRL::ComPtr<ID3D11Texture2D> stagingTexture;
-        CD3D11_TEXTURE2D_DESC stagingDesc = desc;
-        stagingDesc.BindFlags             = 0;
-        stagingDesc.Usage                 = D3D11_USAGE_STAGING;
-        stagingDesc.CPUAccessFlags        = D3D11_CPU_ACCESS_READ;
-
-        EXPECT_TRUE(
-            SUCCEEDED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)));
-
-        Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
-        mD3D11Device->GetImmediateContext(&context);
-
-        context->CopyResource(stagingTexture.Get(), d3d11Texture.Get());
-        ASSERT_GL_NO_ERROR();
-
-        D3D11_MAPPED_SUBRESOURCE mapped = {};
-        EXPECT_TRUE(SUCCEEDED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
-
-        uint8_t *yPlane  = reinterpret_cast<uint8_t *>(mapped.pData);
-        uint8_t *uvPlane = yPlane + bufferSize * mapped.RowPitch;
         if (isNV12)
         {
-            EXPECT_EQ(yPlane[mapped.RowPitch * bufferSize / 2], kYFillValue);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4], kUFillValue);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4 + 1], kVFillValue);
+            VerifyPlanarYUVStagingPixels(
+                d3d11Texture.Get(), desc, static_cast<uint8_t>(kYFillValue),
+                static_cast<uint8_t>(kUFillValue), static_cast<uint8_t>(kVFillValue));
         }
         else
         {
-            EXPECT_EQ(yPlane[mapped.RowPitch * bufferSize / 2], kYFillValue & 0xff);
-            EXPECT_EQ(yPlane[mapped.RowPitch * bufferSize / 2 + 1], (kYFillValue >> 8) & 0xff);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4], kUFillValue & 0xff);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4 + 1], (kUFillValue >> 8) & 0xff);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4 + 2], kVFillValue & 0xff);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4 + 3], (kVFillValue >> 8) & 0xff);
+            VerifyPlanarYUVStagingPixels(
+                d3d11Texture.Get(), desc, static_cast<uint16_t>(kYFillValue),
+                static_cast<uint16_t>(kUFillValue), static_cast<uint16_t>(kVFillValue));
         }
-
-        context->Unmap(stagingTexture.Get(), 0);
 
         glDeleteProgram(program);
         glDeleteTextures(1, &yTexture);
@@ -3184,15 +3223,15 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         // Read the Y plane pixels.
         if (isNV12)
         {
-            GLubyte yPixels[4] = {};
-            glReadPixels(0, bufferSize / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, yPixels);
-            EXPECT_EQ(yPixels[0], kYFillValue);
+            GLColor yPixel;
+            glReadPixels(0, bufferSize / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, yPixel.data());
+            EXPECT_EQ(yPixel.R, kYFillValue);
         }
         else
         {
-            GLushort yPixels[4] = {};
-            glReadPixels(0, bufferSize / 2, 1, 1, GL_RGBA, GL_UNSIGNED_SHORT, yPixels);
-            EXPECT_EQ(yPixels[0], kYFillValue);
+            GLColor16 yPixel;
+            glReadPixels(0, bufferSize / 2, 1, 1, GL_RGBA, GL_UNSIGNED_SHORT, &yPixel);
+            EXPECT_EQ(yPixel.R, kYFillValue);
         }
 
         // Create and bind UV plane texture to image.
@@ -3220,56 +3259,31 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         // Read the UV plane pixels.
         if (isNV12)
         {
-            GLubyte uvPixels[4] = {};
-            glReadPixels(0, bufferSize / 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, uvPixels);
-            EXPECT_EQ(uvPixels[0], kUFillValue);
-            EXPECT_EQ(uvPixels[1], kVFillValue);
+            GLColor uvPixel;
+            glReadPixels(0, bufferSize / 4, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, uvPixel.data());
+            EXPECT_EQ(uvPixel.R, kUFillValue);
+            EXPECT_EQ(uvPixel.G, kVFillValue);
         }
         else
         {
-            GLushort uvPixels[4] = {};
-            glReadPixels(0, bufferSize / 4, 1, 1, GL_RGBA, GL_UNSIGNED_SHORT, uvPixels);
-            EXPECT_EQ(uvPixels[0], kUFillValue);
-            EXPECT_EQ(uvPixels[1], kVFillValue);
+            GLColor16 uvPixel;
+            glReadPixels(0, bufferSize / 4, 1, 1, GL_RGBA, GL_UNSIGNED_SHORT, &uvPixel);
+            EXPECT_EQ(uvPixel.R, kUFillValue);
+            EXPECT_EQ(uvPixel.G, kVFillValue);
         }
 
-        Microsoft::WRL::ComPtr<ID3D11Texture2D> stagingTexture;
-        CD3D11_TEXTURE2D_DESC stagingDesc = desc;
-        stagingDesc.BindFlags             = 0;
-        stagingDesc.Usage                 = D3D11_USAGE_STAGING;
-        stagingDesc.CPUAccessFlags        = D3D11_CPU_ACCESS_READ;
-
-        EXPECT_TRUE(
-            SUCCEEDED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)));
-
-        Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
-        mD3D11Device->GetImmediateContext(&context);
-
-        context->CopyResource(stagingTexture.Get(), d3d11Texture.Get());
-        ASSERT_GL_NO_ERROR();
-
-        D3D11_MAPPED_SUBRESOURCE mapped = {};
-        EXPECT_TRUE(SUCCEEDED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
-
-        uint8_t *yPlane  = reinterpret_cast<uint8_t *>(mapped.pData);
-        uint8_t *uvPlane = yPlane + bufferSize * mapped.RowPitch;
         if (isNV12)
         {
-            EXPECT_EQ(yPlane[mapped.RowPitch * bufferSize / 2], kYFillValue);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4], kUFillValue);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4 + 1], kVFillValue);
+            VerifyPlanarYUVStagingPixels(
+                d3d11Texture.Get(), desc, static_cast<uint8_t>(kYFillValue),
+                static_cast<uint8_t>(kUFillValue), static_cast<uint8_t>(kVFillValue));
         }
         else
         {
-            EXPECT_EQ(yPlane[mapped.RowPitch * bufferSize / 2], kYFillValue & 0xff);
-            EXPECT_EQ(yPlane[mapped.RowPitch * bufferSize / 2 + 1], (kYFillValue >> 8) & 0xff);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4], kUFillValue & 0xff);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4 + 1], (kUFillValue >> 8) & 0xff);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4 + 2], kVFillValue & 0xff);
-            EXPECT_EQ(uvPlane[mapped.RowPitch * bufferSize / 4 + 3], (kVFillValue >> 8) & 0xff);
+            VerifyPlanarYUVStagingPixels(
+                d3d11Texture.Get(), desc, static_cast<uint16_t>(kYFillValue),
+                static_cast<uint16_t>(kUFillValue), static_cast<uint16_t>(kVFillValue));
         }
-
-        context->Unmap(stagingTexture.Get(), 0);
 
         glDeleteProgram(program);
         glDeleteTextures(1, &yTexture);
@@ -3335,12 +3349,11 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         ASSERT_GL_NO_ERROR();
 
         // Read the Y plane pixels for a region starting at 0, 0 offsets.
-        // yPixels of size (4*4) region (*4) bytes per RGBA pixel
-        T yPixels[4 * 4 * 4] = {};
-        glReadPixels(/*x=*/0, /*y=*/0, /*width*/ 4, /*height=*/4, GL_RGBA, type, yPixels);
-        EXPECT_EQ(yPixels[0], kYFillValueFull);
-        EXPECT_EQ(yPixels[4], kYFillValueFull);
-        EXPECT_EQ(yPixels[16], kYFillValueFull);
+        std::array<GLColorT<T>, 4 * 4> yPixels = {};
+        glReadPixels(/*x=*/0, /*y=*/0, /*width*/ 4, /*height=*/4, GL_RGBA, type, yPixels.data());
+        EXPECT_EQ(yPixels[0].R, kYFillValueFull);
+        EXPECT_EQ(yPixels[1].R, kYFillValueFull);
+        EXPECT_EQ(yPixels[4].R, kYFillValueFull);
 
         // Write the Y plane data with offseted values for subregion (16, 16) - (32, 32).
         std::vector<T> yDataOffset(bufferSize * bufferSize, kYFillValueOffset);
@@ -3355,12 +3368,11 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         ASSERT_GL_NO_ERROR();
 
         // Read the Y plane pixels for a region starting at some offsets.
-        // yPixels of size (16*16) region (*4) bytes per RGBA pixel
-        T yPixelsOffset[16 * 16 * 4] = {};
+        std::array<GLColorT<T>, 16 * 16> yPixelsOffset = {};
         glReadPixels(/*x=*/bufferSize / 2, /*y=*/bufferSize / 2, /*width=*/bufferSize / 2,
-                     /*height=*/bufferSize / 2, GL_RGBA, type, yPixelsOffset);
-        EXPECT_EQ(yPixelsOffset[0], kYFillValueOffset);
-        EXPECT_EQ(yPixelsOffset[12], kYFillValueOffset);
+                     /*height=*/bufferSize / 2, GL_RGBA, type, yPixelsOffset.data());
+        EXPECT_EQ(yPixelsOffset[0].R, kYFillValueOffset);
+        EXPECT_EQ(yPixelsOffset[3].R, kYFillValueOffset);
 
         // Create and bind UV plane texture to image.
         EGLImage uvImage;
@@ -3387,15 +3399,14 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         ASSERT_GL_NO_ERROR();
 
         // Read the UV plane pixels for a region starting at 0, 0 offsets.
-        // uvPixels of size (4*4) region (*4) bytes per RGBA pixel
-        T uvPixels[4 * 4 * 4] = {};
-        glReadPixels(/*x=*/0, /*y=*/0, /*width=*/4, /*height=*/4, GL_RGBA, type, uvPixels);
-        EXPECT_EQ(uvPixels[0], kUFillValueFull);
-        EXPECT_EQ(uvPixels[1], kVFillValueFull);
-        EXPECT_EQ(uvPixels[4], kUFillValueFull);
-        EXPECT_EQ(uvPixels[5], kVFillValueFull);
-        EXPECT_EQ(uvPixels[16], kUFillValueFull);
-        EXPECT_EQ(uvPixels[17], kVFillValueFull);
+        std::array<GLColorT<T>, 4 * 4> uvPixels = {};
+        glReadPixels(/*x=*/0, /*y=*/0, /*width=*/4, /*height=*/4, GL_RGBA, type, uvPixels.data());
+        EXPECT_EQ(uvPixels[0].R, kUFillValueFull);
+        EXPECT_EQ(uvPixels[0].G, kVFillValueFull);
+        EXPECT_EQ(uvPixels[1].R, kUFillValueFull);
+        EXPECT_EQ(uvPixels[1].G, kVFillValueFull);
+        EXPECT_EQ(uvPixels[4].R, kUFillValueFull);
+        EXPECT_EQ(uvPixels[4].G, kVFillValueFull);
 
         // Write the UV plane data with offset values for subregion (8, 8) - (16, 16).
         std::vector<T> uvDataOffset((bufferSize * bufferSize) / 2);
@@ -3414,14 +3425,13 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         ASSERT_GL_NO_ERROR();
 
         // Read the UV plane pixels for a region starting at some offsets.
-        // uvPixels of size (8*8) region (*4) bytes per RGBA pixel
-        T uvPixelsOffset[8 * 8 * 4] = {};
+        std::array<GLColorT<T>, 8 * 8> uvPixelsOffset = {};
         glReadPixels(/*x=*/bufferSize / 4, /*y=*/bufferSize / 4, /*width=*/bufferSize / 4,
-                     /*height=*/bufferSize / 4, GL_RGBA, type, uvPixelsOffset);
-        EXPECT_EQ(uvPixelsOffset[0], kUFillValueOffset);
-        EXPECT_EQ(uvPixelsOffset[1], kVFillValueOffset);
-        EXPECT_EQ(uvPixelsOffset[12], kUFillValueOffset);
-        EXPECT_EQ(uvPixelsOffset[13], kVFillValueOffset);
+                     /*height=*/bufferSize / 4, GL_RGBA, type, uvPixelsOffset.data());
+        EXPECT_EQ(uvPixelsOffset[0].R, kUFillValueOffset);
+        EXPECT_EQ(uvPixelsOffset[0].G, kVFillValueOffset);
+        EXPECT_EQ(uvPixelsOffset[3].R, kUFillValueOffset);
+        EXPECT_EQ(uvPixelsOffset[3].G, kVFillValueOffset);
 
         Microsoft::WRL::ComPtr<ID3D11Texture2D> stagingTexture;
         CD3D11_TEXTURE2D_DESC stagingDesc = desc;
@@ -3429,7 +3439,7 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         stagingDesc.Usage                 = D3D11_USAGE_STAGING;
         stagingDesc.CPUAccessFlags        = D3D11_CPU_ACCESS_READ;
 
-        EXPECT_TRUE(
+        ASSERT_TRUE(
             SUCCEEDED(mD3D11Device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture)));
 
         Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
@@ -3439,24 +3449,31 @@ class D3DTextureYUVTestES3 : public D3DTextureTest
         ASSERT_GL_NO_ERROR();
 
         D3D11_MAPPED_SUBRESOURCE mapped = {};
-        EXPECT_TRUE(SUCCEEDED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
+        ASSERT_TRUE(SUCCEEDED(context->Map(stagingTexture.Get(), 0, D3D11_MAP_READ, 0, &mapped)));
 
-        uint8_t *yPlane  = reinterpret_cast<uint8_t *>(mapped.pData);
-        uint8_t *uvPlane = yPlane + bufferSize * mapped.RowPitch;
-        auto getYValue   = [&](int x, int y) {
-            const T *lineStart = reinterpret_cast<const T *>(yPlane + y * mapped.RowPitch);
-            return lineStart[x];
-        };
+        const size_t yRows       = bufferSize;
+        const size_t uvRows      = bufferSize / 2;
+        const size_t rowBytes    = static_cast<size_t>(bufferSize) * sizeof(T);
+        const size_t yPlaneBytes = yRows * mapped.RowPitch;
+        const size_t mappedBytes = yPlaneBytes + (uvRows - 1) * mapped.RowPitch + rowBytes;
 
-        auto getUValue = [&](int x, int y) {
-            const T *lineStart = reinterpret_cast<const T *>(uvPlane + y * mapped.RowPitch);
-            return lineStart[x * 2 + 0];
-        };
+        // SAFETY: ID3D11DeviceContext::Map succeeded on a planar 4:2:0 (NV12/P010/P016) staging
+        // texture: `yRows` rows of the Y plane followed by `uvRows` rows of the interleaved UV
+        // plane, `mapped.RowPitch` bytes apart, so `mapped.pData` points to at least `mappedBytes`
+        // valid bytes (the last row may be only `rowBytes` long).
+        Span<const uint8_t> mappedSpan =
+            ANGLE_UNSAFE_BUFFERS(Span(static_cast<const uint8_t *>(mapped.pData), mappedBytes));
+        const Span<const uint8_t> yPlane  = mappedSpan.first(yPlaneBytes);
+        const Span<const uint8_t> uvPlane = mappedSpan.subspan(yPlaneBytes);
 
-        auto getVValue = [&](int x, int y) {
-            const T *lineStart = reinterpret_cast<const T *>(uvPlane + y * mapped.RowPitch);
-            return lineStart[x * 2 + 1];
+        auto readSample = [&](Span<const uint8_t> plane, size_t sampleIndex, UINT y) {
+            Span<const uint8_t> row =
+                plane.subspan(static_cast<size_t>(y) * mapped.RowPitch, rowBytes);
+            return ReadFromBytes<T>(row, sampleIndex * sizeof(T));
         };
+        auto getYValue = [&](UINT x, UINT y) { return readSample(yPlane, x, y); };
+        auto getUValue = [&](UINT x, UINT y) { return readSample(uvPlane, x * 2 + 0, y); };
+        auto getVValue = [&](UINT x, UINT y) { return readSample(uvPlane, x * 2 + 1, y); };
         // Compare first y pixel with full write values.
         EXPECT_EQ(getYValue(0, 0), kYFillValueFull);
         // Compare last y pixel with overwritten subregion values.
@@ -3946,12 +3963,11 @@ TEST_P(D3DTextureYUVTestES3, Y210TextureImageReadPixelsToBuffer)
     auto expectRect = [&](UINT x0, UINT y0, UINT width, UINT height) {
         glReadPixels(x0, y0, width, height, GL_RGBA, GL_UNSIGNED_SHORT, nullptr);
         ASSERT_GL_NO_ERROR();
-        const size_t count   = width * height * 4;
-        const uint16_t *data = static_cast<const uint16_t *>(
-            glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, count * sizeof(uint16_t), GL_MAP_READ_BIT));
+        Span<const uint16_t> mapped = MapBufferRange<const uint16_t>(
+            GL_PIXEL_PACK_BUFFER, 0, width * height * 4 * sizeof(uint16_t), GL_MAP_READ_BIT);
         ASSERT_GL_NO_ERROR();
-        ASSERT_NE(data, nullptr);
-        ExpectY210Pattern(std::vector<uint16_t>(data, data + count), x0, y0, width, height, 0);
+        ASSERT_FALSE(mapped.empty());
+        ExpectY210Pattern(mapped, x0, y0, width, height, 0);
         glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
     };
     expectRect(0, 0, kY210Width, kY210Size);

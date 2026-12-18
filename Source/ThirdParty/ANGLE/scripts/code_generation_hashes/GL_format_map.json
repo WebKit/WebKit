@@ -1,8 +1,8 @@
 {
   "src/libANGLE/es3_format_type_combinations.json":
-    "5b395d8cf2ecc1a84f98ad649ed09e34",
+    "b474ad4343e8de5292b86ce01789c646",
   "src/libANGLE/format_map_autogen.cpp":
-    "78321fa9d80547c0ebf2ba7b613c16de",
+    "d3d10cd0ec78f7ff0705851f1b4bc827",
   "src/libANGLE/format_map_data.json":
     "1eea0ec63c5f3682dec29f910ffdcd4e",
   "src/libANGLE/gen_format_map.py":

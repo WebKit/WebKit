@@ -9,6 +9,7 @@
 #include "libANGLE/renderer/vulkan/android/HardwareBufferImageSiblingVkAndroid.h"
 
 #include "common/android_util.h"
+#include "common/span.h"
 
 #include "libANGLE/Display.h"
 #include "libANGLE/renderer/vulkan/DisplayVk.h"
@@ -676,9 +677,9 @@ angle::Result HardwareBufferImageSiblingVkAndroid::initImpl(DisplayVk *displayVk
         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT |
         (hasProtectedContent() ? VK_MEMORY_PROPERTY_PROTECTED_BIT : 0);
 
-    ANGLE_TRY(mImage->initExternalMemory(displayVk, renderer->getMemoryProperties(),
-                                         externalMemoryRequirements, 1, &dedicatedAllocInfoPtr,
-                                         vk::kForeignDeviceQueueIndex, flags));
+    ANGLE_TRY(mImage->initExternalMemory(
+        displayVk, renderer->getMemoryProperties(), externalMemoryRequirements,
+        angle::span_from_ref(dedicatedAllocInfoPtr), vk::kForeignDeviceQueueIndex, flags));
 
     if (isExternal)
     {

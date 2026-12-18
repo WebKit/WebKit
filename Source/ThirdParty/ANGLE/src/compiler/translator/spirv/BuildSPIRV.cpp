@@ -1824,12 +1824,17 @@ spirv::IdRef SPIRVBuilder::getCompositeConstant(spirv::IdRef typeId, const spirv
     return iter->second;
 }
 
-bool SPIRVBuilder::isCompositeConstantId(spirv::IdRef id) const
+bool SPIRVBuilder::isCompositeOrNullConstantId(spirv::IdRef id, spirv::IdRef typeId) const
 {
-    // Linear scan is fine: this query is only invoked from the rvalue-with-
-    // runtime-index path in OutputSPIRV's accessChainLoad, which is itself
-    // rare relative to most SPIR-V emission, and the map is bounded by the
-    // number of distinct OpConstantComposite values in the shader.
+    // Check if this is a NULL constant first, which is a single look up based on id's type.
+    if (typeId < mNullConstants.size() && mNullConstants[typeId] == id)
+    {
+        return true;
+    }
+
+    // Linear scan is fine: this query is only invoked from the rvalue-with- runtime-index path in
+    // OutputSPIRV's accessChainLoad, which is itself rare relative to most SPIR-V emission, and the
+    // map is bounded by the number of distinct OpConstantComposite values in the shader.
     for (const auto &entry : mCompositeConstants)
     {
         if (entry.second == id)
@@ -1840,7 +1845,9 @@ bool SPIRVBuilder::isCompositeConstantId(spirv::IdRef id) const
     return false;
 }
 
-spirv::IdRef SPIRVBuilder::extractCompositeConstantElement(spirv::IdRef id, uint32_t index) const
+spirv::IdRef SPIRVBuilder::extractCompositeConstantElement(spirv::IdRef id,
+                                                           uint32_t index,
+                                                           spirv::IdRef resultTypeId)
 {
     for (const auto &entry : mCompositeConstants)
     {
@@ -1850,8 +1857,10 @@ spirv::IdRef SPIRVBuilder::extractCompositeConstantElement(spirv::IdRef id, uint
         }
     }
 
-    UNREACHABLE();
-    return spirv::IdRef{};
+    // If not in mCompositeConstants, this must be a NULL constant.
+    ASSERT(std::any_of(mNullConstants.begin(), mNullConstants.end(),
+                       [id](spirv::IdRef nullConstant) { return id == nullConstant; }));
+    return getNullConstant(resultTypeId);
 }
 
 spirv::IdRef SPIRVBuilder::getOrDeclarePrivateConstantVar(spirv::IdRef typeId,

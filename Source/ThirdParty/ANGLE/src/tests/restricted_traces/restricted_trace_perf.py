@@ -66,6 +66,7 @@ if PY_UTILS not in sys.path:
 import android_helper
 import angle_path_util
 import angle_test_util
+import frame_times_summary
 
 DEFAULT_TEST_DIR = '.'
 DEFAULT_LOG_LEVEL = 'info'
@@ -76,16 +77,23 @@ Result = namedtuple('Result', ['stdout', 'stderr', 'time'])
 
 class _global(object):
     current_user = None
+    package = None
     storage_dir = None
     cache_dir = None
 
 
+def set_test_package(package):
+    # Trace-per-APK builds use a different package for each trace
+    _global.package = package
+    _global.storage_dir = '/data/user/' + _global.current_user + '/' + package + '/files'
+    _global.cache_dir = '/data/user_de/' + _global.current_user + '/' + package + '/cache'
+    logging.debug('Running with user %s, package %s, storage %s, cache %s', _global.current_user,
+                  _global.package, _global.storage_dir, _global.cache_dir)
+
+
 def init():
     _global.current_user = run_adb_shell_command('am get-current-user').strip()
-    _global.storage_dir = '/data/user/' + _global.current_user + '/com.android.angle.test/files'
-    _global.cache_dir = '/data/user_de/' + _global.current_user + '/com.android.angle.test/cache'
-    logging.debug('Running with user %s, storage %s, cache %s', _global.current_user,
-                  _global.storage_dir, _global.cache_dir)
+    set_test_package(android_helper.CurrentPackage())
 
 
 def run_async_adb_shell_command(cmd):
@@ -122,7 +130,31 @@ def run_async_adb_command(args):
 
 def cleanup():
     run_adb_shell_command_with_run_as('rm -f ' + _global.storage_dir + '/out.txt ' +
-                                      _global.storage_dir + '/gpumem.txt')
+                                      _global.storage_dir + '/gpumem.txt ' +
+                                      get_device_frame_times_path())
+
+
+def get_device_frame_times_path():
+    return _global.storage_dir + '/frame_times.csv'
+
+
+def get_local_frame_times_dir(args):
+    return 'frame_times.%s' % args.output_tag if args.output_tag else 'frame_times'
+
+
+def pull_frame_times(args, test, renderer, loop):
+    # Copy the per-frame CSV written by the test (--frame-times-file) to the host
+    result = run_adb_shell_command_with_run_as('cat ' + get_device_frame_times_path() +
+                                               ' 2>/dev/null || true')
+    if not result.strip():
+        logging.warning('No per-frame times found for %s (%s)', test, renderer)
+        return None
+    out_dir = get_local_frame_times_dir(args)
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, '%s.%s.%d.csv' % (test, renderer, loop))
+    with open(out_path, 'w') as f:
+        f.write(result.replace('\r\n', '\n'))
+    return out_path
 
 
 def clear_blob_cache():
@@ -256,7 +288,8 @@ def run_trace(trace, args, screenshot_device_dir, extra_args):
             os.path.join(angle_path_util.ANGLE_ROOT_DIR, 'src', 'tests', 'restricted_traces',
                          'gpumem.sh'), '/data/local/tmp'
         ])
-        memory_command = 'sh /data/local/tmp/gpumem.sh 0.25 ' + _global.storage_dir
+        memory_command = ('sh /data/local/tmp/gpumem.sh 0.25 ' + _global.storage_dir + ' ' +
+                          _global.package)
         memory_process = run_async_adb_shell_command(memory_command)
 
     flags = [
@@ -265,7 +298,12 @@ def run_trace(trace, args, screenshot_device_dir, extra_args):
     if mode != '':
         flags.append('--' + mode)
     if args.cold_run:
-        flags += ['--trials', '1', '--captured-framecount-only']
+        # With --compare-frame-times, add a second (warm) pass in the same process to compare
+        # against
+        trials = '2' if args.compare_frame_times else '1'
+        flags += ['--trials', trials, '--captured-framecount-only']
+    if args.compare_frame_times:
+        flags += ['--frame-times-file', get_device_frame_times_path()]
     if args.maxsteps != '':
         flags += ['--max-steps-performed', args.maxsteps]
     if args.fixedtime != '':
@@ -313,10 +351,10 @@ am instrument -w \
     -e org.chromium.native_test.NativeTestInstrumentationTestRunner.ShardNanoTimeout "1000000000000000000" \
     -e org.chromium.native_test.NativeTestInstrumentationTestRunner.NativeTestActivity \
     com.android.angle.test.AngleUnitTestActivity \
-    com.android.angle.test/org.chromium.build.gtest_apk.NativeTestInstrumentationTestRunner
+    {package}/org.chromium.build.gtest_apk.NativeTestInstrumentationTestRunner
     '''.format(
-        flags=r' '.join(flags),
-        storage=_global.storage_dir).strip()  # Note: space escaped due to subprocess shell=True
+        flags=r' '.join(flags), storage=_global.storage_dir,
+        package=_global.package).strip()  # Note: space escaped due to subprocess shell=True
 
     start_time = time.time()
     result = run_adb_shell_command(shell_command)
@@ -395,7 +433,7 @@ def get_gpu_memory(trace_duration):
 
         # Look for this line and grab the last entry:
         #   com.android.angle.test:test_process 31933
-        if "com.android.angle.test" in line:
+        if line.startswith(_global.package + ':'):
             test_process = line.split()[-1]
             logging.debug('test_process: %s' % test_process)
             continue
@@ -669,7 +707,7 @@ def wait_for_test_warmup(done_event):
             pass
 
 
-def collect_cpu_inst(done_event, test_fixedtime, target_cpu_inst, results):
+def collect_cpu_inst(done_event, target_cpu_inst, results):
     try:
         tmp_data_file = run_adb_shell_command('mktemp /data/local/tmp/tmp.XXXXXX').strip()
 
@@ -689,13 +727,13 @@ def collect_cpu_inst(done_event, test_fixedtime, target_cpu_inst, results):
         else:
             assert target_cpu_inst == 'user_and_kernel', 'Unrecognized target_cpu_inst option: %s' % target_cpu_inst
 
-        # Collect cpu instructions of "com.android.angle.test:test_process"
+        # Collect cpu instructions of the test app (_global.package)
         run_adb_shell_command(f'''simpleperf record \
             -o {tmp_data_file} \
             -e {event} \
             -f 4000 \
             -g \
-            -p $(pidof com.android.angle.test:test_process)''')
+            --app {_global.package}''')
 
         # Get the start time of simple perf to filter simpleperf data file
         start_ns = run_adb_shell_command(f'''simpleperf report-sample \
@@ -954,11 +992,26 @@ def get_raw_data_name(args):
         return ''
 
 
+def get_traces_with_tag(tag):
+    # Tags follow the trace name and version in restricted_traces.json, e.g.
+    # "ace_racer 1 ci representative"
+    traces_json = os.path.join(angle_path_util.ANGLE_ROOT_DIR, 'src', 'tests', 'restricted_traces',
+                               'restricted_traces.json')
+    with open(traces_json) as f:
+        entries = json.load(f)['traces']
+    return {e.split()[0] for e in entries if tag in e.split()[2:]}
+
+
 def run_traces(args, extra_args):
     # Load trace names
     test_json = os.path.join(args.build_dir, 'gen/trace_list.json')
     with open(os.path.join(DEFAULT_TEST_DIR, test_json)) as f:
         traces = json.loads(f.read())
+
+    if args.tag:
+        tagged = get_traces_with_tag(args.tag)
+        traces = [t for t in traces if t.split(' ')[0] in tagged]
+        logging.info('Running %d traces with tag "%s"', len(traces), args.tag)
 
     failures = []
 
@@ -1118,7 +1171,8 @@ def run_traces(args, extra_args):
     with run_from_dir(args.build_dir):
         android_helper.PrepareTestSuite("angle_trace_tests")
 
-    for trace in fnmatch.filter(traces, args.filter):
+    filters = args.filter.split(',')
+    for trace in [t for t in traces if any(fnmatch.fnmatch(t, f) for f in filters)]:
 
         print(
             "\nStarting run for %s loopcount %i with %s at %s\n" %
@@ -1126,6 +1180,7 @@ def run_traces(args, extra_args):
 
         with run_from_dir(args.build_dir):
             android_helper.PrepareRestrictedTraces([trace])
+        set_test_package(android_helper.CurrentPackage())
 
         # Start with clean data containers for each trace
         rows.clear()
@@ -1154,16 +1209,14 @@ def run_traces(args, extra_args):
 
                 if renderer == "native":
                     # Force the settings to native
-                    run_adb_shell_command(
-                        'settings put global angle_gl_driver_selection_pkgs com.android.angle.test'
-                    )
+                    run_adb_shell_command('settings put global angle_gl_driver_selection_pkgs ' +
+                                          _global.package)
                     run_adb_shell_command(
                         'settings put global angle_gl_driver_selection_values native')
                 elif renderer == "vulkan":
                     # Force the settings to ANGLE
-                    run_adb_shell_command(
-                        'settings put global angle_gl_driver_selection_pkgs com.android.angle.test'
-                    )
+                    run_adb_shell_command('settings put global angle_gl_driver_selection_pkgs ' +
+                                          _global.package)
                     run_adb_shell_command(
                         'settings put global angle_gl_driver_selection_values angle')
                 elif renderer == "default":
@@ -1179,13 +1232,22 @@ def run_traces(args, extra_args):
                     logging.error('Unsupported renderer {}'.format(renderer))
                     exit()
 
-                if args.angle_package == 'system':
+                angle_package = args.angle_package
+                if android_helper.IsTracePerApkMode() and angle_package == DEFAULT_ANGLE_PACKAGE:
+                    # The default means "the test APK": the trace's own APK if it bundles ANGLE,
+                    # otherwise the ANGLE already on the device
+                    if android_helper.TracePackageBundlesAngle():
+                        angle_package = _global.package
+                    else:
+                        angle_package = 'system'
+
+                if angle_package == 'system':
                     # Clear the debug package so ANGLE will be loaded from /system/lib64
                     run_adb_shell_command('settings delete global angle_debug_package')
                 else:
                     # Otherwise, load ANGLE from the specified APK
                     run_adb_shell_command('settings put global angle_debug_package ' +
-                                          args.angle_package)
+                                          angle_package)
 
                 # Remove any previous perf results
                 cleanup()
@@ -1199,7 +1261,6 @@ def run_traces(args, extra_args):
                     done_event = threading.Event()
 
                 if args.cpu_inst:
-                    assert args.fixedtime, '--cpu_inst requires --fixedtime'
                     cpu_inst_results = {
                         "Total": 0,
                         "gles_lib": 0,
@@ -1209,7 +1270,7 @@ def run_traces(args, extra_args):
                     }  # output arg
                     cpu_inst_thread = threading.Thread(
                         target=collect_cpu_inst,
-                        args=(done_event, float(args.fixedtime), args.cpu_inst, cpu_inst_results))
+                        args=(done_event, args.cpu_inst, cpu_inst_results))
                     cpu_inst_thread.daemon = True
                     cpu_inst_thread.start()
 
@@ -1245,7 +1306,7 @@ def run_traces(args, extra_args):
                 gles_cpuinst = 0
                 libc_cpuinst = 0
                 if args.cpu_inst:
-                    cpu_inst_thread.join(timeout=10)
+                    cpu_inst_thread.join(timeout=120)
                     if cpu_inst_thread.is_alive():
                         logging.warning('collect_cpu_inst thread did not terminate')
                     else:
@@ -1282,6 +1343,18 @@ def run_traces(args, extra_args):
                         infra_power = power_results['infra']
 
                 wall_time = get_test_time()
+
+                if args.compare_frame_times:
+                    frame_times_path = pull_frame_times(args, test, renderer, i)
+                    if frame_times_path:
+                        logging.info('Saved per-frame times to %s', frame_times_path)
+                        if args.cold_run:
+                            # --cold-run added a warm trial, so "Mean result time" would average
+                            # the cold and warm passes.  Report the cold pass alone.
+                            cold_wall_time = frame_times_summary.cold_pass_mean_ms(
+                                frame_times_path)
+                            if cold_wall_time is not None:
+                                wall_time = '%.4f' % cold_wall_time
 
                 gpu_time = get_gpu_time() if args.gpu_time else '0'
 
@@ -1456,6 +1529,10 @@ def run_traces(args, extra_args):
 
     if output_file:
         output_file.close()
+
+
+def get_frame_summary_name(args):
+    return 'frame_summary.%s.csv' % args.output_tag if args.output_tag else ''
 
 
 def generate_summary(raw_data_filename, summary_filename):
@@ -1959,7 +2036,16 @@ def generate_summary(raw_data_filename, summary_filename):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('-f', '--filter', help='Trace filter. Defaults to all.', default='*')
+    parser.add_argument(
+        '-f',
+        '--filter',
+        help='Trace filter, or comma-separated list of filters. Defaults to all.',
+        default='*')
+    parser.add_argument(
+        '--tag',
+        help='Only run traces with this tag in restricted_traces.json, e.g. "representative". '
+        'Can be combined with --filter.',
+        default='')
     parser.add_argument('-l', '--log', help='Logging level.', default=DEFAULT_LOG_LEVEL)
     parser.add_argument(
         '--renderer',
@@ -2029,6 +2115,15 @@ def main():
         'already on the device',
         default=DEFAULT_ANGLE_PACKAGE)
     parser.add_argument(
+        '--trace-per-apk',
+        help='Run the traces from the trace APKs of a build with ' + 'angle_trace_per_apk = true.',
+        action='store_true')
+    parser.add_argument(
+        '--keep-trace-apks',
+        help='With --trace-per-apk: keep each trace APK installed after its tests, instead of ' +
+        'uninstalling it before the next trace and at the end of the run.',
+        action='store_true')
+    parser.add_argument(
         '--build-dir',
         help='Where to find the APK on the host, i.e. out/Android. If unset, it is assumed you ' +
         'are running from the build dir already, or are using the wrapper script ' +
@@ -2073,17 +2168,39 @@ def main():
         action='store_true',
         default=False)
     parser.add_argument(
+        '--compare-frame-times',
+        help='Record per-frame times for each run into frame_times.<output-tag>/ and compare each '
+        'frame\'s first (cold) pass against its later (warm) passes, for native vs. ANGLE (see '
+        'frame_times_summary.py). Writes frame_summary.<output-tag>.csv and '
+        'frame_summary.<output-tag>.frames.csv. With --cold-run, a second pass through the trace '
+        'is added in the same process and wall_time reports the first pass only. Other modes '
+        'already repeat the trace, though note the warmup pass of --fixedtime finishes every '
+        'frame.',
+        action='store_true',
+        default=False)
+    parser.add_argument(
         '--summarize-only',
         nargs=2,
         metavar=('raw_data', 'summary'),
         help='Generates summary from raw_data CSV. Takes exactly two arguments - raw_data filename followed by summary filename.'
     )
+    parser.add_argument(
+        '--summarize-frame-times-only',
+        nargs=2,
+        metavar=('frame_times_dir', 'summary'),
+        help='Generates the --compare-frame-times summary from an existing frame_times directory. '
+        'Takes exactly two arguments - the directory followed by summary filename. Equivalent to '
+        'running frame_times_summary.py directly.')
 
     args, extra_args = parser.parse_known_args()
 
     angle_test_util.SetupLogging(args.log.upper())
 
-    if args.summarize_only:
+    if args.summarize_frame_times_only:
+        frame_times_dir, summary = args.summarize_frame_times_only
+        frame_times_summary.summarize_frame_times(frame_times_dir, summary)
+
+    elif args.summarize_only:
 
         # Ensure the user knows we're just generating a summary
         other_flags = [a for a in sys.argv[1:] if a.startswith('-') and a != '--summarize-only']
@@ -2100,7 +2217,9 @@ def main():
     else:
 
         with run_from_dir(args.build_dir):
-            android_helper.Initialize("angle_trace_tests")  # includes adb root
+            # Includes adb root
+            android_helper.Initialize("angle_trace_tests", args.trace_per_apk)
+            android_helper.SetKeepTraceApks(args.keep_trace_apks)
 
         # Determine some starting parameters
         init()
@@ -2111,6 +2230,9 @@ def main():
             run_traces(args, extra_args)
             if args.output_tag:
                 generate_summary(get_raw_data_name(args), get_summary_name(args))
+            if args.compare_frame_times:
+                frame_times_summary.summarize_frame_times(
+                    get_local_frame_times_dir(args), get_frame_summary_name(args))
         finally:
             if args.custom_throttling_temp:
                 set_vendor_thermal_control(disabled=0)
@@ -2118,6 +2240,7 @@ def main():
             run_adb_shell_command('settings delete global angle_debug_package')
             run_adb_shell_command('settings delete global angle_gl_driver_selection_pkgs')
             run_adb_shell_command('settings delete global angle_gl_driver_selection_values')
+            android_helper.UninstallCurrentTraceApk()
 
     return 0
 

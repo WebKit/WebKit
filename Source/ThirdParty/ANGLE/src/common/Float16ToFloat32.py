@@ -57,21 +57,23 @@ print("""//
 
 #include "common/mathutil.h"
 
+#include <array>
+
 namespace gl
 {
 """)
 
-print("const static unsigned g_mantissa[2048] = {")
+print("static constexpr std::array<unsigned, 2048> g_mantissa = {")
 for i in range(0, 2048):
     print("    %#010x," % convertMantissa(i))
 print("};\n")
 
-print("const static unsigned g_exponent[64] = {")
+print("static constexpr std::array<unsigned, 64> g_exponent = {")
 for i in range(0, 64):
     print("    %#010x," % convertExponent(i))
 print("};\n")
 
-print("const static unsigned g_offset[64] = {")
+print("static constexpr std::array<unsigned, 64> g_offset = {")
 for i in range(0, 64):
     print("    %#010x," % convertOffset(i))
 print("};\n")

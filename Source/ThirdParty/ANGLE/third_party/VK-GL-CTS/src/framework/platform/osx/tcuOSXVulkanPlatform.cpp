@@ -28,9 +28,9 @@
 #include "gluPlatform.hpp"
 #include "tcuFunctionLibrary.hpp"
 #include "deUniquePtr.hpp"
-#include "deMemory.h"
 
 #include <sys/utsname.h>
+#include <cstring>
 
 using de::MovePtr;
 using de::UniquePtr;
@@ -166,7 +166,7 @@ vk::Library *VulkanPlatform::createLibrary(const char *libraryPath) const
 void VulkanPlatform::describePlatform(std::ostream &dst) const
 {
     utsname sysInfo;
-    deMemset(&sysInfo, 0, sizeof(sysInfo));
+    std::memset(&sysInfo, 0, sizeof(sysInfo));
 
     if (uname(&sysInfo) != 0)
         throw std::runtime_error("uname() failed");

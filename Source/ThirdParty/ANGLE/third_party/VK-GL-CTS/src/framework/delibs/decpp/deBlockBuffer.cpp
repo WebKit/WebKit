@@ -25,9 +25,9 @@
 #include "deRandom.hpp"
 #include "deThread.hpp"
 #include "deInt32.h"
-#include "deMemory.h"
 
 #include <vector>
+#include <cstring>
 
 namespace de
 {
@@ -242,7 +242,7 @@ public:
         uint8_t tmp[1024];
         Random rnd(m_seed);
 
-        deMemset(tmp, 0, DE_LENGTH_OF_ARRAY(tmp));
+        std::memset(tmp, 0, DE_LENGTH_OF_ARRAY(tmp));
 
         for (;;)
         {

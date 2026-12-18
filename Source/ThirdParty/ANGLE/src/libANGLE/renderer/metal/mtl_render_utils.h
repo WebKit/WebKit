@@ -16,6 +16,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "common/SimpleMutex.h"
 #include "libANGLE/angletypes.h"
 #include "libANGLE/renderer/metal/RenderTargetMtl.h"
 #include "libANGLE/renderer/metal/mtl_command_buffer.h"
@@ -495,14 +496,30 @@ class VisibilityResultUtils final : angle::NonCopyable
                                           const BufferRef &finalResultBuf);
 
   private:
+    class ShaderCache final : angle::NonCopyable
+    {
+      public:
+        ShaderCache()  = default;
+        ~ShaderCache() = default;
+
+        angle::Result getShader(ContextMtl *contextMtl,
+                                bool keepOldValue,
+                                angle::ObjCPtr<id<MTLFunction>> *outShader);
+
+      private:
+        // Visibility combination compute shaders:
+        // - 0: This compute shader only combines the new values and discard old value.
+        // - 1: This compute shader keep the old value and combines with new values.
+        angle::SimpleMutex mMutex;
+        std::array<angle::ObjCPtr<id<MTLFunction>>, 2> mVisibilityResultCombineComputeShaders;
+    };
+
     angle::Result getVisibilityResultCombinePipeline(
         ContextMtl *contextMtl,
         bool keepOldValue,
         angle::ObjCPtr<id<MTLComputePipelineState>> *outComputePipeline);
-    // Visibility combination compute shaders:
-    // - 0: This compute shader only combines the new values and discard old value.
-    // - 1: This compute shader keep the old value and combines with new values.
-    std::array<angle::ObjCPtr<id<MTLFunction>>, 2> mVisibilityResultCombineComputeShaders;
+
+    ShaderCache mShaderCache;
 };
 
 // Util class for handling mipmap generation

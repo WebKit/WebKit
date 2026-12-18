@@ -43,6 +43,7 @@ class IndexBuffer11 : public IndexBuffer
 
     DXGI_FORMAT getIndexFormat() const;
     const d3d11::Buffer &getBuffer() const;
+    bool isDynamic() const { return mDynamicUsage; }
 
   private:
     Renderer11 *const mRenderer;

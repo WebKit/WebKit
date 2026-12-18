@@ -410,7 +410,8 @@ void CollectVariablesTraverser::recordBuiltInFragmentOutputUsed(const TVariable 
     {
         ShaderVariable info;
         setBuiltInInfoFromSymbol(variable, &info);
-        info.active = true;
+        info.active    = true;
+        info.staticUse = mSymbolTable->isStaticallyUsed(variable);
         mOutputVariables->push_back(info);
         (*addedFlag) = true;
     }

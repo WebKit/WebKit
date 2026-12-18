@@ -25,6 +25,11 @@
 // with user names (such as |uni|).  The extracted samplers are declared in DFS order when visiting
 // the uniforms; this order must be kept so that they can be mapped back to reflection info
 // collected in |ShaderVariable|s.
+//
+// With ExtractedSamplerNaming::Path, the extracted samplers are instead named after a hash of the
+// path to the sampler (see GetExtractedSamplerNameFromPath()), such as
+// |extractedSampler_<16 hex digits>| for |uni.samp| above.  This is used for the GL backend, where
+// uniforms of the shader stages of a program are matched by name.
 
 #ifndef COMPILER_TRANSLATOR_TREEOPS_REWRITESTRUCTSAMPLERS_H_
 #define COMPILER_TRANSLATOR_TREEOPS_REWRITESTRUCTSAMPLERS_H_
@@ -37,7 +42,16 @@ class TCompiler;
 class TIntermBlock;
 class TSymbolTable;
 
-bool RewriteStructSamplers(TCompiler *compiler, TIntermBlock *root, TSymbolTable *symbolTable);
+enum class ExtractedSamplerNaming
+{
+    Index,
+    Path,
+};
+
+bool RewriteStructSamplers(TCompiler *compiler,
+                           TIntermBlock *root,
+                           TSymbolTable *symbolTable,
+                           ExtractedSamplerNaming naming);
 }  // namespace sh
 
 #endif  // COMPILER_TRANSLATOR_TREEOPS_REWRITESTRUCTSAMPLERS_H_

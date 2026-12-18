@@ -22,6 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "deThread.h"
+#include <string.h>
 
 #if (DE_OS == DE_OS_UNIX || DE_OS == DE_OS_OSX || DE_OS == DE_OS_ANDROID || DE_OS == DE_OS_SYMBIAN || \
      DE_OS == DE_OS_IOS || DE_OS == DE_OS_QNX || DE_OS == DE_OS_FUCHSIA)
@@ -170,7 +171,7 @@ uint32_t deGetNumAvailableLogicalCores(void)
     const unsigned int maskSize = sizeof(mask);
     long ret;
 
-    deMemset(&mask, 0, sizeof(mask));
+    memset(&mask, 0, sizeof(mask));
 
     ret = syscall(__NR_sched_getaffinity, 0, maskSize, &mask);
 

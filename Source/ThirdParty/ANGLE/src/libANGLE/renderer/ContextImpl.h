@@ -45,7 +45,12 @@ class ContextImpl : public GLImplFactory
 
     // Flush and finish.
     virtual angle::Result flush(const gl::Context *context)  = 0;
+    // finish() might release the Shared Context Lock when "waiting for GPU execution to finish".
     virtual angle::Result finish(const gl::Context *context) = 0;
+    // finishImmutable() must hold the Shared Context Lock during the entire function execution.
+    // If finish() implements optimization such that it does not hold share lock during entire time,
+    // this function must be overridden.
+    virtual angle::Result finishImmutable(const gl::Context *context) { return finish(context); }
 
     // Drawing methods.
     virtual angle::Result drawArrays(const gl::Context *context,

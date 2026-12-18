@@ -155,6 +155,7 @@ void FoldConstantSwitchTraverser::onSwitchPostVisit(TIntermSwitch *node)
         }
         mMultiReplacements.emplace_back(getParentNode()->getAsBlock(), node,
                                         std::move(replacement));
+        mControlFlowStack.pop_back();
         return;
     }
 

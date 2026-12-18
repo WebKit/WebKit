@@ -8,6 +8,8 @@
 
 #include "libANGLE/Thread.h"
 
+#include <atomic>
+
 #include "libANGLE/Context.h"
 #include "libANGLE/Debug.h"
 #include "libANGLE/Display.h"
@@ -24,7 +26,7 @@ namespace egl
 {
 namespace
 {
-Debug *sDebug = nullptr;
+std::atomic<Debug *> sDebug{nullptr};
 }  // namespace
 
 Thread::Thread()
@@ -57,9 +59,8 @@ void Thread::setError(EGLint error,
     mError = error;
     if (error != EGL_SUCCESS && message)
     {
-        EnsureDebugAllocated();
-        sDebug->insertMessage(error, command, ErrorCodeToMessageType(error), getLabel(),
-                              object ? object->getLabel() : nullptr, message);
+        GetDebug()->insertMessage(error, command, ErrorCodeToMessageType(error), getLabel(),
+                                  object ? object->getLabel() : nullptr, message);
     }
 }
 
@@ -68,10 +69,9 @@ void Thread::setError(const Error &error, const char *command, const LabeledObje
     mError = error.getCode();
     if (error.isError() && !error.getMessage().empty())
     {
-        EnsureDebugAllocated();
-        sDebug->insertMessage(error.getCode(), command, ErrorCodeToMessageType(error.getCode()),
-                              getLabel(), object ? object->getLabel() : nullptr,
-                              error.getMessage());
+        GetDebug()->insertMessage(error.getCode(), command, ErrorCodeToMessageType(error.getCode()),
+                                  getLabel(), object ? object->getLabel() : nullptr,
+                                  error.getMessage());
     }
 }
 
@@ -133,21 +133,26 @@ Display *Thread::getDisplay() const
 
 void EnsureDebugAllocated()
 {
-    // All EGL calls use a global lock, this is thread safe
-    if (sDebug == nullptr)
+    if (sDebug.load(std::memory_order_acquire) == nullptr)
     {
-        sDebug = new Debug();
+        Debug *newDebug = new Debug();
+        Debug *expected = nullptr;
+        if (!sDebug.compare_exchange_strong(expected, newDebug, std::memory_order_acq_rel,
+                                            std::memory_order_acquire))
+        {
+            delete newDebug;
+        }
     }
 }
 
 void DeallocateDebug()
 {
-    SafeDelete(sDebug);
+    delete sDebug.exchange(nullptr, std::memory_order_acq_rel);
 }
 
 Debug *GetDebug()
 {
     EnsureDebugAllocated();
-    return sDebug;
+    return sDebug.load(std::memory_order_acquire);
 }
 }  // namespace egl

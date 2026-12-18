@@ -12,6 +12,7 @@
 
 #include <cassert>
 #include <cstdint>
+#include <limits>
 #include <random>
 #include <type_traits>
 #include "mtl_command_buffer.h"
@@ -319,7 +320,7 @@ inline void DrawIndexedCmd(id<MTLRenderCommandEncoder> encoder, IntermediateComm
     uint32_t indexCount            = stream->fetch<uint32_t>();
     MTLIndexType indexType         = stream->fetch<MTLIndexType>();
     id<MTLBuffer> indexBuffer      = stream->fetch<id<MTLBuffer>>();
-    size_t bufferOffset            = stream->fetch<size_t>();
+    uint32_t bufferOffset          = stream->fetch<uint32_t>();
     [encoder drawIndexedPrimitives:primitiveType
                         indexCount:indexCount
                          indexType:indexType
@@ -335,7 +336,7 @@ inline void DrawIndexedInstancedCmd(id<MTLRenderCommandEncoder> encoder,
     uint32_t indexCount            = stream->fetch<uint32_t>();
     MTLIndexType indexType         = stream->fetch<MTLIndexType>();
     id<MTLBuffer> indexBuffer      = stream->fetch<id<MTLBuffer>>();
-    size_t bufferOffset            = stream->fetch<size_t>();
+    uint32_t bufferOffset          = stream->fetch<uint32_t>();
     uint32_t instances             = stream->fetch<uint32_t>();
     [encoder drawIndexedPrimitives:primitiveType
                         indexCount:indexCount
@@ -353,7 +354,7 @@ inline void DrawIndexedInstancedBaseVertexBaseInstanceCmd(id<MTLRenderCommandEnc
     uint32_t indexCount            = stream->fetch<uint32_t>();
     MTLIndexType indexType         = stream->fetch<MTLIndexType>();
     id<MTLBuffer> indexBuffer      = stream->fetch<id<MTLBuffer>>();
-    size_t bufferOffset            = stream->fetch<size_t>();
+    uint32_t bufferOffset          = stream->fetch<uint32_t>();
     uint32_t instances             = stream->fetch<uint32_t>();
     int32_t baseVertex             = stream->fetch<int32_t>();
     uint32_t baseInstance          = stream->fetch<uint32_t>();
@@ -481,27 +482,11 @@ void AtomicSerial::storeMaxValue(uint64_t value)
     }
 }
 
-// AtomicCommandBufferError implementation
-void AtomicCommandBufferError::store(MTLCommandBufferError value)
-{
-    // Do not overwrite an existing non-OOM GPU fault error (e.g. Timeout, PageFault,
-    // DeviceRemoved) with a subsequent error (such as NotPermitted from rejected follow-up
-    // submissions or OutOfMemory) so the root-cause fault is preserved until popped.
-    MTLCommandBufferError prevError = mValue.load(std::memory_order_relaxed);
-    while (
-        (prevError == MTLCommandBufferErrorNone || prevError == MTLCommandBufferErrorOutOfMemory) &&
-        !mValue.compare_exchange_weak(prevError, value, std::memory_order_release,
-                                      std::memory_order_consume))
-    {
-    }
-}
-
 // CommandQueue implementation
 void CommandQueue::loseDevice()
 {
     // See onCommandBufferCompleted(). A hang fails the command buffer with
     // MTLCommandBufferErrorTimeout, which loses the device.
-    mCmdBufferError.store(MTLCommandBufferErrorTimeout);
     mIsDeviceLost = true;
 }
 
@@ -519,8 +504,8 @@ void CommandQueue::set(id<MTLCommandQueue> metalQueue)
 
     // The errors of the previous queue do not carry over. A display whose device is lost works
     // again once it is initialized again.
-    mCmdBufferError.pop();
-    mIsDeviceLost = false;
+    mOutOfMemoryError = false;
+    mIsDeviceLost     = false;
 }
 
 void CommandQueue::finishAllCommands()
@@ -717,18 +702,21 @@ void CommandQueue::onCommandBufferCompleted(id<MTLCommandBuffer> buf,
     {
         ERR() << "Completed MTLCommandBuffer failed, and error is "
               << error.localizedDescription.UTF8String;
-        mCmdBufferError.store(static_cast<MTLCommandBufferError>(error.code));
     }
-    MTLCommandBufferStatus status = buf.status;
-    if (status != MTLCommandBufferStatusCompleted)
+    if (buf.status != MTLCommandBufferStatusCompleted)
     {
-        // MTLCommandBufferErrorNotPermitted is non-fatal, all other errors
-        // result in device lost.
-        // TODO(djg): Should this also check error.domain for MTLCommandBufferErrorDomain?
-        mIsDeviceLost = !error || error.code != MTLCommandBufferErrorNotPermitted;
-        if (mIsDeviceLost)
+        if ([error.domain isEqualToString:MTLCommandBufferErrorDomain] &&
+            error.code == MTLCommandBufferErrorOutOfMemory)
         {
-            return;
+            // Reported as GL_OUT_OF_MEMORY. The front end decides whether that loses the context.
+            mOutOfMemoryError = true;
+        }
+        else
+        {
+            // Metal does not execute a command buffer that fails, and the work encoded in it cannot
+            // be submitted again, so the contents of the resources it uses are undefined. Every
+            // other failure, including MTLCommandBufferErrorNotPermitted, loses the device.
+            mIsDeviceLost = true;
         }
     }
 
@@ -2225,6 +2213,8 @@ RenderCommandEncoder &RenderCommandEncoder::drawIndexed(MTLPrimitiveType primiti
         return *this;
     }
 
+    ASSERT(bufferOffset <= std::numeric_limits<uint32_t>::max());
+
     mHasDrawCalls = true;
     cmdBuffer().setReadDependency(indexBuffer, /*isRenderCommand=*/true);
 
@@ -2233,7 +2223,7 @@ RenderCommandEncoder &RenderCommandEncoder::drawIndexed(MTLPrimitiveType primiti
         .push(indexCount)
         .push(indexType)
         .push([indexBuffer->get() ANGLE_MTL_RETAIN])
-        .push(bufferOffset);
+        .push(static_cast<uint32_t>(bufferOffset));
 
     return *this;
 }
@@ -2253,6 +2243,8 @@ RenderCommandEncoder &RenderCommandEncoder::drawIndexedInstanced(MTLPrimitiveTyp
         return *this;
     }
 
+    ASSERT(bufferOffset <= std::numeric_limits<uint32_t>::max());
+
     mHasDrawCalls = true;
     cmdBuffer().setReadDependency(indexBuffer, /*isRenderCommand=*/true);
 
@@ -2261,7 +2253,7 @@ RenderCommandEncoder &RenderCommandEncoder::drawIndexedInstanced(MTLPrimitiveTyp
         .push(indexCount)
         .push(indexType)
         .push([indexBuffer->get() ANGLE_MTL_RETAIN])
-        .push(bufferOffset)
+        .push(static_cast<uint32_t>(bufferOffset))
         .push(instances);
 
     return *this;
@@ -2285,6 +2277,8 @@ RenderCommandEncoder &RenderCommandEncoder::drawIndexedInstancedBaseVertexBaseIn
         return *this;
     }
 
+    ASSERT(bufferOffset <= std::numeric_limits<uint32_t>::max());
+
     mHasDrawCalls = true;
     cmdBuffer().setReadDependency(indexBuffer, /*isRenderCommand=*/true);
 
@@ -2293,7 +2287,7 @@ RenderCommandEncoder &RenderCommandEncoder::drawIndexedInstancedBaseVertexBaseIn
         .push(indexCount)
         .push(indexType)
         .push([indexBuffer->get() ANGLE_MTL_RETAIN])
-        .push(bufferOffset)
+        .push(static_cast<uint32_t>(bufferOffset))
         .push(instances)
         .push(baseVertex)
         .push(baseInstance);

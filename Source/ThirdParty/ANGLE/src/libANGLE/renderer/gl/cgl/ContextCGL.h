@@ -10,6 +10,7 @@
 #ifndef LIBANGLE_RENDERER_GL_CGL_CONTEXTCGL_H_
 #define LIBANGLE_RENDERER_GL_CGL_CONTEXTCGL_H_
 
+#include "common/SimpleMutex.h"
 #include "libANGLE/renderer/gl/ContextGL.h"
 #include "libANGLE/renderer/gl/RendererGL.h"
 
@@ -32,7 +33,10 @@ class ContextCGL : public ContextGL
     egl::Error reacquireHighPowerGPU(gl::Context *context) override;
 
   private:
-    bool mUsesDiscreteGpu;
+    const bool mUsesDiscreteGpu;
+    // Guards mReleasedDiscreteGpu and serializes discrete GPU refcount transitions for this
+    // context, including when ANGLE_ENABLE_CONTEXT_MUTEX is disabled.
+    angle::SimpleMutex mDiscreteGPUMutex;
     bool mReleasedDiscreteGpu;
 };
 

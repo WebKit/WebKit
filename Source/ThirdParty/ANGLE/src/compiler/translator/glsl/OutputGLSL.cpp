@@ -111,7 +111,7 @@ ImmutableString TOutputGLSL::translateTextureFunction(const ImmutableString &nam
         {"shadow2DProjEXT", "textureProj"},
     }};
 
-    for (const auto &rename : kLegacyToCoreRename)
+    for (const std::array<const char *, 2> &rename : kLegacyToCoreRename)
     {
         if (name == rename[0])
         {

@@ -6,17 +6,17 @@
 // IntermNode_util.cpp: High-level utilities for creating AST nodes and node hierarchies. Mostly
 // meant to be used in AST transforms.
 
-#include "common/unsafe_buffers.h"
-#include "compiler/translator/util.h"
-
 #include "compiler/translator/tree_util/IntermNode_util.h"
 
+#include "common/span.h"
+#include "common/unsafe_buffers.h"
 #include "compiler/translator/FunctionLookup.h"
 #include "compiler/translator/Name.h"
 #include "compiler/translator/Symbol.h"
 #include "compiler/translator/SymbolTable.h"
 #include "compiler/translator/SymbolUniqueId.h"
 #include "compiler/translator/Types.h"
+#include "compiler/translator/util.h"
 
 namespace sh
 {
@@ -138,32 +138,32 @@ TIntermConstantUnion *CreateFloatNode(float value, TPrecision precision)
     return new TIntermConstantUnion(u, type);
 }
 
-TIntermConstantUnion *CreateVecNode(const float values[],
-                                    unsigned int vecSize,
-                                    TPrecision precision)
+TIntermConstantUnion *CreateVecNode(angle::Span<const float> values, TPrecision precision)
 {
-    TConstantUnion *u = new TConstantUnion[vecSize];
-    for (unsigned int channel = 0; channel < vecSize; ++channel)
+    // SAFETY: the array is allocated with `values.size()` elements.
+    const angle::Span<TConstantUnion> u =
+        ANGLE_UNSAFE_BUFFERS(angle::Span(new TConstantUnion[values.size()], values.size()));
+    for (size_t channel = 0; channel < values.size(); ++channel)
     {
-        ANGLE_UNSAFE_TODO(u[channel].setFConst(values[channel]));
+        u[channel].setFConst(values[channel]);
     }
 
-    TType type(EbtFloat, precision, EvqConst, static_cast<uint8_t>(vecSize));
-    return new TIntermConstantUnion(u, type);
+    TType type(EbtFloat, precision, EvqConst, static_cast<uint8_t>(values.size()));
+    return new TIntermConstantUnion(u.data(), type);
 }
 
-TIntermConstantUnion *CreateUVecNode(const unsigned int values[],
-                                     unsigned int vecSize,
-                                     TPrecision precision)
+TIntermConstantUnion *CreateUVecNode(angle::Span<const unsigned int> values, TPrecision precision)
 {
-    TConstantUnion *u = new TConstantUnion[vecSize];
-    for (unsigned int channel = 0; channel < vecSize; ++channel)
+    // SAFETY: the array is allocated with `values.size()` elements.
+    const angle::Span<TConstantUnion> u =
+        ANGLE_UNSAFE_BUFFERS(angle::Span(new TConstantUnion[values.size()], values.size()));
+    for (size_t channel = 0; channel < values.size(); ++channel)
     {
-        ANGLE_UNSAFE_TODO(u[channel].setUConst(values[channel]));
+        u[channel].setUConst(values[channel]);
     }
 
-    TType type(EbtUInt, precision, EvqConst, static_cast<uint8_t>(vecSize));
-    return new TIntermConstantUnion(u, type);
+    TType type(EbtUInt, precision, EvqConst, static_cast<uint8_t>(values.size()));
+    return new TIntermConstantUnion(u.data(), type);
 }
 
 TIntermConstantUnion *CreateIndexNode(int index)

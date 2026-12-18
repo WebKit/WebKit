@@ -11,13 +11,43 @@ use crate::*;
 
 pub fn run(ir: &mut IR, driver_uniforms: &DriverUniforms) {
     match ir.meta.get_shader_type() {
-        ShaderType::Vertex => transform_vertex_position(ir, driver_uniforms),
+        ShaderType::Vertex => {
+            init_depth_range(ir, driver_uniforms);
+            transform_vertex_position(ir, driver_uniforms);
+        }
         ShaderType::Fragment => {
+            init_depth_range(ir, driver_uniforms);
             flip_frag_coord(ir, driver_uniforms);
             flip_dfdy(ir, driver_uniforms);
         }
         _ => {}
     }
+}
+
+fn init_depth_range(ir: &mut IR, driver_uniforms: &DriverUniforms) {
+    let Some(depth_range_var_id) = ir.meta.get_built_in_variable(BuiltIn::DepthRange) else {
+        return;
+    };
+    // Replace the built-in with a private global.
+    let depth_range = ir.meta.get_variable_mut(depth_range_var_id);
+    depth_range.name = Name::new_temp(b"DepthRange");
+    depth_range.built_in = None;
+
+    let depth_range_var = TypedId::from_variable_id(&ir.meta, depth_range_var_id);
+    let depth_range_type_id = ir.meta.get_pointee_type(depth_range_var.type_id);
+
+    let mut preamble = Block::new();
+    let mut builder = instruction::Builder::<&mut Block>::new(&mut preamble);
+
+    let near_far = driver_uniforms.depth_range_near_far(&mut ir.meta, &mut builder);
+    let near = builder.vector_component(&mut ir.meta, near_far, 0);
+    let far = builder.vector_component(&mut ir.meta, near_far, 1);
+    let diff = builder.sub(&mut ir.meta, far, near);
+    let depth_range =
+        builder.construct(&mut ir.meta, depth_range_type_id, vec![near, far, diff], None);
+    builder.store(&mut ir.meta, depth_range_var, depth_range);
+
+    ir.prepend_to_main(preamble);
 }
 
 fn transform_vertex_position(ir: &mut IR, driver_uniforms: &DriverUniforms) {
@@ -56,11 +86,39 @@ fn transform_vertex_position(ir: &mut IR, driver_uniforms: &DriverUniforms) {
         builder.branch_merge(None);
     }
 
-    postamble.terminate(OpCode::If(transform_depth));
-    postamble.set_if_true_block(remap_block);
+    let mut after_remap = Block::new();
+    let inverted_depth_range = {
+        let mut builder = instruction::Builder::<&mut Block>::new(&mut after_remap);
+        // WebGPU requires minDepth <= maxDepth, so the backend swaps an inverted depth range;
+        // compensate by mirroring the depth.
+        let near_far = driver_uniforms.depth_range_near_far(&mut ir.meta, &mut builder);
+        let near = builder.vector_component(&mut ir.meta, near_far, 0);
+        let far = builder.vector_component(&mut ir.meta, near_far, 1);
+        builder.greater_than(&mut ir.meta, near, far)
+    };
+
+    let mut invert_block = Block::new();
+    {
+        // z = w - z
+        let mut builder = instruction::Builder::<&mut Block>::new(&mut invert_block);
+        let pos_z_ptr = builder.vector_component(&mut ir.meta, position, 2);
+        let pos_w_ptr = builder.vector_component(&mut ir.meta, position, 3);
+        let pos_z = builder.load(&mut ir.meta, pos_z_ptr);
+        let pos_w = builder.load(&mut ir.meta, pos_w_ptr);
+        let mirrored_z = builder.sub(&mut ir.meta, pos_w, pos_z);
+        builder.store(&mut ir.meta, pos_z_ptr, mirrored_z);
+        builder.branch_merge(None);
+    }
+
+    after_remap.terminate(OpCode::If(inverted_depth_range));
+    after_remap.set_if_true_block(invert_block);
     // `append_to_main` requires the merge chain's last block to be unterminated so it can attach
     // the original `main()` terminator.
-    postamble.set_merge_block(Block::new());
+    after_remap.set_merge_block(Block::new());
+
+    postamble.terminate(OpCode::If(transform_depth));
+    postamble.set_if_true_block(remap_block);
+    postamble.set_merge_block(after_remap);
 
     ir.append_to_main(postamble);
 }
@@ -73,7 +131,7 @@ fn flip_frag_coord(ir: &mut IR, driver_uniforms: &DriverUniforms) {
     // Replace `gl_FragCoord` with a private global so existing reads use the adjusted value,
     // and initialize it from the built-in input at the start of `main()`.
     let built_in_frag_coord =
-        ir.meta.declare_cached_global_for_variable(frag_coord_var_id, "FragCoord", None).1;
+        ir.meta.declare_cached_global_for_variable(frag_coord_var_id, b"FragCoord", None).1;
     let cached_frag_coord = TypedId::from_variable_id(&ir.meta, frag_coord_var_id);
 
     let mut preamble = Block::new();

@@ -309,6 +309,12 @@ bool AreAssertionsEnabled();
         } while (0)
 #endif  // defined(ANGLE_TRACE_ENABLED) || defined(ANGLE_ENABLE_ASSERTS)
 
+// A macro asserting a condition even in release builds.
+//
+// Prefer ASSERT over RELEASE_ASSERT on hot paths (e.g., per-draw and state-sync code): evaluating
+// expressions and emitting LogMessage/FATAL() overhead in release builds compounds across CLs.
+// Reserve RELEASE_ASSERT for cold paths or exceptional cases where a critical safety invariant
+// cannot be enforced structurally at the frontend/allocation boundary.
 #define RELEASE_ASSERT(expression)                                                                \
     (expression ? static_cast<void>(0)                                                            \
                 : (FATAL() << "\t! Release assert failed in " << __FUNCTION__ << " (" << __FILE__ \

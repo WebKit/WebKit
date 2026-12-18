@@ -11,11 +11,14 @@
 #include "common/unsafe_buffers.h"
 
 #include "common/frame_capture_utils.h"
+#include "common/span.h"
 #include "common/string_utils.h"
 
 #include <rapidjson/document.h>
 #include <rapidjson/istreamwrapper.h>
+#include <algorithm>
 #include <fstream>
+#include <string_view>
 
 namespace angle
 {
@@ -160,6 +163,10 @@ bool LoadTraceInfoFromJSON(const std::string &traceName,
                            const std::string &traceJsonPath,
                            TraceInfo *traceInfoOut)
 {
+    Span nameOut(traceInfoOut->name);
+    std::ranges::fill(nameOut, '\0');
+    nameOut.copy_prefix_from(Span(traceName).first(std::min(traceName.size(), nameOut.size() - 1)));
+
     rapidjson::Document doc;
     if (!LoadJSONFromFile(traceJsonPath, &doc))
     {
@@ -173,7 +180,6 @@ bool LoadTraceInfoFromJSON(const std::string &traceName,
 
     const rapidjson::Document::Object &meta = doc["TraceMetadata"].GetObj();
 
-    ANGLE_UNSAFE_TODO(strncpy(traceInfoOut->name, traceName.c_str(), kTraceInfoMaxNameLen));
     traceInfoOut->frameEnd               = meta["FrameEnd"].GetInt();
     traceInfoOut->frameStart             = meta["FrameStart"].GetInt();
     traceInfoOut->isBinaryDataCompressed = meta["IsBinaryDataCompressed"].GetBool();
@@ -367,7 +373,7 @@ uint8_t *TraceLibrary::LoadBinaryData(const char *fileName)
     FILE *fp = fopen(pathBuffer.str().c_str(), "rb");
     if (fp == 0)
     {
-        ANGLE_UNSAFE_TODO(fprintf(stderr, "Error loading binary data file: %s\n", fileName));
+        std::cerr << "Error loading binary data file: " << fileName << "\n";
         exit(1);
     }
     fseek(fp, 0, SEEK_END);
@@ -376,7 +382,7 @@ uint8_t *TraceLibrary::LoadBinaryData(const char *fileName)
 
     if (mTraceInfo.isBinaryDataCompressed)
     {
-        if (!ANGLE_UNSAFE_TODO(strstr(fileName, ".gz")))
+        if (std::string_view(fileName).find(".gz") == std::string_view::npos)
         {
             fprintf(stderr, "Filename does not end in .gz");
             exit(1);
@@ -409,7 +415,7 @@ uint8_t *TraceLibrary::LoadBinaryData(const char *fileName)
     }
     else
     {
-        if (!ANGLE_UNSAFE_TODO(strstr(fileName, ".angledata")))
+        if (std::string_view(fileName).find(".angledata") == std::string_view::npos)
         {
             fprintf(stderr, "Filename does not end in .angledata");
             exit(1);

@@ -170,13 +170,18 @@ pub const TYPED_CONSTANT_ID_YUV_CSC_ITU709: TypedId = TypedId::from_constant_id(
     Precision::NotApplicable,
 );
 
+// IR names are stored as raw bytes rather than `str`/`String` to avoid UTF-8 validation.  In
+// practice they contain ASCII identifiers (see `Name::new`).
+pub type IrStr = [u8];
+pub type IrString = Vec<u8>;
+
 // Prefixes used for symbols.
-pub const USER_VARIABLE_PREFIX: &str = "_u";
-pub const USER_BLOCK_PREFIX: &str = "_b";
-pub const TEMP_VARIABLE_PREFIX: &str = "t";
-pub const TEMP_FUNCTION_PREFIX: &str = "f";
-pub const TEMP_STRUCT_PREFIX: &str = "s";
-pub const TEMP_STRUCT_FIELD_PREFIX: &str = "m";
+pub const USER_VARIABLE_PREFIX: &IrStr = b"_u";
+pub const USER_BLOCK_PREFIX: &IrStr = b"_b";
+pub const TEMP_VARIABLE_PREFIX: &IrStr = b"t";
+pub const TEMP_FUNCTION_PREFIX: &IrStr = b"f";
+pub const TEMP_STRUCT_PREFIX: &IrStr = b"s";
+pub const TEMP_STRUCT_FIELD_PREFIX: &IrStr = b"m";
 
 // An ID that can be referred to by an operand of an instruction.
 #[derive(Copy, Clone, Eq, PartialEq)]
@@ -589,6 +594,12 @@ pub enum BuiltInOpCode {
     // original type is an array or struct.
     //   %result = ConvertFromUniformLayout %value
     ConvertFromUniformLayout,
+    // Fractional and whole/exponent parts of WGSL `modf(x)` and `frexp(x)` (`modf(x).fract`,
+    // `modf(x).whole`, `frexp(x).fract`, `frexp(x).exp`).
+    ModfFract,
+    ModfWhole,
+    FrexpFract,
+    FrexpExp,
     // TODO(http://anglebug.com/349994211): We could add one op for each internal function call
     // (EOpCallInternalRawFunction).  Won't be needed for SPIR-V, but maybe for others.  Ideally,
     // they should all be converted to something that can be represented in the IR instead, but
@@ -651,7 +662,11 @@ impl BuiltInOpCode {
             | BuiltInOpCode::InterpolateAtCenter
             | BuiltInOpCode::LoopForwardProgress
             | BuiltInOpCode::Saturate
-            | BuiltInOpCode::ConvertFromUniformLayout => false,
+            | BuiltInOpCode::ConvertFromUniformLayout
+            | BuiltInOpCode::ModfFract
+            | BuiltInOpCode::ModfWhole
+            | BuiltInOpCode::FrexpFract
+            | BuiltInOpCode::FrexpExp => false,
         }
     }
 }
@@ -815,6 +830,24 @@ pub enum OpCode {
 
     // Call a function, optionally returning a result.
     //   [%result =] Call %function %operands...
+    //
+    // An operand for an `in` parameter may be either a value or a pointer (for l-values and
+    // opaque types); if it is a pointer, its value is read when the call executes.  An operand
+    // for an `out` or `inout` parameter is a pointer to an l-value.  The call copies the value in
+    // when it executes (`inout`) and copies it out when the callee returns; the callee's
+    // parameter is a distinct variable.  If
+    // `IRMeta::get_validator_options().call_out_args_are_unaliased_locals`, every
+    // `out` or `inout` operand is additionally a whole function-local variable that no other
+    // `out` or `inout` operand of the call shares (`util::is_whole_unaliased_local_out_arg`), so
+    // that passing a pointer to it is indistinguishable from copy-in copy-out at call execution
+    // time.
+    //
+    // TODO(http://anglebug.com/454016926): ANGLE IR does not enforce the left-to-right
+    // evaluation order of arguments required by ESSL 1.00 and 3.00 (section 6.1.1) for user
+    // calls, built-ins, or constructors.  `Builder` does not eagerly load l-value `in` arguments
+    // or pre-stage `inout` arguments as each argument is parsed, so a later argument with side
+    // effects (such as `f(x, x++)` or `vec2(x, x++)`) may mutate a variable before an earlier
+    // argument reads it.
     Call(FunctionId, Vec<TypedId>),
 
     // Common arithmetic, logical and bitwise operations as well as most built-ins are bundled
@@ -1129,6 +1162,17 @@ pub struct Block {
     pub case_blocks: Vec<Block>,
 }
 
+impl Drop for Block {
+    // Drops the merge chain iteratively, so that the stack depth does not grow with the length of
+    // the chain.
+    fn drop(&mut self) {
+        let mut next = self.merge_block.take();
+        while let Some(mut block) = next {
+            next = block.merge_block.take();
+        }
+    }
+}
+
 impl Block {
     pub fn new() -> Block {
         Block {
@@ -1385,6 +1429,10 @@ impl Block {
         self.get_merge_chain_last_block().get_terminating_op()
     }
 
+    pub fn merge_chain(&self) -> impl Iterator<Item = &Block> {
+        std::iter::successors(Some(self), |block| block.merge_block.as_deref())
+    }
+
     // Run a closure on the sub blocks, excluding the merge block.
     pub fn for_each_sub_block<State, Visit>(&self, state: &mut State, visit: &Visit)
     where
@@ -1610,59 +1658,75 @@ pub enum NameSource {
 }
 
 // A name associated with a variable, struct, struct field etc.
-#[derive(Copy, Clone, PartialEq, Eq, Hash)]
-#[cfg_attr(debug_assertions, derive(Debug))]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Name {
     // This is a slice into the shader source, a static name, or otherwise an empty string.  Either
     // way (including when it's received as a string from FFI), it lives for the duration of the
     // compilation, and so is considered 'static.
-    // TODO(http://anglebug.com/349994211): use [u8], BStr or std::ffi:CStr instead of str, Rust
-    // should never really access this, and having Unicode in the mix will either cause trouble or
-    // add binary size for no good reason.
-    pub name: &'static str,
+    //
+    // This should always be an ASCII string (see `Name::new`). Rust doesn't really care about the
+    // contents, and keeping it as bytes lets us avoid UTF-8 validation.
+    pub name: &'static IrStr,
     // A suffix used for generated shader interface names, for example extracted samplers.  Having
     // this be separate allows `name` to continue to be a `&'static` string instead of one that's
-    // built.
-    pub suffix: Option<u32>,
+    // built.  Like `name`, this should always be an ASCII string (see `Name::new`).
+    pub suffix: Option<IrString>,
     // Whether the name has any significance other than being debug info.  For example, it may be a
     // name that needs to be output exactly in text because the backend/driver looks for it.
     pub source: NameSource,
 }
 
+#[cfg(debug_assertions)]
+impl std::fmt::Debug for Name {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Name({:?}, \"{}\"", self.source, self.name.escape_ascii())?;
+        if let Some(suffix) = &self.suffix {
+            write!(f, ", suffix \"{}\"", suffix.escape_ascii())?;
+        }
+        write!(f, ")")
+    }
+}
+
 impl Name {
+    /// Create a new `Name` with the given fields.
+    fn new(name: &'static IrStr, suffix: Option<IrString>, source: NameSource) -> Name {
+        debug_assert!(name.is_ascii());
+        debug_assert!(suffix.iter().all(|suffix| suffix.is_ascii()));
+        Name { name, suffix, source }
+    }
     // Create a temp name, it is not important if the name is exactly preserved in the output (for
     // example, it's a temporary helper variable etc).  Duplicate names are allowed, and will be
-    // made distinguishable if generating text.  Temp names are optional, and might as well be "".
-    pub fn new_temp(name: &'static str) -> Name {
-        Name { name, suffix: None, source: NameSource::Temporary }
+    // made distinguishable if generating text.  Temp names are optional, and might as well be b"".
+    pub fn new_temp(name: &'static IrStr) -> Name {
+        Self::new(name, None, NameSource::Temporary)
     }
     // A name that must be preserved in some predictable form in the output.  This is useful for
     // backends that reference this name directly, such as with OpenGL.
-    pub fn new_interface(name: &'static str) -> Name {
-        Name { name, suffix: None, source: NameSource::ShaderInterface }
+    pub fn new_interface(name: &'static IrStr) -> Name {
+        Self::new(name, None, NameSource::ShaderInterface)
     }
     // A name that must be preserved exactly in the output, for example `main`, or ANGLE internal
     // interface variables.  Avoid prefixes that can be added to user symbols, so that there cannot
     // be collisions between them.
-    fn verify_no_user_prefix(name: &'static str) {
+    fn verify_no_user_prefix(name: &'static IrStr) {
         debug_assert!(!name.starts_with(USER_VARIABLE_PREFIX));
         debug_assert!(!name.starts_with(USER_BLOCK_PREFIX));
         debug_assert!(!name.starts_with(TEMP_VARIABLE_PREFIX));
         debug_assert!(!name.starts_with(TEMP_FUNCTION_PREFIX));
         debug_assert!(!name.starts_with(TEMP_STRUCT_PREFIX));
     }
-    pub fn new_exact(name: &'static str) -> Name {
+    pub fn new_exact(name: &'static IrStr) -> Name {
         Self::verify_no_user_prefix(name);
-        Name { name, suffix: None, source: NameSource::Internal }
+        Self::new(name, None, NameSource::Internal)
     }
-    pub fn new_exact_struct_field(name: &'static str) -> Name {
+    pub fn new_exact_struct_field(name: &'static IrStr) -> Name {
         // Same as new_exact(), but without a prefix check.  A struct field can have any name (for
         // example the `far` field of `gl_DepthRangeParameters`)
-        Name { name, suffix: None, source: NameSource::Internal }
+        Self::new(name, None, NameSource::Internal)
     }
-    pub fn new_exact_with_suffix(name: &'static str, suffix: u32) -> Name {
+    pub fn new_exact_with_suffix(name: &'static IrStr, suffix: IrString) -> Name {
         Self::verify_no_user_prefix(name);
-        Name { name, suffix: Some(suffix), source: NameSource::Internal }
+        Self::new(name, Some(suffix), NameSource::Internal)
     }
 }
 
@@ -1744,6 +1808,17 @@ impl Variable {
     pub fn is_interface_variable(&self) -> bool {
         self.scope == VariableScope::Global
             && (self.is_built_in() || !self.decorations.decorations.is_empty())
+    }
+
+    // Returns whether the variable is local to a function (`Local`, `ForLoopVariable`, or
+    // `FunctionParam`).  Built-in variables are always global, so they are never function-local.
+    pub fn is_function_local(&self) -> bool {
+        match self.scope {
+            VariableScope::Global => false,
+            VariableScope::Local
+            | VariableScope::ForLoopVariable
+            | VariableScope::FunctionParam => true,
+        }
     }
 }
 
@@ -1842,7 +1917,7 @@ pub struct Function {
 
 impl Function {
     pub fn new(
-        name: &'static str,
+        name: &'static IrStr,
         params: Vec<FunctionParam>,
         return_type_id: TypeId,
         return_precision: Precision,
@@ -1851,7 +1926,7 @@ impl Function {
     ) -> Function {
         Function {
             // Keep the exact name for main() only
-            name: if name == "main" { Name::new_exact(name) } else { Name::new_temp(name) },
+            name: if name == b"main" { Name::new_exact(name) } else { Name::new_temp(name) },
             params,
             return_type_id,
             return_precision,
@@ -2409,6 +2484,23 @@ impl Type {
     pub fn is_struct_containing_samplers(&self, ir_meta: &IRMeta) -> bool {
         self.is_struct() && self.is_struct_containing_samplers_helper(ir_meta)
     }
+    pub fn is_struct_containing_only_samplers(&self, ir_meta: &IRMeta) -> bool {
+        if let Type::Struct(_, fields, StructSpecialization::Struct) = self {
+            // The parser puts samplers and struct-with-only-samplers at the end of the struct, so
+            // if the first element is either of those, then the whole struct has only samplers.
+            fields
+                .first()
+                .map(|field| {
+                    let type_id = ir_meta.get_base_element_type(field.type_id);
+                    let type_info = ir_meta.get_type(type_id);
+                    type_info.is_sampled_image()
+                        || type_info.is_struct_containing_only_samplers(ir_meta)
+                })
+                .unwrap_or(true)
+        } else {
+            false
+        }
+    }
 
     pub fn is_matrix_packing_applicable(&self, ir_meta: &IRMeta) -> bool {
         // Matrix can be nested within structs or arrays.
@@ -2600,6 +2692,20 @@ impl FieldsUsedWithTexelFetch {
     }
 }
 
+// Options controlling which post-transform invariants the validator enforces.  Lives here rather
+// than in `validator.rs` because `validator.rs` is not always built.
+pub struct ValidatorOptions {
+    // Whether every `out`/`inout` operand of `OpCode::Call` must satisfy
+    // `util::is_whole_unaliased_local_out_arg`.  Set by `transform::stage_call_out_arguments`.
+    pub call_out_args_are_unaliased_locals: bool,
+}
+
+impl ValidatorOptions {
+    fn new() -> ValidatorOptions {
+        ValidatorOptions { call_out_args_are_unaliased_locals: false }
+    }
+}
+
 // The entire IR.  At a high level, the IR is:
 //
 // - A set of types
@@ -2672,6 +2778,9 @@ pub struct IRMeta {
     gs_invocations: u32,
     gs_max_vertices: u32,
 
+    // Affecting compute shaders:
+    compute_local_size: [u32; 3],
+
     // Affecting pre-fragment shaders, whether gl_PerVertex is redeclared by the shader or not
     // matters; with GLSL output, we cannot unconditionally declare gl_PerVertex in geometry shader
     // for example without also doing that in the vertex shader, because then there'd be an
@@ -2689,6 +2798,7 @@ pub struct IRMeta {
     reflection_info: reflection::Info,
     uses_secondary_frag_data: bool,
     samplers_used_with_texel_fetch: HashMap<VariableId, FieldsUsedWithTexelFetch>,
+    validator_options: ValidatorOptions,
 }
 
 impl IRMeta {
@@ -2836,12 +2946,14 @@ impl IRMeta {
             gs_primitive_out: GeometryPrimitive::Undefined,
             gs_invocations: 0,
             gs_max_vertices: 0,
+            compute_local_size: [1, 1, 1],
             per_vertex_in_is_redeclared: false,
             per_vertex_out_is_redeclared: false,
             variables_pending_zero_initialization: HashSet::new(),
             reflection_info: reflection::Info::new(),
             uses_secondary_frag_data: false,
             samplers_used_with_texel_fetch: HashMap::new(),
+            validator_options: ValidatorOptions::new(),
         }
     }
 
@@ -2932,6 +3044,9 @@ impl IRMeta {
     pub fn get_gs_max_vertices(&self) -> u32 {
         self.gs_max_vertices
     }
+    pub fn get_compute_local_size(&self) -> [u32; 3] {
+        self.compute_local_size
+    }
     pub fn is_per_vertex_in_redeclared(&self) -> bool {
         self.per_vertex_in_is_redeclared
     }
@@ -2975,11 +3090,20 @@ impl IRMeta {
     pub fn set_gs_max_vertices(&mut self, value: u32) {
         self.gs_max_vertices = value;
     }
+    pub fn set_compute_local_size(&mut self, x: u32, y: u32, z: u32) {
+        self.compute_local_size = [x, y, z];
+    }
     pub fn on_per_vertex_in_redeclaration(&mut self) {
         self.per_vertex_in_is_redeclared = true;
     }
     pub fn on_per_vertex_out_redeclaration(&mut self) {
         self.per_vertex_out_is_redeclared = true;
+    }
+    pub fn get_validator_options(&self) -> &ValidatorOptions {
+        &self.validator_options
+    }
+    pub fn get_validator_options_mut(&mut self) -> &mut ValidatorOptions {
+        &mut self.validator_options
     }
     pub fn get_variables_pending_zero_initialization(&self) -> &HashSet<VariableId> {
         &self.variables_pending_zero_initialization
@@ -3451,7 +3575,7 @@ impl IRMeta {
         built_in: BuiltIn,
     ) -> (VariableId, TypedId) {
         self.declare_variable(
-            Name::new_exact(""),
+            Name::new_exact(b""),
             type_id,
             precision,
             false,
@@ -3491,7 +3615,7 @@ impl IRMeta {
     pub fn declare_cached_global_for_variable(
         &mut self,
         variable_id: VariableId,
-        cache_name: &'static str,
+        cache_name: &'static IrStr,
         original_variable_type_override: Option<TypeId>,
     ) -> (VariableId, TypedId) {
         let variable = self.get_variable_mut(variable_id);

@@ -36,7 +36,7 @@ class ThreadSafeDisplay;
 
 // References a Context, so that it stays alive while this does.  When this drops the last reference
 // to a destroyed Context, it frees it (see ContextMap).
-class [[nodiscard]] ScopedContextRef final : angle::NonCopyable
+class [[nodiscard]] ScopedContextRef final
 {
   public:
     ScopedContextRef() = default;
@@ -52,6 +52,22 @@ class [[nodiscard]] ScopedContextRef final : angle::NonCopyable
         }
     }
     ~ScopedContextRef();
+    // Needed by MSVC to initialize ScopedLabeledObjectRef::mContextRef from a ?: expression.
+    ScopedContextRef(ScopedContextRef &&other) noexcept
+        : mDisplay(other.mDisplay), mContext(other.mContext)
+    {
+        other.mDisplay = nullptr;
+        other.mContext = nullptr;
+    }
+
+    ScopedContextRef(const ScopedContextRef &)            = delete;
+    ScopedContextRef &operator=(const ScopedContextRef &) = delete;
+    ScopedContextRef &operator=(ScopedContextRef &&other) noexcept
+    {
+        std::swap(mDisplay, other.mDisplay);
+        std::swap(mContext, other.mContext);
+        return *this;
+    }
 
     gl::Context *get() const { return mContext; }
 
@@ -82,6 +98,21 @@ class ContextMap final : public priv::ObjectMap<gl::Context, angle::SimpleMutex>
         std::lock_guard<angle::SimpleMutex> lock(mMutex);
         auto iter = mObjects.find(handle.value);
         return ScopedContextRef(display, iter != mObjects.end() ? iter->second : nullptr);
+    }
+
+    // Snapshots references to all currently live contexts under mMutex, then releases mMutex so
+    // callers can safely lock ContextMutexes without violating the ContextMutex -> ContextMap lock
+    // order (e.g. in ThreadSafeDisplay::makeCurrentLocked()).
+    std::vector<ScopedContextRef> getContextRefs(ThreadSafeDisplay *display) const
+    {
+        std::lock_guard<angle::SimpleMutex> lock(mMutex);
+        std::vector<ScopedContextRef> contexts;
+        contexts.reserve(mObjects.size());
+        for (const auto &pair : mObjects)
+        {
+            contexts.emplace_back(display, pair.second);
+        }
+        return contexts;
     }
 
     // The caller must hold a reference to |context|, which it then drops with releaseRef().
@@ -171,15 +202,6 @@ class ContextMap final : public priv::ObjectMap<gl::Context, angle::SimpleMutex>
             }
         }
         return false;
-    }
-
-    void onGPUSwitch() const
-    {
-        std::lock_guard<angle::SimpleMutex> lock(mMutex);
-        for (const auto &pair : this->mObjects)
-        {
-            pair.second->onGPUSwitch();
-        }
     }
 
     template <typename Callback>

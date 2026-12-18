@@ -11,6 +11,7 @@
 
 #include "common/MemoryBuffer.h"
 #include "common/SimpleMutex.h"
+#include "common/span.h"
 #include "common/unsafe_buffers.h"
 #include "libANGLE/renderer/vulkan/MemoryTracking.h"
 #include "libANGLE/renderer/vulkan/Suballocation.h"
@@ -398,8 +399,9 @@ class DynamicDescriptorPool final : angle::NonCopyable
                                   uint32_t currentFrame);
 
     static constexpr uint32_t kMaxSetsPerPoolMax = 512;
-    static uint32_t mMaxSetsPerPool;
+    static uint32_t mDefaultMaxSetsPerPool;
     static uint32_t mMaxSetsPerPoolMultiplier;
+    uint32_t mMaxSetsPerPool;
     std::vector<DescriptorPoolPointer> mDescriptorPools;
     std::vector<VkDescriptorPoolSize> mPoolSizes;
     // This cached handle is used for verifying the layout being used to allocate descriptor sets
@@ -597,7 +599,8 @@ class QueryResult final
     }
 
     size_t getDataSize() const { return mIntsPerResult * sizeof(uint64_t); }
-    void setResults(uint64_t *results, uint32_t queryCount);
+    uint32_t getIntsPerResult() const { return mIntsPerResult; }
+    void setResults(angle::Span<const uint64_t> results);
     uint64_t getResult(size_t index) const
     {
         ASSERT(index < mIntsPerResult);
@@ -1207,6 +1210,17 @@ class PackedClearValuesArray final
     gl::AttachmentArray<VkClearValue> mValues;
 };
 
+enum class AttachmentClearFlag
+{
+    Enabled,
+    Scissored,
+
+    InvalidEnum,
+    EnumCount = InvalidEnum,
+};
+
+using AttachmentClearFlags = angle::PackedEnumBitSet<AttachmentClearFlag>;
+
 // Reference to a render pass attachment (color or depth/stencil) alongside render-pass-related
 // tracking such as when the attachment is last written to or invalidated.  This is used to
 // determine loadOp and storeOp of the attachment, and enables optimizations that need to know
@@ -1226,7 +1240,6 @@ class RenderPassAttachment final
 
     void onAccess(ResourceAccess access, uint32_t currentCmdCount);
     void invalidate(const gl::Rectangle &invalidateArea,
-                    bool isAttachmentEnabled,
                     uint32_t currentCmdCount);
     void onRenderAreaGrowth(ContextVk *contextVk, const gl::Rectangle &newRenderArea);
     void finalizeLoadStore(ErrorContext *context,
@@ -1240,22 +1253,25 @@ class RenderPassAttachment final
     bool hasAnyAccess() const { return mAccess != ResourceAccess::Unused; }
     bool hasWriteAccess() const { return HasResourceWriteAccess(mAccess); }
 
-    void setCleared(uint32_t currentCmdCount, const VkClearValue &clearValue)
-    {
-        mClearedCmdCount = currentCmdCount;
-        mClearValue      = clearValue;
-    }
+    void setClearLoadOp(const VkClearValue &clearValue);
+    void setCleared(AttachmentClearFlags flags,
+                    uint32_t clearedCmdCount,
+                    const VkClearValue &clearValue);
     bool isAttachmentCleared(uint32_t currentCmdCount) const;
-    bool isClearRedundant(uint32_t currentCmdCount, const VkClearValue &clearValue) const;
+    bool handleRedundantClear(uint32_t currentCmdCount, const VkClearValue &clearValue);
+    void restoreContentAfterClear(uint32_t currentCmdCount);
 
     ImageHelper *getImage() { return mImage; }
 
     bool hasImage(const ImageHelper *image) const { return mImage == image; }
 
   private:
+    uint32_t getWrittenCmdCount(uint32_t currentCmdCount) const;
     bool hasWriteAfterInvalidate(uint32_t currentCmdCount) const;
     bool isInvalidated(uint32_t currentCmdCount) const;
-    bool onAccessImpl(ResourceAccess access, uint32_t currentCmdCount);
+    void setClearedImpl(AttachmentClearFlags flags,
+                        uint32_t clearedCmdCount,
+                        const VkClearValue &clearValue);
 
     // The attachment image itself
     ImageHelper *mImage;
@@ -1977,15 +1993,10 @@ class RenderPassCommandBufferHelper final : public CommandBufferHelperCommon
 
     void endTransformFeedback();
 
-    void invalidateRenderPassColorAttachment(const gl::State &state,
-                                             size_t colorIndexGL,
-                                             PackedAttachmentIndex attachmentIndex,
+    void invalidateRenderPassColorAttachment(PackedAttachmentIndex attachmentIndex,
                                              const gl::Rectangle &invalidateArea);
-    void invalidateRenderPassDepthAttachment(const gl::DepthStencilState &dsState,
-                                             const gl::Rectangle &invalidateArea);
-    void invalidateRenderPassStencilAttachment(const gl::DepthStencilState &dsState,
-                                               GLuint framebufferStencilSize,
-                                               const gl::Rectangle &invalidateArea);
+    void invalidateRenderPassDepthAttachment(const gl::Rectangle &invalidateArea);
+    void invalidateRenderPassStencilAttachment(const gl::Rectangle &invalidateArea);
 
     void updateRenderPassColorClear(PackedAttachmentIndex colorIndexVk,
                                     const VkClearValue &colorClearValue);
@@ -2010,37 +2021,36 @@ class RenderPassCommandBufferHelper final : public CommandBufferHelperCommon
     void onDepthAccess(ResourceAccess access);
     void onStencilAccess(ResourceAccess access);
 
-    bool isColorClearRedundant(const PackedAttachmentIndex index,
-                               const VkClearValue &clearValue) const
-    {
-        ASSERT(index < mColorAttachmentsCount);
-        return mColorAttachments[index].isClearRedundant(getRenderPassWriteCommandCount(),
-                                                         clearValue);
-    }
-    bool isDepthClearRedundant(const VkClearValue &clearValue) const
-    {
-        return mDepthAttachment.isClearRedundant(getRenderPassWriteCommandCount(), clearValue);
-    }
-    bool isStencilClearRedundant(const VkClearValue &clearValue) const
-    {
-        return mStencilAttachment.isClearRedundant(getRenderPassWriteCommandCount(), clearValue);
-    }
-
-    void setColorAttachmentCleared(PackedAttachmentIndex index,
-                                   uint32_t currentCmdCount,
+    bool handleRedundantColorClear(const PackedAttachmentIndex index,
                                    const VkClearValue &clearValue)
     {
         ASSERT(index < mColorAttachmentsCount);
-        mColorAttachments[index].setCleared(currentCmdCount, clearValue);
+        return mColorAttachments[index].handleRedundantClear(getRenderPassWriteCommandCount(),
+                                                             clearValue);
     }
-    void setDepthAttachmentCleared(uint32_t currentCmdCount, const VkClearValue &clearValue)
+    bool handleRedundantDepthClear(const VkClearValue &clearValue)
     {
-        mDepthAttachment.setCleared(currentCmdCount, clearValue);
+        return mDepthAttachment.handleRedundantClear(getRenderPassWriteCommandCount(), clearValue);
     }
-    void setStencilAttachmentCleared(uint32_t currentCmdCount, const VkClearValue &clearValue)
+    bool handleRedundantStencilClear(const VkClearValue &clearValue)
     {
-        mStencilAttachment.setCleared(currentCmdCount, clearValue);
+        return mStencilAttachment.handleRedundantClear(getRenderPassWriteCommandCount(),
+                                                       clearValue);
     }
+
+    void setColorAttachmentCleared(PackedAttachmentIndex index,
+                                   bool isScissored,
+                                   uint32_t cmdCountAfterClear,
+                                   const VkClearValue &clearValue);
+    void setDepthAttachmentCleared(const gl::State &state,
+                                   bool isScissored,
+                                   uint32_t cmdCountAfterClear,
+                                   const VkClearValue &clearValue);
+    void setStencilAttachmentCleared(const gl::State &state,
+                                     GLuint framebufferStencilSize,
+                                     bool isScissored,
+                                     uint32_t cmdCountAfterClear,
+                                     const VkClearValue &clearValue);
 
     bool hasAnyColorAccess(PackedAttachmentIndex packedAttachmentIndex)
     {
@@ -2140,9 +2150,7 @@ class RenderPassCommandBufferHelper final : public CommandBufferHelperCommon
     angle::Result beginRenderPassCommandBuffer(ContextVk *contextVk);
     angle::Result endRenderPassCommandBuffer(ContextVk *contextVk);
 
-
-    void updateStartedRenderPassWithDepthStencilMode(RenderPassAttachment *resolveAttachment,
-                                                     bool renderPassHasWriteOrClear,
+    void updateStartedRenderPassWithDepthStencilMode(bool renderPassHasWriteOrClear,
                                                      RenderPassUsageFlags dsUsageFlags,
                                                      RenderPassUsage readOnlyAttachmentUsage);
 
@@ -2292,6 +2300,15 @@ enum class ImageUpdateOrder
     Append,
 };
 
+struct ImageSkipLevels
+{
+    // A flag for each level / face that might be incompatibly defined in the texture.  Some
+    // operations need to skip processing these subresources.
+    gl::CubeFaceArray<gl::TexLevelMask> skip = {};
+    // Whether the above array only carries data in index 0 (not cubemap) or all indices (cube map).
+    bool isCubeMap = false;
+};
+
 constexpr VkImageAspectFlagBits IMAGE_ASPECT_DEPTH_STENCIL =
     static_cast<VkImageAspectFlagBits>(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT);
 
@@ -2378,8 +2395,7 @@ class ImageHelper final : public Resource, public angle::Subject
     angle::Result initExternalMemory(ErrorContext *context,
                                      const MemoryProperties &memoryProperties,
                                      const VkMemoryRequirements &memoryRequirements,
-                                     uint32_t extraAllocationInfoCount,
-                                     const void **extraAllocationInfo,
+                                     angle::Span<const void *const> extraAllocationInfo,
                                      DeviceQueueIndex currentDeviceQueueIndex,
                                      VkMemoryPropertyFlags flags);
 
@@ -2607,6 +2623,9 @@ class ImageHelper final : public Resource, public angle::Subject
     // image.
     gl::Extents getLevelExtents2D(LevelIndex levelVk) const;
     gl::Extents getRotatedLevelExtents2D(LevelIndex levelVk) const;
+    // Helper function to get the layer count or depth of a level, used for barrier,
+    // defined-content tracking and staged updates.
+    uint32_t getLevelLayerCountOrDepth(LevelIndex levelVk) const;
 
     bool isDepthOrStencil() const;
 
@@ -2665,13 +2684,13 @@ class ImageHelper final : public Resource, public angle::Subject
     void removeStagedUpdates(ErrorContext *context,
                              gl::OwnerLevel levelGLStart,
                              gl::OwnerLevel levelGLEnd);
-    void redefineLevels(ErrorContext *context,
-                        gl::OwnerLevel levelGLStart,
-                        gl::OwnerLevel levelGLEnd);
+    void redefineWholeLevel(ErrorContext *context,
+                            gl::OwnerLevel levelIndexGL,
+                            TextureLevelDefinition levelDefinition);
     void redefineSingleSubresource(ContextVk *contextVk,
                                    gl::OwnerLevel levelIndexGL,
                                    gl::OwnerLayer layerIndex,
-                                   uint32_t layerCount);
+                                   TextureLevelDefinition levelDefinition);
 
     angle::Result stagePartialClear(ContextVk *contextVk,
                                     const gl::Box &clearArea,
@@ -2759,7 +2778,7 @@ class ImageHelper final : public Resource, public angle::Subject
     void stageSelfAsSubresourceUpdates(ContextVk *contextVk,
                                        uint32_t levelCount,
                                        gl::TextureType textureType,
-                                       const gl::CubeFaceArray<gl::TexLevelMask> &skipLevels);
+                                       const ImageSkipLevels &skipLevels);
 
     // Flush staged updates for a single subresource. Can optionally take a parameter to defer
     // clears to a subsequent RenderPass load op.
@@ -2778,7 +2797,7 @@ class ImageHelper final : public Resource, public angle::Subject
                                      gl::OwnerLevel levelGLEnd,
                                      gl::OwnerLayer layerStart,
                                      gl::OwnerLayer layerEnd,
-                                     const gl::CubeFaceArray<gl::TexLevelMask> &skipLevels);
+                                     const ImageSkipLevels &skipLevels);
 
     // Creates a command buffer and flushes all staged updates.  This is used for one-time
     // initialization of resources that we don't expect to accumulate further staged updates, such

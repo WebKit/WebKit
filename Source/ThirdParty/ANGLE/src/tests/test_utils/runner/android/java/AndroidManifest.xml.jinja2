@@ -4,9 +4,11 @@ Copyright 2021 The ANGLE Project Authors. All rights reserved.
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
-
+{# The trace APKs (angle_trace_per_apk) set package_suffix and label, other test APKs use the
+   defaults. #}
+{% set package = 'com.android.angle.test' + (package_suffix | default('')) %}
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-      package="com.android.angle.test"
+      package="{{ package }}"
       android:versionCode="1"
       android:versionName="1.0">
 
@@ -35,14 +37,14 @@ found in the LICENSE file.
     <!-- Explicitly mark test APKs debuggable since Chromium's debuggable_apks
          defaults to false, and ANGLE's test runners rely on `run-as` as well
          as loading sideloaded ANGLE debug packages and GPU debug layers. -->
-    <application android:label="NativeTests"
+    <application android:label="{{ label | default('NativeTests') }}"
       android:debuggable="true"
       android:requestLegacyExternalStorage="true"
       android:allowNativeHeapPointerTagging="false">
         <profileable android:shell="true"/>
         <uses-library android:name="android.test.runner"/>
-        <activity android:name=".AngleUnitTestActivity"
-                android:label="NativeTest"
+        <activity android:name="com.android.angle.test.AngleUnitTestActivity"
+                android:label="{{ label | default('NativeTest') }}"
                 android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
                 android:exported="true"
                 android:process=":test_process">
@@ -56,8 +58,8 @@ found in the LICENSE file.
     </application>
 
     <instrumentation android:name="org.chromium.build.gtest_apk.NativeTestInstrumentationTestRunner"
-            android:targetPackage="com.android.angle.test"
-            android:label="Instrumentation entry point for com.android.angle.test"
+            android:targetPackage="{{ package }}"
+            android:label="Instrumentation entry point for {{ package }}"
             chromium-junit3="true"/>
 
 </manifest>

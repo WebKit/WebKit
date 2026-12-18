@@ -17,12 +17,14 @@ pub struct Options {
     pub add_xfb_emulation: bool,
     // Whether the coverageMask graphics uniform is needed.
     pub add_coverage_mask: bool,
+    // Whether the opaqueZero graphics uniform is needed (Metal only).
+    pub add_opaque_zero: bool,
 }
 
 // Names must match kDriverUniformsBlockName and kDriverUniformsVarName in
 // src/compiler/translator/tree_util/DriverUniform.h until the IR port is complete.
-pub const DRIVER_UNIFORMS_BLOCK_NAME: &str = "ANGLEUniformBlock";
-pub const DRIVER_UNIFORMS_VAR_NAME: &str = "ANGLEUniforms";
+pub const DRIVER_UNIFORMS_BLOCK_NAME: &IrStr = b"ANGLEUniformBlock";
+pub const DRIVER_UNIFORMS_VAR_NAME: &IrStr = b"ANGLEUniforms";
 
 // The `misc` field is packed with various bits.  The following must match
 // `kDriverUniformsMisc*Offset/Mask` values in ShaderLang.h:
@@ -53,6 +55,7 @@ struct DriverUniformFields {
     xfb_buffer_offsets: Option<u32>,
     xfb_vertices_per_instance: Option<u32>,
     coverage_mask: Option<u32>,
+    opaque_zero: Option<u32>,
 }
 
 pub struct DriverUniforms {
@@ -79,7 +82,7 @@ pub fn run(ir: &mut IR, options: &Options) -> DriverUniforms {
     // The names can be unified once MSL is directly generated from IR and the assumptions are
     // relaxed.  TODO(http://anglebug.com/349994211)
     let (name, decorations) = if options.declare_as_struct {
-        ("ANGLE_angleUniforms", Decorations::new(vec![Decoration::Uniform]))
+        (b"ANGLE_angleUniforms".as_slice(), Decorations::new(vec![Decoration::Uniform]))
     } else {
         (
             DRIVER_UNIFORMS_VAR_NAME,
@@ -107,7 +110,7 @@ pub fn run(ir: &mut IR, options: &Options) -> DriverUniforms {
     DriverUniforms { uniforms_variable_id: uniforms_id, depth_range_params_type_id, field_index }
 }
 
-fn uniform_field(name: &'static str, type_id: TypeId) -> Field {
+fn uniform_field(name: &'static IrStr, type_id: TypeId) -> Field {
     Field {
         name: Name::new_exact_struct_field(name),
         type_id,
@@ -127,7 +130,7 @@ fn make_graphics_driver_uniforms_type(
     let mut fields = Vec::with_capacity(16);
     let mut next_field_index = 0;
 
-    let mut add_field = |name, type_id, index: &mut Option<u32>| {
+    let mut add_field = |name: &'static IrStr, type_id, index: &mut Option<u32>| {
         let next_index = next_field_index;
 
         fields.push(uniform_field(name, type_id));
@@ -147,48 +150,58 @@ fn make_graphics_driver_uniforms_type(
         xfb_buffer_offsets: None,
         xfb_vertices_per_instance: None,
         coverage_mask: None,
+        opaque_zero: None,
     };
 
     let name = Name::new_exact(DRIVER_UNIFORMS_BLOCK_NAME);
 
     // The names must match those in DriverUniform.cpp until IR port is complete.
     // depthRange: Near and far depth
-    add_field("depthRange", TYPE_ID_VEC2, &mut field_index.depth_range);
+    add_field(b"depthRange", TYPE_ID_VEC2, &mut field_index.depth_range);
     // renderArea: Packed ushort2
-    add_field("renderArea", TYPE_ID_UINT, &mut field_index.render_area);
+    add_field(b"renderArea", TYPE_ID_UINT, &mut field_index.render_area);
     // flipXY: Packed snorm4
-    add_field("flipXY", TYPE_ID_UINT, &mut field_index.flip_xy);
+    add_field(b"flipXY", TYPE_ID_UINT, &mut field_index.flip_xy);
     // misc: Various bits of state
-    add_field("misc", TYPE_ID_UINT, &mut field_index.misc);
+    add_field(b"misc", TYPE_ID_UINT, &mut field_index.misc);
     // baseInstance: int
-    add_field("baseInstance", TYPE_ID_INT, &mut field_index.base_instance);
+    add_field(b"baseInstance", TYPE_ID_INT, &mut field_index.base_instance);
     // acbBufferOffsets: Packed ubyte8
-    add_field("acbBufferOffsets", TYPE_ID_UVEC2, &mut field_index.acb_buffer_offsets);
+    add_field(b"acbBufferOffsets", TYPE_ID_UVEC2, &mut field_index.acb_buffer_offsets);
     if options.add_transform_xy {
-        add_field("transformXY", TYPE_ID_VEC4, &mut field_index.transform_xy);
+        add_field(b"transformXY", TYPE_ID_VEC4, &mut field_index.transform_xy);
     }
     let mut padding = 4;
     if options.add_xfb_emulation {
-        add_field("xfbBufferOffsets", TYPE_ID_IVEC4, &mut field_index.xfb_buffer_offsets);
+        add_field(b"xfbBufferOffsets", TYPE_ID_IVEC4, &mut field_index.xfb_buffer_offsets);
         add_field(
-            "xfbVerticesPerInstance",
+            b"xfbVerticesPerInstance",
             TYPE_ID_INT,
             &mut field_index.xfb_vertices_per_instance,
         );
         padding -= 1;
     }
     if options.add_coverage_mask {
-        add_field("coverageMask", TYPE_ID_UINT, &mut field_index.coverage_mask);
+        add_field(b"coverageMask", TYPE_ID_UINT, &mut field_index.coverage_mask);
+        padding -= 1;
+    }
+    if options.add_opaque_zero {
+        add_field(b"opaqueZero", TYPE_ID_UINT, &mut field_index.opaque_zero);
         padding -= 1;
     }
     if padding < 4 {
-        debug_assert!(padding == 2 || padding == 3);
-        if padding == 3 {
-            // Need two fields (uint and uvec2) to avoid implicit padding.  A uvec3 would cause
-            // padding to be added between it and the previous uint for std140 alignment reasons.
-            fields.push(uniform_field("unused2", TYPE_ID_UINT));
+        debug_assert!((1..=3).contains(&padding));
+        if padding == 1 {
+            fields.push(uniform_field(b"unused", TYPE_ID_UINT));
+        } else {
+            if padding == 3 {
+                // Need two fields (uint and uvec2) to avoid implicit padding.  A uvec3 would cause
+                // padding to be added between it and the previous uint for std140 alignment
+                // reasons.
+                fields.push(uniform_field(b"unused2", TYPE_ID_UINT));
+            }
+            fields.push(uniform_field(b"unused", TYPE_ID_UVEC2));
         }
-        fields.push(uniform_field("unused", TYPE_ID_UVEC2));
     }
 
     let specialization = if options.declare_as_struct {
@@ -215,6 +228,7 @@ fn make_compute_driver_uniforms_type(
         xfb_buffer_offsets: None,
         xfb_vertices_per_instance: None,
         coverage_mask: None,
+        opaque_zero: None,
     };
 
     let name = Name::new_exact(DRIVER_UNIFORMS_BLOCK_NAME);
@@ -222,7 +236,7 @@ fn make_compute_driver_uniforms_type(
     // The names must match those in DriverUniform.cpp until IR port is complete.
     let fields = vec![
         // acbBufferOffsets: Packed ubyte8, 2 uints padding
-        uniform_field("acbBufferOffsets", TYPE_ID_UVEC4),
+        uniform_field(b"acbBufferOffsets", TYPE_ID_UVEC4),
     ];
 
     // Struct is used only by generators that don't support compute shaders.
@@ -233,13 +247,13 @@ fn make_compute_driver_uniforms_type(
 }
 
 fn declare_depth_range_struct_type(ir_meta: &mut IRMeta) -> TypeId {
-    let name = Name::new_exact("ANGLEDepthRangeParams");
+    let name = Name::new_exact(b"ANGLEDepthRangeParams");
 
     // The names must match gl_DepthRangeParams's.
     let fields = vec![
-        uniform_field("near", TYPE_ID_FLOAT),
-        uniform_field("far", TYPE_ID_FLOAT),
-        uniform_field("diff", TYPE_ID_FLOAT),
+        uniform_field(b"near", TYPE_ID_FLOAT),
+        uniform_field(b"far", TYPE_ID_FLOAT),
+        uniform_field(b"diff", TYPE_ID_FLOAT),
     ];
 
     ir_meta.get_struct_type_id(name, fields, StructSpecialization::Struct)
@@ -260,12 +274,20 @@ impl DriverUniforms {
         builder.load(ir_meta, field)
     }
 
+    pub fn depth_range_near_far<Container: instruction::InstructionContainer>(
+        &self,
+        ir_meta: &mut IRMeta,
+        builder: &mut instruction::Builder<Container>,
+    ) -> TypedId {
+        self.load_field(ir_meta, self.field_index.depth_range.unwrap(), builder)
+    }
+
     pub fn depth_range<Container: instruction::InstructionContainer>(
         &self,
         ir_meta: &mut IRMeta,
         builder: &mut instruction::Builder<Container>,
     ) -> TypedId {
-        let field = self.load_field(ir_meta, self.field_index.depth_range.unwrap(), builder);
+        let field = self.depth_range_near_far(ir_meta, builder);
         // The depth range uniform is a vec2, with `near` in the first and `far` in the second
         // component.  The expected result is a struct of gl_DepthRangeParams type with these fields
         // as well as a `diff` field.
@@ -498,5 +520,13 @@ impl DriverUniforms {
         builder: &mut instruction::Builder<Container>,
     ) -> TypedId {
         self.load_field(ir_meta, self.field_index.coverage_mask.unwrap(), builder)
+    }
+
+    pub fn opaque_zero<Container: instruction::InstructionContainer>(
+        &self,
+        ir_meta: &mut IRMeta,
+        builder: &mut instruction::Builder<Container>,
+    ) -> TypedId {
+        self.load_field(ir_meta, self.field_index.opaque_zero.unwrap(), builder)
     }
 }

@@ -58,10 +58,11 @@ struct SubprocessTestExecutor
     bool isSubprocessCase(const std::string &casePath, bool checkList = false, bool groupPath = false) const;
     bool updateSubprocessCase(const std::string &casePath, qpTestResult caseResult, const std::string &caseDesc,
                               int exitCode);
-    int addSubprocessCase(const std::string &casePath);
+    int addSubprocessCase(const std::string &casePath, qpTestCaseType caseType);
     uint32_t getSubprocessCaseCount();
     uint32_t inSubprocessCaseCount();
     void spawnSubprocessCases(const std::string &groupPath);
+    void logSubprocessResults();
     uint32_t updateRunStatus(TestRunStatus &runStatus);
 
     struct Case
@@ -72,7 +73,22 @@ struct SubprocessTestExecutor
         const std::string casePath;
     };
 
-    using Item = std::pair<std::string, qpTestResult>;
+    struct Item
+    {
+        Item(const std::string &casePath_, qpTestCaseType caseType_)
+            : casePath(casePath_)
+            , caseType(caseType_)
+            , caseResult(QP_TEST_RESULT_LAST)
+            , exitCode(0)
+        {
+        }
+        std::string casePath;
+        qpTestCaseType caseType;
+        qpTestResult caseResult;
+        std::string caseDesc;
+        std::string logFile; // Log of the subprocess that ran the case, empty if none was started
+        int exitCode;
+    };
 
     struct Subprocess
     {

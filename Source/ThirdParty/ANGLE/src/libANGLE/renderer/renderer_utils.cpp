@@ -28,6 +28,7 @@
 #include "libANGLE/renderer/Format.h"
 #include "platform/Feature.h"
 
+#include <array>
 #include <cctype>
 #include <cstring>
 #include <type_traits>
@@ -182,6 +183,33 @@ constexpr angle::PackedEnumMap<gl::SamplerFormat, IncompleteTextureParameters>
         {gl::SamplerFormat::Shadow,
          {GL_DEPTH_COMPONENT16, GL_DEPTH_COMPONENT, GL_UNSIGNED_SHORT, {0, 0, 0, 0}}}};
 
+using FastCopyFunction = void (*)(const uint8_t *source,
+                                  int srcXAxisPitch,
+                                  int srcYAxisPitch,
+                                  uint8_t *dest,
+                                  int destXAxisPitch,
+                                  int destYAxisPitch,
+                                  int width,
+                                  int height);
+
+FastCopyFunction GetFastCopyFunction(angle::FormatID srcFormatID, angle::FormatID dstFormatID)
+{
+    if (dstFormatID != angle::FormatID::R8G8B8A8_UNORM)
+    {
+        return nullptr;
+    }
+    switch (srcFormatID)
+    {
+        case angle::FormatID::B8G8R8A8_UNORM:
+            return angle::CopyBGRA8ToRGBA8;
+        case angle::FormatID::R8G8B8A8_UNORM:
+        case angle::FormatID::R8G8B8A8_UNORM_SRGB:
+            return angle::CopyRGBA8ToRGBA8;
+        default:
+            return nullptr;
+    }
+}
+
 void CopyColor(gl::ColorF *color)
 {
     // No-op
@@ -305,7 +333,7 @@ void CopyMatrix(uint8_t *target, const GLfloat *value)
     // The same applies to rows when `!IsDstColumnMajor`.
     constexpr int kDstFlatSize =
         GetFlattenedIndex<colsDst, rowsDst, IsDstColumnMajor>(colsSrc - 1, rowsSrc - 1) + 1;
-    DstComponent staging[kDstFlatSize] = {0};
+    std::array<DstComponent, kDstFlatSize> staging = {};
 
     for (int r = 0; r < rowsSrc; r++)
     {
@@ -325,7 +353,7 @@ void CopyMatrix(uint8_t *target, const GLfloat *value)
         }
     }
 
-    memcpy(target, staging, kDstFlatSize * sizeof(DstComponent));
+    memcpy(target, staging.data(), sizeof(staging));
 }
 
 // Copies `count` consecutive matrices from `value` to `target`.  See `CopyMatrix`.
@@ -603,7 +631,7 @@ void PackPixels(const PackPixelsParams &params,
         return;
     }
 
-    FastCopyFunction fastCopyFunc = sourceFormat.fastCopyFunctions.get(params.destFormat->id);
+    FastCopyFunction fastCopyFunc = GetFastCopyFunction(sourceFormat.id, params.destFormat->id);
 
     if (fastCopyFunc)
     {
@@ -613,7 +641,7 @@ void PackPixels(const PackPixelsParams &params,
         return;
     }
 
-    PixelWriteFunction pixelWriteFunction = params.destFormat->pixelWriteFunction;
+    PixelWriteFunction pixelWriteFunction = params.destFormat->pixelWriteFunction();
     ASSERT(pixelWriteFunction != nullptr);
 
     // Maximum size of any Color<T> type used.
@@ -623,7 +651,7 @@ void PackPixels(const PackPixelsParams &params,
                       sizeof(temp) >= sizeof(angle::DepthStencil),
                   "Unexpected size of pixel struct.");
 
-    PixelReadFunction pixelReadFunction = sourceFormat.pixelReadFunction;
+    PixelReadFunction pixelReadFunction = sourceFormat.pixelReadFunction();
     ASSERT(pixelReadFunction != nullptr);
 
     for (int y = 0; y < destHeight; ++y)
@@ -670,39 +698,6 @@ angle::Result GetPackPixelsParams(const gl::InternalFormat &sizedFormatInfo,
     *paramsOut = rx::PackPixelsParams(clippedArea, angleFormat, outputPitch,
                                       packState.reverseRowOrder, packBuffer, 0);
     return angle::Result::Continue;
-}
-
-bool FastCopyFunctionMap::has(angle::FormatID formatID) const
-{
-    return (get(formatID) != nullptr);
-}
-
-namespace
-{
-
-const FastCopyFunctionMap::Entry *getEntry(const FastCopyFunctionMap::Entry *entry,
-                                           size_t numEntries,
-                                           angle::FormatID formatID)
-{
-    const FastCopyFunctionMap::Entry *end = entry + numEntries;
-    while (entry != end)
-    {
-        if (entry->formatID == formatID)
-        {
-            return entry;
-        }
-        ++entry;
-    }
-
-    return nullptr;
-}
-
-}  // namespace
-
-FastCopyFunction FastCopyFunctionMap::get(angle::FormatID formatID) const
-{
-    const FastCopyFunctionMap::Entry *entry = getEntry(mData, mSize, formatID);
-    return entry ? entry->func : nullptr;
 }
 
 bool ShouldUseDebugLayers(const egl::AttributeMap &attribs)

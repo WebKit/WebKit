@@ -26,7 +26,7 @@
 
 // Version number for shader translation API.
 // It is incremented every time the API changes.
-#define ANGLE_SH_VERSION 436
+#define ANGLE_SH_VERSION 448
 
 enum ShShaderSpec
 {
@@ -46,8 +46,12 @@ enum ShShaderOutput
     // NULL output for testing.
     SH_NULL_OUTPUT,
 
-    // ESSL output only supported in some configurations.
-    SH_ESSL_OUTPUT,
+    // ESSL outputs only supported in some configurations. Both the AST and IR
+    // translators keep ESSL 100 as ESSL 100 and promote ESSL 300+ to the
+    // requested output version.
+    SH_ESSL_300_OUTPUT,
+    SH_ESSL_310_OUTPUT,
+    SH_ESSL_320_OUTPUT,
 
     // GLSL output only supported in some configurations.
     SH_GLSL_150_CORE_OUTPUT,
@@ -70,6 +74,9 @@ enum ShShaderOutput
 
     // Output for WGSL
     SH_WGSL_OUTPUT,
+
+    // Temporary alias while external callers migrate to SH_ESSL_300_OUTPUT.
+    SH_ESSL_OUTPUT = SH_ESSL_300_OUTPUT,
 };
 
 struct ShCompileOptionsMetal
@@ -83,13 +90,24 @@ struct ShCompileOptionsMetal
     // Binding index for UBO's argument buffer
     int UBOArgumentBufferBindingIndex = 0;
 
-    // Use sample_compare with explicit gradients for shadow textureGrad functions. When false,
-    // the gradients are converted to an explicit level of detail.
-    bool allowSamplerCompareGradient = false;
+    // Emulate sample_compare with gradients in shadow textureGrad functions by converting the
+    // gradients to an explicit level of detail.
+    bool emulateSamplerCompareGradient = false;
 
     // Write an all-enabled sample mask even for single-sampled rendering when the fragment shader
     // uses derivatives.
     bool writeHelperSampleMask = false;
+
+    // Read [[barycentric_coord]] in fragment shaders that use derivatives, so that the driver runs
+    // the helper invocations needed for correct derivatives.
+    bool useBarycentricCoordinatesForHelperInvocations = false;
+
+    // XOR dynamic indices with a runtime zero driver uniform before clamping to prevent Metal/LLVM
+    // from eliding bounds checks under fast math.
+    bool obscureIndirectIndices = false;
+
+    // Use metal::extract_bits(index, 0, 32) to obscure indirect indices before clamping.
+    bool obscureIndirectIndicesWithExtractBits = false;
 };
 
 // For ANGLE_shader_pixel_local_storage.
@@ -378,7 +396,11 @@ struct ShCompileOptions
     // in ESSL 3.00 and greater shaders.
     uint64_t rewriteRowMajorMatrices : 1;
 
-    // Drop any explicit precision qualifiers from shader.
+    // Ignore all precision qualifiers, whether explicit or implied by a default precision (such as
+    // the predeclared mediump int in fragment shaders), and generate code at full precision, i.e.
+    // as if everything were highp.  SPIR-V output never emits RelaxedPrecision, and ESSL output
+    // writes every precision qualifier as highp and makes the default float and int precisions
+    // highp.
     uint64_t ignorePrecisionQualifiers : 1;
 
     // Ask compiler to generate code for depth correction to conform to the Vulkan clip space.  If
@@ -500,6 +522,13 @@ struct ShCompileOptions
     // name, struct name, block name, etc) that are long (> 1022 characters).
     uint64_t rejectCollidingLongNames : 1;
 
+    // Limit the number of declared vertex attribute locations in vertex shaders to work around
+    // driver bugs.
+    uint64_t limitVertexAttributesAtCompileTime : 1;
+
+    // Limit identifier lengths below the WebGL requirement of 1024
+    uint64_t limitIdentifierLength : 1;
+
     ShCompileOptionsMetal metal;
     ShPixelLocalStorageOptions pls;
 };
@@ -592,10 +621,7 @@ struct ShBuiltInResources
     int ANDROID_extension_pack_es31a;
     int KHR_blend_equation_advanced;
 
-    // Set to 1 to enable replacing GL_EXT_draw_buffers #extension directives
-    // with GL_NV_draw_buffers in ESSL output. This flag can be used to emulate
-    // EXT_draw_buffers by using it in combination with GLES3.0 glDrawBuffers
-    // function. This applies to Tegra K1 devices.
+    // Unused, kept temporarily while Chromium's gles2_cmd_decoder still sets it.
     int NV_draw_buffers;
 
     // Unused, highp support is always assumed.
@@ -633,6 +659,10 @@ struct ShBuiltInResources
 
     // The maximum depth of certain nestable statements (while, switch);
     int MaxStatementDepth;
+
+    // The maximum number of control-flow branches targeting a single loop, switch, or function
+    // merge point.
+    unsigned int MaxControlFlowMergeBranches;
 
     // The maximum depth a call stack can be.
     int MaxCallStackDepth;
@@ -790,12 +820,15 @@ using BinaryBlob       = std::vector<uint32_t>;
 using ShaderBinaryBlob = std::vector<uint8_t>;
 
 //
-// Driver must call this first, once, before doing any other compiler operations.
+// Driver must call this first before doing any other compiler operations.
+// Thread-safe and reference-counted; each successful call should be matched by
+// a call to Finalize().
 // If the function succeeds, the return value is true, else false.
 //
 bool Initialize();
 //
-// Driver should call this at shutdown.
+// Driver should call this at shutdown to release its initialization reference.
+// Global state is freed when the last active reference is released.
 // If the function succeeds, the return value is true, else false.
 //
 bool Finalize();
@@ -1021,6 +1054,11 @@ enum class MetadataFlags
 // zero-based index assigned in DFS-order of declaration.
 extern const char kExtractedSamplerNamePrefix[];
 
+// In GLSL and ESSL output, samplers extracted from structs are instead named after a hash of the
+// path to the sampler, given as the uniform and field names separated by '.' (such as
+// "uniformName.fieldName.samplerFieldName", without array subscripts).  Returns that name.
+std::string GetExtractedSamplerNameFromPath(const std::string &samplerPath);
+
 namespace vk
 {
 
@@ -1228,8 +1266,6 @@ extern const char kRasterizerDiscardEnabledConstName[];
 
 // Specialization constant to enable depth write in fragment shaders.
 extern const char kDepthWriteEnabledConstName[];
-
-extern const char kUseBarycentricCoordinatesForHelperInvocationsConstName[];
 
 // Specialization constant to enable sample mask output.
 extern const char kCoverageMaskEnabledConstName[];

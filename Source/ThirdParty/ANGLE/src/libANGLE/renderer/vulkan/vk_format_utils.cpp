@@ -10,7 +10,7 @@
 
 #include <array>
 
-#include "common/unsafe_buffers.h"
+#include "common/span.h"
 #include "image_util/loadimage.h"
 #include "libANGLE/Texture.h"
 #include "libANGLE/formatutils.h"
@@ -107,18 +107,17 @@ bool HasFullBufferFormatSupport(vk::Renderer *renderer, angle::FormatID formatID
 using SupportTest = bool (*)(vk::Renderer *renderer, angle::FormatID formatID);
 
 template <class FormatInitInfo>
-int FindSupportedFormat(vk::Renderer *renderer,
-                        const FormatInitInfo *info,
-                        size_t skip,
-                        int numInfo,
-                        SupportTest hasSupport)
+size_t FindSupportedFormat(vk::Renderer *renderer,
+                           angle::Span<const FormatInitInfo> info,
+                           size_t skip,
+                           SupportTest hasSupport)
 {
-    ASSERT(numInfo > 0);
+    ASSERT(!info.empty());
 
-    for (int i = static_cast<int>(skip); i < numInfo; ++i)
+    for (size_t i = skip; i < info.size(); ++i)
     {
-        ANGLE_UNSAFE_TODO(ASSERT(info[i].format != angle::FormatID::NONE));
-        if (hasSupport(renderer, ANGLE_UNSAFE_TODO(info[i]).format))
+        ASSERT(info[i].format != angle::FormatID::NONE);
+        if (hasSupport(renderer, info[i].format))
         {
             return i;
         }
@@ -142,15 +141,13 @@ Format::Format()
       mTextureLoadFunctions(),
       mRenderableTextureLoadFunctions(),
       mVertexLoadFunction(nullptr),
-      mCompressedVertexLoadFunction(nullptr),
       mVertexLoadRequiresConversion(false),
-      mCompressedVertexLoadRequiresConversion(false),
       mVkBufferFormatIsPacked(false),
       mVkFormatIsInt(false),
       mVkFormatIsUnsigned(false)
 {}
 
-void Format::initImageFallback(Renderer *renderer, const ImageFormatInitInfo *info, int numInfo)
+void Format::initImageFallback(Renderer *renderer, angle::Span<const ImageFormatInitInfo> info)
 {
     size_t skip                 = renderer->getFeatures().forceFallbackFormat.enabled ? 1 : 0;
 
@@ -173,9 +170,9 @@ void Format::initImageFallback(Renderer *renderer, const ImageFormatInitInfo *in
         testFunction = HasNonFilterableTextureFormatSupport;
     }
 
-    int i = FindSupportedFormat(renderer, info, skip, static_cast<uint32_t>(numInfo), testFunction);
-    mActualSampleOnlyImageFormatID = ANGLE_UNSAFE_TODO(info[i]).format;
-    mImageInitializerFunction      = ANGLE_UNSAFE_TODO(info[i]).initializer;
+    size_t i                       = FindSupportedFormat(renderer, info, skip, testFunction);
+    mActualSampleOnlyImageFormatID = info[i].format;
+    mImageInitializerFunction      = info[i].initializer;
 
     // Set renderable format.
     if (testFunction != HasNonFilterableTextureFormatSupport &&
@@ -188,27 +185,21 @@ void Format::initImageFallback(Renderer *renderer, const ImageFormatInitInfo *in
 
         // Rendering to RGB SNORM textures is not supported on Android.
         // Compressed textures also need to perform this check.
-        testFunction = HasFullTextureFormatSupport;
-        i = FindSupportedFormat(renderer, info, skip, static_cast<uint32_t>(numInfo), testFunction);
-        mActualRenderableImageFormatID = ANGLE_UNSAFE_TODO(info[i]).format;
+        testFunction                   = HasFullTextureFormatSupport;
+        i                              = FindSupportedFormat(renderer, info, skip, testFunction);
+        mActualRenderableImageFormatID = info[i].format;
     }
 }
 
-void Format::initBufferFallback(Renderer *renderer,
-                                const BufferFormatInitInfo *info,
-                                int numInfo,
-                                int compressedStartIndex)
+void Format::initBufferFallback(Renderer *renderer, angle::Span<const BufferFormatInitInfo> info)
 {
-    {
-        size_t skip = renderer->getFeatures().forceFallbackFormat.enabled ? 1 : 0;
-        int i       = FindSupportedFormat(renderer, info, skip, compressedStartIndex,
-                                          HasFullBufferFormatSupport);
+    size_t skip = renderer->getFeatures().forceFallbackFormat.enabled ? 1 : 0;
+    size_t i    = FindSupportedFormat(renderer, info, skip, HasFullBufferFormatSupport);
 
-        mActualBufferFormatID         = ANGLE_UNSAFE_TODO(info[i]).format;
-        mVkBufferFormatIsPacked       = ANGLE_UNSAFE_TODO(info[i]).vkFormatIsPacked;
-        mVertexLoadFunction           = ANGLE_UNSAFE_TODO(info[i]).vertexLoadFunction;
-        mVertexLoadRequiresConversion = ANGLE_UNSAFE_TODO(info[i]).vertexLoadRequiresConversion;
-    }
+    mActualBufferFormatID         = info[i].format;
+    mVkBufferFormatIsPacked       = info[i].vkFormatIsPacked;
+    mVertexLoadFunction           = info[i].vertexLoadFunction;
+    mVertexLoadRequiresConversion = info[i].vertexLoadRequiresConversion;
 }
 
 size_t Format::getVertexInputAlignment() const

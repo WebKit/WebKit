@@ -24,12 +24,11 @@
 #include "xsWin32TestProcess.hpp"
 #include "deFilePath.hpp"
 #include "deString.h"
-#include "deMemory.h"
 #include "deClock.h"
 #include "deFile.h"
 
 #include <sstream>
-#include <string.h>
+#include <cstring>
 
 using std::string;
 using std::vector;
@@ -112,7 +111,7 @@ void CaseListWriter::start(const char *caseList, HANDLE dst)
 
     m_dst = dst;
 
-    int caseListSize = (int)strlen(caseList) + 1;
+    int caseListSize = (int)std::strlen(caseList) + 1;
     m_caseList.resize(caseListSize);
     std::copy(caseList, caseList + caseListSize, m_caseList.begin());
 
@@ -128,7 +127,7 @@ void CaseListWriter::run(void)
         OVERLAPPED overlapped;
         int curPos = 0;
 
-        deMemset(&overlapped, 0, sizeof(overlapped));
+        std::memset(&overlapped, 0, sizeof(overlapped));
         overlapped.hEvent = ioEvent.getHandle();
 
         while (curPos < (int)m_caseList.size())
@@ -224,7 +223,7 @@ void FileReader::run(void)
         std::vector<uint8_t> tmpBuf(FILEREADER_TMP_BUFFER_SIZE);
         uint64_t offset = 0; // Overlapped IO requires manual offset keeping.
 
-        deMemset(&overlapped, 0, sizeof(overlapped));
+        std::memset(&overlapped, 0, sizeof(overlapped));
         overlapped.hEvent = ioEvent.getHandle();
 
         for (;;)
@@ -386,7 +385,7 @@ Process::Process(void)
     , m_standardOut(INVALID_HANDLE_VALUE)
     , m_standardErr(INVALID_HANDLE_VALUE)
 {
-    deMemset(&m_procInfo, 0, sizeof(m_procInfo));
+    std::memset(&m_procInfo, 0, sizeof(m_procInfo));
 }
 
 Process::~Process(void)
@@ -429,7 +428,7 @@ void Process::cleanupHandles(void)
     m_standardOut = INVALID_HANDLE_VALUE;
     m_standardIn  = INVALID_HANDLE_VALUE;
 
-    deMemset(&m_procInfo, 0, sizeof(m_procInfo));
+    std::memset(&m_procInfo, 0, sizeof(m_procInfo));
 }
 
 __declspec(thread) static int t_pipeNdx = 0;
@@ -501,8 +500,8 @@ void Process::start(const char *commandLine, const char *workingDirectory)
         SECURITY_ATTRIBUTES securityAttr;
         STARTUPINFO startInfo;
 
-        deMemset(&startInfo, 0, sizeof(startInfo));
-        deMemset(&securityAttr, 0, sizeof(securityAttr));
+        std::memset(&startInfo, 0, sizeof(startInfo));
+        std::memset(&securityAttr, 0, sizeof(securityAttr));
 
         // Security attributes for inheriting handle.
         securityAttr.nLength              = sizeof(SECURITY_ATTRIBUTES);
@@ -636,7 +635,7 @@ Win32TestProcess::~Win32TestProcess(void)
 
 void Win32TestProcess::start(const char *name, const char *params, const char *workingDir, const char *caseList)
 {
-    bool hasCaseList = strlen(caseList) > 0;
+    bool hasCaseList = std::strlen(caseList) > 0;
 
     XS_CHECK(!m_process);
 
@@ -669,7 +668,7 @@ void Win32TestProcess::start(const char *name, const char *params, const char *w
     if (hasCaseList)
         cmdLine += " --deqp-stdin-caselist";
 
-    if (strlen(params) > 0)
+    if (std::strlen(params) > 0)
         cmdLine += string(" ") + params;
 
     DE_ASSERT(!m_process);
@@ -677,7 +676,7 @@ void Win32TestProcess::start(const char *name, const char *params, const char *w
 
     try
     {
-        m_process->start(cmdLine.c_str(), strlen(workingDir) > 0 ? workingDir : nullptr);
+        m_process->start(cmdLine.c_str(), std::strlen(workingDir) > 0 ? workingDir : nullptr);
     }
     catch (const std::exception &e)
     {

@@ -22,9 +22,9 @@
  *//*--------------------------------------------------------------------*/
 
 #include "deMutex.hpp"
-#include "deMemory.h"
 
 #include <new>
+#include <cstring>
 
 namespace de
 {
@@ -37,7 +37,7 @@ namespace de
 Mutex::Mutex(uint32_t flags) : m_mutex(0)
 {
     deMutexAttributes attribs;
-    deMemset(&attribs, 0, sizeof(attribs));
+    std::memset(&attribs, 0, sizeof(attribs));
     attribs.flags = flags;
 
     m_mutex = deMutex_create(&attribs);

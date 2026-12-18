@@ -9,22 +9,31 @@
 #include "common/unsafe_buffers.h"
 
 #include "../src/tests/test_utils/runner/TestSuite.h"
+#include "common/span.h"
 #include "common/system_utils.h"
 
-#include <string.h>
+#include <iostream>
+#include <string_view>
 
 // This variable is also defined in angle_unittest_main.
 bool gVerbose = false;
 
 int main(int argc, char **argv)
 {
+    // SAFETY: The C++ standard guarantees that `argc` is non-negative and
+    // main()'s `argv` points to `argc` pointers to null-terminated strings.
+    angle::Span<char *> args = ANGLE_UNSAFE_BUFFERS(angle::Span(argv, static_cast<size_t>(argc)));
+
     bool runTestSuite = false;
 
-    for (int argIndex = 1; argIndex < argc; ++argIndex)
+    if (!args.empty())
     {
-        if (ANGLE_UNSAFE_TODO(strcmp(argv[argIndex], kRunTestSuite)) == 0)
+        for (const char *arg : args.subspan(1))
         {
-            runTestSuite = true;
+            if (std::string_view(arg) == kRunTestSuite)
+            {
+                runTestSuite = true;
+            }
         }
     }
 
@@ -34,24 +43,24 @@ int main(int argc, char **argv)
         return testSuite.run();
     }
 
-    if (argc != 3 || ANGLE_UNSAFE_TODO(strcmp(argv[1], kRunAppTestArg1)) != 0 ||
-        ANGLE_UNSAFE_TODO(strcmp(argv[2], kRunAppTestArg2)) != 0)
+    if (args.size() != 3 || std::string_view(args[1]) != kRunAppTestArg1 ||
+        std::string_view(args[2]) != kRunAppTestArg2)
     {
-        ANGLE_UNSAFE_TODO(fprintf(stderr, "Expected command line:\n%s %s %s\n", argv[0],
-                                  kRunAppTestArg1, kRunAppTestArg2));
+        const char *programName = args.empty() ? "test_utils_unittest_helper" : args[0];
+        std::cerr << "Expected command line:\n"
+                  << programName << " " << kRunAppTestArg1 << " " << kRunAppTestArg2 << "\n";
         return EXIT_FAILURE;
     }
 
     std::string env = angle::GetEnvironmentVar(kRunAppTestEnvVarName);
     if (env == "")
     {
-        ANGLE_UNSAFE_TODO(printf("%s", kRunAppTestStdout));
-        fflush(stdout);
-        ANGLE_UNSAFE_TODO(fprintf(stderr, "%s", kRunAppTestStderr));
+        std::cout << kRunAppTestStdout << std::flush;
+        std::cerr << kRunAppTestStderr;
     }
     else
     {
-        fprintf(stderr, "%s", env.c_str());
+        std::cerr << env;
     }
 
     return EXIT_SUCCESS;

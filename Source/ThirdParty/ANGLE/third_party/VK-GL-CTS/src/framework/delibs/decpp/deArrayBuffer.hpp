@@ -24,9 +24,9 @@
  *//*--------------------------------------------------------------------*/
 
 #include "deDefs.hpp"
-#include "deMemory.h"
 
 #include <new>
+#include <cstring>
 
 namespace de
 {
@@ -110,7 +110,7 @@ ArrayBuffer<T, Alignment, Stride>::ArrayBuffer(const T *ptr, size_t numElements)
         {
             // tightly packed
             const size_t storageSize = sizeof(T) * numElements;
-            deMemcpy(tmp.m_ptr, ptr, (int)storageSize);
+            std::memcpy(tmp.m_ptr, ptr, storageSize);
         }
         else
         {
@@ -135,7 +135,7 @@ ArrayBuffer<T, Alignment, Stride>::ArrayBuffer(const ArrayBuffer<T, Alignment, S
         const size_t storageSize = (other.m_cap - 1) * Stride + sizeof(T);
         ArrayBuffer tmp(other.m_cap);
 
-        deMemcpy(tmp.m_ptr, other.m_ptr, (int)storageSize);
+        std::memcpy(tmp.m_ptr, other.m_ptr, storageSize);
         swap(tmp);
     }
 }

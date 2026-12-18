@@ -272,28 +272,43 @@ if (angle_has_frame_capture) {
     include_dirs = [ "$angle_root/util/capture" ]
   }
 
-  angle_source_set("angle_frame_capture_test_utils") {
-    testonly = true
+  template("angle_frame_capture_test_utils_template") {
+    angle_source_set(target_name) {
+      testonly = true
 
-    if (restricted_traces_outside_of_apk) {
-      # On Android, if we are building the entire trace library,
-      # we need to load the libraries from outside the APK
-      defines = [ "ANGLE_TRACE_EXTERNAL_BINARIES" ]
+      if (invoker.external_trace_binaries) {
+        # On Android, if we are building the entire trace library,
+        # we need to load the libraries from outside the APK
+        defines = [ "ANGLE_TRACE_EXTERNAL_BINARIES" ]
+      }
+
+      sources = [
+        "capture/frame_capture_test_utils.cpp",
+        "capture/frame_capture_test_utils.h",
+        "capture/trace_interface.h",
+      ]
+      deps = [ "$angle_root/third_party/rapidjson" ]
+
+      public_configs += [ ":angle_frame_capture_test_utils_config" ]
+      public_deps = [
+        "$angle_root:angle_capture_common",
+        "$angle_root:angle_common",
+        "$angle_root:angle_compression",
+      ]
     }
+  }
 
-    sources = [
-      "capture/frame_capture_test_utils.cpp",
-      "capture/frame_capture_test_utils.h",
-      "capture/trace_interface.h",
-    ]
-    deps = [ "$angle_root/third_party/rapidjson" ]
+  angle_frame_capture_test_utils_template("angle_frame_capture_test_utils") {
+    external_trace_binaries = restricted_traces_outside_of_apk
+  }
 
-    public_configs += [ ":angle_frame_capture_test_utils_config" ]
-    public_deps = [
-      "$angle_root:angle_capture_common",
-      "$angle_root:angle_common",
-      "$angle_root:angle_compression",
-    ]
+  if (angle_trace_per_apk) {
+    # Trace APKs package their trace library, whether or not the trace
+    # libraries of angle_trace_tests are outside of its APK
+    angle_frame_capture_test_utils_template(
+        "angle_frame_capture_test_utils_trace_per_apk") {
+      external_trace_binaries = false
+    }
   }
 
   angle_shared_library("angle_trace_interpreter") {

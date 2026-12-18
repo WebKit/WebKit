@@ -207,8 +207,9 @@ class GenMetalTraverser : public TIntermTraverser
     size_t mMainUniformBufferIndex         = 0;
     size_t mDriverUniformsBindingIndex     = 0;
     size_t mUBOArgumentBufferBindingIndex  = 0;
-    bool mRasterOrderGroupsSupported       = false;
-    bool mWriteHelperSampleMask            = false;
+    bool mRasterOrderGroupsSupported            = false;
+    bool mWriteHelperSampleMask                 = false;
+    bool mObscureIndirectIndicesWithExtractBits = false;
 };
 }  // anonymous namespace
 
@@ -238,7 +239,8 @@ GenMetalTraverser::GenMetalTraverser(const TCompiler &compiler,
       mUBOArgumentBufferBindingIndex(compileOptions.metal.UBOArgumentBufferBindingIndex),
       mRasterOrderGroupsSupported(compileOptions.pls.fragmentSyncType ==
                                   ShFragmentSynchronizationType::RasterOrderGroups_Metal),
-      mWriteHelperSampleMask(ppc.writeHelperSampleMask)
+      mWriteHelperSampleMask(ppc.writeHelperSampleMask),
+      mObscureIndirectIndicesWithExtractBits(ppc.obscureIndirectIndicesWithExtractBits)
 {}
 
 void GenMetalTraverser::emitIndentation()
@@ -900,8 +902,7 @@ void GenMetalTraverser::emitPostQualifier(const EmitVariableDeclarationConfig &e
         case TQualifier::EvqBaryCoordInternal:
             if (evdConfig.isMainParameter)
             {
-                mOut << " [[barycentric_coord, function_constant("
-                     << sh::mtl::kUseBarycentricCoordinatesForHelperInvocationsConstName << ")]]";
+                mOut << " [[barycentric_coord]]";
             }
             break;
 
@@ -1858,8 +1859,18 @@ bool GenMetalTraverser::visitBinary(Visit, TIntermBinary *binaryNode)
             }
             else
             {
+                const bool obscureWithExtractBits =
+                    mObscureIndirectIndicesWithExtractBits && NeedsObscureIndirectIndex(leftType);
                 mOut << "ANGLE_int_clamp(";
+                if (obscureWithExtractBits)
+                {
+                    mOut << "metal::extract_bits(";
+                }
                 groupedTraverse(rightNode);
+                if (obscureWithExtractBits)
+                {
+                    mOut << ", 0u, 32u)";
+                }
                 mOut << ", 0, ";
                 if (leftType.isUnsizedArray())
                 {

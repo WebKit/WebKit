@@ -24,7 +24,7 @@
 #include "tcuThreadUtil.hpp"
 
 #include "deClock.h"
-#include "deMemory.h"
+#include <cstring>
 
 using de::SharedPtr;
 using std::vector;
@@ -256,7 +256,7 @@ DataBlock::DataBlock(SharedPtr<Event> event) : Object("DataBlock", event)
 void DataBlock::setData(size_t size, const void *data)
 {
     m_data = std::vector<uint8_t>(size);
-    deMemcpy(&(m_data[0]), data, size);
+    std::memcpy(&(m_data[0]), data, size);
 }
 
 CompareData::CompareData(SharedPtr<DataBlock> a, SharedPtr<DataBlock> b) : Operation("CompareData"), m_a(a), m_b(b)

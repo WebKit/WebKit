@@ -162,7 +162,7 @@ TEST_P(BaseInstanceOverflowTest, BaseInstanceOverflow2)
         ANGLE_SKIP_TEST_IF(error == GL_OUT_OF_MEMORY);
 
         const bool largeBuffersMayBeInvalid = !isMetalRenderer();
-        if (largeBuffersMayBeInvalid)
+        if (largeBuffersMayBeInvalid || error == GL_INVALID_OPERATION)
         {
             continue;
         }

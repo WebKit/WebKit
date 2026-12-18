@@ -130,6 +130,12 @@ TIntermTyped &CoerceSimple(const TType &toType, TIntermTyped &fromNode);
 
 TIntermTyped &AsType(SymbolEnv &symbolEnv, const TType &toType, TIntermTyped &fromNode);
 
+// Returns true iff indirect indices into an object of `type` need to be obscured at runtime (i.e.
+// not resource, interface-block, or fragment-output arrays that backends expect to resolve to
+// constant binding slots, e.g. via loop unrolling). Note that array members inside a UBO (e.g.
+// ubo.u_array[i]) do not have type.isInterfaceBlock() == true, so they are still obscured.
+bool NeedsObscureIndirectIndex(const TType &type);
+
 }  // namespace sh
 
 #endif  // COMPILER_TRANSLATOR_MSL_ASTHELPERS_H_

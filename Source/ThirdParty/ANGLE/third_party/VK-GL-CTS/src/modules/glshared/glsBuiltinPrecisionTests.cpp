@@ -25,7 +25,6 @@
 #include "glsBuiltinPrecisionTests.hpp"
 
 #include "deMath.h"
-#include "deMemory.h"
 #include "deDefs.hpp"
 #include "deRandom.hpp"
 #include "deSTLUtil.hpp"

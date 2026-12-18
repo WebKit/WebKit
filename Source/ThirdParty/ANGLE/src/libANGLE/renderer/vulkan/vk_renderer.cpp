@@ -1217,6 +1217,11 @@ uint32_t GetMemoryTypeBitsExcludingHostVisible(Renderer *renderer,
 {
     const vk::MemoryProperties &memoryProperties = renderer->getMemoryProperties();
     ASSERT(memoryProperties.getMemoryTypeCount() <= 32);
+
+    // Drivers must not set bits at or above memoryTypeCount, but the Vulkan mock ICD does. Such a
+    // bit does not name a memory type. Drop it, so that the lookup below never reads memoryTypes
+    // past its valid entries.
+    availableMemoryTypeBits &= angle::BitMask<uint32_t>(memoryProperties.getMemoryTypeCount());
     uint32_t memoryTypeBitsOut = availableMemoryTypeBits;
 
     // For best allocation results, the memory type indices that include the host-visible flag bit
@@ -1936,7 +1941,7 @@ void DumpPipelineCacheGraph(Renderer *renderer, const std::ostringstream &graph)
     filename += std::to_string(sContextIndex.fetch_add(1));
     filename += ".dump";
 
-    INFO() << "Dumping pipeline cache transition graph to: \"" << filename << "\"";
+    INFO() << "Dumping pipeline cache graph to: \"" << filename << "\"";
 
     std::ofstream out = std::ofstream(filename, std::ofstream::binary);
     if (!out.is_open())
@@ -2247,11 +2252,11 @@ Renderer::Renderer()
     ASSERT(IsLittleEndian());
 
     mDumpPipelineCacheGraph =
-        (angle::GetEnvironmentVarOrAndroidProperty("ANGLE_DUMP_PIPELINE_CACHE_GRAPH",
-                                                   "angle.dump_pipeline_cache_graph") == "1");
+        (angle::GetEnvironmentVarOrAndroidProperty("DEBUG_ANGLE_DUMP_PIPELINE_CACHE_GRAPH",
+                                                   "debug.angle.dump_pipeline_cache_graph") == "1");
 
     mPipelineCacheGraphDumpPath = angle::GetEnvironmentVarOrAndroidProperty(
-        "ANGLE_PIPELINE_CACHE_GRAPH_DUMP_PATH", "angle.pipeline_cache_graph_dump_path");
+        "DEBUG_ANGLE_PIPELINE_CACHE_GRAPH_DUMP_PATH", "debug.angle.pipeline_cache_graph_dump_path");
     if (mPipelineCacheGraphDumpPath.size() == 0)
     {
         mPipelineCacheGraphDumpPath = kDefaultPipelineCacheGraphDumpPath;
@@ -6385,10 +6390,13 @@ void Renderer::initFeatures(const vk::ExtensionNameList &deviceExtensionNames,
         &mFeatures, preferDrawClearOverVkCmdClearAttachments,
         isQualcommProprietary && driverVersion < angle::VersionTriple(512, 762, 12));
 
-    // R32F imageAtomicExchange emulation is done if shaderImageFloat32Atomics feature is not
-    // supported.
-    ANGLE_FEATURE_CONDITION(&mFeatures, emulateR32fImageAtomicExchange,
-                            mShaderAtomicFloatFeatures.shaderImageFloat32Atomics != VK_TRUE);
+    // R32F imageAtomicExchange needs support for both images and texel buffers.  The
+    // shaderImageFloat32Atomics feature does not guarantee atomic support for R32F buffer views.
+    ANGLE_FEATURE_CONDITION(
+        &mFeatures, emulateR32fImageAtomicExchange,
+        mShaderAtomicFloatFeatures.shaderImageFloat32Atomics != VK_TRUE ||
+            !hasBufferFormatFeatureBits(angle::FormatID::R32_FLOAT,
+                                        VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_ATOMIC_BIT));
 
     // Whether non-conformant configurations and extensions should be exposed.
     ANGLE_FEATURE_CONDITION(&mFeatures, exposeNonConformantExtensionsAndVersions,
@@ -6467,14 +6475,16 @@ void Renderer::initFeatures(const vk::ExtensionNameList &deviceExtensionNames,
                             mSwapchainMaintenance1Features.swapchainMaintenance1 == VK_TRUE &&
                                 useVulkanSwapchain == UseVulkanSwapchain::Yes);
 
-    // ANI crashes on NVIDIA/Wayland on a swapchain with deferred memory allocation.
-    // http://anglebug.com/499347835
-    // Keyed on the window system this display resolved to, so it covers the
-    // Wayland WSI exactly and leaves XWayland's xcb swapchains alone.
+    // Disable deferred swapchain memory allocation on Linux NVIDIA due to driver bugs on both WSI
+    // backends:
+    // - Wayland: vkAcquireNextImageKHR crashes on swapchains created with deferred memory
+    //   allocation (http://anglebug.com/499347835).
+    // - X11: vkCreateSwapchainKHR succeeds, but vkGetSwapchainImagesKHR intermittently fails with
+    //   "Failed to map swapchain image (249561094)" (observed on driver 595.104.02, causing
+    //   eglCreateWindowSurface to fail with EGL_BAD_SURFACE; http://anglebug.com/594493198).
     ANGLE_FEATURE_CONDITION(
         &mFeatures, swapchainDeferredMemoryAllocation,
-        mFeatures.supportsSwapchainMaintenance1.enabled &&
-            !(nativeWindowSystem == angle::NativeWindowSystem::Wayland && isNvidia));
+        mFeatures.supportsSwapchainMaintenance1.enabled && !(IsLinux() && isNvidia));
 
     // The VK_EXT_legacy_dithering extension enables dithering support without emulation
     // Disable the usage of VK_EXT_legacy_dithering on ARM until the driver bug
@@ -6965,21 +6975,21 @@ void Renderer::initFeatures(const vk::ExtensionNameList &deviceExtensionNames,
                             mPipelineProtectedAccessFeatures.pipelineProtectedAccess == VK_TRUE &&
                                 mProtectedMemoryFeatures.protectedMemory == VK_TRUE);
 
-    // VK_EXT_graphics_pipeline_library is available on NVIDIA drivers earlier
-    // than version 531, but there are transient visual glitches with rendering
-    // on those earlier versions.  http://anglebug.com/42266655
+    // VK_EXT_graphics_pipeline_library is not used where it is known to be broken:
     //
-    // On RADV, creating graphics pipeline can crash in the driver.  http://crbug.com/1497512
-    //
-    // Some unacceptable performance degradation has been observed on device with ARM proprietary
-    // driver when graphics pipeline is enabled, therefore it's recommended to disable it until the
-    // problematic area gets addressed and fixed. http://anglebug.com/404581992
-    //
-    // PowerVR graphics pipeline support is in development and not yet tested with ANGLE.
+    // - It is available on NVIDIA drivers earlier than version 531, but there are transient visual
+    //   glitches with rendering on those earlier versions.  http://anglebug.com/42266655
+    // - On RADV, creating graphics pipeline can crash in the driver.  http://crbug.com/1497512
+    // - PowerVR graphics pipeline support is in development and not yet tested with ANGLE.
+    const bool isGraphicsPipelineLibraryBroken =
+        (isNvidia && driverVersion < angle::VersionTriple(531, 0, 0)) || isRADV || isPowerVR;
+
+    // For testing, allowGraphicsPipelineLibraryForTesting uses it wherever it is supported, so that
+    // it can be developed on drivers where it is not otherwise used.
     ANGLE_FEATURE_CONDITION(&mFeatures, supportsGraphicsPipelineLibrary,
                             mGraphicsPipelineLibraryFeatures.graphicsPipelineLibrary == VK_TRUE &&
-                                (!isNvidia || driverVersion >= angle::VersionTriple(531, 0, 0)) &&
-                                !isRADV && !isARMProprietary && !isPowerVR);
+                                (mFeatures.allowGraphicsPipelineLibraryForTesting.enabled ||
+                                 !isGraphicsPipelineLibraryBroken));
 
     // When VK_EXT_graphics_pipeline_library is not used:
     //
@@ -7066,7 +7076,6 @@ void Renderer::initFeatures(const vk::ExtensionNameList &deviceExtensionNames,
 
     // Off by default while pipeline binaries are tested.  Tests turn them on with
     // allowPipelineBinariesForTesting, which only takes effect where the extension is supported.
-    ANGLE_FEATURE_CONDITION(&mFeatures, allowPipelineBinariesForTesting, false);
     ANGLE_FEATURE_CONDITION(&mFeatures, preferPipelineBinaries,
                             mFeatures.supportsPipelineBinary.enabled &&
                                 mFeatures.allowPipelineBinariesForTesting.enabled);
@@ -7086,6 +7095,14 @@ void Renderer::initFeatures(const vk::ExtensionNameList &deviceExtensionNames,
     // from the libraries directly.
     ANGLE_FEATURE_CONDITION(&mFeatures, cachePipelineBinariesForLinkedPipelines,
                             isQualcommProprietary);
+
+    // On NVIDIA drivers (observed on Linux 595.104.02 through 620.70.06, and Windows 610.47
+    // through 621.47), vkGetPipelineKeyKHR with pPipelineCreateInfo == nullptr has an off-by-one
+    // stack write that corrupts a callee-saved register (%rbx on Linux, %rdi on Windows).  Per-
+    // pipeline vkGetPipelineKeyKHR and all other pipeline binary entry points are unaffected.
+    // Avoid calling the global key query and synthesize the key from VkPhysicalDeviceProperties
+    // instead.  http://anglebug.com/594728341  https://forums.developer.nvidia.com/t/373306
+    ANGLE_FEATURE_CONDITION(&mFeatures, avoidGlobalPipelineBinaryKeyQuery, isNvidia);
 
     // To avoid memory bloating due to using pipeline caches per program, the pipeline cache in the
     // renderer can be used.

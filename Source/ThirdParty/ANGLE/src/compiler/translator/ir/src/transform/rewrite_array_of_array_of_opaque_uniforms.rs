@@ -175,10 +175,11 @@ fn multiply_index_by_stride(
     index: TypedId,
     stride: u32,
 ) -> TypedId {
-    // Make sure the type of all indices match by using unsigned int for all
-    let stride_constant = ir_meta.get_constant_uint_typed(stride, index.precision);
-    let index = if index.type_id == TYPE_ID_INT {
-        builder.construct(ir_meta, TYPE_ID_UINT, vec![index], None)
+    // Make sure the type of all indices match by using int for all.  Note that uint is not
+    // available in ESSL 1.00.
+    let stride_constant = ir_meta.get_constant_int_typed(stride as i32, index.precision);
+    let index = if index.type_id == TYPE_ID_UINT {
+        builder.construct(ir_meta, TYPE_ID_INT, vec![index], None)
     } else {
         index
     };

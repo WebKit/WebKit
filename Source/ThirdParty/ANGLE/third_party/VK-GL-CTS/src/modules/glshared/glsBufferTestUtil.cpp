@@ -34,7 +34,6 @@
 #include "gluRenderContext.hpp"
 #include "gluStrUtil.hpp"
 #include "gluShaderProgram.hpp"
-#include "deMemory.h"
 #include "deStringUtil.hpp"
 #include "deArrayUtil.hpp"
 
@@ -42,6 +41,7 @@
 
 #include "glwEnums.hpp"
 #include "glwFunctions.hpp"
+#include <cstring>
 
 namespace deqp
 {
@@ -360,7 +360,7 @@ void BufferWriteMapWriter::write(uint32_t buffer, int offset, int numBytes, cons
     void *ptr = glMapBufferRange(target, offset, numBytes, GL_MAP_WRITE_BIT);
     GLU_CHECK_MSG("glMapBufferRange");
 
-    deMemcpy(ptr, bytes, numBytes);
+    std::memcpy(ptr, bytes, numBytes);
 
     glUnmapBuffer(target);
     glBindBuffer(target, 0);

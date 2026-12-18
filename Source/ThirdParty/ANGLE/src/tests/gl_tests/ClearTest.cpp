@@ -3268,6 +3268,139 @@ TEST_P(ClearTestES3, ClearBuffer1OnDefaultFramebufferNoAssert)
     EXPECT_GL_NO_ERROR();
 }
 
+// Functional test for NonRedundantDepthStencilClearWithScissor1 (a).
+TEST_P(ClearTestES3, ClearDepthStencilWithScissor1a)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLRenderbuffer depth;
+    glBindRenderbuffer(GL_RENDERBUFFER, depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, kSize, kSize);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth);
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Initial clear
+    glClearDepthf(0.99f);
+    glClearStencil(0xAA);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // Clear depth/stencil with scissor (first clear). Should NOT be skipped!
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, 1, 1);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // Clear depth/stencil again with different value with scissor disabled, should NOT be skipped!
+    glClearDepthf(0.88f);
+    glClearStencil(0xBB);
+    glDisable(GL_SCISSOR_TEST);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    verifyDepth(0.88f, kSize);
+    verifyStencil(0xBB, kSize);
+}
+
+// Functional test for NonRedundantDepthStencilClearWithScissor1 (b).
+TEST_P(ClearTestES3, ClearDepthStencilWithScissor1b)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLRenderbuffer depth;
+    glBindRenderbuffer(GL_RENDERBUFFER, depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, kSize, kSize);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth);
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Initial clear
+    glClearDepthf(0.99f);
+    glClearStencil(0xAA);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // Clear depth/stencil with scissor (first clear). Should NOT be skipped!
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0, 0, 1, 1);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // Clear depth/stencil again with different value with scissor disabled, should NOT be skipped!
+    glClearDepthf(0.88f);
+    glClearStencil(0xBB);
+    glDisable(GL_SCISSOR_TEST);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // Clear depth/stencil again with same value with scissor enabled, should NOT be skipped!
+    glEnable(GL_SCISSOR_TEST);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // Need to disable scissor before verification
+    glDisable(GL_SCISSOR_TEST);
+    verifyDepth(0.88f, kSize);
+    verifyStencil(0xBB, kSize);
+}
+
+// Functional test for NonRedundantDepthStencilClearWithScissor2
+TEST_P(ClearTestES3, ClearDepthStencilWithScissor2)
+{
+    constexpr GLsizei kSize = 16;
+
+    GLTexture color;
+    glBindTexture(GL_TEXTURE_2D, color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLRenderbuffer depth;
+    glBindRenderbuffer(GL_RENDERBUFFER, depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, kSize, kSize);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth);
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Initial clear
+    glClearDepthf(0.99f);
+    glClearStencil(0xAA);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // Draw something
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+    ASSERT_GL_NO_ERROR();
+
+    // Clear depth/stencil without scissor (first clear)
+    glClearDepthf(0.88f);
+    glClearStencil(0xBB);
+    glDisable(GL_SCISSOR_TEST);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // Clear depth/stencil again with the same value with scissor enabled, should NOT be skipped!
+    glScissor(0, 0, 1, 1);
+    glEnable(GL_SCISSOR_TEST);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // Need to disable scissor before verification
+    glDisable(GL_SCISSOR_TEST);
+    verifyDepth(0.88f, kSize);
+    verifyStencil(0xBB, kSize);
+}
+
 // Clears many small concentric rectangles using scissor regions.
 TEST_P(ClearTest, InceptionScissorClears)
 {
@@ -4663,6 +4796,58 @@ void main() { oColor = uvec4(5u); })";
         EXPECT_EQ(clearVal, pixel);
         EXPECT_GL_NO_ERROR();
     }
+}
+
+// Tests that clearing an invalidated FBO while a UBO is bound and no program is active does not
+// crash when StateManagerGL re-syncs state (crbug.com/591332996).
+TEST_P(ClearTestES3, ClearAfterInvalidateWithUBOAndNoProgram)
+{
+    constexpr char kFS[] = R"(#version 300 es
+precision mediump float;
+layout(std140) uniform ColorBlock {
+    vec4 color;
+};
+out vec4 fragColor;
+void main()
+{
+    fragColor = color;
+})";
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
+    ASSERT_NE(0u, program);
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 16, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Draw once with a UBO so StateManagerGL tracks the native UBO binding.
+    GLBuffer ubo;
+    glBindBuffer(GL_UNIFORM_BUFFER, ubo);
+    constexpr std::array<GLfloat, 4> kData = {1.0f, 0.0f, 0.0f, 1.0f};
+    glBufferData(GL_UNIFORM_BUFFER, sizeof(kData), kData.data(), GL_STATIC_DRAW);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 0, ubo);
+    GLuint blockIndex = glGetUniformBlockIndex(program, "ColorBlock");
+    ASSERT_NE(GL_INVALID_INDEX, blockIndex);
+    glUniformBlockBinding(program, blockIndex, 0);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+
+    // Unbind the program, then delete the UBO so StateManagerGL marks
+    // DIRTY_BIT_UNIFORM_BUFFER_BINDINGS in mLocalDirtyBits while no program is active.
+    glUseProgram(0);
+    ubo.reset();
+
+    const GLenum attachment = GL_COLOR_ATTACHMENT0;
+    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &attachment);
+
+    glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    EXPECT_PIXEL_COLOR_EQ(8, 8, GLColor::green);
+    EXPECT_GL_NO_ERROR();
 }
 
 // Tests that issuing an application depth clear with the same value right after

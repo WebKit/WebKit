@@ -390,6 +390,8 @@ def _run_tests(args, tests, extra_flags, env, screenshot_dir, results, test_resu
         batches = _get_batches(traces, batch_size)
 
         for batch in _get_filtered_batch(batches, args):
+            if not batch:
+                continue
             if angle_test_util.IsAndroid():
                 android_helper.PrepareRestrictedTraces(batch)
 
@@ -470,6 +472,16 @@ def main():
     parser.add_argument('--isolated-script-test-perf-output', type=str)
     parser.add_argument('-f', '--isolated-script-test-filter', '--filter', type=str)
     parser.add_argument('--test-suite', help='Test suite to run.', default=DEFAULT_TEST_SUITE)
+    parser.add_argument(
+        '--trace-per-apk',
+        help='Android: run the traces from the trace APKs of a build with '
+        'angle_trace_per_apk = true.',
+        action='store_true')
+    parser.add_argument(
+        '--keep-trace-apks',
+        help='With --trace-per-apk: keep each trace APK installed after its tests, instead of '
+        'uninstalling it before the next trace and at the end of the run.',
+        action='store_true')
     parser.add_argument('--render-test-output-dir', help='Directory to store screenshots')
     parser.add_argument('--xvfb', help='Start xvfb.', action='store_true')
     parser.add_argument(
@@ -525,7 +537,14 @@ def main():
     if angle_test_util.HasGtestShardsAndIndex(env):
         args.shard_count, args.shard_index = angle_test_util.PopGtestShardsAndIndex(env)
 
-    angle_test_util.Initialize(args.test_suite)
+    angle_test_util.Initialize(args.test_suite, args.trace_per_apk)
+    android_helper.SetKeepTraceApks(args.keep_trace_apks)
+
+    if android_helper.IsTracePerApkMode() and not android_helper.TracePackageBundlesAngle():
+        # Without bundled ANGLE we get native screenshots causing mismatches
+        logging.fatal('Trimmed trace APKs (angle_trace_apks_trimmed = true) do not include ANGLE, '
+                      'so they do not support the gold tests.')
+        return 1
 
     results = {
         'tests': {},
@@ -581,6 +600,8 @@ def main():
         traceback.print_exc()
         results['interrupted'] = True
         rc = 1
+    finally:
+        android_helper.UninstallCurrentTraceApk()
 
     if test_results:
         results['tests']['angle_restricted_trace_gold_tests'] = test_results

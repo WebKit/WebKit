@@ -13,6 +13,9 @@
     'angle-features': {
       'filepath': 'util/autogen/angle_features_autogen.h',
     },
+    'shader-translators': {
+      'filepath': 'src/compiler/translator/',
+    },
     'vulkan': {
       'filepath': 'src/libANGLE/renderer/vulkan/',
     },
@@ -26,6 +29,7 @@
       'kaiyili+angleWatchAngleFeatures@google.com',
       'battlestar-gfx@google.com'
     ],
+    'shader-translators': ['yuxinhu+angleWatchShader@google.com'],
     'vulkan': ['cclao+angleWatchVk@google.com'],
   },
 }

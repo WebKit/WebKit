@@ -1178,7 +1178,7 @@ angle::Result TextureD3D::initializeContents(const gl::Context *context,
         GLint levelIndex            = index.getLevelIndex();
         tempLayerCounts[levelIndex] = getLayerCount(levelIndex);
         gl::ImageIndexIterator iterator =
-            gl::ImageIndexIterator::Make2DArray(levelIndex, levelIndex + 1, tempLayerCounts.data());
+            gl::ImageIndexIterator::Make2DArray(levelIndex, levelIndex + 1, tempLayerCounts);
         while (iterator.hasNext())
         {
             ANGLE_TRY(initializeContents(context, GL_NONE, iterator.next()));
@@ -1187,12 +1187,9 @@ angle::Result TextureD3D::initializeContents(const gl::Context *context,
     }
     else if (index.getType() == gl::TextureType::_2DMultisampleArray && !index.hasLayer())
     {
-        std::array<GLint, gl::IMPLEMENTATION_MAX_TEXTURE_LEVELS> tempLayerCounts;
-
         ASSERT(index.getLevelIndex() == 0);
-        tempLayerCounts[0] = getLayerCount(0);
         gl::ImageIndexIterator iterator =
-            gl::ImageIndexIterator::Make2DMultisampleArray(tempLayerCounts.data());
+            gl::ImageIndexIterator::Make2DMultisampleArray(getLayerCount(0));
         while (iterator.hasNext())
         {
             ANGLE_TRY(initializeContents(context, GL_NONE, iterator.next()));
@@ -4046,8 +4043,7 @@ angle::Result TextureD3D_2DArray::redefineImage(const gl::Context *context,
 
 gl::ImageIndexIterator TextureD3D_2DArray::imageIterator() const
 {
-    return gl::ImageIndexIterator::Make2DArray(0, mTexStorage->getLevelCount(),
-                                               mLayerCounts.data());
+    return gl::ImageIndexIterator::Make2DArray(0, mTexStorage->getLevelCount(), mLayerCounts);
 }
 
 gl::ImageIndex TextureD3D_2DArray::getImageIndex(GLint mip, GLint layer) const
@@ -4477,7 +4473,7 @@ angle::Result TextureD3D_2DMultisampleArray::getRenderTarget(const gl::Context *
 
 gl::ImageIndexIterator TextureD3D_2DMultisampleArray::imageIterator() const
 {
-    return gl::ImageIndexIterator::Make2DMultisampleArray(&mLayerCount);
+    return gl::ImageIndexIterator::Make2DMultisampleArray(mLayerCount);
 }
 
 gl::ImageIndex TextureD3D_2DMultisampleArray::getImageIndex(GLint mip, GLint layer) const

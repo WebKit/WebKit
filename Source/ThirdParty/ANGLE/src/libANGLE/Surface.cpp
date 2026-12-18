@@ -319,12 +319,12 @@ Error Surface::onDestroy(const ThreadSafeDisplay *display)
 
 void Surface::setLabel(EGLLabelKHR label)
 {
-    mState.label = label;
+    mState.label.store(label, std::memory_order_relaxed);
 }
 
 EGLLabelKHR Surface::getLabel() const
 {
-    return mState.label;
+    return mState.label.load(std::memory_order_relaxed);
 }
 
 EGLint Surface::getType() const

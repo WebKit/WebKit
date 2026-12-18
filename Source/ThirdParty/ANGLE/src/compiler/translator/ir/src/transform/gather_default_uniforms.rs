@@ -22,8 +22,8 @@ fn is_opaque_type(ir_meta: &IRMeta, type_id: TypeId) -> bool {
 }
 
 pub struct Options {
-    pub struct_name: &'static str,
-    pub instance_name: &'static str,
+    pub struct_name: &'static IrStr,
+    pub instance_name: &'static IrStr,
     pub block_storage: BlockStorage,
 }
 
@@ -35,9 +35,7 @@ struct State<'a> {
 
 pub fn run(ir: &mut IR, options: &Options) {
     let default_uniforms = gather_uniforms(&ir.meta);
-    if default_uniforms.is_empty() {
-        return;
-    }
+    debug_assert!(!default_uniforms.is_empty());
 
     let (block_typed_id, default_uniform_map) =
         declare_default_uniforms_block(&mut ir.meta, options, &default_uniforms);
@@ -92,8 +90,6 @@ fn gather_uniforms(ir_meta: &IRMeta) -> Vec<VariableId> {
 
             var.decorations.has(Decoration::Uniform)
                 && !has_decoration!(var.decorations, Decoration::Block)
-                && !var.decorations.has(Decoration::Buffer)
-                && var.built_in.is_none()
                 && !is_opaque_type(ir_meta, var.type_id)
         })
         .collect()
@@ -110,8 +106,12 @@ fn declare_default_uniforms_block(
     for (index, &var_id) in default_uniforms.iter().enumerate() {
         let var = ir_meta.get_variable(var_id);
         let pointee_type_id = ir_meta.get_pointee_type(var.type_id);
+
+        debug_assert!(!var.decorations.has(Decoration::Buffer));
+        debug_assert!(var.built_in.is_none());
+
         let field = Field::new(
-            var.name,
+            var.name.clone(),
             pointee_type_id,
             var.precision,
             var.precise,
@@ -135,7 +135,7 @@ fn declare_default_uniforms_block(
     let (_block_var_id, block_typed_id) = ir_meta.declare_variable(
         Name::new_exact(options.instance_name),
         struct_type_id,
-        Precision::High,
+        Precision::NotApplicable,
         false,
         decorations,
         None,

@@ -367,7 +367,7 @@ TIntermTyped *DriverUniform::getNegFlipXY(TSymbolTable *symbolTable, DriverUnifo
     TIntermTyped *flipXY = getFlipXY(symbolTable, stage);
 
     constexpr std::array<float, 2> kMultiplier = {1, -1};
-    return new TIntermBinary(EOpMul, flipXY, CreateVecNode(kMultiplier.data(), 2, EbpLow));
+    return new TIntermBinary(EOpMul, flipXY, CreateVecNode(kMultiplier, EbpLow));
 }
 
 TIntermTyped *DriverUniform::getSwapXY() const

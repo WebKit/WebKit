@@ -539,9 +539,9 @@ class RewritePipelineVarOutputBuilder
             else if (astVar->getType().isMatrix())
             {
                 // E.g.
-                // @location(@@@@@@) outMatArr_col0 : vec3<f32>,
-                // @location(@@@@@@) outMatArr_col1 : vec3<f32>,
-                // @location(@@@@@@) outMatArr_col2 : vec3<f32>,
+                // @location(@@@@@@) ANGLE_io_0_uoutMatArr : vec3<f32>,
+                // @location(@@@@@@) ANGLE_io_1_uoutMatArr : vec3<f32>,
+                // @location(@@@@@@) ANGLE_io_2_uoutMatArr : vec3<f32>,
 
                 TStringStream colVarList;
 
@@ -557,8 +557,8 @@ class RewritePipelineVarOutputBuilder
                     WriteWgslType(rowVecTypeStream, rowVecAstType, {});
                     TString rowVecType = rowVecTypeStream.str();
 
-                    ImmutableString colVarName =
-                        BuildConcatenatedImmutableString(userVarNameStr.c_str(), "_col", i);
+                    ImmutableString colVarName = BuildConcatenatedImmutableString(
+                        "ANGLE_io_", static_cast<unsigned>(i), userVarNameStr.c_str());
 
                     if (ioType == IOType::Input)
                     {
@@ -579,9 +579,12 @@ class RewritePipelineVarOutputBuilder
                     if (ioType == IOType::Output)
                     {
                         // e.g.
-                        // ANGLE_output_annotated.outMatArr_col0 = ANGLE_output_global.outMatArr[0];
-                        // ANGLE_output_annotated.outMatArr_col1 = ANGLE_output_global.outMatArr[1];
-                        // ANGLE_output_annotated.outMatArr_col2 = ANGLE_output_global.outMatArr[2];
+                        // ANGLE_output_annotated.ANGLE_io_0_uoutMatArr =
+                        //   ANGLE_output_global._uoutMatArr[0];
+                        // ANGLE_output_annotated.ANGLE_io_1_uoutMatArr =
+                        //   ANGLE_output_global._uoutMatArr[1];
+                        // ANGLE_output_annotated.ANGLE_io_2_uoutMatArr =
+                        //   ANGLE_output_global._uoutMatArr[2];
                         ImmutableString extractColVec = BuildConcatenatedImmutableString(
                             toStruct, '.', colVarName, " = ", fromStruct, '.',
                             userVarNameStr.c_str(), '[', i, "];");
@@ -593,8 +596,10 @@ class RewritePipelineVarOutputBuilder
                 // input block.
                 if (ioType == IOType::Input)
                 {
-                    // e.g. ANGLE_input_global.inMat = mat3x3<f32>(ANGLE_input_annotated.inMat_col0,
-                    // ANGLE_input_annotated.inMat_col1, ANGLE_input_annotated.inMat_col2);
+                    // e.g. ANGLE_input_global._uinMat =
+                    // mat3x3<f32>(ANGLE_input_annotated.ANGLE_io_0_uinMat,
+                    // ANGLE_input_annotated.ANGLE_io_1_uinMat,
+                    // ANGLE_input_annotated.ANGLE_io_2_uinMat);
                     ImmutableString conversion = BuildConcatenatedImmutableString(
                         toStruct, ".", userVarNameStr.c_str(), " = ", type.c_str(), '(',
                         colVarList.str().c_str(), ");");

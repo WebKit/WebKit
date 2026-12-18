@@ -230,6 +230,7 @@ class Shader final : angle::NonCopyable, public LabeledObject
 const char *GetShaderTypeString(ShaderType type);
 std::string GetShaderDumpFileDirectory();
 std::string GetShaderDumpFileName(size_t shaderHash);
+std::string GetShaderDumpFilePath(size_t shaderHash, const char *suffix);
 
 // Block until the compilation job is finished.  This can be used by the program link job to wait
 // for shader compilation.  As such, it may be called by multiple threads without holding a lock and

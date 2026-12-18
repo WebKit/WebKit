@@ -11,6 +11,7 @@
 
 #include "common/PackedEnums.h"
 #include "common/mathutil.h"
+#include "common/span.h"
 #include "libANGLE/angletypes.h"
 
 #include "angle_gl.h"
@@ -103,9 +104,11 @@ class ImageIndexIterator
     static ImageIndexIterator MakeRectangle(GLint minMip, GLint maxMip);
     static ImageIndexIterator MakeCube(GLint minMip, GLint maxMip);
     static ImageIndexIterator Make3D(GLint minMip, GLint maxMip, GLint minLayer, GLint maxLayer);
-    static ImageIndexIterator Make2DArray(GLint minMip, GLint maxMip, const GLsizei *layerCounts);
+    static ImageIndexIterator Make2DArray(GLint minMip,
+                                          GLint maxMip,
+                                          angle::Span<const GLsizei> layerCounts);
     static ImageIndexIterator Make2DMultisample();
-    static ImageIndexIterator Make2DMultisampleArray(const GLsizei *layerCounts);
+    static ImageIndexIterator Make2DMultisampleArray(GLsizei layerCount);
     static ImageIndexIterator MakeGeneric(TextureType type,
                                           GLint minMip,
                                           GLint maxMip,
@@ -120,13 +123,13 @@ class ImageIndexIterator
     ImageIndexIterator(TextureType type,
                        const Range<GLint> &mipRange,
                        const Range<GLint> &layerRange,
-                       const GLsizei *layerCounts);
+                       angle::Span<const GLsizei> layerCounts);
 
     GLint maxLayer() const;
 
     const Range<GLint> mMipRange;
     const Range<GLint> mLayerRange;
-    const GLsizei *const mLayerCounts;
+    const angle::Span<const GLsizei> mLayerCounts;
 
     ImageIndex mCurrentIndex;
 };

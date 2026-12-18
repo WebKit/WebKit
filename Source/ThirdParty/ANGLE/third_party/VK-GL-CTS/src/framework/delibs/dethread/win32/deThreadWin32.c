@@ -22,6 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "deThread.h"
+#include <string.h>
 
 #if (DE_OS == DE_OS_WIN32 || DE_OS == DE_OS_WINCE)
 
@@ -165,7 +166,7 @@ void parseWin32ProcessorInfo(ProcessorInfo *dst, const SYSTEM_LOGICAL_PROCESSOR_
 {
     const SYSTEM_LOGICAL_PROCESSOR_INFORMATION *cur = src;
 
-    deMemset(dst, 0, sizeof(ProcessorInfo));
+    memset(dst, 0, sizeof(ProcessorInfo));
 
     while (((const uint8_t *)cur - (const uint8_t *)src) + sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION) <= numBytes)
     {

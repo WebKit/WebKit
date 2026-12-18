@@ -33,7 +33,12 @@ VkImageImageSiblingVk::VkImageImageSiblingVk(EGLClientBuffer buffer,
     mInternalFormat = static_cast<GLenum>(attribs.get(EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, GL_NONE));
 }
 
-VkImageImageSiblingVk::~VkImageImageSiblingVk() = default;
+VkImageImageSiblingVk::~VkImageImageSiblingVk()
+{
+    // mVkImage is owned by the caller, so release the handle if initImpl() failed before
+    // transferring it to mImage.
+    mVkImage.release();
+}
 
 egl::Error VkImageImageSiblingVk::initialize(const egl::Display *display)
 {
@@ -50,14 +55,53 @@ angle::Result VkImageImageSiblingVk::initImpl(DisplayVk *displayVk)
 
     const angle::Format &format = angle::Format::Get(formatID);
 
-    angle::FormatID intendedFormatID;
+    angle::FormatID intendedFormatID = angle::FormatID::NONE;
     if (mInternalFormat != GL_NONE)
     {
-        // If EGL_TEXTURE_INTERNAL_FORMAT_ANGLE is provided for eglCreateImageKHR(),
-        // the provided format will be used for mFormat and intendedFormat.
-        GLenum type      = gl::GetSizedInternalFormatInfo(format.glInternalFormat).type;
-        mFormat          = gl::Format(mInternalFormat, type);
-        intendedFormatID = angle::Format::InternalFormatToID(mFormat.info->sizedInternalFormat);
+        // If EGL_TEXTURE_INTERNAL_FORMAT_ANGLE is GL_RGB for a 4-bpp RGBA8/BGRA8 VkImage,
+        // deduce the corresponding RGBX8/BGRX8 format so the GL format table matches the
+        // imported VkImage's actual 4-bpp format and channel order.
+        bool isRGBX = false;
+        if (mInternalFormat == GL_RGB)
+        {
+            switch (formatID)
+            {
+                case angle::FormatID::R8G8B8A8_UNORM:
+                    mFormat          = gl::Format(GL_RGBX8_ANGLE);
+                    intendedFormatID = angle::FormatID::R8G8B8X8_UNORM;
+                    isRGBX           = true;
+                    break;
+                case angle::FormatID::R8G8B8A8_UNORM_SRGB:
+                    mFormat          = gl::Format(GL_RGBX8_SRGB_ANGLEX);
+                    intendedFormatID = angle::FormatID::R8G8B8X8_UNORM_SRGB;
+                    isRGBX           = true;
+                    break;
+                case angle::FormatID::B8G8R8A8_UNORM:
+                    mFormat          = gl::Format(GL_BGRX8_ANGLEX);
+                    intendedFormatID = angle::FormatID::B8G8R8X8_UNORM;
+                    isRGBX           = true;
+                    break;
+                case angle::FormatID::B8G8R8A8_UNORM_SRGB:
+                    mFormat          = gl::Format(GL_BGRX8_SRGB_ANGLEX);
+                    intendedFormatID = angle::FormatID::B8G8R8X8_UNORM_SRGB;
+                    isRGBX           = true;
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        if (!isRGBX)
+        {
+            // If EGL_TEXTURE_INTERNAL_FORMAT_ANGLE is provided for eglCreateImageKHR(),
+            // the provided format will be used for mFormat and intendedFormat.
+            GLenum type      = gl::GetSizedInternalFormatInfo(format.glInternalFormat).type;
+            mFormat          = gl::Format(mInternalFormat, type);
+            intendedFormatID = angle::Format::InternalFormatToID(mFormat.info->sizedInternalFormat);
+            // Reject mismatched internal formats whose actual Vulkan format differs from the
+            // imported VkImage's format (e.g. BGRA8 imported as GL_RGBA or R8 imported as GL_RGB).
+            ANGLE_VK_CHECK(displayVk, intendedFormatID == formatID, VK_ERROR_FORMAT_NOT_SUPPORTED);
+        }
     }
     else
     {

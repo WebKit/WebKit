@@ -6,7 +6,6 @@
 
 #include <array>
 
-#include "common/unsafe_buffers.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
@@ -103,7 +102,7 @@ TEST(ImageIndexTest, Iterator2DArray)
 {
     std::array<GLsizei, 4> layerCounts = {1, 3, 5, 2};
 
-    ImageIndexIterator iter = ImageIndexIterator::Make2DArray(minMip, maxMip, layerCounts.data());
+    ImageIndexIterator iter = ImageIndexIterator::Make2DArray(minMip, maxMip, layerCounts);
 
     ASSERT_GE(0, minMip);
     ASSERT_EQ(layerCounts.size(), static_cast<size_t>(maxMip));

@@ -84,6 +84,22 @@ template("angle_trace_libs") {
   _trace_targets = []
   _trace_lib_files = []
 
+  # One self-contained APK per trace, see angle_trace_per_apk
+  _build_trace_per_apks = false
+  _write_trace_apks_json = false
+  if (defined(invoker.build_trace_per_apks)) {
+    # Read invoker's value first and on every platform so GN counts it as used
+    _build_trace_per_apks = invoker.build_trace_per_apks && is_android
+    _write_trace_apks_json = is_android
+  }
+  if (_write_trace_apks_json) {
+    _trace_apk_entries = []
+  }
+  if (_build_trace_per_apks) {
+    _trace_apk_targets = []
+    _trace_apk_files = []
+  }
+
   if (invoker.short_names) {
     _trace_counter = 1
   }
@@ -102,6 +118,19 @@ template("angle_trace_libs") {
     json_file_name = _trace_json_path
     rebased_path = _trace_dir
 
+    # Traces store their binary data compressed (.angledata.gz) or uncompressed
+    # (.angledata), as recorded in their JSON
+    _trace_json = {
+    }
+    _trace_json = read_file(_trace_json_path, "json")
+    _trace_metadata = {
+    }
+    _trace_metadata = _trace_json.TraceMetadata
+    _binary_data_file = "$_trace.angledata"
+    if (_trace_metadata.IsBinaryDataCompressed) {
+      _binary_data_file += ".gz"
+    }
+
     if (invoker.short_names) {
       _target = "cr_trace_${_trace_counter}"
       _trace_counter += 1
@@ -111,6 +140,7 @@ template("angle_trace_libs") {
 
     if (angle_enable_tracegz) {
       _gen_tracegz_target = "gen${target_name}_$_trace"
+
       action(_gen_tracegz_target) {
         script = "//scripts/tracegz.py"
         args = [
@@ -124,7 +154,7 @@ template("angle_trace_libs") {
     angle_trace(_target) {
       data = [
         "$_trace_dir/$_trace.json",
-        "$_trace_dir/$_trace.angledata.gz",
+        "$_trace_dir/$_binary_data_file",
       ]
 
       deps = []
@@ -145,6 +175,106 @@ template("angle_trace_libs") {
 
     _trace_targets += [ ":$_target" ]
     _trace_lib_files += [ "${root_out_dir}/lib${_target}.so" ]
+
+    if (_build_trace_per_apks) {
+      _apk_target = "angle_trace_apk_$_trace"
+      _apk_gen_dir = "$target_gen_dir/$_apk_target"
+      _package_suffix = ".trace_${_trace}"
+      _harness_library =
+          "$angle_root/src/tests:angle_trace_apk_harness__library"
+
+      # The harness reads gen/trace_list.json to register its tests, so each
+      # APK must carry a list containing only its own trace
+      _apk_trace_list = "$_apk_gen_dir/trace_list.json"
+      write_file(_apk_trace_list, [ _trace ], "json")
+
+      jinja_template("${_apk_target}__manifest") {
+        testonly = true
+        input = "$angle_root/src/tests/test_utils/runner/android/java/AndroidManifest.xml.jinja2"
+        output = "$_apk_gen_dir/AndroidManifest.xml"
+        variables = [
+          "package_suffix=$_package_suffix",
+          "label=$_trace",
+          "native_library_name=" + get_label_info(_harness_library, "name"),
+        ]
+      }
+
+      # Assets match the chromium_tests_root layout that the test data search
+      # expects. They are extracted to the app's data directory at startup
+      android_assets("${_apk_target}__assets") {
+        testonly = true
+        disable_compression = true
+        _root = "chromium_tests_root"
+        _trace_data_dir = "$_root/src/tests/restricted_traces/$_trace"
+
+        # Appended in pairs: gn format sorts source lists, which would break the
+        # source/destination pairing.
+        renaming_sources = []
+        renaming_destinations = []
+        renaming_sources += [ _apk_trace_list ]
+        renaming_destinations += [ "$_root/gen/trace_list.json" ]
+        renaming_sources += [ "$_trace_dir/$_trace.json" ]
+        renaming_destinations += [ "$_trace_data_dir/$_trace.json" ]
+        renaming_sources += [ "$_trace_dir/$_binary_data_file" ]
+        renaming_destinations += [ "$_trace_data_dir/$_binary_data_file" ]
+        renaming_sources += [
+          "$angle_root/src/tests/perf_tests/angle_trace_tests_expectations.txt",
+        ]
+        renaming_destinations +=
+            [ "$_root/src/tests/perf_tests/angle_trace_tests_expectations.txt" ]
+      }
+
+      unittest_apk(_apk_target) {
+        testonly = true
+        apk_name = "angle_trace_$_trace"
+        final_apk_path =
+            "$root_build_dir/angle_trace_apks/angle_trace_$_trace.apk"
+        shared_library = _harness_library
+        android_manifest = "$_apk_gen_dir/AndroidManifest.xml"
+        android_manifest_dep = ":${_apk_target}__manifest"
+        use_default_launcher = false
+
+        loadable_modules = [ "${root_out_dir}/lib${_target}.so" ]
+        deps = [
+          ":$_target",
+          ":${_apk_target}__assets",
+          ":${_apk_target}__manifest",
+          "$angle_root/src/tests:native_test_java",
+        ]
+      }
+
+      _trace_apk_targets += [ ":$_apk_target" ]
+      _trace_apk_files +=
+          [ "$root_build_dir/angle_trace_apks/angle_trace_$_trace.apk" ]
+      _trace_apk_entries += [
+        {
+          trace = _trace
+          apk = "angle_trace_apks/angle_trace_$_trace.apk"
+          package_suffix = _package_suffix
+        },
+      ]
+    }
+  }
+
+  if (_write_trace_apks_json) {
+    # Used by android_helper.py in trace-per-APK mode to map traces to APKs.
+    # Always written so that a file left by an earlier trace-per-APK build isn't
+    # used with APKs that no longer match
+    _trace_apks_json = "$root_gen_dir/trace_apks.json"
+    write_file(_trace_apks_json,
+               {
+                 bundles_angle = !angle_trace_apks_trimmed
+                 traces = _trace_apk_entries
+               },
+               "json")
+  }
+
+  if (_build_trace_per_apks) {
+    group("${target_name}__trace_per_apks") {
+      testonly = true
+      deps = _trace_apk_targets
+      data = _trace_apk_files + [ _trace_apks_json ]
+    }
   }
 
   angle_shared_library(target_name) {

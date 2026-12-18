@@ -1401,6 +1401,15 @@
             "issue": "https://anglebug.com/42265839"
         },
         {
+            "name": "allow_graphics_pipeline_library_for_testing",
+            "category": "Features",
+            "description": [
+                "Use VK_EXT_graphics_pipeline_library wherever it is supported, including where ",
+                "it is otherwise disabled, for testing."
+            ],
+            "issue": "http://anglebug.com/404581992"
+        },
+        {
             "name": "prefer_monolithic_pipelines_over_libraries",
             "category": "Workarounds",
             "description": [
@@ -2465,12 +2474,28 @@
             "issue": "http://anglebug.com/481364092"
         },
         {
+            "name": "avoid_global_pipeline_binary_key_query",
+            "category": "Workarounds",
+            "description": [
+                "Avoid calling vkGetPipelineKeyKHR with pPipelineCreateInfo == nullptr, and instead ",
+                "synthesize the global pipeline binary key from VkPhysicalDeviceProperties."
+            ],
+            "issue": "http://anglebug.com/594728341"
+        },
+        {
             "name": "disable_RGB888_recordable_bit",
             "category": "AppWorkarounds",
             "description": [
                 "Work around an app that incorrectly requests an EGLConfig with EGL_ALPHA_SIZE=0 and ",
                 "EGL_RECORDABLE_ANDROID=1 despite relying on alpha blending. Disable EGL_RECORDABLE_ANDROID ",
                 "for RGB8 to prevent the app from selecting an RGB8 config."
+            ]
+        },
+        {
+            "name": "dump_SPIRV",
+            "category": "Features",
+            "description": [
+                "Dump the SPIR-V passed to vkCreateShaderModule as binary files in the shader dump directory"
             ]
         }
     ]

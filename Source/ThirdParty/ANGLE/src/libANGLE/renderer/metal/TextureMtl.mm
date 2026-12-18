@@ -218,12 +218,13 @@ void ConvertDepthStencilData(const MTLSize &regionSize,
     }
     else
     {
+        rx::PixelReadFunction pixelReadFunction   = srcAngleFormat.pixelReadFunction();
         rx::PixelWriteFunction pixelWriteFunction = pixelWriteFunctionOverride
                                                         ? pixelWriteFunctionOverride
-                                                        : dstAngleFormat.pixelWriteFunction;
+                                                        : dstAngleFormat.pixelWriteFunction();
         // This is only for depth & stencil case.
         ASSERT(srcAngleFormat.depthBits || srcAngleFormat.stencilBits);
-        ASSERT(srcAngleFormat.pixelReadFunction && pixelWriteFunction);
+        ASSERT(pixelReadFunction && pixelWriteFunction);
 
         // cache to store read result of source pixel
         angle::DepthStencil depthStencilData;
@@ -244,7 +245,7 @@ void ConvertDepthStencilData(const MTLSize &regionSize,
                         ANGLE_UNSAFE_TODO(pdst + d * dest2DImageSize + r * destRowPitch +
                                           c * dstAngleFormat.pixelBytes);
 
-                    srcAngleFormat.pixelReadFunction(sourcePixelData, sourcePixelReadData);
+                    pixelReadFunction(sourcePixelData, sourcePixelReadData);
                     pixelWriteFunction(sourcePixelReadData, destPixelData);
                 }
             }
@@ -430,7 +431,7 @@ angle::Result UploadDepthStencilTextureContentsWithStagingBuffer(
     size_t stagingBuffer2DImageSize;
     mtl::BufferRef stagingBuffer;
     ANGLE_TRY(CopyDepthStencilTextureContentsToStagingBuffer(
-        contextMtl, textureAngleFormat, textureAngleFormat, textureAngleFormat.pixelWriteFunction,
+        contextMtl, textureAngleFormat, textureAngleFormat, textureAngleFormat.pixelWriteFunction(),
         region.size, data, bytesPerRow, bytesPer2DImage, &stagingBufferRowPitch,
         &stagingBuffer2DImageSize, &stagingBuffer));
 
@@ -1795,8 +1796,9 @@ angle::Result TextureMtl::generateMipmapCPU(const gl::Context *context)
 
     ContextMtl *contextMtl           = mtl::GetImpl(context);
     const angle::Format &angleFormat = mViewFromBaseToMaxLevel->getFormat().actualAngleFormat();
+    rx::MipGenerationFunction mipGenerationFunction = angleFormat.mipGenerationFunction();
     // This format must have mip generation function.
-    ANGLE_CHECK_ASSERT(contextMtl, angleFormat.mipGenerationFunction);
+    ANGLE_CHECK_ASSERT(contextMtl, mipGenerationFunction);
 
     for (uint32_t slice = 0; slice < mSlices; ++slice)
     {
@@ -1831,10 +1833,9 @@ angle::Result TextureMtl::generateMipmapCPU(const gl::Context *context)
             ANGLE_CHECK_GL_ALLOC(contextMtl, dstLevelData.resize(dstDataSize));
 
             // Generate mip level
-            angleFormat.mipGenerationFunction(prevLevelWidth, prevLevelHeight, prevLevelDepth,
-                                              prevLevelData.data(), prevLevelRowPitch,
-                                              prevLevelDepthPitch, dstLevelData.data(), dstRowPitch,
-                                              dstDepthPitch);
+            mipGenerationFunction(prevLevelWidth, prevLevelHeight, prevLevelDepth,
+                                  prevLevelData.data(), prevLevelRowPitch, prevLevelDepthPitch,
+                                  dstLevelData.data(), dstRowPitch, dstDepthPitch);
 
             mtl::MipmapNativeLevel nativeLevel = mViewFromBaseToMaxLevel->getNativeLevel(glLevel);
 
@@ -2736,11 +2737,12 @@ angle::Result TextureMtl::convertAndSetPerSliceSubImage(const gl::Context *conte
                     }
                     else
                     {
-                        CopyImageCHROMIUM(
-                            psrc, pixelsRowPitch, pixelsAngleFormat.pixelBytes, 0,
-                            pixelsAngleFormat.pixelReadFunction, conversionRow.data(), dstRowPitch,
-                            dstFormat.pixelBytes, 0, dstFormat.pixelWriteFunction, dstUnsizedFormat,
-                            dstFormat.componentType, mtlRow.size.width, 1, 1, false, false, false);
+                        CopyImageCHROMIUM(psrc, pixelsRowPitch, pixelsAngleFormat.pixelBytes, 0,
+                                          pixelsAngleFormat.pixelReadFunction(),
+                                          conversionRow.data(), dstRowPitch, dstFormat.pixelBytes,
+                                          0, dstFormat.pixelWriteFunction(), dstUnsizedFormat,
+                                          dstFormat.componentType, mtlRow.size.width, 1, 1, false,
+                                          false, false);
                     }
 
                     // Upload to texture
@@ -3272,8 +3274,8 @@ angle::Result TextureMtl::copySubTextureCPU(const gl::Context *context,
 
     // Convert to destination format
     CopyImageCHROMIUM(conversionSrc.data(), srcRowPitch, sourceAngleFormat.pixelBytes, 0,
-                      sourceAngleFormat.pixelReadFunction, conversionDst.data(), convRowPitch,
-                      dstAngleFormat.pixelBytes, 0, dstAngleFormat.pixelWriteFunction,
+                      sourceAngleFormat.pixelReadFunction(), conversionDst.data(), convRowPitch,
+                      dstAngleFormat.pixelBytes, 0, dstAngleFormat.pixelWriteFunction(),
                       internalFormat.format, internalFormat.componentType, sourceBox.width,
                       sourceBox.height, 1, unpackFlipY, unpackPremultiplyAlpha,
                       unpackUnmultiplyAlpha);

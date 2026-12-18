@@ -1732,7 +1732,6 @@ class BlitFramebufferTest : public ANGLETest<>
     // Test blitting between 3D textures and 2D array textures
     void test3DBlit(GLenum sourceTarget, GLenum destTarget)
     {
-
         constexpr int kTexWidth  = 4;
         constexpr int kTexHeight = 3;
         constexpr int kTexDepth  = 2;
@@ -4882,6 +4881,124 @@ TEST_P(BlitFramebufferTest, Blit3DTo2DArray)
 TEST_P(BlitFramebufferTest, Blit2DArrayTo3D)
 {
     test3DBlit(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_3D);
+}
+
+// Test blitting a multi-level 3D texture to 2D textures of various sizes.
+TEST_P(BlitFramebufferTest, Blit3DScaled)
+{
+    constexpr uint32_t kWidth  = 33;
+    constexpr uint32_t kHeight = 44;
+    constexpr uint32_t kDepth  = 17;
+
+    const std::vector<GLColor> kLevel0Data(kWidth * kHeight * kDepth, GLColor::red);
+    const std::vector<GLColor> kLevel1Data(kWidth * kHeight * kDepth / 8, GLColor::green);
+    const std::vector<GLColor> kLevel2Data(kWidth * kHeight * kDepth / 64, GLColor::blue);
+    const std::vector<GLColor> kLevel1Slice1Data(kWidth * kHeight / 4, GLColor::yellow);
+
+    GLTexture src;
+    glBindTexture(GL_TEXTURE_3D, src);
+    glTexStorage3D(GL_TEXTURE_3D, 3, GL_RGBA8, kWidth, kHeight, kDepth);
+    glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, kWidth, kHeight, kDepth, GL_RGBA, GL_UNSIGNED_BYTE,
+                    kLevel0Data.data());
+    glTexSubImage3D(GL_TEXTURE_3D, 1, 0, 0, 0, kWidth >> 1, kHeight >> 1, kDepth >> 1, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kLevel1Data.data());
+    glTexSubImage3D(GL_TEXTURE_3D, 2, 0, 0, 0, kWidth >> 2, kHeight >> 2, kDepth >> 2, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kLevel2Data.data());
+    glTexSubImage3D(GL_TEXTURE_3D, 1, 0, 0, 1, kWidth >> 1, kHeight >> 1, 1, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kLevel1Slice1Data.data());
+
+    std::array<GLTexture, 3> dst;
+    for (uint32_t i = 0; i < dst.size(); ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, dst[i]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth >> i, kHeight >> i);
+    }
+
+    GLFramebuffer srcFBO;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFBO);
+    glFramebufferTextureLayer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, src, 1, 1);
+
+    GLFramebuffer dstFBO;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dstFBO);
+
+    for (uint32_t i = 0; i < dst.size(); ++i)
+    {
+        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst[i], 0);
+        ASSERT_GL_NO_ERROR();
+
+        glBlitFramebuffer(0, 0, kWidth >> 1, kHeight >> 1, 0, 0, kWidth >> i, kHeight >> i,
+                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    }
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, dstFBO);
+    for (uint32_t i = 0; i < dst.size(); ++i)
+    {
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst[i], 0);
+        ASSERT_GL_NO_ERROR();
+
+        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth >> i, kHeight >> i, kLevel1Slice1Data[0]);
+    }
+    ASSERT_GL_NO_ERROR();
+}
+
+// Test blitting a multi-level 2D array texture to 2D textures of various sizes.
+TEST_P(BlitFramebufferTest, Blit2DArrayScaled)
+{
+    constexpr uint32_t kWidth  = 33;
+    constexpr uint32_t kHeight = 44;
+    constexpr uint32_t kLayers = 5;
+
+    const std::vector<GLColor> kLevel0Data(kWidth * kHeight * kLayers, GLColor::red);
+    const std::vector<GLColor> kLevel1Data(kWidth * kHeight * kLayers / 4, GLColor::green);
+    const std::vector<GLColor> kLevel2Data(kWidth * kHeight * kLayers / 16, GLColor::blue);
+    const std::vector<GLColor> kLevel1Slice1Data(kWidth * kHeight / 4, GLColor::yellow);
+
+    GLTexture src;
+    glBindTexture(GL_TEXTURE_2D_ARRAY, src);
+    glTexStorage3D(GL_TEXTURE_2D_ARRAY, 3, GL_RGBA8, kWidth, kHeight, kLayers);
+    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, kWidth, kHeight, kLayers, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kLevel0Data.data());
+    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 1, 0, 0, 0, kWidth >> 1, kHeight >> 1, kLayers, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kLevel1Data.data());
+    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 2, 0, 0, 0, kWidth >> 2, kHeight >> 2, kLayers, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kLevel2Data.data());
+    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 1, 0, 0, 1, kWidth >> 1, kHeight >> 1, 1, GL_RGBA,
+                    GL_UNSIGNED_BYTE, kLevel1Slice1Data.data());
+
+    std::array<GLTexture, 3> dst;
+    for (uint32_t i = 0; i < dst.size(); ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, dst[i]);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth >> i, kHeight >> i);
+    }
+
+    GLFramebuffer srcFBO;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFBO);
+    glFramebufferTextureLayer(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, src, 1, 1);
+
+    GLFramebuffer dstFBO;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dstFBO);
+
+    for (uint32_t i = 0; i < dst.size(); ++i)
+    {
+        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst[i], 0);
+        ASSERT_GL_NO_ERROR();
+
+        glBlitFramebuffer(0, 0, kWidth >> 1, kHeight >> 1, 0, 0, kWidth >> i, kHeight >> i,
+                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    }
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, dstFBO);
+    for (uint32_t i = 0; i < dst.size(); ++i)
+    {
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst[i], 0);
+        ASSERT_GL_NO_ERROR();
+
+        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth >> i, kHeight >> i, kLevel1Slice1Data[0]);
+    }
+    ASSERT_GL_NO_ERROR();
 }
 
 // Test blitting stencil from each face and mip level of a depth-stencil cube map texture.

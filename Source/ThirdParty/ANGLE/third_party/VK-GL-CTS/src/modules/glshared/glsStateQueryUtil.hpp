@@ -29,6 +29,7 @@
 #include "tcuResultCollector.hpp"
 #include "glwDefs.hpp"
 #include "deMath.h"
+#include <cstring>
 
 namespace glu
 {
@@ -113,9 +114,9 @@ StateQueryMemoryWriteGuard<T>::StateQueryMemoryWriteGuard(void)
 {
     DE_STATIC_ASSERT(sizeof(T) * 3 == sizeof(StateQueryMemoryWriteGuard<T>)); // tightly packed
 
-    deMemset(&m_preguard, WRITE_GUARD_VALUE, sizeof(m_preguard));
-    deMemset(&m_value, WRITE_GUARD_VALUE, sizeof(m_value));
-    deMemset(&m_postguard, WRITE_GUARD_VALUE, sizeof(m_postguard));
+    std::memset(&m_preguard, WRITE_GUARD_VALUE, sizeof(m_preguard));
+    std::memset(&m_value, WRITE_GUARD_VALUE, sizeof(m_value));
+    std::memset(&m_postguard, WRITE_GUARD_VALUE, sizeof(m_postguard));
 }
 
 template <typename T>

@@ -27,11 +27,11 @@
 #include "tcuWin32Window.hpp"
 #include "tcuWin32API.h"
 #include "tcuTexture.hpp"
-#include "deMemory.h"
 #include "deThread.h"
 #include "deClock.h"
 #include "eglwLibrary.hpp"
 #include "eglwEnums.hpp"
+#include <cstring>
 
 // Assume no call translation is needed
 DE_STATIC_ASSERT(sizeof(eglw::EGLNativeDisplayType) == sizeof(HDC));
@@ -337,7 +337,7 @@ void NativeWindow::readScreenPixels(tcu::TextureLevel *dst) const
         const int height = rect.bottom - rect.top;
         BITMAPINFOHEADER bitmapInfo;
 
-        deMemset(&bitmapInfo, 0, sizeof(bitmapInfo));
+        std::memset(&bitmapInfo, 0, sizeof(bitmapInfo));
 
         screenDC = GetDC(nullptr);
         TCU_CHECK(screenDC);

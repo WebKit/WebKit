@@ -197,7 +197,7 @@ fn collect_built_in_variable(
             "gl_BoundingBoxOES"
         }
     };
-    shader_variable.name = name.to_string();
+    shader_variable.name = name.as_bytes().to_vec();
     shader_variable.mapped_name = shader_variable.name.clone();
 
     // Add the built-in to the right list
@@ -352,7 +352,7 @@ fn collect_user_variable(
     }
 }
 
-fn mapped_name(name: &Name, user_prefix: &'static str) -> String {
+fn mapped_name(name: &Name, user_prefix: &'static IrStr) -> IrString {
     // GLSL ES 3.00.6 section 3.9: the maximum length of an identifier is 1024 characters.
     const MAX_ESSL_IDENTIFIER_LENGTH: usize = 1024;
 
@@ -375,9 +375,9 @@ fn mapped_name(name: &Name, user_prefix: &'static str) -> String {
             "Internal error: Should not collect reflection info for shader-private variables and \
              types"
         ),
-        _ => "",
+        _ => b"",
     };
-    format!("{}{}", prefix, name.name)
+    [prefix, name.name].concat()
 }
 
 fn to_gl_type(
@@ -723,7 +723,7 @@ fn new_field(
             BuiltIn::CullDistance => "gl_CullDistance",
             _ => panic!("Internal error: Invalid built-in field"),
         };
-        shader_variable.name = name.to_string();
+        shader_variable.name = name.as_bytes().to_vec();
         shader_variable.mapped_name = shader_variable.name.clone();
     }
 
@@ -772,10 +772,10 @@ fn new_common_shader_variable(
     let mut var = ShaderVariable {
         gl_type,
         gl_precision,
-        name: name.name.to_string(),
+        name: name.name.to_vec(),
         mapped_name: mapped_name(name, USER_VARIABLE_PREFIX),
-        struct_or_block_name: "".to_string(),
-        mapped_struct_or_block_name: "".to_string(),
+        struct_or_block_name: vec![],
+        mapped_struct_or_block_name: vec![],
         fields: vec![],
         array_sizes,
         static_use,
@@ -804,7 +804,7 @@ fn new_common_shader_variable(
     let type_info = get_base_type(ir_meta, type_id);
     let interface_block_fields =
         if let Type::Struct(struct_name, fields, specialization) = type_info {
-            var.struct_or_block_name = struct_name.name.to_string();
+            var.struct_or_block_name = struct_name.name.to_vec();
             // Mapped name is only used for interface blocks
             if *specialization == StructSpecialization::InterfaceBlock {
                 var.mapped_struct_or_block_name = mapped_name(struct_name, USER_BLOCK_PREFIX);
@@ -1023,9 +1023,9 @@ fn new_interface_block(
     };
 
     let mut var = InterfaceBlock {
-        name: block_name.name.to_string(),
+        name: block_name.name.to_vec(),
         mapped_name: mapped_name(block_name, USER_BLOCK_PREFIX),
-        instance_name: variable.name.name.to_string(),
+        instance_name: variable.name.name.to_vec(),
         fields: vec![],
         static_use: variable.is_static_use,
         active,

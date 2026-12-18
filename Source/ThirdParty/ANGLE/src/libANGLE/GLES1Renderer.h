@@ -16,6 +16,7 @@
 #include "common/hash_containers.h"
 #include "libANGLE/angletypes.h"
 
+#include <array>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -65,10 +66,10 @@ struct GLES1ShaderState
 
     GLES1StateEnabledBitSet mGLES1StateEnabled;
 
-    using BoolLightArray     = bool[kLightCount];
-    using BoolTexArray       = bool[kTexUnitCount];
-    using BoolClipPlaneArray = bool[kClipPlaneCount];
-    using UintTexArray       = uint16_t[kTexUnitCount];
+    using BoolLightArray     = std::array<bool, kLightCount>;
+    using BoolTexArray       = std::array<bool, kTexUnitCount>;
+    using BoolClipPlaneArray = std::array<bool, kClipPlaneCount>;
+    using UintTexArray       = std::array<uint16_t, kTexUnitCount>;
 
     BoolTexArray tex2DEnables   = {false, false, false, false};
     BoolTexArray texCubeEnables = {false, false, false, false};

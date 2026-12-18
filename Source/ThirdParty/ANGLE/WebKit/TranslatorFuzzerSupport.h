@@ -27,7 +27,7 @@
 
 #include "compiler/translator/Compiler.h"
 
-#if ANGLE_SH_VERSION != 436
+#if ANGLE_SH_VERSION != 448
 #    error Check if there are added options and update this check.
 #endif
 
@@ -84,7 +84,7 @@
     MACRO(addVulkanYUVLayoutQualifier, 47, spirvVk, none)                     \
     MACRO(disableARBTextureRectangle, 48, glsl, none)                         \
     MACRO(rewriteRowMajorMatrices, 49, appleGLSL, none)                       \
-    MACRO(ignorePrecisionQualifiers, 50, spirvVk, none)                       \
+    MACRO(ignorePrecisionQualifiers, 50, glsl || spirvVk, none)               \
     MACRO(addVulkanDepthCorrection, 51, spirvVk, none)                        \
     MACRO(validatePerStageMaxUniformBlocks, 52, glsl, none)                   \
     MACRO(addVulkanXfbEmulationSupportCode, 54, spirvVk, none)                \
@@ -117,7 +117,9 @@
     MACRO(expandFragmentOutputsToVec4, 81, any, glsl)                         \
     MACRO(emitWhileAsForWithLatch, 82, glsl, none)                            \
     MACRO(validateResourceUseCount, 83, glsl, none)                           \
-    MACRO(rejectCollidingLongNames, 84, any, none)
+    MACRO(rejectCollidingLongNames, 84, any, none)                            \
+    MACRO(limitVertexAttributesAtCompileTime, 85, glsl, none)                 \
+    MACRO(limitIdentifierLength, 86, any, none)
 
 void filterOptions(ShShaderOutput output, ShCompileOptions &options);
 ShShaderOutput resolveShaderOutput(ShShaderOutput output);

@@ -776,6 +776,12 @@ struct FeaturesGL : FeatureSetBase
         &members,
     };
 
+    FeatureInfo limitVertexAttributesAtCompileTime = {
+        "limitVertexAttributesAtCompileTime",
+        FeatureCategory::OpenGLWorkarounds,
+        &members,
+    };
+
     FeatureInfo avoidComplexExpressionsInStructConstructor = {
         "avoidComplexExpressionsInStructConstructor",
         FeatureCategory::OpenGLWorkarounds,
@@ -898,6 +904,54 @@ struct FeaturesGL : FeatureSetBase
 
     FeatureInfo flushBeforeUserFramebufferReadPixels = {
         "flushBeforeUserFramebufferReadPixels",
+        FeatureCategory::OpenGLWorkarounds,
+        &members,
+    };
+
+    FeatureInfo forceHighpPrecision = {
+        "forceHighpPrecision",
+        FeatureCategory::OpenGLWorkarounds,
+        &members,
+    };
+
+    FeatureInfo transposeUniformMatricesOnCpu = {
+        "transposeUniformMatricesOnCpu",
+        FeatureCategory::OpenGLWorkarounds,
+        &members,
+    };
+
+    FeatureInfo checkResetStatusAfterReadback = {
+        "checkResetStatusAfterReadback",
+        FeatureCategory::OpenGLWorkarounds,
+        &members,
+    };
+
+    FeatureInfo loseContextOnReadPixelsForTesting = {
+        "loseContextOnReadPixelsForTesting",
+        FeatureCategory::OpenGLWorkarounds,
+        &members,
+    };
+
+    FeatureInfo disableRobustBufferAccessBehavior = {
+        "disableRobustBufferAccessBehavior",
+        FeatureCategory::OpenGLWorkarounds,
+        &members,
+    };
+
+    FeatureInfo clampTextureMaxLevelToConsistentMipChain = {
+        "clampTextureMaxLevelToConsistentMipChain",
+        FeatureCategory::OpenGLWorkarounds,
+        &members,
+    };
+
+    FeatureInfo finishBeforeRenderingTo3DTextureAttachment = {
+        "finishBeforeRenderingTo3DTextureAttachment",
+        FeatureCategory::OpenGLWorkarounds,
+        &members,
+    };
+
+    FeatureInfo flushBeforeFboAttachmentReallocation = {
+        "flushBeforeFboAttachmentReallocation",
         FeatureCategory::OpenGLWorkarounds,
         &members,
     };

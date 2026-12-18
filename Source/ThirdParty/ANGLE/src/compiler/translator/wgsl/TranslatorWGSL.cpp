@@ -3580,16 +3580,16 @@ SampleVariablesUsage FindSampleVariablesUsage(const TCompiler &compiler)
     // ANGLE_samplePosition = vec2(0.5, 0.5);
     constexpr float kPixelCenter[2] = {0.5f, 0.5f};
     block->appendStatement(new TIntermBinary(EOpAssign, new TIntermSymbol(angleSamplePosition),
-                                             CreateVecNode(kPixelCenter, 2, EbpHigh)));
+                                             CreateVecNode(kPixelCenter, EbpHigh)));
 
     // if (numSamples > 1u) { ANGLE_samplePosition = vec2(...[gl_SampleID], ...[gl_SampleID]); }
     constexpr float kSamplePositions4X[4] = {0.375f, 0.875f, 0.125f, 0.625f};
     constexpr float kSamplePositions4Y[4] = {0.125f, 0.375f, 0.625f, 0.875f};
     TIntermTyped *positionX =
-        new TIntermBinary(EOpIndexIndirect, CreateVecNode(kSamplePositions4X, 4, EbpHigh),
+        new TIntermBinary(EOpIndexIndirect, CreateVecNode(kSamplePositions4X, EbpHigh),
                           new TIntermSymbol(sampleID));
     TIntermTyped *positionY =
-        new TIntermBinary(EOpIndexIndirect, CreateVecNode(kSamplePositions4Y, 4, EbpHigh),
+        new TIntermBinary(EOpIndexIndirect, CreateVecNode(kSamplePositions4Y, EbpHigh),
                           new TIntermSymbol(sampleID));
     TIntermSequence positionArgs    = {positionX, positionY};
     TIntermBlock *multisampledBlock = new TIntermBlock;
@@ -4192,7 +4192,8 @@ bool TranslatorWGSL::preTranslateTreeModifications(TIntermBlock *root,
         if (aggregateTypesUsedForUniforms > 0)
         {
             // Requires MonomorphizeUnsupportedFunctions() to have been run already.
-            if (!RewriteStructSamplers(this, root, &getSymbolTable()))
+            if (!RewriteStructSamplers(this, root, &getSymbolTable(),
+                                       ExtractedSamplerNaming::Index))
             {
                 return false;
             }

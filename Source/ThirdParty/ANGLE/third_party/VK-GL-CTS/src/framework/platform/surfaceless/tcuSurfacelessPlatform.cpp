@@ -28,7 +28,6 @@
 #include <sys/utsname.h>
 
 #include "deDynamicLibrary.hpp"
-#include "deMemory.h"
 #include "deSTLUtil.hpp"
 #include "egluUtil.hpp"
 #include "egluGLUtil.hpp"
@@ -46,6 +45,7 @@
 #include "vkPlatform.hpp"
 
 #include <EGL/egl.h>
+#include <cstring>
 
 using std::string;
 using std::vector;
@@ -135,7 +135,7 @@ public:
     {
         utsname sysInfo;
 
-        deMemset(&sysInfo, 0, sizeof(sysInfo));
+        std::memset(&sysInfo, 0, sizeof(sysInfo));
 
         if (uname(&sysInfo) != 0)
             throw std::runtime_error("uname() failed");

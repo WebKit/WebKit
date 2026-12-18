@@ -250,9 +250,25 @@ class StateManagerGL final : angle::NonCopyable
     void deleteTransformFeedback(GLuint transformFeedback);
 
     void onSyncedFlushOrFinish();
+    bool hasActiveQueries() const;
+    // For flushQueriesBeforeDeletingOrUnbindingFbo: call while query work may be pending or active
+    // before any native GL call that:
+    //   1. Changes the native draw framebuffer binding or deletes an FBO.
+    //   2. Mutates an already-bound draw FBO in place (attaching/detaching/swapping attachments or
+    //      draw-buffer/parameter state, including internal scratch FBOs).
+    //   3. Reallocates or deletes backing storage of a texture/renderbuffer that may be attached
+    //      to an FBO.
+    void flushQueriesIfNecessary();
+    // Called before the storage of a texture or renderbuffer that may be attached to a framebuffer
+    // is reallocated or deleted.  With flushBeforeFboAttachmentReallocation, pending work is
+    // forcefully flushed so the driver never frees storage that unflushed framebuffer work still
+    // references.  Otherwise, queries are flushed if flushQueriesBeforeDeletingOrUnbindingFbo
+    // requires it.
+    void flushBeforeAttachmentReallocation();
     void onFinish();
     ExecutionSerial onFenceSync();
-    ExecutionSerial onBeginQuery();
+    // Must only be called when all GPU commands submitted up to |serial| have
+    // completed (e.g., via a signaled GL_SYNC_GPU_COMMANDS_COMPLETE fence or glFinish).
     void onSerialCompleted(ExecutionSerial serial);
 
     void useProgram(GLuint program);
@@ -286,6 +302,7 @@ class StateManagerGL final : angle::NonCopyable
     void onTransformFeedbackStateChange();
     void beginQuery(gl::QueryType type, QueryGL *queryObject, GLuint queryId);
     void endQuery(gl::QueryType type, QueryGL *queryObject, GLuint queryId);
+    void queryCounter(gl::QueryType type, GLuint queryId);
 
     void setAttributeCurrentData(size_t index, const gl::VertexAttribCurrentValueData &data);
 
@@ -344,7 +361,6 @@ class StateManagerGL final : angle::NonCopyable
 
     angle::Result setPixelUnpackState(const gl::Context *context,
                                       const gl::PixelUnpackState &unpack);
-    angle::Result setPixelUnpackBuffer(const gl::Context *context, const gl::Buffer *pixelBuffer);
     angle::Result setPixelPackState(const gl::Context *context, const gl::PixelPackState &pack);
     angle::Result setPixelPackBuffer(const gl::Context *context, const gl::Buffer *pixelBuffer);
 
@@ -533,6 +549,24 @@ class StateManagerGL final : angle::NonCopyable
     size_t mDeferredBufferDeletionsTotalSize = 0;
     bool mDeferredBufferDeletionsNeedFinish  = false;
     angle::HashSet<GLuint> mElementArrayBuffers;
+};
+
+// Temporarily binds a native GL_PIXEL_UNPACK_BUFFER for the duration of a PBO upload or map
+// operation, restoring the previous binding (normally 0) on scope exit so native
+// GL_PIXEL_UNPACK_BUFFER never remains bound across unrelated GL calls.
+class ScopedBindPixelUnpackBuffer final : angle::NonCopyable
+{
+  public:
+    ScopedBindPixelUnpackBuffer(StateManagerGL *stateManager,
+                                GLuint bufferID,
+                                bool isHardenedContext);
+    ScopedBindPixelUnpackBuffer(const gl::Context *context, const gl::Buffer *pixelBuffer);
+    ~ScopedBindPixelUnpackBuffer();
+
+  private:
+    StateManagerGL *const mStateManager;
+    const GLuint mPreviousBuffer;
+    const bool mIsHardenedContext;
 };
 
 }  // namespace rx

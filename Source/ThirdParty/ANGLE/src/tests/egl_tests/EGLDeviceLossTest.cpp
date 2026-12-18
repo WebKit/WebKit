@@ -16,7 +16,10 @@
 
 #include "test_utils/ANGLETest.h"
 
+#include <condition_variable>
+#include <mutex>
 #include <sstream>
+#include <thread>
 #include <tuple>
 
 using namespace angle;
@@ -132,6 +135,21 @@ class EGLDeviceLossTest : public ANGLETest<DeviceLossTestParams>
         ASSERT_EGL_SUCCESS();
     }
 
+    // The last call saw the loss, so the context and the display are lost before anything asks
+    // for the reset status, which also sees the loss. A context that notifies resets rejects its
+    // calls, and EGL reports EGL_CONTEXT_LOST. Had EGL seen the loss itself, it would fail to
+    // restore the device of a display whose contexts do not notify resets with EGL_BAD_DISPLAY.
+    void expectCallSawLoss()
+    {
+        if (notifiesReset())
+        {
+            glBindTexture(GL_TEXTURE_2D, 0);
+            EXPECT_GL_ERROR(GL_CONTEXT_LOST);
+        }
+        EXPECT_EQ(createContext(EGL_NO_CONTEXT), EGL_NO_CONTEXT);
+        EXPECT_EGL_ERROR(EGL_CONTEXT_LOST);
+    }
+
     // The current context has seen the loss.
     void expectLost()
     {
@@ -149,44 +167,85 @@ class EGLDeviceLossTest : public ANGLETest<DeviceLossTestParams>
             EXPECT_GL_ERROR(GL_CONTEXT_LOST);
         }
 
-        expectDisplayCreatesNothing();
+        // Once a context has seen the loss, the display is lost, whatever the reset notification
+        // strategy: EGL reports EGL_CONTEXT_LOST. The current context can be released.
+        EXPECT_EQ(createContext(EGL_NO_CONTEXT), EGL_NO_CONTEXT);
+        EXPECT_EGL_ERROR(EGL_CONTEXT_LOST);
 
         EXPECT_EGL_TRUE(eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+        // Whether a lost context can be made current again is up to the implementation. If it can,
+        // it still reports the loss; otherwise EGL reports EGL_CONTEXT_LOST.
         if (eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, mContext))
         {
-            // Whether a lost context can be made current again is up to the implementation. If it
-            // can, it still reports the loss.
+            EXPECT_EGL_SUCCESS();
             EXPECT_GLENUM_EQ(lostStatus(), glGetGraphicsResetStatusKHR());
+        }
+        else
+        {
+            EXPECT_EGL_ERROR(EGL_CONTEXT_LOST);
         }
     }
 
-    // A display that has lost its device creates nothing more. A context that asks for reset
-    // notifications has to be destroyed first; otherwise the lost device cannot be restored.
-    void expectDisplayCreatesNothing()
-    {
-        EXPECT_EQ(createContext(EGL_NO_CONTEXT), EGL_NO_CONTEXT);
-        EXPECT_EGL_ERROR(notifiesReset() ? EGL_CONTEXT_LOST : EGL_BAD_DISPLAY);
-    }
-
-    // The loss that the current context sees is reported by another context of the display,
-    // without it using the device.
+    // The loss that the current context sees is reported by another context of the display that
+    // is current on another thread, without that context using the device.
     void expectOtherContextReportsLoss(EGLContext shareContext)
     {
         EGLContext otherContext = createContext(shareContext);
         ASSERT_NE(otherContext, EGL_NO_CONTEXT);
+
+        enum class Step
+        {
+            Start,
+            OtherContextCurrent,
+            LossSeen,
+        };
+        std::mutex mutex;
+        std::condition_variable condition;
+        Step step      = Step::Start;
+        auto advanceTo = [&](Step next) {
+            std::lock_guard<std::mutex> lock(mutex);
+            step = next;
+            condition.notify_all();
+        };
+        auto waitFor = [&](Step expected) {
+            std::unique_lock<std::mutex> lock(mutex);
+            condition.wait(lock, [&] { return step == expected; });
+        };
+
+        std::thread otherThread([&]() {
+            EXPECT_EGL_TRUE(eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, otherContext));
+            advanceTo(Step::OtherContextCurrent);
+            waitFor(Step::LossSeen);
+
+            // The display marked the other context lost. Its calls on this thread are not rejected
+            // with GL_CONTEXT_LOST until the thread makes a context current again: marking a
+            // context lost only resets the valid context of the thread that sees the loss.
+            EXPECT_GLENUM_EQ(lostStatus(), glGetGraphicsResetStatusKHR());
+            EXPECT_GLENUM_EQ(lostStatus(), glGetGraphicsResetStatusKHR());
+
+            // The lost context is released.
+            EXPECT_EGL_TRUE(
+                eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+            // As for the current context, making the lost context current again either succeeds
+            // and reports the loss, or fails with EGL_CONTEXT_LOST.
+            if (eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, otherContext))
+            {
+                EXPECT_EGL_SUCCESS();
+                EXPECT_GLENUM_EQ(lostStatus(), glGetGraphicsResetStatusKHR());
+            }
+            else
+            {
+                EXPECT_EGL_ERROR(EGL_CONTEXT_LOST);
+            }
+            eglReleaseThread();
+        });
+
+        waitFor(Step::OtherContextCurrent);
         clearAndFinish();
         ASSERT_NO_FATAL_FAILURE(loseDevice());
-        glFinish();
         expectLost();
-
-        ASSERT_EGL_TRUE(eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, otherContext));
-        EXPECT_GLENUM_EQ(lostStatus(), glGetGraphicsResetStatusKHR());
-        EXPECT_GL_NO_ERROR();
-        if (notifiesReset())
-        {
-            glBindTexture(GL_TEXTURE_2D, 0);
-            EXPECT_GL_ERROR(GL_CONTEXT_LOST);
-        }
+        advanceTo(Step::LossSeen);
+        otherThread.join();
     }
 
     void clearAndFinish()
@@ -209,6 +268,7 @@ TEST_P(EGLDeviceLossTest, LossBeforeAnyWorkIsSeenAtFinish)
 {
     ASSERT_NO_FATAL_FAILURE(loseDevice());
     glFinish();
+    expectCallSawLoss();
     expectLost();
 }
 
@@ -220,25 +280,8 @@ TEST_P(EGLDeviceLossTest, LossBetweenDrawsIsSeenAtFlush)
     glClearColor(0, 1, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glFlush();
+    expectCallSawLoss();
     expectLost();
-}
-
-// A device that is lost before draws that are not flushed is seen when the context stops being
-// current, which still releases the context.
-TEST_P(EGLDeviceLossTest, LossBeforeUnflushedDrawsIsSeenAtMakeCurrent)
-{
-    clearAndFinish();
-    ASSERT_NO_FATAL_FAILURE(loseDevice());
-    glClearColor(0, 1, 0, 1);
-    glClear(GL_COLOR_BUFFER_BIT);
-    EXPECT_EGL_TRUE(eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
-    expectDisplayCreatesNothing();
-    if (eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, mContext))
-    {
-        // Whether a lost context can be made current again is up to the implementation. If it
-        // can, it reports the loss.
-        EXPECT_GLENUM_EQ(lostStatus(), glGetGraphicsResetStatusKHR());
-    }
 }
 
 // A device that is lost before glReadPixels() is seen by glReadPixels().
@@ -248,27 +291,81 @@ TEST_P(EGLDeviceLossTest, LossIsSeenAtReadPixels)
     ASSERT_NO_FATAL_FAILURE(loseDevice());
     GLColor color;
     glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &color);
+    expectCallSawLoss();
     expectLost();
 }
 
-// EGL sees the loss when it creates an object, and the contexts of the display report it.
+// A context that does no work sees the loss when it asks for the reset status.
+TEST_P(EGLDeviceLossTest, LossIsSeenAtGetGraphicsResetStatus)
+{
+    clearAndFinish();
+    ASSERT_NO_FATAL_FAILURE(loseDevice());
+    expectLost();
+}
+
+// EGL sees the loss when it creates an object, before any context sees it, and the contexts of
+// the display report it.
 TEST_P(EGLDeviceLossTest, LossIsSeenByEGL)
 {
     clearAndFinish();
     ASSERT_NO_FATAL_FAILURE(loseDevice());
-    expectDisplayCreatesNothing();
+
+    // The display creates nothing more. A context that asks for reset notifications has to be
+    // destroyed first; otherwise the lost device cannot be restored.
+    EXPECT_EQ(createContext(EGL_NO_CONTEXT), EGL_NO_CONTEXT);
+    EXPECT_EGL_ERROR(notifiesReset() ? EGL_CONTEXT_LOST : EGL_BAD_DISPLAY);
+
     expectLost();
 }
 
-// A device that is lost again stays lost.
+// Once a context has seen the loss, the display is lost, and EGL rejects the calls that use it
+// with EGL_CONTEXT_LOST, as it does on the Vulkan backend.
+TEST_P(EGLDeviceLossTest, LostDisplayReportsContextLost)
+{
+    clearAndFinish();
+    ASSERT_NO_FATAL_FAILURE(loseDevice());
+    EXPECT_GLENUM_EQ(lostStatus(), glGetGraphicsResetStatusKHR());
+
+    const EGLint pbufferAttributes[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+    EXPECT_EQ(eglCreatePbufferSurface(mDisplay, mConfig, pbufferAttributes), EGL_NO_SURFACE);
+    EXPECT_EGL_ERROR(EGL_CONTEXT_LOST);
+
+    EXPECT_EQ(createContext(mContext), EGL_NO_CONTEXT);
+    EXPECT_EGL_ERROR(EGL_CONTEXT_LOST);
+
+    // The device cannot be lost again once EGL has reported the loss.
+    EXPECT_EGL_FALSE(eglLoseDeviceANGLE(mDisplay));
+    EXPECT_EGL_ERROR(EGL_CONTEXT_LOST);
+
+    // The current context is released, and cannot be made current again.
+    EXPECT_EGL_TRUE(eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+    EXPECT_EGL_FALSE(eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, mContext));
+    EXPECT_EGL_ERROR(EGL_CONTEXT_LOST);
+}
+
+// A context that was not current when the loss was seen cannot be made current.
+TEST_P(EGLDeviceLossTest, LostDisplayRejectsMakeCurrentOfOtherContext)
+{
+    EGLContext otherContext = createContext(mContext);
+    ASSERT_NE(otherContext, EGL_NO_CONTEXT);
+    clearAndFinish();
+    ASSERT_NO_FATAL_FAILURE(loseDevice());
+    expectLost();
+
+    EXPECT_EGL_FALSE(eglMakeCurrent(mDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, otherContext));
+    EXPECT_EGL_ERROR(EGL_CONTEXT_LOST);
+}
+
+// A device that is lost again before the loss is seen stays lost, and once EGL has reported the
+// loss, the device cannot be lost again.
 TEST_P(EGLDeviceLossTest, LosingTheDeviceAgainKeepsItLost)
 {
     clearAndFinish();
     ASSERT_NO_FATAL_FAILURE(loseDevice());
-    glFinish();
     ASSERT_NO_FATAL_FAILURE(loseDevice());
-    glFinish();
     expectLost();
+    EXPECT_EGL_FALSE(eglLoseDeviceANGLE(mDisplay));
+    EXPECT_EGL_ERROR(EGL_CONTEXT_LOST);
 }
 
 // A display whose device is lost works again once it is terminated and initialized again, with a
@@ -277,7 +374,6 @@ TEST_P(EGLDeviceLossTest, DisplayWorksAfterItIsInitializedAgain)
 {
     clearAndFinish();
     ASSERT_NO_FATAL_FAILURE(loseDevice());
-    glFinish();
     expectLost();
 
     // The same display, without eglGetPlatformDisplay() in between.

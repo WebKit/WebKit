@@ -1,0 +1,18 @@
+/*
+ * Copyright 2026 The ANGLE Project Authors. All rights reserved.
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file.
+ *
+ * Hide Rust `cxx` FFI bridge symbols from the shared library's dynamic symbol
+ * table so they can be stripped by the linker.
+ *
+ * This is necessary because `rustc`'s `-Zdefault-visibility=hidden` does not
+ * apply to `#[export_name]` symbols, which `cxx` emits.
+ */
+
+{
+    global:
+        *;
+    local:
+        *cxxbridge1$*;
+};

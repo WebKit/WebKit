@@ -6,6 +6,8 @@
 
 #include "compiler/translator/tree_ops/RewritePixelLocalStorage.h"
 
+#include <array>
+
 #include "common/angleutils.h"
 #include "compiler/translator/StaticType.h"
 #include "compiler/translator/SymbolTable.h"
@@ -469,7 +471,7 @@ class RewritePLSToImagesTraverser : public RewritePLSTraverser
             case EiifRGBA8UI:
             {
                 ASSERT(!mCompileOptions->pls.supportsNativeRGBA8ImageFormats);
-                constexpr unsigned shifts[] = {24, 16, 8, 0};
+                constexpr std::array<unsigned int, 4> shifts = {24, 16, 8, 0};
                 // Unpack r,g,b,a form a single (signed or unsigned) 32-bit int. Shift left,
                 // then right, to preserve the sign for ints. (highp integers are exactly
                 // 32-bit, two's compliment.)
@@ -477,7 +479,7 @@ class RewritePLSToImagesTraverser : public RewritePLSTraverser
                 //     data.rrrr << uvec4(24, 16, 8, 0) >> 24u
                 //
                 data = CreateSwizzle(data, 0, 0, 0, 0);
-                data = new TIntermBinary(EOpBitShiftLeft, data, CreateUVecNode(shifts, 4, EbpLow));
+                data = new TIntermBinary(EOpBitShiftLeft, data, CreateUVecNode(shifts, EbpLow));
                 data = new TIntermBinary(EOpBitShiftRight, data, CreateUIntNode(24));
                 break;
             }

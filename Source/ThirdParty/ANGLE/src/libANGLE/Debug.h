@@ -165,6 +165,10 @@ class Debug : angle::NonCopyable
                        const std::string &message) const;
 
   private:
+    // Protects mCallback and mEnabledMessageTypes.  Must be released before invoking mCallback to
+    // avoid deadlocks if the callback re-enters EGL debug APIs.
+    mutable angle::SimpleMutex mMutex;
+
     EGLDEBUGPROCKHR mCallback;
     angle::PackedEnumBitSet<MessageType> mEnabledMessageTypes;
 };

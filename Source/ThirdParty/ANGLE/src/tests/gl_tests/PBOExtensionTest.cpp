@@ -93,7 +93,8 @@ TEST_P(PBOExtensionTest, PBOWithOtherTarget)
         glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
         glBindBuffer(GL_ARRAY_BUFFER, mPBO);
 
-        auto pixels = MapBufferRangeEXT<const GLColor>(GL_ARRAY_BUFFER, 0, 32, GL_MAP_READ_BIT);
+        const Span<const GLColor> pixels =
+            MapBufferRangeEXT<const GLColor>(GL_ARRAY_BUFFER, 0, 32, GL_MAP_READ_BIT);
         EXPECT_GL_NO_ERROR();
 
         EXPECT_EQ(GLColor::red, pixels[0]);
@@ -124,8 +125,8 @@ TEST_P(PBOExtensionTest, PBOWithExistingData)
         // Read 16x16 region from green backbuffer to PBO at offset 16
         glReadPixels(0, 0, 16, 16, GL_RGBA, GL_UNSIGNED_BYTE, reinterpret_cast<void *>(16));
         // Map through pixel 16, the last one checked below.
-        auto pixels = MapBufferRangeEXT<const GLColor>(GL_PIXEL_PACK_BUFFER, 0,
-                                                       17 * sizeof(GLColor), GL_MAP_READ_BIT);
+        const Span<const GLColor> pixels = MapBufferRangeEXT<const GLColor>(
+            GL_PIXEL_PACK_BUFFER, 0, 17 * sizeof(GLColor), GL_MAP_READ_BIT);
         EXPECT_GL_NO_ERROR();
 
         // Test pixel 0 is red (existing data)

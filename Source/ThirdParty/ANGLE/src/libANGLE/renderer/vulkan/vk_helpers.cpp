@@ -13,6 +13,7 @@
 #include "common/unsafe_buffers.h"
 
 #include "common/aligned_memory.h"
+#include "common/span.h"
 #include "common/utilities.h"
 #include "common/vulkan/vk_headers.h"
 #include "image_util/loadimage.h"
@@ -56,6 +57,10 @@ constexpr VkImageAspectFlags kDepthStencilAspects =
 constexpr VkMemoryAllocateFlagsInfo kMemoryAllocateDeviceAddressFlags = {
     VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, nullptr, VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT,
     0};
+
+// Start from 1 to be able to encode invalidate as if it happens before clear loadOp.
+// See RenderPassAttachment::restoreContentAfterClear() for details.
+constexpr uint32_t kInitialCmdCount = 1;
 
 EventStage GetImageAccessEventStage(Renderer *renderer, ImageAccess imageAccess)
 {
@@ -242,8 +247,7 @@ const angle::Format &GetDepthStencilImageToBufferFormat(const angle::Format &ima
     }
 }
 
-VkClearValue GetRobustResourceClearValue(const angle::Format &intendedFormat,
-                                         const angle::Format &actualFormat)
+VkClearValue GetRobustResourceClearValue(const angle::Format &intendedFormat)
 {
     VkClearValue clearValue = {};
     if (intendedFormat.hasDepthOrStencilBits())
@@ -252,7 +256,7 @@ VkClearValue GetRobustResourceClearValue(const angle::Format &intendedFormat,
     }
     else
     {
-        clearValue.color = HasEmulatedImageChannels(intendedFormat, actualFormat)
+        clearValue.color = !intendedFormat.isBlock && intendedFormat.alphaBits == 0
                                ? kEmulatedInitColorValue
                                : kRobustInitColorValue;
     }
@@ -433,27 +437,27 @@ bool IsAnyLayout(VkImageLayout needle, const VkImageLayout *haystack, uint32_t h
     return std::find(haystack, haystackEnd, needle) != haystackEnd;
 }
 
-gl::TexLevelMask AggregateSkipLevelsAnyFaceSkipped(
-    const gl::CubeFaceArray<gl::TexLevelMask> &skipLevels)
+gl::TexLevelMask AggregateSkipLevelsAnyFaceSkipped(const ImageSkipLevels &skipLevels)
 {
-    gl::TexLevelMask skipLevelsAnyFace = skipLevels[0];
-    for (size_t face = 1; face < gl::kCubeFaceCount; ++face)
+    gl::TexLevelMask skipLevelsAnyFace = skipLevels.skip[0];
+    if (skipLevels.isCubeMap)
     {
-        skipLevelsAnyFace |= skipLevels[face];
+        for (size_t face = 1; face < gl::kCubeFaceCount; ++face)
+        {
+            skipLevelsAnyFace |= skipLevels.skip[face];
+        }
     }
     return skipLevelsAnyFace;
 }
 
-gl::TexLevelMask AggregateSkipLevelsAllFacesSkipped(
-    const gl::CubeFaceArray<gl::TexLevelMask> &skipLevels,
-    gl::TextureType textureType)
+gl::TexLevelMask AggregateSkipLevelsAllFacesSkipped(const ImageSkipLevels &skipLevels)
 {
-    gl::TexLevelMask skipLevelsAllFaces = skipLevels[0];
-    if (textureType == gl::TextureType::CubeMap)
+    gl::TexLevelMask skipLevelsAllFaces = skipLevels.skip[0];
+    if (skipLevels.isCubeMap)
     {
         for (size_t face = 1; face < gl::kCubeFaceCount; ++face)
         {
-            skipLevelsAllFaces &= skipLevels[face];
+            skipLevelsAllFaces &= skipLevels.skip[face];
         }
     }
     return skipLevelsAllFaces;
@@ -514,7 +518,7 @@ void GetVkClearColorValueFromBytes(uint8_t *actualData,
 
     *clearValueOut               = {};
     VkClearColorValue colorValue = {{}};
-    actualFormat.pixelReadFunction(actualData, reinterpret_cast<uint8_t *>(&colorValue));
+    actualFormat.pixelReadFunction()(actualData, reinterpret_cast<uint8_t *>(&colorValue));
     clearValueOut->color = colorValue;
 }
 
@@ -529,7 +533,7 @@ void GetVkClearDepthStencilValueFromBytes(uint8_t *intendedData,
     uint32_t dsData[4] = {0};
     double depthValue  = 0;
 
-    intendedFormat.pixelReadFunction(intendedData, reinterpret_cast<uint8_t *>(dsData));
+    intendedFormat.pixelReadFunction()(intendedData, reinterpret_cast<uint8_t *>(dsData));
     ANGLE_UNSAFE_TODO(memcpy(&depthValue, &dsData[0], sizeof(double)));
     clearValueOut->depthStencil.depth   = static_cast<float>(depthValue);
     clearValueOut->depthStencil.stencil = dsData[2];
@@ -653,7 +657,7 @@ void DeriveImageViewFormatsFromExternalCreateInfo(const void *externalCreateInfo
 }  // anonymous namespace
 
 // This is an arbitrary max. We can change this later if necessary.
-uint32_t DynamicDescriptorPool::mMaxSetsPerPool           = 16;
+uint32_t DynamicDescriptorPool::mDefaultMaxSetsPerPool    = 16;
 uint32_t DynamicDescriptorPool::mMaxSetsPerPoolMultiplier = 2;
 
 bool FormatHasNecessaryFeature(Renderer *renderer,
@@ -769,7 +773,7 @@ void RenderPassAttachment::reset()
     mAccess = ResourceAccess::Unused;
 
     mInvalidatedCmdCount = kInfiniteCmdCount;
-    mDisabledCmdCount    = kInfiniteCmdCount;
+    mDisabledCmdCount    = 0;
     mClearedCmdCount     = kInfiniteCmdCount;
     mClearValue          = {};
     mInvalidateArea      = gl::Rectangle();
@@ -777,35 +781,32 @@ void RenderPassAttachment::reset()
 
 void RenderPassAttachment::onAccess(ResourceAccess access, uint32_t currentCmdCount)
 {
+    ASSERT(currentCmdCount >= mDisabledCmdCount || mDisabledCmdCount == kInfiniteCmdCount);
+
     // Update the access for optimizing this render pass's loadOp
     UpdateAccess(&mAccess, access);
 
     if (HasResourceWriteAccess(access))
     {
-        mClearedCmdCount = kInfiniteCmdCount;
+        // This will reset any invalidate or clear status after the next write command.
+        mDisabledCmdCount = kInfiniteCmdCount;
     }
-
-    // Update the invalidate state for optimizing this render pass's storeOp
-    if (onAccessImpl(access, currentCmdCount))
+    else if (mDisabledCmdCount == kInfiniteCmdCount)
     {
-        // The attachment is no longer invalid, so restore its content.
-        restoreContent();
+        // Disable only if was not already disabled.
+        // Required to freeze any current invalidate or clear status.
+        mDisabledCmdCount = currentCmdCount;
     }
 }
 
 void RenderPassAttachment::invalidate(const gl::Rectangle &invalidateArea,
-                                      bool isAttachmentEnabled,
                                       uint32_t currentCmdCount)
 {
     // Keep track of the command count in the render pass at the time of invalidation.  If there are
     // more commands in the future, invalidate must be undone.
-    mInvalidatedCmdCount = currentCmdCount;
+    mInvalidatedCmdCount = getWrittenCmdCount(currentCmdCount);
 
-    // A matching clear must write the attachment again after invalidation.
-    mClearedCmdCount = kInfiniteCmdCount;
-
-    // Also track the command count if the attachment is currently disabled.
-    mDisabledCmdCount = isAttachmentEnabled ? kInfiniteCmdCount : currentCmdCount;
+    // The disabled command count is tracked by onAccess() and setClearedImpl() methods.
 
     // Set/extend the invalidate area.
     ExtendRenderPassInvalidateArea(invalidateArea, &mInvalidateArea);
@@ -846,7 +847,7 @@ void RenderPassAttachment::finalizeLoadStore(ErrorContext *context,
     }
     else if (hasWriteAfterInvalidate(currentCmdCount))
     {
-        ASSERT(HasResourceWriteAccess(mAccess));
+        ASSERT(HasResourceWriteAccess(mAccess) || mInvalidatedCmdCount < kInitialCmdCount);
         // The attachment was invalidated, but is now valid.  Let the image know the contents are
         // now defined so a future render pass would use loadOp=LOAD.
         restoreContent();
@@ -951,69 +952,96 @@ void RenderPassAttachment::restoreContent()
     }
 }
 
+uint32_t RenderPassAttachment::getWrittenCmdCount(uint32_t currentCmdCount) const
+{
+    ASSERT(currentCmdCount != kInfiniteCmdCount);
+    ASSERT(currentCmdCount >= mDisabledCmdCount || mDisabledCmdCount == kInfiniteCmdCount);
+    return std::min(mDisabledCmdCount, currentCmdCount);
+}
+
 bool RenderPassAttachment::hasWriteAfterInvalidate(uint32_t currentCmdCount) const
 {
-    return (mInvalidatedCmdCount != kInfiniteCmdCount &&
-            std::min(mDisabledCmdCount, currentCmdCount) != mInvalidatedCmdCount);
+    ASSERT(mInvalidatedCmdCount == kInfiniteCmdCount ||
+           getWrittenCmdCount(currentCmdCount) >= mInvalidatedCmdCount);
+    return getWrittenCmdCount(currentCmdCount) > mInvalidatedCmdCount;
 }
 
 bool RenderPassAttachment::isInvalidated(uint32_t currentCmdCount) const
 {
-    return mInvalidatedCmdCount != kInfiniteCmdCount &&
-           std::min(mDisabledCmdCount, currentCmdCount) == mInvalidatedCmdCount;
+    ASSERT(mInvalidatedCmdCount == kInfiniteCmdCount ||
+           getWrittenCmdCount(currentCmdCount) >= mInvalidatedCmdCount);
+    return getWrittenCmdCount(currentCmdCount) == mInvalidatedCmdCount;
+}
+
+void RenderPassAttachment::setClearLoadOp(const VkClearValue &clearValue)
+{
+    // We must not attempt to set clear load op if there was any write access.
+    ASSERT(!HasResourceWriteAccess(mAccess));
+    ASSERT(mDisabledCmdCount <= kInitialCmdCount);
+    ASSERT(mClearedCmdCount == kInitialCmdCount || mClearedCmdCount == kInfiniteCmdCount);
+    // Attachment is disabled at the renderpass start until it is explicitly enabled.
+    constexpr AttachmentClearFlags kAttachmentDisabledNotScissored;
+    setClearedImpl(kAttachmentDisabledNotScissored, kInitialCmdCount, clearValue);
+}
+
+void RenderPassAttachment::setCleared(AttachmentClearFlags flags,
+                                      uint32_t clearedCmdCount,
+                                      const VkClearValue &clearValue)
+{
+    ASSERT(clearedCmdCount > mClearedCmdCount || mClearedCmdCount == kInfiniteCmdCount);
+    // The onAccess() call is expected to reset the disabled command count.
+    ASSERT(mDisabledCmdCount == kInfiniteCmdCount);
+    // Clear is a write operation which still may happen (for depth and stencil) when attachment is
+    // disabled for draw (the test is disabled but not masked out).
+    ASSERT(flags[AttachmentClearFlag::Enabled] || (mAspect & IMAGE_ASPECT_DEPTH_STENCIL) != 0);
+    setClearedImpl(flags, clearedCmdCount, clearValue);
+}
+
+void RenderPassAttachment::setClearedImpl(AttachmentClearFlags flags,
+                                          uint32_t clearedCmdCount,
+                                          const VkClearValue &clearValue)
+{
+    if (!flags[AttachmentClearFlag::Enabled])
+    {
+        // Always update the disabled command count since clear is a write operation.
+        mDisabledCmdCount = clearedCmdCount;
+    }
+    if (!flags[AttachmentClearFlag::Scissored])
+    {
+        mClearedCmdCount = clearedCmdCount;
+        mClearValue      = clearValue;
+    }
 }
 
 bool RenderPassAttachment::isAttachmentCleared(uint32_t currentCmdCount) const
 {
-    return mClearedCmdCount != kInfiniteCmdCount &&
-           std::min(mDisabledCmdCount, currentCmdCount) == mClearedCmdCount;
+    ASSERT(mClearedCmdCount == kInfiniteCmdCount ||
+           getWrittenCmdCount(currentCmdCount) >= mClearedCmdCount);
+    return getWrittenCmdCount(currentCmdCount) == mClearedCmdCount;
 }
 
-bool RenderPassAttachment::isClearRedundant(uint32_t currentCmdCount,
-                                            const VkClearValue &clearValue) const
+bool RenderPassAttachment::handleRedundantClear(uint32_t currentCmdCount,
+                                                const VkClearValue &clearValue)
 {
-    return isAttachmentCleared(currentCmdCount) &&
-           IsClearValueEqual(mAspect, mClearValue, clearValue);
-}
-
-bool RenderPassAttachment::onAccessImpl(ResourceAccess access, uint32_t currentCmdCount)
-{
-    if (mInvalidatedCmdCount == kInfiniteCmdCount)
+    if (isAttachmentCleared(currentCmdCount) && IsClearValueEqual(mAspect, mClearValue, clearValue))
     {
-        // If never invalidated or no longer invalidated, return early.
-        return false;
-    }
-    if (HasResourceWriteAccess(access))
-    {
-        // Drawing to this attachment is being enabled.  Assume that drawing will immediately occur
-        // after this attachment is enabled, and that means that the attachment will no longer be
-        // invalidated.
-        mInvalidatedCmdCount = kInfiniteCmdCount;
-        mDisabledCmdCount    = kInfiniteCmdCount;
-        // Return true to indicate that the store op should remain STORE and that
-        // mVkImageContentDefined should be set to true;
+        restoreContentAfterClear(currentCmdCount);
         return true;
-    }
-    // Drawing to this attachment is being disabled.
-    if (hasWriteAfterInvalidate(currentCmdCount))
-    {
-        // The attachment was previously drawn while enabled, and so is no longer invalidated.
-        mInvalidatedCmdCount = kInfiniteCmdCount;
-        mDisabledCmdCount    = kInfiniteCmdCount;
-        // Return true to indicate that the store op should remain STORE and that
-        // mVkImageContentDefined should be set to true;
-        return true;
-    }
-
-    // Use the latest CmdCount at the start of being disabled.  At the end of the render pass,
-    // cmdCountDisabled is <= the actual command count, and so it's compared with
-    // cmdCountInvalidated.  If the same, the attachment is still invalidated.
-    if (mDisabledCmdCount == kInfiniteCmdCount)
-    {
-        // Disable only if was not already disabled.
-        mDisabledCmdCount = currentCmdCount;
     }
     return false;
+}
+
+void RenderPassAttachment::restoreContentAfterClear(uint32_t currentCmdCount)
+{
+    ASSERT(isAttachmentCleared(currentCmdCount));
+    ASSERT(mInvalidatedCmdCount == kInfiniteCmdCount || mClearedCmdCount >= mInvalidatedCmdCount);
+    if (mClearedCmdCount == mInvalidatedCmdCount)
+    {
+        ASSERT(mInvalidatedCmdCount > 0);
+        --mInvalidatedCmdCount;
+        ASSERT(hasWriteAfterInvalidate(currentCmdCount));
+    }
+    ASSERT(!isInvalidated(currentCmdCount));
 }
 
 // CommandBufferHelperCommon implementation.
@@ -1600,7 +1628,7 @@ RenderPassCommandBufferHelper::RenderPassCommandBufferHelper()
       mValidTransformFeedbackBufferCount(0),
       mRebindTransformFeedbackBuffers(false),
       mIsTransformFeedbackActiveUnpaused(false),
-      mPreviousSubpassesCmdCount(0),
+      mPreviousSubpassesCmdCount(kInitialCmdCount),
       mDepthStencilAttachmentIndex(kAttachmentIndexInvalid),
       mColorAttachmentsCount(0),
       mImageOptimizeForPresent(nullptr),
@@ -1652,7 +1680,7 @@ angle::Result RenderPassCommandBufferHelper::reset(
     mRebindTransformFeedbackBuffers        = false;
     mHasShaderStorageOutput                = false;
     mHasGLMemoryBarrierIssued              = false;
-    mPreviousSubpassesCmdCount             = 0;
+    mPreviousSubpassesCmdCount             = kInitialCmdCount;
     mColorAttachmentsCount                 = PackedAttachmentCount(0);
     mDepthStencilAttachmentIndex           = kAttachmentIndexInvalid;
     mImageOptimizeForPresent               = nullptr;
@@ -1805,16 +1833,14 @@ void RenderPassCommandBufferHelper::onStencilAccess(ResourceAccess access)
 void RenderPassCommandBufferHelper::updateDepthReadOnlyMode(RenderPassUsageFlags dsUsageFlags)
 {
     ASSERT(mRenderPassStarted);
-    updateStartedRenderPassWithDepthStencilMode(&mDepthResolveAttachment, hasDepthWriteOrClear(),
-                                                dsUsageFlags,
+    updateStartedRenderPassWithDepthStencilMode(hasDepthWriteOrClear(), dsUsageFlags,
                                                 RenderPassUsage::DepthReadOnlyAttachment);
 }
 
 void RenderPassCommandBufferHelper::updateStencilReadOnlyMode(RenderPassUsageFlags dsUsageFlags)
 {
     ASSERT(mRenderPassStarted);
-    updateStartedRenderPassWithDepthStencilMode(&mStencilResolveAttachment,
-                                                hasStencilWriteOrClear(), dsUsageFlags,
+    updateStartedRenderPassWithDepthStencilMode(hasStencilWriteOrClear(), dsUsageFlags,
                                                 RenderPassUsage::StencilReadOnlyAttachment);
 }
 
@@ -1834,7 +1860,6 @@ void RenderPassCommandBufferHelper::updateDepthStencilReadOnlyMode(
 }
 
 void RenderPassCommandBufferHelper::updateStartedRenderPassWithDepthStencilMode(
-    RenderPassAttachment *resolveAttachment,
     bool renderPassHasWriteOrClear,
     RenderPassUsageFlags dsUsageFlags,
     RenderPassUsage readOnlyAttachmentUsage)
@@ -1846,7 +1871,7 @@ void RenderPassCommandBufferHelper::updateStartedRenderPassWithDepthStencilMode(
     // Determine read-only mode for depth or stencil
     const bool readOnlyMode =
         mDepthStencilAttachmentIndex != kAttachmentIndexInvalid &&
-        resolveAttachment->getImage() == nullptr &&
+        mDepthResolveAttachment.getImage() == nullptr &&
         (dsUsageFlags.test(readOnlyAttachmentUsage) || !renderPassHasWriteOrClear);
 
     // If readOnlyMode is false, we are switching out of read only mode due to depth/stencil write.
@@ -2382,7 +2407,7 @@ angle::Result RenderPassCommandBufferHelper::beginRenderPass(
             static_cast<RenderPassLoadOp>(renderPassAttachmentOps[index].loadOp);
         if (loadOp == RenderPassLoadOp::Clear)
         {
-            mColorAttachments[index].setCleared(0, clearValues[index]);
+            mColorAttachments[index].setClearLoadOp(clearValues[index]);
         }
     }
 
@@ -2392,14 +2417,14 @@ angle::Result RenderPassCommandBufferHelper::beginRenderPass(
             renderPassAttachmentOps[depthStencilAttachmentIndex].loadOp);
         if (depthLoadOp == RenderPassLoadOp::Clear)
         {
-            mDepthAttachment.setCleared(0, clearValues[depthStencilAttachmentIndex]);
+            mDepthAttachment.setClearLoadOp(clearValues[depthStencilAttachmentIndex]);
         }
 
         RenderPassLoadOp stencilLoadOp = static_cast<RenderPassLoadOp>(
             renderPassAttachmentOps[depthStencilAttachmentIndex].stencilLoadOp);
         if (stencilLoadOp == RenderPassLoadOp::Clear)
         {
-            mStencilAttachment.setCleared(0, clearValues[depthStencilAttachmentIndex]);
+            mStencilAttachment.setClearLoadOp(clearValues[depthStencilAttachmentIndex]);
         }
     }
 
@@ -2531,42 +2556,61 @@ void RenderPassCommandBufferHelper::endTransformFeedback()
 }
 
 void RenderPassCommandBufferHelper::invalidateRenderPassColorAttachment(
-    const gl::State &state,
-    size_t colorIndexGL,
     PackedAttachmentIndex attachmentIndex,
     const gl::Rectangle &invalidateArea)
 {
-    // Color write is enabled if:
-    //
-    // - Draw buffer is enabled (this is implicit, as invalidate only affects enabled draw buffers)
-    // - Color output is not entirely masked
-    // - Rasterizer-discard is not enabled
-    const gl::BlendStateExt &blendStateExt = state.getBlendStateExt();
-    const bool isColorWriteEnabled =
-        blendStateExt.getColorMaskIndexed(colorIndexGL) != 0 && !state.isRasterizerDiscardEnabled();
-    mColorAttachments[attachmentIndex].invalidate(invalidateArea, isColorWriteEnabled,
-                                                  getRenderPassWriteCommandCount());
+    mColorAttachments[attachmentIndex].invalidate(invalidateArea, getRenderPassWriteCommandCount());
 }
 
 void RenderPassCommandBufferHelper::invalidateRenderPassDepthAttachment(
-    const gl::DepthStencilState &dsState,
     const gl::Rectangle &invalidateArea)
 {
-    const bool isDepthWriteEnabled = dsState.depthTest && dsState.depthMask;
-    mDepthAttachment.invalidate(invalidateArea, isDepthWriteEnabled,
-                                getRenderPassWriteCommandCount());
+    mDepthAttachment.invalidate(invalidateArea, getRenderPassWriteCommandCount());
 }
 
 void RenderPassCommandBufferHelper::invalidateRenderPassStencilAttachment(
-    const gl::DepthStencilState &dsState,
-    GLuint framebufferStencilSize,
     const gl::Rectangle &invalidateArea)
 {
-    const bool isStencilWriteEnabled =
-        dsState.stencilTest && (!dsState.isStencilNoOp(framebufferStencilSize) ||
-                                !dsState.isStencilBackNoOp(framebufferStencilSize));
-    mStencilAttachment.invalidate(invalidateArea, isStencilWriteEnabled,
-                                  getRenderPassWriteCommandCount());
+    mStencilAttachment.invalidate(invalidateArea, getRenderPassWriteCommandCount());
+}
+
+void RenderPassCommandBufferHelper::setColorAttachmentCleared(PackedAttachmentIndex index,
+                                                              bool isScissored,
+                                                              uint32_t cmdCountAfterClear,
+                                                              const VkClearValue &clearValue)
+{
+    ASSERT(index < mColorAttachmentsCount);
+    // Color clear is only possible when color write is enabled
+    const auto colorClearFlags = AttachmentClearFlags()
+                                     .set(AttachmentClearFlag::Enabled)
+                                     .set(AttachmentClearFlag::Scissored, isScissored);
+    mColorAttachments[index].setCleared(colorClearFlags, cmdCountAfterClear, clearValue);
+}
+
+void RenderPassCommandBufferHelper::setDepthAttachmentCleared(const gl::State &state,
+                                                              bool isScissored,
+                                                              uint32_t cmdCountAfterClear,
+                                                              const VkClearValue &clearValue)
+{
+    ASSERT(!state.getDepthStencilState().isDepthMaskedOut());
+    const auto depthClearFlags = AttachmentClearFlags()
+                                     .set(AttachmentClearFlag::Enabled, state.isDepthTestEnabled())
+                                     .set(AttachmentClearFlag::Scissored, isScissored);
+    mDepthAttachment.setCleared(depthClearFlags, cmdCountAfterClear, clearValue);
+}
+
+void RenderPassCommandBufferHelper::setStencilAttachmentCleared(const gl::State &state,
+                                                                GLuint framebufferStencilSize,
+                                                                bool isScissored,
+                                                                uint32_t cmdCountAfterClear,
+                                                                const VkClearValue &clearValue)
+{
+    ASSERT(!state.getDepthStencilState().isStencilMaskedOut(framebufferStencilSize));
+    const auto stencilClearFlags =
+        AttachmentClearFlags()
+            .set(AttachmentClearFlag::Enabled, state.isStencilWriteEnabled(framebufferStencilSize))
+            .set(AttachmentClearFlag::Scissored, isScissored);
+    mStencilAttachment.setCleared(stencilClearFlags, cmdCountAfterClear, clearValue);
 }
 
 angle::Result RenderPassCommandBufferHelper::flushToPrimary(Context *context,
@@ -2745,12 +2789,16 @@ void RenderPassCommandBufferHelper::updateRenderPassColorClear(PackedAttachmentI
 {
     mAttachmentOps.setClearOp(colorIndexVk);
     mClearValues.storeColor(colorIndexVk, clearValue);
+    mColorAttachments[colorIndexVk].setClearLoadOp(clearValue);
+    mColorAttachments[colorIndexVk].restoreContentAfterClear(getRenderPassWriteCommandCount());
 }
 
 void RenderPassCommandBufferHelper::updateRenderPassDepthStencilClear(
     VkImageAspectFlags aspectFlags,
     const VkClearValue &clearValue)
 {
+    uint32_t currentCmdCount = getRenderPassWriteCommandCount();
+
     // Don't overwrite prior clear values for individual aspects.
     VkClearValue combinedClearValue = mClearValues[mDepthStencilAttachmentIndex];
 
@@ -2758,12 +2806,16 @@ void RenderPassCommandBufferHelper::updateRenderPassDepthStencilClear(
     {
         mAttachmentOps.setClearOp(mDepthStencilAttachmentIndex);
         combinedClearValue.depthStencil.depth = clearValue.depthStencil.depth;
+        mDepthAttachment.setClearLoadOp(clearValue);
+        mDepthAttachment.restoreContentAfterClear(currentCmdCount);
     }
 
     if ((aspectFlags & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)
     {
         mAttachmentOps.setClearStencilOp(mDepthStencilAttachmentIndex);
         combinedClearValue.depthStencil.stencil = clearValue.depthStencil.stencil;
+        mStencilAttachment.setClearLoadOp(clearValue);
+        mStencilAttachment.restoreContentAfterClear(currentCmdCount);
     }
 
     // Bypass special D/S handling. This clear values array stores values packed.
@@ -3824,7 +3876,8 @@ void DescriptorPoolHelper::destroyGarbage()
 }
 
 // DynamicDescriptorPool implementation.
-DynamicDescriptorPool::DynamicDescriptorPool() : mCachedDescriptorSetLayout(VK_NULL_HANDLE)
+DynamicDescriptorPool::DynamicDescriptorPool()
+    : mMaxSetsPerPool(0), mCachedDescriptorSetLayout(VK_NULL_HANDLE)
 {
     mDescriptorPools.reserve(32);
 }
@@ -3844,6 +3897,7 @@ DynamicDescriptorPool::DynamicDescriptorPool(DynamicDescriptorPool &&other)
 
 DynamicDescriptorPool &DynamicDescriptorPool::operator=(DynamicDescriptorPool &&other)
 {
+    std::swap(mMaxSetsPerPool, other.mMaxSetsPerPool);
     std::swap(mDescriptorPools, other.mDescriptorPools);
     std::swap(mPoolSizes, other.mPoolSizes);
     std::swap(mCachedDescriptorSetLayout, other.mCachedDescriptorSetLayout);
@@ -3864,6 +3918,7 @@ angle::Result DynamicDescriptorPool::init(ErrorContext *context,
     mPoolSizes.reserve(setSizeCount);
     mPoolSizes.assign(setSizes, ANGLE_UNSAFE_TODO(setSizes + setSizeCount));
     mCachedDescriptorSetLayout = descriptorSetLayout.getHandle();
+    mMaxSetsPerPool            = mDefaultMaxSetsPerPool;
 
     DescriptorPoolPointer newPool = DescriptorPoolPointer::MakeShared(context->getDevice());
     ANGLE_TRY(newPool->init(context, mPoolSizes, mMaxSetsPerPool));
@@ -3899,6 +3954,7 @@ void DynamicDescriptorPool::destroy(VkDevice device)
     mDescriptorPools.clear();
 
     mCachedDescriptorSetLayout = VK_NULL_HANDLE;
+    mMaxSetsPerPool            = 0;
 }
 
 bool DynamicDescriptorPool::allocateFromExistingPool(ErrorContext *context,
@@ -4111,7 +4167,7 @@ angle::Result DynamicDescriptorPool::allocateNewPool(ErrorContext *context)
     // the future.
     if (mMaxSetsPerPool < kMaxSetsPerPoolMax)
     {
-        mMaxSetsPerPool *= mMaxSetsPerPoolMultiplier;
+        mMaxSetsPerPool = std::min(mMaxSetsPerPool * mMaxSetsPerPoolMultiplier, kMaxSetsPerPoolMax);
     }
     DescriptorPoolPointer newPool = DescriptorPoolPointer::MakeShared(context->getDevice());
     ANGLE_TRY(newPool->init(context, mPoolSizes, mMaxSetsPerPool));
@@ -4229,13 +4285,13 @@ bool DynamicDescriptorPool::hasCachedDescriptorSet(const DescriptorSetDesc &desc
 // For testing only!
 uint32_t DynamicDescriptorPool::GetMaxSetsPerPoolForTesting()
 {
-    return mMaxSetsPerPool;
+    return mDefaultMaxSetsPerPool;
 }
 
 // For testing only!
 void DynamicDescriptorPool::SetMaxSetsPerPoolForTesting(uint32_t maxSetsPerPool)
 {
-    mMaxSetsPerPool = maxSetsPerPool;
+    mDefaultMaxSetsPerPool = maxSetsPerPool;
 }
 
 // For testing only!
@@ -4434,20 +4490,18 @@ void DynamicQueryPool::freeQuery(ContextVk *contextVk, QueryHelper *query)
 }
 
 // QueryResult implementation
-void QueryResult::setResults(uint64_t *results, uint32_t queryCount)
+void QueryResult::setResults(angle::Span<const uint64_t> results)
 {
     ASSERT(mResults[0] == 0 && mResults[1] == 0);
+    ASSERT(results.size() % mIntsPerResult == 0);
 
-    // Accumulate the query results.  For multiview, where multiple query indices are used to return
-    // the results, it's undefined how the results are distributed between indices, but the sum is
-    // guaranteed to be the desired result.
-    for (uint32_t query = 0; query < queryCount; ++query)
+    // Accumulate the query results.  `results` holds `mIntsPerResult` values per query.  For
+    // multiview, where multiple query indices are used to return the results, it's undefined how
+    // the results are distributed between indices, but the sum is guaranteed to be the desired
+    // result.
+    for (size_t index = 0; index < results.size(); ++index)
     {
-        for (uint32_t perQueryIndex = 0; perQueryIndex < mIntsPerResult; ++perQueryIndex)
-        {
-            mResults[perQueryIndex] +=
-                ANGLE_UNSAFE_TODO(results[query * mIntsPerResult + perQueryIndex]);
-        }
+        mResults[index % mIntsPerResult] += results[index];
     }
 }
 
@@ -4707,7 +4761,8 @@ VkResult QueryHelper::getResultImpl(ContextVk *contextVk,
 
     if (result == VK_SUCCESS)
     {
-        resultOut->setResults(results.data(), mQueryCount);
+        resultOut->setResults(
+            angle::Span(results).first(mQueryCount * resultOut->getIntsPerResult()));
     }
 
     return result;
@@ -6714,8 +6769,7 @@ angle::Result ImageHelper::initMemoryAndNonZeroFillIfNeeded(ErrorContext *contex
 angle::Result ImageHelper::initExternalMemory(ErrorContext *context,
                                               const MemoryProperties &memoryProperties,
                                               const VkMemoryRequirements &memoryRequirements,
-                                              uint32_t extraAllocationInfoCount,
-                                              const void **extraAllocationInfo,
+                                              angle::Span<const void *const> extraAllocationInfo,
                                               DeviceQueueIndex currentDeviceQueueIndex,
                                               VkMemoryPropertyFlags flags)
 {
@@ -6727,23 +6781,23 @@ angle::Result ImageHelper::initExternalMemory(ErrorContext *context,
         VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT,
         VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT,
     };
-    ASSERT(extraAllocationInfoCount <= kMaxMemoryPlanes);
+    ASSERT(extraAllocationInfo.size() <= kMaxMemoryPlanes);
 
     VkBindImagePlaneMemoryInfoKHR bindImagePlaneMemoryInfo = {};
     bindImagePlaneMemoryInfo.sType = VK_STRUCTURE_TYPE_BIND_IMAGE_PLANE_MEMORY_INFO;
 
     const VkBindImagePlaneMemoryInfoKHR *bindImagePlaneMemoryInfoPtr =
-        extraAllocationInfoCount == 1 ? nullptr : &bindImagePlaneMemoryInfo;
+        extraAllocationInfo.size() == 1 ? nullptr : &bindImagePlaneMemoryInfo;
 
     mAllocationSize       = memoryRequirements.size;
     mMemoryAllocationType = MemoryAllocationType::ImageExternal;
 
-    for (uint32_t memoryPlane = 0; memoryPlane < extraAllocationInfoCount; ++memoryPlane)
+    for (size_t memoryPlane = 0; memoryPlane < extraAllocationInfo.size(); ++memoryPlane)
     {
         bindImagePlaneMemoryInfo.planeAspect = kMemoryPlaneAspects[memoryPlane];
 
         VkMemoryRequirements planeMemoryRequirements = memoryRequirements;
-        if (extraAllocationInfoCount > 1)
+        if (extraAllocationInfo.size() > 1)
         {
             VkImagePlaneMemoryRequirementsInfo planeMemoryRequirementsInfo = {};
             planeMemoryRequirementsInfo.sType =
@@ -6762,11 +6816,10 @@ angle::Result ImageHelper::initExternalMemory(ErrorContext *context,
             planeMemoryRequirements = planeMemoryRequirements2.memoryRequirements;
         }
 
-        ANGLE_VK_TRY(context,
-                     AllocateImageMemoryWithRequirements(
-                         context, mMemoryAllocationType, flags, planeMemoryRequirements,
-                         ANGLE_UNSAFE_TODO(extraAllocationInfo[memoryPlane]),
-                         bindImagePlaneMemoryInfoPtr, &mImage, &mMemoryTypeIndex, &mDeviceMemory));
+        ANGLE_VK_TRY(context, AllocateImageMemoryWithRequirements(
+                                  context, mMemoryAllocationType, flags, planeMemoryRequirements,
+                                  extraAllocationInfo[memoryPlane], bindImagePlaneMemoryInfoPtr,
+                                  &mImage, &mMemoryTypeIndex, &mDeviceMemory));
     }
     mCurrentDeviceQueueIndex = currentDeviceQueueIndex;
     mIsReleasedToExternal    = false;
@@ -7379,6 +7432,18 @@ void ImageHelper::setCurrentImageAccess(Renderer *renderer, ImageAccess newAcces
                                       ? renderer->getImageMemoryBarrierData(newAccess).dstStageMask
                                       : 0;
     mCurrentAccess              = newAccess;
+
+    // This function is called in situations where ANGLE has to override its previous tracking of
+    // the image access, in some cases because it was accessed outside of ANGLE.  Update
+    // content-defined tracking, assuming external accesses have defined the contents.
+    if (newAccess == ImageAccess::Undefined)
+    {
+        setEntireContentUndefined();
+    }
+    else
+    {
+        setEntireContentDefined();
+    }
 }
 
 VkImageLayout ImageHelper::getCurrentLayout(Renderer *renderer) const
@@ -7422,6 +7487,11 @@ gl::Extents ImageHelper::getRotatedLevelExtents2D(LevelIndex levelVk) const
         std::swap(extents.width, extents.height);
     }
     return extents;
+}
+
+uint32_t ImageHelper::getLevelLayerCountOrDepth(LevelIndex levelVk) const
+{
+    return mImageType == VK_IMAGE_TYPE_3D ? getLevelExtents(levelVk).depth : mLayerCount;
 }
 
 bool ImageHelper::isDepthOrStencil() const
@@ -8553,14 +8623,12 @@ angle::Result ImageHelper::generateMipmapsWithBlit(ContextVk *contextVk,
 {
     Renderer *renderer = contextVk->getRenderer();
 
-    const uint32_t layerCountOrDepth =
-        mImageType == VK_IMAGE_TYPE_3D ? getLevelExtents(baseLevel + 1).depth : mLayerCount;
-
     CommandResources resources;
     gl::OwnerLevel baseLevelGL = toGLLevel(baseLevel);
-    resources.onImageTransferWrite(
-        baseLevelGL + 1, std::min(mLevelCount - 1, maxLevel.get()) - baseLevel.get(),
-        gl::OwnerLayer(0), layerCountOrDepth, VK_IMAGE_ASPECT_COLOR_BIT, this);
+    resources.onImageTransferWrite(baseLevelGL + 1,
+                                   std::min(mLevelCount - 1, maxLevel.get()) - baseLevel.get(),
+                                   gl::OwnerLayer(0), getLevelLayerCountOrDepth(baseLevel + 1),
+                                   VK_IMAGE_ASPECT_COLOR_BIT, this);
 
     OutsideRenderPassCommandBuffer *commandBuffer;
     ANGLE_TRY(contextVk->getOutsideRenderPassCommandBuffer(resources, &commandBuffer));
@@ -8796,46 +8864,63 @@ void ImageHelper::removeStagedUpdates(ErrorContext *context,
     assertSubresourceUpdateRefCountsConsistent();
 }
 
-void ImageHelper::redefineLevels(ErrorContext *context,
-                                 gl::OwnerLevel levelGLStart,
-                                 gl::OwnerLevel levelGLEnd)
+void ImageHelper::redefineWholeLevel(ErrorContext *context,
+                                     gl::OwnerLevel levelIndexGL,
+                                     TextureLevelDefinition levelDefinition)
 {
-    removeStagedUpdates(context, levelGLStart, levelGLEnd);
-    if (valid())
+    removeStagedUpdates(context, levelIndexGL, levelIndexGL);
+
+    // For 3D and 2DArray textures, there are two ways the texture can be redefined:
+    //
+    // * Redefined with the same size and format: In this case, all that really happens is that the
+    //   texture subresource is reset, but otherwise the backing image is left alone.  The staged
+    //   updates are removed and the subresource is invalidated (which stages an emulated-format
+    //   clear if needed).
+    // * Redefined with a different size or format: In this case, the backing image has to be
+    //   recreated.  The staged updates are removed, but there is no point in invalidating the
+    //   subresource.  Emulated-format clears will be staged once the image is recreated.
+    //
+    // In particular, invalidation in the second case is problematic if it stages an emulated-format
+    // clear, as we need all staged updates to be removed before the image is recreated.
+    if (valid() && levelDefinition == TextureLevelDefinition::Compatible)
     {
-        for (gl::OwnerLevel level = levelGLStart; level <= levelGLEnd; ++level)
+        if (levelIndexGL >= getFirstAllocatedLevel() && levelIndexGL <= getLastAllocatedLevel())
         {
-            if (level >= getFirstAllocatedLevel() && level <= getLastAllocatedLevel())
+            invalidateEntireLevelContent(context, levelIndexGL);
+            if ((getAspectFlags() & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)
             {
-                invalidateEntireLevelContent(context, level);
-                if ((getAspectFlags() & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)
-                {
-                    invalidateEntireLevelStencilContent(context, level);
-                }
+                invalidateEntireLevelStencilContent(context, levelIndexGL);
             }
         }
     }
+
+    // The image needs to be recreated, so previous clear is no longer effective.
+    mCurrentSingleClearValue.reset();
 }
 
 void ImageHelper::redefineSingleSubresource(ContextVk *contextVk,
                                             gl::OwnerLevel levelIndexGL,
                                             gl::OwnerLayer layerIndex,
-                                            uint32_t layerCount)
+                                            TextureLevelDefinition levelDefinition)
 {
-    removeSingleSubresourceStagedUpdates(contextVk, levelIndexGL, layerIndex, layerCount);
+    removeSingleSubresourceStagedUpdates(contextVk, levelIndexGL, layerIndex, 1);
 
-    if (valid())
+    // See comment in redefineWholeLevel
+    if (valid() && levelDefinition == TextureLevelDefinition::Compatible)
     {
         if (levelIndexGL >= getFirstAllocatedLevel() && levelIndexGL <= getLastAllocatedLevel())
         {
-            invalidateSubresourceContent(contextVk, levelIndexGL, layerIndex, layerCount, nullptr);
+            invalidateSubresourceContent(contextVk, levelIndexGL, layerIndex, 1, nullptr);
             if ((getAspectFlags() & VK_IMAGE_ASPECT_STENCIL_BIT) != 0)
             {
-                invalidateSubresourceStencilContent(contextVk, levelIndexGL, layerIndex, layerCount,
+                invalidateSubresourceStencilContent(contextVk, levelIndexGL, layerIndex, 1,
                                                     nullptr);
             }
         }
     }
+
+    // The image needs to be recreated, so previous clear is no longer effective.
+    mCurrentSingleClearValue.reset();
 }
 
 angle::Result ImageHelper::stageSubresourceUpdate(ContextVk *contextVk,
@@ -9340,8 +9425,8 @@ angle::Result ImageHelper::createReformattedStagedBufferUpdate(
     const gl::InternalFormat &dstFormatInfo =
         gl::GetSizedInternalFormatInfo(dstFormat.glInternalFormat);
 
-    ASSERT(srcFormat.pixelReadFunction != nullptr);
-    ASSERT(dstFormat.pixelWriteFunction != nullptr);
+    ASSERT(srcFormat.pixelReadFunction() != nullptr);
+    ASSERT(dstFormat.pixelWriteFunction() != nullptr);
 
     const VkBufferImageCopy &copy    = sourceUpdate.data.buffer.copyRegion;
     const uint32_t depthOrLayerCount = dstTextureType == gl::TextureType::_3D
@@ -9372,8 +9457,8 @@ angle::Result ImageHelper::createReformattedStagedBufferUpdate(
                                                 MemoryCoherency::CachedNonCoherent, dstFormat.id,
                                                 &dstBufferOffset, &dstData));
 
-    rx::PixelReadFunction pixelReadFunction   = srcFormat.pixelReadFunction;
-    rx::PixelWriteFunction pixelWriteFunction = dstFormat.pixelWriteFunction;
+    rx::PixelReadFunction pixelReadFunction   = srcFormat.pixelReadFunction();
+    rx::PixelWriteFunction pixelWriteFunction = dstFormat.pixelWriteFunction();
 
     CopyImageCHROMIUM(srcData, srcDataRowPitch, srcFormat.pixelBytes, srcDataDepthPitch,
                       pixelReadFunction, dstData, dstDataRowPitch, dstFormat.pixelBytes,
@@ -9462,7 +9547,7 @@ angle::Result ImageHelper::reformatStagedImageUpdateBatch(
     // Updates retain their source images until the batch completes.
     ANGLE_VK_PERF_WARNING(contextVk, GL_DEBUG_SEVERITY_HIGH,
                           "GPU stall due to staged texture format conversion");
-    ANGLE_TRY(contextVk->finishImpl(QueueSubmitReason::TextureReformatToRenderable));
+    ANGLE_TRY(contextVk->finishInternal(QueueSubmitReason::TextureReformatToRenderable));
 
     for (ImageUpdateReadback &readback : *readbacks)
     {
@@ -9588,8 +9673,8 @@ angle::Result ImageHelper::reformatStagedUpdates(ContextVk *contextVk,
         return angle::Result::Continue;
     }
 
-    ASSERT(srcFormat.pixelReadFunction != nullptr);
-    ASSERT(dstFormat.pixelWriteFunction != nullptr);
+    ASSERT(srcFormat.pixelReadFunction() != nullptr);
+    ASSERT(dstFormat.pixelWriteFunction() != nullptr);
 
     if (hasBufferUpdatesToReformat)
     {
@@ -9701,8 +9786,7 @@ bool ImageHelper::hasSubresourceDefinedStencilContent(gl::OwnerLevel level,
 void ImageHelper::invalidateEntireLevelContent(vk::ErrorContext *context, gl::OwnerLevel level)
 {
     invalidateSubresourceContentImpl(
-        context, level, gl::OwnerLayer(0),
-        mImageType == VK_IMAGE_TYPE_3D ? mExtents.depth : mLayerCount,
+        context, level, gl::OwnerLayer(0), getLevelLayerCountOrDepth(toVkLevel(level)),
         static_cast<VkImageAspectFlagBits>(getIntendedAspectFlags() & ~VK_IMAGE_ASPECT_STENCIL_BIT),
         nullptr, nullptr);
 }
@@ -9732,10 +9816,10 @@ void ImageHelper::invalidateEntireLevelStencilContent(vk::ErrorContext *context,
 {
     if (getIntendedFormat().stencilBits > 0)
     {
-        invalidateSubresourceContentImpl(
-            context, level, gl::OwnerLayer(0),
-            mImageType == VK_IMAGE_TYPE_3D ? mExtents.depth : mLayerCount,
-            VK_IMAGE_ASPECT_STENCIL_BIT, nullptr, nullptr);
+        // Depth/stencil textures cannot be 3D.
+        ASSERT(mImageType != VK_IMAGE_TYPE_3D);
+        invalidateSubresourceContentImpl(context, level, gl::OwnerLayer(0), mLayerCount,
+                                         VK_IMAGE_ASPECT_STENCIL_BIT, nullptr, nullptr);
     }
 }
 
@@ -9830,8 +9914,8 @@ void ImageHelper::invalidateSubresourceContentImpl(vk::ErrorContext *context,
     }
 
     // The VkImage data has been invalidated, the previous storeOp maybe turned into DontCare, which
-    // means there is no grantee that it still contains mCurrentSingleClearValue data. THis is also
-    // consistent with mVkImageContentDefined since we have just cleared the bits.
+    // means there is no guarantee that it still contains mCurrentSingleClearValue data. This is
+    // also consistent with mVkImageContentDefined since we have just cleared the bits.
     mCurrentSingleClearValue.reset();
 
     // If there are emulated channels, stage a clear to make sure those channels continue to contain
@@ -10281,8 +10365,7 @@ void ImageHelper::stageClear(const gl::OwnerImageIndex &index,
 void ImageHelper::stageRobustResourceClear(const gl::OwnerImageIndex &index,
                                            const VkImageAspectFlags aspectFlags)
 {
-    ASSERT(mActualFormatID != angle::FormatID::NONE);
-    VkClearValue clearValue = GetRobustResourceClearValue(getIntendedFormat(), getActualFormat());
+    VkClearValue clearValue = GetRobustResourceClearValue(getIntendedFormat());
 
     const gl::OwnerLevel updateLevelGL = index.getLevelIndex();
     appendSubresourceUpdate(updateLevelGL, SubresourceUpdate(aspectFlags, clearValue, index));
@@ -10375,7 +10458,7 @@ angle::Result ImageHelper::stageRobustResourceClearWithFormat(ContextVk *context
                                                               const angle::Format &intendedFormat,
                                                               const angle::Format &imageFormat)
 {
-    VkClearValue clearValue          = GetRobustResourceClearValue(intendedFormat, imageFormat);
+    VkClearValue clearValue               = GetRobustResourceClearValue(intendedFormat);
     gl::OwnerImageIndex fullResourceIndex = index;
     gl::Extents fullResourceExtents  = glExtents;
 
@@ -10562,17 +10645,15 @@ void ImageHelper::copyStateAndMoveStorageFrom(ImageHelper *other)
     other->mTileMemorySupportsTransferSrc = false;
 }
 
-void ImageHelper::stageSelfAsSubresourceUpdates(
-    ContextVk *contextVk,
-    uint32_t levelCount,
-    gl::TextureType textureType,
-    const gl::CubeFaceArray<gl::TexLevelMask> &skipLevels)
+void ImageHelper::stageSelfAsSubresourceUpdates(ContextVk *contextVk,
+                                                uint32_t levelCount,
+                                                gl::TextureType textureType,
+                                                const ImageSkipLevels &skipLevels)
 {
     // Nothing to do if every level must be skipped
     const gl::TexLevelMask levelsMask(angle::BitMask<uint32_t>(levelCount)
                                       << mFirstAllocatedLevel.get());
-    const gl::TexLevelMask skipLevelsAllFaces =
-        AggregateSkipLevelsAllFacesSkipped(skipLevels, textureType);
+    const gl::TexLevelMask skipLevelsAllFaces = AggregateSkipLevelsAllFacesSkipped(skipLevels);
 
     if ((~skipLevelsAllFaces & levelsMask).none())
     {
@@ -10599,7 +10680,7 @@ void ImageHelper::stageSelfAsSubresourceUpdates(
             for (uint32_t faceIndex = 0; faceIndex < gl::kCubeFaceCount; ++faceIndex)
             {
                 const gl::OwnerLayer face(faceIndex);
-                if (!skipLevels[face.get()][levelGL.get()])
+                if (!skipLevels.skip[face.get()][levelGL.get()])
                 {
                     const gl::OwnerImageIndex index =
                         gl::OwnerImageIndex::Make2DArrayRange(levelGL, face, 1);
@@ -11089,7 +11170,7 @@ angle::Result ImageHelper::flushStagedUpdates(ContextVk *contextVk,
                                               gl::OwnerLevel levelGLEnd,
                                               gl::OwnerLayer layerStart,
                                               gl::OwnerLayer layerEnd,
-                                              const gl::CubeFaceArray<gl::TexLevelMask> &skipLevels)
+                                              const ImageSkipLevels &skipLevels)
 {
     Renderer *renderer = contextVk->getRenderer();
 
@@ -12326,7 +12407,7 @@ angle::Result ImageHelper::readPixelsImpl(ContextVk *contextVk,
     ANGLE_VK_PERF_WARNING(contextVk, GL_DEBUG_SEVERITY_HIGH, "GPU stall due to ReadPixels");
 
     // Triggers a full finish.
-    ANGLE_TRY(contextVk->finishImpl(QueueSubmitReason::GLReadPixels));
+    ANGLE_TRY(contextVk->finishInternal(QueueSubmitReason::GLReadPixels));
     // invalidate must be called after wait for finish.
     ANGLE_TRY(stagingBuffer->invalidate(renderer));
 
@@ -12632,7 +12713,7 @@ void ImageHelper::getDestSubresource(const SubresourceUpdate &update,
 
         if (*layerCountOut == static_cast<uint32_t>(gl::ImageIndex::kEntireLevel))
         {
-            *layerCountOut = is3D ? getLevelExtents(toVkLevel(levelIndex)).depth : mLayerCount;
+            *layerCountOut = getLevelLayerCountOrDepth(toVkLevel(levelIndex));
         }
     }
     else if (update.updateSource == UpdateSource::ClearPartial)
@@ -12642,7 +12723,7 @@ void ImageHelper::getDestSubresource(const SubresourceUpdate &update,
 
         if (*layerCountOut == static_cast<uint32_t>(gl::ImageIndex::kEntireLevel))
         {
-            *layerCountOut = is3D ? getLevelExtents(toVkLevel(levelIndex)).depth : mLayerCount;
+            *layerCountOut = getLevelLayerCountOrDepth(toVkLevel(levelIndex));
         }
     }
     else if (update.updateSource == UpdateSource::Buffer)

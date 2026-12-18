@@ -15,6 +15,7 @@
 
 #include "common/PackedEnums.h"
 #include "common/platform.h"
+#include "common/string_utils.h"
 #include "gpu_info_util/SystemInfo.h"
 #include "test_expectations/GPUTestConfig.h"
 #include "util/EGLWindow.h"
@@ -1789,9 +1790,23 @@ int ANGLETestBase::getClientMajorVersion() const
 
 bool ANGLETestBase::shouldShowWindow() const
 {
-    // On Linux we must keep the test windows visible. On Windows or Metal it doesn't seem to need
-    // it.
-    return gAlwaysShowWindow || !(IsWindows() || IsMac() || IsIOS());
+    if (gAlwaysShowWindow)
+    {
+        return true;
+    }
+    // On Windows the test windows don't need to be visible.
+    if (IsWindows())
+    {
+        return false;
+    }
+    // On Apple platforms Metal and WebGPU don't need the test windows to be visible. Hidden windows
+    // do not steal the focus during long test runs.
+    if (IsApple() && (mCurrentParams->isMetal() || mCurrentParams->isWebGPU()))
+    {
+        return false;
+    }
+    // On Linux we must keep the test windows visible.
+    return true;
 }
 
 int ANGLETestBase::getClientMinorVersion() const
@@ -2048,7 +2063,8 @@ void ANGLEProcessTestArgs(int *argc, char *argv[])
         {
             gDisableDebugLayers = true;
         }
-        else if (strncmp(argv[argIndex], kAlwaysShowWindow, strlen(kAlwaysShowWindow)) == 0)
+        // SAFETY: argIndex is less than *argc, the number of elements in argv.
+        else if (BeginsWith(ANGLE_UNSAFE_BUFFERS(argv[argIndex]), kAlwaysShowWindow))
         {
             gAlwaysShowWindow = true;
         }

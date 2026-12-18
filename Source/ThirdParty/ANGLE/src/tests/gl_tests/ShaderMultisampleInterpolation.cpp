@@ -5,9 +5,72 @@
 //
 // Test state requests and compilation of tokens added by OES_shader_multisample_interpolation
 
+#include "gl_tests/ShaderMultisampleInterpolation.h"
+
+#include <sstream>
+#include <string>
+
 #include "common/mathutil.h"
 #include "test_utils/ANGLETest.h"
 #include "test_utils/gl_raii.h"
+
+namespace angle
+{
+
+void BuildManySampleVaryingsShaders(size_t numVaryings,
+                                    const char *behavior,
+                                    std::string *vsOut,
+                                    std::string *fsOut)
+{
+    std::ostringstream vs;
+    std::ostringstream fs;
+
+    vs << R"(#version 300 es
+#extension GL_OES_shader_multisample_interpolation : )"
+       << behavior << R"(
+in vec4 a_position;
+uniform float u_scale;
+)";
+    fs << R"(#version 300 es
+#extension GL_OES_shader_multisample_interpolation : )"
+       << behavior << R"(
+precision highp float;
+uniform vec2 u_offset;
+out vec4 color;
+)";
+
+    for (size_t i = 0; i < numVaryings; ++i)
+    {
+        vs << "sample out vec4 v" << i << ";\n";
+        fs << "sample in vec4 v" << i << ";\n";
+    }
+
+    vs << R"(void main()
+{
+    gl_Position = a_position;
+)";
+    fs << R"(void main()
+{
+    color = vec4(0.0);
+)";
+
+    const float contribution = 1.0f / static_cast<float>(numVaryings * 2);
+    for (size_t i = 0; i < numVaryings; ++i)
+    {
+        vs << "    v" << i << " = a_position * (u_scale * " << (i + 2)
+           << ".0) + vec4(float(gl_VertexID) * u_scale * " << (i + 1) << ".0) + vec4(0.0, "
+           << contribution << ", 0.0, " << contribution << ");\n";
+        fs << "    color += v" << i << " + interpolateAtOffset(v" << i << ", u_offset);\n";
+    }
+
+    vs << "}\n";
+    fs << "}\n";
+
+    *vsOut = vs.str();
+    *fsOut = fs.str();
+}
+
+}  // namespace angle
 
 using namespace angle;
 
@@ -583,6 +646,31 @@ TEST_P(SampleMultisampleInterpolationTest31, SimpleDrawThenComputeThenSampleShad
 
     // Draw with sample shading
     basicPerSampleShading({4}, true);
+}
+
+// Test linking and drawing with more than 16 sample-qualified varyings that are each read both
+// directly and through interpolateAtOffset().
+TEST_P(SampleMultisampleInterpolationTest, ManySampleVaryingsWithInterpolateAtOffset)
+{
+    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_OES_shader_multisample_interpolation"));
+
+    constexpr size_t kNumVaryings = 24;
+    GLint maxVaryingVectors       = 0;
+    glGetIntegerv(GL_MAX_VARYING_VECTORS, &maxVaryingVectors);
+    ANGLE_SKIP_TEST_IF(maxVaryingVectors < static_cast<GLint>(kNumVaryings));
+
+    std::string vs;
+    std::string fs;
+    BuildManySampleVaryingsShaders(kNumVaryings, "require", &vs, &fs);
+
+    ANGLE_GL_PROGRAM(program, vs.c_str(), fs.c_str());
+    glUseProgram(program);
+    glUniform1f(glGetUniformLocation(program, "u_scale"), 0.0f);
+    glUniform2f(glGetUniformLocation(program, "u_offset"), 0.0f, 0.0f);
+
+    drawQuad(program, "a_position", 0.5f);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor::green, 1);
 }
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SampleMultisampleInterpolationTest);

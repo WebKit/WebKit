@@ -14,17 +14,15 @@
 #include <sys/timerfd.h>
 #include <unistd.h>
 
+#include <algorithm>
+#include <array>
 #include <cerrno>
 #include <cstdint>
 #include <cstdlib>
-#include <cstring>
+#include <string_view>
 
 #include "common/debug.h"
-
-// C++ workaround for Wayland macro
-#define WL_ARRAY_FOR_EACH(pos, array, type) \
-    for (pos = (type)(array)->data;         \
-         (const char *)pos < ((const char *)(array)->data + (array)->size); (pos)++)
+#include "common/span.h"
 
 // The wl_display is intentionally process-scoped: per Wayland convention the
 // connection lives for the lifetime of the process. Tying it to per-WaylandWindow
@@ -93,21 +91,22 @@ void WaylandWindow::RegistryHandleGlobal(void *data,
                                          uint32_t version)
 {
     WaylandWindow *vc = reinterpret_cast<WaylandWindow *>(data);
+    const std::string_view interfaceName(interface);
 
-    if (ANGLE_UNSAFE_TODO(strcmp(interface, xdg_wm_base_interface.name)) == 0)
+    if (interfaceName == xdg_wm_base_interface.name)
     {
         vc->mXdgWmBase = static_cast<xdg_wm_base *>(wl_registry_bind(
             registry, name, &xdg_wm_base_interface, std::min(static_cast<uint32_t>(3), version)));
         xdg_wm_base_add_listener(vc->mXdgWmBase, &xdg_wm_base_listener, data);
     }
-    else if (ANGLE_UNSAFE_TODO(strcmp(interface, wl_compositor_interface.name)) == 0)
+    else if (interfaceName == wl_compositor_interface.name)
     {
         // v4+ is needed for wl_surface.damage_buffer (opcode 9). Cap at 4 since
         // we don't use later additions (v5 offset / v6 preferred_buffer_*).
         vc->mCompositor = static_cast<wl_compositor *>(wl_registry_bind(
             registry, name, &wl_compositor_interface, std::min(static_cast<uint32_t>(4), version)));
     }
-    else if (ANGLE_UNSAFE_TODO(strcmp(interface, wl_seat_interface.name)) == 0)
+    else if (interfaceName == wl_seat_interface.name)
     {
         // v5+ gives us pointer.frame / axis_discrete; clamp to 5 since that
         // covers every common compositor and our pointer listener stops there.
@@ -115,13 +114,13 @@ void WaylandWindow::RegistryHandleGlobal(void *data,
             registry, name, &wl_seat_interface, std::min(static_cast<uint32_t>(5), version)));
         wl_seat_add_listener(vc->mSeat, &seat_listener, vc);
     }
-    else if (ANGLE_UNSAFE_TODO(strcmp(interface, wl_shm_interface.name)) == 0)
+    else if (interfaceName == wl_shm_interface.name)
     {
         // Bound for the setVisible(true) placeholder buffer. Version 1 is
         // sufficient -- we only use create_pool/create_buffer.
         vc->mShm = static_cast<wl_shm *>(wl_registry_bind(registry, name, &wl_shm_interface, 1));
     }
-    else if (ANGLE_UNSAFE_TODO(strcmp(interface, zxdg_decoration_manager_v1_interface.name)) == 0)
+    else if (interfaceName == zxdg_decoration_manager_v1_interface.name)
     {
         // Optional global. Compositors that don't advertise it leave this
         // null; the window is then decorationless.
@@ -509,12 +508,13 @@ bool WaylandWindow::ensureShmBuffer()
     // still has visible pixels. WL_SHM_FORMAT_ARGB8888 specifies the byte
     // sequence B, G, R, A in memory regardless of CPU endianness, so we
     // write bytes directly rather than a uint32_t.
-    static constexpr uint8_t kPixel[4] = {0x20, 0x20, 0x20, 0xFF};  // B, G, R, A
-    uint8_t *bytes                     = static_cast<uint8_t *>(data);
-    for (int32_t i = 0; i < width * height; ++i)
-    {
-        ANGLE_UNSAFE_TODO(std::memcpy(bytes + i * 4, kPixel, sizeof(kPixel)));
-    }
+    using Pixel                   = std::array<uint8_t, 4>;  // B, G, R, A
+    static constexpr Pixel kPixel = {0x20, 0x20, 0x20, 0xFF};
+    // SAFETY: mmap() succeeded (checked above), so `data` is a writable mapping
+    // of `size` bytes, i.e. `size / sizeof(Pixel)` pixels.
+    angle::Span<Pixel> pixels = ANGLE_UNSAFE_BUFFERS(
+        angle::Span(static_cast<Pixel *>(data), static_cast<size_t>(size) / sizeof(Pixel)));
+    std::ranges::fill(pixels, kPixel);
     munmap(data, size);
 
     struct wl_shm_pool *pool = wl_shm_create_pool(mShm, fd, static_cast<int32_t>(size));
@@ -636,10 +636,16 @@ void WaylandWindow::handle_toplevel_configure(void *data,
     w->mResize              = false;
     w->mActivated           = false;
 
-    const uint32_t *state;
-    ANGLE_UNSAFE_TODO(WL_ARRAY_FOR_EACH(state, states, const uint32_t *))
+    ASSERT(states->size % sizeof(uint32_t) == 0);
+    // SAFETY: The signature of this listener is imposed by xdg-shell
+    // (xdg_toplevel_listener.configure) and can't be changed. Its contract
+    // guarantees `states` is a wl_array of `states->size` bytes holding
+    // uint32_t xdg_toplevel_state values.
+    angle::Span<const uint32_t> stateValues = ANGLE_UNSAFE_BUFFERS(
+        angle::Span(static_cast<const uint32_t *>(states->data), states->size / sizeof(uint32_t)));
+    for (uint32_t state : stateValues)
     {
-        switch (*state)
+        switch (state)
         {
             case XDG_TOPLEVEL_STATE_FULLSCREEN:
                 w->mFullscreen = true;

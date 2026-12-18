@@ -1224,7 +1224,7 @@ class FramebufferFetchES31 : public ANGLETest<>
         glBindBufferRange(GL_SHADER_STORAGE_BUFFER, 0, buffer, 0, kBufferSize);
 
         // Zero-initialize it
-        auto bufferData = MapBufferRange<uint8_t>(
+        const Span<uint8_t> bufferData = MapBufferRange<uint8_t>(
             GL_SHADER_STORAGE_BUFFER, 0, kBufferSize,
             GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
         ASSERT_FALSE(bufferData.empty());
@@ -1292,8 +1292,8 @@ class FramebufferFetchES31 : public ANGLETest<>
         // masked color.
         glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
 
-        auto colorData = MapBufferRange<const GLColor32F>(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize,
-                                                          GL_MAP_READ_BIT);
+        const Span<const GLColor32F> colorData = MapBufferRange<const GLColor32F>(
+            GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT);
         ASSERT_FALSE(colorData.empty());
         const Vector4 expectedAsVec4 = initColor[0].toNormalizedVector();
         const GLColor32F expected(expectedAsVec4[0], expectedAsVec4[1], expectedAsVec4[2],
@@ -3418,7 +3418,7 @@ void main()
     glBufferData(GL_ATOMIC_COUNTER_BUFFER, sizeof(GLuint), NULL, GL_DYNAMIC_DRAW);
 
     // Reset atomic counter buffer
-    auto resetCounters = MapBufferRange<GLuint>(
+    const Span<GLuint> resetCounters = MapBufferRange<GLuint>(
         GL_ATOMIC_COUNTER_BUFFER, 0, sizeof(GLuint),
         GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
     ASSERT_FALSE(resetCounters.empty());
@@ -3446,7 +3446,7 @@ void main()
     }
 
     glBindBuffer(GL_ATOMIC_COUNTER_BUFFER, atomicBuffer);
-    auto counters =
+    const Span<const GLuint> counters =
         MapBufferRange<const GLuint>(GL_ATOMIC_COUNTER_BUFFER, 0, sizeof(GLuint), GL_MAP_READ_BIT);
     ASSERT_FALSE(counters.empty());
     EXPECT_EQ(counters[0], kViewportWidth * kViewportHeight * 2);
@@ -7449,12 +7449,16 @@ void main()
 }
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(FramebufferFetchES31);
-ANGLE_INSTANTIATE_TEST_ES31_AND(FramebufferFetchES31,
-                                ES31_VULKAN().disable(Feature::SupportsSPIRV14));
+ANGLE_INSTANTIATE_TEST_ES31_AND(
+    FramebufferFetchES31,
+    ES31_VULKAN().disable(Feature::SupportsSPIRV14),
+    ES31_VULKAN().enable(Feature::AllowGraphicsPipelineLibraryForTesting));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(FramebufferFetchAndAdvancedBlendES31);
-ANGLE_INSTANTIATE_TEST_ES31_AND(FramebufferFetchAndAdvancedBlendES31,
-                                ES31_VULKAN_SWIFTSHADER()
-                                    .disable(Feature::SupportsBlendOperationAdvanced)
-                                    .enable(Feature::EmulateAdvancedBlendEquations));
+ANGLE_INSTANTIATE_TEST_ES31_AND(
+    FramebufferFetchAndAdvancedBlendES31,
+    ES31_VULKAN_SWIFTSHADER()
+        .disable(Feature::SupportsBlendOperationAdvanced)
+        .enable(Feature::EmulateAdvancedBlendEquations),
+    ES31_VULKAN().enable(Feature::AllowGraphicsPipelineLibraryForTesting));
 }  // namespace angle

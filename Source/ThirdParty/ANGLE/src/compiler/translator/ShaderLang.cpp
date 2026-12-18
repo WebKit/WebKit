@@ -15,7 +15,12 @@
 
 #include "GLSLANG/ShaderLang.h"
 
+#include <limits>
+#include <mutex>
+
 #include "common/PackedEnums.h"
+#include "common/SimpleMutex.h"
+#include "common/base/anglebase/no_destructor.h"
 #include "common/span.h"
 #include "common/unsafe_buffers.h"
 #include "compiler/translator/Compiler.h"
@@ -36,7 +41,79 @@ namespace sh
 
 namespace
 {
-bool isInitialized = false;
+struct TranslatorInitState
+{
+    angle::SimpleMutex mutex;
+    size_t refCount = 0;
+};
+
+TranslatorInitState &GetInitState()
+{
+    static angle::base::NoDestructor<TranslatorInitState> initState;
+    return *initState;
+}
+
+// Unique per-DSO identity for this copy of :translator's global init state, passed across the
+// ANGLE_IR Rust FFI boundary to detect whether FFI landed in a different static copy.
+size_t GetInitStateId()
+{
+    return reinterpret_cast<size_t>(&GetInitState());
+}
+
+enum class NotifyIrWorkaround
+{
+    No,
+    Yes,
+};
+
+bool AcquireTranslatorInit([[maybe_unused]] NotifyIrWorkaround notifyIrWorkaround)
+{
+    TranslatorInitState &state = GetInitState();
+    std::lock_guard<angle::SimpleMutex> lock(state.mutex);
+    if (state.refCount == std::numeric_limits<size_t>::max())
+    {
+        return false;
+    }
+    if (state.refCount == 0)
+    {
+        if (!InitializePoolIndex())
+        {
+            return false;
+        }
+#if defined(ANGLE_IR)
+        if (notifyIrWorkaround == NotifyIrWorkaround::Yes &&
+            !ir::ffi::initialize_global_pool_index_workaround(GetInitStateId()))
+        {
+            FreePoolIndex();
+            return false;
+        }
+#endif  // defined(ANGLE_IR)
+    }
+    ++state.refCount;
+    return true;
+}
+
+void ReleaseTranslatorInit([[maybe_unused]] NotifyIrWorkaround notifyIrWorkaround)
+{
+    TranslatorInitState &state = GetInitState();
+    std::lock_guard<angle::SimpleMutex> lock(state.mutex);
+    if (state.refCount == 0)
+    {
+        return;
+    }
+    --state.refCount;
+    if (state.refCount > 0)
+    {
+        return;
+    }
+    FreePoolIndex();
+#if defined(ANGLE_IR)
+    if (notifyIrWorkaround == NotifyIrWorkaround::Yes)
+    {
+        ir::ffi::free_global_pool_index_workaround(GetInitStateId());
+    }
+#endif  // defined(ANGLE_IR)
+}
 
 //
 // This is the platform independent interface between an OGL driver
@@ -148,35 +225,44 @@ const char kUserVariableNamePrefix = 'u';
 const char kUserBlockNamePrefix    = 'b';
 
 //
-// Driver must call this first, once, before doing any other compiler operations.
-// Subsequent calls to this function are no-op.
+// Driver must call this first before doing any other compiler operations.
+// This function is thread-safe and reference-counted; each successful call
+// should be matched by a call to Finalize().
 //
 bool Initialize()
 {
-    if (!isInitialized)
-    {
-        isInitialized = InitializePoolIndex();
-#ifdef ANGLE_IR
-        ir::ffi::initialize_global_pool_index_workaround();
-#endif
-    }
-    return isInitialized;
+    return AcquireTranslatorInit(NotifyIrWorkaround::Yes);
 }
 
 //
-// Cleanup symbol tables
+// Free global translator state when the last active initialization reference is released.
 //
 bool Finalize()
 {
-    if (isInitialized)
-    {
-        FreePoolIndex();
-#ifdef ANGLE_IR
-        ir::ffi::free_global_pool_index_workaround();
-#endif
-        isInitialized = false;
-    }
+    ReleaseTranslatorInit(NotifyIrWorkaround::Yes);
     return true;
+}
+
+bool InitializeGlobalPoolIndex(size_t callerId)
+{
+    // Must short-circuit before locking state.mutex: angle::SimpleMutex is non-recursive and is
+    // already held by sh::Initialize() in the calling copy across the Rust FFI boundary.
+    if (callerId == GetInitStateId())
+    {
+        return true;
+    }
+    return AcquireTranslatorInit(NotifyIrWorkaround::No);
+}
+
+void FreeGlobalPoolIndex(size_t callerId)
+{
+    // Must short-circuit before locking state.mutex: angle::SimpleMutex is non-recursive and is
+    // already held by sh::Finalize() in the calling copy across the Rust FFI boundary.
+    if (callerId == GetInitStateId())
+    {
+        return;
+    }
+    ReleaseTranslatorInit(NotifyIrWorkaround::No);
 }
 
 //
@@ -276,7 +362,13 @@ void InitBuiltInResources(ShBuiltInResources *resources)
 
     resources->MaxExpressionComplexity = 256;
     resources->MaxStatementDepth       = 256;
-    resources->MaxCallStackDepth       = 256;
+    // Mesa ACO stores an instruction's definition span byte offset in a 16-bit integer,
+    // wrapping to zero when a phi instruction reaches 8,191 incoming predecessors.
+    // Use 4,096 (half of 8,192) as a conservative limit to leave headroom for fallthrough
+    // edges and downstream lowering (such as inlining or loop unrolling) that can add
+    // predecessors.
+    resources->MaxControlFlowMergeBranches = 4096u;
+    resources->MaxCallStackDepth           = 256;
     // Note: SPIR-V and MSL don't allow more than 255 parameters to a function.
     resources->MaxFunctionParameters = 255;
 

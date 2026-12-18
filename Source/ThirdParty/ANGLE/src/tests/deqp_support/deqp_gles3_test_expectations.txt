@@ -642,6 +642,9 @@
 // Memory corruption
 565311403 PIXEL10 GLES : dEQP-GLES3.functional.texture.specification.texstorage2d.base_level.rgba8_*_level_3 = SKIP
 
+// forceHighpPrecision exposes flaky exact-pixel mismatches in IndexArrayVerifier on PowerVR.
+592268167 PIXEL10 GLES : dEQP-GLES3.functional.buffer.map.*.render_as_index_array.* = SKIP
+
 42265203 LINUX NVIDIA GTX1660 VULKAN : dEQP-GLES3.functional.shaders.random.all_features.fragment.26 = FAIL
 42265203 LINUX NVIDIA GTX1660 VULKAN : dEQP-GLES3.functional.shaders.random.all_features.fragment.31 = FAIL
 

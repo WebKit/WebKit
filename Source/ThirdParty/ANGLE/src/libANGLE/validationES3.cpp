@@ -9,8 +9,11 @@
 #include "common/unsafe_buffers.h"
 #include "libANGLE/validationES3_autogen.h"
 
+#include <array>
+
 #include "anglebase/numerics/safe_conversions.h"
 #include "common/mathutil.h"
+#include "common/span.h"
 #include "common/utilities.h"
 #include "libANGLE/Context.h"
 #include "libANGLE/ErrorStrings.h"
@@ -757,13 +760,11 @@ struct EffectiveInternalFormatInfo
 
 static bool QueryEffectiveFormatList(const InternalFormat &srcFormat,
                                      GLenum targetFormat,
-                                     const EffectiveInternalFormatInfo *list,
-                                     size_t size,
+                                     Span<const EffectiveInternalFormatInfo> list,
                                      GLenum *outEffectiveFormat)
 {
-    for (size_t curFormat = 0; curFormat < size; ++curFormat)
+    for (const EffectiveInternalFormatInfo &formatInfo : list)
     {
-        const EffectiveInternalFormatInfo &formatInfo = ANGLE_UNSAFE_TODO(list[curFormat]);
         if ((formatInfo.destFormat == targetFormat) &&
             (formatInfo.minRedBits <= srcFormat.redBits &&
              formatInfo.maxRedBits >= srcFormat.redBits) &&
@@ -792,7 +793,7 @@ bool GetSizedEffectiveInternalFormatInfo(const InternalFormat &srcFormat,
     //                                       | Source channel min/max sizes |
     //   Effective Internal Format   |  N/A  |  R   |  G   |  B   |  A      |
     // clang-format off
-    constexpr EffectiveInternalFormatInfo list[] = {
+    static constexpr std::array<EffectiveInternalFormatInfo, 9> list = {{
         { GL_ALPHA8_EXT,              GL_NONE, 0,  0, 0,  0, 0,  0, 1, 8 },
         { GL_R8,                      GL_NONE, 1,  8, 0,  0, 0,  0, 0, 0 },
         { GL_RG8,                     GL_NONE, 1,  8, 1,  8, 0,  0, 0, 0 },
@@ -802,10 +803,10 @@ bool GetSizedEffectiveInternalFormatInfo(const InternalFormat &srcFormat,
         { GL_RGB5_A1,                 GL_NONE, 5,  5, 5,  5, 5,  5, 1, 1 },
         { GL_RGBA8,                   GL_NONE, 5,  8, 5,  8, 5,  8, 2, 8 },
         { GL_RGB10_A2,                GL_NONE, 9, 10, 9, 10, 9, 10, 2, 2 },
-    };
+    }};
     // clang-format on
 
-    return QueryEffectiveFormatList(srcFormat, GL_NONE, list, ArraySize(list), outEffectiveFormat);
+    return QueryEffectiveFormatList(srcFormat, GL_NONE, list, outEffectiveFormat);
 }
 
 bool GetUnsizedEffectiveInternalFormatInfo(const InternalFormat &srcFormat,
@@ -820,7 +821,7 @@ bool GetUnsizedEffectiveInternalFormatInfo(const InternalFormat &srcFormat,
     //                                                   |   Source channel min/max sizes   |
     //     Effective Internal Format |   Dest Format     |   R   |    G   |    B   |    A   |
     // clang-format off
-    constexpr EffectiveInternalFormatInfo list[] = {
+    static constexpr std::array<EffectiveInternalFormatInfo, 8> list = {{
         { GL_ALPHA8_EXT,             GL_ALPHA,           0, umax, 0, umax, 0, umax, 1,    8 },
         { GL_LUMINANCE8_EXT,         GL_LUMINANCE,       1,    8, 0, umax, 0, umax, 0, umax },
         { GL_LUMINANCE8_ALPHA8_EXT,  GL_LUMINANCE_ALPHA, 1,    8, 0, umax, 0, umax, 1,    8 },
@@ -829,11 +830,10 @@ bool GetUnsizedEffectiveInternalFormatInfo(const InternalFormat &srcFormat,
         { GL_RGBA4,                  GL_RGBA,            1,    4, 1,    4, 1,    4, 1,    4 },
         { GL_RGB5_A1,                GL_RGBA,            5,    5, 5,    5, 5,    5, 1,    1 },
         { GL_RGBA8,                  GL_RGBA,            5,    8, 5,    8, 5,    8, 5,    8 },
-    };
+    }};
     // clang-format on
 
-    return QueryEffectiveFormatList(srcFormat, destFormat.format, list, ArraySize(list),
-                                    outEffectiveFormat);
+    return QueryEffectiveFormatList(srcFormat, destFormat.format, list, outEffectiveFormat);
 }
 
 static bool GetEffectiveInternalFormat(const InternalFormat &srcFormat,
@@ -2226,7 +2226,8 @@ bool ValidateCopyTexture3DANGLE(const Context *context,
 
     GLsizei sourceWidth  = static_cast<GLsizei>(source->getWidth(sourceTarget, sourceLevel));
     GLsizei sourceHeight = static_cast<GLsizei>(source->getHeight(sourceTarget, sourceLevel));
-    if (sourceWidth == 0 || sourceHeight == 0)
+    GLsizei sourceDepth  = static_cast<GLsizei>(source->getDepth(sourceTarget, sourceLevel));
+    if (sourceWidth == 0 || sourceHeight == 0 || sourceDepth == 0)
     {
         ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kInvalidSourceTextureSize);
         return false;
@@ -2235,6 +2236,21 @@ bool ValidateCopyTexture3DANGLE(const Context *context,
     if (dest->getImmutableFormat())
     {
         ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kDestinationImmutable);
+        return false;
+    }
+
+    if (ANGLE_UNLIKELY(!ValidateNotAttachmentWithActivePLS(context, entryPoint, dest->id())))
+    {
+        // Error already generated.
+        return false;
+    }
+
+    if (context->isHardenedContext() &&
+        !ValidateHardenedContextTextureLevelRedefine(
+            context, entryPoint, dest, destLevel, sourceWidth, sourceHeight, sourceDepth,
+            GetInternalFormatInfo(internalFormat, destType)))
+    {
+        // Error already generated
         return false;
     }
 
@@ -2326,6 +2342,12 @@ bool ValidateCopySubTexture3DANGLE(const Context *context,
         static_cast<size_t>(zoffset + depth) > dest->getDepth(destTarget, destLevel))
     {
         ANGLE_VALIDATION_ERROR(GL_INVALID_VALUE, kDestinationTextureTooSmall);
+        return false;
+    }
+
+    if (context->getState().isTextureBoundToActivePLS(dest->id()))
+    {
+        ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kPLSActiveBackingTextureModification);
         return false;
     }
 

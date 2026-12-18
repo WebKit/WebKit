@@ -7,8 +7,8 @@
 // ImageIndex.cpp: Implementation for ImageIndex methods.
 
 #include "libANGLE/ImageIndex.h"
-#include "common/unsafe_buffers.h"
 
+#include "common/span.h"
 #include "common/utilities.h"
 #include "libANGLE/Constants.h"
 #include "libANGLE/angletypes.h"
@@ -255,21 +255,19 @@ ImageIndexIterator::ImageIndexIterator(const ImageIndexIterator &other) = defaul
 ImageIndexIterator ImageIndexIterator::Make2D(GLint minMip, GLint maxMip)
 {
     return ImageIndexIterator(TextureType::_2D, Range<GLint>(minMip, maxMip),
-                              Range<GLint>(ImageIndex::kEntireLevel, ImageIndex::kEntireLevel),
-                              nullptr);
+                              Range<GLint>(ImageIndex::kEntireLevel, ImageIndex::kEntireLevel), {});
 }
 
 ImageIndexIterator ImageIndexIterator::MakeRectangle(GLint minMip, GLint maxMip)
 {
     return ImageIndexIterator(TextureType::Rectangle, Range<GLint>(minMip, maxMip),
-                              Range<GLint>(ImageIndex::kEntireLevel, ImageIndex::kEntireLevel),
-                              nullptr);
+                              Range<GLint>(ImageIndex::kEntireLevel, ImageIndex::kEntireLevel), {});
 }
 
 ImageIndexIterator ImageIndexIterator::MakeCube(GLint minMip, GLint maxMip)
 {
     return ImageIndexIterator(TextureType::CubeMap, Range<GLint>(minMip, maxMip),
-                              Range<GLint>(0, 6), nullptr);
+                              Range<GLint>(0, 6), {});
 }
 
 ImageIndexIterator ImageIndexIterator::Make3D(GLint minMip,
@@ -278,12 +276,12 @@ ImageIndexIterator ImageIndexIterator::Make3D(GLint minMip,
                                               GLint maxLayer)
 {
     return ImageIndexIterator(TextureType::_3D, Range<GLint>(minMip, maxMip),
-                              Range<GLint>(minLayer, maxLayer), nullptr);
+                              Range<GLint>(minLayer, maxLayer), {});
 }
 
 ImageIndexIterator ImageIndexIterator::Make2DArray(GLint minMip,
                                                    GLint maxMip,
-                                                   const GLsizei *layerCounts)
+                                                   angle::Span<const GLsizei> layerCounts)
 {
     return ImageIndexIterator(TextureType::_2DArray, Range<GLint>(minMip, maxMip),
                               Range<GLint>(0, IMPLEMENTATION_MAX_2D_ARRAY_TEXTURE_LAYERS),
@@ -293,22 +291,19 @@ ImageIndexIterator ImageIndexIterator::Make2DArray(GLint minMip,
 ImageIndexIterator ImageIndexIterator::Make2DMultisample()
 {
     return ImageIndexIterator(TextureType::_2DMultisample, Range<GLint>(0, 1),
-                              Range<GLint>(ImageIndex::kEntireLevel, ImageIndex::kEntireLevel),
-                              nullptr);
+                              Range<GLint>(ImageIndex::kEntireLevel, ImageIndex::kEntireLevel), {});
 }
 
 ImageIndexIterator ImageIndexIterator::MakeBuffer()
 {
     return ImageIndexIterator(TextureType::Buffer, Range<GLint>(0, 1),
-                              Range<GLint>(ImageIndex::kEntireLevel, ImageIndex::kEntireLevel),
-                              nullptr);
+                              Range<GLint>(ImageIndex::kEntireLevel, ImageIndex::kEntireLevel), {});
 }
 
-ImageIndexIterator ImageIndexIterator::Make2DMultisampleArray(const GLsizei *layerCounts)
+ImageIndexIterator ImageIndexIterator::Make2DMultisampleArray(GLsizei layerCount)
 {
     return ImageIndexIterator(TextureType::_2DMultisampleArray, Range<GLint>(0, 1),
-                              Range<GLint>(0, IMPLEMENTATION_MAX_2D_ARRAY_TEXTURE_LAYERS),
-                              layerCounts);
+                              Range<GLint>(0, layerCount), {});
 }
 
 ImageIndexIterator ImageIndexIterator::MakeGeneric(TextureType type,
@@ -324,13 +319,13 @@ ImageIndexIterator ImageIndexIterator::MakeGeneric(TextureType type,
     }
 
     return ImageIndexIterator(type, Range<GLint>(minMip, maxMip), Range<GLint>(minLayer, maxLayer),
-                              nullptr);
+                              {});
 }
 
 ImageIndexIterator::ImageIndexIterator(TextureType type,
                                        const Range<GLint> &mipRange,
                                        const Range<GLint> &layerRange,
-                                       const GLsizei *layerCounts)
+                                       angle::Span<const GLsizei> layerCounts)
     : mMipRange(mipRange),
       mLayerRange(layerRange),
       mLayerCounts(layerCounts),
@@ -339,11 +334,11 @@ ImageIndexIterator::ImageIndexIterator(TextureType type,
 
 GLint ImageIndexIterator::maxLayer() const
 {
-    if (mLayerCounts)
+    if (!mLayerCounts.empty())
     {
         ASSERT(mCurrentIndex.hasLayer());
         return (mCurrentIndex.getLevelIndex() < mMipRange.high())
-                   ? ANGLE_UNSAFE_TODO(mLayerCounts[mCurrentIndex.getLevelIndex()])
+                   ? mLayerCounts[mCurrentIndex.getLevelIndex()]
                    : 0;
     }
     return mLayerRange.high();

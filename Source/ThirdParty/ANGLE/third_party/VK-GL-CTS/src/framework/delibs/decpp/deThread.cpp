@@ -22,11 +22,11 @@
  *//*--------------------------------------------------------------------*/
 
 #include "deThread.hpp"
-#include "deMemory.h"
 
 #include <exception>
 #include <stdexcept>
 #include <new>
+#include <cstring>
 
 namespace de
 {
@@ -36,7 +36,7 @@ namespace de
  *//*--------------------------------------------------------------------*/
 Thread::Thread(void) : m_thread(0)
 {
-    deMemset(&m_attribs, 0, sizeof(m_attribs));
+    std::memset(&m_attribs, 0, sizeof(m_attribs));
 }
 
 /*--------------------------------------------------------------------*//*!

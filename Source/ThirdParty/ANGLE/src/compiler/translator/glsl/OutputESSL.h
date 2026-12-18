@@ -23,6 +23,10 @@ class TOutputESSL : public TOutputGLSLBase
     bool writeVariablePrecision(TPrecision precision) override;
     ImmutableString translateTextureFunction(const ImmutableString &name,
                                              const ShCompileOptions &option) override;
+
+  private:
+    // Output every precision qualifier as highp (ShCompileOptions::ignorePrecisionQualifiers).
+    const bool mForceHighp;
 };
 
 }  // namespace sh

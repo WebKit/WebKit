@@ -10,6 +10,14 @@
 
 namespace angle
 {
+#if defined(__ANDROID__) && defined(ANGLE_ROLL_DATE)
+// Roll metadata embedded at Android roll time by scripts/roll_aosp.sh via
+// angle_commit.h (newline-terminated "key: value\n" entries). Guarded on
+// __ANDROID__ because ANGLE_PLATFORM_ANDROID is unset with ANGLE_ANDROID_DMA_BUF.
+__attribute__((section(".angle_metadata"), used, retain, aligned(1))) const char kANGLEMetadata[] =
+    "roll-date: " ANGLE_ROLL_DATE "\n";
+#endif  // defined(__ANDROID__) && defined(ANGLE_ROLL_DATE)
+
 int GetANGLERevision()
 {
     return ANGLE_REVISION;

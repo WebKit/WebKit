@@ -47,6 +47,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
+#include <string.h>
 
 #if (DE_OS == DE_OS_WIN32)
 #include <windows.h>
@@ -90,7 +91,7 @@ typedef struct ContainerStack_s
 
 void ContainerStack_reset(ContainerStack *stack)
 {
-    deMemset(stack, 0, sizeof(ContainerStack));
+    memset(stack, 0, sizeof(ContainerStack));
 }
 
 bool ContainerStack_isEmpty(const ContainerStack *stack)

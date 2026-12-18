@@ -370,7 +370,35 @@ PipelineBinariesCache::PipelineBinariesCache()
 
 PipelineBinariesCache::~PipelineBinariesCache() = default;
 
-// Queries the driver's global pipeline binary key.  Called when the Renderer is initialized, before
+// static
+VkPipelineBinaryKeyKHR PipelineBinariesCache::SynthesizeGlobalKey(
+    const VkPhysicalDeviceProperties &properties)
+{
+    static constexpr char kSynthesizedKeyPrefix[] = "angle_synthesized_global_pipeline_key";
+    static_assert(angle::kBlobCacheKeyLength <= VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR);
+
+    angle::BlobCacheHasher hasher;
+    hasher.Init();
+    hasher.Update(kSynthesizedKeyPrefix, sizeof(kSynthesizedKeyPrefix) - 1);
+    hasher.Update(properties.pipelineCacheUUID, VK_UUID_SIZE);
+    angle::UpdateHashWithValue(hasher, properties.vendorID);
+    angle::UpdateHashWithValue(hasher, properties.deviceID);
+    angle::UpdateHashWithValue(hasher, properties.driverVersion);
+    hasher.Final();
+
+    VkPipelineBinaryKeyKHR globalKey = {};
+    globalKey.sType                  = VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR;
+    globalKey.keySize                = static_cast<uint32_t>(angle::kBlobCacheKeyLength);
+    // SAFETY: The hasher's digest is kBlobCacheKeyLength bytes, which fits in globalKey.key.
+    angle::Span(globalKey.key)
+        .first(angle::kBlobCacheKeyLength)
+        .copy_from(ANGLE_UNSAFE_BUFFERS(
+            angle::Span<const uint8_t>(hasher.Digest(), angle::kBlobCacheKeyLength)));
+    return globalKey;
+}
+
+// Queries the driver's global pipeline binary key (or synthesizes one when
+// avoidGlobalPipelineBinaryKeyQuery is enabled).  Called when the Renderer is initialized, before
 // any pipeline is created.
 angle::Result PipelineBinariesCache::init(ErrorContext *context)
 {
@@ -378,10 +406,18 @@ angle::Result PipelineBinariesCache::init(ErrorContext *context)
     ASSERT(context->getRenderer()->getGlobalOps() != nullptr);
 
     VkPipelineBinaryKeyKHR globalKey = {};
-    globalKey.sType                  = VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR;
-    ANGLE_VK_TRY(context, VK_CALL(vkGetPipelineKeyKHR, context->getDevice(), nullptr, &globalKey));
-    ANGLE_VK_CHECK(context, globalKey.keySize <= VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR,
-                   VK_ERROR_INITIALIZATION_FAILED);
+    if (context->getFeatures().avoidGlobalPipelineBinaryKeyQuery.enabled)
+    {
+        globalKey = SynthesizeGlobalKey(context->getRenderer()->getPhysicalDeviceProperties());
+    }
+    else
+    {
+        globalKey.sType = VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR;
+        ANGLE_VK_TRY(context,
+                     VK_CALL(vkGetPipelineKeyKHR, context->getDevice(), nullptr, &globalKey));
+        ANGLE_VK_CHECK(context, globalKey.keySize <= VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR,
+                       VK_ERROR_INITIALIZATION_FAILED);
+    }
     setGlobalKey(globalKey);
 
     mInitialized = true;

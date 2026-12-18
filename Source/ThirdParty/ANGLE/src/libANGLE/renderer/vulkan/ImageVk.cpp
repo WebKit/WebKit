@@ -29,6 +29,7 @@ ImageVk::~ImageVk() {}
 
 void ImageVk::onDestroy(const egl::ThreadSafeDisplay *display)
 {
+    ThreadSafeDisplayVk *displayVk = vk::GetImpl(display);
     vk::Renderer *renderer = vk::GetImpl(display)->getRenderer();
 
     if (mImage != nullptr && mOwnsImage)
@@ -44,6 +45,18 @@ void ImageVk::onDestroy(const egl::ThreadSafeDisplay *display)
         ASSERT(mState.source != nullptr);
         ExternalImageSiblingVk *externalImageSibling =
             GetImplAs<ExternalImageSiblingVk>(GetAs<egl::ExternalImageSibling>(mState.source));
+
+        // Since this path does not submit any commands, first observe any fences that have been
+        // signaled since the last submission.  If the GPU is done with the image, releaseImage()
+        // frees the imported memory immediately instead of queueing it as garbage, which may never
+        // be collected if no further submissions occur.
+        //
+        // If the fence status check fails, the device must be lost.  The error has already been
+        // reported through handleError(), and future commands will fail too.  Since the
+        // |checkCompletedCommands| call is an optimization, ignoring its failure does not cause a
+        // functional error.
+        (void)renderer->checkCompletedCommands(displayVk);
+
         externalImageSibling->release(renderer);
         mImage = nullptr;
 

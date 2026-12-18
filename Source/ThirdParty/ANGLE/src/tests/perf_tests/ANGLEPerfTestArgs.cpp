@@ -63,6 +63,7 @@ bool gTrackFrameWallTime           = false;
 bool gAddSwapIntoFrameWallTime     = false;
 int gTrackVulkanApiWallTime        = 0;
 bool gCapturedFrameCountOnly       = false;
+const char *gFrameTimesFile        = nullptr;
 
 namespace
 {
@@ -129,7 +130,8 @@ bool TraceTestArg(int *argc, char **argv, int argIndex)
            ParseAndPreserveIntArg("--track-vulkan-api-wall-time", argc, argv, argIndex,
                                   &gTrackVulkanApiWallTime) ||
            ParseAndPreserveFlag("--captured-framecount-only", argc, argv, argIndex,
-                                &gCapturedFrameCountOnly);
+                                &gCapturedFrameCountOnly) ||
+           ParseAndPreserveCStringArg("--frame-times-file", argc, argv, argIndex, &gFrameTimesFile);
 }
 }  // namespace
 }  // namespace angle

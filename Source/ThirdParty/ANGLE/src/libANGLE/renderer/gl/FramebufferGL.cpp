@@ -610,6 +610,29 @@ bool IsEmulatedAlphaChannelTextureAttachment(const gl::FramebufferAttachment *at
     return textureGL->hasEmulatedAlphaChannel(attachment->getTextureImageIndex());
 }
 
+bool Has3DTextureAttachment(const gl::FramebufferState &state)
+{
+    if (state.isDefault())
+    {
+        return false;
+    }
+
+    auto is3DTexture = [](const gl::FramebufferAttachment *attachment) {
+        return attachment != nullptr && attachment->type() == GL_TEXTURE &&
+               attachment->getTextureImageIndex().getType() == gl::TextureType::_3D;
+    };
+
+    for (size_t colorIndex : state.getColorAttachmentsMask())
+    {
+        if (is3DTexture(state.getColorAttachment(colorIndex)))
+        {
+            return true;
+        }
+    }
+
+    return is3DTexture(state.getDepthAttachment()) || is3DTexture(state.getStencilAttachment());
+}
+
 FramebufferGL::FramebufferGL(const gl::FramebufferState &data,
                              GLuint id,
                              bool emulatedAlpha,
@@ -618,6 +641,7 @@ FramebufferGL::FramebufferGL(const gl::FramebufferState &data,
     : FramebufferImpl(data),
       mFramebufferID(id),
       mHasEmulatedAlphaAttachment(emulatedAlpha),
+      mHas3DTextureAttachment(false),
       mHasSyncedAttachments(false),
       mAppliedEnabledDrawBuffers(1),
       mFunctions(functions),
@@ -667,7 +691,8 @@ angle::Result FramebufferGL::invalidate(const gl::Context *context,
 
     const angle::FeaturesGL &features = GetFeaturesGL(context);
     const bool skipInvalidate =
-        features.dontInvalidateIncompleteFBOs.enabled && !checkStatus(context).isComplete();
+        (features.finishBeforeRenderingTo3DTextureAttachment.enabled && mHas3DTextureAttachment) ||
+        (features.dontInvalidateIncompleteFBOs.enabled && !checkStatus(context).isComplete());
 
     // Since this function is just a hint, only call a native function if it exists.
     if (!skipInvalidate && (functions->invalidateFramebuffer || functions->discardFramebufferEXT))
@@ -715,7 +740,8 @@ angle::Result FramebufferGL::invalidateSub(const gl::Context *context,
 
     const angle::FeaturesGL &features = GetFeaturesGL(context);
     const bool skipInvalidate =
-        features.dontInvalidateIncompleteFBOs.enabled && !checkStatus(context).isComplete();
+        (features.finishBeforeRenderingTo3DTextureAttachment.enabled && mHas3DTextureAttachment) ||
+        (features.dontInvalidateIncompleteFBOs.enabled && !checkStatus(context).isComplete());
 
     // Since this function is just a hint and not available until OpenGL 4.3, only call it if it is
     // available.
@@ -807,14 +833,14 @@ angle::Result FramebufferGL::prepareForClear(const gl::Context *context,
     }
 
     // Issue BlitGL's burn + zero clear even though the frontend already marked the attachments
-    // Initialized during prepareForClear(), then re-sync StateManagerGL to restore the
-    // application's clear values, masks, and scissor state.
+    // Initialized during prepareForClear(), then re-sync clear-related state in StateManagerGL to
+    // restore the application's clear values, masks, and scissor state.
     BlitGL *blitter = GetBlitGL(context);
     ANGLE_TRY(blitter->clearFramebuffer(context, colorToClear, depthToClear, stencilToClear, this,
                                         /*forceClear=*/true));
     resetNeedsDoubleClear(colorToClear, depthToClear, stencilToClear);
     return GetStateManagerGL(context)->syncState(
-        context, gl::state::DirtyBits(), gl::state::DirtyBits().set(),
+        context, gl::state::DirtyBits(), context->getClearDirtyBits(),
         gl::state::ExtendedDirtyBits(), gl::state::ExtendedDirtyBits());
 }
 
@@ -1203,26 +1229,56 @@ angle::Result FramebufferGL::readPixelsImpl(const gl::Context *context,
     if (cannotSetDesiredRowLength || useOverlappingRowsWorkaround || useLargeRowLengthWorkaround ||
         usePackSkipWorkaround)
     {
-        return readPixelsRowByRow(context, clippedArea, originalReadFormat, format, type, packState,
-                                  outPtr);
+        ANGLE_TRY(readPixelsRowByRow(context, clippedArea, originalReadFormat, format, type,
+                                     packState, outPtr));
+    }
+    else
+    {
+        bool readLastRowSeparately = false;
+        if (features.packLastRowSeparatelyForPaddingInclusion.enabled)
+        {
+            ANGLE_TRY(ShouldApplyLastRowPaddingWorkaround(
+                contextGL, gl::Extents(clippedArea.width, clippedArea.height, 1), packState,
+                packBuffer, format, type, false, outPtr, &readLastRowSeparately));
+        }
+        if (features.packLastRowSeparatelyWhenFillingPackBuffer.enabled && !readLastRowSeparately)
+        {
+            ANGLE_TRY(ShouldReadLastRowSeparatelyWhenFillingPackBuffer(
+                contextGL, gl::Extents(clippedArea.width, clippedArea.height, 1), packState,
+                packBuffer, format, type, outPtr, &readLastRowSeparately));
+        }
+
+        ANGLE_TRY(readPixelsAllAtOnce(context, clippedArea, originalReadFormat, format, type,
+                                      packState, outPtr, readLastRowSeparately));
     }
 
-    bool readLastRowSeparately = false;
-    if (features.packLastRowSeparatelyForPaddingInclusion.enabled)
+    const FunctionsGL *functions = GetFunctionsGL(context);
+    if (features.checkResetStatusAfterReadback.enabled &&
+        (features.loseContextOnReadPixelsForTesting.enabled ||
+         (functions->getGraphicsResetStatus != nullptr &&
+          functions->getGraphicsResetStatus() != GL_NO_ERROR)))
     {
-        ANGLE_TRY(ShouldApplyLastRowPaddingWorkaround(
-            contextGL, gl::Extents(clippedArea.width, clippedArea.height, 1), packState, packBuffer,
-            format, type, false, outPtr, &readLastRowSeparately));
+        if (packBuffer == nullptr && pixels != nullptr)
+        {
+            const gl::InternalFormat &originalGLFormat =
+                gl::GetInternalFormatInfo(originalReadFormat, type);
+            GLuint totalBytes = 0;
+            if (originalGLFormat.computePackUnpackEndByte(
+                    type, gl::Extents(area.width, area.height, 1), packState, false, &totalBytes))
+            {
+                // SAFETY: The caller provides `pixels` to receive the readback data, and
+                // `totalBytes` is computed by computePackUnpackEndByte to match the exact packed
+                // extent of the readback.
+                ANGLE_UNSAFE_BUFFERS(memset(pixels, 0, totalBytes));
+            }
+        }
+        // The native read may have blocked across a driver-internal reset; the Mali
+        // UMD swallows the error and satisfies the copy from a published-but-never-
+        // produced instance (uninitialized/recycled memory). Do not hand it out.
+        ANGLE_CHECK(contextGL, false, "readPixels completed across a device reset; dropping data.",
+                    GL_CONTEXT_LOST);
     }
-    if (features.packLastRowSeparatelyWhenFillingPackBuffer.enabled && !readLastRowSeparately)
-    {
-        ANGLE_TRY(ShouldReadLastRowSeparatelyWhenFillingPackBuffer(
-            contextGL, gl::Extents(clippedArea.width, clippedArea.height, 1), packState, packBuffer,
-            format, type, outPtr, &readLastRowSeparately));
-    }
-
-    return readPixelsAllAtOnce(context, clippedArea, originalReadFormat, format, type, packState,
-                               outPtr, readLastRowSeparately);
+    return angle::Result::Continue;
 }
 
 angle::Result FramebufferGL::blit(const gl::Context *context,
@@ -1305,7 +1361,8 @@ angle::Result FramebufferGL::blit(const gl::Context *context,
     // Enable FRAMEBUFFER_SRGB if needed
     stateManager->setFramebufferSRGBEnabledForFramebuffer(context, true, this);
 
-    GLenum blitMask = mask;
+    GLenum blitMask         = mask;
+    bool didManualColorBlit = false;
     if (needManualColorBlit && (mask & GL_COLOR_BUFFER_BIT) && readAttachmentSamples <= 1)
     {
         BlitGL *blitter = GetBlitGL(context);
@@ -1313,6 +1370,7 @@ angle::Result FramebufferGL::blit(const gl::Context *context,
                                                      sourceArea, destArea, filter,
                                                      !mHasEmulatedAlphaAttachment));
         blitMask &= ~GL_COLOR_BUFFER_BIT;
+        didManualColorBlit = true;
     }
 
     if (blitMask == 0)
@@ -1346,8 +1404,18 @@ angle::Result FramebufferGL::blit(const gl::Context *context,
         }
     }
 
-    if (features.finishBeforeBlitFramebufferMultiAttachment.enabled)
+    if (didManualColorBlit && features.finishBeforeRenderingTo3DTextureAttachment.enabled &&
+        mHas3DTextureAttachment)
     {
+        // Drain the shader color blit above before the remaining depth/stencil blit.
+        ANGLE_TRY(contextGL->finish(context));
+    }
+    else if (features.finishBeforeBlitFramebufferMultiAttachment.enabled &&
+             (!features.finishBeforeRenderingTo3DTextureAttachment.enabled ||
+              !mHas3DTextureAttachment))
+    {
+        // Skip when finishBeforeRenderingTo3DTextureAttachment already finished in
+        // ContextGL::syncState() for Command::Blit.
         bool needFinish = false;
         if (destFramebuffer->getState().getColorAttachmentsMask().count() > 1)
         {
@@ -1790,7 +1858,13 @@ angle::Result FramebufferGL::onAttachmentLayerCountChange(gl::FramebufferAttachm
 {
     ASSERT(!isDefault() && attachment && attachment->isAttached() &&
            attachment->type() == GL_TEXTURE);
+    const bool wasDrawFboBound =
+        (mStateManager->getFramebufferID(angle::FramebufferBindingDraw) == mFramebufferID);
     mStateManager->bindFramebuffer(GL_FRAMEBUFFER, mFramebufferID);
+    if (wasDrawFboBound)
+    {
+        mStateManager->flushQueriesIfNecessary();
+    }
     // Detaching with a texture of 0 ignores the remaining parameters.  glFramebufferTextureLayer
     // is not available on ES 2.0 drivers, while cube map textures are, so fall back to
     // glFramebufferTexture2D in that case.
@@ -1867,7 +1941,14 @@ angle::Result FramebufferGL::syncState(const gl::Context *context,
         stateManager->forcefullyFlush();
     }
 
+    const bool wasDrawFboBound =
+        (stateManager->getFramebufferID(angle::FramebufferBindingDraw) == mFramebufferID);
     stateManager->bindFramebuffer(GL_FRAMEBUFFER, mFramebufferID);
+
+    if (wasDrawFboBound)
+    {
+        stateManager->flushQueriesIfNecessary();
+    }
 
     // A pointer to one of the attachments for which the texture or the render buffer is not zero.
     const FramebufferAttachment *attachment = nullptr;
@@ -1987,7 +2068,8 @@ angle::Result FramebufferGL::syncState(const gl::Context *context,
 
     if (attachmentsDirty)
     {
-        mHasSyncedAttachments = true;
+        mHasSyncedAttachments   = true;
+        mHas3DTextureAttachment = Has3DTextureAttachment(mState);
     }
 
     if (attachment && mState.id() == context->getState().getDrawFramebuffer()->id())

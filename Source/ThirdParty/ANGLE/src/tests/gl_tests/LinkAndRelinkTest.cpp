@@ -1344,10 +1344,10 @@ TEST_P(LinkAndRelinkMaxTextureImageUnits13TestES3, RecompileAndRelinkTransitions
     EXPECT_GL_NO_ERROR();
 }
 
-class LinkAndRelinkVertexOutputLimitTestES3 : public ANGLETest<>
+class LinkAndRelinkVertexOutputLimitTest : public ANGLETest<>
 {
   protected:
-    LinkAndRelinkVertexOutputLimitTestES3()
+    LinkAndRelinkVertexOutputLimitTest()
     {
         setWindowWidth(16);
         setWindowHeight(16);
@@ -1441,7 +1441,135 @@ class LinkAndRelinkVertexOutputLimitTestES3 : public ANGLETest<>
         }
         glTransformFeedbackVaryings(program, count, namePtrs.data(), GL_INTERLEAVED_ATTRIBS);
     }
+
+    struct VaryingLimits
+    {
+        int maxVaryingVectors          = 0;
+        int maxVaryingComponents       = 0;
+        int maxVertexOutputComponents  = 0;
+        int maxFragmentInputComponents = 0;
+    };
+
+    VaryingLimits queryVaryingLimits() const
+    {
+        VaryingLimits limits;
+        glGetIntegerv(GL_MAX_VARYING_VECTORS, &limits.maxVaryingVectors);
+        glGetIntegerv(GL_MAX_VARYING_COMPONENTS, &limits.maxVaryingComponents);
+        glGetIntegerv(GL_MAX_VERTEX_OUTPUT_COMPONENTS, &limits.maxVertexOutputComponents);
+        glGetIntegerv(GL_MAX_FRAGMENT_INPUT_COMPONENTS, &limits.maxFragmentInputComponents);
+        EXPECT_GL_NO_ERROR();
+        EXPECT_EQ(limits.maxVaryingVectors * 4, limits.maxVaryingComponents);
+        return limits;
+    }
+
+    static constexpr char kZeroInputGreenFS[] = R"(#version 300 es
+precision highp float;
+out highp vec4 outColor;
+void main()
+{
+    outColor = vec4(0.0, 1.0, 0.0, 1.0);
+})";
+
+    static constexpr char kReadFirstFloatFS[] = R"(#version 300 es
+precision highp float;
+in highp float v_0;
+out highp vec4 outColor;
+void main()
+{
+    outColor = (abs(v_0 - 1.0) < 0.01) ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+
+    static std::string ExpectedDeclaredVaryingLimitMsg(const char *stage, bool isOutput, int limit)
+    {
+        return std::string(stage) + " shader declared " + (isOutput ? "output" : "input") +
+               " varying locations exceed implementation limit (" + std::to_string(limit) + ")";
+    }
+
+    static std::string BuildDeclaredScalarVS(int count,
+                                             bool writePointSize = false,
+                                             int writtenCount    = -1)
+    {
+        const int numWritten = (writtenCount < 0) ? count : std::min(count, writtenCount);
+        std::ostringstream vs;
+        vs << "#version 300 es\nin highp vec4 a_position;\n";
+        for (int i = 0; i < count; ++i)
+        {
+            vs << "out highp float v_" << i << ";\n";
+        }
+        vs << "void main()\n{\n    gl_Position = a_position;\n";
+        if (writePointSize)
+        {
+            vs << "    gl_PointSize = 1.0;\n";
+        }
+        for (int i = 0; i < numWritten; ++i)
+        {
+            vs << "    v_" << i << " = 1.0;\n";
+        }
+        vs << "}\n";
+        return vs.str();
+    }
+
+    void drawAndExpectGreen(GLuint program)
+    {
+        glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        drawQuad(program, "a_position", 0.5f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    // ParseContext::addAndCheckVaryings enforces a 256-component compile-time cap when
+    // Feature::LimitVaryingsAtCompileTime is enabled (e.g. on PowerVR).
+    static constexpr int kCompileTimeVaryingComponentLimit = 256;
+
+    void expectProgramLinkRejected(const std::string &vsSrc,
+                                   const std::string &fsSrc,
+                                   const std::string &expectedMsg,
+                                   int declaredVsComponents = 0)
+    {
+        const char *vsPtr = vsSrc.c_str();
+        const char *fsPtr = fsSrc.c_str();
+
+        GLShader vs(GL_VERTEX_SHADER);
+        glShaderSource(vs, 1, &vsPtr, nullptr);
+        glCompileShader(vs);
+        GLint vsCompiled = GL_FALSE;
+        glGetShaderiv(vs, GL_COMPILE_STATUS, &vsCompiled);
+        const bool mayExceedCompileLimit =
+            declaredVsComponents > kCompileTimeVaryingComponentLimit &&
+            getEGLWindow()->isFeatureEnabled(Feature::LimitVaryingsAtCompileTime);
+        if (!mayExceedCompileLimit)
+        {
+            ASSERT_GL_TRUE(vsCompiled);
+        }
+        if (vsCompiled == GL_FALSE)
+        {
+            return;
+        }
+
+        GLShader fs(GL_FRAGMENT_SHADER);
+        glShaderSource(fs, 1, &fsPtr, nullptr);
+        glCompileShader(fs);
+        GLint fsCompiled = GL_FALSE;
+        glGetShaderiv(fs, GL_COMPILE_STATUS, &fsCompiled);
+        ASSERT_GL_TRUE(fsCompiled);
+
+        GLProgram prog;
+        glAttachShader(prog, vs);
+        glAttachShader(prog, fs);
+        glLinkProgram(prog);
+
+        GLint linked = GL_TRUE;
+        glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+        EXPECT_GL_FALSE(linked);
+        EXPECT_NE(std::string::npos, GetProgramInfoLogString(prog).find(expectedMsg))
+            << "log=" << GetProgramInfoLogString(prog);
+        ASSERT_GL_NO_ERROR();
+    }
 };
+
+class LinkAndRelinkVertexOutputLimitTestES3 : public LinkAndRelinkVertexOutputLimitTest
+{};
 
 // Verify that LimitVertexOutputsAtLinkTime enforces GL_MAX_VARYING_COMPONENTS across packed vector
 // varyings, scalar transform feedback, pure VS->FS varyings, and dual FS+XFB varyings.
@@ -1533,8 +1661,8 @@ void main()
         glEndTransformFeedback();
         glDisable(GL_RASTERIZER_DISCARD);
 
-        auto mapped = MapBufferRange<const float>(GL_TRANSFORM_FEEDBACK_BUFFER, 0,
-                                                  vec4FloatCount * sizeof(float), GL_MAP_READ_BIT);
+        const Span<const float> mapped = MapBufferRange<const float>(
+            GL_TRANSFORM_FEEDBACK_BUFFER, 0, vec4FloatCount * sizeof(float), GL_MAP_READ_BIT);
         ASSERT_EQ(vec4FloatCount, mapped.size());
         EXPECT_NEAR(1.25f, mapped[0], 1e-4f);
         EXPECT_NEAR(static_cast<float>(vec4XfbCount) + 0.25f, mapped[vec4FloatCount - 1], 1e-4f);
@@ -1693,7 +1821,7 @@ void main()
     glEndTransformFeedback();
     glDisable(GL_RASTERIZER_DISCARD);
 
-    auto mapped =
+    const Span<const float> mapped =
         MapBufferRange<const float>(GL_TRANSFORM_FEEDBACK_BUFFER, 0, xfbByteSize, GL_MAP_READ_BIT);
     ASSERT_EQ(static_cast<size_t>(passXfbCount), mapped.size());
     EXPECT_NEAR(1.25f, mapped[0], 1e-4f);
@@ -1812,6 +1940,487 @@ TEST_P(LinkAndRelinkVertexOutputLimitTestES31, SeparableVertexOnlyProgram)
     EXPECT_GL_NO_ERROR();
 }
 
+// Verify LimitVertexOutputsAtLinkTime rejects unmatched declared scalar/vec4 VS outputs and FS
+// inputs exceeding GL_MAX_VARYING_COMPONENTS (regression test for crbug.com/589315759).
+TEST_P(LinkAndRelinkVertexOutputLimitTestES3, DeclaredScalarAndVec4VaryingLimit)
+{
+    const VaryingLimits limits    = queryVaryingLimits();
+    const int maxVaryingLocations = limits.maxVaryingComponents;
+    const std::string expectedVsLimitText =
+        ExpectedDeclaredVaryingLimitMsg("Vertex", true, maxVaryingLocations);
+    const std::string expectedFsLimitText =
+        ExpectedDeclaredVaryingLimitMsg("Fragment", false, maxVaryingLocations);
+
+    // Up to maxVaryingLocations written unmatched scalar outputs link and render green.
+    {
+        const int validCount =
+            std::min(maxVaryingLocations, std::max(1, limits.maxVertexOutputComponents - 4));
+        ANGLE_GL_PROGRAM(progValid, BuildDeclaredScalarVS(validCount).c_str(), kZeroInputGreenFS);
+        drawAndExpectGreen(progValid);
+    }
+
+    // Unmatched vec4 outputs count as 1 location per vec4 (not 4).
+    {
+        const int validVec4Count =
+            std::min(maxVaryingLocations, std::max(1, (limits.maxVertexOutputComponents - 4) / 4));
+        std::ostringstream vsVec4Valid;
+        vsVec4Valid << "#version 300 es\nin highp vec4 a_position;\n";
+        for (int i = 0; i < validVec4Count; ++i)
+        {
+            vsVec4Valid << "out highp vec4 v_" << i << ";\n";
+        }
+        vsVec4Valid << "void main()\n{\n    gl_Position = a_position;\n";
+        for (int i = 0; i < validVec4Count; ++i)
+        {
+            vsVec4Valid << "    v_" << i << " = vec4(1.0);\n";
+        }
+        vsVec4Valid << "}\n";
+        ANGLE_GL_PROGRAM(progVec4Valid, vsVec4Valid.str().c_str(), kZeroInputGreenFS);
+        drawAndExpectGreen(progVec4Valid);
+    }
+
+    // Up to maxVaryingLocations declared scalar FS inputs (1 active + rest unmatched) render green.
+    {
+        const int validFsCount =
+            std::min(maxVaryingLocations, std::max(1, limits.maxFragmentInputComponents));
+        std::ostringstream fsValid;
+        fsValid << "#version 300 es\nprecision highp float;\n";
+        for (int i = 0; i < validFsCount; ++i)
+        {
+            fsValid << "in highp float v_" << i << ";\n";
+        }
+        fsValid << "out highp vec4 outColor;\nvoid main()\n{\n"
+                << "    outColor = (abs(v_0 - 1.0) < 0.01) ? vec4(0.0, 1.0, 0.0, 1.0) : "
+                   "vec4(1.0, 0.0, 0.0, 1.0);\n}\n";
+        ANGLE_GL_PROGRAM(progFsValid, BuildDeclaredScalarVS(1).c_str(), fsValid.str().c_str());
+        drawAndExpectGreen(progFsValid);
+    }
+
+    // Unmatched written scalar outputs exceeding maxVaryingLocations (+1, +4, +7 matching 61, 64,
+    // and 67 on PowerVR) must be rejected before native glLinkProgram.
+    for (int extra : {1, 4, 7})
+    {
+        const int overCount = maxVaryingLocations + extra;
+        expectProgramLinkRejected(BuildDeclaredScalarVS(overCount), kZeroInputGreenFS,
+                                  expectedVsLimitText, overCount);
+    }
+
+    // Unmatched vec4 outputs exceeding maxVaryingLocations fail linking.
+    {
+        std::ostringstream vsVec4Over;
+        vsVec4Over << "#version 300 es\n";
+        for (int i = 0; i < maxVaryingLocations + 1; ++i)
+        {
+            vsVec4Over << "out highp vec4 v_" << i << ";\n";
+        }
+        vsVec4Over << "void main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }\n";
+        expectProgramLinkRejected(vsVec4Over.str(), kZeroInputGreenFS, expectedVsLimitText,
+                                  (maxVaryingLocations + 1) * 4);
+    }
+
+    // Unmatched declared scalar inputs in FS exceeding maxVaryingLocations fail linking.
+    {
+        std::ostringstream fsOver;
+        fsOver << "#version 300 es\nprecision highp float;\n";
+        for (int i = 0; i < maxVaryingLocations + 1; ++i)
+        {
+            fsOver << "in highp float v_" << i << ";\n";
+        }
+        fsOver << "out highp vec4 outColor;\n"
+               << "void main() { outColor = vec4(0.0, 1.0, 0.0, 1.0); }\n";
+        expectProgramLinkRejected(essl3_shaders::vs::Simple(), fsOver.str(), expectedFsLimitText);
+    }
+}
+
+// Verify declared struct, array, and square/non-square matrix column expansion against
+// GL_MAX_VARYING_COMPONENTS (both positive at-boundary and negative over-limit cases).
+TEST_P(LinkAndRelinkVertexOutputLimitTestES3, DeclaredStructArrayMatrixVaryingLimit)
+{
+    const VaryingLimits limits    = queryVaryingLimits();
+    const int maxVaryingLocations = limits.maxVaryingComponents;
+    const std::string expectedVsLimitText =
+        ExpectedDeclaredVaryingLimitMsg("Vertex", true, maxVaryingLocations);
+
+    // Positive at-boundary struct, float array, mat4 array, and non-square mat2x4/mat4x2 arrays.
+    const int validScalarCount =
+        std::min(maxVaryingLocations, std::max(1, limits.maxVertexOutputComponents - 4));
+    {
+        std::ostringstream vsStructValid;
+        vsStructValid << "#version 300 es\nin highp vec4 a_position;\nstruct S {\n";
+        for (int i = 0; i < validScalarCount; ++i)
+        {
+            vsStructValid << "    highp float f_" << i << ";\n";
+        }
+        vsStructValid << "};\nout S s;\nvoid main() { gl_Position = a_position; }\n";
+        ANGLE_GL_PROGRAM(progStructValid, vsStructValid.str().c_str(), kZeroInputGreenFS);
+        drawAndExpectGreen(progStructValid);
+
+        std::ostringstream vsArrayValid;
+        vsArrayValid << "#version 300 es\nin highp vec4 a_position;\nout highp float v["
+                     << validScalarCount << "];\nvoid main() { gl_Position = a_position; }\n";
+        ANGLE_GL_PROGRAM(progArrayValid, vsArrayValid.str().c_str(), kZeroInputGreenFS);
+        drawAndExpectGreen(progArrayValid);
+
+        const int validMat4Count = std::min(
+            maxVaryingLocations / 4, std::max(1, (limits.maxVertexOutputComponents - 4) / 16));
+        std::ostringstream vsMat4Valid;
+        vsMat4Valid << "#version 300 es\nin highp vec4 a_position;\nout highp mat4 m["
+                    << validMat4Count << "];\nvoid main() { gl_Position = a_position; }\n";
+        ANGLE_GL_PROGRAM(progMat4Valid, vsMat4Valid.str().c_str(), kZeroInputGreenFS);
+        drawAndExpectGreen(progMat4Valid);
+
+        const int validMat2x4Count = std::min(
+            maxVaryingLocations / 2, std::max(1, (limits.maxVertexOutputComponents - 4) / 8));
+        std::ostringstream vsMat2x4Valid;
+        vsMat2x4Valid << "#version 300 es\nin highp vec4 a_position;\nout highp mat2x4 m["
+                      << validMat2x4Count << "];\nvoid main() { gl_Position = a_position; }\n";
+        ANGLE_GL_PROGRAM(progMat2x4Valid, vsMat2x4Valid.str().c_str(), kZeroInputGreenFS);
+        drawAndExpectGreen(progMat2x4Valid);
+
+        const int validMat4x2Count = std::min(
+            maxVaryingLocations / 4, std::max(1, (limits.maxVertexOutputComponents - 4) / 8));
+        std::ostringstream vsMat4x2Valid;
+        vsMat4x2Valid << "#version 300 es\nin highp vec4 a_position;\nout highp mat4x2 m["
+                      << validMat4x2Count << "];\nvoid main() { gl_Position = a_position; }\n";
+        ANGLE_GL_PROGRAM(progMat4x2Valid, vsMat4x2Valid.str().c_str(), kZeroInputGreenFS);
+        drawAndExpectGreen(progMat4x2Valid);
+    }
+
+    // Negative over-limit struct, float array, mat4 array, and non-square mat2x4/mat4x2 arrays.
+    std::ostringstream vsStructOver;
+    vsStructOver << "#version 300 es\nstruct S {\n";
+    for (int i = 0; i < maxVaryingLocations + 1; ++i)
+    {
+        vsStructOver << "    highp float f_" << i << ";\n";
+    }
+    vsStructOver << "};\nout S s;\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }\n";
+    expectProgramLinkRejected(vsStructOver.str(), kZeroInputGreenFS, expectedVsLimitText,
+                              maxVaryingLocations + 1);
+
+    std::ostringstream vsArrayOver;
+    vsArrayOver << "#version 300 es\nout highp float v[" << (maxVaryingLocations + 1)
+                << "];\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }\n";
+    expectProgramLinkRejected(vsArrayOver.str(), kZeroInputGreenFS, expectedVsLimitText,
+                              maxVaryingLocations + 1);
+
+    const int mat4Count = (maxVaryingLocations / 4) + 1;
+    std::ostringstream vsMatOver;
+    vsMatOver << "#version 300 es\nout highp mat4 m[" << mat4Count
+              << "];\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }\n";
+    expectProgramLinkRejected(vsMatOver.str(), kZeroInputGreenFS, expectedVsLimitText,
+                              mat4Count * 16);
+
+    // Non-square matrices consume column-count locations (2 for mat2x4, 4 for mat4x2).
+    const int mat2x4Count = (maxVaryingLocations / 2) + 1;
+    std::ostringstream vsMat2x4Over;
+    vsMat2x4Over << "#version 300 es\nout highp mat2x4 m[" << mat2x4Count
+                 << "];\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }\n";
+    expectProgramLinkRejected(vsMat2x4Over.str(), kZeroInputGreenFS, expectedVsLimitText,
+                              mat2x4Count * 8);
+
+    const int mat4x2Count = (maxVaryingLocations / 4) + 1;
+    std::ostringstream vsMat4x2Over;
+    vsMat4x2Over << "#version 300 es\nout highp mat4x2 m[" << mat4x2Count
+                 << "];\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }\n";
+    expectProgramLinkRejected(vsMat4x2Over.str(), kZeroInputGreenFS, expectedVsLimitText,
+                              mat4x2Count * 8);
+}
+
+// Verify active gl_PointSize consumes 1 declared varying location.
+TEST_P(LinkAndRelinkVertexOutputLimitTestES3, DeclaredPointSizeVaryingLimit)
+{
+    const VaryingLimits limits    = queryVaryingLimits();
+    const int maxVaryingLocations = limits.maxVaryingComponents;
+    const std::string expectedVsLimitText =
+        ExpectedDeclaredVaryingLimitMsg("Vertex", true, maxVaryingLocations);
+
+    const int validPointSizeCount =
+        std::min(maxVaryingLocations - 1, std::max(1, limits.maxVertexOutputComponents - 5));
+    ANGLE_GL_PROGRAM(progPointSizeValid,
+                     BuildDeclaredScalarVS(validPointSizeCount, true, 1).c_str(),
+                     kReadFirstFloatFS);
+    drawAndExpectGreen(progPointSizeValid);
+
+    expectProgramLinkRejected(BuildDeclaredScalarVS(maxVaryingLocations, true, 1),
+                              kReadFirstFloatFS, expectedVsLimitText, maxVaryingLocations);
+}
+
+// Verify VS and FS gl_ClipDistance/gl_CullDistance declared varying accounting (including implicit
+// vertex gl_PointSize).
+TEST_P(LinkAndRelinkVertexOutputLimitTestES3, DeclaredClipCullDistanceVaryingLimit)
+{
+    const char *clipExt = nullptr;
+    if (EnsureGLExtensionEnabled("GL_EXT_clip_cull_distance"))
+    {
+        clipExt = "GL_EXT_clip_cull_distance";
+    }
+    else if (EnsureGLExtensionEnabled("GL_ANGLE_clip_cull_distance"))
+    {
+        clipExt = "GL_ANGLE_clip_cull_distance";
+    }
+    ANGLE_SKIP_TEST_IF(clipExt == nullptr);
+
+    const VaryingLimits limits    = queryVaryingLimits();
+    const int maxVaryingLocations = limits.maxVaryingComponents;
+    const std::string expectedVsLimitText =
+        ExpectedDeclaredVaryingLimitMsg("Vertex", true, maxVaryingLocations);
+    const std::string expectedFsLimitText =
+        ExpectedDeclaredVaryingLimitMsg("Fragment", false, maxVaryingLocations);
+
+    auto buildClipCullVS = [&](const char *builtInName, int scalarCount) {
+        std::ostringstream vs;
+        vs << "#version 300 es\n#extension " << clipExt << " : require\n"
+           << "in highp vec4 a_position;\n";
+        for (int i = 0; i < scalarCount; ++i)
+        {
+            vs << "out highp float v_" << i << ";\n";
+        }
+        vs << "void main()\n{\n    gl_Position = a_position;\n    " << builtInName
+           << "[0] = 1.0;\n}\n";
+        return vs.str();
+    };
+
+    auto buildClipCullFS = [&](const char *builtInName, int scalarCount) {
+        std::ostringstream fs;
+        fs << "#version 300 es\n#extension " << clipExt << " : require\nprecision highp float;\n";
+        for (int i = 0; i < scalarCount; ++i)
+        {
+            fs << "in highp float v_" << i << ";\n";
+        }
+        fs << "out highp vec4 outColor;\nvoid main()\n{\n"
+           << "    outColor = (" << builtInName
+           << "[0] > 0.5) ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);\n}\n";
+        return fs.str();
+    };
+
+    const int validVsCount =
+        std::min(maxVaryingLocations - 2, std::max(1, limits.maxVertexOutputComponents - 6));
+    const int validFsCount =
+        std::min(maxVaryingLocations - 1, std::max(1, limits.maxFragmentInputComponents - 1));
+
+    ANGLE_GL_PROGRAM(progVsClipValid, buildClipCullVS("gl_ClipDistance", validVsCount).c_str(),
+                     kZeroInputGreenFS);
+    drawAndExpectGreen(progVsClipValid);
+    expectProgramLinkRejected(buildClipCullVS("gl_ClipDistance", maxVaryingLocations - 1),
+                              kZeroInputGreenFS, expectedVsLimitText, maxVaryingLocations - 1);
+
+    ANGLE_GL_PROGRAM(progFsClipValid, buildClipCullVS("gl_ClipDistance", 0).c_str(),
+                     buildClipCullFS("gl_ClipDistance", validFsCount).c_str());
+    glEnable(GL_CLIP_DISTANCE0_EXT);
+    drawAndExpectGreen(progFsClipValid);
+    glDisable(GL_CLIP_DISTANCE0_EXT);
+    expectProgramLinkRejected(buildClipCullVS("gl_ClipDistance", 0),
+                              buildClipCullFS("gl_ClipDistance", maxVaryingLocations),
+                              expectedFsLimitText);
+
+    GLint maxCullDistances = 0;
+    glGetIntegerv(GL_MAX_CULL_DISTANCES_EXT, &maxCullDistances);
+    ASSERT_GL_NO_ERROR();
+    if (maxCullDistances > 0)
+    {
+        ANGLE_GL_PROGRAM(progVsCullValid, buildClipCullVS("gl_CullDistance", validVsCount).c_str(),
+                         kZeroInputGreenFS);
+        drawAndExpectGreen(progVsCullValid);
+        expectProgramLinkRejected(buildClipCullVS("gl_CullDistance", maxVaryingLocations - 1),
+                                  kZeroInputGreenFS, expectedVsLimitText, maxVaryingLocations - 1);
+        expectProgramLinkRejected(buildClipCullVS("gl_CullDistance", 0),
+                                  buildClipCullFS("gl_CullDistance", maxVaryingLocations),
+                                  expectedFsLimitText);
+    }
+}
+
+// Verify OVR_multiview2 synthesized varying accounting on vertex shaders declaring num_views.
+TEST_P(LinkAndRelinkVertexOutputLimitTestES3, DeclaredMultiviewVaryingLimit)
+{
+    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_OVR_multiview2"));
+
+    const VaryingLimits limits    = queryVaryingLimits();
+    const int maxVaryingLocations = limits.maxVaryingComponents;
+    const std::string expectedVsLimitText =
+        ExpectedDeclaredVaryingLimitMsg("Vertex", true, maxVaryingLocations);
+
+    auto buildMultiviewVS = [](int scalarCount) {
+        std::ostringstream vs;
+        vs << "#version 300 es\n#extension GL_OVR_multiview2 : require\n"
+           << "layout(num_views = 2) in;\nin highp vec4 a_position;\n";
+        for (int i = 0; i < scalarCount; ++i)
+        {
+            vs << "out highp float v_" << i << ";\n";
+        }
+        vs << "void main()\n{\n    gl_Position = a_position;\n}\n";
+        return vs.str();
+    };
+
+    const int validCount =
+        std::min(maxVaryingLocations - 2, std::max(1, limits.maxVertexOutputComponents - 6));
+    ANGLE_GL_PROGRAM(progMultiviewValid, buildMultiviewVS(validCount).c_str(), kZeroInputGreenFS);
+    EXPECT_NE(0u, progMultiviewValid.get());
+    ASSERT_GL_NO_ERROR();
+
+    expectProgramLinkRejected(buildMultiviewVS(maxVaryingLocations - 1), kZeroInputGreenFS,
+                              expectedVsLimitText, maxVaryingLocations - 1);
+}
+
+// Verify relinking a bound valid program with > maxVaryingComponents unmatched outputs fails
+// cleanly while preserving the installed executable, and subsequent valid relink succeeds.
+TEST_P(LinkAndRelinkVertexOutputLimitTestES3,
+       PreservesInstalledExecutableAcrossFailedDeclaredVaryingRelink)
+{
+    const VaryingLimits limits = queryVaryingLimits();
+    const int validCount =
+        std::min(limits.maxVaryingComponents, std::max(1, limits.maxVertexOutputComponents - 4));
+    const int overCount = limits.maxVaryingComponents + 7;
+    const std::string expectedVsLimitText =
+        ExpectedDeclaredVaryingLimitMsg("Vertex", true, limits.maxVaryingComponents);
+
+    auto buildVS = [](int varyingCount, bool writeOne) {
+        std::ostringstream out;
+        out << "#version 300 es\nin highp vec4 a_position;\n";
+        for (int i = 0; i < varyingCount; ++i)
+        {
+            out << "out highp float v_" << i << ";\n";
+        }
+        out << "void main()\n{\n    gl_Position = a_position;\n";
+        if (varyingCount > 0)
+        {
+            out << "    v_0 = " << (writeOne ? "1.0" : "0.0") << ";\n";
+        }
+        out << "}\n";
+        return out.str();
+    };
+
+    constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+in highp float v_0;
+out highp vec4 outColor;
+void main()
+{
+    outColor = (v_0 > 0.5) ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(0.0, 0.0, 1.0, 1.0);
+})";
+
+    const std::string vsGreen = buildVS(validCount, true);
+    const std::string vsOver  = buildVS(overCount, false);
+    const std::string vsBlue  = buildVS(validCount, false);
+    const char *vsGreenPtr    = vsGreen.c_str();
+    const char *vsOverPtr     = vsOver.c_str();
+    const char *vsBluePtr     = vsBlue.c_str();
+    const char *fsPtr         = kFS;
+
+    GLShader vs(GL_VERTEX_SHADER);
+    GLShader fs(GL_FRAGMENT_SHADER);
+    glShaderSource(vs, 1, &vsGreenPtr, nullptr);
+    glCompileShader(vs);
+    GLint compiled = GL_FALSE;
+    glGetShaderiv(vs, GL_COMPILE_STATUS, &compiled);
+    ASSERT_GL_TRUE(compiled);
+
+    glShaderSource(fs, 1, &fsPtr, nullptr);
+    glCompileShader(fs);
+    glGetShaderiv(fs, GL_COMPILE_STATUS, &compiled);
+    ASSERT_GL_TRUE(compiled);
+
+    GLProgram prog;
+    glAttachShader(prog, vs);
+    glAttachShader(prog, fs);
+    glLinkProgram(prog);
+    GLint linked = GL_FALSE;
+    glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+    ASSERT_GL_TRUE(linked);
+
+    glUseProgram(prog);
+    GLint posLoc = glGetAttribLocation(prog, "a_position");
+    ASSERT_NE(-1, posLoc);
+    drawAndExpectGreen(prog);
+
+    // Recompile VS to exceed the declared varying limit, replace source without compiling, and
+    // relink: link must fail while the previously installed green executable stays intact.
+    glShaderSource(vs, 1, &vsOverPtr, nullptr);
+    glCompileShader(vs);
+    glGetShaderiv(vs, GL_COMPILE_STATUS, &compiled);
+    ASSERT_GL_TRUE(compiled);
+    glShaderSource(vs, 1, &vsBluePtr, nullptr);
+
+    glLinkProgram(prog);
+    glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+    EXPECT_GL_FALSE(linked);
+    EXPECT_NE(std::string::npos, GetProgramInfoLogString(prog).find(expectedVsLimitText))
+        << "log=" << GetProgramInfoLogString(prog);
+    GLint attached = 0;
+    glGetProgramiv(prog, GL_ATTACHED_SHADERS, &attached);
+    EXPECT_EQ(2, attached);
+
+    // Clear to red and draw with the preserved installed executable without calling glUseProgram.
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    setupQuadVertexBuffer(0.5f, 1.0f);
+    glEnableVertexAttribArray(posLoc);
+    glVertexAttribPointer(posLoc, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+    // Recompile VS to valid blue and relink: succeeds and updates installed executable.
+    glCompileShader(vs);
+    glLinkProgram(prog);
+    glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+    ASSERT_GL_TRUE(linked);
+    glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    drawQuad(prog, "a_position", 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
+    EXPECT_GL_NO_ERROR();
+}
+
+// Verify ESSL 1.00 programs up to GL_MAX_VARYING_VECTORS * 4 declared varyings link and render,
+// while exceeding that limit in VS or FS fails linking cleanly.
+TEST_P(LinkAndRelinkVertexOutputLimitTest, EnforcesDeclaredVaryingLimitInESSL1)
+{
+    GLint maxVaryingVectors = 0;
+    glGetIntegerv(GL_MAX_VARYING_VECTORS, &maxVaryingVectors);
+    ASSERT_GL_NO_ERROR();
+    const int maxVaryingLocations = maxVaryingVectors * 4;
+    const int validCount          = maxVaryingLocations;
+
+    auto buildESSL1VS = [](int varyingCount) {
+        std::ostringstream out;
+        out << "attribute highp vec4 a_position;\n";
+        for (int i = 0; i < varyingCount; ++i)
+        {
+            out << "varying highp float v_" << i << ";\n";
+        }
+        out << "void main()\n{\n    gl_Position = a_position;\n";
+        if (varyingCount > 0)
+        {
+            out << "    v_0 = 1.0;\n";
+        }
+        out << "}\n";
+        return out.str();
+    };
+
+    constexpr char kFS[] = R"(precision highp float;
+varying highp float v_0;
+void main()
+{
+    gl_FragColor = (abs(v_0 - 1.0) < 0.01) ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);
+})";
+
+    ANGLE_GL_PROGRAM(validProg, buildESSL1VS(validCount).c_str(), kFS);
+    drawAndExpectGreen(validProg);
+
+    expectProgramLinkRejected(buildESSL1VS(maxVaryingLocations + 1), kFS,
+                              ExpectedDeclaredVaryingLimitMsg("Vertex", true, maxVaryingLocations));
+
+    std::ostringstream fsOver;
+    fsOver << "precision highp float;\n";
+    for (int i = 0; i < maxVaryingLocations + 1; ++i)
+    {
+        fsOver << "varying highp float v_" << i << ";\n";
+    }
+    fsOver << "void main() { gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }\n";
+    expectProgramLinkRejected(
+        buildESSL1VS(0), fsOver.str(),
+        ExpectedDeclaredVaryingLimitMsg("Fragment", false, maxVaryingLocations));
+}
+
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(LinkAndRelinkTest);
 
 ANGLE_INSTANTIATE_TEST_ES3(LinkAndRelinkTestES3);
@@ -1830,6 +2439,21 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LinkAndRelinkMaxTextureImageUnits1
 ANGLE_INSTANTIATE_TEST(LinkAndRelinkMaxTextureImageUnits13TestES3,
                        ES3_OPENGL().enable(Feature::LimitMaxTextureImageUnitsTo13),
                        ES3_OPENGLES().enable(Feature::LimitMaxTextureImageUnitsTo13));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LinkAndRelinkVertexOutputLimitTest);
+ANGLE_INSTANTIATE_TEST(LinkAndRelinkVertexOutputLimitTest,
+                       ES2_OPENGL()
+                           .enable(Feature::LimitVertexOutputsAtLinkTime)
+                           .enable(Feature::LimitMaxVaryingVectorsTo15),
+                       ES2_OPENGLES()
+                           .enable(Feature::LimitVertexOutputsAtLinkTime)
+                           .enable(Feature::LimitMaxVaryingVectorsTo15),
+                       ES3_OPENGL()
+                           .enable(Feature::LimitVertexOutputsAtLinkTime)
+                           .enable(Feature::LimitMaxVaryingVectorsTo15),
+                       ES3_OPENGLES()
+                           .enable(Feature::LimitVertexOutputsAtLinkTime)
+                           .enable(Feature::LimitMaxVaryingVectorsTo15));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LinkAndRelinkVertexOutputLimitTestES3);
 ANGLE_INSTANTIATE_TEST(LinkAndRelinkVertexOutputLimitTestES3,

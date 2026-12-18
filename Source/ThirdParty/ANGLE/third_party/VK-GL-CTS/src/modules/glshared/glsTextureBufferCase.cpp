@@ -50,13 +50,13 @@
 #include "deStringUtil.hpp"
 #include "deUniquePtr.hpp"
 
-#include "deMemory.h"
 #include "deString.h"
 #include "deMath.h"
 
 #include <sstream>
 #include <string>
 #include <vector>
+#include <cstring>
 
 using tcu::TestLog;
 
@@ -448,7 +448,7 @@ void modifyBufferSubData(TestLog &log, de::Random &rng, const glw::Functions &gl
     gl.bindBuffer(GL_TEXTURE_BUFFER, 0);
     GLU_EXPECT_NO_ERROR(gl.getError(), "Failed to update data with glBufferSubData()");
 
-    deMemcpy((uint8_t *)texture.getRefBuffer().getPtr() + offset, &(data[0]), int(data.size()));
+    std::memcpy((uint8_t *)texture.getRefBuffer().getPtr() + offset, &(data[0]), int(data.size()));
 }
 
 void modifyMapWrite(TestLog &log, de::Random &rng, const glw::Functions &gl, glu::TextureBuffer &texture)
@@ -482,7 +482,7 @@ void modifyMapWrite(TestLog &log, de::Random &rng, const glw::Functions &gl, glu
     gl.bindBuffer(GL_TEXTURE_BUFFER, 0);
     GLU_EXPECT_NO_ERROR(gl.getError(), "Failed to update data with glMapBufferRange()");
 
-    deMemcpy((uint8_t *)texture.getRefBuffer().getPtr() + offset, &(data[0]), int(data.size()));
+    std::memcpy((uint8_t *)texture.getRefBuffer().getPtr() + offset, &(data[0]), int(data.size()));
 }
 
 void modifyMapReadWrite(TestLog &log, tcu::ResultCollector &resultCollector, de::Random &rng, const glw::Functions &gl,

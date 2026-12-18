@@ -1139,9 +1139,7 @@ mod const_fold {
                     // Note: For negative numbers, look for zero instead of one in value. Using
                     // complement handles the intValue == -1 special case, where the return value
                     // needs to be -1.
-                    println!("Got {i}");
                     let i = if i < 0 { !i } else { i };
-                    println!("Maybe complement: {i}");
                     ir_meta.get_constant_int(if i == 0 {
                         -1
                     } else {
@@ -2945,7 +2943,11 @@ mod const_fold {
             | BuiltInOpCode::InterpolateAtCenter
             | BuiltInOpCode::LoopForwardProgress
             | BuiltInOpCode::Saturate
-            | BuiltInOpCode::ConvertFromUniformLayout => {
+            | BuiltInOpCode::ConvertFromUniformLayout
+            | BuiltInOpCode::ModfFract
+            | BuiltInOpCode::ModfWhole
+            | BuiltInOpCode::FrexpFract
+            | BuiltInOpCode::FrexpExp => {
                 panic!("Internal error: Unexpected built-ins to constant-fold")
             }
         };
@@ -3338,7 +3340,13 @@ mod promote {
             | BuiltInOpCode::UaddCarry
             | BuiltInOpCode::UsubBorrow
             | BuiltInOpCode::InterpolateAtCenter
-            | BuiltInOpCode::Saturate => operand_types.next().unwrap(),
+            | BuiltInOpCode::Saturate
+            | BuiltInOpCode::ModfFract
+            | BuiltInOpCode::ModfWhole
+            | BuiltInOpCode::FrexpFract => operand_types.next().unwrap(),
+            BuiltInOpCode::FrexpExp => {
+                change_base_type(ir_meta, operand_types.next().unwrap(), BasicType::Int)
+            }
             BuiltInOpCode::Smoothstep
             | BuiltInOpCode::AtomicCompSwap
             | BuiltInOpCode::ImageAtomicAdd
@@ -3686,11 +3694,15 @@ pub mod precision {
             | BuiltInOpCode::ImageAtomicExchange
             | BuiltInOpCode::ImageAtomicCompSwap
             | BuiltInOpCode::NumSamples
-            | BuiltInOpCode::SamplePosition => Precision::High,
+            | BuiltInOpCode::SamplePosition
+            | BuiltInOpCode::FrexpFract
+            | BuiltInOpCode::FrexpExp => Precision::High,
 
             BuiltInOpCode::BitfieldExtract
             | BuiltInOpCode::BitfieldInsert
             | BuiltInOpCode::InterpolateAtCenter
+            | BuiltInOpCode::ModfFract
+            | BuiltInOpCode::ModfWhole
             | BuiltInOpCode::TextureQueryLod
             | BuiltInOpCode::TexelFetch
             | BuiltInOpCode::TexelFetchOffset
@@ -4001,11 +4013,15 @@ pub mod precision {
                     BuiltInOpCode::ImageAtomicCompSwap |
                     BuiltInOpCode::SamplePosition |
                     BuiltInOpCode::InterpolateAtCenter |
-                    BuiltInOpCode::Saturate => {
+                    BuiltInOpCode::Saturate |
+                    BuiltInOpCode::ModfFract |
+                    BuiltInOpCode::ModfWhole => {
                         propagate_to_ids(&mut params.iter_mut(), precision, to_propagate);
                     },
-                    BuiltInOpCode::TextureSize => {
-                        // Return precision is highp.  Assume highp for the lod parameter.
+                    BuiltInOpCode::TextureSize |
+                    BuiltInOpCode::FrexpFract |
+                    BuiltInOpCode::FrexpExp => {
+                        // Return precision is highp.  Assume highp for the parameter.
                         propagate_to_id(params.last_mut().unwrap(), Precision::High, to_propagate);
                     },
                     BuiltInOpCode::UaddCarry |

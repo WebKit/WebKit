@@ -372,7 +372,7 @@ TEST_P(ViewportTest, Overflow)
         },
     }};
 
-    for (const auto &viewportSize : kTestViewportSizes)
+    for (const std::array<int, 4> &viewportSize : kTestViewportSizes)
     {
         // Set the viewport.
         glViewport(viewportSize[0], viewportSize[1], viewportSize[2], viewportSize[3]);

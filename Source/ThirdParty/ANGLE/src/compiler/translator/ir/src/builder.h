@@ -92,6 +92,7 @@ class Builder
     void setGsPrimitiveOut(TLayoutPrimitiveType value);
     void setGsInvocations(uint32_t value);
     void setGsMaxVertices(uint32_t value);
+    void setComputeLocalSize(uint32_t x, uint32_t y, uint32_t z);
     TypeId sizeUnsizedArrayType(TypeId typeId, uint32_t arraySize);
 
     VariableId declareInterfaceVariable(const ImmutableString &name,
@@ -104,6 +105,7 @@ class Builder
     void markVariablePrecise(VariableId id);
     void markTexelFetchUse(VariableId id, const angle::Span<const uint32_t> &fields);
     void initialize(VariableId id);
+    void prependZeroInitToMain(VariableId id, bool indexZero);
 
     FunctionId newFunction(const ImmutableString &name,
                            const angle::Span<VariableId> &params,
@@ -242,6 +244,7 @@ class Builder
     void setGsPrimitiveOut(TLayoutPrimitiveType value) {}
     void setGsInvocations(uint32_t value) {}
     void setGsMaxVertices(uint32_t value) {}
+    void setComputeLocalSize(uint32_t x, uint32_t y, uint32_t z) {}
     TypeId sizeUnsizedArrayType(TypeId typeId, uint32_t arraySize) { return typeId; }
 
     VariableId declareInterfaceVariable(const ImmutableString &name,
@@ -260,6 +263,7 @@ class Builder
     void markVariablePrecise(VariableId id) {}
     void markTexelFetchUse(VariableId id, const angle::Span<const uint32_t> &fields) {}
     void initialize(VariableId id) {}
+    void prependZeroInitToMain(VariableId id, bool indexZero) {}
 
     FunctionId newFunction(const ImmutableString &name,
                            const angle::Span<VariableId> &params,

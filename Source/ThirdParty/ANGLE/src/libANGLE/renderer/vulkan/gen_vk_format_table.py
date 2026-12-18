@@ -96,7 +96,7 @@ image_struct_template = "{cond_begin}{{{image}, {image_initializer}}},{cond_end}
 
 image_fallback_template = """{{
 static constexpr ImageFormatInitInfo kInfo[] = {{{image_list}}};
-initImageFallback(renderer, kInfo, ArraySize(kInfo));
+initImageFallback(renderer, kInfo);
 }}"""
 
 buffer_basic_template = """mActualBufferFormatID = {buffer};
@@ -109,7 +109,7 @@ buffer_struct_template = """{{{buffer}, {vk_buffer_format_is_packed},
 
 buffer_fallback_template = """{{
 static constexpr BufferFormatInitInfo kInfo[] = {{{buffer_list}}};
-initBufferFallback(renderer, kInfo, ArraySize(kInfo), {buffer_compressed_offset});
+initBufferFallback(renderer, kInfo);
 }}"""
 
 
@@ -174,17 +174,11 @@ def gen_format_case(angle, internal_format, vk_json_data):
         if not isinstance(fallbacks, list):
             fallbacks = [fallbacks]
 
-        compressed = vk_fallbacks.get(format, {}).get(type + "_compressed", [])
-        if not isinstance(compressed, list):
-            compressed = [compressed]
-
-        fallbacks += compressed
-
         if format in vk_map:
             assert format not in fallbacks
             fallbacks = [format] + fallbacks
 
-        return (fallbacks, len(fallbacks) - len(compressed))
+        return fallbacks
 
     def image_args(format):
         is_astc_fallback = angle.startswith("ASTC") and not format.startswith("ASTC")
@@ -204,7 +198,7 @@ def gen_format_case(angle, internal_format, vk_json_data):
             vertex_load_converts='false' if angle == format else 'true',
         )
 
-    images, images_compressed_offset = get_formats(angle, "image")
+    images = get_formats(angle, "image")
     if len(images) == 1:
         if 'EXTERNAL' in angle:
             args.update(image_template=image_external_template)
@@ -216,7 +210,7 @@ def gen_format_case(angle, internal_format, vk_json_data):
             image_template=image_fallback_template,
             image_list="\n".join(image_struct_template.format(**image_args(i)) for i in images))
 
-    buffers, buffers_compressed_offset = get_formats(angle, "buffer")
+    buffers = get_formats(angle, "buffer")
     if len(buffers) == 1:
         args.update(buffer_template=buffer_basic_template)
         args.update(buffer_args(buffers[0]))
@@ -224,8 +218,7 @@ def gen_format_case(angle, internal_format, vk_json_data):
         args.update(
             buffer_template=buffer_fallback_template,
             buffer_list=", ".join(
-                buffer_struct_template.format(**buffer_args(i)) for i in buffers),
-            buffer_compressed_offset=buffers_compressed_offset)
+                buffer_struct_template.format(**buffer_args(i)) for i in buffers))
 
     return format_entry_template.format(**args).format(**args)
 

@@ -49,7 +49,6 @@
 #include "deRandom.hpp"
 #include "deFloat16.h"
 #include "deString.h"
-#include "deMemory.h"
 
 #include "glwFunctions.hpp"
 #include "glwEnums.hpp"
@@ -57,6 +56,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <cstring>
 
 using std::string;
 using std::vector;
@@ -456,8 +456,8 @@ ASTCBlockCase2D::IterateResult ASTCBlockCase2D::iterate(void)
     }
 
     DE_ASSERT(compressed.getDataSize() == numBlocksPerImage * tcu::astc::BLOCK_SIZE_BYTES);
-    deMemcpy(compressed.getData(), &m_blockData[m_numBlocksTested * tcu::astc::BLOCK_SIZE_BYTES],
-             curNumUsedBlocks * tcu::astc::BLOCK_SIZE_BYTES);
+    std::memcpy(compressed.getData(), &m_blockData[m_numBlocksTested * tcu::astc::BLOCK_SIZE_BYTES],
+                curNumUsedBlocks * tcu::astc::BLOCK_SIZE_BYTES);
     if (curNumUsedBlocks > 1)
         tcu::astc::generateDefaultVoidExtentBlocks(
             (uint8_t *)compressed.getData() + curNumUsedBlocks * tcu::astc::BLOCK_SIZE_BYTES, curNumUnusedBlocks);

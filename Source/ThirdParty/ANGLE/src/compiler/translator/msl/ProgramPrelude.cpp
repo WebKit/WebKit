@@ -35,7 +35,8 @@ class ProgramPrelude : public TIntermTraverser
     ProgramPrelude(TInfoSinkBase &out, const ProgramPreludeConfig &ppc)
         : TIntermTraverser(true, false, false),
           mOut(out),
-          mAllowSamplerCompareGradient(ppc.allowSamplerCompareGradient)
+          mEmulateSamplerCompareGradient(ppc.emulateSamplerCompareGradient),
+          mObscureIndirectIndicesWithExtractBits(ppc.obscureIndirectIndicesWithExtractBits)
     {
         mOut << "#include <metal_stdlib>\n\n";
         ALWAYS_INLINE();
@@ -304,7 +305,8 @@ class ProgramPrelude : public TIntermTraverser
 
   private:
     TInfoSinkBase &mOut;
-    const bool mAllowSamplerCompareGradient;
+    const bool mEmulateSamplerCompareGradient;
+    const bool mObscureIndirectIndicesWithExtractBits;
     std::unordered_set<LineTag> mEmitted;
     std::unordered_set<const TSymbol *> mHandled;
     const FuncToEmitter mFuncToEmitter = BuildFuncToEmitter();
@@ -1100,8 +1102,46 @@ ANGLE_ALWAYS_INLINE bool ANGLE_notEqualStructArray(metal::array<T, N> u, metal::
 )",
                         notEqualStruct())
 
-PROGRAM_PRELUDE_DECLARE(vectorElemRef,
-                        R"(
+PROGRAM_PRELUDE_DECLARE_SELECT(vectorElemRef,
+                               mObscureIndirectIndicesWithExtractBits,
+                               R"(
+template <typename T, int N>
+struct ANGLE_VectorElemRef
+{
+    thread metal::vec<T, N> &mVec;
+    T mRef;
+    const int mIndex;
+    ~ANGLE_VectorElemRef() { mVec[mIndex] = mRef; }
+    ANGLE_VectorElemRef(thread metal::vec<T, N> &vec, int index)
+        : mVec(vec), mRef(vec[index]), mIndex(index)
+    {}
+    operator thread T &() thread { return mRef; }
+};
+template <typename T, int N>
+ANGLE_ALWAYS_INLINE ANGLE_VectorElemRef<T, N> ANGLE_elem_ref(thread metal::vec<T, N> &vec, int index)
+{
+    return ANGLE_VectorElemRef<T, N>(vec, metal::clamp(metal::extract_bits(index, 0u, 32u), 0, N - 1));
+}
+template <typename T, int N>
+ANGLE_ALWAYS_INLINE ANGLE_VectorElemRef<T, N> ANGLE_elem_ref(thread metal::vec<T, N> &vec, int index, int i0, int i1)
+{
+    const int is[] = { i0, i1 };
+    return ANGLE_VectorElemRef<T, N>(vec, is[metal::clamp(metal::extract_bits(index, 0u, 32u), 0, 1)]);
+}
+template <typename T, int N>
+ANGLE_ALWAYS_INLINE ANGLE_VectorElemRef<T, N> ANGLE_elem_ref(thread metal::vec<T, N> &vec, int index, int i0, int i1, int i2)
+{
+    const int is[] = { i0, i1, i2 };
+    return ANGLE_VectorElemRef<T, N>(vec, is[metal::clamp(metal::extract_bits(index, 0u, 32u), 0, 2)]);
+}
+template <typename T, int N>
+ANGLE_ALWAYS_INLINE ANGLE_VectorElemRef<T, N> ANGLE_elem_ref(thread metal::vec<T, N> &vec, int index, int i0, int i1, int i2, int i3)
+{
+    const int is[] = { i0, i1, i2, i3 };
+    return ANGLE_VectorElemRef<T, N>(vec, is[metal::clamp(metal::extract_bits(index, 0u, 32u), 0, 3)]);
+}
+)",
+                               R"(
 template <typename T, int N>
 struct ANGLE_VectorElemRef
 {
@@ -1365,13 +1405,11 @@ PROGRAM_PRELUDE_DECLARE(functionConstants,
 #define ANGLE_RASTERIZATION_DISCARD_INDEX     0
 #define ANGLE_MULTISAMPLED_RENDERING_INDEX    1
 #define ANGLE_DEPTH_WRITE_ENABLED_INDEX       2
-#define ANGLE_USE_BARYCENTRIC_COORDINATES_FOR_HELPER_INVOCATIONS_INDEX 3
 #define ANGLE_COVERAGE_MASK_ENABLED_INDEX     4
 
 constant bool ANGLERasterizerDisabled       [[function_constant(ANGLE_RASTERIZATION_DISCARD_INDEX)]];
 constant bool ANGLEMultisampledRendering    [[function_constant(ANGLE_MULTISAMPLED_RENDERING_INDEX)]];
 constant bool ANGLEDepthWriteEnabled        [[function_constant(ANGLE_DEPTH_WRITE_ENABLED_INDEX)]];
-constant bool ANGLEUseBarycentricCoordinatesForHelperInvocations [[function_constant(ANGLE_USE_BARYCENTRIC_COORDINATES_FOR_HELPER_INVOCATIONS_INDEX)]];
 constant bool ANGLECoverageMaskEnabled      [[function_constant(ANGLE_COVERAGE_MASK_ENABLED_INDEX)]];
 
 #define ANGLE_ALPHA0
@@ -1957,17 +1995,7 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
                         textureEnv())
 
 PROGRAM_PRELUDE_DECLARE_SELECT(textureGrad_2DShadow,
-                               mAllowSamplerCompareGradient,
-                               R"(
-ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
-    thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
-    metal::float3 const coord,
-    metal::float2 const dPdx,
-    metal::float2 const dPdy)
-{
-    return env.texture->sample_compare(*env.sampler, coord.xy, coord.z, metal::gradient2d(dPdx, dPdy));
-}
-)",
+                               mEmulateSamplerCompareGradient,
                                R"(
 ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
     thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
@@ -1980,20 +2008,20 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
     return env.texture->sample_compare(*env.sampler, coord.xy, coord.z, metal::level(lod));
 }
 )",
-                               textureEnv())
-
-PROGRAM_PRELUDE_DECLARE_SELECT(textureGrad_2DArrayShadow,
-                               mAllowSamplerCompareGradient,
                                R"(
 ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
-    thread ANGLE_TextureEnv<metal::depth2d_array<float>> &env,
-    metal::float4 const coord,
+    thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
+    metal::float3 const coord,
     metal::float2 const dPdx,
     metal::float2 const dPdy)
 {
-    return env.texture->sample_compare(*env.sampler, coord.xy, uint32_t(metal::round(coord.z)), coord.w, metal::gradient2d(dPdx, dPdy));
+    return env.texture->sample_compare(*env.sampler, coord.xy, coord.z, metal::gradient2d(dPdx, dPdy));
 }
 )",
+                               textureEnv())
+
+PROGRAM_PRELUDE_DECLARE_SELECT(textureGrad_2DArrayShadow,
+                               mEmulateSamplerCompareGradient,
                                R"(
 ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
     thread ANGLE_TextureEnv<metal::depth2d_array<float>> &env,
@@ -2006,20 +2034,20 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
     return env.texture->sample_compare(*env.sampler, coord.xy, uint32_t(metal::round(coord.z)), coord.w, metal::level(lod));
 }
 )",
+                               R"(
+ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
+    thread ANGLE_TextureEnv<metal::depth2d_array<float>> &env,
+    metal::float4 const coord,
+    metal::float2 const dPdx,
+    metal::float2 const dPdy)
+{
+    return env.texture->sample_compare(*env.sampler, coord.xy, uint32_t(metal::round(coord.z)), coord.w, metal::gradient2d(dPdx, dPdy));
+}
+)",
                                textureEnv())
 
 PROGRAM_PRELUDE_DECLARE_SELECT(textureGrad_CubeShadow,
-                               mAllowSamplerCompareGradient,
-                               R"(
-ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
-    thread ANGLE_TextureEnv<metal::depthcube<float>> &env,
-    metal::float4 const coord,
-    metal::float3 const dPdx,
-    metal::float3 const dPdy)
-{
-    return env.texture->sample_compare(*env.sampler, coord.xyz, coord.w, metal::gradientcube(dPdx, dPdy));
-}
-)",
+                               mEmulateSamplerCompareGradient,
                                R"(
 ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
     thread ANGLE_TextureEnv<metal::depthcube<float>> &env,
@@ -2037,6 +2065,16 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
     const float dim = float(env.texture->get_width(0));
     const float lod = -1.0 + 0.5 * metal::log2(dim * dim * metal::max(metal::length_squared(d.xy), metal::length_squared(d.zw)));
     return env.texture->sample_compare(*env.sampler, coord.xyz, coord.w, metal::level(lod));
+}
+)",
+                               R"(
+ANGLE_ALWAYS_INLINE auto ANGLE_textureGrad(
+    thread ANGLE_TextureEnv<metal::depthcube<float>> &env,
+    metal::float4 const coord,
+    metal::float3 const dPdx,
+    metal::float3 const dPdy)
+{
+    return env.texture->sample_compare(*env.sampler, coord.xyz, coord.w, metal::gradientcube(dPdx, dPdy));
 }
 )",
                                textureEnv())
@@ -2087,18 +2125,7 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureGradOffset(
                         textureEnv())
 
 PROGRAM_PRELUDE_DECLARE_SELECT(textureGradOffset_2DShadow,
-                               mAllowSamplerCompareGradient,
-                               R"(
-ANGLE_ALWAYS_INLINE auto ANGLE_textureGradOffset(
-    thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
-    metal::float3 const coord,
-    metal::float2 const dPdx,
-    metal::float2 const dPdy,
-    metal::int2 const offset)
-{
-    return env.texture->sample_compare(*env.sampler, coord.xy, coord.z, metal::gradient2d(dPdx, dPdy), offset);
-}
-)",
+                               mEmulateSamplerCompareGradient,
                                R"(
 ANGLE_ALWAYS_INLINE auto ANGLE_textureGradOffset(
     thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
@@ -2112,21 +2139,21 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureGradOffset(
     return env.texture->sample_compare(*env.sampler, coord.xy, coord.z, metal::level(lod), offset);
 }
 )",
-                               textureEnv())
-
-PROGRAM_PRELUDE_DECLARE_SELECT(textureGradOffset_2DArrayShadow,
-                               mAllowSamplerCompareGradient,
                                R"(
 ANGLE_ALWAYS_INLINE auto ANGLE_textureGradOffset(
-    thread ANGLE_TextureEnv<metal::depth2d_array<float>> &env,
-    metal::float4 const coord,
+    thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
+    metal::float3 const coord,
     metal::float2 const dPdx,
     metal::float2 const dPdy,
     metal::int2 const offset)
 {
-    return env.texture->sample_compare(*env.sampler, coord.xy, uint32_t(metal::round(coord.z)), coord.w, metal::gradient2d(dPdx, dPdy), offset);
+    return env.texture->sample_compare(*env.sampler, coord.xy, coord.z, metal::gradient2d(dPdx, dPdy), offset);
 }
 )",
+                               textureEnv())
+
+PROGRAM_PRELUDE_DECLARE_SELECT(textureGradOffset_2DArrayShadow,
+                               mEmulateSamplerCompareGradient,
                                R"(
 ANGLE_ALWAYS_INLINE auto ANGLE_textureGradOffset(
     thread ANGLE_TextureEnv<metal::depth2d_array<float>> &env,
@@ -2138,6 +2165,17 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureGradOffset(
     const float2 dims = float2(env.texture->get_width(0), env.texture->get_height(0));
     const float lod = 0.5 * metal::log2(metal::max(metal::length_squared(dPdx * dims), metal::length_squared(dPdy * dims)));
     return env.texture->sample_compare(*env.sampler, coord.xy, uint32_t(metal::round(coord.z)), coord.w, metal::level(lod), offset);
+}
+)",
+                               R"(
+ANGLE_ALWAYS_INLINE auto ANGLE_textureGradOffset(
+    thread ANGLE_TextureEnv<metal::depth2d_array<float>> &env,
+    metal::float4 const coord,
+    metal::float2 const dPdx,
+    metal::float2 const dPdy,
+    metal::int2 const offset)
+{
+    return env.texture->sample_compare(*env.sampler, coord.xy, uint32_t(metal::round(coord.z)), coord.w, metal::gradient2d(dPdx, dPdy), offset);
 }
 )",
                                textureEnv())
@@ -2556,17 +2594,7 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureProjGrad(
                         textureEnv())
 
 PROGRAM_PRELUDE_DECLARE_SELECT(textureProjGrad_2DShadow,
-                               mAllowSamplerCompareGradient,
-                               R"(
-ANGLE_ALWAYS_INLINE auto ANGLE_textureProjGrad(
-    thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
-    metal::float4 const coord,
-    metal::float2 const dPdx,
-    metal::float2 const dPdy)
-{
-    return env.texture->sample_compare(*env.sampler, coord.xy/coord.w, coord.z/coord.w, metal::gradient2d(dPdx, dPdy));
-}
-)",
+                               mEmulateSamplerCompareGradient,
                                R"(
 ANGLE_ALWAYS_INLINE auto ANGLE_textureProjGrad(
     thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
@@ -2577,6 +2605,16 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureProjGrad(
     const float2 dims = float2(env.texture->get_width(0), env.texture->get_height(0));
     const float lod = 0.5 * metal::log2(metal::max(metal::length_squared(dPdx * dims), metal::length_squared(dPdy * dims)));
     return env.texture->sample_compare(*env.sampler, coord.xy/coord.w, coord.z/coord.w, metal::level(lod));
+}
+)",
+                               R"(
+ANGLE_ALWAYS_INLINE auto ANGLE_textureProjGrad(
+    thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
+    metal::float4 const coord,
+    metal::float2 const dPdx,
+    metal::float2 const dPdy)
+{
+    return env.texture->sample_compare(*env.sampler, coord.xy/coord.w, coord.z/coord.w, metal::gradient2d(dPdx, dPdy));
 }
 )",
                                textureEnv())
@@ -2626,18 +2664,7 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureProjGradOffset(
                         textureEnv())
 
 PROGRAM_PRELUDE_DECLARE_SELECT(textureProjGradOffset_2DShadow,
-                               mAllowSamplerCompareGradient,
-                               R"(
-ANGLE_ALWAYS_INLINE auto ANGLE_textureProjGradOffset(
-    thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
-    metal::float4 const coord,
-    metal::float2 const dPdx,
-    metal::float2 const dPdy,
-    int2 const offset)
-{
-    return env.texture->sample_compare(*env.sampler, coord.xy/coord.w, coord.z/coord.w, metal::gradient2d(dPdx, dPdy), offset);
-}
-)",
+                               mEmulateSamplerCompareGradient,
                                R"(
 ANGLE_ALWAYS_INLINE auto ANGLE_textureProjGradOffset(
     thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
@@ -2649,6 +2676,17 @@ ANGLE_ALWAYS_INLINE auto ANGLE_textureProjGradOffset(
     const float2 dims = float2(env.texture->get_width(0), env.texture->get_height(0));
     const float lod = 0.5 * metal::log2(metal::max(metal::length_squared(dPdx * dims), metal::length_squared(dPdy * dims)));
     return env.texture->sample_compare(*env.sampler, coord.xy/coord.w, coord.z/coord.w, metal::level(lod), offset);
+}
+)",
+                               R"(
+ANGLE_ALWAYS_INLINE auto ANGLE_textureProjGradOffset(
+    thread ANGLE_TextureEnv<metal::depth2d<float>> &env,
+    metal::float4 const coord,
+    metal::float2 const dPdx,
+    metal::float2 const dPdy,
+    int2 const offset)
+{
+    return env.texture->sample_compare(*env.sampler, coord.xy/coord.w, coord.z/coord.w, metal::gradient2d(dPdx, dPdy), offset);
 }
 )",
                                textureEnv())

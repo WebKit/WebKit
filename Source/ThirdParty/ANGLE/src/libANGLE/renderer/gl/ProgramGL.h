@@ -83,7 +83,8 @@ class ProgramGL : public ProgramImpl
                               const gl::ProgramMergedVaryings &mergedVaryings,
                               size_t maxVaryingComponents);
     angle::Result postLinkJobImpl(const gl::ProgramLinkedResources &resources,
-                                  StateManagerGL *stateManager);
+                                  StateManagerGL *stateManager,
+                                  bool passthroughShaders);
 
     void attachShaders();
     void applyTransformFeedbackState();

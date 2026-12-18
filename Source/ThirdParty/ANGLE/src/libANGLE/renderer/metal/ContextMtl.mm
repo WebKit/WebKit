@@ -79,6 +79,17 @@ constexpr uint32_t kMaxTriFanLineLoopBuffersPerFrame = 10;
         }                                                                                   \
     }
 
+angle::Result AllocateBufferFromPool(ContextMtl *context,
+                                     size_t indicesToReserve,
+                                     mtl::BufferPool *pool,
+                                     mtl::BufferSlice *outBuffer)
+{
+    pool->releaseInFlightBuffers(context);
+    ANGLE_TRY(pool->allocate(context, indicesToReserve * sizeof(uint32_t), outBuffer));
+
+    return angle::Result::Continue;
+}
+
 angle::Result AllocateTriangleFanBufferFromPool(ContextMtl *context,
                                                 GLsizei vertexCount,
                                                 mtl::BufferPool *pool,
@@ -88,20 +99,8 @@ angle::Result AllocateTriangleFanBufferFromPool(ContextMtl *context,
     uint32_t numIndices;
     ANGLE_TRY(mtl::GetTriangleFanIndicesCount(context, vertexCount, &numIndices));
 
-    pool->releaseInFlightBuffers(context);
-    ANGLE_TRY(pool->allocate(context, numIndices * sizeof(uint32_t), outBuffer));
+    ANGLE_TRY(AllocateBufferFromPool(context, numIndices, pool, outBuffer));
     *numElemsOut = numIndices;
-
-    return angle::Result::Continue;
-}
-
-angle::Result AllocateBufferFromPool(ContextMtl *context,
-                                     GLsizei indicesToReserve,
-                                     mtl::BufferPool *pool,
-                                     mtl::BufferSlice *outBuffer)
-{
-    pool->releaseInFlightBuffers(context);
-    ANGLE_TRY(pool->allocate(context, indicesToReserve * sizeof(uint32_t), outBuffer));
 
     return angle::Result::Continue;
 }
@@ -694,7 +693,7 @@ angle::Result ContextMtl::drawLineLoopElements(const gl::Context *context,
         }
 
         mtl::BufferSlice genIdxBuffer;
-        uint32_t reservedIndices = count * 2;
+        const size_t reservedIndices = static_cast<size_t>(count) * 2;
         uint32_t genIndicesCount;
         ANGLE_TRY(
             AllocateBufferFromPool(this, reservedIndices, &mLineLoopIndexBuffer, &genIdxBuffer));
@@ -1116,14 +1115,7 @@ angle::Result ContextMtl::multiDrawElementsInstancedBaseVertexBaseInstance(
 // Device loss
 gl::GraphicsResetStatus ContextMtl::getResetStatus()
 {
-#if ANGLE_METAL_LOSE_CONTEXT_ON_ERROR == ANGLE_ENABLED
-    if (cmdQueue().isDeviceLost())
-    {
-        return gl::GraphicsResetStatus::UnknownContextReset;
-    }
-#endif
-
-    if (mContextLost)
+    if (getDisplay()->checkDeviceLost())
     {
         return gl::GraphicsResetStatus::UnknownContextReset;
     }
@@ -1517,7 +1509,7 @@ angle::Result ContextMtl::onUnMakeCurrent(const gl::Context *context)
     angle::Result result = checkCommandBufferError();
     // A lost context is still released, so that it can be destroyed. It reports the loss through
     // GL_CONTEXT_LOST and its reset status.
-    return mContextLost ? angle::Result::Continue : result;
+    return cmdQueue().isDeviceLost() ? angle::Result::Continue : result;
 }
 
 // Native capabilities, unmodified by gl::Context.
@@ -3107,22 +3099,13 @@ angle::Result ContextMtl::checkIfPipelineChanged(const gl::Context *context,
 
 angle::Result ContextMtl::checkCommandBufferError()
 {
-    switch (mCmdBuffer.cmdQueue().popCmdBufferError())
-    {
-        case MTLCommandBufferErrorNone:
-            return angle::Result::Continue;
-        case MTLCommandBufferErrorOutOfMemory:
-            ANGLE_CHECK_GL_ALLOC(this, false);
-            return angle::Result::Stop;
-        default:
-            // The command buffer failed, so the device is lost. The context is lost at once, as on
-            // a reset, and reports GL_CONTEXT_LOST rather than an internal error. The other
-            // contexts of the display see the loss through the command queue.
-            mContextLost = true;
-            mErrors->markContextLost(gl::GraphicsResetStatus::UnknownContextReset);
-            ANGLE_CHECK(this, false, "Metal command buffer execution failed.", GL_CONTEXT_LOST);
-            return angle::Result::Stop;
-    }
+    // A command buffer failed, so the device is lost. This marks the display and all its contexts
+    // lost at once, as on a reset, and the call reports GL_CONTEXT_LOST rather than an internal
+    // error.
+    ANGLE_CHECK(this, !getDisplay()->checkDeviceLost(), "Metal command buffer execution failed.",
+                GL_CONTEXT_LOST);
+    ANGLE_CHECK_GL_ALLOC(this, !cmdQueue().popOutOfMemoryError());
+    return angle::Result::Continue;
 }
 
 }  // namespace rx

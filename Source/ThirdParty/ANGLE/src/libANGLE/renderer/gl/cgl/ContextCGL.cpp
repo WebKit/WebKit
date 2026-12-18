@@ -23,20 +23,26 @@ ContextCGL::ContextCGL(DisplayCGL *display,
                        bool usesDiscreteGPU)
     : ContextGL(state, errorSet, renderer, RobustnessVideoMemoryPurgeStatus::NOT_REQUESTED),
       mUsesDiscreteGpu(usesDiscreteGPU),
-      mReleasedDiscreteGpu(false)
+      mReleasedDiscreteGpu(true)
 {
-    if (mUsesDiscreteGpu)
+    if (mUsesDiscreteGpu && !display->referenceDiscreteGPU().isError())
     {
-        (void)display->referenceDiscreteGPU();
+        mReleasedDiscreteGpu = false;
     }
 }
 
 egl::Error ContextCGL::releaseHighPowerGPU(gl::Context *context)
 {
-    if (mUsesDiscreteGpu && !mReleasedDiscreteGpu)
+    if (!mUsesDiscreteGpu)
+    {
+        return egl::NoError();
+    }
+
+    std::lock_guard<angle::SimpleMutex> lock(mDiscreteGPUMutex);
+    if (!mReleasedDiscreteGpu)
     {
         mReleasedDiscreteGpu = true;
-        return GetImplAs<DisplayCGL>(context->getDisplay())->unreferenceDiscreteGPU();
+        GetImplAs<DisplayCGL>(context->getDisplay())->unreferenceDiscreteGPU();
     }
 
     return egl::NoError();
@@ -44,10 +50,21 @@ egl::Error ContextCGL::releaseHighPowerGPU(gl::Context *context)
 
 egl::Error ContextCGL::reacquireHighPowerGPU(gl::Context *context)
 {
-    if (mUsesDiscreteGpu && mReleasedDiscreteGpu)
+    if (!mUsesDiscreteGpu)
     {
-        mReleasedDiscreteGpu = false;
-        return GetImplAs<DisplayCGL>(context->getDisplay())->referenceDiscreteGPU();
+        return egl::NoError();
+    }
+
+    std::lock_guard<angle::SimpleMutex> lock(mDiscreteGPUMutex);
+    if (mReleasedDiscreteGpu)
+    {
+        const egl::Error error =
+            GetImplAs<DisplayCGL>(context->getDisplay())->referenceDiscreteGPU();
+        if (!error.isError())
+        {
+            mReleasedDiscreteGpu = false;
+        }
+        return error;
     }
 
     return egl::NoError();
@@ -55,9 +72,14 @@ egl::Error ContextCGL::reacquireHighPowerGPU(gl::Context *context)
 
 void ContextCGL::onDestroy(const gl::Context *context)
 {
-    if (mUsesDiscreteGpu && !mReleasedDiscreteGpu)
+    if (mUsesDiscreteGpu)
     {
-        (void)GetImplAs<DisplayCGL>(context->getDisplay())->unreferenceDiscreteGPU();
+        std::lock_guard<angle::SimpleMutex> lock(mDiscreteGPUMutex);
+        if (!mReleasedDiscreteGpu)
+        {
+            mReleasedDiscreteGpu = true;
+            GetImplAs<DisplayCGL>(context->getDisplay())->unreferenceDiscreteGPU();
+        }
     }
     ContextGL::onDestroy(context);
 }

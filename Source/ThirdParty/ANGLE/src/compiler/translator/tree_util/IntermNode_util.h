@@ -11,6 +11,7 @@
 
 #include <optional>
 
+#include "common/span.h"
 #include "compiler/translator/IntermNode.h"
 #include "compiler/translator/Name.h"
 #include "compiler/translator/tree_util/FindFunction.h"
@@ -27,12 +28,8 @@ TIntermFunctionDefinition *CreateInternalFunctionDefinitionNode(const TFunction 
 
 TIntermTyped *CreateZeroNode(const TType &type);
 TIntermConstantUnion *CreateFloatNode(float value, TPrecision precision);
-TIntermConstantUnion *CreateVecNode(const float values[],
-                                    unsigned int vecSize,
-                                    TPrecision precision);
-TIntermConstantUnion *CreateUVecNode(const unsigned int values[],
-                                     unsigned int vecSize,
-                                     TPrecision precision);
+TIntermConstantUnion *CreateVecNode(angle::Span<const float> values, TPrecision precision);
+TIntermConstantUnion *CreateUVecNode(angle::Span<const unsigned int> values, TPrecision precision);
 TIntermConstantUnion *CreateIndexNode(int index);
 TIntermConstantUnion *CreateUIntNode(unsigned int value);
 TIntermConstantUnion *CreateBoolNode(bool value);

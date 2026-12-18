@@ -254,6 +254,7 @@ template_symboltable_cpp = """// GENERATED FILE - DO NOT EDIT.
 #include "compiler/translator/SymbolTable.h"
 
 #include "angle_gl.h"
+#include "common/span.h"
 #include "compiler/translator/tree_util/BuiltIn.h"
 #include "compiler/translator/ImmutableString.h"
 #include "compiler/translator/StaticType.h"
@@ -350,10 +351,10 @@ void TSymbolTable::initializeBuiltInVariables(sh::GLenum shaderType,
 
 namespace
 {{
-uint16_t GetNextRuleIndex(uint32_t nameHash)
+size_t GetNextRuleIndex(uint32_t nameHash)
 {{
     if (nameHash == {num_mangled_names} - 1)
-        return ArraySize(BuiltInArray::kRules);
+        return BuiltInArray::kRules.size();
     return BuiltInArray::kMangledOffsets[nameHash + 1];
 }}
 }}  // namespace
@@ -372,10 +373,10 @@ const TSymbol *TSymbolTable::findBuiltIn(const ImmutableString &name,
     if (name != actualName)
         return nullptr;
 
-    uint16_t startIndex = BuiltInArray::kMangledOffsets[nameHash];
-    uint16_t nextIndex = GetNextRuleIndex(nameHash);
+    size_t startIndex = BuiltInArray::kMangledOffsets[nameHash];
+    size_t nextIndex = GetNextRuleIndex(nameHash);
 
-    return FindMangledBuiltIn(mShaderSpec, shaderVersion, mShaderType, mResources, *this, BuiltInArray::kRules.data(), startIndex, nextIndex);
+    return FindMangledBuiltIn(mShaderSpec, shaderVersion, mShaderType, mResources, *this, angle::Span(BuiltInArray::kRules).first(nextIndex).subspan(startIndex));
 }}
 
 bool TSymbolTable::isUnmangledBuiltInName(const ImmutableString &name,

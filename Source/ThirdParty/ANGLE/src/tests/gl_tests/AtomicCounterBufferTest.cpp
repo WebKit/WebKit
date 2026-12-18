@@ -195,7 +195,7 @@ TEST_P(AtomicCounterBufferTest31, TessellationControlShaderMaxAtomicCounterTests
     ASSERT_GL_NO_ERROR();
 
     // Check the value of atomic counter buffer
-    auto atomicBufferResult = MapBufferRange<const GLuint>(
+    const Span<const GLuint> atomicBufferResult = MapBufferRange<const GLuint>(
         GL_ATOMIC_COUNTER_BUFFER, 0, sizeof(GLuint) * maxTessellationControlAtomicCounters,
         GL_MAP_READ_BIT);
 
@@ -341,7 +341,7 @@ TEST_P(AtomicCounterBufferTest31, TessellationEvaluationShaderMaxAtomicCounterTe
     ASSERT_GL_NO_ERROR();
 
     // Check the value of atomic counter buffer
-    auto atomicBufferResult = MapBufferRange<const GLuint>(
+    const Span<const GLuint> atomicBufferResult = MapBufferRange<const GLuint>(
         GL_ATOMIC_COUNTER_BUFFER, 0, sizeof(GLuint) * maxTessellationEvaluationAtomicCounters,
         GL_MAP_READ_BIT);
     unsigned int expected_value = tessellationControlPointsCount;
@@ -690,8 +690,8 @@ TEST_P(AtomicCounterBufferTest31, AtomicCounterIncrementAndDecrement)
     glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
 
     glBindBuffer(GL_ATOMIC_COUNTER_BUFFER, atomicCounterBuffer);
-    auto mappedBuffer = MapBufferRange<const GLuint>(GL_ATOMIC_COUNTER_BUFFER, 0,
-                                                     sizeof(GLuint) * 3, GL_MAP_READ_BIT);
+    const Span<const GLuint> mappedBuffer = MapBufferRange<const GLuint>(
+        GL_ATOMIC_COUNTER_BUFFER, 0, sizeof(GLuint) * 3, GL_MAP_READ_BIT);
     Span(bufferData).copy_from(mappedBuffer);
     glUnmapBuffer(GL_ATOMIC_COUNTER_BUFFER);
 
@@ -936,8 +936,8 @@ void main()
 
     std::array<unsigned int, kAtomicCounterCount> result = {};
     glBindBuffer(GL_ATOMIC_COUNTER_BUFFER, atomicCounterBuffer);
-    auto mappedBuffer = MapBufferRange<const GLuint>(GL_ATOMIC_COUNTER_BUFFER, 0,
-                                                     sizeof(bufferData), GL_MAP_READ_BIT);
+    const Span<const GLuint> mappedBuffer = MapBufferRange<const GLuint>(
+        GL_ATOMIC_COUNTER_BUFFER, 0, sizeof(bufferData), GL_MAP_READ_BIT);
     Span(result).copy_from(mappedBuffer);
     glUnmapBuffer(GL_ATOMIC_COUNTER_BUFFER);
 
@@ -1126,7 +1126,7 @@ void main()
 
     // Read back buffer data
     std::array<GLuint, kAtomicCounterCount> results = {};
-    auto mapped =
+    const Span<const GLuint> mapped =
         MapBufferRange<const GLuint>(GL_ATOMIC_COUNTER_BUFFER, 0, sizeof(results), GL_MAP_READ_BIT);
     ASSERT_FALSE(mapped.empty());
     Span(results).copy_from(mapped);

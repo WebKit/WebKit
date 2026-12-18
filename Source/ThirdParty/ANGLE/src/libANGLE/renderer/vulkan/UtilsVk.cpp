@@ -8,9 +8,12 @@
 //
 
 #include "libANGLE/renderer/vulkan/UtilsVk.h"
-#include "common/unsafe_buffers.h"
 
+#include <array>
+
+#include "common/span.h"
 #include "common/spirv/spirv_instruction_builder_autogen.h"
+#include "common/unsafe_buffers.h"
 
 #include "libANGLE/renderer/vulkan/ContextVk.h"
 #include "libANGLE/renderer/vulkan/FramebufferVk.h"
@@ -1811,8 +1814,7 @@ void UtilsVk::destroy(ContextVk *contextVk)
 
 angle::Result UtilsVk::ensureResourcesInitialized(ContextVk *contextVk,
                                                   Function function,
-                                                  VkDescriptorPoolSize *setSizes,
-                                                  size_t setSizesCount,
+                                                  angle::Span<const VkDescriptorPoolSize> setSizes,
                                                   size_t pushConstantsSize)
 {
     vk::DescriptorSetLayoutDesc descriptorSetDesc;
@@ -1821,11 +1823,10 @@ angle::Result UtilsVk::ensureResourcesInitialized(ContextVk *contextVk,
         isCompute ? VK_SHADER_STAGE_COMPUTE_BIT : VK_SHADER_STAGE_FRAGMENT_BIT;
 
     uint32_t currentBinding = 0;
-    for (size_t i = 0; i < setSizesCount; ++i)
+    for (const VkDescriptorPoolSize &setSize : setSizes)
     {
-        descriptorSetDesc.addBinding(currentBinding, ANGLE_UNSAFE_TODO(setSizes[i]).type,
-                                     ANGLE_UNSAFE_TODO(setSizes[i]).descriptorCount, descStages,
-                                     nullptr);
+        descriptorSetDesc.addBinding(currentBinding, setSize.type, setSize.descriptorCount,
+                                     descStages, nullptr);
         ++currentBinding;
     }
 
@@ -1879,13 +1880,13 @@ angle::Result UtilsVk::ensureConvertIndexResourcesInitialized(ContextVk *context
         return angle::Result::Continue;
     }
 
-    VkDescriptorPoolSize setSizes[2] = {
+    static constexpr std::array<VkDescriptorPoolSize, 2> kSetSizes = {{
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},
-    };
+    }};
 
-    return ensureResourcesInitialized(contextVk, Function::ConvertIndexBuffer, setSizes,
-                                      ArraySize(setSizes), sizeof(ConvertIndexShaderParams));
+    return ensureResourcesInitialized(contextVk, Function::ConvertIndexBuffer, kSetSizes,
+                                      sizeof(ConvertIndexShaderParams));
 }
 
 angle::Result UtilsVk::ensureConvertIndexIndirectResourcesInitialized(ContextVk *contextVk)
@@ -1895,15 +1896,14 @@ angle::Result UtilsVk::ensureConvertIndexIndirectResourcesInitialized(ContextVk 
         return angle::Result::Continue;
     }
 
-    VkDescriptorPoolSize setSizes[4] = {
+    static constexpr std::array<VkDescriptorPoolSize, 4> kSetSizes = {{
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // dst index buffer
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // source index buffer
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // src indirect buffer
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // dst indirect buffer
-    };
+    }};
 
-    return ensureResourcesInitialized(contextVk, Function::ConvertIndexIndirectBuffer, setSizes,
-                                      ArraySize(setSizes),
+    return ensureResourcesInitialized(contextVk, Function::ConvertIndexIndirectBuffer, kSetSizes,
                                       sizeof(ConvertIndexIndirectShaderParams));
 }
 
@@ -1914,16 +1914,15 @@ angle::Result UtilsVk::ensureConvertIndexIndirectLineLoopResourcesInitialized(Co
         return angle::Result::Continue;
     }
 
-    VkDescriptorPoolSize setSizes[4] = {
+    static constexpr std::array<VkDescriptorPoolSize, 4> kSetSizes = {{
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // cmd buffer
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // dst cmd buffer
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // source index buffer
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // dst index buffer
-    };
+    }};
 
     return ensureResourcesInitialized(contextVk, Function::ConvertIndexIndirectLineLoopBuffer,
-                                      setSizes, ArraySize(setSizes),
-                                      sizeof(ConvertIndexIndirectLineLoopShaderParams));
+                                      kSetSizes, sizeof(ConvertIndexIndirectLineLoopShaderParams));
 }
 
 angle::Result UtilsVk::ensureConvertIndirectLineLoopResourcesInitialized(ContextVk *contextVk)
@@ -1933,14 +1932,13 @@ angle::Result UtilsVk::ensureConvertIndirectLineLoopResourcesInitialized(Context
         return angle::Result::Continue;
     }
 
-    VkDescriptorPoolSize setSizes[3] = {
+    static constexpr std::array<VkDescriptorPoolSize, 3> kSetSizes = {{
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // cmd buffer
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // dst cmd buffer
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},  // dst index buffer
-    };
+    }};
 
-    return ensureResourcesInitialized(contextVk, Function::ConvertIndirectLineLoopBuffer, setSizes,
-                                      ArraySize(setSizes),
+    return ensureResourcesInitialized(contextVk, Function::ConvertIndirectLineLoopBuffer, kSetSizes,
                                       sizeof(ConvertIndirectLineLoopShaderParams));
 }
 
@@ -1951,13 +1949,13 @@ angle::Result UtilsVk::ensureConvertVertexResourcesInitialized(ContextVk *contex
         return angle::Result::Continue;
     }
 
-    VkDescriptorPoolSize setSizes[2] = {
+    static constexpr std::array<VkDescriptorPoolSize, 2> kSetSizes = {{
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},
-    };
+    }};
 
-    return ensureResourcesInitialized(contextVk, Function::ConvertVertexBuffer, setSizes,
-                                      ArraySize(setSizes), sizeof(ConvertVertexShaderParams));
+    return ensureResourcesInitialized(contextVk, Function::ConvertVertexBuffer, kSetSizes,
+                                      sizeof(ConvertVertexShaderParams));
 }
 
 angle::Result UtilsVk::ensureImageClearResourcesInitialized(ContextVk *contextVk)
@@ -1968,7 +1966,7 @@ angle::Result UtilsVk::ensureImageClearResourcesInitialized(ContextVk *contextVk
     }
 
     // The shader does not use any descriptor sets.
-    return ensureResourcesInitialized(contextVk, Function::ImageClear, nullptr, 0,
+    return ensureResourcesInitialized(contextVk, Function::ImageClear, {},
                                       sizeof(ImageClearShaderParams));
 }
 
@@ -1979,11 +1977,11 @@ angle::Result UtilsVk::ensureImageCopyResourcesInitialized(ContextVk *contextVk)
         return angle::Result::Continue;
     }
 
-    VkDescriptorPoolSize setSizes[1] = {
+    static constexpr std::array<VkDescriptorPoolSize, 1> kSetSizes = {{
         {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1},
-    };
+    }};
 
-    return ensureResourcesInitialized(contextVk, Function::ImageCopy, setSizes, ArraySize(setSizes),
+    return ensureResourcesInitialized(contextVk, Function::ImageCopy, kSetSizes,
                                       sizeof(ImageCopyShaderParams));
 }
 
@@ -2034,27 +2032,27 @@ angle::Result UtilsVk::ensureCopyImageToBufferResourcesInitialized(ContextVk *co
         return angle::Result::Continue;
     }
 
-    VkDescriptorPoolSize setSizes[2] = {
+    static constexpr std::array<VkDescriptorPoolSize, 2> kSetSizes = {{
         {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1},
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},
-    };
+    }};
 
-    return ensureResourcesInitialized(contextVk, Function::CopyImageToBuffer, setSizes,
-                                      ArraySize(setSizes), sizeof(CopyImageToBufferShaderParams));
+    return ensureResourcesInitialized(contextVk, Function::CopyImageToBuffer, kSetSizes,
+                                      sizeof(CopyImageToBufferShaderParams));
 }
 
 angle::Result UtilsVk::ensureBlitResolveResourcesInitialized(ContextVk *contextVk)
 {
     if (!mPipelineLayouts[Function::BlitResolve])
     {
-        VkDescriptorPoolSize setSizes[3] = {
+        static constexpr std::array<VkDescriptorPoolSize, 3> kSetSizes = {{
             {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1},
             {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1},
             {VK_DESCRIPTOR_TYPE_SAMPLER, 1},
-        };
+        }};
 
-        ANGLE_TRY(ensureResourcesInitialized(contextVk, Function::BlitResolve, setSizes,
-                                             ArraySize(setSizes), sizeof(BlitResolveShaderParams)));
+        ANGLE_TRY(ensureResourcesInitialized(contextVk, Function::BlitResolve, kSetSizes,
+                                             sizeof(BlitResolveShaderParams)));
     }
 
     return ensureSamplersInitialized(contextVk);
@@ -2064,14 +2062,14 @@ angle::Result UtilsVk::ensureBlitResolveStencilNoExportResourcesInitialized(Cont
 {
     if (!mPipelineLayouts[Function::BlitResolveStencilNoExport])
     {
-        VkDescriptorPoolSize setSizes[3] = {
+        static constexpr std::array<VkDescriptorPoolSize, 3> kSetSizes = {{
             {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},
             {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1},
             {VK_DESCRIPTOR_TYPE_SAMPLER, 1},
-        };
+        }};
 
         ANGLE_TRY(ensureResourcesInitialized(contextVk, Function::BlitResolveStencilNoExport,
-                                             setSizes, ArraySize(setSizes),
+                                             kSetSizes,
                                              sizeof(BlitResolveStencilNoExportShaderParams)));
     }
 
@@ -2086,12 +2084,12 @@ angle::Result UtilsVk::ensureExportStencilResourcesInitialized(ContextVk *contex
         return angle::Result::Continue;
     }
 
-    VkDescriptorPoolSize setSizes[1] = {
+    const std::array<VkDescriptorPoolSize, 1> setSizes = {{
         {descriptorType, 1},
-    };
+    }};
 
     return ensureResourcesInitialized(contextVk, Function::ExportStencil, setSizes,
-                                      ArraySize(setSizes), sizeof(ExportStencilShaderParams));
+                                      sizeof(ExportStencilShaderParams));
 }
 
 angle::Result UtilsVk::ensureGenerateMipmapResourcesInitialized(ContextVk *contextVk)
@@ -2101,13 +2099,13 @@ angle::Result UtilsVk::ensureGenerateMipmapResourcesInitialized(ContextVk *conte
         return angle::Result::Continue;
     }
 
-    VkDescriptorPoolSize setSizes[2] = {
+    const std::array<VkDescriptorPoolSize, 2> setSizes = {{
         {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, GetGenerateMipmapMaxLevels(contextVk)},
         {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1},
-    };
+    }};
 
     return ensureResourcesInitialized(contextVk, Function::GenerateMipmap, setSizes,
-                                      ArraySize(setSizes), sizeof(GenerateMipmapShaderParams));
+                                      sizeof(GenerateMipmapShaderParams));
 }
 
 angle::Result UtilsVk::ensureTransCodeEtcToBcResourcesInitialized(ContextVk *contextVk)
@@ -2116,13 +2114,13 @@ angle::Result UtilsVk::ensureTransCodeEtcToBcResourcesInitialized(ContextVk *con
     {
         return angle::Result::Continue;
     }
-    VkDescriptorPoolSize setSizes[2] = {
+    static constexpr std::array<VkDescriptorPoolSize, 2> kSetSizes = {{
         {VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1},
         {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1},
-    };
+    }};
 
-    return ensureResourcesInitialized(contextVk, Function::TransCodeEtcToBc, setSizes,
-                                      ArraySize(setSizes), sizeof(EtcToBcShaderParams));
+    return ensureResourcesInitialized(contextVk, Function::TransCodeEtcToBc, kSetSizes,
+                                      sizeof(EtcToBcShaderParams));
 }
 
 angle::Result UtilsVk::ensureUnresolveResourcesInitialized(ContextVk *contextVk,
@@ -2136,9 +2134,10 @@ angle::Result UtilsVk::ensureUnresolveResourcesInitialized(ContextVk *contextVk,
     }
 
     vk::FramebufferAttachmentArray<VkDescriptorPoolSize> setSizes;
-    std::fill(setSizes.begin(), setSizes.end(), VkDescriptorPoolSize{descriptorType, 1});
+    setSizes.fill(VkDescriptorPoolSize{descriptorType, 1});
 
-    return ensureResourcesInitialized(contextVk, function, setSizes.data(), attachmentCount, 0);
+    return ensureResourcesInitialized(contextVk, function,
+                                      angle::Span(setSizes).first(attachmentCount), 0);
 }
 
 angle::Result UtilsVk::ensureSamplersInitialized(ContextVk *contextVk)
@@ -2185,12 +2184,11 @@ angle::Result UtilsVk::ensureGenerateFragmentShadingRateResourcesInitialized(Con
         return angle::Result::Continue;
     }
 
-    VkDescriptorPoolSize setSizes[1] = {
+    static constexpr std::array<VkDescriptorPoolSize, 1> kSetSizes = {{
         {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1},
-    };
+    }};
 
-    return ensureResourcesInitialized(contextVk, Function::GenerateFragmentShadingRate, setSizes,
-                                      ArraySize(setSizes),
+    return ensureResourcesInitialized(contextVk, Function::GenerateFragmentShadingRate, kSetSizes,
                                       sizeof(GenerateFragmentShadingRateParameters));
 }
 
@@ -3367,6 +3365,15 @@ angle::Result UtilsVk::setupBlitResolveGraphicsProgram(ContextVk *contextVk,
     shaderParams.flipX      = params.flipX;
     shaderParams.flipY      = params.flipY;
     shaderParams.rotateXY   = 0;
+
+    // When sampling from a 2D array image, |srcLayer| is unnormalized.  But for 3D images it should
+    // be normalized.  Since linear filtering may be enabled, the specified slice must be at the
+    // center of the voxel.
+    if (isSrc3D)
+    {
+        shaderParams.srcLayer =
+            (shaderParams.srcLayer + 0.5f) / srcImage.getLevelExtents(params.srcMip).depth;
+    }
 
     // Potentially make adjustments for pre-rotation.  Depending on the angle some of the
     // shaderParams need to be adjusted.
@@ -5009,8 +5016,7 @@ angle::Result UtilsVk::generateMipmapWithDraw(ContextVk *contextVk,
     vk::LevelIndex maxLevelVK  = baseLevelVK + (levelCount - 1);
 
     const bool is3D = image->getType() == VK_IMAGE_TYPE_3D;
-    uint32_t layerOrDepthCount =
-        is3D ? image->getLevelExtents(baseLevelVK).depth : image->getLayerCount();
+    uint32_t layerOrDepthCount = image->getLevelLayerCountOrDepth(baseLevelVK);
 
     // Transition the entire image to color attachment layout. Passing |resources| to
     // getOutsideRenderPassCommandBuffer invokes ContextVk::onResourceAccess, which

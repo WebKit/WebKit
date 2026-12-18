@@ -139,7 +139,7 @@ fn initialize_with_zeros<'block>(
             if use_loop {
                 // Loop variable, int index = 0:
                 let (loop_index_var_id, loop_index_id) = ir_meta.declare_private_variable(
-                    Name::new_temp(""),
+                    Name::new_temp(b""),
                     TYPE_ID_INT,
                     Precision::High,
                     Some(CONSTANT_ID_INT_ZERO),

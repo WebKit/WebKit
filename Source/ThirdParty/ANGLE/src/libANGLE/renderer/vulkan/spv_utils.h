@@ -56,6 +56,7 @@ struct SpvTransformOptions
     bool removeStencilInput             = false;
     bool roundOutputAfterDithering      = false;
     uint16_t ditherControl              = 0;
+    bool dumpSpirv                      = false;
 };
 
 struct ShaderInterfaceVariableXfbInfo

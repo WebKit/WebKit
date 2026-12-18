@@ -32,6 +32,7 @@
 #include "glwEnums.hpp"
 
 #include "deUniquePtr.hpp"
+#include <cstring>
 
 using std::vector;
 
@@ -901,7 +902,7 @@ void TextureBuffer::init(uint32_t internalFormat, size_t bufferSize, size_t offs
 
     m_refBuffer.setStorage(bufferSize);
     if (data)
-        deMemcpy(m_refBuffer.getPtr(), data, (int)bufferSize);
+        std::memcpy(m_refBuffer.getPtr(), data, bufferSize);
 
     m_format = internalFormat;
     m_offset = offset;

@@ -508,4 +508,15 @@ TEST_F(EndsWithTest, Strings)
     runTest();
 }
 
+// Test IsPrintableAscii and IsOctalDigit across all 256 byte values.
+TEST(StringUtilsTest, AsciiAndOctalPredicates)
+{
+    for (int b = 0; b <= 0xFF; ++b)
+    {
+        char c = static_cast<char>(b);
+        EXPECT_EQ(b >= 0x20 && b <= 0x7E, IsPrintableAscii(c)) << "byte=" << b;
+        EXPECT_EQ(b >= '0' && b <= '7', IsOctalDigit(c)) << "byte=" << b;
+    }
+}
+
 }  // anonymous namespace

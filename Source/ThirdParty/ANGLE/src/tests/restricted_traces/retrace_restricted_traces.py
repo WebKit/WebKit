@@ -257,10 +257,31 @@ def upgrade_single_trace(args, trace_binary, trace, out_path, no_overwrite, c_so
                 f'There was a problem tracing "{trace}", could not find json file: {json_file}')
             return False
 
+        new_data = read_json(json_file)
+        modified = False
+
         # Copy over the list obtained by get_min_reqs if present
         if 'RequiredExtensions' in json_data:
-            new_data = read_json(json_file)
             new_data['RequiredExtensions'] = json_data['RequiredExtensions']
+            modified = True
+
+        # Preserve original Config*Bits (e.g. -1 for don't-care) so retracing doesn't lock
+        # them to the host EGLConfig values.
+        config_bit_keys = (
+            'ConfigAlphaBits',
+            'ConfigBlueBits',
+            'ConfigDepthBits',
+            'ConfigGreenBits',
+            'ConfigRedBits',
+            'ConfigStencilBits',
+        )
+        new_metadata = new_data.get('TraceMetadata', {})
+        for key in config_bit_keys:
+            if key in metadata and new_metadata.get(key) != metadata[key]:
+                new_metadata[key] = metadata[key]
+                modified = True
+
+        if modified:
             write_json(json_file, new_data)
 
     except subprocess.CalledProcessError as e:

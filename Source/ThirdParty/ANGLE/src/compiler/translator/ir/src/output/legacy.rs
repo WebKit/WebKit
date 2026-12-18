@@ -63,18 +63,20 @@ pub mod ffi {
     }
 
     struct ASTFieldInfo {
-        name: &'static str,
+        name: &'static [u8],
         base_type: *const TType,
         ast_type: ASTType,
     }
 
-    struct SymbolName {
-        name: &'static str,
+    struct SymbolName<'a> {
+        name: &'static [u8],
         symbol_type: ASTSymbolType,
         // In some cases, the IR may generate variables with the same name, such as in
         // duplicate_block().  The ID is appended to temporary names to ensure no duplication.
         // When ID is SYMBOL_NAME_NO_ID, the ID should not be appended.
         id: u32,
+        // If not empty, appended to the name after an underscore.
+        suffix: &'a [u8],
     }
 
     struct Expression {
@@ -1251,7 +1253,7 @@ impl<'options> Generator<'options> {
     }
 
     fn legacy_symbol_type(name: &Name) -> ffi::ASTSymbolType {
-        debug_assert!(!name.name.starts_with("gl_"));
+        debug_assert!(!name.name.starts_with(b"gl_"));
         match name.source {
             NameSource::ShaderInterface => {
                 if name.name.is_empty() {
@@ -1261,7 +1263,7 @@ impl<'options> Generator<'options> {
                 }
             }
             NameSource::Internal => {
-                if name.name == "main" {
+                if name.name == b"main" {
                     // `main` is considered a user-defined name in the AST, special as it's handled.
                     ffi::ASTSymbolType::UserDefined
                 } else {
@@ -1303,7 +1305,7 @@ impl<'options> Generator<'options> {
                 }
             }
             NameSource::Internal => {
-                if name.name.starts_with("gl_") {
+                if name.name.starts_with(b"gl_") {
                     ffi::ASTSymbolType::BuiltIn
                 } else {
                     ffi::ASTSymbolType::AngleInternal
@@ -1315,10 +1317,16 @@ impl<'options> Generator<'options> {
     fn id_to_append(name: &Name, id: u32) -> u32 {
         if name.source == NameSource::Temporary && !name.name.is_empty() {
             id
-        } else if let Some(suffix) = name.suffix {
-            suffix
         } else {
             SYMBOL_NAME_NO_ID
+        }
+    }
+
+    fn suffix_to_append(name: &Name) -> &IrStr {
+        if name.source == NameSource::Temporary && !name.name.is_empty() {
+            b""
+        } else {
+            name.suffix.as_deref().unwrap_or(b"")
         }
     }
 
@@ -2040,7 +2048,7 @@ impl ast::Target for Generator<'_> {
                     .iter()
                     .map(|field| ffi::ASTFieldInfo {
                         name: if let Some(built_in) = field.built_in {
-                            Self::field_built_in_str(built_in)
+                            Self::field_built_in_str(built_in).as_bytes()
                         } else {
                             field.name.name
                         },
@@ -2075,6 +2083,7 @@ impl ast::Target for Generator<'_> {
                             name: name.name,
                             symbol_type,
                             id: Self::struct_id_to_append(name, *specialization, id.id),
+                            suffix: b"",
                         },
                         &fields,
                         is_interface_block,
@@ -2190,7 +2199,8 @@ impl ast::Target for Generator<'_> {
 
         let (var_name, symbol_type, field_symbol_type) = if let Some(built_in) = variable.built_in {
             let var_name =
-                Self::built_in_str(built_in, ir_meta.get_shader_type(), self.options.is_es1);
+                Self::built_in_str(built_in, ir_meta.get_shader_type(), self.options.is_es1)
+                    .as_bytes();
             (
                 var_name,
                 if var_name.is_empty() {
@@ -2224,6 +2234,7 @@ impl ast::Target for Generator<'_> {
                     name: var_name,
                     symbol_type,
                     id: Self::id_to_append(&variable.name, id.id),
+                    suffix: Self::suffix_to_append(&variable.name),
                 },
                 var_type,
                 &ast_type,
@@ -2260,7 +2271,7 @@ impl ast::Target for Generator<'_> {
         {
             for (index, field) in fields.iter().enumerate() {
                 let field_name = if let Some(built_in) = field.built_in {
-                    Self::field_built_in_str(built_in)
+                    Self::field_built_in_str(built_in).as_bytes()
                 } else {
                     field.name.name
                 };
@@ -2288,6 +2299,7 @@ impl ast::Target for Generator<'_> {
                             name: field_name,
                             symbol_type: field_symbol_type,
                             id: SYMBOL_NAME_NO_ID,
+                            suffix: b"",
                         },
                         field_type,
                         &field_ast_type,
@@ -2332,6 +2344,7 @@ impl ast::Target for Generator<'_> {
                     name: function.name.name,
                     symbol_type,
                     id: Self::id_to_append(&function.name, id.id),
+                    suffix: Self::suffix_to_append(&function.name),
                 },
                 return_type,
                 &return_ast_type,
@@ -2952,7 +2965,11 @@ impl ast::Target for Generator<'_> {
                 BuiltInOpCode::Saturate => {
                     (Some(ffi::built_in_saturate(self.legacy_compiler, &args)), None)
                 }
-                BuiltInOpCode::ConvertFromUniformLayout => {
+                BuiltInOpCode::ConvertFromUniformLayout
+                | BuiltInOpCode::ModfFract
+                | BuiltInOpCode::ModfWhole
+                | BuiltInOpCode::FrexpFract
+                | BuiltInOpCode::FrexpExp => {
                     panic!("Internal error: Unexpected WGSL opcode for legacy AST generator")
                 }
             }

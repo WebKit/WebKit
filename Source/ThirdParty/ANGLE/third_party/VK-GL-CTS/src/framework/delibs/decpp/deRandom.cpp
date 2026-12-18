@@ -22,9 +22,9 @@
  *//*--------------------------------------------------------------------*/
 
 #include "deRandom.hpp"
-#include "deMemory.h"
 
 #include <cstdint>
+#include <cstring>
 
 inline bool operator==(const deRandom &a, const deRandom &b)
 {
@@ -190,7 +190,7 @@ void fillWithRandomData(de::Random &rnd, void *data, size_t size)
     while (remaining >= sizeof(uint32_t))
     {
         const auto value = rnd.getUint32();
-        deMemcpy(bytes, &value, sizeof(value));
+        std::memcpy(bytes, &value, sizeof(value));
         remaining -= sizeof(value);
         bytes += sizeof(value);
     }
@@ -198,7 +198,7 @@ void fillWithRandomData(de::Random &rnd, void *data, size_t size)
     while (remaining >= sizeof(uint16_t))
     {
         const auto value = rnd.getUint16();
-        deMemcpy(bytes, &value, sizeof(value));
+        std::memcpy(bytes, &value, sizeof(value));
         remaining -= sizeof(value);
         bytes += sizeof(value);
     }
@@ -206,7 +206,7 @@ void fillWithRandomData(de::Random &rnd, void *data, size_t size)
     while (remaining >= sizeof(uint8_t))
     {
         const auto value = rnd.getUint8();
-        deMemcpy(bytes, &value, sizeof(value));
+        std::memcpy(bytes, &value, sizeof(value));
         remaining -= sizeof(value);
         bytes += sizeof(value);
     }

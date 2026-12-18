@@ -73,7 +73,6 @@ set(angle_unittests_sources
     "src/libANGLE/renderer/BlitGeometry_unittest.cpp"
     "src/tests/angle_unittest_main.cpp"
     "src/tests/compiler_tests/API_test.cpp"
-    "src/tests/compiler_tests/FloatLex_test.cpp"
     "src/tests/compiler_tests/ImmutableString_test.cpp"
     "src/tests/compiler_tests/ImmutableString_test_autogen.cpp"
     "src/tests/compiler_tests/IntermNode_test.cpp"

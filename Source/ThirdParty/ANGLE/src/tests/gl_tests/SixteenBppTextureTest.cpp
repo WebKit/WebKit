@@ -757,16 +757,22 @@ void SixteenBppTextureDitheringTestES3::bandingTestMultiAttachment()
     glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA4, w, h);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, tex4444, 0);
 
-    GLenum drawBuffers[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2,
-                            GL_COLOR_ATTACHMENT3};
-    glDrawBuffers(4, drawBuffers);
-
-    ANGLE_GL_PROGRAM(program, makeVS(Gradient::RedGreen).c_str(), getFSMultiAttachment());
-    glUseProgram(program);
+    // Test state transition when a new draw buffer is enabled.  Draw first with only one draw
+    // buffer, then enable the rest and do the real test.
+    std::array<GLenum, 4> drawBuffers = {GL_NONE, GL_NONE, GL_COLOR_ATTACHMENT2, GL_NONE};
+    glDrawBuffers(4, drawBuffers.data());
 
     glViewport(0, 0, w, h);
-
+    ANGLE_GL_PROGRAM(program, makeVS(Gradient::RedGreen).c_str(), getFSMultiAttachment());
+    glUseProgram(program);
     glUniform2i(glGetUniformLocation(program, "windowSize"), w, h);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    ASSERT_GL_NO_ERROR();
+
+    // Without any other state change, enable the rest of the attachments and draw.
+    drawBuffers[1] = GL_COLOR_ATTACHMENT1;
+    drawBuffers[3] = GL_COLOR_ATTACHMENT3;
+    glDrawBuffers(4, drawBuffers.data());
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     ASSERT_GL_NO_ERROR();
 

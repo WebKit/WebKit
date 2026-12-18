@@ -663,7 +663,7 @@ template <typename T>
 void MemoryBarrierTestBase::verifyBufferContents(const std::array<T, 4> &expected)
 {
     glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
-    auto bufferContents =
+    const Span<const T> bufferContents =
         MapBufferRange<const T>(GL_SHADER_STORAGE_BUFFER, 0, sizeof(expected), GL_MAP_READ_BIT);
     EXPECT_GL_NO_ERROR();
 

@@ -25,6 +25,7 @@
 #include "deMemory.h"
 #include "deMutex.h"
 #include "deInt32.h"
+#include <string.h>
 
 #if (DE_OS == DE_OS_WIN32)
 #define DE_USE_WINSOCK
@@ -295,7 +296,7 @@ static int deSocketProtocolToBsdProtocol(deSocketProtocol protocol)
 static bool deSocketAddressToBsdAddress(const deSocketAddress *address, size_t bsdAddrBufSize, struct sockaddr *bsdAddr,
                                         NativeSocklen *bsdAddrLen)
 {
-    deMemset(bsdAddr, 0, bsdAddrBufSize);
+    memset(bsdAddr, 0, bsdAddrBufSize);
 
     /* Resolve host. */
     if (address->host != NULL)
@@ -303,7 +304,7 @@ static bool deSocketAddressToBsdAddress(const deSocketAddress *address, size_t b
         struct addrinfo *result = NULL;
         struct addrinfo hints;
 
-        deMemset(&hints, 0, sizeof(hints));
+        memset(&hints, 0, sizeof(hints));
         hints.ai_family   = deSocketFamilyToBsdFamily(address->family);
         hints.ai_socktype = deSocketTypeToBsdType(address->type);
         hints.ai_protocol = deSocketProtocolToBsdProtocol(address->protocol);
@@ -326,7 +327,7 @@ static bool deSocketAddressToBsdAddress(const deSocketAddress *address, size_t b
 
         *bsdAddrLen = (NativeSocklen)result->ai_addrlen;
 
-        deMemcpy(bsdAddr, result->ai_addr, (size_t)result->ai_addrlen);
+        memcpy(bsdAddr, result->ai_addr, (size_t)result->ai_addrlen);
         freeaddrinfo(result);
 
         /* Add port. */
@@ -562,7 +563,7 @@ bool deSocket_getBoundAddress(const deSocket *sock, deSocketAddress *address)
     struct sockaddr *bsdAddr = (struct sockaddr *)&bsdAddrBuf[0];
     NativeSocklen bsdAddrLen = (NativeSocklen)sizeof(bsdAddrBuf);
 
-    deMemset(bsdAddr, 0, (size_t)bsdAddrLen);
+    memset(bsdAddr, 0, (size_t)bsdAddrLen);
 
     if (!deSocketHandleIsValid(sock->handle))
         return false;
@@ -585,7 +586,7 @@ deSocket *deSocket_accept(deSocket *sock, deSocketAddress *clientAddress)
     struct sockaddr *bsdAddr = (struct sockaddr *)&bsdAddrBuf[0];
     NativeSocklen bsdAddrLen = (NativeSocklen)sizeof(bsdAddrBuf);
 
-    deMemset(bsdAddr, 0, (size_t)bsdAddrLen);
+    memset(bsdAddr, 0, (size_t)bsdAddrLen);
 
     newFd = accept(sock->handle, bsdAddr, &bsdAddrLen);
     if (!deSocketHandleIsValid(newFd))

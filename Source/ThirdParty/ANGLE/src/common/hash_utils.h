@@ -14,12 +14,15 @@
 
 namespace angle
 {
+
+constexpr size_t kHashKeyAlignmentSize = 4;
+
 // Computes a hash of "key". Any data passed to this function must be multiples of
 // 4 bytes, since the PMurHash32 method can only operate increments of 4-byte words.
 inline size_t ComputeGenericHash(angle::Span<const uint8_t> key)
 {
     // We can't support "odd" alignments.  ComputeGenericHash requires aligned types
-    ASSERT(key.size() % 4 == 0);
+    ASSERT(key.size() % kHashKeyAlignmentSize == 0);
 #if defined(ANGLE_IS_64_BIT_CPU)
     return XXH3_64bits(key.data(), key.size());
 #else

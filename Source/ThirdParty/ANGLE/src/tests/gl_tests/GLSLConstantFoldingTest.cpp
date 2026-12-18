@@ -83,6 +83,16 @@ void main()
         EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
     }
 
+    // Compare the float literal's exact bit pattern against an independent integer
+    // expectation, avoiding floating-point comparisons and parsing another float
+    // literal for the expected value.
+    void testFloatLiteral(const std::string &literal, uint32_t expectedBits)
+    {
+        const std::string defineC      = "const uint c = floatBitsToUint(" + literal + ")";
+        const std::string compareWithV = "v == " + std::to_string(expectedBits) + "u";
+        test("uint", defineC.c_str(), compareWithV.c_str());
+    }
+
     // Check that the expected constant (the result of folding) is present in the translated source
     // for the vertex shader (where constant folding is expected to have happened).
     //
@@ -292,6 +302,174 @@ TEST_P(GLSLConstantFoldingTest, ParseUnaryMinusOneUintLiteral)
 {
     test("uint", "const uint c = -1u", "v == 0xFFFFFFFFu");
     verifyIsInTranslation("4294967295");
+}
+
+// Test parsing 1.0 as a float literal through shader compilation and drawing.
+TEST_P(GLSLConstantFoldingTest, ParseFloatOne)
+{
+    testFloatLiteral("1.0", 0x3f800000u);  // 1.0
+}
+
+// Test parsing a float literal with multiple digits before the decimal point.
+TEST_P(GLSLConstantFoldingTest, ParseFloatTen)
+{
+    testFloatLiteral("10.0", 0x41200000u);  // 10.0
+}
+
+// Test parsing a float literal in scientific notation with a positive exponent.
+TEST_P(GLSLConstantFoldingTest, ParseFloatTenScientific)
+{
+    testFloatLiteral("1.0e1", 0x41200000u);  // 10.0
+}
+
+// Test that a large positive exponent offsets a very small mantissa to produce a finite value.
+TEST_P(GLSLConstantFoldingTest, ParseFloatScientificWithSmallMantissa)
+{
+    testFloatLiteral("0." + std::string(100, '0') + "125e102", 0x41480000u);  // 12.5
+}
+
+// Test that a large negative exponent offsets a very large mantissa to produce a finite value.
+TEST_P(GLSLConstantFoldingTest, ParseFloatScientificWithLargeMantissa)
+{
+    testFloatLiteral("9" + std::string(100, '0') + ".0e-100", 0x41100000u);  // 9.0
+}
+
+// Test parsing a float literal with no digits before the decimal point.
+TEST_P(GLSLConstantFoldingTest, ParseFloatStartWithDecimalDot)
+{
+    testFloatLiteral(".125", 0x3e000000u);  // 0.125
+}
+
+// Test parsing a float literal with no digits after the decimal point.
+TEST_P(GLSLConstantFoldingTest, ParseFloatEndWithDecimalDot)
+{
+    testFloatLiteral("123.", 0x42f60000u);  // 123.0
+}
+
+// Test parsing a float literal with an exponent but no decimal point.
+TEST_P(GLSLConstantFoldingTest, ParseFloatNoDecimalDot)
+{
+    testFloatLiteral("125e-2", 0x3fa00000u);  // 1.25
+}
+
+// Test parsing a float literal with a leading decimal point and a negative exponent.
+TEST_P(GLSLConstantFoldingTest, ParseFloatEndStartWithDecimalDotScientific)
+{
+    testFloatLiteral(".625e-1", 0x3d800000u);  // 0.0625
+}
+
+// Test parsing a float literal whose decimal point is immediately followed by an exponent.
+TEST_P(GLSLConstantFoldingTest, ParseFloatEndWithDecimalDotScientific)
+{
+    testFloatLiteral("102400.e-2", 0x44800000u);  // 1024.0
+}
+
+// Test parsing a float literal with an uppercase exponent marker.
+TEST_P(GLSLConstantFoldingTest, ParseFloatUppercaseE)
+{
+    testFloatLiteral("125E-2", 0x3fa00000u);  // 1.25
+}
+
+// Test parsing a float literal with an explicit plus sign in its exponent.
+TEST_P(GLSLConstantFoldingTest, ParseFloatPlusInExponent)
+{
+    testFloatLiteral("1E+2", 0x42c80000u);  // 100.0
+}
+
+// Test that a float literal just above the maximum finite float parses as positive infinity.
+TEST_P(GLSLConstantFoldingTest, ParseFloatSlightlyAboveMaxFloat)
+{
+    testFloatLiteral("3.4029e38", 0x7f800000u);  // +infinity
+}
+
+// Test rounding a float literal just below the maximum finite float.
+TEST_P(GLSLConstantFoldingTest, ParseFloatSlightlyBelowMaxFloat)
+{
+    testFloatLiteral("3.4028e38", 0x7f7fff8bu);  // 3.4028e38 rounded to float32
+}
+
+// Test overflow to positive infinity with a larger mantissa and a smaller positive exponent.
+TEST_P(GLSLConstantFoldingTest, ParseFloatSlightlyAboveMaxFloatLargerMantissa)
+{
+    testFloatLiteral("34.029e37", 0x7f800000u);  // +infinity
+}
+
+// Test rounding just below the maximum finite float with a larger mantissa and a smaller exponent.
+TEST_P(GLSLConstantFoldingTest, ParseFloatSlightlyBelowMaxFloatLargerMantissa)
+{
+    testFloatLiteral("34.028e37", 0x7f7fff8bu);  // 3.4028e38 rounded to float32
+}
+
+// Test overflow to positive infinity with a smaller mantissa and a larger positive exponent.
+TEST_P(GLSLConstantFoldingTest, ParseFloatSlightlyAboveMaxFloatSmallerMantissa)
+{
+    testFloatLiteral("0.34029e39", 0x7f800000u);  // +infinity
+}
+
+// Test rounding just below the maximum finite float with a smaller mantissa and a larger exponent.
+TEST_P(GLSLConstantFoldingTest, ParseFloatSlightlyBelowMaxFloatSmallerMantissa)
+{
+    testFloatLiteral("0.34028e39", 0x7f7fff8bu);  // 3.4028e38 rounded to float32
+}
+
+// Test that a float literal far below the smallest positive subnormal float rounds to zero.
+TEST_P(GLSLConstantFoldingTest, ParseFloatSlightlyBelowMinSubnormalFloat)
+{
+    testFloatLiteral("1.0e-48", 0x00000000u);  // 0.0
+}
+
+// Test that a float literal just below the smallest positive normal float rounds up to it.
+TEST_P(GLSLConstantFoldingTest, ParseFloatRoundsToMinNormalFloat)
+{
+    testFloatLiteral("1.1754943E-38", 0x00800000u);  // the smallest normal float after rounding
+}
+
+// Test rounding a float literal with more significant decimal digits than float32 can retain.
+TEST_P(GLSLConstantFoldingTest, ParseFloatManySignificantDigits)
+{
+    testFloatLiteral("1.23456789", 0x3f9e0652u);  // 1.23456789f
+}
+
+// Test rounding a mantissa just above the maximum 32-bit unsigned integer without integer overflow.
+TEST_P(GLSLConstantFoldingTest, ParseFloatMantissaBitAboveMaxUint)
+{
+    testFloatLiteral("4294967299.", 0x4f800000u);  // 4294967296.0 after rounding
+}
+
+// Test that an exponent above the maximum 32-bit signed integer produces positive infinity.
+TEST_P(GLSLConstantFoldingTest, ParseFloatExponentBitAboveMaxInt)
+{
+    testFloatLiteral("1.0e2147483649", 0x7f800000u);  // +infinity
+}
+
+// Test overflow to infinity when a large mantissa increases the effective exponent past INT_MAX.
+TEST_P(GLSLConstantFoldingTest, ParseFloatExponentBitBelowMaxIntAndLargeMantissa)
+{
+    testFloatLiteral("1" + std::string(32, '0') + ".0e2147483640", 0x7f800000u);  // +infinity
+}
+
+// Test underflow to zero when a small mantissa decreases the effective exponent past INT_MIN.
+TEST_P(GLSLConstantFoldingTest, ParseFloatExponentBitAboveMinIntAndSmallMantissa)
+{
+    testFloatLiteral("0." + std::string(32, '0') + "1e-2147483640", 0x00000000u);  // 0.0
+}
+
+// Test that parsing preserves the smallest positive subnormal float.
+TEST_P(GLSLConstantFoldingTest, ParseFloatSmallestPossibleDenormFloat)
+{
+    // Only the Vulkan backend currently enables preserveDenorms.
+    ANGLE_SKIP_TEST_IF(!IsVulkan());
+
+    testFloatLiteral("1.40129846e-45", 0x00000001u);  // the smallest subnormal float
+}
+
+// Test that parsing preserves the largest positive subnormal float.
+TEST_P(GLSLConstantFoldingTest, ParseFloatLargestPossibleDenormFloat)
+{
+    // Only the Vulkan backend currently enables preserveDenorms.
+    ANGLE_SKIP_TEST_IF(!IsVulkan());
+
+    testFloatLiteral("1.1754942107e-38", 0x007fffffu);  // the largest subnormal float
 }
 
 // Constant fold matrix constructor from matrix with identical size
@@ -883,7 +1061,11 @@ TEST_P(GLSLConstantFoldingTest_ES31, UnsignedBitfieldExtract)
 TEST_P(GLSLConstantFoldingTest_ES31, UnsignedBitfieldExtract32Bits)
 {
     test("uint", "const uint c = bitfieldExtract(0xFF0000FFu, 0, 32)", "v == 0xFF0000FFu");
-    verifyIsNotInTranslation("32");
+    if (!IsOpenGLES())
+    {
+        // Do not check with GLES, because `#version 320 es` would match this.
+        verifyIsNotInTranslation("32");
+    }
     verifyIsNotInTranslation("bitfieldExtract");
 }
 
@@ -911,7 +1093,11 @@ TEST_P(GLSLConstantFoldingTest_ES31, BitfieldInsert32Bits)
 {
     test("uint", "const uint c = bitfieldInsert(0xFF0000FFu, 0x11u, 0, 32)", "v == 0x11u");
     verifyIsInTranslation("17");
-    verifyIsNotInTranslation("32");
+    if (!IsOpenGLES())
+    {
+        // Do not check with GLES, because `#version 320 es` would match this.
+        verifyIsNotInTranslation("32");
+    }
     verifyIsNotInTranslation("bitfieldInsert");
 }
 

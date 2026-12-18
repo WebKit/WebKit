@@ -36,9 +36,9 @@
 #include "deSTLUtil.hpp"
 #include "deStringUtil.hpp"
 #include "deUniquePtr.hpp"
-#include "deMemory.h"
 
 #include <map>
+#include <cstring>
 
 namespace deqp
 {
@@ -709,14 +709,14 @@ void FragmentOutExecutor::execute(int numValues, const void *const *inputs, void
                 GLU_EXPECT_NO_ERROR(gl.getError(), "Reading pixels");
 
                 if (outSize == 4 && outNumLocs == 1)
-                    deMemcpy(dstPtrBase, tmpBuf.getAccess().getDataPtr(), numValues * outVecSize * sizeof(uint32_t));
+                    std::memcpy(dstPtrBase, tmpBuf.getAccess().getDataPtr(), numValues * outVecSize * sizeof(uint32_t));
                 else
                 {
                     for (int valNdx = 0; valNdx < numValues; valNdx++)
                     {
                         const uint32_t *srcPtr = (const uint32_t *)tmpBuf.getAccess().getDataPtr() + valNdx * 4;
                         uint32_t *dstPtr       = &dstPtrBase[outSize * valNdx + outVecSize * locNdx];
-                        deMemcpy(dstPtr, srcPtr, outVecSize * sizeof(uint32_t));
+                        std::memcpy(dstPtr, srcPtr, outVecSize * sizeof(uint32_t));
                     }
                 }
             }
@@ -1083,7 +1083,7 @@ void BufferIoExecutor::copyToBuffer(const glu::VarType &varType, const VarLayout
                 const uint8_t *srcPtr = (const uint8_t *)srcBasePtr + srcOffset;
                 uint8_t *dstPtr       = (uint8_t *)dstBasePtr + dstOffset;
 
-                deMemcpy(dstPtr, srcPtr, sizeof(uint32_t) * numComps);
+                std::memcpy(dstPtr, srcPtr, sizeof(uint32_t) * numComps);
             }
         }
     }
@@ -1112,7 +1112,7 @@ void BufferIoExecutor::copyFromBuffer(const glu::VarType &varType, const VarLayo
                 const uint8_t *srcPtr = (const uint8_t *)srcBasePtr + srcOffset;
                 uint8_t *dstPtr       = (uint8_t *)dstBasePtr + dstOffset;
 
-                deMemcpy(dstPtr, srcPtr, sizeof(uint32_t) * numComps);
+                std::memcpy(dstPtr, srcPtr, sizeof(uint32_t) * numComps);
             }
         }
     }

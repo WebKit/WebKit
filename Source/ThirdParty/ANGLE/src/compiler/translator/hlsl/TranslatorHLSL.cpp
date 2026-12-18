@@ -282,7 +282,8 @@ bool TranslatorHLSL::translate(TIntermBlock *root,
                 return false;
             }
 
-            if (!RewriteStructSamplers(this, root, &getSymbolTable()))
+            if (!RewriteStructSamplers(this, root, &getSymbolTable(),
+                                       ExtractedSamplerNaming::Index))
             {
                 return false;
             }

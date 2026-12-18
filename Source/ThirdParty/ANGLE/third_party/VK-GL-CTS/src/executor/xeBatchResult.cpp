@@ -22,7 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "xeBatchResult.hpp"
-#include "deMemory.h"
+#include <cstring>
 
 using std::map;
 using std::string;
@@ -42,7 +42,7 @@ void InfoLog::append(const uint8_t *bytes, size_t numBytes)
     DE_ASSERT(numBytes > 0);
     const size_t oldSize = m_data.size();
     m_data.resize(oldSize + numBytes);
-    deMemcpy(&m_data[oldSize], bytes, numBytes);
+    std::memcpy(&m_data[oldSize], bytes, numBytes);
 }
 
 // TestCaseResultData

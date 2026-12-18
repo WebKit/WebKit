@@ -122,6 +122,11 @@ constexpr size_t kDefaultUniformsMaxSize = 16 * 1024;
 constexpr uint32_t kMaxViewports         = 1;
 constexpr uint32_t kMaxShaderImages      = gl::IMPLEMENTATION_MAX_PIXEL_LOCAL_STORAGE_PLANES;
 
+// Apple GPUs silently truncate indexBufferOffset to 32 bits in drawIndexedPrimitives. Cap Metal
+// buffer allocations to 2 GiB (2^31 bytes) so every valid non-empty buffer offset fits in 31 bits
+// (<= INT32_MAX <= UINT32_MAX).
+constexpr uint64_t kMaxBufferLength = uint64_t{1} << 31;
+
 // Restrict in-flight resource usage to 400 MB.
 // A render pass can use more than 400MB, but the command buffer
 // will be flushed next time

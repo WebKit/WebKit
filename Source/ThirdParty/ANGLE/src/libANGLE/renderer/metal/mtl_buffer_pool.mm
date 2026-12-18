@@ -10,6 +10,7 @@
 #include "libANGLE/renderer/metal/mtl_buffer_pool.h"
 
 #include <atomic>
+#include "common/mathutil.h"
 #include "libANGLE/renderer/metal/ContextMtl.h"
 #include "libANGLE/renderer/metal/DisplayMtl.h"
 #include "libANGLE/trace.h"
@@ -235,7 +236,10 @@ angle::Result BufferPool::allocate(ContextMtl *contextMtl,
                                    size_t sizeInBytes,
                                    BufferSlice *outBuffer)
 {
-    size_t sizeToAllocate = roundUp(sizeInBytes, mAlignment);
+    const angle::CheckedNumeric<size_t> checkedSizeToAllocate =
+        CheckedRoundUp(sizeInBytes, mAlignment);
+    ANGLE_CHECK_GL_MATH(contextMtl, checkedSizeToAllocate.IsValid());
+    const size_t sizeToAllocate = checkedSizeToAllocate.ValueOrDie();
 
     angle::base::CheckedNumeric<size_t> checkedNextWriteOffset = mNextAllocationOffset;
     checkedNextWriteOffset += sizeToAllocate;

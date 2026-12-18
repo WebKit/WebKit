@@ -4820,6 +4820,10 @@ TEST_P(PixelLocalStorageTest, RedefineBoundAttachmentsConflict)
         GLTexture texFB;
         glBindTexture(GL_TEXTURE_2D, texFB);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA8, W / 2, H / 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         ASSERT_GL_NO_ERROR();
 
         GLTexture texNonFB;
@@ -4862,6 +4866,79 @@ TEST_P(PixelLocalStorageTest, RedefineBoundAttachmentsConflict)
         glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, W, H);
         EXPECT_GL_ERROR(GL_INVALID_OPERATION);
 
+        // 3. glCopyTextureCHROMIUM
+        const bool hasCopyTexture = EnsureGLExtensionEnabled("GL_CHROMIUM_copy_texture");
+        GLTexture copySrc;
+        glBindTexture(GL_TEXTURE_2D, copySrc);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, W, H, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        ASSERT_GL_NO_ERROR();
+
+        if (hasCopyTexture)
+        {
+            glCopyTextureCHROMIUM(copySrc, 0, GL_TEXTURE_2D, texFB, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                                  GL_FALSE, GL_FALSE, GL_FALSE);
+            EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+        }
+
+        // 4. glCompressedCopyTextureCHROMIUM
+        const bool hasCompressedCopyTexture =
+            EnsureGLExtensionEnabled("GL_CHROMIUM_copy_compressed_texture");
+        GLTexture compressedCopySrc;
+        glBindTexture(GL_TEXTURE_2D, compressedCopySrc);
+        glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA8_ETC2_EAC, W, H, 0, W * H,
+                               NULL);
+        ASSERT_GL_NO_ERROR();
+
+        if (hasCompressedCopyTexture)
+        {
+            glCompressedCopyTextureCHROMIUM(compressedCopySrc, texFB);
+            EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+        }
+
+        glBindTexture(GL_TEXTURE_2D, texFB);
+
+        // 5. eglBindTexImage
+        EGLWindow *window  = getEGLWindow();
+        EGLDisplay display = window->getDisplay();
+        EGLint surfaceType = 0;
+        eglGetConfigAttrib(display, window->getConfig(), EGL_SURFACE_TYPE, &surfaceType);
+        EGLint bindToTextureRGBA = 0;
+        eglGetConfigAttrib(display, window->getConfig(), EGL_BIND_TO_TEXTURE_RGBA,
+                           &bindToTextureRGBA);
+        const bool hasPbuffer =
+            (surfaceType & EGL_PBUFFER_BIT) != 0 && bindToTextureRGBA == EGL_TRUE;
+        if (hasPbuffer)
+        {
+            constexpr std::array<EGLint, 9> kAttribs = {EGL_WIDTH,
+                                                        W,
+                                                        EGL_HEIGHT,
+                                                        H,
+                                                        EGL_TEXTURE_FORMAT,
+                                                        EGL_TEXTURE_RGBA,
+                                                        EGL_TEXTURE_TARGET,
+                                                        EGL_TEXTURE_2D,
+                                                        EGL_NONE};
+            EGLSurface pbuffer =
+                eglCreatePbufferSurface(display, window->getConfig(), kAttribs.data());
+            ASSERT_NE(pbuffer, EGL_NO_SURFACE);
+            ASSERT_EGL_SUCCESS();
+
+            eglBindTexImage(display, pbuffer, EGL_BACK_BUFFER);
+            // The error must be reported via EGL, not GL
+            EXPECT_GL_NO_ERROR();
+            EXPECT_EGL_ERROR(EGL_BAD_PARAMETER);
+
+            eglDestroySurface(display, pbuffer);
+        }
+
+        // 6. Change levels of texture
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1);
+        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
+        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
         // Attempt to redefine texNonFB (NOT bound to FB) - should succeed
         glBindTexture(GL_TEXTURE_2D, texNonFB);
 
@@ -4873,6 +4950,21 @@ TEST_P(PixelLocalStorageTest, RedefineBoundAttachmentsConflict)
         glBindTexture(GL_TEXTURE_2D, texNonFBStorage);
         glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, W, H);
         EXPECT_GL_NO_ERROR();
+
+        // 3. glCopyTextureCHROMIUM
+        if (hasCopyTexture)
+        {
+            glCopyTextureCHROMIUM(copySrc, 0, GL_TEXTURE_2D, texNonFB, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                                  GL_FALSE, GL_FALSE, GL_FALSE);
+            EXPECT_GL_NO_ERROR();
+        }
+
+        // 4. glCompressedCopyTextureCHROMIUM
+        if (hasCompressedCopyTexture)
+        {
+            glCompressedCopyTextureCHROMIUM(compressedCopySrc, texNonFB);
+            EXPECT_GL_NO_ERROR();
+        }
 
         // End PLS
         glEndPixelLocalStorageANGLE(1, GLenumArray({GL_STORE_OP_STORE_ANGLE}));

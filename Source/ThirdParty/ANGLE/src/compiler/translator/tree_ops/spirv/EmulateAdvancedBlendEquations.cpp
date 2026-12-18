@@ -320,7 +320,7 @@ void Builder::generateHslHelperFunctions()
         TIntermSymbol *c = MakeVariable(mSymbolTable, "c", vec3ParamType);
 
         constexpr std::array<float, 3> kCoeff = {0.30f, 0.59f, 0.11f};
-        TIntermConstantUnion *coeff           = CreateVecNode(kCoeff.data(), 3, EbpMedium);
+        TIntermConstantUnion *coeff           = CreateVecNode(kCoeff, EbpMedium);
 
         // dot(c, coeff)
         TIntermSequence cCoeff = {c, coeff};

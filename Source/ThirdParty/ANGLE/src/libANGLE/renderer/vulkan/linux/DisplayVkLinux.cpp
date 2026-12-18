@@ -17,8 +17,109 @@
 
 namespace rx
 {
+namespace
+{
+// Returns true if that VkFormat has at least on format modifier in its properties
+bool SupportsDrmModifiers(VkPhysicalDevice device, VkFormat vkFormat)
+{
+    // Query list of drm format modifiers compatible with VkFormat.
+    VkDrmFormatModifierPropertiesListEXT formatModifierPropertiesList = {};
+    formatModifierPropertiesList.sType = VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT;
+    formatModifierPropertiesList.drmFormatModifierCount = 0;
+
+    VkFormatProperties2 formatProperties = {};
+    formatProperties.sType               = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2;
+    formatProperties.pNext               = &formatModifierPropertiesList;
+
+    VK_CALL(vkGetPhysicalDeviceFormatProperties2, device, vkFormat, &formatProperties);
+
+    // If there is at least one DRM format modifier, it is supported
+    return formatModifierPropertiesList.drmFormatModifierCount > 0;
+}
+
+// Returns a list of VkFormats supporting at least one DRM format modifier
+std::vector<VkFormat> GetVkFormatsWithDrmModifiers(const vk::Renderer *renderer)
+{
+    std::vector<VkFormat> vkFormats;
+    for (size_t formatIndex = 1; formatIndex < angle::kNumANGLEFormats; ++formatIndex)
+    {
+        const vk::Format &format = renderer->getFormat(angle::FormatID(formatIndex));
+        VkFormat vkFormat =
+            format.getActualImageVkFormat(renderer, rx::vk::ImageFormatSupport::Renderable);
+
+        if (vkFormat != VK_FORMAT_UNDEFINED &&
+            SupportsDrmModifiers(renderer->getPhysicalDevice(), vkFormat))
+        {
+            vkFormats.push_back(vkFormat);
+        }
+    }
+
+    return vkFormats;
+}
+
+// Returns a list of supported DRM formats
+std::unordered_set<EGLint> GetDrmFormats(const vk::Renderer *renderer)
+{
+    std::unordered_set<EGLint> drmFormatsSet;
+    for (VkFormat vkFormat : GetVkFormatsWithDrmModifiers(renderer))
+    {
+        std::vector<EGLint> drmFormats = angle::VkFormatToDrmFourCCFormat(vkFormat);
+        drmFormatsSet.insert(drmFormats.begin(), drmFormats.end());
+    }
+    // Ensure that default DRM_FORMAT_XRGB8888 is supported.
+    ASSERT(drmFormatsSet.count(DRM_FORMAT_XRGB8888) == 1);
+
+    return drmFormatsSet;
+}
+}  // anonymous namespace
+
+bool DrmFormatCacheVk::contains(const vk::Renderer *renderer, EGLint format)
+{
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
+    ensureInitialized(renderer);
+
+    return mFormats.count(format) == 1;
+}
+
+void DrmFormatCacheVk::query(const vk::Renderer *renderer,
+                             angle::Span<EGLint> formats,
+                             EGLint *numFormats)
+{
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
+    ensureInitialized(renderer);
+
+    *numFormats = static_cast<EGLint>(mFormats.size());
+    // Do not copy data beyond the limits of either |formats| or the set
+    angle::Span<EGLint> formatsOut = formats.first(std::min(formats.size(), mFormats.size()));
+    std::copy_n(mFormats.begin(), formatsOut.size(), formatsOut.begin());
+}
+
+void DrmFormatCacheVk::reset()
+{
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
+    mFormats.clear();
+    mInitialized = false;
+}
+
+void DrmFormatCacheVk::ensureInitialized(const vk::Renderer *renderer)
+{
+    mMutex.assertLocked();
+    if (mInitialized)
+    {
+        return;
+    }
+
+    mFormats     = GetDrmFormats(renderer);
+    mInitialized = true;
+}
 
 DisplayVkLinux::DisplayVkLinux(const egl::DisplayState &state) : DisplayVk(state) {}
+
+void DisplayVkLinux::terminate()
+{
+    mDrmFormats.reset();
+    DisplayVk::terminate();
+}
 
 DeviceImpl *DisplayVkLinux::createDevice()
 {
@@ -72,87 +173,14 @@ std::vector<VkDrmFormatModifierPropertiesEXT> DisplayVkLinux::getDrmModifiers(
     return formatModifierProperties;
 }
 
-// Returns true if that VkFormat has at least on format modifier in its properties
-bool DisplayVkLinux::supportsDrmModifiers(VkPhysicalDevice device, VkFormat vkFormat)
-{
-    // Query list of drm format modifiers compatible with VkFormat.
-    VkDrmFormatModifierPropertiesListEXT formatModifierPropertiesList = {};
-    formatModifierPropertiesList.sType = VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT;
-    formatModifierPropertiesList.drmFormatModifierCount = 0;
-
-    VkFormatProperties2 formatProperties = {};
-    formatProperties.sType               = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2;
-    formatProperties.pNext               = &formatModifierPropertiesList;
-
-    VK_CALL(vkGetPhysicalDeviceFormatProperties2, device, vkFormat, &formatProperties);
-
-    // If there is at least one DRM format modifier, it is supported
-    return formatModifierPropertiesList.drmFormatModifierCount > 0;
-}
-
-// Returns a list of VkFormats supporting at least one DRM format modifier
-std::vector<VkFormat> DisplayVkLinux::getVkFormatsWithDrmModifiers(const vk::Renderer *renderer)
-{
-    std::vector<VkFormat> vkFormats;
-    for (size_t formatIndex = 1; formatIndex < angle::kNumANGLEFormats; ++formatIndex)
-    {
-        const vk::Format &format = renderer->getFormat(angle::FormatID(formatIndex));
-        VkFormat vkFormat =
-            format.getActualImageVkFormat(renderer, rx::vk::ImageFormatSupport::Renderable);
-
-        if (vkFormat != VK_FORMAT_UNDEFINED &&
-            supportsDrmModifiers(renderer->getPhysicalDevice(), vkFormat))
-        {
-            vkFormats.push_back(vkFormat);
-        }
-    }
-
-    return vkFormats;
-}
-
-// Returns a list of supported DRM formats
-std::unordered_set<EGLint> DisplayVkLinux::getDrmFormats(const vk::Renderer *renderer)
-{
-    std::unordered_set<EGLint> drmFormatsSet;
-    for (VkFormat vkFormat : getVkFormatsWithDrmModifiers(renderer))
-    {
-        std::vector<EGLint> drmFormats = angle::VkFormatToDrmFourCCFormat(vkFormat);
-        drmFormatsSet.insert(drmFormats.begin(), drmFormats.end());
-    }
-    // Ensure that default DRM_FORMAT_XRGB8888 is supported.
-    ASSERT(drmFormatsSet.count(DRM_FORMAT_XRGB8888) == 1);
-
-    return drmFormatsSet;
-}
-
 bool DisplayVkLinux::supportsDmaBufFormat(EGLint format)
 {
-    if (mDrmFormats.empty())
-    {
-        mDrmFormats = getDrmFormats(getRenderer());
-    }
-
-    return (mDrmFormats.count(format) == 1);
+    return mDrmFormats.contains(getRenderer(), format);
 }
 
-egl::Error DisplayVkLinux::queryDmaBufFormats(EGLint maxFormats,
-                                              EGLint *formats,
-                                              EGLint *numFormats)
+egl::Error DisplayVkLinux::queryDmaBufFormats(angle::Span<EGLint> formats, EGLint *numFormats)
 {
-    if (mDrmFormats.empty())
-    {
-        mDrmFormats = getDrmFormats(getRenderer());
-    }
-
-    EGLint formatsSize = static_cast<EGLint>(mDrmFormats.size());
-    *numFormats        = formatsSize;
-    if (maxFormats > 0)
-    {
-        // Do not copy data beyond the limits of the vector
-        maxFormats = std::min(maxFormats, formatsSize);
-        std::copy_n(mDrmFormats.begin(), maxFormats, formats);
-    }
-
+    mDrmFormats.query(getRenderer(), formats, numFormats);
     return egl::NoError();
 }
 
@@ -202,7 +230,7 @@ egl::Error DisplayVkLinux::queryDmaBufModifiers(EGLint drmFormat,
     EGLint drmModifiersSize = static_cast<EGLint>(drmModifiers.size());
 
     *numModifiers = drmModifiersSize;
-    if (maxModifiers > 0)
+    if (maxModifiers > 0 && drmModifiersSize > 0)
     {
         maxModifiers = std::min(maxModifiers, drmModifiersSize);
         ANGLE_UNSAFE_TODO(
@@ -210,5 +238,18 @@ egl::Error DisplayVkLinux::queryDmaBufModifiers(EGLint drmFormat,
     }
 
     return egl::NoError();
+}
+
+void DisplayVkLinux::generateExtensions(egl::DisplayExtensions *outExtensions) const
+{
+    DisplayVk::generateExtensions(outExtensions);
+
+    // EGL_EXT_image_dma_buf_import is only exposed if EGL_EXT_image_dma_buf_import_modifiers can
+    // also be exposed.  The Vulkan extensions that support these EGL extensions are not split in
+    // the same way; both Vulkan extensions are needed for EGL_EXT_image_dma_buf_import, and with
+    // both Vulkan extensions, EGL_EXT_image_dma_buf_import_modifiers is also supportable.
+    outExtensions->imageDmaBufImportEXT = getFeatures().supportsExternalMemoryDmaBuf.enabled &&
+                                          getFeatures().supportsImageDrmFormatModifier.enabled;
+    outExtensions->imageDmaBufImportModifiersEXT = outExtensions->imageDmaBufImportEXT;
 }
 }  // namespace rx

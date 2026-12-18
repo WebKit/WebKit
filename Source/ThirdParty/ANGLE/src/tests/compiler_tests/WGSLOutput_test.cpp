@@ -3244,9 +3244,9 @@ struct ANGLE_Input_Global {
 var<private> ANGLE_input_global : ANGLE_Input_Global;
 
 struct ANGLE_Input_Annotated {
-  @location(@@@@@@) _uinMat_col0 : vec3<f32>,
-  @location(@@@@@@) _uinMat_col1 : vec3<f32>,
-  @location(@@@@@@) _uinMat_col2 : vec3<f32>,
+  @location(@@@@@@) ANGLE_io_0_uinMat : vec3<f32>,
+  @location(@@@@@@) ANGLE_io_1_uinMat : vec3<f32>,
+  @location(@@@@@@) ANGLE_io_2_uinMat : vec3<f32>,
 };
 
 struct ANGLE_Output_Global {
@@ -3258,9 +3258,9 @@ var<private> ANGLE_output_global : ANGLE_Output_Global;
 
 struct ANGLE_Output_Annotated {
   @builtin(position) gl_Position_ : vec4<f32>,
-  @location(@@@@@@) _uoutMatArr_col0 : vec3<f32>,
-  @location(@@@@@@) _uoutMatArr_col1 : vec3<f32>,
-  @location(@@@@@@) _uoutMatArr_col2 : vec3<f32>,
+  @location(@@@@@@) ANGLE_io_0_uoutMatArr : vec3<f32>,
+  @location(@@@@@@) ANGLE_io_1_uoutMatArr : vec3<f32>,
+  @location(@@@@@@) ANGLE_io_2_uoutMatArr : vec3<f32>,
 };
 
 @group(2) @binding(0) var<uniform> ANGLEUniforms : ANGLEUniformBlock;
@@ -3299,13 +3299,13 @@ fn _umain()
 @vertex
 fn wgslMain(ANGLE_input_annotated : ANGLE_Input_Annotated) -> ANGLE_Output_Annotated
 {
-  ANGLE_input_global._uinMat = mat3x3<f32>(ANGLE_input_annotated._uinMat_col0, ANGLE_input_annotated._uinMat_col1, ANGLE_input_annotated._uinMat_col2);
+  ANGLE_input_global._uinMat = mat3x3<f32>(ANGLE_input_annotated.ANGLE_io_0_uinMat, ANGLE_input_annotated.ANGLE_io_1_uinMat, ANGLE_input_annotated.ANGLE_io_2_uinMat);
   _umain();
   var ANGLE_output_annotated : ANGLE_Output_Annotated;
   ANGLE_output_annotated.gl_Position_ = ANGLE_output_global.gl_Position_;
-  ANGLE_output_annotated._uoutMatArr_col0 = ANGLE_output_global._uoutMatArr[0];
-  ANGLE_output_annotated._uoutMatArr_col1 = ANGLE_output_global._uoutMatArr[1];
-  ANGLE_output_annotated._uoutMatArr_col2 = ANGLE_output_global._uoutMatArr[2];
+  ANGLE_output_annotated.ANGLE_io_0_uoutMatArr = ANGLE_output_global._uoutMatArr[0];
+  ANGLE_output_annotated.ANGLE_io_1_uoutMatArr = ANGLE_output_global._uoutMatArr[1];
+  ANGLE_output_annotated.ANGLE_io_2_uoutMatArr = ANGLE_output_global._uoutMatArr[2];
   return ANGLE_output_annotated;
 })";
     compile(shaderString);

@@ -35,14 +35,18 @@
 // 6. Matrix `+` and `-` with a scalar, matrix `/` (matrix or scalar operands) and
 //    `matrixCompMult` -> per-column operations.  WGSL has no such matrix operators (see
 //    https://github.com/gpuweb/gpuweb/issues/963).
-// 7. `outerProduct(c, r)` -> a matrix whose column `j` is `c * r[j]`.
-// 8. Vector and matrix constructors rejected by WGSL: `matCxR(scalar)`, mixed-type `vecN(args...)`,
+// 7. `modf(x, out i)` and `frexp(x, out exp)` -> `modf(x).fract` with `i = modf(x).whole`, and
+//    `frexp(x).fract` with `exp = frexp(x).exp`.  WGSL `modf` and `frexp` take one argument and
+//    return a struct instead of writing through an `out` parameter.
+// 8. `outerProduct(c, r)` -> a matrix whose column `j` is `c * r[j]`.
+// 9. Vector and matrix constructors rejected by WGSL: `matCxR(scalar)`, mixed-type `vecN(args...)`,
 //    and mixed or non-float `matCxR(args...)` are built from scalar components via `util` helpers.
-// 9. `vecN(scalar)` with a scalar of a different basic type -> the scalar is converted first, as
-//    WGSL vector splats require the scalar to have the vector's component type.
+// 10. `vecN(scalar)` with a scalar of a different basic type -> the scalar is converted first, as
+//     WGSL vector splats require the scalar to have the vector's component type.
 
 use crate::ir::*;
 use crate::*;
+
 pub fn run(ir: &mut IR) {
     traverser::transformer::for_each_instruction(
         &mut ir.meta,
@@ -90,6 +94,9 @@ fn rewrite_math_op(ir_meta: &mut IRMeta, instruction: &BlockInstruction) -> trav
             lhs,
             rhs,
         ) => rewrite_matrix_componentwise_binary(ir_meta, op, lhs, rhs, result.unwrap()),
+        OpCode::Binary(op @ (BinaryOpCode::Modf | BinaryOpCode::Frexp), lhs, rhs) => {
+            rewrite_modf_or_frexp(ir_meta, op, lhs, rhs, result.unwrap())
+        }
         OpCode::Binary(BinaryOpCode::OuterProduct, lhs, rhs) => {
             rewrite_outer_product(ir_meta, lhs, rhs, result.unwrap())
         }
@@ -169,15 +176,6 @@ fn rewrite_unary_increment_decrement(
         UnaryOpCode::PostfixDecrement => (false, false),
         _ => unreachable!("Internal error: Expected increment or decrement opcode"),
     };
-
-    // Multi-element swizzle lvalues (e.g. `v.xy++`) cannot be directly stored through a WGSL
-    // reference and are handled by `rewrite_multielement_swizzle_assignment` in a later pass.
-    if let Id::Register(ptr_reg) = pointer.id
-        && let Id::Register(aliased_reg) = ir_meta.get_aliased_id(ptr_reg).id
-        && let OpCode::AccessVectorComponentMulti(..) = &ir_meta.get_instruction(aliased_reg).op
-    {
-        return traverser::Transforms::new();
-    }
 
     let pointee_type_id = ir_meta.get_pointee_type(pointer.type_id);
     let target_precision = pointer.precision;
@@ -292,14 +290,14 @@ fn compare_arrays_in_loop<C: instruction::InstructionContainer>(
     count: u32,
 ) -> TypedId {
     let (equal_id, equal) = ir_meta.declare_private_variable(
-        Name::new_temp("equal"),
+        Name::new_temp(b"equal"),
         TYPE_ID_BOOL,
         Precision::NotApplicable,
         Some(CONSTANT_ID_TRUE),
         VariableScope::Local,
     );
     let (index_id, index) = ir_meta.declare_private_variable(
-        Name::new_temp("i"),
+        Name::new_temp(b"i"),
         TYPE_ID_UINT,
         Precision::High,
         Some(CONSTANT_ID_UINT_ZERO),
@@ -503,6 +501,38 @@ fn rewrite_matrix_componentwise_binary(
         .collect();
     let res = builder.construct(ir_meta, matrix_type_id, columns, Some(result.precision));
     builder.finish_with_result(ir_meta, result, res)
+}
+
+// Rewrites GLSL `modf(x, out i)` / `frexp(x, out exp)`, which return the fractional part /
+// significand and write the whole part / exponent through the `out` pointer `rhs`.  WGSL `modf(x)`
+// and `frexp(x)` take a single argument and return a predeclared struct (`__modf_result_*` /
+// `__frexp_result_*`) whose type name cannot be spelled in WGSL source, so the struct cannot be
+// held in a variable.  Instead, this emits `ModfFract` and `ModfWhole` (`modf(x).fract` and
+// `modf(x).whole`) or `FrexpFract` and `FrexpExp` (`frexp(x).fract` and `frexp(x).exp`), stores the
+// `.whole` / `.exp` value into `rhs`, and uses the `.fract` value as the result.
+fn rewrite_modf_or_frexp(
+    ir_meta: &mut IRMeta,
+    op: BinaryOpCode,
+    lhs: TypedId,
+    rhs: TypedId,
+    result: TypedRegisterId,
+) -> traverser::Transforms {
+    let mut builder = instruction::Builder::<traverser::Transforms>::new();
+    let (fract_op, out_op) = if op == BinaryOpCode::Modf {
+        (BuiltInOpCode::ModfFract, BuiltInOpCode::ModfWhole)
+    } else {
+        (BuiltInOpCode::FrexpFract, BuiltInOpCode::FrexpExp)
+    };
+    let fract_val = builder.built_in(ir_meta, fract_op, vec![lhs]);
+    // `ModfWhole` and `FrexpExp` already have the type of the `out` parameter (`genType` and
+    // `genIType` respectively), so the value can be stored directly.
+    let out_val = builder.built_in(ir_meta, out_op, vec![lhs]);
+    debug_assert!(
+        out_val.type_id == ir_meta.get_pointee_type(rhs.type_id),
+        "Internal error: modf/frexp out value type does not match the out parameter type"
+    );
+    builder.store(ir_meta, rhs, out_val);
+    builder.finish_with_result(ir_meta, result, fract_val)
 }
 
 fn rewrite_outer_product(

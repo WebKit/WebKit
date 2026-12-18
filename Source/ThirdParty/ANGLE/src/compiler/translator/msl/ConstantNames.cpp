@@ -19,8 +19,6 @@ namespace mtl
 const char kMultisampledRenderingConstName[]    = "ANGLEMultisampledRendering";
 const char kRasterizerDiscardEnabledConstName[] = "ANGLERasterizerDisabled";
 const char kDepthWriteEnabledConstName[]        = "ANGLEDepthWriteEnabled";
-const char kUseBarycentricCoordinatesForHelperInvocationsConstName[] =
-    "ANGLEUseBarycentricCoordinatesForHelperInvocations";
 const char kCoverageMaskEnabledConstName[]      = "ANGLECoverageMaskEnabled";
 }  // namespace mtl
 

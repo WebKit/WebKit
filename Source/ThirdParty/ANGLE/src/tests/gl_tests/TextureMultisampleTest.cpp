@@ -1943,7 +1943,7 @@ void main()
     // Verify that the buffer has correct data.
     glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
 
-    auto data =
+    const Span<const uint32_t> data =
         MapBufferRange<const uint32_t>(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT);
     ASSERT_FALSE(data.empty());
     constexpr std::array<GLColor, 4> kExpectedColors = {
@@ -2094,6 +2094,151 @@ void main()
     ASSERT_GL_NO_ERROR();
 }
 
+// Tests multisampled texture allocations whose size, as computed by the driver, wraps around 32
+// bits.  Only instantiated with rejectRenderbufferStorageWrappingDriverSize enabled.
+class TextureMultisampleDriverSizeWrapTest : public TextureMultisampleTest
+{
+  protected:
+    // Renders with the given layer of a multisampled depth texture as the depth attachment, and
+    // checks that the depth test used the texture's contents.
+    void verifyDepthTextureRendering(GLenum target,
+                                     GLuint depthTexture,
+                                     GLint layer,
+                                     GLsizei size,
+                                     GLsizei samples)
+    {
+        GLTexture colorTexture;
+        glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, colorTexture);
+        glTexStorage2DMultisample(GL_TEXTURE_2D_MULTISAMPLE, samples, GL_RGBA8, size, size,
+                                  GL_TRUE);
+
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D_MULTISAMPLE,
+                               colorTexture, 0);
+        if (target == GL_TEXTURE_2D_MULTISAMPLE)
+        {
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D_MULTISAMPLE,
+                                   depthTexture, 0);
+        }
+        else
+        {
+            glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, depthTexture, 0, layer);
+        }
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        glViewport(0, 0, size, size);
+        glClearDepthf(1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        // Green passes the depth test and writes a depth of 0.5.  Red is drawn behind it, so it is
+        // only rejected if the texture holds the depth written by green.
+        ANGLE_GL_PROGRAM(greenProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+        ANGLE_GL_PROGRAM(redProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        drawQuad(greenProgram, essl1_shaders::PositionAttrib(), 0.0f);
+        drawQuad(redProgram, essl1_shaders::PositionAttrib(), 0.5f);
+        glDisable(GL_DEPTH_TEST);
+
+        // Resolve the color texture to read it back.
+        GLTexture resolveTexture;
+        glBindTexture(GL_TEXTURE_2D, resolveTexture);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, size, size);
+        GLFramebuffer resolveFramebuffer;
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolveFramebuffer);
+        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                               resolveTexture, 0);
+        glBlitFramebuffer(0, 0, size, size, 0, 0, size, size, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        ASSERT_GL_NO_ERROR();
+
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, resolveFramebuffer);
+        EXPECT_PIXEL_RECT_EQ(0, 0, size, size, GLColor::green);
+    }
+};
+
+// Test that a multisampled depth texture whose driver-side size wraps around 32 bits generates
+// GL_OUT_OF_MEMORY instead of reaching the driver.  Regression test for
+// https://crbug.com/593476391.
+TEST_P(TextureMultisampleDriverSizeWrapTest, Depth)
+{
+    // The workaround assumes 4 bytes per depth pixel and rounds each dimension up to a power of
+    // two, so with 4 samples, 8193x8193 takes 16384 * 16384 * 4 * 4 = 2^32 bytes.  Unlike the
+    // 24-bit depth formats, these formats are not already rejected by the frontend's size limit.
+    constexpr GLsizei kSize            = 8193;
+    constexpr GLsizei kSmallSize       = 64;
+    constexpr GLsizei kSamples         = 4;
+    const std::vector<GLenum> kFormats = {GL_DEPTH_COMPONENT16, GL_DEPTH_COMPONENT32F};
+
+    GLint maxTextureSize = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+    ANGLE_SKIP_TEST_IF(maxTextureSize < kSize);
+    ANGLE_SKIP_TEST_IF(getSamplesToUse(GL_TEXTURE_2D_MULTISAMPLE, kFormats) < kSamples);
+    ANGLE_SKIP_TEST_IF(getSamplesToUse(GL_TEXTURE_2D_MULTISAMPLE, {GL_RGBA8}) < kSamples);
+
+    for (GLenum format : kFormats)
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, texture);
+        glTexStorage2DMultisample(GL_TEXTURE_2D_MULTISAMPLE, kSamples, format, kSize, kSize,
+                                  GL_TRUE);
+        EXPECT_GL_ERROR(GL_OUT_OF_MEMORY) << "format: 0x" << std::hex << format;
+    }
+
+    // Multisampled depth textures that don't wrap can still be allocated and rendered to.
+    for (GLenum format : kFormats)
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, texture);
+        glTexStorage2DMultisample(GL_TEXTURE_2D_MULTISAMPLE, kSamples, format, kSmallSize,
+                                  kSmallSize, GL_TRUE);
+        ASSERT_GL_NO_ERROR() << "format: 0x" << std::hex << format;
+        verifyDepthTextureRendering(GL_TEXTURE_2D_MULTISAMPLE, texture, 0, kSmallSize, kSamples);
+    }
+}
+
+// Same as above, but with a multisampled array texture, whose layers all count towards the size.
+TEST_P(TextureMultisampleDriverSizeWrapTest, DepthArray)
+{
+    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_OES_texture_storage_multisample_2d_array"));
+
+    // The workaround aligns the width of 1 to 32 and rounds the height of 8193 up to 16384, so with
+    // 4 bytes per pixel, 4 samples and 512 layers, this takes 32 * 16384 * 4 * 4 * 512 = 2^32
+    // bytes.  The frontend's size limit only counts at most 1 * 16384 * 512 * 2 * 4 bytes = 64 MiB.
+    constexpr GLsizei kWidth       = 1;
+    constexpr GLsizei kHeight      = 8193;
+    constexpr GLsizei kLayers      = 512;
+    constexpr GLsizei kSmallSize   = 64;
+    constexpr GLsizei kSmallLayers = 4;
+    constexpr GLsizei kSamples     = 4;
+
+    GLint maxTextureSize = 0;
+    GLint maxArrayLayers = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+    glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &maxArrayLayers);
+    ANGLE_SKIP_TEST_IF(maxTextureSize < kHeight || maxArrayLayers < kLayers);
+    ANGLE_SKIP_TEST_IF(
+        getSamplesToUse(GL_TEXTURE_2D_MULTISAMPLE_ARRAY_OES, {GL_DEPTH_COMPONENT16}) < kSamples);
+    ANGLE_SKIP_TEST_IF(getSamplesToUse(GL_TEXTURE_2D_MULTISAMPLE, {GL_RGBA8}) < kSamples);
+
+    {
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY_OES, texture);
+        glTexStorage3DMultisampleOES(GL_TEXTURE_2D_MULTISAMPLE_ARRAY_OES, kSamples,
+                                     GL_DEPTH_COMPONENT16, kWidth, kHeight, kLayers, GL_TRUE);
+        EXPECT_GL_ERROR(GL_OUT_OF_MEMORY);
+    }
+
+    // Multisampled depth array textures that don't wrap can still be allocated and rendered to.
+    glBindTexture(GL_TEXTURE_2D_MULTISAMPLE_ARRAY_OES, mTexture);
+    glTexStorage3DMultisampleOES(GL_TEXTURE_2D_MULTISAMPLE_ARRAY_OES, kSamples,
+                                 GL_DEPTH_COMPONENT16, kSmallSize, kSmallSize, kSmallLayers,
+                                 GL_TRUE);
+    ASSERT_GL_NO_ERROR();
+    verifyDepthTextureRendering(GL_TEXTURE_2D_MULTISAMPLE_ARRAY_OES, mTexture, kSmallLayers - 1,
+                                kSmallSize, kSamples);
+}
+
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureMultisampleTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND_ES31_AND_ES32(
     TextureMultisampleTest,
@@ -2109,4 +2254,10 @@ ANGLE_INSTANTIATE_TEST_ES3_AND_ES31_AND_ES32(
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureSampleShadingTest);
 ANGLE_INSTANTIATE_TEST_ES31(TextureSampleShadingTest);
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureMultisampleDriverSizeWrapTest);
+ANGLE_INSTANTIATE_TEST(
+    TextureMultisampleDriverSizeWrapTest,
+    ES31_OPENGL().enable(Feature::RejectRenderbufferStorageWrappingDriverSize),
+    ES31_OPENGLES().enable(Feature::RejectRenderbufferStorageWrappingDriverSize));
 }  // anonymous namespace

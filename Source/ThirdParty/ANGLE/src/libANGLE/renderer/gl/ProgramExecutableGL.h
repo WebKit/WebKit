@@ -100,16 +100,27 @@ class ProgramExecutableGL : public ProgramExecutableImpl
     void postLink(const FunctionsGL *functions,
                   StateManagerGL *stateManager,
                   const angle::FeaturesGL &features,
-                  GLuint programID);
+                  GLuint programID,
+                  bool passthroughShaders);
 
     // Helper function, makes it simpler to type.
     GLint uniLoc(GLint glLocation) const { return mUniformRealLocationMap[glLocation]; }
+
+    template <size_t Cols, size_t Rows, typename ProgramUniformFunc, typename UniformFunc>
+    void setUniformMatrixfv(GLint location,
+                            GLsizei count,
+                            GLboolean transpose,
+                            const GLfloat *value,
+                            ProgramUniformFunc programUniformFunc,
+                            UniformFunc uniformFunc);
 
     void setUniformBlockBinding(GLuint uniformBlockIndex, GLuint uniformBlockBinding);
     void reapplyUBOBindings();
 
     std::vector<GLint> mUniformRealLocationMap;
     std::vector<GLuint> mUniformBlockRealLocationMap;
+
+    bool mTransposeUniformMatricesOnCpu;
 
     GLint mClipDistanceEnabledUniformLocation;
 

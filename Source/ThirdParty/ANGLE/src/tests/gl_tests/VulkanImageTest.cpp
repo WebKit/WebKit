@@ -6,6 +6,9 @@
 
 // VulkanImageTest.cpp : Tests of EGL_ANGLE_vulkan_image & GL_ANGLE_vulkan_image extensions.
 
+#include <atomic>
+#include <thread>
+
 #include "test_utils/ANGLETest.h"
 
 #include "common/debug.h"
@@ -21,6 +24,35 @@ constexpr GLuint kWidth  = 64u;
 constexpr GLuint kHeight = 64u;
 constexpr GLuint kWhite  = 0xffffffff;
 constexpr GLuint kRed    = 0xff0000ff;
+
+namespace
+{
+
+// Verifies the VkImage and VkImageCreateInfo returned by eglExportVkImageANGLE() for a square RGBA8
+// 2D texture whose storage is allocated from mip level |baseLevel|.
+void VerifyExportedVkImage(VkImage vkImage,
+                           const VkImageCreateInfo &info,
+                           uint32_t level0Size,
+                           GLint baseLevel)
+{
+    // The test texture only has mip levels 0 and 1.
+    ASSERT_TRUE(baseLevel == 0 || baseLevel == 1);
+    const uint32_t expectedSize = level0Size >> baseLevel;
+
+    EXPECT_NE(vkImage, static_cast<VkImage>(VK_NULL_HANDLE));
+    EXPECT_EQ(info.sType, VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO);
+    EXPECT_EQ(info.pNext, nullptr);
+    EXPECT_EQ(info.imageType, VK_IMAGE_TYPE_2D);
+    EXPECT_EQ(info.format, VK_FORMAT_R8G8B8A8_UNORM);
+    EXPECT_EQ(info.extent.width, expectedSize);
+    EXPECT_EQ(info.extent.height, expectedSize);
+    EXPECT_EQ(info.extent.depth, 1u);
+    EXPECT_EQ(info.queueFamilyIndexCount, 0u);
+    EXPECT_EQ(info.pQueueFamilyIndices, nullptr);
+    EXPECT_EQ(info.initialLayout, VK_IMAGE_LAYOUT_UNDEFINED);
+}
+
+}  // anonymous namespace
 
 class VulkanImageTest : public ANGLETest<>
 {
@@ -232,6 +264,202 @@ TEST_P(VulkanImageTest, ExportVKImage)
     EXPECT_EQ(info.initialLayout, VK_IMAGE_LAYOUT_UNDEFINED);
 
     EXPECT_EGL_TRUE(eglDestroyImageKHR(display, eglImage));
+}
+
+// Test concurrent eglExportVkImageANGLE() calls across multiple threads while the source texture
+// is rendered to, respecified in-place, orphaned, and finally destroyed.
+TEST_P(VulkanImageTest, ConcurrentExportVkImage)
+{
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+    ANGLE_SKIP_TEST_IF(!IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_vulkan_image"));
+
+    const bool isES3          = getClientMajorVersion() >= 3;
+    constexpr GLuint kTexSize = 4u;
+    constexpr int kNumThreads = 2;
+    constexpr int kLoops      = 4;
+    // On ES3, the loop below alternates the base level between 1 and 0 and ends at 0, so the image
+    // is orphaned with the storage of level 0.
+    static_assert(kLoops % 2 == 0, "The loop must end with the base level at 0");
+    constexpr GLint kOrphanedBaseLevel = 0;
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kTexSize, kTexSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 nullptr);
+    if (isES3)
+    {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1);
+        glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA, kTexSize / 2, kTexSize / 2, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, nullptr);
+    }
+    EXPECT_GL_NO_ERROR();
+
+    EGLContext context   = window->getContext();
+    EGLImageKHR eglImage = eglCreateImageKHR(
+        display, context, EGL_GL_TEXTURE_2D_KHR,
+        reinterpret_cast<EGLClientBuffer>(static_cast<uintptr_t>(texture)), nullptr);
+    ASSERT_NE(eglImage, EGL_NO_IMAGE_KHR);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    enum class Phase : int
+    {
+        SteadyState = 0,
+        Orphaned    = 1,
+        Destroying  = 2,
+        Done        = 3,
+    };
+
+    std::atomic<int> phase(static_cast<int>(Phase::SteadyState));
+    std::atomic<int> workersStarted(0);
+    std::atomic<int> workersOrphaned(0);
+    std::atomic<int> workersInDestroyPhase(0);
+
+    std::vector<std::thread> threads;
+    threads.reserve(kNumThreads);
+    for (int t = 0; t < kNumThreads; ++t)
+    {
+        threads.emplace_back([&, t]() {
+            if (t == 0)
+            {
+                VkImage vkImage        = VK_NULL_HANDLE;
+                VkImageCreateInfo info = {};
+                EXPECT_EGL_FALSE(eglExportVkImageANGLE(EGL_NO_DISPLAY, eglImage, &vkImage, &info));
+                EXPECT_EGL_ERROR(EGL_BAD_DISPLAY);
+                EXPECT_EGL_FALSE(eglExportVkImageANGLE(display, EGL_NO_IMAGE_KHR, &vkImage, &info));
+                EXPECT_EGL_ERROR(EGL_BAD_PARAMETER);
+                EXPECT_EGL_FALSE(eglExportVkImageANGLE(display, eglImage, nullptr, &info));
+                EXPECT_EGL_ERROR(EGL_BAD_PARAMETER);
+                EXPECT_EGL_FALSE(eglExportVkImageANGLE(display, eglImage, &vkImage, nullptr));
+                EXPECT_EGL_ERROR(EGL_BAD_PARAMETER);
+            }
+
+            workersStarted.fetch_add(1, std::memory_order_release);
+
+            // Phase 1: steady-state concurrent exports alongside texture respecification and
+            // orphaning. Every call must succeed with a valid, consistent VkImage and
+            // VkImageCreateInfo.
+            while (phase.load(std::memory_order_acquire) == static_cast<int>(Phase::SteadyState))
+            {
+                VkImage vkImage        = VK_NULL_HANDLE;
+                VkImageCreateInfo info = {};
+                EXPECT_EGL_TRUE(eglExportVkImageANGLE(display, eglImage, &vkImage, &info));
+                EXPECT_EGL_SUCCESS();
+                // On ES3 the main thread toggles the base level concurrently, so infer from the
+                // exported size which level's storage this export came from.
+                const GLint baseLevel = (isES3 && info.extent.width != kTexSize) ? 1 : 0;
+                VerifyExportedVkImage(vkImage, info, kTexSize, baseLevel);
+                std::this_thread::yield();
+            }
+
+            // Phase 2: export after the source texture has been orphaned (before destroy).
+            {
+                VkImage vkImage        = VK_NULL_HANDLE;
+                VkImageCreateInfo info = {};
+                EXPECT_EGL_TRUE(eglExportVkImageANGLE(display, eglImage, &vkImage, &info));
+                EXPECT_EGL_SUCCESS();
+                VerifyExportedVkImage(vkImage, info, kTexSize, kOrphanedBaseLevel);
+            }
+            workersOrphaned.fetch_add(1, std::memory_order_release);
+
+            // Wait until all workers have left the strict-success phases before racing destroy.
+            while (phase.load(std::memory_order_acquire) < static_cast<int>(Phase::Destroying))
+            {
+                std::this_thread::yield();
+            }
+
+            // Phase 3: race eglExportVkImageANGLE() against eglDestroyImageKHR().
+            bool signaledDestroyPhase = false;
+            while (phase.load(std::memory_order_acquire) < static_cast<int>(Phase::Done))
+            {
+                if (!signaledDestroyPhase)
+                {
+                    signaledDestroyPhase = true;
+                    workersInDestroyPhase.fetch_add(1, std::memory_order_release);
+                }
+
+                VkImage vkImage         = VK_NULL_HANDLE;
+                VkImageCreateInfo info  = {};
+                const EGLBoolean result = eglExportVkImageANGLE(display, eglImage, &vkImage, &info);
+                const EGLint err        = eglGetError();
+                if (result == EGL_TRUE)
+                {
+                    EXPECT_EQ(err, EGL_SUCCESS);
+                    VerifyExportedVkImage(vkImage, info, kTexSize, kOrphanedBaseLevel);
+                }
+                else
+                {
+                    EXPECT_EQ(err, EGL_BAD_PARAMETER);
+                }
+                std::this_thread::yield();
+            }
+
+            EXPECT_EGL_TRUE(eglReleaseThread());
+        });
+    }
+
+    while (workersStarted.load(std::memory_order_acquire) < kNumThreads)
+    {
+        std::this_thread::yield();
+    }
+
+    // Mutate the source texture while workers export. On ES3, toggling GL_TEXTURE_BASE_LEVEL
+    // forces TextureVk::respecifyImageStorage() to recreate the backing VkImage and rewrite
+    // mVkImageCreateInfo in-place on every iteration.
+    for (int i = 0; i < kLoops; ++i)
+    {
+        if (isES3)
+        {
+            const GLint level = (i + 1) & 1;
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, level);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture,
+                                   level);
+        }
+        glClearColor(static_cast<GLfloat>(i & 1), 0.5f, 0.25f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        EXPECT_GL_NO_ERROR();
+    }
+
+    // Detach and delete the source texture to orphan the image while workers are still exporting.
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    fbo.reset();
+    texture.reset();
+    EXPECT_GL_NO_ERROR();
+    phase.store(static_cast<int>(Phase::Orphaned), std::memory_order_release);
+
+    while (workersOrphaned.load(std::memory_order_acquire) < kNumThreads)
+    {
+        std::this_thread::yield();
+    }
+
+    phase.store(static_cast<int>(Phase::Destroying), std::memory_order_release);
+    while (workersInDestroyPhase.load(std::memory_order_acquire) < kNumThreads)
+    {
+        std::this_thread::yield();
+    }
+
+    EXPECT_EGL_TRUE(eglDestroyImageKHR(display, eglImage));
+
+    // Allow workers to observe the destroyed handle before stopping.
+    std::this_thread::yield();
+    phase.store(static_cast<int>(Phase::Done), std::memory_order_release);
+
+    for (std::thread &thread : threads)
+    {
+        thread.join();
+    }
+
+    // Exporting a destroyed image must fail with EGL_BAD_PARAMETER.
+    VkImage vkImage        = VK_NULL_HANDLE;
+    VkImageCreateInfo info = {};
+    EXPECT_EGL_FALSE(eglExportVkImageANGLE(display, eglImage, &vkImage, &info));
+    EXPECT_EGL_ERROR(EGL_BAD_PARAMETER);
 }
 
 // Check pixels after glTexImage2D
@@ -509,6 +737,216 @@ TEST_P(VulkanImageTest, ClientBuffer)
     vkFreeMemory(helper.getDevice(), vkDeviceMemory, nullptr);
 }
 
+// Verify importing RGBA8/BGRA8 (linear and sRGB) VkImages with
+// EGL_TEXTURE_INTERNAL_FORMAT_ANGLE = GL_RGB (deduced as RGBX8/BGRX8) and uploading RGB data via
+// client memory and PBOs.
+TEST_P(VulkanImageTest, ClientBufferRGBXInternalFormatUpload)
+{
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+
+    ANGLE_SKIP_TEST_IF(!IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_vulkan_image"));
+
+    VulkanHelper helper;
+    helper.initializeFromANGLE();
+
+    constexpr VkImageUsageFlags kImageUsageFlags     = VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                                                       VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                                                       VK_IMAGE_USAGE_SAMPLED_BIT;
+    constexpr VkFormatFeatureFlags kRequiredFeatures = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+                                                       VK_FORMAT_FEATURE_TRANSFER_SRC_BIT |
+                                                       VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+
+    struct FormatCase
+    {
+        VkFormat vkFormat;
+        bool isSRGB;
+    };
+    constexpr std::array<FormatCase, 4> kCases = {{
+        {VK_FORMAT_R8G8B8A8_UNORM, false},
+        {VK_FORMAT_B8G8R8A8_UNORM, false},
+        {VK_FORMAT_R8G8B8A8_SRGB, true},
+        {VK_FORMAT_B8G8R8A8_SRGB, true},
+    }};
+
+    ANGLE_GL_PROGRAM(drawTex2D, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
+
+    GLTexture renderTexture;
+    glBindTexture(GL_TEXTURE_2D, renderTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    GLFramebuffer renderFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, renderFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, renderTexture, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kWidth, kHeight);
+
+    auto verifySampledColor = [&](const GLColor &expected, int tolerance) {
+        glBindFramebuffer(GL_FRAMEBUFFER, renderFbo);
+        drawQuad(drawTex2D, essl1_shaders::PositionAttrib(), 0.5f);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_NEAR(0, 0, expected, tolerance);
+        EXPECT_PIXEL_COLOR_NEAR(kWidth - 1, kHeight - 1, expected, tolerance);
+    };
+
+    for (const FormatCase &testCase : kCases)
+    {
+        if (testCase.isSRGB && getClientMajorVersion() < 3)
+        {
+            continue;
+        }
+
+        VkFormatProperties properties = {};
+        vkGetPhysicalDeviceFormatProperties(helper.getPhysicalDevice(), testCase.vkFormat,
+                                            &properties);
+        if ((properties.optimalTilingFeatures & kRequiredFeatures) != kRequiredFeatures)
+        {
+            continue;
+        }
+
+        VkImage vkImage                   = VK_NULL_HANDLE;
+        VkDeviceMemory vkDeviceMemory     = VK_NULL_HANDLE;
+        VkDeviceSize deviceSize           = 0u;
+        VkImageCreateInfo imageCreateInfo = {};
+        ASSERT_EQ(helper.createImage2D(testCase.vkFormat, 0, kImageUsageFlags, {kWidth, kHeight, 1},
+                                       &vkImage, &vkDeviceMemory, &deviceSize, &imageCreateInfo),
+                  VK_SUCCESS);
+
+        uint64_t info    = reinterpret_cast<uint64_t>(&imageCreateInfo);
+        EGLint attribs[] = {
+            EGL_VULKAN_IMAGE_CREATE_INFO_HI_ANGLE,
+            static_cast<EGLint>((info >> 32) & 0xffffffff),
+            EGL_VULKAN_IMAGE_CREATE_INFO_LO_ANGLE,
+            static_cast<EGLint>(info & 0xffffffff),
+            EGL_TEXTURE_INTERNAL_FORMAT_ANGLE,
+            GL_RGB,
+            EGL_NONE,
+        };
+        EGLImageKHR eglImage =
+            eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_VULKAN_IMAGE_ANGLE,
+                              reinterpret_cast<EGLClientBuffer>(&vkImage), attribs);
+        ASSERT_NE(eglImage, EGL_NO_IMAGE_KHR);
+
+        GLTexture texture;
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, eglImage);
+        ASSERT_GL_NO_ERROR();
+
+        GLuint textures[1] = {texture};
+        GLenum layouts[1]  = {GL_NONE};
+        glAcquireTexturesANGLE(1, textures, layouts);
+
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+        // 1. Client-memory upload.
+        {
+            const GLColorRGB kClientRGB(188, 128, 73);
+            std::vector<GLColorRGB> rgbData(kWidth * kHeight, kClientRGB);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kWidth, kHeight, GL_RGB, GL_UNSIGNED_BYTE,
+                            rgbData.data());
+            ASSERT_GL_NO_ERROR();
+            const GLColor expected =
+                testCase.isSRGB ? GLColor(128, 55, 17, 255) : GLColor(188, 128, 73, 255);
+            verifySampledColor(expected, testCase.isSRGB ? 2 : 0);
+        }
+
+        // 2. Pixel unpack buffer upload (ES 3.0+).
+        if (getClientMajorVersion() >= 3)
+        {
+            GLBuffer unpackBuffer;
+            const GLColorRGB kPboRGB(73, 188, 128);
+            std::vector<GLColorRGB> pboData(kWidth * kHeight, kPboRGB);
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+            glBufferData(GL_PIXEL_UNPACK_BUFFER, pboData.size() * sizeof(GLColorRGB),
+                         pboData.data(), GL_STATIC_DRAW);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kWidth, kHeight, GL_RGB, GL_UNSIGNED_BYTE,
+                            nullptr);
+            ASSERT_GL_NO_ERROR();
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+            const GLColor expected =
+                testCase.isSRGB ? GLColor(17, 128, 55, 255) : GLColor(73, 188, 128, 255);
+            verifySampledColor(expected, testCase.isSRGB ? 2 : 0);
+        }
+
+        glReleaseTexturesANGLE(1, textures, layouts);
+        texture.reset();
+        glFinish();
+
+        EXPECT_EGL_TRUE(eglDestroyImageKHR(display, eglImage));
+        vkDestroyImage(helper.getDevice(), vkImage, nullptr);
+        vkFreeMemory(helper.getDevice(), vkDeviceMemory, nullptr);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+// Verify importing a VkImage with a mismatched EGL_TEXTURE_INTERNAL_FORMAT_ANGLE is rejected.
+TEST_P(VulkanImageTest, ClientBufferMismatchedInternalFormatRejected)
+{
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+
+    ANGLE_SKIP_TEST_IF(!IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_vulkan_image"));
+
+    VulkanHelper helper;
+    helper.initializeFromANGLE();
+
+    constexpr VkImageUsageFlags kImageUsageFlags     = VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                                                       VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                                                       VK_IMAGE_USAGE_SAMPLED_BIT;
+    constexpr VkFormatFeatureFlags kRequiredFeatures = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+                                                       VK_FORMAT_FEATURE_TRANSFER_SRC_BIT |
+                                                       VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+
+    struct MismatchCase
+    {
+        VkFormat vkFormat;
+        GLenum internalFormat;
+    };
+    constexpr std::array<MismatchCase, 2> kCases = {{
+        {VK_FORMAT_B8G8R8A8_UNORM, GL_RGBA},
+        {VK_FORMAT_R8_UNORM, GL_RGB},
+    }};
+
+    for (const MismatchCase &testCase : kCases)
+    {
+        VkFormatProperties properties = {};
+        vkGetPhysicalDeviceFormatProperties(helper.getPhysicalDevice(), testCase.vkFormat,
+                                            &properties);
+        if ((properties.optimalTilingFeatures & kRequiredFeatures) != kRequiredFeatures)
+        {
+            continue;
+        }
+
+        VkImage vkImage                   = VK_NULL_HANDLE;
+        VkDeviceMemory vkDeviceMemory     = VK_NULL_HANDLE;
+        VkDeviceSize deviceSize           = 0u;
+        VkImageCreateInfo imageCreateInfo = {};
+        ASSERT_EQ(helper.createImage2D(testCase.vkFormat, 0, kImageUsageFlags, {kWidth, kHeight, 1},
+                                       &vkImage, &vkDeviceMemory, &deviceSize, &imageCreateInfo),
+                  VK_SUCCESS);
+
+        uint64_t info    = reinterpret_cast<uint64_t>(&imageCreateInfo);
+        EGLint attribs[] = {
+            EGL_VULKAN_IMAGE_CREATE_INFO_HI_ANGLE,
+            static_cast<EGLint>((info >> 32) & 0xffffffff),
+            EGL_VULKAN_IMAGE_CREATE_INFO_LO_ANGLE,
+            static_cast<EGLint>(info & 0xffffffff),
+            EGL_TEXTURE_INTERNAL_FORMAT_ANGLE,
+            static_cast<EGLint>(testCase.internalFormat),
+            EGL_NONE,
+        };
+        EGLImageKHR eglImage =
+            eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_VULKAN_IMAGE_ANGLE,
+                              reinterpret_cast<EGLClientBuffer>(&vkImage), attribs);
+        EXPECT_EQ(eglImage, EGL_NO_IMAGE_KHR);
+        EXPECT_EGL_ERROR(EGL_BAD_PARAMETER);
+
+        vkDestroyImage(helper.getDevice(), vkImage, nullptr);
+        vkFreeMemory(helper.getDevice(), vkDeviceMemory, nullptr);
+    }
+}
+
 // Test importing VkImage with eglCreateImageKHR and drawing to make sure no errors occur in setting
 // up the framebuffer, including an imageless framebuffer.
 TEST_P(VulkanImageTest, ClientBufferWithDraw)
@@ -565,6 +1003,7 @@ TEST_P(VulkanImageTest, ClientBufferWithDraw)
 
     ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
     drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
 
     EXPECT_GL_NO_ERROR();
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -655,6 +1094,82 @@ TEST_P(VulkanRGB565Test, ClientBufferWithDraw)
     EXPECT_PIXEL_RECT_EQ(0, 0, kWidth / 2, kHeight, GLColor::yellow);
     EXPECT_PIXEL_RECT_EQ(kWidth / 2, 0, kWidth / 2, kHeight / 2, GLColor::cyan);
     EXPECT_PIXEL_RECT_EQ(kWidth / 2, kHeight / 2, kWidth / 2, kHeight / 2, GLColor::red);
+
+    EXPECT_GL_NO_ERROR();
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    framebuffer.reset();
+    texture.reset();
+
+    glFinish();
+
+    EXPECT_EGL_TRUE(eglDestroyImageKHR(display, eglImage));
+    vkDestroyImage(helper.getDevice(), vkImage, nullptr);
+    vkFreeMemory(helper.getDevice(), vkDeviceMemory, nullptr);
+}
+
+// Test importing a preinitialized VkImage with eglCreateImageKHR and blending to make sure the
+// contents of the image are not discarded.
+TEST_P(VulkanImageTest, ClientBufferPreInitializedAndBlend)
+{
+    EGLWindow *window  = getEGLWindow();
+    EGLDisplay display = window->getDisplay();
+
+    ANGLE_SKIP_TEST_IF(!IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_vulkan_image"));
+
+    VulkanHelper helper;
+    helper.initializeFromANGLE();
+
+    constexpr VkImageUsageFlags kDefaultImageUsageFlags =
+        VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT |
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
+
+    VkImage vkImage                   = VK_NULL_HANDLE;
+    VkDeviceMemory vkDeviceMemory     = VK_NULL_HANDLE;
+    VkDeviceSize deviceSize           = 0u;
+    VkImageCreateInfo imageCreateInfo = {};
+
+    VkResult result = VK_SUCCESS;
+    result = helper.createImage2D(VK_FORMAT_R8G8B8A8_UNORM, 0, kDefaultImageUsageFlags,
+                                  {kWidth, kHeight, 1}, &vkImage, &vkDeviceMemory, &deviceSize,
+                                  &imageCreateInfo);
+    EXPECT_EQ(result, VK_SUCCESS);
+    EXPECT_EQ(imageCreateInfo.sType, VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO);
+
+    // Preinitialize the image
+    helper.writePixels(vkImage, VK_IMAGE_LAYOUT_UNDEFINED, VK_FORMAT_R8G8B8A8_UNORM, {0, 0, 0},
+                       {1, 1, 1}, static_cast<const void *>(&GLColor::red), sizeof(GLColor));
+
+    uint64_t info    = reinterpret_cast<uint64_t>(&imageCreateInfo);
+    EGLint attribs[] = {
+        EGL_VULKAN_IMAGE_CREATE_INFO_HI_ANGLE,
+        static_cast<EGLint>((info >> 32) & 0xffffffff),
+        EGL_VULKAN_IMAGE_CREATE_INFO_LO_ANGLE,
+        static_cast<EGLint>(info & 0xffffffff),
+        EGL_NONE,
+    };
+    EGLImageKHR eglImage = eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_VULKAN_IMAGE_ANGLE,
+                                             reinterpret_cast<EGLClientBuffer>(&vkImage), attribs);
+    EXPECT_NE(eglImage, EGL_NO_IMAGE_KHR);
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, eglImage);
+
+    GLuint textures[1] = {texture};
+    GLenum layouts[1]  = {expectedGLLayoutAfterTransfer(helper)};
+    glAcquireTexturesANGLE(1, textures, layouts);
+
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::yellow);
 
     EXPECT_GL_NO_ERROR();
     glBindFramebuffer(GL_FRAMEBUFFER, 0);

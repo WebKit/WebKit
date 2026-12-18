@@ -1740,7 +1740,6 @@
 		7BFAF8312DE6EB8900327F7F /* UtilsSourcesPlatform-mm.mm in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF67E2DE5C61400327F7F /* UtilsSourcesPlatform-mm.mm */; };
 		7BFAF8322DE6EB8900327F7F /* UtilsSourcesPlatform.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF67F2DE5C61400327F7F /* UtilsSourcesPlatform.cpp */; };
 		7BFAF8802DE6ECA700327F7F /* IntermNode_test.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF8562DE6ECA700327F7F /* IntermNode_test.cpp */; };
-		7BFAF8812DE6ECA700327F7F /* FloatLex_test.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF84C2DE6ECA700327F7F /* FloatLex_test.cpp */; };
 		7BFAF8A72DE6ECA700327F7F /* MSLOutput_test.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF8582DE6ECA700327F7F /* MSLOutput_test.cpp */; };
 		7BFAF8A82DE6ECA700327F7F /* API_test.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF8352DE6ECA700327F7F /* API_test.cpp */; };
 		7BFAF8B12DE6ECA700327F7F /* ImmutableString_test.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF8522DE6ECA700327F7F /* ImmutableString_test.cpp */; };
@@ -4262,7 +4261,6 @@
 		7BFAF8232DE6EADC00327F7F /* libutils.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libutils.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		7BFAF8332DE6EBA700327F7F /* ANGLEUnitTests.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ANGLEUnitTests.xcconfig; sourceTree = "<group>"; };
 		7BFAF8352DE6ECA700327F7F /* API_test.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = API_test.cpp; sourceTree = "<group>"; };
-		7BFAF84C2DE6ECA700327F7F /* FloatLex_test.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FloatLex_test.cpp; sourceTree = "<group>"; };
 		7BFAF8522DE6ECA700327F7F /* ImmutableString_test.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ImmutableString_test.cpp; sourceTree = "<group>"; };
 		7BFAF8532DE6ECA700327F7F /* ImmutableString_test_autogen.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ImmutableString_test_autogen.cpp; sourceTree = "<group>"; };
 		7BFAF8562DE6ECA700327F7F /* IntermNode_test.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = IntermNode_test.cpp; sourceTree = "<group>"; };
@@ -6960,7 +6958,6 @@
 			isa = PBXGroup;
 			children = (
 				7BFAF8352DE6ECA700327F7F /* API_test.cpp */,
-				7BFAF84C2DE6ECA700327F7F /* FloatLex_test.cpp */,
 				7BFAF8522DE6ECA700327F7F /* ImmutableString_test.cpp */,
 				7BFAF8532DE6ECA700327F7F /* ImmutableString_test_autogen.cpp */,
 				7BFAF8562DE6ECA700327F7F /* IntermNode_test.cpp */,
@@ -11297,7 +11294,6 @@
 				7BFAF8E92DE6EDE400327F7F /* FastVector_unittest.cpp in Sources */,
 				7BFAF8ED2DE6EDE400327F7F /* FixedQueue_unittest.cpp in Sources */,
 				7BFAF8E02DE6EDE400327F7F /* FixedVector_unittest.cpp in Sources */,
-				7BFAF8812DE6ECA700327F7F /* FloatLex_test.cpp in Sources */,
 				7B8C091A2F84EC49007E37DE /* GPUTestConfig.cpp in Sources */,
 				7B8C091B2F84EC83007E37DE /* GPUTestExpectationsParser.cpp in Sources */,
 				7BFAF8E52DE6EDE400327F7F /* hash_utils_unittest.cpp in Sources */,

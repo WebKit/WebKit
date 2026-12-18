@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "common/platform.h"
+#include "common/span.h"
 #include "libANGLE/AttributeMap.h"
 
 namespace rx
@@ -25,15 +26,7 @@ using AttributeVector = std::vector<EGLint>;
 // Filter the attribute map and return a vector of attributes that can be passed to the native
 // driver.  Does NOT append EGL_NONE to the vector.
 AttributeVector TrimAttributeMap(const egl::AttributeMap &attributes,
-                                 const EGLint *forwardAttribs,
-                                 size_t forwardAttribsCount);
-
-template <size_t N>
-AttributeVector TrimAttributeMap(const egl::AttributeMap &attributes,
-                                 const EGLint (&forwardAttribs)[N])
-{
-    return TrimAttributeMap(attributes, forwardAttribs, N);
-}
+                                 angle::Span<const EGLint> forwardAttribs);
 
 // Append EGL_NONE to the attribute vector so that it can be passed to a native driver.
 void FinalizeAttributeVector(AttributeVector *attributeVector);

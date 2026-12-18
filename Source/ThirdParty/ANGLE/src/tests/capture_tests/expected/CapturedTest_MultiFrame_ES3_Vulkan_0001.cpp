@@ -31,6 +31,9 @@ const char *const glShaderSource_string_2[] = {
 const char *const glShaderSource_string_3[] = { 
 "precision highp float;\n"
 "void main(void) {\n"
+"\t// Shift-JIS comment: \213t\203K\203\223\203}\225\342\220\263.\n"
+"\t// Shift-JIS backslash trail byte: \225\\.\n"
+"\t// High bytes before octal/hex digits: \2000 \2007 \203A \377f \"quoted\"\n"
 "   gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);\n"
 "}",
 };

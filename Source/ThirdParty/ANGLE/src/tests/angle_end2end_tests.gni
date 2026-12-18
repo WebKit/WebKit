@@ -37,6 +37,7 @@ angle_end2end_tests_sources = [
   "egl_tests/EGLSurfaceTest.cpp",
   "egl_tests/EGLSurfacelessContextTest.cpp",
   "egl_tests/EGLSyncTest.cpp",
+  "egl_tests/EGLWaitUntilWorkScheduledTest.cpp",
   "gl_tests/ActiveTextureCacheTest.cpp",
   "gl_tests/AdvancedBlendTest.cpp",
   "gl_tests/AppBugWorkAroundTest.cpp",
@@ -168,6 +169,7 @@ angle_end2end_tests_sources = [
   "gl_tests/ShaderBinaryTest.cpp",
   "gl_tests/ShaderInterpTest.cpp",
   "gl_tests/ShaderMultisampleInterpolation.cpp",
+  "gl_tests/ShaderMultisampleInterpolation.h",
   "gl_tests/ShaderNonConstGlobalInitializerTest.cpp",
   "gl_tests/ShaderOpTest.cpp",
   "gl_tests/ShaderStorageBufferTest.cpp",
@@ -242,6 +244,7 @@ angle_end2end_tests_sources = [
   "test_utils/system_info_util.cpp",
   "test_utils/system_info_util.h",
 ]
+angle_end2end_tests_android_sources = [ "egl_tests/EGLSurfaceLostTest.cpp" ]
 angle_end2end_tests_ios_sources =
     [ "egl_tests/EGLIOSurfaceClientBufferTest.cpp" ]
 angle_end2end_tests_mac_sources = [
@@ -250,7 +253,6 @@ angle_end2end_tests_mac_sources = [
   "egl_tests/EGLSurfaceTestMac.mm",
   "egl_tests/EGLSyncTestMetalCommandsScheduled.mm",
   "egl_tests/EGLSyncTestMetalSharedEvent.mm",
-  "egl_tests/EGLWaitUntilWorkScheduledTest.cpp",
   "gl_tests/ImageTestMetal.mm",
 ]
 angle_end2end_tests_win_sources = [

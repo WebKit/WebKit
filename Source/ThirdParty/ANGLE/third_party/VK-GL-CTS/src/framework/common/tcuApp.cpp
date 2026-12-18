@@ -318,7 +318,9 @@ void App::onWatchdogTimeout(qpTimeoutReason reason)
 
     m_crashed = true;
 
-    m_testCtx->getLog().terminateCase(QP_TEST_RESULT_TIMEOUT);
+    if (m_testExecutor && m_testExecutor->isInTestCase())
+        m_testCtx->getLog().terminateCase(QP_TEST_RESULT_TIMEOUT);
+
     die("Watchdog timer timeout for %s",
         (reason == QP_TIMEOUT_REASON_INTERVAL_LIMIT ? "touch interval" : "total time"));
 }

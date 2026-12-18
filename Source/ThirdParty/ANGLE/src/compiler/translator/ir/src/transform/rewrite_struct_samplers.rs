@@ -73,13 +73,22 @@
 // Ultimately, the access chains are used in a Load or Call instruction.  In
 // the monomorphize_unsupported_functions pass, sampler array parameters are eliminated if passed a
 // sampler-in-struct, so only the access chain leading to a sampler (not array) needs replacement.
+//
+// With `Options::name_by_path`, the extracted samplers are instead named after a hash of the path
+// to the sampler, such as `extractedSampler_<16 hex digits>` for `u.m.s`.  This is used for the GL
+// backend, where the uniforms of the shader stages of a program are matched by name.
 
 use crate::ir::*;
 use crate::*;
 
+pub struct Options {
+    pub name_by_path: bool,
+}
+
 #[derive(Clone)]
 #[cfg_attr(debug_assertions, derive(Debug))]
 struct FieldInfo {
+    name: &'static IrStr,
     has_sampler: bool,
     has_only_samplers: bool,
     base_type_id: TypeId,
@@ -134,13 +143,14 @@ struct State<'a> {
     access_chains: Vec<Option<AccessChain>>,
 }
 
-pub fn run(ir: &mut IR) {
+pub fn run(ir: &mut IR, options: &Options) {
     let struct_info = gather_struct_info(&mut ir.meta);
     if struct_info.is_empty() {
         return;
     }
 
-    let extracted_sampler_map = declare_extracted_samplers(&mut ir.meta, &struct_info);
+    let extracted_sampler_map =
+        declare_extracted_samplers(&mut ir.meta, &struct_info, options.name_by_path);
     let access_chains = vec![None; ir.meta.total_register_count() as usize];
 
     let mut state =
@@ -178,6 +188,7 @@ fn gather_struct_info(ir_meta: &mut IRMeta) -> Vec<StructInfo> {
                         gather_field_info(
                             ir_meta,
                             &struct_info,
+                            field.name.name,
                             field.type_id,
                             field.precision,
                             vec![],
@@ -238,6 +249,7 @@ fn gather_struct_info(ir_meta: &mut IRMeta) -> Vec<StructInfo> {
 fn gather_field_info(
     ir_meta: &IRMeta,
     struct_info: &Vec<StructInfo>,
+    name: &'static IrStr,
     field_type_id: TypeId,
     precision: Precision,
     mut arrayness: Vec<u32>,
@@ -246,6 +258,7 @@ fn gather_field_info(
 
     if field_type_info.is_sampled_image() {
         FieldInfo {
+            name,
             has_sampler: true,
             has_only_samplers: true,
             base_type_id: field_type_id,
@@ -256,9 +269,10 @@ fn gather_field_info(
         match *field_type_info {
             Type::Array(element_type_id, size) => {
                 arrayness.push(size);
-                gather_field_info(ir_meta, struct_info, element_type_id, precision, arrayness)
+                gather_field_info(ir_meta, struct_info, name, element_type_id, precision, arrayness)
             }
             Type::Struct(..) => FieldInfo {
+                name,
                 has_sampler: struct_info[field_type_id.id as usize].has_sampler,
                 has_only_samplers: struct_info[field_type_id.id as usize].first_sampler_only_field
                     == 0,
@@ -267,6 +281,7 @@ fn gather_field_info(
                 precision: Precision::NotApplicable,
             },
             _ => FieldInfo {
+                name,
                 has_sampler: false,
                 has_only_samplers: false,
                 base_type_id: field_type_id,
@@ -296,9 +311,24 @@ fn get_variable_base_type_and_arrayness(ir_meta: &IRMeta, id: VariableId) -> (Ty
     (type_id, arrayness)
 }
 
+// The prefix of the names of samplers extracted from structs, whether named after their index or a
+// hash of their path.  This must match kExtractedSamplerNamePrefix.
+const EXTRACTED_SAMPLER_PREFIX: &IrStr = b"extractedSampler";
+
+// Returns the suffix of EXTRACTED_SAMPLER_PREFIX that names the sampler extracted from the given
+// path, which is in the form `uniform.field.field...`.  The suffix is made of a hash of the path
+// (64-bit FNV-1a).  This must match GetExtractedSamplerNameFromPath() in RewriteStructSamplers.cpp.
+fn get_extracted_sampler_name_suffix_from_path(sampler_path: &IrStr) -> IrString {
+    let hash = sampler_path.iter().fold(0xcbf29ce484222325u64, |hash, &byte| {
+        (hash ^ byte as u64).wrapping_mul(0x100000001b3)
+    });
+    format!("{:016x}", hash).into_bytes()
+}
+
 fn declare_extracted_samplers(
     ir_meta: &mut IRMeta,
     struct_info: &Vec<StructInfo>,
+    name_by_path: bool,
 ) -> HashMap<PathToSampler, TypedId> {
     let mut next_sampler_index = 0;
     let mut extracted_sampler_map = HashMap::new();
@@ -323,12 +353,18 @@ fn declare_extracted_samplers(
 
         // For every sampler field, declare a new sampler uniform.
         let path = PathToSampler { uniform_var: uniform_id, fields: vec![] };
+        let name_path = if name_by_path {
+            Some(ir_meta.get_variable(uniform_id).name.name.to_vec())
+        } else {
+            None
+        };
         extract_samplers(
             ir_meta,
             &mut extracted_sampler_map,
             struct_info,
             info,
             path,
+            name_path,
             arrayness,
             &mut next_sampler_index,
         );
@@ -344,12 +380,16 @@ fn declare_extracted_samplers(
     extracted_sampler_map
 }
 
+// `name_path` is the path to the field, in the form of `uniform.field.field...`, if the
+// extracted samplers are named after a hash of their path.
+#[allow(clippy::too_many_arguments)]
 fn extract_samplers(
     ir_meta: &mut IRMeta,
     extracted_sampler_map: &mut HashMap<PathToSampler, TypedId>,
     struct_info: &Vec<StructInfo>,
     info: &StructInfo,
     path: PathToSampler,
+    name_path: Option<IrString>,
     arrayness: Vec<u32>,
     next_sampler_index: &mut u32,
 ) {
@@ -358,6 +398,8 @@ fn extract_samplers(
         let field_arrayness = [&arrayness[..], &field_info.arrayness[..]].concat();
         let mut field_path = path.clone();
         field_path.fields.push(field_index as u32);
+        let field_name_path =
+            name_path.as_ref().map(|name_path| [&name_path[..], b".", field_info.name].concat());
 
         // If this field is a sampler itself, declare the sampler.  Otherwise, recursively extract
         // samplers from the field.
@@ -366,6 +408,7 @@ fn extract_samplers(
                 ir_meta,
                 extracted_sampler_map,
                 field_path,
+                field_name_path,
                 field_info.base_type_id,
                 field_arrayness,
                 field_info.precision,
@@ -378,6 +421,7 @@ fn extract_samplers(
                 struct_info,
                 &struct_info[field_info.base_type_id.id as usize],
                 field_path,
+                field_name_path,
                 field_arrayness,
                 next_sampler_index,
             );
@@ -385,10 +429,12 @@ fn extract_samplers(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn extract_sampler(
     ir_meta: &mut IRMeta,
     extracted_sampler_map: &mut HashMap<PathToSampler, TypedId>,
     path: PathToSampler,
+    name_path: Option<IrString>,
     base_type_id: TypeId,
     arrayness: Vec<u32>,
     precision: Precision,
@@ -400,10 +446,15 @@ fn extract_sampler(
         .fold(base_type_id, |type_id, &size| ir_meta.get_array_type_id(type_id, size));
 
     // Declare a uniform for this sampler.
-    // Note: the name must match kExtractedSamplerNamePrefix.
+    // Note: the name must match kExtractedSamplerNamePrefix, or GetExtractedSamplerNameFromPath()
+    // if named after a hash of the path to the sampler.
+    let suffix = match name_path {
+        Some(name_path) => get_extracted_sampler_name_suffix_from_path(&name_path),
+        None => next_sampler_index.to_string().into_bytes(),
+    };
     let sampler = ir_meta
         .declare_variable(
-            Name::new_exact_with_suffix("extractedSampler", *next_sampler_index),
+            Name::new_exact_with_suffix(EXTRACTED_SAMPLER_PREFIX, suffix),
             type_id,
             precision,
             false,

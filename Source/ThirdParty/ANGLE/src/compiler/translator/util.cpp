@@ -832,7 +832,16 @@ bool IsOutputNULL(ShShaderOutput output)
 
 bool IsOutputESSL(ShShaderOutput output)
 {
-    return output == SH_ESSL_OUTPUT;
+    switch (output)
+    {
+        case SH_ESSL_300_OUTPUT:
+        case SH_ESSL_310_OUTPUT:
+        case SH_ESSL_320_OUTPUT:
+            return true;
+        default:
+            break;
+    }
+    return false;
 }
 
 bool IsOutputGLSL(ShShaderOutput output)

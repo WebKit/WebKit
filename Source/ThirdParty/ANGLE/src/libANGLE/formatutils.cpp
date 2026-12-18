@@ -1120,8 +1120,8 @@ static InternalFormatInfoMap BuildInternalFormatInfoMap()
     AddRGBAXFormat(&map, GL_RGBX8_SRGB_ANGLEX,      true,   FB< 8,  8,  8,  0, 8, 0>(), GL_RGB,          GL_UNSIGNED_BYTE,                  GL_UNSIGNED_NORMALIZED, true, RequireRGBXSRGBSupport,                            AlwaysSupported, RequireRGBXSRGBSupport,                            RequireRGBXSRGBSupport,                           NeverSupported);
 
     // Special format to emulate BGR8 with BGRA8 within ANGLE.
-    AddRGBAXFormat(&map, GL_BGRX8_ANGLEX,      true,  FB< 8,  8,  8,  0, 8, 0>(), GL_BGRA_EXT,     GL_UNSIGNED_BYTE,                  GL_UNSIGNED_NORMALIZED, false, RequireExt<&Extensions::textureFormatBGRA8888EXT>, AlwaysSupported,  NeverSupported,                                    NeverSupported,                                NeverSupported);
-    AddRGBAXFormat(&map, GL_BGRX8_SRGB_ANGLEX,      true,  FB< 8,  8,  8,  0, 8, 0>(), GL_BGRA_EXT,     GL_UNSIGNED_BYTE,                  GL_UNSIGNED_NORMALIZED, true, RequireBGRXSRGBSupport,                           AlwaysSupported,  NeverSupported,                                    NeverSupported,                                NeverSupported);
+    AddRGBAXFormat(&map, GL_BGRX8_ANGLEX,      true,  FB< 8,  8,  8,  0, 8, 0>(), GL_RGB,          GL_UNSIGNED_BYTE,                  GL_UNSIGNED_NORMALIZED, false, RequireExt<&Extensions::textureFormatBGRA8888EXT>, AlwaysSupported,  RequireExt<&Extensions::textureFormatBGRA8888EXT>, NeverSupported,                                NeverSupported);
+    AddRGBAXFormat(&map, GL_BGRX8_SRGB_ANGLEX,      true,  FB< 8,  8,  8,  0, 8, 0>(), GL_RGB,          GL_UNSIGNED_BYTE,                  GL_UNSIGNED_NORMALIZED, true, RequireBGRXSRGBSupport,                           AlwaysSupported,  RequireBGRXSRGBSupport,                            NeverSupported,                                NeverSupported);
 
     // This format is supported on ES 2.0 with two extensions, so keep it out-of-line to not widen the table above even more.
     //                 | Internal format     |sized| R | G | B | A |S | Format         | Type                             | Component type        | SRGB | Texture supported                                                                            | Filterable     | Texture attachment                               | Renderbuffer                                   | Blend
@@ -1726,7 +1726,7 @@ GLuint InternalFormat::computePixelBytes(GLenum formatType) const
     // It shouldn't be these internal formats
     ASSERT(sizedInternalFormat != GL_RGBX8_SRGB_ANGLEX &&
            sizedInternalFormat != GL_BGRX8_SRGB_ANGLEX);
-    if (sizedInternalFormat == GL_RGBX8_ANGLE)
+    if (sizedInternalFormat == GL_RGBX8_ANGLE || sizedInternalFormat == GL_BGRX8_ANGLEX)
     {
         components = 4;
     }
@@ -2220,7 +2220,7 @@ static_assert(static_cast<uint32_t>(VertexAttribType::Int2101010) == 15);
 static_assert(static_cast<uint32_t>(VertexAttribType::UnsignedInt1010102) == 16);
 static_assert(static_cast<uint32_t>(VertexAttribType::Int1010102) == 17);
 
-const angle::FormatID kVertexFormatPureInteger[kVertexFormatCount][4] = {
+const VertexFormatTable kVertexFormatPureInteger = {{
     // Byte
     {angle::FormatID::R8_SINT, angle::FormatID::R8G8_SINT, angle::FormatID::R8G8B8_SINT,
      angle::FormatID::R8G8B8A8_SINT},
@@ -2271,9 +2271,9 @@ const angle::FormatID kVertexFormatPureInteger[kVertexFormatCount][4] = {
     // Int1010102
     {angle::FormatID::NONE, angle::FormatID::NONE, angle::FormatID::X2R10G10B10_SINT_VERTEX,
      angle::FormatID::A2R10G10B10_SINT_VERTEX},
-};
+}};
 
-const angle::FormatID kVertexFormatNormalized[kVertexFormatCount][4] = {
+const VertexFormatTable kVertexFormatNormalized = {{
     // Byte
     {angle::FormatID::R8_SNORM, angle::FormatID::R8G8_SNORM, angle::FormatID::R8G8B8_SNORM,
      angle::FormatID::R8G8B8A8_SNORM},
@@ -2324,9 +2324,9 @@ const angle::FormatID kVertexFormatNormalized[kVertexFormatCount][4] = {
     // Int1010102
     {angle::FormatID::NONE, angle::FormatID::NONE, angle::FormatID::X2R10G10B10_SNORM_VERTEX,
      angle::FormatID::A2R10G10B10_SNORM_VERTEX},
-};
+}};
 
-const angle::FormatID kVertexFormatScaled[kVertexFormatCount][4] = {
+const VertexFormatTable kVertexFormatScaled = {{
     // Byte
     {angle::FormatID::R8_SSCALED, angle::FormatID::R8G8_SSCALED, angle::FormatID::R8G8B8_SSCALED,
      angle::FormatID::R8G8B8A8_SSCALED},
@@ -2377,7 +2377,7 @@ const angle::FormatID kVertexFormatScaled[kVertexFormatCount][4] = {
     // Int1010102
     {angle::FormatID::NONE, angle::FormatID::NONE, angle::FormatID::X2R10G10B10_SSCALED_VERTEX,
      angle::FormatID::A2R10G10B10_SSCALED_VERTEX},
-};
+}};
 
 angle::FormatID GetVertexFormatID(const VertexAttribute &attrib, VertexAttribType currentValueType)
 {

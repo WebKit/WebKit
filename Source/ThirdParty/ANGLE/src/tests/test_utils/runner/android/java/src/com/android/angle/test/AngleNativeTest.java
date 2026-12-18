@@ -133,6 +133,13 @@ public class AngleNativeTest
         }
 
         mStdoutFilePath = intent.getStringExtra(NativeTestIntent.EXTRA_STDOUT_FILE);
+        if (mStdoutFilePath == null)
+        {
+            // Ran via the launcher icon or a plain "am start". The native runner needs
+            // someplace to write stdout
+            mStdoutFilePath = new File(activity.getFilesDir(), "stdout.txt").getAbsolutePath();
+            Log.i(TAG, "No stdout file given, using " + mStdoutFilePath);
+        }
     }
 
     private void appendCommandLineFlags(String flags)
@@ -142,10 +149,19 @@ public class AngleNativeTest
 
     public void postStart(final Activity activity)
     {
+        postStart(activity, null);
+    }
+
+    public void postStart(final Activity activity, final Runnable preRunTask)
+    {
         final Runnable runTestsTask = new Runnable() {
             @Override
             public void run()
             {
+                if (preRunTask != null)
+                {
+                    preRunTask.run();
+                }
                 runTests(activity);
             }
         };

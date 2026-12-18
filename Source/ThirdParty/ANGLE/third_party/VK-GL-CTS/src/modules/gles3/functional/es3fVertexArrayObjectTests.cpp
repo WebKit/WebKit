@@ -33,13 +33,13 @@
 
 #include "deRandom.hpp"
 #include "deString.h"
-#include "deMemory.h"
 
 #include <vector>
 #include <string>
 #include <memory>
 
 #include "glw.h"
+#include <cstring>
 
 using std::string;
 using std::vector;
@@ -296,21 +296,21 @@ uint8_t *VertexArrayObjectTest::generateIndices(void)
         case GL_UNSIGNED_INT:
         {
             GLuint v = (GLuint)m_random.getInt(m_spec.indexRangeMin, m_spec.indexRangeMax);
-            deMemcpy(pos, &v, sizeof(v));
+            std::memcpy(pos, &v, sizeof(v));
             break;
         }
 
         case GL_UNSIGNED_SHORT:
         {
             GLushort v = (GLushort)m_random.getInt(m_spec.indexRangeMin, m_spec.indexRangeMax);
-            deMemcpy(pos, &v, sizeof(v));
+            std::memcpy(pos, &v, sizeof(v));
             break;
         }
 
         case GL_UNSIGNED_BYTE:
         {
             GLubyte v = (GLubyte)m_random.getInt(m_spec.indexRangeMin, m_spec.indexRangeMax);
-            deMemcpy(pos, &v, sizeof(v));
+            std::memcpy(pos, &v, sizeof(v));
             break;
         }
 
@@ -376,7 +376,7 @@ uint8_t *VertexArrayObjectTest::createRandomBufferData(const BufferSpec &buffer)
             case GL_FLOAT:
             {
                 float v = buffer.floatRangeMin + (buffer.floatRangeMax - buffer.floatRangeMin) * m_random.getFloat();
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -384,7 +384,7 @@ uint8_t *VertexArrayObjectTest::createRandomBufferData(const BufferSpec &buffer)
             case GL_INT:
             {
                 GLint v = m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -392,7 +392,7 @@ uint8_t *VertexArrayObjectTest::createRandomBufferData(const BufferSpec &buffer)
             case GL_UNSIGNED_INT:
             {
                 GLuint v = m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -400,7 +400,7 @@ uint8_t *VertexArrayObjectTest::createRandomBufferData(const BufferSpec &buffer)
             case GL_SHORT:
             {
                 GLshort v = (GLshort)m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -408,7 +408,7 @@ uint8_t *VertexArrayObjectTest::createRandomBufferData(const BufferSpec &buffer)
             case GL_UNSIGNED_SHORT:
             {
                 GLushort v = (GLushort)m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -416,7 +416,7 @@ uint8_t *VertexArrayObjectTest::createRandomBufferData(const BufferSpec &buffer)
             case GL_BYTE:
             {
                 GLbyte v = (GLbyte)m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -424,7 +424,7 @@ uint8_t *VertexArrayObjectTest::createRandomBufferData(const BufferSpec &buffer)
             case GL_UNSIGNED_BYTE:
             {
                 GLubyte v = (GLubyte)m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -965,21 +965,21 @@ uint8_t *MultiVertexArrayObjectTest::generateIndices(void)
         case GL_UNSIGNED_INT:
         {
             GLuint v = (GLuint)m_random.getInt(m_spec.indexRangeMin, m_spec.indexRangeMax);
-            deMemcpy(pos, &v, sizeof(v));
+            std::memcpy(pos, &v, sizeof(v));
             break;
         }
 
         case GL_UNSIGNED_SHORT:
         {
             GLushort v = (GLushort)m_random.getInt(m_spec.indexRangeMin, m_spec.indexRangeMax);
-            deMemcpy(pos, &v, sizeof(v));
+            std::memcpy(pos, &v, sizeof(v));
             break;
         }
 
         case GL_UNSIGNED_BYTE:
         {
             GLubyte v = (GLubyte)m_random.getInt(m_spec.indexRangeMin, m_spec.indexRangeMax);
-            deMemcpy(pos, &v, sizeof(v));
+            std::memcpy(pos, &v, sizeof(v));
             break;
         }
 
@@ -1045,7 +1045,7 @@ uint8_t *MultiVertexArrayObjectTest::createRandomBufferData(const BufferSpec &bu
             case GL_FLOAT:
             {
                 float v = buffer.floatRangeMin + (buffer.floatRangeMax - buffer.floatRangeMin) * m_random.getFloat();
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -1053,7 +1053,7 @@ uint8_t *MultiVertexArrayObjectTest::createRandomBufferData(const BufferSpec &bu
             case GL_INT:
             {
                 GLint v = m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -1061,7 +1061,7 @@ uint8_t *MultiVertexArrayObjectTest::createRandomBufferData(const BufferSpec &bu
             case GL_UNSIGNED_INT:
             {
                 GLuint v = (GLuint)m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -1069,7 +1069,7 @@ uint8_t *MultiVertexArrayObjectTest::createRandomBufferData(const BufferSpec &bu
             case GL_SHORT:
             {
                 GLshort v = (GLshort)m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -1077,7 +1077,7 @@ uint8_t *MultiVertexArrayObjectTest::createRandomBufferData(const BufferSpec &bu
             case GL_UNSIGNED_SHORT:
             {
                 GLushort v = (GLushort)m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -1085,7 +1085,7 @@ uint8_t *MultiVertexArrayObjectTest::createRandomBufferData(const BufferSpec &bu
             case GL_BYTE:
             {
                 GLbyte v = (GLbyte)m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }
@@ -1093,7 +1093,7 @@ uint8_t *MultiVertexArrayObjectTest::createRandomBufferData(const BufferSpec &bu
             case GL_UNSIGNED_BYTE:
             {
                 GLubyte v = (GLubyte)m_random.getInt(buffer.intRangeMin, buffer.intRangeMax);
-                deMemcpy(componentItr, &v, sizeof(v));
+                std::memcpy(componentItr, &v, sizeof(v));
                 componentItr += sizeof(v);
                 break;
             }

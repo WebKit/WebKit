@@ -285,6 +285,8 @@ class RewriteR32fImagesTraverser : public TIntermTraverser
         TLayoutQualifier layoutQualifier    = type.getLayoutQualifier();
         layoutQualifier.imageInternalFormat = EiifR32UI;
         newType->setLayoutQualifier(layoutQualifier);
+        // Use highp for the uint image to preserve the 32-bit float bit patterns.
+        newType->setPrecision(EbpHigh);
 
         switch (type.getBasicType())
         {

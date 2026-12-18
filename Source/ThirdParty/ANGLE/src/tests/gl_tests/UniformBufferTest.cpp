@@ -4958,6 +4958,10 @@ class UniformBufferMemoryTest : public UniformBufferTest
 // supposedly to issue flush if needed.
 TEST_P(UniformBufferMemoryTest, BufferDataInLoopManyTimes)
 {
+    // This test relies on ANGLE internal performance counters and should only run with ANGLE's EGL
+    // driver.
+    ANGLE_SKIP_TEST_IF(getDriverType() != GLESDriverType::AngleEGL);
+
     GLPerfMonitor monitor;
     glBeginPerfMonitorAMD(monitor);
 

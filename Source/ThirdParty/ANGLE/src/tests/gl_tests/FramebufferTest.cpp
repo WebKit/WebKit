@@ -7,6 +7,7 @@
 //   Various tests related for Frambuffers.
 //
 
+#include <algorithm>
 #include <array>
 
 #include "common/mathutil.h"
@@ -12166,6 +12167,45 @@ TEST_P(LargeRenderbufferTest, DepthComponent24NPOT16385)
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
 }
 
+// Test that NPOT depth renderbuffers whose power-of-two-rounded driver size wraps around 32 bits
+// generate GL_OUT_OF_MEMORY when rejectRenderbufferStorageWrappingDriverSize is enabled.  Unlike
+// the sizes in the tests above, these are not already rejected by the frontend's size limit.
+TEST_P(LargeRenderbufferTest, DepthComponent16NPOTWrap)
+{
+    ANGLE_SKIP_TEST_IF(
+        !getEGLWindow()->isFeatureEnabled(Feature::RejectRenderbufferStorageWrappingDriverSize));
+
+    // The multisampled size is rounded up to 16384, so with 4 bytes per pixel and 4 samples it
+    // takes 2^32 bytes.  The single-sampled size is rounded up to 32768, so with 4 bytes per pixel
+    // it also takes 2^32 bytes.
+    constexpr GLsizei kMultisampleSize  = 8193;
+    constexpr GLsizei kSingleSampleSize = 16385;
+    constexpr GLsizei kSamples          = 4;
+
+    GLint maxRenderbufferSize = 0;
+    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxRenderbufferSize);
+    GLint maxSamples = 0;
+    glGetInternalformativ(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, GL_SAMPLES, 1, &maxSamples);
+    ANGLE_SKIP_TEST_IF(maxRenderbufferSize < kMultisampleSize || maxSamples < kSamples);
+
+    {
+        GLRenderbuffer renderbuffer;
+        glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, kSamples, GL_DEPTH_COMPONENT16,
+                                         kMultisampleSize, kMultisampleSize);
+        EXPECT_GL_ERROR(GL_OUT_OF_MEMORY);
+    }
+
+    if (maxRenderbufferSize >= kSingleSampleSize)
+    {
+        GLRenderbuffer renderbuffer;
+        glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, kSingleSampleSize,
+                              kSingleSampleSize);
+        EXPECT_GL_ERROR(GL_OUT_OF_MEMORY);
+    }
+}
+
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(LargeRenderbufferTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND(
     LargeRenderbufferTest,
@@ -12306,6 +12346,524 @@ void main() {
     ASSERT_GL_NO_ERROR();
 }
 
+class FlushBeforeFboAttachmentReallocationTest : public ANGLETest<>
+{
+  protected:
+    FlushBeforeFboAttachmentReallocationTest()
+    {
+        setWindowWidth(64);
+        setWindowHeight(64);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+        setConfigDepthBits(24);
+        setConfigStencilBits(8);
+    }
+
+    void testSetUp() override
+    {
+        mSampleProgram.makeRaster(essl3_shaders::vs::Texture2DLod(),
+                                  essl3_shaders::fs::Texture2DLod());
+        ASSERT_TRUE(mSampleProgram.valid());
+        mLodUniform = glGetUniformLocation(mSampleProgram, essl3_shaders::LodUniform());
+        ASSERT_NE(-1, mLodUniform);
+    }
+
+    // Renders |texture| sampled at |lod| into a new framebuffer and checks that every pixel is
+    // within |tolerance| of |expected|.
+    void expectTextureColorNear(GLuint texture, GLfloat lod, const GLColor &expected, int tolerance)
+    {
+        GLTexture outTex;
+        glBindTexture(GL_TEXTURE_2D, outTex);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kVerifySize, kVerifySize);
+        GLFramebuffer outFbo;
+        glBindFramebuffer(GL_FRAMEBUFFER, outFbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, outTex, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        glViewport(0, 0, kVerifySize, kVerifySize);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glUseProgram(mSampleProgram);
+        glUniform1f(mLodUniform, lod);
+        drawQuad(mSampleProgram, essl3_shaders::PositionAttrib(), 0.5f);
+        EXPECT_PIXEL_RECT_NEAR(0, 0, kVerifySize, kVerifySize, expected, tolerance);
+    }
+
+    // ETC2 RGB8 data whose 4x4 blocks all decode to near-solid green (0, 253, 0, 255).
+    static std::vector<uint8_t> MakeEtc2GreenData(GLsizei width, GLsizei height)
+    {
+        constexpr std::array<uint8_t, 8> kGreenBlock = {0x00, 0xF8, 0x00, 0x02,
+                                                        0xFF, 0xFF, 0x00, 0x00};
+        const size_t blockCount =
+            static_cast<size_t>(rx::UnsignedCeilDivide(static_cast<unsigned int>(width), 4u)) *
+            rx::UnsignedCeilDivide(static_cast<unsigned int>(height), 4u);
+        std::vector<uint8_t> data;
+        data.reserve(blockCount * kGreenBlock.size());
+        for (size_t block = 0; block < blockCount; ++block)
+        {
+            data.insert(data.end(), kGreenBlock.begin(), kGreenBlock.end());
+        }
+        return data;
+    }
+
+    static constexpr GLsizei kVerifySize = 16;
+
+    GLProgram mSampleProgram;
+    GLint mLodUniform = -1;
+};
+
+// Verify re-specifying an FBO-attached color texture as compressed while the framebuffer is bound
+// and a draw into the texture and a draw sampling it are pending, then re-specifying it as
+// renderable and rendering into it.
+TEST_P(FlushBeforeFboAttachmentReallocationTest, RespecifyAttachedTextureAsCompressed)
+{
+    constexpr GLsizei kWidth             = 7;
+    constexpr GLsizei kHeight            = 32;
+    const std::vector<uint8_t> etc2Green = MakeEtc2GreenData(kWidth, kHeight);
+
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+    ANGLE_GL_PROGRAM(drawTexture, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLTexture sampledTex;
+    glBindTexture(GL_TEXTURE_2D, sampledTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kVerifySize, kVerifySize);
+    GLFramebuffer sampledFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, sampledFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sampledTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Render red into the attached texture, then sample it into sampledFbo.
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glViewport(0, 0, kWidth, kHeight);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
+    glBindFramebuffer(GL_FRAMEBUFFER, sampledFbo);
+    glViewport(0, 0, kVerifySize, kVerifySize);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    drawQuad(drawTexture, essl1_shaders::PositionAttrib(), 0.5f);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+
+    // Re-specify the attached image as compressed, which makes it non-renderable.
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGB8_ETC2, kWidth, kHeight, 0,
+                           static_cast<GLsizei>(etc2Green.size()), etc2Green.data());
+    ASSERT_GL_NO_ERROR();
+    EXPECT_GLENUM_EQ(GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT,
+                     glCheckFramebufferStatus(GL_FRAMEBUFFER));
+
+    // The pending draws saw the red contents, and the texture now holds the compressed data.
+    glBindFramebuffer(GL_FRAMEBUFFER, sampledFbo);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kVerifySize, kVerifySize, GLColor::red);
+    expectTextureColorNear(tex, 0.0f, GLColor::green, 4);
+
+    // Re-specify it as renderable again, then render into it and sample it.
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 nullptr);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kWidth, kHeight);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::blue);
+    expectTextureColorNear(tex, 0.0f, GLColor::blue, 0);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Verify re-specifying an attached mutable texture with glTexStorage2D while a draw into it is
+// pending, then rendering into the new storage.
+TEST_P(FlushBeforeFboAttachmentReallocationTest, RespecifyAttachedTextureWithTexStorage2D)
+{
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 16, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, 16, 16);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
+
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 8, 8);
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glViewport(0, 0, 8, 8);
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, 8, 8, GLColor::green);
+    expectTextureColorNear(tex, 0.0f, GLColor::green, 0);
+}
+
+// Verify re-specifying FBO-attached color and depth/stencil renderbuffers while the framebuffer is
+// bound and a draw into them is pending, then rendering into them with depth and stencil testing.
+TEST_P(FlushBeforeFboAttachmentReallocationTest, RespecifyAttachedRenderbuffers)
+{
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+
+    GLRenderbuffer color;
+    glBindRenderbuffer(GL_RENDERBUFFER, color);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 16, 16);
+
+    GLRenderbuffer depthStencil;
+    glBindRenderbuffer(GL_RENDERBUFFER, depthStencil);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, 16, 16);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
+                              depthStencil);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Leave a pending draw that writes color, depth and stencil.
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_STENCIL_TEST);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+    glStencilFunc(GL_ALWAYS, 1, 0xFF);
+    glViewport(0, 0, 16, 16);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
+
+    // Re-specify both attachments with a different size (and format for the color one).
+    glBindRenderbuffer(GL_RENDERBUFFER, color);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGB565, 8, 8);
+    glBindRenderbuffer(GL_RENDERBUFFER, depthStencil);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, 8, 8);
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, 8, 8);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    // Green passes both tests and sets stencil to 1.  The first red quad is in front but fails the
+    // stencil test, and the second one passes the stencil test but is behind.
+    glStencilFunc(GL_ALWAYS, 1, 0xFF);
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
+    glStencilFunc(GL_EQUAL, 0, 0xFF);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), -0.5f);
+    glStencilFunc(GL_EQUAL, 1, 0xFF);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, 8, 8, GLColor::green);
+    ASSERT_GL_NO_ERROR();
+}
+
+// Verify deleting an FBO-attached texture and renderbuffer while the framebuffer is bound and a
+// draw into them is pending, which detaches them, then rendering into a new texture.
+TEST_P(FlushBeforeFboAttachmentReallocationTest, DeleteAttachmentsWithPendingWork)
+{
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+
+    {
+        GLFramebuffer fbo;
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        {
+            GLTexture color;
+            glBindTexture(GL_TEXTURE_2D, color);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 16, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+            GLRenderbuffer depth;
+            glBindRenderbuffer(GL_RENDERBUFFER, depth);
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, 16, 16);
+
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+            glEnable(GL_DEPTH_TEST);
+            glViewport(0, 0, 16, 16);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
+            // |color| and |depth| are deleted, and thus detached from |fbo|, here.
+        }
+        ASSERT_GL_NO_ERROR();
+        EXPECT_GLENUM_EQ(GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT,
+                         glCheckFramebufferStatus(GL_FRAMEBUFFER));
+        glDisable(GL_DEPTH_TEST);
+    }
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 16, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, 16, 16);
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, 16, 16, GLColor::green);
+    expectTextureColorNear(tex, 0.0f, GLColor::green, 0);
+}
+
+// Verify glCopyTexImage2D into a texture whose level 0 is attached to the read framebuffer (into
+// level 1 and into level 0 itself) and glGenerateMipmap on the attached texture, each while a draw
+// into level 0 is pending.  Every level is checked by sampling it.  Copying level 0 into itself is
+// a texture copying feedback loop with undefined results, so only its success is checked.
+TEST_P(FlushBeforeFboAttachmentReallocationTest, CopyTexImage2DAndGenerateMipmapOnAttachedTexture)
+{
+    constexpr GLsizei kSize = 16;
+
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1);
+
+    GLFramebuffer fbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kSize, kSize);
+
+    // Define level 1 from level 0.
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
+    glCopyTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 0, 0, kSize / 2, kSize / 2, 0);
+    ASSERT_GL_NO_ERROR();
+
+    // Re-specify level 0 from itself, then render into it.
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.0f);
+    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 0, 0, kSize, kSize, 0);
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+
+    expectTextureColorNear(tex, 0.0f, GLColor::green, 0);
+    expectTextureColorNear(tex, 1.0f, GLColor::red, 0);
+
+    // Regenerate level 1 from level 0.
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glViewport(0, 0, kSize, kSize);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.0f);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    ASSERT_GL_NO_ERROR();
+
+    expectTextureColorNear(tex, 0.0f, GLColor::blue, 0);
+    expectTextureColorNear(tex, 1.0f, GLColor::blue, 0);
+}
+
+// Verify re-specifying a texture that ANGLE's GL backend rendered to through its own framebuffer
+// (glCopyTextureCHROMIUM with flipY uses a shader blit), while that copy and a draw sampling the
+// texture are pending.
+TEST_P(FlushBeforeFboAttachmentReallocationTest, RespecifyAfterCopyTextureCHROMIUM)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_CHROMIUM_copy_texture"));
+
+    constexpr GLsizei kSize              = 8;
+    const std::vector<uint8_t> etc2Green = MakeEtc2GreenData(kSize, kSize);
+    const std::vector<GLColor> redPixels(kSize * kSize, GLColor::red);
+
+    ANGLE_GL_PROGRAM(drawTexture, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
+
+    GLTexture srcTex;
+    glBindTexture(GL_TEXTURE_2D, srcTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 redPixels.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    GLTexture dstTex;
+    glBindTexture(GL_TEXTURE_2D, dstTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glCopyTextureCHROMIUM(srcTex, 0, GL_TEXTURE_2D, dstTex, 0, GL_RGBA, GL_UNSIGNED_BYTE, GL_TRUE,
+                          GL_FALSE, GL_FALSE);
+    ASSERT_GL_NO_ERROR();
+
+    GLTexture sampledTex;
+    glBindTexture(GL_TEXTURE_2D, sampledTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kVerifySize, kVerifySize);
+    GLFramebuffer sampledFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, sampledFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sampledTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kVerifySize, kVerifySize);
+    glBindTexture(GL_TEXTURE_2D, dstTex);
+    drawQuad(drawTexture, essl1_shaders::PositionAttrib(), 0.5f);
+
+    glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGB8_ETC2, kSize, kSize, 0,
+                           static_cast<GLsizei>(etc2Green.size()), etc2Green.data());
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, sampledFbo);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kVerifySize, kVerifySize, GLColor::red);
+    expectTextureColorNear(dstTex, 0.0f, GLColor::green, 4);
+
+    // Copy into it again, which re-specifies it as RGBA8.
+    glCopyTextureCHROMIUM(srcTex, 0, GL_TEXTURE_2D, dstTex, 0, GL_RGBA, GL_UNSIGNED_BYTE, GL_TRUE,
+                          GL_FALSE, GL_FALSE);
+    ASSERT_GL_NO_ERROR();
+    expectTextureColorNear(dstTex, 0.0f, GLColor::red, 0);
+}
+
+// Verify that a shared texture rendered to on one context can be re-specified on a shared context
+// while that draw is pending, and that both contexts render into it correctly afterwards.
+TEST_P(FlushBeforeFboAttachmentReallocationTest, SharedContextReallocationOfAttachedColorTexture)
+{
+    constexpr GLsizei kSize = 8;
+    // (8 / 4) * (8 / 4) blocks of 8 bytes.
+    const std::vector<uint8_t> etc2Data(32, 0);
+
+    // Programs are shared with the second context.
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    ANGLE_GL_PROGRAM(drawGreen, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+    ANGLE_GL_PROGRAM(drawBlue, essl1_shaders::vs::Simple(), essl1_shaders::fs::Blue());
+
+    EGLWindow *window        = getEGLWindow();
+    const EGLDisplay display = window->getDisplay();
+    const EGLSurface surface = window->getSurface();
+    const EGLContext ctx1    = eglGetCurrentContext();
+
+    EGLint extraAttributes[] = {EGL_CONTEXT_VIRTUALIZATION_GROUP_ANGLE, 1, EGL_NONE};
+    if (!IsEGLDisplayExtensionEnabled(display, "EGL_ANGLE_context_virtualization"))
+    {
+        extraAttributes[0] = EGL_NONE;
+    }
+    const EGLContext ctx2 = window->createContext(ctx1, extraAttributes);
+    ASSERT_NE(ctx2, EGL_NO_CONTEXT);
+    struct [[nodiscard]] ScopedContext2
+    {
+        EGLDisplay display;
+        EGLSurface surface;
+        EGLContext ctx1;
+        EGLContext ctx2;
+        ~ScopedContext2()
+        {
+            if (ctx2 != EGL_NO_CONTEXT)
+            {
+                eglMakeCurrent(display, surface, surface, ctx1);
+                eglDestroyContext(display, ctx2);
+            }
+        }
+    } ctx2Guard{display, surface, ctx1, ctx2};
+
+    GLTexture sharedTex;
+    glBindTexture(GL_TEXTURE_2D, sharedTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    GLFramebuffer fbo1;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo1);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sharedTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kSize, kSize);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
+    ASSERT_GL_NO_ERROR();
+
+    // Switch to the shared context without reading back on the first one.
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, surface, surface, ctx2));
+
+    // Re-specify the texture as compressed and back while it is still attached to fbo1, then
+    // render into it through a framebuffer of the second context.
+    glBindTexture(GL_TEXTURE_2D, sharedTex);
+    glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGB8_ETC2, kSize, kSize, 0,
+                           static_cast<GLsizei>(etc2Data.size()), etc2Data.data());
+    ASSERT_GL_NO_ERROR();
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    {
+        GLFramebuffer fbo2;
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo2);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sharedTex, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        glViewport(0, 0, kSize, kSize);
+        drawQuad(drawGreen, essl1_shaders::PositionAttrib(), 0.0f);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    glFinish();
+
+    // Back on the first context, render into the re-specified texture.  Changes made to it on the
+    // second context are only guaranteed to be visible here once it is attached again, so attach
+    // it to a new framebuffer.
+    ASSERT_EGL_TRUE(eglMakeCurrent(display, surface, surface, ctx1));
+    GLFramebuffer fbo3;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo3);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sharedTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+    glViewport(0, 0, kSize, kSize);
+    drawQuad(drawBlue, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::blue);
+    expectTextureColorNear(sharedTex, 0.0f, GLColor::blue, 0);
+
+    const EGLContext toDestroy = ctx2Guard.ctx2;
+    ctx2Guard.ctx2             = EGL_NO_CONTEXT;
+    ASSERT_EGL_TRUE(eglDestroyContext(display, toDestroy));
+}
+
+class FlushBeforeFboAttachmentReallocationRobustInitTest
+    : public FlushBeforeFboAttachmentReallocationTest
+{
+  protected:
+    FlushBeforeFboAttachmentReallocationRobustInitTest() { setRobustResourceInit(true); }
+};
+
+// Verify re-specifying a texture while a draw sampling it is pending, right after robust resource
+// initialization cleared it (through ANGLE's own framebuffer on the GL backend).
+TEST_P(FlushBeforeFboAttachmentReallocationRobustInitTest, RespecifyAfterRobustInitClear)
+{
+    constexpr GLsizei kSize = 16;
+
+    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
+    ANGLE_GL_PROGRAM(drawTexture, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
+
+    GLTexture tex;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    GLTexture sampledTex;
+    glBindTexture(GL_TEXTURE_2D, sampledTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kVerifySize, kVerifySize);
+    GLFramebuffer sampledFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, sampledFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sampledTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    glViewport(0, 0, kVerifySize, kVerifySize);
+    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.0f);
+    // Sampling the uninitialized texture clears it first.
+    glBindTexture(GL_TEXTURE_2D, tex);
+    drawQuad(drawTexture, essl1_shaders::PositionAttrib(), 0.5f);
+
+    const std::vector<GLColor> greenPixels(kSize * kSize, GLColor::green);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 greenPixels.data());
+    ASSERT_GL_NO_ERROR();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, sampledFbo);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kVerifySize, kVerifySize, GLColor::transparentBlack);
+    expectTextureColorNear(tex, 0.0f, GLColor::green, 0);
+}
+
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(FlushBeforeDrawFboChangeTest);
 ANGLE_INSTANTIATE_TEST_ES3_AND(FlushBeforeDrawFboChangeTest,
                                ES3_OPENGL().enable(Feature::FlushBeforeDrawFramebufferChange),
@@ -12317,6 +12875,371 @@ ANGLE_INSTANTIATE_TEST(FramebufferPreviousFramebufferNotDeletedTest,
                        ES2_OPENGLES().enable(Feature::EnsurePreviousFramebufferNotDeleted),
                        ES3_OPENGL().enable(Feature::EnsurePreviousFramebufferNotDeleted),
                        ES3_OPENGLES().enable(Feature::EnsurePreviousFramebufferNotDeleted));
+
+class Framebuffer3DFinishTest : public ANGLETest<>
+{
+  protected:
+    Framebuffer3DFinishTest()
+    {
+        setWindowWidth(16);
+        setWindowHeight(16);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+
+    static bool supportsColorAttachments(GLint required)
+    {
+        GLint maxColorAttachments = 0;
+        GLint maxDrawBuffers      = 0;
+        glGetIntegerv(GL_MAX_COLOR_ATTACHMENTS, &maxColorAttachments);
+        glGetIntegerv(GL_MAX_DRAW_BUFFERS, &maxDrawBuffers);
+        return maxColorAttachments >= required && maxDrawBuffers >= required;
+    }
+
+    static constexpr char kFullscreenVS[] = R"(#version 300 es
+void main() {
+    vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0,
+                  (gl_VertexID == 2) ? 3.0 : -1.0);
+    gl_Position = vec4(p, 0.0, 1.0);
+})";
+
+    void runOverwriteMRTWith3DTextureSliceWhileSampling(GLsizei size, GLsizei depth, GLint slice)
+    {
+        ANGLE_SKIP_TEST_IF(!supportsColorAttachments(2));
+
+        constexpr char kHeavyReaderFS[] = R"(#version 300 es
+precision highp float;
+precision highp sampler3D;
+uniform sampler3D t;
+uniform int iterations;
+out vec4 o;
+void main() {
+    vec4 a = vec4(0.0);
+    for (int i = 0; i < iterations; i++)
+    {
+        a += texture(t, fract(gl_FragCoord.xyz * 0.001 + a.xyz + float(i) * 0.37));
+    }
+    o = a;
+})";
+
+        constexpr char kWriterFS[] = R"(#version 300 es
+precision highp float;
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+void main() {
+    o0 = vec4(1.0, 0.0, 0.0, 1.0);
+    o1 = vec4(0.0, 1.0, 0.0, 1.0);
+})";
+
+        ANGLE_GL_PROGRAM(reader, kFullscreenVS, kHeavyReaderFS);
+        ANGLE_GL_PROGRAM(writer, kFullscreenVS, kWriterFS);
+        GLint iterLoc = glGetUniformLocation(reader, "iterations");
+        ASSERT_NE(-1, iterLoc);
+
+        // Keep software rendering fast and stay well below GPU TDR limits on desktop GPUs while
+        // keeping the reader GPU draw in flight on mobile GPUs.
+        const GLsizei readerSize = isSwiftshader() ? 64 : 256;
+        const GLint iterations   = isSwiftshader() ? 4 : 64;
+
+        GLTexture tex3d;
+        glBindTexture(GL_TEXTURE_3D, tex3d);
+        glTexStorage3D(GL_TEXTURE_3D, 1, GL_RGBA8, size, size, depth);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+        GLTexture tex2d;
+        glBindTexture(GL_TEXTURE_2D, tex2d);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, size, size);
+
+        GLTexture texBig;
+        glBindTexture(GL_TEXTURE_2D, texBig);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, readerSize, readerSize);
+
+        GLFramebuffer fbA;
+        glBindFramebuffer(GL_FRAMEBUFFER, fbA);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texBig, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        GLFramebuffer fbB;
+        glBindFramebuffer(GL_FRAMEBUFFER, fbB);
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tex3d, 0, slice);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, tex2d, 0);
+        constexpr std::array<GLenum, 2> kDrawBuffers = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+        glDrawBuffers(static_cast<GLsizei>(kDrawBuffers.size()), kDrawBuffers.data());
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        // 1. Submit a long-running GPU draw that reads the 3D texture.
+        GLVertexArray vao;
+        glBindVertexArray(vao);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbA);
+        glViewport(0, 0, readerSize, readerSize);
+        glUseProgram(reader);
+        glUniform1i(iterLoc, iterations);
+        glBindTexture(GL_TEXTURE_3D, tex3d);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+
+        // 2. Overwrite both attachments of fbB completely while that job is still running.
+        glBindFramebuffer(GL_FRAMEBUFFER, fbB);
+        glViewport(0, 0, size, size);
+        glBindTexture(GL_TEXTURE_3D, 0);
+        glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glUseProgram(writer);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+
+        // 3. Flush fbB and verify both attachments contain the rendered colors.
+        glReadBuffer(GL_COLOR_ATTACHMENT0);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+        glReadBuffer(GL_COLOR_ATTACHMENT1);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+        ASSERT_GL_NO_ERROR();
+    }
+};
+
+// Regression test for Mali GLES driver subpass attachment image-view rebuild bug when overwriting
+// a multi-attachment framebuffer with a non-zero 3D texture slice while a GPU job reads the 3D
+// texture.
+TEST_P(Framebuffer3DFinishTest, OverwriteMRTWith3DSliceWhileSampling)
+{
+    runOverwriteMRTWith3DTextureSliceWhileSampling(64, 64, 1);
+}
+
+// Same scenario using a large 3D slice index so an out-of-bounds surface-array read reliably faults
+// even without MTE enabled.
+TEST_P(Framebuffer3DFinishTest, OverwriteMRTWithLarge3DSliceWhileSampling)
+{
+    GLint max3DSize      = 0;
+    GLint maxArrayLayers = 0;
+    glGetIntegerv(GL_MAX_3D_TEXTURE_SIZE, &max3DSize);
+    glGetIntegerv(GL_MAX_ARRAY_TEXTURE_LAYERS, &maxArrayLayers);
+    const GLsizei depth = std::min({max3DSize, maxArrayLayers, 2048});
+    ANGLE_SKIP_TEST_IF(depth < 2);
+    runOverwriteMRTWith3DTextureSliceWhileSampling(16, depth, depth - 1);
+}
+
+// Verify clearBufferfv, invalidateFramebuffer, blitFramebuffer, copyTexSubImage3D, generateMipmap,
+// PBO-backed texSubImage3D, and GL_EXT_clear_texture on a 3D texture immediately after sampling it.
+TEST_P(Framebuffer3DFinishTest, ClearInvalidateBlitAndCopy3DAfterSampling)
+{
+    ANGLE_SKIP_TEST_IF(!supportsColorAttachments(2));
+
+    constexpr GLsizei kSize  = 8;
+    constexpr GLsizei kDepth = 4;
+
+    constexpr char kSample3DSlice1FS[] = R"(#version 300 es
+precision highp float;
+precision highp sampler3D;
+uniform sampler3D tex3D;
+out vec4 outColor;
+void main() {
+    outColor = texelFetch(tex3D, ivec3(gl_FragCoord.xy, 1), 0);
+})";
+
+    ANGLE_GL_PROGRAM(sampleProgram, kFullscreenVS, kSample3DSlice1FS);
+    GLint tex3DLoc = glGetUniformLocation(sampleProgram, "tex3D");
+    ASSERT_NE(-1, tex3DLoc);
+
+    // Initialize slices: 0 = red, 1 = green, 2 = blue, 3 = blue.
+    std::vector<GLColor> tex3DData(kSize * kSize * kDepth);
+    std::fill_n(tex3DData.begin() + 0 * kSize * kSize, kSize * kSize, GLColor::red);
+    std::fill_n(tex3DData.begin() + 1 * kSize * kSize, kSize * kSize, GLColor::green);
+    std::fill_n(tex3DData.begin() + 2 * kSize * kSize, 2 * kSize * kSize, GLColor::blue);
+
+    GLTexture tex3D;
+    glBindTexture(GL_TEXTURE_3D, tex3D);
+    glTexStorage3D(GL_TEXTURE_3D, 4, GL_RGBA8, kSize, kSize, kDepth);
+    glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 0, kSize, kSize, kDepth, GL_RGBA, GL_UNSIGNED_BYTE,
+                    tex3DData.data());
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    std::vector<GLColor> tex2DData(kSize * kSize, GLColor::blue);
+    GLTexture tex2D;
+    glBindTexture(GL_TEXTURE_2D, tex2D);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 tex2DData.data());
+
+    GLTexture sampleOutputTex;
+    glBindTexture(GL_TEXTURE_2D, sampleOutputTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    GLFramebuffer sampleFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, sampleFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sampleOutputTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    constexpr std::array<GLenum, 2> kDrawBuffers = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    GLFramebuffer mrtFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, mrtFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex2D, 0);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, tex3D, 0, 1);
+    glDrawBuffers(static_cast<GLsizei>(kDrawBuffers.size()), kDrawBuffers.data());
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLVertexArray vao;
+    glBindVertexArray(vao);
+    glViewport(0, 0, kSize, kSize);
+
+    auto sampleSlice1 = [&]() {
+        glBindFramebuffer(GL_FRAMEBUFFER, sampleFbo);
+        glUseProgram(sampleProgram);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_3D, tex3D);
+        glUniform1i(tex3DLoc, 0);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glFlush();
+    };
+
+    // 1. glClearBufferfv on 3D-attached MRT FBO.
+    sampleSlice1();
+    glBindFramebuffer(GL_FRAMEBUFFER, mrtFbo);
+    constexpr std::array<GLfloat, 4> kCyan    = {0.0f, 1.0f, 1.0f, 1.0f};
+    constexpr std::array<GLfloat, 4> kMagenta = {1.0f, 0.0f, 1.0f, 1.0f};
+    glClearBufferfv(GL_COLOR, 0, kCyan.data());
+    glClearBufferfv(GL_COLOR, 1, kMagenta.data());
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::cyan);
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::magenta);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, sampleFbo);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+
+    // 2. glInvalidateFramebuffer + glClear on 3D-attached MRT FBO.
+    sampleSlice1();
+    glBindFramebuffer(GL_FRAMEBUFFER, mrtFbo);
+    glInvalidateFramebuffer(GL_FRAMEBUFFER, static_cast<GLsizei>(kDrawBuffers.size()),
+                            kDrawBuffers.data());
+    glClearColor(1.0f, 1.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::yellow);
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::yellow);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, sampleFbo);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::magenta);
+
+    // 3. glBlitFramebuffer into 3D-attached MRT FBO.
+    std::vector<GLColor> whiteData(kSize * kSize, GLColor::white);
+    GLTexture blitSrcTex;
+    glBindTexture(GL_TEXTURE_2D, blitSrcTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 whiteData.data());
+    GLFramebuffer blitSrcFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, blitSrcFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, blitSrcTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    sampleSlice1();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, blitSrcFbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, mrtFbo);
+    glBlitFramebuffer(0, 0, kSize, kSize, 0, 0, kSize, kSize, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_FRAMEBUFFER, mrtFbo);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::white);
+    glReadBuffer(GL_COLOR_ATTACHMENT1);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::white);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, sampleFbo);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::yellow);
+
+    // 4. glCopyTexSubImage3D overwriting slice 1.
+    std::vector<GLColor> cyanData(kSize * kSize, GLColor::cyan);
+    GLTexture copySrcTex;
+    glBindTexture(GL_TEXTURE_2D, copySrcTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 cyanData.data());
+    GLFramebuffer copySrcFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, copySrcFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, copySrcTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    sampleSlice1();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, copySrcFbo);
+    glBindTexture(GL_TEXTURE_3D, tex3D);
+    glCopyTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 1, 0, 0, kSize, kSize);
+    glBindFramebuffer(GL_FRAMEBUFFER, sampleFbo);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::white);
+
+    GLFramebuffer checkFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, checkFbo);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tex3D, 0, 1);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::cyan);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tex3D, 0, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
+
+    // 5. glGenerateMipmap(GL_TEXTURE_3D): slices 2 and 3 are blue, so mip 1 slice 1 is blue.
+    sampleSlice1();
+    glBindTexture(GL_TEXTURE_3D, tex3D);
+    glGenerateMipmap(GL_TEXTURE_3D);
+    glBindFramebuffer(GL_FRAMEBUFFER, sampleFbo);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::cyan);
+    glBindFramebuffer(GL_FRAMEBUFFER, checkFbo);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tex3D, 1, 1);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize / 2, GLColor::blue);
+
+    // 6. PBO-backed glTexSubImage3D overwriting slice 1.
+    std::vector<GLColor> greenData(kSize * kSize, GLColor::green);
+    GLBuffer pbo;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, greenData.size() * sizeof(GLColor), greenData.data(),
+                 GL_STATIC_DRAW);
+    sampleSlice1();
+    glBindTexture(GL_TEXTURE_3D, tex3D);
+    glTexSubImage3D(GL_TEXTURE_3D, 0, 0, 0, 1, kSize, kSize, 1, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, sampleFbo);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::cyan);
+    glBindFramebuffer(GL_FRAMEBUFFER, checkFbo);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tex3D, 0, 1);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+
+    // 7. GL_EXT_clear_texture (when supported).
+    if (IsGLExtensionEnabled("GL_EXT_clear_texture"))
+    {
+        sampleSlice1();
+        glClearTexSubImageEXT(tex3D, 0, 0, 0, 1, kSize, kSize, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                              GLColor::yellow.data());
+        glBindFramebuffer(GL_FRAMEBUFFER, sampleFbo);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+        glBindFramebuffer(GL_FRAMEBUFFER, checkFbo);
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, tex3D, 0, 1);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::yellow);
+
+        sampleSlice1();
+        glClearTexImageEXT(tex3D, 0, GL_RGBA, GL_UNSIGNED_BYTE, GLColor::white.data());
+        glBindFramebuffer(GL_FRAMEBUFFER, sampleFbo);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::yellow);
+        glBindFramebuffer(GL_FRAMEBUFFER, checkFbo);
+        EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::white);
+    }
+    ASSERT_GL_NO_ERROR();
+}
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Framebuffer3DFinishTest);
+ANGLE_INSTANTIATE_TEST_ES3_AND(
+    Framebuffer3DFinishTest,
+    ES3_OPENGL().enable(Feature::FinishBeforeRenderingTo3DTextureAttachment),
+    ES3_OPENGLES().enable(Feature::FinishBeforeRenderingTo3DTextureAttachment));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(FlushBeforeFboAttachmentReallocationTest);
+ANGLE_INSTANTIATE_TEST_ES3_AND(
+    FlushBeforeFboAttachmentReallocationTest,
+    ES3_OPENGL().enable(Feature::FlushBeforeFboAttachmentReallocation),
+    ES3_OPENGLES().enable(Feature::FlushBeforeFboAttachmentReallocation));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(FlushBeforeFboAttachmentReallocationRobustInitTest);
+ANGLE_INSTANTIATE_TEST_ES3_AND(
+    FlushBeforeFboAttachmentReallocationRobustInitTest,
+    ES3_OPENGL().enable(Feature::FlushBeforeFboAttachmentReallocation),
+    ES3_OPENGLES().enable(Feature::FlushBeforeFboAttachmentReallocation));
 
 // Tests changing the attachments of a framebuffer that is bound to GL_FRAMEBUFFER, and so is both
 // the read and the draw framebuffer, then reading from it before drawing into it.

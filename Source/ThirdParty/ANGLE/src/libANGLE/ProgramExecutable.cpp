@@ -737,6 +737,7 @@ ProgramOutput::ProgramOutput(const sh::ShaderVariable &var)
     SetBitField(pod.hasImplicitLocation, var.hasImplicitLocation);
     SetBitField(pod.hasShaderAssignedLocation, var.location != -1);
     SetBitField(pod.hasApiAssignedLocation, false);
+    SetBitField(pod.staticUse, var.staticUse);
     SetBitField(pod.pad, 0);
 
     if (pod.hasShaderAssignedLocation && pod.index == -1)
@@ -1803,6 +1804,14 @@ bool ProgramExecutable::gatherOutputTypes()
         const bool secondary =
             outputVariable.pod.index == 1 || (outputVariable.name == "gl_SecondaryFragColorEXT" ||
                                               outputVariable.name == "gl_SecondaryFragDataEXT");
+
+        // Primary built-in outputs synthesized for dual-source blending have `staticUse == false`
+        // when the user shader did not reference them; skip them so WebGL missing-output
+        // validation and GL_ANGLE_robust_fragment_shader_output see the shader's true outputs.
+        if (outputVariable.isBuiltIn() && !secondary && !outputVariable.pod.staticUse)
+        {
+            continue;
+        }
 
         const ComponentType componentType =
             GLenumToComponentType(VariableComponentType(outputVariable.pod.type));

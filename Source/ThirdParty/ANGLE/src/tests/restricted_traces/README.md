@@ -99,6 +99,17 @@ Common options used are:
 --use-gl=native
 ```
 
+### Trace-per-APK builds for Android
+On Android, the traces can also be built as one self-contained APK per trace, alongside
+`angle_trace_tests`. Once the APK is installed, the trace can be run from the app drawer or with
+`adb shell am instrument`, with no other files to push to the device. Add these GN args:
+```
+build_angle_trace_perf_tests = true
+angle_trace_per_apk = true
+```
+See [TracePerApk.md](../../../doc/TracePerApk.md) for building, running and the ANGLE scripts in
+this mode.
+
 ### Building and running all traces for Android
 Our trace library has gotten large enough that they no longer fit in a single APK.  To support building and running the entire library, we can compile the libraries by themselves, outside of the APK, and push them to locations accessible by the test harness.
 
@@ -676,6 +687,29 @@ vpython3 restricted_trace_perf.py --cold-run --loop-count 5 --build-dir ../../..
 
 Each iteration clears the shader/pipeline cache and runs one pass with no warmup, so
 `--loop-count N` gives N cold samples. Works with either renderer.
+
+### Comparing cold and warm frames
+
+Add `--compare-frame-times` to record every frame. With `--cold-run`, each iteration replays the
+trace twice in the same process, once with an empty cache and once warm, and compares the two
+passes frame by frame for the native driver and ANGLE:
+
+```
+vpython3 restricted_trace_perf.py --cold-run --compare-frame-times --loop-count 5 --output-tag ${TAG} --build-dir ../../../out/AndroidPerformance
+```
+
+The per-run data goes in `frame_times.${TAG}/`. At the end of the run, `frame_times_summary.py`
+reports each trace's setup time, its first frame (cold and warm) and the total of the remaining
+frames (cold and warm) for native and ANGLE, each with its variance across loops and a compare
+column (native / ANGLE, higher is better for ANGLE). It writes `frame_summary.${TAG}.csv`, plus
+`frame_summary.${TAG}.frames.csv` with every frame's data. To summarize existing data again,
+optionally for a few traces:
+
+```
+python3 frame_times_summary.py frame_times.${TAG} -f ace_racer wuthering_waves
+```
+
+`frame_times_summary_unittest.py` tests the summary with synthetic data.
 
 ## Part 3: Test the upgraded traces under an experimental prefix
 

@@ -16,7 +16,6 @@
 #include <sstream>
 #include <type_traits>
 #include <vector>
-#include "common/unsafe_buffers.h"
 
 #include "common/angleutils.h"
 #include "common/debug.h"
@@ -105,7 +104,7 @@ class TraceLibrary : angle::NonCopyable, angle::TraceCallbacks
         void *untypedFunc = mTraceLibrary->getSymbol(funcName);
         if (!untypedFunc)
         {
-            ANGLE_UNSAFE_TODO(fprintf(stderr, "Error loading function: %s\n", funcName));
+            std::cerr << "Error loading function: " << funcName << "\n";
             ASSERT(untypedFunc);
         }
         auto typedFunc = reinterpret_cast<FuncT>(untypedFunc);

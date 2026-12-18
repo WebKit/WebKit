@@ -346,22 +346,6 @@ bool RenderPipelineDesc::setStencilBackOps(WGPUStencilOperation failOp,
     return true;
 }
 
-bool RenderPipelineDesc::setDepthBias(int32_t depthBias,
-                                      float depthBiasSlopeScale,
-                                      float depthBiasClamp)
-{
-    if (mDepthStencilState.depthBias == depthBias &&
-        mDepthStencilState.depthBiasSlopeScalef == depthBiasSlopeScale &&
-        mDepthStencilState.depthBiasClamp == depthBiasClamp)
-    {
-        return false;
-    }
-    mDepthStencilState.depthBias            = depthBias;
-    mDepthStencilState.depthBiasSlopeScalef = depthBiasSlopeScale;
-    mDepthStencilState.depthBiasClamp       = depthBiasClamp;
-    return true;
-}
-
 bool RenderPipelineDesc::setStencilReadMask(uint8_t readMask)
 {
     if (mDepthStencilState.stencilReadMask == readMask)
@@ -379,6 +363,20 @@ bool RenderPipelineDesc::setStencilWriteMask(uint8_t writeMask)
         return false;
     }
     mDepthStencilState.stencilWriteMask = writeMask;
+    return true;
+}
+
+bool RenderPipelineDesc::setDepthBias(int32_t depthBias, float slopeScale, float clamp)
+{
+    if (mDepthStencilState.depthBias == depthBias &&
+        mDepthStencilState.depthBiasSlopeScalef == slopeScale &&
+        mDepthStencilState.depthBiasClamp == clamp)
+    {
+        return false;
+    }
+    mDepthStencilState.depthBias            = depthBias;
+    mDepthStencilState.depthBiasSlopeScalef = slopeScale;
+    mDepthStencilState.depthBiasClamp       = clamp;
     return true;
 }
 

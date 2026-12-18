@@ -642,7 +642,6 @@ set(libangle_capture_sources
     "src/libANGLE/capture/capture_gles_ext_params.cpp"
     "src/libGLESv2/cl_stubs_autogen.h"
     "src/libGLESv2/global_state.h"
-    "src/third_party/ceval/ceval.h"
 )
 
 if(angle_enable_cl)

@@ -744,7 +744,7 @@ class TextureVk : public TextureImpl, public angle::ObserverInterface
     // is additionally used to ensure the image is recreated in the next syncState, if not already.
     //
     // Note: the elements of this array are bitmasks indexed by gl::OwnerLevel, not vk::LevelIndex
-    gl::CubeFaceArray<gl::TexLevelMask> mRedefinedLevels;
+    vk::ImageSkipLevels mRedefinedLevels;
 
     angle::ObserverBinding mImageObserverBinding;
 

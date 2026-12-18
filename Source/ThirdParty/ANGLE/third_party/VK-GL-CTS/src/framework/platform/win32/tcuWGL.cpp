@@ -24,7 +24,6 @@
 #include "tcuWGL.hpp"
 #include "tcuWin32Window.hpp"
 #include "deDynamicLibrary.hpp"
-#include "deMemory.h"
 #include "deStringUtil.hpp"
 #include "tcuFormatUtil.hpp"
 #include "gluRenderConfig.hpp"
@@ -36,6 +35,7 @@
 #include <set>
 
 #include <wingdi.h>
+#include <cstring>
 
 // WGL_ARB_pixel_format
 #define WGL_NUMBER_PIXEL_FORMATS_ARB 0x2000
@@ -147,6 +147,9 @@ typedef const char *(WINAPI *wglGetExtensionsStringARBFunc)(HDC hdc);
 // WGL_EXT_swap_control
 typedef BOOL(WINAPI *wglSwapIntervalEXTFunc)(int interval);
 
+// GL 1.1, for naming the renderer when WGL extension loading fails
+typedef const unsigned char *(WINAPI *glGetStringFunc)(UINT name);
+
 DE_END_EXTERN_C
 
 namespace tcu
@@ -234,7 +237,7 @@ Library::Library(HINSTANCE instance) : m_library("opengl32.dll")
 
     {
         PIXELFORMATDESCRIPTOR pixelFormatDesc;
-        deMemset(&pixelFormatDesc, 0, sizeof(pixelFormatDesc));
+        std::memset(&pixelFormatDesc, 0, sizeof(pixelFormatDesc));
 
         pixelFormatDesc.nSize      = sizeof(pixelFormatDesc);
         pixelFormatDesc.nVersion   = 1;
@@ -273,13 +276,24 @@ Library::Library(HINSTANCE instance) : m_library("opengl32.dll")
     // WGL_EXT_swap_control
     m_functions.swapIntervalEXT = (wglSwapIntervalEXTFunc)m_functions.getProcAddress("wglSwapIntervalEXT");
 
+    // Without a GPU vendor OpenGL driver the temporary context comes from Microsoft's
+    // GDI renderer, which has no WGL_ARB extensions. Name the renderer in the error.
+    std::string rendererName = "unknown";
+    {
+        const glGetStringFunc getString = (glGetStringFunc)m_library.getFunction("glGetString");
+        const unsigned char *renderer   = getString ? getString(GL_RENDERER) : nullptr;
+        if (renderer)
+            rendererName = (const char *)renderer;
+    }
+
     m_functions.makeCurrent(tmpWindow.getDeviceContext(), NULL);
     m_functions.deleteContext(tmpCtx);
 
     if (!m_functions.getPixelFormatAttribivARB || !m_functions.getPixelFormatAttribfvARB ||
         !m_functions.choosePixelFormatARB || !m_functions.createContextAttribsARB ||
         !m_functions.getExtensionsStringARB)
-        throw ResourceError("Failed to load WGL extension functions");
+        throw ResourceError("Failed to load WGL extension functions from renderer \"" + rendererName +
+                            "\"; they come from the GPU vendor's OpenGL driver");
 
     const char *extensions = m_functions.getExtensionsStringARB(tmpWindow.getDeviceContext());
     std::istringstream extStream(extensions);
@@ -518,7 +532,7 @@ Context::Context(const Core *core, HDC deviceCtx, const Context *sharedContext, 
     // Set pixel format
     {
         PIXELFORMATDESCRIPTOR pixelFormatDesc;
-        deMemset(&pixelFormatDesc, 0, sizeof(pixelFormatDesc));
+        std::memset(&pixelFormatDesc, 0, sizeof(pixelFormatDesc));
 
         if (!DescribePixelFormat(deviceCtx, pixelFormat, sizeof(pixelFormatDesc), &pixelFormatDesc))
             throw ResourceError("DescribePixelFormat() failed");

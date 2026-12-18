@@ -11,6 +11,7 @@
 
 #include "common/Optional.h"
 #include "common/angleutils.h"
+#include "common/span.h"
 #include "libANGLE/Caps.h"
 #include "libANGLE/Config.h"
 #include "libANGLE/Error.h"
@@ -83,6 +84,27 @@ class ThreadSafeDisplayImpl : angle::NonCopyable
                                                  EGLenum target,
                                                  EGLClientBuffer clientBuffer,
                                                  const egl::AttributeMap &attribs) const;
+
+    virtual egl::Error querySupportedCompressionRates(const egl::Config *configuration,
+                                                      const egl::AttributeMap &attributes,
+                                                      EGLint *rates,
+                                                      EGLint rate_size,
+                                                      EGLint *num_rates) const;
+
+    virtual bool supportsDmaBufFormat(EGLint format);
+    virtual egl::Error queryDmaBufFormats(angle::Span<EGLint> formats, EGLint *num_formats);
+    virtual egl::Error queryDmaBufModifiers(EGLint format,
+                                            EGLint max_modifiers,
+                                            EGLuint64KHR *modifiers,
+                                            EGLBoolean *external_only,
+                                            EGLint *num_modifiers);
+
+    virtual egl::Error handleGPUSwitch(egl::ThreadSafeDisplay *display);
+    virtual egl::Error forceGPUSwitch(egl::ThreadSafeDisplay *display,
+                                      EGLint gpuIDHigh,
+                                      EGLint gpuIDLow);
+
+    virtual egl::Error waitUntilWorkScheduled(egl::ThreadSafeDisplay *display);
 };
 
 inline EGLSyncImpl *ThreadSafeDisplayImpl::createSync()
@@ -145,34 +167,12 @@ class DisplayImpl : public EGLImplFactory, public angle::Subject
 
     const egl::DisplayState &getState() const { return mState; }
 
-    virtual egl::Error handleGPUSwitch();
-    virtual egl::Error forceGPUSwitch(EGLint gpuIDHigh, EGLint gpuIDLow);
-
-    virtual egl::Error waitUntilWorkScheduled();
-
-    // EGL_ANGLE_lose_device. Loses the device of the display as a GPU failure would, so that the
-    // backend detects and reports the loss as it does a real one. Only called when the backend
-    // advertises the extension.
     virtual egl::Error loseDevice();
 
     virtual void lockVulkanQueue() { UNREACHABLE(); }
     virtual void unlockVulkanQueue() { UNREACHABLE(); }
 
     virtual angle::NativeWindowSystem getWindowSystem() const;
-
-    virtual bool supportsDmaBufFormat(EGLint format);
-    virtual egl::Error queryDmaBufFormats(EGLint max_formats, EGLint *formats, EGLint *num_formats);
-    virtual egl::Error queryDmaBufModifiers(EGLint format,
-                                            EGLint max_modifiers,
-                                            EGLuint64KHR *modifiers,
-                                            EGLBoolean *external_only,
-                                            EGLint *num_modifiers);
-
-    virtual egl::Error querySupportedCompressionRates(const egl::Config *configuration,
-                                                      const egl::AttributeMap &attributes,
-                                                      EGLint *rates,
-                                                      EGLint rate_size,
-                                                      EGLint *num_rates) const;
 
     virtual ThreadSafeDisplayImpl *getThreadSafeDisplayImpl() = 0;
 

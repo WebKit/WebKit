@@ -176,12 +176,12 @@ class TBasicMangledName
         }
     }
 
-    constexpr char *getName() { return mName; }
-
     static constexpr int mangledNameSize = 2;
 
+    constexpr const std::array<char, mangledNameSize> &getName() const { return mName; }
+
   private:
-    char mName[mangledNameSize];
+    std::array<char, mangledNameSize> mName;
 };
 
 const char *getBasicString(TBasicType t);

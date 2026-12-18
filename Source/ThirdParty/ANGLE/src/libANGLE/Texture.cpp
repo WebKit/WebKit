@@ -212,6 +212,43 @@ GLuint TextureState::getMipmapMaxLevel() const
     return std::min<GLuint>(getEffectiveBaseLevel() + expectedMipLevels, getEffectiveMaxLevel());
 }
 
+GLuint TextureState::getLastConsistentMipLevel(GLuint maxLevelLimit) const
+{
+    const GLuint baseLevel = std::min(getEffectiveBaseLevel(), maxLevelLimit);
+    if (getBaseLevelDesc().size.empty())
+    {
+        return baseLevel;
+    }
+
+    const GLuint mipmapMaxLevel = std::min(getMipmapMaxLevel(), maxLevelLimit);
+    GLuint lastConsistentLevel  = baseLevel;
+    for (GLuint level = baseLevel + 1; level <= mipmapMaxLevel; ++level)
+    {
+        bool levelComplete = true;
+        if (mType == TextureType::CubeMap)
+        {
+            for (TextureTarget face : AllCubeFaceTextureTargets())
+            {
+                if (!computeLevelCompleteness(face, level))
+                {
+                    levelComplete = false;
+                    break;
+                }
+            }
+        }
+        else
+        {
+            levelComplete = computeLevelCompleteness(NonCubeTextureTypeToTarget(mType), level);
+        }
+        if (!levelComplete)
+        {
+            break;
+        }
+        lastConsistentLevel = level;
+    }
+    return lastConsistentLevel;
+}
+
 GLuint TextureState::getMaxPossibleMipmapLevelsFromLevelZero() const
 {
     TextureTarget target   = TextureTypeToTarget(mType, 0);

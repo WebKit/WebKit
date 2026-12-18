@@ -134,14 +134,17 @@ std::shared_ptr<ShaderTranslateTask> ShaderGL::compile(const gl::Context *contex
                        mState.getShaderType() == gl::ShaderType::Fragment))
     {
         options->initOutputVariables = true;
+    }
+
+    if (isHardened)
+    {
         // Some GL vendors crash during compilation before link rejects the shader for having too
         // many samplers.  Do extra validation in shader, enabled for all vendors for consistency.
         options->validateResourceUseCount = true;
-    }
-
-    if (isHardened && !context->getState().getEnableFeature(GL_TEXTURE_RECTANGLE_ANGLE))
-    {
-        options->disableARBTextureRectangle = true;
+        if (!context->getState().getEnableFeature(GL_TEXTURE_RECTANGLE_ANGLE))
+        {
+            options->disableARBTextureRectangle = true;
+        }
     }
 
     if (features.emulateAbsIntFunction.enabled)
@@ -283,6 +286,25 @@ std::shared_ptr<ShaderTranslateTask> ShaderGL::compile(const gl::Context *contex
     if (features.limitShaderVariableFieldsAtCompileTime.enabled)
     {
         options->limitShaderVariableFieldsAtCompileTime = true;
+    }
+
+    if (features.limitVertexAttributesAtCompileTime.enabled)
+    {
+        options->limitVertexAttributesAtCompileTime = true;
+    }
+
+    if (features.forceHighpPrecision.enabled)
+    {
+        options->ignorePrecisionQualifiers = true;
+
+        // Built-in fragment outputs such as gl_FragData keep their mediump precision, so passing
+        // them to a function whose parameters are promoted to highp copies them between arrays of
+        // different precisions.  PowerVR miscompiles that unless the outputs are initialized first
+        // (see GLSLTest.FragDataPassedToFunction), so initialize them with this workaround.
+        if (mState.getShaderType() == gl::ShaderType::Fragment)
+        {
+            options->initOutputVariables = true;
+        }
     }
 
     return std::shared_ptr<ShaderTranslateTask>(

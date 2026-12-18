@@ -95,7 +95,7 @@ void *deCalloc(size_t numBytes)
 {
     void *ptr = deMalloc(numBytes);
     if (ptr)
-        deMemset(ptr, 0, numBytes);
+        memset(ptr, 0, numBytes);
     return ptr;
 }
 
@@ -211,7 +211,7 @@ void *deAlignedRealloc(void *ptr, size_t numBytes, size_t alignBytes)
                 {
                     const size_t copyBytes = numBytes < oldSize ? numBytes : oldSize;
 
-                    deMemcpy(newPtr, ptr, copyBytes);
+                    memcpy(newPtr, ptr, copyBytes);
                     deAlignedFree(ptr);
 
                     return newPtr;
@@ -315,7 +315,7 @@ void deMemory_selfTest(void)
         DE_TEST_ASSERT(ptr);
         DE_TEST_ASSERT(deIsAlignedPtr(ptr, s_alignedAllocCases[caseNdx].alignment));
 
-        deMemset(ptr, 0xaa, s_alignedAllocCases[caseNdx].numBytes);
+        memset(ptr, 0xaa, s_alignedAllocCases[caseNdx].numBytes);
 
         deAlignedFree(ptr);
     }
@@ -328,7 +328,7 @@ void deMemory_selfTest(void)
         DE_TEST_ASSERT(ptr);
         DE_TEST_ASSERT(deIsAlignedPtr(ptr, s_alignedReallocCases[caseNdx].alignment));
 
-        deMemset(ptr, 0xaa, s_alignedReallocCases[caseNdx].initialSize);
+        memset(ptr, 0xaa, s_alignedReallocCases[caseNdx].initialSize);
 
         {
             void *const newPtr =

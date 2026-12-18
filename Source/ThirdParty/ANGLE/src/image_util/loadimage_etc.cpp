@@ -23,12 +23,12 @@ namespace angle
 namespace
 {
 
-using IntensityModifier = const int[4];
+using IntensityModifierTable = std::array<std::array<int, 4>, 8>;
 
 // Table 3.17.2 sorted according to table 3.17.3
 // clang-format off
-static IntensityModifier intensityModifierDefault[] =
-{
+static constexpr IntensityModifierTable intensityModifierDefault =
+{{
     {  2,   8,  -2,   -8 },
     {  5,  17,  -5,  -17 },
     {  9,  29,  -9,  -29 },
@@ -37,13 +37,13 @@ static IntensityModifier intensityModifierDefault[] =
     { 24,  80, -24,  -80 },
     { 33, 106, -33, -106 },
     { 47, 183, -47, -183 },
-};
+}};
 // clang-format on
 
 // Table C.12, intensity modifier for non opaque punchthrough alpha
 // clang-format off
-static IntensityModifier intensityModifierNonOpaque[] =
-{
+static constexpr IntensityModifierTable intensityModifierNonOpaque =
+{{
     { 0,   8, 0,   -8 },
     { 0,  17, 0,  -17 },
     { 0,  29, 0,  -29 },
@@ -52,8 +52,13 @@ static IntensityModifier intensityModifierNonOpaque[] =
     { 0,  80, 0,  -80 },
     { 0, 106, 0, -106 },
     { 0, 183, 0, -183 },
-};
+}};
 // clang-format on
+
+// Alpha of each pixel of a 4x4 block, indexed by [y][x].
+using AlphaValues = std::array<std::array<uint8_t, 4>, 4>;
+// decodeAsSingleETC2Channel() writes it as 16 contiguous bytes.
+static_assert(sizeof(AlphaValues) == 16);
 
 static const int kNumPixelsInBlock = 16;
 
@@ -187,7 +192,7 @@ struct ETC2Block
                      size_t w,
                      size_t h,
                      size_t destRowPitch,
-                     const uint8_t alphaValues[4][4],
+                     const AlphaValues &alphaValues,
                      bool punchThroughAlpha) const
     {
         bool opaqueBit                  = u.idht.mode.idm.diffbit;
@@ -232,7 +237,7 @@ struct ETC2Block
                         size_t y,
                         size_t w,
                         size_t h,
-                        const uint8_t alphaValues[4][4],
+                        const AlphaValues &alphaValues,
                         bool punchThroughAlpha) const
     {
         bool opaqueBit                  = u.idht.mode.idm.diffbit;
@@ -486,7 +491,7 @@ struct ETC2Block
                                size_t w,
                                size_t h,
                                size_t destRowPitch,
-                               const uint8_t alphaValues[4][4],
+                               const AlphaValues &alphaValues,
                                bool nonOpaquePunchThroughAlpha) const
     {
         const auto &block = u.idht.mode.idm.colors.indiv;
@@ -506,7 +511,7 @@ struct ETC2Block
                                  size_t w,
                                  size_t h,
                                  size_t destRowPitch,
-                                 const uint8_t alphaValues[4][4],
+                                 const AlphaValues &alphaValues,
                                  bool nonOpaquePunchThroughAlpha) const
     {
         const auto &block = u.idht.mode.idm.colors.diff;
@@ -532,10 +537,10 @@ struct ETC2Block
                                              int r2,
                                              int g2,
                                              int b2,
-                                             const uint8_t alphaValues[4][4],
+                                             const AlphaValues &alphaValues,
                                              bool nonOpaquePunchThroughAlpha) const
     {
-        const IntensityModifier *intensityModifier =
+        const IntensityModifierTable &intensityModifier =
             nonOpaquePunchThroughAlpha ? intensityModifierNonOpaque : intensityModifierDefault;
 
         std::array<R8G8B8A8, 4> subblockColors0;
@@ -604,7 +609,7 @@ struct ETC2Block
                       size_t w,
                       size_t h,
                       size_t destRowPitch,
-                      const uint8_t alphaValues[4][4],
+                      const AlphaValues &alphaValues,
                       bool nonOpaquePunchThroughAlpha) const
     {
         // Table C.8, distance index for T and H modes
@@ -651,7 +656,7 @@ struct ETC2Block
                       size_t w,
                       size_t h,
                       size_t destRowPitch,
-                      const uint8_t alphaValues[4][4],
+                      const AlphaValues &alphaValues,
                       bool nonOpaquePunchThroughAlpha) const
     {
         // Table C.8, distance index for T and H modes
@@ -700,7 +705,7 @@ struct ETC2Block
                            size_t w,
                            size_t h,
                            size_t pitch,
-                           const uint8_t alphaValues[4][4]) const
+                           const AlphaValues &alphaValues) const
     {
         int ro = extend_6to8bits(u.pblk.RO);
         int go = extend_7to8bits(u.pblk.GO1 << 6 | u.pblk.GO2);
@@ -979,7 +984,7 @@ struct ETC2Block
                                        size_t y,
                                        size_t w,
                                        size_t h,
-                                       const uint8_t alphaValues[4][4],
+                                       const AlphaValues &alphaValues,
                                        bool nonOpaquePunchThroughAlpha) const
     {
         const auto &block = u.idht.mode.idm.colors.indiv;
@@ -998,7 +1003,7 @@ struct ETC2Block
                                          size_t y,
                                          size_t w,
                                          size_t h,
-                                         const uint8_t alphaValues[4][4],
+                                         const AlphaValues &alphaValues,
                                          bool nonOpaquePunchThroughAlpha) const
     {
         const auto &block = u.idht.mode.idm.colors.diff;
@@ -1050,7 +1055,9 @@ struct ETC2Block
                            int *maxColorIndex) const
     {
         // determine color distribution
-        int mu[3], min[3], max[3];
+        std::array<int, 3> mu;
+        std::array<int, 3> min;
+        std::array<int, 3> max;
         for (int ch = 0; ch < 3; ch++)
         {
             int muv  = 0;
@@ -1078,7 +1085,7 @@ struct ETC2Block
         }
 
         // determine covariance matrix
-        int cov[6] = {0, 0, 0, 0, 0, 0};
+        std::array<int, 6> cov = {};
         for (size_t i = 0; i < numColors; i++)
         {
             const int count = pixelIndexCounts[i];
@@ -1196,7 +1203,7 @@ struct ETC2Block
                                                      int r2,
                                                      int g2,
                                                      int b2,
-                                                     const uint8_t alphaValues[4][4],
+                                                     const AlphaValues &alphaValues,
                                                      bool nonOpaquePunchThroughAlpha) const
     {
         // A BC1 block has 2 endpoints, pixels is encoded as linear
@@ -1217,12 +1224,12 @@ struct ETC2Block
 
         static const size_t kNumColors = 8;
 
-        const IntensityModifier *intensityModifier =
+        const IntensityModifierTable &intensityModifier =
             nonOpaquePunchThroughAlpha ? intensityModifierNonOpaque : intensityModifierDefault;
 
         // Compute the colors that pixels can have in each subblock both for
         // the decoding of the RGBA data and BC1 encoding
-        R8G8B8A8 subblockColors[kNumColors];
+        std::array<R8G8B8A8, kNumColors> subblockColors;
         for (size_t modifierIdx = 0; modifierIdx < 4; modifierIdx++)
         {
             if (nonOpaquePunchThroughAlpha && (modifierIdx == 2))
@@ -1244,21 +1251,21 @@ struct ETC2Block
             }
         }
 
-        int pixelIndices[kNumPixelsInBlock];
-        int pixelIndexCounts[kNumColors] = {0};
+        std::array<int, kNumPixelsInBlock> pixelIndices;
+        std::array<int, kNumColors> pixelIndexCounts = {};
         // Extract pixel indices from a ETC block.
         for (size_t blockIdx = 0; blockIdx < 2; blockIdx++)
         {
-            extractPixelIndices(pixelIndices, pixelIndexCounts, x, y, w, h, u.idht.mode.idm.flipbit,
-                                blockIdx);
+            extractPixelIndices(pixelIndices.data(), pixelIndexCounts.data(), x, y, w, h,
+                                u.idht.mode.idm.flipbit, blockIdx);
         }
 
         int minColorIndex, maxColorIndex;
-        selectEndPointPCA(pixelIndexCounts, subblockColors, kNumColors, &minColorIndex,
-                          &maxColorIndex);
+        selectEndPointPCA(pixelIndexCounts.data(), subblockColors.data(), kNumColors,
+                          &minColorIndex, &maxColorIndex);
 
-        packBC1(dest, pixelIndices, pixelIndexCounts, subblockColors, kNumColors, minColorIndex,
-                maxColorIndex, nonOpaquePunchThroughAlpha);
+        packBC1(dest, pixelIndices.data(), pixelIndexCounts.data(), subblockColors.data(),
+                kNumColors, minColorIndex, maxColorIndex, nonOpaquePunchThroughAlpha);
     }
 
     void transcodeTBlockToBC1(uint8_t *dest,
@@ -1266,7 +1273,7 @@ struct ETC2Block
                               size_t y,
                               size_t w,
                               size_t h,
-                              const uint8_t alphaValues[4][4],
+                              const AlphaValues &alphaValues,
                               bool nonOpaquePunchThroughAlpha) const
     {
         static const size_t kNumColors = 4;
@@ -1286,32 +1293,31 @@ struct ETC2Block
 
         // In ETC opaque punch through formats, index == 2 means transparent pixel.
         // Thus we don't need to compute its color, just assign it as black.
-        const R8G8B8A8 paintColors[kNumColors] = {
+        const std::array<R8G8B8A8, kNumColors> paintColors = {
             createRGBA(r1, g1, b1),
             createRGBA(r2 + d, g2 + d, b2 + d),
             nonOpaquePunchThroughAlpha ? createRGBA(0, 0, 0, 0) : createRGBA(r2, g2, b2),
             createRGBA(r2 - d, g2 - d, b2 - d),
         };
 
-        int pixelIndices[kNumPixelsInBlock];
-        int pixelIndexCounts[kNumColors] = {0};
+        std::array<int, kNumPixelsInBlock> pixelIndices;
+        std::array<int, kNumColors> pixelIndexCounts = {};
         for (size_t j = 0; j < 4; j++)
         {
-            int *row = &pixelIndices[j * 4];
             for (size_t i = 0; i < 4; i++)
             {
                 const size_t pixelIndex = getIndex(i, j);
-                row[i]                  = static_cast<int>(pixelIndex);
+                pixelIndices[j * 4 + i] = static_cast<int>(pixelIndex);
                 pixelIndexCounts[pixelIndex]++;
             }
         }
 
         int minColorIndex, maxColorIndex;
-        selectEndPointPCA(pixelIndexCounts, paintColors, kNumColors, &minColorIndex,
+        selectEndPointPCA(pixelIndexCounts.data(), paintColors.data(), kNumColors, &minColorIndex,
                           &maxColorIndex);
 
-        packBC1(dest, pixelIndices, pixelIndexCounts, paintColors, kNumColors, minColorIndex,
-                maxColorIndex, nonOpaquePunchThroughAlpha);
+        packBC1(dest, pixelIndices.data(), pixelIndexCounts.data(), paintColors.data(), kNumColors,
+                minColorIndex, maxColorIndex, nonOpaquePunchThroughAlpha);
     }
 
     void transcodeHBlockToBC1(uint8_t *dest,
@@ -1319,7 +1325,7 @@ struct ETC2Block
                               size_t y,
                               size_t w,
                               size_t h,
-                              const uint8_t alphaValues[4][4],
+                              const AlphaValues &alphaValues,
                               bool nonOpaquePunchThroughAlpha) const
     {
         static const size_t kNumColors = 4;
@@ -1341,7 +1347,7 @@ struct ETC2Block
 
         // In ETC opaque punch through formats, index == 2 means transparent pixel.
         // Thus we don't need to compute its color, just assign it as black.
-        const R8G8B8A8 paintColors[kNumColors] = {
+        const std::array<R8G8B8A8, kNumColors> paintColors = {
             createRGBA(r1 + d, g1 + d, b1 + d),
             createRGBA(r1 - d, g1 - d, b1 - d),
             nonOpaquePunchThroughAlpha ? createRGBA(0, 0, 0, 0)
@@ -1349,25 +1355,24 @@ struct ETC2Block
             createRGBA(r2 - d, g2 - d, b2 - d),
         };
 
-        int pixelIndices[kNumPixelsInBlock];
-        int pixelIndexCounts[kNumColors] = {0};
+        std::array<int, kNumPixelsInBlock> pixelIndices;
+        std::array<int, kNumColors> pixelIndexCounts = {};
         for (size_t j = 0; j < 4; j++)
         {
-            int *row = &pixelIndices[j * 4];
             for (size_t i = 0; i < 4; i++)
             {
                 const size_t pixelIndex = getIndex(i, j);
-                row[i]                  = static_cast<int>(pixelIndex);
+                pixelIndices[j * 4 + i] = static_cast<int>(pixelIndex);
                 pixelIndexCounts[pixelIndex]++;
             }
         }
 
         int minColorIndex, maxColorIndex;
-        selectEndPointPCA(pixelIndexCounts, paintColors, kNumColors, &minColorIndex,
+        selectEndPointPCA(pixelIndexCounts.data(), paintColors.data(), kNumColors, &minColorIndex,
                           &maxColorIndex);
 
-        packBC1(dest, pixelIndices, pixelIndexCounts, paintColors, kNumColors, minColorIndex,
-                maxColorIndex, nonOpaquePunchThroughAlpha);
+        packBC1(dest, pixelIndices.data(), pixelIndexCounts.data(), paintColors.data(), kNumColors,
+                minColorIndex, maxColorIndex, nonOpaquePunchThroughAlpha);
     }
 
     void transcodePlanarBlockToBC1(uint8_t *dest,
@@ -1375,24 +1380,26 @@ struct ETC2Block
                                    size_t y,
                                    size_t w,
                                    size_t h,
-                                   const uint8_t alphaValues[4][4]) const
+                                   const AlphaValues &alphaValues) const
     {
         static const size_t kNumColors = kNumPixelsInBlock;
 
-        R8G8B8A8 rgbaBlock[kNumColors];
-        decodePlanarBlock(reinterpret_cast<uint8_t *>(rgbaBlock), x, y, w, h, sizeof(R8G8B8A8) * 4,
-                          alphaValues);
+        std::array<R8G8B8A8, kNumColors> rgbaBlock;
+        decodePlanarBlock(reinterpret_cast<uint8_t *>(rgbaBlock.data()), x, y, w, h,
+                          sizeof(R8G8B8A8) * 4, alphaValues);
 
         // Planar block doesn't have a color table, fill indices as full
-        int pixelIndices[kNumPixelsInBlock] = {0, 1, 2,  3,  4,  5,  6,  7,
-                                               8, 9, 10, 11, 12, 13, 14, 15};
-        int pixelIndexCounts[kNumColors]    = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+        static constexpr std::array<int, kNumPixelsInBlock> pixelIndices = {
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+        static constexpr std::array<int, kNumColors> pixelIndexCounts = {1, 1, 1, 1, 1, 1, 1, 1,
+                                                                         1, 1, 1, 1, 1, 1, 1, 1};
 
         int minColorIndex, maxColorIndex;
-        selectEndPointPCA(pixelIndexCounts, rgbaBlock, kNumColors, &minColorIndex, &maxColorIndex);
+        selectEndPointPCA(pixelIndexCounts.data(), rgbaBlock.data(), kNumColors, &minColorIndex,
+                          &maxColorIndex);
 
-        packBC1(dest, pixelIndices, pixelIndexCounts, rgbaBlock, kNumColors, minColorIndex,
-                maxColorIndex, false);
+        packBC1(dest, pixelIndices.data(), pixelIndexCounts.data(), rgbaBlock.data(), kNumColors,
+                minColorIndex, maxColorIndex, false);
     }
 
     // Single channel utility functions
@@ -1465,13 +1472,13 @@ struct ETC2Block
 };
 
 // clang-format off
-static const uint8_t DefaultETCAlphaValues[4][4] =
-{
+static constexpr AlphaValues DefaultETCAlphaValues =
+{{
     { 255, 255, 255, 255 },
     { 255, 255, 255, 255 },
     { 255, 255, 255, 255 },
     { 255, 255, 255, 255 },
-};
+}};
 
 // clang-format on
 void LoadR11EACToR8(const ImageLoadContext &context,
@@ -1733,7 +1740,7 @@ void LoadETC2RGBA8ToRGBA8(const ImageLoadContext &context,
                           size_t outputDepthPitch,
                           bool srgb)
 {
-    uint8_t decodedAlphaValues[4][4];
+    AlphaValues decodedAlphaValues;
 
     for (size_t z = 0; z < depth; z++)
     {
@@ -1748,8 +1755,8 @@ void LoadETC2RGBA8ToRGBA8(const ImageLoadContext &context,
             {
                 const ETC2Block *sourceBlockAlpha = sourceRow + (x / 2);
                 sourceBlockAlpha->decodeAsSingleETC2Channel(
-                    reinterpret_cast<uint8_t *>(decodedAlphaValues), x, y, width, height, 1, 4,
-                    false);
+                    reinterpret_cast<uint8_t *>(decodedAlphaValues.data()), x, y, width, height, 1,
+                    4, false);
 
                 uint8_t *destPixels             = destRow + (x * 4);
                 const ETC2Block *sourceBlockRGB = sourceBlockAlpha + 1;

@@ -51,6 +51,7 @@ extern bool gTrackFrameWallTime;
 extern bool gAddSwapIntoFrameWallTime;
 extern int gTrackVulkanApiWallTime;
 extern bool gCapturedFrameCountOnly;
+extern const char *gFrameTimesFile;
 
 // Constant for when trace's frame count should be used
 constexpr int kAllFrames = -1;

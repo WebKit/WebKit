@@ -261,7 +261,8 @@ egl::Error DisplayVk::waitClient(const gl::Context *context)
 {
     ANGLE_TRACE_EVENT0("gpu.angle", "DisplayVk::waitClient");
     ContextVk *contextVk = vk::GetImpl(context);
-    return angle::ToEGL(contextVk->finishImpl(QueueSubmitReason::EGLWaitClient), EGL_BAD_ACCESS);
+    return angle::ToEGL(contextVk->finishInternal(QueueSubmitReason::EGLWaitClient),
+                        EGL_BAD_ACCESS);
 }
 
 egl::Error DisplayVk::waitNative(const gl::Context *context, EGLint engine)
@@ -546,14 +547,6 @@ void DisplayVk::generateExtensions(egl::DisplayExtensions *outExtensions) const
         getFeatures().supportsSwapchainMaintenance1.enabled;
 #endif  // defined(ANGLE_PLATFORM_ANDROID)
 
-    // EGL_EXT_image_dma_buf_import is only exposed if EGL_EXT_image_dma_buf_import_modifiers can
-    // also be exposed.  The Vulkan extensions that support these EGL extensions are not split in
-    // the same way; both Vulkan extensions are needed for EGL_EXT_image_dma_buf_import, and with
-    // both Vulkan extensions, EGL_EXT_image_dma_buf_import_modifiers is also supportable.
-    outExtensions->imageDmaBufImportEXT = getFeatures().supportsExternalMemoryDmaBuf.enabled &&
-                                          getFeatures().supportsImageDrmFormatModifier.enabled;
-    outExtensions->imageDmaBufImportModifiersEXT = outExtensions->imageDmaBufImportEXT;
-
     // Disable context priority when non-zero memory init is enabled. This enforces a queue order.
     outExtensions->contextPriority = !getFeatures().allocateNonZeroMemory.enabled;
     outExtensions->noConfigContext = true;
@@ -705,11 +698,11 @@ void DisplayVk::unlockVulkanQueue()
     mRenderer->unlockVulkanQueueForExternalAccess();
 }
 
-egl::Error DisplayVk::querySupportedCompressionRates(const egl::Config *configuration,
-                                                     const egl::AttributeMap &attributes,
-                                                     EGLint *rates,
-                                                     EGLint rate_size,
-                                                     EGLint *num_rates) const
+egl::Error ThreadSafeDisplayVk::querySupportedCompressionRates(const egl::Config *configuration,
+                                                               const egl::AttributeMap &attributes,
+                                                               EGLint *rates,
+                                                               EGLint rate_size,
+                                                               EGLint *num_rates) const
 {
     ASSERT(mRenderer->getFeatures().supportsImageCompressionControl.enabled);
     ASSERT(mRenderer->getFeatures().supportsImageCompressionControlSwapchain.enabled);

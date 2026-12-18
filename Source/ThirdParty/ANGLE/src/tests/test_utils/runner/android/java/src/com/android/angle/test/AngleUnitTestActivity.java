@@ -42,6 +42,8 @@ public class AngleUnitTestActivity extends NativeActivity
     public void onStart()
     {
         super.onStart();
-        mTest.postStart(this);
+        // Trace APKs hold their test data as assets. Extract on the test thread before
+        // nativeRunTests registers its tests so large traces don't block the UI thread.
+        mTest.postStart(this, () -> TestDataAssetExtractor.extract(this));
     }
 }

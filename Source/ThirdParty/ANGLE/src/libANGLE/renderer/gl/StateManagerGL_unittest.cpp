@@ -743,5 +743,19 @@ TEST_F(StateManagerGLTest, DeleteBufferDeferredInHardenedContext)
     EXPECT_EQ(kImmediateBufferId, deletedBuffers()[0]);
 }
 
+// Verify flushBeforeAttachmentReallocation(): with flushBeforeFboAttachmentReallocation it always
+// forcefully flushes, and otherwise it only flushes queries when required.
+TEST_F(StateManagerGLTest, FlushBeforeAttachmentReallocation)
+{
+    driverState().calls.clear();
+    stateManager().flushBeforeAttachmentReallocation();
+    EXPECT_TRUE(driverState().calls.empty());
+
+    features().flushBeforeFboAttachmentReallocation.enabled = true;
+    stateManager().flushBeforeAttachmentReallocation();
+    ASSERT_EQ(1u, driverState().calls.size());
+    EXPECT_EQ(DriverCallType::FlushSync, driverState().calls[0].type);
+}
+
 }  // namespace
 }  // namespace rx

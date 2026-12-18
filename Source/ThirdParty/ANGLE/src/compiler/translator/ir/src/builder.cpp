@@ -34,9 +34,9 @@ rust::Slice<T> SliceMut(const Span<T> &span)
     return rust::Slice(span.data(), span.size());
 }
 
-rust::Str Str(const ImmutableString &str)
+rust::Slice<const uint8_t> Bytes(const ImmutableString &str)
 {
-    return rust::Str(str.data(), str.length());
+    return rust::Slice<const uint8_t>(reinterpret_cast<const uint8_t *>(str.data()), str.length());
 }
 
 ffi::BuildOptions MakeBuildOptions(const ShCompileOptions &options)
@@ -134,14 +134,14 @@ TypeId Builder::getStructTypeId(const ImmutableString &name,
     {
         const TField *field = fields[i];
         astFields.emplace_back(ffi::ASTField{
-            Str(field->name()),
+            Bytes(field->name()),
             MakeASTType(*field->type(),
                         fieldTypeIds.empty() ? field->type()->typeId() : fieldTypeIds[i]),
         });
     }
 
     ffi::ASTStruct astStruct = {
-        Str(name), Slice(astFields), isInterfaceBlock, isBuiltIn, isAtGlobalScope,
+        Bytes(name), Slice(astFields), isInterfaceBlock, isBuiltIn, isAtGlobalScope,
     };
 
     return mBuilder->get_struct_type_id(astStruct);
@@ -218,6 +218,11 @@ void Builder::setGsMaxVertices(uint32_t value)
     mBuilder->set_gs_max_vertices(value);
 }
 
+void Builder::setComputeLocalSize(uint32_t x, uint32_t y, uint32_t z)
+{
+    mBuilder->set_compute_local_size(x, y, z);
+}
+
 VariableId Builder::declareInterfaceVariable(const ImmutableString &name,
                                              TypeId typeId,
                                              const TType &type,
@@ -228,7 +233,7 @@ VariableId Builder::declareInterfaceVariable(const ImmutableString &name,
         return {};
     }
 
-    return mBuilder->declare_interface_variable(Str(name), MakeASTType(type, typeId),
+    return mBuilder->declare_interface_variable(Bytes(name), MakeASTType(type, typeId),
                                                 source == DeclarationSource::Internal);
 }
 
@@ -241,7 +246,7 @@ VariableId Builder::declareTempVariable(const ImmutableString &name,
         return {};
     }
 
-    return mBuilder->declare_temp_variable(Str(name), MakeASTType(type, typeId));
+    return mBuilder->declare_temp_variable(Bytes(name), MakeASTType(type, typeId));
 }
 
 void Builder::rescopeAsForLoopVariable(VariableId id)
@@ -284,6 +289,14 @@ void Builder::initialize(VariableId id)
     }
 }
 
+void Builder::prependZeroInitToMain(VariableId id, bool indexZero)
+{
+    if (!mHasError)
+    {
+        mBuilder->prepend_zero_init_to_main(id, indexZero);
+    }
+}
+
 FunctionId Builder::newFunction(const ImmutableString &name,
                                 const angle::Span<VariableId> &params,
                                 const angle::Span<TQualifier> &paramDirections,
@@ -295,7 +308,7 @@ FunctionId Builder::newFunction(const ImmutableString &name,
         return {};
     }
 
-    return mBuilder->new_function(Str(name), Slice(params),
+    return mBuilder->new_function(Bytes(name), Slice(params),
                                   SliceCast<ffi::ASTQualifier>(paramDirections), returnTypeId,
                                   MakeASTType(returnType, returnTypeId));
 }
@@ -309,15 +322,15 @@ void Builder::updateFunctionParamNames(FunctionId id,
         return;
     }
 
-    std::vector<rust::Str> paramNameStrs;
-    paramNameStrs.reserve(paramNames.size());
+    std::vector<rust::Slice<const uint8_t>> paramNameBytes;
+    paramNameBytes.reserve(paramNames.size());
 
     for (const ImmutableString &param : paramNames)
     {
-        paramNameStrs.push_back(Str(param));
+        paramNameBytes.push_back(Bytes(param));
     }
 
-    mBuilder->update_function_param_names(id, Slice(paramNameStrs), SliceMut(paramIdsOut));
+    mBuilder->update_function_param_names(id, Slice(paramNameBytes), SliceMut(paramIdsOut));
 }
 VariableId Builder::declareFunctionParam(const ImmutableString &name,
                                          TypeId typeId,
@@ -329,7 +342,7 @@ VariableId Builder::declareFunctionParam(const ImmutableString &name,
         return {};
     }
 
-    return mBuilder->declare_function_param(Str(name), typeId, MakeASTType(type, typeId),
+    return mBuilder->declare_function_param(Bytes(name), typeId, MakeASTType(type, typeId),
                                             static_cast<ffi::ASTQualifier>(direction));
 }
 

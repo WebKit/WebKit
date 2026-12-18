@@ -39,6 +39,7 @@
 
 #include <memory>
 #include <algorithm>
+#include <cstring>
 
 using std::string;
 using std::vector;
@@ -719,7 +720,7 @@ public:
         uint8_t tmpBuf[1024 * 16];
         int numWritten = 0;
 
-        deMemset(&tmpBuf, 'a', sizeof(tmpBuf));
+        std::memset(&tmpBuf, 'a', sizeof(tmpBuf));
 
         while (numWritten < DATA_SIZE)
         {
@@ -1046,7 +1047,7 @@ void testBlockingFile (const char* filename)
 
         DE_VERIFY(result == DE_FILERESULT_SUCCESS);
         DE_VERIFY((int)numRead == numToRead);
-        DE_VERIFY(deMemCmp(block, &data[curPos], numToRead) == 0);
+        DE_VERIFY(std::memcmp(block, &data[curPos], numToRead) == 0);
 
         curPos += numToRead;
     }

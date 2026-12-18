@@ -24,6 +24,7 @@
 #include "deTimer.h"
 #include "deMemory.h"
 #include "deThread.h"
+#include <string.h>
 
 #if (DE_OS == DE_OS_WIN32)
 
@@ -182,7 +183,7 @@ deTimer *deTimer_create(deTimerCallback callback, void *arg)
     if (!timer)
         return NULL;
 
-    deMemset(&sevp, 0, sizeof(sevp));
+    memset(&sevp, 0, sizeof(sevp));
     sevp.sigev_notify          = SIGEV_THREAD;
     sevp.sigev_value.sival_ptr = timer;
     sevp.sigev_notify_function = timerCallback;

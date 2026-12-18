@@ -13,17 +13,21 @@
 
 #include "common/FixedVector.h"
 #include "common/angleutils.h"
+#include "common/span.h"
 #include "common/string_utils.h"
 #include "common/system_utils.h"
 
 #include <fcntl.h>
-#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <array>
+#include <cstdint>
 #include <iostream>
+#include <sstream>
+#include <string_view>
 
 #if !defined(ANGLE_PLATFORM_ANDROID) && !defined(ANGLE_PLATFORM_FUCHSIA)
 #    if defined(ANGLE_PLATFORM_APPLE)
@@ -103,7 +107,7 @@ void PrintStackBacktrace()
     {
         return;
     }
-    printf("Backtrace:\n");
+    std::cout << "Backtrace:\n";
 
     unw_context_t context;
     unw_getcontext(&context);
@@ -113,27 +117,21 @@ void PrintStackBacktrace()
 
     while (unw_step(&cursor) > 0)
     {
-        static const size_t kMax = 256;
-        char mangled[kMax];
-        unw_word_t offset;
-        unw_get_proc_name(&cursor, mangled, kMax, &offset);
+        std::array<char, 256> mangled = {};
+        unw_word_t offset             = 0;
+        unw_get_proc_name(&cursor, mangled.data(), mangled.size(), &offset);
 
-        int ok          = -1;
-        char *demangled = abi::__cxa_demangle(mangled, nullptr, nullptr, &ok);
-        ANGLE_UNSAFE_TODO(
-            printf("    %s (+0x%zx)\n", ok == 0 ? demangled : mangled, (size_t)offset));
-        if (ok)
-        {
-            free(demangled);
-        }
+        char *demangled = abi::__cxa_demangle(mangled.data(), nullptr, nullptr, nullptr);
+        std::cout << "    " << (demangled ? demangled : mangled.data()) << " (+0x" << std::hex
+                  << static_cast<size_t>(offset) << std::dec << ")\n";
+        free(demangled);
     }
-    printf("\n");
+    std::cout << "\n";
 }
 
 static void Handler(int sig)
 {
-    printf("\nSignal %d:\n", sig);
-    fflush(stdout);
+    std::cout << "\nSignal " << sig << ":\n" << std::flush;
 
     if (gCrashHandlerCallback)
     {
@@ -141,7 +139,7 @@ static void Handler(int sig)
     }
 
     PrintStackBacktrace();
-    fflush(stdout);
+    std::cout << std::flush;
 
     // Exit NOW.  Don't notify other threads, don't call anything registered with atexit().
     _Exit(sig);
@@ -239,7 +237,8 @@ bool ParseProcMaps(const std::string &input, MemoryRegionArray *regions_out)
 
     // This isn't async safe nor terribly efficient, but it doesn't need to be at
     // this point in time.
-    std::vector<std::string> lines = SplitString(input, "\n", TRIM_WHITESPACE, SPLIT_WANT_ALL);
+    std::vector<std::string_view> lines =
+        SplitStringView(input, "\n", TRIM_WHITESPACE, SPLIT_WANT_ALL);
 
     for (size_t i = 0; i < lines.size(); ++i)
     {
@@ -254,27 +253,24 @@ bool ParseProcMaps(const std::string &input, MemoryRegionArray *regions_out)
             break;
         }
 
-        MappedMemoryRegion region;
-        const char *line    = lines[i].c_str();
-        char permissions[5] = {'\0'};  // Ensure NUL-terminated string.
-        uint8_t dev_major   = 0;
-        uint8_t dev_minor   = 0;
-        long inode          = 0;
-        int path_index      = 0;
-
         // Sample format from man 5 proc:
         //
         // address           perms offset  dev   inode   pathname
         // 08048000-08056000 r-xp 00000000 03:0c 64593   /usr/sbin/gpm
-        //
-        // The final %n term captures the offset in the input string, which is used
-        // to determine the path name. It *does not* increment the return value.
-        // Refer to man 3 sscanf for details.
-        if (ANGLE_UNSAFE_TODO(sscanf(line, "%" SCNxPTR "-%" SCNxPTR " %4c %llx %hhx:%hhx %ld %n",
-                                     &region.start, &region.end, permissions, &region.offset,
-                                     &dev_major, &dev_minor, &inode, &path_index)) < 7)
+        MappedMemoryRegion region;
+        std::istringstream lineStream{std::string(lines[i])};
+        std::string permissions;
+        char dash             = '\0';
+        char colon            = '\0';
+        unsigned int devMajor = 0;
+        unsigned int devMinor = 0;
+        uint64_t inode        = 0;
+
+        lineStream >> std::hex >> region.start >> dash >> region.end >> permissions >>
+            region.offset >> devMajor >> colon >> devMinor >> std::dec >> inode;
+        if (!lineStream || dash != '-' || colon != ':' || permissions.size() != 4)
         {
-            ANGLE_UNSAFE_TODO(fprintf(stderr, "ParseProcMaps: sscanf failed for line: %s\n", line));
+            std::cerr << "ParseProcMaps: failed to parse line: " << lines[i] << "\n";
             return false;
         }
 
@@ -300,9 +296,8 @@ bool ParseProcMaps(const std::string &input, MemoryRegionArray *regions_out)
         else if (permissions[3] != 's' && permissions[3] != 'S')  // Shared memory.
             return false;
 
-        // Pushing then assigning saves us a string copy.
-        regions.push_back(region);
-        regions.back().path.assign(ANGLE_UNSAFE_TODO(line + path_index));
+        std::getline(lineStream >> std::ws, region.path);
+        regions.push_back(std::move(region));
     }
 
     regions_out->swap(regions);
@@ -328,7 +323,8 @@ void SetBaseAddressesForMemoryRegions(MemoryRegionArray &regions)
         static_assert(SELFMAG <= sizeof(ElfW(Ehdr)), "SELFMAG too large");
         if ((r.permissions & MappedMemoryRegion::READ) &&
             safe_memcpy(&ehdr, r.start, sizeof(ElfW(Ehdr))) &&
-            ANGLE_UNSAFE_TODO(memcmp(ehdr.e_ident, ELFMAG, SELFMAG)) == 0)
+            as_bytes(Span(ehdr.e_ident).first<SELFMAG>()) ==
+                as_bytes(Span(ELFMAG).first<SELFMAG>()))
         {
             switch (ehdr.e_type)
             {
@@ -424,9 +420,22 @@ void CallAddr2Line(const Addr2LineCommandLine &commandLine)
 constexpr size_t kMaxAddressLen = 1024;
 using AddressBuffer             = angle::FixedVector<char, kMaxAddressLen>;
 
+const char *AppendToAddressBuffer(AddressBuffer &buffer, std::string_view str)
+{
+    const size_t bufferSize = buffer.size();
+    if (str.size() >= buffer.max_size() - bufferSize)
+    {
+        ASSERT(false);
+        return "";
+    }
+    buffer.resize(bufferSize + str.size() + 1, '\0');
+    Span(buffer).subspan(bufferSize).copy_prefix_from(Span(str));
+    return &buffer[bufferSize];
+}
+
 const char *ResolveAddress(const MemoryRegionArray &regions,
                            const std::string &resolvedModule,
-                           const char *address,
+                           std::string_view address,
                            AddressBuffer &buffer)
 {
     size_t lastModuleSlash = resolvedModule.rfind('/');
@@ -438,21 +447,21 @@ const char *ResolveAddress(const MemoryRegionArray &regions,
         size_t pathSlashPos = region.path.rfind('/');
         if (pathSlashPos != std::string::npos && region.path.substr(pathSlashPos) == baseModule)
         {
-            uintptr_t scannedAddress;
-            int scanReturn = ANGLE_UNSAFE_TODO(sscanf(address, "%" SCNxPTR, &scannedAddress));
-            ASSERT(scanReturn == 1);
+            uintptr_t scannedAddress = 0;
+            std::istringstream addressStream{std::string(address)};
+            if (!(addressStream >> std::hex >> scannedAddress) || !addressStream.eof())
+            {
+                ASSERT(false);
+                break;
+            }
             scannedAddress -= region.base;
-            char printBuffer[255] = {};
-            size_t scannedSize =
-                ANGLE_UNSAFE_TODO(sprintf(printBuffer, "0x%" PRIXPTR, scannedAddress));
-            size_t bufferSize     = buffer.size();
-            buffer.resize(bufferSize + scannedSize + 1, 0);
-            ANGLE_UNSAFE_TODO(memcpy(&buffer[bufferSize], printBuffer, scannedSize));
-            return &buffer[bufferSize];
+            std::ostringstream stream;
+            stream << "0x" << std::uppercase << std::hex << scannedAddress;
+            return AppendToAddressBuffer(buffer, stream.str());
         }
     }
 
-    return address;
+    return AppendToAddressBuffer(buffer, address);
 }
 // This is only required when the current CWD does not match the initial CWD and could be replaced
 // by storing the initial CWD state globally. It is only changed in vulkan_icd.cpp.
@@ -505,11 +514,23 @@ void PrintStackBacktrace()
         return;
     }
 
-    printf("Backtrace:\n");
+    std::cout << "Backtrace:\n" << std::flush;
 
-    void *stack[64];
-    const int count = backtrace(stack, ArraySize(stack));
-    char **symbols  = backtrace_symbols(stack, count);
+    std::array<void *, 64> stack;
+    const int count = backtrace(stack.data(), static_cast<int>(stack.size()));
+    if (count <= 0)
+    {
+        return;
+    }
+    char **symbols = backtrace_symbols(stack.data(), count);
+    if (symbols == nullptr)
+    {
+        return;
+    }
+
+    // SAFETY: backtrace_symbols() returns an array of `count` string pointers on
+    // success (`count > 0` and `symbols != nullptr` are checked above).
+    const Span<char *> symbolSpan = ANGLE_UNSAFE_BUFFERS(Span(symbols, static_cast<size_t>(count)));
 
 #        if defined(ANGLE_HAS_ADDR2LINE)
 
@@ -521,31 +542,37 @@ void PrintStackBacktrace()
     Addr2LineCommandLine commandLineArgs            = {
         "addr2line", "-s", "-p", "-f", "-C", "-e",
     };
-    const char *currentModule = "";
+    std::string_view currentModule;
     std::string resolvedModule;
     AddressBuffer addressBuffer;
 
-    for (int i = 0; i < count; i++)
+    for (const char *symbol : symbolSpan)
     {
-        char *symbol = ANGLE_UNSAFE_TODO(symbols[i]);
-
         // symbol looks like the following:
         //
         //     path/to/module(+localAddress) [address]
         //
         // If module is not an absolute path, it needs to be resolved.
+        const std::string_view symbolView(symbol);
+        const size_t openParen    = symbolView.find('(');
+        const size_t openBracket  = symbolView.find('[');
+        const size_t closeBracket = openBracket != std::string_view::npos
+                                        ? symbolView.find(']', openBracket + 1)
+                                        : std::string_view::npos;
+        if (openParen == 0 || openParen == std::string_view::npos ||
+            openBracket == std::string_view::npos || closeBracket == std::string_view::npos)
+        {
+            continue;
+        }
 
-        char *module  = symbol;
-        char *address = ANGLE_UNSAFE_TODO(strchr(symbol, '[') + 1);
-
-        *ANGLE_UNSAFE_TODO(strchr(module, '('))  = 0;
-        *ANGLE_UNSAFE_TODO(strchr(address, ']')) = 0;
+        const std::string_view module = symbolView.substr(0, openParen);
+        const std::string_view address =
+            symbolView.substr(openBracket + 1, closeBracket - (openBracket + 1));
 
         // If module is the same as last, continue batching addresses.  If commandLineArgs has
         // reached its capacity however, make the call to addr2line already.  Note that there should
         // be one entry left for the terminating nullptr at the end of the command line args.
-        if (ANGLE_UNSAFE_TODO(strcmp(module, currentModule)) == 0 &&
-            commandLineArgs.size() + 1 < commandLineArgs.max_size())
+        if (module == currentModule && commandLineArgs.size() + 1 < commandLineArgs.max_size())
         {
             commandLineArgs.push_back(
                 ResolveAddress(regions, resolvedModule, address, addressBuffer));
@@ -554,7 +581,7 @@ void PrintStackBacktrace()
 
         // If there's a command batched, execute it before modifying currentModule (a pointer to
         // which is stored in the command line args).
-        if (currentModule[0] != 0)
+        if (!currentModule.empty())
         {
             commandLineArgs.push_back(nullptr);
             CallAddr2Line(commandLineArgs);
@@ -562,7 +589,8 @@ void PrintStackBacktrace()
         }
 
         // Reset the command line and remember this module as the current.
-        resolvedModule = currentModule = module;
+        currentModule  = module;
+        resolvedModule = std::string(module);
         commandLineArgs.resize(kAddr2LineFixedParametersCount);
 
         // First check if the a relative path simply resolved to an absolute one from cwd,
@@ -576,7 +604,7 @@ void PrintStackBacktrace()
         // We need an absolute path to get to the executable and all of the various shared objects,
         // but the caller may have used a relative path to launch the executable, so build one up if
         // we don't see a leading '/'.
-        else if (resolvedModule.at(0) != GetPathSeparator())
+        else if (!resolvedModule.empty() && resolvedModule.at(0) != GetPathSeparator())
         {
             // For some modules we receive a relative path from the build directory (executable
             // directory) instead of the execution directory (current directory). This happens
@@ -628,13 +656,13 @@ void PrintStackBacktrace()
     }
 
     // Call addr2line for the last batch of addresses.
-    if (currentModule[0] != 0)
+    if (!currentModule.empty())
     {
         commandLineArgs.push_back(nullptr);
         CallAddr2Line(commandLineArgs);
     }
 #        else
-    for (int i = 0; i < count; i++)
+    for (size_t i = 0; i < symbolSpan.size(); i++)
     {
         Dl_info info;
         if (dladdr(stack[i], &info) && info.dli_sname)
@@ -642,25 +670,29 @@ void PrintStackBacktrace()
             // Make sure this is large enough to hold the fully demangled names, otherwise we could
             // segault/hang here. For example, Vulkan validation layer errors can be deep enough
             // into the stack that very large symbol names are generated.
-            char demangled[4096];
-            size_t len = ArraySize(demangled);
+            std::array<char, 4096> demangled = {};
+            size_t len                       = demangled.size();
             int ok;
 
-            abi::__cxa_demangle(info.dli_sname, demangled, &len, &ok);
+            abi::__cxa_demangle(info.dli_sname, demangled.data(), &len, &ok);
             if (ok == 0)
             {
-                printf("    %s\n", demangled);
+                std::cout << "    " << demangled.data() << "\n";
                 continue;
             }
         }
-        printf("    %s\n", symbols[i]);
+        std::cout << "    " << symbolSpan[i] << "\n";
     }
 #        endif  // defined(ANGLE_HAS_ADDR2LINE)
+
+    free(symbols);
 }
 
 static void Handler(int sig)
 {
-    ANGLE_UNSAFE_TODO(printf("\nSignal %d [%s]:\n", sig, strsignal(sig)));
+    const char *signalName = strsignal(sig);
+    std::cout << "\nSignal " << sig << " [" << (signalName ? signalName : "unknown") << "]:\n"
+              << std::flush;
 
     if (gCrashHandlerCallback)
     {
@@ -668,6 +700,7 @@ static void Handler(int sig)
     }
 
     PrintStackBacktrace();
+    std::cout << std::flush;
 
     // Exit NOW.  Don't notify other threads, don't call anything registered with atexit().
     _Exit(sig);

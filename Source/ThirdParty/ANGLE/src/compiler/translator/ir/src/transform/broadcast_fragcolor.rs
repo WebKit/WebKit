@@ -18,14 +18,14 @@ pub fn run(ir: &mut IR, options: &Options) {
     let uses_secondary = broadcast(
         ir,
         BuiltIn::SecondaryFragColorEXT,
-        "angle_SecondaryFragColor",
+        b"angle_SecondaryFragColor",
         BuiltIn::SecondaryFragDataEXT,
         options.max_dual_source_draw_buffers,
     );
     broadcast(
         ir,
         BuiltIn::FragColor,
-        "angle_FragColor",
+        b"angle_FragColor",
         BuiltIn::FragData,
         if uses_secondary {
             options.max_dual_source_draw_buffers
@@ -38,7 +38,7 @@ pub fn run(ir: &mut IR, options: &Options) {
 fn broadcast(
     ir: &mut IR,
     built_in: BuiltIn,
-    name: &'static str,
+    name: &'static IrStr,
     broadcast_to: BuiltIn,
     array_size: u32,
 ) -> bool {
@@ -54,6 +54,7 @@ fn broadcast(
         debug_assert!(replacement.scope == VariableScope::Global);
         debug_assert!(!replacement.is_const);
 
+        let is_static_use = replacement.is_static_use;
         let type_id = replacement.type_id;
         let precision = replacement.precision;
         // replacement.type_id is a pointer (because it is a Variable), we need to get the pointee
@@ -68,7 +69,7 @@ fn broadcast(
         let (arrayed_built_in_id, arrayed_built_in) =
             ir.meta.declare_built_in_variable(type_id, precision, broadcast_to);
         let new_built_in = ir.meta.get_variable_mut(arrayed_built_in_id);
-        new_built_in.is_static_use = true;
+        new_built_in.is_static_use = is_static_use;
         new_built_in.decorations = decorations;
 
         // Since the variable ID is unchanged, the IR does not need further modification.  The

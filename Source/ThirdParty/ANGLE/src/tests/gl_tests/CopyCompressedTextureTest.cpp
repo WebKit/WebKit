@@ -29,23 +29,21 @@ class CopyCompressedTextureTest : public ANGLETest<>
     {
         glGenTextures(2, mTextures);
 
-        constexpr char kVS[] =
-            "attribute vec2 a_position;\n"
-            "varying vec2 v_texcoord;\n"
-            "void main()\n"
-            "{\n"
-            "   gl_Position = vec4(a_position, 0.0, 1.0);\n"
-            "   v_texcoord = (a_position + 1.0) * 0.5;\n"
-            "}\n";
+        constexpr char kVS[] = R"(attribute vec2 a_position;
+varying vec2 v_texcoord;
+void main()
+{
+   gl_Position = vec4(a_position, 0.0, 1.0);
+   v_texcoord = (a_position + 1.0) * 0.5;
+})";
 
-        constexpr char kFS[] =
-            "precision mediump float;\n"
-            "uniform sampler2D u_texture;\n"
-            "varying vec2 v_texcoord;\n"
-            "void main()\n"
-            "{\n"
-            "    gl_FragColor = texture2D(u_texture, v_texcoord);\n"
-            "}\n";
+        constexpr char kFS[] = R"(precision mediump float;
+uniform sampler2D u_texture;
+varying vec2 v_texcoord;
+void main()
+{
+    gl_FragColor = texture2D(u_texture, v_texcoord);
+})";
 
         mProgram = CompileProgram(kVS, kFS);
         ASSERT_NE(0u, mProgram);
@@ -81,6 +79,23 @@ class CopyCompressedTextureTest : public ANGLETest<>
     GLuint mTextures[2] = {0, 0};
 };
 
+class CopyCompressedTextureTestES3 : public CopyCompressedTextureTest
+{};
+
+class CopyCompressedTextureTestES31 : public ANGLETest<>
+{
+  protected:
+    CopyCompressedTextureTestES31()
+    {
+        setWindowWidth(256);
+        setWindowHeight(256);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+};
+
 namespace
 {
 
@@ -114,7 +129,6 @@ const uint8_t CompressedImageETC1[8] = {0x0, 0x0, 0xf8, 0x2, 0xff, 0xff, 0x0, 0x
 TEST_P(CopyCompressedTextureTest, Basic)
 {
     ANGLE_SKIP_TEST_IF(!checkExtensions());
-
     ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_compression_dxt1"));
 
     glBindTexture(GL_TEXTURE_2D, mTextures[0]);
@@ -151,10 +165,7 @@ TEST_P(CopyCompressedTextureTest, Basic)
 // Test validation of compressed formats
 TEST_P(CopyCompressedTextureTest, InternalFormat)
 {
-    if (!checkExtensions())
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!checkExtensions());
 
     struct Data
     {
@@ -216,10 +227,7 @@ TEST_P(CopyCompressedTextureTest, InternalFormat)
 // Test that uncompressed textures generate errors when copying
 TEST_P(CopyCompressedTextureTest, InternalFormatNotSupported)
 {
-    if (!checkExtensions())
-    {
-        return;
-    }
+    ANGLE_SKIP_TEST_IF(!checkExtensions());
 
     glBindTexture(GL_TEXTURE_2D, mTextures[0]);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -237,6 +245,39 @@ TEST_P(CopyCompressedTextureTest, InternalFormatNotSupported)
     ASSERT_GL_NO_ERROR();
 
     // Check that the GL_RGBA format reports an error.
+    glCompressedCopyTextureCHROMIUM(mTextures[0], mTextures[1]);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+}
+
+// Test the source texture's base level must be defined
+TEST_P(CopyCompressedTextureTestES3, UndefinedBaseLevel)
+{
+    ANGLE_SKIP_TEST_IF(!checkExtensions());
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_compression_dxt1"));
+
+    glBindTexture(GL_TEXTURE_2D, mTextures[0]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGB_S3TC_DXT1_EXT, 4, 4, 0,
+                           sizeof(CompressedImageDXT1), CompressedImageDXT1);
+    ASSERT_GL_NO_ERROR();
+
+    glBindTexture(GL_TEXTURE_2D, mTextures[1]);
+    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glCompressedCopyTextureCHROMIUM(mTextures[0], mTextures[1]);
+    ASSERT_GL_NO_ERROR();
+
+    glCompressedCopyTextureCHROMIUM(mTextures[0], mTextures[1]);
+    EXPECT_GL_NO_ERROR();
+
+    // Level 1 of source texture is undefined, so copy should fail if base level is set to it.
+    glBindTexture(GL_TEXTURE_2D, mTextures[0]);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
     glCompressedCopyTextureCHROMIUM(mTextures[0], mTextures[1]);
     EXPECT_GL_ERROR(GL_INVALID_OPERATION);
 }
@@ -273,11 +314,7 @@ TEST_P(CopyCompressedTextureTest, UncompressedToCompressed)
 // Test validation of texture IDs
 TEST_P(CopyCompressedTextureTest, InvalidTextureIds)
 {
-    if (!checkExtensions())
-    {
-        return;
-    }
-
+    ANGLE_SKIP_TEST_IF(!checkExtensions());
     ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_compression_dxt1"));
 
     glBindTexture(GL_TEXTURE_2D, mTextures[0]);
@@ -312,11 +349,7 @@ TEST_P(CopyCompressedTextureTest, InvalidTextureIds)
 // Test that only 2D textures are valid
 TEST_P(CopyCompressedTextureTest, BindingPoints)
 {
-    if (!checkExtensions())
-    {
-        return;
-    }
-
+    ANGLE_SKIP_TEST_IF(!checkExtensions());
     ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_compression_dxt1"));
 
     glBindTexture(GL_TEXTURE_CUBE_MAP, mTextures[0]);
@@ -344,13 +377,9 @@ TEST_P(CopyCompressedTextureTest, BindingPoints)
 }
 
 // Test the destination texture cannot be immutable
-TEST_P(CopyCompressedTextureTest, Immutable)
+TEST_P(CopyCompressedTextureTestES3, Immutable)
 {
-    if (!checkExtensions() || getClientMajorVersion() < 3)
-    {
-        return;
-    }
-
+    ANGLE_SKIP_TEST_IF(!checkExtensions());
     ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_texture_compression_dxt1"));
 
     glBindTexture(GL_TEXTURE_2D, mTextures[0]);
@@ -373,20 +402,6 @@ TEST_P(CopyCompressedTextureTest, Immutable)
     glCompressedCopyTextureCHROMIUM(mTextures[0], mTextures[1]);
     EXPECT_GL_ERROR(GL_INVALID_OPERATION);
 }
-
-class CopyCompressedTextureTestES31 : public ANGLETest<>
-{
-  protected:
-    CopyCompressedTextureTestES31()
-    {
-        setWindowWidth(256);
-        setWindowHeight(256);
-        setConfigRedBits(8);
-        setConfigGreenBits(8);
-        setConfigBlueBits(8);
-        setConfigAlphaBits(8);
-    }
-};
 
 // Test that if the copy subregion depth is bigger than the depth range of either source texture
 // image or destination texture image, glCopyImageSubData() fails with GL_INVALID_VALUE
@@ -579,6 +594,9 @@ TEST_P(CopyCompressedTextureTestES31, CopyFromUncompressedToCompressed)
 // Use this to select which configurations (e.g. which renderer, which GLES major version) these
 // tests should be run against.
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(CopyCompressedTextureTest);
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(CopyCompressedTextureTestES3);
+ANGLE_INSTANTIATE_TEST_ES3(CopyCompressedTextureTestES3);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(CopyCompressedTextureTestES31);
 ANGLE_INSTANTIATE_TEST_ES31(CopyCompressedTextureTestES31);

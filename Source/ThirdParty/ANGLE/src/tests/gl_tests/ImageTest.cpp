@@ -16864,6 +16864,8 @@ class ImageTestNoFixture : public ANGLETest<>
 // not leak or crash if eglTerminate() runs concurrently with RemoveImageIfValid().
 TEST_P(ImageTestNoFixture, DestroyImageAndTerminateRace)
 {
+    ANGLE_SKIP_TEST_IF(getDriverType() != GLESDriverType::AngleEGL);
+
     initializeDisplay();
 
     constexpr size_t kIterations = 5;

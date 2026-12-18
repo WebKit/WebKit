@@ -93,21 +93,20 @@ ScopedSyncDestroy RemoveSyncIfValid(ThreadSafeDisplay *display, SyncID sync);
 
 // Looks up the object of eglLabelObjectKHR(), which is nullptr if |object| is not a valid object of
 // |objectType|.  Since other threads may destroy surfaces, images, contexts, syncs and streams
-// without holding the display lock, these are referenced (and surfaces locked) until this goes out
-// of scope.  The entry point creates this before validation, so that validation and the stub see
-// the same object.
+// without holding the display lock, these are referenced until this goes out of scope.  The entry
+// point creates this before validation, so that validation and the stub see the same object.
 class [[nodiscard]] ScopedLabeledObjectRef final : angle::NonCopyable
 {
   public:
     ScopedLabeledObjectRef(Thread *thread,
-                           Display *display,
+                           ThreadSafeDisplay *display,
                            ObjectType objectType,
                            EGLObjectKHR object);
 
     LabeledObject *get() const { return mLabeledObject; }
 
   private:
-    ScopedSurfaceLockAndRef mSurfaceRef;
+    ScopedSurfaceRef mSurfaceRef;
     ScopedImageRef mImageRef;
     ScopedContextRef mContextRef;
     ScopedSyncRef mSyncRef;

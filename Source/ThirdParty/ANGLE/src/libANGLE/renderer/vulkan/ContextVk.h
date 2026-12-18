@@ -78,6 +78,12 @@ enum class SurfaceAncillaryColorBehavior
     InvalidateOnPresent,
 };
 
+enum class FinishWaitInUnlockedTailCall
+{
+    Yes,
+    No,
+};
+
 static constexpr GLbitfield kNoMemoryBarrierBits = 0;
 static constexpr GLbitfield kBufferMemoryBarrierBits =
     GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT | GL_ELEMENT_ARRAY_BARRIER_BIT | GL_UNIFORM_BARRIER_BIT |
@@ -101,6 +107,7 @@ class ContextVk : public ContextImpl, public vk::Context, public MultisampleText
     // Flush and finish.
     angle::Result flush(const gl::Context *context) override;
     angle::Result finish(const gl::Context *context) override;
+    angle::Result finishImmutable(const gl::Context *context) override;
 
     // Drawing methods.
     angle::Result drawArrays(const gl::Context *context,
@@ -487,9 +494,7 @@ class ContextVk : public ContextImpl, public vk::Context, public MultisampleText
                                        gl::TextureType type,
                                        gl::SamplerFormat format,
                                        gl::Texture **textureOut);
-    void updateColorMasks();
-    void updateBlendEnabled();
-    void updateBlendFuncsAndEquationsOnFramebufferChange();
+    void updateDrawStateOnFramebufferChange();
 
     void handleError(VkResult errorCode,
                      const char *file,
@@ -502,7 +507,9 @@ class ContextVk : public ContextImpl, public vk::Context, public MultisampleText
                                          const vk::SharedExternalFence *externalFence,
                                          QueueSubmitReason queueSubmitReason);
 
-    angle::Result finishImpl(QueueSubmitReason queueSubmitReason);
+    angle::Result finishImpl(const gl::Context *context, FinishWaitInUnlockedTailCall waitOption);
+
+    angle::Result finishInternal(QueueSubmitReason queueSubmitReason);
 
     void addWaitSemaphore(VkSemaphore semaphore, VkPipelineStageFlags stageMask)
     {
@@ -793,11 +800,7 @@ class ContextVk : public ContextImpl, public vk::Context, public MultisampleText
 
     // TODO(http://anglebug.com/42264159): rework updateActiveTextures(), createPipelineLayout(),
     // handleDirtyGraphicsPipeline(), and ProgramPipelineVk::link().
-    void resetCurrentGraphicsPipeline()
-    {
-        mCurrentGraphicsPipeline        = nullptr;
-        mCurrentGraphicsPipelineShaders = nullptr;
-    }
+    void resetCurrentGraphicsPipeline() { mCurrentGraphicsPipeline = nullptr; }
 
     void onProgramExecutableReset(ProgramExecutableVk *executableVk);
 
@@ -1223,6 +1226,9 @@ class ContextVk : public ContextImpl, public vk::Context, public MultisampleText
     void updateFrontFace();
     void updateTopology(gl::PrimitiveMode mode);
     void updateDepthRange(float nearPlane, float farPlane);
+    void updateColorMasks();
+    void updateBlendEnabled();
+    void updateBlendFuncsAndEquationsOnFramebufferChange();
     void updateMissingAttachments();
     void updateSampleMaskWithRasterizationSamples(const uint32_t rasterizationSamples);
     void updateAlphaToCoverageWithRasterizationSamples(const uint32_t rasterizationSamples);
@@ -1545,7 +1551,6 @@ class ContextVk : public ContextImpl, public vk::Context, public MultisampleText
     const vk::PipelineLayout *mCurrentPipelineLayout;
 
     vk::PipelineHelper *mCurrentGraphicsPipeline;
-    vk::PipelineHelper *mCurrentGraphicsPipelineShaders;
     vk::PipelineHelper *mCurrentComputePipeline;
     gl::PrimitiveMode mCurrentDrawMode;
     uint32_t mCurrentRasterizationSamples;
@@ -1568,17 +1573,6 @@ class ContextVk : public ContextImpl, public vk::Context, public MultisampleText
     // Keep a cached pipeline description structure that can be used to query the pipeline cache.
     // Kept in a pointer so allocations can be aligned, and structs can be portably packed.
     std::unique_ptr<vk::GraphicsPipelineDesc> mGraphicsPipelineDesc;
-    // Transition bits indicating which state has changed since last pipeline recreation.  It is
-    // used to look up pipelines in the cache without iterating over the entire key as a performance
-    // optimization.
-    //
-    // |mGraphicsPipelineTransition| tracks transition bits since the last complete pipeline
-    // creation/retrieval.  |mGraphicsPipelineLibraryTransition| tracks the same but for the case
-    // where the pipeline is created through libraries.  The latter accumulates
-    // |mGraphicsPipelineTransition| while the caches are hit, so that the bits are not lost if a
-    // partial library needs to be created in the future.
-    vk::GraphicsPipelineTransitionBits mGraphicsPipelineTransition;
-    vk::GraphicsPipelineTransitionBits mGraphicsPipelineLibraryTransition;
 
     // These pools are externally synchronized, so cannot be accessed from different
     // threads simultaneously. Hence, we keep them in the ContextVk instead of the vk::Renderer.

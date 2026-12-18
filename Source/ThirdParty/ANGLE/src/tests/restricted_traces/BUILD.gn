@@ -6,8 +6,10 @@
 
 import("../../../gni/angle.gni")
 import("../angle_traces.gni")
+
 angle_trace_libs("angle_restricted_traces") {
   json_path = "restricted_traces.json"
+  build_trace_per_apks = angle_trace_per_apk
   if (angle_restricted_traces != []) {
     trace_list = angle_restricted_traces
   } else {

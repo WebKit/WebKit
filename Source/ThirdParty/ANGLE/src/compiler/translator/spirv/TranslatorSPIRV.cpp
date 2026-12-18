@@ -616,7 +616,10 @@ TVector<ShaderVariable *> GetSamplersInStructs(std::vector<ShaderVariable> *vars
     TVector<ShaderVariable *> samplers;
     for (ShaderVariable &var : *vars)
     {
-        GetSamplersInStruct(&var.fields, &samplers);
+        if (var.active)
+        {
+            GetSamplersInStruct(&var.fields, &samplers);
+        }
     }
     return samplers;
 }
@@ -641,6 +644,44 @@ bool IsOnlyOpaqueType(const ShaderVariable &uniform)
     // fields in the uniform, at least the first field must be non-opaque.
     return IsOnlyOpaqueType(uniform.fields[0]);
 }
+
+const TVariable *FindDefaultUniformsAddedByIR(TIntermBlock *root)
+{
+    TIntermSequence *original = root->getSequence();
+
+    for (TIntermNode *node : *original)
+    {
+        TIntermDeclaration *decl = node->getAsDeclarationNode();
+        if (decl == nullptr || decl->getSequence()->size() != 1)
+        {
+            continue;
+        }
+
+        TIntermSymbol *symbol = decl->getSequence()->front()->getAsSymbolNode();
+        if (symbol == nullptr)
+        {
+            continue;
+        }
+
+        const TVariable &variable = symbol->variable();
+        const TType &type         = variable.getType();
+        if (type.getInterfaceBlock() == nullptr)
+        {
+            continue;
+        }
+
+        if (type.getInterfaceBlock()->symbolType() == SymbolType::AngleInternal &&
+            type.getInterfaceBlock()->name() == kDefaultUniformsBlockName)
+        {
+            return &variable;
+        }
+    }
+
+    // If this function is called, default uniforms must have been gathered by the IR into a block.
+    ASSERT(false);
+    return nullptr;
+}
+
 }  // anonymous namespace
 
 TranslatorSPIRV::TranslatorSPIRV(sh::GLenum type, ShShaderSpec spec)
@@ -654,7 +695,7 @@ bool TranslatorSPIRV::translateImpl(TIntermBlock *root,
 {
     // Write out default uniforms into a uniform block assigned to a specific set/binding.
     int defaultUniformCount           = 0;
-    int aggregateTypesUsedForUniforms = 0;
+    int structUniformCount            = 0;
     int r32fImageCount                = 0;
     int atomicCounterCount            = 0;
     for (const ShaderVariable &uniform : getUniforms())
@@ -664,9 +705,9 @@ bool TranslatorSPIRV::translateImpl(TIntermBlock *root,
             ++defaultUniformCount;
         }
 
-        if (uniform.isStruct() || uniform.isArrayOfArrays())
+        if (uniform.isStruct())
         {
-            ++aggregateTypesUsedForUniforms;
+            ++structUniformCount;
         }
 
         if (uniform.active && gl::IsImageType(uniform.type) && uniform.imageUnitFormat == GL_R32F)
@@ -679,6 +720,8 @@ bool TranslatorSPIRV::translateImpl(TIntermBlock *root,
             ++atomicCounterCount;
         }
     }
+
+    gl::ShaderType packedShaderType = gl::FromGLenum<gl::ShaderType>(getShaderType());
 
     if (!compileOptions.useIR)
     {
@@ -701,9 +744,10 @@ bool TranslatorSPIRV::translateImpl(TIntermBlock *root,
             return false;
         }
 
-        if (aggregateTypesUsedForUniforms > 0)
+        if (structUniformCount > 0)
         {
-            if (!RewriteStructSamplers(this, root, &getSymbolTable()))
+            if (!RewriteStructSamplers(this, root, &getSymbolTable(),
+                                       ExtractedSamplerNaming::Index))
             {
                 return false;
             }
@@ -725,28 +769,37 @@ bool TranslatorSPIRV::translateImpl(TIntermBlock *root,
         {
             driverUniforms->addGraphicsDriverUniformsToShader(root, &getSymbolTable());
         }
+
+        if (defaultUniformCount > 0)
+        {
+            const TVariable *uniformBlock;
+            if (!GatherDefaultUniforms(this, root, &getSymbolTable(), packedShaderType,
+                                       kDefaultUniformsBlockName, ImmutableString(""),
+                                       &uniformBlock))
+            {
+                return false;
+            }
+            ASSERT(uniformBlock);
+
+            assignSpirvId(uniformBlock->getType().getInterfaceBlock()->uniqueId(),
+                          vk::spirv::kIdDefaultUniformsBlock);
+        }
     }
     else
     {
         // The driver uniforms have been added in IR.  Discover it for the AST transformations that
         // have not been ported yet.
         driverUniforms->findDeclarationAddedByIR(root);
-    }
 
-    gl::ShaderType packedShaderType = gl::FromGLenum<gl::ShaderType>(getShaderType());
-
-    if (defaultUniformCount > 0)
-    {
-        const TVariable *uniformBlock;
-        if (!GatherDefaultUniforms(this, root, &getSymbolTable(), packedShaderType,
-                                   kDefaultUniformsBlockName, ImmutableString(""), &uniformBlock))
+        // The default uniforms have been added in IR.  Discover it so it can be assigned a SPIR-V
+        // id.
+        if (defaultUniformCount > 0)
         {
-            return false;
+            const TVariable *uniformBlock = FindDefaultUniformsAddedByIR(root);
+            uniformBlock->getType().getInterfaceBlock()->setDefaultUniformBlock();
+            assignSpirvId(uniformBlock->getType().getInterfaceBlock()->uniqueId(),
+                          vk::spirv::kIdDefaultUniformsBlock);
         }
-        ASSERT(uniformBlock);
-
-        assignSpirvId(uniformBlock->getType().getInterfaceBlock()->uniqueId(),
-                      vk::spirv::kIdDefaultUniformsBlock);
     }
 
     assignSpirvId(
@@ -762,13 +815,22 @@ bool TranslatorSPIRV::translateImpl(TIntermBlock *root,
                 return false;
             }
         }
-    }
 
-    if (r32fImageCount > 0 && compileOptions.emulateR32fImageAtomicExchange)
-    {
-        if (!RewriteR32fImages(this, root, &getSymbolTable()))
+        if (r32fImageCount > 0 && compileOptions.emulateR32fImageAtomicExchange)
         {
-            return false;
+            if (!RewriteR32fImages(this, root, &getSymbolTable()))
+            {
+                return false;
+            }
+        }
+
+        if (packedShaderType != gl::ShaderType::Compute)
+        {
+            if (!ReplaceGLDepthRangeWithDriverUniform(this, root, driverUniforms,
+                                                      &getSymbolTable()))
+            {
+                return false;
+            }
         }
     }
 
@@ -798,11 +860,6 @@ bool TranslatorSPIRV::translateImpl(TIntermBlock *root,
 
     if (packedShaderType != gl::ShaderType::Compute)
     {
-        if (!ReplaceGLDepthRangeWithDriverUniform(this, root, driverUniforms, &getSymbolTable()))
-        {
-            return false;
-        }
-
         // Search for the gl_ClipDistance/gl_CullDistance usage, if its used, we need to do some
         // replacements.
         bool useClipDistance = false;

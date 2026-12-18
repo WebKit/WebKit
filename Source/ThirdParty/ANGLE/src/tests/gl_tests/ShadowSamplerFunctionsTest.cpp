@@ -867,7 +867,7 @@ TEST_P(ShadowSamplerFunctionTextureCubeTest, Test)
     // This step is skipped on Apple GPUs when the PreTransformTextureCubeGradDerivatives feature
     // is disabled for testing because native cubemap sampling with explicit derivatives does not
     // work on that platform without this feature.
-    // Since the AllowSamplerCompareGradient feature is also disabled in this case, the next steps,
+    // Since the EmulateSamplerCompareGradient feature is also enabled in this case, the next steps,
     // which use shadow samplers, rely on emulation and thus they are not affected.
     const auto &disabledFeatures = std::get<0>(GetParam()).eglParameters.disabledFeatureOverrides;
     if (!IsAppleGPU() ||
@@ -1059,7 +1059,7 @@ ANGLE_INSTANTIATE_TEST_COMBINE_2(ShadowSamplerFunctionTexture2DTest,
                                  testing::Bool(),
                                  ANGLE_ALL_TEST_PLATFORMS_ES3,
                                  ES3_METAL()
-                                     .disable(Feature::AllowSamplerCompareGradient)
+                                     .enable(Feature::EmulateSamplerCompareGradient)
                                      .disable(Feature::PreTransformTextureCubeGradDerivatives));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ShadowSamplerFunctionTexture2DArrayTest);
@@ -1069,7 +1069,7 @@ ANGLE_INSTANTIATE_TEST_COMBINE_2(ShadowSamplerFunctionTexture2DArrayTest,
                                  testing::Bool(),
                                  ANGLE_ALL_TEST_PLATFORMS_ES3,
                                  ES3_METAL()
-                                     .disable(Feature::AllowSamplerCompareGradient)
+                                     .enable(Feature::EmulateSamplerCompareGradient)
                                      .disable(Feature::PreTransformTextureCubeGradDerivatives));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ShadowSamplerFunctionTextureCubeTest);
@@ -1079,7 +1079,7 @@ ANGLE_INSTANTIATE_TEST_COMBINE_2(ShadowSamplerFunctionTextureCubeTest,
                                  testing::Bool(),
                                  ANGLE_ALL_TEST_PLATFORMS_ES3,
                                  ES3_METAL()
-                                     .disable(Feature::AllowSamplerCompareGradient)
+                                     .enable(Feature::EmulateSamplerCompareGradient)
                                      .disable(Feature::PreTransformTextureCubeGradDerivatives));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ShadowSamplerFunctionTextureCubeArrayTest);

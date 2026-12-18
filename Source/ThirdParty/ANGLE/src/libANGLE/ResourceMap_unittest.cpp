@@ -612,6 +612,7 @@ void IteratorSkipsReservedHandles(const std::vector<T> &reservedHandles,
     }
 
     // The iterator must skip the reserved handles.
+    EXPECT_EQ(UnsafeResourceMapIter(resourceMap).empty(), assignedHandles.empty());
     std::map<GLuint, size_t *> visitedHandleMap;
     for (const auto &idValue : UnsafeResourceMapIter(resourceMap))
     {
@@ -621,7 +622,7 @@ void IteratorSkipsReservedHandles(const std::vector<T> &reservedHandles,
     EXPECT_EQ(visitedHandleMap.size(), assignedHandles.size());
     for (size_t index = 0; index < assignedHandles.size(); ++index)
     {
-        GLuint handle = GetIDValue(assignedHandles[index]);
+        const GLuint handle = GetIDValue(assignedHandles[index]);
         EXPECT_EQ(visitedHandleMap.count(handle), 1u) << "handle=" << handle;
         EXPECT_EQ(visitedHandleMap[handle], &objects[index]) << "handle=" << handle;
     }
@@ -636,7 +637,7 @@ void IteratorSkipsReservedHandles(const std::vector<T> &reservedHandles,
     EXPECT_EQ(visitedWithNullHandleMap.size(), reservedHandles.size() + assignedHandles.size());
     for (T reservedHandle : reservedHandles)
     {
-        GLuint handle = GetIDValue(reservedHandle);
+        const GLuint handle = GetIDValue(reservedHandle);
         EXPECT_EQ(visitedWithNullHandleMap.count(handle), 1u) << "handle=" << handle;
         EXPECT_EQ(visitedWithNullHandleMap[handle], nullptr) << "handle=" << handle;
     }
@@ -646,30 +647,51 @@ void IteratorSkipsReservedHandles(const std::vector<T> &reservedHandles,
 
 // Tests that the iterator skips reserved handles in the flat array and in the hash map.  Without
 // ANGLE_ENABLE_SHARE_CONTEXT_LOCK all maps are lockless and handles from 0x3000 up are in the hash
-// map, so every test also uses handles above that.
+// map, so every test also uses handles above that.  Handles at and after 0x7800, where the flat
+// buffer map ends, and very large handles are in the hash map as well.
 TEST(ResourceMapTest, IteratorSkipsReservedHandlesLockless)
 {
-    IteratorSkipsReservedHandles<LocklessType>({1, 3, 0x3001, 0x3003, 0x3005}, {2, 0x3002, 0x3004});
+    IteratorSkipsReservedHandles<LocklessType>(
+        {1, 3, 0x3001, 0x3003, 0x3005, 0x7800, 0x7802, 0x1000000, 0x1000002},
+        {2, 0x3002, 0x3004, 0x7801, 0x7803, 0x1000001});
 }
 
+// Tests that the iterator skips reserved handles in the flat array and in the hash map.  The
+// locked type has no additional flat array, so handles from 0xC0 up are in the hash map.
 TEST(ResourceMapTest, IteratorSkipsReservedHandlesLocked)
 {
-    IteratorSkipsReservedHandles<LockedType>({1, 3, 0xC1, 0xC3, 0x3001, 0x3003}, {2, 0xC2, 0x3002});
+    IteratorSkipsReservedHandles<LockedType>(
+        {1, 3, 0xC1, 0xC3, 0x3001, 0x3003, 0x7800, 0x7802, 0x1000000, 0x1000002},
+        {2, 0xC2, 0x3002, 0x7801, 0x7803, 0x1000001});
 }
 
 // Tests that the iterator skips reserved handles in the initial flat array, the additional flat
 // array and the hash map.
 TEST(ResourceMapTest, IteratorSkipsReservedHandlesAdditionalFlat)
 {
-    IteratorSkipsReservedHandles<AdditionalFlatType>({1, 4, 6, 11, 13, 0x3001, 0x3003},
-                                                     {2, 5, 12, 0x3002});
+    IteratorSkipsReservedHandles<AdditionalFlatType>(
+        {1, 4, 6, 11, 13, 0x3001, 0x3003, 0x7800, 0x7802, 0xFFFD, 0xFFFF},
+        {2, 5, 12, 0x3002, 0x7801, 0x7803, 0xFFFE});
 }
 
 // Tests that the iterator skips reserved handles when the hash map contains only reserved handles.
 TEST(ResourceMapTest, IteratorSkipsReservedHandlesOnlyReservedInHashMap)
 {
-    IteratorSkipsReservedHandles<LocklessType>({0x3001, 0x3002}, {1});
-    IteratorSkipsReservedHandles<LockedType>({0x3001, 0x3002}, {1});
-    IteratorSkipsReservedHandles<AdditionalFlatType>({0x3001, 0x3002}, {1, 5});
+    IteratorSkipsReservedHandles<LocklessType>({0x3001, 0x3002, 0x7800, 0x1000000}, {1});
+    IteratorSkipsReservedHandles<LockedType>({0x3001, 0x3002, 0x7800, 0x1000000}, {1});
+    IteratorSkipsReservedHandles<AdditionalFlatType>({0x3001, 0x3002, 0x7800, 0xFFFF}, {1, 5});
+}
+
+// Tests that the iterator is empty when the map contains only reserved handles.
+TEST(ResourceMapTest, IteratorSkipsReservedHandlesOnlyReserved)
+{
+    IteratorSkipsReservedHandles<LocklessType>({1, 0x3001, 0x7800, 0x1000000}, {});
+    IteratorSkipsReservedHandles<LockedType>({1, 0xC1, 0x7800, 0x1000000}, {});
+    IteratorSkipsReservedHandles<AdditionalFlatType>({1, 5, 0x3001, 0xFFFF}, {});
+
+    // Only reserved handles in the hash map.
+    IteratorSkipsReservedHandles<LocklessType>({0x3001, 0x1000000}, {});
+    IteratorSkipsReservedHandles<LockedType>({0xC1, 0x1000000}, {});
+    IteratorSkipsReservedHandles<AdditionalFlatType>({0x3001, 0xFFFF}, {});
 }
 }  // anonymous namespace

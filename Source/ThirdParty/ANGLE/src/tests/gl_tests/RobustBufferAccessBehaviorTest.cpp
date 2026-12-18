@@ -1595,4 +1595,69 @@ ANGLE_INSTANTIATE_TEST(RobustBufferAccessIndirectDrawValidationTest,
                        WithNoFixture(ES31_OPENGL().enable(Feature::ValidateIndirectDrawParams)),
                        WithNoFixture(ES31_OPENGLES().enable(Feature::ValidateIndirectDrawParams)));
 
+class RobustBufferAccessDisableExtensionTest : public RobustBufferAccessBehaviorTest
+{};
+
+// Verify that when disableRobustBufferAccessBehavior is enabled, ANGLE does not advertise
+// GL_KHR_robust_buffer_access_behavior and rejects draws whose vertex attribute starts closer to
+// the end of its buffer than one element size (where Mesa radeonsi's num_records calculation would
+// underflow).
+TEST_P(RobustBufferAccessDisableExtensionTest, DrawArraysPartialTrailingVertexRejected)
+{
+    ANGLE_SKIP_TEST_IF(!initExtensionWithOption(RobustBufferAccessRequirement::Optional));
+    EXPECT_FALSE(IsGLExtensionEnabled("GL_KHR_robust_buffer_access_behavior"));
+
+    constexpr char kVS[] = R"(#version 300 es
+layout(location = 0) in uvec4 aPos;
+flat out uvec4 vOut;
+void main() {
+    vOut = aPos;
+    gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
+    gl_PointSize = 1.0;
+})";
+
+    constexpr char kFS[] = R"(#version 300 es
+precision mediump float;
+out vec4 fragColor;
+void main() {
+    fragColor = vec4(1.0);
+})";
+
+    const std::vector<std::string> tfVaryings = {"vOut"};
+    GLuint program =
+        CompileProgramWithTransformFeedback(kVS, kFS, tfVaryings, GL_INTERLEAVED_ATTRIBS);
+    ASSERT_NE(0u, program);
+    glUseProgram(program);
+
+    constexpr GLsizeiptr kBufferSize = 256;
+    std::vector<GLuint> initData(kBufferSize / sizeof(GLuint), 0x11223344u);
+    GLBuffer vbo;
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, kBufferSize, initData.data(), GL_STATIC_DRAW);
+
+    // 16-byte element (4 x uint32) with stride 4 starting 4 bytes before the end of the 256-byte
+    // buffer: 0 elements fit, so drawArrays must be rejected with GL_INVALID_OPERATION.
+    glEnableVertexAttribArray(0);
+    glVertexAttribIPointer(0, 4, GL_UNSIGNED_INT, 4, reinterpret_cast<const void *>(252));
+    glDrawArrays(GL_POINTS, 0, 65);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    // With offset 240, exactly 1 element (16 bytes) fits at [240, 256).
+    glVertexAttribIPointer(0, 4, GL_UNSIGNED_INT, 4, reinterpret_cast<const void *>(240));
+    glDrawArrays(GL_POINTS, 0, 1);
+    EXPECT_GL_NO_ERROR();
+
+    // Requesting 2 vertices at offset 240 with stride 4 needs [244, 260), which exceeds 256 bytes.
+    glDrawArrays(GL_POINTS, 0, 2);
+    EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+
+    glDeleteProgram(program);
+}
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(RobustBufferAccessDisableExtensionTest);
+ANGLE_INSTANTIATE_TEST(
+    RobustBufferAccessDisableExtensionTest,
+    WithNoFixture(ES3_OPENGL().enable(Feature::DisableRobustBufferAccessBehavior)),
+    WithNoFixture(ES3_OPENGLES().enable(Feature::DisableRobustBufferAccessBehavior)));
+
 }  // namespace

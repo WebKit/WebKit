@@ -31,6 +31,8 @@ GLenum DrmFourCCFormatToGLInternalFormat(int fourccFormat, bool *isYUV)
             return GL_R16_EXT;
         case DRM_FORMAT_GR88:
             return GL_RG8_EXT;
+        case DRM_FORMAT_GR1616:
+            return GL_RG16_EXT;
         case DRM_FORMAT_ABGR8888:
             return GL_RGBA8;
         case DRM_FORMAT_XBGR8888:
@@ -98,6 +100,8 @@ std::vector<int> VkFormatToDrmFourCCFormat(VkFormat format)
         case VK_FORMAT_R8G8_UNORM:
         case VK_FORMAT_R8G8_SRGB:
             return {DRM_FORMAT_GR88};
+        case VK_FORMAT_R16G16_UNORM:
+            return {DRM_FORMAT_GR1616};
         case VK_FORMAT_R8G8B8_UNORM:
         case VK_FORMAT_R8G8B8_SRGB:
             return {DRM_FORMAT_BGR888};
@@ -131,6 +135,8 @@ std::vector<VkFormat> DrmFourCCFormatToVkFormats(int fourccFormat)
             return {VK_FORMAT_R16_UNORM};
         case DRM_FORMAT_GR88:
             return {VK_FORMAT_R8G8_UNORM, VK_FORMAT_R8G8_SRGB};
+        case DRM_FORMAT_GR1616:
+            return {VK_FORMAT_R16G16_UNORM};
         case DRM_FORMAT_BGR888:
             return {VK_FORMAT_R8G8B8_UNORM, VK_FORMAT_R8G8B8_SRGB};
         case DRM_FORMAT_RGB888:

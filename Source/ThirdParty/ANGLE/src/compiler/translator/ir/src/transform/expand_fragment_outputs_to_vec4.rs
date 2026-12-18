@@ -56,7 +56,7 @@ fn expand_type_to_vec4(type_id: TypeId) -> Option<(TypeId, u32, TypedId)> {
 fn replace_output_variable(
     ir: &mut IR,
     variable_id: VariableId,
-    name: &'static str,
+    name: &'static IrStr,
     expanded_type_id: TypeId,
     component_count: u32,
     array_size: Option<u32>,

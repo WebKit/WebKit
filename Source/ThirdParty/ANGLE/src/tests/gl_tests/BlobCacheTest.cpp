@@ -65,10 +65,12 @@ void GL_APIENTRY SetBlob(const void *key,
     // SAFETY: The signature of this callback is imposed by GL_ANGLE_blob_cache
     // (GLSETBLOBPROCANGLE) and can't be changed. Its contract guarantees `key`
     // points to `keySize` bytes and `value` points to `valueSize` bytes.
-    auto keyBytes   = static_cast<const uint8_t *>(key);
-    auto valueBytes = static_cast<const uint8_t *>(value);
-    auto keyVec     = ANGLE_UNSAFE_BUFFERS(std::vector<uint8_t>(keyBytes, keyBytes + keySize));
-    auto valueVec = ANGLE_UNSAFE_BUFFERS(std::vector<uint8_t>(valueBytes, valueBytes + valueSize));
+    const uint8_t *keyBytes   = static_cast<const uint8_t *>(key);
+    const uint8_t *valueBytes = static_cast<const uint8_t *>(value);
+    std::vector<uint8_t> keyVec =
+        ANGLE_UNSAFE_BUFFERS(std::vector<uint8_t>(keyBytes, keyBytes + keySize));
+    std::vector<uint8_t> valueVec =
+        ANGLE_UNSAFE_BUFFERS(std::vector<uint8_t>(valueBytes, valueBytes + valueSize));
 
     data->cache[keyVec] = valueVec;
 
@@ -86,10 +88,12 @@ void GL_APIENTRY SetCorruptedBlob(const void *key,
     // SAFETY: The signature of this callback is imposed by GL_ANGLE_blob_cache
     // (GLSETBLOBPROCANGLE) and can't be changed. Its contract guarantees `key`
     // points to `keySize` bytes and `value` points to `valueSize` bytes.
-    auto keyBytes   = static_cast<const uint8_t *>(key);
-    auto valueBytes = static_cast<const uint8_t *>(value);
-    auto keyVec     = ANGLE_UNSAFE_BUFFERS(std::vector<uint8_t>(keyBytes, keyBytes + keySize));
-    auto valueVec = ANGLE_UNSAFE_BUFFERS(std::vector<uint8_t>(valueBytes, valueBytes + valueSize));
+    const uint8_t *keyBytes   = static_cast<const uint8_t *>(key);
+    const uint8_t *valueBytes = static_cast<const uint8_t *>(value);
+    std::vector<uint8_t> keyVec =
+        ANGLE_UNSAFE_BUFFERS(std::vector<uint8_t>(keyBytes, keyBytes + keySize));
+    std::vector<uint8_t> valueVec =
+        ANGLE_UNSAFE_BUFFERS(std::vector<uint8_t>(valueBytes, valueBytes + valueSize));
 
     // Corrupt the data
     ++valueVec[valueVec.size() / 2];
@@ -115,9 +119,10 @@ GLsizeiptr GL_APIENTRY GetBlob(const void *key,
     // (GLGETBLOBPROCANGLE) and can't be changed. Its contract guarantees `key`
     // points to `keySize` bytes and `value` points to a writable buffer of
     // `valueSize` bytes.
-    auto keyBytes = static_cast<const uint8_t *>(key);
-    auto keyVec   = ANGLE_UNSAFE_BUFFERS(std::vector<uint8_t>(keyBytes, keyBytes + keySize));
-    auto valueBytes =
+    const uint8_t *keyBytes = static_cast<const uint8_t *>(key);
+    std::vector<uint8_t> keyVec =
+        ANGLE_UNSAFE_BUFFERS(std::vector<uint8_t>(keyBytes, keyBytes + keySize));
+    const Span<uint8_t> valueBytes =
         ANGLE_UNSAFE_BUFFERS(Span(static_cast<uint8_t *>(value), static_cast<size_t>(valueSize)));
 
     auto entry = data->cache.find(keyVec);
@@ -408,8 +413,7 @@ void main() {
     }
 }
 
-// Checks that the shader cache, which is used when this extension is available, is working
-// properly.
+// Check that cached shaders remain usable after the compiler and its resources are recreated.
 TEST_P(BlobCacheTest, ShaderCacheFunctional)
 {
     ANGLE_SKIP_TEST_IF(!getEGLWindow()->isFeatureEnabled(Feature::CacheCompiledShader));
@@ -459,12 +463,34 @@ void main()
     data.cacheOpResult = CacheOpResult::ValueNotSet;
     glDeleteShader(shaderID);
 
-    // Compile the first shader again, which should still reside in the cache
+    // Release the compiler so the next compilation recreates it and its built-in resources.
+    // All shaders have been deleted, so none retain the old compiler.
+    glReleaseShaderCompiler();
+    ASSERT_GL_NO_ERROR();
+
+    // The same source and configuration must still produce a key that hits the shader cache.
     shaderID = CompileShader(GL_VERTEX_SHADER, kVertexShaderSrc);
     ASSERT_TRUE(shaderID != 0);
     EXPECT_EQ(CacheOpResult::GetSuccess, data.cacheOpResult);
     data.cacheOpResult = CacheOpResult::ValueNotSet;
+
+    GLProgram program;
+    glAttachShader(program, shaderID);
     glDeleteShader(shaderID);
+
+    shaderID = CompileShader(GL_FRAGMENT_SHADER, kFragmentShaderSrc);
+    ASSERT_TRUE(shaderID != 0);
+    EXPECT_EQ(CacheOpResult::GetSuccess, data.cacheOpResult);
+    glAttachShader(program, shaderID);
+    glDeleteShader(shaderID);
+
+    ASSERT_TRUE(LinkAttachedProgram(program));
+    GLint colorLocation = glGetAttribLocation(program, "aTest");
+    ASSERT_NE(-1, colorLocation);
+    glVertexAttrib4f(colorLocation, 1, 0, 0, 1);
+    drawQuad(program, "aPosition", 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    ASSERT_GL_NO_ERROR();
 }
 
 // Makes sure ANGLE recovers from corrupted cache.

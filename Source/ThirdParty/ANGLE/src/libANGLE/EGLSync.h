@@ -10,6 +10,8 @@
 #ifndef LIBANGLE_EGLSYNC_H_
 #define LIBANGLE_EGLSYNC_H_
 
+#include <atomic>
+
 #include "libANGLE/Debug.h"
 #include "libANGLE/Display.h"
 #include "libANGLE/Error.h"
@@ -71,7 +73,7 @@ class Sync final : public LabeledObject
   private:
     std::unique_ptr<rx::EGLSyncImpl> mFence;
 
-    EGLLabelKHR mLabel;
+    std::atomic<EGLLabelKHR> mLabel;
 
     SyncID mId;
     EGLenum mType;

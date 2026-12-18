@@ -2,7 +2,7 @@ Name: Vulkan Command Buffer Utils
 URL: https://github.com/LunarG/VulkanSamples/tree/master/API-Samples/utils
 Version: N/A
 Revision: 9cbde4db68a38f8e108560741a97d759f76a9eb3
-Update Mechanism: Manual
+Update Mechanism: Static.HardFork (https://crbug.com/590341291)
 License: Apache-2.0
 License File: LICENSE
 Security Critical: no

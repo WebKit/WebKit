@@ -111,6 +111,7 @@ class FramebufferGL : public FramebufferImpl
         mHasEmulatedAlphaAttachment = hasEmulatedAlphaAttachment;
     }
     bool hasEmulatedAlphaChannelTextureAttachment() const;
+    bool has3DTextureAttachment() const { return mHas3DTextureAttachment; }
 
     void setFramebufferID(GLuint id) { mFramebufferID = id; }
     GLuint getFramebufferID() const { return mFramebufferID; }
@@ -175,6 +176,7 @@ class FramebufferGL : public FramebufferImpl
 
     GLuint mFramebufferID;
     bool mHasEmulatedAlphaAttachment;
+    bool mHas3DTextureAttachment;
     bool mHasSyncedAttachments;
     gl::DrawBufferMask mAppliedEnabledDrawBuffers;
 
@@ -190,6 +192,9 @@ class FramebufferGL : public FramebufferImpl
 };
 
 bool IsEmulatedAlphaChannelTextureAttachment(const gl::FramebufferAttachment *attachment);
+
+// Returns true if |state| is a non-default framebuffer with any GL_TEXTURE_3D attachment.
+bool Has3DTextureAttachment(const gl::FramebufferState &state);
 
 }  // namespace rx
 

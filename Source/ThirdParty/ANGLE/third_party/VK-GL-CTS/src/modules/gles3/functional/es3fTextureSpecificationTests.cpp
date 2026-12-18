@@ -56,8 +56,8 @@
 #include "tcuRGBA.hpp"
 #include "tcuSurface.hpp"
 #include "tcuRenderTarget.hpp"
-#include "deMemory.h"
 #include "deMath.h"
+#include <cstring>
 
 namespace deqp
 {
@@ -3763,13 +3763,13 @@ public:
 
         // Level 4: 1x10 pixels. 8x5 blocks. Padded: 8x10. Blocks: 1x2 = 2 (32 bytes)
         uint8_t dataRed[32];
-        deMemcpy(dataRed, blockRed, 16);
-        deMemcpy(&dataRed[16], blockRed, 16);
+        std::memcpy(dataRed, blockRed, 16);
+        std::memcpy(&dataRed[16], blockRed, 16);
 
         // Level 3: 1x20 pixels. 8x5 blocks. Padded: 8x20. Blocks: 1x4 = 4 (64 bytes)
         uint8_t dataGreen[64];
         for (int i = 0; i < 4; ++i)
-            deMemcpy(&dataGreen[i * 16], blockGreen, 16);
+            std::memcpy(&dataGreen[i * 16], blockGreen, 16);
 
         glu::Texture tex(gl);
         gl.bindTexture(GL_TEXTURE_2D, *tex);

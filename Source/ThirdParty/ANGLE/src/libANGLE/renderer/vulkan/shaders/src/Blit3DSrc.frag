@@ -37,7 +37,7 @@
 #define CoordType vec2
 #define SRC_RESOURCE_NAME texture3D
 #define SRC_SAMPLER_NAME sampler3D
-#define TEXEL_FETCH(src, coord, sample) texture(src, vec3((coord.xy) * params.invSrcExtent, coord.z))
+#define TEXEL_FETCH(src, coord, sample) textureLod(src, vec3((coord.xy) * params.invSrcExtent, coord.z), params.srcMip)
 
 #define COLOR_TEXEL_FETCH(src, coord, sample) TEXEL_FETCH(COLOR_SRC_RESOURCE(SRC_SAMPLER_NAME)(src, blitSampler), coord, sample)
 

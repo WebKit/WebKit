@@ -39,12 +39,12 @@
 #include "glwEnums.hpp"
 #include "deRandom.hpp"
 #include "deStringUtil.hpp"
-#include "deMemory.h"
 #include "deString.h"
 
 #include <set>
 #include <map>
 #include <algorithm>
+#include <cstring>
 
 using std::set;
 using std::string;
@@ -894,7 +894,7 @@ static void writeBufferGuard(const glw::Functions &gl, uint32_t target, int buff
 {
     uint8_t *ptr = (uint8_t *)gl.mapBufferRange(target, bufferSize, guardSize, GL_MAP_WRITE_BIT);
     if (ptr)
-        deMemset(ptr, 0xcd, guardSize);
+        std::memset(ptr, 0xcd, guardSize);
     gl.unmapBuffer(target);
     GLU_EXPECT_NO_ERROR(gl.getError(), "guardband write");
 }

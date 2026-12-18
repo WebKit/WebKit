@@ -148,11 +148,11 @@ struct RectangleImpl
     constexpr RectangleImpl(T x_in, T y_in, T width_in, T height_in)
         : x(x_in), y(y_in), width(width_in), height(height_in)
     {}
-    explicit constexpr RectangleImpl(const T corners[4])
-        : x(ANGLE_UNSAFE_TODO(corners[0])),
-          y(ANGLE_UNSAFE_TODO(corners[1])),
-          width(ANGLE_UNSAFE_TODO(corners[2] - corners[0])),
-          height(ANGLE_UNSAFE_TODO(corners[3] - corners[1]))
+    explicit constexpr RectangleImpl(angle::Span<const T, 4> corners)
+        : x(corners[0]),
+          y(corners[1]),
+          width(corners[2] - corners[0]),
+          height(corners[3] - corners[1])
     {}
     template <typename S>
     explicit constexpr RectangleImpl(const RectangleImpl<S> rect)
@@ -589,6 +589,9 @@ struct SupportedSampleSet
 
     // Generate a list of supported sample counts
     std::vector<GLint> sampleCounts() const;
+
+    // Remove any sample counts greater than maxSamples.
+    void limitMaxSamples(GLuint maxSamples);
 
     SupportedSampleSet operator&(const SupportedSampleSet &other) const;
 

@@ -311,8 +311,10 @@ void registerOptions(de::cmdline::Parser &parser)
         << Option<OptimizeSpirv>(nullptr, "deqp-optimize-spirv", "Apply optimization to spir-v shaders as well",
                                  s_enableNames, "disable")
         << Option<ShaderCache>(nullptr, "deqp-shadercache", "Enable or disable shader cache", s_enableNames, "enable")
-        << Option<ShaderCacheFilename>(nullptr, "deqp-shadercache-filename", "Write shader cache to given file",
-                                       "shadercache.bin")
+        << Option<ShaderCacheFilename>(nullptr, "deqp-shadercache-filename",
+                                       "Write shader cache to given file (if not given: shadercache.bin, or "
+                                       "shadercache-<I>.bin with --deqp-fraction=I,N)",
+                                       "")
         << Option<ShaderCacheTruncate>(nullptr, "deqp-shadercache-truncate",
                                        "Truncate shader cache before running tests", s_enableNames, "enable")
         << Option<ShaderCacheIPC>(nullptr, "deqp-shadercache-ipc", "Should shader cache use inter process comms",
@@ -1124,6 +1126,7 @@ void CommandLine::clear(void)
 {
     m_cmdLine.clear();
     m_logFlags = 0;
+    m_shaderCacheFilename.clear();
 }
 
 const de::cmdline::CommandLine &CommandLine::getCommandLine(void) const
@@ -1196,6 +1199,15 @@ bool CommandLine::parse(int argc, const char *const *argv)
 
     if (m_cmdLine.getOption<opt::SubProcess>())
         m_logFlags |= QP_TEST_LOG_NO_INITIAL_OUTPUT;
+
+    // Fractions are often run in parallel from one directory, and must not share a shader cache file.
+    m_shaderCacheFilename = m_cmdLine.getOption<opt::ShaderCacheFilename>();
+    if (m_shaderCacheFilename.empty())
+    {
+        const std::vector<int> &fraction = m_cmdLine.getOption<opt::CaseFraction>();
+        m_shaderCacheFilename =
+            fraction.empty() ? "shadercache.bin" : "shadercache-" + std::to_string(fraction[0]) + ".bin";
+    }
 
     if ((m_cmdLine.hasOption<opt::CasePath>() ? 1 : 0) + (m_cmdLine.hasOption<opt::CaseList>() ? 1 : 0) +
             (m_cmdLine.hasOption<opt::CaseListFile>() ? 1 : 0) +
@@ -1379,7 +1391,7 @@ bool CommandLine::isShadercacheEnabled(void) const
 }
 const char *CommandLine::getShaderCacheFilename(void) const
 {
-    return m_cmdLine.getOption<opt::ShaderCacheFilename>().c_str();
+    return m_shaderCacheFilename.c_str();
 }
 bool CommandLine::isShaderCacheTruncateEnabled(void) const
 {

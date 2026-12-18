@@ -920,24 +920,20 @@ VkResult VulkanHelper::exportSemaphoreZirconEvent(VkSemaphore semaphore, zx_hand
     return vkGetSemaphoreZirconHandleFUCHSIA(mDevice, &semaphoreGetZirconHandleInfo, event);
 }
 
-void VulkanHelper::releaseImageAndSignalSemaphore(VkImage image,
-                                                  VkImageLayout oldLayout,
-                                                  VkImageLayout newLayout,
-                                                  VkSemaphore semaphore)
+VkCommandBuffer VulkanHelper::beginNewCommandBuffer()
 {
     VkResult result;
 
-    VkCommandBuffer commandBuffers[]                      = {VK_NULL_HANDLE};
-    constexpr uint32_t commandBufferCount                 = std::extent<decltype(commandBuffers)>();
+    VkCommandBuffer commandBuffer                         = VK_NULL_HANDLE;
     VkCommandBufferAllocateInfo commandBufferAllocateInfo = {
         /* .sType = */ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
         /* .pNext = */ nullptr,
         /* .commandPool = */ mCommandPool,
         /* .level = */ VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-        /* .commandBufferCount = */ commandBufferCount,
+        /* .commandBufferCount = */ 1,
     };
 
-    result = vkAllocateCommandBuffers(mDevice, &commandBufferAllocateInfo, commandBuffers);
+    result = vkAllocateCommandBuffers(mDevice, &commandBufferAllocateInfo, &commandBuffer);
     ASSERT(result == VK_SUCCESS);
 
     VkCommandBufferBeginInfo commandBufferBeginInfo = {
@@ -946,38 +942,46 @@ void VulkanHelper::releaseImageAndSignalSemaphore(VkImage image,
         /* .flags = */ VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
         /* .pInheritanceInfo = */ nullptr,
     };
-    result = vkBeginCommandBuffer(commandBuffers[0], &commandBufferBeginInfo);
+    result = vkBeginCommandBuffer(commandBuffer, &commandBufferBeginInfo);
     ASSERT(result == VK_SUCCESS);
 
-    ImageMemoryBarrier(commandBuffers[0], image, mGraphicsQueueFamilyIndex,
-                       VK_QUEUE_FAMILY_EXTERNAL, oldLayout, newLayout);
+    return commandBuffer;
+}
 
-    result = vkEndCommandBuffer(commandBuffers[0]);
+void VulkanHelper::releaseImageAndSignalSemaphore(VkImage image,
+                                                  VkImageLayout oldLayout,
+                                                  VkImageLayout newLayout,
+                                                  VkSemaphore semaphore)
+{
+    VkResult result;
+
+    VkCommandBuffer commandBuffer = beginNewCommandBuffer();
+
+    ImageMemoryBarrier(commandBuffer, image, mGraphicsQueueFamilyIndex, VK_QUEUE_FAMILY_EXTERNAL,
+                       oldLayout, newLayout);
+
+    result = vkEndCommandBuffer(commandBuffer);
     ASSERT(result == VK_SUCCESS);
 
     const VkSemaphore signalSemaphores[] = {
         semaphore,
     };
-    constexpr uint32_t signalSemaphoreCount = std::extent<decltype(signalSemaphores)>();
 
-    const VkSubmitInfo submits[] = {
-        /* [0] = */ {
-            /* .sType */ VK_STRUCTURE_TYPE_SUBMIT_INFO,
-            /* .pNext = */ nullptr,
-            /* .waitSemaphoreCount = */ 0,
-            /* .pWaitSemaphores = */ nullptr,
-            /* .pWaitDstStageMask = */ nullptr,
-            /* .commandBufferCount = */ commandBufferCount,
-            /* .pCommandBuffers = */ commandBuffers,
-            /* .signalSemaphoreCount = */ signalSemaphoreCount,
-            /* .pSignalSemaphores = */ signalSemaphores,
-        },
+    const VkSubmitInfo submit = {
+        /* .sType */ VK_STRUCTURE_TYPE_SUBMIT_INFO,
+        /* .pNext = */ nullptr,
+        /* .waitSemaphoreCount = */ 0,
+        /* .pWaitSemaphores = */ nullptr,
+        /* .pWaitDstStageMask = */ nullptr,
+        /* .commandBufferCount = */ 1,
+        /* .pCommandBuffers = */ &commandBuffer,
+        /* .signalSemaphoreCount = */ 1,
+        /* .pSignalSemaphores = */ signalSemaphores,
     };
-    constexpr uint32_t submitCount = std::extent<decltype(submits)>();
 
     std::unique_lock<VulkanQueueMutex> queueLock = getGraphicsQueueLock();
     const VkFence fence = VK_NULL_HANDLE;
-    result              = vkQueueSubmit(mGraphicsQueue, submitCount, submits, fence);
+    result                                       = vkQueueSubmit(mGraphicsQueue, 1, &submit, fence);
     ASSERT(result == VK_SUCCESS);
 }
 
@@ -988,26 +992,22 @@ void VulkanHelper::signalSemaphore(VkSemaphore semaphore)
     const VkSemaphore signalSemaphores[] = {
         semaphore,
     };
-    constexpr uint32_t signalSemaphoreCount = std::extent<decltype(signalSemaphores)>();
 
-    const VkSubmitInfo submits[] = {
-        /* [0] = */ {
-            /* .sType */ VK_STRUCTURE_TYPE_SUBMIT_INFO,
-            /* .pNext = */ nullptr,
-            /* .waitSemaphoreCount = */ 0,
-            /* .pWaitSemaphores = */ nullptr,
-            /* .pWaitDstStageMask = */ nullptr,
-            /* .commandBufferCount = */ 0,
-            /* .pCommandBuffers = */ nullptr,
-            /* .signalSemaphoreCount = */ signalSemaphoreCount,
-            /* .pSignalSemaphores = */ signalSemaphores,
-        },
+    const VkSubmitInfo submit = {
+        /* .sType */ VK_STRUCTURE_TYPE_SUBMIT_INFO,
+        /* .pNext = */ nullptr,
+        /* .waitSemaphoreCount = */ 0,
+        /* .pWaitSemaphores = */ nullptr,
+        /* .pWaitDstStageMask = */ nullptr,
+        /* .commandBufferCount = */ 0,
+        /* .pCommandBuffers = */ nullptr,
+        /* .signalSemaphoreCount = */ 1,
+        /* .pSignalSemaphores = */ signalSemaphores,
     };
-    constexpr uint32_t submitCount = std::extent<decltype(submits)>();
 
     std::unique_lock<VulkanQueueMutex> queueLock = getGraphicsQueueLock();
     const VkFence fence = VK_NULL_HANDLE;
-    result              = vkQueueSubmit(mGraphicsQueue, submitCount, submits, fence);
+    result                                       = vkQueueSubmit(mGraphicsQueue, 1, &submit, fence);
     ASSERT(result == VK_SUCCESS);
 }
 
@@ -1018,32 +1018,12 @@ void VulkanHelper::waitSemaphoreAndAcquireImage(VkImage image,
 {
     VkResult result;
 
-    VkCommandBuffer commandBuffers[]                      = {VK_NULL_HANDLE};
-    constexpr uint32_t commandBufferCount                 = std::extent<decltype(commandBuffers)>();
-    VkCommandBufferAllocateInfo commandBufferAllocateInfo = {
-        /* .sType = */ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-        /* .pNext = */ nullptr,
-        /* .commandPool = */ mCommandPool,
-        /* .level = */ VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-        /* .commandBufferCount = */ commandBufferCount,
-    };
+    VkCommandBuffer commandBuffer = beginNewCommandBuffer();
 
-    result = vkAllocateCommandBuffers(mDevice, &commandBufferAllocateInfo, commandBuffers);
-    ASSERT(result == VK_SUCCESS);
+    ImageMemoryBarrier(commandBuffer, image, VK_QUEUE_FAMILY_EXTERNAL, mGraphicsQueueFamilyIndex,
+                       oldLayout, newLayout);
 
-    VkCommandBufferBeginInfo commandBufferBeginInfo = {
-        /* .sType = */ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
-        /* .pNext = */ nullptr,
-        /* .flags = */ VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
-        /* .pInheritanceInfo = */ nullptr,
-    };
-    result = vkBeginCommandBuffer(commandBuffers[0], &commandBufferBeginInfo);
-    ASSERT(result == VK_SUCCESS);
-
-    ImageMemoryBarrier(commandBuffers[0], image, VK_QUEUE_FAMILY_EXTERNAL,
-                       mGraphicsQueueFamilyIndex, oldLayout, newLayout);
-
-    result = vkEndCommandBuffer(commandBuffers[0]);
+    result = vkEndCommandBuffer(commandBuffer);
     ASSERT(result == VK_SUCCESS);
 
     const VkSemaphore waitSemaphores[] = {
@@ -1057,24 +1037,21 @@ void VulkanHelper::waitSemaphoreAndAcquireImage(VkImage image,
     static_assert(waitSemaphoreCount == waitDstStageMaskCount,
                   "waitSemaphores and waitDstStageMasks must be the same length");
 
-    const VkSubmitInfo submits[] = {
-        /* [0] = */ {
-            /* .sType */ VK_STRUCTURE_TYPE_SUBMIT_INFO,
-            /* .pNext = */ nullptr,
-            /* .waitSemaphoreCount = */ waitSemaphoreCount,
-            /* .pWaitSemaphores = */ waitSemaphores,
-            /* .pWaitDstStageMask = */ waitDstStageMasks,
-            /* .commandBufferCount = */ commandBufferCount,
-            /* .pCommandBuffers = */ commandBuffers,
-            /* .signalSemaphoreCount = */ 0,
-            /* .pSignalSemaphores = */ nullptr,
-        },
+    const VkSubmitInfo submit = {
+        /* .sType */ VK_STRUCTURE_TYPE_SUBMIT_INFO,
+        /* .pNext = */ nullptr,
+        /* .waitSemaphoreCount = */ waitSemaphoreCount,
+        /* .pWaitSemaphores = */ waitSemaphores,
+        /* .pWaitDstStageMask = */ waitDstStageMasks,
+        /* .commandBufferCount = */ 1,
+        /* .pCommandBuffers = */ &commandBuffer,
+        /* .signalSemaphoreCount = */ 0,
+        /* .pSignalSemaphores = */ nullptr,
     };
-    constexpr uint32_t submitCount = std::extent<decltype(submits)>();
 
     std::unique_lock<VulkanQueueMutex> queueLock = getGraphicsQueueLock();
     const VkFence fence = VK_NULL_HANDLE;
-    result              = vkQueueSubmit(mGraphicsQueue, submitCount, submits, fence);
+    result                                       = vkQueueSubmit(mGraphicsQueue, 1, &submit, fence);
     ASSERT(result == VK_SUCCESS);
 }
 
@@ -1218,25 +1195,22 @@ void VulkanHelper::readPixels(VkImage srcImage,
     result = vkEndCommandBuffer(commandBuffers[0]);
     ASSERT(result == VK_SUCCESS);
 
-    const VkSubmitInfo submits[] = {
-        /* [0] = */ {
-            /* .sType */ VK_STRUCTURE_TYPE_SUBMIT_INFO,
-            /* .pNext = */ nullptr,
-            /* .waitSemaphoreCount = */ 0,
-            /* .pWaitSemaphores = */ nullptr,
-            /* .pWaitDstStageMask = */ nullptr,
-            /* .commandBufferCount = */ commandBufferCount,
-            /* .pCommandBuffers = */ commandBuffers,
-            /* .signalSemaphoreCount = */ 0,
-            /* .pSignalSemaphores = */ nullptr,
-        },
+    const VkSubmitInfo submit = {
+        /* .sType */ VK_STRUCTURE_TYPE_SUBMIT_INFO,
+        /* .pNext = */ nullptr,
+        /* .waitSemaphoreCount = */ 0,
+        /* .pWaitSemaphores = */ nullptr,
+        /* .pWaitDstStageMask = */ nullptr,
+        /* .commandBufferCount = */ commandBufferCount,
+        /* .pCommandBuffers = */ commandBuffers,
+        /* .signalSemaphoreCount = */ 0,
+        /* .pSignalSemaphores = */ nullptr,
     };
-    constexpr uint32_t submitCount = std::extent<decltype(submits)>();
 
     {
         std::unique_lock<VulkanQueueMutex> queueLock = getGraphicsQueueLock();
         const VkFence fence                          = VK_NULL_HANDLE;
-        result = vkQueueSubmit(mGraphicsQueue, submitCount, submits, fence);
+        result = vkQueueSubmit(mGraphicsQueue, 1, &submit, fence);
         ASSERT(result == VK_SUCCESS);
 
         result = vkQueueWaitIdle(mGraphicsQueue);

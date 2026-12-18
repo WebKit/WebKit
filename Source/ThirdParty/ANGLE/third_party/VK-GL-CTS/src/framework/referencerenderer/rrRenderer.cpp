@@ -28,10 +28,10 @@
 #include "rrPrimitiveAssembler.hpp"
 #include "rrFragmentOperations.hpp"
 #include "rrRasterizer.hpp"
-#include "deMemory.h"
 
 #include <set>
 #include <limits>
+#include <cstring>
 
 namespace rr
 {
@@ -61,7 +61,7 @@ uint32_t readIndexArray(const IndexType type, const void *ptr, size_t ndx)
     case INDEXTYPE_UINT16:
     {
         uint16_t retVal;
-        deMemcpy(&retVal, (const uint8_t *)ptr + ndx * sizeof(uint16_t), sizeof(uint16_t));
+        std::memcpy(&retVal, (const uint8_t *)ptr + ndx * sizeof(uint16_t), sizeof(uint16_t));
 
         return retVal;
     }
@@ -69,7 +69,7 @@ uint32_t readIndexArray(const IndexType type, const void *ptr, size_t ndx)
     case INDEXTYPE_UINT32:
     {
         uint32_t retVal;
-        deMemcpy(&retVal, (const uint8_t *)ptr + ndx * sizeof(uint32_t), sizeof(uint32_t));
+        std::memcpy(&retVal, (const uint8_t *)ptr + ndx * sizeof(uint32_t), sizeof(uint32_t));
 
         return retVal;
     }

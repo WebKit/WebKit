@@ -94,8 +94,6 @@ class ConfigSet
     EGLint add(const Config &config);
     const Config &get(EGLint id) const;
 
-    void clear();
-
     size_t size() const;
 
     bool contains(const Config *config) const;

@@ -25,13 +25,13 @@
 #include "deThread.h"
 #include "deMutex.h"
 #include "deSemaphore.h"
-#include "deMemory.h"
 #include "deRandom.h"
 #include "deAtomic.h"
 #include "deThreadLocal.h"
 #include "deSingleton.h"
 #include "deMemPool.h"
 #include "dePoolArray.h"
+#include <string.h>
 
 static void threadTestThr1(void *arg)
 {
@@ -121,7 +121,7 @@ void deThread_selfTest(void)
         bool ret;
         int ndx;
 
-        deMemset(&data, 0, sizeof(ThreadData3));
+        memset(&data, 0, sizeof(ThreadData3));
 
         thread = deThread_create(threadTestThr3, &data, NULL);
         DE_TEST_ASSERT(thread);
@@ -255,7 +255,7 @@ void deMutex_selfTest(void)
         int ndx;
         int numLocks = 10;
 
-        deMemset(&attrs, 0, sizeof(attrs));
+        memset(&attrs, 0, sizeof(attrs));
 
         attrs.flags = DE_MUTEX_RECURSIVE;
 
@@ -442,7 +442,7 @@ void deSemaphore_selfTest(void)
         deThread consumer;
         bool ret;
 
-        deMemset(&testBuffer, 0, sizeof(testBuffer));
+        memset(&testBuffer, 0, sizeof(testBuffer));
 
         testBuffer.empty = deSemaphore_create(DE_LENGTH_OF_ARRAY(testBuffer.buffer), NULL);
         testBuffer.fill  = deSemaphore_create(0, NULL);

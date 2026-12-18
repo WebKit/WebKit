@@ -719,9 +719,9 @@ void PrintVariable(const std::string &prefix, size_t index, const sh::ShaderVari
             break;
     }
 
-    printf("%s %u : name=%s, mappedName=%s, type=%s, arraySizes=", prefix.c_str(),
-           static_cast<unsigned int>(index), var.name.c_str(), var.mappedName.c_str(),
-           typeName.c_str());
+    printf("%s %u : name=%s, mappedName=%s, type=%s, active=%d, spirv id=%u, arraySizes=",
+           prefix.c_str(), static_cast<unsigned int>(index), var.name.c_str(),
+           var.mappedName.c_str(), typeName.c_str(), var.active, var.id);
     for (unsigned int arraySize : var.arraySizes)
     {
         printf("%u ", arraySize);

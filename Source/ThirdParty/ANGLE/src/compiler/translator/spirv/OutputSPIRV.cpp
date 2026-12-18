@@ -1027,17 +1027,17 @@ spirv::IdRef OutputSPIRVTraverser::accessChainLoad(NodeData *data,
             {
                 // Create a temp variable to hold the rvalue so an access chain can be made on it.
                 //
-                // If the rvalue is itself a compile-time constant (an OpConstantComposite -- e.g.
-                // a `const T[N]` array literal in GLSL being dynamically indexed), hoist the temp
-                // to module scope as a Private variable with the constant as the OpVariable's
-                // Initializer.  Without this, every dynamic-indexed read site materialises a
-                // fresh Function-storage copy of the entire constant via OpStore, which the
-                // driver lowers to per-invocation private memory backed by VRAM -- devastating for
-                // shaders with large const lookup tables (the typical case is a baked palette
-                // or noise table indexed by gl_FragCoord).  Private+Initializer is the canonical
-                // SPIR-V pattern for read-only module-level constants and lets the driver place
-                // the data in shader constant memory where it's broadcast and aggressively
-                // cached across invocations.
+                // If the rvalue is itself a compile-time constant (an OpConstantComposite or
+                // OpConstantNull -- e.g.  a `const T[N]` array literal in GLSL being dynamically
+                // indexed), hoist the temp to module scope as a Private variable with the constant
+                // as the OpVariable's Initializer.  Without this, every dynamic-indexed read site
+                // materialises a fresh Function-storage copy of the entire constant via OpStore,
+                // which the driver lowers to per-invocation private memory backed by VRAM --
+                // devastating for shaders with large const lookup tables (the typical case is a
+                // baked palette or noise table indexed by gl_FragCoord).  Private+Initializer is
+                // the canonical SPIR-V pattern for read-only module-level constants and lets the
+                // driver place the data in shader constant memory where it's broadcast and
+                // aggressively cached across invocations.
                 //
                 // Multiple dynamic-indexed reads of the same const expression share a single
                 // backing Private variable via getOrDeclarePrivateConstantVar's memoisation
@@ -1052,7 +1052,8 @@ spirv::IdRef OutputSPIRVTraverser::accessChainLoad(NodeData *data,
                 // SPIR-V spec.  The composite is therefore observably read-only, so promoting
                 // its storage class to Private (and dropping the redundant OpStore) cannot
                 // change shader semantics.
-                const bool rvalueIsConstant = mBuilder.isCompositeConstantId(loadResult);
+                const bool rvalueIsConstant =
+                    mBuilder.isCompositeOrNullConstantId(loadResult, accessChain.baseTypeId);
 
                 spirv::IdRef tempVar;
                 spv::StorageClass tempStorageClass;
@@ -2456,13 +2457,14 @@ void OutputSPIRVTraverser::foldBinaryConstant(TIntermBinary *node)
     // Handle binary operations that can be applied to a constant resulting in a constant with the
     // above shape
     spirv::IdRef result;
+    const spirv::IdRef resultTypeId = mBuilder.getTypeData(node->getType(), {}).id;
     switch (node->getOp())
     {
         case EOpIndexDirectStruct:
         case EOpIndexDirect:
         {
             const uint32_t index = node->getRight()->getAsConstantUnion()->getIConst(0);
-            result               = mBuilder.extractCompositeConstantElement(left, index);
+            result = mBuilder.extractCompositeConstantElement(left, index, resultTypeId);
             break;
         }
         default:
@@ -2471,7 +2473,7 @@ void OutputSPIRVTraverser::foldBinaryConstant(TIntermBinary *node)
             return;
     }
 
-    nodeDataInitRValue(&mNodeData.back(), result, mBuilder.getTypeData(node->getType(), {}).id);
+    nodeDataInitRValue(&mNodeData.back(), result, resultTypeId);
 }
 
 spirv::IdRef OutputSPIRVTraverser::visitOperator(TIntermOperator *node, spirv::IdRef resultTypeId)

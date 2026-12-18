@@ -138,7 +138,7 @@ TEST_P(CubeMapTextureTest, RenderToFacesConsecutively)
 
         glUseProgram(mProgram);
 
-        const auto &color = faceColors[face];
+        const std::array<GLfloat, 4> &color = faceColors[face];
         glUniform4fv(mColorLocation, 1, color.data());
 
         drawQuad(mProgram, essl1_shaders::PositionAttrib(), 0.5f);
@@ -154,7 +154,7 @@ TEST_P(CubeMapTextureTest, RenderToFacesConsecutively)
                                GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, tex, 0);
         EXPECT_GL_NO_ERROR();
 
-        const auto &color = faceColors[face];
+        const std::array<GLfloat, 4> &color = faceColors[face];
         EXPECT_PIXEL_EQ(0, 0, color[0] * 255, color[1] * 255, color[2] * 255, color[3] * 255);
         EXPECT_GL_NO_ERROR();
     }

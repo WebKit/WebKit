@@ -1200,8 +1200,8 @@ class Renderer : angle::NonCopyable
 
     vk::ExternalFormatTable mExternalFormatTable;
 
-    // A graph built from pipeline descs and their transitions.  This is not thread-safe, but it's
-    // only a debug feature that's disabled by default.
+    // A graph built from pipeline descs. This is not thread-safe, but it's only a debug feature
+    // that's disabled by default.
     std::ostringstream mPipelineCacheGraph;
     bool mDumpPipelineCacheGraph;
     std::string mPipelineCacheGraphDumpPath;

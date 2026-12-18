@@ -10,8 +10,11 @@
 
 #include "test_utils/ANGLETest.h"
 #include "test_utils/gl_raii.h"
+#include "util/test_utils.h"
 
+#include <chrono>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 using namespace angle;
@@ -26,6 +29,112 @@ bool PollFence(GLsync fence, int timeoutMs)
                                                    static_cast<GLuint64>(timeoutMs) * kNsPerMs);
     return result == GL_ALREADY_SIGNALED || result == GL_CONDITION_SATISFIED;
 }
+
+// Helper that issues an empty occlusion query and a 1-point rasterizer-discard transform-feedback
+// query, flushes, polls GL_QUERY_RESULT_AVAILABLE, and asserts the expected query results while
+// preserving caller program and VAO bindings.
+class QueryPoller
+{
+  public:
+    void init()
+    {
+        static constexpr char kTfVS[] = R"(#version 300 es
+out float v_out;
+void main()
+{
+    v_out = float(gl_VertexID) * 2.0 + 1.0;
+    gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
+    gl_PointSize = 1.0;
+})";
+
+        static constexpr char kTfFS[] = R"(#version 300 es
+precision mediump float;
+out vec4 color;
+void main()
+{
+    color = vec4(1.0);
+})";
+
+        std::vector<std::string> tfVaryings = {"v_out"};
+        mTfProgram.makeRasterWithTransformFeedback(kTfVS, kTfFS, tfVaryings, GL_SEPARATE_ATTRIBS);
+        ASSERT_TRUE(mTfProgram.valid());
+
+        glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, mTfBuffer);
+        glBufferData(GL_TRANSFORM_FEEDBACK_BUFFER, 256, nullptr, GL_DYNAMIC_COPY);
+        glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0);
+    }
+
+    // Issue a 1-point rasterizer-discard transform-feedback query, flush, and tight-poll
+    // GL_QUERY_RESULT_AVAILABLE without sleeping or reading GL_QUERY_RESULT yet. Returns the
+    // query so callers can read and assert GL_QUERY_RESULT after subsequent work.
+    GLQuery issueTfQueryAndPollAvailable()
+    {
+        GLint prevProgram = 0;
+        GLint prevVao     = 0;
+        glGetIntegerv(GL_CURRENT_PROGRAM, &prevProgram);
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prevVao);
+
+        GLQuery tfQuery;
+        glBeginQuery(GL_TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN, tfQuery);
+        glEnable(GL_RASTERIZER_DISCARD);
+        glUseProgram(mTfProgram);
+        glBindVertexArray(mTfVao);
+        glBindTransformFeedback(GL_TRANSFORM_FEEDBACK, mTf);
+        glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, mTfBuffer);
+        glBeginTransformFeedback(GL_POINTS);
+        glDrawArrays(GL_POINTS, 0, 1);
+        glEndTransformFeedback();
+        glEndQuery(GL_TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN);
+        glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, 0);
+        glBindTransformFeedback(GL_TRANSFORM_FEEDBACK, 0);
+        glDisable(GL_RASTERIZER_DISCARD);
+        glBindVertexArray(static_cast<GLuint>(prevVao));
+        glUseProgram(static_cast<GLuint>(prevProgram));
+        glFlush();
+
+        GLuint available    = GL_FALSE;
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(10);
+        while (available == GL_FALSE && std::chrono::steady_clock::now() < deadline)
+        {
+            glGetQueryObjectuiv(tfQuery, GL_QUERY_RESULT_AVAILABLE, &available);
+        }
+        return tfQuery;
+    }
+
+    void runAndPollQueries()
+    {
+        GLQuery samplesQuery;
+        glBeginQuery(GL_ANY_SAMPLES_PASSED, samplesQuery);
+        glEndQuery(GL_ANY_SAMPLES_PASSED);
+
+        GLQuery tfQuery = issueTfQueryAndPollAvailable();
+
+        EXPECT_EQ(1u, pollQueryResult(tfQuery));
+        EXPECT_EQ(0u, pollQueryResult(samplesQuery));
+    }
+
+    static GLuint pollQueryResult(GLuint query)
+    {
+        GLuint available = GL_FALSE;
+        for (int poll = 0; poll < 500 && available == GL_FALSE; ++poll)
+        {
+            glGetQueryObjectuiv(query, GL_QUERY_RESULT_AVAILABLE, &available);
+            if (available == GL_FALSE)
+            {
+                angle::Sleep(1);
+            }
+        }
+        GLuint result = 0;
+        glGetQueryObjectuiv(query, GL_QUERY_RESULT, &result);
+        return result;
+    }
+
+  private:
+    GLProgram mTfProgram;
+    GLVertexArray mTfVao;
+    GLTransformFeedback mTf;
+    GLBuffer mTfBuffer;
+};
 
 class DeleteBuffersTest : public ANGLETest<>
 {
@@ -139,7 +248,7 @@ void main()
         mFences.push_back(glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0));
     }
 
-    void runQueuedDeletionCycle(int cycle)
+    void runQueuedDeletionCycle(int cycle, const std::function<void()> &onPartialDonorDelete)
     {
         const float zeroFloats[4] = {};
         std::array<int, 3> targetDonorIndices;
@@ -221,9 +330,30 @@ void main()
             glBindBuffer(GL_COPY_READ_BUFFER, donorBuffers[donorIndex]);
             glBufferSubData(GL_COPY_READ_BUFFER, 32, sizeof(zeroFloats), zeroFloats);
         }
-        for (int i = kNumDonorBuffers - 1; i >= 0; --i)
+        if (onPartialDonorDelete)
         {
-            donorBuffers[i].reset();
+            // Delete all 192 donor buffers in two sub-cap batches (< 128 buffers each), putting
+            // every COW-active targetDonorIndices entry ([40, 49]) in the first batch so all 120
+            // buffers remain deferred without tripping kMaxDeferredDeletedBuffers before the
+            // first callback runs, and all 192 donors are deleted before secondaryBuffers draws.
+            constexpr int kFirstBatchCount = 120;
+            for (int i = kFirstBatchCount - 1; i >= 0; --i)
+            {
+                donorBuffers[i].reset();
+            }
+            onPartialDonorDelete();
+            for (int i = kNumDonorBuffers - 1; i >= kFirstBatchCount; --i)
+            {
+                donorBuffers[i].reset();
+            }
+            onPartialDonorDelete();
+        }
+        else
+        {
+            for (int i = kNumDonorBuffers - 1; i >= 0; --i)
+            {
+                donorBuffers[i].reset();
+            }
         }
 
         // Issue additional read draws on the secondary buffers to allocate new tracking entries.
@@ -863,7 +993,7 @@ TEST_P(DeleteBuffersTest, QueuedDeletionDoesNotCrash)
 
     for (int cycle = 0; cycle < kMaxCycles; ++cycle)
     {
-        ASSERT_NO_FATAL_FAILURE(runQueuedDeletionCycle(cycle));
+        ASSERT_NO_FATAL_FAILURE(runQueuedDeletionCycle(cycle, nullptr));
     }
     EXPECT_GL_NO_ERROR();
 }
@@ -953,6 +1083,139 @@ void main()
         }
     }
     glFinish();
+    EXPECT_GL_NO_ERROR();
+}
+
+// Verify that deleting a buffer referenced by a fragment-heavy draw and partial update,
+// followed by transform-feedback and occlusion query availability polling and fence
+// synchronization, produces the expected query results and rendered output without GL errors
+// or driver crashes.
+TEST_P(DeleteBuffersTest, DeleteBufferFollowedByQueryPollingAndFenceSync)
+{
+    static constexpr char kUboVS[] = R"(#version 300 es
+out vec2 v_uv;
+void main()
+{
+    vec2 pos = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+    v_uv = pos * 0.5 + 0.5 + float(gl_InstanceID) * 1e-5;
+    gl_Position = vec4(pos, 0.0, 1.0);
+})";
+
+    static constexpr char kUboFS[] = R"(#version 300 es
+precision highp float;
+layout(std140) uniform Block { vec4 data[256]; };
+in vec2 v_uv;
+out vec4 color;
+void main()
+{
+    vec4 acc = vec4(0.0);
+    for (int i = 0; i < 256; ++i)
+    {
+        acc += data[i] * sin(v_uv.x * float(i) + v_uv.y);
+    }
+    color = acc * 1e-6 + vec4(0.0, 1.0, 0.0, 1.0);
+})";
+
+    ANGLE_GL_PROGRAM(uboProgram, kUboVS, kUboFS);
+    GLuint blockIndex = glGetUniformBlockIndex(uboProgram, "Block");
+    ASSERT_NE(GL_INVALID_INDEX, blockIndex);
+    glUniformBlockBinding(uboProgram, blockIndex, 0);
+
+    QueryPoller queryPoller;
+    ASSERT_NO_FATAL_FAILURE(queryPoller.init());
+
+    constexpr GLsizei kFboSize = 512;
+    GLTexture fboTex1;
+    glBindTexture(GL_TEXTURE_2D, fboTex1);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kFboSize, kFboSize);
+    GLFramebuffer fbo1;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo1);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fboTex1, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLTexture fboTex2;
+    glBindTexture(GL_TEXTURE_2D, fboTex2);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 16, 16);
+    GLFramebuffer fbo2;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo2);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fboTex2, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    GLVertexArray vao;
+    glBindVertexArray(vao);
+
+    constexpr size_t kUboBytes = 16u << 20;
+    std::vector<float> uboData(kUboBytes / sizeof(float), 0.0f);
+    for (size_t i = 0; i < 256; ++i)
+    {
+        uboData[i * 4 + 0] = 0.0f;
+        uboData[i * 4 + 1] = 0.001f;
+        uboData[i * 4 + 2] = 0.0f;
+        uboData[i * 4 + 3] = 0.001f;
+    }
+    const float subData[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+
+    for (int iter = 0; iter < 8; ++iter)
+    {
+        GLBuffer ubo;
+        glBindBuffer(GL_UNIFORM_BUFFER, ubo);
+        glBufferData(GL_UNIFORM_BUFFER, static_cast<GLsizeiptr>(kUboBytes), uboData.data(),
+                     GL_DYNAMIC_DRAW);
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, ubo);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo1);
+        glViewport(0, 0, kFboSize, kFboSize);
+        glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glUseProgram(uboProgram);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, 3, 24);
+
+        glBindBuffer(GL_UNIFORM_BUFFER, ubo);
+        glBufferSubData(GL_UNIFORM_BUFFER, 4096, sizeof(subData), subData);
+        glBindBuffer(GL_UNIFORM_BUFFER, 0);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo2);
+        glViewport(0, 0, 16, 16);
+
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, 0);
+        ubo.reset();
+
+        queryPoller.runAndPollQueries();
+
+        GLsync sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+        ASSERT_NE(nullptr, sync);
+        EXPECT_TRUE(PollFence(sync, 8000));
+        glDeleteSync(sync);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo1);
+        EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor::green, 2);
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    EXPECT_GL_NO_ERROR();
+}
+
+// Verify that tight-polling transform-feedback query availability between sub-cap batches of
+// copy-on-write-active donor buffer deletions (deferring GL_QUERY_RESULT readback until after
+// subsequent draws) executes cleanly with expected query results and without GL errors or
+// driver crashes.
+TEST_P(DeleteBuffersTest, QueuedDeletionWithQueryPollingDoesNotCrash)
+{
+    QueryPoller queryPoller;
+    ASSERT_NO_FATAL_FAILURE(queryPoller.init());
+
+    for (int cycle = 0; cycle < kMaxCycles; ++cycle)
+    {
+        std::vector<GLQuery> deferredQueries;
+        deferredQueries.reserve(2);
+        ASSERT_NO_FATAL_FAILURE(runQueuedDeletionCycle(cycle, [&]() {
+            deferredQueries.push_back(queryPoller.issueTfQueryAndPollAvailable());
+        }));
+        for (GLQuery &query : deferredQueries)
+        {
+            EXPECT_EQ(1u, QueryPoller::pollQueryResult(query));
+        }
+    }
     EXPECT_GL_NO_ERROR();
 }
 
@@ -1145,9 +1408,8 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(DeleteBuffersTest,
                                ES3_OPENGL().enable(Feature::DeferGlDeleteBuffers),
                                ES3_OPENGLES().enable(Feature::DeferGlDeleteBuffers));
 
-// Instantiate only on OpenGL/OpenGLES ES 3.0+, since ContextGL::mDepthInitPBOs and
-// deferGlDeleteBuffers are specific to the GL backend. Alongside baseline ES3_OPENGL/ES3_OPENGLES
-// runs, the feature-override configurations force TextureGL::initializeContents onto the depth-init
+// Instantiate across all ES 3.0+ backends. In addition to the baseline ES 3.0 configurations, the
+// GL/GLES feature-override configurations force TextureGL::initializeContents onto the depth-init
 // PBO upload and deferred-deletion path across all GL drivers:
 //   - enable(DeferGlDeleteBuffers): enables deferred glDeleteBuffers in
 //     StateManagerGL::deleteBuffer on hardened contexts (enabled by default only on Mali GPUs).
@@ -1158,18 +1420,16 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(DeleteBuffersTest,
 //   - disable(UploadTextureDataInChunks): bypasses the row-by-row client-memory depth upload
 //     workaround (enabled by default on Apple), ensuring ContextGL::getDepthInitPBO is used.
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(DeleteBuffersRobustInitTest);
-ANGLE_INSTANTIATE_TEST(DeleteBuffersRobustInitTest,
-                       ES3_OPENGL(),
-                       ES3_OPENGLES(),
-                       ES3_OPENGL()
-                           .enable(Feature::DeferGlDeleteBuffers)
-                           .enable(Feature::DisableClearTexImageForRobustInit)
-                           .disable(Feature::AllowClearForRobustResourceInit)
-                           .disable(Feature::UploadTextureDataInChunks),
-                       ES3_OPENGLES()
-                           .enable(Feature::DeferGlDeleteBuffers)
-                           .enable(Feature::DisableClearTexImageForRobustInit)
-                           .disable(Feature::AllowClearForRobustResourceInit)
-                           .disable(Feature::UploadTextureDataInChunks));
+ANGLE_INSTANTIATE_TEST_ES3_AND(DeleteBuffersRobustInitTest,
+                               ES3_OPENGL()
+                                   .enable(Feature::DeferGlDeleteBuffers)
+                                   .enable(Feature::DisableClearTexImageForRobustInit)
+                                   .disable(Feature::AllowClearForRobustResourceInit)
+                                   .disable(Feature::UploadTextureDataInChunks),
+                               ES3_OPENGLES()
+                                   .enable(Feature::DeferGlDeleteBuffers)
+                                   .enable(Feature::DisableClearTexImageForRobustInit)
+                                   .disable(Feature::AllowClearForRobustResourceInit)
+                                   .disable(Feature::UploadTextureDataInChunks));
 
 }  // anonymous namespace

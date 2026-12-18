@@ -401,7 +401,7 @@ fn add_forward_progress(state: &mut State, options: &Options, block: &mut Block)
             let int_min = state.ir_meta.get_constant_int(i32::MIN);
             let int_max = state.ir_meta.get_constant_int_typed(i32::MAX, Precision::High);
             let (counter_id, counter) = state.ir_meta.declare_private_variable(
-                Name::new_temp("progressCounter"),
+                Name::new_temp(b"progressCounter"),
                 TYPE_ID_INT,
                 Precision::High,
                 Some(int_min),

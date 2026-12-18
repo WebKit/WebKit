@@ -98,9 +98,9 @@ struct FeaturesMtl : FeatureSetBase
         &members,
     };
 
-    FeatureInfo allowSamplerCompareGradient = {
-        "allowSamplerCompareGradient",
-        FeatureCategory::MetalFeatures,
+    FeatureInfo emulateSamplerCompareGradient = {
+        "emulateSamplerCompareGradient",
+        FeatureCategory::MetalWorkarounds,
         &members,
     };
 
@@ -358,6 +358,18 @@ struct FeaturesMtl : FeatureSetBase
 
     FeatureInfo useTempCopyForDepthStencilBlit = {
         "useTempCopyForDepthStencilBlit",
+        FeatureCategory::MetalWorkarounds,
+        &members,
+    };
+
+    FeatureInfo obscureIndirectIndices = {
+        "obscureIndirectIndices",
+        FeatureCategory::MetalWorkarounds,
+        &members,
+    };
+
+    FeatureInfo obscureIndirectIndicesWithExtractBits = {
+        "obscureIndirectIndicesWithExtractBits",
         FeatureCategory::MetalWorkarounds,
         &members,
     };

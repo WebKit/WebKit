@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <stdlib.h>
+#include <string.h>
 
 #if (DE_OS == DE_OS_UNIX)
 #include <unistd.h>
@@ -341,7 +342,7 @@ void qpCrashHandler_writeCrashInfo(qpCrashHandler *handler, qpWriteCrashInfoFunc
         int globalFrameNdx = 0;
 
         /* Initialize symInfo. */
-        deMemset(symInfo, 0, sizeof(symInfoStorage));
+        memset(symInfo, 0, sizeof(symInfoStorage));
         symInfo->SizeOfStruct = sizeof(SYMBOL_INFO);
         symInfo->MaxNameLen   = MAX_NAME_LENGTH;
 

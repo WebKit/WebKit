@@ -174,3 +174,11 @@ Generated sources can be a pain point for messing up builds.
 It could be possible to solve the build clobbering problem. And we could replace
 Python with something faster. But to allow for easier integration with our tools
 and customers we should bake generated files into the repository.
+
+### Assertions
+
+Prefer `ASSERT` over `RELEASE_ASSERT` on hot paths (e.g., per-draw and
+state-sync code): evaluating expressions and emitting `LogMessage`/`FATAL()`
+overhead in release builds compounds across CLs. Reserve `RELEASE_ASSERT` for
+cold paths or exceptional cases where a critical safety invariant cannot be
+enforced structurally at the frontend/allocation boundary.

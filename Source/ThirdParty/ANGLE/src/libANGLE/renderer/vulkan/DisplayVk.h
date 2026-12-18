@@ -42,6 +42,12 @@ class ThreadSafeDisplayVk : public ThreadSafeDisplayImpl, public vk::ErrorContex
                                          EGLClientBuffer clientBuffer,
                                          const egl::AttributeMap &attribs) const override;
 
+    egl::Error querySupportedCompressionRates(const egl::Config *configuration,
+                                              const egl::AttributeMap &attributes,
+                                              EGLint *rates,
+                                              EGLint rate_size,
+                                              EGLint *num_rates) const override;
+
     void handleError(VkResult result,
                      const char *file,
                      const char *function,
@@ -133,12 +139,6 @@ class DisplayVk : public DisplayImpl, public vk::GlobalOps, public ThreadSafeDis
 
     void lockVulkanQueue() override;
     void unlockVulkanQueue() override;
-
-    egl::Error querySupportedCompressionRates(const egl::Config *configuration,
-                                              const egl::AttributeMap &attributes,
-                                              EGLint *rates,
-                                              EGLint rate_size,
-                                              EGLint *num_rates) const override;
 
     ThreadSafeDisplayImpl *getThreadSafeDisplayImpl() override { return this; }
 

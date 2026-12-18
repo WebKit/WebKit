@@ -24,12 +24,12 @@
 #include "es3fBufferCopyTests.hpp"
 #include "glsBufferTestUtil.hpp"
 #include "tcuTestLog.hpp"
-#include "deMemory.h"
 #include "deString.h"
 #include "glwEnums.hpp"
 #include "glwFunctions.hpp"
 
 #include <algorithm>
+#include <cstring>
 
 using std::string;
 using std::vector;
@@ -102,7 +102,7 @@ public:
         isOk = verifier.verify(dstBuf, dstRef.getPtr(), 0, m_dstSize, m_dstTarget) && isOk;
 
         // Execute copy.
-        deMemcpy(dstRef.getPtr() + m_copyDstOffset, srcRef.getPtr() + m_copySrcOffset, m_copySize);
+        std::memcpy(dstRef.getPtr() + m_copyDstOffset, srcRef.getPtr() + m_copySrcOffset, m_copySize);
 
         glBindBuffer(m_srcTarget, srcBuf);
         glBindBuffer(m_dstTarget, dstBuf);
@@ -190,7 +190,7 @@ public:
             GLU_CHECK_MSG("glBufferData");
 
             // Execute copy.
-            deMemcpy(ref.getPtr() + dstOffset, ref.getPtr() + srcOffset, copySize);
+            std::memcpy(ref.getPtr() + dstOffset, ref.getPtr() + srcOffset, copySize);
 
             glBindBuffer(m_dstTarget, buf);
             glCopyBufferSubData(m_srcTarget, m_dstTarget, srcOffset, dstOffset, copySize);

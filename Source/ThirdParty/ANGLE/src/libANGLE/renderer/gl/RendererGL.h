@@ -60,6 +60,7 @@ class RendererGL : angle::NonCopyable
 
     angle::Result flush();
     angle::Result finish();
+    void forcefullyFlush();
 
     gl::GraphicsResetStatus getResetStatus();
 

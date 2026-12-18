@@ -27,7 +27,9 @@ namespace sh
 namespace
 {
 
+constexpr const ImmutableString kGlFragColorString("gl_FragColor");
 constexpr const ImmutableString kGlFragDataString("gl_FragData");
+constexpr const ImmutableString kGlSecondaryFragColorString("gl_SecondaryFragColorEXT");
 constexpr const ImmutableString kGlSecondaryFragDataString("gl_SecondaryFragDataEXT");
 
 class GLFragColorBroadcastTraverser : public TIntermTraverser
@@ -55,6 +57,7 @@ class GLFragColorBroadcastTraverser : public TIntermTraverser
                                          TIntermGlobalQualifierDeclaration *node) override;
     void visitSymbol(TIntermSymbol *node) override;
 
+    TIntermSymbol *referenceGLFragDataSymbol(bool secondary) const;
     TIntermBinary *constructGLFragDataNode(int index, bool secondary) const;
     TIntermBinary *constructGLFragDataAssignNode(int index, bool secondary) const;
 
@@ -66,11 +69,26 @@ class GLFragColorBroadcastTraverser : public TIntermTraverser
     const int mShaderVersion;
 };
 
+TIntermSymbol *GLFragColorBroadcastTraverser::referenceGLFragDataSymbol(bool secondary) const
+{
+    const ImmutableString &srcName = secondary ? kGlSecondaryFragColorString : kGlFragColorString;
+    const ImmutableString &dstName = secondary ? kGlSecondaryFragDataString : kGlFragDataString;
+    const TVariable *srcVar =
+        static_cast<const TVariable *>(mSymbolTable->findBuiltIn(srcName, mShaderVersion));
+    const TVariable *dstVar =
+        static_cast<const TVariable *>(mSymbolTable->findBuiltIn(dstName, mShaderVersion));
+    ASSERT(srcVar && dstVar);
+    if (mSymbolTable->isStaticallyUsed(*srcVar))
+    {
+        mSymbolTable->markStaticUse(*dstVar);
+    }
+    return new TIntermSymbol(dstVar);
+}
+
 TIntermBinary *GLFragColorBroadcastTraverser::constructGLFragDataNode(int index,
                                                                       bool secondary) const
 {
-    TIntermSymbol *symbol = ReferenceBuiltInVariable(
-        secondary ? kGlSecondaryFragDataString : kGlFragDataString, *mSymbolTable, mShaderVersion);
+    TIntermSymbol *symbol   = referenceGLFragDataSymbol(secondary);
     TIntermTyped *indexNode = CreateIndexNode(index);
 
     TIntermBinary *binary = new TIntermBinary(EOpIndexDirect, symbol, indexNode);
@@ -95,17 +113,13 @@ bool GLFragColorBroadcastTraverser::visitGlobalQualifierDeclaration(
     {
         if (symbol->getName() == "gl_FragColor")
         {
-            queueReplacementWithParent(
-                node, node->getSymbol(),
-                ReferenceBuiltInVariable(kGlFragDataString, *mSymbolTable, mShaderVersion),
-                OriginalNode::IS_DROPPED);
+            queueReplacementWithParent(node, node->getSymbol(), referenceGLFragDataSymbol(false),
+                                       OriginalNode::IS_DROPPED);
         }
         else if (symbol->getName() == "gl_SecondaryFragColorEXT")
         {
-            queueReplacementWithParent(
-                node, node->getSymbol(),
-                ReferenceBuiltInVariable(kGlSecondaryFragDataString, *mSymbolTable, mShaderVersion),
-                OriginalNode::IS_DROPPED);
+            queueReplacementWithParent(node, node->getSymbol(), referenceGLFragDataSymbol(true),
+                                       OriginalNode::IS_DROPPED);
         }
     }
     return false;

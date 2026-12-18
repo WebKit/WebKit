@@ -204,7 +204,9 @@ static EGLDisplay initializeEGLDisplay(const GraphicsContextGLAttributes& attrs,
 
 #if ASSERT_ENABLED
     auto displayExtensions = unsafeSpan(EGL_QueryString(display, EGL_EXTENSIONS));
-    ASSERT(WTF::contains(displayExtensions, "EGL_ANGLE_metal_shared_event_sync"_span));
+    // A display lost in a GPU reset that no context noticed rejects the query. The context creation
+    // then fails with EGL_CONTEXT_LOST, and the context is created on a new display.
+    ASSERT(WTF::contains(displayExtensions, "EGL_ANGLE_metal_shared_event_sync"_span) || EGL_GetError() == EGL_CONTEXT_LOST);
 #endif
 
     return display;
@@ -358,7 +360,11 @@ void GraphicsContextGLANGLE::destroyContext()
 
 bool GraphicsContextGLCocoa::isDisplayInitializedForTesting(GCGLDisplay display)
 {
-    return EGL_QueryString(display, EGL_VENDOR);
+    if (EGL_QueryString(display, EGL_VENDOR))
+        return true;
+    // EGL rejects the queries of a display that was lost in a GPU reset, but the display stays
+    // initialized until it is terminated.
+    return EGL_GetError() == EGL_CONTEXT_LOST;
 }
 
 bool GraphicsContextGLANGLE::makeContextCurrent()
@@ -367,8 +373,16 @@ bool GraphicsContextGLANGLE::makeContextCurrent()
         return false;
     if (currentContext == this)
         return true;
-    if (!EGL_MakeCurrent(m_displayObj, EGL_NO_SURFACE, EGL_NO_SURFACE, m_contextObj))
+    if (!EGL_MakeCurrent(m_displayObj, EGL_NO_SURFACE, EGL_NO_SURFACE, m_contextObj)) {
+        // EGL rejects the contexts of a display that another context saw lost in a GPU reset, so this
+        // context cannot check its reset status. Lose it here, as checkGPUStatus() would.
+        if (EGL_GetError() == EGL_CONTEXT_LOST && !isContextLost()) {
+            RELEASE_LOG(WebGL, "GPU has reset (%p). Lose the context.", this);
+            platformDidLoseDisplay();
+            forceContextLost();
+        }
         return false;
+    }
     currentContext = this;
     return true;
 }

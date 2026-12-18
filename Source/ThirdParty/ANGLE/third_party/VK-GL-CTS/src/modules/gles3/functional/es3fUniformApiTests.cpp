@@ -39,7 +39,6 @@
 #include "deStringUtil.hpp"
 #include "deString.h"
 #include "deSharedPtr.hpp"
-#include "deMemory.h"
 
 #include "glwEnums.hpp"
 #include "glwFunctions.hpp"
@@ -1879,7 +1878,7 @@ bool UniformCase::getUniforms(vector<VarValue> &valuesDst, const vector<BasicUni
         const int size              = glu::getDataTypeScalarSize(uniform.type);
         VarValue value;
 
-        deMemset(&value, 0xcd, sizeof(value)); // Initialize to known garbage.
+        std::memset(&value, 0xcd, sizeof(value)); // Initialize to known garbage.
 
         if (location == -1)
         {

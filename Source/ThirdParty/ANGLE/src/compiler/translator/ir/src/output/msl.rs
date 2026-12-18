@@ -28,13 +28,18 @@ pub fn generate(ir: &mut IR, options: &compile::Options) {
         transform::run!(monomorphize_unsupported_functions, ir, &transform_options);
     }
 
-    transform::run!(rewrite_struct_samplers, ir);
+    transform::run!(
+        rewrite_struct_samplers,
+        ir,
+        &transform::rewrite_struct_samplers::Options { name_by_path: false }
+    );
     transform::run!(rewrite_array_of_array_of_opaque_uniforms, ir);
 
     {
         let transform_options = transform::add_driver_uniforms::Options {
             declare_as_struct: true,
             add_coverage_mask: true,
+            add_opaque_zero: true,
             add_xfb_emulation: true,
             // Only needed for SPIR-V
             add_transform_xy: false,

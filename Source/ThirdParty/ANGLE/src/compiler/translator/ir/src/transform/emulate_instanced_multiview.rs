@@ -44,7 +44,7 @@ pub fn run(ir: &mut IR, options: &Options) {
 
 fn replace_view_id(state: &mut State, options: &Options) -> TypedId {
     let view_id_built_in = state.ir_meta.get_built_in_variable(BuiltIn::ViewIDOVR);
-    let view_id_name = Name::new_exact("ViewID_OVR");
+    let view_id_name = Name::new_exact(b"ViewID_OVR");
 
     let decoration = if options.shader_type == ShaderType::Fragment {
         Decoration::EmulatedViewIDIn
@@ -86,7 +86,7 @@ fn replace_instance_id(state: &mut State) -> (TypedId, TypedId) {
     (
         state
             .ir_meta
-            .declare_cached_global_for_variable(replaced_instance_id, "InstanceID", None)
+            .declare_cached_global_for_variable(replaced_instance_id, b"InstanceID", None)
             .1,
         replaced_instance_id_typed,
     )
@@ -140,7 +140,7 @@ fn generate_preamble(
         let base_layer_index = state
             .ir_meta
             .declare_variable(
-                Name::new_exact("multiviewBaseViewLayerIndex"),
+                Name::new_exact(b"multiviewBaseViewLayerIndex"),
                 TYPE_ID_INT,
                 Precision::High,
                 false,

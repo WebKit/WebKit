@@ -17,12 +17,18 @@ if [ -z "${storage_dir}" ]; then
     exit 1
 fi
 
+package=$3
+if [ -z "${package}" ]; then
+    echo "No package provided"
+    exit 1
+fi
+
 start_time=$SECONDS
 while true; do
-    pid=$(pidof com.android.angle.test:test_process)
+    pid=$(pidof ${package}:test_process)
     case $pid in
         ''|*[!0-9]*) echo pid is not a number ;;
-        *) echo com.android.angle.test:test_process $pid >> ${storage_dir}/gpumem.txt ;;
+        *) echo ${package}:test_process $pid >> ${storage_dir}/gpumem.txt ;;
     esac
     dumpsys gpu --gpumem >> ${storage_dir}/gpumem.txt
     time_elapsed=$(( SECONDS - start_time ))

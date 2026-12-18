@@ -9,7 +9,6 @@
 #endif
 
 #include "compiler/translator/Types.h"
-#include "common/unsafe_buffers.h"
 #include "compiler/translator/ImmutableString.h"
 #include "compiler/translator/InfoSink.h"
 #include "compiler/translator/IntermNode.h"
@@ -449,12 +448,13 @@ const char *TType::buildMangledName() const
     TString mangledName(1, GetSizeMangledName(primarySize, secondarySize));
 
     TBasicMangledName typeName(type);
-    char *basicMangledName = typeName.getName();
+    const std::array<char, TBasicMangledName::mangledNameSize> &basicMangledName =
+        typeName.getName();
     static_assert(TBasicMangledName::mangledNameSize == 2, "Mangled name size is not 2");
     if (basicMangledName[0] != '{')
     {
         mangledName += basicMangledName[0];
-        mangledName += ANGLE_UNSAFE_TODO(basicMangledName[1]);
+        mangledName += basicMangledName[1];
     }
     else
     {

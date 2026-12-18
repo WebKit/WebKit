@@ -121,6 +121,10 @@ class TextureState final : private angle::NonCopyable
     // Returns the value called "q" in the GLES 3.0.4 spec section 3.8.10.
     GLuint getMipmapMaxLevel() const;
 
+    // Returns the highest mip level in [effectiveBaseLevel, min(getMipmapMaxLevel(),
+    // maxLevelLimit)] that forms a contiguous consistent chain starting at effectiveBaseLevel.
+    GLuint getLastConsistentMipLevel(GLuint maxLevelLimit) const;
+
     // Used by validation, returns the number of possible mip levels for this texture type based on
     // level 0's definition.
     GLuint getMaxPossibleMipmapLevelsFromLevelZero() const;

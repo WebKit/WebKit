@@ -9,8 +9,12 @@
 #ifndef LIBANGLE_RENDERER_GL_CGL_DISPLAYCGL_H_
 #define LIBANGLE_RENDERER_GL_CGL_DISPLAYCGL_H_
 
+#include <atomic>
+#include <string>
 #include <unordered_set>
+#include <vector>
 
+#include "common/SimpleMutex.h"
 #include "libANGLE/renderer/gl/DisplayGL.h"
 
 struct _CGLContextObject;
@@ -77,7 +81,7 @@ class DisplayCGL : public DisplayGL, public ThreadSafeDisplayGL
     DeviceImpl *createDevice() override;
 
     egl::Error waitClient(const gl::Context *context) override;
-    egl::Error waitUntilWorkScheduled() override;
+    egl::Error waitUntilWorkScheduled(egl::ThreadSafeDisplay *display) override;
     egl::Error waitNative(const gl::Context *context, EGLint engine) override;
 
     gl::Version getMaxSupportedESVersion() const override;
@@ -91,38 +95,101 @@ class DisplayCGL : public DisplayGL, public ThreadSafeDisplayGL
 
     RendererGL *getRenderer() const override;
 
+    std::string getRendererDescription() override;
+    std::string getVendorString() override;
+    std::string getVersionString(bool includeFullVersion) override;
+
     // Support for dual-GPU MacBook Pros. Used only by ContextCGL. The use of
     // these entry points is gated by the presence of dual GPUs.
     egl::Error referenceDiscreteGPU();
-    egl::Error unreferenceDiscreteGPU();
-    egl::Error handleGPUSwitch() override;
-    egl::Error forceGPUSwitch(EGLint gpuIDHigh, EGLint gpuIDLow) override;
+    void unreferenceDiscreteGPU();
+    egl::Error handleGPUSwitch(egl::ThreadSafeDisplay *display) override;
+    egl::Error forceGPUSwitch(egl::ThreadSafeDisplay *display,
+                              EGLint gpuIDHigh,
+                              EGLint gpuIDLow) override;
 
     ThreadSafeDisplayImpl *getThreadSafeDisplayImpl() override { return this; }
 
   private:
+    // Manages the refcounted discrete GPU pixel format used by EGL_ANGLE_power_preference on
+    // dual-GPU Macs.  All methods lock mMutex since reference/unreference can run concurrently
+    // from eglReleaseHighPowerGPUANGLE(), eglReacquireHighPowerGPUANGLE(), eglCreateContext(),
+    // context destruction, and eglMakeCurrent() (checkStatus()).
+    class DiscreteGPUManager final : angle::NonCopyable
+    {
+      public:
+        DiscreteGPUManager()  = default;
+        ~DiscreteGPUManager() = default;
+
+        egl::Error reference();
+        void unreference();
+        void checkStatus();
+        void terminate();
+
+      private:
+        angle::SimpleMutex mMutex;
+        CGLPixelFormatObj mPixelFormat = nullptr;
+        int mRefs                      = 0;
+        // This comes from the ANGLE platform's DefaultMonotonicallyIncreasingTime. If the discrete
+        // GPU is unref'd for the last time, this is set to the time of that last unref. If it
+        // isn't activated again in 10 seconds, the discrete GPU pixel format is deleted.
+        double mLastUnrefTime = 0.0;
+    };
+
+    // Caches the active GPU's GL vendor/renderer/version strings (updated at initialize() and on
+    // GPU switch while mContextFlushMutex is held and mContext is current) so
+    // getVendorString(), getRendererDescription(), and getVersionString() can be called safely
+    // from any thread (including Context::makeCurrent() and Display's GPU-switch observer) without
+    // concurrent CGL/GL calls or re-entering mContextFlushMutex.
+    class CachedStrings final : angle::NonCopyable
+    {
+      public:
+        CachedStrings()  = default;
+        ~CachedStrings() = default;
+
+        void update(std::string vendor,
+                    std::string rendererDescription,
+                    std::string fullVersion,
+                    std::string shortVersion);
+        void clear();
+
+        std::string getVendor() const;
+        std::string getRendererDescription() const;
+        std::string getVersion(bool includeFullVersion) const;
+
+      private:
+        mutable angle::SimpleMutex mMutex;
+        std::string mVendor;
+        std::string mRendererDescription;
+        std::string mFullVersion;
+        std::string mShortVersion;
+    };
+
     egl::Error makeCurrentSurfaceless(gl::Context *context) override;
 
     void generateExtensions(egl::DisplayExtensions *outExtensions) const override;
     void generateCaps(egl::Caps *outCaps) const override;
 
-    void checkDiscreteGPUStatus();
-    void setContextToGPU(uint64_t gpuID, GLint virtualScreen);
+    void updateCachedStringsLocked();
+    void setContextToGPU(egl::ThreadSafeDisplay *display, uint64_t gpuID, GLint virtualScreen);
 
     std::shared_ptr<RendererGL> mRenderer;
 
     egl::Display *mEGLDisplay;
     CGLContextObj mContext;
+
+    angle::SimpleMutex mContextFlushMutex;
     std::unordered_set<uint64_t> mThreadsWithCurrentContext;
+
     CGLPixelFormatObj mPixelFormat;
     bool mSupportsGPUSwitching;
-    uint64_t mCurrentGPUID;
-    CGLPixelFormatObj mDiscreteGPUPixelFormat;
-    int mDiscreteGPURefs;
-    // This comes from the ANGLE platform's DefaultMonotonicallyIncreasingTime. If the discrete GPU
-    // is unref'd for the last time, this is set to the time of that last unref. If it isn't
-    // activated again in 10 seconds, the discrete GPU pixel format is deleted.
-    double mLastDiscreteGPUUnrefTime;
+    std::atomic<uint64_t> mCurrentGPUID;
+    DiscreteGPUManager mDiscreteGPUManager;
+    CachedStrings mCachedStrings;
+
+    // Init-time snapshot of mRenderer's features so Display::mFeatures does not alias
+    // mRenderer->mFeatures across GPU switches.
+    std::vector<angle::FeatureInfo> mFeatureSnapshot;
 };
 
 }  // namespace rx

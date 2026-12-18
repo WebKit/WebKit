@@ -8,10 +8,13 @@
 
 #include "compiler/translator/tree_ops/RewriteStructSamplers.h"
 
+#include <iomanip>
+
 #include "GLSLANG/ShaderVars.h"
 #include "common/angleutils.h"
 #include "common/hash_containers.h"
 #include "common/span.h"
+#include "compiler/translator/Common.h"
 #include "compiler/translator/Compiler.h"
 #include "compiler/translator/ImmutableString.h"
 #include "compiler/translator/ImmutableStringBuilder.h"
@@ -22,6 +25,24 @@
 namespace sh
 {
 const char kExtractedSamplerNamePrefix[] = "extractedSampler";
+
+std::string GetExtractedSamplerNameFromPath(const std::string &samplerPath)
+{
+    // The name is made of a hash of the path (64-bit FNV-1a).  Note: the IR's
+    // rewrite_struct_samplers transformation implements the same naming, and the two must match.
+    uint64_t hash = 0xcbf29ce484222325ull;
+    for (char c : samplerPath)
+    {
+        hash ^= static_cast<uint8_t>(c);
+        hash *= 0x100000001b3ull;
+    }
+
+    // Use the "C" locale so that nothing (such as thousands separators) is added to the hash.
+    std::ostringstream name = sh::InitializeStream<std::ostringstream>();
+    name << kExtractedSamplerNamePrefix << "_" << std::hex << std::setw(16) << std::setfill('0')
+         << hash;
+    return name.str();
+}
 
 namespace
 {
@@ -41,19 +62,18 @@ using StructureMap        = angle::HashMap<const TStructure *, StructureData>;
 using StructureUniformMap = angle::HashMap<const TVariable *, const TVariable *>;
 using ExtractedSamplerMap = angle::HashMap<std::string, const TVariable *>;
 
-bool RewriteModifiedStructFieldSelectionExpression(TCompiler *compiler,
-                                                   TIntermBinary *node,
-                                                   const StructureMap &structureMap,
-                                                   const StructureUniformMap &structureUniformMap,
-                                                   const ExtractedSamplerMap &extractedSamplers,
-                                                   TIntermTyped **rewritten);
+TIntermTyped *RewriteModifiedStructFieldSelectionExpression(
+    TCompiler *compiler,
+    TIntermBinary *node,
+    const StructureMap &structureMap,
+    const StructureUniformMap &structureUniformMap,
+    const ExtractedSamplerMap &extractedSamplers);
 
-bool RewriteExpressionVisitBinaryHelper(TCompiler *compiler,
-                                        TIntermBinary *node,
-                                        const StructureMap &structureMap,
-                                        const StructureUniformMap &structureUniformMap,
-                                        const ExtractedSamplerMap &extractedSamplers,
-                                        TIntermTyped **rewritten)
+TIntermTyped *RewriteExpressionVisitBinaryHelper(TCompiler *compiler,
+                                                 TIntermBinary *node,
+                                                 const StructureMap &structureMap,
+                                                 const StructureUniformMap &structureUniformMap,
+                                                 const ExtractedSamplerMap &extractedSamplers)
 {
     // Only interested in EOpIndex* binary nodes.
     switch (node->getOp())
@@ -64,22 +84,20 @@ bool RewriteExpressionVisitBinaryHelper(TCompiler *compiler,
         case EOpIndexDirectStruct:
             break;
         default:
-            *rewritten = nullptr;
-            return true;
+            return nullptr;
     }
 
     const TStructure *structure = node->getLeft()->getType().getStruct();
     if (structure == nullptr)
     {
-        return true;
+        return nullptr;
     }
 
     // If the result of the index is not a sampler and the struct is not replaced, there's nothing
     // to do.
     if (!node->getType().isSampler() && structureMap.find(structure) == structureMap.end())
     {
-        *rewritten = nullptr;
-        return true;
+        return nullptr;
     }
 
     // Otherwise, replace the whole expression such that:
@@ -89,13 +107,8 @@ bool RewriteExpressionVisitBinaryHelper(TCompiler *compiler,
     //   the intermediate nodes would have the correct type (and therefore fields).
     ASSERT(structureMap.find(structure) != structureMap.end());
 
-    if (!RewriteModifiedStructFieldSelectionExpression(
-            compiler, node, structureMap, structureUniformMap, extractedSamplers, rewritten))
-    {
-        return false;
-    }
-
-    return true;
+    return RewriteModifiedStructFieldSelectionExpression(compiler, node, structureMap,
+                                                         structureUniformMap, extractedSamplers);
 }
 
 // Given an expression, this traverser calculates a new expression where sampler-in-structs are
@@ -113,19 +126,13 @@ class RewriteExpressionTraverser final : public TIntermTraverser
           mCompiler(compiler),
           mStructureMap(structureMap),
           mStructureUniformMap(structureUniformMap),
-          mExtractedSamplers(extractedSamplers),
-          mUnsupportedError(false)
+          mExtractedSamplers(extractedSamplers)
     {}
 
     bool visitBinary(Visit visit, TIntermBinary *node) override
     {
-        TIntermTyped *rewritten = nullptr;
-        if (!RewriteExpressionVisitBinaryHelper(mCompiler, node, mStructureMap,
-                                                mStructureUniformMap, mExtractedSamplers,
-                                                &rewritten))
-        {
-            mUnsupportedError = true;
-        }
+        TIntermTyped *rewritten = RewriteExpressionVisitBinaryHelper(
+            mCompiler, node, mStructureMap, mStructureUniformMap, mExtractedSamplers);
 
         if (rewritten == nullptr)
         {
@@ -154,11 +161,6 @@ class RewriteExpressionTraverser final : public TIntermTraverser
     const StructureMap &mStructureMap;
     const StructureUniformMap &mStructureUniformMap;
     const ExtractedSamplerMap &mExtractedSamplers;
-
-    // FIXME: Used to communicate that an error occurred during the rewrite process that is
-    // currently not supported so that a failure can be returned to callers of
-    // sh::RewriteStructSamplers().
-    bool mUnsupportedError;
 };
 
 // Rewrite the index of an EOpIndexIndirect expression.  The root can never need replacing, because
@@ -200,12 +202,12 @@ void RewriteIndexExpression(TCompiler *compiler,
 //
 // If the expression is not a sampler, it only replaces the struct with the modified one, while
 // still processing the EOpIndexIndirect expressions (which may contain more structs to map).
-bool RewriteModifiedStructFieldSelectionExpression(TCompiler *compiler,
-                                                   TIntermBinary *node,
-                                                   const StructureMap &structureMap,
-                                                   const StructureUniformMap &structureUniformMap,
-                                                   const ExtractedSamplerMap &extractedSamplers,
-                                                   TIntermTyped **rewritten)
+TIntermTyped *RewriteModifiedStructFieldSelectionExpression(
+    TCompiler *compiler,
+    TIntermBinary *node,
+    const StructureMap &structureMap,
+    const StructureUniformMap &structureUniformMap,
+    const ExtractedSamplerMap &extractedSamplers)
 {
     const bool isSampler = node->getType().isSampler();
 
@@ -251,18 +253,19 @@ bool RewriteModifiedStructFieldSelectionExpression(TCompiler *compiler,
         iter = left->getAsBinaryNode();
     }
 
+    TIntermTyped *rewritten = nullptr;
 
     if (isSampler)
     {
         ASSERT(extractedSamplers.find(samplerPath) != extractedSamplers.end());
-        *rewritten = new TIntermSymbol(extractedSamplers.at(samplerPath));
+        rewritten = new TIntermSymbol(extractedSamplers.at(samplerPath));
     }
     else
     {
         const TVariable *baseUniformVar = &baseUniform->variable();
         if (structureUniformMap.find(baseUniformVar) != structureUniformMap.end())
         {
-            *rewritten = new TIntermSymbol(structureUniformMap.at(baseUniformVar));
+            rewritten = new TIntermSymbol(structureUniformMap.at(baseUniformVar));
         }
         else
         {
@@ -270,8 +273,7 @@ bool RewriteModifiedStructFieldSelectionExpression(TCompiler *compiler,
             // to the struct itself gets removed as dead-code, but it may survive in some cases
             // (such as |(side_effect, struct_uniform)|.  The result of such a comma expression
             // cannot be used, so it's safe to just replace the |struct_uniform| with anything.
-            *rewritten = CreateZeroNode(TType(EbtInt, EbpMedium));
-            return true;
+            return CreateZeroNode(TType(EbtInt, EbpMedium));
         }
     }
 
@@ -283,30 +285,25 @@ bool RewriteModifiedStructFieldSelectionExpression(TCompiler *compiler,
             case EOpIndexDirectStruct:
                 if (!isSampler)
                 {
-                    // FIXME: Fix accessing fields of structs containing other structs that only
-                    // contain samplers. Currently, given the following example definitions:
-                    //   (e.g., struct S1 { sampler2D sampler; }; struct S2 { int i; S1 s; };
-                    //   uniform S2 uni;)
-                    // an out of bounds access can occur when trying to access uni.s.sampler because
-                    // s has been stripped out of the replacement structure definition for S2. For
-                    // now, check that indexing into the field list of a structure will not result
-                    // in an out of bounds array access before attempting to create the binary
-                    // operator node.
-                    const TFieldList &fields = (*rewritten)->getType().getStruct()->fields();
-                    const size_t fieldIndex =
-                        indexNode->getRight()->getAsConstantUnion()->getIConst(0);
-                    if (fieldIndex >= fields.size())
+                    // In general, usages of fields who themselves need transformation is removed
+                    // from the AST before getting here (sometimes pruned as no-op, other times
+                    // functions are monomorphized).  However, one case remains that is a standalone
+                    // statement selecting a to-be-eliminated field but which involves side effects
+                    // in array indices (so it couldn't be no-op'ed).  For simplicity, stop indexing
+                    // in such cases.  THIS IS INCORRECT, but it's overly complicated to try and
+                    // support it.  The IR already handles this correctly.
+                    if (indexNode->getRight()->getAsConstantUnion()->getIConst(0) >=
+                        static_cast<int>(rewritten->getType().getStruct()->fields().size()))
                     {
-                        return false;
+                        return CreateZeroNode(TType(EbtInt, EbpMedium));
                     }
-
-                    *rewritten =
-                        new TIntermBinary(EOpIndexDirectStruct, *rewritten, indexNode->getRight());
+                    rewritten =
+                        new TIntermBinary(EOpIndexDirectStruct, rewritten, indexNode->getRight());
                 }
                 break;
 
             case EOpIndexDirect:
-                *rewritten = new TIntermBinary(EOpIndexDirect, *rewritten, indexNode->getRight());
+                rewritten = new TIntermBinary(EOpIndexDirect, rewritten, indexNode->getRight());
                 break;
 
             case EOpIndexIndirect:
@@ -317,7 +314,7 @@ bool RewriteModifiedStructFieldSelectionExpression(TCompiler *compiler,
                 TIntermTyped *indexExpression = indexNode->getRight();
                 RewriteIndexExpression(compiler, indexExpression, structureMap, structureUniformMap,
                                        extractedSamplers);
-                *rewritten = new TIntermBinary(EOpIndexIndirect, *rewritten, indexExpression);
+                rewritten = new TIntermBinary(EOpIndexIndirect, rewritten, indexExpression);
                 break;
             }
 
@@ -325,7 +322,7 @@ bool RewriteModifiedStructFieldSelectionExpression(TCompiler *compiler,
                 // If this is a comma expression, throw away the left hand side.  THIS IS INCORRECT,
                 // but it's overly complicated to try and support it.  The IR already handles this
                 // correctly.
-                *rewritten = (*rewritten)->getAsBinaryNode()->getRight();
+                rewritten = rewritten->getAsBinaryNode()->getRight();
                 break;
 
             default:
@@ -334,16 +331,16 @@ bool RewriteModifiedStructFieldSelectionExpression(TCompiler *compiler,
         }
     }
 
-    return true;
+    return rewritten;
 }
 
 class RewriteStructSamplersTraverser final : public TIntermTraverser
 {
   public:
-    explicit RewriteStructSamplersTraverser(TCompiler *compiler, TSymbolTable *symbolTable)
-        : TIntermTraverser(true, false, false, symbolTable),
-          mCompiler(compiler),
-          mUnsupportedError(false)
+    explicit RewriteStructSamplersTraverser(TCompiler *compiler,
+                                            TSymbolTable *symbolTable,
+                                            ExtractedSamplerNaming naming)
+        : TIntermTraverser(true, false, false, symbolTable), mCompiler(compiler), mNaming(naming)
     {}
 
 
@@ -405,13 +402,8 @@ class RewriteStructSamplersTraverser final : public TIntermTraverser
     // Same implementation as in RewriteExpressionTraverser.  That traverser cannot replace root.
     bool visitBinary(Visit visit, TIntermBinary *node) override
     {
-        TIntermTyped *rewritten = nullptr;
-        if (!RewriteExpressionVisitBinaryHelper(mCompiler, node, mStructureMap,
-                                                mStructureUniformMap, mExtractedSamplers,
-                                                &rewritten))
-        {
-            mUnsupportedError = true;
-        }
+        TIntermTyped *rewritten = RewriteExpressionVisitBinaryHelper(
+            mCompiler, node, mStructureMap, mStructureUniformMap, mExtractedSamplers);
 
         if (rewritten == nullptr)
         {
@@ -434,8 +426,6 @@ class RewriteStructSamplersTraverser final : public TIntermTraverser
             queueReplacement(new TIntermSymbol(replacement->second), OriginalNode::IS_DROPPED);
         }
     }
-
-    bool hasUnsupportedError() const { return mUnsupportedError; }
 
   private:
     // Removes all samplers from a struct specifier.
@@ -605,6 +595,25 @@ class RewriteStructSamplersTraverser final : public TIntermTraverser
         }
     }
 
+    // Returns the name of the sampler extracted from the struct field at |path|.
+    std::string getExtractedSamplerName(const std::string &path) const
+    {
+        switch (mNaming)
+        {
+            case ExtractedSamplerNaming::Index:
+            {
+                std::ostringstream name = sh::InitializeStream<std::ostringstream>();
+                name << kExtractedSamplerNamePrefix << "_" << mExtractedSamplers.size();
+                return name.str();
+            }
+            case ExtractedSamplerNaming::Path:
+                return GetExtractedSamplerNameFromPath(path);
+            default:
+                UNREACHABLE();
+                return std::string();
+        }
+    }
+
     // Extracts a sampler from a struct. Declares the new extracted sampler.
     void extractSampler(const std::string &path,
                         const TType &fieldType,
@@ -621,9 +630,7 @@ class RewriteStructSamplersTraverser final : public TIntermTraverser
         GenerateArraySizesFromStack(&parentArraySizes);
         newType->makeArrays(parentArraySizes);
 
-        std::ostringstream newNameBuilder;
-        newNameBuilder << kExtractedSamplerNamePrefix << "_" << mExtractedSamplers.size();
-        const std::string newName = newNameBuilder.str();
+        const std::string newName = getExtractedSamplerName(path);
 
         ImmutableStringBuilder nameBuilder(newName.size() + 1);
         nameBuilder << newName;
@@ -656,6 +663,7 @@ class RewriteStructSamplersTraverser final : public TIntermTraverser
     }
 
     TCompiler *mCompiler;
+    ExtractedSamplerNaming mNaming;
 
     // Map structures with samplers to ones that have their samplers removed.
     StructureMap mStructureMap;
@@ -670,22 +678,16 @@ class RewriteStructSamplersTraverser final : public TIntermTraverser
     // A stack of array sizes.  Used to figure out the array dimensions of the extracted sampler,
     // for example when it's nested in an array of structs in an array of structs.
     TVector<unsigned int> mArraySizeStack;
-
-    // FIXME: Used to communicate that an error occurred during the rewrite process that is
-    // currently not
-    // supported so that a failure can be returned to callers of sh::RewriteStructSamplers().
-    bool mUnsupportedError;
 };
 }  // anonymous namespace
 
-bool RewriteStructSamplers(TCompiler *compiler, TIntermBlock *root, TSymbolTable *symbolTable)
+bool RewriteStructSamplers(TCompiler *compiler,
+                           TIntermBlock *root,
+                           TSymbolTable *symbolTable,
+                           ExtractedSamplerNaming naming)
 {
-    RewriteStructSamplersTraverser traverser(compiler, symbolTable);
+    RewriteStructSamplersTraverser traverser(compiler, symbolTable, naming);
     root->traverse(&traverser);
-    if (traverser.hasUnsupportedError())
-    {
-        return false;
-    }
     return traverser.updateTree(compiler, root);
 }
 }  // namespace sh

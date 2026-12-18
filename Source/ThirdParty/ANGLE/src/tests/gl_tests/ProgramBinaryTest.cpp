@@ -1389,8 +1389,8 @@ void main() {
     glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
 
     glBindBuffer(GL_ATOMIC_COUNTER_BUFFER, atomicCounterBuffer);
-    auto mappedBuffer = MapBufferRange<const GLuint>(GL_ATOMIC_COUNTER_BUFFER, 0,
-                                                     sizeof(bufferData), GL_MAP_READ_BIT);
+    const Span<const GLuint> mappedBuffer = MapBufferRange<const GLuint>(
+        GL_ATOMIC_COUNTER_BUFFER, 0, sizeof(bufferData), GL_MAP_READ_BIT);
     ASSERT_FALSE(mappedBuffer.empty());
     Span(bufferData).copy_from(mappedBuffer);
     glUnmapBuffer(GL_ATOMIC_COUNTER_BUFFER);

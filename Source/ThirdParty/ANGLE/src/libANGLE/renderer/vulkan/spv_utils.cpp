@@ -22,6 +22,7 @@
 #include "common/utilities.h"
 #include "libANGLE/Caps.h"
 #include "libANGLE/ProgramLinkedResources.h"
+#include "libANGLE/Shader.h"
 #include "libANGLE/renderer/vulkan/ShaderInterfaceVariableInfoMap.h"
 #include "libANGLE/renderer/vulkan/vk_cache_utils.h"
 #include "libANGLE/trace.h"
@@ -451,6 +452,16 @@ void AssignOutputLocations(const gl::ProgramExecutable &programExecutable,
     if (programExecutable.hasLinkedShaderStage(gl::ShaderType::Fragment) &&
         programExecutable.getLinkedShaderVersion(gl::ShaderType::Fragment) == 100)
     {
+        bool hasSecondaryFragData = false;
+        for (const gl::ProgramOutput &outputVar : outputVariables)
+        {
+            if (outputVar.name == "gl_SecondaryFragDataEXT")
+            {
+                hasSecondaryFragData = true;
+                break;
+            }
+        }
+
         for (const gl::ProgramOutput &outputVar : outputVariables)
         {
             if (outputVar.name == "gl_FragColor" || outputVar.name == "gl_FragData")
@@ -461,6 +472,20 @@ void AssignOutputLocations(const gl::ProgramExecutable &programExecutable,
                 info->isArray                 = outputVar.isArray();
                 info->fragmentOutputArraySize = outputVar.getOutermostArraySize();
                 info->dither                  = IsDitherApplicable(outputVar.pod.type);
+
+                if (hasSecondaryFragData)
+                {
+                    // If secondary frag data is used, then the array size in the shader is not
+                    // what's reflected by the translator and is clamped to
+                    // GL_MAX_DUAL_SOURCE_DRAW_BUFFERS.  Once the IR is complete, we can look into
+                    // making the reflection info return the clamped size.
+                    //
+                    // This value is always 1 in ANGLE, so no need to query the context.
+                    static_assert(gl::IMPLEMENTATION_MAX_DUAL_SOURCE_DRAW_BUFFERS == 1);
+                    info->fragmentOutputArraySize =
+                        std::min<uint32_t>(info->fragmentOutputArraySize,
+                                           gl::IMPLEMENTATION_MAX_DUAL_SOURCE_DRAW_BUFFERS);
+                }
             }
         }
     }
@@ -6314,6 +6339,17 @@ angle::Result SpvTransformSpirvCode(const SpvTransformOptions &options,
     if (options.validate)
     {
         ASSERT(spirv::Validate(*spirvBlobOut));
+    }
+
+    if (options.dumpSpirv)
+    {
+        size_t spirvHash     = angle::ComputeGenericHash(angle::as_byte_span(*spirvBlobOut));
+        std::string suffix   = std::string(gl::GetShaderTypeString(options.shaderType)) + ".spv";
+        std::string dumpFile = gl::GetShaderDumpFilePath(spirvHash, suffix.c_str());
+        writeFile(dumpFile.c_str(),
+                  std::string_view(reinterpret_cast<const char *>(spirvBlobOut->data()),
+                                   spirvBlobOut->size() * sizeof(uint32_t)));
+        INFO() << "Dumped SPIR-V binary: " << dumpFile;
     }
 
     return angle::Result::Continue;

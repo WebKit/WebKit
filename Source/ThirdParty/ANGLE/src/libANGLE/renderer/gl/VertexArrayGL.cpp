@@ -36,6 +36,11 @@ GLuint GetNativeBufferID(const gl::Buffer *frontendBuffer)
     return frontendBuffer ? GetImplAs<BufferGL>(frontendBuffer)->getBufferID() : 0;
 }
 
+GLintptr GetNativeBindingOffset(GLuint bufferId, const VertexBinding &binding)
+{
+    return (bufferId != 0) ? static_cast<GLintptr>(binding.getOffset()) : 0;
+}
+
 bool SameVertexAttribFormat(const VertexAttributeGL &a, const VertexAttribute &b)
 {
     return a.format == b.format && a.relativeOffset == b.relativeOffset;
@@ -43,8 +48,9 @@ bool SameVertexAttribFormat(const VertexAttributeGL &a, const VertexAttribute &b
 
 bool SameVertexBuffer(const VertexBindingGL &a, const VertexBinding &b, const gl::Buffer *buffer)
 {
-    return a.stride == b.getStride() && a.offset == static_cast<GLintptr>(b.getOffset()) &&
-           a.buffer == GetNativeBufferID(buffer);
+    const GLuint bufferId = GetNativeBufferID(buffer);
+    const GLintptr offset = GetNativeBindingOffset(bufferId, b);
+    return a.stride == b.getStride() && a.offset == offset && a.buffer == bufferId;
 }
 
 bool SameIndexBuffer(const VertexArrayStateGL *a, const gl::Buffer *frontendBuffer)
@@ -133,6 +139,33 @@ angle::Result VertexArrayGL::updateElementArrayBufferBinding(const gl::Context *
     }
 
     return angle::Result::Continue;
+}
+
+void VertexArrayGL::setNativeBinding(const gl::Context *context,
+                                     size_t bindingIndex,
+                                     gl::Buffer *arrayBuffer,
+                                     GLuint bufferId,
+                                     GLuint stride,
+                                     GLintptr offset) const
+{
+    // Unbound or null-buffer vertex binding slots always track offset 0 (matching
+    // QueryVertexArrayStateGL() and StateManagerGL::setDefaultVAOState(), and ensuring the
+    // null-buffer early return marks the slot unbound so later buffer binds are not skipped).
+    ASSERT(arrayBuffer == nullptr || GetNativeBufferID(arrayBuffer) == bufferId);
+    ASSERT(bufferId != 0 || offset == 0);
+
+    // Update the tracked native binding state before releasing the previously bound gl::Buffer.
+    // Releasing the last reference to the old buffer synchronously re-enters
+    // StateManagerGL::deleteBuffer(), which resets buffer and offset to 0 on any binding in the
+    // current VAO whose tracked buffer ID still matches the deleted buffer.
+    VertexBindingGL &nativeBinding = mNativeState->bindings[bindingIndex];
+    nativeBinding.stride           = stride;
+    nativeBinding.offset           = offset;
+    nativeBinding.buffer           = bufferId;
+    mArrayBuffers[bindingIndex].set(context, arrayBuffer);
+    ASSERT(nativeBinding.buffer == bufferId);
+    ASSERT(nativeBinding.offset == offset);
+    ASSERT(nativeBinding.stride == stride);
 }
 
 angle::Result VertexArrayGL::syncDrawState(const gl::Context *context,
@@ -526,10 +559,9 @@ angle::Result VertexArrayGL::streamAttributes(
             mNativeState->attributes[idx].relativeOffset = 0;
             mNativeState->attributes[idx].bindingIndex   = static_cast<GLuint>(idx);
 
-            mNativeState->bindings[idx].stride = static_cast<GLsizei>(destStride);
-            mNativeState->bindings[idx].offset = static_cast<uintptr_t>(vertexStartOffset);
-            mArrayBuffers[idx].set(context, nullptr);
-            mNativeState->bindings[idx].buffer = mStreamingArrayBuffer;
+            setNativeBinding(context, idx, nullptr, mStreamingArrayBuffer,
+                             static_cast<GLuint>(destStride),
+                             static_cast<GLintptr>(vertexStartOffset));
 
             // There's maxAttributeDataSize * indexRange.start() of empty space allocated for each
             // streaming attributes
@@ -575,8 +607,8 @@ angle::Result VertexArrayGL::recoverForcedStreamingAttributesForDrawArraysInstan
         const auto &binding = bindings[attrib.bindingIndex];
         gl::Buffer *buffer       = getVertexArrayBuffer(attrib.bindingIndex);
         const BufferGL *bufferGL = GetImplAs<BufferGL>(buffer);
-        stateManager->bindBuffer(gl::BufferBinding::Array, bufferGL->getBufferID(),
-                                 context->isHardenedContext());
+        const GLuint bufferId    = bufferGL->getBufferID();
+        stateManager->bindBuffer(gl::BufferBinding::Array, bufferId, context->isHardenedContext());
 
         ANGLE_TRY(callVertexAttribPointer(context, static_cast<GLuint>(idx), attrib,
                                           static_cast<GLsizei>(binding.getStride()),
@@ -588,10 +620,8 @@ angle::Result VertexArrayGL::recoverForcedStreamingAttributesForDrawArraysInstan
         mNativeState->attributes[idx].relativeOffset = 0;
         mNativeState->attributes[idx].bindingIndex   = static_cast<GLuint>(attrib.bindingIndex);
 
-        mNativeState->bindings[idx].stride = binding.getStride();
-        mNativeState->bindings[idx].offset = binding.getOffset();
-        mArrayBuffers[idx].set(context, buffer);
-        mNativeState->bindings[idx].buffer = bufferGL->getBufferID();
+        setNativeBinding(context, idx, buffer, bufferId, binding.getStride(),
+                         GetNativeBindingOffset(bufferId, binding));
     }
 
     attributeMask->reset();
@@ -653,10 +683,8 @@ angle::Result VertexArrayGL::updateAttribPointer(const gl::Context *context, siz
     {
         // Mark the applied binding isn't using a buffer by setting its buffer to nullptr so that if
         // it starts to use a buffer later, there is no chance that the caching will skip it.
-
-        mArrayBuffers[attribIndex].set(context, nullptr);
-        mNativeState->bindings[attribIndex].offset = 0;
-        mNativeState->bindings[attribIndex].buffer = 0;
+        setNativeBinding(context, attribIndex, nullptr, 0,
+                         mNativeState->bindings[attribIndex].stride, 0);
         return angle::Result::Continue;
     }
 
@@ -715,10 +743,8 @@ angle::Result VertexArrayGL::updateAttribPointer(const gl::Context *context, siz
     mNativeState->attributes[attribIndex].relativeOffset = 0;
     mNativeState->attributes[attribIndex].bindingIndex   = static_cast<GLuint>(attribIndex);
 
-    mNativeState->bindings[attribIndex].stride = binding.getStride();
-    mNativeState->bindings[attribIndex].offset = binding.getOffset();
-    mArrayBuffers[attribIndex].set(context, arrayBuffer);
-    mNativeState->bindings[attribIndex].buffer = bufferId;
+    const GLintptr offset = GetNativeBindingOffset(bufferId, binding);
+    setNativeBinding(context, attribIndex, arrayBuffer, bufferId, binding.getStride(), offset);
 
     return angle::Result::Continue;
 }
@@ -821,16 +847,14 @@ angle::Result VertexArrayGL::updateBindingBuffer(const gl::Context *context, siz
         return angle::Result::Continue;
     }
 
-    GLuint bufferId         = GetNativeBufferID(arrayBuffer);
+    const GLuint bufferId = GetNativeBufferID(arrayBuffer);
+    const GLintptr offset = GetNativeBindingOffset(bufferId, binding);
 
     const FunctionsGL *functions = GetFunctionsGL(context);
     ANGLE_GL_TRY(context, functions->bindVertexBuffer(static_cast<GLuint>(bindingIndex), bufferId,
-                                                      binding.getOffset(), binding.getStride()));
+                                                      offset, binding.getStride()));
 
-    mNativeState->bindings[bindingIndex].stride = binding.getStride();
-    mNativeState->bindings[bindingIndex].offset = binding.getOffset();
-    mArrayBuffers[bindingIndex].set(context, arrayBuffer);
-    mNativeState->bindings[bindingIndex].buffer = bufferId;
+    setNativeBinding(context, bindingIndex, arrayBuffer, bufferId, binding.getStride(), offset);
 
     return angle::Result::Continue;
 }

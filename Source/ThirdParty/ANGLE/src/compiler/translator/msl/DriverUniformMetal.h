@@ -25,6 +25,7 @@ class DriverUniformMetal : public DriverUniformExtended
     ~DriverUniformMetal() override {}
 
     TIntermTyped *getCoverageMaskField() const;
+    TIntermTyped *getOpaqueZeroField() const;
 
   protected:
     TFieldList *createUniformFields(TSymbolTable *symbolTable) override;

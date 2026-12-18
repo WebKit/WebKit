@@ -12,6 +12,7 @@
 #include <TargetConditionals.h>
 
 #include <algorithm>
+#include <cstdint>
 
 #include "common/debug.h"
 #include "common/span.h"
@@ -1169,7 +1170,9 @@ angle::Result Buffer::reset(ContextMtl *context, MTLStorageMode storageMode, siz
     auto options = resourceOptionsForStorageMode(storageMode);
     set([&]() -> angle::ObjCPtr<id<MTLBuffer>> {
         const mtl::ContextDevice &metalDevice = context->getMetalDevice();
-        if (size > [metalDevice maxBufferLength])
+        const uint64_t maxBufferLength =
+            std::min<uint64_t>([metalDevice maxBufferLength], kMaxBufferLength);
+        if (size > maxBufferLength)
         {
             return nullptr;
         }

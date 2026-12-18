@@ -28,6 +28,7 @@
 
 #include <math.h>
 #include <float.h>
+#include <string.h>
 
 DE_BEGIN_EXTERN_C
 
@@ -65,21 +66,21 @@ void deMath_selfTest(void);
 static inline uint32_t deFloatBitsToUint32(float x)
 {
     uint32_t bits;
-    deMemcpy((void *)&bits, (void *)&x, 4);
+    memcpy(&bits, &x, 4);
     return bits;
 }
 
 static inline float deUint32BitsToFloat(uint32_t x)
 {
     float bits;
-    deMemcpy((void *)&bits, (void *)&x, 4);
+    memcpy(&bits, &x, 4);
     return bits;
 }
 
 static inline uint64_t deDoubleBitsToUint64(double x)
 {
     uint64_t bits;
-    deMemcpy((void *)&bits, (void *)&x, 8);
+    memcpy(&bits, &x, 8);
     return bits;
 }
 

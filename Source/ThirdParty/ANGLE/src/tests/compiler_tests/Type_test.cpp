@@ -8,7 +8,6 @@
 //
 
 #include "angle_gl.h"
-#include "common/unsafe_buffers.h"
 #include "compiler/translator/PoolAlloc.h"
 #include "compiler/translator/StaticType.h"
 #include "compiler/translator/Types.h"
@@ -49,14 +48,15 @@ TEST(Type, BaseTypeMangledNamesUnique)
             continue;
         }
         TBasicMangledName typeName(static_cast<TBasicType>(i));
-        char *mangledName = typeName.getName();
+        const std::array<char, TBasicMangledName::mangledNameSize> &mangledName =
+            typeName.getName();
         static_assert(TBasicMangledName::mangledNameSize == 2, "Mangled name size is not 2");
         if (mangledName[0] != '{')
         {
             if (mangledName[0] == '0')
-                ANGLE_UNSAFE_TODO(ASSERT_TRUE(uniqueNames0.insert(mangledName[1]).second));
+                ASSERT_TRUE(uniqueNames0.insert(mangledName[1]).second);
             if (mangledName[0] == '1')
-                ANGLE_UNSAFE_TODO(ASSERT_TRUE(uniqueNames1.insert(mangledName[1]).second));
+                ASSERT_TRUE(uniqueNames1.insert(mangledName[1]).second);
         }
     }
 }

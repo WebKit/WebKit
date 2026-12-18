@@ -97,6 +97,13 @@ const REFRACT_F32: &str = "fn ANGLE_refract_f32(i : f32, n : f32, eta : f32) -> 
 
 ";
 
+const BITS_TO_FLOAT: &str = "fn ANGLE_bitsToFloat(bits : u32) -> f32
+{
+  return bitcast<f32>(bits);
+}
+
+";
+
 #[derive(Default)]
 struct Emitted {
     inverse_mat2: bool,
@@ -105,6 +112,7 @@ struct Emitted {
     reflect_f32: bool,
     faceforward_f32: bool,
     refract_f32: bool,
+    bits_to_float: bool,
 }
 
 /// Declares the helper `name` with the WGSL text `body` unless already declared, and returns a
@@ -195,6 +203,21 @@ impl Prelude {
             "ANGLE_refract_f32",
             REFRACT_F32,
             &[i, n, eta],
+        )
+    }
+
+    /// Returns a call to the `ANGLE_bitsToFloat` helper that evaluates to the non-finite `value`.
+    /// WGSL const-expressions cannot evaluate to infinity or NaN (not even
+    /// `bitcast<f32>(0x7f800000u)`), but a call to a user-defined function is never a
+    /// const-expression.
+    pub fn non_finite_float_call(&mut self, value: f32) -> String {
+        debug_assert!(!value.is_finite());
+        call(
+            &mut self.text,
+            &mut self.emitted.bits_to_float,
+            "ANGLE_bitsToFloat",
+            BITS_TO_FLOAT,
+            &[&format!("{:#x}u", value.to_bits())],
         )
     }
 

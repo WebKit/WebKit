@@ -98,11 +98,6 @@ const Config &ConfigSet::get(EGLint id) const
     return mConfigs.find(id)->second;
 }
 
-void ConfigSet::clear()
-{
-    mConfigs.clear();
-}
-
 size_t ConfigSet::size() const
 {
     return mConfigs.size();

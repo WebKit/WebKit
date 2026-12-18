@@ -25,7 +25,7 @@ ClearMultiviewGL::~ClearMultiviewGL()
 {
     if (mFramebuffer != 0u)
     {
-        mFunctions->deleteFramebuffers(1, &mFramebuffer);
+        mStateManager->deleteFramebuffer(mFramebuffer);
     }
 }
 
@@ -59,7 +59,13 @@ void ClearMultiviewGL::clearLayeredFBO(const gl::FramebufferState &state,
 {
     initializeResources();
 
+    const bool wasDrawFboBound =
+        (mStateManager->getFramebufferID(angle::FramebufferBindingDraw) == mFramebuffer);
     mStateManager->bindFramebuffer(GL_DRAW_FRAMEBUFFER, mFramebuffer);
+    if (wasDrawFboBound)
+    {
+        mStateManager->flushQueriesIfNecessary();
+    }
 
     const gl::FramebufferAttachment *firstAttachment = state.getFirstNonNullAttachment();
     ASSERT(firstAttachment->isMultiview() && !firstAttachment->isRenderToTexture());
@@ -72,10 +78,15 @@ void ClearMultiviewGL::clearLayeredFBO(const gl::FramebufferState &state,
     int baseViewIndex = firstAttachment->getBaseViewIndex();
     for (int i = 0; i < numViews; ++i)
     {
+        if (i > 0)
+        {
+            mStateManager->flushQueriesIfNecessary();
+        }
         attachTextures(state, baseViewIndex + i);
         genericClear(clearCommandType, mask, buffer, drawbuffer, values, depth, stencil);
     }
 
+    mStateManager->flushQueriesIfNecessary();
     detachTextures(state);
 }
 

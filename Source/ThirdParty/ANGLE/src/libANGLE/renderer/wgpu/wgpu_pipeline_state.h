@@ -166,10 +166,12 @@ class RenderPipelineDesc final
                            WGPUStencilOperation depthFailOp,
                            WGPUStencilOperation passOp);
 
-    bool setDepthBias(int32_t depthBias, float depthBiasSlopeScale, float depthBiasClamp);
-
     bool setStencilReadMask(uint8_t readeMask);
     bool setStencilWriteMask(uint8_t writeMask);
+
+    // Sets the depth bias (polygon offset). Only applied to triangle topologies when the pipeline
+    // is created, pass zeros to disable.
+    bool setDepthBias(int32_t depthBias, float slopeScale, float clamp);
 
     // The sample count of the attachments, 1 or 4.
     bool setSampleCount(uint32_t sampleCount);

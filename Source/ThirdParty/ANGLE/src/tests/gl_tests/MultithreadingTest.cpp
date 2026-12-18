@@ -4329,6 +4329,132 @@ void main()
     ASSERT_NE(currentStep, Step::Abort);
 }
 
+// Test that multiple contexts of the same share group could call glFinish() concurrently on
+// different threads. glFinish() in each thread should block until all the previous commands have
+// finished execution on GPU.
+TEST_P(MultithreadingTestES3, ConcurrentGLFinishAmongSharedContexts)
+{
+    ANGLE_SKIP_TEST_IF(!platformSupportsMultithreading());
+
+    EGLWindow *window             = getEGLWindow();
+    EGLDisplay dpy                = window->getDisplay();
+    EGLConfig config              = window->getConfig();
+    constexpr size_t kThreadCount = 4;
+    constexpr size_t kIterations  = 4;
+    constexpr EGLint kSurfaceSize = 64;
+    constexpr GLint kTexSize      = 64;
+    constexpr GLint kLoopCount    = 500;
+
+    EGLint pbufferAttributes[] = {
+        EGL_WIDTH, kSurfaceSize, EGL_HEIGHT, kSurfaceSize, EGL_NONE,
+    };
+    std::vector<EGLSurface> surfaces(kThreadCount, EGL_NO_SURFACE);
+    std::vector<EGLContext> contexts(kThreadCount, EGL_NO_CONTEXT);
+    for (size_t i = 0; i < kThreadCount; ++i)
+    {
+        surfaces[i] = eglCreatePbufferSurface(dpy, config, pbufferAttributes);
+        ASSERT_NE(EGL_NO_SURFACE, surfaces[i]);
+        EXPECT_EGL_SUCCESS();
+        // Share with the main context so all worker contexts belong to the same share group.
+        contexts[i] = createMultithreadedContext(window, window->getContext());
+        ASSERT_NE(EGL_NO_CONTEXT, contexts[i]);
+        EXPECT_EGL_SUCCESS();
+    }
+    const GLColor kColors[kThreadCount] = {
+        GLColor::red,
+        GLColor::green,
+        GLColor::blue,
+        GLColor::yellow,
+    };
+    constexpr std::array<GLfloat, 12> kQuadVertices = {
+        -1.0f, -1.0f, 0.0f, 1.0f, -1.0f, 0.0f, -1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f,
+    };
+    std::vector<std::thread> threads;
+    threads.reserve(kThreadCount);
+    for (size_t threadIdx = 0; threadIdx < kThreadCount; ++threadIdx)
+    {
+        threads.emplace_back([&, threadIdx]() {
+            EXPECT_EGL_TRUE(
+                eglMakeCurrent(dpy, surfaces[threadIdx], surfaces[threadIdx], contexts[threadIdx]));
+            EXPECT_EGL_SUCCESS();
+            // Use a heavy fragment shader so each draw takes long enough on the GPU that multiple
+            // threads are likely to overlap inside glFinish() waiting on GPU completion.
+            constexpr char kHeavyFS[] = R"(#version 300 es
+precision highp float;
+uniform vec4 u_color;
+uniform int u_loopCount;
+out vec4 my_FragColor;
+void main()
+{
+    vec4 acc = u_color;
+    for (int i = 0; i < u_loopCount; ++i)
+    {
+        acc = sin(acc + float(i) * 0.001);
+    }
+    my_FragColor = u_color + acc * 1e-6;
+})";
+            ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kHeavyFS);
+            glUseProgram(program);
+            GLint colorLocation     = glGetUniformLocation(program, "u_color");
+            GLint loopCountLocation = glGetUniformLocation(program, "u_loopCount");
+            GLint positionLocation  = glGetAttribLocation(program, essl3_shaders::PositionAttrib());
+            ASSERT_NE(-1, colorLocation);
+            ASSERT_NE(-1, loopCountLocation);
+            ASSERT_NE(-1, positionLocation);
+            const GLColor expectedColor = kColors[threadIdx % kThreadCount];
+            const Vector4 colorVec      = expectedColor.toNormalizedVector();
+            glUniform4fv(colorLocation, 1, colorVec.data());
+            glUniform1i(loopCountLocation, kLoopCount);
+            for (size_t iter = 0; iter < kIterations; ++iter)
+            {
+                GLTexture tex;
+                glBindTexture(GL_TEXTURE_2D, tex);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kTexSize, kTexSize, 0, GL_RGBA,
+                             GL_UNSIGNED_BYTE, nullptr);
+                GLFramebuffer fbo;
+                glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+                ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+                GLBuffer vbo;
+                glBindBuffer(GL_ARRAY_BUFFER, vbo);
+                glBufferData(GL_ARRAY_BUFFER, sizeof(kQuadVertices), kQuadVertices.data(),
+                             GL_STATIC_DRAW);
+                glEnableVertexAttribArray(positionLocation);
+                glVertexAttribPointer(positionLocation, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+                glViewport(0, 0, kTexSize, kTexSize);
+                glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+                // Place a fence before glFinish(), so we can verify all commands submitted to GPU
+                // prior to glFinish() indeed completes execution on GPU when glFinish() returns.
+                GLsync sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+                ASSERT_NE(nullptr, sync);
+                glFinish();
+                // Verify all commands have indeed finished.
+                GLint syncStatus = GL_UNSIGNALED;
+                glGetSynciv(sync, GL_SYNC_STATUS, 1, nullptr, &syncStatus);
+                EXPECT_EQ(GL_SIGNALED, syncStatus);
+                glDeleteSync(sync);
+                // Verify the draw result
+                EXPECT_PIXEL_COLOR_EQ(0, 0, expectedColor);
+                EXPECT_PIXEL_COLOR_EQ(kTexSize - 1, kTexSize - 1, expectedColor);
+                EXPECT_GL_NO_ERROR();
+            }
+            EXPECT_EGL_TRUE(eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+            EXPECT_EGL_SUCCESS();
+        });
+    }
+    for (std::thread &thread : threads)
+    {
+        thread.join();
+    }
+
+    for (size_t i = 0; i < kThreadCount; ++i)
+    {
+        eglDestroyContext(dpy, contexts[i]);
+        eglDestroySurface(dpy, surfaces[i]);
+    }
+    EXPECT_EGL_SUCCESS();
+}
+
 // Ensure vulkan backend is handling EGLImage multiple sibling properly and no UAF on
 // when sibling ImageHelper gets deleted.
 TEST_P(MultithreadingTest, EGLImageSiblingDeleteShouldNotUAF)

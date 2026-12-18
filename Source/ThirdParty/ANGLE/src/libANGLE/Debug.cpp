@@ -460,6 +460,7 @@ Debug::Debug() : mCallback(nullptr), mEnabledMessageTypes(GetDefaultMessageTypeB
 
 void Debug::setCallback(EGLDEBUGPROCKHR callback, const AttributeMap &attribs)
 {
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
     mCallback = callback;
 
     const angle::PackedEnumBitSet<MessageType> defaultMessageTypes = GetDefaultMessageTypeBits();
@@ -476,11 +477,13 @@ void Debug::setCallback(EGLDEBUGPROCKHR callback, const AttributeMap &attribs)
 
 EGLDEBUGPROCKHR Debug::getCallback() const
 {
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
     return mCallback;
 }
 
 bool Debug::isMessageTypeEnabled(MessageType type) const
 {
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
     return mEnabledMessageTypes[type];
 }
 
@@ -499,11 +502,19 @@ void Debug::insertMessage(EGLenum error,
         INFO() << messageStream.str();
     }
 
-    // TODO(geofflang): Lock before checking the callback. http://anglebug.com/40096492
-    if (mCallback && isMessageTypeEnabled(messageType))
+    EGLDEBUGPROCKHR callback = nullptr;
     {
-        mCallback(error, command, egl::ToEGLenum(messageType), threadLabel, objectLabel,
-                  message.c_str());
+        std::lock_guard<angle::SimpleMutex> lock(mMutex);
+        if (mCallback && mEnabledMessageTypes[messageType])
+        {
+            callback = mCallback;
+        }
+    }
+
+    if (callback)
+    {
+        callback(error, command, egl::ToEGLenum(messageType), threadLabel, objectLabel,
+                 message.c_str());
     }
 }
 

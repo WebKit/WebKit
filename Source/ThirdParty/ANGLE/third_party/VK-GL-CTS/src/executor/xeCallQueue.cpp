@@ -23,7 +23,7 @@
 
 #include "xeCallQueue.hpp"
 #include "deInt32.h"
-#include "deMemory.h"
+#include <cstring>
 
 using std::vector;
 
@@ -172,7 +172,7 @@ CallReader::CallReader(Call *call) : m_call(call), m_curPos(0)
 void CallReader::read(uint8_t *bytes, size_t numBytes)
 {
     DE_ASSERT(m_curPos + numBytes <= m_call->getDataSize());
-    deMemcpy(bytes, m_call->getData() + m_curPos, numBytes);
+    std::memcpy(bytes, m_call->getData() + m_curPos, numBytes);
     m_curPos += numBytes;
 }
 
@@ -228,7 +228,7 @@ void CallWriter::write(const uint8_t *bytes, size_t numBytes)
     DE_ASSERT(!m_enqueued);
     size_t curPos = m_call->getDataSize();
     m_call->setDataSize(curPos + numBytes);
-    deMemcpy(m_call->getData() + curPos, bytes, numBytes);
+    std::memcpy(m_call->getData() + curPos, bytes, numBytes);
 }
 
 void CallWriter::enqueue(void)

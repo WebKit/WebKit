@@ -299,6 +299,48 @@ TEST(PipelineBinariesCacheTest, BlobKeyDependsOnPipelineAndGlobalKeys)
     cache.setGlobalKeyForTesting(MakeTestGlobalKey(100));
     EXPECT_EQ(cache.getBlobKey(MakeTestPipelineKey(1)), key1);
 }
+
+// SynthesizeGlobalKey produces a deterministic key that changes with any driver/device identity
+// field, so driver or hardware updates invalidate stored binaries.
+TEST(PipelineBinariesCacheTest, SynthesizedGlobalKeyDependsOnDeviceProperties)
+{
+    VkPhysicalDeviceProperties props = {};
+    props.vendorID                   = 0x10DE;
+    props.deviceID                   = 0x2184;
+    props.driverVersion              = (595u << 22) | (104u << 14) | (2u << 6);
+    uint8_t value                    = 1;
+    for (uint8_t &byte : angle::Span(props.pipelineCacheUUID))
+    {
+        byte = value++;
+    }
+
+    const VkPipelineBinaryKeyKHR baseKey = PipelineBinariesCache::SynthesizeGlobalKey(props);
+    EXPECT_EQ(baseKey.sType, VK_STRUCTURE_TYPE_PIPELINE_BINARY_KEY_KHR);
+    EXPECT_GT(baseKey.keySize, 0u);
+    EXPECT_LE(baseKey.keySize, VK_MAX_PIPELINE_BINARY_KEY_SIZE_KHR);
+    EXPECT_TRUE(
+        PipelineBinaryKeysEqual(baseKey, PipelineBinariesCache::SynthesizeGlobalKey(props)));
+
+    VkPhysicalDeviceProperties otherVendor = props;
+    otherVendor.vendorID                   = 0x1002;
+    EXPECT_FALSE(
+        PipelineBinaryKeysEqual(baseKey, PipelineBinariesCache::SynthesizeGlobalKey(otherVendor)));
+
+    VkPhysicalDeviceProperties otherDevice = props;
+    otherDevice.deviceID                   = 0x2206;
+    EXPECT_FALSE(
+        PipelineBinaryKeysEqual(baseKey, PipelineBinariesCache::SynthesizeGlobalKey(otherDevice)));
+
+    VkPhysicalDeviceProperties otherDriver = props;
+    otherDriver.driverVersion              = (620u << 22) | (70u << 14) | (6u << 6);
+    EXPECT_FALSE(
+        PipelineBinaryKeysEqual(baseKey, PipelineBinariesCache::SynthesizeGlobalKey(otherDriver)));
+
+    VkPhysicalDeviceProperties otherUUID = props;
+    angle::Span(otherUUID.pipelineCacheUUID)[0] ^= 0xFF;
+    EXPECT_FALSE(
+        PipelineBinaryKeysEqual(baseKey, PipelineBinariesCache::SynthesizeGlobalKey(otherUUID)));
+}
 }  // anonymous namespace
 }  // namespace vk
 }  // namespace rx

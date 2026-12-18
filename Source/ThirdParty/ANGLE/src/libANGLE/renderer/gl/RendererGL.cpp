@@ -249,6 +249,13 @@ angle::Result RendererGL::finish()
     return angle::Result::Continue;
 }
 
+void RendererGL::forcefullyFlush()
+{
+    mStateManager->forcefullyFlush();
+    mNeedsFlushBeforeDeleteTextures = false;
+    mWorkDoneSinceLastFlush         = false;
+}
+
 gl::GraphicsResetStatus RendererGL::getResetStatus()
 {
     return gl::FromGLenum<gl::GraphicsResetStatus>(mFunctions->getGraphicsResetStatus());

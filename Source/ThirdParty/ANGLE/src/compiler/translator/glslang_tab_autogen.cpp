@@ -873,12 +873,12 @@ static const yytype_int16 yyrline[] = {
     1159, 1167, 1177, 1180, 1183, 1186, 1189, 1192, 1195, 1203, 1211, 1221, 1224, 1227, 1230, 1233,
     1236, 1239, 1247, 1255, 1265, 1268, 1271, 1274, 1282, 1290, 1300, 1307, 1314, 1317, 1320, 1323,
     1326, 1329, 1332, 1335, 1338, 1341, 1344, 1347, 1350, 1358, 1366, 1374, 1382, 1390, 1398, 1408,
-    1418, 1428, 1431, 1438, 1445, 1452, 1455, 1466, 1466, 1469, 1469, 1475, 1478, 1484, 1487, 1494,
-    1498, 1504, 1507, 1513, 1517, 1521, 1522, 1528, 1529, 1530, 1531, 1532, 1533, 1534, 1538, 1542,
-    1542, 1542, 1549, 1550, 1557, 1557, 1558, 1558, 1567, 1571, 1578, 1582, 1589, 1590, 1597, 1597,
-    1605, 1605, 1613, 1623, 1623, 1629, 1632, 1638, 1642, 1648, 1651, 1648, 1657, 1660, 1657, 1665,
-    1665, 1665, 1674, 1678, 1684, 1687, 1693, 1699, 1699, 1709, 1712, 1715, 1718, 1721, 1729, 1735,
-    1741, 1744, 1750, 1750};
+    1418, 1428, 1431, 1438, 1445, 1452, 1455, 1476, 1476, 1479, 1479, 1485, 1488, 1494, 1497, 1504,
+    1508, 1514, 1517, 1523, 1527, 1531, 1532, 1538, 1539, 1540, 1541, 1542, 1543, 1544, 1548, 1552,
+    1552, 1552, 1559, 1560, 1567, 1567, 1568, 1568, 1577, 1581, 1588, 1592, 1599, 1600, 1607, 1607,
+    1615, 1615, 1623, 1633, 1633, 1639, 1642, 1648, 1652, 1658, 1661, 1658, 1667, 1670, 1667, 1675,
+    1675, 1675, 1684, 1688, 1694, 1697, 1703, 1709, 1709, 1719, 1722, 1725, 1728, 1731, 1739, 1745,
+    1751, 1754, 1760, 1760};
 #endif
 
 /** Accessing symbol of state STATE.  */
@@ -4315,15 +4315,27 @@ yyreduce:
 
         case 262: /* type_specifier_nonarray: TYPE_NAME  */
         {
-            // This is for user defined type names. The lexical phase made sure it's a struct name.
+            // This is for user defined type names. The lexical phase considers it
+            // a struct name, but it may not always be correct (see comment in
+            // glslang.l, check_type()).
             const TSymbol *symbol = context->symbolTable.find(
                 ImmutableString((yyvsp[0].lex).string), context->getShaderVersion());
-            const TStructure *structure = static_cast<const TStructure *>(symbol);
-            // Temporary check until VK and Metal backends support type name like
-            // gl_DepthRangeParameters.
-            context->checkIsNotReserved((yylsp[0]), ImmutableString((yyvsp[0].lex).string));
-            (yyval.interm.typeSpecifierNonArray)
-                .initializeStruct(structure, false, false, (yylsp[0]));
+            if (symbol != nullptr && symbol->isStruct())
+            {
+                const TStructure *structure = static_cast<const TStructure *>(symbol);
+                // Temporary check until VK and Metal backends support type name like
+                // gl_DepthRangeParameters.
+                context->checkIsNotReserved((yylsp[0]), ImmutableString((yyvsp[0].lex).string));
+                (yyval.interm.typeSpecifierNonArray)
+                    .initializeStruct(structure, false, false, (yylsp[0]));
+            }
+            else
+            {
+                context->error((yylsp[0]),
+                               "parser limitation: token was lexed as struct name but it is not",
+                               ImmutableString((yyvsp[0].lex).string));
+                YYABORT;
+            }
         }
         break;
 

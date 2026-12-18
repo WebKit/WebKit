@@ -63,6 +63,7 @@ Several command-line arguments control how the tests run:
 * `--fixed-test-time-with-warmup x`: Start with a warmup, then run the tests until this much time has elapsed.
 * `--trials`: Number of times to repeat testing. Defaults to 3.
 * `--captured-framecount-only`: Run each trial for exactly the number of frames that were captured, trace gets fully restarted between trials.
+* `--frame-times-file <path>`: Trace tests only. Writes per-frame timing to a CSV with columns `trial,frame,begin_ms,replay_ms,frame_ms,interval_ms`. `replay_ms` covers `replayFrame()`, `frame_ms` adds the swap (or offscreen blit), and `interval_ms` is the time from the end of the previous frame. The first row, with trial `setup` and frame 0, holds the duration of the trace's setup (`SetupReplay()` and a `glFinish()`), which runs once before the first trial. Combined with `--trials 2 --captured-framecount-only` and an empty blob cache, trial 0 is a cold pass and trial 1 a warm pass over the same frames (see `restricted_trace_perf.py --cold-run --compare-frame-times`).
 * `--sleep-between-trials`: Number of milliseconds to sleep between trials. May be useful to see trials boundaries in Perfetto `"gpu.renderstages"` traces.
 * `--no-finish`: Don't call glFinish after each test trial.
 * `--validation`: Enable serialization validation in the trace tests. Normally used with SwiftShader and retracing.
@@ -93,6 +94,7 @@ The command line arguments implementations are located in [`ANGLEPerfTestArgs.cp
 * [`TextureSamplingBenchmark`](TextureSampling.cpp): Tests Texture sampling performance.
 * [`TextureBenchmark`](TexturesPerf.cpp): Tests Texture state change performance.
 * [`LinkProgramBenchmark`](LinkProgramPerfTest.cpp): Tests performance of `glLinkProgram`.
+* [`VulkanPipelineBinaryBenchmark`](VulkanPipelineBinaryPerf.cpp): Tests how quickly Vulkan pipelines come back from the blob cache on a later run, with the pipeline cache or pipeline binaries. See [`VulkanPipelineBinaryPerf.md`](VulkanPipelineBinaryPerf.md).
 
 Many other tests can be found that have documentation in their classes.
 

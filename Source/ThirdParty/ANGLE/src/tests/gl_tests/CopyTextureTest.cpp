@@ -318,7 +318,7 @@ class CopyTextureTest : public ANGLETest<>
             },
         };
 
-        for (const auto &test : kTestCases)
+        for (const TestCase &test : kTestCases)
         {
             // Create image as sRGB.
             GLTexture sourceTexture;
@@ -2056,7 +2056,7 @@ TEST_P(CopyTextureTest, CubeMapTargetRGB)
         for (GLenum face = GL_TEXTURE_CUBE_MAP_POSITIVE_X; face <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z;
              face++)
         {
-            auto faceData =
+            const Span<const uint8_t> faceData =
                 angle::Span(pixels).subspan((face - GL_TEXTURE_CUBE_MAP_POSITIVE_X + i) * 16, 16);
             glBindTexture(GL_TEXTURE_2D, textures[0]);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 2, 2, 0, GL_RGB, GL_UNSIGNED_BYTE,
@@ -2079,7 +2079,7 @@ TEST_P(CopyTextureTest, CubeMapTargetRGB)
             // Check that FB is complete.
             EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
 
-            auto faceData =
+            const Span<const uint8_t> faceData =
                 angle::Span(pixels).subspan((face - GL_TEXTURE_CUBE_MAP_POSITIVE_X + i) * 16, 16);
             EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor(faceData[0], faceData[1], faceData[2], 255));
             EXPECT_PIXEL_COLOR_EQ(1, 0, GLColor(faceData[3], faceData[4], faceData[5], 255));
@@ -3387,7 +3387,7 @@ TEST_P(CopyTextureTestES3, PBOSynchronization)
     // Read pixels again, should still go to the PBO
     glReadPixels(0, 0, 16, 16, GL_RGBA, GL_UNSIGNED_BYTE, reinterpret_cast<GLvoid *>(1024));
 
-    auto mappedColors =
+    const Span<const GLColor> mappedColors =
         MapBufferRangeEXT<const GLColor>(GL_PIXEL_PACK_BUFFER, 0, 4096, GL_MAP_READ_BIT);
     EXPECT_GL_NO_ERROR();
 
@@ -4548,6 +4548,98 @@ TEST_P(CopyTextureTestES3, Float16ToRGBA4)
     drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
     ASSERT_GL_NO_ERROR();
     EXPECT_PIXEL_COLOR_NEAR(0, 0, GLColor(64, 128, 191, 255), 17.0);
+}
+
+// Verify that glCopySubTextureCHROMIUM CPU readback from a non-FBO-complete external texture
+// ignores a natively bound small PIXEL_UNPACK_BUFFER and preserves client PBO/unpack state.
+TEST_P(CopyTextureTestES3, CopySubTextureExternalToSRGBWithBoundPbo)
+{
+    ANGLE_SKIP_TEST_IF(!checkExtensions());
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_OES_EGL_image_external"));
+
+    EGLWindow *window = getEGLWindow();
+    EGLDisplay dpy    = window->getDisplay();
+    ANGLE_SKIP_TEST_IF(!IsEGLDisplayExtensionEnabled(dpy, "EGL_KHR_image_base"));
+    ANGLE_SKIP_TEST_IF(!IsEGLDisplayExtensionEnabled(dpy, "EGL_KHR_gl_texture_2D_image"));
+
+    constexpr GLsizei kSize = 8;
+    const std::vector<GLColor> kSrcPixels(kSize * kSize, GLColor::green);
+    GLTexture srcTex;
+    glBindTexture(GL_TEXTURE_2D, srcTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kSrcPixels.data());
+    ASSERT_GL_NO_ERROR();
+
+    constexpr EGLint kAttribs[] = {
+        EGL_IMAGE_PRESERVED,
+        EGL_TRUE,
+        EGL_NONE,
+    };
+    EGLImageKHR image = eglCreateImageKHR(
+        dpy, window->getContext(), EGL_GL_TEXTURE_2D_KHR,
+        reinterpret_cast<EGLClientBuffer>(static_cast<uintptr_t>(srcTex)), kAttribs);
+    ASSERT_EGL_SUCCESS();
+    ASSERT_NE(image, EGL_NO_IMAGE_KHR);
+
+    GLTexture extTex;
+    glBindTexture(GL_TEXTURE_EXTERNAL_OES, extTex);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_EXTERNAL_OES, image);
+    ASSERT_GL_NO_ERROR();
+
+    const std::vector<GLColor> kBlackPixels(kSize * kSize, GLColor::black);
+    GLTexture dstTex;
+    glBindTexture(GL_TEXTURE_2D, dstTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                 kBlackPixels.data());
+    ASSERT_GL_NO_ERROR();
+
+    // Sync a 16-byte PBO (smaller than the 8x8 scratch texture) and custom unpack state natively.
+    const std::array<GLColor, 4> kPboPixels = {
+        GLColor::blue,
+        GLColor::red,
+        GLColor::yellow,
+        GLColor::cyan,
+    };
+    GLBuffer pbo;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, sizeof(kPboPixels), kPboPixels.data(), GL_STATIC_DRAW);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 2);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 1);
+
+    GLTexture syncTex;
+    glBindTexture(GL_TEXTURE_2D, syncTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    ASSERT_GL_NO_ERROR();
+
+    // Copy into SRGB8_ALPHA8 forces the CPU readback path in BlitGL::copySubTextureCPUReadback.
+    glCopySubTextureCHROMIUM(extTex, 0, GL_TEXTURE_2D, dstTex, 0, 0, 0, 0, 0, kSize, kSize,
+                             GL_FALSE, GL_FALSE, GL_FALSE);
+    ASSERT_GL_NO_ERROR();
+
+    // Without rebinding PBO or resetting unpack state, verify both remain intact for uploads.
+    GLTexture postCopyPboTex;
+    glBindTexture(GL_TEXTURE_2D, postCopyPboTex);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 1, 2);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 2, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    ASSERT_GL_NO_ERROR();
+
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+
+    GLFramebuffer checkFbo;
+    glBindFramebuffer(GL_FRAMEBUFFER, checkFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dstTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::green);
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, postCopyPboTex, 0);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    EXPECT_PIXEL_COLOR_EQ(0, 1, GLColor::cyan);
+
+    eglDestroyImageKHR(dpy, image);
+    ASSERT_EGL_SUCCESS();
 }
 
 // Tests copying from NV12 IOSurface pbuffers created with EGL_IOSURFACE_ORIENTATION_ANGLE.  The

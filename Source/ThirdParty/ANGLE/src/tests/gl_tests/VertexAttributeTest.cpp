@@ -1195,6 +1195,26 @@ class VertexAttributeTestES3 : public VertexAttributeTest
   protected:
     VertexAttributeTestES3() {}
 
+    enum class VertexBufferBindAPI
+    {
+        VertexAttribPointer,
+        BindVertexBuffer,
+    };
+
+    enum class VertexArrayObjectMode
+    {
+        DefaultVAO,
+        NonDefaultVAO,
+    };
+
+    struct ColorQuadSetup
+    {
+        GLProgram program;
+        GLVertexArray vao;
+        GLBuffer indexBuffer;
+        GLBuffer posBuffer;
+    };
+
     void initLargeGridData(std::vector<int32_t> &initData,
                            size_t bufferSize,
                            uint32_t gridSize,
@@ -1204,6 +1224,12 @@ class VertexAttributeTestES3 : public VertexAttributeTest
                              uint32_t stride,
                              GLColor expectedDrawColor,
                              GLColor expectedBackgroundColor);
+    void initColorQuadSetup(VertexBufferBindAPI bindAPI,
+                            VertexArrayObjectMode vaoMode,
+                            ColorQuadSetup *setupOut);
+    void bindColorBuffer(VertexBufferBindAPI bindAPI, GLuint buffer, GLintptr offset);
+    void testRebindBufferAfterDeletingOldBuffer(VertexBufferBindAPI bindAPI);
+    void testDeleteNonZeroOffsetBufferWithoutRebind(VertexBufferBindAPI bindAPI);
 };
 
 void VertexAttributeTestES3::initLargeGridData(std::vector<int32_t> &initData,
@@ -9600,6 +9626,213 @@ TEST_P(VertexAttributeTestES3, MaxVaryings)
     EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
 }
 
+void VertexAttributeTestES3::initColorQuadSetup(VertexBufferBindAPI bindAPI,
+                                                VertexArrayObjectMode vaoMode,
+                                                ColorQuadSetup *setupOut)
+{
+    constexpr char kVS[] = R"(#version 300 es
+layout(location = 0) in vec4 a_position;
+layout(location = 1) in vec4 a_color;
+out vec4 v_color;
+void main()
+{
+    gl_Position = a_position;
+    v_color = a_color;
+})";
+
+    constexpr char kFS[] = R"(#version 300 es
+precision mediump float;
+in vec4 v_color;
+out vec4 fragColor;
+void main()
+{
+    fragColor = v_color;
+})";
+
+    setupOut->program.makeRaster(kVS, kFS);
+    ASSERT_TRUE(setupOut->program.valid());
+    glUseProgram(setupOut->program);
+
+    if (vaoMode == VertexArrayObjectMode::NonDefaultVAO)
+    {
+        glBindVertexArray(setupOut->vao);
+    }
+    else
+    {
+        glBindVertexArray(0);
+    }
+
+    constexpr size_t kQuadVertices                     = 6;
+    const std::array<Vector3, kQuadVertices> &quadVert = GetQuadVertices();
+
+    constexpr std::array<GLushort, kQuadVertices> kIndices = {0, 1, 2, 3, 4, 5};
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, setupOut->indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, kIndices.size() * sizeof(GLushort), kIndices.data(),
+                 GL_STATIC_DRAW);
+
+    glBindBuffer(GL_ARRAY_BUFFER, setupOut->posBuffer);
+    glBufferData(GL_ARRAY_BUFFER, quadVert.size() * sizeof(Vector3), quadVert.data(),
+                 GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+
+    switch (bindAPI)
+    {
+        case VertexBufferBindAPI::VertexAttribPointer:
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+            break;
+        case VertexBufferBindAPI::BindVertexBuffer:
+            glVertexAttribFormat(0, 3, GL_FLOAT, GL_FALSE, 0);
+            glVertexAttribBinding(0, 0);
+            glBindVertexBuffer(0, setupOut->posBuffer, 0, sizeof(Vector3));
+            glVertexAttribFormat(1, 4, GL_FLOAT, GL_FALSE, 0);
+            glVertexAttribBinding(1, 1);
+            break;
+    }
+}
+
+void VertexAttributeTestES3::bindColorBuffer(VertexBufferBindAPI bindAPI,
+                                             GLuint buffer,
+                                             GLintptr offset)
+{
+    switch (bindAPI)
+    {
+        case VertexBufferBindAPI::VertexAttribPointer:
+            glBindBuffer(GL_ARRAY_BUFFER, buffer);
+            glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(GLColor32F),
+                                  reinterpret_cast<const void *>(offset));
+            break;
+        case VertexBufferBindAPI::BindVertexBuffer:
+            glBindVertexBuffer(1, buffer, offset, sizeof(GLColor32F));
+            break;
+    }
+}
+
+void VertexAttributeTestES3::testRebindBufferAfterDeletingOldBuffer(VertexBufferBindAPI bindAPI)
+{
+    ColorQuadSetup setup;
+    ASSERT_NO_FATAL_FAILURE(
+        initColorQuadSetup(bindAPI, VertexArrayObjectMode::NonDefaultVAO, &setup));
+
+    constexpr size_t kQuadVertices = 6;
+    const std::vector<GLColor32F> redColors(kQuadVertices, kFloatRed);
+    GLBuffer oldColorBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, oldColorBuffer);
+    glBufferData(GL_ARRAY_BUFFER, redColors.size() * sizeof(GLColor32F), redColors.data(),
+                 GL_STATIC_DRAW);
+    glEnableVertexAttribArray(1);
+    bindColorBuffer(bindAPI, oldColorBuffer, 0);
+
+    // Initial draw establishes oldColorBuffer in the backend VAO state.
+    glDrawElements(GL_TRIANGLES, kQuadVertices, GL_UNSIGNED_SHORT, nullptr);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    // Populate newColorBuffer with green in the first half (offset 0) and blue in the second half.
+    std::vector<GLColor32F> greenAndBlueColors(kQuadVertices * 2, kFloatGreen);
+    std::fill_n(greenAndBlueColors.begin() + kQuadVertices, kQuadVertices, kFloatBlue);
+
+    constexpr GLintptr kSecondHalfOffset =
+        static_cast<GLintptr>(kQuadVertices * sizeof(GLColor32F));
+
+    GLBuffer newColorBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, newColorBuffer);
+    glBufferData(GL_ARRAY_BUFFER, greenAndBlueColors.size() * sizeof(GLColor32F),
+                 greenAndBlueColors.data(), GL_STATIC_DRAW);
+
+    // Bind attribute 1 to the second half (blue) of newColorBuffer and delete oldColorBuffer so the
+    // backend VAO holds the last reference to oldColorBuffer until the next draw syncs state.
+    bindColorBuffer(bindAPI, newColorBuffer, kSecondHalfOffset);
+    oldColorBuffer.reset();
+
+    glDrawElements(GL_TRIANGLES, kQuadVertices, GL_UNSIGNED_SHORT, nullptr);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
+
+    // Rebind attribute 1 to offset 0 (green) of newColorBuffer and verify the offset update is
+    // applied rather than deduplicated against a clobbered shadow offset.
+    bindColorBuffer(bindAPI, newColorBuffer, 0);
+    glDrawElements(GL_TRIANGLES, kQuadVertices, GL_UNSIGNED_SHORT, nullptr);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+}
+
+void VertexAttributeTestES3::testDeleteNonZeroOffsetBufferWithoutRebind(VertexBufferBindAPI bindAPI)
+{
+    // Use the default VAO for glVertexAttribPointer so client-side array paths are also exercised
+    // on GLES and compatibility GL contexts; glBindVertexBuffer requires a non-zero VAO.
+    const VertexArrayObjectMode vaoMode = (bindAPI == VertexBufferBindAPI::BindVertexBuffer)
+                                              ? VertexArrayObjectMode::NonDefaultVAO
+                                              : VertexArrayObjectMode::DefaultVAO;
+
+    ColorQuadSetup setup;
+    ASSERT_NO_FATAL_FAILURE(initColorQuadSetup(bindAPI, vaoMode, &setup));
+
+    constexpr size_t kQuadVertices = 6;
+    std::vector<GLColor32F> redAndBlueColors(kQuadVertices * 2, kFloatRed);
+    std::fill_n(redAndBlueColors.begin() + kQuadVertices, kQuadVertices, kFloatBlue);
+
+    constexpr GLintptr kSecondHalfOffset =
+        static_cast<GLintptr>(kQuadVertices * sizeof(GLColor32F));
+
+    GLBuffer oldColorBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, oldColorBuffer);
+    glBufferData(GL_ARRAY_BUFFER, redAndBlueColors.size() * sizeof(GLColor32F),
+                 redAndBlueColors.data(), GL_STATIC_DRAW);
+    glEnableVertexAttribArray(1);
+    bindColorBuffer(bindAPI, oldColorBuffer, kSecondHalfOffset);
+
+    glDrawElements(GL_TRIANGLES, kQuadVertices, GL_UNSIGNED_SHORT, nullptr);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
+
+    // Delete the buffer bound at a non-zero offset without rebinding another buffer, then draw
+    // with the attribute disabled and using a constant value.
+    oldColorBuffer.reset();
+    glDisableVertexAttribArray(1);
+    glVertexAttrib4f(1, kFloatGreen.R, kFloatGreen.G, kFloatGreen.B, kFloatGreen.A);
+
+    glDrawElements(GL_TRIANGLES, kQuadVertices, GL_UNSIGNED_SHORT, nullptr);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+    if (bindAPI == VertexBufferBindAPI::BindVertexBuffer)
+    {
+        // Explicitly binding buffer 0 with a non-zero offset must keep native VAO state valid
+        // while preserving the frontend GL_VERTEX_BINDING_OFFSET query value.
+        constexpr GLintptr kExplicitUnboundOffset = kSecondHalfOffset * 2;
+        glBindVertexBuffer(1, 0, kExplicitUnboundOffset, sizeof(GLColor32F) * 2);
+
+        GLint queriedOffset = 0;
+        glGetIntegeri_v(GL_VERTEX_BINDING_OFFSET, 1, &queriedOffset);
+        EXPECT_EQ(kExplicitUnboundOffset, queriedOffset);
+
+        glDrawElements(GL_TRIANGLES, kQuadVertices, GL_UNSIGNED_SHORT, nullptr);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+    }
+
+    // Re-enable attribute 1 with a fresh buffer at offset 0 and verify rendering recovers cleanly.
+    const std::vector<GLColor32F> redColors(kQuadVertices, kFloatRed);
+    GLBuffer replacementColorBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, replacementColorBuffer);
+    glBufferData(GL_ARRAY_BUFFER, redColors.size() * sizeof(GLColor32F), redColors.data(),
+                 GL_STATIC_DRAW);
+    glEnableVertexAttribArray(1);
+    bindColorBuffer(bindAPI, replacementColorBuffer, 0);
+
+    glDrawElements(GL_TRIANGLES, kQuadVertices, GL_UNSIGNED_SHORT, nullptr);
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+}
+
+// Test that rebinding an attribute via glVertexAttribPointer to a new buffer at a non-zero offset
+// while deleting the previously bound buffer keeps the tracked binding offset in sync when
+// subsequently rebinding the same buffer at offset 0.
+TEST_P(VertexAttributeTestES3, RebindBufferWithNonZeroOffsetAndDeleteOldBufferThenZeroOffset)
+{
+    testRebindBufferAfterDeletingOldBuffer(VertexBufferBindAPI::VertexAttribPointer);
+}
+
 ANGLE_INSTANTIATE_TEST_ES3(VertexAttributeResizeTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(VertexAttributeUint8Test);
@@ -9767,6 +10000,59 @@ void main()
     ASSERT_GL_NO_ERROR();
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
 }
+
+// Test that binding a new vertex buffer at a non-zero offset via glBindVertexBuffer while deleting
+// the previously bound buffer keeps the tracked binding offset in sync when subsequently rebinding
+// the same buffer at offset 0.
+TEST_P(VertexAttributeTestES31, BindVertexBufferWithNonZeroOffsetAndDeleteOldBufferThenZeroOffset)
+{
+    testRebindBufferAfterDeletingOldBuffer(VertexBufferBindAPI::BindVertexBuffer);
+}
+
+class VertexAttributeValidateStateTestES31 : public VertexAttributeTestES31
+{};
+
+// Test with GL state validation enabled that rebinding an attribute via glVertexAttribPointer at a
+// non-zero offset while deleting the old buffer keeps tracked VAO state in sync with native state.
+TEST_P(VertexAttributeValidateStateTestES31,
+       RebindBufferWithNonZeroOffsetAndDeleteOldBufferThenZeroOffset)
+{
+    testRebindBufferAfterDeletingOldBuffer(VertexBufferBindAPI::VertexAttribPointer);
+}
+
+// Test with GL state validation enabled that binding a new vertex buffer via glBindVertexBuffer at
+// a non-zero offset while deleting the old buffer keeps tracked VAO state in sync with native
+// state.
+TEST_P(VertexAttributeValidateStateTestES31,
+       BindVertexBufferWithNonZeroOffsetAndDeleteOldBufferThenZeroOffset)
+{
+    testRebindBufferAfterDeletingOldBuffer(VertexBufferBindAPI::BindVertexBuffer);
+}
+
+// Test with GL state validation enabled that deleting a buffer bound at a non-zero offset via
+// glVertexAttribPointer without rebinding keeps tracked VAO state in sync with native state.
+TEST_P(VertexAttributeValidateStateTestES31,
+       DeleteOldBufferAtNonZeroOffsetWithoutRebindAttribPointer)
+{
+    testDeleteNonZeroOffsetBufferWithoutRebind(VertexBufferBindAPI::VertexAttribPointer);
+}
+
+// Test with GL state validation enabled that deleting a buffer bound at a non-zero offset via
+// glBindVertexBuffer without rebinding keeps tracked VAO state in sync with native state.
+TEST_P(VertexAttributeValidateStateTestES31,
+       DeleteOldBufferAtNonZeroOffsetWithoutRebindBindVertexBuffer)
+{
+    testDeleteNonZeroOffsetBufferWithoutRebind(VertexBufferBindAPI::BindVertexBuffer);
+}
+
+// Instantiate Feature::ValidateState only on ES31_OPENGL (requires OpenGL 4.3+ vertex attribute
+// bindings, avoids ES 3.0 / GL < 4.3 initial-stride mismatches, avoids macOS GL 4.1, and avoids
+// Android GLES emulators missing state query enums). On ES 3.1 contexts, glVertexAttribPointer on
+// the default VAO still routes through the attrib-pointer sync path while glBindVertexBuffer on a
+// non-default VAO routes through the vertex-binding sync path.
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(VertexAttributeValidateStateTestES31);
+ANGLE_INSTANTIATE_TEST(VertexAttributeValidateStateTestES31,
+                       ES31_OPENGL().enable(Feature::ValidateState));
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(VertexAttributeTestES31);
 ANGLE_INSTANTIATE_TEST_ES31_AND(

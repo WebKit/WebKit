@@ -180,7 +180,8 @@ struct ProgramOutput
         uint32_t hasImplicitLocation : 1;
         uint32_t hasShaderAssignedLocation : 1;
         uint32_t hasApiAssignedLocation : 1;
-        uint32_t pad : 25;
+        uint32_t staticUse : 1;
+        uint32_t pad : 24;
     } pod;
 };
 ANGLE_DISABLE_STRUCT_PADDING_WARNINGS

@@ -3920,6 +3920,19 @@ int check_type(yyscan_t yyscanner)
         yyextra->symbolTable.find(ImmutableString(yytext, yyleng), yyextra->getShaderVersion());
     if (symbol && symbol->isStruct())
     {
+        // This is not always correct.  In the following example, X is
+        // incorrectly identified as a type name while it's actually an
+        // identifier.
+        //
+        //     int X;
+        //     for (struct X { ... }; ...) if (...);
+        //     X = 0;  // Bug when lexing X at the start of this line
+        //
+        // The root of the problem is that the lexer is context-sensitive here,
+        // but shouldn't be.  The lexer should always return IDENTIFIER here,
+        // but that would require a major rewrite of the grammar in glslang.y
+        // to account for the fact that it cannot choose between a declaration
+        // and an expression via the initial token in the statement.
         token = TYPE_NAME;
     }
     return token;

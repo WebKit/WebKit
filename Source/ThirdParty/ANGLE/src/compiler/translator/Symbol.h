@@ -249,7 +249,7 @@ class TInterfaceBlock : public TSymbol, public TFieldListCollection
     TLayoutBlockStorage blockStorage() const { return mBlockStorage; }
     int blockBinding() const { return mBinding; }
     bool isDefaultUniformBlock() const { return mIsDefaultUniformBlock; }
-    void setDefaultUniformBlock() { mIsDefaultUniformBlock = true; }
+    void setDefaultUniformBlock() const { mIsDefaultUniformBlock = true; }
 
     // For IR->AST translation only
     void setBlockStorage(TLayoutBlockStorage blockStorage) { mBlockStorage = blockStorage; }
@@ -285,7 +285,8 @@ class TInterfaceBlock : public TSymbol, public TFieldListCollection
 
     TLayoutBlockStorage mBlockStorage;
     int mBinding;
-    bool mIsDefaultUniformBlock;
+    // Mutable so that TranslatorSPIRV can set it once the default uniforms are gathred by the IR.
+    mutable bool mIsDefaultUniformBlock;
 
     // Note that we only record matrix packing on a per-field granularity.
 };

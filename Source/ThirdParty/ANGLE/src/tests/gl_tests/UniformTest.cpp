@@ -2886,7 +2886,7 @@ void main() {
     drawQuad(program, essl1_shaders::PositionAttrib(), 0.0f);
     ASSERT_GL_NO_ERROR();
 
-    auto data =
+    const Span<const float> data =
         MapBufferRange<const float>(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT);
     ASSERT_GL_NO_ERROR();
     ASSERT_FALSE(data.empty());
@@ -2989,7 +2989,7 @@ layout(std140, binding=0) buffer debugBlock {
     glClear(GL_COLOR_BUFFER_BIT);
     drawQuad(program, essl1_shaders::PositionAttrib(), 0.0f);
 
-    auto data =
+    const Span<const GLuint> data =
         MapBufferRange<const GLuint>(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT);
     ASSERT_GL_NO_ERROR();
     ASSERT_FALSE(data.empty());
@@ -3088,7 +3088,7 @@ TEST_P(UniformTestES31, PackedEncoderDoesNotApplyToStructNamedDefaultUniforms)
 
     ASSERT_GL_NO_ERROR();
 
-    auto data =
+    const Span<const float> data =
         MapBufferRange<const float>(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT);
     ASSERT_GL_NO_ERROR();
     ASSERT_FALSE(data.empty());
@@ -3183,7 +3183,7 @@ TEST_P(UniformTestES31, PackedEncoderDoesNotApplyToCustomizedUBONamedDefaultUnif
 
     ASSERT_GL_NO_ERROR();
 
-    auto data =
+    const Span<const float> data =
         MapBufferRange<const float>(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT);
     ASSERT_GL_NO_ERROR();
     ASSERT_FALSE(data.empty());
@@ -3277,7 +3277,7 @@ TEST_P(UniformTestES31, PackedEncoderDoesNotApplyToCustomizedUBONamedDefaultUnif
 
     ASSERT_GL_NO_ERROR();
 
-    auto data =
+    const Span<const float> data =
         MapBufferRange<const float>(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT);
     ASSERT_GL_NO_ERROR();
     ASSERT_FALSE(data.empty());
@@ -3387,7 +3387,7 @@ TEST_P(UniformTestES31, PackedEncoderWorksForArrayOfStructs)
 
     ASSERT_GL_NO_ERROR();
 
-    auto data =
+    const Span<const float> data =
         MapBufferRange<const float>(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT);
     ASSERT_GL_NO_ERROR();
     ASSERT_FALSE(data.empty());
@@ -3532,7 +3532,7 @@ TEST_P(UniformTestES31, PackedEncoderWorksForArrayOfNestedStructs)
 
     ASSERT_GL_NO_ERROR();
 
-    auto data =
+    const Span<const float> data =
         MapBufferRange<const float>(GL_SHADER_STORAGE_BUFFER, 0, kBufferSize, GL_MAP_READ_BIT);
     ASSERT_GL_NO_ERROR();
     ASSERT_FALSE(data.empty());
@@ -3866,6 +3866,433 @@ void main() {
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor(0, 255, 255, 255));
 }
 
+class TransposedMatrixUniformTestES3 : public UniformTestES3
+{
+  protected:
+    TransposedMatrixUniformTestES3()
+    {
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+};
+
+// Verify transposed uploads to a partially-used large mat4 uniform array followed by another
+// uniform array, including offset uploads, past-tail locations, non-1 truthy transpose values,
+// count == 0, and untransposed uploads.
+TEST_P(TransposedMatrixUniformTestES3, PartiallyUsedLargeMatrixArray)
+{
+    auto runTest = [&](size_t matrixArraySize, size_t padArraySize) {
+        std::ostringstream vs;
+        vs << R"(#version 300 es
+precision highp float;
+in vec4 position;
+)"
+           << "uniform mat4 u[" << matrixArraySize << "];\n"
+           << "uniform vec4 pad[" << padArraySize << "];\n"
+           << R"(out vec4 vColor;
+void main()
+{
+    gl_Position = position;
+)"
+           << "    vColor = u[9] * pad[" << (padArraySize - 1) << "];\n"
+           << "}";
+
+        constexpr char kFS[] = R"(#version 300 es
+precision highp float;
+in vec4 vColor;
+out vec4 colorOut;
+void main()
+{
+    colorOut = vColor;
+})";
+
+        ANGLE_GL_PROGRAM(program, vs.str().c_str(), kFS);
+        glUseProgram(program);
+
+        const std::string lastPadName = "pad[" + std::to_string(padArraySize - 1) + "]";
+        const GLint locU0             = glGetUniformLocation(program, "u[0]");
+        const GLint locU4             = glGetUniformLocation(program, "u[4]");
+        const GLint locU9             = glGetUniformLocation(program, "u[9]");
+        const GLint locPad0           = glGetUniformLocation(program, "pad[0]");
+        const GLint locPadLast        = glGetUniformLocation(program, lastPadName.c_str());
+        ASSERT_NE(-1, locU0);
+        ASSERT_NE(-1, locU4);
+        ASSERT_NE(-1, locU9);
+        ASSERT_NE(-1, locPad0);
+        ASSERT_NE(-1, locPadLast);
+
+        std::vector<GLfloat> padData(padArraySize * 4, 0.5f);
+        padData[(padArraySize - 1) * 4 + 0] = 0.25f;
+        padData[(padArraySize - 1) * 4 + 1] = 0.5f;
+        padData[(padArraySize - 1) * 4 + 2] = 0.25f;
+        padData[(padArraySize - 1) * 4 + 3] = 1.0f;
+        glUniform4fv(locPad0, static_cast<GLsizei>(padArraySize), padData.data());
+        ASSERT_GL_NO_ERROR();
+
+        // Row-major asymmetric matrix whose product with (0.25, 0.5, 0.25, 1.0) is (0, 1, 0, 1).
+        constexpr std::array<GLfloat, 16> kRowMajorGreen = {
+            0.0f, 0.0f, 0.0f, 0.0f,  // row 0
+            2.0f, 1.0f, 0.0f, 0.0f,  // row 1
+            0.0f, 0.0f, 0.0f, 0.0f,  // row 2
+            0.0f, 0.0f, 0.0f, 1.0f,  // row 3
+        };
+        constexpr std::array<GLfloat, 16> kColMajorGreen = {
+            0.0f, 2.0f, 0.0f, 0.0f,  // col 0
+            0.0f, 1.0f, 0.0f, 0.0f,  // col 1
+            0.0f, 0.0f, 0.0f, 0.0f,  // col 2
+            0.0f, 0.0f, 0.0f, 1.0f,  // col 3
+        };
+
+        std::vector<GLfloat> matData(matrixArraySize * 16, 0.5f);
+        std::copy(kRowMajorGreen.begin(), kRowMajorGreen.end(), matData.begin() + 9 * 16);
+
+        glUniformMatrix4fv(locU0, static_cast<GLsizei>(matrixArraySize), GL_TRUE, matData.data());
+        ASSERT_GL_NO_ERROR();
+
+        drawQuad(program, "position", 0.0f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+        std::array<GLfloat, 16> readbackMat = {};
+        glGetUniformfv(program, locU9, readbackMat.data());
+        ASSERT_GL_NO_ERROR();
+        EXPECT_EQ(kColMajorGreen, readbackMat);
+
+        std::array<GLfloat, 4> readbackPad = {};
+        glGetUniformfv(program, locPadLast, readbackPad.data());
+        ASSERT_GL_NO_ERROR();
+        EXPECT_EQ(0.25f, readbackPad[0]);
+        EXPECT_EQ(0.5f, readbackPad[1]);
+        EXPECT_EQ(0.25f, readbackPad[2]);
+        EXPECT_EQ(1.0f, readbackPad[3]);
+
+        // Zero-count transposed upload with a distinct buffer must be a no-op and leave existing
+        // data intact.
+        constexpr std::array<GLfloat, 16> kZeroMatrix = {};
+        glUniformMatrix4fv(locU9, 0, GL_TRUE, kZeroMatrix.data());
+        ASSERT_GL_NO_ERROR();
+        drawQuad(program, "position", 0.0f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+        glGetUniformfv(program, locU9, readbackMat.data());
+        ASSERT_GL_NO_ERROR();
+        EXPECT_EQ(kColMajorGreen, readbackMat);
+
+        // Offset upload starting at u[4] with a non-1 truthy GLboolean (2).
+        // Row-major asymmetric matrix whose product with (0.25, 0.5, 0.25, 1.0) is (1, 0, 1, 1).
+        constexpr std::array<GLfloat, 16> kRowMajorMagenta = {
+            0.0f, 0.0f, 4.0f, 0.0f,  // row 0
+            0.0f, 0.0f, 0.0f, 0.0f,  // row 1
+            0.0f, 2.0f, 0.0f, 0.0f,  // row 2
+            0.0f, 0.0f, 0.0f, 1.0f,  // row 3
+        };
+        constexpr std::array<GLfloat, 16> kColMajorMagenta = {
+            0.0f, 0.0f, 0.0f, 0.0f,  // col 0
+            0.0f, 0.0f, 2.0f, 0.0f,  // col 1
+            4.0f, 0.0f, 0.0f, 0.0f,  // col 2
+            0.0f, 0.0f, 0.0f, 1.0f,  // col 3
+        };
+
+        std::vector<GLfloat> offsetMatData((matrixArraySize - 4) * 16, 0.25f);
+        std::copy(kRowMajorMagenta.begin(), kRowMajorMagenta.end(), offsetMatData.begin() + 5 * 16);
+
+        glUniformMatrix4fv(locU4, static_cast<GLsizei>(matrixArraySize - 4), 2,
+                           offsetMatData.data());
+        ASSERT_GL_NO_ERROR();
+
+        drawQuad(program, "position", 0.0f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::magenta);
+
+        glGetUniformfv(program, locU9, readbackMat.data());
+        ASSERT_GL_NO_ERROR();
+        EXPECT_EQ(kColMajorMagenta, readbackMat);
+
+        glGetUniformfv(program, locPadLast, readbackPad.data());
+        ASSERT_GL_NO_ERROR();
+        EXPECT_EQ(0.25f, readbackPad[0]);
+        EXPECT_EQ(0.5f, readbackPad[1]);
+        EXPECT_EQ(0.25f, readbackPad[2]);
+        EXPECT_EQ(1.0f, readbackPad[3]);
+
+        // Upload starting past the highest referenced index when exposed by the driver.
+        const GLint locU16 = glGetUniformLocation(program, "u[16]");
+        if (locU16 != -1)
+        {
+            glUniformMatrix4fv(locU16, 1, GL_TRUE, matData.data());
+            glUniformMatrix4fv(locU16, static_cast<GLsizei>(matrixArraySize - 16), GL_TRUE,
+                               matData.data());
+            ASSERT_GL_NO_ERROR();
+
+            drawQuad(program, "position", 0.0f);
+            EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::magenta);
+
+            glGetUniformfv(program, locU9, readbackMat.data());
+            ASSERT_GL_NO_ERROR();
+            EXPECT_EQ(kColMajorMagenta, readbackMat);
+        }
+
+        // Verify untransposed upload continues to work on the same program.
+        constexpr std::array<GLfloat, 16> kColMajorYellow = {
+            4.0f, 0.0f, 0.0f, 0.0f,  // col 0
+            0.0f, 0.0f, 0.0f, 0.0f,  // col 1
+            0.0f, 4.0f, 0.0f, 0.0f,  // col 2
+            0.0f, 0.0f, 0.0f, 1.0f,  // col 3
+        };
+        std::fill(matData.begin(), matData.end(), 0.0f);
+        std::copy(kColMajorYellow.begin(), kColMajorYellow.end(), matData.begin() + 9 * 16);
+
+        glUniformMatrix4fv(locU0, static_cast<GLsizei>(matrixArraySize), GL_FALSE, matData.data());
+        ASSERT_GL_NO_ERROR();
+
+        drawQuad(program, "position", 0.0f);
+        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::yellow);
+
+        glGetUniformfv(program, locU9, readbackMat.data());
+        ASSERT_GL_NO_ERROR();
+        EXPECT_EQ(kColMajorYellow, readbackMat);
+    };
+
+    // Always fits within ES 3.0 minimum GL_MAX_VERTEX_UNIFORM_VECTORS (256):
+    // 32 * 4 + 64 = 192 vec4s.
+    ASSERT_NO_FATAL_FAILURE(runTest(32, 64));
+
+    // Also test a 100-matrix + 200-vec4 layout when the backend supports >= 604 vertex vectors.
+    GLint maxVertexUniformVectors = 0;
+    glGetIntegerv(GL_MAX_VERTEX_UNIFORM_VECTORS, &maxVertexUniformVectors);
+    ASSERT_GL_NO_ERROR();
+    if (maxVertexUniformVectors >= 604)
+    {
+        ASSERT_NO_FATAL_FAILURE(runTest(100, 200));
+    }
+}
+
+struct MatrixArrayTestData
+{
+    std::string fragmentShader;
+    std::vector<GLfloat> uploadData;
+    std::vector<std::vector<GLfloat>> expectedColMajor;
+};
+
+MatrixArrayTestData BuildMatrixArrayTestData(int esslVersion,
+                                             size_t cols,
+                                             size_t rows,
+                                             size_t arraySize,
+                                             const std::vector<size_t> &checkedIndices,
+                                             bool transpose)
+{
+    const size_t components = cols * rows;
+
+    MatrixArrayTestData data;
+    data.uploadData.resize(arraySize * components, 0.0f);
+    for (size_t elem = 0; elem < arraySize; ++elem)
+    {
+        for (size_t c = 0; c < components; ++c)
+        {
+            data.uploadData[elem * components + c] = static_cast<GLfloat>((elem + 1) * 100 + c + 1);
+        }
+    }
+
+    std::ostringstream shader;
+    shader << "#version " << esslVersion << R"( es
+precision highp float;
+out highp vec4 colorOut;
+)"
+           << "uniform mat" << cols << 'x' << rows << " m[" << arraySize << "];\n"
+           << R"(void main()
+{
+    bool isCorrect = true;
+)";
+
+    data.expectedColMajor.reserve(checkedIndices.size());
+    for (size_t arrayIndex : checkedIndices)
+    {
+        std::vector<GLfloat> expected(components, 0.0f);
+        for (size_t col = 0; col < cols; ++col)
+        {
+            for (size_t row = 0; row < rows; ++row)
+            {
+                const size_t srcIndex       = transpose ? (row * cols + col) : (col * rows + row);
+                const size_t expectedInt    = (arrayIndex + 1) * 100 + srcIndex + 1;
+                const GLfloat expectedValue = static_cast<GLfloat>(expectedInt);
+                expected[col * rows + row]  = expectedValue;
+
+                shader << "    isCorrect = isCorrect && (m[" << arrayIndex << "][" << col << "]["
+                       << row << "] == " << expectedInt << ".0);\n";
+            }
+        }
+        data.expectedColMajor.push_back(std::move(expected));
+    }
+
+    shader << "    colorOut = isCorrect ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);\n"
+           << "}";
+    data.fragmentShader = shader.str();
+    return data;
+}
+
+// Verify transposed and untransposed uploads across all 9 matrix types for both small (inline)
+// and partially-used large arrays, validating both shader evaluation and glGetUniformfv readback.
+TEST_P(TransposedMatrixUniformTestES3, AllMatrixTypesTransposedArray)
+{
+    constexpr size_t kMinDims = 2;
+    constexpr size_t kMaxDims = 4;
+
+    using UniformMatrixCxRfv = GL_APIENTRY void (*)(GLint, GLsizei, GLboolean, const GLfloat *);
+    const std::array<std::array<UniformMatrixCxRfv, kMaxDims + 1>, kMaxDims + 1>
+        uniformMatrixCxRfv = {{
+            {nullptr, nullptr, nullptr, nullptr, nullptr},
+            {nullptr, nullptr, nullptr, nullptr, nullptr},
+            {nullptr, nullptr, glUniformMatrix2fv, glUniformMatrix2x3fv, glUniformMatrix2x4fv},
+            {nullptr, nullptr, glUniformMatrix3x2fv, glUniformMatrix3fv, glUniformMatrix3x4fv},
+            {nullptr, nullptr, glUniformMatrix4x2fv, glUniformMatrix4x3fv, glUniformMatrix4fv},
+        }};
+
+    struct ArrayConfig
+    {
+        size_t arraySize;
+        size_t usedIndex;
+    };
+    // Small array fits within inline storage; large array exceeds 128 floats for every matrix
+    // shape (40 * 4 = 160 floats for mat2) and leaves trailing elements unused while staying
+    // within ES 3.0 minimum GL_MAX_FRAGMENT_UNIFORM_VECTORS (160 <= 224).
+    constexpr std::array<ArrayConfig, 2> kConfigs = {{{2, 1}, {40, 9}}};
+
+    for (const ArrayConfig &config : kConfigs)
+    {
+        const std::vector<size_t> checkedIndices = {0, config.usedIndex};
+
+        for (size_t cols = kMinDims; cols <= kMaxDims; ++cols)
+        {
+            for (size_t rows = kMinDims; rows <= kMaxDims; ++rows)
+            {
+                const size_t components = cols * rows;
+
+                for (int transpose = 0; transpose < 2; ++transpose)
+                {
+                    const MatrixArrayTestData testData = BuildMatrixArrayTestData(
+                        300, cols, rows, config.arraySize, checkedIndices, transpose != 0);
+
+                    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(),
+                                     testData.fragmentShader.c_str());
+                    glUseProgram(program);
+
+                    const GLint baseLoc = glGetUniformLocation(program, "m[0]");
+                    ASSERT_NE(-1, baseLoc);
+                    const std::string usedName = "m[" + std::to_string(config.usedIndex) + "]";
+                    const GLint usedLoc        = glGetUniformLocation(program, usedName.c_str());
+                    ASSERT_NE(-1, usedLoc);
+
+                    uniformMatrixCxRfv[cols][rows](baseLoc, static_cast<GLsizei>(config.arraySize),
+                                                   transpose != 0 ? GL_TRUE : GL_FALSE,
+                                                   testData.uploadData.data());
+                    ASSERT_GL_NO_ERROR();
+
+                    drawQuad(program, essl3_shaders::PositionAttrib(), 0.0f);
+                    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green)
+                        << "arraySize=" << config.arraySize << ", cols=" << cols
+                        << ", rows=" << rows << ", transpose=" << transpose;
+
+                    const std::array<GLint, 2> checkedLocs = {baseLoc, usedLoc};
+                    for (size_t idxPos = 0; idxPos < checkedLocs.size(); ++idxPos)
+                    {
+                        std::vector<GLfloat> readback(components, -1.0f);
+                        glGetUniformfv(program, checkedLocs[idxPos], readback.data());
+                        ASSERT_GL_NO_ERROR();
+                        EXPECT_EQ(testData.expectedColMajor[idxPos], readback)
+                            << "arraySize=" << config.arraySize
+                            << ", index=" << checkedIndices[idxPos] << ", cols=" << cols
+                            << ", rows=" << rows << ", transpose=" << transpose;
+                    }
+                }
+            }
+        }
+    }
+}
+
+class TransposedMatrixUniformTestES31 : public UniformTestES31
+{
+  protected:
+    TransposedMatrixUniformTestES31()
+    {
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+};
+
+// Verify ES 3.1 glProgramUniformMatrix*fv across all 9 matrix types with partially-used arrays
+// when the target program is not currently bound.
+TEST_P(TransposedMatrixUniformTestES31, ProgramUniformMatrixPartiallyUsedArray)
+{
+    constexpr size_t kMinDims   = 2;
+    constexpr size_t kMaxDims   = 4;
+    constexpr size_t kArraySize = 40;
+    constexpr size_t kUsedIndex = 9;
+
+    using ProgramUniformMatrixCxRfv =
+        GL_APIENTRY void (*)(GLuint, GLint, GLsizei, GLboolean, const GLfloat *);
+    const std::array<std::array<ProgramUniformMatrixCxRfv, kMaxDims + 1>, kMaxDims + 1>
+        programUniformMatrixCxRfv = {{
+            {nullptr, nullptr, nullptr, nullptr, nullptr},
+            {nullptr, nullptr, nullptr, nullptr, nullptr},
+            {nullptr, nullptr, glProgramUniformMatrix2fv, glProgramUniformMatrix2x3fv,
+             glProgramUniformMatrix2x4fv},
+            {nullptr, nullptr, glProgramUniformMatrix3x2fv, glProgramUniformMatrix3fv,
+             glProgramUniformMatrix3x4fv},
+            {nullptr, nullptr, glProgramUniformMatrix4x2fv, glProgramUniformMatrix4x3fv,
+             glProgramUniformMatrix4fv},
+        }};
+
+    const std::vector<size_t> checkedIndices = {kUsedIndex};
+    const std::string usedName               = "m[" + std::to_string(kUsedIndex) + "]";
+
+    for (size_t cols = kMinDims; cols <= kMaxDims; ++cols)
+    {
+        for (size_t rows = kMinDims; rows <= kMaxDims; ++rows)
+        {
+            const size_t components = cols * rows;
+
+            for (int transpose = 0; transpose < 2; ++transpose)
+            {
+                const MatrixArrayTestData testData = BuildMatrixArrayTestData(
+                    310, cols, rows, kArraySize, checkedIndices, transpose != 0);
+
+                ANGLE_GL_PROGRAM(program, essl31_shaders::vs::Simple(),
+                                 testData.fragmentShader.c_str());
+
+                const GLint baseLoc = glGetUniformLocation(program, "m[0]");
+                ASSERT_NE(-1, baseLoc);
+                const GLint usedLoc = glGetUniformLocation(program, usedName.c_str());
+                ASSERT_NE(-1, usedLoc);
+
+                // Unbind program before calling glProgramUniformMatrix*fv.
+                glUseProgram(0);
+                programUniformMatrixCxRfv[cols][rows](
+                    program, baseLoc, static_cast<GLsizei>(kArraySize),
+                    transpose != 0 ? GL_TRUE : GL_FALSE, testData.uploadData.data());
+                ASSERT_GL_NO_ERROR();
+
+                // Verify zero-count upload with a distinct buffer is a safe no-op.
+                std::vector<GLfloat> zeroMatrix(components, 0.0f);
+                programUniformMatrixCxRfv[cols][rows](
+                    program, usedLoc, 0, transpose != 0 ? GL_TRUE : GL_FALSE, zeroMatrix.data());
+                ASSERT_GL_NO_ERROR();
+
+                glUseProgram(program);
+                drawQuad(program, essl31_shaders::PositionAttrib(), 0.0f);
+                EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green)
+                    << "cols=" << cols << ", rows=" << rows << ", transpose=" << transpose;
+
+                std::vector<GLfloat> readback(components, -1.0f);
+                glGetUniformfv(program, usedLoc, readback.data());
+                ASSERT_GL_NO_ERROR();
+                EXPECT_EQ(testData.expectedColMajor[0], readback)
+                    << "cols=" << cols << ", rows=" << rows << ", transpose=" << transpose;
+            }
+        }
+    }
+}
+
 // Use this to select which configurations (e.g. which renderer, which GLES major version) these
 // tests should be run against.
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(SimpleUniformTest);
@@ -3879,5 +4306,15 @@ ANGLE_INSTANTIATE_TEST_ES3(SimpleUniformTestES3);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UniformTestES31);
 ANGLE_INSTANTIATE_TEST_ES31(UniformTestES31);
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TransposedMatrixUniformTestES3);
+ANGLE_INSTANTIATE_TEST_ES3_AND(TransposedMatrixUniformTestES3,
+                               ES3_OPENGL().enable(Feature::TransposeUniformMatricesOnCpu),
+                               ES3_OPENGLES().enable(Feature::TransposeUniformMatricesOnCpu));
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TransposedMatrixUniformTestES31);
+ANGLE_INSTANTIATE_TEST_ES31_AND(TransposedMatrixUniformTestES31,
+                                ES31_OPENGL().enable(Feature::TransposeUniformMatricesOnCpu),
+                                ES31_OPENGLES().enable(Feature::TransposeUniformMatricesOnCpu));
 
 }  // namespace

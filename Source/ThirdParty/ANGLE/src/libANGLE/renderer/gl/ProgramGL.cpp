@@ -146,7 +146,7 @@ class ProgramGL::LinkTaskGL final : public LinkTask
         // If there is no native parallel compile, do the post-link right away.
         if (mResult == angle::Result::Continue && !mHasNativeParallelCompile)
         {
-            mResult = mProgram->postLinkJobImpl(resources, mLinkStateManager);
+            mResult = mProgram->postLinkJobImpl(resources, mLinkStateManager, mPassthroughShaders);
         }
         mLinkStateManager = nullptr;
 
@@ -162,7 +162,7 @@ class ProgramGL::LinkTaskGL final : public LinkTask
         if (mResult == angle::Result::Continue && mHasNativeParallelCompile)
         {
             StateManagerGL *stateManager = GetStateManagerGL(context);
-            mResult                      = mProgram->postLinkJobImpl(*mResources, stateManager);
+            mResult = mProgram->postLinkJobImpl(*mResources, stateManager, mPassthroughShaders);
         }
 
         return mResult;
@@ -249,7 +249,8 @@ angle::Result ProgramGL::load(const gl::Context *context,
         return angle::Result::Continue;
     }
 
-    executableGL->postLink(mFunctions, mStateManager, mFeatures, mProgramID);
+    executableGL->postLink(mFunctions, mStateManager, mFeatures, mProgramID,
+                           context->getState().usesPassthroughShaders());
     executableGL->reapplyUBOBindings();
     // Use |= because glProgramBinary replaces only the linked executable, not any pre-link
     // glTransformFeedbackVaryings previously staged on mProgramID.
@@ -457,6 +458,9 @@ angle::Result ProgramGL::linkJobImpl(const gl::Extensions &extensions,
     ANGLE_TRACE_EVENT0("gpu.angle", "ProgramGL::linkJobImpl");
     const gl::ProgramExecutable &executable = mState.getExecutable();
 
+    // Enforce both consumed vertex output limits (crbug.com/585791244) and declared vertex/fragment
+    // varying location limits (crbug.com/589315759) before attaching shaders or invoking native
+    // glLinkProgram.
     if (mFeatures.limitVertexOutputsAtLinkTime.enabled)
     {
         const gl::SharedCompiledShaderState &vertexShader =
@@ -472,6 +476,35 @@ angle::Result ProgramGL::linkJobImpl(const gl::Extensions &extensions,
             {
                 executable.getInfoLog() << "Vertex shader outputs exceed implementation limit ("
                                         << maxVaryingComponents << ").";
+                return angle::Result::Stop;
+            }
+
+            size_t declaredOutputLocations = 0;
+            if (!CountDeclaredShaderVaryingLocations(*vertexShader, /*isOutput=*/true,
+                                                     &declaredOutputLocations) ||
+                declaredOutputLocations > maxVaryingComponents)
+            {
+                executable.getInfoLog()
+                    << "Vertex shader declared output varying locations exceed implementation "
+                       "limit ("
+                    << maxVaryingComponents << ").";
+                return angle::Result::Stop;
+            }
+        }
+
+        const gl::SharedCompiledShaderState &fragmentShader =
+            mState.getAttachedShader(gl::ShaderType::Fragment);
+        if (fragmentShader)
+        {
+            size_t declaredInputLocations = 0;
+            if (!CountDeclaredShaderVaryingLocations(*fragmentShader, /*isOutput=*/false,
+                                                     &declaredInputLocations) ||
+                declaredInputLocations > maxVaryingComponents)
+            {
+                executable.getInfoLog()
+                    << "Fragment shader declared input varying locations exceed implementation "
+                       "limit ("
+                    << maxVaryingComponents << ").";
                 return angle::Result::Stop;
             }
         }
@@ -612,7 +645,8 @@ angle::Result ProgramGL::linkJobImpl(const gl::Extensions &extensions,
 }
 
 angle::Result ProgramGL::postLinkJobImpl(const gl::ProgramLinkedResources &resources,
-                                         StateManagerGL *stateManager)
+                                         StateManagerGL *stateManager,
+                                         bool passthroughShaders)
 {
     ANGLE_TRACE_EVENT0("gpu.angle", "ProgramGL::postLinkJobImpl");
 
@@ -647,7 +681,7 @@ angle::Result ProgramGL::postLinkJobImpl(const gl::ProgramLinkedResources &resou
     }
 
     linkResources(resources);
-    getExecutable()->postLink(mFunctions, mStateManager, mFeatures, mProgramID);
+    getExecutable()->postLink(mFunctions, mStateManager, mFeatures, mProgramID, passthroughShaders);
 
     return angle::Result::Continue;
 }

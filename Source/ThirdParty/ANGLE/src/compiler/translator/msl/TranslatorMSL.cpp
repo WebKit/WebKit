@@ -397,8 +397,7 @@ TIntermTyped *CreateFragmentOutputLastComponent(TIntermBlock &root)
 // Work around the driver not running helper invocations on shared triangle edges, which gives wrong
 // derivatives, by reading [[barycentric_coord]] in the shader such that the result depends on it:
 //
-//     if (ANGLEUseBarycentricCoordinatesForHelperInvocations)
-//         output.a += ANGLE_metal_BaryCoord.x < -1e30 ? 0.1 : 0.0;
+//     output.a += ANGLE_metal_BaryCoord.x < -1e30 ? 0.1 : 0.0;
 //
 // The condition is never true since barycentric coordinates of a covered pixel are finite and
 // close to [0, 1]. Unlike a [[sample_mask]] output, reading the coordinate does not disable the
@@ -414,9 +413,9 @@ TIntermTyped *CreateFragmentOutputLastComponent(TIntermBlock &root)
     }
 
     // float3 ANGLE_metal_BaryCoord [[barycentric_coord]]
-    TVariable *angleBaryCoord =
-        new TVariable(&symbolTable, ImmutableString("metal_BaryCoord"),
-                      new TType(EbtFloat, EbpHigh, EvqBaryCoordInternal, 3), SymbolType::AngleInternal);
+    TVariable *angleBaryCoord = new TVariable(&symbolTable, ImmutableString("metal_BaryCoord"),
+                                              new TType(EbtFloat, EbpHigh, EvqBaryCoordInternal, 3),
+                                              SymbolType::AngleInternal);
     DeclareRightBeforeMain(root, *angleBaryCoord);
 
     TIntermTyped *isFarOutside =
@@ -437,17 +436,8 @@ TIntermTyped *CreateFragmentOutputLastComponent(TIntermBlock &root)
             break;
     }
 
-    TIntermBlock *addBlock = new TIntermBlock;
-    addBlock->appendStatement(new TIntermBinary(EOpAddAssign, output, increment));
-
-    TVariable *useBarycentricCoordinatesVar = new TVariable(
-        &symbolTable,
-        sh::ImmutableString(mtl::kUseBarycentricCoordinatesForHelperInvocationsConstName),
-        StaticType::Get<EbtBool, EbpUndefined, EvqSpecConst, 1, 1>(), SymbolType::AngleInternal);
-    TIntermBlock *block = new TIntermBlock;
-    block->appendStatement(
-        new TIntermIfElse(new TIntermSymbol(useBarycentricCoordinatesVar), addBlock, nullptr));
-    return RunAtTheEndOfShader(&compiler, &root, block, &symbolTable);
+    return RunAtTheEndOfShader(&compiler, &root, new TIntermBinary(EOpAddAssign, output, increment),
+                               &symbolTable);
 }
 
 [[nodiscard]] bool AddSampleMaskDeclaration(TCompiler &compiler,
@@ -816,6 +806,104 @@ TIntermTyped *CreateFragmentOutputLastComponent(TIntermBlock &root)
     return fragment ? RunAtTheBeginningOfShader(compiler, root, assignBlock)
                     : RunAtTheEndOfShader(compiler, root, assignBlock, symbolTable);
 }
+
+// Obscure dynamic array/vector/matrix indices with a runtime zero from driver uniforms
+// (`index ^ ANGLE_angleUniforms.opaqueZero`) before RewritePipelines so that downstream
+// Metal/LLVM optimizers cannot use UB/range proofs (such as fast-math Inf/NaN or out-of-range
+// textureSize LOD) to eliminate ANGLE_int_clamp / metal::clamp bounds checks.
+class ObscureIndirectIndicesTraverser : public TIntermTraverser
+{
+  public:
+    ObscureIndirectIndicesTraverser(TSymbolTable *symbolTable,
+                                    const DriverUniformMetal *driverUniforms)
+        : TIntermTraverser(true, false, true, symbolTable), mDriverUniforms(driverUniforms)
+    {}
+
+    bool visitFunctionDefinition(Visit visit, TIntermFunctionDefinition *node) override
+    {
+        if (visit == PreVisit)
+        {
+            mInFunction = true;
+        }
+        else if (visit == PostVisit)
+        {
+            mInFunction = false;
+        }
+        return true;
+    }
+
+    bool visitBinary(Visit visit, TIntermBinary *node) override
+    {
+        if (visit != PostVisit || !mInFunction || node->getOp() != EOpIndexIndirect)
+        {
+            return true;
+        }
+
+        TIntermTyped *leftNode  = node->getLeft();
+        TIntermTyped *rightNode = node->getRight();
+        // Unwrap comma expressions so we inspect the underlying indexed object's qualifier/type.
+        while (TIntermBinary *leftBinary = leftNode->getAsBinaryNode())
+        {
+            if (leftBinary->getOp() != EOpComma)
+            {
+                break;
+            }
+            leftNode = leftBinary->getRight();
+        }
+        const TType &leftType = leftNode->getType();
+
+        if (!NeedsObscureIndirectIndex(leftType))
+        {
+            return true;
+        }
+
+        const TConstantUnion *constIndex = rightNode->getConstantValue();
+        if (!leftType.isUnsizedArray() && constIndex != nullptr)
+        {
+            const uint32_t size =
+                leftType.isArray() ? leftType.getOutermostArraySize() : leftType.getNominalSize();
+            if (constIndex->getType() == EbtInt && constIndex->getIConst() >= 0 &&
+                static_cast<uint32_t>(constIndex->getIConst()) < size)
+            {
+                return true;
+            }
+            if (constIndex->getType() == EbtUInt && constIndex->getUConst() < size)
+            {
+                return true;
+            }
+        }
+
+        TIntermTyped *opaqueZero = mDriverUniforms->getOpaqueZeroField();
+        if (rightNode->getBasicType() == EbtInt)
+        {
+            TIntermSequence args = {opaqueZero};
+            opaqueZero           = TIntermAggregate::CreateConstructor(
+                *StaticType::GetBasic<EbtInt, EbpHigh>(), &args);
+        }
+        else
+        {
+            ASSERT(rightNode->getBasicType() == EbtUInt);
+        }
+
+        TIntermBinary *obscuredIndex = new TIntermBinary(EOpBitwiseXor, rightNode, opaqueZero);
+        queueReplacementWithParent(node, rightNode, obscuredIndex, OriginalNode::BECOMES_CHILD);
+        return true;
+    }
+
+  private:
+    const DriverUniformMetal *mDriverUniforms;
+    bool mInFunction = false;
+};
+
+[[nodiscard]] bool ObscureIndirectIndices(TCompiler *compiler,
+                                          TIntermBlock *root,
+                                          TSymbolTable *symbolTable,
+                                          const DriverUniformMetal *driverUniforms)
+{
+    ObscureIndirectIndicesTraverser traverser(symbolTable, driverUniforms);
+    root->traverse(&traverser);
+    return traverser.updateTree(compiler, root);
+}
 }  // namespace
 
 namespace mtl
@@ -964,8 +1052,10 @@ bool TranslatorMSL::translateImpl(TInfoSinkBase &sink,
     TSymbolTable &symbolTable = getSymbolTable();
     IdGen idGen;
     ProgramPreludeConfig ppc(metalShaderTypeFromGLSL(getShaderType()));
-    ppc.allowSamplerCompareGradient = compileOptions.metal.allowSamplerCompareGradient;
+    ppc.emulateSamplerCompareGradient = compileOptions.metal.emulateSamplerCompareGradient;
     ppc.writeHelperSampleMask = compileOptions.metal.writeHelperSampleMask && usesDerivatives();
+    ppc.obscureIndirectIndicesWithExtractBits =
+        compileOptions.metal.obscureIndirectIndicesWithExtractBits;
 
     // The MSL generator prefers every struct to have a name, and is not bound by GLSL's requirement
     // that anonymous structs match their (lack of) name between shader stages.
@@ -1024,7 +1114,8 @@ bool TranslatorMSL::translateImpl(TInfoSinkBase &sink,
 
         if (aggregateTypesUsedForUniforms > 0)
         {
-            if (!RewriteStructSamplers(this, root, &getSymbolTable()))
+            if (!RewriteStructSamplers(this, root, &getSymbolTable(),
+                                       ExtractedSamplerNaming::Index))
             {
                 return false;
             }
@@ -1388,10 +1479,17 @@ bool TranslatorMSL::translateImpl(TInfoSinkBase &sink,
         {
             return false;
         }
-        if (usesDerivatives() && !AddHelperBaryCoordRead(*this, *root, symbolTable))
+        if (compileOptions.metal.useBarycentricCoordinatesForHelperInvocations &&
+            usesDerivatives() && !AddHelperBaryCoordRead(*this, *root, symbolTable))
         {
             return false;
         }
+    }
+
+    if (compileOptions.metal.obscureIndirectIndices &&
+        !ObscureIndirectIndices(this, root, &getSymbolTable(), driverUniforms))
+    {
+        return false;
     }
 
     if (!validateAST(root))

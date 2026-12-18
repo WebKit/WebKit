@@ -572,8 +572,8 @@ angle::Result InitializeTextureContents(const gl::Context *context,
             ANGLE_UNSAFE_TODO(memset(srcRow.data(), fillValue, srcRowPitch));
 
             CopyImageCHROMIUM(srcRow.data(), srcRowPitch, srcFormat.pixelBytes, 0,
-                              srcFormat.pixelReadFunction, conversionRow.data(), dstRowPitch,
-                              dstFormat.pixelBytes, 0, dstFormat.pixelWriteFunction,
+                              srcFormat.pixelReadFunction(), conversionRow.data(), dstRowPitch,
+                              dstFormat.pixelBytes, 0, dstFormat.pixelWriteFunction(),
                               intendedInternalFormat.format, dstFormat.componentType, size.width, 1,
                               1, false, false, false);
         }
@@ -971,9 +971,7 @@ angle::ObjCPtr<id<MTLLibrary>> CreateShaderLibrary(
             }
             else
             {
-                // Use MTLMathModeRelaxed instead of MTLMathModeFast so Inf/NaN are preserved and
-                // fast-math cannot treat Inf/NaN as UB to eliminate bounds checks.
-                options.get().mathMode                   = MTLMathModeRelaxed;
+                options.get().mathMode                   = MTLMathModeFast;
                 options.get().mathFloatingPointFunctions = MTLMathFloatingPointFunctionsFast;
             }
         }
@@ -988,10 +986,9 @@ angle::ObjCPtr<id<MTLLibrary>> CreateShaderLibrary(
             // a fallback.
             // TODO (crbug.com/383994655): Remove deprecation supression
             // once `fastMathEnabled` is no longer needed as a fallback.
-            // Disable fast math on older OSes where MTLMathModeRelaxed is unavailable.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-            options.get().fastMathEnabled = NO;
+            options.get().fastMathEnabled = !disableFastMath;
 #pragma clang diagnostic pop
         }
 

@@ -154,8 +154,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     }
 
     std::vector<uint32_t> validOutputs;
-#ifndef ANGLE_TRANSLATOR_FUZZER_METAL_ONLY
-    validOutputs.push_back(SH_ESSL_OUTPUT);
+    validOutputs.push_back(SH_ESSL_300_OUTPUT);
+    validOutputs.push_back(SH_ESSL_310_OUTPUT);
+    validOutputs.push_back(SH_ESSL_320_OUTPUT);
     validOutputs.push_back(SH_GLSL_150_CORE_OUTPUT);
     validOutputs.push_back(SH_GLSL_330_CORE_OUTPUT);
     validOutputs.push_back(SH_GLSL_400_CORE_OUTPUT);
@@ -166,10 +167,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     validOutputs.push_back(SH_GLSL_450_CORE_OUTPUT);
     validOutputs.push_back(SH_SPIRV_VULKAN_OUTPUT);
     validOutputs.push_back(SH_HLSL_4_1_OUTPUT);
-#endif
-#ifdef ANGLE_ENABLE_METAL
-    validOutputs.push_back(SH_MSL_METAL_OUTPUT);
-#endif
     bool found = false;
     for (auto valid : validOutputs)
     {
@@ -180,7 +177,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         return 0;
     }
 
-    if (!sh::Initialize())
+    static const bool initialized = sh::Initialize();
+    if (!initialized)
     {
         return 0;
     }
@@ -201,7 +199,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 
         if (translator == nullptr)
         {
-            sh::Finalize();
             return 0;
         }
 
@@ -246,7 +243,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 
         if (!translator->Init(resources))
         {
-            sh::Finalize();
             return 0;
         }
 
@@ -282,6 +278,5 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 
     translator->compile(shaderStrings, options);
 
-    sh::Finalize();
     return 0;
 }

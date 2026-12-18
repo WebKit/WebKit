@@ -22,14 +22,14 @@
  *//*--------------------------------------------------------------------*/
 
 #include "eglwFunctions.hpp"
-#include "deMemory.h"
+#include <cstring>
 
 namespace eglw
 {
 
 Functions::Functions(void)
 {
-    deMemset(this, 0, sizeof(*this));
+    std::memset(this, 0, sizeof(*this));
 }
 
 void initCore(Functions *dst, const FunctionLoader *loader)

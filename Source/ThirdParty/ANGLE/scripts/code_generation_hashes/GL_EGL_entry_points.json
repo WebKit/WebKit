@@ -6,7 +6,7 @@
   "scripts/entry_point_packed_gl_enums.json":
     "33b85b918382ff9e6407d6f265b584fd",
   "scripts/generate_entry_points.py":
-    "3c6271d352a98e96fedf915042821506",
+    "1e5a7f9adfb3b62172570cbac6db91f6",
   "scripts/gl_angle_ext.xml":
     "12e304161e05c18c44f5f99e5d6a6408",
   "scripts/registry_xml.py":
@@ -68,7 +68,7 @@
   "src/libANGLE/validationCL_autogen.h":
     "5dcc161c09a31ab86b106506eaa12955",
   "src/libANGLE/validationEGL_autogen.h":
-    "e06a7caae548f75716c2789f1fe70acb",
+    "a3a299b96c735c63f361d36d03254b68",
   "src/libANGLE/validationES1_autogen.h":
     "545f1e3af8ce0dd50750bb1bb9052f8c",
   "src/libANGLE/validationES2_autogen.h":
@@ -92,7 +92,7 @@
   "src/libGLESv2/egl_context_lock_autogen.h":
     "9fb4a25d4caa9152ae67f3b416d37175",
   "src/libGLESv2/egl_ext_stubs_autogen.h":
-    "fc7049135128f09456afd829a89a38f4",
+    "24e4795e82f638e9f89a84aa407cd52e",
   "src/libGLESv2/egl_get_labeled_object_data.json":
     "2f4148b2ddf34e62670e32c5e6da4937",
   "src/libGLESv2/egl_stubs_autogen.h":
@@ -106,7 +106,7 @@
   "src/libGLESv2/entry_points_egl_autogen.h":
     "3bc7a8df9deadd7cfd615d0cfad0c6a8",
   "src/libGLESv2/entry_points_egl_ext_autogen.cpp":
-    "b7342beb14038f9d2ef68b2f40a8be96",
+    "9a5ddb56c6ec15c752433fb3e9d25a42",
   "src/libGLESv2/entry_points_egl_ext_autogen.h":
     "7e8f2971944a2f07379dbcf5ce782dc8",
   "src/libGLESv2/entry_points_gles_1_0_autogen.cpp":

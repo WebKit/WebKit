@@ -214,6 +214,9 @@ GCGLint GraphicsContextGLANGLE::initializeConfigAndContext(std::span<const GCGLi
     EGL_ChooseConfig(m_displayObj, configAttributes, &m_configObj, 1, &numberConfigsReturned);
     if (numberConfigsReturned != 1) {
         LOG(WebGL, "EGLConfig Initialization failed.");
+        // A display lost in a GPU reset fails the call with EGL_CONTEXT_LOST, which the caller handles.
+        if (EGLint error = EGL_GetError(); error != EGL_SUCCESS)
+            return error;
         return EGL_BAD_CONFIG;
     }
     LOG(WebGL, "Got EGLConfig");
@@ -299,9 +302,6 @@ bool GraphicsContextGLANGLE::initialize()
 
     if (!platformInitializeExtensions())
         return false;
-
-    if (m_isForWebGL2)
-        GL_Enable(GraphicsContextGL::PRIMITIVE_RESTART_FIXED_INDEX);
 
     // Create the texture that will be used for the framebuffer.
     GLenum textureTarget = GL_TEXTURE_2D;

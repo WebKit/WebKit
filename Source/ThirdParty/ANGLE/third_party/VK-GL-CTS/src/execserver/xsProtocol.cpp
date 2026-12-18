@@ -22,6 +22,7 @@
  *//*--------------------------------------------------------------------*/
 
 #include "xsProtocol.hpp"
+#include <cstring>
 
 using std::string;
 using std::vector;
@@ -66,7 +67,7 @@ public:
     {
         XS_CHECK_MSG(m_pos + sizeof(T) <= m_size, "Invalid payload size");
         T netValue;
-        deMemcpy(&netValue, &m_data[m_pos], sizeof(T));
+        std::memcpy(&netValue, &m_data[m_pos], sizeof(T));
         m_pos += sizeof(T);
         return networkToHost(netValue);
     }
@@ -118,7 +119,7 @@ public:
 
         // Write actual size.
         int size = hostToNetwork((int)m_buf.size());
-        deMemcpy(&m_buf[0], &size, sizeof(int));
+        std::memcpy(&m_buf[0], &size, sizeof(int));
     }
 
     template <typename T>
@@ -127,7 +128,7 @@ public:
         T netValue    = hostToNetwork(value);
         size_t curPos = m_buf.size();
         m_buf.resize(curPos + sizeof(T));
-        deMemcpy(&m_buf[curPos], &netValue, sizeof(T));
+        std::memcpy(&m_buf[curPos], &netValue, sizeof(T));
     }
 
 private:
@@ -141,7 +142,7 @@ void MessageWriter::put<const char *>(const char *value)
     int strLen = (int)strlen(value);
 
     m_buf.resize(curPos + strLen + 1);
-    deMemcpy(&m_buf[curPos], &value[0], strLen + 1);
+    std::memcpy(&m_buf[curPos], &value[0], strLen + 1);
 }
 
 void Message::parseHeader(const uint8_t *data, size_t dataSize, MessageType &type, size_t &size)
@@ -157,8 +158,8 @@ void Message::writeHeader(MessageType type, size_t messageSize, uint8_t *dst, si
     XS_CHECK_MSG(bufSize >= MESSAGE_HEADER_SIZE, "Incomplete header");
     int netSize = hostToNetwork((int)messageSize);
     int netType = hostToNetwork((int)type);
-    deMemcpy(dst + 0, &netSize, sizeof(netSize));
-    deMemcpy(dst + 4, &netType, sizeof(netType));
+    std::memcpy(dst + 0, &netSize, sizeof(netSize));
+    std::memcpy(dst + 4, &netType, sizeof(netType));
 }
 
 void Message::writeNoData(vector<uint8_t> &buf) const

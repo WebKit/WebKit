@@ -238,7 +238,7 @@ EGLBoolean GetSyncAttribKHR(Thread *thread,
 }
 
 EGLint LabelObjectKHR(Thread *thread,
-                      Display *display,
+                      ThreadSafeDisplay *display,
                       ObjectType objectTypePacked,
                       LabeledObject *labeledObject,
                       EGLLabelKHR label)
@@ -396,7 +396,7 @@ const char *QueryDeviceStringEXT(Thread *thread, Device *dev, EGLint name)
 }
 
 EGLBoolean QueryDisplayAttribEXT(Thread *thread,
-                                 Display *display,
+                                 ThreadSafeDisplay *display,
                                  EGLint attribute,
                                  EGLAttrib *value)
 {
@@ -744,20 +744,20 @@ EGLint ProgramCacheResizeANGLE(Thread *thread,
     return display->programCacheResize(limit, mode);
 }
 
-const char *QueryStringiANGLE(Thread *thread, Display *display, EGLint name, EGLint index)
+const char *QueryStringiANGLE(Thread *thread, ThreadSafeDisplay *display, EGLint name, EGLint index)
 {
     thread->setSuccess();
     return display->queryStringi(name, index);
 }
 
-void ReleaseHighPowerGPUANGLE(Thread *thread, Display *display, gl::Context *context)
+void ReleaseHighPowerGPUANGLE(Thread *thread, ThreadSafeDisplay *display, gl::Context *context)
 {
     ANGLE_EGL_TRY(thread, context->releaseHighPowerGPU(), "eglReleaseHighPowerGPUANGLE", display);
 
     thread->setSuccess();
 }
 
-void ReacquireHighPowerGPUANGLE(Thread *thread, Display *display, gl::Context *context)
+void ReacquireHighPowerGPUANGLE(Thread *thread, ThreadSafeDisplay *display, gl::Context *context)
 {
     ANGLE_EGL_TRY(thread, context->reacquireHighPowerGPU(), "eglReacquireHighPowerGPUANGLE",
                   display);
@@ -765,14 +765,17 @@ void ReacquireHighPowerGPUANGLE(Thread *thread, Display *display, gl::Context *c
     thread->setSuccess();
 }
 
-void HandleGPUSwitchANGLE(Thread *thread, Display *display)
+void HandleGPUSwitchANGLE(Thread *thread, ThreadSafeDisplay *display)
 {
     ANGLE_EGL_TRY(thread, display->handleGPUSwitch(), "eglHandleGPUSwitchANGLE", display);
 
     thread->setSuccess();
 }
 
-void ForceGPUSwitchANGLE(Thread *thread, Display *display, EGLint gpuIDHigh, EGLint gpuIDLow)
+void ForceGPUSwitchANGLE(Thread *thread,
+                         ThreadSafeDisplay *display,
+                         EGLint gpuIDHigh,
+                         EGLint gpuIDLow)
 {
     ANGLE_EGL_TRY(thread, display->forceGPUSwitch(gpuIDHigh, gpuIDLow), "eglForceGPUSwitchANGLE",
                   display);
@@ -780,7 +783,7 @@ void ForceGPUSwitchANGLE(Thread *thread, Display *display, EGLint gpuIDHigh, EGL
     thread->setSuccess();
 }
 
-void WaitUntilWorkScheduledANGLE(Thread *thread, Display *display)
+void WaitUntilWorkScheduledANGLE(Thread *thread, ThreadSafeDisplay *display)
 {
     ANGLE_EGL_TRY(thread, display->waitUntilWorkScheduled(), "eglWaitUntilWorkScheduledANGLE",
                   display);
@@ -797,7 +800,7 @@ EGLBoolean LoseDeviceANGLE(Thread *thread, Display *display)
 }
 
 EGLBoolean QueryDisplayAttribANGLE(Thread *thread,
-                                   Display *display,
+                                   ThreadSafeDisplay *display,
                                    EGLint attribute,
                                    EGLAttrib *value)
 {
@@ -839,8 +842,8 @@ EGLBoolean QuerySurface64KHR(Thread *thread,
 }
 
 EGLBoolean ExportVkImageANGLE(Thread *thread,
-                              egl::Display *display,
-                              egl::Image *image,
+                              ThreadSafeDisplay *display,
+                              Image *image,
                               void *vk_image,
                               void *vk_image_create_info)
 {
@@ -864,19 +867,28 @@ EGLBoolean SetDamageRegionKHR(Thread *thread,
 }
 
 EGLBoolean QueryDmaBufFormatsEXT(Thread *thread,
-                                 egl::Display *display,
+                                 egl::ThreadSafeDisplay *display,
                                  EGLint max_formats,
                                  EGLint *formats,
                                  EGLint *num_formats)
 {
-    ANGLE_EGL_TRY_RETURN(thread, display->queryDmaBufFormats(max_formats, formats, num_formats),
+    angle::Span<EGLint> formatsOut;
+    if (max_formats > 0)
+    {
+        // SAFETY: EGL_EXT_image_dma_buf_import_modifiers requires |formats| to point to at least
+        // |max_formats| elements when |max_formats| is positive.
+        formatsOut =
+            ANGLE_UNSAFE_BUFFERS(angle::Span<EGLint>(formats, static_cast<size_t>(max_formats)));
+    }
+
+    ANGLE_EGL_TRY_RETURN(thread, display->queryDmaBufFormats(formatsOut, num_formats),
                          "eglQueryDmaBufFormatsEXT", display, EGL_FALSE);
     thread->setSuccess();
     return EGL_TRUE;
 }
 
 EGLBoolean QueryDmaBufModifiersEXT(Thread *thread,
-                                   egl::Display *display,
+                                   egl::ThreadSafeDisplay *display,
                                    EGLint format,
                                    EGLint max_modifiers,
                                    EGLuint64KHR *modifiers,
@@ -926,7 +938,7 @@ void SetValidationEnabledANGLE(Thread *thread, EGLBoolean validationState)
 }
 
 EGLBoolean QuerySupportedCompressionRatesEXT(Thread *thread,
-                                             egl::Display *display,
+                                             egl::ThreadSafeDisplay *display,
                                              egl::Config *configPacked,
                                              const EGLAttrib *attrib_list,
                                              EGLint *rates,

@@ -226,9 +226,11 @@ void TestSessionExecutor::enterTestGroup(const std::string &casePath)
 void TestSessionExecutor::leaveTestGroup(const std::string &casePath)
 {
     m_groupsDurationTime[casePath] = deGetMicroseconds() - m_groupsDurationTime[casePath];
-    if (m_subprocessTestExecutor.isSubprocessCase(casePath, false, true))
+    if (!m_subprocessTestExecutor.inSubprocessCaseCount() &&
+        m_subprocessTestExecutor.isSubprocessCase(casePath, false, true))
     {
         m_subprocessTestExecutor.spawnSubprocessCases(casePath);
+        m_subprocessTestExecutor.logSubprocessResults();
         m_subprocessTestExecutor.updateRunStatus(m_status);
     }
 }
@@ -244,8 +246,12 @@ bool TestSessionExecutor::enterTestCase(TestCase *testCase, const std::string &c
 #endif
     bool initOk = false;
 
-    const int addResult     = m_subprocessTestExecutor.addSubprocessCase(casePath);
+    const int addResult     = m_subprocessTestExecutor.addSubprocessCase(casePath, caseType);
     const bool inSubprocess = m_subprocessTestExecutor.inSubprocessCaseCount() != 0u;
+
+    // A case run in a subprocess is logged when its group is left, with the subprocess's result.
+    if (addResult >= 0 && !inSubprocess)
+        return true;
 
     if (addResult < 0) // for the tests that are not a part of subprocess
     {
@@ -265,10 +271,7 @@ bool TestSessionExecutor::enterTestCase(TestCase *testCase, const std::string &c
 
     try
     {
-        if (inSubprocess || (m_subprocessTestExecutor.getSubprocessCaseCount() == 0u) || (addResult < 0))
-        {
-            m_caseExecutor->init(testCase, casePath);
-        }
+        m_caseExecutor->init(testCase, casePath);
         initOk = true;
     }
     catch (const std::bad_alloc &)
@@ -301,22 +304,15 @@ void TestSessionExecutor::leaveTestCase(TestCase *testCase, const std::string &c
 {
     TestLog &log = m_testCtx.getLog();
 
-    const bool executeDeinit = (m_subprocessTestExecutor.inSubprocessCaseCount() ||
-                                (m_subprocessTestExecutor.getSubprocessCaseCount() == 0u) ||
-                                (m_subprocessTestExecutor.isSubprocessCase(casePath, true) == false));
+    // A case run in a subprocess was not started here; it is logged when its group is left.
+    if (!m_subprocessTestExecutor.inSubprocessCaseCount() && m_subprocessTestExecutor.getSubprocessCaseCount() &&
+        m_subprocessTestExecutor.isSubprocessCase(casePath, true))
+        return;
 
     // De-init case.
     try
     {
-        if (executeDeinit)
-        {
-            m_caseExecutor->deinit(testCase);
-        }
-        else
-        {
-            // testResult must not be QP_TEST_RESULT_LAST
-            m_testCtx.setTestResult(QP_TEST_RESULT_PENDING, "Pending");
-        }
+        m_caseExecutor->deinit(testCase);
     }
     catch (const tcu::Exception &e)
     {
@@ -348,53 +344,47 @@ void TestSessionExecutor::leaveTestCase(TestCase *testCase, const std::string &c
         m_isInTestCase = false;
         m_testCtx.getLog().endCase(testResult, testResultDesc);
 
-        if (executeDeinit)
-        {
-            // Update statistics.
-            print("  %s (%s)\n", qpGetTestResultName(testResult), testResultDesc);
-        }
+        // Update statistics.
+        print("  %s (%s)\n", qpGetTestResultName(testResult), testResultDesc);
 
 #if (DE_OS == DE_OS_WIN32)
         fflush(stdout);
 #endif
-        if (executeDeinit)
+        if (!m_caseExecutor->usesLocalStatus(m_testCtx))
         {
-            if (!m_caseExecutor->usesLocalStatus(m_testCtx))
+            m_status.numExecuted += 1;
+            switch (testResult)
             {
-                m_status.numExecuted += 1;
-                switch (testResult)
-                {
-                case QP_TEST_RESULT_PASS:
-                    m_status.numPassed += 1;
-                    break;
-                case QP_TEST_RESULT_NOT_SUPPORTED:
-                    m_status.numNotSupported += 1;
-                    break;
-                case QP_TEST_RESULT_QUALITY_WARNING:
-                    m_status.numWarnings += 1;
-                    break;
-                case QP_TEST_RESULT_COMPATIBILITY_WARNING:
-                    m_status.numWarnings += 1;
-                    break;
-                case QP_TEST_RESULT_CAPABILITY_WARNING:
-                    m_status.numWarnings += 1;
-                    break;
-                case QP_TEST_RESULT_WAIVER:
-                    m_status.numWaived += 1;
-                    break;
-                case QP_TEST_RESULT_DEVICE_LOST:
-                    m_status.numDeviceLost += 1;
-                    m_status.numFailed += 1;
-                    break;
-                default:
-                    m_status.numFailed += 1;
-                    break;
-                }
+            case QP_TEST_RESULT_PASS:
+                m_status.numPassed += 1;
+                break;
+            case QP_TEST_RESULT_NOT_SUPPORTED:
+                m_status.numNotSupported += 1;
+                break;
+            case QP_TEST_RESULT_QUALITY_WARNING:
+                m_status.numWarnings += 1;
+                break;
+            case QP_TEST_RESULT_COMPATIBILITY_WARNING:
+                m_status.numWarnings += 1;
+                break;
+            case QP_TEST_RESULT_CAPABILITY_WARNING:
+                m_status.numWarnings += 1;
+                break;
+            case QP_TEST_RESULT_WAIVER:
+                m_status.numWaived += 1;
+                break;
+            case QP_TEST_RESULT_DEVICE_LOST:
+                m_status.numDeviceLost += 1;
+                m_status.numFailed += 1;
+                break;
+            default:
+                m_status.numFailed += 1;
+                break;
             }
-            else
-            {
-                m_caseExecutor->updateGlobalStatus(m_status);
-            }
+        }
+        else
+        {
+            m_caseExecutor->updateGlobalStatus(m_status);
         }
 
         // terminateAfter, Resource error or any error in deinit means that execution should end

@@ -28,10 +28,8 @@ struct Format final : private angle::NonCopyable
     inline constexpr Format(FormatID id,
                             GLenum glFormat,
                             GLenum fboFormat,
-                            rx::MipGenerationFunction mipGen,
-                            const rx::FastCopyFunctionMap &fastCopyFunctions,
-                            rx::PixelReadFunction colorRead,
-                            rx::PixelWriteFunction colorWrite,
+                            uint8_t mipGenIndex,
+                            uint8_t colorReadWriteIndex,
                             GLenum componentType,
                             GLuint redBits,
                             GLuint greenBits,
@@ -86,7 +84,18 @@ struct Format final : private angle::NonCopyable
 
     bool operator==(const Format &other) const { return this->id == other.id; }
 
+    rx::MipGenerationFunction mipGenerationFunction() const;
+    rx::PixelReadFunction pixelReadFunction() const;
+    rx::PixelWriteFunction pixelWriteFunction() const;
+
     FormatID id;
+    uint8_t mipGenerationFunctionIndex;
+    uint8_t pixelReadWriteFunctionIndex;
+    bool isBlock;
+    bool isFixed;
+    bool isScaled;
+    bool isSRGB;
+    bool isYUV;
 
     // The closest matching GL internal format for the storage this format uses. Note that this
     // may be a different internal format than the one this ANGLE format is used for.
@@ -96,13 +105,6 @@ struct Format final : private angle::NonCopyable
     // This might not be the same as the glInternalFormat, since some DXGI formats don't have
     // matching GL format enums, like BGRA4, BGR5A1 and B5G6R6.
     GLenum fboImplementationInternalFormat;
-
-    rx::MipGenerationFunction mipGenerationFunction;
-    rx::PixelReadFunction pixelReadFunction;
-    rx::PixelWriteFunction pixelWriteFunction;
-
-    // A map from a gl::FormatType to a fast pixel copy function for this format.
-    const rx::FastCopyFunctionMap &fastCopyFunctions;
 
     GLenum componentType;
 
@@ -122,15 +124,11 @@ struct Format final : private angle::NonCopyable
 
     GLuint channelCount;
 
-    bool isBlock;
-    bool isFixed;
-    bool isScaled;
-    bool isSRGB;
-    bool isYUV;
-
     // For vertex formats only. Returns the "type" value for glVertexAttribPointer etc.
     gl::VertexAttribType vertexAttribType;
 };
+
+static_assert(sizeof(Format) == 64, "Unexpected Format size");
 
 constexpr GLuint GetChannelCount(GLuint redBits,
                                  GLuint greenBits,
@@ -148,10 +146,8 @@ constexpr GLuint GetChannelCount(GLuint redBits,
 constexpr Format::Format(FormatID id,
                          GLenum glFormat,
                          GLenum fboFormat,
-                         rx::MipGenerationFunction mipGen,
-                         const rx::FastCopyFunctionMap &fastCopyFunctions,
-                         rx::PixelReadFunction colorRead,
-                         rx::PixelWriteFunction colorWrite,
+                         uint8_t mipGenIndex,
+                         uint8_t colorReadWriteIndex,
                          GLenum componentType,
                          GLuint redBits,
                          GLuint greenBits,
@@ -169,12 +165,15 @@ constexpr Format::Format(FormatID id,
                          bool isYUV,
                          gl::VertexAttribType vertexAttribType)
     : id(id),
+      mipGenerationFunctionIndex(mipGenIndex),
+      pixelReadWriteFunctionIndex(colorReadWriteIndex),
+      isBlock(isBlock),
+      isFixed(isFixed),
+      isScaled(isScaled),
+      isSRGB(isSRGB),
+      isYUV(isYUV),
       glInternalFormat(glFormat),
       fboImplementationInternalFormat(fboFormat),
-      mipGenerationFunction(mipGen),
-      pixelReadFunction(colorRead),
-      pixelWriteFunction(colorWrite),
-      fastCopyFunctions(fastCopyFunctions),
       componentType(componentType),
       redBits(redBits),
       greenBits(greenBits),
@@ -192,11 +191,6 @@ constexpr Format::Format(FormatID id,
                                    luminanceBits,
                                    depthBits,
                                    stencilBits)),
-      isBlock(isBlock),
-      isFixed(isFixed),
-      isScaled(isScaled),
-      isSRGB(isSRGB),
-      isYUV(isYUV),
       vertexAttribType(vertexAttribType)
 {}
 

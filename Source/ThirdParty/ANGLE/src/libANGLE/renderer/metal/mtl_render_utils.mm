@@ -2337,19 +2337,20 @@ angle::Result IndexGeneratorUtils::generateLineLoopLastSegmentFromElementsArrayC
     return generateLineLoopLastSegment(contextMtl, first, last, params.dstBuffer, params.dstOffset);
 }
 
-angle::Result VisibilityResultUtils::getVisibilityResultCombinePipeline(
+angle::Result VisibilityResultUtils::ShaderCache::getShader(
     ContextMtl *contextMtl,
     bool keepOldValue,
-    angle::ObjCPtr<id<MTLComputePipelineState>> *outComputePipeline)
+    angle::ObjCPtr<id<MTLFunction>> *outShader)
 {
-    // There is no guarantee Objective-C's BOOL is equal to bool, so casting just in case.
-    BOOL keepOldValueVal = keepOldValue;
-    angle::ObjCPtr<id<MTLFunction>> &shader =
-        mVisibilityResultCombineComputeShaders[keepOldValueVal];
-    if (!shader)
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
+    angle::ObjCPtr<id<MTLFunction>> &cachedShader =
+        mVisibilityResultCombineComputeShaders[keepOldValue ? 1 : 0];
+    if (!cachedShader)
     {
         ANGLE_MTL_OBJC_SCOPE
         {
+            // There is no guarantee Objective-C's BOOL is equal to bool, so casting just in case.
+            BOOL keepOldValueVal = keepOldValue;
             angle::ObjCPtr<MTLFunctionConstantValues> funcConstants =
                 angle::adoptObjCPtr([[MTLFunctionConstantValues alloc] init]);
 
@@ -2358,10 +2359,20 @@ angle::Result VisibilityResultUtils::getVisibilityResultCombinePipeline(
                                    withName:VISIBILITY_RESULT_KEEP_OLD_VAL_CONSTANT_NAME];
 
             ANGLE_TRY(EnsureSpecializedShaderInitialized(contextMtl, @"combineVisibilityResult",
-                                                         funcConstants, &shader));
+                                                         funcConstants, &cachedShader));
         }
     }
+    *outShader = cachedShader;
+    return angle::Result::Continue;
+}
 
+angle::Result VisibilityResultUtils::getVisibilityResultCombinePipeline(
+    ContextMtl *contextMtl,
+    bool keepOldValue,
+    angle::ObjCPtr<id<MTLComputePipelineState>> *outComputePipeline)
+{
+    angle::ObjCPtr<id<MTLFunction>> shader;
+    ANGLE_TRY(mShaderCache.getShader(contextMtl, keepOldValue, &shader));
     return contextMtl->getPipelineCache().getComputePipeline(contextMtl, shader,
                                                              outComputePipeline);
 }

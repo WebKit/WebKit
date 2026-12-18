@@ -4196,7 +4196,8 @@ precision highp float;
 {
 )";
 
-        const auto &assign = index == 0 ? kAssign1 : kAssign2;
+        const std::array<const char *, kImplMaxDrawBuffers> &assign =
+            index == 0 ? kAssign1 : kAssign2;
         for (GLint drawBuffer = 0; drawBuffer < maxDrawBuffers; ++drawBuffer)
         {
             fsStr[index] << assign[drawBuffer] << "\n";

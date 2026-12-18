@@ -7,9 +7,9 @@
 // egl_utils.cpp: Utility routines specific to the EGL->EGL implementation.
 
 #include "libANGLE/renderer/gl/egl/egl_utils.h"
-#include "common/unsafe_buffers.h"
 
 #include "common/debug.h"
+#include "common/span.h"
 
 namespace rx
 {
@@ -18,14 +18,11 @@ namespace native_egl
 {
 
 AttributeVector TrimAttributeMap(const egl::AttributeMap &attributes,
-                                 const EGLint *forwardAttribs,
-                                 size_t forwardAttribsCount)
+                                 angle::Span<const EGLint> forwardAttribs)
 {
     AttributeVector result;
-    for (size_t forwardAttribIndex = 0; forwardAttribIndex < forwardAttribsCount;
-         forwardAttribIndex++)
+    for (EGLint forwardAttrib : forwardAttribs)
     {
-        EGLint forwardAttrib = ANGLE_UNSAFE_TODO(forwardAttribs[forwardAttribIndex]);
         if (attributes.contains(forwardAttrib))
         {
             result.push_back(forwardAttrib);

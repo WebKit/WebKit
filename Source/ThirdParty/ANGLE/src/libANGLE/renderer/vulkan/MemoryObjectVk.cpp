@@ -8,6 +8,7 @@
 #include "libANGLE/renderer/vulkan/MemoryObjectVk.h"
 
 #include "common/debug.h"
+#include "common/span.h"
 #include "common/vulkan/vk_headers.h"
 #include "libANGLE/Context.h"
 #include "libANGLE/renderer/vulkan/ContextVk.h"
@@ -261,9 +262,9 @@ angle::Result MemoryObjectVk::createImage(
     ASSERT(externalMemoryRequirements.size == mSize);
 
     VkMemoryPropertyFlags flags = hasProtectedContent ? VK_MEMORY_PROPERTY_PROTECTED_BIT : 0;
-    return image->initExternalMemory(contextVk, renderer->getMemoryProperties(),
-                                     externalMemoryRequirements, 1, &importMemoryInfo,
-                                     contextVk->getDeviceQueueIndex(), flags);
+    return image->initExternalMemory(
+        contextVk, renderer->getMemoryProperties(), externalMemoryRequirements,
+        angle::span_from_ref(importMemoryInfo), contextVk->getDeviceQueueIndex(), flags);
 }
 
 }  // namespace rx

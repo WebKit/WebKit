@@ -179,7 +179,6 @@ class ResourceMap final : angle::NonCopyable
                  GLuint flatIndex,
                  typename HashMap::const_iterator hashIndex,
                  bool skipNulls);
-        void skipNullHashedResources();
         void updateValue();
 
         const ResourceMap &mOrigin;
@@ -203,6 +202,8 @@ class ResourceMap final : angle::NonCopyable
 
     // Used by iterators and related functions only (due to lack of thread safety).
     GLuint nextResource(size_t flatIndex, bool skipNulls) const;
+    typename HashMap::const_iterator skipNullHashedResources(
+        typename HashMap::const_iterator hashIndex) const;
     GLuint getFlatEndIndex() const;
 
     // constexpr methods cannot contain reinterpret_cast, so we need a static method.
@@ -514,7 +515,8 @@ template <typename ResourceType, typename IDType>
 typename ResourceMap<ResourceType, IDType>::Iterator ResourceMap<ResourceType, IDType>::begin()
     const
 {
-    return Iterator(*this, nextResource(0, true), mHashedResources.begin(), true);
+    return Iterator(*this, nextResource(0, true), skipNullHashedResources(mHashedResources.begin()),
+                    true);
 }
 
 template <typename ResourceType, typename IDType>
@@ -600,6 +602,20 @@ GLuint ResourceMap<ResourceType, IDType>::nextResource(size_t flatIndex, bool sk
 }
 
 template <typename ResourceType, typename IDType>
+typename ResourceMap<ResourceType, IDType>::HashMap::const_iterator
+ResourceMap<ResourceType, IDType>::skipNullHashedResources(
+    typename HashMap::const_iterator hashIndex) const
+{
+    // Like nextResource() with skipNulls, but for the hash map.  The hash map never holds
+    // InvalidPointer(), as erase() removes the entry, but it holds nulls for reserved handles.
+    while (hashIndex != mHashedResources.end() && hashIndex->second == nullptr)
+    {
+        ++hashIndex;
+    }
+    return hashIndex;
+}
+
+template <typename ResourceType, typename IDType>
 GLuint ResourceMap<ResourceType, IDType>::getFlatEndIndex() const
 {
     if constexpr (kAdditionalFlatResourcesSize > 0)
@@ -624,7 +640,6 @@ ResourceMap<ResourceType, IDType>::Iterator::Iterator(
     bool skipNulls)
     : mOrigin(origin), mFlatIndex(flatIndex), mHashIndex(hashIndex), mSkipNulls(skipNulls)
 {
-    skipNullHashedResources();
     updateValue();
 }
 
@@ -650,9 +665,12 @@ ResourceMap<ResourceType, IDType>::Iterator::operator++()
     }
     else
     {
-        mHashIndex++;
+        ++mHashIndex;
+        if (mSkipNulls)
+        {
+            mHashIndex = mOrigin.skipNullHashedResources(mHashIndex);
+        }
     }
-    skipNullHashedResources();
     updateValue();
     return *this;
 }
@@ -669,21 +687,6 @@ const typename ResourceMap<ResourceType, IDType>::IndexAndResource &
 ResourceMap<ResourceType, IDType>::Iterator::operator*() const
 {
     return mValue;
-}
-
-template <typename ResourceType, typename IDType>
-void ResourceMap<ResourceType, IDType>::Iterator::skipNullHashedResources()
-{
-    // Reserved handles are stored as nullptr. nextResource() skips them in the flat arrays; skip
-    // them in the hash map here.
-    if (!mSkipNulls || mFlatIndex < mOrigin.getFlatEndIndex())
-    {
-        return;
-    }
-    while (mHashIndex != mOrigin.mHashedResources.end() && mHashIndex->second == nullptr)
-    {
-        mHashIndex++;
-    }
 }
 
 template <typename ResourceType, typename IDType>

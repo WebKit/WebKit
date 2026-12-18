@@ -27,7 +27,7 @@
 
 #include "tcuSeedBuilder.hpp"
 
-#include "deMemory.h"
+#include <cstring>
 
 namespace tcu
 {
@@ -179,7 +179,7 @@ SeedBuilder &operator<<(SeedBuilder &builder, float value)
     // \note Assume that float has same endianess as uint32.
     uint32_t val;
 
-    deMemcpy(&val, &value, sizeof(uint32_t));
+    std::memcpy(&val, &value, sizeof(uint32_t));
 
     {
         const uint8_t data[] = {
@@ -199,7 +199,7 @@ SeedBuilder &operator<<(SeedBuilder &builder, double value)
     // \note Assume that double has same endianess as uint64.
     uint64_t val;
 
-    deMemcpy(&val, &value, sizeof(uint64_t));
+    std::memcpy(&val, &value, sizeof(uint64_t));
 
     const uint8_t data[] = {
         (uint8_t)(val & 0xFFu),         (uint8_t)((val >> 8) & 0xFFu),

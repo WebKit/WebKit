@@ -14,6 +14,7 @@
 #include "common/unsafe_buffers.h"
 #include "gpu_info_util/SystemInfo.h"
 #include "libANGLE/Context.h"
+#include "libANGLE/ContextMutex.h"
 #include "libANGLE/Display.h"
 #include "libANGLE/Surface.h"
 #include "libANGLE/renderer/driver_utils.h"
@@ -177,11 +178,25 @@ void DisplayMtl::terminate()
 
 bool DisplayMtl::testDeviceLost()
 {
-#if ANGLE_METAL_LOSE_CONTEXT_ON_ERROR == ANGLE_ENABLED
     return mCmdQueue.isDeviceLost();
-#else
-    return false;
-#endif
+}
+
+egl::Error DisplayMtl::restoreLostDevice(const egl::ThreadSafeDisplay *display)
+{
+    // A Metal device cannot be restored, the entire context would have to be
+    // re-created along with any other EGL objects that reference it.
+    return egl::Error(EGL_BAD_DISPLAY);
+}
+
+bool DisplayMtl::checkDeviceLost() const
+{
+    if (!mCmdQueue.isDeviceLost())
+    {
+        return false;
+    }
+    // Marks the contexts lost once; later calls return at once.
+    mState.notifyDeviceLost();
+    return true;
 }
 
 egl::Error DisplayMtl::loseDevice()
@@ -190,17 +205,6 @@ egl::Error DisplayMtl::loseDevice()
     // lost device leaves it, so that the backend sees the loss as it sees a real one.
     mCmdQueue.loseDevice();
     return egl::NoError();
-}
-
-egl::Error DisplayMtl::restoreLostDevice(const egl::ThreadSafeDisplay *display)
-{
-#if ANGLE_METAL_LOSE_CONTEXT_ON_ERROR == ANGLE_ENABLED
-    // A Metal device cannot be restored, the entire context would have to be
-    // re-created along with any other EGL objects that reference it.
-    return egl::Error(EGL_BAD_DISPLAY);
-#else
-    return egl::NoError();
-#endif
 }
 
 std::string DisplayMtl::getRendererDescription()
@@ -324,7 +328,7 @@ angle::ObjCPtr<id<MTLDevice>> DisplayMtl::getMetalDeviceMatchingAttribute(
             if ([device.name.lowercaseString
                     containsString:[NSString stringWithUTF8String:preferredDeviceString.c_str()]])
             {
-                NSLog(@"Using Metal Device: %@", [device name]);
+                INFO() << "Using Metal Device: " << device.name.UTF8String;
                 return device;
             }
         }
@@ -354,12 +358,25 @@ egl::Error DisplayMtl::waitNative(const gl::Context *context, EGLint engine)
     return egl::NoError();
 }
 
-egl::Error DisplayMtl::waitUntilWorkScheduled()
+egl::Error ThreadSafeDisplayMtl::waitUntilWorkScheduled(egl::ThreadSafeDisplay *display)
 {
-    mState.contextMap.forEach([](gl::Context *context) {
-        auto contextMtl = GetImplAs<ContextMtl>(context);
-        contextMtl->flushCommandBuffer(mtl::WaitUntilScheduled);
-    });
+    // Snapshot context references while holding ContextMap's mutex, then release it before locking
+    // each ContextMutex (respecting the ContextMutex -> ContextMap::mMutex lock order and keeping
+    // each Context alive across flushCommandBuffer()).
+    std::vector<egl::ScopedContextRef> contexts = display->getContextRefs();
+    for (egl::ScopedContextRef &contextRef : contexts)
+    {
+        {
+            gl::Context *context = contextRef.get();
+            egl::ScopedContextMutexLock lock(context->getContextMutex());
+            auto contextMtl = GetImplAs<ContextMtl>(context);
+            contextMtl->flushCommandBuffer(mtl::WaitUntilScheduled);
+        }
+        // Drop the reference while not holding any ContextMutex, in case this was the last
+        // reference to a destroyed context and releaseContextRef() locks its ContextMutex to free
+        // it.
+        contextRef = {};
+    }
     return egl::NoError();
 }
 
@@ -485,9 +502,7 @@ void DisplayMtl::generateExtensions(egl::DisplayExtensions *outExtensions) const
     outExtensions->displaySemaphoreShareGroup = true;
     outExtensions->mtlTextureClientBuffer     = true;
     outExtensions->waitUntilWorkScheduled     = true;
-#if ANGLE_METAL_LOSE_CONTEXT_ON_ERROR == ANGLE_ENABLED
-    outExtensions->loseDeviceANGLE = true;
-#endif
+    outExtensions->loseDeviceANGLE            = true;
 
     if (mFeatures.hasEvents.enabled)
     {
@@ -915,6 +930,9 @@ void DisplayMtl::ensureCapsInitialized() const
     // Metal doesn't support GL_TEXTURE_COMPARE_MODE=GL_NONE for shadow samplers
     mNativeLimitations.noShadowSamplerCompareModeNone = true;
 
+    mNativeLimitations.maxBufferBytes = static_cast<size_t>(
+        std::min<uint64_t>([mMetalDevice maxBufferLength], mtl::kMaxBufferLength));
+
     if (mFeatures.disableProgrammableBlending.enabled || !supportsAppleGPUFamily(1))
     {
         const MTLReadWriteTextureTier readWriteTextureTier = [mMetalDevice readWriteTextureSupport];
@@ -1243,7 +1261,7 @@ void DisplayMtl::initializeFeatures()
                             supportsEitherGPUFamily(3, 1));
 
     // AMD does not support sample_compare with gradients
-    ANGLE_FEATURE_CONDITION((&mFeatures), allowSamplerCompareGradient, !isAMD());
+    ANGLE_FEATURE_CONDITION((&mFeatures), emulateSamplerCompareGradient, isAMD());
 
     // http://anglebug.com/40644746
     // Stencil blit shader is not compiled on Intel & NVIDIA, need investigation.
@@ -1280,8 +1298,9 @@ void DisplayMtl::initializeFeatures()
     ANGLE_FEATURE_CONDITION((&mFeatures), emulateAlphaToCoverage,
                             isSimulator || !supportsAppleGPUFamily(1));
 
-    ANGLE_FEATURE_CONDITION((&mFeatures), useBarycentricCoordinatesForHelperInvocations,
-                            supportsAppleGPUFamily(1) && supportsShaderBarycentricCoordinates());
+    ANGLE_FEATURE_CONDITION(
+        (&mFeatures), useBarycentricCoordinatesForHelperInvocations,
+        supportsAppleGPUFamily(1) && supportsShaderBarycentricCoordinates() && !isAMD());
     ANGLE_FEATURE_CONDITION((&mFeatures), writeHelperSampleMask,
                             supportsAppleGPUFamily(1) &&
                                 !mFeatures.useBarycentricCoordinatesForHelperInvocations.enabled);
@@ -1346,7 +1365,18 @@ void DisplayMtl::initializeFeatures()
     // Apple-specific cubemap derivative transformation is not compatible with
     // the textureGrad shadow sampler emulation. The latter is used only on AMD.
     ASSERT(!mFeatures.preTransformTextureCubeGradDerivatives.enabled ||
-           mFeatures.allowSamplerCompareGradient.enabled);
+           !mFeatures.emulateSamplerCompareGradient.enabled);
+
+    // XOR dynamic indirect indices with a runtime zero driver uniform so Metal/LLVM cannot elide
+    // bounds clamps after branches containing UB (e.g. fast-math Inf/NaN or out-of-range LOD).
+    ANGLE_FEATURE_CONDITION((&mFeatures), obscureIndirectIndices, !isAMD());
+
+    // Use metal::extract_bits(index, 0, 32) instead of XORing with opaqueZero on AMD to avoid
+    // AMD compiler crashes on tmp_array loops. This feature expects that the vendor compiler does
+    // not elide the clamp when extract_bits is used, which is true on AMD so far. Since Apple is
+    // unlikely to update the AMD driver in future OS releases, it is safe to enable this feature
+    // on AMD.
+    ANGLE_FEATURE_CONDITION((&mFeatures), obscureIndirectIndicesWithExtractBits, isAMD());
 }
 
 angle::Result DisplayMtl::initializeShaderLibrary()

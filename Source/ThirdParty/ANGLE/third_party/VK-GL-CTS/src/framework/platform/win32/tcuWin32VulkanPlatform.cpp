@@ -31,7 +31,7 @@
 #include "vkWsiPlatform.hpp"
 
 #include "deUniquePtr.hpp"
-#include "deMemory.h"
+#include <cstring>
 
 #if !defined(DEQP_VULKAN_LIBRARY_PATH)
 #ifdef CTS_USES_VULKANSC
@@ -280,7 +280,7 @@ static void getProcessorInfo(std::ostream &dst)
 {
     SYSTEM_INFO sysInfo;
 
-    deMemset(&sysInfo, 0, sizeof(sysInfo));
+    std::memset(&sysInfo, 0, sizeof(sysInfo));
     GetSystemInfo(&sysInfo);
 
     dst << "arch ";

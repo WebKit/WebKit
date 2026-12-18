@@ -8,9 +8,10 @@
 //
 
 #include "libANGLE/renderer/vulkan/SurfaceVk.h"
-#include "common/unsafe_buffers.h"
 
 #include "common/debug.h"
+#include "common/span.h"
+#include "common/unsafe_buffers.h"
 #include "libANGLE/Context.h"
 #include "libANGLE/Display.h"
 #include "libANGLE/Surface.h"
@@ -21,6 +22,24 @@
 #include "libANGLE/renderer/vulkan/vk_format_utils.h"
 #include "libANGLE/renderer/vulkan/vk_renderer.h"
 #include "libANGLE/trace.h"
+
+// Surface loss is not a context error, and the pending commands of the context are still valid.
+// Don't report it through |handleError()|, which would discard those commands.
+#define ANGLE_VKSURFACE_TRY(context, command)                                            \
+    do                                                                                   \
+    {                                                                                    \
+        const VkResult ANGLE_LOCAL_VAR = command;                                        \
+        if (ANGLE_UNLIKELY(ANGLE_LOCAL_VAR == VK_ERROR_SURFACE_LOST_KHR))                \
+        {                                                                                \
+            WARN() << "The surface is lost.";                                            \
+            return angle::Result::Stop;                                                  \
+        }                                                                                \
+        if (ANGLE_UNLIKELY(ANGLE_LOCAL_VAR != VK_SUCCESS))                               \
+        {                                                                                \
+            (context)->handleError(ANGLE_LOCAL_VAR, __FILE__, ANGLE_FUNCTION, __LINE__); \
+            return angle::Result::Stop;                                                  \
+        }                                                                                \
+    } while (0)
 
 namespace rx
 {
@@ -515,13 +534,11 @@ void DestroyPresentHistory(vk::Renderer *renderer,
 }
 
 bool IsCompatiblePresentMode(vk::PresentMode mode,
-                             VkPresentModeKHR *compatibleModes,
-                             size_t compatibleModesCount)
+                             angle::Span<const VkPresentModeKHR> compatibleModes)
 {
-    VkPresentModeKHR vkMode              = vk::ConvertPresentModeToVkPresentMode(mode);
-    VkPresentModeKHR *compatibleModesEnd =
-        ANGLE_UNSAFE_TODO(compatibleModes + compatibleModesCount);
-    return std::find(compatibleModes, compatibleModesEnd, vkMode) != compatibleModesEnd;
+    VkPresentModeKHR vkMode = vk::ConvertPresentModeToVkPresentMode(mode);
+    return std::find(compatibleModes.begin(), compatibleModes.end(), vkMode) !=
+           compatibleModes.end();
 }
 
 impl::SurfaceSizeState GetSizeState(const std::atomic<impl::SurfaceSizeState> &sizeState)
@@ -1801,8 +1818,8 @@ angle::Result WindowSurfaceVk::createSwapchain(vk::ErrorContext *context)
     mLastSwapchain = VK_NULL_HANDLE;
 
     VkSwapchainKHR newSwapchain = VK_NULL_HANDLE;
-    ANGLE_VK_TRY(context,
-                 VK_CALL(vkCreateSwapchainKHR, device, &swapchainInfo, nullptr, &newSwapchain));
+    ANGLE_VKSURFACE_TRY(
+        context, VK_CALL(vkCreateSwapchainKHR, device, &swapchainInfo, nullptr, &newSwapchain));
     mLastSwapchain = newSwapchain;
 
     // If frame timestamp was enabled for the surface, [re]enable it when [re]creating the swapchain
@@ -2057,9 +2074,8 @@ angle::Result WindowSurfaceVk::queryAndAdjustSurfaceCaps(
             }
         }
 
-        ANGLE_VK_TRY(context, VK_CALL(vkGetPhysicalDeviceSurfaceCapabilities2KHR, physicalDevice,
-                                      &surfaceInfo2, &surfaceCaps2));
-
+        ANGLE_VKSURFACE_TRY(context, VK_CALL(vkGetPhysicalDeviceSurfaceCapabilities2KHR,
+                                             physicalDevice, &surfaceInfo2, &surfaceCaps2));
         if (compatibleModes.pPresentModes != nullptr)
         {
             // http://anglebug.com/368647924: in case of multiple drivers vulkan loader causes
@@ -2094,17 +2110,16 @@ angle::Result WindowSurfaceVk::queryAndAdjustSurfaceCaps(
 
                 // The implementation must always return the given present mode as compatible with
                 // itself.
-                ASSERT(IsCompatiblePresentMode(presentMode, compatiblePresentModesOut->data(),
-                                               compatiblePresentModesOut->size()));
+                ASSERT(IsCompatiblePresentMode(presentMode, *compatiblePresentModesOut));
 
                 // On Android we expect VK_PRESENT_MODE_SHARED_DEMAND_REFRESH_KHR and
                 // VK_PRESENT_MODE_SHARED_CONTINUOUS_REFRESH_KHR to be compatible.
-                ASSERT(!IsAndroid() || !IsSharedPresentMode(presentMode) ||
-                       IsCompatiblePresentMode(
-                           presentMode == vk::PresentMode::SharedDemandRefreshKHR
-                               ? vk::PresentMode::SharedContinuousRefreshKHR
-                               : vk::PresentMode::SharedDemandRefreshKHR,
-                           compatiblePresentModesOut->data(), compatiblePresentModesOut->size()));
+                ASSERT(
+                    !IsAndroid() || !IsSharedPresentMode(presentMode) ||
+                    IsCompatiblePresentMode(presentMode == vk::PresentMode::SharedDemandRefreshKHR
+                                                ? vk::PresentMode::SharedContinuousRefreshKHR
+                                                : vk::PresentMode::SharedDemandRefreshKHR,
+                                            *compatiblePresentModesOut));
             }
         }
 
@@ -2112,8 +2127,8 @@ angle::Result WindowSurfaceVk::queryAndAdjustSurfaceCaps(
     }
     else
     {
-        ANGLE_VK_TRY(context, VK_CALL(vkGetPhysicalDeviceSurfaceCapabilitiesKHR, physicalDevice,
-                                      mSurface, surfaceCapsOut));
+        ANGLE_VKSURFACE_TRY(context, VK_CALL(vkGetPhysicalDeviceSurfaceCapabilitiesKHR,
+                                             physicalDevice, mSurface, surfaceCapsOut));
         if (compatiblePresentModesOut != nullptr)
         {
             // Without VK_EXT_surface_maintenance1, each present mode can be considered only
@@ -2491,14 +2506,13 @@ angle::Result WindowSurfaceVk::checkSwapchainOutOfDate(vk::ErrorContext *context
     // from the error.  If the present mode is (incompatibly) changed, the swapchain needs to be
     // recreated as well.
     if (presentOutOfDate || isFailure ||
-        !IsCompatiblePresentMode(desiredSwapchainPresentMode, mCompatiblePresentModes.data(),
-                                 mCompatiblePresentModes.size()))
+        !IsCompatiblePresentMode(desiredSwapchainPresentMode, mCompatiblePresentModes))
     {
         invalidateSwapchain(context->getRenderer());
         mSwapchainPresentMode = desiredSwapchainPresentMode;
         if (isFailure)
         {
-            ANGLE_VK_TRY(context, presentResult);
+            ANGLE_VKSURFACE_TRY(context, presentResult);
             UNREACHABLE();
         }
     }
@@ -2867,8 +2881,7 @@ angle::Result WindowSurfaceVk::present(ContextVk *contextVk,
         // Update the present mode if necessary and possible
         vk::PresentMode desiredSwapchainPresentMode = getDesiredSwapchainPresentMode();
         if (mSwapchainPresentMode != desiredSwapchainPresentMode &&
-            IsCompatiblePresentMode(desiredSwapchainPresentMode, mCompatiblePresentModes.data(),
-                                    mCompatiblePresentModes.size()))
+            IsCompatiblePresentMode(desiredSwapchainPresentMode, mCompatiblePresentModes))
         {
             presentMode = vk::ConvertPresentModeToVkPresentMode(desiredSwapchainPresentMode);
 
@@ -3184,7 +3197,7 @@ angle::Result WindowSurfaceVk::doDeferredAcquireNextImage(vk::ErrorContext *cont
         }
     }
 
-    ANGLE_VK_TRY(context, result);
+    ANGLE_VKSURFACE_TRY(context, result);
 
     return angle::Result::Continue;
 }

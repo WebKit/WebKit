@@ -23,7 +23,7 @@
 
 #include "deSha1.h"
 
-#include "deMemory.h"
+#include <string.h>
 
 DE_BEGIN_EXTERN_C
 
@@ -45,7 +45,7 @@ void deSha1Stream_init(deSha1Stream *stream)
     stream->size = 0;
 
     /* Set the initial 16 deUint32s that contain real data to zeros. */
-    deMemset(stream->data, 0, 16 * sizeof(uint32_t));
+    memset(stream->data, 0, 16 * sizeof(uint32_t));
 
     stream->hash[0] = 0x67452301u;
     stream->hash[1] = 0xEFCDAB89u;
@@ -121,7 +121,7 @@ static void deSha1Stream_flushChunk(deSha1Stream *stream)
         stream->hash[4] += e;
 
         /* Set the initial 16 deUint32s that contain the real data to zeros. */
-        deMemset(stream->data, 0, 16 * sizeof(uint32_t));
+        memset(stream->data, 0, 16 * sizeof(uint32_t));
     }
 }
 
@@ -186,7 +186,7 @@ void deSha1Stream_finalize(deSha1Stream *stream, deSha1 *hash)
     deSha1Stream_process(stream, sizeof(lengthData), lengthData);
     DE_ASSERT(stream->size % CHUNK_BYTE_SIZE == 0);
 
-    deMemcpy(hash->hash, stream->hash, sizeof(hash->hash));
+    memcpy(hash->hash, stream->hash, sizeof(hash->hash));
 }
 
 void deSha1_compute(deSha1 *hash, size_t size, const void *data)
@@ -218,7 +218,7 @@ bool deSha1_parse(deSha1 *hash, const char *buffer)
 {
     size_t charNdx;
 
-    deMemset(hash->hash, 0, sizeof(hash->hash));
+    memset(hash->hash, 0, sizeof(hash->hash));
 
     for (charNdx = 0; charNdx < 40; charNdx++)
     {
@@ -241,8 +241,8 @@ bool deSha1_parse(deSha1 *hash, const char *buffer)
 
 bool deSha1_equal(const deSha1 *a, const deSha1 *b)
 {
-    /* \note deMemcmp() can only be used for equality. It doesn't provide correct ordering between hashes. */
-    return deMemCmp(a->hash, b->hash, sizeof(b->hash)) == 0;
+    /* \note memcmp() can only be used for equality. It doesn't provide correct ordering between hashes. */
+    return memcmp(a->hash, b->hash, sizeof(b->hash)) == 0;
 }
 
 void deSha1_selfTest(void)
@@ -282,7 +282,7 @@ void deSha1_selfTest(void)
         for (stringNdx = 0; stringNdx < DE_LENGTH_OF_ARRAY(validHashStrings); stringNdx++)
         {
             deSha1 hash;
-            deMemset(&hash, garbage, sizeof(deSha1));
+            memset(&hash, garbage, sizeof(deSha1));
             DE_TEST_ASSERT(deSha1_parse(&hash, validHashStrings[stringNdx]));
         }
     }
@@ -294,7 +294,7 @@ void deSha1_selfTest(void)
         for (stringNdx = 0; stringNdx < DE_LENGTH_OF_ARRAY(invalidHashStrings); stringNdx++)
         {
             deSha1 hash;
-            deMemset(&hash, garbage, sizeof(deSha1));
+            memset(&hash, garbage, sizeof(deSha1));
             DE_TEST_ASSERT(!deSha1_parse(&hash, invalidHashStrings[stringNdx]));
         }
     }
@@ -308,8 +308,8 @@ void deSha1_selfTest(void)
             deSha1 hashA;
             deSha1 hashB;
 
-            deMemset(&hashA, garbage, sizeof(deSha1));
-            deMemset(&hashB, garbage, sizeof(deSha1));
+            memset(&hashA, garbage, sizeof(deSha1));
+            memset(&hashB, garbage, sizeof(deSha1));
 
             DE_TEST_ASSERT(deSha1_parse(&hashA, validHashStrings[stringNdx]));
             DE_TEST_ASSERT(deSha1_parse(&hashB, validHashStrings[stringNdx]));
@@ -334,8 +334,8 @@ void deSha1_selfTest(void)
                 if (stringANdx == stringBNdx)
                     continue;
 
-                deMemset(&hashA, garbage, sizeof(deSha1));
-                deMemset(&hashB, garbage, sizeof(deSha1));
+                memset(&hashA, garbage, sizeof(deSha1));
+                memset(&hashB, garbage, sizeof(deSha1));
 
                 DE_TEST_ASSERT(deSha1_parse(&hashA, validHashStrings[stringANdx]));
                 DE_TEST_ASSERT(deSha1_parse(&hashB, validHashStrings[stringBNdx]));
@@ -354,8 +354,8 @@ void deSha1_selfTest(void)
             char result[40];
             deSha1 hash;
 
-            deMemset(&hash, garbage, sizeof(hash));
-            deMemset(&result, garbage, sizeof(result));
+            memset(&hash, garbage, sizeof(hash));
+            memset(&result, garbage, sizeof(result));
 
             DE_TEST_ASSERT(deSha1_parse(&hash, validHashStrings[stringNdx]));
             deSha1_render(&hash, result);

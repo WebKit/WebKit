@@ -5,10 +5,10 @@
 //
 
 #include "libANGLE/Caps.h"
-#include "common/unsafe_buffers.h"
 
 #include "common/angleutils.h"
 #include "common/debug.h"
+#include "common/span.h"
 
 #include "libANGLE/formatutils.h"
 
@@ -137,18 +137,17 @@ Limitations::Limitations(const Limitations &other) = default;
 
 Limitations &Limitations::operator=(const Limitations &other) = default;
 
-static bool GetFormatSupportBase(const TextureCapsMap &textureCaps,
-                                 const GLenum *requiredFormats,
-                                 size_t requiredFormatsSize,
-                                 bool requiresTexturing,
-                                 bool requiresFiltering,
-                                 bool requiresAttachingTexture,
-                                 bool requiresRenderbufferSupport,
-                                 bool requiresBlending)
+static bool GetFormatSupport(const TextureCapsMap &textureCaps,
+                             angle::Span<const GLenum> requiredFormats,
+                             bool requiresTexturing,
+                             bool requiresFiltering,
+                             bool requiresAttachingTexture,
+                             bool requiresRenderbufferSupport,
+                             bool requiresBlending)
 {
-    for (size_t i = 0; i < requiredFormatsSize; i++)
+    for (GLenum requiredFormat : requiredFormats)
     {
-        const TextureCaps &cap = textureCaps.get(ANGLE_UNSAFE_TODO(requiredFormats[i]));
+        const TextureCaps &cap = textureCaps.get(requiredFormat);
         if (requiresTexturing && !cap.texturable)
         {
             return false;
@@ -176,20 +175,6 @@ static bool GetFormatSupportBase(const TextureCapsMap &textureCaps,
     }
 
     return true;
-}
-
-template <size_t N>
-static bool GetFormatSupport(const TextureCapsMap &textureCaps,
-                             const GLenum (&requiredFormats)[N],
-                             bool requiresTexturing,
-                             bool requiresFiltering,
-                             bool requiresAttachingTexture,
-                             bool requiresRenderbufferSupport,
-                             bool requiresBlending)
-{
-    return GetFormatSupportBase(textureCaps, requiredFormats, N, requiresTexturing,
-                                requiresFiltering, requiresAttachingTexture,
-                                requiresRenderbufferSupport, requiresBlending);
 }
 
 // Check for GL_OES_packed_depth_stencil support

@@ -648,9 +648,10 @@ bool ValidCapUncommon(const PrivateState &state, ErrorSet *errors, GLenum cap, b
         case GL_DEPTH_CLAMP_EXT:
             return state.getExtensions().depthClampEXT;
 
-        // TODO(crbug.com/413078308): Reject GL_PRIMITIVE_RESTART_FIXED_INDEX in
-        // WebGL contexts once Chromium removes its temporary glEnable on init.
         case GL_PRIMITIVE_RESTART_FIXED_INDEX:
+            return state.getClientVersion() >= ES_3_0 &&
+                   !state.getExtensions().webglCompatibilityANGLE;
+
         case GL_RASTERIZER_DISCARD:
             return state.getClientVersion() >= ES_3_0;
 
@@ -1716,6 +1717,7 @@ bool ValidateES2TexImageParameters(const Context *context,
             // GetSizedFormatInternal (which resolves to the canonical sized format) and
             // GetInternalFormatInfo (which might return GL_BGRA_EXT itself) to handle all cases.
             bool isSizedFormatSpecialCase = textureSizedInternalFormat == GL_RGBX8_ANGLE ||
+                                            textureSizedInternalFormat == GL_BGRX8_ANGLEX ||
                                             textureSizedInternalFormat == GL_BGRA8_EXT;
             if (!isSizedFormatSpecialCase &&
                 textureSizedInternalFormat !=
@@ -3766,6 +3768,12 @@ bool ValidateCopyTextureCHROMIUM(const Context *context,
         return false;
     }
 
+    if (ANGLE_UNLIKELY(!ValidateNotAttachmentWithActivePLS(context, entryPoint, dest->id())))
+    {
+        // Error already generated.
+        return false;
+    }
+
     if (context->isHardenedContext() && !ValidateHardenedContextTextureLevelRedefine(
                                             context, entryPoint, dest, destLevel, sourceWidth,
                                             sourceHeight, 1, destInternalFormatInfo))
@@ -3934,6 +3942,12 @@ bool ValidateCopySubTextureCHROMIUM(const Context *context,
         return false;
     }
 
+    if (context->getState().isTextureBoundToActivePLS(dest->id()))
+    {
+        ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kPLSActiveBackingTextureModification);
+        return false;
+    }
+
     return true;
 }
 
@@ -3992,6 +4006,12 @@ bool ValidateCompressedCopyTextureCHROMIUM(const Context *context,
     if (source == dest)
     {
         ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kInvalidSourceTextureSameAsDestTexture);
+        return false;
+    }
+
+    if (ANGLE_UNLIKELY(!ValidateNotAttachmentWithActivePLS(context, entryPoint, dest->id())))
+    {
+        // Error already generated.
         return false;
     }
 

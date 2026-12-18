@@ -13,8 +13,8 @@ mod prelude;
 
 // Names and bindings of the default uniform block synthesized by
 // `transform::gather_default_uniforms`.
-const DEFAULT_UNIFORM_BLOCK_STRUCT_NAME: &str = "ANGLE_DefaultUniformBlock";
-const DEFAULT_UNIFORM_BLOCK_INSTANCE_NAME: &str = "ANGLE_defaultUniformBlock";
+const DEFAULT_UNIFORM_BLOCK_STRUCT_NAME: &IrStr = b"ANGLE_DefaultUniformBlock";
+const DEFAULT_UNIFORM_BLOCK_INSTANCE_NAME: &IrStr = b"ANGLE_defaultUniformBlock";
 const DEFAULT_UNIFORM_BLOCK_BIND_GROUP: u32 = 0;
 const DEFAULT_VERTEX_UNIFORM_BLOCK_BINDING: u32 = 0;
 const DEFAULT_FRAGMENT_UNIFORM_BLOCK_BINDING: u32 = 1;
@@ -34,11 +34,18 @@ const TEXTURE_SAMPLER_BINDING_MARKER: &str = "@group(1) @binding(@@@@@@)";
 // `src/libANGLE/renderer/wgpu/wgpu_wgsl_util.cpp` to assign bindings.
 const ANGLE_TEXTURE_PREFIX: &str = "ANGLE_texture_";
 const ANGLE_SAMPLER_PREFIX: &str = "ANGLE_sampler_";
+const ANGLE_ARRAY_TEXTURE_PREFIX: &str = "ANGLE_array_texture_";
+const ANGLE_ARRAY_SAMPLER_PREFIX: &str = "ANGLE_array_sampler_";
 
 #[cfg_attr(debug_assertions, derive(Debug))]
 /// Formatted WGSL literal or composite constructor for an IR `ConstantId`.
 struct WgslConstant {
     /// WGSL expression text for the constant (e.g. `"1.0f"`, `"42i"`, `"vec2<f32>(1.0f, 2.0f)"`).
+    ///
+    /// This is not a WGSL const-expression if the constant is or contains a non-finite float,
+    /// which is emitted as a call to a helper function.  It must not be emitted where WGSL
+    /// requires a const-expression (`const` and `override` declarations, module-scope variable
+    /// initializers).  Integer and bool constants are always const-expressions.
     text: String,
     precedence: Precedence,
 }
@@ -60,6 +67,7 @@ struct WgslVariable {
     /// True if the variable is emitted at module scope (`global_variables`) rather than inside a
     /// function body.
     skip_declaration: bool,
+    is_pointer_param: bool,
 }
 
 #[cfg_attr(debug_assertions, derive(Debug))]
@@ -69,6 +77,7 @@ struct WgslFunction {
     declaration_text: String,
     /// WGSL function identifier (e.g. `"main"`, `"tfmyFunc_1"`).
     name: String,
+    param_is_pointer: Vec<bool>,
 }
 
 #[derive(Clone)]
@@ -241,26 +250,24 @@ impl WgslOutputGenerator {
         }
     }
 
-    fn name_str(name: &Name, temp_prefix: &'static str, id: u32) -> String {
+    fn name_str(name: &Name, temp_prefix: &'static IrStr, id: u32) -> String {
         if name.name.is_empty() {
-            return format!("{temp_prefix}_{id}");
+            return format!("{}_{id}", utils::display_name(temp_prefix));
         }
-        format!(
-            "{}{}{}",
-            match name.source {
-                NameSource::ShaderInterface => USER_VARIABLE_PREFIX,
-                NameSource::Temporary => temp_prefix,
-                _ => "",
-            },
-            name.name,
-            if name.source == NameSource::Temporary {
-                format!("_{id}")
-            } else if let Some(suffix) = name.suffix {
-                format!("_{suffix}")
-            } else {
-                "".to_string()
-            }
-        )
+        let prefix = match name.source {
+            NameSource::ShaderInterface => USER_VARIABLE_PREFIX,
+            NameSource::Temporary => temp_prefix,
+            _ => b"",
+        };
+        let prefix = utils::display_name(prefix);
+        let base = utils::display_name(name.name);
+        if name.source == NameSource::Temporary {
+            format!("{prefix}{base}_{id}")
+        } else if let Some(suffix) = &name.suffix {
+            format!("{prefix}{base}_{}", utils::display_name(suffix))
+        } else {
+            format!("{prefix}{base}")
+        }
     }
 
     fn builtin_annotation_str(built_in: BuiltIn) -> String {
@@ -581,6 +588,15 @@ impl WgslOutputGenerator {
         }
     }
 
+    fn raw_sampler_name(name: &Name) -> String {
+        let base = utils::display_name(name.name);
+        if let Some(suffix) = &name.suffix {
+            format!("{base}_{}", utils::display_name(suffix))
+        } else {
+            format!("{base}")
+        }
+    }
+
     // Returns the WGSL texture and companion sampler identifiers for `sampler`.
     fn get_texture_and_sampler_names(
         &self,
@@ -593,24 +609,17 @@ impl WgslOutputGenerator {
         let OpCode::Load(pointer) = ir_meta.get_instruction(reg).op else {
             unreachable!("Internal error: Texture sampler operand must be produced by Load");
         };
-        if let Id::Variable(var_id) = pointer.id {
-            let var = &self.variables[&var_id];
-            let sampler_name = var
-                .sampler_name
-                .as_ref()
-                .expect("Internal error: Sampled-image variable is missing a companion sampler");
-            return (var.name.clone(), sampler_name.clone());
-        }
-        debug_assert!(matches!(
-            pointer.id,
-            Id::Register(ptr_reg)
-                if matches!(ir_meta.get_instruction(ptr_reg).op, OpCode::AccessArrayElement(..))
-        ));
-        // TODO(http://anglebug.com/575560156): Arrays of samplers are not supported yet; emit an
-        // undeclared sampler name so WGSL validation fails instead of panicking.
-        let texture_name = self.get_expression(sampler);
-        let sampler_name = format!("{ANGLE_SAMPLER_PREFIX}{texture_name}");
-        (texture_name, sampler_name)
+        // `transform::wgsl::rewrite_sampler_arrays` replaces every sampler array element access
+        // with the corresponding scalar global.
+        let Id::Variable(var_id) = pointer.id else {
+            unreachable!("Internal error: Texture sampler pointer must be a variable");
+        };
+        let var = &self.variables[&var_id];
+        let sampler_name = var
+            .sampler_name
+            .as_ref()
+            .expect("Internal error: Sampled-image variable is missing a companion sampler");
+        (var.name.clone(), sampler_name.clone())
     }
 
     // Emits `fn_name(prefix_args, texture, sampler, coords[, array_index], suffix_args[, offset])`,
@@ -778,8 +787,11 @@ impl ast::Target for WgslOutputGenerator {
     fn new_constant(&mut self, _ir_meta: &IRMeta, id: ConstantId, constant: &Constant) {
         let type_info = &self.types[&constant.type_id];
         let (constant_text, precedence) = match &constant.value {
+            &ConstantValue::Float(f) if !f.is_finite() => {
+                (self.prelude.non_finite_float_call(f), Precedence::Primary)
+            }
             &ConstantValue::Float(f) => (
-                format!("{f:?}f"),
+                utils::format_finite_float(f, "f"),
                 if f.is_sign_negative() { Precedence::Negate } else { Precedence::Primary },
             ),
             &ConstantValue::Int(i) => {
@@ -820,15 +832,24 @@ impl ast::Target for WgslOutputGenerator {
         let (name, sampler_name) = if is_sampled_image {
             debug_assert!(is_global);
             debug_assert!(!variable.name.name.is_empty());
-            let raw_name = if let Some(suffix) = variable.name.suffix {
-                format!("{}_{suffix}", variable.name.name)
+            if variable.name.source == NameSource::Internal && variable.name.name == b"ANGLE_array"
+            {
+                let suffix =
+                    variable.name.suffix.as_deref().expect(
+                        "Internal error: Flattened sampler array element must have a suffix",
+                    );
+                let suffix = utils::display_name(suffix);
+                (
+                    format!("{ANGLE_ARRAY_TEXTURE_PREFIX}{suffix}"),
+                    Some(format!("{ANGLE_ARRAY_SAMPLER_PREFIX}{suffix}")),
+                )
             } else {
-                variable.name.name.to_string()
-            };
-            (
-                format!("{ANGLE_TEXTURE_PREFIX}{raw_name}"),
-                Some(format!("{ANGLE_SAMPLER_PREFIX}{raw_name}")),
-            )
+                let raw_name = Self::raw_sampler_name(&variable.name);
+                (
+                    format!("{ANGLE_TEXTURE_PREFIX}{raw_name}"),
+                    Some(format!("{ANGLE_SAMPLER_PREFIX}{raw_name}")),
+                )
+            }
         } else if let Some(built_in) = variable.built_in {
             let built_in_name = match built_in {
                 BuiltIn::Position => "gl_Position".to_string(),
@@ -870,9 +891,9 @@ impl ast::Target for WgslOutputGenerator {
                 // group (`DRIVER_UNIFORMS_BIND_GROUP` = 2). The default uniform block uses
                 // bind group 0 at binding 0 (vertex) or 1 (fragment), matching the WebGPU
                 // backend's default uniform bind group layout.
-                let (bind_group, binding_val) = if name == DRIVER_UNIFORMS_VAR_NAME {
+                let (bind_group, binding_val) = if name.as_bytes() == DRIVER_UNIFORMS_VAR_NAME {
                     (DRIVER_UNIFORMS_BIND_GROUP, 0)
-                } else if name == DEFAULT_UNIFORM_BLOCK_INSTANCE_NAME {
+                } else if name.as_bytes() == DEFAULT_UNIFORM_BLOCK_INSTANCE_NAME {
                     let default_uniform_binding = if self.shader_type == ShaderType::Vertex {
                         DEFAULT_VERTEX_UNIFORM_BLOCK_BINDING
                     } else {
@@ -1002,6 +1023,7 @@ impl ast::Target for WgslOutputGenerator {
                 sampler_name,
                 type_id: variable.type_id,
                 skip_declaration: is_global,
+                is_pointer_param: false,
             },
         );
     }
@@ -1015,19 +1037,24 @@ impl ast::Target for WgslOutputGenerator {
             format!(" -> {return_type}")
         };
 
-        let params_str = function
-            .params
-            .iter()
-            .map(|param| {
-                let param_var = &self.variables[&param.variable_id];
-                let type_info = &self.types[&param_var.type_id];
+        let mut param_is_pointer = Vec::with_capacity(function.params.len());
+        let mut param_decls = Vec::with_capacity(function.params.len());
+        for param in &function.params {
+            let is_ptr = param.direction != FunctionParamDirection::Input;
+            param_is_pointer.push(is_ptr);
+            let param_var = self.variables.get_mut(&param.variable_id).unwrap();
+            param_var.is_pointer_param = is_ptr;
+            let type_info = &self.types[&param_var.type_id];
+            param_decls.push(if is_ptr {
+                format!("{}: ptr<function, {type_info}>", param_var.name)
+            } else {
                 format!("{}: {type_info}", param_var.name)
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
+            });
+        }
+        let params_str = param_decls.join(", ");
 
         let declaration_text = format!("fn {name}({params_str}){ret_str}");
-        self.functions.insert(id, WgslFunction { declaration_text, name });
+        self.functions.insert(id, WgslFunction { declaration_text, name, param_is_pointer });
     }
 
     fn global_scope(&mut self, ir_meta: &IRMeta) {
@@ -1044,15 +1071,14 @@ impl ast::Target for WgslOutputGenerator {
                 } else {
                     // All gatherable default uniforms have been moved into
                     // `ANGLE_defaultUniformBlock` by `gather_default_uniforms`. Any remaining
-                    // non-block `Uniform` global must be an inactive variable, a built-in
-                    // (`gl_DepthRange`), or an opaque uniform.
+                    // non-block `Uniform` global must be an inactive variable or an opaque
+                    // uniform.
                     let base_type = ir_meta.get_type(
                         ir_meta.get_base_element_type(ir_meta.get_pointee_type(var.type_id)),
                     );
                     debug_assert!(
                         var.is_dead_code_eliminated
                             || ir_meta.get_type(var.type_id).is_dead_code_eliminated()
-                            || var.built_in.is_some()
                             || base_type.is_opaque()
                     );
                 }
@@ -1237,12 +1263,30 @@ impl ast::Target for WgslOutputGenerator {
     }
 
     fn load(&mut self, _block: &mut String, result: RegisterId, pointer: TypedId) {
-        let ptr = self.get_expr(pointer);
-        self.expressions.insert(result, ExprInfo { text: ptr.text, precedence: ptr.precedence });
+        // Composite accesses on `ptr<function, T>` parameters (`p.field`, `p[i]`, `p.x`) use
+        // WGSL's core `pointer_composite_access` directly without dereferencing; only whole-pointer
+        // loads require `*p`.
+        //
+        // `*p` is a WGSL unary expression, so it gets `Precedence::Unary`: postfix operations on
+        // the loaded value (`Extract*`) parenthesize it as `(*p).field`, `(*p)[i]` and `(*p).x`,
+        // while unary and binary operators bind it directly (`-*p`, `*p * *q`).
+        let expr = match &pointer.id {
+            Id::Variable(var_id) if self.variables[var_id].is_pointer_param => ExprInfo {
+                text: format!("*{}", self.variables[var_id].name),
+                precedence: Precedence::Unary,
+            },
+            _ => self.get_expr(pointer),
+        };
+        self.expressions.insert(result, expr);
     }
 
     fn store(&mut self, block: &mut String, pointer: TypedId, value: TypedId) {
-        let ptr_expr = self.get_expression(pointer);
+        let ptr_expr = match &pointer.id {
+            Id::Variable(var_id) if self.variables[var_id].is_pointer_param => {
+                format!("*{}", self.variables[var_id].name)
+            }
+            _ => self.get_expression(pointer),
+        };
         let val_expr = self.get_expression(value);
         writeln!(block, "{ptr_expr} = {val_expr};").unwrap();
     }
@@ -1255,9 +1299,37 @@ impl ast::Target for WgslOutputGenerator {
         params: &[TypedId],
         has_side_effect_with_unused_result: bool,
     ) {
-        let func = &self.functions[&function_id];
-        let args = self.get_expressions(params);
-        let call_expr = format!("{}({args})", func.name);
+        let call_expr = {
+            let func = &self.functions[&function_id];
+            let mut arg_strings = Vec::with_capacity(params.len());
+            for (i, &param) in params.iter().enumerate() {
+                if func.param_is_pointer[i] {
+                    // `IRMeta::get_validator_options().call_out_args_are_unaliased_locals`
+                    // guarantees `out`/`inout` operands are whole local variables or parameters
+                    // (`util::is_whole_unaliased_local_out_arg`).
+                    let Id::Variable(var_id) = &param.id else {
+                        unreachable!("Internal error: out/inout argument must be a variable");
+                    };
+                    let var = &self.variables[var_id];
+                    arg_strings.push(if var.is_pointer_param {
+                        var.name.clone()
+                    } else {
+                        format!("&{}", var.name)
+                    });
+                } else {
+                    // `in` operands may remain pointers to l-values; dereference whole pointer
+                    // parameters since WGSL does not auto-load `ptr<function, T>` (unlike
+                    // composite accesses via `pointer_composite_access`).
+                    arg_strings.push(match &param.id {
+                        Id::Variable(var_id) if self.variables[var_id].is_pointer_param => {
+                            format!("*{}", self.variables[var_id].name)
+                        }
+                        _ => self.get_expression(param),
+                    });
+                }
+            }
+            format!("{}({})", func.name, arg_strings.join(", "))
+        };
         if let Some(res) = result {
             if has_side_effect_with_unused_result {
                 writeln!(block, "{call_expr};").unwrap();
@@ -1356,19 +1428,32 @@ impl ast::Target for WgslOutputGenerator {
                     (format!("{fn_name}({})", expr.text), Precedence::Primary)
                 }
             }
+            UnaryOpCode::Isinf | UnaryOpCode::Isnan => {
+                // WGSL has no isinf/isnan, and fast-math may fold `x != x`. Test the IEEE-754
+                // exponent/mantissa bits directly: `(bitcast<u32>(x) & 0x7fffffffu) ==
+                // 0x7f800000u` for isinf, `> 0x7f800000u` for isnan.
+                let cmp = if unary_op == UnaryOpCode::Isinf { "==" } else { ">" };
+                let uint_type = match id.type_id.get_vector_size() {
+                    Some(size) => format!("vec{size}<u32>"),
+                    None => "u32".to_string(),
+                };
+                let formatted = format!(
+                    "(bitcast<{uint_type}>({}) & {uint_type}(0x7fffffffu)) {cmp} \
+                     {uint_type}(0x7f800000u)",
+                    expr.text
+                );
+                (formatted, Precedence::Relational)
+            }
             UnaryOpCode::Inverse => {
                 (self.prelude.inverse_call(id.type_id, &expr.text), Precedence::Primary)
             }
-            // Non-multi-element-swizzle `++`/`--` is rewritten by
-            // `rewrite_unsupported_operations`; multi-element swizzle `++`/`--` and the
-            // remaining unary ops below are rewritten or translated in subsequent commits.
+            // `++`/`--` is rewritten by `rewrite_unsupported_operations`; the remaining unary ops
+            // below are translated in subsequent commits.
             UnaryOpCode::PrefixIncrement
             | UnaryOpCode::PostfixIncrement
             | UnaryOpCode::PrefixDecrement
             | UnaryOpCode::PostfixDecrement
             | UnaryOpCode::ArrayLength
-            | UnaryOpCode::Isnan
-            | UnaryOpCode::Isinf
             | UnaryOpCode::InterpolateAtCentroid
             | UnaryOpCode::AtomicCounter
             | UnaryOpCode::AtomicCounterIncrement
@@ -1556,6 +1641,10 @@ impl ast::Target for WgslOutputGenerator {
                     format!("refract({args_str})")
                 }
             }
+            BuiltInOpCode::ModfFract => format!("modf({args_str}).fract"),
+            BuiltInOpCode::ModfWhole => format!("modf({args_str}).whole"),
+            BuiltInOpCode::FrexpFract => format!("frexp({args_str}).fract"),
+            BuiltInOpCode::FrexpExp => format!("frexp({args_str}).exp"),
             _ => format!("/* UNIMPLEMENTED */({args_str})"),
         };
 
@@ -1941,16 +2030,28 @@ impl ast::Target for WgslOutputGenerator {
         let val = self.get_expression(value);
         writeln!(block, "switch ({val}) {{").unwrap();
 
+        // After transform::remove_switch_fall_through, only empty cases fall through.  They
+        // are merged into the selectors of the next case.  Other cases always end in a branch, so
+        // they are never empty.
+        let mut selectors = Vec::new();
         let mut has_default = false;
-        for (i, &case_id) in case_ids.iter().enumerate() {
-            let case_body = case_blocks.get(i).cloned().unwrap_or_default();
+        for (i, (case_body, &case_id)) in case_blocks.into_iter().zip(case_ids).enumerate() {
             if let Some(cid) = case_id {
-                let const_val = &self.constants[&cid].text;
-                writeln!(block, "    case {const_val}: {{").unwrap();
+                selectors.push(self.constants[&cid].text.clone());
             } else {
                 has_default = true;
-                writeln!(block, "    default: {{").unwrap();
+                selectors.push("default".to_string());
             }
+            if case_body.is_empty() && i + 1 < case_ids.len() {
+                continue;
+            }
+
+            if selectors.len() == 1 && case_id.is_none() {
+                writeln!(block, "    default: {{").unwrap();
+            } else {
+                writeln!(block, "    case {}: {{", selectors.join(", ")).unwrap();
+            }
+            selectors.clear();
             block.push_str(&Self::indent_block(case_body, 2));
             writeln!(block, "    }}").unwrap();
         }
@@ -1989,11 +2090,16 @@ pub fn generate(ir: &mut IR, _options: &compile::Options) {
             // Only needed for MSL
             declare_as_struct: false,
             add_coverage_mask: false,
+            add_opaque_zero: false,
         };
         transform::run!(add_driver_uniforms, ir, &transform_options)
     };
 
     {
+        // Monomorphize functions accepting samplers, sampler arrays, or structs containing
+        // samplers so every texture lookup references its concrete global sampler or array
+        // variable directly (which also satisfies `rewrite_struct_samplers`,
+        // `rewrite_array_of_array_of_opaque_uniforms`, and `wgsl::rewrite_sampler_arrays`).
         let transform_options = transform::monomorphize_unsupported_functions::Options {
             struct_containing_samplers: true,
             image: false,
@@ -2005,26 +2111,52 @@ pub fn generate(ir: &mut IR, _options: &compile::Options) {
         transform::run!(monomorphize_unsupported_functions, ir, &transform_options);
     }
 
+    let stats = util::gather_interface_variable_statistics(&ir.meta);
+
     // Must run after `monomorphize_unsupported_functions` (so sampler-in-struct parameters are
     // gone) and before `gather_default_uniforms` (which assumes no structs contain samplers).
-    transform::run!(rewrite_struct_samplers, ir);
+    if stats.has_struct_uniform {
+        transform::run!(
+            rewrite_struct_samplers,
+            ir,
+            &transform::rewrite_struct_samplers::Options { name_by_path: false }
+        );
+
+        // Flatten multi-dimensional opaque uniform arrays (including arrays produced by
+        // `rewrite_struct_samplers` for GLES2/3 arrays of structs containing sampler arrays) to 1D.
+        transform::run!(rewrite_array_of_array_of_opaque_uniforms, ir);
+    }
+
+    // Split 1D sampler arrays into individual scalar globals.
+    transform::run!(wgsl::rewrite_sampler_arrays, ir);
 
     // WGSL does not allow non-opaque variables in the `uniform` address space to be individual
     // globals; gather all non-opaque default uniforms into a single interface block.  The block
     // uses the std430 layout, which `ProgramWgpu` uses for the default uniforms of IR shaders.
-    transform::run!(
-        gather_default_uniforms,
-        ir,
-        &transform::gather_default_uniforms::Options {
-            struct_name: DEFAULT_UNIFORM_BLOCK_STRUCT_NAME,
-            instance_name: DEFAULT_UNIFORM_BLOCK_INSTANCE_NAME,
-            block_storage: BlockStorage::Std430,
-        }
-    );
+    if stats.has_default_uniform {
+        transform::run!(
+            gather_default_uniforms,
+            ir,
+            &transform::gather_default_uniforms::Options {
+                struct_name: DEFAULT_UNIFORM_BLOCK_STRUCT_NAME,
+                instance_name: DEFAULT_UNIFORM_BLOCK_INSTANCE_NAME,
+                block_storage: BlockStorage::Std430,
+            }
+        );
+    }
+    transform::run!(move_non_finite_global_initializers_to_main, ir);
     transform::run!(wgsl::rewrite_unsupported_operations, ir);
     // emulate_mutable_function_parameters has to run after rewrite_struct_samplers. Otherwise if
     // a struct-with-a-sampler is passed as a parameter, it's not legal to make a copy.
     transform::run!(wgsl::emulate_mutable_function_parameters, ir);
+    // WGSL functions take `out` and `inout` parameters as `ptr<function, T>`.  This has to run
+    // after emulate_mutable_function_parameters, so a written `in` parameter passed to an
+    // `out`/`inout` parameter is already a local variable, and before flatten_shader_io, so shader
+    // outputs passed to `out`/`inout` parameters are staged before they are flattened.
+    transform::run!(stage_call_out_arguments, ir);
+    transform::run!(remove_switch_fall_through, ir);
     transform::run!(wgsl::rewrite_uniform_layouts, ir);
     transform::run!(wgsl::apply_driver_uniforms, ir, &driver_uniforms);
+    // WGSL only allows scalars and vectors as entry point inputs and outputs.
+    transform::run!(wgsl::flatten_shader_io, ir);
 }

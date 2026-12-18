@@ -443,25 +443,14 @@ class Renderer11 : public RendererD3D
         return mResourceManager11.allocate(context, this, nullptr, initData, resourceOut);
     }
 
-    template <typename DescT>
-    angle::Result allocateTexture(d3d::Context *context,
-                                  const DescT &desc,
-                                  const d3d11::Format &format,
-                                  TextureHelper11 *textureOut)
-    {
-        return allocateTexture(context, desc, format, nullptr, textureOut);
-    }
-
     angle::Result allocateTexture(d3d::Context *context,
                                   const D3D11_TEXTURE2D_DESC &desc,
                                   const d3d11::Format &format,
-                                  const D3D11_SUBRESOURCE_DATA *initData,
                                   TextureHelper11 *textureOut);
 
     angle::Result allocateTexture(d3d::Context *context,
                                   const D3D11_TEXTURE3D_DESC &desc,
                                   const d3d11::Format &format,
-                                  const D3D11_SUBRESOURCE_DATA *initData,
                                   TextureHelper11 *textureOut);
 
     angle::Result clearRenderTarget(const gl::Context *context,

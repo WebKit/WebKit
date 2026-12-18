@@ -10,6 +10,7 @@
 //
 
 #include <array>
+#include <cstdint>
 
 #include "GLES2/gl2.h"
 #include "common/span.h"
@@ -183,8 +184,8 @@ TEST_P(ProvokingVertexTest, FlatTriWithTransformFeedback)
     ASSERT_GL_NO_ERROR();
     EXPECT_EQ(vertexData[2], pixelValue[0]);
 
-    auto mappedInts = MapBufferRange<const GLint>(GL_TRANSFORM_FEEDBACK_BUFFER, 0,
-                                                  sizeof(vertexData), GL_MAP_READ_BIT);
+    const Span<const GLint> mappedInts = MapBufferRange<const GLint>(
+        GL_TRANSFORM_FEEDBACK_BUFFER, 0, sizeof(vertexData), GL_MAP_READ_BIT);
     ASSERT_FALSE(mappedInts.empty());
 
     EXPECT_EQ(Span(vertexData), mappedInts);
@@ -1116,6 +1117,50 @@ TEST_P(ProvokingVertexTestMetal, PrimitiveRestartWithTriangleStrip)
     GLint pixelValue[4] = {0};
     glReadPixels(0, 0, 1, 1, GL_RGBA_INTEGER, GL_INT, &pixelValue);
     EXPECT_EQ(vertexData[2], pixelValue[0]);  // Flat shading with provoking vertex last (index 2)
+}
+
+// Verify that Metal rejects generated index buffers exceeding 2 GiB with GL_OUT_OF_MEMORY while
+// recovering cleanly for subsequent valid draws.
+TEST_P(ProvokingVertexTestMetal, LargeDrawIndexBufferLimit)
+{
+    ANGLE_SKIP_TEST_IF(sizeof(size_t) <= 4);
+
+    constexpr std::array<GLint, 3> kValues      = {11, 22, 33};
+    constexpr std::array<GLfloat, 6> kPositions = {-1.0f, -1.0f, 3.0f, -1.0f, -1.0f, 3.0f};
+
+    GLBuffer valueBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, valueBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(kValues), kValues.data(), GL_STATIC_DRAW);
+    glVertexAttribIPointer(mIntAttribLocation, 1, GL_INT, 0, nullptr);
+    glVertexAttribDivisor(mIntAttribLocation, 1);
+
+    GLBuffer positionBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, positionBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(kPositions), kPositions.data(), GL_STATIC_DRAW);
+    GLint positionLocation = glGetAttribLocation(mProgram, "position");
+    ASSERT_NE(-1, positionLocation);
+    glEnableVertexAttribArray(positionLocation);
+    glVertexAttribPointer(positionLocation, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glVertexAttribDivisor(positionLocation, 1);
+
+    glUseProgram(mProgram);
+
+    // 250M strip vertices expands to ~750M uint32 indices (fits in uint32_t) totaling ~2.79 GiB
+    // (> 2 GiB), which must fail cleanly with GL_OUT_OF_MEMORY.
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 250000000);
+    EXPECT_GL_ERROR(GL_OUT_OF_MEMORY);
+
+    // Subsequent normal draw must succeed cleanly with the expected provoking vertex.
+    glVertexAttribDivisor(mIntAttribLocation, 0);
+    glVertexAttribDivisor(positionLocation, 0);
+    constexpr std::array<GLint, 4> kZero = {};
+    glClearBufferiv(GL_COLOR, 0, kZero.data());
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    ASSERT_GL_NO_ERROR();
+
+    std::array<GLint, 4> pixel = {};
+    glReadPixels(0, 0, 1, 1, GL_RGBA_INTEGER, GL_INT, pixel.data());
+    EXPECT_EQ(33, pixel[0]);
 }
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ProvokingVertexTest);

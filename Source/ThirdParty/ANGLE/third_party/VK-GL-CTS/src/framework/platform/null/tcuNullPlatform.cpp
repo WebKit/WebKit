@@ -80,7 +80,11 @@ Platform::~Platform(void)
 {
 }
 
+#ifdef DE_PLATFORM_USE_LIBRARY_TYPE
 vk::Library *Platform::createLibrary(vk::Platform::LibraryType, const char *libraryPath) const
+#else
+vk::Library *Platform::createLibrary(const char *libraryPath) const
+#endif
 {
     DE_UNREF(libraryPath);
     return vk::createNullDriver();

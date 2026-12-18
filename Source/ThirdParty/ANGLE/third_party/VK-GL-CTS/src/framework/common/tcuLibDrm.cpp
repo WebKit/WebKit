@@ -28,12 +28,11 @@
 
 #include "tcuDefs.hpp"
 
-#include "deMemory.h"
-
 #include <fcntl.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <cstring>
 
 #if !defined(__FreeBSD__)
 // major() and minor() are defined in sys/types.h on FreeBSD, and in
@@ -118,7 +117,7 @@ const char *LibDrm::findDeviceNode(drmDevicePtr *devices, int count, int64_t maj
                 continue;
 
             struct stat statBuf;
-            deMemset(&statBuf, 0, sizeof(statBuf));
+            std::memset(&statBuf, 0, sizeof(statBuf));
             int res = stat(devices[i]->nodes[j], &statBuf);
 
             if (res || !(statBuf.st_mode & S_IFCHR))

@@ -114,7 +114,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::A8_UNORM, nullptr},
                     {angle::FormatID::R8_UNORM, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::A8_UNORM;
             mVkBufferFormatIsPacked       = false;
@@ -131,7 +131,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_10x10_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -148,7 +148,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_10x10_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -165,7 +165,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_10x5_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -182,7 +182,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_10x5_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -199,7 +199,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_10x6_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -216,7 +216,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_10x6_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -233,7 +233,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_10x8_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -250,7 +250,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_10x8_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -267,7 +267,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_12x10_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -284,7 +284,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_12x10_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -301,7 +301,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_12x12_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -318,7 +318,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_12x12_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -335,7 +335,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_3x3x3_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -352,7 +352,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_3x3x3_UNORM_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -369,7 +369,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_4x3x3_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -386,7 +386,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_4x3x3_UNORM_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -403,7 +403,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_4x4_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -420,7 +420,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_4x4_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -437,7 +437,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_4x4x3_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -454,7 +454,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_4x4x3_UNORM_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -471,7 +471,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_4x4x4_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -488,7 +488,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_4x4x4_UNORM_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -505,7 +505,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_5x4_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -522,7 +522,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_5x4_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -539,7 +539,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_5x4x4_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -556,7 +556,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_5x4x4_UNORM_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -573,7 +573,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_5x5_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -590,7 +590,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_5x5_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -607,7 +607,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_5x5x4_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -624,7 +624,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_5x5x4_UNORM_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -641,7 +641,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_5x5x5_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -658,7 +658,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_5x5x5_UNORM_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -675,7 +675,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_6x5_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -692,7 +692,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_6x5_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -709,7 +709,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_6x5x5_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -726,7 +726,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_6x5x5_UNORM_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -743,7 +743,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_6x6_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -760,7 +760,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_6x6_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -777,7 +777,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_6x6x5_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -794,7 +794,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_6x6x5_UNORM_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -811,7 +811,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_6x6x6_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -828,7 +828,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_6x6x6_UNORM_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -845,7 +845,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_8x5_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -862,7 +862,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_8x5_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -879,7 +879,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_8x6_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -896,7 +896,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_8x6_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -913,7 +913,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_8x8_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -930,7 +930,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
 #endif
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ASTC_8x8_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1203,7 +1203,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::D24_UNORM_S8_UINT, nullptr},
                     {angle::FormatID::D32_FLOAT_S8X24_UINT, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::D24_UNORM_S8_UINT;
             mVkBufferFormatIsPacked       = false;
@@ -1220,7 +1220,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::D32_FLOAT, nullptr},
                     {angle::FormatID::D32_FLOAT_S8X24_UINT, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::D24_UNORM_X8_UINT;
             mVkBufferFormatIsPacked       = true;
@@ -1245,7 +1245,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::D32_FLOAT_S8X24_UINT, nullptr},
                     {angle::FormatID::D24_UNORM_S8_UINT, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::D32_FLOAT_S8X24_UINT;
             mVkBufferFormatIsPacked       = false;
@@ -1261,7 +1261,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::D24_UNORM_S8_UINT, nullptr},
                     {angle::FormatID::D32_FLOAT, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::NONE;
             mVkBufferFormatIsPacked       = false;
@@ -1277,7 +1277,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16_SNORM, nullptr},
                     {angle::FormatID::R16G16_FLOAT, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::EAC_R11G11_SNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1293,7 +1293,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16_UNORM, nullptr},
                     {angle::FormatID::R16G16_FLOAT, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::EAC_R11G11_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1309,7 +1309,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16_SNORM, nullptr},
                     {angle::FormatID::R16_FLOAT, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::EAC_R11_SNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1325,7 +1325,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16_UNORM, nullptr},
                     {angle::FormatID::R16_FLOAT, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::EAC_R11_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1345,7 +1345,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM,
                      Initialize4ComponentData<GLubyte, 0x00, 0x00, 0x00, 0xFF>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::NONE;
             mVkBufferFormatIsPacked       = false;
@@ -1361,7 +1361,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB,
                      Initialize4ComponentData<GLubyte, 0x00, 0x00, 0x00, 0xFF>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ETC2_R8G8B8A1_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1377,7 +1377,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM,
                      Initialize4ComponentData<GLubyte, 0x00, 0x00, 0x00, 0xFF>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ETC2_R8G8B8A1_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1392,7 +1392,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::ETC2_R8G8B8A8_SRGB_BLOCK, nullptr},
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ETC2_R8G8B8A8_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1407,7 +1407,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::ETC2_R8G8B8A8_UNORM_BLOCK, nullptr},
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ETC2_R8G8B8A8_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1423,7 +1423,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB,
                      Initialize4ComponentData<GLubyte, 0x00, 0x00, 0x00, 0xFF>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ETC2_R8G8B8_SRGB_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1439,7 +1439,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM,
                      Initialize4ComponentData<GLubyte, 0x00, 0x00, 0x00, 0xFF>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::ETC2_R8G8B8_UNORM_BLOCK;
             mVkBufferFormatIsPacked       = false;
@@ -1737,7 +1737,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      false},
                     {angle::FormatID::R16G16B16A16_SINT, false,
                      CopyXYZ10W2ToXYZWFloatVertexData<true, false, false, false>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -1751,7 +1751,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      CopyNativeVertexData<GLuint, 1, 1, 0>, false},
                     {angle::FormatID::R16G16B16A16_FLOAT, false,
                      CopyXYZ10W2ToXYZWFloatVertexData<true, true, true, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -1765,7 +1765,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      CopyNativeVertexData<GLuint, 1, 1, 0>, false},
                     {angle::FormatID::R16G16B16A16_FLOAT, false,
                      CopyXYZ10W2ToXYZWFloatVertexData<true, false, true, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -1779,7 +1779,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      false},
                     {angle::FormatID::R16G16B16A16_UINT, false,
                      CopyXYZ10W2ToXYZWFloatVertexData<false, false, false, false>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -1803,7 +1803,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      CopyNativeVertexData<GLuint, 1, 1, 0>, false},
                     {angle::FormatID::R16G16B16A16_FLOAT, false,
                      CopyXYZ10W2ToXYZWFloatVertexData<false, false, true, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -1876,10 +1876,8 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16B16A16_SSCALED, false,
                      CopyNativeVertexData<GLshort, 4, 4, 0>, false},
                     {angle::FormatID::R32G32B32A32_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 4, 4, false, false>, true},
-                    {angle::FormatID::R16G16B16A16_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 4, 4, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                     CopyToFloatVertexData<GLshort, 4, 4, false, false>, true}};
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -1912,10 +1910,8 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16B16A16_USCALED, false,
                      CopyNativeVertexData<GLushort, 4, 4, 0>, false},
                     {angle::FormatID::R32G32B32A32_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 4, 4, false, false>, true},
-                    {angle::FormatID::R16G16B16A16_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 4, 4, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                     CopyToFloatVertexData<GLushort, 4, 4, false, false>, true}};
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -1927,7 +1923,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16B16A16_FLOAT,
                      Initialize4ComponentData<GLhalf, 0x0000, 0x0000, 0x0000, gl::Float16One>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             {
                 static constexpr BufferFormatInitInfo kInfo[] = {
@@ -1935,7 +1931,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      false},
                     {angle::FormatID::R16G16B16A16_FLOAT, false,
                      CopyNativeVertexData<GLhalf, 3, 4, gl::Float16One>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -1947,7 +1943,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16B16A16_SINT,
                      Initialize4ComponentData<GLshort, 0x0000, 0x0000, 0x0000, 0x0001>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             {
                 static constexpr BufferFormatInitInfo kInfo[] = {
@@ -1955,7 +1951,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      false},
                     {angle::FormatID::R16G16B16A16_SINT, false,
                      CopyNativeVertexData<GLshort, 3, 4, 1>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -1971,7 +1967,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      Initialize4ComponentData<GLfloat, 0x00000000, 0x00000000, 0x00000000,
                                               gl::Float32One>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             {
                 static constexpr BufferFormatInitInfo kInfo[] = {
@@ -1981,12 +1977,8 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      CopyNativeVertexData<GLshort, 3, 4, std::numeric_limits<GLshort>::max()>,
                      true},
                     {angle::FormatID::R32G32B32_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 3, 3, true, false>, true},
-                    {angle::FormatID::R16G16B16_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 3, 3, true, true>, true},
-                    {angle::FormatID::R16G16B16A16_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 3, 4, true, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 3);
+                     CopyToFloatVertexData<GLshort, 3, 3, true, false>, true}};
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2001,12 +1993,8 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16B16A16_SSCALED, false,
                      CopyNativeVertexData<GLshort, 3, 4, 1>, true},
                     {angle::FormatID::R32G32B32_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 3, 3, false, false>, true},
-                    {angle::FormatID::R16G16B16_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 3, 3, false, true>, true},
-                    {angle::FormatID::R16G16B16A16_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 3, 4, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 3);
+                     CopyToFloatVertexData<GLshort, 3, 3, false, false>, true}};
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2018,7 +2006,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16B16A16_UINT,
                      Initialize4ComponentData<GLushort, 0x0000, 0x0000, 0x0000, 0x0001>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             {
                 static constexpr BufferFormatInitInfo kInfo[] = {
@@ -2026,7 +2014,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      CopyNativeVertexData<GLushort, 3, 3, 0>, false},
                     {angle::FormatID::R16G16B16A16_UINT, false,
                      CopyNativeVertexData<GLushort, 3, 4, 1>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2042,7 +2030,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      Initialize4ComponentData<GLfloat, 0x00000000, 0x00000000, 0x00000000,
                                               gl::Float32One>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             {
                 static constexpr BufferFormatInitInfo kInfo[] = {
@@ -2052,12 +2040,8 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      CopyNativeVertexData<GLushort, 3, 4, std::numeric_limits<GLushort>::max()>,
                      true},
                     {angle::FormatID::R32G32B32_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 3, 3, true, false>, true},
-                    {angle::FormatID::R16G16B16_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 3, 3, true, true>, true},
-                    {angle::FormatID::R16G16B16A16_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 3, 4, true, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 3);
+                     CopyToFloatVertexData<GLushort, 3, 3, true, false>, true}};
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2072,12 +2056,8 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16B16A16_USCALED, false,
                      CopyNativeVertexData<GLushort, 3, 4, 1>, true},
                     {angle::FormatID::R32G32B32_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 3, 3, false, false>, true},
-                    {angle::FormatID::R16G16B16_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 3, 3, false, true>, true},
-                    {angle::FormatID::R16G16B16A16_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 3, 4, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 3);
+                     CopyToFloatVertexData<GLushort, 3, 3, false, false>, true}};
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2122,10 +2102,8 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16B16_SSCALED, false,
                      CopyNativeVertexData<GLshort, 2, 3, 0>, true},
                     {angle::FormatID::R32G32_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 2, 2, false, false>, true},
-                    {angle::FormatID::R16G16_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 2, 2, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 3);
+                     CopyToFloatVertexData<GLshort, 2, 2, false, false>, true}};
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2160,10 +2138,8 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16G16B16_USCALED, false,
                      CopyNativeVertexData<GLushort, 2, 3, 0>, true},
                     {angle::FormatID::R32G32_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 2, 2, false, false>, true},
-                    {angle::FormatID::R16G16_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 2, 2, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 3);
+                     CopyToFloatVertexData<GLushort, 2, 2, false, false>, true}};
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2206,10 +2182,8 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16_SSCALED, false, CopyNativeVertexData<GLshort, 1, 1, 0>,
                      false},
                     {angle::FormatID::R32_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 1, 1, false, false>, true},
-                    {angle::FormatID::R16_FLOAT, false,
-                     CopyToFloatVertexData<GLshort, 1, 1, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                     CopyToFloatVertexData<GLshort, 1, 1, false, false>, true}};
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2242,10 +2216,8 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R16_USCALED, false, CopyNativeVertexData<GLushort, 1, 1, 0>,
                      false},
                     {angle::FormatID::R32_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 1, 1, false, false>, true},
-                    {angle::FormatID::R16_FLOAT, false,
-                     CopyToFloatVertexData<GLushort, 1, 1, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                     CopyToFloatVertexData<GLushort, 1, 1, false, false>, true}};
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2262,14 +2234,10 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
             mIntendedGLFormat              = GL_RGBA32F;
             mActualSampleOnlyImageFormatID = angle::FormatID::R32G32B32A32_FLOAT;
             mImageInitializerFunction      = nullptr;
-            {
-                static constexpr BufferFormatInitInfo kInfo[] = {
-                    {angle::FormatID::R32G32B32A32_FLOAT, false,
-                     CopyNativeVertexData<GLfloat, 4, 4, 0>, false},
-                    {angle::FormatID::R16G16B16A16_FLOAT, false,
-                     CopyToFloatVertexData<GLfloat, 4, 4, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 1);
-            }
+            mActualBufferFormatID          = angle::FormatID::R32G32B32A32_FLOAT;
+            mVkBufferFormatIsPacked        = false;
+            mVertexLoadFunction            = CopyNativeVertexData<GLfloat, 4, 4, 0>;
+            mVertexLoadRequiresConversion  = false;
             break;
 
         case angle::FormatID::R32G32B32A32_SINT:
@@ -2346,18 +2314,12 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      Initialize4ComponentData<GLfloat, 0x00000000, 0x00000000, 0x00000000,
                                               gl::Float32One>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
-            {
-                static constexpr BufferFormatInitInfo kInfo[] = {
-                    {angle::FormatID::R32G32B32_FLOAT, false,
-                     CopyNativeVertexData<GLfloat, 3, 3, 0>, false},
-                    {angle::FormatID::R16G16B16_FLOAT, false,
-                     CopyToFloatVertexData<GLfloat, 3, 3, false, true>, true},
-                    {angle::FormatID::R16G16B16A16_FLOAT, false,
-                     CopyToFloatVertexData<GLfloat, 3, 4, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 1);
-            }
+            mActualBufferFormatID         = angle::FormatID::R32G32B32_FLOAT;
+            mVkBufferFormatIsPacked       = false;
+            mVertexLoadFunction           = CopyNativeVertexData<GLfloat, 3, 3, 0>;
+            mVertexLoadRequiresConversion = false;
             break;
 
         case angle::FormatID::R32G32B32_SINT:
@@ -2369,7 +2331,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      Initialize4ComponentData<GLint, 0x00000000, 0x00000000, 0x00000000,
                                               0x00000001>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::R32G32B32_SINT;
             mVkBufferFormatIsPacked       = false;
@@ -2404,7 +2366,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      Initialize4ComponentData<GLuint, 0x00000000, 0x00000000, 0x00000000,
                                               0x00000001>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::R32G32B32_UINT;
             mVkBufferFormatIsPacked       = false;
@@ -2443,14 +2405,10 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
             mIntendedGLFormat              = GL_RG32F;
             mActualSampleOnlyImageFormatID = angle::FormatID::R32G32_FLOAT;
             mImageInitializerFunction      = nullptr;
-            {
-                static constexpr BufferFormatInitInfo kInfo[] = {
-                    {angle::FormatID::R32G32_FLOAT, false, CopyNativeVertexData<GLfloat, 2, 2, 0>,
-                     false},
-                    {angle::FormatID::R16G16_FLOAT, false,
-                     CopyToFloatVertexData<GLfloat, 2, 2, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 1);
-            }
+            mActualBufferFormatID          = angle::FormatID::R32G32_FLOAT;
+            mVkBufferFormatIsPacked        = false;
+            mVertexLoadFunction            = CopyNativeVertexData<GLfloat, 2, 2, 0>;
+            mVertexLoadRequiresConversion  = false;
             break;
 
         case angle::FormatID::R32G32_SINT:
@@ -2522,14 +2480,10 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
             mIntendedGLFormat              = GL_R32F;
             mActualSampleOnlyImageFormatID = angle::FormatID::R32_FLOAT;
             mImageInitializerFunction      = nullptr;
-            {
-                static constexpr BufferFormatInitInfo kInfo[] = {
-                    {angle::FormatID::R32_FLOAT, false, CopyNativeVertexData<GLfloat, 1, 1, 0>,
-                     false},
-                    {angle::FormatID::R16_FLOAT, false,
-                     CopyToFloatVertexData<GLfloat, 1, 1, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 1);
-            }
+            mActualBufferFormatID          = angle::FormatID::R32_FLOAT;
+            mVkBufferFormatIsPacked        = false;
+            mVertexLoadFunction            = CopyNativeVertexData<GLfloat, 1, 1, 0>;
+            mVertexLoadRequiresConversion  = false;
             break;
 
         case angle::FormatID::R32_SINT:
@@ -2595,7 +2549,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R4G4B4A4_UNORM, nullptr},
                     {angle::FormatID::R8G8B8A8_UNORM, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::R4G4B4A4_UNORM;
             mVkBufferFormatIsPacked       = true;
@@ -2610,7 +2564,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R5G5B5A1_UNORM, nullptr},
                     {angle::FormatID::A1R5G5B5_UNORM, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::R5G5B5A1_UNORM;
             mVkBufferFormatIsPacked       = true;
@@ -2625,7 +2579,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R5G6B5_UNORM, nullptr},
                     {angle::FormatID::B5G6R5_UNORM, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::R5G6B5_UNORM;
             mVkBufferFormatIsPacked       = true;
@@ -2663,7 +2617,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      CopyNativeVertexData<GLbyte, 4, 4, 0>, false},
                     {angle::FormatID::R16G16B16A16_FLOAT, false,
                      CopyToFloatVertexData<GLbyte, 4, 4, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2715,7 +2669,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      CopyNativeVertexData<GLubyte, 4, 4, 0>, false},
                     {angle::FormatID::R16G16B16A16_FLOAT, false,
                      CopyToFloatVertexData<GLubyte, 4, 4, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2747,7 +2701,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_SINT,
                      Initialize4ComponentData<GLbyte, 0x00, 0x00, 0x00, 0x01>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             {
                 static constexpr BufferFormatInitInfo kInfo[] = {
@@ -2755,7 +2709,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      false},
                     {angle::FormatID::R8G8B8A8_SINT, false, CopyNativeVertexData<GLbyte, 3, 4, 1>,
                      true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2767,7 +2721,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_SNORM,
                      Initialize4ComponentData<GLbyte, 0x00, 0x00, 0x00, 0x7F>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             {
                 static constexpr BufferFormatInitInfo kInfo[] = {
@@ -2775,7 +2729,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      false},
                     {angle::FormatID::R8G8B8A8_SNORM, false,
                      CopyNativeVertexData<GLbyte, 3, 4, std::numeric_limits<GLbyte>::max()>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2793,7 +2747,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      CopyToFloatVertexData<GLbyte, 3, 3, false, true>, true},
                     {angle::FormatID::R16G16B16A16_FLOAT, false,
                      CopyToFloatVertexData<GLbyte, 3, 4, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 4);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2805,7 +2759,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UINT,
                      Initialize4ComponentData<GLubyte, 0x00, 0x00, 0x00, 0x01>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             {
                 static constexpr BufferFormatInitInfo kInfo[] = {
@@ -2813,7 +2767,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      false},
                     {angle::FormatID::R8G8B8A8_UINT, false, CopyNativeVertexData<GLubyte, 3, 4, 1>,
                      true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2825,7 +2779,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM,
                      Initialize4ComponentData<GLubyte, 0x00, 0x00, 0x00, 0xFF>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             {
                 static constexpr BufferFormatInitInfo kInfo[] = {
@@ -2834,7 +2788,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM, false,
                      CopyNativeVertexData<GLubyte, 3, 4, std::numeric_limits<GLubyte>::max()>,
                      true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2846,7 +2800,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::R8G8B8A8_UNORM_SRGB,
                      Initialize4ComponentData<GLubyte, 0x00, 0x00, 0x00, 0xFF>},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::R8G8B8_UNORM_SRGB;
             mVkBufferFormatIsPacked       = false;
@@ -2868,7 +2822,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      CopyToFloatVertexData<GLubyte, 3, 3, false, true>, true},
                     {angle::FormatID::R16G16B16A16_FLOAT, false,
                      CopyToFloatVertexData<GLubyte, 3, 4, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 4);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2904,7 +2858,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      true},
                     {angle::FormatID::R16G16_FLOAT, false,
                      CopyToFloatVertexData<GLbyte, 2, 2, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 3);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2950,7 +2904,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      true},
                     {angle::FormatID::R16G16_FLOAT, false,
                      CopyToFloatVertexData<GLubyte, 2, 2, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 3);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -2984,7 +2938,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      false},
                     {angle::FormatID::R16_FLOAT, false,
                      CopyToFloatVertexData<GLbyte, 1, 1, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -3028,7 +2982,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                      false},
                     {angle::FormatID::R16_FLOAT, false,
                      CopyToFloatVertexData<GLubyte, 1, 1, false, true>, true}};
-                initBufferFallback(renderer, kInfo, ArraySize(kInfo), 2);
+                initBufferFallback(renderer, kInfo);
             }
             break;
 
@@ -3050,7 +3004,7 @@ void Format::initialize(Renderer *renderer, const angle::Format &angleFormat)
                     {angle::FormatID::D24_UNORM_S8_UINT, nullptr},
                     {angle::FormatID::D32_FLOAT_S8X24_UINT, nullptr},
                 };
-                initImageFallback(renderer, kInfo, ArraySize(kInfo));
+                initImageFallback(renderer, kInfo);
             }
             mActualBufferFormatID         = angle::FormatID::S8_UINT;
             mVkBufferFormatIsPacked       = false;

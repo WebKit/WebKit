@@ -148,7 +148,7 @@ TEST_P(FramebufferRenderMipmapTest, RenderToMipmap)
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, i);
         EXPECT_GL_NO_ERROR();
 
-        const auto &color = levelColors[i];
+        const std::array<GLfloat, 4> &color = levelColors[i];
         EXPECT_PIXEL_EQ(0, 0, color[0] * 255, color[1] * 255, color[2] * 255, color[3] * 255);
     }
 

@@ -2000,16 +2000,19 @@ angle::Result Framebuffer::clearBufferfi(const Context *context,
     const bool clearStencil = getStencilAttachment() != nullptr &&
                               context->getState().getDepthStencilState().stencilWritemask != 0;
 
+    // Clear should have been no-oped if nothing is to be cleared.
+    ASSERT(clearDepth || clearStencil);
+
     if (clearDepth && clearStencil)
     {
         ASSERT(buffer == GL_DEPTH_STENCIL);
         ANGLE_TRY(mImpl->clearBufferfi(context, GL_DEPTH_STENCIL, drawbuffer, depth, stencil));
     }
-    else if (clearDepth && !clearStencil)
+    else if (clearDepth)
     {
         ANGLE_TRY(mImpl->clearBufferfv(context, GL_DEPTH, drawbuffer, &depth));
     }
-    else if (!clearDepth && clearStencil)
+    else
     {
         ANGLE_TRY(mImpl->clearBufferiv(context, GL_STENCIL, drawbuffer, &stencil));
     }

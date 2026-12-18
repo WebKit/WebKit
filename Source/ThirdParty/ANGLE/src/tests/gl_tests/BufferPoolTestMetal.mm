@@ -8,12 +8,13 @@
 //   size_t overflow scenario.
 //
 
+#include <algorithm>
+
 #include "test_utils/ANGLETest.h"
 #include "test_utils/gl_raii.h"
 
 #include "common/apple_platform_utils.h"
 #include "common/mathutil.h"
-#include "common/unsafe_buffers.h"
 #include "libANGLE/Context.h"
 #include "libANGLE/Display.h"
 #include "libANGLE/renderer/metal/ContextMtl.h"
@@ -62,11 +63,11 @@ TEST_P(BufferPoolTest, AllocationOffsetNoTruncation)
 
     mtl::BufferPool bufferPool;
 
-    // Use a large buffer size that will cause offset calculations to exceed UINT32_MAX
-    // when aligned.
-    constexpr size_t kLargeSize = 0xFFFFFFFF;  // UINT32_MAX + 512 (4GB bytes)
-    constexpr size_t kAlignment = 256;         // Typical Metal buffer alignment
-    constexpr size_t kSmallSize = 1024;        // Second allocation size
+    // Use two 2 GiB allocations so their combined offset (4 GiB) exceeds UINT32_MAX while each
+    // individual buffer stays within Metal's 2 GiB buffer limit.
+    constexpr size_t kLargeSize   = size_t{1} << 31;  // 2 GiB
+    constexpr size_t kAlignment   = 256;              // Typical Metal buffer alignment
+    constexpr size_t kPatternSize = 4096;
 
     // Initialize buffer pool with large initial size
     bufferPool.initialize(contextMtl, kLargeSize, kAlignment, 10);
@@ -83,17 +84,16 @@ TEST_P(BufferPoolTest, AllocationOffsetNoTruncation)
 
     // Fill first allocation with a known pattern (0xAA)
     // We only fill the first 4KB to avoid spending too much time on this test
-    constexpr size_t kPatternSize = 4096;
-    ANGLE_UNSAFE_TODO(memset(mappedData1.data(), 0xAA, kPatternSize));
+    std::ranges::fill(mappedData1.first(kPatternSize), 0xAA);
 
     // Commit the first allocation to ensure it's written to the buffer
     ASSERT_EQ(bufferPool.commit(contextMtl), angle::Result::Continue);
 
-    // Perform second allocation
+    // Perform second allocation (2 GiB + 2 GiB = 4 GiB > UINT32_MAX)
     angle::Span<uint8_t> mappedData2;
     mtl::BufferSlice slice2;
 
-    ASSERT_EQ(bufferPool.allocateAndMap(contextMtl, kSmallSize, &mappedData2, &slice2),
+    ASSERT_EQ(bufferPool.allocateAndMap(contextMtl, kLargeSize, &mappedData2, &slice2),
               angle::Result::Continue);
 
     // With the fix (size_t), a new buffer should be allocated since the calculated offset
@@ -108,7 +108,7 @@ TEST_P(BufferPoolTest, AllocationOffsetNoTruncation)
     EXPECT_NE(slice1.buffer().get(), slice2.buffer().get());
 
     // Fill second allocation with a different pattern (0xBB)
-    ANGLE_UNSAFE_TODO(memset(mappedData2.data(), 0xBB, kSmallSize));
+    std::ranges::fill(mappedData2.first(kPatternSize), 0xBB);
 
     // Commit the second allocation
     ASSERT_EQ(bufferPool.commit(contextMtl), angle::Result::Continue);
@@ -122,7 +122,7 @@ TEST_P(BufferPoolTest, AllocationOffsetNoTruncation)
 
     // Check that the first pattern (0xAA) is still intact
     // If the bug exists, this would have been overwritten with 0xBB
-    for (size_t i = 0; i < kSmallSize && i < kPatternSize; ++i)
+    for (size_t i = 0; i < kPatternSize; ++i)
     {
         EXPECT_EQ(verifyPtr1[i], 0xAA)
             << "First buffer corrupted at byte " << i
