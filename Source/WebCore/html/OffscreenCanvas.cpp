@@ -38,7 +38,6 @@
 #include "EventNames.h"
 #include "GPU.h"
 #include "GPUCanvasContext.h"
-#include "GraphicsClient.h"
 #include "GraphicsLayerContentsDisplayDelegate.h"
 #include "HTMLCanvasElement.h"
 #include "ImageBitmap.h"
@@ -81,7 +80,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(DetachedOffscreenCanvas);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(OffscreenCanvas);
 
 DetachedOffscreenCanvas::DetachedOffscreenCanvas(const IntSize& size, bool originClean, RefPtr<PlaceholderRenderingContextSource>&& placeholderSource, String&& inheritedLanguage, TextDirection inheritedDirection)
-    : m_placeholder(WTF::move(placeholderSource))
+    : m_placeholderSource(WTF::move(placeholderSource))
     , m_size(size)
     , m_originClean(originClean)
     , m_inheritedLanguage(WTF::move(inheritedLanguage))
@@ -89,55 +88,16 @@ DetachedOffscreenCanvas::DetachedOffscreenCanvas(const IntSize& size, bool origi
 {
 }
 
-DetachedOffscreenCanvas::DetachedOffscreenCanvas(const IntSize& size, bool originClean, std::optional<RemotePlaceholderRenderingContextIdentifier> placeholderIdentifier, String&& inheritedLanguage, TextDirection inheritedDirection)
-    : m_size(size)
-    , m_originClean(originClean)
-    , m_inheritedLanguage(WTF::move(inheritedLanguage))
-    , m_inheritedDirection(inheritedDirection)
-{
-    if (placeholderIdentifier)
-        m_placeholder = *placeholderIdentifier;
-}
-
-DetachedOffscreenCanvas::DetachedOffscreenCanvas(DetachedOffscreenCanvas&&) = default;
-DetachedOffscreenCanvas& DetachedOffscreenCanvas::operator=(DetachedOffscreenCanvas&&) = default;
 DetachedOffscreenCanvas::~DetachedOffscreenCanvas() = default;
 
 std::unique_ptr<DetachedOffscreenCanvas> DetachedOffscreenCanvas::clone() const
 {
-    return WTF::switchOn(m_placeholder,
-        [&](const RefPtr<PlaceholderRenderingContextSource>& source) {
-            return makeUnique<DetachedOffscreenCanvas>(m_size, m_originClean, RefPtr { source }, m_inheritedLanguage.isolatedCopy(), m_inheritedDirection);
-        },
-        [&](const RemotePlaceholderRenderingContextIdentifier& identifier) {
-            return makeUnique<DetachedOffscreenCanvas>(m_size, m_originClean, identifier, m_inheritedLanguage.isolatedCopy(), m_inheritedDirection);
-        });
+    return makeUnique<DetachedOffscreenCanvas>(m_size, m_originClean, RefPtr { m_placeholderSource }, m_inheritedLanguage.isolatedCopy(), m_inheritedDirection);
 }
 
-std::optional<RemotePlaceholderRenderingContextIdentifier> DetachedOffscreenCanvas::placeholderIdentifier() const
+RefPtr<PlaceholderRenderingContextSource> DetachedOffscreenCanvas::takePlaceholderSource()
 {
-    return WTF::switchOn(m_placeholder,
-        [](const RefPtr<PlaceholderRenderingContextSource>& source) -> std::optional<RemotePlaceholderRenderingContextIdentifier> {
-            if (!source)
-                return std::nullopt;
-            return source->remoteIdentifier();
-        },
-        [](const RemotePlaceholderRenderingContextIdentifier& identifier) -> std::optional<RemotePlaceholderRenderingContextIdentifier> {
-            return identifier;
-        });
-}
-
-RefPtr<PlaceholderRenderingContextSource> DetachedOffscreenCanvas::takePlaceholderSource(ScriptExecutionContext& context)
-{
-    if (auto* source = std::get_if<RefPtr<PlaceholderRenderingContextSource>>(&m_placeholder))
-        return WTF::move(*source);
-
-    // Creates a remote source even if this message ended same process, simplification to avoid needing a way to construct
-    // a new local source for this corner case.
-    auto* graphicsClient = context.graphicsClient();
-    if (!graphicsClient)
-        return nullptr;
-    return graphicsClient->createPlaceholderRenderingContextSource(std::get<RemotePlaceholderRenderingContextIdentifier>(m_placeholder));
+    return WTF::move(m_placeholderSource);
 }
 
 bool OffscreenCanvas::enabledForContext(ScriptExecutionContext& context)
@@ -168,7 +128,7 @@ Ref<OffscreenCanvas> OffscreenCanvas::create(ScriptExecutionContext& scriptExecu
 
 Ref<OffscreenCanvas> OffscreenCanvas::create(ScriptExecutionContext& scriptExecutionContext, std::unique_ptr<DetachedOffscreenCanvas>&& detachedCanvas)
 {
-    Ref<OffscreenCanvas> clone = adoptRef(*new OffscreenCanvas(scriptExecutionContext, detachedCanvas->size(), detachedCanvas->takePlaceholderSource(scriptExecutionContext)));
+    Ref<OffscreenCanvas> clone = adoptRef(*new OffscreenCanvas(scriptExecutionContext, detachedCanvas->size(), detachedCanvas->takePlaceholderSource()));
     if (!detachedCanvas->originClean())
         clone->setOriginTainted();
     clone->m_inheritedLanguage = AtomString { detachedCanvas->inheritedLanguage() };

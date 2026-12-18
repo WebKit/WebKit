@@ -544,13 +544,6 @@ RefPtr<ImageBuffer> Chrome::createImageBufferFromTransferHandle(const ImageBuffe
     return m_client->createImageBufferFromTransferHandle(handle);
 }
 
-#if ENABLE(OFFSCREEN_CANVAS)
-RefPtr<PlaceholderRenderingContextSource> Chrome::createPlaceholderRenderingContextSource(const RemotePlaceholderRenderingContextIdentifier& identifier)
-{
-    return m_client->createPlaceholderRenderingContextSource(identifier);
-}
-#endif
-
 RefPtr<NativePromise<Ref<NativeImage>, void>> Chrome::createDisplayOnlyImage(FrameIdentifier rootFrameIdentifier, const FloatSize& size, float scale, const ColorSpace& colorSpace, NOESCAPE const Function<void(GraphicsContext&)>& paint)
 {
     return m_client->createDisplayOnlyImage(rootFrameIdentifier, size, scale, colorSpace, paint);

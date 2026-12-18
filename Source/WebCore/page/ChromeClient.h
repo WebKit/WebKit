@@ -41,9 +41,6 @@
 #include <WebCore/InputMode.h>
 #include <WebCore/LayerHostingContextIdentifier.h>
 #include <WebCore/MediaControlsContextMenuItem.h>
-#if ENABLE(OFFSCREEN_CANVAS)
-#include <WebCore/PlaceholderRenderingContextSource.h>
-#endif
 #include <WebCore/PlatformLayerIdentifier.h>
 #include <WebCore/PlaybackTargetClientContextIdentifier.h>
 #include <WebCore/PointerCharacteristics.h>
@@ -501,12 +498,6 @@ public:
 #endif
     WEBCORE_EXPORT virtual RefPtr<WebCore::ImageBuffer> sinkIntoImageBuffer(std::unique_ptr<WebCore::SerializedImageBuffer>);
     virtual RefPtr<WebCore::ImageBuffer> createImageBufferFromTransferHandle(const ImageBufferTransferHandle&) { return nullptr; }
-
-#if ENABLE(OFFSCREEN_CANVAS)
-    virtual RefPtr<PlaceholderRenderingContextSource> createPlaceholderRenderingContextSource(const RemotePlaceholderRenderingContextIdentifier&) { return nullptr; }
-    // nullopt means frames from another process can no longer be applied to a layer directly.
-    virtual void offscreenCanvasPlaceholderLayerChanged(PlaceholderRenderingContextIdentifier, std::optional<PlatformLayerIdentifier>) { }
-#endif
 
     // Frames hosted elsewhere that are painted into the context record themselves into the same
     // rendering. Resolves, once every frame has recorded, to an image whose pixels this process

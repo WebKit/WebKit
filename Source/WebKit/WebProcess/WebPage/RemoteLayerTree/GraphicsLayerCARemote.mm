@@ -161,11 +161,6 @@ public:
         return true;
     }
 
-    bool setContentsForNextDisplay(ImageBuffer& buffer, bool opaque, PlaceholderFrameIdentifier frame) final
-    {
-        return !!storeContents(buffer, opaque, frame);
-    }
-
     bool tryDisplaySurface(const MachSendRight& surface, ContentsFormat contentsFormat, bool opaque, PlaceholderFrameIdentifier frame) final
     {
         if (!m_layerID || !surface)

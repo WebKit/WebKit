@@ -54,7 +54,6 @@
 #include "RemoteFaceDetectorProxy.h"
 #include "RemoteGPUProxy.h"
 #include "RemoteImageBufferProxy.h"
-#include "RemotePlaceholderRenderingContextSource.h"
 #include "RemoteRenderingBackendProxy.h"
 #include "RemoteTextDetectorProxy.h"
 #include "SharedBufferReference.h"
@@ -1285,19 +1284,6 @@ RefPtr<WebCore::ImageBuffer> WebChromeClient::createImageBufferFromTransferHandl
         return nullptr;
     return protect(page->ensureRemoteRenderingBackendProxy())->takeTransferredBuffer(handle);
 }
-
-#if ENABLE(OFFSCREEN_CANVAS)
-RefPtr<WebCore::PlaceholderRenderingContextSource> WebChromeClient::createPlaceholderRenderingContextSource(const WebCore::RemotePlaceholderRenderingContextIdentifier& identifier)
-{
-    return RemotePlaceholderRenderingContextSource::create(identifier);
-}
-
-void WebChromeClient::offscreenCanvasPlaceholderLayerChanged(WebCore::PlaceholderRenderingContextIdentifier identifier, std::optional<WebCore::PlatformLayerIdentifier> layerID)
-{
-    if (RefPtr page = m_page.get())
-        page->send(Messages::WebPageProxy::SetOffscreenCanvasPlaceholderLayer(identifier, layerID));
-}
-#endif
 
 #if HAVE(IOSURFACE)
 RefPtr<NativePromise<Ref<WebCore::NativeImage>, void>> WebChromeClient::createDisplayOnlyImage(WebCore::FrameIdentifier rootFrameIdentifier, const WebCore::FloatSize& size, float scale, const WebCore::ColorSpace& colorSpace, NOESCAPE const Function<void(WebCore::GraphicsContext&)>& paint)

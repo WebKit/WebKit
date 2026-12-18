@@ -25,9 +25,6 @@
 
 #pragma once
 
-#if ENABLE(OFFSCREEN_CANVAS)
-#include <WebCore/PlaceholderRenderingContextSource.h>
-#endif
 #include <WebCore/PlatformScreen.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -57,12 +54,6 @@ public:
     virtual PlatformDisplayID displayID() const = 0;
 #if HAVE(IOSURFACE)
     virtual bool useIOSurfaceWebKitBehavior() const { return false; }
-#endif
-
-#if ENABLE(OFFSCREEN_CANVAS)
-    // The source for an OffscreenCanvas whose placeholder is in another process. Null when this
-    // process cannot reach that placeholder.
-    virtual RefPtr<PlaceholderRenderingContextSource> createPlaceholderRenderingContextSource(const RemotePlaceholderRenderingContextIdentifier&) { return nullptr; }
 #endif
 
 #if ENABLE(WEBGL)

@@ -28,20 +28,13 @@
 
 #if ENABLE(OFFSCREEN_CANVAS)
 
-#include "Chrome.h"
-#include "ChromeClient.h"
 #include "ContextDestructionObserverInlines.h"
-#include "Document.h"
-#include "DocumentPage.h"
+#include "GraphicsClient.h"
 #include "GraphicsLayer.h"
 #include "GraphicsLayerContentsDisplayDelegate.h"
 #include "HTMLCanvasElement.h"
 #include "NativeImage.h"
-#include "NodeDocument.h"
 #include "OffscreenCanvas.h"
-#include "Page.h"
-#include <wtf/HashMap.h>
-#include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
 #if USE(COORDINATED_GRAPHICS)
@@ -125,16 +118,6 @@ void PlaceholderLayerContents::setRecommitHandler(Function<void()>&& handler)
     m_recommitHandler = WTF::move(handler);
 }
 
-void PlaceholderLayerContents::setFrameForNextDisplay(ImageBuffer& imageBuffer, bool opaque, PlaceholderFrameIdentifier frame)
-{
-    assertIsMainThread();
-    Locker locker { m_lock };
-    if (!m_delegate || frame <= m_frame)
-        return;
-    protect(m_delegate)->setContentsForNextDisplay(imageBuffer, opaque, frame);
-    m_frame = frame;
-}
-
 std::optional<PlatformLayerIdentifier> PlaceholderLayerContents::attach(GraphicsLayer& layer, ImageBuffer* buffer, bool opaque, PlaceholderFrameIdentifier frame)
 {
     assertIsMainThread();
@@ -160,8 +143,7 @@ Ref<LocalPlaceholderRenderingContextSource> LocalPlaceholderRenderingContextSour
 }
 
 LocalPlaceholderRenderingContextSource::LocalPlaceholderRenderingContextSource(PlaceholderRenderingContext& placeholder)
-    : PlaceholderRenderingContextSource({ placeholder.identifier(), Process::identifier() })
-    , m_placeholder(placeholder)
+    : m_placeholder(placeholder)
     , m_layerContents(placeholder.layerContents())
 {
 }
@@ -254,28 +236,6 @@ void LocalPlaceholderRenderingContextSource::setPlaceholderFrameWithoutBuffer(co
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PlaceholderRenderingContext);
 
-NODELETE static HashMap<PlaceholderRenderingContextIdentifier, WeakPtr<PlaceholderRenderingContext>>& placeholderRenderingContexts()
-{
-    assertIsMainThread();
-    static NeverDestroyed<HashMap<PlaceholderRenderingContextIdentifier, WeakPtr<PlaceholderRenderingContext>>> contexts;
-    return contexts;
-}
-
-static PlaceholderRenderingContextSource::PlaceholderLifetimeHandler placeholderCreatedHandler;
-static PlaceholderRenderingContextSource::PlaceholderLifetimeHandler placeholderDestroyedHandler;
-
-void PlaceholderRenderingContextSource::setPlaceholderLifetimeHandlers(PlaceholderLifetimeHandler created, PlaceholderLifetimeHandler destroyed)
-{
-    assertIsMainThread();
-    placeholderCreatedHandler = created;
-    placeholderDestroyedHandler = destroyed;
-}
-
-PlaceholderRenderingContext* PlaceholderRenderingContext::fromIdentifier(PlaceholderRenderingContextIdentifier identifier)
-{
-    return placeholderRenderingContexts().get(identifier);
-}
-
 std::unique_ptr<PlaceholderRenderingContext> PlaceholderRenderingContext::create(HTMLCanvasElement& element)
 {
     return std::unique_ptr<PlaceholderRenderingContext> { new PlaceholderRenderingContext(element) };
@@ -283,12 +243,8 @@ std::unique_ptr<PlaceholderRenderingContext> PlaceholderRenderingContext::create
 
 PlaceholderRenderingContext::PlaceholderRenderingContext(HTMLCanvasElement& canvas)
     : CanvasRenderingContext(canvas, Type::Placeholder)
-    , m_identifier(WTF::UUID::createVersion4())
     , m_layerContents(PlaceholderLayerContents::create())
 {
-    placeholderRenderingContexts().add(m_identifier, *this);
-    if (placeholderCreatedHandler)
-        placeholderCreatedHandler(m_identifier);
     updateNeedsFrameNotifications();
 }
 
@@ -298,12 +254,7 @@ void PlaceholderRenderingContext::updateNeedsFrameNotifications()
     m_layerContents->setNeedsFrameNotifications(canvas->hasObservers() || canvas->hasDisplayBufferObservers());
 }
 
-PlaceholderRenderingContext::~PlaceholderRenderingContext()
-{
-    placeholderRenderingContexts().remove(m_identifier);
-    if (placeholderDestroyedHandler)
-        placeholderDestroyedHandler(m_identifier);
-}
+PlaceholderRenderingContext::~PlaceholderRenderingContext() = default;
 
 HTMLCanvasElement& PlaceholderRenderingContext::canvas() const
 {
@@ -318,37 +269,14 @@ IntSize PlaceholderRenderingContext::size() const
 void PlaceholderRenderingContext::setContentsToLayer(GraphicsLayer& layer)
 {
     auto layerID = m_layerContents->attach(layer, m_bufferIsStale ? nullptr : m_buffer.get(), m_opaque, m_frame);
-    if (m_reportedLayerID.asOptional() == layerID)
+    if (m_layerID.asOptional() == layerID)
         return;
     // With the Skia compositor, attach() already asks the OffscreenCanvas to commit the frame again for the new layer.
 #if !USE(COORDINATED_GRAPHICS) || USE(TEXTURE_MAPPER)
     if (m_bufferIsStale)
         m_layerContents->requestFrameBuffers();
 #endif
-    m_reportedLayerID = layerID;
-    // Lets a frame committed from another process be applied to the layer on the way here.
-    if (RefPtr page = canvas().document().page())
-        page->chrome().client().offscreenCanvasPlaceholderLayerChanged(m_identifier, layerID);
-}
-
-bool PlaceholderRenderingContextSource::commitFrameFromAnotherProcess(PlaceholderRenderingContextIdentifier identifier, const ImageBufferTransferHandle& transferHandle, PlaceholderFrameIdentifier frame, bool originClean, bool opaque)
-{
-    assertIsMainThread();
-    RefPtr placeholder = PlaceholderRenderingContext::fromIdentifier(identifier);
-    if (!placeholder)
-        return false;
-    RefPtr imageBuffer = ImageBuffer::createFromTransferHandle(transferHandle, protect(placeholder->canvas().document())->graphicsClient());
-    if (!imageBuffer)
-        return false;
-    placeholder->setPlaceholderBufferFromAnotherProcess(imageBuffer.releaseNonNull(), frame, originClean, opaque);
-    return true;
-}
-
-void PlaceholderRenderingContext::setPlaceholderBufferFromAnotherProcess(Ref<ImageBuffer>&& imageBufferMoveIn, PlaceholderFrameIdentifier frame, bool originClean, bool opaque)
-{
-    Ref imageBuffer = WTF::move(imageBufferMoveIn);
-    m_layerContents->setFrameForNextDisplay(imageBuffer, opaque, frame);
-    setPlaceholderBuffer(WTF::move(imageBuffer), frame, originClean, opaque);
+    m_layerID = layerID;
 }
 
 void PlaceholderRenderingContext::setPlaceholderBuffer(Ref<ImageBuffer>&& newBufferMoveIn, PlaceholderFrameIdentifier frame, bool originClean, bool opaque)

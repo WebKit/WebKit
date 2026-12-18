@@ -27,9 +27,8 @@
 
 #if ENABLE(OFFSCREEN_CANVAS)
 
-#include <WebCore/PlaceholderFrameIdentifier.h>
-#include <WebCore/PlaceholderRenderingContextIdentifier.h>
 #include <memory>
+#include <optional>
 #include <wtf/Forward.h>
 #include <wtf/Function.h>
 #include <wtf/Noncopyable.h>
@@ -44,20 +43,14 @@ class IntSize;
 class CoordinatedPlatformLayerBuffer;
 class GraphicsLayerContentsDisplayDelegate;
 #endif
-struct ImageBufferTransferHandle;
 enum class ContentsFormat : uint8_t;
 
 // Thread-safe interface to submit frames from an OffscreenCanvas to the placeholder rendering context
-// of the canvas element it was transferred from. When the OffscreenCanvas is transferred to another
-// process, it gets a source there that forwards each frame back to the process owning the placeholder.
+// of the canvas element it was transferred from.
 class PlaceholderRenderingContextSource : public ThreadSafeRefCounted<PlaceholderRenderingContextSource, WTF::DestructionThread::Main> {
     WTF_MAKE_NONCOPYABLE(PlaceholderRenderingContextSource);
 public:
     virtual ~PlaceholderRenderingContextSource() = default;
-
-    PlaceholderRenderingContextIdentifier identifier() const { return m_identifier.object(); }
-    // How another process names this source's placeholder, should the OffscreenCanvas be transferred on.
-    const RemotePlaceholderRenderingContextIdentifier& remoteIdentifier() const LIFETIME_BOUND { return m_identifier; }
 
     // Called by the offscreen context to submit the frame. A null dirty rect means everything changed.
     virtual void setPlaceholderBuffer(ImageBuffer&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect) = 0;
@@ -72,25 +65,8 @@ public:
 
     virtual void setRecommitHandler(Function<void()>&&) { }
 
-    // Where a source in another process delivers its frames: straight to the placeholder, on the main
-    // thread of the process that owns it. Returns false, leaving the frame's buffer unclaimed, if the
-    // placeholder no longer exists or cannot take it.
-    WEBCORE_EXPORT static bool commitFrameFromAnotherProcess(PlaceholderRenderingContextIdentifier, const ImageBufferTransferHandle&, PlaceholderFrameIdentifier, bool originClean, bool opaque);
-
-    // Tells the embedder, on the main thread, that a placeholder exists or is gone, so that frames from
-    // another process can be routed to it. Process wide rather than through the page, which the
-    // placeholder's document has often lost by the time its canvas element is collected.
-    using PlaceholderLifetimeHandler = void (*)(PlaceholderRenderingContextIdentifier);
-    NODELETE WEBCORE_EXPORT static void setPlaceholderLifetimeHandlers(PlaceholderLifetimeHandler created, PlaceholderLifetimeHandler destroyed);
-
 protected:
-    explicit PlaceholderRenderingContextSource(const RemotePlaceholderRenderingContextIdentifier& identifier)
-        : m_identifier(identifier)
-    {
-    }
-
-private:
-    const RemotePlaceholderRenderingContextIdentifier m_identifier;
+    PlaceholderRenderingContextSource() = default;
 };
 
 } // namespace WebCore

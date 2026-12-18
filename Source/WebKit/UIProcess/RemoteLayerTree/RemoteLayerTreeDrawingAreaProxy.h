@@ -124,10 +124,6 @@ class RemoteLayerTreeDrawingAreaProxy : public DrawingAreaProxy, public RefCount
     WTF_MAKE_NONCOPYABLE(RemoteLayerTreeDrawingAreaProxy);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeDrawingAreaProxy);
 public:
-    // For contents committed by a process other than the layer's owner, which the caller must have
-    // checked may set them.
-    void setLayerContentsFromAnotherProcess(WebCore::PlatformLayerIdentifier, RemoteLayerBackingStoreProperties&&);
-
     bool startDisplayOnlyImage(RemoteSnapshotIdentifier);
     bool completeDisplayOnlyImage(RemoteSnapshotIdentifier, ImageBufferBackendHandle&&);
     void releaseDisplayOnlyImage(RemoteSnapshotIdentifier);

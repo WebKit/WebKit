@@ -833,14 +833,6 @@ void RemoteLayerTreeDrawingAreaProxy::asyncSetLayerContents(IPC::Connection& con
     m_remoteLayerTreeHost->asyncSetLayerContents(layerID, WTF::move(properties));
 }
 
-void RemoteLayerTreeDrawingAreaProxy::setLayerContentsFromAnotherProcess(WebCore::PlatformLayerIdentifier layerID, RemoteLayerBackingStoreProperties&& properties)
-{
-    m_remoteLayerTreeHost->asyncSetLayerContents(layerID, WTF::move(properties));
-
-    if (m_mirror)
-        m_mirror->didSetLayerContentsInPrimaryTree(layerID, *m_remoteLayerTreeHost);
-}
-
 bool RemoteLayerTreeDrawingAreaProxy::startDisplayOnlyImage(RemoteSnapshotIdentifier image)
 {
     return m_remoteLayerTreeHost && m_remoteLayerTreeHost->startDisplayOnlyImage(image);

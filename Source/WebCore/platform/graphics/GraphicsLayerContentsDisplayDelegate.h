@@ -98,10 +98,6 @@ public:
     // The dirty rect is in buffer coordinates and relative to the previous frame.
     virtual bool WEBCORE_EXPORT tryCopyToLayer(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect) = 0;
 
-    // Like tryCopyToLayer(), but for a buffer that nothing will draw into again, and leaving it to the
-    // next rendering update to deliver where that is how the layer's contents reach the compositor.
-    virtual bool setContentsForNextDisplay(ImageBuffer& buffer, bool opaque, PlaceholderFrameIdentifier frame) { return tryCopyToLayer(buffer, opaque, frame, std::nullopt); }
-
 #if PLATFORM(COCOA)
     virtual bool tryDisplaySurface(const MachSendRight&, ContentsFormat, bool, PlaceholderFrameIdentifier) { return false; }
 #elif USE(COORDINATED_GRAPHICS)
@@ -110,7 +106,7 @@ public:
     virtual bool needsFrame() { return false; }
 #endif
 
-    // Set only when the layer is hosted in another process, and so can be targeted from one.
+    // Set only when the layer is hosted in another process.
     virtual std::optional<PlatformLayerIdentifier> destinationLayerID() const { return std::nullopt; }
 
     virtual bool isGraphicsLayerAsyncContentsDisplayDelegateCocoa() const { return false; }
