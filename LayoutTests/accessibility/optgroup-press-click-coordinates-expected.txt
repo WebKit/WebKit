@@ -1,0 +1,21 @@
+Tests the click coordinates produced by an accessibility press on an optgroup in an unfocused list box, on an option, and on a button.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Pressing the optgroup forwards to the unfocused select with no mouse events, so the click has zero coordinates.
+PASS click.target.id is "select"
+PASS click.clientX is 0
+PASS click.clientY is 0
+PASS click.screenX is 0
+PASS click.screenY is 0
+
+Pressing an option selects it without dispatching a click, and pressing the button dispatches a click at its center.
+PASS clicks.length is 1
+PASS click.target.id is "control"
+PASS click.clientX is 450
+PASS click.clientY is 120
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Control
