@@ -618,6 +618,8 @@ WI.SpreadsheetCSSStyleDeclarationEditor = class SpreadsheetCSSStyleDeclarationEd
                 propertyView.update();
             }
 
+            this._style.markUndoableState();
+
             event.stop();
 
         } else if (event.key === "a" && event.commandOrControlKey) {
@@ -679,6 +681,8 @@ WI.SpreadsheetCSSStyleDeclarationEditor = class SpreadsheetCSSStyleDeclarationEd
 
         for (let i = endIndex; i >= startIndex; i--)
             this._propertyViews[i].remove();
+
+        this._style.markUndoableState();
 
         if (!isNaN(propertyIndexToSelect))
             this.selectProperties(propertyIndexToSelect, propertyIndexToSelect);

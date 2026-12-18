@@ -156,8 +156,13 @@ WI.InlineSwatch = class InlineSwatch extends WI.Object
 
     // Popover delegate
 
-    didDismissPopover(popover)
+    willDismissPopover(popover)
     {
+        if (!this._popover)
+            return;
+
+        this._popover = null;
+
         if (!this._valueEditor)
             return;
 
@@ -180,6 +185,14 @@ WI.InlineSwatch = class InlineSwatch extends WI.Object
             this._valueEditor.removeEventListener(WI.StepsTimingFunctionEditor.Event.StepsTimingFunctionChanged, this._valueEditorValueDidChange, this);
         else if (this._valueEditor instanceof WI.AlignmentEditor)
             this._valueEditor.removeEventListener(WI.AlignmentEditor.Event.ValueChanged, this._valueEditorValueDidChange, this);
+
+        this._delegate?.inlineSwatchWillDeactivate?.(this);
+    }
+
+    didDismissPopover(popover)
+    {
+        if (!this._valueEditor)
+            return;
 
         this._valueEditor = null;
 
@@ -410,7 +423,7 @@ WI.InlineSwatch = class InlineSwatch extends WI.Object
             });
             this._valueEditor.codeMirror.on("update", () => {
                 const shouldAnimate = false;
-                this._popover.update(shouldAnimate);
+                this._popover?.update(shouldAnimate);
             });
             break;
         }

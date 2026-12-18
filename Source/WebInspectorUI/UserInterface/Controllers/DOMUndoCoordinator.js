@@ -34,6 +34,11 @@ WI.DOMUndoCoordinator = class DOMUndoCoordinator
         this._undoTargetStack = [];
         this._redoTargetStack = [];
 
+        // Targets that have dispatched an uncheckpointed backend mutation (such as
+        // CSS.setStyleText) since their last markUndoableState() or undo/redo. Tracked
+        // per target because backend InspectorHistory is per target, not per declaration.
+        this._targetsWithUnmarkedEdits = new Set;
+
         // Chained promise that serializes undo/redo dispatch. Without this, back-to-back
         // Cmd+Z presses could send overlapping DOM.undo/DOM.redo commands whose responses
         // resolve out of order (especially across frame targets in different processes),
@@ -60,6 +65,12 @@ WI.DOMUndoCoordinator = class DOMUndoCoordinator
         this._redoTargetStack = [];
     }
 
+    recordUnmarkedEdit(target)
+    {
+        target ||= WI.assumingMainTarget();
+        this._targetsWithUnmarkedEdits.add(target);
+    }
+
     markUndoableState(target)
     {
         // Unlike didEdit(), a missing target here is a real page-level edit (e.g. a DOMNode with no owning
@@ -71,9 +82,19 @@ WI.DOMUndoCoordinator = class DOMUndoCoordinator
         // action produces an empty backend group while still pushing a stack entry here, breaking the 1:1
         // correspondence the multi-target undo/redo stacks rely on.
         target ||= WI.assumingMainTarget();
+        this._targetsWithUnmarkedEdits.delete(target);
         this.didEdit(target);
         if (target.hasCommand("DOM.markUndoableState"))
             target.DOMAgent.markUndoableState();
+    }
+
+    markUndoableStateIfNeeded(target)
+    {
+        target ||= WI.assumingMainTarget();
+        if (!this._targetsWithUnmarkedEdits.has(target))
+            return;
+
+        this.markUndoableState(target);
     }
 
     undo()
@@ -109,7 +130,9 @@ WI.DOMUndoCoordinator = class DOMUndoCoordinator
             // Older Page-only backend without the per-frame DOM.undo introduced for Site Isolation:
             // nothing was ever pushed, so dispatch against main. The main target definitely supports
             // DOM.undo (assuming ITML has been deprecated), so no hasCommand() guard is needed.
-            await WI.assumingMainTarget().DOMAgent.undo();
+            let mainTarget = WI.assumingMainTarget();
+            this._targetsWithUnmarkedEdits.delete(mainTarget);
+            await mainTarget.DOMAgent.undo();
             return;
         }
 
@@ -117,6 +140,7 @@ WI.DOMUndoCoordinator = class DOMUndoCoordinator
             console.assert(false, target);
             return;
         }
+        this._targetsWithUnmarkedEdits.delete(target);
         this._undoTargetStack.pop();
         await target.DOMAgent.undo();
         this._redoTargetStack.push(target);
@@ -127,7 +151,9 @@ WI.DOMUndoCoordinator = class DOMUndoCoordinator
         let target = this._redoTargetStack.lastValue;
         if (!target) {
             // Same older-backend fallback as _undo() above.
-            await WI.assumingMainTarget().DOMAgent.redo();
+            let mainTarget = WI.assumingMainTarget();
+            this._targetsWithUnmarkedEdits.delete(mainTarget);
+            await mainTarget.DOMAgent.redo();
             return;
         }
 
@@ -135,6 +161,7 @@ WI.DOMUndoCoordinator = class DOMUndoCoordinator
             console.assert(false, target);
             return;
         }
+        this._targetsWithUnmarkedEdits.delete(target);
         this._redoTargetStack.pop();
         await target.DOMAgent.redo();
         this._undoTargetStack.push(target);
@@ -145,5 +172,6 @@ WI.DOMUndoCoordinator = class DOMUndoCoordinator
         let removed = event.data.target;
         this._undoTargetStack = this._undoTargetStack.filter((t) => t !== removed);
         this._redoTargetStack = this._redoTargetStack.filter((t) => t !== removed);
+        this._targetsWithUnmarkedEdits.delete(removed);
     }
 };

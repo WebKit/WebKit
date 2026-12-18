@@ -242,8 +242,8 @@ WI.SpreadsheetTextField = class SpreadsheetTextField
         this.discardCompletion();
 
         let changed = this._valueBeforeEditing !== this.value;
-        this._delegate.spreadsheetTextFieldDidBlur(this, event, changed);
         this.stopEditing();
+        this._delegate.spreadsheetTextFieldDidBlur(this, event, changed);
     }
 
     _handleKeyDown(event)
@@ -275,10 +275,11 @@ WI.SpreadsheetTextField = class SpreadsheetTextField
 
             let direction = (isTabKey && event.shiftKey) ? "backward" : "forward";
 
+            this.stopEditing();
+
             if (this._delegate && typeof this._delegate.spreadsheetTextFieldDidCommit === "function")
                 this._delegate.spreadsheetTextFieldDidCommit(this, {direction});
 
-            this.stopEditing();
             return;
         }
 

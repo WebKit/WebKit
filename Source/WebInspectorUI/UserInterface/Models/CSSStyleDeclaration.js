@@ -320,6 +320,12 @@ WI.CSSStyleDeclaration = class CSSStyleDeclaration extends WI.Object
         this._nodeStyles.changeStyleText(this, text, styleTextDidChange);
     }
 
+    markUndoableState()
+    {
+        let target = this._nodeStyles.node?.owningTarget;
+        WI.domUndoCoordinator.markUndoableStateIfNeeded(target);
+    }
+
     get enabledProperties()
     {
         if (!this._enabledProperties)

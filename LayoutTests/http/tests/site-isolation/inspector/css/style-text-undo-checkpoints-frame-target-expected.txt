@@ -1,0 +1,68 @@
+Tests that consecutive CSS property edits across the main frame and a cross-origin iframe checkpoint undo state individually under site isolation.
+
+
+
+== Running test suite: SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget
+-- Running test case: SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget.Setup
+PASS: Should find #main-target in the main page.
+PASS: Should find a cross-origin child frame target.
+PASS: Should find the paragraph node in the cross-origin iframe.
+PASS: Iframe node should be owned by the child frame target.
+
+-- Running test case: SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget.ConsecutiveEditsInIframe
+PASS: Should find '.test-class' rule in the iframe.
+PASS: Coordinator undo stack should have two entries.
+PASS: First undo stack entry should be child frame target.
+PASS: Second undo stack entry should be child frame target.
+PASS: Iframe color should be 'blue' after edits.
+PASS: Iframe font-size should be '24px' after edits.
+PASS: First undo should keep iframe color at 'blue'.
+PASS: First undo should revert only iframe font-size to '16px'.
+PASS: Second undo should revert iframe color to 'red'.
+PASS: Second undo should leave iframe font-size at '16px'.
+PASS: First redo should restore iframe color to 'blue'.
+PASS: First redo should keep iframe font-size at '16px'.
+PASS: Second redo should keep iframe color at 'blue'.
+PASS: Second redo should restore iframe font-size to '24px'.
+
+-- Running test case: SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget.InterleavedMainAndIframeEdits
+PASS: Should find '.main-rule' in the main page.
+PASS: Should find '.test-class' in the iframe.
+PASS: Coordinator undo stack should have three entries.
+PASS: Entry 0 should be main target.
+PASS: Entry 1 should be child frame target.
+PASS: Entry 2 should be child frame target.
+PASS: Main margin-top should be '20px' after edits.
+PASS: Iframe color should be 'green' after edits.
+PASS: Iframe font-size should be '32px' after edits.
+PASS: First undo should revert iframe font-size to '16px'.
+PASS: First undo should keep iframe color at 'green'.
+PASS: First undo should not affect main margin-top.
+PASS: Second undo should revert iframe color to 'red'.
+PASS: Second undo should not affect main margin-top.
+PASS: Third undo should revert main margin-top to '10px'.
+PASS: Coordinator undo stack should be empty after three undos.
+
+-- Running test case: SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget.RevertedIframeEditKeepsStackBalanced
+PASS: Reverted live edit should keep two child frame entries on the undo stack.
+PASS: First undo should pop only the reverted edit.
+PASS: Child frame entry for Edit 1 should remain on the stack.
+PASS: Second undo should still route to child frame and revert color to 'red'.
+PASS: Undo stack should be empty after undoing both entries.
+
+-- Running test case: SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget.UnmarkedEditTrackedPerTarget
+PASS: Should find '.main-rule' in the main page.
+PASS: Should find '.main-secondary' in the main page.
+PASS: Should find '.test-class' in the iframe.
+PASS: Marking child frame should push only child frame target.
+PASS: First undo entry should be child frame target.
+PASS: Marking another rule on main target should checkpoint pending main target edit.
+PASS: Second undo entry should be main target.
+PASS: Later no-op mark on first main rule should not push a phantom entry.
+PASS: Main margin-top should be '24px' after edits.
+PASS: Iframe color should be 'orange' after edits.
+PASS: First undo should revert main margin-top to '10px'.
+PASS: First undo should keep iframe color at 'orange'.
+PASS: Second undo should revert iframe color to 'red'.
+PASS: Undo stack should be empty after two undos.
+

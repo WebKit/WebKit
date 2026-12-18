@@ -1,0 +1,69 @@
+Tests that consecutive CSS property edits checkpoint undo state individually and guard against no-op and duplicate marks.
+
+
+== Running test suite: CSSStyleDeclaration.UndoCheckpoints
+-- Running test case: CSSStyleDeclaration.UndoCheckpoints.ConsecutivePropertyEdits
+PASS: Live keystrokes should send CSS.setStyleText.
+PASS: markUndoableState() should mark once after live keystrokes.
+PASS: DOM.markUndoableState should be dispatched after CSS.setStyleText.
+PASS: Second edit live keystrokes should send CSS.setStyleText.
+PASS: Second edit should mark once.
+PASS: Second DOM.markUndoableState should follow CSS.setStyleText.
+PASS: margin-top should be 20px after edits.
+PASS: padding-top should be 15px after edits.
+PASS: First undo should keep margin-top at 20px.
+PASS: First undo should revert only padding-top to 5px.
+PASS: Second undo should revert margin-top to 10px.
+PASS: Second undo should leave padding-top at 5px.
+PASS: First redo should restore margin-top to 20px.
+PASS: First redo should keep padding-top at 5px.
+PASS: Second redo should keep margin-top at 20px.
+PASS: Second redo should restore padding-top to 15px.
+
+-- Running test case: CSSStyleDeclaration.UndoCheckpoints.NoOpAndDoubleMarkGuards
+PASS: markUndoableState() with no edits should be a no-op.
+PASS: Undo stack should not grow for no-op mark.
+PASS: Setting the same property value should not mark.
+PASS: Undo stack should not grow for unchanged value.
+PASS: Removing an empty blank property should not mark.
+PASS: Calling markUndoableState() twice should only mark once.
+PASS: Undo stack should grow by exactly one.
+PASS: Reverted live edit should still checkpoint once.
+PASS: Undo stack should stay balanced with backend history.
+PASS: margin-left should be 30px before undo.
+PASS: First undo should pop only the reverted edit.
+PASS: Prior real edit target should remain on the undo stack.
+PASS: Second undo should revert margin-left to 10px.
+PASS: Undo stack should return to its initial depth.
+
+-- Running test case: CSSStyleDeclaration.UndoCheckpoints.BatchToggleAndRemove
+PASS: Batch commentOut should mark once.
+PASS: margin-bottom should be disabled after batch commentOut.
+PASS: padding-bottom should be disabled after batch commentOut.
+PASS: Single undo should re-enable margin-bottom.
+PASS: Single undo should re-enable padding-bottom.
+PASS: Batch remove should mark once.
+PASS: margin-bottom should be removed after batch remove.
+PASS: padding-bottom should be removed after batch remove.
+PASS: Single undo should restore margin-bottom.
+PASS: Single undo should restore padding-bottom.
+
+-- Running test case: CSSStyleDeclaration.UndoCheckpoints.InspectorStyleSheetConsecutiveEdits
+PASS: margin-top should be 12px after adding properties.
+PASS: padding-top should be 16px after adding properties.
+PASS: First undo should keep margin-top at 12px.
+PASS: First undo should revert only padding-top.
+PASS: Second undo should revert margin-top.
+PASS: Second undo should leave padding-top at 0px.
+
+-- Running test case: CSSStyleDeclaration.UndoCheckpoints.UnmarkedEditClearedByLaterMarkOnSameTarget
+PASS: Marking the second rule should emit one DOM.markUndoableState.
+PASS: Undo stack should grow by one.
+PASS: Later no-op mark on the first rule should not emit another DOM.markUndoableState.
+PASS: Undo stack should not grow for the cleared first rule.
+PASS: guards margin-left should be 25px before undo.
+PASS: consecutive margin-top should be 25px before undo.
+PASS: Single undo should revert guards margin-left to 10px.
+PASS: Single undo should revert consecutive margin-top to 10px.
+PASS: Undo stack should return to its initial depth.
+

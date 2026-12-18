@@ -602,6 +602,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             contextMenu.appendItem(shouldDisable ? WI.UIString("Disable Rule") : WI.UIString("Enable Rule"), () => {
                 for (let property of this._style.properties)
                     property.commentOut(shouldDisable);
+                this._style.markUndoableState();
             });
         }
 

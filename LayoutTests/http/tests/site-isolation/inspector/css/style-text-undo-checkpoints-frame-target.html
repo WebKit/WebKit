@@ -1,0 +1,273 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget");
+
+    let mainTarget = null;
+    let childFrameTarget = null;
+    let mainNode = null;
+    let childNode = null;
+    let mainNodeStyles = null;
+    let childNodeStyles = null;
+
+    async function refreshStyles(styles)
+    {
+        await styles.refreshIfNeeded();
+        return styles.refresh();
+    }
+
+    async function findParagraphInFrame(target)
+    {
+        let frameDoc = WI.domManager.frameTargetDocumentForTarget(target);
+        while (!frameDoc) {
+            await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+            frameDoc = WI.domManager.frameTargetDocumentForTarget(target);
+        }
+        await target.DOMAgent.requestChildNodes(frameDoc.backendNodeId, -1);
+        let body = frameDoc.children[0].children[1];
+        return body.children.find((node) => node.nodeName() === "P");
+    }
+
+    async function getRulePropertyValue(target, node, selectorText, propertyName)
+    {
+        let {matchedCSSRules} = await target.CSSAgent.getMatchedStylesForNode(node.backendNodeId);
+        let match = matchedCSSRules.find((item) => item.rule.selectorList.selectors.some((selector) => selector.text === selectorText));
+        let property = match?.rule.style.cssProperties.find((cssProperty) => cssProperty.name === propertyName);
+        return property?.value ?? null;
+    }
+
+    function clearCoordinatorStacks()
+    {
+        WI.domUndoCoordinator._undoTargetStack = [];
+        WI.domUndoCoordinator._redoTargetStack = [];
+        WI.domUndoCoordinator._targetsWithUnmarkedEdits.clear();
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget.Setup",
+        description: "Find both the main page target node and the cross-origin iframe target node.",
+        async test() {
+            let mainDoc = await WI.domManager.requestDocument();
+            let mainNodeId = await mainDoc.querySelector("#main-target");
+            mainNode = WI.domManager.nodeForId(mainNodeId);
+            InspectorTest.expectNotNull(mainNode, "Should find #main-target in the main page.");
+            mainTarget = mainNode.owningTarget || WI.assumingMainTarget();
+
+            let frameTargets = WI.targets.filter((target) => target.type === WI.TargetType.Frame);
+            let urlTargetMap = await fetchDocumentURLsForTargets(frameTargets);
+            let mainFrameTarget = urlTargetMap.get(WI.networkManager.mainFrame.url);
+            childFrameTarget = frameTargets.find((target) => target !== mainFrameTarget);
+            InspectorTest.expectNotNull(childFrameTarget, "Should find a cross-origin child frame target.");
+
+            if (childFrameTarget.isProvisional) {
+                let committedEvent = await WI.targetManager.awaitEvent(WI.TargetManager.Event.DidCommitProvisionalTarget);
+                childFrameTarget = committedEvent.data.target;
+            }
+            await childFrameTarget.ensureTargetExecutionContext();
+
+            childNode = await findParagraphInFrame(childFrameTarget);
+            InspectorTest.expectNotNull(childNode, "Should find the paragraph node in the cross-origin iframe.");
+            InspectorTest.expectEqual(childNode.owningTarget, childFrameTarget, "Iframe node should be owned by the child frame target.");
+
+            mainNodeStyles = WI.cssManager.stylesForNode(mainNode);
+            await refreshStyles(mainNodeStyles);
+
+            childNodeStyles = WI.cssManager.stylesForNode(childNode);
+            await refreshStyles(childNodeStyles);
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget.ConsecutiveEditsInIframe",
+        description: "Consecutive property edits on a rule in a cross-origin iframe should undo and redo one at a time.",
+        async test() {
+            clearCoordinatorStacks();
+            await refreshStyles(childNodeStyles);
+
+            let childRule = childNodeStyles.matchedRules.find((rule) => rule.selectors.some((selector) => selector.text === ".test-class"));
+            InspectorTest.expectNotNull(childRule, "Should find '.test-class' rule in the iframe.");
+            let childStyle = childRule.style;
+
+            let colorProperty = childStyle.propertyForName("color");
+            colorProperty.rawValue = "blu";
+            colorProperty.rawValue = "blue";
+            childStyle.markUndoableState();
+
+            let fontSizeProperty = childStyle.propertyForName("font-size");
+            fontSizeProperty.rawValue = "24";
+            fontSizeProperty.rawValue = "24px";
+            childStyle.markUndoableState();
+
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, 2, "Coordinator undo stack should have two entries.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack[0], childFrameTarget, "First undo stack entry should be child frame target.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack[1], childFrameTarget, "Second undo stack entry should be child frame target.");
+
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "blue", "Iframe color should be 'blue' after edits.");
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "font-size"), "24px", "Iframe font-size should be '24px' after edits.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "blue", "First undo should keep iframe color at 'blue'.");
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "font-size"), "16px", "First undo should revert only iframe font-size to '16px'.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "red", "Second undo should revert iframe color to 'red'.");
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "font-size"), "16px", "Second undo should leave iframe font-size at '16px'.");
+
+            await WI.domUndoCoordinator.redo();
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "blue", "First redo should restore iframe color to 'blue'.");
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "font-size"), "16px", "First redo should keep iframe font-size at '16px'.");
+
+            await WI.domUndoCoordinator.redo();
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "blue", "Second redo should keep iframe color at 'blue'.");
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "font-size"), "24px", "Second redo should restore iframe font-size to '24px'.");
+
+            await WI.domUndoCoordinator.undo();
+            await WI.domUndoCoordinator.undo();
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget.InterleavedMainAndIframeEdits",
+        description: "Interleaved main-frame and cross-origin iframe property edits should undo one at a time in exact LIFO order.",
+        async test() {
+            clearCoordinatorStacks();
+            await refreshStyles(mainNodeStyles);
+            await refreshStyles(childNodeStyles);
+
+            let mainRule = mainNodeStyles.matchedRules.find((rule) => rule.selectors.some((selector) => selector.text === ".main-rule"));
+            let childRule = childNodeStyles.matchedRules.find((rule) => rule.selectors.some((selector) => selector.text === ".test-class"));
+            InspectorTest.expectNotNull(mainRule, "Should find '.main-rule' in the main page.");
+            InspectorTest.expectNotNull(childRule, "Should find '.test-class' in the iframe.");
+
+            let mainStyle = mainRule.style;
+            let childStyle = childRule.style;
+
+            mainStyle.propertyForName("margin-top").rawValue = "20px";
+            mainStyle.markUndoableState();
+
+            childStyle.propertyForName("color").rawValue = "green";
+            childStyle.markUndoableState();
+
+            childStyle.propertyForName("font-size").rawValue = "32px";
+            childStyle.markUndoableState();
+
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, 3, "Coordinator undo stack should have three entries.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack[0], mainTarget, "Entry 0 should be main target.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack[1], childFrameTarget, "Entry 1 should be child frame target.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack[2], childFrameTarget, "Entry 2 should be child frame target.");
+
+            InspectorTest.expectEqual(await getRulePropertyValue(mainTarget, mainNode, ".main-rule", "margin-top"), "20px", "Main margin-top should be '20px' after edits.");
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "green", "Iframe color should be 'green' after edits.");
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "font-size"), "32px", "Iframe font-size should be '32px' after edits.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "font-size"), "16px", "First undo should revert iframe font-size to '16px'.");
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "green", "First undo should keep iframe color at 'green'.");
+            InspectorTest.expectEqual(await getRulePropertyValue(mainTarget, mainNode, ".main-rule", "margin-top"), "20px", "First undo should not affect main margin-top.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "red", "Second undo should revert iframe color to 'red'.");
+            InspectorTest.expectEqual(await getRulePropertyValue(mainTarget, mainNode, ".main-rule", "margin-top"), "20px", "Second undo should not affect main margin-top.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await getRulePropertyValue(mainTarget, mainNode, ".main-rule", "margin-top"), "10px", "Third undo should revert main margin-top to '10px'.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, 0, "Coordinator undo stack should be empty after three undos.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget.RevertedIframeEditKeepsStackBalanced",
+        description: "A reverted live edit in a cross-origin iframe should still checkpoint so an earlier iframe edit remains undoable.",
+        async test() {
+            clearCoordinatorStacks();
+            await refreshStyles(childNodeStyles);
+
+            let childRule = childNodeStyles.matchedRules.find((rule) => rule.selectors.some((selector) => selector.text === ".test-class"));
+            let childStyle = childRule.style;
+
+            childStyle.propertyForName("color").rawValue = "purple";
+            childStyle.markUndoableState();
+
+            let fontSizeProperty = childStyle.propertyForName("font-size");
+            fontSizeProperty.rawValue = "28px";
+            fontSizeProperty.rawValue = "16px";
+            childStyle.markUndoableState();
+
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, 2, "Reverted live edit should keep two child frame entries on the undo stack.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "purple", "First undo should pop only the reverted edit.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, 1, "Child frame entry for Edit 1 should remain on the stack.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "red", "Second undo should still route to child frame and revert color to 'red'.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, 0, "Undo stack should be empty after undoing both entries.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.CSS.StyleTextUndoCheckpoints.FrameTarget.UnmarkedEditTrackedPerTarget",
+        description: "Pending unmarked edits should be tracked per target so marking another target preserves them while marking another rule on the same target clears them.",
+        async test() {
+            clearCoordinatorStacks();
+            await refreshStyles(mainNodeStyles);
+            await refreshStyles(childNodeStyles);
+
+            let mainRule = mainNodeStyles.matchedRules.find((rule) => rule.selectors.some((selector) => selector.text === ".main-rule"));
+            let mainSecondaryRule = mainNodeStyles.matchedRules.find((rule) => rule.selectors.some((selector) => selector.text === ".main-secondary"));
+            let childRule = childNodeStyles.matchedRules.find((rule) => rule.selectors.some((selector) => selector.text === ".test-class"));
+            InspectorTest.expectNotNull(mainRule, "Should find '.main-rule' in the main page.");
+            InspectorTest.expectNotNull(mainSecondaryRule, "Should find '.main-secondary' in the main page.");
+            InspectorTest.expectNotNull(childRule, "Should find '.test-class' in the iframe.");
+
+            let mainStyle = mainRule.style;
+            let mainSecondaryStyle = mainSecondaryRule.style;
+            let childStyle = childRule.style;
+
+            mainStyle.propertyForName("margin-top").rawValue = "24px";
+
+            childStyle.propertyForName("color").rawValue = "orange";
+            childStyle.markUndoableState();
+
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, 1, "Marking child frame should push only child frame target.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack[0], childFrameTarget, "First undo entry should be child frame target.");
+
+            mainSecondaryStyle.markUndoableState();
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, 2, "Marking another rule on main target should checkpoint pending main target edit.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack[1], mainTarget, "Second undo entry should be main target.");
+
+            mainStyle.markUndoableState();
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, 2, "Later no-op mark on first main rule should not push a phantom entry.");
+
+            InspectorTest.expectEqual(await getRulePropertyValue(mainTarget, mainNode, ".main-rule", "margin-top"), "24px", "Main margin-top should be '24px' after edits.");
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "orange", "Iframe color should be 'orange' after edits.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await getRulePropertyValue(mainTarget, mainNode, ".main-rule", "margin-top"), "10px", "First undo should revert main margin-top to '10px'.");
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "orange", "First undo should keep iframe color at 'orange'.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await getRulePropertyValue(childFrameTarget, childNode, ".test-class", "color"), "red", "Second undo should revert iframe color to 'red'.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, 0, "Undo stack should be empty after two undos.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+.main-rule {
+    margin-top: 10px;
+}
+
+.main-secondary {
+    padding-top: 4px;
+}
+</style>
+<body onload="runTest()">
+<p id="main-target" class="main-rule main-secondary">Tests that consecutive CSS property edits across the main frame and a cross-origin iframe checkpoint undo state individually under site isolation.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/css/resources/frame-with-stylesheet.html"></iframe>
+</body>

@@ -404,11 +404,12 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
 
     spreadsheetTextFieldDidCommit(textField, {direction})
     {
-        let willRemoveProperty = false;
         let isEditingName = textField === this._nameTextField;
+        let willMoveToName = direction === "backward" && !isEditingName;
+        let willMoveToValue = direction === "forward" && isEditingName && !!this._property.name;
+        let willRemoveProperty = !willMoveToName && !willMoveToValue && (!this._property.name || !this._property.rawValue);
 
-        if (!this._property.name || (!this._property.rawValue && !isEditingName && direction === "forward"))
-            willRemoveProperty = true;
+        this._addCSSDocumentationButton();
 
         if (!isEditingName && !willRemoveProperty)
             this._renderValue(this._property.rawValue);
@@ -416,39 +417,48 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
         this._cssDocumentationPopover?.dismiss();
         this._cssDocumentationPopover = null;
 
-        if (direction === "forward") {
-            if (isEditingName && !willRemoveProperty) {
-                // Move focus from the name to the value.
-                this._valueTextField.startEditing();
-                return;
-            }
-        } else {
-            if (!isEditingName) {
-                // Move focus from the value to the name.
-                this._nameTextField.startEditing();
-                return;
-            }
+        if (willMoveToValue) {
+            this._markUndoableStateIfEditingExistingProperty();
+            // Move focus from the name to the value.
+            this._valueTextField.startEditing();
+            return;
         }
+
+        if (willMoveToName) {
+            this._markUndoableStateIfEditingExistingProperty();
+            // Move focus from the value to the name.
+            this._nameTextField.startEditing();
+            return;
+        }
+
+        if (willRemoveProperty) {
+            if (typeof this._delegate.spreadsheetStylePropertyFocusMoved === "function")
+                this._delegate.spreadsheetStylePropertyFocusMoved(this, {direction, willRemoveProperty});
+
+            this._removeAndMarkUndoableState();
+            return;
+        }
+
+        this._property.isNewProperty = false;
+        this._markUndoableState();
 
         if (typeof this._delegate.spreadsheetStylePropertyFocusMoved === "function") {
             // Move focus away from the current property, to the next or previous one, if exists, or to the next or previous rule, if exists.
             this._delegate.spreadsheetStylePropertyFocusMoved(this, {direction, willRemoveProperty});
         }
-
-        if (willRemoveProperty)
-            this.remove();
     }
 
-    spreadsheetTextFieldDidBlur(textField, event, changed)
+    spreadsheetTextFieldDidBlur(textField, event)
     {
         this._addCSSDocumentationButton();
 
         let focusedOutsideThisProperty = event.relatedTarget !== this._nameElement && event.relatedTarget !== this._valueElement;
         if (focusedOutsideThisProperty) {
             if (!this._nameTextField.value.trim() || !this._valueTextField.value.trim()) {
-                this.remove();
+                this._removeAndMarkUndoableState();
                 return;
             }
+
             this._property.isNewProperty = false;
         }
 
@@ -458,10 +468,10 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
         if (typeof this._delegate.spreadsheetStylePropertyFocusMoved === "function")
             this._delegate.spreadsheetStylePropertyFocusMoved(this, {direction: null});
 
-        if (changed) {
-            let target = this._property.ownerStyle.nodeStyles.node.owningTarget;
-            WI.domUndoCoordinator.markUndoableState(target);
-        }
+        if (focusedOutsideThisProperty)
+            this._markUndoableState();
+        else
+            this._markUndoableStateIfEditingExistingProperty();
     }
 
     spreadsheetTextFieldDidBackspace(textField)
@@ -475,9 +485,14 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
     spreadsheetTextFieldDidPressEsc(textField, textBeforeEditing)
     {
         let isNewProperty = !textBeforeEditing;
-        if (isNewProperty)
-            this.remove();
-        else if (this._delegate.spreadsheetStylePropertyDidPressEsc)
+        if (isNewProperty) {
+            this._removeAndMarkUndoableState();
+            return;
+        }
+
+        this._markUndoableState();
+
+        if (this._delegate.spreadsheetStylePropertyDidPressEsc)
             this._delegate.spreadsheetStylePropertyDidPressEsc(this);
     }
 
@@ -489,6 +504,15 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
     }
 
     // InlineSwatch delegate
+
+    inlineSwatchWillDeactivate(inlineSwatch)
+    {
+        if (this._activeInlineSwatch !== inlineSwatch)
+            return;
+
+        this._activeInlineSwatch = null;
+        this._markUndoableState();
+    }
 
     inlineSwatchGetColorVariables(inlineSwatch)
     {
@@ -531,7 +555,25 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
     _toggle()
     {
         this._property.commentOut(this.property.enabled);
+        this._markUndoableState();
         this.update();
+    }
+
+    _markUndoableState()
+    {
+        this._property.ownerStyle?.markUndoableState();
+    }
+
+    _markUndoableStateIfEditingExistingProperty()
+    {
+        if (!this._property.isNewProperty && this._property.name && this._property.rawValue)
+            this._markUndoableState();
+    }
+
+    _removeAndMarkUndoableState(replacement = null)
+    {
+        this.remove(replacement);
+        this._markUndoableState();
     }
 
     _select()
@@ -680,6 +722,9 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
 
             innerElement.textContent = value;
             this._handleValueChange();
+
+            if (this._activeInlineSwatch !== swatch)
+                this._markUndoableState();
         }, this);
 
         swatch.addEventListener(WI.InlineSwatch.Event.Activated, function(event) {
@@ -1104,7 +1149,8 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
 
         event.preventDefault();
 
-        this.remove(text);
+        this._nameTextField.stopEditing();
+        this._removeAndMarkUndoableState(text);
 
         if (this._delegate.spreadsheetStylePropertyAddBlankPropertySoon) {
             this._delegate.spreadsheetStylePropertyAddBlankPropertySoon(this, {

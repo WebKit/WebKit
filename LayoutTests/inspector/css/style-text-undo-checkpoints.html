@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("CSSStyleDeclaration.UndoCheckpoints");
+
+    async function refreshStyles(styles)
+    {
+        await styles.refreshIfNeeded();
+        return styles.refresh();
+    }
+
+    async function getNodeAndStyles(selector)
+    {
+        let documentNode = await WI.domManager.requestDocument();
+        let nodeId = await documentNode.querySelector(selector);
+        let node = WI.domManager.nodeForId(nodeId);
+        InspectorTest.assert(node, `Should find DOMNode for '${selector}'.`);
+
+        let styles = WI.cssManager.stylesForNode(node);
+        await refreshStyles(styles);
+
+        let target = node.owningTarget || WI.assumingMainTarget();
+        return {node, styles, target};
+    }
+
+    function spyTarget(target)
+    {
+        let events = [];
+        let originalSetStyleText = target.CSSAgent.setStyleText;
+        let originalMarkUndoableState = target.DOMAgent.markUndoableState;
+
+        target.CSSAgent.setStyleText = function(...args) {
+            events.push("CSS.setStyleText");
+            return originalSetStyleText.apply(this, args);
+        };
+        target.DOMAgent.markUndoableState = function(...args) {
+            events.push("DOM.markUndoableState");
+            return originalMarkUndoableState.apply(this, args);
+        };
+
+        return {
+            events,
+            count(name) {
+                return events.filter((event) => event === name).length;
+            },
+            clear() {
+                events.length = 0;
+            },
+            restore() {
+                target.CSSAgent.setStyleText = originalSetStyleText;
+                target.DOMAgent.markUndoableState = originalMarkUndoableState;
+            },
+        };
+    }
+
+    function computedProperty(elementId, propertyName)
+    {
+        return InspectorTest.evaluateInPage(`getComputedStyle(document.getElementById(${JSON.stringify(elementId)})).${propertyName}`);
+    }
+
+    suite.addTestCase({
+        name: "CSSStyleDeclaration.UndoCheckpoints.ConsecutivePropertyEdits",
+        description: "Consecutive property edits separated by markUndoableState() should be undone and redone one at a time, while live keystrokes within one edit merge.",
+        async test() {
+            let {styles, target} = await getNodeAndStyles("#consecutive");
+            let rule = styles.matchedRules.find((matchedRule) => matchedRule.selectorText === ".consecutive");
+            InspectorTest.assert(rule, "Should find '.consecutive' rule.");
+            let style = rule.style;
+
+            let spy = spyTarget(target);
+            try {
+                let marginProperty = style.propertyForName("margin-top");
+                marginProperty.rawValue = "2";
+                marginProperty.rawValue = "20";
+                marginProperty.rawValue = "20px";
+                style.markUndoableState();
+
+                InspectorTest.expectEqual(spy.count("CSS.setStyleText"), 3, "Live keystrokes should send CSS.setStyleText.");
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 1, "markUndoableState() should mark once after live keystrokes.");
+                InspectorTest.expectEqual(spy.events.lastValue, "DOM.markUndoableState", "DOM.markUndoableState should be dispatched after CSS.setStyleText.");
+
+                spy.clear();
+
+                let paddingProperty = style.propertyForName("padding-top");
+                paddingProperty.rawValue = "1";
+                paddingProperty.rawValue = "15";
+                paddingProperty.rawValue = "15px";
+                style.markUndoableState();
+
+                InspectorTest.expectEqual(spy.count("CSS.setStyleText"), 3, "Second edit live keystrokes should send CSS.setStyleText.");
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 1, "Second edit should mark once.");
+                InspectorTest.expectEqual(spy.events.lastValue, "DOM.markUndoableState", "Second DOM.markUndoableState should follow CSS.setStyleText.");
+            } finally {
+                spy.restore();
+            }
+
+            await target.CSSAgent.getStyleSheetText(style.ownerStyleSheet.id);
+            InspectorTest.expectEqual(await computedProperty("consecutive", "marginTop"), "20px", "margin-top should be 20px after edits.");
+            InspectorTest.expectEqual(await computedProperty("consecutive", "paddingTop"), "15px", "padding-top should be 15px after edits.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await computedProperty("consecutive", "marginTop"), "20px", "First undo should keep margin-top at 20px.");
+            InspectorTest.expectEqual(await computedProperty("consecutive", "paddingTop"), "5px", "First undo should revert only padding-top to 5px.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await computedProperty("consecutive", "marginTop"), "10px", "Second undo should revert margin-top to 10px.");
+            InspectorTest.expectEqual(await computedProperty("consecutive", "paddingTop"), "5px", "Second undo should leave padding-top at 5px.");
+
+            await WI.domUndoCoordinator.redo();
+            InspectorTest.expectEqual(await computedProperty("consecutive", "marginTop"), "20px", "First redo should restore margin-top to 20px.");
+            InspectorTest.expectEqual(await computedProperty("consecutive", "paddingTop"), "5px", "First redo should keep padding-top at 5px.");
+
+            await WI.domUndoCoordinator.redo();
+            InspectorTest.expectEqual(await computedProperty("consecutive", "marginTop"), "20px", "Second redo should keep margin-top at 20px.");
+            InspectorTest.expectEqual(await computedProperty("consecutive", "paddingTop"), "15px", "Second redo should restore padding-top to 15px.");
+
+            await WI.domUndoCoordinator.undo();
+            await WI.domUndoCoordinator.undo();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSSStyleDeclaration.UndoCheckpoints.NoOpAndDoubleMarkGuards",
+        description: "markUndoableState() should be a no-op without a backend style text mutation, should not double-mark, and should keep the coordinator stack balanced when a live edit is reverted.",
+        async test() {
+            let {styles, target} = await getNodeAndStyles("#guards");
+            let rule = styles.matchedRules.find((matchedRule) => matchedRule.selectorText === ".guards");
+            InspectorTest.assert(rule, "Should find '.guards' rule.");
+            let style = rule.style;
+
+            let initialStackLength = WI.domUndoCoordinator._undoTargetStack.length;
+
+            let spy = spyTarget(target);
+            try {
+                style.markUndoableState();
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 0, "markUndoableState() with no edits should be a no-op.");
+                InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, initialStackLength, "Undo stack should not grow for no-op mark.");
+
+                let marginProperty = style.propertyForName("margin-left");
+                marginProperty.rawValue = "10px";
+                style.markUndoableState();
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 0, "Setting the same property value should not mark.");
+                InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, initialStackLength, "Undo stack should not grow for unchanged value.");
+
+                let blankProperty = style.newBlankProperty(style.visibleProperties.length);
+                blankProperty.remove();
+                style.markUndoableState();
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 0, "Removing an empty blank property should not mark.");
+
+                marginProperty.rawValue = "30px";
+                style.markUndoableState();
+                style.markUndoableState();
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 1, "Calling markUndoableState() twice should only mark once.");
+                InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, initialStackLength + 1, "Undo stack should grow by exactly one.");
+
+                spy.clear();
+
+                // A reverted live edit still records a backend history action, so it must still checkpoint.
+                marginProperty.rawValue = "40px";
+                marginProperty.rawValue = "30px";
+                style.markUndoableState();
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 1, "Reverted live edit should still checkpoint once.");
+                InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, initialStackLength + 2, "Undo stack should stay balanced with backend history.");
+            } finally {
+                spy.restore();
+            }
+
+            await target.CSSAgent.getStyleSheetText(style.ownerStyleSheet.id);
+            InspectorTest.expectEqual(await computedProperty("guards", "marginLeft"), "30px", "margin-left should be 30px before undo.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await computedProperty("guards", "marginLeft"), "30px", "First undo should pop only the reverted edit.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, initialStackLength + 1, "Prior real edit target should remain on the undo stack.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await computedProperty("guards", "marginLeft"), "10px", "Second undo should revert margin-left to 10px.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, initialStackLength, "Undo stack should return to its initial depth.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSSStyleDeclaration.UndoCheckpoints.BatchToggleAndRemove",
+        description: "Batch commenting out or removing multiple properties followed by one markUndoableState() should undo all properties in the batch together.",
+        async test() {
+            let {styles, target} = await getNodeAndStyles("#batch");
+            let rule = styles.matchedRules.find((matchedRule) => matchedRule.selectorText === ".batch");
+            InspectorTest.assert(rule, "Should find '.batch' rule.");
+            let style = rule.style;
+
+            let spy = spyTarget(target);
+            try {
+                for (let property of style.visibleProperties)
+                    property.commentOut(true);
+                style.markUndoableState();
+
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 1, "Batch commentOut should mark once.");
+            } finally {
+                spy.restore();
+            }
+
+            await target.CSSAgent.getStyleSheetText(style.ownerStyleSheet.id);
+            InspectorTest.expectEqual(await computedProperty("batch", "marginBottom"), "0px", "margin-bottom should be disabled after batch commentOut.");
+            InspectorTest.expectEqual(await computedProperty("batch", "paddingBottom"), "0px", "padding-bottom should be disabled after batch commentOut.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await computedProperty("batch", "marginBottom"), "10px", "Single undo should re-enable margin-bottom.");
+            InspectorTest.expectEqual(await computedProperty("batch", "paddingBottom"), "20px", "Single undo should re-enable padding-bottom.");
+
+            await refreshStyles(styles);
+            rule = styles.matchedRules.find((matchedRule) => matchedRule.selectorText === ".batch");
+            style = rule.style;
+
+            spy = spyTarget(target);
+            try {
+                let properties = style.visibleProperties.slice();
+                for (let i = properties.length - 1; i >= 0; --i)
+                    properties[i].remove();
+                style.markUndoableState();
+
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 1, "Batch remove should mark once.");
+            } finally {
+                spy.restore();
+            }
+
+            await target.CSSAgent.getStyleSheetText(style.ownerStyleSheet.id);
+            InspectorTest.expectEqual(await computedProperty("batch", "marginBottom"), "0px", "margin-bottom should be removed after batch remove.");
+            InspectorTest.expectEqual(await computedProperty("batch", "paddingBottom"), "0px", "padding-bottom should be removed after batch remove.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await computedProperty("batch", "marginBottom"), "10px", "Single undo should restore margin-bottom.");
+            InspectorTest.expectEqual(await computedProperty("batch", "paddingBottom"), "20px", "Single undo should restore padding-bottom.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSSStyleDeclaration.UndoCheckpoints.InspectorStyleSheetConsecutiveEdits",
+        description: "Consecutive property edits on an inspector style sheet rule should be undone one at a time.",
+        async test() {
+            let {styles, target} = await getNodeAndStyles("#inspector-target");
+            let rulePayload = await styles.addRule("#inspector-target", "");
+            await target.CSSAgent.getStyleSheetText(rulePayload.style.styleId.styleSheetId);
+            await refreshStyles(styles);
+
+            let rule = styles.matchedRules.find((matchedRule) => matchedRule.selectorText === "#inspector-target");
+            InspectorTest.assert(rule, "Should find added inspector style sheet rule.");
+            let style = rule.style;
+
+            let firstProperty = style.newBlankProperty(0);
+            firstProperty.name = "margin-top";
+            firstProperty.rawValue = "12px";
+            style.markUndoableState();
+            await target.CSSAgent.getStyleSheetText(style.ownerStyleSheet.id);
+            await refreshStyles(styles);
+
+            rule = styles.matchedRules.find((matchedRule) => matchedRule.selectorText === "#inspector-target");
+            style = rule.style;
+
+            let secondProperty = style.newBlankProperty(1);
+            secondProperty.name = "padding-top";
+            secondProperty.rawValue = "16px";
+            style.markUndoableState();
+            await target.CSSAgent.getStyleSheetText(style.ownerStyleSheet.id);
+
+            InspectorTest.expectEqual(await computedProperty("inspector-target", "marginTop"), "12px", "margin-top should be 12px after adding properties.");
+            InspectorTest.expectEqual(await computedProperty("inspector-target", "paddingTop"), "16px", "padding-top should be 16px after adding properties.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await computedProperty("inspector-target", "marginTop"), "12px", "First undo should keep margin-top at 12px.");
+            InspectorTest.expectEqual(await computedProperty("inspector-target", "paddingTop"), "0px", "First undo should revert only padding-top.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await computedProperty("inspector-target", "marginTop"), "0px", "Second undo should revert margin-top.");
+            InspectorTest.expectEqual(await computedProperty("inspector-target", "paddingTop"), "0px", "Second undo should leave padding-top at 0px.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSSStyleDeclaration.UndoCheckpoints.UnmarkedEditClearedByLaterMarkOnSameTarget",
+        description: "A later markUndoableState() on another rule in the same target should clear pending state so a no-op mark on the first rule does not push a phantom undo entry.",
+        async test() {
+            let {styles: guardsStyles, target} = await getNodeAndStyles("#guards");
+            let {styles: consecutiveStyles} = await getNodeAndStyles("#consecutive");
+            let guardsRule = guardsStyles.matchedRules.find((matchedRule) => matchedRule.selectorText === ".guards");
+            let consecutiveRule = consecutiveStyles.matchedRules.find((matchedRule) => matchedRule.selectorText === ".consecutive");
+            InspectorTest.assert(guardsRule, "Should find '.guards' rule.");
+            InspectorTest.assert(consecutiveRule, "Should find '.consecutive' rule.");
+
+            let guardsStyle = guardsRule.style;
+            let consecutiveStyle = consecutiveRule.style;
+            let initialStackLength = WI.domUndoCoordinator._undoTargetStack.length;
+
+            let spy = spyTarget(target);
+            try {
+                guardsStyle.propertyForName("margin-left").rawValue = "25px";
+                consecutiveStyle.propertyForName("margin-top").rawValue = "25px";
+                consecutiveStyle.markUndoableState();
+
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 1, "Marking the second rule should emit one DOM.markUndoableState.");
+                InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, initialStackLength + 1, "Undo stack should grow by one.");
+
+                guardsStyle.markUndoableState();
+                InspectorTest.expectEqual(spy.count("DOM.markUndoableState"), 1, "Later no-op mark on the first rule should not emit another DOM.markUndoableState.");
+                InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, initialStackLength + 1, "Undo stack should not grow for the cleared first rule.");
+            } finally {
+                spy.restore();
+            }
+
+            await target.CSSAgent.getStyleSheetText(consecutiveStyle.ownerStyleSheet.id);
+            InspectorTest.expectEqual(await computedProperty("guards", "marginLeft"), "25px", "guards margin-left should be 25px before undo.");
+            InspectorTest.expectEqual(await computedProperty("consecutive", "marginTop"), "25px", "consecutive margin-top should be 25px before undo.");
+
+            await WI.domUndoCoordinator.undo();
+            InspectorTest.expectEqual(await computedProperty("guards", "marginLeft"), "10px", "Single undo should revert guards margin-left to 10px.");
+            InspectorTest.expectEqual(await computedProperty("consecutive", "marginTop"), "10px", "Single undo should revert consecutive margin-top to 10px.");
+            InspectorTest.expectEqual(WI.domUndoCoordinator._undoTargetStack.length, initialStackLength, "Undo stack should return to its initial depth.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+.consecutive {
+    margin-top: 10px;
+    padding-top: 5px;
+}
+
+.guards {
+    margin-left: 10px;
+}
+
+.batch {
+    margin-bottom: 10px;
+    padding-bottom: 20px;
+}
+</style>
+</head>
+<body onload="runTest()">
+<p>Tests that consecutive CSS property edits checkpoint undo state individually and guard against no-op and duplicate marks.</p>
+<div id="consecutive" class="consecutive"></div>
+<div id="guards" class="guards"></div>
+<div id="batch" class="batch"></div>
+<div id="inspector-target"></div>
+</body>
+</html>

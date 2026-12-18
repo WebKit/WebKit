@@ -583,6 +583,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         };
 
         let target = this._node.owningTarget || WI.assumingMainTarget();
+        WI.domUndoCoordinator.recordUnmarkedEdit(target);
         target.CSSAgent.setStyleText(style.id, text, didSetStyleText);
     }
 
