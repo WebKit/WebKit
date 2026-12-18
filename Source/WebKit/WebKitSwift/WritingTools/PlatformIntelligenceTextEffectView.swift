@@ -84,9 +84,13 @@ protocol PlatformIntelligenceTextEffect<Chunk>: Equatable, Identifiable where ID
     associatedtype Chunk: PlatformIntelligenceTextEffectChunk
 
     var chunk: Chunk { get }
+    var isCancelled: Bool { get }
+
+    func cancel()
 
     // Clients should not invoke this function directly.
-    func internalAdd<Source>(to view: PlatformIntelligenceTextEffectView<Source>) async
+    @discardableResult
+    func internalAdd<Source>(to view: PlatformIntelligenceTextEffectView<Source>) async -> Bool
     where Source: PlatformIntelligenceTextEffectViewSource, Source.Chunk == Chunk
 }
 
@@ -197,13 +201,12 @@ where Wrapped: PlatformIntelligenceTextEffectViewSource {
 
     func replacementEffectDidComplete(_ effect: UITextEffectView.ReplacementTextEffect) {
         guard let view = self.view else {
-            assertionFailure("Failed to handle completion of replacement effect: view was unexpectedly nil.")
             return
         }
 
-        guard let effect = view.wrappedEffectIDToPlatformEffects[effect.id] as? PlatformIntelligenceReplacementTextEffect<Wrapped.Chunk>
+        guard let effect = view.wrappedEffectIDToPlatformEffects[effect.id] as? PlatformIntelligenceReplacementTextEffect<Wrapped.Chunk>,
+            !effect.isCancelled
         else {
-            assertionFailure("Failed to handle completion of replacement effect: effect was unexpectedly nil.")
             return
         }
 
@@ -357,9 +360,8 @@ final class PlatformIntelligenceTextEffectView<Source>: CocoaView where Source: 
 
     /// Prepares and adds an effect to be presented within the view.
     @discardableResult
-    func addEffect<Effect>(_ effect: Effect) async -> Effect.ID where Effect: PlatformIntelligenceTextEffect, Effect.Chunk == Source.Chunk {
+    func addEffect<Effect>(_ effect: Effect) async -> Bool where Effect: PlatformIntelligenceTextEffect, Effect.Chunk == Source.Chunk {
         await effect.internalAdd(to: self)
-        return effect.id
     }
 
     /// Removes the effect with the specified id.
@@ -420,10 +422,15 @@ where Chunk: PlatformIntelligenceTextEffectChunk {
     let id = PlatformIntelligenceTextEffectID()
     let chunk: Chunk
     let previews: Previews
+    private(set) var isCancelled = false
 
     init(chunk: Chunk, previews: Previews) {
         self.chunk = chunk
         self.previews = previews
+    }
+
+    func cancel() {
+        self.isCancelled = true
     }
 
     private static func animation(for kind: AnimationKind) -> SwiftUI.Animation {
@@ -456,10 +463,11 @@ where Chunk: PlatformIntelligenceTextEffectChunk {
         return delta
     }
 
-    func internalAdd<Source>(to view: PlatformIntelligenceTextEffectView<Source>) async
+    @discardableResult
+    func internalAdd<Source>(to view: PlatformIntelligenceTextEffectView<Source>) async -> Bool
     where Source: PlatformIntelligenceTextEffectViewSource, Source.Chunk == Chunk {
-        guard let remainderPreviewImage = previews.remainder.previewImage else {
-            return
+        guard !self.isCancelled, let remainderPreviewImage = previews.remainder.previewImage else {
+            return false
         }
 
         // Compute the difference in height between the original text and the replaced text.
@@ -532,6 +540,8 @@ where Chunk: PlatformIntelligenceTextEffectChunk {
         #else
         NSAnimationContext.animate(animation, changes: changes)
         #endif
+
+        return true
     }
 }
 
@@ -540,31 +550,50 @@ where Chunk: PlatformIntelligenceTextEffectChunk {
 class PlatformIntelligenceReplacementTextEffect<Chunk>: PlatformIntelligenceTextEffect where Chunk: PlatformIntelligenceTextEffectChunk {
     let id = PlatformIntelligenceTextEffectID()
     let chunk: Chunk
+    private(set) var isCancelled = false
 
-    // This is needed to keep track of when the entire replacement effect has completed,
-    // since it is not guaranteed that the source completion handler is always invoked prior
-    // to the destination effect completion handler.
-    private var hasCompletedPartialWrappedEffect = false
+    #if WTF_PLATFORM_MAC
+    // Track the source and destination effects separately and notify completion at most once,
+    // since the two completions can arrive in either order and WTUI can invoke a completion handler
+    // more than once when an effect is removed while visibility restoration is in flight.
+    private var hasCompletedSourceWrappedEffect = false
+    private var hasCompletedDestinationWrappedEffect = false
+    private var hasNotifiedCompletion = false
+    #endif
 
     init(chunk: Chunk) {
         self.chunk = chunk
     }
 
+    func cancel() {
+        self.isCancelled = true
+    }
+
     #if WTF_PLATFORM_MAC
-    private func didCompletePartialWrappedEffect<Source>(for source: Source)
+    private func notifyCompletionIfReady<Source>(for source: Source)
     where Source: PlatformIntelligenceTextEffectViewSource, Source.Chunk == Chunk {
-        if self.hasCompletedPartialWrappedEffect {
-            Task { @MainActor in
-                await source.replacementEffectDidComplete(self)
-            }
+        guard self.hasCompletedSourceWrappedEffect,
+            self.hasCompletedDestinationWrappedEffect,
+            !self.hasNotifiedCompletion,
+            !self.isCancelled
+        else {
+            return
         }
 
-        self.hasCompletedPartialWrappedEffect = true
+        self.hasNotifiedCompletion = true
+        Task { @MainActor in
+            await source.replacementEffectDidComplete(self)
+        }
     }
     #endif
 
-    func internalAdd<Source>(to view: PlatformIntelligenceTextEffectView<Source>) async
+    @discardableResult
+    func internalAdd<Source>(to view: PlatformIntelligenceTextEffectView<Source>) async -> Bool
     where Source: PlatformIntelligenceTextEffectViewSource, Source.Chunk == Chunk {
+        guard !self.isCancelled else {
+            return false
+        }
+
         // The WT interfaces expect the replacement operation to be performed synchronously, else the source
         // and destination effects become disjoint and begin at different times.
         //
@@ -574,14 +603,23 @@ class PlatformIntelligenceReplacementTextEffect<Chunk>: PlatformIntelligenceText
         // so that they can later be retrieved by the WT interface delegates.
 
         let sourcePreview = await view.source.textPreview(for: self.chunk)
+        guard !self.isCancelled else {
+            return false
+        }
 
         await view.source.updateTextChunkVisibility(self.chunk, visible: false)
+        guard !self.isCancelled else {
+            return false
+        }
 
         let (destinationPreview, remainderPreview) = await view.source.performReplacementAndGeneratePreview(for: self.chunk, effect: self)
+        guard !self.isCancelled else {
+            return false
+        }
 
         guard let destinationPreview else {
             assertionFailure("Failed to generate destination text preview for replacement effect")
-            return
+            return false
         }
 
         #if WTF_PLATFORM_IOS_FAMILY
@@ -595,6 +633,9 @@ class PlatformIntelligenceReplacementTextEffect<Chunk>: PlatformIntelligenceText
         let wrappedEffect = UITextEffectView.ReplacementTextEffect(chunk: chunkAdapter, view: view.wrapped, delegate: delegateAdapter)
 
         await view.source.replacementEffectWillBegin(self)
+        guard !self.isCancelled else {
+            return false
+        }
 
         view.wrapped.addEffect(wrappedEffect)
         view.wrappedEffectIDToPlatformEffects[wrappedEffect.id] = self
@@ -613,7 +654,8 @@ class PlatformIntelligenceReplacementTextEffect<Chunk>: PlatformIntelligenceText
 
         wrappedDestinationEffect.completion = {
             // The destination completion handler is invoked right before it starts its opacity animation.
-            self.didCompletePartialWrappedEffect(for: view.source)
+            self.hasCompletedDestinationWrappedEffect = true
+            self.notifyCompletionIfReady(for: view.source)
         }
 
         let wrappedSourceEffect = _WTReplaceTextEffect(chunk: sourceChunkAdapter, effectView: view.wrapped)
@@ -622,6 +664,9 @@ class PlatformIntelligenceReplacementTextEffect<Chunk>: PlatformIntelligenceText
         wrappedSourceEffect.preCompletion = {
             // This block is invoked after the source effect has been prepared, but before it actually begins.
             // It's intended for the destination effect to be added here, synchronously.
+            guard !self.isCancelled else {
+                return
+            }
 
             // `add(_:)` assigns a new `identifier` to the effect and returns it.
             view.wrapped.add(wrappedDestinationEffect)
@@ -632,10 +677,14 @@ class PlatformIntelligenceReplacementTextEffect<Chunk>: PlatformIntelligenceText
 
         wrappedSourceEffect.completion = {
             // The source completion handler is invoked right after it ends its opacity animation.
-            self.didCompletePartialWrappedEffect(for: view.source)
+            self.hasCompletedSourceWrappedEffect = true
+            self.notifyCompletionIfReady(for: view.source)
         }
 
         await view.source.replacementEffectWillBegin(self)
+        guard !self.isCancelled else {
+            return false
+        }
 
         // `add(_:)` assigns a new `identifier` to the effect and returns it.
         view.wrapped.add(wrappedSourceEffect)
@@ -644,14 +693,14 @@ class PlatformIntelligenceReplacementTextEffect<Chunk>: PlatformIntelligenceText
         view.platformEffectIDToWrappedEffectIDs[self.id, default: []].insert(sourceEffectID)
         #endif
 
-        guard let remainderPreview else {
-            return
+        if let remainderPreview {
+            let previews = PlatformIntelligenceRemainderAffordanceTextEffect<Chunk>
+                .Previews(source: sourcePreview, destination: destinationPreview, remainder: remainderPreview)
+            let remainderEffect = PlatformIntelligenceRemainderAffordanceTextEffect(chunk: chunk, previews: previews)
+            await remainderEffect.internalAdd(to: view)
         }
 
-        let previews = PlatformIntelligenceRemainderAffordanceTextEffect<Chunk>
-            .Previews(source: sourcePreview, destination: destinationPreview, remainder: remainderPreview)
-        let remainderEffect = PlatformIntelligenceRemainderAffordanceTextEffect(chunk: chunk, previews: previews)
-        await remainderEffect.internalAdd(to: view)
+        return true
     }
 }
 
@@ -665,15 +714,25 @@ class PlatformIntelligencePonderingTextEffect<Chunk>: PlatformIntelligenceTextEf
 
     let id = PlatformIntelligenceTextEffectID()
     let chunk: Chunk
+    private(set) var isCancelled = false
 
     init(chunk: Chunk) {
         self.chunk = chunk
     }
 
-    func internalAdd<Source>(to view: PlatformIntelligenceTextEffectView<Source>) async
+    func cancel() {
+        self.isCancelled = true
+    }
+
+    @discardableResult
+    func internalAdd<Source>(to view: PlatformIntelligenceTextEffectView<Source>) async -> Bool
     where Source: PlatformIntelligenceTextEffectViewSource, Source.Chunk == Chunk {
-        guard let preview = await view.source.textPreview(for: self.chunk) else {
-            return
+        guard !self.isCancelled else {
+            return false
+        }
+
+        guard let preview = await view.source.textPreview(for: self.chunk), !self.isCancelled else {
+            return false
         }
 
         let chunkAdapter = ChunkAdapter(wrapping: self.chunk, preview: preview)
@@ -691,6 +750,8 @@ class PlatformIntelligencePonderingTextEffect<Chunk>: PlatformIntelligenceTextEf
         view.wrappedEffectIDToPlatformEffects[wrappedEffect.identifier] = self
         view.platformEffectIDToWrappedEffectIDs[self.id] = [wrappedEffect.identifier]
         #endif
+
+        return true
     }
 }
 
