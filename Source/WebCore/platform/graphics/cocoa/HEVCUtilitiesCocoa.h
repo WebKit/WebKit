@@ -33,8 +33,6 @@
 #include <wtf/Forward.h>
 #include <wtf/Vector.h>
 
-typedef struct opaqueCMSampleBuffer *CMSampleBufferRef;
-
 namespace WebCore {
 
 struct PlatformMediaCapabilitiesInfo;
@@ -43,7 +41,6 @@ class VideoInfo;
 WEBCORE_EXPORT std::optional<PlatformMediaCapabilitiesInfo> validateHEVCParameters(const HEVCParameters&, bool hasAlphaChannel, bool hdrSupport);
 std::optional<PlatformMediaCapabilitiesInfo> validateDoViParameters(const DoViParameters&, bool hasAlphaChannel, bool hdrSupport);
 
-WEBCORE_EXPORT Vector<uint8_t> convertHEVCCMSampleBufferToAnnexB(CMSampleBufferRef, bool isKeyframe);
 WEBCORE_EXPORT RefPtr<VideoInfo> createVideoInfoFromHEVCAnnexBStream(std::span<const uint8_t>, const Vector<NaluIndex>&);
 
 WEBCORE_EXPORT Vector<uint8_t> convertHEVCAnnexBToLengthPrefixed(std::span<const uint8_t>, const Vector<NaluIndex>&);

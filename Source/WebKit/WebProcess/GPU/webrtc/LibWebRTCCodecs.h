@@ -202,6 +202,7 @@ public:
         SharedVideoFrameWriter sharedVideoFrameWriter;
         WebCore::H264BitstreamParser h264BitstreamParser; // Used in LibWebRTCCodecs work queue.
         WebCore::HEVCBitstreamParser hevcBitstreamParser; // Used in LibWebRTCCodecs work queue.
+        Vector<uint8_t> annexBParameterSets; // Used in LibWebRTCCodecs work queue.
     };
 
     Encoder* createEncoder(WebCore::VideoCodecType, const std::map<std::string, std::string>&);

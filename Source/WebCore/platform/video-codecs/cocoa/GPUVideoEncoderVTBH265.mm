@@ -29,7 +29,6 @@
 #if USE(AVFOUNDATION)
 
 #import "HEVCUtilities.h"
-#import <WebCore/HEVCUtilitiesCocoa.h>
 #import <wtf/Borrow.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -186,16 +185,6 @@ void GPUVideoEncoderVTBH265::configureAdditionalProperties()
 
 bool GPUVideoEncoderVTBH265::convertAndNotify(RetainPtr<CMSampleBufferRef>&& sampleBuffer, GPUVideoEncoderFrameInfo&& info, const PlatformVideoColorSpace& colorSpace)
 {
-    if (useAnnexB()) {
-        auto annexBBuffer = convertHEVCCMSampleBufferToAnnexB(sampleBuffer, info.isKeyFrame);
-        if (annexBBuffer.isEmpty())
-            return false;
-
-        notifyDescriptionIfNeeded(sampleBuffer, CFSTR("hvcC"), colorSpace);
-        notifyEncodedFrame(annexBBuffer.span(), info);
-        return true;
-    }
-
     auto buffer = toVector(sampleBuffer);
     if (!buffer)
         return false;

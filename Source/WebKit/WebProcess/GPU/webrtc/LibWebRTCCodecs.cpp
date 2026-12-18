@@ -978,7 +978,7 @@ LibWebRTCCodecs::Encoder::PendingFrame::~PendingFrame() = default;
 
 static void createRemoteEncoder(LibWebRTCCodecs::Encoder& encoder, IPC::Connection& connection, const Vector<std::pair<String, String>>& parameters, Function<void(bool)>&& callback)
 {
-    connection.sendWithAsyncReplyOnDispatcher(Messages::LibWebRTCCodecsProxy::CreateEncoder { encoder.identifier, encoder.type, encoder.codec, parameters, encoder.isRealtime, encoder.useAnnexB, encoder.scalabilityMode, encoder.size }, protect(WebProcess::singleton().libWebRTCCodecs().workQueue()), WTF::move(callback), 0);
+    connection.sendWithAsyncReplyOnDispatcher(Messages::LibWebRTCCodecsProxy::CreateEncoder { encoder.identifier, encoder.type, encoder.codec, parameters, encoder.isRealtime, encoder.scalabilityMode, encoder.size }, protect(WebProcess::singleton().libWebRTCCodecs().workQueue()), WTF::move(callback), 0);
 }
 
 LibWebRTCCodecs::Encoder* LibWebRTCCodecs::createEncoderInternal(WebCore::VideoCodecType type, const String& codec, const std::map<std::string, std::string>& formatParameters, bool isRealtime, bool useAnnexB, VideoEncoderScalabilityMode scalabilityMode, WebCore::IntSize size, Function<void(Encoder*)>&& callback)
@@ -1234,7 +1234,39 @@ static webrtc::WebKitEncodedFrameInfo toWebKitEncodedFrameInfo(const WebCore::GP
     return webrtcInfo;
 }
 
-void LibWebRTCCodecs::completedEncoding(VideoEncoderIdentifier identifier, std::span<const uint8_t> data, const WebCore::GPUVideoEncoderFrameInfo& info)
+NODELETE static bool needsAnnexBConversion(const LibWebRTCCodecs::Encoder& encoder)
+{
+    if (!encoder.useAnnexB)
+        return false;
+
+    switch (encoder.type) {
+    case WebCore::VideoCodecType::H264:
+    case WebCore::VideoCodecType::H265:
+        return true;
+    case WebCore::VideoCodecType::VP9:
+    case WebCore::VideoCodecType::AV1:
+        return false;
+    }
+    ASSERT_NOT_REACHED();
+    return false;
+}
+
+static std::optional<Vector<uint8_t>> annexBParameterSets(WebCore::VideoCodecType type, std::span<const uint8_t> description)
+{
+    switch (type) {
+    case WebCore::VideoCodecType::H264:
+        return WebCore::annexBParameterSetsFromAVCDecoderConfigurationRecord(description);
+    case WebCore::VideoCodecType::H265:
+        return WebCore::annexBParameterSetsFromHEVCDecoderConfigurationRecord(description);
+    case WebCore::VideoCodecType::VP9:
+    case WebCore::VideoCodecType::AV1:
+        break;
+    }
+    ASSERT_NOT_REACHED();
+    return { };
+}
+
+void LibWebRTCCodecs::completedEncoding(VideoEncoderIdentifier identifier, std::span<const uint8_t> lengthPrefixedOrRawData, const WebCore::GPUVideoEncoderFrameInfo& info)
 {
     assertIsCurrent(workQueue());
 
@@ -1243,6 +1275,21 @@ void LibWebRTCCodecs::completedEncoding(VideoEncoderIdentifier identifier, std::
     auto* encoder = encoders->get(identifier);
     if (!encoder)
         return;
+
+    std::optional<Vector<uint8_t>> convertedData;
+    if (needsAnnexBConversion(*encoder)) {
+        if (info.isKeyFrame && encoder->annexBParameterSets.isEmpty()) {
+            RELEASE_LOG_ERROR(WebRTC, "LibWebRTCCodecs::completedEncoding missing parameter sets for key frame");
+            return;
+        }
+        convertedData = WebCore::lengthPrefixedToAnnexB(lengthPrefixedOrRawData, info.isKeyFrame ? borrow(encoder->annexBParameterSets)->span() : std::span<const uint8_t> { });
+        if (!convertedData) {
+            RELEASE_LOG_ERROR(WebRTC, "LibWebRTCCodecs::completedEncoding failed converting frame to Annex B");
+            return;
+        }
+    }
+    const auto annexBData = WTF::move(convertedData);
+    auto data = annexBData ? annexBData->span() : lengthPrefixedOrRawData;
 
     if (!encoder->encodedImageCallbackLock.tryLock())
         return;
@@ -1272,6 +1319,13 @@ void LibWebRTCCodecs::setEncodingConfiguration(WebKit::VideoEncoderIdentifier id
     auto* encoder = encoders->get(identifier);
     if (!encoder)
         return;
+
+    if (needsAnnexBConversion(*encoder)) {
+        auto parameterSets = annexBParameterSets(encoder->type, description);
+        RELEASE_LOG_ERROR_IF(!parameterSets, WebRTC, "LibWebRTCCodecs::setEncodingConfiguration failed getting parameter sets");
+        encoder->annexBParameterSets = WTF::move(parameterSets).value_or(Vector<uint8_t> { });
+        description = { };
+    }
 
     if (!encoder->encodedImageCallbackLock.tryLock())
         return;
