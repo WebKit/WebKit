@@ -392,6 +392,9 @@ void InputMethodFilter::deleteSurrounding(int offset, unsigned characterCount)
     if (!isEnabled())
         return;
 
+    // The web process removes the composition before deleting, so a preedit sent again is a new one.
+    m_preedit = { };
+
     auto* webView = webkitInputMethodContextGetWebView(m_context.get());
     ASSERT(webView);
     webkitWebViewDeleteSurrounding(webView, offset, characterCount);
