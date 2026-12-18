@@ -476,6 +476,21 @@ CGColorSpaceRef DrawGlyphsRecorder::colorSpace() const
     return m_owner.colorSpace().platformColorSpace();
 }
 
+static ColorSpace colorSpaceForOTSVGImageBuffer(const ColorSpace& ownerColorSpace)
+{
+    // The OT-SVG image buffer has 8-bit components, and CoreGraphics cannot create an 8-bit bitmap context
+    // in an extended-range color space, so use the corresponding standard-range color space.
+    if (!ownerColorSpace.usesExtendedRange())
+        return ownerColorSpace;
+
+#if ENABLE(DESTINATION_COLOR_SPACE_DISPLAY_P3)
+    if (ownerColorSpace == ColorSpace::ExtendedDisplayP3())
+        return ColorSpace::DisplayP3();
+#endif
+
+    return ColorSpace::SRGB();
+}
+
 void DrawGlyphsRecorder::drawOTSVGRun(const Font& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& startPoint, FontSmoothingMode smoothingMode)
 {
     FloatPoint penPosition = startPoint;
@@ -483,6 +498,7 @@ void DrawGlyphsRecorder::drawOTSVGRun(const Font& font, std::span<const GlyphBuf
 #if USE(CORE_TEXT)
     auto glyphBounds = font.boundsForGlyphs(glyphs);
 #endif
+    auto colorSpace = colorSpaceForOTSVGImageBuffer(m_owner.colorSpace());
 
     for (size_t i = 0; i < glyphs.size(); ++i) {
 #if USE(CORE_TEXT)
@@ -492,7 +508,7 @@ void DrawGlyphsRecorder::drawOTSVGRun(const Font& font, std::span<const GlyphBuf
 #endif
 
         // Create a local ImageBuffer because decoding the SVG fonts has to happen in WebProcess.
-        if (auto imageBuffer = m_owner.createAlignedImageBuffer(bounds, m_owner.colorSpace(), RenderingMethod::Local)) {
+        if (auto imageBuffer = m_owner.createAlignedImageBuffer(bounds, colorSpace, RenderingMethod::Local)) {
             imageBuffer->context().drawGlyphs(font, glyphs.subspan(i, 1), advances.subspan(i, 1), FloatPoint(), smoothingMode);
 
             FloatRect destinationRect = enclosingIntRect(bounds);
