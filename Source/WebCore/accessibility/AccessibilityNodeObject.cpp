@@ -3975,8 +3975,8 @@ static bool shouldUseAccessibilityObjectInnerText(AccessibilityObject& object, T
     if (object.isDescendantOfBarrenParent())
         return true;
 
-    // Skip focusable children, so we don't include the text of links and controls.
-    if (object.canSetFocusAttribute() && !mode.includeFocusableContent)
+    // Skip focusable children, so we don't include the text of links and controls. Focusable images only contribute their text alternative, so keep them.
+    if (object.canSetFocusAttribute() && !mode.includeFocusableContent && !object.isImage())
         return false;
 
     if (mode.descendIntoContainers == DescendIntoContainers::No) {

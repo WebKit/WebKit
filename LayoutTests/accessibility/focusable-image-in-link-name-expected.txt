@@ -1,0 +1,12 @@
+This test ensures a focusable image contributes to the name of the link it's inside.
+
+PASS: linkName('link-with-focusable-svg') === 'Home icon Link one'
+PASS: linkName('link-with-svg') === 'Home icon Link two'
+PASS: linkName('link-with-focusable-img') === 'Home icon Link three'
+PASS: linkName('link-with-button') === 'Link four'
+PASS: linkName('link-with-focusable-svg') === 'House icon Link one'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+ Link one  Link two  Link three Button Link four

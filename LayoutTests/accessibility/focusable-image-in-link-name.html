@@ -1,0 +1,43 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<a id="link-with-focusable-svg" href="#one"><svg id="svg" role="img" aria-label="Home icon" tabindex="-1" width="20" height="20"><circle cx="10" cy="10" r="8"/></svg> Link one</a>
+<a id="link-with-svg" href="#two"><svg role="img" aria-label="Home icon" width="20" height="20"><circle cx="10" cy="10" r="8"/></svg> Link two</a>
+<a id="link-with-focusable-img" href="#three"><img tabindex="0" alt="Home icon" src="resources/cake.png" width="20" height="20"> Link three</a>
+<a id="link-with-button" href="#four"><span role="button" tabindex="0">Button</span> Link four</a>
+
+<script>
+var output = "This test ensures a focusable image contributes to the name of the link it's inside.\n\n";
+
+function linkName(id) {
+    var link = accessibilityController.accessibleElementById(id);
+    if (!link)
+        return null;
+    var name = accessibilityController.platformName == "ios" ? link.description : link.title;
+    return name.split(": ")[1];
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async function() {
+        output += await expectAsync("linkName('link-with-focusable-svg')", "'Home icon Link one'");
+        output += await expectAsync("linkName('link-with-svg')", "'Home icon Link two'");
+        output += await expectAsync("linkName('link-with-focusable-img')", "'Home icon Link three'");
+        output += await expectAsync("linkName('link-with-button')", "'Link four'");
+
+        document.getElementById("svg").setAttribute("aria-label", "House icon");
+        output += await expectAsync("linkName('link-with-focusable-svg')", "'House icon Link one'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
