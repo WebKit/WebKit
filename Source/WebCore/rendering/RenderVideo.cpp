@@ -31,7 +31,6 @@
 #include "Document.h"
 #include "DocumentFullscreen.h"
 #include "GraphicsContext.h"
-#include "HTMLNames.h"
 #include "HTMLVideoElement.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LocalFrame.h"
@@ -54,8 +53,6 @@
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderVideo);
 

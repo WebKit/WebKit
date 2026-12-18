@@ -22,15 +22,12 @@
 #include "RenderMeter.h"
 
 #include "HTMLElement.h"
-#include "HTMLNames.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderTheme.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderMeter);
 

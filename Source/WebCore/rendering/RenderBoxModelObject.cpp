@@ -30,15 +30,9 @@
 #include "BorderEdge.h"
 #include "BorderPainter.h"
 #include "BorderShapePainter.h"
-#include "CachedImage.h"
-#include "ColorBlending.h"
 #include "Document.h"
-#include "FloatRoundedRect.h"
 #include "GeometryUtilities.h"
-#include "GraphicsContext.h"
 #include "HTMLImageElement.h"
-#include "HTMLNames.h"
-#include "ImageBuffer.h"
 #include "ImageQualityController.h"
 #include "ImageSizingContext.h"
 #include "InlineIteratorBoxInlines.h"
@@ -47,15 +41,12 @@
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "PaintDispatcher.h"
-#include "Path.h"
-#include "PositionedLayoutConstraints.h"
 #include "RenderBlock.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderChildIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
-#include "RenderFlexibleBox.h"
 #include "RenderFragmentContainer.h"
 #include "RenderLayer.h"
 #include "RenderLayerBacking.h"
@@ -69,11 +60,9 @@
 #include "RenderTable.h"
 #include "RenderText.h"
 #include "RenderTextFragment.h"
-#include "RenderTreeBuilder.h"
 #include "RenderView.h"
 #include "RenderWidget.h"
 #include "ScrollingConstraints.h"
-#include "Settings.h"
 #include "StyleImage.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StylePrimitiveNumericTypes+EvaluationMinimum.h"
@@ -92,8 +81,6 @@
 #endif
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderBoxModelObject);
 

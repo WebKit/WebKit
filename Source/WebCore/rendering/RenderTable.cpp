@@ -33,20 +33,15 @@
 #include "Document.h"
 #include "FixedTableLayout.h"
 #include "HitTestResult.h"
-#include "HTMLNames.h"
 #include "HTMLTableElement.h"
-#include "InlineIteratorInlineBox.h"
 #include "LayoutRepainter.h"
 #include "LocalFrameView.h"
-#include "RenderBlockFlow.h"
 #include "RenderBlockInlines.h"
 #include "RenderBoxInlines.h"
 #include "RenderChildIterator.h"
-#include "RenderDescendantIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderFlexibleBox.h"
-#include "RenderIterator.h"
 #include "RenderLayer.h"
 #include "RenderLayoutState.h"
 #include "RenderObjectInlines.h"
@@ -56,7 +51,6 @@
 #include "RenderTableInlines.h"
 #include "RenderTableRowInlines.h"
 #include "RenderTableSectionInlines.h"
-#include "RenderTreeBuilder.h"
 #include "RenderView.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
@@ -69,8 +63,6 @@
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderTable);
 

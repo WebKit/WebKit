@@ -31,7 +31,6 @@
 #include "DocumentInlines.h"
 #include "ElementInlines.h"
 #include "ElementTraversal.h"
-#include "HTMLNames.h"
 #include "HTMLOListElement.h"
 #include "HTMLUListElement.h"
 #include "InlineIteratorBoxInlines.h"
@@ -56,7 +55,6 @@
 #include "RenderText.h"
 #include "RenderTreeBuilder.h"
 #include "RenderView.h"
-#include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StyleContent.h"
@@ -71,8 +69,6 @@
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderListItem);
 

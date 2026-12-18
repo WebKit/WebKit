@@ -28,7 +28,6 @@
 #include "RenderTableRow.h"
 
 #include "Document.h"
-#include "HTMLNames.h"
 #include "HitTestResult.h"
 #include "PaintInfo.h"
 #include "RenderBoxInlines.h"
@@ -38,7 +37,6 @@
 #include "RenderLayoutState.h"
 #include "RenderObjectInlines.h"
 #include "RenderTableCell.h"
-#include "RenderTreeBuilder.h"
 #include "RenderView.h"
 #include "TableHitTester.h"
 #include "TablePainter.h"
@@ -46,8 +44,6 @@
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderTableRow);
 

@@ -34,20 +34,16 @@
 #include "BlockHitTester.h"
 #include "CSSFontSelector.h"
 #include "DocumentInlines.h"
-#include "DocumentView.h"
 #include "EventHandler.h"
 #include "FocusController.h"
 #include "FontCascadeInlines.h"
 #include "FrameSelection.h"
-#include "GraphicsContext.h"
-#include "HTMLNames.h"
 #include "HTMLOptionElement.h"
 #include "HTMLOptGroupElement.h"
 #include "HTMLSelectElement.h"
 #include "HitTestResult.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
-#include "NodeRenderStyle.h"
 #include "Page.h"
 #include "PaintInfo.h"
 #include "RenderBoxInlines.h"
@@ -72,7 +68,6 @@
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleResolver.h"
 #include "StyleTreeResolver.h"
-#include "UnicodeBidi.h"
 #include "WheelEventTestMonitor.h"
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <math.h>
@@ -82,8 +77,6 @@
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderListBox);
  

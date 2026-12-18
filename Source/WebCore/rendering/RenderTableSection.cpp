@@ -28,9 +28,6 @@
 #include "RenderTableSection.h"
 
 #include "Document.h"
-#include "HTMLFieldSetElement.h"
-#include "HTMLFormControlElement.h"
-#include "HTMLNames.h"
 #include "HitTestResult.h"
 #include "PaintInfo.h"
 #include "RenderBoxInlines.h"
@@ -44,21 +41,15 @@
 #include "RenderTableCol.h"
 #include "RenderTableRow.h"
 #include "RenderTableSectionInlines.h"
-#include "RenderTextControl.h"
-#include "RenderTreeBuilder.h"
 #include "RenderView.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "TableHitTester.h"
 #include "TablePainter.h"
-#include <limits>
-#include <ranges>
 #include <wtf/HashSet.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderTableSection);
 

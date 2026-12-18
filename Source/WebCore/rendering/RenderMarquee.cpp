@@ -47,7 +47,6 @@
 #include "RenderMarquee.h"
 
 #include "HTMLMarqueeElement.h"
-#include "HTMLNames.h"
 #include "LocalFrameView.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
@@ -63,8 +62,6 @@
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderMarquee);
-
-using namespace HTMLNames;
 
 RenderMarquee::RenderMarquee(RenderLayer* layer)
     : m_layer(*layer)

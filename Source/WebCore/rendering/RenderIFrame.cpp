@@ -27,14 +27,11 @@
 #include "RenderIFrame.h"
 
 #include "HTMLIFrameElement.h"
-#include "HTMLNames.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
-#include "RenderView.h"
 #include "RenderWidgetInlines.h"
-#include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -43,7 +40,6 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderIFrame);
 
-using namespace HTMLNames;
     
 RenderIFrame::RenderIFrame(HTMLIFrameElement& element, UniqueRef<Style::ComputedStyle>&& style)
     : RenderFrameBase(Type::IFrame, element, WTF::move(style))

@@ -28,7 +28,6 @@
 #include "Document.h"
 #include "ContainerNodeInlines.h"
 #include "ElementInlines.h"
-#include "HTMLNames.h"
 #include "HTMLOListElement.h"
 #include "RenderChildIterator.h"
 #include "RenderElementStyleInlines.h"
@@ -46,8 +45,6 @@
 #endif
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderCounter);
 

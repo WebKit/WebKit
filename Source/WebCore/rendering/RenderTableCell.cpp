@@ -29,9 +29,6 @@
 
 #include "CollapsedBorderValue.h"
 #include "ElementInlines.h"
-#include "FloatQuad.h"
-#include "HTMLNames.h"
-#include "HTMLTableRowElement.h"
 #include "LayoutScope.h"
 #include "PaintInfo.h"
 #include "RenderBoxInlines.h"
@@ -44,18 +41,14 @@
 #include "RenderTableInlines.h"
 #include "RenderTheme.h"
 #include "RenderView.h"
-#include "Settings.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleProperties.h"
-#include "TransformState.h"
 #include <ranges>
 #include <wtf/SetForScope.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderTableCell);
 

@@ -31,7 +31,6 @@
 #include "AXUtilities.h"
 #include "BoundaryPointInlines.h"
 #include "ContainerNodeInlines.h"
-#include "DocumentView.h"
 #include "EditingInlines.h"
 #include "Editor.h"
 #include "ElementAncestorIteratorInlines.h"
@@ -43,7 +42,6 @@
 #include "GraphicsContext.h"
 #include "GraphicsLayer.h"
 #include "HTMLBRElement.h"
-#include "HTMLNames.h"
 #include "HitTestResult.h"
 #include "InspectorInstrumentation.h"
 #include "LayoutBox.h"
@@ -57,10 +55,8 @@
 #include "Page.h"
 #include "PaintDispatcher.h"
 #include "PlatformRenderTheme.h"
-#include "PseudoElement.h"
 #include "ReferencedSVGResources.h"
 #include "RenderChildIterator.h"
-#include "RenderCounter.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderFragmentedFlow.h"
@@ -72,7 +68,6 @@
 #include "RenderLayerCompositor.h"
 #include "RenderLayerScrollableArea.h"
 #include "RenderLineBreak.h"
-#include "RenderListItem.h"
 #include "RenderMultiColumnFlow.h"
 #include "RenderMultiColumnSet.h"
 #include "RenderMultiColumnSpannerPlaceholder.h"
@@ -82,7 +77,6 @@
 #include "RenderSVGInline.h"
 #include "RenderSVGModelObject.h"
 #include "RenderScrollbarPart.h"
-#include "RenderTableRow.h"
 #include "RenderTextControl.h"
 #include "RenderTextFragment.h"
 #include "RenderTheme.h"
@@ -94,7 +88,6 @@
 #include "SVGRenderSupport.h"
 #include "ScrollAnchoringController.h"
 #include "SelectionGeometry.h"
-#include "Settings.h"
 #include "StyleDocumentScope.h"
 #include "StyleImage.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
@@ -117,8 +110,6 @@
 #endif
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_PREFERABLY_COMPACT_TZONE_ALLOCATED_IMPL(RenderObject);
 WTF_MAKE_PREFERABLY_COMPACT_TZONE_ALLOCATED_IMPL(RenderObject::RenderObjectRareData);

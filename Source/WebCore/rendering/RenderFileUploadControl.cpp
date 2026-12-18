@@ -25,32 +25,21 @@
 #include "ElementRareData.h"
 #include "FileList.h"
 #include "FontCascadeInlines.h"
-#include "GraphicsContext.h"
 #include "HTMLInputElement.h"
-#include "HTMLNames.h"
-#include "Icon.h"
-#include "InlineIteratorInlineBox.h"
-#include "InlineIteratorTextBox.h"
-#include "LocalizedStrings.h"
-#include "PaintInfo.h"
 #include "RenderBlockInlines.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
-#include "RenderText.h"
 #include "RenderTheme.h"
 #include "ShadowRoot.h"
 #include "StringTruncator.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "TextRun.h"
-#include "VisiblePosition.h"
 #include <math.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderFileUploadControl);
 

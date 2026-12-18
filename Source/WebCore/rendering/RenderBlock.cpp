@@ -40,19 +40,13 @@
 #include "FontCascadeInlines.h"
 #include "FrameSelection.h"
 #include "GraphicsContext.h"
-#include "HTMLNames.h"
-#include "HTMLTextFormControlElement.h"
-#include "HitTestLocation.h"
 #include "HitTestResult.h"
-#include "ImageBuffer.h"
-#include "InlineIteratorInlineBox.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LayoutRepainter.h"
 #include "LayoutScope.h"
 #include "LineClampUpdater.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
-#include "Logging.h"
 #include "LogicalSelectionOffsetCachesInlines.h"
 #include "MaskPainter.h"
 #include "MotionPath.h"
@@ -66,7 +60,6 @@
 #include "RenderBlockFlow.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBlockInlines.h"
-#include "RenderBoxFragmentInfo.h"
 #include "RenderBoxInlines.h"
 #include "RenderButton.h"
 #include "RenderChildIterator.h"
@@ -86,21 +79,16 @@
 #include "RenderReplaced.h"
 #include "RenderTableCell.h"
 #include "RenderTextControl.h"
-#include "RenderTextFragment.h"
 #include "RenderTheme.h"
 #include "RenderTreeBuilder.h"
-#include "RenderTreePosition.h"
 #include "RenderView.h"
 #include "ScrollbarUpdateScope.h"
-#include "Settings.h"
-#include "ShadowRoot.h"
 #include "ShapeOutsideInfo.h"
 #include "StyleContainmentCheckerInlines.h"
 #include "StyleDocumentScope.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StylePrimitiveNumericTypes+EvaluationMinimum.h"
 #include "TextUtil.h"
-#include "TransformState.h"
 #include <wtf/HexNumber.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/SetForScope.h>
@@ -110,7 +98,6 @@
 
 namespace WebCore {
 
-using namespace HTMLNames;
 using namespace WTF::Unicode;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderBlock);

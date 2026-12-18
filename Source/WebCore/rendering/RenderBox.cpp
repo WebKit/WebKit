@@ -31,35 +31,17 @@
 #include "BorderPainter.h"
 #include "BorderShapePainter.h"
 #include "ContainerNodeInlines.h"
-#include "CSSFilter.h"
-#include "CSSFontSelector.h"
 #include "Document.h"
 #include "EditingInlines.h"
 #include "EventHandler.h"
 #include "FlexFormattingUtils.h"
 #include "FloatQuad.h"
-#include "FloatRoundedRect.h"
-#include "FontBaseline.h"
-#include "GraphicsContext.h"
 #include "HTMLBodyElement.h"
-#include "HTMLButtonElement.h"
-#include "HTMLFieldSetElement.h"
-#include "HTMLFrameOwnerElement.h"
 #include "HTMLHtmlElement.h"
-#include "HTMLImageElement.h"
-#include "HTMLInputElement.h"
-#include "HTMLLegendElement.h"
-#include "HTMLNames.h"
-#include "HTMLSelectElement.h"
 #include "HTMLTableElement.h"
-#include "HTMLTextAreaElement.h"
 #include "HitTestResult.h"
 #include "InlineIteratorBoxInlines.h"
-#include "InlineIteratorInlineBox.h"
-#include "InlineIteratorLineBox.h"
-#include "InlineRunAndOffset.h"
 #include "LayoutIntegrationLineLayout.h"
-#include "LegacyRenderSVGResourceClipper.h"
 #include "LocalFrame.h"
 #include "LocalFrameViewInlines.h"
 #include "NodeName.h"
@@ -88,14 +70,11 @@
 #include "RenderLayoutState.h"
 #include "RenderListItem.h"
 #include "RenderMathMLBlock.h"
-#include "RenderMultiColumnFlow.h"
 #include "RenderObjectInlines.h"
-#include "RenderSVGResourceClipper.h"
 #include "RenderTableCellInlines.h"
 #include "RenderTableCell.h"
 #include "RenderTheme.h"
 #include "RenderView.h"
-#include "ResizeObserverSize.h"
 #include "SVGClipPathElement.h"
 #include "SVGElementTypeHelpers.h"
 #include "ScrollAnimator.h"
@@ -124,7 +103,6 @@
 
 #if ENABLE(SPATIAL_PORTAL)
 #include "ElementAncestorIteratorInlines.h"
-#include "HTMLModelElement.h"
 #include "SpatialPortalController.h"
 #include "StylePortalTransform.h"
 #include "TypedElementDescendantIteratorInlines.h"
@@ -147,8 +125,6 @@ struct SameSizeAsRenderBox : public RenderBoxModelObject {
 };
 
 static_assert(sizeof(RenderBox) == sizeof(SameSizeAsRenderBox), "RenderBox should stay small");
-
-using namespace HTMLNames;
 
 struct RenderBoxOverridingSizes {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(RenderBoxOverridingSizes);

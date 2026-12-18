@@ -25,18 +25,15 @@
 #include "RenderTextControlSingleLine.h"
 
 #include "BlockHitTester.h"
-#include "CSSFontSelector.h"
 #include "CSSValueKeywords.h"
 #include "ContainerNodeInlines.h"
 #include "Font.h"
 #include "FontCascadeInlines.h"
-#include "HTMLNames.h"
 #include "HitTestResult.h"
 #include "InlineIteratorLineBox.h"
 #include "LayoutScope.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
-#include "LocalizedStrings.h"
 #include "PlatformRenderTheme.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBoxInlines.h"
@@ -47,7 +44,6 @@
 #include "RenderObjectInlines.h"
 #include "RenderScrollbar.h"
 #include "RenderTheme.h"
-#include "RenderView.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StyleResolver.h"
 #include "TextControlInnerElements.h"
@@ -55,8 +51,6 @@
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderTextControlSingleLine);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderTextControlInnerBlock);
