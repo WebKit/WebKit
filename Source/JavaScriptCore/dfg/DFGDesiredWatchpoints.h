@@ -266,11 +266,11 @@ public:
 
     void addLazily(DesiredGlobalProperty&&);
     
-    void countWatchpoints(CodeBlock*, DesiredIdentifiers&, CommonData*);
+    void countWatchpoints(CodeBlock*, CommonData*);
     
-    bool reallyAdd(CodeBlock*, DesiredIdentifiers&, CommonData*);
+    bool reallyAdd(CodeBlock*, CommonData*);
     
-    bool areStillValidOnMainThread(VM&, DesiredIdentifiers&);
+    bool areStillValidOnMainThread(VM&, CodeBlock*);
 
     bool hasInvalidatedSingleton() const;
     

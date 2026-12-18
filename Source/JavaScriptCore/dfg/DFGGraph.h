@@ -48,6 +48,7 @@
 #include <wtf/StackCheck.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/Vector.h>
+#include <wtf/text/AtomStringHash.h>
 #include <wtf/text/UTF8CStringView.h>
 
 namespace WTF {
@@ -199,6 +200,8 @@ private:
 // Nodes that are 'dead' remain in the vector with refCount 0.
 class Graph final : public Scannable {
 public:
+    static constexpr unsigned maxFoldedIdentifierLength = 1024;
+
     Graph(VM&, Plan&);
     ~Graph() final;
     
@@ -1630,7 +1633,7 @@ public:
     HashMap<unsigned, BytecodeIndex> m_entrypointIndexToCatchBytecodeIndex;
     Vector<CatchEntrypointData> m_catchEntrypoints;
 
-    HashSet<String> m_localStrings;
+    HashSet<AtomString> m_localStrings;
 
     Vector<LinkerIR::Value> m_constantPool;
     HashMap<LinkerIR::Value, LinkerIR::Constant, LinkerIR::ValueHash, LinkerIR::ValueTraits> m_constantPoolMap;

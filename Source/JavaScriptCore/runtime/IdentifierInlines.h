@@ -29,28 +29,29 @@
 #include <JavaScriptCore/JSString.h>
 #include <JavaScriptCore/Symbol.h>
 #include <JavaScriptCore/VM.h>
+#include <wtf/text/AtomStrings.h>
 
 namespace JSC  {
 
-inline Identifier::Identifier(VM& vm, std::span<const Latin1Character> string)
-    : m_string(add(vm, string))
+inline Identifier::Identifier(std::span<const Latin1Character> string)
+    : m_string(add(string))
 {
     ASSERT(m_string.impl()->isAtom());
 }
 
-inline Identifier::Identifier(VM& vm, std::span<const char16_t> string)
-    : m_string(add(vm, string))
+inline Identifier::Identifier(std::span<const char16_t> string)
+    : m_string(add(string))
 {
     ASSERT(m_string.impl()->isAtom());
 }
 
-ALWAYS_INLINE Identifier::Identifier(VM& vm, ASCIILiteral literal)
-    : m_string(add(vm, literal))
+ALWAYS_INLINE Identifier::Identifier(ASCIILiteral literal)
+    : m_string(add(literal))
 {
     ASSERT(m_string.impl()->isAtom());
 }
 
-inline Identifier::Identifier(VM&, AtomStringImpl* string)
+inline Identifier::Identifier(AtomStringImpl* string)
     : m_string(string)
 {
 #ifndef NDEBUG
@@ -59,7 +60,7 @@ inline Identifier::Identifier(VM&, AtomStringImpl* string)
 #endif
 }
 
-inline Identifier::Identifier(VM&, const AtomString& string)
+inline Identifier::Identifier(const AtomString& string)
     : m_string(string)
 {
 #ifndef NDEBUG
@@ -68,33 +69,32 @@ inline Identifier::Identifier(VM&, const AtomString& string)
 #endif
 }
 
-inline Identifier::Identifier(VM& vm, const String& string)
-    : m_string(add(vm, string.impl()))
+inline Identifier::Identifier(const String& string)
+    : m_string(add(string.impl()))
 {
     ASSERT(m_string.impl()->isAtom());
 }
 
-inline Identifier::Identifier(VM& vm, StringImpl* rep)
-    : m_string(add(vm, rep))
+inline Identifier::Identifier(StringImpl* rep)
+    : m_string(add(rep))
 {
     ASSERT(m_string.impl()->isAtom());
 }
 
-inline Ref<AtomStringImpl> Identifier::add(VM& vm, ASCIILiteral literal)
+inline Ref<AtomStringImpl> Identifier::add(ASCIILiteral literal)
 {
     if (literal.length() == 1)
-        return vm.smallStrings.singleCharacterStringRep(literal.codeUnitAt(0));
+        return *WTF::AtomStrings::singleCharacterAtom(literal.codeUnitAt(0)).impl();
     return AtomStringImpl::add(literal);
 }
 
-
 template <typename T>
-Ref<AtomStringImpl> Identifier::add(VM& vm, std::span<const T> string)
+Ref<AtomStringImpl> Identifier::add(std::span<const T> string)
 {
     if (string.size() == 1) {
         T c = string.front();
         if (canUseSingleCharacterString(c))
-            return vm.smallStrings.singleCharacterStringRep(c);
+            return *WTF::AtomStrings::singleCharacterAtom(static_cast<Latin1Character>(c)).impl();
     }
     if (string.empty())
         return *static_cast<AtomStringImpl*>(StringImpl::empty());
@@ -102,23 +102,28 @@ Ref<AtomStringImpl> Identifier::add(VM& vm, std::span<const T> string)
     return AtomStringImpl::add(string).releaseNonNull();
 }
 
-inline Ref<AtomStringImpl> Identifier::add(VM&, StringImpl* r)
+inline Ref<AtomStringImpl> Identifier::add(StringImpl* r)
 {
     return AtomStringImpl::add(r).releaseNonNull();
 }
 
-inline Identifier Identifier::createLatin1(VM& vm, std::span<const char16_t> string)
+inline Identifier Identifier::createLatin1(VM&, std::span<const char16_t> string)
 {
-    return Identifier(vm, add8(vm, string));
+    return Identifier(add8(string));
 }
 
-SUPPRESS_NODELETE inline Identifier Identifier::fromUid(VM& vm, UniquedStringImpl* uid)
+SUPPRESS_NODELETE inline Identifier Identifier::fromUid(UniquedStringImpl* uid)
 {
     if (!uid)
         return Identifier();
     if (!uid->isSymbol())
-        return Identifier(vm, uid);
+        return Identifier(static_cast<AtomStringImpl*>(uid));
     return static_cast<SymbolImpl&>(*uid);
+}
+
+SUPPRESS_NODELETE inline Identifier Identifier::fromUid(VM&, UniquedStringImpl* uid)
+{
+    return fromUid(uid);
 }
 
 inline Identifier Identifier::fromUid(const PrivateName& name)
@@ -133,47 +138,47 @@ inline Identifier Identifier::fromUid(SymbolImpl& symbol)
 
 inline Identifier Identifier::fromString(ASCIILiteral s)
 {
-    return Identifier(AtomStringImpl::add(s));
+    return Identifier(s);
 }
 
-ALWAYS_INLINE Identifier Identifier::fromString(VM& vm, ASCIILiteral s)
+ALWAYS_INLINE Identifier Identifier::fromString(VM&, ASCIILiteral s)
 {
-    return Identifier(vm, s);
+    return Identifier(s);
 }
 
-inline Identifier Identifier::fromString(VM& vm, std::span<const Latin1Character> s)
+inline Identifier Identifier::fromString(VM&, std::span<const Latin1Character> s)
 {
-    return Identifier(vm, s);
+    return Identifier(s);
 }
 
-inline Identifier Identifier::fromString(VM& vm, std::span<const char16_t> s)
+inline Identifier Identifier::fromString(VM&, std::span<const char16_t> s)
 {
-    return Identifier(vm, s);
+    return Identifier(s);
 }
 
-inline Identifier Identifier::fromString(VM& vm, const String& string)
+inline Identifier Identifier::fromString(VM&, const String& string)
 {
-    return Identifier(vm, string.impl());
+    return Identifier(string.impl());
 }
 
-inline Identifier Identifier::fromString(VM& vm, AtomStringImpl* atomStringImpl)
+inline Identifier Identifier::fromString(VM&, AtomStringImpl* atomStringImpl)
 {
-    return Identifier(vm, atomStringImpl);
+    return Identifier(atomStringImpl);
 }
 
-inline Identifier Identifier::fromString(VM& vm, Ref<AtomStringImpl>&& atomStringImpl)
+inline Identifier Identifier::fromString(VM&, Ref<AtomStringImpl>&& atomStringImpl)
 {
-    return Identifier(vm, WTF::move(atomStringImpl));
+    return Identifier(WTF::move(atomStringImpl));
 }
 
-inline Identifier Identifier::fromString(VM& vm, const AtomString& atomString)
+inline Identifier Identifier::fromString(VM&, const AtomString& atomString)
 {
-    return Identifier(vm, atomString);
+    return Identifier(atomString);
 }
 
-inline Identifier Identifier::fromString(VM& vm, SymbolImpl* symbolImpl)
+inline Identifier Identifier::fromString(VM&, SymbolImpl* symbolImpl)
 {
-    return Identifier(vm, symbolImpl);
+    return Identifier(static_cast<StringImpl*>(symbolImpl));
 }
 
 inline JSValue identifierToJSValue(VM& vm, const Identifier& identifier)

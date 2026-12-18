@@ -8691,9 +8691,20 @@ IGNORE_CLANG_WARNINGS_END
             }
             m_out.jump(checkSearchRopeString);
 
+            RefPtr<AtomStringImpl> constantSearchAtom;
+            if (String searchStr = searchElementEdge->tryGetString(); !searchStr.isNull()) {
+                if (searchStr.impl()->isAtom() || searchStr.length() <= Graph::maxFoldedIdentifierLength) {
+                    constantSearchAtom = AtomStringImpl::add(searchStr.impl());
+                    m_graph.identifiers().ensure(constantSearchAtom.get());
+                }
+            }
+            bool searchIsKnownAtom = constantSearchAtom || !m_interpreter.needsTypeCheck(searchElementEdge, SpecStringIdent | ~SpecString);
+
             LBasicBlock lastNext = m_out.appendTo(checkSearchRopeString, isOnlyAtomStrings ? checkAtomStructure : definitelyAtomCheckSearch);
-            LValue searchElementImpl = m_out.loadPtr(searchElement, m_heaps.JSString_value);
-            m_out.branch(isRopeString(searchElement, searchElementEdge), rarely(slowCase), usually(isOnlyAtomStrings ? checkAtomStructure : definitelyAtomCheckSearch));
+            LValue searchElementImpl = constantSearchAtom
+                ? m_out.constIntPtr(constantSearchAtom.get())
+                : m_out.loadPtr(searchElement, m_heaps.JSString_value);
+            m_out.branch(searchIsKnownAtom ? m_out.booleanFalse : isRopeString(searchElement, searchElementEdge), rarely(slowCase), usually(isOnlyAtomStrings ? checkAtomStructure : definitelyAtomCheckSearch));
 
             if (isOnlyAtomStrings) {
                 m_out.appendTo(checkAtomStructure, definitelyAtomCheckSearch);
@@ -8707,7 +8718,10 @@ IGNORE_CLANG_WARNINGS_END
             m_out.appendTo(definitelyAtomCheckSearch, definitelyAtomLoopHeader);
             ValueFromBlock definitelyAtomInitialIndex = m_out.anchor(startIndex);
             ValueFromBlock searchNotAtomIndex = m_out.anchor(startIndex);
-            m_out.branch(m_out.testIsZero64(m_out.load64(searchElementImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIsAtom())), unsure(checkSearchElement8Bit), unsure(definitelyAtomLoopHeader));
+            LValue searchIsNotAtom = searchIsKnownAtom
+                ? m_out.booleanFalse
+                : m_out.testIsZero64(m_out.load64(searchElementImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIsAtom()));
+            m_out.branch(searchIsNotAtom, unsure(checkSearchElement8Bit), unsure(definitelyAtomLoopHeader));
 
             m_out.appendTo(definitelyAtomLoopHeader, definitelyAtomCheckEmpty);
             LValue definitelyAtomIndex = m_out.phi(pointerType(), definitelyAtomInitialIndex);
@@ -8746,7 +8760,13 @@ IGNORE_CLANG_WARNINGS_END
             LValue resumeIndex = m_out.phi(pointerType(), searchNotAtomIndex, definitelyAtomBailoutIndex);
             ValueFromBlock loopInitialIndex = m_out.anchor(resumeIndex);
             ValueFromBlock slowCaseResumeIndex = m_out.anchor(resumeIndex);
-            m_out.branch(m_out.testIsZero64(m_out.load64(searchElementImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIs8Bit())), unsure(slowCase), unsure(loopHeader));
+            LValue searchElementLength = constantSearchAtom
+                ? m_out.constInt32(constantSearchAtom->length())
+                : m_out.load32(searchElementImpl, m_heaps.StringImpl_length);
+            LValue searchIsNot8Bit = constantSearchAtom
+                ? m_out.constBool(!constantSearchAtom->is8Bit())
+                : m_out.testIsZero64(m_out.load64(searchElementImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIs8Bit()));
+            m_out.branch(searchIsNot8Bit, unsure(slowCase), unsure(loopHeader));
 
             m_out.appendTo(loopHeader, fastCheckElementEmpty);
             LValue index = m_out.phi(pointerType(), loopInitialIndex);
@@ -8773,7 +8793,7 @@ IGNORE_CLANG_WARNINGS_END
             LValue elementImpl = m_out.loadPtr(element, m_heaps.JSString_value);
             LValue elementLength = m_out.load32(elementImpl, m_heaps.StringImpl_length);
             m_out.branch(
-                m_out.notEqual(elementLength, m_out.load32(searchElementImpl, m_heaps.StringImpl_length)),
+                m_out.notEqual(elementLength, searchElementLength),
                 unsure(loopNext), unsure(slowCheckElement8Bit));
 
             m_out.appendTo(slowCheckElement8Bit, checkNonEmpty);
@@ -8784,7 +8804,9 @@ IGNORE_CLANG_WARNINGS_END
 
             m_out.appendTo(loadBytes, compareBytesLoop);
             LValue elementData = m_out.loadPtr(elementImpl, m_heaps.StringImpl_data);
-            LValue searchElementData = m_out.loadPtr(searchElementImpl, m_heaps.StringImpl_data);
+            LValue searchElementData = (constantSearchAtom && constantSearchAtom->is8Bit())
+                ? m_out.constIntPtr(constantSearchAtom->span8().data())
+                : m_out.loadPtr(searchElementImpl, m_heaps.StringImpl_data);
 
             constexpr unsigned pointerSize = sizeof(void*);
             ValueFromBlock compareBytesLoopIndexAtStart = m_out.anchor(elementLength);
@@ -8831,7 +8853,7 @@ IGNORE_CLANG_WARNINGS_END
 
             m_out.appendTo(ropeElementLengthCheck, loopNext);
             m_out.branch(
-                m_out.notEqual(m_out.load32NonNegative(element, m_heaps.JSRopeString_length), m_out.load32(searchElementImpl, m_heaps.StringImpl_length)),
+                m_out.notEqual(m_out.load32NonNegative(element, m_heaps.JSRopeString_length), searchElementLength),
                 usually(loopNext), rarely(slowCaseFromLoop));
 
             m_out.appendTo(loopNext, notFound);
@@ -8861,7 +8883,10 @@ IGNORE_CLANG_WARNINGS_END
 
             if (isOnlyAtomStrings) {
                 m_out.appendTo(atomCheckSearchIsAtom, atomLoopHeader);
-                m_out.branch(m_out.testIsZero64(m_out.load64(searchElementImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIsAtom())), rarely(slowCase), usually(atomLoopHeader));
+                LValue atomSearchIsNotAtom = searchIsKnownAtom
+                    ? m_out.booleanFalse
+                    : m_out.testIsZero64(m_out.load64(searchElementImpl, m_heaps.StringImpl_state), m_out.constInt64(StringImpl::flagIsAtom()));
+                m_out.branch(atomSearchIsNotAtom, rarely(slowCase), usually(atomLoopHeader));
 
                 m_out.appendTo(atomLoopHeader, atomLoopBody);
                 LValue atomIndex = m_out.phi(pointerType(), initialStartIndexForAtom);
@@ -17989,12 +18014,44 @@ IGNORE_CLANG_WARNINGS_END
         LValue object = lowObject(m_node->child1());
         LValue uniquedStringImpl;
         LValue keyAsValue = nullptr;
+
+        UniquedStringImpl* constantUid = nullptr;
+        if (JSValue constantKey = provenValue(m_node->child2())) {
+            if (constantKey.isSymbol()) {
+                Symbol* symbol = asSymbol(constantKey);
+                constantUid = &symbol->uid();
+                m_graph.identifiers().ensure(constantUid);
+            } else if (constantKey.isString()) {
+                if (const StringImpl* impl = asString(constantKey)->tryGetValueImpl()) {
+                    if (impl->isAtom() || impl->length() <= Graph::maxFoldedIdentifierLength) {
+                        RefPtr<AtomStringImpl> atom = AtomStringImpl::add(const_cast<StringImpl*>(impl));
+                        constantUid = atom.get();
+                        m_graph.identifiers().ensure(constantUid);
+                    }
+                }
+            }
+        } else if (String constStr = m_node->child2()->tryGetString(Graph::maxFoldedIdentifierLength); !constStr.isNull()) {
+            RefPtr<AtomStringImpl> atom = AtomStringImpl::add(constStr.impl());
+            constantUid = atom.get();
+            m_graph.identifiers().ensure(constantUid);
+        }
+
         switch (m_node->child2().useKind()) {
         case StringUse: {
+            keyAsValue = lowString(m_node->child2());
+            if (constantUid) {
+                uniquedStringImpl = m_out.constIntPtr(constantUid);
+                lastNext = m_out.insertNewBlocksBefore(slowCase);
+                break;
+            }
+            if (!m_interpreter.needsTypeCheck(m_node->child2(), SpecStringIdent | ~SpecString)) {
+                uniquedStringImpl = m_out.loadPtr(keyAsValue, m_heaps.JSString_value);
+                lastNext = m_out.insertNewBlocksBefore(slowCase);
+                break;
+            }
             LBasicBlock isNonEmptyString = m_out.newBlock();
             LBasicBlock isAtomString = m_out.newBlock();
 
-            keyAsValue = lowString(m_node->child2());
             m_out.branch(isNotRopeString(keyAsValue, m_node->child2()), usually(isNonEmptyString), rarely(slowCase));
 
             lastNext = m_out.appendTo(isNonEmptyString, isAtomString);
@@ -18007,11 +18064,17 @@ IGNORE_CLANG_WARNINGS_END
         }
         case SymbolUse: {
             keyAsValue = lowSymbol(m_node->child2());
-            uniquedStringImpl = m_out.loadPtr(keyAsValue, m_heaps.Symbol_symbolImpl);
+            uniquedStringImpl = constantUid ? m_out.constIntPtr(constantUid) : m_out.loadPtr(keyAsValue, m_heaps.Symbol_symbolImpl);
             lastNext = m_out.insertNewBlocksBefore(slowCase);
             break;
         }
         case UntypedUse: {
+            keyAsValue = lowJSValue(m_node->child2());
+            if (constantUid) {
+                uniquedStringImpl = m_out.constIntPtr(constantUid);
+                lastNext = m_out.insertNewBlocksBefore(slowCase);
+                break;
+            }
             LBasicBlock isCellCase = m_out.newBlock();
             LBasicBlock isStringCase = m_out.newBlock();
             LBasicBlock notStringCase = m_out.newBlock();
@@ -18019,7 +18082,6 @@ IGNORE_CLANG_WARNINGS_END
             LBasicBlock isSymbolCase = m_out.newBlock();
             LBasicBlock hasUniquedStringImpl = m_out.newBlock();
 
-            keyAsValue = lowJSValue(m_node->child2());
             m_out.branch(isCell(keyAsValue), usually(isCellCase), rarely(slowCase));
 
             lastNext = m_out.appendTo(isCellCase, isStringCase);
@@ -18051,13 +18113,18 @@ IGNORE_CLANG_WARNINGS_END
 
         ASSERT(keyAsValue);
 
-        // Note that we don't test if the hash is zero here. AtomStringImpl's can't have a zero
-        // hash, however, a SymbolImpl may. But, because this is a cache, we don't care. We only
-        // ever load the result from the cache if the cache entry matches what we are querying for.
-        // So we either get super lucky and use zero for the hash and somehow collide with the entity
-        // we're looking for, or we realize we're comparing against another entity, and go to the
-        // slow path anyways.
-        LValue hash = m_out.lShr(m_out.castToInt32(m_out.load64(uniquedStringImpl, m_heaps.StringImpl_state)), m_out.constInt32(StringImpl::s_flagCount));
+        LValue hash;
+        if (constantUid)
+            hash = m_out.constInt32(constantUid->hash());
+        else {
+            // Note that we don't test if the hash is zero here. AtomStringImpl's can't have a zero
+            // hash, however, a SymbolImpl may. But, because this is a cache, we don't care. We only
+            // ever load the result from the cache if the cache entry matches what we are querying for.
+            // So we either get super lucky and use zero for the hash and somehow collide with the entity
+            // we're looking for, or we realize we're comparing against another entity, and go to the
+            // slow path anyways.
+            hash = m_out.lShr(m_out.castToInt32(m_out.load64(uniquedStringImpl, m_heaps.StringImpl_state)), m_out.constInt32(StringImpl::s_flagCount));
+        }
 
         LValue structureID = m_out.load32(object, m_heaps.JSCell_structureID);
         LValue index = m_out.add(hash, structureID);
@@ -23604,8 +23671,6 @@ IGNORE_CLANG_WARNINGS_END
     {
         String leftConst = leftJSStringEdge ? leftJSStringEdge->tryGetString() : String();
         String rightConst = rightJSStringEdge ? rightJSStringEdge->tryGetString() : String();
-        bool leftAtom = !leftConst.isNull() && leftConst.impl()->isAtom();
-        bool rightAtom = !rightConst.isNull() && rightConst.impl()->isAtom();
 
         auto isShortConstant = [](const String& string) {
             return !string.isNull() && string.length() <= maxInlineConstantStringCompareLength;
@@ -23614,6 +23679,20 @@ IGNORE_CLANG_WARNINGS_END
             return stringEqualsShortConstant(leftJSString, leftJSStringEdge, rightJSString, rightConst);
         if (isShortConstant(leftConst) && rightConst.isNull())
             return stringEqualsShortConstant(rightJSString, rightJSStringEdge, leftJSString, leftConst);
+
+        auto tryGetAtomConstant = [](const String& constStr) -> RefPtr<AtomStringImpl> {
+            if (constStr.isNull())
+                return nullptr;
+            if (constStr.impl()->isAtom())
+                return uncheckedDowncast<AtomStringImpl>(constStr.impl());
+            if (constStr.length() > Graph::maxFoldedIdentifierLength)
+                return nullptr;
+            return AtomStringImpl::add(constStr.impl());
+        };
+        RefPtr leftAtomImpl = tryGetAtomConstant(leftConst);
+        RefPtr rightAtomImpl = tryGetAtomConstant(rightConst);
+        bool leftAtom = !!leftAtomImpl;
+        bool rightAtom = !!rightAtomImpl;
 
         LBasicBlock notTriviallyUnequalCase = m_out.newBlock();
         LBasicBlock notEmptyCase = m_out.newBlock();
@@ -23648,10 +23727,10 @@ IGNORE_CLANG_WARNINGS_END
 
         LBasicBlock lastNext = m_out.appendTo(bothReadyCase, notTriviallyUnequalCase);
         LValue leftLength = leftAtom
-            ? m_out.constInt32(leftConst.length())
+            ? m_out.constInt32(leftAtomImpl->length())
             : m_out.load32(left, m_heaps.StringImpl_length);
         LValue rightLength = rightAtom
-            ? m_out.constInt32(rightConst.length())
+            ? m_out.constInt32(rightAtomImpl->length())
             : m_out.load32(right, m_heaps.StringImpl_length);
         m_out.branch(
             m_out.notEqual(leftLength, rightLength),
@@ -23664,10 +23743,10 @@ IGNORE_CLANG_WARNINGS_END
         // Mixed-width pairs bail to the slow path; the runtime helper handles cross-width equality.
         m_out.appendTo(notEmptyCase, widthMatchedCase);
         LValue leftFlags = leftAtom
-            ? m_out.constInt64(leftConst.is8Bit() ? StringImpl::flagIs8Bit() : 0)
+            ? m_out.constInt64(leftAtomImpl->is8Bit() ? StringImpl::flagIs8Bit() : 0)
             : m_out.load64(left, m_heaps.StringImpl_state);
         LValue rightFlags = rightAtom
-            ? m_out.constInt64(rightConst.is8Bit() ? StringImpl::flagIs8Bit() : 0)
+            ? m_out.constInt64(rightAtomImpl->is8Bit() ? StringImpl::flagIs8Bit() : 0)
             : m_out.load64(right, m_heaps.StringImpl_state);
         LValue leftIs8Bit = m_out.bitAnd(leftFlags, m_out.constInt64(StringImpl::flagIs8Bit()));
         m_out.branch(m_out.testNonZero64(m_out.bitXor(leftFlags, rightFlags), m_out.constInt64(StringImpl::flagIs8Bit())), rarely(slowCase), usually(widthMatchedCase));
@@ -23685,18 +23764,18 @@ IGNORE_CLANG_WARNINGS_END
         m_out.appendTo(byteLengthReady, byteLoop);
         LValue byteLength = m_out.phi(Int32, byteLengthIf8Bit, byteLengthIf16Bit);
 
-        auto materializeAtomDataPtr = [&](const String& s) {
-            m_graph.identifiers().ensure(uncheckedDowncast<AtomStringImpl>(s.impl()));
-            const void* data = s.is8Bit()
-                ? static_cast<const void*>(s.span8().data())
-                : static_cast<const void*>(s.span16().data());
+        auto materializeAtomDataPtr = [&](AtomStringImpl* atomImpl) {
+            m_graph.identifiers().ensure(atomImpl);
+            const void* data = atomImpl->is8Bit()
+                ? static_cast<const void*>(atomImpl->span8().data())
+                : static_cast<const void*>(atomImpl->span16().data());
             return m_out.constIntPtr(data);
         };
         LValue leftData = leftAtom
-            ? materializeAtomDataPtr(leftConst)
+            ? materializeAtomDataPtr(leftAtomImpl.get())
             : m_out.loadPtr(left, m_heaps.StringImpl_data);
         LValue rightData = rightAtom
-            ? materializeAtomDataPtr(rightConst)
+            ? materializeAtomDataPtr(rightAtomImpl.get())
             : m_out.loadPtr(right, m_heaps.StringImpl_data);
 
         constexpr unsigned wordSize = 8;
@@ -23777,8 +23856,8 @@ IGNORE_CLANG_WARNINGS_END
             return m_out.phi(Int32, ropeLength, nonRopeLength);
         };
 
-        LValue leftRopeCaseLength = loadLength(leftJSString, leftJSStringEdge);
-        LValue rightRopeCaseLength = loadLength(rightJSString, rightJSStringEdge);
+        LValue leftRopeCaseLength = leftAtom ? m_out.constInt32(leftAtomImpl->length()) : loadLength(leftJSString, leftJSStringEdge);
+        LValue rightRopeCaseLength = rightAtom ? m_out.constInt32(rightAtomImpl->length()) : loadLength(rightJSString, rightJSStringEdge);
         m_out.branch(m_out.notEqual(leftRopeCaseLength, rightRopeCaseLength), usually(falseCase), rarely(slowCase));
 
         m_out.appendTo(slowCase, continuation);
@@ -27190,11 +27269,9 @@ IGNORE_CLANG_WARNINGS_END
             if (value.isCell() && value.asCell()->type() == StringType && !asString(value)->isRope())
                 return false;
         }
-        String value = edge->tryGetString();
-        if (!value.isNull()) {
-            // If this value is LazyValue, it will be converted to JSString, and the result must be non-rope string.
+        // If this value is LazyValue, it will be converted to JSString, and the result must be non-rope string.
+        if (edge->hasLazyJSValue())
             return false;
-        }
         return true;
     }
 
@@ -27207,7 +27284,7 @@ IGNORE_CLANG_WARNINGS_END
 
     std::optional<unsigned> tryGetConstantStringLength(Edge edge)
     {
-        String string = edge->tryGetString();
+        String string = edge->tryGetString(StringImpl::MaxLength);
         if (!!string)
             return string.length();
         if (JSString* jsString = edge->dynamicCastConstant<JSString*>())

@@ -7259,10 +7259,24 @@ void SpeculativeJIT::compileStringEquality(
     const JumpList& fastTrue, const JumpList& fastFalse,
     Edge leftEdge, Edge rightEdge)
 {
-    String leftConst = leftEdge ? leftEdge->tryGetString() : String();
-    String rightConst = rightEdge ? rightEdge->tryGetString() : String();
-    bool leftAtom = !leftConst.isNull() && leftConst.impl()->isAtom();
-    bool rightAtom = !rightConst.isNull() && rightConst.impl()->isAtom();
+    auto tryGetAtomConstant = [](Edge edge) -> RefPtr<AtomStringImpl> {
+        if (!edge)
+            return nullptr;
+        String constStr = edge->tryGetString();
+        if (constStr.isNull())
+            return nullptr;
+        if (constStr.impl()->isAtom())
+            return uncheckedDowncast<AtomStringImpl>(constStr.impl());
+        if (constStr.length() > Graph::maxFoldedIdentifierLength)
+            return nullptr;
+        return AtomStringImpl::add(constStr.impl());
+    };
+    RefPtr leftAtomImpl = tryGetAtomConstant(leftEdge);
+    RefPtr rightAtomImpl = tryGetAtomConstant(rightEdge);
+    bool leftAtom = !!leftAtomImpl;
+    bool rightAtom = !!rightAtomImpl;
+    unsigned leftConstLength = leftAtom ? leftAtomImpl->length() : 0;
+    unsigned rightConstLength = rightAtom ? rightAtomImpl->length() : 0;
 
     JumpList trueCase;
     JumpList falseCase;
@@ -7279,12 +7293,12 @@ void SpeculativeJIT::compileStringEquality(
         ropeCase.append(branchIfRopeStringImpl(implGPR));
     };
 
-    auto resolveDataPtr = [&](bool atom, const String& constStr, GPRReg implGPR) {
-        if (atom) {
-            m_graph.identifiers().ensure(uncheckedDowncast<AtomStringImpl>(constStr.impl()));
-            const void* data = constStr.is8Bit()
-                ? static_cast<const void*>(constStr.span8().data())
-                : static_cast<const void*>(constStr.span16().data());
+    auto resolveDataPtr = [&](AtomStringImpl* atomImpl, GPRReg implGPR) {
+        if (atomImpl) {
+            m_graph.identifiers().ensure(atomImpl);
+            const void* data = atomImpl->is8Bit()
+                ? static_cast<const void*>(atomImpl->span8().data())
+                : static_cast<const void*>(atomImpl->span16().data());
             move(TrustedImmPtr(data), implGPR);
             return;
         }
@@ -7307,23 +7321,22 @@ void SpeculativeJIT::compileStringEquality(
     loadImplAndCheckRope(rightAtom, rightGPR, rightTempGPR);
 
     if (leftAtom || rightAtom) {
-        const String& constStr = leftAtom ? leftConst : rightConst;
+        AtomStringImpl* constImpl = leftAtom ? leftAtomImpl.get() : rightAtomImpl.get();
         if (leftAtom && rightAtom) {
-            if (leftConst.length() != rightConst.length())
+            if (leftAtomImpl->length() != rightAtomImpl->length())
                 falseCase.append(jump());
         } else {
             GPRReg dynImplGPR = leftAtom ? rightTempGPR : leftTempGPR;
-            falseCase.append(branch32(NotEqual, Address(dynImplGPR, StringImpl::lengthMemoryOffset()), TrustedImm32(constStr.length())));
+            falseCase.append(branch32(NotEqual, Address(dynImplGPR, StringImpl::lengthMemoryOffset()), TrustedImm32(constImpl->length())));
         }
-        move(TrustedImm32(constStr.length()), lengthGPR);
+        move(TrustedImm32(constImpl->length()), lengthGPR);
 
-        unsigned constLength = leftAtom ? leftConst.length() : rightConst.length();
-        if (!constLength)
+        if (!constImpl->length())
             trueCase.append(jump());
 
-        bool constIs8Bit = leftAtom ? leftConst.is8Bit() : rightConst.is8Bit();
+        bool constIs8Bit = constImpl->is8Bit();
         if (leftAtom && rightAtom) {
-            if (leftConst.is8Bit() != rightConst.is8Bit())
+            if (leftAtomImpl->is8Bit() != rightAtomImpl->is8Bit())
                 slowCase.append(jump());
         } else {
             GPRReg dynImplGPR = leftAtom ? rightTempGPR : leftTempGPR;
@@ -7345,8 +7358,8 @@ void SpeculativeJIT::compileStringEquality(
         widthDone.link(this);
     }
 
-    resolveDataPtr(leftAtom, leftConst, leftTempGPR);
-    resolveDataPtr(rightAtom, rightConst, rightTempGPR);
+    resolveDataPtr(leftAtomImpl.get(), leftTempGPR);
+    resolveDataPtr(rightAtomImpl.get(), rightTempGPR);
 
     constexpr unsigned wordSize = sizeof(void*);
 
@@ -7391,7 +7404,7 @@ void SpeculativeJIT::compileStringEquality(
     Vector<SilentRegisterSavePlan> savePlans;
     silentSpillAllRegistersImpl(false, savePlans, leftTempGPR);
     Label doneOperationCall = label();
-    addSlowPathGeneratorLambda([=, this, savePlans = WTF::move(savePlans), slowCase = WTF::move(slowCase), ropeCase = WTF::move(ropeCase)]() mutable {
+    addSlowPathGeneratorLambda([this, node, leftGPR, rightGPR, leftTempGPR, rightTempGPR, leftAtom, rightAtom, leftConstLength, rightConstLength, falseResult, doneOperationCall, savePlans = WTF::move(savePlans), slowCase = WTF::move(slowCase), ropeCase = WTF::move(ropeCase)] mutable {
         auto loadLength = [&](GPRReg jsStringGPR, GPRReg resultGPR) {
             loadPtr(Address(jsStringGPR, JSString::offsetOfValue()), resultGPR);
             Jump isRope = branchIfRopeStringImpl(resultGPR);
@@ -7403,9 +7416,17 @@ void SpeculativeJIT::compileStringEquality(
         };
 
         ropeCase.link(this);
-        loadLength(leftGPR, leftTempGPR);
-        loadLength(rightGPR, rightTempGPR);
-        branch32(NotEqual, leftTempGPR, rightTempGPR).linkTo(falseResult, this);
+        if (leftAtom && !rightAtom) {
+            loadLength(rightGPR, rightTempGPR);
+            branch32(NotEqual, rightTempGPR, TrustedImm32(leftConstLength)).linkTo(falseResult, this);
+        } else if (rightAtom && !leftAtom) {
+            loadLength(leftGPR, leftTempGPR);
+            branch32(NotEqual, leftTempGPR, TrustedImm32(rightConstLength)).linkTo(falseResult, this);
+        } else if (!leftAtom && !rightAtom) {
+            loadLength(leftGPR, leftTempGPR);
+            loadLength(rightGPR, rightTempGPR);
+            branch32(NotEqual, leftTempGPR, rightTempGPR).linkTo(falseResult, this);
+        }
 
         slowCase.link(this);
         silentSpill(savePlans);
@@ -8053,15 +8074,14 @@ bool SpeculativeJIT::canBeRope(Edge edge)
     }
 
     // If this value is LazyValue, it will be converted to JSString, and the result must be non-rope string.
-    String string = edge->tryGetString();
-    if (!string.isNull())
+    if (edge->hasLazyJSValue())
         return false;
     return true;
 }
 
 std::optional<unsigned> SpeculativeJIT::tryGetConstantStringLength(Edge edge)
 {
-    String string = edge->tryGetString();
+    String string = edge->tryGetString(StringImpl::MaxLength);
     if (!!string)
         return string.length();
     if (JSValue value = m_state.forNode(edge).m_value) {
@@ -10093,16 +10113,30 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
             return false;
         };
 
-        loadPtr(Address(searchElementGPR, JSString::offsetOfValue()), rightStringGPR);
-        if (canBeRope(searchElementEdge))
-            slowCase.append(branchIfRopeStringImpl(rightStringGPR));
+        RefPtr<AtomStringImpl> constantSearchAtom;
+        if (String searchStr = searchElementEdge->tryGetString(); !searchStr.isNull()) {
+            if (searchStr.impl()->isAtom() || searchStr.length() <= Graph::maxFoldedIdentifierLength) {
+                constantSearchAtom = AtomStringImpl::add(searchStr.impl());
+                m_graph.identifiers().ensure(constantSearchAtom.get());
+            }
+        }
+        bool searchIsKnownAtom = constantSearchAtom || !needsTypeCheck(searchElementEdge, SpecStringIdent | ~SpecString);
+
+        if (constantSearchAtom)
+            move(TrustedImmPtr(constantSearchAtom.get()), rightStringGPR);
+        else {
+            loadPtr(Address(searchElementGPR, JSString::offsetOfValue()), rightStringGPR);
+            if (!searchIsKnownAtom && canBeRope(searchElementEdge))
+                slowCase.append(branchIfRopeStringImpl(rightStringGPR));
+        }
 
         Jump skipGeneric;
         if (isCopyOnWriteArrayWithContiguous()) {
             operation = operationCopyOnWriteArrayIndexOfString;
             auto notAtomStructure = branchWeakStructure(NotEqual, Address(storageGPR, -static_cast<ptrdiff_t>(JSCellButterfly::offsetOfData()) + JSCell::structureIDOffset()), m_graph.registerStructure(vm().cellButterflyOnlyAtomStringsStructure.get()));
 
-            slowCase.append(branchTest64(Zero, Address(rightStringGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIsAtom())));
+            if (!searchIsKnownAtom)
+                slowCase.append(branchTest64(Zero, Address(rightStringGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIsAtom())));
 
             JumpList atomFound;
             Label atomLoop = label();
@@ -10123,7 +10157,9 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
         // match, so its characters are never read. The first string without that bit goes to the generic loop.
         Jump skipGenericFromAtomLoop;
         {
-            Jump searchIsNotAtom = branchTest64(Zero, Address(rightStringGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIsAtom()));
+            Jump searchIsNotAtom;
+            if (!searchIsKnownAtom)
+                searchIsNotAtom = branchTest64(Zero, Address(rightStringGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIsAtom()));
 
             Jump atomNotFound = branch32(Equal, indexGPR, lengthGPR);
             JumpList atomFound;
@@ -10144,10 +10180,15 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
             skipGenericFromAtomLoop = jump();
 
             notDefinitelyAtomString.link(this);
-            searchIsNotAtom.link(this);
+            if (!searchIsKnownAtom)
+                searchIsNotAtom.link(this);
         }
 
-        slowCase.append(branchTest64(Zero, Address(rightStringGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+        if (constantSearchAtom) {
+            if (!constantSearchAtom->is8Bit())
+                slowCase.append(jump());
+        } else
+            slowCase.append(branchTest64(Zero, Address(rightStringGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
 
         auto emitLoop = [&](auto emitCompare) {
 #if ENABLE(DFG_REGISTER_ALLOCATION_VALIDATION)
@@ -10176,17 +10217,24 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
             falseCase.append(branchIfNotString(leftStringGPR));
 
             loadPtr(Address(leftStringGPR, JSString::offsetOfValue()), leftCharGPR);
-            loadPtr(Address(searchElementGPR, JSString::offsetOfValue()), rightStringGPR);
+            if (!constantSearchAtom)
+                loadPtr(Address(searchElementGPR, JSString::offsetOfValue()), rightStringGPR);
 
             auto notRopeElement = branchIfNotRopeStringImpl(leftCharGPR);
             load32(Address(leftStringGPR, JSRopeString::offsetOfLength()), compareLengthGPR);
-            falseCase.append(branch32(NotEqual, Address(rightStringGPR, StringImpl::lengthMemoryOffset()), compareLengthGPR));
+            if (constantSearchAtom)
+                falseCase.append(branch32(NotEqual, compareLengthGPR, TrustedImm32(constantSearchAtom->length())));
+            else
+                falseCase.append(branch32(NotEqual, Address(rightStringGPR, StringImpl::lengthMemoryOffset()), compareLengthGPR));
             slowCase.append(jump());
             notRopeElement.link(this);
 
             move(leftCharGPR, leftStringGPR);
             load32(Address(leftStringGPR, StringImpl::lengthMemoryOffset()), compareLengthGPR);
-            falseCase.append(branch32(NotEqual, Address(rightStringGPR, StringImpl::lengthMemoryOffset()), compareLengthGPR));
+            if (constantSearchAtom)
+                falseCase.append(branch32(NotEqual, compareLengthGPR, TrustedImm32(constantSearchAtom->length())));
+            else
+                falseCase.append(branch32(NotEqual, Address(rightStringGPR, StringImpl::lengthMemoryOffset()), compareLengthGPR));
 
             trueCase.append(branchTest32(Zero, compareLengthGPR));
 
@@ -10197,7 +10245,10 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
             ));
 
             loadPtr(Address(leftStringGPR, StringImpl::dataOffset()), leftStringGPR);
-            loadPtr(Address(rightStringGPR, StringImpl::dataOffset()), rightStringGPR);
+            if (constantSearchAtom && constantSearchAtom->is8Bit())
+                move(TrustedImmPtr(constantSearchAtom->span8().data()), rightStringGPR);
+            else if (!constantSearchAtom)
+                loadPtr(Address(rightStringGPR, StringImpl::dataOffset()), rightStringGPR);
 
             constexpr unsigned pointerSize = sizeof(void*);
 
@@ -18533,12 +18584,13 @@ void SpeculativeJIT::compileStringStartsOrEndsWithConstant(Node* node, bool isSt
     load32(Address(implGPR, StringImpl::lengthMemoryOffset()), lengthGPR);
     falseCase.append(branch32(Below, lengthGPR, TrustedImm32(searchLength)));
 
+    static_assert(StringImpl::stateOffset() + sizeof(uint64_t) == StringImpl::dataOffset());
+    loadPair64(implGPR, TrustedImm32(StringImpl::stateOffset()), scratchGPR, implGPR);
     // 16-bit base strings (and any other rare width mismatch) fall to the runtime helper.
-    slowCase.append(branchTest64(Zero, Address(implGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+    slowCase.append(branchTest64(Zero, scratchGPR, TrustedImm32(StringImpl::flagIs8Bit())));
 
     // Anchor implGPR at the start of the matched window: data[0] for startsWith, or
     // data[length - searchLength] for endsWith.
-    loadPtr(Address(implGPR, StringImpl::dataOffset()), implGPR);
     Label haveCharacters = label();
     if (!isStartsWith) {
         addPtr(lengthGPR, implGPR);
@@ -18588,8 +18640,8 @@ void SpeculativeJIT::compileStringStartsOrEndsWithConstant(Node* node, bool isSt
     load64(Address(baseGPR, JSRopeString::offsetOfFiber1Lower()), implGPR);
     and64(TrustedImm64(JSRopeString::CompactFibers::addressMask), implGPR);
     loadPtr(Address(implGPR, JSString::offsetOfValue()), implGPR);
-    slowCase.append(branchTest64(Zero, Address(implGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
-    loadPtr(Address(implGPR, StringImpl::dataOffset()), implGPR);
+    loadPair64(implGPR, TrustedImm32(StringImpl::stateOffset()), scratchGPR, implGPR);
+    slowCase.append(branchTest64(Zero, scratchGPR, TrustedImm32(StringImpl::flagIs8Bit())));
     load32(Address(baseGPR, JSRopeString::offsetOfFiber2Lower()), scratchGPR);
     addPtr(scratchGPR, implGPR);
     jump().linkTo(haveCharacters, this);

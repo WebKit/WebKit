@@ -1279,7 +1279,7 @@ private:
     {
         if (auto* string = node->dynamicCastConstant<JSString*>()) {
             auto* impl = string->tryGetValueImpl();
-            if (impl && impl->isAtom() && impl == uid)
+            if (impl && !uid->isSymbol() && WTF::equal(impl, uid))
                 return;
         } else if (auto* symbol = node->dynamicCastConstant<Symbol*>()) {
             if (&symbol->uid() == uid)
@@ -9574,11 +9574,11 @@ void ByteCodeParser::parseBlock(unsigned limit)
 
             if (auto* string = property->dynamicCastConstant<JSString*>()) {
                 auto* impl = string->tryGetValueImpl();
-                if (impl && impl->isAtom() && !parseIndex(*const_cast<StringImpl*>(impl))) {
-                    auto* uid = static_cast<UniquedStringImpl*>(impl);
-                    identifierNumber = m_graph.identifiers().ensure(uid);
-                    m_graph.freezeStrong(string);
-                    getByStatus.filterById(uid);
+                if (impl && !parseIndex(*impl)) {
+                    if (RefPtr<AtomStringImpl> atom = AtomStringImpl::lookUp(const_cast<StringImpl*>(impl))) {
+                        m_graph.identifiers().ensure(atom.get());
+                        getByStatus.filterById(atom.get());
+                    }
                 }
             }
 
@@ -10276,7 +10276,7 @@ void ByteCodeParser::parseBlock(unsigned limit)
                     unsigned target = m_currentIndex.offset() + unlinkedTable.m_branchOffsets[i + 1];
                     if (target == data.fallThrough.bytecodeIndex())
                         continue;
-                    data.cases.append(SwitchCase::withBytecodeIndex(LazyJSValue::singleCharacterString(value), target));
+                    data.cases.append(SwitchCase::withBytecodeIndex(LazyJSValue::knownStringImpl(m_graph, static_cast<char16_t>(value)), target));
                 }
             } else {
                 for (unsigned i = 0; i < unlinkedTable.m_branchOffsets.size(); ++i) {
@@ -10285,7 +10285,7 @@ void ByteCodeParser::parseBlock(unsigned limit)
                     unsigned target = m_currentIndex.offset() + unlinkedTable.m_branchOffsets[i];
                     if (target == data.fallThrough.bytecodeIndex())
                         continue;
-                    data.cases.append(SwitchCase::withBytecodeIndex(LazyJSValue::singleCharacterString(unlinkedTable.m_min + i), target));
+                    data.cases.append(SwitchCase::withBytecodeIndex(LazyJSValue::knownStringImpl(m_graph, static_cast<char16_t>(unlinkedTable.m_min + i)), target));
                 }
             }
             addToGraph(Switch, OpInfo(&data), get(bytecode.m_scrutinee));
@@ -10317,10 +10317,6 @@ void ByteCodeParser::parseBlock(unsigned limit)
             if (foundCharCase) {
                 data.kind = SwitchChar;
                 data.clearSwitchTableIndex();
-                for (auto& myCase : data.cases) {
-                    StringImpl* string = myCase.value.stringImpl();
-                    myCase.value = LazyJSValue::singleCharacterString(string->at(0));
-                }
             }
             addToGraph(Switch, OpInfo(&data), get(bytecode.m_scrutinee));
             flushIfTerminal(data);
@@ -12037,24 +12033,29 @@ void ByteCodeParser::handlePutByVal(Bytecode bytecode, BytecodeIndex osrExitInde
 
         if (status.takesSlowPath()) {
             // Even though status is taking a slow path, it is possible that this node still has constant identifier and using PutById is always better in that case.
-            UniquedStringImpl* uid = nullptr;
-            JSCell* propertyCell = nullptr;
+            CacheableIdentifier identifier;
             if (auto* symbol = property->dynamicCastConstant<Symbol*>()) {
-                uid = &symbol->uid();
-                propertyCell = symbol;
-                property->constant()->strengthenTo(StrongValue);
+                if (!symbol->uid().isPrivate()) {
+                    property->constant()->strengthenTo(StrongValue);
+                    identifier = CacheableIdentifier::createFromCell(symbol);
+                }
             } else if (auto* string = property->dynamicCastConstant<JSString*>()) {
                 auto* impl = string->tryGetValueImpl();
-                if (impl && impl->isAtom() && !parseIndex(*const_cast<StringImpl*>(impl))) {
-                    uid = std::bit_cast<UniquedStringImpl*>(impl);
-                    propertyCell = string;
-                    property->constant()->strengthenTo(StrongValue);
+                if (impl && !parseIndex(*impl)) {
+                    if (impl->isAtom()) {
+                        property->constant()->strengthenTo(StrongValue);
+                        identifier = CacheableIdentifier::createFromCell(string);
+                    } else if (impl->length() <= Graph::maxFoldedIdentifierLength) {
+                        RefPtr<AtomStringImpl> atom = AtomStringImpl::add(const_cast<StringImpl*>(impl));
+                        m_graph.identifiers().ensure(atom.get());
+                        identifier = CacheableIdentifier::createFromIdentifierOwnedByCodeBlock(&m_graph.identifiers(), atom.get());
+                    }
                 }
             }
 
-            if (uid) {
-                unsigned identifierNumber = m_graph.identifiers().ensure(uid);
-                handlePutById(base, CacheableIdentifier::createFromCell(propertyCell), identifierNumber, value, status, isDirect, osrExitIndex, bytecode.m_ecmaMode);
+            if (identifier) {
+                unsigned identifierNumber = m_graph.identifiers().ensure(identifier.uid());
+                handlePutById(base, identifier, identifierNumber, value, status, isDirect, osrExitIndex, bytecode.m_ecmaMode);
                 return;
             }
         }

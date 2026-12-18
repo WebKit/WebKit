@@ -237,10 +237,22 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
         write(CatchLocals);
         return;
         
-    case LazyJSConstant:
-        // We should enable CSE of LazyJSConstant. It's a little annoying since LazyJSValue has
-        // more bits than we currently have in PureValue.
+    case LazyJSConstant: {
+        LazyJSValue value = node->lazyJSValue();
+        uintptr_t info = 0;
+        switch (value.kind()) {
+        case LazyJSValue::KnownValue:
+            info = std::bit_cast<uintptr_t>(value.value());
+            ASSERT(!(info & 1));
+            break;
+        case LazyJSValue::KnownStringImpl:
+            info = std::bit_cast<uintptr_t>(value.stringImpl()) | 1;
+            ASSERT(!(std::bit_cast<uintptr_t>(value.stringImpl()) & 1));
+            break;
+        }
+        def(PureValue(node, info));
         return;
+    }
 
     case CompareEqPtr:
         def(PureValue(node, node->cellOperand()->cell()));

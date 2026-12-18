@@ -422,6 +422,17 @@ bool AbstractInterpreter<AbstractStateType>::handleConstantDivOp(Node* node)
 }
 
 template<typename AbstractStateType>
+String AbstractInterpreter<AbstractStateType>::tryGetConstantString(Node* childNode, JSValue value)
+{
+    if (value) {
+        if (value.isString())
+            return String { asString(value)->tryGetValueImpl() };
+        return String();
+    }
+    return childNode->tryGetString(StringImpl::MaxLength);
+}
+
+template<typename AbstractStateType>
 bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimit, Node* node)
 {
     verifyEdges(node);
@@ -442,10 +453,8 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         case LazyJSValue::KnownValue:
             setConstant(node, value.value()->value());
             break;
-        case LazyJSValue::SingleCharacterString:
         case LazyJSValue::KnownStringImpl:
-        case LazyJSValue::NewStringImpl:
-            setTypeForNode(node, SpecStringResolved);
+            setTypeForNode(node, SpecStringIdent);
             break;
         }
         break;
@@ -1593,15 +1602,18 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
     }
 
     case MapHash: {
-        if (JSValue key = forNode(node->child1()).value()) {
-            if (std::optional<uint32_t> hash = concurrentJSMapHash(key)) {
-                // Although C++ code uses uint32_t for the hash, the closest type in DFG IR is Int32
-                // and that's what MapHash returns. So, we have to cast to int32_t to avoid large
-                // unsigned values becoming doubles. This casting between signed and unsigned
-                // happens in the assembly code we emit when we don't constant fold this node.
-                setConstant(node, jsNumber(static_cast<int32_t>(*hash)));
-                break;
-            }
+        std::optional<uint32_t> hash;
+        if (JSValue key = forNode(node->child1()).value())
+            hash = concurrentJSMapHash(key);
+        else if (String string = node->child1()->tryGetString(maxConcurrentJSMapHashStringLength); !string.isNull())
+            hash = string.impl()->hash();
+        if (hash) {
+            // Although C++ code uses uint32_t for the hash, the closest type in DFG IR is Int32
+            // and that's what MapHash returns. So, we have to cast to int32_t to avoid large
+            // unsigned values becoming doubles. This casting between signed and unsigned
+            // happens in the assembly code we emit when we don't constant fold this node.
+            setConstant(node, jsNumber(static_cast<int32_t>(*hash)));
+            break;
         }
         setNonCellTypeForNode(node, SpecInt32Only);
         break;
@@ -2295,32 +2307,34 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                 }
                 break;
             }
-            
-            if (leftConst.isString() && rightConst.isString()) {
-                const StringImpl* a = asString(leftConst)->tryGetValueImpl();
-                const StringImpl* b = asString(rightConst)->tryGetValueImpl();
-                if (a && b) {
+
+            if (node->op() == CompareEq && leftConst.isSymbol() && rightConst.isSymbol()) {
+                setConstant(node, jsBoolean(asSymbol(leftConst) == asSymbol(rightConst)));
+                break;
+            }
+        }
+
+        if ((leftConst && leftConst.isString()) || node->child1()->hasLazyJSValue()) {
+            if ((rightConst && rightConst.isString()) || node->child2()->hasLazyJSValue()) {
+                String a = tryGetConstantString(node->child1().node(), leftConst);
+                String b = tryGetConstantString(node->child2().node(), rightConst);
+                if (!a.isNull() && !b.isNull()) {
                     bool result;
                     if (node->op() == CompareEq)
-                        result = WTF::equal(a, b);
+                        result = WTF::equal(a.impl(), b.impl());
                     else if (node->op() == CompareLess)
-                        result = codePointCompare(a, b) < 0;
+                        result = codePointCompare(a.impl(), b.impl()) < 0;
                     else if (node->op() == CompareLessEq)
-                        result = codePointCompare(a, b) <= 0;
+                        result = codePointCompare(a.impl(), b.impl()) <= 0;
                     else if (node->op() == CompareGreater)
-                        result = codePointCompare(a, b) > 0;
+                        result = codePointCompare(a.impl(), b.impl()) > 0;
                     else if (node->op() == CompareGreaterEq)
-                        result = codePointCompare(a, b) >= 0;
+                        result = codePointCompare(a.impl(), b.impl()) >= 0;
                     else
                         RELEASE_ASSERT_NOT_REACHED();
                     setConstant(node, jsBoolean(result));
                     break;
                 }
-            }
-
-            if (node->op() == CompareEq && leftConst.isSymbol() && rightConst.isSymbol()) {
-                setConstant(node, jsBoolean(asSymbol(leftConst) == asSymbol(rightConst)));
-                break;
             }
         }
 
@@ -2506,6 +2520,13 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
                     setConstant(node, jsBoolean(JSValue::strictEqual(nullptr, left, right)));
                 else
                     setConstant(node, jsBoolean(sameValue(nullptr, left, right)));
+                break;
+            }
+        } else if (leftNode->hasLazyJSValue() || rightNode->hasLazyJSValue()) {
+            String a = tryGetConstantString(leftNode, left);
+            String b = tryGetConstantString(rightNode, right);
+            if (!a.isNull() && !b.isNull()) {
+                setConstant(node, jsBoolean(WTF::equal(a.impl(), b.impl())));
                 break;
             }
         }
@@ -2722,7 +2743,7 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
 
     case StringCharCodeAt:
     case StringCodePointAt: {
-        if (auto string = node->child1()->tryGetString(); !string.isNull()) {
+        if (auto string = node->child1()->tryGetString(StringImpl::MaxLength); !string.isNull()) {
             if (node->child2()->isInt32Constant()) {
                 int32_t index = node->child2()->asInt32();
                 if (index >= 0 && static_cast<unsigned>(index) < string.length()) {
@@ -3172,24 +3193,10 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         case Array::ForceExit:
             m_state.setIsValid(false);
             break;
-        case Array::Generic: {
-            if (node->op() == PutByVal || node->op() == PutByValMegamorphic) {
-                if (m_graph.child(node, 0).useKind() == CellUse && m_graph.child(node, 1).useKind() == StringUse) {
-                    AbstractValue& property = forNode(m_graph.child(node, 1));
-                    if (JSValue constant = property.value()) {
-                        if (constant.isString()) {
-                            JSString* string = asString(constant);
-                            if (CacheableIdentifier::isCacheableIdentifierCell(string) && !parseIndex(CacheableIdentifier::createFromCell(string).uid())) {
-                                clobberWorld(); // Regardless of folding (to PutById etc.), we still clobber world.
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
+        case Array::Generic:
+            // Regardless of folding (to PutById etc.), we still clobber world.
             clobberWorld();
             break;
-        }
         case Array::Int32:
             if (node->arrayMode().isOutOfBounds())
                 clobberWorld();

@@ -553,6 +553,7 @@ public:
     void convertToGetByIdMaybeMegamorphic(Graph&, CacheableIdentifier);
     NODELETE void convertToPutByIdMaybeMegamorphic(Graph&, CacheableIdentifier);
     NODELETE void convertToInByIdMaybeMegamorphic(Graph&, CacheableIdentifier);
+    NODELETE void convertToDeleteById(CacheableIdentifier);
 
     bool mustGenerate() const
     {
@@ -1099,7 +1100,7 @@ public:
         return *m_opInfo.as<LazyJSValue*>();
     }
 
-    String tryGetString();
+    String tryGetString(unsigned maxLength = LazyJSValue::ginormousStringLength);
 
     JSValue initializationValueForActivation() const
     {

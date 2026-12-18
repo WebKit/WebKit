@@ -150,7 +150,7 @@ void DesiredWatchpoints::addLazily(DesiredGlobalProperty&& property)
     m_globalProperties.addLazily(WTF::move(property));
 }
 
-void DesiredWatchpoints::countWatchpoints(CodeBlock* codeBlock, DesiredIdentifiers& identifiers, CommonData* commonData)
+void DesiredWatchpoints::countWatchpoints(CodeBlock* codeBlock, CommonData* commonData)
 {
     WatchpointCollector collector(*commonData);
 
@@ -160,7 +160,7 @@ void DesiredWatchpoints::countWatchpoints(CodeBlock* codeBlock, DesiredIdentifie
     m_functionExecutables.reallyAdd(codeBlock, collector);
     m_bufferViews.reallyAdd(codeBlock, collector);
     m_adaptiveStructureSets.reallyAdd(codeBlock, collector);
-    m_globalProperties.reallyAdd(codeBlock, identifiers, collector);
+    m_globalProperties.reallyAdd(codeBlock, collector);
 
     auto counts = collector.counts();
     commonData->m_watchpoints = FixedVector<CodeBlockJettisoningWatchpoint>(counts.m_watchpointCount);
@@ -168,7 +168,7 @@ void DesiredWatchpoints::countWatchpoints(CodeBlock* codeBlock, DesiredIdentifie
     commonData->m_adaptiveInferredPropertyValueWatchpoints = FixedVector<AdaptiveInferredPropertyValueWatchpoint>(counts.m_adaptiveInferredPropertyValueWatchpointCount);
 }
 
-bool DesiredWatchpoints::reallyAdd(CodeBlock* codeBlock, DesiredIdentifiers& identifiers, CommonData* commonData)
+bool DesiredWatchpoints::reallyAdd(CodeBlock* codeBlock, CommonData* commonData)
 {
     WatchpointCollector collector(*commonData);
     collector.materialize();
@@ -191,7 +191,7 @@ bool DesiredWatchpoints::reallyAdd(CodeBlock* codeBlock, DesiredIdentifiers& ide
     if (!m_adaptiveStructureSets.reallyAdd(codeBlock, collector))
         return false;
 
-    if (!m_globalProperties.reallyAdd(codeBlock, identifiers, collector))
+    if (!m_globalProperties.reallyAdd(codeBlock, collector))
         return false;
 
     collector.finalize(*commonData);
@@ -199,9 +199,9 @@ bool DesiredWatchpoints::reallyAdd(CodeBlock* codeBlock, DesiredIdentifiers& ide
     return true;
 }
 
-bool DesiredWatchpoints::areStillValidOnMainThread(VM& vm, DesiredIdentifiers& identifiers)
+bool DesiredWatchpoints::areStillValidOnMainThread(VM& vm, CodeBlock* codeBlock)
 {
-    return m_globalProperties.isStillValidOnMainThread(vm, identifiers);
+    return m_globalProperties.isStillValidOnMainThread(vm, codeBlock);
 }
 
 bool DesiredWatchpoints::hasInvalidatedSingleton() const

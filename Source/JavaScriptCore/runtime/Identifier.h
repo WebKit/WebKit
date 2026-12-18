@@ -124,6 +124,7 @@ public:
     static Identifier fromString(VM&, const AtomString&);
     static Identifier fromString(VM&, SymbolImpl*);
 
+    NODELETE static Identifier fromUid(UniquedStringImpl* uid);
     NODELETE static Identifier fromUid(VM&, UniquedStringImpl* uid);
     static Identifier fromUid(const PrivateName&);
     static Identifier fromUid(SymbolImpl&);
@@ -161,17 +162,13 @@ public:
 private:
     AtomString m_string;
 
-    inline Identifier(VM&, std::span<const Latin1Character>); // Defined in IdentifierInlines.h
-    inline Identifier(VM&, std::span<const char16_t>); // Defined in IdentifierInlines.h
-    ALWAYS_INLINE Identifier(VM&, ASCIILiteral); // Defined in IdentifierInlines.h
-    inline Identifier(VM&, AtomStringImpl*); // Defined in IdentifierInlines.h
-    inline Identifier(VM&, const AtomString&); // Defined in IdentifierInlines.h
-    inline Identifier(VM&, const String&);
-    inline Identifier(VM&, StringImpl*);
-
-    Identifier(VM&, Ref<AtomStringImpl>&& impl)
-        : m_string(WTF::move(impl))
-    { }
+    inline explicit Identifier(std::span<const Latin1Character>); // Defined in IdentifierInlines.h
+    inline explicit Identifier(std::span<const char16_t>); // Defined in IdentifierInlines.h
+    ALWAYS_INLINE explicit Identifier(ASCIILiteral); // Defined in IdentifierInlines.h
+    inline explicit Identifier(AtomStringImpl*); // Defined in IdentifierInlines.h
+    inline explicit Identifier(const AtomString&); // Defined in IdentifierInlines.h
+    inline explicit Identifier(const String&);
+    inline explicit Identifier(StringImpl*);
 
     explicit Identifier(Ref<AtomStringImpl>&& impl)
         : m_string(WTF::move(impl))
@@ -183,12 +180,12 @@ private:
 
     static bool equal(const Identifier& a, const Identifier& b) { return a.m_string.impl() == b.m_string.impl(); }
 
-    template <typename T> inline static Ref<AtomStringImpl> add(VM&, std::span<const T>); // Defined in IdentifierInlines.h
-    static Ref<AtomStringImpl> add8(VM&, std::span<const char16_t>);
+    template <typename T> inline static Ref<AtomStringImpl> add(std::span<const T>); // Defined in IdentifierInlines.h
+    static Ref<AtomStringImpl> add8(std::span<const char16_t>);
     template <typename T> ALWAYS_INLINE static constexpr bool canUseSingleCharacterString(T);
 
-    static Ref<AtomStringImpl> add(VM&, StringImpl*);
-    inline static Ref<AtomStringImpl> add(VM&, ASCIILiteral); // Defined in IdentifierInlines.h
+    static Ref<AtomStringImpl> add(StringImpl*);
+    inline static Ref<AtomStringImpl> add(ASCIILiteral); // Defined in IdentifierInlines.h
 };
 
 template <> ALWAYS_INLINE constexpr bool Identifier::canUseSingleCharacterString(Latin1Character)

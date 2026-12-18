@@ -27,13 +27,13 @@
 
 namespace JSC {
 
-Ref<AtomStringImpl> Identifier::add8(VM& vm, std::span<const char16_t> s)
+Ref<AtomStringImpl> Identifier::add8(std::span<const char16_t> s)
 {
     if (s.size() == 1) {
         char16_t c = s.front();
         ASSERT(isLatin1(c));
         if (canUseSingleCharacterString(c))
-            return vm.smallStrings.singleCharacterStringRep(c);
+            return *WTF::AtomStrings::singleCharacterAtom(static_cast<Latin1Character>(c)).impl();
     }
     if (s.empty())
         return *static_cast<AtomStringImpl*>(StringImpl::empty());
@@ -42,17 +42,17 @@ Ref<AtomStringImpl> Identifier::add8(VM& vm, std::span<const char16_t> s)
 
 Identifier Identifier::from(VM& vm, unsigned value)
 {
-    return Identifier(vm, vm.numericStrings.add(value));
+    return Identifier(vm.numericStrings.add(value));
 }
 
 Identifier Identifier::from(VM& vm, int value)
 {
-    return Identifier(vm, vm.numericStrings.add(value));
+    return Identifier(vm.numericStrings.add(value));
 }
 
 Identifier Identifier::from(VM& vm, double value)
 {
-    return Identifier(vm, vm.numericStrings.add(value));
+    return Identifier(vm.numericStrings.add(value));
 }
 
 void Identifier::dump(PrintStream& out) const

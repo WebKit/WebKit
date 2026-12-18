@@ -579,11 +579,12 @@ MacroAssemblerCodeRef<JITThunkPtrTag> stringGetByValGenerator(VM& vm)
     // Do an unsigned compare to simultaneously filter negative indices as well as indices that are too large
     failures.append(jit.branch32(JSInterfaceJIT::AboveOrEqual, indexGPR, scratchGPR));
 
+    // Load the string flags and data pointer
+    static_assert(StringImpl::stateOffset() + sizeof(uint64_t) == StringImpl::dataOffset());
+    jit.loadPair64(stringGPR, JSInterfaceJIT::TrustedImm32(StringImpl::stateOffset()), scratchGPR, stringGPR);
+
     // Load the character
     JSInterfaceJIT::JumpList cont8Bit;
-    // Load the string flags
-    jit.load64(JSInterfaceJIT::Address(stringGPR, StringImpl::stateOffset()), scratchGPR);
-    jit.loadPtr(JSInterfaceJIT::Address(stringGPR, StringImpl::dataOffset()), stringGPR);
     auto is16Bit = jit.branchTest32(JSInterfaceJIT::Zero, scratchGPR, JSInterfaceJIT::TrustedImm32(StringImpl::flagIs8Bit()));
     jit.load8(JSInterfaceJIT::BaseIndex(stringGPR, indexGPR, JSInterfaceJIT::TimesOne, 0), stringGPR);
     cont8Bit.append(jit.jump());
@@ -648,9 +649,9 @@ MacroAssemblerCodeRef<JITThunkPtrTag> stringEqualThunkGenerator(VM& vm)
 
         // Non-rope: dataGPR holds the StringImpl pointer.
         jit.load32(JIT::Address(dataGPR, StringImpl::lengthMemoryOffset()), lengthGPR);
-        jit.load64(JIT::Address(dataGPR, StringImpl::stateOffset()), flagsGPR);
+        static_assert(StringImpl::stateOffset() + sizeof(uint64_t) == StringImpl::dataOffset());
+        jit.loadPair64(dataGPR, JIT::TrustedImm32(StringImpl::stateOffset()), flagsGPR, dataGPR);
         jit.and32(JIT::TrustedImm32(StringImpl::flagIs8Bit()), flagsGPR);
-        jit.loadPtr(JIT::Address(dataGPR, StringImpl::dataOffset()), dataGPR);
         auto done = jit.jump();
 
         // Rope: must be substring rope (concat ropes go to slowCase).
@@ -666,9 +667,8 @@ MacroAssemblerCodeRef<JITThunkPtrTag> stringEqualThunkGenerator(VM& vm)
 
         // Substring base is non-rope by construction, so its m_value is the StringImpl pointer.
         jit.loadPtr(JIT::Address(dataGPR, JSString::offsetOfValue()), dataGPR);
-        jit.load64(JIT::Address(dataGPR, StringImpl::stateOffset()), flagsGPR);
+        jit.loadPair64(dataGPR, JIT::TrustedImm32(StringImpl::stateOffset()), flagsGPR, dataGPR);
         jit.and32(JIT::TrustedImm32(StringImpl::flagIs8Bit()), flagsGPR);
-        jit.loadPtr(JIT::Address(dataGPR, StringImpl::dataOffset()), dataGPR);
 
         jit.load32(JIT::Address(jsStringGPR, JSRopeString::offsetOfFiber2Lower()), lengthGPR);
         auto is8Bit = jit.branchTest32(JIT::NonZero, flagsGPR);
@@ -771,12 +771,13 @@ static void stringCharLoad(SpecializedThunkJIT& jit)
     // Do an unsigned compare to simultaneously filter negative indices as well as indices that are too large
     jit.appendFailure(jit.branch32(MacroAssembler::AboveOrEqual, SpecializedThunkJIT::regT1, SpecializedThunkJIT::regT2));
 
+    // Load the string flags and data pointer
+    static_assert(StringImpl::stateOffset() + sizeof(uint64_t) == StringImpl::dataOffset());
+    jit.loadPair64(SpecializedThunkJIT::regT0, MacroAssembler::TrustedImm32(StringImpl::stateOffset()), SpecializedThunkJIT::regT2, SpecializedThunkJIT::regT0);
+
     // Load the character
     SpecializedThunkJIT::JumpList is16Bit;
     SpecializedThunkJIT::JumpList cont8Bit;
-    // Load the string flags
-    jit.load64(MacroAssembler::Address(SpecializedThunkJIT::regT0, StringImpl::stateOffset()), SpecializedThunkJIT::regT2);
-    jit.loadPtr(MacroAssembler::Address(SpecializedThunkJIT::regT0, StringImpl::dataOffset()), SpecializedThunkJIT::regT0);
     is16Bit.append(jit.branchTest32(MacroAssembler::Zero, SpecializedThunkJIT::regT2, MacroAssembler::TrustedImm32(StringImpl::flagIs8Bit())));
     jit.load8(MacroAssembler::BaseIndex(SpecializedThunkJIT::regT0, SpecializedThunkJIT::regT1, MacroAssembler::TimesOne, 0), SpecializedThunkJIT::regT0);
     cont8Bit.append(jit.jump());

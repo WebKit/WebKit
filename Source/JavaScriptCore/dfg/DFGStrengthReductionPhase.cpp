@@ -593,13 +593,15 @@ private:
         // https://bugs.webkit.org/show_bug.cgi?id=155204
 
         case ValueAdd: {
-            if (m_node->child1()->isConstant()
-                && m_node->child2()->isConstant()
+            if ((m_node->child1()->isConstant() || m_node->child1()->hasLazyJSValue())
+                && (m_node->child2()->isConstant() || m_node->child2()->hasLazyJSValue())
                 && (!!m_node->child1()->tryGetString() || !!m_node->child2()->tryGetString())) {
                 auto tryGetConstantString = [&] (Node* node) -> String {
                     String string = node->tryGetString();
-                    if (!string.isEmpty())
+                    if (!string.isNull())
                         return string;
+                    if (!node->isConstant())
+                        return String();
                     JSValue value = node->constant()->value();
                     if (!value)
                         return String();
@@ -621,6 +623,8 @@ private:
                     break;
                 String rightString = tryGetConstantString(m_node->child2().node());
                 if (!rightString)
+                    break;
+                if (leftString.length() + rightString.length() > LazyJSValue::ginormousStringLength)
                     break;
 
                 StringBuilder builder;
@@ -650,13 +654,14 @@ private:
                     String string2 = m_node->child3()->tryGetString();
                     if (!string2)
                         break;
+                    if (string1.length() + string2.length() > LazyJSValue::ginormousStringLength)
+                        break;
 
                     StringBuilder builder(OverflowPolicy::RecordOverflow);
                     builder.append(string1);
                     builder.append(string2);
                     if (!builder.hasOverflowed()) [[likely]] {
-                        LazyJSValue value = LazyJSValue::newString(m_graph, builder.toString());
-                        auto* constant = m_insertionSet.insertNode(m_nodeIndex, SpecNone, LazyJSConstant, m_node->origin, OpInfo(m_graph.m_lazyJSValues.add(value)));
+                        auto* constant = insertLazyJSConstant(m_node->origin, LazyJSValue::newString(m_graph, builder.toString()));
                         m_node->child2().setNode(constant);
                         m_node->child3() = Edge();
                         m_changed = true;
@@ -667,13 +672,19 @@ private:
 
             if (!m_node->child2()) {
                 ASSERT(!m_node->child3());
-                convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, string0));
+                if (m_node->op() != MakeAtomString || string0.impl()->isAtom()) {
+                    m_insertionSet.insertCheck(m_graph, m_nodeIndex, m_node);
+                    m_node->convertToIdentityOn(m_node->child1().node());
+                } else
+                    convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, string0));
                 m_changed = true;
                 break;
             }
 
             String string1 = m_node->child2()->tryGetString();
             if (!string1)
+                break;
+            if (string0.length() + string1.length() > LazyJSValue::ginormousStringLength)
                 break;
 
             StringBuilder builder(OverflowPolicy::RecordOverflow);
@@ -688,10 +699,9 @@ private:
             }
 
             String string2 = m_node->child3()->tryGetString();
-            if (!string2) {
+            if (!string2 || builder.length() + string2.length() > LazyJSValue::ginormousStringLength) {
                 if (!builder.hasOverflowed()) [[likely]] {
-                    LazyJSValue value = LazyJSValue::newString(m_graph, builder.toString());
-                    auto* constant = m_insertionSet.insertNode(m_nodeIndex, SpecNone, LazyJSConstant, m_node->origin, OpInfo(m_graph.m_lazyJSValues.add(value)));
+                    auto* constant = insertLazyJSConstant(m_node->origin, LazyJSValue::newString(m_graph, builder.toString()));
                     m_node->child1().setNode(constant);
                     m_node->child2() = m_node->child3();
                     m_node->child3() = Edge();
@@ -746,6 +756,10 @@ private:
                             break;
                         }
                     }
+                } else if (child1->hasLazyJSValue()) {
+                    m_node->convertToIdentityOn(child1.node());
+                    m_changed = true;
+                    break;
                 }
                 break;
             }
@@ -783,7 +797,7 @@ private:
 
         case GetArrayLength: {
             if (m_node->arrayMode().type() == Array::Generic || m_node->arrayMode().type() == Array::String) {
-                String string = m_node->child1()->tryGetString();
+                String string = m_node->child1()->tryGetString(StringImpl::MaxLength);
                 if (!!string) {
                     m_graph.convertToConstant(m_node, jsNumber(string.length()));
                     m_changed = true;
@@ -1158,14 +1172,7 @@ private:
                                 return m_insertionSet.insertConstant(
                                     m_nodeIndex, origin, jsUndefined());
                             }
-                            if (string.isEmpty()) {
-                                return m_insertionSet.insertConstant(
-                                    m_nodeIndex, origin, vm().smallStrings.emptyString());
-                            }
-                            LazyJSValue value = LazyJSValue::newString(m_graph, string);
-                            return m_insertionSet.insertNode(
-                                m_nodeIndex, SpecNone, LazyJSConstant, origin,
-                                OpInfo(m_graph.m_lazyJSValues.add(value)));
+                            return insertLazyJSConstant(origin, LazyJSValue::newString(m_graph, string));
                         };
 
                         for (unsigned i = 0; i < resultArray.size(); ++i) {
@@ -1436,7 +1443,7 @@ private:
             bool isUnchanged = !lastIndex && builder.isEmpty();
             if (!isUnchanged) {
                 builder.appendSubstring(string, lastIndex);
-                if (builder.hasOverflowed()) [[unlikely]]
+                if (builder.hasOverflowed() || builder.length() > LazyJSValue::ginormousStringLength) [[unlikely]]
                     break;
             }
 
@@ -1493,7 +1500,7 @@ private:
             size_t searchStringLength = searchString.length();
             size_t matchEnd = matchStart + searchStringLength;
             String result = tryMakeReplacedString<StringReplaceSubstitutions::Yes>(string, replace, matchStart, matchEnd);
-            if (!result) [[unlikely]]
+            if (!result || result.length() > LazyJSValue::ginormousStringLength) [[unlikely]]
                 break;
 
             m_changed = true;
@@ -2227,6 +2234,15 @@ private:
     void convertToIdentityOverChild2()
     {
         convertToIdentityOverChild(1);
+    }
+
+    Node* insertLazyJSConstant(NodeOrigin origin, LazyJSValue value)
+    {
+        if (value.kind() == LazyJSValue::KnownValue)
+            return m_insertionSet.insertConstant(m_nodeIndex, origin, value.value());
+        return m_insertionSet.insertNode(
+            m_nodeIndex, value.speculatedType(), LazyJSConstant, origin,
+            OpInfo(m_graph.m_lazyJSValues.add(value)));
     }
 
     void convertToLazyJSValue(Node* node, LazyJSValue value)

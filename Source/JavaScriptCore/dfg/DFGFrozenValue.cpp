@@ -44,6 +44,11 @@ String FrozenValue::tryGetString()
     return LazyJSValue(this).tryGetString();
 }
 
+String FrozenValue::tryGetString(unsigned maxLength)
+{
+    return LazyJSValue(this).tryGetString(maxLength);
+}
+
 void FrozenValue::dumpInContext(PrintStream& out, DumpContext* context) const
 {
     if (!!m_value && m_value.isCell())

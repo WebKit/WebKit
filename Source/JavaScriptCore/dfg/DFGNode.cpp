@@ -248,10 +248,15 @@ void Node::convertToIdentityOn(Node* child)
 
 void Node::convertToLazyJSConstant(Graph& graph, LazyJSValue value)
 {
+    if (value.kind() == LazyJSValue::KnownValue) {
+        graph.convertToConstant(this, value.value());
+        return;
+    }
     m_op = LazyJSConstant;
     m_flags &= ~NodeMustGenerate;
     m_opInfo = graph.m_lazyJSValues.add(value);
     children.reset();
+    m_prediction = value.speculatedType();
 }
 
 void Node::convertToNewArrayBuffer(FrozenValue* immutableButterfly)
@@ -466,7 +471,7 @@ void Node::convertToObjectDefinePropertyFromFields(Graph& graph, Edge target, Ed
 
 void Node::convertToPutByIdDirect(Graph& graph, Edge base, Edge value, CacheableIdentifier identifier, ECMAMode ecmaMode)
 {
-    ASSERT(op() == DefineDataProperty);
+    ASSERT(op() == DefineDataProperty || op() == PutByValDirect);
     for (unsigned i = 0; i < numChildren(); ++i)
         graph.varArgChild(this, i) = Edge();
 
@@ -539,12 +544,24 @@ void Node::convertToInByIdMaybeMegamorphic(Graph& graph, CacheableIdentifier ide
     m_opInfo = identifier;
 }
 
-String Node::tryGetString()
+void Node::convertToDeleteById(CacheableIdentifier identifier)
+{
+    ASSERT(op() == DeleteByVal);
+    ECMAMode mode = ecmaMode();
+    Edge base = child1();
+    setOpAndDefaultFlags(DeleteById);
+    children.setChild1(base);
+    children.setChild2(Edge());
+    m_opInfo = identifier;
+    m_opInfo2 = mode.value();
+}
+
+String Node::tryGetString(unsigned maxLength)
 {
     if (hasConstant())
-        return constant()->tryGetString();
+        return constant()->tryGetString(maxLength);
     if (hasLazyJSValue())
-        return lazyJSValue().tryGetString();
+        return lazyJSValue().tryGetString(maxLength);
     return String();
 }
 

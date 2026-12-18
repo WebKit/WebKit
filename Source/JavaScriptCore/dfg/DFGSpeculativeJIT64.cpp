@@ -5885,20 +5885,47 @@ void SpeculativeJIT::compile(Node* node)
 
         speculateObject(node->child1());
 
+        UniquedStringImpl* constantUid = nullptr;
+        if (JSValue constantKey = m_state.forNode(node->child2()).value()) {
+            if (constantKey.isSymbol()) {
+                Symbol* symbol = asSymbol(constantKey);
+                constantUid = &symbol->uid();
+                m_graph.identifiers().ensure(constantUid);
+            } else if (constantKey.isString()) {
+                if (const StringImpl* impl = asString(constantKey)->tryGetValueImpl()) {
+                    if (impl->isAtom() || impl->length() <= Graph::maxFoldedIdentifierLength) {
+                        RefPtr<AtomStringImpl> atom = AtomStringImpl::add(const_cast<StringImpl*>(impl));
+                        constantUid = atom.get();
+                        m_graph.identifiers().ensure(constantUid);
+                    }
+                }
+            }
+        } else if (String constStr = node->child2()->tryGetString(Graph::maxFoldedIdentifierLength); !constStr.isNull()) {
+            RefPtr<AtomStringImpl> atom = AtomStringImpl::add(constStr.impl());
+            constantUid = atom.get();
+            m_graph.identifiers().ensure(constantUid);
+        }
+
         JumpList slowPath;
         switch (node->child2().useKind()) {
         case SymbolUse: {
             speculateSymbol(node->child2(), keyGPR);
-            loadPtr(Address(keyGPR, Symbol::offsetOfSymbolImpl()), implGPR);
+            if (!constantUid)
+                loadPtr(Address(keyGPR, Symbol::offsetOfSymbolImpl()), implGPR);
             break;
         }
         case StringUse: {
             speculateString(node->child2(), keyGPR);
-            loadPtr(Address(keyGPR, JSString::offsetOfValue()), implGPR);
-            slowPath.append(branchIfNotAtomStringImpl(keyGPR, implGPR, canBeRope(node->child2())));
+            if (!constantUid) {
+                loadPtr(Address(keyGPR, JSString::offsetOfValue()), implGPR);
+                if (needsTypeCheck(node->child2(), SpecStringIdent | ~SpecString))
+                    slowPath.append(branchIfNotAtomStringImpl(keyGPR, implGPR, canBeRope(node->child2())));
+            }
             break;
         }
         case UntypedUse: {
+            if (constantUid)
+                break;
             slowPath.append(branchIfNotCell(keyGPR));
             auto isNotString = branchIfNotString(keyGPR);
             loadPtr(Address(keyGPR, JSString::offsetOfValue()), implGPR);
@@ -5916,15 +5943,20 @@ void SpeculativeJIT::compile(Node* node)
             RELEASE_ASSERT_NOT_REACHED();
         }
 
-        // Note that we don't test if the hash is zero here. AtomStringImpl's can't have a zero
-        // hash, however, a SymbolImpl may. But, because this is a cache, we don't care. We only
-        // ever load the result from the cache if the cache entry matches what we are querying for.
-        // So we either get super lucky and use zero for the hash and somehow collide with the entity
-        // we're looking for, or we realize we're comparing against another entity, and go to the
-        // slow path anyways.
-        load64(Address(implGPR, UniquedStringImpl::stateOffset()), hashGPR);
         load32(Address(objectGPR, JSCell::structureIDOffset()), structureIDGPR);
-        addUnsignedRightShift32(structureIDGPR, hashGPR, TrustedImm32(StringImpl::s_flagCount), hashGPR);
+        if (constantUid) {
+            move(TrustedImmPtr(constantUid), implGPR);
+            add32(TrustedImm32(constantUid->hash()), structureIDGPR, hashGPR);
+        } else {
+            // Note that we don't test if the hash is zero here. AtomStringImpl's can't have a zero
+            // hash, however, a SymbolImpl may. But, because this is a cache, we don't care. We only
+            // ever load the result from the cache if the cache entry matches what we are querying for.
+            // So we either get super lucky and use zero for the hash and somehow collide with the entity
+            // we're looking for, or we realize we're comparing against another entity, and go to the
+            // slow path anyways.
+            load64(Address(implGPR, UniquedStringImpl::stateOffset()), hashGPR);
+            addUnsignedRightShift32(structureIDGPR, hashGPR, TrustedImm32(StringImpl::s_flagCount), hashGPR);
+        }
         and32(TrustedImm32(HasOwnPropertyCache::mask), hashGPR);
         if (hasOneBitSet(sizeof(HasOwnPropertyCache::Entry))) // is a power of 2
             lshift32(TrustedImm32(getLSBSet(sizeof(HasOwnPropertyCache::Entry))), hashGPR);

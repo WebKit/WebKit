@@ -2261,8 +2261,8 @@ static void emitIndexedStringAccess(CCallHelpers& jit, VM* vm, AccessCase::Acces
         jit.moveTrustedValue(jsBoolean(true), valueGPR);
     else {
         ASSERT(vm);
-        jit.load64(CCallHelpers::Address(scratch2GPR, StringImpl::stateOffset()), scratchGPR);
-        jit.loadPtr(CCallHelpers::Address(scratch2GPR, StringImpl::dataOffset()), scratch2GPR);
+        static_assert(StringImpl::stateOffset() + sizeof(uint64_t) == StringImpl::dataOffset());
+        jit.loadPair64(scratch2GPR, CCallHelpers::TrustedImm32(StringImpl::stateOffset()), scratchGPR, scratch2GPR);
         auto is16Bit = jit.branchTest32(CCallHelpers::Zero, scratchGPR, CCallHelpers::TrustedImm32(StringImpl::flagIs8Bit()));
         jit.zeroExtend32ToWord(propertyGPR, scratchGPR);
         jit.load8(CCallHelpers::BaseIndex(scratch2GPR, scratchGPR, CCallHelpers::TimesOne, 0), scratch2GPR);

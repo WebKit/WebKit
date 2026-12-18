@@ -543,7 +543,8 @@ Plan::CompilationPath Plan::compileInThreadImpl()
 
 void Plan::finalizeInThread(Ref<JSC::JITCode> jitCode)
 {
-    m_watchpoints.countWatchpoints(m_codeBlock, m_identifiers, jitCode->dfgCommon());
+    m_identifiers.finalize(jitCode->dfgCommon());
+    m_watchpoints.countWatchpoints(m_codeBlock, jitCode->dfgCommon());
     m_weakReferences.finalize();
     jitCode->shrinkToFit();
     if (m_recordedStatuses)
@@ -567,14 +568,13 @@ bool Plan::isStillValidCodeBlock()
 
 bool Plan::reallyAdd(CommonData* commonData)
 {
-    if (!m_watchpoints.areStillValidOnMainThread(*m_vm, m_identifiers))
+    if (!m_watchpoints.areStillValidOnMainThread(*m_vm, m_codeBlock))
         return false;
 
     ASSERT(m_vm->heap.isDeferred());
-    m_identifiers.reallyAdd(*m_vm, commonData);
     m_weakReferences.reallyAdd(*m_vm, commonData);
     m_transitions.reallyAdd(*m_vm, commonData);
-    if (!m_watchpoints.reallyAdd(m_codeBlock, m_identifiers, commonData))
+    if (!m_watchpoints.reallyAdd(m_codeBlock, commonData))
         return false;
 
     commonData->recordedStatuses = WTF::move(m_recordedStatuses);
