@@ -849,6 +849,184 @@ struct WKWebExtensionAPIRuntimeTests {
     }
 
     @Test
+    func getFrameIdForCrossSiteChildFromParent() async throws {
+        let mainFrameScript = """
+            const frame = await createCrossSiteFrame()
+
+            const elementFrameId = browser.runtime.getFrameId(frame)
+            browser.test.assertTrue(elementFrameId > 0, 'A cross-site child frame element should have a positive non-zero frameId')
+
+            const windowFrameId = browser.runtime.getFrameId(frame.contentWindow)
+            browser.test.assertTrue(windowFrameId > 0, 'A cross-site child window should have a positive non-zero frameId')
+
+            browser.test.assertEq(elementFrameId, windowFrameId, 'A cross-site child should have the same frameId from its window and element')
+            browser.test.notifyPass()
+            """
+
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: "")
+    }
+
+    @Test
+    func getFrameIdForCrossSiteChildMatchesGetAllFrames() async throws {
+        let mainFrameScript = """
+            const frame = await createCrossSiteFrame()
+            const { frames } = await queryBackground()
+
+            const elementFrameId = browser.runtime.getFrameId(frame)
+            const windowFrameId = browser.runtime.getFrameId(frame.contentWindow)
+
+            for (const frameId of [elementFrameId, windowFrameId]) {
+              const frameDetails = frames.find(details => details.frameId === frameId)
+              browser.test.assertTrue(!!frameDetails, `webNavigation.getAllFrames() should list frameId ${frameId}`)
+              browser.test.assertEq(frameDetails?.parentFrameId, 0, 'The cross-site child should be a child of the main frame')
+              browser.test.assertTrue(frameDetails?.url.startsWith('http://127.0.0.1:'), 'The listed frame should be the cross-site child')
+            }
+
+            browser.test.notifyPass()
+            """
+
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: "reportOwnFrameId()")
+    }
+
+    @Test
+    func getFrameIdForCrossSiteChildMatchesItsOwnFrameId() async throws {
+        let mainFrameScript = """
+            const frame = await createCrossSiteFrame()
+            const { childFrameId } = await queryBackground()
+
+            browser.test.assertTrue(childFrameId > 0, 'The cross-site child should report a positive non-zero frameId for itself')
+            browser.test.assertEq(browser.runtime.getFrameId(frame), childFrameId, 'The parent should get the same frameId for the child element as the child gets for its own window')
+            browser.test.assertEq(browser.runtime.getFrameId(frame.contentWindow), childFrameId, 'The parent should get the same frameId for the child window as the child gets for its own window')
+            browser.test.notifyPass()
+            """
+
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: "reportOwnFrameId()")
+    }
+
+    @Test
+    func getFrameIdForParentAndTopFromCrossSiteChild() async throws {
+        let childFrameScript = """
+            const ownFrameId = browser.runtime.getFrameId(window)
+            browser.test.assertTrue(ownFrameId > 0, 'A cross-site child should have a positive non-zero frameId')
+
+            browser.test.assertEq(browser.runtime.getFrameId(window.parent), 0, 'The parent window of a cross-site child should have frameId 0')
+            browser.test.assertEq(browser.runtime.getFrameId(window.top), 0, 'The top window of a cross-site child should have frameId 0')
+            browser.test.notifyPass()
+            """
+
+        try await runWithCrossSiteChildFrame(mainFrameScript: "await createCrossSiteFrame()", childFrameScript: childFrameScript)
+    }
+
+    // The main frame is on localhost and the child on 127.0.0.1, so with site isolation the child gets its own web content process.
+    private func runWithCrossSiteChildFrame(mainFrameScript: String, childFrameScript: String) async throws {
+        let previousShouldEnableSiteIsolation = TestWebExtensionManager.shouldEnableSiteIsolation
+        TestWebExtensionManager.shouldEnableSiteIsolation = true
+        defer { TestWebExtensionManager.shouldEnableSiteIsolation = previousShouldEnableSiteIsolation }
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Runtime Test",
+            "description": "Runtime Test",
+            "version": "1",
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+
+            "content_scripts": [
+                [
+                    "js": ["content.js"],
+                    "matches": ["*://localhost/*", "*://127.0.0.1/*"],
+                    "all_frames": true,
+                ]
+            ],
+
+            "permissions": ["webNavigation"],
+        ]
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<body>Main Frame</body>"
+            }
+            Route("/subframe", headerFields: ["Content-Type": "text/html"]) {
+                "<body>Subframe Content</body>"
+            }
+        }
+
+        let backgroundScript = """
+            let reportChildFrameId
+            const childFrameIdPromise = new Promise(resolve => reportChildFrameId = resolve)
+
+            browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+              if (message.kind === 'childFrameId') {
+                reportChildFrameId(message.frameId)
+                return
+              }
+
+              Promise.all([childFrameIdPromise, browser.webNavigation.getAllFrames({ tabId: sender.tab.id })])
+                .then(([childFrameId, frames]) => sendResponse({ childFrameId, frames }))
+
+              return true
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            async function createCrossSiteFrame() {
+              const frame = document.createElement('iframe')
+              frame.src = `http://127.0.0.1:${location.port}/subframe`
+              document.body.append(frame)
+
+              await new Promise(resolve => frame.addEventListener('load', resolve))
+
+              return frame
+            }
+
+            function queryBackground() {
+              return browser.runtime.sendMessage({ kind: 'query' })
+            }
+
+            function reportOwnFrameId() {
+              browser.runtime.sendMessage({ kind: 'childFrameId', frameId: browser.runtime.getFrameId(window) })
+            }
+
+            async function runMainFrame() {
+              \(mainFrameScript)
+            }
+
+            if (window.top === window) {
+              runMainFrame().catch(error => browser.test.notifyFail(`The main frame script threw: ${error}`))
+            } else {
+              \(childFrameScript)
+            }
+            """
+
+        try await server.run { configuration in
+            let url = configuration.localhostAddress
+            let crossSiteURL = configuration.address
+
+            let manager = try loadWebExtension(
+                manifest: manifest,
+                resources: ["background.js": backgroundScript, "content.js": contentScript]
+            )
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: url)
+            context.setPermissionStatus(.grantedExplicitly, for: crossSiteURL)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            try #require(manager.defaultTab?.webView).load(URLRequest(url: url))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
     func getDocumentId() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {
