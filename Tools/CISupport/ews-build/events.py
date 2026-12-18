@@ -801,6 +801,7 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
     COMMIT_CLASSES_URL = f'https://raw.githubusercontent.com/{PUBLIC_REPOS[0]}/main/metadata/commit_classes.json'
     DUPE_DETECTOR = {}
     SHA_RE = re.compile(r'^[0-9a-f]{40}$')
+    VALID_REFS_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._/-]*$')
     COMPARE_FILES_LIMIT = 300  # GitHub lists at most 300 files when comparing commits
     COMMENT_ONLY_FILES_LIMIT = 20
     MAX_BLOB_SIZE = 2 * 1024 * 1024
@@ -1110,6 +1111,12 @@ class GitHubEventHandlerNoEdits(GitHubEventHandler):
         if state not in self.OPEN_STATES:
             log.msg("PR #{} is '{}', which triggers nothing".format(pr_number, state))
             return defer.returnValue(([], 'git'))
+
+        for side in ('head', 'base'):
+            ref = payload.get('pull_request', {}).get(side, {}).get('ref')
+            if not isinstance(ref, str) or not self.VALID_REFS_RE.match(ref):
+                log.msg(f'PR #{pr_number} ({head_sha}) has a disallowed {side} ref name, ignoring it')
+                return defer.returnValue(([], 'git'))
 
         if sender in self.ACCOUNTS_TO_IGNORE:
             log.msg(f"PR #{pr_number} ({head_sha}) was updated by '{sender}', ignoring it")

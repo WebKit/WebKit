@@ -339,6 +339,36 @@ class TestMergeQueueLabels(unittest.TestCase):
         self.assertEqual(self.labeled('unsafe-merge-queue', 'swift-adoption-experiments', 1280), 'unsafe_merge_queue')
 
 
+class TestRefNameValidation(unittest.TestCase):
+    def handle(self, head_ref='eng/fix-bug', base_ref='main', action='opened', label=None):
+        payload = TestRedactChange.payload(self, 'WebKit/WebKit', number=1290)
+        payload['action'] = action
+        payload['pull_request']['head']['ref'] = head_ref
+        payload['pull_request']['base']['ref'] = base_ref
+        if label:
+            payload['pull_request']['labels'] = [dict(name=label)]
+        handler = GitHubEventHandlerNoEdits(None, False)
+        results = []
+        with patch('buildbot.www.hooks.github.GitHubEventHandler.handle_pull_request') as parent:
+            handler.handle_pull_request(payload, 'pull_request').addBoth(results.append)
+        self.assertEqual(results, [([], 'git')])
+        return parent
+
+    def test_disallowed_head_refs(self):
+        for ref in ('a$(id)b', 'a;id', 'x`id`', 'a|sh', 'a&&id', 'a${IFS}b', "a'b", 'a"b', 'a>out', '-a', '.a', '', None):
+            self.assertFalse(self.handle(head_ref=ref).called, ref)
+
+    def test_disallowed_base_ref(self):
+        self.assertFalse(self.handle(base_ref='main;id').called)
+
+    def test_disallowed_ref_on_merge_queue(self):
+        self.assertFalse(self.handle(head_ref='a$(id)b', action='labeled', label='merge-queue').called)
+
+    def test_allowed_refs(self):
+        for ref in ('eng/fix-bug', 'eng/336287-keyboard-lock-mode-never-cleared', 'safari-7622.1.2-branch', 'feature/Example_1.2'):
+            self.assertTrue(GitHubEventHandlerNoEdits.VALID_REFS_RE.match(ref), ref)
+
+
 def hunk(*lines, start=10):
     return '\n'.join([f'@@ -{start},6 +{start},6 @@ void function()'] + list(lines))
 
