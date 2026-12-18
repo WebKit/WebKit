@@ -76,7 +76,10 @@
 #include <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
-#include <WebKitAdditions/RenderViewAdditions.cpp>
+#include "Document.h"
+#include "RenderObjectInlines.h"
+#include <WebKitAdditions/AXCustomColorModeController.h>
+#include <WebKitAdditions/PredominantPageAppearance.h>
 #endif
 
 namespace WebCore {
@@ -1091,5 +1094,64 @@ RenderBox* RenderView::viewTransitionGroupForName(const AtomString& name)
 {
     return m_viewTransitionGroups.get(name);
 }
+
+#if ENABLE(ADAPTIVE_DARK_MODE)
+// The controller is created lazily, so a document that never turns automatic dark mode on never
+// allocates one. Once it exists it keeps being driven even after the mode is switched off, so that it
+// gets the chance to clear its side tables and invalidate the styles that depended on them.
+static CheckedPtr<AXCustomColorModeController> axCustomColorModeControllerForUpdate(Document& document)
+{
+    if (CheckedPtr controller = document.axCustomColorModeControllerIfExists())
+        return controller;
+
+    if (!document.settings().axCustomColorModeEnabled())
+        return nullptr;
+
+    return &document.axCustomColorModeController();
+}
+
+void RenderView::adjustAXCustomColorModeAfterLayout()
+{
+    page().updatePredominantPageAppearanceIfNeeded(PredominantPageAppearanceStage::AfterFirstLayout);
+
+    if (CheckedPtr controller = axCustomColorModeControllerForUpdate(document()))
+        controller->adjustAfterLayout(*this);
+}
+
+DidInvalidateStyle RenderView::updateForSmartImageResizer()
+{
+    if (CheckedPtr controller = axCustomColorModeControllerForUpdate(document()))
+        return controller->updateImageGrids(*this);
+
+    return DidInvalidateStyle::No;
+}
+
+void RenderView::registerImageForSmartImageResizer(RenderImage& image)
+{
+    // Only ever reached with the feature enabled (see RenderImage::insertedIntoTree).
+    document().axCustomColorModeController().registerImage(image);
+}
+
+void RenderView::unregisterImageForSmartImageResizer(RenderImage& image)
+{
+    // Called from RenderImage::willBeDestroyed unconditionally, so it must not create a controller.
+    if (CheckedPtr controller = document().axCustomColorModeControllerIfExists())
+        controller->unregisterImage(image);
+}
+
+void RenderView::rebuildImagesForSmartImageResizer()
+{
+    if (CheckedPtr controller = axCustomColorModeControllerForUpdate(document()))
+        controller->rebuildImages(*this);
+}
+
+void RenderView::setSmartImageResizerNeedsUpdate()
+{
+    // No controller means nothing is registered, so there are no grids to recompute. Callers do not have
+    // to check first: an image-grid pass with nothing registered clears the tables and returns.
+    if (CheckedPtr controller = document().axCustomColorModeControllerIfExists())
+        controller->setImageGridsNeedUpdate();
+}
+#endif
 
 } // namespace WebCore

@@ -109,10 +109,6 @@
 #include "TypedElementDescendantIteratorInlines.h"
 #endif
 
-#if ENABLE(ADAPTIVE_DARK_MODE)
-#include <WebKitAdditions/RenderBoxAdditions.cpp>
-#endif
-
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderBox);
@@ -269,6 +265,27 @@ void RenderBox::invalidateAncestorBackgroundObscurationStatus()
 }
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
+static bool imageResizerNeedsUpdateDueToStyleChange(const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle)
+{
+    if (!oldStyle)
+        return false;
+
+    // Tiles can't get a forced background color over a layer with a negative z-index unless nothing in
+    // that layer paints, so also watch the z-index sign, visibility and opacity.
+    auto hasNegativeZIndex = [](const Style::ComputedStyle& style) {
+        auto zIndex = style.usedZIndex().tryValue();
+        return zIndex && zIndex->value < 0;
+    };
+    auto isHiddenOrTransparent = [](const Style::ComputedStyle& style) {
+        return style.isForceHidden() || style.visibility() != Visibility::Visible || style.opacity().isTransparent();
+    };
+
+    return oldStyle->backgroundColor() != newStyle.backgroundColor()
+        || oldStyle->usedZIndex().isAuto() != newStyle.usedZIndex().isAuto()
+        || hasNegativeZIndex(*oldStyle) != hasNegativeZIndex(newStyle)
+        || isHiddenOrTransparent(*oldStyle) != isHiddenOrTransparent(newStyle);
+}
+
 bool RenderBox::imageResizerNeedsUpdateAfterStyleChange(const Style::ComputedStyle* oldStyle) const
 {
     CheckedRef newStyle = style();
