@@ -52,9 +52,6 @@ $(JAVASCRIPTCORE_PRIVATE_HEADERS_DIR)/xxd.pl
 $(PROJECT_DIR)/DerivedSources.make
 $(PROJECT_DIR)/GPUProcess/GPUConnectionToWebProcess.messages.in
 $(PROJECT_DIR)/GPUProcess/GPUProcess.messages.in
-$(PROJECT_DIR)/GPUProcess/GPUProcessCreationParameters.serialization.in
-$(PROJECT_DIR)/GPUProcess/GPUProcessPreferences.serialization.in
-$(PROJECT_DIR)/GPUProcess/GPUProcessSessionParameters.serialization.in
 $(PROJECT_DIR)/GPUProcess/RemoteSharedResourceCache.messages.in
 $(PROJECT_DIR)/GPUProcess/ShapeDetection/RemoteBarcodeDetector.messages.in
 $(PROJECT_DIR)/GPUProcess/ShapeDetection/RemoteFaceDetector.messages.in
@@ -97,7 +94,6 @@ $(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemoteXRProjectionLayer.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemoteXRSubImage.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemoteXRView.messages.in
 $(PROJECT_DIR)/GPUProcess/mac/com.apple.WebKit.GPUProcess.sb.in
-$(PROJECT_DIR)/GPUProcess/media/AudioTrackPrivateRemoteConfiguration.serialization.in
 $(PROJECT_DIR)/GPUProcess/media/InitializationSegmentInfo.serialization.in
 $(PROJECT_DIR)/GPUProcess/media/MediaDescriptionInfo.serialization.in
 $(PROJECT_DIR)/GPUProcess/media/RemoteAudioDestinationManager.messages.in
@@ -116,15 +112,11 @@ $(PROJECT_DIR)/GPUProcess/media/RemoteLegacyCDMSessionProxy.messages.in
 $(PROJECT_DIR)/GPUProcess/media/RemoteMediaEngineConfigurationFactoryProxy.messages.in
 $(PROJECT_DIR)/GPUProcess/media/RemoteMediaPlayerManagerProxy.messages.in
 $(PROJECT_DIR)/GPUProcess/media/RemoteMediaPlayerProxy.messages.in
-$(PROJECT_DIR)/GPUProcess/media/RemoteMediaPlayerProxyConfiguration.serialization.in
 $(PROJECT_DIR)/GPUProcess/media/RemoteMediaResourceLoader.messages.in
 $(PROJECT_DIR)/GPUProcess/media/RemoteRemoteCommandListenerProxy.messages.in
 $(PROJECT_DIR)/GPUProcess/media/RemoteTextTrackProxy.messages.in
 $(PROJECT_DIR)/GPUProcess/media/RemoteVideoFrameObjectHeap.messages.in
 $(PROJECT_DIR)/GPUProcess/media/RemoteVideoTrackProxy.messages.in
-$(PROJECT_DIR)/GPUProcess/media/TextTrackPrivateRemoteConfiguration.serialization.in
-$(PROJECT_DIR)/GPUProcess/media/TrackPrivateRemoteConfiguration.serialization.in
-$(PROJECT_DIR)/GPUProcess/media/VideoTrackPrivateRemoteConfiguration.serialization.in
 $(PROJECT_DIR)/GPUProcess/media/ios/RemoteMediaSessionHelperProxy.messages.in
 $(PROJECT_DIR)/GPUProcess/webrtc/LibWebRTCCodecsProxy.messages.in
 $(PROJECT_DIR)/GPUProcess/webrtc/RemoteAudioMediaStreamTrackRenderer.messages.in
@@ -248,6 +240,7 @@ $(PROJECT_DIR)/Shared/AppPrivacyReportTestingData.serialization.in
 $(PROJECT_DIR)/Shared/ApplePay/ApplePayPaymentSetupFeatures.serialization.in
 $(PROJECT_DIR)/Shared/ApplePay/PaymentSetupConfiguration.serialization.in
 $(PROJECT_DIR)/Shared/ApplePay/WebPaymentCoordinatorProxy.messages.in
+$(PROJECT_DIR)/Shared/AudioTrackPrivateRemoteConfiguration.serialization.in
 $(PROJECT_DIR)/Shared/Authentication/AuthenticationChallengeDisposition.serialization.in
 $(PROJECT_DIR)/Shared/Automation/BidiScriptResultOwnership.serialization.in
 $(PROJECT_DIR)/Shared/AuxiliaryProcess.messages.in
@@ -354,7 +347,10 @@ $(PROJECT_DIR)/Shared/FrameTreeNodeData.serialization.in
 $(PROJECT_DIR)/Shared/FullScreenMediaDetails.serialization.in
 $(PROJECT_DIR)/Shared/GPUProcessConnectionInfo.serialization.in
 $(PROJECT_DIR)/Shared/GPUProcessConnectionParameters.serialization.in
+$(PROJECT_DIR)/Shared/GPUProcessCreationParameters.serialization.in
 $(PROJECT_DIR)/Shared/GPUProcessMediaCodecCapabilities.serialization.in
+$(PROJECT_DIR)/Shared/GPUProcessPreferences.serialization.in
+$(PROJECT_DIR)/Shared/GPUProcessSessionParameters.serialization.in
 $(PROJECT_DIR)/Shared/Gamepad/GamepadData.serialization.in
 $(PROJECT_DIR)/Shared/GoToBackForwardItemParameters.serialization.in
 $(PROJECT_DIR)/Shared/HTTPSUpgrade/HTTPSUpgradeList.txt
@@ -408,6 +404,7 @@ $(PROJECT_DIR)/Shared/RemoteLayerTree/RemoteLayerTree.serialization.in
 $(PROJECT_DIR)/Shared/RemoteLayerTree/RemoteScrollingCoordinatorTransaction.serialization.in
 $(PROJECT_DIR)/Shared/RemoteLayerTree/RemoteScrollingUIState.serialization.in
 $(PROJECT_DIR)/Shared/RemoteMediaPlayerConfiguration.serialization.in
+$(PROJECT_DIR)/Shared/RemoteMediaPlayerProxyConfiguration.serialization.in
 $(PROJECT_DIR)/Shared/RemoteMediaPlayerState.serialization.in
 $(PROJECT_DIR)/Shared/RemoteVideoFrameProxyProperties.serialization.in
 $(PROJECT_DIR)/Shared/RemoteWebTouchEvent.serialization.in
@@ -434,12 +431,15 @@ $(PROJECT_DIR)/Shared/TextIndicatorStyle.serialization.in
 $(PROJECT_DIR)/Shared/TextManipulationParameters.serialization.in
 $(PROJECT_DIR)/Shared/TextRecognitionResult.serialization.in
 $(PROJECT_DIR)/Shared/TextRecognitionUpdateResult.serialization.in
+$(PROJECT_DIR)/Shared/TextTrackPrivateRemoteConfiguration.serialization.in
+$(PROJECT_DIR)/Shared/TrackPrivateRemoteConfiguration.serialization.in
 $(PROJECT_DIR)/Shared/URLSchemeTaskParameters.serialization.in
 $(PROJECT_DIR)/Shared/UndoOrRedo.serialization.in
 $(PROJECT_DIR)/Shared/UpdateInfo.serialization.in
 $(PROJECT_DIR)/Shared/UserContentControllerParameters.serialization.in
 $(PROJECT_DIR)/Shared/UserData.serialization.in
 $(PROJECT_DIR)/Shared/UserInterfaceIdiom.serialization.in
+$(PROJECT_DIR)/Shared/VideoTrackPrivateRemoteConfiguration.serialization.in
 $(PROJECT_DIR)/Shared/ViewWindowCoordinates.serialization.in
 $(PROJECT_DIR)/Shared/VisibleContentRectUpdateInfo.serialization.in
 $(PROJECT_DIR)/Shared/VolumetricSceneContentContext.serialization.in

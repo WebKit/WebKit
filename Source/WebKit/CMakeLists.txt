@@ -451,17 +451,8 @@ set(WebKit_MESSAGES_IN_FILES
 )
 
 set(WebKit_SERIALIZATION_IN_FILES
-    GPUProcess/GPUProcessCreationParameters.serialization.in
-    GPUProcess/GPUProcessPreferences.serialization.in
-    GPUProcess/GPUProcessSessionParameters.serialization.in
-
-    GPUProcess/media/AudioTrackPrivateRemoteConfiguration.serialization.in
     GPUProcess/media/InitializationSegmentInfo.serialization.in
     GPUProcess/media/MediaDescriptionInfo.serialization.in
-    GPUProcess/media/RemoteMediaPlayerProxyConfiguration.serialization.in
-    GPUProcess/media/TextTrackPrivateRemoteConfiguration.serialization.in
-    GPUProcess/media/TrackPrivateRemoteConfiguration.serialization.in
-    GPUProcess/media/VideoTrackPrivateRemoteConfiguration.serialization.in
 
     ModelProcess/ModelProcessCreationParameters.serialization.in
 
@@ -492,6 +483,7 @@ set(WebKit_SERIALIZATION_IN_FILES
     Platform/IPC/TransferString.serialization.in
 
     Shared/AccessibilityPreferences.serialization.in
+    Shared/AudioTrackPrivateRemoteConfiguration.serialization.in
     Shared/AuxiliaryProcessCreationParameters.serialization.in
     Shared/BackgroundFetchChange.serialization.in
     Shared/BackgroundFetchState.serialization.in
@@ -517,7 +509,10 @@ set(WebKit_SERIALIZATION_IN_FILES
     Shared/FullScreenMediaDetails.serialization.in
     Shared/GPUProcessConnectionInfo.serialization.in
     Shared/GPUProcessConnectionParameters.serialization.in
+    Shared/GPUProcessCreationParameters.serialization.in
     Shared/GPUProcessMediaCodecCapabilities.serialization.in
+    Shared/GPUProcessPreferences.serialization.in
+    Shared/GPUProcessSessionParameters.serialization.in
     Shared/GoToBackForwardItemParameters.serialization.in
     Shared/IPCTester.serialization.in
     Shared/ImageOptions.serialization.in
@@ -556,6 +551,7 @@ set(WebKit_SERIALIZATION_IN_FILES
     Shared/RemoteCDMConfiguration.serialization.in
     Shared/RemoteCDMInstanceConfiguration.serialization.in
     Shared/RemoteMediaPlayerConfiguration.serialization.in
+    Shared/RemoteMediaPlayerProxyConfiguration.serialization.in
     Shared/RemoteMediaPlayerState.serialization.in
     Shared/RemoteVideoFrameProxyProperties.serialization.in
     Shared/RemoteWebTouchEvent.serialization.in
@@ -578,11 +574,14 @@ set(WebKit_SERIALIZATION_IN_FILES
     Shared/TextManipulationParameters.serialization.in
     Shared/TextRecognitionResult.serialization.in
     Shared/TextRecognitionUpdateResult.serialization.in
+    Shared/TextTrackPrivateRemoteConfiguration.serialization.in
+    Shared/TrackPrivateRemoteConfiguration.serialization.in
     Shared/URLSchemeTaskParameters.serialization.in
     Shared/UndoOrRedo.serialization.in
     Shared/UpdateInfo.serialization.in
     Shared/UserContentControllerParameters.serialization.in
     Shared/UserData.serialization.in
+    Shared/VideoTrackPrivateRemoteConfiguration.serialization.in
     Shared/VisibleContentRectUpdateInfo.serialization.in
     Shared/VolumetricSceneContentContext.serialization.in
     Shared/WTFArgumentCoders.serialization.in

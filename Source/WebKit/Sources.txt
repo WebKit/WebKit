@@ -23,7 +23,6 @@
 
 GPUProcess/GPUProcess.cpp @cost:7
 GPUProcess/GPUConnectionToWebProcess.cpp @cost:8
-GPUProcess/GPUProcessPreferences.cpp
 GPUProcess/RemoteSharedResourceCache.cpp
 GPUProcess/ShapeDetection/RemoteBarcodeDetector.cpp
 GPUProcess/ShapeDetection/RemoteFaceDetector.cpp
@@ -567,6 +566,7 @@ UIProcess/Launcher/ProcessLauncher.cpp @no-unify-when(bundle<=8)
 
 UIProcess/Network/NetworkProcessProxy.cpp @cost:7
 
+UIProcess/GPU/GPUProcessPreferences.cpp
 UIProcess/GPU/GPUProcessProxy.cpp @cost:4
 
 UIProcess/Model/ModelProcessProxy.cpp

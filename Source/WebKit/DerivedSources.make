@@ -671,16 +671,8 @@ $(SECURITY_FLAGS_PATTERNS) : $(WTF_BUILD_SCRIPTS_DIR)/GenerateSecurityFlags.rb $
 	$(RUBY) $< $(addprefix --template , $(SECURITY_FLAGS_TEMPLATES)) $(SECURITY_FLAGS)
 
 SERIALIZATION_DESCRIPTION_FILES = \
-	GPUProcess/GPUProcessCreationParameters.serialization.in \
-	GPUProcess/GPUProcessPreferences.serialization.in \
-	GPUProcess/GPUProcessSessionParameters.serialization.in \
-	GPUProcess/media/AudioTrackPrivateRemoteConfiguration.serialization.in \
 	GPUProcess/media/InitializationSegmentInfo.serialization.in \
 	GPUProcess/media/MediaDescriptionInfo.serialization.in \
-	GPUProcess/media/RemoteMediaPlayerProxyConfiguration.serialization.in \
-	GPUProcess/media/TextTrackPrivateRemoteConfiguration.serialization.in \
-	GPUProcess/media/TrackPrivateRemoteConfiguration.serialization.in \
-	GPUProcess/media/VideoTrackPrivateRemoteConfiguration.serialization.in \
 	ModelProcess/ModelProcessCreationParameters.serialization.in \
 	NetworkProcess/NetworkActivityTracker.serialization.in \
 	NetworkProcess/NetworkProcessCreationParameters.serialization.in \
@@ -725,6 +717,7 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Shared/AdditionalFonts.serialization.in \
 	Shared/AlternativeTextClient.serialization.in \
 	Shared/AppPrivacyReportTestingData.serialization.in \
+	Shared/AudioTrackPrivateRemoteConfiguration.serialization.in \
 	Shared/Authentication/AuthenticationChallengeDisposition.serialization.in \
 	Shared/BackgroundFetchChange.serialization.in \
 	Shared/BackgroundFetchState.serialization.in \
@@ -825,7 +818,10 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Shared/Gamepad/GamepadData.serialization.in \
 	Shared/GPUProcessConnectionInfo.serialization.in \
 	Shared/GPUProcessConnectionParameters.serialization.in \
+	Shared/GPUProcessCreationParameters.serialization.in \
 	Shared/GPUProcessMediaCodecCapabilities.serialization.in \
+	Shared/GPUProcessPreferences.serialization.in \
+	Shared/GPUProcessSessionParameters.serialization.in \
 	Shared/GoToBackForwardItemParameters.serialization.in \
 	Shared/ImageOptions.serialization.in \
 	Shared/ImmersiveElementDetails.serialization.in \
@@ -870,6 +866,7 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Shared/RemoteCDMConfiguration.serialization.in \
 	Shared/RemoteCDMInstanceConfiguration.serialization.in \
 	Shared/RemoteMediaPlayerConfiguration.serialization.in \
+	Shared/RemoteMediaPlayerProxyConfiguration.serialization.in \
 	Shared/RemoteMediaPlayerState.serialization.in \
 	Shared/RemoteVideoFrameProxyProperties.serialization.in \
 	Shared/RemoteWebTouchEvent.serialization.in \
@@ -893,11 +890,14 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Shared/TextManipulationParameters.serialization.in \
 	Shared/TextRecognitionResult.serialization.in \
 	Shared/TextRecognitionUpdateResult.serialization.in \
+	Shared/TextTrackPrivateRemoteConfiguration.serialization.in \
+	Shared/TrackPrivateRemoteConfiguration.serialization.in \
 	Shared/URLSchemeTaskParameters.serialization.in \
 	Shared/UndoOrRedo.serialization.in \
 	Shared/UserContentControllerParameters.serialization.in \
 	Shared/UserData.serialization.in \
 	Shared/UserInterfaceIdiom.serialization.in \
+	Shared/VideoTrackPrivateRemoteConfiguration.serialization.in \
 	Shared/WebCompiledContentRuleListData.serialization.in \
 	Shared/ViewWindowCoordinates.serialization.in \
 	Shared/VisibleContentRectUpdateInfo.serialization.in \
