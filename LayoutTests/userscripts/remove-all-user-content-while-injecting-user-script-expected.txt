@@ -1,0 +1,5 @@
+CONSOLE MESSAGE: user script 1 injected
+CONSOLE MESSAGE: user script 2 injected
+PASS if no crash.
+
+
