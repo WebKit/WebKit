@@ -1,0 +1,4 @@
+portal-stage is supported: false
+portal-stage computed style is exposed: false
+portal-stage survives in cssText: false
+portal-stage survives in the style rule: false

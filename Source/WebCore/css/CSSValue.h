@@ -127,6 +127,7 @@ public:
     bool isPaintImageValue() const { return m_classType == ClassType::PaintImage; }
 #if ENABLE(SPATIAL_PORTAL)
     bool isPinnedAnchorNameValue() const { return m_classType == ClassType::PinnedAnchorName; }
+    bool isPortalStageValue() const { return m_classType == ClassType::PortalStage; }
 #endif
     bool isPair() const { return m_classType == ClassType::ValuePair; }
     bool isParamValue() const { return m_classType == ClassType::Param; }
@@ -264,6 +265,7 @@ protected:
         ShorthandSubstitution,
 #if ENABLE(SPATIAL_PORTAL)
         PinnedAnchorName,
+        PortalStage,
 #endif
         Position,
         PositionX,

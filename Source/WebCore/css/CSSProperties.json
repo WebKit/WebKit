@@ -10424,6 +10424,34 @@
             },
             "status": "in development"
         },
+        "portal-stage": {
+            "animation-type": "by computed value",
+            "initial": "auto",
+            "values": [
+                "auto"
+            ],
+            "codegen-properties": {
+                "comment": "The containing volume of a spatial portal's back spatial context: how far it reaches from the stage origin toward each side.",
+                "enable-if": "ENABLE_SPATIAL_PORTAL",
+                "settings-flag": "spatialPortalEnabled",
+                "computed": {
+                    "value": {
+                        "path": ["m_nonInheritedData", "rareData"],
+                        "kind": "reference",
+                        "type": "Style::PortalStage"
+                    }
+                },
+                "parser": {
+                    "function": "consumePortalStage",
+                    "grammar-unused": "[ auto | <length> ]{1,4} [ / [ auto | <length> ]{1,2} ]?",
+                    "grammar-unused-reason": "Needs support for slash-separated groups with repeated values."
+                }
+            },
+            "specification": {
+                "url": "https://drafts.csswg.org/css-spatial-1/#propdef-portal-stage"
+            },
+            "status": "in development"
+        },
         "portal-transform": {
             "animation-type": "by computed value",
             "initial": "auto",

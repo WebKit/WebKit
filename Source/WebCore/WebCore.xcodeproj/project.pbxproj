@@ -3652,6 +3652,7 @@
 		8AF4E55C11DC5A63000ED3DE /* PerformanceTiming.h in Headers */ = {isa = PBXBuildFile; fileRef = 8AF4E55911DC5A63000ED3DE /* PerformanceTiming.h */; };
 		8B3C8739E3CFAB0D42937C95 /* SharedTimebase.h in Headers */ = {isa = PBXBuildFile; fileRef = C994659FB046BBF6205518AD /* SharedTimebase.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		8B7F1B773054C8620004EC48 /* StyleEnvironmentMap.h in Headers */ = {isa = PBXBuildFile; fileRef = 8B7F1B743054C8620004EC48 /* StyleEnvironmentMap.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		122C36F186D1886A5E0AFC58 /* StylePortalStage.h in Headers */ = {isa = PBXBuildFile; fileRef = CD10C65ABD1DA406981DA637 /* StylePortalStage.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		8B9F3EDF304A236B00548F75 /* StylePinnedAnchorName.h in Headers */ = {isa = PBXBuildFile; fileRef = 8B9F3EDD304A236B00548F75 /* StylePinnedAnchorName.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		8BA2130930478BF300322EDE /* CSSPinnedAnchorNameValue.h in Headers */ = {isa = PBXBuildFile; fileRef = 8BA2130730478BF300322EDE /* CSSPinnedAnchorNameValue.h */; };
 		8D8AB55246EA6D3E46D7E2EF /* UnifiedSource38-header-RenderStyleGetters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = BCFF63713748594F7E1BE330 /* UnifiedSource38-header-RenderStyleGetters.cpp */; };
@@ -16238,6 +16239,8 @@
 		8B4936F9C7F6D9A2071F9A39 /* UnifiedSource9-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource9-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		8B7F1B743054C8620004EC48 /* StyleEnvironmentMap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleEnvironmentMap.h; sourceTree = "<group>"; };
 		8B7F1B753054C8620004EC48 /* StyleEnvironmentMap.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleEnvironmentMap.cpp; sourceTree = "<group>"; };
+		CD10C65ABD1DA406981DA637 /* StylePortalStage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StylePortalStage.h; sourceTree = "<group>"; };
+		CBB33CBB0C9BBDD800B67A9E /* StylePortalStage.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StylePortalStage.cpp; sourceTree = "<group>"; };
 		8B9F3EDD304A236B00548F75 /* StylePinnedAnchorName.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StylePinnedAnchorName.h; sourceTree = "<group>"; };
 		8B9F3EDE304A236B00548F75 /* StylePinnedAnchorName.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StylePinnedAnchorName.cpp; sourceTree = "<group>"; };
 		8BA2130730478BF300322EDE /* CSSPinnedAnchorNameValue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSPinnedAnchorNameValue.h; sourceTree = "<group>"; };
@@ -20353,6 +20356,10 @@
 		BC9156282FBFD95E00C668BF /* CSSContent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSContent.cpp; sourceTree = "<group>"; };
 		BC91562A2FBFDE4900C668BF /* CSSClip.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSClip.h; sourceTree = "<group>"; };
 		BC91562B2FBFDE4900C668BF /* CSSClip.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSClip.cpp; sourceTree = "<group>"; };
+		13BFB073D973918376224BD7 /* CSSPortalStage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSPortalStage.h; sourceTree = "<group>"; };
+		FFEDDD72E476C1C0D873871B /* CSSPortalStage.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSPortalStage.cpp; sourceTree = "<group>"; };
+		C1722C52C8C71B30B660DC98 /* CSSPortalStageValue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSPortalStageValue.h; sourceTree = "<group>"; };
+		859C5CFEB8F251B0106BFE04 /* CSSPortalStageValue.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSPortalStageValue.cpp; sourceTree = "<group>"; };
 		BC9156352FC0D87D00C668BF /* CSSClipValue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSClipValue.h; sourceTree = "<group>"; };
 		BC9156362FC0D87D00C668BF /* CSSClipValue.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSClipValue.cpp; sourceTree = "<group>"; };
 		BC9156372FC0DBD700C668BF /* CSSContentValue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSContentValue.h; sourceTree = "<group>"; };
@@ -33261,6 +33268,8 @@
 			children = (
 				8B7F1B753054C8620004EC48 /* StyleEnvironmentMap.cpp */,
 				8B7F1B743054C8620004EC48 /* StyleEnvironmentMap.h */,
+				CBB33CBB0C9BBDD800B67A9E /* StylePortalStage.cpp */,
+				CD10C65ABD1DA406981DA637 /* StylePortalStage.h */,
 			);
 			path = spatial;
 			sourceTree = "<group>";
@@ -37919,6 +37928,15 @@
 			path = backgrounds;
 			sourceTree = "<group>";
 		};
+		03529E9822BEEA9B5FF29651 /* spatial */ = {
+			isa = PBXGroup;
+			children = (
+				FFEDDD72E476C1C0D873871B /* CSSPortalStage.cpp */,
+				13BFB073D973918376224BD7 /* CSSPortalStage.h */,
+			);
+			path = spatial;
+			sourceTree = "<group>";
+		};
 		BC0D731A2FB64F6000952D29 /* masking */ = {
 			isa = PBXGroup;
 			children = (
@@ -39217,6 +39235,7 @@
 				BCB271D72CC013E900265123 /* primitives */,
 				BCB271B22CBD7D4C00265123 /* shapes */,
 				BCA1C5000000000000000009 /* sizing */,
+				03529E9822BEEA9B5FF29651 /* spatial */,
 				BC3078DE2D0286E900630D75 /* text-decoration */,
 				BC89E31B2D11ECD10016DF06 /* CSSNoConversionDataRequiredToken.h */,
 				BC5C89AC2D556F29000F45B7 /* CSSSerializationContext.cpp */,
@@ -42647,6 +42666,8 @@
 				BCB271F82CC16DD500265123 /* CSSPathValue.h */,
 				8BA2130830478BF300322EDE /* CSSPinnedAnchorNameValue.cpp */,
 				8BA2130730478BF300322EDE /* CSSPinnedAnchorNameValue.h */,
+				859C5CFEB8F251B0106BFE04 /* CSSPortalStageValue.cpp */,
+				C1722C52C8C71B30B660DC98 /* CSSPortalStageValue.h */,
 				BC23888B2D8C801300698102 /* CSSPositionTryDescriptors.cpp */,
 				BC23888C2D8C801300698102 /* CSSPositionTryDescriptors.h */,
 				BC23888D2D8C801300698102 /* CSSPositionTryDescriptors.idl */,
@@ -50081,6 +50102,7 @@
 				BC4F32B82E89C4DA00F6AEC1 /* StylePerspectiveTransformFunction.h in Headers */,
 				8B9F3EDF304A236B00548F75 /* StylePinnedAnchorName.h in Headers */,
 				BCB2720E2CC1F1DB00265123 /* StylePolygonFunction.h in Headers */,
+				122C36F186D1886A5E0AFC58 /* StylePortalStage.h in Headers */,
 				B006BDF1E82CF048027EA54E /* StylePortalTransform.h in Headers */,
 				BCB272212CC20CAC00265123 /* StylePosition.h in Headers */,
 				BC452A502ECF9E5300FD066C /* StylePositionAnchor.h in Headers */,

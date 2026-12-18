@@ -30,12 +30,15 @@
 #include "CSSKeywordValue.h"
 #include "CSSParserContext.h"
 #include "CSSParserTokenRange.h"
+#include "CSSPortalStageValue.h"
 #include "CSSPrimitiveValue.h"
 #include "CSSPropertyParserConsumer+AngleDefinitions.h"
+#include "CSSPropertyParserConsumer+Background.h"
 #include "CSSPropertyParserConsumer+CSSPrimitiveValueResolver.h"
 #include "CSSPropertyParserConsumer+Ident.h"
 #include "CSSPropertyParserConsumer+LengthDefinitions.h"
 #include "CSSPropertyParserConsumer+LengthPercentageDefinitions.h"
+#include "CSSPropertyParserConsumer+MetaConsumer.h"
 #include "CSSPropertyParserConsumer+NumberDefinitions.h"
 #include "CSSPropertyParserConsumer+Percentage.h"
 #include "CSSPropertyParserConsumer+PercentageDefinitions.h"
@@ -500,6 +503,45 @@ RefPtr<CSSValue> consumePortalTransform(CSSParserTokenRange& range, CSS::Propert
         flattenTransformListValues(builder, *secondList);
 
     return CSSValueList::createSpaceSeparated(WTF::move(builder));
+}
+
+static std::optional<CSS::PortalStage> consumeUnresolvedPortalStage(CSSParserTokenRange& range, CSS::PropertyParserState& state)
+{
+    // <'portal-stage'> = [ auto | <length> ]{1,4} [ / [ auto | <length> ]{1,2} ]?
+    // https://drafts.csswg.org/css-spatial-1/#propdef-portal-stage
+
+    auto consumeEdge = [&] -> std::optional<CSS::PortalStageEdge> {
+        if (auto autoKeyword = consumeSpecificUnresolvedIdent<CSS::Keyword::Auto>(range))
+            return CSS::PortalStageEdge { *autoKeyword };
+        return MetaConsumer<CSS::PortalStageEdge::Length>::consume(range, state);
+    };
+
+    std::array<std::optional<CSS::PortalStageEdge>, 4> sides;
+    for (auto& side : sides) {
+        side = consumeEdge();
+        if (!side)
+            break;
+    }
+    if (!sides[0])
+        return std::nullopt;
+
+    auto completedSides = completeQuadFromArray<CSS::PortalStage::Sides>(WTF::move(sides));
+
+    if (!consumeSlashIncludingWhitespace(range))
+        return CSS::PortalStage { WTF::move(completedSides), std::nullopt };
+
+    auto back = consumeEdge();
+    if (!back)
+        return std::nullopt;
+
+    return CSS::PortalStage { WTF::move(completedSides), CSS::PortalStageDepth { WTF::move(*back), consumeEdge() } };
+}
+
+RefPtr<CSSValue> consumePortalStage(CSSParserTokenRange& range, CSS::PropertyParserState& state)
+{
+    if (auto unresolved = consumeUnresolvedPortalStage(range, state))
+        return CSSPortalStageValue::create(WTF::move(*unresolved));
+    return nullptr;
 }
 
 #endif // ENABLE(SPATIAL_PORTAL)

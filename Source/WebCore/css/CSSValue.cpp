@@ -115,6 +115,7 @@
 
 #if ENABLE(SPATIAL_PORTAL)
 #include "CSSPinnedAnchorNameValue.h"
+#include "CSSPortalStageValue.h"
 #endif
 
 namespace WebCore {
@@ -255,6 +256,8 @@ template<typename Visitor> constexpr decltype(auto) CSSValue::visitDerived(NOESC
 #if ENABLE(SPATIAL_PORTAL)
     case PinnedAnchorName:
         return std::invoke(visitor, uncheckedDowncast<CSSPinnedAnchorNameValue>(*this));
+    case PortalStage:
+        return std::invoke(visitor, uncheckedDowncast<CSSPortalStageValue>(*this));
 #endif
     case Position:
         return std::invoke(visitor, uncheckedDowncast<CSSPositionValue>(*this));

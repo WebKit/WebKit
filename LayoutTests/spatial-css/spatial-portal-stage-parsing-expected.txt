@@ -1,0 +1,48 @@
+
+PASS Property portal-stage has initial value auto
+PASS Property portal-stage does not inherit
+PASS e.style['portal-stage'] = "auto" should set the property value
+PASS e.style['portal-stage'] = "-10px" should set the property value
+PASS e.style['portal-stage'] = "0" should set the property value
+PASS e.style['portal-stage'] = "1px 2px 3px 4px" should set the property value
+PASS e.style['portal-stage'] = "auto 10px / 5px" should set the property value
+PASS e.style['portal-stage'] = "1px / auto 2px" should set the property value
+PASS e.style['portal-stage'] = "1px / 2px 2px" should set the property value
+PASS e.style['portal-stage'] = "1px 2px / 3px" should set the property value
+PASS e.style['portal-stage'] = "calc(2em + 3px)" should set the property value
+PASS e.style['portal-stage'] = "1px 1px" should set the property value
+PASS e.style['portal-stage'] = "1px/2px" should set the property value
+PASS e.style['portal-stage'] = "1px / auto" should set the property value
+PASS e.style['portal-stage'] = "auto / auto auto" should set the property value
+PASS e.style['portal-stage'] = "1px / 2px auto" should set the property value
+PASS e.style['portal-stage'] = "none" should not set the property value
+PASS e.style['portal-stage'] = "10%" should not set the property value
+PASS e.style['portal-stage'] = "60" should not set the property value
+PASS e.style['portal-stage'] = "1px 2px 3px 4px 5px" should not set the property value
+PASS e.style['portal-stage'] = "1px / 2px 3px 4px" should not set the property value
+PASS e.style['portal-stage'] = "1px /" should not set the property value
+PASS e.style['portal-stage'] = "/ 1px" should not set the property value
+PASS e.style['portal-stage'] = "1px / 2px / 3px" should not set the property value
+PASS Property portal-stage value 'auto'
+PASS Property portal-stage value '10px 10px'
+PASS Property portal-stage value '1px 2px 1px 2px'
+PASS Property portal-stage value '1px 2px 3px'
+PASS Property portal-stage value '1px 2px / 3px'
+PASS Property portal-stage value 'calc(1em + 2px)'
+PASS Property portal-stage value '1px / 5px'
+PASS Property portal-stage value '1px / 5px 5px'
+PASS Property portal-stage value '1px / auto'
+PASS Property portal-stage value '1px / 5px auto'
+PASS Property portal-stage value 'auto / auto 10px'
+PASS portal-stage computed value doesn't depend on zoom
+PASS portal-stage reifies in computedStyleMap()
+PASS portal-stage accepts a CSSUnitValue through attributeStyleMap
+PASS portal-stage from '0px / 0px' to '100px / 200px' at 0.5: interpolates by computed value
+PASS portal-stage from '0px / 0px 0px' to '0px / 100px 200px' at 0.5: interpolates back and front
+PASS portal-stage from '-100px' to '100px' at 0.25: interpolates negative lengths
+PASS portal-stage from 'auto 0px' to 'auto 100px' at 0.5: interpolates when matching edges are both auto
+PASS portal-stage from '0px / 0px' to '0px / 0px 100px' at 0.25: is discrete when the front changes from auto
+PASS portal-stage from '10px' to '20px / 100px' at 0.25: is discrete before the midpoint when an edge changes to or from auto
+PASS portal-stage from '10px' to '20px / 100px' at 0.75: keeps the depth after the midpoint when discrete
+PASS portal-stage from '10px / 100px' to '20px' at 0.25: keeps the depth before the midpoint when discrete
+

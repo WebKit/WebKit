@@ -66,6 +66,9 @@ std::optional<Style::Transform> parseTransformRaw(StringView, const CSSParserCon
 #if ENABLE(SPATIAL_PORTAL)
 // MARK: <'portal-transform'> consuming (CSSValue)
 RefPtr<CSSValue> consumePortalTransform(CSSParserTokenRange&, CSS::PropertyParserState&);
+
+// MARK: <'portal-stage'> consuming (CSSValue)
+RefPtr<CSSValue> consumePortalStage(CSSParserTokenRange&, CSS::PropertyParserState&);
 #endif
 
 } // namespace CSSPropertyParserHelpers

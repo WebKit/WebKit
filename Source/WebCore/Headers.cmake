@@ -3447,6 +3447,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     style/values/sizing/StylePreferredSize.h
 
     style/values/spatial/StyleEnvironmentMap.h
+    style/values/spatial/StylePortalStage.h
 
     style/values/speech/StyleSpeakAs.h
 

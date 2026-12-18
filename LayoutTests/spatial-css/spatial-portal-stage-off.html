@@ -1,0 +1,25 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SpatialPortalEnabled=false ] -->
+<html>
+<style>
+    #portal { portal-stage: 10px / 20px; }
+</style>
+<body>
+<div id="portal">Hello!</div>
+<pre id="results"></pre>
+<script>
+    window.testRunner?.dumpAsText();
+
+    const portal = document.getElementById("portal");
+    portal.style.setProperty("portal-stage", "10px");
+
+    results.textContent = [
+        `portal-stage is supported: ${CSS.supports("portal-stage", "10px")}`,
+        `portal-stage computed style is exposed: ${getComputedStyle(portal).portalStage !== undefined}`,
+        `portal-stage survives in cssText: ${portal.style.cssText.includes("portal-stage")}`,
+        `portal-stage survives in the style rule: ${document.styleSheets[0].cssRules[0].style.cssText.includes("portal-stage")}`,
+    ].join("\n");
+
+    portal.remove();
+</script>
+</body>
+</html>

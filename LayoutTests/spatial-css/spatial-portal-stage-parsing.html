@@ -1,0 +1,96 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ] -->
+<html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/parsing-testcommon.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/computed-testcommon.js"></script>
+<script src="../imported/w3c/web-platform-tests/css/support/inheritance-testcommon.js"></script>
+<body>
+<div id="container">
+    <div id="target" style="font-size: 40px"></div>
+    <div style="zoom: 2">
+        <div id="zoomed" style="portal-stage: 10px / 20px 30px"></div>
+    </div>
+</div>
+<script>
+assert_not_inherited("portal-stage", "auto", "10px");
+
+test_valid_value("portal-stage", "auto");
+test_valid_value("portal-stage", "-10px");
+test_valid_value("portal-stage", "0", "0px");
+test_valid_value("portal-stage", "1px 2px 3px 4px");
+test_valid_value("portal-stage", "auto 10px / 5px");
+test_valid_value("portal-stage", "1px / auto 2px");
+test_valid_value("portal-stage", "1px / 2px 2px");
+test_valid_value("portal-stage", "1px 2px / 3px");
+test_valid_value("portal-stage", "calc(2em + 3px)");
+test_valid_value("portal-stage", "1px 1px", "1px");
+test_valid_value("portal-stage", "1px/2px", "1px / 2px");
+test_valid_value("portal-stage", "1px / auto", "1px");
+test_valid_value("portal-stage", "auto / auto auto", "auto");
+test_valid_value("portal-stage", "1px / 2px auto", "1px / 2px");
+
+test_invalid_value("portal-stage", "none");
+test_invalid_value("portal-stage", "10%");
+test_invalid_value("portal-stage", "60");
+test_invalid_value("portal-stage", "1px 2px 3px 4px 5px");
+test_invalid_value("portal-stage", "1px / 2px 3px 4px");
+test_invalid_value("portal-stage", "1px /");
+test_invalid_value("portal-stage", "/ 1px");
+test_invalid_value("portal-stage", "1px / 2px / 3px");
+
+test_computed_value("portal-stage", "auto");
+test_computed_value("portal-stage", "10px 10px", "10px");
+test_computed_value("portal-stage", "1px 2px 1px 2px", "1px 2px");
+test_computed_value("portal-stage", "1px 2px 3px");
+test_computed_value("portal-stage", "1px 2px / 3px");
+test_computed_value("portal-stage", "calc(1em + 2px)", "42px");
+
+// An omitted front is auto, and an all-auto depth is dropped.
+test_computed_value("portal-stage", "1px / 5px");
+test_computed_value("portal-stage", "1px / 5px 5px");
+test_computed_value("portal-stage", "1px / auto", "1px");
+test_computed_value("portal-stage", "1px / 5px auto", "1px / 5px");
+test_computed_value("portal-stage", "auto / auto 10px");
+
+test(() => {
+    assert_equals(getComputedStyle(document.getElementById("zoomed")).portalStage, "10px / 20px 30px");
+}, "portal-stage computed value doesn't depend on zoom");
+
+test(() => {
+    const target = document.getElementById("target");
+    target.style.portalStage = "1px / 2px";
+    assert_equals(target.computedStyleMap().get("portal-stage").toString(), "1px / 2px");
+    target.style.portalStage = "";
+}, "portal-stage reifies in computedStyleMap()");
+
+test(() => {
+    const target = document.getElementById("target");
+    target.attributeStyleMap.set("portal-stage", CSS.px(10));
+    assert_equals(getComputedStyle(target).portalStage, "10px");
+    target.attributeStyleMap.delete("portal-stage");
+}, "portal-stage accepts a CSSUnitValue through attributeStyleMap");
+
+function testInterpolation(from, to, progress, expected, description)
+{
+    test(() => {
+        const target = document.getElementById("target");
+        const animation = target.animate({ portalStage: [from, to] }, 1000);
+        animation.pause();
+        animation.currentTime = progress * 1000;
+        assert_equals(getComputedStyle(target).portalStage, expected);
+        animation.cancel();
+    }, `portal-stage from '${from}' to '${to}' at ${progress}: ${description}`);
+}
+
+testInterpolation("0px / 0px", "100px / 200px", 0.5, "50px / 100px", "interpolates by computed value");
+testInterpolation("0px / 0px 0px", "0px / 100px 200px", 0.5, "0px / 50px 100px", "interpolates back and front");
+testInterpolation("-100px", "100px", 0.25, "-50px", "interpolates negative lengths");
+testInterpolation("auto 0px", "auto 100px", 0.5, "auto 50px", "interpolates when matching edges are both auto");
+testInterpolation("0px / 0px", "0px / 0px 100px", 0.25, "0px / 0px", "is discrete when the front changes from auto");
+testInterpolation("10px", "20px / 100px", 0.25, "10px", "is discrete before the midpoint when an edge changes to or from auto");
+testInterpolation("10px", "20px / 100px", 0.75, "20px / 100px", "keeps the depth after the midpoint when discrete");
+testInterpolation("10px / 100px", "20px", 0.25, "10px / 100px", "keeps the depth before the midpoint when discrete");
+</script>
+</body>
+</html>

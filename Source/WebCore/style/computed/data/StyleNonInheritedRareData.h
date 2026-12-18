@@ -56,6 +56,7 @@
 #include <WebCore/StylePageSize.h>
 #include <WebCore/StylePerspective.h>
 #include <WebCore/StylePerspectiveOrigin.h>
+#include <WebCore/StylePortalStage.h>
 #include <WebCore/StylePortalTransform.h>
 #include <WebCore/StylePositionAnchor.h>
 #include <WebCore/StylePositionArea.h>
@@ -177,6 +178,7 @@ public:
     PerspectiveOrigin perspectiveOrigin;
     PortalTransform portalTransform;
 #if ENABLE(SPATIAL_PORTAL)
+    PortalStage portalStage;
     EnvironmentMap environmentMap;
     InsetEdge insetFront;
     InsetEdge insetBack;
