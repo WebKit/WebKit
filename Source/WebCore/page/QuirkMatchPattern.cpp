@@ -178,6 +178,14 @@ bool evaluateURLEnvironment(URLEnvironment environment)
 #else
         return false;
 #endif
+    case URLEnvironment::Browser:
+#if PLATFORM(MAC)
+        return WTF::MacApplication::isSafari();
+#elif PLATFORM(IOS_FAMILY)
+        return WTF::IOSApplication::isMobileSafari();
+#else
+        return false;
+#endif
     }
 
     ASSERT_NOT_REACHED();

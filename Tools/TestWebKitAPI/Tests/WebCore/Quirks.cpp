@@ -1754,9 +1754,30 @@ TEST_F(QuirksTest, NeedsCustomUserAgentOverrideLayersChromeCompatibilityOnUserAg
 
 TEST_F(QuirksTest, NeedsCustomUserAgentOverrideSafari18_6)
 {
-    for (auto url : { "https://www.bilibili.com/"_s, "https://www.gunbroker.com/"_s })
+    for (auto url : { "https://www.gunbroker.com/"_s })
         EXPECT_EQ(customUserAgentFor(url), String { "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15"_s });
 }
+
+#if PLATFORM(COCOA)
+TEST_F(QuirksTest, NeedsCustomUserAgentOverrideBilibiliInSafari)
+{
+#if PLATFORM(MAC)
+    setApplicationBundleIdentifierOverride("com.apple.Safari"_si);
+#else
+    setApplicationBundleIdentifierOverride("com.apple.mobilesafari"_si);
+#endif
+    auto agent = customUserAgentFor("https://www.bilibili.com/"_s);
+    clearApplicationBundleIdentifierTestingOverride();
+
+    EXPECT_EQ(agent, String { "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15"_s });
+}
+
+// rdar://195008953: Third-party apps that embed bilibili.com pages rely on their own user agent.
+TEST_F(QuirksTest, NeedsCustomUserAgentOverrideBilibiliOutsideSafari)
+{
+    EXPECT_FALSE(customUserAgentFor("https://www.bilibili.com/"_s).has_value());
+}
+#endif // PLATFORM(COCOA)
 
 TEST_F(QuirksTest, NeedsCustomUserAgentOverrideChrome152)
 {

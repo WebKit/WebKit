@@ -158,6 +158,7 @@
         {
             "bugs": ["rdar://154408203"],
             "matches": ["*://*.bilibili.com/*"],
+            "environment": "Browser",
             "behaviors": [
                 {
                     "id": "NeedsUserAgentStringOverrideQuirk",

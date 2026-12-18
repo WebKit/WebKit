@@ -379,7 +379,6 @@ TEST(CustomUserAgent, SiteSpecificUserAgentQuirksMigratedFromSafari)
         { "https://www.irs.gov/"_s, chrome },
         { "https://www.sutterhealth.org/"_s, chrome },
         { "https://security.us.hsbc.com/"_s, safari13 },
-        { "https://www.bilibili.com/"_s, safari18_6 },
         { "https://studio.atomm.com/"_s, chrome },
         { "https://www.gunbroker.com/"_s, safari18_6 },
         { "https://digits.t-mobile.com/"_s, chrome },

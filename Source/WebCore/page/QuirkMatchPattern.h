@@ -59,6 +59,7 @@ enum class URLEnvironment : uint8_t {
     LensApp,
     SafariWebApp,
     HomeView,
+    Browser,
 };
 
 WEBCORE_EXPORT bool evaluateURLEnvironment(URLEnvironment);

@@ -8003,6 +8003,7 @@ webkit_platform_headers: <WebCore/QuirkMatchPattern.h> <WebCore/QuirksData.h> <W
     LensApp,
     SafariWebApp,
     HomeView,
+    Browser,
 };
 
 [CustomHeader, WebKitPlatform] class WebCore::QuirkMatchPattern {
