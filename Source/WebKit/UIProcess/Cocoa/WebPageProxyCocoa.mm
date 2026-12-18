@@ -399,8 +399,12 @@ void WebPageProxy::setDataDetectionResult(DataDetectionResult&& dataDetectionRes
     });
 }
 
-void WebPageProxy::handleClickForDataDetectionResult(const DataDetectorElementInfo& info, const IntPoint& clickLocation)
+void WebPageProxy::handleClickForDataDetectionResult(IPC::Connection& connection, const DataDetectorElementInfo& info, const IntPoint& clickLocation)
 {
+    // The sender may not know yet that it no longer hosts a frame in this page.
+    if (!hasCommittedFrameInProcess(WebProcessProxy::fromConnection(connection)))
+        return;
+
     if (RefPtr pageClient = this->pageClient())
         pageClient->handleClickForDataDetectionResult(info, clickLocation);
 }

@@ -43,6 +43,7 @@
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <WebCore/LocalizedStrings.h>
+#import <WebKit/WKFrameInfoPrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
@@ -772,7 +773,7 @@ public:
         CGPoint location { CGPointZero };
     };
 
-    std::optional<Menu> click(CGPoint pointInWebView, Seconds timeout = 5_s)
+    std::optional<Menu> presentedMenu(NOESCAPE const Function<void()>& trigger, Seconds timeout)
     {
         __block bool didShowMenu { false };
         __block Menu menu;
@@ -786,10 +787,17 @@ public:
             })
         };
 
-        [webView sendClickAtPoint:[webView convertPoint:pointInWebView toView:nil]];
+        trigger();
         if (!Util::runFor(&didShowMenu, timeout))
             return std::nullopt;
         return menu;
+    }
+
+    std::optional<Menu> click(CGPoint pointInWebView, Seconds timeout = 5_s)
+    {
+        return presentedMenu([this, pointInWebView] {
+            [webView sendClickAtPoint:[webView convertPoint:pointInWebView toView:nil]];
+        }, timeout);
     }
 
     void showHighlightAndMenu(WKFrameInfo *frame, CGRect dataDetectorRect, CGRect visibleRect)
@@ -936,6 +944,68 @@ TEST_P(LiveTextDataDetectorInSubframe, HighlightShowsWhenMouseMovesFromHighlight
 }
 
 INSTANTIATE_TEST_SUITE_P(ImageAnalysisTests, LiveTextDataDetectorInSubframe, testing::ValuesIn(siteIsolationParams), &LiveTextDataDetectorInSubframe::testNameGenerator);
+
+#if ENABLE(IPC_TESTING_API)
+
+class LiveTextDataDetectorMenuRequestFromSubframe : public LiveTextDataDetectorInSubframe {
+public:
+    void adjustConfiguration(WKWebViewConfiguration *configuration) override
+    {
+        LiveTextDataDetectorInSubframe::adjustConfiguration(configuration);
+        setFeatureEnabled(configuration, @"IPCTestingAPIEnabled", true);
+        setFeatureEnabled(configuration, @"IgnoreInvalidMessageWhenIPCTestingAPIEnabled", true);
+    }
+};
+
+TEST_P(LiveTextDataDetectorMenuRequestFromSubframe, ReplayFromProcessWithNoFrameInPageShowsNoMenu)
+{
+    load(@"/main");
+    RetainPtr frame { [webView firstChildFrame] };
+    ASSERT_NE(frame.get()._processIdentifier, [webView _webProcessIdentifier]);
+    CGRect rect { installImageOverlayWithDataDetector(frame, iframeContentBox.origin) };
+    RetainPtr pageID { [webView stringByEvaluatingJavaScript:@"String(IPC.pageID)" inFrame:frame] };
+
+    [webView objectByEvaluatingJavaScript:@"window.capturedRequest = null;"
+        "IPC.addOutgoingMessageListener('UI', message => {"
+        "  if (!window.capturedRequest && message.name === IPC.messages.WebPageProxy_HandleClickForDataDetectionResult.name)"
+        "    window.capturedRequest = new Uint8Array(message.buffer).slice(16);"
+        "}); true" inFrame:frame];
+    showHighlightAndMenu(frame, rect, rootVisibleRect(iframeContentBox));
+    if (HasFatalFailure())
+        return;
+    ASSERT_TRUE(Util::waitFor([this, &frame] {
+        return [[webView objectByEvaluatingJavaScript:@"!!window.capturedRequest" inFrame:frame] boolValue];
+    }));
+
+    RetainPtr<NSArray> bytes { [webView objectByEvaluatingJavaScript:@"Array.from(window.capturedRequest)" inFrame:frame] };
+    RetainPtr bytesJSON { adoptNS([[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:bytes options:0 error:nil] encoding:NSUTF8StringEncoding]) };
+    auto replay { [&pageID, &bytesJSON](TestWKWebView *senderWebView, WKFrameInfo *sender) -> RetainPtr<NSString> {
+        return [senderWebView stringByEvaluatingJavaScript:[NSString stringWithFormat:@"(() => {"
+            "  IPC.sendMessage('UI', BigInt('%@'), IPC.messages.WebPageProxy_HandleClickForDataDetectionResult.name, new Uint8Array(%@));"
+            "  const reply = IPC.sendSyncMessage('UI', 0, IPC.messages.WebProcessProxy_TakeInvalidMessageStringForTesting.name, 1000, []);"
+            "  return reply ? (reply.arguments && reply.arguments[0] ? reply.arguments[0].value : '') : '<no reply>';"
+            "})()", pageID.get(), bytesJSON.get()] inFrame:sender];
+    } };
+
+    RetainPtr<NSString> invalidMessage;
+    auto menu { presentedMenu([this, &invalidMessage, &replay, &frame] {
+        invalidMessage = replay(webView, frame);
+    }, 0_s) };
+    ASSERT_TRUE(menu.has_value());
+    EXPECT_WK_STREQ(@"", invalidMessage);
+    EXPECT_TRUE(rectsAreNear(menu->elementBounds, rect, liveTextDataDetectorRectTolerance)) << NSStringFromRect(menu->elementBounds).UTF8String;
+
+    RetainPtr popupFrame { removeSubframeKeepingItsProcessInPopup() };
+    ASSERT_NOT_NULL(popupFrame);
+    EXPECT_FALSE(presentedMenu([this, &invalidMessage, &replay, &popupFrame] {
+        invalidMessage = replay(popup, popupFrame);
+    }, 0_s).has_value());
+    EXPECT_WK_STREQ(@"", invalidMessage);
+}
+
+INSTANTIATE_TEST_SUITE_P(ImageAnalysisTests, LiveTextDataDetectorMenuRequestFromSubframe, testing::ValuesIn(crossOriginWithSiteIsolationParams), &LiveTextDataDetectorMenuRequestFromSubframe::testNameGenerator);
+
+#endif // ENABLE(IPC_TESTING_API)
 
 #endif // PLATFORM(MAC) && ENABLE(DATA_DETECTION) && ENABLE(REVEAL)
 

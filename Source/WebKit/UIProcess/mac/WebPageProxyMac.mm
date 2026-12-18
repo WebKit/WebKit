@@ -868,8 +868,12 @@ void WebPageProxy::showPDFContextMenu(const WebKit::PDFContextMenu& contextMenu,
 #endif
 
 #if ENABLE(TELEPHONE_NUMBER_DETECTION)
-void WebPageProxy::showTelephoneNumberMenu(const String& telephoneNumber, const WebCore::IntPoint& point, const WebCore::IntRect& rect)
+void WebPageProxy::showTelephoneNumberMenu(IPC::Connection& connection, const String& telephoneNumber, const WebCore::IntPoint& point, const WebCore::IntRect& rect)
 {
+    // The sender may not know yet that it no longer hosts a frame in this page.
+    if (!hasCommittedFrameInProcess(WebProcessProxy::fromConnection(connection)))
+        return;
+
     RefPtr pageClient = this->pageClient();
     if (!pageClient)
         return;
