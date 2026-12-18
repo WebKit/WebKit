@@ -94,7 +94,12 @@ void CSSAnimation::syncPropertiesWithBackingAnimation()
     // simultaneously-applied timeline specified in animation-timeline.
     syncStyleOriginatedTimeline();
 
+    auto wasAwaitingTrigger = isAwaitingTrigger();
     syncTrigger();
+    // An animation that is no longer a triggered animation before its trigger activated applies
+    // its animation-play-state anew since it was only held paused by its trigger.
+    if (wasAwaitingTrigger && !isAwaitingTrigger())
+        m_lastStyleOriginatedPlayState = std::nullopt;
 
     auto animation = m_backingStyleAnimation;
     RefPtr animationEffect = effect();

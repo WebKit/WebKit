@@ -1,0 +1,4 @@
+
+PASS Setting animation-trigger to none plays an animation awaiting its trigger
+PASS Setting animation-trigger to none leaves an animation with animation-play-state: paused paused
+
