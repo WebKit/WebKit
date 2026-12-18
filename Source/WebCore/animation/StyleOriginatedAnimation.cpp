@@ -118,7 +118,7 @@ void StyleOriginatedAnimation::initialize(const Style::ComputedStyle* oldStyle, 
     setTimeline(&protect(owningElement->document())->timeline());
     effect->computeStyleOriginatedAnimationBlendingKeyframes(oldStyle, newStyle, resolutionContext);
     syncPropertiesWithBackingAnimation();
-    if (backingAnimationPlayState() == AnimationPlayState::Running)
+    if (backingAnimationPlayState() == AnimationPlayState::Running && !isAwaitingTrigger())
         play();
     else
         pause();

@@ -237,9 +237,7 @@ std::pair<AnimationTriggerAction, AnimationTriggerAction> CSSAnimation::triggerA
 
 AnimationPlayState CSSAnimation::backingAnimationPlayState() const
 {
-    if (!hasStyleOriginatedTrigger())
-        return m_backingStyleAnimation.playState();
-    return AnimationPlayState::Paused;
+    return m_backingStyleAnimation.playState();
 }
 
 TimingFunction* CSSAnimation::backingAnimationTimingFunction() const
