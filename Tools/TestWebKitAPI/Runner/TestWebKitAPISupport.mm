@@ -95,6 +95,19 @@ void TestWebKitAPIEnableTextCheckerTestingMode(void)
 
 #endif // PLATFORM(MAC)
 
+// Defined in Helpers/cocoa/HostWindowManager.mm (compiled only into TestWebKitAPI).
+@interface TestWebKitAPIHostWindowCleaner : NSObject
++ (void)closeHostWindowsIfNeeded;
+@end
+
+void TestWebKitAPICloseHostWindows(void)
+{
+    // Runner/ is shared with TestWTF, TestIPC, and TestWGSL, which do not link HostWindowManager.mm;
+    // look up the class dynamically so those targets safely no-op.
+    static Class cleanerClass = NSClassFromString(@"TestWebKitAPIHostWindowCleaner");
+    [cleanerClass closeHostWindowsIfNeeded];
+}
+
 void TestWebKitAPIInitializeTestsController(void)
 {
     TestWebKitAPI::TestsController::singleton();

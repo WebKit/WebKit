@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 Apple Inc. All rights reserved.
+ * Copyright (C) 2025-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -26,13 +26,30 @@
 #import "config.h"
 #import "Helpers/cocoa/HostWindowManager.h"
 
+#import <wtf/darwin/DispatchExtras.h>
+
 #if PLATFORM(MAC)
 #import <AppKit/AppKit.h>
 #else
 #import <UIKit/UIKit.h>
 #endif
 
+@interface TestWebKitAPIHostWindowCleaner : NSObject
++ (void)closeHostWindowsIfNeeded;
+@end
+
+@implementation TestWebKitAPIHostWindowCleaner
+
++ (void)closeHostWindowsIfNeeded
+{
+    TestWebKitAPI::HostWindowManager::closeHostWindowsIfNeeded();
+}
+
+@end
+
 namespace TestWebKitAPI {
+
+std::atomic<bool> HostWindowManager::s_hasOpenHostWindows { false };
 
 HostWindowManager& HostWindowManager::singleton()
 {
@@ -45,21 +62,49 @@ HostWindowManager::HostWindowManager()
     testing::UnitTest::GetInstance()->listeners().Append(this);
 }
 
+void HostWindowManager::closeHostWindowsIfNeeded()
+{
+    if (!s_hasOpenHostWindows.load(std::memory_order_acquire))
+        return;
+
+    if ([NSThread isMainThread]) {
+        singleton().closeHostWindows();
+        return;
+    }
+
+    dispatch_sync(mainDispatchQueueSingleton(), ^{
+        singleton().closeHostWindows();
+    });
+}
+
 void HostWindowManager::closeHostWindowOnTestEnd(Util::PlatformWindow *hostWindow)
 {
+    ASSERT([NSThread isMainThread]);
     m_hostWindows.append(hostWindow);
+    s_hasOpenHostWindows.store(true, std::memory_order_release);
+}
+
+void HostWindowManager::closeHostWindows()
+{
+    ASSERT([NSThread isMainThread]);
+    @autoreleasepool {
+        while (!m_hostWindows.isEmpty()) {
+            for (RetainPtr hostWindow : std::exchange(m_hostWindows, { })) {
+#if PLATFORM(MAC)
+                [hostWindow close];
+#else
+                [hostWindow setHidden:YES];
+                [hostWindow setWindowScene:nil];
+#endif
+            }
+        }
+    }
+    s_hasOpenHostWindows.store(false, std::memory_order_release);
 }
 
 void HostWindowManager::OnTestEnd(const testing::TestInfo&)
 {
-    for (RetainPtr hostWindow : std::exchange(m_hostWindows, { })) {
-#if PLATFORM(MAC)
-        [hostWindow close];
-#else
-        [hostWindow setHidden:YES];
-        [hostWindow setWindowScene:nil];
-#endif
-    }
+    closeHostWindowsIfNeeded();
 }
 
 } // namespace TestWebKitAPI

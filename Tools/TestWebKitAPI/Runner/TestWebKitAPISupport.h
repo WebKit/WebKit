@@ -41,6 +41,8 @@ void TestWebKitAPIIsolatePasteboards(void);
 
 void TestWebKitAPIEnableTextCheckerTestingMode(void);
 
+void TestWebKitAPICloseHostWindows(void);
+
 void TestWebKitAPIInitializeTestsController(void);
 
 BOOL TestWebKitAPIRunTests(int argc, char * _Nullable * _Nonnull argv, bool * _Nonnull didRunAnyTest);

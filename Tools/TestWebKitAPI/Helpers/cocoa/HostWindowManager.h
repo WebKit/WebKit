@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 Apple Inc. All rights reserved.
+ * Copyright (C) 2025-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -23,11 +23,14 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+#pragma once
+
 #if !__has_feature(modules)
 
 #ifdef __cplusplus
 
 #import "Helpers/PlatformUtilities.h"
+#import <atomic>
 #import <gtest/gtest.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
@@ -37,15 +40,19 @@ namespace TestWebKitAPI {
 class HostWindowManager : private testing::EmptyTestEventListener {
 public:
     static HostWindowManager& singleton();
+    static void closeHostWindowsIfNeeded();
 
     void closeHostWindowOnTestEnd(Util::PlatformWindow *);
 
 private:
     HostWindowManager();
 
+    void closeHostWindows();
+
     // testing::EmptyTestEventListener
     void OnTestEnd(const testing::TestInfo&) final;
 
+    static std::atomic<bool> s_hasOpenHostWindows;
     Vector<RetainPtr<Util::PlatformWindow>> m_hostWindows;
 };
 

@@ -53,6 +53,22 @@ actor SwiftTestsController: TestRunner {
         }
     }
 
+    nonisolated private func closeHostWindowsIfNeeded(_ record: SwiftTestingABI.Record, isParallel: Bool) {
+        // When --parallel is enabled, HostWindowManager's process-wide window list cannot be attributed per test, so
+        // closing windows here could close another running test's active window; defer in run(with:) drains them all.
+        guard !isParallel, case .event(let eventRecord) = record.kind else {
+            return
+        }
+
+        switch eventRecord.kind {
+        case .testCaseEnded, .testEnded:
+            TestWebKitAPICloseHostWindows()
+
+        default:
+            break
+        }
+    }
+
     nonisolated private func writeOutputIfNeeded(_ record: SwiftTestingABI.Record) {
         guard case .event(let eventRecord) = record.kind else {
             return
@@ -107,6 +123,12 @@ actor SwiftTestsController: TestRunner {
         unsafe encodedConfiguration.copyBytes(to: mutableBuffer)
         let buffer = UnsafeRawBufferPointer(mutableBuffer)
 
+        defer {
+            if !configuration.listTests {
+                TestWebKitAPICloseHostWindows()
+            }
+        }
+
         let status = unsafe try await Self.entryPoint(buffer) { [self, abiConfiguration] recordJSON in
             // Nothing runs when only listing tests, so there is nothing to record or log.
             guard abiConfiguration.listTests == false else {
@@ -119,6 +141,7 @@ actor SwiftTestsController: TestRunner {
             let decoded = try! decoder.decode(SwiftTestingABI.Record.self, from: data)
 
             saveRecord(decoded)
+            closeHostWindowsIfNeeded(decoded, isParallel: abiConfiguration.parallel == true)
 
             // Either use custom logging, or Swift Testing logging, not both.
             guard abiConfiguration.verbosity == .min else {
