@@ -1,0 +1,8 @@
+
+PASS An animation with an iteration start of 1 and a current time 0ms before its start delay is at the start of its second iteration
+PASS An animation with an iteration start of 1 and a current time 0.0001ms before its start delay is at the start of its second iteration
+PASS An animation with an iteration start of 1 and a current time 0.0005ms before its start delay is at the start of its second iteration
+PASS An animation with an iteration start of 1 and a current time 0.001ms before its start delay is at the start of its second iteration
+PASS An animation with an iteration start of 1 and a current time 0.01ms before its start delay is at the start of its second iteration
+PASS An animation with an iteration start of 1 and a current time 1ms before its start delay is at the start of its second iteration
+

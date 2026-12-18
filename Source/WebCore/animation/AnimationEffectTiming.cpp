@@ -230,8 +230,13 @@ BasicEffectTiming AnimationEffectTiming::getBasicTiming(const ResolutionData& da
         }
 
         // If the animation effect is in the active phase, return the result of evaluating local time - start delay.
+        // Since the phase boundaries are compared with a tolerance, an animation effect in the active phase can have a local time
+        // marginally outside of its active interval, for instance when an animation playing backwards starts from the end of its
+        // effect. We clamp the result since an active time past the active duration would otherwise yield a simple iteration
+        // progress close to zero, instead of the 1.0 required at the end of the active interval, and thus a current iteration
+        // that is one too high.
         if (phase == AnimationEffectPhase::Active)
-            return *localTime - startDelay;
+            return std::max(std::min(*localTime - startDelay, activeDuration), localTime->matchingZero());
 
         // If the animation effect is in the after phase, the result depends on the first matching
         // condition from the following,

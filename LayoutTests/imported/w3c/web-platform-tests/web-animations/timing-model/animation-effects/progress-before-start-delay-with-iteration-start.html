@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>Progress of an animation with a whole number iteration start at or marginally before its start delay</title>
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#animation-effect-phases-and-states">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#calculating-the-active-time">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#calculating-the-current-iteration">
+<meta name="assert" content="An animation effect with a whole number iteration start and a backwards fill whose local time is at or marginally before its start delay is at the start of the iteration given by its iteration start.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../testcommon.js"></script>
+<body>
+<div id="log"></div>
+<script>
+'use strict';
+
+for (const deficit of [0, 0.0001, 0.0005, 0.001, 0.01, 1]) {
+  test(t => {
+    const div = createDiv(t);
+    const animation = div.animate({ opacity: [0, 1] }, { duration: 600, delay: 100, iterationStart: 1, fill: 'both' });
+    animation.pause();
+    animation.currentTime = 100 - deficit;
+
+    const timing = animation.effect.getComputedTiming();
+    assert_times_equal(timing.localTime, 100 - deficit, 'The local time is at or before the start delay');
+    assert_equals(timing.currentIteration, 1, 'The current iteration is the one given by the iteration start');
+    assert_equals(timing.progress, 0, 'The effect is at the start of that iteration');
+    assert_equals(getComputedStyle(div).opacity, '0', 'The animated value is the start value');
+  }, `An animation with an iteration start of 1 and a current time ${deficit}ms before its start delay is at the start of its second iteration`);
+}
+
+</script>

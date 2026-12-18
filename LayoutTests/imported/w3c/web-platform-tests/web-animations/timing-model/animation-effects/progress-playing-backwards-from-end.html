@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>Progress of an animation playing backwards from the end of its effect</title>
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#animation-effect-phases-and-states">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#calculating-the-simple-iteration-progress">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#calculating-the-current-iteration">
+<meta name="assert" content="An animation playing backwards whose current time, derived from its start time and the timeline time, is at or past the end of its effect is at the end of its first iteration.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../testcommon.js"></script>
+<body>
+<div id="log"></div>
+<script>
+'use strict';
+
+for (const excess of [0, 0.0001, 0.0005, 0.001, 0.01, 1]) {
+  promise_test(async t => {
+    const div = createDiv(t);
+    const animation = div.animate({ opacity: [0, 1] }, { duration: 600, fill: 'both' });
+    await animation.ready;
+
+    animation.playbackRate = -1;
+    animation.startTime = animation.timeline.currentTime + 600 + excess;
+    assert_equals(animation.playState, 'running', 'The animation is running');
+
+    const timing = animation.effect.getComputedTiming();
+    assert_times_equal(timing.localTime, 600 + excess, 'The local time is at the end of the effect');
+    assert_equals(timing.currentIteration, 0, 'The current iteration is the first one');
+    assert_approx_equals(timing.progress, 1, 1e-6, 'The effect is at the end of its first iteration');
+    assert_approx_equals(Number(getComputedStyle(div).opacity), 1, 1e-6, 'The animated value is the end value');
+  }, `An animation playing backwards with a current time ${excess}ms past the end of its effect is at the end of its first iteration`);
+}
+
+</script>

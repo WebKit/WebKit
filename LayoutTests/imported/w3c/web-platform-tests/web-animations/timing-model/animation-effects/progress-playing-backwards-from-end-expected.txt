@@ -1,0 +1,8 @@
+
+PASS An animation playing backwards with a current time 0ms past the end of its effect is at the end of its first iteration
+PASS An animation playing backwards with a current time 0.0001ms past the end of its effect is at the end of its first iteration
+PASS An animation playing backwards with a current time 0.0005ms past the end of its effect is at the end of its first iteration
+PASS An animation playing backwards with a current time 0.001ms past the end of its effect is at the end of its first iteration
+PASS An animation playing backwards with a current time 0.01ms past the end of its effect is at the end of its first iteration
+PASS An animation playing backwards with a current time 1ms past the end of its effect is at the end of its first iteration
+
