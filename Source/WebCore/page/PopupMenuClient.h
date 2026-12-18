@@ -19,8 +19,7 @@
  *
  */
 
-#ifndef PopupMenuClient_h
-#define PopupMenuClient_h
+#pragma once
 
 #include <WebCore/LayoutUnit.h>
 #include <WebCore/PopupMenuStyle.h>
@@ -71,5 +70,3 @@ public:
 };
 
 }
-
-#endif

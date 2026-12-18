@@ -1988,6 +1988,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     page/PointerCaptureController.h
     page/PointerCharacteristics.h
     page/PointerLockController.h
+    page/PopupMenuClient.h
+    page/PopupMenuStyle.h
     page/PrewarmInformation.h
     page/PrintContext.h
     page/ProcessWarming.h
@@ -2219,8 +2221,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/PlatformWheelEvent.h
     platform/PointerID.h
     platform/PopupMenu.h
-    platform/PopupMenuClient.h
-    platform/PopupMenuStyle.h
     platform/PreviewConverter.h
     platform/ProcessCapabilities.h
     platform/ProcessIdentifier.h
