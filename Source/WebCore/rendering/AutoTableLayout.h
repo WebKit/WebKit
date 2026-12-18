@@ -48,8 +48,6 @@ private:
     float calcEffectiveLogicalWidth();
     template<typename> NODELETE float shrinkCellWidthForType(float available);
 
-    void insertSpanCell(RenderTableCell*);
-
     bool isColumnCollapsed(unsigned effCol) const;
 
     struct Layout {
