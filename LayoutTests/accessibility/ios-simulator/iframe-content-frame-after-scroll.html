@@ -1,0 +1,42 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body style="margin: 0">
+
+<div id="above" style="height: 120px">Above the frame</div>
+<iframe id="frame" style="width: 300px; height: 200px; border: 0" srcdoc="<body style='margin: 0'><div style='height: 30px'>spacer</div><div role='listbox'><div role='option' id='item1' style='height: 40px'>Item One</div><div role='option' id='item2' style='height: 40px'>Item Two</div></div></body>"></iframe>
+<div style="height: 2000px"></div>
+
+<script>
+var output = "This test ensures that on iOS the frames of elements inside a same-process iframe include the iframe's position, also right after the page scrolls.\n\n";
+
+function check(label) {
+    var frameWindow = document.getElementById("frame").contentWindow;
+    var reference = accessibilityController.accessibleElementById("above");
+    var referenceTop = document.getElementById("above").getBoundingClientRect().top;
+    var frameTop = document.getElementById("frame").getBoundingClientRect().top;
+    for (const id of ["item1", "item2"]) {
+        var domTop = frameTop + frameWindow.document.getElementById(id).getBoundingClientRect().top;
+        var element = accessibilityController.accessibleElementById(id);
+        var expectedY = reference.y + (domTop - referenceTop);
+        output += `${label}, ${id}: frame is at the item: ${Math.abs(element.y - expectedY) <= 1}\n`;
+    }
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    window.onload = async function() {
+        check("First query");
+        window.scrollTo(0, 50);
+        await sleep(50);
+        check("Right after scrolling the page");
+        debug(output);
+        finishJSTest();
+    };
+}
+</script>
+</body>
+</html>

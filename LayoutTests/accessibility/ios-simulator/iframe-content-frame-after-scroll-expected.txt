@@ -1,0 +1,13 @@
+This test ensures that on iOS the frames of elements inside a same-process iframe include the iframe's position, also right after the page scrolls.
+
+First query, item1: frame is at the item: true
+First query, item2: frame is at the item: true
+Right after scrolling the page, item1: frame is at the item: true
+Right after scrolling the page, item2: frame is at the item: true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Above the frame
+
+

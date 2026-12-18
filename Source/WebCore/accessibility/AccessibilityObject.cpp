@@ -647,6 +647,82 @@ AccessibilityObject* AccessibilityObject::previousSiblingUnignored(unsigned limi
     return nullptr;
 }
 
+#if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
+static FloatRect screenRectForContentsRect(const AccessibilityScrollView& rootScrollView, const IntRect& snappedFrameRect, bool isTopPageScrollViewOwnFrame, bool applyCurrentScroll)
+{
+    auto geometry = rootScrollView.frameGeometry();
+
+    // The top-level page scroll view's own frame is in view/device space (the viewport). Every other
+    // object's frame is content-space. screenTransform is the content->screen page-zoom scale, so
+    // applying it to the already-device-space viewport double-scales it (viewport * pageZoom),
+    // shrinking the frame that Voice Control, Switch Control, etc. clips its set of visible elements
+    // against. Skip the transform for the top page scroll view's own frame only.
+    //
+    // Guard on "no ancestor scroll view" -- NOT isRoot(), which is also true for local iframe roots under
+    // ACCESSIBILITY_LOCAL_FRAME -- so iframe scroll views (content-space elementRect) are still scaled.
+    // No-op at page zoom 1.0 (screenTransform is identity).
+    auto scaledRect = isTopPageScrollViewOwnFrame
+        ? FloatRect(snappedFrameRect)
+        : geometry.screenTransform.mapRect(FloatRect(snappedFrameRect));
+
+    auto screenPosition = geometry.screenPosition;
+
+    IntPoint currentScrollOffset;
+    if (RefPtr scrollView = rootScrollView.scrollView())
+        currentScrollOffset = scrollView->documentScrollPositionRelativeToViewOrigin();
+    auto currentScroll = geometry.screenTransform.mapPoint(FloatPoint(currentScrollOffset));
+
+    // This was the scroll at the time |geometry.screenPosition| was taken. The scroll
+    // may have changed since then, and we may not have gotten the corresponding AXFrameGeometry
+    // update yet. We can avoid serving stale geometry in this scenario by taking |cachedScroll|
+    // and undo'ing it from the screen position, and then applying the current-scroll offset (which we
+    // can do in this context, being on the main-thread). This prevents ATs from temporarily reading
+    // a stale value.
+    auto cachedScroll = geometry.screenTransform.mapPoint(FloatPoint(rootScrollView.frameViewOriginScrollPosition()));
+
+    // macOS uses bottom-left origin, non-macOS assumes top-left origin.
+    // FIXME: It would be cleaner to store screenPosition as one canonical value
+    // and apply the Mac transformations only as a final step.
+#if PLATFORM(MAC)
+    constexpr int yScale = -1;
+#else
+    constexpr int yScale = 1;
+#endif
+    FloatPoint scrollDelta = cachedScroll;
+    if (applyCurrentScroll)
+        scrollDelta.move(-currentScroll.x(), -currentScroll.y());
+    screenPosition.move(roundToInt(scrollDelta.x()), yScale * roundToInt(scrollDelta.y()));
+
+    FloatPoint position = {
+        screenPosition.x() + scaledRect.x(),
+#if PLATFORM(MAC)
+        screenPosition.y() - scaledRect.maxY()
+#else
+        screenPosition.y() + scaledRect.y()
+#endif
+    };
+    return { position, scaledRect.size() };
+}
+
+// A same-process subframe's own screen position arrives asynchronously from the UI process and goes stale when an
+// ancestor frame scrolls. Content of such a frame is placed through the main frame, whose screen position is current.
+static RefPtr<AccessibilityScrollView> mainFrameScrollViewForLocalSubframe(const AccessibilityScrollView& rootScrollView)
+{
+    RefPtr frameView = dynamicDowncast<LocalFrameView>(rootScrollView.scrollView());
+    if (!frameView || frameView->frame().isMainFrame())
+        return nullptr;
+
+    RefPtr mainFrame = dynamicDowncast<LocalFrame>(frameView->frame().mainFrame());
+    RefPtr mainFrameView = mainFrame ? mainFrame->view() : nullptr;
+    RefPtr mainDocument = mainFrame ? mainFrame->document() : nullptr;
+    CheckedPtr cache = mainDocument ? mainDocument->existingAXObjectCache() : nullptr;
+    if (!mainFrameView || !cache)
+        return nullptr;
+
+    return dynamicDowncast<AccessibilityScrollView>(cache->getOrCreate(*mainFrameView));
+}
+#endif // ENABLE(ACCESSIBILITY_LOCAL_FRAME)
+
 FloatRect AccessibilityObject::convertFrameToSpace(const FloatRect& frameRect, AccessibilityConversionSpace conversionSpace) const
 {
     AX_ASSERT(isMainThread());
@@ -666,63 +742,23 @@ FloatRect AccessibilityObject::convertFrameToSpace(const FloatRect& frameRect, A
         if (!rootScrollView)
             return snappedFrameRect;
 
-        auto geometry = rootScrollView->frameGeometry();
+        if (this != rootScrollView.get()) {
+            if (RefPtr mainScrollView = mainFrameScrollViewForLocalSubframe(*rootScrollView)) {
+                RefPtr frameView = rootScrollView->scrollView();
+                RefPtr mainFrameView = mainScrollView->scrollView();
+                auto rectInMainFrame = mainFrameView->rootViewToContents(frameView->contentsToRootView(snappedFrameRect));
+                return screenRectForContentsRect(*mainScrollView, rectInMainFrame, false, true);
+            }
+        }
 
-        // The top-level page scroll view's own frame is in view/device space (the viewport). Every other
-        // object's frame is content-space. screenTransform is the content->screen page-zoom scale, so
-        // applying it to the already-device-space viewport double-scales it (viewport * pageZoom),
-        // shrinking the frame that Voice Control, Switch Control, etc. clips its set of visible elements
-        // against. Skip the transform for the top page scroll view's own frame only.
-        //
-        // Guard on "no ancestor scroll view" -- NOT isRoot(), which is also true for local iframe roots under
-        // ACCESSIBILITY_LOCAL_FRAME -- so iframe scroll views (content-space elementRect) are still scaled.
-        // No-op at page zoom 1.0 (screenTransform is identity).
-        const bool isTopPageScrollViewOwnFrame = this == rootScrollView.get() && !parentAccessibilityScrollView;
-        auto scaledRect = isTopPageScrollViewOwnFrame
-            ? FloatRect(snappedFrameRect)
-            : geometry.screenTransform.mapRect(FloatRect(snappedFrameRect));
-
-        auto screenPosition = geometry.screenPosition;
-
-        IntPoint currentScrollOffset;
-        if (RefPtr scrollView = rootScrollView->scrollView())
-            currentScrollOffset = scrollView->documentScrollPositionRelativeToViewOrigin();
-        auto currentScroll = geometry.screenTransform.mapPoint(FloatPoint(currentScrollOffset));
-
-        // This was the scroll at the time |geometry.screenPosition| was taken. The scroll
-        // may have changed since then, and we may not have gotten the corresponding AXFrameGeometry
-        // update yet. We can avoid serving stale geometry in this scenario by taking |cachedScroll|
-        // and undo'ing it from the screen position, and then applying the current-scroll offset (which we
-        // can do in this context, being on the main-thread). This prevents ATs from temporarily reading
-        // a stale value.
-        auto cachedScroll = geometry.screenTransform.mapPoint(FloatPoint(rootScrollView->frameViewOriginScrollPosition()));
-
-        // macOS uses bottom-left origin, non-macOS assumes top-left origin.
-        // FIXME: It would be cleaner to store screenPosition as one canonical value
-        // and apply the Mac transformations only as a final step.
 #if PLATFORM(MAC)
         // accessibility/mac/webkit-scrollarea-position.html demands that we don't
         // apply the current scroll for the root.
         const bool applyCurrentScroll = this != rootScrollView.get();
-        constexpr int yScale = -1;
 #else
         const bool applyCurrentScroll = true;
-        constexpr int yScale = 1;
 #endif
-        FloatPoint scrollDelta = cachedScroll;
-        if (applyCurrentScroll)
-            scrollDelta.move(-currentScroll.x(), -currentScroll.y());
-        screenPosition.move(roundToInt(scrollDelta.x()), yScale * roundToInt(scrollDelta.y()));
-
-        FloatPoint position = {
-            screenPosition.x() + scaledRect.x(),
-#if PLATFORM(MAC)
-            screenPosition.y() - scaledRect.maxY()
-#else
-            screenPosition.y() + scaledRect.y()
-#endif
-        };
-        return { position, scaledRect.size() };
+        return screenRectForContentsRect(*rootScrollView, snappedFrameRect, this == rootScrollView.get() && !parentAccessibilityScrollView, applyCurrentScroll);
     }
 
     // For page space geometry (somewhat deprecated with ENABLE_ACCESSIBILITY_LOCAL_FRAME), return element rects in content space (no scroll applied).
