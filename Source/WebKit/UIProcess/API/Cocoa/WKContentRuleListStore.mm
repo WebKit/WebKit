@@ -239,6 +239,19 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKContentRuleListStore);
 #endif
 }
 
+- (void)_lookUpContentRuleListFileAtURL:(NSURL *)fileURL identifier:(NSString *)identifier cssSelectorsAllowed:(BOOL)cssSelectorsAllowed completionHandler:(void (^)(WKContentRuleList *, NSError *))completionHandler
+{
+#if ENABLE(CONTENT_EXTENSIONS)
+    auto cssSelectorsPolicy = cssSelectorsAllowed ? WebCore::ContentExtensions::CSSSelectorsAllowed::Yes : WebCore::ContentExtensions::CSSSelectorsAllowed::No;
+    protect(*_contentRuleListStore)->lookupContentRuleListFile(fileURL.path, identifier, cssSelectorsPolicy, [completionHandler = makeBlockPtr(completionHandler)](RefPtr<API::ContentRuleList> contentRuleList, std::error_code error) {
+        if (error)
+            return completionHandler(nil, [NSError errorWithDomain:WKErrorDomain code:toWKErrorCode(error) userInfo:nil]);
+
+        completionHandler(wrapper(WTF::move(contentRuleList)).get(), nil);
+    });
+#endif
+}
+
 + (void)_setContentRuleListStoreForResourceMonitorURLsControllerForTesting:(WKContentRuleListStore *)store
 {
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)

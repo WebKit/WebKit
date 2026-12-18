@@ -34,6 +34,7 @@
 - (void)_corruptContentRuleListActionsMatchingEverythingForIdentifier:(NSString *)identifier;
 - (void)_invalidateContentRuleListHeaderForIdentifier:(NSString *)identifier;
 - (void)_getContentRuleListSourceForIdentifier:(NSString *)identifier completionHandler:(void (^)(NSString *))completionHandler;
+- (void)_lookUpContentRuleListFileAtURL:(NSURL *)fileURL identifier:(NSString *)identifier cssSelectorsAllowed:(BOOL)cssSelectorsAllowed completionHandler:(void (^)(WKContentRuleList *, NSError *))completionHandler;
 + (void)_setContentRuleListStoreForResourceMonitorURLsControllerForTesting:(WKContentRuleListStore *)store;
 
 + (instancetype)defaultStoreWithLegacyFilename;

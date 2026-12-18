@@ -216,6 +216,82 @@ TEST_F(WKContentRuleListStoreTest, VersionMismatch)
     TestWebKitAPI::Util::run(&doneGettingSource);
 }
 
+static NSURL *storedRuleListFileURL(NSString *identifier)
+{
+    return [testStoreURL() URLByAppendingPathComponent:[@"ContentRuleList-" stringByAppendingString:identifier]];
+}
+
+static uint32_t fileVersionOfRuleList(NSURL *fileURL)
+{
+    RetainPtr data = [NSData dataWithContentsOfURL:fileURL];
+    uint32_t version = 0;
+    if (data.get().length >= sizeof(version))
+        [data getBytes:&version length:sizeof(version)];
+    return version;
+}
+
+static void compileTestRuleList(NSString *identifier, NSString *encodedContentRuleList)
+{
+    __block bool doneCompiling = false;
+    [testRuleListStore() compileContentRuleListForIdentifier:identifier encodedContentRuleList:encodedContentRuleList completionHandler:^(WKContentRuleList *ruleList, NSError *error) {
+        EXPECT_NOT_NULL(ruleList);
+        EXPECT_NULL(error);
+
+        doneCompiling = true;
+    }];
+
+    TestWebKitAPI::Util::run(&doneCompiling);
+}
+
+// Writes a rule list from an older file version outside the store's own naming scheme, like a web extension's declarativeNetRequest rules.
+static RetainPtr<NSURL> makeStaleRuleListFile(NSString *encodedContentRuleList, NSString *fileName)
+{
+    compileTestRuleList(@"StaleRuleList", encodedContentRuleList);
+    [testRuleListStore() _invalidateContentRuleListVersionForIdentifier:@"StaleRuleList"];
+
+    RetainPtr directoryURL = [testStoreURL() URLByAppendingPathComponent:@"ExternalRuleLists" isDirectory:YES];
+    [NSFileManager.defaultManager createDirectoryAtURL:directoryURL.get() withIntermediateDirectories:YES attributes:nil error:nil];
+
+    RetainPtr fileURL = [directoryURL URLByAppendingPathComponent:fileName];
+    NSError *copyError = nil;
+    [NSFileManager.defaultManager copyItemAtURL:storedRuleListFileURL(@"StaleRuleList") toURL:fileURL.get() error:&copyError];
+    EXPECT_NULL(copyError);
+
+    return fileURL;
+}
+
+static void checkVersionMismatchRecompilesFileAtLookupPath(NSString *encodedContentRuleList, BOOL cssSelectorsAllowed)
+{
+    compileTestRuleList(@"CurrentRuleList", encodedContentRuleList);
+    uint32_t currentVersion = fileVersionOfRuleList(storedRuleListFileURL(@"CurrentRuleList"));
+
+    RetainPtr staleFileURL = makeStaleRuleListFile(encodedContentRuleList, @"DeclarativeNetRequestContentRuleList.data");
+    EXPECT_NE(fileVersionOfRuleList(staleFileURL.get()), currentVersion);
+
+    __block bool doneLookingUp = false;
+    [testRuleListStore() _lookUpContentRuleListFileAtURL:staleFileURL.get() identifier:@"ExtensionRuleList" cssSelectorsAllowed:cssSelectorsAllowed completionHandler:^(WKContentRuleList *ruleList, NSError *error) {
+        EXPECT_NOT_NULL(ruleList);
+        EXPECT_NULL(error);
+
+        doneLookingUp = true;
+    }];
+
+    TestWebKitAPI::Util::run(&doneLookingUp);
+
+    EXPECT_EQ(fileVersionOfRuleList(staleFileURL.get()), currentVersion);
+    EXPECT_FALSE([NSFileManager.defaultManager fileExistsAtPath:storedRuleListFileURL(@"ExtensionRuleList").path]);
+}
+
+TEST_F(WKContentRuleListStoreTest, VersionMismatchRecompilesFileAtLookupPath)
+{
+    checkVersionMismatchRecompilesFileAtLookupPath(basicFilter, YES);
+}
+
+TEST_F(WKContentRuleListStoreTest, VersionMismatchRecompilesFileAtLookupPathWithoutCSSSelectors)
+{
+    checkVersionMismatchRecompilesFileAtLookupPath(basicFilter, NO);
+}
+
 TEST_F(WKContentRuleListStoreTest, CorruptHeaderEmpty)
 {
     __block bool doneCompiling = false;
