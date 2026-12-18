@@ -594,6 +594,7 @@ void FindController::findString(const String& string, OptionSet<FindOptions> opt
     if (m_previousFindString != string) {
         m_foundStringMatchIndex = std::nullopt;
         m_lastFoundRange = std::nullopt;
+        m_selectionAfterFind = std::nullopt;
         m_previousFindString = string;
     }
 
@@ -629,7 +630,9 @@ void FindController::findString(const String& string, OptionSet<FindOptions> opt
 #endif
         {
             if (RefPtr selectedFrame = frameWithSelection(protect(webPage->corePage()).get())) {
-                if (protect(selectedFrame->selection())->selectionBounds().isEmpty()) {
+                // Empty bounds mean something other than find moved the selection, unless find left it in text the user cannot select.
+                bool selectionIsFromLastFind = m_selectionAfterFind && selectedFrame->selection().selection().range() == m_selectionAfterFind;
+                if (protect(selectedFrame->selection())->selectionBounds().isEmpty() && !selectionIsFromLastFind) {
                     auto result = protect(webPage->corePage())->findTextMatches(string, coreOptions, maxMatchCount);
                     m_foundStringMatchIndex = result.indexForSelection;
                     options.add(FindOptions::NoIndexChange);
@@ -733,9 +736,12 @@ void FindController::findString(const String& string, OptionSet<FindOptions> opt
         RefPtr selectedFrame = frameWithSelection(protect(m_webPage->corePage()).get());
         m_findIndicator->didFindString(selectedFrame);
 
+        m_selectionAfterFind = std::nullopt;
         if (selectedFrame) {
-            if (std::optional<SimpleRange> range = selectedFrame->selection().selection().range())
+            if (std::optional<SimpleRange> range = selectedFrame->selection().selection().range()) {
                 addMarker(*range, DocumentMarkerType::ActiveTextMatch);
+                m_selectionAfterFind = *range;
+            }
         }
     }
 
@@ -836,6 +842,7 @@ void FindController::hideFindUI(HideFindUIReason reason)
 {
     m_findMatches.clear();
     m_lastFoundRange = std::nullopt;
+    m_selectionAfterFind = std::nullopt;
     // SelectLastFoundRange can still follow a failed find or a frame load.
     if (reason == HideFindUIReason::FindDismissed)
         m_previousFindString = { };
