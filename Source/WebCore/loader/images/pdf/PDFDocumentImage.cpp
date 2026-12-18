@@ -231,14 +231,12 @@ void PDFDocumentImage::computeBoundsForCurrentPage()
     RetainPtr cgPage = CGPDFDocumentGetPage(m_document.get(), 1);
     CGRect mediaBox = CGPDFPageGetBoxRect(cgPage, kCGPDFMediaBox);
 
-    // Get crop box (not always there). If not, use media box.
-    CGRect r = CGPDFPageGetBoxRect(cgPage, kCGPDFCropBox);
-    if (!CGRectIsEmpty(r))
-        m_cropBox = r;
-    else
-        m_cropBox = mediaBox;
+    // The crop box is optional, and is clipped to the media box.
+    CGRect cropBox = CGRectIntersection(CGPDFPageGetBoxRect(cgPage, kCGPDFCropBox), mediaBox);
+    m_cropBox = CGRectIsEmpty(cropBox) ? mediaBox : cropBox;
 
-    m_rotationDegrees = CGPDFPageGetRotationAngle(cgPage);
+    // /Rotate can be any multiple of 90, including negative values and values of 360 or more.
+    m_rotationDegrees = ((CGPDFPageGetRotationAngle(cgPage) % 360) + 360) % 360;
 }
 
 unsigned PDFDocumentImage::pageCount() const
