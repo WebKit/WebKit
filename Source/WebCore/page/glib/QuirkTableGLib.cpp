@@ -31,9 +31,9 @@
 #include <wtf/glib/GSpanExtras.h>
 
 #if PLATFORM(GTK)
-#define QUIRK_TABLE_GRESOURCE_PATH "/org/webkitgtk/resources/quirks/QuirkTable.json"
+#define QUIRK_TABLE_GRESOURCE_PATH "/org/webkitgtk/resources/quirks/QuirkTable.jsonl"
 #else
-#define QUIRK_TABLE_GRESOURCE_PATH "/org/webkitwpe/resources/quirks/QuirkTable.json"
+#define QUIRK_TABLE_GRESOURCE_PATH "/org/webkitwpe/resources/quirks/QuirkTable.jsonl"
 #endif
 
 namespace WebCore {

@@ -135,7 +135,6 @@
 		5CABDBE92735C9BD00B88BCB /* UnifiedSource8-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5CABDBBC2735C9BD00B88BCB /* UnifiedSource8-nonARC.mm */; };
 		5CABDBEA2735C9BD00B88BCB /* UnifiedSource37-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5CABDBBD2735C9BD00B88BCB /* UnifiedSource37-nonARC.mm */; };
 		5CABDBEB2735C9BD00B88BCB /* UnifiedSource32-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5CABDBBE2735C9BD00B88BCB /* UnifiedSource32-nonARC.mm */; };
-		7A1C4E2F2E8B9D0100A1B2D1 /* QuirkTable.json in Copy Resources */ = {isa = PBXBuildFile; fileRef = 7A1C4E2F2E8B9D0100A1B2D0 /* QuirkTable.json */; };
 		7B6FF89728C22D9400CA76B0 /* WebKit.framework in Product Dependencies */ = {isa = PBXBuildFile; fileRef = 2B648DBA28C1C1F700791F2B /* WebKit.framework */; };
 		7B9FC3AA28A26137007570E7 /* libicucore.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 7C83E0331D0A5F2700FEBCF3 /* libicucore.dylib */; };
 		7B9FC3AD28A26137007570E7 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 574F55D0204D471C002948C6 /* Security.framework */; };
@@ -385,15 +384,6 @@
 			);
 			name = "Embed Extensions";
 		};
-		A17C464B2C98E4520023F3C7 /* Copy Resources */ = {
-			isa = PBXCopyFilesBuildPhase;
-			dstPath = "";
-			dstSubfolder = Resources;
-			files = (
-				7A1C4E2F2E8B9D0100A1B2D1 /* QuirkTable.json in Copy Resources */,
-			);
-			name = "Copy Resources";
-		};
 		A1B8D7622D67CD6E0045C305 /* Copy Resources */ = {
 			isa = PBXCopyFilesBuildPhase;
 			dstPath = "";
@@ -515,7 +505,6 @@
 		634910DF1E9D3FF300880309 /* CoreLocation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreLocation.framework; path = System/Library/Frameworks/CoreLocation.framework; sourceTree = SDKROOT; };
 		7A010BCA1D877C0500EDE72A /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		7A010BCC1D877C0D00EDE72A /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
-		7A1C4E2F2E8B9D0100A1B2D0 /* QuirkTable.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = QuirkTable.json; path = ../../Source/WebCore/page/QuirkTable.json; sourceTree = SOURCE_ROOT; };
 		7B9FC57E28A26137007570E7 /* TestIPC */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = TestIPC; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B9FC5A928A38F2E007570E7 /* libWebKitIPC.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libWebKitIPC.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B9FC5B028A5221B007570E7 /* CryptoTokenKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CryptoTokenKit.framework; path = System/Library/Frameworks/CryptoTokenKit.framework; sourceTree = SDKROOT; };
@@ -2229,7 +2218,6 @@
 			isa = PBXGroup;
 			children = (
 				2C4F7A1E2FB1C0D000A1B201 /* JSBasics.cpp */,
-				7A1C4E2F2E8B9D0100A1B2D0 /* QuirkTable.json */,
 				2B7E14D63A5F60718293C1A1 /* SyntheticNSEvent.h */,
 				2B7E14D63A5F60718293C1A2 /* SyntheticNSEvent.mm */,
 				2C4F7A1E2FB1C0D000A1B203 /* TestCommand.cpp */,
@@ -2398,7 +2386,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = A17C46472C98E3440023F3C7 /* Build configuration list for PBXNativeTarget "TestWebKitAPIResources" */;
 			buildPhases = (
-				A17C464B2C98E4520023F3C7 /* Copy Resources */,
+				7A1C4E2F2E8B9D0100A1B2D2 /* Generate QuirkTable.jsonl */,
 			);
 			buildRules = (
 			);
@@ -2570,6 +2558,23 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		7A1C4E2F2E8B9D0100A1B2D2 /* Generate QuirkTable.jsonl */ = {
+			isa = PBXShellScriptBuildPhase;
+			inputPaths = (
+				"$(SRCROOT)/../../Source/WebCore/Scripts/generate-quirk-table-jsonl.py",
+				"$(SRCROOT)/../../Source/WebCore/page/QuirkTable.json",
+			);
+			name = "Generate QuirkTable.jsonl";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/QuirkTable.jsonl",
+			);
+			shellPath = /bin/sh;
+			shellScript = (
+				"mkdir -p \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"",
+				"python3 \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_INPUT_FILE_1}\" -o \"${SCRIPT_OUTPUT_FILE_0}\"",
+				"",
+			);
+		};
 		0723A7602F80360F00CB96E7 /* Generate Swift platform args */ = {
 			isa = PBXShellScriptBuildPhase;
 			dependencyFile = "$(DERIVED_FILES_DIR)/generate-platform-args.d";

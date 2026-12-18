@@ -490,7 +490,7 @@ list(APPEND WebKitResources "        <file alias='css/gtk-theme.css'>gtk-theme.c
   "        <file alias='images/panIcon'>panIcon.png</file>\n"
   "        <file alias='images/textAreaResizeCorner@2x'>textAreaResizeCorner@2x.png</file>\n"
   "        <file alias='images/textAreaResizeCorner'>textAreaResizeCorner.png</file>\n"
-  "        <file alias='quirks/QuirkTable.json'>QuirkTable.json</file>\n"
+  "        <file alias='quirks/QuirkTable.jsonl'>QuirkTable.jsonl</file>\n"
 )
 
 if (ENABLE_WEB_AUDIO)
@@ -513,6 +513,7 @@ GLIB_COMPILE_RESOURCES(
     SOURCE_XML    ${WebKitGTK_DERIVED_SOURCES_DIR}/WebKitResourcesGResourceBundle.xml
     RESOURCE_DIRS ${CMAKE_SOURCE_DIR}/Source/WebCore/Resources
                   ${CMAKE_SOURCE_DIR}/Source/WebCore/page
+                  ${WebCore_DERIVED_SOURCES_DIR}
                   ${CMAKE_SOURCE_DIR}/Source/WebCore/platform/audio/resources
                   ${CMAKE_SOURCE_DIR}/Source/WebKit/Resources/gtk
 )
