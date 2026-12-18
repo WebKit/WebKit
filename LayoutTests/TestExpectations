@@ -8217,7 +8217,6 @@ imported/w3c/web-platform-tests/css/css-align/blocks/align-content-table-cell-00
 imported/w3c/web-platform-tests/css/css-align/blocks/align-content-table-cell-004.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-align/blocks/align-content-table-cell-005.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-align/blocks/justify-self-block-in-inline-002.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-align/blocks/justify-self-widgets.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-align/self-alignment/block-justify-self.html [ ImageOnlyFailure ]
 
 
