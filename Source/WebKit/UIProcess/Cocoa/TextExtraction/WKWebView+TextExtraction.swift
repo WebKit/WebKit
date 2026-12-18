@@ -159,12 +159,20 @@ extension WKWebView {
 
             #if canImport(UIIntelligenceSupport.Radar194851838)
             let committedURL: URL? = _committedURL
+            var webContent = IntelligenceElement.WebContent(origin: committedURL.flatMap(Self.origin(of:)))
+            #if canImport(UIIntelligenceSupport.Radar194851729)
+            if remoteContextWrapper.remoteContext.request.includeCustomTextRepresentations {
+                let customTextRepresentation = await customTextRepresentation(in: visibleRect)
+                let committedURLAfterExtraction: URL? = _committedURL
+                if committedURLAfterExtraction.flatMap(Self.origin(of:)) == webContent.origin {
+                    webContent.customTextRepresentation = customTextRepresentation
+                }
+            }
+            #endif
             collector.collect(
                 IntelligenceElement(
                     boundingBox: CGRect(origin: .zero, size: bounds.size),
-                    content: .webContent(
-                        IntelligenceElement.WebContent(origin: committedURL.flatMap(Self.origin(of:)))
-                    ),
+                    content: .webContent(webContent),
                     subelements: elements
                 )
             )
@@ -176,6 +184,56 @@ extension WKWebView {
 
             coordinator.finishCollection(collector)
         }
+    }
+}
+
+#if canImport(UIIntelligenceSupport.Radar194851729)
+
+extension WKWebView {
+    func customTextRepresentation(in visibleRect: CGRect) async -> IntelligenceElement.CustomTextRepresentation? {
+        let configuration = _WKTextExtractionConfiguration()
+        configuration.targetRect = visibleRect
+        configuration.includeRects = false
+        configuration.includeSelectOptions = false
+        configuration.maxWordsPerParagraph = 10
+        configuration.filterOptions = []
+        configuration.includeClippedContent = false
+        configuration.shortenURLs = true
+        let revision = _textExtractionRevision
+        guard let result = await _extractDebugText(with: configuration) else {
+            return nil
+        }
+
+        return IntelligenceElement.CustomTextRepresentation(
+            text: result.textContent,
+            revision: revision
+        )
+    }
+}
+
+#endif // canImport(UIIntelligenceSupport.Radar194851729)
+
+@_spi(Testing)
+extension WKWebView {
+    /// Whether this build of WebKit was compiled against a UIIntelligenceSupport that has custom text representations.
+    nonisolated public static var supportsCustomTextRepresentationsForTesting: Bool {
+        #if canImport(UIIntelligenceSupport.Radar194851729)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// The custom text representation of the whole view, with its revision, or `nil` if it is unsupported.
+    public func customTextRepresentationForTesting() async -> (text: Swift.String, revision: UInt64)? {
+        #if canImport(UIIntelligenceSupport.Radar194851729)
+        guard let representation = await customTextRepresentation(in: bounds) else {
+            return nil
+        }
+        return (representation.text, representation.revision)
+        #else
+        nil
+        #endif
     }
 }
 

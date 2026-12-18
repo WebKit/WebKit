@@ -31,7 +31,7 @@ private import TestWebKitAPILibrary.Helpers.cocoa.TestNavigationDelegate
 private import TestWebKitAPILibrary.Helpers.cocoa.TestWKWebView
 private import TestWebKitAPILibrary.Helpers.cocoa.TextExtractionTestingSPI
 import Testing
-import WebKit
+@_spi(Testing) import WebKit
 import WebKit_Private
 private import WebKit_Private.WKContentWorldPrivate
 private import WebKit_Private.WKPreferencesPrivate
@@ -4000,3 +4000,50 @@ struct TextExtractionTests {
     }
     #endif // ENABLE_SCREEN_TIME
 }
+
+#if HAVE_UIINTELLIGENCESUPPORT_FRAMEWORK
+
+@MainActor
+@Suite(.enabled(if: WKWebView.supportsCustomTextRepresentationsForTesting))
+struct TextExtractionCustomTextRepresentationTests {
+    private let webView: TestWKWebView
+
+    init() {
+        webView = makeWebViewForTextExtractionTesting()
+    }
+
+    @Test
+    func representationNamesInteractiveElements() async throws {
+        try await webView.load(html: "<button>Submit</button>")
+
+        let representation = try #require(await webView.customTextRepresentationForTesting())
+
+        #expect(extractNodeIdentifier(representation.text, "Submit") != nil)
+    }
+
+    @Test
+    func revisionStaysTheSameForTheSameProcess() async throws {
+        try await webView.load(html: "<button>Submit</button>")
+
+        let first = try #require(await webView.customTextRepresentationForTesting())
+        try await webView.callJavaScript { "document.querySelector('button').textContent = 'Send'" }
+        let second = try #require(await webView.customTextRepresentationForTesting())
+
+        #expect(second.text.contains("Send"))
+        #expect(first.revision == second.revision)
+    }
+
+    @Test
+    func revisionChangesWhenTheWebProcessIsReplaced() async throws {
+        try await webView.load(html: "<button>Submit</button>")
+        let before = try #require(await webView.customTextRepresentationForTesting())
+
+        webView._killWebContentProcessAndResetState()
+        try await webView.load(html: "<button>Submit</button>")
+        let after = try #require(await webView.customTextRepresentationForTesting())
+
+        #expect(before.revision != after.revision)
+    }
+}
+
+#endif // HAVE_UIINTELLIGENCESUPPORT_FRAMEWORK

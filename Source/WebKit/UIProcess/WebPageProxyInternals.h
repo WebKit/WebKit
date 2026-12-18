@@ -346,6 +346,7 @@ public:
 #endif
 
     TextExtractionCache textExtractionCache;
+    TextExtractionRevision textExtractionRevision;
     OptionSet<WebCore::ActivityState> potentiallyChangedActivityStateFlags;
     ProcessSuppressionDisabledToken preventProcessSuppressionCount;
     std::optional<PrivateClickMeasurementAndMetadata> privateClickMeasurement;

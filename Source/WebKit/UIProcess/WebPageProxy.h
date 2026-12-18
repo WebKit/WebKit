@@ -728,6 +728,7 @@ struct SessionState;
 struct SharedPreferencesForWebProcess;
 struct TapIdentifierType;
 struct TextCheckerRequestType;
+struct TextExtractionRevisionType;
 struct TransactionIDType;
 struct URLSchemeTaskParameters;
 struct UserMessage;
@@ -846,6 +847,7 @@ using SpeechRecognitionPermissionRequestCallback = CompletionHandler<void(std::o
 using SpellDocumentTag = int64_t;
 using TapIdentifier = ObjectIdentifier<TapIdentifierType>;
 using TextCheckerRequestID = ObjectIdentifier<TextCheckerRequestType>;
+using TextExtractionRevision = MonotonicObjectIdentifier<TextExtractionRevisionType>;
 using TransactionIdentifier = MonotonicObjectIdentifier<TransactionIDType>;
 using TransactionID = WebCore::ProcessQualified<TransactionIdentifier>;
 using WebPageProxyIdentifier = ObjectIdentifier<WebPageProxyIdentifierType>;
@@ -3161,6 +3163,7 @@ public:
     void applyTextExtractionFilter(const String& input, CompletionHandler<void(String&&)>&&);
 
     TextExtractionCache& textExtractionCache() LIFETIME_BOUND;
+    TextExtractionRevision textExtractionRevision() const;
 
     void hasVideoInPictureInPictureDidChange(bool);
 

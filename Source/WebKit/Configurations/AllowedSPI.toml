@@ -2678,3 +2678,19 @@ symbols = [
     "analytics_send_event_lazy",
 ]
 requires = ["HAVE_IMAGEIO_CODEC_COMPARISON_TELEMETRY_HANDLER"]
+
+# Lets WKWebView donate a text representation of its page.
+[[not-web-essential]]
+request = "rdar://194851729"
+requires = ["HAVE_UIINTELLIGENCESUPPORT_FRAMEWORK"]
+swift-decls = [
+    { name = "UIIntelligenceSupport.IntelligenceCollectionRequest", type_kinds = { "IntelligenceCollectionRequest" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceCollectionRequest.includeCustomTextRepresentations", type_kinds = { "IntelligenceCollectionRequest" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.CustomTextRepresentation", type_kinds = { "CustomTextRepresentation" = "struct", "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.CustomTextRepresentation.init(text:revision:)", type_kinds = { "CustomTextRepresentation" = "struct", "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.CustomTextRepresentation.revision", type_kinds = { "CustomTextRepresentation" = "struct", "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.CustomTextRepresentation.text", type_kinds = { "CustomTextRepresentation" = "struct", "IntelligenceElement" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceElement.WebContent.customTextRepresentation", type_kinds = { "IntelligenceElement" = "struct", "WebContent" = "struct" } },
+    { name = "UIIntelligenceSupport.IntelligenceFragment.RemoteContext.request", type_kinds = { "IntelligenceFragment" = "struct", "RemoteContext" = "struct" } },
+]
+allow-unused = true

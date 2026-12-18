@@ -18540,6 +18540,8 @@ void WebPageProxy::resetStateAfterProcessExited(ProcessTerminationReason termina
     resetActivityState();
     resetGeolocationUsageState();
 
+    internals().textExtractionRevision.increment();
+
     internals().pageIsUserObservableCount = nullptr;
     internals().visiblePageToken = nullptr;
     internals().pageAllowedToRunInTheBackgroundActivityDueToTitleChanges = nullptr;
@@ -24894,6 +24896,11 @@ void WebPageProxy::applyTextExtractionFilter(const String& input, CompletionHand
 TextExtractionCache& WebPageProxy::textExtractionCache() LIFETIME_BOUND
 {
     return internals().textExtractionCache;
+}
+
+TextExtractionRevision WebPageProxy::textExtractionRevision() const
+{
+    return internals().textExtractionRevision;
 }
 
 void WebPageProxy::addConsoleMessage(FrameIdentifier frameID, MessageSource messageSource, MessageLevel messageLevel, const String& message, std::optional<ResourceLoaderIdentifier> coreIdentifier)

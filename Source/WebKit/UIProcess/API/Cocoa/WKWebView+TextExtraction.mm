@@ -63,6 +63,7 @@
 #import <wtf/Borrow.h>
 #import <wtf/Box.h>
 #import <wtf/CallbackAggregator.h>
+#import <wtf/MonotonicObjectIdentifier.h>
 #import <wtf/Scope.h>
 #import <wtf/SystemTracing.h>
 #import <wtf/UUID.h>
@@ -238,6 +239,11 @@ static std::optional<WebCore::NodeIdentifier> activeContextMenuTargetNodeIdentif
         return [NSString stringWithFormat:@"%llu", nodeIdentifier->toUInt64()];
 #endif
     return nil;
+}
+
+- (uint64_t)_textExtractionRevision
+{
+    return _page->textExtractionRevision().toUInt64();
 }
 
 static Vector<std::pair<String, String>> extractReplacementStrings(_WKTextExtractionConfiguration *configuration)
