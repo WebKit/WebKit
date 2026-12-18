@@ -1,0 +1,44 @@
+<!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<p>This test passes if WebKit does not crash.</p>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function done() { window.testRunner?.notifyDone(); }
+
+async function run() {
+    const { CoreIPC } = await import('./coreipc.js');
+
+    const identifier = 262146;
+
+    await new Promise(resolve => {
+        CoreIPC.GPU.RemoteAudioDestinationManager.CreateAudioDestination(0, {
+            identifier,
+            inputDeviceId: '',
+            numberOfInputChannels: 0,
+            numberOfOutputChannels: 2,
+            sampleRate: 44100,
+            hardwareSampleRate: 44100,
+            renderSemaphore: IPC.createSemaphore(),
+            frameCount: { protection: 'ReadWrite', handle: IPC.createSharedMemory(8) },
+        }, resolve);
+    });
+
+    CoreIPC.GPU.RemoteAudioDestinationManager.AudioSamplesStorageChanged(0, {
+        identifier,
+        storageHandle: { memory: { protection: 'ReadWrite', handle: IPC.createSharedMemory(360) }, frameCount: BigInt('0xffffffffffffffff') },
+    });
+
+    CoreIPC.GPU.RemoteAudioDestinationManager.DeleteAudioDestination(0, { identifier });
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+    done();
+}
+
+if (!window.IPC)
+    done();
+else
+    run().catch(done);
+</script>

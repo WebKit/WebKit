@@ -1,0 +1,36 @@
+<!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<p>This test passes if WebKit does not crash.</p>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function done() { window.testRunner?.notifyDone(); }
+
+async function run() {
+    const { CoreIPC } = await import('./coreipc.js');
+
+    const identifier = 262145;
+    const semaphore = IPC.createSemaphore();
+    const sharedMemory = IPC.createSharedMemory(360);
+
+    CoreIPC.GPU.RemoteAudioMediaStreamTrackRendererInternalUnitManager.CreateUnit(0, { identifier, deviceID: 'default' });
+
+    CoreIPC.GPU.RemoteAudioMediaStreamTrackRendererInternalUnitManager.StartUnit(0, {
+        identifier,
+        storageHandle: { memory: { protection: 'ReadWrite', handle: sharedMemory }, frameCount: BigInt('0xffffffffffffffff') },
+        renderSemaphore: semaphore,
+    });
+
+    CoreIPC.GPU.RemoteAudioMediaStreamTrackRendererInternalUnitManager.DeleteUnit(0, { identifier });
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+    done();
+}
+
+if (!window.IPC)
+    done();
+else
+    run().catch(done);
+</script>

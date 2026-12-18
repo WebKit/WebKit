@@ -30,6 +30,8 @@
 
 #include "Logging.h"
 #include <WebCore/CARingBuffer.h>
+#include <bit>
+#include <limits>
 #include <utility>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -47,8 +49,9 @@ SharedCARingBufferBase::SharedCARingBufferBase(size_t bytesPerFrame, size_t fram
 
 std::unique_ptr<ConsumerSharedCARingBuffer> ConsumerSharedCARingBuffer::map(uint32_t bytesPerFrame, uint32_t numChannelStreams, ConsumerSharedCARingBuffer::Handle&& handle)
 {
-    if (!std::in_range<size_t>(handle.frameCount)) {
-        RELEASE_LOG_FAULT(Media, "ConsumerSharedCARingBuffer::map: handle.frameCount doesn't fit in a size_t");
+    constexpr uint64_t maximumFrameCount = std::bit_floor(std::numeric_limits<uint32_t>::max());
+    if (handle.frameCount > maximumFrameCount) {
+        RELEASE_LOG_FAULT(Media, "ConsumerSharedCARingBuffer::map: handle.frameCount is too large");
         return nullptr;
     }
 
