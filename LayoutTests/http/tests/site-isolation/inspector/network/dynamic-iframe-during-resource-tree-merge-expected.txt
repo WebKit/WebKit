@@ -1,0 +1,37 @@
+Tests that an iframe the aggregated resource tree lists before its first load commits is not listed as an about:blank placeholder under Site Isolation.
+
+
+
+== Running test suite: SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge
+-- Running test case: SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge.CrossOrigin
+PASS: Resource tree should list the new frame before its first load commits.
+PASS: No about:blank placeholder row should be listed.
+PASS: Child frame should be attached to the main frame.
+PASS: Document should be listed once.
+PASS: Document should finish loading.
+PASS: Document should carry the request identifier of its load.
+PASS: Document should have a response.
+PASS: No about:blank placeholder row should be listed.
+PASS: No stray child frame should remain attached.
+
+-- Running test case: SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge.SameOrigin
+PASS: Resource tree should list the new frame before its first load commits.
+PASS: No about:blank placeholder row should be listed.
+PASS: Child frame should be attached to the main frame.
+PASS: Document should be listed once.
+PASS: Document should finish loading.
+PASS: Document should carry the request identifier of its load.
+PASS: Document should have a response.
+PASS: No about:blank placeholder row should be listed.
+PASS: No stray child frame should remain attached.
+
+-- Running test case: SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge.EmptyURLExistingPlaceholder
+PASS: Unknown frame with no URL should not be added.
+PASS: No about:blank placeholder row should be listed.
+PASS: Existing placeholder frame should not be updated from a payload with no URL.
+
+-- Running test case: SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge.ProcessSwapClearsStaleCache
+PASS: Swapped iframe should commit in the new process.
+PASS: Resource tree should report the new document URL after process swap.
+PASS: Resource tree should not retain the previous process's URL after swap.
+

@@ -194,10 +194,11 @@ private:
     HashMap<WebCore::ProcessIdentifier, Ref<WebKit::WebProcessProxy>> m_pinnedInstrumentedProcesses;
 
     // Per-frame committed document info, cached from the cross-process frameNavigated
-    // events. buildFrameTree() prefers this over the inspectedPage's WebFrameProxy state,
-    // which is stale for cross-origin children whose commit the UIProcess never observes.
+    // events. buildFrameTree() prefers this over the inspectedPage's WebFrameProxy state
+    // when it matches the frame's current process, and clears stale entries on process swap.
     // See webkit.org/b/308896.
     struct CachedFrameDocumentInfo {
+        WebCore::ProcessIdentifier processID;
         URL url;
         String mimeType;
         WebCore::SecurityOriginData securityOrigin;

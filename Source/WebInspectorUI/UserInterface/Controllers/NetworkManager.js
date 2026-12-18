@@ -1953,6 +1953,10 @@ WI.NetworkManager = class NetworkManager extends WI.Object
     // place rather than being treated as a navigation.
     _canUpdateMainResourceFromPayload(frame, framePayload)
     {
+        // No URL means the frame has not committed a document yet.
+        if (!framePayload.url)
+            return false;
+
         // Nothing to learn: the model already describes this document.
         if (frame.mainResource.url === framePayload.url)
             return false;

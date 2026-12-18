@@ -123,10 +123,13 @@ void ProxyingPageAgent::frameNavigated(IPC::Connection& connection, FrameIdentif
             return;
     }
 
+    RefPtr process = WebProcessProxy::fromConnection(connection);
+    if (!process)
+        return;
+
     // Cache the committing frame's real document info so getResourceTree()/buildFrameTree()
-    // can report it for cross-origin children, whose commit the inspectedPage's WebFrameProxy
-    // never observes (its url/origin stay stale). See webkit.org/b/308896.
-    m_cachedFrameDocumentInfo.set(frameID, CachedFrameDocumentInfo { url, mimeType, securityOrigin, loaderId });
+    // can report it for cross-origin children alongside its hosting process. See webkit.org/b/308896.
+    m_cachedFrameDocumentInfo.set(frameID, CachedFrameDocumentInfo { process->coreProcessIdentifier(), url, mimeType, securityOrigin, loaderId });
 
     auto frameObject = Protocol::Page::Frame::create()
         .setId(protocolFrameIdForFrameID(frameID))
@@ -200,15 +203,20 @@ void ProxyingPageAgent::provisionalFrameCreated(WebFrameProxy& frame, ProcessIde
 void ProxyingPageAgent::navigatedWithinDocument(IPC::Connection& connection, FrameIdentifier frameID, IPC::Untrusted<URL>&& untrustedURL, IPC::Untrusted<URL>&& untrustedBaseURL)
 {
     RefPtr frame = WebFrameProxy::webFrame(frameID);
-    if (!frame || !protect(frame->process())->hasConnection(connection))
+    if (!frame)
+        return;
+
+    Ref process = frame->process();
+    if (!process->hasConnection(connection))
         return;
 
     auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
     auto baseURL = WTF::move(untrustedBaseURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
 
+    auto processID = process->coreProcessIdentifier();
     {
         Borrow cachedFrameDocumentInfo { m_cachedFrameDocumentInfo };
-        if (auto it = cachedFrameDocumentInfo->find(frameID); it != cachedFrameDocumentInfo->end())
+        if (auto it = cachedFrameDocumentInfo->find(frameID); it != cachedFrameDocumentInfo->end() && it->value.processID == processID)
             it->value.url = url;
     }
 
@@ -230,6 +238,15 @@ void ProxyingPageAgent::frameDestroyed(FrameIdentifier frameID)
 
 void ProxyingPageAgent::frameSwappedOutOfProcess(FrameIdentifier frameID, ProcessIdentifier oldProcessID)
 {
+    bool isStale = false;
+    {
+        Borrow cachedFrameDocumentInfo { m_cachedFrameDocumentInfo };
+        auto it = cachedFrameDocumentInfo->find(frameID);
+        isStale = it != cachedFrameDocumentInfo->end() && it->value.processID == oldProcessID;
+    }
+    if (isStale)
+        m_cachedFrameDocumentInfo.remove(frameID);
+
     if (!m_enabled)
         return;
 
@@ -522,28 +539,31 @@ CommandResult<void> ProxyingPageAgent::disable()
 
 Ref<Protocol::Page::FrameResourceTree> ProxyingPageAgent::buildFrameTree(const WebFrameProxy& frame, const String* parentProtocolId, const HashMap<FrameIdentifier, FrameResourceData>& resourcesByFrame) const
 {
-    auto protocolId = IdentifierRegistry::protocolFrameId(frame.frameID(), frame.process().coreProcessIdentifier());
+    auto processID = protect(frame.process())->coreProcessIdentifier();
+    auto protocolId = IdentifierRegistry::protocolFrameId(frame.frameID(), processID);
 
     // The UIProcess WebFrameProxy tree is the authoritative cross-process frame
     // tree under Site Isolation: childFrames() spans every WebContent process, so
     // walking it yields the full structure (frame ids, parent linkage, name)
     // regardless of which process hosts each frame.
     //
-    // For url/origin/mimeType, prefer the cached document info populated from the live
-    // cross-process frameNavigated events: the inspectedPage's WebFrameProxy never
-    // observes a cross-origin child's commit, so its url() stays about:blank and its
-    // securityOrigin inherits the parent. Fall back to the WebFrameProxy state when no
-    // event has arrived yet (e.g. same-origin frames before their first navigation).
+    // For url/origin/mimeType/loaderId, prefer the cached document info populated from
+    // the live cross-process frameNavigated events for the frame's current process.
+    // Fall back to the WebFrameProxy state when no event has arrived yet (for a new
+    // frame whose first load has not committed, url() is empty).
     URL url = frame.url();
     SecurityOriginData securityOrigin = frame.documentSecurityOriginData();
     String mimeType = frame.mimeType();
     String loaderId;
-    if (auto info = m_cachedFrameDocumentInfo.getOptional(frame.frameID())) {
-        url = WTF::move(info->url);
-        securityOrigin = WTF::move(info->securityOrigin);
-        if (!info->mimeType.isEmpty())
-            mimeType = WTF::move(info->mimeType);
-        loaderId = WTF::move(info->loaderId);
+    {
+        Borrow cachedFrameDocumentInfo { m_cachedFrameDocumentInfo };
+        if (auto it = cachedFrameDocumentInfo->find(frame.frameID()); it != cachedFrameDocumentInfo->end() && it->value.processID == processID) {
+            url = it->value.url;
+            securityOrigin = it->value.securityOrigin;
+            if (!it->value.mimeType.isEmpty())
+                mimeType = it->value.mimeType;
+            loaderId = it->value.loaderId;
+        }
     }
     String name = frame.frameName();
 

@@ -1,0 +1,167 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/frame-load-rows-test-utilities.js"></script>
+<script>
+function addHeldIFrame(url) {
+    let iframe = document.createElement("iframe");
+    iframe.src = url;
+    document.body.appendChild(iframe);
+}
+
+function navigateStaticIFrame(url) {
+    document.getElementById("static-iframe").src = url;
+}
+
+function releaseHeldLoad(token) {
+    fetch(`http://127.0.0.1:8000/resources/release-load.py?token=${encodeURIComponent(token)}`);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge");
+
+    function heldIFrameURL(host, token) {
+        return `http://${host}:8000/resources/load-when-released.py?token=${encodeURIComponent(token)}&name=../site-isolation/inspector/network/resources/third-site-frame.html&mimeType=text/html`;
+    }
+
+    function awaitDocumentRequestWillBeSent(url) {
+        return new Promise((resolve) => {
+            let networkManager = WI.networkManager;
+            let original = networkManager.resourceRequestWillBeSent;
+            networkManager.resourceRequestWillBeSent = function(requestIdentifier, frameIdentifier, loaderIdentifier, request, type) {
+                let result = original.apply(this, arguments);
+                if (type === InspectorBackend.Enum.Page.ResourceType.Document && request.url === url) {
+                    networkManager.resourceRequestWillBeSent = original;
+                    resolve();
+                }
+                return result;
+            };
+        });
+    }
+
+    // Mirrors what NetworkManager does when the first frame target attaches, at a point where the iframe's first load
+    // is deterministically held before commit.
+    function mergeAggregatedResourceTree() {
+        return new Promise((resolve) => {
+            WI.backendTarget.PageAgent.getResourceTree((error, frameTree) => {
+                let uncommittedFrameCount = (frameTree?.childFrames || []).filter((child) => !child.frame.url).length;
+                InspectorTest.expectEqual(uncommittedFrameCount, 1, "Resource tree should list the new frame before its first load commits.");
+                WI.networkManager._mergeAggregatedResourceTreePayload(error, frameTree);
+                resolve();
+            });
+        });
+    }
+
+    async function testHeldDynamicIFrame(host, expectedChildFrameCount) {
+        let token = `merge-${Date.now()}-${String(Math.random()).slice(2)}`;
+        let url = heldIFrameURL(host, token);
+        let recorder = new FrameLoadRowRecorder;
+
+        let requestStarted = awaitDocumentRequestWillBeSent(url);
+        InspectorTest.evaluateInPage(`addHeldIFrame(${JSON.stringify(url)})`);
+        try {
+            await requestStarted;
+            await mergeAggregatedResourceTree();
+            expectNoAboutBlankRow(recorder);
+        } finally {
+            InspectorTest.evaluateInPage(`releaseHeldLoad(${JSON.stringify(token)})`);
+        }
+
+        let frame = await awaitChildFrame((frame) => frame.mainResource.url === url, awaitLaunchTimeout);
+        InspectorTest.expectThat(!!frame, "Child frame should be attached to the main frame.");
+        if (frame)
+            await expectSingleFinishedDocument(recorder, frame, "Document");
+        expectNoAboutBlankRow(recorder);
+        InspectorTest.expectEqual(WI.networkManager.mainFrame.childFrameCollection.size, expectedChildFrameCount, "No stray child frame should remain attached.");
+        recorder.stop();
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge.CrossOrigin",
+        description: "A cross-origin iframe in the aggregated resource tree before its first load commits should not be listed as about:blank.",
+        async test() {
+            await testHeldDynamicIFrame("localhost", 2);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge.SameOrigin",
+        description: "A same-origin iframe in the aggregated resource tree before its first load commits should not be listed as about:blank.",
+        async test() {
+            await testHeldDynamicIFrame("127.0.0.1", 3);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge.EmptyURLExistingPlaceholder",
+        description: "Merging a resource tree entry with no URL should neither create an unknown frame nor update an existing placeholder frame.",
+        async test() {
+            let recorder = new FrameLoadRowRecorder;
+            let mainFrame = WI.networkManager.mainFrame;
+            const unknownFrameId = "frame-999999.999999";
+
+            WI.networkManager._mergeAggregatedResourceTreePayload(null, {
+                frame: {
+                    id: mainFrame.id,
+                    loaderId: mainFrame.loaderIdentifier,
+                    url: mainFrame.url,
+                    mimeType: "text/html",
+                    securityOrigin: mainFrame.securityOrigin,
+                },
+                resources: [],
+                childFrames: [{
+                    frame: {
+                        id: unknownFrameId,
+                        parentId: mainFrame.id,
+                        loaderId: "",
+                        url: "",
+                        mimeType: "text/html",
+                        securityOrigin: "",
+                    },
+                    resources: [],
+                }],
+            });
+
+            InspectorTest.expectFalse(!!WI.networkManager.frameForIdentifier(unknownFrameId), "Unknown frame with no URL should not be added.");
+            expectNoAboutBlankRow(recorder);
+            recorder.stop();
+
+            let placeholderMainResource = new WI.Resource("about:blank", {loaderIdentifier: "loader-placeholder-test"});
+            let placeholderFrame = new WI.Frame("frame-999999.999998", "", "", "loader-placeholder-test", placeholderMainResource);
+            InspectorTest.expectFalse(WI.networkManager._canUpdateMainResourceFromPayload(placeholderFrame, {
+                id: placeholderFrame.id,
+                loaderId: "loader-placeholder-test",
+                url: "",
+                mimeType: "text/html",
+                name: "stale",
+                securityOrigin: "http://example.invalid",
+            }), "Existing placeholder frame should not be updated from a payload with no URL.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge.ProcessSwapClearsStaleCache",
+        description: "Swapping a committed cross-origin iframe to another process should clear its stale cached document info in Page.getResourceTree.",
+        async test() {
+            const newURL = "http://127.0.0.1:8000/site-isolation/inspector/network/resources/third-site-frame.html?swapped";
+            InspectorTest.evaluateInPage(`navigateStaticIFrame(${JSON.stringify(newURL)})`);
+
+            let frame = await awaitChildFrame((child) => child.mainResource.url === newURL, awaitLaunchTimeout);
+            InspectorTest.expectThat(!!frame, "Swapped iframe should commit in the new process.");
+
+            let frameTree = await new Promise((resolve) => {
+                WI.backendTarget.PageAgent.getResourceTree((error, tree) => resolve(tree));
+            });
+            let childURLs = (frameTree?.childFrames || []).map((child) => child.frame.url);
+            InspectorTest.expectThat(childURLs.includes(newURL), "Resource tree should report the new document URL after process swap.");
+            InspectorTest.expectFalse(childURLs.some((url) => url.includes("?static")), "Resource tree should not retain the previous process's URL after swap.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Tests that an iframe the aggregated resource tree lists before its first load commits is not listed as an about:blank placeholder under Site Isolation.</p>
+<iframe id="static-iframe" src="http://localhost:8000/site-isolation/inspector/network/resources/iframe-with-script.html?static"></iframe>
+</body>
