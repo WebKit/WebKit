@@ -39,6 +39,7 @@
 #include "TextShapingResultAndDisplayList.h"
 #include "WidthIterator.h"
 #include <ranges>
+#include <unicode/uchar.h>
 #include <wtf/MainThread.h>
 #include <wtf/MathExtras.h>
 #include <wtf/NeverDestroyed.h>
@@ -1496,6 +1497,48 @@ int FontCascade::offsetForPositionForComplexText(const TextRun& run, float x, bo
 {
     ComplexTextController controller(*this, run);
     return controller.offsetForPosition(x, includePartialGlyphs);
+}
+
+ResolvedEmojiPolicy FontCascade::resolveEmojiPolicy(FontVariantEmoji fontVariantEmoji, char32_t character)
+{
+    switch (fontVariantEmoji) {
+    case FontVariantEmoji::Normal:
+        // https://www.unicode.org/reports/tr51/#Presentation_Style
+        // There had been no clear line for implementers between three categories of Unicode characters:
+        // 1. emoji-default: those expected to have an emoji presentation by default, but can also have a text presentation
+        // 2. text-default: those expected to have a text presentation by default, but could also have an emoji presentation
+        // 3. text-only: those that should only have a text presentation
+        // These categories can be distinguished using properties listed in Annex A: Emoji Properties and Data Files.
+        // The first category are characters with Emoji=Yes and Emoji_Presentation=Yes.
+        // The second category are characters with Emoji=Yes and Emoji_Presentation=No.
+        // The third category are characters with Emoji=No.
+        if (isEmojiWithPresentationByDefault(character))
+            return ResolvedEmojiPolicy::RequireEmoji;
+#if ENABLE(EMOJI_POLICY_CHECKS_EMOJI_PROPERTIES)
+        if (isEmojiModifierBase(character) || isEmojiFitzpatrickModifier(character))
+            return ResolvedEmojiPolicy::RequireEmoji;
+#endif
+        return ResolvedEmojiPolicy::NoPreference;
+    case FontVariantEmoji::Unicode:
+        if (isEmojiWithPresentationByDefault(character))
+            return ResolvedEmojiPolicy::RequireEmoji;
+#if ENABLE(EMOJI_POLICY_CHECKS_EMOJI_PROPERTIES)
+        if (u_hasBinaryProperty(character, UCHAR_EMOJI))
+            return ResolvedEmojiPolicy::RequireText;
+#endif
+        return ResolvedEmojiPolicy::NoPreference;
+    case FontVariantEmoji::Text:
+        return ResolvedEmojiPolicy::RequireText;
+    case FontVariantEmoji::Emoji:
+#if ENABLE(EMOJI_POLICY_CHECKS_EMOJI_PROPERTIES)
+        if (!u_hasBinaryProperty(character, UCHAR_EMOJI))
+            return ResolvedEmojiPolicy::NoPreference;
+#endif
+        return ResolvedEmojiPolicy::RequireEmoji;
+    }
+
+    ASSERT_NOT_REACHED();
+    return ResolvedEmojiPolicy::NoPreference;
 }
 
 #if ENABLE(VERTICAL_ORIENTATION_FONT_MATCHING)

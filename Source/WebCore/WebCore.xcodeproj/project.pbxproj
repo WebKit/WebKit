@@ -9693,7 +9693,6 @@
 		1C66A8392A4F78700086DB6F /* WebGLCopyElementImageConfig.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WebGLCopyElementImageConfig.cpp; sourceTree = "<group>"; };
 		1C6FD8AC250A294D00D6E920 /* FontPlatformDataCoreText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FontPlatformDataCoreText.cpp; sourceTree = "<group>"; };
 		1C6FD8AD250A2E5300D6E920 /* GlyphPageCoreText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GlyphPageCoreText.cpp; sourceTree = "<group>"; };
-		1C6FD8AE250A311500D6E920 /* FontCascadeCoreText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FontCascadeCoreText.cpp; sourceTree = "<group>"; };
 		1C6FD8AF250A33CF00D6E920 /* FontCoreText.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FontCoreText.cpp; sourceTree = "<group>"; };
 		1C6FD8B0250A35F100D6E920 /* FontCocoa.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FontCocoa.cpp; sourceTree = "<group>"; };
 		1C81B9560E97330800266E07 /* PageInspectorController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PageInspectorController.h; sourceTree = "<group>"; };
@@ -26692,7 +26691,6 @@
 			children = (
 				1CAF56DE2530245A0017B472 /* DrawGlyphsRecorder.cpp */,
 				1CAF56D8253014570017B472 /* DrawGlyphsRecorder.h */,
-				1C6FD8AE250A311500D6E920 /* FontCascadeCoreText.cpp */,
 				1C6FD8AF250A33CF00D6E920 /* FontCoreText.cpp */,
 				1CDA9F6E2A04874C00DB5AB3 /* FontCustomPlatformDataCoreText.cpp */,
 				1C6FD8AC250A294D00D6E920 /* FontPlatformDataCoreText.cpp */,
