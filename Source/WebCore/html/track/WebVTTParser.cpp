@@ -46,6 +46,7 @@
 #include "VTTScanner.h"
 #include "WebVTTElement.h"
 #include "WebVTTTokenizer.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -399,7 +400,7 @@ bool WebVTTParser::checkAndStoreStyleSheet(StringView line)
         return true;
 
     bool hasProperties = false;
-    for (const auto& rule : childRules) {
+    for (const auto& rule : borrow(childRules)) {
         RefPtr styleRule = dynamicDowncast<StyleRule>(rule);
         if (!styleRule)
             return true;
@@ -718,7 +719,7 @@ void WebVTTTreeBuilder::constructTreeFromToken(Document& document)
             child->setAttributeWithoutSynchronization(WebVTTElement::voiceAttributeName(), m_token.annotation());
         else if (nodeType == WebVTTNodeType::Language) {
             m_languageStack.append(m_token.annotation());
-            child->setAttributeWithoutSynchronization(WebVTTElement::langAttributeName(), m_languageStack.last());
+            child->setAttributeWithoutSynchronization(WebVTTElement::langAttributeName(), copy(m_languageStack.last()));
         }
         protect(m_currentNode)->parserAppendChild(child);
         m_currentNode = WTF::move(child);

@@ -33,6 +33,7 @@
 #include "InbandTextTrack.h"
 #include "InbandTextTrackPrivate.h"
 #include "LoadableTextTrack.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -140,7 +141,7 @@ RefPtr<TextTrack> TextTrackList::getTrackById(const AtomString& id) const
     // Iterate the member vectors in the same order as item(): element tracks,
     // then addTextTrack() tracks, then in-band tracks.
     for (auto* tracks : { &m_elementTracks, &m_addTrackTracks, &m_inbandTracks }) {
-        for (auto& trackBase : *tracks) {
+        for (auto& trackBase : borrow(*tracks)) {
             Ref track = downcast<TextTrack>(trackBase);
             if (track->id() == id)
                 return track;
@@ -154,7 +155,7 @@ RefPtr<TextTrack> TextTrackList::getTrackById(const AtomString& id) const
 RefPtr<TextTrack> TextTrackList::getTrackById(TrackID id) const
 {
     for (auto* tracks : { &m_elementTracks, &m_addTrackTracks, &m_inbandTracks }) {
-        for (auto& trackBase : *tracks) {
+        for (auto& trackBase : borrow(*tracks)) {
             Ref track = downcast<TextTrack>(trackBase);
             if (track->trackId() == id)
                 return track;

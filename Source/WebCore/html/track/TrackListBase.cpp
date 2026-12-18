@@ -34,6 +34,7 @@
 #include "ScriptExecutionContext.h"
 #include "TrackEvent.h"
 #include "TrackOpaqueRoot.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -197,7 +198,7 @@ void TrackListBase::scheduleChangeEvent()
 
 bool TrackListBase::isAnyTrackEnabled() const
 {
-    for (auto& track : m_inbandTracks) {
+    for (auto& track : borrow(m_inbandTracks)) {
         if (track->enabled())
             return true;
     }

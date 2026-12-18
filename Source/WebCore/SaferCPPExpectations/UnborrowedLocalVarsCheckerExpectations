@@ -178,13 +178,6 @@ html/parser/HTMLSrcsetParser.cpp
 html/shadow/DateTimeEditElement.cpp
 html/shadow/MediaControlTextTrackContainerElement.cpp
 html/shadow/SelectFallbackButtonElement.cpp
-html/track/AudioTrackList.cpp
-html/track/TextTrack.cpp
-html/track/TextTrackCueList.cpp
-html/track/TextTrackList.cpp
-html/track/TrackListBase.cpp
-html/track/VideoTrackList.cpp
-html/track/WebVTTParser.cpp
 inspector/CommandLineAPIHost.cpp
 inspector/DOMEditor.cpp
 inspector/DOMPatchSupport.cpp

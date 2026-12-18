@@ -86,7 +86,6 @@ html/parser/HTMLDocumentParserFastPath.cpp
 html/parser/HTMLMetaCharsetParser.cpp
 html/parser/HTMLPreloadScanner.cpp
 html/parser/HTMLTokenizer.cpp
-html/track/WebVTTParser.cpp
 inspector/DOMPatchSupport.cpp
 inspector/InspectorFontData.cpp
 inspector/InspectorFrontendHost.cpp

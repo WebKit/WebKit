@@ -32,6 +32,7 @@
 #include "EventTargetInterfaces.h"
 #include "ScriptExecutionContext.h"
 #include "VideoTrack.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -75,7 +76,7 @@ VideoTrack* VideoTrackList::itemForBindings(unsigned index) const
 
 RefPtr<VideoTrack> VideoTrackList::getTrackById(const AtomString& id) const
 {
-    for (auto& inbandTrack : m_inbandTracks) {
+    for (auto& inbandTrack : borrow(m_inbandTracks)) {
         Ref track = downcast<VideoTrack>(inbandTrack);
         if (track->id() == id)
             return track;
@@ -85,7 +86,7 @@ RefPtr<VideoTrack> VideoTrackList::getTrackById(const AtomString& id) const
 
 RefPtr<VideoTrack> VideoTrackList::getTrackById(TrackID id) const
 {
-    for (auto& inbandTrack : m_inbandTracks) {
+    for (auto& inbandTrack : borrow(m_inbandTracks)) {
         Ref track = downcast<VideoTrack>(inbandTrack);
         if (track->trackId() == id)
             return track;

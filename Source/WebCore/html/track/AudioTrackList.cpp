@@ -31,6 +31,7 @@
 #include "AudioTrack.h"
 #include "ContextDestructionObserverInlines.h"
 #include "EventTargetInterfaces.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -83,7 +84,7 @@ AudioTrack* AudioTrackList::itemForBindings(unsigned index) const
 
 AudioTrack* AudioTrackList::firstEnabled() const
 {
-    for (auto& item : m_inbandTracks) {
+    for (auto& item : borrow(m_inbandTracks)) {
         if (item->enabled())
             return downcast<AudioTrack>(item.ptr());
     }
@@ -92,7 +93,7 @@ AudioTrack* AudioTrackList::firstEnabled() const
 
 RefPtr<AudioTrack> AudioTrackList::getTrackById(const AtomString& id) const
 {
-    for (auto& inbandTrack : m_inbandTracks) {
+    for (auto& inbandTrack : borrow(m_inbandTracks)) {
         Ref track = downcast<AudioTrack>(inbandTrack);
         if (track->id() == id)
             return track;
@@ -102,7 +103,7 @@ RefPtr<AudioTrack> AudioTrackList::getTrackById(const AtomString& id) const
 
 RefPtr<AudioTrack> AudioTrackList::getTrackById(TrackID id) const
 {
-    for (auto& inbandTrack : m_inbandTracks) {
+    for (auto& inbandTrack : borrow(m_inbandTracks)) {
         Ref track = downcast<AudioTrack>(inbandTrack);
         if (track->trackId() == id)
             return track;

@@ -50,6 +50,7 @@
 #include "VTTRegion.h"
 #include "VTTRegionList.h"
 #include <numeric>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -221,7 +222,7 @@ const Style::RuleSet* TextTrack::embeddedStyleRuleSet()
         Ref ruleSet = Style::RuleSet::create();
         {
             Style::RuleSetBuilder builder(ruleSet, MQ::MediaQueryEvaluator { screenAtom(), MQ::EvaluationResult::True });
-            for (auto& styleSheet : m_styleSheets)
+            for (auto& styleSheet : borrow(m_styleSheets))
                 builder.addRulesFromSheet(styleSheet);
         }
         m_embeddedStyleRuleSet = WTF::move(ruleSet);
@@ -462,7 +463,7 @@ void TextTrack::removeCuesNotInTimeRanges(const PlatformTimeRanges& buffered)
 
     INFO_LOG(LOGIDENTIFIER, "purging ", toPurge.size());
 
-    for (auto& cue : toPurge)
+    for (auto& cue : borrow(toPurge))
         removeCue(cue);
 }
 

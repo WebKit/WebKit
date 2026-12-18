@@ -31,6 +31,7 @@
 #include "TextTrackCueList.h"
 #include <algorithm>
 #include <ranges>
+#include <wtf/Borrow.h>
 
 // Checking sorting is too slow for general use; turn it on explicitly when working on this class.
 #undef CHECK_SORTING
@@ -90,7 +91,7 @@ TextTrackCueList& TextTrackCueList::activeCues()
         lazyInitialize(m_activeCues, create());
 
     Vector<Ref<TextTrackCue>> activeCuesVector;
-    for (auto& cue : m_vector) {
+    for (auto& cue : borrow(m_vector)) {
         if (cue->isActive())
             activeCuesVector.append(cue.copyRef());
     }
@@ -128,18 +129,25 @@ void TextTrackCueList::clear()
 
 void TextTrackCueList::updateCueIndex(const TextTrackCue& cue)
 {
-    auto vectorSpan = m_vector.span();
     auto cueIndex = this->cueIndex(cue);
-    auto valuesUntilCue = vectorSpan.first(cueIndex);
-    auto& movedCue = vectorSpan[cueIndex];
-    auto valuesAfterCue = vectorSpan.subspan(cueIndex + 1);
-    ASSERT_SORTED(valuesUntilCue);
-    ASSERT_SORTED(valuesAfterCue);
+    std::optional<size_t> newIndex;
+    {
+        Borrow vector { m_vector };
+        auto vectorSpan = vector->span();
+        auto valuesUntilCue = vectorSpan.first(cueIndex);
+        auto& movedCue = vectorSpan[cueIndex];
+        auto valuesAfterCue = vectorSpan.subspan(cueIndex + 1);
+        ASSERT_SORTED(valuesUntilCue);
+        ASSERT_SORTED(valuesAfterCue);
 
-    if (auto earlier = std::ranges::upper_bound(valuesUntilCue, movedCue, cueSortsBefore); earlier != valuesUntilCue.end())
-        m_vector.moveTo(cueIndex, earlier - valuesUntilCue.begin());
-    else if (auto later = std::ranges::upper_bound(valuesAfterCue, movedCue, cueSortsBefore); later != valuesAfterCue.begin())
-        m_vector.moveTo(cueIndex, cueIndex + (later - valuesAfterCue.begin()));
+        if (auto earlier = std::ranges::upper_bound(valuesUntilCue, movedCue, cueSortsBefore); earlier != valuesUntilCue.end())
+            newIndex = earlier - valuesUntilCue.begin();
+        else if (auto later = std::ranges::upper_bound(valuesAfterCue, movedCue, cueSortsBefore); later != valuesAfterCue.begin())
+            newIndex = cueIndex + (later - valuesAfterCue.begin());
+    }
+
+    if (newIndex)
+        m_vector.moveTo(cueIndex, *newIndex);
 
     ASSERT_SORTED(m_vector);
 }
