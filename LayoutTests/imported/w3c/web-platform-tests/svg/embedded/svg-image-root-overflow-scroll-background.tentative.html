@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG image in CSS background-image: overflow="scroll" on the root svg element</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/render.html#OverflowAndClipProperties">
+<link rel="match" href="../struct/reftests/reference/green-100x100.html">
+<meta name="assert" content="An SVG document used as an image cannot be scrolled, so the root svg element gets no scrollbars from overflow=scroll, when the image is a CSS background.">
+<!--
+  The SVG styles its scrollbars so that a scrollbar, if one is drawn, is red and takes
+  space even where the platform uses overlay scrollbars. Browsers that do not support
+  ::-webkit-scrollbar can only fail this test where scrollbars are always shown.
+-->
+<!-- "<\/style>" in the CSS string is "</style>" for CSS, but does not end this style element. -->
+<style>
+  div {
+    width: 100px;
+    height: 100px;
+    background-color: red;
+    background-repeat: no-repeat;
+    background-image: url("data:image/svg+xml,\
+      <svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' overflow='scroll'>\
+        <style>::-webkit-scrollbar { width: 20px; height: 20px; background: red; }<\/style>\
+        <rect width='100' height='100' fill='green'/>\
+      </svg>");
+  }
+</style>
+<div></div>
