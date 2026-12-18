@@ -3876,6 +3876,30 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         (rule["action"] as? [String: Any])?["type"] as? String
     }
 
+    /// The `url-filter` of each rule a block rule with this condition converts to.
+    private func convertedURLFilters(for condition: [String: Any]) throws -> [String] {
+        let rule: [String: Any] = [
+            "id": 1,
+            "action": ["type": "block"],
+            "condition": condition,
+        ]
+
+        let validatedRule = unsafe _WKWebExtensionDeclarativeNetRequestRule(dictionary: rule, rulesetID: "Test Ruleset", errorString: nil)
+        let convertedRules = try #require(validatedRule?.ruleInWebKitFormat)
+
+        return convertedRules.compactMap { convertedRule in
+            (convertedRule["trigger"] as? [String: Any])?["url-filter"] as? String
+        }
+    }
+
+    /// Whether any of the regular expressions, one per converted rule, finds a match in the URL, ignoring case like content rule lists do.
+    private func anyRegexFindsMatch(_ patterns: [String], in url: String) throws -> Bool {
+        try patterns.contains { pattern in
+            let expression = try NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+            return expression.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)) != nil
+        }
+    }
+
     @Test
     func requiredAndOptionalKeys() {
         let rule1: [String: Any] = [
@@ -4654,7 +4678,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         func testPattern(
             _ requestDomain: String,
             _ urlFilter: String?,
-            _ expectedRegexPattern: String,
+            _ expectedRegexPatterns: String...,
             sourceLocation: SourceLocation = #_sourceLocation
         ) throws {
             var condition: [String: Any] = [
@@ -4677,29 +4701,33 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
                 rulesetID: "Test Ruleset",
                 errorString: nil
             )
-            let convertedRule = try #require(validatedRule?.ruleInWebKitFormat.first, sourceLocation: sourceLocation)
+            let convertedRules = try #require(validatedRule?.ruleInWebKitFormat, sourceLocation: sourceLocation)
 
-            let correctRuleConversion = withDebugIdentifiers([
-                "action": [
-                    "type": "block"
-                ],
-                "trigger": [
-                    "url-filter": expectedRegexPattern,
-                    "resource-type": ["script"],
-                ],
-            ])
+            let correctRuleConversions = expectedRegexPatterns.map { expectedRegexPattern in
+                withDebugIdentifiers([
+                    "action": [
+                        "type": "block"
+                    ],
+                    "trigger": [
+                        "url-filter": expectedRegexPattern,
+                        "resource-type": ["script"],
+                    ],
+                ])
+            }
 
-            #expect(convertedRule as NSDictionary == correctRuleConversion as NSDictionary, sourceLocation: sourceLocation)
+            #expect(convertedRules as NSArray == correctRuleConversions as NSArray, sourceLocation: sourceLocation)
         }
 
         // No URL filter
         try testPattern("apple.com", nil, "^[^:]+://+([^:/]+\\.)?apple\\.com")
 
         // URL filter contains the request domain
-        try testPattern("com", ".com/foo/bar", "^[^:]+://+([^:/]+\\.)?\\.com/foo/bar")
+        try testPattern("com", ".com/foo/bar", "^[^:]+://+([^:/]+\\.)?.*\\.com/foo/bar")
+        try testPattern("example.com", "example.com", "^[^:]+://+([^:/]+\\.)?example\\.com")
+        try testPattern("example.com", "||ads.example.com^", "^[^:]+://+([^:/]+\\.)?ads\\.example\\.com[^a-zA-Z0-9_.%-]")
 
         // Part of the request domain is in the URL filter
-        try testPattern("foo.com", "bar-*.com", "^[^:]+://+([^:/]+\\.)?bar-.*foo\\.com")
+        try testPattern("foo.com", "bar-*.com", "^[^:]+://+([^:/]+\\.)?bar-.*\\.foo\\.com")
         try testPattern("foo.com", "foo.*/bar/baz", "^[^:]+://+([^:/]+\\.)?foo\\.com.*/bar/baz")
 
         // || or :// prefix in the URL filter
@@ -4712,6 +4740,150 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         // Concatenating the request domain and URL filter
         try testPattern("com", "/foo/bar", "^[^:]+://+([^:/]+\\.)?com.*/foo/bar")
         try testPattern("com", "&foo=bar|", "^[^:]+://+([^:/]+\\.)?com.*&foo=bar$")
+
+        // Only letters in common with the request domain
+        try testPattern("ads.example.com", "/ads/", "^[^:]+://+([^:/]+\\.)?ads\\.example\\.com.*/ads/")
+        try testPattern("ads.example.com", "ads.js", "^[^:]+://+([^:/]+\\.)?ads\\.example\\.com.*ads\\.js")
+
+        // The URL filter names a parent of the request domain
+        try testPattern("cdn.example.com", "||*.example.com", "^[^:]+://+([^:/]+\\.)?cdn\\.example\\.com")
+        try testPattern("cdn.example.com", "||example.com/ads", "^[^:]+://+([^:/]+\\.)?cdn\\.example\\.com/ads")
+        try testPattern("example.com", ".com/foo/bar", "^[^:]+://+([^:/]+\\.)?example\\.com/foo/bar")
+
+        // Start anchor
+        try testPattern(
+            "example.com",
+            "|https://",
+            "^https://example\\.com",
+            "^https://.*\\.example\\.com"
+        )
+        try testPattern("example.com", "|https://*/ads", "^https://.*example\\.com/ads")
+        try testPattern("example.com", "|https://example.com/ads", "^https://example\\.com/ads")
+        try testPattern("example.com", "|*/ads", "^[^:]+://+([^:/]+\\.)?example\\.com.*/ads")
+
+        // Leading wildcard
+        try testPattern("example.com", "*/ads", "^[^:]+://+([^:/]+\\.)?example\\.com.*/ads")
+    }
+
+    @Test
+    func requestDomainsWithStartAnchoredURLFilterMatchTheSchemeAndDomain() throws {
+        let condition: [String: Any] = ["urlFilter": "|https://", "requestDomains": ["example.com"], "resourceTypes": ["script"]]
+        let urlFilters = try convertedURLFilters(for: condition)
+
+        for url in ["https://example.com/", "https://www.example.com/ads.js", "https://example.com:8080/"] {
+            #expect(try anyRegexFindsMatch(urlFilters, in: url), "\(url) should match")
+        }
+
+        for url in ["http://example.com/", "https://notexample.com/"] {
+            #expect(try !anyRegexFindsMatch(urlFilters, in: url), "\(url) should not match")
+        }
+    }
+
+    @Test
+    func requestDomainsWithStartAnchoredURLFilterThatNamesTheHost() throws {
+        let condition: [String: Any] = [
+            "urlFilter": "|https://example.com/ads",
+            "requestDomains": ["example.com"],
+            "resourceTypes": ["script"],
+        ]
+        let urlFilters = try convertedURLFilters(for: condition)
+
+        for url in ["https://example.com/ads", "https://example.com/ads/banner.js"] {
+            #expect(try anyRegexFindsMatch(urlFilters, in: url), "\(url) should match")
+        }
+
+        for url in ["http://example.com/ads", "https://example.com/other"] {
+            #expect(try !anyRegexFindsMatch(urlFilters, in: url), "\(url) should not match")
+        }
+    }
+
+    @Test
+    func requestDomainsWithStartAnchoredURLFilterThatNamesAParentDomain() throws {
+        // The filter pins the host to example.com, which is not under cdn.example.com.
+        let condition: [String: Any] = [
+            "urlFilter": "|https://example.com/",
+            "requestDomains": ["cdn.example.com"],
+            "resourceTypes": ["script"],
+        ]
+        let urlFilters = try convertedURLFilters(for: condition)
+
+        for url in ["https://example.com/", "https://cdn.example.com/", "https://a.cdn.example.com/"] {
+            #expect(try !anyRegexFindsMatch(urlFilters, in: url), "\(url) should not match")
+        }
+    }
+
+    @Test
+    func requestDomainsWithURLFilterThatOnlySharesLettersWithTheDomain() throws {
+        let condition: [String: Any] = ["urlFilter": "/ads/", "requestDomains": ["ads.example.com"], "resourceTypes": ["script"]]
+        let urlFilters = try convertedURLFilters(for: condition)
+
+        for url in ["https://ads.example.com/ads/banner.js", "https://www.ads.example.com/x/ads/y"] {
+            #expect(try anyRegexFindsMatch(urlFilters, in: url), "\(url) should match")
+        }
+
+        for url in ["https://ads.example.com/other/banner.js", "https://example.com/ads/banner.js"] {
+            #expect(try !anyRegexFindsMatch(urlFilters, in: url), "\(url) should not match")
+        }
+    }
+
+    @Test
+    func requestDomainsWithURLFilterThatNamesAParentDomain() throws {
+        let condition: [String: Any] = [
+            "urlFilter": "||example.com/ads",
+            "requestDomains": ["cdn.example.com"],
+            "resourceTypes": ["script"],
+        ]
+        let urlFilters = try convertedURLFilters(for: condition)
+
+        for url in ["https://cdn.example.com/ads.js", "https://a.cdn.example.com/ads/banner.js"] {
+            #expect(try anyRegexFindsMatch(urlFilters, in: url), "\(url) should match")
+        }
+
+        for url in ["https://cdn.example.com/other.js", "https://www.example.com/ads.js"] {
+            #expect(try !anyRegexFindsMatch(urlFilters, in: url), "\(url) should not match")
+        }
+    }
+
+    @Test
+    func requestDomainsWithWildcardSubdomainURLFilterKeepTheDot() throws {
+        let condition: [String: Any] = ["urlFilter": "||*.example.com", "requestDomains": ["cdn.example.com"], "resourceTypes": ["script"]]
+        let urlFilters = try convertedURLFilters(for: condition)
+
+        for url in ["https://cdn.example.com/", "https://a.cdn.example.com/x.js"] {
+            #expect(try anyRegexFindsMatch(urlFilters, in: url), "\(url) should match")
+        }
+
+        for url in ["https://notcdn.example.com/", "https://www.example.com/"] {
+            #expect(try !anyRegexFindsMatch(urlFilters, in: url), "\(url) should not match")
+        }
+    }
+
+    @Test
+    func requestDomainsWithURLFilterThatStartsWithADot() throws {
+        let condition: [String: Any] = ["urlFilter": ".com/foo/bar", "requestDomains": ["com"], "resourceTypes": ["script"]]
+        let urlFilters = try convertedURLFilters(for: condition)
+
+        for url in ["https://example.com/foo/bar", "https://www.example.com/foo/bar?x=1"] {
+            #expect(try anyRegexFindsMatch(urlFilters, in: url), "\(url) should match")
+        }
+
+        for url in ["https://example.org/foo/bar", "https://example.com/foo"] {
+            #expect(try !anyRegexFindsMatch(urlFilters, in: url), "\(url) should not match")
+        }
+    }
+
+    @Test
+    func requestDomainsWithHostURLFilterWithLeadingLabelsKeepTheDot() throws {
+        let condition: [String: Any] = ["urlFilter": "bar-*.com", "requestDomains": ["foo.com"], "resourceTypes": ["script"]]
+        let urlFilters = try convertedURLFilters(for: condition)
+
+        for url in ["https://bar-x.foo.com/", "https://bar-x.y.foo.com/script.js"] {
+            #expect(try anyRegexFindsMatch(urlFilters, in: url), "\(url) should match")
+        }
+
+        for url in ["https://bar-foo.com/", "https://www.foo.com/"] {
+            #expect(try !anyRegexFindsMatch(urlFilters, in: url), "\(url) should not match")
+        }
     }
 
     @Test

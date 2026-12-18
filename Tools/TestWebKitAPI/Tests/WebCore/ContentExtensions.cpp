@@ -435,6 +435,19 @@ TEST_F(ContentExtensionTest, DotDoesNotIncludeEndOfLine)
     testRequest(backend, mainDocumentRequest("https://webkit.org/z"_s), { variantIndex<ContentExtensions::BlockLoadAction> });
 }
 
+TEST_F(ContentExtensionTest, RequestDomainWithStartAnchoredURLFilter)
+{
+    // The two url-filters that a requestDomains entry of example.com with the urlFilter "|https://" converts to.
+    auto backend = makeBackend("[{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\"^https://example\\\\.com\"}},{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\"^https://.*\\\\.example\\\\.com\"}}]"_s);
+
+    testRequest(backend, mainDocumentRequest("https://example.com/"_s), { variantIndex<ContentExtensions::BlockLoadAction> });
+    testRequest(backend, mainDocumentRequest("https://example.com:8080/"_s), { variantIndex<ContentExtensions::BlockLoadAction> });
+    testRequest(backend, mainDocumentRequest("https://www.example.com/ads.js"_s), { variantIndex<ContentExtensions::BlockLoadAction> });
+
+    testRequest(backend, mainDocumentRequest("http://example.com/"_s), { });
+    testRequest(backend, mainDocumentRequest("https://notexample.com/"_s), { });
+}
+
 TEST_F(ContentExtensionTest, PrefixInfixSuffixExactMatch)
 {
     auto backend = makeBackend("[{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\"infix\"}},"
