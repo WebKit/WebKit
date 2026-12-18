@@ -1,0 +1,50 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<ol aria-label="Steps">
+<li id="cart-item">Cart Review</li>
+<li id="shipping-item" aria-current="step">Shipping Information</li>
+<li id="payment-item">Payment</li>
+</ol>
+
+<ul aria-label="Pages">
+<li aria-current="page"><a id="link-in-current-item" href="#">Home</a></li>
+</ul>
+
+<ul aria-label="Sections">
+<li id="outer-item" aria-current="page">Getting started<ul><li id="nested-item">Install</li></ul></li>
+</ul>
+
+<div aria-current="page"><button id="button-in-current-container">Button</button></div>
+
+<script>
+var output = "This test ensures that the aria-current state of a container is exposed on its non-control children, while controls and links inside it keep their own state, and an item in a nested list does not take the state of the item containing that list.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var shippingText = accessibilityController.accessibleElementById("shipping-item").childAtIndex(0);
+    output += expect("shippingText.currentStateValue", "'step'");
+    output += expect("accessibilityController.accessibleElementById('cart-item').childAtIndex(0).currentStateValue", "'false'");
+    output += expect("accessibilityController.accessibleElementById('payment-item').childAtIndex(0).currentStateValue", "'false'");
+    output += expect("accessibilityController.accessibleElementById('link-in-current-item').currentStateValue", "'false'");
+    output += expect("accessibilityController.accessibleElementById('button-in-current-container').currentStateValue", "'false'");
+    output += expect("accessibilityController.accessibleElementById('outer-item').childAtIndex(0).currentStateValue", "'page'");
+    output += expect("accessibilityController.accessibleElementById('nested-item').childAtIndex(0).currentStateValue", "'false'");
+
+    document.getElementById("shipping-item").setAttribute("aria-current", "false");
+    setTimeout(async function() {
+        output += await expectAsync("shippingText.currentStateValue", "'false'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

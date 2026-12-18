@@ -1,0 +1,21 @@
+This test ensures that the aria-current state of a container is exposed on its non-control children, while controls and links inside it keep their own state, and an item in a nested list does not take the state of the item containing that list.
+
+PASS: shippingText.currentStateValue === 'step'
+PASS: accessibilityController.accessibleElementById('cart-item').childAtIndex(0).currentStateValue === 'false'
+PASS: accessibilityController.accessibleElementById('payment-item').childAtIndex(0).currentStateValue === 'false'
+PASS: accessibilityController.accessibleElementById('link-in-current-item').currentStateValue === 'false'
+PASS: accessibilityController.accessibleElementById('button-in-current-container').currentStateValue === 'false'
+PASS: accessibilityController.accessibleElementById('outer-item').childAtIndex(0).currentStateValue === 'page'
+PASS: accessibilityController.accessibleElementById('nested-item').childAtIndex(0).currentStateValue === 'false'
+PASS: shippingText.currentStateValue === 'false'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Cart Review
+Shipping Information
+Payment
+Home
+Getting started
+Install
+Button

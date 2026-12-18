@@ -3531,7 +3531,18 @@ static RenderObject* rendererForView(WAKView* view)
     if (![self _prepareAccessibilityCall])
         return nil;
 
-    return protect(self.axBackingObject)->currentValue().createNSString().autorelease();
+    RefPtr<AXCoreObject> backingObject = self.axBackingObject;
+    if (backingObject->supportsCurrent() || backingObject->isControl() || backingObject->isLink())
+        return backingObject->currentValue().createNSString().autorelease();
+
+    // Containers like list items are not accessibility elements on iOS when they contain text, so expose their current state on their accessible children.
+    for (RefPtr ancestor = backingObject->parentObjectUnignored(); ancestor && !ancestor->isWebArea() && !ancestor->isList(); ancestor = ancestor->parentObjectUnignored()) {
+        if (ancestor->supportsCurrent())
+            return ancestor->currentValue().createNSString().autorelease();
+        if ([protect(ancestor->wrapper()) isAccessibilityElement])
+            break;
+    }
+    return backingObject->currentValue().createNSString().autorelease();
 }
 
 - (NSString *)accessibilitySortDirection
