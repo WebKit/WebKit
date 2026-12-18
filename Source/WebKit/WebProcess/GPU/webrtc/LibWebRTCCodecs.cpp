@@ -264,9 +264,6 @@ void LibWebRTCCodecs::ensureGPUProcessConnectionOnMainThreadWithLock()
     m_connection = connection.copyRef();
     m_videoFrameObjectHeapProxy = gpuConnection->videoFrameObjectHeapProxy();
     connection->addWorkQueueMessageReceiver(Messages::LibWebRTCCodecs::messageReceiverName(), m_queue, *this);
-
-    if (m_loggingLevel)
-        connection->send(Messages::LibWebRTCCodecsProxy::SetRTCLoggingLevel { *m_loggingLevel }, 0);
 }
 
 // May be called on any thread.
@@ -1337,15 +1334,6 @@ void LibWebRTCCodecs::clearConnection()
             setEncoderConnection(*encoder, *connection);
         }
     });
-}
-
-void LibWebRTCCodecs::setLoggingLevel(WTFLogLevel level)
-{
-    m_loggingLevel = level;
-
-    Locker locker { m_connectionLock };
-    if (RefPtr connection = m_connection)
-        connection->send(Messages::LibWebRTCCodecsProxy::SetRTCLoggingLevel(level), 0);
 }
 
 IPC::Connection* LibWebRTCCodecs::encoderConnection(Encoder& encoder)

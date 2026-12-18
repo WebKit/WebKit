@@ -204,14 +204,6 @@ RefPtr<RTCDataChannelRemoteHandlerConnection> LibWebRTCProvider::createRTCDataCh
     return &RTCDataChannelRemoteManager::singleton().remoteHandlerConnection();
 }
 
-void LibWebRTCProvider::setLoggingLevel(WTFLogLevel level)
-{
-    WebCore::LibWebRTCProvider::setLoggingLevel(level);
-#if PLATFORM(COCOA)
-    protect(WebProcess::singleton().libWebRTCCodecs())->setLoggingLevel(level);
-#endif
-}
-
 void LibWebRTCProvider::willCreatePeerConnectionFactory()
 {
 #if ENABLE(GPU_PROCESS) && PLATFORM(COCOA) && !PLATFORM(MACCATALYST)

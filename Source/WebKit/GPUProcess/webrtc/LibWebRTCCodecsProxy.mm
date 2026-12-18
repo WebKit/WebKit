@@ -43,19 +43,13 @@
 #import <WebCore/CVUtilities.h>
 #import <WebCore/FrameRateMonitor.h>
 #import <WebCore/HEVCUtilitiesCocoa.h>
-#import <WebCore/LibWebRTCProvider.h>
 #import <WebCore/PixelBufferConformerCV.h>
+#import <WebCore/PlatformMediaCapabilitiesInfo.h>
 #import <WebCore/VideoFrameCV.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/MediaTime.h>
 #import <wtf/Scope.h>
 #import <wtf/TZoneMallocInlines.h>
-
-WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
-
-#include <webrtc/webkit_sdk/WebKit/WebKitDecoder.h>
-
-WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 
 #import <pal/cf/CoreMediaSoftLink.h>
 #import <WebCore/CoreVideoSoftLink.h>
@@ -571,11 +565,6 @@ bool LibWebRTCCodecsProxy::allowsExitUnderMemoryPressure() const
 {
     assertIsMainRunLoop();
     return !m_hasEncodersOrDecoders;
-}
-
-void LibWebRTCCodecsProxy::setRTCLoggingLevel(WTFLogLevel level)
-{
-    WebCore::LibWebRTCProvider::setRTCLogging(level);
 }
 
 void LibWebRTCCodecsProxy::updateSharedPreferencesForWebProcess(SharedPreferencesForWebProcess sharedPreferencesForWebProcess)

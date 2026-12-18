@@ -79,7 +79,6 @@ private:
     void disableNonLocalhostConnections() final;
     void startedNetworkThread() final;
     RefPtr<WebCore::RTCDataChannelRemoteHandlerConnection> createRTCDataChannelRemoteHandlerConnection() final;
-    void setLoggingLevel(WTFLogLevel) final;
 
     void willCreatePeerConnectionFactory() final;
 
