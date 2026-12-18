@@ -1107,7 +1107,9 @@ void DocumentLoader::responseReceived(ResourceResponse&& response, CompletionHan
         return;
     }
 
-    RefPtr<SubresourceLoader> mainResourceLoader = this->mainResourceLoader();
+    bool isFromMemoryCache = m_response.source() == ResourceResponse::Source::MemoryCache
+        || m_response.source() == ResourceResponse::Source::MemoryCacheAfterValidation;
+    RefPtr<SubresourceLoader> mainResourceLoader = isFromMemoryCache ? nullptr : this->mainResourceLoader();
     if (mainResourceLoader)
         mainResourceLoader->markInAsyncResponsePolicyCheck();
 

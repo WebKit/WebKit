@@ -28,7 +28,9 @@
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
+#import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import <wtf/darwin/DispatchExtras.h>
 #import <wtf/text/MakeString.h>
 
 @interface LoadingMessageHandler : NSObject <WKScriptMessageHandler>
@@ -216,6 +218,184 @@ TEST(WebKit, NavigateToInFlightPrefetchWithErrorResponse)
         EXPECT_EQ(static_cast<NSHTTPURLResponse *>(response).statusCode, 200);
         EXPECT_WK_STREQ(@"text/html", response.MIMEType);
     }
+}
+
+TEST(WebKit, TwoMainFramesJoinInFlightPrefetchWithStaggeredResponsePolicy)
+{
+    static constexpr auto main =
+        "<script type='speculationrules'>{\"prefetch\":[{\"source\":\"list\",\"urls\":[\"/shared\"]}]}</script>"
+        "<a id='link' href='/shared'>link</a>"_s;
+
+    std::optional<Connection> prefetchConnection;
+    size_t prefetchRequests = 0;
+    size_t fallbackRequests = 0;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/shared"_s) {
+                if (contains(request.span(), "Sec-Purpose: prefetch"_span)) {
+                    ++prefetchRequests;
+                    prefetchConnection = connection;
+                    co_return;
+                }
+                ++fallbackRequests;
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/html"_s } }, "<html><body>FALLBACK</body></html>"_s).serialize());
+                continue;
+            }
+            co_await connection.awaitableSend(HTTPResponse(main).serialize());
+        }
+    }, HTTPServer::Protocol::Https);
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration preferences].javaScriptCanOpenWindowsAutomatically = YES;
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500) configuration:configuration.get()]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [delegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:delegate.get()];
+
+    __block RetainPtr<TestWKWebView> popupWebView;
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    uiDelegate.get().createWebViewWithConfiguration = ^WKWebView *(WKWebViewConfiguration *popupConfig, WKNavigationAction *, WKWindowFeatures *) {
+        popupWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500) configuration:popupConfig]);
+        [popupWebView setNavigationDelegate:delegate.get()];
+        return popupWebView.get();
+    };
+    [webView setUIDelegate:uiDelegate.get()];
+
+    [webView loadRequest:server.request()];
+    [delegate waitForDidFinishNavigation];
+    while (!prefetchConnection)
+        TestWebKitAPI::Util::spinRunLoop();
+
+    __block unsigned sharedPolicyCount = 0;
+    __block unsigned finishedCount = 0;
+    delegate.get().decidePolicyForNavigationResponse = ^(WKNavigationResponse *navigationResponse, void (^completionHandler)(WKNavigationResponsePolicy)) {
+        if ([navigationResponse.response.URL.path isEqualToString:@"/shared"]) {
+            unsigned index = ++sharedPolicyCount;
+            if (index == 1) {
+                completionHandler(WKNavigationResponsePolicyAllow);
+                return;
+            }
+            void (^copiedHandler)(WKNavigationResponsePolicy) = Block_copy(completionHandler);
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(100 * NSEC_PER_MSEC)), mainDispatchQueueSingleton(), ^{
+                copiedHandler(WKNavigationResponsePolicyAllow);
+                Block_release(copiedHandler);
+            });
+            return;
+        }
+        completionHandler(WKNavigationResponsePolicyAllow);
+    };
+    delegate.get().didFinishNavigation = ^(WKWebView *navigatingWebView, WKNavigation *) {
+        if ([navigatingWebView.URL.path isEqualToString:@"/shared"])
+            ++finishedCount;
+    };
+
+    [webView evaluateJavaScript:@"window.open('/shared'); document.getElementById('link').click();" completionHandler:nil];
+    while (!popupWebView)
+        TestWebKitAPI::Util::spinRunLoop();
+    TestWebKitAPI::Util::runFor(0.1_s);
+
+    prefetchConnection->send(
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Type: text/html; charset=utf-8\r\n"
+        "Cache-Control: max-age=60\r\n"
+        "Content-Length: 37\r\n"
+        "Connection: close\r\n\r\n"
+        "<html><body>SHARED_BODY</body></html>"_s);
+
+    while (finishedCount < 2)
+        TestWebKitAPI::Util::spinRunLoop();
+
+    EXPECT_EQ(prefetchRequests, 1u);
+    EXPECT_EQ(fallbackRequests, 0u);
+    EXPECT_EQ(sharedPolicyCount, 2u);
+    EXPECT_WK_STREQ(@"SHARED_BODY", [webView stringByEvaluatingJavaScript:@"document.body.innerText"]);
+    EXPECT_WK_STREQ(@"SHARED_BODY", [popupWebView stringByEvaluatingJavaScript:@"document.body.innerText"]);
+}
+
+TEST(WebKit, CompetingNavigationDuringViewTransitionOnInFlightPrefetch)
+{
+    static constexpr auto main =
+        "<style>@view-transition { navigation: auto; }</style>"
+        "<script type='speculationrules'>{\"prefetch\":[{\"source\":\"list\",\"urls\":[\"/target\"]}]}</script>"
+        "<a id='link' href='/target'>link</a>"_s;
+
+    std::optional<Connection> prefetchConnection;
+    bool prefetchHeadersSent = false;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/target"_s) {
+                if (contains(request.span(), "Sec-Purpose: prefetch"_span)) {
+                    co_await connection.awaitableSend(
+                        "HTTP/1.1 200 OK\r\n"
+                        "Content-Type: text/html; charset=utf-8\r\n"
+                        "Cache-Control: max-age=60\r\n"
+                        "Transfer-Encoding: chunked\r\n"
+                        "Connection: close\r\n\r\n"
+                        "13\r\n<html><body>TARGET_\r\n"_s);
+                    prefetchConnection = connection;
+                    prefetchHeadersSent = true;
+                    co_return;
+                }
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/html"_s } }, "<html><body>FALLBACK</body></html>"_s).serialize());
+                continue;
+            }
+            co_await connection.awaitableSend(HTTPResponse(main).serialize());
+        }
+    }, HTTPServer::Protocol::Https);
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [delegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:delegate.get()];
+
+    [webView loadRequest:server.request()];
+    [delegate waitForDidFinishNavigation];
+    while (!prefetchHeadersSent)
+        TestWebKitAPI::Util::spinRunLoop();
+    TestWebKitAPI::Util::runFor(0.1_s);
+
+    __block unsigned targetPolicyCount = 0;
+    __block bool finished = false;
+    __block bool sentChunk2 = false;
+    auto finishPrefetchIfNeeded = ^{
+        if (sentChunk2)
+            return;
+        sentChunk2 = true;
+        prefetchConnection->send("12\r\nDONE</body></html>\r\n0\r\n\r\n"_s);
+    };
+    delegate.get().decidePolicyForNavigationResponse = ^(WKNavigationResponse *navigationResponse, void (^completionHandler)(WKNavigationResponsePolicy)) {
+        if ([navigationResponse.response.URL.path isEqualToString:@"/target"]) {
+            unsigned count = ++targetPolicyCount;
+            if (count == 1) {
+                completionHandler(WKNavigationResponsePolicyAllow);
+                // Immediately start a competing navigation to the same in-flight prefetch while view transition capture is pending.
+                [webView evaluateJavaScript:@"document.getElementById('link').click()" completionHandler:nil];
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(200 * NSEC_PER_MSEC)), mainDispatchQueueSingleton(), finishPrefetchIfNeeded);
+                return;
+            }
+            void (^copiedHandler)(WKNavigationResponsePolicy) = Block_copy(completionHandler);
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(50 * NSEC_PER_MSEC)), mainDispatchQueueSingleton(), ^{
+                copiedHandler(WKNavigationResponsePolicyAllow);
+                Block_release(copiedHandler);
+                finishPrefetchIfNeeded();
+            });
+            return;
+        }
+        completionHandler(WKNavigationResponsePolicyAllow);
+    };
+    delegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finished = true;
+    };
+
+    [webView evaluateJavaScript:@"document.getElementById('link').click()" completionHandler:nil];
+    EXPECT_TRUE(TestWebKitAPI::Util::runFor(&finished, 3_s));
+    EXPECT_FALSE([webView isLoading]);
+    EXPECT_WK_STREQ(@"/target", [webView URL].path);
+    EXPECT_WK_STREQ(@"TARGET_DONE", [webView stringByEvaluatingJavaScript:@"document.body.innerText"]);
 }
 
 } // namespace TestWebKitAPI
