@@ -74,6 +74,8 @@ void MicrotaskQueue::performMicrotaskCheckpoint(JSC::VM& vm)
     SetForScope change(m_performingMicrotaskCheckpoint, true);
     JSC::JSLockHolder locker(vm);
     auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+    ASSERT_WITH_SECURITY_IMPLICATION(!catchScope.exception() || vm.hasPendingTerminationException());
+    catchScope.clearExceptionExceptTermination();
     {
         SUPPRESS_UNCOUNTED_ARG auto& data = threadGlobalDataSingleton();
         auto* previousState = data.currentState();
