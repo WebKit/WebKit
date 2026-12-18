@@ -642,7 +642,7 @@ LayoutUnit RenderBox::constrainLogicalWidthByMinMax(LayoutUnit logicalWidth, Lay
         auto& width = styleToUse.logicalWidth();
         if (!width.isAuto() && !width.isMinContent() && !width.isMaxContent())
             return false;
-        if (effectiveOverflowInlineDirection() != Overflow::Visible)
+        if (isScrollableOverflow(effectiveOverflowInlineDirection()))
             return false;
         // A stretched flex/grid item's cross size is determined by the container, not the aspect ratio.
         if (hasStretchedLogicalWidth())
@@ -689,7 +689,7 @@ LayoutUnit RenderBox::constrainLogicalHeightByMinMax(LayoutUnit logicalHeight, s
             return false;
         if (!intrinsicContentHeight)
             return false;
-        if (effectiveOverflowBlockDirection() != Overflow::Visible)
+        if (isScrollableOverflow(effectiveOverflowBlockDirection()))
             return false;
         // Stretch only overrides the automatic minimum when the container has a definite cross size.
         // For grid items, align-self: normal: "If the grid item has no preferred aspect ratio, [...] the grid item is sized as for align-self: stretch. Otherwise, the grid item is sized consistent with the size calculation rules for block-level elements for the corresponding axis." https://drafts.csswg.org/css-grid-1/#grid-item-sizing

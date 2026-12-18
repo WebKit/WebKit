@@ -1,0 +1,8 @@
+The target has a 100px size from its aspect ratio, but its content is 200px x 200px. A box with overflow: clip isn't a scroll container, so the automatic minimum size raises its ratio-dependent axis to 200px. A box with overflow: hidden is a scroll container, so that axis stays 100px.
+
+
+PASS .target 1
+PASS .target 2
+PASS .target 3
+PASS .target 4
+
