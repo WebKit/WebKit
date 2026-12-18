@@ -84,6 +84,7 @@
 #include <wtf/FileSystem.h>
 #include <wtf/HashMap.h>
 #include <wtf/MainThread.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/URL.h>
 #include <wtf/UUID.h>
 #include <wtf/text/Base64.h>
@@ -99,6 +100,9 @@
 #endif
 
 #if ENABLE(WEBDRIVER_BIDI)
+#include "APIDownloadClient.h"
+#include "AuthenticationChallengeProxy.h"
+#include "AuthenticationManager.h"
 #include "BidiBrowserAgent.h"
 #include "BidiEmulationAgent.h"
 #include "BidiEventNames.h"
@@ -107,6 +111,11 @@
 #include "BidiScriptAgent.h"
 #include "IdentifierTypes.h"
 #include "WebDriverBidiProcessor.h"
+#include <wtf/posix/POSIXExtras.h>
+#endif
+
+#if PLATFORM(COCOA)
+#include <wtf/darwin/DarwinExtras.h>
 #endif
 
 #if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
@@ -223,6 +232,10 @@ WebAutomationSession::WebAutomationSession(bool siteIsolationEnabled)
 
 WebAutomationSession::~WebAutomationSession()
 {
+#if ENABLE(SANDBOX_EXTENSIONS)
+    for (Ref sandboxExtension : m_sandboxExtensions.values())
+        sandboxExtension->revoke();
+#endif
 #if ENABLE(REMOTE_INSPECTOR)
     disconnectAllInspectorPassthroughChannels();
 #endif
@@ -3195,6 +3208,173 @@ void WebAutomationSession::setFilesForBidi(const String& pageHandle, const Strin
         };
         grantFilesToProcess(*page, process, resolvedPaths, "WebAutomationSession::setFilesForBidi"_s, WTF::move(setFiles));
     });
+}
+
+namespace {
+
+// Saves a download that the automation session took over, or denies it when there's no folder.
+class AutomationDownloadClient final : public API::DownloadClient {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(AutomationDownloadClient);
+public:
+    static Ref<AutomationDownloadClient> create(String&& destinationFolder)
+    {
+        return adoptRef(*new AutomationDownloadClient(WTF::move(destinationFolder)));
+    }
+
+    ~AutomationDownloadClient()
+    {
+        releaseReservedPath();
+    }
+
+private:
+    explicit AutomationDownloadClient(String&& destinationFolder)
+        : m_destinationFolder(WTF::move(destinationFolder))
+    {
+    }
+
+    void decideDestinationWithSuggestedFilename(DownloadProxy& download, const WebCore::ResourceResponse&, const String& suggestedFilename, CompletionHandler<void(AllowOverwrite, String&&)>&& completionHandler) final
+    {
+        ASSERT(m_reservedPath.isNull());
+        if (!m_destinationFolder.isNull())
+            m_reservedPath = availablePath(fileNameInFolder(suggestedFilename));
+
+        if (m_reservedPath.isNull()) {
+            // The network process keeps a download that has no destination until it's canceled.
+            download.cancel([](API::Data*) { });
+            completionHandler(AllowOverwrite::No, { });
+            return;
+        }
+
+        pathsReservedForDownloads().add(m_reservedPath);
+        completionHandler(AllowOverwrite::No, String { m_reservedPath });
+    }
+
+    void didCreateDestination(DownloadProxy&, const String&) final { releaseReservedPath(); }
+
+    // The page that started the download answers its challenges, as it would for its own loads: for example, it
+    // accepts the certificates that the session accepts.
+    void didReceiveAuthenticationChallenge(DownloadProxy& download, AuthenticationChallengeProxy& challenge) final
+    {
+        if (RefPtr page = download.originatingPage())
+            page->didReceiveAuthenticationChallengeProxy(challenge, NegotiatedLegacyTLS::No);
+        else
+            challenge.listener().completeChallenge(AuthenticationChallengeDisposition::Cancel);
+    }
+
+    // The network process creates the file some time after its path is decided, so another download with the same
+    // name could be given the same path in between, and fail. A path stays reserved until its file exists, or the
+    // download is gone.
+    static HashSet<String>& pathsReservedForDownloads()
+    {
+        static NeverDestroyed<HashSet<String>> paths;
+        return paths;
+    }
+
+    void releaseReservedPath()
+    {
+        if (!m_reservedPath.isNull())
+            pathsReservedForDownloads().remove(std::exchange(m_reservedPath, String { }));
+    }
+
+    static bool isPathTaken(const String& path)
+    {
+        return pathsReservedForDownloads().contains(path) || FileSystem::fileExists(path);
+    }
+
+    // DownloadProxy sanitizes suggested names, but how much depends on the platform, and a name must not lead out of the
+    // folder.
+    static String fileNameInFolder(const String& suggestedFilename)
+    {
+        if (suggestedFilename.isEmpty() || suggestedFilename == "."_s || suggestedFilename == ".."_s)
+            return "download"_s;
+        return makeStringByReplacingAll(suggestedFilename, '/', '_');
+    }
+
+    // WebKit doesn't overwrite files, so a name that is taken gets a number, the way Safari numbers them: "a.txt",
+    // then "a-2.txt". Every try checks the file system on the main thread, so there's a limit.
+    String availablePath(const String& filename) const
+    {
+        auto path = FileSystem::pathByAppendingComponent(m_destinationFolder, filename);
+        if (!isPathTaken(path))
+            return path;
+
+        auto extensionStart = filename.reverseFind('.');
+        if (!extensionStart || extensionStart == notFound)
+            extensionStart = filename.length();
+        auto stem = filename.left(extensionStart);
+        auto extension = filename.substring(extensionStart);
+        for (unsigned number = 2; number <= maximumFileNumber; ++number) {
+            path = FileSystem::pathByAppendingComponent(m_destinationFolder, makeString(stem, '-', number, extension));
+            if (!isPathTaken(path))
+                return path;
+        }
+        return { };
+    }
+
+    static constexpr unsigned maximumFileNumber = 10000;
+
+    const String m_destinationFolder;
+    String m_reservedPath;
+};
+
+} // namespace
+
+bool WebAutomationSession::handleNewDownload(WebPageProxy& page, DownloadProxy& download)
+{
+    // The behavior when the download starts applies throughout, since only then can the browser be kept out of it.
+    String destinationFolder;
+    if (auto behavior = m_bidiProcessor->browserAgent().downloadBehaviorForPage(page))
+        destinationFolder = behavior->destinationFolder;
+    else if (!m_defaultDownloadFolder.isNull())
+        destinationFolder = m_defaultDownloadFolder;
+    else
+        return false;
+
+    download.setClient(AutomationDownloadClient::create(WTF::move(destinationFolder)));
+    return true;
+}
+
+bool WebAutomationSession::canSaveDownloadsInFolder(const String& path)
+{
+    if (FileSystem::fileTypeFollowingSymlinks(path) != FileSystem::FileType::Directory)
+        return false;
+    if (posixAccess(FileSystem::fileSystemRepresentation(path), W_OK | X_OK))
+        return false;
+#if PLATFORM(COCOA)
+    // The sandbox only answers about paths that exist, and access to a folder covers the files in it.
+    if (sandboxCheck(getpid(), "file-write-create", static_cast<enum sandbox_filter_type>(SANDBOX_FILTER_PATH | SANDBOX_CHECK_NO_REPORT), FileSystem::fileSystemRepresentation(path)))
+        return false;
+#endif
+    return true;
+}
+
+CommandResult<void> WebAutomationSession::setDefaultDownloadFolder(const String& path)
+{
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!path.startsWith('/'), InvalidParameter, "The parameter 'path' must be an absolute path."_s);
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!canSaveDownloadsInFolder(path), NotImplemented, "The browser can't save downloads in the folder."_s);
+
+    m_defaultDownloadFolder = path;
+    return { };
+}
+#endif
+
+#if ENABLE(SANDBOX_EXTENSIONS)
+CommandResult<void> WebAutomationSession::consumeSandboxExtension(const String& path, const String& serializedSandboxExtension)
+{
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(serializedSandboxExtension.isEmpty(), InvalidParameter, "The parameter 'sandboxExtension' must not be empty."_s);
+
+    RefPtr sandboxExtension = SandboxExtension::create(SandboxExtension::Handle { makeUnique<SandboxExtensionImpl>(makeUTF8CString(serializedSandboxExtension)) });
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!sandboxExtension, InternalError, "The sandbox extension could not be consumed."_s);
+    if (!sandboxExtension->consume()) {
+        // A failed consume still counts as a use.
+        sandboxExtension->revoke();
+        SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS(InternalError, "The sandbox extension could not be consumed."_s);
+    }
+
+    if (RefPtr previousExtension = m_sandboxExtensions.take(path))
+        previousExtension->revoke();
+    m_sandboxExtensions.set(path, sandboxExtension.releaseNonNull());
+    return { };
 }
 #endif
 

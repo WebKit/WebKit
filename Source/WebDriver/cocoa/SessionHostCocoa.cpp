@@ -36,6 +36,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <mach-o/dyld.h>
+#include <mach/mach.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdlib.h>
@@ -47,6 +48,7 @@
 #include <wtf/RunLoop.h>
 #include <wtf/SafeStrerror.h>
 #include <wtf/UUID.h>
+#include <wtf/darwin/DarwinExtras.h>
 #include <wtf/darwin/DispatchExtras.h>
 #include <wtf/posix/POSIXExtras.h>
 #include <wtf/text/MakeString.h>
@@ -115,7 +117,7 @@ static void terminateProcess(pid_t processID)
     }
 }
 
-// Downloads go to the default downloads directory unless the client picks a folder with
+// Downloads go to the session's downloads directory unless the client picks a folder with
 // browser.setDownloadBehavior. The directory is deleted along with the session.
 // MiniBrowser's sandbox lets it write to /private/tmp, but not to $TMPDIR.
 static constexpr auto defaultDownloadsDirectoryTemplate = "/private/tmp/minidriver-downloads-XXXXXX"_s;
@@ -209,6 +211,7 @@ std::optional<String> SessionHost::launchBrowser()
     // abnormal exit, which automation can't dismiss. Turn it off for this launch only.
     for (auto argument : { "-NSQuitAlwaysKeepsWindows"_s, "NO"_s, "-ApplePersistenceIgnoreState"_s, "YES"_s })
         arguments.append(makeUTF8CString(argument));
+    // For any download that WebKit doesn't handle itself, e.g. if the browser didn't accept the folder.
     arguments.append(makeUTF8CString("--downloads-directory"_s));
     arguments.append(makeUTF8CString(m_defaultDownloadsDirectory));
     if (m_capabilities.browserArguments) {
@@ -483,6 +486,16 @@ void SessionHost::setTargetList(uint64_t connectionID, Vector<Target>&& targetLi
     setupEvent->setInteger("targetID"_s, m_target.id);
     sendEvent(setupEvent);
 
+#if ENABLE(WEBDRIVER_BIDI)
+    allowBrowserToSaveDownloadsInFolder(m_defaultDownloadsDirectory);
+    auto parameters = JSON::Object::create();
+    parameters->setString("path"_s, m_defaultDownloadsDirectory);
+    sendCommandToBackend("setDefaultDownloadFolder"_s, WTF::move(parameters), [](CommandResponse&& response) {
+        if (response.isError)
+            RELEASE_LOG_ERROR(SessionHost, "The browser didn't accept the session's downloads folder");
+    });
+#endif
+
     auto completionHandler = std::exchange(m_startSessionCompletionHandler, nullptr);
     completionHandler(m_browserMatchesCapabilities, std::nullopt);
 }
@@ -518,6 +531,45 @@ void SessionHost::startAutomationSession(Function<void(bool, std::optional<Strin
         completionHandler(false, "Timed out waiting for the browser to start the automation session."_s);
     });
 }
+
+#if ENABLE(WEBDRIVER_BIDI)
+static std::optional<audit_token_t> auditTokenForProcess(pid_t processID)
+{
+    mach_port_t taskName = MACH_PORT_NULL;
+    if (task_name_for_pid(mach_task_self(), processID, &taskName) != KERN_SUCCESS)
+        return std::nullopt;
+    audit_token_t auditToken;
+    mach_msg_type_number_t count = TASK_AUDIT_TOKEN_COUNT;
+    kern_return_t result = task_info(taskName, TASK_AUDIT_TOKEN, reinterpret_cast<task_info_t>(&auditToken), &count);
+    mach_port_deallocate(mach_task_self(), taskName);
+    if (result != KERN_SUCCESS)
+        return std::nullopt;
+    return auditToken;
+}
+
+void SessionHost::allowBrowserToSaveDownloadsInFolder(const String& path)
+{
+    // Only the browser can use the extension, in case the message carrying it ends up in a log.
+    auto browserAuditToken = auditTokenForProcess(m_browserProcessID);
+    if (!browserAuditToken) {
+        RELEASE_LOG_ERROR(SessionHost, "Failed to get the browser's audit token");
+        return;
+    }
+    std::unique_ptr<char, decltype(free)*> sandboxExtension(sandboxExtensionIssueFileToProcess(APP_SANDBOX_READ_WRITE, FileSystem::fileSystemRepresentation(path), 0, *browserAuditToken), free);
+    if (!sandboxExtension) {
+        RELEASE_LOG_ERROR(SessionHost, "Failed to issue a sandbox extension for a downloads folder: %s", safeStrerror(errno));
+        return;
+    }
+
+    auto parameters = JSON::Object::create();
+    parameters->setString("path"_s, path);
+    parameters->setString("sandboxExtension"_s, String::fromUTF8(unsafeSpan(sandboxExtension.get())));
+    sendCommandToBackend("consumeSandboxExtension"_s, WTF::move(parameters), [](CommandResponse&& response) {
+        if (response.isError)
+            RELEASE_LOG_ERROR(SessionHost, "The browser didn't accept a sandbox extension for a downloads folder");
+    });
+}
+#endif
 
 void SessionHost::sendMessageToBackend(const String& message)
 {
