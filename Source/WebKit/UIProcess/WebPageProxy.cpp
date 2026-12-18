@@ -22015,6 +22015,23 @@ Awaitable<void> WebPageProxy::nextPresentationUpdate()
     } };
 }
 
+#if PLATFORM(COCOA)
+void WebPageProxy::callAfterNextPresentationUpdateForProcesses(const HashSet<Ref<WebProcessProxy>>& processes, CompletionHandler<void()>&& callback)
+{
+    RefPtr drawingArea = m_drawingArea;
+    if (!hasRunningProcess() || !drawingArea || processes.isEmpty())
+        return callback();
+
+    Ref aggregator = CallbackAggregator::create(WTF::move(callback));
+    auto drawingAreaIdentifier = drawingArea->identifier();
+    for (Ref process : processes) {
+        auto callbackID = process->sendWithAsyncReply(Messages::DrawingArea::DispatchAfterEnsuringDrawing(), [aggregator] { }, drawingAreaIdentifier);
+        if (callbackID && process->hasConnection())
+            drawingArea->addOutstandingPresentationUpdateCallback(protect(process->connection()), *callbackID);
+    }
+}
+#endif
+
 #if !PLATFORM(GTK) && !PLATFORM(WPE)
 void WebPageProxy::callAfterNextPresentationUpdate(CompletionHandler<void()>&& callback)
 {
@@ -22022,13 +22039,7 @@ void WebPageProxy::callAfterNextPresentationUpdate(CompletionHandler<void()>&& c
         return callback();
 
 #if PLATFORM(COCOA)
-    Ref aggregator = CallbackAggregator::create(WTF::move(callback));
-    auto drawingAreaIdentifier = m_drawingArea->identifier();
-    for (Ref process : webContentProcessesWithFrame()) {
-        auto callbackID = process->sendWithAsyncReply(Messages::DrawingArea::DispatchAfterEnsuringDrawing(), [aggregator] { }, drawingAreaIdentifier);
-        if (callbackID && process->hasConnection())
-            protect(drawingArea())->addOutstandingPresentationUpdateCallback(protect(process->connection()), *callbackID);
-    }
+    callAfterNextPresentationUpdateForProcesses(webContentProcessesWithFrame(), WTF::move(callback));
 #elif USE(COORDINATED_GRAPHICS)
     downcast<DrawingAreaProxyCoordinatedGraphics>(*m_drawingArea).dispatchAfterEnsuringDrawing(WTF::move(callback));
 #else
@@ -22038,22 +22049,50 @@ void WebPageProxy::callAfterNextPresentationUpdate(CompletionHandler<void()>&& c
 #endif
 
 #if PLATFORM(IOS_FAMILY)
-void WebPageProxy::callAfterRemoteFrameProcessesPresentForAnimatedResize(CompletionHandler<void()>&& callback)
+static HashSet<Ref<WebProcessProxy>> webContentProcessesAtCrossProcessDepth(WebFrameProxy& mainFrame, size_t targetDepth)
 {
-    RefPtr drawingArea = m_drawingArea;
-    if (!hasRunningProcess() || !drawingArea)
+    HashSet<Ref<WebProcessProxy>> processes;
+    Vector<std::pair<Ref<WebFrameProxy>, size_t>> stack;
+    stack.append({ mainFrame, 0 });
+    while (!stack.isEmpty()) {
+        auto [frame, depth] = stack.takeLast();
+        Ref frameProcess = frame->process();
+        for (Ref child : frame->childFrames()) {
+            Ref childProcess = child->process();
+            size_t childDepth = depth + (childProcess.ptr() != frameProcess.ptr() ? 1 : 0);
+            if (childDepth == targetDepth)
+                processes.add(WTF::move(childProcess));
+            if (childDepth < targetDepth)
+                stack.append({ WTF::move(child), childDepth });
+        }
+    }
+    return processes;
+}
+
+void WebPageProxy::callAfterRemoteFrameProcessesPresentForAnimatedResize(Function<bool()>&& shouldContinue, CompletionHandler<void()>&& callback)
+{
+    callAfterRemoteFrameProcessesPresentAtDepth(1, WTF::move(shouldContinue), WTF::move(callback));
+}
+
+void WebPageProxy::callAfterRemoteFrameProcessesPresentAtDepth(size_t depth, Function<bool()>&& shouldContinue, CompletionHandler<void()>&& callback)
+{
+    if (shouldContinue && !shouldContinue())
         return callback();
 
-    Ref aggregator = CallbackAggregator::create(WTF::move(callback));
-    auto drawingAreaIdentifier = drawingArea->identifier();
-    Ref mainFrameProcess = legacyMainFrameProcess();
-    for (Ref process : webContentProcessesWithFrame()) {
-        if (process.ptr() == mainFrameProcess.ptr())
-            continue;
-        auto callbackID = process->sendWithAsyncReply(Messages::DrawingArea::DispatchAfterEnsuringDrawing(), [aggregator] { }, drawingAreaIdentifier);
-        if (callbackID && process->hasConnection())
-            drawingArea->addOutstandingPresentationUpdateCallback(protect(process->connection()), *callbackID);
-    }
+    RefPtr mainFrame = m_mainFrame;
+    if (!hasRunningProcess() || !m_drawingArea || !mainFrame)
+        return callback();
+
+    auto processes = webContentProcessesAtCrossProcessDepth(*mainFrame, depth);
+    if (processes.isEmpty())
+        return callback();
+
+    callAfterNextPresentationUpdateForProcesses(processes, [weakThis = WeakPtr { *this }, depth, shouldContinue = WTF::move(shouldContinue), callback = WTF::move(callback)] mutable {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis)
+            return callback();
+        protectedThis->callAfterRemoteFrameProcessesPresentAtDepth(depth + 1, WTF::move(shouldContinue), WTF::move(callback));
+    });
 }
 #endif
 

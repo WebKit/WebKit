@@ -323,6 +323,7 @@ Tests/WebKit/WKWebView/ShrinkToFit.mm @nonARC
 Tests/WebKit/WKWebView/ShouldOpenAppLinks.mm @nonARC
 Tests/WebKit/WKWebView/FrameTreeChecks.mm @nonARC
 Tests/WebKit/WKWebView/SiteIsolation-1.mm @nonARC
+Tests/WebKit/WKWebView/SiteIsolationAnimatedResize.mm @nonARC
 Tests/WebKit/WKWebView/SiteIsolationCrossOriginIsolation.mm @nonARC
 Tests/WebKit/WKWebView/SiteIsolationFindAndEditing.mm @nonARC
 Tests/WebKit/WKWebView/SiteIsolationHistory.mm @nonARC

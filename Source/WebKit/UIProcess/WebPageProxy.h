@@ -2527,7 +2527,7 @@ public:
 
     void callAfterNextPresentationUpdate(CompletionHandler<void()>&&);
 #if PLATFORM(IOS_FAMILY)
-    void callAfterRemoteFrameProcessesPresentForAnimatedResize(CompletionHandler<void()>&&);
+    void callAfterRemoteFrameProcessesPresentForAnimatedResize(Function<bool()>&& shouldContinue, CompletionHandler<void()>&&);
 #endif
     Awaitable<void> nextPresentationUpdate();
 
@@ -4235,6 +4235,10 @@ private:
 
 #if PLATFORM(COCOA)
     String presentingApplicationBundleIdentifier() const;
+    void callAfterNextPresentationUpdateForProcesses(const HashSet<Ref<WebProcessProxy>>&, CompletionHandler<void()>&&);
+#endif
+#if PLATFORM(IOS_FAMILY)
+    void callAfterRemoteFrameProcessesPresentAtDepth(size_t depth, Function<bool()>&& shouldContinue, CompletionHandler<void()>&&);
 #endif
 
     void setCustomUserAgentInternal();

@@ -1086,12 +1086,16 @@ static void changeContentOffsetBoundedInValidRange(UIScrollView *scrollView, Web
     return bounds;
 }
 
+- (BOOL)_isWaitingForCommitAfterAnimatedResize:(WebKit::DynamicViewportSizeUpdateID)updateID
+{
+    return _perProcessState.dynamicViewportUpdateMode != WebKit::DynamicViewportUpdateMode::NotResizing
+        && _perProcessState.waitingForCommitAfterAnimatedResize
+        && _currentDynamicViewportSizeUpdateID == updateID;
+}
+
 - (void)_didFinishWaitingForCommitAfterAnimatedResize:(WebKit::DynamicViewportSizeUpdateID)updateID
 {
-    if (_perProcessState.dynamicViewportUpdateMode == WebKit::DynamicViewportUpdateMode::NotResizing)
-        return;
-
-    if (!_perProcessState.waitingForCommitAfterAnimatedResize || _currentDynamicViewportSizeUpdateID != updateID)
+    if (![self _isWaitingForCommitAfterAnimatedResize:updateID])
         return;
 
     _perProcessState.animatedResizeRemoteFramePresentationTimeoutTimer = nullptr;
@@ -1126,24 +1130,23 @@ static void changeContentOffsetBoundedInValidRange(UIScrollView *scrollView, Web
 
     [_resizeAnimationView layer].sublayerTransform = _resizeAnimationTransformAdjustments;
 
-    // Remote iframe processes lay out at their new size only after the UI process relays the main frame's
-    // updated geometry, which happens before this commit. Wait for them to present once before revealing
-    // the resized view so cross-site iframes don't briefly show their old layout.
+    // Remote iframe processes lay out at their new size only after the UI process relays their parent frame's
+    // updated geometry, which happens before the parent commits. Wait wave-by-wave across cross-process frame
+    // depths before revealing the resized view so cross-site and nested iframes don't briefly show their old layout.
     _page->callAfterRemoteFrameProcessesPresentForAnimatedResize([weakSelf = WeakObjCPtr<WKWebView>(self), updateID] {
+        RetainPtr strongSelf = weakSelf.get();
+        return strongSelf && [strongSelf _isWaitingForCommitAfterAnimatedResize:updateID];
+    }, [weakSelf = WeakObjCPtr<WKWebView>(self), updateID] {
         RetainPtr strongSelf = weakSelf.get();
         if (!strongSelf)
             return;
         [strongSelf _didFinishWaitingForCommitAfterAnimatedResize:updateID];
     });
 
-    if (_perProcessState.waitingForCommitAfterAnimatedResize && _currentDynamicViewportSizeUpdateID == updateID) {
+    if ([self _isWaitingForCommitAfterAnimatedResize:updateID]) {
         _perProcessState.animatedResizeRemoteFramePresentationTimeoutTimer = makeUnique<RunLoop::Timer>(RunLoop::mainSingleton(), "WKWebView::AnimatedResizeRemoteFramePresentationTimeoutTimer"_s, [weakSelf = WeakObjCPtr<WKWebView>(self), updateID] {
             RetainPtr strongSelf = weakSelf.get();
-            if (!strongSelf)
-                return;
-            if (strongSelf->_perProcessState.dynamicViewportUpdateMode == WebKit::DynamicViewportUpdateMode::NotResizing
-                || !strongSelf->_perProcessState.waitingForCommitAfterAnimatedResize
-                || strongSelf->_currentDynamicViewportSizeUpdateID != updateID)
+            if (!strongSelf || ![strongSelf _isWaitingForCommitAfterAnimatedResize:updateID])
                 return;
             auto timer = std::exchange(strongSelf->_perProcessState.animatedResizeRemoteFramePresentationTimeoutTimer, nullptr);
             WKWEBVIEW_RELEASE_LOG("%p (pageProxyID=%llu) -[WKWebView _didCommitLayerTreeDuringAnimatedResize:mainFrameData:] - timed out waiting for remote frame processes to present", strongSelf.get(), strongSelf->_page->identifier().toUInt64());
