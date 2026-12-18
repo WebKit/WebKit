@@ -1271,6 +1271,16 @@ IntersectionObserverData* HTMLImageElement::intersectionObserverDataIfExists() c
     return m_intersectionObserverData.get();
 }
 
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+void HTMLImageElement::setPrefersSpatialSceneLayer(bool prefers)
+{
+    if (m_prefersSpatialSceneLayer == prefers)
+        return;
+    m_prefersSpatialSceneLayer = prefers;
+    invalidateStyle();
+}
+#endif
+
 #if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
 
 void HTMLImageElement::suspend(ReasonForSuspension reason)

@@ -1000,6 +1000,10 @@ public:
                 || a.nonInheritedData().rareData->overscrollBehaviorX != b.nonInheritedData().rareData->overscrollBehaviorX
                 || a.nonInheritedData().rareData->overscrollBehaviorY != b.nonInheritedData().rareData->overscrollBehaviorY)
                 return true;
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+            if (a.nonInheritedData().rareData->prefersSpatialSceneLayer != b.nonInheritedData().rareData->prefersSpatialSceneLayer)
+                return true;
+#endif
         }
 
         if (&a.inheritedRareData() != &b.inheritedRareData() && a.inheritedRareData().effectiveInert != b.inheritedRareData().effectiveInert)

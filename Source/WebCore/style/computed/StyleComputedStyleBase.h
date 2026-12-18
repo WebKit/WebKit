@@ -499,6 +499,10 @@ public:
 
     inline bool transformStyleForcedToFlat() const;
     inline void setTransformStyleForcedToFlat(bool);
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    inline bool prefersSpatialSceneLayer() const;
+    inline void setPrefersSpatialSceneLayer(bool);
+#endif
 
     inline void setUsesAnchorFunctions();
     inline bool usesAnchorFunctions() const;

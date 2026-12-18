@@ -296,6 +296,9 @@ public:
     bool shouldTemporarilyRetainTileCohorts(const GraphicsLayer*) const override;
     bool useGiantTiles() const override;
     bool cssUnprefixedBackdropFilterEnabled() const override;
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    bool prefersSpatialSceneLayer() const override;
+#endif
     void logFilledVisibleFreshTile(unsigned) override;
     bool needsPixelAligment() const override { return !m_isMainFrameRenderViewLayer; }
 

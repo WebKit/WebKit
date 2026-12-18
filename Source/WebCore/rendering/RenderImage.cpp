@@ -99,6 +99,10 @@
 #include "SpatialImageControls.h"
 #endif
 
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+#include <WebKitAdditions/SpatialSceneSelector.h>
+#endif
+
 #if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/RenderImageAdditions.cpp>
 #endif
@@ -208,6 +212,10 @@ void RenderImage::willBeDestroyed()
 {
 #if ENABLE(ADAPTIVE_DARK_MODE)
     view().unregisterImageForSmartImageResizer(*this);
+#endif
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
+        protect(page())->spatialSceneSelector().forgetImage(*imageElement);
 #endif
     loadedImageWillBeDestroyed(m_styleImage.get());
     RenderReplaced::willBeDestroyed();
@@ -371,6 +379,12 @@ std::optional<FloatSize> RenderImage::usedImageSize() const
 void RenderImage::setImage(RefPtr<Style::Image>&& image)
 {
     ASSERT(hasInitializedStyle());
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    if (m_styleImage && image != m_styleImage) {
+        if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
+            protect(page())->spatialSceneSelector().forgetImage(*imageElement);
+    }
+#endif
     setLoadedImage(m_styleImage, WTF::move(image));
 }
 
@@ -1168,6 +1182,13 @@ void RenderImage::layout()
 
     if (hasShadowContent())
         layoutShadowContent(oldSize);
+
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    if (contentBoxRect().size() != oldSize) {
+        if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
+            protect(page())->spatialSceneSelector().scheduleReconsideration(*imageElement);
+    }
+#endif
 
     if (contentBoxRect().size().width() == oldSize.width())
         return;

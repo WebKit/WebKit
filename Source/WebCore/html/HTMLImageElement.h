@@ -189,6 +189,11 @@ public:
     bool isDroppedImagePlaceholder() const { return m_isDroppedImagePlaceholder; }
     void setIsDroppedImagePlaceholder() { m_isDroppedImagePlaceholder = true; }
 
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    bool prefersSpatialSceneLayer() const { return m_prefersSpatialSceneLayer; }
+    void setPrefersSpatialSceneLayer(bool);
+#endif
+
     NODELETE void setIsUserAgentShadowRootResource();
 
     void evaluateDynamicMediaQueryDependencies();
@@ -320,6 +325,9 @@ private:
 #endif
     bool m_hadNameBeforeAttributeChanged { false }; // FIXME: We only need this because parseAttribute() can't see the old value.
     bool m_isDroppedImagePlaceholder { false };
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    bool m_prefersSpatialSceneLayer { false };
+#endif
 
     WeakPtr<HTMLPictureElement, WeakPtrImplWithEventTargetData> m_pictureElement;
     // The source element that was selected to provide the source URL.

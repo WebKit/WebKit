@@ -5317,6 +5317,9 @@ bool RenderBox::requiresLayer() const
 #if ENABLE(SPATIAL_PORTAL)
         || style().spatial() == SpatialType::Portal
 #endif
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+        || style().prefersSpatialSceneLayer()
+#endif
         || !style().usedZIndex().isAuto();
 }
 

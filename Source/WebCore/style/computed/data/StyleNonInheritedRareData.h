@@ -246,6 +246,9 @@ public:
 
     PREFERRED_TYPE(TransformStyle3D) unsigned transformStyle3D : 2;
     PREFERRED_TYPE(bool) unsigned transformStyleForcedToFlat : 1; // The used value for transform-style is forced to flat by a grouping property.
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    PREFERRED_TYPE(bool) unsigned prefersSpatialSceneLayer : 1;
+#endif
     PREFERRED_TYPE(BackfaceVisibility) unsigned backfaceVisibility : 1;
 
     PREFERRED_TYPE(BlendMode) unsigned blendMode: 5;

@@ -577,6 +577,7 @@ private:
     NODELETE bool requiresCompositingForSpatialPortal(RenderLayerModelObject&) const;
     bool requiresCompositingForSpatialPortalHosting(const RenderLayer&) const;
     bool requiresCompositingForScreenCaptureProtection(RenderLayerModelObject&) const;
+    NODELETE bool requiresCompositingForPreferredSpatialScene(RenderLayerModelObject&) const;
 
     // Layout-dependent
     bool requiresCompositingForPlugin(RenderLayerModelObject&, RequiresCompositingData&) const;

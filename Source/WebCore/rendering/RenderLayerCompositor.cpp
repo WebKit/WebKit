@@ -2431,6 +2431,10 @@ void RenderLayerCompositor::layerStyleChanged(Style::Difference diff, RenderLaye
 
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
     auto styleChangeAffectsSeparatedProperties = [](const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle) {
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+        if ((oldStyle && oldStyle->prefersSpatialSceneLayer()) != newStyle.prefersSpatialSceneLayer())
+            return true;
+#endif
         if (!oldStyle)
             return newStyle.usedTransformStyle3D() == TransformStyle3D::Separated;
 
@@ -3466,6 +3470,7 @@ bool RenderLayerCompositor::requiresCompositingLayer(const RenderLayer& layer, R
         || requiresCompositingForSpatialPortal(renderer)
         || requiresCompositingForSpatialPortalHosting(*rendererLayer)
         || requiresCompositingForScreenCaptureProtection(renderer)
+        || requiresCompositingForPreferredSpatialScene(renderer)
         || requiresCompositingForFrame(renderer, queryData)
         || requiresCompositingForPlugin(renderer, queryData)
         || requiresCompositingForOverflowScrolling(*rendererLayer, queryData)
@@ -3583,6 +3588,7 @@ bool RenderLayerCompositor::requiresOwnBackingStore(const RenderLayer& layer, co
         || requiresCompositingForSpatialPortal(renderer)
         || requiresCompositingForSpatialPortalHosting(layer)
         || requiresCompositingForScreenCaptureProtection(renderer)
+        || requiresCompositingForPreferredSpatialScene(renderer)
         || requiresCompositingForFrame(renderer, queryData)
         || requiresCompositingForPlugin(renderer, queryData)
         || requiresCompositingForOverflowScrolling(layer, queryData)
@@ -4001,6 +4007,10 @@ bool RenderLayerCompositor::isCompositedPlugin(const RenderObject& renderer)
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
 bool RenderLayerCompositor::isSeparated(const RenderObject& renderer)
 {
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    if (renderer.style().prefersSpatialSceneLayer())
+        return true;
+#endif
     return renderer.style().usedTransformStyle3D() == TransformStyle3D::Separated;
 }
 #endif
@@ -4346,6 +4356,16 @@ bool RenderLayerCompositor::requiresCompositingForModel(RenderLayerModelObject& 
 #endif
 
     return false;
+}
+
+bool RenderLayerCompositor::requiresCompositingForPreferredSpatialScene(RenderLayerModelObject& renderer) const
+{
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    return renderer.style().prefersSpatialSceneLayer();
+#else
+    UNUSED_PARAM(renderer);
+    return false;
+#endif
 }
 
 bool RenderLayerCompositor::requiresCompositingForScreenCaptureProtection(RenderLayerModelObject& renderer) const

@@ -128,6 +128,13 @@ inline void ComputedStyleBase::setTransformStyleForcedToFlat(bool b)
     SET_NESTED(m_nonInheritedData, rareData, transformStyleForcedToFlat, static_cast<unsigned>(b));
 }
 
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+inline void ComputedStyleBase::setPrefersSpatialSceneLayer(bool b)
+{
+    SET_NESTED(m_nonInheritedData, rareData, prefersSpatialSceneLayer, static_cast<unsigned>(b));
+}
+#endif
+
 inline void ComputedStyleBase::setUsesAnchorFunctions()
 {
     SET_NESTED(m_nonInheritedData, rareData, usesAnchorFunctions, true);

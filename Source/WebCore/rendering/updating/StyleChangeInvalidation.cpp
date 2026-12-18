@@ -145,6 +145,10 @@
 #include "SpatialPortalController.h"
 #endif
 
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+#include <WebKitAdditions/SpatialSceneSelector.h>
+#endif
+
 namespace WebCore {
 
 StyleChangeInvalidation::StyleChangeInvalidation(RenderElement& renderer, Style::Difference diff)
@@ -1381,6 +1385,13 @@ void StyleChangeInvalidation::invalidateReplacedContentAfterChange(const Style::
         replaced->setNeedsLayout();
 
     updateWidget(oldStyle);
+
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    if (is<RenderImage>(replaced) && (oldStyle.opacity() != newStyle->opacity() || oldStyle.visibility() != newStyle->visibility())) {
+        if (RefPtr element = replaced->element())
+            protect(replaced->page())->spatialSceneSelector().scheduleReconsideration(*element);
+    }
+#endif
 }
 
 #if ENABLE(MATHML)

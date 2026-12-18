@@ -197,6 +197,13 @@ inline bool ComputedStyleBase::transformStyleForcedToFlat() const
     return static_cast<bool>(m_nonInheritedData->rareData->transformStyleForcedToFlat);
 }
 
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+inline bool ComputedStyleBase::prefersSpatialSceneLayer() const
+{
+    return static_cast<bool>(m_nonInheritedData->rareData->prefersSpatialSceneLayer);
+}
+#endif
+
 inline bool ComputedStyleBase::usesAnchorFunctions() const
 {
     return m_nonInheritedData->rareData->usesAnchorFunctions;

@@ -138,6 +138,10 @@ public:
     virtual bool useGiantTiles() const { return false; }
     virtual bool cssUnprefixedBackdropFilterEnabled() const { return false; }
 
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    virtual bool prefersSpatialSceneLayer() const { return false; }
+#endif
+
     virtual bool needsPixelAligment() const { return false; }
 
     virtual bool needsIOSDumpRenderTreeMainFrameRenderViewLayerIsAlwaysOpaqueHack(const GraphicsLayer&) const { return false; }

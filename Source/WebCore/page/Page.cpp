@@ -1943,6 +1943,11 @@ void Page::setPageScaleFactor(float scale, const IntPoint& origin, bool inStable
     UNUSED_PARAM(inStableState);
 #endif
 
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    if (inStableState)
+        spatialSceneSelector().pageScaleFactorDidSettle();
+#endif
+
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
     // The UI process derives the content-to-screen scale it hands to VoiceOver by round-tripping a unit rect
     // through contentsToRootView(). Element rects stay in unzoomed contents coordinates when scaling is
@@ -5356,6 +5361,9 @@ void Page::didFinishLoadingImageForElement(HTMLImageElement& element)
 #if ENABLE(IMAGE_ANALYSIS)
             if (RefPtr queue = page->imageAnalysisQueueIfExists())
                 queue->enqueueIfNeeded(element);
+#endif
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+            page->spatialSceneSelector().didFinishLoadingImage(element);
 #endif
             page->chrome().client().didFinishLoadingImageForElement(element);
         }

@@ -126,6 +126,9 @@ NonInheritedRareData::NonInheritedRareData()
     , positionContext(static_cast<unsigned>(PositionContextType::Container))
     , transformStyle3D(static_cast<unsigned>(ComputedStyle::initialTransformStyle3D()))
     , transformStyleForcedToFlat(false)
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    , prefersSpatialSceneLayer(false)
+#endif
     , backfaceVisibility(static_cast<unsigned>(ComputedStyle::initialBackfaceVisibility()))
     , blendMode(static_cast<unsigned>(ComputedStyle::initialBlendMode()))
     , textDecorationStyle(static_cast<unsigned>(ComputedStyle::initialTextDecorationStyle()))
@@ -252,6 +255,9 @@ inline NonInheritedRareData::NonInheritedRareData(const NonInheritedRareData& o)
     , positionContext(o.positionContext)
     , transformStyle3D(o.transformStyle3D)
     , transformStyleForcedToFlat(o.transformStyleForcedToFlat)
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    , prefersSpatialSceneLayer(o.prefersSpatialSceneLayer)
+#endif
     , backfaceVisibility(o.backfaceVisibility)
     , blendMode(o.blendMode)
     , textDecorationStyle(o.textDecorationStyle)
@@ -385,6 +391,9 @@ bool NonInheritedRareData::operator==(const NonInheritedRareData& o) const
         && positionContext == o.positionContext
         && transformStyle3D == o.transformStyle3D
         && transformStyleForcedToFlat == o.transformStyleForcedToFlat
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+        && prefersSpatialSceneLayer == o.prefersSpatialSceneLayer
+#endif
         && backfaceVisibility == o.backfaceVisibility
         && blendMode == o.blendMode
         && textDecorationStyle == o.textDecorationStyle
@@ -551,6 +560,9 @@ void NonInheritedRareData::dumpDifferences(TextStream& ts, const NonInheritedRar
 
     LOG_IF_DIFFERENT_WITH_CAST(TransformStyle3D, transformStyle3D);
     LOG_IF_DIFFERENT_WITH_CAST(bool, transformStyleForcedToFlat);
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+    LOG_IF_DIFFERENT_WITH_CAST(bool, prefersSpatialSceneLayer);
+#endif
     LOG_IF_DIFFERENT_WITH_CAST(BackfaceVisibility, backfaceVisibility);
 
     LOG_IF_DIFFERENT_WITH_CAST(BlendMode, blendMode);

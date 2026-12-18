@@ -664,6 +664,9 @@ bool RenderLayer::shouldBeNormalFlowOnly() const
         || renderer().isRenderEmbeddedObject()
         || renderer().isRenderIFrame()
         || renderer().isRenderSVGRoot()
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+        || renderer().style().prefersSpatialSceneLayer()
+#endif
         || (renderer().style().specifiesColumns() && !isRenderViewLayer())
         || renderer().isRenderFragmentedFlow();
 }
@@ -6633,6 +6636,9 @@ bool RenderLayer::shouldBeSelfPaintingLayer() const
         || renderer().isRenderEmbeddedObject()
         || renderer().isRenderIFrame()
         || renderer().isRenderSVGRoot()
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+        || renderer().style().prefersSpatialSceneLayer()
+#endif
         || renderer().isRenderFragmentedFlow()
         || isScreenCaptureProtectionLayer();
 }

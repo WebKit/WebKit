@@ -5684,6 +5684,13 @@ bool RenderLayerBacking::cssUnprefixedBackdropFilterEnabled() const
     return renderer().settings().cssUnprefixedBackdropFilterEnabled();
 }
 
+#if ENABLE(SPATIAL_SCENE_SELECTION)
+bool RenderLayerBacking::prefersSpatialSceneLayer() const
+{
+    return renderer().style().prefersSpatialSceneLayer();
+}
+#endif
+
 void RenderLayerBacking::logFilledVisibleFreshTile(unsigned blankPixelCount)
 {
     if (auto* loggingClient = renderer().page().performanceLoggingClient())
