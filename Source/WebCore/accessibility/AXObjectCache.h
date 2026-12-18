@@ -1143,6 +1143,10 @@ private:
     bool m_performingDeferredCacheUpdate { false };
     // True while remove(AXID) is tearing down an object.
     bool m_isRemovingNode { false };
+    // True while getOrCreate(RenderObject&) is creating and initializing an object for a renderer.
+    // That renderer has to stay alive for the rest of the call, so getOrCreateSlow() skips resolving
+    // style while this is set.
+    bool m_isCreatingObjectForRenderer { false };
     double m_loadingProgress { 0 };
 
     // Tracks focus landing inside an aria-hidden region. After one rendering update

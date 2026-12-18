@@ -1181,7 +1181,12 @@ AccessibilityObject* AXObjectCache::getOrCreateSlow(Node& node, IsPartOfRelation
 
     // Fallback content is only focusable as long as the canvas is displayed and visible.
     // Update the style before Element::isFocusable() gets called.
-    if (inCanvasSubtree)
+    //
+    // Skip this when re-entered from getOrCreate(RenderObject&), whose callers hold a CheckedPtr to
+    // a renderer across that call: resolving style here can reconstruct and destroy that renderer.
+    // The update isn't lost, as the document stays marked for style resolution and is updated in the
+    // next rendering update, but isFocusable() below can see the previous style.
+    if (inCanvasSubtree && !m_isCreatingObjectForRenderer)
         protect(node.document())->updateStyleIfNeeded();
 
     RefPtr newObject = createFromNode(node);
@@ -1214,6 +1219,12 @@ AccessibilityObject* AXObjectCache::getOrCreate(RenderObject& renderer)
     // incorrect accessibility tree updates and also for renderers to be deleted
     // out from under us, causing memory safety issues (or CheckedPtr crashes if we're lucky).
     AX_BROKEN_ASSERT(!renderer.needsLayout());
+
+    // |renderer| must stay alive until we return, because our callers hold a CheckedPtr to it across
+    // this call, so destroying it here traps in ~CheckedPtr even though the last use of it below is
+    // cacheAndInitializeWrapper(). recomputeIsIgnored() can re-enter the relations code and reach
+    // getOrCreateSlow(), so suppress the style resolution there that would tear the renderer down.
+    SetForScope creatingObjectForRenderer(m_isCreatingObjectForRenderer, true);
 
     Ref object = createObjectFromRenderer(renderer);
 
