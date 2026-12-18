@@ -18472,6 +18472,19 @@ IGNORE_CLANG_WARNINGS_END
         setJSValue(result);
     }
 
+    // A Structure's inline capacity never changes, but a dictionary can gain out-of-line
+    // properties without changing its StructureID. So we can only assume every index is inline
+    // when the structure is not a dictionary.
+    std::pair<LValue, LValue> emitEnumeratorInlineStorageCheck(RegisteredStructure structure, LValue enumerator, LValue index)
+    {
+        LValue inlineCapacity = structure
+            ? m_out.constInt32(structure->inlineCapacity())
+            : m_out.load32(enumerator, m_heaps.JSPropertyNameEnumerator_cachedInlineCapacity);
+        bool hasNoOutOfLineProperties = structure && !structure->isDictionary() && !structure->outOfLineCapacity();
+        LValue isInline = hasNoOutOfLineProperties ? m_out.booleanTrue : m_out.below(index, inlineCapacity);
+        return { isInline, inlineCapacity };
+    }
+
     void compileEnumeratorGetByVal()
     {
         Edge baseEdge = m_graph.varArgChild(m_node, 0);
@@ -18528,15 +18541,7 @@ IGNORE_CLANG_WARNINGS_END
         m_out.branch(hasEnumeratorStructure, usually(checkInlineOrOutOfLineBlock), rarely(genericOrRecover));
 
         m_out.appendTo(checkInlineOrOutOfLineBlock);
-        LValue inlineCapacity = nullptr;
-        bool hasNoOutOfLineProperties = false;
-        if (structure) {
-            hasNoOutOfLineProperties = !structure->outOfLineCapacity();
-            inlineCapacity = m_out.constInt32(structure->inlineCapacity());
-        }
-        if (!inlineCapacity)
-            inlineCapacity = m_out.load32(enumerator, m_heaps.JSPropertyNameEnumerator_cachedInlineCapacity);
-        LValue isInline = hasNoOutOfLineProperties ? m_out.int32One : m_out.below(index, inlineCapacity);
+        auto [isInline, inlineCapacity] = emitEnumeratorInlineStorageCheck(structure, enumerator, index);
         m_out.branch(isInline, unsure(inlineLoadBlock), unsure(outOfLineLoadBlock));
 
         m_out.appendTo(inlineLoadBlock);
@@ -18692,15 +18697,7 @@ IGNORE_CLANG_WARNINGS_END
         m_out.branch(hasReplacementSensitiveStructure, rarely(genericOrRecover), usually(checkInlineOrOutOfLineBlock));
 
         m_out.appendTo(checkInlineOrOutOfLineBlock);
-        LValue inlineCapacity = nullptr;
-        bool hasNoOutOfLineProperties = false;
-        if (structure) {
-            hasNoOutOfLineProperties = !structure->outOfLineCapacity();
-            inlineCapacity = m_out.constInt32(structure->inlineCapacity());
-        }
-        if (!inlineCapacity)
-            inlineCapacity = m_out.load32(enumerator, m_heaps.JSPropertyNameEnumerator_cachedInlineCapacity);
-        LValue isInline = hasNoOutOfLineProperties ? m_out.int32One : m_out.below(index, inlineCapacity);
+        auto [isInline, inlineCapacity] = emitEnumeratorInlineStorageCheck(structure, enumerator, index);
         m_out.branch(isInline, unsure(inlineLoadBlock), unsure(outOfLineLoadBlock));
 
         m_out.appendTo(inlineLoadBlock);
