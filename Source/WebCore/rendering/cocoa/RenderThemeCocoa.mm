@@ -46,7 +46,7 @@
 #import "HTMLOptionElement.h"
 #import "HTMLSelectElement.h"
 #import "ImageBuffer.h"
-#import "LocalizedDateCache.h"
+#import "LocalizedDateWidthCache.h"
 #import "NodeRenderStyle.h"
 #import "Page.h"
 #import "PlatformRenderTheme.h"
@@ -3161,26 +3161,6 @@ static void applyCommonButtonPaddingToStyleForVectorBasedControls(Style::Compute
     applyPaddingIfNotExplicitlySet(style, paddingBox);
 }
 
-// FIXME: This is a copy of RenderThemeMeasureTextClient from RenderThemeIOS. Refactor to remove duplicate code.
-class RenderThemeMeasureTextClientForVectorBasedControls : public MeasureTextClient {
-    // Stack-only: holds a reference to a FontCascade that must outlive it.
-    WTF_FORBID_HEAP_ALLOCATION;
-public:
-    RenderThemeMeasureTextClientForVectorBasedControls(const FontCascade& font, const Style::ComputedStyle& style)
-        : m_font(font)
-        , m_style(style)
-    {
-    }
-    float measureText(const String& string) const override
-    {
-        TextRun run = RenderBlock::constructTextRun(string, m_style);
-        return m_font.width(run);
-    }
-private:
-    const FontCascade& m_font;
-    const CheckedRef<const Style::ComputedStyle> m_style;
-};
-
 static void adjustInputElementButtonStyleForVectorBasedControls(Style::ComputedStyle& style, const HTMLInputElement& inputElement)
 {
     // FIXME: This is a copy of adjustInputElementButtonStyle(...) from RenderThemeIOS. Refactor to remove duplicate code.
@@ -3202,9 +3182,7 @@ static void adjustInputElementButtonStyleForVectorBasedControls(Style::ComputedS
 #endif
 
     // Enforce the width and set the box-sizing to content-box to not conflict with the padding.
-    FontCascade font { style.fontCascade() };
-
-    float estimatedMaximumWidth = localizedDateCache().estimatedMaximumWidthForDateType(dateType, font, RenderThemeMeasureTextClientForVectorBasedControls(font, style));
+    float estimatedMaximumWidth = LocalizedDateWidthCache::singleton().estimatedMaximumWidthForDateType(dateType, style);
 
     ASSERT(estimatedMaximumWidth >= 0);
 

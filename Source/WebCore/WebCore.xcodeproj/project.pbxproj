@@ -7851,7 +7851,9 @@
 		64E2FEE3C3B0AE4998EFBA58 /* ApplePayDelegateSessionUpdate.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = ApplePayDelegateSessionUpdate.idl; sourceTree = "<group>"; };
 		666BF828E7FF1F26C532E90A /* SpatialMediaFragment.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpatialMediaFragment.cpp; sourceTree = "<group>"; };
 		695EF1E0489A3A39B8776D64 /* CanvasPrintRecorder.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CanvasPrintRecorder.cpp; sourceTree = "<group>"; };
+		6F3C68A611FC194BC6779D15 /* LocalizedDateWidthCache.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = LocalizedDateWidthCache.mm; sourceTree = "<group>"; };
 		86CFA5D131AA05AA716D0512 /* DOMWindow+DocumentPictureInPicture.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "DOMWindow+DocumentPictureInPicture.idl"; sourceTree = "<group>"; };
+		910EA95CFF21778DB939BDBC /* LocalizedDateWidthCache.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LocalizedDateWidthCache.h; sourceTree = "<group>"; };
 		995B9A9688FE73824BE0085A /* DocumentPictureInPictureEvent.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = DocumentPictureInPictureEvent.idl; sourceTree = "<group>"; };
 		A72BABAD95B13D76675E99DB /* DocumentPictureInPictureEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DocumentPictureInPictureEvent.cpp; sourceTree = "<group>"; };
 		B5DD6607340C81D7E8B9964A /* JSImageDataDOMJIT.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSImageDataDOMJIT.cpp; sourceTree = "<group>"; };
@@ -41254,6 +41256,8 @@
 		D255137B2B67C92000153272 /* cocoa */ = {
 			isa = PBXGroup;
 			children = (
+				910EA95CFF21778DB939BDBC /* LocalizedDateWidthCache.h */,
+				6F3C68A611FC194BC6779D15 /* LocalizedDateWidthCache.mm */,
 				1A299FE61D7F5FA600A60093 /* RenderThemeCocoa.h */,
 				1A299FE51D7F5FA600A60093 /* RenderThemeCocoa.mm */,
 			);

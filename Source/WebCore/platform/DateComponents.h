@@ -34,6 +34,7 @@
 #include <optional>
 #include <unicode/utypes.h>
 #include <wtf/Forward.h>
+#include <wtf/HashTraits.h>
 
 namespace WebCore {
 
@@ -206,3 +207,10 @@ private:
 };
 
 } // namespace WebCore
+
+namespace WTF {
+
+template<> struct DefaultHash<WebCore::DateComponentsType> : IntHash<WebCore::DateComponentsType> { };
+template<> struct HashTraits<WebCore::DateComponentsType> : StrongEnumHashTraits<WebCore::DateComponentsType> { };
+
+} // namespace WTF

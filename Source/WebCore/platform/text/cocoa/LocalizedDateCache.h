@@ -25,41 +25,28 @@
 
 #pragma once
 
-#include "FontCascade.h"
+#include "DateComponents.h"
+#include <wtf/Forward.h>
 #include <wtf/HashMap.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/RetainPtr.h>
+#include <wtf/ScopedLambda.h>
 
 namespace WebCore {
     
-enum class DateComponentsType : uint8_t;
-
-class MeasureTextClient {
-public:
-    virtual float measureText(const String&) const = 0;
-    virtual ~MeasureTextClient() = default;
-};
-
 class LocalizedDateCache {
 public:
     NSDateFormatter *formatterForDateType(DateComponentsType);
-    float estimatedMaximumWidthForDateType(DateComponentsType, const FontCascade&, const MeasureTextClient&);
+    float estimateMaximumWidth(DateComponentsType, NOESCAPE const ScopedLambda<float(StringView)>& measureText);
     void localeChanged();
 
 private:
     LocalizedDateCache();
-    ~LocalizedDateCache();
+    ~LocalizedDateCache() = delete;
 
     RetainPtr<NSDateFormatter> createFormatterForType(DateComponentsType);
-    float estimateMaximumWidth(DateComponentsType, const MeasureTextClient&);
 
-    // Using int instead of DateComponentsType for the key because the enum
-    // does not have a default hash and hash traits. Usage of the maps
-    // casts the DateComponents::Type into an int as the key.
-    using DateTypeFormatterMap = HashMap<int, RetainPtr<NSDateFormatter>>;
-    using DateTypeMaxWidthMap = HashMap<int, float>;
-    DateTypeFormatterMap m_formatterMap;
-    DateTypeMaxWidthMap m_maxWidthMap;
-    FontCascade m_font;
+    HashMap<DateComponentsType, RetainPtr<NSDateFormatter>> m_formatterMap;
 
     friend LocalizedDateCache& localizedDateCache();
     friend NeverDestroyed<LocalizedDateCache>;

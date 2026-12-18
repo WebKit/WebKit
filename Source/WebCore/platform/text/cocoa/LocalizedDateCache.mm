@@ -26,8 +26,6 @@
 #import "config.h"
 #import "LocalizedDateCache.h"
 
-#import "DateComponents.h"
-#import "FontCascade.h"
 #import <CoreFoundation/CFNotificationCenter.h>
 #import <WebCore/LocalizedStrings.h>
 #import <math.h>
@@ -59,43 +57,19 @@ LocalizedDateCache::LocalizedDateCache()
     CFNotificationCenterAddObserver(CFNotificationCenterGetLocalCenterSingleton(), (void*)this, _localeChanged, kCFLocaleCurrentLocaleDidChangeNotification, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
 }
 
-LocalizedDateCache::~LocalizedDateCache()
-{
-    // NOTE: Singleton does not expect to be deconstructed.
-    CFNotificationCenterRemoveObserver(CFNotificationCenterGetLocalCenterSingleton(), (void*)this, kCFLocaleCurrentLocaleDidChangeNotification, NULL);
-}
-
 void LocalizedDateCache::localeChanged()
 {
-    m_maxWidthMap.clear();
     m_formatterMap.clear();
 }
 
 NSDateFormatter *LocalizedDateCache::formatterForDateType(DateComponentsType type)
 {
-    int key = static_cast<int>(type);
-    if (m_formatterMap.contains(key))
-        return m_formatterMap.get(key);
+    if (m_formatterMap.contains(type))
+        return m_formatterMap.get(type);
 
     auto dateFormatter = createFormatterForType(type);
-    m_formatterMap.set(key, dateFormatter.get());
+    m_formatterMap.set(type, dateFormatter.get());
     return dateFormatter.autorelease();
-}
-
-float LocalizedDateCache::estimatedMaximumWidthForDateType(DateComponentsType type, const FontCascade& font, const MeasureTextClient& measurer)
-{
-    int key = static_cast<int>(type);
-    if (m_font == font) {
-        if (m_maxWidthMap.contains(key))
-            return m_maxWidthMap.get(key);
-    } else {
-        m_font = font;
-        m_maxWidthMap.clear();
-    }
-
-    float estimatedMaximum = estimateMaximumWidth(type, measurer);
-    m_maxWidthMap.set(key, estimatedMaximum);
-    return estimatedMaximum;
 }
 
 RetainPtr<NSDateFormatter> LocalizedDateCache::createFormatterForType(DateComponentsType type)
@@ -134,14 +108,14 @@ RetainPtr<NSDateFormatter> LocalizedDateCache::createFormatterForType(DateCompon
 
 #if ENABLE(INPUT_TYPE_WEEK_PICKER)
 
-static float estimateMaximumWidthForWeek(const MeasureTextClient& measurer)
+static float estimateMaximumWidthForWeek(NOESCAPE const ScopedLambda<float(StringView)>& measureText)
 {
     RetainPtr allDigitNumber = adoptNS([[NSNumber alloc] initWithUnsignedLongLong:9876543210]);
     RetainPtr localizedDigits = [NSNumberFormatter localizedStringFromNumber:allDigitNumber.get() numberStyle:NSNumberFormatterNoStyle];
 
     std::array<float, 10> numeralLengths;
     for (auto [i, numLength] : indexedRange(numeralLengths)) {
-        numLength = measurer.measureText(String([localizedDigits substringWithRange:NSMakeRange(9 - i, 1)]));
+        numLength = measureText(String([localizedDigits substringWithRange:NSMakeRange(9 - i, 1)]));
         ASSERT(numeralLengths[i] == numLength);
     }
 
@@ -158,7 +132,7 @@ static float estimateMaximumWidthForWeek(const MeasureTextClient& measurer)
         weekString = [NSString stringWithFormat:@"%d%d%d%d-W%d%d", widestNumNonZero, widestNum, widestNum, widestNum, widestNumOneThroughFour, widestNum];
 
     if (auto components = DateComponents::fromParsingWeek((String)weekString.get()))
-        return measurer.measureText(inputWeekLabel(components.value()));
+        return measureText(inputWeekLabel(components.value()));
 
     ASSERT_NOT_REACHED();
     return 0;
@@ -168,7 +142,7 @@ static float estimateMaximumWidthForWeek(const MeasureTextClient& measurer)
 
 // NOTE: This does not check for the widest day of the week.
 // We assume no formatter option shows that information.
-float LocalizedDateCache::estimateMaximumWidth(DateComponentsType type, const MeasureTextClient& measurer)
+float LocalizedDateCache::estimateMaximumWidth(DateComponentsType type, NOESCAPE const ScopedLambda<float(StringView)>& measureText)
 {
     // NOTE: The purpose of this method is to quickly estimate the width of the widest possible string
     // that a date/time control can display. It is only an estimate because it does not consider font
@@ -177,7 +151,7 @@ float LocalizedDateCache::estimateMaximumWidth(DateComponentsType type, const Me
 
 #if ENABLE(INPUT_TYPE_WEEK_PICKER)
     if (type == DateComponentsType::Week)
-        return estimateMaximumWidthForWeek(measurer);
+        return estimateMaximumWidthForWeek(measureText);
 #endif
 
     auto shouldCalculateWidthForTime = (type == DateComponentsType::Time || type == DateComponentsType::DateTimeLocal);
@@ -212,7 +186,7 @@ float LocalizedDateCache::estimateMaximumWidth(DateComponentsType type, const Me
     std::array<float, 10> numeralLengths;
     std::span numeralLengthsSpan { numeralLengths };
     for (auto [i, numLength] : indexedRange(numeralLengths)) {
-        numLength = measurer.measureText(String([localizedDigits substringWithRange:NSMakeRange(9 - i, 1)]));
+        numLength = measureText(String([localizedDigits substringWithRange:NSMakeRange(9 - i, 1)]));
         ASSERT(numeralLengths[i] == numLength);
     }
 
@@ -237,7 +211,7 @@ float LocalizedDateCache::estimateMaximumWidth(DateComponentsType type, const Me
                 hourCandidate = widestNumNonZero;
 
             // If the symbols used for PM are wider than AM, shift the hour forward by 12.
-            if (measurer.measureText(String([dateFormatter AMSymbol])) < measurer.measureText(String([dateFormatter PMSymbol])))
+            if (measureText(String([dateFormatter AMSymbol])) < measureText(String([dateFormatter PMSymbol])))
                 hourCandidate += 12;
         } else if ([timeFormat containsString:@"HH"]) {
             // Using 24 hour time with leading zero for single-digit hours.
@@ -282,7 +256,7 @@ float LocalizedDateCache::estimateMaximumWidth(DateComponentsType type, const Me
             }
 
             RetainPtr tempFormattedDate = [dateFormatter stringFromDate:tempDate.get()];
-            float currentLength = measurer.measureText(String(tempFormattedDate.get()));
+            float currentLength = measureText(String(tempFormattedDate.get()));
 
             if (currentLength == widestDateWidthForMonthCalculation) {
                 // Month i has the same width as the current widest month. We only need to
@@ -360,7 +334,7 @@ float LocalizedDateCache::estimateMaximumWidth(DateComponentsType type, const Me
     }
 
     if (RetainPtr date = [gregorian dateFromComponents:components.get()])
-        return measurer.measureText(String([dateFormatter stringFromDate:date.get()]));
+        return measureText(String([dateFormatter stringFromDate:date.get()]));
 
     ASSERT_NOT_REACHED();
     return 0.f;
