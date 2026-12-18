@@ -613,6 +613,7 @@ void RenderTreeUpdater::createRenderer(Element& element, UniqueRef<Style::Comput
 
     newRenderer->initializeStyle();
     ElementState::update(element, *newRenderer);
+    ElementState::linkShadowPartRenderer(element, *newRenderer);
 
     m_builder.attach(insertionPosition.parent(), WTF::move(newRenderer), protect(insertionPosition.nextSibling()));
 

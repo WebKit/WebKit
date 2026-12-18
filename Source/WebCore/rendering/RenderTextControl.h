@@ -27,8 +27,8 @@
 
 namespace WebCore {
 
-class TextControlInnerTextElement;
 class HTMLTextFormControlElement;
+class RenderTextControlInnerBlock;
 
 class RenderTextControl : public RenderBlockFlow {
     WTF_MAKE_TZONE_ALLOCATED(RenderTextControl);
@@ -38,6 +38,11 @@ public:
 
     NODELETE WEBCORE_EXPORT HTMLTextFormControlElement& textFormControlElement() const;
 
+    RenderTextControlInnerBlock* innerTextRenderer() const;
+    RenderBox* placeholderRenderer() const;
+    void setInnerTextRenderer(RenderTextControlInnerBlock&);
+    void setPlaceholderRenderer(RenderBox&);
+
 #if PLATFORM(IOS_FAMILY)
     bool canScroll() const;
     WEBCORE_EXPORT int innerLineHeight() const;
@@ -45,9 +50,6 @@ public:
 
 protected:
     RenderTextControl(Type, HTMLTextFormControlElement&, UniqueRef<Style::ComputedStyle>&&);
-
-    // This convenience function should not be made public because innerTextElement may outlive the render tree.
-    RefPtr<TextControlInnerTextElement> innerTextElement() const;
 
     int scrollbarThickness() const;
 
@@ -70,6 +72,9 @@ private:
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
     bool canHaveGeneratedChildren() const override { return false; }
     bool canBeProgramaticallyScrolled() const override { return true; }
+
+    SingleThreadWeakPtr<RenderTextControlInnerBlock> m_innerTextRenderer;
+    SingleThreadWeakPtr<RenderBox> m_placeholderRenderer;
 };
 
 // Renderer for our inner container, for <search> and others.

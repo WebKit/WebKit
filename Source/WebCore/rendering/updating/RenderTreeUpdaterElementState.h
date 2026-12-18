@@ -47,6 +47,7 @@ class RenderMeter;
 class RenderProgress;
 class RenderTableCell;
 class RenderTableCol;
+class RenderTextControl;
 class RenderTextControlMultiLine;
 class RenderTextControlSingleLine;
 class ImageMap;
@@ -56,6 +57,7 @@ struct ImageMapFocusRing;
 class RenderTreeUpdater::ElementState {
 public:
     static void update(const Element&, RenderElement&);
+    static void linkShadowPartRenderer(const Element&, RenderElement&);
     static std::optional<ImageMapFocusRing> imageMapFocusRing(const HTMLImageElement&, const ImageMap*);
     // An element, usually earlier in the tree, whose renderer state is built from the style of the given element.
     static RefPtr<Element> elementWithRendererStateDependingOnStyle(const Element&);
@@ -63,6 +65,7 @@ public:
     // Whether the list box state matches the <select>, unless an update is pending.
     static bool listBoxSelectStateIsCurrent(const RenderListBox&);
     static bool menuListSelectStateIsCurrent(const RenderMenuList&);
+    static bool hasCurrentShadowPartRenderers(const RenderTextControl&);
 #endif
 
 private:

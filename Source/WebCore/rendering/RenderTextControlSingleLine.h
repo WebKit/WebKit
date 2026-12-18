@@ -40,17 +40,20 @@ public:
     RenderTextControlSingleLine(Type, HTMLInputElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderTextControlSingleLine();
 
-    RenderTextControlInnerBlock* innerTextRenderer() const;
-
     bool innerTextElementHasNonVisibleOverflow() const;
 
     void setSizeInCharacters(size_t, bool sizeIncludesDecoration);
     void setIsNumberField(bool isNumberField) { m_isNumberField = isNumberField; }
     bool isNumberField() const { return m_isNumberField; }
 
+    RenderBox* containerRenderer() const;
+    RenderBox* innerBlockRenderer() const;
+    RenderBox* autoFillButtonRenderer() const;
+    void setContainerRenderer(RenderBox&);
+    void setInnerBlockRenderer(RenderBox&);
+    void setAutoFillButtonRenderer(RenderBox&);
+
 protected:
-    HTMLElement* containerElement() const;
-    HTMLElement* innerBlockElement() const;
     NODELETE HTMLInputElement& inputElement() const;
 
 private:
@@ -79,22 +82,14 @@ private:
     LayoutUnit preferredContentLogicalWidth(float charWidth) const override;
     LayoutUnit computeControlLogicalHeight(LayoutUnit lineHeight, LayoutUnit nonContentHeight) const override;
 
-    HTMLElement* innerSpinButtonElement() const;
+    SingleThreadWeakPtr<RenderBox> m_containerRenderer;
+    SingleThreadWeakPtr<RenderBox> m_innerBlockRenderer;
+    SingleThreadWeakPtr<RenderBox> m_autoFillButtonRenderer;
 
     size_t m_sizeInCharacters { 0 };
     bool m_sizeIncludesDecoration { false };
     bool m_isNumberField { false };
 };
-
-inline HTMLElement* RenderTextControlSingleLine::containerElement() const
-{
-    return protect(inputElement())->containerElement();
-}
-
-inline HTMLElement* RenderTextControlSingleLine::innerBlockElement() const
-{
-    return protect(inputElement())->innerBlockElement();
-}
 
 // ----------------------------
 

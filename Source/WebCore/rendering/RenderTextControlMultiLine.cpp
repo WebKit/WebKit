@@ -98,15 +98,12 @@ LayoutUnit RenderTextControlMultiLine::computeControlLogicalHeight(LayoutUnit li
 void RenderTextControlMultiLine::layoutExcludedChildren(RelayoutChildren relayoutChildren)
 {
     RenderTextControl::layoutExcludedChildren(relayoutChildren);
-    RefPtr placeholder = protect(textFormControlElement())->placeholderElement();
-    CheckedPtr placeholderRenderer = placeholder ? placeholder->renderer() : 0;
-    if (!placeholderRenderer)
+    CheckedPtr placeholderBox = placeholderRenderer();
+    if (!placeholderBox)
         return;
-    if (CheckedPtr placeholderBox = dynamicDowncast<RenderBox>(placeholderRenderer.get())) {
-        placeholderBox->layoutIfNeeded();
-        placeholderBox->setX(borderLeft() + paddingLeft());
-        placeholderBox->setY(borderTop() + paddingTop());
-    }
+    placeholderBox->layoutIfNeeded();
+    placeholderBox->setX(borderLeft() + paddingLeft());
+    placeholderBox->setY(borderTop() + paddingTop());
 }
     
 }

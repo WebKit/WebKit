@@ -42,6 +42,7 @@
 #include "HTMLTableCellElement.h"
 #include "HTMLTableColElement.h"
 #include "HTMLTextAreaElement.h"
+#include "HTMLTextFormControlElement.h"
 #include "ImageMap.h"
 #include "LocalizedStrings.h"
 #include "NodeTraversal.h"
@@ -54,11 +55,14 @@
 #include "RenderObjectInlines.h"
 #include "RenderObjectTypeSwitch.h"
 #include "RenderProgress.h"
+#include "RenderSearchField.h"
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
+#include "RenderTextControl.h"
 #include "RenderTextControlMultiLine.h"
 #include "RenderTextControlSingleLine.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include "TextControlInnerElements.h"
 
 #if ENABLE(MATHML)
 #include "MathMLElement.h"
@@ -103,6 +107,57 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         [](RenderFrame& frame) { frame.edgeInfoChanged(); },
         [](RenderElement&) { }
     );
+}
+
+void RenderTreeUpdater::ElementState::linkShadowPartRenderer(const Element& element, RenderElement& renderer)
+{
+    if (!element.isInUserAgentShadowTree())
+        return;
+    RefPtr textControlElement = dynamicDowncast<HTMLTextFormControlElement>(element.shadowHost());
+    if (!textControlElement)
+        return;
+    CheckedPtr textControl = dynamicDowncast<RenderTextControl>(textControlElement->renderer());
+    CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
+    if (!textControl || !box)
+        return;
+
+    if (&element == textControlElement->innerTextElement()) {
+        textControl->setInnerTextRenderer(downcast<RenderTextControlInnerBlock>(*box));
+        return;
+    }
+    if (&element == textControlElement->placeholderElement()) {
+        textControl->setPlaceholderRenderer(*box);
+        return;
+    }
+
+    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(*textControlElement);
+    CheckedPtr textField = dynamicDowncast<RenderTextControlSingleLine>(*textControl);
+    if (!inputElement || !textField)
+        return;
+    if (&element == inputElement->containerElement()) {
+        textField->setContainerRenderer(*box);
+        return;
+    }
+    if (&element == inputElement->innerBlockElement()) {
+        textField->setInnerBlockRenderer(*box);
+        return;
+    }
+    if (&element == inputElement->autoFillButtonElement()) {
+        textField->setAutoFillButtonRenderer(*box);
+        return;
+    }
+
+    CheckedPtr searchField = dynamicDowncast<RenderSearchField>(*textField);
+    if (!searchField)
+        return;
+    if (&element == inputElement->resultsButtonElement()) {
+        searchField->setResultsButtonRenderer(*box);
+        return;
+    }
+    if (&element == inputElement->cancelButtonElement()) {
+        searchField->setCancelButtonRenderer(*box);
+        return;
+    }
 }
 
 void RenderTreeUpdater::ElementState::updateImage(const Element& element, RenderImage& image)
@@ -254,6 +309,31 @@ bool RenderTreeUpdater::ElementState::menuListSelectStateIsCurrent(const RenderM
     if (menuList.document().needsStyleRecalc())
         return true;
     return menuList.m_selectState == menuListSelectState(menuList.selectElement());
+}
+
+bool RenderTreeUpdater::ElementState::hasCurrentShadowPartRenderers(const RenderTextControl& textControl)
+{
+    Ref element = textControl.textFormControlElement();
+    auto rendererOf = [](Element* part) {
+        return part ? part->renderBox() : nullptr;
+    };
+    if (textControl.innerTextRenderer() != rendererOf(element->innerTextElement().get()) || textControl.placeholderRenderer() != rendererOf(element->placeholderElement()))
+        return false;
+
+    CheckedPtr textField = dynamicDowncast<RenderTextControlSingleLine>(textControl);
+    if (!textField)
+        return true;
+    Ref inputElement = downcast<HTMLInputElement>(element);
+    if (textField->containerRenderer() != rendererOf(inputElement->containerElement())
+        || textField->innerBlockRenderer() != rendererOf(inputElement->innerBlockElement())
+        || textField->autoFillButtonRenderer() != rendererOf(inputElement->autoFillButtonElement()))
+        return false;
+
+    CheckedPtr searchField = dynamicDowncast<RenderSearchField>(*textField);
+    if (!searchField)
+        return true;
+    return searchField->resultsButtonRenderer() == rendererOf(inputElement->resultsButtonElement())
+        && searchField->cancelButtonRenderer() == rendererOf(inputElement->cancelButtonElement());
 }
 #endif
 

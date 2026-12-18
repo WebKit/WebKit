@@ -79,7 +79,8 @@ bool FormControlHitTester::hitTestTextControlMultiLine(const DisplayIterator::Bo
     if (BlockHitTester::isPointInOverflowControl(textControl, result, locationInContainer.point(), origin))
         return true;
 
-    if (result.innerNode() == &textControl->textAreaElement() || result.innerNode() == textControl->innerTextElement())
+    CheckedPtr innerTextRenderer = textControl->innerTextRenderer();
+    if (result.innerNode() == &textControl->textAreaElement() || (innerTextRenderer && result.innerNode() == innerTextRenderer->element()))
         textControl->hitInnerTextElement(result, locationInContainer.point(), origin);
 
     return true;
@@ -95,14 +96,14 @@ bool FormControlHitTester::hitTestTextControlSingleLine(const DisplayIterator::B
     //  - we hit a node inside the inner text element,
     //  - we hit the <input> element (e.g. we're over the border or padding), or
     //  - we hit regions not in any decoration buttons.
-    RefPtr container = textControl->containerElement();
-    if (result.innerNode()->isDescendantOf(textControl->innerTextElement().get()) || result.innerNode() == &textControl->inputElement() || (container && container == result.innerNode())) {
+    CheckedPtr containerRenderer = textControl->containerRenderer();
+    CheckedPtr innerTextRenderer = textControl->innerTextRenderer();
+    RefPtr innerText = innerTextRenderer ? innerTextRenderer->element() : nullptr;
+    if (result.innerNode()->isDescendantOf(innerText.get()) || result.innerNode() == &textControl->inputElement() || (containerRenderer && containerRenderer->element() == result.innerNode())) {
         LayoutPoint pointInParent = locationInContainer.point();
-        if (container && textControl->innerBlockElement()) {
-            if (textControl->innerBlockElement()->renderBox())
-                pointInParent -= toLayoutSize(textControl->innerBlockElement()->renderBox()->location());
-            if (container->renderBox())
-                pointInParent -= toLayoutSize(container->renderBox()->location());
+        if (CheckedPtr innerBlockRenderer = textControl->innerBlockRenderer(); containerRenderer && innerBlockRenderer) {
+            pointInParent -= toLayoutSize(innerBlockRenderer->location());
+            pointInParent -= toLayoutSize(containerRenderer->location());
         }
         textControl->hitInnerTextElement(result, pointInParent, origin);
     }

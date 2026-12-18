@@ -43,16 +43,34 @@ RenderSearchField::RenderSearchField(HTMLInputElement& element, UniqueRef<Style:
 
 RenderSearchField::~RenderSearchField() = default;
 
+RenderBox* RenderSearchField::resultsButtonRenderer() const
+{
+    return m_resultsButtonRenderer.get();
+}
+
+RenderBox* RenderSearchField::cancelButtonRenderer() const
+{
+    return m_cancelButtonRenderer.get();
+}
+
+void RenderSearchField::setResultsButtonRenderer(RenderBox& renderer)
+{
+    m_resultsButtonRenderer = renderer;
+}
+
+void RenderSearchField::setCancelButtonRenderer(RenderBox& renderer)
+{
+    m_cancelButtonRenderer = renderer;
+}
+
 LayoutUnit RenderSearchField::computeControlLogicalHeight(LayoutUnit lineHeight, LayoutUnit nonContentHeight) const
 {
-    RefPtr resultsButton = protect(inputElement())->resultsButtonElement();
-    if (CheckedPtr resultsRenderer = resultsButton ? resultsButton->renderBox() : nullptr) {
+    if (CheckedPtr resultsRenderer = resultsButtonRenderer()) {
         resultsRenderer->updateLogicalHeight();
         nonContentHeight = std::max(nonContentHeight, resultsRenderer->borderAndPaddingLogicalHeight() + resultsRenderer->marginLogicalHeight());
         lineHeight = std::max(lineHeight, resultsRenderer->logicalHeight());
     }
-    RefPtr cancelButton = protect(inputElement())->cancelButtonElement();
-    if (CheckedPtr cancelRenderer = cancelButton ? cancelButton->renderBox() : nullptr) {
+    if (CheckedPtr cancelRenderer = cancelButtonRenderer()) {
         cancelRenderer->updateLogicalHeight();
         nonContentHeight = std::max(nonContentHeight, cancelRenderer->borderAndPaddingLogicalHeight() + cancelRenderer->marginLogicalHeight());
         lineHeight = std::max(lineHeight, cancelRenderer->logicalHeight());
@@ -80,19 +98,16 @@ int RenderSearchField::clientInsetRight() const
 LayoutUnit RenderSearchField::clientPaddingLeft() const
 {
     LayoutUnit padding = paddingLeft();
-    RefPtr innerBlock = innerBlockElement();
-    if (auto* box = innerBlock ? innerBlock->renderBox() : nullptr)
-        padding += box->x();
+    if (CheckedPtr innerBlockBox = innerBlockRenderer())
+        padding += innerBlockBox->x();
     return padding;
 }
 
 LayoutUnit RenderSearchField::clientPaddingRight() const
 {
     LayoutUnit padding = paddingRight();
-    RefPtr container = containerElement();
-    if (CheckedPtr containerBox = container ? container->renderBox() : nullptr) {
-        RefPtr innerBlock = innerBlockElement();
-        if (auto* innerBlockBox = innerBlock ? innerBlock->renderBox() : nullptr)
+    if (CheckedPtr containerBox = containerRenderer()) {
+        if (CheckedPtr innerBlockBox = innerBlockRenderer())
             padding += containerBox->borderBoxWidth() - (innerBlockBox->x() + innerBlockBox->borderBoxWidth());
     }
     return padding;
