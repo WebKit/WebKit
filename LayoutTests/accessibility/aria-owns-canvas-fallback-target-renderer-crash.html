@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/js-test.js"></script>
+<script src="../resources/accessibility-helper.js"></script>
+</head>
+<body>
+
+<!-- The aria-owns target lives inside <canvas> fallback content, so it has no renderer and
+     AXObjectCache::getOrCreateSlow() takes its "update style for canvas fallback" path. -->
+<canvas id="canvas"><div id="target" role="group">target</div></canvas>
+
+<!-- Setting src on a plug-in element makes it request a widget update, which forces its renderer
+     to be reconstructed on the next style resolution. -->
+<embed id="plugin"></embed>
+
+<script>
+var output = "This tests that an aria-owns relation whose target is inside canvas fallback content does not destroy the owner's renderer while the accessibility code is still holding it.\n\n";
+
+if (window.accessibilityController) {
+    accessibilityController.enableEnhancedAccessibility(true);
+
+    var plugin = document.getElementById("plugin");
+    plugin.src = "resources/does-not-exist.mp4";
+
+    // Pointing the plug-in's aria-owns at the canvas fallback content resolves style re-entrantly,
+    // from underneath the getOrCreate() call that is holding the plug-in's renderer.
+    plugin.ariaOwnsElements = [document.getElementById("target")];
+
+    output += expect("typeof accessibilityController.accessibleElementById('target').childrenCount", "'number'");
+    output += "PASS: did not crash.\n";
+    debug(output);
+}
+</script>
+</body>
+</html>
