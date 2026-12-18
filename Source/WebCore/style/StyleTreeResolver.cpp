@@ -2211,21 +2211,10 @@ void TreeResolver::collectChangedAnchorNames(const Style::ComputedStyle& newStyl
     }
 }
 
-NODELETE static Vector<Function<void ()>>& postResolutionCallbackQueue()
-{
-    static NeverDestroyed<Vector<Function<void ()>>> vector;
-    return vector;
-}
-
 NODELETE static Vector<Ref<Frame>>& memoryCacheClientCallsResumeQueue()
 {
     static NeverDestroyed<Vector<Ref<Frame>>> vector;
     return vector;
-}
-
-void deprecatedQueuePostResolutionCallback(Function<void()>&& callback)
-{
-    postResolutionCallbackQueue().append(WTF::move(callback));
 }
 
 static void suspendMemoryCacheClientCalls(Document& document)
@@ -2242,8 +2231,7 @@ static void suspendMemoryCacheClientCalls(Document& document)
 
 static unsigned resolutionNestingDepth;
 
-PostResolutionCallbackDisabler::PostResolutionCallbackDisabler(Document& document, DrainCallbacks drainCallbacks)
-    : m_drainCallbacks(drainCallbacks)
+PostResolutionCallbackDisabler::PostResolutionCallbackDisabler(Document& document)
 {
     ++resolutionNestingDepth;
 
@@ -2257,14 +2245,6 @@ PostResolutionCallbackDisabler::PostResolutionCallbackDisabler(Document& documen
 PostResolutionCallbackDisabler::~PostResolutionCallbackDisabler()
 {
     if (resolutionNestingDepth == 1) {
-        if (m_drainCallbacks == DrainCallbacks::Yes) {
-            // Get size each time through the loop because a callback can add more callbacks to the end of the queue.
-            auto& queue = postResolutionCallbackQueue();
-            for (size_t i = 0; i < queue.size(); ++i)
-                queue[i]();
-            queue.clear();
-        }
-
         auto& queue = memoryCacheClientCallsResumeQueue();
         for (size_t i = 0; i < queue.size(); ++i) {
             if (RefPtr page = queue[i]->page())

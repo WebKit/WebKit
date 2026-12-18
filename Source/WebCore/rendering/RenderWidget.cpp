@@ -210,7 +210,7 @@ void RenderWidget::setWidget(RefPtr<Widget>&& widgetMoveIn)
         return;
 
     if (is<RemoteFrameView>(m_widget) != is<RemoteFrameView>(widget))
-        protect(frameOwnerElement())->scheduleInvalidateStyleAndLayerComposition();
+        protect(frameOwnerElement())->contentFrameCompositingChanged();
 
     Ref frameView = view().frameView();
     if (RefPtr oldWidget = m_widget) {

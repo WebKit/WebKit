@@ -50,6 +50,7 @@ class RenderTableCol;
 class RenderTextControl;
 class RenderTextControlMultiLine;
 class RenderTextControlSingleLine;
+class RenderWidget;
 class ImageMap;
 struct ImageMapFocusRing;
 
@@ -73,6 +74,7 @@ private:
     static void updateTextArea(const Element&, RenderTextControlMultiLine&);
     static void updateListBox(const Element&, RenderListBox&);
     static void updateMenuList(const Element&, RenderMenuList&);
+    static void updateWidget(RenderWidget&);
 #if ENABLE(MATHML)
     static void updateMathMLOperator(RenderMathMLOperator&);
     static void updateMathMLSpace(const Element&, RenderMathMLSpace&);

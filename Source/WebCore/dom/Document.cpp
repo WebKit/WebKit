@@ -8809,7 +8809,7 @@ void Document::setHasHDRContent()
     m_hasHDRContent = true;
 
     if (RefPtr ownerElement = this->ownerElement())
-        ownerElement->scheduleInvalidateStyleAndLayerComposition();
+        ownerElement->contentFrameCompositingChanged();
 }
 
 bool Document::drawsHDRContent() const

@@ -59,7 +59,8 @@ public:
 
     SandboxFlags sandboxFlags() const { return m_sandboxFlags; }
 
-    WEBCORE_EXPORT void scheduleInvalidateStyleAndLayerComposition();
+    // The content frame changed in a way that affects the layer and compositing of the renderer.
+    WEBCORE_EXPORT void contentFrameCompositingChanged();
 
     virtual bool canLoadScriptURL(const URL&) const = 0;
 

@@ -511,7 +511,7 @@ DidCacheOutgoingDocument WebFrame::loadDidCommitInAnotherProcess(WebCore::Proces
         ownerRenderer->setWidget(newFrame->view());
 
     if (ownerElement)
-        ownerElement->scheduleInvalidateStyleAndLayerComposition();
+        ownerElement->contentFrameCompositingChanged();
 
     return didCache ? DidCacheOutgoingDocument::Yes : DidCacheOutgoingDocument::No;
 }
@@ -717,7 +717,7 @@ void WebFrame::commitProvisionalFrame()
         corePage->focusController().setFocusedFrame(localFrame.get(), WebCore::BroadcastFocusedFrame::No);
 
     if (ownerElement)
-        ownerElement->scheduleInvalidateStyleAndLayerComposition();
+        ownerElement->contentFrameCompositingChanged();
 }
 
 void WebFrame::removeFromTree()

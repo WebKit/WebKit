@@ -61,6 +61,7 @@
 #include "RenderTextControl.h"
 #include "RenderTextControlMultiLine.h"
 #include "RenderTextControlSingleLine.h"
+#include "RenderWidget.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "TextControlInnerElements.h"
 
@@ -104,7 +105,11 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         [&](RenderMathMLScripts& scripts) { updateMathMLScripts(element, scripts); },
         [&](RenderMathMLMenclose& menclose) { updateMathMLMenclose(element, menclose); },
 #endif
-        [](RenderFrame& frame) { frame.edgeInfoChanged(); },
+        [](RenderFrame& frame) {
+            frame.edgeInfoChanged();
+            updateWidget(frame);
+        },
+        [](RenderWidget& widget) { updateWidget(widget); },
         [](RenderElement&) { }
     );
 }
@@ -298,6 +303,14 @@ static RenderMenuList::SelectState menuListSelectState(const HTMLSelectElement& 
 void RenderTreeUpdater::ElementState::updateMenuList(const Element& element, RenderMenuList& menuList)
 {
     menuList.setSelectState(menuListSelectState(downcast<HTMLSelectElement>(element)));
+}
+
+void RenderTreeUpdater::ElementState::updateWidget(RenderWidget& widget)
+{
+    if (!widget.parent())
+        return;
+    // Setting the style again re-evaluates the layer and compositing, which depend on the content frame.
+    widget.setStyle(Style::ComputedStyle::cloneIncludingPseudoElements(protect(widget.style())), Style::DifferenceResult::RecompositeLayer);
 }
 
 #if ASSERT_ENABLED

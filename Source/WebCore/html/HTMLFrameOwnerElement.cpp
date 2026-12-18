@@ -36,7 +36,6 @@
 #include "SVGElementTypeHelpers.h"
 #include "ScriptController.h"
 #include "ShadowRoot.h"
-#include "StyleTreeResolver.h"
 #include <wtf/Ref.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -129,15 +128,9 @@ Document* HTMLFrameOwnerElement::getSVGDocument() const
     return nullptr;
 }
 
-void HTMLFrameOwnerElement::scheduleInvalidateStyleAndLayerComposition()
+void HTMLFrameOwnerElement::contentFrameCompositingChanged()
 {
-    if (Style::postResolutionCallbacksAreSuspended()) {
-        RefPtr<HTMLFrameOwnerElement> element = this;
-        Style::deprecatedQueuePostResolutionCallback([element] {
-            element->invalidateStyleAndLayerComposition();
-        });
-    } else
-        invalidateStyleAndLayerComposition();
+    invalidateRendererState();
 }
 
 bool HTMLFrameOwnerElement::isProhibitedSelfReference(const URL& completeURL) const

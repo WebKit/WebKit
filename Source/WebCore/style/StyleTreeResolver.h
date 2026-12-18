@@ -260,18 +260,12 @@ private:
     std::unique_ptr<Update> m_update;
 };
 
-// Integrate with the HTML5 event loop instead, see EventLoop.cpp and consumers.
-void deprecatedQueuePostResolutionCallback(Function<void()>&&);
 NODELETE bool postResolutionCallbacksAreSuspended();
 
 class PostResolutionCallbackDisabler {
 public:
-    enum class DrainCallbacks : bool { No, Yes };
-    explicit PostResolutionCallbackDisabler(Document&, DrainCallbacks = DrainCallbacks::Yes);
+    explicit PostResolutionCallbackDisabler(Document&);
     ~PostResolutionCallbackDisabler();
-
-private:
-    DrainCallbacks m_drainCallbacks;
 };
 
 } // namespace Style
