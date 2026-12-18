@@ -26,6 +26,7 @@
 #pragma once
 
 #include <JavaScriptCore/JSBase.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -46,6 +47,14 @@ JS_EXPORT void JSLock(JSContextRef ctx);
  @discussion Releases the lock that was previously acquired using JSLock.
  */
 JS_EXPORT void JSUnlock(JSContextRef ctx);
+
+/*!
+ @function
+ @abstract Check whether the current thread holds the API lock for the given JSContextRef.
+ @param ctx The execution context whose lock is queried.
+ @result true if the current thread holds the lock.
+ */
+JS_EXPORT bool JSCurrentThreadIsHoldingLock(JSContextRef ctx);
 
 #ifdef __cplusplus
 }

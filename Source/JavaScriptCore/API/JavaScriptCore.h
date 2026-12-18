@@ -35,4 +35,6 @@
 #include <JavaScriptCore/JSVirtualMachine.h>
 #include <JavaScriptCore/JSExport.h>
 
+#include <JavaScriptCore/JSValueKeepAlive.h>
+
 #endif /* JavaScriptCore_h */
