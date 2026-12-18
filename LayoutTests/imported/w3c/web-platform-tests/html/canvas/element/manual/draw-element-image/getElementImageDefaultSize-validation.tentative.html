@@ -1,0 +1,74 @@
+<!DOCTYPE HTML>
+<title>getElementImageDefaultSize and drawElementImage validation and degenerate canvas sizes</title>
+<link rel="help" href="https://github.com/WICG/html-in-canvas">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+<body>
+<script>
+'use strict';
+
+function createDrawableCanvas(t, { width = 200, height = 200, style = '', childStyle = '' } = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('content', 'drawable');
+  canvas.width = width;
+  canvas.height = height;
+  if (style)
+    canvas.style.cssText = style;
+  let child = null;
+  if (childStyle) {
+    child = document.createElement('div');
+    child.setAttribute('drawable', '');
+    child.style.cssText = childStyle;
+    canvas.appendChild(child);
+  }
+  document.body.appendChild(canvas);
+  t.add_cleanup(() => canvas.remove());
+  return { canvas, child };
+}
+
+promise_test(async t => {
+  const { canvas: canvas1, child: child1 } = createDrawableCanvas(t, {
+    childStyle: 'width: 80px; height: 50px; background: green;'
+  });
+  const { canvas: canvas2 } = createDrawableCanvas(t, {
+    childStyle: 'width: 40px; height: 30px; background: blue;'
+  });
+
+  await Promise.all([waitForCanvasPaint(canvas1), waitForCanvasPaint(canvas2)]);
+
+  const image1 = canvas1.captureElementImage(child1);
+  assert_false('width' in image1);
+  assert_false('height' in image1);
+
+  const ctx2 = canvas2.getContext('2d');
+  assert_throws_dom('InvalidStateError', () => canvas2.getElementImageDefaultSize(image1));
+  assert_throws_dom('InvalidStateError', () => ctx2.drawElementImage(image1, 0, 0));
+}, 'Rejects ElementImage captured from a different canvas');
+
+promise_test(async t => {
+  const { canvas: canvas1, child: child1 } = createDrawableCanvas(t, {
+    childStyle: 'width: 80px; height: 50px; background: green;'
+  });
+  const { canvas: zeroWidthCssCanvas, child: zeroWidthCssChild } = createDrawableCanvas(t, {
+    width: 200,
+    height: 400,
+    style: 'width: 0px; height: 100px;',
+    childStyle: 'width: 70px; height: 25px; background: orange;'
+  });
+
+  await Promise.all([waitForCanvasPaint(canvas1), waitForCanvasPaint(zeroWidthCssCanvas)]);
+
+  const image1 = canvas1.captureElementImage(child1);
+  canvas1.width = 0;
+
+  const zeroGridSize = canvas1.getElementImageDefaultSize(image1);
+  assert_equals(zeroGridSize.width, 0);
+  assert_equals(zeroGridSize.height, 50);
+
+  const partialCssSize = zeroWidthCssCanvas.getElementImageDefaultSize(zeroWidthCssChild);
+  assert_equals(partialCssSize.width, 70);
+  assert_equals(partialCssSize.height, 100);
+}, 'Handles zero-width canvas grid and single-axis zero CSS content size cleanly');
+</script>
+</body>

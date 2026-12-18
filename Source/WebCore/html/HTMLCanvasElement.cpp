@@ -30,6 +30,7 @@
 
 #include "Blob.h"
 #include "BlobCallback.h"
+#include "CanvasElementImageDefaultSize.h"
 #include "CanvasGradient.h"
 #include "CanvasPaintEvent.h"
 #include "CanvasPattern.h"
@@ -414,6 +415,16 @@ ExceptionOr<Ref<DOMMatrix>> HTMLCanvasElement::getElementTransform(const Element
         return DOMMatrix::create(WTF::move(*canvasTransform), canvasTransform->isAffine() ? DOMMatrixReadOnly::Is2D::Yes : DOMMatrixReadOnly::Is2D::No);
 
     return DOMMatrix::create(TransformationMatrix::identity, DOMMatrixReadOnly::Is2D::Yes);
+}
+
+ExceptionOr<CanvasElementImageDefaultSize> HTMLCanvasElement::getElementImageDefaultSize(const CanvasElementImageSource& source)
+{
+    auto snapshot = canvasElementSnapshot(*this, source, "getElementImageDefaultSize: the element has no snapshot in this canvas."_s);
+    if (snapshot.hasException())
+        return snapshot.releaseException();
+
+    auto defaultSize = snapshot.returnValue().defaultSize(size());
+    return CanvasElementImageDefaultSize { defaultSize.width(), defaultSize.height() };
 }
 
 void HTMLCanvasElement::setSizeForControllingContext(IntSize newSize)

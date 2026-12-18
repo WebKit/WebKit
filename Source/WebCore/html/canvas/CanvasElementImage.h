@@ -27,18 +27,37 @@
 
 #include <WebCore/DisplayList.h>
 #include <WebCore/Element.h>
+#include <WebCore/ExceptionOr.h>
 #include <WebCore/FloatSize.h>
+#include <WebCore/IntSize.h>
+#include <WebCore/NodeIdentifier.h>
 #include <WebCore/ScriptWrappable.h>
+#include <expected>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
+#include <wtf/text/ASCIILiteral.h>
 
 namespace WebCore {
 
+class CanvasBase;
 class Element;
 
 struct CanvasElementSnapshot {
     Ref<const DisplayList::DisplayList> displayList;
+    // The bounds of the recorded display list.
     FloatSize size;
+    // The drawable element's border box, and the canvas's replaced content paint rect
+    // (which its pixel grid fills), in layout units, as they were when the snapshot was painted.
+    FloatSize borderBoxSize;
+    FloatSize canvasContentSize;
+    // The canvas the snapshot was painted for.
+    NodeIdentifier canvasIdentifier;
+
+    // Maps a size in the snapshot's layout units to the pixel grid of a canvas whose width and height are `canvasSize`.
+    FloatSize sizeInCanvasGrid(const FloatSize&, const IntSize& canvasSize) const;
+    // https://github.com/WICG/html-in-canvas: the default size of the element in canvas grid coordinates.
+    // drawElementImage() draws at this size when it is not given a destination size.
+    FloatSize defaultSize(const IntSize& canvasSize) const { return sizeInCanvasGrid(borderBoxSize, canvasSize); }
 };
 
 class CanvasElementImage final : public ScriptWrappable, public RefCounted<CanvasElementImage> {
@@ -60,5 +79,11 @@ private:
 };
 
 using CanvasElementImageSource = Variant<Ref<Element>, Ref<CanvasElementImage>>;
+
+// The snapshot that drawing `source` into `canvas` uses, or an error message if it cannot be drawn
+// there: an Element without a painted snapshot in `canvas` (reported with `missingSnapshotMessage`),
+// a closed ElementImage, or one captured from another canvas.
+std::expected<CanvasElementSnapshot, ASCIILiteral> canvasElementSnapshotOrError(CanvasBase&, const CanvasElementImageSource&, ASCIILiteral missingSnapshotMessage);
+ExceptionOr<CanvasElementSnapshot> canvasElementSnapshot(CanvasBase&, const CanvasElementImageSource&, ASCIILiteral missingSnapshotMessage);
 
 } // namespace WebCore

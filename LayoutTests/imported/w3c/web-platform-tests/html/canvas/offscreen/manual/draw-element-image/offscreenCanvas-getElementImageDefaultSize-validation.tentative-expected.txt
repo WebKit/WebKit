@@ -1,0 +1,4 @@
+
+PASS Rejects ElementImage captured from a different canvas on OffscreenCanvas
+PASS Rejects getElementImageDefaultSize on a detached OffscreenCanvas
+

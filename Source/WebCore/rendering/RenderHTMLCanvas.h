@@ -83,7 +83,14 @@ private:
     void intrinsicSizeChanged() override { canvasSizeChanged(); }
 
     SingleThreadWeakPtr<RenderBlock> m_innerRenderer;
-    mutable HashMap<SingleThreadWeakRef<RenderBox>, Ref<DisplayList::RecorderImpl>> m_canvasDrawableRecorderMap;
+
+    struct CanvasDrawableRecording {
+        Ref<DisplayList::RecorderImpl> recorder;
+        // Geometry at paint time; see CanvasElementSnapshot.
+        FloatSize borderBoxSize;
+        FloatSize canvasContentSize;
+    };
+    mutable HashMap<SingleThreadWeakRef<RenderBox>, CanvasDrawableRecording> m_canvasDrawableRecorderMap;
 };
 
 } // namespace WebCore
