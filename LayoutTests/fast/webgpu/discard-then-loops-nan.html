@@ -56,6 +56,88 @@ ${loops}            c = vec3f(sum);
     }
 `;
 
+const dynamicLoops = Array.from({ length: LOOPS }, () =>
+    `        for (var k = 0; k < params.count; k++) {
+            sum += p.x * 0.001;
+            p = p * 2.0 + 1.0;
+        }
+`).join('');
+
+const dynamicCode = `
+    struct Params {
+        frame: u32,
+        count: i32,
+    }
+    @group(0) @binding(0) var<uniform> params: Params;
+
+    @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+        let xy = vec2f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0);
+        return vec4f(xy, 0.0, 1.0);
+    }
+
+    @fragment fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+        if (fract(pos.x * 0.37 + f32(params.frame) * 0.11) > 0.9) {
+            discard;
+        }
+        if (pos.x > 1.0) {
+            if (fract(pos.y * 0.29 + f32(params.frame) * 0.07) > 0.6) {
+                discard;
+            }
+        }
+        var c = vec3f(0.5);
+        if (pos.y > 1.0) {
+            var p = pos.xy * 0.01;
+            var sum = 0.0;
+${dynamicLoops}            c = vec3f(sum);
+        }
+        return vec4f(c, 1.0);
+    }
+`;
+
+const helperCalls = Array.from({ length: LOOPS }, () =>
+    `            sum += runLoop(&p, params.count);
+`).join('');
+
+const inlinedDynamicCode = `
+    struct Params {
+        frame: u32,
+        count: i32,
+    }
+    @group(0) @binding(0) var<uniform> params: Params;
+
+    @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+        let xy = vec2f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0);
+        return vec4f(xy, 0.0, 1.0);
+    }
+
+    fn runLoop(p: ptr<function, vec2f>, count: i32) -> f32 {
+        var s = 0.0;
+        for (var k = 0; k < count; k++) {
+            s += (*p).x * 0.001;
+            *p = (*p) * 2.0 + 1.0;
+        }
+        return s;
+    }
+
+    @fragment fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+        if (fract(pos.x * 0.37 + f32(params.frame) * 0.11) > 0.9) {
+            discard;
+        }
+        if (pos.x > 1.0) {
+            if (fract(pos.y * 0.29 + f32(params.frame) * 0.07) > 0.6) {
+                discard;
+            }
+        }
+        var c = vec3f(0.5);
+        if (pos.y > 1.0) {
+            var p = pos.xy * 0.01;
+            var sum = 0.0;
+${helperCalls}            c = vec3f(sum);
+        }
+        return vec4f(c, 1.0);
+    }
+`;
+
 // p is never large enough for the arithmetic above to overflow f32, so a non-finite half here is
 // never a computed value.
 function halfToFloat(h)
@@ -70,12 +152,9 @@ function halfToFloat(h)
     return sign * (1 + mantissa / 1024) * Math.pow(2, exponent - 15);
 }
 
-async function main() {
-    let adapter = await navigator.gpu.requestAdapter({});
-    let device = await adapter.requestDevice({});
-    device.pushErrorScope('validation');
-
-    let module = device.createShaderModule({ code });
+async function countNonFinite(device, texture, readback, bytesPerRow, shaderCode, uniformDataForFrame)
+{
+    let module = device.createShaderModule({ code: shaderCode });
     let pipeline = device.createRenderPipeline({
         layout: 'auto',
         vertex: { module, entryPoint: 'vs' },
@@ -88,20 +167,12 @@ async function main() {
         layout: pipeline.getBindGroupLayout(0),
         entries: [{ binding: 0, resource: { buffer: uniform } }],
     });
-    let texture = device.createTexture({
-        size: [SIZE, SIZE],
-        format: 'rgba16float',
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
-    });
-    // rgba16float is 8 bytes a texel and 128 * 8 is already a multiple of 256.
-    const bytesPerRow = SIZE * 8;
-    let readback = device.createBuffer({ size: bytesPerRow * SIZE, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
 
     // The discard pattern moves with the frame index, and which fragments came out wrong moved with it,
     // so sample several frames rather than one.
     let nonFinite = 0;
     for (let frame = 0; frame < FRAMES; ++frame) {
-        device.queue.writeBuffer(uniform, 0, new Uint32Array([frame]));
+        device.queue.writeBuffer(uniform, 0, uniformDataForFrame(frame));
 
         let commandEncoder = device.createCommandEncoder();
         let pass = commandEncoder.beginRenderPass({
@@ -131,9 +202,31 @@ async function main() {
         }
         readback.unmap();
     }
+    return nonFinite;
+}
 
-    window.nonFinite = nonFinite;
+async function main() {
+    let adapter = await navigator.gpu.requestAdapter({});
+    let device = await adapter.requestDevice({});
+    device.pushErrorScope('validation');
+
+    let texture = device.createTexture({
+        size: [SIZE, SIZE],
+        format: 'rgba16float',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
+    // rgba16float is 8 bytes a texel and 128 * 8 is already a multiple of 256.
+    const bytesPerRow = SIZE * 8;
+    let readback = device.createBuffer({ size: bytesPerRow * SIZE, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+
+    window.nonFinite = await countNonFinite(device, texture, readback, bytesPerRow, code, frame => new Uint32Array([frame]));
     shouldBe('nonFinite', '0');
+
+    window.dynamicNonFinite = await countNonFinite(device, texture, readback, bytesPerRow, dynamicCode, frame => new Uint32Array([frame, 3]));
+    shouldBe('dynamicNonFinite', '0');
+
+    window.inlinedDynamicNonFinite = await countNonFinite(device, texture, readback, bytesPerRow, inlinedDynamicCode, frame => new Uint32Array([frame, 3]));
+    shouldBe('inlinedDynamicNonFinite', '0');
 
     let error = await device.popErrorScope();
     if (error)

@@ -110,10 +110,6 @@ ASCIILiteral hdrToSDRMetalSource()
         "}\n"_s;
 }
 
-#define DECLARE_FORWARD_PROGRESS_VOLATILE_ACCESS "uint32_t __wgslEnsureForwardProgress = 0;"_s
-#define CHECK_FORWARD_PROGRESS_VOLATILE_ACCESS "if (__wgslEnsureForwardProgress == 4294967295u) break;"_s
-#define DECLARE_FORWARD_PROGRESS_VOLATILE_COUNTER "volatile uint32_t __wgslEnsureForwardProgress = 0; if (!__wgslEnsureForwardProgress)"_s
-#define CHECK_FORWARD_PROGRESS_VOLATILE_COUNTER "if (++__wgslEnsureForwardProgress == 4294967295u) break;"_s
 #define DECLARE_OPAQUE_SCOPE "volatile uint32_t __wgslEnsureSwitchClauseScope = 0; if (!__wgslEnsureSwitchClauseScope)"
 
 // Variadic so that helper bodies may contain top-level commas, e.g. in a
@@ -443,16 +439,6 @@ public:
     NODELETE unsigned metalAppleGPUFamily() const { return m_deviceState.appleGPUFamily; }
     NODELETE bool shaderValidationEnabled() const { return m_deviceState.shaderValidationEnabled; }
 
-    ASCIILiteral declareForwardProgress() const
-    {
-        return metalAppleGPUFamily() < 9 ? DECLARE_FORWARD_PROGRESS_VOLATILE_ACCESS : DECLARE_FORWARD_PROGRESS_VOLATILE_COUNTER;
-    }
-
-    ASCIILiteral checkForwardProgress() const
-    {
-        return metalAppleGPUFamily() < 9 ? CHECK_FORWARD_PROGRESS_VOLATILE_ACCESS : CHECK_FORWARD_PROGRESS_VOLATILE_COUNTER;
-    }
-
 private:
     enum class PackingHelper : bool { Pack, Unpack };
     enum class ArgumentKind : uint8_t { Constant = 1 << 0, Runtime = 1 << 1 };
@@ -478,6 +464,8 @@ private:
     void serializeBinaryOperation(const Type* lhsType, EmitLhs&&, AST::BinaryOperation, const Type* rhsType, EmitRhs&&);
     void serializeBinaryExpression(AST::Expression&, AST::BinaryOperation, AST::Expression&);
     void visitStatements(AST::Statement::List&);
+    void writeLoopForwardProgressDeclarationIfNeeded();
+    void writeLoopForwardProgressCheck();
     NODELETE bool shouldPackType() const;
 
     HelperGenerator m_helperGenerator;
@@ -493,6 +481,7 @@ private:
     std::optional<ShaderStage> m_entryPointStage;
     AST::Function* m_currentFunction { nullptr };
     AST::Continuing*m_continuing { nullptr };
+    bool m_shouldDeclareForwardProgress { false };
     HashSet<AST::Function*> m_visitedFunctions;
     HashSet<AST::Function*> m_collectedFunctions;
     Vector<AST::Function*> m_functionsCalleesFirst;
@@ -1407,11 +1396,13 @@ void FunctionDefinitionWriter::visit(AST::Function& functionDefinition)
     m_entryPointStage = std::nullopt;
 
     m_currentFunction = &functionDefinition;
+    m_shouldDeclareForwardProgress = functionDefinition.containsLoop();
     m_body.append(")\n"_s);
     if (isFragmentWithSampleMask && (!sampleMaskInputParameterName.isEmpty() || needsSyntheticSampleMaskReturnStruct)) {
         m_body.append("{\n"_s);
         {
             IndentationScope scope(m_indent);
+            writeLoopForwardProgressDeclarationIfNeeded();
             if (!sampleMaskInputParameterName.isEmpty())
                 m_body.append(m_indent, sampleMaskInputParameterName, " &= __DynamicOffsets[2];\n"_s);
             visitStatements(functionDefinition.body().statements());
@@ -1424,6 +1415,7 @@ void FunctionDefinitionWriter::visit(AST::Function& functionDefinition)
 
     m_body.append("\n\n"_s);
 
+    m_shouldDeclareForwardProgress = false;
     m_currentFunction = nullptr;
 }
 
@@ -4233,6 +4225,7 @@ void FunctionDefinitionWriter::visit(AST::CompoundStatement& statement)
     m_body.append("{\n"_s);
     {
         IndentationScope scope(m_indent);
+        writeLoopForwardProgressDeclarationIfNeeded();
         visitStatements(statement.statements());
     }
     m_body.append(m_indent, '}');
@@ -4379,12 +4372,28 @@ void FunctionDefinitionWriter::visit(AST::ReturnStatement& statement)
         m_body.append("return __wgslFragmentReturnResult"_s);
 }
 
+void FunctionDefinitionWriter::writeLoopForwardProgressDeclarationIfNeeded()
+{
+    if (!m_shouldDeclareForwardProgress)
+        return;
+    m_shouldDeclareForwardProgress = false;
+    m_body.append(m_indent, "uint32_t __wgslEnsureForwardProgress = 0;\n"_s);
+}
+
+void FunctionDefinitionWriter::writeLoopForwardProgressCheck()
+{
+    // Break out of loops that run too long, which would hang the GPU.
+    // Do not emit an empty inline asm statement here: MTLCompilerService crashes on it in
+    // MTLHoistStaticAllocasPass when Metal shader validation is enabled (rdar://195535707).
+    // Do not emit a volatile local variable here either: volatile allocas inside conditional
+    // control flow after discard_fragment() miscompile on Apple Silicon and produce NaN/Inf
+    // (rdar://187997601).
+    m_body.append("if (++__wgslEnsureForwardProgress >= 1048576u) break;"_s);
+}
+
 void FunctionDefinitionWriter::visit(AST::ForStatement& statement)
 {
-    if (statement.isInternallyGenerated())
-        m_body.append("for ("_s);
-    else
-        m_body.append("{ "_s, declareForwardProgress(), " for ("_s);
+    m_body.append("for ("_s);
 
     if (auto* initializer = statement.maybeInitializer())
         visit(*initializer);
@@ -4401,18 +4410,21 @@ void FunctionDefinitionWriter::visit(AST::ForStatement& statement)
 
     if (statement.isInternallyGenerated())
         m_body.append(')');
-    else
-        m_body.append(") { "_s, checkForwardProgress(), " "_s);
-    visit(statement.body());
-    if (!statement.isInternallyGenerated()) {
-        m_body.append('}');
-        m_body.append('}');
+    else {
+        m_body.append(") { "_s);
+        writeLoopForwardProgressCheck();
+        m_body.append(' ');
     }
+    visit(statement.body());
+    if (!statement.isInternallyGenerated())
+        m_body.append('}');
 }
 
 void FunctionDefinitionWriter::visit(AST::LoopStatement& statement)
 {
-    m_body.append("{ "_s, declareForwardProgress(), " while (true) { "_s, checkForwardProgress(), " \n"_s);
+    m_body.append("while (true) { "_s);
+    writeLoopForwardProgressCheck();
+    m_body.append(" \n"_s);
     {
         if (statement.containsSwitch())
             m_body.append("bool __continuing = false;\n"_s, m_indent);
@@ -4427,7 +4439,6 @@ void FunctionDefinitionWriter::visit(AST::LoopStatement& statement)
             visit(*continuing);
         }
     }
-    m_body.append(m_indent, '}');
     m_body.append(m_indent, '}');
 }
 
@@ -4455,11 +4466,12 @@ void FunctionDefinitionWriter::visit(AST::Continuing& continuing)
 
 void FunctionDefinitionWriter::visit(AST::WhileStatement& statement)
 {
-    m_body.append("{ "_s, declareForwardProgress(), " while ("_s);
+    m_body.append("while ("_s);
     visit(statement.test());
-    m_body.append(") { "_s, checkForwardProgress(), " "_s);
+    m_body.append(") { "_s);
+    writeLoopForwardProgressCheck();
+    m_body.append(' ');
     visit(statement.body());
-    m_body.append('}');
     m_body.append('}');
 }
 
@@ -4686,10 +4698,6 @@ void emitMetalFunctions(StringBuilder& stringBuilder, ShaderModule& shaderModule
     functionDefinitionWriter.write();
 }
 
-#undef DECLARE_FORWARD_PROGRESS_VOLATILE_ACCESS
-#undef CHECK_FORWARD_PROGRESS_VOLATILE_ACCESS
-#undef DECLARE_FORWARD_PROGRESS_VOLATILE_COUNTER
-#undef CHECK_FORWARD_PROGRESS_VOLATILE_COUNTER
 #undef DECLARE_OPAQUE_SCOPE
 
 } // namespace Metal

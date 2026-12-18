@@ -1484,4 +1484,76 @@ TEST_F(WGSLMetalCompilationTests, ImmediateAddressSpaceStructPacking)
         checkLiteral("[[buffer(9)]]"_s));
 }
 
+TEST_F(WGSLMetalCompilationTests, LoopForwardProgressWithShaderValidation)
+{
+    auto staticCheckResult = staticCheck(
+        "@group(0) @binding(0) var<uniform> limit: u32;\n"
+        "@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {\n"
+        "    return vec4<f32>(f32(i), 0.0, 0.0, 1.0);\n"
+        "}\n"
+        "@fragment fn fs() -> @location(0) vec4<f32> {\n"
+        "    var sum = 0u;\n"
+        "    for (var i = 0u; i < limit; i++) {\n"
+        "        sum += i;\n"
+        "    }\n"
+        "    var j = 0u;\n"
+        "    while (j < limit) {\n"
+        "        sum += j;\n"
+        "        j++;\n"
+        "    }\n"
+        "    var k = 0u;\n"
+        "    loop {\n"
+        "        if (k >= limit) {\n"
+        "            break;\n"
+        "        }\n"
+        "        sum += k;\n"
+        "        k++;\n"
+        "    }\n"
+        "    return vec4<f32>(f32(sum), 0.0, 0.0, 1.0);\n"
+        "}\n"_s);
+    ASSERT_TRUE(std::holds_alternative<WGSL::SuccessfulCheck>(staticCheckResult));
+    auto& successfulCheck = std::get<WGSL::SuccessfulCheck>(staticCheckResult);
+
+    auto maybePrepareResult = prepare(successfulCheck);
+    ASSERT_TRUE(std::holds_alternative<WGSL::PrepareResult>(maybePrepareResult));
+    auto& prepareResult = std::get<WGSL::PrepareResult>(maybePrepareResult);
+
+    auto generationResult = generate(successfulCheck, prepareResult, WGSL::DeviceState { .shaderValidationEnabled = true });
+    ASSERT_TRUE(std::holds_alternative<String>(generationResult));
+    const auto& msl = std::get<String>(generationResult);
+    EXPECT_TRUE(msl.contains("uint32_t __wgslEnsureForwardProgress = 0;"_s));
+    EXPECT_TRUE(msl.contains("if (++__wgslEnsureForwardProgress >= 1048576u) break;"_s));
+    EXPECT_FALSE(msl.contains("__asm"_s));
+    EXPECT_FALSE(msl.contains("volatile"_s));
+
+    auto metalCompilationResult = metalCompile(msl);
+    ASSERT_TRUE(std::holds_alternative<id<MTLLibrary>>(metalCompilationResult));
+    RetainPtr<id<MTLLibrary>> library = std::get<id<MTLLibrary>>(metalCompilationResult);
+    ASSERT_TRUE(library);
+
+    auto vsIt = prepareResult.entryPoints.find("vs"_s);
+    ASSERT_TRUE(vsIt != prepareResult.entryPoints.end());
+    auto fsIt = prepareResult.entryPoints.find("fs"_s);
+    ASSERT_TRUE(fsIt != prepareResult.entryPoints.end());
+
+    RetainPtr vertexFunction = adoptNS([library.get() newFunctionWithName:vsIt->value.mangledName.createNSString().get()]);
+    RetainPtr fragmentFunction = adoptNS([library.get() newFunctionWithName:fsIt->value.mangledName.createNSString().get()]);
+    ASSERT_TRUE(vertexFunction);
+    ASSERT_TRUE(fragmentFunction);
+
+    RetainPtr<id<MTLDevice>> device = [library.get() device];
+    ASSERT_TRUE(device);
+    RetainPtr descriptor = adoptNS([MTLRenderPipelineDescriptor new]);
+    descriptor.get().vertexFunction = vertexFunction.get();
+    descriptor.get().fragmentFunction = fragmentFunction.get();
+    descriptor.get().colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
+#if ENABLE(WEBGPU_BY_DEFAULT)
+    descriptor.get().shaderValidation = MTLShaderValidationEnabled;
+#endif
+    NSError *error = nil;
+    RetainPtr pipelineState = adoptNS([device.get() newRenderPipelineStateWithDescriptor:descriptor.get() error:&error]);
+    EXPECT_FALSE(error);
+    EXPECT_TRUE(pipelineState);
+}
+
 }
