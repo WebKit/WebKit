@@ -1855,6 +1855,7 @@ def headers_for_type(type, for_implementation_file=False):
         'WebCore::PlaybackSessionModelPlaybackState': ['<WebCore/PlaybackSessionModel.h>'],
         'WebCore::PlaybackTargetClientContextID': ['<WebCore/PlaybackTargetClientContextIdentifier.h>'],
         'WebCore::PluginInfo': ['<WebCore/PluginData.h>'],
+        'WebCore::NavigationRequestState': ['<WebCore/ResourceLoaderOptions.h>'],
         'WebCore::PolicyAction': ['<WebCore/FrameLoaderTypes.h>'],
         'WebCore::PortalActionKind': ['<WebCore/PortalAction.h>'],
         'WebCore::PortalHostedLayer': ['<WebCore/PortalTransform.h>'],

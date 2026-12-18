@@ -298,6 +298,12 @@ void CachedResourceRequest::updateReferrerAndOriginHeaders(FrameLoader& frameLoa
     if (!m_resourceRequest.httpOrigin().isEmpty())
         return;
 
+    // The navigation's Origin may be "null" after a cross-origin redirect, which the referrer can't tell.
+    if (auto& origin = m_options.navigationRequestState.origin; !origin.isEmpty()) {
+        m_resourceRequest.setHTTPOrigin(origin);
+        return;
+    }
+
     RefPtr document = frameLoader.frame().document();
     auto actualOrigin = (document && m_options.destination == FetchOptionsDestination::EmptyString && m_initiatorType == cachedResourceRequestInitiatorTypes().fetch) ? Ref { document->securityOrigin() } : SecurityOrigin::create(outgoingReferrerURL);
     String outgoingOrigin;

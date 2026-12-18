@@ -787,9 +787,13 @@ static FetchMetadataSite computeFetchMetadataSiteInternal(const ResourceRequest&
     return FetchMetadataSite::CrossSite;
 }
 
-FetchMetadataSite CachedResourceLoader::computeFetchMetadataSite(const ResourceRequest& request, CachedResource::Type type, FetchOptions::Mode mode, const LocalFrame& frame, bool isDirectlyUserInitiatedRequest, const DocumentLoader* documentLoader)
+FetchMetadataSite CachedResourceLoader::computeFetchMetadataSite(const ResourceRequest& request, CachedResource::Type type, const ResourceLoaderOptions& options, const LocalFrame& frame, bool isDirectlyUserInitiatedRequest, const DocumentLoader* documentLoader)
 {
-    auto site = computeFetchMetadataSiteInternal(request, type, mode, nullptr, &frame, FetchMetadataSite::SameOrigin, isDirectlyUserInitiatedRequest);
+    auto redirectChainSite = options.navigationRequestState.redirectChainSite;
+    if (redirectChainSite == FetchMetadataSite::None)
+        return FetchMetadataSite::None;
+
+    auto site = computeFetchMetadataSiteInternal(request, type, options.mode, nullptr, &frame, redirectChainSite, isDirectlyUserInitiatedRequest);
 
     // When a main resource load continues in a new process after a server redirect caused a process
     // swap, the redirect history is lost. Account for the pre-redirect URL to correctly degrade
@@ -798,9 +802,9 @@ FetchMetadataSite CachedResourceLoader::computeFetchMetadataSite(const ResourceR
         && documentLoader->isContinuingLoadAfterProvisionalLoadStarted()
         && documentLoader->originalURL() != request.url()) {
         ResourceRequest originalRequest { URL { documentLoader->originalURL() } };
-        auto originalSite = computeFetchMetadataSiteInternal(originalRequest, type, mode, nullptr, &frame, FetchMetadataSite::SameOrigin, isDirectlyUserInitiatedRequest);
+        auto originalSite = computeFetchMetadataSiteInternal(originalRequest, type, options.mode, nullptr, &frame, FetchMetadataSite::SameOrigin, isDirectlyUserInitiatedRequest);
         Ref originalOrigin = SecurityOrigin::create(documentLoader->originalURL());
-        site = computeFetchMetadataSiteAfterRedirection(request, type, mode, originalOrigin.get(), originalSite, isDirectlyUserInitiatedRequest);
+        site = computeFetchMetadataSiteAfterRedirection(request, type, options.mode, originalOrigin.get(), originalSite, isDirectlyUserInitiatedRequest);
     }
 
     return site;
@@ -1200,7 +1204,7 @@ void CachedResourceLoader::prepareHTTPNetworkOrCacheFetch(FrameLoader& frameLoad
     // all of them or none.
     Ref frame = frameLoader.frame();
     if (shouldUpdateFetchMetadata(frame, request.resourceRequest(), type, request.options().mode)) {
-        auto site = computeFetchMetadataSite(request.resourceRequest(), type, request.options().mode, frame, frame->isMainFrame() && m_documentLoader && m_documentLoader->isRequestFromClientOrUserInput(), protect(m_documentLoader));
+        auto site = computeFetchMetadataSite(request.resourceRequest(), type, request.options(), frame, frame->isMainFrame() && m_documentLoader && m_documentLoader->isRequestFromClientOrUserInput(), protect(m_documentLoader));
         updateRequestFetchMetadataHeaders(request.resourceRequest(), request.options(), site);
     }
 

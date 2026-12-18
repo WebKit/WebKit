@@ -163,7 +163,7 @@ static void processResponse(Ref<Client>&& clientMoveIn, std::expected<Ref<FetchR
     });
 }
 
-void dispatchFetchEvent(Ref<Client>&& clientMoveIn, ServiceWorkerGlobalScope& globalScope, ResourceRequest&& request, String&& referrer, FetchOptions&& options, SWServerConnectionIdentifier connectionIdentifier, FetchIdentifier fetchIdentifier, bool isServiceWorkerNavigationPreloadEnabled, String&& clientIdentifier, String&& resultingClientIdentifier)
+void dispatchFetchEvent(Ref<Client>&& clientMoveIn, ServiceWorkerGlobalScope& globalScope, ResourceRequest&& request, String&& referrer, NavigationRequestState&& navigationRequestState, FetchOptions&& options, SWServerConnectionIdentifier connectionIdentifier, FetchIdentifier fetchIdentifier, bool isServiceWorkerNavigationPreloadEnabled, String&& clientIdentifier, String&& resultingClientIdentifier)
 {
     Ref client = WTF::move(clientMoveIn);
     auto requestHeaders = FetchHeaders::create(FetchHeaders::Guard::Immutable, HTTPHeaderMap { request.httpHeaderFields() });
@@ -198,6 +198,7 @@ void dispatchFetchEvent(Ref<Client>&& clientMoveIn, ServiceWorkerGlobalScope& gl
 
     // The request has already passed content extension checks, no need to reapply them if service worker does the fetch itself.
     fetchRequest->disableContentExtensionsCheck();
+    fetchRequest->setNavigationRequestState(WTF::move(navigationRequestState));
 
     // If service worker navigation preload is not enabled, we do not want to reuse any preload directly.
     if (!isServiceWorkerNavigationPreloadEnabled)
