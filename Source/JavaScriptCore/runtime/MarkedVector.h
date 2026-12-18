@@ -333,6 +333,11 @@ public:
         return *this;
     }
 
+    ~MarkedVector()
+    {
+        ASSERT(!m_needsOverflowCheck);
+    }
+
     template<typename U = T>
     const U* data() const { return std::bit_cast<U*>(m_buffer); }
     template<typename U = T>

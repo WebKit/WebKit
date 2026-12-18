@@ -904,6 +904,10 @@ ALWAYS_INLINE JSCellButterfly* addToRegExpSearchCache(VM& vm, JSGlobalObject* gl
     // Nothing matches.
     if (results.isEmpty())
         RELEASE_AND_RETURN(scope, nullptr);
+    else if (results.hasOverflowed()) [[unlikely]] {
+        throwOutOfMemoryError(globalObject, scope);
+        return nullptr;
+    }
 
     JSCellButterfly* result = JSCellButterfly::tryCreateFromArgList(vm, results);
     if (!result) [[unlikely]] {

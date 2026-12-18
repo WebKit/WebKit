@@ -135,7 +135,10 @@ inline JSObject* constructGenericTypedArrayViewFromFastArray(JSGlobalObject* glo
 
     MarkedArgumentBuffer storage;
     array->fillArgList(globalObject, storage);
-    RETURN_IF_EXCEPTION(scope, nullptr);
+    if (scope.exception()) [[unlikely]] {
+        storage.hasOverflowed(); // Placate the overflow check verifier.
+        return nullptr;
+    }
     if (storage.hasOverflowed()) [[unlikely]] {
         throwOutOfMemoryError(globalObject, scope);
         return nullptr;
