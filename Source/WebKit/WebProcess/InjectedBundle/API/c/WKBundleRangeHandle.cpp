@@ -32,30 +32,10 @@
 #include "WKAPICast.h"
 #include "WKBundleAPICast.h"
 #include "WebFrame.h"
-#include "WebImage.h"
-#include <WebCore/IntRect.h>
 
 WKTypeID WKBundleRangeHandleGetTypeID()
 {
-    return WebKit::toAPI(WebKit::InjectedBundleRangeHandle::APIType);
-}
-
-WKBundleRangeHandleRef WKBundleRangeHandleCreate(JSContextRef contextRef, JSObjectRef objectRef)
-{
-    RefPtr<WebKit::InjectedBundleRangeHandle> rangeHandle = WebKit::InjectedBundleRangeHandle::getOrCreate(contextRef, objectRef);
-    return toAPILeakingRef(WTF::move(rangeHandle));
-}
-
-WKRect WKBundleRangeHandleGetBoundingRectInWindowCoordinates(WKBundleRangeHandleRef rangeHandleRef)
-{
-    WebCore::IntRect boundingRect = protect(WebKit::toImpl(rangeHandleRef))->boundingRectInWindowCoordinates();
-    return WKRectMake(boundingRect.x(), boundingRect.y(), boundingRect.width(), boundingRect.height());
-}
-
-WKImageRef WKBundleRangeHandleCopySnapshotWithOptions(WKBundleRangeHandleRef rangeHandleRef, WKSnapshotOptions options)
-{
-    RefPtr<WebKit::WebImage> image = protect(WebKit::toImpl(rangeHandleRef))->renderedImage(WebKit::toSnapshotOptions(options));
-    return toAPILeakingRef(WTF::move(image));
+    return 0;
 }
 
 WKBundleFrameRef WKBundleRangeHandleCopyDocumentFrame(WKBundleRangeHandleRef rangeHandleRef)

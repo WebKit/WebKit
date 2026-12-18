@@ -27,37 +27,18 @@
 #include "InjectedBundleRangeHandle.h"
 
 #include "InjectedBundleNodeHandle.h"
-#include "WebImage.h"
 #include <JavaScriptCore/APICast.h>
 #include <JavaScriptCore/HeapInlines.h>
 #include <JavaScriptCore/JSCellInlines.h>
 #include <WebCore/BoundaryPointInlines.h>
-#include <WebCore/DocumentPage.h>
-#include <WebCore/DocumentView.h>
-#include <WebCore/FloatRect.h>
-#include <WebCore/FrameDestructionObserverInlines.h>
-#include <WebCore/FrameInlines.h>
-#include <WebCore/FrameSelection.h>
-#include <WebCore/GeometryUtilities.h>
-#include <WebCore/GraphicsContext.h>
-#include <WebCore/IntRect.h>
 #include <WebCore/JSRange.h>
-#include <WebCore/LocalFrameInlines.h>
-#include <WebCore/LocalFrameView.h>
 #include <WebCore/NodeInlines.h>
 #include <WebCore/Range.h>
-#include <WebCore/RenderView.h>
-#include <WebCore/ShareableBitmap.h>
 #include <WebCore/SimpleRange.h>
 #include <WebCore/TextIterator.h>
-#include <WebCore/VisibleSelection.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
 #include <wtf/NeverDestroyed.h>
-
-#if PLATFORM(MAC)
-#include <WebCore/LocalDefaultSystemAppearance.h>
-#endif
 
 namespace WebKit {
 using namespace WebCore;
@@ -101,75 +82,6 @@ InjectedBundleRangeHandle::~InjectedBundleRangeHandle()
 Ref<InjectedBundleNodeHandle> InjectedBundleRangeHandle::document()
 {
     return InjectedBundleNodeHandle::getOrCreate(protect(m_range->startContainer().document()));
-}
-
-WebCore::IntRect InjectedBundleRangeHandle::boundingRectInWindowCoordinates() const
-{
-    auto range = makeSimpleRange(m_range);
-    RefPtr frame = range.start.document().frame();
-    if (!frame)
-        return { };
-    RefPtr view = frame->view();
-    if (!view)
-        return { };
-    return view->contentsToWindow(enclosingIntRect(unionRectIgnoringZeroRects(RenderObject::absoluteBorderAndTextRects(range))));
-}
-
-RefPtr<WebImage> InjectedBundleRangeHandle::renderedImage(SnapshotOptions options)
-{
-    auto range = makeSimpleRange(m_range);
-
-    Ref document = range.start.document();
-
-    RefPtr frame = document->frame();
-    if (!frame)
-        return nullptr;
-
-    RefPtr frameView = frame->view();
-    if (!frameView)
-        return nullptr;
-
-#if PLATFORM(MAC)
-    LocalDefaultSystemAppearance localAppearance(frameView->useDarkAppearance());
-#endif
-
-    VisibleSelection oldSelection = frame->selection().selection();
-    protect(frame->selection())->setSelection(range);
-
-    float scaleFactor = options.contains(SnapshotOption::ExcludeDeviceScaleFactor) ? 1 : frame->page()->deviceScaleFactor();
-    IntRect paintRect = enclosingIntRect(unionRectIgnoringZeroRects(RenderObject::absoluteBorderAndTextRects(range)));
-    IntSize backingStoreSize = paintRect.size();
-    backingStoreSize.scale(scaleFactor);
-
-    auto snapshot = WebImage::create(backingStoreSize, snapshotOptionsToImageOptions(options | SnapshotOption::Shareable), ColorSpace::SRGB());
-    if (!snapshot->context())
-        return nullptr;
-
-    auto& graphicsContext = *snapshot->context();
-    graphicsContext.scale(scaleFactor);
-
-    paintRect.move(frameView->frameRect().x(), frameView->frameRect().y());
-    paintRect.moveBy(-frameView->scrollPosition());
-
-    graphicsContext.translate(-paintRect.location());
-
-    OptionSet<PaintBehavior> oldPaintBehavior = frameView->paintBehavior();
-    OptionSet<PaintBehavior> paintBehavior = oldPaintBehavior;
-    paintBehavior.add({ PaintBehavior::SelectionOnly, PaintBehavior::FlattenCompositingLayers, PaintBehavior::Snapshotting });
-    if (options.contains(SnapshotOption::ForceBlackText))
-        paintBehavior.add(PaintBehavior::ForceBlackText);
-    if (options.contains(SnapshotOption::ForceWhiteText))
-        paintBehavior.add(PaintBehavior::ForceWhiteText);
-
-    frameView->setPaintBehavior(paintBehavior);
-    document->updateLayout();
-
-    frameView->paint(graphicsContext, paintRect);
-    frameView->setPaintBehavior(oldPaintBehavior);
-
-    protect(frame->selection())->setSelection(oldSelection);
-
-    return snapshot;
 }
 
 String InjectedBundleRangeHandle::text() const

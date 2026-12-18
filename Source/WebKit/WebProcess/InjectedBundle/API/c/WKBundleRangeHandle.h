@@ -27,12 +27,13 @@
 #define WKBundleRangeHandle_h
 
 #include <WebKit/WKBase.h>
+#include <WebKit/WKDeprecated.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-WK_EXPORT WKTypeID WKBundleRangeHandleGetTypeID();
+WK_EXPORT WKTypeID WKBundleRangeHandleGetTypeID() WK_C_API_DEPRECATED;
 
 #ifdef __cplusplus
 }
