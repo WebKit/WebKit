@@ -57,6 +57,16 @@ constexpr bool skipsDefaultIgnorableCharacters()
 #endif
 }
 
+inline bool isExpansionOpportunityIdeograph(char32_t character)
+{
+#if ENABLE(TEXT_JUSTIFICATION_AROUND_IDEOGRAPHS)
+    return isCJKIdeographOrSymbol(character);
+#else
+    UNUSED_PARAM(character);
+    return false;
+#endif
+}
+
 inline bool treatAsSpace(char32_t c)
 {
     return c == space || c == tabCharacter || c == newlineCharacter || c == noBreakSpace;

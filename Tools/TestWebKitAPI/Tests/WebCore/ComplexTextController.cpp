@@ -452,9 +452,7 @@ TEST_F(ComplexTextControllerTest, ExpansionDoesNotSlideAFollowingMark)
     EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), spaceWidth + expansion, 0.0001);
 }
 
-// Only Cocoa expands around ideographs in complex text; FontCascade::canExpandAroundIdeographsInComplexText() is
-// false everywhere else, so U+302A would take no opportunities and the expectations below would not hold.
-#if PLATFORM(COCOA)
+#if ENABLE(TEXT_JUSTIFICATION_AROUND_IDEOGRAPHS)
 // An expansion opportunity to a glyph's left widens the advance already emitted for the glyph before it. When that
 // earlier glyph is the cluster base, its marks owe the same compensation as for an opportunity on the base's right.
 TEST_F(ComplexTextControllerTest, LeftExpansionDoesNotSlideAFollowingMark)
@@ -486,7 +484,7 @@ TEST_F(ComplexTextControllerTest, LeftExpansionDoesNotSlideAFollowingMark)
     EXPECT_NEAR(width(glyphBuffer.advanceAt(1)), 0, 0.0001);
     EXPECT_NEAR(width(glyphBuffer.advanceAt(2)), clusterAdvance + expansion, 0.0001);
 }
-#endif // PLATFORM(COCOA)
+#endif // ENABLE(TEXT_JUSTIFICATION_AROUND_IDEOGRAPHS)
 
 #if USE(CORE_TEXT)
 // Synthetic bold smears ink at paint time and does not reach the advances, so a synthetically bolded run

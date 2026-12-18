@@ -124,22 +124,3 @@ inline float FontCascade::widthOfSpaceString() const
 }
 
 }
-
-#if PLATFORM(COCOA)
-
-#include <WebCore/FontCascadeCocoaInlines.h>
-
-#elif USE(CAIRO)
-
-#include <WebCore/FontCascadeCairoInlines.h>
-
-#elif USE(SKIA)
-
-#include <WebCore/FontCascadeSkiaInlines.h>
-
-#elif PLATFORM(WIN)
-
-#include <WebCore/FontCascadeWinInlines.h>
-
-#endif
-

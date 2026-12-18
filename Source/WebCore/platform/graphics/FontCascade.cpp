@@ -975,7 +975,7 @@ std::pair<unsigned, bool> FontCascade::expansionOpportunityCountInternal(std::sp
                 character = U16_GET_SUPPLEMENTARY(character, characters[i + 1]);
                 ++i;
             }
-            if (canExpandAroundIdeographsInComplexText() && isCJKIdeographOrSymbol(character)) {
+            if (TextRenderingPolicies::isExpansionOpportunityIdeograph(character)) {
                 if (!isAfterExpansion)
                     ++count;
                 ++count;
@@ -996,7 +996,7 @@ std::pair<unsigned, bool> FontCascade::expansionOpportunityCountInternal(std::sp
                 character = U16_GET_SUPPLEMENTARY(characters[i - 2], character);
                 --i;
             }
-            if (canExpandAroundIdeographsInComplexText() && isCJKIdeographOrSymbol(character)) {
+            if (TextRenderingPolicies::isExpansionOpportunityIdeograph(character)) {
                 if (!isAfterExpansion)
                     ++count;
                 ++count;
