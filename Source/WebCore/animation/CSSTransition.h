@@ -45,7 +45,7 @@ class CSSTransition final : public StyleOriginatedAnimation {
     WTF_MAKE_TZONE_ALLOCATED(CSSTransition);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(CSSTransition);
 public:
-    static Ref<CSSTransition> create(const Styleable&, const AnimatableCSSProperty&, MonotonicTime generationTime, const Style::Transition&, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle, Seconds delay, Seconds duration, const Style::ComputedStyle& reversingAdjustedStartStyle, double);
+    static Ref<CSSTransition> create(const Styleable&, const AnimatableCSSProperty&, MonotonicTime generationTime, const Style::Transition&, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle, const Style::ComputedStyle& reversingAdjustedStartStyle, double);
 
     virtual ~CSSTransition();
 
@@ -62,7 +62,7 @@ public:
 
 private:
     CSSTransition(const Styleable&, const AnimatableCSSProperty&, MonotonicTime generationTime, const Style::Transition&, const Style::ComputedStyle& targetStyle, const Style::ComputedStyle& reversingAdjustedStartStyle, double);
-    void setTimingProperties(Seconds delay, Seconds duration);
+    void syncPropertiesWithBackingAnimation() final;
     Ref<StyleOriginatedAnimationEvent> createEvent(const AtomString& eventType, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>&) final;
     void animationDidFinish() final;
     bool isCSSTransition() const final { return true; }

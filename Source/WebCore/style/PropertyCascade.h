@@ -75,6 +75,7 @@ public:
     };
 
     static IncludedProperties normalProperties() { return { normalPropertyTypes() }; }
+    static bool needsAfterAnimationCascade(const HashSet<AnimatableCSSProperty>& animatedProperties, const AnimatableCSSPropertyToTransitionMap* runningTransitions);
 
     PropertyCascade(const MatchResult&, IncludedProperties&&, const HashMap<AnimatableCSSProperty, EnumSet<AnimationSource>>* animatedProperties = nullptr, const StyleProperties* positionTryFallbackProperties = nullptr);
     PropertyCascade(const PropertyCascade&, Origin, std::optional<ScopeOrdinal> rollbackScope = { }, std::optional<CascadeLayerPriority> maximumCascadeLayerPriorityForRollback = { });
