@@ -1603,14 +1603,18 @@ NavigateEventDispatchResult Navigation::dispatchTraversalNavigateEvent(HistoryIt
     bool isSameDocument = currentItem && currentItem->documentSequenceNumber() == historyItem.documentSequenceNumber();
 
     RefPtr<NavigationHistoryEntry> destinationEntry;
+    RefPtr<SerializedScriptValue> destinationState;
     auto index = m_entries.findIf([&historyItem](const auto& entry) {
         return entry->associatedHistoryItem().itemSequenceNumber() == historyItem.itemSequenceNumber();
     });
-    if (index != notFound)
+    if (index != notFound) {
         destinationEntry = m_entries[index].ptr();
+        destinationState = destinationEntry->state();
+    } else
+        destinationState = SerializedScriptValue::nullValue();
 
-    // FIXME: Set destinations state
     Ref destination = NavigationDestination::create(historyItem.url(), WTF::move(destinationEntry), isSameDocument);
+    destination->setStateObject(destinationState.get());
 
     return innerDispatchNavigateEvent(NavigationNavigationType::Traverse, WTF::move(destination), { });
 }
