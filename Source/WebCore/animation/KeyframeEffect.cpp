@@ -1865,8 +1865,13 @@ void KeyframeEffect::getAnimatedStyle(std::unique_ptr<Style::ComputedStyle>& ani
     setAnimatedPropertiesInStyle(*protect(animatedStyle), computedTiming);
 }
 
-void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetStyle, const ComputedEffectTiming& computedTiming) const
+void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetStyle, const ComputedEffectTiming& computedTiming)
 {
+    ScriptDisallowedScope::InMainThread scriptDisallowedScope;
+
+    m_interpolationKeyframes = BlendingKeyframes(m_blendingKeyframes.identifier());
+    m_interpolationKeyframes.copyKeyframes(m_blendingKeyframes);
+
     using namespace CSS::Literals;
 
     ASSERT(computedTiming.progress);
@@ -1876,14 +1881,14 @@ void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetSt
     auto currentIteration = *computedTiming.currentIteration;
     auto before = computedTiming.before;
 
-    auto& properties = m_blendingKeyframes.properties();
+    auto& properties = m_interpolationKeyframes.properties();
 
     // In the case of CSS Transitions we already know that there are only two keyframes, one where offset=0 and one where offset=1,
     // and only a single CSS property so we can simply blend based on the style available on those keyframes with the provided iteration
     // progress which already accounts for the transition's timing function.
     if (m_animationType == WebAnimationType::CSSTransition) {
         ASSERT(properties.size() == 1);
-        Style::Interpolation::interpolate(*properties.begin(), targetStyle, *protect(m_blendingKeyframes[0].style()), *protect(m_blendingKeyframes[1].style()), iterationProgress, m_compositeOperation, *this);
+        Style::Interpolation::interpolate(*properties.begin(), targetStyle, *protect(m_interpolationKeyframes[0].style()), *protect(m_interpolationKeyframes[1].style()), iterationProgress, m_compositeOperation, *this);
         return;
     }
 
@@ -1893,7 +1898,7 @@ void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetSt
     // The effect value of a single property referenced by a keyframe effect as one of its target properties,
     // for a given iteration progress, current iteration and underlying value is calculated as follows.
 
-    if (m_blendingKeyframes.isEmpty())
+    if (m_interpolationKeyframes.isEmpty())
         return;
 
     BlendingKeyframe propertySpecificKeyframeWithZeroOffset(0_css_percentage, Style::ComputedStyle::clonePtr(targetStyle));
@@ -1958,8 +1963,10 @@ void KeyframeEffect::setAnimatedPropertiesInStyle(Style::ComputedStyle& targetSt
     }
 
     // A keyframe value of "inherit" makes the element depend on its parent's non-inherited properties (TreeResolver::determineResolutionType()).
-    if (m_blendingKeyframes.hasExplicitlyInheritedKeyframeProperty() && m_target && !m_pseudoElementIdentifier)
+    if (m_interpolationKeyframes.hasExplicitlyInheritedKeyframeProperty() && m_target && !m_pseudoElementIdentifier)
         m_target->setStyleHasExplicitlyInheritedProperties();
+
+    m_interpolationKeyframes.clear();
 }
 
 const TimingFunction* KeyframeEffect::timingFunctionForBlendingKeyframe(const BlendingKeyframe& keyframe) const
@@ -2676,7 +2683,7 @@ const Style::ComputedStyle& KeyframeEffect::currentStyle() const
 }
 
 template<typename KeyframeMatches, typename Functor>
-bool KeyframeEffect::forEachKeyframeStyle(const KeyframeMatches& keyframeMatches, const Functor& function) const
+bool KeyframeEffect::forEachKeyframeStyle(const KeyframeMatches& keyframeMatches, const Functor& function)
 {
     CheckedPtr unanimatedStyle = [&] -> const Style::ComputedStyle* {
         if (auto target = targetStyleable()) {
@@ -2722,7 +2729,7 @@ bool KeyframeEffect::forEachKeyframeStyle(const KeyframeMatches& keyframeMatches
     return true;
 }
 
-bool KeyframeEffect::computeExtentOfTransformAnimation(LayoutRect& bounds) const
+bool KeyframeEffect::computeExtentOfTransformAnimation(LayoutRect& bounds)
 {
     ASSERT(animatablePropertiesContainTransformRelatedProperty(m_blendingKeyframes.properties()));
 
@@ -2778,7 +2785,7 @@ bool KeyframeEffect::computeExtentOfTransformAnimation(LayoutRect& bounds) const
     return true;
 }
 
-IntOutsets KeyframeEffect::computeExtentOfFilterAnimation() const
+IntOutsets KeyframeEffect::computeExtentOfFilterAnimation()
 {
     IntOutsets outsets;
     if (!m_blendingKeyframes.containsProperty(CSSPropertyID::Filter))
@@ -3440,8 +3447,8 @@ Ref<AcceleratedEffect> KeyframeEffect::acceleratedRepresentation(const IntRect& 
 
 const KeyframeInterpolation::Keyframe& KeyframeEffect::keyframeAtIndex(size_t index) const
 {
-    ASSERT(index < m_blendingKeyframes.size());
-    return m_blendingKeyframes[index];
+    ASSERT(index < m_interpolationKeyframes.size());
+    return m_interpolationKeyframes[index];
 }
 
 const TimingFunction* KeyframeEffect::timingFunctionForKeyframe(const KeyframeInterpolation::Keyframe& keyframe) const
