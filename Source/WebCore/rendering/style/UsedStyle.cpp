@@ -56,8 +56,8 @@ LayoutUnit UsedStyleProperties::resolveReferenceSize(ReferenceSize referenceSize
 static constexpr ContentPosition contentPosition(CSS::Keyword::Center) { return ContentPosition::Center; }
 static constexpr ContentPosition contentPosition(CSS::Keyword::Start) { return ContentPosition::Start; }
 static constexpr ContentPosition contentPosition(CSS::Keyword::End) { return ContentPosition::End; }
-static constexpr ContentPosition contentPosition(CSS::Keyword::FlexStart) { return ContentPosition::FlexStart; }
-static constexpr ContentPosition contentPosition(CSS::Keyword::FlexEnd) { return ContentPosition::FlexEnd; }
+static constexpr ContentPosition contentPosition(CSS::Keyword::FlowStart) { return ContentPosition::FlowStart; }
+static constexpr ContentPosition contentPosition(CSS::Keyword::FlowEnd) { return ContentPosition::FlowEnd; }
 static constexpr ContentPosition contentPosition(CSS::Keyword::Left) { return ContentPosition::Left; }
 static constexpr ContentPosition contentPosition(CSS::Keyword::Right) { return ContentPosition::Right; }
 

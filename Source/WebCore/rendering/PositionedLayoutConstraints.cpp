@@ -366,7 +366,7 @@ std::optional<LayoutUnit> PositionedLayoutConstraints::remainingSpaceForStaticAl
 
         switch (itemResolvedAlignSelf.position()) {
         case ItemPosition::Center:
-        case ItemPosition::FlexEnd:
+        case ItemPosition::FlowEnd:
         case ItemPosition::SelfEnd:
         case ItemPosition::End: {
             if (m_container.get() == parent)

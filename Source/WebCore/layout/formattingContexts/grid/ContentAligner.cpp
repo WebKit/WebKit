@@ -50,12 +50,12 @@ static ContentAlignmentEdge edgeForContentPosition(const StyleContentAlignmentDa
     case ContentPosition::Normal:
     case ContentPosition::Start:
     // https://drafts.csswg.org/css-align-3/#valdef-align-content-flex-start
-    case ContentPosition::FlexStart:
+    case ContentPosition::FlowStart:
         return ContentAlignmentEdge::Start;
     case ContentPosition::Center:
         return ContentAlignmentEdge::Center;
     case ContentPosition::End:
-    case ContentPosition::FlexEnd:
+    case ContentPosition::FlowEnd:
         return ContentAlignmentEdge::End;
     case ContentPosition::Left:
     case ContentPosition::Right:

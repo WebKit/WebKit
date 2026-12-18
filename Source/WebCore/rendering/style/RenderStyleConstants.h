@@ -446,8 +446,8 @@ enum class ItemPosition : uint8_t {
     End,
     SelfStart,
     SelfEnd,
-    FlexStart,
-    FlexEnd,
+    FlowStart,
+    FlowEnd,
     Left,
     Right,
     AnchorCenter,
@@ -471,8 +471,8 @@ enum class ContentPosition : uint8_t {
     Center,
     Start,
     End,
-    FlexStart,
-    FlexEnd,
+    FlowStart,
+    FlowEnd,
     Left,
     Right
 };

@@ -114,6 +114,8 @@ RefPtr<CSSValue> consumeAlignContent(CSSParserTokenRange& range, CSS::PropertyPa
     case CSSValueID::Center:
     case CSSValueID::FlexStart:
     case CSSValueID::FlexEnd:
+    case CSSValueID::FlowStart:
+    case CSSValueID::FlowEnd:
         range.consumeIncludingWhitespace();
         return CSSKeywordValue::create(initial);
 
@@ -135,6 +137,8 @@ RefPtr<CSSValue> consumeAlignContent(CSSParserTokenRange& range, CSS::PropertyPa
             case CSSValueID::Center:
             case CSSValueID::FlexStart:
             case CSSValueID::FlexEnd:
+            case CSSValueID::FlowStart:
+            case CSSValueID::FlowEnd:
                 return true;
             default:
                 return false;
@@ -165,6 +169,8 @@ RefPtr<CSSValue> consumeJustifyContent(CSSParserTokenRange& range, CSS::Property
     case CSSValueID::Center:
     case CSSValueID::FlexStart:
     case CSSValueID::FlexEnd:
+    case CSSValueID::FlowStart:
+    case CSSValueID::FlowEnd:
     case CSSValueID::Left:
     case CSSValueID::Right:
         range.consumeIncludingWhitespace();
@@ -180,6 +186,8 @@ RefPtr<CSSValue> consumeJustifyContent(CSSParserTokenRange& range, CSS::Property
             case CSSValueID::Center:
             case CSSValueID::FlexStart:
             case CSSValueID::FlexEnd:
+            case CSSValueID::FlowStart:
+            case CSSValueID::FlowEnd:
             case CSSValueID::Left:
             case CSSValueID::Right:
                 return true;
@@ -217,6 +225,8 @@ RefPtr<CSSValue> consumeAlignSelf(CSSParserTokenRange& range, CSS::PropertyParse
     case CSSValueID::SelfEnd:
     case CSSValueID::FlexStart:
     case CSSValueID::FlexEnd:
+    case CSSValueID::FlowStart:
+    case CSSValueID::FlowEnd:
         range.consumeIncludingWhitespace();
         return CSSKeywordValue::create(initial);
 
@@ -242,6 +252,8 @@ RefPtr<CSSValue> consumeAlignSelf(CSSParserTokenRange& range, CSS::PropertyParse
             case CSSValueID::SelfEnd:
             case CSSValueID::FlexStart:
             case CSSValueID::FlexEnd:
+            case CSSValueID::FlowStart:
+            case CSSValueID::FlowEnd:
                 return true;
             default:
                 return false;
@@ -277,6 +289,8 @@ RefPtr<CSSValue> consumeJustifySelf(CSSParserTokenRange& range, CSS::PropertyPar
     case CSSValueID::SelfEnd:
     case CSSValueID::FlexStart:
     case CSSValueID::FlexEnd:
+    case CSSValueID::FlowStart:
+    case CSSValueID::FlowEnd:
     case CSSValueID::Left:
     case CSSValueID::Right:
         range.consumeIncludingWhitespace();
@@ -304,6 +318,8 @@ RefPtr<CSSValue> consumeJustifySelf(CSSParserTokenRange& range, CSS::PropertyPar
             case CSSValueID::SelfEnd:
             case CSSValueID::FlexStart:
             case CSSValueID::FlexEnd:
+            case CSSValueID::FlowStart:
+            case CSSValueID::FlowEnd:
             case CSSValueID::Left:
             case CSSValueID::Right:
                 return true;
@@ -339,6 +355,8 @@ RefPtr<CSSValue> consumeAlignItems(CSSParserTokenRange& range, CSS::PropertyPars
     case CSSValueID::SelfEnd:
     case CSSValueID::FlexStart:
     case CSSValueID::FlexEnd:
+    case CSSValueID::FlowStart:
+    case CSSValueID::FlowEnd:
         range.consumeIncludingWhitespace();
         return CSSKeywordValue::create(initial);
 
@@ -364,6 +382,8 @@ RefPtr<CSSValue> consumeAlignItems(CSSParserTokenRange& range, CSS::PropertyPars
             case CSSValueID::SelfEnd:
             case CSSValueID::FlexStart:
             case CSSValueID::FlexEnd:
+            case CSSValueID::FlowStart:
+            case CSSValueID::FlowEnd:
                 return true;
             default:
                 return false;
@@ -396,6 +416,8 @@ RefPtr<CSSValue> consumeJustifyItems(CSSParserTokenRange& range, CSS::PropertyPa
     case CSSValueID::SelfEnd:
     case CSSValueID::FlexStart:
     case CSSValueID::FlexEnd:
+    case CSSValueID::FlowStart:
+    case CSSValueID::FlowEnd:
         range.consumeIncludingWhitespace();
         return CSSKeywordValue::create(initial);
 
@@ -421,6 +443,8 @@ RefPtr<CSSValue> consumeJustifyItems(CSSParserTokenRange& range, CSS::PropertyPa
             case CSSValueID::SelfEnd:
             case CSSValueID::FlexStart:
             case CSSValueID::FlexEnd:
+            case CSSValueID::FlowStart:
+            case CSSValueID::FlowEnd:
             case CSSValueID::Left:
             case CSSValueID::Right:
                 return true;

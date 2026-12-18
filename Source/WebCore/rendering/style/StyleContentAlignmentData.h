@@ -59,8 +59,8 @@ public:
         return ContentPosition::Normal == static_cast<ContentPosition>(m_position)
         && ContentDistribution::Default == static_cast<ContentDistribution>(m_distribution);
     }
-    NODELETE bool isStartward(std::optional<TextDirection> leftRightAxisDirection = std::nullopt, bool isFlexReverse = false) const;
-    NODELETE bool isEndward(std::optional<TextDirection> leftRightAxisDirection = std::nullopt, bool isFlexReverse = false) const;
+    NODELETE bool isStartward(std::optional<TextDirection> leftRightAxisDirection = std::nullopt, bool isReverse = false) const;
+    NODELETE bool isEndward(std::optional<TextDirection> leftRightAxisDirection = std::nullopt, bool isReverse = false) const;
     // leftRightAxisDirection is only needed for justify-content (invalid for align-content).
     // Pass std::nullopt if neither the inline axis nor the physical left-right axis matches the justify-content axis (e.g. in flexbox).
     NODELETE bool isCentered() const;

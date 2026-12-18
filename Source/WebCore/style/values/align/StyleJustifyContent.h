@@ -33,18 +33,18 @@ namespace WebCore::Style {
 // <'justify-content'> = normal | <content-distribution> | <overflow-position>? [ <content-position> | left | right ]
 // https://drafts.csswg.org/css-align/#propdef-justify-content
 struct JustifyContent {
-     constexpr JustifyContent(CSS::Keyword::Normal);
-     constexpr JustifyContent(CSS::Keyword::SpaceBetween);
-     constexpr JustifyContent(CSS::Keyword::SpaceAround);
-     constexpr JustifyContent(CSS::Keyword::SpaceEvenly);
-     constexpr JustifyContent(CSS::Keyword::Stretch);
-     constexpr JustifyContent(CSS::Keyword::Center, std::optional<OverflowPosition> = std::nullopt);
-     constexpr JustifyContent(CSS::Keyword::Start, std::optional<OverflowPosition> = std::nullopt);
-     constexpr JustifyContent(CSS::Keyword::End, std::optional<OverflowPosition> = std::nullopt);
-     constexpr JustifyContent(CSS::Keyword::FlexStart, std::optional<OverflowPosition> = std::nullopt);
-     constexpr JustifyContent(CSS::Keyword::FlexEnd, std::optional<OverflowPosition> = std::nullopt);
-     constexpr JustifyContent(CSS::Keyword::Left, std::optional<OverflowPosition> = std::nullopt);
-     constexpr JustifyContent(CSS::Keyword::Right, std::optional<OverflowPosition> = std::nullopt);
+    constexpr JustifyContent(CSS::Keyword::Normal);
+    constexpr JustifyContent(CSS::Keyword::SpaceBetween);
+    constexpr JustifyContent(CSS::Keyword::SpaceAround);
+    constexpr JustifyContent(CSS::Keyword::SpaceEvenly);
+    constexpr JustifyContent(CSS::Keyword::Stretch);
+    constexpr JustifyContent(CSS::Keyword::Center, std::optional<OverflowPosition> = std::nullopt);
+    constexpr JustifyContent(CSS::Keyword::Start, std::optional<OverflowPosition> = std::nullopt);
+    constexpr JustifyContent(CSS::Keyword::End, std::optional<OverflowPosition> = std::nullopt);
+    constexpr JustifyContent(CSS::Keyword::FlowStart, std::optional<OverflowPosition> = std::nullopt);
+    constexpr JustifyContent(CSS::Keyword::FlowEnd, std::optional<OverflowPosition> = std::nullopt);
+    constexpr JustifyContent(CSS::Keyword::Left, std::optional<OverflowPosition> = std::nullopt);
+    constexpr JustifyContent(CSS::Keyword::Right, std::optional<OverflowPosition> = std::nullopt);
 
     constexpr bool isNormal() const { return primary() == PrimaryKind::Normal; }
     constexpr bool isSpaceBetween() const { return primary() == PrimaryKind::SpaceBetween; }
@@ -54,8 +54,8 @@ struct JustifyContent {
     constexpr bool isCenter() const { return primary() == PrimaryKind::Center; }
     constexpr bool isStart() const { return primary() == PrimaryKind::Start; }
     constexpr bool isEnd() const { return primary() == PrimaryKind::End; }
-    constexpr bool isFlexStart() const { return primary() == PrimaryKind::FlexStart; }
-    constexpr bool isFlexEnd() const { return primary() == PrimaryKind::FlexEnd; }
+    constexpr bool isFlowStart() const { return primary() == PrimaryKind::FlowStart; }
+    constexpr bool isFlowEnd() const { return primary() == PrimaryKind::FlowEnd; }
     constexpr bool isLeft() const { return primary() == PrimaryKind::Left; }
     constexpr bool isRight() const { return primary() == PrimaryKind::Right; }
 
@@ -73,8 +73,8 @@ private:
         Center,
         Start,
         End,
-        FlexStart,
-        FlexEnd,
+        FlowStart,
+        FlowEnd,
         Left,
         Right,
     };
@@ -132,13 +132,13 @@ constexpr JustifyContent::JustifyContent(CSS::Keyword::End, std::optional<Overfl
 {
 }
 
-constexpr JustifyContent::JustifyContent(CSS::Keyword::FlexStart, std::optional<OverflowPosition> overflow)
-    : JustifyContent { PrimaryKind::FlexStart, overflow }
+constexpr JustifyContent::JustifyContent(CSS::Keyword::FlowStart, std::optional<OverflowPosition> overflow)
+    : JustifyContent { PrimaryKind::FlowStart, overflow }
 {
 }
 
-constexpr JustifyContent::JustifyContent(CSS::Keyword::FlexEnd, std::optional<OverflowPosition> overflow)
-    : JustifyContent { PrimaryKind::FlexEnd, overflow }
+constexpr JustifyContent::JustifyContent(CSS::Keyword::FlowEnd, std::optional<OverflowPosition> overflow)
+    : JustifyContent { PrimaryKind::FlowEnd, overflow }
 {
 }
 
@@ -188,8 +188,8 @@ constexpr bool JustifyContent::isContentPosition(PrimaryKind primary)
     case PrimaryKind::Center:
     case PrimaryKind::Start:
     case PrimaryKind::End:
-    case PrimaryKind::FlexStart:
-    case PrimaryKind::FlexEnd:
+    case PrimaryKind::FlowStart:
+    case PrimaryKind::FlowEnd:
     case PrimaryKind::Left:
     case PrimaryKind::Right:
         return true;
@@ -230,10 +230,10 @@ template<typename... F> constexpr decltype(auto) JustifyContent::switchOn(NOESCA
         return visitContentPosition(CSS::Keyword::Start { });
     case PrimaryKind::End:
         return visitContentPosition(CSS::Keyword::End { });
-    case PrimaryKind::FlexStart:
-        return visitContentPosition(CSS::Keyword::FlexStart { });
-    case PrimaryKind::FlexEnd:
-        return visitContentPosition(CSS::Keyword::FlexEnd { });
+    case PrimaryKind::FlowStart:
+        return visitContentPosition(CSS::Keyword::FlowStart { });
+    case PrimaryKind::FlowEnd:
+        return visitContentPosition(CSS::Keyword::FlowEnd { });
     case PrimaryKind::Left:
         return visitContentPosition(CSS::Keyword::Left { });
     case PrimaryKind::Right:

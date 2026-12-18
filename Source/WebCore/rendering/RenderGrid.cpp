@@ -2183,11 +2183,11 @@ GridAxisPosition RenderGrid::columnAxisPositionForGridItem(const RenderBox& grid
     case ItemPosition::Center:
     case ItemPosition::AnchorCenter:
         return GridAxisPosition::GridAxisCenter;
-    case ItemPosition::FlexStart: // Only used in flex layout, otherwise equivalent to 'start'.
+    case ItemPosition::FlowStart: // Only used in flex layout, otherwise equivalent to 'start'.
     case ItemPosition::Start:
         // Aligns the alignment subject to be flush with the alignment container's 'start' edge (block-start) in the column axis.
         return GridAxisPosition::GridAxisStart;
-    case ItemPosition::FlexEnd: // Only used in flex layout, otherwise equivalent to 'end'.
+    case ItemPosition::FlowEnd: // Only used in flex layout, otherwise equivalent to 'end'.
     case ItemPosition::End:
         // Aligns the alignment subject to be flush with the alignment container's 'end' edge (block-end) in the column axis.
         return GridAxisPosition::GridAxisEnd;
@@ -2241,11 +2241,11 @@ GridAxisPosition RenderGrid::rowAxisPositionForGridItem(const RenderBox& gridIte
     case ItemPosition::Center:
     case ItemPosition::AnchorCenter:
         return GridAxisPosition::GridAxisCenter;
-    case ItemPosition::FlexStart: // Only used in flex layout, otherwise equivalent to 'start'.
+    case ItemPosition::FlowStart: // Only used in flex layout, otherwise equivalent to 'start'.
         // Aligns the alignment subject to be flush with the alignment container's 'start' edge (inline-start) in the row axis.
     case ItemPosition::Start:
         return GridAxisPosition::GridAxisStart;
-    case ItemPosition::FlexEnd: // Only used in flex layout, otherwise equivalent to 'end'.
+    case ItemPosition::FlowEnd: // Only used in flex layout, otherwise equivalent to 'end'.
         // Aligns the alignment subject to be flush with the alignment container's 'end' edge (inline-end) in the row axis.
     case ItemPosition::End:
         return GridAxisPosition::GridAxisEnd;
@@ -2559,10 +2559,10 @@ ContentAlignmentData RenderGrid::computeContentPositionAndDistributionOffset(Sty
         return { };
     case ContentPosition::Center:
         return { availableFreeSpace / 2, 0_lu };
-    case ContentPosition::FlexEnd: // Only used in flex layout, for other layout, it's equivalent to 'end'.
+    case ContentPosition::FlowEnd: // Only used in flex layout, for other layout, it's equivalent to 'end'.
     case ContentPosition::End:
         return { availableFreeSpace, 0_lu };
-    case ContentPosition::FlexStart: // Only used in flex layout, for other layout, it's equivalent to 'start'.
+    case ContentPosition::FlowStart: // Only used in flex layout, for other layout, it's equivalent to 'start'.
     case ContentPosition::Start:
     case ContentPosition::Baseline:
     case ContentPosition::LastBaseline:

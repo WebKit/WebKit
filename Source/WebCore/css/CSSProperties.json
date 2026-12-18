@@ -13530,6 +13530,8 @@
                 "normal",
                 "flex-start",
                 "flex-end",
+                "flow-start",
+                "flow-end",
                 "center",
                 "space-between",
                 "space-around",
@@ -13578,6 +13580,8 @@
             "values": [
                 "flex-start",
                 "flex-end",
+                "flow-start",
+                "flow-end",
                 "center",
                 "baseline",
                 "stretch",
@@ -13625,6 +13629,8 @@
                 "auto",
                 "flex-start",
                 "flex-end",
+                "flow-start",
+                "flow-end",
                 "center",
                 "baseline",
                 "stretch",
@@ -13897,6 +13903,8 @@
                 "normal",
                 "flex-start",
                 "flex-end",
+                "flow-start",
+                "flow-end",
                 "center",
                 "space-between",
                 "space-around",
@@ -19553,14 +19561,14 @@
             }
         },
         "<self-position>": {
-            "grammar": "center | start | end | self-start | self-end | flex-start | flex-end | anchor-center",
+            "grammar": "center | start | end | self-start | self-end | flex-start | flex-end | flow-start | flow-end | anchor-center",
             "specification": {
                 "category": "css-align",
                 "url": "https://www.w3.org/TR/css-align-3/#typedef-self-position"
             }
         },
         "<content-position>": {
-            "grammar": "center | start | end | flex-start | flex-end",
+            "grammar": "center | start | end | flex-start | flex-end | flow-start | flow-end",
             "specification": {
                 "category": "css-align",
                 "url": "https://www.w3.org/TR/css-align-3/#typedef-content-position"

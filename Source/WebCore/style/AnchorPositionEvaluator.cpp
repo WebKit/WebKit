@@ -1629,9 +1629,11 @@ CSSValueID AnchorPositionEvaluator::resolvePositionTryFallbackValueForSelfPositi
         case CSSValueID::SelfEnd:
             return CSSValueID::SelfStart;
         case CSSValueID::FlexStart:
-            return CSSValueID::FlexEnd;
+        case CSSValueID::FlowStart:
+            return CSSValueID::FlowEnd;
         case CSSValueID::FlexEnd:
-            return CSSValueID::FlexStart;
+        case CSSValueID::FlowEnd:
+            return CSSValueID::FlowStart;
         case CSSValueID::Left:
             return CSSValueID::Right;
         case CSSValueID::Right:

@@ -285,7 +285,7 @@ static bool isSupportedContentAlignment(const StyleContentAlignmentData& usedCon
     switch (usedContentAlignment.position()) {
     case ContentPosition::Normal:
     case ContentPosition::Start:
-    case ContentPosition::FlexStart:
+    case ContentPosition::FlowStart:
         return true;
     case ContentPosition::Left:
         return axis == LogicalBoxAxis::Inline;
@@ -293,7 +293,7 @@ static bool isSupportedContentAlignment(const StyleContentAlignmentData& usedCon
     case ContentPosition::LastBaseline:
     case ContentPosition::Center:
     case ContentPosition::End:
-    case ContentPosition::FlexEnd:
+    case ContentPosition::FlowEnd:
     case ContentPosition::Right:
         return false;
     }

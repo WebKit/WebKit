@@ -637,23 +637,23 @@ ItemPosition FlexFormattingUtils::alignmentForFlexItem(const RenderBox& flexItem
     // a flex line are still the same. Contrary to this flex-start/flex-end depend on the flex container
     // start/end edges which are flipped in the case of wrap-reverse.
     if (align == ItemPosition::Start)
-        return ItemPosition::FlexStart;
+        return ItemPosition::FlowStart;
     if (align == ItemPosition::End)
-        return ItemPosition::FlexEnd;
+        return ItemPosition::FlowEnd;
 
     if (align == ItemPosition::SelfStart || align == ItemPosition::SelfEnd) {
         bool hasSameDirection = isHorizontalFlow(flexBox)
             ? flexBox->writingMode().isAnyTopToBottom() == flexItem.writingMode().isAnyTopToBottom()
             : flexBox->writingMode().isAnyLeftToRight() == flexItem.writingMode().isAnyLeftToRight();
         return hasSameDirection == (align == ItemPosition::SelfStart)
-            ? ItemPosition::FlexStart : ItemPosition::FlexEnd;
+            ? ItemPosition::FlowStart : ItemPosition::FlowEnd;
     }
 
     if (isWrapReverse(flexBox)) {
-        if (align == ItemPosition::FlexStart)
-            align = ItemPosition::FlexEnd;
-        else if (align == ItemPosition::FlexEnd)
-            align = ItemPosition::FlexStart;
+        if (align == ItemPosition::FlowStart)
+            align = ItemPosition::FlowEnd;
+        else if (align == ItemPosition::FlowEnd)
+            align = ItemPosition::FlowStart;
     }
 
     return align;
@@ -754,9 +754,9 @@ LayoutUnit FlexFormattingUtils::alignmentOffset(LayoutUnit availableFreeSpace, I
         if (isWrapReverse)
             return availableFreeSpace;
         break;
-    case ItemPosition::FlexStart:
+    case ItemPosition::FlowStart:
         break;
-    case ItemPosition::FlexEnd:
+    case ItemPosition::FlowEnd:
         return availableFreeSpace;
     case ItemPosition::Center:
     case ItemPosition::AnchorCenter:
@@ -782,13 +782,13 @@ LayoutUnit FlexFormattingUtils::contentAlignmentStartOverflow(LayoutUnit availab
     case ContentPosition::Baseline:
     case ContentPosition::LastBaseline:
         return 0_lu;
-    case ContentPosition::FlexStart:
+    case ContentPosition::FlowStart:
         return isReverse ? -availableFreeSpace : 0_lu;
     case ContentPosition::Center:
         return -availableFreeSpace / 2;
     case ContentPosition::End:
         return -availableFreeSpace;
-    case ContentPosition::FlexEnd:
+    case ContentPosition::FlowEnd:
         return isReverse ? 0_lu : -availableFreeSpace;
     default:
         ASSERT((distribution == ContentDistribution::Default && position == ContentPosition::Normal) // Normal alignment.
@@ -805,7 +805,7 @@ LayoutUnit FlexFormattingUtils::initialContentAlignmentOffset(LayoutUnit availab
         position = ContentPosition::Start;
     }
 
-    if (position == ContentPosition::FlexEnd
+    if (position == ContentPosition::FlowEnd
         || (position == ContentPosition::End && !isReversed)
         || (position == ContentPosition::Start && isReversed))
         return availableFreeSpace;

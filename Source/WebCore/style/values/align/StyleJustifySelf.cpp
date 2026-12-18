@@ -74,10 +74,10 @@ StyleSelfAlignmentData JustifySelf::resolve(const Style::ComputedStyle* containe
         return resolveOverflowPosition(ItemPosition::SelfStart);
     case PrimaryKind::SelfEnd:
         return resolveOverflowPosition(ItemPosition::SelfEnd);
-    case PrimaryKind::FlexStart:
-        return resolveOverflowPosition(ItemPosition::FlexStart);
-    case PrimaryKind::FlexEnd:
-        return resolveOverflowPosition(ItemPosition::FlexEnd);
+    case PrimaryKind::FlowStart:
+        return resolveOverflowPosition(ItemPosition::FlowStart);
+    case PrimaryKind::FlowEnd:
+        return resolveOverflowPosition(ItemPosition::FlowEnd);
     case PrimaryKind::Left:
         return resolveOverflowPosition(ItemPosition::Left);
     case PrimaryKind::Right:
@@ -125,9 +125,11 @@ auto CSSValueConversion<JustifySelf>::operator()(BuilderState& state, const CSSV
         case CSSValueID::SelfEnd:
             return CSS::Keyword::SelfEnd { };
         case CSSValueID::FlexStart:
-            return CSS::Keyword::FlexStart { };
+        case CSSValueID::FlowStart:
+            return CSS::Keyword::FlowStart { };
         case CSSValueID::FlexEnd:
-            return CSS::Keyword::FlexEnd { };
+        case CSSValueID::FlowEnd:
+            return CSS::Keyword::FlowEnd { };
         case CSSValueID::Left:
             return CSS::Keyword::Left { };
         case CSSValueID::Right:
@@ -169,9 +171,11 @@ auto CSSValueConversion<JustifySelf>::operator()(BuilderState& state, const CSSV
         case CSSValueID::SelfEnd:
             return { CSS::Keyword::SelfEnd { }, overflowPosition };
         case CSSValueID::FlexStart:
-            return { CSS::Keyword::FlexStart { }, overflowPosition };
+        case CSSValueID::FlowStart:
+            return { CSS::Keyword::FlowStart { }, overflowPosition };
         case CSSValueID::FlexEnd:
-            return { CSS::Keyword::FlexEnd { }, overflowPosition };
+        case CSSValueID::FlowEnd:
+            return { CSS::Keyword::FlowEnd { }, overflowPosition };
         case CSSValueID::Left:
             return { CSS::Keyword::Left { }, overflowPosition };
         case CSSValueID::Right:

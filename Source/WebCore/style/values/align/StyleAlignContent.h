@@ -43,8 +43,8 @@ struct AlignContent {
     constexpr AlignContent(CSS::Keyword::Center, std::optional<OverflowPosition> = std::nullopt);
     constexpr AlignContent(CSS::Keyword::Start, std::optional<OverflowPosition> = std::nullopt);
     constexpr AlignContent(CSS::Keyword::End, std::optional<OverflowPosition> = std::nullopt);
-    constexpr AlignContent(CSS::Keyword::FlexStart, std::optional<OverflowPosition> = std::nullopt);
-    constexpr AlignContent(CSS::Keyword::FlexEnd, std::optional<OverflowPosition> = std::nullopt);
+    constexpr AlignContent(CSS::Keyword::FlowStart, std::optional<OverflowPosition> = std::nullopt);
+    constexpr AlignContent(CSS::Keyword::FlowEnd, std::optional<OverflowPosition> = std::nullopt);
 
     constexpr bool isNormal() const { return primary() == PrimaryKind::Normal; }
     constexpr bool isBaseline() const { return primary() == PrimaryKind::Baseline; }
@@ -55,8 +55,8 @@ struct AlignContent {
     constexpr bool isCenter() const { return primary() == PrimaryKind::Center; }
     constexpr bool isStart() const { return primary() == PrimaryKind::Start; }
     constexpr bool isEnd() const { return primary() == PrimaryKind::End; }
-    constexpr bool isFlexStart() const { return primary() == PrimaryKind::FlexStart; }
-    constexpr bool isFlexEnd() const { return primary() == PrimaryKind::FlexEnd; }
+    constexpr bool isFlowStart() const { return primary() == PrimaryKind::FlowStart; }
+    constexpr bool isFlowEnd() const { return primary() == PrimaryKind::FlowEnd; }
 
     constexpr bool isFirstBaseline() const { return primary() == PrimaryKind::Baseline && baselineAlignmentPreference() == BaselineAlignmentPreferenceKind::First; }
     constexpr bool isLastBaseline() const { return primary() == PrimaryKind::Baseline && baselineAlignmentPreference() == BaselineAlignmentPreferenceKind::Last; }
@@ -76,8 +76,8 @@ private:
         Center,
         Start,
         End,
-        FlexStart,
-        FlexEnd,
+        FlowStart,
+        FlowEnd,
     };
 
     static constexpr bool canHaveBaselinePosition(PrimaryKind);
@@ -141,13 +141,13 @@ constexpr AlignContent::AlignContent(CSS::Keyword::End, std::optional<OverflowPo
 {
 }
 
-constexpr AlignContent::AlignContent(CSS::Keyword::FlexStart, std::optional<OverflowPosition> overflow)
-    : AlignContent { PrimaryKind::FlexStart, overflow }
+constexpr AlignContent::AlignContent(CSS::Keyword::FlowStart, std::optional<OverflowPosition> overflow)
+    : AlignContent { PrimaryKind::FlowStart, overflow }
 {
 }
 
-constexpr AlignContent::AlignContent(CSS::Keyword::FlexEnd, std::optional<OverflowPosition> overflow)
-    : AlignContent { PrimaryKind::FlexEnd, overflow }
+constexpr AlignContent::AlignContent(CSS::Keyword::FlowEnd, std::optional<OverflowPosition> overflow)
+    : AlignContent { PrimaryKind::FlowEnd, overflow }
 {
 }
 
@@ -207,8 +207,8 @@ constexpr bool AlignContent::isContentPosition(PrimaryKind primary)
     case PrimaryKind::Center:
     case PrimaryKind::Start:
     case PrimaryKind::End:
-    case PrimaryKind::FlexStart:
-    case PrimaryKind::FlexEnd:
+    case PrimaryKind::FlowStart:
+    case PrimaryKind::FlowEnd:
         return true;
     }
     RELEASE_ASSERT_NOT_REACHED();
@@ -237,10 +237,10 @@ template<typename... F> constexpr decltype(auto) AlignContent::switchOn(NOESCAPE
         return visitOverflowPosition(CSS::Keyword::Start { }, overflowPosition(), visitor);
     case PrimaryKind::End:
         return visitOverflowPosition(CSS::Keyword::End { }, overflowPosition(), visitor);
-    case PrimaryKind::FlexStart:
-        return visitOverflowPosition(CSS::Keyword::FlexStart { }, overflowPosition(), visitor);
-    case PrimaryKind::FlexEnd:
-        return visitOverflowPosition(CSS::Keyword::FlexEnd { }, overflowPosition(), visitor);
+    case PrimaryKind::FlowStart:
+        return visitOverflowPosition(CSS::Keyword::FlowStart { }, overflowPosition(), visitor);
+    case PrimaryKind::FlowEnd:
+        return visitOverflowPosition(CSS::Keyword::FlowEnd { }, overflowPosition(), visitor);
     }
     RELEASE_ASSERT_NOT_REACHED();
 }

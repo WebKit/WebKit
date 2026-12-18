@@ -35,7 +35,7 @@ TextStream& operator<<(TextStream& ts, const StyleContentAlignmentData& o)
     return ts << o.position() << ' ' << o.distribution() << ' ' << o.overflow();
 }
 
-bool StyleContentAlignmentData::isStartward(std::optional<TextDirection> leftRightAxisDirection, bool isFlexReverse) const
+bool StyleContentAlignmentData::isStartward(std::optional<TextDirection> leftRightAxisDirection, bool isReverse) const
 {
     switch (static_cast<ContentPosition>(m_position)) {
     case ContentPosition::Normal:
@@ -43,7 +43,7 @@ bool StyleContentAlignmentData::isStartward(std::optional<TextDirection> leftRig
         case ContentDistribution::Default:
         case ContentDistribution::Stretch:
         case ContentDistribution::SpaceBetween:
-            return !isFlexReverse;
+            return !isReverse;
         default:
             return false;
         }
@@ -54,10 +54,10 @@ bool StyleContentAlignmentData::isStartward(std::optional<TextDirection> leftRig
     case ContentPosition::LastBaseline:
     case ContentPosition::Center:
         return false;
-    case ContentPosition::FlexStart:
-        return !isFlexReverse;
-    case ContentPosition::FlexEnd:
-        return isFlexReverse;
+    case ContentPosition::FlowStart:
+        return !isReverse;
+    case ContentPosition::FlowEnd:
+        return isReverse;
     case ContentPosition::Left:
         if (leftRightAxisDirection)
             return leftRightAxisDirection == TextDirection::LTR;
@@ -71,7 +71,7 @@ bool StyleContentAlignmentData::isStartward(std::optional<TextDirection> leftRig
         return true;
     }
 }
-bool StyleContentAlignmentData::isEndward(std::optional<TextDirection> leftRightAxisDirection, bool isFlexReverse) const
+bool StyleContentAlignmentData::isEndward(std::optional<TextDirection> leftRightAxisDirection, bool isReverse) const
 {
     switch (static_cast<ContentPosition>(m_position)) {
     case ContentPosition::Normal:
@@ -79,7 +79,7 @@ bool StyleContentAlignmentData::isEndward(std::optional<TextDirection> leftRight
         case ContentDistribution::Default:
         case ContentDistribution::Stretch:
         case ContentDistribution::SpaceBetween:
-            return isFlexReverse;
+            return isReverse;
         default:
             return false;
         }
@@ -90,10 +90,10 @@ bool StyleContentAlignmentData::isEndward(std::optional<TextDirection> leftRight
     case ContentPosition::End:
     case ContentPosition::LastBaseline:
         return true;
-    case ContentPosition::FlexStart:
-        return isFlexReverse;
-    case ContentPosition::FlexEnd:
-        return !isFlexReverse;
+    case ContentPosition::FlowStart:
+        return isReverse;
+    case ContentPosition::FlowEnd:
+        return !isReverse;
     case ContentPosition::Left:
         if (leftRightAxisDirection)
             return leftRightAxisDirection == TextDirection::RTL;
