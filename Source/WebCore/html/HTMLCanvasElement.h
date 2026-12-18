@@ -107,8 +107,8 @@ public:
     RefPtr<CanvasRenderingContext> getContext(const String&);
 
     static bool is2dType(const String&);
-    CanvasRenderingContext2D* createContext2d(const String&, CanvasRenderingContext2DSettings&&);
-    CanvasRenderingContext2D* getContext2d(const String&, CanvasRenderingContext2DSettings&&);
+    RefPtr<CanvasRenderingContext2D> createContext2d(const String&, CanvasRenderingContext2DSettings&&);
+    RefPtr<CanvasRenderingContext2D> getContext2d(const String&, CanvasRenderingContext2DSettings&&);
 
 #if ENABLE(WEBGL)
     static bool isWebGLType(const String&);

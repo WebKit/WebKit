@@ -586,7 +586,7 @@ bool HTMLCanvasElement::is2dType(const String& type)
     return type == "2d"_s;
 }
 
-CanvasRenderingContext2D* HTMLCanvasElement::createContext2d(const String& type, CanvasRenderingContext2DSettings&& settings)
+RefPtr<CanvasRenderingContext2D> HTMLCanvasElement::createContext2d(const String& type, CanvasRenderingContext2DSettings&& settings)
 {
     ASSERT_UNUSED(HTMLCanvasElement::is2dType(type), type);
     RELEASE_ASSERT(!m_context);
@@ -595,8 +595,9 @@ CanvasRenderingContext2D* HTMLCanvasElement::createContext2d(const String& type,
     if (!m_context)
         return nullptr;
 
+    Ref context = downcast<CanvasRenderingContext2D>(*m_context);
+
 #if ENABLE(PIXEL_FORMAT_RGBA16F)
-    Ref context = *m_context;
     // Set the dynamic range limit first, isHDR() depends on it.
     context->setDynamicRangeLimit(m_dynamicRangeLimit);
 #if HAVE(SUPPORT_HDR_DISPLAY)
@@ -605,15 +606,18 @@ CanvasRenderingContext2D* HTMLCanvasElement::createContext2d(const String& type,
 #endif
 #endif // ENABLE(PIXEL_FORMAT_RGBA16F)
 
+    if (hasDrawableContent() && context->ensureBackingStore())
+        return context;
+
 #if USE(CA) || USE(SKIA)
     // Need to make sure a RenderLayer and compositing layer get created for the Canvas.
     invalidateStyleAndLayerComposition();
 #endif
 
-    return downcast<CanvasRenderingContext2D>(m_context);
+    return context;
 }
 
-CanvasRenderingContext2D* HTMLCanvasElement::getContext2d(const String& type, CanvasRenderingContext2DSettings&& settings)
+RefPtr<CanvasRenderingContext2D> HTMLCanvasElement::getContext2d(const String& type, CanvasRenderingContext2DSettings&& settings)
 {
     ASSERT_UNUSED(HTMLCanvasElement::is2dType(type), type);
 

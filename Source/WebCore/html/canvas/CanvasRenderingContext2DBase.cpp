@@ -430,6 +430,8 @@ void CanvasRenderingContext2DBase::didUpdateCanvasSizeProperties(bool sizeChange
             m_buffer = nullptr;
             updateMemoryCost(0);
         }
+        if (hasDrawableContent())
+            ensureBackingStore();
         InspectorInstrumentation::didChangeCanvasSize(*this);
     } else if (RefPtr buffer = m_buffer) {
         auto& context = buffer->context();
@@ -3205,12 +3207,17 @@ void CanvasRenderingContext2DBase::prepareForDisplay()
         buffer->prepareForDisplay();
 }
 
+bool CanvasRenderingContext2DBase::hasDrawableContent() const
+{
+    RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    return canvas && canvas->hasDrawableContent();
+}
+
 bool CanvasRenderingContext2DBase::delegatesDisplay() const
 {
 #if !USE(SKIA)
     // FIXME: Delegate display of all accelerated 2D canvases.
-    RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
-    if (!canvas || !canvas->hasDrawableContent())
+    if (!hasDrawableContent())
         return false;
 #endif
     return isAccelerated();
@@ -4223,13 +4230,13 @@ void CanvasRenderingContext2DBase::setFontVariantCaps(CanvasFontVariantCaps font
     });
 }
 
-ImageBuffer* CanvasRenderingContext2DBase::buffer() const
+bool CanvasRenderingContext2DBase::ensureBackingStore()
 {
     if (m_hasCreatedImageBuffer)
-        return m_buffer;
+        return true;
     RefPtr buffer = allocateImageBuffer();
     if (!buffer)
-        return nullptr;
+        return false;
     m_hasCreatedImageBuffer = true;
     auto& context = buffer->context();
     context.setShadowsIgnoreTransforms(true);
@@ -4250,7 +4257,14 @@ ImageBuffer* CanvasRenderingContext2DBase::buffer() const
         }
     }
 #endif
-    return m_buffer;
+    return true;
+}
+
+ImageBuffer* CanvasRenderingContext2DBase::buffer() const
+{
+    if (const_cast<CanvasRenderingContext2DBase&>(*this).ensureBackingStore())
+        return m_buffer;
+    return nullptr;
 }
 
 RefPtr<ImageBuffer> CanvasRenderingContext2DBase::allocateImageBuffer() const

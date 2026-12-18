@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>Tests that a 2D canvas with content="drawable" has a contents layer before anything is drawn into it, both after getContext() and after a resize.</p>
+<canvas id="canvas" width="200" height="100" content="drawable"><div drawable style="width: 10px; height: 10px;"></div></canvas>
+
+<pre id="layers">Layer tree goes here</pre>
+<script>
+    if (window.testRunner) {
+        testRunner.dumpAsText();
+        testRunner.waitUntilDone();
+    }
+
+    function nextFrames() {
+        return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
+
+    const layers = [];
+    function dumpLayers(title) {
+        if (window.internals)
+            layers.push(title + '\n' + internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_CONTENT_LAYERS));
+    }
+
+    (async () => {
+        const canvas = document.getElementById('canvas');
+        canvas.getContext('2d');
+        await nextFrames();
+        dumpLayers('After getContext():');
+
+        canvas.width = 300;
+        await nextFrames();
+        dumpLayers('After resize:');
+
+        document.getElementById('layers').innerText = layers.join('\n');
+        if (window.testRunner)
+            testRunner.notifyDone();
+    })();
+</script>
+</body>
+</html>

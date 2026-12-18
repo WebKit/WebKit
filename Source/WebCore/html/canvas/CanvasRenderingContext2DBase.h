@@ -99,6 +99,12 @@ public:
     virtual ~CanvasRenderingContext2DBase();
 
     bool isAccelerated() const;
+    bool hasDrawableContent() const;
+    bool ensureBackingStore();
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+    bool isHDR() const final;
+    void setDynamicRangeLimit(PlatformDynamicRangeLimit) final;
+#endif
 
     const CanvasRenderingContext2DSettings& getContextAttributes() const LIFETIME_BOUND { return m_settings; }
     using RenderingMode = WebCore::RenderingMode;
@@ -506,11 +512,9 @@ private:
     bool canStoreEDRContent() const { return m_canStoreEDRContent; }
     bool shouldShowEDRContent() const { return m_shouldShowEDRContent; }
     PlatformDynamicRangeLimit effectiveDynamicRangeLimit() const;
-    bool isHDR() const final;
 #endif
 
 #if ENABLE(PIXEL_FORMAT_RGBA16F)
-    void setDynamicRangeLimit(PlatformDynamicRangeLimit) final;
     std::optional<double> getEffectiveDynamicRangeLimitValue() const final;
     RasterDrawingOptions drawingOptionsForDisplay() const final;
 #endif
