@@ -343,7 +343,7 @@ static bool isFromLessPublicAddressSpace(IPAddressSpace responseAddressSpace, IP
 // https://fetch.spec.whatwg.org/#cross-origin-resource-policy-internal-check
 static inline bool shouldCrossOriginResourcePolicyCancelLoad(CrossOriginEmbedderPolicyValue coep, DocumentIsolationPolicyValue documentIsolationPolicy, const SecurityOrigin& origin, bool isResponseNull, const URL& responseURL, const String& crossOriginResourcePolicyHeaderValue, IncludesCredentials requestIncludesCredentials, IPAddressSpace responseAddressSpace, IPAddressSpace clientAddressSpace, ForNavigation forNavigation, const OriginAccessPatterns& patterns)
 {
-    if (forNavigation == ForNavigation::Yes && coep == CrossOriginEmbedderPolicyValue::UnsafeNone)
+    if (forNavigation == ForNavigation::Yes && (coep == CrossOriginEmbedderPolicyValue::UnsafeNone || !responseURL.protocolIsInHTTPFamily()))
         return false;
 
     if (isResponseNull || origin.canRequest(responseURL, patterns))

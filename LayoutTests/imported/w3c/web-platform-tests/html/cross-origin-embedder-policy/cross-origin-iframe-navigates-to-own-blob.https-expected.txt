@@ -1,0 +1,3 @@
+
+PASS Cross-Origin-Embedder-Policy and a cross-origin iframe navigating to its own blob: URL
+
