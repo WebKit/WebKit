@@ -30,8 +30,6 @@ import re
 
 from webkitpy.safer_cpp.checkers import Checker
 
-# Generated JS bindings, in the Xcode and CMake build layouts.
-DERIVED_SOURCES_RE = r'(^|.*\/)(DerivedSources\/WebCore\/JS|WebCore\/DerivedSources\/JS).*'
 # CMake copies headers into <Project>/Headers, <Project>/PrivateHeaders and DerivedSources/ForwardingHeaders
 # under the build directory. Xcode's copies live under usr/local/include, which carries no project name
 # and is ignored below.
@@ -113,7 +111,7 @@ def find_project_results(args, project, file_list, results_data, issue_to_report
         elif re.match(FORWARDING_HEADERS_RE, file_name):
             # Copies of headers under Source/, ignored like Xcode's copies above
             continue
-        elif not re.match(DERIVED_SOURCES_RE, file_name):
+        else:
             # Truncate path after project name to match the expectations file
             file_name = file_name.split(f'{project}/')[-1]
             file_name = file_name.removeprefix('./')

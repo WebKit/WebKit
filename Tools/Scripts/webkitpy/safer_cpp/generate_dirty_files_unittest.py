@@ -63,8 +63,8 @@ class GenerateDirtyFilesTest(unittest.TestCase):
             write_report(results, 'WebCore', 'report-3.html', 'WebKitBuild/Release/usr/local/include/wtf/Vector.h')
             output = os.path.join(directory, 'out')
             self.run_script(results, output, os.path.join(directory, 'build'))
-            # JS bindings keep their full path so the comparison step can filter them; other projects' headers are ignored.
-            self.assertEqual(read_files(output, 'WebCore'), ['DerivedSources/WebCore/JSDocument.cpp', 'dom/Document.cpp'])
+            # Other projects' headers are ignored.
+            self.assertEqual(read_files(output, 'WebCore'), ['JSDocument.cpp', 'dom/Document.cpp'])
 
     def test_cmake_layout(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -85,7 +85,7 @@ class GenerateDirtyFilesTest(unittest.TestCase):
             for build_dir in (build, os.path.join(directory, 'webkit')):
                 output = os.path.join(directory, 'out', os.path.basename(build_dir))
                 proc = self.run_script(results, output, build_dir)
-                self.assertEqual(read_files(output, 'WebCore'), ['StyleBuilderGenerated.cpp', 'WebCore/DerivedSources/JSDocument.cpp', 'dom/Document.cpp'])
+                self.assertEqual(read_files(output, 'WebCore'), ['JSDocument.cpp', 'StyleBuilderGenerated.cpp', 'dom/Document.cpp'])
                 # The checkout path contains "webkit", which must not attribute every file to the WebKit project.
                 self.assertEqual(read_files(output, 'WebKit'), ['UIProcess/WebPageProxy.cpp', 'WebProcess/WebPage/WebPageMessageReceiver.cpp'])
                 self.assertIn('Unknown checker for bug type: Some future checker', proc.stderr)
