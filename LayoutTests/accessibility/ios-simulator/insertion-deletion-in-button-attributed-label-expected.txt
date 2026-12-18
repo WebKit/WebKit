@@ -1,0 +1,30 @@
+This test ensures that on iOS the attributed label of a button or link marks the ranges that come from del and ins content.
+
+button: AXLabel: Price $10 $8
+Price {
+}$10{
+    UIAccessibilityTokenTextDeletion = 1;
+} {
+}$8{
+    UIAccessibilityTokenTextInsertion = 1;
+}
+
+link: AXLabel: Was twenty now ten dollars
+Was {
+}twenty{
+    UIAccessibilityTokenTextDeletion = 1;
+} now {
+}ten{
+    UIAccessibilityTokenTextInsertion = 1;
+} dollars{
+}
+
+plain: AXLabel: Plain
+Plain{
+}
+
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Price $10 $8 Was twenty now ten dollars Plain

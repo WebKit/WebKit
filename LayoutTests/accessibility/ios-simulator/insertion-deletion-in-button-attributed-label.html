@@ -1,0 +1,25 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<button id="button">Price <del>$10</del> <ins>$8</ins></button>
+<a href="#sale" id="link">Was <del>twenty</del> now <ins>ten</ins> dollars</a>
+<button id="plain">Plain</button>
+
+<script>
+var output = "This test ensures that on iOS the attributed label of a button or link marks the ranges that come from del and ins content.\n\n";
+
+if (window.accessibilityController) {
+    for (const id of ["button", "link", "plain"]) {
+        var element = accessibilityController.accessibleElementById(id);
+        output += `${id}: ${element.description}\n${element.attributedLabel()}\n\n`;
+    }
+    debug(output);
+}
+</script>
+</body>
+</html>

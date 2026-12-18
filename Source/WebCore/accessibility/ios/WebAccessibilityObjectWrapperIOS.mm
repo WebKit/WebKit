@@ -67,6 +67,7 @@
 #import "Settings.h"
 #import "SimpleRange.h"
 #import "TextIterator.h"
+#import "TextNodeTraversal.h"
 #import "VisiblePosition.h"
 #import "VisibleUnits.h"
 #import "WAKScrollView.h"
@@ -1427,6 +1428,48 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
     appendStringToResult(result, interactiveVideoDescription.get());
 
     return [result length] ? result : nil;
+}
+
+static RefPtr<Element> insertionOrDeletionAncestor(const Text& text, const Element& stayWithin)
+{
+    for (RefPtr ancestor = text.parentElement(); ancestor && ancestor != &stayWithin; ancestor = ancestor->parentElement()) {
+        if (ancestor->hasTagName(HTMLNames::insTag) || ancestor->hasTagName(HTMLNames::delTag))
+            return ancestor;
+    }
+    return nullptr;
+}
+
+- (NSAttributedString *)accessibilityAttributedLabel
+{
+    if (![self _prepareAccessibilityCall])
+        return nil;
+
+    NSString *label = [self accessibilityLabel];
+    if (!label)
+        return nil;
+
+    RetainPtr attributedLabel = adoptNS([[NSMutableAttributedString alloc] initWithString:label]);
+    RefPtr<AccessibilityObject> backingObject = self.axBackingObject;
+    RefPtr element = backingObject->element();
+    if (!element || (!backingObject->isButton() && !backingObject->isLink()) || !backingObject->accessibleNameDerivesFromContent())
+        return attributedLabel.autorelease();
+
+    NSUInteger searchStart = 0;
+    for (RefPtr text = TextNodeTraversal::firstWithin(*element); text; text = TextNodeTraversal::next(*text, element.get())) {
+        RetainPtr run = text->data().trim(isASCIIWhitespace).simplifyWhiteSpace(isASCIIWhitespace).createNSString();
+        if (![run length])
+            continue;
+
+        NSRange range = [label rangeOfString:run.get() options:0 range:NSMakeRange(searchStart, label.length - searchStart)];
+        if (range.location == NSNotFound)
+            continue;
+        searchStart = NSMaxRange(range);
+
+        if (RefPtr ancestor = insertionOrDeletionAncestor(*text, *element))
+            [attributedLabel addAttribute:ancestor->hasTagName(HTMLNames::insTag) ? PAL::UIAccessibilityTokenTextInsertion : PAL::UIAccessibilityTokenTextDeletion value:@YES range:range];
+    }
+
+    return attributedLabel.autorelease();
 }
 
 - (AccessibilityObject*)tableCellParent

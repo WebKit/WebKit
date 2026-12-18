@@ -894,6 +894,15 @@ RefPtr<OpaqueJSString> AccessibilityUIElementIOS::attributedStringForRange(unsig
     return [[stringForRange description] createJSStringRef];
 }
 
+RefPtr<OpaqueJSString> AccessibilityUIElementIOS::attributedLabel()
+{
+    NSAttributedString *string = [m_element accessibilityAttributedLabel];
+    if (![string isKindOfClass:[NSAttributedString class]])
+        return nullptr;
+
+    return [[string description] createJSStringRef];
+}
+
 RefPtr<OpaqueJSString> AccessibilityUIElementIOS::attributedStringForElement()
 {
     NSAttributedString *string = [m_element attributedStringForElement];

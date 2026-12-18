@@ -241,6 +241,7 @@ public:
     RefPtr<OpaqueJSString> stringForRange(unsigned location, unsigned length) override;
     RefPtr<OpaqueJSString> attributedStringForRange(unsigned location, unsigned length) override;
     RefPtr<OpaqueJSString> attributedStringForElement() override;
+    RefPtr<OpaqueJSString> attributedLabel() override;
     bool attributedStringRangeIsMisspelled(unsigned location, unsigned length) override;
 
     // Search methods

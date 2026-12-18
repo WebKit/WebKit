@@ -290,6 +290,7 @@ public:
     virtual RefPtr<OpaqueJSString> stringForRange(unsigned location, unsigned length);
     virtual RefPtr<OpaqueJSString> attributedStringForRange(unsigned location, unsigned length);
     virtual RefPtr<OpaqueJSString> attributedStringForElement();
+    virtual RefPtr<OpaqueJSString> attributedLabel();
 
     virtual bool attributedStringRangeIsMisspelled(unsigned location, unsigned length);
     virtual unsigned uiElementCountForSearchPredicate(JSContextRef, AccessibilityUIElement* startElement, bool isDirectionNext, JSValueRef searchKey, JSStringRef searchText, bool visibleOnly, bool immediateDescendantsOnly);

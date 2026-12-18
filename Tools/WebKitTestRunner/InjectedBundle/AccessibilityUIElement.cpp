@@ -190,6 +190,11 @@ RefPtr<OpaqueJSString> AccessibilityUIElement::attributedStringForElement()
     return nullptr;
 }
 
+RefPtr<OpaqueJSString> AccessibilityUIElement::attributedLabel()
+{
+    return nullptr;
+}
+
 RefPtr<OpaqueJSString> AccessibilityUIElement::attributedStringForRange(unsigned, unsigned)
 {
     return nullptr;
