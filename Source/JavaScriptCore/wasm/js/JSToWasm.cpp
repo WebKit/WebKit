@@ -227,7 +227,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> createJSToWasmJITShared()
         jit.loadPtr(CCallHelpers::addressFor(CallFrameSlot::callee), GPRInfo::regWS0);
         jit.loadPtr(CCallHelpers::Address(GPRInfo::regWS0, WebAssemblyFunction::offsetOfTargetInstance()), GPRInfo::wasmContextInstancePointer);
 
-        // Now, the current frame is fully set up for exceptions.
+        // Callee saves are spilled, so every throw path below can restore them before it unwinds.
         // Allocate stack space
         JIT_COMMENT(jit, "stack overflow check");
         jit.load32(CCallHelpers::Address(GPRInfo::regWS0, WebAssemblyFunction::offsetOfFrameSize()), GPRInfo::regWS1);
@@ -379,13 +379,11 @@ MacroAssemblerCodeRef<JITThunkPtrTag> createJSToWasmJITShared()
 
         stackOverflow.link(&jit);
         {
-            JIT_COMMENT(jit, "Re-load WebAssemblyFunction Callee");
-            jit.loadPtr(CCallHelpers::addressFor(CallFrameSlot::callee), GPRInfo::regWS1);
-
-            JIT_COMMENT(jit, "Replace the WebAssemblyFunction Callee with our JSToWasm NativeCallee");
-            jit.transferPtr(CCallHelpers::Address(GPRInfo::regWS1, WebAssemblyFunction::offsetOfBoxedJSToWasmCallee()), CCallHelpers::addressFor(CallFrameSlot::callee));
+            // Throw as if from the JS caller: restore its callee saves (wasmContextInstancePointer is one),
+            // leaving the instance in the CodeBlock slot for the thunk, which zombifies this frame.
             jit.storePtr(GPRInfo::wasmContextInstancePointer, CCallHelpers::addressFor(CallFrameSlot::codeBlock));
-            jit.jumpThunk(CodeLocationLabel<JITThunkPtrTag>(Thunks::singleton().stub(throwStackOverflowFromWasmThunkGenerator).code()));
+            jit.emitRestoreCalleeSavesFor(calleeSaves);
+            jit.jumpThunk(CodeLocationLabel<JITThunkPtrTag>(Thunks::singleton().stub(throwStackOverflowFromWasmPrologueThunkGenerator).code()));
         }
 
         buildEntryFrameThrew.link(&jit);

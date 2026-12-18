@@ -181,8 +181,10 @@ const argumINTEnd = csr3
 const argumINTDsp = csr4
 
 macro ipintEntry(data)
-    const argumINTEndAsScratch = argumINTEnd
-    checkStackOverflow(ws0, data, argumINTEndAsScratch)
+    # The scratch must be a pinned register, as Wasm::throwWasmToJSExceptionFromPrologue requires.
+    # memoryBase is reloaded before the body runs.
+    const memoryBaseAsScratch = memoryBase
+    checkStackOverflow(ws0, data, memoryBaseAsScratch)
 
     # Allocate space for locals and rethrow values
     if ARM64 or ARM64E
@@ -12586,10 +12588,10 @@ _ipint_mint_ret_dispatch_err:
     break
 
 _ipint_operation_call_exception:
-    operationCallMayThrowExceptionTail(0)
+    operationCallMayThrowExceptionTail(0, _wasm_throw_from_slow_path_trampoline)
 
-_ipint_operation_call_exception_preserving_volatile_registers:
-    operationCallMayThrowExceptionTail((NumberOfVolatileGPRs * MachineRegisterSize) + (NumberOfWasmArgumentFPRs * VectorRegisterSize))
+_ipint_prologue_call_exception_preserving_volatile_registers:
+    operationCallMayThrowExceptionTail((NumberOfVolatileGPRs * MachineRegisterSize) + (NumberOfWasmArgumentFPRs * VectorRegisterSize), _wasm_throw_from_prologue_trampoline)
 
 _ipint_throw_Unreachable:
     handleDebuggerTrapIfNeededAndThrowWasmTrap(Unreachable)

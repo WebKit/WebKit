@@ -109,10 +109,6 @@ Code::Code(Procedure& proc)
 
 Code::~Code() = default;
 
-void Code::emitDefaultPrologue(CCallHelpers& jit, GenerationContext& context)
-{
-    defaultPrologueGenerator(jit, *this, context);
-}
 
 void Code::emitEpilogue(CCallHelpers& jit)
 {

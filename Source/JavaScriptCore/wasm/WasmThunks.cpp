@@ -122,18 +122,31 @@ MacroAssemblerCodeRef<JITThunkPtrTag> crashDueToOMGStackOverflowGenerator(const 
     return FINALIZE_WASM_CODE(linkBuffer, JITThunkPtrTag, "crashDueToBBQStackOverflow"_s, "Throw stack overflow from Wasm");
 }
 
-MacroAssemblerCodeRef<JITThunkPtrTag> throwStackOverflowFromWasmThunkGenerator(const AbstractLocker& locker)
+// Jumped to, never called, from a prologue whose stack check failed. On entry FP is the overflowing frame, SP is anywhere
+// at or below FP, the frame's CodeBlock slot holds the instance, and the callee saves are as throwWasmToJSExceptionFromPrologue
+// requires.
+MacroAssemblerCodeRef<JITThunkPtrTag> throwStackOverflowFromWasmPrologueThunkGenerator(const AbstractLocker&)
 {
     CCallHelpers jit;
-    JIT_COMMENT(jit, "throwStackOverflowFromWasmThunkGenerator");
+    JIT_COMMENT(jit, "throwStackOverflowFromWasmPrologueThunkGenerator");
 
-    int32_t stackSpace = WTF::roundUpToMultipleOf<stackAlignmentBytes()>(RegisterSet::calleeSaveRegisters().numberOfSetRegisters() * sizeof(Register));
-    ASSERT(static_cast<unsigned>(stackSpace) < Options::softReservedZoneSize());
-    jit.addPtr(CCallHelpers::TrustedImm32(-stackSpace), GPRInfo::callFrameRegister, MacroAssembler::stackPointerRegister);
+    // The frame is about to become a zombie, so nothing below FP is live.
+    jit.move(GPRInfo::callFrameRegister, MacroAssembler::stackPointerRegister);
+
+    jit.emitGetFromCallFrameHeaderPtr(CallFrameSlot::codeBlock, GPRInfo::argumentGPR0);
+    jit.loadPtr(CCallHelpers::Address(GPRInfo::argumentGPR0, JSWebAssemblyInstance::offsetOfVM()), GPRInfo::argumentGPR2);
+    jit.loadPtr(CCallHelpers::Address(GPRInfo::argumentGPR2, VM::topEntryFrameOffset()), GPRInfo::argumentGPR2);
+    jit.copyCalleeSavesToEntryFrameCalleeSavesBuffer(GPRInfo::argumentGPR2);
+
     jit.move(CCallHelpers::TrustedImm32(static_cast<uint32_t>(ExceptionType::StackOverflow)), GPRInfo::argumentGPR1);
-    jit.jumpThunk(CodeLocationLabel<JITThunkPtrTag> { Thunks::singleton().stub(locker, throwExceptionFromWasmThunkGenerator).code() });
+    jit.prepareWasmCallOperation(GPRInfo::argumentGPR0);
+    CCallHelpers::Call call = jit.call(OperationPtrTag);
+    jit.farJump(GPRInfo::returnValueGPR, ExceptionHandlerPtrTag);
+    jit.breakpoint(); // We should not reach this.
+
     LinkBuffer linkBuffer(jit, GLOBAL_THUNK_ID, LinkBuffer::Profile::WasmThunk);
-    return FINALIZE_WASM_CODE(linkBuffer, JITThunkPtrTag, "throwStackOverflowFromWasmThunk"_s, "Throw stack overflow from Wasm");
+    linkBuffer.link<OperationPtrTag>(call, operationWasmThrowFromPrologue);
+    return FINALIZE_WASM_CODE(linkBuffer, JITThunkPtrTag, "throwStackOverflowFromWasmPrologueThunk"_s, "Throw stack overflow from a Wasm prologue");
 }
 
 #if ENABLE(WEBASSEMBLY_BBQJIT)
