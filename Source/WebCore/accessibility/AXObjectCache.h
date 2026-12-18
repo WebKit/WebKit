@@ -1238,6 +1238,7 @@ private:
     bool m_performingDeferredCacheUpdate { false };
     // True while remove(AXID) is tearing down an object.
     bool m_isRemovingNode { false };
+    bool m_isUpdatingRelations { false };
     double m_loadingProgress { 0 };
 
     // Tracks focus landing inside an aria-hidden region. After one rendering update

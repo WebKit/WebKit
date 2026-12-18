@@ -1398,7 +1398,7 @@ AccessibilityObject* AXObjectCache::getOrCreateSlow(Node& node, IsPartOfRelation
 
     // Fallback content is only focusable as long as the canvas is displayed and visible.
     // Update the style before Element::isFocusable() gets called.
-    if (inCanvasSubtree)
+    if (inCanvasSubtree && !m_isUpdatingRelations)
         protect(node.document())->updateStyleIfNeeded();
 
     RefPtr newObject = createFromNode(node);
@@ -8061,6 +8061,8 @@ void AXObjectCache::updateRelationsIfNeeded()
         return;
     }
 
+    SetForScope updatingRelations(m_isUpdatingRelations, true);
+
     relationsNeedUpdate(false);
     m_relations.clear();
     m_relationTargets.clear();
@@ -8480,6 +8482,8 @@ void AXObjectCache::updateRelations(Element& origin, const QualifiedName& attrib
         if (!is<HTMLInputElement>(origin) && !is<HTMLButtonElement>(origin))
             return;
     }
+
+    SetForScope updatingRelations(m_isUpdatingRelations, true);
 
     bool changedRelation = removeRelation(origin, relation);
     changedRelation |= addRelation(origin, attribute);
