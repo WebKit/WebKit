@@ -1,0 +1,55 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<input type="checkbox" id="mixed" aria-checked="mixed" aria-label="Mixed">
+<input type="checkbox" id="mixed-uppercase" aria-checked="MIXED" aria-label="Mixed uppercase">
+<input type="checkbox" id="aria-true" aria-checked="true" aria-label="ARIA true">
+<input type="checkbox" id="aria-false" aria-checked="false" checked aria-label="ARIA false">
+<input type="checkbox" switch id="switch" aria-checked="mixed" aria-label="Switch">
+<input type="radio" id="radio" aria-checked="mixed" aria-label="Radio">
+<input type="checkbox" id="dynamic" aria-label="Dynamic">
+
+<script>
+var output = "This test ensures aria-checked=\"mixed\" makes a native checkbox mixed, while other aria-checked values don't override its checked state.\n\n";
+
+function checkedValue(id) {
+    return accessibilityController.accessibleElementById(id).stringValue.replace("AXValue: ", "");
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("checkedValue('mixed')", "'2'");
+    output += expect("accessibilityController.accessibleElementById('mixed').isIndeterminate", "true");
+    output += expect("checkedValue('mixed-uppercase')", "'2'");
+    output += expect("checkedValue('aria-true')", "'0'");
+    output += expect("checkedValue('aria-false')", "'1'");
+    output += expect("checkedValue('switch') == '2'", "false");
+    output += expect("checkedValue('radio')", "'0'");
+    output += expect("checkedValue('dynamic')", "'0'");
+
+    document.getElementById("dynamic").setAttribute("aria-checked", "mixed");
+    setTimeout(async function() {
+        output += await expectAsync("checkedValue('dynamic')", "'2'");
+
+        document.getElementById("dynamic").setAttribute("aria-checked", "false");
+        output += await expectAsync("checkedValue('dynamic')", "'0'");
+
+        document.getElementById("dynamic").checked = true;
+        output += await expectAsync("checkedValue('dynamic')", "'1'");
+
+        document.getElementById("dynamic").setAttribute("aria-checked", "mixed");
+        output += await expectAsync("checkedValue('dynamic')", "'2'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

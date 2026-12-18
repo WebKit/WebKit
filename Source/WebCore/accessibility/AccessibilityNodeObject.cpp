@@ -1530,8 +1530,13 @@ bool AccessibilityNodeObject::isFieldset() const
 
 AccessibilityButtonState AccessibilityNodeObject::checkboxOrRadioValue() const
 {
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node()); input && (input->isCheckbox() || input->isRadioButton()))
-        return input->indeterminate() && !input->isSwitch() ? AccessibilityButtonState::Mixed : isChecked() ? AccessibilityButtonState::On : AccessibilityButtonState::Off;
+    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node()); input && (input->isCheckbox() || input->isRadioButton())) {
+        if (input->indeterminate() && !input->isSwitch())
+            return AccessibilityButtonState::Mixed;
+        if (input->isCheckbox() && !input->isSwitch() && equalLettersIgnoringASCIICase(getAttribute(aria_checkedAttr), "mixed"_s))
+            return AccessibilityButtonState::Mixed;
+        return isChecked() ? AccessibilityButtonState::On : AccessibilityButtonState::Off;
+    }
 
     return AccessibilityObject::checkboxOrRadioValue();
 }

@@ -1,0 +1,19 @@
+This test ensures aria-checked="mixed" makes a native checkbox mixed, while other aria-checked values don't override its checked state.
+
+PASS: checkedValue('mixed') === '2'
+PASS: accessibilityController.accessibleElementById('mixed').isIndeterminate === true
+PASS: checkedValue('mixed-uppercase') === '2'
+PASS: checkedValue('aria-true') === '0'
+PASS: checkedValue('aria-false') === '1'
+PASS: checkedValue('switch') == '2' === false
+PASS: checkedValue('radio') === '0'
+PASS: checkedValue('dynamic') === '0'
+PASS: checkedValue('dynamic') === '2'
+PASS: checkedValue('dynamic') === '0'
+PASS: checkedValue('dynamic') === '1'
+PASS: checkedValue('dynamic') === '2'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
