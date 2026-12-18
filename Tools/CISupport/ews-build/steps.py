@@ -222,6 +222,13 @@ class GitHub(object):
         return cls._cache[prefix]
 
     @classmethod
+    def credentials_env(cls, step):
+        if step.getProperty('remote', DEFAULT_REMOTE) == DEFAULT_REMOTE:
+            return {}
+        username, access_token = cls.credentials(user=cls.user_for_queue(step.getProperty('buildername', '')))
+        return dict(GIT_USER=username, GIT_PASSWORD=access_token)
+
+    @classmethod
     @defer.inlineCallbacks
     def email_for_owners(cls, owners):
         if not owners:
@@ -1256,12 +1263,7 @@ class CheckOutSource(git.Git):
     @defer.inlineCallbacks
     def run(self):
         self.branch = self.getProperty('github.base.ref') or self.branch
-
-        username, access_token = GitHub.credentials(user=GitHub.user_for_queue(self.getProperty('buildername', '')))
-        self.env = dict(
-            GIT_USER=username,
-            GIT_PASSWORD=access_token,
-        )
+        self.env = GitHub.credentials_env(self)
 
         rc = yield super().run()
         if rc == SUCCESS and self.getProperty('buildername', '').lower() not in QUEUES_WITH_PUSH_ACCESS:
@@ -1375,12 +1377,7 @@ class FetchBranches(steps.ShellSequence, ShellMixin):
                 ['git', 'fetch', remote, '--prune'],
             ]:
                 self.commands.append(util.ShellArg(command=command, logname='stdio', haltOnFailure=True))
-
-            username, access_token = GitHub.credentials(user=GitHub.user_for_queue(self.getProperty('buildername', '')))
-            self.env = dict(
-                GIT_USER=username,
-                GIT_PASSWORD=access_token,
-            )
+            self.env = GitHub.credentials_env(self)
 
         return super().run()
 
@@ -1660,12 +1657,10 @@ class CheckOutPullRequest(PerBuildStdioLogMixin, steps.ShellSequence, ShellMixin
         for command in self.getCommandList():
             self.commands.append(util.ShellArg(command=command, logname='stdio', haltOnFailure=True))
 
-        username, access_token = GitHub.credentials(user=GitHub.user_for_queue(self.getProperty('buildername', '')))
         self.env = dict(
             GIT_COMMITTER_NAME='EWS',
             GIT_COMMITTER_EMAIL=FROM_EMAIL,
-            GIT_USER=username,
-            GIT_PASSWORD=access_token,
+            **GitHub.credentials_env(self),
         )
 
         rc = yield super().run()
