@@ -1,0 +1,17 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<body>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+onload = () => {
+    setTimeout(() => {
+        const url = new URL("resources/main-frame-navigation-back-to-process-with-remote-main-frame-step.html?step=1", location.href);
+        location.href = url.href.replace(/^file:\/\//, "file://firstsite");
+    }, 0);
+};
+</script>
+</body>

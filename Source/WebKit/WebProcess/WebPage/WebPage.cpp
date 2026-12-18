@@ -7580,12 +7580,12 @@ void WebPage::SandboxExtensionTracker::setPendingProvisionalSandboxExtension(Ref
     m_pendingProvisionalSandboxExtension = WTF::move(pendingProvisionalSandboxExtension);
 }
 
-bool WebPage::SandboxExtensionTracker::shouldReuseCommittedSandboxExtension(WebFrame* frame)
+bool WebPage::SandboxExtensionTracker::shouldReuseCommittedSandboxExtension(LocalFrame& frame)
 {
-    ASSERT(frame->isMainFrame());
+    ASSERT(frame.isMainFrame());
 
-    FrameLoader& frameLoader = frame->coreLocalFrame()->loader();
-    FrameLoadType frameLoadType = frameLoader.loadType();
+    Ref frameLoader = frame.loader();
+    FrameLoadType frameLoadType = frameLoader->loadType();
 
     // If the page is being reloaded, it should reuse whatever extension is committed.
     if (isReload(frameLoadType))
@@ -7594,8 +7594,8 @@ bool WebPage::SandboxExtensionTracker::shouldReuseCommittedSandboxExtension(WebF
     if (m_pendingProvisionalSandboxExtension)
         return false;
 
-    RefPtr documentLoader = frameLoader.documentLoader();
-    RefPtr provisionalDocumentLoader = frameLoader.provisionalDocumentLoader();
+    RefPtr documentLoader = frameLoader->documentLoader();
+    RefPtr provisionalDocumentLoader = frameLoader->provisionalDocumentLoader();
     if (!documentLoader || !provisionalDocumentLoader)
         return false;
 
@@ -7605,9 +7605,9 @@ bool WebPage::SandboxExtensionTracker::shouldReuseCommittedSandboxExtension(WebF
     return false;
 }
 
-void WebPage::SandboxExtensionTracker::didStartProvisionalLoad(WebFrame* frame)
+void WebPage::SandboxExtensionTracker::didStartProvisionalLoad(LocalFrame& frame)
 {
-    if (!frame->isMainFrame())
+    if (!frame.isMainFrame())
         return;
 
     // We should only reuse the commited sandbox extension if it is not null. It can be

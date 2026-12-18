@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<body>
+<script>
+const step = new URLSearchParams(location.search).get("step");
+const pathname = location.pathname;
+
+function navigateTo(host, nextStep)
+{
+    setTimeout(() => {
+        location.href = "file://" + host + pathname + "?step=" + nextStep;
+    }, 0);
+}
+
+if (step == "1") {
+    onmessage = (event) => {
+        if (event.data == "popup-loaded")
+            navigateTo("secondsite", 2);
+    };
+    onload = () => {
+        window.open("file://firstsite" + pathname.replace(/[^/]*$/, "") + "main-frame-navigation-back-to-process-with-remote-main-frame-popup.html");
+    };
+} else if (step == "2")
+    onload = () => navigateTo("firstsite", 3);
+else if (step == "3") {
+    document.body.textContent = "PASS: Did not crash.";
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+</script>
+</body>

@@ -679,7 +679,7 @@ void WebLocalFrameLoaderClient::dispatchDidStartProvisionalLoad()
 #endif
 
     webPage->findController().hideFindUI(FindController::HideFindUIReason::FrameLoad);
-    webPage->sandboxExtensionTracker().didStartProvisionalLoad(m_frame.ptr());
+    webPage->sandboxExtensionTracker().didStartProvisionalLoad(protect(m_localFrame));
 
     RefPtr<API::Object> userData;
 

@@ -1423,13 +1423,13 @@ public:
         void beginLoad(SandboxExtensionHandle&&);
         void beginReload(WebFrame*, SandboxExtensionHandle&&);
         void willPerformLoadDragDestinationAction(RefPtr<SandboxExtension>&& pendingDropSandboxExtension);
-        void didStartProvisionalLoad(WebFrame*);
+        void didStartProvisionalLoad(WebCore::LocalFrame&);
         void didCommitProvisionalLoad(WebFrame*);
         void didFailProvisionalLoad(WebFrame*);
 
     private:
         void setPendingProvisionalSandboxExtension(RefPtr<SandboxExtension>&&);
-        bool shouldReuseCommittedSandboxExtension(WebFrame*);
+        bool shouldReuseCommittedSandboxExtension(WebCore::LocalFrame&);
 
         RefPtr<SandboxExtension> m_pendingProvisionalSandboxExtension;
         RefPtr<SandboxExtension> m_provisionalSandboxExtension;
