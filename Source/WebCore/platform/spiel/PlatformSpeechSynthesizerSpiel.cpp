@@ -84,11 +84,27 @@ SpielSpeechWrapper::SpielSpeechWrapper(const PlatformSpeechSynthesizer& synthesi
         GST_DEBUG_CATEGORY_INIT(webkit_spiel_debug, "webkitspiel", 0, "WebKit Spiel");
     });
 
-    m_sink = createPlatformAudioSink("speech"_s);
+    String socketPath;
+#if ENABLE(WPE_PLATFORM)
+    socketPath = m_platformSynthesizer.client()->requestAudioSinkSocket();
+#endif
+
+    [[maybe_unused]] bool hasSocketPath = !socketPath.isEmpty();
+    m_sink = createPlatformAudioSink("speech"_s, WTF::move(socketPath));
     if (!m_sink) {
         GST_ERROR("Failed to create GStreamer audio sink element");
         return;
     }
+#if ENABLE(WPE_PLATFORM)
+    if (WEBKIT_IS_AUDIO_SINK(m_sink.get()) && hasSocketPath) {
+        webkitAudioSinkSetStartedCallback(WEBKIT_AUDIO_SINK(m_sink.get()), [&](const auto& path) {
+            m_platformSynthesizer.client()->audioSinkStarted(path);
+        });
+        webkitAudioSinkSetStoppedCallback(WEBKIT_AUDIO_SINK(m_sink.get()), [&](const auto& path) {
+            m_platformSynthesizer.client()->audioSinkStopped(path);
+        });
+    }
+#endif
 
     spiel_speaker_new(nullptr, [](GObject*, GAsyncResult* result, gpointer userData) {
         auto self = reinterpret_cast<SpielSpeechWrapper*>(userData);

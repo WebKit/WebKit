@@ -860,6 +860,12 @@ public:
     virtual bool hasPendingRenderingUpdatesForTesting() const { return false; }
 #endif
 
+#if ENABLE(WPE_PLATFORM)
+    virtual String requestAudioSinkSocket() { return emptyString(); }
+    virtual void audioSinkStarted(const String &) { }
+    virtual void audioSinkStopped(const String &) { }
+#endif
+
     virtual bool usePluginRendererScrollableArea(LocalFrame&) const { return true; }
 
 #if ENABLE(VIDEO)

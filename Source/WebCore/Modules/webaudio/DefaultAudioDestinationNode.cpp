@@ -120,12 +120,24 @@ void DefaultAudioDestinationNode::createDestination()
 {
     ALWAYS_LOG(LOGIDENTIFIER, "contextSampleRate = ", sampleRate(), ", hardwareSampleRate = ", AudioDestination::hardwareSampleRate());
     ASSERT(!m_destination);
-    m_destination = platformStrategies()->mediaStrategy()->createAudioDestination({ *this, m_inputDeviceId, m_numberOfInputChannels, channelCount(), sampleRate()
+#if USE(GSTREAMER) && ENABLE(WPE_PLATFORM)
+    AudioSinkStartedCallback audioSinkStartedCallback = [&](const auto& path) {
+        audioSinkStarted(path);
+    };
+    AudioSinkDisposedCallback audioSinkStoppedCallback = [&](const auto& path) {
+        audioSinkStopped(path);
+    };
+#endif
+    m_destination = platformStrategies()->mediaStrategy()->createAudioDestination({
+        *this, m_inputDeviceId, m_numberOfInputChannels, channelCount(), sampleRate()
 #if PLATFORM(IOS_FAMILY)
         , protect(context())->sceneIdentifier()
 #endif
+#if USE(GSTREAMER) && ENABLE(WPE_PLATFORM)
+        , requestAudioSinkSocket(), audioSinkStartedCallback, audioSinkStoppedCallback
+#endif
         , m_outputDevicePersistentId, m_outputSinkIsSilent
-        });
+    });
 }
 
 void DefaultAudioDestinationNode::setSinkId(const String& persistentDeviceId, bool isSilentSink, CompletionHandler<void(bool)>&& completionHandler)
