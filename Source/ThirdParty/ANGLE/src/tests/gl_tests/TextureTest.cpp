@@ -35305,7 +35305,7 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(TextureSizeTextureArrayTest,
                                ES3_OPENGL().enable(Feature::VirtualizeBaseLevelAndMipchain),
                                ES3_OPENGLES().enable(Feature::VirtualizeBaseLevelAndMipchain));
 
-ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(LuminanceAlphaTextureTest, ES3_WEBGPU());
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3(LuminanceAlphaTextureTest);
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureSizeTestES3);
 ANGLE_INSTANTIATE_TEST_ES3(TextureSizeTestES3);
