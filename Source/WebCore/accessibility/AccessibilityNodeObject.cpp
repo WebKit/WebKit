@@ -366,7 +366,8 @@ LayoutRect AccessibilityNodeObject::boundingBoxRect() const
 {
     if (hasDisplayContents()) {
         LayoutRect contentsRect;
-        for (const auto& child : const_cast<AccessibilityNodeObject*>(this)->unignoredChildren())
+        auto childrenCopy = const_cast<AccessibilityNodeObject*>(this)->unignoredChildren();
+        for (const auto& child : childrenCopy)
             contentsRect.unite(child->elementRect());
 
         if (!contentsRect.isEmpty())
@@ -3375,7 +3376,8 @@ String AccessibilityNodeObject::textAsLabelFor(const AccessibilityObject& labele
 
     if (isNativeLabel()) {
         StringBuilder builder;
-        for (const auto& child : const_cast<AccessibilityNodeObject*>(this)->unignoredChildren()) {
+        auto childrenCopy = const_cast<AccessibilityNodeObject*>(this)->unignoredChildren();
+        for (const auto& child : childrenCopy) {
             if (child.ptr() == &labeledObject)
                 continue;
 
@@ -4577,7 +4579,8 @@ String AccessibilityNodeObject::stringValue() const
     }
 
     if (isComboBox()) {
-        for (const auto& child : const_cast<AccessibilityNodeObject*>(this)->unignoredChildren()) {
+        auto childrenCopy = const_cast<AccessibilityNodeObject*>(this)->unignoredChildren();
+        for (const auto& child : childrenCopy) {
             if (!child->isListBox())
                 continue;
 
@@ -4677,7 +4680,8 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
         if (axObject->isListBox())
             selectedChildren = axObject->selectedChildren();
         else if (axObject->isComboBox()) {
-            for (const auto& child : axObject->unignoredChildren()) {
+            auto childrenCopy = axObject->unignoredChildren();
+            for (const auto& child : childrenCopy) {
                 if (child->isListBox()) {
                     selectedChildren = child->selectedChildren();
                     break;

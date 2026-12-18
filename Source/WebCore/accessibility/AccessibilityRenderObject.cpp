@@ -2351,14 +2351,15 @@ IntRect AccessibilityRenderObject::doAXBoundsForRangeUsingCharacterOffset(const 
     return { };
 }
 
-AccessibilityObject* AccessibilityRenderObject::accessibilityImageMapHitTest(HTMLAreaElement& area, const IntPoint& point) const
+RefPtr<AccessibilityObject> AccessibilityRenderObject::accessibilityImageMapHitTest(HTMLAreaElement& area, const IntPoint& point) const
 {
     RefPtr mapAncestor = ancestorsOfType<HTMLMapElement>(area).first();
     RefPtr associatedImage = mapAncestor ? associatedImageObject(*mapAncestor) : nullptr;
     if (!associatedImage)
         return nullptr;
 
-    for (const auto& child : associatedImage->unignoredChildren()) {
+    const auto childrenCopy = associatedImage->unignoredChildren();
+    for (const auto& child : childrenCopy) {
         if (child->elementRect().contains(point))
             return dynamicDowncast<AccessibilityObject>(child.get());
     }

@@ -1,0 +1,8 @@
+This test ensures we don't crash when asking a radio button for its linked objects causes its radio group's accessibility children to be cleared while they are being iterated.
+
+PASS: No crash.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
