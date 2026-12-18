@@ -56,11 +56,12 @@
 #import "WKMaterialHostingSupport.h"
 #endif
 
-#if PLATFORM(IOS_FAMILY)
-#import <UIKit/UIView.h>
-#if ENABLE(MODEL_PROCESS)
+#if ENABLE(MODEL_CONTEXT)
 #import "PortalPresentationManagerProxy.h"
 #endif
+
+#if PLATFORM(IOS_FAMILY)
+#import <UIKit/UIView.h>
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
 #import "RemoteLayerTreeInteractionRegionLayers.h"
 #import "RemoteScrollingCoordinatorProxyIOS.h"
@@ -494,7 +495,7 @@ void RemoteLayerTreeHost::layerWillBeRemoved(WebCore::ProcessIdentifier processI
     }
 #endif
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if ENABLE(MODEL_CONTEXT)
     if (m_modelLayers.contains(layerID)) {
         RefPtr page = drawingArea().page();
         if (auto portalPresentationManager = page ? page->portalPresentationManagerProxy() : nullptr)
@@ -594,6 +595,11 @@ void RemoteLayerTreeHost::createLayer(const IPC::Connection& connection, const R
     ASSERT(!m_nodes.contains(*properties.layerID));
 
     auto node = makeNode(connection, properties);
+    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=326770
+#if ENABLE(MODEL_CONTEXT) && !PLATFORM(VISION)
+    if (RefPtr modelContext = properties.modelContext(); modelContext && properties.type == PlatformCALayer::LayerType::LayerTypeContentsProvidedLayer)
+        setUpModelPresentation(*modelContext, *node);
+#endif
     RetainPtr layer = node->layer();
     if ([layer respondsToSelector:@selector(setUsesWebKitBehavior:)]) {
         [layer setUsesWebKitBehavior:YES];
@@ -611,6 +617,27 @@ void RemoteLayerTreeHost::createLayer(const IPC::Connection& connection, const R
 
     m_nodes.add(*properties.layerID, node.releaseNonNull());
 }
+
+#if ENABLE(MODEL_CONTEXT) && !PLATFORM(VISION)
+void RemoteLayerTreeHost::setUpModelPresentation(Ref<WebCore::ModelContext> modelContext, RemoteLayerTreeNode& node)
+{
+    if (!isPrimary())
+        return;
+
+    RefPtr page = drawingArea().page();
+    RefPtr portalPresentationManager = page ? page->portalPresentationManagerProxy() : nullptr;
+    if (!portalPresentationManager)
+        return;
+
+#if PLATFORM(IOS_FAMILY)
+    RetainPtr<WKPortalPlatformInterface> platformContent = node.uiView();
+#else
+    RetainPtr<WKPortalPlatformInterface> platformContent = node.layer();
+#endif
+    if (portalPresentationManager->setUpModelPresentation(modelContext, platformContent.get()))
+        m_modelLayers.add(modelContext->modelLayerIdentifier());
+}
+#endif
 
 #if !PLATFORM(IOS_FAMILY)
 RefPtr<RemoteLayerTreeNode> RemoteLayerTreeHost::makeNode(const IPC::Connection& connection, const RemoteLayerTreeTransaction::LayerCreationProperties& properties)

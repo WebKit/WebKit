@@ -527,7 +527,7 @@
 #include <wtf/glib/RunLoopSourcePriority.h>
 #endif
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)
 #include "PortalPresentationManagerProxy.h"
 #endif
 
@@ -1988,7 +1988,7 @@ void WebPageProxy::didAttachToRunningProcess()
     internals().xrSystem = PlatformXRSystem::create(*this);
 #endif
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)
     internals().portalPresentationManagerProxy = PortalPresentationManagerProxy::create(*this);
 #endif
 }
@@ -18512,7 +18512,7 @@ void WebPageProxy::resetState(ResetStateReason resetStateReason)
     if (RefPtr pageClient = this->pageClient())
         pageClient->hasActiveNowPlayingSessionChanged(false);
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)
     if (auto portalPresentationManager = portalPresentationManagerProxy())
         portalPresentationManager->invalidateAllModels();
 #endif

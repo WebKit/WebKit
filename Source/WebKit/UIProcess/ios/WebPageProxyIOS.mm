@@ -2103,13 +2103,13 @@ void WebPageProxy::setPromisedDataForImage(IPC::Connection&, const String&, Ref<
 
 #endif
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if ENABLE(MODEL_CONTEXT)
 RefPtr<PortalPresentationManagerProxy> WebPageProxy::portalPresentationManagerProxy() const
 {
     return internals().portalPresentationManagerProxy;
 }
 
-#if ENABLE(SPATIAL_PORTAL)
+#if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL)
 void WebPageProxy::setPortalInteractionRegionContexts(WebCore::PlatformLayerIdentifier modelLayerIdentifier, const Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>& contexts)
 {
     protect(m_legacyMainFrameProcess)->send(Messages::WebPage::SetPortalInteractionRegionContexts(modelLayerIdentifier, contexts), webPageIDInMainFrameProcess());

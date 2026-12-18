@@ -66,6 +66,9 @@ public:
     ~RemoteLayerTreeContext();
 
     void layerDidEnterContext(PlatformCALayerRemote&, WebCore::PlatformCALayer::LayerType);
+#if ENABLE(MODEL_CONTEXT)
+    void layerCreationPropertiesDidChange(PlatformCALayerRemote&);
+#endif
 #if HAVE(AVKIT)
     void layerDidEnterContext(PlatformCALayerRemote&, WebCore::PlatformCALayer::LayerType, WebCore::HTMLVideoElement&);
 

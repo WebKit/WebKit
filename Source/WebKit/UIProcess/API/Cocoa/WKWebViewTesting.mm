@@ -110,6 +110,12 @@ extern "C" int proc_pidpath(int pid, void* buffer, uint32_t bufferSize);
 #import "ModelProcessProxy.h"
 #endif
 
+#if ENABLE(MODEL_CONTEXT)
+#import "PortalPresentationManagerProxy.h"
+#import "WKPortalPresentation.h"
+#import <WebCore/ModelContext.h>
+#endif
+
 #if ENABLE(THREADED_ANIMATIONS)
 #import "RemoteAnimationStack.h"
 #import "RemoteMonotonicTimeline.h"
@@ -1958,6 +1964,92 @@ static RetainPtr<NSArray<NSDictionary<NSString *, NSString *> *>> devicesForTest
     });
 #else
     completionHandler(0);
+#endif
+}
+
+#if ENABLE(MODEL_CONTEXT)
+static NSString *modelRenderingStrategyName(WebCore::ModelRenderingStrategy strategy)
+{
+    switch (strategy) {
+    case WebCore::ModelRenderingStrategy::Composited:
+        return @"composited";
+    case WebCore::ModelRenderingStrategy::Hosted:
+        return @"hosted";
+    }
+    ASSERT_NOT_REACHED();
+    return nil;
+}
+
+static std::optional<WebCore::ModelRenderingStrategy> modelRenderingStrategyFromName(NSString *name)
+{
+    for (auto strategy : { WebCore::ModelRenderingStrategy::Composited, WebCore::ModelRenderingStrategy::Hosted }) {
+        if ([name isEqualToString:modelRenderingStrategyName(strategy)])
+            return strategy;
+    }
+    return std::nullopt;
+}
+#endif
+
+- (NSString *)_modelRenderingStrategyForTesting
+{
+#if ENABLE(MODEL_CONTEXT)
+    if (RefPtr manager = _page->portalPresentationManagerProxy())
+        return modelRenderingStrategyName(manager->renderingStrategy());
+#endif
+    return nil;
+}
+
+- (void)_setModelRenderingStrategyForTesting:(NSString *)strategyName
+{
+#if ENABLE(MODEL_CONTEXT)
+    RefPtr manager = _page->portalPresentationManagerProxy();
+    if (auto strategy = modelRenderingStrategyFromName(strategyName); manager && strategy)
+        manager->setRenderingStrategy(*strategy);
+#else
+    UNUSED_PARAM(strategyName);
+#endif
+}
+
+- (void)_addModelRenderingStrategyObserverForTesting:(id)observer
+{
+#if ENABLE(MODEL_CONTEXT)
+    if (RefPtr manager = _page->portalPresentationManagerProxy())
+        manager->addRenderingStrategyObserver(observer);
+#else
+    UNUSED_PARAM(observer);
+#endif
+}
+
+- (NSArray<NSDictionary<NSString *, id> *> *)_modelPresentationsForTesting
+{
+    RetainPtr presentations = adoptNS([[NSMutableArray alloc] init]);
+    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=326770
+#if ENABLE(MODEL_CONTEXT) && !PLATFORM(VISION)
+    if (RefPtr manager = _page->portalPresentationManagerProxy()) {
+        for (auto& presentation : manager->presentationsForTesting()) {
+            RetainPtr<WKPortalPlatformInterface> platformContent = [presentation platformContent];
+#if PLATFORM(IOS_FAMILY)
+            auto layerID = WebKit::RemoteLayerTreeNode::layerID([platformContent layer]);
+#else
+            auto layerID = WebKit::RemoteLayerTreeNode::layerID(platformContent.get());
+#endif
+            [presentations addObject:@{
+                @"layerID" : @(layerID ? layerID->object().toUInt64() : 0),
+                @"platformContentClass" : NSStringFromClass([platformContent class]),
+            }];
+        }
+    }
+#endif
+    return presentations.autorelease();
+}
+
+- (void)_removeModelRenderingStrategyObserverForTesting:(id)observer
+{
+#if ENABLE(MODEL_CONTEXT)
+    if (RefPtr manager = _page->portalPresentationManagerProxy())
+        manager->removeRenderingStrategyObserver(observer);
+#else
+    UNUSED_PARAM(observer);
 #endif
 }
 

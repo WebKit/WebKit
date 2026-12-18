@@ -25,13 +25,16 @@
 
 #pragma once
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)
 
+#import "WKPortalPlatformInterface.h"
 #import <WebCore/ModelContext.h>
 #import <WebCore/PlatformLayerIdentifier.h>
 #import <wtf/RefCountedAndCanMakeWeakPtr.h>
+#import <wtf/RetainPtr.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/UniqueRef.h>
+#import <wtf/Vector.h>
 #import <wtf/WeakPtr.h>
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
@@ -42,6 +45,7 @@
 #endif
 
 OBJC_CLASS WKPageHostedPortalView;
+OBJC_PROTOCOL(WKPortalPresentation);
 OBJC_CLASS WKPortalVolumetricSceneController;
 OBJC_CLASS UIView;
 OBJC_CLASS _UIRemoteView;
@@ -67,6 +71,26 @@ public:
     void invalidateAllModels();
     void pageScaleDidChange(CGFloat);
 
+    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=326770
+#if !PLATFORM(VISION)
+    bool setUpModelPresentation(Ref<WebCore::ModelContext>, WKPortalPlatformInterface *);
+    Vector<RetainPtr<WKPortalPresentation>> presentationsForTesting() const;
+#endif
+
+    static constexpr WebCore::ModelRenderingStrategy defaultRenderingStrategy()
+    {
+#if PLATFORM(VISION)
+        return WebCore::ModelRenderingStrategy::Hosted;
+#else
+        return WebCore::ModelRenderingStrategy::Composited;
+#endif
+    }
+
+    WebCore::ModelRenderingStrategy renderingStrategy() const { return m_renderingStrategy; }
+    void setRenderingStrategy(WebCore::ModelRenderingStrategy);
+    void addRenderingStrategyObserver(WKPortalPresentation *);
+    void removeRenderingStrategyObserver(WKPortalPresentation *);
+
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     void showVolumetricScene(WebCore::NodeIdentifier, const VolumetricSceneContentContext&, CompletionHandler<void(bool)>&&);
     void reconnectVolumetricSceneToContentContext(WebCore::NodeIdentifier, const VolumetricSceneContentContext&);
@@ -85,6 +109,10 @@ private:
         Ref<WebCore::ModelContext> modelContext;
         RetainPtr<_UIRemoteView> remoteModelView;
         RetainPtr<WKPageHostedPortalView> pageHostedPortalView;
+        // FIXME: https://bugs.webkit.org/show_bug.cgi?id=326770
+#if !PLATFORM(VISION)
+        RetainPtr<WKPortalPresentation> presentation;
+#endif
     };
 
     PortalPresentation& ensurePortalPresentation(Ref<WebCore::ModelContext>, const WebPageProxy&);
@@ -92,6 +120,9 @@ private:
     HashMap<WebCore::PlatformLayerIdentifier, UniqueRef<PortalPresentation>> m_portalPresentations;
     HashSet<WebCore::PlatformLayerIdentifier> m_activelyDraggedModelLayerIDs;
     WeakPtr<WebPageProxy> m_page;
+
+    WebCore::ModelRenderingStrategy m_renderingStrategy { defaultRenderingStrategy() };
+    Vector<RetainPtr<WKPortalPresentation>> m_renderingStrategyObservers;
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     struct VolumetricScenePresentation {
@@ -108,4 +139,4 @@ private:
 
 }
 
-#endif // PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#endif // PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)

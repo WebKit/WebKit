@@ -36,6 +36,9 @@
 #include "PlatformCALayerClient.h"
 #include "PlatformCALayerDelegatedContents.h"
 #include "PlatformScreen.h"
+#if ENABLE(MODEL_CONTEXT)
+#include "ModelContext.h"
+#endif
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreText/CoreText.h>
 #include <QuartzCore/CABase.h>
@@ -56,6 +59,17 @@ PlatformCALayer::~PlatformCALayer()
     // to use the GraphicsLayerCA after it has been destroyed.
     setOwner(nullptr);
 }
+
+#if ENABLE(MODEL_CONTEXT)
+ModelContext* PlatformCALayer::modelContext() const
+{
+    return nullptr;
+}
+
+void PlatformCALayer::setModelContext(RefPtr<ModelContext>&&)
+{
+}
+#endif
 
 CFTimeInterval PlatformCALayer::currentTimeToMediaTime(MonotonicTime t)
 {

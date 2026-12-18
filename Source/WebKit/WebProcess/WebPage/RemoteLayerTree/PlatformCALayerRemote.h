@@ -41,7 +41,7 @@ namespace WebCore {
 class AcceleratedEffect;
 struct AcceleratedEffectValues;
 #endif
-#if ENABLE(MODEL_PROCESS)
+#if ENABLE(MODEL_CONTEXT)
 class ModelContext;
 #endif
 enum class GraphicsLayerCustomAppearance : bool;
@@ -61,7 +61,7 @@ class PlatformCALayerRemote : public WebCore::PlatformCALayer, public CanMakeWea
 public:
     static Ref<PlatformCALayerRemote> create(WebCore::PlatformCALayer::LayerType, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);
     static Ref<PlatformCALayerRemote> create(PlatformLayer *, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);
-#if ENABLE(MODEL_PROCESS)
+#if ENABLE(MODEL_CONTEXT)
     static Ref<PlatformCALayerRemote> create(Ref<WebCore::ModelContext>, WebCore::PlatformCALayerClient* owner, RemoteLayerTreeContext&);
 #endif
 #if ENABLE(MODEL_ELEMENT)
@@ -300,6 +300,11 @@ public:
     void updateChildrenPropertyIfNeeded();
     bool sendsPropertiesToUIProcess() const;
 
+#if ENABLE(MODEL_CONTEXT)
+    WebCore::ModelContext* modelContext() const override { return m_modelContextForContents.get(); }
+    void setModelContext(RefPtr<WebCore::ModelContext>&&) override;
+#endif
+
 protected:
     PlatformCALayerRemote(WebCore::PlatformCALayer::LayerType, WebCore::PlatformCALayerClient* owner, RemoteLayerTreeContext&);
     PlatformCALayerRemote(const PlatformCALayerRemote&, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);
@@ -330,6 +335,9 @@ private:
 
 #if ENABLE(MACH_PORT_LAYER_HOSTING)
     std::optional<WTF::MachSendRightAnnotated> m_sendRightAnnotated;
+#endif
+#if ENABLE(MODEL_CONTEXT)
+    RefPtr<WebCore::ModelContext> m_modelContextForContents;
 #endif
 };
 
