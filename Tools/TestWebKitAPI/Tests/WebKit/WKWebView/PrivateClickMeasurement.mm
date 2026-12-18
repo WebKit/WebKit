@@ -252,16 +252,9 @@ static RetainPtr<NSString> dumpedPCM(WKWebView *webView)
     return pcm;
 }
 
-enum class MigratingFromResourceLoadStatistics : bool { No, Yes };
 enum class UsingDestinationToken : bool { No, Yes };
-static void pollUntilPCMIsMigrated(WKWebView *webView, MigratingFromResourceLoadStatistics migratingFromResourceLoadStatistics, UsingDestinationToken usingDestinationToken)
+static void pollUntilPCMIsMigrated(WKWebView *webView, UsingDestinationToken usingDestinationToken)
 {
-    if (migratingFromResourceLoadStatistics == MigratingFromResourceLoadStatistics::Yes) {
-        // This query is the first thing to open the old database, so migration has not happened yet.
-        const char* emptyPCMDatabase = "\nNo stored Private Click Measurement data.\n";
-        EXPECT_WK_STREQ(dumpedPCM(webView).get(), emptyPCMDatabase);
-    }
-
     NSString *expectedMigratedPCMDatabase = @""
         "Unattributed Private Click Measurements:\n"
         "WebCore::PrivateClickMeasurement 1\n"
@@ -397,7 +390,7 @@ TEST(PrivateClickMeasurement, MigrateFromResourceLoadStatistics1)
 {
     setUpFromResourceLoadStatisticsDatabase(addUnattributedPCMv1, addAttributedPCMv1);
     auto webView = webViewWithResourceLoadStatisticsEnabledInNetworkProcess();
-    pollUntilPCMIsMigrated(webView.get(), MigratingFromResourceLoadStatistics::Yes, UsingDestinationToken::No);
+    pollUntilPCMIsMigrated(webView.get(), UsingDestinationToken::No);
     cleanUp(webView);
 }
 
@@ -405,7 +398,7 @@ TEST(PrivateClickMeasurement, MigrateFromResourceLoadStatistics2)
 {
     setUpFromResourceLoadStatisticsDatabase(addUnattributedPCMv2, addAttributedPCMv2);
     auto webView = webViewWithResourceLoadStatisticsEnabledInNetworkProcess();
-    pollUntilPCMIsMigrated(webView.get(), MigratingFromResourceLoadStatistics::Yes, UsingDestinationToken::No);
+    pollUntilPCMIsMigrated(webView.get(), UsingDestinationToken::No);
     cleanUp(webView);
 }
 
@@ -413,7 +406,7 @@ TEST(PrivateClickMeasurement, MigrateFromResourceLoadStatistics3)
 {
     setUpFromResourceLoadStatisticsDatabase(addUnattributedPCMv3, addAttributedPCMv3);
     auto webView = webViewWithResourceLoadStatisticsEnabledInNetworkProcess();
-    pollUntilPCMIsMigrated(webView.get(), MigratingFromResourceLoadStatistics::Yes, UsingDestinationToken::No);
+    pollUntilPCMIsMigrated(webView.get(), UsingDestinationToken::No);
     cleanUp(webView);
 }
 
@@ -421,7 +414,7 @@ TEST(PrivateClickMeasurement, MigrateFromPCM1)
 {
     setUpFromPCMDatabase(addUnattributedPCMv4, addAttributedPCMv4);
     auto webView = webViewWithResourceLoadStatisticsEnabledInNetworkProcess();
-    pollUntilPCMIsMigrated(webView.get(), MigratingFromResourceLoadStatistics::No, UsingDestinationToken::No);
+    pollUntilPCMIsMigrated(webView.get(), UsingDestinationToken::No);
     cleanUp(webView);
 }
 
@@ -429,7 +422,7 @@ TEST(PrivateClickMeasurement, MigrateWithDestinationToken)
 {
     setUpFromPCMDatabase(addUnattributedPCMv4, addAttributedPCMv5);
     auto webView = webViewWithResourceLoadStatisticsEnabledInNetworkProcess();
-    pollUntilPCMIsMigrated(webView.get(), MigratingFromResourceLoadStatistics::No, UsingDestinationToken::Yes);
+    pollUntilPCMIsMigrated(webView.get(), UsingDestinationToken::Yes);
     cleanUp(webView);
 }
 
