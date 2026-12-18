@@ -422,6 +422,7 @@ Tests/WebKit/WKWebView/WKWebsiteDatastore.mm @nonARC
 Tests/WebKit/WKWebView/WebContentProcessDidTerminate.mm @nonARC
 Tests/WebKit/WKWebView/WebContentRestrictions.mm @nonARC
 Tests/WebKit/WKWebView/WebCryptoMasterKey.mm @nonARC
+Tests/WebKit/WKWebView/WebInspectorSelfTestingAutomation.mm @nonARC
 Tests/WebKit/WKWebView/WebLocks.mm @nonARC
 Tests/WebKit/WKWebView/WebProcessKillIDBCleanup.mm @nonARC
 Tests/WebKit/WKWebView/WebProcessTerminate.mm @nonARC
