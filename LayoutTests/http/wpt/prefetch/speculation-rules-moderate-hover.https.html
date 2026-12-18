@@ -1,0 +1,109 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SpeculationRulesPrefetchEnabled=true ] -->
+<meta charset="utf-8">
+<title>Speculation Rules moderate eagerness prefetches on hover</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script>
+const PREFETCH_RESOURCE_URL = new URL('/speculation-rules/prefetch/resources/prefetch.py', location.href);
+
+function getPrefetchUrl(extra_params = {}) {
+  let params = new URLSearchParams({ uuid: token(), ...extra_params });
+  return new URL(`${PREFETCH_RESOURCE_URL}?${params}`);
+}
+
+async function isUrlPrefetched(url) {
+  let response = await fetch(url, { redirect: 'follow' });
+  return response.json();
+}
+
+function insertSpeculationRules(body) {
+  let script = document.createElement('script');
+  script.type = 'speculationrules';
+  script.textContent = JSON.stringify(body);
+  document.head.appendChild(script);
+  return script;
+}
+
+function addLink(href, parent = document.body) {
+  const a = document.createElement('a');
+  a.href = href;
+  a.textContent = 'hover me';
+  parent.appendChild(a);
+  return a;
+}
+
+function hover(element) {
+  const rect = element.getBoundingClientRect();
+  if (window.eventSender)
+    eventSender.mouseMoveTo(rect.left + rect.width / 2, rect.top + rect.height / 2);
+}
+
+function unhover() {
+  if (window.eventSender)
+    eventSender.mouseMoveTo(1, 1);
+}
+
+promise_test(async t => {
+  const url = getPrefetchUrl({ test: 'doc-moderate-hover' });
+  const link = addLink(url);
+  t.add_cleanup(() => link.remove());
+
+  const rules = insertSpeculationRules({
+    prefetch: [{ source: 'document', eagerness: 'moderate', where: { href_matches: url.href } }]
+  });
+  t.add_cleanup(() => rules.remove());
+  await new Promise(resolve => t.step_timeout(resolve, 100));
+
+  if (window.internals)
+    assert_equals(internals.anchorPrefetchEagerness(link), 'moderate', 'anchor should be marked moderate');
+
+  assert_equals(await isUrlPrefetched(url), 0, 'moderate must not prefetch before hover');
+
+  hover(link);
+  await new Promise(resolve => t.step_timeout(resolve, 500));
+  assert_equals(await isUrlPrefetched(url), 1, 'moderate must prefetch after sustained hover');
+  unhover();
+}, 'Document rule with moderate eagerness prefetches after sustained hover');
+
+promise_test(async t => {
+  const url = getPrefetchUrl({ test: 'doc-moderate-skim' });
+  const link = addLink(url);
+  t.add_cleanup(() => link.remove());
+
+  const rules = insertSpeculationRules({
+    prefetch: [{ source: 'document', eagerness: 'moderate', where: { href_matches: url.href } }]
+  });
+  t.add_cleanup(() => rules.remove());
+  await new Promise(resolve => t.step_timeout(resolve, 100));
+
+  hover(link);
+  await new Promise(resolve => t.step_timeout(resolve, 50));
+  unhover();
+  await new Promise(resolve => t.step_timeout(resolve, 400));
+  assert_equals(await isUrlPrefetched(url), 0, 'skimming across the link must not prefetch');
+}, 'Document rule with moderate eagerness does not prefetch when the pointer leaves before the dwell time');
+
+promise_test(async t => {
+  const url = getPrefetchUrl({ test: 'list-moderate-hover' });
+  const link = addLink(url);
+  t.add_cleanup(() => link.remove());
+
+  const rules = insertSpeculationRules({
+    prefetch: [{ source: 'list', urls: [url.href], eagerness: 'moderate' }]
+  });
+  t.add_cleanup(() => rules.remove());
+  await new Promise(resolve => t.step_timeout(resolve, 500));
+
+  assert_equals(await isUrlPrefetched(url), 0, 'moderate list rule must not prefetch immediately');
+  if (window.internals)
+    assert_equals(internals.anchorPrefetchEagerness(link), 'moderate', 'anchor should be marked moderate via list rule');
+
+  hover(link);
+  await new Promise(resolve => t.step_timeout(resolve, 500));
+  assert_equals(await isUrlPrefetched(url), 1, 'moderate list rule must prefetch after hovering a matching link');
+  unhover();
+}, 'List rule with moderate eagerness prefetches after hovering a matching link');
+</script>
+</body>

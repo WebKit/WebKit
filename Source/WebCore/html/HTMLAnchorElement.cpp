@@ -165,11 +165,24 @@ static void appendServerMapMousePosition(StringBuilder& url, Event& event)
     url.append('?', std::lround(absolutePosition.x()), ',', std::lround(absolutePosition.y()));
 }
 
+// Long enough that skimming across a link does not fetch, short enough that the
+// response usually arrives before the click completing the hover.
+static constexpr Seconds moderatePrefetchHoverDelay { 200_ms };
+
 void HTMLAnchorElement::defaultEventHandler(Event& event)
 {
-    if (m_prefetchEagerness == PrefetchEagerness::Conservative && (event.type() == eventNames().keydownEvent || event.type() == eventNames().mousedownEvent || event.type() == eventNames().pointerdownEvent))
+    bool isConservativeTriggerEvent = event.type() == eventNames().keydownEvent || event.type() == eventNames().mousedownEvent || event.type() == eventNames().pointerdownEvent;
+    if ((m_prefetchEagerness == PrefetchEagerness::Conservative || m_prefetchEagerness == PrefetchEagerness::Moderate) && isConservativeTriggerEvent)
         protect(document())->prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy);
-    else if (m_prefetchEagerness == PrefetchEagerness::None
+    else if (m_prefetchEagerness == PrefetchEagerness::Moderate && event.type() == eventNames().mouseoverEvent) {
+        if (!m_moderatePrefetchHoverTimer)
+            m_moderatePrefetchHoverTimer = makeUnique<Timer>(*this, &HTMLAnchorElement::moderatePrefetchHoverTimerFired);
+        if (!m_moderatePrefetchHoverTimer->isActive())
+            m_moderatePrefetchHoverTimer->startOneShot(moderatePrefetchHoverDelay);
+    } else if (m_prefetchEagerness == PrefetchEagerness::Moderate && event.type() == eventNames().mouseoutEvent) {
+        if (m_moderatePrefetchHoverTimer)
+            m_moderatePrefetchHoverTimer->stop();
+    } else if (m_prefetchEagerness == PrefetchEagerness::None
         && document().settings().speculationRulesPrefetchEnabled()
         && (event.type() == eventNames().keydownEvent || event.type() == eventNames().mousedownEvent || event.type() == eventNames().pointerdownEvent)) {
         // Lazy matching for conservative rules: evaluate at interaction time
@@ -700,13 +713,34 @@ void HTMLAnchorElement::setFullURL(const URL& fullURL)
 
 void HTMLAnchorElement::setShouldBePrefetched(SpeculationRules::Eagerness eagerness, Vector<String>&& tags, std::optional<ReferrerPolicy>&& referrerPolicy)
 {
-    // Map SpeculationRules::Eagerness to the anchor's PrefetchEagerness.
-    // Only Immediate triggers immediate prefetch; all others fall back to conservative behavior.
-    m_prefetchEagerness = eagerness == SpeculationRules::Eagerness::Immediate ? PrefetchEagerness::Immediate : PrefetchEagerness::Conservative;
+    // Map SpeculationRules::Eagerness to the anchor's PrefetchEagerness. Immediate
+    // triggers immediate prefetch, Moderate prefetches on sustained hover or on the
+    // conservative triggers, and Eager falls back to conservative behavior.
+    switch (eagerness) {
+    case SpeculationRules::Eagerness::Immediate:
+        m_prefetchEagerness = PrefetchEagerness::Immediate;
+        break;
+    case SpeculationRules::Eagerness::Moderate:
+        m_prefetchEagerness = PrefetchEagerness::Moderate;
+        break;
+    case SpeculationRules::Eagerness::Eager:
+    case SpeculationRules::Eagerness::Conservative:
+        m_prefetchEagerness = PrefetchEagerness::Conservative;
+        break;
+    }
     m_speculationRulesTags = WTF::move(tags);
     m_prefetchReferrerPolicy = WTF::move(referrerPolicy);
     if (m_prefetchEagerness == PrefetchEagerness::Immediate)
         protect(document())->prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy, true);
+    if (m_prefetchEagerness != PrefetchEagerness::Moderate && m_moderatePrefetchHoverTimer)
+        m_moderatePrefetchHoverTimer->stop();
+}
+
+void HTMLAnchorElement::moderatePrefetchHoverTimerFired()
+{
+    if (!isConnected() || m_prefetchEagerness != PrefetchEagerness::Moderate)
+        return;
+    protect(document())->prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy);
 }
 
 String HTMLAnchorElement::prefetchEagernessForTesting() const
@@ -716,6 +750,8 @@ String HTMLAnchorElement::prefetchEagernessForTesting() const
         return "none"_s;
     case PrefetchEagerness::Conservative:
         return "conservative"_s;
+    case PrefetchEagerness::Moderate:
+        return "moderate"_s;
     case PrefetchEagerness::Immediate:
         return "immediate"_s;
     }
@@ -726,20 +762,22 @@ void HTMLAnchorElement::checkForSpeculationRules()
 {
     if (!document().settings().speculationRulesPrefetchEnabled())
         return;
-    // For conservative-only rules, defer matching to interaction time.
-    if (!document().speculationRules().hasNonConservativePrefetchRules()) {
+    auto reset = [this] {
         m_prefetchEagerness = PrefetchEagerness::None;
         m_speculationRulesTags.clear();
         m_prefetchReferrerPolicy = std::nullopt;
+        if (m_moderatePrefetchHoverTimer)
+            m_moderatePrefetchHoverTimer->stop();
+    };
+    // For conservative-only rules, defer matching to interaction time.
+    if (!document().speculationRules().hasNonConservativePrefetchRules()) {
+        reset();
         return;
     }
     if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(protect(document()), *this))
         setShouldBePrefetched(prefetchRule->eagerness, WTF::move(prefetchRule->tags), WTF::move(prefetchRule->referrerPolicy));
-    else {
-        m_prefetchEagerness = PrefetchEagerness::None;
-        m_speculationRulesTags.clear();
-        m_prefetchReferrerPolicy = std::nullopt;
-    }
+    else
+        reset();
 }
 
 }
