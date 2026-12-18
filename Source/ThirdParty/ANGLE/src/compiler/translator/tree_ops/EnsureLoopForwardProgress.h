@@ -20,7 +20,8 @@ class TIntermNode;
 
 enum class EnsureLoopForwardProgressMode
 {
-    // Call a function with a volatile variable in the loop
+    // Use a counter that is practically infinite and break in the loop, and call a function that
+    // writes a volatile variable before the break
     Volatile,
     // Use a counter that is practically infinite and break in the loop
     Counter,
