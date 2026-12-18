@@ -676,7 +676,7 @@ void WebUserContentController::removeAllUserContent()
 
 void WebUserContentController::forEachUserScript(NOESCAPE const Function<void(WebCore::DOMWrapperWorld&, const WebCore::UserScript&)>& functor) const
 {
-    for (const auto& worldAndUserScriptVector : m_userScripts) {
+    for (const auto& worldAndUserScriptVector : copyToVector(m_userScripts)) {
         Ref key = worldAndUserScriptVector.key;
         Ref world = key->coreWorld();
         for (const auto& identifierUserScriptPair : worldAndUserScriptVector.value)
