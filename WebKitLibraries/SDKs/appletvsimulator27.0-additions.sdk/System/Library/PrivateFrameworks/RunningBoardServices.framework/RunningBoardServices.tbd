@@ -6,6 +6,6 @@ current-version: 1008.0.2
 exports:
 -       targets: [x86_64-tvos-simulator, arm64-tvos-simulator]
         symbols: [_RBSProcessTimeLimitationNone]
-        objc-classes: [RBSAssertion, RBSDomainAttribute, RBSProcessHandle, RBSProcessIdentifier, RBSProcessMonitor, RBSProcessPredicate,
+        objc-classes: [RBSAssertion, RBSDomainAttribute, RBSHereditaryGrant, RBSProcessHandle, RBSProcessIdentifier, RBSProcessMonitor, RBSProcessPredicate,
                 RBSProcessStateDescriptor, RBSTarget]
 ...
