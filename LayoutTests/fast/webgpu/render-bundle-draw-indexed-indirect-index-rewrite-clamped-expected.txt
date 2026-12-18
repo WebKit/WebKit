@@ -1,0 +1,25 @@
+Tests that rewriting index or indirect buffers between executeBundles() calls re-encodes and clamps persistent render-bundle indirect command buffer slots across uint16, uint32, drawIndirect, back-to-back submissions, and multi-draw bundles.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS uint16 frame0 (in-range) is 0,255,0,255
+PASS uint16 frame1 (OOB indices clamped) is 255,0,0,255
+PASS uint16 frame2 (restored in-range) is 0,255,0,255
+PASS uint16 frame3 (OOB baseVertex clamped) is 255,0,0,255
+PASS uint16 frame4 (args restored) is 0,255,0,255
+PASS uint32 frame0 (in-range) is 0,255,0,255
+PASS uint32 frame1 (OOB indices clamped) is 255,0,0,255
+PASS uint32 frame2 (restored in-range) is 0,255,0,255
+PASS drawIndirect frame0 (in-range) is 0,255,0,255
+PASS drawIndirect frame1 (OOB firstVertex clamped) is 255,0,0,255
+PASS drawIndirect frame2 (restored in-range) is 0,255,0,255
+PASS back-to-back OOB rewrite (clamped without prior await) is 255,0,0,255
+PASS multi-draw frame0 (green over blue) is 0,255,0,255
+PASS multi-draw frame1 (draw 1 OOB clamped, blue survives) is 0,0,255,255
+PASS multi-draw frame2 (draw 1 restored, green over blue) is 0,255,0,255
+PASS no validation errors
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
