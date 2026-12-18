@@ -124,8 +124,8 @@ class RunnerRunTest(unittest.TestCase):
     def tearDown(self):
         Runner.instance = self._saved_instance
 
-    def _run(self, parallel_safety_tests, num_workers=6, iterations=3, parallel=None, groups=None):
-        options = dict(test_parallel_safety=parallel_safety_tests, parallel_safety_iterations=iterations, fully_parallel=False)
+    def _run(self, parallel_safety_tests, num_workers=6, iterations=3, parallel=None, groups=None, fully_parallel=False):
+        options = dict(test_parallel_safety=parallel_safety_tests, parallel_safety_iterations=iterations, fully_parallel=fully_parallel)
         port = MagicMock()
         port.get_option.side_effect = lambda name: options.get(name)
         parallel = parallel or self.PARALLEL
@@ -228,6 +228,88 @@ class RunnerRunTest(unittest.TestCase):
 
         self.assertEqual(task_pool.call_args_list[0].kwargs['mutually_exclusive_groups'], [])
         self.assertTrue(all('group' not in call.kwargs for call in self._calls(task_pool, run_shard)))
+
+    def test_without_parallel_safety_chunks_large_ungrouped_suites(self):
+        parallel = [f'TestWebKitAPI.SiteIsolation.Test{i}' for i in range(45)]
+        task_pool = self._run(None, num_workers=6, parallel=parallel)
+
+        self.assertEqual([call.kwargs['workers'] for call in task_pool.call_args_list], [3, 1])
+        parallel_calls = self._calls(task_pool, run_shard)[:-1]
+        self.assertEqual([call.args[1] for call in parallel_calls], ['TestWebKitAPI.SiteIsolation'] * 3)
+        self.assertEqual([len(call.args) - 2 for call in parallel_calls], [20, 20, 5])
+        self.assertEqual([test for call in parallel_calls for test in call.args[2:]], parallel)
+
+    def test_without_parallel_safety_schedules_ungrouped_shards_largest_first(self):
+        parallel = (
+            [f'TestWebKitAPI.Alpha.Test{i}' for i in range(2)]
+            + [f'TestWebKitAPI.Beta.Test{i}' for i in range(15)]
+            + [f'TestWebKitAPI.Delta.Test{i}' for i in range(1)]
+            + [f'TestWebKitAPI.Gamma.Test{i}' for i in range(25)]
+        )
+        task_pool = self._run(None, num_workers=6, parallel=parallel)
+
+        self.assertEqual([call.kwargs['workers'] for call in task_pool.call_args_list], [5, 1])
+        self.assertEqual(
+            [(call.args[1], len(call.args) - 2) for call in self._calls(task_pool, run_shard)],
+            [
+                ('TestWebKitAPI.Gamma', 20),
+                ('TestWebKitAPI.Beta', 15),
+                ('TestWebKitAPI.Gamma', 5),
+                ('TestWebKitAPI.Alpha', 2),
+                ('TestWebKitAPI.Delta', 1),
+                ('TestWebKitAPI.System', 1),
+            ],
+        )
+
+    def test_without_parallel_safety_dispatches_grouped_shards_first_even_when_chunked(self):
+        parallel = (
+            [f'TestWebKitAPI.MediaLoading.Test{i}' for i in range(25)]
+            + [f'TestWebKitAPI.SiteIsolation.Test{i}' for i in range(25)]
+            + [f'TestWebKitAPI.WebAudio.Test{i}' for i in range(2)]
+        )
+        task_pool = self._run(
+            None,
+            num_workers=6,
+            parallel=parallel,
+            groups={'TestWebKitAPI.MediaLoading': 'media', 'TestWebKitAPI.WebAudio': 'media'},
+        )
+
+        self.assertEqual([call.kwargs['workers'] for call in task_pool.call_args_list], [4, 1])
+        self.assertEqual(
+            [(call.args[1], len(call.args) - 2, call.kwargs.get('group')) for call in self._calls(task_pool, run_shard)],
+            [
+                ('TestWebKitAPI.MediaLoading', 25, 'media'),
+                ('TestWebKitAPI.WebAudio', 2, 'media'),
+                ('TestWebKitAPI.SiteIsolation', 20, None),
+                ('TestWebKitAPI.SiteIsolation', 5, None),
+                ('TestWebKitAPI.System', 1, None),
+            ],
+        )
+
+    def test_fully_parallel_dispatches_one_test_per_shard_and_preserves_groups(self):
+        parallel = [
+            'TestWebKitAPI.Alpha.A',
+            'TestWebKitAPI.MediaLoading.B',
+            'TestWebKitAPI.SiteIsolation.C',
+        ]
+        task_pool = self._run(
+            None,
+            num_workers=6,
+            parallel=parallel,
+            groups={'TestWebKitAPI.MediaLoading.B.1': 'media'},
+            fully_parallel=True,
+        )
+
+        self.assertEqual([call.kwargs['workers'] for call in task_pool.call_args_list], [3, 1])
+        self.assertEqual(
+            [(call.args[1], list(call.args[2:]), call.kwargs.get('group')) for call in self._calls(task_pool, run_shard)],
+            [
+                ('TestWebKitAPI.MediaLoading.B.1', ['TestWebKitAPI.MediaLoading.B'], 'media'),
+                ('TestWebKitAPI.Alpha.A.0', ['TestWebKitAPI.Alpha.A'], None),
+                ('TestWebKitAPI.SiteIsolation.C.2', ['TestWebKitAPI.SiteIsolation.C'], None),
+                ('TestWebKitAPI.System', ['TestWebKitAPI.System.Target'], None),
+            ],
+        )
 
 
 class ReportResultEarlyExitTest(unittest.TestCase):
