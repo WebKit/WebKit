@@ -2081,6 +2081,19 @@ public:
         move64ToDouble(temp.data(), dest);
     }
 
+    void notDouble(FPRegisterID src, FPRegisterID dest)
+    {
+        auto temp = temps<Data>();
+        moveDoubleTo64(src, temp.data());
+        not64(temp.data());
+        move64ToDouble(temp.data(), dest);
+    }
+
+    void notDouble(FPRegisterID srcDst)
+    {
+        notDouble(srcDst, srcDst);
+    }
+
     static bool supportsCountPopulation() { return false; }
     MACRO_ASSEMBLER_RISCV64_TEMPLATED_NOOP_METHOD(countPopulation32);
     MACRO_ASSEMBLER_RISCV64_TEMPLATED_NOOP_METHOD(countPopulation64);
@@ -3188,6 +3201,20 @@ public:
         return branchTestFinalize(cond, temp.data());
     }
 
+    Jump branchTest64(ResultCondition cond, BaseIndex address, TrustedImm64 imm)
+    {
+        auto temp = temps<Data, Memory>();
+        auto resolution = resolveAddress(address, temp.memory());
+        m_assembler.ldInsn(temp.memory(), resolution.base, Imm::I(resolution.offset));
+
+        if (!Imm::isValid<Imm::IType>(imm.m_value)) {
+            loadImmediate(imm, temp.data());
+            m_assembler.andInsn(temp.data(), temp.memory(), temp.data());
+        } else
+            m_assembler.andiInsn(temp.data(), temp.memory(), Imm::I(imm.m_value));
+        return branchTestFinalize(cond, temp.data());
+    }
+
     Jump branchPtr(RelationalCondition cond, BaseIndex address, RegisterID rhs)
     {
         return branch64(cond, address, rhs);
@@ -3281,6 +3308,19 @@ public:
     Jump branchDouble(DoubleCondition cond, FPRegisterID lhs, FPRegisterID rhs)
     {
         return branchFP<64>(cond, lhs, rhs);
+    }
+
+    Jump branchDoubleUnordered(FPRegisterID left, FPRegisterID right)
+    {
+        auto temp = temps<Data>();
+        m_assembler.fclassInsn<64>(temp.data(), left);
+        if (left != right) {
+            auto temp2 = temps<Memory>();
+            m_assembler.fclassInsn<64>(temp2.memory(), right);
+            m_assembler.orInsn(temp.data(), temp.data(), temp2.memory());
+        }
+        m_assembler.andiInsn(temp.data(), temp.data(), Imm::I<0b1100000000>());
+        return makeBranch(NotEqual, temp.data(), RISCV64Registers::zero);
     }
 
     Jump branchDoubleWithZero(DoubleCondition cond, FPRegisterID left)

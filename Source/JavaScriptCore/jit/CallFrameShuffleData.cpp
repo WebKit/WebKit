@@ -71,7 +71,6 @@ CallFrameShuffleData CallFrameShuffleData::createForBaselineOrLLIntTailCall(cons
     CallFrameShuffleData shuffleData;
     shuffleData.numPassedArgs = bytecode.m_argc;
     shuffleData.numParameters = numParameters;
-    shuffleData.numberTagRegister = GPRInfo::numberTagRegister;
     shuffleData.numLocals = bytecode.m_argv - sizeof(CallerFrameAndPC) / sizeof(Register);
     shuffleData.args.grow(bytecode.m_argc);
     for (unsigned i = 0; i < bytecode.m_argc; ++i) {

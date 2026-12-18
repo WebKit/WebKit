@@ -166,7 +166,7 @@ std::expected<MacroAssemblerCodeRef<WasmEntryPtrTag>, BindingFailure> wasmToJS(c
                 ++marshalledGPRs;
                 if (argType.isI32()) {
                     jit.zeroExtend32ToWord(argReg, argReg); // Clear non-int32 and non-tag bits.
-                    jit.boxInt32(argReg, argReg, DoNotHaveTagRegisters);
+                    jit.boxInt32(argReg, argReg);
                 }
                 jit.storeValue(argReg, calleeFrame.withOffset(calleeFrameOffset));
                 calleeFrameOffset += sizeof(Register);
@@ -186,20 +186,7 @@ std::expected<MacroAssemblerCodeRef<WasmEntryPtrTag>, BindingFailure> wasmToJS(c
     
     {
         // Integer registers have already been spilled, these are now available.
-        GPRReg doubleEncodeOffsetGPRReg = GPRInfo::argumentGPR0;
         GPRReg scratch = GPRInfo::argumentGPR1;
-        bool hasMaterializedDoubleEncodeOffset = false;
-        auto materializeDoubleEncodeOffset = [&hasMaterializedDoubleEncodeOffset, &jit] (GPRReg dest) {
-            if (!hasMaterializedDoubleEncodeOffset) {
-#if CPU(ARM64)
-                jit.move(JIT::TrustedImm64(JSValue::DoubleEncodeOffset), dest);
-#else
-                jit.move(JIT::TrustedImm32(1), dest);
-                jit.lshift64(JIT::TrustedImm32(JSValue::DoubleEncodeOffsetBit), dest);
-#endif
-                hasMaterializedDoubleEncodeOffset = true;
-            }
-        };
 
         unsigned marshalledGPRs = 0;
         unsigned marshalledFPRs = 0;
@@ -208,9 +195,7 @@ std::expected<MacroAssemblerCodeRef<WasmEntryPtrTag>, BindingFailure> wasmToJS(c
 
         auto marshallFPR = [&] (FPRReg fprReg) {
             jit.purifyNaN(fprReg, fprReg);
-            jit.moveDoubleTo64(fprReg, scratch);
-            materializeDoubleEncodeOffset(doubleEncodeOffsetGPRReg);
-            jit.add64(doubleEncodeOffsetGPRReg, scratch);
+            jit.boxDouble(fprReg, scratch);
             jit.store64(scratch, calleeFrame.withOffset(calleeFrameOffset));
             calleeFrameOffset += sizeof(Register);
             ++marshalledFPRs;
@@ -320,7 +305,7 @@ std::expected<MacroAssemblerCodeRef<WasmEntryPtrTag>, BindingFailure> wasmToJS(c
             GPRReg destGPR = wasmCallInfo.results[0].location.gpr();
             GPRReg cellGPR = GPRInfo::returnValueGPR;
 
-            slowPath.append(jit.branchIfNotCell(GPRInfo::returnValueGPR, DoNotHaveTagRegisters));
+            slowPath.append(jit.branchIfNotCell(GPRInfo::returnValueGPR));
             slowPath.append(jit.branchIfNotHeapBigInt(cellGPR));
             if (cellGPR == destGPR) {
                 GPRReg scratch = GPRInfo::nonPreservedNonReturnGPR;
@@ -345,8 +330,8 @@ std::expected<MacroAssemblerCodeRef<WasmEntryPtrTag>, BindingFailure> wasmToJS(c
             CCallHelpers::JumpList slowPath;
             GPRReg destGPR = wasmCallInfo.results[0].location.gpr();
 
-            slowPath.append(jit.branchIfNotNumber(GPRInfo::returnValueGPR, DoNotHaveTagRegisters));
-            slowPath.append(jit.branchIfNotInt32(GPRInfo::returnValueGPR, DoNotHaveTagRegisters));
+            slowPath.append(jit.branchIfNotNumber(GPRInfo::returnValueGPR));
+            slowPath.append(jit.branchIfNotInt32(GPRInfo::returnValueGPR));
             jit.zeroExtend32ToWord(GPRInfo::returnValueGPR, destGPR);
             done.append(jit.jump());
 
@@ -364,14 +349,14 @@ std::expected<MacroAssemblerCodeRef<WasmEntryPtrTag>, BindingFailure> wasmToJS(c
             FPRReg dest = wasmCallInfo.results[0].location.fpr();
 
             CCallHelpers::JumpList done;
-            auto notANumber = jit.branchIfNotNumber(GPRInfo::returnValueGPR, DoNotHaveTagRegisters);
-            auto isDouble = jit.branchIfNotInt32(GPRInfo::returnValueGPR, DoNotHaveTagRegisters);
+            auto notANumber = jit.branchIfNotNumber(GPRInfo::returnValueGPR);
+            auto isDouble = jit.branchIfNotInt32(GPRInfo::returnValueGPR);
             // We're an int32
             jit.convertInt32ToFloat(GPRInfo::returnValueGPR, dest);
             done.append(jit.jump());
 
             isDouble.link(&jit);
-            jit.unboxDoubleWithoutAssertions(GPRInfo::returnValueGPR, GPRInfo::returnValueGPR2, dest, DoNotHaveTagRegisters);
+            jit.unboxDoubleWithoutAssertions(GPRInfo::returnValueGPR, GPRInfo::returnValueGPR2, dest);
             jit.convertDoubleToFloat(dest, dest);
             done.append(jit.jump());
 
@@ -389,14 +374,14 @@ std::expected<MacroAssemblerCodeRef<WasmEntryPtrTag>, BindingFailure> wasmToJS(c
             FPRReg dest = wasmCallInfo.results[0].location.fpr();
             CCallHelpers::JumpList done;
 
-            auto notANumber = jit.branchIfNotNumber(GPRInfo::returnValueGPR, DoNotHaveTagRegisters);
-            auto isDouble = jit.branchIfNotInt32(GPRInfo::returnValueGPR, DoNotHaveTagRegisters);
+            auto notANumber = jit.branchIfNotNumber(GPRInfo::returnValueGPR);
+            auto isDouble = jit.branchIfNotInt32(GPRInfo::returnValueGPR);
             // We're an int32
             jit.convertInt32ToDouble(GPRInfo::returnValueGPR, dest);
             done.append(jit.jump());
 
             isDouble.link(&jit);
-            jit.unboxDoubleWithoutAssertions(GPRInfo::returnValueGPR, GPRInfo::returnValueGPR2, dest, DoNotHaveTagRegisters);
+            jit.unboxDoubleWithoutAssertions(GPRInfo::returnValueGPR, GPRInfo::returnValueGPR2, dest);
             done.append(jit.jump());
 
             notANumber.link(&jit);

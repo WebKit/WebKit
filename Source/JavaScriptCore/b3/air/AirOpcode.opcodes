@@ -535,6 +535,15 @@ x86_64: RotateLeft64 U:G:64, UD:G:64
     Tmp*, Tmp
     Imm, Tmp
 
+x86_64: SetBit64 U:G:32, UD:G:64
+    Imm, Tmp
+
+x86_64: ClearBit64 U:G:32, UD:G:64
+    Imm, Tmp
+
+x86_64: ComplementBit64 U:G:32, UD:G:64
+    Imm, Tmp
+
 Or32 U:G:32, U:G:32, ZD:G:32
     Tmp, Tmp, Tmp
     arm64: BitImm, Tmp, Tmp
@@ -1490,6 +1499,10 @@ Compare32 U:G:32, U:G:32, U:G:32, ZD:G:32
     RelCond, Tmp, Tmp, Tmp
     RelCond, Tmp, Imm, Tmp
 
+# Compares left against ((right >> amount) | (1 << 63)). RelCond is only LessThan or GreaterThanOrEqual.
+arm64: Compare64RightShiftOverflow U:G:32, U:G:64, U:G:64, U:G:32, ZD:G:32
+    RelCond, Tmp, Tmp, Imm, Tmp
+
 Test32 U:G:32, U:G:32, U:G:32, ZD:G:32
     x86_64: ResCond, Addr, Imm, Tmp
     ResCond, Tmp, Tmp, Tmp
@@ -1577,6 +1590,10 @@ Branch32 U:G:32, U:G:32, U:G:32 /branch
     x86_64: RelCond, Addr, Tmp
     x86_64: RelCond, Addr, Imm
     x86_64: RelCond, Index, Tmp
+
+# Same condition as Compare64RightShiftOverflow.
+arm64: BranchCompare64RightShiftOverflow U:G:32, U:G:64, U:G:64, U:G:32 /branch
+    RelCond, Tmp, Tmp, Imm
 
 BranchTest8 U:G:32, U:G:8, U:G:8 /branch
     x86_64: ResCond, Addr, BitImm

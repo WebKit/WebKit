@@ -32,6 +32,7 @@
 #include <JavaScriptCore/AbstractMacroAssembler.h>
 #include <JavaScriptCore/X86Assembler.h>
 #include <array>
+#include <wtf/MathExtras.h>
 #include <wtf/TZoneMalloc.h>
 
 #define REPATCH_OFFSET_CALL_R11 3
@@ -2459,6 +2460,43 @@ public:
                 m_assembler.ucomisd_rr(right, left);
         }
         return jumpAfterFloatingPointCompare(cond, left, right);
+    }
+
+    Jump branchDoubleUnordered(FPRegisterID left, FPRegisterID right)
+    {
+        if (supportsAVX())
+            m_assembler.vucomisd_rr(right, left);
+        else
+            m_assembler.ucomisd_rr(right, left);
+        return Jump(m_assembler.jp());
+    }
+
+    // Inverts all 128 bits of src into dest; caller must treat upper 64 bits of dest as dead.
+    void notDouble(FPRegisterID src, FPRegisterID dest)
+    {
+        if (src != dest) {
+            if (supportsAVX()) {
+                m_assembler.vpcmpeqd_rrr(dest, dest, dest);
+                m_assembler.vxorpd_rrr(src, dest, dest);
+            } else {
+                m_assembler.pcmpeqd_rr(dest, dest);
+                m_assembler.xorpd_rr(src, dest);
+            }
+            return;
+        }
+        ASSERT(dest != fpTempRegister);
+        if (supportsAVX()) {
+            m_assembler.vpcmpeqd_rrr(fpTempRegister, fpTempRegister, fpTempRegister);
+            m_assembler.vxorpd_rrr(src, fpTempRegister, dest);
+        } else {
+            m_assembler.pcmpeqd_rr(fpTempRegister, fpTempRegister);
+            m_assembler.xorpd_rr(fpTempRegister, dest);
+        }
+    }
+
+    void notDouble(FPRegisterID srcDest)
+    {
+        notDouble(srcDest, srcDest);
     }
 
     Jump branchFloat(DoubleCondition cond, FPRegisterID left, FPRegisterID right)
@@ -5363,6 +5401,12 @@ public:
             return and64(TrustedImm32(static_cast<int32_t>(imm.m_value)), src, dest);
         if (isRepresentableAs<uint32_t>(imm.m_value))
             return and32(TrustedImm32(static_cast<int32_t>(imm.m_value)), src, dest);
+        uint64_t cleared = ~static_cast<uint64_t>(imm.m_value);
+        if (hasOneBitSet(cleared)) {
+            move(src, dest);
+            m_assembler.btrq_ir(WTF::ctz(cleared), dest);
+            return;
+        }
         if (src == dest) {
             move(imm, scratchRegister());
             return and64(scratchRegister(), dest);
@@ -5806,6 +5850,11 @@ public:
             or64(TrustedImm32(static_cast<int32_t>(imm.m_value)), srcDest);
             return;
         }
+        uint64_t bits = static_cast<uint64_t>(imm.m_value);
+        if (hasOneBitSet(bits)) {
+            m_assembler.btsq_ir(WTF::ctz(bits), srcDest);
+            return;
+        }
         move(imm, scratchRegister());
         or64(scratchRegister(), srcDest);
     }
@@ -5841,6 +5890,12 @@ public:
     {
         if (isRepresentableAs<int32_t>(imm.m_value))
             return or64(TrustedImm32(static_cast<int32_t>(imm.m_value)), src, dest);
+        uint64_t bits = static_cast<uint64_t>(imm.m_value);
+        if (hasOneBitSet(bits)) {
+            move(src, dest);
+            m_assembler.btsq_ir(WTF::ctz(bits), dest);
+            return;
+        }
         if (src == dest)
             return or64(imm, dest);
         move(imm, dest);
@@ -6023,6 +6078,11 @@ public:
     {
         if (isRepresentableAs<int32_t>(imm.m_value))
             return xor64(TrustedImm32(imm.m_value), srcDest);
+        uint64_t bits = static_cast<uint64_t>(imm.m_value);
+        if (hasOneBitSet(bits)) {
+            m_assembler.btcq_ir(WTF::ctz(bits), srcDest);
+            return;
+        }
         move(imm, scratchRegister());
         xor64(scratchRegister(), srcDest);
     }
@@ -6031,6 +6091,12 @@ public:
     {
         if (isRepresentableAs<int32_t>(imm.m_value))
             return xor64(TrustedImm32(static_cast<int32_t>(imm.m_value)), src, dest);
+        uint64_t bits = static_cast<uint64_t>(imm.m_value);
+        if (hasOneBitSet(bits)) {
+            move(src, dest);
+            m_assembler.btcq_ir(WTF::ctz(bits), dest);
+            return;
+        }
         if (src == dest)
             return xor64(imm, dest);
         move(imm, dest);
@@ -6040,6 +6106,27 @@ public:
     void not64(RegisterID srcDest)
     {
         m_assembler.notq_r(srcDest);
+    }
+
+    void not64(RegisterID src, RegisterID dest)
+    {
+        move(src, dest);
+        m_assembler.notq_r(dest);
+    }
+
+    void setBit64(TrustedImm32 bit, RegisterID dest)
+    {
+        m_assembler.btsq_ir(bit.m_value, dest);
+    }
+
+    void clearBit64(TrustedImm32 bit, RegisterID dest)
+    {
+        m_assembler.btrq_ir(bit.m_value, dest);
+    }
+
+    void complementBit64(TrustedImm32 bit, RegisterID dest)
+    {
+        m_assembler.btcq_ir(bit.m_value, dest);
     }
 
     void not64(Address dest)
@@ -6842,6 +6929,17 @@ public:
 
     Jump branchTest64(ResultCondition cond, RegisterID reg, TrustedImm64 mask)
     {
+        if (isRepresentableAs<int32_t>(mask.m_value))
+            return branchTest64(cond, reg, TrustedImm32(static_cast<int32_t>(mask.m_value)));
+        if (cond == Zero || cond == NonZero) {
+            uint64_t bits = static_cast<uint64_t>(mask.m_value);
+            if (bits == (1ULL << 63))
+                return branchTest64(cond == NonZero ? Signed : PositiveOrZero, reg);
+            if (isRepresentableAs<uint32_t>(mask.m_value))
+                return branchTest32(cond, reg, TrustedImm32(static_cast<int32_t>(bits)));
+            if (hasOneBitSet(bits))
+                return branchTestBit64(cond, reg, TrustedImm32(WTF::ctz(bits)));
+        }
         move(mask, scratchRegister());
         return branchTest64(cond, reg, scratchRegister());
     }
@@ -6893,6 +6991,22 @@ public:
         set32(x86Condition(cond), dest);
     }
 
+    Jump branchUrshift64(ResultCondition cond, RegisterID src, TrustedImm32 shiftAmount, RegisterID dest)
+    {
+        ASSERT(shiftAmount.m_value > 0 && shiftAmount.m_value < 64);
+        move(src, dest);
+        m_assembler.shrq_i8r(shiftAmount.m_value, dest);
+        return Jump(m_assembler.jCC(x86Condition(cond)));
+    }
+
+    void testUrshift64(ResultCondition cond, RegisterID src, TrustedImm32 shiftAmount, RegisterID dest)
+    {
+        ASSERT(shiftAmount.m_value > 0 && shiftAmount.m_value < 64);
+        move(src, scratchRegister());
+        m_assembler.shrq_i8r(shiftAmount.m_value, scratchRegister());
+        set32(x86Condition(cond), dest);
+    }
+
     Jump branchTest64(ResultCondition cond, AbsoluteAddress address, TrustedImm32 mask = TrustedImm32(-1))
     {
         load64(address.m_ptr, scratchRegister());
@@ -6927,6 +7041,18 @@ public:
         else
             m_assembler.testq_i32m(mask.m_value, address.offset, address.base, address.index, address.scale);
         return Jump(m_assembler.jCC(x86Condition(cond)));
+    }
+
+    Jump branchTest64(ResultCondition cond, BaseIndex address, RegisterID reg)
+    {
+        m_assembler.testq_rm(reg, address.offset, address.base, address.index, address.scale);
+        return Jump(m_assembler.jCC(x86Condition(cond)));
+    }
+
+    Jump branchTest64(ResultCondition cond, BaseIndex address, TrustedImm64 mask)
+    {
+        move(mask, scratchRegister());
+        return branchTest64(cond, address, scratchRegister());
     }
 
 

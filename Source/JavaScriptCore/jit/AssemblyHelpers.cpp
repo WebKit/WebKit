@@ -158,7 +158,7 @@ void AssemblyHelpers::jitAssertIsJSInt32(GPRReg gpr)
     if (!Options::useJITAsserts())
         return;
     JIT_COMMENT(*this, "ASSERT is JS boxed int32");
-    Jump checkJSInt32 = branch64(AboveOrEqual, gpr, GPRInfo::numberTagRegister);
+    Jump checkJSInt32 = branchIfCanonicalInt32(gpr);
     abortWithReason(AHIsNotJSInt32);
     checkJSInt32.link(this);
 }
@@ -178,11 +178,9 @@ void AssemblyHelpers::jitAssertIsJSDouble(GPRReg gpr)
     if (!Options::useJITAsserts())
         return;
     JIT_COMMENT(*this, "ASSERT is JS boxed double (non-int32 number)");
-    Jump checkJSInt32 = branch64(AboveOrEqual, gpr, TrustedImm64(JSValue::NumberTag));
-    Jump checkJSNumber = branchTest64(MacroAssembler::NonZero, gpr, TrustedImm64(JSValue::NumberTag));
-    checkJSInt32.link(this);
+    Jump checkJSDouble = branchIfDouble(gpr);
     abortWithReason(AHIsNotJSDouble);
-    checkJSNumber.link(this);
+    checkJSDouble.link(this);
 }
 
 void AssemblyHelpers::jitAssertIsCell(GPRReg gpr)
@@ -193,22 +191,6 @@ void AssemblyHelpers::jitAssertIsCell(GPRReg gpr)
     Jump checkCell = branchIfCell(gpr);
     abortWithReason(AHIsNotCell);
     checkCell.link(this);
-}
-
-void AssemblyHelpers::jitAssertTagsInPlace()
-{
-    if (!Options::useJITAsserts())
-        return;
-    Jump ok = branch64(Equal, GPRInfo::numberTagRegister, TrustedImm64(JSValue::NumberTag));
-    abortWithReason(AHNumberTagNotInPlace);
-    breakpoint();
-    ok.link(this);
-
-#if !CPU(ARM64)
-    ok = branch64(Equal, GPRInfo::notCellMaskRegister, TrustedImm64(JSValue::NotCellMask));
-    abortWithReason(AHNotCellMaskNotInPlace);
-    ok.link(this);
-#endif
 }
 
 void AssemblyHelpers::jitAssertHasValidCallFrame()

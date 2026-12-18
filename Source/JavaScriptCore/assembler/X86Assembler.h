@@ -549,6 +549,9 @@ private:
         ESCAPE_DD_FSTP_doubleReal = 3,
 
         GROUP_BT_OP_BT = 4,
+        GROUP_BT_OP_BTS = 5,
+        GROUP_BT_OP_BTR = 6,
+        GROUP_BT_OP_BTC = 7,
     } GroupOpcodeID;
     
     class X86InstructionFormatter;
@@ -2198,6 +2201,11 @@ public:
         m_formatter.oneByteOp64(OP_TEST_EvGv, src, base, offset);
     }
 
+    void testq_rm(RegisterID src, int offset, RegisterID base, RegisterID index, int scale)
+    {
+        m_formatter.oneByteOp64(OP_TEST_EvGv, src, base, index, scale, offset);
+    }
+
     void testq_i32r(int imm, RegisterID dst)
     {
         if (dst == X86Registers::eax)
@@ -2276,6 +2284,27 @@ public:
     {
         ASSERT(-128 <= bitOffset && bitOffset < 128);
         m_formatter.twoByteOp64(OP2_GROUP_BT_EvIb, GROUP_BT_OP_BT, testValue);
+        m_formatter.immediate8(bitOffset);
+    }
+
+    void btsq_ir(int bitOffset, RegisterID dst)
+    {
+        ASSERT(0 <= bitOffset && bitOffset < 64);
+        m_formatter.twoByteOp64(OP2_GROUP_BT_EvIb, GROUP_BT_OP_BTS, dst);
+        m_formatter.immediate8(bitOffset);
+    }
+
+    void btrq_ir(int bitOffset, RegisterID dst)
+    {
+        ASSERT(0 <= bitOffset && bitOffset < 64);
+        m_formatter.twoByteOp64(OP2_GROUP_BT_EvIb, GROUP_BT_OP_BTR, dst);
+        m_formatter.immediate8(bitOffset);
+    }
+
+    void btcq_ir(int bitOffset, RegisterID dst)
+    {
+        ASSERT(0 <= bitOffset && bitOffset < 64);
+        m_formatter.twoByteOp64(OP2_GROUP_BT_EvIb, GROUP_BT_OP_BTC, dst);
         m_formatter.immediate8(bitOffset);
     }
 

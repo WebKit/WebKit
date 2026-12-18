@@ -246,10 +246,6 @@ static MacroAssemblerCodeRef<OSRExitPtrTag> compileStub(VM& vm, unsigned exitID,
     // The remaining code assumes that SP/FP are in the same state that they were in the FTL's
     // call frame.
     
-    // Get the call frame and tag thingies.
-    // Restore the exiting function's callFrame value into a regT4
-    jit.emitMaterializeTagCheckRegisters();
-    
     // Do some value profiling.
     if (exit.m_descriptor->m_profileDataFormat != DataFormatNone) {
         Location::forValueRep(valueReps[0]).restoreInto(jit, registerScratch, GPRInfo::regT0);

@@ -75,10 +75,6 @@ CallFrameShuffler::CallFrameShuffler(CCallHelpers& jit, const CallFrameShuffleDa
         } else
             addNew(reg.fpr(), data.registers[reg]);
     }
-
-    m_numberTagRegister = data.numberTagRegister;
-    if (m_numberTagRegister != InvalidGPRReg)
-        lockGPR(m_numberTagRegister);
 }
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -197,8 +193,6 @@ void CallFrameShuffler::dump(PrintStream& out) const
         out.print("   Old frame offset is ", m_oldFrameOffset, "\n");
     if (m_newFrameOffset)
         out.print("   New frame offset is ", m_newFrameOffset, "\n");
-    if (m_numberTagRegister != InvalidGPRReg)
-        out.print("   NumberTag is currently in ", m_numberTagRegister, "\n");
 }
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
@@ -653,9 +647,6 @@ void CallFrameShuffler::prepareAny()
         ASSERT_UNUSED(writesOK, writesOK);
     }
 
-    if (m_numberTagRegister != InvalidGPRReg && m_newRegisters[m_numberTagRegister])
-        releaseGPR(m_numberTagRegister);
-
     // Handle 2) by loading all registers. We don't have to do any
     // writes, since they have been taken care of above.
     if (verbose)
@@ -669,9 +660,6 @@ void CallFrameShuffler::prepareAny()
         emitBox(*cachedRecovery);
         ASSERT(cachedRecovery->targets().isEmpty());
     }
-
-    if (m_numberTagRegister != InvalidGPRReg)
-        releaseGPR(m_numberTagRegister);
 
     // At this point, we have read everything we cared about from the
     // stack, and written everything we had to to the stack.

@@ -92,10 +92,6 @@ class RegisterID
             "t7"
         when "csr0"
             "pcBase"
-        when "csr1"
-            "numberTag"
-        when "csr2"
-            "notCellMask"
         when "csr3"
             "metadataTable"
         when "cfr"
@@ -676,6 +672,12 @@ class Instruction
 
         when "noti"
             cloopEmitUnaryOperation(operands, :int32, "~")
+        when "notq"
+            if operands.size == 1
+                $asm.putc "#{operands[0].clLValue(:uint64)} = ~#{operands[0].clValue(:uint64)};"
+            else
+                $asm.putc "#{operands[1].clLValue(:uint64)} = ~#{operands[0].clValue(:uint64)};"
+            end
 
         when "loadi"
             $asm.putc "#{operands[1].clLValue(:uint32)} = #{operands[0].uint32MemRef};"

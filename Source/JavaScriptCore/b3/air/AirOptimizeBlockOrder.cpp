@@ -420,6 +420,7 @@ void optimizeBlockOrder(Code& code)
         case Branch8:
         case Branch32:
         case Branch64:
+        case BranchCompare64RightShiftOverflow:
         case BranchTest8:
         case BranchTest32:
         case BranchTest64:

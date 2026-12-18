@@ -1985,7 +1985,7 @@ private:
     }
     
     // Create an Inst to do the comparison specified by the given value.
-    template<typename CompareFunctor, typename TestFunctor, typename CompareDoubleFunctor, typename CompareFloatFunctor, typename CompareDoubleWithZeroFunctor, typename CompareFloatWithZeroFunctor>
+    template<typename CompareFunctor, typename TestFunctor, typename CompareDoubleFunctor, typename CompareFloatFunctor, typename CompareDoubleWithZeroFunctor, typename CompareFloatWithZeroFunctor, typename CompareRightShiftOverflowFunctor>
     Inst createGenericCompare(
         Value* value,
         NOESCAPE const CompareFunctor& compare, // Signature: (Width, Arg relCond, Arg, Arg) -> Inst
@@ -1994,6 +1994,7 @@ private:
         NOESCAPE const CompareFloatFunctor& compareFloat, // Signature: (Arg doubleCond, Arg, Arg) -> Inst
         NOESCAPE const CompareDoubleWithZeroFunctor& compareDoubleWithZero, // Signature: (Arg doubleCond, Arg) -> Inst
         NOESCAPE const CompareFloatWithZeroFunctor& compareFloatWithZero, // Signature: (Arg doubleCond, Arg) -> Inst
+        NOESCAPE const CompareRightShiftOverflowFunctor& compareRightShiftOverflow, // Signature: (Arg relCond, Arg, Arg, Arg amount) -> Inst, or nullptr
         bool inverted = false)
     {
         // NOTE: This is totally happy to match comparisons that have already been computed elsewhere
@@ -2170,7 +2171,51 @@ private:
                 };
 
                 Width width = value->child(0)->resultWidth();
-                
+
+                if constexpr (isARM64() && !std::is_same_v<CompareRightShiftOverflowFunctor, std::nullptr_t>) {
+                    // Turn this: LessThan(a, BitOr(ZShr(b, $k), $INT64_MIN)) where k != 0
+                    // Into this: cmp a, b, lsr #k; b.vs
+                    // (b >> k) is non-negative, so a - (b >> k) overflows exactly when a < (b >> k) + INT64_MIN.
+                    auto tryCompareRightShiftOverflow = [&](const Arg& relCond, Value* left, Value* right) -> Inst {
+                        if (relCond.asRelationalCondition() != MacroAssembler::LessThan && relCond.asRelationalCondition() != MacroAssembler::GreaterThanOrEqual)
+                            return Inst();
+                        if (right->opcode() != BitOr)
+                            return Inst();
+                        Value* shift = right->child(0);
+                        Value* signBit = right->child(1);
+                        if (!signBit->isInt64(std::numeric_limits<int64_t>::min()))
+                            std::swap(shift, signBit);
+                        if (!signBit->isInt64(std::numeric_limits<int64_t>::min()) || shift->opcode() != ZShr || !shift->child(1)->hasInt32())
+                            return Inst();
+                        unsigned amount = shift->child(1)->asInt32() & 63;
+                        if (!amount)
+                            return Inst();
+
+                        FusionResult bitOrFusion = prepareToFuse(right);
+                        if (bitOrFusion == CannotFuse)
+                            return Inst();
+                        FusionResult shiftFusion = prepareToFuse(shift);
+                        if (shiftFusion == CannotFuse)
+                            return Inst();
+
+                        ArgPromise leftPromise = tmpPromise(left);
+                        ArgPromise rightPromise = tmpPromise(shift->child(0));
+                        Inst result = compareRightShiftOverflow(relCond, leftPromise, rightPromise, Arg::imm(amount));
+                        if (!result)
+                            return Inst();
+                        commitFusion(right, bitOrFusion);
+                        commitFusion(shift, shiftFusion);
+                        return result;
+                    };
+
+                    if (width == Width64) {
+                        if (Inst result = tryCompareRightShiftOverflow(relCond, left, right))
+                            return result;
+                        if (Inst result = tryCompareRightShiftOverflow(relCond.flipped(), right, left))
+                            return result;
+                    }
+                }
+
                 if (canCommitInternal) {
                     // First handle compares that involve fewer bits than B3's type system supports.
                     // This is pretty important. For example, we want this to be a single
@@ -3278,6 +3323,14 @@ private:
                     return left.inst(BranchFloatWithZero, m_value, doubleCond, left.consume(*this));
                 return Inst();
             },
+            [this](const Arg& relCond, ArgPromise& left, ArgPromise& right, const Arg& amount) -> Inst {
+                if (isValidForm(BranchCompare64RightShiftOverflow, Arg::RelCond, left.kind(), right.kind(), Arg::Imm)) {
+                    return left.inst(right.inst(
+                        BranchCompare64RightShiftOverflow, m_value, relCond,
+                        left.consume(*this), right.consume(*this), amount));
+                }
+                return Inst();
+            },
             inverted);
     }
 
@@ -3366,6 +3419,14 @@ private:
             [this] (const Arg& doubleCond, ArgPromise& left) -> Inst {
                 if (isValidForm(CompareFloatWithZero, Arg::DoubleCond, left.kind(), Arg::Tmp))
                     return left.inst(CompareFloatWithZero, m_value, doubleCond, left.consume(*this), tmp(m_value));
+                return Inst();
+            },
+            [this](const Arg& relCond, ArgPromise& left, ArgPromise& right, const Arg& amount) -> Inst {
+                if (isValidForm(Compare64RightShiftOverflow, Arg::RelCond, left.kind(), right.kind(), Arg::Imm, Arg::Tmp)) {
+                    return left.inst(right.inst(
+                        Compare64RightShiftOverflow, m_value, relCond,
+                        left.consume(*this), right.consume(*this), amount, tmp(m_value)));
+                }
                 return Inst();
             },
             inverted);
@@ -3489,6 +3550,7 @@ private:
                 }
                 return Inst();
             },
+            nullptr,
             false);
     }
     
@@ -4549,6 +4611,25 @@ private:
             if (tryAppendAndWithShift(left, right) || tryAppendAndWithShift(right, left))
                 return;
 
+            if constexpr (isX86_64()) {
+                auto tryAppendClearBit64 = [&](Value* value, Value* mask) -> bool {
+                    if (m_value->type() != Int64 || !mask->hasInt64())
+                        return false;
+                    if (isRepresentableAs<int32_t>(mask->asInt64()) || isRepresentableAs<uint32_t>(mask->asInt64()))
+                        return false;
+                    uint64_t cleared = ~static_cast<uint64_t>(mask->asInt64());
+                    if (!hasOneBitSet(cleared))
+                        return false;
+                    unsigned bit = WTF::ctz(cleared);
+                    Tmp result = tmp(m_value);
+                    append(Move, tmp(value), result);
+                    append(ClearBit64, Arg::imm(bit), result);
+                    return true;
+                };
+                if (tryAppendClearBit64(left, right) || tryAppendClearBit64(right, left))
+                    return;
+            }
+
             appendBinOp<And32, And64, AndDouble, AndFloat, Commutative>(left, right);
             return;
         }
@@ -4741,6 +4822,23 @@ private:
             if (tryAppendOrWithShift(left, right) || tryAppendOrWithShift(right, left))
                 return;
 
+            if constexpr (isX86_64()) {
+                auto tryAppendSetBit64 = [&](Value* value, Value* mask) -> bool {
+                    if (m_value->type() != Int64 || !mask->hasInt64())
+                        return false;
+                    uint64_t bits = static_cast<uint64_t>(mask->asInt64());
+                    if (!hasOneBitSet(bits) || isRepresentableAs<int32_t>(mask->asInt64()))
+                        return false;
+                    unsigned bit = WTF::ctz(bits);
+                    Tmp result = tmp(m_value);
+                    append(Move, tmp(value), result);
+                    append(SetBit64, Arg::imm(bit), result);
+                    return true;
+                };
+                if (tryAppendSetBit64(left, right) || tryAppendSetBit64(right, left))
+                    return;
+            }
+
             appendBinOp<Or32, Or64, OrDouble, OrFloat, Commutative>(left, right);
             return;
         }
@@ -4823,6 +4921,23 @@ private:
 
             if (tryAppendXorWithShift(left, right) || tryAppendXorWithShift(right, left))
                 return;
+
+            if constexpr (isX86_64()) {
+                auto tryAppendComplementBit64 = [&](Value* value, Value* mask) -> bool {
+                    if (m_value->type() != Int64 || !mask->hasInt64())
+                        return false;
+                    uint64_t bits = static_cast<uint64_t>(mask->asInt64());
+                    if (!hasOneBitSet(bits) || isRepresentableAs<int32_t>(mask->asInt64()))
+                        return false;
+                    unsigned bit = WTF::ctz(bits);
+                    Tmp result = tmp(m_value);
+                    append(Move, tmp(value), result);
+                    append(ComplementBit64, Arg::imm(bit), result);
+                    return true;
+                };
+                if (tryAppendComplementBit64(left, right) || tryAppendComplementBit64(right, left))
+                    return;
+            }
 
             appendBinOp<Xor32, Xor64, XorDouble, XorFloat, Commutative>(left, right);
             return;

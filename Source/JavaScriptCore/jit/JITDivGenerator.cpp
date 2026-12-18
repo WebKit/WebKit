@@ -103,7 +103,7 @@ void JITDivGenerator::generateFastPath(CCallHelpers& jit)
     notInt32.link(&jit);
     jit.moveDoubleTo64(m_leftFPR, m_scratchGPR);
     CCallHelpers::Jump notDoubleZero = jit.branchTest64(CCallHelpers::NonZero, m_scratchGPR);
-    jit.move(GPRInfo::numberTagRegister, m_result);
+    jit.move(CCallHelpers::TrustedImm64(JSValue::Int32Tag), m_result);
     m_endJumpList.append(jit.jump());
 
     notDoubleZero.link(&jit);

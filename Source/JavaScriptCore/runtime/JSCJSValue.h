@@ -319,68 +319,41 @@ public:
     static constexpr const unsigned int52ShiftAmount = 12;
 
     /*
-     * We use a NaN-encoded form for immediates.
+     * Inverted-double NaN-boxing layout.
      *
-     * The encoding makes use of unused NaN space in the IEEE754 representation.  Any value
-     * with the top 13 bits set represents a QNaN (with the sign bit set).  QNaN values
-     * can encode a 51-bit payload.  Hardware produced and C-library payloads typically
-     * have a payload of zero.  We assume that non-zero payloads are available to encode
-     * pointer and integer values.  Since any 64-bit bit pattern where the top 15 bits are
-     * all set represents a NaN with a non-zero payload, we can use this space in the NaN
-     * ranges to encode other values (however there are also other ranges of NaN space that
-     * could have been selected).
+     * The top 15 bits (bits 63..49) denote the class of an encoded JSValue:
      *
-     * This range of NaN space is represented by 64-bit numbers beginning with the 15-bit
-     * hex patterns 0xFFFC and 0xFFFE - we rely on the fact that no valid double-precision
-     * numbers will fall in these ranges.
+     *     Pointer / Other {  0000:PPPP:PPPP:PPPP  (bits 63..49 all clear; 49-bit payload)
+     *     Int32           {  8000:0000:IIII:IIII  (bit 63 set, bits 62..32 clear)
+     *     Double          {  ~IEEE754(d)          (at least one bit in 62..49 set)
      *
-     * The top 15-bits denote the type of the encoded JSValue:
+     * Doubles are boxed by bitwise inversion (~bits). Raw IEEE 754 doubles whose bits 62..49
+     * are all set (prefixes 0x7ffe, 0x7fff, 0xfffe, 0xffff) are impure NaNs and must be
+     * purified before boxing. Every non-double value decodes under ~v to a quiet NaN.
      *
-     *     Pointer {  0000:PPPP:PPPP:PPPP
-     *              / 0002:****:****:****
-     *     Double  {         ...
-     *              \ FFFC:****:****:****
-     *     Integer {  FFFE:0000:IIII:IIII
+     * Boolean, null, undefined, empty, deleted, and NativeCallee encodings sit under the
+     * 0000 tag using the low bits:
      *
-     * The scheme we have implemented encodes double precision values by performing a
-     * 64-bit integer addition of the value 2^49 to the number. After this manipulation
-     * no encoded double-precision value will begin with the pattern 0x0000 or 0xFFFE.
-     * Values must be decoded by reversing this operation before subsequent floating point
-     * operations may be peformed.
-     *
-     * 32-bit signed integers are marked with the 16-bit tag 0xFFFE.
-     *
-     * The tag 0x0000 denotes a pointer, or another form of tagged immediate. Boolean,
-     * null and undefined values are represented by specific, invalid pointer values:
-     *
+     *     Empty:     0x00
+     *     Null:      0x02
+     *     Deleted:   0x04
      *     False:     0x06
      *     True:      0x07
      *     Undefined: 0x0a
-     *     Null:      0x02
      *
-     * These values have the following properties:
-     * - Bit 1 (0-indexed) is set (OtherTag) for all four values, allowing real pointers to be
-     *   quickly distinguished from all immediate values, including these invalid pointers.
-     * - With bit 3 (0-indexed) masked out (UndefinedTag), Undefined and Null share the
-     *   same value, allowing null & undefined to be quickly detected.
-     *
-     * No valid JSValue will have the bit pattern 0x0, this is used to represent array
-     * holes, and as a C++ 'no value' result (e.g. JSValue() has an internal value of 0).
+     * Null, undefined, false, and true all have OtherTag (bit 1) set, which tells them apart from
+     * real pointers. Null and undefined differ only in UndefinedTag (bit 3), so masking it out
+     * detects both at once. No valid JSValue is 0x0; it represents array holes and JSValue().
      */
-
-    // This value is 2^49, used to encode doubles such that the encoded value will begin
-    // with a 15-bit pattern within the range 0x0002..0xFFFC.
-    static constexpr size_t DoubleEncodeOffsetBit = JSValueDoubleEncodeOffsetBit;
-    static constexpr int64_t DoubleEncodeOffset = JSValueDoubleEncodeOffset;
-
-    // If all bits in the mask are set, this indicates an integer number,
-    // if any but not all are set this value is a double precision number.
-    static constexpr int64_t NumberTag = 0xfffe000000000000ll;
-    static_assert(NumberTag == -DoubleEncodeOffset);
-    // The following constant is used for a trick in the implementation of strictEq, to detect if either of the arguments is a double
-    static constexpr int64_t LowestOfHighBits = 1ULL << 49;
-    static_assert(LowestOfHighBits & NumberTag);
-    static_assert(!((LowestOfHighBits>>1) & NumberTag));
+    static constexpr uint64_t NumberMask = JSValueNumberMask;
+    static constexpr uint64_t Int32Tag = JSValueInt32Tag;
+    static constexpr uint64_t DoubleMask = JSValueDoubleMask;
+    static constexpr int64_t Int32UpperBound = static_cast<int64_t>(Int32Tag | (1ULL << 49));
+    static_assert((Int32Tag & NumberMask) == Int32Tag);
+    static_assert(!(Int32Tag & DoubleMask));
+    static_assert((Int32Tag | DoubleMask) == NumberMask);
+    static_assert(static_cast<int64_t>(Int32Tag | 0xffffffffULL) < Int32UpperBound);
+    static_assert(static_cast<int64_t>(~0x7ffdffffffffffffULL) == Int32UpperBound);
 
     // All non-numeric (bool, null, undefined) immediates have bit 1 (0-indexed) set.
     static constexpr int32_t OtherTag       = 0x2;
@@ -395,8 +368,8 @@ public:
     static constexpr int64_t MiscTag = OtherTag | BoolTag | UndefinedTag;
 
     // NotCellMask is used to check for all types of immediate values (either number or 'other').
-    // Bit 0 is never set without OtherTag or NumberTag; including it makes the mask an arm64 logical immediate.
-    static constexpr int64_t NotCellMask = NumberTag | OtherTag | 0x1;
+    // Bit 0 is never set without OtherTag or NumberMask; including it makes the mask an arm64 logical immediate.
+    static constexpr uint64_t NotCellMask = NumberMask | OtherTag | 0x1;
     
     // These special values are never visible to JavaScript code; Empty is used to represent
     // Array holes, and for uninitialized JSValues. Deleted is used in hash table code.
@@ -407,7 +380,7 @@ public:
     static constexpr int32_t ValueDeleted = 0x4;
 
     static constexpr int64_t NativeCalleeTag = OtherTag | 0x1;
-    static constexpr int64_t NativeCalleeMask = NumberTag | 0x7;
+    static constexpr uint64_t NativeCalleeMask = NumberMask | 0x7;
     // We tag Wasm non-JSCell pointers with a 3 at the bottom. We can test if a 64-bit JSValue pattern
     // is a Wasm callee by masking the upper 16 bits and the lower 3 bits, and seeing if
     // the resulting value is 3. The full test is: x & NativeCalleeMask == NativeCalleeTag
@@ -445,7 +418,7 @@ private:
 struct JSOrderedHashTableTraits {
     ALWAYS_INLINE static void set(JSValue* value, uint32_t number)
     {
-        value->u.asInt64 = JSValue::NumberTag | number;
+        value->u.asInt64 = static_cast<int64_t>(JSValue::Int32Tag | number);
     }
     ALWAYS_INLINE static void increment(JSValue* value)
     {
@@ -661,7 +634,7 @@ inline int32_t JSValue::asInt32() const
 
 inline bool JSValue::isDouble() const
 {
-    return isNumber() && !isInt32();
+    return static_cast<uint64_t>(u.asInt64) & DoubleMask;
 }
 
 inline JSValue::JSValue(JSNullTag)
@@ -697,12 +670,12 @@ inline bool JSValue::isBoolean() const
 
 inline bool JSValue::isCell() const
 {
-    return !(u.asInt64 & NotCellMask);
+    return !(static_cast<uint64_t>(u.asInt64) & NotCellMask);
 }
 
 inline bool JSValue::isInt32() const
 {
-    return (u.asInt64 & NumberTag) == NumberTag;
+    return (static_cast<uint64_t>(u.asInt64) & NumberMask) == Int32Tag;
 }
 
 inline int64_t reinterpretDoubleToInt64(double value)
@@ -717,23 +690,23 @@ inline double reinterpretInt64ToDouble(int64_t value)
 ALWAYS_INLINE JSValue::JSValue(EncodeAsDoubleTag, double d)
 {
     ASSERT(!isImpureNaN(d));
-    u.asInt64 = reinterpretDoubleToInt64(d) + JSValue::DoubleEncodeOffset;
+    u.asInt64 = static_cast<int64_t>(~std::bit_cast<uint64_t>(d));
 }
 
 inline JSValue::JSValue(int i)
 {
-    u.asInt64 = JSValue::NumberTag | static_cast<uint32_t>(i);
+    u.asInt64 = static_cast<int64_t>(JSValue::Int32Tag | static_cast<uint32_t>(i));
 }
 
 inline double JSValue::asDouble() const
 {
     ASSERT(isDouble());
-    return reinterpretInt64ToDouble(u.asInt64 - JSValue::DoubleEncodeOffset);
+    return std::bit_cast<double>(~static_cast<uint64_t>(u.asInt64));
 }
 
 inline bool JSValue::isNumber() const
 {
-    return u.asInt64 & JSValue::NumberTag;
+    return static_cast<uint64_t>(u.asInt64) & JSValue::NumberMask;
 }
 
 ALWAYS_INLINE JSCell* JSValue::asCell() const
