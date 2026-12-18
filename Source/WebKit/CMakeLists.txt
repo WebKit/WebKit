@@ -455,11 +455,6 @@ set(WebKit_SERIALIZATION_IN_FILES
     GPUProcess/GPUProcessPreferences.serialization.in
     GPUProcess/GPUProcessSessionParameters.serialization.in
 
-    GPUProcess/graphics/PathSegment.serialization.in
-    GPUProcess/graphics/RemoteGraphicsContextGLInitializationState.serialization.in
-
-    GPUProcess/graphics/WebGPU/RemoteGPURequestAdapterResponse.serialization.in
-
     GPUProcess/media/AudioTrackPrivateRemoteConfiguration.serialization.in
     GPUProcess/media/InitializationSegmentInfo.serialization.in
     GPUProcess/media/MediaDescriptionInfo.serialization.in
@@ -665,6 +660,7 @@ set(WebKit_SERIALIZATION_IN_FILES
 
     Shared/Gamepad/GamepadData.serialization.in
 
+    Shared/WebGPU/RemoteGPURequestAdapterResponse.serialization.in
     Shared/WebGPU/WebGPUBindGroupDescriptor.serialization.in
     Shared/WebGPU/WebGPUBindGroupEntry.serialization.in
     Shared/WebGPU/WebGPUBindGroupLayoutDescriptor.serialization.in
@@ -739,7 +735,9 @@ set(WebKit_SERIALIZATION_IN_FILES
 
     Shared/graphics/BufferIdentifierSet.serialization.in
     Shared/graphics/DisplayListData.serialization.in
+    Shared/graphics/PathSegment.serialization.in
     Shared/graphics/PrepareBackingStoreBuffersData.serialization.in
+    Shared/graphics/RemoteGraphicsContextGLInitializationState.serialization.in
     Shared/graphics/RemoteImageBufferSetConfiguration.serialization.in
 
     UIProcess/Extensions/WebExtension.serialization.in

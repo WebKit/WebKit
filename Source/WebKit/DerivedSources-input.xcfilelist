@@ -60,10 +60,8 @@ $(PROJECT_DIR)/GPUProcess/ShapeDetection/RemoteBarcodeDetector.messages.in
 $(PROJECT_DIR)/GPUProcess/ShapeDetection/RemoteFaceDetector.messages.in
 $(PROJECT_DIR)/GPUProcess/ShapeDetection/RemoteTextDetector.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/Model/RemoteMesh.messages.in
-$(PROJECT_DIR)/GPUProcess/graphics/PathSegment.serialization.in
 $(PROJECT_DIR)/GPUProcess/graphics/RemoteGraphicsContext.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/RemoteGraphicsContextGL.messages.in
-$(PROJECT_DIR)/GPUProcess/graphics/RemoteGraphicsContextGLInitializationState.serialization.in
 $(PROJECT_DIR)/GPUProcess/graphics/RemoteImageBuffer.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/RemoteImageBufferSet.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/RemoteRenderingBackend.messages.in
@@ -80,7 +78,6 @@ $(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemoteComputePipeline.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemoteDevice.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemoteExternalTexture.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemoteGPU.messages.in
-$(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemoteGPURequestAdapterResponse.serialization.in
 $(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemotePipelineLayout.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemotePresentationContext.messages.in
 $(PROJECT_DIR)/GPUProcess/graphics/WebGPU/RemoteQuerySet.messages.in
@@ -454,6 +451,7 @@ $(PROJECT_DIR)/Shared/WebFindOptions.serialization.in
 $(PROJECT_DIR)/Shared/WebFoundTextRange.serialization.in
 $(PROJECT_DIR)/Shared/WebFrameMetrics.serialization.in
 $(PROJECT_DIR)/Shared/WebGL.serialization.in
+$(PROJECT_DIR)/Shared/WebGPU/RemoteGPURequestAdapterResponse.serialization.in
 $(PROJECT_DIR)/Shared/WebGPU/WebGPUBindGroupDescriptor.serialization.in
 $(PROJECT_DIR)/Shared/WebGPU/WebGPUBindGroupEntry.serialization.in
 $(PROJECT_DIR)/Shared/WebGPU/WebGPUBindGroupLayoutDescriptor.serialization.in
@@ -560,7 +558,9 @@ $(PROJECT_DIR)/Shared/graphics/BufferIdentifierSet.serialization.in
 $(PROJECT_DIR)/Shared/graphics/DisplayListData.serialization.in
 $(PROJECT_DIR)/Shared/graphics/DoubleGeometry.serialization.in
 $(PROJECT_DIR)/Shared/graphics/HostingContext.serialization.in
+$(PROJECT_DIR)/Shared/graphics/PathSegment.serialization.in
 $(PROJECT_DIR)/Shared/graphics/PrepareBackingStoreBuffersData.serialization.in
+$(PROJECT_DIR)/Shared/graphics/RemoteGraphicsContextGLInitializationState.serialization.in
 $(PROJECT_DIR)/Shared/graphics/RemoteImageBufferSetConfiguration.serialization.in
 $(PROJECT_DIR)/Shared/ios/CursorContext.serialization.in
 $(PROJECT_DIR)/Shared/ios/DragInitiationResult.serialization.in

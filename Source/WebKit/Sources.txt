@@ -45,7 +45,6 @@ GPUProcess/graphics/RemoteSnapshotRecorder.cpp
 GPUProcess/graphics/ScopedRenderingResourcesRequest.cpp
 GPUProcess/graphics/ScopedWebGLRenderingResourcesRequest.cpp
 GPUProcess/graphics/ShareablePixelBuffer.cpp
-GPUProcess/graphics/SharedFont.cpp
 GPUProcess/graphics/Model/ModelObjectHeap.cpp
 GPUProcess/graphics/Model/RemoteMesh.cpp
 GPUProcess/graphics/WebGPU/RemoteAdapter.cpp
@@ -329,6 +328,7 @@ Shared/Gamepad/GamepadData.cpp
 Shared/graphics/DisplayListData.cpp
 Shared/graphics/ImageBufferShareableBitmapBackend.cpp
 Shared/graphics/PrepareBackingStoreBuffersData.cpp
+Shared/graphics/SharedFont.cpp
 
 Shared/WebsiteData/WebsiteData.cpp
 

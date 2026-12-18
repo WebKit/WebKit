@@ -11648,7 +11648,6 @@
 				1C98C01D27446A03002CCB78 /* RemoteGPU.cpp */,
 				1C98C03827446A09002CCB78 /* RemoteGPU.h */,
 				1C98C0942744BD9B002CCB78 /* RemoteGPU.messages.in */,
-				F410A19329AAC81E0082D554 /* RemoteGPURequestAdapterResponse.h */,
 				1C98C03127446A08002CCB78 /* RemotePipelineLayout.cpp */,
 				1C98C02D27446A07002CCB78 /* RemotePipelineLayout.h */,
 				1C98C0852744BD98002CCB78 /* RemotePipelineLayout.messages.in */,
@@ -11861,6 +11860,7 @@
 		1CB74645274379F100F19874 /* WebGPU */ = {
 			isa = PBXGroup;
 			children = (
+				F410A19329AAC81E0082D554 /* RemoteGPURequestAdapterResponse.h */,
 				1CB7468B27439CB700F19874 /* WebGPUBindGroupDescriptor.h */,
 				5CBA4ABB29020A3F00F70CCD /* WebGPUBindGroupDescriptor.serialization.in */,
 				1CB7468A27439CB600F19874 /* WebGPUBindGroupEntry.h */,
@@ -14959,7 +14959,6 @@
 				727A7F352407857F004D2931 /* ImageBufferShareableMappedIOSurfaceBackend.h */,
 				7B22007029B625020034C826 /* ImageBufferShareableMappedIOSurfaceBitmapBackend.cpp */,
 				7B22007129B625020034C826 /* ImageBufferShareableMappedIOSurfaceBitmapBackend.h */,
-				723C90A22A377AB400038126 /* PathSegment.serialization.in */,
 				7B72BB642E57405300D48E7D /* RemoteDisplayListIdentifier.h */,
 				7BE005B82E5C4E390014F7CF /* RemoteDisplayListRecorder.cpp */,
 				7BE005B72E5C4E390014F7CF /* RemoteDisplayListRecorder.h */,
@@ -14974,8 +14973,6 @@
 				7BB28D832E49EA58004EBEBC /* RemoteGraphicsContextGLFunctionsGenerated.cpp */,
 				7B90416D2550108C006EEB8C /* RemoteGraphicsContextGLFunctionsGenerated.h */,
 				7B64C0B6254C5C250006B4AF /* RemoteGraphicsContextGLIdentifier.h */,
-				3AC6E5242A1C59AE0059F092 /* RemoteGraphicsContextGLInitializationState.h */,
-				86F4FE1E2A98B9AE007378EE /* RemoteGraphicsContextGLInitializationState.serialization.in */,
 				7B43C1292D79B0EA00B119F7 /* RemoteGraphicsContextIdentifier.h */,
 				72440D33287CCC0500FADBC4 /* RemoteImageBuffer.cpp */,
 				55AD09422408A02E00DE4D2F /* RemoteImageBuffer.h */,
@@ -15009,8 +15006,6 @@
 				7BCF70CE2614935F00E4FB70 /* ScopedWebGLRenderingResourcesRequest.h */,
 				72C11DB52849933700E826DD /* ShareablePixelBuffer.cpp */,
 				72C11DB62849933700E826DD /* ShareablePixelBuffer.h */,
-				72A3F35930560F7400E1413C /* SharedFont.cpp */,
-				72A3F35A30560F7400E1413C /* SharedFont.h */,
 			);
 			path = graphics;
 			sourceTree = "<group>";
@@ -16110,11 +16105,16 @@
 				0FA7467E27BB611800B5FF5A /* ImageBufferBackendHandleSharing.h */,
 				727A7F37240788F0004D2931 /* ImageBufferShareableBitmapBackend.cpp */,
 				727A7F36240788F0004D2931 /* ImageBufferShareableBitmapBackend.h */,
+				723C90A22A377AB400038126 /* PathSegment.serialization.in */,
 				0FC5FB6529C4ECEE001EDFE5 /* PrepareBackingStoreBuffersData.cpp */,
 				0F65956C27E10C2C00EE874B /* PrepareBackingStoreBuffersData.h */,
 				86D1967629A4E7B50083B077 /* PrepareBackingStoreBuffersData.serialization.in */,
+				3AC6E5242A1C59AE0059F092 /* RemoteGraphicsContextGLInitializationState.h */,
+				86F4FE1E2A98B9AE007378EE /* RemoteGraphicsContextGLInitializationState.serialization.in */,
 				2D0440922D58810D00E98A2E /* RemoteImageBufferSetConfiguration.h */,
 				2D0440932D58810D00E98A2E /* RemoteImageBufferSetConfiguration.serialization.in */,
+				72A3F35930560F7400E1413C /* SharedFont.cpp */,
+				72A3F35A30560F7400E1413C /* SharedFont.h */,
 			);
 			path = graphics;
 			sourceTree = "<group>";
