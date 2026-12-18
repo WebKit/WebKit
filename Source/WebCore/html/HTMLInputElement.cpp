@@ -890,8 +890,8 @@ void HTMLInputElement::attributeChanged(const QualifiedName& name, const AtomStr
     case AttributeNames::sizeAttr: {
         unsigned oldSize = m_size;
         m_size = limitToOnlyHTMLNonNegativeNumbersGreaterThanZero(newValue, defaultSize);
-        if (CheckedPtr renderer = this->renderer(); m_size != oldSize && renderer)
-            renderer->setNeedsLayoutAndInvalidateContentLogicalWidths();
+        if (m_size != oldSize)
+            invalidateRendererState();
         break;
     }
     case AttributeNames::resultsAttr:

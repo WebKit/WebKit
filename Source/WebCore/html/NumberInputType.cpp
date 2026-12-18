@@ -619,12 +619,13 @@ void NumberInputType::attributeChanged(const QualifiedName& name)
     case AttributeNames::minAttr:
         if (RefPtr element = this->element()) {
             element->invalidateStyleForSubtree();
-            if (CheckedPtr renderer = element->renderer())
-                renderer->setNeedsLayoutAndInvalidateContentLogicalWidths();
+            element->invalidateRendererState();
         }
         break;
-    case AttributeNames::classAttr:
     case AttributeNames::stepAttr:
+        protect(element())->invalidateRendererState();
+        break;
+    case AttributeNames::classAttr:
         if (RefPtr element = this->element()) {
             if (CheckedPtr renderer = element->renderer())
                 renderer->setNeedsLayoutAndInvalidateContentLogicalWidths();

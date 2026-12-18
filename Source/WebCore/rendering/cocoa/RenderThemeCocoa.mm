@@ -60,6 +60,7 @@
 #import "RenderSlider.h"
 #import "StyleComputedStyle+SettersInlines.h"
 #import "RenderText.h"
+#import "RenderTextControlSingleLine.h"
 #import "Settings.h"
 #import "SpringSolver.h"
 #import "StyleLengthResolution.h"
@@ -4773,30 +4774,31 @@ FloatSize RenderThemeCocoa::inflateRectForInteractionRegion(const RenderElement&
     return { 0, 0 };
 }
 
-float RenderThemeCocoa::adjustedMaximumLogicalWidthForControl([[maybe_unused]] const Style::ComputedStyle& style, [[maybe_unused]] const Element& element, float maximumLogicalWidth) const
+float RenderThemeCocoa::adjustedMaximumLogicalWidthForControl([[maybe_unused]] const RenderTextControl& renderer, float maximumLogicalWidth) const
 {
 #if PLATFORM(MAC)
-    if (!formControlRefreshEnabled(&element) || !style.hasUsedAppearance() || style.nativeAppearanceDisabled())
+    const CheckedRef<const Style::ComputedStyle> style = renderer.style();
+    if (!formControlRefreshEnabled(renderer) || !style->hasUsedAppearance() || style->nativeAppearanceDisabled())
         return maximumLogicalWidth;
 
-    const auto writingMode = style.writingMode();
+    const auto writingMode = style->writingMode();
 
     const auto inlineEndPaddingExplicitlySet = [&] {
         const auto isInlineFlipped = writingMode.isInlineFlipped();
         if (writingMode.isHorizontal())
-            return isInlineFlipped ? style.hasExplicitlySetPaddingLeft() : style.hasExplicitlySetPaddingRight();
+            return isInlineFlipped ? style->hasExplicitlySetPaddingLeft() : style->hasExplicitlySetPaddingRight();
 
-        return isInlineFlipped ? style.hasExplicitlySetPaddingTop() : style.hasExplicitlySetPaddingBottom();
+        return isInlineFlipped ? style->hasExplicitlySetPaddingTop() : style->hasExplicitlySetPaddingBottom();
     };
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element); input && input->isNumberField() && !inlineEndPaddingExplicitlySet()) {
-        const auto paddingBox = paddingBoxForNumberField(style);
+    if (CheckedPtr textField = dynamicDowncast<RenderTextControlSingleLine>(renderer); textField && textField->isNumberField() && !inlineEndPaddingExplicitlySet()) {
+        const auto paddingBox = paddingBoxForNumberField(style.get());
         const auto paddingEdgeInlineStart = paddingBox.start(writingMode);
         const auto paddingEdgeInlineEnd = paddingBox.end(writingMode);
 
         if (auto paddingEdgeInlineStartFixed = paddingEdgeInlineStart.tryFixed()) {
             if (auto paddingEdgeInlineEndFixed = paddingEdgeInlineEnd.tryFixed()) {
-                auto usedZoom = style.usedZoomForLength();
+                auto usedZoom = style->usedZoomForLength();
                 maximumLogicalWidth += Style::evaluate<float>(*paddingEdgeInlineStartFixed, usedZoom) - Style::evaluate<float>(*paddingEdgeInlineEndFixed, usedZoom);
             }
         }

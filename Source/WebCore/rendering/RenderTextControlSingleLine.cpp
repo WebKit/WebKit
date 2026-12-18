@@ -69,6 +69,17 @@ RenderTextControlSingleLine::RenderTextControlSingleLine(Type type, HTMLInputEle
 
 RenderTextControlSingleLine::~RenderTextControlSingleLine() = default;
 
+void RenderTextControlSingleLine::setSizeInCharacters(size_t sizeInCharacters, bool sizeIncludesDecoration)
+{
+    if (m_sizeInCharacters == sizeInCharacters && m_sizeIncludesDecoration == sizeIncludesDecoration)
+        return;
+    m_sizeInCharacters = sizeInCharacters;
+    m_sizeIncludesDecoration = sizeIncludesDecoration;
+
+    if (parent())
+        setNeedsLayoutAndInvalidateContentLogicalWidths();
+}
+
 inline HTMLElement* RenderTextControlSingleLine::innerSpinButtonElement() const
 {
     return protect(inputElement())->innerSpinButtonElement();
@@ -332,10 +343,7 @@ float RenderTextControlSingleLine::getAverageCharWidth()
 
 LayoutUnit RenderTextControlSingleLine::preferredContentLogicalWidth(float charWidth) const
 {
-    int factor = 0;
-    bool includesDecoration = protect(inputElement())->sizeShouldIncludeDecoration(factor);
-    if (factor <= 0)
-        factor = 20;
+    size_t factor = m_sizeInCharacters ? m_sizeInCharacters : 20;
 
     LayoutUnit result = LayoutUnit::fromFloatCeil(charWidth * factor);
 
@@ -358,7 +366,7 @@ LayoutUnit RenderTextControlSingleLine::preferredContentLogicalWidth(float charW
     if (maxCharWidth > 0.f)
         result += maxCharWidth - charWidth;
 
-    if (includesDecoration)
+    if (m_sizeIncludesDecoration)
         result += protect(inputElement())->decorationWidth(result);
 
     if (CheckedPtr innerTextRenderer = this->innerTextRenderer())

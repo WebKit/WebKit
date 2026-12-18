@@ -48,6 +48,7 @@ class RenderProgress;
 class RenderTableCell;
 class RenderTableCol;
 class RenderTextControlMultiLine;
+class RenderTextControlSingleLine;
 class ImageMap;
 struct ImageMapFocusRing;
 
@@ -65,6 +66,7 @@ public:
 #endif
 
 private:
+    static void updateTextField(const Element&, RenderTextControlSingleLine&);
     static void updateTextArea(const Element&, RenderTextControlMultiLine&);
     static void updateListBox(const Element&, RenderListBox&);
     static void updateMenuList(const Element&, RenderMenuList&);

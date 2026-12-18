@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<div id="container"></div>
+<script>
+description("Changing attributes that determine the intrinsic width of a text field updates the width to match a field created with the new attributes.");
+
+const container = document.getElementById("container");
+function createInput(attributes)
+{
+    const input = document.createElement("input");
+    for (const [name, value] of Object.entries(attributes))
+        input.setAttribute(name, value);
+    container.appendChild(input);
+    return input;
+}
+
+let dynamic;
+let reference;
+let initialReference;
+function testChange(initial, changes)
+{
+    dynamic = createInput(initial);
+    const final = { ...initial };
+    for (const [name, value] of Object.entries(changes)) {
+        if (value === null)
+            delete final[name];
+        else
+            final[name] = value;
+    }
+    reference = createInput(final);
+    initialReference = createInput(initial);
+    debug(`${JSON.stringify(initial)} -> ${JSON.stringify(final)}`);
+    shouldBe("dynamic.offsetWidth", "initialReference.offsetWidth");
+    shouldNotBe("dynamic.offsetWidth", "reference.offsetWidth");
+    for (const [name, value] of Object.entries(changes)) {
+        if (value === null)
+            dynamic.removeAttribute(name);
+        else
+            dynamic.setAttribute(name, value);
+    }
+    shouldBe("dynamic.offsetWidth", "reference.offsetWidth");
+    container.textContent = "";
+}
+
+testChange({ type: "text", size: "3" }, { size: "30" });
+testChange({ type: "search", size: "3" }, { size: "30" });
+testChange({ type: "number", min: "0", max: "9" }, { max: "999999" });
+testChange({ type: "number", min: "0", max: "9" }, { step: "0.01" });
+testChange({ type: "number", min: "0", max: "9" }, { min: null });
+testChange({ type: "number", min: "0", max: "9" }, { step: "any" });
+testChange({ type: "number" }, { min: "0", max: "9" });
+</script>

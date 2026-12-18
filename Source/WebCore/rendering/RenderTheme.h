@@ -54,6 +54,7 @@ class RenderElement;
 class RenderMeter;
 class RenderProgress;
 class RenderText;
+class RenderTextControl;
 class Settings;
 
 #if PLATFORM(MAC)
@@ -297,7 +298,7 @@ public:
 
     virtual bool mayNeedBleedAvoidance(const Style::ComputedStyle&) const { return true; }
 
-    virtual float adjustedMaximumLogicalWidthForControl(const Style::ComputedStyle&, const Element&, float maximumLogicalWidth) const { return maximumLogicalWidth; }
+    virtual float adjustedMaximumLogicalWidthForControl(const RenderTextControl&, float maximumLogicalWidth) const { return maximumLogicalWidth; }
 
     // The size here is in zoomed coordinates already. If a new size is returned, it also needs to be in zoomed coordinates.
     virtual Style::PreferredSizePair controlSize(StyleAppearance, const FontCascade&, const Style::PreferredSizePair&, float zoomFactor) const;

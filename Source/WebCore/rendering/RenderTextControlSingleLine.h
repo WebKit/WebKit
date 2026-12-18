@@ -44,6 +44,10 @@ public:
 
     bool innerTextElementHasNonVisibleOverflow() const;
 
+    void setSizeInCharacters(size_t, bool sizeIncludesDecoration);
+    void setIsNumberField(bool isNumberField) { m_isNumberField = isNumberField; }
+    bool isNumberField() const { return m_isNumberField; }
+
 protected:
     HTMLElement* containerElement() const;
     HTMLElement* innerBlockElement() const;
@@ -76,6 +80,10 @@ private:
     LayoutUnit computeControlLogicalHeight(LayoutUnit lineHeight, LayoutUnit nonContentHeight) const override;
 
     HTMLElement* innerSpinButtonElement() const;
+
+    size_t m_sizeInCharacters { 0 };
+    bool m_sizeIncludesDecoration { false };
+    bool m_isNumberField { false };
 };
 
 inline HTMLElement* RenderTextControlSingleLine::containerElement() const

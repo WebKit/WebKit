@@ -57,6 +57,7 @@
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
 #include "RenderTextControlMultiLine.h"
+#include "RenderTextControlSingleLine.h"
 #include "StyleComputedStyle+GettersInlines.h"
 
 #if ENABLE(MATHML)
@@ -86,6 +87,7 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         [&](RenderProgress& progress) { updateProgress(element, progress); },
         [&](RenderMeter& meter) { updateMeter(element, meter); },
         [&](RenderImage& image) { updateImage(element, image); },
+        [&](RenderTextControlSingleLine& textField) { updateTextField(element, textField); },
         [&](RenderTextControlMultiLine& textArea) { updateTextArea(element, textArea); },
         [&](RenderListBox& listBox) { updateListBox(element, listBox); },
         [&](RenderMenuList& menuList) { updateMenuList(element, menuList); },
@@ -327,6 +329,15 @@ void RenderTreeUpdater::ElementState::updateTableCol(const Element& element, Ren
 {
     RefPtr colElement = dynamicDowncast<HTMLTableColElement>(element);
     tableCol.setSpan(colElement ? colElement->span() : 1);
+}
+
+void RenderTreeUpdater::ElementState::updateTextField(const Element& element, RenderTextControlSingleLine& textField)
+{
+    Ref inputElement = downcast<HTMLInputElement>(element);
+    int sizeInCharacters = 0;
+    bool sizeIncludesDecoration = inputElement->sizeShouldIncludeDecoration(sizeInCharacters);
+    textField.setSizeInCharacters(std::max(sizeInCharacters, 0), sizeIncludesDecoration);
+    textField.setIsNumberField(inputElement->isNumberField());
 }
 
 void RenderTreeUpdater::ElementState::updateTextArea(const Element& element, RenderTextControlMultiLine& textArea)

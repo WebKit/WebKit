@@ -85,7 +85,7 @@ public:
 
 #if ENABLE(FORM_CONTROL_REFRESH)
     Color submitButtonTextColor(const RenderText&) const final;
-    float adjustedMaximumLogicalWidthForControl(const Style::ComputedStyle&, const Element&, float) const final;
+    float adjustedMaximumLogicalWidthForControl(const RenderTextControl&, float) const final;
 #endif
 
     void purgeCaches() final;

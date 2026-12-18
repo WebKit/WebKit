@@ -1,0 +1,37 @@
+Changing attributes that determine the intrinsic width of a text field updates the width to match a field created with the new attributes.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+{"type":"text","size":"3"} -> {"type":"text","size":"30"}
+PASS dynamic.offsetWidth is initialReference.offsetWidth
+PASS dynamic.offsetWidth is not reference.offsetWidth
+PASS dynamic.offsetWidth is reference.offsetWidth
+{"type":"search","size":"3"} -> {"type":"search","size":"30"}
+PASS dynamic.offsetWidth is initialReference.offsetWidth
+PASS dynamic.offsetWidth is not reference.offsetWidth
+PASS dynamic.offsetWidth is reference.offsetWidth
+{"type":"number","min":"0","max":"9"} -> {"type":"number","min":"0","max":"999999"}
+PASS dynamic.offsetWidth is initialReference.offsetWidth
+PASS dynamic.offsetWidth is not reference.offsetWidth
+PASS dynamic.offsetWidth is reference.offsetWidth
+{"type":"number","min":"0","max":"9"} -> {"type":"number","min":"0","max":"9","step":"0.01"}
+PASS dynamic.offsetWidth is initialReference.offsetWidth
+PASS dynamic.offsetWidth is not reference.offsetWidth
+PASS dynamic.offsetWidth is reference.offsetWidth
+{"type":"number","min":"0","max":"9"} -> {"type":"number","max":"9"}
+PASS dynamic.offsetWidth is initialReference.offsetWidth
+PASS dynamic.offsetWidth is not reference.offsetWidth
+PASS dynamic.offsetWidth is reference.offsetWidth
+{"type":"number","min":"0","max":"9"} -> {"type":"number","min":"0","max":"9","step":"any"}
+PASS dynamic.offsetWidth is initialReference.offsetWidth
+PASS dynamic.offsetWidth is not reference.offsetWidth
+PASS dynamic.offsetWidth is reference.offsetWidth
+{"type":"number"} -> {"type":"number","min":"0","max":"9"}
+PASS dynamic.offsetWidth is initialReference.offsetWidth
+PASS dynamic.offsetWidth is not reference.offsetWidth
+PASS dynamic.offsetWidth is reference.offsetWidth
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
