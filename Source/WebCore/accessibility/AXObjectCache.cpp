@@ -127,6 +127,7 @@
 #include "RenderAttachment.h"
 #include "RenderBlock.h"
 #include "RenderBox.h"
+#include "RenderDescendantIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderImage.h"
@@ -4485,6 +4486,15 @@ void AXObjectCache::handleAriaHiddenChange(Element& element)
         updateCachedTextOfAssociatedObjects(*axObject);
     }
     handleSelectButtonContentChange(element);
+
+    if (CheckedPtr renderer = element.renderer()) {
+        if (CheckedPtr formattingContextRoot = LayoutIntegration::LineLayout::blockContainer(*renderer))
+            setDirtyStitchGroups(*formattingContextRoot);
+        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*renderer))
+            setDirtyStitchGroups(*blockFlow);
+        for (CheckedRef blockFlow : descendantsOfType<RenderBlockFlow>(*renderer))
+            setDirtyStitchGroups(blockFlow);
+    }
 
 #if !ENABLE(INCLUDE_IGNORED_IN_CORE_AX_TREE)
     if (RefPtr parent = get(protect(element.parentNode())))

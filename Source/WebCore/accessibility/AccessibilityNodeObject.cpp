@@ -4458,7 +4458,8 @@ Vector<AXStitchGroup> AccessibilityNodeObject::stitchGroups() const
                     }
                 }
 
-                if (!representativeID)
+                // An aria-hidden representative would take the group's visible text out of the tree with it.
+                if (!representativeID && !object->isAXHidden())
                     representativeID = axID;
                 appendToCurrentGroup(axID);
             }

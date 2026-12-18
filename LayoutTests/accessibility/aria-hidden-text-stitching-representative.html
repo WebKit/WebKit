@@ -1,0 +1,57 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN"><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true ] -->
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<ul><li><label id="label"><span aria-hidden="true">Icon</span> My label</label></li></ul>
+<ul><li id="list-item"><span aria-hidden="true">Icon</span> List item text</li></ul>
+<p id="paragraph"><span id="dynamic-span">Start</span> end</p>
+
+<script>
+var output = "This test ensures text that follows aria-hidden text is still exposed when stitched.\n\n";
+
+function firstStaticText(axElement) {
+    if (!axElement || axElement.role.toLowerCase().includes("statictext"))
+        return axElement;
+
+    for (var i = 0; i < axElement.childrenCount; i++) {
+        var result = firstStaticText(axElement.childAtIndex(i));
+        if (result)
+            return result;
+    }
+    return null;
+}
+
+function textOf(id) {
+    return platformStaticTextValue(firstStaticText(accessibilityController.accessibleElementById(id)));
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("textOf('label').includes('My label')", "true");
+    output += expect("textOf('label').includes('Icon')", "false");
+    output += expect("textOf('list-item').includes('List item text')", "true");
+    output += expect("textOf('list-item').includes('Icon')", "false");
+    output += expect("textOf('paragraph').includes('Start')", "true");
+    output += expect("textOf('paragraph').includes('end')", "true");
+
+    setTimeout(async function() {
+        document.getElementById("dynamic-span").setAttribute("aria-hidden", "true");
+        output += await expectAsync("textOf('paragraph').includes('Start')", "false");
+        output += expect("textOf('paragraph').includes('end')", "true");
+
+        document.getElementById("dynamic-span").removeAttribute("aria-hidden");
+        output += await expectAsync("textOf('paragraph').includes('Start')", "true");
+        output += expect("textOf('paragraph').includes('end')", "true");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

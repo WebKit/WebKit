@@ -1,0 +1,19 @@
+This test ensures text that follows aria-hidden text is still exposed when stitched.
+
+PASS: textOf('label').includes('My label') === true
+PASS: textOf('label').includes('Icon') === false
+PASS: textOf('list-item').includes('List item text') === true
+PASS: textOf('list-item').includes('Icon') === false
+PASS: textOf('paragraph').includes('Start') === true
+PASS: textOf('paragraph').includes('end') === true
+PASS: textOf('paragraph').includes('Start') === false
+PASS: textOf('paragraph').includes('end') === true
+PASS: textOf('paragraph').includes('Start') === true
+PASS: textOf('paragraph').includes('end') === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Icon My label
+Icon List item text
+Start end
