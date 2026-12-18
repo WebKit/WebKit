@@ -2669,6 +2669,22 @@ bool AccessibilityUIElementMac::replaceTextInRange(JSStringRef string, int locat
     return result;
 }
 
+bool AccessibilityUIElementMac::replaceTextInTextMarkerRange(JSStringRef string, AccessibilityTextMarkerRange* markerRange)
+{
+    if (!markerRange)
+        return false;
+
+    BEGIN_AX_OBJC_EXCEPTIONS
+    NSDictionary *parameters = @{
+        @"AXReplacementRange": (id)markerRange->platformTextMarkerRange(),
+        @"AXReplacementText": [NSString stringWithJSStringRef:string],
+    };
+    return [attributeValueForParameter(@"AXReplaceRangeWithText", parameters).get() boolValue];
+    END_AX_OBJC_EXCEPTIONS
+
+    return false;
+}
+
 bool AccessibilityUIElementMac::insertText(JSStringRef text)
 {
     bool result = false;

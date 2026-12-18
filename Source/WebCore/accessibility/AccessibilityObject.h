@@ -586,6 +586,7 @@ public:
     bool setValue(const String&) override { return false; }
     void setValueIgnoringResult(const String& value) final { setValue(value); }
     bool replaceTextInRange(const String&, const CharacterRange&) final;
+    bool replaceTextInRange(const String&, const SimpleRange&);
     bool insertText(const String&) final;
 
     bool setValue(float) override { return false; }

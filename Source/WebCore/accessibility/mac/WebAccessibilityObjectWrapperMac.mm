@@ -3238,6 +3238,10 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 
 - (BOOL)accessibilityReplaceRange:(NSRange)range withText:(NSString *)string
 {
+    // AppKit passes {NSNotFound, 0} for an AXReplacementRange it can't read as a range.
+    if (range.location >= static_cast<NSUInteger>(NSNotFound))
+        return NO;
+
     RefPtr<AXCoreObject> backingObject = self.updateObjectBackingStore;
     return backingObject ? backingObject->replaceTextInRange(String(string), range) : NO;
 }
@@ -4003,6 +4007,32 @@ static id handleTextMarkerIsValidAttribute(WebAccessibilityObjectWrapper*, AXCor
     return [NSNumber numberWithBool:AXTextMarker(context.textMarker).isValid()];
 }
 
+static id handleReplaceRangeWithTextAttribute(WebAccessibilityObjectWrapper* wrapper, AXCoreObject&, const ParameterizedAttributeContext& context)
+{
+    RetainPtr parameters = context.dictionary;
+    RetainPtr text = dynamic_objc_cast<NSString>([parameters.get() objectForKey:NSAccessibilityReplacementTextKey]);
+    if (!text)
+        text = dynamic_objc_cast<NSString>([parameters.get() objectForKey:NSAccessibilityReplacementStringKey]);
+    id range = [parameters.get() objectForKey:NSAccessibilityReplacementRangeKey];
+    if (!text || !range)
+        return nil;
+
+    if (AXObjectIsTextMarkerRange(range)) {
+        AXTextMarkerRange markerRange { (AXTextMarkerRangeRef)range };
+        bool replaced = Accessibility::retrieveValueFromMainThread<bool>([protectedSelf = retainPtr(wrapper), markerRange = WTF::move(markerRange), text = String(text.get()).isolatedCopy()] {
+            RefPtr object = downcast<AccessibilityObject>(protectedSelf.get().axBackingObject);
+            std::optional simpleRange = markerRange.simpleRange();
+            return object && simpleRange && object->replaceTextInRange(text, *simpleRange);
+        });
+        return @(replaced);
+    }
+
+    RetainPtr rangeValue = dynamic_objc_cast<NSValue>(range);
+    if (!rangeValue || !nsValueHasObjCType<NSRange>(rangeValue.get()))
+        return @NO;
+    return @([wrapper accessibilityReplaceRange:[rangeValue rangeValue] withText:text.get()]);
+}
+
 static id handleIndexForTextMarkerAttribute(WebAccessibilityObjectWrapper*, AXCoreObject&, const ParameterizedAttributeContext& context)
 {
     auto marker = AXTextMarker { context.textMarker };
@@ -4428,6 +4458,7 @@ static MemoryCompactLookupOnlyRobinHoodHashMap<String, ParameterizedAttributeHan
         { NSAccessibilityMisspellingTextMarkerRangeAttribute, { handleMisspellingTextMarkerRangeAttribute } },
         { NSAccessibilityTextMarkerIsValidAttribute, { handleTextMarkerIsValidAttribute } },
         { NSAccessibilityIndexForTextMarkerAttribute, { handleIndexForTextMarkerAttribute } },
+        { NSAccessibilityReplaceRangeWithTextParameterizedAttribute, { handleReplaceRangeWithTextAttribute } },
         { NSAccessibilityRelativeIndexForTextMarkerAttribute, { handleRelativeIndexForTextMarkerAttribute } },
         { NSAccessibilityTextMarkerForRelativeIndexAttribute, { handleTextMarkerForRelativeIndexAttribute } },
         { NSAccessibilityTextMarkerForIndexAttribute, { handleTextMarkerForIndexAttribute } },

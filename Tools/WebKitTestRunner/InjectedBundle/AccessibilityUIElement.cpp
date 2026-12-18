@@ -1156,6 +1156,11 @@ bool AccessibilityUIElement::replaceTextInRange(OpaqueJSString*, int, int)
     return false;
 }
 
+bool AccessibilityUIElement::replaceTextInTextMarkerRange(OpaqueJSString*, AccessibilityTextMarkerRange*)
+{
+    return false;
+}
+
 void AccessibilityUIElement::resetSelectedTextMarkerRange()
 {
 }

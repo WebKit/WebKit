@@ -1,0 +1,44 @@
+This test ensures AXReplaceRangeWithText replaces the text marker range passed as AXReplacementRange, and that a range location of NSNotFound or beyond replaces nothing and fails.
+
+--- design mode ---
+insertion: {3, 0}
+PASS: webArea.replaceTextInTextMarkerRange('XXXXX', markerRange) === true
+PASS: body.innerText === "HelXXXXXlo brave new world"
+
+replacing a word: {6, 5}
+PASS: webArea.replaceTextInTextMarkerRange('XXXXX', markerRange) === true
+PASS: body.innerText === "Hello XXXXX new world"
+
+start of the document: {0, 0}
+PASS: webArea.replaceTextInTextMarkerRange('XXXXX', markerRange) === true
+PASS: body.innerText === "XXXXXHello brave new world"
+
+--- contenteditable attribute ---
+insertion: {3, 0}
+PASS: webArea.replaceTextInTextMarkerRange('XXXXX', markerRange) === true
+PASS: body.innerText === "HelXXXXXlo brave new world"
+
+replacing a word: {6, 5}
+PASS: webArea.replaceTextInTextMarkerRange('XXXXX', markerRange) === true
+PASS: body.innerText === "Hello XXXXX new world"
+
+start of the document: {0, 0}
+PASS: webArea.replaceTextInTextMarkerRange('XXXXX', markerRange) === true
+PASS: body.innerText === "XXXXXHello brave new world"
+
+--- invalid range, design mode ---
+PASS: webArea.replaceTextInRange('XXXXX', -1, 0) === false
+PASS: body.innerText === 'Hello brave new world'
+
+--- invalid range, contenteditable attribute ---
+PASS: webArea.replaceTextInRange('XXXXX', -1, 0) === false
+PASS: body.innerText === 'Hello brave new world'
+
+--- not editable ---
+PASS: webArea.replaceTextInTextMarkerRange('XXXXX', markerRange) === false
+PASS: body.innerText === 'Hello brave new world'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

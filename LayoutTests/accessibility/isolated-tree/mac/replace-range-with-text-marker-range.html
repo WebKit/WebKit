@@ -1,0 +1,100 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<iframe id="designMode" srcdoc="<body>Hello brave new world</body>"></iframe>
+<iframe id="contentEditable" srcdoc="<body contenteditable='true'>Hello brave new world</body>"></iframe>
+<iframe id="readOnly" srcdoc="<body>Hello brave new world</body>"></iframe>
+
+<script>
+var output = "This test ensures AXReplaceRangeWithText replaces the text marker range passed as AXReplacementRange, and that a range location of NSNotFound or beyond replaces nothing and fails.\n\n";
+
+var cases = [
+    { label: "insertion", at: 3, length: 0, want: "HelXXXXXlo brave new world" },
+    { label: "replacing a word", at: 6, length: 5, want: "Hello XXXXX new world" },
+    { label: "start of the document", at: 0, length: 0, want: "XXXXXHello brave new world" },
+];
+
+var frames = [
+    { id: "designMode", label: "design mode", index: 1 },
+    { id: "contentEditable", label: "contenteditable attribute", index: 2 },
+];
+
+var body, webArea, markerRange;
+
+function webAreas() {
+    var found = [];
+    (function visit(element, depth) {
+        if (!element || depth > 12)
+            return;
+        if (element.role == "AXRole: AXWebArea")
+            found.push(element);
+        for (var i = 0; i < element.childrenCount; i++)
+            visit(element.childAtIndex(i), depth + 1);
+    })(accessibilityController.rootElement, 0);
+    return found;
+}
+
+function markerRangeFor(webArea, location, length) {
+    return webArea.textMarkerRangeForMarkers(webArea.textMarkerForIndex(location), webArea.textMarkerForIndex(location + length));
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    window.addEventListener("load", function() {
+        setTimeout(async function() {
+            document.getElementById("designMode").contentDocument.designMode = "on";
+
+            for (var frame of frames) {
+                output += `--- ${frame.label} ---\n`;
+                for (var testCase of cases) {
+                    body = document.getElementById(frame.id).contentDocument.body;
+                    body.textContent = "Hello brave new world";
+                    webArea = webAreas()[frame.index];
+                    await waitFor(() => webArea.stringForTextMarkerRange(markerRangeFor(webArea, 0, 21)) == "Hello brave new world");
+
+                    markerRange = markerRangeFor(webArea, testCase.at, testCase.length);
+                    output += `${testCase.label}: {${testCase.at}, ${testCase.length}}\n`;
+                    output += expect("webArea.replaceTextInTextMarkerRange('XXXXX', markerRange)", "true");
+                    output += await expectAsync("body.innerText", JSON.stringify(testCase.want));
+                    output += "\n";
+                }
+            }
+
+            // replaceTextInRange() passes -1 to NSMakeRange(), so the location is NSUIntegerMax, past NSNotFound.
+            for (var frame of frames) {
+                output += `--- invalid range, ${frame.label} ---\n`;
+                body = document.getElementById(frame.id).contentDocument.body;
+                body.textContent = "Hello brave new world";
+                await sleep(0);
+
+                webArea = webAreas()[frame.index];
+                output += expect("webArea.replaceTextInRange('XXXXX', -1, 0)", "false");
+                await sleep(0);
+                output += expect("body.innerText", "'Hello brave new world'");
+                output += "\n";
+            }
+
+            output += "--- not editable ---\n";
+            body = document.getElementById("readOnly").contentDocument.body;
+            webArea = webAreas()[3];
+            markerRange = markerRangeFor(webArea, 6, 5);
+            output += expect("webArea.replaceTextInTextMarkerRange('XXXXX', markerRange)", "false");
+            await sleep(0);
+            output += expect("body.innerText", "'Hello brave new world'");
+
+            document.getElementById("designMode").contentDocument.designMode = "off";
+
+            debug(output);
+            finishJSTest();
+        }, 0);
+    });
+}
+</script>
+</body>
+</html>

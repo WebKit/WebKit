@@ -335,6 +335,7 @@ public:
     virtual RefPtr<AccessibilityTextMarkerRange> selectedTextMarkerRange();
     virtual void resetSelectedTextMarkerRange();
     virtual bool replaceTextInRange(JSStringRef, int position, int length);
+    virtual bool replaceTextInTextMarkerRange(JSStringRef, AccessibilityTextMarkerRange*);
     virtual bool insertText(JSStringRef);
     virtual RefPtr<AccessibilityTextMarkerRange> textInputMarkedTextMarkerRange() const;
     virtual RefPtr<AccessibilityTextMarker> startTextMarkerForTextMarkerRange(AccessibilityTextMarkerRange*);

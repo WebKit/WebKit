@@ -275,6 +275,7 @@ interface AccessibilityUIElement {
     AccessibilityTextMarkerRange selectedTextMarkerRange();
     undefined resetSelectedTextMarkerRange();
     boolean replaceTextInRange(DOMString string, long position, long length);
+    boolean replaceTextInTextMarkerRange(DOMString string, AccessibilityTextMarkerRange range);
     boolean insertText(DOMString text);
     AccessibilityTextMarkerRange textInputMarkedTextMarkerRange();
     AccessibilityTextMarker startTextMarkerForTextMarkerRange(AccessibilityTextMarkerRange range);

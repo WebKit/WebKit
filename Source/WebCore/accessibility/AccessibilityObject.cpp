@@ -46,6 +46,7 @@
 #include "AccessibilityObjectInlines.h"
 #include "AccessibilityRenderObject.h"
 #include "AccessibilityScrollView.h"
+#include "BoundaryPointInlines.h"
 #include "CachedImage.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
@@ -3230,12 +3231,7 @@ bool AccessibilityObject::replaceTextInRange(const String& replacementString, co
         if (!insertionRange)
             return false;
 
-        // Fail if the selection can't be set, otherwise the wrong text would be replaced.
-        if (!protect(frame->selection())->setSelectedRange(*insertionRange, Affinity::Downstream, FrameSelection::ShouldCloseTyping::Yes))
-            return false;
-
-        protect(frame->editor())->replaceSelectionWithText(replacementString, Editor::SelectReplacement::No, Editor::SmartReplace::No);
-        return true;
+        return replaceTextInRange(replacementString, *insertionRange);
     }
 
     // On Cocoa, text that AX clients insert in password fields reaches this code path, since password fields don't use input methods.
@@ -3247,6 +3243,23 @@ bool AccessibilityObject::replaceTextInRange(const String& replacementString, co
     }
 
     return false;
+}
+
+bool AccessibilityObject::replaceTextInRange(const String& replacementString, const SimpleRange& range)
+{
+    if (!isEditablePosition(makeDeprecatedLegacyPosition(range.start)) || !isEditablePosition(makeDeprecatedLegacyPosition(range.end)))
+        return false;
+
+    RefPtr frame = range.start.document().frame();
+    if (!frame)
+        return false;
+
+    // Fail if the selection can't be set, otherwise the wrong text would be replaced.
+    if (!protect(frame->selection())->setSelectedRange(range, Affinity::Downstream, FrameSelection::ShouldCloseTyping::Yes))
+        return false;
+
+    protect(frame->editor())->replaceSelectionWithText(replacementString, Editor::SelectReplacement::No, Editor::SmartReplace::No);
+    return true;
 }
 
 bool AccessibilityObject::insertText(const String& text)
