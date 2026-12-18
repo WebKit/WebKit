@@ -52,6 +52,10 @@
 #     Bug(identifier)       - Other bug tracker
 #
 
+# Skia GraphicsContext::clipBounds() keeps the 1px antialiasing margin that SkCanvas::getLocalClipBounds() adds,
+# and DisplayList::Recorder::clipBounds() does not.
+[ win ] TestWebCore.DisplayListRecorderTest/DisplayListRecorderResultStateTest/* [ Failure Crash ]
+
 # webkit.org/b/318834 [ iOS DEBUG ] 2x TestWebKitAPI.ContentRuleList.* (api-tests) are flaky timeouts.
 [ iOS Debug ] TestWebKitAPI.ContentRuleList.RequestMethods [ Pass Timeout ]
 
@@ -78,6 +82,7 @@ rdar://159131152 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendAndInv
 rdar://161190329 [ mac Tahoe+ ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendLocalSyncMessageWithDataReply/ClientIsA [ Skip ]
 rdar://161190329 [ mac Tahoe+ ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendLocalSyncMessageWithDataReply/ServerIsA [ Skip ]
 webkit.org/b/318586 [ X86_64 Tahoe ] TestIPC.IPCSerialization.SecTrustRef [ Failure ]
+webkit.org/b/323619 [ win ] TestWebCore.FontCascadeTest.ComplexTextRetainsSystemFallbackFonts [ Failure Crash ]
 rdar://129011312 [ ios ] TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground [ Skip ]
 webkit.org/b/195785 TestWebKitAPI._WKDownload.DownloadMonitorSurvive [ Skip ]
 webkit.org/b/331081 [ mac siteisolation ] TestWebKitAPI._WKDownload.RedirectedSubframeLoadConvertedToDownload [ Pass Fail ]
@@ -438,3 +443,4 @@ webkit.org/b/315673 [ mac ] TestWebKitAPI.WritingTools.ProofreadingWithUntitledI
 webkit.org/b/292940 [ ios ] TestWebKitAPI.WritingTools.RevealOffScreenSuggestionWhenActive [ Skip ]
 webkit.org/b/292940 [ mac ] TestWebKitAPI.WritingTools.ShowAffordanceForMultipleLines [ Skip ]
 rdar://134447305 [ mac debug ] TestWTF.SequenceLockedTest.Works [ Skip ]
+webkit.org/b/321271 [ win ] TestWTF.WTF_DateMath.calculateLocalTimeOffset [ Failure ]

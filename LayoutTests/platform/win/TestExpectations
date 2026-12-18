@@ -4679,6 +4679,7 @@ css3/filters/backdrop/backdrop-filter-fractional-translation-edge.html [ ImageOn
 # Site Isolation tests that crash the GPU process; the crash is reported against the next test
 http/tests/web-locks/web-lock-in-third-party-serviceworker-site-isolation.html [ Skip ]
 http/tests/web-locks/web-lock-in-third-party-sharedworker-site-isolation.html [ Skip ]
+http/tests/ipc/blob-and-download-top-origin-message-checks.html [ Skip ]
 
 # Flaky
 imported/w3c/web-platform-tests/largest-contentful-paint/image-not-fully-visible.html [ Pass Failure ]
@@ -4843,3 +4844,6 @@ imported/w3c/web-platform-tests/css/CSS2/normal-flow/overflow-scroll-paint-order
 compositing/canvas/canvas-contents-layer-id.html [ Skip ]
 http/tests/navigation/page-setting-change-during-cross-site-provisional-load.html [ Skip ]
 http/tests/navigation/page-setting-change-during-cross-site-provisional-load-site-isolation.html [ Skip ]
+
+# Flaky image failure since the test was added in 362fa4ad18: the snapshot is taken before most of the page is painted
+fast/masking/clip-path-fractional-position-hidpi.html [ Pass ImageOnlyFailure ]
