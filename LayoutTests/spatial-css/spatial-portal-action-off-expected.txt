@@ -1,3 +1,4 @@
 portal-action is supported: false
+portal-action is accepted by CSSStyleValue.parse() or parseAll(): false
 portal-action computed style is exposed: false
 portal-action survives in cssText: false

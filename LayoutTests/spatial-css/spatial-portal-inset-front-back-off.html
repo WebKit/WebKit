@@ -3,6 +3,7 @@
 <body>
 <div id="positioned">Hello!</div>
 <pre id="results"></pre>
+<script src="resources/spatial-portal-utils.js"></script>
 <script>
     window.testRunner?.dumpAsText();
 
@@ -11,6 +12,7 @@
 
     for (const [name, attribute] of [["inset-front", "insetFront"], ["inset-back", "insetBack"]]) {
         lines.push(`${name} is supported: ${CSS.supports(name, "10px")}`);
+        lines.push(`${name} is accepted by CSSStyleValue.parse() or parseAll(): ${parsesAsTypedOM(name, "10px")}`);
         lines.push(`${name} computed style is exposed: ${getComputedStyle(positioned)[attribute] !== undefined}`);
 
         positioned.style.setProperty(name, "10px");

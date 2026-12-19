@@ -6,6 +6,7 @@
 <body>
 <div id="anchored">Hello!</div>
 <pre id="results"></pre>
+<script src="resources/spatial-portal-utils.js"></script>
 <script>
     window.testRunner?.dumpAsText();
 
@@ -13,6 +14,7 @@
     const lines = [];
 
     lines.push(`position-context is supported: ${CSS.supports("position-context", "anchor")}`);
+    lines.push(`position-context is accepted by CSSStyleValue.parse() or parseAll(): ${parsesAsTypedOM("position-context", "anchor")}`);
     lines.push(`position-context computed style is exposed: ${getComputedStyle(anchored).positionContext !== undefined}`);
 
     anchored.style.positionContext = "anchor";

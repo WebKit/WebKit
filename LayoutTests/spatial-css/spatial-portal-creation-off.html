@@ -5,6 +5,7 @@
     <span id="content">Hello!</span>
 </div>
 <pre id="results"></pre>
+<script src="resources/spatial-portal-utils.js"></script>
 <script>
     window.testRunner?.dumpAsText();
 
@@ -12,6 +13,7 @@
     const lines = [];
 
     lines.push(`spatial computes to portal: ${getComputedStyle(portal).spatial === "portal"}`);
+    lines.push(`spatial is accepted by CSSStyleValue.parse() or parseAll(): ${parsesAsTypedOM("spatial", "portal")}`);
 
     results.textContent = lines.join("\n");
 

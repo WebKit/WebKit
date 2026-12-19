@@ -271,3 +271,17 @@ async function waitForSceneGraph(element, predicate, description, timeout = 5000
         await sleepForSeconds(0.1);
     }
 }
+
+const parsesAsTypedOM = (name, value) => {
+    const accepts = operation => {
+        try {
+            operation();
+            return true;
+        } catch (error) {
+            if (error instanceof TypeError)
+                return false;
+            throw error;
+        }
+    };
+    return accepts(() => CSSStyleValue.parse(name, value)) || accepts(() => CSSStyleValue.parseAll(name, value));
+};

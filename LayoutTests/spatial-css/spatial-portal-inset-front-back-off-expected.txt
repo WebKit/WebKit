@@ -1,6 +1,8 @@
 inset-front is supported: false
+inset-front is accepted by CSSStyleValue.parse() or parseAll(): false
 inset-front computed style is exposed: false
 inset-front survives in cssText: false
 inset-back is supported: false
+inset-back is accepted by CSSStyleValue.parse() or parseAll(): false
 inset-back computed style is exposed: false
 inset-back survives in cssText: false

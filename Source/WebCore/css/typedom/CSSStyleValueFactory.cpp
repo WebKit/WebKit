@@ -48,6 +48,8 @@
 #include "CSSNumericFactory.h"
 #include "CSSOMKeywordValue.h"
 #include "CSSParser.h"
+#include "CSSProperty.h"
+#include "CSSPropertyNames.h"
 #include "CSSPropertyParser.h"
 #include "CSSQuotesValue.h"
 #include "CSSSerializationContext.h"
@@ -66,9 +68,11 @@
 #include "CSSValueList.h"
 #include "CSSValuePool.h"
 #include "CSSVariableData.h"
+#include "Document.h"
 #include "ExceptionOr.h"
 #include "StyleComputedStyle.h"
 #include "ScriptWrappableInlines.h"
+#include "Settings.h"
 #include "StylePropertiesInlines.h"
 #include "StylePropertyShorthand.h"
 #include "StyleURL.h"
@@ -128,7 +132,7 @@ ExceptionOr<Vector<Ref<CSSStyleValue>>> CSSStyleValueFactory::parseStyleValue(Do
          return parseStyleValueForCustomProperty(document, property, cssText, parseMultiple);
 
     auto propertyID = cssPropertyID(property.convertToASCIILowercase());
-    if (propertyID == CSSPropertyID::Invalid)
+    if (!isExposed(propertyID, document.settings()) || CSSProperty::isDescriptorOnly(propertyID))
         return Exception { ExceptionCode::TypeError, "Property String is not a valid CSS property."_s };
     return parseStyleValueForKnownProperty(document, propertyID, cssText, parseMultiple);
 }

@@ -1,1 +1,2 @@
 spatial computes to portal: false
+spatial is accepted by CSSStyleValue.parse() or parseAll(): false

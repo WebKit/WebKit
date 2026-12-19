@@ -15,6 +15,11 @@ test(t => {
     assert_equals(style.sheet.cssRules.length, 0, "the at-rule does not parse");
     assert_equals(window.CSSEnvironmentMapRule, undefined, "no CSSOM interface");
     assert_false(CSS.supports("at-rule(@environment-map)"), "the at-rule is not advertised as supported");
+
+    for (const descriptor of ["name", "format"]) {
+        assert_throws_js(TypeError, () => CSSStyleValue.parse(descriptor, "initial"), `CSSStyleValue.parse("${descriptor}")`);
+        assert_throws_js(TypeError, () => CSSStyleValue.parseAll(descriptor, "initial"), `CSSStyleValue.parseAll("${descriptor}")`);
+    }
 }, "@environment-map is unavailable when the spatial portal feature is off");
 
 </script>

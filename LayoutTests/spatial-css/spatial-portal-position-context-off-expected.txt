@@ -1,3 +1,4 @@
 position-context is supported: false
+position-context is accepted by CSSStyleValue.parse() or parseAll(): false
 position-context computed style is exposed: false
 position-context survives in cssText: false

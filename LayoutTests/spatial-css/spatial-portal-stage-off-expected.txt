@@ -1,4 +1,5 @@
 portal-stage is supported: false
+portal-stage is accepted by CSSStyleValue.parse() or parseAll(): false
 portal-stage computed style is exposed: false
 portal-stage survives in cssText: false
 portal-stage survives in the style rule: false

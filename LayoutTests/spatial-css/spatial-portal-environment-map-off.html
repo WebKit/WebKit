@@ -13,6 +13,8 @@ test(t => {
     for (const value of ["auto", "none", '"studio"']) {
         element.style.setProperty("environment-map", value);
         assert_false(CSS.supports("environment-map", value), `CSS.supports("${value}")`);
+        assert_throws_js(TypeError, () => CSSStyleValue.parse("environment-map", value), `CSSStyleValue.parse("${value}")`);
+        assert_throws_js(TypeError, () => CSSStyleValue.parseAll("environment-map", value), `CSSStyleValue.parseAll("${value}")`);
         assert_equals(element.style.getPropertyValue("environment-map"), "", `"${value}" is not accepted`);
     }
 

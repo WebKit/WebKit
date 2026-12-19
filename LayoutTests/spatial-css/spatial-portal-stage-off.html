@@ -6,6 +6,7 @@
 <body>
 <div id="portal">Hello!</div>
 <pre id="results"></pre>
+<script src="resources/spatial-portal-utils.js"></script>
 <script>
     window.testRunner?.dumpAsText();
 
@@ -14,6 +15,7 @@
 
     results.textContent = [
         `portal-stage is supported: ${CSS.supports("portal-stage", "10px")}`,
+        `portal-stage is accepted by CSSStyleValue.parse() or parseAll(): ${parsesAsTypedOM("portal-stage", "10px")}`,
         `portal-stage computed style is exposed: ${getComputedStyle(portal).portalStage !== undefined}`,
         `portal-stage survives in cssText: ${portal.style.cssText.includes("portal-stage")}`,
         `portal-stage survives in the style rule: ${document.styleSheets[0].cssRules[0].style.cssText.includes("portal-stage")}`,

@@ -8,6 +8,7 @@
     <span id="content">Hello!</span>
 </div>
 <pre id="results"></pre>
+<script src="resources/spatial-portal-utils.js"></script>
 <script>
     window.testRunner?.dumpAsText();
 
@@ -15,6 +16,7 @@
     const lines = [];
 
     lines.push(`portal-transform is supported: ${CSS.supports("portal-transform", "auto")}`);
+    lines.push(`portal-transform is accepted by CSSStyleValue.parse() or parseAll(): ${parsesAsTypedOM("portal-transform", "auto")}`);
     lines.push(`portal-transform list is supported: ${CSS.supports("portal-transform", "auto rotateY(45deg)")}`);
     lines.push(`portal-transform computed style is exposed: ${getComputedStyle(portal).portalTransform !== undefined}`);
 
