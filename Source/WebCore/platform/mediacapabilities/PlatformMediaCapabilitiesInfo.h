@@ -26,6 +26,7 @@
 #pragma once
 
 #include <optional>
+#include <wtf/Forward.h>
 
 namespace WebCore {
 
@@ -33,14 +34,9 @@ struct PlatformMediaCapabilitiesInfo {
     bool supported { false };
     bool smooth { false };
     bool powerEfficient { false };
-
-    PlatformMediaCapabilitiesInfo isolatedCopy() const;
 };
 
-inline PlatformMediaCapabilitiesInfo PlatformMediaCapabilitiesInfo::isolatedCopy() const
-{
-    return *this;
-}
-
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PlatformMediaCapabilitiesInfo> = true;
 

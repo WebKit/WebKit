@@ -184,8 +184,6 @@ public:
 
     static String convertFlagsToString(const OptionSet<RealtimeMediaSourceSettings::Flag>);
 
-    RealtimeMediaSourceSettings isolatedCopy() const;
-
 private:
     uint32_t m_width { 0 };
     uint32_t m_height { 0 };
@@ -215,6 +213,8 @@ private:
 String convertEnumerationToString(VideoFacingMode);
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::RealtimeMediaSourceSettings> = true;
 
 namespace WTF {
 

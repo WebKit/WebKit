@@ -32,13 +32,8 @@ namespace WebCore {
 
 struct PlatformMediaEncodingConfiguration : PlatformMediaConfiguration {
     PlatformMediaEncodingType type { };
-
-    PlatformMediaEncodingConfiguration isolatedCopy() const;
 };
 
-inline PlatformMediaEncodingConfiguration PlatformMediaEncodingConfiguration::isolatedCopy() const
-{
-    return { PlatformMediaConfiguration::isolatedCopy(), type };
-}
-
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PlatformMediaEncodingConfiguration> = true;

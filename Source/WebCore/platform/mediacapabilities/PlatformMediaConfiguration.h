@@ -37,30 +37,9 @@ struct PlatformMediaConfiguration {
 
     std::optional<Vector<String>> allowedMediaContainerTypes;
     std::optional<Vector<String>> allowedMediaCodecTypes;
-
-    PlatformMediaConfiguration isolatedCopy() const &;
-    PlatformMediaConfiguration isolatedCopy() &&;
 };
 
-inline PlatformMediaConfiguration PlatformMediaConfiguration::isolatedCopy() const &
-{
-    return {
-        crossThreadCopy(video),
-        crossThreadCopy(audio),
-        crossThreadCopy(allowedMediaContainerTypes),
-        crossThreadCopy(allowedMediaCodecTypes),
-    };
-}
-
-inline PlatformMediaConfiguration PlatformMediaConfiguration::isolatedCopy() &&
-{
-    return {
-        crossThreadCopy(WTF::move(video)),
-        crossThreadCopy(WTF::move(audio)),
-        crossThreadCopy(WTF::move(allowedMediaContainerTypes)),
-        crossThreadCopy(WTF::move(allowedMediaCodecTypes)),
-    };
-}
-
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PlatformMediaConfiguration> = true;
 

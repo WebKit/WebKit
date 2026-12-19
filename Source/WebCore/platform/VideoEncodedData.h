@@ -36,8 +36,8 @@ struct VideoEncodedData {
     bool isKeyFrame { false };
     int64_t timestamp { 0 };
     std::optional<uint64_t> duration;
-
-    VideoEncodedData isolatedCopy() && { return { WTF::move(data), isKeyFrame, timestamp, duration }; }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::VideoEncodedData> = true;

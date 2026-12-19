@@ -122,7 +122,7 @@ Ref<VideoDecoder::DecodePromise> LibWebRTCVPXVideoDecoder::decode(VideoEncodedDa
     if (m_queue->isCurrent())
         return m_internalDecoder->decode(WTF::move(frame));
 
-    return invokeAsync(m_queue, [frame = WTF::move(frame).isolatedCopy(), decoder = m_internalDecoder] mutable {
+    return invokeAsync(m_queue, [frame = WTF::move(frame), decoder = m_internalDecoder] mutable {
         return decoder->decode(WTF::move(frame));
     });
 }

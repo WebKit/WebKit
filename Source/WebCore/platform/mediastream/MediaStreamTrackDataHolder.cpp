@@ -104,8 +104,8 @@ MediaStreamTrackData MediaStreamTrackData::isolatedCopy(ShouldUpdateId shouldUpd
         .isProducingData = isProducingData,
         .isMuted = isMuted,
         .isInterrupted = isInterrupted,
-        .settings = settings.isolatedCopy(),
-        .capabilities = capabilities.isolatedCopy(),
+        .settings = settings,
+        .capabilities = capabilities,
         .settingsCapabilitiesUpdateCount = settingsCapabilitiesUpdateCount
     };
 }

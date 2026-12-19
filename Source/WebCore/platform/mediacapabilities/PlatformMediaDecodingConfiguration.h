@@ -35,14 +35,9 @@ struct PlatformMediaDecodingConfiguration : PlatformMediaConfiguration {
     PlatformMediaDecodingType type;
     std::optional<PageIdentifier> pageIdentifier;
     bool canExposeVP9 { true };
-
-    PlatformMediaDecodingConfiguration isolatedCopy() const;
 };
 
-inline PlatformMediaDecodingConfiguration PlatformMediaDecodingConfiguration::isolatedCopy() const
-{
-    return { PlatformMediaConfiguration::isolatedCopy(), type, pageIdentifier, canExposeVP9 };
-}
-
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PlatformMediaDecodingConfiguration> = true;
 

@@ -103,8 +103,6 @@ public:
 
     explicit operator bool() const { return m_type != DeviceType::Unknown; }
 
-    CaptureDevice isolatedCopy() &&;
-
 protected:
     String m_persistentId;
     DeviceType m_type { DeviceType::Unknown };
@@ -136,18 +134,6 @@ inline bool haveDevicesChanged(const Vector<CaptureDevice>& oldDevices, const Ve
     return false;
 }
 
-inline CaptureDevice CaptureDevice::isolatedCopy() &&
-{
-    return {
-        WTF::move(m_persistentId).isolatedCopy(),
-        m_type,
-        WTF::move(m_label).isolatedCopy(),
-        WTF::move(m_groupId).isolatedCopy(),
-        m_enabled,
-        m_default,
-        m_isMockDevice,
-        m_isEphemeral
-    };
-}
-
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::CaptureDevice> = true;

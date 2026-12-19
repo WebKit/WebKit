@@ -43,40 +43,7 @@ struct VideoConfiguration {
     std::optional<HdrMetadataType> hdrMetadataType;
     std::optional<ColorGamut> colorGamut;
     std::optional<TransferFunction> transferFunction;
-
-    VideoConfiguration isolatedCopy() const &;
-    VideoConfiguration isolatedCopy() &&;
 };
-
-inline VideoConfiguration VideoConfiguration::isolatedCopy() const &
-{
-    return {
-        contentType.isolatedCopy(),
-        width,
-        height,
-        bitrate,
-        framerate,
-        alphaChannel,
-        hdrMetadataType,
-        colorGamut,
-        transferFunction
-    };
-}
-
-inline VideoConfiguration VideoConfiguration::isolatedCopy() &&
-{
-    return {
-        WTF::move(contentType).isolatedCopy(),
-        width,
-        height,
-        bitrate,
-        framerate,
-        alphaChannel,
-        hdrMetadataType,
-        colorGamut,
-        transferFunction
-    };
-}
 
 inline PlatformMediaCapabilitiesVideoConfiguration toPlatform(VideoConfiguration&& value)
 {
@@ -109,3 +76,5 @@ inline VideoConfiguration fromPlatform(PlatformMediaCapabilitiesVideoConfigurati
 }
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::VideoConfiguration> = true;

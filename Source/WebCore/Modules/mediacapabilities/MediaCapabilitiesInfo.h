@@ -34,14 +34,7 @@ struct MediaCapabilitiesInfo {
     bool supported { false };
     bool smooth { false };
     bool powerEfficient { false };
-
-    MediaCapabilitiesInfo isolatedCopy() const;
 };
-
-inline MediaCapabilitiesInfo MediaCapabilitiesInfo::isolatedCopy() const
-{
-    return *this;
-}
 
 inline PlatformMediaCapabilitiesInfo toPlatform(MediaCapabilitiesInfo&& value)
 {
@@ -54,3 +47,5 @@ inline MediaCapabilitiesInfo fromPlatform(PlatformMediaCapabilitiesInfo&& value)
 }
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::MediaCapabilitiesInfo> = true;

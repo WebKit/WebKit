@@ -35,26 +35,7 @@ namespace WebCore {
 struct MediaConfiguration {
     std::optional<VideoConfiguration> video;
     std::optional<AudioConfiguration> audio;
-
-    MediaConfiguration isolatedCopy() const &;
-    MediaConfiguration isolatedCopy() &&;
 };
-
-inline MediaConfiguration MediaConfiguration::isolatedCopy() const &
-{
-    return {
-        crossThreadCopy(video),
-        crossThreadCopy(audio),
-    };
-}
-
-inline MediaConfiguration MediaConfiguration::isolatedCopy() &&
-{
-    return {
-        crossThreadCopy(WTF::move(video)),
-        crossThreadCopy(WTF::move(audio)),
-    };
-}
 
 inline PlatformMediaConfiguration toPlatform(MediaConfiguration&& value)
 {
@@ -75,4 +56,6 @@ inline MediaConfiguration fromPlatform(PlatformMediaConfiguration&& value)
 }
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::MediaConfiguration> = true;
 

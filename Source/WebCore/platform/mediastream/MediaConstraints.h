@@ -581,8 +581,6 @@ public:
         });
     }
 
-    StringConstraint isolatedCopy() const;
-
 private:
     friend struct IPC::ArgumentCoder<StringConstraint>;
     
@@ -667,8 +665,6 @@ public:
     const std::optional<BooleanConstraint>& backgroundBlur() const LIFETIME_BOUND { return m_backgroundBlur; }
     const std::optional<BooleanConstraint>& powerEfficient() const LIFETIME_BOUND { return m_powerEfficient; }
 
-    MediaTrackConstraintSetMap isolatedCopy() const;
-
 private:
     friend struct IPC::ArgumentCoder<MediaTrackConstraintSetMap>;
     std::optional<IntConstraint> m_width;
@@ -705,8 +701,6 @@ struct MediaConstraints {
     Vector<MediaTrackConstraintSetMap> advancedConstraints;
     bool isValid { false };
 
-    MediaConstraints isolatedCopy() const;
-
     enum class DeviceType : bool { Camera, Microphone };
     bool hasDisallowedRequiredConstraintForDeviceSelection(DeviceType) const;
 
@@ -714,6 +708,10 @@ struct MediaConstraints {
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::StringConstraint> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::MediaTrackConstraintSetMap> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::MediaConstraints> = true;
 
 #define SPECIALIZE_TYPE_TRAITS_MEDIACONSTRAINT(ConstraintType, predicate) \
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::ConstraintType) \

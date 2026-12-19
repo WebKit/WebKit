@@ -271,9 +271,9 @@ void MediaCapabilities::decodingInfo(ScriptExecutionContext& context, MediaDecod
     }
 
     m_decodingTasks.add(++m_nextTaskIdentifier, WTF::move(callback));
-    context.postTaskToResponsibleDocument([configuration = WTF::move(configuration).isolatedCopy(), contextIdentifier = context.identifier(), weakThis = WeakPtr { this }, taskIdentifier = m_nextTaskIdentifier](auto& document) mutable {
+    context.postTaskToResponsibleDocument([configuration = WTF::move(configuration), contextIdentifier = context.identifier(), weakThis = WeakPtr { this }, taskIdentifier = m_nextTaskIdentifier](auto& document) mutable {
         gatherDecodingInfo(document, toPlatform(WTF::move(configuration)), [contextIdentifier, weakThis = WTF::move(weakThis), taskIdentifier](auto&& result) mutable {
-            ScriptExecutionContext::postTaskTo(contextIdentifier, [weakThis = WTF::move(weakThis), taskIdentifier, result = WTF::move(result).isolatedCopy()](auto&) mutable {
+            ScriptExecutionContext::postTaskTo(contextIdentifier, [weakThis = WTF::move(weakThis), taskIdentifier, result = WTF::move(result)](auto&) mutable {
                 if (!weakThis)
                     return;
                 if (auto callback = weakThis->m_decodingTasks.take(taskIdentifier))
@@ -329,9 +329,9 @@ void MediaCapabilities::encodingInfo(ScriptExecutionContext& context, MediaEncod
     }
 
     m_encodingTasks.add(++m_nextTaskIdentifier, WTF::move(callback));
-    context.postTaskToResponsibleDocument([configuration = WTF::move(configuration).isolatedCopy(), contextIdentifier = context.identifier(), weakThis = WeakPtr { this }, taskIdentifier = m_nextTaskIdentifier](auto& document) mutable {
+    context.postTaskToResponsibleDocument([configuration = WTF::move(configuration), contextIdentifier = context.identifier(), weakThis = WeakPtr { this }, taskIdentifier = m_nextTaskIdentifier](auto& document) mutable {
         gatherEncodingInfo(document, toPlatform(WTF::move(configuration)), [contextIdentifier, weakThis = WTF::move(weakThis), taskIdentifier](auto&& result) mutable {
-            ScriptExecutionContext::postTaskTo(contextIdentifier, [weakThis = WTF::move(weakThis), taskIdentifier, result = WTF::move(result).isolatedCopy()](auto&) mutable {
+            ScriptExecutionContext::postTaskTo(contextIdentifier, [weakThis = WTF::move(weakThis), taskIdentifier, result = WTF::move(result)](auto&) mutable {
                 if (!weakThis)
                     return;
                 if (auto callback = weakThis->m_encodingTasks.take(taskIdentifier))

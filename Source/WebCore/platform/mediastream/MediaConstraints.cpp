@@ -736,21 +736,6 @@ void IntConstraint::logAsInt(MediaConstraintType constraintType) const
     WTFLogAlways("IntConstraint %d, min %d, max %d, exact %d, ideal %d", static_cast<int>(constraintType), m_min ? *m_min : -1, m_max ? *m_max : -1, m_exact ? *m_exact : -1, m_ideal ? *m_ideal : -1);
 }
 
-StringConstraint StringConstraint::isolatedCopy() const
-{
-    return StringConstraint(MediaConstraint { DataType::String }, crossThreadCopy(m_exact), crossThreadCopy(m_ideal));
-}
-
-MediaTrackConstraintSetMap MediaTrackConstraintSetMap::isolatedCopy() const
-{
-    return { m_width, m_height, m_sampleRate, m_sampleSize, m_aspectRatio, m_frameRate, m_volume, m_echoCancellation, m_displaySurface, m_logicalSurface, crossThreadCopy(m_facingMode), crossThreadCopy(m_deviceId), crossThreadCopy(m_groupId), crossThreadCopy(m_whiteBalanceMode), m_zoom, m_torch, m_backgroundBlur, m_powerEfficient };
-}
-
-MediaConstraints MediaConstraints::isolatedCopy() const
-{
-    return { crossThreadCopy(mandatoryConstraints), crossThreadCopy(advancedConstraints), isValid };
-}
-
 NODELETE static bool isAllowedRequiredConstraintForDeviceSelection(MediaConstraints::DeviceType deviceType, MediaConstraintType type)
 {
     // https://w3c.github.io/mediacapture-main/#dfn-allowed-required-constraints-for-device-selection

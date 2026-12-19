@@ -161,7 +161,7 @@ GStreamerVideoDecoder::~GStreamerVideoDecoder()
 
 Ref<VideoDecoder::DecodePromise> GStreamerVideoDecoder::decode(VideoEncodedData&& frame)
 {
-    return invokeAsync(gstDecoderWorkQueue(), [frame = WTF::move(frame).isolatedCopy(), decoder = m_internalDecoder] mutable {
+    return invokeAsync(gstDecoderWorkQueue(), [frame = WTF::move(frame), decoder = m_internalDecoder] mutable {
         return decoder->decode(WTF::move(frame));
     });
 }

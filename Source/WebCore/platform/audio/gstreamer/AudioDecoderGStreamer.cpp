@@ -130,7 +130,7 @@ GStreamerAudioDecoder::~GStreamerAudioDecoder()
 
 Ref<AudioDecoder::DecodePromise> GStreamerAudioDecoder::decode(AudioEncodedData&& data)
 {
-    return invokeAsync(gstDecoderWorkQueue(), [data = WTF::move(data).isolatedCopy(), decoder = m_internalDecoder] mutable {
+    return invokeAsync(gstDecoderWorkQueue(), [data = WTF::move(data), decoder = m_internalDecoder] mutable {
         return decoder->decode(WTF::move(data));
     });
 }

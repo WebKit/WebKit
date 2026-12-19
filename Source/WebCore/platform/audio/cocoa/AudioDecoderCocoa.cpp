@@ -256,7 +256,7 @@ std::expected<std::pair<FourCharCode, std::optional<AudioStreamDescription::PCMF
 
 Ref<AudioDecoder::DecodePromise> AudioDecoderCocoa::decode(AudioEncodedData&& data)
 {
-    return invokeAsync(queueSingleton(), [data = WTF::move(data).isolatedCopy(), decoder = m_internalDecoder] mutable {
+    return invokeAsync(queueSingleton(), [data = WTF::move(data), decoder = m_internalDecoder] mutable {
         return decoder->decode(WTF::move(data));
     });
 }

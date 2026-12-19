@@ -52,9 +52,6 @@ struct WebCodecsVideoEncoderConfig {
     LatencyMode latencyMode { LatencyMode::Quality };
     std::optional<AvcEncoderConfig> avc;
     std::optional<HevcEncoderConfig> hevc;
-
-    WebCodecsVideoEncoderConfig isolatedCopy() && { return { WTF::move(codec).isolatedCopy(), width, height, displayWidth, displayHeight, bitrate, framerate, hardwareAcceleration, alpha, WTF::move(scalabilityMode).isolatedCopy(), bitrateMode, latencyMode, avc, hevc }; }
-    WebCodecsVideoEncoderConfig isolatedCopy() const & { return { codec.isolatedCopy(), width, height, displayWidth, displayHeight, bitrate, framerate, hardwareAcceleration, alpha, scalabilityMode.isolatedCopy(), bitrateMode, latencyMode, avc, hevc }; }
 };
 
 inline bool isSameConfigurationExceptBitrateAndFramerate(const WebCodecsVideoEncoderConfig& a, const WebCodecsVideoEncoderConfig& b)
@@ -76,5 +73,7 @@ inline bool isSameConfigurationExceptBitrateAndFramerate(const WebCodecsVideoEnc
 }
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::WebCodecsVideoEncoderConfig> = true;
 
 #endif // ENABLE(WEB_CODECS)

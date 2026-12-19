@@ -45,10 +45,10 @@ struct RTCIceCandidateFields {
     String relatedAddress;
     std::optional<unsigned short> relatedPort;
     String usernameFragment;
-
-    RTCIceCandidateFields isolatedCopy() && { return { WTF::move(foundation).isolatedCopy(), component, priority, WTF::move(address).isolatedCopy(), protocol, port, type, tcpType, WTF::move(relatedAddress).isolatedCopy(), relatedPort, WTF::move(usernameFragment).isolatedCopy() }; }
 };
 
 std::optional<RTCIceCandidateFields> parseIceCandidateSDP(const String&);
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::RTCIceCandidateFields> = true;

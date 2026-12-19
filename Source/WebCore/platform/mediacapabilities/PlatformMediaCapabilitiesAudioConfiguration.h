@@ -35,19 +35,8 @@ struct PlatformMediaCapabilitiesAudioConfiguration {
     std::optional<uint64_t> bitrate;
     std::optional<uint32_t> samplerate;
     std::optional<bool> spatialRendering;
-
-    PlatformMediaCapabilitiesAudioConfiguration isolatedCopy() const &;
-    PlatformMediaCapabilitiesAudioConfiguration isolatedCopy() &&;
 };
 
-inline PlatformMediaCapabilitiesAudioConfiguration PlatformMediaCapabilitiesAudioConfiguration::isolatedCopy() const &
-{
-    return { contentType.isolatedCopy(), channels.isolatedCopy(), bitrate, samplerate, spatialRendering };
-}
-
-inline PlatformMediaCapabilitiesAudioConfiguration PlatformMediaCapabilitiesAudioConfiguration::isolatedCopy() &&
-{
-    return { WTF::move(contentType).isolatedCopy(), WTF::move(channels).isolatedCopy(), bitrate, samplerate, spatialRendering };
-}
-
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PlatformMediaCapabilitiesAudioConfiguration> = true;
