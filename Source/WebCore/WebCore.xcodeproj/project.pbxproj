@@ -59,6 +59,7 @@
 
 /* Begin PBXBuildFile section */
 		34B6CCC60F13AA23BBCDC7D2 /* TaskPriority.h in Headers */ = {isa = PBXBuildFile; fileRef = 1001E771736AA4A1C98FEEC0 /* TaskPriority.h */; };
+		82E2AF5FAFD9A6C12E56D1B2 /* LayoutIntegrationGridContainerSizes.h in Headers */ = {isa = PBXBuildFile; fileRef = AC7884B0524693B2FE754249 /* LayoutIntegrationGridContainerSizes.h */; };
 		B37D5734449A2CF7D02E4B5A /* RasterDrawingOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 2346E0FF92D1BDEFA870881B /* RasterDrawingOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0E527AEF888254BE1ED24498 /* InspectorObjectIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = DDB320A5233FB9CC6D07408D /* InspectorObjectIdentifier.h */; };
 		2E86B6A6E3E4C9B02D5AAD6D /* CSSValueKeywords.serialization.in in Headers */ = {isa = PBXBuildFile; fileRef = A41992C7F8B4034E8D8344E8 /* CSSValueKeywords.serialization.in */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -7847,6 +7848,7 @@
 
 /* Begin PBXFileReference section */
 		007F5A3B4970492C6D055ADA /* WebGLTexImageSourceSizing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebGLTexImageSourceSizing.h; sourceTree = "<group>"; };
+		52A2C562C5D1613D81D78AFC /* LayoutIntegrationGridContainerSizes.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = LayoutIntegrationGridContainerSizes.cpp; sourceTree = "<group>"; };
 		596EC66841C2F3BBC96D7EE3 /* ApplePayDelegateSessionUpdate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ApplePayDelegateSessionUpdate.h; sourceTree = "<group>"; };
 		5DA6A9774EA3DE873A2EEC58 /* CanvasPrintRecorder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CanvasPrintRecorder.h; sourceTree = "<group>"; };
 		64E2FEE3C3B0AE4998EFBA58 /* ApplePayDelegateSessionUpdate.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = ApplePayDelegateSessionUpdate.idl; sourceTree = "<group>"; };
@@ -7857,6 +7859,7 @@
 		910EA95CFF21778DB939BDBC /* LocalizedDateWidthCache.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LocalizedDateWidthCache.h; sourceTree = "<group>"; };
 		995B9A9688FE73824BE0085A /* DocumentPictureInPictureEvent.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = DocumentPictureInPictureEvent.idl; sourceTree = "<group>"; };
 		A72BABAD95B13D76675E99DB /* DocumentPictureInPictureEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DocumentPictureInPictureEvent.cpp; sourceTree = "<group>"; };
+		AC7884B0524693B2FE754249 /* LayoutIntegrationGridContainerSizes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LayoutIntegrationGridContainerSizes.h; sourceTree = "<group>"; };
 		B5DD6607340C81D7E8B9964A /* JSImageDataDOMJIT.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSImageDataDOMJIT.cpp; sourceTree = "<group>"; };
 		B6CFDB088659926DDA8801CE /* JSApplePayDelegateSessionUpdate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSApplePayDelegateSessionUpdate.h; sourceTree = "<group>"; };
 		CA598F5455BC441BACFC465F /* DocumentPictureInPictureEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DocumentPictureInPictureEvent.h; sourceTree = "<group>"; };
@@ -32754,6 +32757,8 @@
 		72BEE7CB2E79E30800026436 /* grid */ = {
 			isa = PBXGroup;
 			children = (
+				52A2C562C5D1613D81D78AFC /* LayoutIntegrationGridContainerSizes.cpp */,
+				AC7884B0524693B2FE754249 /* LayoutIntegrationGridContainerSizes.h */,
 				A52460E42FF48CE4003567A5 /* LayoutIntegrationGridContent.h */,
 				A5FA575D2E85BFDE00EF058F /* LayoutIntegrationGridCoverage.cpp */,
 				A5FA575C2E85BFDE00EF058F /* LayoutIntegrationGridCoverage.h */,
@@ -48075,6 +48080,7 @@
 				E418025523D4549B00FFB071 /* LayoutIntegrationBoxTreeUpdater.h in Headers */,
 				6FAC251F281326580045683F /* LayoutIntegrationFlexLayout.h in Headers */,
 				E43E64F72C6365EE0060F493 /* LayoutIntegrationFormattingContextLayout.h in Headers */,
+				82E2AF5FAFD9A6C12E56D1B2 /* LayoutIntegrationGridContainerSizes.h in Headers */,
 				A52460E52FF48CE4003567A5 /* LayoutIntegrationGridContent.h in Headers */,
 				A5FA575E2E85BFE500EF058F /* LayoutIntegrationGridCoverage.h in Headers */,
 				72251B5B2E8121D700CC964B /* LayoutIntegrationGridLayout.h in Headers */,
