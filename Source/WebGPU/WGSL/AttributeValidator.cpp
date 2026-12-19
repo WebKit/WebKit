@@ -74,7 +74,7 @@ public:
     void visit(AST::CallExpression&) override;
 
 private:
-    bool parseBuiltin(AST::Function*, std::optional<Builtin>&, AST::Attribute&);
+    bool parseBuiltin(AST::Function*, std::optional<Builtin>&, AST::Attribute&, AST::DepthMode* = nullptr);
     bool parseInterpolate(std::optional<AST::Interpolation>&, AST::Attribute&);
     bool parseInvariant(bool&, AST::Attribute&);
     bool parseLocation(AST::Function*, std::optional<unsigned>&, AST::Attribute&, const Type*);
@@ -213,7 +213,7 @@ void AttributeValidator::visit(AST::Function& function)
         if (hasError()) [[unlikely]]
             return;
 
-        if (parseBuiltin(&function, function.m_returnTypeBuiltin, attribute))
+        if (parseBuiltin(&function, function.m_returnTypeBuiltin, attribute, &function.m_returnTypeDepthMode))
             continue;
 
         if (parseInterpolate(function.m_returnTypeInterpolation, attribute))
@@ -542,7 +542,7 @@ void AttributeValidator::visit(AST::StructureMember& member)
         if (hasError()) [[unlikely]]
             return;
 
-        if (parseBuiltin(nullptr, member.m_builtin, attribute))
+        if (parseBuiltin(nullptr, member.m_builtin, attribute, &member.m_depthMode))
             continue;
 
         if (parseInterpolate(member.m_interpolation, attribute))
@@ -1032,7 +1032,7 @@ void AttributeValidator::visit(AST::IfStatement& statement)
     AST::Visitor::visit(statement);
 }
 
-bool AttributeValidator::parseBuiltin(AST::Function* function, std::optional<Builtin>& builtin, AST::Attribute& attribute)
+bool AttributeValidator::parseBuiltin(AST::Function* function, std::optional<Builtin>& builtin, AST::Attribute& attribute, AST::DepthMode* depthMode)
 {
     auto* builtinAttribute = dynamicDowncast<AST::BuiltinAttribute>(attribute);
     if (!builtinAttribute)
@@ -1044,6 +1044,8 @@ bool AttributeValidator::parseBuiltin(AST::Function* function, std::optional<Bui
     }
 
     update(attribute.span(), builtin, builtinAttribute->builtin());
+    if (depthMode && !hasError())
+        *depthMode = builtinAttribute->depthMode();
     return true;
 }
 

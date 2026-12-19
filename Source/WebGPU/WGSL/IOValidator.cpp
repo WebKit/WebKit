@@ -72,7 +72,7 @@ private:
 
     void validateBuiltinIO(const SourceSpan&, const Type*, ShaderStage, Builtin, Direction, Builtins&);
     void validateLocationIO(const SourceSpan&, const Type*, ShaderStage, unsigned, Locations&);
-    void validateStructIO(ShaderStage, const Types::Struct&, Direction, Builtins&, Locations&);
+    void validateStructIO(ShaderStage, const Types::Struct&, Direction, Builtins&, Locations&, AST::DepthMode* = nullptr);
     void validateInterpolationIO(const SourceSpan&, ShaderStage, Direction, const Type*, const std::optional<AST::Interpolation>&);
 
     template<typename... Arguments>
@@ -327,17 +327,21 @@ void IOValidator::validateEntryPointIO(const CallGraph::EntryPoint& entryPoint)
         return;
     }
 
+    bool hasPositionInput = builtins.contains(Builtin::Position);
     builtins.clear();
     locations.clear();
     const auto& span = function.maybeReturnType()->span();
     const auto* type = function.maybeReturnType()->inferredType();
+    AST::DepthMode fragDepthMode = AST::DepthMode::Any;
 
     if (auto builtin = function.returnTypeBuiltin()) {
         CHECK(validateBuiltinIO(span, type, entryPoint.stage, *builtin, Direction::Output, builtins));
+        if (*builtin == Builtin::FragDepth)
+            fragDepthMode = function.returnTypeDepthMode();
     } else if (auto location = function.returnTypeLocation()) {
         CHECK(validateLocationIO(span, type, entryPoint.stage, *location, locations));
     } else if (auto* structType = std::get_if<Types::Struct>(type)) {
-        CHECK(validateStructIO(entryPoint.stage, *structType, Direction::Output, builtins, locations));
+        CHECK(validateStructIO(entryPoint.stage, *structType, Direction::Output, builtins, locations, &fragDepthMode));
     } else [[unlikely]] {
         error(span, "missing entry point IO attribute on return type"_s);
         return;
@@ -345,6 +349,9 @@ void IOValidator::validateEntryPointIO(const CallGraph::EntryPoint& entryPoint)
 
     if (entryPoint.stage == ShaderStage::Vertex && !builtins.contains(Builtin::Position)) [[unlikely]]
         error(span, "a vertex shader must include the 'position' builtin in its return type"_s);
+
+    if (entryPoint.stage == ShaderStage::Fragment && hasPositionInput && fragDepthMode != AST::DepthMode::Any) [[unlikely]]
+        error(span, "@builtin(frag_depth, "_s, fragDepthMode == AST::DepthMode::Less ? "less"_s : "greater"_s, ") cannot be used in a fragment shader that also uses @builtin(position)"_s);
 }
 
 void IOValidator::validateBuiltinIO(const SourceSpan& span, const Type* type, ShaderStage stage, Builtin builtin, Direction direction, Builtins& builtins)
@@ -516,7 +523,7 @@ void IOValidator::validateInterpolationIO(const SourceSpan& span, ShaderStage st
     }
 }
 
-void IOValidator::validateStructIO(ShaderStage stage, const Types::Struct& structType, Direction direction, Builtins& builtins, Locations& locations)
+void IOValidator::validateStructIO(ShaderStage stage, const Types::Struct& structType, Direction direction, Builtins& builtins, Locations& locations, AST::DepthMode* fragDepthMode)
 {
     for (auto& member : structType.structure.members()) {
         const auto& span = member.span();
@@ -526,6 +533,8 @@ void IOValidator::validateStructIO(ShaderStage stage, const Types::Struct& struc
             validateBuiltinIO(span, type, stage, *builtin, direction, builtins);
             if (hasError()) [[unlikely]]
                 return;
+            if (*builtin == Builtin::FragDepth && fragDepthMode)
+                *fragDepthMode = member.depthMode();
             continue;
         }
 
