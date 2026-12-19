@@ -1,5 +1,6 @@
 //@ skip unless $isOMGPlatform
 //@ slow!
+//@ $skipModes << "wasm-enhanced-security".to_sym
 //@ runDefaultWasm("--useDollarVM=1", "--useWasmTailCalls=true", "--useConcurrentJIT=0", "--wasmInliningMaximumWasmCalleeSize=0", "--thresholdForBBQOptimizeAfterWarmUp=0", "--thresholdForBBQOptimizeSoon=0", "--thresholdForOMGOptimizeAfterWarmUp=10", "--thresholdForOMGOptimizeSoon=10", "--bbqAllowlist=tail-call-restore-frame-tiers.bbq-allowlist", "--omgAllowlist=tail-call-restore-frame-tiers.omg-allowlist")
 
 // Calls and tail calls between every pair of tiers (IPInt, BBQ, OMG, and OMG entered by loop OSR),

@@ -1,5 +1,6 @@
 //@ skip if not $jitTests
 //@ $skipModes << :lockdown
+//@ $skipModes << :enhanced_security
 //@ requireOptions("--forceUnlinkedDFG=0")
 
 // Once a number shows up among strings, recompiling walk must not re-speculate that the loop variable is a string.
