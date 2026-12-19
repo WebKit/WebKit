@@ -96,6 +96,7 @@ bool isValidMarkerStyleProperty(CSSPropertyID id)
     case CSSPropertyID::LetterSpacing:
     case CSSPropertyID::LineBreak:
     case CSSPropertyID::LineHeight:
+    case CSSPropertyID::LinkParameters:
     case CSSPropertyID::ListStyle:
     case CSSPropertyID::OverflowWrap:
     case CSSPropertyID::Quotes:
