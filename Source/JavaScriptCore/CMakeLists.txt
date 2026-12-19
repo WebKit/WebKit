@@ -1063,6 +1063,7 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     runtime/ArrayConstructor.h
     runtime/ArrayConventions.h
     runtime/ArrayIteratorPrototype.h
+    runtime/ArrayIteratorPrototypeInlines.h
     runtime/ArrayPrototype.h
     runtime/ArrayStorage.h
     runtime/ArrayStorageInlines.h
