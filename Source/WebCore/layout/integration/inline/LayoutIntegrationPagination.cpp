@@ -153,8 +153,6 @@ std::pair<Vector<LineAdjustment>, std::optional<LayoutRestartLine>> computeAdjus
         ++lineIndex;
     }
 
-    flow.clearDidBreakAtLineToAvoidWidow();
-
     if (!previousPageBreakIndex)
         return { };
 

@@ -114,7 +114,6 @@ static_assert(sizeof(RenderBlockFlow::MarginInfo) == sizeof(SameSizeAsMarginInfo
 RenderBlockFlowRareData::RenderBlockFlowRareData(const RenderBlockFlow& block)
     : m_margins(positiveMarginBeforeDefault(block), negativeMarginBeforeDefault(block), positiveMarginAfterDefault(block), negativeMarginAfterDefault(block))
     , m_lineBreakToAvoidWidow(-1)
-    , m_didBreakAtLineToAvoidWidow(false)
     , m_hasPercentageBasisForDescendants(false)
 {
 }
@@ -2385,7 +2384,6 @@ NODELETE static void clearShouldBreakAtLineToAvoidWidowIfNeeded(RenderBlockFlow&
     if (!blockFlow.shouldBreakAtLineToAvoidWidow())
         return;
     blockFlow.clearShouldBreakAtLineToAvoidWidow();
-    blockFlow.setDidBreakAtLineToAvoidWidow();
 }
 
 RenderBlockFlow::LinePaginationAdjustment RenderBlockFlow::computeLineAdjustmentForPagination(const InlineIterator::LineBoxIterator& lineBox, LayoutUnit delta, LayoutUnit floatMinimumBottom)
@@ -2507,25 +2505,7 @@ RenderBlockFlow::LinePaginationAdjustment RenderBlockFlow::computeLineAdjustment
 void RenderBlockFlow::setBreakAtLineToAvoidWidow(int lineToBreak)
 {
     ASSERT(lineToBreak >= 0);
-    ASSERT(!ensureRareBlockFlowData().m_didBreakAtLineToAvoidWidow);
     ensureRareBlockFlowData().m_lineBreakToAvoidWidow = lineToBreak;
-}
-
-void RenderBlockFlow::setDidBreakAtLineToAvoidWidow()
-{
-    ASSERT(!shouldBreakAtLineToAvoidWidow());
-    if (!hasRareBlockFlowData())
-        return;
-
-    rareBlockFlowData()->m_didBreakAtLineToAvoidWidow = true;
-}
-
-void RenderBlockFlow::clearDidBreakAtLineToAvoidWidow()
-{
-    if (!hasRareBlockFlowData())
-        return;
-
-    rareBlockFlowData()->m_didBreakAtLineToAvoidWidow = false;
 }
 
 void RenderBlockFlow::clearShouldBreakAtLineToAvoidWidow() const

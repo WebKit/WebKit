@@ -114,7 +114,6 @@ public:
 
     std::optional<LayoutUnit> m_percentageBasisForDescendants;
 
-    bool m_didBreakAtLineToAvoidWidow : 1;
     bool m_hasPercentageBasisForDescendants : 1;
 };
 
@@ -280,9 +279,6 @@ public:
     NODELETE void clearShouldBreakAtLineToAvoidWidow() const;
     int lineBreakToAvoidWidow() const { return hasRareBlockFlowData() ? rareBlockFlowData()->m_lineBreakToAvoidWidow : -1; }
     void setBreakAtLineToAvoidWidow(int);
-    NODELETE void clearDidBreakAtLineToAvoidWidow();
-    NODELETE void setDidBreakAtLineToAvoidWidow();
-    bool didBreakAtLineToAvoidWidow() const { return hasRareBlockFlowData() && rareBlockFlowData()->m_didBreakAtLineToAvoidWidow; }
 
     RenderMultiColumnFlow* multiColumnFlow() const { return hasRareBlockFlowData() ? multiColumnFlowSlowCase() : nullptr; }
     NODELETE RenderMultiColumnFlow* multiColumnFlowSlowCase() const;
