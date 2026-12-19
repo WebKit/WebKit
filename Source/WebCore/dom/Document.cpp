@@ -3696,6 +3696,9 @@ void Document::willBeRemovedFromFrame()
         rtcNetworkManager->unregisterMDNSNames();
 #endif
 
+    if (RefPtr frame = this->frame())
+        frame->loader().client().documentDestroyed(identifier());
+
     setActiveServiceWorker(nullptr);
     setServiceWorkerConnection(nullptr);
 

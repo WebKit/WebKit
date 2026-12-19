@@ -1,0 +1,18 @@
+The network process records a top-level document's origin and policy container, including its COOP, and they match the document's own.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+origin: http://127.0.0.1:8000
+csp: img-src 'none' (1)
+coep: 0/0
+coop: 0/1
+document isolation policy: 0
+referrer policy: 3
+ip address space: 2
+
+PASS networkRecord is documentRecord
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

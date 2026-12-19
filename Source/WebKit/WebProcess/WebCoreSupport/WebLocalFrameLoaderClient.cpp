@@ -105,6 +105,7 @@
 #include <WebCore/PluginData.h>
 #include <WebCore/PluginDocument.h>
 #include <WebCore/PolicyChecker.h>
+#include <WebCore/PolicyContainer.h>
 #include <WebCore/ProgressTracker.h>
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/ResourceError.h>
@@ -244,6 +245,23 @@ void WebLocalFrameLoaderClient::documentLoaderDetached(WebCore::NavigationIdenti
 {
     if (RefPtr page = m_frame->page(); page && loadWillContinueInAnotherProcess == LoadWillContinueInAnotherProcess::No)
         page->send(Messages::WebPageProxy::DidDestroyNavigation(navigationID));
+}
+
+void WebLocalFrameLoaderClient::documentCommitted(ScriptExecutionContextIdentifier resultingClientIdentifier, ScriptExecutionContextIdentifier documentIdentifier)
+{
+    if (RefPtr networkProcessConnection = WebProcess::singleton().existingNetworkProcessConnection())
+        protect(networkProcessConnection->connection())->send(Messages::NetworkConnectionToWebProcess::DocumentCommitted { resultingClientIdentifier.object(), documentIdentifier.object() }, 0);
+}
+
+void WebLocalFrameLoaderClient::documentDestroyed(ScriptExecutionContextIdentifier identifier)
+{
+    if (RefPtr networkProcessConnection = WebProcess::singleton().existingNetworkProcessConnection())
+        protect(networkProcessConnection->connection())->send(Messages::NetworkConnectionToWebProcess::DocumentDestroyed { identifier.object() }, 0);
+}
+
+void WebLocalFrameLoaderClient::networkClientSettingsForTesting(ScriptExecutionContextIdentifier documentIdentifier, CompletionHandler<void(std::optional<SecurityOriginData>&&, PolicyContainer&&)>&& completionHandler)
+{
+    protect(WebProcess::singleton().ensureNetworkProcessConnection().connection())->sendWithAsyncReply(Messages::NetworkConnectionToWebProcess::ClientSettingsForTesting { documentIdentifier.object() }, WTF::move(completionHandler), 0);
 }
 
 void WebLocalFrameLoaderClient::assignIdentifierToInitialRequest(ResourceLoaderIdentifier identifier, DocumentLoader* loader, const ResourceRequest& request)

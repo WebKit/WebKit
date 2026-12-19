@@ -1,0 +1,21 @@
+<!DOCTYPE html><!-- webkit-test-runner [ allowTestOnlyIPC=true ] -->
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("The network process records a top-level document's origin and policy container, including its COOP, and they match the document's own.");
+jsTestIsAsync = true;
+
+
+window.onload = () => {
+    // Report-only COOP keeps the opener relationship, so the test can still reach the popup's document.
+    const query = "coop-report-only=same-origin&referrer-policy=same-origin&csp=" + encodeURIComponent("img-src 'none'");
+    popup = window.open("resources/document-with-policies.py?" + query);
+    popup.onload = async () => {
+        networkRecord = await internals.networkDocumentRecord(popup.document);
+        documentRecord = internals.documentPolicyRecord(popup.document);
+        debug(networkRecord);
+        shouldBe("networkRecord", "documentRecord");
+        popup.close();
+        finishJSTest();
+    };
+};
+</script>

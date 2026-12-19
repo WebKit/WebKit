@@ -60,6 +60,7 @@
 #include <WebCore/PushSubscriptionIdentifier.h>
 #include <WebCore/RTCDataChannelIdentifier.h>
 #include <WebCore/RegistrableDomain.h>
+#include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/SecurityOriginData.h>
 #include <WebCore/WebSocketIdentifier.h>
 #include <WebCore/WebTransportConnectionInfo.h>
@@ -70,6 +71,7 @@
 #include <wtf/RefCounted.h>
 #include <wtf/SHA1.h>
 #include <wtf/URLHash.h>
+#include <wtf/UniqueRef.h>
 #include <wtf/Variant.h>
 
 #if ENABLE(IPC_TESTING_API)
@@ -108,6 +110,7 @@ enum class ShouldPartitionCookie : bool;
 struct ClientOrigin;
 struct Cookie;
 struct CookieStoreGetOptions;
+struct NetworkClientSettings;
 struct PolicyContainer;
 struct RequestStorageAccessResult;
 struct SameSiteInfo;
@@ -221,6 +224,9 @@ public:
         WebCore::SecurityOriginData origin;
     };
     void recordLocalNetworkAccessFrame(WebCore::FrameIdentifier, LocalNetworkAccessFrameRecord&&);
+
+    void addPendingClientSettings(WTF::UUID resultingClientIdentifier, WebCore::NetworkClientSettings&&);
+    void removePendingClientSettings(WTF::UUID resultingClientIdentifier);
     std::optional<LocalNetworkAccessFrameRecord> localNetworkAccessFrameRecord(WebCore::FrameIdentifier, std::optional<WebCore::FrameIdentifier> parentFrameID) const;
 
     void didCleanupResourceLoader(NetworkResourceLoader&);
@@ -335,6 +341,10 @@ private:
 
     void didFinishPreconnection(WebCore::ResourceLoaderIdentifier preconnectionIdentifier, const WebCore::ResourceError&);
     NODELETE NetworkStorageSession* storageSession();
+
+    void documentCommitted(WTF::UUID resultingClientIdentifier, WTF::UUID documentIdentifier);
+    void documentDestroyed(WTF::UUID identifier);
+    void clientSettingsForTesting(WTF::UUID documentIdentifier, CompletionHandler<void(std::optional<WebCore::SecurityOriginData>&&, WebCore::PolicyContainer&&)>&&);
 
     // IPC::Connection::Client
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
@@ -605,6 +615,8 @@ private:
     Vector<ResourceNetworkActivityTracker> m_networkActivityTrackers;
     HashMap<WebCore::PageIdentifier, NetworkActivityTracker::CompletionCode> m_lastRootActivityCompletionCodesForTesting;
     HashMap<WebCore::FrameIdentifier, LocalNetworkAccessFrameRecord> m_localNetworkAccessFrameRecords;
+    HashMap<WebCore::ScriptExecutionContextIdentifier, UniqueRef<WebCore::NetworkClientSettings>> m_pendingClientSettings;
+    HashMap<WebCore::ScriptExecutionContextIdentifier, UniqueRef<WebCore::NetworkClientSettings>> m_clientSettings;
 
     HashMap<WebCore::ResourceLoaderIdentifier, std::unique_ptr<WebCore::NetworkLoadInformation>> m_networkLoadInformationByID;
     HashSet<WebCore::DeferredFetchIdentifier> m_deferredFetchQuotaReservations;

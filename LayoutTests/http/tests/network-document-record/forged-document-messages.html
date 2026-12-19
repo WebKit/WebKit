@@ -1,0 +1,65 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true allowTestOnlyIPC=true ] -->
+<title>Document record messages from the web process can only promote records the network process created, and can only remove that process's own records</title>
+<p>This test passes if it prints PASS.</p>
+<pre id="result"></pre>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+
+const failures = [];
+
+function expect(description, actual, expected)
+{
+    if (actual !== expected)
+        failures.push(`FAIL: ${description} (expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)})`);
+}
+
+function uuidFromString(string)
+{
+    const hex = string.replaceAll("-", "");
+    return { high: BigInt("0x" + hex.slice(0, 16)), low: BigInt("0x" + hex.slice(16)) };
+}
+
+function randomUUID()
+{
+    return uuidFromString(crypto.randomUUID());
+}
+
+async function runTest()
+{
+    // Without the IPC testing API (release builds) there is nothing to forge.
+    if (!window.IPC || !window.internals)
+        return;
+
+    const { CoreIPC } = await import("/ipc/coreipc.js");
+    const networking = CoreIPC.Networking.NetworkConnectionToWebProcess;
+    const connection = 0;
+    const ownIdentifier = uuidFromString(internals.documentIdentifier(document));
+    const hasRecord = documentIdentifier => new Promise(resolve => {
+        networking.ClientSettingsForTesting(connection, { documentIdentifier }, reply => resolve(!!reply.origin && Object.hasOwn(reply.origin, "optionalValue")));
+    });
+    const originalRecord = await internals.networkDocumentRecord(document);
+    expect("the test document has a record", originalRecord !== null, true);
+
+    // No response created a pending record for this identifier, so committing it must not invent one.
+    const unknownDocument = randomUUID();
+    networking.DocumentCommitted(connection, { resultingClientIdentifier: randomUUID(), documentIdentifier: unknownDocument });
+    expect("committing an unissued identifier creates no record", await hasRecord(unknownDocument), false);
+
+    networking.DocumentCommitted(connection, { resultingClientIdentifier: randomUUID(), documentIdentifier: ownIdentifier });
+    expect("committing an unissued identifier onto a live document leaves its record", await internals.networkDocumentRecord(document), originalRecord);
+
+    networking.DocumentDestroyed(connection, { identifier: randomUUID() });
+    expect("destroying an unknown document leaves this record", await internals.networkDocumentRecord(document), originalRecord);
+
+    // A web process may drop its own records. This also confirms the identifiers above were encoded
+    // correctly, so the refusals were not misses on a mangled key.
+    networking.DocumentDestroyed(connection, { identifier: ownIdentifier });
+    expect("destroying this document removes its record", await internals.networkDocumentRecord(document), null);
+}
+
+runTest().catch(error => failures.push(`FAIL: ${error}`)).finally(() => {
+    document.getElementById("result").textContent = failures.length ? failures.join("\n") : "PASS";
+    testRunner?.notifyDone();
+});
+</script>

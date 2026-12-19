@@ -1,0 +1,60 @@
+CONSOLE MESSAGE: The Content Security Policy 'script-src 'self'' was delivered in report-only mode, but does not specify a 'report-to'; the policy will have no effect. Please either add a 'report-to' directive, or deliver the policy via the 'Content-Security-Policy' header.
+The network process records each committed frame document's origin and policy container, and they match the document's own.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+
+no policy headers
+origin: http://127.0.0.1:8000
+coep: 0/0
+coop: 0/0
+document isolation policy: 0
+referrer policy: 7
+ip address space: 2
+
+PASS networkRecord is documentRecord
+PASS removedRecord is null
+
+CSP, COEP and referrer policy headers
+origin: http://127.0.0.1:8000
+csp: img-src 'none' (1)
+csp: script-src 'self' (0)
+coep: 1/0
+coop: 0/0
+document isolation policy: 0
+referrer policy: 1
+ip address space: 2
+
+PASS networkRecord is documentRecord
+PASS removedRecord is null
+
+COOP header on an iframe
+origin: http://127.0.0.1:8000
+coep: 0/0
+coop: 0/0
+document isolation policy: 0
+referrer policy: 7
+ip address space: 2
+
+PASS networkRecord is documentRecord
+PASS removedRecord is null
+
+sandboxed iframe
+origin: http://127.0.0.1:8000
+csp: sandbox allow-scripts allow-same-origin (1)
+coep: 0/0
+coop: 0/0
+document isolation policy: 0
+referrer policy: 7
+ip address space: 2
+
+PASS networkRecord is documentRecord
+PASS removedRecord is null
+
+main document
+PASS mainRecord is internals.documentPolicyRecord(document)
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
