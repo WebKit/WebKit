@@ -447,6 +447,7 @@ void ValidatedFormListedElement::disabledStateChanged()
 void ValidatedFormListedElement::readOnlyStateChanged()
 {
     updateWillValidateAndValidity();
+    protect(asHTMLElement())->invalidateRendererState();
 }
 
 void ValidatedFormListedElement::updateWillValidateAndValidity()

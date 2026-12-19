@@ -86,6 +86,7 @@ private:
     void stopRepeatingTimer();
     void repeatingTimerFired();
     void setHovered(bool, Style::InvalidationScope, HitTestRequest) final;
+    void setUpDownState(UpDownState);
     bool shouldRespondToMouseEvents() const;
     bool isMouseFocusable() const final { return false; }
 

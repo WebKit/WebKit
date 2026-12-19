@@ -158,7 +158,7 @@ void HTMLFormControlElement::disabledStateChanged()
 {
     ValidatedFormListedElement::disabledStateChanged();
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
-        renderer->repaint();
+        invalidateRendererState();
 }
 
 void HTMLFormControlElement::requiredStateChanged()

@@ -141,24 +141,21 @@ void SpinButtonElement::defaultEventHandler(Event& event)
                         page->chrome().registerPopupOpeningObserver(*this);
                 }
             }
-            UpDownState oldUpDownState = m_upDownState;
             CheckedRef renderer = *this->renderer();
             switch (renderer->theme().innerSpinButtonLayout(renderer.get())) {
             case RenderTheme::InnerSpinButtonLayout::Vertical:
-                m_upDownState = local.y() < box->borderBoxHeight() / 2 ? Up : Down;
+                setUpDownState(local.y() < box->borderBoxHeight() / 2 ? Up : Down);
                 break;
             case RenderTheme::InnerSpinButtonLayout::HorizontalUpLeft:
-                m_upDownState = local.x() < box->borderBoxWidth() / 2 ? Up : Down;
+                setUpDownState(local.x() < box->borderBoxWidth() / 2 ? Up : Down);
                 break;
             case RenderTheme::InnerSpinButtonLayout::HorizontalUpRight:
-                m_upDownState = local.x() > box->borderBoxWidth() / 2 ? Up : Down;
+                setUpDownState(local.x() > box->borderBoxWidth() / 2 ? Up : Down);
                 break;
             }
-            if (m_upDownState != oldUpDownState)
-                renderer->repaint();
         } else {
             releaseCapture();
-            m_upDownState = Indeterminate;
+            setUpDownState(Indeterminate);
         }
     }
 
@@ -169,7 +166,15 @@ void SpinButtonElement::defaultEventHandler(Event& event)
 void SpinButtonElement::willOpenPopup()
 {
     releaseCapture();
-    m_upDownState = Indeterminate;
+    setUpDownState(Indeterminate);
+}
+
+void SpinButtonElement::setUpDownState(UpDownState state)
+{
+    if (m_upDownState == state)
+        return;
+    m_upDownState = state;
+    invalidateRendererState();
 }
 
 bool SpinButtonElement::willRespondToMouseMoveEvents() const
@@ -253,7 +258,7 @@ void SpinButtonElement::repeatingTimerFired()
 void SpinButtonElement::setHovered(bool flag, Style::InvalidationScope invalidationScope, HitTestRequest request)
 {
     if (!flag)
-        m_upDownState = Indeterminate;
+        setUpDownState(Indeterminate);
     HTMLDivElement::setHovered(flag, invalidationScope, request);
 }
 
