@@ -237,6 +237,14 @@ inline void BuilderState::setFontDescriptionTextAutospace(TextAutospace textAuto
     m_style->mutableFontDescriptionWithoutUpdate().setTextAutospace(toPlatform(textAutospace));
 }
 
+inline void BuilderState::setFontDescriptionTextAutospaceSize(TextAutospaceSize textAutospaceSize)
+{
+    if (m_style->textAutospaceSize() == textAutospaceSize)
+        return;
+
+    m_style->setTextAutospaceSize(WTF::move(textAutospaceSize));
+}
+
 inline void BuilderState::setFontDescriptionTextRenderingMode(TextRenderingMode textRenderingMode)
 {
     if (m_style->fontDescription().textRenderingMode() == textRenderingMode)

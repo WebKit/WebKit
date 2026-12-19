@@ -24,10 +24,14 @@
 
 #pragma once
 
+#include <WebCore/StylePrimitiveNumericTypes.h>
 #include <WebCore/StyleValueTypes.h>
 #include <WebCore/TextSpacing.h>
 
 namespace WebCore::Style {
+
+// <'text-autospace-size'> = <number [0,inf]>
+using TextAutospaceSize = Number<CSS::Nonnegative, float>;
 
 // <'text-autospace'> = normal | auto | no-autospace | [ ideograph-alpha || ideograph-numeric || insert ]
 // FIXME: Current spec is `normal | auto | no-autospace | [ [ ideograph-alpha || ideograph-numeric || punctuation ] || [ insert | replace ] ]`

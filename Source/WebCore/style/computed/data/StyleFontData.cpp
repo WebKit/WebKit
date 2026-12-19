@@ -39,12 +39,14 @@ DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(FontData);
 FontData::FontData()
     : letterSpacing(ComputedStyle::initialLetterSpacing())
     , wordSpacing(ComputedStyle::initialWordSpacing())
+    , textAutospaceSize(ComputedStyle::initialTextAutospaceSize())
 {
 }
 
 FontData::FontData(const FontData& o)
     : letterSpacing(o.letterSpacing)
     , wordSpacing(o.wordSpacing)
+    , textAutospaceSize(o.textAutospaceSize)
     , fontCascade(o.fontCascade)
 {
 }
@@ -58,6 +60,7 @@ bool FontData::operator==(const FontData& o) const
 {
     return letterSpacing == o.letterSpacing
         && wordSpacing == o.wordSpacing
+        && textAutospaceSize == o.textAutospaceSize
         && fontCascade == o.fontCascade;
 }
 
