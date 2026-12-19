@@ -71,6 +71,11 @@ PASS Local variable with initial keyword, defaulted
 PASS Local variable with initial keyword, no value via IACVT-capture
 PASS Default with initial keyword
 PASS initial appearing via fallback
+PASS Local variable with initial keyword, typed
+PASS Local variable with initial keyword, typed, defaulted
+PASS Local variable with initial keyword, typed, invalid argument
+PASS Local variable with initial keyword, typed, no value via IACVT-capture
+PASS Local variable with initial keyword, complex typed
 PASS Local variable with inherit keyword
 PASS Local variable with inherit keyword (nested)
 PASS Inheriting an invalid value

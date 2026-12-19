@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/META.yml
@@ -65,12 +63,14 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nested-declarations-cssom.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nested-declarations-matching.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nested-error-recovery.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nested-media-in-layer.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nested-rule-cssom-invalidation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nesting-basic-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nesting-basic-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nesting-basic.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nesting-braces-in-strings.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nesting-layer.html
-/LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nesting-revert-rule.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nesting-revert-rule.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nesting-type-selector-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/nesting-type-selector.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/parent-pseudo-in-placeholder-crash.html
@@ -79,6 +79,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/pseudo-where-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/serialize-group-rules-with-decls.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/set-selector-text.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/style-rule-style-after-insert-rule.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/supports-is-consistent-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/supports-is-consistent-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-nesting/supports-is-consistent.html

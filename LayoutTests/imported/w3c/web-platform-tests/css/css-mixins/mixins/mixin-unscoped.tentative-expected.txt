@@ -1,0 +1,14 @@
+
+FAIL The result can style a following sibling of the applying element assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL The result can style a general following sibling assert_equals: expected "rgb(0, 128, 0)" but got "rgba(0, 0, 0, 0)"
+PASS A sibling selector in the result does not match unrelated elements
+FAIL The result can style an ancestor of the applying element with :has() assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL The result can style a preceding sibling of the applying element with :has() assert_equals: expected "rgb(0, 128, 0)" but got "rgba(0, 0, 0, 0)"
+FAIL A nested rule in the result can style a sibling of a descendant assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL The result can use & after a combinator to match context outside the applying element assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Out-of-subtree parameters are invalid without suppressing literal styles assert_equals: expected "rgb(255, 0, 0)" but got "rgb(0, 0, 0)"
+FAIL Defaulted and nested mixin parameters are invalid outside the subtree assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Parameters are isolated per application assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Parameter visibility updates when an element moves across the subtree assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Mixins do not introduce implicit scope and respect explicit scope assert_equals: expected "rgb(0, 128, 0)" but got "rgba(0, 0, 0, 0)"
+

@@ -1,0 +1,10 @@
+
+PASS Nested rule with } in string value preserves declarations
+PASS Nested rule with } in string followed by more declarations in parent
+PASS Nested rule with { in string value preserves declarations
+PASS Nested rule with { in string followed by more declarations in parent
+PASS Nested rule with {} pair in string value preserves declarations
+PASS Multiple declarations after string containing } are all preserved
+PASS Nested rule with } in string: trailing custom properties do not corrupt the rule
+PASS Nested rule with } in string as only child of parent rule
+

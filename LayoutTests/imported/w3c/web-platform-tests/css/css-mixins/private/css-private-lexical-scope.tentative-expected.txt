@@ -1,0 +1,13 @@
+
+FAIL A private variable resolves on its declaring element assert_equals: expected "20px" but got "180px"
+FAIL Resolved private variables inherit but remain lexically private assert_equals: expected "20px" but got "2790px"
+FAIL A nested @private rule eclipses the outer binding assert_equals: expected "80px" but got "1500px"
+PASS A lexically visible private variable does not inherit to a sibling
+PASS Cycles between private variables are invalid at computed-value time
+PASS A function body does not capture the caller private scope
+PASS A valueless private declaration is ignored
+FAIL Private declarations can reference names from another block in the same scope assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL A nested private declaration can reference an enclosing private name assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL Ordinary assignments to private properties can reference enclosing private names assert_equals: expected "rgb(255, 0, 0)" but got "rgb(0, 0, 255)"
+FAIL A private declaration on a descendant can reference an enclosing private name assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 255)"
+

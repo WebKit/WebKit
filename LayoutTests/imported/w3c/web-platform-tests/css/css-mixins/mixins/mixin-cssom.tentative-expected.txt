@@ -7,4 +7,33 @@ PASS @apply is not legal at top level
 FAIL serialization of @mixin with parameters undefined is not an object (evaluating 'ss.cssRules[0].cssText')
 FAIL serialization of @mixin defined without a parameter list undefined is not an object (evaluating 'ss.cssRules[0].cssText')
 FAIL serialization of @apply with an empty contents block undefined is not an object (evaluating 'ss.cssRules[1].cssText')
+FAIL @function and @mixin serialize parameters consistently: --untyped assert_equals: expected 2 but got 1
+FAIL @function and @mixin serialize parameters consistently: --typed <length> assert_equals: expected 2 but got 1
+FAIL @function and @mixin serialize parameters consistently: --union type(<length> | auto): 10px assert_equals: expected 2 but got 1
+FAIL @function and @mixin serialize parameters consistently: --default: var(--color, red) assert_equals: expected 2 but got 1
+FAIL @function and @mixin serialize parameters consistently: --braces: {color: red} assert_equals: expected 2 but got 1
+FAIL @function and @mixin serialize parameters consistently: --empty:  assert_equals: expected 2 but got 1
+FAIL @function and @mixin serialize parameters consistently: --escaped\ name: red assert_equals: expected 2 but got 1
+FAIL @function and @mixin serialize parameters consistently: --first <length>: 1em, --second, --third: blue assert_equals: expected 2 but got 1
+FAIL serialization of @apply preserves arguments undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply preserves an argument containing a comma undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "{--custom: red}" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "{{color: red}}" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "var(--shade, red)" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "'red'" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "\"red" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "'red" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "\"red\\\"" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "\"red\\" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "'red\\" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "red\\\\" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "url(https://example.test/red" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "url(red\\)" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "var(--shade, [red" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "{red, var(--shade, [blue" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "{{color: red" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "red/* comment" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "var(--shade, red/* comment" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @apply round-trips argument "red\\" undefined is not an object (evaluating 'sheet.cssRules[0].cssRules[0].cssText')
+FAIL serialization of @contents preserves fallback declarations undefined is not an object (evaluating 'sheet.cssRules[0].cssText')
 

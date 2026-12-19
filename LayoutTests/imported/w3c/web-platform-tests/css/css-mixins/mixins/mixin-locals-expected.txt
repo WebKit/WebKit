@@ -7,12 +7,13 @@ This text should be green.
 This text should be green.
 This text should be green.
 
-FAIL Basic local support assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
-FAIL Mixin is not cached if locals are different assert_equals: expected "rgb(0, 0, 255)" but got "rgb(255, 0, 0)"
-FAIL Locals resolve against each other assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
-FAIL Locals resolve against parameters assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
-FAIL Parameters do not resolve against locals assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
-FAIL Locals after @result are seen assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Private variables and ordinary declarations in a mixin body assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL Mixin is not cached if private variables are different assert_equals: expected "rgb(0, 0, 255)" but got "rgb(255, 0, 0)"
+FAIL Private variables resolve against each other assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL Private variables resolve against parameters assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL Parameters do not resolve against the mixin body private variables assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Arguments and defaults use the applying rule private scope assert_equals: e4-private-default expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Private declarations after their references are seen assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
 FAIL !important invalidates a mixin local declaration assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
 FAIL An invalid !important local does not define the variable assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
 
