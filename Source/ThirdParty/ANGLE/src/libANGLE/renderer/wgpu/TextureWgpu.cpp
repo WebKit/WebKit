@@ -960,8 +960,8 @@ angle::Result TextureWgpu::setSubImageImpl(const gl::Context *context,
         const size_t copySize =
             rx::roundUpPow2(layoutOffset + dataSize, webgpu::kBufferCopyToBufferAlignment);
         webgpu::BufferHelper dataBuffer;
-        ANGLE_TRY(dataBuffer.initBuffer(webgpu::GetProcs(contextWgpu), contextWgpu->getDevice(),
-                                        copySize, WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst,
+        ANGLE_TRY(dataBuffer.initBuffer(contextWgpu, copySize,
+                                        WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst,
                                         webgpu::MapAtCreation::No));
         // The copy is an update of the image, which comes before the current render pass unless
         // the render pass uses the image.

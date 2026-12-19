@@ -1941,7 +1941,6 @@ angle::Result ContextWgpu::updateVertexInputs()
     const gl::AttributesMask newDefaultValues = defaultAttribs & mDirtyDefaultAttribValues;
     if (newDefaultValues.any())
     {
-        const DawnProcTable *wgpu = getProcs();
         const std::vector<gl::VertexAttribCurrentValueData> &currentValues =
             mState.getVertexAttribCurrentValues();
         for (size_t attribIndex : newDefaultValues)
@@ -1949,7 +1948,7 @@ angle::Result ContextWgpu::updateVertexInputs()
             const auto &values = currentValues[attribIndex].Values;
             static_assert(sizeof(values) % webgpu::kBufferSizeAlignment == 0);
             webgpu::BufferHelper buffer;
-            ANGLE_TRY(buffer.initBuffer(wgpu, getDevice(), sizeof(values), WGPUBufferUsage_Vertex,
+            ANGLE_TRY(buffer.initBuffer(this, sizeof(values), WGPUBufferUsage_Vertex,
                                         webgpu::MapAtCreation::Yes));
             buffer.getMapWritePointer(0, sizeof(values))
                 .copy_from(angle::byte_span_from_ref(values));
@@ -2312,7 +2311,7 @@ angle::Result ContextWgpu::handleDirtyDriverUniforms(DirtyBits::Iterator *dirtyB
     // Upload the new driver uniforms to a new GPU buffer.
     webgpu::BufferHelper driverUniformBuffer;
 
-    ANGLE_TRY(driverUniformBuffer.initBuffer(wgpu, getDevice(), sizeof(DriverUniforms),
+    ANGLE_TRY(driverUniformBuffer.initBuffer(this, sizeof(DriverUniforms),
                                              WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst,
                                              webgpu::MapAtCreation::Yes));
 

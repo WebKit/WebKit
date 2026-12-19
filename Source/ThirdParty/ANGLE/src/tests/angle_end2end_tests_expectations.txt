@@ -3930,6 +3930,10 @@
 0 METAL : BufferDataTest.DataStoreTooLargeIsOutOfMemory/* = SKIP
 0 METAL : VertexAttributeTestES3.MaxSizeBufferWithByteConversionDoesNotCrash/* = SKIP
 
+// The Metal backend sees the loss of the device when it submits the commands, not when it records
+// a copy within a buffer.
+0 METAL : EGLDeviceLossTest.LossIsSeenAtCopyBufferSubDataWithinBuffer/* = SKIP
+
 // The WebGPU backend loses only the context that sees the device loss, not the display and its
 // other contexts as Metal does since ce20cebf98.
 0 WGPU : EGLDeviceLossTest.DisplayWorksAfterItIsInitializedAgain/* = SKIP
@@ -3941,6 +3945,9 @@
 0 WGPU : EGLDeviceLossTest.LostDisplayReportsContextLost/* = SKIP
 0 WGPU : EGLDeviceLossTest.LossBeforeAnyWorkIsSeenAtFinish/*NoResetNotification = SKIP
 0 WGPU : EGLDeviceLossTest.LossBetweenDrawsIsSeenAtFlush/*NoResetNotification = SKIP
+0 WGPU : EGLDeviceLossTest.LossIsSeenAtBufferData/*NoResetNotification = SKIP
+0 WGPU : EGLDeviceLossTest.LossIsSeenAtCopyBufferSubDataWithinBuffer/*NoResetNotification = SKIP
+0 WGPU : EGLDeviceLossTest.LossIsSeenAtDrawOfClientVertices/*NoResetNotification = SKIP
 0 WGPU : EGLDeviceLossTest.LossIsSeenAtReadPixels/*NoResetNotification = SKIP
 0 WGPU : EGLDeviceLossTest.LossIsSeenByEGL/*NoResetNotification = SKIP
 

@@ -308,7 +308,6 @@ angle::Result VertexArrayWgpu::syncClientArrays(
 
     gl::Buffer *elementArrayBuffer = getElementArrayBuffer();
     ContextWgpu *contextWgpu       = webgpu::GetImpl(context);
-    webgpu::DeviceHandle device    = webgpu::GetDevice(context);
     const uint8_t *srcIndexData    = static_cast<const uint8_t *>(indices);
     // Only line loops with primitive restart read the indices on the CPU here. The element array
     // buffer has no MapRead usage, so read the indices back through a staging buffer.
@@ -375,7 +374,7 @@ angle::Result VertexArrayWgpu::syncClientArrays(
     if (stagingBufferSize > 0)
     {
         ASSERT(stagingBufferSize % webgpu::kBufferSizeAlignment == 0);
-        ANGLE_TRY(stagingBuffer.initBuffer(wgpu, device, stagingBufferSize,
+        ANGLE_TRY(stagingBuffer.initBuffer(contextWgpu, stagingBufferSize,
                                            WGPUBufferUsage_CopySrc | WGPUBufferUsage_MapWrite,
                                            webgpu::MapAtCreation::Yes));
         stagingData = stagingBuffer.getMapWritePointer(0, stagingBufferSize);
@@ -614,8 +613,7 @@ angle::Result VertexArrayWgpu::ensureBufferCreated(const gl::Context *context,
     if (!buffer.valid() || buffer.requestedSize() < size ||
         wgpu->bufferGetUsage(buffer.getBuffer().get()) != usage)
     {
-        webgpu::DeviceHandle device = webgpu::GetDevice(context);
-        ANGLE_TRY(buffer.initBuffer(wgpu, device, size, usage, webgpu::MapAtCreation::No));
+        ANGLE_TRY(buffer.initBuffer(contextWgpu, size, usage, webgpu::MapAtCreation::No));
 
         if (bufferType == BufferType::IndexBuffer)
         {
