@@ -26,6 +26,7 @@
 #include "config.h"
 #include "LayoutIntegrationGridContainerSizes.h"
 
+#include "GridSizeTypes.h"
 #include "LocalFrameViewInlines.h"
 #include "PositionedLayoutConstraints.h"
 #include "RenderGrid.h"
@@ -362,6 +363,86 @@ static Layout::GridContainerAxisSizes outOfFlowBlockAxisContainerSizes(const Ren
     return { availableBlockSpace, minimum, maximum };
 }
 
+// https://drafts.csswg.org/css-sizing-4/#valdef-aspect-ratio-ratio
+// "If the <ratio> is degenerate, the property instead behaves as auto." hasRatio() excludes a plain <ratio> with a
+// zero component; the finite, non-zero check catches every other degenerate ratio.
+static bool hasPreferredAspectRatio(const RenderGrid& gridContainerRenderer)
+{
+    CheckedRef gridContainerStyle = gridContainerRenderer.style();
+    if (!gridContainerStyle->aspectRatio().hasRatio())
+        return false;
+    auto aspectRatio = gridContainerStyle->logicalAspectRatio();
+    return aspectRatio && std::isfinite(aspectRatio);
+}
+
+// https://drafts.csswg.org/css-sizing-4/#aspect-ratio
+class AspectRatioConverter {
+public:
+    static AspectRatioConverter create(const RenderGrid& gridContainerRenderer)
+    {
+        ASSERT(hasPreferredAspectRatio(gridContainerRenderer));
+        CheckedRef gridContainerStyle = gridContainerRenderer.style();
+        return { gridContainerStyle->logicalAspectRatio(), gridContainerStyle->boxSizingForAspectRatio(), gridContainerRenderer.borderAndPaddingLogicalWidth(), gridContainerRenderer.borderAndPaddingLogicalHeight() };
+    }
+
+    Layout::ContentBoxSize inlineSizeForBlockSize(Layout::ContentBoxSize blockSize) const
+    {
+        // https://drafts.csswg.org/css-sizing-4/#propdef-aspect-ratio
+        // For a plain <ratio>, "size calculations involving the aspect ratio work with the dimensions of the
+        // box specified by box-sizing"; for auto && <ratio>, they "work with the content box dimensions
+        // always".
+        if (m_boxSizingForAspectRatio == BoxSizing::ContentBox)
+            return { LayoutUnit { blockSize.value * m_aspectRatio } };
+        auto borderBoxBlockSize = blockSize.value + m_borderAndPaddingBlockSize;
+        return { std::max(0_lu, LayoutUnit { borderBoxBlockSize * m_aspectRatio } - m_borderAndPaddingInlineSize) };
+    }
+
+private:
+    AspectRatioConverter(double aspectRatio, BoxSizing boxSizingForAspectRatio, LayoutUnit borderAndPaddingInlineSize, LayoutUnit borderAndPaddingBlockSize)
+        : m_aspectRatio(aspectRatio)
+        , m_boxSizingForAspectRatio(boxSizingForAspectRatio)
+        , m_borderAndPaddingInlineSize(borderAndPaddingInlineSize)
+        , m_borderAndPaddingBlockSize(borderAndPaddingBlockSize)
+    {
+    }
+
+    double m_aspectRatio;
+    BoxSizing m_boxSizingForAspectRatio;
+    LayoutUnit m_borderAndPaddingInlineSize;
+    LayoutUnit m_borderAndPaddingBlockSize;
+};
+
+// https://drafts.csswg.org/css-sizing-4/#aspect-ratio-size-transfers
+// Only the block axis's minimum transfers, and only to the inline axis.
+static std::optional<LayoutUnit> transferredInlineAxisMinimumSize(const AspectRatioConverter& aspectRatioConverter, const Layout::GridContainerAxisSizes& inlineAxisContainerSizes, const Layout::GridContainerAxisSizes& blockAxisContainerSizes)
+{
+    // "Sizing constraints in either axis (the origin axis) are transferred through the preferred aspect ratio and
+    // applied to any indefinite minimum, maximum, or preferred size in the other axis (the destination axis) as
+    // follows: First, any definite minimum size is converted and transferred from the origin to destination axis."
+    if (inlineAxisContainerSizes.definiteMinimumSize || !blockAxisContainerSizes.definiteMinimumSize)
+        return { };
+    auto transferredMinimumSize = aspectRatioConverter.inlineSizeForBlockSize({ *blockAxisContainerSizes.definiteMinimumSize }).value;
+    // "This transferred minimum is capped by any definite preferred or maximum size in the destination axis."
+    if (auto definiteInlineMaximumSize = inlineAxisContainerSizes.definiteMaximumSize)
+        transferredMinimumSize = std::min(transferredMinimumSize, *definiteInlineMaximumSize);
+    return transferredMinimumSize;
+}
+
+// https://drafts.csswg.org/css-sizing-4/#aspect-ratio-size-transfers
+// Only the block axis's maximum transfers, and only to the inline axis.
+static std::optional<LayoutUnit> transferredInlineAxisMaximumSize(const AspectRatioConverter& aspectRatioConverter, const Layout::GridContainerAxisSizes& inlineAxisContainerSizes, const Layout::GridContainerAxisSizes& blockAxisContainerSizes)
+{
+    // "Then, any definite maximum size is converted and transferred from the origin to destination."
+    if (inlineAxisContainerSizes.definiteMaximumSize || !blockAxisContainerSizes.definiteMaximumSize)
+        return { };
+    auto transferredMaximumSize = aspectRatioConverter.inlineSizeForBlockSize({ *blockAxisContainerSizes.definiteMaximumSize }).value;
+    // "This transferred maximum is floored by any definite preferred or minimum size in the destination axis as
+    // well as by the transferred minimum, if any."
+    if (auto definiteInlineMinimumSize = inlineAxisContainerSizes.definiteMinimumSize)
+        transferredMaximumSize = std::max(transferredMaximumSize, *definiteInlineMinimumSize);
+    return transferredMaximumSize;
+}
+
 std::pair<Layout::GridContainerAxisSizes, Layout::GridContainerAxisSizes> gridContainerSizes(const RenderGrid& gridContainerRenderer, IsComputingIntrinsicSize isComputingIntrinsicSize)
 {
     auto inlineAxisMinMaxSizes = inlineAxisDefiniteMinMaxSizes(gridContainerRenderer, isComputingIntrinsicSize);
@@ -376,10 +457,21 @@ std::pair<Layout::GridContainerAxisSizes, Layout::GridContainerAxisSizes> gridCo
     }
     Layout::GridContainerAxisSizes inlineAxisContainerSizes { definiteInlineSize, inlineAxisMinMaxSizes.minimum, inlineAxisMinMaxSizes.maximum };
 
-    if (gridContainerRenderer.isOutOfFlowPositioned())
-        return { inlineAxisContainerSizes, outOfFlowBlockAxisContainerSizes(gridContainerRenderer, isComputingIntrinsicSize) };
-    auto blockAxisMinMaxSizes = blockAxisDefiniteMinMaxSizes(gridContainerRenderer);
-    return { inlineAxisContainerSizes, { gridContainerRenderer.availableLogicalHeightForContentBox(), blockAxisMinMaxSizes.minimum, blockAxisMinMaxSizes.maximum } };
+    auto blockAxisContainerSizes = [&] {
+        if (gridContainerRenderer.isOutOfFlowPositioned())
+            return outOfFlowBlockAxisContainerSizes(gridContainerRenderer, isComputingIntrinsicSize);
+        auto blockAxisMinMaxSizes = blockAxisDefiniteMinMaxSizes(gridContainerRenderer);
+        return Layout::GridContainerAxisSizes { gridContainerRenderer.availableLogicalHeightForContentBox(), blockAxisMinMaxSizes.minimum, blockAxisMinMaxSizes.maximum };
+    }();
+
+    if (hasPreferredAspectRatio(gridContainerRenderer)) {
+        auto aspectRatioConverter = AspectRatioConverter::create(gridContainerRenderer);
+        if (auto transferredMinimumSize = transferredInlineAxisMinimumSize(aspectRatioConverter, inlineAxisContainerSizes, blockAxisContainerSizes))
+            inlineAxisContainerSizes.definiteMinimumSize = transferredMinimumSize;
+        if (auto transferredMaximumSize = transferredInlineAxisMaximumSize(aspectRatioConverter, inlineAxisContainerSizes, blockAxisContainerSizes))
+            inlineAxisContainerSizes.definiteMaximumSize = transferredMaximumSize;
+    }
+    return { inlineAxisContainerSizes, blockAxisContainerSizes };
 }
 
 } // namespace LayoutIntegration
