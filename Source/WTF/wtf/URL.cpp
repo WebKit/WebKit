@@ -193,17 +193,17 @@ static RefPtr<StringImpl> decodeEscapeSequencesFromParsedURL(StringView input)
     return StringImpl::fromUTF8(decodeURLEscapeSequencesAsData(input).span());
 }
 
-RefPtr<StringImpl> URL::user() const
+RefPtr<StringImpl> URL::decodedUsername() const
 {
-    return decodeEscapeSequencesFromParsedURL(encodedUser());
+    return decodeEscapeSequencesFromParsedURL(username());
 }
 
-RefPtr<StringImpl> URL::password() const
+RefPtr<StringImpl> URL::decodedPassword() const
 {
     return decodeEscapeSequencesFromParsedURL(encodedPassword());
 }
 
-StringView URL::encodedUser() const LIFETIME_BOUND
+StringView URL::username() const LIFETIME_BOUND
 {
     return StringView(m_string).substring(m_userStart, m_userEnd - m_userStart);
 }

@@ -145,11 +145,11 @@ public:
     RefPtr<StringImpl> stringCopy() const { return m_string; }
     WTF_EXPORT_PRIVATE RefPtr<StringImpl> stringCenterEllipsizedToLength(unsigned length = 1024) const;
 
-    // Unlike user() and password(), encodedUser() and encodedPassword() don't decode escape sequences.
+    // Unlike decodedUsername() and decodedPassword(), username() and encodedPassword() don't decode escape sequences.
     // This is necessary for accurate round-tripping, because encoding doesn't encode '%' characters.
 
     NODELETE WTF_EXPORT_PRIVATE StringView protocol() const LIFETIME_BOUND;
-    NODELETE WTF_EXPORT_PRIVATE StringView encodedUser() const LIFETIME_BOUND;
+    NODELETE WTF_EXPORT_PRIVATE StringView username() const LIFETIME_BOUND;
     NODELETE WTF_EXPORT_PRIVATE StringView encodedPassword() const LIFETIME_BOUND;
     NODELETE WTF_EXPORT_PRIVATE StringView host() const LIFETIME_BOUND;
     WTF_EXPORT_PRIVATE std::optional<uint16_t> port() const;
@@ -166,8 +166,8 @@ public:
 
     WTF_EXPORT_PRIVATE RefPtr<StringImpl> protocolHostAndPort() const;
     WTF_EXPORT_PRIVATE RefPtr<StringImpl> hostAndPort() const;
-    WTF_EXPORT_PRIVATE RefPtr<StringImpl> user() const;
-    WTF_EXPORT_PRIVATE RefPtr<StringImpl> password() const;
+    WTF_EXPORT_PRIVATE RefPtr<StringImpl> decodedUsername() const;
+    WTF_EXPORT_PRIVATE RefPtr<StringImpl> decodedPassword() const;
     WTF_EXPORT_PRIVATE RefPtr<StringImpl> fileSystemPath() const;
 
     WTF_EXPORT_PRIVATE URL truncatedForUseAsBase() const;

@@ -239,8 +239,8 @@ NetworkDataTaskCocoa::NetworkDataTaskCocoa(NetworkSession& session, NetworkDataT
     }
 
     if (m_storedCredentialsPolicy == WebCore::StoredCredentialsPolicy::Use && url.protocolIsInHTTPFamily()) {
-        m_user = url.user();
-        m_password = url.password();
+        m_user = url.decodedUsername();
+        m_password = url.decodedPassword();
         request.removeCredentials();
         url = request.url();
     
@@ -533,8 +533,8 @@ void NetworkDataTaskCocoa::willPerformHTTPRedirection(WebCore::ResourceResponse&
     }
     
     const auto& url = request.url();
-    m_user = url.user();
-    m_password = url.password();
+    m_user = url.decodedUsername();
+    m_password = url.decodedPassword();
     m_lastHTTPMethod = request.httpMethod();
     request.removeCredentials();
     CheckedPtr session = m_session.get();

@@ -94,8 +94,8 @@ static void checkURL(StringView urlString, const ExpectedParts& parts, TestTabs 
     URL url { urlString.toString().releaseImpl() };
     
     EXPECT_TRUE(eq(parts.protocol, url.protocol()));
-    EXPECT_TRUE(eq(parts.user, url.user()));
-    EXPECT_TRUE(eq(parts.password, url.password()));
+    EXPECT_TRUE(eq(parts.user, url.decodedUsername()));
+    EXPECT_TRUE(eq(parts.password, url.decodedPassword()));
     EXPECT_TRUE(eq(parts.host, url.host()));
     EXPECT_EQ(parts.port, url.port().value_or(0));
     EXPECT_TRUE(eq(parts.path, url.path()));
@@ -122,8 +122,8 @@ static void checkRelativeURL(StringView urlString, StringView baseURL, const Exp
     auto url = URL(URL(baseURLString.impl()), urlString.toString().releaseImpl());
     
     EXPECT_TRUE(eq(parts.protocol, url.protocol()));
-    EXPECT_TRUE(eq(parts.user, url.user()));
-    EXPECT_TRUE(eq(parts.password, url.password()));
+    EXPECT_TRUE(eq(parts.user, url.decodedUsername()));
+    EXPECT_TRUE(eq(parts.password, url.decodedPassword()));
     EXPECT_TRUE(eq(parts.host, url.host()));
     EXPECT_EQ(parts.port, url.port().value_or(0));
     EXPECT_TRUE(eq(parts.path, url.path()));
@@ -150,8 +150,8 @@ static void checkURLDifferences(StringView urlString, const ExpectedParts& parts
     URL url { urlString.toString().releaseImpl() };
     
     EXPECT_TRUE(eq(parts.protocol, url.protocol()));
-    EXPECT_TRUE(eq(parts.user, url.user()));
-    EXPECT_TRUE(eq(parts.password, url.password()));
+    EXPECT_TRUE(eq(parts.user, url.decodedUsername()));
+    EXPECT_TRUE(eq(parts.password, url.decodedPassword()));
     EXPECT_TRUE(eq(parts.host, url.host()));
     EXPECT_EQ(parts.port, url.port().value_or(0));
     EXPECT_TRUE(eq(parts.path, url.path()));
@@ -177,8 +177,8 @@ static void checkRelativeURLDifferences(StringView urlString, StringView baseURL
     auto url = URL(URL(baseURLString.toString().releaseImpl()), urlString.toString().releaseImpl());
     
     EXPECT_TRUE(eq(parts.protocol, url.protocol()));
-    EXPECT_TRUE(eq(parts.user, url.user()));
-    EXPECT_TRUE(eq(parts.password, url.password()));
+    EXPECT_TRUE(eq(parts.user, url.decodedUsername()));
+    EXPECT_TRUE(eq(parts.password, url.decodedPassword()));
     EXPECT_TRUE(eq(parts.host, url.host()));
     EXPECT_EQ(parts.port, url.port().value_or(0));
     EXPECT_TRUE(eq(parts.path, url.path()));
@@ -485,10 +485,10 @@ static void testUserPassword(StringView value, StringView decoded, StringView en
 {
     URL userURL { makeString("http://"_s, value, "@example.com/"_s).releaseImpl() };
     URL passURL { makeString("http://user:"_s, value, "@example.com/"_s).releaseImpl() };
-    EXPECT_EQ(encoded, userURL.encodedUser());
+    EXPECT_EQ(encoded, userURL.username());
     EXPECT_EQ(encoded, passURL.encodedPassword());
-    EXPECT_EQ(decoded, userURL.user());
-    EXPECT_EQ(decoded, passURL.password());
+    EXPECT_EQ(decoded, userURL.decodedUsername());
+    EXPECT_EQ(decoded, passURL.decodedPassword());
 }
 
 static void testUserPassword(StringView value, StringView encoded)

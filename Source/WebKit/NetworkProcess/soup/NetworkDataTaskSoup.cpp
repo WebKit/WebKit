@@ -79,8 +79,8 @@ NetworkDataTaskSoup::NetworkDataTaskSoup(NetworkSession& session, NetworkDataTas
     if (request.url().protocolIsInHTTPFamily()) {
         auto url = request.url();
         if (m_storedCredentialsPolicy == StoredCredentialsPolicy::Use) {
-            m_user = url.user();
-            m_password = url.password();
+            m_user = url.decodedUsername();
+            m_password = url.decodedPassword();
             request.removeCredentials();
 
             if (m_user.isEmpty() && m_password.isEmpty())
@@ -888,8 +888,8 @@ void NetworkDataTaskSoup::continueHTTPRedirection()
     }
 
     const auto& url = request.url();
-    m_user = url.user();
-    m_password = url.password();
+    m_user = url.decodedUsername();
+    m_password = url.decodedPassword();
     m_lastHTTPMethod = request.httpMethod();
     request.removeCredentials();
 

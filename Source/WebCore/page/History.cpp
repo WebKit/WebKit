@@ -284,7 +284,7 @@ ExceptionOr<void> History::stateObjectAdded(RefPtr<SerializedScriptValue>&& data
             return createBlockedURLSecurityErrorWithMessageSuffix("URL is invalid"_s);
 
         // The checks below are loosely implementing https://html.spec.whatwg.org/#can-have-its-url-rewritten
-        if (!protocolHostAndPortAreEqual(fullURL, documentURL) || !equal(fullURL.encodedUser(), documentURL.encodedUser()) || !equal(fullURL.encodedPassword(), documentURL.encodedPassword()))
+        if (!protocolHostAndPortAreEqual(fullURL, documentURL) || !equal(fullURL.username(), documentURL.username()) || !equal(fullURL.encodedPassword(), documentURL.encodedPassword()))
             return createBlockedURLSecurityErrorWithMessageSuffix("Protocols, domains, ports, usernames, and passwords must match."_s);
 
         if (fullURL.protocolIsFile()

@@ -98,7 +98,7 @@ String canonicalizeUsername(StringView value, BaseURLStringType valueType)
     URL dummyURL(dummyURLCharacters);
     dummyURL.setUser(value);
 
-    return dummyURL.encodedUser().toString();
+    return dummyURL.username().toString();
 }
 
 // https://urlpattern.spec.whatwg.org/#canonicalize-a-password, combined with https://urlpattern.spec.whatwg.org/#process-password-for-init

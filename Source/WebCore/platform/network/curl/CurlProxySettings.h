@@ -65,8 +65,8 @@ public:
     const String& ignoreHosts() const LIFETIME_BOUND { return m_ignoreHosts; }
 
     WEBCORE_EXPORT void setUserPass(const String&, const String&);
-    const String user() const { return m_url.user(); }
-    const String password() const { return m_url.password(); }
+    const String user() const { return m_url.decodedUsername(); }
+    const String password() const { return m_url.decodedPassword(); }
 
     void setDefaultAuthMethod() { m_authMethod = kCURLAUTH_ANY; }
     void setAuthMethod(long);

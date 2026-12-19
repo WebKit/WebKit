@@ -62,8 +62,8 @@ NetworkDataTaskCurl::NetworkDataTaskCurl(NetworkSession& session, NetworkDataTas
     auto request = parameters.request;
     auto url = request.url();
     if (m_storedCredentialsPolicy == StoredCredentialsPolicy::Use && url.protocolIsInHTTPFamily()) {
-        m_user = url.user();
-        m_password = url.password();
+        m_user = url.decodedUsername();
+        m_password = url.decodedPassword();
         request.removeCredentials();
         url = request.url();
 
@@ -368,8 +368,8 @@ void NetworkDataTaskCurl::willPerformHTTPRedirection()
 
     bool didChangeCredential = false;
     const auto& url = request.url();
-    m_user = url.user();
-    m_password = url.password();
+    m_user = url.decodedUsername();
+    m_password = url.decodedPassword();
     m_lastHTTPMethod = request.httpMethod();
     request.removeCredentials();
 

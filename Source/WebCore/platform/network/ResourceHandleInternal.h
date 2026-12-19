@@ -67,8 +67,8 @@ public:
         , m_isMainFrameNavigation(isMainFrameNavigation)
     {
         const URL& url = m_firstRequest.url();
-        m_user = url.user();
-        m_password = url.password();
+        m_user = url.decodedUsername();
+        m_password = url.decodedPassword();
         m_firstRequest.removeCredentials();
     }
     

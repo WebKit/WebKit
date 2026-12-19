@@ -145,7 +145,7 @@ static std::optional<String> createProxyUrl(const URL &url)
     if (!port)
         return std::nullopt;
 
-    auto userpass = url.hasCredentials() ? makeString(url.user(), ':', url.password(), '@') : String();
+    auto userpass = url.hasCredentials() ? makeString(url.decodedUsername(), ':', url.decodedPassword(), '@') : String();
     return makeString(url.protocol(), "://"_s, userpass, url.host(), ':', *port);
 }
 

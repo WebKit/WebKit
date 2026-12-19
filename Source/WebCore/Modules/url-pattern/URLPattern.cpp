@@ -88,7 +88,7 @@ static ExceptionOr<URLPatternInit> processInit(URLPatternInit&& init, BaseURLStr
             && init.hostname.isNull()
             && init.port.isNull()
             && init.username.isNull())
-            result.username = processBaseURLString(baseURL.encodedUser(), type);
+            result.username = processBaseURLString(baseURL.username(), type);
 
         if (type != BaseURLStringType::Pattern
             && init.protocol.isNull()
@@ -394,7 +394,7 @@ ExceptionOr<void> URLPattern::compileAllComponents(URLPatternInit&& processedIni
 static inline void matchHelperAssignInputsFromURL(const URL& input, String& protocol, String& username, String& password, String& hostname, String& port, String& pathname, String& search, String& hash)
 {
     protocol = input.protocol().toString();
-    username = input.encodedUser().toString();
+    username = input.username().toString();
     password = input.encodedPassword().toString();
     hostname = input.host().toString();
     port = input.port() ? String::number(*input.port()) : emptyString();

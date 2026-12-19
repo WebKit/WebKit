@@ -438,8 +438,8 @@ void ResourceHandle::willSendRequest(ResourceRequest&& request, ResourceResponse
         request.clearHTTPReferrer();
 
     const URL& url = request.url();
-    d->m_user = url.user();
-    d->m_password = url.password();
+    d->m_user = url.decodedUsername();
+    d->m_password = url.decodedPassword();
     d->m_lastHTTPMethod = request.httpMethod();
     request.removeCredentials();
 

@@ -67,8 +67,8 @@ TEST_F(WTF_URL, URLConstructorConstChar)
     EXPECT_EQ(String("www.example.com"_s), kurl.host().toString());
     EXPECT_TRUE(!!kurl.port());
     EXPECT_EQ(8080, kurl.port().value());
-    EXPECT_EQ(String("username"_s), kurl.user());
-    EXPECT_EQ(String("password"_s), kurl.password());
+    EXPECT_EQ(String("username"_s), kurl.decodedUsername());
+    EXPECT_EQ(String("password"_s), kurl.decodedPassword());
     EXPECT_EQ(String("/index.html"_s), kurl.path());
     EXPECT_EQ(String("index.html"_s), kurl.lastPathComponent());
     EXPECT_EQ(String("var=val"_s), kurl.query());
