@@ -121,6 +121,8 @@ LayerTreeHost::LayerTreeHost(WebPage& webPage)
 
 LayerTreeHost::~LayerTreeHost()
 {
+    // Purging the backing stores cancels their tile buffers, which needs the tile manager.
+    m_sceneState->purgeBackingStores();
     m_tileManager = nullptr;
 
     // ThreadedCompositor must be invalidated before invalidating CoordinatedSceneState
