@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<body>
+<iframe id="frame" src="about:blank"></iframe>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("Tests that navigating an iframe from an XMLHttpRequest load handler does not widen the forwarded media-only user gesture into one that can open popups.");
+jsTestIsAsync = true;
+
+if (window.internals)
+    internals.settings.setJavaScriptCanOpenWindowsAutomatically(false);
+
+let popup;
+
+function startXHR()
+{
+    const xhr = new XMLHttpRequest();
+    xhr.open("GET", "/xmlhttprequest/resources/download-with-delay.py?iteration=1&delay=0", true);
+    xhr.onload = () => {
+        shouldBe("xhr.readyState", "4");
+        popup = window.open("about:blank");
+        shouldBeNull("popup");
+
+        document.getElementById("frame").contentWindow.location.href = "/xmlhttprequest/resources/download-with-delay.py?iteration=1&delay=0";
+
+        popup = window.open("about:blank");
+        shouldBeNull("popup");
+        if (popup)
+            popup.close();
+
+        finishJSTest();
+    };
+    window.xhr = xhr;
+    xhr.send();
+}
+
+window.onload = () => {
+    if (window.internals)
+        internals.withUserGesture(startXHR);
+    else {
+        testFailed("Requires window.internals");
+        finishJSTest();
+    }
+};
+</script>
+</body>
+</html>

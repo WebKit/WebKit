@@ -82,7 +82,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(WorkerMessagingProxy);
 // vice versa.
 class WorkerUserGestureForwarder : public ThreadSafeRefCounted<WorkerUserGestureForwarder, WTF::DestructionThread::Main> {
 public:
-    NODELETE static Ref<WorkerUserGestureForwarder> create(RefPtr<UserGestureToken>&& token) { return *new WorkerUserGestureForwarder(WTF::move(token)); }
+    NODELETE static Ref<WorkerUserGestureForwarder> create(RefPtr<UserGestureToken>&& token, GestureScope scope) { return *new WorkerUserGestureForwarder(WTF::move(token), scope); }
 
     ~WorkerUserGestureForwarder()
     {
@@ -99,14 +99,18 @@ public:
         return token;
     }
 
+    GestureScope userGestureScopeToForward() const { return m_scope; }
+
 private:
-    explicit WorkerUserGestureForwarder(RefPtr<UserGestureToken>&& token)
+    WorkerUserGestureForwarder(RefPtr<UserGestureToken>&& token, GestureScope scope)
         : m_token(WTF::move(token))
+        , m_scope(scope)
     {
         RELEASE_ASSERT(isMainThread());
     }
 
     RefPtr<UserGestureToken> m_token;
+    const GestureScope m_scope;
 };
 
 WorkerGlobalScopeProxy& WorkerGlobalScopeProxy::create(Worker& worker)
@@ -231,7 +235,7 @@ void WorkerMessagingProxy::postMessageToWorkerObject(MessageWithMessagePorts&& m
 
             auto& vm = globalObject->vm();
             auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
-            UserGestureIndicator userGestureIndicator(userGestureForwarder ? userGestureForwarder->userGestureToForward() : nullptr);
+            auto userGestureIndicator = userGestureForwarder ? UserGestureIndicator(userGestureForwarder->userGestureToForward(), userGestureForwarder->userGestureScopeToForward()) : UserGestureIndicator(nullptr);
             auto event = MessageEvent::create(*globalObject, message.message.releaseNonNull(), { }, { }, { }, WTF::move(ports));
             if (scope.exception()) [[unlikely]] {
                 // Currently, we assume that the only way we can get here is if we have a termination.
@@ -260,7 +264,7 @@ void WorkerMessagingProxy::postMessageToWorkerGlobalScope(MessageWithMessagePort
 {
     RefPtr<WorkerUserGestureForwarder> userGestureForwarder;
     if (isMainThread())
-        userGestureForwarder = WorkerUserGestureForwarder::create(UserGestureIndicator::currentUserGesture());
+        userGestureForwarder = WorkerUserGestureForwarder::create(UserGestureIndicator::currentUserGesture(), UserGestureIndicator::currentScope());
 
     postTaskToWorkerGlobalScope([this, protectedThis = Ref { *this }, message = WTF::move(message), userGestureForwarder = WTF::move(userGestureForwarder)](auto& scriptContext) mutable {
         auto& context = downcast<DedicatedWorkerGlobalScope>(scriptContext);

@@ -292,7 +292,7 @@ FloatRect WebChromeClient::pageRect() const
 void WebChromeClient::focus()
 {
     if (RefPtr page = m_page.get()) {
-        auto tokenIdentifier = WebProcess::singleton().userGestureTokenIdentifier(page->identifier(), UserGestureIndicator::currentUserGesture());
+        auto tokenIdentifier = WebProcess::singleton().userGestureTokenIdentifier(page->identifier(), UserGestureIndicator::currentUserGesture(), UserGestureIndicator::currentScope());
         page->send(Messages::WebPageProxy::SetFocus(true, tokenIdentifier));
     }
 }
@@ -432,7 +432,7 @@ RefPtr<Page> WebChromeClient::createWindow(LocalFrame& frame, const String& open
         modifiersForNavigationAction(navigationAction),
         mouseButton(navigationAction),
         syntheticClickType(navigationAction),
-        webProcess.userGestureTokenIdentifier(navigationAction.requester()->pageID, navigationAction.userGestureToken()),
+        webProcess.userGestureTokenIdentifier(navigationAction.requester()->pageID, navigationAction.userGestureToken(), navigationAction.userGestureScope()),
         navigationAction.userGestureToken() ? navigationAction.userGestureToken()->authorizationToken() : std::nullopt,
         page->canHandleRequest(navigationAction.originalRequest()),
         navigationAction.shouldOpenExternalURLsPolicy(),

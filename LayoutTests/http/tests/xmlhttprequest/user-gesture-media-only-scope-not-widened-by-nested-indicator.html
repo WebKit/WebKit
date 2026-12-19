@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("A media-only user gesture forwarded to an XHR load event must not be widened to a full gesture by a nested UserGestureIndicator that installs no token.");
+jsTestIsAsync = true;
+
+if (!window.internals) {
+    testFailed("This test requires window.internals.");
+    finishJSTest();
+} else {
+    internals.setMaximumIntervalForUserGestureForwardingForFetch(10);
+    internals.withUserGesture(() => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", "/resources/dummy.js");
+        xhr.onload = () => {
+            shouldBeFalse("internals.isProcessingUserGesture()");
+            internals.evaluateInWorldIgnoringException("isolated", "0");
+            shouldBeFalse("internals.isProcessingUserGesture()");
+            finishJSTest();
+        };
+        xhr.onerror = () => {
+            testFailed("XHR failed.");
+            finishJSTest();
+        };
+        xhr.send();
+    });
+}
+</script>
+</body>
+</html>

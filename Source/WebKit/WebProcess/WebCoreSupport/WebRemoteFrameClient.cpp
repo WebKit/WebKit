@@ -249,7 +249,7 @@ void WebRemoteFrameClient::closePage()
 void WebRemoteFrameClient::focus(bool allowWindowFocus)
 {
     if (RefPtr page = m_frame->page()) {
-        auto tokenIdentifier = WebProcess::singleton().userGestureTokenIdentifier(page->identifier(), UserGestureIndicator::currentUserGesture());
+        auto tokenIdentifier = WebProcess::singleton().userGestureTokenIdentifier(page->identifier(), UserGestureIndicator::currentUserGesture(), UserGestureIndicator::currentScope());
         page->send(Messages::WebPageProxy::FocusRemoteFrame(m_frame->frameID(), allowWindowFocus, tokenIdentifier));
     }
 }
