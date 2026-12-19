@@ -36,6 +36,7 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         this._immediatelyHiddenMessages = new Set;
 
         // FIXME: Try to use a marker, instead of a list of messages that get re-added.
+        this._startedProvisionalLoad = false;
         this._provisionalMessages = [];
 
         this.element.classList.add("log");
@@ -144,6 +145,7 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         WI.consoleManager.addEventListener(WI.ConsoleManager.Event.Cleared, this._logCleared, this);
 
         WI.Frame.addEventListener(WI.Frame.Event.ProvisionalLoadStarted, this._provisionalLoadStarted, this);
+        WI.Frame.addEventListener(WI.Frame.Event.ProvisionalLoadCleared, this._provisionalLoadCleared, this);
 
         WI.settings.clearLogOnNavigate.addEventListener(WI.Setting.Event.Changed, this._handleClearLogOnNavigateSettingChanged, this);
 
@@ -549,10 +551,8 @@ WI.LogContentView = class LogContentView extends WI.ContentView
 
     _sessionStarted(event)
     {
-        if (WI.settings.clearLogOnNavigate.value) {
-            this._reappendProvisionalMessages();
+        if (WI.settings.clearLogOnNavigate.value)
             return;
-        }
 
         for (let messageElement of this._orderedMessageElements) {
             if (messageElement.__messageView)
@@ -990,12 +990,17 @@ WI.LogContentView = class LogContentView extends WI.ContentView
 
         this._resetVirtualizedElements();
 
+        this._scopesWithMessages.clear();
+
+        if (event.data.reason === WI.ConsoleManager.ClearReason.MainFrameNavigation)
+            this._reappendProvisionalMessages();
+        else
+            this._provisionalMessages = [];
+
         if (this._currentSearchQuery)
             this.performSearch(this._currentSearchQuery);
 
         this._updateHiddenMessagesBanner();
-
-        this._scopesWithMessages.clear();
         this._showOrHideConditionallyVisibleScopeBarItemsAsNeeded();
     }
 
@@ -1397,9 +1402,21 @@ WI.LogContentView = class LogContentView extends WI.ContentView
         this._revealElement(this._selectedSearchMatch.message);
     }
 
-    _provisionalLoadStarted()
+    _provisionalLoadStarted(event)
     {
+        if (!event.target.isMainFrame())
+            return;
+
         this._startedProvisionalLoad = true;
+        this._provisionalMessages = [];
+    }
+
+    _provisionalLoadCleared(event)
+    {
+        if (!event.target.isMainFrame())
+            return;
+
+        this._clearProvisionalState();
     }
 
     _reappendProvisionalMessages()
@@ -1415,8 +1432,6 @@ WI.LogContentView = class LogContentView extends WI.ContentView
 
             this._logViewController.appendConsoleMessage(provisionalMessage);
         }
-
-        this._showOrHideConditionallyVisibleScopeBarItemsAsNeeded();
 
         this._provisionalMessages = [];
     }
