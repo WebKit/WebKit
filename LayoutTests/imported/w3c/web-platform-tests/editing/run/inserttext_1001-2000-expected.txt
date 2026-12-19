@@ -1,7 +1,7 @@
 
 PASS [["inserttext"," "]] "<b>a</b><i>@</i><u>b</u>{}": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "<b>a</b><i>@</i><u>b</u>{}" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "<b>a</b><i>@</i><u>b</u>{}" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<b>a</b><i>@</i><u>b</u> " but got "<b>a</b><i>@</i><u>b&nbsp;</u>"
+FAIL [["inserttext"," "]] "<b>a</b><i>@</i><u>b</u>{}" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<b>a</b><i>@</i><u>b</u>&nbsp;" but got "<b>a</b><i>@</i><u>b&nbsp;</u>"
 PASS [["inserttext"," "]] "<b>a</b><i>@</i><u>b</u>{}" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "<b>a</b><i>@</i><u>b</u>{}" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "<b>a</b><i>@</i><u>b</u>{}" queryCommandValue("inserttext") before
@@ -10,7 +10,7 @@ PASS [["inserttext"," "]] "<b>a</b><i>@</i><u>b</u>{}" queryCommandState("insert
 PASS [["inserttext"," "]] "<b>a</b><i>@</i><u>b</u>{}" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "a@b<b>[]c</b>": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "a@b<b>[]c</b>" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "a@b<b>[]c</b>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"mailto:a@b\">a@b</a><b> c</b>" but got "a@b&nbsp;<b>c</b>"
+FAIL [["inserttext"," "]] "a@b<b>[]c</b>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "a@b<b>&nbsp;c</b>" but got "a@b&nbsp;<b>c</b>"
 PASS [["inserttext"," "]] "a@b<b>[]c</b>" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "a@b<b>[]c</b>" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "a@b<b>[]c</b>" queryCommandValue("inserttext") before
@@ -37,7 +37,7 @@ PASS [["inserttext","a"]] "http://a[]" queryCommandState("inserttext") after
 PASS [["inserttext","a"]] "http://a[]" queryCommandValue("inserttext") after
 PASS [["inserttext","\t"]] "http://a[]": execCommand("inserttext", false, "\t") return value
 PASS [["inserttext","\t"]] "http://a[]" checks for modifications to non-editable content
-FAIL [["inserttext","\t"]] "http://a[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"http://a\">http://a</a>\t" but got "http://a<span class=\"Apple-tab-span\" style=\"white-space:pre\">\t</span>"
+FAIL [["inserttext","\t"]] "http://a[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "http://a\t" but got "http://a<span class=\"Apple-tab-span\" style=\"white-space:pre\">\t</span>"
 PASS [["inserttext","\t"]] "http://a[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext","\t"]] "http://a[]" queryCommandState("inserttext") before
 PASS [["inserttext","\t"]] "http://a[]" queryCommandValue("inserttext") before
@@ -46,7 +46,7 @@ PASS [["inserttext","\t"]] "http://a[]" queryCommandState("inserttext") after
 PASS [["inserttext","\t"]] "http://a[]" queryCommandValue("inserttext") after
 PASS [["inserttext","\f"]] "http://a[]": execCommand("inserttext", false, "\f") return value
 PASS [["inserttext","\f"]] "http://a[]" checks for modifications to non-editable content
-FAIL [["inserttext","\f"]] "http://a[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"http://a\">http://a</a>\f" but got "http://a\f"
+PASS [["inserttext","\f"]] "http://a[]" compare innerHTML
 PASS [["inserttext","\f"]] "http://a[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext","\f"]] "http://a[]" queryCommandState("inserttext") before
 PASS [["inserttext","\f"]] "http://a[]" queryCommandValue("inserttext") before
@@ -221,7 +221,7 @@ PASS [["defaultparagraphseparator","div"],["inserttext","a"]] "<p>fo[o<p>b]ar" c
 PASS [["defaultparagraphseparator","div"],["inserttext","a"]] "<p>fo[o<p>b]ar" compare innerHTML
 PASS [["defaultparagraphseparator","div"],["inserttext","a"]] "<p>fo[o<p>b]ar" queryCommandIndeterm("defaultparagraphseparator") before
 PASS [["defaultparagraphseparator","div"],["inserttext","a"]] "<p>fo[o<p>b]ar" queryCommandState("defaultparagraphseparator") before
-FAIL [["defaultparagraphseparator","div"],["inserttext","a"]] "<p>fo[o<p>b]ar" queryCommandValue("defaultparagraphseparator") before assert_equals: Wrong result returned expected "p" but got "div"
+PASS [["defaultparagraphseparator","div"],["inserttext","a"]] "<p>fo[o<p>b]ar" queryCommandValue("defaultparagraphseparator") before
 PASS [["defaultparagraphseparator","div"],["inserttext","a"]] "<p>fo[o<p>b]ar" queryCommandIndeterm("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator","div"],["inserttext","a"]] "<p>fo[o<p>b]ar" queryCommandState("defaultparagraphseparator") after
 PASS [["defaultparagraphseparator","div"],["inserttext","a"]] "<p>fo[o<p>b]ar" queryCommandValue("defaultparagraphseparator") after

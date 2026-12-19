@@ -1,0 +1,8 @@
+
+FAIL Test default values of TextFormat attributes Can't find variable: TextFormat
+FAIL Test valid values of TextFormat underlineStyle and underlineThickness assert_throws_js: TextFormat must throw a TypeError when underlineStyle is set to an invalid value function "function() {
+      const textFormat = new TextFormat({underlineStyle: "Solid"});
+    }" threw object "ReferenceError: Can't find variable: TextFormat" ("ReferenceError") expected instance of function "function TypeError() {
+    [native code]
+}" ("TypeError")
+

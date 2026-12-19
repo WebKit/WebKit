@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/backcolor.html
@@ -19,11 +17,13 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/caret-navigation-after-removing-line-break.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/caret-navigation-around-line-break.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/caretnavigation.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/run/conformance-subset-command-prefix.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/run/conformance-subset-prerequisites.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/run/createlink-with-selecting-img.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/createlink.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/delete-list-items-in-table-cell.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/run/delete-to-make-editing-host-empty.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/delete.html
-/LayoutTests/imported/w3c/web-platform-tests/editing/run/empty-editable-crash.html
-/LayoutTests/imported/w3c/web-platform-tests/editing/run/first-letter-crossing-engine-boundary-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/fontname.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/fontsize.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/forecolor.html
@@ -52,6 +52,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/strikethrough.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/subscript.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/superscript.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/run/typing-text-in-direct-child-of-editing-host.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/underline.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/undo-redo-after-mutation.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/run/undo-redo.html

@@ -1,0 +1,35 @@
+The tests in this directory were imported from the W3C repository.
+Do NOT modify these tests directly in WebKit.
+Instead, create a pull request on the WPT github:
+	https://github.com/web-platform-tests/wpt
+
+Then run the Tools/Scripts/import-w3c-tests in WebKit to reimport
+
+Do NOT modify or remove this file.
+
+------------------------------------------------------------------------
+Properties requiring vendor prefixes:
+None
+------------------------------------------------------------------------
+List of files:
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/WEB_FEATURES.yml
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-attach-after-focus.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-basics.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-bidi-caret-association.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-canvas-caret-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-canvas-caret.tentative-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-canvas-caret.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-delete-whitespace.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-detach-from-contenteditable-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-execCommand.tentative.https.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-focus.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-inheritability.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-input.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-on-demand.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-paste-handler-changes-active.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-paste-html.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-property.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-selection-outside-host.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-textformat.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-undo-redo-native-history.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/edit-context/edit-context-undo-redo.tentative.html

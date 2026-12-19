@@ -1,0 +1,5 @@
+
+PASS [["insertText","a"],["insertText","b"]] "[]x" checks for modifications to non-editable content
+PASS [["insertText","a"],["insertText","b"]] "[]x" compare innerHTML
+PASS Only the required command prefix changes the test content
+

@@ -1,0 +1,6 @@
+
+
+PASS createLink should wrap the <img style="display:inline>"
+FAIL createLink should wrap the <img style="display:block>" assert_equals: expected "<a href=\"foo.html\"><img src=\"/img/lion.svg\" style=\"display:block\"></a>" but got "<img src=\"/img/lion.svg\" style=\"display:block\">"
+PASS createLink should wrap the <img style="display:inline-block>"
+

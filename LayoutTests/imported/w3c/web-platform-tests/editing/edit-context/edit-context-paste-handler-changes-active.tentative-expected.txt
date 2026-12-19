@@ -1,0 +1,8 @@
+
+
+FAIL Paste handler detaches EditContext promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL Paste handler redirects focus from EditContext to <textarea> promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL Paste handler redirects focus to another EditContext editor promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL Paste handler detaches EditContext from contenteditable element. promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL Paste handler sets contenteditable on parent of EditContext editor promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+

@@ -22,6 +22,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/copy-paste-in-styled-inline-editing-host.https.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/copy-table-selection-ending-at-row-end-in-contenteditable.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/copy-table-selection-ending-at-row-end.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/createlink-in-text-control-after-container-query.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/data_transfer_on_input_event_with_insertfrompaste_type.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-at-end-boundary-of-div-followed-by-inline-element-containing-hidden-select-element-with-non-editable-node.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/delete-at-start-boundary-of-div-containing-hidden-select-element-with-non-editable-node.html
@@ -59,6 +60,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/inline-editing-host-has-placeholder-with-before-pseudo-element.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/input-in-text-control-which-is-also-editing-host.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insert-br-tag-on-text-node-removal-with-non-editable-elements.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/other/insert-html-into-text-control.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insert-list-preserving-selection.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insert-paragraph-in-void-element.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/other/insert-space-at-beginning-of-wrapped-line.html

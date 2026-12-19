@@ -1,0 +1,10 @@
+
+
+PASS insertHTML in <textarea> preserves spaces and omits display:none content
+PASS insertHTML in <textarea> preserves block and <br> line breaks
+PASS insertHTML in <textarea> preserves contenteditable="true" fragment text
+PASS insertHTML in <textarea> preserves contenteditable="false" fragment text
+FAIL insertHTML in pre-line <textarea> preserves newline-only text assert_equals: expected "\n\n" but got "\n"
+PASS insertHTML in <textarea> does not connect HTML fragment nodes into UA shadow root
+PASS insertHTML in <textarea> does not insert fragment Text nodes into UA shadow root
+

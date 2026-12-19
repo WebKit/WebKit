@@ -1,11 +1,11 @@
 
-PASS [["formatblock","p"]] "<div><p contenteditable=false><span contenteditable>[foo]</span></p></div>" compare innerHTML
+FAIL [["formatblock","p"]] "<div><p contenteditable=false><span contenteditable>[foo]</span></p></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div><p contenteditable=\"false\"><span contenteditable=\"\">foo</span></p></div>" but got "<div><p contenteditable=\"false\"><span contenteditable=\"\"><p>foo</p></span></p></div>"
 PASS [["formatblock","p"]] "<div><p contenteditable=false><span contenteditable>[foo]</span></p></div>" queryCommandIndeterm("formatblock") before
 PASS [["formatblock","p"]] "<div><p contenteditable=false><span contenteditable>[foo]</span></p></div>" queryCommandState("formatblock") before
 PASS [["formatblock","p"]] "<div><p contenteditable=false><span contenteditable>[foo]</span></p></div>" queryCommandValue("formatblock") before
 PASS [["formatblock","p"]] "<div><p contenteditable=false><span contenteditable>[foo]</span></p></div>" queryCommandIndeterm("formatblock") after
 PASS [["formatblock","p"]] "<div><p contenteditable=false><span contenteditable>[foo]</span></p></div>" queryCommandState("formatblock") after
-PASS [["formatblock","p"]] "<div><p contenteditable=false><span contenteditable>[foo]</span></p></div>" queryCommandValue("formatblock") after
+FAIL [["formatblock","p"]] "<div><p contenteditable=false><span contenteditable>[foo]</span></p></div>" queryCommandValue("formatblock") after assert_equals: Wrong result returned expected "" but got "p"
 FAIL [["formatblock","div"]] "<div><div contenteditable=false><p contenteditable>[foo]</p></div></div>": execCommand("formatblock", false, "div") return value assert_equals: expected false but got true
 PASS [["formatblock","div"]] "<div><div contenteditable=false><p contenteditable>[foo]</p></div></div>" checks for modifications to non-editable content
 FAIL [["formatblock","div"]] "<div><div contenteditable=false><p contenteditable>[foo]</p></div></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div><div contenteditable=\"false\"><p contenteditable=\"\">foo</p></div></div>" but got "<div><div contenteditable=\"false\"><p contenteditable=\"\"><div>foo</div></p></div></div>"
@@ -33,4 +33,16 @@ PASS [["formatblock","div"]] "<div><div contenteditable=false><div contenteditab
 PASS [["formatblock","div"]] "<div><div contenteditable=false><div contenteditable>[foo]</div></div></div>" queryCommandIndeterm("formatblock") after
 PASS [["formatblock","div"]] "<div><div contenteditable=false><div contenteditable>[foo]</div></div></div>" queryCommandState("formatblock") after
 PASS [["formatblock","div"]] "<div><div contenteditable=false><div contenteditable>[foo]</div></div></div>" queryCommandValue("formatblock") after
+PASS [["formatblock","div"]] "<span style=display:block>abc</span><span style=display:block>[def]</span><span style=display:block>ghi</span>": execCommand("formatblock", false, "div") return value
+PASS [["formatblock","div"]] "<span style=display:block>abc</span><span style=display:block>[def]</span><span style=display:block>ghi</span>" checks for modifications to non-editable content
+PASS [["formatblock","div"]] "<span style=display:block>abc</span><span style=display:block>[def]</span><span style=display:block>ghi</span>" compare innerHTML
+PASS [["formatblock","div"]] "<span style=display:block>abc</span><span style=display:block>[def]</span><span style=display:block>ghi</span>" queryCommandIndeterm("formatblock") before
+PASS [["formatblock","div"]] "<span style=display:block>abc</span><span style=display:block>[def]</span><span style=display:block>ghi</span>" queryCommandState("formatblock") before
+PASS [["formatblock","div"]] "<span style=display:block>abc</span><span style=display:block>[def]</span><span style=display:block>ghi</span>" queryCommandValue("formatblock") before
+PASS [["formatblock","div"]] "<span style=display:block>abc</span><span style=display:block>[def]</span><span style=display:block>ghi</span>" queryCommandIndeterm("formatblock") after
+PASS [["formatblock","div"]] "<span style=display:block>abc</span><span style=display:block>[def]</span><span style=display:block>ghi</span>" queryCommandState("formatblock") after
+PASS [["formatblock","div"]] "<span style=display:block>abc</span><span style=display:block>[def]</span><span style=display:block>ghi</span>" queryCommandValue("formatblock") after
+PASS [["formatblock","p"]] "{ <span contenteditable=\"false\">A</span> ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span> }": execCommand("formatblock", false, "p") return value
+PASS [["formatblock","p"]] "{ <span contenteditable=\"false\">A</span> ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span> }" checks for modifications to non-editable content
+FAIL [["formatblock","p"]] "{ <span contenteditable=\"false\">A</span> ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span> }" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value " <span contenteditable=\"false\">A</span><span contenteditable=\"false\">B</span><span contenteditable=\"false\">C</span> " not in array ["<p> <span contenteditable=\"false\">A</span> ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span> </p>", " <p><span contenteditable=\"false\">A</span> ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span></p> ", "<p><span contenteditable=\"false\">A</span> ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span></p>"]
 

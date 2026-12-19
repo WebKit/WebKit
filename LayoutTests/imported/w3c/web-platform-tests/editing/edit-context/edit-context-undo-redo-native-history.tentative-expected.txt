@@ -1,0 +1,8 @@
+
+
+FAIL EditContext undo does not consume pre-existing native history. promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL Undo is suppressed when EditContext activates during dispatch. promise_test: Unhandled rejection with value: object "TypeError: undefined is not an object (evaluating 'beforeInput.inputType')"
+FAIL Redo is suppressed when EditContext activates during dispatch. promise_test: Unhandled rejection with value: object "TypeError: undefined is not an object (evaluating 'beforeInput.inputType')"
+FAIL Undo uses native history when EditContext deactivates during dispatch. promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL Redo uses native history when EditContext deactivates during dispatch. promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+

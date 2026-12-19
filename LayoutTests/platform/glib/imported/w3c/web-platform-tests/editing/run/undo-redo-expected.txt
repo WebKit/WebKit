@@ -17,6 +17,7 @@ PASS delete at start of second paragraph
 PASS forwarddelete at end of first paragraph
 PASS delete at start of second paragraph starting with an emoji
 PASS forwarddelete at end of first paragraph ending with an emoji
+PASS delete at start of second paragraph ending with a non editable item
 PASS insertParagraph at start of a paragraph - first undo
 PASS insertParagraph at start of a paragraph - first redo
 PASS insertParagraph at start of a paragraph - second redo
@@ -65,4 +66,7 @@ PASS delete at start of second paragraph starting with an emoji - second redo
 PASS forwarddelete at end of first paragraph ending with an emoji - first undo
 PASS forwarddelete at end of first paragraph ending with an emoji - first redo
 PASS forwarddelete at end of first paragraph ending with an emoji - second redo
+PASS delete at start of second paragraph ending with a non editable item - first undo
+PASS delete at start of second paragraph ending with a non editable item - first redo
+PASS delete at start of second paragraph ending with a non editable item - second redo
 

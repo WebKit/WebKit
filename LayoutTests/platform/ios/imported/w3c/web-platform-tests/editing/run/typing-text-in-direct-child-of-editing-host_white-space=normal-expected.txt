@@ -1,0 +1,7 @@
+X
+
+FAIL Typing "a b" assert_in_array: Typed white-space should be visible value "" not in array ["a&nbsp;", "a <br>"]
+FAIL Backspace when "a b[]" assert_in_array: Previous white-space should be visible value "a b" not in array ["a&nbsp;", "a <br>"]
+FAIL Backspace when "a&nbsp;b[]" assert_in_array: Previous NBSP should be visible value "a&nbsp;b" not in array ["a&nbsp;", "a <br>"]
+FAIL Typing multiple white-spaces and type "Y" assert_in_array: Typed spaces should be visible but must contain one ASCII white-space for line break opportunities value "X" not in array ["X&nbsp; &nbsp;", "X &nbsp;&nbsp;", "X&nbsp;&nbsp; <br>", "X &nbsp; <br>"]
+

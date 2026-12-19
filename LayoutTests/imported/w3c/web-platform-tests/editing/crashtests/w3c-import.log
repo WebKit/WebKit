@@ -92,6 +92,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/inserthtml-after-select-input-outside-editing-host.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/inserthtml-after-temporarily-removing-document-element.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/inserthtml-containing-non-editable-before-non-editable.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/inserthtml-frame-owner-in-textarea.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/inserthtml-in-inline-editing-host-at-load-event.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/inserthtml-in-li-in-option.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/inserthtml-in-text-adopted-to-other-document.html
@@ -140,6 +141,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/queryCommandIndeterm-backcolor-in-empty-iframe-in-designMode-from-load.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/queryCommandState-backcolor-after-removing-html-element-in-designMode-from-load.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/queryCommandValue-backcolor-after-replacing-html-element-with-new-one-in-designMode-from-load.html
+/LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/reload-document-having-autofocus-textarea.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/remove-all-children-of-documentElement-in-designMode-when-no-body.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/remove-document-element-of-iframe-having-style-content.html
 /LayoutTests/imported/w3c/web-platform-tests/editing/crashtests/remove-editing-host-which-is-selected.html

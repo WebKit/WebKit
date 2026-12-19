@@ -1,0 +1,8 @@
+
+FAIL document.execCommand("inserttext") should not change the DOM or fire textupdate promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL document.execCommand("bold") should not change the DOM or fire textupdate promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL document.execCommand("undo") should return false and not change the DOM promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL document.execCommand("redo") should return false and not change the DOM promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL queryCommandState, queryCommandvalue, and queryCommandInterm should always return false promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL document.execCommand("copy") should work but document.execCommand("cut") should not change the DOM or the clipboard promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+

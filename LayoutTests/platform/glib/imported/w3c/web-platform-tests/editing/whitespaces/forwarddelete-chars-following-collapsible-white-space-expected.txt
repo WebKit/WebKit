@@ -1,0 +1,48 @@
+abc
+
+
+ghi
+
+
+PASS Backspace when <p> []a</p>
+PASS Delete when <p> []a</p> after extending selection forward
+PASS Backspace when <p><b> []a</b></p>
+PASS Delete when <p><b> []a</b></p> after extending selection forward
+PASS Backspace when <p>abc []d</p>
+PASS Delete when <p>abc []d</p> after extending selection forward
+PASS Backspace when <p><b>abc []d</b></p>
+PASS Delete when <p><b>abc []d</b></p> after extending selection forward
+FAIL Backspace when <p>abc []d<br></p> assert_in_array: value "<p>abc&nbsp;<br></p>" not in array ["<p>abc <br></p>", "<p>abc&nbsp;</p>"]
+FAIL Delete when <p>abc []d<br></p> after extending selection forward assert_in_array: value "<p>abc&nbsp;<br></p>" not in array ["<p>abc <br></p>", "<p>abc&nbsp;</p>"]
+PASS Backspace when  []a<p>bc</p>
+PASS Delete when  []a<p>bc</p> after extending selection forward
+PASS Backspace when abc []d<p>ef</p>
+PASS Delete when abc []d<p>ef</p> after extending selection forward
+PASS Backspace when <b>abc []d</b><p>ef</p>
+PASS Delete when <b>abc []d</b><p>ef</p> after extending selection forward
+PASS Backspace when <p>abc</p> []d
+PASS Delete when <p>abc</p> []d after extending selection forward
+PASS Backspace when <p>abc</p>def []g
+PASS Delete when <p>abc</p>def []g after extending selection forward
+PASS Backspace when <p>abc</p><b> []d</b>
+PASS Delete when <p>abc</p><b> []d</b> after extending selection forward
+PASS Backspace when <p>abc</p>def []g<p>hij</p>
+PASS Delete when <p>abc</p>def []g<p>hij</p> after extending selection forward
+PASS Backspace when <p>abc</p> []d<p>efg</p>
+PASS Delete when <p>abc</p> []d<p>efg</p> after extending selection forward
+PASS Backspace when <p>abc</p><b> []d</b><p>efg</p>
+PASS Delete when <p>abc</p><b> []d</b><p>efg</p> after extending selection forward
+PASS Ctrl+Delete when "<p> []abc</p>"
+PASS Ctrl+Delete when "<p>abc []def</p>"
+PASS Ctrl+Delete when "<p><b>abc []def</b></p>"
+FAIL Ctrl+Delete when "<p>abc []def<br></p>" assert_in_array: value "<p>abc&nbsp;<br></p>" not in array ["<p>abc <br></p>", "<p>abc&nbsp;</p>"]
+PASS Ctrl+Delete when " []abc<p>def</p>"
+PASS Ctrl+Delete when "abc []def<p>ghi</p>"
+PASS Ctrl+Delete when "<b>abc []def</b><p>ghi</p>"
+PASS Ctrl+Delete when "<p>abc</p> []def"
+PASS Ctrl+Delete when "<p>abc</p>def []ghi"
+PASS Ctrl+Delete when "<p>abc</p><b> []def</b>"
+PASS Ctrl+Delete when "<p>abc</p>def []ghi<p>jkl</p>"
+PASS Ctrl+Delete when "<p>abc</p> []def<p>ghi</p>"
+PASS Ctrl+Delete when "<p>abc</p><b> []def</b><p>ghi</p>"
+

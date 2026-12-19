@@ -1315,7 +1315,7 @@ PASS [["inserthtml"," "]] "<p>[foo]</p>" queryCommandValue("inserthtml") after
 PASS [["stylewithcss","true"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>": execCommand("stylewithcss", false, "true") return value
 PASS [["stylewithcss","true"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>": execCommand("inserthtml", false, "<span style=display:none></span>") return value
 PASS [["stylewithcss","true"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" checks for modifications to non-editable content
-PASS [["stylewithcss","true"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" compare innerHTML
+FAIL [["stylewithcss","true"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<p><span style=\"display:none\"></span></p>" but got "<p><span style=\"display:none\"></span><br></p>"
 PASS [["stylewithcss","true"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" queryCommandIndeterm("stylewithcss") before
 PASS [["stylewithcss","true"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" queryCommandState("stylewithcss") before
 PASS [["stylewithcss","true"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" queryCommandValue("stylewithcss") before
@@ -1331,7 +1331,7 @@ PASS [["stylewithcss","true"],["inserthtml","<span style=display:none></span>"]]
 PASS [["stylewithcss","false"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>": execCommand("stylewithcss", false, "false") return value
 PASS [["stylewithcss","false"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>": execCommand("inserthtml", false, "<span style=display:none></span>") return value
 PASS [["stylewithcss","false"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" checks for modifications to non-editable content
-PASS [["stylewithcss","false"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" compare innerHTML
+FAIL [["stylewithcss","false"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<p><span style=\"display:none\"></span></p>" but got "<p><span style=\"display:none\"></span><br></p>"
 PASS [["stylewithcss","false"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" queryCommandIndeterm("stylewithcss") before
 PASS [["stylewithcss","false"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" queryCommandState("stylewithcss") before
 PASS [["stylewithcss","false"],["inserthtml","<span style=display:none></span>"]] "<p>[foo]</p>" queryCommandValue("stylewithcss") before
@@ -1409,7 +1409,7 @@ PASS [["inserthtml","<!--abc-->"]] "<p>{}<span><!--foo--><br><!--bar--></span></
 PASS [["inserthtml","<!--abc-->"]] "<p>{}<span><!--foo--><br><!--bar--></span></p>" queryCommandValue("inserthtml") after
 PASS [["inserthtml","abc"]] "<p><br>{}</p>": execCommand("inserthtml", false, "abc") return value
 PASS [["inserthtml","abc"]] "<p><br>{}</p>" checks for modifications to non-editable content
-PASS [["inserthtml","abc"]] "<p><br>{}</p>" compare innerHTML
+FAIL [["inserthtml","abc"]] "<p><br>{}</p>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<p>abc</p>" but got "<p>abc<br></p>"
 PASS [["inserthtml","abc"]] "<p><br>{}</p>" queryCommandIndeterm("inserthtml") before
 PASS [["inserthtml","abc"]] "<p><br>{}</p>" queryCommandState("inserthtml") before
 PASS [["inserthtml","abc"]] "<p><br>{}</p>" queryCommandValue("inserthtml") before
@@ -1427,7 +1427,7 @@ PASS [["inserthtml","<!--abc-->"]] "<p><br>{}</p>" queryCommandState("inserthtml
 PASS [["inserthtml","<!--abc-->"]] "<p><br>{}</p>" queryCommandValue("inserthtml") after
 PASS [["inserthtml","abc"]] "<p><!--foo--><span><br></span>{}<!--bar--></p>": execCommand("inserthtml", false, "abc") return value
 PASS [["inserthtml","abc"]] "<p><!--foo--><span><br></span>{}<!--bar--></p>" checks for modifications to non-editable content
-PASS [["inserthtml","abc"]] "<p><!--foo--><span><br></span>{}<!--bar--></p>" compare innerHTML
+FAIL [["inserthtml","abc"]] "<p><!--foo--><span><br></span>{}<!--bar--></p>" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value "<p><!--foo-->abc<span><br></span><!--bar--></p>" not in array ["<p><!--foo--><span>abc</span><!--bar--></p>", "<p><!--foo-->abc<!--bar--></p>"]
 PASS [["inserthtml","abc"]] "<p><!--foo--><span><br></span>{}<!--bar--></p>" queryCommandIndeterm("inserthtml") before
 PASS [["inserthtml","abc"]] "<p><!--foo--><span><br></span>{}<!--bar--></p>" queryCommandState("inserthtml") before
 PASS [["inserthtml","abc"]] "<p><!--foo--><span><br></span>{}<!--bar--></p>" queryCommandValue("inserthtml") before
@@ -1445,7 +1445,7 @@ PASS [["inserthtml","<!--abc-->"]] "<p><!--foo--><span><br></span>{}<!--bar--></
 PASS [["inserthtml","<!--abc-->"]] "<p><!--foo--><span><br></span>{}<!--bar--></p>" queryCommandValue("inserthtml") after
 PASS [["inserthtml","abc"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>": execCommand("inserthtml", false, "abc") return value
 PASS [["inserthtml","abc"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" checks for modifications to non-editable content
-PASS [["inserthtml","abc"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" compare innerHTML
+FAIL [["inserthtml","abc"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<p><span><!--foo-->abc<!--bar--></span></p>" but got "<p>abc<span><!--foo--><br><!--bar--></span></p>"
 PASS [["inserthtml","abc"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" queryCommandIndeterm("inserthtml") before
 PASS [["inserthtml","abc"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" queryCommandState("inserthtml") before
 PASS [["inserthtml","abc"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" queryCommandValue("inserthtml") before
@@ -1454,7 +1454,7 @@ PASS [["inserthtml","abc"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" que
 PASS [["inserthtml","abc"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" queryCommandValue("inserthtml") after
 PASS [["inserthtml","<!--abc-->"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>": execCommand("inserthtml", false, "<!--abc-->") return value
 PASS [["inserthtml","<!--abc-->"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" checks for modifications to non-editable content
-PASS [["inserthtml","<!--abc-->"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" compare innerHTML
+FAIL [["inserthtml","<!--abc-->"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value "<p><!--abc--><span><!--foo--><br><!--bar--></span></p>" not in array ["<p><span><!--foo--><br><!--bar--></span><!--abc--></p>", "<p><span><!--foo--><!--abc--><br><!--bar--></span></p>"]
 PASS [["inserthtml","<!--abc-->"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" queryCommandIndeterm("inserthtml") before
 PASS [["inserthtml","<!--abc-->"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" queryCommandState("inserthtml") before
 PASS [["inserthtml","<!--abc-->"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" queryCommandValue("inserthtml") before
@@ -1463,7 +1463,7 @@ PASS [["inserthtml","<!--abc-->"]] "<p><span><!--foo--><br><!--bar--></span>{}</
 PASS [["inserthtml","<!--abc-->"]] "<p><span><!--foo--><br><!--bar--></span>{}</p>" queryCommandValue("inserthtml") after
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>12[]34</pre>": execCommand("inserthtml", false, "<pre>abc</pre>") return value
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>12[]34</pre>" checks for modifications to non-editable content
-FAIL [["inserthtml","<pre>abc</pre>"]] "<pre>12[]34</pre>" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value "<pre>12<span style=\"font-family:serif\">abc</span><span style=\"font-family:serif\">34</span></pre>" not in array ["<pre>12abc34</pre>", "<pre>12abc34<br></pre>"]
+FAIL [["inserthtml","<pre>abc</pre>"]] "<pre>12[]34</pre>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<pre>12abc34</pre>" but got "<pre>12<span style=\"font-family:serif\">abc</span><span style=\"font-family:serif\">34</span></pre>"
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>12[]34</pre>" queryCommandIndeterm("inserthtml") before
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>12[]34</pre>" queryCommandState("inserthtml") before
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>12[]34</pre>" queryCommandValue("inserthtml") before
@@ -1472,7 +1472,7 @@ PASS [["inserthtml","<pre>abc</pre>"]] "<pre>12[]34</pre>" queryCommandState("in
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>12[]34</pre>" queryCommandValue("inserthtml") after
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>1[23]4</pre>": execCommand("inserthtml", false, "<pre>abc</pre>") return value
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>1[23]4</pre>" checks for modifications to non-editable content
-FAIL [["inserthtml","<pre>abc</pre>"]] "<pre>1[23]4</pre>" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value "<pre>1<span style=\"font-family:serif\">abc</span><span style=\"font-family:serif\">4</span><br></pre>" not in array ["<pre>1abc4</pre>", "<pre>1abc4<br></pre>"]
+FAIL [["inserthtml","<pre>abc</pre>"]] "<pre>1[23]4</pre>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<pre>1abc4</pre>" but got "<pre>1<span style=\"font-family:serif\">abc</span><span style=\"font-family:serif\">4</span><br></pre>"
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>1[23]4</pre>" queryCommandIndeterm("inserthtml") before
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>1[23]4</pre>" queryCommandState("inserthtml") before
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>1[23]4</pre>" queryCommandValue("inserthtml") before
@@ -1490,7 +1490,7 @@ PASS [["inserthtml","<pre>abc</pre>"]] "<pre>[1234]</pre>" queryCommandState("in
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre>[1234]</pre>" queryCommandValue("inserthtml") after
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre contenteditable=\"false\"><span contenteditable>[1234]</span></pre>": execCommand("inserthtml", false, "<pre>abc</pre>") return value
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre contenteditable=\"false\"><span contenteditable>[1234]</span></pre>" checks for modifications to non-editable content
-FAIL [["inserthtml","<pre>abc</pre>"]] "<pre contenteditable=\"false\"><span contenteditable>[1234]</span></pre>" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value "<pre contenteditable=\"false\"><span contenteditable=\"\"><pre>abc</pre></span></pre>" not in array ["<pre contenteditable=\"false\"><span contenteditable=\"\">abc</span></pre>", "<pre contenteditable=\"false\"><span contenteditable=\"\">abc<br></span></pre>"]
+FAIL [["inserthtml","<pre>abc</pre>"]] "<pre contenteditable=\"false\"><span contenteditable>[1234]</span></pre>" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value "<pre contenteditable=\"false\"><span contenteditable=\"\"><pre>abc</pre></span></pre>" not in array ["<pre contenteditable=\"false\"><span contenteditable=\"\">abc</span></pre>", "<pre contenteditable=\"false\"><span contenteditable=\"\">abc</span></pre>"]
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre contenteditable=\"false\"><span contenteditable>[1234]</span></pre>" queryCommandIndeterm("inserthtml") before
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre contenteditable=\"false\"><span contenteditable>[1234]</span></pre>" queryCommandState("inserthtml") before
 PASS [["inserthtml","<pre>abc</pre>"]] "<pre contenteditable=\"false\"><span contenteditable>[1234]</span></pre>" queryCommandValue("inserthtml") before
@@ -1524,4 +1524,44 @@ PASS [["inserthtml","<div class=\"d1\"></div><div class=\"d2\"><span class=\"s1\
 PASS [["inserthtml","<div class=\"d1\"></div><div class=\"d2\"><span class=\"s1\">some text</span><a href=\"foo.html\"></a></div>"]] "{}" queryCommandIndeterm("inserthtml") after
 PASS [["inserthtml","<div class=\"d1\"></div><div class=\"d2\"><span class=\"s1\">some text</span><a href=\"foo.html\"></a></div>"]] "{}" queryCommandState("inserthtml") after
 PASS [["inserthtml","<div class=\"d1\"></div><div class=\"d2\"><span class=\"s1\">some text</span><a href=\"foo.html\"></a></div>"]] "{}" queryCommandValue("inserthtml") after
+PASS [["inserthtml","<i>Z</i>"]] "<p><b>[X]<span contenteditable=false>abc</span></b><i>def</i></p>": execCommand("inserthtml", false, "<i>Z</i>") return value
+PASS [["inserthtml","<i>Z</i>"]] "<p><b>[X]<span contenteditable=false>abc</span></b><i>def</i></p>" checks for modifications to non-editable content
+PASS [["inserthtml","<i>Z</i>"]] "<p><b>[X]<span contenteditable=false>abc</span></b><i>def</i></p>" compare innerHTML
+PASS [["inserthtml","<i>Z</i>"]] "<p><b><span contenteditable=false>abc</span>[Y]</b><i>def</i></p>": execCommand("inserthtml", false, "<i>Z</i>") return value
+PASS [["inserthtml","<i>Z</i>"]] "<p><b><span contenteditable=false>abc</span>[Y]</b><i>def</i></p>" checks for modifications to non-editable content
+FAIL [["inserthtml","<i>Z</i>"]] "<p><b><span contenteditable=false>abc</span>[Y]</b><i>def</i></p>" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value "<p><b><span contenteditable=\"false\">abc</span><i>Z</i></b><i>def</i></p>" not in array ["<p><b><span contenteditable=\"false\">abc</span></b><i>Z</i><i>def</i></p>", "<p><b><span contenteditable=\"false\">abc</span></b><i>Zdef</i></p>"]
+PASS [["inserthtml","X"]] "<div style=white-space:pre>abc[]\n</div>": execCommand("inserthtml", false, "X") return value
+PASS [["inserthtml","X"]] "<div style=white-space:pre>abc[]\n</div>" checks for modifications to non-editable content
+PASS [["inserthtml","X"]] "<div style=white-space:pre>abc[]\n</div>" compare innerHTML
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre>abc[]\n</div>": execCommand("inserthtml", false, "X") return value
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre>abc[]\n</div>": execCommand("inserthtml", false, "Y") return value
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre>abc[]\n</div>" checks for modifications to non-editable content
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre>abc[]\n</div>" compare innerHTML
+PASS [["inserthtml","X"]] "<div style=white-space:pre-line>abc[]\n</div>": execCommand("inserthtml", false, "X") return value
+PASS [["inserthtml","X"]] "<div style=white-space:pre-line>abc[]\n</div>" checks for modifications to non-editable content
+PASS [["inserthtml","X"]] "<div style=white-space:pre-line>abc[]\n</div>" compare innerHTML
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre-line>abc[]\n</div>": execCommand("inserthtml", false, "X") return value
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre-line>abc[]\n</div>": execCommand("inserthtml", false, "Y") return value
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre-line>abc[]\n</div>" checks for modifications to non-editable content
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre-line>abc[]\n</div>" compare innerHTML
+PASS [["inserthtml","X"]] "<div style=white-space:pre>abc []\n</div>": execCommand("inserthtml", false, "X") return value
+PASS [["inserthtml","X"]] "<div style=white-space:pre>abc []\n</div>" checks for modifications to non-editable content
+PASS [["inserthtml","X"]] "<div style=white-space:pre>abc []\n</div>" compare innerHTML
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre>abc []\n</div>": execCommand("inserthtml", false, "X") return value
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre>abc []\n</div>": execCommand("inserthtml", false, "Y") return value
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre>abc []\n</div>" checks for modifications to non-editable content
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre>abc []\n</div>" compare innerHTML
+PASS [["inserthtml","X"]] "<div style=white-space:pre-line>abc []\n</div>": execCommand("inserthtml", false, "X") return value
+PASS [["inserthtml","X"]] "<div style=white-space:pre-line>abc []\n</div>" checks for modifications to non-editable content
+PASS [["inserthtml","X"]] "<div style=white-space:pre-line>abc []\n</div>" compare innerHTML
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre-line>abc []\n</div>": execCommand("inserthtml", false, "X") return value
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre-line>abc []\n</div>": execCommand("inserthtml", false, "Y") return value
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre-line>abc []\n</div>" checks for modifications to non-editable content
+PASS [["inserthtml","X"],["inserthtml","Y"]] "<div style=white-space:pre-line>abc []\n</div>" compare innerHTML
+PASS [["inserthtml","X"]] "<div style=white-space:pre>[]\n</div>": execCommand("inserthtml", false, "X") return value
+PASS [["inserthtml","X"]] "<div style=white-space:pre>[]\n</div>" checks for modifications to non-editable content
+FAIL [["inserthtml","X"]] "<div style=white-space:pre>[]\n</div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"white-space:pre\">X</div>" but got "<div style=\"white-space:pre\">X\n</div>"
+PASS [["inserthtml","X"]] "<div style=white-space:pre-line>[]\n</div>": execCommand("inserthtml", false, "X") return value
+PASS [["inserthtml","X"]] "<div style=white-space:pre-line>[]\n</div>" checks for modifications to non-editable content
+FAIL [["inserthtml","X"]] "<div style=white-space:pre-line>[]\n</div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"white-space:pre-line\">X</div>" but got "<div style=\"white-space:pre-line\">X\n</div>"
 

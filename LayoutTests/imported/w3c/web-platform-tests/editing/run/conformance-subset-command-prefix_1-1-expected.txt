@@ -1,0 +1,4 @@
+
+PASS [["insertText","a"],["insertText","b"]] "[]x": execCommand("insertText", false, "a") return value
+PASS Only the required command prefix changes the test content
+

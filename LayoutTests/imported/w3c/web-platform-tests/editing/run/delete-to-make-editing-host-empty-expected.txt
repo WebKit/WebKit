@@ -1,0 +1,14 @@
+
+PASS "<div contenteditable></div>" and "<div contenteditable><br></div>" should have almost same height
+PASS "<div contenteditable><br></div>" and "<div contenteditable>a</div>" should have almost same height
+FAIL Backspace when "a[]" assert_equals: Comparing innerHTML expected "<br>" but got "a"
+PASS Delete when "[]a"
+PASS Backspace when "{a}"
+PASS Delete when "{a}"
+FAIL Accel - x when "{a}" assert_equals: Comparing innerHTML expected "<br>" but got "a"
+FAIL Backspace when "<span>a[]</span>" assert_equals: Comparing innerHTML expected "<br>" but got "<span>a</span>"
+PASS Delete when "<span>[]a</span>"
+PASS Backspace when "<span>{a}</span>"
+PASS Backspace when "{}"
+PASS Delete when "{}"
+

@@ -1,0 +1,10 @@
+
+FAIL EditContext exposes invalidate() and oncontextrequest Can't find variable: EditContext
+FAIL editContext.invalidate() triggers synchronous contextrequest Event before text insertion promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL editContext.invalidate() triggers contextrequest before Backspace deletion promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL updateSelection() and updateText() outside contextrequest do not clear dirty state promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL Calling invalidate() inside contextrequest keeps EditContext dirty for subsequent input promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL contextrequest shrinking text via updateText() without updateSelection() clamps selection before inserting input promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL Animation frames after invalidate() do not eagerly fire contextrequest before actual input promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+FAIL contextrequest listener not calling updateText() falls back to existing state and clears dirty bit promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+

@@ -1,0 +1,12 @@
+
+FAIL Testing EditContext Dictionary Init Can't find variable: EditContext
+FAIL A contenteditable element should remain editable after attaching and detaching EditContext. Can't find variable: EditContext
+FAIL EditContext can be associated with an element that is not in the tree. Can't find variable: EditContext
+FAIL If an element is removed from the tree, the associated EditContext remains connected to the element. Can't find variable: EditContext
+FAIL If an element's ancestor is removed from tree, the associated EditContext remains connected to the element. Can't find variable: EditContext
+FAIL .attachedElements() should return associated element Can't find variable: EditContext
+FAIL Testing EditContext update text, selection and layout Can't find variable: EditContext
+FAIL updateCharacterBounds(), characterBounds(), and characterBoundsRangeStart should work properly Can't find variable: EditContext
+FAIL EditContext should allow a backwards selection Can't find variable: EditContext
+FAIL updateText can replace substrings including with backwards parameters Can't find variable: EditContext
+

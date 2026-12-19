@@ -540,6 +540,9 @@ webkit.org/b/266465 imported/w3c/web-platform-tests/editing/run/delete.html?6001
 # This test's output is not stable from run to run.
 imported/w3c/web-platform-tests/editing/run/undo-redo.html [ Skip ]
 
+# EditContext API is not implemented.
+webkit.org/b/269922 imported/w3c/web-platform-tests/editing/edit-context [ Skip ]
+
 # Failing as we disable setting kAUVoiceIOProperty_MuteOutput
 http/wpt/mediasession/voiceActivityDetection.html [ Failure ]
 

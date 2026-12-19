@@ -146,7 +146,7 @@ PASS [["inserttext"," "]] "foo[]bar" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "foo[]bar" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "foo []bar": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "foo []bar" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "foo []bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo&nbsp; bar" but got "foo &nbsp;bar"
+PASS [["inserttext"," "]] "foo []bar" compare innerHTML
 PASS [["inserttext"," "]] "foo []bar" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "foo []bar" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "foo []bar" queryCommandValue("inserttext") before
@@ -155,7 +155,7 @@ PASS [["inserttext"," "]] "foo []bar" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "foo []bar" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "foo[] bar": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "foo[] bar" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "foo[] bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo&nbsp; bar" but got "foo &nbsp;bar"
+PASS [["inserttext"," "]] "foo[] bar" compare innerHTML
 PASS [["inserttext"," "]] "foo[] bar" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "foo[] bar" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "foo[] bar" queryCommandValue("inserttext") before
@@ -245,7 +245,7 @@ PASS [["inserttext"," "]] "foo[]&nbsp;&nbsp;bar" queryCommandState("inserttext")
 PASS [["inserttext"," "]] "foo[]&nbsp;&nbsp;bar" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "foo []&nbsp;        bar": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "foo []&nbsp;        bar" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "foo []&nbsp;        bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo &nbsp;&nbsp; bar" but got "foo &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; bar"
+FAIL [["inserttext"," "]] "foo []&nbsp;        bar" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value "foo &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; bar" not in array ["foo&nbsp; &nbsp; bar", "foo &nbsp; &nbsp;bar"]
 PASS [["inserttext"," "]] "foo []&nbsp;        bar" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "foo []&nbsp;        bar" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "foo []&nbsp;        bar" queryCommandValue("inserttext") before
@@ -254,7 +254,7 @@ PASS [["inserttext"," "]] "foo []&nbsp;        bar" queryCommandState("inserttex
 PASS [["inserttext"," "]] "foo []&nbsp;        bar" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "foo  []bar": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "foo  []bar" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "foo  []bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo&nbsp; bar" but got "foo &nbsp;bar"
+PASS [["inserttext"," "]] "foo  []bar" compare innerHTML
 PASS [["inserttext"," "]] "foo  []bar" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "foo  []bar" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "foo  []bar" queryCommandValue("inserttext") before
@@ -344,7 +344,7 @@ PASS [["inserttext"," "]] "foo&nbsp;&nbsp;{}" queryCommandState("inserttext") af
 PASS [["inserttext"," "]] "foo&nbsp;&nbsp;{}" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "<b>foo[]</b>bar": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "<b>foo[]</b>bar" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "<b>foo[]</b>bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<b>foo </b>bar" but got "<b>foo&nbsp;</b>bar"
+PASS [["inserttext"," "]] "<b>foo[]</b>bar" compare innerHTML
 PASS [["inserttext"," "]] "<b>foo[]</b>bar" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "<b>foo[]</b>bar" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "<b>foo[]</b>bar" queryCommandValue("inserttext") before
@@ -353,7 +353,7 @@ PASS [["inserttext"," "]] "<b>foo[]</b>bar" queryCommandState("inserttext") afte
 PASS [["inserttext"," "]] "<b>foo[]</b>bar" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "foo[]<b>bar</b>": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "foo[]<b>bar</b>" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "foo[]<b>bar</b>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo <b>bar</b>" but got "foo&nbsp;<b>bar</b>"
+PASS [["inserttext"," "]] "foo[]<b>bar</b>" compare innerHTML
 PASS [["inserttext"," "]] "foo[]<b>bar</b>" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "foo[]<b>bar</b>" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "foo[]<b>bar</b>" queryCommandValue("inserttext") before
@@ -380,7 +380,7 @@ PASS [["inserttext"," "]] " foo   []   " queryCommandState("inserttext") after
 PASS [["inserttext"," "]] " foo   []   " queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "foo[]<span> </span>": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "foo[]<span> </span>" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "foo[]<span> </span>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo&nbsp;<span> </span>" but got "foo&nbsp;<span></span>"
+PASS [["inserttext"," "]] "foo[]<span> </span>" compare innerHTML
 PASS [["inserttext"," "]] "foo[]<span> </span>" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "foo[]<span> </span>" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "foo[]<span> </span>" queryCommandValue("inserttext") before
@@ -389,7 +389,7 @@ PASS [["inserttext"," "]] "foo[]<span> </span>" queryCommandState("inserttext") 
 PASS [["inserttext"," "]] "foo[]<span> </span>" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "foo[]<span> </span> ": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "foo[]<span> </span> " checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "foo[]<span> </span> " compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo&nbsp;<span> </span> " but got "foo&nbsp;<span></span>"
+PASS [["inserttext"," "]] "foo[]<span> </span> " compare innerHTML
 PASS [["inserttext"," "]] "foo[]<span> </span> " queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "foo[]<span> </span> " queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "foo[]<span> </span> " queryCommandValue("inserttext") before
@@ -416,7 +416,7 @@ PASS [["inserttext"," "]] "   []   foo " queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "   []   foo " queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "<span> </span>[]foo": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "<span> </span>[]foo" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "<span> </span>[]foo" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<span> </span>&nbsp;foo" but got "<span></span>&nbsp;foo"
+PASS [["inserttext"," "]] "<span> </span>[]foo" compare innerHTML
 PASS [["inserttext"," "]] "<span> </span>[]foo" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "<span> </span>[]foo" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "<span> </span>[]foo" queryCommandValue("inserttext") before
@@ -425,7 +425,7 @@ PASS [["inserttext"," "]] "<span> </span>[]foo" queryCommandState("inserttext") 
 PASS [["inserttext"," "]] "<span> </span>[]foo" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] " <span> </span>[]foo": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] " <span> </span>[]foo" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] " <span> </span>[]foo" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected " <span> </span>&nbsp;foo" but got " <span></span>&nbsp;foo"
+FAIL [["inserttext"," "]] " <span> </span>[]foo" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value " <span></span>&nbsp;foo" not in array [" <span> </span>&nbsp;foo", "<span></span>&nbsp;foo", "&nbsp;foo"]
 PASS [["inserttext"," "]] " <span> </span>[]foo" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] " <span> </span>[]foo" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] " <span> </span>[]foo" queryCommandValue("inserttext") before
@@ -704,7 +704,7 @@ PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo[]bar</div>" query
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo[]bar</div>" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo []bar</div>": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo []bar</div>" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "<div style=white-space:pre-line>foo []bar</div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"white-space:pre-line\">foo&nbsp; bar</div>" but got "<div style=\"white-space:pre-line\">foo &nbsp;bar</div>"
+PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo []bar</div>" compare innerHTML
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo []bar</div>" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo []bar</div>" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo []bar</div>" queryCommandValue("inserttext") before
@@ -713,7 +713,7 @@ PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo []bar</div>" quer
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo []bar</div>" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo[] bar</div>": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo[] bar</div>" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "<div style=white-space:pre-line>foo[] bar</div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"white-space:pre-line\">foo&nbsp; bar</div>" but got "<div style=\"white-space:pre-line\">foo &nbsp;bar</div>"
+PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo[] bar</div>" compare innerHTML
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo[] bar</div>" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo[] bar</div>" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "<div style=white-space:pre-line>foo[] bar</div>" queryCommandValue("inserttext") before
@@ -776,7 +776,7 @@ PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo[]bar</div>" queryCo
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo[]bar</div>" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo []bar</div>": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo []bar</div>" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "<div style=white-space:nowrap>foo []bar</div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"white-space:nowrap\">foo&nbsp; bar</div>" but got "<div style=\"white-space:nowrap\">foo &nbsp;bar</div>"
+PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo []bar</div>" compare innerHTML
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo []bar</div>" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo []bar</div>" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo []bar</div>" queryCommandValue("inserttext") before
@@ -785,7 +785,7 @@ PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo []bar</div>" queryC
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo []bar</div>" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo[] bar</div>": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo[] bar</div>" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "<div style=white-space:nowrap>foo[] bar</div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"white-space:nowrap\">foo&nbsp; bar</div>" but got "<div style=\"white-space:nowrap\">foo &nbsp;bar</div>"
+PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo[] bar</div>" compare innerHTML
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo[] bar</div>" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo[] bar</div>" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "<div style=white-space:nowrap>foo[] bar</div>" queryCommandValue("inserttext") before
@@ -839,7 +839,7 @@ PASS [["inserttext"," "]] "<div style=white-space:nowrap> foo   []   </div>" que
 PASS [["inserttext"," "]] "<div style=white-space:nowrap> foo   []   </div>" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "http://a[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "http://a[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "http://a[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"http://a\">http://a</a>&nbsp;" but got "http://a&nbsp;"
+PASS [["inserttext"," "]] "http://a[]" compare innerHTML
 PASS [["inserttext"," "]] "http://a[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "http://a[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "http://a[]" queryCommandValue("inserttext") before
@@ -848,7 +848,7 @@ PASS [["inserttext"," "]] "http://a[]" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "http://a[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "ftp://a[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "ftp://a[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "ftp://a[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"ftp://a\">ftp://a</a>&nbsp;" but got "ftp://a&nbsp;"
+PASS [["inserttext"," "]] "ftp://a[]" compare innerHTML
 PASS [["inserttext"," "]] "ftp://a[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "ftp://a[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "ftp://a[]" queryCommandValue("inserttext") before
@@ -857,7 +857,7 @@ PASS [["inserttext"," "]] "ftp://a[]" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "ftp://a[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "quasit://a[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "quasit://a[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "quasit://a[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"quasit://a\">quasit://a</a>&nbsp;" but got "quasit://a&nbsp;"
+PASS [["inserttext"," "]] "quasit://a[]" compare innerHTML
 PASS [["inserttext"," "]] "quasit://a[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "quasit://a[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "quasit://a[]" queryCommandValue("inserttext") before
@@ -866,7 +866,7 @@ PASS [["inserttext"," "]] "quasit://a[]" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "quasit://a[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] ".x-++-.://a[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] ".x-++-.://a[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] ".x-++-.://a[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected ".<a href=\"x-++-.://a\">x-++-.://a</a>&nbsp;" but got ".x-++-.://a&nbsp;"
+PASS [["inserttext"," "]] ".x-++-.://a[]" compare innerHTML
 PASS [["inserttext"," "]] ".x-++-.://a[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] ".x-++-.://a[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] ".x-++-.://a[]" queryCommandValue("inserttext") before
@@ -875,7 +875,7 @@ PASS [["inserttext"," "]] ".x-++-.://a[]" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] ".x-++-.://a[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "(http://a)[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "(http://a)[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "(http://a)[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "(<a href=\"http://a\">http://a</a>)&nbsp;" but got "(http://a)&nbsp;"
+PASS [["inserttext"," "]] "(http://a)[]" compare innerHTML
 PASS [["inserttext"," "]] "(http://a)[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "(http://a)[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "(http://a)[]" queryCommandValue("inserttext") before
@@ -884,7 +884,7 @@ PASS [["inserttext"," "]] "(http://a)[]" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "(http://a)[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "&lt;http://a>[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "&lt;http://a>[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "&lt;http://a>[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "&lt;<a href=\"http://a\">http://a</a>&gt;&nbsp;" but got "&lt;http://a&gt;&nbsp;"
+PASS [["inserttext"," "]] "&lt;http://a>[]" compare innerHTML
 PASS [["inserttext"," "]] "&lt;http://a>[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "&lt;http://a>[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "&lt;http://a>[]" queryCommandValue("inserttext") before
@@ -893,7 +893,7 @@ PASS [["inserttext"," "]] "&lt;http://a>[]" queryCommandState("inserttext") afte
 PASS [["inserttext"," "]] "&lt;http://a>[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "http://a![]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "http://a![]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "http://a![]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"http://a\">http://a</a>!&nbsp;" but got "http://a!&nbsp;"
+PASS [["inserttext"," "]] "http://a![]" compare innerHTML
 PASS [["inserttext"," "]] "http://a![]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "http://a![]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "http://a![]" queryCommandValue("inserttext") before
@@ -902,7 +902,7 @@ PASS [["inserttext"," "]] "http://a![]" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "http://a![]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~http://a!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~http://a!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~http://a!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "!\"#$%&amp;'()*+,-./:;&lt;=&gt;?^_`|~<a href=\"http://a!&quot;#$%&amp;'()*+,-./:;&lt;=&gt;?^_`|~\">http://a!\"#$%&amp;'()*+,-./:;&lt;=&gt;?^_`|~</a>&nbsp;" but got "!\"#$%&amp;'()*+,-./:;&lt;=&gt;?^_`|~http://a!\"#$%&amp;'()*+,-./:;&lt;=&gt;?^_`|~&nbsp;"
+PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~http://a!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" compare innerHTML
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~http://a!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~http://a!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~http://a!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" queryCommandValue("inserttext") before
@@ -911,7 +911,7 @@ PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~http://a!\"#$%&amp;
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~http://a!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "http://a!\"'(),-.:;&lt;>`[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "http://a!\"'(),-.:;&lt;>`[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "http://a!\"'(),-.:;&lt;>`[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"http://a\">http://a</a>!\"'(),-.:;&lt;&gt;`&nbsp;" but got "http://a!\"'(),-.:;&lt;&gt;`&nbsp;"
+PASS [["inserttext"," "]] "http://a!\"'(),-.:;&lt;>`[]" compare innerHTML
 PASS [["inserttext"," "]] "http://a!\"'(),-.:;&lt;>`[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "http://a!\"'(),-.:;&lt;>`[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "http://a!\"'(),-.:;&lt;>`[]" queryCommandValue("inserttext") before
@@ -920,7 +920,7 @@ PASS [["inserttext"," "]] "http://a!\"'(),-.:;&lt;>`[]" queryCommandState("inser
 PASS [["inserttext"," "]] "http://a!\"'(),-.:;&lt;>`[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "http://a#$%&amp;*+/=?^_|~[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "http://a#$%&amp;*+/=?^_|~[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "http://a#$%&amp;*+/=?^_|~[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"http://a#$%&amp;*+/=?^_|~\">http://a#$%&amp;*+/=?^_|~</a>&nbsp;" but got "http://a#$%&amp;*+/=?^_|~&nbsp;"
+PASS [["inserttext"," "]] "http://a#$%&amp;*+/=?^_|~[]" compare innerHTML
 PASS [["inserttext"," "]] "http://a#$%&amp;*+/=?^_|~[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "http://a#$%&amp;*+/=?^_|~[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "http://a#$%&amp;*+/=?^_|~[]" queryCommandValue("inserttext") before
@@ -929,7 +929,7 @@ PASS [["inserttext"," "]] "http://a#$%&amp;*+/=?^_|~[]" queryCommandState("inser
 PASS [["inserttext"," "]] "http://a#$%&amp;*+/=?^_|~[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "mailto:a[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "mailto:a[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "mailto:a[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"mailto:a\">mailto:a</a>&nbsp;" but got "mailto:a&nbsp;"
+PASS [["inserttext"," "]] "mailto:a[]" compare innerHTML
 PASS [["inserttext"," "]] "mailto:a[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "mailto:a[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "mailto:a[]" queryCommandValue("inserttext") before
@@ -938,7 +938,7 @@ PASS [["inserttext"," "]] "mailto:a[]" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "mailto:a[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "a@b[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "a@b[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "a@b[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"mailto:a@b\">a@b</a>&nbsp;" but got "a@b&nbsp;"
+PASS [["inserttext"," "]] "a@b[]" compare innerHTML
 PASS [["inserttext"," "]] "a@b[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "a@b[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "a@b[]" queryCommandValue("inserttext") before
@@ -965,7 +965,7 @@ PASS [["inserttext"," "]] "@b[]" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "@b[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "#@x[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "#@x[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "#@x[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"mailto:#@x\">#@x</a>&nbsp;" but got "#@x&nbsp;"
+PASS [["inserttext"," "]] "#@x[]" compare innerHTML
 PASS [["inserttext"," "]] "#@x[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "#@x[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "#@x[]" queryCommandValue("inserttext") before
@@ -983,7 +983,7 @@ PASS [["inserttext"," "]] "a@.[]" queryCommandState("inserttext") after
 PASS [["inserttext"," "]] "a@.[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~a@b!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~a@b!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~a@b!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "!\"#$%&amp;'()*+,-./:;&lt;=&gt;<a href=\"mailto:?^_`|~a@b\">?^_`|~a@b</a>!\"#$%&amp;'()*+,-./:;&lt;=&gt;?^_`|~&nbsp;" but got "!\"#$%&amp;'()*+,-./:;&lt;=&gt;?^_`|~a@b!\"#$%&amp;'()*+,-./:;&lt;=&gt;?^_`|~&nbsp;"
+PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~a@b!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" compare innerHTML
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~a@b!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~a@b!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~a@b!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" queryCommandValue("inserttext") before
@@ -992,7 +992,7 @@ PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~a@b!\"#$%&amp;'()*+
 PASS [["inserttext"," "]] "!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~a@b!\"#$%&amp;'()*+,-./:;&lt;=>?^_`|~[]" queryCommandValue("inserttext") after
 PASS [["inserttext"," "]] "<b>a@b</b>{}": execCommand("inserttext", false, " ") return value
 PASS [["inserttext"," "]] "<b>a@b</b>{}" checks for modifications to non-editable content
-FAIL [["inserttext"," "]] "<b>a@b</b>{}" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<a href=\"mailto:a@b\"><b>a@b</b></a> " but got "<b>a@b&nbsp;</b>"
+FAIL [["inserttext"," "]] "<b>a@b</b>{}" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<b>a@b</b>&nbsp;" but got "<b>a@b&nbsp;</b>"
 PASS [["inserttext"," "]] "<b>a@b</b>{}" queryCommandIndeterm("inserttext") before
 PASS [["inserttext"," "]] "<b>a@b</b>{}" queryCommandState("inserttext") before
 PASS [["inserttext"," "]] "<b>a@b</b>{}" queryCommandValue("inserttext") before

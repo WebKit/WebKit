@@ -1,0 +1,6 @@
+one two
+own
+
+PASS createLink must not insert an anchor or expose UA shadow root in <input>
+PASS createLink must not insert an anchor or expose UA shadow root in <textarea>
+

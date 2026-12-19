@@ -1,0 +1,7 @@
+X   Y
+
+PASS Typing "a b"
+FAIL Backspace when "a b[]" assert_in_array: Previous white-space should be visible value "a b" not in array ["a&nbsp;", "a <br>"]
+FAIL Backspace when "a&nbsp;b[]" assert_in_array: Previous NBSP should be visible value "a&nbsp;b" not in array ["a&nbsp;", "a <br>"]
+PASS Typing multiple white-spaces and type "Y"
+

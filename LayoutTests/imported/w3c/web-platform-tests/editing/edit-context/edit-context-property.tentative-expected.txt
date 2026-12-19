@@ -1,0 +1,10 @@
+
+FAIL Check the existence of HTMLElement.editContext assert_true: Element.prototype.editContext must exist expected true got false
+PASS Nodes other than Element should not have editContext
+FAIL HTMLElement.editContext must throw a TypeError if set to something other than an EditContext assert_throws_js: editContext must throw a TypeError when set to a string function "function () {
+    document.createElement('div').editContext = "hello";
+  }" did not throw
+FAIL HTMLElement.editContext can be set on the shadow root elements plus canvas. Can't find variable: EditContext
+FAIL Setting HTMLElement.editContext must throw a NotSupportedError for disallowed elements Can't find variable: EditContext
+FAIL An EditContext can only be associated with one element at a time Can't find variable: EditContext
+

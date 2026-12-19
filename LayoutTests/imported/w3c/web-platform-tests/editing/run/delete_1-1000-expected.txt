@@ -772,7 +772,7 @@ PASS [["delete",""]] "foo  []bar" queryCommandState("delete") after
 PASS [["delete",""]] "foo  []bar" queryCommandValue("delete") after
 PASS [["delete",""]] "foo []&nbsp; bar": execCommand("delete", false, "") return value
 PASS [["delete",""]] "foo []&nbsp; bar" checks for modifications to non-editable content
-FAIL [["delete",""]] "foo []&nbsp; bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo&nbsp; bar" but got "foo &nbsp;bar"
+PASS [["delete",""]] "foo []&nbsp; bar" compare innerHTML
 PASS [["delete",""]] "foo []&nbsp; bar" queryCommandIndeterm("delete") before
 PASS [["delete",""]] "foo []&nbsp; bar" queryCommandState("delete") before
 PASS [["delete",""]] "foo []&nbsp; bar" queryCommandValue("delete") before
@@ -781,7 +781,7 @@ PASS [["delete",""]] "foo []&nbsp; bar" queryCommandState("delete") after
 PASS [["delete",""]] "foo []&nbsp; bar" queryCommandValue("delete") after
 PASS [["delete",""]] "foo &nbsp;[] bar": execCommand("delete", false, "") return value
 PASS [["delete",""]] "foo &nbsp;[] bar" checks for modifications to non-editable content
-FAIL [["delete",""]] "foo &nbsp;[] bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo&nbsp; bar" but got "foo &nbsp;bar"
+PASS [["delete",""]] "foo &nbsp;[] bar" compare innerHTML
 PASS [["delete",""]] "foo &nbsp;[] bar" queryCommandIndeterm("delete") before
 PASS [["delete",""]] "foo &nbsp;[] bar" queryCommandState("delete") before
 PASS [["delete",""]] "foo &nbsp;[] bar" queryCommandValue("delete") before
@@ -790,7 +790,7 @@ PASS [["delete",""]] "foo &nbsp;[] bar" queryCommandState("delete") after
 PASS [["delete",""]] "foo &nbsp;[] bar" queryCommandValue("delete") after
 PASS [["delete",""]] "foo &nbsp; []bar": execCommand("delete", false, "") return value
 PASS [["delete",""]] "foo &nbsp; []bar" checks for modifications to non-editable content
-FAIL [["delete",""]] "foo &nbsp; []bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo&nbsp; bar" but got "foo &nbsp;bar"
+PASS [["delete",""]] "foo &nbsp; []bar" compare innerHTML
 PASS [["delete",""]] "foo &nbsp; []bar" queryCommandIndeterm("delete") before
 PASS [["delete",""]] "foo &nbsp; []bar" queryCommandState("delete") before
 PASS [["delete",""]] "foo &nbsp; []bar" queryCommandValue("delete") before
@@ -808,7 +808,7 @@ PASS [["delete",""]] "foo []<span>&nbsp;</span> bar" queryCommandState("delete")
 PASS [["delete",""]] "foo []<span>&nbsp;</span> bar" queryCommandValue("delete") after
 PASS [["delete",""]] "foo <span>&nbsp;</span>[] bar": execCommand("delete", false, "") return value
 PASS [["delete",""]] "foo <span>&nbsp;</span>[] bar" checks for modifications to non-editable content
-FAIL [["delete",""]] "foo <span>&nbsp;</span>[] bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo&nbsp; bar" but got "foo &nbsp;bar"
+PASS [["delete",""]] "foo <span>&nbsp;</span>[] bar" compare innerHTML
 PASS [["delete",""]] "foo <span>&nbsp;</span>[] bar" queryCommandIndeterm("delete") before
 PASS [["delete",""]] "foo <span>&nbsp;</span>[] bar" queryCommandState("delete") before
 PASS [["delete",""]] "foo <span>&nbsp;</span>[] bar" queryCommandValue("delete") before
@@ -817,7 +817,7 @@ PASS [["delete",""]] "foo <span>&nbsp;</span>[] bar" queryCommandState("delete")
 PASS [["delete",""]] "foo <span>&nbsp;</span>[] bar" queryCommandValue("delete") after
 PASS [["delete",""]] "foo <span>&nbsp;</span> []bar": execCommand("delete", false, "") return value
 PASS [["delete",""]] "foo <span>&nbsp;</span> []bar" checks for modifications to non-editable content
-FAIL [["delete",""]] "foo <span>&nbsp;</span> []bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "foo&nbsp;<span> </span>bar" but got "foo <span>&nbsp;</span>bar"
+PASS [["delete",""]] "foo <span>&nbsp;</span> []bar" compare innerHTML
 PASS [["delete",""]] "foo <span>&nbsp;</span> []bar" queryCommandIndeterm("delete") before
 PASS [["delete",""]] "foo <span>&nbsp;</span> []bar" queryCommandState("delete") before
 PASS [["delete",""]] "foo <span>&nbsp;</span> []bar" queryCommandValue("delete") before
@@ -826,7 +826,7 @@ PASS [["delete",""]] "foo <span>&nbsp;</span> []bar" queryCommandState("delete")
 PASS [["delete",""]] "foo <span>&nbsp;</span> []bar" queryCommandValue("delete") after
 PASS [["delete",""]] "<b>foo </b>&nbsp;[]bar": execCommand("delete", false, "") return value
 PASS [["delete",""]] "<b>foo </b>&nbsp;[]bar" checks for modifications to non-editable content
-PASS [["delete",""]] "<b>foo </b>&nbsp;[]bar" compare innerHTML
+FAIL [["delete",""]] "<b>foo </b>&nbsp;[]bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<b>foo&nbsp;</b>bar" but got "<b>foo </b>bar"
 PASS [["delete",""]] "<b>foo </b>&nbsp;[]bar" queryCommandIndeterm("delete") before
 PASS [["delete",""]] "<b>foo </b>&nbsp;[]bar" queryCommandState("delete") before
 PASS [["delete",""]] "<b>foo </b>&nbsp;[]bar" queryCommandValue("delete") before
@@ -835,7 +835,7 @@ PASS [["delete",""]] "<b>foo </b>&nbsp;[]bar" queryCommandState("delete") after
 PASS [["delete",""]] "<b>foo </b>&nbsp;[]bar" queryCommandValue("delete") after
 PASS [["delete",""]] "<b>foo&nbsp;</b> []bar": execCommand("delete", false, "") return value
 PASS [["delete",""]] "<b>foo&nbsp;</b> []bar" checks for modifications to non-editable content
-FAIL [["delete",""]] "<b>foo&nbsp;</b> []bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<b>foo </b>bar" but got "<b>foo&nbsp;</b>bar"
+PASS [["delete",""]] "<b>foo&nbsp;</b> []bar" compare innerHTML
 PASS [["delete",""]] "<b>foo&nbsp;</b> []bar" queryCommandIndeterm("delete") before
 PASS [["delete",""]] "<b>foo&nbsp;</b> []bar" queryCommandState("delete") before
 PASS [["delete",""]] "<b>foo&nbsp;</b> []bar" queryCommandValue("delete") before
@@ -844,7 +844,7 @@ PASS [["delete",""]] "<b>foo&nbsp;</b> []bar" queryCommandState("delete") after
 PASS [["delete",""]] "<b>foo&nbsp;</b> []bar" queryCommandValue("delete") after
 PASS [["delete",""]] "<b>foo&nbsp;</b>&nbsp;[]bar": execCommand("delete", false, "") return value
 PASS [["delete",""]] "<b>foo&nbsp;</b>&nbsp;[]bar" checks for modifications to non-editable content
-FAIL [["delete",""]] "<b>foo&nbsp;</b>&nbsp;[]bar" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<b>foo </b>bar" but got "<b>foo&nbsp;</b>bar"
+PASS [["delete",""]] "<b>foo&nbsp;</b>&nbsp;[]bar" compare innerHTML
 PASS [["delete",""]] "<b>foo&nbsp;</b>&nbsp;[]bar" queryCommandIndeterm("delete") before
 PASS [["delete",""]] "<b>foo&nbsp;</b>&nbsp;[]bar" queryCommandState("delete") before
 PASS [["delete",""]] "<b>foo&nbsp;</b>&nbsp;[]bar" queryCommandValue("delete") before

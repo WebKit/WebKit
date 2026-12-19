@@ -202,4 +202,292 @@ PASS [["styleWithCSS","false"],["forwarddelete",""]] "<span style=\"color:rgb(0,
 PASS [["styleWithCSS","false"],["forwarddelete",""]] "<span style=\"color:rgb(0, 0, 255)\">foo[]<br></span><p><span style=\"color:rgb(255, 0, 0)\">bar</span></p>" queryCommandIndeterm("foreColor") after
 PASS [["styleWithCSS","false"],["forwarddelete",""]] "<span style=\"color:rgb(0, 0, 255)\">foo[]<br></span><p><span style=\"color:rgb(255, 0, 0)\">bar</span></p>" queryCommandState("foreColor") after
 PASS [["styleWithCSS","false"],["forwarddelete",""]] "<span style=\"color:rgb(0, 0, 255)\">foo[]<br></span><p><span style=\"color:rgb(255, 0, 0)\">bar</span></p>" queryCommandValue("foreColor") after
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li>def]</li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li>def]</li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li>def]</li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><ol><li>[abc</li></ol><li>def]</li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><ol><li>[abc</li></ol><li>def]</li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><ol><li>[abc</li></ol><li>def]</li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><ul><li>[abc</li></ul><li>def]</li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><ul><li>[abc</li></ul><li>def]</li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><ul><li>[abc</li></ul><li>def]</li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><ul><li>def]</li></ul></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><ul><li>def]</li></ul></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><ul><li>def]</li></ul></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><ul><li>[abc</li></ul><ul><li>def]</li></ul></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><ul><li>[abc</li></ul><ul><li>def]</li></ul></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><ul><li>[abc</li></ul><ul><li>def]</li></ul></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><ol><li>[abc</li></ol><ul><li>def]</li></ul></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><ol><li>[abc</li></ol><ul><li>def]</li></ul></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><ol><li>[abc</li></ol><ul><li>def]</li></ul></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><li><span>[abc</span></li><li>def]</li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><li><span>[abc</span></li><li>def]</li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><li><span>[abc</span></li><li>def]</li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li><span>def]</span></li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li><span>def]</span></li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li><span>def]</span></li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><li><span>[abc</span></li><li><span>def]</span></li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><li><span>[abc</span></li><li><span>def]</span></li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><li><span>[abc</span></li><li><span>def]</span></li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><li> [abc</li><li>def]</li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><li> [abc</li><li>def]</li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><li> [abc</li><li>def]</li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li>def] </li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li>def] </li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li>def] </li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><li> [abc</li><li>def] </li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><li> [abc</li><li>def] </li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><li> [abc</li><li>def] </li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul>\n<li>[abc</li><li>def]</li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul>\n<li>[abc</li><li>def]</li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul>\n<li>[abc</li><li>def]</li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li>def]</li>\n</ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li>def]</li>\n</ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><li>[abc</li><li>def]</li>\n</ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul>\n<li>[abc</li><li>def]</li>\n</ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul>\n<li>[abc</li><li>def]</li>\n</ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul>\n<li>[abc</li><li>def]</li>\n</ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ol><li>[abc</li></ol><ul><li>def]</li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ol><li>[abc</li></ol><ul><li>def]</li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ol><li>[abc</li></ol><ul><li>def]</li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ol><li> [abc</li></ol><ul><li>def]</li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ol><li> [abc</li></ol><ul><li>def]</li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ol><li> [abc</li></ol><ul><li>def]</li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<ol>\n<li>[abc</li></ol><ul><li>def]</li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ol>\n<li>[abc</li></ol><ul><li>def]</li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ol>\n<li>[abc</li></ol><ul><li>def]</li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "{<ul><li>abc<span>def</span>ghi</li><li>jkl<span>opq</span>rst</li></ul>}": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "{<ul><li>abc<span>def</span>ghi</li><li>jkl<span>opq</span>rst</li></ul>}" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "{<ul><li>abc<span>def</span>ghi</li><li>jkl<span>opq</span>rst</li></ul>}" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=\"display:inline\">abc[]</div><div style=\"display:inline\">def</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=\"display:inline\">abc[]</div><div style=\"display:inline\">def</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=\"display:inline\">abc[]</div><div style=\"display:inline\">def</div>" compare innerHTML
+PASS [["forwarddelete",""]] "<ul><li style=\"display:inline\">abc[]</li><li style=\"display:inline\">def</li></ul>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<ul><li style=\"display:inline\">abc[]</li><li style=\"display:inline\">def</li></ul>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<ul><li style=\"display:inline\">abc[]</li><li style=\"display:inline\">def</li></ul>" compare innerHTML
+PASS [["forwarddelete",""]] "<dl><dt style=\"display:inline\">abc[]</dt><dd style=\"display:inline\">def</dd></dl>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<dl><dt style=\"display:inline\">abc[]</dt><dd style=\"display:inline\">def</dd></dl>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<dl><dt style=\"display:inline\">abc[]</dt><dd style=\"display:inline\">def</dd></dl>" compare innerHTML
+PASS [["forwarddelete",""]] "<div><span style=\"display:list-item\">abc[]</span><span style=\"display:list-item\">def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div><span style=\"display:list-item\">abc[]</span><span style=\"display:list-item\">def</span></div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div><span style=\"display:list-item\">abc[]</span><span style=\"display:list-item\">def</span></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div><span style=\"display:list-item\">abcdef</span></div>" but got "<span style=\"display:list-item\">abcdef</span>"
+PASS [["forwarddelete",""]] "<div>{abc</div><div>def</div>}": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>{abc</div><div>def</div>}" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div>{abc</div><div>def</div>}" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div><br></div>" but got "<br>"
+PASS [["forwarddelete",""]] "<div>abc</div><div>{def</div>}": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>abc</div><div>{def</div>}" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div>abc</div><div>{def</div>}" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:flex><span>{abc</span><span>def</span>}</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span>{abc</span><span>def</span>}</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:flex><span>{abc</span><span>def</span>}</div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>{def</span>}</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>{def</span>}</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>{def</span>}</div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:grid><span>{abc</span><span>def</span>}</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span>{abc</span><span>def</span>}</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:grid><span>{abc</span><span>def</span>}</div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>{def</span>}</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>{def</span>}</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>{def</span>}</div>" compare innerHTML
+PASS [["forwarddelete",""]] "<b>[]X<span contenteditable=false>abc</span></b><i>def</i>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<b>[]X<span contenteditable=false>abc</span></b><i>def</i>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<b>[]X<span contenteditable=false>abc</span></b><i>def</i>" compare innerHTML
+PASS [["forwarddelete",""]] "<b><span contenteditable=false>abc</span>[]X</b><i>def</i>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<b><span contenteditable=false>abc</span>[]X</b><i>def</i>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<b><span contenteditable=false>abc</span>[]X</b><i>def</i>" compare innerHTML
+PASS [["forwarddelete",""]] "<p>[]X<span contenteditable=false>abc</span></p>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<p>[]X<span contenteditable=false>abc</span></p>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<p>[]X<span contenteditable=false>abc</span></p>" compare innerHTML
+PASS [["forwarddelete",""]] "<p><span contenteditable=false>abc</span>[]X</p>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<p><span contenteditable=false>abc</span>[]X</p>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<p><span contenteditable=false>abc</span>[]X</p>" compare innerHTML
+PASS [["forwarddelete",""]] "<p><span contenteditable=false>ab</span>{}</p>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<p><span contenteditable=false>ab</span>{}</p>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<p><span contenteditable=false>ab</span>{}</p>" compare innerHTML
+PASS [["forwarddelete",""]] "<div>abc</div>{}<br><br><div>def</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>abc</div>{}<br><br><div>def</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div>abc</div>{}<br><br><div>def</div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div><font><table><td>a</table>{}<br><br><table><td>b</table></font></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div><font><table><td>a</table>{}<br><br><table><td>b</table></font></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div><font><table><td>a</table>{}<br><br><table><td>b</table></font></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<table><tr><td>a<td><b>[b</b><td><b>c</b><td><b>d]</b><td>e</table>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<table><tr><td>a<td><b>[b</b><td><b>c</b><td><b>d]</b><td>e</table>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<table><tr><td>a<td><b>[b</b><td><b>c</b><td><b>d]</b><td>e</table>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<table><tbody><tr><td>a</td><td><br></td><td><br></td><td><br></td><td>e</td></tr></tbody></table>" but got "<table><tbody><tr><td>a</td><td><br></td><td></td><td></td><td>e</td></tr></tbody></table>"
+PASS [["forwarddelete",""]] "<table><tr><th>a<th><b>[b</b><th><b>c</b><th><b>d]</b><th>e</table>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<table><tr><th>a<th><b>[b</b><th><b>c</b><th><b>d]</b><th>e</table>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<table><tr><th>a<th><b>[b</b><th><b>c</b><th><b>d]</b><th>e</table>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<table><tbody><tr><th>a</th><th><br></th><th><br></th><th><br></th><th>e</th></tr></tbody></table>" but got "<table><tbody><tr><th>a</th><th><br></th><th></th><th></th><th>e</th></tr></tbody></table>"
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc[]</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc[]</span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc[]</span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc[]</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc[]</span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc[]</span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div><div>ghi</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div><div>ghi</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div><div>ghi</div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div><div>ghi</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div><div>ghi</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div><div>ghi</div>" compare innerHTML
+PASS [["forwarddelete",""]] "012[]<div style=display:flex><span>abc</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "012[]<div style=display:flex><span>abc</span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "012[]<div style=display:flex><span>abc</span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "012[]<div style=display:inline-flex><span>abc</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "012[]<div style=display:inline-flex><span>abc</span><span>def</span></div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "012[]<div style=display:inline-flex><span>abc</span><span>def</span></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "012abc<div style=\"display:inline-flex\"><span>def</span></div>" but got "012<div style=\"display:inline-flex\">abc<span>def</span></div>"
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:flex><span>abc</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:flex><span>abc</span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:flex><span>abc</span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:inline-flex><span>abc</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:inline-flex><span>abc</span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:inline-flex><span>abc</span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div><div style=display:flex><span>ghi</span><span>jkl</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div><div style=display:flex><span>ghi</span><span>jkl</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div><div style=display:flex><span>ghi</span><span>jkl</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div><div style=display:inline-flex><span>ghi</span><span>jkl</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div><div style=display:inline-flex><span>ghi</span><span>jkl</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div><div style=display:inline-flex><span>ghi</span><span>jkl</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div><div style=display:flex><span>ghi</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div><div style=display:flex><span>ghi</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc</span><span>def[]</span></div><div style=display:flex><span>ghi</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div><div style=display:inline-flex><span>ghi</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div><div style=display:inline-flex><span>ghi</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>abc</span><span>def[]</span></div><div style=display:inline-flex><span>ghi</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:flex><span>{}<br></span></div><div>abc</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span>{}<br></span></div><div>abc</div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div style=display:flex><span>{}<br></span></div><div>abc</div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div>abc</div>" but got "<div style=\"display:flex\"><span>abc<br></span></div>"
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>{}<br></span></div><div>abc</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-flex><span>{}<br></span></div><div>abc</div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div style=display:inline-flex><span>{}<br></span></div><div>abc</div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div>abc</div>" but got "<div style=\"display:inline-flex\"><span>abc<br></span></div>"
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:flex><span>{}<br></span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:flex><span>{}<br></span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:flex><span>{}<br></span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:inline-flex><span>{}<br></span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:inline-flex><span>{}<br></span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:inline-flex><span>{}<br></span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc[]</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc[]</span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc[]</span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc[]</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc[]</span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc[]</span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div><div>ghi</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div><div>ghi</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div><div>ghi</div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div><div>ghi</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div><div>ghi</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div><div>ghi</div>" compare innerHTML
+PASS [["forwarddelete",""]] "012[]<div style=display:grid><span>abc</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "012[]<div style=display:grid><span>abc</span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "012[]<div style=display:grid><span>abc</span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "012[]<div style=display:inline-grid><span>abc</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "012[]<div style=display:inline-grid><span>abc</span><span>def</span></div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "012[]<div style=display:inline-grid><span>abc</span><span>def</span></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "012abc<div style=\"display:inline-grid\"><span>def</span></div>" but got "012<div style=\"display:inline-grid\">abc<span>def</span></div>"
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:grid><span>abc</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:grid><span>abc</span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:grid><span>abc</span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:inline-grid><span>abc</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:inline-grid><span>abc</span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div>012[]</div><div style=display:inline-grid><span>abc</span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div><div style=display:grid><span>ghi</span><span>jkl</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div><div style=display:grid><span>ghi</span><span>jkl</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div><div style=display:grid><span>ghi</span><span>jkl</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div><div style=display:inline-grid><span>ghi</span><span>jkl</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div><div style=display:inline-grid><span>ghi</span><span>jkl</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div><div style=display:inline-grid><span>ghi</span><span>jkl</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div><div style=display:grid><span>ghi</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div><div style=display:grid><span>ghi</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc</span><span>def[]</span></div><div style=display:grid><span>ghi</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div><div style=display:inline-grid><span>ghi</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div><div style=display:inline-grid><span>ghi</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>abc</span><span>def[]</span></div><div style=display:inline-grid><span>ghi</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:grid><span>{}<br></span></div><div>abc</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span>{}<br></span></div><div>abc</div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div style=display:grid><span>{}<br></span></div><div>abc</div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div>abc</div>" but got "<div style=\"display:grid\"><span>abc<br></span></div>"
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>{}<br></span></div><div>abc</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:inline-grid><span>{}<br></span></div><div>abc</div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div style=display:inline-grid><span>{}<br></span></div><div>abc</div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div>abc</div>" but got "<div style=\"display:inline-grid\"><span>abc<br></span></div>"
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:grid><span>{}<br></span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:grid><span>{}<br></span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:grid><span>{}<br></span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:inline-grid><span>{}<br></span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:inline-grid><span>{}<br></span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div>abc</div><div style=display:inline-grid><span>{}<br></span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div><div>abc</div>{}<br></div><div>def</div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div><div>abc</div>{}<br></div><div>def</div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div><div>abc</div>{}<br></div><div>def</div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc[]</span><span style=display:contents>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc[]</span><span style=display:contents>def</span></div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div style=display:flex><span>abc[]</span><span style=display:contents>def</span></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"display:flex\"><span>abcdef</span></div>" but got "<div style=\"display:flex\"><span>abc</span><span style=\"display:contents\">def</span></div>"
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc[]</span><span style=display:contents><span>def</span></span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span>abc[]</span><span style=display:contents><span>def</span></span></div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div style=display:flex><span>abc[]</span><span style=display:contents><span>def</span></span></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"display:flex\"><span>abcdef</span></div>" but got "<div style=\"display:flex\"><span>abc</span><span style=\"display:contents\"><span>def</span></span></div>"
+PASS [["forwarddelete",""]] "<div style=display:flex><span style=display:contents>abc[]</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span style=display:contents>abc[]</span><span>def</span></div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div style=display:flex><span style=display:contents>abc[]</span><span>def</span></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"display:flex\"><span style=\"display:contents\">abcdef</span></div>" but got "<div style=\"display:flex\"><span style=\"display:contents\">abc</span>def</div>"
+PASS [["forwarddelete",""]] "<div style=display:flex><span style=display:contents><span>abc[]</span></span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:flex><span style=display:contents><span>abc[]</span></span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:flex><span style=display:contents><span>abc[]</span></span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc[]</span><span style=display:contents>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc[]</span><span style=display:contents>def</span></div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div style=display:grid><span>abc[]</span><span style=display:contents>def</span></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"display:grid\"><span>abcdef</span></div>" but got "<div style=\"display:grid\"><span>abc</span><span style=\"display:contents\">def</span></div>"
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc[]</span><span style=display:contents><span>def</span></span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span>abc[]</span><span style=display:contents><span>def</span></span></div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div style=display:grid><span>abc[]</span><span style=display:contents><span>def</span></span></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"display:grid\"><span>abcdef</span></div>" but got "<div style=\"display:grid\"><span>abc</span><span style=\"display:contents\"><span>def</span></span></div>"
+PASS [["forwarddelete",""]] "<div style=display:grid><span style=display:contents>abc[]</span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span style=display:contents>abc[]</span><span>def</span></div>" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "<div style=display:grid><span style=display:contents>abc[]</span><span>def</span></div>" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "<div style=\"display:grid\"><span style=\"display:contents\">abcdef</span></div>" but got "<div style=\"display:grid\"><span style=\"display:contents\">abc</span>def</div>"
+PASS [["forwarddelete",""]] "<div style=display:grid><span style=display:contents><span>abc[]</span></span><span>def</span></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=display:grid><span style=display:contents><span>abc[]</span></span><span>def</span></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=display:grid><span style=display:contents><span>abc[]</span></span><span>def</span></div>" compare innerHTML
+PASS [["forwarddelete",""]] "abc[]<object>def</object>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "abc[]<object>def</object>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "abc[]<object>def</object>" compare innerHTML
+PASS [["forwarddelete",""]] "abc[]<object data=\"/images/green-1x1.png\">def</object>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "abc[]<object data=\"/images/green-1x1.png\">def</object>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "abc[]<object data=\"/images/green-1x1.png\">def</object>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "abc[]<object data=\"about:blank\">def</object>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "abc[]<object data=\"about:blank\">def</object>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "abc[]<object data=\"about:blank\">def</object>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "abc[]<iframe>def</iframe>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "abc[]<iframe>def</iframe>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "abc[]<iframe>def</iframe>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "abc[]<meter>def</meter>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "abc[]<meter>def</meter>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "abc[]<meter>def</meter>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "abc[]<progress>def</progress>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "abc[]<progress>def</progress>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "abc[]<progress>def</progress>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "abc[]<audio controls>def</audio>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "abc[]<audio controls>def</audio>ghi" checks for modifications to non-editable content
+FAIL [["forwarddelete",""]] "abc[]<audio controls>def</audio>ghi" compare innerHTML assert_equals: Unexpected innerHTML (after normalizing inline style) expected "abcghi" but got "abchi"
+PASS [["forwarddelete",""]] "abc[]<video controls>def</video>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "abc[]<video controls>def</video>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "abc[]<video controls>def</video>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "abc[]<audio>def</audio>ghi": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "abc[]<audio>def</audio>ghi" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "abc[]<audio>def</audio>ghi" compare innerHTML
+PASS [["forwarddelete",""]] "abc[]<input type=hidden>def": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "abc[]<input type=hidden>def" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "abc[]<input type=hidden>def" compare innerHTML
+PASS [["forwarddelete",""]] "<p>abc{}<br> </p><p><br></p>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<p>abc{}<br> </p><p><br></p>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<p>abc{}<br> </p><p><br></p>" compare innerHTML
+PASS [["forwarddelete",""]] "<p>abc{}<br> </p> <p><br></p>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<p>abc{}<br> </p> <p><br></p>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<p>abc{}<br> </p> <p><br></p>" compare innerHTML
+PASS [["forwarddelete",""]] "<div style=white-space:pre><p>abc{}</p> <p><br></p></div>": execCommand("forwarddelete", false, "") return value
+PASS [["forwarddelete",""]] "<div style=white-space:pre><p>abc{}</p> <p><br></p></div>" checks for modifications to non-editable content
+PASS [["forwarddelete",""]] "<div style=white-space:pre><p>abc{}</p> <p><br></p></div>" compare innerHTML
 

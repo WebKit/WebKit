@@ -1,0 +1,7 @@
+X
+
+FAIL Typing "a b" assert_equals: Typed white-space should be visible expected "a " but got ""
+FAIL Backspace when "a b[]" assert_equals: Previous white-space should be visible expected "a " but got "a b"
+FAIL Backspace when "a&nbsp;b[]" assert_equals: Previous NBSP should be visible and shouldn't be converted to ASCII space expected "a&nbsp;" but got "a&nbsp;b"
+FAIL Typing multiple white-spaces and type "Y" assert_equals: Typed spaces should be visible expected "X   " but got "X"
+

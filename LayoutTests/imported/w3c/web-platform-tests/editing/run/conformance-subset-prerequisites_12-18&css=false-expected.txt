@@ -1,0 +1,10 @@
+
+PASS Initialize CSS styling state
+PASS [["delete",""]] "foo[]bar" compare innerHTML
+PASS [["delete",""]] "foo[]bar" queryCommandIndeterm("styleWithCSS") before
+PASS [["delete",""]] "foo[]bar" queryCommandState("styleWithCSS") before
+PASS [["delete",""]] "foo[]bar" queryCommandValue("styleWithCSS") before
+PASS [["delete",""]] "foo[]bar" queryCommandIndeterm("styleWithCSS") after
+PASS [["delete",""]] "foo[]bar" queryCommandState("styleWithCSS") after
+PASS [["delete",""]] "foo[]bar" queryCommandValue("styleWithCSS") after
+

@@ -1,0 +1,5 @@
+Test
+Click
+
+FAIL If an element with an associated EditContext loses focus, the EditContext is deactivated even when another focus change was triggered recursively. promise_test: Unhandled rejection with value: object "ReferenceError: Can't find variable: EditContext"
+

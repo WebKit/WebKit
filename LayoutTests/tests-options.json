@@ -2081,6 +2081,9 @@
     "imported/w3c/web-platform-tests/editing/crashtests/move-nested-editing-host-to-input.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/editing/crashtests/reload-document-having-autofocus-textarea.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/editing/other/cloning-attributes-at-splitting-element.tentative.html": [
         "slow"
     ],
@@ -2318,10 +2321,22 @@
     "imported/w3c/web-platform-tests/editing/run/superscript.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/editing/run/typing-text-in-direct-child-of-editing-host.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/editing/run/underline.html": [
         "slow"
     ],
     "imported/w3c/web-platform-tests/editing/run/unlink.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/editing/whitespaces/chrome-compat/delete.tentative.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/editing/whitespaces/delete-chars-following-collapsible-white-space.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/editing/whitespaces/forwarddelete-chars-following-collapsible-white-space.html": [
         "slow"
     ],
     "imported/w3c/web-platform-tests/encoding/legacy-mb-japanese/euc-jp/eucjp-decode-cseucpkdfmtjapanese.html": [

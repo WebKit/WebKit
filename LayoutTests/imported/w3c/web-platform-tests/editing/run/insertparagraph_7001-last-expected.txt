@@ -1,4 +1,197 @@
 
-Harness Error (TIMEOUT), message = null
-
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<br><span>baz</span>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<br><span>baz</span>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<br><span>baz</span>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span>qux": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span>qux": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span>qux" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span>qux" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span><br>qux": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span><br>qux": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span><br>qux" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span><br>qux" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span>baz</span><br>qux": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span>baz</span><br>qux": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span>baz</span><br>qux" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "foo<br>[]bar<span>baz</span><br>qux" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span contenteditable=\"false\">baz</span>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span contenteditable=\"false\">baz</span>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span contenteditable=\"false\">baz</span>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span contenteditable=\"false\">baz</span>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span>baz</span>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span>baz</span>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span>baz</span>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span>baz</span>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span contenteditable=\"false\">baz</span>qux": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span contenteditable=\"false\">baz</span>qux": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span contenteditable=\"false\">baz</span>qux" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>bar[]<br><span contenteditable=\"false\">baz</span>qux" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span contenteditable=\"false\">baz</span>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span contenteditable=\"false\">baz</span>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span contenteditable=\"false\">baz</span>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span contenteditable=\"false\">baz</span>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span>baz</span>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span>baz</span>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span>baz</span>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span>baz</span>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span contenteditable=\"false\">baz</span>qux": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span contenteditable=\"false\">baz</span>qux": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span contenteditable=\"false\">baz</span>qux" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>ba[]r<br><span contenteditable=\"false\">baz</span>qux" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<br><span contenteditable=\"false\">baz</span>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<br><span contenteditable=\"false\">baz</span>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<br><span contenteditable=\"false\">baz</span>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<br><span contenteditable=\"false\">baz</span>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<br><span>baz</span>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<br><span>baz</span>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<br><span>baz</span>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<br><span>baz</span>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span>qux": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span>qux": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span>qux" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span>qux" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span><br>qux": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span><br>qux": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span><br>qux" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span contenteditable=\"false\">baz</span><br>qux" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span>baz</span><br>qux": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span>baz</span><br>qux": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span>baz</span><br>qux" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "foo<br>[]bar<span>baz</span><br>qux" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "{}<br><span style=display:block>abc<br>def<br></span>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "{}<br><span style=display:block>abc<br>def<br></span>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "{}<br><span style=display:block>abc<br>def<br></span>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "{}<br><span style=display:block>abc<br>def<br></span>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "{}<br><span style=display:block>abc<br>def<br></span>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "{}<br><span style=display:block>abc<br>def<br></span>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "{}<br><span style=display:block>abc<br>def<br></span>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "{}<br><span style=display:block>abc<br>def<br></span>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>[]abc</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>[]abc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>[]abc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>[]abc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>[]abc</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>[]abc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>[]abc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>[]abc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>[]abc</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>[]abc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>[]abc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>[]abc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>[]abc</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>[]abc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>[]abc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>[]abc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>a[]bc</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>a[]bc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>a[]bc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>a[]bc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>a[]bc</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>a[]bc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>a[]bc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>a[]bc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>a[]bc</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>a[]bc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>a[]bc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>a[]bc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>a[]bc</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>a[]bc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>a[]bc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>a[]bc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>abc[]</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>abc[]</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>abc[]</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:flex><span>abc[]</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>abc[]</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>abc[]</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>abc[]</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:flex><span>abc[]</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>abc[]</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>abc[]</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>abc[]</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-flex><span>abc[]</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>abc[]</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>abc[]</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>abc[]</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-flex><span>abc[]</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>[]abc</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>[]abc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>[]abc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>[]abc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>[]abc</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>[]abc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>[]abc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>[]abc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>[]abc</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>[]abc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>[]abc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>[]abc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>[]abc</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>[]abc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>[]abc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>[]abc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>a[]bc</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>a[]bc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>a[]bc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>a[]bc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>a[]bc</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>a[]bc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>a[]bc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>a[]bc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>a[]bc</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>a[]bc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>a[]bc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>a[]bc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>a[]bc</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>a[]bc</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>a[]bc</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>a[]bc</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>abc[]</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>abc[]</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>abc[]</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:grid><span>abc[]</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>abc[]</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>abc[]</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>abc[]</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:grid><span>abc[]</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>abc[]</span></div>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>abc[]</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>abc[]</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<div style=display:inline-grid><span>abc[]</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>abc[]</span></div>": execCommand("defaultparagraphseparator", false, "p") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>abc[]</span></div>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>abc[]</span></div>" checks for modifications to non-editable content
+PASS [["defaultparagraphseparator","p"],["insertparagraph",""]] "<div style=display:inline-grid><span>abc[]</span></div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] " <span contenteditable=\"false\">A</span>[] ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span> ": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] " <span contenteditable=\"false\">A</span>[] ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span> ": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] " <span contenteditable=\"false\">A</span>[] ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span> " checks for modifications to non-editable content
+FAIL [["defaultparagraphseparator","div"],["insertparagraph",""]] " <span contenteditable=\"false\">A</span>[] ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span> " compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value " <span contenteditable=\"false\">A</span><br><div> ; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span> </div>" not in array [" <div><span contenteditable=\"false\">A</span></div><div>&nbsp;; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span></div> ", " <span contenteditable=\"false\">A</span><div>&nbsp;; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span></div> "]
+PASS [["insertparagraph",""]] " <div><span contenteditable=\"false\">A</span></div><div>[]&nbsp;; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span></div> ": execCommand("insertparagraph", false, "") return value
+PASS [["insertparagraph",""]] " <div><span contenteditable=\"false\">A</span></div><div>[]&nbsp;; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span></div> " checks for modifications to non-editable content
+PASS [["insertparagraph",""]] " <div><span contenteditable=\"false\">A</span></div><div>[]&nbsp;; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span></div> " compare innerHTML
+PASS [["insertparagraph",""]] " <span contenteditable=\"false\">A</span><div>[]&nbsp;; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span></div> ": execCommand("insertparagraph", false, "") return value
+PASS [["insertparagraph",""]] " <span contenteditable=\"false\">A</span><div>[]&nbsp;; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span></div> " checks for modifications to non-editable content
+PASS [["insertparagraph",""]] " <span contenteditable=\"false\">A</span><div>[]&nbsp;; <span contenteditable=\"false\">B</span> ; <span contenteditable=\"false\">C</span></div> " compare innerHTML
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc\n[]</div>": execCommand("insertparagraph", false, "") return value
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc\n[]</div>" checks for modifications to non-editable content
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc\n[]</div>" compare innerHTML
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc\n\n[]</div>": execCommand("insertparagraph", false, "") return value
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc\n\n[]</div>" checks for modifications to non-editable content
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc\n\n[]</div>" compare innerHTML
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc \n[]</div>": execCommand("insertparagraph", false, "") return value
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc \n[]</div>" checks for modifications to non-editable content
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc \n[]</div>" compare innerHTML
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc  \n[]</div>": execCommand("insertparagraph", false, "") return value
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc  \n[]</div>" checks for modifications to non-editable content
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc  \n[]</div>" compare innerHTML
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc&nbsp; \n[]</div>": execCommand("insertparagraph", false, "") return value
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc&nbsp; \n[]</div>" checks for modifications to non-editable content
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc&nbsp; \n[]</div>" compare innerHTML
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc &nbsp;\n[]</div>": execCommand("insertparagraph", false, "") return value
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc &nbsp;\n[]</div>" checks for modifications to non-editable content
+PASS [["insertparagraph",""]] "<div style=white-space:pre-line>abc &nbsp;\n[]</div>" compare innerHTML
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<output>a[]b</output>": execCommand("defaultparagraphseparator", false, "div") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<output>a[]b</output>": execCommand("insertparagraph", false, "") return value
+PASS [["defaultparagraphseparator","div"],["insertparagraph",""]] "<output>a[]b</output>" checks for modifications to non-editable content
+FAIL [["defaultparagraphseparator","div"],["insertparagraph",""]] "<output>a[]b</output>" compare innerHTML assert_in_array: Unexpected innerHTML (after normalizing inline style) value "<output>ab</output><div></div>" not in array ["<output>a</output><div><output>b</output></div>", "<div><output>a</output></div><div><output>b</output></div>"]
 
