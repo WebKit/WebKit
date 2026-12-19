@@ -462,7 +462,10 @@ class _Worker(object):
                 if line_count > self.log_limit:
                     break
 
-            server_process.stop()
+            if server_process.timed_out:
+                server_process.kill()
+            else:
+                server_process.stop()
 
         TaskPool.Process.queue.send(TaskPool.Task(
             report_result, None, TaskPool.Process.name,
