@@ -288,8 +288,6 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/RemoteQuerySetMessageReceiver.cp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/RemoteQuerySetMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/RemoteQueueMessageReceiver.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/RemoteQueueMessages.h
-$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/RemoteRemoteCommandListenerMessageReceiver.cpp
-$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/RemoteRemoteCommandListenerMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/RemoteRemoteCommandListenerProxyMessageReceiver.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/RemoteRemoteCommandListenerProxyMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/RemoteRenderBundleEncoderMessageReceiver.cpp

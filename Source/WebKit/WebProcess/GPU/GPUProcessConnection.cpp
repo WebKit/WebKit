@@ -46,7 +46,6 @@
 #include "RemoteCDMProxy.h"
 #include "RemoteMediaEngineConfigurationFactory.h"
 #include "RemoteMediaPlayerManager.h"
-#include "RemoteRemoteCommandListenerMessages.h"
 #include "RemoteSharedResourceCacheProxy.h"
 #include "SampleBufferDisplayLayerManager.h"
 #include "SampleBufferDisplayLayerMessages.h"
@@ -310,11 +309,6 @@ bool GPUProcessConnection::dispatchMessage(IPC::Connection& connection, IPC::Dec
 
     if (decoder.messageReceiverName() == Messages::RemoteAudioHardwareListener::messageReceiverName()) {
         RELEASE_LOG_ERROR(Media, "The RemoteAudioHardwareListener object has beed destroyed");
-        return true;
-    }
-
-    if (decoder.messageReceiverName() == Messages::RemoteRemoteCommandListener::messageReceiverName()) {
-        RELEASE_LOG_ERROR(Media, "The RemoteRemoteCommandListener object has beed destroyed");
         return true;
     }
 
