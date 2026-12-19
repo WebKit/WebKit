@@ -1824,8 +1824,6 @@ public:
     inline bool isSameOriginAsTopDocument() const; // Defined in DocumentSecurityOrigin
     bool shouldForceNoOpenerBasedOnCOOP() const;
 
-    WEBCORE_EXPORT CrossOriginOpenerPolicy crossOriginOpenerPolicy() const final;
-
     // https://html.spec.whatwg.org/multipage/origin.html#origin-keyed-agent-clusters
     OriginKeyed isOriginKeyed() const { return m_isOriginKeyed; }
     void setIsOriginKeyed(OriginKeyed value) { m_isOriginKeyed = value; }
