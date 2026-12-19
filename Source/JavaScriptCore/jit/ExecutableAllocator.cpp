@@ -54,16 +54,11 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <bmalloc/jit_heap_config.h>
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
-#if HAVE(IOS_JIT_RESTRICTIONS) || HAVE(MAC_JIT_RESTRICTIONS)
-#include <wtf/cocoa/Entitlements.h>
-#endif
-
 #if OS(DARWIN)
 #include <fcntl.h>
 #include <mach/mach.h>
 #include <mach/mach_time.h>
 #include <wtf/spi/cocoa/MachVMSPI.h>
-#include <wtf/spi/darwin/SandboxSPI.h>
 #endif
 
 #if USE(INLINE_JIT_PERMISSIONS_API)
@@ -122,73 +117,6 @@ static_assert(fixedExecutableMemoryPoolSize < 4 * GB, "ExecutableMemoryHandle as
 // 325696c8-e7cc-11ee-9f4e-325096b39f47
 static constexpr WTF::UUID jscJITNamespace = WTF::UUID::createConstant(0x325696c8e7cc11eeULL, 0x9f4e325096b39f47ULL);
 #endif
-
-NODELETE static bool isJITEnabled()
-{
-    bool jitEnabled = !g_jscConfig.jitDisabled;
-#if HAVE(IOS_JIT_RESTRICTIONS)
-    jitEnabled = jitEnabled && (processHasEntitlement("dynamic-codesigning"_s) || processHasEntitlement("com.apple.developer.cs.allow-jit"_s));
-#elif HAVE(MAC_JIT_RESTRICTIONS) && USE(APPLE_INTERNAL_SDK)
-    jitEnabled = jitEnabled && processHasEntitlement("com.apple.security.cs.allow-jit"_s);
-#endif
-    return jitEnabled;
-}
-
-bool ExecutableAllocator::isJITAllowedForProcess()
-{
-    return isJITEnabled();
-}
-
-void ExecutableAllocator::disableJIT()
-{
-    ASSERT(!g_jscConfig.fixedVMPoolExecutableAllocator);
-    if (g_jscConfig.jitDisabled) {
-        RELEASE_ASSERT(!Options::useJIT());
-        return;
-    }
-
-    g_jscConfig.jitDisabled = true;
-    Options::useJIT() = false;
-
-#if HAVE(IOS_JIT_RESTRICTIONS) || HAVE(MAC_JIT_RESTRICTIONS) && USE(APPLE_INTERNAL_SDK)
-#if HAVE(IOS_JIT_RESTRICTIONS)
-    bool shouldDisableJITMemory = processHasEntitlement("dynamic-codesigning"_s) || processHasEntitlement("com.apple.developer.cs.allow-jit"_s);
-#else
-    bool shouldDisableJITMemory = processHasEntitlement("com.apple.security.cs.allow-jit"_s) && !isKernOpenSource();
-#endif
-    if (shouldDisableJITMemory) {
-#if PLATFORM(MAC)
-        RELEASE_ASSERT(processHasEntitlement("com.apple.private.verified-jit"));
-        RELEASE_ASSERT(processHasEntitlement("com.apple.security.cs.single-jit"));
-#endif
-        // Because of an OS quirk, even after the JIT region has been unmapped,
-        // the OS thinks that region is reserved, and as such, can cause Gigacage
-        // allocation to fail. We work around this by initializing the Gigacage
-        // first.
-        // Note: when called, disableJIT() is always called extra early in the
-        // process bootstrap. Under normal operation (when disableJIT() isn't
-        // called at all), we will naturally initialize the Gigacage before we
-        // allocate the JIT region. Hence, this workaround is merely ensuring the
-        // same behavior of allocation ordering.
-        Gigacage::ensureGigacage();
-
-        constexpr size_t size = 1;
-        constexpr int protection = PROT_READ | PROT_WRITE | PROT_EXEC;
-        constexpr int fd = OSAllocator::JSJITCodePages;
-        int flags = MAP_PRIVATE | MAP_ANON | (Options::useJITCage() ? MAP_EXECUTABLE_FOR_JIT_WITH_JIT_CAGE : MAP_EXECUTABLE_FOR_JIT);
-        void* allocation = mmap(nullptr, size, protection, flags, fd, 0);
-        const void* executableMemoryAllocationFailure = reinterpret_cast<void*>(-1);
-        if (allocation == executableMemoryAllocationFailure) {
-            // An older OS sandbox profile can still deny JIT memory, so there is nothing to consume.
-            RELEASE_ASSERT_WITH_MESSAGE(sandbox_check(getpid(), "dynamic-code-generation", static_cast<enum sandbox_filter_type>(SANDBOX_FILTER_NONE | SANDBOX_CHECK_NO_REPORT)) == 1, "Allocating executable memory should only fail here when the sandbox denies dynamic-code-generation.");
-            return;
-        }
-        RELEASE_ASSERT_WITH_MESSAGE(allocation, "We should not have allocated executable memory before disabling the JIT.");
-        RELEASE_ASSERT_WITH_MESSAGE(!munmap(allocation, size), "Unmapping executable memory should succeed so we do not have any executable memory in the address space");
-        RELEASE_ASSERT_WITH_MESSAGE(mmap(nullptr, size, protection, flags, fd, 0) == executableMemoryAllocationFailure, "Allocating executable memory should fail after disableJIT() is called.");
-    }
-#endif
-}
 
 #if OS(DARWIN) && HAVE(REMAP_JIT)
 
@@ -348,7 +276,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 static ALWAYS_INLINE JITReservation initializeJITPageReservation()
 {
     JITReservation reservation;
-    if (!isJITEnabled())
+    if (!ExecutableAllocator::isJITAllowedForProcess())
         return reservation;
 
 #if OS(DARWIN)
