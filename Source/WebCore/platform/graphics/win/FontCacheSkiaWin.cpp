@@ -28,6 +28,7 @@
 
 #include <dwrite_3.h>
 #include <wtf/FileSystem.h>
+#include <wtf/text/StringView.h>
 #include <wtf/text/win/WCharStringExtras.h>
 
 namespace WebCore {
@@ -106,6 +107,35 @@ FontCache::CreateDWriteFactoryResult FontCache::createDWriteFactory()
         return result;
     result.fontCollection.query(collection1);
     return result;
+}
+
+AtomString FontCache::fontSubstituteForFamily(const AtomString& familyName)
+{
+    static constexpr auto fontSubstitutesKey = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontSubstitutes";
+    if (familyName.isEmpty())
+        return nullAtom();
+
+    auto valueName = familyName.string().wideCharacters();
+    DWORD size = 0;
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, fontSubstitutesKey, valueName.span().data(), RRF_RT_REG_SZ, nullptr, nullptr, &size) != ERROR_SUCCESS || size < sizeof(char16_t))
+        return nullAtom();
+
+    Vector<char16_t> buffer(size / sizeof(char16_t));
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, fontSubstitutesKey, valueName.span().data(), RRF_RT_REG_SZ, nullptr, wcharFrom(buffer.mutableSpan().data()), &size) != ERROR_SUCCESS)
+        return nullAtom();
+
+    size_t length = size / sizeof(char16_t);
+    if (!length || length > buffer.size())
+        return nullAtom();
+    StringView substitute = buffer.span().first(length - 1);
+
+    // Strip a trailing character set, as in "Arial,186".
+    if (auto commaIndex = substitute.find(','); commaIndex != notFound)
+        substitute = substitute.left(commaIndex);
+    substitute = substitute.trim(isASCIIWhitespace);
+    if (substitute.isEmpty() || equalIgnoringASCIICase(substitute, familyName))
+        return nullAtom();
+    return substitute.toAtomString();
 }
 
 } // namespace WebCore
