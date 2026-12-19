@@ -45,7 +45,7 @@ public:
         Canceled,
     };
 
-    static Ref<AsyncStackTrace> create(Ref<ScriptCallStack>&&, bool singleShot, RefPtr<AsyncStackTrace> parent);
+    JS_EXPORT_PRIVATE static Ref<AsyncStackTrace> create(Ref<ScriptCallStack>&&, bool singleShot, RefPtr<AsyncStackTrace> parent);
 
     NODELETE bool isPending() const;
     NODELETE bool isLocked() const;

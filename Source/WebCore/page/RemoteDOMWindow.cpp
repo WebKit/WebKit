@@ -30,7 +30,9 @@
 #include "ExceptionOr.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
+#include "InspectorInstrumentation.h"
 #include "LocalDOMWindow.h"
+#include "LocalFrame.h"
 #include "MessagePort.h"
 #include "NavigationScheduler.h"
 #include "Page.h"
@@ -158,8 +160,12 @@ ExceptionOr<void> RemoteDOMWindow::postMessage(JSC::JSGlobalObject& lexicalGloba
     RefPtr userGestureToForward = UserGestureIndicator::currentUserGesture();
 
     MessageWithMessagePorts messageWithPorts { messageData.releaseReturnValue(), disentangledPorts.releaseReturnValue() };
+
+    Vector<Vector<RemoteMessageCallFrame>> senderStackTrace;
+    InspectorInstrumentation::captureRemotePostMessageStackTrace(*sourceFrame, lexicalGlobalObject, senderStackTrace);
+
     if (RefPtr remoteFrame = frame())
-        remoteFrame->client().postMessageToRemote(sourceFrame->frameID(), sourceOrigin, remoteFrame->frameID(), target, messageWithPorts, userGestureToForward ? std::optional(userGestureToForward->data()) : std::nullopt);
+        remoteFrame->client().postMessageToRemote(sourceFrame->frameID(), sourceOrigin, remoteFrame->frameID(), target, messageWithPorts, userGestureToForward ? std::optional(userGestureToForward->data()) : std::nullopt, WTF::move(senderStackTrace));
     return { };
 }
 

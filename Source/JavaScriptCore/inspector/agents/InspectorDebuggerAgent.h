@@ -53,6 +53,7 @@ namespace Inspector {
 class AsyncStackTrace;
 class InjectedScript;
 class InjectedScriptManager;
+class ScriptCallStack;
 
 class JS_EXPORT_PRIVATE InspectorDebuggerAgent
     : public InspectorAgentBase
@@ -144,10 +145,12 @@ public:
     };
 
     void didScheduleAsyncCall(JSC::JSGlobalObject*, AsyncCallType, uint64_t callbackId, bool singleShot);
+    void didScheduleAsyncCall(Ref<ScriptCallStack>&&, AsyncCallType, uint64_t callbackId, bool singleShot, RefPtr<AsyncStackTrace>&& parent);
     void didCancelAsyncCall(AsyncCallType, uint64_t callbackId);
     void willDispatchAsyncCall(AsyncCallType, uint64_t callbackId);
     void didDispatchAsyncCall(AsyncCallType, uint64_t callbackId);
     AsyncStackTrace* currentParentStackTrace() const;
+    int asyncStackTraceDepth() const { return m_asyncStackTraceDepth; }
 
     void schedulePauseAtNextOpportunity(DebuggerFrontendDispatcher::Reason, RefPtr<JSON::Object>&& data = nullptr);
     void cancelPauseAtNextOpportunity();

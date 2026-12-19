@@ -36,6 +36,7 @@ class EventListener;
 class EventTarget;
 class InstrumentingAgents;
 class RegisteredEventListener;
+struct RemoteMessageCallFrame;
 class TimerBase;
 
 class WebDebuggerAgent : public Inspector::InspectorDebuggerAgent {
@@ -52,6 +53,8 @@ public:
     void didHandleEvent(const RegisteredEventListener&);
     int willPostMessage();
     void didPostMessage(int postMessageIdentifier, JSC::JSGlobalObject&);
+    void didPostMessageFromRemoteFrame(int postMessageIdentifier, const Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace);
+    void captureRemotePostMessageStackTrace(JSC::JSGlobalObject&, Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace);
     void didFailPostMessage(int postMessageIdentifier);
     void willDispatchPostMessage(int postMessageIdentifier);
     void didDispatchPostMessage(int postMessageIdentifier);

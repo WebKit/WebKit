@@ -83,6 +83,7 @@
 #include "PageRuntimeAgent.h"
 #include "PageTimelineAgent.h"
 #include "PlatformStrategies.h"
+#include "RemoteFrameClient.h"
 #include "RenderObjectInlines.h"
 #include "RenderObjectNode.h"
 #include "RenderView.h"
@@ -716,6 +717,18 @@ void InspectorInstrumentation::didPostMessageImpl(InstrumentingAgents& instrumen
 {
     if (CheckedPtr webDebuggerAgent = instrumentingAgents.enabledWebDebuggerAgent())
         webDebuggerAgent->didPostMessage(postMessageIdentifier, state);
+}
+
+void InspectorInstrumentation::didPostMessageFromRemoteFrameImpl(InstrumentingAgents& instrumentingAgents, int postMessageIdentifier, const Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace)
+{
+    if (CheckedPtr webDebuggerAgent = instrumentingAgents.enabledWebDebuggerAgent())
+        webDebuggerAgent->didPostMessageFromRemoteFrame(postMessageIdentifier, senderStackTrace);
+}
+
+void InspectorInstrumentation::captureRemotePostMessageStackTraceImpl(InstrumentingAgents& instrumentingAgents, JSC::JSGlobalObject& state, Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace)
+{
+    if (CheckedPtr webDebuggerAgent = instrumentingAgents.enabledWebDebuggerAgent())
+        webDebuggerAgent->captureRemotePostMessageStackTrace(state, senderStackTrace);
 }
 
 void InspectorInstrumentation::didFailPostMessageImpl(InstrumentingAgents& instrumentingAgents, int postMessageIdentifier)

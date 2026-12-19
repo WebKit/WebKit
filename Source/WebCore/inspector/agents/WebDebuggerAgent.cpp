@@ -32,8 +32,12 @@
 #include "InspectorIdentifierRegistry.h"
 #include "InstrumentingAgents.h"
 #include "JSDOMGlobalObject.h"
+#include "RemoteFrameClient.h"
 #include "ScriptExecutionContext.h"
 #include "Timer.h"
+#include <JavaScriptCore/AsyncStackTrace.h>
+#include <JavaScriptCore/ScriptCallStack.h>
+#include <JavaScriptCore/ScriptCallStackFactory.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -165,6 +169,82 @@ void WebDebuggerAgent::didPostMessage(int postMessageIdentifier, JSC::JSGlobalOb
         return;
 
     didScheduleAsyncCall(&state, InspectorDebuggerAgent::AsyncCallType::PostMessage, postMessageIdentifier, true);
+}
+
+static Ref<Inspector::ScriptCallStack> remoteCallStack(const Vector<RemoteMessageCallFrame>& callFrames, size_t maxFrameCount)
+{
+    size_t frameCount = std::min({ callFrames.size(), maxFrameCount, Inspector::ScriptCallStack::maxCallStackSizeToCapture });
+    return Inspector::ScriptCallStack::create(Vector<Inspector::ScriptCallFrame>(frameCount, [&](size_t i) {
+        auto& callFrame = callFrames[i];
+        return Inspector::ScriptCallFrame { callFrame.functionName, callFrame.sourceURL, JSC::noSourceID, { callFrame.lineNumber, callFrame.columnNumber } };
+    }));
+}
+
+template<typename StackTrace>
+static Vector<RemoteMessageCallFrame> remoteMessageCallFrames(const StackTrace& stackTrace)
+{
+    return Vector<RemoteMessageCallFrame>(stackTrace.size(), [&](size_t i) {
+        auto& callFrame = stackTrace.at(i);
+        return RemoteMessageCallFrame { callFrame.functionName(), callFrame.sourceURL(), callFrame.lineNumber(), callFrame.columnNumber() };
+    });
+}
+
+void WebDebuggerAgent::captureRemotePostMessageStackTrace(JSC::JSGlobalObject& state, Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace)
+{
+    if (!asyncStackTraceDepth() || !breakpointsActive())
+        return;
+
+    Ref callStack = Inspector::createScriptCallStack(&state, asyncStackTraceDepth());
+    if (!callStack->size())
+        return;
+
+    size_t frameCount = callStack->size();
+    senderStackTrace.append(remoteMessageCallFrames(callStack.get()));
+
+    // One entry past the depth, so that a receiver with the same depth can report the truncation.
+    for (RefPtr asyncStackTrace = currentParentStackTrace(); asyncStackTrace; asyncStackTrace = asyncStackTrace->parentStackTrace()) {
+        bool reachedDepth = frameCount >= static_cast<size_t>(asyncStackTraceDepth());
+        frameCount += asyncStackTrace->size();
+        senderStackTrace.append(remoteMessageCallFrames(*asyncStackTrace));
+        if (reachedDepth)
+            break;
+    }
+}
+
+void WebDebuggerAgent::didPostMessageFromRemoteFrame(int postMessageIdentifier, const Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace)
+{
+    if (!asyncStackTraceDepth() || !breakpointsActive())
+        return;
+
+    if (!postMessageIdentifier || !m_postMessageTasks.contains(postMessageIdentifier))
+        return;
+
+    // The sender is not trusted to bound its stack: the chain is destroyed recursively. Keep
+    // entries up to this agent's depth, plus the one after it so that truncation is reported.
+    Vector<Ref<Inspector::ScriptCallStack>> callStacks;
+    size_t frameCount = 0;
+    for (auto& callFrames : senderStackTrace) {
+        if (callFrames.isEmpty())
+            continue;
+        auto callStack = remoteCallStack(callFrames, asyncStackTraceDepth());
+        if (!callStack->size())
+            continue;
+        bool reachedDepth = frameCount >= static_cast<size_t>(asyncStackTraceDepth());
+        frameCount += callStack->size();
+        callStacks.append(WTF::move(callStack));
+        if (reachedDepth)
+            break;
+    }
+
+    if (callStacks.isEmpty())
+        return;
+
+    // The sender's stack arrives innermost first; each async parent has to exist before its child.
+    RefPtr<Inspector::AsyncStackTrace> parent;
+    for (size_t i = callStacks.size(); i-- > 1; )
+        parent = Inspector::AsyncStackTrace::create(callStacks[i].copyRef(), true, WTF::move(parent));
+
+    didScheduleAsyncCall(callStacks[0].copyRef(), InspectorDebuggerAgent::AsyncCallType::PostMessage, postMessageIdentifier, true, WTF::move(parent));
 }
 
 void WebDebuggerAgent::didFailPostMessage(int postMessageIdentifier)

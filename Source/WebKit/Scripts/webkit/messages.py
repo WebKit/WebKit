@@ -1939,6 +1939,7 @@ def headers_for_type(type, for_implementation_file=False):
         'WebCore::TargetedElementRequest': ['<WebCore/ElementTargetingTypes.h>'],
         'WebCore::TargetedFrameContent': ['<WebCore/ElementTargetingTypes.h>'],
         'WebCore::TargetedTextSearchResult': ['<WebCore/ElementTargetingTypes.h>'],
+        'WebCore::RemoteMessageCallFrame': ['<WebCore/RemoteFrameClient.h>'],
         'WebCore::TextAnimationData': ['<WebCore/TextAnimationTypes.h>'],
         'WebCore::TextAnimationRunMode': ['<WebCore/TextAnimationTypes.h>'],
         'WebCore::TextAnimationType': ['<WebCore/TextAnimationTypes.h>'],

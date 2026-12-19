@@ -1,0 +1,141 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+window.addEventListener("message", function onMainMessage() {
+    debugger;
+});
+
+function postToFrame()
+{
+    frames[0].postMessage("to-frame", "*");
+}
+
+function postToFrameFromTimer()
+{
+    setTimeout(function onMainTimer() {
+        frames[0].postMessage("to-frame", "*");
+    }, 0);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess");
+
+    let mainTarget;
+    let frameTarget;
+
+    function logStackTrace(target) {
+        let stackTrace = WI.debuggerManager.dataForTarget(target).stackTrace;
+        let depth = 0;
+        while (stackTrace) {
+            let names = stackTrace.callFrames.map((callFrame) => callFrame.functionName || "(anonymous)");
+            InspectorTest.log(`${depth ? "async " + depth : "sync"}${stackTrace.truncated ? " (truncated)" : ""}: ${names.join(", ")}`);
+            stackTrace = stackTrace.parentStackTrace;
+            ++depth;
+        }
+    }
+
+    async function pauseAndLog(expression, {runIn, pausesIn, check}) {
+        let paused = WI.debuggerManager.awaitEvent(WI.DebuggerManager.Event.Paused);
+        runIn.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
+        await paused;
+
+        InspectorTest.expectEqual(WI.debuggerManager.activeCallFrame.target, pausesIn, "The pause should be reported on the receiving frame's target.");
+        logStackTrace(pausesIn);
+        check?.(WI.debuggerManager.dataForTarget(pausesIn).stackTrace);
+
+        await WI.debuggerManager.resume();
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.Setup",
+        async test() {
+            mainTarget = await InspectorTest.awaitMainFrameTarget();
+            frameTarget = await waitForFrameTargetForURLContaining("async-stack-post-message-frame.html");
+            InspectorTest.expectNotNull(frameTarget, "Should find the cross-site frame's target.");
+            InspectorTest.expectThat(frameTarget !== mainTarget, "The cross-site frame should have its own target.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.ParentToFrame",
+        description: "The async parent of a message listener in a cross-site iframe should be the postMessage call of the parent.",
+        async test() {
+            await pauseAndLog("postToFrame()", {runIn: mainTarget, pausesIn: frameTarget, check(stackTrace) {
+                let callFrame = stackTrace.parentStackTrace.callFrames.find((callFrame) => callFrame.functionName === "postToFrame");
+                InspectorTest.expectNotNull(callFrame?.sourceCodeLocation, "The sender's call frame should resolve to a source location in the other process's script.");
+            }});
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.FrameToParent",
+        description: "The async parent of a message listener in the parent should be the postMessage call of the cross-site iframe.",
+        async test() {
+            await pauseAndLog("postToParent()", {runIn: frameTarget, pausesIn: mainTarget});
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.ParentToFrameFromTimer",
+        description: "A message posted from a timer callback should also have the async parent of that timer.",
+        async test() {
+            await pauseAndLog("postToFrameFromTimer()", {runIn: mainTarget, pausesIn: frameTarget});
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.FrameToParentFromTimer",
+        async test() {
+            await pauseAndLog("postToParentFromTimer()", {runIn: frameTarget, pausesIn: mainTarget});
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.AsyncStackTracesDisabledInReceivingFrame",
+        description: "A pause that is reported by a frame with async stack traces disabled should not include the sender's call.",
+        async test() {
+            await frameTarget.DebuggerAgent.setAsyncStackTraceDepth(0);
+            try {
+                await pauseAndLog("postToFrame()", {runIn: mainTarget, pausesIn: frameTarget});
+            } finally {
+                await frameTarget.DebuggerAgent.setAsyncStackTraceDepth(WI.debuggerManager.asyncStackTraceDepth);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.AsyncStackTraceDepthOfReceivingFrame",
+        description: "The receiving frame's async stack trace depth should limit the chain that the sender provides.",
+        async test() {
+            await frameTarget.DebuggerAgent.setAsyncStackTraceDepth(1);
+            try {
+                await pauseAndLog("postToFrameFromTimer()", {runIn: mainTarget, pausesIn: frameTarget});
+            } finally {
+                await frameTarget.DebuggerAgent.setAsyncStackTraceDepth(WI.debuggerManager.asyncStackTraceDepth);
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.TruncatedWhenBothFramesShareDepth",
+        description: "The chain should be reported as truncated when the sender and the receiving frame both have a small depth.",
+        async test() {
+            let depth = WI.debuggerManager.asyncStackTraceDepth;
+            await Promise.all([mainTarget, frameTarget].map((target) => target.DebuggerAgent.setAsyncStackTraceDepth(1)));
+            try {
+                await pauseAndLog("postToFrameFromTimer()", {runIn: mainTarget, pausesIn: frameTarget});
+            } finally {
+                await Promise.all([mainTarget, frameTarget].map((target) => target.DebuggerAgent.setAsyncStackTraceDepth(depth)));
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that the async stack trace of a message listener includes the postMessage call of a frame that lives in another process.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/debugger/resources/async-stack-post-message-frame.html"></iframe>
+</body>

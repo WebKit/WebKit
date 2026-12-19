@@ -4003,6 +4003,14 @@ struct WebCore::EventInit {
     bool trustedForBindingsOnly;
 };
 
+header: <WebCore/RemoteFrameClient.h>
+[CustomHeader] struct WebCore::RemoteMessageCallFrame {
+    String functionName;
+    String sourceURL;
+    unsigned lineNumber;
+    unsigned columnNumber;
+};
+
 struct WebCore::MessageWithMessagePorts {
     RefPtr<WebCore::SerializedScriptValue> message;
     Vector<WebCore::TransferredMessagePort> transferredPorts;

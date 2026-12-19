@@ -55,6 +55,14 @@ struct MessageWithMessagePorts;
 struct ScrollRectToVisibleOptions;
 struct UserGestureTokenData;
 
+// Script IDs are per process, so a frame carries only what a receiver in another process can resolve by URL.
+struct RemoteMessageCallFrame {
+    String functionName;
+    String sourceURL;
+    unsigned lineNumber { 0 };
+    unsigned columnNumber { 0 };
+};
+
 class RemoteFrameClient : public FrameLoaderClient {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(RemoteFrameClient);
 public:
@@ -62,7 +70,7 @@ public:
     virtual void destroyProvisionalFrame() = 0;
     virtual void frameRectAndZoomDidChange(const FrameRectAndZoom&) = 0;
     virtual void paintContents(GraphicsContext&, const IntRect&) = 0;
-    virtual void postMessageToRemote(FrameIdentifier source, const SecurityOriginData& sourceOrigin, FrameIdentifier target, std::optional<SecurityOriginData> targetOrigin, const MessageWithMessagePorts&, const std::optional<UserGestureTokenData>&) = 0;
+    virtual void postMessageToRemote(FrameIdentifier source, const SecurityOriginData& sourceOrigin, FrameIdentifier target, std::optional<SecurityOriginData> targetOrigin, const MessageWithMessagePorts&, const std::optional<UserGestureTokenData>&, Vector<Vector<RemoteMessageCallFrame>>&& senderStackTrace) = 0;
     virtual void changeLocation(FrameLoadRequest&&, std::optional<PrivateClickMeasurement>&&) = 0;
     virtual String renderTreeAsText(size_t baseIndent, OptionSet<RenderAsTextFlag>) = 0;
     virtual String layerTreeAsText(size_t baseIndent, OptionSet<LayerTreeAsTextOptions>) = 0;

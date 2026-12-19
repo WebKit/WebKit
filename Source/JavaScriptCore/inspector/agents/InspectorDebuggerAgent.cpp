@@ -527,8 +527,22 @@ void InspectorDebuggerAgent::didScheduleAsyncCall(JSC::JSGlobalObject* globalObj
     if (!callStack->size())
         return;
 
+    didScheduleAsyncCall(WTF::move(callStack), asyncCallType, callbackId, singleShot, currentParentStackTrace());
+}
+
+void InspectorDebuggerAgent::didScheduleAsyncCall(Ref<ScriptCallStack>&& callStack, AsyncCallType asyncCallType, uint64_t callbackId, bool singleShot, RefPtr<AsyncStackTrace>&& parent)
+{
+    if (!m_asyncStackTraceDepth)
+        return;
+
+    if (!breakpointsActive())
+        return;
+
+    if (!callStack->size())
+        return;
+
     auto identifier = asyncCallIdentifier(asyncCallType, callbackId);
-    auto asyncStackTrace = AsyncStackTrace::create(WTF::move(callStack), singleShot, currentParentStackTrace());
+    auto asyncStackTrace = AsyncStackTrace::create(WTF::move(callStack), singleShot, WTF::move(parent));
 
     m_pendingAsyncCalls.set(identifier, WTF::move(asyncStackTrace));
 }

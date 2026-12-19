@@ -65,6 +65,7 @@ class JSDOMGlobalObject;
 class SecurityOrigin;
 class SecurityOriginData;
 class Viewport;
+struct RemoteMessageCallFrame;
 struct ScrollToOptions;
 class UserGestureToken;
 struct UserGestureTokenData;
@@ -249,7 +250,7 @@ public:
     RefPtr<WebKitPoint> webkitConvertPointFromNodeToPage(Node*, const WebKitPoint*) const;
 
     ExceptionOr<void> postMessage(JSC::JSGlobalObject&, LocalDOMWindow& incumbentWindow, JSC::JSValue message, WindowPostMessageOptions&&);
-    WEBCORE_EXPORT void postMessageFromRemoteFrame(JSC::JSGlobalObject&, RefPtr<WindowProxy>&& source, const SecurityOriginData& sourceOrigin, std::optional<WebCore::SecurityOriginData>&& targetOrigin, const WebCore::MessageWithMessagePorts&, std::optional<UserGestureTokenData>&&, CompletionHandlerCallingScope&& didDispatch);
+    WEBCORE_EXPORT void postMessageFromRemoteFrame(JSC::JSGlobalObject&, RefPtr<WindowProxy>&& source, const SecurityOriginData& sourceOrigin, std::optional<WebCore::SecurityOriginData>&& targetOrigin, const WebCore::MessageWithMessagePorts&, std::optional<UserGestureTokenData>&&, const Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace, CompletionHandlerCallingScope&& didDispatch);
 
     void languagesChanged();
 
@@ -452,7 +453,7 @@ private:
     void decrementGamepadEventListenerCount();
 #endif
 
-    void processPostMessage(JSC::JSGlobalObject&, Ref<SecurityOrigin>&&, const MessageWithMessagePorts&, RefPtr<WindowProxy>&&, RefPtr<SecurityOrigin>&&, CompletionHandlerCallingScope&& didDispatch = { });
+    void processPostMessage(JSC::JSGlobalObject&, Ref<SecurityOrigin>&&, const MessageWithMessagePorts&, RefPtr<WindowProxy>&&, RefPtr<SecurityOrigin>&&, CompletionHandlerCallingScope&& didDispatch = { }, const Vector<Vector<RemoteMessageCallFrame>>* remoteSenderStackTrace = nullptr);
 
 #if ENABLE(DECLARATIVE_WEB_PUSH)
     bool isActive() const final { return true; }

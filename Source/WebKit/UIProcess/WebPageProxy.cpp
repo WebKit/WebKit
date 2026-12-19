@@ -24525,26 +24525,26 @@ void WebPageProxy::focusRemoteFrame(IPC::Connection& connection, WebCore::FrameI
     setFocus(true);
 }
 
-void WebPageProxy::postMessageToRemote(IPC::Connection& connection, WebCore::FrameIdentifier source, IPC::Untrusted<WebCore::SecurityOriginData>&& untrustedSourceOrigin, WebCore::FrameIdentifier target, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTargetOrigin, const WebCore::MessageWithMessagePorts& message, std::optional<WebCore::UserGestureTokenData>&& userGestureToken)
+void WebPageProxy::postMessageToRemote(IPC::Connection& connection, WebCore::FrameIdentifier source, IPC::Untrusted<WebCore::SecurityOriginData>&& untrustedSourceOrigin, WebCore::FrameIdentifier target, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTargetOrigin, const WebCore::MessageWithMessagePorts& message, std::optional<WebCore::UserGestureTokenData>&& userGestureToken, Vector<Vector<WebCore::RemoteMessageCallFrame>>&& senderStackTrace)
 {
-    postMessageToRemoteInternal(connection, source, WTF::move(untrustedSourceOrigin), target, WTF::move(untrustedTargetOrigin), message, WTF::move(userGestureToken), { });
+    postMessageToRemoteInternal(connection, source, WTF::move(untrustedSourceOrigin), target, WTF::move(untrustedTargetOrigin), message, WTF::move(userGestureToken), WTF::move(senderStackTrace), { });
 }
 
-void WebPageProxy::postMessageToRemoteAndNotifyWhenDispatched(IPC::Connection& connection, WebCore::FrameIdentifier source, IPC::Untrusted<WebCore::SecurityOriginData>&& untrustedSourceOrigin, WebCore::FrameIdentifier target, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTargetOrigin, const WebCore::MessageWithMessagePorts& message, std::optional<WebCore::UserGestureTokenData>&& userGestureToken, CompletionHandler<void()>&& completionHandler)
+void WebPageProxy::postMessageToRemoteAndNotifyWhenDispatched(IPC::Connection& connection, WebCore::FrameIdentifier source, IPC::Untrusted<WebCore::SecurityOriginData>&& untrustedSourceOrigin, WebCore::FrameIdentifier target, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTargetOrigin, const WebCore::MessageWithMessagePorts& message, std::optional<WebCore::UserGestureTokenData>&& userGestureToken, Vector<Vector<WebCore::RemoteMessageCallFrame>>&& senderStackTrace, CompletionHandler<void()>&& completionHandler)
 {
-    postMessageToRemoteInternal(connection, source, WTF::move(untrustedSourceOrigin), target, WTF::move(untrustedTargetOrigin), message, WTF::move(userGestureToken), WTF::move(completionHandler));
+    postMessageToRemoteInternal(connection, source, WTF::move(untrustedSourceOrigin), target, WTF::move(untrustedTargetOrigin), message, WTF::move(userGestureToken), WTF::move(senderStackTrace), WTF::move(completionHandler));
 }
 
-void WebPageProxy::sendRemotePostMessage(WebCore::FrameIdentifier source, const WebCore::SecurityOriginData& sourceOrigin, WebCore::FrameIdentifier target, const std::optional<WebCore::SecurityOriginData>& targetOrigin, const WebCore::MessageWithMessagePorts& message, const std::optional<WebCore::UserGestureTokenData>& userGestureToken, CompletionHandlerCallingScope&& didDispatch)
+void WebPageProxy::sendRemotePostMessage(WebCore::FrameIdentifier source, const WebCore::SecurityOriginData& sourceOrigin, WebCore::FrameIdentifier target, const std::optional<WebCore::SecurityOriginData>& targetOrigin, const WebCore::MessageWithMessagePorts& message, const std::optional<WebCore::UserGestureTokenData>& userGestureToken, const Vector<Vector<WebCore::RemoteMessageCallFrame>>& senderStackTrace, CompletionHandlerCallingScope&& didDispatch)
 {
     if (!didDispatch) {
-        sendToProcessContainingFrame(target, Messages::WebPage::RemotePostMessage(source, sourceOrigin, target, targetOrigin, message, userGestureToken));
+        sendToProcessContainingFrame(target, Messages::WebPage::RemotePostMessage(source, sourceOrigin, target, targetOrigin, message, userGestureToken, senderStackTrace));
         return;
     }
-    sendWithAsyncReplyToProcessContainingFrame(target, Messages::WebPage::RemotePostMessageAndNotifyWhenDispatched(source, sourceOrigin, target, targetOrigin, message, userGestureToken), didDispatch.release());
+    sendWithAsyncReplyToProcessContainingFrame(target, Messages::WebPage::RemotePostMessageAndNotifyWhenDispatched(source, sourceOrigin, target, targetOrigin, message, userGestureToken, senderStackTrace), didDispatch.release());
 }
 
-void WebPageProxy::postMessageToRemoteInternal(IPC::Connection& connection, WebCore::FrameIdentifier source, IPC::Untrusted<WebCore::SecurityOriginData>&& untrustedSourceOrigin, WebCore::FrameIdentifier target, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTargetOrigin, const WebCore::MessageWithMessagePorts& message, std::optional<WebCore::UserGestureTokenData>&& userGestureToken, CompletionHandlerCallingScope&& didDispatch)
+void WebPageProxy::postMessageToRemoteInternal(IPC::Connection& connection, WebCore::FrameIdentifier source, IPC::Untrusted<WebCore::SecurityOriginData>&& untrustedSourceOrigin, WebCore::FrameIdentifier target, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedTargetOrigin, const WebCore::MessageWithMessagePorts& message, std::optional<WebCore::UserGestureTokenData>&& userGestureToken, Vector<Vector<WebCore::RemoteMessageCallFrame>>&& senderStackTrace, CompletionHandlerCallingScope&& didDispatch)
 {
     auto targetOrigin = WTF::move(untrustedTargetOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::RequestTarget);
 
@@ -24575,6 +24575,10 @@ void WebPageProxy::postMessageToRemoteInternal(IPC::Connection& connection, WebC
         return;
     }
 
+    // The sender is inspected, but this page may not be, such as an opener or a popup. Do not hand the sender's stack to a process that has no use for it.
+    if (!inspectorController().hasFrontends())
+        senderStackTrace.clear();
+
     // Only this process knows where the message is going, so it hands ownership of any sunk
     // ImageBuffers to the destination, so that they outlive the process that sent them. Not waited
     // for: the destination can claim them either way, since they were deposited before being sent.
@@ -24587,7 +24591,7 @@ void WebPageProxy::postMessageToRemoteInternal(IPC::Connection& connection, WebC
 
     RefPtr pendingMessagesForTargetFrame = m_pendingPostMessages.get(target);
     if (message.transferredPorts.isEmpty() && (!pendingMessagesForTargetFrame || pendingMessagesForTargetFrame->isEmpty())) {
-        sendRemotePostMessage(source, sourceOrigin, target, targetOrigin, message, userGestureToken, WTF::move(didDispatch));
+        sendRemotePostMessage(source, sourceOrigin, target, targetOrigin, message, userGestureToken, senderStackTrace, WTF::move(didDispatch));
         return;
     }
 
@@ -24600,7 +24604,7 @@ void WebPageProxy::postMessageToRemoteInternal(IPC::Connection& connection, WebC
         m_pendingPostMessages.set(target, pendingMessagesForTargetFrame);
     }
 
-    pendingMessagesForTargetFrame->append(PendingPostMessages::PendingPostMessage { source, sourceOrigin, target, targetOrigin, message, userGestureToken, WTF::move(didDispatch) });
+    pendingMessagesForTargetFrame->append(PendingPostMessages::PendingPostMessage { source, sourceOrigin, target, targetOrigin, message, userGestureToken, WTF::move(senderStackTrace), WTF::move(didDispatch) });
 
     if (message.transferredPorts.isEmpty())
         return;
@@ -24616,7 +24620,7 @@ void WebPageProxy::postMessageToRemoteInternal(IPC::Connection& connection, WebC
         if (pendingMessagesForTargetFrame->isEmpty())
             protectedThis->m_pendingPostMessages.remove(target);
         for (auto& pendingPostMessage : borrow(messagesToSend))
-            protectedThis->sendRemotePostMessage(pendingPostMessage.source, pendingPostMessage.sourceOrigin, pendingPostMessage.target, pendingPostMessage.targetOrigin, pendingPostMessage.message, pendingPostMessage.userGestureToken, WTF::move(pendingPostMessage.didDispatch));
+            protectedThis->sendRemotePostMessage(pendingPostMessage.source, pendingPostMessage.sourceOrigin, pendingPostMessage.target, pendingPostMessage.targetOrigin, pendingPostMessage.message, pendingPostMessage.userGestureToken, pendingPostMessage.senderStackTrace, WTF::move(pendingPostMessage.didDispatch));
     });
 }
 

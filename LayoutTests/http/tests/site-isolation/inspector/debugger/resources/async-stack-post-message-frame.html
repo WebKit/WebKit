@@ -1,0 +1,18 @@
+<script>
+window.addEventListener("message", function onFrameMessage() {
+    debugger;
+});
+
+function postToParent()
+{
+    parent.postMessage("to-parent", "*");
+}
+
+function postToParentFromTimer()
+{
+    setTimeout(function onFrameTimer() {
+        parent.postMessage("to-parent", "*");
+    }, 0);
+}
+</script>
+<p>Frame that pauses in its message listener and can post messages to its parent.</p>

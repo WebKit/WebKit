@@ -1,0 +1,46 @@
+Test that the async stack trace of a message listener includes the postMessage call of a frame that lives in another process.
+
+
+
+== Running test suite: SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.Setup
+PASS: Should find the cross-site frame's target.
+PASS: The cross-site frame should have its own target.
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.ParentToFrame
+PASS: The pause should be reported on the receiving frame's target.
+sync: onFrameMessage
+async 1: postMessage, postToFrame, Global Code
+PASS: The sender's call frame should resolve to a source location in the other process's script.
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.FrameToParent
+PASS: The pause should be reported on the receiving frame's target.
+sync: onMainMessage
+async 1: postMessage, postToParent, Global Code
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.ParentToFrameFromTimer
+PASS: The pause should be reported on the receiving frame's target.
+sync: onFrameMessage
+async 1: postMessage, onMainTimer
+async 2: setTimeout, postToFrameFromTimer, Global Code
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.FrameToParentFromTimer
+PASS: The pause should be reported on the receiving frame's target.
+sync: onMainMessage
+async 1: postMessage, onFrameTimer
+async 2: setTimeout, postToParentFromTimer, Global Code
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.AsyncStackTracesDisabledInReceivingFrame
+PASS: The pause should be reported on the receiving frame's target.
+sync: onFrameMessage
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.AsyncStackTraceDepthOfReceivingFrame
+PASS: The pause should be reported on the receiving frame's target.
+sync: onFrameMessage
+async 1 (truncated): postMessage
+
+-- Running test case: SiteIsolation.Debugger.AsyncStackTrace.PostMessageCrossProcess.TruncatedWhenBothFramesShareDepth
+PASS: The pause should be reported on the receiving frame's target.
+sync: onFrameMessage
+async 1 (truncated): postMessage
+

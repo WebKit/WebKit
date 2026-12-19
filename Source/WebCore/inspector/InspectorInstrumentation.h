@@ -131,6 +131,7 @@ using WebSocketChannelIdentifier = AtomicObjectIdentifier<WebSocketChannel>;
 enum class StorageType : uint8_t;
 
 struct ComputedEffectTiming;
+struct RemoteMessageCallFrame;
 struct WebSocketFrame;
 
 enum class StyleSheetMutation : uint8_t {
@@ -189,6 +190,8 @@ public:
 
     static int willPostMessage(LocalFrame&);
     static void didPostMessage(LocalFrame&, int postTimerIdentifier, JSC::JSGlobalObject&);
+    static void didPostMessageFromRemoteFrame(LocalFrame&, int postTimerIdentifier, const Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace);
+    static void captureRemotePostMessageStackTrace(LocalFrame&, JSC::JSGlobalObject&, Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace);
     static void didFailPostMessage(LocalFrame&, int postTimerIdentifier);
     static void willDispatchPostMessage(LocalFrame&, int postTimerIdentifier);
     static void didDispatchPostMessage(LocalFrame&, int postTimerIdentifier);
@@ -451,6 +454,8 @@ private:
 
     static int willPostMessageImpl(InstrumentingAgents&);
     static void didPostMessageImpl(InstrumentingAgents&, int postMessageIdentifier, JSC::JSGlobalObject&);
+    static void didPostMessageFromRemoteFrameImpl(InstrumentingAgents&, int postMessageIdentifier, const Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace);
+    static void captureRemotePostMessageStackTraceImpl(InstrumentingAgents&, JSC::JSGlobalObject&, Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace);
     static void didFailPostMessageImpl(InstrumentingAgents&, int postMessageIdentifier);
     static void willDispatchPostMessageImpl(InstrumentingAgents&, int postMessageIdentifier);
     static void didDispatchPostMessageImpl(InstrumentingAgents&, int postMessageIdentifier);
@@ -954,6 +959,18 @@ inline void InspectorInstrumentation::didPostMessage(LocalFrame& frame, int post
 {
     FAST_RETURN_IF_NO_FRONTENDS(void());
     didPostMessageImpl(protect(instrumentingAgents(frame)), postMessageIdentifier, state);
+}
+
+inline void InspectorInstrumentation::didPostMessageFromRemoteFrame(LocalFrame& frame, int postMessageIdentifier, const Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace)
+{
+    FAST_RETURN_IF_NO_FRONTENDS(void());
+    didPostMessageFromRemoteFrameImpl(protect(instrumentingAgents(frame)), postMessageIdentifier, senderStackTrace);
+}
+
+inline void InspectorInstrumentation::captureRemotePostMessageStackTrace(LocalFrame& frame, JSC::JSGlobalObject& state, Vector<Vector<RemoteMessageCallFrame>>& senderStackTrace)
+{
+    FAST_RETURN_IF_NO_FRONTENDS(void());
+    captureRemotePostMessageStackTraceImpl(protect(instrumentingAgents(frame)), state, senderStackTrace);
 }
 
 inline void InspectorInstrumentation::didFailPostMessage(LocalFrame& frame, int postMessageIdentifier)
