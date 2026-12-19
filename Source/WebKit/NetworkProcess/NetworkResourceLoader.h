@@ -183,6 +183,13 @@ public:
 
     bool isMainResource() const { return m_parameters.request.requester() == WebCore::ResourceRequestRequester::Main; }
     bool isMainFrameLoad() const { return isMainResource() && m_parameters.frameAncestorOrigins.isEmpty(); }
+    bool isMainResourcePrefetch() const
+    {
+        return m_parameters.options.mode == WebCore::FetchOptions::Mode::Navigate
+            && m_parameters.options.destination == WebCore::FetchOptions::Destination::Document
+            && !m_parameters.isInitiatorPrefetch;
+    }
+    bool needsContinueDidReceiveResponseMessage() const { return isMainResource() || isMainResourcePrefetch(); }
     bool isCrossOriginPrefetch() const;
 
 #if !RELEASE_LOG_DISABLED

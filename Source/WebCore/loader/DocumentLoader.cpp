@@ -507,6 +507,8 @@ void DocumentLoader::finishedLoading()
         frameLoadRequest.setShouldTreatAsContinuingLoad(ShouldTreatAsContinuingLoad::YesAfterProvisionalLoadStarted);
         if (auto navigationID = takeNavigationID())
             frameLoadRequest.setNavigationID(*navigationID);
+        clearMainResource();
+        clearMainResourceLoader();
         frame->loader().load(WTF::move(frameLoadRequest));
         return;
     }
@@ -2490,11 +2492,17 @@ void DocumentLoader::cancelMainResourceLoad(const ResourceError& resourceError, 
 
     DOCUMENTLOADER_RELEASE_LOG_FORWARDABLE(DocumentLoaderCancelMainResourceLoad, static_cast<int>(error.type()), error.errorCode());
 
-    cancelPolicyCheckIfNeeded();
-
     // Don't cancel loaders for prefetch resources, as they need to survive navigation.
-    if (m_mainResource && m_mainResource->type() == CachedResource::Type::MainResourcePrefetch)
+    // Detach as a client before cancelling the policy check so any responseProcessedHandler
+    // triggered by policy listener invalidation does not replay buffered data into this loader.
+    if (m_mainResource && m_mainResource->type() == CachedResource::Type::MainResourcePrefetch) {
+        clearMainResource();
+        cancelPolicyCheckIfNeeded();
+        mainReceivedError(error, loadWillContinueInAnotherProcess);
         return;
+    }
+
+    cancelPolicyCheckIfNeeded();
 
     if (RefPtr loader = mainResourceLoader())
         loader->cancel(error, loadWillContinueInAnotherProcess);
