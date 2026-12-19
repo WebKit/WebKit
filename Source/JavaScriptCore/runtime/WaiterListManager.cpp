@@ -261,6 +261,20 @@ void Waiter::cancelAndClear(const AbstractLocker& listLocker)
     clearTimer(listLocker);
 }
 
+void Waiter::cancelSoonAndClear(const AbstractLocker& listLocker)
+{
+    ASSERT(m_isAsync);
+    // On the waiter's own thread, cancel now instead of keeping the ticket and its promise alive until doWork().
+    if (m_vm->currentThreadIsHoldingAPILock()) {
+        cancelAndClear(listLocker);
+        return;
+    }
+
+    m_vm->deferredWorkTimer->cancelPendingWorkSoon(m_ticket);
+    clearTicket(listLocker);
+    clearTimer(listLocker);
+}
+
 void WaiterListManager::unregister(VM* vm)
 {
     Locker waiterListsLocker { m_waiterListsLock };
@@ -319,22 +333,15 @@ void WaiterListManager::unregister(uint8_t* arrayPtr, size_t size)
                     "> unregister SAB is cancelling waiter=", *waiter,
                     " in WaiterList for ptr ", RawPointer(entry.key));
 
-                // If the SharedArrayBuffer is about destructing, then no VM is
-                // referencing the buffer. That means no blocking SyncWaiter
-                // on the buffer for any VM.
+                // No VM references a buffer being destroyed, so none can be blocked on it synchronously.
                 ASSERT(waiter->isAsync());
-                // If the AsyncWaiter has a valid timer, then let it timeout. Otherwise un-task it.
-                // See example, waitasync-timeout-finite-gc.js.
-                //
-                // OK, let's say if the ticket has a valid timer and its globalObject is about being
-                // destructed later but before the timeout. Then, we cannot cancel the work from
-                // `unregister(JSGlobalObject* globalObject)` since the waiter is already removed
-                // from the lists by this code. So, should we keep it in the list? No, in either
-                // case, we have to remove it since all lists associating to the SAB (about destructing)
-                // must be removed. This is because there may be a new SAB with a waiter at the same address.
-                // Therefore, we will let `clearWeakTickets` to handle this special case.
-                if (!waiter->hasTimer(listLocker))
-                    waiter->cancelAndClear(listLocker);
+                // Every waiter must leave the list, since a new buffer may reuse this address. Waiters with
+                // a timer are left to time out (see waitasync-timeout-finite-gc.js), and if their global
+                // object dies first, JSGlobalObject::clearWeakTickets() cancels them.
+                if (!waiter->hasTimer(listLocker)) {
+                    // Another agent may drop the last reference to the buffer, so this can run on any thread.
+                    waiter->cancelSoonAndClear(listLocker);
+                }
                 return true;
             });
 

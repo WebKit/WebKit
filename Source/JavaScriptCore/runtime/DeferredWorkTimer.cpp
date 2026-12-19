@@ -92,6 +92,8 @@ void DeferredWorkTimer::doWork(VM& vm)
     ASSERT(vm.currentThreadIsHoldingAPILock());
     Locker locker { m_taskLock };
     cancelTimer();
+    // Done before the m_runTasks check so cancellations are applied even when tasks no longer run.
+    drainTicketsToCancel();
     if (!m_runTasks)
         return;
 
@@ -256,6 +258,35 @@ bool DeferredWorkTimer::cancelPendingWork(Ticket& ticket)
     }
 
     return result;
+}
+
+void DeferredWorkTimer::cancelPendingWorkSoon(const WeakTicket& weakTicket)
+{
+    RefPtr ticket = weakTicket.get();
+    if (!ticket)
+        return;
+    {
+        Locker locker { m_ticketsToCancelLock };
+        m_ticketsToCancel.append(ticket.releaseNonNull());
+    }
+    // Unlike m_tasks, this queue is only drained at the start of doWork(), so a request made while a
+    // task is running still needs the timer to fire again afterwards.
+    if (!isScheduled())
+        setTimeUntilFire(0_s);
+}
+
+void DeferredWorkTimer::drainTicketsToCancel()
+{
+    Deque<Ref<Ticket>> tickets;
+    {
+        Locker locker { m_ticketsToCancelLock };
+        tickets = std::exchange(m_ticketsToCancel, { });
+    }
+    for (auto& ticket : tickets) {
+        // This VM may have run the ticket, and so removed it, since the request was queued.
+        if (m_pendingTickets.contains(ticket.ptr()))
+            cancelPendingWork(ticket.get());
+    }
 }
 
 void DeferredWorkTimer::cancelPendingWorkSafe(JSGlobalObject* globalObject)

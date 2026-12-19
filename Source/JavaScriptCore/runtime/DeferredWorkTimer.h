@@ -106,6 +106,9 @@ public:
     // and drops the request if the ticket is gone or cancelled.
     using Task = Function<void(Ticket&)>;
     JS_EXPORT_PRIVATE bool scheduleWorkSoonIfActive(const WeakTicket&, Task&&);
+    // Like cancelPendingWork(Ticket&), but callable without the owning VM's API lock: the ticket is
+    // cancelled by the next doWork() on the owning thread, so any task still queued for it will not run.
+    void cancelPendingWorkSoon(const WeakTicket&);
     JS_EXPORT_PRIVATE void didResumeScriptExecutionOwner();
 
     void stopRunningTasks() { m_runTasks = false; }
@@ -115,11 +118,17 @@ public:
 private:
     JS_EXPORT_PRIVATE DeferredWorkTimer(VM&);
 
+    void drainTicketsToCancel() WTF_REQUIRES_LOCK(m_taskLock);
+
     Lock m_taskLock;
     bool m_runTasks { true };
     bool m_shouldStopRunLoopWhenAllTicketsFinish { false };
     bool m_currentlyRunningTask { false };
     Deque<std::tuple<Ref<Ticket>, Task>> m_tasks WTF_GUARDED_BY_LOCK(m_taskLock);
+    // Cancellation requests from threads that don't own this VM. Not under m_taskLock: requests are made
+    // while holding WaiterListManager locks, which doWork() can need while holding m_taskLock.
+    Lock m_ticketsToCancelLock;
+    Deque<Ref<Ticket>> m_ticketsToCancel WTF_GUARDED_BY_LOCK(m_ticketsToCancelLock);
     UncheckedKeyHashSet<Ref<Ticket>> m_pendingTickets;
 };
 
