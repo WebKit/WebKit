@@ -1,0 +1,14 @@
+
+PASS display: block gets float set to left
+PASS display: flex gets float set to left
+PASS display: grid gets float set to left
+PASS display: flow-root gets float set to left
+PASS display: inline-flex gets float set to left
+PASS block-level canvas gets float set to left
+PASS display: block gets float set to right
+PASS display: flex gets float set to right
+PASS display: grid gets float set to right
+PASS display: flow-root gets float set to right
+PASS display: inline-flex gets float set to right
+PASS block-level canvas gets float set to right
+
