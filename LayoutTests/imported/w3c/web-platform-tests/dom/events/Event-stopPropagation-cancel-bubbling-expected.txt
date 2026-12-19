@@ -1,3 +1,8 @@
 
-PASS Event-stopPropagation-cancel-bubbling
+PASS stopPropagation in a capture handler on Element cancels bubble handlers on the same target
+PASS stopPropagation in a capture handler on EventTarget cancels bubble handlers on the same target
+PASS stopPropagation in a capture handler on Window cancels bubble handlers on the same target
+PASS stopPropagation in a capture handler on MessagePort cancels bubble handlers on the same target
+PASS stopPropagation in a capture handler on Document cancels bubble handlers on the same target
+PASS stopPropagation in a capture message handler on Window cancels bubble message handlers for postMessage()
 

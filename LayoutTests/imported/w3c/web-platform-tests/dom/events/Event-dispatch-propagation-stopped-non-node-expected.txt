@@ -1,0 +1,14 @@
+
+PASS stopPropagation() before dispatchEvent() on EventTarget should keep its listeners from running
+PASS stopImmediatePropagation() before dispatchEvent() on EventTarget should keep its listeners from running
+PASS cancelBubble = true before dispatchEvent() on EventTarget should keep its listeners from running
+PASS stopPropagation() before dispatchEvent() on Window should keep its listeners from running
+PASS stopImmediatePropagation() before dispatchEvent() on Window should keep its listeners from running
+PASS cancelBubble = true before dispatchEvent() on Window should keep its listeners from running
+PASS stopPropagation() before dispatchEvent() on MessagePort should keep its listeners from running
+PASS stopImmediatePropagation() before dispatchEvent() on MessagePort should keep its listeners from running
+PASS cancelBubble = true before dispatchEvent() on MessagePort should keep its listeners from running
+PASS stopPropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
+PASS stopImmediatePropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
+PASS cancelBubble = true before dispatchEvent() on OffscreenCanvas should keep its listeners from running
+

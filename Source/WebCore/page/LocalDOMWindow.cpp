@@ -2683,8 +2683,10 @@ void LocalDOMWindow::dispatchEventWithoutDebuggerDeferral(Event& event, EventTar
     }
 
     // FIXME: We should use EventDispatcher everywhere.
-    fireEventListeners(event, EventInvokePhase::Capturing);
-    fireEventListeners(event, EventInvokePhase::Bubbling);
+    if (!event.propagationStopped())
+        fireEventListeners(event, EventInvokePhase::Capturing);
+    if (!event.propagationStopped())
+        fireEventListeners(event, EventInvokePhase::Bubbling);
 
     if (hasListenersForEvent)
         InspectorInstrumentation::didDispatchEventOnWindow(protectedFrame.get(), event);

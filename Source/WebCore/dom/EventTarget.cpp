@@ -287,8 +287,10 @@ void EventTarget::dispatchEvent(Event& event)
     event.setEventPhase(Event::AT_TARGET);
     event.resetBeforeDispatch();
     event.setEventPath(eventPath);
-    fireEventListeners(event, EventInvokePhase::Capturing);
-    fireEventListeners(event, EventInvokePhase::Bubbling);
+    if (!event.propagationStopped())
+        fireEventListeners(event, EventInvokePhase::Capturing);
+    if (!event.propagationStopped())
+        fireEventListeners(event, EventInvokePhase::Bubbling);
     event.resetAfterDispatch();
 }
 

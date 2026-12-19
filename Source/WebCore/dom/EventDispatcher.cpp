@@ -324,7 +324,8 @@ static void dispatchEventWithType(std::span<T* const> targets, Event& event)
     event.setEventPath(eventPath);
     event.resetBeforeDispatch();
     // Listeners are not tracked through document so pass { 1, 1 } as listener counts.
-    dispatchEventInDOM(event, eventPath, { 1, 1 });
+    if (!event.propagationStopped())
+        dispatchEventInDOM(event, eventPath, { 1, 1 });
     event.resetAfterDispatch();
 }
 
