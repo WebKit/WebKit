@@ -26,15 +26,24 @@
 #include "config.h"
 #include "UIProcessInitialization.h"
 
+#include "MessageNames.h"
 #include "SecurityFlagsController.h"
 #include "WebKit2Initialize.h"
 #include <wtf/RuntimeApplicationChecks.h>
 
 namespace WebKit::UIProcess {
 
+void installMessageTable()
+{
+    // A child process installs its own table, which can be smaller.
+    if (!isInAuxiliaryProcess())
+        IPC::setMessageTable(IPC::completeMessageTable());
+}
+
 void initialize()
 {
     InitializeWebKit2();
+    installMessageTable();
     // An injected bundle can reach UI API that creates data stores; the controller is the UIProcess's.
     if (!isInAuxiliaryProcess())
         SecurityFlagsController::initialize();

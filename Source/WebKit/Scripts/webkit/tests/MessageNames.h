@@ -346,7 +346,7 @@ const MessageTable& networkProcessMessageTable();
 const MessageTable& modelProcessMessageTable();
 #endif
 
-// Installs the table that this process looks messages up in. Until a process installs one, it uses the complete table.
+// Installs the table this process looks messages up in. Install one before the first lookup: debug builds assert, release builds fall back to the complete table.
 void setMessageTable(const MessageTable&);
 
 namespace Detail {

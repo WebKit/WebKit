@@ -32,6 +32,7 @@
 #include "Helpers/PlatformWebView.h"
 #include "Helpers/Test.h"
 #include <WebKit/WKSessionStateRef.h>
+#include <array>
 
 namespace TestWebKitAPI {
 
@@ -90,6 +91,16 @@ TEST(WebKit, RestoreSessionStateContainingFormData)
 
     EXPECT_TRUE(WKPageCanGoBack(webView.page()));
 }
+
+#if !PLATFORM(COCOA)
+TEST(WebKit, CreateSessionStateFromInvalidDataWithoutContext)
+{
+    // Ports that store session state as an IPC message decode it here, before any context, data store or page exists.
+    std::array<uint8_t, 16> zeroes { };
+    auto data = adoptWK(WKDataCreate(zeroes.data(), zeroes.size()));
+    EXPECT_NULL(adoptWK(WKSessionStateCreateFromData(data.get())).get());
+}
+#endif
 
 } // namespace TestWebKitAPI
 
