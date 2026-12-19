@@ -2474,6 +2474,14 @@ private:
             if (abstractValue(m_node->child1()).couldBeType(SpecDoubleImpureNaN))
                 value = m_out.purifyNaN(value);
 
+            if (Graph::valueRepBoxesIntegralDoubleAsInt32(m_node) && abstractValue(m_node->child1()).couldBeType(SpecAnyIntAsDouble)) {
+                LValue asInt = m_out.doubleToInt32(value);
+                LValue isExact = m_out.doubleEqual(m_out.intToDouble(asInt), value);
+                LValue notNegativeZero = m_out.bitOr(m_out.notZero32(asInt), m_out.isZero64(m_out.bitCast(value, Int64)));
+                setJSValue(m_out.select(m_out.bitAnd(isExact, notNegativeZero), boxInt32(asInt), boxDouble(value)));
+                return;
+            }
+
             setJSValue(boxDouble(value));
             return;
         }

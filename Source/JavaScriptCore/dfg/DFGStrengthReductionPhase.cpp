@@ -481,6 +481,8 @@ private:
             if (m_node->op() == ValueRep) {
                 if (foldPurifyNaNOnUnary(m_node))
                     m_changed = true;
+                if (m_node->valueRepBoxesIntegralDoubleAsInt32())
+                    break;
             }
             
             // The only speculation that we would do beyond validating that we have a type that
