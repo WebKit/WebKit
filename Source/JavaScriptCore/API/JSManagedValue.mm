@@ -120,7 +120,10 @@ static JSManagedValueHandleOwner& managedValueHandleOwner()
         }
     }
 
-    [self disconnectValue];
+    if (m_lock) {
+        WTF::Locker<JSC::JSLock> locker(m_lock.get());
+        [self disconnectValue];
+    }
     [super dealloc];
 }
 
