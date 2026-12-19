@@ -479,9 +479,9 @@ ISO8601::PlainDateTime interpretTemporalDateTimeFields(JSGlobalObject* globalObj
     auto dateResult = TemporalCore::dateFromFields(calendarId, dateFields, overflow);
     if (!dateResult) [[unlikely]] {
         if (dateResult.error().kind == TemporalErrorKind::TypeError)
-            throwTypeError(globalObject, scope, dateResult.error().message.impl());
+            throwTypeError(globalObject, scope, dateResult.error().message.get());
         else
-            throwRangeError(globalObject, scope, dateResult.error().message.impl());
+            throwRangeError(globalObject, scope, dateResult.error().message.get());
         return { };
     }
 
@@ -506,7 +506,7 @@ ISO8601::PlainDate isoDateAdd(JSGlobalObject* globalObject, const ISO8601::Plain
     if (!result) [[unlikely]] {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message.impl());
+        throwRangeError(globalObject, scope, result.error().message.get());
         return { };
     }
     return *result;
@@ -521,7 +521,7 @@ ISO8601::PlainDate calendarDateAdd(JSGlobalObject* globalObject, CalendarID cale
     if (!result) [[unlikely]] {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message.impl());
+        throwRangeError(globalObject, scope, result.error().message.get());
         return { };
     }
     return *result;

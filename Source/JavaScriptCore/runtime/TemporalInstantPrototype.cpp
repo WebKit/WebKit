@@ -142,9 +142,9 @@ static TemporalInstant* addDurationToInstant(JSGlobalObject* globalObject, Tempo
     // Steps 5-6: ToInternalDurationRecordWith24HourDays + AddInstant (both done by ExactTime::add).
     std::optional<ISO8601::ExactTime> newExactTime = instant->exactTime().add(duration);
     if (!newExactTime) [[unlikely]] {
-        throwRangeError(globalObject, scope, operation == AddInstantOperation::Add
+        throwRangeError(globalObject, scope, StringImpl::create(operation == AddInstantOperation::Add
             ? "Addition is outside of supported range for Temporal.Instant"_s
-            : "Subtraction is outside of supported range for Temporal.Instant"_s);
+            : "Subtraction is outside of supported range for Temporal.Instant"_s).ptr());
         return nullptr;
     }
 
@@ -355,7 +355,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalInstantPrototypeFuncToString, (JSGlobalObject* 
 
     // Fast path: undefined options → default precision (Auto, no rounding, no timezone).
     if (!resolvedOptions)
-        return JSValue::encode(jsString(vm, instant->toString().impl()));
+        return JSValue::encode(jsString(vm, instant->toString().get()));
 
     // Step 4: NOTE: The following steps read options and perform independent validation in alphabetical order.
     // Step 5: Let digits be ? GetTemporalFractionalSecondDigitsOption(resolvedOptions).
@@ -408,12 +408,12 @@ JSC_DEFINE_HOST_FUNCTION(temporalInstantPrototypeFuncToString, (JSGlobalObject* 
     if (timeZone) {
         auto offsetResult = TemporalCore::getOffsetNanosecondsFor(*timeZone, roundedExactTime);
         if (!offsetResult) [[unlikely]] {
-            throwRangeError(globalObject, scope, offsetResult.error().message.impl());
+            throwRangeError(globalObject, scope, offsetResult.error().message.get());
             return { };
         }
         offsetNs = *offsetResult;
     }
-    return JSValue::encode(jsString(vm, TemporalCore::instantToString(roundedExactTime, offsetNs, data).impl()));
+    return JSValue::encode(jsString(vm, TemporalCore::instantToString(roundedExactTime, offsetNs, data).get()));
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal.instant.prototype.tojson
@@ -429,7 +429,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalInstantPrototypeFuncToJSON, (JSGlobalObject* gl
 
     // Step 3: Return TemporalInstantToString(instant, undefined, AUTO). Default-args toString uses
     //         timeZone = std::nullopt (UTC, "Z" suffix) and precision = Auto.
-    RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, instant->toString().impl())));
+    RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, instant->toString().get())));
 }
 
 // https://tc39.es/proposal-temporal/#sup-temporal.instant.prototype.tolocalestring

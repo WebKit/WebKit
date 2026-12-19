@@ -168,7 +168,7 @@ TemporalPlainMonthDay* TemporalPlainMonthDay::from(JSGlobalObject* globalObject,
         if (!looksLikeShortForm && ISO8601::isYearWithinLimits(plainDate.year())) {
             auto resolved = TemporalCore::plainMonthDayFromISODate(calendarId, plainDate, TemporalOverflow::Constrain);
             if (!resolved) [[unlikely]] {
-                throwRangeError(globalObject, scope, resolved.error().message.impl());
+                throwRangeError(globalObject, scope, resolved.error().message.get());
                 return { };
             }
             auto* result = TemporalPlainMonthDay::create(vm, globalObject->plainMonthDayStructure(), WTF::move(resolved->isoDate));
@@ -228,9 +228,9 @@ TemporalPlainMonthDay* TemporalPlainMonthDay::from(JSGlobalObject* globalObject,
         auto resolved = TemporalCore::monthDayFromFields(calendarId, fields, overflow);
         if (!resolved) [[unlikely]] {
             if (resolved.error().kind == TemporalErrorKind::TypeError)
-                throwTypeError(globalObject, scope, resolved.error().message.impl());
+                throwTypeError(globalObject, scope, resolved.error().message.get());
             else
-                throwRangeError(globalObject, scope, resolved.error().message.impl());
+                throwRangeError(globalObject, scope, resolved.error().message.get());
             return { };
         }
 
