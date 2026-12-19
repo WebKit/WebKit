@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/WEB_FEATURES.yml
@@ -39,10 +37,19 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-only-label.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-rm-label-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-rm-label.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-align-content-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-align-content.tentative-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-align-content.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-as-listbox-default-styles.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-dir-invalidation-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-dir-invalidation-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-dir-invalidation.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-flex-properties-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-flex-properties.tentative-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-flex-properties.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-flex-wrap-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-flex-wrap.tentative-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-flex-wrap.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-invalidation-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-invalidation-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/select-invalidation.html
