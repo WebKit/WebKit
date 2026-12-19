@@ -1,0 +1,324 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/dom-debugger-test-utilities.js"></script>
+<script src="resources/dom-breakpoint-test-utilities.js"></script>
+<script>
+function setSlowIframeSrc(url) {
+    document.getElementById("slow-frame").src = url;
+    return true;
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore");
+
+    let secondCrossOriginTarget = null;
+    let slowTarget = null;
+
+    async function raceWithTimeout(promise, ms) {
+        let timer;
+        try {
+            return await Promise.race([
+                promise,
+                new Promise((resolve) => { timer = setTimeout(() => resolve(null), ms); }),
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    async function waitForFrameTargetMatching(expression, expectedValue, {excluding = null, timeout = 5000} = {}) {
+        let deadline = Date.now() + timeout;
+        while (Date.now() < deadline) {
+            let candidates = WI.targets.filter((target) => target instanceof WI.FrameTarget && !target.isProvisional && !target.isDestroyed && target !== excluding);
+            for (let target of candidates) {
+                let response = await raceWithTimeout(
+                    target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true}).catch(() => null),
+                    500
+                );
+                if (response?.result?.value !== expectedValue || target.isDestroyed)
+                    continue;
+                let ready = await raceWithTimeout(target.ensureTargetExecutionContext().then(() => true, () => false), 500);
+                if (!ready || target.isDestroyed)
+                    continue;
+                if (WI.domManager.frameTargetDocumentForTarget(target))
+                    return target;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return null;
+    }
+
+    function waitForDOMBreakpointRestore(breakpoint, oldNode = null) {
+        if (breakpoint.domNode && breakpoint.domNode !== oldNode)
+            return Promise.resolve();
+        return new Promise((resolve) => {
+            let listener = breakpoint.addEventListener(WI.DOMBreakpoint.Event.DOMNodeDidChange, () => {
+                if (breakpoint.domNode && breakpoint.domNode !== oldNode) {
+                    breakpoint.removeEventListener(WI.DOMBreakpoint.Event.DOMNodeDidChange, listener);
+                    resolve();
+                }
+            });
+        });
+    }
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore.Setup",
+        description: "Find both cross-origin frame targets (which share the same URL) and the nested srcdoc target.",
+        async test() {
+            crossOriginTarget = await waitForFrameTargetMatching("window.name", "first");
+            InspectorTest.expectNotNull(crossOriginTarget, "Should find the first cross-origin frame target.");
+
+            secondCrossOriginTarget = await waitForFrameTargetMatching("window.name", "second");
+            InspectorTest.expectThat(secondCrossOriginTarget && secondCrossOriginTarget !== crossOriginTarget, "Should find the second cross-origin frame target.");
+
+            nestedTarget = await waitForFrameTargetMatching("location.href === 'about:srcdoc' && parent.name", "first");
+            InspectorTest.expectNotNull(nestedTarget, "Should find the nested srcdoc frame target.");
+            InspectorTest.assert(await waitForExpressionInTarget(nestedTarget, "!!window.modifyOwnAttribute", 50), "Nested frame should load.");
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore.MainPageReload",
+        description: "DOM breakpoints on a spliced cross-origin iframe node and an unspliced nested srcdoc frame node should be saved and restored across a main-page reload, scoped to their owning iframe, while a removed breakpoint should stay gone.",
+        async test() {
+            // Leave the nested srcdoc frame unspliced before adding its breakpoint (querying
+            // #attribute-target later pushes all of body's children, including #nested-frame).
+            let nestedDoc = WI.domManager.frameTargetDocumentForTarget(nestedTarget);
+            InspectorTest.expectNull(nestedDoc.parentNode, "Nested srcdoc document should start unspliced.");
+
+            let nestedNode = await nodeForExpression(nestedTarget, `document.getElementById("nested-target")`);
+            InspectorTest.expectThat(nestedNode?.owningTarget === nestedTarget, "Node should belong to the nested frame target.");
+            InspectorTest.expectNull(nestedDoc.parentNode, "Nested srcdoc document should still be unspliced before adding the breakpoint.");
+
+            let savedResolve;
+            let savedPromise = new Promise((resolve) => { savedResolve = resolve; });
+            let objectStore = WI.objectStores.domBreakpoints;
+            let savedNestedPayload = null;
+            objectStore.putObject = function(object, ...args) {
+                if (object.domNode === nestedNode) {
+                    savedNestedPayload = object.toJSON(WI.ObjectStore.toJSONSymbol);
+                    savedResolve();
+                }
+                return WI.ObjectStore.prototype.putObject.call(this, object, ...args);
+            };
+
+            let nestedBreakpoint;
+            try {
+                InspectorTest.log(`Adding "attribute-modified" DOM Breakpoint on unspliced nested #nested-target...`);
+                nestedBreakpoint = addDOMBreakpointForNode(nestedNode, WI.DOMBreakpoint.Type.AttributeModified);
+                InspectorTest.expectNull(nestedBreakpoint.path, "Unspliced frame-target breakpoint should not start with a frame-relative path.");
+
+                await savedPromise;
+            } finally {
+                delete objectStore.putObject;
+            }
+
+            InspectorTest.expectNotNull(nestedBreakpoint.path, "Nested breakpoint path should be resolved once spliced.");
+            InspectorTest.expectEqual(nestedBreakpoint.path.split(",0,#document,").length, 3, "Resolved nested path should cross both iframe boundaries.");
+            InspectorTest.expectEqual(savedNestedPayload?.path, nestedBreakpoint.path, "Saved nested payload should contain the full page-rooted path.");
+            InspectorTest.expectEqual(savedNestedPayload?.frameURL, "about:srcdoc", "Saved nested payload should record about:srcdoc as frameURL.");
+
+            let firstBreakpoint = await addDOMBreakpoint("attribute-target", WI.DOMBreakpoint.Type.AttributeModified);
+            InspectorTest.expectNotNull(firstBreakpoint.path, "Breakpoint on spliced node should immediately have a path.");
+
+            let removedBreakpoint = await addDOMBreakpoint("subtree-target", WI.DOMBreakpoint.Type.SubtreeModified);
+            InspectorTest.log("Removing #subtree-target breakpoint before reload...");
+            removeDOMBreakpoint(removedBreakpoint);
+
+            let oldFirstTarget = crossOriginTarget;
+            let oldSecondTarget = secondCrossOriginTarget;
+            let oldNestedTarget = nestedTarget;
+            let oldFirstNode = firstBreakpoint.domNode;
+            let oldNestedNode = nestedBreakpoint.domNode;
+
+            let firstRestored = waitForDOMBreakpointRestore(firstBreakpoint, oldFirstNode);
+            let nestedRestored = waitForDOMBreakpointRestore(nestedBreakpoint, oldNestedNode);
+
+            InspectorTest.log("Reloading the main page...");
+            let pageLoadedPromise = InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad);
+            await InspectorTest.reloadPage();
+            await pageLoadedPromise;
+
+            crossOriginTarget = await waitForFrameTargetMatching("window.name", "first", {excluding: oldFirstTarget});
+            InspectorTest.assert(crossOriginTarget, "Should find the first cross-origin frame target after reload.");
+            secondCrossOriginTarget = await waitForFrameTargetMatching("window.name", "second", {excluding: oldSecondTarget});
+            InspectorTest.assert(secondCrossOriginTarget, "Should find the second cross-origin frame target after reload.");
+            nestedTarget = await waitForFrameTargetMatching("location.href === 'about:srcdoc' && parent.name", "first", {excluding: oldNestedTarget});
+            InspectorTest.assert(nestedTarget, "Should find the nested srcdoc frame target after reload.");
+            InspectorTest.assert(await waitForExpressionInTarget(crossOriginTarget, "document.readyState === 'complete' && !!window.modifyAttribute", 50), "First frame should finish loading.");
+            InspectorTest.assert(await waitForExpressionInTarget(secondCrossOriginTarget, "document.readyState === 'complete' && !!window.modifyAttribute", 50), "Second frame should finish loading.");
+            InspectorTest.assert(await waitForExpressionInTarget(nestedTarget, "document.readyState === 'complete' && !!window.modifyOwnAttribute", 50), "Nested frame should finish loading.");
+
+            await Promise.all([firstRestored, nestedRestored]);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+            await evaluateInFrameTarget(secondCrossOriginTarget, "0");
+            await evaluateInFrameTarget(nestedTarget, "0");
+
+            InspectorTest.expectThat(firstBreakpoint.domNode?.owningTarget === crossOriginTarget, "First breakpoint should restore onto the new first cross-origin frame target.");
+            InspectorTest.expectThat(WI.domDebuggerManager.domBreakpoints.includes(firstBreakpoint), "First breakpoint should be listed after reload.");
+            await expectDOMBreakpointPause("modifyAttribute()", firstBreakpoint, {functionName: "modifyAttribute"});
+
+            // The second iframe shares the exact same URL, so verifying it does not pause confirms
+            // restoration is scoped to the specific iframe path.
+            let originalTarget = crossOriginTarget;
+            crossOriginTarget = secondCrossOriginTarget;
+            try {
+                await expectNoPause("modifyAttribute()", "Should not pause in the second iframe with the same URL.");
+            } finally {
+                crossOriginTarget = originalTarget;
+            }
+
+            InspectorTest.expectThat(nestedBreakpoint.domNode?.owningTarget === nestedTarget, "Nested breakpoint should restore onto the new nested frame target.");
+            await expectDOMBreakpointPause("modifyOwnAttribute()", nestedBreakpoint, {functionName: "modifyOwnAttribute", inNestedFrame: true});
+
+            InspectorTest.expectNull(removedBreakpoint.domNode, "Removed breakpoint should stay detached after reload.");
+            InspectorTest.expectFalse(WI.domDebuggerManager.domBreakpoints.includes(removedBreakpoint), "Removed breakpoint should not be listed after reload.");
+            await expectNoPause("addChild()", "Should not pause for a removed breakpoint after reload.");
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore.RestoreFromSerializedJSON",
+        description: "Deserializing saved DOM breakpoints (as on Web Inspector reopen) should restore enabled and disabled breakpoints with their options and ignore breakpoints for other pages.",
+        async test() {
+            let pageDocument = await WI.domManager.requestDocument();
+            await new Promise((resolve) => pageDocument.querySelectorAll("iframe", resolve));
+
+            let enabledBreakpoint = await addDOMBreakpoint("attribute-target", WI.DOMBreakpoint.Type.AttributeModified, {condition: "true"});
+            let disabledBreakpoint = await addDOMBreakpoint("subtree-target", WI.DOMBreakpoint.Type.SubtreeModified, {disabled: true});
+
+            let enabledJSON = enabledBreakpoint.toJSON(WI.ObjectStore.toJSONSymbol);
+            let disabledJSON = disabledBreakpoint.toJSON(WI.ObjectStore.toJSONSymbol);
+            removeDOMBreakpoint(enabledBreakpoint);
+            removeDOMBreakpoint(disabledBreakpoint);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            InspectorTest.log("Restoring breakpoints from serialized JSON...");
+            let restoredEnabled = WI.DOMBreakpoint.fromJSON(enabledJSON);
+            let restoredDisabled = WI.DOMBreakpoint.fromJSON(disabledJSON);
+            let unrelatedBreakpoint = WI.DOMBreakpoint.fromJSON({
+                url: "http://example.com/unrelated.html",
+                path: "1,HTML,1,BODY,1,DIV",
+                type: WI.DOMBreakpoint.Type.AttributeModified,
+                disabled: false,
+            });
+            trackDOMBreakpoint(restoredEnabled);
+            trackDOMBreakpoint(restoredDisabled);
+            trackDOMBreakpoint(unrelatedBreakpoint);
+
+            let enabledRestored = waitForDOMBreakpointRestore(restoredEnabled);
+            let disabledRestored = waitForDOMBreakpointRestore(restoredDisabled);
+            WI.domDebuggerManager.addDOMBreakpoint(restoredEnabled);
+            WI.domDebuggerManager.addDOMBreakpoint(restoredDisabled);
+            WI.domDebuggerManager.addDOMBreakpoint(unrelatedBreakpoint);
+
+            await Promise.all([enabledRestored, disabledRestored]);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            InspectorTest.expectThat(restoredEnabled.domNode?.owningTarget === crossOriginTarget, "Enabled breakpoint should resolve into the cross-origin frame target.");
+            InspectorTest.expectEqual(restoredEnabled.condition, "true", "Restored breakpoint should preserve its condition.");
+            await expectDOMBreakpointPause("modifyAttribute()", restoredEnabled, {functionName: "modifyAttribute"});
+
+            InspectorTest.expectThat(restoredDisabled.domNode?.owningTarget === crossOriginTarget, "Disabled breakpoint should resolve into the cross-origin frame target.");
+            InspectorTest.expectTrue(restoredDisabled.disabled, "Disabled breakpoint should stay disabled after restore.");
+            await expectNoPause("addChild()", "Disabled restored breakpoint should not pause.");
+
+            InspectorTest.expectNull(unrelatedBreakpoint.domNode, "Saved breakpoint for another page URL should not resolve onto the current page.");
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore.DynamicRemoveAndReinsert",
+        description: "Removing and reinserting an element at the same path in a cross-origin iframe should detach and then restore its DOM breakpoint.",
+        async test() {
+            let pageDocument = await WI.domManager.requestDocument();
+            await new Promise((resolve) => pageDocument.querySelectorAll("iframe", resolve));
+
+            let breakpoint = await addDOMBreakpoint("removal-target", WI.DOMBreakpoint.Type.AttributeModified);
+            let oldNode = breakpoint.domNode;
+
+            InspectorTest.log("Removing #removal-target in the cross-origin iframe...");
+            let detachedPromise = new Promise((resolve) => {
+                let listener = breakpoint.addEventListener(WI.DOMBreakpoint.Event.DOMNodeDidChange, () => {
+                    if (!breakpoint.domNode) {
+                        breakpoint.removeEventListener(WI.DOMBreakpoint.Event.DOMNodeDidChange, listener);
+                        resolve();
+                    }
+                });
+            });
+            await evaluateInFrameTarget(crossOriginTarget, "removeNode()");
+            await detachedPromise;
+
+            InspectorTest.expectNull(breakpoint.domNode, "Breakpoint should detach when its node is removed.");
+            InspectorTest.expectFalse(WI.domDebuggerManager.domBreakpoints.includes(breakpoint), "Detached breakpoint should not be listed.");
+
+            InspectorTest.log("Reinserting a replacement div at the same path...");
+            let restoredPromise = waitForDOMBreakpointRestore(breakpoint, oldNode);
+            await evaluateInFrameTarget(crossOriginTarget, `(() => {
+                let replacement = document.createElement("div");
+                replacement.id = "removal-target";
+                let anchor = document.getElementById("removal-ancestor");
+                document.body.insertBefore(replacement, anchor);
+                window.modifyReinserted = function modifyReinserted() { replacement.dataset.count = 1; return true; };
+                return true;
+            })()`);
+            await restoredPromise;
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            InspectorTest.expectThat(breakpoint.domNode?.owningTarget === crossOriginTarget, "Breakpoint should restore onto the reinserted node.");
+            await expectDOMBreakpointPause("modifyReinserted()", breakpoint, {functionName: "modifyReinserted"});
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore.SlowParsingFrame",
+        description: "A DOM breakpoint in a cross-origin iframe whose HTML finishes parsing after FrameDocumentAvailable should restore once DOMContentLoaded fires.",
+        async test() {
+            let slowURL = "http://localhost:8000/site-isolation/inspector/dom-debugger/resources/dom-breakpoint-slow-frame.html";
+            await InspectorTest.evaluateInPage(`setSlowIframeSrc("${slowURL}")`);
+            slowTarget = await waitForFrameTargetForURLContaining("dom-breakpoint-slow-frame.html");
+            InspectorTest.assert(slowTarget, "Should find the slow-parsing cross-origin frame target.");
+            InspectorTest.assert(await waitForExpressionInTarget(slowTarget, `document.readyState === "complete" && !!document.getElementById("slow-target")`, 50), "Slow frame should finish loading.");
+            while (!WI.domManager.frameTargetDocumentForTarget(slowTarget))
+                await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+
+            let pageDocument = await WI.domManager.requestDocument();
+            await new Promise((resolve) => pageDocument.querySelector("#slow-frame", resolve));
+
+            let node = await nodeForExpression(slowTarget, `document.getElementById("slow-target")`);
+            InspectorTest.expectThat(node?.owningTarget === slowTarget, "Slow target node should belong to the slow frame target.");
+            let breakpoint = addDOMBreakpointForNode(node, WI.DOMBreakpoint.Type.AttributeModified);
+            await evaluateInFrameTarget(slowTarget, "0");
+
+            InspectorTest.log("Reloading the slow-parsing cross-origin iframe...");
+            let oldNode = breakpoint.domNode;
+            let restoredPromise = waitForDOMBreakpointRestore(breakpoint, oldNode);
+            await evaluateInFrameTarget(slowTarget, "location.reload()");
+            InspectorTest.assert(await waitForExpressionInTarget(slowTarget, `performance.getEntriesByType("navigation")[0]?.type === "reload" && document.readyState === "complete" && !!document.getElementById("slow-target")`, 50), "Slow frame should finish reloading.");
+
+            await restoredPromise;
+            await evaluateInFrameTarget(slowTarget, "0");
+
+            InspectorTest.expectThat(breakpoint.domNode?.owningTarget === slowTarget, "Breakpoint should restore in the slow-parsing frame target.");
+
+            let originalTarget = crossOriginTarget;
+            crossOriginTarget = slowTarget;
+            try {
+                await expectDOMBreakpointPause("modifySlowAttribute()", breakpoint, {functionName: "modifySlowAttribute"});
+            } finally {
+                crossOriginTarget = originalTarget;
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Test that DOM breakpoints on nodes in cross-origin and nested frame targets are saved and restored across reloads, serialization, and dynamic DOM updates.</p>
+<div id="main-attribute-target"></div>
+<iframe name="first" src="http://localhost:8000/site-isolation/inspector/dom-debugger/resources/dom-breakpoint-frame.html"></iframe>
+<iframe name="second" src="http://localhost:8000/site-isolation/inspector/dom-debugger/resources/dom-breakpoint-frame.html"></iframe>
+<iframe id="slow-frame" src="about:blank"></iframe>
+</body>

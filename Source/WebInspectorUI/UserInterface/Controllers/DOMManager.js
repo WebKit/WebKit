@@ -190,7 +190,7 @@ WI.DOMManager = class DOMManager extends WI.Object
             return false;
 
         for (let node of ownerElements) {
-            if (!this._isInPageTree(node))
+            if (!this.isNodeInPageTree(node))
                 continue;
 
             let inlineDocument = node._contentDocument;
@@ -231,6 +231,9 @@ WI.DOMManager = class DOMManager extends WI.Object
             if (ownerElement._children)
                 ownerElement._children = ownerElement._children.filter((child) => child !== frameDocument);
             frameDocument.parentNode = null;
+            delete frameDocument.index;
+            frameDocument._nextSibling = null;
+            frameDocument._previousSibling = null;
         }
 
         if (!this._unsplicedFrameDocuments.includes(frameDocument))
@@ -253,9 +256,73 @@ WI.DOMManager = class DOMManager extends WI.Object
         return root;
     }
 
-    _isInPageTree(node)
+    isNodeInPageTree(node)
     {
-        return !!this._document && this._rootNodeOf(node) === this._document;
+        return !!node && !node.destroyed && !!this._document && this._rootNodeOf(node) === this._document;
+    }
+
+    async ensureNodeInPageTree(node)
+    {
+        console.assert(node instanceof WI.DOMNode, node);
+        if (!node || node.destroyed)
+            return false;
+
+        if (!this._document) {
+            if (!await this.requestDocument())
+                return false;
+        }
+
+        if (node.destroyed)
+            return false;
+
+        let requestedDocuments = new Set;
+        let topDocument = this._rootNodeOf(node);
+        while (topDocument !== this._document) {
+            if (node.destroyed || requestedDocuments.has(topDocument) || !topDocument.frameIdentifier)
+                return false;
+            requestedDocuments.add(topDocument);
+
+            // The owner's events arrive before the reply, so a splice below it has already happened.
+            let frameId = topDocument.frameIdentifier;
+            let owner = null;
+            let pageTarget = WI.assumingMainTarget();
+            if (pageTarget && !pageTarget.isDestroyed && pageTarget.hasCommand("DOM.requestFrameOwner")) {
+                let result = await this._invokeOnTarget(pageTarget, pageTarget.DOMAgent.requestFrameOwner.invoke({frameId}));
+                if (result)
+                    owner = this.nodeForId(result.nodeId);
+            }
+            if (!owner) {
+                let result = await this._requestFrameOwnerFromFrameTargets(frameId);
+                if (result)
+                    owner = this.nodeForIdInFrameTarget(result.ownerNodeId, result.target);
+            }
+            if (!owner || node.destroyed)
+                return false;
+
+            topDocument = this._rootNodeOf(owner);
+        }
+
+        return this.isNodeInPageTree(node);
+    }
+
+    async _invokeOnTarget(target, promise)
+    {
+        if (!target || target.isDestroyed)
+            return null;
+
+        // Commands to a destroyed target never settle.
+        let targetRemoved = Promise.withResolvers();
+        let handleTargetRemoved = (event) => {
+            if (event.data.target === target)
+                targetRemoved.resolve(null);
+        };
+
+        WI.targetManager.addEventListener(WI.TargetManager.Event.TargetRemoved, handleTargetRemoved);
+        try {
+            return await Promise.race([promise.catch(() => null), targetRemoved.promise]);
+        } finally {
+            WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetRemoved, handleTargetRemoved);
+        }
     }
 
     async _pageTreeNodeForFrameTargetNode(node)
@@ -295,7 +362,7 @@ WI.DOMManager = class DOMManager extends WI.Object
             return pageDocument;
 
         for (let ownerElement of this._frameOwnerElementsByFrameKey.get(frameKey) ?? []) {
-            if (!this._isInPageTree(ownerElement))
+            if (!this.isNodeInPageTree(ownerElement))
                 continue;
             let contentDocument = ownerElement.contentDocument;
             return contentDocument && !contentDocument.owningTarget ? contentDocument : null;
@@ -308,7 +375,7 @@ WI.DOMManager = class DOMManager extends WI.Object
         if (frameDocument.destroyed || frameDocument.parentNode)
             return null;
         let ownerElement = result ? this.nodeForId(result.nodeId) : null;
-        if (!ownerElement || !this._isInPageTree(ownerElement))
+        if (!ownerElement || !this.isNodeInPageTree(ownerElement))
             return null;
 
         let contentDocument = ownerElement.contentDocument;
@@ -423,7 +490,7 @@ WI.DOMManager = class DOMManager extends WI.Object
             // An owner that is already in the page tree would have connected the node when it arrived, so the
             // node is still pending only because the splice did not happen.
             let owner = this.nodeForIdInTarget(ownerNodeId, target);
-            if (!owner || this._isInPageTree(owner)) {
+            if (!owner || owner.destroyed || this.isNodeInPageTree(owner)) {
                 revealAsIs();
                 return;
             }
@@ -539,6 +606,9 @@ WI.DOMManager = class DOMManager extends WI.Object
             if (iframeElement._children && iframeElement._children.includes(frameDocument))
                 iframeElement._children = iframeElement._children.filter((child) => child !== frameDocument);
             frameDocument.parentNode = null;
+            delete frameDocument.index;
+            frameDocument._nextSibling = null;
+            frameDocument._previousSibling = null;
             frameDocument.dispatchEventToListeners(WI.DOMNode.Event.Removed, {parent: iframeElement});
             iframeElement.dispatchEventToListeners(WI.DOMNode.Event.ChildNodeCountUpdated);
         }
@@ -622,10 +692,18 @@ WI.DOMManager = class DOMManager extends WI.Object
         }
 
         let parent = this.nodeForIdInFrameTarget(parentId, target);
-        if (!parent)
+        if (!parent || parent._contentDocument)
             return;
 
+        if (parent.children) {
+            for (let node of parent.children)
+                node.dispatchEventToListeners(WI.DOMNode.Event.Removed, {parent});
+        }
+
         parent._setChildrenPayload(payloads);
+
+        for (let node of parent.children)
+            node.dispatchEventToListeners(WI.DOMNode.Event.Inserted);
 
         // New iframe elements may have been loaded — try to splice pending frame documents.
         this._trySpliceUnsplicedFrameDocuments();
@@ -1099,10 +1177,116 @@ WI.DOMManager = class DOMManager extends WI.Object
 
     pushNodeByPathToFrontend(path, callback)
     {
-        let target = WI.assumingMainTarget();
-        this._dispatchWhenDocumentAvailable((callbackWrapper) => {
-            target.DOMAgent.pushNodeByPathToFrontend(path, callbackWrapper);
-        }, callback);
+        let promise = this._pushNodeByPathToFrontend(path);
+        if (callback) {
+            promise.then(callback);
+            return;
+        }
+        return promise;
+    }
+
+    static _splitNodePathByFrameBoundaries(path)
+    {
+        if (!path)
+            return [];
+
+        let tokens = path.split(",");
+        if (tokens.length % 2 !== 0)
+            return [path];
+
+        let segments = [];
+        let currentSegment = [];
+        for (let i = 0; i < tokens.length; i += 2) {
+            let index = tokens[i];
+            let nodeName = tokens[i + 1];
+            if (index === "0" && nodeName === "#document") {
+                segments.push(currentSegment.join(","));
+                currentSegment = [];
+            } else
+                currentSegment.push(index, nodeName);
+        }
+        segments.push(currentSegment.join(","));
+        return segments;
+    }
+
+    _findNodeByPathSegmentInFrontendTree(root, segment)
+    {
+        if (!root || root.destroyed || !segment)
+            return null;
+
+        let tokens = segment.split(",");
+        if (tokens.length % 2 !== 0)
+            return null;
+
+        let node = root;
+        for (let i = 0; i < tokens.length; i += 2) {
+            if (!/^\d+$/.test(tokens[i]))
+                return null;
+            let childIndex = parseInt(tokens[i], 10);
+            let childName = tokens[i + 1];
+
+            let child = node.children?.[childIndex];
+            if (!child || child.destroyed || child.nodeName() !== childName)
+                return null;
+            node = child;
+        }
+        return node;
+    }
+
+    async _pushNodeByPathToFrontend(path)
+    {
+        let segments = DOMManager._splitNodePathByFrameBoundaries(path);
+        if (!segments.length || !segments[0])
+            return null;
+
+        let pageDocument = await this.requestDocument();
+        if (!pageDocument)
+            return null;
+
+        let pushPathInTarget = async (target, targetPath) => {
+            if (!target || target.isDestroyed || !target.hasCommand("DOM.pushNodeByPathToFrontend"))
+                return null;
+
+            let result = await this._invokeOnTarget(target, target.DOMAgent.pushNodeByPathToFrontend.invoke({path: targetPath}));
+            if (!result || !result.nodeId || target.isDestroyed)
+                return null;
+
+            return this.nodeForIdInTarget(result.nodeId, target);
+        };
+
+        // Resolve the path hop by hop across spliced frame-target documents, since each agent only
+        // knows paths rooted at its own document.
+        let currentTarget = WI.assumingMainTarget();
+        let segmentRoot = pageDocument;
+        let accumulatedPath = segments[0];
+        for (let i = 0; i < segments.length; ++i) {
+            let isLastSegment = i === segments.length - 1;
+            let node = !isLastSegment ? this._findNodeByPathSegmentInFrontendTree(segmentRoot, segments[i]) : null;
+            if (!node)
+                node = await pushPathInTarget(currentTarget, accumulatedPath);
+            if (!node || node.destroyed)
+                return null;
+
+            if (isLastSegment)
+                return node.id;
+
+            let contentDocument = node.contentDocument;
+            if (!contentDocument || contentDocument.destroyed)
+                return null;
+
+            let nextSegment = segments[i + 1];
+            if (!nextSegment)
+                return i + 1 === segments.length - 1 ? contentDocument.id : null;
+
+            segmentRoot = contentDocument;
+            if (this._isSplicedFrameDocument(contentDocument)) {
+                currentTarget = contentDocument.owningTarget;
+                accumulatedPath = nextSegment;
+            } else
+                accumulatedPath = `${accumulatedPath},0,#document,${nextSegment}`;
+        }
+
+        return null;
     }
 
     async performSearch(query, {caseSensitive, root, owner = null} = {})
@@ -1788,7 +1972,7 @@ WI.DOMManager = class DOMManager extends WI.Object
         if (!domNode)
             return;
 
-        let isAttachedToInspectedTree = this._isInPageTree(domNode)
+        let isAttachedToInspectedTree = this.isNodeInPageTree(domNode)
             || (domNode.owningTarget instanceof WI.FrameTarget && this._rootNodeOf(domNode) === this.frameTargetDocumentForTarget(domNode.owningTarget));
         if (!isAttachedToInspectedTree)
             return;

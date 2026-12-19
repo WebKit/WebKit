@@ -30,7 +30,7 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
         super();
 
         this._domBreakpointURLMap = new Multimap;
-        this._domBreakpointFrameIdentifierMap = new Map;
+        this._domBreakpointNodeMap = new Multimap;
         this._clearingDOMBreakpointsForRemovedDOMNode = false;
 
         this._listenerBreakpoints = [];
@@ -166,23 +166,7 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
 
     get domBreakpoints()
     {
-        let mainFrame = WI.networkManager.mainFrame;
-        if (!mainFrame)
-            return [];
-
-        let resolvedBreakpoints = [];
-        let frames = [mainFrame];
-        while (frames.length) {
-            let frame = frames.shift();
-
-            let domBreakpointNodeIdentifierMap = this._domBreakpointFrameIdentifierMap.get(frame);
-            if (domBreakpointNodeIdentifierMap)
-                resolvedBreakpoints.pushAll(domBreakpointNodeIdentifierMap.values());
-
-            frames.pushAll(frame.childFrameCollection);
-        }
-
-        return resolvedBreakpoints;
+        return Array.from(this._domBreakpointNodeMap.values());
     }
 
     get listenerBreakpoints() { return this._listenerBreakpoints; }
@@ -192,14 +176,10 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
     {
         console.assert(node instanceof WI.DOMNode);
 
-        if (!node || !node.frame)
+        if (!node)
             return [];
 
-        let domBreakpointNodeIdentifierMap = this._domBreakpointFrameIdentifierMap.get(node.frame);
-        if (!domBreakpointNodeIdentifierMap)
-            return [];
-
-        let breakpoints = domBreakpointNodeIdentifierMap.get(node);
+        let breakpoints = this._domBreakpointNodeMap.get(node);
         return breakpoints ? Array.from(breakpoints) : [];
     }
 
@@ -259,6 +239,8 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
 
         if (this.#shouldSaveDOMBreakpoint(breakpoint))
             WI.objectStores.domBreakpoints.putObject(breakpoint);
+        else if (breakpoint.domNode && !breakpoint.path && !this._restoringBreakpoints)
+            this.#resolvePathAndSaveDOMBreakpoint(breakpoint);
     }
 
     removeDOMBreakpoint(breakpoint)
@@ -277,27 +259,26 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
         this._domBreakpointURLMap.delete(breakpoint.url, breakpoint);
 
         if (breakpoint.domNode) {
-            if (breakpoint.domNode.frame) {
-                let domBreakpointNodeIdentifierMap = this._domBreakpointFrameIdentifierMap.get(breakpoint.domNode.frame);
-                if (domBreakpointNodeIdentifierMap) {
-                    domBreakpointNodeIdentifierMap.delete(breakpoint.domNode, breakpoint);
-                    if (!domBreakpointNodeIdentifierMap.size)
-                        this._domBreakpointFrameIdentifierMap.delete(breakpoint.domNode.frame);
-                }
-            }
+            this._domBreakpointNodeMap.delete(breakpoint.domNode, breakpoint);
 
             this.dispatchEventToListeners(WI.DOMDebuggerManager.Event.DOMBreakpointRemoved, {breakpoint});
 
             breakpoint.domNode = null;
         }
 
-        if (!this._restoringBreakpoints)
+        if (!this._restoringBreakpoints && breakpoint.path)
             WI.objectStores.domBreakpoints.deleteObject(breakpoint);
     }
 
     removeDOMBreakpointsForNode(node)
     {
         this.domBreakpointsForNode(node).forEach(this.removeDOMBreakpoint, this);
+    }
+
+    frameDOMContentLoaded()
+    {
+        if (WI.networkManager.mainFrame)
+            this._speculativelyResolveDOMBreakpointsForURL(WI.networkManager.mainFrame.url);
     }
 
     supportsDOMBreakpointsForNode(node)
@@ -540,42 +521,48 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
 
     // Private
 
-    _detachDOMBreakpointsForFrame(frame)
+    _detachDOMBreakpointsForFrame(frame, {keepLiveFrameTargetNodes} = {})
     {
-        let domBreakpointNodeIdentifierMap = this._domBreakpointFrameIdentifierMap.get(frame);
-        if (domBreakpointNodeIdentifierMap) {
-            this._domBreakpointFrameIdentifierMap.delete(frame);
+        let frames = new Set;
+        let collectFrames = (current) => {
+            frames.add(current);
+            for (let childFrame of current.childFrameCollection)
+                collectFrames(childFrame);
+        };
+        collectFrames(frame);
 
-            this._clearingDOMBreakpointsForRemovedDOMNode = true;
-            for (let breakpoint of Array.from(domBreakpointNodeIdentifierMap.values()))
-                this.#detachDOMBreakpoint(breakpoint);
-            this._clearingDOMBreakpointsForRemovedDOMNode = false;
+        let frameKeys = new Set(Array.from(frames, (current) => WI.DOMManager.frameKeyForFrameIdentifier(current.id)));
+        let breakpoints = [];
+        for (let [domNode, nodeBreakpoints] of this._domBreakpointNodeMap.sets()) {
+            if (keepLiveFrameTargetNodes && domNode.owningTarget && !domNode.destroyed)
+                continue;
+            let nodeFrameKey = domNode.ownerDocument?.frameIdentifier ? WI.DOMManager.frameKeyForFrameIdentifier(domNode.ownerDocument.frameIdentifier) : null;
+            if (frames.has(domNode.frame) || (nodeFrameKey && frameKeys.has(nodeFrameKey)))
+                breakpoints.pushAll(nodeBreakpoints);
         }
-
-        for (let childFrame of frame.childFrameCollection)
-            this._detachDOMBreakpointsForFrame(childFrame);
-    }
-
-    _removeDOMBreakpointsForFrameTarget(target, {destroyedNodesOnly} = {})
-    {
-        let breakpoints = Array.from(this._domBreakpointURLMap.values()).filter((breakpoint) => {
-            let domNode = breakpoint.domNode;
-            return domNode?.owningTarget === target && (!destroyedNodesOnly || domNode.destroyed);
-        });
         if (!breakpoints.length)
             return;
 
-        // A frame node's `frame` comes from the page tree, which it may no longer be attached to, so check every frame.
-        for (let [frame, domBreakpointNodeIdentifierMap] of this._domBreakpointFrameIdentifierMap) {
-            for (let breakpoint of breakpoints)
-                domBreakpointNodeIdentifierMap.delete(breakpoint.domNode, breakpoint);
-            if (!domBreakpointNodeIdentifierMap.size)
-                this._domBreakpointFrameIdentifierMap.delete(frame);
-        }
-
-        // FIXME: <https://webkit.org/b/328681> Only detach these once they can be restored.
+        this._clearingDOMBreakpointsForRemovedDOMNode = true;
         for (let breakpoint of breakpoints)
-            this.removeDOMBreakpoint(breakpoint);
+            this.#detachDOMBreakpoint(breakpoint);
+        this._clearingDOMBreakpointsForRemovedDOMNode = false;
+    }
+
+    _detachDOMBreakpointsForFrameTarget(target, {destroyedNodesOnly} = {})
+    {
+        let breakpoints = [];
+        for (let [domNode, nodeBreakpoints] of this._domBreakpointNodeMap.sets()) {
+            if (domNode.owningTarget === target && (!destroyedNodesOnly || domNode.destroyed))
+                breakpoints.pushAll(nodeBreakpoints);
+        }
+        if (!breakpoints.length)
+            return;
+
+        this._clearingDOMBreakpointsForRemovedDOMNode = true;
+        for (let breakpoint of breakpoints)
+            this.#detachDOMBreakpoint(breakpoint);
+        this._clearingDOMBreakpointsForRemovedDOMNode = false;
     }
 
     _speculativelyResolveDOMBreakpointsForURL(url)
@@ -590,23 +577,35 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
 
     _speculativelyResolveDOMBreakpoint(breakpoint)
     {
-        if (breakpoint.domNode)
+        if (breakpoint.domNode || !breakpoint.path)
+            return;
+
+        let mainFrame = WI.networkManager.mainFrame;
+        if (!mainFrame || mainFrame.url !== breakpoint.url)
             return;
 
         WI.domManager.pushNodeByPathToFrontend(breakpoint.path, (nodeIdentifier) => {
             if (!nodeIdentifier)
                 return;
 
-            if (breakpoint.domNode) {
-                // This breakpoint may have been resolved by a node being inserted before this
-                // callback is invoked.  If so, the `nodeIdentifier` should match, so don't try
-                // to resolve it again as it would've already been resolved.
-                console.assert(breakpoint.domNode.id === nodeIdentifier);
+            let node = WI.domManager.nodeForId(nodeIdentifier);
+            if (!node || node.destroyed)
                 return;
-            }
+
+            if (!this._domBreakpointURLMap.has(breakpoint.url, breakpoint))
+                return;
+
+            if (WI.networkManager.mainFrame?.url !== breakpoint.url)
+                return;
+
+            if (breakpoint.domNode)
+                return;
+
+            if (!this.#matchesDOMBreakpointTargetDocument(breakpoint, node) || !this.supportsDOMBreakpointsForNode(node))
+                return;
 
             this._restoringBreakpoints = true;
-            this._resolveDOMBreakpoint(breakpoint, WI.domManager.nodeForId(nodeIdentifier));
+            this._resolveDOMBreakpoint(breakpoint, node);
             this._restoringBreakpoints = false;
         });
     }
@@ -615,16 +614,7 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
     {
         console.assert(node instanceof WI.DOMNode, node);
 
-        if (!node.frame)
-            return;
-
-        let domBreakpointNodeIdentifierMap = this._domBreakpointFrameIdentifierMap.get(node.frame);
-        if (!domBreakpointNodeIdentifierMap) {
-            domBreakpointNodeIdentifierMap = new Multimap;
-            this._domBreakpointFrameIdentifierMap.set(node.frame, domBreakpointNodeIdentifierMap);
-        }
-
-        domBreakpointNodeIdentifierMap.add(node, breakpoint);
+        this._domBreakpointNodeMap.add(node, breakpoint);
 
         console.assert(!breakpoint.domNode || breakpoint.domNode === node, breakpoint, node);
         breakpoint.domNode ||= node;
@@ -946,14 +936,24 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
     {
         let {target} = event.data;
         if (target instanceof WI.FrameTarget)
-            this._removeDOMBreakpointsForFrameTarget(target);
+            this._detachDOMBreakpointsForFrameTarget(target);
     }
 
     _handleFrameDocumentAvailable(event)
     {
         // The frame target has a new document, and its agent dropped the breakpoints of the old one.
-        let {target} = event.data;
-        this._removeDOMBreakpointsForFrameTarget(target, {destroyedNodesOnly: true});
+        let {target, document} = event.data;
+        this._detachDOMBreakpointsForFrameTarget(target, {destroyedNodesOnly: true});
+
+        let mainFrame = WI.networkManager.mainFrame;
+        if (!mainFrame)
+            return;
+
+        // The main frame's duplicate frame target is never spliced into the page tree.
+        if (document?.frameIdentifier && WI.DOMManager.frameKeyForFrameIdentifier(document.frameIdentifier) === WI.DOMManager.frameKeyForFrameIdentifier(mainFrame.id))
+            return;
+
+        this._speculativelyResolveDOMBreakpointsForURL(mainFrame.url);
     }
 
     _mainFrameDidChange(event)
@@ -969,31 +969,44 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
         let frame = event.target;
         if (frame.isMainFrame()) {
             this._clearingDOMBreakpointsForRemovedDOMNode = true;
-            for (let breakpoint of Array.from(this._domBreakpointURLMap.values()))
+            for (let breakpoint of Array.from(this._domBreakpointNodeMap.values()))
                 this.#detachDOMBreakpoint(breakpoint);
             this._clearingDOMBreakpointsForRemovedDOMNode = false;
 
-            this._domBreakpointFrameIdentifierMap.clear();
-        } else
-            this._detachDOMBreakpointsForFrame(frame);
+            this._domBreakpointNodeMap.clear();
+        } else {
+            // A frame target's own DOM.documentUpdated and TargetRemoved events govern its document
+            // lifecycle; a late Page.frameNavigated must not detach a breakpoint already restored
+            // onto the new document.
+            this._detachDOMBreakpointsForFrame(frame, {keepLiveFrameTargetNodes: true});
+        }
 
-        this._speculativelyResolveDOMBreakpointsForURL(frame.url);
+        let mainFrame = WI.networkManager.mainFrame;
+        if (mainFrame)
+            this._speculativelyResolveDOMBreakpointsForURL(mainFrame.url);
     }
 
     _nodeInserted(event)
     {
         let node = event.target;
-        if (node.nodeType() !== Node.ELEMENT_NODE || !node.frame)
+        let nodeType = node.nodeType();
+        if (nodeType !== Node.ELEMENT_NODE && nodeType !== Node.DOCUMENT_NODE)
             return;
 
-        let url = node.frame.url;
-        let breakpoints = this._domBreakpointURLMap.get(url);
+        if (!WI.domManager.isNodeInPageTree(node))
+            return;
+
+        let mainFrame = WI.networkManager.mainFrame;
+        if (!mainFrame)
+            return;
+
+        let breakpoints = this._domBreakpointURLMap.get(mainFrame.url);
         if (!breakpoints)
             return;
 
         let resolvableBreakpoints = [];
         for (let breakpoint of breakpoints) {
-            if (!breakpoint.domNode)
+            if (!breakpoint.domNode && breakpoint.path)
                 resolvableBreakpoints.push(breakpoint);
         }
         if (!resolvableBreakpoints.length)
@@ -1007,9 +1020,10 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
             let path = child.path();
 
             for (let i = resolvableBreakpoints.length - 1; i >= 0; --i) {
-                if (resolvableBreakpoints[i].path === path) {
+                let breakpoint = resolvableBreakpoints[i];
+                if (breakpoint.path === path && this.#matchesDOMBreakpointTargetDocument(breakpoint, child) && this.supportsDOMBreakpointsForNode(child)) {
                     this._restoringBreakpoints = true;
-                    this._resolveDOMBreakpoint(resolvableBreakpoints[i], child);
+                    this._resolveDOMBreakpoint(breakpoint, child);
                     this._restoringBreakpoints = false;
 
                     resolvableBreakpoints.splice(i, 1);
@@ -1026,27 +1040,22 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
     _nodeRemoved(event)
     {
         let node = event.target;
-        if (node.nodeType() !== Node.ELEMENT_NODE || !node.frame)
+        let nodeType = node.nodeType();
+        if (nodeType !== Node.ELEMENT_NODE && nodeType !== Node.DOCUMENT_NODE)
             return;
 
-        let domBreakpointNodeIdentifierMap = this._domBreakpointFrameIdentifierMap.get(node.frame);
-        if (!domBreakpointNodeIdentifierMap)
-            return;
-
-        for (let [breakpointOwner, breakpoints] of domBreakpointNodeIdentifierMap.sets()) {
-            if (breakpointOwner === node || node.isAncestor(breakpointOwner)) {
-                this._clearingDOMBreakpointsForRemovedDOMNode = true;
-                for (let breakpoint of Array.from(breakpoints))
-                    this.#detachDOMBreakpoint(breakpoint);
-                this._clearingDOMBreakpointsForRemovedDOMNode = false;
-
-                domBreakpointNodeIdentifierMap.delete(breakpointOwner);
-                if (!domBreakpointNodeIdentifierMap.size) {
-                    this._domBreakpointFrameIdentifierMap.delete(node.frame);
-                    break;
-                }
-            }
+        let breakpointsToDetach = [];
+        for (let [breakpointOwner, breakpoints] of this._domBreakpointNodeMap.sets()) {
+            if (breakpointOwner === node || node.isAncestor(breakpointOwner))
+                breakpointsToDetach.pushAll(breakpoints);
         }
+        if (!breakpointsToDetach.length)
+            return;
+
+        this._clearingDOMBreakpointsForRemovedDOMNode = true;
+        for (let breakpoint of breakpointsToDetach)
+            this.#detachDOMBreakpoint(breakpoint);
+        this._clearingDOMBreakpointsForRemovedDOMNode = false;
     }
 
     *#allSupportedTargets() {
@@ -1056,20 +1065,59 @@ WI.DOMDebuggerManager = class DOMDebuggerManager extends WI.Object
         }
     }
 
+    async #resolvePathAndSaveDOMBreakpoint(breakpoint)
+    {
+        let domNode = breakpoint.domNode;
+        if (!domNode || domNode.destroyed || breakpoint.path)
+            return;
+
+        let inPageTree = await WI.domManager.ensureNodeInPageTree(domNode);
+        if (!inPageTree || domNode.destroyed || breakpoint.domNode !== domNode || breakpoint.path)
+            return;
+
+        if (!this._domBreakpointURLMap.has(breakpoint.url, breakpoint))
+            return;
+
+        let path = domNode.path();
+        if (!path)
+            return;
+
+        breakpoint.path = path;
+
+        if (this.#shouldSaveDOMBreakpoint(breakpoint))
+            WI.objectStores.domBreakpoints.putObject(breakpoint);
+    }
+
+    #matchesDOMBreakpointTargetDocument(breakpoint, node)
+    {
+        if (!breakpoint.frameURL)
+            return true;
+
+        let isSubframeNode = !!node.owningTarget || !!node.ownerDocument?.parentNode;
+        if (!isSubframeNode)
+            return false;
+
+        let documentURL = node.ownerDocument?.documentURL || node.frame?.url || null;
+        return documentURL === breakpoint.frameURL;
+    }
+
     #shouldSaveDOMBreakpoint(breakpoint)
     {
-        // FIXME: <https://webkit.org/b/328681> Save breakpoints on frame target nodes once they can be restored.
-        // Until then a saved one is never shown again, and its path can resolve to an unrelated node of the page.
-        return !this._restoringBreakpoints && !breakpoint.domNode?.owningTarget;
+        return !this._restoringBreakpoints && !!breakpoint.path;
     }
 
     #detachDOMBreakpoint(breakpoint)
     {
-        // FIXME: <https://webkit.org/b/328681> Only detach breakpoints on frame target nodes once they can be restored.
-        if (breakpoint.domNode?.owningTarget)
+        if (!breakpoint.domNode)
+            return;
+
+        this._domBreakpointNodeMap.delete(breakpoint.domNode, breakpoint);
+        if (!breakpoint.path) {
             this.removeDOMBreakpoint(breakpoint);
-        else
-            breakpoint.domNode = null;
+            return;
+        }
+
+        breakpoint.domNode = null;
     }
 
     #targetForDOMBreakpoint(breakpoint)

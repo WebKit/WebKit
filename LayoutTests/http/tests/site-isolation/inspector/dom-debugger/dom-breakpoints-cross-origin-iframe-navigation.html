@@ -11,32 +11,100 @@ function test() {
 
     addDOMBreakpointSetupTestCase(suite);
 
+    const crossOriginFrameURL = "http://localhost:8000/site-isolation/inspector/dom-debugger/resources/dom-breakpoint-frame.html";
+
+    function waitForDOMBreakpointRestore(breakpoint, oldNode) {
+        if (breakpoint.domNode && breakpoint.domNode !== oldNode)
+            return Promise.resolve();
+        return new Promise((resolve) => {
+            let listener = breakpoint.addEventListener(WI.DOMBreakpoint.Event.DOMNodeDidChange, () => {
+                if (breakpoint.domNode && breakpoint.domNode !== oldNode) {
+                    breakpoint.removeEventListener(WI.DOMBreakpoint.Event.DOMNodeDidChange, listener);
+                    resolve();
+                }
+            });
+        });
+    }
+
     addDOMBreakpointTestCase(suite, {
         name: "SiteIsolation.DOMDebugger.DOMBreakpoint.FrameNavigation.FrameReloaded",
-        description: "When the cross-origin iframe reloads in the same frame target, its DOM breakpoints should be removed, since the nodes and the backend breakpoints are gone.",
+        description: "When the cross-origin iframe reloads in the same frame target, its DOM breakpoints should detach and restore onto the reloaded document.",
         async test() {
             let breakpoint = await addDOMBreakpoint("attribute-target", WI.DOMBreakpoint.Type.AttributeModified);
             InspectorTest.expectThat(WI.domDebuggerManager.domBreakpoints.includes(breakpoint), "Breakpoint should be listed.");
             let removal = trackDOMBreakpointRemoval(breakpoint);
 
             InspectorTest.log("Reloading the cross-origin iframe...");
+            let oldNode = breakpoint.domNode;
             let oldDocument = WI.domManager.frameTargetDocumentForTarget(crossOriginTarget);
+            let detached = false;
+            let detachListener = breakpoint.addEventListener(WI.DOMBreakpoint.Event.DOMNodeDidChange, () => {
+                if (!breakpoint.domNode)
+                    detached = true;
+            });
+            let restoredPromise = waitForDOMBreakpointRestore(breakpoint, oldNode);
             await evaluateInFrameTarget(crossOriginTarget, "location.reload()");
             let reloaded = await waitForExpressionInTarget(crossOriginTarget, `performance.getEntriesByType("navigation")[0]?.type === "reload" && document.readyState === "complete"`, 50);
             InspectorTest.assert(reloaded, "Timed out waiting for the frame to reload.");
             while (!WI.domManager.frameTargetDocumentForTarget(crossOriginTarget) || WI.domManager.frameTargetDocumentForTarget(crossOriginTarget) === oldDocument)
                 await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
 
-            InspectorTest.expectThat(removal.removed, "Breakpoint should be removed.");
-            InspectorTest.expectNull(breakpoint.domNode, "Breakpoint should have no node.");
+            await restoredPromise;
+            breakpoint.removeEventListener(WI.DOMBreakpoint.Event.DOMNodeDidChange, detachListener);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            InspectorTest.expectFalse(removal.removed, "Breakpoint should not be permanently removed.");
+            InspectorTest.expectThat(detached, "Breakpoint should detach while the frame reloads.");
+            InspectorTest.expectNotNull(breakpoint.domNode, "Breakpoint should resolve to a new node.");
+            InspectorTest.expectThat(breakpoint.domNode !== oldNode, "Breakpoint node should be from the reloaded document.");
+            InspectorTest.expectThat(WI.domDebuggerManager.domBreakpoints.includes(breakpoint), "Breakpoint should still be listed.");
+            await expectDOMBreakpointPause("modifyAttribute()", breakpoint, {functionName: "modifyAttribute"});
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.FrameNavigation.SameSiteDifferentURL",
+        description: "When the cross-origin iframe navigates to another URL in the same frame target, its DOM breakpoints should detach and not match the other URL, then restore when navigating back.",
+        async test() {
+            let breakpoint = await addDOMBreakpoint("attribute-target", WI.DOMBreakpoint.Type.AttributeModified);
+            InspectorTest.expectThat(WI.domDebuggerManager.domBreakpoints.includes(breakpoint), "Breakpoint should be listed.");
+            let removal = trackDOMBreakpointRemoval(breakpoint);
+
+            InspectorTest.log("Navigating the iframe to a different URL on the same cross-origin site...");
+            let oldDocument = WI.domManager.frameTargetDocumentForTarget(crossOriginTarget);
+            await InspectorTest.evaluateInPage(`navigateFrame("${crossOriginFrameURL}?other")`);
+            let navigated = await waitForExpressionInTarget(crossOriginTarget, `location.search === "?other" && document.readyState === "complete"`, 50);
+            InspectorTest.assert(navigated, "Timed out waiting for the frame to navigate to the other URL.");
+            while (!WI.domManager.frameTargetDocumentForTarget(crossOriginTarget) || WI.domManager.frameTargetDocumentForTarget(crossOriginTarget) === oldDocument)
+                await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            InspectorTest.expectFalse(removal.removed, "Breakpoint should stay saved while detached.");
+            InspectorTest.expectNull(breakpoint.domNode, "Breakpoint should be detached for the different URL.");
             InspectorTest.expectFalse(WI.domDebuggerManager.domBreakpoints.includes(breakpoint), "Breakpoint should not be listed.");
-            await expectNoPause("modifyAttribute()", "Should not pause in the reloaded document.");
+            await expectNoPause("modifyAttribute()", "Should not pause in the different URL.");
+
+            InspectorTest.log("Navigating the iframe back to the original URL...");
+            let otherDocument = WI.domManager.frameTargetDocumentForTarget(crossOriginTarget);
+            let restoredPromise = waitForDOMBreakpointRestore(breakpoint, null);
+            await InspectorTest.evaluateInPage(`navigateFrame("${crossOriginFrameURL}")`);
+            let returned = await waitForExpressionInTarget(crossOriginTarget, `location.search === "" && document.readyState === "complete"`, 50);
+            InspectorTest.assert(returned, "Timed out waiting for the frame to navigate back.");
+            while (!WI.domManager.frameTargetDocumentForTarget(crossOriginTarget) || WI.domManager.frameTargetDocumentForTarget(crossOriginTarget) === otherDocument)
+                await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+
+            await restoredPromise;
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            InspectorTest.expectNotNull(breakpoint.domNode, "Breakpoint should restore when returning to the original URL.");
+            InspectorTest.expectThat(WI.domDebuggerManager.domBreakpoints.includes(breakpoint), "Breakpoint should be listed again.");
+            await expectDOMBreakpointPause("modifyAttribute()", breakpoint, {functionName: "modifyAttribute"});
         }
     });
 
     addDOMBreakpointTestCase(suite, {
         name: "SiteIsolation.DOMDebugger.DOMBreakpoint.FrameNavigation.FrameTargetRemoved",
-        description: "When the cross-origin iframe navigates to the main frame's site, its frame target goes away, and its DOM breakpoints should be removed.",
+        description: "When the cross-origin iframe navigates to the main frame's site, its frame target goes away and its DOM breakpoints should detach without matching the new URL, then restore when navigating back.",
         async test() {
             let breakpoint = await addDOMBreakpoint("attribute-target", WI.DOMBreakpoint.Type.AttributeModified);
             InspectorTest.expectThat(WI.domDebuggerManager.domBreakpoints.includes(breakpoint), "Breakpoint should be listed.");
@@ -57,13 +125,28 @@ function test() {
             await targetRemovedPromise;
             crossOriginTarget = null;
 
-            InspectorTest.expectThat(removal.removed, "Breakpoint should be removed.");
+            InspectorTest.expectFalse(removal.removed, "Breakpoint should stay saved while detached.");
             InspectorTest.expectNull(breakpoint.domNode, "Breakpoint should have no node.");
             InspectorTest.expectFalse(WI.domDebuggerManager.domBreakpoints.includes(breakpoint), "Breakpoint should not be listed.");
 
             let loaded = await waitForExpressionInTarget(WI.assumingMainTarget(), `document.querySelector("iframe").contentDocument?.readyState === "complete" && !!document.querySelector("iframe").contentWindow.modifyAttribute`, 50);
             InspectorTest.assert(loaded, "Timed out waiting for the frame to load.");
             await expectNoPause(`document.querySelector("iframe").contentWindow.modifyAttribute()`, "Should not pause in the new document.", {inPage: true});
+
+            InspectorTest.log("Navigating the iframe back to the cross-origin URL...");
+            let restoredPromise = waitForDOMBreakpointRestore(breakpoint, null);
+            await InspectorTest.evaluateInPage(`navigateFrame("${crossOriginFrameURL}")`);
+            crossOriginTarget = await waitForFrameTargetForURLContaining(crossOriginFrameURL, {excluding: oldTarget});
+            InspectorTest.expectNotNull(crossOriginTarget, "Should get a new cross-origin frame target.");
+            while (!WI.domManager.frameTargetDocumentForTarget(crossOriginTarget))
+                await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+
+            await restoredPromise;
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            InspectorTest.expectThat(breakpoint.domNode?.owningTarget === crossOriginTarget, "Breakpoint should restore onto the new frame target.");
+            InspectorTest.expectThat(WI.domDebuggerManager.domBreakpoints.includes(breakpoint), "Breakpoint should be listed again.");
+            await expectDOMBreakpointPause("modifyAttribute()", breakpoint, {functionName: "modifyAttribute"});
         }
     });
 
@@ -72,6 +155,6 @@ function test() {
 </script>
 
 <body onload="runTest()">
-<p>Test that DOM breakpoints on nodes in a cross-origin iframe are removed when the iframe's document goes away.</p>
+<p>Test that DOM breakpoints on nodes in a cross-origin iframe detach when the iframe navigates away and restore when it reloads or returns to the same URL.</p>
 <iframe src="http://localhost:8000/site-isolation/inspector/dom-debugger/resources/dom-breakpoint-frame.html"></iframe>
 </body>

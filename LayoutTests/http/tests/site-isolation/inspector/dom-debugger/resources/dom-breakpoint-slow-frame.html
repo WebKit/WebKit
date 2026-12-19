@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<head>
+<script src="/resources/slow-script.pl?delay=200"></script>
+<script>
+function modifySlowAttribute() {
+    let node = document.getElementById("slow-target");
+    node.dataset.count = Number(node.dataset.count || 0) + 1;
+    return true;
+}
+</script>
+</head>
+<body>
+<div id="slow-target"></div>
+</body>

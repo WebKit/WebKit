@@ -172,11 +172,16 @@ PASS: Should not pause while breakpoints are inactive.
 Reactivating breakpoints in the frame target...
 -- Running test teardown.
 
--- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.NotSaved
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.Saved
 Adding "attribute-modified" DOM Breakpoint on #attribute-target...
-PASS: Breakpoint on a frame target node should not be saved.
+PASS: Breakpoint on a frame target node should be saved.
+PASS: Saved frame breakpoint path should cross the iframe boundary.
+PASS: Saved frame breakpoint should record the iframe URL.
+PASS: Saved frame breakpoint should persist disabled state.
+PASS: Saved frame breakpoint should persist condition.
 Adding "attribute-modified" DOM Breakpoint on #main-attribute-target...
 PASS: Breakpoint on a page node should be saved.
+PASS: Saved page breakpoint should not have a frameURL.
 -- Running test teardown.
 
 -- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.PageTree

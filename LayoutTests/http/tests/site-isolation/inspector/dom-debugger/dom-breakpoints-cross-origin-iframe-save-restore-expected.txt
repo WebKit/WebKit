@@ -1,0 +1,107 @@
+Test that DOM breakpoints on nodes in cross-origin and nested frame targets are saved and restored across reloads, serialization, and dynamic DOM updates.
+
+
+
+== Running test suite: SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore.Setup
+PASS: Should find the first cross-origin frame target.
+PASS: Should find the second cross-origin frame target.
+PASS: Should find the nested srcdoc frame target.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore.MainPageReload
+PASS: Nested srcdoc document should start unspliced.
+PASS: Node should belong to the nested frame target.
+PASS: Nested srcdoc document should still be unspliced before adding the breakpoint.
+Adding "attribute-modified" DOM Breakpoint on unspliced nested #nested-target...
+PASS: Unspliced frame-target breakpoint should not start with a frame-relative path.
+PASS: Nested breakpoint path should be resolved once spliced.
+PASS: Resolved nested path should cross both iframe boundaries.
+PASS: Saved nested payload should contain the full page-rooted path.
+PASS: Saved nested payload should record about:srcdoc as frameURL.
+Adding "attribute-modified" DOM Breakpoint on #attribute-target...
+PASS: Breakpoint on spliced node should immediately have a path.
+Adding "subtree-modified" DOM Breakpoint on #subtree-target...
+Removing #subtree-target breakpoint before reload...
+Reloading the main page...
+PASS: First breakpoint should restore onto the new first cross-origin frame target.
+PASS: First breakpoint should be listed after reload.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyAttribute".
+PASS: Pause data should lead to the breakpoint.
+PASS: Should not pause in the second iframe with the same URL.
+PASS: Nested breakpoint should restore onto the new nested frame target.
+PASS: Should pause exactly once.
+PASS: Should pause in the nested frame's target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyOwnAttribute".
+PASS: Pause data should lead to the breakpoint.
+PASS: Removed breakpoint should stay detached after reload.
+PASS: Removed breakpoint should not be listed after reload.
+PASS: Should not pause for a removed breakpoint after reload.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore.RestoreFromSerializedJSON
+Adding "attribute-modified" DOM Breakpoint on #attribute-target...
+Adding "subtree-modified" DOM Breakpoint on #subtree-target...
+Restoring breakpoints from serialized JSON...
+PASS: Enabled breakpoint should resolve into the cross-origin frame target.
+PASS: Restored breakpoint should preserve its condition.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyAttribute".
+PASS: Pause data should lead to the breakpoint.
+PASS: Disabled breakpoint should resolve into the cross-origin frame target.
+PASS: Disabled breakpoint should stay disabled after restore.
+PASS: Disabled restored breakpoint should not pause.
+PASS: Saved breakpoint for another page URL should not resolve onto the current page.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore.DynamicRemoveAndReinsert
+Adding "attribute-modified" DOM Breakpoint on #removal-target...
+Removing #removal-target in the cross-origin iframe...
+PASS: Breakpoint should detach when its node is removed.
+PASS: Detached breakpoint should not be listed.
+Reinserting a replacement div at the same path...
+PASS: Breakpoint should restore onto the reinserted node.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyReinserted".
+PASS: Pause data should lead to the breakpoint.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.SaveRestore.SlowParsingFrame
+PASS: Slow target node should belong to the slow frame target.
+Reloading the slow-parsing cross-origin iframe...
+PASS: Breakpoint should restore in the slow-parsing frame target.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifySlowAttribute".
+PASS: Pause data should lead to the breakpoint.
+-- Running test teardown.
+

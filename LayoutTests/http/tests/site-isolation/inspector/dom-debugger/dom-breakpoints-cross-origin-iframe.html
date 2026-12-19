@@ -167,13 +167,13 @@ function test() {
     });
 
     addDOMBreakpointTestCase(suite, {
-        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.NotSaved",
-        description: "DOM breakpoints on frame target nodes cannot be restored yet, so they should not be saved. Those on page nodes should still be saved.",
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.Saved",
+        description: "DOM breakpoints on frame target nodes and on page nodes should both be saved with their page-rooted paths.",
         async test() {
-            let savedBreakpoints = new Set;
+            let savedPayloads = new Map;
             let objectStore = WI.objectStores.domBreakpoints;
             objectStore.putObject = function(object, ...args) {
-                savedBreakpoints.add(object);
+                savedPayloads.set(object, object.toJSON(WI.ObjectStore.toJSONSymbol));
                 return WI.ObjectStore.prototype.putObject.call(this, object, ...args);
             };
 
@@ -181,11 +181,18 @@ function test() {
                 let frameBreakpoint = await addDOMBreakpoint("attribute-target", WI.DOMBreakpoint.Type.AttributeModified);
                 frameBreakpoint.disabled = true;
                 frameBreakpoint.condition = "true";
-                InspectorTest.expectFalse(savedBreakpoints.has(frameBreakpoint), "Breakpoint on a frame target node should not be saved.");
+                let framePayload = savedPayloads.get(frameBreakpoint);
+                InspectorTest.expectNotNull(framePayload, "Breakpoint on a frame target node should be saved.");
+                InspectorTest.expectThat(framePayload?.path?.includes(",0,#document,"), "Saved frame breakpoint path should cross the iframe boundary.");
+                InspectorTest.expectEqual(framePayload?.frameURL, "http://localhost:8000/site-isolation/inspector/dom-debugger/resources/dom-breakpoint-frame.html", "Saved frame breakpoint should record the iframe URL.");
+                InspectorTest.expectEqual(framePayload?.disabled, true, "Saved frame breakpoint should persist disabled state.");
+                InspectorTest.expectEqual(framePayload?.condition, "true", "Saved frame breakpoint should persist condition.");
 
                 InspectorTest.log(`Adding "attribute-modified" DOM Breakpoint on #main-attribute-target...`);
                 let pageBreakpoint = addDOMBreakpointForNode(await pageNodeForElementId("main-attribute-target"), WI.DOMBreakpoint.Type.AttributeModified);
-                InspectorTest.expectThat(savedBreakpoints.has(pageBreakpoint), "Breakpoint on a page node should be saved.");
+                let pagePayload = savedPayloads.get(pageBreakpoint);
+                InspectorTest.expectNotNull(pagePayload, "Breakpoint on a page node should be saved.");
+                InspectorTest.expectFalse("frameURL" in pagePayload, "Saved page breakpoint should not have a frameURL.");
             } finally {
                 delete objectStore.putObject;
             }
