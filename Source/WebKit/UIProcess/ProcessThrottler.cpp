@@ -668,7 +668,8 @@ ProcessThrottlerActivity::ProcessThrottlerActivity(ProcessThrottler& throttler, 
     , m_type(type)
     , m_isQuietActivity(isQuiet)
 {
-    RELEASE_ASSERT(isMainRunLoop());
+    assertIfCalledFromBackgroundThread();
+
     if (!throttler.addActivity(*this)) {
         m_throttler = nullptr;
         return;
