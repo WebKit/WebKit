@@ -27,7 +27,7 @@
 
 // This file is a no-op unless we have a feature where C++ calls into Swift
 // or uses Swift data types.
-#if ENABLE(IPC_TESTING_SWIFT) || ENABLE(BACK_FORWARD_LIST_SWIFT) || ENABLE(PHONE_NUMBER_POSSESSION)
+#if ENABLE(IPC_TESTING_SWIFT) || ENABLE(BACK_FORWARD_LIST_SWIFT) || ENABLE(PHONE_NUMBER_POSSESSION) || HAVE(SWIFT_MEDIA_FRAMEWORK)
 
 #ifdef __swift__
 #warning "You're including WebKit-Swift.h from a C++ header file - don't do that. This may cause circular Swift<->C++ dependencies and build problems."
@@ -61,6 +61,11 @@
 #include "PhoneNumberPossessionTypes.h"
 #endif
 
+#if HAVE(SWIFT_MEDIA_FRAMEWORK)
+#include "PlaybackSessionInterfaceSwiftMedia.h"
+#include "WebPlaybackSessionTypes.h"
+#endif
+
 #ifdef __OBJC__
 #include "WKHistoryDelegatePrivate.h"
 #include "WKSeparatedImageView.h"
@@ -90,4 +95,4 @@ IGNORE_CLANG_WARNINGS_END
 IGNORE_CLANG_WARNINGS_END
 IGNORE_CLANG_WARNINGS_END
 
-#endif // ENABLE(IPC_TESTING_SWIFT) || ENABLE(BACK_FORWARD_LIST_SWIFT) || ENABLE(PHONE_NUMBER_POSSESSION)
+#endif // ENABLE(IPC_TESTING_SWIFT) || ENABLE(BACK_FORWARD_LIST_SWIFT) || ENABLE(PHONE_NUMBER_POSSESSION) || HAVE(SWIFT_MEDIA_FRAMEWORK)

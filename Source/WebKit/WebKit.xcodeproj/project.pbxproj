@@ -2119,6 +2119,9 @@
 		A1798B4C222F1BD4000764BD /* WebPaymentCoordinatorProxyCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = A1798B4B222F1BD4000764BD /* WebPaymentCoordinatorProxyCocoa.h */; };
 		A1798B512230A10E000764BD /* PaymentAuthorizationController.h in Headers */ = {isa = PBXBuildFile; fileRef = A1798B4F2230A0FE000764BD /* PaymentAuthorizationController.h */; };
 		A181A79821ACC74B0059A316 /* WebKitAdditions.mm in Sources */ = {isa = PBXBuildFile; fileRef = A181A79721ACAC610059A316 /* WebKitAdditions.mm */; };
+		513DCA0655BF8136C6B82F3B /* PlaybackSessionInterfaceSwiftMedia.mm in Sources */ = {isa = PBXBuildFile; fileRef = 18134E85E9A77C91FC4B6DBA /* PlaybackSessionInterfaceSwiftMedia.mm */; };
+		8D2152D322E48FB2F29AD1D8 /* WebPlaybackSessionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = D78C639CE1A1C300C92E0680 /* WebPlaybackSessionEngine.swift */; };
+		75EF2AD7DA2F8FA4B0174331 /* WebPlaybackSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A89F7C304DCE5F95D3480BF6 /* WebPlaybackSession.swift */; };
 		1CB0A0010000000000000002 /* WebExtensionAdditionsHook.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1CB0A0010000000000000001 /* WebExtensionAdditionsHook.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		A183494224EF467800BDC9A8 /* SharedBufferReference.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CC5DB9121488E16006CB8A8 /* SharedBufferReference.h */; };
 		A188D2E52B6B0F4E00E65A08 /* WKVisibilityPropagationView.h in Headers */ = {isa = PBXBuildFile; fileRef = A188D2E22B6B0F4E00E65A08 /* WKVisibilityPropagationView.h */; };
@@ -2145,6 +2148,8 @@
 		A1D4D23A2B7E82D90008C40E /* XPCEndpointMessages.h in Headers */ = {isa = PBXBuildFile; fileRef = A1D4D2382B7E82D90008C40E /* XPCEndpointMessages.h */; };
 		A1D615672B06BBAC002D0E19 /* ExtensionCapability.h in Headers */ = {isa = PBXBuildFile; fileRef = A1D615622B06BBAB002D0E19 /* ExtensionCapability.h */; };
 		A1D6156B2B06BBAC002D0E19 /* AssertionCapability.h in Headers */ = {isa = PBXBuildFile; fileRef = A1D615662B06BBAB002D0E19 /* AssertionCapability.h */; };
+		7CA7B3FB00B27FB7679FE1EF /* PlaybackSessionInterfaceSwiftMedia.h in Headers */ = {isa = PBXBuildFile; fileRef = 45E57407435A94DA14C59AAF /* PlaybackSessionInterfaceSwiftMedia.h */; };
+		9AB69160389927052F33E1F5 /* WebPlaybackSessionTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = FD0E33B73BD208D5D00E4CC5 /* WebPlaybackSessionTypes.h */; };
 		A1D615722B06C7C2002D0E19 /* AssertionCapability.mm in Sources */ = {isa = PBXBuildFile; fileRef = A1D615632B06BBAB002D0E19 /* AssertionCapability.mm */; };
 		A1DF631318E0B7C8003A3E2A /* LegacyDownloadClient.h in Headers */ = {isa = PBXBuildFile; fileRef = A1DF631118E0B7C8003A3E2A /* LegacyDownloadClient.h */; };
 		A1EA02401DAC31DB0096021F /* WebContextMenuListenerProxy.h in Headers */ = {isa = PBXBuildFile; fileRef = A1EA023E1DAC31DB0096021F /* WebContextMenuListenerProxy.h */; };
@@ -7996,6 +8001,9 @@
 		A1798B502230A0FE000764BD /* PaymentAuthorizationController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = PaymentAuthorizationController.mm; sourceTree = "<group>"; };
 		A1798B5722332203000764BD /* NetworkConnectionToWebProcessIOS.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = NetworkConnectionToWebProcessIOS.mm; sourceTree = "<group>"; };
 		A181A79721ACAC610059A316 /* WebKitAdditions.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebKitAdditions.mm; sourceTree = "<group>"; };
+		18134E85E9A77C91FC4B6DBA /* PlaybackSessionInterfaceSwiftMedia.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = PlaybackSessionInterfaceSwiftMedia.mm; sourceTree = "<group>"; };
+		D78C639CE1A1C300C92E0680 /* WebPlaybackSessionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPlaybackSessionEngine.swift; sourceTree = "<group>"; };
+		A89F7C304DCE5F95D3480BF6 /* WebPlaybackSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPlaybackSession.swift; sourceTree = "<group>"; };
 		1CB0A0010000000000000001 /* WebExtensionAdditionsHook.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebExtensionAdditionsHook.mm; sourceTree = "<group>"; };
 		A188D2E22B6B0F4E00E65A08 /* WKVisibilityPropagationView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKVisibilityPropagationView.h; sourceTree = "<group>"; };
 		A188D2E32B6B0F4E00E65A08 /* WKVisibilityPropagationView.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKVisibilityPropagationView.mm; sourceTree = "<group>"; };
@@ -8036,6 +8044,8 @@
 		A1D615622B06BBAB002D0E19 /* ExtensionCapability.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ExtensionCapability.h; sourceTree = "<group>"; };
 		A1D615632B06BBAB002D0E19 /* AssertionCapability.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = AssertionCapability.mm; sourceTree = "<group>"; };
 		A1D615662B06BBAB002D0E19 /* AssertionCapability.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AssertionCapability.h; sourceTree = "<group>"; };
+		45E57407435A94DA14C59AAF /* PlaybackSessionInterfaceSwiftMedia.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PlaybackSessionInterfaceSwiftMedia.h; sourceTree = "<group>"; };
+		FD0E33B73BD208D5D00E4CC5 /* WebPlaybackSessionTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebPlaybackSessionTypes.h; sourceTree = "<group>"; };
 		A1DF631018E0B7C8003A3E2A /* LegacyDownloadClient.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = LegacyDownloadClient.mm; sourceTree = "<group>"; };
 		A1DF631118E0B7C8003A3E2A /* LegacyDownloadClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LegacyDownloadClient.h; sourceTree = "<group>"; };
 		A1EA023D1DAC31DB0096021F /* WebContextMenuListenerProxy.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WebContextMenuListenerProxy.cpp; sourceTree = "<group>"; };
@@ -14455,8 +14465,13 @@
 				A1798B4A222F133A000764BD /* PaymentAuthorizationPresenter.mm */,
 				A1798B3F222D98B6000764BD /* PaymentAuthorizationViewController.h */,
 				A1798B40222D98B6000764BD /* PaymentAuthorizationViewController.mm */,
+				45E57407435A94DA14C59AAF /* PlaybackSessionInterfaceSwiftMedia.h */,
+				18134E85E9A77C91FC4B6DBA /* PlaybackSessionInterfaceSwiftMedia.mm */,
 				1CB0A0010000000000000001 /* WebExtensionAdditionsHook.mm */,
 				A181A79721ACAC610059A316 /* WebKitAdditions.mm */,
+				A89F7C304DCE5F95D3480BF6 /* WebPlaybackSession.swift */,
+				D78C639CE1A1C300C92E0680 /* WebPlaybackSessionEngine.swift */,
+				FD0E33B73BD208D5D00E4CC5 /* WebPlaybackSessionTypes.h */,
 				F4648E90296E81F500744170 /* WebPrivacyHelpers.h */,
 				F4648E91296E81F500744170 /* WebPrivacyHelpers.mm */,
 				A1FB68221F6E518200C43F9F /* WKCrashReporter.h */,
@@ -19188,6 +19203,7 @@
 				F4BE0D7727AAE1CB005F0323 /* PlaybackSessionContextIdentifier.h in Headers */,
 				A1B849362F3D9F02004256A1 /* PlaybackSessionInterfaceAVKit.h in Headers */,
 				1F6B9EF92B7AA2160051676F /* PlaybackSessionInterfaceLMK.h in Headers */,
+				7CA7B3FB00B27FB7679FE1EF /* PlaybackSessionInterfaceSwiftMedia.h in Headers */,
 				CDA29A1B1CBDBF4100901CCF /* PlaybackSessionManager.h in Headers */,
 				CDA29A291CBEB67A00901CCF /* PlaybackSessionManagerMessages.h in Headers */,
 				CDA29A201CBEB5FB00901CCF /* PlaybackSessionManagerProxy.h in Headers */,
@@ -19736,6 +19752,7 @@
 				DE9B7DD307BFDC59AAD5A316 /* WebPhoneNumberPossessionCoordinator.h in Headers */,
 				B3F225E09D8387C10F3EC616 /* WebPhoneNumberPossessionCoordinatorProxy.h in Headers */,
 				1A3E736111CC2659007BD539 /* WebPlatformStrategies.h in Headers */,
+				9AB69160389927052F33E1F5 /* WebPlaybackSessionTypes.h in Headers */,
 				BC5744F012638FB3006F0F12 /* WebPopupItem.h in Headers */,
 				D3B9484711FF4B6500032B39 /* WebPopupMenu.h in Headers */,
 				BC574E631267D080006F0F12 /* WebPopupMenuProxy.h in Headers */,
@@ -22690,6 +22707,7 @@
 				1CB913932E8C71920002BCB7 /* PlatformUnifiedSource2-ARC.mm in Sources */,
 				A1B849382F3D9F02004256A1 /* PlaybackSessionInterfaceAVKit.mm in Sources */,
 				A1D4D2092B7DE6D00008C40E /* PlaybackSessionInterfaceLMK.mm in Sources */,
+				513DCA0655BF8136C6B82F3B /* PlaybackSessionInterfaceSwiftMedia.mm in Sources */,
 				07AE8FCA2F3BCFB400A4C0CA /* PositionInformationForWebPage.mm in Sources */,
 				ED3A3B98B95C4C62B26B894D /* PositionInformationManager.swift in Sources */,
 				C15CBB3723F37ECB00300CC7 /* PreferenceObserver.mm in Sources */,
@@ -23047,6 +23065,8 @@
 				0715310F2F3037C100B56C0E /* WebPageProxy.swift in Sources */,
 				7CE9CE101FA0767A000177DE /* WebPageUpdatePreferences.cpp in Sources */,
 				079A4DA12D72CC0D00CA387F /* WebPageWebView.swift in Sources */,
+				75EF2AD7DA2F8FA4B0174331 /* WebPlaybackSession.swift in Sources */,
+				8D2152D322E48FB2F29AD1D8 /* WebPlaybackSessionEngine.swift in Sources */,
 				7CEB00DD1FA69ABE0065473B /* WebPreferencesFeatures.cpp in Sources */,
 				7CF1907125338F3800ABE183 /* WebPreferencesGetterSetters.cpp in Sources */,
 				7CB100F11FA3858A001729EE /* WebPreferencesKeys.cpp in Sources */,

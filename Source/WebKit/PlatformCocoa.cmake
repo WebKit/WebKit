@@ -130,6 +130,8 @@ list(APPEND WebKit_SOURCES
     Platform/cocoa/IntPointCG.swift
     Platform/cocoa/IntRectCG.swift
     Platform/cocoa/WKMaterialHostingSupport.swift
+    Platform/cocoa/WebPlaybackSession.swift
+    Platform/cocoa/WebPlaybackSessionEngine.swift
 
     Shared/API/Cocoa/WKMain.mm
 
