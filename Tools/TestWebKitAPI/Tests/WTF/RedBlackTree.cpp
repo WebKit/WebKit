@@ -326,6 +326,33 @@ TEST_F(RedBlackTreeTest, BiggerBestFitSearch)
     testDriver("+d+d+d+d+d+d+d+d+d+d+f+f+f+f+f+f+f+h+h+i+j+k+l+m+o+p+q+r+z@a@b@c@d@e@f@g@h@i@j@k@l@m@n@o@p@q@r@s@t@u@v@w@x@y@z");
 }
 
+TEST_F(RedBlackTreeTest, RemovedNodeKeepsNoLinks)
+{
+    RedBlackTree<TestNode, char> tree;
+    Vector<TestNode*> nodes;
+    for (char key = 'a'; key <= 'g'; ++key) {
+        nodes.append(new TestNode(key, key));
+        tree.insert(nodes.last());
+    }
+
+    Vector<TestNode*> removed;
+    for (char key : { 'd', 'f', 'b', 'a', 'g', 'e', 'c' }) {
+        removed.append(tree.remove(key));
+        for (auto* node : nodes) {
+            if (removed.contains(node)) {
+                EXPECT_EQ(0u, node->checkedPtrCount()) << node->m_key;
+                EXPECT_FALSE(node->successor()) << node->m_key;
+                EXPECT_FALSE(node->predecessor()) << node->m_key;
+            } else
+                EXPECT_EQ(1u, node->checkedPtrCount()) << node->m_key;
+        }
+    }
+    EXPECT_TRUE(tree.isEmpty());
+
+    for (auto* node : removed)
+        delete node;
+}
+
 class IterateTestNode final : public RedBlackTree<IterateTestNode, unsigned>::Node {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(IterateTestNode);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(IterateTestNode);
