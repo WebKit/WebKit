@@ -636,9 +636,21 @@ RetainPtr<sec_protocol_metadata_t> NetworkTransportSession::securityMetadata() c
 
 void NetworkTransportSession::exportKeyingMaterial(std::span<const uint8_t> label, std::span<const uint8_t> context, uint32_t outputLength, CompletionHandler<void(std::optional<Vector<uint8_t>>)>&& completionHandler)
 {
+    switch (m_initializationState) {
+    case InitializationState::Waiting:
+        m_exportKeyingMaterialRequestsBeforeInitialization.append({ Vector<uint8_t> { label }, Vector<uint8_t> { context }, outputLength, WTF::move(completionHandler) });
+        return;
+    case InitializationState::Failed:
+        return completionHandler(std::nullopt);
+    case InitializationState::Succeeded:
+        break;
+    }
+
     RetainPtr securityMetadata = this->securityMetadata();
     if (!securityMetadata)
         return completionHandler(std::nullopt);
+
+    // FIXME: adopt the fix for rdar://195493439 to allow 0-length labels and context, which may require sec_protocol_metadata_create_secret.
     SUPPRESS_RETAINPTR_CTOR_ADOPT RetainPtr data = adoptNS(sec_protocol_metadata_create_secret_with_context(securityMetadata.get(), label.size(), reinterpret_cast<const char*>(label.data()), context.size(), context.data(), outputLength));
     if (!data)
         return completionHandler(std::nullopt);
