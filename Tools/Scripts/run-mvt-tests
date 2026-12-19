@@ -35,6 +35,7 @@ import argparse
 import json
 import logging
 import subprocess
+import time
 import traceback
 import urllib3
 from selenium.webdriver.common.by import By
@@ -43,6 +44,8 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.common.exceptions import TimeoutException, WebDriverException
 from urllib3.exceptions import HTTPError, ReadTimeoutError
 from webkitpy.common.host import Host
+from webkitpy.results.options import upload_args
+from webkitpy.results.upload import Upload
 
 maybe_use_container_sdk_root_dir()
 
@@ -79,7 +82,8 @@ def parse_args(argument_list):
             test suite, collecting the results in a JSON file.
             For more info, check https://github.com/rdkcentral/mvt
             """,
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        parents=[upload_args(suite_name_flag='suite-name')],
     )
     configuration = parser.add_mutually_exclusive_group(required=True)
     configuration.add_argument('--debug', action='store_const', const='Debug', dest='configuration', help='Use a Debug build')
@@ -273,11 +277,11 @@ class MVTResultsExpectationsParser():
             _log.warning(f'Expectations file "{self._expectations_file_path}" not found.')
             _log.info('Pass the flag "--update-expectations" to create it with the results of this run')
 
+    def expected_results(self, test_suite, test_name):
+        return self._expectations_data_dict.get(test_suite, {}).get(test_name, ['passed'])
+
     def _is_unexpected_failure(self, test_suite, test_name, test_result):
-        expectations_for_suite = self._expectations_data_dict.get(test_suite)
-        if expectations_for_suite and test_name in expectations_for_suite:
-            return test_result not in expectations_for_suite[test_name]
-        return test_result != 'passed'
+        return test_result not in self.expected_results(test_suite, test_name)
 
     def _store_test_results_this_run(self, test_suite, test_name, test_results):
         if test_suite not in self._results_this_run:
@@ -352,7 +356,61 @@ class MVTResultsExpectationsParser():
             _log.info(f'Expectations file updated at "{self._expectations_file_path}"')
 
 
-def run_mvt_one_tsuite(mvtwebdriver_runner, mvtresultsexpectations_parser, suite, args_retry_unexpected_failures):
+class MVTResultsUploader():
+    SUITE_NAME = 'mvt-tests'
+    UPLOAD_RESULTS = {
+        'passed': Upload.Expectations.PASS,
+        'failed': Upload.Expectations.FAIL,
+    }
+
+    def __init__(self):
+        self._start_time = time.time()
+        self._results = {}
+        self._tests_skipped = 0
+
+    def _result_for_upload(self, test_result, expected_results):
+        if test_result == 'skipped':
+            return None if 'skipped' in expected_results else Upload.Expectations.FAIL
+        return self.UPLOAD_RESULTS.get(test_result, Upload.Expectations.ERROR)
+
+    def add_test_results(self, test_suite, test_name, expected_results, test_runs):
+        runs = [(self._result_for_upload(test_run['status'], expected_results), test_run.get('log')) for test_run in test_runs]
+        runs = [(result, log) for result, log in runs if result]
+        if not runs:
+            self._tests_skipped += 1
+            return
+        expected = {self._result_for_upload(test_result, expected_results) for test_result in expected_results} - {None} or {Upload.Expectations.PASS}
+        actual = {result for result, _ in runs}
+        log = next((log for result, log in runs if result not in expected and result != Upload.Expectations.PASS and isinstance(log, str)), None)
+        self._results[f'{test_suite}/{test_name}'] = Upload.create_test_result(
+            expected=' '.join(sorted(expected)) if expected != {Upload.Expectations.PASS} else None,
+            actual=' '.join(sorted(actual)) if actual != {Upload.Expectations.PASS} else None,
+            log=Upload.truncate_log(log) if log else None,
+        )
+
+    def upload(self, port, options):
+        if not self._results and not self._tests_skipped:
+            return
+        try:
+            upload = Upload(
+                suite=options.suite_name or self.SUITE_NAME,
+                configuration=port.configuration_for_upload(),
+                details=Upload.create_details(options=options),
+                commits=port.commits_for_upload(),
+                run_stats=Upload.create_run_stats(start_time=self._start_time, end_time=time.time(), tests_skipped=self._tests_skipped),
+                results=self._results,
+            )
+        except Exception:
+            traceback.print_exc()
+            upload = None
+        for url in options.report_urls:
+            _log.info(f'Uploading to {url} ...')
+            if not upload or not upload.upload(url, log_line_func=_log.info):
+                # The bots look for this message, keep it in sync with FAILED_RESULTS_UPLOAD_MESSAGE in Tools/CISupport/Shared/steps.py.
+                _log.error(f'Failed to upload test results to {url}')
+
+
+def run_mvt_one_tsuite(mvtwebdriver_runner, mvtresultsexpectations_parser, mvtresults_uploader, suite, args_retry_unexpected_failures):
     unexpected_failures_list = []
     unexpected_passes_list = []
     expected_failures_list = []
@@ -366,6 +424,7 @@ def run_mvt_one_tsuite(mvtwebdriver_runner, mvtresultsexpectations_parser, suite
         test_run_data = mvtwebdriver_runner.run_test_from_suite(suite, test_id, test_name)
         test_result = test_run_data['status']
         test_results_after_retries = [ test_result ]
+        test_runs = [ test_run_data ]
         tests_run_list.append(test_name)
         if mvtresultsexpectations_parser._is_unexpected_failure(suite, test_name, test_result):
             if test_result == 'passed':
@@ -381,6 +440,7 @@ def run_mvt_one_tsuite(mvtwebdriver_runner, mvtresultsexpectations_parser, suite
                         test_run_data = mvtwebdriver_runner.run_test_from_suite(suite, test_id, test_name)
                         test_result = test_run_data['status']
                         test_results_after_retries.append(test_result)
+                        test_runs.append(test_run_data)
                         if test_result == 'passed':
                             _log.info(f'[FLAKY][PASS] {test_name}.')
                             found_expected_result_or_pass = True
@@ -406,6 +466,8 @@ def run_mvt_one_tsuite(mvtwebdriver_runner, mvtresultsexpectations_parser, suite
             expected_failures_list.append(test_name)
         else:
             _log.info(f'[PASS] {test_name}')
+
+        mvtresults_uploader.add_test_results(suite, test_name, mvtresultsexpectations_parser.expected_results(suite, test_name), test_runs)
 
         # Update internal tracking and expectations with this results
         mvtresultsexpectations_parser._store_test_results_this_run(suite, test_name, test_results_after_retries)
@@ -449,11 +511,11 @@ def run_mvt_one_tsuite(mvtwebdriver_runner, mvtresultsexpectations_parser, suite
     _log.info('-' * len(suite_summary_header_str) + '\n')
     return [tests_run_list, unexpected_failures_list, expected_failures_list, unexpected_passes_list, old_tests_list, new_tests_list]
 
-def run_mvt_tsuites(mvtwebdriver_runner, mvtresultsexpectations_parser, suites, args_retry_unexpected_failures, will_update_expectations):
+def run_mvt_tsuites(mvtwebdriver_runner, mvtresultsexpectations_parser, mvtresults_uploader, suites, args_retry_unexpected_failures, will_update_expectations):
     num_suites = len(suites)
     test_results = {}
     for suite in suites:
-        test_results[suite] = run_mvt_one_tsuite(mvtwebdriver_runner, mvtresultsexpectations_parser, suite, args_retry_unexpected_failures)
+        test_results[suite] = run_mvt_one_tsuite(mvtwebdriver_runner, mvtresultsexpectations_parser, mvtresults_uploader, suite, args_retry_unexpected_failures)
 
     # Only one suite was run so just return the result
     if num_suites == 1:
@@ -551,14 +613,16 @@ def main(argument_list):
     # Set a default timeout for all the urllib3 requests (avoid hangs)
     set_urllib3_request_default_timeout(args.timeout_to_load)
     exit_code = -1
+    port = None
     mvtwebdriver_runner = None
+    mvtresults_uploader = MVTResultsUploader()
     try:
         port = Host().port_factory.get(args.platform, args)
         mvtwebdriver_runner = MVTWebDriverRunner(port, args.platform, args.configuration.lower(), args.extra_browser_args, args.mvt_instance_address, args.retry_webdriver_timeouts, args.timeout_to_load, args.timeout_to_run)
         mvtwebdriver_runner.start_driver()
         mvtresultsexpectations_parser = MVTResultsExpectationsParser(args.platform, args.configuration, args.update_expectations, args.reset_expectations)
         suites = TEST_SUITES if args.suite is None else [args.suite]
-        exit_code = run_mvt_tsuites(mvtwebdriver_runner, mvtresultsexpectations_parser, suites, args.retry_unexpected_failures, args.timeout_to_load or args.timeout_to_run )
+        exit_code = run_mvt_tsuites(mvtwebdriver_runner, mvtresultsexpectations_parser, mvtresults_uploader, suites, args.retry_unexpected_failures, args.timeout_to_load or args.timeout_to_run )
         did_ran_all_suites = len(suites) == len(TEST_SUITES)
         mvtresultsexpectations_parser.maybe_update_expectations(did_ran_all_suites)
     except ReadTimeoutError as e:
@@ -573,6 +637,8 @@ def main(argument_list):
         if mvtwebdriver_runner:
             mvtwebdriver_runner.stop_driver()
             mvtwebdriver_runner.stop_display_server()
+        if port and args.report_urls:
+            mvtresults_uploader.upload(port, args)
     return exit_code
 
 
