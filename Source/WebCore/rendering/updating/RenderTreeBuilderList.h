@@ -41,7 +41,7 @@ public:
 private:
     // Builds the renderers holding the ::marker's generated content (css-lists-3 §3.3) in the outside marker box.
     // The caller tears down any prior content first.
-    void buildMarkerContentRenderers(RenderBlockFlow& marker);
+    void buildMarkerContentRenderers(RenderListItem&, RenderBlockFlow& marker);
     void buildInlineMarker(RenderListItem&, UniqueRef<Style::ComputedStyle>&&);
 
     RenderTreeBuilder& m_builder;

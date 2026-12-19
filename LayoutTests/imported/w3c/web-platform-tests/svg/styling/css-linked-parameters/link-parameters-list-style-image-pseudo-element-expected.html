@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test Reference</title>
+<style>
+  body { margin: 0; }
+  div { padding-left: 150px; }
+  div::before { content: "Item"; display: list-item; }
+  .inside::before { list-style-position: inside; }
+  .outside::before { list-style-position: outside; }
+  div::before { list-style-image: url(resources/solid-0a5c2e.svg); }
+</style>
+<div class="inside"></div>
+<div class="outside"></div>

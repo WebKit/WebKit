@@ -40,6 +40,7 @@
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StyleComputedStyle.h"
 #include "StyleContent.h"
+#include "StyleLinkParameters.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -78,6 +79,39 @@ static void adjustStyleForOutsideMarker(Style::ComputedStyle& markerStyle)
         markerStyle.setWidth(Style::PreferredSize { CSS::Keyword::MaxContent { } });
     else
         markerStyle.setHeight(Style::PreferredSize { CSS::Keyword::MaxContent { } });
+}
+
+// list-style-image is a resource of the list item, so it gets the list item's link parameters, then the marker's own.
+// https://drafts.csswg.org/css-link-params/#setting
+static Style::LinkParameters linkParametersForListStyleImage(const Style::ComputedStyle& listItemStyle, const Style::ComputedStyle& markerStyle)
+{
+    auto& fromListItem = listItemStyle.linkParameters();
+    auto& fromMarker = markerStyle.linkParameters();
+    if (fromListItem.isNone())
+        return fromMarker;
+    if (fromMarker.isNone())
+        return fromListItem;
+    return Style::LinkParameterList::createWithSizeFromGenerator(fromListItem.size() + fromMarker.size(), [&](size_t i) -> Style::ParamFunction {
+        return i < fromListItem.size() ? fromListItem[i] : fromMarker[i - fromListItem.size()];
+    });
+}
+
+// css-lists-3 §3.3: a list-style-image draws in place of the counter style's text, as an image of its own.
+static UniqueRef<Style::ComputedStyle> createListStyleImageStyle(const RenderListItem& listItemRenderer, const Style::ComputedStyle& markerStyle)
+{
+    auto imageStyle = Style::ComputedStyle::createStyleInheritingFromPseudoStyle(markerStyle);
+    imageStyle->setLinkParameters(linkParametersForListStyleImage(listItemRenderer.style(), markerStyle));
+    return imageStyle;
+}
+
+static void updateStyleForMarkerContentRenderers(const RenderListItem& listItemRenderer, RenderElement& marker, bool showsListStyleImage)
+{
+    if (!showsListStyleImage) {
+        RenderTreeUpdater::GeneratedContent::updateStyleForContentRenderers(marker, protect(marker.style()));
+        return;
+    }
+    if (CheckedPtr image = dynamicDowncast<RenderImage>(marker.firstChild()))
+        image->setStyle(createListStyleImageStyle(listItemRenderer, protect(marker.style())));
 }
 
 void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
@@ -134,7 +168,7 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
             CheckedRef inlineMarkerRenderer = *inlineMarker;
             adjustStyleForInlineMarker(newStyle);
             inlineMarkerRenderer->setStyle(WTF::move(newStyle));
-            RenderTreeUpdater::GeneratedContent::updateStyleForContentRenderers(inlineMarkerRenderer, protect(inlineMarkerRenderer->style()));
+            updateStyleForMarkerContentRenderers(listItemRenderer, inlineMarkerRenderer, !inlineMarkerRenderer->style().content().isData());
             m_builder.addListItemNeedingMarkerUpdate(listItemRenderer);
             return;
         }
@@ -161,10 +195,10 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
                 // destroy() deletes the renderer, so it cannot be protected.
                 SUPPRESS_UNCHECKED_ARG m_builder.destroy(*markerRenderer->firstChild());
             }
-            buildMarkerContentRenderers(*markerRenderer);
+            buildMarkerContentRenderers(listItemRenderer, *markerRenderer);
         } else {
             // Content unchanged but other style changed: refresh the generated image/quote children.
-            RenderTreeUpdater::GeneratedContent::updateStyleForContentRenderers(*markerRenderer, protect(markerRenderer->style()));
+            updateStyleForMarkerContentRenderers(listItemRenderer, *markerRenderer, !markerUsesContentProperty);
         }
         // The outside marker never leaves the list item it was attached to.
         ASSERT(markerRenderer->parent() == &listItemRenderer);
@@ -184,7 +218,7 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
     // The outside marker is always the list item's first child and it takes no part in in-flow layout.
     m_builder.attach(listItemRenderer, WTF::move(newMarkerRenderer), protect(firstNonMarkerChild(listItemRenderer)));
 
-    buildMarkerContentRenderers(*protect(listItemRenderer.outsideMarker()));
+    buildMarkerContentRenderers(listItemRenderer, *protect(listItemRenderer.outsideMarker()));
 }
 
 static RenderPtr<RenderText> createMarkerTextRenderer(Document& document)
@@ -221,9 +255,8 @@ void RenderTreeBuilder::List::buildInlineMarker(RenderListItem& listItemRenderer
         return;
     }
 
-    // css-lists-3 §3.3: a list-style-image draws in place of the counter style's text, as an image of its own.
     if (RefPtr styleImage = marker->style().listStyleImage().tryStyleImage(); styleImage && !styleImage->errorOccurred()) {
-        auto imageStyle = Style::ComputedStyle::createStyleInheritingFromPseudoStyle(protect(marker->style()));
+        auto imageStyle = createListStyleImageStyle(listItemRenderer, protect(marker->style()));
         auto imageRenderer = WebCore::createRenderer<RenderImage>(RenderObject::Type::Image, document, WTF::move(imageStyle), styleImage.get());
         imageRenderer->initializeStyle();
         m_builder.attach(marker.get(), WTF::move(imageRenderer));
@@ -233,7 +266,7 @@ void RenderTreeBuilder::List::buildInlineMarker(RenderListItem& listItemRenderer
     m_builder.attach(marker.get(), createMarkerTextRenderer(document));
 }
 
-void RenderTreeBuilder::List::buildMarkerContentRenderers(RenderBlockFlow& marker)
+void RenderTreeBuilder::List::buildMarkerContentRenderers(RenderListItem& listItemRenderer, RenderBlockFlow& marker)
 {
     ASSERT(!marker.firstChild());
 
@@ -241,9 +274,8 @@ void RenderTreeBuilder::List::buildMarkerContentRenderers(RenderBlockFlow& marke
     Ref document = marker.document();
 
     if (!listMarkerUsesContentProperty(marker.style(), marker.pageSettings())) {
-        // css-lists-3 §3.3: a list-style-image draws in place of the counter style's text, as an image of its own.
         if (RefPtr styleImage = markerStyle->listStyleImage().tryStyleImage(); styleImage && !styleImage->errorOccurred()) {
-            auto imageStyle = Style::ComputedStyle::createStyleInheritingFromPseudoStyle(markerStyle);
+            auto imageStyle = createListStyleImageStyle(listItemRenderer, markerStyle);
             auto imageRenderer = WebCore::createRenderer<RenderImage>(RenderObject::Type::Image, document, WTF::move(imageStyle), styleImage.get());
             imageRenderer->initializeStyle();
             m_builder.attach(marker, WTF::move(imageRenderer));

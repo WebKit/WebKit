@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>link-parameters: changing link-parameters on the list item updates the list-style-image</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#setting">
+<link rel="help" href="https://drafts.csswg.org/css-lists-3/#image-markers">
+<link rel="match" href="link-parameters-list-style-image-ref.html">
+<meta name="assert" content="Changing link-parameters on the list item after the marker image is drawn updates the image.">
+<style>
+  body { margin: 0; }
+  ul { margin: 0; padding: 0 0 0 150px; }
+  .inside { list-style-position: inside; }
+  .outside { list-style-position: outside; }
+  li { list-style-image: url(resources/solid.svg); link-parameters: param(--bg: red); }
+  li.changed { link-parameters: param(--bg: #0a5c2e); }
+</style>
+<ul class="inside"><li>Item</li></ul>
+<ul class="outside"><li>Item</li></ul>
+<script src="/common/reftest-wait.js"></script>
+<script>
+window.onload = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        for (const li of document.querySelectorAll("li"))
+            li.classList.add("changed");
+        takeScreenshot();
+    }));
+};
+</script>
+</html>

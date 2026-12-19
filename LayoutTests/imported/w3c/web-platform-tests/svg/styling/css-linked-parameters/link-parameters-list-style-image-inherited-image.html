@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: parameters on the list item apply to an inherited list-style-image</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#setting">
+<link rel="help" href="https://drafts.csswg.org/css-lists-3/#image-markers">
+<link rel="match" href="link-parameters-list-style-image-ref.html">
+<meta name="assert" content="link-parameters on the list item reaches the list-style-image it inherits from the list.">
+<style>
+  body { margin: 0; }
+  ul { margin: 0; padding: 0 0 0 150px; }
+  .inside { list-style-position: inside; }
+  .outside { list-style-position: outside; }
+  ul { list-style-image: url(resources/solid.svg); }
+  li { link-parameters: param(--bg: #0a5c2e); }
+</style>
+<ul class="inside"><li>Item</li></ul>
+<ul class="outside"><li>Item</li></ul>

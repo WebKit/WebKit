@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: parameters from the list item, ::marker and url() all apply to the list-style-image</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#setting">
+<link rel="help" href="https://drafts.csswg.org/css-lists-3/#image-markers">
+<link rel="match" href="link-parameters-list-style-image-ref.html">
+<meta name="assert" content="Link parameters with different names set on the list item, on ::marker and in the list-style-image url() all reach the image.">
+<style>
+  body { margin: 0; }
+  ul { margin: 0; padding: 0 0 0 150px; }
+  .inside { list-style-position: inside; }
+  .outside { list-style-position: outside; }
+  li { list-style-image: url(resources/stripes.svg param(--c: #0a5c2e)); link-parameters: param(--a: #0a5c2e); }
+  li::marker { link-parameters: param(--b: #0a5c2e); }
+</style>
+<ul class="inside"><li>Item</li></ul>
+<ul class="outside"><li>Item</li></ul>
