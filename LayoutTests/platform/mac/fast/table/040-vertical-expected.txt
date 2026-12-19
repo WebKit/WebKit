@@ -17,10 +17,10 @@ layer at (0,0) size 785x2350
       RenderBlock {P} at (0,174) size 769x55
         RenderText {#text} at (0,0) size 152x18
           text run at (0,0) width 152: "The table height is: 100"
-        RenderBR {BR} at (151,0) size 1x18
+        RenderLineBreak {BR} at (151,0) size 1x18
         RenderText {#text} at (0,18) size 135x18
           text run at (0,18) width 135: "Column One is: 33%"
-        RenderBR {BR} at (134,18) size 1x18
+        RenderLineBreak {BR} at (134,18) size 1x18
         RenderText {#text} at (0,36) size 137x18
           text run at (0,36) width 137: "Column Two is: 67%"
       RenderTable {TABLE} at (0,254) size 40x601
@@ -34,10 +34,10 @@ layer at (0,0) size 785x2350
       RenderBlock {P} at (0,870) size 769x55
         RenderText {#text} at (0,0) size 152x18
           text run at (0,0) width 152: "The table height is: 600"
-        RenderBR {BR} at (151,0) size 1x18
+        RenderLineBreak {BR} at (151,0) size 1x18
         RenderText {#text} at (0,18) size 135x18
           text run at (0,18) width 135: "Column One is: 33%"
-        RenderBR {BR} at (134,18) size 1x18
+        RenderLineBreak {BR} at (134,18) size 1x18
         RenderText {#text} at (0,36) size 137x18
           text run at (0,36) width 137: "Column Two is: 67%"
       RenderTable {TABLE} at (0,950) size 56x601
@@ -57,10 +57,10 @@ layer at (0,0) size 785x2350
       RenderBlock {P} at (0,1566) size 769x55
         RenderText {#text} at (0,0) size 152x18
           text run at (0,0) width 152: "The table height is: 600"
-        RenderBR {BR} at (151,0) size 1x18
+        RenderLineBreak {BR} at (151,0) size 1x18
         RenderText {#text} at (0,18) size 135x18
           text run at (0,18) width 135: "Column One is: 33%"
-        RenderBR {BR} at (134,18) size 1x18
+        RenderLineBreak {BR} at (134,18) size 1x18
         RenderText {#text} at (0,36) size 137x18
           text run at (0,36) width 137: "Column Two is: 67%"
       RenderTable {TABLE} at (0,1646) size 40x601
@@ -76,10 +76,10 @@ layer at (0,0) size 785x2350
       RenderBlock {P} at (0,2262) size 769x55
         RenderText {#text} at (0,0) size 152x18
           text run at (0,0) width 152: "The table height is: 600"
-        RenderBR {BR} at (151,0) size 1x18
+        RenderLineBreak {BR} at (151,0) size 1x18
         RenderText {#text} at (0,18) size 135x18
           text run at (0,18) width 135: "Column One is: 33%"
-        RenderBR {BR} at (134,18) size 1x18
+        RenderLineBreak {BR} at (134,18) size 1x18
         RenderText {#text} at (0,36) size 137x18
           text run at (0,36) width 137: "Column Two is: 67%"
 layer at (8,252) size 769x2 clip at (0,0) size 0x0

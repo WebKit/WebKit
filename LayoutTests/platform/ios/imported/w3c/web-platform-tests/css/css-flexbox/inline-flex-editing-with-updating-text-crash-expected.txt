@@ -7,7 +7,7 @@ layer at (0,0) size 800x125
         RenderBlock {H1} at (0,0) size 784x82
           RenderInline {A} at (0,0) size 0x36
             RenderImage {IMG} at (0,30) size 0x0
-            RenderBR {BR} at (0,1) size 0x36
+            RenderLineBreak {BR} at (0,1) size 0x36
           RenderText {#text} at (0,43) size 84x36
             text run at (0,43) width 47: "AA"
             text run at (46,43) width 38: "\x{605}"

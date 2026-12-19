@@ -11,7 +11,7 @@ layer at (10,10) size 382x650 backgroundClip at (0,0) size 1188x585 clip at (0,0
     RenderBlock {P} at (0,16) size 382x58
       RenderText {#text} at (0,-4) size 300x19
         text run at (0,-3) width 300: "This image should not be split across columns."
-      RenderBR {BR} at (299,-4) size 1x19
+      RenderLineBreak {BR} at (299,-4) size 1x19
       RenderText {#text} at (0,11) size 377x48
         text run at (0,11) width 377: "The reason it should not be split is that the line contains no"
         text run at (0,25) width 376: "text and so we should be willing to allow it to sit at the top"

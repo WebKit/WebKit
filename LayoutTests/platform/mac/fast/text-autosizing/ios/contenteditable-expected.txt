@@ -12,7 +12,7 @@ layer at (0,0) size 800x600
           text run at (0,0) width 587: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. "
           text run at (0,31) width 592: "Maecenas eu nisl leo, vel commodo nibh. Fusce suscipit "
           text run at (0,62) width 535: "arcu eu elit vulputate non hendrerit velit consequat."
-        RenderBR {BR} at (534,62) size 1x31
+        RenderLineBreak {BR} at (534,62) size 1x31
         RenderText {#text} at (0,93) size 585x124
           text run at (0,93) width 585: "Etiam venenatis posuere nisl id sagittis. Fusce tincidunt "
           text run at (0,124) width 551: "velit at sapien porta ornare. Morbi egestas, diam nec "
@@ -30,7 +30,7 @@ layer at (0,0) size 800x600
                     text run at (0,0) width 587: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. "
                     text run at (0,31) width 592: "Maecenas eu nisl leo, vel commodo nibh. Fusce suscipit "
                     text run at (0,62) width 535: "arcu eu elit vulputate non hendrerit velit consequat."
-                  RenderBR {BR} at (534,62) size 1x31
+                  RenderLineBreak {BR} at (534,62) size 1x31
                   RenderText {#text} at (0,93) size 585x124
                     text run at (0,93) width 585: "Etiam venenatis posuere nisl id sagittis. Fusce tincidunt "
                     text run at (0,124) width 551: "velit at sapien porta ornare. Morbi egestas, diam nec "

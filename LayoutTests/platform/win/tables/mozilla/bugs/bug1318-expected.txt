@@ -7,7 +7,7 @@ layer at (0,0) size 800x600
         RenderTableSection {TBODY} at (0,0) size 784x143
           RenderTableRow {TR} at (0,0) size 784x79
             RenderTableCell {TD} at (0,0) size 785x79 [r=0 c=0 rs=1 cs=4]
-              RenderBR {BR} at (392,1) size 1x19
+              RenderLineBreak {BR} at (392,1) size 1x19
               RenderInline {FONT} at (0,0) size 781x56
                 RenderText {#text} at (2,21) size 781x37
                   text run at (2,21) width 177: "The Supreme Court says "
@@ -15,8 +15,8 @@ layer at (0,0) size 800x600
                   text run at (711,21) width 72: "children to"
                   text run at (256,40) width 137: "church-run schools. "
                   text run at (392,40) width 136: "What's your stand? "
-                RenderBR {BR} at (527,55) size 1x0
-                RenderBR {BR} at (392,59) size 1x18
+                RenderLineBreak {BR} at (527,55) size 1x0
+                RenderLineBreak {BR} at (392,59) size 1x18
               RenderText {#text} at (0,0) size 0x0
           RenderTableRow {TR} at (0,79) size 784x18
             RenderTableCell {TD} at (0,79) size 535x18 [r=1 c=0 rs=1 cs=1]

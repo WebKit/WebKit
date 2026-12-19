@@ -6,9 +6,9 @@ layer at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderText {#text} at (0,0) size 152x18
         text run at (0,0) width 152: "This page has an image."
-      RenderBR {BR} at (152,0) size 0x18
+      RenderLineBreak {BR} at (152,0) size 0x18
       RenderText {#text} at (0,18) size 407x18
         text run at (0,18) width 407: "The image load should be blocked by the content extension filter"
-      RenderBR {BR} at (407,18) size 0x18
+      RenderLineBreak {BR} at (407,18) size 0x18
       RenderImage {IMG} at (0,36) size 20x20
       RenderText {#text} at (0,0) size 0x0

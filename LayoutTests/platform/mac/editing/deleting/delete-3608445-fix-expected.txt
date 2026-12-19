@@ -34,8 +34,8 @@ layer at (0,0) size 800x600
         RenderInline {SPAN} at (14,14) size 199x84
           RenderText {#text} at (14,14) size 16x28
             text run at (14,14) width 16: "s "
-          RenderBR {BR} at (29,14) size 1x28
-          RenderBR {BR} at (14,42) size 0x28
+          RenderLineBreak {BR} at (29,14) size 1x28
+          RenderLineBreak {BR} at (14,42) size 0x28
           RenderText {#text} at (14,70) size 199x28
             text run at (14,70) width 6: " "
             text run at (20,70) width 85: "war. We "

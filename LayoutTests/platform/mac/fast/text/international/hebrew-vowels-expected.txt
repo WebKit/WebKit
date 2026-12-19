@@ -21,7 +21,7 @@ layer at (0,0) size 800x600
       RenderBlock {DIV} at (0,238) size 784x186
         RenderText {#text} at (0,0) size 49x93
           text run at (0,0) width 49 RTL: "\x{5E9}\x{5C1}"
-        RenderBR {BR} at (48,0) size 1x93
+        RenderLineBreak {BR} at (48,0) size 1x93
         RenderText {#text} at (0,92) size 49x93
           text run at (0,92) width 49 RTL: "\x{5E9}\x{5C2}"
         RenderText {#text} at (0,0) size 0x0

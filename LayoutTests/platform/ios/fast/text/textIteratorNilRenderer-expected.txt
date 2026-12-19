@@ -27,6 +27,6 @@ layer at (0,0) size 800x600
                       text run at (30,8) width 99: " Remember this location"
                   RenderText {#text} at (0,0) size 0x0
         RenderBlock (anonymous) at (0,41) size 784x20
-          RenderBR {BR} at (392,0) size 0x19
+          RenderLineBreak {BR} at (392,0) size 0x19
 layer at (221,13) size 244x14
   RenderBlock {DIV} at (6,3) size 246x15

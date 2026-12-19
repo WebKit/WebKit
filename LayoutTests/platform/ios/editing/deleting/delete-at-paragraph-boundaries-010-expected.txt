@@ -21,18 +21,18 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x108
           RenderText {#text} at (0,0) size 60x27
             text run at (0,0) width 60: "Tests:"
-          RenderBR {BR} at (59,0) size 1x27
+          RenderLineBreak {BR} at (59,0) size 1x27
           RenderText {#text} at (0,27) size 734x54
             text run at (0,27) width 734: "Deleting when a selection starts at the beginning of a text following a nested"
             text run at (0,54) width 678: "block, and extends out of the enclosing block into the following block."
-          RenderBR {BR} at (677,54) size 1x27
+          RenderLineBreak {BR} at (677,54) size 1x27
           RenderText {#text} at (0,81) size 549x27
             text run at (0,81) width 266: "FIXME: Currently broken! "
             text run at (265,81) width 284: "See rdar://problem/4099839/."
         RenderBlock {DIV} at (14,138) size 756x162
           RenderText {#text} at (0,0) size 184x27
             text run at (0,0) width 184: "Expected Results:"
-          RenderBR {BR} at (183,0) size 1x27
+          RenderLineBreak {BR} at (183,0) size 1x27
           RenderText {#text} at (0,27) size 744x135
             text run at (0,27) width 719: "Should see a total of five lines in the red box, with the third line inside of a"
             text run at (0,54) width 670: "nested red box. First line should be \"one\". Next line should be \"two\". "

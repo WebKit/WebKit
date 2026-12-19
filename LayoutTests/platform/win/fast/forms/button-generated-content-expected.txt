@@ -33,7 +33,7 @@ layer at (0,0) size 800x298
             text run at (47,3) width 36: "button"
         RenderText {#text} at (158,3) size 4x19
           text run at (158,3) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderButton {BUTTON} at (2,28) size 42x22 [color=#0000FF] [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
           RenderInline (generated) at (8,3) size 26x16
             RenderText at (8,3) size 26x16
@@ -48,7 +48,7 @@ layer at (0,0) size 800x298
               text run at (44,3) width 26: "after"
         RenderText {#text} at (132,29) size 4x19
           text run at (132,29) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderButton {BUTTON} at (2,67) size 16x6 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
         RenderText {#text} at (20,55) size 4x19
           text run at (20,55) width 4: " "
@@ -57,7 +57,7 @@ layer at (0,0) size 800x298
             text run at (8,3) width 36: "button"
         RenderText {#text} at (80,55) size 4x19
           text run at (80,55) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderButton {BUTTON} at (2,93) size 16x6 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
         RenderText {#text} at (20,81) size 4x19
           text run at (20,81) width 4: " "
@@ -66,7 +66,7 @@ layer at (0,0) size 800x298
             text run at (8,3) width 36: "button"
         RenderText {#text} at (80,81) size 4x19
           text run at (80,81) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderButton {BUTTON} at (2,106) size 55x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
           RenderInline (generated) at (8,3) size 39x16
             RenderText at (8,3) size 39x16
@@ -81,7 +81,7 @@ layer at (0,0) size 800x298
             text run at (47,3) width 36: "button"
         RenderText {#text} at (158,107) size 4x19
           text run at (158,107) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderButton {BUTTON} at (2,132) size 42x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
           RenderInline (generated) at (8,3) size 26x16
             RenderText at (8,3) size 26x16
@@ -96,7 +96,7 @@ layer at (0,0) size 800x298
               text run at (44,3) width 26: "after"
         RenderText {#text} at (132,133) size 4x19
           text run at (132,133) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderButton {BUTTON} at (2,158) size 55x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
           RenderInline (generated) at (8,3) size 39x16
             RenderText at (8,3) size 39x16
@@ -111,7 +111,7 @@ layer at (0,0) size 800x298
             text run at (47,3) width 36: "button"
         RenderText {#text} at (158,159) size 4x19
           text run at (158,159) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderButton {BUTTON} at (2,184) size 42x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
           RenderInline (generated) at (8,3) size 26x16
             RenderText at (8,3) size 26x16
@@ -126,4 +126,4 @@ layer at (0,0) size 800x298
               text run at (44,3) width 26: "after"
         RenderText {#text} at (132,185) size 4x19
           text run at (132,185) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0

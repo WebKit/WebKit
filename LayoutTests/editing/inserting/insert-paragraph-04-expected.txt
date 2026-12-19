@@ -30,7 +30,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (0,0) size 22x18
                 text run at (0,0) width 22: "foo"
             RenderBlock (anonymous) at (0,36) size 784x36
-              RenderBR {BR} at (0,0) size 0x18
+              RenderLineBreak {BR} at (0,0) size 0x18
               RenderText {#text} at (0,18) size 24x18
                 text run at (0,18) width 24: "bar"
 layer at (8,104) size 784x2 clip at (0,0) size 0x0

@@ -10,7 +10,7 @@ layer at (0,0) size 800x274
         RenderInline {b} at (0,0) size 74x19
           RenderText {#text} at (0,0) size 74x19
             text run at (0,0) width 74: "Example 1."
-        RenderBR {br} at (74,0) size 0x19
+        RenderLineBreak {br} at (74,0) size 0x19
         RenderText {#text} at (0,20) size 117x19
           text run at (0,20) width 117: "Table width=100%"
       RenderTable {table} at (0,92) size 784x30 [border: (1px outset #000000)]
@@ -23,7 +23,7 @@ layer at (0,0) size 800x274
         RenderInline {b} at (0,0) size 74x19
           RenderText {#text} at (0,0) size 74x19
             text run at (0,0) width 74: "Example 2."
-        RenderBR {br} at (74,0) size 0x19
+        RenderLineBreak {br} at (74,0) size 0x19
         RenderText {#text} at (0,20) size 405x19
           text run at (0,20) width 381: "No specific table width; text in second row exceeds text in first "
           text run at (381,20) width 24: "row"

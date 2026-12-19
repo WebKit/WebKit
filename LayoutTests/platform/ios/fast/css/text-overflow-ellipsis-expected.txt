@@ -6,12 +6,12 @@ layer at (0,0) size 800x740
       RenderBlock (anonymous) at (0,0) size 784x90
         RenderText {#text} at (0,0) size 573x18
           text run at (0,0) width 573: "This tests checks that the text-overflow:ellipsis property is handled correctly for bidi text."
-        RenderBR {BR} at (572,0) size 1x18
-        RenderBR {BR} at (0,18) size 0x18
+        RenderLineBreak {BR} at (572,0) size 1x18
+        RenderLineBreak {BR} at (0,18) size 0x18
         RenderText {#text} at (0,36) size 756x18
           text run at (0,36) width 756: "Pass if the ellipsis do not overlap the text and the underlines for the links are placed under the text and not the ellipsis."
-        RenderBR {BR} at (755,36) size 1x18
-        RenderBR {BR} at (0,54) size 0x18
+        RenderLineBreak {BR} at (755,36) size 1x18
+        RenderLineBreak {BR} at (0,54) size 0x18
         RenderText {#text} at (0,72) size 34x18
           text run at (0,72) width 34: "RTL:"
       RenderBlock (anonymous) at (0,132) size 784x18

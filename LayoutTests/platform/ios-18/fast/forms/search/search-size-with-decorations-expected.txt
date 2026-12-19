@@ -8,37 +8,37 @@ layer at (0,0) size 800x173
           RenderBlock {DIV} at (0,1) size 11x12
           RenderBlock {DIV} at (15,0) size 138x14
           RenderBlock {DIV} at (152,7) size 0x0
-      RenderBR {BR} at (165,0) size 1x19
+      RenderLineBreak {BR} at (165,0) size 1x19
       RenderTextControl {INPUT} at (0,23) size 166x22 [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
         RenderFlexibleBox {DIV} at (6,3) size 154x15
           RenderBlock {DIV} at (0,1) size 11x12
           RenderBlock {DIV} at (15,0) size 138x14
           RenderBlock {DIV} at (152,7) size 0x0
-      RenderBR {BR} at (165,22) size 1x20
+      RenderLineBreak {BR} at (165,22) size 1x20
       RenderTextControl {INPUT} at (0,45) size 166x23 [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
         RenderFlexibleBox {DIV} at (6,3) size 154x15
           RenderBlock {DIV} at (0,1) size 11x12
           RenderBlock {DIV} at (15,0) size 138x14
           RenderBlock {DIV} at (152,7) size 0x0
-      RenderBR {BR} at (165,44) size 1x20
+      RenderLineBreak {BR} at (165,44) size 1x20
       RenderTextControl {INPUT} at (0,68) size 166x22 [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
         RenderFlexibleBox {DIV} at (6,3) size 154x15
           RenderBlock {DIV} at (0,1) size 11x12
           RenderBlock {DIV} at (15,0) size 138x14
           RenderBlock {DIV} at (152,7) size 0x0
-      RenderBR {BR} at (165,67) size 1x20
+      RenderLineBreak {BR} at (165,67) size 1x20
       RenderTextControl {INPUT} at (0,90) size 166x23 [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
         RenderFlexibleBox {DIV} at (6,3) size 154x15
           RenderBlock {DIV} at (0,1) size 11x12
           RenderBlock {DIV} at (15,0) size 138x14
           RenderBlock {DIV} at (152,7) size 0x0
-      RenderBR {BR} at (165,89) size 1x20
+      RenderLineBreak {BR} at (165,89) size 1x20
       RenderTextControl {INPUT} at (0,113) size 166x22 [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
         RenderFlexibleBox {DIV} at (6,3) size 154x15
           RenderBlock {DIV} at (0,1) size 11x12
           RenderBlock {DIV} at (15,0) size 138x14
           RenderBlock {DIV} at (152,7) size 0x0
-      RenderBR {BR} at (165,112) size 1x20
+      RenderLineBreak {BR} at (165,112) size 1x20
       RenderTextControl {INPUT} at (0,135) size 306x23 [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
         RenderFlexibleBox {DIV} at (6,3) size 294x15
           RenderBlock {DIV} at (0,1) size 11x12

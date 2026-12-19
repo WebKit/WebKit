@@ -16,7 +16,7 @@ layer at (0,0) size 800x600
           text run at (0,0) width 764: "This bug only seems to occur if the bullet character is non-ASCII (has a Unicode value higher than 127). Non-breaking"
           text run at (0,18) width 285: "spaces (&#160;), however, are an exception."
       RenderBlock (anonymous) at (0,150) size 784x73
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderInline {FONT} at (0,18) size 334x54 [color=#CC0000]
           RenderText {#text} at (0,18) size 334x18
             text run at (0,18) width 70: "\x{BB} England "
@@ -24,12 +24,12 @@ layer at (0,0) size 800x600
             text run at (130,18) width 73: "\x{BB} Scotland "
             text run at (202,18) width 77: "\x{BB} Germany "
             text run at (278,18) width 56: "\x{BB} France"
-          RenderBR {BR} at (333,18) size 1x18
-          RenderBR {BR} at (0,36) size 0x18
+          RenderLineBreak {BR} at (333,18) size 1x18
+          RenderLineBreak {BR} at (0,36) size 0x18
           RenderText {#text} at (0,54) size 334x18
             text run at (0,54) width 70: "\x{BB} England "
             text run at (69,54) width 62: "\x{BB} Ireland "
             text run at (130,54) width 73: "\x{BB} Scotland "
             text run at (202,54) width 77: "\x{BB} Germany "
             text run at (278,54) width 56: "\x{BB} France"
-        RenderBR {BR} at (333,54) size 1x18
+        RenderLineBreak {BR} at (333,54) size 1x18

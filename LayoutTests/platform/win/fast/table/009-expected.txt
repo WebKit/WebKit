@@ -25,18 +25,18 @@ layer at (0,0) size 800x600
           text run at (2,22) width 30: "text. "
           text run at (32,22) width 48: "I should"
           text run at (2,42) width 57: "overflow."
-        RenderBR {BR} at (59,57) size 0x0
+        RenderLineBreak {BR} at (59,57) size 0x0
         RenderText {#text} at (2,62) size 90x19
           text run at (2,62) width 90: "I will overflow."
-        RenderBR {BR} at (92,77) size 0x0
+        RenderLineBreak {BR} at (92,77) size 0x0
         RenderText {#text} at (2,82) size 86x39
           text run at (2,82) width 86: "I definitely will"
           text run at (2,102) width 53: "overflow"
-        RenderBR {BR} at (55,117) size 0x0
+        RenderLineBreak {BR} at (55,117) size 0x0
         RenderText {#text} at (2,122) size 63x39
           text run at (2,122) width 63: "I promis. I"
           text run at (2,142) width 60: "lvoerflow."
-        RenderBR {BR} at (62,157) size 0x0
+        RenderLineBreak {BR} at (62,157) size 0x0
         RenderText {#text} at (2,162) size 41x19
           text run at (2,162) width 41: "Really."
       RenderBlock {P} at (0,74) size 800x0

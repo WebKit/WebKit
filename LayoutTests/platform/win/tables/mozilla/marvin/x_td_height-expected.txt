@@ -10,7 +10,7 @@ layer at (0,0) size 785x1646
               RenderText {#text} at (2,2) size 254x19
                 text run at (2,2) width 254: "The height of this cell should be 100 pixels"
       RenderBlock (anonymous) at (0,110) size 769x20
-        RenderBR {br} at (0,0) size 0x19
+        RenderLineBreak {br} at (0,0) size 0x19
       RenderTable {table} at (0,130) size 264x210 [border: (1px outset #000000)]
         RenderTableSection (anonymous) at (1,1) size 262x208
           RenderTableRow {tr} at (0,2) size 262x204
@@ -18,7 +18,7 @@ layer at (0,0) size 785x1646
               RenderText {#text} at (2,2) size 254x19
                 text run at (2,2) width 254: "The height of this cell should be 200 pixels"
       RenderBlock (anonymous) at (0,340) size 769x20
-        RenderBR {br} at (0,0) size 0x19
+        RenderLineBreak {br} at (0,0) size 0x19
       RenderTable {table} at (0,360) size 264x310 [border: (1px outset #000000)]
         RenderTableSection (anonymous) at (1,1) size 262x308
           RenderTableRow {tr} at (0,2) size 262x304
@@ -26,7 +26,7 @@ layer at (0,0) size 785x1646
               RenderText {#text} at (2,2) size 254x19
                 text run at (2,2) width 254: "The height of this cell should be 300 pixels"
       RenderBlock (anonymous) at (0,670) size 769x20
-        RenderBR {br} at (0,0) size 0x19
+        RenderLineBreak {br} at (0,0) size 0x19
       RenderTable {table} at (0,690) size 264x410 [border: (1px outset #000000)]
         RenderTableSection (anonymous) at (1,1) size 262x408
           RenderTableRow {tr} at (0,2) size 262x404
@@ -34,7 +34,7 @@ layer at (0,0) size 785x1646
               RenderText {#text} at (2,2) size 254x19
                 text run at (2,2) width 254: "The height of this cell should be 400 pixels"
       RenderBlock (anonymous) at (0,1100) size 769x20
-        RenderBR {br} at (0,0) size 0x19
+        RenderLineBreak {br} at (0,0) size 0x19
       RenderTable {table} at (0,1120) size 264x510 [border: (1px outset #000000)]
         RenderTableSection (anonymous) at (1,1) size 262x508
           RenderTableRow {tr} at (0,2) size 262x504

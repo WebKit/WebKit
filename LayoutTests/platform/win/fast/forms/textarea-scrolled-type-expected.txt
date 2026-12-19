@@ -6,10 +6,10 @@ layer at (0,0) size 800x600
       RenderBlock (anonymous) at (0,0) size 784x145
         RenderText {#text} at (0,0) size 478x19
           text run at (0,0) width 478: "This tests that typing in a scrolled textarea does not cause unnecessary scrolling."
-        RenderBR {BR} at (478,15) size 0x0
+        RenderLineBreak {BR} at (478,15) size 0x0
         RenderText {#text} at (183,125) size 4x19
           text run at (183,125) width 4: " "
-        RenderBR {BR} at (187,140) size 0x0
+        RenderLineBreak {BR} at (187,140) size 0x0
       RenderBlock {DIV} at (0,145) size 784x0
 layer at (10,30) size 179x116 clip at (11,31) size 162x114 scrollY 224 scrollHeight 338
   RenderTextControl {TEXTAREA} at (2,22) size 179x116 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
@@ -55,5 +55,5 @@ layer at (10,30) size 179x116 clip at (11,31) size 162x114 scrollY 224 scrollHei
         text run at (16,288) width 0: " "
         text run at (0,304) width 16: "20"
         text run at (16,304) width 0: " "
-      RenderBR {BR} at (0,320) size 0x16
+      RenderLineBreak {BR} at (0,320) size 0x16
 caret: position 49 of child 0 {#text} of child 0 {DIV} of {#document-fragment} of child 3 {TEXTAREA} of body

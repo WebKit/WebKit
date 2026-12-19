@@ -16,10 +16,10 @@ layer at (0,0) size 800x280
             text run at (0,-8) width 21: "T"
         RenderText {#text} at (23,0) size 389x19
           text run at (23,0) width 389: "he first letter here should look nicer because it uses glyph bounds"
-        RenderBR {BR} at (412,0) size 0x19
+        RenderLineBreak {BR} at (412,0) size 0x19
         RenderText {#text} at (23,20) size 485x19
           text run at (23,20) width 485: "This should make the top of the T line up with the line and not look shifted down."
-        RenderBR {BR} at (508,20) size 0x19
+        RenderLineBreak {BR} at (508,20) size 0x19
         RenderText {#text} at (0,40) size 428x19
           text run at (0,40) width 428: "Maybe we should do this by default for all first letters like Firefox does."
 layer at (8,28) size 384x128
@@ -28,7 +28,7 @@ layer at (8,28) size 384x128
       RenderText {#text} at (0,0) size 320x64
         text run at (0,0) width 320: "xxxxx"
     RenderInline {SPAN} at (0,0) size 64x128 [bgcolor=#008000]
-    RenderBR {BR} at (384,0) size 0x64
+    RenderLineBreak {BR} at (384,0) size 0x64
     RenderBlock {DIV} at (0,0) size 64x128 [bgcolor=#008000]
     RenderInline {SPAN} at (0,0) size 320x64 [color=#008000]
       RenderText {#text} at (64,64) size 320x64

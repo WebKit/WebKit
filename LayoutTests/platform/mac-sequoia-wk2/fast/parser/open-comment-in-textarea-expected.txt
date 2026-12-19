@@ -14,4 +14,4 @@ layer at (8,8) size 161x32 clip at (9,9) size 144x30 scrollHeight 56
         text run at (0,13) width 139: "This should be part of the "
         text run at (0,26) width 47: "textarea."
         text run at (46,26) width 1: " "
-      RenderBR {BR} at (0,39) size 0x13
+      RenderLineBreak {BR} at (0,39) size 0x13

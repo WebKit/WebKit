@@ -11,7 +11,7 @@ layer at (10,10) size 650x282
     RenderBlock {P} at (16,0) size 76x282
       RenderText {#text} at (0,0) size 19x277
         text run at (0,0) width 277: "This image should not be split across columns."
-      RenderBR {BR} at (0,277) size 19x0
+      RenderLineBreak {BR} at (0,277) size 19x0
       RenderText {#text} at (19,0) size 57x279
         text run at (19,0) width 276: "The reason it should not be split is that the line"
         text run at (38,0) width 279: "contains no text and so we should be willing to"

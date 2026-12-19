@@ -19,7 +19,7 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,2) size 23x18
                 text run at (2,2) width 23: "zap"
       RenderBlock (anonymous) at (0,46) size 769x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 165x18
           text run at (0,18) width 165: "Table fixed, no cells fixed"
       RenderTable {TABLE} at (0,82) size 500x28 [border: (1px outset #000000)]
@@ -35,7 +35,7 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,2) size 23x18
                 text run at (2,2) width 23: "zap"
       RenderBlock (anonymous) at (0,110) size 769x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 165x18
           text run at (0,18) width 165: "Table fixed, no cells fixed"
       RenderTable {TABLE} at (0,146) size 200x64 [border: (1px outset #000000)]
@@ -55,7 +55,7 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,20) size 23x18
                 text run at (2,2) width 23: "zap"
       RenderBlock (anonymous) at (0,210) size 769x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 157x18
           text run at (0,18) width 157: "Table auto, 1st cell fixed"
       RenderTable {TABLE} at (0,246) size 137x28 [border: (1px outset #000000)]
@@ -68,7 +68,7 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,2) size 21x18
                 text run at (2,2) width 21: "bar"
       RenderBlock (anonymous) at (0,274) size 769x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 162x18
           text run at (0,18) width 162: "Table fixed, 1st cell fixed"
       RenderTable {TABLE} at (0,310) size 500x28 [border: (1px outset #000000)]
@@ -81,7 +81,7 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,2) size 21x18
                 text run at (2,2) width 21: "bar"
       RenderBlock (anonymous) at (0,338) size 769x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 220x18
           text run at (0,18) width 220: "Table auto, 1st cell fixed too small"
       RenderTable {TABLE} at (0,374) size 274x28 [border: (1px outset #000000)]
@@ -94,7 +94,7 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,2) size 21x18
                 text run at (2,2) width 21: "bar"
       RenderBlock (anonymous) at (0,402) size 769x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 225x18
           text run at (0,18) width 225: "Table fixed, 1st cell fixed too small"
       RenderTable {TABLE} at (0,438) size 500x28 [border: (1px outset #000000)]
@@ -107,7 +107,7 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,2) size 21x18
                 text run at (2,2) width 21: "bar"
       RenderBlock (anonymous) at (0,466) size 769x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 173x18
           text run at (0,18) width 173: "Table auto, both cells fixed"
       RenderTable {TABLE} at (0,502) size 216x28 [border: (1px outset #000000)]
@@ -120,7 +120,7 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,2) size 21x18
                 text run at (2,2) width 21: "bar"
       RenderBlock (anonymous) at (0,530) size 769x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 178x18
           text run at (0,18) width 178: "Table fixed, both cells fixed"
       RenderTable {TABLE} at (0,566) size 500x28 [border: (1px outset #000000)]
@@ -133,7 +133,7 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,2) size 21x18
                 text run at (2,2) width 21: "bar"
       RenderBlock (anonymous) at (0,594) size 769x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 290x18
           text run at (0,18) width 290: "Table auto, both cells fixed, 1st one too small"
       RenderTable {TABLE} at (0,630) size 354x28 [border: (1px outset #000000)]
@@ -146,7 +146,7 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,2) size 21x18
                 text run at (2,2) width 21: "bar"
       RenderBlock (anonymous) at (0,658) size 769x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 330x18
           text run at (0,18) width 330: "Table fixed, both cells fixed, 1st cell fixed too small"
       RenderTable {TABLE} at (0,694) size 500x28 [border: (1px outset #000000)]
@@ -159,4 +159,4 @@ layer at (0,0) size 785x756
               RenderText {#text} at (2,2) size 21x18
                 text run at (2,2) width 21: "bar"
       RenderBlock (anonymous) at (0,722) size 769x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18

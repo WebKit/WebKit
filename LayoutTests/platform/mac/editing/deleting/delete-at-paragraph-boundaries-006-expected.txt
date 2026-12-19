@@ -17,14 +17,14 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x84
           RenderText {#text} at (0,0) size 60x28
             text run at (0,0) width 60: "Tests:"
-          RenderBR {BR} at (59,0) size 1x28
+          RenderLineBreak {BR} at (59,0) size 1x28
           RenderText {#text} at (0,28) size 733x56
             text run at (0,28) width 733: "Deleting when a selection starts in a blank line created by a block with a BR"
             text run at (0,56) width 545: "placeholder in it and extends to the end of the document."
         RenderBlock {DIV} at (14,114) size 756x112
           RenderText {#text} at (0,0) size 184x28
             text run at (0,0) width 184: "Expected Results:"
-          RenderBR {BR} at (183,0) size 1x28
+          RenderLineBreak {BR} at (183,0) size 1x28
           RenderText {#text} at (0,28) size 735x84
             text run at (0,28) width 711: "Should see the two lines in the red box. First line should be \"A\". Next one"
             text run at (0,56) width 735: "should be empty. Insertion point should be blinking at the start of the second"
@@ -35,5 +35,5 @@ layer at (0,0) size 800x600
             RenderText {#text} at (0,0) size 18x28
               text run at (0,0) width 18: "A"
           RenderBlock {P} at (2,30) size 780x28
-            RenderBR {BR} at (0,0) size 0x28
+            RenderLineBreak {BR} at (0,0) size 0x28
 caret: position 0 of child 0 {BR} of child 3 {P} of child 1 {DIV} of child 3 {DIV} of body

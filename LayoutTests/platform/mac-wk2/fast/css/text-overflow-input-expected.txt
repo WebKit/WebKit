@@ -9,7 +9,7 @@ layer at (0,0) size 800x362
       RenderBlock {P} at (0,34) size 784x102
         RenderText {#text} at (0,0) size 489x18
           text run at (0,0) width 489: "Apply \"text-overflow:clip\" to inputs. The following input should be clipped:"
-        RenderBR {BR} at (488,0) size 1x18
+        RenderLineBreak {BR} at (488,0) size 1x18
         RenderTextControl {INPUT} at (0,18) size 156x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
         RenderText {#text} at (155,18) size 5x19
           text run at (155,18) width 5: " "
@@ -32,7 +32,7 @@ layer at (0,0) size 800x362
         RenderTextControl {INPUT} at (0,39) size 156x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
           RenderFlexibleBox {DIV} at (7,4) size 142x13
             RenderBlock {DIV} at (0,0) size 142x13
-        RenderBR {BR} at (155,39) size 1x19
+        RenderLineBreak {BR} at (155,39) size 1x19
         RenderTextControl {INPUT} at (0,60) size 154x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
         RenderText {#text} at (153,60) size 5x19
           text run at (153,60) width 5: " "
@@ -59,7 +59,7 @@ layer at (0,0) size 800x362
       RenderBlock {P} at (0,152) size 784x102
         RenderText {#text} at (0,0) size 546x18
           text run at (0,0) width 546: "Apply \"text-overflow:ellipsis\" to inputs. The following input should show an ellipsis:"
-        RenderBR {BR} at (545,0) size 1x18
+        RenderLineBreak {BR} at (545,0) size 1x18
         RenderTextControl {INPUT} at (0,18) size 156x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
         RenderText {#text} at (155,18) size 5x19
           text run at (155,18) width 5: " "
@@ -82,7 +82,7 @@ layer at (0,0) size 800x362
         RenderTextControl {INPUT} at (0,39) size 156x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
           RenderFlexibleBox {DIV} at (7,4) size 142x13
             RenderBlock {DIV} at (0,0) size 142x13
-        RenderBR {BR} at (155,39) size 1x19
+        RenderLineBreak {BR} at (155,39) size 1x19
         RenderTextControl {INPUT} at (0,60) size 154x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
         RenderText {#text} at (153,60) size 5x19
           text run at (153,60) width 5: " "
@@ -109,7 +109,7 @@ layer at (0,0) size 800x362
       RenderBlock {P} at (0,270) size 784x60
         RenderText {#text} at (0,0) size 237x18
           text run at (0,0) width 237: "Dynamic style change text-overflow:"
-        RenderBR {BR} at (236,0) size 1x18
+        RenderLineBreak {BR} at (236,0) size 1x18
         RenderText {#text} at (0,18) size 247x19
           text run at (0,18) width 247: "Clip to ellipsis (should show ellipsis): "
         RenderTextControl {INPUT} at (246,18) size 157x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
@@ -117,7 +117,7 @@ layer at (0,0) size 800x362
           text run at (402,18) width 5: " "
         RenderTextControl {INPUT} at (406,18) size 156x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (561,18) size 1x19
+        RenderLineBreak {BR} at (561,18) size 1x19
         RenderText {#text} at (0,39) size 270x19
           text run at (0,39) width 270: "Ellipsis to clip (should not show ellipsis): "
         RenderTextControl {INPUT} at (269,39) size 157x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
@@ -125,7 +125,7 @@ layer at (0,0) size 800x362
           text run at (425,39) width 5: " "
         RenderTextControl {INPUT} at (429,39) size 157x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (585,39) size 1x19
+        RenderLineBreak {BR} at (585,39) size 1x19
 layer at (15,72) size 142x13 scrollWidth 288
   RenderBlock {DIV} at (7,4) size 142x13 [color=#A9A9A9]
     RenderText {#text} at (0,0) size 288x13

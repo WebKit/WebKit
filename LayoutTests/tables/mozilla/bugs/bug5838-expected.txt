@@ -17,7 +17,7 @@ layer at (0,0) size 800x600
             RenderTableCell {TH} at (2,5) size 34x40 [border: (1px inset #000000)] [r=0 c=3 rs=2 cs=1]
               RenderText {#text} at (2,5) size 29x18
                 text run at (2,2) width 29: "Red"
-              RenderBR {BR} at (2,5) size 1x18
+              RenderLineBreak {BR} at (2,5) size 1x18
               RenderText {#text} at (2,23) size 29x18
                 text run at (2,20) width 29: "eyes"
           RenderTableRow {TR} at (0,26) size 200x22

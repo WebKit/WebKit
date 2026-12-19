@@ -36,8 +36,7 @@ public:
     RenderLineBreak(HTMLElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderLineBreak();
 
-    // FIXME: The lies here keep render tree dump based test results unchanged.
-    ASCIILiteral renderName() const final { return isWBR() ? "RenderWordBreak"_s : "RenderBR"_s; }
+    ASCIILiteral renderName() const final { return "RenderLineBreak"_s; }
 
     IntRect linesBoundingBox() const;
 

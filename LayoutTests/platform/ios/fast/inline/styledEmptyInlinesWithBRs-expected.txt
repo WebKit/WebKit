@@ -8,7 +8,7 @@ layer at (18,10) size 764x102
     RenderText {#text} at (0,0) size 0x0
 layer at (18,10) size 35x36
   RenderInline (relative positioned) {SPAN} at (1,1) size 35x36 [bgcolor=#808080]
-    RenderBR {BR} at (1,1) size 0x18
+    RenderLineBreak {BR} at (1,1) size 0x18
     RenderText {#text} at (1,19) size 35x18
       text run at (1,19) width 35: "again"
 layer at (18,122) size 764x102

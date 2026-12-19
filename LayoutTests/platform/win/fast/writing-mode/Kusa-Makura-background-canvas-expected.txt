@@ -11,13 +11,13 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
           text run at (5,0) width 100: "\x{590F}\x{76EE}\x{6F31}\x{77F3}"
       RenderBlock {DIV} at (125,0) size 4150x492
         RenderBlock (anonymous) at (0,0) size 2353x492
-          RenderBR {BR} at (0,0) size 19x0
-          RenderBR {BR} at (20,0) size 19x0
-          RenderBR {BR} at (40,0) size 19x0
+          RenderLineBreak {BR} at (0,0) size 19x0
+          RenderLineBreak {BR} at (20,0) size 19x0
+          RenderLineBreak {BR} at (40,0) size 19x0
           RenderText {#text} at (60,0) size 19x104
             text run at (60,0) width 104: "\x{3000}\x{3000}\x{3000}\x{3000}\x{3000}\x{3000}\x{3000}\x{3000}\x{4E00}"
-          RenderBR {BR} at (60,104) size 19x0
-          RenderBR {BR} at (80,0) size 19x0
+          RenderLineBreak {BR} at (60,104) size 19x0
+          RenderLineBreak {BR} at (80,0) size 19x0
           RenderText {#text} at (111,0) size 19x11
             text run at (111,0) width 11: "\x{3000}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x32
@@ -31,7 +31,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,1) width 32: "\x{5C71}\x{8DEF}"
           RenderText {#text} at (111,43) size 19x176
             text run at (111,43) width 176: "\x{3092}\x{767B}\x{308A}\x{306A}\x{304C}\x{3089}\x{3001}\x{3053}\x{3046}\x{8003}\x{3048}\x{305F}\x{3002}"
-          RenderBR {BR} at (111,219) size 19x0
+          RenderLineBreak {BR} at (111,219) size 19x0
           RenderText {#text} at (142,0) size 19x11
             text run at (142,0) width 11: "\x{3000}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x16
@@ -101,7 +101,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
           RenderText {#text} at (142,449) size 39x487
             text run at (142,449) width 38: "\x{3060}\x{3002}\x{3068}"
             text run at (162,0) width 186: "\x{304B}\x{304F}\x{306B}\x{4EBA}\x{306E}\x{4E16}\x{306F}\x{4F4F}\x{307F}\x{306B}\x{304F}\x{3044}\x{3002}"
-          RenderBR {BR} at (162,186) size 19x0
+          RenderLineBreak {BR} at (162,186) size 19x0
           RenderText {#text} at (193,0) size 19x95
             text run at (193,0) width 95: "\x{3000}\x{4F4F}\x{307F}\x{306B}\x{304F}\x{3055}\x{304C}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x16
@@ -138,7 +138,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,0) width 16: "\x{753B}"
           RenderText {#text} at (224,212) size 19x73
             text run at (224,212) width 73: "\x{304C}\x{51FA}\x{6765}\x{308B}\x{3002}"
-          RenderBR {BR} at (224,285) size 19x0
+          RenderLineBreak {BR} at (224,285) size 19x0
           RenderText {#text} at (255,0) size 19x11
             text run at (255,0) width 11: "\x{3000}"
           RenderInline {STRONG} at (0,0) size 19x51
@@ -179,7 +179,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
               text run at (315,76) width 51: "\x{4EBA}\x{306E}\x{4E16}"
           RenderText {#text} at (315,127) size 19x176
             text run at (315,127) width 176: "\x{3088}\x{308A}\x{3082}\x{306A}\x{304A}\x{4F4F}\x{307F}\x{306B}\x{304F}\x{304B}\x{308D}\x{3046}\x{3002}"
-          RenderBR {BR} at (315,303) size 19x0
+          RenderLineBreak {BR} at (315,303) size 19x0
           RenderText {#text} at (346,0) size 19x451
             text run at (346,0) width 451: "\x{3000}\x{8D8A}\x{3059}\x{4E8B}\x{306E}\x{306A}\x{3089}\x{306C}\x{4E16}\x{304C}\x{4F4F}\x{307F}\x{306B}\x{304F}\x{3051}\x{308C}\x{3070}\x{3001}\x{4F4F}\x{307F}\x{306B}\x{304F}\x{3044}\x{6240}\x{3092}\x{3069}\x{308C}\x{307B}\x{3069}\x{304B}\x{3001}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x32
@@ -260,7 +260,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,0) width 16: "\x{5C0A}"
           RenderText {#text} at (439,271) size 19x38
             text run at (439,271) width 38: "\x{3068}\x{3044}\x{3002}"
-          RenderBR {BR} at (439,309) size 19x0
+          RenderLineBreak {BR} at (439,309) size 19x0
           RenderText {#text} at (470,0) size 19x207
             text run at (470,0) width 207: "\x{3000}\x{4F4F}\x{307F}\x{306B}\x{304F}\x{304D}\x{4E16}\x{304B}\x{3089}\x{3001}\x{4F4F}\x{307F}\x{306B}\x{304F}\x{304D}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x16
@@ -681,7 +681,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
           RenderText {#text} at (780,398) size 39x483
             text run at (780,398) width 85: "\x{3088}\x{308A}\x{3082}\x{5E78}\x{798F}\x{3067}"
             text run at (800,0) width 40: "\x{3042}\x{308B}\x{3002}"
-          RenderBR {BR} at (800,40) size 19x0
+          RenderLineBreak {BR} at (800,40) size 19x0
           RenderText {#text} at (831,0) size 19x246
             text run at (831,0) width 246: "\x{3000}\x{4E16}\x{306B}\x{4F4F}\x{3080}\x{3053}\x{3068}\x{4E8C}\x{5341}\x{5E74}\x{306B}\x{3057}\x{3066}\x{3001}\x{4F4F}\x{3080}\x{306B}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x32
@@ -835,7 +835,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
           RenderText {#text} at (1037,417) size 39x489
             text run at (1037,417) width 72: "\x{3089}\x{306C}\x{3002}\x{5B58}\x{5206}"
             text run at (1057,0) width 195: "\x{98DF}\x{3048}\x{3070}\x{3042}\x{3068}\x{304C}\x{4E0D}\x{6109}\x{5FEB}\x{3060}\x{3002}\x{2026}\x{2026}"
-          RenderBR {BR} at (1057,195) size 19x0
+          RenderLineBreak {BR} at (1057,195) size 19x0
           RenderText {#text} at (1088,0) size 19x11
             text run at (1088,0) width 11: "\x{3000}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x16
@@ -1027,7 +1027,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,0) width 16: "\x{4F55}"
           RenderText {#text} at (1212,59) size 19x114
             text run at (1212,59) width 114: "\x{306E}\x{4E8B}\x{3082}\x{306A}\x{304B}\x{3063}\x{305F}\x{3002}"
-          RenderBR {BR} at (1212,173) size 19x0
+          RenderLineBreak {BR} at (1212,173) size 19x0
           RenderText {#text} at (1243,0) size 19x212
             text run at (1243,0) width 212: "\x{3000}\x{7ACB}\x{3061}\x{4E0A}\x{304C}\x{308B}\x{6642}\x{306B}\x{5411}\x{3046}\x{3092}\x{898B}\x{308B}\x{3068}\x{3001}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x16
@@ -1290,7 +1290,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,0) width 32: "\x{96E3}\x{7FA9}"
           RenderText {#text} at (1460,379) size 19x26
             text run at (1460,379) width 26: "\x{3060}\x{3002}"
-          RenderBR {BR} at (1460,405) size 19x0
+          RenderLineBreak {BR} at (1460,405) size 19x0
           RenderText {#text} at (1491,0) size 19x182
             text run at (1491,0) width 182: "\x{3000}\x{571F}\x{3092}\x{306A}\x{3089}\x{3059}\x{3060}\x{3051}\x{306A}\x{3089}\x{3055}\x{307B}\x{3069}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x32
@@ -1486,7 +1486,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,0) width 32: "\x{4E03}\x{66F2}"
           RenderText {#text} at (1708,32) size 19x86
             text run at (1708,32) width 85: "\x{308A}\x{3078}\x{304B}\x{304B}\x{308B}\x{3002}"
-          RenderBR {BR} at (1708,117) size 19x1
+          RenderLineBreak {BR} at (1708,117) size 19x1
           RenderText {#text} at (1739,0) size 19x130
             text run at (1739,0) width 130: "\x{3000}\x{305F}\x{3061}\x{307E}\x{3061}\x{8DB3}\x{306E}\x{4E0B}\x{3067}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x32
@@ -1616,7 +1616,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,0) width 16: "\x{88E1}"
           RenderText {#text} at (1934,306) size 19x162
             text run at (1934,306) width 162: "\x{306B}\x{6B8B}\x{308B}\x{306E}\x{304B}\x{3082}\x{77E5}\x{308C}\x{306A}\x{3044}\x{3002}"
-          RenderBR {BR} at (1934,468) size 19x0
+          RenderLineBreak {BR} at (1934,468) size 19x0
           RenderText {#text} at (1965,0) size 19x11
             text run at (1965,0) width 11: "\x{3000}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x32
@@ -1734,7 +1734,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
           RenderText {#text} at (2089,246) size 39x487
             text run at (2089,246) width 241: "\x{308C}\x{9055}\x{3046}\x{3068}\x{304D}\x{306B}\x{3082}\x{5143}\x{6C17}\x{3088}\x{304F}\x{9CF4}\x{304D}\x{3064}\x{3065}\x{3051}\x{308B}"
             text run at (2109,0) width 107: "\x{3060}\x{308D}\x{3046}\x{3068}\x{601D}\x{3063}\x{305F}\x{3002}"
-          RenderBR {BR} at (2109,107) size 19x0
+          RenderLineBreak {BR} at (2109,107) size 19x0
           RenderText {#text} at (2140,0) size 19x169
             text run at (2140,0) width 169: "\x{3000}\x{6625}\x{306F}\x{7720}\x{304F}\x{306A}\x{308B}\x{3002}\x{732B}\x{306F}\x{9F20}\x{3092}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x16
@@ -1797,7 +1797,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
             text run at (2222,0) width 487: "\x{96C0}\x{306E}\x{9CF4}\x{304F}\x{306E}\x{306F}\x{53E3}\x{3067}\x{9CF4}\x{304F}\x{306E}\x{3067}\x{306F}\x{306A}\x{3044}\x{3001}\x{9B42}\x{5168}\x{4F53}\x{304C}\x{9CF4}\x{304F}\x{306E}\x{3060}\x{3002}\x{9B42}\x{306E}\x{6D3B}\x{52D5}\x{304C}\x{58F0}\x{306B}\x{3042}"
             text run at (2242,0) width 490: "\x{3089}\x{308F}\x{308C}\x{305F}\x{3082}\x{306E}\x{306E}\x{3046}\x{3061}\x{3067}\x{3001}\x{3042}\x{308C}\x{307B}\x{3069}\x{5143}\x{6C17}\x{306E}\x{3042}\x{308B}\x{3082}\x{306E}\x{306F}\x{306A}\x{3044}\x{3002}\x{3042}\x{3042}\x{6109}\x{5FEB}\x{3060}\x{3002}\x{3053}\x{3046}"
             text run at (2262,0) width 255: "\x{601D}\x{3063}\x{3066}\x{3001}\x{3053}\x{3046}\x{6109}\x{5FEB}\x{306B}\x{306A}\x{308B}\x{306E}\x{304C}\x{8A69}\x{3067}\x{3042}\x{308B}\x{3002}"
-          RenderBR {BR} at (2262,255) size 19x0
+          RenderLineBreak {BR} at (2262,255) size 19x0
           RenderText {#text} at (2282,0) size 19x486
             text run at (2282,0) width 486: "\x{3000}\x{305F}\x{3061}\x{307E}\x{3061}\x{30B7}\x{30A7}\x{30EC}\x{30FC}\x{306E}\x{96F2}\x{96C0}\x{306E}\x{8A69}\x{3092}\x{601D}\x{3044}\x{51FA}\x{3057}\x{3066}\x{3001}\x{53E3}\x{306E}\x{3046}\x{3061}\x{3067}\x{899A}\x{3048}\x{305F}\x{3068}\x{3053}\x{308D}\x{3060}\x{3051}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x34
@@ -1812,23 +1812,23 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
           RenderText {#text} at (2313,34) size 39x486
             text run at (2313,34) width 452: "\x{3057}\x{3066}\x{898B}\x{305F}\x{304C}\x{3001}\x{899A}\x{3048}\x{3066}\x{3044}\x{308B}\x{3068}\x{3053}\x{308D}\x{306F}\x{4E8C}\x{4E09}\x{53E5}\x{3057}\x{304B}\x{306A}\x{304B}\x{3063}\x{305F}\x{3002}\x{305D}\x{306E}\x{4E8C}\x{4E09}\x{53E5}\x{306E}"
             text run at (2333,0) width 159: "\x{306A}\x{304B}\x{306B}\x{3053}\x{3093}\x{306A}\x{306E}\x{304C}\x{3042}\x{308B}\x{3002}"
-          RenderBR {BR} at (2333,159) size 19x0
+          RenderLineBreak {BR} at (2333,159) size 19x0
         RenderBlock {DIV} at (2353,32) size 100x460
           RenderText {#text} at (0,0) size 19x175
             text run at (0,0) width 175: "\x{3000}\x{3000}We look before and after"
-          RenderBR {BR} at (0,175) size 19x0
+          RenderLineBreak {BR} at (0,175) size 19x0
           RenderText {#text} at (20,0) size 19x192
             text run at (20,0) width 192: "\x{3000}\x{3000}\x{3000}\x{3000}And pine for what is not:"
-          RenderBR {BR} at (20,192) size 19x0
+          RenderLineBreak {BR} at (20,192) size 19x0
           RenderText {#text} at (40,0) size 19x153
             text run at (40,0) width 153: "\x{3000}\x{3000}Our sincerest laughter"
-          RenderBR {BR} at (40,153) size 19x0
+          RenderLineBreak {BR} at (40,153) size 19x0
           RenderText {#text} at (60,0) size 19x200
             text run at (60,0) width 200: "\x{3000}\x{3000}\x{3000}\x{3000}With some pain is fraught;"
-          RenderBR {BR} at (60,200) size 19x0
+          RenderLineBreak {BR} at (60,200) size 19x0
           RenderText {#text} at (80,0) size 19x342
             text run at (80,0) width 342: "Our sweetest songs are those that tell of saddest thought."
-          RenderBR {BR} at (80,342) size 19x0
+          RenderLineBreak {BR} at (80,342) size 19x0
         RenderBlock (anonymous) at (2453,0) size 1696x492
           RenderText {#text} at (12,0) size 19x95
             text run at (12,0) width 95: "\x{300C}\x{524D}\x{3092}\x{307F}\x{3066}\x{306F}\x{3001}"
@@ -1889,7 +1889,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,0) width 16: "\x{7C60}"
           RenderText {#text} at (74,118) size 19x81
             text run at (74,118) width 81: "\x{308B}\x{3068}\x{305E}\x{77E5}\x{308C}\x{300D}"
-          RenderBR {BR} at (74,199) size 19x0
+          RenderLineBreak {BR} at (74,199) size 19x0
           RenderText {#text} at (94,0) size 50x476
             text run at (94,0) width 476: "\x{3000}\x{306A}\x{308B}\x{307B}\x{3069}\x{3044}\x{304F}\x{3089}\x{8A69}\x{4EBA}\x{304C}\x{5E78}\x{798F}\x{3067}\x{3082}\x{3001}\x{3042}\x{306E}\x{96F2}\x{96C0}\x{306E}\x{3088}\x{3046}\x{306B}\x{601D}\x{3044}\x{5207}\x{3063}\x{3066}\x{3001}\x{4E00}\x{5FC3}\x{4E0D}"
             text run at (125,0) width 261: "\x{4E71}\x{306B}\x{3001}\x{524D}\x{5F8C}\x{3092}\x{5FD8}\x{5374}\x{3057}\x{3066}\x{3001}\x{308F}\x{304C}\x{559C}\x{3073}\x{3092}\x{6B4C}\x{3046}"
@@ -1974,7 +1974,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,8) width 16: "\x{60B2}"
           RenderText {#text} at (249,99) size 19x330
             text run at (249,99) width 330: "\x{3082}\x{591A}\x{304B}\x{308D}\x{3046}\x{3002}\x{305D}\x{3093}\x{306A}\x{3089}\x{3070}\x{8A69}\x{4EBA}\x{306B}\x{306A}\x{308B}\x{306E}\x{3082}\x{8003}\x{3048}\x{7269}\x{3060}\x{3002}"
-          RenderBR {BR} at (249,429) size 19x0
+          RenderLineBreak {BR} at (249,429) size 19x0
           RenderText {#text} at (280,0) size 19x109
             text run at (280,0) width 109: "\x{3000}\x{3057}\x{3070}\x{3089}\x{304F}\x{306F}\x{8DEF}\x{304C}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x16
@@ -2058,7 +2058,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,0) width 32: "\x{5451}\x{6C17}"
           RenderText {#text} at (393,161) size 19x212
             text run at (393,161) width 212: "\x{306A}\x{3082}\x{306E}\x{3060}\x{3002}\x{307E}\x{305F}\x{8003}\x{3048}\x{3092}\x{3064}\x{3065}\x{3051}\x{308B}\x{3002}"
-          RenderBR {BR} at (393,373) size 19x0
+          RenderLineBreak {BR} at (393,373) size 19x0
           RenderText {#text} at (424,0) size 19x58
             text run at (424,0) width 58: "\x{3000}\x{8A69}\x{4EBA}\x{306B}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x16
@@ -2153,7 +2153,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
           RenderText {#text} at (537,323) size 39x482
             text run at (537,323) width 159: "\x{3044}\x{3082}\x{306E}\x{304C}\x{98DF}\x{3079}\x{3089}\x{308C}\x{306C}\x{304F}\x{3089}"
             text run at (557,0) width 98: "\x{3044}\x{306E}\x{4E8B}\x{3060}\x{308D}\x{3046}\x{3002}"
-          RenderBR {BR} at (557,98) size 19x0
+          RenderLineBreak {BR} at (557,98) size 19x0
           RenderText {#text} at (588,0) size 19x374
             text run at (588,0) width 374: "\x{3000}\x{3057}\x{304B}\x{3057}\x{82E6}\x{3057}\x{307F}\x{306E}\x{306A}\x{3044}\x{306E}\x{306F}\x{306A}\x{305C}\x{3060}\x{308D}\x{3046}\x{3002}\x{305F}\x{3060}\x{3053}\x{306E}\x{666F}\x{8272}\x{3092}\x{4E00}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x16
@@ -2305,7 +2305,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
           RenderText {#text} at (743,472) size 39x484
             text run at (743,472) width 12: "\x{3068}"
             text run at (763,0) width 306: "\x{3057}\x{3066}\x{9187}\x{306A}\x{308B}\x{8A69}\x{5883}\x{306B}\x{5165}\x{3089}\x{3057}\x{3080}\x{308B}\x{306E}\x{306F}\x{81EA}\x{7136}\x{3067}\x{3042}\x{308B}\x{3002}"
-          RenderBR {BR} at (763,306) size 19x0
+          RenderLineBreak {BR} at (763,306) size 19x0
           RenderText {#text} at (783,0) size 50x480
             text run at (783,0) width 480: "\x{3000}\x{604B}\x{306F}\x{3046}\x{3064}\x{304F}\x{3057}\x{304B}\x{308D}\x{3001}\x{5B5D}\x{3082}\x{3046}\x{3064}\x{304F}\x{3057}\x{304B}\x{308D}\x{3001}\x{5FE0}\x{541B}\x{611B}\x{56FD}\x{3082}\x{7D50}\x{69CB}\x{3060}\x{308D}\x{3046}\x{3002}\x{3057}\x{304B}\x{3057}\x{81EA}\x{8EAB}"
             text run at (814,0) width 47: "\x{304C}\x{305D}\x{306E}"
@@ -2366,7 +2366,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
           RenderText {#text} at (845,448) size 39x476
             text run at (845,448) width 28: "\x{3057}\x{304B}"
             text run at (865,0) width 41: "\x{306D}\x{308B}\x{3002}"
-          RenderBR {BR} at (865,41) size 19x0
+          RenderLineBreak {BR} at (865,41) size 19x0
           RenderText {#text} at (885,0) size 50x486
             text run at (885,0) width 486: "\x{3000}\x{3053}\x{308C}\x{304C}\x{308F}\x{304B}\x{308B}\x{305F}\x{3081}\x{306B}\x{306F}\x{3001}\x{308F}\x{304B}\x{308B}\x{3060}\x{3051}\x{306E}\x{4F59}\x{88D5}\x{306E}\x{3042}\x{308B}\x{7B2C}\x{4E09}\x{8005}\x{306E}\x{5730}\x{4F4D}\x{306B}\x{7ACB}\x{305F}"
             text run at (916,0) width 303: "\x{306D}\x{3070}\x{306A}\x{3089}\x{306C}\x{3002}\x{4E09}\x{8005}\x{306E}\x{5730}\x{4F4D}\x{306B}\x{7ACB}\x{3066}\x{3070}\x{3053}\x{305D}\x{829D}\x{5C45}\x{306F}"
@@ -2393,7 +2393,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,0) width 16: "\x{68DA}"
           RenderText {#text} at (967,16) size 19x380
             text run at (967,16) width 380: "\x{3078}\x{4E0A}\x{3052}\x{3066}\x{3044}\x{308B}\x{3002}\x{898B}\x{305F}\x{308A}\x{8AAD}\x{3093}\x{3060}\x{308A}\x{3059}\x{308B}\x{9593}\x{3060}\x{3051}\x{306F}\x{8A69}\x{4EBA}\x{3067}\x{3042}\x{308B}\x{3002}"
-          RenderBR {BR} at (967,396) size 19x0
+          RenderLineBreak {BR} at (967,396) size 19x0
           RenderText {#text} at (998,0) size 19x285
             text run at (998,0) width 285: "\x{3000}\x{305D}\x{308C}\x{3059}\x{3089}\x{3001}\x{666E}\x{901A}\x{306E}\x{829D}\x{5C45}\x{3084}\x{5C0F}\x{8AAC}\x{3067}\x{306F}\x{4EBA}\x{60C5}\x{3092}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x16
@@ -2465,7 +2465,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,1) width 16: "\x{5ACC}"
           RenderText {#text} at (1111,128) size 19x26
             text run at (1111,128) width 26: "\x{3060}\x{3002}"
-          RenderBR {BR} at (1111,154) size 19x0
+          RenderLineBreak {BR} at (1111,154) size 19x0
           RenderText {#text} at (1131,0) size 50x478
             text run at (1131,0) width 478: "\x{3000}\x{82E6}\x{3057}\x{3093}\x{3060}\x{308A}\x{3001}\x{6012}\x{3063}\x{305F}\x{308A}\x{3001}\x{9A12}\x{3044}\x{3060}\x{308A}\x{3001}\x{6CE3}\x{3044}\x{305F}\x{308A}\x{306F}\x{4EBA}\x{306E}\x{4E16}\x{306B}\x{3064}\x{304D}\x{3082}\x{306E}\x{3060}\x{3002}\x{4F59}\x{3082}"
             text run at (1162,0) width 125: "\x{4E09}\x{5341}\x{5E74}\x{306E}\x{9593}\x{305D}\x{308C}\x{3092}"
@@ -2629,7 +2629,7 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
                     text run at (0,0) width 32: "\x{96F2}\x{96C0}"
           RenderText {#text} at (1408,234) size 19x235
             text run at (1408,234) width 235: "\x{3092}\x{805E}\x{3044}\x{3066}\x{5606}\x{606F}\x{3057}\x{305F}\x{306E}\x{3082}\x{7121}\x{7406}\x{306F}\x{306A}\x{3044}\x{3002}"
-          RenderBR {BR} at (1408,469) size 19x0
+          RenderLineBreak {BR} at (1408,469) size 19x0
           RenderText {#text} at (1439,0) size 19x144
             text run at (1439,0) width 144: "\x{3000}\x{3046}\x{308C}\x{3057}\x{3044}\x{4E8B}\x{306B}\x{6771}\x{6D0B}\x{306E}"
           RenderRuby (inline) {RUBY} at (0,0) size 19x32
@@ -2900,4 +2900,4 @@ layer at (-3591,0) size 4391x585 backgroundClip at (0,0) size 4391x585 clip at (
           RenderText {#text} at (1656,380) size 39x481
             text run at (1656,380) width 101: "\x{306B}\x{3001}\x{3059}\x{3079}\x{3066}\x{3092}\x{5FD8}"
             text run at (1676,0) width 268: "\x{5374}\x{3057}\x{3066}\x{3050}\x{3063}\x{3059}\x{308A}\x{5BDD}\x{8FBC}\x{3080}\x{3088}\x{3046}\x{306A}\x{529F}\x{5FB3}\x{3067}\x{3042}\x{308B}\x{3002}"
-          RenderBR {BR} at (1676,268) size 19x0
+          RenderLineBreak {BR} at (1676,268) size 19x0

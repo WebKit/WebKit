@@ -84,7 +84,7 @@ layer at (0,0) size 785x1435
                   RenderSVGText {text} at (32,28) size 16x24 contains 1 chunk(s)
                     RenderSVGInlineText {#text} at (0,0) size 15x24
                       chunk 1 (middle anchor) text run 1 at (32.78,47.00) startOffset 0 endOffset 1 width 14.44: "K"
-            RenderBR {br} at (256,0) size 1x18
+            RenderLineBreak {br} at (256,0) size 1x18
             RenderEmbeddedObject {object} at (0,256) size 257x192
               layer at (0,0) size 256x192
                 RenderView at (0,0) size 256x192
@@ -266,7 +266,7 @@ layer at (0,0) size 785x1435
                     RenderSVGInlineText {#text} at (0,0) size 13x24
                       chunk 1 (middle anchor) text run 1 at (8.89,27.00) startOffset 0 endOffset 1 width 12.22: "T"
         RenderBlock {p} at (0,119) size 769x595 [color=#FFFFFF]
-          RenderBR {br} at (769,0) size 0x18
+          RenderLineBreak {br} at (769,0) size 0x18
           RenderText {#text} at (640,576) size 9x18
             text run at (640,576) width 9: ".."
         RenderBlock {p} at (0,729) size 769x579
@@ -299,7 +299,7 @@ layer at (0,0) size 785x1435
             text run at (0,0) width 762: "The test is successful, if all SVG elements resize exacly dependend on the width of the browser window, but keep their"
             text run at (0,18) width 636: "aspect ratio and relative position. The complete grid should always show a perfect rectangle object."
         RenderBlock {p} at (0,1375) size 769x37
-          RenderBR {br} at (0,0) size 0x18
+          RenderLineBreak {br} at (0,0) size 0x18
           RenderInline {a} at (0,0) size 33x18 [color=#0000EE]
             RenderText {#text} at (0,18) size 33x18
               text run at (0,18) width 33: "Back"

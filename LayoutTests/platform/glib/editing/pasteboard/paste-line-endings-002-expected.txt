@@ -23,7 +23,7 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x81
           RenderText {#text} at (0,0) size 59x27
             text run at (0,0) width 59: "Tests:"
-          RenderBR {BR} at (58,0) size 1x27
+          RenderLineBreak {BR} at (58,0) size 1x27
           RenderText {#text} at (0,27) size 162x27
             text run at (0,27) width 162: "Fix for this bug: "
           RenderInline {A} at (162,27) size 260x27 [color=#0000EE]
@@ -35,7 +35,7 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,111) size 756x81
           RenderText {#text} at (0,0) size 183x27
             text run at (0,0) width 183: "Expected Results:"
-          RenderBR {BR} at (183,0) size 0x27
+          RenderLineBreak {BR} at (183,0) size 0x27
           RenderText {#text} at (0,27) size 715x54
             text run at (0,27) width 707: "Should see two lines of text below, self-documenting themselves as \"line"
             text run at (0,54) width 715: "one\" and \"line two\". The insertion point must be at the start of \"line two\"."

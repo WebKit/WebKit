@@ -342,7 +342,7 @@ layer at (0,0) size 800x600
             text run at (123,42) width 7: " "
             text run at (129,42) width 113: " in Liberty, "
             text run at (241,42) width 386: "and dedicated to the proposition that all "
-          RenderBR {BR} at (626,42) size 1x28
+          RenderLineBreak {BR} at (626,42) size 1x28
           RenderText {#text} at (14,70) size 216x28
             text run at (14,70) width 216: "men are created equal."
         RenderText {#text} at (0,0) size 0x0

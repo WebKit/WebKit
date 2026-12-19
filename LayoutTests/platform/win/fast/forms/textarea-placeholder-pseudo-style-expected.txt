@@ -5,7 +5,7 @@ layer at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderText {#text} at (0,0) size 315x19
         text run at (0,0) width 315: "This tests that you can set the placeholder text color."
-      RenderBR {BR} at (315,15) size 0x0
+      RenderLineBreak {BR} at (315,15) size 0x0
       RenderText {#text} at (183,45) size 4x19
         text run at (183,45) width 4: " "
       RenderText {#text} at (370,45) size 4x19

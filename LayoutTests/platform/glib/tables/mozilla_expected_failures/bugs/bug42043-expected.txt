@@ -24,8 +24,8 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 26x18
                 text run at (2,2) width 26: "Test"
       RenderBlock (anonymous) at (0,98) size 784x36
-        RenderBR {BR} at (0,0) size 0x18
-        RenderBR {BR} at (0,18) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,18) size 0x18
       RenderBlock {P} at (0,150) size 784x36
         RenderText {#text} at (0,0) size 761x36
           text run at (0,0) width 761: "(2) Table with 1 column. Relative width value for column is \"0*\" with table width of 100%. The column should span the"
@@ -42,8 +42,8 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 26x18
                 text run at (2,2) width 26: "Test"
       RenderBlock (anonymous) at (0,230) size 784x36
-        RenderBR {BR} at (0,0) size 0x18
-        RenderBR {BR} at (0,18) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,18) size 0x18
       RenderBlock {P} at (0,282) size 784x54
         RenderText {#text} at (0,0) size 776x36
           text run at (0,0) width 776: "(3) Table with 2 columns. Relative width value for first column is \"0*\" and for column 2 is \"3*\". Table width is 100%. The"

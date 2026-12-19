@@ -6,11 +6,11 @@ layer at (0,0) size 800x600
       RenderBlock {P} at (0,0) size 784x18
         RenderText {#text} at (0,0) size 171x18
           text run at (0,0) width 171: "Tests: the colspan attribute"
-        RenderBR {BR} at (170,0) size 1x18
+        RenderLineBreak {BR} at (170,0) size 1x18
       RenderBlock {P} at (0,34) size 784x72
         RenderText {#text} at (0,0) size 75x18
           text run at (0,0) width 75: "Conditions:"
-        RenderBR {BR} at (74,0) size 1x18
+        RenderLineBreak {BR} at (74,0) size 1x18
         RenderText {#text} at (0,18) size 763x54
           text run at (0,18) width 668: "The colSpan attribute specifies the number of columns spanned by the current cell. The default value of "
           text run at (667,18) width 96: "this attribute is"
@@ -24,7 +24,7 @@ layer at (0,0) size 800x600
           text run at (721,18) width 26: "The"
           text run at (0,36) width 572: "second table tests the zero value. \"Just A\" should span \"A\" and \"Just B\" should span \"B.\""
       RenderBlock (anonymous) at (0,202) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,220) size 276x70 [border: (1px outset #000000)]
         RenderBlock {CAPTION} at (0,0) size 276x18
           RenderText {#text} at (28,0) size 220x18
@@ -63,7 +63,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 32x18
                 text run at (2,2) width 32: "eight"
       RenderBlock (anonymous) at (0,290) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,308) size 197x70 [border: (1px outset #000000)]
         RenderBlock {CAPTION} at (0,0) size 197x18
           RenderText {#text} at (14,0) size 168x18

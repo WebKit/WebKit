@@ -78,7 +78,7 @@ layer at (0,0) size 800x456
                   text run at (0,0) width 25: "Foo"
               RenderTableCell {DD} at (25,156) size 198x40 [r=6 c=1 rs=1 cs=1]
                 RenderBlock {DIV} at (0,0) size 198x40
-                  RenderBR {BR} at (0,0) size 0x19
+                  RenderLineBreak {BR} at (0,0) size 0x19
                   RenderText {#text} at (0,20) size 198x19
                     text run at (0,20) width 198: "Bar (should be aligned with Foo)"
 layer at (37,133) size 146x16

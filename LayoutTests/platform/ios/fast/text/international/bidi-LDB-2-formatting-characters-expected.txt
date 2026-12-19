@@ -360,7 +360,7 @@ layer at (0,0) size 800x578
               text run at (79,0) width 72: " DEF GHI "
               text run at (150,0) width 21 RTL: "\x{5D6}\x{5D7}\x{5D8}"
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (586,77) size 1x19
+        RenderLineBreak {BR} at (586,77) size 1x19
         RenderBlock {DIV} at (3,179) size 179x44 [border: (1px solid #008000)]
           RenderTable {TABLE} at (4,4) size 171x18
             RenderTableSection {TBODY} at (0,0) size 171x18

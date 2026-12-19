@@ -17,23 +17,23 @@ layer at (0,0) size 800x600
         RenderInline {SPAN} at (0,0) size 31x18
           RenderText {#text} at (0,0) size 31x18
             text run at (0,0) width 31: "issue"
-        RenderBR {BR} at (31,0) size 0x18
+        RenderLineBreak {BR} at (31,0) size 0x18
         RenderInline {SPAN} at (0,18) size 20x18
           RenderText {#text} at (0,18) size 20x18
             text run at (0,18) width 20: "fail"
-        RenderBR {BR} at (20,18) size 0x18
+        RenderLineBreak {BR} at (20,18) size 0x18
         RenderInline {A} at (0,36) size 120x18
           RenderText {#text} at (0,36) size 120x18
             text run at (0,36) width 120: "here is another link"
-        RenderBR {BR} at (120,36) size 0x18
+        RenderLineBreak {BR} at (120,36) size 0x18
         RenderInline {SPAN} at (0,54) size 19x18
           RenderText {#text} at (0,54) size 19x18
             text run at (0,54) width 19: "n/a"
-        RenderBR {BR} at (19,54) size 0x18
+        RenderLineBreak {BR} at (19,54) size 0x18
         RenderInline {SPAN} at (0,72) size 27x18
           RenderText {#text} at (0,72) size 27x18
             text run at (0,72) width 27: "pass"
-        RenderBR {BR} at (27,72) size 0x18
+        RenderLineBreak {BR} at (27,72) size 0x18
       RenderBlock {H1} at (0,209) size 784x38
         RenderText {#text} at (0,0) size 224x37
           text run at (0,0) width 224: "another heading"
@@ -41,4 +41,4 @@ layer at (0,0) size 800x600
         RenderInline {SPAN} at (0,0) size 19x18
           RenderText {#text} at (0,0) size 19x18
             text run at (0,0) width 19: "n/a"
-        RenderBR {BR} at (19,0) size 0x18
+        RenderLineBreak {BR} at (19,0) size 0x18

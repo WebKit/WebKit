@@ -30,7 +30,7 @@ layer at (0,0) size 800x600
           RenderText {#text} at (0,0) size 33x18
             text run at (0,0) width 33: "dolor"
       RenderBlock (anonymous) at (0,128) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock {DIV} at (0,146) size 76x60 [border: (3px solid #000000)]
         RenderBlock (anonymous) at (3,3) size 70x36
           RenderText {#text} at (0,0) size 42x36

@@ -37,27 +37,27 @@ layer at (0,0) size 800x600
       RenderBlock (floating) {DIV} at (312,142) size 300x162 [bgcolor=#FFFFE0]
         RenderText {#text} at (0,0) size 186x17
           text run at (0,0) width 186: "Curabiturpretium,quamquiss?"
-        RenderBR {BR} at (186,0) size 0x17
+        RenderLineBreak {BR} at (186,0) size 0x17
         RenderText {#text} at (0,18) size 298x17
           text run at (0,18) width 298: "empermalesuada,estliberofeugiatlibero,velfringi"
-        RenderBR {BR} at (298,18) size 0x17
+        RenderLineBreak {BR} at (298,18) size 0x17
         RenderText {#text} at (0,36) size 131x17
           text run at (0,36) width 131: "llaorcinibhsedneque-"
-        RenderBR {BR} at (131,36) size 0x17
+        RenderLineBreak {BR} at (131,36) size 0x17
         RenderText {#text} at (0,54) size 300x17
           text run at (0,54) width 300: "Quisqueeunullanonnisimolestieaccumsan.Etiam"
-        RenderBR {BR} at (300,54) size 0x17
+        RenderLineBreak {BR} at (300,54) size 0x17
         RenderText {#text} at (0,72) size 191x17
           text run at (0,72) width 191: "tellusurna,laoreetac,laoreetnon"
-        RenderBR {BR} at (191,72) size 0x17
+        RenderLineBreak {BR} at (191,72) size 0x17
         RenderText {#text} at (0,90) size 298x17
           text run at (0,90) width 298: "suscipitsed,sapien.Phasellusvehicula,sematposu"
-        RenderBR {BR} at (298,90) size 0x17
+        RenderLineBreak {BR} at (298,90) size 0x17
         RenderText {#text} at (0,108) size 221x17
           text run at (0,108) width 221: "erevehicula,auguenibhmolestienisl-"
-        RenderBR {BR} at (221,108) size 0x17
+        RenderLineBreak {BR} at (221,108) size 0x17
         RenderText {#text} at (0,126) size 298x17
           text run at (0,126) width 298: "necullamcorperlacusantevulputatepede.Nascetu"
-        RenderBR {BR} at (298,126) size 0x17
+        RenderLineBreak {BR} at (298,126) size 0x17
         RenderText {#text} at (0,144) size 89x17
           text run at (0,144) width 89: "rridiculusmus."

@@ -14,7 +14,7 @@ layer at (0,0) size 785x2447
       RenderBlock {P} at (0,88) size 220x95 [border: (10px solid #FF0000)]
         RenderText {#text} at (10,10) size 60x18
           text run at (10,10) width 60: "Line One"
-        RenderBR {BR} at (70,10) size 0x18
+        RenderLineBreak {BR} at (70,10) size 0x18
         RenderMenuList {SELECT} at (10,28) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
         RenderButton {INPUT} at (10,58) size 200x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
@@ -27,14 +27,14 @@ layer at (0,0) size 785x2447
       RenderBlock {P} at (0,233) size 220x68 [border: (10px solid #FF0000)]
         RenderText {#text} at (10,10) size 60x18
           text run at (10,10) width 60: "Line One"
-        RenderBR {BR} at (70,10) size 0x18
+        RenderLineBreak {BR} at (70,10) size 0x18
         RenderMenuList {SELECT} at (10,28) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
         RenderButton {INPUT} at (110,28) size 100x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
           RenderText {#text} at (42,4) size 16x18
             text run at (42,4) width 16: "Hi"
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (210,28) size 0x18
+        RenderLineBreak {BR} at (210,28) size 0x18
       RenderBlock (anonymous) at (0,317) size 769x18
         RenderText {#text} at (0,0) size 462x18
           text run at (0,0) width 462: "The block-level button with an auto width should be even with the select."
@@ -42,14 +42,14 @@ layer at (0,0) size 785x2447
         RenderBlock (anonymous) at (10,10) size 200x18
           RenderText {#text} at (0,0) size 60x18
             text run at (0,0) width 60: "Line One"
-          RenderBR {BR} at (60,0) size 0x18
+          RenderLineBreak {BR} at (60,0) size 0x18
           RenderMenuList {SELECT} at (0,18) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
           RenderText {#text} at (0,0) size 0x0
         RenderButton {INPUT} at (110,28) size 32x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
           RenderText {#text} at (8,4) size 16x18
             text run at (8,4) width 16: "Hi"
         RenderBlock (anonymous) at (10,55) size 200x18
-          RenderBR {BR} at (100,0) size 0x18
+          RenderLineBreak {BR} at (100,0) size 0x18
       RenderBlock (anonymous) at (0,450) size 769x18
         RenderText {#text} at (0,0) size 495x18
           text run at (0,0) width 495: "The block-level button with a percentage width should be even with the select."
@@ -57,21 +57,21 @@ layer at (0,0) size 785x2447
         RenderBlock (anonymous) at (10,10) size 200x18
           RenderText {#text} at (0,0) size 60x18
             text run at (0,0) width 60: "Line One"
-          RenderBR {BR} at (60,0) size 0x18
+          RenderLineBreak {BR} at (60,0) size 0x18
           RenderMenuList {SELECT} at (0,18) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
           RenderText {#text} at (0,0) size 0x0
         RenderButton {INPUT} at (110,28) size 100x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
           RenderText {#text} at (42,4) size 16x18
             text run at (42,4) width 16: "Hi"
         RenderBlock (anonymous) at (10,55) size 200x18
-          RenderBR {BR} at (100,0) size 0x18
+          RenderLineBreak {BR} at (100,0) size 0x18
       RenderBlock (anonymous) at (0,583) size 769x18
         RenderText {#text} at (0,0) size 463x18
           text run at (0,0) width 463: "The floating table with a percentage width should be even with the select."
       RenderBlock {P} at (0,617) size 220x68 [border: (10px solid #FF0000)]
         RenderText {#text} at (10,10) size 60x18
           text run at (10,10) width 60: "Line One"
-        RenderBR {BR} at (70,10) size 0x18
+        RenderLineBreak {BR} at (70,10) size 0x18
         RenderMenuList {SELECT} at (10,28) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
         RenderTable {TABLE} at (110,28) size 100x30 [border: (2px outset #000000)]
@@ -81,7 +81,7 @@ layer at (0,0) size 785x2447
                 RenderText {#text} at (2,2) size 35x18
                   text run at (2,2) width 35: "Table"
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (210,28) size 0x18
+        RenderLineBreak {BR} at (210,28) size 0x18
       RenderBlock (anonymous) at (0,701) size 769x36
         RenderText {#text} at (0,0) size 755x36
           text run at (0,0) width 755: "The floating table with an auto width should be even with the select and shrinks to use the available line width. THIS IS"
@@ -89,7 +89,7 @@ layer at (0,0) size 785x2447
       RenderBlock {P} at (0,753) size 220x134 [border: (10px solid #FF0000)]
         RenderText {#text} at (10,10) size 60x18
           text run at (10,10) width 60: "Line One"
-        RenderBR {BR} at (70,10) size 0x18
+        RenderLineBreak {BR} at (70,10) size 0x18
         RenderMenuList {SELECT} at (10,28) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
         RenderTable {TABLE} at (10,58) size 200x66 [border: (2px outset #000000)]
@@ -101,7 +101,7 @@ layer at (0,0) size 785x2447
                   text run at (2,20) width 161: "shrink so it can be next to"
                   text run at (2,38) width 90: "previous float."
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (110,28) size 0x18
+        RenderLineBreak {BR} at (110,28) size 0x18
       RenderBlock (anonymous) at (0,903) size 769x18
         RenderText {#text} at (0,0) size 730x18
           text run at (0,0) width 578: "The block-level table below has a percentage width and should still be even with the select. "
@@ -110,7 +110,7 @@ layer at (0,0) size 785x2447
         RenderBlock (anonymous) at (10,10) size 200x18
           RenderText {#text} at (0,0) size 60x18
             text run at (0,0) width 60: "Line One"
-          RenderBR {BR} at (60,0) size 0x18
+          RenderLineBreak {BR} at (60,0) size 0x18
           RenderMenuList {SELECT} at (0,18) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
           RenderText {#text} at (0,0) size 0x0
         RenderTable {TABLE} at (10,58) size 200x66 [border: (2px outset #000000)]
@@ -122,7 +122,7 @@ layer at (0,0) size 785x2447
                   text run at (2,20) width 161: "shrink so it can be next to"
                   text run at (2,38) width 90: "previous float."
         RenderBlock (anonymous) at (10,124) size 200x18
-          RenderBR {BR} at (0,0) size 0x18
+          RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock (anonymous) at (0,1105) size 769x18
         RenderText {#text} at (0,0) size 743x18
           text run at (0,0) width 545: "The block-level table below has an auto width and should still be even with the select. "
@@ -131,7 +131,7 @@ layer at (0,0) size 785x2447
         RenderBlock (anonymous) at (10,10) size 200x18
           RenderText {#text} at (0,0) size 60x18
             text run at (0,0) width 60: "Line One"
-          RenderBR {BR} at (60,0) size 0x18
+          RenderLineBreak {BR} at (60,0) size 0x18
           RenderMenuList {SELECT} at (0,18) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
           RenderText {#text} at (0,0) size 0x0
         RenderTable {TABLE} at (110,28) size 100x120 [border: (2px outset #000000)]
@@ -146,18 +146,18 @@ layer at (0,0) size 785x2447
                   text run at (2,74) width 54: "previous"
                   text run at (2,92) width 32: "float."
         RenderBlock (anonymous) at (10,148) size 200x18
-          RenderBR {BR} at (0,0) size 0x18
+          RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock (anonymous) at (0,1331) size 769x18
         RenderText {#text} at (0,0) size 538x18
           text run at (0,0) width 538: "The floating overflow section with a percentage width should be even with the select."
       RenderBlock {DIV} at (0,1349) size 220x146 [border: (10px solid #FF0000)]
         RenderText {#text} at (10,10) size 60x18
           text run at (10,10) width 60: "Line One"
-        RenderBR {BR} at (70,10) size 0x18
+        RenderLineBreak {BR} at (70,10) size 0x18
         RenderMenuList {SELECT} at (10,28) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (210,28) size 0x18
+        RenderLineBreak {BR} at (210,28) size 0x18
       RenderBlock (anonymous) at (0,1495) size 769x36
         RenderText {#text} at (0,0) size 728x36
           text run at (0,0) width 728: "The floating overflow section with an auto width should be even with the select and shrinks to use the available line"
@@ -165,11 +165,11 @@ layer at (0,0) size 785x2447
       RenderBlock {DIV} at (0,1531) size 220x122 [border: (10px solid #FF0000)]
         RenderText {#text} at (10,10) size 60x18
           text run at (10,10) width 60: "Line One"
-        RenderBR {BR} at (70,10) size 0x18
+        RenderLineBreak {BR} at (70,10) size 0x18
         RenderMenuList {SELECT} at (10,28) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (110,28) size 0x18
+        RenderLineBreak {BR} at (110,28) size 0x18
       RenderBlock (anonymous) at (0,1653) size 769x18
         RenderText {#text} at (0,0) size 649x18
           text run at (0,0) width 649: "The block-level overflow section below has a percentage width and should still be even with the select."
@@ -177,11 +177,11 @@ layer at (0,0) size 785x2447
         RenderBlock (anonymous) at (10,10) size 200x18
           RenderText {#text} at (0,0) size 60x18
             text run at (0,0) width 60: "Line One"
-          RenderBR {BR} at (60,0) size 0x18
+          RenderLineBreak {BR} at (60,0) size 0x18
           RenderMenuList {SELECT} at (0,18) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
           RenderText {#text} at (0,0) size 0x0
         RenderBlock (anonymous) at (10,136) size 200x18
-          RenderBR {BR} at (0,0) size 0x18
+          RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock (anonymous) at (0,1835) size 769x36
         RenderText {#text} at (0,0) size 752x36
           text run at (0,0) width 620: "The block-level overflow section below has an auto width and should still be even with the select. "
@@ -191,22 +191,22 @@ layer at (0,0) size 785x2447
         RenderBlock (anonymous) at (10,10) size 200x18
           RenderText {#text} at (0,0) size 60x18
             text run at (0,0) width 60: "Line One"
-          RenderBR {BR} at (60,0) size 0x18
+          RenderLineBreak {BR} at (60,0) size 0x18
           RenderMenuList {SELECT} at (0,18) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
           RenderText {#text} at (0,0) size 0x0
         RenderBlock (anonymous) at (10,136) size 200x18
-          RenderBR {BR} at (0,0) size 0x18
+          RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock (anonymous) at (0,2035) size 769x18
         RenderText {#text} at (0,0) size 446x18
           text run at (0,0) width 446: "The floating hr with a percentage width should be even with the select."
       RenderBlock {DIV} at (0,2053) size 220x68 [border: (10px solid #FF0000)]
         RenderText {#text} at (10,10) size 60x18
           text run at (10,10) width 60: "Line One"
-        RenderBR {BR} at (70,10) size 0x18
+        RenderLineBreak {BR} at (70,10) size 0x18
         RenderMenuList {SELECT} at (10,28) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (196,28) size 0x18
+        RenderLineBreak {BR} at (196,28) size 0x18
       RenderBlock (anonymous) at (0,2121) size 769x36
         RenderText {#text} at (0,0) size 750x36
           text run at (0,0) width 750: "The floating hr below should still be even with the select and shrinks to use its intrinsic width (which is basically like 1-"
@@ -214,11 +214,11 @@ layer at (0,0) size 785x2447
       RenderBlock {DIV} at (0,2157) size 220x68 [border: (10px solid #FF0000)]
         RenderText {#text} at (10,10) size 60x18
           text run at (10,10) width 60: "Line One"
-        RenderBR {BR} at (70,10) size 0x18
+        RenderLineBreak {BR} at (70,10) size 0x18
         RenderMenuList {SELECT} at (10,28) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (116,28) size 0x18
+        RenderLineBreak {BR} at (116,28) size 0x18
       RenderBlock (anonymous) at (0,2225) size 769x18
         RenderText {#text} at (0,0) size 557x18
           text run at (0,0) width 557: "The block-level hr below has a percentage width and should still be even with the select."
@@ -226,11 +226,11 @@ layer at (0,0) size 785x2447
         RenderBlock (anonymous) at (10,10) size 200x18
           RenderText {#text} at (0,0) size 60x18
             text run at (0,0) width 60: "Line One"
-          RenderBR {BR} at (60,0) size 0x18
+          RenderLineBreak {BR} at (60,0) size 0x18
           RenderMenuList {SELECT} at (0,18) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
           RenderText {#text} at (0,0) size 0x0
         RenderBlock (anonymous) at (10,68) size 200x18
-          RenderBR {BR} at (0,0) size 0x18
+          RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock (anonymous) at (0,2339) size 769x18
         RenderText {#text} at (0,0) size 623x18
           text run at (0,0) width 528: "The block-level hr below has an auto width and should still be even with the select. "
@@ -239,11 +239,11 @@ layer at (0,0) size 785x2447
         RenderBlock (anonymous) at (10,10) size 200x18
           RenderText {#text} at (0,0) size 60x18
             text run at (0,0) width 60: "Line One"
-          RenderBR {BR} at (60,0) size 0x18
+          RenderLineBreak {BR} at (60,0) size 0x18
           RenderMenuList {SELECT} at (0,18) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
           RenderText {#text} at (0,0) size 0x0
         RenderBlock (anonymous) at (10,46) size 200x18
-          RenderBR {BR} at (100,0) size 0x18
+          RenderLineBreak {BR} at (100,0) size 0x18
 layer at (8,52) size 769x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,44) size 769x2 [color=#808080] [border: (1px inset #808080)]
 layer at (19,125) size 98x28

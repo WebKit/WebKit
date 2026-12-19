@@ -75,11 +75,11 @@ layer at (0,0) size 800x600
                                                           RenderText {#text} at (2,2) size 57x18
                                                             text run at (2,2) width 57: "Cartoons"
       RenderBlock (anonymous) at (0,233) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock {P} at (0,267) size 784x55
         RenderText {#text} at (0,0) size 553x18
           text run at (0,0) width 553: "The second (nested) table below has fixed widths 300px, 500px, 200px (outer to inner)."
-        RenderBR {BR} at (553,0) size 0x18
+        RenderLineBreak {BR} at (553,0) size 0x18
         RenderText {#text} at (0,18) size 65x18
           text run at (0,18) width 65: "When the "
         RenderInline {CODE} at (65,21) size 56x16
@@ -92,7 +92,7 @@ layer at (0,0) size 800x600
             text run at (237,21) width 104: "'onMouseOver'"
         RenderText {#text} at (341,18) size 212x18
           text run at (341,18) width 212: ", the outer table reflows to 300px,"
-        RenderBR {BR} at (553,18) size 0x18
+        RenderLineBreak {BR} at (553,18) size 0x18
         RenderText {#text} at (0,37) size 303x17
           text run at (0,37) width 303: "clipping the middle (500px) table in the process."
       RenderTable {TABLE} at (0,337) size 300x29 [border: (1px outset #000000)]
@@ -102,7 +102,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 174x18
                 text run at (2,2) width 174: "300px wide for comparison"
       RenderBlock (anonymous) at (0,365) size 784x19
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,383) size 510x49 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 508x46
           RenderTableRow {TR} at (0,2) size 508x42

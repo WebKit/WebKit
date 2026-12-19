@@ -12,7 +12,7 @@ layer at (0,0) size 800x600
           layer at (0,0) size 300x150
             RenderBlock {HTML} at (0,0) size 300x150
               RenderBody {BODY} at (8,8) size 284x134 [bgcolor=#FF0000]
-        RenderBR {BR} at (623,140) size 0x17
+        RenderLineBreak {BR} at (623,140) size 0x17
         RenderText {#text} at (163,293) size 158x18
           text run at (163,293) width 158: "This should be centered. "
         RenderEmbeddedObject {OBJECT} at (321,157) size 300x151
@@ -21,4 +21,4 @@ layer at (0,0) size 800x600
           layer at (0,0) size 300x150
             RenderBlock {HTML} at (0,0) size 300x150
               RenderBody {BODY} at (8,8) size 284x134 [bgcolor=#FF0000]
-        RenderBR {BR} at (621,293) size 0x18
+        RenderLineBreak {BR} at (621,293) size 0x18

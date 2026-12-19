@@ -25,7 +25,7 @@ layer at (0,0) size 800x585
         RenderText {#text} at (0,0) size 189x17
           text run at (0,0) width 189: "Cloned Node with deep=false"
       RenderBlock {DIV} at (0,115) size 784x40 [bgcolor=#FFFF00] [border: (2px ridge #000000)]
-        RenderBR {BR} at (2,2) size 0x34
+        RenderLineBreak {BR} at (2,2) size 0x34
       RenderBlock (anonymous) at (0,154) size 784x19
         RenderText {#text} at (0,0) size 184x17
           text run at (0,0) width 184: "Cloned Node with deep=true"

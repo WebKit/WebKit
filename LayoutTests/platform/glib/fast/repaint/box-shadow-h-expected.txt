@@ -20,7 +20,7 @@ layer at (0,0) size 800x514
         RenderBlock {P} at (0,453) size 121x37
           RenderText {#text} at (0,0) size 84x18
             text run at (0,0) width 84: "Lorem ipsum"
-          RenderBR {BR} at (84,0) size 0x18
+          RenderLineBreak {BR} at (84,0) size 0x18
           RenderText {#text} at (0,18) size 85x18
             text run at (0,18) width 85: "dolor sit amet"
       RenderBlock (floating) {DIV} at (131,0) size 121x454

@@ -6,14 +6,14 @@ layer at (0,0) size 800x1198
       RenderBlock (anonymous) at (0,0) size 784x18
         RenderText {#text} at (0,0) size 278x18
           text run at (0,0) width 278: "line-height settings not reflected in textarea"
-        RenderBR {BR} at (277,0) size 1x18
+        RenderLineBreak {BR} at (277,0) size 1x18
       RenderBlock {P} at (0,34) size 784x264
         RenderText {#text} at (0,0) size 84x18
           text run at (0,0) width 84: "TEXTAREA"
-        RenderBR {BR} at (83,0) size 1x18
+        RenderLineBreak {BR} at (83,0) size 1x18
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (415,209) size 1x19
-        RenderBR {BR} at (0,227) size 0x19
+        RenderLineBreak {BR} at (415,209) size 1x19
+        RenderLineBreak {BR} at (0,227) size 0x19
         RenderText {#text} at (0,245) size 148x19
           text run at (0,245) width 148: "PARAGRAPH - works"
       RenderBlock {P} at (0,313) size 402x203 [border: (1px dotted #C0C0C0)]
@@ -21,32 +21,32 @@ layer at (0,0) size 800x1198
           text run at (1,19) width 384: "Demo text here that wraps a bit and should demonstrate"
           text run at (1,72) width 184: "the goodness of line-height"
       RenderBlock (anonymous) at (0,528) size 784x37
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 81x18
           text run at (0,18) width 81: "DIV - works"
-        RenderBR {BR} at (80,18) size 1x18
+        RenderLineBreak {BR} at (80,18) size 1x18
       RenderBlock {DIV} at (0,564) size 402x203 [border: (1px dotted #C0C0C0)]
         RenderText {#text} at (1,19) size 384x71
           text run at (1,19) width 384: "Demo text here that wraps a bit and should demonstrate"
           text run at (1,72) width 184: "the goodness of line-height"
       RenderBlock (anonymous) at (0,766) size 784x408
-        RenderBR {BR} at (0,0) size 0x18
-        RenderBR {BR} at (0,18) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,18) size 0x18
         RenderText {#text} at (0,36) size 125x18
           text run at (0,36) width 125: "Un-Styled Textarea"
-        RenderBR {BR} at (124,36) size 1x18
+        RenderLineBreak {BR} at (124,36) size 1x18
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (167,71) size 0x19
-        RenderBR {BR} at (0,89) size 0x19
+        RenderLineBreak {BR} at (167,71) size 0x19
+        RenderLineBreak {BR} at (0,89) size 0x19
         RenderText {#text} at (0,107) size 216x19
           text run at (0,107) width 216: "Totally Blank Un-Styled Textarea"
-        RenderBR {BR} at (215,107) size 1x19
+        RenderLineBreak {BR} at (215,107) size 1x19
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (167,143) size 0x19
-        RenderBR {BR} at (0,161) size 0x19
+        RenderLineBreak {BR} at (167,143) size 0x19
+        RenderLineBreak {BR} at (0,161) size 0x19
         RenderText {#text} at (0,179) size 212x19
           text run at (0,179) width 212: "Totally Blank STYLED Textarea"
-        RenderBR {BR} at (211,179) size 1x19
+        RenderLineBreak {BR} at (211,179) size 1x19
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,1189) size 784x0
 layer at (8,60) size 415x206 clip at (9,61) size 413x204

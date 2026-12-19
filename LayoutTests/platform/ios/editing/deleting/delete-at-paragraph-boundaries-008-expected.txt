@@ -22,14 +22,14 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x81
           RenderText {#text} at (0,0) size 60x27
             text run at (0,0) width 60: "Tests:"
-          RenderBR {BR} at (59,0) size 1x27
+          RenderLineBreak {BR} at (59,0) size 1x27
           RenderText {#text} at (0,27) size 682x54
             text run at (0,27) width 682: "Deleting when a selection starts in the middle of the last paragraph and"
             text run at (0,54) width 344: "extends to the end of that paragraph"
         RenderBlock {DIV} at (14,111) size 756x108
           RenderText {#text} at (0,0) size 184x27
             text run at (0,0) width 184: "Expected Results:"
-          RenderBR {BR} at (183,0) size 1x27
+          RenderLineBreak {BR} at (183,0) size 1x27
           RenderText {#text} at (0,27) size 733x81
             text run at (0,27) width 733: "Should see the four lines in the red box. First line should be \"one\". Next one"
             text run at (0,54) width 167: "should be \"two\". "

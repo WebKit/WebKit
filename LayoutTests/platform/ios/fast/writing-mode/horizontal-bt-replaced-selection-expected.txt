@@ -5,7 +5,7 @@ layer at (0,433) size 800x167
     RenderBody {BODY} at (8,8) size 784x151
       RenderText {#text} at (0,1) size 391x40
         text run at (0,1) width 391: "This is the first line of text."
-      RenderBR {BR} at (390,1) size 1x40
+      RenderLineBreak {BR} at (390,1) size 1x40
       RenderImage {IMG} at (0,50) size 20x51 [bgcolor=#008000]
       RenderText {#text} at (20,43) size 379x40
         text run at (20,43) width 379: " This is the second line of "

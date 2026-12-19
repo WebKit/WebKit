@@ -13,7 +13,7 @@ layer at (0,0) size 800x600
                     RenderTableCell {TD} at (2,2) size 446x101 [border: (1px inset #000000)] [r=0 c=0 rs=1 cs=1]
                       RenderText {#text} at (2,2) size 188x19
                         text run at (2,2) width 188: "Mozilla To Be Dually-Licensed"
-                      RenderBR {BR} at (190,17) size 0x0
+                      RenderLineBreak {BR} at (190,17) size 0x0
                       RenderText {#text} at (2,35) size 197x19
                         text run at (2,35) width 197: "Plans are underway to make the "
                       RenderInline {FONT} at (0,0) size 99x36 [color=#0000FF]
@@ -24,14 +24,14 @@ layer at (0,0) size 800x600
                         text run at (2,59) width 146: "dual MPL/GPL license. "
                         text run at (148,59) width 230: "See the for more info. We're gathering"
                         text run at (2,79) width 243: "contributor input now, in the newsgroup."
-                      RenderBR {BR} at (245,94) size 0x0
+                      RenderLineBreak {BR} at (245,94) size 0x0
             RenderTableCell {TD} at (459,25) size 322x65 [border: (1px inset #000000)] [r=0 c=1 rs=1 cs=1]
               RenderText {#text} at (2,2) size 303x60
                 text run at (2,3) width 251: "This status update contains information on"
                 text run at (2,23) width 303: "MailNews, XML/DOM, XPToolkit, Architecture,"
                 text run at (2,43) width 192: "Bidi, Necko/Imglib, and more..."
       RenderBlock (anonymous) at (0,117) size 784x46
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderButton {INPUT} at (2,22) size 61x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
           RenderText {#text} at (8,3) size 45x16
             text run at (8,3) width 45: "Reload"

@@ -13,7 +13,7 @@ layer at (0,0) size 800x412
             RenderTableCell {TD} at (2,2) size 59x38 [r=0 c=0 rs=1 cs=1]
               RenderText {#text} at (1,1) size 57x18
                 text run at (1,1) width 57: "Centered"
-              RenderBR {BR} at (58,1) size 0x18
+              RenderLineBreak {BR} at (58,1) size 0x18
               RenderText {#text} at (1,19) size 24x18
                 text run at (1,19) width 24: "OK"
       RenderBlock {P} at (0,110) size 784x6 [border: (3px solid #800080)]
@@ -27,7 +27,7 @@ layer at (0,0) size 800x412
             RenderTableCell {TD} at (2,2) size 59x38 [r=0 c=0 rs=1 cs=1]
               RenderText {#text} at (1,1) size 57x18
                 text run at (1,1) width 57: "Centered"
-              RenderBR {BR} at (58,1) size 0x18
+              RenderLineBreak {BR} at (58,1) size 0x18
               RenderText {#text} at (1,19) size 45x18
                 text run at (1,19) width 45: "SHIFT"
       RenderBlock {P} at (0,242) size 784x6 [border: (3px solid #800080)]
@@ -41,7 +41,7 @@ layer at (0,0) size 800x412
             RenderTableCell {TD} at (2,2) size 59x38 [r=0 c=0 rs=1 cs=1]
               RenderText {#text} at (1,1) size 57x18
                 text run at (1,1) width 57: "Centered"
-              RenderBR {BR} at (58,1) size 0x18
+              RenderLineBreak {BR} at (58,1) size 0x18
               RenderText {#text} at (1,19) size 55x18
                 text run at (1,19) width 55: "NOSTD"
       RenderBlock {P} at (0,374) size 784x6 [border: (3px solid #800080)]

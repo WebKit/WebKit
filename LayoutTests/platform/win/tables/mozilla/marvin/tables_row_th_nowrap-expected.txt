@@ -8,7 +8,7 @@ layer at (0,0) size 800x600
           text run at (0,0) width 691: "The table heading (The EggPlant Exchange) should not wrap when window is resized. However, the cell below the "
           text run at (691,0) width 70: "heading will"
           text run at (0,20) width 117: "wrap atuomatically."
-        RenderBR {BR} at (117,35) size 0x0
+        RenderLineBreak {BR} at (117,35) size 0x0
       RenderTable {TABLE} at (0,40) size 237x56 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 235x54
           RenderTableRow {TR} at (0,2) size 235x24

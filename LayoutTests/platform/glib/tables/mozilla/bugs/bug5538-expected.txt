@@ -28,11 +28,11 @@ layer at (0,0) size 800x600
         RenderBlock (anonymous) at (0,0) size 784x54
           RenderText {#text} at (0,0) size 471x18
             text run at (0,0) width 471: "When removing <A HREF=\"...\"> surrounding logo image in first row and"
-          RenderBR {BR} at (470,0) size 1x18
+          RenderLineBreak {BR} at (470,0) size 1x18
           RenderText {#text} at (0,18) size 384x18
             text run at (0,18) width 384: "removing <MAP> element in second row it looks OK to me:"
-          RenderBR {BR} at (384,18) size 0x18
-          RenderBR {BR} at (0,36) size 0x18
+          RenderLineBreak {BR} at (384,18) size 0x18
+          RenderLineBreak {BR} at (0,36) size 0x18
         RenderTable {TABLE} at (0,54) size 600x89
           RenderTableSection {TBODY} at (0,0) size 600x89
             RenderTableRow {TR} at (0,0) size 600x89

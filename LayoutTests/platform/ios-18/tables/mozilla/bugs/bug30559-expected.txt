@@ -6,7 +6,7 @@ layer at (0,0) size 800x600
       RenderBlock (anonymous) at (0,0) size 784x20
         RenderText {#text} at (0,0) size 727x19
           text run at (0,0) width 727: "The bug causes the nested table containing the textarea to be positioned away from the left edge of the outer table"
-        RenderBR {BR} at (726,0) size 1x19
+        RenderLineBreak {BR} at (726,0) size 1x19
       RenderTable {TABLE} at (242,20) size 300x54 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 298x52
           RenderTableRow {TR} at (0,2) size 298x48

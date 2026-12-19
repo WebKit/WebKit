@@ -6,11 +6,11 @@ layer at (0,0) size 800x600
       RenderText {#text} at (0,0) size 340x18
         text run at (0,0) width 109: "TEST PASSED: "
         text run at (108,0) width 232: "If the popup menu only says \"Text\"."
-      RenderBR {BR} at (339,0) size 1x18
+      RenderLineBreak {BR} at (339,0) size 1x18
       RenderText {#text} at (0,18) size 422x18
         text run at (0,18) width 107: "TEST FAILED: "
         text run at (106,18) width 316: "If the popup menu says \"document.write('Text')\"."
-      RenderBR {BR} at (421,18) size 1x18
+      RenderLineBreak {BR} at (421,18) size 1x18
       RenderMenuList {SELECT} at (0,36) size 46x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
       RenderText {#text} at (0,0) size 0x0
 layer at (14,48) size 34x13

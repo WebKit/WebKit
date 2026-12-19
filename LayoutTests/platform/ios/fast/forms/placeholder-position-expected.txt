@@ -8,33 +8,33 @@ layer at (0,0) size 800x600
           RenderBlock {DIV} at (0,1) size 11x11
           RenderBlock {DIV} at (14,0) size 128x13
           RenderBlock {DIV} at (141,6) size 0x0
-      RenderBR {BR} at (153,-1) size 1x18
+      RenderLineBreak {BR} at (153,-1) size 1x18
       RenderTextControl {INPUT} at (0,19) size 154x19 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
-      RenderBR {BR} at (153,18) size 1x18
+      RenderLineBreak {BR} at (153,18) size 1x18
       RenderTextControl {INPUT} at (0,38) size 152x19 [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
         RenderFlexibleBox {DIV} at (6,3) size 140x13
           RenderBlock {DIV} at (128,1) size 12x11
           RenderBlock {DIV} at (0,0) size 125x13
           RenderBlock {DIV} at (0,6) size 0x0
-      RenderBR {BR} at (151,37) size 1x18
+      RenderLineBreak {BR} at (151,37) size 1x18
       RenderTextControl {INPUT} at (0,57) size 154x19 [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
         RenderFlexibleBox {DIV} at (6,3) size 142x13
           RenderBlock {DIV} at (0,1) size 11x11
           RenderBlock {DIV} at (14,0) size 128x13
           RenderBlock {DIV} at (141,6) size 0x0
-      RenderBR {BR} at (153,56) size 1x18
-      RenderBR {BR} at (167,93) size 0x19
+      RenderLineBreak {BR} at (153,56) size 1x18
+      RenderLineBreak {BR} at (167,93) size 0x19
       RenderTextControl {INPUT} at (0,108) size 154x32 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
-      RenderBR {BR} at (153,107) size 1x18
-      RenderBR {BR} at (167,170) size 0x19
+      RenderLineBreak {BR} at (153,107) size 1x18
+      RenderLineBreak {BR} at (167,170) size 0x19
       RenderTextControl {INPUT} at (5,190) size 212x36 [bgcolor=#FFFFFF] [border: (5px solid #000000)]
-      RenderBR {BR} at (221,198) size 1x18
+      RenderLineBreak {BR} at (221,198) size 1x18
       RenderTextControl {INPUT} at (0,230) size 154x32 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
       RenderText {#text} at (153,235) size 5x19
         text run at (153,235) width 5: " "
       RenderTextControl {INPUT} at (157,230) size 155x32 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
       RenderText {#text} at (0,0) size 0x0
-      RenderBR {BR} at (311,235) size 1x19
+      RenderLineBreak {BR} at (311,235) size 1x19
       RenderTextControl {INPUT} at (0,262) size 154x20 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
       RenderText {#text} at (153,261) size 5x19
         text run at (153,261) width 5: " "
@@ -43,8 +43,8 @@ layer at (0,0) size 800x600
         text run at (311,261) width 5: " "
       RenderTextControl {INPUT} at (315,262) size 155x20 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
       RenderText {#text} at (0,0) size 0x0
-      RenderBR {BR} at (469,261) size 1x19
-      RenderBR {BR} at (153,293) size 1x19
+      RenderLineBreak {BR} at (469,261) size 1x19
+      RenderLineBreak {BR} at (153,293) size 1x19
 layer at (29,11) size 127x13
   RenderBlock {DIV} at (20,2) size 128x14 [color=#A9A9A9]
     RenderText {#text} at (0,-1) size 62x15

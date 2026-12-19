@@ -37,31 +37,31 @@ layer at (0,0) size 800x600
       RenderBlock (floating) {DIV} at (312,152) size 300x260 [bgcolor=#FFFFE0]
         RenderText {#text} at (0,0) size 191x19
           text run at (0,0) width 191: "Curabiturpretium,quamquiss?"
-        RenderBR {BR} at (190,15) size 1x0
+        RenderLineBreak {BR} at (190,15) size 1x0
         RenderText {#text} at (0,20) size 295x39
           text run at (0,20) width 295: "empermalesuada,estliberofeugiatlibero,velfrin"
           text run at (0,40) width 13: "gi"
-        RenderBR {BR} at (12,55) size 1x0
+        RenderLineBreak {BR} at (12,55) size 1x0
         RenderText {#text} at (0,60) size 135x19
           text run at (0,60) width 135: "llaorcinibhsedneque-"
-        RenderBR {BR} at (134,75) size 1x0
+        RenderLineBreak {BR} at (134,75) size 1x0
         RenderText {#text} at (0,80) size 295x39
           text run at (0,80) width 295: "Quisqueeunullanonnisimolestieaccumsan.Etia"
           text run at (0,100) width 13: "m"
-        RenderBR {BR} at (12,115) size 1x0
+        RenderLineBreak {BR} at (12,115) size 1x0
         RenderText {#text} at (0,120) size 197x19
           text run at (0,120) width 197: "tellusurna,laoreetac,laoreetnon"
-        RenderBR {BR} at (196,135) size 1x0
+        RenderLineBreak {BR} at (196,135) size 1x0
         RenderText {#text} at (0,140) size 298x39
           text run at (0,140) width 298: "suscipitsed,sapien.Phasellusvehicula,sematpos"
           text run at (0,160) width 8: "u"
-        RenderBR {BR} at (8,175) size 0x0
+        RenderLineBreak {BR} at (8,175) size 0x0
         RenderText {#text} at (0,180) size 228x19
           text run at (0,180) width 228: "erevehicula,auguenibhmolestienisl-"
-        RenderBR {BR} at (227,195) size 1x0
+        RenderLineBreak {BR} at (227,195) size 1x0
         RenderText {#text} at (0,200) size 297x39
           text run at (0,200) width 297: "necullamcorperlacusantevulputatepede.Nascet"
           text run at (0,220) width 8: "u"
-        RenderBR {BR} at (8,235) size 0x0
+        RenderLineBreak {BR} at (8,235) size 0x0
         RenderText {#text} at (0,240) size 92x19
           text run at (0,240) width 92: "rridiculusmus."

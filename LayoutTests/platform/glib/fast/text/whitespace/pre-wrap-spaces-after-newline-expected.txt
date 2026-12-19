@@ -44,13 +44,13 @@ layer at (0,0) size 785x648
       RenderBlock {PRE} at (0,185) size 49x30 [bgcolor=#C0C0C0]
         RenderText {#text} at (0,0) size 24x15
           text run at (0,0) width 24: "foo"
-        RenderBR {BR} at (24,0) size 0x15
+        RenderLineBreak {BR} at (24,0) size 0x15
         RenderText {#text} at (0,15) size 48x15
           text run at (0,15) width 48: "   bar"
       RenderBlock {PRE} at (0,228) size 49x30 [bgcolor=#C0C0C0]
         RenderText {#text} at (0,0) size 56x15
           text run at (0,0) width 56: "foo    "
-        RenderBR {BR} at (56,0) size 0x15
+        RenderLineBreak {BR} at (56,0) size 0x15
         RenderText {#text} at (0,15) size 48x15
           text run at (0,15) width 48: "   bar"
       RenderBlock {PRE} at (0,271) size 49x30 [bgcolor=#C0C0C0]
@@ -89,7 +89,7 @@ layer at (0,0) size 785x648
       RenderBlock {PRE} at (0,523) size 49x46 [bgcolor=#C0C0C0]
         RenderText {#text} at (0,0) size 24x15
           text run at (0,0) width 24: "foo"
-        RenderBR {BR} at (24,0) size 0x15
+        RenderLineBreak {BR} at (24,0) size 0x15
         RenderText {#text} at (0,15) size 48x30
           text run at (0,15) width 0: " "
           text run at (0,30) width 48: "   bar"

@@ -6,7 +6,7 @@ layer at (0,0) size 800x600
       RenderBlock (anonymous) at (0,0) size 784x18
         RenderText {#text} at (0,0) size 266x18
           text run at (0,0) width 266: "The select should not contain blank items"
-        RenderBR {BR} at (265,0) size 1x18
+        RenderLineBreak {BR} at (265,0) size 1x18
       RenderBlock {FORM} at (0,18) size 784x20
         RenderInline {B} at (0,0) size 47x18
           RenderText {#text} at (0,0) size 47x18
@@ -19,10 +19,10 @@ layer at (0,0) size 800x600
         RenderMenuList {SELECT} at (188,1) size 77x19 [bgcolor=#FFFFFF]
         RenderText {#text} at (0,0) size 0x0
       RenderBlock (anonymous) at (0,53) size 784x37
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 266x18
           text run at (0,18) width 266: "The select should not contain blank items"
-        RenderBR {BR} at (265,18) size 1x18
+        RenderLineBreak {BR} at (265,18) size 1x18
       RenderBlock {FORM} at (0,89) size 784x19
         RenderMenuList {SELECT} at (0,0) size 221x18 [bgcolor=#FFFFFF]
 layer at (62,29) size 128x13

@@ -29,17 +29,17 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x55
           RenderText {#text} at (0,0) size 66x26
             text run at (0,0) width 66: "Tests: "
-          RenderBR {BR} at (0,0) size 0x0
+          RenderLineBreak {BR} at (0,0) size 0x0
           RenderText {#text} at (0,27) size 455x27
             text run at (0,27) width 455: "Smart paste when pasting between two periods."
         RenderBlock {DIV} at (14,85) size 756x111
           RenderText {#text} at (0,0) size 189x26
             text run at (0,0) width 189: "Expected Results: "
-          RenderBR {BR} at (189,21) size 0x0
+          RenderLineBreak {BR} at (189,21) size 0x0
           RenderText {#text} at (0,27) size 741x55
             text run at (0,27) width 741: "A space should be added before, but not after the pasted word. It should look"
             text run at (0,55) width 87: "like this: "
-          RenderBR {BR} at (87,76) size 0x0
+          RenderLineBreak {BR} at (87,76) size 0x0
           RenderText {#text} at (0,83) size 52x27
             text run at (0,83) width 52: ". test."
       RenderBlock {DIV} at (0,234) size 784x32

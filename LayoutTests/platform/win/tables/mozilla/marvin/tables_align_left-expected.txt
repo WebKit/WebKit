@@ -5,7 +5,7 @@ layer at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderText {#text} at (0,0) size 462x19
         text run at (0,0) width 462: "The table displayed is two rows by three columns with left alignment(default)."
-      RenderBR {BR} at (462,15) size 0x0
+      RenderLineBreak {BR} at (462,15) size 0x0
       RenderTable {TABLE} at (0,20) size 203x50
         RenderTableSection {TBODY} at (0,0) size 203x50
           RenderTableRow {TR} at (0,2) size 203x22

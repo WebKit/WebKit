@@ -98,7 +98,7 @@ layer at (0,0) size 800x663
             text run at (0,18) width 71: "conflict.gif"
         RenderText {#text} at (70,18) size 6x18
           text run at (70,18) width 6: ":"
-        RenderBR {BR} at (75,18) size 1x18
+        RenderLineBreak {BR} at (75,18) size 1x18
         RenderImage {IMG} at (0,36) size 221x21
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,513) size 784x36

@@ -13,7 +13,7 @@ layer at (0,0) size 800x326
                 text run at (2,42) width 77: "width of 100"
                 text run at (2,62) width 34: "pixels"
       RenderBlock (anonymous) at (0,90) size 784x20
-        RenderBR {br} at (0,0) size 0x19
+        RenderLineBreak {br} at (0,0) size 0x19
       RenderTable {table} at (0,110) size 200x50 [border: (1px outset #000000)]
         RenderTableSection (anonymous) at (1,1) size 198x48
           RenderTableRow {tr} at (0,2) size 198x44
@@ -22,7 +22,7 @@ layer at (0,0) size 800x326
                 text run at (2,2) width 181: "This table should have a width"
                 text run at (2,22) width 78: "of 200 pixels"
       RenderBlock (anonymous) at (0,160) size 784x20
-        RenderBR {br} at (0,0) size 0x19
+        RenderLineBreak {br} at (0,0) size 0x19
       RenderTable {table} at (0,180) size 300x30 [border: (1px outset #000000)]
         RenderTableSection (anonymous) at (1,1) size 298x28
           RenderTableRow {tr} at (0,2) size 298x24
@@ -30,7 +30,7 @@ layer at (0,0) size 800x326
               RenderText {#text} at (2,2) size 263x19
                 text run at (2,2) width 263: "This table should have a width of 300 pixels"
       RenderBlock (anonymous) at (0,210) size 784x20
-        RenderBR {br} at (0,0) size 0x19
+        RenderLineBreak {br} at (0,0) size 0x19
       RenderTable {table} at (0,230) size 400x30 [border: (1px outset #000000)]
         RenderTableSection (anonymous) at (1,1) size 398x28
           RenderTableRow {tr} at (0,2) size 398x24
@@ -38,7 +38,7 @@ layer at (0,0) size 800x326
               RenderText {#text} at (2,2) size 263x19
                 text run at (2,2) width 263: "This table should have a width of 400 pixels"
       RenderBlock (anonymous) at (0,260) size 784x20
-        RenderBR {br} at (0,0) size 0x19
+        RenderLineBreak {br} at (0,0) size 0x19
       RenderTable {table} at (0,280) size 500x30 [border: (1px outset #000000)]
         RenderTableSection (anonymous) at (1,1) size 498x28
           RenderTableRow {tr} at (0,2) size 498x24

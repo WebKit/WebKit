@@ -5,7 +5,7 @@ layer at (0,0) size 785x1230
     RenderBody {BODY} at (8,8) size 769x1215
       RenderText {#text} at (0,0) size 285x18
         text run at (0,0) width 285: "LTR fieldset with left/center/right text-align:"
-      RenderBR {BR} at (284,0) size 1x18
+      RenderLineBreak {BR} at (284,0) size 1x18
       RenderFieldSet {FIELDSET} at (16,34) size 228x120 [border: (2px groove #C0C0C0)]
         RenderBlock {LEGEND} at (34,0) size 104x25
           RenderBlock {DIV} at (2,0) size 100x25 [bgcolor=#FFA500]
@@ -18,10 +18,10 @@ layer at (0,0) size 785x1230
       RenderFieldSet {FIELDSET} at (16,189) size 228x121 [border: (2px groove #C0C0C0)]
         RenderBlock {LEGEND} at (62,0) size 104x25
           RenderBlock {DIV} at (2,0) size 100x25 [bgcolor=#FFA500]
-      RenderBR {BR} at (260,311) size 0x19
+      RenderLineBreak {BR} at (260,311) size 0x19
       RenderText {#text} at (0,325) size 285x19
         text run at (0,325) width 285: "RTL fieldset with left/center/right text-align:"
-      RenderBR {BR} at (284,325) size 1x19
+      RenderLineBreak {BR} at (284,325) size 1x19
       RenderFieldSet {FIELDSET} at (16,359) size 228x120 [border: (2px groove #C0C0C0)]
         RenderBlock {LEGEND} at (14,0) size 104x25
           RenderBlock {DIV} at (2,0) size 100x25 [bgcolor=#FFA500]
@@ -34,10 +34,10 @@ layer at (0,0) size 785x1230
       RenderFieldSet {FIELDSET} at (16,514) size 228x121 [border: (2px groove #C0C0C0)]
         RenderBlock {LEGEND} at (62,0) size 104x25
           RenderBlock {DIV} at (2,0) size 100x25 [bgcolor=#FFA500]
-      RenderBR {BR} at (260,636) size 0x19
+      RenderLineBreak {BR} at (260,636) size 0x19
       RenderText {#text} at (0,650) size 339x19
         text run at (0,650) width 339: "Vertical LTR fieldset with left/center/right text-align:"
-      RenderBR {BR} at (338,650) size 1x19
+      RenderLineBreak {BR} at (338,650) size 1x19
       RenderFieldSet {FIELDSET} at (16,684) size 120x229 [border: (2px groove #C0C0C0)]
         RenderBlock {LEGEND} at (0,34) size 25x104
           RenderBlock {DIV} at (0,2) size 25x100 [bgcolor=#FFA500]
@@ -52,10 +52,10 @@ layer at (0,0) size 785x1230
         RenderBlock {LEGEND} at (0,62) size 25x104
           RenderBlock {DIV} at (0,2) size 25x100 [bgcolor=#FFA500]
       RenderText {#text} at (0,0) size 0x0
-      RenderBR {BR} at (462,914) size 1x19
+      RenderLineBreak {BR} at (462,914) size 1x19
       RenderText {#text} at (0,932) size 339x19
         text run at (0,932) width 339: "Vertical RTL fieldset with left/center/right text-align:"
-      RenderBR {BR} at (338,932) size 1x19
+      RenderLineBreak {BR} at (338,932) size 1x19
       RenderFieldSet {FIELDSET} at (16,966) size 120x229 [border: (2px groove #C0C0C0)]
         RenderBlock {LEGEND} at (0,14) size 25x104
           RenderBlock {DIV} at (0,2) size 25x100 [bgcolor=#FFA500]

@@ -16,10 +16,10 @@ layer at (8,44) size 784x125
   RenderBlock {DIV} at (0,36) size 784x125
     RenderBlock (floating) {DIV} at (0,0) size 100x125
       RenderImage {IMG} at (0,0) size 100x100
-      RenderBR {BR} at (100,85) size 0x19
+      RenderLineBreak {BR} at (100,85) size 0x19
       RenderBlock (floating) {H1} at (24,121) size 76x38
         RenderInline {A} at (0,0) size 76x37 [color=#0000EE]
           RenderText {#text} at (0,0) size 76x37
             text run at (0,0) width 76: "PASS"
       RenderText {#text} at (0,0) size 0x0
-    RenderBR {BR} at (100,0) size 0x18
+    RenderLineBreak {BR} at (100,0) size 0x18

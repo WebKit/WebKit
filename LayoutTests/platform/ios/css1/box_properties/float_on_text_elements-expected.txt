@@ -15,7 +15,7 @@ layer at (0,0) size 800x2760
           text run at (0,54) width 784: "padding, border or margins on this and the previous element, so the text of the two elements should be very close to each"
           text run at (0,72) width 36: "other."
       RenderBlock (anonymous) at (0,90) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock (floating) {P} at (0,126) size 784x72 [bgcolor=#FFFF00]
         RenderText {#text} at (0,0) size 784x72
           text run at (0,0) width 784: "This paragraph is of class \"two\". Since the width has been set to 100%, it should automatically be as wide as its parent"
@@ -25,7 +25,7 @@ layer at (0,0) size 800x2760
       RenderBlock (anonymous) at (0,126) size 784x87
         RenderImage {IMG} at (0,72) size 15x15
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (15,72) size 0x19
+        RenderLineBreak {BR} at (15,72) size 0x19
       RenderBlock (floating) {P} at (0,231) size 392x108 [bgcolor=#FFFF00]
         RenderText {#text} at (0,0) size 392x108
           text run at (0,0) width 392: "This paragraph is floated to the left and the orange square"
@@ -37,7 +37,7 @@ layer at (0,0) size 800x2760
       RenderBlock (anonymous) at (0,231) size 784x108
         RenderImage {IMG} at (392,0) size 15x15
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (407,0) size 0x19
+        RenderLineBreak {BR} at (407,0) size 0x19
       RenderBlock (floating) {P} at (392,357) size 392x108 [bgcolor=#FFFF00]
         RenderText {#text} at (0,0) size 392x108
           text run at (0,0) width 392: "This paragraph is floated to the right (using a STYLE"
@@ -49,7 +49,7 @@ layer at (0,0) size 800x2760
       RenderBlock (anonymous) at (0,357) size 784x108
         RenderImage {IMG} at (0,0) size 15x15
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (15,0) size 0x19
+        RenderLineBreak {BR} at (15,0) size 0x19
       RenderBlock {P} at (0,483) size 784x54
         RenderBlock (floating) {SPAN} at (0,0) size 48x37 [bgcolor=#C0C0C0]
           RenderText {#text} at (0,0) size 22x37
@@ -60,7 +60,7 @@ layer at (0,0) size 800x2760
           text run at (554,18) width 230: "The top of the big letter \"T\" should"
           text run at (48,36) width 689: "be vertically aligned with the top of the first line of this paragraph. This is commonly known as \"drop-cap\"."
       RenderBlock (anonymous) at (0,537) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock (floating) {P} at (438,583) size 336x214 [bgcolor=#FFFF00] [border: (3px solid #FF0000)]
         RenderText {#text} at (8,8) size 320x198
           text run at (8,8) width 320: "This paragraph should be floated to the right, sort"
@@ -91,7 +91,7 @@ layer at (0,0) size 800x2760
           text run at (0,162) width 428: "10px above and to the right of the sidebar's red border, due to the"
           text run at (0,180) width 261: "margin styles set for the floated element."
       RenderBlock (anonymous) at (0,771) size 784x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock {DIV} at (0,825) size 784x26 [bgcolor=#66CCFF] [border: (4px solid #FF0000)]
         RenderBlock (floating) {DIV} at (440,14) size 330x244 [bgcolor=#FFFF00]
           RenderBlock {P} at (5,5) size 320x234
@@ -113,7 +113,7 @@ layer at (0,0) size 800x2760
           RenderText {#text} at (0,0) size 274x18
             text run at (0,0) width 274: "See description in the box on the right side"
       RenderBlock (anonymous) at (0,851) size 784x242
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock (floating) {DIV} at (0,1111) size 196x72 [bgcolor=#66CCFF]
         RenderBlock {P} at (0,0) size 196x72
           RenderText {#text} at (0,0) size 196x72
@@ -134,7 +134,7 @@ layer at (0,0) size 800x2760
           text run at (196,18) width 31: "left) "
           text run at (226,18) width 203: "and a yellow box (on the right)."
       RenderBlock (anonymous) at (0,1147) size 784x36
-        RenderBR {BR} at (196,0) size 0x18
+        RenderLineBreak {BR} at (196,0) size 0x18
       RenderBlock (floating) {DIV} at (0,1201) size 588x126 [bgcolor=#66CCFF]
         RenderBlock (floating) {DIV} at (431,0) size 147x36 [bgcolor=#FFFF00]
           RenderBlock {P} at (0,0) size 147x36
@@ -157,7 +157,7 @@ layer at (0,0) size 800x2760
             text run at (0,108) width 32: "blue "
             text run at (31,108) width 144: "stripe on its right side."
       RenderBlock (anonymous) at (0,1201) size 784x126
-        RenderBR {BR} at (588,0) size 0x18
+        RenderLineBreak {BR} at (588,0) size 0x18
       RenderTable {TABLE} at (0,1345) size 784x1399 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 782x1397
           RenderTableRow {TR} at (0,0) size 782x26
@@ -182,7 +182,7 @@ layer at (0,0) size 800x2760
                   text run at (0,54) width 762: "no padding, border or margins on this and the previous element, so the text of the two elements should be very close to"
                   text run at (0,72) width 70: "each other."
               RenderBlock (anonymous) at (4,94) size 762x18
-                RenderBR {BR} at (0,0) size 0x18
+                RenderLineBreak {BR} at (0,0) size 0x18
               RenderBlock (floating) {P} at (4,130) size 762x72 [bgcolor=#FFFF00]
                 RenderText {#text} at (0,0) size 762x72
                   text run at (0,0) width 762: "This paragraph is of class \"two\". Since the width has been set to 100%, it should automatically be as wide as its parent"
@@ -192,7 +192,7 @@ layer at (0,0) size 800x2760
               RenderBlock (anonymous) at (4,130) size 762x87
                 RenderImage {IMG} at (0,72) size 15x15
                 RenderText {#text} at (0,0) size 0x0
-                RenderBR {BR} at (15,72) size 0x19
+                RenderLineBreak {BR} at (15,72) size 0x19
               RenderBlock (floating) {P} at (4,235) size 381x108 [bgcolor=#FFFF00]
                 RenderText {#text} at (0,0) size 381x108
                   text run at (0,0) width 381: "This paragraph is floated to the left and the orange square"
@@ -204,7 +204,7 @@ layer at (0,0) size 800x2760
               RenderBlock (anonymous) at (4,235) size 762x108
                 RenderImage {IMG} at (381,0) size 15x15
                 RenderText {#text} at (0,0) size 0x0
-                RenderBR {BR} at (396,0) size 0x19
+                RenderLineBreak {BR} at (396,0) size 0x19
               RenderBlock (floating) {P} at (385,361) size 381x108 [bgcolor=#FFFF00]
                 RenderText {#text} at (0,0) size 381x108
                   text run at (0,0) width 381: "This paragraph is floated to the right (using a STYLE"
@@ -216,7 +216,7 @@ layer at (0,0) size 800x2760
               RenderBlock (anonymous) at (4,361) size 762x108
                 RenderImage {IMG} at (0,0) size 15x15
                 RenderText {#text} at (0,0) size 0x0
-                RenderBR {BR} at (15,0) size 0x19
+                RenderLineBreak {BR} at (15,0) size 0x19
               RenderBlock {P} at (4,487) size 762x72
                 RenderBlock (floating) {SPAN} at (0,0) size 48x37 [bgcolor=#C0C0C0]
                   RenderText {#text} at (0,0) size 22x37
@@ -228,7 +228,7 @@ layer at (0,0) size 800x2760
                   text run at (48,36) width 714: "should be vertically aligned with the top of the first line of this paragraph. This is commonly known as \"drop-"
                   text run at (0,54) width 33: "cap\"."
               RenderBlock (anonymous) at (4,559) size 762x18
-                RenderBR {BR} at (0,0) size 0x18
+                RenderLineBreak {BR} at (0,0) size 0x18
               RenderBlock (floating) {P} at (420,605) size 336x214 [bgcolor=#FFFF00] [border: (3px solid #FF0000)]
                 RenderText {#text} at (8,8) size 320x198
                   text run at (8,8) width 320: "This paragraph should be floated to the right, sort"
@@ -261,7 +261,7 @@ layer at (0,0) size 800x2760
                   text run at (0,180) width 406: "the right of the sidebar's red border, due to the margin styles set"
                   text run at (0,198) width 150: "for the floated element."
               RenderBlock (anonymous) at (4,811) size 762x18
-                RenderBR {BR} at (0,0) size 0x18
+                RenderLineBreak {BR} at (0,0) size 0x18
               RenderBlock {DIV} at (4,847) size 762x26 [bgcolor=#66CCFF] [border: (4px solid #FF0000)]
                 RenderBlock (floating) {DIV} at (418,14) size 330x244 [bgcolor=#FFFF00]
                   RenderBlock {P} at (5,5) size 320x234
@@ -283,7 +283,7 @@ layer at (0,0) size 800x2760
                   RenderText {#text} at (0,0) size 274x18
                     text run at (0,0) width 274: "See description in the box on the right side"
               RenderBlock (anonymous) at (4,873) size 762x242
-                RenderBR {BR} at (0,0) size 0x18
+                RenderLineBreak {BR} at (0,0) size 0x18
               RenderBlock (floating) {DIV} at (4,1133) size 191x72 [bgcolor=#66CCFF]
                 RenderBlock {P} at (0,0) size 191x72
                   RenderText {#text} at (0,0) size 191x72
@@ -305,7 +305,7 @@ layer at (0,0) size 800x2760
                   text run at (190,18) width 32: "left) "
                   text run at (221,18) width 203: "and a yellow box (on the right)."
               RenderBlock (anonymous) at (4,1169) size 762x36
-                RenderBR {BR} at (190,0) size 1x18
+                RenderLineBreak {BR} at (190,0) size 1x18
               RenderBlock (floating) {DIV} at (4,1223) size 572x126 [bgcolor=#66CCFF]
                 RenderBlock (floating) {DIV} at (418,0) size 144x36 [bgcolor=#FFFF00]
                   RenderBlock {P} at (0,0) size 143x36
@@ -329,7 +329,7 @@ layer at (0,0) size 800x2760
                     text run at (0,108) width 113: "have a 10px blue "
                     text run at (112,108) width 144: "stripe on its right side."
               RenderBlock (anonymous) at (4,1223) size 762x126
-                RenderBR {BR} at (571,0) size 1x18
+                RenderLineBreak {BR} at (571,0) size 1x18
 layer at (8,124) size 784x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,116) size 784x2 [color=#808080] [border: (1px inset #808080)]
 layer at (8,229) size 784x2 clip at (0,0) size 0x0

@@ -13,7 +13,7 @@ layer at (0,0) size 785x620
               RenderText {#text} at (2,2) size 28x19
                 text run at (2,2) width 28: "Two"
       RenderBlock (anonymous) at (0,32) size 769x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,52) size 74x34 [border: (3px solid #FF0000)]
         RenderTableSection {TBODY} at (3,3) size 68x28
           RenderTableRow {TR} at (0,2) size 68x24
@@ -33,7 +33,7 @@ layer at (0,0) size 785x620
               RenderText {#text} at (2,2) size 23x19
                 text run at (2,2) width 23: "two"
       RenderBlock (anonymous) at (0,116) size 769x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,136) size 66x26
         RenderTableSection {TBODY} at (0,0) size 66x26
           RenderTableRow {TR} at (0,2) size 66x22
@@ -56,7 +56,7 @@ layer at (0,0) size 785x620
               RenderText {#text} at (2,2) size 28x19
                 text run at (2,2) width 28: "Two"
       RenderBlock (anonymous) at (0,212) size 769x40
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 176x19
           text run at (0,20) width 176: "Should look just like this one:"
       RenderTable {TABLE} at (0,252) size 72x32 [border: (2px outset #000000)]
@@ -69,7 +69,7 @@ layer at (0,0) size 785x620
               RenderText {#text} at (2,2) size 28x19
                 text run at (2,2) width 28: "Two"
       RenderBlock (anonymous) at (0,284) size 769x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,304) size 61x30 [border: (1px solid #FF0000)]
         RenderTableSection {TBODY} at (1,1) size 59x28
           RenderTableRow {TR} at (0,2) size 59x24
@@ -80,7 +80,7 @@ layer at (0,0) size 785x620
               RenderText {#text} at (2,2) size 23x19
                 text run at (2,2) width 23: "two"
       RenderBlock (anonymous) at (0,334) size 769x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,354) size 99x56 [border: (1px solid #FF0000)]
         RenderTableSection {TBODY} at (1,1) size 97x54
           RenderTableRow {TR} at (0,2) size 97x24
@@ -104,7 +104,7 @@ layer at (0,0) size 785x620
               RenderText {#text} at (2,2) size 16x19
                 text run at (2,2) width 16: "six"
       RenderBlock (anonymous) at (0,410) size 769x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,430) size 99x56 [border: (1px solid #FF0000)]
         RenderTableSection {TBODY} at (1,1) size 97x54
           RenderTableRow {TR} at (0,2) size 97x24
@@ -128,7 +128,7 @@ layer at (0,0) size 785x620
               RenderText {#text} at (2,2) size 16x19
                 text run at (2,2) width 16: "six"
       RenderBlock (anonymous) at (0,486) size 769x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,506) size 64x38 [border: (5px outset #000000)]
         RenderTableSection {TBODY} at (5,5) size 54x28
           RenderTableRow {TR} at (0,2) size 54x24
@@ -139,7 +139,7 @@ layer at (0,0) size 785x620
               RenderText {#text} at (2,2) size 20x19
                 text run at (2,2) width 20: "bar"
       RenderBlock (anonymous) at (0,544) size 769x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,564) size 68x40 [border: (5px outset #000000)]
         RenderTableSection {TBODY} at (5,5) size 58x30
           RenderTableRow {TR} at (0,2) size 58x26

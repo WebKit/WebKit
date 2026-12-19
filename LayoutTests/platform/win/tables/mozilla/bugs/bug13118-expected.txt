@@ -18,7 +18,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 53x19
                 text run at (2,2) width 53: "TBODY"
       RenderBlock (anonymous) at (0,97) size 784x21
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,117) size 65x83 [border: (1px outset #000000)]
         RenderTableSection {THEAD} at (1,1) size 63x28
           RenderTableRow {TR} at (0,2) size 63x24
@@ -56,7 +56,7 @@ layer at (0,0) size 800x600
                 RenderText {#text} at (2,2) size 53x19
                   text run at (2,2) width 53: "TBODY"
         RenderBlock (anonymous) at (0,100) size 784x20
-          RenderBR {BR} at (0,0) size 0x19
+          RenderLineBreak {BR} at (0,0) size 0x19
         RenderTable {TABLE} at (0,120) size 81x114 [border: (1px outset #000000)]
           RenderTableSection {THEAD} at (1,1) size 79x44
             RenderTableRow {TR} at (0,10) size 79x24

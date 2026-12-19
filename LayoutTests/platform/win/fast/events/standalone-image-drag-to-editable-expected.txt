@@ -13,7 +13,7 @@ layer at (0,0) size 800x600
                 RenderBlock (anonymous) at (1,1) size 783x40
                   RenderText {#text} at (0,0) size 657x19
                     text run at (0,0) width 657: "This layout test is checks that we don't crash when a stand alone image is dragged into a content editable div. "
-                  RenderBR {BR} at (657,0) size 0x19
+                  RenderLineBreak {BR} at (657,0) size 0x19
                   RenderInline {A} at (0,0) size 146x19 [color=#0000EE]
                     RenderText {#text} at (0,20) size 146x19
                       text run at (0,20) width 146: "rdar://problem/5021127"

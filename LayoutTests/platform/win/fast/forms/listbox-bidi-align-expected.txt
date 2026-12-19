@@ -6,7 +6,7 @@ layer at (0,0) size 800x586
       RenderBlock (anonymous) at (0,0) size 784x40
         RenderText {#text} at (0,0) size 556x19
           text run at (0,0) width 556: "This test verifies the visual alignment of items in a select element while changing text direction."
-        RenderBR {BR} at (556,0) size 0x19
+        RenderLineBreak {BR} at (556,0) size 0x19
         RenderText {#text} at (0,20) size 398x19
           text run at (0,20) width 398: "All the items in the following select elements should be left-aligned."
       RenderTable {TABLE} at (0,40) size 754x156

@@ -17,44 +17,44 @@ layer at (0,0) size 800x600
                   text run at (0,74) width 719: "test saving and restoring of form data, and it needs to be"
                   text run at (0,111) width 747: "long enough that we can test saving and restoring of scroll"
                   text run at (0,148) width 112: "position."
-                RenderBR {BR} at (111,148) size 1x37
-                RenderBR {BR} at (0,185) size 0x37
-                RenderBR {BR} at (0,222) size 0x37
+                RenderLineBreak {BR} at (111,148) size 1x37
+                RenderLineBreak {BR} at (0,185) size 0x37
+                RenderLineBreak {BR} at (0,222) size 0x37
               RenderBlock {FORM} at (0,293) size 769x414
                 RenderButton {INPUT} at (0,0) size 111x18 [color=#000000D8] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
                   RenderText {#text} at (8,2) size 95x13
                     text run at (8,2) width 95: "Submit with POST"
-                RenderBR {BR} at (110,-17) size 1x38
+                RenderLineBreak {BR} at (110,-17) size 1x38
                 RenderButton {INPUT} at (0,18) size 228x18 [color=#000000D8] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
                   RenderText {#text} at (8,2) size 212x13
                     text run at (8,2) width 212: "Submit with POST followed by a redirect"
-                RenderBR {BR} at (227,1) size 1x38
+                RenderLineBreak {BR} at (227,1) size 1x38
                 RenderText {#text} at (0,36) size 377x37
                   text run at (0,36) width 377: "Here are some form elements"
                 RenderTextControl {INPUT} at (376,50) size 157x22 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
-                RenderBR {BR} at (532,36) size 1x37
+                RenderLineBreak {BR} at (532,36) size 1x37
                 RenderText {#text} at (0,73) size 335x37
                   text run at (0,73) width 335: "that we can use for testing"
                 RenderTextControl {INPUT} at (335,87) size 156x22 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
-                RenderBR {BR} at (490,73) size 1x37
+                RenderLineBreak {BR} at (490,73) size 1x37
                 RenderBlock {INPUT} at (2,129) size 12x12
                 RenderText {#text} at (16,110) size 74x37
                   text run at (16,110) width 74: " Male"
-                RenderBR {BR} at (89,110) size 1x37
+                RenderLineBreak {BR} at (89,110) size 1x37
                 RenderBlock {INPUT} at (2,166) size 12x12
                 RenderText {#text} at (16,147) size 103x37
                   text run at (16,147) width 103: " Female"
-                RenderBR {BR} at (118,147) size 1x37
+                RenderLineBreak {BR} at (118,147) size 1x37
                 RenderBlock {INPUT} at (2,203) size 12x12
                 RenderText {#text} at (16,184) size 130x37
                   text run at (16,184) width 130: " option #1"
-                RenderBR {BR} at (145,184) size 1x37
+                RenderLineBreak {BR} at (145,184) size 1x37
                 RenderBlock {INPUT} at (2,240) size 12x12
                 RenderText {#text} at (16,221) size 130x37
                   text run at (16,221) width 130: " option #2"
-                RenderBR {BR} at (145,221) size 1x37
+                RenderLineBreak {BR} at (145,221) size 1x37
                 RenderMenuList {SELECT} at (0,258) size 254x20 [color=#000000D8] [bgcolor=#FFFFFF] [border: (1px solid #000000D8)]
-                RenderBR {BR} at (254,242) size 0x38
+                RenderLineBreak {BR} at (254,242) size 0x38
                 RenderText {#text} at (0,0) size 0x0
               RenderBlock {P} at (0,773) size 769x37
                 RenderText {#text} at (0,0) size 63x37
@@ -108,7 +108,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (0,0) size 178x13
                 text run at (0,0) width 178: "More initial text before user input."
                 text run at (177,0) width 1: " "
-              RenderBR {BR} at (0,13) size 0x13
+              RenderLineBreak {BR} at (0,13) size 0x13
         layer at (8,747) size 769x2 clip at (0,0) size 0x0
           RenderBlock {HR} at (0,739) size 769x2 [color=#808080] [border: (1px inset #808080)]
       RenderFrame {FRAME} at (0,540) size 800x60

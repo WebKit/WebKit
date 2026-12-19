@@ -13,7 +13,7 @@ layer at (0,0) size 800x252
           text run at (0,18) width 100 RTL: "\x{628}\x{62A}\x{643}\x{631}\x{64A}\x{645} \x{645}\x{648}\x{627}\x{637}\x{646} \x{648}\x{645}\x{642}\x{64A}\x{645}"
           text run at (81,36) width 19 RTL: "\x{623}\x{646}\x{642}\x{630}\x{627}"
       RenderBlock (anonymous) at (0,106) size 784x18
-        RenderBR {BR} at (0,0) size 0x17
+        RenderLineBreak {BR} at (0,0) size 0x17
       RenderBlock {P} at (0,140) size 784x36
         RenderText {#text} at (0,0) size 752x35
           text run at (0,0) width 752: "The following text should be rendered as 2 lines with justification. The 1st line should be totally justified ( which means"

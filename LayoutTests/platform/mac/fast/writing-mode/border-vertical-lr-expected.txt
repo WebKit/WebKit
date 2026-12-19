@@ -11,8 +11,8 @@ layer at (0,0) size 772x600
           text run at (210,0) width 127: "\x{304C}\x{3067}\x{304D}\x{307E}\x{3059}\x{3002}"
       RenderText {#text} at (210,130) size 21x8
         text run at (210,130) width 8: " "
-      RenderBR {BR} at (0,0) size 0x0
-      RenderBR {BR} at (273,0) size 21x0
+      RenderLineBreak {BR} at (0,0) size 0x0
+      RenderLineBreak {BR} at (273,0) size 21x0
       RenderInline {SPAN} at (0,0) size 413x579 [border: (5px solid #000000)]
         RenderText {#text} at (336,7) size 399x579
           text run at (336,7) width 571: "\x{305B}\x{3063}\x{304B}\x{304F}\x{898B}\x{3064}\x{3051}\x{305F}\x{3059}\x{3070}\x{3089}\x{3057}\x{3044}\x{8A18}\x{4E8B}\x{304C}\x{3069}\x{3053}\x{306B}\x{3042}\x{3063}\x{305F}\x{304B}\x{5FD8}\x{308C}\x{3066}\x{3057}"

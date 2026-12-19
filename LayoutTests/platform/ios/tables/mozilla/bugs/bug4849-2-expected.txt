@@ -11,8 +11,8 @@ layer at (0,0) size 800x600
                 RenderBlock {CENTER} at (0,0) size 151x36
                   RenderInline {IFRAMEX} at (75,0) size 0x36
                     RenderText {#text} at (0,0) size 0x0
-                    RenderBR {BR} at (75,0) size 1x18
-                    RenderBR {BR} at (75,18) size 1x18
+                    RenderLineBreak {BR} at (75,0) size 1x18
+                    RenderLineBreak {BR} at (75,18) size 1x18
               RenderTableCell {TD} at (150,0) size 2x1 [bgcolor=#FFFFFF] [r=0 c=1 rs=1 cs=1]
                 RenderImage {IMG} at (0,0) size 1x1
                 RenderText {#text} at (0,0) size 0x0
@@ -24,7 +24,7 @@ layer at (0,0) size 800x600
                         RenderBlock {P} at (2,2) size 441x54
                           RenderText {#text} at (0,0) size 160x18
                             text run at (0,0) width 160: "IMPROVE YOUR SITE"
-                          RenderBR {BR} at (159,0) size 1x18
+                          RenderLineBreak {BR} at (159,0) size 1x18
                           RenderText {#text} at (0,18) size 426x36
                             text run at (0,18) width 426: "In this week's Home Improvements you can find an article on how"
                             text run at (0,36) width 277: "to spice up your page by using imagemaps."
@@ -43,4 +43,4 @@ layer at (0,0) size 800x600
                 RenderBlock (anonymous) at (0,0) size 601x1
                   RenderImage {IMG} at (0,0) size 600x1
                 RenderBlock {P} at (0,17) size 601x18
-                  RenderBR {BR} at (300,0) size 1x18
+                  RenderLineBreak {BR} at (300,0) size 1x18

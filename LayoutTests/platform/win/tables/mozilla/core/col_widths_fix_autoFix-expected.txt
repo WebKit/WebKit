@@ -17,7 +17,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 56x19
                 text run at (2,2) width 56: "auto auto"
       RenderBlock (anonymous) at (0,70) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderBlock {HR} at (0,98) size 102x2 [color=#808080] [border: (1px inset #808080)]
       RenderBlock (anonymous) at (0,108) size 784x20
         RenderText {#text} at (0,0) size 303x19
@@ -35,7 +35,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 20x19
                 text run at (2,2) width 20: "foo"
       RenderBlock (anonymous) at (0,158) size 784x40
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 303x19
           text run at (0,20) width 303: "table fixed at 600, 1st 2 cells fixed at 100, 2nd not"
       RenderTable {TABLE} at (0,198) size 600x30 [border: (1px outset #000000)]
@@ -51,7 +51,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 20x19
                 text run at (2,2) width 20: "foo"
       RenderBlock (anonymous) at (0,228) size 784x40
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 295x19
           text run at (0,20) width 295: "table fixed at 600, 1st 2 cells fixed at 50, 2nd not"
       RenderTable {TABLE} at (0,268) size 600x30 [border: (1px outset #000000)]
@@ -67,7 +67,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 20x19
                 text run at (2,2) width 20: "foo"
       RenderBlock (anonymous) at (0,298) size 784x40
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 311x19
           text run at (0,20) width 311: "table fixed at 600, 1st 2 cells fixed at 1000, 2nd not"
       RenderTable {TABLE} at (0,338) size 600x30 [border: (1px outset #000000)]
@@ -83,7 +83,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 20x19
                 text run at (2,2) width 20: "foo"
       RenderBlock (anonymous) at (0,368) size 784x40
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 287x19
           text run at (0,20) width 287: "table fixed at 600, 1st 2 cells fixed at 5, 2nd not"
       RenderTable {TABLE} at (0,408) size 600x30 [border: (1px outset #000000)]
@@ -99,4 +99,4 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 20x19
                 text run at (2,2) width 20: "foo"
       RenderBlock (anonymous) at (0,438) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19

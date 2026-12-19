@@ -8,7 +8,7 @@ layer at (0,0) size 800x600
         text run at (479,135) width 4: " "
       RenderInline {MAP} at (0,0) size 214x19
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderInline {A} at (0,0) size 87x19 [color=#0000EE]
           RenderText {#text} at (0,155) size 87x19
             text run at (0,155) width 87: "John Hancock"

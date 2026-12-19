@@ -5,32 +5,32 @@ layer at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderText {#text} at (0,0) size 360x18
         text run at (0,0) width 360: "All of the boxes below should look identical to this one:"
-      RenderBR {BR} at (359,0) size 1x18
-      RenderBR {BR} at (72,71) size 0x19
+      RenderLineBreak {BR} at (359,0) size 1x18
+      RenderLineBreak {BR} at (72,71) size 0x19
       RenderText {#text} at (0,86) size 97x18
         text run at (0,86) width 97: "The test boxes:"
-      RenderBR {BR} at (96,86) size 1x18
+      RenderLineBreak {BR} at (96,86) size 1x18
       RenderText {#text} at (72,157) size 4x19
         text run at (72,157) width 4: " "
       RenderText {#text} at (148,157) size 4x19
         text run at (148,157) width 4: " "
       RenderText {#text} at (224,157) size 4x19
         text run at (224,157) width 4: " "
-      RenderBR {BR} at (300,157) size 0x19
+      RenderLineBreak {BR} at (300,157) size 0x19
       RenderText {#text} at (72,229) size 4x19
         text run at (72,229) width 4: " "
       RenderText {#text} at (148,229) size 4x19
         text run at (148,229) width 4: " "
       RenderText {#text} at (224,229) size 4x19
         text run at (224,229) width 4: " "
-      RenderBR {BR} at (300,229) size 0x19
+      RenderLineBreak {BR} at (300,229) size 0x19
       RenderText {#text} at (72,300) size 4x19
         text run at (72,300) width 4: " "
       RenderText {#text} at (148,300) size 4x19
         text run at (148,300) width 4: " "
       RenderText {#text} at (224,300) size 4x19
         text run at (224,300) width 4: " "
-      RenderBR {BR} at (300,300) size 0x19
+      RenderLineBreak {BR} at (300,300) size 0x19
       RenderText {#text} at (72,372) size 4x19
         text run at (72,372) width 4: " "
       RenderText {#text} at (148,372) size 4x19

@@ -16,7 +16,7 @@ layer at (0,0) size 800x450
         RenderInline {SPAN} at (0,0) size 500x210 [border: none (100px solid #008000)]
           RenderText {#text} at (450,0) size 50x10
             text run at (450,0) width 50: "this,"
-          RenderBR {BR} at (500,0) size 0x10
+          RenderLineBreak {BR} at (500,0) size 0x10
           RenderText {#text} at (0,10) size 500x200
             text run at (0,10) width 400: "is a"
             text run at (0,110) width 500: "pass."

@@ -13,16 +13,16 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x60
           RenderText {#text} at (0,1) size 66x28
             text run at (0,1) width 66: "Tests: "
-          RenderBR {BR} at (0,0) size 0x0
+          RenderLineBreak {BR} at (0,0) size 0x0
           RenderText {#text} at (0,31) size 537x28
             text run at (0,31) width 537: "Cntl-y at caret selection when nothing is in the kill ring."
         RenderBlock {DIV} at (14,90) size 756x90
           RenderText {#text} at (0,1) size 190x28
             text run at (0,1) width 190: "Expected Results: "
-          RenderBR {BR} at (189,23) size 1x0
+          RenderLineBreak {BR} at (189,23) size 1x0
           RenderText {#text} at (0,31) size 285x28
             text run at (0,31) width 285: "Deletes a character, yielding: "
-          RenderBR {BR} at (284,53) size 1x0
+          RenderLineBreak {BR} at (284,53) size 1x0
           RenderText {#text} at (0,61) size 165x28
             text run at (0,61) width 165: "one tw three four"
       RenderBlock {DIV} at (0,218) size 784x34

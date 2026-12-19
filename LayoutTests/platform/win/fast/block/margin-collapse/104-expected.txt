@@ -9,8 +9,8 @@ layer at (0,0) size 800x585
             text run at (0,0) width 554: "Resize the window. Red boxes below must not overflow the blue box (or window) from the "
             text run at (554,0) width 209: "left side, though they may overflow"
             text run at (0,20) width 62: "from right."
-          RenderBR {BR} at (62,35) size 0x0
-          RenderBR {BR} at (0,40) size 0x19
+          RenderLineBreak {BR} at (62,35) size 0x0
+          RenderLineBreak {BR} at (0,40) size 0x19
         RenderTable {TABLE} at (2,62) size 906x30 [border: (2px solid #FF0000)]
           RenderTableSection {TBODY} at (2,2) size 902x26
             RenderTableRow {TR} at (0,2) size 902x22

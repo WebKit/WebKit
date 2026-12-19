@@ -11,8 +11,8 @@ layer at (0,0) size 800x600
       RenderBlock {P} at (0,52) size 784x0
       RenderBlock {FORM} at (0,52) size 784x96
         RenderImage {INPUT} at (0,0) size 55x19
-        RenderBR {BR} at (55,5) size 0x17
+        RenderLineBreak {BR} at (55,5) size 0x17
         RenderImage {INPUT} at (0,19) size 102x52 [border: (1px solid #000000)]
-        RenderBR {BR} at (102,57) size 0x17
+        RenderLineBreak {BR} at (102,57) size 0x17
         RenderImage {INPUT} at (0,71) size 75x25
-        RenderBR {BR} at (75,82) size 0x17
+        RenderLineBreak {BR} at (75,82) size 0x17

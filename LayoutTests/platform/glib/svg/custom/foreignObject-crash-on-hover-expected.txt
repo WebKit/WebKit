@@ -8,7 +8,7 @@ layer at (0,0) size 800x600
         RenderInline {html:b} at (0,0) size 108x18
           RenderText {#text} at (0,0) size 108x18
             text run at (0,0) width 108: "Absolute Lineto"
-        RenderBR {html:br} at (108,0) size 0x18
+        RenderLineBreak {html:br} at (108,0) size 0x18
         RenderText {#text} at (0,18) size 246x36
           text run at (0,18) width 246: "<path d=\"M50,80 L250,80 150,280 z\""
           text run at (0,36) width 187: "style=\"fill:red; stroke:blue;\"/>"

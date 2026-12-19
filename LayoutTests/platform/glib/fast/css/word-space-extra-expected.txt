@@ -220,7 +220,7 @@ layer at (0,0) size 785x2418
             text run at (1048,105) width 40: " too)"
             text run at (1088,105) width 0: " "
       RenderBlock (anonymous) at (0,46) size 769x196
-        RenderBR {BR} at (1280,0) size 0x18
+        RenderLineBreak {BR} at (1280,0) size 0x18
       RenderBlock {PRE} at (0,256) size 769x154
         RenderBlock {H3} at (0,0) size 769x18
           RenderText {#text} at (0,0) size 240x18
@@ -464,7 +464,7 @@ layer at (0,0) size 785x2418
           RenderText {#text} at (367,41) size 108x18
             text run at (367,41) width 60: " elements"
             text run at (446,41) width 29: " too."
-          RenderBR {BR} at (474,41) size 1x18
+          RenderLineBreak {BR} at (474,41) size 1x18
           RenderText {#text} at (0,59) size 176x18
             text run at (0,59) width 35: "Word"
             text run at (54,59) width 5: " "
@@ -495,7 +495,7 @@ layer at (0,0) size 785x2418
             text run at (0,78) width 55: "elements"
             text run at (75,78) width 27: " and"
             text run at (122,78) width 29: " too)"
-          RenderBR {BR} at (151,78) size 0x18
+          RenderLineBreak {BR} at (151,78) size 0x18
           RenderText {#text} at (0,96) size 176x18
             text run at (0,96) width 35: "Word"
             text run at (54,96) width 5: " "
@@ -528,7 +528,7 @@ layer at (0,0) size 785x2418
             text run at (137,114) width 59: " elements"
             text run at (216,114) width 27: " and"
             text run at (263,114) width 29: " too)"
-          RenderBR {BR} at (292,114) size 0x18
+          RenderLineBreak {BR} at (292,114) size 0x18
           RenderText {#text} at (0,132) size 176x18
             text run at (0,132) width 35: "Word"
             text run at (54,132) width 5: " "
@@ -562,7 +562,7 @@ layer at (0,0) size 785x2418
             text run at (137,151) width 59: " elements"
             text run at (216,151) width 27: " and"
             text run at (263,151) width 29: " too)"
-          RenderBR {BR} at (292,151) size 0x18
+          RenderLineBreak {BR} at (292,151) size 0x18
           RenderInline {SPAN} at (0,172) size 320x16
             RenderText {#text} at (0,172) size 204x16
               text run at (0,172) width 32: "Word"
@@ -593,7 +593,7 @@ layer at (0,0) size 785x2418
             text run at (50,187) width 39: " Word"
             text run at (108,187) width 17: " to"
             text run at (144,187) width 65: " elements)"
-          RenderBR {BR} at (208,187) size 1x18
+          RenderLineBreak {BR} at (208,187) size 1x18
           RenderText {#text} at (0,205) size 176x18
             text run at (0,205) width 35: "Word"
             text run at (54,205) width 5: " "
@@ -624,7 +624,7 @@ layer at (0,0) size 785x2418
             text run at (0,224) width 18: "for"
             text run at (38,224) width 16: " to"
             text run at (74,224) width 49: " within)"
-          RenderBR {BR} at (123,224) size 0x18
+          RenderLineBreak {BR} at (123,224) size 0x18
           RenderText {#text} at (0,242) size 176x18
             text run at (0,242) width 35: "Word"
             text run at (54,242) width 5: " "
@@ -658,9 +658,9 @@ layer at (0,0) size 785x2418
             text run at (75,260) width 16: " to"
             text run at (111,260) width 29: " too)"
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (140,260) size 0x18
-        RenderBR {BR} at (0,278) size 0x18
-        RenderBR {BR} at (0,296) size 0x18
+        RenderLineBreak {BR} at (140,260) size 0x18
+        RenderLineBreak {BR} at (0,278) size 0x18
+        RenderLineBreak {BR} at (0,296) size 0x18
       RenderBlock {H2} at (0,762) size 769x28
         RenderText {#text} at (0,0) size 141x27
           text run at (0,0) width 141: "letter-spacing"
@@ -803,7 +803,7 @@ layer at (0,0) size 785x2418
             text run at (702,105) width 572: ". (with monospace font from elements to too)"
             text run at (1274,105) width 0: " "
       RenderBlock (anonymous) at (0,809) size 769x195
-        RenderBR {BR} at (1521,0) size 0x18
+        RenderLineBreak {BR} at (1521,0) size 0x18
       RenderBlock {PRE} at (0,1019) size 769x154
         RenderBlock {H3} at (0,0) size 769x18
           RenderText {#text} at (0,0) size 280x18
@@ -943,7 +943,7 @@ layer at (0,0) size 785x2418
             text run at (702,105) width 572: ". (with monospace font from elements to too)"
             text run at (1274,105) width 0: " "
       RenderBlock (anonymous) at (0,1185) size 769x352
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderInline {SPAN} at (0,18) size 769x297
           RenderText {#text} at (0,0) size 0x0
           RenderBlock {H3} at (0,36) size 769x23
@@ -967,7 +967,7 @@ layer at (0,0) size 785x2418
               text run at (367,80) width 78: "within"
           RenderText {#text} at (445,77) size 157x18
             text run at (445,77) width 157: " elements too."
-          RenderBR {BR} at (602,77) size 0x18
+          RenderLineBreak {BR} at (602,77) size 0x18
           RenderText {#text} at (0,96) size 218x18
             text run at (0,96) width 76: "Letter "
             text run at (76,96) width 142: "spacing test "
@@ -989,7 +989,7 @@ layer at (0,0) size 785x2418
           RenderText {#text} at (0,96) size 669x36
             text run at (558,96) width 111: "too. (with"
             text run at (0,114) width 395: "comment between elements and too)"
-          RenderBR {BR} at (395,114) size 0x18
+          RenderLineBreak {BR} at (395,114) size 0x18
           RenderText {#text} at (0,132) size 218x18
             text run at (0,132) width 76: "Letter "
             text run at (76,132) width 142: "spacing test "
@@ -1011,7 +1011,7 @@ layer at (0,0) size 785x2418
           RenderText {#text} at (0,132) size 669x37
             text run at (549,132) width 120: " too. (with"
             text run at (0,151) width 647: "comment (no preceeding space) between elements and too)"
-          RenderBR {BR} at (647,151) size 0x18
+          RenderLineBreak {BR} at (647,151) size 0x18
           RenderText {#text} at (0,169) size 218x18
             text run at (0,169) width 76: "Letter "
             text run at (76,169) width 142: "spacing test "
@@ -1033,7 +1033,7 @@ layer at (0,0) size 785x2418
           RenderText {#text} at (0,169) size 669x36
             text run at (558,169) width 111: "too. (with"
             text run at (0,187) width 612: "comment (no trailing space) between elements and too)"
-          RenderBR {BR} at (612,187) size 0x18
+          RenderLineBreak {BR} at (612,187) size 0x18
           RenderInline {SPAN} at (0,208) size 416x16
             RenderText {#text} at (0,208) size 260x16
               text run at (0,208) width 91: "Letter "
@@ -1054,7 +1054,7 @@ layer at (0,0) size 785x2418
           RenderText {#text} at (0,205) size 727x37
             text run at (503,205) width 224: " elements too. (with"
             text run at (0,224) width 450: "monospace font from Letter to elements)"
-          RenderBR {BR} at (450,224) size 0x18
+          RenderLineBreak {BR} at (450,224) size 0x18
           RenderText {#text} at (0,242) size 218x18
             text run at (0,242) width 76: "Letter "
             text run at (76,242) width 142: "spacing test "
@@ -1075,7 +1075,7 @@ layer at (0,0) size 785x2418
           RenderText {#text} at (0,242) size 689x36
             text run at (465,242) width 224: " elements too. (with"
             text run at (0,260) width 391: "monospace font from for to within)"
-          RenderBR {BR} at (391,260) size 0x18
+          RenderLineBreak {BR} at (391,260) size 0x18
           RenderText {#text} at (0,278) size 218x18
             text run at (0,278) width 76: "Letter "
             text run at (76,278) width 142: "spacing test "
@@ -1099,9 +1099,9 @@ layer at (0,0) size 785x2418
             text run at (614,278) width 76: ". (with"
             text run at (0,297) width 418: "monospace font from elements to too)"
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (418,297) size 0x18
-        RenderBR {BR} at (0,315) size 0x18
-        RenderBR {BR} at (0,333) size 0x18
+        RenderLineBreak {BR} at (418,297) size 0x18
+        RenderLineBreak {BR} at (0,315) size 0x18
+        RenderLineBreak {BR} at (0,333) size 0x18
       RenderBlock {H2} at (0,1556) size 769x28
         RenderText {#text} at (0,0) size 131x27
           text run at (0,0) width 131: "both-spacing"
@@ -1333,7 +1333,7 @@ layer at (0,0) size 785x2418
             text run at (1686,105) width 65: " too)"
             text run at (1751,105) width 0: " "
       RenderBlock (anonymous) at (0,1603) size 769x195
-        RenderBR {BR} at (2038,0) size 0x18
+        RenderLineBreak {BR} at (2038,0) size 0x18
       RenderBlock {PRE} at (0,1812) size 769x154
         RenderBlock {H3} at (0,0) size 769x18
           RenderText {#text} at (0,0) size 340x18
@@ -1562,7 +1562,7 @@ layer at (0,0) size 785x2418
             text run at (1686,105) width 65: " too)"
             text run at (1751,105) width 0: " "
       RenderBlock (anonymous) at (0,1978) size 769x425
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderInline {SPAN} at (0,18) size 769x405
           RenderText {#text} at (0,0) size 0x0
           RenderBlock {H3} at (0,36) size 769x23
@@ -1594,7 +1594,7 @@ layer at (0,0) size 785x2418
           RenderText {#text} at (0,96) size 168x18
             text run at (0,96) width 95: "elements"
             text run at (115,96) width 53: " too."
-          RenderBR {BR} at (168,96) size 0x18
+          RenderLineBreak {BR} at (168,96) size 0x18
           RenderText {#text} at (0,114) size 423x18
             text run at (0,114) width 55: "Word"
             text run at (74,114) width 48: " and"
@@ -1627,7 +1627,7 @@ layer at (0,0) size 785x2418
             text run at (514,132) width 104: " elements"
             text run at (638,132) width 47: " and"
             text run at (705,132) width 54: " too)"
-          RenderBR {BR} at (759,132) size 0x18
+          RenderLineBreak {BR} at (759,132) size 0x18
           RenderText {#text} at (0,150) size 423x18
             text run at (0,150) width 55: "Word"
             text run at (74,150) width 48: " and"
@@ -1662,7 +1662,7 @@ layer at (0,0) size 785x2418
             text run at (108,187) width 104: " elements"
             text run at (232,187) width 47: " and"
             text run at (299,187) width 54: " too)"
-          RenderBR {BR} at (353,187) size 0x18
+          RenderLineBreak {BR} at (353,187) size 0x18
           RenderText {#text} at (0,205) size 423x18
             text run at (0,205) width 55: "Word"
             text run at (74,205) width 48: " and"
@@ -1698,7 +1698,7 @@ layer at (0,0) size 785x2418
             text run at (108,241) width 104: " elements"
             text run at (232,241) width 47: " and"
             text run at (299,241) width 54: " too)"
-          RenderBR {BR} at (353,241) size 0x18
+          RenderLineBreak {BR} at (353,241) size 0x18
           RenderInline {SPAN} at (0,262) size 653x16
             RenderText {#text} at (0,262) size 477x16
               text run at (0,262) width 52: "Word"
@@ -1731,7 +1731,7 @@ layer at (0,0) size 785x2418
             text run at (573,278) width 64: " Word"
             text run at (656,278) width 32: " to"
             text run at (0,296) width 105: "elements)"
-          RenderBR {BR} at (105,296) size 0x18
+          RenderLineBreak {BR} at (105,296) size 0x18
           RenderText {#text} at (0,314) size 423x18
             text run at (0,314) width 55: "Word"
             text run at (74,314) width 48: " and"
@@ -1764,7 +1764,7 @@ layer at (0,0) size 785x2418
             text run at (573,332) width 42: " for"
             text run at (635,332) width 31: " to"
             text run at (0,350) width 80: "within)"
-          RenderBR {BR} at (80,350) size 0x18
+          RenderLineBreak {BR} at (80,350) size 0x18
           RenderText {#text} at (0,368) size 423x18
             text run at (0,368) width 55: "Word"
             text run at (74,368) width 48: " and"

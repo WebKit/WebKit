@@ -21,25 +21,25 @@ layer at (13,65) size 756x522 clip at (16,68) size 750x501 scrollWidth 900
             RenderTableCell {TD} at (2,2) size 896x162 [r=0 c=0 rs=1 cs=1]
               RenderText {#text} at (1,1) size 38x19
                 text run at (1,1) width 38: "Line 1"
-              RenderBR {BR} at (39,16) size 0x0
+              RenderLineBreak {BR} at (39,16) size 0x0
               RenderText {#text} at (1,21) size 38x19
                 text run at (1,21) width 38: "Line 2"
-              RenderBR {BR} at (39,36) size 0x0
+              RenderLineBreak {BR} at (39,36) size 0x0
               RenderText {#text} at (1,41) size 38x19
                 text run at (1,41) width 38: "Line 3"
-              RenderBR {BR} at (39,56) size 0x0
+              RenderLineBreak {BR} at (39,56) size 0x0
               RenderText {#text} at (1,61) size 38x19
                 text run at (1,61) width 38: "Line 4"
-              RenderBR {BR} at (39,76) size 0x0
+              RenderLineBreak {BR} at (39,76) size 0x0
               RenderText {#text} at (1,81) size 38x19
                 text run at (1,81) width 38: "Line 5"
-              RenderBR {BR} at (39,96) size 0x0
+              RenderLineBreak {BR} at (39,96) size 0x0
               RenderText {#text} at (1,101) size 38x19
                 text run at (1,101) width 38: "Line 6"
-              RenderBR {BR} at (39,116) size 0x0
+              RenderLineBreak {BR} at (39,116) size 0x0
               RenderText {#text} at (1,121) size 38x19
                 text run at (1,121) width 38: "Line 7"
-              RenderBR {BR} at (39,136) size 0x0
+              RenderLineBreak {BR} at (39,136) size 0x0
               RenderText {#text} at (1,141) size 38x19
                 text run at (1,141) width 38: "Line 8"
-              RenderBR {BR} at (39,156) size 0x0
+              RenderLineBreak {BR} at (39,156) size 0x0

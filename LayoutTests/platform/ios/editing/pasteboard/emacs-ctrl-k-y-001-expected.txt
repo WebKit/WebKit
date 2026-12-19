@@ -13,14 +13,14 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x60
           RenderText {#text} at (0,1) size 66x28
             text run at (0,1) width 66: "Tests: "
-          RenderBR {BR} at (0,0) size 0x0
+          RenderLineBreak {BR} at (0,0) size 0x0
           RenderText {#text} at (0,31) size 343x28
             text run at (0,31) width 343: "Multiple ctrl-k presses then a ctrl-y."
         RenderBlock {DIV} at (14,90) size 756x120
           RenderBlock (anonymous) at (0,0) size 756x30
             RenderText {#text} at (0,1) size 190x28
               text run at (0,1) width 190: "Expected Results: "
-            RenderBR {BR} at (189,23) size 1x0
+            RenderLineBreak {BR} at (189,23) size 1x0
           RenderBlock {DIV} at (0,30) size 756x90
             RenderBlock (anonymous) at (0,0) size 756x30
               RenderText {#text} at (0,1) size 131x28

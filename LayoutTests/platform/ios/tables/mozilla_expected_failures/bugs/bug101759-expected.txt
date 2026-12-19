@@ -28,7 +28,7 @@ layer at (0,0) size 800x1646
             RenderTableCell {TD} at (46,153) size 738x0 [bgcolor=#008000] [r=0 c=1 rs=1 cs=1]
               RenderTable {TABLE} at (0,153) size 0x0 [bgcolor=#FFFF00]
       RenderBlock (anonymous) at (0,306) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,324) size 784x310 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 782x308
           RenderTableRow {TR} at (0,0) size 782x308
@@ -54,7 +54,7 @@ layer at (0,0) size 800x1646
             RenderTableCell {TD} at (48,153) size 734x2 [bgcolor=#008000] [border: (1px inset #000000)] [r=0 c=1 rs=1 cs=1]
               RenderTable {TABLE} at (1,154) size 0x0 [bgcolor=#FFFF00]
       RenderBlock (anonymous) at (0,634) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,652) size 784x312 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 782x310
           RenderTableRow {TR} at (0,0) size 782x310
@@ -80,7 +80,7 @@ layer at (0,0) size 800x1646
             RenderTableCell {TD} at (50,153) size 732x4 [bgcolor=#008000] [border: (1px inset #000000)] [r=0 c=1 rs=1 cs=1]
               RenderTable {TABLE} at (2,155) size 0x0 [bgcolor=#FFFF00]
       RenderBlock (anonymous) at (0,964) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,982) size 784x306
         RenderTableSection {TBODY} at (0,0) size 784x306
           RenderTableRow {TR} at (0,0) size 784x306
@@ -125,7 +125,7 @@ layer at (0,0) size 800x1646
             RenderTableCell {TD} at (92,153) size 692x0 [bgcolor=#008000] [r=0 c=2 rs=1 cs=1]
               RenderTable {TABLE} at (0,153) size 0x0 [bgcolor=#FFFF00]
       RenderBlock (anonymous) at (0,1288) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,1306) size 784x306
         RenderTableSection {TBODY} at (0,0) size 784x306
           RenderTableRow {TR} at (0,0) size 784x306

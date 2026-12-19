@@ -10,7 +10,7 @@ layer at (0,0) size 800x600
               RenderBlock (generated) at (-88,0) size 88x18
                 RenderText at (0,0) size 88x18
                   text run at (0,0) width 88: "CYWOQVJ. "
-              RenderBR {BR} at (0,0) size 0x18
+              RenderLineBreak {BR} at (0,0) size 0x18
               RenderText {#text} at (0,18) size 487x36
                 text run at (0,18) width 189: "SUCCESS (you didn't crash) "
                 text run at (189,18) width 298: "Our behavior here matches WinIE not FireFox."

@@ -29,7 +29,7 @@ layer at (0,0) size 800x600
                 RenderButton {INPUT} at (494,3) size 59x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
                   RenderText {#text} at (8,3) size 43x16
                     text run at (8,3) width 43: "Search"
-                RenderBR {BR} at (555,18) size 1x2
+                RenderLineBreak {BR} at (555,18) size 1x2
                 RenderInline {SMALL} at (0,0) size 559x15
                   RenderInline {A} at (0,0) size 99x15 [color=#0000EE]
                     RenderText {#text} at (18,26) size 99x17
@@ -78,11 +78,11 @@ layer at (0,0) size 800x600
               RenderTableCell {TD} at (163,105) size 272x49 [r=2 c=1 rs=1 cs=1]
                 RenderInline {A} at (0,0) size 233x29 [color=#0000EE]
                   RenderImage {IMG} at (19,1) size 233x35 [border: (1px solid #0000EE)]
-                  RenderBR {BR} at (251,36) size 1x0
+                  RenderLineBreak {BR} at (251,36) size 1x0
                   RenderInline {FONT} at (0,0) size 47x12
                     RenderText {#text} at (112,36) size 47x12
                       text run at (112,36) width 47: "Click Here!"
-                RenderBR {BR} at (158,46) size 1x0
+                RenderLineBreak {BR} at (158,46) size 1x0
               RenderTableCell {TD} at (436,120) size 161x19 [r=2 c=2 rs=1 cs=1]
                 RenderInline {A} at (0,0) size 130x19 [color=#0000EE]
                   RenderInline {FONT} at (0,0) size 130x16 [color=#0066FF]

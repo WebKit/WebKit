@@ -24,12 +24,12 @@ layer at (0,0) size 800x600
       RenderBlock {P} at (0,36) size 784x20
         RenderText {#text} at (0,0) size 128x19
           text run at (0,0) width 128: "There should be no "
-        RenderWordBreak {WBR} at (0,0) size 0x0
+        RenderLineBreak {WBR} at (0,0) size 0x0
         RenderText {#text} at (127,0) size 100x19
           text run at (127,0) width 100: "red on this line."
       RenderBlock {P} at (0,72) size 784x20
         RenderText {#text} at (0,0) size 126x19
           text run at (0,0) width 126: "No crashing, please"
-        RenderWordBreak {WBR} at (0,0) size 0x0
+        RenderLineBreak {WBR} at (0,0) size 0x0
         RenderText {#text} at (125,0) size 5x19
           text run at (125,0) width 5: "."

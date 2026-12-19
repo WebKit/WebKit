@@ -19,10 +19,10 @@ layer at (0,0) size 800x280
         RenderTableSection {tbody} at (0,150) size 128x38
           RenderTableRow (anonymous) at (0,0) size 128x36
             RenderTableCell (anonymous) at (2,0) size 124x36 [r=0 c=0 rs=1 cs=1]
-              RenderBR {br} at (0,0) size 0x18
+              RenderLineBreak {br} at (0,0) size 0x18
               RenderText {#text} at (0,18) size 124x18
                 text run at (0,18) width 124: "Some body content"
-              RenderBR {br} at (123,18) size 1x18
+              RenderLineBreak {br} at (123,18) size 1x18
         RenderTableSection {tfoot} at (0,190) size 128x20
           RenderTableRow (anonymous) at (0,0) size 128x18
             RenderTableCell (anonymous) at (2,0) size 124x18 [r=0 c=0 rs=1 cs=1]

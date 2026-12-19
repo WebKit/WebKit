@@ -47,7 +47,7 @@ layer at (0,0) size 800x600
                 RenderBlock (floating) {SPAN} at (6,289) size 48x65 [bgcolor=#ADD8E6]
                 RenderText {#text} at (126,286) size 132x19
                   text run at (126,286) width 132: "difficult game indeed. "
-                RenderBR {BR} at (0,0) size 0x0
+                RenderLineBreak {BR} at (0,0) size 0x0
                 RenderText {#text} at (57,306) size 288x19
                   text run at (57,306) width 288: "The players all played at once without waiting"
                 RenderBlock (floating) {SPAN} at (348,309) size 64x81 [bgcolor=#90EE90]
@@ -66,7 +66,7 @@ layer at (0,0) size 800x600
                   text run at (6,386) width 320: "about, and shouting \x{2018}Off with his head!\x{2019} or \x{2018}Off with "
                   text run at (325,386) width 20: "her"
                   text run at (6,406) width 186: "head!\x{2019} about once in a minute. "
-                RenderBR {BR} at (0,0) size 0x0
+                RenderLineBreak {BR} at (0,0) size 0x0
                 RenderText {#text} at (6,426) size 406x99
                   text run at (6,426) width 362: "Alice began to feel very uneasy: to be sure, she had not as "
                   text run at (367,426) width 45: "yet had"

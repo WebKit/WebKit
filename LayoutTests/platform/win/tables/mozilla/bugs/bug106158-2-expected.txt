@@ -16,7 +16,7 @@ layer at (0,0) size 800x600
                           RenderText {#text} at (2,2) size 10x16
                             text run at (2,2) width 10: "In"
                         RenderText {#text} at (0,0) size 0x0
-                RenderBR {BR} at (0,0) size 0x19
+                RenderLineBreak {BR} at (0,0) size 0x19
               RenderTable {TABLE} at (1,21) size 440x26 [bgcolor=#FF00FF]
                 RenderTableSection {TBODY} at (0,0) size 440x26
                   RenderTableRow {TR} at (0,2) size 440x22

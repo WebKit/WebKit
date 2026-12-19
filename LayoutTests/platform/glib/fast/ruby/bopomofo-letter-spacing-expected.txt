@@ -104,6 +104,6 @@ layer at (0,0) size 800x112
             RenderBlock {RT} at (9,0) size 9x18
               RenderText {#text} at (0,7) size 9x4
                 text run at (0,7) width 3: "\x{2CA}"
-      RenderBR {BR} at (732,6) size 0x36
+      RenderLineBreak {BR} at (732,6) size 0x36
       RenderText {#text} at (0,54) size 570x36
         text run at (0,54) width 570: "\x{4E16}\x{4E0A}\x{7121}\x{96E3}\x{4E8B}\x{53EA}\x{6015}\x{6709}\x{5FC3}\x{4EBA}"

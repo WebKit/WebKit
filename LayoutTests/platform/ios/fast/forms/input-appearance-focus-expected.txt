@@ -13,13 +13,13 @@ layer at (0,0) size 800x600
         RenderTextControl {INPUT} at (157,1) size 155x20 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {DIV} at (0,70) size 784x73
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 326x18
           text run at (0,18) width 326: "Test Passed. Text field 1's onFocus event has fired."
-        RenderBR {BR} at (325,18) size 1x18
+        RenderLineBreak {BR} at (325,18) size 1x18
         RenderText {#text} at (0,36) size 316x18
           text run at (0,36) width 316: "Test Passed. Text field 1's onBlur event has fired."
-        RenderBR {BR} at (315,36) size 1x18
+        RenderLineBreak {BR} at (315,36) size 1x18
         RenderText {#text} at (0,54) size 326x18
           text run at (0,54) width 326: "Test Passed. Text field 2's onFocus event has fired."
       RenderBlock {P} at (0,158) size 784x0

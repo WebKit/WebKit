@@ -6,7 +6,7 @@ layer at (0,0) size 800x556
       RenderText {#text} at (0,0) size 770x36
         text run at (0,0) width 770: "Test for wkbug.com/112054. This test passes if the green star has orange markers pointing outside only and the blue star"
         text run at (0,18) width 260: "has orange markers pointing inside only."
-      RenderBR {BR} at (259,18) size 1x18
+      RenderLineBreak {BR} at (259,18) size 1x18
       RenderText {#text} at (0,0) size 0x0
 layer at (8,44) size 500x500
   RenderSVGRoot {svg} at (0,36) size 500x500
