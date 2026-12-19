@@ -32,6 +32,12 @@
 
 namespace WebKit {
 
+// GKeyFile does not check that keys and values are UTF-8.
+static String displayString(const char* text)
+{
+    return String::fromUTF8ReplacingInvalidSequences(byteCast<char8_t>(unsafeSpan(text)));
+}
+
 ConfigFile& ConfigFile::singleton()
 {
     static NeverDestroyed<ConfigFile> configFile;
@@ -50,12 +56,16 @@ ConfigFile::ConfigFile()
         GUniquePtr<char> path(g_build_filename(directory, CONFIG_SUBDIR, "webkit.conf", nullptr));
         GRefPtr<GKeyFile> keyFile = adoptGRef(g_key_file_new());
         GUniqueOutPtr<GError> error;
-        if (!g_key_file_load_from_file(keyFile.get(), path.get(), G_KEY_FILE_NONE, &error.outPtr())) {
-            if (!g_error_matches(error.get(), G_FILE_ERROR, G_FILE_ERROR_NOENT) && !g_error_matches(error.get(), G_FILE_ERROR, G_FILE_ERROR_NOTDIR))
-                g_warning("Cannot read %s: %s", path.get(), error->message);
+        if (g_key_file_load_from_file(keyFile.get(), path.get(), G_KEY_FILE_NONE, &error.outPtr())) {
+            m_files.append({ displayString(path.get()), "Loaded"_s, WTF::move(keyFile) });
             continue;
         }
-        m_files.append(WTF::move(keyFile));
+        if (g_error_matches(error.get(), G_FILE_ERROR, G_FILE_ERROR_NOENT) || g_error_matches(error.get(), G_FILE_ERROR, G_FILE_ERROR_NOTDIR)) {
+            m_files.append({ displayString(path.get()), "Not found"_s, nullptr });
+            continue;
+        }
+        g_warning("Cannot read %s: %s", path.get(), error->message);
+        m_files.append({ displayString(path.get()), displayString(error->message), nullptr });
     }
 
     auto& defaults = WebPreferencesStore::defaults();
@@ -66,14 +76,14 @@ ConfigFile::ConfigFile()
             feature = defaults.find(makeString(String::fromLatin1(identifier), "Enabled"_s));
 
         if (feature == defaults.end() || !std::holds_alternative<bool>(feature->value)) {
-            g_warning("Ignoring %s in webkit.conf: unknown feature", identifier);
+            ignoreFeature(identifier, "unknown feature");
             return;
         }
 
         GUniqueOutPtr<GError> error;
         bool value = g_key_file_get_boolean(keyFile, "Features", identifier, &error.outPtr());
         if (error) {
-            g_warning("Ignoring %s in webkit.conf: %s", identifier, error->message);
+            ignoreFeature(identifier, error->message);
             return;
         }
 
@@ -81,16 +91,25 @@ ConfigFile::ConfigFile()
     });
 }
 
+void ConfigFile::ignoreFeature(const char* identifier, const char* reason)
+{
+    g_warning("Ignoring %s in webkit.conf: %s", identifier, reason);
+    m_ignoredFeatures.append({ displayString(identifier), displayString(reason) });
+}
+
 void ConfigFile::forEachKey(ASCIILiteral group, NOESCAPE const Function<void(GKeyFile*, const char* key)>& function) const
 {
     for (auto& file : m_files) {
+        if (!file.keyFile)
+            continue;
+
         // Both groups are optional.
-        auto keys = gKeyFileGetKeys(file.get(), group);
+        auto keys = gKeyFileGetKeys(file.keyFile.get(), group);
         if (!keys)
             continue;
 
         for (const char* key : keys->span())
-            function(file.get(), key);
+            function(file.keyFile.get(), key);
     }
 }
 
@@ -110,7 +129,7 @@ void ConfigFile::addFeatures(WebPreferencesStore& store) const
 
 GUniquePtr<char*> ConfigFile::environment() const
 {
-    if (m_files.isEmpty())
+    if (!m_files.containsIf([](auto& file) { return !!file.keyFile; }))
         return nullptr;
 
     char** environment = g_get_environ();
@@ -119,6 +138,23 @@ GUniquePtr<char*> ConfigFile::environment() const
         environment = g_environ_setenv(environment, name, value.get(), FALSE);
     });
     return GUniquePtr<char*>(environment);
+}
+
+Vector<std::pair<String, String>> ConfigFile::variables() const
+{
+    Vector<std::pair<String, String>> variables;
+    forEachKey("Environment"_s, [&](GKeyFile* keyFile, const char* key) {
+        auto name = displayString(key);
+        if (variables.containsIf([&](auto& variable) { return variable.first == name; }))
+            return;
+        if (g_getenv(key)) {
+            variables.append({ name, "Overridden by the UI process environment"_s });
+            return;
+        }
+        GUniquePtr<char> value(g_key_file_get_value(keyFile, "Environment", key, nullptr));
+        variables.append({ name, displayString(value.get()) });
+    });
+    return variables;
 }
 
 } // namespace WebKit
