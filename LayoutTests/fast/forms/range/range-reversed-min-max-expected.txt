@@ -1,0 +1,6 @@
+
+
+PASS Reversed range keeps value above min without clamping to max
+PASS Reversed range rounds value to nearest valid step >= min
+PASS Arrow keys on a focused reversed range are consumed and do not scroll the page
+
