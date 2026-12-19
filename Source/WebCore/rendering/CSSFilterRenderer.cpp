@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2011-2025 Apple Inc. All rights reserved.
+ * Copyright (C) 2011-2026 Apple Inc. All rights reserved.
  * Copyright (C) 2013 Google Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -45,12 +45,22 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSFilterRenderer);
 
 RefPtr<CSSFilterRenderer> CSSFilterRenderer::create(RenderElement& renderer, const Style::Filter& filter, const FilterGeometry& geometry, OptionSet<FilterRenderingMode> preferredRenderingModes, OptionSet<FilterRenderingOption> renderingOptions, const GraphicsContext& destinationContext)
 {
+    return create(&renderer, protect(renderer.style()), filter, geometry, preferredRenderingModes, renderingOptions, destinationContext);
+}
+
+RefPtr<CSSFilterRenderer> CSSFilterRenderer::create(const Style::ComputedStyle& style, const Style::Filter& filter, const FilterGeometry& geometry, OptionSet<FilterRenderingMode> preferredRenderingModes, OptionSet<FilterRenderingOption> renderingOptions, const GraphicsContext& destinationContext)
+{
+    return create(nullptr, style, filter, geometry, preferredRenderingModes, renderingOptions, destinationContext);
+}
+
+RefPtr<CSSFilterRenderer> CSSFilterRenderer::create(RenderElement* renderer, const Style::ComputedStyle& style, const Style::Filter& filter, const FilterGeometry& geometry, OptionSet<FilterRenderingMode> preferredRenderingModes, OptionSet<FilterRenderingOption> renderingOptions, const GraphicsContext& destinationContext)
+{
     bool hasFilterThatMovesPixels = filter.hasFilterThatMovesPixels();
     bool hasFilterThatShouldBeRestrictedBySecurityOrigin = filter.hasFilterThatShouldBeRestrictedBySecurityOrigin();
 
     Ref filterRenderer = adoptRef(*new CSSFilterRenderer(geometry, renderingOptions, hasFilterThatMovesPixels, hasFilterThatShouldBeRestrictedBySecurityOrigin));
 
-    if (!filterRenderer->buildFilterFunctions(renderer, filter, preferredRenderingModes, renderingOptions, destinationContext)) {
+    if (!filterRenderer->buildFilterFunctions(renderer, style, filter, preferredRenderingModes, renderingOptions, destinationContext)) {
         LOG_WITH_STREAM(Filters, stream << "CSSFilterRenderer::create: failed to build filters " << filter);
         return nullptr;
     }
@@ -134,13 +144,17 @@ static IntOutsets calculateReferenceFilterOutsets(const Style::FilterReference& 
     return SVGFilterRenderer::calculateOutsets(*filterElement, targetBoundingBox);
 }
 
-static RefPtr<SVGFilterRenderer> createReferenceFilter(const CSSFilterRenderer& filter, const Style::FilterReference& filterReference, RenderElement& renderer, OptionSet<FilterRenderingMode> preferredRenderingModes, OptionSet<FilterRenderingOption> renderingOptions, const GraphicsContext& destinationContext)
+static RefPtr<SVGFilterRenderer> createReferenceFilter(const CSSFilterRenderer& filter, const Style::FilterReference& filterReference, RenderElement* renderer, OptionSet<FilterRenderingMode> preferredRenderingModes, OptionSet<FilterRenderingOption> renderingOptions, const GraphicsContext& destinationContext)
 {
-    RefPtr filterElement = referenceFilterElement(filterReference, renderer);
+    // Reference filters need the element they are applied to.
+    if (!renderer)
+        return nullptr;
+
+    RefPtr filterElement = referenceFilterElement(filterReference, *renderer);
     if (!filterElement)
         return nullptr;
 
-    RefPtr contextElement = dynamicDowncast<SVGElement>(renderer.element());
+    RefPtr contextElement = dynamicDowncast<SVGElement>(renderer->element());
 
     auto geometry = filter.geometry();
     auto referenceBox = geometry.referenceBox;
@@ -163,17 +177,17 @@ static RefPtr<SVGFilterRenderer> createReferenceFilter(const CSSFilterRenderer& 
     return SVGFilterRenderer::create(contextElement.get(), *filterElement, geometry, preferredRenderingModes, renderingOptions, destinationContext);
 }
 
-RefPtr<FilterFunction> CSSFilterRenderer::buildFilterFunction(RenderElement& renderer, const Style::FilterValue& filterValue, OptionSet<FilterRenderingMode> preferredRenderingModes, OptionSet<FilterRenderingOption> renderingOptions, const GraphicsContext& destinationContext)
+RefPtr<FilterFunction> CSSFilterRenderer::buildFilterFunction(RenderElement* renderer, const Style::ComputedStyle& style, const Style::FilterValue& filterValue, OptionSet<FilterRenderingMode> preferredRenderingModes, OptionSet<FilterRenderingOption> renderingOptions, const GraphicsContext& destinationContext)
 {
     return WTF::switchOn(filterValue,
         [&](const Style::FilterReference& filterReference) -> RefPtr<FilterFunction> {
             return createReferenceFilter(*this, filterReference, renderer, preferredRenderingModes, renderingOptions, destinationContext);
         },
         [&](const Style::BlurFunction& blurFunction) -> RefPtr<FilterFunction> {
-            return Style::evaluate<Ref<FilterEffect>>(blurFunction, protect(renderer.style()));
+            return Style::evaluate<Ref<FilterEffect>>(blurFunction, style);
         },
         [&](const Style::DropShadowFunction& dropShadowFunction) -> RefPtr<FilterFunction> {
-            return Style::evaluate<Ref<FilterEffect>>(dropShadowFunction, protect(renderer.style()));
+            return Style::evaluate<Ref<FilterEffect>>(dropShadowFunction, style);
         },
         []<CSSValueID C, typename T>(const FunctionNotation<C, T>& filterFunction) -> RefPtr<FilterFunction> {
             return Style::evaluate<Ref<FilterEffect>>(filterFunction);
@@ -181,10 +195,10 @@ RefPtr<FilterFunction> CSSFilterRenderer::buildFilterFunction(RenderElement& ren
     );
 }
 
-bool CSSFilterRenderer::buildFilterFunctions(RenderElement& renderer, const Style::Filter& filter, OptionSet<FilterRenderingMode> preferredRenderingModes, OptionSet<FilterRenderingOption> renderingOptions, const GraphicsContext& destinationContext)
+bool CSSFilterRenderer::buildFilterFunctions(RenderElement* renderer, const Style::ComputedStyle& style, const Style::Filter& filter, OptionSet<FilterRenderingMode> preferredRenderingModes, OptionSet<FilterRenderingOption> renderingOptions, const GraphicsContext& destinationContext)
 {
     for (auto& value : filter) {
-        auto function = buildFilterFunction(renderer, value, preferredRenderingModes, renderingOptions, destinationContext);
+        auto function = buildFilterFunction(renderer, style, value, preferredRenderingModes, renderingOptions, destinationContext);
         if (!function)
             continue;
 
@@ -375,14 +389,27 @@ bool CSSFilterRenderer::hasFEImageTaintingOrigin(const RenderElement& renderer, 
 
 IntOutsets CSSFilterRenderer::calculateOutsets(const RenderElement& renderer, const Style::Filter& filter, const FloatRect& targetBoundingBox)
 {
+    return calculateOutsets(&renderer, protect(renderer.style()), filter, targetBoundingBox);
+}
+
+IntOutsets CSSFilterRenderer::calculateOutsets(const Style::ComputedStyle& style, const Style::Filter& filter, const FloatRect& targetBoundingBox)
+{
+    return calculateOutsets(nullptr, style, filter, targetBoundingBox);
+}
+
+IntOutsets CSSFilterRenderer::calculateOutsets(const RenderElement* renderer, const Style::ComputedStyle& style, const Style::Filter& filter, const FloatRect& targetBoundingBox)
+{
     IntOutsets outsets;
 
-    auto zoom = renderer.style().usedZoomForLength();
+    auto zoom = style.usedZoomForLength();
 
     for (auto& value : filter) {
         WTF::switchOn(value,
             [&](const Style::FilterReference& filterReference) {
-                outsets += calculateReferenceFilterOutsets(filterReference, renderer, targetBoundingBox);
+                // Reference filters need the element they are applied to.
+                if (!renderer)
+                    return;
+                outsets += calculateReferenceFilterOutsets(filterReference, *renderer, targetBoundingBox);
             },
             [&](const Style::BlurFunction& blurFunction) {
                 outsets += blurFunction->calculateOutsets(zoom);
