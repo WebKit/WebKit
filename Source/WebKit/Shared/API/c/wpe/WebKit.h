@@ -51,7 +51,6 @@
 
 // From Source/WebKit/WebProcess/InjectedBundle/API/c/
 #include <WebKit/WKBundle.h>
-#include <WebKit/WKBundleFileHandleRef.h>
 #include <WebKit/WKBundleFrame.h>
 #include <WebKit/WKBundleHitTestResult.h>
 #include <WebKit/WKBundleInitialize.h>

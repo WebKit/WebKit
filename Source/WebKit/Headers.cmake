@@ -116,7 +116,6 @@ set(_webkit_c_api_headers
 
     WebProcess/InjectedBundle/API/c/WKBundle.h
     WebProcess/InjectedBundle/API/c/WKBundleDOMWindowExtension.h
-    WebProcess/InjectedBundle/API/c/WKBundleFileHandleRef.h
     WebProcess/InjectedBundle/API/c/WKBundleFrame.h
     WebProcess/InjectedBundle/API/c/WKBundleFramePrivate.h
     WebProcess/InjectedBundle/API/c/WKBundleHitTestResult.h
