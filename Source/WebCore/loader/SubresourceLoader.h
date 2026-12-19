@@ -67,6 +67,7 @@ public:
     unsigned redirectCount() const { return m_redirectCount; }
 
     void markInAsyncResponsePolicyCheck() { m_inAsyncResponsePolicyCheck = true; }
+    bool isInAsyncResponsePolicyCheck() const { return m_inAsyncResponsePolicyCheck; }
     void didReceiveResponsePolicy();
 
     void clearRequestCountTracker() { m_requestCountTracker = std::nullopt; }
