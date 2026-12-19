@@ -1,0 +1,6 @@
+
+PASS @supports named-feature(single-axis-scroll-container) should be true
+PASS @supports named-feature( single-axis-scroll-container ) should be true
+PASS @supports not named-feature(single-axis-scroll-container) should be false
+PASS CSS.supports() agrees with @supports
+

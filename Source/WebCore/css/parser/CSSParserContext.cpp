@@ -150,6 +150,7 @@ CSSParserContext::CSSParserContext(const Settings& settings)
     , cssMeshGradientsEnabled { settings.cssMeshGradientsEnabled() }
     , cssFreeformGradientsEnabled { settings.cssFreeformGradientsEnabled() }
     , viewportSegmentsAPIEnabled { settings.viewportSegmentsAPIEnabled() }
+    , cssSingleAxisScrollContainersEnabled { settings.cssSingleAxisScrollContainersEnabled() }
     , propertySettings { CSSPropertySettings { settings } }
 {
     StaticCSSValuePool::init();
@@ -222,7 +223,8 @@ void add(Hasher& hasher, const CSSParserContext& context)
         context.cssMeshGradientsEnabled,
         context.cssFreeformGradientsEnabled,
         context.legacyFontFaceAttributeMode,
-        context.viewportSegmentsAPIEnabled
+        context.viewportSegmentsAPIEnabled,
+        context.cssSingleAxisScrollContainersEnabled
     );
     add(hasher, context.baseURL, context.charset, context.referrerPolicy, context.propertySettings, context.mode, context.enclosingRuleType, bits);
 }

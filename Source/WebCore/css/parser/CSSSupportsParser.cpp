@@ -323,10 +323,8 @@ CSSSupportsParser::SupportsResult CSSSupportsParser::consumeSupportsNamedFeature
     case CSSValueID::AnchorPositionFollowsTransforms:
         return Unsupported;
 
-    // FIXME: not implemented yet
-    // https://github.com/WebKit/standards-positions/issues/680
     case CSSValueID::SingleAxisScrollContainer:
-        return Unsupported;
+        return m_parser.context().cssSingleAxisScrollContainersEnabled ? Supported : Unsupported;
 
     default:
         return Unsupported;
