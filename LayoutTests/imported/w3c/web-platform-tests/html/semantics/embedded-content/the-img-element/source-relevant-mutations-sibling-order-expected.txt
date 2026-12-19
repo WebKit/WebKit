@@ -1,0 +1,11 @@
+
+PASS Setting srcset on a source between two img elements updates the second img
+PASS Removing srcset from a source between two img elements updates the second img
+PASS Changing media on a source between two img elements updates the second img
+PASS Removing type from a source between two img elements updates the second img
+PASS Setting srcset on a source after the preceding img is removed updates the following img
+PASS Setting srcset on a source after the preceding img is moved after it updates every img
+PASS Inserting a source between two img elements updates the second img
+PASS Removing a source from between two img elements updates the second img
+PASS Moving a source within the picture updates the img elements it moves past
+

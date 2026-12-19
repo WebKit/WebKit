@@ -89,7 +89,6 @@ private:
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
 
     TaskCancellationGroup m_errorEventCancellationGroup;
-    bool m_shouldCallSourcesChanged { false };
     mutable std::optional<MQ::MediaQueryList> m_cachedParsedMediaAttribute;
 };
 

@@ -37,6 +37,7 @@ public:
     virtual ~HTMLPictureElement();
 
     void sourcesChanged();
+    void sourceChanged(const HTMLSourceElement&);
     void sourceDimensionAttributesChanged(const HTMLSourceElement&);
 
 #if USE(SYSTEM_PREVIEW)
@@ -45,6 +46,9 @@ public:
 
 private:
     HTMLPictureElement(const QualifiedName&, Document&);
+
+    void childrenChanged(const ChildChange&) final;
+    void selectImageSourcesStartingAt(RefPtr<Element>&&);
 };
 
 } // namespace WebCore

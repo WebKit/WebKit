@@ -29,6 +29,7 @@
 #include "ElementChildIteratorInlines.h"
 #include "HTMLAnchorElement.h"
 #include "HTMLImageElement.h"
+#include "HTMLSourceElement.h"
 #include "ImageLoader.h"
 #include "Logging.h"
 #include "Settings.h"
@@ -54,6 +55,36 @@ void HTMLPictureElement::sourcesChanged()
 {
     for (Ref element : childrenOfType<HTMLImageElement>(*this))
         element->selectImageSource(RelevantMutation::Yes);
+}
+
+void HTMLPictureElement::sourceChanged(const HTMLSourceElement& sourceElement)
+{
+    ASSERT(sourceElement.parentNode() == this);
+    selectImageSourcesStartingAt(sourceElement.nextElementSibling());
+}
+
+void HTMLPictureElement::selectImageSourcesStartingAt(RefPtr<Element>&& firstElement)
+{
+    if (!firstElement || firstElement->parentNode() != this)
+        return;
+
+    for (RefPtr element = WTF::move(firstElement); element; element = element->nextElementSibling()) {
+        if (RefPtr image = dynamicDowncast<HTMLImageElement>(*element))
+            image->selectImageSource(RelevantMutation::Yes);
+    }
+}
+
+void HTMLPictureElement::childrenChanged(const ChildChange& change)
+{
+    HTMLElement::childrenChanged(change);
+
+    if (change.type != ChildChange::Type::ElementRemoved && change.type != ChildChange::Type::ElementMovedFrom)
+        return;
+
+    if (!is<HTMLSourceElement>(change.siblingChanged))
+        return;
+
+    selectImageSourcesStartingAt(change.nextSiblingElement);
 }
 
 void HTMLPictureElement::sourceDimensionAttributesChanged(const HTMLSourceElement& sourceElement)
