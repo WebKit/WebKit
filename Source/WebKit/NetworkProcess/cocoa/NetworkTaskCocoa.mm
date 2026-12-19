@@ -214,15 +214,14 @@ void NetworkTaskCocoa::setCookieTransformForFirstPartyRequest(const WebCore::Res
     CheckedPtr networkSession = m_networkSession.get();
 
     protect(task()).get()._cookieTransformCallback = makeBlockPtr([
-        requestURL = crossThreadCopy(request.url())
-        , firstPartyURL = crossThreadCopy(firstPartyURL)
+        firstPartyURL = crossThreadCopy(firstPartyURL)
         , exemptCNAMETargetPatterns = crossThreadCopy(cnameCloakingExemptTargetPatterns(firstPartyURL))
+        , requestAndFirstPartyShareSingleOwner = Quirks::requestAndFirstPartyShareSingleOwner(request.url(), firstPartyURL)
         , firstPartyHostCNAME = crossThreadCopy(networkSession->firstPartyHostCNAMEDomain(firstPartyHostName))
         , firstPartyAddress = crossThreadCopy(networkSession->firstPartyHostIPAddress(firstPartyHostName))
         , thirdPartyCNAMEDomainForTesting = crossThreadCopy(m_networkSession->thirdPartyCNAMEDomainForTesting())
         , ageCapForCNAMECloakedCookies = crossThreadCopy(m_ageCapForCNAMECloakedCookies)
         , weakTask = WeakObjCPtr<NSURLSessionTask>(protect(task()).get())
-        , firstPartyRegistrableDomainName = crossThreadCopy(RegistrableDomain { firstPartyURL }.string())
         , debugLoggingEnabled = networkSession->networkStorageSession()->trackingPreventionDebugLoggingEnabled()]
         (NSArray<NSHTTPCookie*> *cookiesSetInResponse) -> NSArray<NSHTTPCookie*> * {
         auto task = weakTask.get();
@@ -245,18 +244,7 @@ void NetworkTaskCocoa::setCookieTransformForFirstPartyRequest(const WebCore::Res
             if (!remoteAddress)
                 return cookiesSetInResponse;
 
-            auto needsThirdPartyIPAddressQuirk = [] (const URL& requestURL, const String& firstPartyRegistrableDomainName) {
-                // We only apply this quirk if we're already on Google or youtube.com;
-                // otherwise, we would've already bailed at the top of this method, due to
-                // the request being third party.
-                if (firstPartyRegistrableDomainName == "google.com"_s)
-                    return true;
-
-                return (firstPartyRegistrableDomainName.startsWith("google."_s) || firstPartyRegistrableDomainName == "youtube.com"_s)
-                    && requestURL.host() == makeString("consent."_s, firstPartyRegistrableDomainName);
-            };
-
-            if (shouldCapCookieExpiryForThirdPartyIPAddress(*remoteAddress, *firstPartyAddress) && !needsThirdPartyIPAddressQuirk(requestURL, firstPartyRegistrableDomainName)) {
+            if (!requestAndFirstPartyShareSingleOwner && shouldCapCookieExpiryForThirdPartyIPAddress(*remoteAddress, *firstPartyAddress)) {
                 RetainPtr cappedCookies = cookiesByCappingExpiry(cookiesSetInResponse, ageCapForCNAMECloakedCookies);
                 if (debugLoggingEnabled) {
                     for (NSHTTPCookie *cookie in cappedCookies.get())
