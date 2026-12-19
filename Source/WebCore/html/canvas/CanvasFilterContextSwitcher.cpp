@@ -58,7 +58,12 @@ CanvasFilterContextSwitcher::CanvasFilterContextSwitcher(CanvasRenderingContext2
 
 CanvasFilterContextSwitcher::~CanvasFilterContextSwitcher()
 {
+<<<<<<< HEAD
     protect(m_context)->setTargetSwitcherForDraw(WTF::move(m_contextOldTargetSwitcher));
+=======
+    if (RefPtr targetSwitcher = std::exchange(m_context->modifiableState().targetSwitcher, WTF::move(m_contextOldTargetSwitcher)))
+        context()->checkOrigin(targetSwitcher->filter());
+>>>>>>> b0d7ffb5e1db (Canvas should be tainted after drawing a filter which has cross domain <feimage> effect)
 }
 
 FloatRect CanvasFilterContextSwitcher::expandedBounds() const

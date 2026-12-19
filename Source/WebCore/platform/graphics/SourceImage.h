@@ -41,7 +41,7 @@ public:
         RenderingResourceIdentifier
     >;
 
-    SourceImage(ImageVariant&&);
+    SourceImage(ImageVariant&&, bool renderingTaintsOrigin = false);
 
     SourceImage(const SourceImage&);
     SourceImage(SourceImage&&);
@@ -51,7 +51,13 @@ public:
 
     bool operator==(const SourceImage&) const;
 
+<<<<<<< HEAD
     NODELETE NativeImage* nativeImageIfExists() const;
+=======
+    bool renderingTaintsOrigin() const;
+
+    NativeImage* nativeImageIfExists() const;
+>>>>>>> b0d7ffb5e1db (Canvas should be tainted after drawing a filter which has cross domain <feimage> effect)
     NativeImage* nativeImage() const;
 
     NODELETE ImageBuffer* imageBufferIfExists() const;
@@ -63,6 +69,7 @@ public:
 
 private:
     ImageVariant m_imageVariant;
+    bool m_renderingTaintsOrigin { false };
     mutable std::optional<ImageVariant> m_transformedImageVariant;
 };
 

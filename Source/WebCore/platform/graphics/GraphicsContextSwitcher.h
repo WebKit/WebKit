@@ -44,6 +44,8 @@ public:
 
     virtual ~GraphicsContextSwitcher() = default;
 
+    const Filter* filter() const;
+
     virtual GraphicsContext* drawingContext(GraphicsContext& destinationContext) const { return &destinationContext; }
 
     virtual bool hasSourceImage() const { return false; }

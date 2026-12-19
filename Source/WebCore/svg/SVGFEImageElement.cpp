@@ -81,10 +81,10 @@ SVGFEImageElement::~SVGFEImageElement()
 
 bool SVGFEImageElement::renderingTaintsOrigin() const
 {
-    if (!m_cachedImage)
+    RefPtr cachedImage = m_cachedImage;
+    if (!cachedImage)
         return false;
-    RefPtr image = protect(m_cachedImage)->image();
-    return image && image->renderingTaintsOrigin();
+    return cachedImage->renderingTaintsOrigin();
 }
 
 bool SVGFEImageElement::isOriginClean(SecurityOrigin& origin) const
@@ -372,8 +372,23 @@ RefPtr<FilterEffect> SVGFEImageElement::imageEffect(const GraphicsContext& desti
 
 RefPtr<FilterEffect> SVGFEImageElement::createFilterEffect(const FilterEffectVector&, const GraphicsContext& destinationContext) const
 {
+<<<<<<< HEAD
     if (m_cachedImage)
         return imageEffect(destinationContext);
+=======
+    if (RefPtr cachedImage = m_cachedImage) {
+        RefPtr image = cachedImage->imageForRenderer(renderer());
+        if (!image || image->isNull())
+            return nullptr;
+
+        RefPtr nativeImage = image->currentPreTransformedNativeImage();
+        if (!nativeImage)
+            return nullptr;
+
+        auto imageRect = FloatRect { { }, image->size() };
+        return FEImage::create({ nativeImage.releaseNonNull(), renderingTaintsOrigin() }, imageRect, preserveAspectRatio());
+    }
+>>>>>>> b0d7ffb5e1db (Canvas should be tainted after drawing a filter which has cross domain <feimage> effect)
 
     auto [imageBuffer, imageRect] = imageBufferForEffect(destinationContext);
     if (!imageBuffer)

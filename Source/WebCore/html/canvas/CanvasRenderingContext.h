@@ -44,6 +44,7 @@ class CSSStyleImageValue;
 class CachedImage;
 class CanvasPattern;
 class ColorSpace;
+class Filter;
 class GraphicsLayer;
 class HTMLCanvasElement;
 class HTMLImageElement;
@@ -183,7 +184,12 @@ protected:
     bool taintsOrigin(const HTMLImageElement*);
     bool taintsOrigin(const SVGImageElement*);
     bool taintsOrigin(const HTMLVideoElement*);
+<<<<<<< HEAD
     bool taintsOrigin(const ImageBitmap*);
+=======
+    bool NODELETE taintsOrigin(const ImageBitmap*);
+    bool taintsOrigin(const Filter*);
+>>>>>>> b0d7ffb5e1db (Canvas should be tainted after drawing a filter which has cross domain <feimage> effect)
     bool taintsOrigin(const URL&);
 
     template<class T> void checkOrigin(const T* arg)

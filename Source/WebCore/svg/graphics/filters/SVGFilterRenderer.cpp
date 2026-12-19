@@ -331,6 +331,15 @@ OptionSet<FilterRenderingMode> SVGFilterRenderer::supportedFilterRenderingModes(
     return stack.takeLast();
 }
 
+bool SVGFilterRenderer::renderingTaintsOrigin() const
+{
+    for (auto& effect : m_effects) {
+        if (effect->renderingTaintsOrigin())
+            return true;
+    }
+    return false;
+}
+
 FilterEffectVector SVGFilterRenderer::effectsOfType(FilterFunction::Type filterType) const
 {
     FilterEffectVector effects;
