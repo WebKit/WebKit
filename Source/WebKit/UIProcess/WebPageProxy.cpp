@@ -7357,9 +7357,11 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
     auto continueWithProcessForNavigation = [
         this,
         protectedThis = Ref { *this },
+        browsingContextGroup = browsingContextGroup.copyRef(),
         navigation = protect(navigation),
+        site,
         continueWithAllowedProcessForNavigation = WTF::move(continueWithAllowedProcessForNavigation)
-    ] (Ref<WebProcessProxy>&& processNavigatingTo, SuspendedPageProxy* destinationSuspendedPage, ASCIILiteral reason) mutable {
+    ](Ref<WebProcessProxy>&& processNavigatingTo, SuspendedPageProxy* destinationSuspendedPage, ASCIILiteral reason) mutable {
         auto& unpartitionedStorageSite = navigation->unpartitionedStorageSite();
         if (!unpartitionedStorageSite)
             return continueWithAllowedProcessForNavigation(WTF::move(processNavigatingTo), destinationSuspendedPage, reason);
@@ -7367,8 +7369,11 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
         ASSERT(!destinationSuspendedPage);
         Ref process = processNavigatingTo;
         auto shutdownPreventingScope = process->shutdownPreventingScope();
+        // BrowsingContextGroup holds FrameProcess weakly; keep it alive across the IPC wait below.
+        RefPtr frameProcessNavigatingTo = browsingContextGroup->processForSite(site, process->crossOriginIsolation());
         addAllowedFirstPartyForCookies(process, Site { navigation->currentRequest().url().protocol().toString(), RegistrableDomain { *unpartitionedStorageSite } }, LoadedWebArchive::No, [
             processNavigatingTo = WTF::move(processNavigatingTo),
+            frameProcessNavigatingTo = WTF::move(frameProcessNavigatingTo),
             shutdownPreventingScope = WTF::move(shutdownPreventingScope),
             reason,
             continueWithAllowedProcessForNavigation = WTF::move(continueWithAllowedProcessForNavigation)
