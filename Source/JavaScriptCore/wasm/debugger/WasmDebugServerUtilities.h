@@ -271,6 +271,7 @@ struct DebugState {
     bool takeStepIntoCall() { return stepIntoEvent.take(StepIntoEvent::StepIntoCall); }
     void setStepIntoThrow() { stepIntoEvent.set(StepIntoEvent::StepIntoThrow); }
     bool takeStepIntoThrow() { return stepIntoEvent.take(StepIntoEvent::StepIntoThrow); }
+    void clearStepIntoEvent() { stepIntoEvent = { }; }
 
     std::optional<Reason> stopReason;
     bool isNewModuleLoad { false };

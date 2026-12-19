@@ -56,6 +56,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <wtf/Assertions.h>
 #include <wtf/DataLog.h>
 #include <wtf/HexNumber.h>
+#include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/WTFString.h>
@@ -111,9 +112,6 @@ void ExecutionHandler::stopTheWorld(VM& debuggee, StopTheWorldEvent event)
         Locker locker { m_lock };
 
         switch (event) {
-        case StopTheWorldEvent::WasmStepIntoSiteReached:
-            RELEASE_ASSERT(m_debuggee == info.targetVM && info.targetVM == info.servingVM && info.worldMode == VMManager::Mode::RunOne);
-            break;
         case StopTheWorldEvent::WasmProgramStop:
             RELEASE_ASSERT(info.worldMode != VMManager::Mode::Stopped);
             break;
@@ -182,13 +180,14 @@ ExecutionHandler::ResumeMode ExecutionHandler::stopCode(Locker<Lock>& locker, St
     dataLogLnIf(Options::verboseWasmDebugger(), "[Code][Stop] Start with event:", event);
 
     auto notifyDebuggerOfStop = [&]() WTF_REQUIRES_LOCK(m_lock) {
-        if (m_debuggerState == DebuggerState::ContinueRequested) {
+        // Read before sendStopReply(), which sets the state to Replied.
+        bool requiresStopConfirmation = this->requiresStopConfirmation();
+        if (requiresStopReply()) {
             sendStopReply(locker);
             dataLogLnIf(Options::verboseWasmDebugger(), "[Code][Stop] Sent a stop reply and waiting...");
-        } else {
-            RELEASE_ASSERT(requiresStopConfirmation());
-            m_debuggerContinue.notifyOne(); // Notify debugger that code stopped.
         }
+        if (requiresStopConfirmation)
+            m_debuggerContinue.notifyOne(); // Notify debugger that code stopped.
     };
 
     // Handle stop event and notify debugger
@@ -197,7 +196,7 @@ ExecutionHandler::ResumeMode ExecutionHandler::stopCode(Locker<Lock>& locker, St
     case StopTheWorldEvent::VMCreated:
     case StopTheWorldEvent::VMActivated:
     case StopTheWorldEvent::AtomicsWaitBlocked:
-        RELEASE_ASSERT(m_debuggerState == DebuggerState::InterruptRequested || m_debuggerState == DebuggerState::SwitchRequested);
+        RELEASE_ASSERT(requiresStopConfirmation());
         // A prologue has no instruction to report, so arm the function's first and let the
         // debuggee reach it rather than advertising one it has not run.
         if (event == StopTheWorldEvent::VMStopped && m_debuggee->debugState()->isStoppedAtPrologue()) {
@@ -210,8 +209,8 @@ ExecutionHandler::ResumeMode ExecutionHandler::stopCode(Locker<Lock>& locker, St
         notifyDebuggerOfStop();
         break;
     case StopTheWorldEvent::WasmProgramStop:
-        // InterruptRequested reaches here once an interrupt has been forwarded out of a prologue.
-        RELEASE_ASSERT(m_debuggerState == DebuggerState::StepRequested || m_debuggerState == DebuggerState::ContinueRequested || m_debuggerState == DebuggerState::SwitchRequested || m_debuggerState == DebuggerState::InterruptRequested);
+        // InterruptRequested and ResetRequested reach here when a stop is forwarded out of a prologue.
+        RELEASE_ASSERT(m_debuggerState != DebuggerState::Replied);
         // FIXME: For module-load stops (isNewModuleLoad), step breakpoints should be preserved
         // so the in-progress step can complete after LLDB resumes. Clearing them here silently
         // cancels any active step. This also affects future LLDB expression evaluation, which can
@@ -219,24 +218,27 @@ ExecutionHandler::ResumeMode ExecutionHandler::stopCode(Locker<Lock>& locker, St
         m_breakpointManager->clearAllOneTimeBreakpoints();
         notifyDebuggerOfStop();
         break;
-    case StopTheWorldEvent::WasmStepIntoSiteReached:
-        RELEASE_ASSERT(m_debuggerState == DebuggerState::StepRequested);
-        m_debuggerContinue.notifyOne(); // Notify that breakpoint is set.
-        break;
     default:
         RELEASE_ASSERT_NOT_REACHED();
     }
 
-    // Wait for debugger command
-    dataLogLnIf(Options::verboseWasmDebugger(), "[Code][Stop] Waiting for debugger command...");
-    m_debuggeeContinue.wait(locker); // Wait for resume mode to be set.
-    dataLogLnIf(Options::verboseWasmDebugger(), "[Code][Stop] Unblocked and running...");
+    {
+        // Wait for debugger command
+        dataLogLnIf(Options::verboseWasmDebugger(), "[Code][Stop] Waiting for debugger command...");
+        // Any stop that parks the debuggee ends its step. The debuggee isn't running, so no step-into hook can be
+        // taking the event, and a later call or throw must not act on it.
+        m_debuggee->debugState()->clearStepIntoEvent();
+        SetForScope codeIsStopped(m_codeIsStopped, true);
+        m_debuggeeContinue.wait(locker); // Wait for resume mode to be set.
+        dataLogLnIf(Options::verboseWasmDebugger(), "[Code][Stop] Unblocked and running...");
+    }
 
     // Only a resume command wakes the wait above, each having set the state below.
     switch (m_debuggerState) {
     case DebuggerState::SwitchRequested:
         return ResumeMode::Switch;
     case DebuggerState::StepRequested:
+        m_awaitingResumeNotification = true;
         return ResumeMode::One;
     case DebuggerState::ContinueRequested:
         // Defer debugger notification until after VMs resume to prevent interrupt() race.
@@ -245,6 +247,7 @@ ExecutionHandler::ResumeMode ExecutionHandler::stopCode(Locker<Lock>& locker, St
         return m_continueDebuggeeOnly ? ResumeMode::One : ResumeMode::All;
     case DebuggerState::Replied:
     case DebuggerState::InterruptRequested:
+    case DebuggerState::ResetRequested:
         break;
     }
     RELEASE_ASSERT_NOT_REACHED();
@@ -269,6 +272,8 @@ StopTheWorldStatus ExecutionHandler::handleStopTheWorld(VM& debuggee, StopTheWor
     ExecutionHandler::ResumeMode mode = stopCode(locker, event);
     switch (mode) {
     case ExecutionHandler::ResumeMode::One:
+        // Keep m_debuggee while it runs alone. Otherwise selectDebuggeeIfNeeded() would report its next stop, such as
+        // an interrupt, on a VM that stayed stopped, with that VM's last stop reason.
         return STW_RESUME_ONE(m_debuggee);
     case ExecutionHandler::ResumeMode::All:
         m_debuggee = nullptr;
@@ -325,7 +330,7 @@ void ExecutionHandler::handlePostResume()
     Locker locker { m_lock };
 
     if (takeAwaitingResumeNotification()) {
-        RELEASE_ASSERT(m_debuggerState == DebuggerState::ContinueRequested);
+        RELEASE_ASSERT(m_debuggerState == DebuggerState::ContinueRequested || m_debuggerState == DebuggerState::StepRequested);
         dataLogLnIf(Options::verboseWasmDebugger(), "[PostResume] Notify debugger to continue");
         m_debuggerContinue.notifyOne(); // Notify that resume is complete.
         m_debuggeeContinue.notifyAll(); // Release resume barrier for VMs blocked in stopTheWorld().
@@ -356,7 +361,7 @@ void ExecutionHandler::resumeImpl(Locker<Lock>& locker)
     RELEASE_ASSERT(Thread::currentSingleton().uid() == debugServerThreadId());
     dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger][Continue] Start");
 
-    RELEASE_ASSERT(debuggeeState()->isStopped);
+    RELEASE_ASSERT(m_codeIsStopped);
     m_debuggerState = DebuggerState::ContinueRequested;
     m_debuggeeContinue.notifyOne(); // Notify debuggee VM with resume all command.
 
@@ -399,27 +404,29 @@ bool ExecutionHandler::switchTarget(uint64_t vmId)
     if (m_debuggee == newDebuggee)
         return true;
 
-    RELEASE_ASSERT(debuggeeState()->isStopped);
+    RELEASE_ASSERT(m_codeIsStopped);
     m_debuggee = newDebuggee;
     m_debuggerState = DebuggerState::SwitchRequested;
     m_debuggeeContinue.notifyOne(); // Notify to switch VM context.
 
     dataLogLnIf(Options::verboseWasmDebugger(), "[Code][SwitchVM] Notified code to continue and switch VM, waiting...");
     m_debuggerContinue.wait(locker); // Wait for new debuggee VM to stop.
-    RELEASE_ASSERT(debuggeeState()->isStopped);
+    RELEASE_ASSERT(m_codeIsStopped);
     dataLogLnIf(Options::verboseWasmDebugger(), "[Code][SwitchVM] Code is stopped");
     return true;
 }
 
+template<ExecutionHandler::DebuggerState state>
 void ExecutionHandler::requestStopAllAndWait(Locker<Lock>& locker)
 {
-    RELEASE_ASSERT(!m_debuggee || !debuggeeState()->isStopped);
-    m_debuggerState = DebuggerState::InterruptRequested;
+    static_assert(state == DebuggerState::InterruptRequested || state == DebuggerState::ResetRequested);
+    m_debuggerState = state;
     dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger][StopAll] Calling VMManager::requestStopAll()...");
     VMManager::singleton().requestStopAll(VMManager::StopReason::WasmDebugger);
     dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger][StopAll] VMManager::requestStopAll() returned, waiting...");
     m_debuggerContinue.wait(locker); // Wait for the serving VM to stop.
     dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger][StopAll] Code is stopped");
+    RELEASE_ASSERT(m_codeIsStopped);
 }
 
 // FIXME: In RunOne, a debuggee blocked in a wait (VMBlockingScope) leaves no VM to serve this stop:
@@ -435,9 +442,11 @@ void ExecutionHandler::interrupt()
     // no matter how many Ctrl+C the user types, LLDB will not send additional interrupt packets
     // until it receives a stop reply. This prevents packet flooding and ensures clean protocol behavior.
     // Our WebKit implementation handles each interrupt request by activating StopWorld via VM traps.
-    requestStopAllAndWait(locker);
-    sendStopReply(locker);
-    dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger][Interrupt] Code is stopped and debugger replied");
+    // stopCode() sends the reply for every stop, so a parked VM's stop has been reported. Otherwise join the
+    // stop under way, or start one, and that stop's stopCode() sends the only reply.
+    if (!m_codeIsStopped)
+        requestStopAllAndWait<DebuggerState::InterruptRequested>(locker);
+    dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger][Interrupt] Code is stopped");
 }
 
 void ExecutionHandler::step()
@@ -446,37 +455,43 @@ void ExecutionHandler::step()
 
     Locker locker { m_lock };
     auto* state = debuggeeState();
-    RELEASE_ASSERT(m_debuggerState == DebuggerState::Replied && state->isStopped);
+    RELEASE_ASSERT(m_debuggerState == DebuggerState::Replied && m_codeIsStopped);
 
-    bool resumeAll = false;
+    StepPlan plan = StepPlan::RunDebuggee;
     if (state->isStoppedAtSystemCall() || state->isStoppedDueToWasmTrap()) {
         // There is no valid next WASM instruction to step to in either case.
         // For traps (including StackOverflow at prologue), execution unwinds back to JS —
         // resuming all is the right behavior.
-        resumeAll = true;
+        plan = StepPlan::RunAll;
     } else if (state->isStoppedAtBytecode())
-        resumeAll = stepAtBytecode(locker, state);
+        plan = stepAtBytecode(state);
     else {
         RELEASE_ASSERT(state->isStoppedAtPrologue());
         setOneTimeBreakpointAtEntry<DebugStopReason::Step>(protect(state->stopData->callee).get(), state->stopData->instance->moduleInformation());
     }
 
-    if (resumeAll) {
+    switch (plan) {
+    case StepPlan::RunAll:
+        // FIXME: resumeImpl() runs only the debuggee while m_continueDebuggeeOnly is set, and LLDB sets it with Hc<tid>
+        // for a single-thread step. So this may run one VM, not every VM as the comment above and stepAtBytecode() say.
         resumeImpl(locker);
         return;
+    case StepPlan::RunDebuggee:
+        break;
     }
 
-    RELEASE_ASSERT(m_breakpointManager->hasOneTimeBreakpoints());
+    // A throw has no one-time breakpoint until its step-into hook finds the handler.
+    RELEASE_ASSERT(m_breakpointManager->hasOneTimeBreakpoints() || state->hasStepIntoEvent());
     m_debuggerState = DebuggerState::StepRequested;
+    // Don't wait for the stop, because this thread also reads packets and the step may never finish.
     m_debuggeeContinue.notifyOne(); // Notify to resume until next breakpoint.
 
-    dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger][Step] Notified code to continue and expected a stop, waiting...");
-    m_debuggerContinue.wait(locker); // Wait for one-time breakpoint hit.
-    sendStopReply(locker);
-    dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger][Step] Code is stopped and debugger replied");
+    dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger][Step] Notified code to continue and waiting...");
+    m_debuggerContinue.wait(locker); // Wait for resume to complete.
+    dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger][Step] Confirmed that code is running...");
 }
 
-bool ExecutionHandler::stepAtBytecode(Locker<Lock>& locker, DebugState* state)
+ExecutionHandler::StepPlan ExecutionHandler::stepAtBytecode(DebugState* state)
 {
     RELEASE_ASSERT(state->isStoppedAtBytecode());
     auto& stopData = *state->stopData;
@@ -524,7 +539,6 @@ bool ExecutionHandler::stepAtBytecode(Locker<Lock>& locker, DebugState* state)
         break;
     // Step-into design: Set event flag and let runtime resolve callee/handler naturally to avoid duplicating
     // complex resolution logic. Runtime calls setStepIntoBreakpointForCall/Throw() with resolved target.
-    // FIXME: Resolve target once in step() and cache for runtime reuse to eliminate two-phase protocol.
     case Throw:
     case Rethrow:
     case ThrowRef:
@@ -552,15 +566,16 @@ bool ExecutionHandler::stepAtBytecode(Locker<Lock>& locker, DebugState* state)
     }
     }
 
-    if (state->hasStepIntoEvent()) {
-        m_debuggerState = DebuggerState::StepRequested;
-        m_debuggeeContinue.notifyOne(); // Notify to run and set breakpoints if possible.
-        m_debuggerContinue.wait(locker); // Wait for call/throw one-time breakpoint to be registered.
-    }
+    // A step-into event has a successor even without a one-time breakpoint yet, because its hook sets the callee's or
+    // handler's breakpoint when the debuggee reaches the call or throw.
+    if (state->hasStepIntoEvent())
+        return StepPlan::RunDebuggee;
 
     // If no one-time breakpoints registered, or stopped at memory.atomic.wait (must resumeAll
     // so notifier threads can run), then resume all VMs instead of using RunOne.
-    return !m_breakpointManager->hasOneTimeBreakpoints() || state->isAtomicsWaitStop();
+    if (!m_breakpointManager->hasOneTimeBreakpoints() || state->isAtomicsWaitStop())
+        return StepPlan::RunAll;
+    return StepPlan::RunDebuggee;
 }
 
 void ExecutionHandler::setStepIntoBreakpointForCall(VM& callerVM, CalleeBits boxedCallee, JSWebAssemblyInstance* calleeInstance)
@@ -568,25 +583,20 @@ void ExecutionHandler::setStepIntoBreakpointForCall(VM& callerVM, CalleeBits box
     if (!callerVM.debugState()->takeStepIntoCall())
         return;
 
-    [&]() {
-        Locker locker { m_lock };
+    Locker locker { m_lock };
 
-        RELEASE_ASSERT(m_debuggee == &callerVM);
-        dataLogLnIf(Options::verboseWasmDebugger(), "[Code][StepIntoEvent] Start for call");
-        RELEASE_ASSERT(m_debuggerState == DebuggerState::StepRequested);
+    RELEASE_ASSERT(m_debuggee == &callerVM);
+    dataLogLnIf(Options::verboseWasmDebugger(), "[Code][StepIntoEvent] Start for call");
 
-        RELEASE_ASSERT(calleeInstance);
-        if (!boxedCallee.isNativeCallee())
-            return;
-        RefPtr wasmCallee = downcast<Wasm::Callee>(boxedCallee.asNativeCallee());
-        if (wasmCallee->compilationMode() != Wasm::CompilationMode::IPIntMode)
-            return;
+    RELEASE_ASSERT(calleeInstance);
+    if (!boxedCallee.isNativeCallee())
+        return;
+    RefPtr wasmCallee = downcast<Wasm::Callee>(boxedCallee.asNativeCallee());
+    if (wasmCallee->compilationMode() != Wasm::CompilationMode::IPIntMode)
+        return;
 
-        RELEASE_ASSERT(&calleeInstance->vm() == &callerVM);
-        setOneTimeBreakpointAtEntry<DebugStopReason::Step>(downcast<IPIntCallee>(wasmCallee.get()), calleeInstance->moduleInformation());
-    }();
-
-    stopTheWorld(callerVM, StopTheWorldEvent::WasmStepIntoSiteReached);
+    RELEASE_ASSERT(&calleeInstance->vm() == &callerVM);
+    setOneTimeBreakpointAtEntry<DebugStopReason::Step>(downcast<IPIntCallee>(wasmCallee.get()), calleeInstance->moduleInformation());
 }
 
 void ExecutionHandler::setStepIntoBreakpointForThrow(VM& throwVM)
@@ -594,39 +604,34 @@ void ExecutionHandler::setStepIntoBreakpointForThrow(VM& throwVM)
     if (!throwVM.debugState()->takeStepIntoThrow())
         return;
 
-    [&]() {
-        Locker locker { m_lock };
+    Locker locker { m_lock };
 
-        RELEASE_ASSERT(m_debuggee == &throwVM);
-        dataLogLnIf(Options::verboseWasmDebugger(), "[Code][StepIntoEvent] Start for throw");
-        RELEASE_ASSERT(m_debuggerState == DebuggerState::StepRequested);
+    RELEASE_ASSERT(m_debuggee == &throwVM);
+    dataLogLnIf(Options::verboseWasmDebugger(), "[Code][StepIntoEvent] Start for throw");
 
-        if (!throwVM.callFrameForCatch)
-            return;
-        if (!throwVM.callFrameForCatch->callee().isNativeCallee())
-            return;
-        RefPtr wasmCallee = downcast<Wasm::Callee>(throwVM.callFrameForCatch->callee().asNativeCallee());
-        if (wasmCallee->compilationMode() != Wasm::CompilationMode::IPIntMode)
-            return;
+    if (!throwVM.callFrameForCatch)
+        return;
+    if (!throwVM.callFrameForCatch->callee().isNativeCallee())
+        return;
+    RefPtr wasmCallee = downcast<Wasm::Callee>(throwVM.callFrameForCatch->callee().asNativeCallee());
+    if (wasmCallee->compilationMode() != Wasm::CompilationMode::IPIntMode)
+        return;
 
-        RefPtr catchCallee = downcast<IPIntCallee>(wasmCallee.get());
-        ASSERT(std::holds_alternative<uintptr_t>(throwVM.targetInterpreterPCForThrow));
-        uintptr_t handlerOffset = std::get<uintptr_t>(throwVM.targetInterpreterPCForThrow);
-        const uint8_t* handlerPC = catchCallee->bytecodeStart() + handlerOffset;
+    RefPtr catchCallee = downcast<IPIntCallee>(wasmCallee.get());
+    ASSERT(std::holds_alternative<uintptr_t>(throwVM.targetInterpreterPCForThrow));
+    uintptr_t handlerOffset = std::get<uintptr_t>(throwVM.targetInterpreterPCForThrow);
+    const uint8_t* handlerPC = catchCallee->bytecodeStart() + handlerOffset;
 
-        if (m_breakpointManager->originalOpcodeAt(handlerPC) == Wasm::OpType::TryTable && throwVM.targetInterpreterMetadataPCForThrow) {
-            const uint8_t* metadataPtr = catchCallee->metadata() + throwVM.targetInterpreterMetadataPCForThrow;
-            metadataPtr += sizeof(IPInt::CatchMetadata);
-            const IPInt::BlockMetadata* blockMetadata = reinterpret_cast<const IPInt::BlockMetadata*>(metadataPtr);
-            handlerPC = handlerPC + blockMetadata->deltaPC;
-        }
+    if (m_breakpointManager->originalOpcodeAt(handlerPC) == Wasm::OpType::TryTable && throwVM.targetInterpreterMetadataPCForThrow) {
+        const uint8_t* metadataPtr = catchCallee->metadata() + throwVM.targetInterpreterMetadataPCForThrow;
+        metadataPtr += sizeof(IPInt::CatchMetadata);
+        const IPInt::BlockMetadata* blockMetadata = reinterpret_cast<const IPInt::BlockMetadata*>(metadataPtr);
+        handlerPC = handlerPC + blockMetadata->deltaPC;
+    }
 
-        JSWebAssemblyInstance* catchInstance = throwVM.callFrameForCatch->wasmInstance();
-        RELEASE_ASSERT(&catchInstance->vm() == &throwVM);
-        m_breakpointManager->setOneTimeBreakpoint<DebugStopReason::Step>(catchInstance->moduleInformation(), const_cast<uint8_t*>(handlerPC));
-    }();
-
-    stopTheWorld(throwVM, StopTheWorldEvent::WasmStepIntoSiteReached);
+    JSWebAssemblyInstance* catchInstance = throwVM.callFrameForCatch->wasmInstance();
+    RELEASE_ASSERT(&catchInstance->vm() == &throwVM);
+    m_breakpointManager->setOneTimeBreakpoint<DebugStopReason::Step>(catchInstance->moduleInformation(), const_cast<uint8_t*>(handlerPC));
 }
 
 template<DebugStopReason reason>
@@ -920,6 +925,9 @@ void ExecutionHandler::sendReply(StringView reply)
     sendReplyImpl(locker, reply);
 }
 
+// FIXME: Every reply sets Replied, even one that doesn't end a command: the ack for a packet that arrives while a
+// step or continue runs, or the OK for a D. A program stop that reaches stopCode() before interrupt() or reset() takes
+// m_lock may then fail RELEASE_ASSERT(m_debuggerState != DebuggerState::Replied).
 void ExecutionHandler::sendReplyImpl(AbstractLocker&, StringView reply) WTF_REQUIRES_LOCK(m_lock)
 {
     uint8_t checksum = 0;
@@ -960,15 +968,17 @@ void ExecutionHandler::reset()
     // VM must not re-hit a breakpoint in that window.
     m_breakpointManager->clearAllBreakpoints();
 
-    // A lone 'c'-after-Hc VM is still running and holds the others stopped; stop it so resume frees all.
-    if (m_debuggee && !debuggeeState()->isStopped && m_continueDebuggeeOnly)
-        requestStopAllAndWait(locker);
+    // FIXME: Nothing serves this stop, so reset() never returns, if the lone RunOne VM or every VM is blocked in a
+    // wait (VMBlockingScope). In practice a VM is always alive and the main VM never blocks, so only the RunOne case
+    // happens, but the jsc shell's main thread can block. The VM count check is only for the test infrastructure.
+    // See interrupt().
+    if (!m_codeIsStopped && VMManager::info().numberOfVMs)
+        requestStopAllAndWait<DebuggerState::ResetRequested>(locker);
+    // Clear before resuming so reset() resumes every VM (RunAll), not RunOne.
     m_continueDebuggeeOnly = false;
-
-    // FIXME: In RunOne, a debuggee blocked in a wait (VMBlockingScope) has isStopped set but is not in
-    // stopCode, so resumeImpl() would wait forever; this needs to resume every VM instead.
-    if (m_debuggee && debuggeeState()->isStopped)
+    if (m_codeIsStopped)
         resumeImpl(locker);
+    RELEASE_ASSERT(!m_codeIsStopped);
 
     m_debuggerState = DebuggerState::Replied;
     takeAwaitingResumeNotification();
@@ -979,7 +989,11 @@ void ExecutionHandler::sendReplyOK() { m_debugServer.sendReplyOK(); }
 void ExecutionHandler::sendErrorReply(ProtocolError error) { m_debugServer.sendErrorReply(error); }
 
 
-DebugState* ExecutionHandler::debuggeeState() const { return m_debuggee->debugState(); }
+DebugState* ExecutionHandler::debuggeeState() const
+{
+    RELEASE_ASSERT(m_debuggee);
+    return m_debuggee->debugState();
+}
 
 DebugState* ExecutionHandler::debuggeeStateForTest() const
 {
