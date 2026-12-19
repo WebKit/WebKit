@@ -419,11 +419,10 @@ void Styleable::updateCSSAnimations(const Style::ComputedStyle* currentStyle, co
 {
     auto& keyframeEffectStack = ensureKeyframeEffectStack();
 
-    // Cancel all animations and disregard new ones when this element is newly getting
-    // "display: none", or when it is in a display:none subtree due to an ancestor (so
+    // Cancel all animations and disregard new ones when this element has "display: none"
+    // in its unanimated style, or when it is in a display:none subtree due to an ancestor (so
     // that animations restart when the subtree becomes visible again).
-    if (((!currentStyle || currentStyle->display() != Style::DisplayType::None) && newStyle.display() == Style::DisplayType::None)
-        || isInDisplayNoneTree == Style::IsInDisplayNoneTree::Yes) {
+    if (newStyle.display() == Style::DisplayType::None || isInDisplayNoneTree == Style::IsInDisplayNoneTree::Yes) {
         for (auto& cssAnimation : animationsCreatedByMarkup())
             cssAnimation->cancelFromStyle();
         keyframeEffectStack.setCSSAnimationList(std::nullopt);
