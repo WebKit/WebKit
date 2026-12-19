@@ -2236,6 +2236,9 @@ static JSC_DECLARE_HOST_FUNCTION(functionCreateCustomTestGetterSetter);
 static JSC_DECLARE_HOST_FUNCTION(functionCreateCustomTestGetterSetterWithSharedStructure);
 static JSC_DECLARE_HOST_FUNCTION(functionInstallPropertyInlineCacheClearingWatchpointWithDeadOwner);
 static JSC_DECLARE_HOST_FUNCTION(functionDeltaBetweenButterflies);
+static JSC_DECLARE_HOST_FUNCTION(functionMaxPropertyOffset);
+static JSC_DECLARE_HOST_FUNCTION(functionPropertyOffsetByteDisplacement);
+static JSC_DECLARE_HOST_FUNCTION(functionAssertPropertyOffsetBoundIsEnforced);
 static JSC_DECLARE_HOST_FUNCTION(functionCurrentCPUTime);
 static JSC_DECLARE_HOST_FUNCTION(functionTotalGCTime);
 static JSC_DECLARE_HOST_FUNCTION(functionHelperThreadPoolStatistics);
@@ -4144,6 +4147,34 @@ JSC_DEFINE_HOST_FUNCTION(functionDeltaBetweenButterflies, (JSGlobalObject*, Call
     return JSValue::encode(jsNumber(static_cast<int32_t>(delta)));
 }
 
+JSC_DEFINE_HOST_FUNCTION(functionMaxPropertyOffset, (JSGlobalObject*, CallFrame*))
+{
+    DollarVMAssertScope assertScope;
+    return JSValue::encode(jsNumber(maxPropertyOffset));
+}
+
+JSC_DEFINE_HOST_FUNCTION(functionPropertyOffsetByteDisplacement, (JSGlobalObject* globalObject, CallFrame* callFrame))
+{
+    DollarVMAssertScope assertScope;
+    VM& vm = globalObject->vm();
+    auto scope = DECLARE_THROW_SCOPE(vm);
+    int32_t offset = callFrame->argument(0).toInt32(globalObject);
+    RETURN_IF_EXCEPTION(scope, encodedJSValue());
+    if (offset < 0)
+        return JSValue::encode(jsNumber(PNaN));
+    return JSValue::encode(jsNumber(static_cast<double>(byteOffsetRelativeToBase(offset))));
+}
+
+JSC_DEFINE_HOST_FUNCTION(functionAssertPropertyOffsetBoundIsEnforced, (JSGlobalObject* globalObject, CallFrame*))
+{
+    DollarVMAssertScope assertScope;
+    VM& vm = globalObject->vm();
+    // Expected to crash.
+    Structure* structure = JSFinalObject::createStructure(vm, globalObject, jsNull(), JSFinalObject::defaultInlineCapacity);
+    structure->setMaxOffset(vm, maxPropertyOffset + 1);
+    return JSValue::encode(jsUndefined());
+}
+
 JSC_DEFINE_HOST_FUNCTION(functionCurrentCPUTime, (JSGlobalObject*, CallFrame*))
 {
     DollarVMAssertScope assertScope;
@@ -5068,6 +5099,9 @@ void JSDollarVM::finishCreation(VM& vm)
     addFunction(vm, allowIfNotFuzz, "installPropertyInlineCacheClearingWatchpointWithDeadOwner"_s, functionInstallPropertyInlineCacheClearingWatchpointWithDeadOwner, 3);
 
     addFunction(vm, allowIfNotFuzz, "deltaBetweenButterflies"_s, functionDeltaBetweenButterflies, 2);
+    addFunction(vm, alwaysAllow, "maxPropertyOffset"_s, functionMaxPropertyOffset, 0);
+    addFunction(vm, alwaysAllow, "propertyOffsetByteDisplacement"_s, functionPropertyOffsetByteDisplacement, 1);
+    addFunction(vm, allowIfNotFuzz, "assertPropertyOffsetBoundIsEnforced"_s, functionAssertPropertyOffsetBoundIsEnforced, 0);
     
     addFunction(vm, alwaysAllow, "currentCPUTime"_s, functionCurrentCPUTime, 0);
     addFunction(vm, alwaysAllow, "totalGCTime"_s, functionTotalGCTime, 0);

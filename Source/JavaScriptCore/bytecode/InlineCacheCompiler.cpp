@@ -4016,16 +4016,13 @@ void InlineCacheCompiler::generateAccessCase(unsigned index, AccessCase& accessC
         if (isInlineOffset(accessCase.m_offset)) {
             jit.storeValue(
                 valueGPR,
-                CCallHelpers::Address(
-                    base,
-                    JSObject::offsetOfInlineStorage() +
-                    offsetInInlineStorage(accessCase.m_offset) * sizeof(JSValue)));
+                CCallHelpers::Address(base, offsetRelativeToBase(accessCase.m_offset)));
         } else {
             jit.loadPtr(CCallHelpers::Address(base, JSObject::butterflyOffset()), scratchGPR);
             jit.storeValue(
                 valueGPR,
                 CCallHelpers::Address(
-                    scratchGPR, offsetInButterfly(accessCase.m_offset) * sizeof(JSValue)));
+                    scratchGPR, offsetRelativeToBase(accessCase.m_offset)));
         }
 
         if (accessCase.viaGlobalProxy()) {
@@ -4179,16 +4176,13 @@ void InlineCacheCompiler::generateAccessCase(unsigned index, AccessCase& accessC
         if (isInlineOffset(accessCase.m_offset)) {
             jit.storeValue(
                 valueGPR,
-                CCallHelpers::Address(
-                    baseGPR,
-                    JSObject::offsetOfInlineStorage() +
-                    offsetInInlineStorage(accessCase.m_offset) * sizeof(JSValue)));
+                CCallHelpers::Address(baseGPR, offsetRelativeToBase(accessCase.m_offset)));
         } else {
             if (!allocating)
                 jit.loadPtr(CCallHelpers::Address(baseGPR, JSObject::butterflyOffset()), scratchGPR);
             jit.storeValue(
                 valueGPR,
-                CCallHelpers::Address(scratchGPR, offsetInButterfly(accessCase.m_offset) * sizeof(JSValue)));
+                CCallHelpers::Address(scratchGPR, offsetRelativeToBase(accessCase.m_offset)));
         }
 
         if (allocatingInline) {
@@ -4225,10 +4219,10 @@ void InlineCacheCompiler::generateAccessCase(unsigned index, AccessCase& accessC
         ASSERT(baseGPR != scratchGPR);
 
         if (isInlineOffset(accessCase.m_offset))
-            jit.storeTrustedValue(JSValue(), CCallHelpers::Address(baseGPR, JSObject::offsetOfInlineStorage() + offsetInInlineStorage(accessCase.m_offset) * sizeof(JSValue)));
+            jit.storeTrustedValue(JSValue(), CCallHelpers::Address(baseGPR, offsetRelativeToBase(accessCase.m_offset)));
         else {
             jit.loadPtr(CCallHelpers::Address(baseGPR, JSObject::butterflyOffset()), scratchGPR);
-            jit.storeTrustedValue(JSValue(), CCallHelpers::Address(scratchGPR, offsetInButterfly(accessCase.m_offset) * sizeof(JSValue)));
+            jit.storeTrustedValue(JSValue(), CCallHelpers::Address(scratchGPR, offsetRelativeToBase(accessCase.m_offset)));
         }
 
         uint32_t structureBits = std::bit_cast<uint32_t>(accessCase.newStructure()->id());

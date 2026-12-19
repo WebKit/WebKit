@@ -1155,6 +1155,11 @@ inline void Structure::setMaxOffset(VM& vm, PropertyOffset offset)
         m_maxOffset = shortInvalidOffset;
     else if (offset < useRareDataFlag && offset < shortInvalidOffset)
         m_maxOffset = offset;
+    else if (offset > maxPropertyOffset) {
+        // Every offset in this structure is <= maxOffset(), so this bounds all of them. Only
+        // offsets too large for m_maxOffset get here, so the common case doesn't pay for the check.
+        RELEASE_ASSERT_NOT_REACHED();
+    }
     else if (m_maxOffset == useRareDataFlag)
         rareData()->m_maxOffset = offset;
     else {

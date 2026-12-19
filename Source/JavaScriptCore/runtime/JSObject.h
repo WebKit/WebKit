@@ -41,6 +41,7 @@
 #include <JavaScriptCore/PutPropertySlot.h>
 #include <JavaScriptCore/Structure.h>
 #include <JavaScriptCore/StructureTransitionTable.h>
+#include <wtf/CheckedArithmetic.h>
 #include <wtf/StdLibExtras.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -1315,18 +1316,22 @@ inline constexpr PropertyOffset propertyOffsetFromIndexRelativeToBase(int index)
     return firstOutOfLineOffset + Butterfly::indexOfPropertyStorage() - 1 - index;
 }
 
-inline constexpr int offsetRelativeToBase(PropertyOffset offset)
+// Byte offset of a property slot from the object (inline) or from its butterfly (out-of-line).
+inline constexpr ptrdiff_t byteOffsetRelativeToBase(PropertyOffset offset)
 {
     if (isOutOfLineOffset(offset))
-        return offsetInOutOfLineStorage(offset) * sizeof(EncodedJSValue) + Butterfly::offsetOfPropertyStorage();
-    return JSObject::offsetOfInlineStorage() + offsetInInlineStorage(offset) * sizeof(EncodedJSValue);
+        return offsetInOutOfLineStorage(offset) * static_cast<ptrdiff_t>(sizeof(EncodedJSValue)) + Butterfly::offsetOfPropertyStorage();
+    return static_cast<ptrdiff_t>(JSObject::offsetOfInlineStorage()) + offsetInInlineStorage(offset) * static_cast<ptrdiff_t>(sizeof(EncodedJSValue));
 }
 
-// Returns the maximum offset (away from zero) a load instruction will encode.
-inline size_t maxOffsetRelativeToBase(PropertyOffset offset)
+static_assert(WTF::isInBounds<int32_t>(byteOffsetRelativeToBase(firstOutOfLineOffset - 1)));
+static_assert(WTF::isInBounds<int32_t>(byteOffsetRelativeToBase(maxPropertyOffset)));
+
+inline constexpr int offsetRelativeToBase(PropertyOffset offset)
 {
-    ptrdiff_t addressOffset = offsetRelativeToBase(offset);
-    return static_cast<size_t>(addressOffset);
+    ptrdiff_t displacement = byteOffsetRelativeToBase(offset);
+    RELEASE_ASSERT(WTF::isInBounds<int32_t>(displacement));
+    return static_cast<int>(displacement);
 }
 
 static_assert(!(sizeof(JSObjectWithButterfly) % sizeof(WriteBarrierBase<Unknown>)), "JSObject inline storage has correct alignment");
