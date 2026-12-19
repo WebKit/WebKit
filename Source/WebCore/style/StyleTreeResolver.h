@@ -109,6 +109,7 @@ private:
     std::optional<ResolvedStyle> resolveAncestorFirstLetterPseudoElement(Element&, const ElementUpdate&, ResolutionContext&);
 
     void resetStyleForNonRenderedDescendants(Element&);
+    void removePositionOptionsForSubtree(const Element&);
 
     struct Scope : RefCounted<Scope> {
         WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(Scope, TreeResolverScope);
