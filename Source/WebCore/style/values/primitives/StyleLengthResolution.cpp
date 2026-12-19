@@ -401,17 +401,20 @@ struct CSSToLengthConversionDataAdaptor {
         return textSizeAdjustMultiplierForFontUnits();
     }
 
-    NODELETE const FontCascade& fontCascadeForFontUnits() const
+    const FontCascade& fontCascadeForFontUnits() const
     {
         if (computingFontProperty()) {
             ASSERT(conversionData.parentStyle());
             return conversionData.parentStyle()->fontCascade();
         }
 
+        if (CheckedPtr builderState = conversionData.styleBuilderState())
+            builderState->updateFontForFontRelativeUnits();
+
         return conversionData.style().fontCascade();
     }
 
-    NODELETE const FontCascade& fontCascadeForRootFontUnits() const
+    const FontCascade& fontCascadeForRootFontUnits() const
     {
         if (conversionData.rootStyle())
             return conversionData.rootStyle()->fontCascade();
