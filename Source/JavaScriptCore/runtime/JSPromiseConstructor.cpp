@@ -317,21 +317,19 @@ void resolvePromiseCombinator(JSGlobalObject* globalObject, JSPromiseCombinators
     uncheckedDowncast<JSPromise>(globalContext->promise())->resolve(globalObject, vm, result);
 }
 
-static void resolvePromiseCombinatorSlow(JSGlobalObject* globalObject, JSPromiseCombinatorsGlobalContext* globalContext, JSValue resolve)
+static JSValue resolvePromiseCombinatorSlow(JSGlobalObject* globalObject, JSPromiseCombinatorsGlobalContext* globalContext, JSValue resolve)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     auto* result = promiseCombinatorResult(globalObject, globalContext);
-    RETURN_IF_EXCEPTION(scope, void());
+    RETURN_IF_EXCEPTION(scope, { });
 
     auto resolveArguments = WTF::toArray<EncodedJSValue>({
         JSValue::encode(result),
     });
     auto resolveCallData = getCallDataInline(resolve);
-    scope.release();
-    // FIXME: Return the result of this call from the element functions, as the spec requires. Promise.any has the same issue.
-    call(globalObject, resolve, resolveCallData, jsUndefined(), ArgList { resolveArguments.data(), resolveArguments.size() });
+    RELEASE_AND_RETURN(scope, call(globalObject, resolve, resolveCallData, jsUndefined(), ArgList { resolveArguments.data(), resolveArguments.size() }));
 }
 
 static JSObject* promiseRaceSlow(JSGlobalObject* globalObject, CallFrame* callFrame, JSValue thisValue)
@@ -785,10 +783,8 @@ JSC_DEFINE_HOST_FUNCTION(promiseAllSlowFulfillFunction, (JSGlobalObject* globalO
 
     uint32_t count = globalContext->remainingElementsCount() - 1;
     globalContext->setRemainingElementsCount(count);
-    if (!count) {
-        scope.release();
-        resolvePromiseCombinatorSlow(globalObject, globalContext, resolve);
-    }
+    if (!count)
+        RELEASE_AND_RETURN(scope, JSValue::encode(resolvePromiseCombinatorSlow(globalObject, globalContext, resolve)));
 
     return JSValue::encode(jsUndefined());
 }
@@ -1146,10 +1142,8 @@ JSC_DEFINE_HOST_FUNCTION(promiseAllSettledSlowFulfillFunction, (JSGlobalObject* 
 
     uint32_t count = globalContext->remainingElementsCount() - 1;
     globalContext->setRemainingElementsCount(count);
-    if (!count) {
-        scope.release();
-        resolvePromiseCombinatorSlow(globalObject, globalContext, resolve);
-    }
+    if (!count)
+        RELEASE_AND_RETURN(scope, JSValue::encode(resolvePromiseCombinatorSlow(globalObject, globalContext, resolve)));
 
     return JSValue::encode(jsUndefined());
 }
@@ -1188,10 +1182,8 @@ JSC_DEFINE_HOST_FUNCTION(promiseAllSettledSlowRejectFunction, (JSGlobalObject* g
 
     uint32_t count = globalContext->remainingElementsCount() - 1;
     globalContext->setRemainingElementsCount(count);
-    if (!count) {
-        scope.release();
-        resolvePromiseCombinatorSlow(globalObject, globalContext, resolve);
-    }
+    if (!count)
+        RELEASE_AND_RETURN(scope, JSValue::encode(resolvePromiseCombinatorSlow(globalObject, globalContext, resolve)));
 
     return JSValue::encode(jsUndefined());
 }
@@ -1548,8 +1540,7 @@ JSC_DEFINE_HOST_FUNCTION(promiseAnySlowRejectFunction, (JSGlobalObject* globalOb
             JSValue::encode(aggregateError),
         });
         auto rejectCallData = getCallDataInline(reject);
-        scope.release();
-        call(globalObject, reject, rejectCallData, jsUndefined(), ArgList { rejectArguments.data(), rejectArguments.size() });
+        RELEASE_AND_RETURN(scope, JSValue::encode(call(globalObject, reject, rejectCallData, jsUndefined(), ArgList { rejectArguments.data(), rejectArguments.size() })));
     }
 
     return JSValue::encode(jsUndefined());
