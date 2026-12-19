@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Test: grid item with a stretch min-block-size when a sibling item in the same cell shrinks</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#algo-single-span-items">
+<meta name="assert" content="A stretch min-block-size of a grid item is resolved against a zero grid area block size while the rows are sized, so it adds only the item's own border and padding to its minimum contribution, and the auto row of an auto-height grid is sized by the other item in the same cell even after that item's block size changes.">
+<link rel="match" href="../../reference/ref-filled-green-100px-square-only.html">
+<style>
+#grid {
+  display: grid;
+  inline-size: 100px;
+}
+.bg {
+  grid-area: 1 / 1;
+  background: red;
+  min-block-size: stretch;
+}
+.content {
+  grid-area: 1 / 1;
+  background: green;
+  block-size: 300px;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div id="grid">
+  <div class="bg"></div>
+  <div class="content"></div>
+</div>
+<script>
+grid.offsetHeight;
+grid.querySelector(".content").style.blockSize = "100px";
+</script>

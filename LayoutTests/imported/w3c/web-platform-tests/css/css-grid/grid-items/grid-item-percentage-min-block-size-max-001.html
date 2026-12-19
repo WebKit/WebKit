@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Test: grid item with a max() percentage min-block-size when a sibling item in another row shrinks</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#algo-single-span-items">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#cyclic-percentage-contribution">
+<meta name="assert" content="A percentage in the max() min-block-size of a grid item is a cyclic percentage while the grid area block size is indefinite, so it is resolved against zero and the length branch of the max() sizes the minimum contribution of the item, even after the block size of an item in another row changes.">
+<link rel="match" href="../../reference/ref-filled-green-100px-square-only.html">
+<style>
+#grid {
+  display: grid;
+  inline-size: 100px;
+  background: red;
+}
+.bg {
+  grid-area: 1 / 1;
+  background: green;
+  min-block-size: max(50%, 60px);
+}
+.content {
+  grid-area: 2 / 1;
+  background: green;
+  block-size: 300px;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div id="grid">
+  <div class="bg"></div>
+  <div class="content"></div>
+</div>
+<script>
+grid.offsetHeight;
+grid.querySelector(".content").style.blockSize = "40px";
+</script>

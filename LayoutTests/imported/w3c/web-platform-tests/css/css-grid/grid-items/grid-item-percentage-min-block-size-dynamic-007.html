@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Test: grid item spanning two auto rows with a percentage min-block-size when the content of the rows shrinks</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#algo-spanning-items">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#cyclic-percentage-contribution">
+<meta name="assert" content="A percentage min-block-size of a grid item spanning several rows is a cyclic percentage while the grid area block size is indefinite, so it is resolved against zero when the minimum contribution of the item is distributed among the spanned rows, and the auto rows of an auto-height grid shrink with their content.">
+<link rel="match" href="../../reference/ref-filled-green-100px-square-only.html">
+<style>
+#grid {
+  display: grid;
+  inline-size: 100px;
+  background: red;
+}
+.bg {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  background: red;
+  min-block-size: 100%;
+}
+.content1 {
+  grid-area: 1 / 1;
+  align-self: start;
+  background: green;
+  block-size: 150px;
+}
+.content2 {
+  grid-area: 2 / 1;
+  align-self: start;
+  background: green;
+  block-size: 150px;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div id="grid">
+  <div class="bg"></div>
+  <div class="content1"></div>
+  <div class="content2"></div>
+</div>
+<script>
+grid.offsetHeight;
+grid.querySelector(".content1").style.blockSize = "50px";
+grid.querySelector(".content2").style.blockSize = "50px";
+</script>
