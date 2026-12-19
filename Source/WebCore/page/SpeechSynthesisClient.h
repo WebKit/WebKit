@@ -39,11 +39,12 @@ class SpeechSynthesisClient : public AbstractRefCountedAndCanMakeWeakPtr<SpeechS
 public:
     virtual ~SpeechSynthesisClient() = default;
 
-    virtual void setObserver(WeakPtr<SpeechSynthesisClientObserver>) = 0;
-    virtual WeakPtr<SpeechSynthesisClientObserver> observer() const = 0;
+    virtual void setVoiceObserver(WeakPtr<SpeechSynthesisClientObserver>) = 0;
+    virtual WeakPtr<SpeechSynthesisClientObserver> voiceObserver() const = 0;
+    virtual WeakPtr<SpeechSynthesisClientObserver> speakingObserver() const = 0;
     
     virtual const Vector<Ref<PlatformSpeechSynthesisVoice>>& voiceList() = 0;
-    virtual void speak(RefPtr<PlatformSpeechSynthesisUtterance>) = 0;
+    virtual void speak(RefPtr<PlatformSpeechSynthesisUtterance>, SpeechSynthesisClientObserver&) = 0;
     virtual void cancel() = 0;
     virtual void pause() = 0;
     virtual void resume() = 0;
