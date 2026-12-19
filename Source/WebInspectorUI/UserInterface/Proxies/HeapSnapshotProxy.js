@@ -57,6 +57,44 @@ WI.HeapSnapshotProxy = class HeapSnapshotProxy extends WI.Object
         return new WI.HeapSnapshotProxy(target, objectId, identifier, title, totalSize, totalObjectCount, liveSize, categories);
     }
 
+    static canCompare(snapshot1, snapshot2)
+    {
+        if (snapshot1 === snapshot2 || snapshot1.invalid || snapshot2.invalid)
+            return false;
+
+        // A snapshot imported from a heap snapshot file has no target, since the file doesn't record where it came from. It
+        // is only comparable with snapshots of the same target and backend snapshot chain, which the user has to judge.
+        if (!snapshot1.target || !snapshot2.target)
+            return true;
+
+        // Snapshots of different targets hold mostly different objects, and live targets number their snapshots separately.
+        return snapshot1.target === snapshot2.target;
+    }
+
+    // The snapshots that can be picked for a comparison: those comparable with the baseline or, without a baseline, those
+    // comparable with any other given snapshot. The baseline itself is not included.
+    static comparableSnapshots(snapshots, baseline)
+    {
+        if (baseline)
+            return snapshots.filter((snapshot) => WI.HeapSnapshotProxy.canCompare(baseline, snapshot));
+
+        // The same result as calling `canCompare` for every pair of distinct snapshots, in linear time.
+        let validSnapshots = snapshots.filter((snapshot) => !snapshot.invalid);
+        let countForTarget = new Map;
+        let targetlessCount = 0;
+        for (let snapshot of validSnapshots) {
+            if (snapshot.target)
+                countForTarget.set(snapshot.target, (countForTarget.get(snapshot.target) ?? 0) + 1);
+            else
+                ++targetlessCount;
+        }
+        return validSnapshots.filter((snapshot) => {
+            if (!snapshot.target)
+                return validSnapshots.length > 1;
+            return countForTarget.get(snapshot.target) > 1 || targetlessCount > 0;
+        });
+    }
+
     static invalidateSnapshotProxies()
     {
         if (!WI.HeapSnapshotProxy.ValidSnapshotProxies)

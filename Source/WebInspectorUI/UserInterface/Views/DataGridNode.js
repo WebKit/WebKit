@@ -581,7 +581,8 @@ WI.DataGridNode = class DataGridNode extends WI.Object
 
     deselect(suppressDeselectedEvent)
     {
-        if (!this.dataGrid || !this.selectable || !this.selected)
+        // A row that became unselectable while selected (e.g. hidden by a filter) must still lose its selection.
+        if (!this.dataGrid || !this.selected)
             return;
 
         this._selected = false;

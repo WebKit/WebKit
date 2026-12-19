@@ -388,7 +388,9 @@ WI.SelectionController = class SelectionController extends WI.Object
         let operation = extendSelection ? WI.SelectionController.Operation.Extend : WI.SelectionController.Operation.Direct;
 
         if (!this._selectedItems.size) {
-            this.selectItem(goingUp ? this._lastSelectableItem(operation) : this._firstSelectableItem(operation));
+            let item = goingUp ? this._lastSelectableItem(operation) : this._firstSelectableItem(operation);
+            if (item)
+                this.selectItem(item);
             return;
         }
 

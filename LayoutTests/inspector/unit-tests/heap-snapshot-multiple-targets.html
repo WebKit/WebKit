@@ -31,6 +31,7 @@ function test()
 
     let workerTarget = null;
     let pageSnapshot1 = null;
+    let pageSnapshot2 = null;
     let workerSnapshot1 = null;
     let pageCollectionEvent = null;
 
@@ -42,6 +43,11 @@ function test()
         let snapshot = WI.HeapSnapshotProxy.deserialize(target, objectId, serializedSnapshot);
         snapshot.snapshotStringData = snapshotStringData;
         return snapshot;
+    }
+
+    async function importSnapshot(target, snapshotStringData = pageSnapshot1.snapshotStringData) {
+        let {objectId, snapshot: serializedSnapshot} = await new Promise((resolve) => workerProxy.createImportedSnapshot(snapshotStringData, "Imported", resolve));
+        return WI.HeapSnapshotProxy.deserialize(target, objectId, serializedSnapshot);
     }
 
     function waitForPendingSnapshotUpdates() {
@@ -84,7 +90,7 @@ function test()
                 });
             });
 
-            await takeSnapshot(InspectorTest.mainFrameTarget);
+            pageSnapshot2 = await takeSnapshot(InspectorTest.mainFrameTarget);
             let collectionEvent = pageCollectionEvent = await collectionEventPromise;
             InspectorTest.expectThat(collectionEvent.data.affectedSnapshots.includes(pageSnapshot1.identifier), "The collection event should affect the first page snapshot.");
 
@@ -109,11 +115,6 @@ function test()
         name: "HeapSnapshot.MultipleTargets.ImportedSnapshots",
         description: "Imported snapshots and diffs of them should ignore collection events of live targets.",
         async test() {
-            async function importSnapshot(target) {
-                let {objectId, snapshot: serializedSnapshot} = await new Promise((resolve) => workerProxy.createImportedSnapshot(pageSnapshot1.snapshotStringData, "Imported", resolve));
-                return WI.HeapSnapshotProxy.deserialize(target, objectId, serializedSnapshot);
-            }
-
             async function createDiff(snapshot1, snapshot2) {
                 let {objectId, snapshotDiff: serializedSnapshotDiff} = await new Promise((resolve) => workerProxy.createSnapshotDiff(snapshot1.proxyObjectId, snapshot2.proxyObjectId, resolve));
                 return WI.HeapSnapshotDiffProxy.deserialize(snapshot2.target, objectId, serializedSnapshotDiff);
@@ -151,6 +152,138 @@ function test()
             InspectorTest.expectEqual(updatedProxies.length, 0, "Imported snapshots and diffs of them should not be updated by the page's collection event.");
             for (let name of updatedProxies)
                 InspectorTest.log(`Updated: ${name}`);
+        },
+    });
+
+    // Snapshots of several kinds, shared by the comparison test cases below.
+    let snapshots = null;
+    let importedPageRecords = null;
+
+    suite.addTestCase({
+        name: "HeapSnapshot.MultipleTargets.CanCompare",
+        description: "Two different valid snapshots can be compared if they have the same target, or if either was imported from a heap snapshot file and so has no target.",
+        async test() {
+            // The content doesn't matter for these checks, so import the smaller worker snapshot.
+            let smallSnapshotStringData = workerSnapshot1.snapshotStringData;
+
+            // Like importing a recording: every record gets its own WI.ImportedTarget.import call.
+            let importRecord = (target, timestamp) => WI.HeapAllocationsTimelineRecord.fromJSON({target: target.exportData(), timestamp, title: "Imported", snapshotStringData: smallSnapshotStringData});
+            // Import the later record first, so that the imported snapshot identifiers don't follow the timestamps.
+            let laterImportedPageRecord = await importRecord(InspectorTest.mainFrameTarget, 20);
+            importedPageRecords = [await importRecord(InspectorTest.mainFrameTarget, 10), laterImportedPageRecord];
+            let importedWorkerRecord = await importRecord(workerTarget, 15);
+            InspectorTest.expectEqual(importedPageRecords[0].heapSnapshot.target, importedPageRecords[1].heapSnapshot.target, "Records of one target in an imported recording should share one imported target.");
+
+            snapshots = {
+                "the first page snapshot": pageSnapshot1,
+                "the second page snapshot": pageSnapshot2,
+                "the worker snapshot": workerSnapshot1,
+                "a snapshot file": await importSnapshot(null, smallSnapshotStringData),
+                "another snapshot file": await importSnapshot(null, smallSnapshotStringData),
+                "the first imported page snapshot": importedPageRecords[0].heapSnapshot,
+                "the second imported page snapshot": importedPageRecords[1].heapSnapshot,
+                "the imported worker snapshot": importedWorkerRecord.heapSnapshot,
+            };
+
+            function expectCanCompare(name1, name2, expected) {
+                let canCompare = WI.HeapSnapshotProxy.canCompare(snapshots[name1], snapshots[name2]);
+                InspectorTest.assert(WI.HeapSnapshotProxy.canCompare(snapshots[name2], snapshots[name1]) === canCompare, `Comparing ${name1} with ${name2} should not depend on their order.`);
+                InspectorTest.expectEqual(canCompare, expected, `${expected ? "Should" : "Should not"} be able to compare ${name1} with ${name1 === name2 ? "itself" : name2}.`);
+            }
+
+            expectCanCompare("the first page snapshot", "the first page snapshot", false);
+            expectCanCompare("a snapshot file", "a snapshot file", false);
+            expectCanCompare("the first page snapshot", "the second page snapshot", true);
+            expectCanCompare("the first page snapshot", "the worker snapshot", false);
+            expectCanCompare("a snapshot file", "the first page snapshot", true);
+            expectCanCompare("a snapshot file", "the worker snapshot", true);
+            expectCanCompare("a snapshot file", "another snapshot file", true);
+            expectCanCompare("a snapshot file", "the first imported page snapshot", true);
+            expectCanCompare("the first imported page snapshot", "the second imported page snapshot", true);
+            expectCanCompare("the first imported page snapshot", "the imported worker snapshot", false);
+            expectCanCompare("the first imported page snapshot", "the first page snapshot", false);
+        },
+    });
+
+    suite.addTestCase({
+        name: "HeapSnapshot.MultipleTargets.ComparableSnapshots",
+        description: "The snapshots that can be picked for a comparison, with and without a baseline.",
+        async test() {
+            let nameForSnapshot = new Map(Object.entries(snapshots).map(([name, snapshot]) => [snapshot, name]));
+
+            function expectComparable(names, baselineName, expectedNames) {
+                let list = names.map((name) => snapshots[name]);
+                let baseline = baselineName ? snapshots[baselineName] : null;
+                let comparable = WI.HeapSnapshotProxy.comparableSnapshots(list, baseline);
+
+                // Must match checking every pair with `canCompare`.
+                let expectedByPairs = list.filter((snapshot) => baseline ? WI.HeapSnapshotProxy.canCompare(baseline, snapshot) : list.some((other) => WI.HeapSnapshotProxy.canCompare(snapshot, other)));
+                InspectorTest.assert(comparable.length === expectedByPairs.length && comparable.every((snapshot) => expectedByPairs.includes(snapshot)), `comparableSnapshots should match canCompare for [${names.join(", ")}].`);
+
+                let comparableNames = comparable.map((snapshot) => nameForSnapshot.get(snapshot));
+                InspectorTest.expectShallowEqual(comparableNames, expectedNames, `Among [${names.join(", ")}]${baselineName ? ` with the baseline ${baselineName}` : ""}, comparable: [${expectedNames.join(", ")}].`);
+            }
+
+            expectComparable(["the first page snapshot", "the second page snapshot", "the worker snapshot"], null, ["the first page snapshot", "the second page snapshot"]);
+            expectComparable(["the first page snapshot", "the second page snapshot", "the worker snapshot"], "the first page snapshot", ["the second page snapshot"]);
+            expectComparable(["the first page snapshot", "the worker snapshot"], null, []);
+            expectComparable(["a snapshot file", "the worker snapshot"], null, ["a snapshot file", "the worker snapshot"]);
+            expectComparable(["a snapshot file"], null, []);
+            expectComparable(["the first page snapshot", "the worker snapshot", "a snapshot file"], "a snapshot file", ["the first page snapshot", "the worker snapshot"]);
+            expectComparable(["the first imported page snapshot", "the second imported page snapshot", "the imported worker snapshot"], null, ["the first imported page snapshot", "the second imported page snapshot"]);
+        },
+    });
+
+    suite.addTestCase({
+        name: "HeapSnapshot.MultipleTargets.OrderForComparison",
+        description: "The pair is compared earlier snapshot first, by snapshot identifier when the timestamps are equal, unless a timestamp is unknown, which keeps the picked baseline first.",
+        async test() {
+            let earlier = new WI.HeapAllocationsTimelineRecord(10, pageSnapshot1);
+            let later = new WI.HeapAllocationsTimelineRecord(20, pageSnapshot2);
+            let file = new WI.HeapAllocationsTimelineRecord(NaN, snapshots["a snapshot file"]);
+
+            // Like snapshots taken while the debugger is paused, which can share a timestamp.
+            let firstWithSameTimestamp = new WI.HeapAllocationsTimelineRecord(30, pageSnapshot1);
+            let secondWithSameTimestamp = new WI.HeapAllocationsTimelineRecord(30, pageSnapshot2);
+
+            let names = new Map([[earlier, "the earlier record"], [later, "the later record"], [file, "the file record"], [importedPageRecords[0], "the first imported record"], [importedPageRecords[1], "the second imported record"], [firstWithSameTimestamp, "the first record with the same timestamp"], [secondWithSameTimestamp, "the second record with the same timestamp"]]);
+
+            function expectOrder(baseline, other, expected) {
+                let order = WI.HeapAllocationsTimelineRecord.orderForComparison(baseline, other);
+                InspectorTest.expectShallowEqual(order.map((record) => names.get(record)), expected.map((record) => names.get(record)), `With the baseline ${names.get(baseline)} and ${names.get(other)}, ${names.get(expected[0])} should come first.`);
+            }
+
+            expectOrder(earlier, later, [earlier, later]);
+            expectOrder(later, earlier, [earlier, later]);
+            expectOrder(file, later, [file, later]);
+            expectOrder(later, file, [later, file]);
+            expectOrder(importedPageRecords[1], importedPageRecords[0], [importedPageRecords[0], importedPageRecords[1]]);
+            expectOrder(secondWithSameTimestamp, firstWithSameTimestamp, [firstWithSameTimestamp, secondWithSameTimestamp]);
+            expectOrder(firstWithSameTimestamp, secondWithSameTimestamp, [firstWithSameTimestamp, secondWithSameTimestamp]);
+        },
+    });
+
+    // This must stay the last test case, since it invalidates every snapshot.
+    suite.addTestCase({
+        name: "HeapSnapshot.MultipleTargets.Invalidated",
+        description: "After every snapshot is invalidated, as on a main frame navigation, none can be compared.",
+        async test() {
+            let names = Object.keys(snapshots);
+            let comparablePairs = [];
+            for (let i = 0; i < names.length; ++i) {
+                for (let j = i + 1; j < names.length; ++j) {
+                    if (WI.HeapSnapshotProxy.canCompare(snapshots[names[i]], snapshots[names[j]]))
+                        comparablePairs.push([names[i], names[j]]);
+                }
+            }
+
+            WI.HeapSnapshotProxy.invalidateSnapshotProxies();
+
+            let stillComparable = comparablePairs.filter(([name1, name2]) => WI.HeapSnapshotProxy.canCompare(snapshots[name1], snapshots[name2]));
+            InspectorTest.expectEqual(stillComparable.length, 0, `None of the ${comparablePairs.length} comparable pairs should be comparable after invalidating every snapshot.`);
+            for (let [name1, name2] of stillComparable)
+                InspectorTest.log(`Still comparable: ${name1} and ${name2}`);
+            InspectorTest.expectEqual(WI.HeapSnapshotProxy.comparableSnapshots(Object.values(snapshots), null).length, 0, "No snapshot should be comparable after invalidating every snapshot.");
         },
     });
 

@@ -47,8 +47,24 @@
     color: gray !important;
 }
 
+/* The baseline row is usually left selected while the comparison snapshot is picked, so this overrides the selection
+   colors, and it keeps dark text and a dark go-to arrow on the light background in either appearance. */
 .timeline-view.heap-allocations > .data-grid tr.baseline {
-    background: hsl(129, 29%, 77%);
+    color: black !important;
+    background-color: hsl(129, 29%, 77%) !important;
+}
+
+.timeline-view.heap-allocations > .data-grid tr.baseline .go-to-arrow {
+    background-image: url(../Images/GoToArrow.svg#normal);
+    filter: none;
+}
+
+.timeline-view.heap-allocations > .data-grid tr.baseline .go-to-arrow:active {
+    background-image: url(../Images/GoToArrow.svg#active);
+}
+
+.timeline-view.heap-allocations > .data-grid tr.unavailable-for-comparison {
+    opacity: 0.5;
 }
 
 .timeline-view.heap-allocations > .content-view-container {

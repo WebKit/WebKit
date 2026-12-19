@@ -36,6 +36,24 @@ WI.HeapAllocationsTimelineRecord = class HeapAllocationsTimelineRecord extends W
         this._heapSnapshot = heapSnapshot;
     }
 
+    // Static
+
+    // The two records in the order to compare their snapshots, earlier first. A snapshot imported from a heap snapshot file
+    // has a `NaN` timestamp, so then the baseline that the user picked stays first.
+    static orderForComparison(baselineRecord, otherRecord)
+    {
+        let baselineIsLater = baselineRecord.timestamp > otherRecord.timestamp;
+
+        // Snapshots taken while the debugger is paused can share a timestamp, since the backend's execution stopwatch stops
+        // during a pause. Comparable snapshots with the same timestamp have the same target, whose snapshot identifiers increase.
+        if (baselineRecord.timestamp === otherRecord.timestamp)
+            baselineIsLater = baselineRecord.heapSnapshot.identifier > otherRecord.heapSnapshot.identifier;
+
+        if (baselineIsLater)
+            return [otherRecord, baselineRecord];
+        return [baselineRecord, otherRecord];
+    }
+
     // Import / Export
 
     static async fromJSON(json)

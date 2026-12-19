@@ -1610,6 +1610,7 @@ localizedStrings["Select an audit in the navigation sidebar to edit it."] = "Sel
 localizedStrings["Select an audit in the navigation sidebar to view its results."] = "Select an audit in the navigation sidebar to view its results.";
 localizedStrings["Select baseline snapshot"] = "Select baseline snapshot";
 localizedStrings["Select comparison snapshot"] = "Select comparison snapshot";
+localizedStrings["Select comparison snapshot of %s"] = "Select comparison snapshot of %s";
 localizedStrings["Selected"] = "Selected";
 /* Appears as a label when a given web animation is logged to the Console */
 localizedStrings["Selected Animation"] = "Selected Animation";

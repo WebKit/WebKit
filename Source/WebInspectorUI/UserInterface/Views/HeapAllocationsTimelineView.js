@@ -270,12 +270,15 @@ WI.HeapAllocationsTimelineView = class HeapAllocationsTimelineView extends WI.Ti
 
         this._pendingRecords = [];
         this._updateUnseenRecordsBannerView();
-        this._updateCompareHeapSnapshotButton();
+        this._updateComparisonAvailability();
     }
 
     reset()
     {
         super.reset();
+
+        // Picking can't continue once its rows are gone.
+        this._cancelSelectComparisonHeapSnapshots();
 
         this._dataGrid.reset();
 
@@ -283,7 +286,7 @@ WI.HeapAllocationsTimelineView = class HeapAllocationsTimelineView extends WI.Ti
         this._pendingRecords = [];
         this._unseenRecords = [];
         this._updateUnseenRecordsBannerView();
-        this._updateCompareHeapSnapshotButton();
+        this._updateComparisonAvailability();
     }
 
     updateFilter(filters)
@@ -302,6 +305,7 @@ WI.HeapAllocationsTimelineView = class HeapAllocationsTimelineView extends WI.Ti
         super.filterDidChange();
 
         this._updateUnseenRecordsBannerView();
+        this._updateComparisonAvailability();
     }
 
     // Private
@@ -370,25 +374,24 @@ WI.HeapAllocationsTimelineView = class HeapAllocationsTimelineView extends WI.Ti
                 this.showHeapSnapshotList();
         }
 
-        this._updateCompareHeapSnapshotButton();
+        this._updateComparisonAvailability();
     }
 
-    _updateCompareHeapSnapshotButton()
+    _updateComparisonAvailability()
     {
-        let hasAtLeastTwoValidSnapshots = false;
+        let visibleSnapshots = this._dataGrid.children.filter((node) => node.revealed && !node.hidden).map((node) => node.heapSnapshot);
+        let baselineSnapshot = this._baselineHeapSnapshotTimelineRecord?.heapSnapshot ?? null;
+        let comparableSnapshots = new Set(WI.HeapSnapshotProxy.comparableSnapshots(visibleSnapshots, baselineSnapshot));
 
-        let count = 0;
+        // Keep the button enabled while picking, since clicking it again is how picking is canceled.
+        this._compareHeapSnapshotsButtonItem.enabled = this._selectingComparisonHeapSnapshots || comparableSnapshots.size > 0;
+
+        // While picking, rows that can't be picked are unselectable, so that no pick is silently ignored. The baseline row
+        // stays selectable, since it is left selected while picking.
         for (let node of this._dataGrid.children) {
-            if (node.revealed && !node.hidden && !node.record.heapSnapshot.invalid) {
-                count++;
-                if (count === 2) {
-                    hasAtLeastTwoValidSnapshots = true;
-                    break;
-                }
-            }
+            let snapshot = node.heapSnapshot;
+            node.availableForComparison = !this._selectingComparisonHeapSnapshots || snapshot === baselineSnapshot || comparableSnapshots.has(snapshot);
         }
-
-        this._compareHeapSnapshotsButtonItem.enabled = hasAtLeastTwoValidSnapshots;
     }
 
     _updateUnseenRecordsBannerView()
@@ -452,7 +455,11 @@ WI.HeapAllocationsTimelineView = class HeapAllocationsTimelineView extends WI.Ti
         this._baselineDataGridNode = null;
         this._baselineHeapSnapshotTimelineRecord = null;
 
+        // Don't leave the baseline row selected once picking ends.
+        this._dataGrid.selectedNode = null;
+
         this._compareHeapSnapshotsButtonItem.activated = false;
+        this._updateComparisonAvailability();
 
         this.dispatchEventToListeners(WI.ContentView.Event.NavigationItemsDidChange);
     }
@@ -473,43 +480,43 @@ WI.HeapAllocationsTimelineView = class HeapAllocationsTimelineView extends WI.Ti
         this._selectingComparisonHeapSnapshots = true;
         this._baselineHeapSnapshotTimelineRecord = null;
         this._compareHeapSnapshotHelpTextItem.text = WI.UIString("Select baseline snapshot");
+        this._updateComparisonAvailability();
 
         this.dispatchEventToListeners(WI.ContentView.Event.NavigationItemsDidChange);
     }
 
     _dataGridNodeSelected(event)
     {
-        if (!this._selectingComparisonHeapSnapshots)
+        if (!this._selectingComparisonHeapSnapshots || this._dataGrid.shouldIgnoreSelectionEvent())
             return;
 
         let dataGridNode = this._dataGrid.selectedNode;
-        if (!dataGridNode)
+        if (!dataGridNode || !dataGridNode.availableForComparison)
             return;
 
         let heapAllocationsTimelineRecord = dataGridNode.record;
 
-        // Cancel the selection if the heap snapshot is invalid, or was already selected as the baseline.
-        if (heapAllocationsTimelineRecord.heapSnapshot.invalid || this._baselineHeapSnapshotTimelineRecord === heapAllocationsTimelineRecord) {
-            this._dataGrid.selectedNode.deselect();
-            return;
-        }
-
-        // Selected Baseline.
+        // Selected Baseline. The row is left selected, so that picking it again does nothing and the arrow keys continue
+        // from it.
         if (!this._baselineHeapSnapshotTimelineRecord) {
             this._baselineDataGridNode = dataGridNode;
             this._baselineDataGridNode.markAsBaseline();
             this._baselineHeapSnapshotTimelineRecord = heapAllocationsTimelineRecord;
-            this._dataGrid.selectedNode.deselect();
-            this._compareHeapSnapshotHelpTextItem.text = WI.UIString("Select comparison snapshot");
+            let baselineTarget = heapAllocationsTimelineRecord.heapSnapshot.target;
+            this._compareHeapSnapshotHelpTextItem.text = baselineTarget ? WI.UIString("Select comparison snapshot of %s").format(baselineTarget.displayName) : WI.UIString("Select comparison snapshot");
+            this._updateComparisonAvailability();
             this.dispatchEventToListeners(WI.ContentView.Event.NavigationItemsDidChange);
             return;
         }
 
+        if (heapAllocationsTimelineRecord === this._baselineHeapSnapshotTimelineRecord)
+            return;
+
         // Selected Comparison.
-        let snapshot1 = this._baselineHeapSnapshotTimelineRecord.heapSnapshot;
-        let snapshot2 = heapAllocationsTimelineRecord.heapSnapshot;
-        if (snapshot1.identifier > snapshot2.identifier)
-            [snapshot1, snapshot2] = [snapshot2, snapshot1];
+        let [record1, record2] = WI.HeapAllocationsTimelineRecord.orderForComparison(this._baselineHeapSnapshotTimelineRecord, heapAllocationsTimelineRecord);
+        let snapshot1 = record1.heapSnapshot;
+        let snapshot2 = record2.heapSnapshot;
+        console.assert(WI.HeapSnapshotProxy.canCompare(snapshot1, snapshot2));
 
         let workerProxy = WI.HeapSnapshotWorkerProxy.singleton();
         workerProxy.createSnapshotDiff(snapshot1.proxyObjectId, snapshot2.proxyObjectId, ({objectId, snapshotDiff: serializedSnapshotDiff}) => {
@@ -519,8 +526,10 @@ WI.HeapAllocationsTimelineView = class HeapAllocationsTimelineView extends WI.Ti
 
         this._baselineDataGridNode.clearBaseline();
         this._baselineDataGridNode = null;
+        this._baselineHeapSnapshotTimelineRecord = null;
         this._selectingComparisonHeapSnapshots = false;
         this._compareHeapSnapshotsButtonItem.activated = false;
+        this._updateComparisonAvailability();
     }
 
     _handleUnseenRecordsBannerClearFiltersClicked(event)

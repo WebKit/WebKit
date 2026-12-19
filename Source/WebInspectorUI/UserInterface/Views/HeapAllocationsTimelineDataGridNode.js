@@ -32,6 +32,7 @@ WI.HeapAllocationsTimelineDataGridNode = class HeapAllocationsTimelineDataGridNo
         super([record], options);
 
         this._heapAllocationsView = options.heapAllocationsView;
+        this._availableForComparison = true;
 
         this.heapSnapshot.addEventListener(WI.HeapSnapshotProxy.Event.CollectedNodes, this._handleHeapSnapshotCollectedNodes, this);
         this.heapSnapshot.addEventListener(WI.HeapSnapshotProxy.Event.Invalidated, this._handleHeapSnapshotInvalidated, this);
@@ -42,6 +43,19 @@ WI.HeapAllocationsTimelineDataGridNode = class HeapAllocationsTimelineDataGridNo
     get heapSnapshot()
     {
         return this.record.heapSnapshot;
+    }
+
+    get selectable()
+    {
+        return super.selectable && this._availableForComparison;
+    }
+
+    get availableForComparison() { return this._availableForComparison; }
+
+    set availableForComparison(available)
+    {
+        this._availableForComparison = available;
+        this._element?.classList.toggle("unavailable-for-comparison", !available);
     }
 
     get data()
@@ -110,6 +124,8 @@ WI.HeapAllocationsTimelineDataGridNode = class HeapAllocationsTimelineDataGridNo
 
         if (this.heapSnapshot.invalid)
             this.element.classList.add("invalid");
+
+        this.element.classList.toggle("unavailable-for-comparison", !this._availableForComparison);
     }
 
     // Private

@@ -16,3 +16,39 @@ PASS: Markers in the first page snapshot should be marked dead.
 PASS: The first imported snapshot should have the same identifier as the first page snapshot.
 PASS: Imported snapshots and diffs of them should not be updated by the page's collection event.
 
+-- Running test case: HeapSnapshot.MultipleTargets.CanCompare
+PASS: Records of one target in an imported recording should share one imported target.
+PASS: Should not be able to compare the first page snapshot with itself.
+PASS: Should not be able to compare a snapshot file with itself.
+PASS: Should be able to compare the first page snapshot with the second page snapshot.
+PASS: Should not be able to compare the first page snapshot with the worker snapshot.
+PASS: Should be able to compare a snapshot file with the first page snapshot.
+PASS: Should be able to compare a snapshot file with the worker snapshot.
+PASS: Should be able to compare a snapshot file with another snapshot file.
+PASS: Should be able to compare a snapshot file with the first imported page snapshot.
+PASS: Should be able to compare the first imported page snapshot with the second imported page snapshot.
+PASS: Should not be able to compare the first imported page snapshot with the imported worker snapshot.
+PASS: Should not be able to compare the first imported page snapshot with the first page snapshot.
+
+-- Running test case: HeapSnapshot.MultipleTargets.ComparableSnapshots
+PASS: Among [the first page snapshot, the second page snapshot, the worker snapshot], comparable: [the first page snapshot, the second page snapshot].
+PASS: Among [the first page snapshot, the second page snapshot, the worker snapshot] with the baseline the first page snapshot, comparable: [the second page snapshot].
+PASS: Among [the first page snapshot, the worker snapshot], comparable: [].
+PASS: Among [a snapshot file, the worker snapshot], comparable: [a snapshot file, the worker snapshot].
+PASS: Among [a snapshot file], comparable: [].
+PASS: Among [the first page snapshot, the worker snapshot, a snapshot file] with the baseline a snapshot file, comparable: [the first page snapshot, the worker snapshot].
+PASS: Among [the first imported page snapshot, the second imported page snapshot, the imported worker snapshot], comparable: [the first imported page snapshot, the second imported page snapshot].
+
+-- Running test case: HeapSnapshot.MultipleTargets.OrderForComparison
+PASS: With the baseline the earlier record and the later record, the earlier record should come first.
+PASS: With the baseline the later record and the earlier record, the earlier record should come first.
+PASS: With the baseline the file record and the later record, the file record should come first.
+PASS: With the baseline the later record and the file record, the later record should come first.
+PASS: With the baseline the second imported record and the first imported record, the first imported record should come first.
+PASS: With the baseline the second record with the same timestamp and the first record with the same timestamp, the first record with the same timestamp should come first.
+PASS: With the baseline the first record with the same timestamp and the second record with the same timestamp, the first record with the same timestamp should come first.
+
+-- Running test case: HeapSnapshot.MultipleTargets.Invalidated
+PASS: None of the 15 comparable pairs should be comparable after invalidating every snapshot.
+PASS: No snapshot should be comparable after invalidating every snapshot.
+

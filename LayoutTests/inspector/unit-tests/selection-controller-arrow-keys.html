@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createSyncSuite("SelectionController.ArrowKeys");
+
+    // A flat list of items, where only the items in `selectableItems` can be selected, like rows that are hidden or
+    // can't be picked.
+    function createController(items, selectableItems) {
+        let selectableItemFrom = (item, step) => {
+            let index = items.indexOf(item);
+            if (index < 0)
+                return null;
+            for (let i = index + step; i >= 0 && i < items.length; i += step) {
+                if (selectableItems.has(items[i]))
+                    return items[i];
+            }
+            return null;
+        };
+
+        let delegate = {
+            selectionControllerFirstSelectableItem: () => items.find((item) => selectableItems.has(item)) ?? null,
+            selectionControllerLastSelectableItem: () => items.findLast((item) => selectableItems.has(item)) ?? null,
+            selectionControllerNextSelectableItem: (controller, item) => selectableItemFrom(item, 1),
+            selectionControllerPreviousSelectableItem: (controller, item) => selectableItemFrom(item, -1),
+            selectionControllerSelectionDidChange() {},
+        };
+        return new WI.SelectionController(delegate, (a, b) => items.indexOf(a) - items.indexOf(b));
+    }
+
+    function pressKey(controller, keyIdentifier) {
+        controller.handleKeyDown({keyIdentifier, shiftKey: false, metaKey: false, ctrlKey: false, preventDefault() {}, stopPropagation() {}});
+    }
+
+    for (let keyIdentifier of ["Down", "Up"]) {
+        suite.addTestCase({
+            name: `SelectionController.ArrowKeys.NothingSelectable.${keyIdentifier}`,
+            description: `Pressing ${keyIdentifier} when no item can be selected should select nothing, and should not keep a later ${keyIdentifier} from selecting an item.`,
+            test() {
+                let items = ["A", "B", "C"];
+                let selectableItems = new Set;
+                let controller = createController(items, selectableItems);
+
+                pressKey(controller, keyIdentifier);
+                InspectorTest.expectEqual(controller.selectedItems.size, 0, `Pressing ${keyIdentifier} with no selectable item should leave the selection empty.`);
+
+                selectableItems.add("B");
+                pressKey(controller, keyIdentifier);
+                InspectorTest.expectShallowEqual(Array.from(controller.selectedItems), ["B"], `Pressing ${keyIdentifier} again once an item is selectable should select it.`);
+            },
+        });
+    }
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests WI.SelectionController arrow key handling when no item can be selected.</p>
+</body>
+</html>

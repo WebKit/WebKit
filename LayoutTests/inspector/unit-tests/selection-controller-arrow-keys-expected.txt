@@ -1,0 +1,12 @@
+Tests WI.SelectionController arrow key handling when no item can be selected.
+
+
+== Running test suite: SelectionController.ArrowKeys
+-- Running test case: SelectionController.ArrowKeys.NothingSelectable.Down
+PASS: Pressing Down with no selectable item should leave the selection empty.
+PASS: Pressing Down again once an item is selectable should select it.
+
+-- Running test case: SelectionController.ArrowKeys.NothingSelectable.Up
+PASS: Pressing Up with no selectable item should leave the selection empty.
+PASS: Pressing Up again once an item is selectable should select it.
+
