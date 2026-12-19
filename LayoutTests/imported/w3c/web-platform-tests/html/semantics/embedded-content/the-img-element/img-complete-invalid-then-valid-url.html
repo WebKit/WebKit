@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-complete">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<title>Replacing a malformed src URL with a valid one in the same task</title>
+<script>
+"use strict";
+async_test(t => {
+  const img = new Image();
+  img.src = "http://malformed:url";
+  img.src = "/images/green.png?invalid-then-valid";
+  assert_false(img.complete, "complete right after setting src");
+  img.onerror = t.unreached_func("error event");
+  img.onload = t.step_func_done(() => assert_true(img.complete, "complete in onload"));
+}, "malformed URL then valid URL");
+</script>

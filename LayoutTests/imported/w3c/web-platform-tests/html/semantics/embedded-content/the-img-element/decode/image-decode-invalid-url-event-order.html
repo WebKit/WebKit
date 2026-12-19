@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>decode() rejection and error event order for a malformed src URL</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-decode">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+"use strict";
+async_test(t => {
+  const img = new Image();
+  const log = [];
+  img.onerror = t.step_func(() => {
+    log.push("error");
+    t.step_timeout(() => { assert_array_equals(log, ["reject", "error"]); t.done(); }, 100);
+  });
+  img.src = "http://malformed:url";
+  img.decode().catch(() => log.push("reject"));
+}, "decode() rejects before the error event fires");
+</script>
