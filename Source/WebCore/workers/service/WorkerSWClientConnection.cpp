@@ -438,7 +438,7 @@ void WorkerSWClientConnection::startBackgroundFetch(ServiceWorkerRegistrationIde
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_backgroundFetchInformationCallbacks.add(requestIdentifier, WTF::move(callback));
 
-    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier = backgroundFetchIdentifier.isolatedCopy(), requests = crossThreadCopy(WTF::move(requests)), options = WTF::move(options).isolatedCopy()]() mutable {
+    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier = backgroundFetchIdentifier.isolatedCopy(), requests = crossThreadCopy(WTF::move(requests)), options = WTF::move(options)] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->startBackgroundFetch(registrationIdentifier, backgroundFetchIdentifier, WTF::move(requests), WTF::move(options), [thread = WTF::move(thread), requestIdentifier](auto&& result) {
             thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {

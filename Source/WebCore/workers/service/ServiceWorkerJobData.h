@@ -61,10 +61,11 @@ struct ServiceWorkerJobData {
 
     Identifier identifier() const { return m_identifier; }
     WEBCORE_EXPORT ServiceWorkerRegistrationKey registrationKey() const;
-    ServiceWorkerJobData isolatedCopy() const;
 
 private:
     Identifier m_identifier;
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ServiceWorkerJobData> = true;

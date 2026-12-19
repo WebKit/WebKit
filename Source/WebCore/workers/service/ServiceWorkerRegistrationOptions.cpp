@@ -28,14 +28,4 @@
 
 namespace WebCore {
 
-ServiceWorkerRegistrationOptions ServiceWorkerRegistrationOptions::isolatedCopy() const &
-{
-    return ServiceWorkerRegistrationOptions { scope.isolatedCopy(), type, updateViaCache };
-}
-
-ServiceWorkerRegistrationOptions ServiceWorkerRegistrationOptions::isolatedCopy() &&
-{
-    return ServiceWorkerRegistrationOptions { WTF::move(scope).isolatedCopy(), type, updateViaCache };
-}
-
 } // namespace WebCore

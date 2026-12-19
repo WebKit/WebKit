@@ -113,7 +113,7 @@ void SWClientConnection::jobRejectedInServer(ServiceWorkerJobIdentifier jobIdent
 void SWClientConnection::registrationJobResolvedInServer(ServiceWorkerJobIdentifier jobIdentifier, ServiceWorkerRegistrationData&& registrationData, ShouldNotifyWhenResolved shouldNotifyWhenResolved)
 {
     auto registrationKey = registrationData.key;
-    bool isPosted = postTaskForJob(jobIdentifier, IsJobComplete::Yes, [registrationData = WTF::move(registrationData).isolatedCopy(), shouldNotifyWhenResolved] (auto& job) mutable {
+    bool isPosted = postTaskForJob(jobIdentifier, IsJobComplete::Yes, [registrationData = WTF::move(registrationData), shouldNotifyWhenResolved](auto& job) mutable {
         job.resolvedWithRegistration(WTF::move(registrationData), shouldNotifyWhenResolved);
     });
 
@@ -144,7 +144,7 @@ void SWClientConnection::dispatchMessageToServiceWorkerClient(ScriptExecutionCon
         postMessageToContainer(*destinationDocument, WTF::move(message), WTF::move(sourceData), sourceOrigin);
         return;
     }
-    ScriptExecutionContext::postTaskTo(destinationContextIdentifier, [message = WTF::move(message), sourceData = WTF::move(sourceData).isolatedCopy(), sourceOrigin, messageDispatched = WTF::move(messageDispatched)](auto& context) mutable {
+    ScriptExecutionContext::postTaskTo(destinationContextIdentifier, [message = WTF::move(message), sourceData = WTF::move(sourceData), sourceOrigin, messageDispatched = WTF::move(messageDispatched)](auto& context) mutable {
         postMessageToContainer(context, WTF::move(message), WTF::move(sourceData), sourceOrigin);
     });
 }

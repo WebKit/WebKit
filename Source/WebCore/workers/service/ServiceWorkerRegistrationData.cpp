@@ -30,32 +30,4 @@
 
 namespace WebCore {
 
-ServiceWorkerRegistrationData ServiceWorkerRegistrationData::isolatedCopy() const &
-{
-    return {
-        key,
-        identifier,
-        scopeURL,
-        updateViaCache,
-        lastUpdateTime,
-        crossThreadCopy(installingWorker),
-        crossThreadCopy(waitingWorker),
-        crossThreadCopy(activeWorker),
-    };
-}
-
-ServiceWorkerRegistrationData ServiceWorkerRegistrationData::isolatedCopy() &&
-{
-    return {
-        WTF::move(key),
-        identifier,
-        WTF::move(scopeURL),
-        updateViaCache,
-        lastUpdateTime,
-        crossThreadCopy(WTF::move(installingWorker)),
-        crossThreadCopy(WTF::move(waitingWorker)),
-        crossThreadCopy(WTF::move(activeWorker)),
-    };
-}
-
 } // namespace WTF

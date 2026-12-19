@@ -36,9 +36,8 @@ struct ServiceWorkerRegistrationOptions {
     String scope;
     WorkerType type;
     ServiceWorkerUpdateViaCache updateViaCache;
-
-    ServiceWorkerRegistrationOptions isolatedCopy() const &;
-    ServiceWorkerRegistrationOptions isolatedCopy() &&;
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ServiceWorkerRegistrationOptions> = true;

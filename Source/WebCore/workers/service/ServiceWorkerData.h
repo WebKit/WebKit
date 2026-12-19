@@ -38,9 +38,8 @@ struct ServiceWorkerData {
     URL scriptURL;
     ServiceWorkerState state;
     WorkerType type;
-
-    WEBCORE_EXPORT ServiceWorkerData isolatedCopy() const &;
-    WEBCORE_EXPORT ServiceWorkerData isolatedCopy() &&;
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ServiceWorkerData> = true;

@@ -59,12 +59,11 @@ struct ServiceWorkerClientData {
     Vector<String> ancestorOrigins;
     std::optional<bool> globalPrivacyControlEnabled;
 
-    WEBCORE_EXPORT ServiceWorkerClientData isolatedCopy() const &;
-    WEBCORE_EXPORT ServiceWorkerClientData isolatedCopy() &&;
-
     WEBCORE_EXPORT static ServiceWorkerClientData from(ScriptExecutionContext&);
 };
 
 using ServiceWorkerClientsMatchAllCallback = CompletionHandler<void(Vector<ServiceWorkerClientData>&&)>;
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ServiceWorkerClientData> = true;

@@ -31,10 +31,9 @@
 namespace WebCore {
 
 struct BackgroundFetchOptions : BackgroundFetchUIOptions {
-    BackgroundFetchOptions isolatedCopy() const & { return { { crossThreadCopy(icons), title.isolatedCopy() }, downloadTotal }; }
-    BackgroundFetchOptions isolatedCopy() && { return { { crossThreadCopy(WTF::move(icons)), WTF::move(title).isolatedCopy() }, downloadTotal }; }
-
     uint64_t downloadTotal { 0 };
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::BackgroundFetchOptions> = true;

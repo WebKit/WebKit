@@ -29,26 +29,4 @@
 
 namespace WebCore {
 
-ServiceWorkerData ServiceWorkerData::isolatedCopy() const &
-{
-    return {
-        identifier,
-        registrationIdentifier,
-        scriptURL,
-        state,
-        type,
-    };
-}
-
-ServiceWorkerData ServiceWorkerData::isolatedCopy() &&
-{
-    return {
-        identifier,
-        registrationIdentifier,
-        WTF::move(scriptURL),
-        state,
-        type,
-    };
-}
-
 } // namespace WebCore

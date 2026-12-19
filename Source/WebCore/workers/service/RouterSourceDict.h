@@ -31,9 +31,8 @@ namespace WebCore {
 
 struct RouterSourceDict {
     String cacheName;
-
-    RouterSourceDict isolatedCopy() && { return { WTF::move(cacheName).isolatedCopy() }; }
-    RouterSourceDict isolatedCopy() const & { return { cacheName.isolatedCopy() }; }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::RouterSourceDict> = true;

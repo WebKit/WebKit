@@ -48,9 +48,8 @@ struct ServiceWorkerRegistrationData {
     std::optional<ServiceWorkerData> installingWorker;
     std::optional<ServiceWorkerData> waitingWorker;
     std::optional<ServiceWorkerData> activeWorker;
-
-    ServiceWorkerRegistrationData isolatedCopy() const &;
-    ServiceWorkerRegistrationData isolatedCopy() &&;
 };
 
 } // namespace WTF
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ServiceWorkerRegistrationData> = true;

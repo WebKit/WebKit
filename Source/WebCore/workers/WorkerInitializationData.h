@@ -41,20 +41,8 @@ struct WorkerInitializationData {
     String userAgent;
     String navigatorPlatform;
     std::optional<bool> globalPrivacyControlEnabled;
-
-    WorkerInitializationData isolatedCopy() const;
 };
 
-inline WorkerInitializationData WorkerInitializationData::isolatedCopy() const
-{
-    return {
-        crossThreadCopy(serviceWorkerData),
-        clientIdentifier,
-        advancedPrivacyProtections,
-        userAgent.isolatedCopy(),
-        navigatorPlatform.isolatedCopy(),
-        globalPrivacyControlEnabled
-    };
-}
-
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::WorkerInitializationData> = true;

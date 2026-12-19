@@ -41,9 +41,6 @@ class ResourceRequest;
 struct FetchOptions;
 
 struct ServiceWorkerRoutePattern {
-    ServiceWorkerRoutePattern isolatedCopy() &&;
-    ServiceWorkerRoutePattern isolatedCopy() const &;
-
     using Component = String;
 
     bool shouldIgnoreCase { false };
@@ -91,3 +88,5 @@ std::optional<ExceptionData> validateServiceWorkerRoute(ServiceWorkerRoute&);
 bool matchRouterCondition(const ServiceWorkerRouteCondition&, const FetchOptions&, const ResourceRequest&, bool isServiceWorkerRunning);
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ServiceWorkerRoutePattern> = true;

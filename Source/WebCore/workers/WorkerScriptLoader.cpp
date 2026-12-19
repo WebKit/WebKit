@@ -403,7 +403,7 @@ WorkerScriptLoader::ServiceWorkerDataManager::~ServiceWorkerDataManager()
 void WorkerScriptLoader::ServiceWorkerDataManager::setData(ServiceWorkerData&& data)
 {
     Locker lock(m_activeServiceWorkerDataLock);
-    m_activeServiceWorkerData = WTF::move(data).isolatedCopy();
+    m_activeServiceWorkerData = WTF::move(data);
 }
 
 std::optional<ServiceWorkerData> WorkerScriptLoader::ServiceWorkerDataManager::takeData()

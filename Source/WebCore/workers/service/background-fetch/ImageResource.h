@@ -31,9 +31,6 @@
 namespace WebCore {
 
 struct ImageResource {
-    ImageResource isolatedCopy() const & { return { src.isolatedCopy(), sizes.isolatedCopy(), type.isolatedCopy(), label.isolatedCopy() }; }
-    ImageResource isolatedCopy() && { return { WTF::move(src).isolatedCopy(), WTF::move(sizes).isolatedCopy(), WTF::move(type).isolatedCopy(), WTF::move(label).isolatedCopy() }; }
-
     String src;
     String sizes;
     String type;
@@ -41,3 +38,5 @@ struct ImageResource {
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ImageResource> = true;

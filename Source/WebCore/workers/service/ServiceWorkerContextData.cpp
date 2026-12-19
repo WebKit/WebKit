@@ -33,7 +33,7 @@ ServiceWorkerContextData ServiceWorkerContextData::isolatedCopy() const &
 {
     return {
         jobDataIdentifier,
-        registration.isolatedCopy(),
+        registration,
         serviceWorkerIdentifier,
         script.isolatedCopy(),
         crossThreadCopy(certificateInfo),
@@ -57,7 +57,7 @@ ServiceWorkerContextData ServiceWorkerContextData::isolatedCopy() &&
 {
     return {
         jobDataIdentifier,
-        WTF::move(registration).isolatedCopy(),
+        WTF::move(registration),
         serviceWorkerIdentifier,
         WTF::move(script).isolatedCopy(),
         crossThreadCopy(WTF::move(certificateInfo)),
