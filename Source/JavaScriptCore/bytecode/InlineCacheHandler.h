@@ -114,11 +114,18 @@ public:
     static constexpr ptrdiff_t offsetOfNewStructureID() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_newStructureID); }
     static constexpr ptrdiff_t offsetOfNewSize() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_newSize); }
     static constexpr ptrdiff_t offsetOfOldSize() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_oldSize); }
+    static constexpr ptrdiff_t offsetOfPolyProtoAccessChainEnd() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_polyProtoAccessChainEnd); }
+    static constexpr ptrdiff_t offsetOfPolyProtoAccessChainLength() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s2.m_polyProtoAccessChainLength); }
     static constexpr ptrdiff_t offsetOfHolder() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s1.m_holder); }
     static constexpr ptrdiff_t offsetOfGlobalObject() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s1.m_globalObject); }
     static constexpr ptrdiff_t offsetOfCustomAccessor() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s1.m_customAccessor); }
     static constexpr ptrdiff_t offsetOfModuleNamespaceObject() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s3.m_moduleNamespaceObject); }
     static constexpr ptrdiff_t offsetOfModuleVariableSlot() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s3.m_moduleVariableSlot); }
+    static constexpr ptrdiff_t offsetOfIntrinsicHolder() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s4.m_holder); }
+    static constexpr ptrdiff_t offsetOfIntrinsicFunction() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s4.m_intrinsicFunction); }
+    static constexpr ptrdiff_t offsetOfIntrinsicGlobalObject() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s4.m_globalObject); }
+    static constexpr ptrdiff_t offsetOfIntrinsicData() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s4.m_intrinsicData); }
+    static constexpr ptrdiff_t offsetOfIntrinsicValue() { return OBJECT_OFFSETOF(InlineCacheHandler, u.s4.m_intrinsicValue); }
 
     StructureID structureID() const { return m_structureID; }
     int32_t encodedOffset() const { return m_encodedOffset; }
@@ -158,6 +165,8 @@ protected:
             StructureID m_newStructureID { };
             unsigned m_newSize { };
             unsigned m_oldSize { };
+            unsigned m_polyProtoAccessChainLength { };
+            const StructureID* m_polyProtoAccessChainEnd { };
         } s2 { };
         struct {
             JSCell* m_holder;
@@ -168,6 +177,15 @@ protected:
             JSObject* m_moduleNamespaceObject;
             WriteBarrierBase<Unknown>* m_moduleVariableSlot;
         } s3;
+        struct {
+            JSCell* m_holder;
+            JSFunction* m_intrinsicFunction;
+            union {
+                JSGlobalObject* m_globalObject;
+                uintptr_t m_intrinsicData;
+                EncodedJSValue m_intrinsicValue;
+            };
+        } s4;
     } u;
     const RefPtr<PolymorphicAccessJITStubRoutine> m_stubRoutine;
     RefPtr<AccessCase> m_accessCase;

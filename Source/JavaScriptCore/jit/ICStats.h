@@ -132,6 +132,10 @@ static constexpr bool traceHandlerChains = false;
     macro(GetByIdDirectArgumentsLengthHandler) \
     macro(GetByIdScopedArgumentsLengthHandler) \
     macro(GetByIdRegExpLastIndexLoadHandler) \
+    macro(GetByIdLoadPolyProtoHandler) \
+    macro(GetByIdMissPolyProtoHandler) \
+    macro(GetByIdGetterPolyProtoHandler) \
+    macro(GetByIdIntrinsicGetterHandler) \
     /* PutById handlers */ \
     macro(PutByIdReplaceHandler) \
     macro(PutByIdTransitionHandler) \
@@ -143,10 +147,17 @@ static constexpr bool traceHandlerChains = false;
     macro(PutByIdArrayLengthStoreHandler) \
     macro(PutByIdRegExpLastIndexStoreHandler) \
     macro(PutByIdStoreMegamorphicHandler) \
+    macro(PutByIdTransitionPolyProtoHandler) \
+    macro(PutByIdStrictSetterPolyProtoHandler) \
+    macro(PutByIdSloppySetterPolyProtoHandler) \
+    macro(PutByIdProxyObjectStoreHandler) \
     /* InById handlers */ \
     macro(InByIdHitHandler) \
     macro(InByIdMissHandler) \
     macro(InByIdMegamorphicHandler) \
+    macro(InByIdHitPolyProtoHandler) \
+    macro(InByIdMissPolyProtoHandler) \
+    macro(InByIdProxyObjectInHandler) \
     /* DeleteById handlers */ \
     macro(DeleteByIdDeleteHandler) \
     macro(DeleteByIdMissHandler) \
@@ -165,10 +176,16 @@ static constexpr bool traceHandlerChains = false;
     macro(GetByValIndexedLoadHandler) \
     macro(GetByValIndexedProxyObjectLoadHandler) \
     macro(GetByValIndexedMegamorphicLoadHandler) \
+    macro(GetByValLoadPolyProtoHandler) \
+    macro(GetByValMissPolyProtoHandler) \
+    macro(GetByValGetterPolyProtoHandler) \
+    macro(GetByValIndexedNoIndexingMissHandler) \
     /* PutByVal handlers */ \
     macro(PutByValReplaceHandler) \
     macro(PutByValTransitionHandler) \
     macro(PutByValTransitionOutOfLineHandler) \
+    macro(PutByValTransitionPolyProtoHandler) \
+    macro(PutByValTransitionOutOfLinePolyProtoHandler) \
     macro(PutByValCustomAccessorHandler) \
     macro(PutByValCustomValueHandler) \
     macro(PutByValStrictSetterHandler) \
@@ -182,6 +199,9 @@ static constexpr bool traceHandlerChains = false;
     macro(InByValIndexedInHandler) \
     macro(InByValIndexedProxyObjectInHandler) \
     macro(InByValIndexedMegamorphicInHandler) \
+    macro(InByValHitPolyProtoHandler) \
+    macro(InByValMissPolyProtoHandler) \
+    macro(InByValIndexedNoIndexingInMissHandler) \
     /* DeleteByVal handlers */ \
     macro(DeleteByValDeleteHandler) \
     macro(DeleteByValMissHandler) \

@@ -338,19 +338,10 @@ private:
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdLoadOwnPropertyHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdLoadPrototypePropertyHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdMissHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> getByIdCustomAccessorHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> getByIdCustomValueHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdGetterHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> getByIdMegamorphicGetterHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdProxyObjectLoadHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByIdModuleNamespaceLoadHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> putByIdReplaceHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionNonAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionNewlyAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionReallocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByIdTransitionReallocatingOutOfLineHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByIdCustomAccessorHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByIdCustomValueHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> putByIdStrictSetterHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> putByIdSloppySetterHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> inByIdHitHandler();
@@ -363,14 +354,10 @@ MacroAssemblerCodeRef<JITThunkPtrTag> instanceOfMissHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithStringLoadOwnPropertyHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithStringLoadPrototypePropertyHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithStringMissHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithStringCustomAccessorHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithStringCustomValueHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithStringGetterHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithSymbolLoadOwnPropertyHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithSymbolLoadPrototypePropertyHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithSymbolMissHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithSymbolCustomAccessorHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithSymbolCustomValueHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithSymbolGetterHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithUndefinedKeyLoadOwnPropertyHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithUndefinedKeyLoadPrototypePropertyHandler();
@@ -385,43 +372,15 @@ MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithFalseKeyLoadOwnPropertyHandler
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithFalseKeyLoadPrototypePropertyHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> getByValWithFalseKeyMissHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringReplaceHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionNonAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionNewlyAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionReallocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringTransitionReallocatingOutOfLineHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringCustomAccessorHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringCustomValueHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringStrictSetterHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithStringSloppySetterHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolReplaceHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionNonAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionNewlyAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionReallocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolTransitionReallocatingOutOfLineHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolCustomAccessorHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolCustomValueHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolStrictSetterHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithSymbolSloppySetterHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithUndefinedKeyReplaceHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithUndefinedKeyTransitionNonAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithUndefinedKeyTransitionNewlyAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithUndefinedKeyTransitionReallocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithUndefinedKeyTransitionReallocatingOutOfLineHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithNullKeyReplaceHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithNullKeyTransitionNonAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithNullKeyTransitionNewlyAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithNullKeyTransitionReallocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithNullKeyTransitionReallocatingOutOfLineHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithTrueKeyReplaceHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithTrueKeyTransitionNonAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithTrueKeyTransitionNewlyAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithTrueKeyTransitionReallocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithTrueKeyTransitionReallocatingOutOfLineHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithFalseKeyReplaceHandler();
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithFalseKeyTransitionNonAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithFalseKeyTransitionNewlyAllocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithFalseKeyTransitionReallocatingHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValWithFalseKeyTransitionReallocatingOutOfLineHandler(VM&);
 MacroAssemblerCodeRef<JITThunkPtrTag> inByValWithStringHitHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> inByValWithStringMissHandler();
 MacroAssemblerCodeRef<JITThunkPtrTag> inByValWithSymbolHitHandler();
@@ -439,15 +398,9 @@ MacroAssemblerCodeRef<JITThunkPtrTag> setPrivateBrandHandler();
 JSC_FOR_EACH_VM_INDEPENDENT_LAZY_COMMON_THUNK(JSC_DECLARE_VM_INDEPENDENT_LAZY_HANDLER)
 #undef JSC_DECLARE_VM_INDEPENDENT_LAZY_HANDLER
 
-MacroAssemblerCodeRef<JITThunkPtrTag> getByValIndexedStringLoadHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> getByIdLoadMegamorphicHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> getPrivateNameByIdLoadMegamorphicHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByIdStoreMegamorphicHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> inByIdMegamorphicHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> getByValIndexedMegamorphicLoadHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> getPrivateNameIndexedMegamorphicLoadHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> inByValIndexedMegamorphicInHandler(VM&);
-MacroAssemblerCodeRef<JITThunkPtrTag> putByValIndexedMegamorphicStoreHandler(VM&);
+#define JSC_DECLARE_VM_DEPENDENT_LAZY_HANDLER(name, func) MacroAssemblerCodeRef<JITThunkPtrTag> func(VM&);
+JSC_FOR_EACH_VM_DEPENDENT_LAZY_COMMON_THUNK(JSC_DECLARE_VM_DEPENDENT_LAZY_HANDLER)
+#undef JSC_DECLARE_VM_DEPENDENT_LAZY_HANDLER
 
 NODELETE bool doesJSCalls(AccessCase::AccessType);
 

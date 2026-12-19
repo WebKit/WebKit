@@ -211,7 +211,9 @@ namespace GetByIdWithThis {
     static constexpr auto scratchRegisters = allocatedScratchRegisters<GPRInfo, baseGPR, thisGPR, propertyCacheGPR, GPRInfo::handlerGPR>;
     static constexpr GPRReg scratch1GPR { scratchRegisters[0] };
     static constexpr GPRReg scratch2GPR { scratchRegisters[1] };
-    static_assert(noOverlap(baseGPR, thisGPR, propertyCacheGPR, scratch1GPR, scratch2GPR), "Required for call to slow operation");
+    static constexpr GPRReg scratch3GPR { scratchRegisters[2] };
+    static constexpr GPRReg scratch4GPR { scratchRegisters[3] };
+    static_assert(noOverlap(baseGPR, thisGPR, propertyCacheGPR, GPRInfo::handlerGPR, scratch1GPR, scratch2GPR, scratch3GPR, scratch4GPR), "Required for call to slow operation");
     static_assert(noOverlap(resultGPR, propertyCacheGPR));
 }
 
@@ -261,7 +263,8 @@ namespace GetByValWithThis {
     static constexpr GPRReg profileGPR { preferredArgumentGPR<SlowOperation, 4>() };
     static constexpr auto scratchRegisters = allocatedScratchRegisters<GPRInfo, baseGPR, propertyGPR, thisGPR, propertyCacheGPR, profileGPR, GPRInfo::handlerGPR>;
     static constexpr GPRReg scratch1GPR { scratchRegisters[0] };
-    static_assert(noOverlap(baseGPR, propertyGPR, thisGPR, propertyCacheGPR, profileGPR, GPRInfo::handlerGPR, scratch1GPR), "Required for call to slow operation");
+    static constexpr GPRReg scratch2GPR { scratchRegisters[1] };
+    static_assert(noOverlap(baseGPR, propertyGPR, thisGPR, propertyCacheGPR, profileGPR, GPRInfo::handlerGPR, scratch1GPR, scratch2GPR), "Required for call to slow operation");
     static_assert(noOverlap(resultGPR, propertyCacheGPR));
 }
 
@@ -326,6 +329,7 @@ namespace InByVal {
     using GetByVal::propertyGPR;
     using GetByVal::propertyCacheGPR;
     using GetByVal::profileGPR;
+    using GetByVal::scratchRegisters;
     using GetByVal::scratch1GPR;
     using GetByVal::scratch2GPR;
     using GetByVal::scratch3GPR;
