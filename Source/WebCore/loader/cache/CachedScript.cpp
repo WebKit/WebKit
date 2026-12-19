@@ -59,13 +59,13 @@ ASCIILiteral CachedScript::encoding() const
 
 StringView CachedScript::script(ShouldDecodeAsUTF8Only shouldDecodeAsUTF8Only)
 {
-    if (!m_data)
+    if (!resourceBuffer())
         return emptyString();
 
-    if (RefPtr data = m_data; !data->isContiguous())
-        m_data = data->makeContiguous();
+    if (RefPtr data = resourceBuffer(); !data->isContiguous())
+        setResourceBuffer(data->makeContiguous());
 
-    Ref contiguousData = downcast<SharedBuffer>(*m_data);
+    Ref contiguousData = downcast<SharedBuffer>(*resourceBuffer());
     if (m_decodingState == NeverDecoded
         && PAL::TextEncoding(encoding()).isByteBasedEncoding()
         && contiguousData->size()
@@ -118,7 +118,7 @@ StringView CachedScript::script(ShouldDecodeAsUTF8Only shouldDecodeAsUTF8Only)
 JSC::CodeBlockHash CachedScript::codeBlockHashConcurrently(int startOffset, int endOffset, JSC::CodeSpecializationKind kind, ShouldDecodeAsUTF8Only shouldDecodeAsUTF8Only)
 {
     Locker locker { m_lock };
-    auto data = m_data;
+    auto data = resourceBufferConcurrently();
     if (!data)
         return JSC::CodeBlockHash { emptyString(), emptyString(), kind };
 
@@ -171,10 +171,10 @@ unsigned CachedScript::scriptHash(ShouldDecodeAsUTF8Only shouldDecodeAsUTF8Only)
 void CachedScript::finishLoading(const FragmentedSharedBuffer* data, const NetworkLoadMetrics& metrics)
 {
     if (data) {
-        m_data = data->makeContiguous();
+        setResourceBuffer(data->makeContiguous());
         setEncodedSize(data->size());
     } else {
-        m_data = nullptr;
+        setResourceBuffer(nullptr);
         setEncodedSize(0);
     }
     CachedResource::finishLoading(data, metrics);

@@ -39,6 +39,7 @@
 #include <wtf/CompletionHandler.h>
 #include <wtf/HashCountedSet.h>
 #include <wtf/HashSet.h>
+#include <wtf/Lock.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TypeCasts.h>
 #include <wtf/Vector.h>
@@ -227,7 +228,8 @@ public:
 
     void clearLoader();
 
-    FragmentedSharedBuffer* resourceBuffer() const { return m_data.get(); }
+    FragmentedSharedBuffer* resourceBuffer() const;
+    RefPtr<FragmentedSharedBuffer> resourceBufferConcurrently() const;
 
     virtual void redirectReceived(ResourceRequest&&, const ResourceResponse&, CompletionHandler<void(ResourceRequest&&)>&&);
     virtual void responseReceived(ResourceResponse&&);
@@ -329,6 +331,8 @@ protected:
 
     void clearCachedCryptographicDigests();
 
+    void setResourceBuffer(RefPtr<FragmentedSharedBuffer>&&);
+
 private:
     using Callback = CachedResourceCallback;
     template<typename T> friend class CachedResourceClientWalker;
@@ -358,6 +362,9 @@ protected:
     SingleThreadWeakHashCountedSet<CachedResourceClient> m_clients;
     std::unique_ptr<ResourceRequest> m_originalRequest; // Needed by Ping loads.
     RefPtr<SubresourceLoader> m_loader;
+
+private:
+    mutable Lock m_dataLock;
     RefPtr<FragmentedSharedBuffer> m_data;
 
 private:
@@ -459,6 +466,12 @@ inline bool CachedResource::isMainOrMediaOrIconOrRawResource() const
         || type() == Type::RawResource
         || type() == Type::Beacon
         || type() == Type::Ping;
+}
+
+inline FragmentedSharedBuffer* CachedResource::resourceBuffer() const
+{
+    RELEASE_ASSERT(isMainThread());
+    return m_data.get();
 }
 
 } // namespace WebCore

@@ -73,7 +73,7 @@ public:
     void lockUnderlyingBufferImpl() final
     {
         ASSERT(!m_buffer);
-        m_buffer = m_cachedScript->resourceBuffer();
+        m_buffer = m_cachedScript->resourceBufferConcurrently();
     }
 
     void unlockUnderlyingBufferImpl() final
