@@ -4046,7 +4046,7 @@ private:
     void scheduleSiteIsolationPageLoadTelemetry(WebFrameProxy&);
     void logSiteIsolationPageLoadTelemetry();
 
-    void continueNavigationInNewProcess(API::Navigation&, WebFrameProxy&, RefPtr<SuspendedPageProxy>&&, BrowsingContextGroup&, Ref<WebProcessProxy>&&, ProcessSwapRequestedByClient, WebCore::ShouldTreatAsContinuingLoad, std::optional<NetworkResourceLoadIdentifier> existingNetworkResourceLoadIdentifierToResume, LoadedWebArchive, WebCore::NavigationUpgradeToHTTPSBehavior, MonotonicTime originalNavigationStartTime, const std::optional<InheritedSite>& backForwardInheritedSite);
+    void continueNavigationInNewProcess(API::Navigation&, WebFrameProxy&, RefPtr<SuspendedPageProxy>&&, BrowsingContextGroup&, Ref<WebProcessProxy>&&, ProcessSwapRequestedByClient, WebCore::ShouldTreatAsContinuingLoad, std::optional<NetworkResourceLoadIdentifier> existingNetworkResourceLoadIdentifierToResume, WebCore::NavigationUpgradeToHTTPSBehavior, MonotonicTime originalNavigationStartTime, const std::optional<InheritedSite>& backForwardInheritedSite);
     RefPtr<WebProcessProxy> processLoadingNavigation(const API::Navigation&, WebFrameProxy&, WebCore::ProcessIdentifier loadingWebProcess);
     void performProcessSwapForNavigationResponse(API::Navigation&, Ref<BrowsingContextGroup>&&, Ref<WebProcessProxy>&&, WebCore::ProcessIdentifier loadingWebProcess, NetworkResourceLoadIdentifier, MonotonicTime originalNavigationStartTime, CompletionHandler<void(NavigationResponseProcessSwapResult&&)>&&);
     void removeSuspendedPagesBeforeNavigation(WebProcessProxy&);
@@ -4245,7 +4245,10 @@ private:
     HashSet<Ref<WebProcessProxy>> webContentProcessesWithFrame();
 
 #if ENABLE(WEB_ARCHIVE)
-    using DataStoreUpdateResult = std::pair<RefPtr<WebsiteDataStore>, LoadedWebArchive>;
+    struct DataStoreUpdateResult {
+        RefPtr<WebsiteDataStore> websiteDataStore;
+        RefPtr<WebsiteDataStore> replacedDataStoreForWebArchiveLoad;
+    };
     std::expected<DataStoreUpdateResult, WebCore::ResourceError> dataStoreForWebArchiveLoad(WebFrameProxy&, WebCore::PolicyAction, WebCore::NavigationType, API::Navigation&);
 #endif
 
@@ -4260,7 +4263,7 @@ private:
     EnhancedSecurity enhancedSecurityForSiteInBrowsingContextGroup(EnhancedSecurity, IsEnhancedSecurityExplicitlySet, BrowsingContextGroup&, const WebCore::Site&, const WebFrameProxy&) const;
     Ref<BrowsingContextGroup> browsingContextGroupForNavigation(WebFrameProxy&, API::Navigation&, WebsiteDataStore&, LockdownMode, EnhancedSecurity, IsEnhancedSecurityExplicitlySet, ProcessSwapRequestedByClient, WebsiteDataStore* replacedDataStoreForWebArchiveLoad);
     Ref<BrowsingContextGroup> browsingContextGroupForCommittingNavigation(const API::Navigation*) const;
-    void selectProcessForNavigation(WebFrameProxy&, API::Navigation&, WebProcessProxy& processInitiatingNavigation, BrowsingContextGroup&, WebsiteDataStore&, API::WebsitePolicies*, const WebCore::Site&, const WebCore::Site& mainFrameSite, const URL& sourceURL, ProcessSwapRequestedByClient, LockdownMode, EnhancedSecurity, LoadedWebArchive, const FrameInfoData&, const std::optional<InheritedSite>& backForwardInheritedSite, CompletionHandler<void(Ref<WebProcessProxy>&&, SuspendedPageProxy*, ASCIILiteral)>&&);
+    void selectProcessForNavigation(WebFrameProxy&, API::Navigation&, WebProcessProxy& processInitiatingNavigation, BrowsingContextGroup&, WebsiteDataStore&, API::WebsitePolicies*, const WebCore::Site&, const WebCore::Site& mainFrameSite, const URL& sourceURL, ProcessSwapRequestedByClient, LockdownMode, EnhancedSecurity, const FrameInfoData&, const std::optional<InheritedSite>& backForwardInheritedSite, CompletionHandler<void(Ref<WebProcessProxy>&&, SuspendedPageProxy*, ASCIILiteral)>&&);
     void updateFrameProcessForSite(WebFrameProxy&, const API::Navigation&, const WebCore::Site&, const WebCore::Site& mainFrameSite);
     void loadAlternateHTMLInProcessForNavigation(WebFrameProxy& mainFrame, API::Navigation&);
     void cancelPendingAlternateHTMLLoad();

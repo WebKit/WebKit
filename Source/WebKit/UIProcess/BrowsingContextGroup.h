@@ -28,7 +28,6 @@
 #include "AgentClusterKeyingReservation.h"
 #include "AgentClusterRequest.h"
 #include "EnhancedSecurity.h"
-#include "LoadedWebArchive.h"
 #include "WebProcessProxy.h"
 #include <WebCore/AgentClusterAssignment.h>
 #include <WebCore/BrowsingContextGroupIdentifier.h>
@@ -89,7 +88,7 @@ public:
 
     NODELETE static bool shouldUseEnhancedSecurityForSharedProcess(const WebPreferences&, WebProcessProxy::LockdownMode);
     void sharedProcessForSite(WebsiteDataStore&, API::WebsitePolicies*, const WebPreferences&, const WebCore::Site&, const WebCore::Site& mainFrameSite, WebProcessProxy::LockdownMode, EnhancedSecurity, API::PageConfiguration&, IsMainFrame, CompletionHandler<void(FrameProcess*)>&&);
-    Ref<FrameProcess> ensureProcessForSite(const WebCore::Site&, const WebCore::Site& mainFrameSite, WebProcessProxy&, const WebPreferences&, LoadedWebArchive = LoadedWebArchive::No, BrowsingContextGroupUpdate = BrowsingContextGroupUpdate::AddProcessAndInjectBrowsingContext);
+    Ref<FrameProcess> ensureProcessForSite(const WebCore::Site&, const WebCore::Site& mainFrameSite, WebProcessProxy&, const WebPreferences&, BrowsingContextGroupUpdate = BrowsingContextGroupUpdate::AddProcessAndInjectBrowsingContext);
     RefPtr<FrameProcess> processForSite(const WebCore::Site&);
     RefPtr<FrameProcess> processForSite(const WebCore::Site&, ProcessCrossOriginIsolation);
     RefPtr<WebProcessProxy> processForNavigationToSite(const WebCore::Site&, ProcessCrossOriginIsolation, const WebsiteDataStore&, WebProcessProxy::LockdownMode, EnhancedSecurity);
