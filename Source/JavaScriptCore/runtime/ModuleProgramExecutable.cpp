@@ -54,6 +54,13 @@ UnlinkedModuleProgramCodeBlock* ModuleProgramExecutable::getUnlinkedCodeBlock(JS
 
     ParserError error;
     OptionSet<CodeGenerationMode> codeGenerationMode = globalObject->defaultCodeGenerationMode();
+    // A module suspended at top-level await resumes in regenerated code, which must keep the
+    // variable layout of its live module environment.
+    if (!m_codeForGeneratorBodyWasGenerated) {
+        m_codeGenerationModeForGeneratorBody = codeGenerationMode;
+        m_codeForGeneratorBodyWasGenerated = true;
+    } else if (isAsync())
+        codeGenerationMode = m_codeGenerationModeForGeneratorBody;
     unlinkedModuleProgramCode = vm.codeCache()->getUnlinkedModuleProgramCodeBlock(vm, this, source(), codeGenerationMode, error);
 
     if (globalObject->hasDebugger())
