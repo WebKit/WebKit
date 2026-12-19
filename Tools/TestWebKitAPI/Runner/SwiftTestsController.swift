@@ -87,10 +87,10 @@ actor SwiftTestsController: TestRunner {
         }
 
         switch eventRecord.kind {
-        case .testEnded where events.contains { $0.kind == .issueRecorded }:
+        case .testEnded where events.contains(where: \.isFailingIssue):
             let failureDescriptions = events
                 .lazy
-                .filter { $0.kind == .issueRecorded }
+                .filter(\.isFailingIssue)
                 .flatMap(\.messages)
                 .map { message in
                     "\(message.symbol.canonicalizedRepresentation) \(message.text)"
@@ -174,6 +174,15 @@ extension SwiftTestingABI.EncodedTest.ID {
         let rawValue = stringValue
         let indexOfLastDelimiter = rawValue.lastIndex(of: "/") ?? rawValue.endIndex
         return rawValue[..<indexOfLastDelimiter]
+    }
+}
+
+extension SwiftTestingABI.EncodedEvent {
+    fileprivate var isFailingIssue: Bool {
+        guard kind == .issueRecorded, let issue else {
+            return false
+        }
+        return issue.isFailure ?? !issue.isKnown
     }
 }
 

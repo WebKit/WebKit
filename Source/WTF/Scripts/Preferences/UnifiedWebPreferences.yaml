@@ -7956,6 +7956,17 @@ WebGPUImportLinearHDRHeadroomEnabled:
   disableInLockdownMode: true
   securityOverridableValues: [ false ]
 
+WebGPUSwiftWGSLEnabled:
+  type: bool
+  status: internal
+  category: dom
+  humanReadableName: "WebGPU: Swift WGSL compiler"
+  humanReadableDescription: "Compile WebGPU shaders with the Swift WGSL compiler instead of the C++ one"
+  defaultValue:
+    "ENABLE(WEBGPU_SWIFT)": true
+    default: false
+  sharedPreferenceForWebProcess: true
+
 WebInspectorEngineeringSettingsAllowed:
   type: bool
   status: internal
