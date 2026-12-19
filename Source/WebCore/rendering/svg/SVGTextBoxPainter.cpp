@@ -505,7 +505,7 @@ void SVGTextBoxPainter::paintDecorationWithStyle(Style::TextDecorationLine decor
     }
 }
 
-void SVGTextBoxPainter::paintTextWithShadows(const Style::ComputedStyle& style, TextRun& textRun, const SVGTextFragment& fragment, unsigned startPosition, unsigned endPosition)
+void SVGTextBoxPainter::paintTextWithShadows(const Style::ComputedStyle& style, TextRun& textRun, const SVGTextFragment& fragment, const FloatSize& runOffset, unsigned startPosition, unsigned endPosition)
 {
     auto& context = m_paintInfo.context();
 
@@ -597,7 +597,7 @@ void SVGTextBoxPainter::paintTextWithShadows(const Style::ComputedStyle& style, 
             } else
                 adjustPaintServerForTextScale(*usedContext, scalingFactor);
 
-            scaledFont.drawText(*usedContext, textRun, textOrigin + shadowApplier.extraOffset(), startPosition, endPosition);
+            scaledFont.drawText(*usedContext, textRun, textOrigin - runOffset + shadowApplier.extraOffset(), startPosition, endPosition);
 
             if (!shadowApplier.didSaveContext())
                 usedContext->restore();
@@ -622,6 +622,21 @@ void SVGTextBoxPainter::paintTextWithShadows(const Style::ComputedStyle& style, 
     }
 }
 
+static std::pair<unsigned, unsigned> shapingRunRange(const RenderSVGInlineText& renderer, const SVGTextFragment& fragment)
+{
+    unsigned start = 0;
+    unsigned end = renderer.text().length();
+    for (auto& run : renderer.shapingRuns()) {
+        if (run.start > fragment.characterOffset) {
+            end = run.start;
+            break;
+        }
+        start = run.start;
+    }
+    ASSERT(fragment.characterOffset + fragment.length <= end);
+    return { start, end - start };
+}
+
 void SVGTextBoxPainter::paintText(const Style::ComputedStyle& style, const Style::ComputedStyle& selectionStyle, const SVGTextFragment& fragment, bool hasSelection, bool paintSelectedTextOnly)
 {
     unsigned startPosition = 0;
@@ -631,26 +646,33 @@ void SVGTextBoxPainter::paintText(const Style::ComputedStyle& style, const Style
         hasSelection = mapStartEndPositionsIntoFragmentCoordinates(m_textBox.start(), fragment, startPosition, endPosition);
     }
 
+    // A fragment is shaped with the rest of its shaping run, as in layout, so that its characters keep their contextual forms.
+    auto [runStart, runLength] = shapingRunRange(renderer(), fragment);
+    TextRun textRun = constructTextRun(StringView(renderer().text()).substring(runStart, runLength), m_textBox.direction(), style);
+    auto fragmentStart = fragment.characterOffset - runStart;
+    auto fragmentEnd = fragmentStart + fragment.length;
+    auto& scaledFont = renderer().scaledFont();
+    auto runOffset = WebCore::size(scaledFont.layoutText(scaledFont.codePath(textRun, fragmentStart, fragmentEnd), textRun, fragmentStart, fragmentEnd).glyphBuffer.initialAdvance());
+
     // Fast path if there is no selection, just draw the whole chunk part using the regular style
-    TextRun textRun = constructTextRun(renderer().text(), m_textBox.direction(), style, fragment);
     if (!hasSelection || startPosition >= endPosition) {
-        paintTextWithShadows(style, textRun, fragment, 0, fragment.length);
+        paintTextWithShadows(style, textRun, fragment, runOffset, fragmentStart, fragmentEnd);
         return;
     }
 
     // Eventually draw text using regular style until the start position of the selection
     if (startPosition > 0 && !paintSelectedTextOnly)
-        paintTextWithShadows(style, textRun, fragment, 0, startPosition);
+        paintTextWithShadows(style, textRun, fragment, runOffset, fragmentStart, fragmentStart + startPosition);
 
     // Draw text using selection style from the start to the end position of the selection
     {
         SVGResourcesCache::SetStyleForScope temporaryStyleChange(const_cast<RenderBoxModelObject&>(parentRenderer()), style, selectionStyle);
-        paintTextWithShadows(selectionStyle, textRun, fragment, startPosition, endPosition);
+        paintTextWithShadows(selectionStyle, textRun, fragment, runOffset, fragmentStart + startPosition, fragmentStart + endPosition);
     }
 
     // Eventually draw text using regular style from the end position of the selection to the end of the current chunk part
     if (endPosition < fragment.length && !paintSelectedTextOnly)
-        paintTextWithShadows(style, textRun, fragment, endPosition, fragment.length);
+        paintTextWithShadows(style, textRun, fragment, runOffset, fragmentStart + endPosition, fragmentEnd);
 }
 
 TextRun constructTextRun(StringView text, TextDirection direction, const Style::ComputedStyle& style)
