@@ -381,6 +381,9 @@ if (NOT HAS_RUN_WEBKIT_COMMON)
         message(FATAL_ERROR "USE_PGO_PROFILE requires Clang.")
     endif ()
 
+    # Drop stale instrumentation flags when reconfiguring with profile generation disabled.
+    unset(PGO_COMPILE_OPTIONS CACHE)
+
     # Phase 1: Profile Generation - build instrumented binary that writes .profraw files
     if (ENABLE_LLVM_PROFILE_GENERATION AND COMPILER_IS_CLANG AND NOT MSVC)
         include(CheckCXXSourceCompiles)
@@ -396,27 +399,48 @@ if (NOT HAS_RUN_WEBKIT_COMMON)
                 "Install it or disable PGO with: -DENABLE_LLVM_PROFILE_GENERATION=OFF")
         endif ()
 
-        set(PGO_PROFILE_DIR "" CACHE PATH "Runtime directory for PGO profile output. Leave empty for clang default.")
+        set(PGO_PROFILE_DIR "" CACHE PATH "Runtime directory for PGO profile output. Leave empty for the LLVM default.")
 
+        # FIXME: swift-frontend uses the -ir-profile-generate=<directory> argument as the file
+        # name, not as a directory. Since the first __llvm_profile_filename definition in the link
+        # wins, give Swift clang's full default path so both definitions agree.
         if (PGO_PROFILE_DIR)
-            set(PGO_COMPILE_OPTIONS "-fprofile-generate=${PGO_PROFILE_DIR}" CACHE INTERNAL "")
+            set(_pgo_dir_suffix "=${PGO_PROFILE_DIR}")
+            set(_pgo_swift_file_suffix "=${PGO_PROFILE_DIR}/default_%m.profraw")
         else ()
-            set(PGO_COMPILE_OPTIONS "-fprofile-generate" CACHE INTERNAL "")
+            set(_pgo_dir_suffix "")
+            set(_pgo_swift_file_suffix "")
         endif ()
 
+        # swiftc links targets that contain Swift sources and does not accept -fprofile-*.
+        # Swift's -ir-profile-generate is the IR-level counterpart of -fprofile-generate, so both
+        # languages write the same kind of profile and llvm-profdata merges them into one .profdata.
+        # FIXME: swift-driver drops -ir-profile-* instead of forwarding them to the frontend, so
+        # pass them with -Xfrontend.
+        # FIXME: swift-frontend skips LLVM codegen when an existing object's .swift_modhash matches
+        # the unoptimized IR, and that hash ignores -ir-profile-*. -disable-incremental-llvm-codegen
+        # avoids that, and writes a zero hash, so later regular builds don't reuse the objects.
+        WEBKIT_SCOPE_OPTIONS_TO_NON_SWIFT(PGO_COMPILE_OPTIONS "-fprofile-generate${_pgo_dir_suffix}")
+        if (SWIFT_REQUIRED)
+            list(APPEND PGO_COMPILE_OPTIONS
+                "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-Xfrontend \"-ir-profile-generate${_pgo_swift_file_suffix}\">"
+                "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-Xfrontend -disable-incremental-llvm-codegen>"
+            )
+        endif ()
+        set(PGO_COMPILE_OPTIONS "${PGO_COMPILE_OPTIONS}" CACHE INTERNAL "")
+
         # LTO builds error out on duplicate __llvm_profile_filename definitions.
-        set(PGO_LINK_FLAGS "${PGO_COMPILE_OPTIONS}")
         if (LD_SUPPORTS_ALLOW_MULTIPLE_DEFINITION)
             add_link_options("LINKER:--allow-multiple-definition")
         endif ()
-        string(PREPEND CMAKE_EXE_LINKER_FLAGS "${PGO_LINK_FLAGS} ")
-        string(PREPEND CMAKE_SHARED_LINKER_FLAGS "${PGO_LINK_FLAGS} ")
-        string(PREPEND CMAKE_MODULE_LINKER_FLAGS "${PGO_LINK_FLAGS} ")
+        add_link_options(
+            "$<$<NOT:$<LINK_LANGUAGE:Swift>>:-fprofile-generate${_pgo_dir_suffix}>"
+            "$<$<LINK_LANGUAGE:Swift>:SHELL:-Xclang-linker \"-fprofile-generate${_pgo_dir_suffix}\">")
 
         if (PGO_PROFILE_DIR)
             message(STATUS "PGO profile generation enabled. Profile output: ${PGO_PROFILE_DIR}")
         else ()
-            message(STATUS "PGO profile generation enabled. Using clang default profile output.")
+            message(STATUS "PGO profile generation enabled. Using LLVM default profile output.")
         endif ()
         message(STATUS "  Override at runtime with: LLVM_PROFILE_FILE=/your/path/%p_%m.profraw")
     endif ()
@@ -437,9 +461,15 @@ if (NOT HAS_RUN_WEBKIT_COMMON)
         # profile counter mismatches (e.g., source changed since profiling) trigger backend-plugin warnings,
         # which would break the build with our usage of -Werror in CI
         WEBKIT_PREPEND_GLOBAL_COMPILER_FLAGS("-fprofile-use=${PGO_PROFILE_PATH}" "-Wno-error=backend-plugin")
-        string(PREPEND CMAKE_EXE_LINKER_FLAGS "-fprofile-use=${PGO_PROFILE_PATH} ")
-        string(PREPEND CMAKE_SHARED_LINKER_FLAGS "-fprofile-use=${PGO_PROFILE_PATH} ")
-        string(PREPEND CMAKE_MODULE_LINKER_FLAGS "-fprofile-use=${PGO_PROFILE_PATH} ")
+        if (SWIFT_REQUIRED)
+            # See the profile generation block above for why these flags are needed.
+            webkit_add_swift_options(
+                "-Xfrontend \"-ir-profile-use=${PGO_PROFILE_PATH}\""
+                "-Xfrontend -disable-incremental-llvm-codegen")
+        endif ()
+        add_link_options(
+            "$<$<NOT:$<LINK_LANGUAGE:Swift>>:-fprofile-use=${PGO_PROFILE_PATH}>"
+            "$<$<LINK_LANGUAGE:Swift>:SHELL:-Xclang-linker \"-fprofile-use=${PGO_PROFILE_PATH}\">")
 
         message(STATUS "PGO profile use enabled with: ${PGO_PROFILE_PATH}")
     endif ()
