@@ -26,6 +26,7 @@
 #import "config.h"
 #import "ImageTransferSessionVT.h"
 
+#import "CVPixelBufferUtilities.h"
 #import "CVUtilities.h"
 #import "GraphicsContextCG.h"
 #import "Logging.h"
@@ -34,8 +35,13 @@
 #import <CoreMedia/CMFormatDescription.h>
 #import <CoreMedia/CMSampleBuffer.h>
 #import <pal/avfoundation/MediaTimeAVFoundation.h>
+<<<<<<< HEAD
 #import <pal/cocoa/SPIConstants.h>
 #import <wtf/Scope.h>
+=======
+#import <wtf/CheckedArithmetic.h>
+#import <wtf/StdLibExtras.h>
+>>>>>>> da3bc00d3a0b (ImageTransferSessionVT::createPixelBuffer() publishes uninitialized heap through VideoFrame)
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 #if !PLATFORM(MACCATALYST)
@@ -236,6 +242,7 @@ RetainPtr<CVPixelBufferRef> ImageTransferSessionVT::createPixelBuffer(CGImageRef
     }
     RetainPtr rgbBuffer = adoptCF(rawRGBBuffer);
 
+<<<<<<< HEAD
     {
         status = CVPixelBufferLockBaseAddress(rgbBuffer, 0);
         if (status != kCVReturnSuccess) {
@@ -275,6 +282,34 @@ RetainPtr<CVPixelBufferRef> ImageTransferSessionVT::createPixelBuffer(CGImageRef
         }
     }
 
+=======
+    RetainPtr retainedRGBBuffer = adoptCF(rgbBuffer);
+    {
+        CVPixelBufferBaseAddressLocker locker(rgbBuffer);
+
+        auto bytesPerRow = CVPixelBufferGetBytesPerRow(rgbBuffer);
+        CheckedSize bufferSize = CheckedSize { CVPixelBufferGetHeight(rgbBuffer) } * bytesPerRow;
+        if (bufferSize.hasOverflowed())
+            return nullptr;
+
+        auto* data = static_cast<uint8_t*>(CVPixelBufferGetBaseAddress(rgbBuffer));
+        if (!data) {
+            RELEASE_LOG(Media, "ImageTransferSessionVT::createPixelBuffer: CVPixelBufferGetBaseAddress returned nullptr");
+            return nullptr;
+        }
+
+        RetainPtr context = adoptCF(CGBitmapContextCreate(data, imageSize.width(), imageSize.height(), 8, bytesPerRow, sRGBColorSpaceSingleton(), (CGBitmapInfo) kCGImageAlphaNoneSkipFirst));
+        if (!context) {
+            RELEASE_LOG(Media, "ImageTransferSessionVT::createPixelBuffer: CGBitmapContextCreate returned nullptr");
+            return nullptr;
+        }
+
+        zeroSpan(unsafeMakeSpan(data, bufferSize.value()));
+
+        CGContextDrawImage(context.get(), CGRectMake(0, 0, imageSize.width(), imageSize.height()), image);
+    }
+
+>>>>>>> da3bc00d3a0b (ImageTransferSessionVT::createPixelBuffer() publishes uninitialized heap through VideoFrame)
     return convertPixelBuffer(rgbBuffer, size);
 }
 
