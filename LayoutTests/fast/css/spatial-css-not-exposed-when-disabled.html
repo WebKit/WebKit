@@ -1,0 +1,131 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=false ] -->
+<html>
+<meta charset="utf-8">
+<title>Spatial CSS is not exposed to content while SpatialPortalEnabled is off</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style id="sheet">
+#target {
+    spatial: portal;
+    portal-transform: auto rotateY(45deg);
+    portal-action: orbit;
+    environment-map: none;
+    position-context: anchor;
+    inset-front: 10px;
+    inset-back: 20px;
+}
+</style>
+<body>
+<div id="target"></div>
+<script>
+'use strict';
+
+const properties = [
+    { name: "spatial", camel: "spatial", value: "portal" },
+    { name: "portal-transform", camel: "portalTransform", value: "auto rotateY(45deg)" },
+    { name: "portal-action", camel: "portalAction", value: "orbit" },
+    { name: "environment-map", camel: "environmentMap", value: "none" },
+    { name: "position-context", camel: "positionContext", value: "anchor" },
+    { name: "inset-front", camel: "insetFront", value: "10px" },
+    { name: "inset-back", camel: "insetBack", value: "20px" },
+];
+
+const target = document.getElementById("target");
+
+test(() => {
+    const computed = getComputedStyle(target);
+    const enumerated = new Set();
+    for (let i = 0; i < computed.length; ++i)
+        enumerated.add(computed[i]);
+    for (const { name } of properties)
+        assert_false(enumerated.has(name), `${name} is enumerated by index`);
+    for (const name of Object.keys(computed)) {
+        for (const property of properties)
+            assert_not_equals(name, property.camel, `${property.camel} is an own key`);
+    }
+}, "getComputedStyle() does not enumerate spatial properties");
+
+test(() => {
+    const computed = getComputedStyle(target);
+    for (const { name, camel } of properties) {
+        assert_false(name in computed, `"${name}" in computed style`);
+        assert_false(camel in computed, `"${camel}" in computed style`);
+        assert_equals(computed.getPropertyValue(name), "", `getPropertyValue("${name}")`);
+        assert_false(camel in target.style, `"${camel}" in element.style`);
+        assert_false(camel in CSSStyleDeclaration.prototype, `"${camel}" in CSSStyleDeclaration.prototype`);
+    }
+}, "Spatial properties are not exposed as CSSStyleDeclaration attributes");
+
+test(t => {
+    const element = document.body.appendChild(document.createElement("div"));
+    t.add_cleanup(() => element.remove());
+    for (const { name, value } of properties) {
+        element.style.setProperty(name, value);
+        assert_equals(element.style.getPropertyValue(name), "", `setProperty("${name}")`);
+    }
+    element.setAttribute("style", properties.map(({ name, value }) => `${name}: ${value}`).join("; "));
+    assert_equals(element.style.length, 0, "style attribute declarations are dropped");
+    assert_equals(element.style.cssText, "", "cssText");
+}, "Spatial properties are rejected by inline style");
+
+test(() => {
+    const rule = document.getElementById("sheet").sheet.cssRules[0];
+    assert_equals(rule.style.length, 0, "no declarations survive in the style rule");
+    for (const { name } of properties)
+        assert_false(rule.cssText.includes(name), `${name} in rule cssText`);
+}, "Spatial properties are dropped from style sheets");
+
+test(() => {
+    for (const { name, value } of properties) {
+        assert_false(CSS.supports(name, value), `CSS.supports("${name}", "${value}")`);
+        assert_false(CSS.supports(`(${name}: ${value})`), `CSS.supports("(${name}: ${value})")`);
+    }
+    assert_false(CSS.supports("at-rule(@environment-map)"), "CSS.supports(\"at-rule(@environment-map)\")");
+    assert_false(CSS.supports("position-anchor", "--macbook#lid"), "position-anchor attachment point");
+}, "CSS.supports() reports spatial features as unsupported");
+
+test(t => {
+    const style = document.head.appendChild(document.createElement("style"));
+    t.add_cleanup(() => style.remove());
+    style.textContent = '@environment-map { name: "studio"; src: url("studio.hdr"); }';
+    assert_equals(style.sheet.cssRules.length, 0, "@environment-map does not parse");
+    assert_throws_dom("SyntaxError", () => style.sheet.insertRule("@environment-map { }"), "insertRule");
+    assert_equals(window.CSSEnvironmentMapRule, undefined, "CSSEnvironmentMapRule interface");
+}, "@environment-map is not exposed");
+
+test(() => {
+    const computedMap = target.computedStyleMap();
+    const computedKeys = new Set([...computedMap.keys()]);
+    for (const { name, value } of properties) {
+        assert_false(computedKeys.has(name), `computedStyleMap() iterates "${name}"`);
+        assert_throws_js(TypeError, () => computedMap.has(name), `computedStyleMap().has("${name}")`);
+        assert_throws_js(TypeError, () => computedMap.get(name), `computedStyleMap().get("${name}")`);
+        assert_throws_js(TypeError, () => computedMap.getAll(name), `computedStyleMap().getAll("${name}")`);
+        assert_throws_js(TypeError, () => target.attributeStyleMap.set(name, value), `attributeStyleMap.set("${name}")`);
+        assert_throws_js(TypeError, () => CSSStyleValue.parse(name, value), `CSSStyleValue.parse("${name}")`);
+    }
+}, "Typed OM does not expose spatial properties");
+
+test(t => {
+    const element = document.body.appendChild(document.createElement("div"));
+    t.add_cleanup(() => element.remove());
+    const keyframes = {};
+    for (const { camel, value } of properties)
+        keyframes[camel] = [value, value];
+    const animation = element.animate(keyframes, 1000);
+    t.add_cleanup(() => animation.cancel());
+    for (const keyframe of animation.effect.getKeyframes()) {
+        for (const { camel } of properties)
+            assert_false(camel in keyframe, `${camel} in keyframe`);
+    }
+}, "Web Animations ignores spatial properties in keyframes");
+
+test(() => {
+    for (const element of [document.createElement("div"), document.createElement("model")]) {
+        for (const member of ["requestVolumetricScene", "exitVolumetricScene", "inVolumetricScene", "onvolumetricchange"])
+            assert_false(member in element, `${member} on <${element.localName}>`);
+    }
+}, "The volumetric scene API is not exposed");
+</script>
+</body>
+</html>
