@@ -1,0 +1,12 @@
+
+FAIL CSSPrivateRule inherits CSSStyleRule Can't find variable: CSSPrivateRule
+FAIL CSSPrivateRule supports inherited rule-list mutation undefined is not an object (evaluating 'privateRule.insertRule')
+FAIL selectorText is empty and ignores assignment undefined is not an object (evaluating 'privateRule.selectorText')
+FAIL style exposes and mutates private declarations undefined is not an object (evaluating 'privateRule.style')
+FAIL style serializes private declarations with inline types undefined is not an object (evaluating 'privateRule.style')
+FAIL style.cssText uses private declaration parsing undefined is not an object (evaluating 'privateRule.style')
+FAIL individual style setters preserve private declaration restrictions undefined is not an object (evaluating 'privateRule.style')
+FAIL style.cssText filters non-custom declarations undefined is not an object (evaluating 'privateRule.style')
+FAIL styleMap exposes and mutates private declarations undefined is not an object (evaluating 'privateRule.styleMap')
+FAIL style mutations update detached private rules undefined is not an object (evaluating 'privateRule.parentRule')
+

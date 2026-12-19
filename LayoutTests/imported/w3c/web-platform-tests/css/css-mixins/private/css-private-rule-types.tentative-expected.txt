@@ -1,0 +1,12 @@
+
+FAIL @private in a matching @media rule applies assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL @private in a non-matching @media rule still shadows an inherited name assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL @private inside @media screen uses the containing style rule selectors assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL @private in a matching @supports rule applies assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL @private in a non-matching @supports rule still shadows an inherited name assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL @private in a matching @container rule applies assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL @private in a non-matching @container rule still shadows an inherited name assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL @private in a layer loses to an unlayered @private assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL @private in a later layer wins assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL @private in a style rule inside a matching @scope rule applies assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+

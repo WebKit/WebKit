@@ -18,4 +18,9 @@ PASS Returned url() is attr-tainted, default
 PASS Returned url() is attr-tainted, parent stack frame
 PASS Returned url() is attr-tainted, initial
 PASS Returned url() is attr-tainted, inherit
+FAIL Argument rejected by parameter type without default, attr-tainted assert_equals: expected "url(\"http://web-platform.test:8800/css/css-mixins/functions/parent\")" but got "url(\"http://web-platform.test:8800/css/css-mixins/functions/img.png\")"
+PASS Argument rejected by parameter type without default, untainted
+PASS Argument rejected by parameter type with default, attr-tainted
+FAIL Default rejected by parameter type, attr-tainted assert_equals: expected "url(\"http://web-platform.test:8800/css/css-mixins/functions/parent\")" but got "url(\"http://web-platform.test:8800/css/css-mixins/functions/img.png\")"
+FAIL Local overriding typed parameter rejected by type, attr-tainted assert_equals: expected "url(\"http://web-platform.test:8800/css/css-mixins/functions/parent\")" but got "url(\"http://web-platform.test:8800/css/css-mixins/functions/img.png\")"
 

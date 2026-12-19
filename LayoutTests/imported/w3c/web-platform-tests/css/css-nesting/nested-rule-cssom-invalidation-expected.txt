@@ -2,4 +2,8 @@ A1
 A2
 
 PASS Nested rule responds to parent selector text change
+PASS Inserting, changing and deleting nested declarations
+PASS Inserting and deleting a grouping rule with nested declarations
+PASS Nested declarations and sibling style rules invalidate their own targets
+PASS A style rule following nested declarations can also affect descendants
 

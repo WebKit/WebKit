@@ -7926,7 +7926,6 @@
         "web-platform-tests/css/css-nesting/conditional-rules-ref.html",
         "web-platform-tests/css/css-nesting/has-nesting-ref.html",
         "web-platform-tests/css/css-nesting/implicit-nesting-ref.html",
-        "web-platform-tests/css/css-nesting/mixed-declarations-rules.html",
         "web-platform-tests/css/css-nesting/nest-containing-forgiving-ref.html",
         "web-platform-tests/css/css-nesting/nesting-basic-ref.html",
         "web-platform-tests/css/css-nesting/supports-is-consistent-ref.html",

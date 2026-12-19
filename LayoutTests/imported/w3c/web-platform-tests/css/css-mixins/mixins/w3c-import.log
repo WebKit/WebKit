@@ -33,8 +33,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/mixins/mixin-locals.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/mixins/mixin-media-query-invalidation-2.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/mixins/mixin-media-query-invalidation.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/mixins/mixin-parameter-inheritance.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/mixins/mixin-parameters.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/mixins/mixin-parsing.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/mixins/mixin-shadow-dom.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/mixins/mixin-shared-across-documents.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/mixins/mixin-shared-sheet-no-mixins-in-scope.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/mixins/mixin-unscoped.tentative.html

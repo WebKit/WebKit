@@ -1,0 +1,5 @@
+
+FAIL Shared stylesheets and detached rules preserve authored private names assert_equals: expected 1 but got 0
+FAIL Private values remain isolated after a shared stylesheet is mutated assert_equals: expected 1 but got 0
+FAIL A copied stylesheet cannot capture private values from the original sheet assert_equals: expected "10px" but got "20px"
+

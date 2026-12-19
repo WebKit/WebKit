@@ -12,4 +12,7 @@ FAIL An @apply of an undefined mixin does not affect a scope that defines it ass
 FAIL An @apply of a defined mixin does not leak into a scope without it assert_equals: expected "rgb(0, 0, 255)" but got "rgb(255, 0, 0)"
 FAIL A local mixin overrides a document mixin with the same name assert_equals: expected "rgb(0, 0, 255)" but got "rgb(255, 0, 0)"
 FAIL Nested shadows use the nearest mixin along each tree branch assert_equals: expected "rgb(255, 255, 0)" but got "rgb(255, 0, 0)"
+FAIL Changing a document mixin invalidates dependent shadow styles assert_equals: expected "rgb(255, 0, 0)" but got "rgb(0, 0, 0)"
+FAIL Changing a document mixin invalidates through a local mixin scope assert_equals: expected "rgb(255, 0, 0)" but got "rgb(0, 0, 0)"
+FAIL A shared adopted mixin invalidates all dependent shadow branches assert_equals: expected "rgb(255, 0, 0)" but got "rgb(0, 0, 0)"
 
