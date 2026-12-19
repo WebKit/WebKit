@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Events fired when the current playback position reaches the end of the media resource</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/media.html#reaches-the-end">
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/media.js"></script>
+<body>
+<script>
+// When the current playback position reaches the end of the media resource while playing
+// forwards, a single task fires timeupdate, then pause, then ended, so no other event can be
+// dispatched between them. The end can be reached by playback or by seeking; where 'seeked'
+// falls relative to that task is not defined, so it is not checked here.
+
+function setupVideo(t) {
+    const video = document.createElement("video");
+    video.muted = true;
+    document.body.appendChild(video);
+    t.add_cleanup(() => {
+        video.removeAttribute("src");
+        video.load();
+        video.remove();
+    });
+
+    const log = [];
+    for (const type of ["seeking", "seeked", "timeupdate", "pause", "ended"])
+        video.addEventListener(type, () => log.push(type));
+
+    return { video, log };
+}
+
+function waitForEvent(target, type) {
+    return new Promise(resolve => target.addEventListener(type, resolve, { once: true }));
+}
+
+async function startPlayback(t, video) {
+    video.src = getVideoURI("/media/movie_5");
+    await video.play();
+    assert_false(video.paused, "paused after play()");
+    assert_less_than(video.currentTime, video.duration, "currentTime after play()");
+}
+
+function assertEndOfMediaTask(log) {
+    const pauseIndex = log.indexOf("pause");
+    assert_not_equals(pauseIndex, -1, `'pause' must fire, got: ${log.join(" ")}`);
+    assert_equals(log.lastIndexOf("pause"), pauseIndex, `'pause' must fire once, got: ${log.join(" ")}`);
+    assert_equals(log[pauseIndex - 1], "timeupdate", `'timeupdate' must directly precede 'pause', got: ${log.join(" ")}`);
+    assert_equals(log[pauseIndex + 1], "ended", `'ended' must directly follow 'pause', got: ${log.join(" ")}`);
+    assert_equals(log.indexOf("ended"), log.lastIndexOf("ended"), `'ended' must fire once, got: ${log.join(" ")}`);
+}
+
+promise_test(async t => {
+    const { video, log } = setupVideo(t);
+    await startPlayback(t, video);
+
+    video.currentTime = Math.max(0, video.duration - 0.3);
+    await waitForEvent(video, "seeked");
+    log.length = 0;
+
+    await waitForEvent(video, "ended");
+    assert_true(video.paused, "paused in 'ended'");
+    assert_true(video.ended, "ended in 'ended'");
+    assertEndOfMediaTask(log);
+}, "Reaching the end by playback fires timeupdate, pause and ended in that order");
+
+promise_test(async t => {
+    const { video, log } = setupVideo(t);
+    await startPlayback(t, video);
+    log.length = 0;
+
+    video.currentTime = video.duration;
+    await Promise.all([waitForEvent(video, "seeked"), waitForEvent(video, "ended")]);
+    assert_true(video.paused, "paused after reaching the end");
+    assert_true(video.ended, "ended after reaching the end");
+    assert_equals(log[0], "seeking", `'seeking' must fire first, got: ${log.join(" ")}`);
+    assertEndOfMediaTask(log);
+}, "Reaching the end by seeking to the duration fires timeupdate, pause and ended in that order");
+</script>
+</body>
