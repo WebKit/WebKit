@@ -1208,7 +1208,7 @@ FloatSize RenderImage::preferredAspectRatioAsSize() const
     };
 
     if (isShowingAltText()) {
-        if (style().aspectRatio().isRatio() && style().display() != Style::DisplayType::InlineFlow)
+        if (style().aspectRatio().hasRatio() && style().display() != Style::DisplayType::InlineFlow)
             return ratioFromStyle();
         return { };
     }

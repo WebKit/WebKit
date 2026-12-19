@@ -2,12 +2,20 @@
 
 
 
+
+
+
+
   text
 
 
 PASS An image without src that renders alt text does not transfer its height through an aspect ratio
 PASS An image without src that renders alt text does not transfer its min-height through an aspect ratio
 PASS An image without src that renders alt text and has a height does not overflow its container
+PASS An image without src that renders alt text does not transfer its width attribute through an aspect ratio
+PASS An image without src that renders alt text uses the ratio of aspect-ratio: auto 2 / 1 as a block
+PASS An image without src that renders alt text uses the ratio of aspect-ratio: auto 2 / 1 as a float
+PASS An image without src that renders alt text uses the ratio of aspect-ratio: auto 2 / 1 as a flex item
 PASS An image without src that renders alt text does not shrink its min-content width below its alt text
 PASS An image without src that renders alt text does not transfer its max-height into its intrinsic width contribution
 PASS An image without src that renders alt text does not shrink its automatic minimum size in a flex container below its alt text
