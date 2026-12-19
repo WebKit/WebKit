@@ -96,11 +96,8 @@ unsigned CodeOrigin::approximateHash(InlineCallFrame* terminal) const
 
         auto* inlineCallFrame = codeOrigin.inlineCallFrame();
 
-        if (!inlineCallFrame)
-            return result;
-        
-        if (inlineCallFrame == terminal)
-            return result;
+        if (!inlineCallFrame || inlineCallFrame == terminal)
+            return WTF::IntHash<unsigned>::hash(result);
         
         result += WTF::PtrHash<JSCell*>::hash(inlineCallFrame->baselineCodeBlock.get());
         

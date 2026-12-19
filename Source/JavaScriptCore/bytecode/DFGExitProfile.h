@@ -107,7 +107,11 @@ public:
     
     unsigned hash() const
     {
-        return m_bytecodeIndex.hash() + m_kind + static_cast<unsigned>(m_jitType) * 7 + static_cast<unsigned>(m_inlineKind) * 11;
+        uint64_t key = (static_cast<uint64_t>(m_bytecodeIndex.asBits()) << 32)
+            | static_cast<uint32_t>(m_kind)
+            | (static_cast<uint64_t>(m_jitType) << 16)
+            | (static_cast<uint64_t>(m_inlineKind) << 24);
+        return WTF::IntHash<uint64_t>::hash(key);
     }
     
     BytecodeIndex bytecodeIndex() const { return m_bytecodeIndex; }

@@ -101,8 +101,7 @@ public:
 
         unsigned hash() const
         {
-            // Seriously, we don't need to be smart here. It just doesn't matter.
-            return m_kind.hash() + m_numArgs + m_stackmapRole;
+            return WTF::IntHash<uint64_t>::hash((static_cast<uint64_t>(m_kind.hash()) << 32) ^ (static_cast<uint64_t>(m_stackmapRole) << 48) ^ m_numArgs);
         }
 
     private:

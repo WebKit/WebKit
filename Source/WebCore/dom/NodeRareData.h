@@ -98,7 +98,7 @@ public:
     struct NodeListCacheMapEntryHash {
         static unsigned hash(const std::pair<unsigned char, AtomString>& entry)
         {
-            return DefaultHash<AtomString>::hash(entry.second) + entry.first;
+            return DefaultHash<AtomString>::hash(entry.second) + IntHash<uint8_t>::hash(entry.first);
         }
         static bool equal(const std::pair<unsigned char, AtomString>& a, const std::pair<unsigned char, AtomString>& b) { return a.first == b.first && DefaultHash<AtomString>::equal(a.second, b.second); }
         static const bool safeToCompareToEmptyOrDeleted = DefaultHash<AtomString>::safeToCompareToEmptyOrDeleted;
