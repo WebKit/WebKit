@@ -1,0 +1,6 @@
+
+PASS em in argument uses the property calling context
+PASS em in default uses the property calling context
+PASS em in local uses the property calling context
+PASS em in result uses the property calling context
+

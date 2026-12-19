@@ -1,0 +1,5 @@
+Tests pass if block is green
+
+
+PASS Nested declarations and rules should be handled correctly
+

@@ -1,0 +1,4 @@
+
+FAIL Same-named @private variables in different source blocks are distinct assert_equals: first block resolves its own --color to green expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+PASS An @private variable is not exposed as an author custom property
+

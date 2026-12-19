@@ -13,6 +13,3 @@ None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/META.yml
-/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/function-definition-scope.html
-/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/function-parameter-scoping.html
-/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/function-relative-units.html

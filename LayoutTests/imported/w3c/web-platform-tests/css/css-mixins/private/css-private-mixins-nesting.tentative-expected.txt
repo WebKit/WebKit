@@ -1,0 +1,9 @@
+
+FAIL A mixin from another style sheet keeps its own private variables assert_equals: expected "5px" but got "784px"
+FAIL Nested mixins with the same private name do not share it assert_equals: expected "11px" but got "784px"
+FAIL A nested private declaration in a mixin can reference an enclosing private name assert_equals: expected "13px" but got "784px"
+FAIL @private in a matching conditional rule in a mixin assert_equals: expected "4px" but got "784px"
+FAIL @private in a non-matching conditional rule in a mixin is not set assert_equals: expected "8px" but got "0px"
+FAIL The fallback @contents block sees the mixin's private variables assert_equals: expected "3px" but got "784px"
+FAIL The @apply's @contents block replaces the fallback and cannot see the mixin's private variables assert_equals: expected "41px" but got "784px"
+

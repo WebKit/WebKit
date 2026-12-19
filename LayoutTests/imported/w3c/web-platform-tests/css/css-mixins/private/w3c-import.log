@@ -12,5 +12,14 @@ Properties requiring vendor prefixes:
 None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/css-private-invalidation.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/css-private-lexical-scope.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/css-private-mixins-cssom.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/css-private-mixins-nesting.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/css-private-mixins.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/css-private-per-source-block.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/css-private-rule-types.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/private-cssom-insert-rule.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/private-cssom-serialization.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/private-cssom-style-api.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-mixins/private/private-shared-stylesheet.tentative.html

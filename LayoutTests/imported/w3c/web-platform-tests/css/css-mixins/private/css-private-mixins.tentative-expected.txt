@@ -1,0 +1,18 @@
+
+FAIL Each @apply resolves its private variables on the applying element assert_equals: expected "10px" but got "784px"
+FAIL Mixin declarations can override a private variable assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Mixin private variables inherit to descendants assert_equals: expected "20px" but got "784px"
+FAIL Mixin private variables are not visible to siblings assert_equals: expected "30px" but got "784px"
+FAIL The applying rule cannot see the mixin's private variables assert_equals: expected "20px" but got "0px"
+FAIL A mixin's private variable is separate from one with the same name on the applying rule assert_equals: expected "5px" but got "1px"
+FAIL Rules passed through @contents cannot see the mixin's private variables assert_equals: expected "33px" but got "784px"
+FAIL @private works in an @apply's @contents block and is separate from the mixin's private variable with the same name assert_equals: expected "9px" but got "784px"
+FAIL @private in an @apply's @contents block inside a mixin assert_equals: expected "7px" but got "784px"
+FAIL Each @apply of the same mixin has its own private variable assert_equals: expected "10px" but got "784px"
+FAIL A @private variable shadows a mixin parameter with the same name assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL A mixin parameter shadows a private variable of the applying rule assert_equals: expected "2px" but got "784px"
+FAIL @private works in a rule nested in a mixin assert_equals: expected "33px" but got "784px"
+FAIL A rule nested in a mixin sees the mixin's private variables assert_equals: expected "5px" but got "784px"
+FAIL An @apply block uses custom properties on the styled element, not the mixin's @private variables assert_equals: The @apply argument uses --a from the parent element expected "10px" but got "0px"
+FAIL An @apply argument and block use the applying element's custom property, not the mixin's @private variable assert_equals: The mixin body uses --a declared in @private expected "20px" but got "0px"
+
