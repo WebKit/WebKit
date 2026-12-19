@@ -237,29 +237,25 @@ CSSCounterStyleDescriptors::SystemData extractSystemDataFromCSSValue(const CSSVa
 
 void CSSCounterStyleDescriptors::setExplicitlySetDescriptors(const StyleProperties& properties)
 {
-    auto getPropertyCSSValue = [&](CSSPropertyID id) -> RefPtr<CSSValue> {
-        return properties.getPropertyCSSValue(id);
-    };
-
-    if (getPropertyCSSValue(CSSPropertyID::System))
+    if (properties.hasProperty(CSSPropertyID::System))
         m_explicitlySetDescriptors.add(ExplicitlySetDescriptors::System);
-    if (getPropertyCSSValue(CSSPropertyID::Negative))
+    if (properties.hasProperty(CSSPropertyID::Negative))
         m_explicitlySetDescriptors.add(ExplicitlySetDescriptors::Negative);
-    if (getPropertyCSSValue(CSSPropertyID::Prefix))
+    if (properties.hasProperty(CSSPropertyID::Prefix))
         m_explicitlySetDescriptors.add(ExplicitlySetDescriptors::Prefix);
-    if (getPropertyCSSValue(CSSPropertyID::Suffix))
+    if (properties.hasProperty(CSSPropertyID::Suffix))
         m_explicitlySetDescriptors.add(ExplicitlySetDescriptors::Suffix);
-    if (getPropertyCSSValue(CSSPropertyID::Range))
+    if (properties.hasProperty(CSSPropertyID::Range))
         m_explicitlySetDescriptors.add(ExplicitlySetDescriptors::Range);
-    if (getPropertyCSSValue(CSSPropertyID::Pad))
+    if (properties.hasProperty(CSSPropertyID::Pad))
         m_explicitlySetDescriptors.add(ExplicitlySetDescriptors::Pad);
-    if (getPropertyCSSValue(CSSPropertyID::Fallback))
+    if (properties.hasProperty(CSSPropertyID::Fallback))
         m_explicitlySetDescriptors.add(ExplicitlySetDescriptors::Fallback);
-    if (getPropertyCSSValue(CSSPropertyID::AdditiveSymbols))
+    if (properties.hasProperty(CSSPropertyID::AdditiveSymbols))
         m_explicitlySetDescriptors.add(ExplicitlySetDescriptors::AdditiveSymbols);
-    if (getPropertyCSSValue(CSSPropertyID::Symbols))
+    if (properties.hasProperty(CSSPropertyID::Symbols))
         m_explicitlySetDescriptors.add(ExplicitlySetDescriptors::Symbols);
-    if (getPropertyCSSValue(CSSPropertyID::SpeakAs))
+    if (properties.hasProperty(CSSPropertyID::SpeakAs))
         m_explicitlySetDescriptors.add(ExplicitlySetDescriptors::SpeakAs);
 }
 
