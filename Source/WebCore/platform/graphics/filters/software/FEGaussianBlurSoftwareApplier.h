@@ -40,6 +40,8 @@ class FEGaussianBlurSoftwareApplier final : public FilterEffectConcreteApplier<F
 public:
     using Base::Base;
 
+    static bool blur(PixelBuffer& ioBuffer, IntSize paintSize, IntSize kernelSize, bool isAlphaImage, EdgeModeType);
+
 private:
     bool apply(const Filter&, std::span<const Ref<FilterImage>> inputs, FilterImage& result) const final;
 

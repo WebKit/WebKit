@@ -22,11 +22,12 @@
 #include "FEDropShadowSoftwareApplier.h"
 
 #include "FEDropShadow.h"
+#include "FEGaussianBlur.h"
+#include "FEGaussianBlurSoftwareApplier.h"
 #include "Filter.h"
 #include "GraphicsContext.h"
 #include "ImageBuffer.h"
 #include "PixelBuffer.h"
-#include "ShadowBlur.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -41,9 +42,8 @@ bool FEDropShadowSoftwareApplier::apply(const Filter& filter, std::span<const Re
     if (!resultImage)
         return false;
 
-    auto stdDeviation = filter.resolvedSize({ m_effect->stdDeviationX(), m_effect->stdDeviationY() });
-    auto blurRadius = 2 * filter.scaledByFilterScale(stdDeviation);
-    
+    auto kernelSize = FEGaussianBlur::calculateKernelSize(filter, { m_effect->stdDeviationX(), m_effect->stdDeviationY() });
+
     auto offset = filter.resolvedSize({ m_effect->dx(), m_effect->dy() });
     auto absoluteOffset = filter.scaledByFilterScale(offset);
 
@@ -60,15 +60,14 @@ bool FEDropShadowSoftwareApplier::apply(const Filter& filter, std::span<const Re
     resultContext.drawImageBuffer(*inputImage, inputImageRectWithOffset);
     resultContext.setAlpha(1);
 
-    ShadowBlur contextShadow(blurRadius, absoluteOffset, m_effect->shadowColor());
-
     PixelBufferFormat format { AlphaPremultiplication::Premultiplied, PixelFormat::RGBA8, result.colorSpace() };
     IntRect shadowArea(IntPoint(), resultImage->truncatedLogicalSize());
     auto pixelBuffer = resultImage->getPixelBuffer(format, shadowArea);
     if (!pixelBuffer)
         return false;
 
-    contextShadow.blurLayerImage(pixelBuffer->bytes(), pixelBuffer->size(), 4 * pixelBuffer->size().width());
+    if (!FEGaussianBlurSoftwareApplier::blur(*pixelBuffer, pixelBuffer->size(), kernelSize, true, EdgeModeType::None))
+        return false;
 
     resultImage->putPixelBuffer(*pixelBuffer, shadowArea);
 

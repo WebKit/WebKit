@@ -1,5 +1,5 @@
 AAAA
 (repaint rects
-  (rect 72 72 216 96)
+  (rect 70 70 220 100)
 )
 
