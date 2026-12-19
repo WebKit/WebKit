@@ -34,9 +34,9 @@
 
 namespace JSC {
 
-void InstanceOfStatus::appendVariant(const InstanceOfVariant& variant)
+bool InstanceOfStatus::appendVariant(const InstanceOfVariant& variant)
 {
-    appendICStatusVariant(m_variants, variant);
+    return appendICStatusVariant(m_variants, variant);
 }
 
 void InstanceOfStatus::shrinkToFit()
@@ -94,11 +94,14 @@ InstanceOfStatus InstanceOfStatus::computeForPropertyInlineCache(const Concurren
         if (!access.conditionSet().structuresEnsureValidity())
             return TakesSlowPath;
         
-        result.appendVariant(InstanceOfVariant(
+        InstanceOfVariant variant(
             access.structure(),
             access.conditionSet(),
             access.as<InstanceOfAccessCase>().prototype(),
-            access.type() == AccessCase::InstanceOfHit));
+            access.type() == AccessCase::InstanceOfHit);
+
+        if (!result.appendVariant(variant))
+            return TakesSlowPath;
     }
     
     result.shrinkToFit();
