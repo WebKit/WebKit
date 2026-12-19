@@ -899,6 +899,8 @@ private:
     void removeInjectedContent(WebExtensionMatchPattern&);
     void removeInjectedContent(WebExtensionTab&);
     void removeInjectedContent(const UserScriptVector&, const UserStyleSheetVector&);
+    UserScriptVector allInjectedUserScripts() const;
+    UserStyleSheetVector allInjectedUserStyleSheets() const;
 
     // DeclarativeNetRequest methods.
     // Loading/unloading static rules

@@ -98,6 +98,7 @@ public:
     API::Array& userScripts() LIFETIME_BOUND { return m_userScripts.get(); }
     void addUserScript(API::UserScript&, InjectUserScriptImmediately);
     void removeUserScript(API::UserScript&);
+    void removeUserScripts(const Vector<Ref<API::UserScript>>&);
     void removeAllUserScripts(API::ContentWorld&);
 #if ENABLE(WK_WEB_EXTENSIONS)
     void removeAllUserScripts(RemoveWebExtensions = RemoveWebExtensions::No);
@@ -109,6 +110,7 @@ public:
     API::Array& userStyleSheets() LIFETIME_BOUND { return m_userStyleSheets.get(); }
     void addUserStyleSheet(API::UserStyleSheet&);
     void removeUserStyleSheet(API::UserStyleSheet&);
+    void removeUserStyleSheets(const Vector<Ref<API::UserStyleSheet>>&);
     void removeAllUserStyleSheets(API::ContentWorld&);
 #if ENABLE(WK_WEB_EXTENSIONS)
     void removeAllUserStyleSheets(RemoveWebExtensions = RemoveWebExtensions::No);

@@ -226,6 +226,28 @@ void WebUserContentControllerProxy::removeUserScript(API::UserScript& userScript
     resetTransferStringCache();
 }
 
+void WebUserContentControllerProxy::removeUserScripts(const Vector<Ref<API::UserScript>>& userScripts)
+{
+    if (userScripts.isEmpty())
+        return;
+
+    // Remove everything in one pass over the list, since removing one script at a time is quadratic.
+    HashSet<const API::Object*> removedUserScripts;
+    for (auto& userScript : borrow(userScripts)) {
+        Ref<API::ContentWorld> world = userScript->contentWorld();
+
+        for (Ref process : m_processes)
+            process->send(Messages::WebUserContentController::RemoveUserScript(world->identifier(), userScript->identifier()), identifier());
+
+        removedUserScripts.add(userScript.ptr());
+    }
+
+    m_userScripts->elements().removeAllMatching([&](auto& element) {
+        return removedUserScripts.contains(element.get());
+    });
+    resetTransferStringCache();
+}
+
 void WebUserContentControllerProxy::removeAllUserScripts(API::ContentWorld& world)
 {
     for (Ref process : m_processes)
@@ -277,8 +299,7 @@ void WebUserContentControllerProxy::removeAllUserScripts()
         return scriptsToRemove;
     }();
 
-    for (auto& userScript : scriptsToRemove)
-        removeUserScript(userScript.get());
+    removeUserScripts(scriptsToRemove);
 #endif
 }
 
@@ -303,6 +324,27 @@ void WebUserContentControllerProxy::removeUserStyleSheet(API::UserStyleSheet& us
         process->send(Messages::WebUserContentController::RemoveUserStyleSheet(world->identifier(), userStyleSheet.identifier()), identifier());
 
     m_userStyleSheets->elements().removeAll(&userStyleSheet);
+    resetTransferStringCache();
+}
+
+void WebUserContentControllerProxy::removeUserStyleSheets(const Vector<Ref<API::UserStyleSheet>>& userStyleSheets)
+{
+    if (userStyleSheets.isEmpty())
+        return;
+
+    HashSet<const API::Object*> removedUserStyleSheets;
+    for (auto& userStyleSheet : borrow(userStyleSheets)) {
+        Ref<API::ContentWorld> world = userStyleSheet->contentWorld();
+
+        for (Ref process : m_processes)
+            process->send(Messages::WebUserContentController::RemoveUserStyleSheet(world->identifier(), userStyleSheet->identifier()), identifier());
+
+        removedUserStyleSheets.add(userStyleSheet.ptr());
+    }
+
+    m_userStyleSheets->elements().removeAllMatching([&](auto& element) {
+        return removedUserStyleSheets.contains(element.get());
+    });
     resetTransferStringCache();
 }
 
@@ -357,8 +399,7 @@ void WebUserContentControllerProxy::removeAllUserStyleSheets()
         return styleSheetsToRemove;
     }();
 
-    for (auto& userStyleSheet : styleSheetsToRemove)
-        removeUserStyleSheet(userStyleSheet.get());
+    removeUserStyleSheets(styleSheetsToRemove);
 #endif
 }
 

@@ -1622,16 +1622,12 @@ void WebExtensionContext::removeInjectedContent()
 
     // Use all user content controllers in case the extension was briefly allowed in private browsing
     // and content was injected into any of those content controllers.
-    for (Ref userContentController : extensionController()->allUserContentControllers()) {
-        for (auto& entry : borrow(m_injectedScriptsPerPatternMap)) {
-            for (auto& userScript : borrow(entry.value))
-                userContentController->removeUserScript(userScript);
-        }
+    auto userScripts = allInjectedUserScripts();
+    auto userStyleSheets = allInjectedUserStyleSheets();
 
-        for (auto& entry : borrow(m_injectedStyleSheetsPerPatternMap)) {
-            for (auto& userStyleSheet : borrow(entry.value))
-                userContentController->removeUserStyleSheet(userStyleSheet);
-        }
+    for (Ref userContentController : extensionController()->allUserContentControllers()) {
+        userContentController->removeUserScripts(userScripts);
+        userContentController->removeUserStyleSheets(userStyleSheets);
     }
 
     m_injectedScriptsPerPatternMap.clear();
@@ -1717,25 +1713,33 @@ void WebExtensionContext::removeInjectedContent(const UserScriptVector& userScri
     // Use all user content controllers in case the extension was briefly allowed in private browsing
     // and content was injected into any of those content controllers.
     for (Ref userContentController : extensionController()->allUserContentControllers()) {
-        for (auto& userScript : borrow(userScripts))
-            userContentController->removeUserScript(userScript);
-
-        for (auto& userStyleSheet : borrow(userStyleSheets))
-            userContentController->removeUserStyleSheet(userStyleSheet);
+        userContentController->removeUserScripts(userScripts);
+        userContentController->removeUserStyleSheets(userStyleSheets);
     }
 }
 
 void WebExtensionContext::removeInjectedContent(WebUserContentControllerProxy& userContentController)
 {
-    for (auto& entry : borrow(m_injectedScriptsPerPatternMap)) {
-        for (auto& userScript : borrow(entry.value))
-            userContentController.removeUserScript(userScript);
-    }
+    userContentController.removeUserScripts(allInjectedUserScripts());
+    userContentController.removeUserStyleSheets(allInjectedUserStyleSheets());
+}
 
-    for (auto& entry : borrow(m_injectedStyleSheetsPerPatternMap)) {
-        for (auto& userStyleSheet : borrow(entry.value))
-            userContentController.removeUserStyleSheet(userStyleSheet);
-    }
+WebExtensionContext::UserScriptVector WebExtensionContext::allInjectedUserScripts() const
+{
+    UserScriptVector userScripts;
+    for (auto& entry : borrow(m_injectedScriptsPerPatternMap))
+        userScripts.appendVector(entry.value);
+
+    return userScripts;
+}
+
+WebExtensionContext::UserStyleSheetVector WebExtensionContext::allInjectedUserStyleSheets() const
+{
+    UserStyleSheetVector userStyleSheets;
+    for (auto& entry : borrow(m_injectedStyleSheetsPerPatternMap))
+        userStyleSheets.appendVector(entry.value);
+
+    return userStyleSheets;
 }
 
 #if ENABLE(DNR_ON_RULE_MATCHED_DEBUG)

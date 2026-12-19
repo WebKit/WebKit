@@ -1991,6 +1991,55 @@ struct WKWebExtensionAPIScriptingTests {
     }
 
     @Test
+    func closingPageRemovesManyRegisteredContentScripts() async throws {
+        let scriptCount = 500
+
+        let backgroundScript = """
+            const scripts = Array.from({ length: \(scriptCount) }, (_, index) => ({ id: `script-${index}`, matches: ['*://localhost/*'], js: ['changeBackgroundColorScript.js'] }))
+            await browser.scripting.registerContentScripts(scripts)
+
+            const registeredScripts = await browser.scripting.getRegisteredContentScripts()
+            browser.test.assertEq(registeredScripts.length, scripts.length)
+
+            browser.test.sendMessage('Registered')
+            """
+
+        let resources: [String: Any] = [
+            "background.js": backgroundScript,
+            "changeBackgroundColorScript.js": changeBackgroundColorScript,
+        ]
+
+        let manager = try loadWebExtension(manifest: scriptingManifest, resources: resources)
+        let context = try requireNonNil(manager.context)
+
+        let localhostPattern = try requireNonNil(WKWebExtension.MatchPattern(string: "*://localhost/*"))
+        context.setPermissionStatus(.grantedExplicitly, for: localhostPattern)
+
+        try await manager.waitForTestMessage("Registered")
+
+        let userContentController = WKUserContentController()
+
+        let configuration = WKWebViewConfiguration()
+        configuration.webExtensionController = manager.controller
+        configuration.websiteDataStore = try requireNonNil(manager.controller.configuration.defaultWebsiteDataStore)
+        configuration.userContentController = userContentController
+
+        var webView: WKWebView? = WKWebView(frame: .zero, configuration: configuration)
+        expectTrue(webView != nil)
+
+        try await waitForCondition("the registered content scripts to be added to the page's user content controller") {
+            userContentController.userScripts.count >= scriptCount
+        }
+
+        // Closing the only page that uses a user content controller removes the extension's scripts from it.
+        webView = nil
+
+        try await waitForCondition("the closed page's registered content scripts to be removed", timeout: .seconds(10)) {
+            userContentController.userScripts.isEmpty
+        }
+    }
+
+    @Test
     func registeredScriptIsInjectedAfterContextReloads() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {
