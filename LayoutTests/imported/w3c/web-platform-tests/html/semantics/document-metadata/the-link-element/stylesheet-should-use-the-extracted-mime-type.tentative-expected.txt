@@ -1,0 +1,17 @@
+
+PASS A stylesheet with Content-Type ["*/*"] should apply
+PASS A stylesheet with Content-Type ["text/css;x=\",text/plain\""] should apply
+PASS A stylesheet with Content-Type ["text/plain;x=\",text/css\""] should not apply
+PASS A stylesheet with separate Content-Type ["text/plain","text/css"] should apply
+PASS A stylesheet with combined Content-Type ["text/plain","text/css"] should apply
+PASS A stylesheet with separate Content-Type ["text/css","text/plain"] should not apply
+PASS A stylesheet with combined Content-Type ["text/css","text/plain"] should not apply
+PASS A stylesheet with separate Content-Type ["","text/plain"] should not apply
+PASS A stylesheet with combined Content-Type ["","text/plain"] should not apply
+PASS A stylesheet with separate Content-Type ["x","text/plain"] should not apply
+PASS A stylesheet with combined Content-Type ["x","text/plain"] should not apply
+PASS A stylesheet with separate Content-Type ["text/css","x"] should apply
+PASS A stylesheet with combined Content-Type ["text/css","x"] should apply
+PASS A stylesheet with separate Content-Type ["text/css","*/*"] should apply
+PASS A stylesheet with combined Content-Type ["text/css","*/*"] should apply
+
