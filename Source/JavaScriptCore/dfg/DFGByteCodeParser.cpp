@@ -12994,6 +12994,9 @@ void ByteCodeParser::handleIteratorNext(const JSInstruction* currentInstruction,
         BasicBlock* doLoadBlock = allocateUntargetableBlock();
 
         ArrayMode arrayMode = getArrayMode(metadata.m_iterableProfile, Array::Read);
+        // FIXME: Handle out-of-bounds loads for iterator objects too.
+        if (!hasIterator && m_inlineStackTop->m_exitProfile.hasExitSite(m_currentIndex.withCheckpoint(OpIteratorNext::getValue), OutOfBounds))
+            arrayMode = arrayMode.withSpeculation(Array::OutOfBounds);
         auto prediction = getPredictionWithoutOSRExit(BytecodeIndex(m_currentIndex.offset(), OpIteratorNext::getValue));
 
         {
