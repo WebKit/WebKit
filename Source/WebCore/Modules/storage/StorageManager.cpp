@@ -59,6 +59,11 @@ StorageManager::StorageManager(NavigatorBase& navigator)
 
 StorageManager::~StorageManager() = default;
 
+NavigatorBase* StorageManager::navigator()
+{
+    return m_navigator.get();
+}
+
 struct ConnectionInfo {
     ThreadSafeWeakPtr<StorageConnection> connection;
     ClientOrigin origin;

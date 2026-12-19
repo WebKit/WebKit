@@ -27,6 +27,7 @@
 
 [
     EnabledBySetting=StorageAPIEnabled,
+    GenerateIsReachable=ReachableFromNavigator,
     SecureContext,
     Exposed=(Window,Worker)
 ] interface StorageManager {
