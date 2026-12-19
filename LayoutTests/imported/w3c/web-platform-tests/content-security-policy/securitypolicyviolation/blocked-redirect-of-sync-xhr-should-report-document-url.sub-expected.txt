@@ -1,0 +1,3 @@
+
+PASS A synchronous XMLHttpRequest whose redirect connect-src blocks should report the document's URL as documentURI
+
