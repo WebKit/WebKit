@@ -1,0 +1,45 @@
+One
+Two
+
+One
+
+Two
+One
+Two
+OneTwo
+OneTwo
+One
+Two
+One
+Two
+Two
+One
+One
+Two
+One
+Two
+One
+Two
+One
+Two
+OneTwo
+OneTwo
+One
+Two
+OneTwo
+One
+Two
+One
+Two
+
+PASS Selection.toString() converts <br> into a newline
+PASS Selection.toString() converts consecutive, leading, and trailing <br> elements
+PASS Selection.toString() returns empty string for collapsed selection inside <br>
+PASS Selection.toString() respects rendering state of <br>
+PASS Selection.toString() ignores <br> when user-select is none or ancestor is inert
+FAIL Selection.toString() respects slotted and unslotted <br> in flat tree assert_equals: expected "Two\nOne" but got "Two\nOne\n"
+PASS Selection.toString() reflects dynamically inserted <br> elements
+PASS Selection.toString() reflects dynamic display changes on an active selection
+PASS Selection.toString() ignores non-HTML <br> elements
+PASS Selection.toString() converts <br> for backward selections
+

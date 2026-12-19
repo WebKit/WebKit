@@ -1,0 +1,12 @@
+abc
+אבג
+abc
+
+PASS Wait for document load
+PASS Opposite-script plaintext paragraphs (abc / Hebrew / abc): plain ArrowRight sweep
+PASS Opposite-script plaintext paragraphs (abc / Hebrew / abc): plain ArrowLeft sweep
+PASS Opposite-script plaintext paragraphs (abc / Hebrew / abc): Shift+ArrowRight round-trip
+PASS Opposite-script plaintext paragraphs (abc / Hebrew / abc): word ArrowRight sweep
+PASS Opposite-script plaintext paragraphs (abc / Hebrew / abc): word ArrowLeft sweep
+PASS Opposite-script plaintext paragraphs (abc / Hebrew / abc): Shift+word grow and shrink
+

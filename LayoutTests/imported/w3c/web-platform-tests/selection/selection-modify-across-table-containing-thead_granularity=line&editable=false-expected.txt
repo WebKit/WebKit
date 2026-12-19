@@ -1,0 +1,10 @@
+preceding paragraph1
+
+head1	head2
+cell1	cell2
+preceding paragraph2
+
+
+PASS modify("move", "forward", "line") should be reachable outside the table
+PASS modify("move", "backward", "line") should be reachable outside the table
+
