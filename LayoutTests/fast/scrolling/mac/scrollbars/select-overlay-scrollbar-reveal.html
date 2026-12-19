@@ -34,6 +34,8 @@
             const x = selectBounds.left + 10;
             const y = selectBounds.top + 10;
 
+            // The state of the scrollbars of the list box reaches the UI process with the next rendering update.
+            await UIHelper.renderingUpdate();
             debug('Initial state');
             var scrollbarState = await UIHelper.verticalScrollbarState(select);
             debug(scrollbarState);
