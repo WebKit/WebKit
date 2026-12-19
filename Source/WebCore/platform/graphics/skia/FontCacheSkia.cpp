@@ -405,7 +405,14 @@ Vector<hb_feature_t> FontCache::computeFeatures(const FontDescription& fontDescr
 sk_sp<SkTypeface> FontCache::matchFamilyStyle(const AtomString& familyName, const SkFontStyle& style)
 {
     return m_typefaceCache.ensure({ familyName, style }, [&] {
-        return fontManager().matchFamilyStyle(makeUTF8CString(familyName.string()).legacyCStringPointer(), style);
+        auto typeface = fontManager().matchFamilyStyle(makeUTF8CString(familyName.string()).legacyCStringPointer(), style);
+#if PLATFORM(WIN)
+        if (!typeface) {
+            if (auto substitute = fontSubstituteForFamily(familyName); !substitute.isNull())
+                typeface = fontManager().matchFamilyStyle(makeUTF8CString(substitute.string()).legacyCStringPointer(), style);
+        }
+#endif
+        return typeface;
     }).iterator->value;
 }
 

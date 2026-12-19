@@ -324,6 +324,7 @@ private:
         COMPtr<IDWriteFontCollection> fontCollection;
     };
     static CreateDWriteFactoryResult createDWriteFactory();
+    static AtomString fontSubstituteForFamily(const AtomString&);
 #endif
 
     friend class Font;
