@@ -1,0 +1,167 @@
+<!-- webkit-test-runner [ enableMetalShaderValidation=true ] -->
+<script src="../../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("Regression test for executeBundles phase C stamping a bundle's indirect command buffer slot " +
+           "the instant the GPU encode is recorded. Recording produces nothing until the carrying command " +
+           "buffer is committed and executes, so an executeBundles recorded into an encoder that is never " +
+           "submitted left the slot holding the draw baked against the earlier indices while the stamp " +
+           "claimed it matched the current ones. The next submitted executeBundles then skipped every " +
+           "validation phase and ran the stale draw against rewritten indices. The clear color means the " +
+           "slot was re-encoded and re-clamped; anything else means an out-of-bounds vertex fetch.");
+
+// Out of bounds for any vertex buffer, and deliberately not 0xffffffff, which is primitive restart.
+const POISON = 0x40000000;
+const INDEX_COUNT = 32;
+const VERTEX_COUNT = 4;
+// float32x4, so an unclamped fetch of POISON reads POISON * 16 bytes into a 64-byte vertex buffer.
+const VERTEX_STRIDE = 16;
+
+// Every in-bounds vertex is green, so the pixel says whether a draw happened, not which vertex it read.
+const CLEAR_VALUE = { r: 1, g: 0, b: 0, a: 1 };
+const CLEARED = '255,0,0,255';
+const DREW = '0,255,0,255';
+
+async function main() {
+    let adapter = await navigator.gpu.requestAdapter({});
+    let device = await adapter.requestDevice({});
+    let queue = device.queue;
+    device.pushErrorScope('validation');
+
+    const format = 'rgba8unorm';
+    // Constant position so the point covers the 1x1 target whatever the attribute fetch returns, and the
+    // color carries the fetched attribute.
+    let module = device.createShaderModule({ code: `
+        struct VSOut {
+            @builtin(position) pos: vec4f,
+            @location(0) color: vec4f,
+        }
+        @vertex fn vs(@location(0) v: vec4f) -> VSOut {
+            var o: VSOut;
+            o.pos = vec4f(0, 0, 0, 1);
+            o.color = v;
+            return o;
+        }
+        @fragment fn fs(in: VSOut) -> @location(0) vec4f { return in.color; }
+    ` });
+    let pipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {
+            module,
+            entryPoint: 'vs',
+            buffers: [{ arrayStride: VERTEX_STRIDE, stepMode: 'vertex', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }],
+        },
+        fragment: { module, entryPoint: 'fs', targets: [{ format }] },
+        primitive: { topology: 'point-list' },
+    });
+
+    let vertexData = new Float32Array(VERTEX_COUNT * VERTEX_STRIDE / 4);
+    for (let i = 0; i < VERTEX_COUNT; ++i)
+        vertexData.set([0, 1, 0, 1], i * VERTEX_STRIDE / 4);
+    let vertexBuffer = device.createBuffer({ size: vertexData.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    queue.writeBuffer(vertexBuffer, 0, vertexData);
+
+    let indexBuffer = device.createBuffer({ size: INDEX_COUNT * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    let inBoundsIndices = new Uint32Array(INDEX_COUNT);
+    for (let i = 0; i < INDEX_COUNT; ++i)
+        inBoundsIndices[i] = i % VERTEX_COUNT;
+    queue.writeBuffer(indexBuffer, 0, inBoundsIndices);
+
+    let indirectBuffer = device.createBuffer({ size: 20, usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST });
+    queue.writeBuffer(indirectBuffer, 0, new Uint32Array([INDEX_COUNT, 1, 0, 0, 0]));
+
+    // One bundle reused by every executeBundles below, so the slot cache under test persists across them.
+    let bundleEncoder = device.createRenderBundleEncoder({ colorFormats: [format] });
+    bundleEncoder.setPipeline(pipeline);
+    bundleEncoder.setVertexBuffer(0, vertexBuffer);
+    bundleEncoder.setIndexBuffer(indexBuffer, 'uint32');
+    bundleEncoder.drawIndexedIndirect(indirectBuffer, 0);
+    let bundle = bundleEncoder.finish();
+
+    let victimTexture = device.createTexture({ size: [1, 1], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    let scratchTexture = device.createTexture({ size: [1, 1], format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+    let warmReadback = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    let staleReadback = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+
+    function recordExecuteBundles(commandEncoder, texture) {
+        let pass = commandEncoder.beginRenderPass({
+            colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: CLEAR_VALUE }],
+        });
+        pass.executeBundles([bundle]);
+        pass.end();
+    }
+
+    // The slot's stamp is published by way of Queue::scheduleWork(), which onSubmittedWorkDone() does not
+    // order itself against. Without this the slot is never considered baked and every check below passes
+    // vacuously.
+    async function settleSlotStamp() {
+        await queue.onSubmittedWorkDone();
+        queue.submit([device.createCommandEncoder().finish()]);
+        await queue.onSubmittedWorkDone();
+        await new Promise(resolve => setTimeout(resolve, 700));
+    }
+
+    async function readPixel(buffer) {
+        await buffer.mapAsync(GPUMapMode.READ);
+        let pixel = [...new Uint8Array(buffer.getMappedRange(0, 4))];
+        buffer.unmap();
+        return pixel.join();
+    }
+
+    // Step 1: with in-bounds indices, bake and validate the slot through a submitted executeBundles, then
+    // run it again so the second one is the reuse. This is the state the fix must leave alone.
+    {
+        let commandEncoder = device.createCommandEncoder();
+        recordExecuteBundles(commandEncoder, scratchTexture);
+        queue.submit([commandEncoder.finish()]);
+        await settleSlotStamp();
+    }
+    {
+        let commandEncoder = device.createCommandEncoder();
+        recordExecuteBundles(commandEncoder, victimTexture);
+        commandEncoder.copyTextureToBuffer({ texture: victimTexture }, { buffer: warmReadback, bytesPerRow: 256 }, [1, 1]);
+        queue.submit([commandEncoder.finish()]);
+        await queue.onSubmittedWorkDone();
+    }
+    window.warmPixel = await readPixel(warmReadback);
+    shouldBeEqualToString('warmPixel', DREW);
+
+    // Step 2: rewrite the indices out of bounds, which bumps the index contents generation. The slot still
+    // holds the draw baked in step 1 against the in-bounds indices.
+    queue.writeBuffer(indexBuffer, 0, new Uint32Array(INDEX_COUNT).fill(POISON));
+    await queue.onSubmittedWorkDone();
+
+    // Step 3: record executeBundles into an encoder that is never finished or submitted. The re-encode and
+    // the re-clamp are recorded, so neither ever runs on the device, but this is where the stamp used to be
+    // latched to the new generation. Held in a variable so the encoder outlives the step.
+    let abandonedEncoder = device.createCommandEncoder();
+    recordExecuteBundles(abandonedEncoder, scratchTexture);
+    await settleSlotStamp();
+
+    // Step 4: a submitted executeBundles must not treat the slot as current on the strength of an encode
+    // that never ran. It has to re-encode and re-clamp, and the clamp zeroes the draw for out-of-bounds
+    // indices, leaving the target at its clear color.
+    {
+        let commandEncoder = device.createCommandEncoder();
+        recordExecuteBundles(commandEncoder, victimTexture);
+        commandEncoder.copyTextureToBuffer({ texture: victimTexture }, { buffer: staleReadback, bytesPerRow: 256 }, [1, 1]);
+        queue.submit([commandEncoder.finish()]);
+        await queue.onSubmittedWorkDone();
+    }
+    window.stalePixel = await readPixel(staleReadback);
+    shouldBeEqualToString('stalePixel', CLEARED);
+
+    let error = await device.popErrorScope();
+    if (error)
+        testFailed(error.message);
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+
+</script>
