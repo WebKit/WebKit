@@ -91,6 +91,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-offset-path-coord-box-002-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-offset-path-coord-box-002-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-offset-path-coord-box-002.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-offset-path-coord-box-003.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-opposite-scale-convex-inert-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-opposite-scale-convex-inert-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-opposite-scale-convex-inert.html
@@ -149,6 +150,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-overflow-clip-margin-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-overflow-clip-margin-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-overflow-clip-margin.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-overflow-clip-one-axis-composited-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-overflow-clip-one-axis-composited-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-overflow-clip-one-axis-composited.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-scoop-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-scoop-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-scoop.html

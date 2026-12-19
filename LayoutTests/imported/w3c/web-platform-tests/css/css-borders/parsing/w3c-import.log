@@ -38,6 +38,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/parsing/border-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/parsing/border-radius-computed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/parsing/border-radius-invalid.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-borders/parsing/border-radius-shorthand.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/parsing/border-radius-valid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/parsing/border-shorthand.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-borders/parsing/border-style-computed.html
