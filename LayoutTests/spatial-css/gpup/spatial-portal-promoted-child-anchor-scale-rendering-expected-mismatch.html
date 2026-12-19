@@ -1,0 +1,42 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<head>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 300px;
+        background-color: #ddd;
+    }
+    #host {
+        anchor-name: --host;
+        scale: 0.5 0.5 0.5;
+    }
+    .face {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 200px;
+        height: 200px;
+        background-color: rgb(220, 70, 50);
+        transform: translateZ(1px) scale3d(10, 10, 10);
+        position-anchor: --host;
+        position-context: container;
+    }
+</style>
+</head>
+<body>
+<div class="portal">
+    <model id="host"><source src="../../model-element/resources/2x2x2-center.usdz"></model>
+    <div class="face"></div>
+</div>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<script>snapshotOnceModelsRender(null, 1);</script>
+</body>
+</html>

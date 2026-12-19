@@ -1653,6 +1653,13 @@ void WebModelPlayer::resolvePortalPromotedChildren()
             isOpaque = backing->isOpaque;
         }
 
+        std::optional<WebCore::TransformationMatrix> anchorStageTransform;
+        auto anchorPositionContext = WebCore::PositionContextType::Container;
+        if (auto it = m_promotedChildAnchors.find(child.rootNodeID); it != m_promotedChildAnchors.end() && it->value.anchorNode) {
+            anchorStageTransform = promotedChildAnchorStageTransform(it->value);
+            anchorPositionContext = it->value.positionContext;
+        }
+
         quads.append(PortalChildQuad {
             .nodeID = child.nodeID,
             .rootNodeID = child.rootNodeID,
@@ -1664,7 +1671,10 @@ void WebModelPlayer::resolvePortalPromotedChildren()
             .isOpaque = isOpaque,
             .quadRectInChildSpace = child.quadRectInChildSpace,
             .childOriginInPortal = child.childOriginInPortal,
+            .childSize = child.childSize,
             .transform = child.transform,
+            .anchorStageTransform = anchorStageTransform,
+            .anchorPositionContext = anchorPositionContext,
         });
     }
 
@@ -1799,22 +1809,21 @@ static WebCore::TransformationMatrix childTransformInAnchorFrame(WebCore::Transf
     return childTransform;
 }
 
-void WebModelPlayer::pushPortalChildTransform(WebCore::NodeIdentifier nodeID)
+WebCore::TransformationMatrix WebModelPlayer::hostedModelStageTransform(WebCore::NodeIdentifier nodeID) const
 {
-    RefPtr model = m_currentModel;
     CheckedPtr hosted = hostedModel(nodeID);
-    if (!model || !hosted || !isSpatialPortal())
-        return;
+    if (!hosted)
+        return { };
 
-    auto resolvedAnchor = [&](const HostedModel& model) -> CheckedPtr<HostedModel> {
+    auto resolvedAnchor = [&](const HostedModel& model) -> CheckedPtr<const HostedModel> {
         CheckedPtr anchor = model.anchorNode ? hostedModel(*model.anchorNode) : nullptr;
         return anchor && anchor->loader ? anchor : nullptr;
     };
 
-    Vector<CheckedPtr<HostedModel>> chain { hosted };
+    Vector<CheckedPtr<const HostedModel>> chain { hosted };
     for (CheckedPtr anchor = resolvedAnchor(*hosted); anchor; anchor = resolvedAnchor(*anchor)) {
         if (chain.size() >= m_hostedModels.size()) {
-            RELEASE_LOG_ERROR(ModelElement, "%p - WebModelPlayer::pushPortalChildTransform: refusing to anchor nodeID=%" PRIu64 " because its anchor chain leads back to it", this, nodeID.toUInt64());
+            RELEASE_LOG_ERROR(ModelElement, "%p - WebModelPlayer::hostedModelStageTransform: refusing to anchor nodeID=%" PRIu64 " because its anchor chain leads back to it", this, nodeID.toUInt64());
             chain = { hosted };
             break;
         }
@@ -1828,7 +1837,66 @@ void WebModelPlayer::pushPortalChildTransform(WebCore::NodeIdentifier nodeID)
             transform = transform * current->anchorPlacementTransform(*chain[index + 1]);
         transform = transform * childTransformInAnchorFrame(current->childTransform.value_or(WebCore::TransformationMatrix { }), transform);
     }
-    model->setPortalChildTransform(nodeID, static_cast<simd_float4x4>(transform));
+    return transform;
+}
+
+void WebModelPlayer::pushPortalChildTransform(WebCore::NodeIdentifier nodeID)
+{
+    RefPtr model = m_currentModel;
+    if (!model || !hostedModel(nodeID) || !isSpatialPortal())
+        return;
+
+    model->setPortalChildTransform(nodeID, static_cast<simd_float4x4>(hostedModelStageTransform(nodeID)));
+}
+
+std::optional<WebCore::TransformationMatrix> WebModelPlayer::promotedChildAnchorStageTransform(const PromotedChildAnchor& anchor) const
+{
+    if (!anchor.anchorNode)
+        return std::nullopt;
+
+    CheckedPtr host = hostedModel(*anchor.anchorNode);
+    if (!host || !host->loader)
+        return std::nullopt;
+
+    auto transform = hostedModelStageTransform(*anchor.anchorNode);
+    if (!anchor.placement.isEmpty()) {
+        static constexpr float cssPixelsPerMeter = WebCore::CSS::pixelsPerCm * 100;
+        simd_float4x4 placementMatrix = [host->loader anchorPlacementNamed:anchor.placement.createNSString().get()];
+        placementMatrix.columns[3] = simd_make_float4(simd_make_float3(placementMatrix.columns[3]) * cssPixelsPerMeter, 1);
+
+        WebCore::TransformationMatrix placement { placementMatrix };
+        WebCore::TransformationMatrix::Decomposed4Type decomposition;
+        if (placement.decompose4(decomposition))
+            transform = transform * placement;
+    }
+    return transform;
+}
+
+void WebModelPlayer::setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement, WebCore::PositionContextType positionContext)
+{
+    if (!anchorNode) {
+        if (!m_promotedChildAnchors.remove(rootNodeID))
+            return;
+    } else {
+        auto& anchor = m_promotedChildAnchors.add(rootNodeID, PromotedChildAnchor { }).iterator->value;
+        if (anchor.anchorNode == anchorNode && anchor.placement == placement && anchor.positionContext == positionContext)
+            return;
+        anchor.anchorNode = anchorNode;
+        anchor.placement = placement;
+        anchor.positionContext = positionContext;
+    }
+
+    if (!m_portalPromotedChildren.isEmpty())
+        resolvePortalPromotedChildren();
+}
+
+std::optional<WebCore::TransformationMatrix> WebModelPlayer::anchoredPromotedChildTransform(WebCore::NodeIdentifier rootNodeID) const
+{
+    if (!m_displayedPortalChildren.contains(rootNodeID))
+        return std::nullopt;
+
+    RefPtr model = m_currentModel;
+    return model ? model->anchoredPortalChildTransform(rootNodeID) : std::nullopt;
 }
 
 bool WebModelPlayer::isAnchoredTo(const HostedModel& hosted, WebCore::NodeIdentifier ancestorNode) const
@@ -1849,6 +1917,22 @@ void WebModelPlayer::pushAnchoredPortalChildTransforms(WebCore::NodeIdentifier a
         if (isAnchoredTo(hosted.get(), anchorNode))
             pushPortalChildTransform(nodeID);
     }
+
+    bool affectsPromotedChild = false;
+    for (auto& anchor : m_promotedChildAnchors.values()) {
+        if (!anchor.anchorNode)
+            continue;
+        if (*anchor.anchorNode == anchorNode) {
+            affectsPromotedChild = true;
+            break;
+        }
+        if (CheckedPtr host = hostedModel(*anchor.anchorNode); host && isAnchoredTo(*host, anchorNode)) {
+            affectsPromotedChild = true;
+            break;
+        }
+    }
+    if (affectsPromotedChild && !m_portalPromotedChildren.isEmpty())
+        resolvePortalPromotedChildren();
 }
 #endif
 
