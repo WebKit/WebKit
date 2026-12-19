@@ -175,9 +175,6 @@ public:
     bool hasCounterTreeNeedingUpdate() const { return m_hasCounterTreeNeedingUpdate; }
     void setHasCounterTreeNeedingUpdate(bool hasCounterTreeNeedingUpdate) { m_hasCounterTreeNeedingUpdate = hasCounterTreeNeedingUpdate; }
 
-    void incrementRendersWithOutline() { ++m_renderersWithOutlineCount; }
-    void decrementRendersWithOutline() { ASSERT(m_renderersWithOutlineCount > 0); --m_renderersWithOutlineCount; }
-    bool hasRenderersWithOutline() const { return m_renderersWithOutlineCount; }
     void incrementRenderersWithPixelMovingFilter() { ++m_renderersWithPixelMovingFilterCount; }
     void decrementRenderersWithPixelMovingFilter() { ASSERT(m_renderersWithPixelMovingFilterCount > 0); --m_renderersWithPixelMovingFilterCount; }
     bool hasRenderersWithPixelMovingFilter() const { return m_renderersWithPixelMovingFilterCount; }
@@ -289,7 +286,6 @@ private:
     SingleThreadWeakHashSet<RenderCounter> m_countersNeedingUpdate;
     SingleThreadWeakHashSet<RenderElement> m_renderersNeedingCounterNodes;
     bool m_hasCounterTreeNeedingUpdate { false };
-    unsigned m_renderersWithOutlineCount { 0 };
     unsigned m_renderersWithPixelMovingFilterCount { 0 };
     unsigned m_renderersWithCounterNodesCount { 0 };
     bool m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly { false };

@@ -1072,8 +1072,6 @@ void RenderElement::clearViewRegistrations()
     if (!hasInitializedStyle())
         return;
 
-    if (style->hasOutline())
-        renderView->decrementRendersWithOutline();
     if (style->filter().hasFilterThatMovesPixels())
         renderView->decrementRenderersWithPixelMovingFilter();
     if (style->pageName().isCustomIdent())

@@ -1816,15 +1816,6 @@ void StyleChangeInvalidation::updateViewRegistrations(const Style::ComputedStyle
     CheckedRef renderView = m_renderer->view();
 
     auto updateRenderViewCounts = [&] {
-        bool hadOutline = oldStyle && oldStyle->hasOutline();
-        bool hasOutline = newStyle->hasOutline();
-        if (hadOutline != hasOutline) {
-            if (hasOutline)
-                renderView->incrementRendersWithOutline();
-            else
-                renderView->decrementRendersWithOutline();
-        }
-
         bool hadNamedPage = oldStyle && oldStyle->pageName().isCustomIdent();
         bool hasNamedPage = newStyle->pageName().isCustomIdent();
         if (hadNamedPage != hasNamedPage) {
