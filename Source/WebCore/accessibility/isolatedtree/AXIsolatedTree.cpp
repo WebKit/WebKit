@@ -2686,6 +2686,9 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         if (isExposedTableRow) {
             setProperty(AXProperty::IsExposedTableRow, true);
             setProperty(AXProperty::RowIndex, object.rowIndex());
+            if (std::optional rowIndex = object.axRowIndex())
+                setProperty(AXProperty::AXRowIndex, *rowIndex);
+            setProperty(AXProperty::AXRowIndexText, object.axRowIndexText().isolatedCopy());
         } else if (object.isTableColumn())
             setProperty(AXProperty::ColumnIndex, object.columnIndex());
 
