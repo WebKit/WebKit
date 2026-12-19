@@ -36,6 +36,7 @@
 #include "NetworkSession.h"
 #include "ServiceWorkerFetchTask.h"
 #include "ServiceWorkerFetchTaskMessages.h"
+#include "ServiceWorkerNavigationPreloader.h"
 #include "SharedBufferReference.h"
 #include "WebResourceLoaderMessages.h"
 #include "WebSWContextManagerConnectionMessages.h"
@@ -103,6 +104,10 @@ bool WebSWServerToContextConnection::stop(WebCore::SWServer::ShouldCreateReplace
         if (RefPtr download = weakPtr.get())
             download->contextClosed();
     }
+
+    auto navigationPreloads = WTF::move(m_navigationPreloads);
+    for (auto& preloader : borrow(navigationPreloads).values())
+        preloader->cancel();
 
     if (RefPtr server = this->server(); server && server->contextConnectionForRegistrableDomain(registrableDomain(), crossOriginEmbedderPolicyValue()) == this) {
         server->removeContextConnection(*this, std::nullopt, shouldCreateReplacementConnection);
@@ -478,6 +483,44 @@ void WebSWServerToContextConnection::cancelPendingStreamUploadForwarding(WebCore
 
     if (RefPtr fetch = m_ongoingFetches.get(fetchIdentifier))
         fetch->cancelPendingStreamUpload();
+}
+
+void WebSWServerToContextConnection::cancelNavigationPreload(WebCore::FetchIdentifier fetchIdentifier)
+{
+    // The fetch task may be gone and have handed its preload over to m_navigationPreloads, so it cannot receive this message itself.
+    if (RefPtr fetch = m_ongoingFetches.get(fetchIdentifier))
+        fetch->cancelNavigationPreload();
+    if (RefPtr preloader = m_navigationPreloads.take(fetchIdentifier))
+        preloader->cancel();
+}
+
+void WebSWServerToContextConnection::addNavigationPreload(WebCore::SWServerConnectionIdentifier serverConnectionIdentifier, WebCore::ServiceWorkerIdentifier serviceWorkerIdentifier, WebCore::FetchIdentifier fetchIdentifier, Ref<ServiceWorkerNavigationPreloader>&& preloader)
+{
+    Ref protectedPreloader = preloader;
+    m_navigationPreloads.set(fetchIdentifier, WTF::move(preloader));
+    if (protectedPreloader->didReceiveResponseOrError())
+        return;
+
+    // The fetch task that waited for the response is gone, so tell the service worker from here.
+    protectedPreloader->waitForResponse([weakThis = WeakPtr { *this }, serverConnectionIdentifier, serviceWorkerIdentifier, fetchIdentifier] {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis)
+            return;
+        RefPtr preloader = protectedThis->m_navigationPreloads.get(fetchIdentifier);
+        if (!preloader)
+            return;
+        if (!preloader->error().isNull()) {
+            protectedThis->send(Messages::WebSWContextManagerConnection::NavigationPreloadFailed { serverConnectionIdentifier, serviceWorkerIdentifier, fetchIdentifier, preloader->error() });
+            protectedThis->m_navigationPreloads.remove(fetchIdentifier);
+            return;
+        }
+        protectedThis->send(Messages::WebSWContextManagerConnection::NavigationPreloadIsReady { serverConnectionIdentifier, serviceWorkerIdentifier, fetchIdentifier, preloader->response() });
+    });
+}
+
+RefPtr<ServiceWorkerNavigationPreloader> WebSWServerToContextConnection::takeNavigationPreload(WebCore::FetchIdentifier fetchIdentifier)
+{
+    return m_navigationPreloads.take(fetchIdentifier);
 }
 
 void WebSWServerToContextConnection::pendingStreamUploadNeedData(WebCore::FetchIdentifier fetchIdentifier)
