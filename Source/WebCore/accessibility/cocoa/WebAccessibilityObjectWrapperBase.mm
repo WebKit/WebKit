@@ -35,6 +35,8 @@
 #import "AXObjectCache.h"
 #import "AXRemoteFrame.h"
 #import "AXSearchManager.h"
+#import "AXTextMarker.h"
+#import "AXUtilities.h"
 #import "AccessibilityRenderObject.h"
 #import "AccessibilityScrollView.h"
 #import "AccessibilitySpinButton.h"
@@ -51,6 +53,7 @@
 #import "LocalizedStrings.h"
 #import "Logging.h"
 #import "Page.h"
+#import "RenderText.h"
 #import "RenderTextControl.h"
 #import "RenderView.h"
 #import "RenderWidget.h"
@@ -61,6 +64,7 @@
 #import <Accessibility/Accessibility.h>
 #import <wtf/Borrow.h>
 #import <wtf/ObjCRuntimeExtras.h>
+#import <wtf/WeakObjCPtr.h>
 #import <wtf/cocoa/VectorCocoa.h>
 
 #if PLATFORM(MAC)
@@ -285,6 +289,61 @@ NSArray *makeNSArray(const WebCore::AXCoreObject::AccessibilityChildrenVector& c
     }).autorelease();
 }
 
+namespace WebCore {
+
+struct PreformattedParagraph {
+    AXTextMarkerRange range;
+    String text;
+};
+
+static Vector<PreformattedParagraph> preformattedParagraphs(AXCoreObject& object)
+{
+    if (!object.isStaticText())
+        return { };
+
+    Vector<PreformattedParagraph> paragraphs;
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    if (RefPtr isolatedObject = dynamicDowncast<AXIsolatedObject>(object)) {
+        // Text runs keep the newlines of text whose style preserves them, and text markers of an isolated object are offsets into its runs.
+        const auto* runs = isolatedObject->textRuns();
+        if (!runs || runs->text.find('\n') == notFound)
+            return { };
+        for (auto [start, end] : preformattedParagraphOffsets(StringView { runs->text }))
+            paragraphs.append({ AXTextMarkerRange { isolatedObject->treeID(), isolatedObject->objectID(), start, end }, runs->text.substring(start, end - start) });
+        return paragraphs;
+    }
+#endif
+
+    RefPtr liveObject = dynamicDowncast<AccessibilityObject>(object);
+    CheckedPtr renderText = liveObject ? dynamicDowncast<RenderText>(liveObject->renderer()) : nullptr;
+    auto offsets = renderText ? preformattedParagraphOffsets(*renderText) : Vector<std::pair<unsigned, unsigned>> { };
+    RefPtr textNode = offsets.isEmpty() ? nullptr : renderText->textNode();
+    if (!textNode)
+        return { };
+
+    String text = renderText->text();
+    for (auto [start, end] : offsets)
+        paragraphs.append({ AXTextMarkerRange { std::optional<SimpleRange> { SimpleRange { { *textNode, start }, { *textNode, end } } } }, text.substring(start, end - start) });
+    return paragraphs;
+}
+
+} // namespace WebCore
+
+#if PLATFORM(IOS_FAMILY)
+@interface NSObject (WebAccessibilityPreformattedParagraph)
+- (uint64_t)accessibilityTraits;
+@end
+#endif
+
+@interface WebAccessibilityPreformattedParagraph ()
+- (instancetype)initWithContainer:(WebAccessibilityObjectWrapperBase *)container index:(NSUInteger)index text:(NSString *)text;
+@end
+
+@interface WebAccessibilityObjectWrapperBase ()
+- (Vector<WebCore::PreformattedParagraph>)_preformattedParagraphs;
+- (CGRect)_screenFrameForTextMarkerRange:(const WebCore::AXTextMarkerRange&)range;
+@end
+
 @implementation WebAccessibilityObjectWrapperBase
 
 - (id)initWithAccessibilityObject:(AccessibilityObject&)axObject
@@ -327,6 +386,11 @@ NSArray *makeNSArray(const WebCore::AXCoreObject::AccessibilityChildrenVector& c
 {
     AX_ASSERT(isMainThread());
     m_axObject = nullptr;
+
+    Locker locker { m_preformattedParagraphsLock };
+    m_preformattedParagraphElements = nil;
+    m_preformattedParagraphTexts.clear();
+    m_hasPreformattedParagraphElements = false;
 }
 
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
@@ -1052,6 +1116,240 @@ AccessibilitySearchCriteria accessibilitySearchCriteriaForSearchPredicate(AXCore
 
     return criteria;
 }
+
+
+- (Vector<PreformattedParagraph>)_preformattedParagraphs
+{
+    RefPtr<AXCoreObject> backingObject = self.axBackingObject;
+    if (!backingObject)
+        return { };
+    return preformattedParagraphs(*backingObject);
+}
+
+- (NSArray *)preformattedParagraphElements
+{
+    auto paragraphs = [self _preformattedParagraphs];
+    auto texts = paragraphs.map([](const auto& paragraph) {
+        return paragraph.text;
+    });
+
+    if (texts.isEmpty() && !m_hasPreformattedParagraphElements)
+        return nil;
+
+    Locker locker { m_preformattedParagraphsLock };
+    if (texts.isEmpty()) {
+        m_preformattedParagraphElements = nil;
+        m_preformattedParagraphTexts.clear();
+        m_hasPreformattedParagraphElements = false;
+        return nil;
+    }
+
+    if (!m_preformattedParagraphElements || texts != m_preformattedParagraphTexts) {
+        RetainPtr elements = adoptNS([[NSMutableArray alloc] initWithCapacity:texts.size()]);
+        for (size_t index = 0; index < texts.size(); ++index)
+            [elements addObject:adoptNS([[WebAccessibilityPreformattedParagraph alloc] initWithContainer:self index:index text:texts[index].createNSString().get()]).get()];
+        m_preformattedParagraphElements = WTF::move(elements);
+        m_preformattedParagraphTexts = WTF::move(texts);
+        m_hasPreformattedParagraphElements = true;
+    }
+    return retainPtr(m_preformattedParagraphElements.get()).autorelease();
+}
+
+- (id)preformattedParagraphElementForTextMarker:(const AXTextMarker&)marker
+{
+    auto paragraphs = [self _preformattedParagraphs];
+    RetainPtr elements = [self preformattedParagraphElements];
+    if (paragraphs.isEmpty() || [elements count] != paragraphs.size())
+        return nil;
+
+    for (size_t index = 0; index < paragraphs.size(); ++index) {
+        // A marker in the blank lines before a paragraph belongs to that paragraph.
+        if (is_lteq(marker <=> paragraphs[index].range.end()))
+            return [elements objectAtIndex:index];
+    }
+    return [elements lastObject];
+}
+
+- (id)preformattedParagraphElementAtPoint:(CGPoint)point pointIsInScreenSpace:(BOOL)pointIsInScreenSpace
+{
+    RetainPtr elements = [self preformattedParagraphElements];
+    if (![elements count])
+        return nil;
+
+    CGPoint screenPoint = pointIsInScreenSpace ? point : [self convertRectToSpace:FloatRect(FloatPoint(point), FloatSize()) space:AccessibilityConversionSpace::Screen].origin;
+    // A point between paragraphs, for example on a blank line, picks the vertically closest one.
+    RetainPtr<WebAccessibilityPreformattedParagraph> closest;
+    CGFloat closestDistance = CGFLOAT_MAX;
+    for (WebAccessibilityPreformattedParagraph *element in elements.get()) {
+        CGRect frame = [element screenFrame];
+        if (CGRectContainsPoint(frame, screenPoint))
+            return element;
+        CGFloat distance = screenPoint.y < CGRectGetMinY(frame) ? CGRectGetMinY(frame) - screenPoint.y : screenPoint.y - CGRectGetMaxY(frame);
+        if (distance < closestDistance) {
+            closestDistance = distance;
+            closest = element;
+        }
+    }
+    return closest.autorelease();
+}
+
+- (CGRect)_screenFrameForTextMarkerRange:(const AXTextMarkerRange&)range
+{
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    if (!isMainThread())
+        return [self convertRectToSpace:range.viewportRelativeFrame() space:AccessibilityConversionSpace::Screen];
+#endif
+    RefPtr<AXCoreObject> backingObject = self.axBackingObject;
+    std::optional simpleRange = range.simpleRange();
+    if (!backingObject || !simpleRange)
+        return CGRectZero;
+    return [self convertRectToSpace:FloatRect(backingObject->boundsForRange(*simpleRange)) space:AccessibilityConversionSpace::Screen];
+}
+@end
+
+@implementation WebAccessibilityPreformattedParagraph {
+    WeakObjCPtr<WebAccessibilityObjectWrapperBase> _container;
+    NSUInteger _index;
+    RetainPtr<NSString> _text;
+}
+
+- (instancetype)initWithContainer:(WebAccessibilityObjectWrapperBase *)container index:(NSUInteger)index text:(NSString *)text
+{
+    if (!(self = [super init]))
+        return nil;
+    _container = container;
+    _index = index;
+    _text = text;
+    return self;
+}
+
+- (WebAccessibilityObjectWrapperBase *)paragraphContainer
+{
+    return _container.getAutoreleased();
+}
+
+- (AXTextMarkerRange)textMarkerRange
+{
+    RetainPtr container = _container.get();
+    auto paragraphs = [container _preformattedParagraphs];
+    if (_index >= paragraphs.size())
+        return { };
+    return paragraphs[_index].range;
+}
+
+- (NSString *)text
+{
+    return _text.get();
+}
+
+- (CGRect)screenFrame
+{
+    return [_container.get().get() _screenFrameForTextMarkerRange:[self textMarkerRange]];
+}
+
+#if PLATFORM(IOS_FAMILY)
+- (BOOL)isAccessibilityElement
+{
+    return YES;
+}
+
+- (NSString *)accessibilityLabel
+{
+    return _text.get();
+}
+
+- (CGRect)accessibilityFrame
+{
+    return [self screenFrame];
+}
+
+- (uint64_t)accessibilityTraits
+{
+    return [(NSObject *)_container.get().get() accessibilityTraits];
+}
+
+- (id)accessibilityContainer
+{
+    return _container.getAutoreleased();
+}
+#endif // PLATFORM(IOS_FAMILY)
+
+#if PLATFORM(MAC)
+ALLOW_DEPRECATED_IMPLEMENTATIONS_BEGIN
+- (NSArray *)accessibilityAttributeNames
+{
+    return @[ NSAccessibilityRoleAttribute, NSAccessibilityRoleDescriptionAttribute, NSAccessibilityValueAttribute, NSAccessibilityParentAttribute,
+        NSAccessibilityChildrenAttribute, NSAccessibilityPositionAttribute, NSAccessibilitySizeAttribute, NSAccessibilityWindowAttribute,
+        NSAccessibilityTopLevelUIElementAttribute, NSAccessibilityEnabledAttribute, NSAccessibilityFocusedAttribute ];
+}
+
+- (id)accessibilityAttributeValue:(NSString *)attribute
+{
+    RetainPtr container = _container.get();
+    if (!container)
+        return nil;
+
+    if ([attribute isEqualToString:NSAccessibilityRoleAttribute])
+        return NSAccessibilityStaticTextRole;
+    if ([attribute isEqualToString:NSAccessibilityRoleDescriptionAttribute])
+        return [container accessibilityAttributeValue:NSAccessibilityRoleDescriptionAttribute];
+    if ([attribute isEqualToString:NSAccessibilityValueAttribute])
+        return _text.get();
+    if ([attribute isEqualToString:NSAccessibilityParentAttribute])
+        return container.autorelease();
+    if ([attribute isEqualToString:NSAccessibilityChildrenAttribute])
+        return @[];
+    if ([attribute isEqualToString:NSAccessibilityPositionAttribute])
+        return [NSValue valueWithPoint:[self screenFrame].origin];
+    if ([attribute isEqualToString:NSAccessibilitySizeAttribute])
+        return [NSValue valueWithSize:[self screenFrame].size];
+    if ([attribute isEqualToString:NSAccessibilityWindowAttribute] || [attribute isEqualToString:NSAccessibilityTopLevelUIElementAttribute])
+        return [container accessibilityAttributeValue:attribute];
+    if ([attribute isEqualToString:NSAccessibilityEnabledAttribute])
+        return @YES;
+    if ([attribute isEqualToString:NSAccessibilityFocusedAttribute])
+        return @NO;
+    return nil;
+}
+
+- (BOOL)accessibilityIsAttributeSettable:(NSString *)attribute
+{
+    return NO;
+}
+
+- (NSArray *)accessibilityParameterizedAttributeNames
+{
+    return [_container.get().get() accessibilityParameterizedAttributeNames];
+}
+
+- (id)accessibilityAttributeValue:(NSString *)attribute forParameter:(id)parameter
+{
+    if ([attribute isEqualToString:NSAccessibilityTextMarkerRangeForUIElementAttribute] && parameter == self)
+        return [self textMarkerRange].platformData().bridgingAutorelease();
+    return [_container.get().get() accessibilityAttributeValue:attribute forParameter:parameter];
+}
+
+- (NSArray *)accessibilityActionNames
+{
+    return @[];
+}
+
+- (BOOL)accessibilityIsIgnored
+{
+    return NO;
+}
+
+- (id)accessibilityHitTest:(NSPoint)point
+{
+    return self;
+}
+
+- (id)accessibilityFocusedUIElement
+{
+    return nil;
+}
+ALLOW_DEPRECATED_IMPLEMENTATIONS_END
+#endif // PLATFORM(MAC)
 
 @end
 

@@ -1,0 +1,92 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<!-- A reduction of the message body of https://lists.gnu.org/archive/html/autoconf/2021-01/msg00049.html -->
+<h1>Future directions for Autoconf</h1>
+<pre id="message">Now we've all had a while to recover from the long-awaited Autoconf
+2.70 release, I'd like to start a conversation about where the
+Autotools in general might be going in the future.
+
+As a starting point, I wrote up a &quot;strengths, weaknesses,
+opportunities, and threats&quot; analysis for Autotools [
+<a  rel="nofollow" href="https://example.org/sampler.html">https://example.org/sampler.html</a> ].
+I'm going to paste the full text of this analysis below, please reply
+inline.  You can also read it on my blog at
+<a  rel="nofollow" href="https://example.org/autoconf-swot/">https://example.org/autoconf-swot/</a> .
+
+zw
+----
+
+I've been a contributor to GNU projects for many years, notably both
+GCC and GNU libc.
+
+Autoconf not having made a release in eight years is a symptom of a
+deeper problem.
+</pre>
+<pre id="single" style="margin: 0em;">A single paragraph
+spanning two lines.</pre>
+<p>After the message</p>
+
+<script>
+var output = "This test ensures that on iOS preformatted text is exposed as one element per paragraph, split at blank lines.\n\n";
+
+function dumpElements(element, depth) {
+    if (depth > 10)
+        return;
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (child.childrenCount)
+            dumpElements(child, depth + 1);
+        else if (child.description != "AXLabel: ")
+            output += `${child.description.replace(/\n/g, "\\n")} | has frame: ${child.width > 0 && child.height > 0}\n`;
+    }
+}
+
+function rectForText(text) {
+    var walker = document.createTreeWalker(document.getElementById("message"), NodeFilter.SHOW_TEXT);
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+        var start = node.data.indexOf(text);
+        if (start < 0)
+            continue;
+        var range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, start + text.length);
+        return range.getBoundingClientRect();
+    }
+    return null;
+}
+
+var leaves = [];
+function collectLeaves(element) {
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (child.childrenCount)
+            collectLeaves(child);
+        else
+            leaves.push(child);
+    }
+}
+
+if (window.accessibilityController) {
+    dumpElements(accessibilityController.rootElement, 0);
+
+    output += "\nHit tests:\n";
+    collectLeaves(accessibilityController.rootElement);
+    for (var leaf of leaves) {
+        var text = leaf.description.replace(/^AXLabel: /, "");
+        var rect = text.length > 1 ? rectForText(text) : null;
+        if (!rect)
+            continue;
+        var hit = accessibilityController.elementAtPoint(rect.left + 5 + window.scrollX, rect.top + rect.height / 2 + window.scrollY);
+        output += `${text.replace(/\n/g, "\\n").slice(0, 20)}: ${!!hit && hit.isEqual(leaf)}\n`;
+    }
+    debug(output);
+}
+</script>
+</body>
+</html>

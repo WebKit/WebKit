@@ -434,6 +434,10 @@ static AccessibilityObjectWrapper* AccessibilityUnignoredAncestor(AccessibilityO
 
     // If this is a good accessible object to return, no extra work is required.
     RetainPtr axObjectWrapper = axObject->wrapper();
+    if (axObject->isStaticText()) {
+        if (id paragraphElement = [axObjectWrapper preformattedParagraphElementAtPoint:point pointIsInScreenSpace:NO])
+            return paragraphElement;
+    }
     if ([axObjectWrapper accessibilityCanFuzzyHitTest])
         return AccessibilityUnignoredAncestor(axObjectWrapper);
 
@@ -472,6 +476,14 @@ static AccessibilityObjectWrapper* AccessibilityUnignoredAncestor(AccessibilityO
             return;
     }
 #endif
+
+    if (RetainPtr paragraphElements = [self preformattedParagraphElements]) {
+        for (id paragraphElement in paragraphElements.get()) {
+            if (visitor(paragraphElement) == IterationStatus::Done)
+                return;
+        }
+        return;
+    }
 
     for (const auto& child : backingObject->stitchedUnignoredChildren()) {
         // Base-select popovers are reparented from children of the select to siblings
@@ -1105,6 +1117,10 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     case AccessibilityRole::StaticText: {
         // Many text elements only contain a space.
         if (![[[self accessibilityLabel] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] length])
+            return false;
+
+        // Preformatted text with several paragraphs is a container of one element per paragraph.
+        if ([[self preformattedParagraphElements] count])
             return false;
 
         // Text elements that are just pieces of links or headers should not be exposed.

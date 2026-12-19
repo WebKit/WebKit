@@ -4332,6 +4332,13 @@ bool AccessibilityNodeObject::isBlockFlow() const
     return is<RenderBlockFlow>(renderer());
 }
 
+Vector<std::pair<unsigned, unsigned>> preformattedParagraphOffsets(const RenderText& renderText)
+{
+    if (!renderText.style().preserveNewline())
+        return { };
+    return preformattedParagraphOffsets(StringView { renderText.text() });
+}
+
 Vector<AXStitchGroup> AccessibilityNodeObject::stitchGroups() const
 {
     CheckedPtr renderBlockFlow = dynamicDowncast<RenderBlockFlow>(renderer());
@@ -4450,6 +4457,12 @@ Vector<AXStitchGroup> AccessibilityNodeObject::stitchGroups() const
 
                 if (!renderText || !renderText->hasRenderedText())
                     continue;
+
+                // Preformatted text with several paragraphs is exposed one paragraph at a time, so it is never stitched.
+                if (!preformattedParagraphOffsets(*renderText).isEmpty()) {
+                    finalizeCurrentGroup();
+                    continue;
+                }
 
                 if (currentGroup.isEmpty()) {
                     if (renderText->text().containsOnly<isASCIIWhitespace>()) {
