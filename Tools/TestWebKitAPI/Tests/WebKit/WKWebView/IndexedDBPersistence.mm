@@ -83,6 +83,70 @@ static RetainPtr<NSString> selectedFilePath;
 
 @end
 
+TEST(IndexedDB, IndexedDBObjectStoreIdentifiersMustNotBeReused)
+{
+    RetainPtr websiteDataTypes = adoptNS([[NSSet alloc] initWithArray:@[WKWebsiteDataTypeIndexedDBDatabases]]);
+    auto *dataStore = TestWebKitAPI::Util::temporaryPersistentDataStore();
+    readyToContinue = false;
+    [dataStore removeDataOfTypes:websiteDataTypes.get() modifiedSince:[NSDate distantPast] completionHandler:^() {
+        readyToContinue = true;
+    }];
+    TestWebKitAPI::Util::run(&readyToContinue);
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setWebsiteDataStore:dataStore];
+    RetainPtr webView1 = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+
+    [webView1 synchronouslyLoadHTMLString:@"<html></html>" baseURL:[NSURL URLWithString:@"http://webkit.org"]];
+    NSString *createScript = @"return await new Promise((resolve, reject) => { "
+        "let request = indexedDB.open('pocdb', 1); "
+        "request.onupgradeneeded = (event) => { "
+        "    let db = event.target.result; "
+        "    for (let i = 0; i < 5; i++) "
+        "        db.createObjectStore('store' + i); "
+        "}; "
+        "request.onsuccess = () => resolve('created'); "
+        "request.onerror = () => reject(request.error.name); "
+        "});";
+
+    EXPECT_WK_STREQ(@"created", [webView1 objectByCallingAsyncFunction:createScript withArguments:nil error:nullptr]);
+    auto pidA = [webView1 _webProcessIdentifier];
+
+    webView1 = nil;
+    [configuration.get().websiteDataStore _terminateNetworkProcess];
+
+    RetainPtr webView2 = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+
+    [webView2 synchronouslyLoadHTMLString:@"<html></html>" baseURL:[NSURL URLWithString:@"http://webkit.org"]];
+    auto pidB = [webView2 _webProcessIdentifier];
+    EXPECT_NE(pidA, pidB);
+
+    NSString *reuseScript = @"return await new Promise((resolve, reject) => { "
+        "let request = indexedDB.open('pocdb', 2); "
+        "request.onupgradeneeded = (event) => { "
+        "    let db = event.target.result; "
+        "    let transaction = event.target.transaction; "
+        "    let handles = []; "
+        "    for (let name of Array.from(db.objectStoreNames)) { "
+        "        handles.push(transaction.objectStore(name)); "
+        "        db.deleteObjectStore(name); "
+        "    } "
+        "    for (let k = 0; k < 20; k++) { "
+        "        db.createObjectStore('throwaway' + k); "
+        "        db.deleteObjectStore('throwaway' + k); "
+        "    } "
+        "    resolve(handles.map((store) => store.name).sort().join(',')); "
+        "}; "
+        "request.onsuccess = () => resolve('no-upgrade'); "
+        "request.onerror = () => reject(request.error.name); "
+        "});";
+
+    NSError *error = nil;
+    id result = [webView2 objectByCallingAsyncFunction:reuseScript withArguments:nil error:&error];
+    EXPECT_NULL(error);
+    EXPECT_WK_STREQ(@"store0,store1,store2,store3,store4", result);
+}
+
 static NSString *mainFrameStringPersistence = @"<script> \
     function postResult(event) { \
         window.webkit.messageHandlers.testHandler.postMessage(event.data); \
