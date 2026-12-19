@@ -205,6 +205,8 @@ void FixedTableLayout::applyContentLogicalWidthQuirks(LayoutUnit& minWidth, Layo
         // A stretch() takes its margins off, resolved against zero as the contributions resolve them.
         if (tableLogicalWidth.isStretchFunction())
             tableFixedWidth = m_table->adjustBorderBoxLogicalWidthForBoxSizing(tableLogicalWidth, tableFixedWidth, 0_lu);
+        else
+            tableFixedWidth += m_table->borderAndPaddingLogicalWidthForContentBoxSizing();
         minWidth = maxWidth = std::max(minWidth, tableFixedWidth - m_table->bordersPaddingAndSpacingInRowDirection());
     }
 

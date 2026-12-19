@@ -1765,6 +1765,8 @@ int Element::clientLeft()
     protect(document())->updateLayoutIfDimensionsOutOfDate(*this, DimensionsCheck::Left, { LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible, LayoutOptions::IgnorePendingStylesheets });
 
     if (CheckedPtr renderer = renderBox()) {
+        if (renderer->isRenderTable())
+            return 0;
         auto clientLeft = LayoutUnit { roundToInt(renderer->borderLeft()) };
         return convertToNonSubpixelValue(Style::unapplyingZoom<LayoutUnit>(clientLeft, *renderer).toDouble());
     }
@@ -1776,6 +1778,8 @@ int Element::clientTop()
     protect(document())->updateLayoutIfDimensionsOutOfDate(*this, DimensionsCheck::Top, { LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible, LayoutOptions::IgnorePendingStylesheets });
 
     if (CheckedPtr renderer = renderBox()) {
+        if (renderer->isRenderTable())
+            return 0;
         auto clientTop = LayoutUnit { roundToInt(renderer->borderTop()) };
         return convertToNonSubpixelValue(Style::unapplyingZoom<LayoutUnit>(clientTop, *renderer).toDouble());
     }
@@ -1810,11 +1814,8 @@ int Element::clientWidth()
         // Currently, WebKit doesn't have table wrapper box, and we are supposed to
         // retrieve clientWidth/Height from table wrapper box, not table grid box. So
         // when we retrieve clientWidth/Height, it includes table's border size.
-        if (renderer->isRenderTable()) {
-            if (renderer->style().boxSizing() == BoxSizing::ContentBox)
-                clientWidth += renderer->paddingLeft() + renderer->paddingRight();
+        if (renderer->isRenderTable())
             clientWidth += renderer->borderLeft() + renderer->borderRight();
-        }
         return convertToNonSubpixelValue(Style::unapplyingZoom<LayoutUnit>(clientWidth, *renderer).toDouble());
     }
     return 0;
@@ -1847,11 +1848,8 @@ int Element::clientHeight()
         // Currently, WebKit doesn't have table wrapper box, and we are supposed to
         // retrieve clientWidth/Height from table wrapper box, not table grid box. So
         // when we retrieve clientWidth/Height, it includes table's border size.
-        if (renderer->isRenderTable()) {
-            if (renderer->style().boxSizing() == BoxSizing::ContentBox)
-                clientHeight += renderer->paddingTop() + renderer->paddingBottom();
+        if (renderer->isRenderTable())
             clientHeight += renderer->borderTop() + renderer->borderBottom();
-        }
         return convertToNonSubpixelValue(Style::unapplyingZoom<LayoutUnit>(clientHeight, *renderer).toDouble());
     }
     return 0;
@@ -1972,6 +1970,24 @@ void Element::setScrollTop(int newTop)
     }
 }
 
+// The table wrapper box has no border, so its scrollable overflow is the union of the table's border box and its overflow.
+static int tableWrapperBoxScrollWidth(const RenderBox& table)
+{
+    if (table.hasPotentiallyScrollableOverflow() && table.layer())
+        return table.scrollWidth();
+    auto overflowRect = table.layoutOverflowRect();
+    if (table.writingMode().isLogicalLeftInlineStart())
+        return roundToInt(std::max(table.borderBoxWidth(), overflowRect.maxX()));
+    return roundToInt(table.borderBoxWidth() - std::min(LayoutUnit { }, overflowRect.x()));
+}
+
+static int tableWrapperBoxScrollHeight(const RenderBox& table)
+{
+    if (table.hasPotentiallyScrollableOverflow() && table.layer())
+        return table.scrollHeight();
+    return roundToInt(std::max(table.borderBoxHeight(), table.layoutOverflowRect().maxY()));
+}
+
 int Element::scrollWidth()
 {
     Ref document = this->document();
@@ -1986,7 +2002,7 @@ int Element::scrollWidth()
     }
 
     if (CheckedPtr renderer = renderBox()) {
-        auto scrollWidth = LayoutUnit { renderer->scrollWidth() };
+        auto scrollWidth = LayoutUnit { renderer->isRenderTable() ? tableWrapperBoxScrollWidth(*renderer) : renderer->scrollWidth() };
         return convertToNonSubpixelValue(Style::unapplyingZoom<LayoutUnit>(scrollWidth, *renderer).toDouble());
     }
     return 0;
@@ -2006,7 +2022,7 @@ int Element::scrollHeight()
     }
 
     if (CheckedPtr renderer = renderBox()) {
-        auto scrollHeight = LayoutUnit { renderer->scrollHeight() };
+        auto scrollHeight = LayoutUnit { renderer->isRenderTable() ? tableWrapperBoxScrollHeight(*renderer) : renderer->scrollHeight() };
         return convertToNonSubpixelValue(Style::unapplyingZoom<LayoutUnit>(scrollHeight, *renderer).toDouble());
     }
     return 0;

@@ -124,6 +124,13 @@ inline LayoutUnit RenderTable::bordersPaddingAndSpacingInRowDirection() const
     return borderStart() + borderEnd() + (collapseBorders() ? 0_lu : (paddingStart() + paddingEnd() + borderSpacingInRowDirection()));
 }
 
+inline LayoutUnit RenderTable::borderAndPaddingLogicalWidthForContentBoxSizing() const
+{
+    if (style().boxSizing() != BoxSizing::ContentBox)
+        return { };
+    return borderStart() + borderEnd() + (collapseBorders() ? 0_lu : paddingStart() + paddingEnd());
+}
+
 inline LayoutUnit RenderTable::outerBorderBottom() const
 {
     if (writingMode().isHorizontal())

@@ -302,12 +302,14 @@ void AutoTableLayout::applyContentLogicalWidthQuirks(LayoutUnit& minWidth, Layou
         // A stretch() takes its margins off, resolved against zero as the contributions resolve them.
         if (m_table->style().logicalWidth().isStretchFunction() && !m_table->overridingBorderBoxLogicalWidth())
             tableFixedWidth = m_table->adjustBorderBoxLogicalWidthForBoxSizing(m_table->style().logicalWidth(), tableFixedWidth, 0_lu);
+        else if (!m_table->overridingBorderBoxLogicalWidth())
+            tableFixedWidth += m_table->borderAndPaddingLogicalWidthForContentBoxSizing();
         LayoutUnit clampedWidth = std::max(minContentWidth, std::max(minWidth, tableFixedWidth));
         minWidth = clampedWidth;
         maxWidth = clampedWidth;
 
         if (auto fixedMaxWidth = m_table->style().logicalMaxWidth().tryFixed()) {
-            LayoutUnit maxAllowedWidth { fixedMaxWidth->resolveZoom(m_table->style().usedZoomForLength()) };
+            auto maxAllowedWidth = LayoutUnit { fixedMaxWidth->resolveZoom(m_table->style().usedZoomForLength()) } + m_table->borderAndPaddingLogicalWidthForContentBoxSizing();
             minWidth = std::min(minWidth, maxAllowedWidth);
             minWidth = std::max(minWidth, minContentWidth);
             maxWidth = minWidth;

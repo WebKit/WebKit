@@ -38,7 +38,6 @@
 #include "FloatQuad.h"
 #include "HTMLBodyElement.h"
 #include "HTMLHtmlElement.h"
-#include "HTMLTableElement.h"
 #include "HitTestResult.h"
 #include "InlineIteratorBoxInlines.h"
 #include "LayoutIntegrationLineLayout.h"
@@ -3558,7 +3557,7 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computePercenta
     // at the child's computed height.
     auto shouldSubtractBorderAndPadding = [&] {
         if (isRenderTable())
-            return is<HTMLTableElement>(element()) || style().boxSizing() == BoxSizing::BorderBox;
+            return style().boxSizing() == BoxSizing::BorderBox;
         return is<RenderTableCell>(*containingBlock) && !skippedAutoHeightContainingBlock && containingBlock->overridingBorderBoxLogicalHeight() && style().boxSizing() == BoxSizing::ContentBox;
     };
     if (shouldSubtractBorderAndPadding()) {

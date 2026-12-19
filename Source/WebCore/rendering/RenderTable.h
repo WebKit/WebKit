@@ -160,6 +160,7 @@ public:
     inline LayoutUnit paddingEnd() const override;
 
     inline LayoutUnit bordersPaddingAndSpacingInRowDirection() const;
+    inline LayoutUnit borderAndPaddingLogicalWidthForContentBoxSizing() const;
 
     // Return the first column or column-group.
     NODELETE RenderTableCol* firstColumn() const;
