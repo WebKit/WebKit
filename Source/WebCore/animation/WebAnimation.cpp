@@ -29,6 +29,7 @@
 #include "AnimationEffect.h"
 #include "AnimationPlaybackEvent.h"
 #include "AnimationTimeline.h"
+#include "AnimationTimelinesController.h"
 #include "AnimationTrigger.h"
 #include "CSSAnimationEvent.h"
 #include "CSSSerializationContext.h"
@@ -928,27 +929,27 @@ void WebAnimation::enqueueAnimationPlaybackEvent(const AtomString& type, std::op
 
 void WebAnimation::enqueueAnimationEvent(Ref<AnimationEventBase>&& event)
 {
-    auto documentTimeline = [&]() -> DocumentTimeline* {
-        if (auto* timeline = dynamicDowncast<DocumentTimeline>(m_timeline.get()))
-            return timeline;
+    auto timelinesControllerForDocumentForTiming = [&] -> AnimationTimelinesController* {
+        if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline))
+            return documentTimeline->controller();
         if (RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(m_timeline)) {
             if (RefPtr source = scrollTimeline->source())
-                return source->document().existingTimeline();
+                return source->document().timelinesController();
         }
         if (auto* keyframeEffect = this->keyframeEffect()) {
             if (auto* target = keyframeEffect->target())
-                return target->document().existingTimeline();
+                return target->document().timelinesController();
         }
         return nullptr;
     };
 
-    if (RefPtr timeline = documentTimeline()) {
+    if (CheckedPtr timelinesController = timelinesControllerForDocumentForTiming()) {
         // If animation has a document for timing, then append event to its document for timing's pending animation event queue along
         // with its target, animation. If animation is associated with an active timeline that defines a procedure to convert timeline times
         // to origin-relative time, let the scheduled event time be the result of applying that procedure to timeline time. Otherwise, the
         // scheduled event time is an unresolved time value.
         m_hasScheduledEventsDuringTick = true;
-        timeline->enqueueAnimationEvent(WTF::move(event));
+        timelinesController->enqueueAnimationEvent(event);
     } else {
         // Otherwise, queue a task to dispatch event at animation. The task source for this task is the DOM manipulation task source.
         if (is<CSSAnimationEvent>(event) || is<CSSTransitionEvent>(event)) {
@@ -1707,10 +1708,8 @@ void WebAnimation::maybeMarkAsReady()
 
 void WebAnimation::setPendingStartTime(WebAnimationTime pendingStartTime)
 {
-    m_pendingStartTime = pendingStartTime;
-
     ASSERT(is<DocumentTimeline>(m_timeline));
-    Ref { downcast<DocumentTimeline>(*m_timeline) }->pendingStartTimeWasSetOnAnimation();
+    m_pendingStartTime = pendingStartTime;
 }
 
 OptionSet<AnimationImpact> WebAnimation::resolve(Style::ComputedStyle& targetStyle, const Style::ResolutionContext& resolutionContext, EndpointInclusiveActiveInterval endpointInclusiveActiveInterval)
@@ -1737,8 +1736,10 @@ void WebAnimation::setSuspended(bool isSuspended)
 
 void WebAnimation::acceleratedStateDidChange()
 {
-    if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline))
-        documentTimeline->animationAcceleratedRunningStateDidChange(*this);
+    if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline)) {
+        if (CheckedPtr timelinesController = documentTimeline->controller())
+            timelinesController->animationAcceleratedRunningStateDidChange(*this);
+    }
 }
 
 WebAnimation& WebAnimation::readyPromiseResolve()
@@ -2180,8 +2181,10 @@ void WebAnimation::setTrigger(RefPtr<AnimationTrigger>&& trigger)
 
     protect(m_trigger)->animationWasAttached(*this);
 
-    if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline))
-        documentTimeline->scheduleUpdateForTriggeredAnimation();
+    if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline)) {
+        if (CheckedPtr timelinesController = documentTimeline->controller())
+            timelinesController->scheduleUpdateForTriggeredAnimation();
+    }
 }
 
 } // namespace WebCore

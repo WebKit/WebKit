@@ -26,6 +26,7 @@
 #include "config.h"
 #include "AnimationTriggersController.h"
 
+#include "AnimationTimelinesController.h"
 #include "CSSAnimation.h"
 #include "Document.h"
 #include "DocumentTimeline.h"
@@ -122,7 +123,8 @@ void AnimationTriggersController::scrollableAreaDidScroll(const ScrollableArea& 
             return false;
         for (Ref animation : trigger.animations()) {
             if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(animation->timeline())) {
-                documentTimeline->scheduleUpdateForTriggeredAnimation();
+                if (CheckedPtr timelinesController = documentTimeline->controller())
+                    timelinesController->scheduleUpdateForTriggeredAnimation();
                 return true;
             }
         }

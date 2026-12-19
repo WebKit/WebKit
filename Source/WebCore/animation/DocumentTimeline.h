@@ -25,21 +25,17 @@
 
 #pragma once
 
-#include "ActiveDOMObject.h"
 #include "AnimationFrameRate.h"
 #include "AnimationTimeline.h"
 #include "DocumentTimelineOptions.h"
-#include "Timer.h"
 #include <wtf/Ref.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
 class AnimationTimelinesController;
-class AnimationEventBase;
 class CustomEffectCallback;
 class Document;
-class AnimationTimelinesController;
 class Element;
 class RenderBoxModelObject;
 class RenderElement;
@@ -47,11 +43,6 @@ class WeakPtrImplWithEventTargetData;
 class WebAnimation;
 
 struct CustomAnimationOptions;
-
-struct PendingAnimationEvent {
-    Ref<AnimationEventBase> event;
-    RefPtr<ActiveDOMObject::PendingActivity<WebAnimation>> animationPendingActivity;
-};
 
 class DocumentTimeline final : public AnimationTimeline
 {
@@ -62,6 +53,7 @@ public:
     virtual ~DocumentTimeline();
 
     NODELETE Document* document() const;
+    AnimationTimelinesController* controller() const override;
 
     std::optional<WebAnimationTime> currentTime(UseCachedCurrentTime = UseCachedCurrentTime::Yes) override;
     ExceptionOr<Ref<WebAnimation>> animate(Ref<CustomEffectCallback>&&, Variant<double, CustomAnimationOptions>&&);
@@ -70,62 +62,30 @@ public:
     void removeAnimation(WebAnimation&) override;
     void transitionDidComplete(Ref<CSSTransition>&&);
 
-    void animationAcceleratedRunningStateDidChange(WebAnimation&);
     void detachFromDocument() override;
 
-    void enqueueAnimationEvent(AnimationEventBase&);
-    bool hasPendingAnimationEventForAnimation(const WebAnimation&) const;
-    
-    ShouldUpdateAnimationsAndSendEvents documentWillUpdateAnimationsAndSendEvents() override;
     void removeReplacedAnimations();
-    Vector<PendingAnimationEvent> prepareForPendingAnimationEventsDispatch();
-    void documentDidUpdateAnimationsAndSendEvents();
-    void styleOriginatedAnimationsWereCreated();
-    void pendingStartTimeWasSetOnAnimation();
 
-    WEBCORE_EXPORT Seconds animationInterval() const;
-    void suspendAnimations() override;
-    void resumeAnimations() override;
     NODELETE WEBCORE_EXPORT unsigned numberOfActiveAnimationsForTesting() const;
-    NODELETE WEBCORE_EXPORT unsigned numberOfAnimationTimelineInvalidationsForTesting() const;
 
     NODELETE Seconds convertTimelineTimeToOriginRelativeTime(Seconds) const;
 
     NODELETE std::optional<FramesPerSecond> maximumFrameRate() const;
-
-#if ENABLE(THREADED_ANIMATIONS)
-    void scheduleAcceleratedEffectStackUpdate();
-#endif
-
-    void scheduleUpdateForTriggeredAnimation();
 
 private:
     DocumentTimeline(Document&, Seconds);
 
     bool isDocumentTimeline() const final { return true; }
 
-    AnimationTimelinesController* controller() const override;
 #if ENABLE(THREADED_ANIMATIONS)
     bool canBeAccelerated() const final;
     Ref<AcceleratedTimeline> createAcceleratedRepresentation() const final;
 #endif
 
-    void applyPendingAcceleratedAnimations();
-    void scheduleAnimationResolution();
-    void clearTickScheduleTimer();
-    void scheduleNextTick();
     bool animationCanBeRemoved(WebAnimation&);
-    bool shouldRunUpdateAnimationsAndSendEventsIgnoringSuspensionState() const;
 
-    Timer m_tickScheduleTimer;
-    HashSet<Ref<WebAnimation>> m_acceleratedAnimationsPendingRunningStateChange;
-    Vector<PendingAnimationEvent> m_pendingAnimationEvents;
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
     Seconds m_originTime;
-    unsigned m_numberOfAnimationTimelineInvalidationsForTesting { 0 };
-    bool m_animationResolutionScheduled { false };
-    bool m_shouldScheduleAnimationResolutionForNewPendingEvents { true };
-    bool m_hasPendingTriggeredAnimations { false };
 };
 
 } // namespace WebCore

@@ -25,12 +25,14 @@
 
 #pragma once
 
+#include <WebCore/ActiveDOMObject.h>
 #include <WebCore/FrameRateAligner.h>
 #include <WebCore/GraphicsLayer.h>
 #include <WebCore/Timer.h>
 #include <WebCore/WebAnimationTypes.h>
 #include <wtf/CancellableTask.h>
 #include <wtf/CheckedRef.h>
+#include <wtf/HashSet.h>
 #include <wtf/Markable.h>
 #include <wtf/ReducedResolutionSeconds.h>
 #include <wtf/Seconds.h>
@@ -38,6 +40,7 @@
 
 namespace WebCore {
 
+class AnimationEventBase;
 class AnimationTimeline;
 class Document;
 class ScrollTimeline;
@@ -49,6 +52,11 @@ struct Styleable;
 #if ENABLE(THREADED_ANIMATIONS)
 class AcceleratedEffectStackUpdater;
 #endif
+
+struct PendingAnimationEvent {
+    Ref<AnimationEventBase> event;
+    RefPtr<ActiveDOMObject::PendingActivity<WebAnimation>> animationPendingActivity;
+};
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(AnimationTimelinesController);
 class AnimationTimelinesController final : public CanMakeCheckedPtr<AnimationTimelinesController> {
@@ -74,6 +82,18 @@ public:
     WEBCORE_EXPORT void resumeAnimations();
     bool animationsAreSuspended() const { return m_isSuspended; }
 
+    void scheduleAnimationResolution();
+    void styleOriginatedAnimationsWereCreated();
+    void scheduleUpdateForTriggeredAnimation();
+    void animationAcceleratedRunningStateDidChange(WebAnimation&);
+    void documentTimelineDidBecomeEmpty();
+
+    void enqueueAnimationEvent(AnimationEventBase&);
+    bool hasPendingAnimationEventForAnimation(const WebAnimation&) const;
+
+    WEBCORE_EXPORT Seconds animationInterval() const;
+    unsigned numberOfAnimationTimelineInvalidationsForTesting() const { return m_numberOfAnimationTimelineInvalidationsForTesting; }
+
 #if ENABLE(THREADED_ANIMATIONS)
     AcceleratedEffectStackUpdater* existingAcceleratedEffectStackUpdater() const LIFETIME_BOUND { return m_acceleratedEffectStackUpdater.get(); }
     void scheduleAcceleratedEffectStackUpdateForTarget(const Styleable&);
@@ -90,6 +110,11 @@ private:
     void processPendingAnimations();
     bool isPendingTimelineAttachment(const WebAnimation&) const;
 
+    bool shouldRunUpdateAnimationsAndSendEventsIgnoringSuspensionState() const;
+    bool hasRelevantAnimationsInDocumentTimelines() const;
+    void scheduleNextTick();
+    void applyPendingAcceleratedAnimations();
+
     Document& document() const { return m_document; }
 
 #if ENABLE(THREADED_ANIMATIONS)
@@ -97,6 +122,9 @@ private:
 #endif
 
     Timer m_cachedCurrentTimeClearanceTimer;
+    Timer m_tickScheduleTimer;
+    HashSet<Ref<WebAnimation>> m_acceleratedAnimationsPendingRunningStateChange;
+    Vector<PendingAnimationEvent> m_pendingAnimationEvents;
     Vector<Ref<ScrollTimeline>> m_updatedScrollTimelines;
     WeakHashSet<AnimationTimeline> m_timelines;
     WeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData> m_pendingAnimations;
@@ -104,7 +132,12 @@ private:
     WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
     FrameRateAligner m_frameRateAligner;
     Markable<ReducedResolutionSeconds> m_cachedCurrentTime;
+    unsigned m_numberOfAnimationTimelineInvalidationsForTesting { 0 };
     bool m_isSuspended { false };
+    bool m_isDetachedFromDocument { false };
+    bool m_animationResolutionScheduled { false };
+    bool m_shouldScheduleAnimationResolutionForNewPendingEvents { true };
+    bool m_hasPendingTriggeredAnimations { false };
 };
 
 } // namespace WebCore

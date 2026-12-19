@@ -26,6 +26,7 @@
 #include "config.h"
 #include "TimelineTrigger.h"
 
+#include "AnimationTimelinesController.h"
 #include "AnimationTriggersController.h"
 #include "Document.h"
 #include "DocumentTimeline.h"
@@ -171,8 +172,10 @@ void TimelineTrigger::scheduleUpdate() const
     // FIXME: Is it likely that a trigger will be associated with animations attached
     // to different document timelines?
     for (Ref animation : animations()) {
-        if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(animation->timeline()))
-            documentTimeline->scheduleUpdateForTriggeredAnimation();
+        if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(animation->timeline())) {
+            if (CheckedPtr timelinesController = documentTimeline->controller())
+                timelinesController->scheduleUpdateForTriggeredAnimation();
+        }
     }
 }
 

@@ -27,6 +27,7 @@
 #include "AnimationTimelinesController.h"
 
 #include "AnimationEventBase.h"
+#include "AnimationPlaybackEvent.h"
 #include "AnimationTriggersController.h"
 #include "CSSAnimation.h"
 #include "CSSTransition.h"
@@ -38,6 +39,7 @@
 #include "ElementInlines.h"
 #include "GraphicsLayer.h"
 #include "KeyframeEffect.h"
+#include "KeyframeEffectStack.h"
 #include "LocalDOMWindow.h"
 #include "Logging.h"
 #include "RenderBoxModelObject.h"
@@ -64,6 +66,7 @@ DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(AnimationTimelinesController);
 
 AnimationTimelinesController::AnimationTimelinesController(Document& document)
     : m_cachedCurrentTimeClearanceTimer(*this, &AnimationTimelinesController::clearCachedCurrentTime)
+    , m_tickScheduleTimer(*this, &AnimationTimelinesController::scheduleAnimationResolution)
     , m_document(document)
 {
     if (RefPtr page = document.page()) {
@@ -95,6 +98,11 @@ void AnimationTimelinesController::detachFromDocument()
 
     while (RefPtr timeline = m_timelines.takeAny())
         timeline->detachFromDocument();
+
+    m_tickScheduleTimer.stop();
+    m_pendingAnimationEvents.clear();
+    m_acceleratedAnimationsPendingRunningStateChange.clear();
+    m_isDetachedFromDocument = true;
 }
 
 void AnimationTimelinesController::addPendingAnimation(WebAnimation& animation)
@@ -134,6 +142,21 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
     Ref document = this->document();
     auto shouldDispatchProgressEvents = protect(document->settings())->webAnimationsCustomEffectsEnabled() ? WebAnimation::ShouldDispatchProgressEvent::Yes : WebAnimation::ShouldDispatchProgressEvent::No;
 
+    // Updating animations and sending events may invalidate the timing of some animations, so we must set the m_animationResolutionScheduled
+    // flag to false prior to running that procedure to allow animation with timing model updates to schedule updates.
+    bool wasAnimationResolutionScheduled = std::exchange(m_animationResolutionScheduled, false);
+    bool shouldUpdateDocumentTimelines = wasAnimationResolutionScheduled && !m_isSuspended && shouldRunUpdateAnimationsAndSendEventsIgnoringSuspensionState();
+    if (shouldUpdateDocumentTimelines) {
+        m_numberOfAnimationTimelineInvalidationsForTesting++;
+
+        // enqueueAnimationEvent() calls scheduleAnimationResolution() to ensure that the "update animations and send events"
+        // procedure is run and enqueued events are dispatched in the next frame. However, events that are enqueued while
+        // this procedure is running should not schedule animation resolution until the event queue has been cleared.
+        m_shouldScheduleAnimationResolutionForNewPendingEvents = false;
+
+        m_hasPendingTriggeredAnimations = false;
+    }
+
     // 1. Update the current time of all timelines associated with document passing now as the timestamp.
     ASSERT(m_updatedScrollTimelines.isEmpty());
     Vector<Ref<AnimationTimeline>> timelinesToUpdate;
@@ -141,8 +164,11 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
     Vector<Ref<CSSTransition>> completedTransitions;
     Vector<Ref<CustomEffect>> customEffects;
     for (auto& timeline : protectedTimelines) {
-        auto shouldUpdateAnimationsAndSendEvents = timeline->documentWillUpdateAnimationsAndSendEvents();
-        if (shouldUpdateAnimationsAndSendEvents == AnimationTimeline::ShouldUpdateAnimationsAndSendEvents::No)
+        // Document timelines are only updated as part of a scheduled animation resolution.
+        if (is<DocumentTimeline>(timeline)) {
+            if (!shouldUpdateDocumentTimelines)
+                continue;
+        } else if (timeline->documentWillUpdateAnimationsAndSendEvents() == AnimationTimeline::ShouldUpdateAnimationsAndSendEvents::No)
             continue;
 
         timelinesToUpdate.append(timeline.copyRef());
@@ -219,7 +245,7 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
         }
     }
 
-    if (timelinesToUpdate.isEmpty())
+    if (timelinesToUpdate.isEmpty() && !shouldUpdateDocumentTimelines)
         return;
 
     // 2. Remove replaced animations for document.
@@ -236,21 +262,17 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
     // 3. Perform a microtask checkpoint.
     document->performMicrotaskCheckpoint();
 
-    if (RefPtr documentTimeline = m_document->existingTimeline()) {
-        // FIXME: pending animation events should be owned by this controller rather
-        // than the document timeline.
+    // 4. Let events to dispatch be a copy of doc's pending animation event queue.
+    // 5. Clear doc's pending animation event queue.
+    m_shouldScheduleAnimationResolutionForNewPendingEvents = true;
+    auto events = std::exchange(m_pendingAnimationEvents, { });
 
-        // 4. Let events to dispatch be a copy of doc's pending animation event queue.
-        // 5. Clear doc's pending animation event queue.
-        auto events = documentTimeline->prepareForPendingAnimationEventsDispatch();
+    // 6. Perform a stable sort of the animation events in events to dispatch as follows.
+    std::ranges::stable_sort(events, compareAnimationEventsByCompositeOrder, &PendingAnimationEvent::event);
 
-        // 6. Perform a stable sort of the animation events in events to dispatch as follows.
-        std::ranges::stable_sort(events, compareAnimationEventsByCompositeOrder, &PendingAnimationEvent::event);
-
-        // 7. Dispatch each of the events in events to dispatch at their corresponding target using the order established in the previous step.
-        for (auto& pendingEvent : events)
-            protect(pendingEvent.event->target())->dispatchEvent(pendingEvent.event);
-    }
+    // 7. Dispatch each of the events in events to dispatch at their corresponding target using the order established in the previous step.
+    for (auto& pendingEvent : events)
+        protect(pendingEvent.event->target())->dispatchEvent(pendingEvent.event);
 
     // This will cancel any scheduled invalidation if we end up removing all animations.
     for (auto& animation : animationsToRemove) {
@@ -270,9 +292,11 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
             documentTimeline->transitionDidComplete(WTF::move(completedTransition));
     }
 
-    for (auto& timeline : timelinesToUpdate) {
-        if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(timeline))
-            documentTimeline->documentDidUpdateAnimationsAndSendEvents();
+    if (shouldUpdateDocumentTimelines) {
+        applyPendingAcceleratedAnimations();
+
+        if (!m_animationResolutionScheduled)
+            scheduleNextTick();
     }
 }
 
@@ -331,6 +355,10 @@ void AnimationTimelinesController::suspendAnimations()
     for (auto& timeline : copyToVectorOf<Ref<AnimationTimeline>>(m_timelines))
         timeline->suspendAnimations();
 
+    applyPendingAcceleratedAnimations();
+
+    m_tickScheduleTimer.stop();
+
     m_isSuspended = true;
 }
 
@@ -345,6 +373,193 @@ void AnimationTimelinesController::resumeAnimations()
 
     for (Ref timeline : m_timelines)
         timeline->resumeAnimations();
+
+    scheduleAnimationResolution();
+}
+
+Seconds AnimationTimelinesController::animationInterval() const
+{
+    RefPtr page = m_document->page();
+    return page ? page->preferredRenderingUpdateInterval() : Seconds::infinity();
+}
+
+bool AnimationTimelinesController::hasRelevantAnimationsInDocumentTimelines() const
+{
+    for (Ref timeline : m_timelines) {
+        if (is<DocumentTimeline>(timeline) && !timeline->relevantAnimations().isEmpty())
+            return true;
+    }
+    return false;
+}
+
+bool AnimationTimelinesController::shouldRunUpdateAnimationsAndSendEventsIgnoringSuspensionState() const
+{
+    if (!m_pendingAnimationEvents.isEmpty() || !m_acceleratedAnimationsPendingRunningStateChange.isEmpty() || m_hasPendingTriggeredAnimations)
+        return true;
+#if ENABLE(THREADED_ANIMATIONS)
+    if (m_acceleratedEffectStackUpdater && m_acceleratedEffectStackUpdater->hasTargetsPendingUpdate())
+        return true;
+#endif
+    return hasRelevantAnimationsInDocumentTimelines();
+}
+
+void AnimationTimelinesController::scheduleAnimationResolution()
+{
+    if (m_isSuspended || m_animationResolutionScheduled)
+        return;
+
+    RefPtr page = m_document->page();
+    if (!page)
+        return;
+
+    bool havePendingActivity = shouldRunUpdateAnimationsAndSendEventsIgnoringSuspensionState();
+    LOG_WITH_STREAM(Animations, stream << "AnimationTimelinesController " << this << " scheduleAnimationResolution - havePendingActivity " << havePendingActivity);
+
+    // We need some relevant animations or pending events to proceed.
+    if (!havePendingActivity)
+        return;
+
+    page->scheduleRenderingUpdate(RenderingUpdateStep::Animations);
+    m_animationResolutionScheduled = true;
+}
+
+void AnimationTimelinesController::scheduleNextTick()
+{
+    // If we have pending animation events, we need to schedule an update right away.
+    if (!m_pendingAnimationEvents.isEmpty())
+        scheduleAnimationResolution();
+
+    Seconds scheduleDelay = Seconds::infinity();
+
+    const auto nextTickTimeEpsilon = 1_ms;
+
+    auto animationInterval = this->animationInterval();
+
+    // There is no tick to schedule if we don't have any relevant animations.
+    for (Ref timeline : m_timelines) {
+        if (!is<DocumentTimeline>(timeline))
+            continue;
+
+        for (const auto& animation : timeline->relevantAnimations()) {
+            if (!animation->isRelevant())
+                continue;
+
+            // Get the time until the next tick for this animation. This does not
+            // account for the animation frame rate, only accounting for the timing
+            // model and the playback rate.
+            auto animationTimeToNextRequiredTick = animation->timeToNextTick();
+
+            if (auto animationFrameRate = animation->frameRate()) {
+                // Now let's get the time until any animation with this animation's frame rate would tick.
+                // If that time is longer than what we previously computed without accounting for the frame
+                // rate, we use this time instead since our animation wouldn't tick anyway since we would
+                // ignore it in updateAnimationsAndSendEvents(). Doing this ensures that we don't schedule
+                // updates that wouldn't actually yield any work and guarantees that in a page with only
+                // animations as the source for scheduling updates, updates are only scheduled at the minimal
+                // frame rate.
+                auto timeToNextPossibleTickAccountingForFrameRate = timeUntilNextTickForAnimationsWithFrameRate(*animationFrameRate);
+                if (timeToNextPossibleTickAccountingForFrameRate && animationTimeToNextRequiredTick < *timeToNextPossibleTickAccountingForFrameRate)
+                    animationTimeToNextRequiredTick = *timeToNextPossibleTickAccountingForFrameRate - nextTickTimeEpsilon;
+            }
+
+            if (animationTimeToNextRequiredTick < animationInterval) {
+                LOG_WITH_STREAM(Animations, stream << "AnimationTimelinesController " << this << " scheduleNextTick - scheduleAnimationResolution now");
+                scheduleAnimationResolution();
+                return;
+            }
+            scheduleDelay = std::min(scheduleDelay, animationTimeToNextRequiredTick);
+        }
+    }
+
+    if (scheduleDelay < Seconds::infinity()) {
+        scheduleDelay = std::max(scheduleDelay - animationInterval, 0_s);
+        LOG_WITH_STREAM(Animations, stream << "AnimationTimelinesController " << this << " scheduleNextTick - scheduleDelay " << scheduleDelay);
+        m_tickScheduleTimer.startOneShot(scheduleDelay);
+    }
+}
+
+void AnimationTimelinesController::documentTimelineDidBecomeEmpty()
+{
+    // There is no tick to schedule if no document timeline has relevant animations.
+    if (!hasRelevantAnimationsInDocumentTimelines())
+        m_tickScheduleTimer.stop();
+}
+
+void AnimationTimelinesController::styleOriginatedAnimationsWereCreated()
+{
+    scheduleAnimationResolution();
+}
+
+void AnimationTimelinesController::scheduleUpdateForTriggeredAnimation()
+{
+    if (m_hasPendingTriggeredAnimations)
+        return;
+
+    m_hasPendingTriggeredAnimations = true;
+    scheduleAnimationResolution();
+}
+
+void AnimationTimelinesController::animationAcceleratedRunningStateDidChange(WebAnimation& animation)
+{
+    m_acceleratedAnimationsPendingRunningStateChange.add(animation);
+    scheduleAnimationResolution();
+}
+
+void AnimationTimelinesController::applyPendingAcceleratedAnimations()
+{
+    auto acceleratedAnimationsPendingRunningStateChange = std::exchange(m_acceleratedAnimationsPendingRunningStateChange, { });
+
+    HashSet<KeyframeEffectStack*> keyframeEffectStacksToUpdate;
+
+    bool hasForcedLayout = false;
+    for (auto& animation : acceleratedAnimationsPendingRunningStateChange) {
+        if (RefPtr keyframeEffect = animation->keyframeEffect()) {
+            if (!hasForcedLayout)
+                hasForcedLayout |= keyframeEffect->forceLayoutIfNeeded();
+
+            // If the animation is no longer relevant, apply the pending accelerations in isolation.
+            if (!animation->isRelevant()) {
+                keyframeEffect->applyPendingAcceleratedActions();
+                continue;
+            }
+
+            // Otherwise, this accelerated animation exists in the context of an effect stack and we must
+            // update all effects in that stack to ensure their sort order is respected.
+            if (auto target = keyframeEffect->targetStyleable()) {
+                auto* keyframeEffectStack = target ? target->keyframeEffectStack() : nullptr;
+                if (keyframeEffectStack)
+                    keyframeEffectStacksToUpdate.add(keyframeEffectStack);
+            }
+        }
+    }
+
+    for (auto* keyframeEffectStack : keyframeEffectStacksToUpdate)
+        keyframeEffectStack->applyPendingAcceleratedActions();
+}
+
+void AnimationTimelinesController::enqueueAnimationEvent(AnimationEventBase& event)
+{
+    // Once detached from its document, this controller will never dispatch events
+    // again, so we must not hold onto them and their targets.
+    if (m_isDetachedFromDocument)
+        return;
+
+    // Keep the JS wrapper of the animation, and thus its event listeners, alive until an event targeting it is dispatched.
+    // We hold onto pending events until they are all dispatched, so this also covers garbage collection triggered by a
+    // listener for an earlier event.
+    RefPtr<ActiveDOMObject::PendingActivity<WebAnimation>> animationPendingActivity;
+    if (RefPtr animation = event.animation(); animation && is<AnimationPlaybackEvent>(event))
+        animationPendingActivity = animation->makePendingActivity(*animation);
+    m_pendingAnimationEvents.append({ event, WTF::move(animationPendingActivity) });
+    if (m_shouldScheduleAnimationResolutionForNewPendingEvents)
+        scheduleAnimationResolution();
+}
+
+bool AnimationTimelinesController::hasPendingAnimationEventForAnimation(const WebAnimation& animation) const
+{
+    return m_pendingAnimationEvents.containsIf([&](auto& pendingEvent) {
+        return pendingEvent.event->animation() == &animation;
+    });
 }
 
 ReducedResolutionSeconds AnimationTimelinesController::liveCurrentTime() const
@@ -414,11 +629,17 @@ void AnimationTimelinesController::processPendingAnimations()
 
     ASSERT(!m_pendingAnimationsProcessingTaskCancellationGroup.hasPendingTask());
 
+    bool didSetPendingStartTime = false;
     auto pendingAnimations = std::exchange(m_pendingAnimations, { });
     for (Ref pendingAnimation : pendingAnimations) {
-        if (pendingAnimation->timeline() && pendingAnimation->timeline()->isMonotonic())
+        if (pendingAnimation->timeline() && pendingAnimation->timeline()->isMonotonic()) {
             pendingAnimation->setPendingStartTime(*m_cachedCurrentTime);
+            didSetPendingStartTime = true;
+        }
     }
+
+    if (didSetPendingStartTime)
+        scheduleAnimationResolution();
 }
 
 bool AnimationTimelinesController::isPendingTimelineAttachment(const WebAnimation& animation) const
@@ -434,8 +655,7 @@ void AnimationTimelinesController::scheduleAcceleratedEffectStackUpdateForTarget
         lazyInitialize(m_acceleratedEffectStackUpdater, makeUnique<AcceleratedEffectStackUpdater>());
     m_acceleratedEffectStackUpdater->scheduleUpdateForTarget(target);
 
-    if (RefPtr documentTimeline = m_document->existingTimeline())
-        documentTimeline->scheduleAcceleratedEffectStackUpdate();
+    scheduleAnimationResolution();
 }
 #endif
 

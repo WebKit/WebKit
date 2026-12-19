@@ -28,6 +28,7 @@
 
 #include "AXObjectCache.h"
 #include "AnchorPositionEvaluator.h"
+#include "AnimationTimelinesController.h"
 #include "AnimationTriggersController.h"
 #include "CSSFontSelector.h"
 #include "CSSPositionTryRule.h"
@@ -37,7 +38,6 @@
 #include "Document.h"
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
-#include "DocumentTimeline.h"
 #include "DocumentView.h"
 #include "EventTarget.h"
 #include "HTMLAreaElement.h"
@@ -1082,10 +1082,10 @@ ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolved
     } else if (!newStyleOriginatedAnimations.isEmpty()) {
         // If style-originated animations were not canceled, then we should make sure that
         // the creation of new style-originated animations during this update is known to the
-        // document's timeline as animation scheduling was paused for any animation created
-        // during this update.
-        if (RefPtr timeline = m_document->existingTimeline())
-            timeline->styleOriginatedAnimationsWereCreated();
+        // document's timelines controller as animation scheduling was paused for any animation
+        // created during this update.
+        if (CheckedPtr timelinesController = m_document->timelinesController())
+            timelinesController->styleOriginatedAnimationsWereCreated();
     }
 
     styleable.setHasDisplayAffectedByAnimations(animationsAffectedDisplay);

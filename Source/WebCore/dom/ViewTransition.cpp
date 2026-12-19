@@ -26,6 +26,7 @@
 #include "config.h"
 #include "ViewTransition.h"
 
+#include "AnimationTimelinesController.h"
 #include "CSSCustomIdentValue.h"
 #include "CSSFunctionValue.h"
 #include "CSSKeyframeRule.h"
@@ -37,7 +38,6 @@
 #include "ContainerNodeInlines.h"
 #include "ContextDestructionObserverInlines.h"
 #include "DocumentEventLoop.h"
-#include "DocumentTimeline.h"
 #include "DocumentView.h"
 #include "ElementInlines.h"
 #include "FrameSnapshotting.h"
@@ -1036,12 +1036,12 @@ void ViewTransition::handleTransitionFrame()
         if (!documentElement->animations(pseudoElementIdentifier))
             return false;
 
-        Ref timeline = protect(document())->timeline();
+        CheckedPtr timelinesController = document()->timelinesController();
         for (auto& animation : *documentElement->animations(pseudoElementIdentifier)) {
             auto playState = animation->playState();
             if (playState == WebAnimation::PlayState::Paused || playState == WebAnimation::PlayState::Running)
                 return true;
-            if (timeline->hasPendingAnimationEventForAnimation(animation))
+            if (timelinesController && timelinesController->hasPendingAnimationEventForAnimation(animation))
                 return true;
         }
         return false;
