@@ -17,7 +17,7 @@ fi
 UnifiedSourceCppFileCount=180
 UnifiedSourceCFileCount=0
 UnifiedSourceMmFileCount=16
-UnifiedSourceNonARCMmFileCount=80
+UnifiedSourceNonARCMmFileCount=85
 
 /usr/bin/env python3 "${BUILD_SCRIPTS_DIR}/generate-unified-source-bundles.py" --derived-sources-path "${BUILT_PRODUCTS_DIR}/DerivedSources/WebKit" --source-tree-path "${SRCROOT}" --max-cpp-bundle-count ${UnifiedSourceCppFileCount} --max-c-bundle-count ${UnifiedSourceCFileCount} --max-obj-c-bundle-count ${UnifiedSourceMmFileCount} --max-non-arc-obj-c-bundle-count ${UnifiedSourceNonARCMmFileCount} Sources.txt SourcesCocoa.txt "${ARGS[@]}" > /dev/null
 

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "PlatformCAAnimationRemote.h"
+#include "RemoteLayerBackingStoreBase.h"
 #include "RemoteSnapshotIdentifier.h"
 #include <WebCore/EventRegion.h>
 #include <WebCore/GraphicsLayerEnums.h>
@@ -46,7 +47,6 @@
 
 namespace WebKit {
 
-class RemoteLayerBackingStore;
 class RemoteLayerBackingStoreProperties;
 
 enum class LayerChangeIndex : size_t {
@@ -157,7 +157,7 @@ struct RemoteLayerBackingStoreOrProperties {
     RemoteLayerBackingStoreOrProperties(std::unique_ptr<RemoteLayerBackingStoreProperties>&&);
 
     // Used in the WebContent process.
-    std::unique_ptr<RemoteLayerBackingStore> store;
+    std::unique_ptr<RemoteLayerBackingStoreBase> store;
     // Used in the UI process.
     std::unique_ptr<RemoteLayerBackingStoreProperties> properties;
 };

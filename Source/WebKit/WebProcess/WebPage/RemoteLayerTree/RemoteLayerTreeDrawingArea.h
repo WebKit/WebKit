@@ -48,6 +48,7 @@ class TiledBacking;
 namespace WebKit {
 
 class RemoteLayerTreeContext;
+class ThreadSafeImageBufferSetFlusher;
 struct MainFrameData;
 struct RemoteLayerTreeCommitBundle;
 

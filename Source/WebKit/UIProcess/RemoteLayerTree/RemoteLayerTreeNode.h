@@ -26,10 +26,11 @@
 #pragma once
 
 #include "RemoteAnimationStack.h"
-#include "RemoteLayerBackingStore.h"
+#include "RemoteLayerBackingStoreProperties.h"
 #include <WebCore/EventRegion.h>
 #include <WebCore/IOSurface.h>
 #include <WebCore/LayerHostingContextIdentifier.h>
+#include <WebCore/PlatformCALayer.h>
 #include <WebCore/PlatformLayerIdentifier.h>
 #include <WebCore/RenderingResourceIdentifier.h>
 #include <WebCore/ScrollTypes.h>

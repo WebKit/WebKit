@@ -28,7 +28,6 @@
 
 #import "ArgumentCoders.h"
 #import "DynamicContentScalingImageBufferBackend.h"
-#import "GPUProcess.h"
 #import "ImageBufferBackendHandleSharing.h"
 #import "Logging.h"
 #import "PlatformCALayerRemote.h"
@@ -36,15 +35,8 @@
 #import "RemoteImageBufferSetProxy.h"
 #import "RemoteLayerBackingStoreCollection.h"
 #import "RemoteLayerTreeContext.h"
-#import "RemoteLayerTreeDrawingAreaProxy.h"
-#import "RemoteLayerTreeHost.h"
-#import "RemoteLayerTreeLayers.h"
-#import "RemoteLayerTreeNode.h"
 #import "RemoteRenderingBackendProxy.h"
-#import "WebPageProxy.h"
 #import "WebProcess.h"
-#import "WebProcessPool.h"
-#import "WebProcessProxy.h"
 #import <QuartzCore/QuartzCore.h>
 #import <WebCore/BifurcatedGraphicsContext.h>
 #import <WebCore/DynamicContentScalingTypes.h>
@@ -62,11 +54,6 @@
 #import <wtf/TZoneMalloc.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/text/TextStream.h>
-
-#if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
-#import "WKSeparatedImageView.h"
-#endif
-
 
 namespace WebKit {
 
@@ -158,7 +145,7 @@ void RemoteLayerBackingStore::ensureBackingStore(const Parameters& parameters)
             .colorSpace = colorSpace(),
             .contentsFormat = contentsFormat(),
             .bufferFormat = { pixelFormat(), useLosslessCompression },
-            .renderingMode = type() == RemoteLayerBackingStore::Type::IOSurface ? RenderingMode::Accelerated : RenderingMode::Unaccelerated,
+            .renderingMode = type() == RemoteLayerBackingStoreType::IOSurface ? RenderingMode::Accelerated : RenderingMode::Unaccelerated,
             .renderingPurpose = WebCore::RenderingPurpose::LayerBacking,
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
             .includeDisplayList = m_parameters.includeDisplayList,
@@ -265,7 +252,7 @@ void RemoteLayerBackingStore::encode(IPC::Encoder& encoder) const
     // on their async flusher.
     std::optional<ImageBufferBackendHandle> handle;
     if (m_contentsBufferHandle) {
-        ASSERT(m_parameters.type == Type::IOSurface);
+        ASSERT(m_parameters.type == RemoteLayerBackingStoreType::IOSurface);
         handle = ImageBufferBackendHandle { *m_contentsBufferHandle };
     }
 
@@ -284,29 +271,6 @@ void RemoteLayerBackingStore::encode(IPC::Encoder& encoder) const
     encoder << m_parameters.type;
 #if HAVE(SUPPORT_HDR_DISPLAY)
     encoder << m_maxRequestedEDRHeadroom;
-#endif
-}
-
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteLayerBackingStoreProperties);
-
-void RemoteLayerBackingStoreProperties::dump(TextStream& ts) const
-{
-    auto dumpBuffer = [&](ASCIILiteral name, const std::optional<BufferAndBackendInfo>& bufferInfo) {
-        ts.startGroup();
-        ts << name << ' ';
-        if (bufferInfo)
-            ts << bufferInfo->resourceIdentifier << " backend generation "_s << bufferInfo->backendGeneration;
-        else
-            ts << "none"_s;
-        ts.endGroup();
-    };
-    dumpBuffer("front buffer"_s, m_frontBufferInfo);
-    dumpBuffer("back buffer"_s, m_backBufferInfo);
-    dumpBuffer("secondaryBack buffer"_s, m_secondaryBackBufferInfo);
-
-    ts.dumpProperty("has buffer handle"_s, !!bufferHandle());
-#if HAVE(SUPPORT_HDR_DISPLAY)
-    ts.dumpProperty("requested-headroom", m_maxRequestedEDRHeadroom);
 #endif
 }
 
@@ -572,7 +536,7 @@ void RemoteLayerBackingStore::drawInContext(GraphicsContext& context)
 
     m_previouslyPaintedRect = dirtyBounds;
 #if HAVE(CGIOSURFACECONTEXT_FLUSH_QUEUE)
-    if (type() == Type::IOSurface) {
+    if (type() == RemoteLayerBackingStoreType::IOSurface) {
         m_needsFlush = true;
         submitDrawingCommands();
         return;
@@ -607,202 +571,6 @@ void RemoteLayerBackingStore::enumerateRectsBeingDrawn(GraphicsContext& context,
     }
 }
 
-RemoteLayerBackingStoreProperties::RemoteLayerBackingStoreProperties(ImageBufferBackendHandle&& handle, WebCore::PlaceholderFrameIdentifier frameIdentifier, bool opaque)
-    : m_bufferHandle(WTF::move(handle))
-    , m_contentsFrameIdentifier(frameIdentifier)
-    , m_isOpaque(opaque)
-    , m_type(RemoteLayerBackingStore::Type::IOSurface)
-{
-}
-
-RemoteLayerBackingStoreProperties::LayerContentsBufferInfo RemoteLayerBackingStoreProperties::layerContentsBufferFromBackendHandle(ImageBufferBackendHandle&& backendHandle, bool isDelegatedDisplay)
-{
-    bool hasExtendedDynamicRange = false;
-    RetainPtr<id> contents;
-    WTF::switchOn(backendHandle,
-        [&] (ShareableBitmap::Handle& handle) {
-            if (auto bitmap = ShareableBitmap::create(WTF::move(handle), SharedMemory::Protection::ReadOnly)) {
-                contents = bridge_id_cast(bitmap->createPlatformImage());
-                hasExtendedDynamicRange = bitmap->colorSpace().usesExtendedRange();
-            }
-        },
-        [&] (MachSendRight& machSendRight) {
-            if (auto surface = WebCore::IOSurface::createFromSendRight(WTF::move(machSendRight))) {
-#if ENABLE(PIXEL_FORMAT_RGBA16F)
-                if (surface->pixelFormat() == WebCore::IOSurface::Format::RGBA16F) {
-                    hasExtendedDynamicRange = true;
-#if HAVE(SUPPORT_HDR_DISPLAY_APIS)
-                    if (isDelegatedDisplay && !surface->contentEDRHeadroom())
-                        surface->loadContentEDRHeadroom();
-#endif
-                }
-#endif
-                if (surface->isVolatile())
-                    RELEASE_LOG_ERROR(RemoteLayerTree, "Received volatile IOSurface");
-                contents = surface->asCAIOSurfaceLayerContents();
-            }
-        }
-#if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
-        , [&] (WebCore::DynamicContentScalingDisplayList& handle) {
-            ASSERT_NOT_REACHED();
-        }
-#endif
-    );
-
-    return { contents, hasExtendedDynamicRange };
-}
-
-bool RemoteLayerBackingStoreProperties::applyBackingStoreToNode(RemoteLayerTreeNode& node, bool replayDynamicContentScalingDisplayListsIntoBackingStore, UIView* hostingView)
-{
-    RetainPtr layer = node.layer();
-    bool isDelegatedDisplay = !m_frontBufferInfo;
-
-    // FIXME: Ideally we'd just infer wantsExtendedDynamicRangeContent
-    // from the format of the buffer itself.
-    [layer setContentsOpaque:m_isOpaque];
-
-#if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
-    if (hostingView && [hostingView isKindOfClass:[WKSeparatedImageView class]]) {
-        if (m_bufferHandle) {
-            auto machSendRight = std::get<MachSendRight>(WTF::move(*m_bufferHandle));
-            auto surface = WebCore::IOSurface::createFromSendRight(WTF::move(machSendRight));
-            if (surface) {
-                [(WKSeparatedImageView *)hostingView setSurface:surface->surface()];
-                return true;
-            }
-        }
-        [(WKSeparatedImageView *)hostingView setSurface:nil];
-        return false;
-    }
-#endif
-
-    LayerContentsBufferInfo bufferInfo = lookupCachedBuffer(node);
-    // m_bufferHandle can be unset here if IPC with the GPU process timed out.
-    if (!bufferInfo.buffer && m_bufferHandle)
-        bufferInfo = layerContentsBufferFromBackendHandle(WTF::move(*m_bufferHandle), isDelegatedDisplay);
-
-    if (!bufferInfo.buffer) {
-        [layer _web_clearContents];
-        return false;
-    }
-
-#if HAVE(SUPPORT_HDR_DISPLAY_APIS)
-    ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    if (bufferInfo.hasExtendedDynamicRange) {
-        [layer setWantsExtendedDynamicRangeContent:true];
-        // Delegated contents set headroom via surface properties, not RemoteLayerBackingStore state.
-        if (isDelegatedDisplay)
-            [layer setContentsHeadroom:0.f];
-        else
-            [layer setContentsHeadroom:m_maxRequestedEDRHeadroom];
-    } else {
-        [layer setWantsExtendedDynamicRangeContent:false];
-        [layer setContentsHeadroom:0.f];
-    }
-    ALLOW_DEPRECATED_DECLARATIONS_END
-#endif
-
-#if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
-    if (m_displayListBufferHandle) {
-        ASSERT([layer isKindOfClass:[WKCompositingLayer class]]);
-        if (![layer isKindOfClass:[WKCompositingLayer class]])
-            return false;
-
-        [layer setDrawsAsynchronously:(m_type == RemoteLayerBackingStore::Type::IOSurface)];
-
-        if (!replayDynamicContentScalingDisplayListsIntoBackingStore) {
-            [layer setValue:@1 forKeyPath:WKDynamicContentScalingEnabledKey];
-            [layer setValue:@1 forKeyPath:WKDynamicContentScalingBifurcationEnabledKey];
-            [layer setValue:@([layer contentsScale]) forKeyPath:WKDynamicContentScalingBifurcationScaleKey];
-        }
-        [(WKCompositingLayer *)layer.get() _setWKContents:bufferInfo.buffer.get() withDisplayList:WTF::move(*m_displayListBufferHandle) replayForTesting:replayDynamicContentScalingDisplayListsIntoBackingStore];
-        return true;
-    } else
-        [layer _web_clearDynamicContentScalingDisplayListIfNeeded];
-#else
-    UNUSED_PARAM(replayDynamicContentScalingDisplayListsIntoBackingStore);
-#endif
-
-    [layer setContents:bufferInfo.buffer.get()];
-    if ([CALayer instancesRespondToSelector:@selector(contentsDirtyRect)]) {
-        if (m_paintedRect) {
-            FloatRect painted = *m_paintedRect;
-            painted.scale([layer contentsScale]);
-
-            // Most of the time layer.contentsDirtyRect should be the null rect, since CA clears this on every commit,
-            // but in some scenarios we don't get a CA commit for every remote layer tree transaction.
-            auto existingDirtyRect = [layer contentsDirtyRect];
-            if (CGRectIsNull(existingDirtyRect))
-                [layer setContentsDirtyRect:painted];
-            else
-                [layer setContentsDirtyRect:CGRectUnion(existingDirtyRect, painted)];
-        }
-    }
-    return true;
-}
-
-RemoteLayerBackingStoreProperties::LayerContentsBufferInfo RemoteLayerBackingStoreProperties::lookupCachedBuffer(RemoteLayerTreeNode& node)
-{
-    Vector<RemoteLayerTreeNode::CachedContentsBuffer> cachedBuffers = node.takeCachedContentsBuffers();
-
-    if (!m_frontBufferInfo)
-        return { { }, false };
-
-    cachedBuffers.removeAllMatching([&](const RemoteLayerTreeNode::CachedContentsBuffer& current) {
-        auto matches = [&](std::optional<BufferAndBackendInfo>& backendInfo) {
-            if (!backendInfo || *backendInfo != current.imageBufferInfo)
-                return false;
-            return true;
-        };
-        if (matches(m_frontBufferInfo))
-            return false;
-
-        if (matches(m_backBufferInfo))
-            return false;
-
-        if (matches(m_secondaryBackBufferInfo))
-            return false;
-
-        return true;
-    });
-
-    LayerContentsBufferInfo result = { { }, false };
-    for (auto& current : borrow(cachedBuffers)) {
-        if (m_frontBufferInfo->resourceIdentifier == current.imageBufferInfo.resourceIdentifier) {
-            result.buffer = current.buffer;
-#if ENABLE(PIXEL_FORMAT_RGBA16F)
-            if (current.ioSurface->pixelFormat() == WebCore::IOSurface::Format::RGBA16F)
-                result.hasExtendedDynamicRange = true;
-#endif
-            break;
-        }
-    }
-
-    if (!result.buffer && m_bufferHandle && std::holds_alternative<MachSendRight>(*m_bufferHandle)) {
-        if (auto surface = WebCore::IOSurface::createFromSendRight(std::get<MachSendRight>(*std::exchange(m_bufferHandle, std::nullopt)))) {
-            result.buffer = surface->asCAIOSurfaceLayerContents();
-#if ENABLE(PIXEL_FORMAT_RGBA16F)
-            if (surface->pixelFormat() == WebCore::IOSurface::Format::RGBA16F)
-                result.hasExtendedDynamicRange = true;
-#endif
-            if (surface->isVolatile())
-                RELEASE_LOG_ERROR(RemoteLayerTree, "Received volatile IOSurface");
-            cachedBuffers.append({ *m_frontBufferInfo, result.buffer, WTF::move(surface) });
-        }
-    }
-
-    node.setCachedContentsBuffers(WTF::move(cachedBuffers));
-    return result;
-}
-
-void RemoteLayerBackingStoreProperties::setBackendHandle(BufferSetBackendHandle& bufferSetHandle)
-{
-    m_bufferHandle = std::exchange(bufferSetHandle.bufferHandle, std::nullopt);
-    m_frontBufferInfo = bufferSetHandle.frontBufferInfo;
-    m_backBufferInfo = bufferSetHandle.backBufferInfo;
-    m_secondaryBackBufferInfo = bufferSetHandle.secondaryBackBufferInfo;
-}
-
 Vector<std::unique_ptr<ThreadSafeImageBufferSetFlusher>> RemoteLayerBackingStore::takePendingFlushers()
 {
     return std::exchange(m_frontBufferFlushers, { });
@@ -832,12 +600,6 @@ TextStream& operator<<(TextStream& ts, const RemoteLayerBackingStore& backingSto
     return ts;
 }
 
-TextStream& operator<<(TextStream& ts, const RemoteLayerBackingStoreProperties& properties)
-{
-    properties.dump(ts);
-    return ts;
-}
-
 TextStream& operator<<(TextStream& ts, BackingStoreNeedsDisplayReason reason)
 {
     switch (reason) {
@@ -850,8 +612,5 @@ TextStream& operator<<(TextStream& ts, BackingStoreNeedsDisplayReason reason)
 
     return ts;
 }
-
-RemoteLayerBackingStoreOrProperties::RemoteLayerBackingStoreOrProperties(std::unique_ptr<RemoteLayerBackingStoreProperties>&& properties)
-    : properties(WTF::move(properties)) { }
 
 } // namespace WebKit

@@ -91,8 +91,8 @@ header: "RemoteLayerTreeTransaction.h"
 #endif
 };
 
-header: "RemoteLayerBackingStore.h"
-[Nested] enum class WebKit::RemoteLayerBackingStore::Type : bool;
+header: "RemoteLayerBackingStoreProperties.h"
+enum class WebKit::RemoteLayerBackingStoreType : bool;
 
 [RValue, CustomHeader, LegacyPopulateFromEmptyConstructor] class WebKit::RemoteLayerBackingStoreProperties {
     std::optional<WebKit::ImageBufferBackendHandle> m_bufferHandle;
@@ -106,7 +106,7 @@ header: "RemoteLayerBackingStore.h"
     std::optional<WebCore::DynamicContentScalingDisplayList> m_displayListBufferHandle;
 #endif
     bool m_isOpaque;
-    WebKit::RemoteLayerBackingStore::Type m_type;
+    WebKit::RemoteLayerBackingStoreType m_type;
 #if HAVE(SUPPORT_HDR_DISPLAY)
     float m_maxRequestedEDRHeadroom;
 #endif
@@ -198,7 +198,7 @@ headers: "LayerProperties.h" "PlatformCALayerRemote.h"
 };
 
 [CustomEncoder, CustomHeader] struct WebKit::RemoteLayerBackingStoreOrProperties {
-    [NotSerialized] std::unique_ptr<RemoteLayerBackingStore> backingStore;
+    [NotSerialized] std::unique_ptr<RemoteLayerBackingStoreBase> backingStore;
     std::unique_ptr<WebKit::RemoteLayerBackingStoreProperties> properties;
 };
 

@@ -489,6 +489,7 @@ list(APPEND WebKit_SERIALIZATION_IN_FILES
     Shared/Cocoa/WebCoreArgumentCodersCocoa.serialization.in
 
     Shared/RemoteLayerTree/BufferAndBackendInfo.serialization.in
+    Shared/RemoteLayerTree/PlatformCAAnimationRemoteProperties.serialization.in
     Shared/RemoteLayerTree/RemoteLayerTree.serialization.in
     Shared/RemoteLayerTree/RemoteScrollingCoordinatorTransaction.serialization.in
     Shared/RemoteLayerTree/RemoteScrollingUIState.serialization.in
@@ -507,8 +508,6 @@ list(APPEND WebKit_SERIALIZATION_IN_FILES
     Shared/mac/CoreIPCDDSecureActionContext.serialization.in
     Shared/mac/PDFContextMenuItem.serialization.in
     Shared/mac/WebHitTestResultPlatformData.serialization.in
-
-    WebProcess/WebPage/RemoteLayerTree/PlatformCAAnimationRemoteProperties.serialization.in
 )
 
 

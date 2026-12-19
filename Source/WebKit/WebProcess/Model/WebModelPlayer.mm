@@ -1584,8 +1584,8 @@ std::optional<WebModelPlayer::PortalLayerBacking> WebModelPlayer::portalLayerBac
     if (!platformLayer)
         return std::nullopt;
 
-    CheckedPtr backingStore = platformLayer->properties().backingStoreOrProperties.store.get();
-    if (!backingStore || backingStore->type() != RemoteLayerBackingStore::Type::IOSurface)
+    CheckedPtr backingStore = platformLayer->backingStore();
+    if (!backingStore || backingStore->type() != RemoteLayerBackingStoreType::IOSurface)
         return std::nullopt;
 
     if (platformLayer->contentsFormat() != WebCore::ContentsFormat::RGBA8) {

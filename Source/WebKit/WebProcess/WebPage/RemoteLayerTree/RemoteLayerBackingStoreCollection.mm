@@ -124,7 +124,7 @@ Vector<std::unique_ptr<ThreadSafeImageBufferSetFlusher>> RemoteLayerBackingStore
     for (auto& layer : transaction.changedLayers()) {
         if (layer->properties().changedProperties & LayerChange::BackingStoreChanged) {
             needToScheduleVolatilityTimer = true;
-            if (CheckedPtr store = layer->properties().backingStoreOrProperties.store.get())
+            if (CheckedPtr store = layer->backingStore())
                 flushers.appendVector(store->takePendingFlushers());
         }
 

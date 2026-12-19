@@ -941,6 +941,7 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	Shared/Databases/IndexedDB/WebIDBResult.serialization.in \
 	Shared/RemoteLayerTree/RemoteLayerTree.serialization.in \
 	Shared/RemoteLayerTree/BufferAndBackendInfo.serialization.in \
+	Shared/RemoteLayerTree/PlatformCAAnimationRemoteProperties.serialization.in \
 	Shared/RemoteLayerTree/RemoteScrollingCoordinatorTransaction.serialization.in \
 	Shared/RemoteLayerTree/RemoteScrollingUIState.serialization.in \
 	Shared/cf/CFTypes.serialization.in \
@@ -1040,7 +1041,6 @@ SERIALIZATION_DESCRIPTION_FILES = \
 	WebProcess/Network/NetworkProcessConnectionInfo.serialization.in \
 	WebProcess/UserContent/InjectUserScriptImmediately.serialization.in \
 	WebProcess/WebCoreSupport/WebSpeechSynthesisVoice.serialization.in \
-	WebProcess/WebPage/RemoteLayerTree/PlatformCAAnimationRemoteProperties.serialization.in \
 	SharedPreferencesForWebProcess.serialization.in \
 	SecurityFlags.serialization.in \
 #

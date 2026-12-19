@@ -28,7 +28,7 @@
 #include "DrawingAreaInfo.h"
 #include "PlatformCAAnimationRemote.h"
 #include "PlaybackSessionContextIdentifier.h"
-#include "RemoteLayerBackingStore.h"
+#include "RemoteLayerBackingStoreProperties.h"
 #include <WebCore/FloatPoint3D.h>
 #include <WebCore/FloatRect.h>
 #include <WebCore/FloatSize.h>
@@ -63,6 +63,7 @@
 
 namespace WebKit {
 
+class PlatformCALayerRemote;
 struct LayerProperties;
 typedef HashMap<WebCore::PlatformLayerIdentifier, UniqueRef<LayerProperties>> LayerPropertiesMap;
 

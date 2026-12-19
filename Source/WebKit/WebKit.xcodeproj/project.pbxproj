@@ -135,7 +135,10 @@
 		0250C2512B5DCB2000D05C0B /* FindStringCallbackAggregator.h in Headers */ = {isa = PBXBuildFile; fileRef = 0250C24F2B5DCB0100D05C0B /* FindStringCallbackAggregator.h */; };
 		028648C62C3F5A3A00E474D4 /* WebExtensionAPISidePanel.h in Headers */ = {isa = PBXBuildFile; fileRef = 028648C52C3F5A2E00E474D4 /* WebExtensionAPISidePanel.h */; };
 		028D30772C616E8A004F4FC6 /* WebExtensionSidebar.h in Headers */ = {isa = PBXBuildFile; fileRef = 028D30762C616E8A004F4FC6 /* WebExtensionSidebar.h */; };
+		16193143C012BBD36901FD86 /* UnifiedSource84-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 996C64CD22917C4A75D4F932 /* UnifiedSource84-nonARC.mm */; };
+		1845E19BDABDDF3FD53B84F3 /* UnifiedSource85-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = B048E34B3D644A0D0B12E61B /* UnifiedSource85-nonARC.mm */; };
 		1C0B4E0A2F9A1B2C00D0E5A1 /* CocoaObjectForKeyHelpers.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C0B4E092F9A1B2C00D0E5A1 /* CocoaObjectForKeyHelpers.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		3379887B261A6BE3110BCA91 /* UnifiedSource81-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0A7F2C5D02D9515AF88F81A8 /* UnifiedSource81-nonARC.mm */; };
 		796DC0D3B1A166F82E3A24F3 /* WKRevealItemPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F446EDF1265EB3B60031DA8F /* WKRevealItemPresenter.swift */; };
 		CAFE0C0E2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0A2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h */; };
 		CAFE0C0F2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0B2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -188,6 +191,8 @@
 		073A63D02DC33DF80057A3F5 /* WKIntelligenceReplacementTextEffectCoordinator.h in Headers */ = {isa = PBXBuildFile; fileRef = 0735F31F2D3761A10003D029 /* WKIntelligenceReplacementTextEffectCoordinator.h */; };
 		073B199A2FEFB66B00BD5D69 /* WKAppKitGestureController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 073B19992FEFB66B00BD5D69 /* WKAppKitGestureController.swift */; };
 		2AB0AD37D6D841CB80BC6A27 /* WKAppKitGestureController+Arbitration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2AF5045C5214A10AD83C0AF /* WKAppKitGestureController+Arbitration.swift */; };
+		E00747F089F1689D3D3AD470 /* UnifiedSource82-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 4BCAE7D39095BE469A668140 /* UnifiedSource82-nonARC.mm */; };
+		F04F145CF45F61C254C8C135 /* UnifiedSource83-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 276F381FDD9C640CCBB14A8C /* UnifiedSource83-nonARC.mm */; };
 		F2AC4BE1E43849E3B7220761 /* WKAppKitGestureController+Clicks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A614530B059C483A8FF8B5FD /* WKAppKitGestureController+Clicks.swift */; };
 		2AB92BB13E8646739F2304E3 /* WKAppKitGestureController+Drag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD180E1D5A140659FA66F9E /* WKAppKitGestureController+Drag.swift */; };
 		69FC1FD1E0B34F689B6B8743 /* WKAppKitGestureController+ImageAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E25DD290FD4CA9BB61838F /* WKAppKitGestureController+ImageAnalysis.swift */; };
@@ -720,6 +725,7 @@
 		263172CF18B469490065B9C3 /* NativeWebTouchEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 263172CE18B469490065B9C3 /* NativeWebTouchEvent.h */; };
 		2684054418B85A630022C38B /* VisibleContentRectUpdateInfo.h in Headers */ = {isa = PBXBuildFile; fileRef = 2684054218B85A630022C38B /* VisibleContentRectUpdateInfo.h */; };
 		2684055318B86ED60022C38B /* ViewUpdateDispatcherMessages.h in Headers */ = {isa = PBXBuildFile; fileRef = 2684055118B86ED60022C38B /* ViewUpdateDispatcherMessages.h */; };
+		2686F57D2FE761D7414F9615 /* RemoteLayerBackingStorePropertiesUIProcess.h in Headers */ = {isa = PBXBuildFile; fileRef = 08BAE0B62F49A89EC964FB07 /* RemoteLayerBackingStorePropertiesUIProcess.h */; };
 		26F10BE819187E2E001D0E68 /* WKSyntheticTapGestureRecognizer.h in Headers */ = {isa = PBXBuildFile; fileRef = 26F10BE619187E2E001D0E68 /* WKSyntheticTapGestureRecognizer.h */; };
 		26F9A83B18A3468100AEB88A /* WKWebViewPrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = 26F9A83A18A3463F00AEB88A /* WKWebViewPrivate.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		2749F6442146561B008380BF /* InjectedBundleNodeHandle.cpp in Sources */ = {isa = PBXBuildFile; fileRef = BC4BEEAA120A0A5F00FBA0C7 /* InjectedBundleNodeHandle.cpp */; };
@@ -1735,6 +1741,7 @@
 		75A8D2C8187CCFAB00C39C9E /* WKWebsiteDataStore.h in Headers */ = {isa = PBXBuildFile; fileRef = 75A8D2C4187CCF9F00C39C9E /* WKWebsiteDataStore.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		75A8D2D6187D1C0E00C39C9E /* WKWebsiteDataStoreInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = 75A8D2D4187D1C0100C39C9E /* WKWebsiteDataStoreInternal.h */; };
 		762B748D120BC75C00819339 /* WKPreferencesRefPrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = 762B7484120BBA2D00819339 /* WKPreferencesRefPrivate.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		77B498602FB01000FC73FBEB /* RemoteLayerBackingStoreProperties.h in Headers */ = {isa = PBXBuildFile; fileRef = 62A292882FD9661A03B030AA /* RemoteLayerBackingStoreProperties.h */; };
 		7A1E2A851EEFE8920037A0E0 /* APINotificationProvider.h in Headers */ = {isa = PBXBuildFile; fileRef = 7A1E2A841EEFE88A0037A0E0 /* APINotificationProvider.h */; };
 		7A3ACE1B1EEEF79B00A864A4 /* APIInjectedBundlePageLoaderClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 7A3ACE1A1EEEF78C00A864A4 /* APIInjectedBundlePageLoaderClient.h */; };
 		7A3FECA221F7C09700F267CD /* StorageAccessStatus.h in Headers */ = {isa = PBXBuildFile; fileRef = 7A3FECA121F7C09700F267CD /* StorageAccessStatus.h */; };
@@ -3481,9 +3488,12 @@
 /* Begin PBXFileReference section */
 		3C44A2A3467D6C5176526485 /* FindMatchRectsCollector.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FindMatchRectsCollector.cpp; sourceTree = "<group>"; };
 		46AA53DEB212A1A205FE4972 /* WebsitePoliciesDataWebProcess.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebsitePoliciesDataWebProcess.h; sourceTree = "<group>"; };
+		4BCAE7D39095BE469A668140 /* UnifiedSource82-nonARC.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "UnifiedSource82-nonARC.mm"; sourceTree = "<group>"; };
 		5B944410FAF1557A1FA58660 /* WebsitePoliciesDataWebProcess.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WebsitePoliciesDataWebProcess.cpp; sourceTree = "<group>"; };
 		7E939466B6B1EE59F980C63F /* FindMatchRectsCollector.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FindMatchRectsCollector.h; sourceTree = "<group>"; };
 		910DECED082D4A4C19ACC8F2 /* WebHitTestResultDataWebProcess.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebHitTestResultDataWebProcess.h; sourceTree = "<group>"; };
+		996C64CD22917C4A75D4F932 /* UnifiedSource84-nonARC.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "UnifiedSource84-nonARC.mm"; sourceTree = "<group>"; };
+		B048E34B3D644A0D0B12E61B /* UnifiedSource85-nonARC.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "UnifiedSource85-nonARC.mm"; sourceTree = "<group>"; };
 		D7FECB1B1877C086A5A1AA74 /* DigitalCredentialsPresentment.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = DigitalCredentialsPresentment.mm; sourceTree = "<group>"; };
 		A10B52D125BBDAC46B45DB39 /* DigitalCredentialsPresentment.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DigitalCredentialsPresentment.h; sourceTree = "<group>"; };
 		5FB49B9D646A0CCC11FB4739 /* WKDocumentPictureInPictureWindowController.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WKDocumentPictureInPictureWindowController.mm; sourceTree = "<group>"; };
@@ -3529,9 +3539,12 @@
 		02789F0528D44ED800F77E40 /* WebGPUVertexBufferLayout.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = WebGPUVertexBufferLayout.serialization.in; sourceTree = "<group>"; };
 		028648C52C3F5A2E00E474D4 /* WebExtensionAPISidePanel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebExtensionAPISidePanel.h; sourceTree = "<group>"; };
 		028D30762C616E8A004F4FC6 /* WebExtensionSidebar.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebExtensionSidebar.h; sourceTree = "<group>"; };
+		0988AA28A762700C045263DE /* RemoteLayerBackingStoreBase.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteLayerBackingStoreBase.h; sourceTree = "<group>"; };
+		0A7F2C5D02D9515AF88F81A8 /* UnifiedSource81-nonARC.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "UnifiedSource81-nonARC.mm"; sourceTree = "<group>"; };
 		0D1147F60E7D37FF481F8C1B /* ContextMenuContextDataWebProcess.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ContextMenuContextDataWebProcess.cpp; sourceTree = "<group>"; };
 		1C0B4E092F9A1B2C00D0E5A1 /* CocoaObjectForKeyHelpers.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CocoaObjectForKeyHelpers.h; sourceTree = "<group>"; };
 		1D57F7303B1A2D564EB92486 /* CapturePreviewDeviceSelection.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CapturePreviewDeviceSelection.cpp; sourceTree = "<group>"; };
+		276F381FDD9C640CCBB14A8C /* UnifiedSource83-nonARC.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "UnifiedSource83-nonARC.mm"; sourceTree = "<group>"; };
 		8ACE28DB326302A048CEEE7C /* CapturePreviewLevelMeterState.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CapturePreviewLevelMeterState.cpp; sourceTree = "<group>"; };
 		CAFE0C0A2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MediaPermissionPromptCustomization.h; sourceTree = "<group>"; };
 		CAFE0C0B2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKMediaCapturePermissionPromptConfiguration.h; sourceTree = "<group>"; };
@@ -3792,6 +3805,7 @@
 		07FEBC9C2E036C6D004A6D5D /* WKMouseDeviceObserver.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKMouseDeviceObserver.mm; sourceTree = "<group>"; };
 		0867D6A5FE840307C02AAC07 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = /System/Library/Frameworks/AppKit.framework; sourceTree = "<absolute>"; };
 		089C1667FE841158C02AAC07 /* en */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		08BAE0B62F49A89EC964FB07 /* RemoteLayerBackingStorePropertiesUIProcess.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteLayerBackingStorePropertiesUIProcess.h; sourceTree = "<group>"; };
 		0AC0DE112CA2C611002C1A84 /* AsyncReplyID.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AsyncReplyID.h; sourceTree = "<group>"; };
 		0D078EB42E7387FA00A9B266 /* RemoteMesh.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteMesh.h; sourceTree = "<group>"; };
 		0D078EB52E7387FA00A9B266 /* RemoteMesh.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RemoteMesh.cpp; sourceTree = "<group>"; };
@@ -7088,6 +7102,7 @@
 		A1B2C3D42F10000200ABCD01 /* BidiWebExtensionAgent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BidiWebExtensionAgent.h; sourceTree = "<group>"; };
 		A1B2C3D42F10000300ABCD01 /* BidiWebExtensionAgent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BidiWebExtensionAgent.cpp; sourceTree = "<group>"; };
 		60A43CA5CE63E3E98F4A4001 /* WKCapturePreviewViewController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKCapturePreviewViewController.mm; sourceTree = "<group>"; };
+		62A292882FD9661A03B030AA /* RemoteLayerBackingStoreProperties.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteLayerBackingStoreProperties.h; sourceTree = "<group>"; };
 		63108F941F96719C00A0DB84 /* _WKApplicationManifest.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKApplicationManifest.h; sourceTree = "<group>"; };
 		63108F951F96719C00A0DB84 /* _WKApplicationManifest.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = _WKApplicationManifest.mm; sourceTree = "<group>"; };
 		63108F981F9671F700A0DB84 /* _WKApplicationManifestInternal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKApplicationManifestInternal.h; sourceTree = "<group>"; };
@@ -7651,6 +7666,7 @@
 		935BF8062936C9FC00B41326 /* CacheStorageRegistry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CacheStorageRegistry.h; sourceTree = "<group>"; };
 		935BF8082936CA2F00B41326 /* CacheStorageRegistry.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CacheStorageRegistry.cpp; sourceTree = "<group>"; };
 		93735EBA1C92986300336FA7 /* WKPreviewActionItemInternal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WKPreviewActionItemInternal.h; sourceTree = "<group>"; };
+		9383E8DC2F476787448BE04E /* RemoteLayerBackingStoreProperties.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RemoteLayerBackingStoreProperties.mm; sourceTree = "<group>"; };
 		9391074E1BF6BC65008C17AD /* WKPreviewElementInfoInternal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WKPreviewElementInfoInternal.h; sourceTree = "<group>"; };
 		9391F283121B38F500EBF7E8 /* WebFrameNetworkingContext.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebFrameNetworkingContext.h; sourceTree = "<group>"; };
 		9391F284121B38F500EBF7E8 /* WebFrameNetworkingContext.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebFrameNetworkingContext.mm; sourceTree = "<group>"; };
@@ -9090,6 +9106,7 @@
 		E838FCAF2DE90BF800703353 /* ISO18013MobileDocumentRequest+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ISO18013MobileDocumentRequest+Extras.swift"; sourceTree = "<group>"; };
 		E88885662DC914C400C572B8 /* WKISO18013Request.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKISO18013Request.h; sourceTree = "<group>"; };
 		E890313A2D96411E00AB0B09 /* DigitalCredentialsCoordinator.messages.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = DigitalCredentialsCoordinator.messages.in; sourceTree = "<group>"; };
+		E99FD2602FA889D77257D17D /* RemoteLayerBackingStorePropertiesUIProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RemoteLayerBackingStorePropertiesUIProcess.mm; sourceTree = "<group>"; };
 		EB0D312D275AE13300863D8F /* com.apple.webkit.webpushd.mac.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = com.apple.webkit.webpushd.mac.plist; sourceTree = "<group>"; };
 		EB0D312E275AE13300863D8F /* com.apple.webkit.webpushd.ios.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = com.apple.webkit.webpushd.ios.plist; sourceTree = "<group>"; };
 		EB0FBFA62B66C61E00269CC1 /* WKMarketplaceKit.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WKMarketplaceKit.swift; sourceTree = "<group>"; };
@@ -12161,8 +12178,6 @@
 				2DA049B5180CCD0A00AAFA9E /* GraphicsLayerCARemote.mm */,
 				0F5E200218E77051003EC3E5 /* PlatformCAAnimationRemote.h */,
 				0F5E200118E77051003EC3E5 /* PlatformCAAnimationRemote.mm */,
-				46D246242AFE954F00F24C94 /* PlatformCAAnimationRemoteProperties.h */,
-				46D246252AFE954F00F24C94 /* PlatformCAAnimationRemoteProperties.serialization.in */,
 				2DA049B2180CCCD300AAFA9E /* PlatformCALayerRemote.h */,
 				2DA049B1180CCCD300AAFA9E /* PlatformCALayerRemote.mm */,
 				2D8710151828415D0018FA01 /* PlatformCALayerRemoteCustom.h */,
@@ -12173,6 +12188,10 @@
 				2DC8D39325F2E16500CFCBAB /* PlatformCALayerRemoteModelHosting.mm */,
 				2D8949EE182044F600E898AA /* PlatformCALayerRemoteTiledBacking.cpp */,
 				2D8949EF182044F600E898AA /* PlatformCALayerRemoteTiledBacking.h */,
+				2D47B56B1810714E003A3AEE /* RemoteLayerBackingStore.h */,
+				2D47B56A1810714E003A3AEE /* RemoteLayerBackingStore.mm */,
+				2DDF731318E95060004F5A66 /* RemoteLayerBackingStoreCollection.h */,
+				2DDF731418E95060004F5A66 /* RemoteLayerBackingStoreCollection.mm */,
 				1AB16AE8164B3A8800290D62 /* RemoteLayerTreeContext.h */,
 				1AB16AE7164B3A8800290D62 /* RemoteLayerTreeContext.mm */,
 				1AB16ADC1648598400290D62 /* RemoteLayerTreeDrawingArea.h */,
@@ -12204,6 +12223,8 @@
 				7114EA422EBCB35600190912 /* RemoteAnimationUtilities.h */,
 				830F418D3D7B2FC6263763AF /* RemoteAnimationVisibility.h */,
 				5DC9B30730301148713A3FA5 /* RemoteAnimationVisibility.mm */,
+				08BAE0B62F49A89EC964FB07 /* RemoteLayerBackingStorePropertiesUIProcess.h */,
+				E99FD2602FA889D77257D17D /* RemoteLayerBackingStorePropertiesUIProcess.mm */,
 				1AB16AE01648656D00290D62 /* RemoteLayerTreeDrawingAreaProxy.h */,
 				0FF24A2F1879E4FE003ABF0C /* RemoteLayerTreeDrawingAreaProxy.messages.in */,
 				1AB16ADF1648656D00290D62 /* RemoteLayerTreeDrawingAreaProxy.mm */,
@@ -12307,10 +12328,11 @@
 				BCE579A42634836700F5C5E9 /* DynamicContentScalingImageBufferBackend.h */,
 				BCE579A52634836700F5C5E9 /* DynamicContentScalingImageBufferBackend.mm */,
 				5C19EF1A2A6657DA0022B4B3 /* LayerProperties.h */,
-				2D47B56B1810714E003A3AEE /* RemoteLayerBackingStore.h */,
-				2D47B56A1810714E003A3AEE /* RemoteLayerBackingStore.mm */,
-				2DDF731318E95060004F5A66 /* RemoteLayerBackingStoreCollection.h */,
-				2DDF731418E95060004F5A66 /* RemoteLayerBackingStoreCollection.mm */,
+				46D246242AFE954F00F24C94 /* PlatformCAAnimationRemoteProperties.h */,
+				46D246252AFE954F00F24C94 /* PlatformCAAnimationRemoteProperties.serialization.in */,
+				0988AA28A762700C045263DE /* RemoteLayerBackingStoreBase.h */,
+				62A292882FD9661A03B030AA /* RemoteLayerBackingStoreProperties.h */,
+				9383E8DC2F476787448BE04E /* RemoteLayerBackingStoreProperties.mm */,
 				5CE77801297BA396000BA9CF /* RemoteLayerTree.serialization.in */,
 				A6EB76B251B844C7BCAAAF04 /* RemoteLayerTreeCommitBundle.h */,
 				6C34CFE92ECBCF1C00DB2185 /* RemoteLayerTreeCommitBundle.mm */,
@@ -12604,10 +12626,15 @@
 				2D7DED1A21269E4C00B9F73C /* UnifiedSource79.cpp */,
 				2D54C2FA212F3B310049C174 /* UnifiedSource80-nonARC.mm */,
 				2D7DECCD21269E4C00B9F73C /* UnifiedSource80.cpp */,
+				0A7F2C5D02D9515AF88F81A8 /* UnifiedSource81-nonARC.mm */,
 				2D8508B5212E33E9000EF46C /* UnifiedSource81.cpp */,
+				4BCAE7D39095BE469A668140 /* UnifiedSource82-nonARC.mm */,
 				2D8508BA212E33EA000EF46C /* UnifiedSource82.cpp */,
+				276F381FDD9C640CCBB14A8C /* UnifiedSource83-nonARC.mm */,
 				2D8508C1212E33EC000EF46C /* UnifiedSource83.cpp */,
+				996C64CD22917C4A75D4F932 /* UnifiedSource84-nonARC.mm */,
 				2D8508B6212E33EA000EF46C /* UnifiedSource84.cpp */,
+				B048E34B3D644A0D0B12E61B /* UnifiedSource85-nonARC.mm */,
 				2D8508C0212E33EC000EF46C /* UnifiedSource85.cpp */,
 				2D8508B9212E33EA000EF46C /* UnifiedSource86.cpp */,
 				2D8508B3212E33E9000EF46C /* UnifiedSource87.cpp */,
@@ -19234,6 +19261,8 @@
 				F451C0FE2703B263002BA03B /* RemoteGraphicsContextProxy.h in Headers */,
 				2D47B56D1810714E003A3AEE /* RemoteLayerBackingStore.h in Headers */,
 				2DDF731518E95060004F5A66 /* RemoteLayerBackingStoreCollection.h in Headers */,
+				77B498602FB01000FC73FBEB /* RemoteLayerBackingStoreProperties.h in Headers */,
+				2686F57D2FE761D7414F9615 /* RemoteLayerBackingStorePropertiesUIProcess.h in Headers */,
 				5F4D67D682584880B7E5A569 /* RemoteLayerTreeCommitBundle.h in Headers */,
 				1AB16AEA164B3A8800290D62 /* RemoteLayerTreeContext.h in Headers */,
 				1AB16ADE1648598400290D62 /* RemoteLayerTreeDrawingArea.h in Headers */,
@@ -22872,10 +22901,15 @@
 				2D11B7DC2126A283006F8878 /* UnifiedSource79.cpp in Sources */,
 				2D54C30E212F3B330049C174 /* UnifiedSource80-nonARC.mm in Sources */,
 				2D11B7DD2126A283006F8878 /* UnifiedSource80.cpp in Sources */,
+				3379887B261A6BE3110BCA91 /* UnifiedSource81-nonARC.mm in Sources */,
 				2D8508C9212E33ED000EF46C /* UnifiedSource81.cpp in Sources */,
+				E00747F089F1689D3D3AD470 /* UnifiedSource82-nonARC.mm in Sources */,
 				2D8508CE212E33ED000EF46C /* UnifiedSource82.cpp in Sources */,
+				F04F145CF45F61C254C8C135 /* UnifiedSource83-nonARC.mm in Sources */,
 				2D8508D5212E33ED000EF46C /* UnifiedSource83.cpp in Sources */,
+				16193143C012BBD36901FD86 /* UnifiedSource84-nonARC.mm in Sources */,
 				2D8508CA212E33ED000EF46C /* UnifiedSource84.cpp in Sources */,
+				1845E19BDABDDF3FD53B84F3 /* UnifiedSource85-nonARC.mm in Sources */,
 				2D8508D4212E33ED000EF46C /* UnifiedSource85.cpp in Sources */,
 				2D8508CD212E33ED000EF46C /* UnifiedSource86.cpp in Sources */,
 				2D8508C7212E33ED000EF46C /* UnifiedSource87.cpp in Sources */,

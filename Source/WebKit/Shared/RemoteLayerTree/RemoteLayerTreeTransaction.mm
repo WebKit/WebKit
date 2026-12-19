@@ -406,6 +406,9 @@ RemoteLayerTreeTransaction::LayerCreationProperties::LayerCreationProperties(Lay
 
 auto RemoteLayerTreeTransaction::LayerCreationProperties::operator=(LayerCreationProperties&&) -> LayerCreationProperties& = default;
 
+RemoteLayerBackingStoreOrProperties::RemoteLayerBackingStoreOrProperties(std::unique_ptr<RemoteLayerBackingStoreProperties>&& properties)
+    : properties(WTF::move(properties)) { }
+
 RemoteLayerBackingStoreOrProperties::~RemoteLayerBackingStoreOrProperties() = default;
 
 RemoteLayerTreeTransaction::LayerCreationProperties::LayerCreationProperties(Markable<WebCore::PlatformLayerIdentifier> layerID, WebCore::PlatformCALayer::LayerType type, std::optional<RemoteLayerTreeTransaction::LayerCreationProperties::VideoElementData>&& videoElementData, RemoteLayerTreeTransaction::LayerCreationProperties::AdditionalData&& additionalData)
@@ -482,8 +485,8 @@ void ArgumentCoder<WebKit::ChangedLayers>::encode(Encoder& encoder, const WebKit
     }
 }
 
-template<> struct ArgumentCoder<WebKit::RemoteLayerBackingStore> {
-    static void encode(Encoder& encoder, const WebKit::RemoteLayerBackingStore& store)
+template<> struct ArgumentCoder<WebKit::RemoteLayerBackingStoreBase> {
+    static void encode(Encoder& encoder, const WebKit::RemoteLayerBackingStoreBase& store)
     {
         store.encode(encoder);
     }
@@ -492,10 +495,10 @@ template<> struct ArgumentCoder<WebKit::RemoteLayerBackingStore> {
 
 void ArgumentCoder<WebKit::RemoteLayerBackingStoreOrProperties>::encode(Encoder& encoder, const WebKit::RemoteLayerBackingStoreOrProperties& instance)
 {
-    // The web content process has a std::unique_ptr<RemoteLayerBackingStore> but we want it to decode
+    // The web content process has a std::unique_ptr<RemoteLayerBackingStoreBase> but we want it to decode
     // in the UI process as a std::unique_ptr<RemoteLayerBackingStoreProperties>.
     ASSERT(isInWebProcess());
-    CheckedPtr store = instance.store.get();
+    auto* store = instance.store.get();
     bool hasFrontBuffer = store && store->hasFrontBuffer();
     encoder << hasFrontBuffer;
     if (hasFrontBuffer)

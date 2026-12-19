@@ -29,7 +29,7 @@
 #import "AuxiliaryProcessProxy.h"
 #import "LayerProperties.h"
 #import "Logging.h"
-#import "RemoteLayerBackingStore.h"
+#import "RemoteLayerBackingStorePropertiesUIProcess.h"
 #import "RemoteLayerTreeCommitBundle.h"
 #import "RemoteLayerTreeDrawingAreaProxy.h"
 #import "RemoteLayerTreePropertyApplier.h"
@@ -410,7 +410,7 @@ bool RemoteLayerTreeHost::completeDisplayOnlyImage(RemoteSnapshotIdentifier imag
     auto iterator = displayOnlyImages->find(image);
     if (iterator == displayOnlyImages->end())
         return false;
-    auto contents = RemoteLayerBackingStoreProperties::layerContentsBufferFromBackendHandle(WTF::move(handle), true);
+    auto contents = layerContentsBufferFromBackendHandle(WTF::move(handle), true);
     if (!contents.buffer)
         return false;
     iterator->value = WTF::move(contents.buffer);

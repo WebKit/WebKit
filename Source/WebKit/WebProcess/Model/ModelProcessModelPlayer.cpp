@@ -664,8 +664,8 @@ static std::optional<PortalLayerBacking> portalLayerBacking(WebCore::GraphicsLay
     if (!platformLayer)
         return std::nullopt;
 
-    CheckedPtr backingStore = platformLayer->properties().backingStoreOrProperties.store.get();
-    if (!backingStore || backingStore->type() != RemoteLayerBackingStore::Type::IOSurface)
+    CheckedPtr backingStore = platformLayer->backingStore();
+    if (!backingStore || backingStore->type() != RemoteLayerBackingStoreType::IOSurface)
         return std::nullopt;
 
     RefPtr bufferSet = backingStore->bufferSet();

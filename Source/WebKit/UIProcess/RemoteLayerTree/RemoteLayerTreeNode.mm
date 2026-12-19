@@ -26,6 +26,7 @@
 #import "config.h"
 #import "RemoteLayerTreeNode.h"
 
+#import "RemoteLayerBackingStorePropertiesUIProcess.h"
 #import "RemoteLayerTreeHost.h"
 #import "RemoteLayerTreeLayers.h"
 #import <QuartzCore/CALayer.h>
@@ -158,7 +159,7 @@ void RemoteLayerTreeNode::applyBackingStore(RemoteLayerTreeHost* host, RemoteLay
     hostingView = uiView();
 #endif
 
-    bool applied = properties.applyBackingStoreToNode(*this, host->replayDynamicContentScalingDisplayListsIntoBackingStore(), hostingView.get());
+    bool applied = applyBackingStoreToNode(properties, *this, host->replayDynamicContentScalingDisplayListsIntoBackingStore(), hostingView.get());
     setAsyncContentsIdentifier(applied ? properties.contentsFrameIdentifier() : std::nullopt);
 }
 

@@ -25,11 +25,12 @@
 
 #pragma once
 
-#include "BufferAndBackendInfo.h"
 #include "BufferIdentifierSet.h"
 #include "ImageBufferBackendHandle.h"
 #include "ImageBufferSetIdentifier.h"
 #include "RemoteImageBufferSetProxy.h"
+#include "RemoteLayerBackingStoreBase.h"
+#include "RemoteLayerBackingStoreProperties.h"
 #include <WebCore/FloatRect.h>
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/PlaceholderFrameIdentifier.h>
@@ -38,11 +39,11 @@
 #include <wtf/MachSendRight.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/TypeCasts.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/WeakRef.h>
 
 OBJC_CLASS CALayer;
-OBJC_CLASS UIView;
 
 namespace WebCore {
 class NativeImage;
@@ -54,8 +55,6 @@ namespace WebKit {
 
 class PlatformCALayerRemote;
 class RemoteLayerBackingStoreCollection;
-class RemoteLayerTreeNode;
-class RemoteLayerTreeHost;
 class ThreadSafeImageBufferSetFlusher;
 enum class SwapBuffersDisplayRequirement : uint8_t;
 struct PlatformCALayerRemoteDelegatedContents;
@@ -68,7 +67,7 @@ enum class BackingStoreNeedsDisplayReason : uint8_t {
     HasDirtyRegion,
 };
 
-class RemoteLayerBackingStore final : public CanMakeWeakPtr<RemoteLayerBackingStore>, public CanMakeCheckedPtr<RemoteLayerBackingStore>, public ImageBufferSetClient {
+class RemoteLayerBackingStore final : public CanMakeWeakPtr<RemoteLayerBackingStore>, public CanMakeCheckedPtr<RemoteLayerBackingStore>, public ImageBufferSetClient, public RemoteLayerBackingStoreBase {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerBackingStore);
     WTF_MAKE_NONCOPYABLE(RemoteLayerBackingStore);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerBackingStore);
@@ -83,13 +82,8 @@ public:
     void decrementCheckedPtrCount() const final { CanMakeCheckedPtr::decrementCheckedPtrCount(); }
     void setDidBeginCheckedPtrDeletion() final { CanMakeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
 
-    enum class Type : bool {
-        IOSurface,
-        Bitmap
-    };
-
     struct Parameters {
-        Type type { Type::Bitmap };
+        RemoteLayerBackingStoreType type { RemoteLayerBackingStoreType::Bitmap };
         WebCore::FloatSize size;
         WebCore::ColorSpace colorSpace { WebCore::ColorSpace::SRGB() };
         WebCore::ContentsFormat contentsFormat { WebCore::ContentsFormat::RGBA8 };
@@ -136,7 +130,7 @@ public:
     WebCore::ContentsFormat contentsFormat() const { return m_parameters.contentsFormat; }
     WebCore::ColorSpace colorSpace() const { return m_parameters.colorSpace; }
     NODELETE WebCore::PixelFormat pixelFormat() const;
-    Type type() const { return m_parameters.type; }
+    RemoteLayerBackingStoreType type() const { return m_parameters.type; }
     bool isOpaque() const { return m_parameters.isOpaque; }
     NODELETE unsigned bytesPerPixel() const;
     bool supportsPartialRepaint() const;
@@ -144,11 +138,11 @@ public:
 
     NODELETE PlatformCALayerRemote& layer() const;
 
-    void encode(IPC::Encoder&) const;
+    void encode(IPC::Encoder&) const final;
 
     void enumerateRectsBeingDrawn(WebCore::GraphicsContext&, void (^)(WebCore::FloatRect));
 
-    bool hasFrontBuffer() const;
+    bool hasFrontBuffer() const final;
     bool frontBufferMayBeVolatile() const;
 
     Vector<std::unique_ptr<ThreadSafeImageBufferSetFlusher>> takePendingFlushers();
@@ -208,64 +202,12 @@ private:
     bool m_cleared { true };
 };
 
-// The subset of RemoteLayerBackingStore that gets serialized into the UI
-// process, and gets applied to the CALayer.
-class RemoteLayerBackingStoreProperties {
-    WTF_MAKE_TZONE_ALLOCATED(RemoteLayerBackingStoreProperties);
-    WTF_MAKE_NONCOPYABLE(RemoteLayerBackingStoreProperties);
-public:
-    RemoteLayerBackingStoreProperties() = default;
-    RemoteLayerBackingStoreProperties(RemoteLayerBackingStoreProperties&&) = default;
-    RemoteLayerBackingStoreProperties(ImageBufferBackendHandle&&, WebCore::PlaceholderFrameIdentifier, bool opaque);
-
-    // Returns false if the layer was left without the contents, because they could not be mapped.
-    bool applyBackingStoreToNode(RemoteLayerTreeNode&, bool replayDynamicContentScalingDisplayListsIntoBackingStore, UIView* hostingView);
-
-    const std::optional<ImageBufferBackendHandle>& bufferHandle() const LIFETIME_BOUND { return m_bufferHandle; };
-
-    struct LayerContentsBufferInfo {
-        RetainPtr<id> buffer;
-        bool hasExtendedDynamicRange;
-    };
-
-    static LayerContentsBufferInfo layerContentsBufferFromBackendHandle(ImageBufferBackendHandle&&, bool isDelegatedDisplay);
-
-    void dump(WTF::TextStream&) const;
-
-    std::optional<ImageBufferSetIdentifier> bufferSetIdentifier() { return m_bufferSet; }
-    void setBackendHandle(BufferSetBackendHandle&);
-
-    std::optional<WebCore::PlaceholderFrameIdentifier> contentsFrameIdentifier() const { return m_contentsFrameIdentifier; };
-
-private:
-    friend struct IPC::ArgumentCoder<RemoteLayerBackingStoreProperties>;
-
-    LayerContentsBufferInfo lookupCachedBuffer(RemoteLayerTreeNode&);
-
-    std::optional<ImageBufferBackendHandle> m_bufferHandle;
-
-    std::optional<ImageBufferSetIdentifier> m_bufferSet;
-
-    std::optional<BufferAndBackendInfo> m_frontBufferInfo;
-    std::optional<BufferAndBackendInfo> m_backBufferInfo;
-    std::optional<BufferAndBackendInfo> m_secondaryBackBufferInfo;
-    std::optional<WebCore::PlaceholderFrameIdentifier> m_contentsFrameIdentifier;
-
-    std::optional<WebCore::IntRect> m_paintedRect;
-
-#if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
-    std::optional<WebCore::DynamicContentScalingDisplayList> m_displayListBufferHandle;
-#endif
-
-    bool m_isOpaque { false };
-    RemoteLayerBackingStore::Type m_type;
-#if HAVE(SUPPORT_HDR_DISPLAY)
-    float m_maxRequestedEDRHeadroom { 1 };
-#endif
-};
-
 WTF::TextStream& operator<<(WTF::TextStream&, BackingStoreNeedsDisplayReason);
 WTF::TextStream& operator<<(WTF::TextStream&, const RemoteLayerBackingStore&);
-WTF::TextStream& operator<<(WTF::TextStream&, const RemoteLayerBackingStoreProperties&);
 
 } // namespace WebKit
+
+// RemoteLayerBackingStoreBase's constructor is private to RemoteLayerBackingStore, its only subclass.
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebKit::RemoteLayerBackingStore)
+    static bool isType(const WebKit::RemoteLayerBackingStoreBase&) { return true; }
+SPECIALIZE_TYPE_TRAITS_END()

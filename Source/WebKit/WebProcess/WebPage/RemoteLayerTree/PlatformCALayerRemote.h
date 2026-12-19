@@ -49,6 +49,8 @@ enum class GraphicsLayerCustomAppearance : bool;
 
 namespace WebKit {
 
+class RemoteLayerBackingStore;
+
 using LayerHostingContextID = uint32_t;
 
 struct PlatformCALayerRemoteDelegatedContents {
@@ -276,6 +278,7 @@ public:
 
     LayerProperties& properties() LIFETIME_BOUND { return m_properties; }
     const LayerProperties& properties() const LIFETIME_BOUND { return m_properties; }
+    RemoteLayerBackingStore* backingStore() const;
 
     void didCommit();
 

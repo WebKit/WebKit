@@ -252,8 +252,7 @@ Shared/mac/WebGestureEvent.cpp
 
 Shared/RemoteLayerTree/DynamicContentScalingBifurcatedImageBuffer.mm @nonARC
 Shared/RemoteLayerTree/DynamicContentScalingImageBufferBackend.mm @nonARC
-Shared/RemoteLayerTree/RemoteLayerBackingStore.mm @nonARC
-Shared/RemoteLayerTree/RemoteLayerBackingStoreCollection.mm @nonARC
+Shared/RemoteLayerTree/RemoteLayerBackingStoreProperties.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerTreeCommitBundle.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerTreeTransaction.mm @nonARC
 Shared/RemoteLayerTree/RemoteScrollingCoordinatorTransaction.cpp
@@ -723,6 +722,7 @@ UIProcess/RemoteLayerTree/RemoteAnimationUtilities.cpp
 UIProcess/RemoteLayerTree/RemoteAnimationVisibility.mm
 UIProcess/RemoteLayerTree/RemoteMonotonicTimeline.cpp
 UIProcess/RemoteLayerTree/RemoteMonotonicTimelineRegistry.cpp
+UIProcess/RemoteLayerTree/RemoteLayerBackingStorePropertiesUIProcess.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteLayerTreeDrawingAreaProxy.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteLayerTreeFindOverlay.mm
 UIProcess/RemoteLayerTree/RemoteLayerTreeHost.mm @nonARC
@@ -935,6 +935,8 @@ WebProcess/WebPage/RemoteLayerTree/PlatformCALayerRemoteCustom.mm @nonARC @cost:
 WebProcess/WebPage/RemoteLayerTree/PlatformCALayerRemoteHost.mm @nonARC
 WebProcess/WebPage/RemoteLayerTree/PlatformCALayerRemoteModelHosting.mm @nonARC
 WebProcess/WebPage/RemoteLayerTree/PlatformCALayerRemoteTiledBacking.cpp
+WebProcess/WebPage/RemoteLayerTree/RemoteLayerBackingStore.mm @nonARC
+WebProcess/WebPage/RemoteLayerTree/RemoteLayerBackingStoreCollection.mm @nonARC
 WebProcess/WebPage/RemoteLayerTree/RemoteLayerTreeContext.mm @nonARC @cost:4
 WebProcess/WebPage/RemoteLayerTree/RemoteLayerTreeDrawingArea.mm @nonARC @no-unify-when(bundle<=8) @cost:4
 WebProcess/WebPage/RemoteLayerTree/RemoteScrollbarsController.mm @nonARC
