@@ -270,8 +270,7 @@ Vector<hb_feature_t> FontCache::computeFeatures(const FontDescription& fontDescr
     bool shouldDisableLigaturesForSpacing = fontDescription.shouldDisableLigaturesForSpacing();
 
     // clig and liga are on by default in HarfBuzz.
-    auto commonLigatures = fontDescription.variantCommonLigatures();
-    if (shouldDisableLigaturesForSpacing || (commonLigatures == FontVariantLigatures::No || (commonLigatures == FontVariantLigatures::Normal && optimizeSpeed))) {
+    if (shouldDisableLigaturesForSpacing || (optimizeSpeed && fontDescription.variantCommonLigatures() == FontVariantLigatures::Normal)) {
         featuresToBeApplied.set(fontFeatureTag("liga"), 0);
         featuresToBeApplied.set(fontFeatureTag("clig"), 0);
     }
@@ -279,19 +278,10 @@ Vector<hb_feature_t> FontCache::computeFeatures(const FontDescription& fontDescr
     if (shouldDisableLigaturesForSpacing) {
         featuresToBeApplied.set(fontFeatureTag("dlig"), 0);
         featuresToBeApplied.set(fontFeatureTag("hlig"), 0);
-    } else {
-        auto discretionaryLigatures = fontDescription.variantDiscretionaryLigatures();
-        if (discretionaryLigatures == FontVariantLigatures::Yes)
-            featuresToBeApplied.set(fontFeatureTag("dlig"), 1);
-
-        auto historicalLigatures = fontDescription.variantHistoricalLigatures();
-        if (historicalLigatures == FontVariantLigatures::Yes)
-            featuresToBeApplied.set(fontFeatureTag("hlig"), 1);
     }
 
     // calt is on by default in HarfBuzz.
-    auto contextualAlternates = fontDescription.variantContextualAlternates();
-    if (shouldDisableLigaturesForSpacing || (contextualAlternates == FontVariantLigatures::No || (contextualAlternates == FontVariantLigatures::Normal && optimizeSpeed)))
+    if (shouldDisableLigaturesForSpacing || (optimizeSpeed && fontDescription.variantContextualAlternates() == FontVariantLigatures::Normal))
         featuresToBeApplied.set(fontFeatureTag("calt"), 0);
 
     switch (fontDescription.widthVariant()) {
@@ -307,87 +297,6 @@ Vector<hb_feature_t> FontCache::computeFeatures(const FontDescription& fontDescr
         featuresToBeApplied.set(fontFeatureTag("qwid"), 1);
         break;
     }
-
-    switch (fontDescription.variantEastAsianVariant()) {
-    case FontVariantEastAsianVariant::Normal:
-        break;
-    case FontVariantEastAsianVariant::Jis78:
-        featuresToBeApplied.set(fontFeatureTag("jp78"), 1);
-        break;
-    case FontVariantEastAsianVariant::Jis83:
-        featuresToBeApplied.set(fontFeatureTag("jp83"), 1);
-        break;
-    case FontVariantEastAsianVariant::Jis90:
-        featuresToBeApplied.set(fontFeatureTag("jp90"), 1);
-        break;
-    case FontVariantEastAsianVariant::Jis04:
-        featuresToBeApplied.set(fontFeatureTag("jp04"), 1);
-        break;
-    case FontVariantEastAsianVariant::Simplified:
-        featuresToBeApplied.set(fontFeatureTag("smpl"), 1);
-        break;
-    case FontVariantEastAsianVariant::Traditional:
-        featuresToBeApplied.set(fontFeatureTag("trad"), 1);
-        break;
-    }
-
-    switch (fontDescription.variantEastAsianWidth()) {
-    case FontVariantEastAsianWidth::Normal:
-        break;
-    case FontVariantEastAsianWidth::Full:
-        featuresToBeApplied.set(fontFeatureTag("fwid"), 1);
-        break;
-    case FontVariantEastAsianWidth::Proportional:
-        featuresToBeApplied.set(fontFeatureTag("pwid"), 1);
-        break;
-    }
-
-    switch (fontDescription.variantEastAsianRuby()) {
-    case FontVariantEastAsianRuby::Normal:
-        break;
-    case FontVariantEastAsianRuby::Yes:
-        featuresToBeApplied.set(fontFeatureTag("ruby"), 1);
-        break;
-    }
-
-    switch (fontDescription.variantNumericFigure()) {
-    case FontVariantNumericFigure::Normal:
-        break;
-    case FontVariantNumericFigure::LiningNumbers:
-        featuresToBeApplied.set(fontFeatureTag("lnum"), 1);
-        break;
-    case FontVariantNumericFigure::OldStyleNumbers:
-        featuresToBeApplied.set(fontFeatureTag("onum"), 1);
-        break;
-    }
-
-    switch (fontDescription.variantNumericSpacing()) {
-    case FontVariantNumericSpacing::Normal:
-        break;
-    case FontVariantNumericSpacing::ProportionalNumbers:
-        featuresToBeApplied.set(fontFeatureTag("pnum"), 1);
-        break;
-    case FontVariantNumericSpacing::TabularNumbers:
-        featuresToBeApplied.set(fontFeatureTag("tnum"), 1);
-        break;
-    }
-
-    switch (fontDescription.variantNumericFraction()) {
-    case FontVariantNumericFraction::Normal:
-        break;
-    case FontVariantNumericFraction::DiagonalFractions:
-        featuresToBeApplied.set(fontFeatureTag("frac"), 1);
-        break;
-    case FontVariantNumericFraction::StackedFractions:
-        featuresToBeApplied.set(fontFeatureTag("afrc"), 1);
-        break;
-    }
-
-    if (fontDescription.variantNumericOrdinal() == FontVariantNumericOrdinal::Yes)
-        featuresToBeApplied.set(fontFeatureTag("ordn"), 1);
-
-    if (fontDescription.variantNumericSlashedZero() == FontVariantNumericSlashedZero::Yes)
-        featuresToBeApplied.set(fontFeatureTag("zero"), 1);
 
     // 5. Font features implied by the value of ‘font-feature-settings’ property.
     for (auto& newFeature : fontDescription.featureSettings())
