@@ -52,6 +52,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-isolate-override-010.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-isolate-override-011.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-isolate-override-012.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-nested-inline-padding-001-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-nested-inline-padding-002-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-normal-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-normal-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-normal-003.html
@@ -87,6 +89,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-plaintext-010.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-plaintext-011.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-plaintext-br-001-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-plaintext-br-002-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-table-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-unset-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/bidi-unset-002.html
@@ -135,6 +138,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/margin-collapse-022-023-2.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/mongolian-orientation-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/mongolian-span-001-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/orthogonal-cell-rowspan-001-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/orthogonal-cell-rowspan-002-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/orthogonal-cell-rowspan-003-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/orthogonal-cell-rowspan-004-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/outline-inline-block-vrl-006.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/outline-inline-vlr-006.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/outline-inline-vrl-006.html
@@ -154,6 +161,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/tcy-white-space-processing-002-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/tcy-white-space-processing-003-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/text-combine-upright-decorations-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/text-combine-upright-generated-content-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/text-combine-upright-inherit-all-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/text-combine-upright-inherit-all-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/reference/text-combine-upright-layout-rules-001-ref.html
