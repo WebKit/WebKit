@@ -113,6 +113,50 @@ public:
     }
 };
 
+// Vehicle has a ClassForTag, so a generic lambda can be the catch-all.
+class Vehicle {
+public:
+    enum class Type : uint8_t {
+        Car,
+        Sailboat,
+        Motorboat,
+        Rocket,
+        HighestEnumValue = Rocket,
+    };
+
+    explicit Vehicle(Type type)
+        : m_type(type)
+    {
+    }
+
+    Type type() const { return m_type; }
+
+private:
+    Type m_type;
+};
+
+class Car final : public Vehicle {
+public:
+    static constexpr auto name = "car";
+    Car()
+        : Vehicle(Type::Car)
+    {
+    }
+};
+
+class Boat final : public Vehicle {
+public:
+    static constexpr auto name = "boat";
+    using Vehicle::Vehicle;
+};
+
+class Spacecraft : public Vehicle {
+public:
+    using Vehicle::Vehicle;
+};
+
+class Rocket; // A Spacecraft. Never defined.
+
 } // namespace TestWebKitAPI
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(TestWebKitAPI::Apple)
@@ -147,6 +191,18 @@ SPECIALIZE_TYPE_TRAITS_BEGIN(TestWebKitAPI::Fish)
     static bool isType(const TestWebKitAPI::Animal& animal) { return animal.type() == TestWebKitAPI::Animal::Type::Fish; }
 SPECIALIZE_TYPE_TRAITS_END()
 
+SPECIALIZE_TYPE_TRAITS_BEGIN(TestWebKitAPI::Car)
+    static bool isType(const TestWebKitAPI::Vehicle& vehicle) { return vehicle.type() == TestWebKitAPI::Vehicle::Type::Car; }
+SPECIALIZE_TYPE_TRAITS_END()
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(TestWebKitAPI::Boat)
+    static bool isType(const TestWebKitAPI::Vehicle& vehicle) { return vehicle.type() == TestWebKitAPI::Vehicle::Type::Sailboat || vehicle.type() == TestWebKitAPI::Vehicle::Type::Motorboat; }
+SPECIALIZE_TYPE_TRAITS_END()
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(TestWebKitAPI::Spacecraft)
+    static bool isType(const TestWebKitAPI::Vehicle& vehicle) { return vehicle.type() == TestWebKitAPI::Vehicle::Type::Rocket; }
+SPECIALIZE_TYPE_TRAITS_END()
+
 namespace TestWebKitAPI {
 
 using AnimalTypeSet = EnumSet<Animal::Type>;
@@ -159,6 +215,20 @@ template<> inline constexpr AnimalTypeSet animalTypes<Fish> { Animal::Type::Fish
 template<> inline constexpr AnimalTypeSet animalTypes<Feline> = animalTypes<Cat> | animalTypes<Lion>;
 template<> inline constexpr AnimalTypeSet animalTypes<Animal> = animalTypes<Feline> | animalTypes<Dog> | animalTypes<Fish>;
 
+using VehicleTypeSet = EnumSet<Vehicle::Type>;
+
+template<typename> inline constexpr VehicleTypeSet vehicleTypes { };
+template<> inline constexpr VehicleTypeSet vehicleTypes<Car> { Vehicle::Type::Car };
+template<> inline constexpr VehicleTypeSet vehicleTypes<Boat> { Vehicle::Type::Sailboat, Vehicle::Type::Motorboat };
+template<> inline constexpr VehicleTypeSet vehicleTypes<Spacecraft> { Vehicle::Type::Rocket };
+template<> inline constexpr VehicleTypeSet vehicleTypes<Vehicle> = vehicleTypes<Car> | vehicleTypes<Boat> | vehicleTypes<Spacecraft>;
+
+template<Vehicle::Type> struct VehicleClass;
+template<> struct VehicleClass<Vehicle::Type::Car> { using type = Car; };
+template<> struct VehicleClass<Vehicle::Type::Sailboat> { using type = Boat; };
+template<> struct VehicleClass<Vehicle::Type::Motorboat> { using type = Boat; };
+template<> struct VehicleClass<Vehicle::Type::Rocket> { using type = Rocket; };
+
 } // namespace TestWebKitAPI
 
 namespace WTF {
@@ -168,6 +238,14 @@ struct TypeSwitchTagTraits<T> {
     using Tag = TestWebKitAPI::Animal::Type;
     static Tag tag(const TestWebKitAPI::Animal& animal) { return animal.type(); }
     static constexpr auto& tags = TestWebKitAPI::animalTypes<T>;
+};
+
+template<std::derived_from<TestWebKitAPI::Vehicle> T>
+struct TypeSwitchTagTraits<T> {
+    using Tag = TestWebKitAPI::Vehicle::Type;
+    static Tag tag(const TestWebKitAPI::Vehicle& vehicle) { return vehicle.type(); }
+    static constexpr auto& tags = TestWebKitAPI::vehicleTypes<T>;
+    template<Tag tag> using ClassForTag = typename TestWebKitAPI::VehicleClass<tag>::type;
 };
 
 } // namespace WTF
@@ -183,7 +261,7 @@ static int fruitNumber(const Fruit& fruit)
         [](const GrannySmith&) { return 1; },
         [](const Apple&) { return 2; },
         [](const Banana&) { return 3; },
-        [](const auto&) { return 4; }
+        [](const Fruit&) { return 4; }
     );
 }
 
@@ -253,7 +331,7 @@ TEST(WTF_TypeSwitch, TaggedBaseClassCase)
         return switchOnType(animal,
             [](const Feline&) { return 1; },
             [](const Dog&) { return 2; },
-            [](const auto&) { return 3; }
+            [](const Animal&) { return 3; }
         );
     };
     EXPECT_EQ(1, kind(Cat { }));
@@ -273,6 +351,35 @@ TEST(WTF_TypeSwitch, TaggedSubclassSource)
     };
     EXPECT_FALSE(isLion(Cat { }));
     EXPECT_TRUE(isLion(Lion { }));
+}
+
+TEST(WTF_TypeSwitch, GenericCatchAll)
+{
+    // Rocket does not need to be defined, because the Spacecraft case takes it.
+    auto name = [](const Vehicle& vehicle) {
+        return switchOnType(vehicle,
+            [](const Spacecraft&) { return "spacecraft"; },
+            [](auto& vehicle) {
+                static_assert(std::is_const_v<std::remove_reference_t<decltype(vehicle)>>);
+                return vehicle.name;
+            }
+        );
+    };
+    EXPECT_STREQ("car", name(Car { }));
+    EXPECT_STREQ("boat", name(Boat { Vehicle::Type::Sailboat }));
+    EXPECT_STREQ("boat", name(Boat { Vehicle::Type::Motorboat }));
+    EXPECT_STREQ("spacecraft", name(Spacecraft { Vehicle::Type::Rocket }));
+}
+
+TEST(WTF_TypeSwitch, GenericCatchAllWithOneClass)
+{
+    Boat boat { Vehicle::Type::Motorboat };
+    Boat* caught = nullptr;
+    switchOnType(boat, [&](auto& vehicle) {
+        static_assert(std::same_as<decltype(vehicle), Boat&>);
+        caught = &vehicle;
+    });
+    EXPECT_EQ(&boat, caught);
 }
 
 } // namespace TestWebKitAPI
