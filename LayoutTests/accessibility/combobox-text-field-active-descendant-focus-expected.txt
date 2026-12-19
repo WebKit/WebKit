@@ -1,0 +1,14 @@
+This test ensures that changing aria-activedescendant on a text field inside an ARIA 1.1 combobox moves accessibility focus to the active option.
+
+Focus moved to option-1
+PASS: accessibilityController.focusedElement.domIdentifier === 'option-1'
+Focus moved to option-2
+PASS: accessibilityController.focusedElement.domIdentifier === 'option-2'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Fruit
+
+Apple
+Banana

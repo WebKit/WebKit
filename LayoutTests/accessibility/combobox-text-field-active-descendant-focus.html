@@ -1,0 +1,51 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<label id="label" for="input">Fruit</label>
+<div role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-owns="listbox">
+    <input id="input" aria-controls="listbox" aria-autocomplete="list" aria-activedescendant="">
+</div>
+<ul id="listbox" role="listbox" aria-labelledby="label">
+    <li id="option-1" role="option">Apple</li>
+    <li id="option-2" role="option">Banana</li>
+</ul>
+
+<script>
+var output = "This test ensures that changing aria-activedescendant on a text field inside an ARIA 1.1 combobox moves accessibility focus to the active option.\n\n";
+var focusedOptions = [];
+
+function notificationCallback(element, notification) {
+    if (notification != "AXFocusedUIElementChanged" && notification != "AXFocusChanged")
+        return;
+    var id = element.domIdentifier;
+    if (id && id.startsWith("option-"))
+        focusedOptions.push(id);
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    accessibilityController.addNotificationListener(notificationCallback);
+
+    setTimeout(async function() {
+        var input = document.getElementById("input");
+        input.focus();
+        for (const id of ["option-1", "option-2"]) {
+            input.setAttribute("aria-activedescendant", id);
+            await waitFor(() => focusedOptions.includes(id));
+            output += `Focus moved to ${id}\n`;
+            output += expect("accessibilityController.focusedElement.domIdentifier", `'${id}'`);
+        }
+
+        accessibilityController.removeNotificationListener();
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
