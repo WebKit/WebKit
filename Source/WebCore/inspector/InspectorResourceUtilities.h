@@ -162,6 +162,10 @@ struct InitiatorData {
     // May accompany any type.
     std::optional<int> nodeId;
 
+    // Set when nodeId comes from the frame DOM agent of the frame that started the load, rather than from
+    // the page DOM agent.
+    bool nodeIdIsFromFrameTarget { false };
+
     // False when the load could not be attributed to anything, which lets a caller substitute its
     // own last-resort initiator before settling for a bare "other".
     bool isAttributed() const { return type != InitiatorType::Other || nodeId.has_value(); }
@@ -219,15 +223,13 @@ WEBCORE_EXPORT Ref<Inspector::Protocol::Security::Security> buildObjectForSecuri
 // load-initiating instrumentation hook, since it reads the live JS stack to decide whether a script
 // is responsible.
 //
-// A node identifier is reported only when a page-target DOM agent is registered, because that agent
-// mints the identifiers the frontend resolves. A process hosting only cross-origin iframes has none
-// — those nodes belong to a per-target FrameDOMAgent — so reporting an id here could match it
-// against an unrelated node in another target.
-// FIXME: <https://webkit.org/b/324595> Report identifiers minted by the frame target's
-// FrameDOMAgent, so that a node in an out-of-process frame can be named here.
+// Page and frame DOM agents issue overlapping node identifiers, so InitiatorData::nodeIdIsFromFrameTarget
+// tells which one issued the initiator node's (see InspectorDOMAgent::pageDOMAgentForNode()).
 WEBCORE_EXPORT InitiatorData copyInitiatorData(WebCore::Document*, const WebCore::ResourceRequest*, const WebCore::InstrumentingAgents&);
 
-WEBCORE_EXPORT Ref<Inspector::Protocol::Network::Initiator> buildInitiatorObject(const InitiatorData&);
+// frameTargetId is the target of the frame that started the load. Without it, a frame-scoped nodeId is
+// not reported.
+WEBCORE_EXPORT Ref<Inspector::Protocol::Network::Initiator> buildInitiatorObject(const InitiatorData&, const String& frameTargetId = { });
 
 WEBCORE_EXPORT RequestExtras copyRequestExtras(const WebCore::ResourceRequest&, const WebCore::ResourceLoader*);
 WEBCORE_EXPORT Ref<Inspector::Protocol::Network::Request> buildObjectForResourceRequest(const WebCore::ResourceRequest&, const RequestExtras&);

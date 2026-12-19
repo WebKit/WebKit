@@ -829,10 +829,9 @@ void FrameDOMAgent::eventDidResetAfterDispatch(const Event& event)
 }
 
 #if ENABLE(VIDEO)
-// FIXME: <https://webkit.org/b/323034> Revisit once the main frame's tree comes from its frame target.
 bool FrameDOMAgent::pageDOMAgentReportsMediaEvents(Node& node) const
 {
-    return Ref { m_instrumentingAgents }->persistentDOMAgent() && InspectorMediaEventTracker::isInLocalFrameTree(node);
+    return InspectorDOMAgent::pageDOMAgentForNode(Ref { m_instrumentingAgents }, node);
 }
 
 Inspector::Protocol::DOM::NodeId FrameDOMAgent::pushNodePathForMediaEvent(Node& node)

@@ -63,8 +63,6 @@ public:
     explicit InspectorMediaEventTracker(Client&);
     ~InspectorMediaEventTracker();
 
-    static bool isInLocalFrameTree(Node&);
-
     void addEventListenersToNode(Node&);
     void eventDidResetAfterDispatch(const Event&);
 

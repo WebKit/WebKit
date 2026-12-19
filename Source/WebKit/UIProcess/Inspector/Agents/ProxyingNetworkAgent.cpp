@@ -32,6 +32,7 @@
 #include "config.h"
 #include "ProxyingNetworkAgent.h"
 
+#include "FrameInspectorTarget.h"
 #include "HandleMessage.h"
 #include "ProvisionalFrameProxy.h"
 #include "ProvisionalPageProxy.h"
@@ -936,7 +937,8 @@ void ProxyingNetworkAgent::requestWillBeSent(ResourceID resourceID, FrameID fram
     auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
     auto frameIdString = IdentifierRegistry::protocolFrameId(frameID, resourceID.processIdentifier());
     auto requestObject = ResourceUtilities::buildObjectForResourceRequest(request, requestExtras);
-    auto initiatorObject = ResourceUtilities::buildInitiatorObject(initiator);
+    // The initiator node is in the document that started the load, so a frame-scoped id belongs to that frame's target.
+    auto initiatorObject = ResourceUtilities::buildInitiatorObject(initiator, WebKit::FrameInspectorTarget::toTargetID(frameID, resourceID.processIdentifier()));
 
     RefPtr<Protocol::Network::Response> redirectResponseObject;
     if (redirectResponse)
@@ -1013,7 +1015,7 @@ void ProxyingNetworkAgent::requestServedFromMemoryCache(ResourceID resourceID, F
     if (!sourceMapURL.isEmpty())
         cachedResourceObject->setSourceMapURL(sourceMapURL);
 
-    m_frontendDispatcher->requestServedFromMemoryCache(requestId, frameIdString, loaderId, documentURL, timestamp, ResourceUtilities::buildInitiatorObject(initiator), WTF::move(cachedResourceObject));
+    m_frontendDispatcher->requestServedFromMemoryCache(requestId, frameIdString, loaderId, documentURL, timestamp, ResourceUtilities::buildInitiatorObject(initiator, WebKit::FrameInspectorTarget::toTargetID(frameID, resourceID.processIdentifier())), WTF::move(cachedResourceObject));
 }
 
 // WebSocket events. Only FrameNetworkAgentProxy sends these, so each socket is reported once, by the process

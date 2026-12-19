@@ -1564,6 +1564,15 @@ WI.NetworkManager = class NetworkManager extends WI.Object
 
     _initiatorNodeFromPayload(initiatorPayload)
     {
+        if (!initiatorPayload.nodeId)
+            return null;
+
+        // A node id is only unique within the target that issued it, which is the page target unless named.
+        if (initiatorPayload.nodeTargetId) {
+            let target = WI.targetManager.targetForIdentifier(initiatorPayload.nodeTargetId);
+            return target ? WI.domManager.nodeForIdInTarget(initiatorPayload.nodeId, target) : null;
+        }
+
         return WI.domManager.nodeForId(initiatorPayload.nodeId);
     }
 

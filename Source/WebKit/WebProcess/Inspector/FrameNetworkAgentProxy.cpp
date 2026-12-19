@@ -445,7 +445,7 @@ void FrameNetworkAgentProxy::didFailLoading(ResourceLoaderIdentifier resourceID,
         protect(m_page)->identifier());
 }
 
-void FrameNetworkAgentProxy::didLoadResourceFromMemoryCache(DocumentLoader* loader, CachedResource& cachedResource, const URL& url)
+void FrameNetworkAgentProxy::didLoadResourceFromMemoryCache(DocumentLoader* loader, CachedResource& cachedResource, const ResourceRequest& request)
 {
     if (!loader || !loader->frame() || !loader->frame()->document())
         return;
@@ -481,11 +481,11 @@ void FrameNetworkAgentProxy::didLoadResourceFromMemoryCache(DocumentLoader* load
     RefPtr frame = protectedLoader->frame();
     RefPtr document = frame->document();
     Ref instrumentingAgents = m_instrumentingAgents.get();
-    auto initiator = ResourceUtilities::copyInitiatorData(document.get(), &cachedResource.resourceRequest(), instrumentingAgents);
+    auto initiator = ResourceUtilities::copyInitiatorData(document.get(), &request, instrumentingAgents);
 
     protect(WebProcess::singleton().parentProcessConnection())->send(
         Messages::ProxyingNetworkAgent::RequestServedFromMemoryCache(
-            qualifyResourceID(resourceID), *frameID, loaderId, documentURL, url,
+            qualifyResourceID(resourceID), *frameID, loaderId, documentURL, request.url(),
             cachedResource.response(), resourceType, sourceMapURL, bodySize, timestamp, WTF::move(initiator)),
         page->identifier());
 }

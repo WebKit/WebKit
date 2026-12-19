@@ -118,7 +118,7 @@ public:
     void didReceiveData(ResourceLoaderIdentifier, const SharedBuffer*, int expectedDataLength, int encodedDataLength) override;
     void didFinishLoading(ResourceLoaderIdentifier, DocumentLoader*, const NetworkLoadMetrics&, ResourceLoader*) override;
     void didFailLoading(ResourceLoaderIdentifier, DocumentLoader*, const ResourceError&, LoadWillContinueInAnotherProcess) override;
-    void didLoadResourceFromMemoryCache(DocumentLoader*, CachedResource&, const URL&) override;
+    void didLoadResourceFromMemoryCache(DocumentLoader*, CachedResource&, const ResourceRequest&) override;
     void didReceiveThreadableLoaderResponse(ResourceLoaderIdentifier, DocumentThreadableLoader&) override;
     NODELETE void willLoadXHRSynchronously();
     NODELETE void didLoadXHRSynchronously();
