@@ -617,14 +617,17 @@ std::unique_ptr<MutableCSSSelector> CSSSelectorParser::consumeCompoundSelector(C
             m_precedingPseudoElement = compoundSelector.get();
     }
 
+    auto* leftmost = compoundSelector ? compoundSelector->leftmostSimpleSelector() : nullptr;
     while (auto simpleSelector = consumeSimpleSelector(range)) {
         if (simpleSelector->match() == CSSSelector::Match::PseudoElement)
             m_precedingPseudoElement = simpleSelector.get();
 
+        auto* newLeftmost = simpleSelector->leftmostSimpleSelector();
         if (compoundSelector)
-            compoundSelector->prependInComplexSelector(CSSSelector::Relation::Subselector, WTF::move(simpleSelector));
+            leftmost->prependInComplexSelector(CSSSelector::Relation::Subselector, WTF::move(simpleSelector));
         else
             compoundSelector = WTF::move(simpleSelector);
+        leftmost = newLeftmost;
     }
 
     if (!m_disallowPseudoElements)
