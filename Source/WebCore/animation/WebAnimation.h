@@ -248,6 +248,7 @@ private:
     void autoAlignStartTime();
     void runTriggerAction(AnimationTriggerAction);
     void maybeMarkAsReady();
+    bool isReady() const;
     NODELETE bool isTimeValid(const std::optional<WebAnimationTime>&) const;
 
     // ActiveDOMObject.
