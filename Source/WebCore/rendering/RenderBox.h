@@ -458,6 +458,7 @@ public:
     bool logicalHeightBehavesAsAuto() const;
     bool shouldComputeLogicalHeightFromAspectRatio() const;
     bool shouldComputeLogicalWidthFromAspectRatio() const;
+    bool shouldComputeAutomaticMinimumLogicalHeightFromAspectRatio() const;
     NODELETE bool hasFullyConstrainedLogicalHeight() const;
     NODELETE bool shouldIgnoreLogicalMinMaxHeightSizes() const;
 
