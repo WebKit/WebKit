@@ -218,7 +218,6 @@ public:
 
     void updateReferencedSVGResources();
     void repaintClientsOfEnclosingSVGResourceContainer();
-    void repaintRendererOrClientsOfReferencedSVGResources() const;
     void repaintOldAndNewPositionsForSVGRenderer() const;
 
     bool borderImageIsLoadedAndCanBeRendered() const;
@@ -305,11 +304,6 @@ public:
     virtual void forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Image&)>&);
 
     void didStartShowingImage(const Style::Image&);
-
-#if HAVE(SUPPORT_HDR_DISPLAY)
-    bool hasHDRImages() const { return m_hasHDRImages; }
-    void setHasHDRImages(bool b) { m_hasHDRImages = b; }
-#endif
 
     bool hasCounterNodeMap() const { return m_hasCounterNodeMap; }
     void setHasCounterNodeMap(bool f) { m_hasCounterNodeMap = f; }
@@ -452,7 +446,6 @@ protected:
     bool isVisibleInViewport() const;
 
     bool shouldApplyLayoutOrPaintContainment(bool) const;
-    inline bool shouldApplySizeOrStyleContainment(bool) const;
 
 private:
     RenderElement(Type, ContainerNode&, ElementName, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag>, TypeSpecificFlags);
@@ -472,11 +465,6 @@ private:
 
     NODELETE RenderElement* rendererForPseudoStyleAcrossShadowBoundary() const;
 
-    // Called when an object that was floating or positioned becomes a normal flow object
-    // again.  We have to make sure the render tree updates as needed to accommodate the new
-    // normal flow object.
-    void handleDynamicFloatPositionChange();
-
     bool shouldRepaintForStyleDifference(Style::Difference) const;
 
     Style::Difference adjustStyleDifference(Style::Difference) const;
@@ -493,8 +481,6 @@ private:
 
     void clearSubtreeLayoutRootIfNeeded() const;
     
-    bool shouldWillChangeCreateStackingContext() const;
-    
     void clearReferencedSVGResources();
 
     CheckedPtr<const Style::ComputedStyle> textSegmentPseudoStyle(PseudoElementType) const;
@@ -507,9 +493,6 @@ private:
     unsigned m_hasInitializedStyle : 1 { false };
     unsigned m_hasPausedImageAnimations : 1 { false };
     unsigned m_hasCounterNodeMap : 1 { false };
-#if HAVE(SUPPORT_HDR_DISPLAY)
-    unsigned m_hasHDRImages : 1 { false };
-#endif
     unsigned m_isFirstLetter : 1 { false };
     unsigned m_renderBlockHasMarginBeforeQuirk : 1 { false };
     unsigned m_renderBlockHasMarginAfterQuirk : 1 { false };

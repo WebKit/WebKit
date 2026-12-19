@@ -324,21 +324,12 @@ public:
     virtual LogicalExtentComputedValues computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const;
     void computeLogicalWidth(LogicalExtentComputedValues&) const;
 
-    // This function will compute the logical border-box height, without laying
-    // out the box. This means that the result is only "correct" when the height
-    // is explicitly specified. This function exists so that intrinsic width
-    // calculations have a way to deal with children that have orthogonal writing modes.
-    // When there is no explicit height, this function assumes a content height of
-    // zero (and returns just border + padding).
-    LayoutUnit computeLogicalHeightForIntrinsicWidthContribution() const;
-
     // Computes this box's intrinsic block-axis size (its logical height). A container
     // gathering the inline-axis intrinsic contribution of an orthogonal child calls
     // this because, for an orthogonal box, the block-axis size is what maps to the
-    // container's inline axis (CSS Writing Modes 3, orthogonal shrink-to-fit). Unlike
-    // computeLogicalHeightForIntrinsicWidthContribution() this lays the box out when a
-    // content-based height is needed, re-arming its dirty bit so the regular layout
-    // pass runs again afterwards. May lay out the box, hence non-const.
+    // container's inline axis (CSS Writing Modes 3, orthogonal shrink-to-fit). This lays
+    // the box out when a content-based height is needed, re-arming its dirty bit so the
+    // regular layout pass runs again afterwards. May lay out the box, hence non-const.
     LayoutUnit computeIntrinsicLogicalHeight();
 
     LayoutUnit constrainLogicalWidthByMinMax(LayoutUnit, LayoutUnit, const RenderBoxModelObject& containingBlock, AllowIntrinsic = AllowIntrinsic::Yes) const;
@@ -670,8 +661,6 @@ protected:
     // Applies the box's min-width and max-width to its min-content and max-content contributions.
     virtual void constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& minContentLogicalWidthContribution, LayoutUnit& maxContentLogicalWidthContribution) const;
 
-    bool isAspectRatioDegenerate(double aspectRatio) const { return !aspectRatio || isnan(aspectRatio); }
-
     LayoutUnit fillAvailableMeasure(LayoutUnit availableLogicalWidth) const;
     LayoutUnit fillAvailableMeasure(LayoutUnit availableLogicalWidth, LayoutUnit& marginStart, LayoutUnit& marginEnd) const;
 
@@ -694,8 +683,6 @@ private:
     ControlPart* controlPart() const;
 
     bool scrollLayer(ScrollDirection, ScrollGranularity, unsigned stepCount, Element** stopElement);
-
-    bool fixedElementLaysOutRelativeToFrame(const LocalFrameView&) const;
 
     bool isScrollableOrRubberbandableBox() const override;
 

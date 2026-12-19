@@ -920,11 +920,6 @@ LayoutRect RenderBox::reflectedRect(const LayoutRect& r) const
     return result;
 }
 
-bool RenderBox::fixedElementLaysOutRelativeToFrame(const LocalFrameView& frameView) const
-{
-    return isFixedPositioned() && container()->isRenderView() && frameView.fixedElementsLayoutRelativeToFrame();
-}
-
 bool RenderBox::includeVerticalScrollbarSize() const
 {
     return hasNonVisibleOverflow() && layer() && !protect(layer())->hasOverlayScrollbars()
@@ -3039,21 +3034,6 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
         }
     }
     return computedValues;
-}
-
-LayoutUnit RenderBox::computeLogicalHeightForIntrinsicWidthContribution() const
-{
-    // FIXME:: We should probably return something other than just
-    // border + padding, but for now we have no good way to do anything else
-    // without layout, so we just use that.
-    auto estimatedHeight = borderAndPaddingLogicalHeight();
-    if (shouldApplySizeContainment()) {
-        if (auto height = explicitIntrinsicInnerLogicalHeight())
-            estimatedHeight += height.value() + scrollbarLogicalHeight();
-    }
-    auto intrinsicHeight = std::make_optional(estimatedHeight - borderAndPaddingLogicalHeight());
-    auto logicalHeight = computeLogicalHeightUsing(style().logicalHeight(), intrinsicHeight).value_or(estimatedHeight);
-    return constrainLogicalHeightByMinMax(logicalHeight, intrinsicHeight, IsComputingIntrinsicSize::Yes);
 }
 
 LayoutUnit RenderBox::computeIntrinsicLogicalHeight()

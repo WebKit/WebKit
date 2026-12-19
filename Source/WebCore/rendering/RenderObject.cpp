@@ -2551,25 +2551,6 @@ Vector<FloatRect> RenderObject::clientTextRects(const SimpleRange& range)
     return borderAndTextRects(range, CoordinateSpace::Client, { }, TextOnly::Yes);
 }
 
-ScrollAnchoringController* RenderObject::searchParentChainForScrollAnchoringController(const RenderObject& renderer)
-{
-    if (renderer.hasLayer()) {
-        if (CheckedPtr scrollableArea = downcast<RenderLayerModelObject>(renderer).layer()->scrollableArea()) {
-            auto* controller = scrollableArea->scrollAnchoringController();
-            if (controller && controller->hasAnchorElement())
-                return controller;
-        }
-    }
-    for (CheckedPtr enclosingLayer = renderer.enclosingLayer(); enclosingLayer; enclosingLayer = enclosingLayer->parent()) {
-        if (CheckedPtr scrollableArea = enclosingLayer->scrollableArea()) {
-            auto* controller = scrollableArea->scrollAnchoringController();
-            if (controller && controller->hasAnchorElement())
-                return controller;
-        }
-    }
-    return protect(renderer.view().frameView())->scrollAnchoringController();
-}
-
 void RenderObject::RepaintRects::transform(const TransformationMatrix& matrix)
 {
     clippedOverflowRect = matrix.mapRect(clippedOverflowRect);

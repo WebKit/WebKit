@@ -47,7 +47,6 @@ public:
 
     bool isBR() const { return !hasWBRLineBreakFlag(); }
     bool isWBR() const { return hasWBRLineBreakFlag(); }
-    bool isLineBreakOpportunity() const { return isWBR(); }
 
 private:
     void node() const = delete;

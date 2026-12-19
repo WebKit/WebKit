@@ -75,8 +75,6 @@ public:
 
     NODELETE void notifyChildHadSuppressingStyleChange(RenderElement&);
 
-    bool hasAnchorElement() const { return !!m_anchorObject; }
-
     // These nest.
     NODELETE void startSuppressingScrollAnchoring();
     NODELETE void stopSuppressingScrollAnchoring();
