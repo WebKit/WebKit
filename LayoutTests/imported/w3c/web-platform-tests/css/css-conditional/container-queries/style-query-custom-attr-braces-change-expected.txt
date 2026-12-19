@@ -1,0 +1,8 @@
+Should be green
+Should be green
+
+PASS Initially, container does not match attr({data-untyped}). Target is red.
+FAIL Changing data-untyped to 'correct' in container makes target color green assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+PASS Initially, container does not match attr({data-typed type(<custom-ident>)}). Target is red.
+FAIL Changing data-typed to 'correct' in container makes target color green assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+

@@ -25,6 +25,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/chrome-bug-385317081-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/chrome-bug-439886903-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/chrome-bug-491994185-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/chrome-bug-589815788-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/chrome-bug-591937781-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/chrome-custom-highlight-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/chrome-layout-root-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/chrome-quotes-crash.html
@@ -58,6 +60,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/mathml-container-type-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/orthogonal-replaced-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/pseudo-container-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/pseudo-element-disconnect-skipped-container-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/remove-dom-child-change-style.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/reversed-ol-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/size-change-during-transition-crash.html

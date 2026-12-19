@@ -13,5 +13,6 @@ None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/support/at-media-dynamic-001-inner.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/support/at-media-matches-002-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/support/fail.css
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/support/pass.xht

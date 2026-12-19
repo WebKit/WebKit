@@ -30,6 +30,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-media-content-004.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-media-dynamic-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-media-dynamic-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-media-matches-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-media-matches-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-media-whitespace-optional-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-media-whitespace-optional-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-media-whitespace-optional-002-expected.html
@@ -125,6 +127,19 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-048-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-048-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-048.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-001-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-002-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-002.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-003-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-003.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-004-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-004.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-005-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-005.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-006-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-006.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-at-rule-serialization.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-content-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-content-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-content-002-expected.html
@@ -169,6 +184,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-selector-webkit-slider-thumb.tentative-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-selector-webkit-slider-thumb.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/at-supports-whitespace.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-queries-basic.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/container-rule-malformed-prelude.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/css-supports-001-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/css-supports-001.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/css-supports-002-expected.xht
@@ -258,4 +275,6 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/css-supports-046-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/css-supports-046.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/idlharness.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/match-container-change-event.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/match-container.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/supports-basic.html

@@ -3838,6 +3838,7 @@
         "web-platform-tests/css/css-conditional/container-queries/top-layer-dialog-backdrop-ref.html",
         "web-platform-tests/css/css-conditional/reference/background-lime.html",
         "web-platform-tests/css/css-conditional/support/at-media-dynamic-001-inner.html",
+        "web-platform-tests/css/css-conditional/support/at-media-matches-002-iframe.html",
         "web-platform-tests/css/css-conditional/support/pass.xht",
         "web-platform-tests/css/css-contain/contain-inline-size-bfc-floats-001-ref.html",
         "web-platform-tests/css/css-contain/contain-inline-size-bfc-floats-002-ref.html",
