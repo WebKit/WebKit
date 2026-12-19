@@ -31,10 +31,15 @@
 #include "Logging.h"
 #include "PlatformDisplay.h"
 #include "VulkanUtilities.h"
+#include <algorithm>
+#include <atomic>
 #include <epoxy/egl.h>
 #include <epoxy/gl.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
+#include <tuple>
+#include <wtf/MainThread.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/Scope.h>
 #include <wtf/posix/POSIXExtras.h>
 #include <wtf/text/StringBuilder.h>
@@ -87,9 +92,48 @@ std::span<const uint8_t> PhysicalDeviceIDProperties::driverUUID() const
     return unsafeMakeSpan(value().driverUUID, VK_UUID_SIZE);
 }
 
+PhysicalDeviceImageFormatInfo::PhysicalDeviceImageFormatInfo(VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage)
+{
+    value().format = format;
+    value().type = VK_IMAGE_TYPE_2D;
+    value().tiling = tiling;
+    value().usage = usage;
+}
+
+PhysicalDeviceExternalImageFormatInfo::PhysicalDeviceExternalImageFormatInfo(VkExternalMemoryHandleTypeFlagBits handleType)
+{
+    value().handleType = handleType;
+}
+
+PhysicalDeviceImageDRMFormatModifierInfo::PhysicalDeviceImageDRMFormatModifierInfo(uint64_t modifier)
+{
+    value().drmFormatModifier = modifier;
+    value().sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+}
+
+PhysicalDeviceExternalSemaphoreInfo::PhysicalDeviceExternalSemaphoreInfo(VkExternalSemaphoreHandleTypeFlagBits handleType)
+{
+    value().handleType = handleType;
+}
+
 void PhysicalDevice::fillProperties(PhysicalDeviceProperties& properties) const
 {
     vkGetPhysicalDeviceProperties2(ptr(), properties.ptr());
+}
+
+void PhysicalDevice::fillFormatProperties(VkFormat format, FormatProperties& properties) const
+{
+    vkGetPhysicalDeviceFormatProperties2(ptr(), format, properties.ptr());
+}
+
+VkResult PhysicalDevice::fillImageFormatProperties(const PhysicalDeviceImageFormatInfo& formatInfo, ImageFormatProperties& properties) const
+{
+    return vkGetPhysicalDeviceImageFormatProperties2(ptr(), formatInfo.ptr(), properties.ptr());
+}
+
+void PhysicalDevice::fillExternalSemaphoreProperties(const PhysicalDeviceExternalSemaphoreInfo& semaphoreInfo, ExternalSemaphoreProperties& properties) const
+{
+    vkGetPhysicalDeviceExternalSemaphoreProperties(ptr(), semaphoreInfo.ptr(), properties.ptr());
 }
 
 Vector<QueueFamilyProperties> PhysicalDevice::queueFamilies() const
@@ -104,6 +148,84 @@ Vector<QueueFamilyProperties> PhysicalDevice::queueFamilies() const
     vkGetPhysicalDeviceQueueFamilyProperties(ptr(), &queueFamilyCount, queueFamiliesSpan.data());
 
     return queueFamilies;
+}
+
+Result<Vector<VkExtensionProperties>> PhysicalDevice::availableExtensions() const
+{
+    uint32_t extensionCount;
+    if (auto result = vkEnumerateDeviceExtensionProperties(ptr(), nullptr, &extensionCount, nullptr); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    Vector<VkExtensionProperties> extensions(extensionCount);
+    if (auto result = vkEnumerateDeviceExtensionProperties(ptr(), nullptr, &extensionCount, extensions.mutableSpan().data()); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    extensions.shrink(extensionCount);
+    return extensions;
+}
+
+Vector<const char*> PhysicalDevice::dmaBufSharingExtensions() const
+{
+    // The extensions below depend on extensions and entry points of Vulkan 1.1.
+    PhysicalDeviceProperties properties;
+    fillProperties(properties);
+    if (properties->apiVersion < VK_API_VERSION_1_1)
+        return { };
+
+    Vector<const char*> extensions {
+        VK_EXT_EXTERNAL_MEMORY_DMA_BUF_EXTENSION_NAME,
+        VK_EXT_IMAGE_DRM_FORMAT_MODIFIER_EXTENSION_NAME,
+        VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME,
+        VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME,
+    };
+    // VK_EXT_image_drm_format_modifier needs VK_KHR_image_format_list before Vulkan 1.2.
+    if (properties->apiVersion < VK_API_VERSION_1_2)
+        extensions.append(VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME);
+
+    auto availableExtensions = this->availableExtensions();
+    if (!availableExtensions || !Instance::hasExtensions(*availableExtensions, extensions.span()))
+        return { };
+
+    PhysicalDeviceExternalSemaphoreInfo semaphoreInfo(VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT);
+    ExternalSemaphoreProperties semaphoreProperties;
+    fillExternalSemaphoreProperties(semaphoreInfo, semaphoreProperties);
+    constexpr VkExternalSemaphoreFeatureFlags requiredFeatures = VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT | VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT;
+    if ((semaphoreProperties->externalSemaphoreFeatures & requiredFeatures) != requiredFeatures)
+        return { };
+
+    return extensions;
+}
+
+static Vector<VkDrmFormatModifierPropertiesEXT> drmFormatModifierProperties(const PhysicalDevice& physicalDevice, VkFormat format)
+{
+    FormatProperties formatProperties;
+    auto modifierList = formatProperties.next<DRMFormatModifierPropertiesList>();
+    physicalDevice.fillFormatProperties(format, formatProperties);
+    if (!modifierList->drmFormatModifierCount)
+        return { };
+
+    Vector<VkDrmFormatModifierPropertiesEXT> modifierProperties(modifierList->drmFormatModifierCount);
+    modifierList->pDrmFormatModifierProperties = modifierProperties.mutableSpan().data();
+    physicalDevice.fillFormatProperties(format, formatProperties);
+    modifierProperties.shrink(modifierList->drmFormatModifierCount);
+    return modifierProperties;
+}
+
+static std::optional<VkExtent3D> importableMaxExtent(const PhysicalDevice& physicalDevice, VkFormat format, uint64_t modifier, VkImageUsageFlags usage)
+{
+    PhysicalDeviceImageFormatInfo formatInfo(format, VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT, usage);
+    auto externalInfo = formatInfo.next<PhysicalDeviceExternalImageFormatInfo>(VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT);
+    auto modifierInfo = externalInfo.next<PhysicalDeviceImageDRMFormatModifierInfo>(modifier);
+
+    ImageFormatProperties imageFormatProperties;
+    auto externalProperties = imageFormatProperties.next<ExternalImageFormatProperties>();
+    if (physicalDevice.fillImageFormatProperties(formatInfo, imageFormatProperties) != VK_SUCCESS)
+        return std::nullopt;
+
+    if (!(externalProperties.features() & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT))
+        return std::nullopt;
+
+    return imageFormatProperties->imageFormatProperties.maxExtent;
 }
 
 DeviceQueueCreateInfo::DeviceQueueCreateInfo(uint32_t familyIndex, std::span<const float> queuePriorities)
@@ -122,47 +244,298 @@ DeviceCreateInfo::DeviceCreateInfo(const DeviceQueueCreateInfo& queueCreateInfo,
     value().ppEnabledExtensionNames = enabledExtensions.data();
 }
 
-Device::Device(VkDevice device)
+Device::Device(VkDevice device, const PhysicalDevice& physicalDevice, const DeviceCreateInfo& creationInfo)
     : Base(device)
+    , m_physicalDevice(physicalDevice)
 {
-    if (VkDevice device = ptr())
-        volkLoadDeviceTable(&m_table, device);
+    auto queueCreateInfos = unsafeMakeSpan(creationInfo->pQueueCreateInfos, creationInfo->queueCreateInfoCount);
+    RELEASE_ASSERT(queueCreateInfos.size() == 1 && queueCreateInfos[0].queueCount);
+    m_queueFamilyIndex = queueCreateInfos[0].queueFamilyIndex;
+
+    // Keep copies of the extension names, which only need to outlive the creation of the device.
+    auto extensionNames = unsafeMakeSpan(creationInfo->ppEnabledExtensionNames, creationInfo->enabledExtensionCount);
+    m_enabledExtensions = WTF::map(extensionNames, [](const char* name) {
+        return ASCIICString { name };
+    });
+
+    volkLoadDeviceTable(&m_dispatchTable, device);
+    VkQueue queue;
+    m_dispatchTable.vkGetDeviceQueue(device, m_queueFamilyIndex, 0, &queue);
+    m_queue = queue;
+
+    auto dmaBufSharingExtensions = m_physicalDevice.dmaBufSharingExtensions();
+    m_supportsDMABufSharing = !dmaBufSharingExtensions.isEmpty() && hasEnabledExtension(VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME)
+        && std::ranges::all_of(dmaBufSharingExtensions, [this](auto* extensionName) {
+            return hasEnabledExtension(extensionName);
+        });
+}
+
+void Device::swap(Device& other)
+{
+    Base::swap(other);
+    std::swap(m_dispatchTable, other.m_dispatchTable);
+    std::swap(m_physicalDevice, other.m_physicalDevice);
+    std::swap(m_queueFamilyIndex, other.m_queueFamilyIndex);
+    std::swap(m_queue, other.m_queue);
+    std::swap(m_enabledExtensions, other.m_enabledExtensions);
+    std::swap(m_supportsDMABufSharing, other.m_supportsDMABufSharing);
 }
 
 Device::~Device()
 {
     if (VkDevice device = ptr()) {
-        ASSERT(m_table.vkDestroyDevice);
-        m_table.vkDestroyDevice(device, nullptr);
+        ASSERT(m_dispatchTable.vkDestroyDevice);
+        m_dispatchTable.vkDestroyDevice(device, nullptr);
     }
 }
 
-Result<Device> Device::create(PhysicalDevice& deviceInfo, const DeviceCreateInfo& creationInfo)
+Result<Device> Device::create(const PhysicalDevice& deviceInfo, const DeviceCreateInfo& creationInfo)
 {
     VkDevice device;
     if (auto result = vkCreateDevice(deviceInfo.ptr(), creationInfo.ptr(), nullptr, &device); result != VK_SUCCESS)
         return makeUnexpected(result);
 
-    return Device(device);
+    return Device(device, deviceInfo, creationInfo);
 }
 
-Device Device::s_sharedDevice { nullptr };
+bool Device::hasEnabledExtension(const char* const extensionName) const
+{
+    return m_enabledExtensions.containsIf([extensionName](const ASCIICString& name) -> bool {
+        return UTF8CStringView::unsafeFromUTF8(name.data()) == UTF8CStringView::unsafeFromUTF8(extensionName);
+    });
+}
+
+VkResult Device::fillMemoryFDProperties(VkExternalMemoryHandleTypeFlagBits handleType, int fd, MemoryFDProperties& properties) const
+{
+    return m_dispatchTable.vkGetMemoryFdPropertiesKHR(ptr(), handleType, fd, properties.ptr());
+}
+
+Vector<uint64_t> Device::importableDRMFormatModifiers(VkFormat format, VkImageUsageFlags usage) const
+{
+    if (!m_supportsDMABufSharing)
+        return { };
+
+    Vector<uint64_t> modifiers;
+    for (const auto& properties : drmFormatModifierProperties(m_physicalDevice, format)) {
+        if (importableMaxExtent(m_physicalDevice, format, properties.drmFormatModifier, usage))
+            modifiers.append(properties.drmFormatModifier);
+    }
+    return modifiers;
+}
+
+auto Device::dmaBufImportLimits(VkFormat format, uint64_t modifier, VkImageUsageFlags usage) const -> std::optional<DMABufImportLimits>
+{
+    if (!m_supportsDMABufSharing)
+        return std::nullopt;
+
+    auto modifierProperties = drmFormatModifierProperties(m_physicalDevice, format);
+    auto index = modifierProperties.findIf([modifier](const auto& properties) {
+        return properties.drmFormatModifier == modifier;
+    });
+    if (index == notFound)
+        return std::nullopt;
+
+    auto maxExtent = importableMaxExtent(m_physicalDevice, format, modifier, usage);
+    if (!maxExtent)
+        return std::nullopt;
+
+    return DMABufImportLimits { modifierProperties[index].drmFormatModifierPlaneCount, *maxExtent };
+}
+
+ImageCreateInfo::ImageCreateInfo(VkFormat format, VkExtent2D extent, VkImageTiling tiling, VkImageUsageFlags usage)
+{
+    value().imageType = VK_IMAGE_TYPE_2D;
+    value().format = format;
+    value().extent = { extent.width, extent.height, 1 };
+    value().mipLevels = 1;
+    value().arrayLayers = 1;
+    value().samples = VK_SAMPLE_COUNT_1_BIT;
+    value().tiling = tiling;
+    value().usage = usage;
+    value().sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    value().initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+}
+
+ExternalMemoryImageCreateInfo::ExternalMemoryImageCreateInfo(VkExternalMemoryHandleTypeFlags handleTypes)
+{
+    value().handleTypes = handleTypes;
+}
+
+ImageDRMFormatModifierExplicitCreateInfo::ImageDRMFormatModifierExplicitCreateInfo(uint64_t modifier, std::span<const VkSubresourceLayout> planeLayouts)
+{
+    value().drmFormatModifier = modifier;
+    value().drmFormatModifierPlaneCount = planeLayouts.size();
+    value().pPlaneLayouts = planeLayouts.data();
+}
+
+Result<Image> Image::create(const Device& device, const ImageCreateInfo& creationInfo)
+{
+    assertIsSharedDevice(device);
+    VkImage image;
+    if (auto result = device.dispatchTable().vkCreateImage(device.ptr(), creationInfo.ptr(), nullptr, &image); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    return Image(device, image);
+}
+
+VkMemoryRequirements Image::memoryRequirements() const
+{
+    VkMemoryRequirements requirements;
+    device().dispatchTable().vkGetImageMemoryRequirements(device().ptr(), ptr(), &requirements);
+    return requirements;
+}
+
+VkResult Image::bindMemory(const DeviceMemory& memory, VkDeviceSize offset) const
+{
+    return device().dispatchTable().vkBindImageMemory(device().ptr(), ptr(), memory.ptr(), offset);
+}
+
+MemoryAllocateInfo::MemoryAllocateInfo(VkDeviceSize size, uint32_t memoryTypeIndex)
+{
+    value().allocationSize = size;
+    value().memoryTypeIndex = memoryTypeIndex;
+}
+
+MemoryDedicatedAllocateInfo::MemoryDedicatedAllocateInfo(const Image& image)
+{
+    value().image = image.ptr();
+}
+
+ImportMemoryFDInfo::ImportMemoryFDInfo(VkExternalMemoryHandleTypeFlagBits handleType, int fd)
+{
+    value().handleType = handleType;
+    value().fd = fd;
+}
+
+Result<DeviceMemory> DeviceMemory::allocate(const Device& device, const MemoryAllocateInfo& allocationInfo)
+{
+    assertIsSharedDevice(device);
+    VkDeviceMemory memory;
+    if (auto result = device.dispatchTable().vkAllocateMemory(device.ptr(), allocationInfo.ptr(), nullptr, &memory); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    return DeviceMemory(device, memory);
+}
+
+struct ExportSemaphoreCreateInfo : Structure<VkExportSemaphoreCreateInfo, VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO> {
+    explicit ExportSemaphoreCreateInfo(VkExternalSemaphoreHandleTypeFlags handleTypes)
+    {
+        value().handleTypes = handleTypes;
+    }
+};
+
+struct SemaphoreGetFDInfo : Structure<VkSemaphoreGetFdInfoKHR, VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR> {
+    SemaphoreGetFDInfo(const Semaphore& semaphore, VkExternalSemaphoreHandleTypeFlagBits handleType)
+    {
+        value().semaphore = semaphore.ptr();
+        value().handleType = handleType;
+    }
+};
+
+struct ImportSemaphoreFDInfo : Structure<VkImportSemaphoreFdInfoKHR, VK_STRUCTURE_TYPE_IMPORT_SEMAPHORE_FD_INFO_KHR> {
+    ImportSemaphoreFDInfo(const Semaphore& semaphore, VkSemaphoreImportFlags flags, VkExternalSemaphoreHandleTypeFlagBits handleType, int fd)
+    {
+        value().semaphore = semaphore.ptr();
+        value().flags = flags;
+        value().handleType = handleType;
+        value().fd = fd;
+    }
+};
+
+Result<Semaphore> Semaphore::create(const Device& device, const SemaphoreCreateInfo& creationInfo)
+{
+    assertIsSharedDevice(device);
+    VkSemaphore semaphore;
+    if (auto result = device.dispatchTable().vkCreateSemaphore(device.ptr(), creationInfo.ptr(), nullptr, &semaphore); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    return Semaphore(device, semaphore);
+}
+
+Result<Semaphore> Semaphore::createExportable(const Device& device)
+{
+    SemaphoreCreateInfo creationInfo;
+    auto exportInfo = creationInfo.next<ExportSemaphoreCreateInfo>(VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT);
+    auto semaphore = create(device, creationInfo);
+    if (semaphore)
+        semaphore->m_isExportable = true;
+    return semaphore;
+}
+
+Result<UnixFileDescriptor> Semaphore::exportSyncFile() const
+{
+    RELEASE_ASSERT(m_isExportable);
+    if (!device().supportsDMABufSharing())
+        return makeUnexpected(VK_ERROR_EXTENSION_NOT_PRESENT);
+
+    SemaphoreGetFDInfo getInfo(*this, VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT);
+    int fd = -1;
+    if (auto result = device().dispatchTable().vkGetSemaphoreFdKHR(device().ptr(), getInfo.ptr(), &fd); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    return UnixFileDescriptor { fd, UnixFileDescriptor::Adopt };
+}
+
+VkResult Semaphore::importSyncFile(UnixFileDescriptor fd) const
+{
+    if (!device().supportsDMABufSharing())
+        return VK_ERROR_EXTENSION_NOT_PRESENT;
+
+    // Sync files can only be imported temporarily.
+    ImportSemaphoreFDInfo importInfo(*this, VK_SEMAPHORE_IMPORT_TEMPORARY_BIT, VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT, fd.value());
+    auto result = device().dispatchTable().vkImportSemaphoreFdKHR(device().ptr(), importInfo.ptr());
+    if (result == VK_SUCCESS) {
+        // The semaphore owns the file descriptor now.
+        std::ignore = fd.release();
+    }
+    return result;
+}
+
+//
+// The shared instance and device are never destroyed, because other threads may
+// still own objects created from them at exit. They are set in the main thread,
+// and the atomic pointer publishes them to the other threads.
+//
+template<typename Type>
+class SharedObject {
+public:
+    void set(Type&& object)
+    {
+        // Checking and constructing the object are separate steps, so only one thread may set it.
+        RELEASE_ASSERT(isMainThread());
+        RELEASE_ASSERT_WITH_MESSAGE(!get(), "Attempted to reset an already initialized Vulkan shared object");
+        m_object.construct(WTF::move(object));
+        m_pointer.store(&m_object.get(), std::memory_order_release);
+    }
+
+    Type* get() const { return m_pointer.load(std::memory_order_acquire); }
+
+private:
+    LazyNeverDestroyed<Type> m_object;
+    std::atomic<Type*> m_pointer { nullptr };
+};
+
+static SharedObject<Device>& sharedDeviceObject()
+{
+    static SharedObject<Device> sharedDevice;
+    return sharedDevice;
+}
 
 void Device::setSharedDevice(Device&& device)
 {
-    RELEASE_ASSERT_WITH_MESSAGE(!s_sharedDevice, "Attempted to reset already initialized Vulkan shared device");
-    s_sharedDevice = WTF::move(device);
+    sharedDeviceObject().set(WTF::move(device));
 }
 
-Device* Device::sharedDeviceIfExists()
+const Device* Device::sharedDeviceIfExists()
 {
-    return s_sharedDevice ? &s_sharedDevice : nullptr;
+    return sharedDeviceObject().get();
 }
 
-Device& Device::sharedDevice()
+const Device& Device::sharedDevice()
 {
-    RELEASE_ASSERT_WITH_MESSAGE(s_sharedDevice, "Attempted to use Vulkan shared device before its initialization");
-    return s_sharedDevice;
+    auto* device = sharedDeviceIfExists();
+    RELEASE_ASSERT_WITH_MESSAGE(device, "Attempted to use Vulkan shared device before its initialization");
+    return *device;
 }
 
 const Vector<VkLayerProperties>& Instance::availableLayers()
@@ -252,25 +625,27 @@ bool Instance::hasExtension(const char* const extensionName, const char *layerNa
     return hasExtensions(std::span(extensionNames), layerName);
 }
 
-Instance Instance::s_sharedInstance { nullptr };
+static SharedObject<Instance>& sharedInstanceObject()
+{
+    static SharedObject<Instance> sharedInstance;
+    return sharedInstance;
+}
 
 void Instance::setSharedInstance(Instance&& instance)
 {
-    if (s_sharedInstance)
-        RELEASE_ASSERT_NOT_REACHED_WITH_MESSAGE("Attempted to reset already initialized Vulkan shared instance");
-    s_sharedInstance = WTF::move(instance);
+    sharedInstanceObject().set(WTF::move(instance));
 }
 
 Instance* Instance::sharedInstanceIfExists()
 {
-    return s_sharedInstance ? &s_sharedInstance : nullptr;
+    return sharedInstanceObject().get();
 }
 
 Instance& Instance::sharedInstance()
 {
-    if (!s_sharedInstance) [[unlikely]]
-        RELEASE_ASSERT_NOT_REACHED_WITH_MESSAGE("Attempted to use Vulkan shared instance before its initialization");
-    return s_sharedInstance;
+    auto* instance = sharedInstanceIfExists();
+    RELEASE_ASSERT_WITH_MESSAGE(instance, "Attempted to use Vulkan shared instance before its initialization");
+    return *instance;
 }
 
 Result<Instance> Instance::create(const InstanceCreateInfo& creationInfo)
