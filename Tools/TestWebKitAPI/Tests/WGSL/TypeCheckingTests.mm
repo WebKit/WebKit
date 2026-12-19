@@ -1340,4 +1340,57 @@ TEST(WGSLTypeCheckingTests, PointerCompositeUniformity)
         "workgroupBarrier"_s);
 }
 
+TEST(WGSLTypeCheckingTests, ConservativeDepth)
+{
+    // Language feature rename: conservative_depth is valid, fragment_depth is rejected.
+    expectNoError("requires conservative_depth;"_s);
+    expectStaticCheckErrorContaining("requires fragment_depth;"_s, "Expected"_s);
+
+    // Valid conservative depth shaders without @builtin(position) input.
+    expectNoError("requires conservative_depth; @fragment fn main() -> @builtin(frag_depth, less) f32 { return 0.5; }"_s);
+    expectNoError("requires conservative_depth; @fragment fn main() -> @builtin(frag_depth, greater) f32 { return 0.5; }"_s);
+    expectNoError("@fragment fn main() -> @builtin(frag_depth, less) f32 { return 0.5; }"_s);
+    expectNoError("@fragment fn main() -> @builtin(frag_depth, greater) f32 { return 0.5; }"_s);
+    expectNoError("struct Out { @location(0) c: vec4f, @builtin(frag_depth, less) d: f32 }; @fragment fn main() -> Out { return Out(vec4f(1), 0.5); }"_s);
+    expectNoError("struct Out { @location(0) c: vec4f, @builtin(frag_depth, greater) d: f32 }; @fragment fn main() -> Out { return Out(vec4f(1), 0.5); }"_s);
+
+    // Unqualified @builtin(frag_depth) is still allowed with @builtin(position).
+    expectNoError("@fragment fn main(@builtin(position) pos: vec4f) -> @builtin(frag_depth) f32 { return pos.z; }"_s);
+    expectNoError("struct In { @builtin(position) pos: vec4f }; struct Out { @builtin(frag_depth) d: f32 }; @fragment fn main(in: In) -> Out { return Out(in.pos.z); }"_s);
+
+    // @builtin(position) in another entry point (vertex or separate fragment) is allowed.
+    expectNoError(
+        "@vertex fn vs() -> @builtin(position) vec4f { return vec4f(0, 0, 0, 1); }\n"
+        "@fragment fn fs() -> @builtin(frag_depth, greater) f32 { return 0.5; }\n"_s);
+    expectNoError(
+        "@fragment fn fs1(@builtin(position) pos: vec4f) -> @location(0) vec4f { return pos; }\n"
+        "@fragment fn fs2() -> @builtin(frag_depth, less) f32 { return 0.5; }\n"_s);
+
+    // @builtin(position) input cannot be combined with @builtin(frag_depth, less/greater) output.
+    expectTypeError(
+        "@fragment fn main(@builtin(position) pos: vec4f) -> @builtin(frag_depth, less) f32 { return pos.z; }"_s,
+        "@builtin(frag_depth, less) cannot be used in a fragment shader that also uses @builtin(position)"_s);
+    expectTypeError(
+        "@fragment fn main(@builtin(position) pos: vec4f) -> @builtin(frag_depth, greater) f32 { return pos.z; }"_s,
+        "@builtin(frag_depth, greater) cannot be used in a fragment shader that also uses @builtin(position)"_s);
+    expectTypeError(
+        "struct In { @builtin(position) pos: vec4f };\n"
+        "@fragment fn main(in: In) -> @builtin(frag_depth, less) f32 { return in.pos.z; }\n"_s,
+        "@builtin(frag_depth, less) cannot be used in a fragment shader that also uses @builtin(position)"_s);
+    expectTypeError(
+        "struct Out { @location(0) c: vec4f, @builtin(frag_depth, greater) d: f32 };\n"
+        "@fragment fn main(@builtin(position) pos: vec4f) -> Out { return Out(vec4f(1), pos.z); }\n"_s,
+        "@builtin(frag_depth, greater) cannot be used in a fragment shader that also uses @builtin(position)"_s);
+    expectTypeError(
+        "struct In { @builtin(position) pos: vec4f };\n"
+        "struct Out { @builtin(frag_depth, greater) d: f32 };\n"
+        "@fragment fn main(in: In) -> Out { return Out(in.pos.z); }\n"_s,
+        "@builtin(frag_depth, greater) cannot be used in a fragment shader that also uses @builtin(position)"_s);
+    expectTypeError(
+        "struct In { @builtin(position) pos: vec4f };\n"
+        "struct Out { @builtin(frag_depth, less) d: f32 };\n"
+        "@fragment fn main(in: In, @builtin(sample_index) sid: u32) -> Out { return Out(select(in.pos.z, 0.5, sid == 0u)); }\n"_s,
+        "@builtin(frag_depth, less) cannot be used in a fragment shader that also uses @builtin(position)"_s);
+}
+
 }

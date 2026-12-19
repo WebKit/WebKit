@@ -623,7 +623,7 @@ fn((t) => {
   const data = kFragDepthTests[t.params.builtin];
 
   if (data.requires_feature) {
-    t.skipIfLanguageFeatureNotSupported('fragment_depth');
+    t.skipIfLanguageFeatureNotSupported('conservative_depth');
   }
 
   const code = `
