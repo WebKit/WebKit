@@ -197,9 +197,10 @@ FlexFormattingContext::FlexBaseAndHypotheticalMainSizeList FlexFormattingContext
     for (size_t index = 0; index < flexItems.size(); ++index) {
         auto& flexItem = flexItems[index];
         auto flexBase = flexBaseSizeForFlexItem(flexItem);
-        auto minMaxMainSizes = minMaxMainSizesForFlexItem(flexItem);
+        auto minMaxMainSizes = minMaxMainSizesForFlexItem(flexItem, flexBase);
         // The hypothetical main size is the item's flex base size clamped according to its used min and max main sizes.
-        flexBaseAndHypotheticalMainSizeList[index] = { flexBase, constrainSizeByMinMax(flexBase, minMaxMainSizes), minMaxMainSizes };
+        auto hypotheticalMainSize = minMaxMainSizes.minimum ? constrainSizeByMinMax(flexBase, { *minMaxMainSizes.minimum, minMaxMainSizes.maximum }) : std::min(flexBase, minMaxMainSizes.maximum);
+        flexBaseAndHypotheticalMainSizeList[index] = { flexBase, hypotheticalMainSize, minMaxMainSizes };
     }
     return flexBaseAndHypotheticalMainSizeList;
 }
@@ -296,6 +297,9 @@ void FlexFormattingContext::resolveFlexibleLengthsForLineItems(std::span<FlexLay
         nonFrozenSet.add(index);
     }
 
+    if (nonFrozenSet.isEmpty())
+        return;
+
     // 9.7 (3) Calculate the initial free space: the container's inner main size minus the summed outer sizes of its
     // items, using the outer target main size for frozen items and the outer flex base size for the rest.
     auto computedFreeSpace = [&] {
@@ -308,6 +312,9 @@ void FlexFormattingContext::resolveFlexibleLengthsForLineItems(std::span<FlexLay
 
     Vector<size_t> minimumViolationList;
     Vector<size_t> maximumViolationList;
+    auto minimumMainSizes = Vector<std::optional<LayoutUnit>, 4>(lineItems.size(), [&](size_t index) {
+        return lineFlexBaseAndHypotheticalMainSizeList[index].minMaxMainSizes.minimum;
+    });
 
     // 9.7 (4) Loop: while unfrozen items remain, distribute the remaining free space over them by their flex factors,
     // clamp each to its used min and max main sizes, and freeze the items whose clamp introduced a violation.
@@ -361,7 +368,14 @@ void FlexFormattingContext::resolveFlexibleLengthsForLineItems(std::span<FlexLay
         maximumViolationList.shrink(0);
         for (auto index : nonFrozenSet) {
             auto unclampedMainSize = flexItemsMainSizeList[index];
-            auto clampedMainSize = constrainSizeByMinMax(unclampedMainSize, lineFlexBaseAndHypotheticalMainSizeList[index].minMaxMainSizes);
+            auto& sizing = lineFlexBaseAndHypotheticalMainSizeList[index];
+            auto& minimum = minimumMainSizes[index];
+            if (!minimum && unclampedMainSize < sizing.hypotheticalMainSize) {
+                ASSERT(layoutState().phase() == LayoutPhase::ResolvingFlexibleLengths);
+                minimum = computeContentBasedMinMainSize(lineItems[index], sizing.minMaxMainSizes.maximum);
+                ASSERT(*minimum <= sizing.hypotheticalMainSize);
+            }
+            auto clampedMainSize = constrainSizeByMinMax(unclampedMainSize, { minimum.value_or(0_lu), sizing.minMaxMainSizes.maximum });
             ASSERT(clampedMainSize >= 0);
             totalViolation += clampedMainSize - unclampedMainSize;
             if (clampedMainSize < unclampedMainSize)
@@ -920,7 +934,7 @@ std::optional<LayoutUnit> FlexFormattingContext::ensureBlockAxisContentSizeForFl
     return { };
 }
 
-std::pair<LayoutUnit, LayoutUnit> FlexFormattingContext::minMaxMainSizesForFlexItem(const FlexLayoutItem& flexLayoutItem)
+FlexFormattingContext::MinMaxMainSizes FlexFormattingContext::minMaxMainSizesForFlexItem(const FlexLayoutItem& flexLayoutItem, LayoutUnit flexBase)
 {
     auto maxExtent = computeUsedMaxMainSize(flexLayoutItem);
     auto resolvedMax = maxExtent.value_or(LayoutUnit::max());
@@ -928,6 +942,8 @@ std::pair<LayoutUnit, LayoutUnit> FlexFormattingContext::minMaxMainSizesForFlexI
     // min:auto with non-scrollable overflow resolves to the content-based minimum size (§ 4.5).
     auto& minSize = flexFormattingUtils().minMainSizeLengthForFlexItem(flexLayoutItem);
     if (flexFormattingUtils().useContentBasedMinimumSize(flexLayoutItem)) {
+        if (!minSize.isCalcSize() && contentBasedMinMainSizeIsBoundedByFlexBase(flexLayoutItem, flexBase, maxExtent))
+            return { std::nullopt, resolvedMax };
         auto contentBasedMinMainSize = computeContentBasedMinMainSize(flexLayoutItem, maxExtent);
         // The automatic minimum is what an auto basis on the minimum size stands for.
         if (minSize.isCalcSize())
@@ -940,6 +956,34 @@ std::pair<LayoutUnit, LayoutUnit> FlexFormattingContext::minMaxMainSizesForFlexI
         return { computeUsedNonAutoMinMainSize(flexLayoutItem, minSize), resolvedMax };
 
     return { 0_lu, resolvedMax };
+}
+
+// Keep in sync with computeFlexBaseSize() and computeContentBasedMinMainSize(): returns true only when
+// the §4.5 content-based minimum is guaranteed <= min(flexBase, maxExtent) (capped by maxExtent, by a
+// definite specified preferred main size, or min-content <= max-content for auto width with auto flex-basis).
+bool FlexFormattingContext::contentBasedMinMainSizeIsBoundedByFlexBase(const FlexLayoutItem& flexLayoutItem, LayoutUnit flexBase, std::optional<LayoutUnit> maxExtent)
+{
+    if (m_constraints.isColumnFlow || !flexLayoutItem.mainAxisIsInlineAxis || flexLayoutItem.isReplaced() || FlexFormattingUtils::flexItemHasAspectRatio(flexLayoutItem) || flexBase < 0_lu || (maxExtent && *maxExtent < 0_lu))
+        return false;
+
+    if (maxExtent && flexBase >= *maxExtent)
+        return true;
+
+    auto& flexBasis = flexLayoutItem.style().flexBasis();
+    bool hasAutoFlexBasis = flexBasis.isAuto() && !flexBasis.isCalcSize();
+
+    auto& mainSize = flexFormattingUtils().preferredMainSizeLengthForFlexItem(flexLayoutItem);
+    if (mainSize.isAuto() && !mainSize.isCalcSize())
+        return hasAutoFlexBasis;
+
+    if (!mainSize.isSpecified() || mainSize.isCalcSize() || !integrationUtils().flexItemMainSizeIsDefinite(flexLayoutItem, mainSize))
+        return false;
+
+    if (hasAutoFlexBasis)
+        return true;
+
+    auto resolvedMainSize = integrationUtils().computeMainAxisExtentForFlexItem(flexLayoutItem, mainSize);
+    return resolvedMainSize && flexBase >= *resolvedMainSize;
 }
 
 std::optional<LayoutUnit> FlexFormattingContext::computeUsedMaxMainSize(const FlexLayoutItem& flexLayoutItem)

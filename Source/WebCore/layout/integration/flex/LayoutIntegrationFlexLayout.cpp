@@ -580,8 +580,10 @@ std::optional<bool> FlexLayout::isFlexItemHeightDefiniteInLayoutPhase(const Rend
     switch (*layoutPhase) {
     case LayoutPhase::PreparingFlexItems:
     case LayoutPhase::ComputingFlexBaseSizes:
-        // The algorithm has not sized anything yet -- PreparingFlexItems is the setup that collects the items and
-        // measures the container's intrinsic widths. No flexed height exists.
+    case LayoutPhase::ResolvingFlexibleLengths:
+        // The algorithm has not laid out items at flexed sizes yet -- PreparingFlexItems collects the items and
+        // measures the container's intrinsic widths, and ResolvingFlexibleLengths may lazily measure deferred
+        // content-based minimums. No flexed height exists.
         return false;
     case LayoutPhase::MainAxisItemSizing:
     case LayoutPhase::MainAxisAlignment:
