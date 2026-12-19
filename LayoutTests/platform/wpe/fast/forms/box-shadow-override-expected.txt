@@ -39,24 +39,12 @@ layer at (0,0) size 800x600
         RenderText {#text} at (173,8) size 4x18
           text run at (173,8) width 4: " "
         RenderFileUploadControl {INPUT} at (177,4) size 272x27 "no file selected"
-          RenderButton {INPUT} at (0,0) size 92x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-            RenderText {#text} at (8,4) size 76x18
-              text run at (8,4) width 76: "Choose File"
         RenderText {#text} at (449,8) size 4x18
           text run at (449,8) width 4: " "
-        RenderButton {INPUT} at (453,0) size 71x32 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,4) size 55x23
-            text run at (8,4) width 55: "Button"
         RenderText {#text} at (524,8) size 4x18
           text run at (524,8) width 4: " "
-        RenderButton {INPUT} at (528,4) size 59x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,4) size 43x18
-            text run at (8,4) width 43: "Button"
         RenderText {#text} at (587,8) size 4x18
           text run at (587,8) width 4: " "
-        RenderButton {INPUT} at (591,14) size 30x15 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,4) size 14x5
-            text run at (8,4) width 14: "Button"
         RenderText {#text} at (621,8) size 4x18
           text run at (621,8) width 4: " "
         RenderButton {BUTTON} at (625,0) size 71x32 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
@@ -71,6 +59,22 @@ layer at (27,103) size 135x18
   RenderBlock {DIV} at (0,0) size 135x18
 layer at (27,127) size 135x18
   RenderBlock {DIV} at (0,0) size 135x18
+layer at (185,152) size 92x27 clip at (187,154) size 88x23
+  RenderButton {INPUT} at (0,0) size 92x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 76x18
+      text run at (8,4) width 76: "Choose File"
+layer at (461,148) size 71x32 clip at (463,150) size 67x28
+  RenderButton {INPUT} at (453,0) size 71x32 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 55x23
+      text run at (8,4) width 55: "Button"
+layer at (536,152) size 59x27 clip at (538,154) size 55x23
+  RenderButton {INPUT} at (528,4) size 59x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 43x18
+      text run at (8,4) width 43: "Button"
+layer at (599,163) size 30x14 clip at (601,165) size 26x10
+  RenderButton {INPUT} at (591,14) size 30x15 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 14x5
+      text run at (8,4) width 14: "Button"
 layer at (162,80) size 16x16
   RenderBlock {DIV} at (151,1) size 16x16 [bgcolor=#000000]
 layer at (11,104) size 16x16

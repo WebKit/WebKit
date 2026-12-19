@@ -7,4 +7,3 @@ PASS clicking on button should not change its indeterminate IDL attribute
 
 
 
-

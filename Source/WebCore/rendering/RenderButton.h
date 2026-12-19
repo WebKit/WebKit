@@ -38,8 +38,6 @@ public:
     bool canBeSelectionLeaf() const override;
 
     bool canHaveGeneratedChildren() const override;
-    bool hasControlClip() const override;
-    LayoutRect controlClipRect(const LayoutPoint&) const override;
 
 private:
     ASCIILiteral renderName() const override { return "RenderButton"_s; }

@@ -12,5 +12,6 @@ layer at (0,0) size 800x600
                   RenderTableRow {TR} at (0,2) size 36x31
                     RenderTableCell {TD} at (2,15) size 4x5 [border: (1px inset #000000)] [r=0 c=0 rs=1 cs=1]
                     RenderTableCell {TD} at (8,2) size 20x31 [border: (1px inset #000000)] [r=0 c=1 rs=1 cs=1]
-                      RenderButton {INPUT} at (2,2) size 16x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
                     RenderTableCell {TD} at (30,15) size 4x5 [border: (1px inset #000000)] [r=0 c=2 rs=1 cs=1]
+layer at (24,18) size 16x27 clip at (26,20) size 12x23
+  RenderButton {INPUT} at (2,2) size 16x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]

@@ -20,9 +20,6 @@ layer at (0,0) size 800x2526
             RenderText {#text} at (0,0) size 22x14
               text run at (0,0) width 22: "One"
         RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (10,50) size 200x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (94,3) size 12x14
-            text run at (94,3) width 12: "Hi"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock (anonymous) at (0,190) size 784x20
         RenderText {#text} at (0,0) size 482x19
@@ -36,9 +33,6 @@ layer at (0,0) size 800x2526
             RenderText {#text} at (0,0) size 22x14
               text run at (0,0) width 22: "One"
         RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (110,30) size 100x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (44,3) size 12x14
-            text run at (44,3) width 12: "Hi"
         RenderText {#text} at (0,0) size 0x0
         RenderBR {BR} at (210,30) size 0x19
       RenderBlock (anonymous) at (0,302) size 784x20
@@ -54,9 +48,6 @@ layer at (0,0) size 800x2526
               RenderText {#text} at (0,0) size 22x14
                 text run at (0,0) width 22: "One"
           RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (110,30) size 36x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 12x14
-            text run at (12,3) width 12: "Hi"
         RenderBlock (anonymous) at (10,50) size 200x20
           RenderBR {BR} at (0,0) size 0x19
       RenderBlock (anonymous) at (0,434) size 784x20
@@ -72,9 +63,6 @@ layer at (0,0) size 800x2526
               RenderText {#text} at (0,0) size 22x14
                 text run at (0,0) width 22: "One"
           RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (110,30) size 100x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (44,3) size 12x14
-            text run at (44,3) width 12: "Hi"
         RenderBlock (anonymous) at (10,50) size 200x20
           RenderBR {BR} at (0,0) size 0x19
       RenderBlock (anonymous) at (0,566) size 784x20
@@ -295,6 +283,22 @@ layer at (0,0) size 800x2526
           RenderBR {BR} at (100,0) size 0x19
 layer at (8,56) size 784x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,48) size 784x2 [color=#808080] [border: (1px inset #808080)]
+layer at (18,152) size 199x20 clip at (19,153) size 197x18
+  RenderButton {INPUT} at (10,50) size 200x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (94,3) size 12x14
+      text run at (94,3) width 12: "Hi"
+layer at (118,264) size 99x20 clip at (119,265) size 97x18
+  RenderButton {INPUT} at (110,30) size 100x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (44,3) size 12x14
+      text run at (44,3) width 12: "Hi"
+layer at (118,376) size 35x20 clip at (119,377) size 33x18
+  RenderButton {INPUT} at (110,30) size 36x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 12x14
+      text run at (12,3) width 12: "Hi"
+layer at (118,508) size 99x20 clip at (119,509) size 97x18
+  RenderButton {INPUT} at (110,30) size 100x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (44,3) size 12x14
+      text run at (44,3) width 12: "Hi"
 layer at (118,1420) size 100x120
   RenderBlock (floating) {DIV} at (110,30) size 100x120
     RenderText {#text} at (0,0) size 100x119

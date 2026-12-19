@@ -17,9 +17,6 @@ layer at (0,0) size 785x2447
         RenderBR {BR} at (70,10) size 0x18
         RenderMenuList {SELECT} at (10,28) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (10,58) size 200x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (92,4) size 16x18
-            text run at (92,4) width 16: "Hi"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock (anonymous) at (0,199) size 769x18
         RenderText {#text} at (0,0) size 473x18
@@ -30,9 +27,6 @@ layer at (0,0) size 785x2447
         RenderBR {BR} at (70,10) size 0x18
         RenderMenuList {SELECT} at (10,28) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (110,28) size 100x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (42,4) size 16x18
-            text run at (42,4) width 16: "Hi"
         RenderText {#text} at (0,0) size 0x0
         RenderBR {BR} at (210,28) size 0x18
       RenderBlock (anonymous) at (0,317) size 769x18
@@ -45,9 +39,6 @@ layer at (0,0) size 785x2447
           RenderBR {BR} at (60,0) size 0x18
           RenderMenuList {SELECT} at (0,18) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
           RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (110,28) size 32x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,4) size 16x18
-            text run at (8,4) width 16: "Hi"
         RenderBlock (anonymous) at (10,55) size 200x18
           RenderBR {BR} at (100,0) size 0x18
       RenderBlock (anonymous) at (0,450) size 769x18
@@ -60,9 +51,6 @@ layer at (0,0) size 785x2447
           RenderBR {BR} at (60,0) size 0x18
           RenderMenuList {SELECT} at (0,18) size 100x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
           RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (110,28) size 100x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (42,4) size 16x18
-            text run at (42,4) width 16: "Hi"
         RenderBlock (anonymous) at (10,55) size 200x18
           RenderBR {BR} at (100,0) size 0x18
       RenderBlock (anonymous) at (0,583) size 769x18
@@ -250,18 +238,34 @@ layer at (19,125) size 98x28
   RenderBlock {DIV} at (1,1) size 98x28
     RenderText {#text} at (5,5) size 30x18
       text run at (5,5) width 30: "One"
+layer at (18,154) size 200x27 clip at (20,156) size 196x23
+  RenderButton {INPUT} at (10,58) size 200x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (92,4) size 16x18
+      text run at (92,4) width 16: "Hi"
 layer at (19,270) size 98x28
   RenderBlock {DIV} at (1,1) size 98x28
     RenderText {#text} at (5,5) size 30x18
       text run at (5,5) width 30: "One"
+layer at (118,269) size 100x27 clip at (120,271) size 96x23
+  RenderButton {INPUT} at (110,28) size 100x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (42,4) size 16x18
+      text run at (42,4) width 16: "Hi"
 layer at (19,388) size 98x28
   RenderBlock {DIV} at (1,1) size 98x28
     RenderText {#text} at (5,5) size 30x18
       text run at (5,5) width 30: "One"
+layer at (118,387) size 32x27 clip at (120,389) size 28x23
+  RenderButton {INPUT} at (110,28) size 32x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 16x18
+      text run at (8,4) width 16: "Hi"
 layer at (19,521) size 98x28
   RenderBlock {DIV} at (1,1) size 98x28
     RenderText {#text} at (5,5) size 30x18
       text run at (5,5) width 30: "One"
+layer at (118,520) size 100x27 clip at (120,522) size 96x23
+  RenderButton {INPUT} at (110,28) size 100x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (42,4) size 16x18
+      text run at (42,4) width 16: "Hi"
 layer at (19,654) size 98x28
   RenderBlock {DIV} at (1,1) size 98x28
     RenderText {#text} at (5,5) size 30x18

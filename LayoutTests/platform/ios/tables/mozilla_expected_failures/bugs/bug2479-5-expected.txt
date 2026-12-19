@@ -143,9 +143,6 @@ layer at (8,8) size 784x1428
                   RenderTextControl {INPUT} at (71,39) size 155x20 [color=#000000] [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
                 RenderText {#text} at (225,38) size 5x19
                   text run at (225,38) width 5: " "
-                RenderButton {INPUT} at (229,38) size 62x21 [color=#FFFFFF] [bgcolor=#0088FF] [border: (1px solid #FFFFFF)]
-                  RenderText {#text} at (12,3) size 37x14
-                    text run at (12,3) width 37: "Submit"
                 RenderText {#text} at (0,0) size 0x0
             RenderBlock {P} at (21,1267) size 442x21 [border: (1px dotted #FFFF00)]
               RenderInline {A} at (1,1) size 162x18 [color=#0000EE]
@@ -175,5 +172,9 @@ layer at (320,1203) size 428x13
       text run at (0,0) width 212: "Document renders exactly as described."
 layer at (392,1224) size 142x13 backgroundClip at (392,1224) size 141x13 clip at (392,1224) size 141x13
   RenderBlock {DIV} at (6,3) size 142x13
+layer at (543,1220) size 61x20 clip at (544,1221) size 59x18
+  RenderButton {INPUT} at (229,38) size 62x21 [color=#FFFFFF] [bgcolor=#0088FF] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 37x14
+      text run at (12,3) width 37: "Submit"
 layer at (313,1273) size 442x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (21,1249) size 442x3 [color=#808080] [border: (1px dotted #808080)]

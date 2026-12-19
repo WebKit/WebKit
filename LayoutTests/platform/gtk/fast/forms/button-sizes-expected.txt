@@ -38,9 +38,6 @@ layer at (0,0) size 800x600
           text run at (8,4) width 55: "Test Button"
       RenderText {#text} at (418,4) size 5x18
         text run at (418,4) width 5: " "
-      RenderButton {INPUT} at (422,0) size 97x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-        RenderText {#text} at (8,4) size 80x18
-          text run at (8,4) width 80: "Test Button"
       RenderText {#text} at (518,4) size 5x18
         text run at (518,4) width 5: " "
       RenderButton {BUTTON} at (522,3) size 76x24 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
@@ -91,3 +88,7 @@ layer at (0,0) size 800x600
         RenderText {#text} at (8,4) size 108x24
           text run at (8,4) width 108: "Test Button"
       RenderText {#text} at (0,0) size 0x0
+layer at (431,8) size 95x27 clip at (433,10) size 91x23
+  RenderButton {INPUT} at (422,0) size 97x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 80x18
+      text run at (8,4) width 80: "Test Button"

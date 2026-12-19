@@ -24,9 +24,6 @@ layer at (0,0) size 800x600
             text run at (12,3) width 31: "\x{5E8}\x{5D5}\x{5EA}\x{5E4}\x{5DB}"
         RenderText {#text} at (0,0) size 0x0
         RenderBR {BR} at (54,-1) size 1x19
-        RenderButton {INPUT} at (0,20) size 55x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 31x14
-            text run at (12,3) width 31 RTL: "\x{5DB}\x{5E4}\x{5EA}\x{5D5}\x{5E8}"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,176) size 784x20
         RenderText {#text} at (0,0) size 255x19
@@ -40,5 +37,9 @@ layer at (0,0) size 800x600
           text run at (0,0) width 64: "21-\x{5D4} \x{5D4}\x{5D0}\x{5DE}\x{5D4}"
 layer at (8,64) size 784x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,56) size 784x2 [color=#808080] [border: (1px inset #808080)]
+layer at (8,138) size 54x20 clip at (9,139) size 52x18
+  RenderButton {INPUT} at (0,20) size 55x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 31x14
+      text run at (12,3) width 31 RTL: "\x{5DB}\x{5E4}\x{5EA}\x{5D5}\x{5E8}"
 layer at (8,166) size 784x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,158) size 784x2 [color=#808080] [border: (1px inset #808080)]

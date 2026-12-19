@@ -14,8 +14,9 @@ layer at (0,0) size 800x600
           RenderText {#text} at (0,40) size 89x18
             text run at (0,40) width 89: "  Select File:  "
           RenderFileUploadControl {INPUT} at (88,40) size 267x21 "no file selected" [color=#3C3C434D]
-            RenderButton {INPUT} at (0,0) size 86x20 [color=#3C3C434C] [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
-              RenderText {#text} at (12,3) size 62x14
-                text run at (12,3) width 62: "Choose File"
           RenderBR {BR} at (354,40) size 1x18
         RenderTable {TABLE} at (0,60) size 0x0
+layer at (96,48) size 85x20 clip at (97,49) size 84x18
+  RenderButton {INPUT} at (0,0) size 86x20 [color=#3C3C434C] [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 62x14
+      text run at (12,3) width 62: "Choose File"

@@ -60,16 +60,4 @@ bool RenderButton::canHaveGeneratedChildren() const
     return elementName() != ElementName::HTML_input;
 }
 
-LayoutRect RenderButton::controlClipRect(const LayoutPoint& additionalOffset) const
-{
-    // Clip to the padding box to at least give content the extra padding space.
-    return LayoutRect(additionalOffset.x() + borderLeft(), additionalOffset.y() + borderTop(), borderBoxWidth() - borderLeft() - borderRight(), borderBoxHeight() - borderTop() - borderBottom());
-}
-
-// Only clip overflow on input elements, to match other browsers.
-bool RenderButton::hasControlClip() const
-{
-    return elementName() == ElementName::HTML_input;
-}
-
 } // namespace WebCore

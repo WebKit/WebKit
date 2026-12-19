@@ -23,9 +23,6 @@ layer at (0,0) size 800x600
                 RenderTableSection {TBODY} at (0,0) size 440x26
                   RenderTableRow {TR} at (0,2) size 440x22
                     RenderTableCell {TD} at (2,2) size 217x22 [r=0 c=0 rs=1 cs=1]
-                      RenderButton {INPUT} at (1,1) size 103x20 [color=#FFFFFF] [bgcolor=#007AFF] [border: (1px solid #FFFFFF)]
-                        RenderText {#text} at (12,3) size 79x14
-                          text run at (12,3) width 79: "Submit Criteria"
                     RenderTableCell {TD} at (221,2) size 217x22 [r=0 c=1 rs=1 cs=1]
                       RenderText {#text} at (1,1) size 8x19
                         text run at (1,1) width 8: "4"
@@ -65,3 +62,7 @@ layer at (0,0) size 800x600
                 text run at (0,40) width 206: "represent the top or bottom of a "
                 text run at (205,40) width 168: "price range listing and not"
                 text run at (0,60) width 193: "necessarily a fixed price offer."
+layer at (166,51) size 102x20 clip at (167,52) size 100x18
+  RenderButton {INPUT} at (1,1) size 103x20 [color=#FFFFFF] [bgcolor=#007AFF] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 79x14
+      text run at (12,3) width 79: "Submit Criteria"

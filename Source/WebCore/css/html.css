@@ -859,6 +859,13 @@ input:is([type="button"], [type="submit"], [type="reset"]) {
     white-space: pre;
 }
 
+/* FIXME: Use input:not([type="range" i], [type="checkbox" i], [type="radio" i]) to match the spec. Text fields currently clip with
+   hasControlClip() instead, and the other input types haven't been tested with overflow: clip. */
+input:is([type="button"], [type="submit"], [type="reset"]) {
+    overflow: clip !important;
+    /* FIXME: Add overflow-clip-margin: 0 !important once overflow-clip-margin is supported. */
+}
+
 input[type="file"]::file-selector-button {
     white-space: nowrap;
     margin: 0;

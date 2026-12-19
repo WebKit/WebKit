@@ -8,9 +8,6 @@ layer at (0,0) size 800x600
           text run at (167,18) width 4: " "
         RenderText {#text} at (338,18) size 4x18
           text run at (338,18) width 4: " "
-        RenderButton {INPUT} at (342,19) size 46x19 [color=#000000D8] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,2) size 30x13
-            text run at (8,2) width 30: "Reset"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,53) size 784x73
         RenderText {#text} at (0,0) size 364x18
@@ -32,3 +29,7 @@ layer at (179,8) size 167x32 clip at (180,9) size 165x30
     RenderBlock {DIV} at (6,3) size 155x13
       RenderText {#text} at (0,0) size 63x13
         text run at (0,0) width 63: "Default Text"
+layer at (350,27) size 46x18 clip at (352,29) size 42x14
+  RenderButton {INPUT} at (342,19) size 46x19 [color=#000000D8] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,2) size 30x13
+      text run at (8,2) width 30: "Reset"

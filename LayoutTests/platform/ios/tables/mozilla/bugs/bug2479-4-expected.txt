@@ -192,9 +192,6 @@ layer at (0,0) size 800x2578
             RenderTextControl {INPUT} at (71,21) size 155x20 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
           RenderText {#text} at (225,20) size 5x19
             text run at (225,20) width 5: " "
-          RenderButton {INPUT} at (229,20) size 62x21 [color=#FFFFFF] [bgcolor=#0088FF] [border: (1px solid #FFFFFF)]
-            RenderText {#text} at (12,3) size 37x14
-              text run at (12,3) width 37: "Submit"
           RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,2386) size 784x19
         RenderText {#text} at (0,0) size 64x18
@@ -240,5 +237,9 @@ layer at (281,2337) size 444x13
       text run at (0,0) width 432: "The tests all render identically, and this browser may or may not grok CSS2 tables."
 layer at (86,2358) size 142x13 backgroundClip at (86,2358) size 141x13 clip at (86,2358) size 141x13
   RenderBlock {DIV} at (6,3) size 142x13
+layer at (237,2354) size 61x20 clip at (238,2355) size 59x18
+  RenderButton {INPUT} at (229,20) size 62x21 [color=#FFFFFF] [bgcolor=#0088FF] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 37x14
+      text run at (12,3) width 37: "Submit"
 layer at (8,2390) size 784x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,2368) size 784x3 [color=#808080] [border: (1px inset #808080)]

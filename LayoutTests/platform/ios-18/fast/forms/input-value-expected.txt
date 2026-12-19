@@ -81,9 +81,6 @@ layer at (0,0) size 800x600
                 RenderText {#text} at (1,1) size 228x19
                   text run at (1,1) width 228: "button with value property changed"
               RenderTableCell {TD} at (385,100) size 269x23 [r=4 c=1 rs=1 cs=1]
-                RenderButton {INPUT} at (1,1) size 49x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                  RenderText {#text} at (12,3) size 25x14
-                    text run at (12,3) width 25: "after"
               RenderTableCell {TD} at (655,100) size 63x23 [r=4 c=2 rs=1 cs=1]
                 RenderText {#text} at (1,1) size 30x19
                   text run at (1,1) width 30: "after"
@@ -196,9 +193,6 @@ layer at (0,0) size 800x600
                   text run at (1,1) width 208: "file with value property changed"
               RenderTableCell {TD} at (385,402) size 269x23 [r=13 c=1 rs=1 cs=1]
                 RenderFileUploadControl {INPUT} at (1,1) size 266x20 "no file selected"
-                  RenderButton {INPUT} at (0,0) size 86x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-                    RenderText {#text} at (12,3) size 62x14
-                      text run at (12,3) width 62: "Choose File"
               RenderTableCell {TD} at (655,412) size 63x3 [r=13 c=2 rs=1 cs=1]
               RenderTableCell {TD} at (719,402) size 63x23 [r=13 c=3 rs=1 cs=1]
                 RenderText {#text} at (1,1) size 41x19
@@ -213,6 +207,10 @@ layer at (401,166) size 142x14
   RenderBlock {DIV} at (0,0) size 142x14
     RenderText {#text} at (0,0) size 42x14
       text run at (0,0) width 42: "\x{F79A}\x{F79A}\x{F79A}\x{F79A}\x{F79A}\x{F79A}"
+layer at (394,237) size 48x20 clip at (395,238) size 46x18
+  RenderButton {INPUT} at (1,1) size 49x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 25x14
+      text run at (12,3) width 25: "after"
 layer at (401,315) size 141x14
   RenderBlock {DIV} at (6,3) size 143x15
     RenderText {#text} at (0,0) size 25x14
@@ -225,3 +223,7 @@ layer at (401,508) size 141x14
   RenderBlock {DIV} at (6,3) size 143x15
     RenderText {#text} at (0,0) size 25x14
       text run at (0,0) width 25: "after"
+layer at (394,539) size 85x20 clip at (395,540) size 83x18
+  RenderButton {INPUT} at (0,0) size 86x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 62x14
+      text run at (12,3) width 62: "Choose File"

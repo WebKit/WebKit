@@ -162,9 +162,9 @@ PASS computed display of <input type=submit> with display: inline-grid
 PASS computed display of <input type=color> with display: inline-grid
 PASS computed display of <input type=image> with display: inline-grid
 PASS computed display of <button type=submit> with display: inline-grid
-FAIL <input type=reset> overflow/overflow-clip-margin assert_equals: Should be clip by default expected "clip" but got "visible"
-FAIL <input type=button> overflow/overflow-clip-margin assert_equals: Should be clip by default expected "clip" but got "visible"
-FAIL <input type=submit> overflow/overflow-clip-margin assert_equals: Should be clip by default expected "clip" but got "visible"
+FAIL <input type=reset> overflow/overflow-clip-margin assert_equals: Clip margin should be !important too expected "0px" but got "10px"
+FAIL <input type=button> overflow/overflow-clip-margin assert_equals: Clip margin should be !important too expected "0px" but got "10px"
+FAIL <input type=submit> overflow/overflow-clip-margin assert_equals: Clip margin should be !important too expected "0px" but got "10px"
 FAIL <input type=color> overflow/overflow-clip-margin assert_equals: Should be clip by default expected "clip" but got "visible"
 PASS <input type=image> overflow/overflow-clip-margin
 

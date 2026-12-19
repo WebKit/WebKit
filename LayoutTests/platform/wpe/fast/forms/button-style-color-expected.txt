@@ -23,22 +23,26 @@ layer at (0,0) size 800x600
           text run at (8,4) width 73: "Test Button"
       RenderText {#text} at (367,4) size 5x18
         text run at (367,4) width 5: " "
-      RenderButton {INPUT} at (371,0) size 90x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-        RenderText {#text} at (8,4) size 73x18
-          text run at (8,4) width 73: "Test Button"
       RenderText {#text} at (460,4) size 5x18
         text run at (460,4) width 5: " "
-      RenderButton {INPUT} at (464,0) size 90x27 [color=#FF0000] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-        RenderText {#text} at (8,4) size 73x18
-          text run at (8,4) width 73: "Test Button"
       RenderText {#text} at (553,4) size 5x18
         text run at (553,4) width 5: " "
-      RenderButton {INPUT} at (557,0) size 90x27 [color=#000000CC] [bgcolor=#008000] [border: (2px outset #C0C0C0)]
-        RenderText {#text} at (8,4) size 73x18
-          text run at (8,4) width 73: "Test Button"
       RenderText {#text} at (646,4) size 5x18
         text run at (646,4) width 5: " "
-      RenderButton {INPUT} at (650,0) size 90x27 [color=#FF0000] [bgcolor=#008000] [border: (2px outset #C0C0C0)]
-        RenderText {#text} at (8,4) size 73x18
-          text run at (8,4) width 73: "Test Button"
       RenderText {#text} at (0,0) size 0x0
+layer at (380,8) size 88x27 clip at (382,10) size 84x23
+  RenderButton {INPUT} at (371,0) size 90x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 73x18
+      text run at (8,4) width 73: "Test Button"
+layer at (472,8) size 89x27 clip at (474,10) size 85x23
+  RenderButton {INPUT} at (464,0) size 90x27 [color=#FF0000] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 73x18
+      text run at (8,4) width 73: "Test Button"
+layer at (565,8) size 89x27 clip at (567,10) size 85x23
+  RenderButton {INPUT} at (557,0) size 90x27 [color=#000000CC] [bgcolor=#008000] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 73x18
+      text run at (8,4) width 73: "Test Button"
+layer at (658,8) size 89x27 clip at (660,10) size 85x23
+  RenderButton {INPUT} at (650,0) size 90x27 [color=#FF0000] [bgcolor=#008000] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 73x18
+      text run at (8,4) width 73: "Test Button"

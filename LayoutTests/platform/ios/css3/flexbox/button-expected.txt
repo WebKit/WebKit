@@ -1,8 +1,8 @@
 layer at (0,0) size 800x600
   RenderView at (0,0) size 800x600
-layer at (0,0) size 800x248
-  RenderBlock {HTML} at (0,0) size 800x248
-    RenderBody {BODY} at (8,8) size 784x232
+layer at (0,0) size 800x240
+  RenderBlock {HTML} at (0,0) size 800x241
+    RenderBody {BODY} at (8,8) size 784x225
       RenderBlock (anonymous) at (0,0) size 784x36
         RenderText {#text} at (0,0) size 778x36
           text run at (0,0) width 410: "Test for empty buttons, which inherit from RenderFlexibleBox. "
@@ -19,20 +19,21 @@ layer at (0,0) size 800x248
         RenderBR {BR} at (80,0) size 1x18
         RenderButton {BUTTON} at (0,18) size 24x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
         RenderBR {BR} at (24,22) size 0x19
-        RenderButton {INPUT} at (0,40) size 24x21 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
         RenderBR {BR} at (24,45) size 0x19
-      RenderBlock (anonymous) at (0,135) size 784x97
+      RenderBlock (anonymous) at (0,135) size 784x90
         RenderText {#text} at (0,0) size 745x36
           text run at (0,0) width 745: "Empty <button> and <input type=button> with overflow: scroll;. The presence of the scrollbar should not shrink the"
           text run at (0,18) width 45: "button."
         RenderBR {BR} at (44,18) size 1x18
         RenderBR {BR} at (39,36) size 0x18
-        RenderBR {BR} at (39,66) size 0x19
+        RenderBR {BR} at (24,71) size 0x18
 layer at (8,52) size 784x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,44) size 784x2 [color=#808080] [border: (1px inset #808080)]
+layer at (8,103) size 24x20 clip at (9,104) size 22x18
+  RenderButton {INPUT} at (0,40) size 24x21 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
 layer at (8,133) size 784x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,125) size 784x3 [color=#808080] [border: (1px inset #808080)]
 layer at (8,190) size 39x20 clip at (9,191) size 22x3
   RenderButton {BUTTON} at (0,46) size 39x21 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-layer at (8,210) size 39x30 clip at (9,211) size 22x13
-  RenderButton {INPUT} at (0,66) size 39x31 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+layer at (8,210) size 24x20 clip at (9,211) size 22x18
+  RenderButton {INPUT} at (0,66) size 24x21 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]

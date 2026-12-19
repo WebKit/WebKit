@@ -21,69 +21,81 @@ layer at (0,0) size 800x585
             RenderTableCell {TH} at (2,38) size 83x3 [r=1 c=0 rs=1 cs=1]
             RenderTableCell {TD} at (86,24) size 311x31 [border: (1px solid #000000)] [r=1 c=1 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
             RenderTableCell {TD} at (398,24) size 311x31 [border: (1px solid #000000)] [r=1 c=2 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
             RenderTableCell {TD} at (710,24) size 311x31 [border: (1px solid #000000)] [r=1 c=3 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
             RenderTableCell {TD} at (1022,24) size 311x31 [border: (1px solid #000000)] [r=1 c=4 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
           RenderTableRow {TR} at (0,57) size 1335x31
             RenderTableCell {TH} at (2,62) size 83x21 [r=2 c=0 rs=1 cs=1]
               RenderText {#text} at (1,7) size 81x17
                 text run at (1,2) width 81: "direction:ltr"
             RenderTableCell {TD} at (86,57) size 311x31 [border: (1px solid #000000)] [r=2 c=1 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
             RenderTableCell {TD} at (398,57) size 311x31 [border: (1px solid #000000)] [r=2 c=2 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
             RenderTableCell {TD} at (710,57) size 311x31 [border: (1px solid #000000)] [r=2 c=3 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
             RenderTableCell {TD} at (1022,57) size 311x31 [border: (1px solid #000000)] [r=2 c=4 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
           RenderTableRow {TR} at (0,90) size 1335x31
             RenderTableCell {TH} at (2,95) size 83x21 [r=3 c=0 rs=1 cs=1]
               RenderText {#text} at (1,7) size 81x17
                 text run at (1,2) width 81: "direction:rtl"
             RenderTableCell {TD} at (86,90) size 311x31 [border: (1px solid #000000)] [r=3 c=1 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (203,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
             RenderTableCell {TD} at (398,90) size 311x31 [border: (1px solid #000000)] [r=3 c=2 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (203,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
             RenderTableCell {TD} at (710,90) size 311x31 [border: (1px solid #000000)] [r=3 c=3 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (203,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
             RenderTableCell {TD} at (1022,90) size 311x31 [border: (1px solid #000000)] [r=3 c=4 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 306x27 "no file selected"
-                RenderButton {INPUT} at (203,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 87x18
-                    text run at (8,4) width 87: "Choose File"
+layer at (97,34) size 103x27 clip at (99,36) size 99x23
+  RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (409,34) size 103x27 clip at (411,36) size 99x23
+  RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (721,34) size 103x27 clip at (723,36) size 99x23
+  RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (1033,34) size 103x27 clip at (1035,36) size 99x23
+  RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (97,67) size 103x27 clip at (99,69) size 99x23
+  RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (409,67) size 103x27 clip at (411,69) size 99x23
+  RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (721,67) size 103x27 clip at (723,69) size 99x23
+  RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (1033,67) size 103x27 clip at (1035,69) size 99x23
+  RenderButton {INPUT} at (0,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (300,100) size 103x27 clip at (302,102) size 99x23
+  RenderButton {INPUT} at (203,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (612,100) size 103x27 clip at (614,102) size 99x23
+  RenderButton {INPUT} at (203,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (924,100) size 103x27 clip at (926,102) size 99x23
+  RenderButton {INPUT} at (203,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"
+layer at (1236,100) size 103x27 clip at (1238,102) size 99x23
+  RenderButton {INPUT} at (203,0) size 103x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 87x18
+      text run at (8,4) width 87: "Choose File"

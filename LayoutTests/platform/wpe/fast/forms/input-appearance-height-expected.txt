@@ -25,9 +25,6 @@ layer at (0,0) size 800x600
         RenderText {#text} at (0,71) size 24x17
           text run at (0,71) width 24: "file "
         RenderFileUploadControl {INPUT} at (24,66) size 272x28 "no file selected"
-          RenderButton {INPUT} at (0,0) size 92x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-            RenderText {#text} at (8,4) size 76x18
-              text run at (8,4) width 76: "Choose File"
         RenderText {#text} at (0,0) size 0x0
         RenderBR {BR} at (296,71) size 0x17
         RenderText {#text} at (0,94) size 42x17
@@ -50,16 +47,10 @@ layer at (0,0) size 800x600
         RenderBR {BR} at (172,138) size 0x17
         RenderText {#text} at (0,160) size 33x17
           text run at (0,160) width 33: "reset "
-        RenderButton {INPUT} at (33,155) size 51x28 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,4) size 35x18
-            text run at (8,4) width 35: "Reset"
         RenderText {#text} at (0,0) size 0x0
         RenderBR {BR} at (84,160) size 0x17
         RenderText {#text} at (0,187) size 46x17
           text run at (0,187) width 46: "submit "
-        RenderButton {INPUT} at (46,182) size 61x28 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,4) size 45x18
-            text run at (8,4) width 45: "Submit"
         RenderText {#text} at (0,0) size 0x0
         RenderBR {BR} at (107,187) size 0x17
         RenderText {#text} at (0,213) size 49x17
@@ -85,6 +76,18 @@ layer at (47,29) size 167x18
   RenderBlock {DIV} at (3,3) size 167x18
 layer at (38,53) size 167x18
   RenderBlock {DIV} at (3,3) size 167x18
+layer at (32,93) size 92x27 clip at (34,95) size 88x23
+  RenderButton {INPUT} at (0,0) size 92x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 76x18
+      text run at (8,4) width 76: "Choose File"
+layer at (41,182) size 51x27 clip at (43,184) size 47x23
+  RenderButton {INPUT} at (33,155) size 51x28 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 35x18
+      text run at (8,4) width 35: "Reset"
+layer at (54,209) size 61x27 clip at (56,211) size 57x23
+  RenderButton {INPUT} at (46,182) size 61x28 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 45x18
+      text run at (8,4) width 45: "Submit"
 layer at (60,239) size 167x18
   RenderBlock {DIV} at (3,3) size 167x18
 layer at (75,263) size 167x18

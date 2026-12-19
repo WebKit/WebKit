@@ -1,6 +1,6 @@
      Text
 Span
-Text  Span                                            Text
+Text  Span                                           Text
 
 PASS Trusted click on <input>, observed from <input>
 PASS Trusted click on <input>, observed from <body>

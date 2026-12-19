@@ -60,11 +60,9 @@ input[type="button"] expecting name from value
 <input type="button" id="el-7" class="ex-label" data-testname="input[type=&quot;button&quot;] expecting name from value" value="input value attribute value" title="input title attribute value" data-expectedlabel="input value attribute value">
 input[type="button"] expecting name from title
 
-
 <h2>input[type="button"] expecting name from title</h2>
 <input type="button" id="el-8" class="ex-label" data-testname="input[type=&quot;button&quot;] expecting name from title" title="input title attribute value" data-expectedlabel="input title attribute value">
 input[type="button"] expecting name to be empty
-
 
 <h2>input[type="button"] expecting name to be empty</h2>
 <input type="button" id="el-9" class="ex-label" data-testname="input[type=&quot;button&quot;] expecting name to be empty" data-expectedlabel="">

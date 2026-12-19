@@ -13,21 +13,23 @@ layer at (0,0) size 800x148
           RenderBR {BR} at (49,0) size 0x18
           RenderText {#text} at (0,22) size 59x18
             text run at (0,22) width 59: "with text "
-          RenderButton {INPUT} at (59,18) size 71x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-            RenderText {#text} at (8,4) size 55x18
-              text run at (8,4) width 55: "too little"
           RenderText {#text} at (130,22) size 55x18
             text run at (130,22) width 55: " too little"
         RenderBlock {DIV} at (0,45) size 784x27
           RenderText {#text} at (0,4) size 54x18
             text run at (0,4) width 54: "and text "
-          RenderButton {INPUT} at (54,0) size 81x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-            RenderText {#text} at (8,4) size 65x18
-              text run at (8,4) width 65: "too much"
           RenderText {#text} at (135,4) size 63x18
             text run at (135,4) width 63: " too much"
         RenderBlock (anonymous) at (0,72) size 784x18
           RenderText {#text} at (0,0) size 244x18
             text run at (0,0) width 244: "Should not be selected in the selection."
+layer at (67,68) size 71x27 clip at (69,70) size 67x23
+  RenderButton {INPUT} at (59,18) size 71x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 55x18
+      text run at (8,4) width 55: "too little"
+layer at (62,95) size 81x27 clip at (64,97) size 77x23
+  RenderButton {INPUT} at (54,0) size 81x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 65x18
+      text run at (8,4) width 65: "too much"
 selection start: position 0 of child 0 {#text} of child 1 {P} of body
 selection end:   position 41 of child 6 {#text} of child 3 {DIV} of body

@@ -36,9 +36,6 @@ layer at (0,0) size 800x600
         RenderTextControl {INPUT} at (27,0) size 23x21 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
         RenderText {#text} at (50,0) size 4x19
           text run at (50,0) width 4: " "
-        RenderButton {INPUT} at (54,2) size 30x18 [color=#000000D8] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,2) size 14x13
-            text run at (8,2) width 14: "go"
         RenderText {#text} at (0,0) size 0x0
 layer at (15,146) size 9x13
   RenderBlock {DIV} at (7,4) size 9x13
@@ -48,3 +45,7 @@ layer at (42,146) size 9x13
   RenderBlock {DIV} at (7,4) size 9x13
     RenderText {#text} at (0,0) size 8x13
       text run at (0,0) width 8: "4"
+layer at (62,144) size 29x18 clip at (64,146) size 25x14
+  RenderButton {INPUT} at (54,2) size 30x18 [color=#000000D8] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,2) size 14x13
+      text run at (8,2) width 14: "go"

@@ -17,9 +17,6 @@ layer at (0,0) size 800x2364
         RenderBR {BR} at (69,10) size 1x18
         RenderMenuList {SELECT} at (10,28) size 100x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
         RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (10,48) size 200x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (94,3) size 12x14
-            text run at (94,3) width 12: "Hi"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock (anonymous) at (0,182) size 784x18
         RenderText {#text} at (0,0) size 482x18
@@ -30,9 +27,6 @@ layer at (0,0) size 800x2364
         RenderBR {BR} at (69,10) size 1x18
         RenderMenuList {SELECT} at (10,28) size 100x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
         RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (110,28) size 100x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (44,3) size 12x14
-            text run at (44,3) width 12: "Hi"
         RenderText {#text} at (0,0) size 0x0
         RenderBR {BR} at (210,28) size 0x18
       RenderBlock (anonymous) at (0,290) size 784x18
@@ -45,9 +39,6 @@ layer at (0,0) size 800x2364
           RenderBR {BR} at (59,0) size 1x18
           RenderMenuList {SELECT} at (0,18) size 100x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
           RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (110,28) size 36x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 12x14
-            text run at (12,3) width 12: "Hi"
         RenderBlock (anonymous) at (10,48) size 200x18
           RenderBR {BR} at (0,0) size 0x18
       RenderBlock (anonymous) at (0,416) size 784x18
@@ -60,9 +51,6 @@ layer at (0,0) size 800x2364
           RenderBR {BR} at (59,0) size 1x18
           RenderMenuList {SELECT} at (0,18) size 100x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
           RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (110,28) size 100x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (44,3) size 12x14
-            text run at (44,3) width 12: "Hi"
         RenderBlock (anonymous) at (10,48) size 200x18
           RenderBR {BR} at (0,0) size 0x18
       RenderBlock (anonymous) at (0,542) size 784x18
@@ -251,18 +239,34 @@ layer at (24,128) size 88x13
   RenderBlock {DIV} at (6,3) size 88x14
     RenderText {#text} at (0,-1) size 22x15
       text run at (0,0) width 22: "One"
+layer at (18,144) size 200x20 clip at (19,145) size 198x18
+  RenderButton {INPUT} at (10,48) size 200x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (94,3) size 12x14
+      text run at (94,3) width 12: "Hi"
 layer at (24,256) size 88x13
   RenderBlock {DIV} at (6,3) size 88x14
     RenderText {#text} at (0,-1) size 22x15
       text run at (0,0) width 22: "One"
+layer at (118,252) size 100x20 clip at (119,253) size 98x18
+  RenderButton {INPUT} at (110,28) size 100x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (44,3) size 12x14
+      text run at (44,3) width 12: "Hi"
 layer at (24,364) size 88x13
   RenderBlock {DIV} at (6,3) size 88x14
     RenderText {#text} at (0,-1) size 22x15
       text run at (0,0) width 22: "One"
+layer at (118,360) size 35x20 clip at (119,361) size 33x18
+  RenderButton {INPUT} at (110,28) size 36x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 12x14
+      text run at (12,3) width 12: "Hi"
 layer at (24,490) size 88x13
   RenderBlock {DIV} at (6,3) size 88x14
     RenderText {#text} at (0,-1) size 22x15
       text run at (0,0) width 22: "One"
+layer at (118,486) size 100x20 clip at (119,487) size 98x18
+  RenderButton {INPUT} at (110,28) size 100x20 [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (44,3) size 12x14
+      text run at (44,3) width 12: "Hi"
 layer at (24,616) size 88x13
   RenderBlock {DIV} at (6,3) size 88x14
     RenderText {#text} at (0,-1) size 22x15

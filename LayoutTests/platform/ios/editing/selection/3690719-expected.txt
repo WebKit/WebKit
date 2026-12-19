@@ -77,12 +77,6 @@ layer at (0,0) size 800x600
                 RenderTableCell {TD} at (189,0) size 400x39 [r=0 c=1 rs=1 cs=1]
                   RenderTextControl {INPUT} at (0,0) size 399x19 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
                   RenderBR {BR} at (398,-1) size 1x18
-                  RenderButton {INPUT} at (91,19) size 102x20 [color=#FFFFFF] [bgcolor=#0088FF] [border: (1px solid #FFFFFF)]
-                    RenderText {#text} at (12,3) size 77x14
-                      text run at (12,3) width 77: "Google Search"
-                  RenderButton {INPUT} at (192,19) size 116x20 [color=#FFFFFF] [bgcolor=#0088FF] [border: (1px solid #FFFFFF)]
-                    RenderText {#text} at (12,3) size 92x14
-                      text run at (12,3) width 92: "I'm Feeling Lucky"
                 RenderTableCell {TD} at (588,0) size 193x33 [r=0 c=2 rs=1 cs=1]
                   RenderInline {FONT} at (0,-1) size 76x35
                     RenderText {#text} at (0,-1) size 5x13
@@ -140,5 +134,13 @@ layer at (0,0) size 800x600
               text run at (362,0) width 60: "\x{A9}2005 Google"
 layer at (206,88) size 387x13 backgroundClip at (206,88) size 386x13 clip at (206,88) size 386x13
   RenderBlock {DIV} at (6,3) size 387x13
+layer at (291,104) size 101x20 clip at (292,105) size 99x18
+  RenderButton {INPUT} at (91,19) size 102x20 [color=#FFFFFF] [bgcolor=#0088FF] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 77x14
+      text run at (12,3) width 77: "Google Search"
+layer at (392,104) size 115x20 clip at (393,105) size 113x18
+  RenderButton {INPUT} at (192,19) size 116x20 [color=#FFFFFF] [bgcolor=#0088FF] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 92x14
+      text run at (12,3) width 92: "I'm Feeling Lucky"
 selection start: position 0 of child 1 {TABLE} of child 4 {DIV} of child 0 {CENTER} of body
 selection end:   position 1 of child 3 {#text} of child 4 {FONT} of child 4 {DIV} of child 0 {CENTER} of body

@@ -21,13 +21,7 @@ layer at (0,0) size 800x600
                 RenderBR {BR} at (0,185) size 0x37
                 RenderBR {BR} at (0,222) size 0x37
               RenderBlock {FORM} at (0,293) size 769x492
-                RenderButton {INPUT} at (0,0) size 137x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 121x18
-                    text run at (8,4) width 121: "Submit with POST"
                 RenderBR {BR} at (137,-11) size 0x37
-                RenderButton {INPUT} at (0,27) size 279x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-                  RenderText {#text} at (8,4) size 263x18
-                    text run at (8,4) width 263: "Submit with POST followed by a redirect"
                 RenderBR {BR} at (278,16) size 1x37
                 RenderText {#text} at (0,54) size 376x37
                   text run at (0,54) width 376: "Here are some form elements"
@@ -92,6 +86,14 @@ layer at (0,0) size 800x600
                     text run at (0,0) width 531: "This is an anchor point named \"anchor1\"."
         layer at (8,283) size 769x2 clip at (0,0) size 0x0
           RenderBlock {HR} at (0,275) size 769x2 [color=#808080] [border: (1px inset #808080)]
+        layer at (8,301) size 137x27 clip at (10,303) size 133x23
+          RenderButton {INPUT} at (0,0) size 137x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+            RenderText {#text} at (8,4) size 121x18
+              text run at (8,4) width 121: "Submit with POST"
+        layer at (8,328) size 279x27 clip at (10,330) size 275x23
+          RenderButton {INPUT} at (0,27) size 279x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+            RenderText {#text} at (8,4) size 263x18
+              text run at (8,4) width 263: "Submit with POST followed by a redirect"
         layer at (387,370) size 167x18 scrollWidth 174
           RenderBlock {DIV} at (3,3) size 167x18
             RenderText {#text} at (0,0) size 173x18

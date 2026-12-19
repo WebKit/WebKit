@@ -7,53 +7,23 @@ layer at (0,0) size 800x600
         RenderText {#text} at (0,0) size 347x19
           text run at (0,0) width 347: "This tests that buttons don't honor table display styles."
         RenderBR {BR} at (346,0) size 1x19
-      RenderButton {INPUT} at (0,20) size 94x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-        RenderText {#text} at (12,3) size 70x14
-          text run at (12,3) width 70: "display: table"
-      RenderButton {INPUT} at (0,40) size 94x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-        RenderText {#text} at (12,3) size 70x14
-          text run at (12,3) width 70: "display: table"
       RenderBlock (anonymous) at (0,60) size 784x389
         RenderBR {BR} at (0,0) size 0x19
         RenderBR {BR} at (0,20) size 0x19
-        RenderButton {INPUT} at (0,41) size 127x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 103x14
-            text run at (12,3) width 103: "display: inline-table"
         RenderText {#text} at (126,40) size 5x19
           text run at (126,40) width 5: " "
-        RenderButton {INPUT} at (130,41) size 128x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 103x14
-            text run at (12,3) width 103: "display: inline-table"
         RenderBR {BR} at (257,40) size 1x19
         RenderBR {BR} at (0,61) size 0x19
-        RenderButton {INPUT} at (0,82) size 154x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 130x14
-            text run at (12,3) width 130: "display: table-row-group"
         RenderText {#text} at (153,81) size 5x19
           text run at (153,81) width 5: " "
-        RenderButton {INPUT} at (157,82) size 155x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 130x14
-            text run at (12,3) width 130: "display: table-row-group"
         RenderBR {BR} at (311,81) size 1x19
         RenderBR {BR} at (0,102) size 0x19
-        RenderButton {INPUT} at (0,123) size 171x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 147x14
-            text run at (12,3) width 147: "display: table-header-group"
         RenderText {#text} at (170,122) size 5x19
           text run at (170,122) width 5: " "
-        RenderButton {INPUT} at (174,123) size 172x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 147x14
-            text run at (12,3) width 147: "display: table-header-group"
         RenderBR {BR} at (345,122) size 1x19
         RenderBR {BR} at (0,143) size 0x19
-        RenderButton {INPUT} at (0,164) size 166x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 142x14
-            text run at (12,3) width 142: "display: table-footer-group"
         RenderText {#text} at (165,163) size 5x19
           text run at (165,163) width 5: " "
-        RenderButton {INPUT} at (169,164) size 167x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 142x14
-            text run at (12,3) width 142: "display: table-footer-group"
         RenderBR {BR} at (335,163) size 1x19
         RenderBR {BR} at (0,184) size 0x19
         RenderButton {INPUT} at (0,205) size 118x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
@@ -66,42 +36,90 @@ layer at (0,0) size 800x600
             text run at (12,3) width 94: "display: table-row"
         RenderBR {BR} at (239,204) size 1x19
         RenderBR {BR} at (0,225) size 0x19
-        RenderButton {INPUT} at (0,246) size 174x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 150x14
-            text run at (12,3) width 150: "display: table-column-group"
         RenderText {#text} at (173,245) size 5x19
           text run at (173,245) width 5: " "
-        RenderButton {INPUT} at (177,246) size 174x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 150x14
-            text run at (12,3) width 150: "display: table-column-group"
         RenderBR {BR} at (350,245) size 1x19
         RenderBR {BR} at (0,266) size 0x19
-        RenderButton {INPUT} at (0,287) size 138x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 114x14
-            text run at (12,3) width 114: "display: table-column"
         RenderText {#text} at (137,286) size 5x19
           text run at (137,286) width 5: " "
-        RenderButton {INPUT} at (141,287) size 138x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 114x14
-            text run at (12,3) width 114: "display: table-column"
         RenderBR {BR} at (278,286) size 1x19
         RenderBR {BR} at (0,307) size 0x19
-        RenderButton {INPUT} at (0,328) size 118x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 94x14
-            text run at (12,3) width 94: "display: table-cell"
         RenderText {#text} at (117,327) size 5x19
           text run at (117,327) width 5: " "
-        RenderButton {INPUT} at (121,328) size 118x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 94x14
-            text run at (12,3) width 94: "display: table-cell"
         RenderBR {BR} at (238,327) size 1x19
         RenderBR {BR} at (0,348) size 0x19
-        RenderButton {INPUT} at (0,369) size 138x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 114x14
-            text run at (12,3) width 114: "display: table-caption"
         RenderText {#text} at (137,368) size 5x19
           text run at (137,368) width 5: " "
-        RenderButton {INPUT} at (141,369) size 139x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 114x14
-            text run at (12,3) width 114: "display: table-caption"
         RenderText {#text} at (0,0) size 0x0
+layer at (8,28) size 93x20 clip at (9,29) size 91x18
+  RenderButton {INPUT} at (0,20) size 94x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 70x14
+      text run at (12,3) width 70: "display: table"
+layer at (8,48) size 93x20 clip at (9,49) size 91x18
+  RenderButton {INPUT} at (0,40) size 94x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 70x14
+      text run at (12,3) width 70: "display: table"
+layer at (8,109) size 126x20 clip at (9,110) size 124x18
+  RenderButton {INPUT} at (0,41) size 127x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 103x14
+      text run at (12,3) width 103: "display: inline-table"
+layer at (138,109) size 127x20 clip at (139,110) size 125x18
+  RenderButton {INPUT} at (130,41) size 128x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 103x14
+      text run at (12,3) width 103: "display: inline-table"
+layer at (8,150) size 153x20 clip at (9,151) size 151x18
+  RenderButton {INPUT} at (0,82) size 154x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 130x14
+      text run at (12,3) width 130: "display: table-row-group"
+layer at (165,150) size 154x20 clip at (166,151) size 152x18
+  RenderButton {INPUT} at (157,82) size 155x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 130x14
+      text run at (12,3) width 130: "display: table-row-group"
+layer at (8,191) size 170x20 clip at (9,192) size 168x18
+  RenderButton {INPUT} at (0,123) size 171x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 147x14
+      text run at (12,3) width 147: "display: table-header-group"
+layer at (182,191) size 171x20 clip at (183,192) size 169x18
+  RenderButton {INPUT} at (174,123) size 172x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 147x14
+      text run at (12,3) width 147: "display: table-header-group"
+layer at (8,232) size 165x20 clip at (9,233) size 163x18
+  RenderButton {INPUT} at (0,164) size 166x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 142x14
+      text run at (12,3) width 142: "display: table-footer-group"
+layer at (177,232) size 166x20 clip at (178,233) size 164x18
+  RenderButton {INPUT} at (169,164) size 167x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 142x14
+      text run at (12,3) width 142: "display: table-footer-group"
+layer at (8,314) size 173x20 clip at (9,315) size 171x18
+  RenderButton {INPUT} at (0,246) size 174x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 150x14
+      text run at (12,3) width 150: "display: table-column-group"
+layer at (185,314) size 173x20 clip at (186,315) size 171x18
+  RenderButton {INPUT} at (177,246) size 174x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 150x14
+      text run at (12,3) width 150: "display: table-column-group"
+layer at (8,355) size 137x20 clip at (9,356) size 135x18
+  RenderButton {INPUT} at (0,287) size 138x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 114x14
+      text run at (12,3) width 114: "display: table-column"
+layer at (149,355) size 137x20 clip at (150,356) size 135x18
+  RenderButton {INPUT} at (141,287) size 138x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 114x14
+      text run at (12,3) width 114: "display: table-column"
+layer at (8,396) size 117x20 clip at (9,397) size 115x18
+  RenderButton {INPUT} at (0,328) size 118x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 94x14
+      text run at (12,3) width 94: "display: table-cell"
+layer at (129,396) size 117x20 clip at (130,397) size 115x18
+  RenderButton {INPUT} at (121,328) size 118x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 94x14
+      text run at (12,3) width 94: "display: table-cell"
+layer at (8,437) size 137x20 clip at (9,438) size 135x18
+  RenderButton {INPUT} at (0,369) size 138x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 114x14
+      text run at (12,3) width 114: "display: table-caption"
+layer at (149,437) size 138x20 clip at (150,438) size 136x18
+  RenderButton {INPUT} at (141,369) size 139x20 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 114x14
+      text run at (12,3) width 114: "display: table-caption"

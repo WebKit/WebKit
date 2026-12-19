@@ -10,12 +10,6 @@ layer at (0,0) size 800x600
         RenderImage {IMG} at (1,43) size 27x28 [border: (1px solid #000000)]
         RenderImage {IMG} at (1,70) size 27x28 [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
-        RenderButton {INPUT} at (1,97) size 51x21 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 27x14
-            text run at (12,3) width 27: "input"
-        RenderButton {INPUT} at (1,117) size 51x21 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
-          RenderText {#text} at (12,3) size 27x14
-            text run at (12,3) width 27: "input"
         RenderText {#text} at (0,0) size 0x0
         RenderButton {BUTTON} at (1,137) size 59x21 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
           RenderText {#text} at (12,3) size 35x14
@@ -68,3 +62,11 @@ layer at (16,12) size 141x14
   RenderBlock {DIV} at (6,3) size 143x15
 layer at (16,34) size 141x14
   RenderBlock {DIV} at (6,3) size 143x15
+layer at (9,105) size 50x21 clip at (10,106) size 48x19
+  RenderButton {INPUT} at (1,97) size 51x21 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 27x14
+      text run at (12,3) width 27: "input"
+layer at (9,125) size 50x21 clip at (10,126) size 48x19
+  RenderButton {INPUT} at (1,117) size 51x21 [color=#007AFF] [bgcolor=#E9E9EA] [border: (1px solid #FFFFFF)]
+    RenderText {#text} at (12,3) size 27x14
+      text run at (12,3) width 27: "input"

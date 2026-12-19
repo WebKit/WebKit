@@ -35,14 +35,8 @@ layer at (0,0) size 800x600
             text run at (1,1) width 84: "Lorem ipsum"
       RenderBlock (anonymous) at (0,270) size 784x45
         RenderBR {BR} at (0,0) size 0x18
-        RenderButton {INPUT} at (0,18) size 133x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,4) size 117x18
-            text run at (8,4) width 117: "Negative margin"
         RenderText {#text} at (133,22) size 4x18
           text run at (133,22) width 4: " "
-        RenderButton {INPUT} at (137,18) size 126x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,4) size 110x18
-            text run at (8,4) width 110: "Positive margin"
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,331) size 784x18
         RenderText {#text} at (0,0) size 445x18
@@ -56,12 +50,22 @@ layer at (0,0) size 800x600
             text run at (1,1) width 84: "Lorem ipsum"
       RenderBlock (anonymous) at (0,437) size 784x45
         RenderBR {BR} at (0,0) size 0x18
-        RenderButton {INPUT} at (0,18) size 133x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,4) size 117x18
-            text run at (8,4) width 117: "Negative margin"
         RenderText {#text} at (133,22) size 4x18
           text run at (133,22) width 4: " "
-        RenderButton {INPUT} at (137,18) size 126x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-          RenderText {#text} at (8,4) size 110x18
-            text run at (8,4) width 110: "Positive margin"
         RenderText {#text} at (0,0) size 0x0
+layer at (8,296) size 133x27 clip at (10,298) size 129x23
+  RenderButton {INPUT} at (0,18) size 133x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 117x18
+      text run at (8,4) width 117: "Negative margin"
+layer at (145,296) size 126x27 clip at (147,298) size 122x23
+  RenderButton {INPUT} at (137,18) size 126x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 110x18
+      text run at (8,4) width 110: "Positive margin"
+layer at (8,463) size 133x27 clip at (10,465) size 129x23
+  RenderButton {INPUT} at (0,18) size 133x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 117x18
+      text run at (8,4) width 117: "Negative margin"
+layer at (145,463) size 126x27 clip at (147,465) size 122x23
+  RenderButton {INPUT} at (137,18) size 126x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+    RenderText {#text} at (8,4) size 110x18
+      text run at (8,4) width 110: "Positive margin"
