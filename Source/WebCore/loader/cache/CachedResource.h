@@ -189,7 +189,7 @@ public:
     bool isLoaded() const { return !m_loading; } // FIXME. Method name is inaccurate. Loading might not have started yet.
 
     bool isLoading() const { return m_loading; }
-    void setLoading(bool);
+    WEBCORE_EXPORT void setLoading(bool);
     virtual bool stillNeedsLoad() const { return false; }
     void whenLoaded(CompletionHandler<void()>&&);
 
