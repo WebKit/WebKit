@@ -1,0 +1,5 @@
+Bar
+
+PASS Hidden element has display: none
+PASS Display can be overwritten by stylesheets
+

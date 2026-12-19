@@ -9,10 +9,8 @@ Do NOT modify or remove this file.
 
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
-box-reflect
 line-grid
-Property values requiring vendor prefixes:
-None
+box-reflect
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/the-details-element/WEB_FEATURES.yml

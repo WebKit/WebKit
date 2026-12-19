@@ -10,10 +10,17 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/listbox-abspos-descendant-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/listbox-abspos-descendant-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/listbox-abspos-descendant.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/listbox-option-display-contents-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/listbox-option-display-contents-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/listbox-option-display-contents.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/listbox-option-in-div-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/listbox-option-in-div-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/listbox-option-in-div.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/option-label-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/option-label-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/bindings/the-select-element-0/option-label.html

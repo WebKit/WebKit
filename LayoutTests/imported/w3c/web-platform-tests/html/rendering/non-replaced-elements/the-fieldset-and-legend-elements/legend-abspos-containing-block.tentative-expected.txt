@@ -1,0 +1,9 @@
+content
+
+
+FAIL top/left of an abspos in the legend resolve against the fieldset's padding box assert_equals: y expected 10 but got 30
+PASS bottom/right of an abspos in the legend resolve against the fieldset's padding box
+FAIL a percentage height on an abspos in the legend resolves against the fieldset's padding box assert_approx_equals: expected 39 +/- 1 but got 29
+PASS an abspos in the fieldset content is still contained by the anonymous fieldset content box
+FAIL an abspos in the legend does not scroll with the fieldset content assert_equals: y expected 10 but got -20
+
