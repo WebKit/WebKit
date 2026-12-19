@@ -74,7 +74,7 @@ function evaluate(expression, {inPage, inNestedFrame} = {}) {
 // Records every pause until the work finishes. An evaluation finishes after the debugger resumes,
 // so this never waits for a pause that does not happen. Also counts the pauses the backend sends,
 // since the frontend resumes a pause without call frames it knows, and never shows it.
-async function capturePausesDuring(work) {
+window.capturePausesDuring = async function capturePausesDuring(work) {
     let pauses = [];
     let backendPauseCount = 0;
     let debuggerDidPause = WI.debuggerManager.debuggerDidPause;
@@ -86,13 +86,17 @@ async function capturePausesDuring(work) {
         try {
             let callFrame = WI.debuggerManager.activeCallFrame;
             let {pauseReason, pauseData} = WI.debuggerManager.dataForTarget(callFrame.target);
+            let breakpoint = WI.domDebuggerManager.domBreakpointForPauseData(pauseData, callFrame.target);
+            let targetNodeTarget = pauseData?.targetFrameId ? WI.domManager.frameTargetForFrameIdentifier(pauseData.targetFrameId) : breakpoint?.domNode?.owningTarget;
+            let resolvedTargetNode = pauseData?.targetNodeId ? (targetNodeTarget ? WI.domManager.nodeForIdInFrameTarget(pauseData.targetNodeId, targetNodeTarget) : WI.domManager.nodeForId(pauseData.targetNodeId)) : null;
             pauses.push({
                 target: callFrame.target,
                 reason: pauseReason,
                 data: pauseData,
                 functionName: callFrame.functionName,
                 // The Sources tab shows the pause reason for this breakpoint.
-                breakpoint: WI.domDebuggerManager.domBreakpointForPauseData(pauseData, callFrame.target),
+                breakpoint,
+                targetNode: resolvedTargetNode,
             });
         } finally {
             WI.debuggerManager.resume();
@@ -106,12 +110,13 @@ async function capturePausesDuring(work) {
         delete WI.debuggerManager.debuggerDidPause;
     }
     return {pauses, backendPauseCount};
-}
+};
 
-window.expectDOMBreakpointPause = async function expectDOMBreakpointPause(expression, breakpoint, {functionName, insertion, targetNode, inPage, inNestedFrame}) {
+window.expectDOMBreakpointPause = async function expectDOMBreakpointPause(expression, breakpoint, {functionName, insertion, targetNode, pauseTarget, inPage, inNestedFrame}) {
     let expectedNodeId = breakpoint.domNode.backendNodeId;
     let expectedTargetNodeId = targetNode?.backendNodeId;
-    let expectedTarget = breakpoint.domNode.owningTarget;
+    let owningTarget = breakpoint.domNode.owningTarget;
+    let expectedPauseTarget = pauseTarget !== undefined ? pauseTarget : owningTarget;
 
     let {pauses, backendPauseCount} = await capturePausesDuring(() => evaluate(expression, {inPage, inNestedFrame}));
     InspectorTest.expectEqual(backendPauseCount, 1, "Should pause exactly once.");
@@ -120,16 +125,18 @@ window.expectDOMBreakpointPause = async function expectDOMBreakpointPause(expres
     if (!pause)
         return;
 
-    if (!expectedTarget)
+    if (!expectedPauseTarget)
         InspectorTest.expectThat(pause.target === InspectorTest.mainFrameTarget, "Should pause in the main frame's target.");
-    else if (expectedTarget === nestedTarget)
+    else if (expectedPauseTarget === nestedTarget)
         InspectorTest.expectThat(pause.target === nestedTarget, "Should pause in the nested frame's target.");
     else
         InspectorTest.expectThat(pause.target === crossOriginTarget, "Should pause in the cross-origin frame target.");
     InspectorTest.expectEqual(pause.reason, WI.DebuggerManager.PauseReason.DOM, "Pause reason should be DOM.");
     InspectorTest.expectEqual(pause.data?.type, breakpoint.type, `Pause type should be "${breakpoint.type}".`);
-    InspectorTest.expectEqual(pause.data?.nodeId, expectedNodeId, `Pause nodeId should be the breakpoint node, in the ${expectedTarget ? "frame" : "page"} target's id space.`);
+    InspectorTest.expectEqual(pause.data?.nodeId, expectedNodeId, `Pause nodeId should be the breakpoint node, in the ${owningTarget ? "frame" : "page"} target's id space.`);
     InspectorTest.expectEqual(pause.data?.targetNodeId, expectedTargetNodeId, expectedTargetNodeId ? "Pause targetNodeId should be the removed node." : "Pause should have no targetNodeId.");
+    if (targetNode && targetNode.owningTarget !== owningTarget)
+        InspectorTest.expectEqual(pause.targetNode, targetNode, "Pause targetFrameId and targetNodeId should resolve to the removed node.");
     InspectorTest.expectEqual(pause.data?.insertion, insertion, insertion ? "Pause should be for an insertion." : "Pause should not be for an insertion.");
     InspectorTest.expectEqual(pause.functionName, functionName, `Top call frame should be "${functionName}".`);
     InspectorTest.expectEqual(pause.breakpoint, breakpoint, "Pause data should lead to the breakpoint.");

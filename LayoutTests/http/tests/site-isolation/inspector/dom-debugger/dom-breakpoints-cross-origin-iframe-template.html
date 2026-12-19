@@ -1,0 +1,131 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/dom-debugger-test-utilities.js"></script>
+<script src="resources/dom-breakpoint-test-utilities.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.DOMDebugger.DOMBreakpoint.Template");
+
+    addDOMBreakpointSetupTestCase(suite, {withNestedFrame: true});
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.Template.AttributeModified",
+        description: "An attribute-modified breakpoint on a template content node should pause for property, method, and inline style changes.",
+        async test() {
+            let node = await nodeForExpression(crossOriginTarget, "templateTarget()");
+            InspectorTest.expectThat(node?.owningTarget === crossOriginTarget, "Template content node should belong to the cross-origin frame target.");
+            InspectorTest.expectTrue(WI.domDebuggerManager.supportsDOMBreakpointsForNode(node), "Template content node should support DOM breakpoints.");
+
+            let breakpoint = addDOMBreakpointForNode(node, WI.DOMBreakpoint.Type.AttributeModified);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            await expectDOMBreakpointPause("modifyTemplateAttribute()", breakpoint, {functionName: "modifyTemplateAttribute"});
+            await expectDOMBreakpointPause("setTemplateAttributeByMethod()", breakpoint, {functionName: "setTemplateAttributeByMethod"});
+            await expectDOMBreakpointPause("modifyTemplateStyle()", breakpoint, {functionName: "modifyTemplateStyle"});
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.Template.SubtreeModified",
+        description: "A subtree-modified breakpoint on a template content node should pause on child insertion and removal.",
+        async test() {
+            let node = await nodeForExpression(crossOriginTarget, "templateTarget()");
+            let breakpoint = addDOMBreakpointForNode(node, WI.DOMBreakpoint.Type.SubtreeModified);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            await expectDOMBreakpointPause("addChildInTemplate()", breakpoint, {functionName: "addChildInTemplate", insertion: true});
+
+            let childNode = await nodeForExpression(crossOriginTarget, `document.getElementById("template").content.getElementById("template-child")`);
+            await expectDOMBreakpointPause("removeChildInTemplate()", breakpoint, {functionName: "removeChildInTemplate", targetNode: childNode});
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.Template.SubtreeModifiedOnTemplateAndAncestor",
+        description: "A subtree-modified breakpoint on a template element or its ancestor should pause on mutations inside template contents, with nearest owner winning.",
+        async test() {
+            let templateBreakpoint = await addDOMBreakpoint("template", WI.DOMBreakpoint.Type.SubtreeModified);
+            let innerNode = await nodeForExpression(crossOriginTarget, "templateTarget()");
+            let innerBreakpoint = addDOMBreakpointForNode(innerNode, WI.DOMBreakpoint.Type.SubtreeModified);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            InspectorTest.expectThat(WI.domDebuggerManager.domBreakpointsInSubtree(templateBreakpoint.domNode).includes(innerBreakpoint), "Subtree query on template element should include template content breakpoints.");
+
+            await expectDOMBreakpointPause("addChildInTemplate()", innerBreakpoint, {functionName: "addChildInTemplate", insertion: true});
+            await expectDOMBreakpointPause("addChildToTemplateContent()", templateBreakpoint, {functionName: "addChildToTemplateContent", insertion: true});
+
+            let wrapperBreakpoint = await addDOMBreakpoint("template-wrapper", WI.DOMBreakpoint.Type.SubtreeModified);
+            await expectDOMBreakpointPause("addChildInRemovableTemplate()", wrapperBreakpoint, {functionName: "addChildInRemovableTemplate", insertion: true});
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.Template.NodeRemoved",
+        description: "A node-removed breakpoint inside template contents should pause when the node or its host template element is removed, and clean up afterward.",
+        async test() {
+            let node = await nodeForExpression(crossOriginTarget, `document.getElementById("template").content.getElementById("template-removal")`);
+            let directBreakpoint = addDOMBreakpointForNode(node, WI.DOMBreakpoint.Type.NodeRemoved);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            let directRemoval = trackDOMBreakpointRemoval(directBreakpoint);
+            await expectDOMBreakpointPause("removeTemplateNode()", directBreakpoint, {functionName: "removeTemplateNode"});
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+            InspectorTest.expectThat(directRemoval.removed, "Breakpoint on removed template content node should be removed.");
+
+            let removableTarget = await nodeForExpression(crossOriginTarget, "removableTemplateTarget()");
+            let templateNode = await nodeForElementId("removable-template");
+            let hostBreakpoint = addDOMBreakpointForNode(removableTarget, WI.DOMBreakpoint.Type.NodeRemoved);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            let hostRemoval = trackDOMBreakpointRemoval(hostBreakpoint);
+            await expectDOMBreakpointPause("removeRemovableTemplate()", hostBreakpoint, {functionName: "removeRemovableTemplate", targetNode: templateNode});
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+            InspectorTest.expectThat(hostRemoval.removed, "Breakpoint inside removed template element should be removed.");
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.Template.NestedTemplate",
+        description: "DOM breakpoints should work on nodes inside a template nested within another template.",
+        async test() {
+            let node = await nodeForExpression(crossOriginTarget, "nestedTemplateTarget()");
+            InspectorTest.expectThat(node?.owningTarget === crossOriginTarget, "Nested template node should belong to the cross-origin frame target.");
+            InspectorTest.expectTrue(WI.domDebuggerManager.supportsDOMBreakpointsForNode(node), "Nested template node should support DOM breakpoints.");
+
+            let attrBreakpoint = addDOMBreakpointForNode(node, WI.DOMBreakpoint.Type.AttributeModified);
+            let subtreeBreakpoint = addDOMBreakpointForNode(node, WI.DOMBreakpoint.Type.SubtreeModified);
+            let removedBreakpoint = addDOMBreakpointForNode(node, WI.DOMBreakpoint.Type.NodeRemoved);
+            await evaluateInFrameTarget(crossOriginTarget, "0");
+
+            await expectDOMBreakpointPause("modifyNestedTemplateAttribute()", attrBreakpoint, {functionName: "modifyNestedTemplateAttribute"});
+            await expectDOMBreakpointPause("addChildInNestedTemplate()", subtreeBreakpoint, {functionName: "addChildInNestedTemplate", insertion: true});
+            await expectDOMBreakpointPause("removeNestedTemplateNode()", removedBreakpoint, {functionName: "removeNestedTemplateNode"});
+        }
+    });
+
+    addDOMBreakpointTestCase(suite, {
+        name: "SiteIsolation.DOMDebugger.DOMBreakpoint.Template.InNestedFrame",
+        description: "DOM breakpoints should work on template contents inside a nested same-process frame, and outer subtree-modified breakpoints should observe mutations inside them.",
+        async test() {
+            let node = await nodeForExpression(nestedTarget, `document.getElementById("nested-frame-template").content.getElementById("nested-frame-template-target")`);
+            InspectorTest.expectThat(node?.owningTarget === nestedTarget, "Nested frame template node should belong to the nested frame target.");
+            InspectorTest.expectTrue(WI.domDebuggerManager.supportsDOMBreakpointsForNode(node), "Nested frame template node should support DOM breakpoints.");
+
+            let attrBreakpoint = addDOMBreakpointForNode(node, WI.DOMBreakpoint.Type.AttributeModified);
+            await evaluateInFrameTarget(nestedTarget, "0");
+            await expectDOMBreakpointPause("modifyNestedFrameTemplateAttribute()", attrBreakpoint, {functionName: "modifyNestedFrameTemplateAttribute", inNestedFrame: true});
+
+            let wrapperBreakpoint = await addDOMBreakpoint("nested-frame-wrapper", WI.DOMBreakpoint.Type.SubtreeModified);
+            await expectDOMBreakpointPause("addChildInNestedFrameTemplate()", wrapperBreakpoint, {functionName: "addChildInNestedFrameTemplate", insertion: true, pauseTarget: nestedTarget, inNestedFrame: true});
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that DOM breakpoints work on template contents, nested templates, and templates inside nested same-process frames.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/dom-debugger/resources/dom-breakpoint-frame.html"></iframe>
+</body>
