@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Content Visibility: auto element just above a scroller's viewport renders and is compensated by scroll anchoring</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#proximity-to-the-viewport">
+<link rel="help" href="https://drafts.csswg.org/css-scroll-anchoring/#scroll-adjustment">
+<meta name="flags" content="should">
+<meta name="assert" content="A content-visibility: auto element that is slightly above the visible area of a scroll container is close to the viewport, so it renders at its real size, and scroll anchoring keeps the content after it in place.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+#scroller {
+    height: 500px;
+    overflow-y: auto;
+}
+#spacer {
+    height: 1000px;
+}
+#cv {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 200px;
+}
+#content {
+    height: 60px;
+}
+#after {
+    height: 10000px;
+}
+</style>
+<div id="scroller">
+    <div id="spacer"></div>
+    <div id="cv"><div id="content"></div></div>
+    <div id="after"></div>
+</div>
+<script>
+function tick() {
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+function offsetInScroller(element) {
+    return element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+}
+
+// #cv occupies 1000px-1200px with its 200px placeholder size. Before the first rendering update,
+// start far below it, outside any margin the user agent uses to render content ahead of the viewport.
+scroller.scrollTop = 8000;
+
+promise_test(async () => {
+    await new Promise(resolve => window.addEventListener("load", resolve));
+    await tick();
+    assert_equals(cv.offsetHeight, 200, "#cv is far from the viewport and skips its contents");
+
+    // Scroll so that the bottom of #cv is 20px above the visible area.
+    scroller.scrollTop = 1220;
+    const afterOffset = offsetInScroller(after);
+    assert_equals(afterOffset, -20, "#after is 20px above the top of the scroller before #cv renders");
+    await tick();
+
+    assert_equals(cv.offsetHeight, 60, "#cv is close to the viewport and renders at its real size");
+    assert_equals(offsetInScroller(after), afterOffset, "scroll anchoring keeps #after in place");
+    assert_equals(scroller.scrollTop, 1080, "scroll offset is adjusted by the 140px size change");
+}, "content-visibility: auto element just above a scroller's visible area renders, and scroll anchoring compensates for its size change");
+</script>
