@@ -62,9 +62,12 @@ RefPtr<ThreadableWebSocketChannel> ThreadableWebSocketChannel::create(Document& 
 RefPtr<ThreadableWebSocketChannel> ThreadableWebSocketChannel::create(ScriptExecutionContext& context, WebSocketChannelClient& client, SocketProvider& provider)
 {
     if (RefPtr workerGlobalScope = dynamicDowncast<WorkerGlobalScope>(context)) {
-        auto isInitiatedByWorker = is<DedicatedWorkerGlobalScope>(*workerGlobalScope) ? IsInitiatedByWorker::Yes : IsInitiatedByWorker::No;
-        if (RefPtr channel = provider.createWebSocketChannel(*workerGlobalScope, client, isInitiatedByWorker))
-            return channel;
+        // A worker on the main thread (an extension service worker) can't use a channel driven from its own thread.
+        if (!isMainThread()) {
+            auto isInitiatedByWorker = is<DedicatedWorkerGlobalScope>(*workerGlobalScope) ? IsInitiatedByWorker::Yes : IsInitiatedByWorker::No;
+            if (RefPtr channel = provider.createWebSocketChannel(*workerGlobalScope, client, isInitiatedByWorker))
+                return channel;
+        }
 
         auto identifier = workerGlobalScope->thread()->runLoop().createUniqueId();
         return WorkerThreadableWebSocketChannel::create(*workerGlobalScope, client, makeString("webSocketChannelMode"_s, identifier), provider);

@@ -1107,6 +1107,46 @@ struct WKWebExtensionAPIRuntimeTests {
     }
 
     @Test
+    func webSocketConstructorReturnsInServiceWorker() async throws {
+        let backgroundScript = """
+            browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+              const socket = new WebSocket(message.url)
+              sendResponse({ readyState: socket.readyState })
+            })
+
+            browser.tabs.create({ url: 'test.html' })
+            """
+
+        let testHTML = "<script type='module' src='test.js'></script>"
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        try await server.run { configuration in
+            let port = try #require(configuration.localhostAddress.port)
+
+            let testScript = """
+                const response = await browser.runtime.sendMessage({ url: 'ws://127.0.0.1:\(port)/' })
+                browser.test.assertEq(response?.readyState, WebSocket.CONNECTING, 'new WebSocket() should return while still connecting')
+                browser.test.notifyPass()
+                """
+
+            let manager = try loadWebExtension(
+                manifest: runtimeServiceWorkerManifest,
+                resources: [
+                    "background.js": backgroundScript,
+                    "test.html": testHTML,
+                    "test.js": testScript,
+                ]
+            )
+            try await manager.run()
+        }
+    }
+
+    @Test
     func frameAndDocumentIdDefinedInBackgroundPageAndExtensionPage() async throws {
         let backgroundScript = """
             browser.test.assertEq(typeof browser.runtime.getFrameId, 'function', 'runtime.getFrameId() should be defined in a background page')

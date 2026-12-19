@@ -384,12 +384,17 @@ void WorkerThreadableWebSocketChannel::Bridge::initialize(WorkerGlobalScope& sco
 
     RefPtr<Peer> peer;
 
-    BinarySemaphore semaphore;
-    m_loaderProxy->postTaskToLoader([&semaphore, &peer, workerThread = Ref { scope.thread() }, workerContextIdentifier = scope.identifier(), workerClientWrapper = m_workerClientWrapper, taskMode = m_taskMode.isolatedCopy(), provider = m_socketProvider](ScriptExecutionContext& context) mutable {
-        peer = mainThreadInitialize(context, workerThread.get(), workerContextIdentifier, WTF::move(workerClientWrapper), taskMode, WTF::move(provider), IsInitiatedByWorker::Yes);
-        semaphore.signal();
-    });
-    {
+    if (isMainThread()) {
+        // A worker running on the main thread (an extension service worker) can't wait for a task posted to itself.
+        if (RefPtr document = Document::allDocumentsMap().get(m_loaderProxy->loaderContextIdentifier()))
+            peer = mainThreadInitialize(*document, scope.thread(), scope.identifier(), m_workerClientWrapper.copyRef(), m_taskMode, m_socketProvider.copyRef(), IsInitiatedByWorker::Yes);
+    } else {
+        BinarySemaphore semaphore;
+        m_loaderProxy->postTaskToLoader([&semaphore, &peer, workerThread = Ref { scope.thread() }, workerContextIdentifier = scope.identifier(), workerClientWrapper = m_workerClientWrapper, taskMode = m_taskMode.isolatedCopy(), provider = m_socketProvider](ScriptExecutionContext& context) mutable {
+            peer = mainThreadInitialize(context, workerThread.get(), workerContextIdentifier, WTF::move(workerClientWrapper), taskMode, WTF::move(provider), IsInitiatedByWorker::Yes);
+            semaphore.signal();
+        });
+
         JSC::VMBlockingScope blockingScope(scope.vm());
         semaphore.wait();
     }
