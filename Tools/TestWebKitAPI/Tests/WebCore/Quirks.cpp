@@ -1045,6 +1045,85 @@ TEST_F(QuirksTest, MediaRangeRewriteAppliesOnlyToBingRequestURLs)
     EXPECT_FALSE(resolveQuirksForTopURL("https://www.example.com/"_s).behaviorAppliesToURL(id, URL { "https://th.bing.com/video.mp4"_s }));
 }
 
+TEST_F(QuirksTest, FirstPartyCookieBlockingLatchModeAppliesOnlyToTheRedirectingSiteOfEachPair)
+{
+    auto latchMode = [](ASCIILiteral firstParty, ASCIILiteral request, ASCIILiteral redirecting) {
+        return WebCore::Quirks::needsFirstPartyCookieBlockingLatchModeQuirk(URL { firstParty }, URL { request }, URL { redirecting });
+    };
+
+    EXPECT_TRUE(latchMode("https://www.yahoo.com/"_s, "https://mail.yahoo.com/"_s, "https://login.ymail.com/"_s));
+    EXPECT_TRUE(latchMode("https://aol.com/"_s, "https://aol.com/mail"_s, "https://aolmail.com/"_s));
+    EXPECT_TRUE(latchMode("https://www.google.com/"_s, "https://accounts.google.com/"_s, "https://lh3.googleusercontent.com/"_s));
+
+    EXPECT_FALSE(latchMode("https://www.yahoo.com/"_s, "https://www.yahoo.com/"_s, "https://aolmail.com/"_s));
+    EXPECT_FALSE(latchMode("https://aol.com/"_s, "https://aol.com/"_s, "https://ymail.com/"_s));
+    EXPECT_FALSE(latchMode("https://www.google.com/"_s, "https://www.google.com/"_s, "https://ymail.com/"_s));
+    EXPECT_FALSE(latchMode("https://www.yahoo.com/"_s, "https://www.yahoo.com/"_s, "https://www.example.com/"_s));
+    EXPECT_FALSE(latchMode("https://www.example.com/"_s, "https://www.example.com/"_s, "https://ymail.com/"_s));
+
+    EXPECT_FALSE(latchMode("https://www.yahoo.com/"_s, "https://www.example.com/"_s, "https://ymail.com/"_s));
+}
+
+TEST_F(QuirksTest, SameOwnerThirdPartyIPAddressQuirkCoversGoogleAndYouTubeConsentHosts)
+{
+    auto exempt = [](ASCIILiteral firstParty, ASCIILiteral request) {
+        return WebCore::Quirks::needsSameOwnerThirdPartyIPAddressQuirk(URL { firstParty }, URL { request });
+    };
+
+    EXPECT_TRUE(exempt("https://www.google.com/"_s, "https://www.example.com/"_s));
+    EXPECT_TRUE(exempt("https://google.com/"_s, "https://ssl.gstatic.com/x.js"_s));
+    EXPECT_TRUE(exempt("https://www.google.de/"_s, "https://consent.google.de/"_s));
+    EXPECT_TRUE(exempt("https://www.google.co.uk/"_s, "https://consent.google.co.uk/"_s));
+    EXPECT_TRUE(exempt("https://www.youtube.com/"_s, "https://consent.youtube.com/"_s));
+
+    EXPECT_FALSE(exempt("https://www.google.de/"_s, "https://www.example.com/"_s));
+    EXPECT_FALSE(exempt("https://www.google.de/"_s, "https://www.google.de/"_s));
+    EXPECT_FALSE(exempt("https://www.google.de/"_s, "https://maps.google.de/"_s));
+    EXPECT_FALSE(exempt("https://www.youtube.com/"_s, "https://www.youtube.com/"_s));
+    EXPECT_FALSE(exempt("https://www.youtube.com/"_s, "https://consent.example.com/"_s));
+    EXPECT_FALSE(exempt("https://www.example.com/"_s, "https://consent.example.com/"_s));
+    EXPECT_FALSE(exempt("https://www.example.com/"_s, "https://consent.google.com/"_s));
+}
+
+TEST_F(QuirksTest, PublicSuffixPatternsMatchMultiLabelHosts)
+{
+    auto matches = [](ASCIILiteral patternString, ASCIILiteral urlString) {
+        auto pattern = WebCore::QuirkMatchPattern::parse(patternString);
+        EXPECT_TRUE(pattern) << patternString.characters();
+        return pattern && pattern->matches(WebCore::URLMatchContext { URL { urlString } });
+    };
+
+    EXPECT_TRUE(matches("*://consent.google.*/*"_s, "https://consent.google.com/"_s));
+    EXPECT_TRUE(matches("*://consent.google.*/*"_s, "https://consent.google.de/"_s));
+    EXPECT_TRUE(matches("*://consent.google.*/*"_s, "https://consent.google.co.uk/"_s));
+    EXPECT_FALSE(matches("*://consent.google.*/*"_s, "https://www.google.de/"_s));
+    EXPECT_FALSE(matches("*://consent.google.*/*"_s, "https://google.de/"_s));
+    EXPECT_FALSE(matches("*://consent.google.*/*"_s, "https://consent.example.de/"_s));
+    EXPECT_FALSE(matches("*://consent.google.*/*"_s, "https://a.consent.google.de/"_s));
+
+    EXPECT_TRUE(matches("*://*.consent.google.*/*"_s, "https://consent.google.de/"_s));
+    EXPECT_TRUE(matches("*://*.consent.google.*/*"_s, "https://a.consent.google.de/"_s));
+    EXPECT_FALSE(matches("*://*.consent.google.*/*"_s, "https://notconsent.google.de/"_s));
+}
+
+TEST_F(QuirksTest, UserInteractionQuirkDomainsAreKinjaAndYouTube)
+{
+    auto domains = WebCore::Quirks::domainsWhoseUserInteractionEnablesAQuirk();
+    EXPECT_EQ(domains.size(), 2u);
+    EXPECT_TRUE(domains.contains(WebCore::RegistrableDomain { URL { "https://kinja.com/"_s } }));
+    EXPECT_TRUE(domains.contains(WebCore::RegistrableDomain { URL { "https://youtube.com/"_s } }));
+}
+
+TEST_F(QuirksTest, KinjaLoginQuirkCarriesTheLoginSiteAndTheScriptThatOpensTheLoginForm)
+{
+    auto quirks = resolveQuirksForTopURL("https://jalopnik.com/"_s);
+    auto behaviors = quirks.behaviorsMatching(WebCore::QuirkBehaviorID::NeedsKinjaLoginStorageAccessQuirk);
+    ASSERT_EQ(behaviors.size(), 1u);
+    EXPECT_TRUE(behaviors[0].script.contains("js_header-userbutton"_s));
+    EXPECT_TRUE(behaviors[0].secondaryURLConditionMatches(WebCore::URLMatchContext { URL { "https://kinja.com/"_s } }));
+    EXPECT_FALSE(behaviors[0].secondaryURLConditionMatches(WebCore::URLMatchContext { URL { "https://www.example.com/"_s } }));
+}
+
 #if PLATFORM(IOS_FAMILY)
 TEST_F(QuirksTest, FacebookStoriesCreationFormAppliesOnlyToTheStoriesCreationPath)
 {
@@ -1178,20 +1257,28 @@ TEST_F(QuirksTest, SitesThatNeedSimulatedMouseEventsEverywhereCarryNoSelector)
 }
 #endif // ENABLE(TOUCH_EVENTS) || ENABLE(TOUCH_EVENT_REGIONS)
 
-// On iOS, ENABLE(TOUCH_EVENTS) and ENABLE(IOS_TOUCH_EVENTS) are on only with the Apple internal SDK, so
+// ENABLE(TOUCH_EVENTS), ENABLE(IOS_TOUCH_EVENTS) and HAVE(PIP_SKIP_PREROLL) are on only with the Apple internal SDK, so
 // fast/quirks/active-quirks-by-domain.html leaves these quirks out and they are checked here instead.
-TEST_F(QuirksTest, TouchEventQuirksFollowTheirBuildConditions)
+TEST_F(QuirksTest, SDKDependentQuirksFollowTheirBuildConditions)
 {
     constexpr auto nativeTaps = WebCore::QuirkBehaviorID::ShouldAllowNativeTapsOnMediaElementsQuirk;
     constexpr auto pointerOut = WebCore::QuirkBehaviorID::ShouldDispatchPointerOutAndLeaveAfterHandlingSyntheticClick;
     constexpr auto touchMove = WebCore::QuirkBehaviorID::ShouldPreventTouchMoveDispatchQuirk;
     constexpr auto touchEnd = WebCore::QuirkBehaviorID::ShouldPreventTouchEndDispatchQuirk;
+    constexpr auto adSkippingInPip = WebCore::QuirkBehaviorID::ShouldDisableAdSkippingInPip;
 
     auto linkedIn = resolveQuirksForTopURL("https://www.linkedin.com/"_s);
     auto outlook = resolveQuirksForTopURL("https://outlook.live.com/"_s);
     auto netflix = resolveQuirksForTopURL("https://www.netflix.com/"_s);
     auto soylent = resolveQuirksForTopURL("https://soylent.com/"_s);
     auto yahoo = resolveQuirksForTopURL("https://www.yahoo.com/"_s);
+    auto hboMax = resolveQuirksForTopURL("https://play.hbomax.com/"_s);
+
+#if HAVE(PIP_SKIP_PREROLL)
+    EXPECT_TRUE(hboMax.isBehaviorEnabled(adSkippingInPip));
+#else
+    EXPECT_FALSE(hboMax.isBehaviorEnabled(adSkippingInPip));
+#endif
 
 #if PLATFORM(IOS_FAMILY) && ENABLE(IOS_TOUCH_EVENTS)
     EXPECT_EQ(elementSelectorsFor(linkedIn, nativeTaps), Vector<String> { "video.vjs-tech, audio.vjs-tech"_str });

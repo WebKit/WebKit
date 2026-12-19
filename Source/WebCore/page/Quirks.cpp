@@ -597,15 +597,45 @@ bool Quirks::hasStorageAccessForAllLoginDomains(const HashSet<RegistrableDomain>
     return true;
 }
 
+static HashSet<RegistrableDomain> secondaryURLDomains(const QuirkBehavior& behavior)
+{
+    HashSet<RegistrableDomain> domains;
+    for (const auto& pattern : borrow(behavior.secondaryURL)) {
+        if (!pattern.host().isEmpty())
+            domains.add(RegistrableDomain { URL { makeString("https://"_s, pattern.host(), '/').releaseImpl() } });
+    }
+    return domains;
+}
+
+static const RegistrableDomain& registrableDomainForPatternHost(StringView host)
+{
+    ASSERT(isMainThread());
+    static MainThreadNeverDestroyed<HashMap<String, RegistrableDomain>> cache;
+    return cache.get().ensure(host.toString(), [&] {
+        return RegistrableDomain { URL { makeString("https://"_s, host, '/').releaseImpl() } };
+    }).iterator->value;
+}
+
 static HashSet<RegistrableDomain> singleOwnerLoginDomains(const QuirksData& quirksData)
 {
     HashSet<RegistrableDomain> domains;
-    for (const auto& behavior : quirksData.behaviorsMatching(QuirkBehaviorID::NeedsSingleOwnerLoginStorageAccessQuirk)) {
-        for (const auto& pattern : borrow(behavior.secondaryURL)) {
-            if (!pattern.host().isEmpty())
-                domains.add(RegistrableDomain { URL { makeString("https://"_s, pattern.host(), '/').releaseImpl() } });
+    for (const auto& behavior : quirksData.behaviorsMatching(QuirkBehaviorID::NeedsSingleOwnerLoginStorageAccessQuirk))
+        domains.addAll(secondaryURLDomains(behavior));
+    return domains;
+}
+
+const HashSet<RegistrableDomain>& Quirks::domainsWhoseUserInteractionEnablesAQuirk()
+{
+    static NeverDestroyed<HashSet<RegistrableDomain>> domains = [] {
+        HashSet<RegistrableDomain> domains;
+        for (const auto& quirk : borrow(quirkTable().quirks)) {
+            for (const auto& behavior : borrow(quirk.behaviors)) {
+                if (behavior.id == QuirkBehaviorID::NeedsKinjaLoginStorageAccessQuirk || behavior.id == QuirkBehaviorID::NeedsStorageAccessForYouTubeWatchLaterQuirk)
+                    domains.addAll(secondaryURLDomains(behavior));
+            }
         }
-    }
+        return domains;
+    }();
     return domains;
 }
 
@@ -678,33 +708,48 @@ Quirks::StorageAccessResult Quirks::triggerOptionalStorageAccessQuirk(Element& e
 
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(Quirks::StorageAccessResult::ShouldNotCancelEvent);
 
-    RegistrableDomain domain { protect(m_document)->url() };
-
-    static NeverDestroyed kinjaURL = URL { "https://kinja.com"_s };
-    static NeverDestroyed<RegistrableDomain> kinjaDomain { kinjaURL };
-
-    static NeverDestroyed<RegistrableDomain> youTubeDomain = RegistrableDomain::uncheckedCreateFromRegistrableDomainString("youtube.com"_s);
-
     static NeverDestroyed<String> loginPopupWindowFeatureString = "toolbar=no,location=yes,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,copyhistory=no,width=599,height=600,top=420,left=980.5"_s;
-
-    static NeverDestroyed<UserScript> kinjaLoginUserScript { "function triggerLoginForm() { let elements = document.getElementsByClassName('js_header-userbutton'); if (elements && elements[0]) { elements[0].click(); clearInterval(interval); } } let interval = setInterval(triggerLoginForm, 200);"_s, URL(aboutBlankURL()), Vector<String>(), Vector<String>(), UserScriptInjectionTime::DocumentEnd, UserContentInjectedFrames::InjectInTopFrameOnly };
 
     if (isAnyClick(eventType)) {
         RefPtr document = m_document.get();
         if (!document)
             return Quirks::StorageAccessResult::ShouldNotCancelEvent;
 
+        auto hasHadUserInteraction = [](const QuirkBehavior& behavior) {
+            for (const auto& pattern : borrow(behavior.secondaryURL)) {
+                if (!pattern.host().isEmpty() && ResourceLoadObserver::singleton().hasHadUserInteraction(registrableDomainForPatternHost(pattern.host())))
+                    return true;
+            }
+            return false;
+        };
+
         constexpr auto watchLaterID = QuirkBehaviorID::NeedsStorageAccessForYouTubeWatchLaterQuirk;
-        if (m_quirksData.isBehaviorEnabled(watchLaterID) && ResourceLoadObserver::singleton().hasHadUserInteraction(youTubeDomain)) {
-            if (behaviorAppliesToNode(watchLaterID, &element))
+        for (const auto& behavior : m_quirksData.behaviorsMatching(watchLaterID)) {
+            if (!hasHadUserInteraction(behavior))
+                continue;
+            if (elementMatchesSelectorCondition(behavior.elementSelector, &element))
                 DocumentStorageAccess::requestStorageAccessForDocumentQuirk(*document, [](StorageAccessWasGranted) { });
             return Quirks::StorageAccessResult::ShouldNotCancelEvent;
         }
 
         // Kinja login case.
-        if (behaviorAppliesToNode(QuirkBehaviorID::NeedsKinjaLoginStorageAccessQuirk, &element)) {
+        for (const auto& behavior : m_quirksData.behaviorsMatching(QuirkBehaviorID::NeedsKinjaLoginStorageAccessQuirk)) {
+            if (!elementMatchesSelectorCondition(behavior.elementSelector, &element))
+                continue;
+
+            const RegistrableDomain* kinjaDomainPointer = nullptr;
+            for (const auto& pattern : borrow(behavior.secondaryURL)) {
+                if (!pattern.host().isEmpty()) {
+                    kinjaDomainPointer = &registrableDomainForPatternHost(pattern.host());
+                    break;
+                }
+            }
+            if (!kinjaDomainPointer)
+                continue;
+            auto& kinjaDomain = *kinjaDomainPointer;
+
             if (ResourceLoadObserver::singleton().hasHadUserInteraction(kinjaDomain)) {
-                DocumentStorageAccess::requestStorageAccessForNonDocumentQuirk(*document, RegistrableDomain { kinjaDomain.get() }, [](StorageAccessWasGranted) { });
+                DocumentStorageAccess::requestStorageAccessForNonDocumentQuirk(*document, RegistrableDomain { kinjaDomain }, [](StorageAccessWasGranted) { });
                 return Quirks::StorageAccessResult::ShouldNotCancelEvent;
             }
 
@@ -712,7 +757,7 @@ Quirks::StorageAccessResult Quirks::triggerOptionalStorageAccessQuirk(Element& e
             if (!window)
                 return Quirks::StorageAccessResult::ShouldNotCancelEvent;
 
-            ExceptionOr<RefPtr<WindowProxy>> proxyOrException =  window->open(*window, *window, kinjaURL->string(), emptyAtom(), loginPopupWindowFeatureString);
+            ExceptionOr<RefPtr<WindowProxy>> proxyOrException = window->open(*window, *window, makeString("https://"_s, kinjaDomain.string()), emptyAtom(), loginPopupWindowFeatureString);
             if (proxyOrException.hasException())
                 return Quirks::StorageAccessResult::ShouldNotCancelEvent;
             auto proxy = proxyOrException.releaseReturnValue();
@@ -720,6 +765,7 @@ Quirks::StorageAccessResult Quirks::triggerOptionalStorageAccessQuirk(Element& e
             RefPtr abstractFrame = proxy->frame();
             if (RefPtr frame = dynamicDowncast<LocalFrame>(abstractFrame)) {
                 auto world = ScriptController::createWorld("kinjaComQuirkWorld"_s, ScriptController::WorldType::User);
+                UserScript kinjaLoginUserScript { String { behavior.script }, URL(aboutBlankURL()), Vector<String>(), Vector<String>(), UserScriptInjectionTime::DocumentEnd, UserContentInjectedFrames::InjectInTopFrameOnly };
                 frame->injectUserScriptImmediately(world.get(), kinjaLoginUserScript);
                 return Quirks::StorageAccessResult::ShouldCancelEvent;
             }
@@ -893,6 +939,18 @@ Vector<String> Quirks::cnameCloakingCookieCapExemptTargetPatterns(const URL& fir
             patterns.append(pattern.string().isolatedCopy());
     }
     return patterns;
+}
+
+bool Quirks::needsFirstPartyCookieBlockingLatchModeQuirk(const URL& firstPartyURL, const URL& requestURL, const URL& redirectingURL)
+{
+    if (RegistrableDomain { firstPartyURL } != RegistrableDomain { requestURL })
+        return false;
+    return resolveTopURLQuirks(firstPartyURL).behaviorAppliesToURL(QuirkBehaviorID::NeedsFirstPartyCookieBlockingLatchModeQuirk, redirectingURL);
+}
+
+bool Quirks::needsSameOwnerThirdPartyIPAddressQuirk(const URL& firstPartyURL, const URL& requestURL)
+{
+    return resolveTopURLQuirks(firstPartyURL).behaviorAppliesToURL(QuirkBehaviorID::NeedsSameOwnerThirdPartyIPAddressQuirk, requestURL);
 }
 
 bool Quirks::anyPatternMatchesCNAMETarget(const Vector<String>& patterns, const String& cnameHostName)

@@ -62,6 +62,20 @@ const String& URLMatchContext::domainWithoutPublicSuffix() const
     return *m_domainWithoutPublicSuffix;
 }
 
+const String& URLMatchContext::hostWithoutPublicSuffix() const
+{
+    if (!m_hostWithoutPublicSuffix) {
+        auto& domain = registrableDomain();
+        auto& domainWithoutSuffix = domainWithoutPublicSuffix();
+        auto host = this->host();
+        if (domainWithoutSuffix.isEmpty() || domain.length() <= domainWithoutSuffix.length() || host.length() <= domain.length() - domainWithoutSuffix.length())
+            m_hostWithoutPublicSuffix = emptyString();
+        else
+            m_hostWithoutPublicSuffix = host.left(host.length() - (domain.length() - domainWithoutSuffix.length())).toString();
+    }
+    return *m_hostWithoutPublicSuffix;
+}
+
 static std::optional<unsigned> parseVersionComponent(StringView component)
 {
     if (component.isEmpty() || !component.containsOnly<isASCIIDigit>())
@@ -233,7 +247,7 @@ std::optional<QuirkMatchPattern> QuirkMatchPattern::parse(StringView string)
     if (pattern.host().isEmpty() && !pattern.matchAllHosts())
         return std::nullopt;
 
-    if (matchesAnyPublicSuffix && (pattern.host().isEmpty() || pattern.host().contains('.') || pattern.host().startsWith('[')))
+    if (matchesAnyPublicSuffix && (pattern.host().isEmpty() || pattern.host().startsWith('[')))
         return std::nullopt;
 
     return QuirkMatchPattern { string.toString(), WTF::move(pattern), matchesAnyPublicSuffix };
@@ -255,6 +269,16 @@ bool QuirkMatchPattern::matches(const URLMatchContext& context) const
 
     if (!m_matchesAnyPublicSuffix)
         return m_pattern.matchesHost(url) && matchesPathAndQuery(m_pattern, url);
+
+    if (m_pattern.host().contains('.')) {
+        StringView hostWithoutSuffix = context.hostWithoutPublicSuffix();
+        auto patternHost = m_pattern.host();
+        bool hostMatches = equalIgnoringASCIICase(hostWithoutSuffix, patternHost)
+            || (m_pattern.matchSubdomains() && hostWithoutSuffix.length() > patternHost.length()
+                && hostWithoutSuffix[hostWithoutSuffix.length() - patternHost.length() - 1] == '.'
+                && hostWithoutSuffix.endsWithIgnoringASCIICase(patternHost));
+        return hostMatches && matchesPathAndQuery(m_pattern, url);
+    }
 
     if (!equalIgnoringASCIICase(context.domainWithoutPublicSuffix(), m_pattern.host()))
         return false;

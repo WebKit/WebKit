@@ -170,6 +170,11 @@ NeedsHideSelectionDuringOverflowScrollQuirk:
 
 NeedsCustomUserAgentData:
 
+NeedsFirstPartyCookieBlockingLatchModeQuirk:
+  conditions: [SecondaryURL]
+  conditionsRequired: true
+  implementation: custom
+
 NeedsDeferKeyDownAndKeyPressTimersUntilNextEditingCommandQuirk:
   available: iOSFamily
   implementation: custom
@@ -328,6 +333,11 @@ NeedsTikTokCommentsOverflowingContentQuirk:
 
 NeedsTikTokVideoOverflowingContentQuirk:
   conditions: [ElementSelector]
+  implementation: custom
+
+NeedsSameOwnerThirdPartyIPAddressQuirk:
+  conditions: [SecondaryURL]
+  conditionsRequired: true
   implementation: custom
 
 NeedsUserAgentStringOverrideQuirk:
@@ -802,7 +812,9 @@ ShouldAllowNativeTapsOnMediaElementsQuirk:
   export: true
 
 NeedsKinjaLoginStorageAccessQuirk:
-  conditions: [ElementSelector]
+  conditions: [ElementSelector, SecondaryURL]
+  conditionsRequired: true
+  parameters: [Script]
   implementation: custom
 
 NeedsStorageAccessOnLoginButtonClickQuirk:
@@ -810,7 +822,8 @@ NeedsStorageAccessOnLoginButtonClickQuirk:
   implementation: custom
 
 NeedsStorageAccessForYouTubeWatchLaterQuirk:
-  conditions: [ElementSelector]
+  conditions: [ElementSelector, SecondaryURL]
+  conditionsRequired: true
   implementation: custom
 
 NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk:

@@ -49,6 +49,7 @@
 #include <WebCore/IsLoggedIn.h>
 #include <WebCore/LoginStatus.h>
 #include <WebCore/PermissionState.h>
+#include <WebCore/Quirks.h>
 #include <WebCore/ResourceLoadStatistics.h>
 #include <WebCore/SQLiteDatabase.h>
 #include <WebCore/SQLiteFileSystem.h>
@@ -1448,18 +1449,6 @@ void WebResourceLoadStatisticsStore::setCacheMaxAgeCap(Seconds seconds, Completi
     completionHandler();
 }
 
-bool WebResourceLoadStatisticsStore::needsUserInteractionQuirk(const RegistrableDomain& domain) const
-{
-    static NeverDestroyed<HashSet<RegistrableDomain>> quirks = [] {
-        HashSet<RegistrableDomain> set;
-        set.add(RegistrableDomain::uncheckedCreateFromRegistrableDomainString("kinja.com"_s));
-        set.add(RegistrableDomain::uncheckedCreateFromRegistrableDomainString("youtube.com"_s));
-        return set;
-    }();
-
-    return quirks.get().contains(domain);
-}
-
 void WebResourceLoadStatisticsStore::callUpdatePrevalentDomainsToBlockCookiesForHandler(const RegistrableDomainsToBlockCookiesFor& domainsToBlock, CompletionHandler<void()>&& completionHandler)
 {
     RELEASE_ASSERT(RunLoop::isMain());
@@ -1472,8 +1461,9 @@ void WebResourceLoadStatisticsStore::callUpdatePrevalentDomainsToBlockCookiesFor
         }
 
         HashSet<RegistrableDomain> domainsWithUserInteractionQuirk;
+        const auto& quirkDomains = WebCore::Quirks::domainsWhoseUserInteractionEnablesAQuirk();
         for (auto& domain : borrow(domainsToBlock.domainsWithUserInteractionAsFirstParty)) {
-            if (needsUserInteractionQuirk(domain))
+            if (quirkDomains.contains(domain))
                 domainsWithUserInteractionQuirk.add(domain);
         }
 

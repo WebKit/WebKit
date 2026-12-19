@@ -148,6 +148,7 @@ public:
     StringView host() const LIFETIME_BOUND { return m_url.host(); }
 
     WEBCORE_EXPORT const String& domainWithoutPublicSuffix() const LIFETIME_BOUND;
+    WEBCORE_EXPORT const String& hostWithoutPublicSuffix() const LIFETIME_BOUND;
 
     WEBCORE_EXPORT const String& registrableDomain() const LIFETIME_BOUND;
 
@@ -155,6 +156,7 @@ private:
     const URL m_url;
     mutable std::optional<String> m_registrableDomain;
     mutable std::optional<String> m_domainWithoutPublicSuffix;
+    mutable std::optional<String> m_hostWithoutPublicSuffix;
 };
 
 class QuirkMatchPattern {

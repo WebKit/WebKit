@@ -219,15 +219,16 @@ const urls = [
     "https://claude.com/",
 ];
 
-// These are gated on ENABLE(TOUCH_EVENTS) or ENABLE(IOS_TOUCH_EVENTS), which on iOS depend on the SDK, so they are
-// left out here and checked by the TouchEventQuirksFollowTheirBuildConditions API test instead.
-const touchEventGatedQuirks = new Map([
+// These are gated on ENABLE(TOUCH_EVENTS), ENABLE(IOS_TOUCH_EVENTS) or HAVE(PIP_SKIP_PREROLL), which depend on the SDK,
+// so they are left out here and checked by the SDKDependentQuirksFollowTheirBuildConditions API test instead.
+const sdkGatedQuirks = new Map([
     ["https://www.linkedin.com/", ["ShouldAllowNativeTapsOnMediaElementsQuirk"]],
     ["https://outlook.live.com/", ["ShouldPreventTouchMoveDispatchQuirk"]],
     ["https://www.netflix.com/", ["ShouldDispatchPointerOutAndLeaveAfterHandlingSyntheticClick"]],
     ["https://soylent.com/", ["ShouldDispatchPointerOutAndLeaveAfterHandlingSyntheticClick"]],
     ["https://www.yahoo.com/", ["ShouldPreventTouchEndDispatchQuirk"]],
     ["https://news.yahoo.co.jp/", ["ShouldPreventTouchEndDispatchQuirk"]],
+    ["https://play.hbomax.com/", ["ShouldDisableAdSkippingInPip"]],
 ]);
 
 let output = "";
@@ -236,7 +237,7 @@ if (!window.internals)
 else {
     for (const url of urls) {
         internals.setTopDocumentURLForQuirks(url);
-        const excluded = touchEventGatedQuirks.get(url) ?? [];
+        const excluded = sdkGatedQuirks.get(url) ?? [];
         const active = internals.activeQuirks().filter(quirk => !excluded.includes(quirk.split("\n")[0]));
         output += url + "\n";
         for (const name of active.length ? active : ["(none)"])

@@ -227,6 +227,24 @@ TEST(QuirkMatchPatternTest, AnyPublicSuffixWithSubdomainWildcard)
     EXPECT_FALSE(matchesURL(pattern, "ftp://www.amazon.com/"_s));
 }
 
+TEST(QuirkMatchPatternTest, AnyPublicSuffixWithMultiLabelHost)
+{
+    auto pattern = parsePattern("*://www.amazon.*/*"_s);
+
+    EXPECT_TRUE(matchesURL(pattern, "https://www.amazon.com/"_s));
+    EXPECT_TRUE(matchesURL(pattern, "https://WWW.amazon.co.uk/"_s));
+
+    EXPECT_FALSE(matchesURL(pattern, "https://amazon.com/"_s));
+    EXPECT_FALSE(matchesURL(pattern, "https://smile.amazon.com/"_s));
+    EXPECT_FALSE(matchesURL(pattern, "https://notwww.amazon.com/"_s));
+    EXPECT_FALSE(matchesURL(pattern, "https://www.amazon.example.com/"_s));
+
+    auto subdomainPattern = parsePattern("*://*.www.amazon.*/*"_s);
+    EXPECT_TRUE(matchesURL(subdomainPattern, "https://www.amazon.com/"_s));
+    EXPECT_TRUE(matchesURL(subdomainPattern, "https://eu.www.amazon.de/"_s));
+    EXPECT_FALSE(matchesURL(subdomainPattern, "https://amazon.com/"_s));
+}
+
 TEST(QuirkMatchPatternTest, AnyPublicSuffixRespectsPath)
 {
     auto pattern = parsePattern("*://*.apple.*/*/retail*"_s);
@@ -262,7 +280,6 @@ TEST(QuirkMatchPatternTest, RejectsInvalidPatterns)
 
     EXPECT_FALSE(QuirkMatchPattern::parse("*://.*/*"_s));
     EXPECT_FALSE(QuirkMatchPattern::parse("*://*.*/*"_s));
-    EXPECT_FALSE(QuirkMatchPattern::parse("*://www.amazon.*/*"_s));
     EXPECT_FALSE(QuirkMatchPattern::parse("*://*.*.amazon.*/*"_s));
     EXPECT_FALSE(QuirkMatchPattern::parse("*://amazon:80.*/*"_s));
 }

@@ -79,6 +79,11 @@
             "behaviors": [{ "id": "NeedsAmazonDesignMenuViewportUnitQuirk" }]
         },
         {
+            "bugs": ["rdar://60089022", "rdar://100500464"],
+            "matches": ["*://*.aol.com/*"],
+            "behaviors": [{ "id": "NeedsFirstPartyCookieBlockingLatchModeQuirk", "secondaryURL": ["*://*.aolmail.com/*"] }]
+        },
+        {
             "bugs": ["rdar://154434137"],
             "matches": ["*://*.apple.com/*"],
             "behaviors": [{ "id": "EnsureCaptionVisibilityInFullscreenAndPictureInPicture" }]
@@ -592,6 +597,28 @@
             "behaviors": [{ "id": "NeedsStyleSheetInjectedQuirk", "styleSheet": ".TruncatedContent:focus-visible, .TruncatedContent__text:focus-visible { outline-offset: inset; }" }]
         },
         {
+            "bugs": ["rdar://60089022", "rdar://100500464"],
+            "matches": ["*://*.google.com/*"],
+            "behaviors": [{ "id": "NeedsFirstPartyCookieBlockingLatchModeQuirk", "secondaryURL": ["*://*.googleusercontent.com/*"] }]
+        },
+        {
+            "bugs": ["rdar://115081644"],
+            "matches": ["*://*.google.com/*"],
+            "behaviors": [{ "id": "NeedsSameOwnerThirdPartyIPAddressQuirk", "secondaryURL": ["*://*/*"] }]
+        },
+        {
+            "bugs": ["rdar://122811153"],
+            "comment": "Google's country sites embed consent.google.<tld>, which has a different IP address than the site that embeds it.",
+            "matches": ["*://*.google.*/*"],
+            "behaviors": [{ "id": "NeedsSameOwnerThirdPartyIPAddressQuirk", "secondaryURL": ["*://consent.google.*/*"] }]
+        },
+        {
+            "bugs": ["rdar://122811153"],
+            "comment": "consent.youtube.com has a different IP address than youtube.com.",
+            "matches": ["*://*.youtube.com/*"],
+            "behaviors": [{ "id": "NeedsSameOwnerThirdPartyIPAddressQuirk", "secondaryURL": ["*://consent.youtube.com/*"] }]
+        },
+        {
             "bugs": ["rdar://57670064", "rdar://59893415"],
             "comment": "Deliberately not limited to docs.google.com, because of hosted G Suite apps.",
             "matches": ["*://*.google.*/*"],
@@ -1084,6 +1111,8 @@
             "behaviors": [
                 {
                     "id": "NeedsKinjaLoginStorageAccessQuirk",
+                    "secondaryURL": ["*://kinja.com/*"],
+                    "script": "function triggerLoginForm() { let elements = document.getElementsByClassName('js_header-userbutton'); if (elements && elements[0]) { elements[0].click(); clearInterval(interval); } } let interval = setInterval(triggerLoginForm, 200);",
                     "elementSelector": ".js_switch-to-burner-login, .js_header-userbutton, .sc-1il3uru-3, .cIhKfd, .iyvn34-0, .bYIjtl, svg[aria-label=\"UserFilled icon\"], svg[aria-label=\"UserFilled icon\"] > path"
                 }
             ]
@@ -1627,6 +1656,11 @@
             "behaviors": [{ "id": "ShouldDisableCSSSizeShorthandQuirk" }]
         },
         {
+            "bugs": ["rdar://60089022", "rdar://100500464"],
+            "matches": ["*://*.yahoo.com/*"],
+            "behaviors": [{ "id": "NeedsFirstPartyCookieBlockingLatchModeQuirk", "secondaryURL": ["*://*.ymail.com/*"] }]
+        },
+        {
             "matches": ["*://*.yahoo.*/*"],
             "behaviors": [
                 {
@@ -1682,7 +1716,7 @@
         {
             "bugs": ["rdar://64549429"],
             "embeddedMatches": ["*://*.youtube.com/*"],
-            "behaviors": [{ "id": "NeedsStorageAccessForYouTubeWatchLaterQuirk", "elementSelector": ".ytp-watch-later-icon" }]
+            "behaviors": [{ "id": "NeedsStorageAccessForYouTubeWatchLaterQuirk", "secondaryURL": ["*://*.youtube.com/*"], "elementSelector": ".ytp-watch-later-icon" }]
         },
         {
             "matches": ["*://*.youtube.com/*"],

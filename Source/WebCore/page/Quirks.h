@@ -132,6 +132,9 @@ public:
 
     WEBCORE_EXPORT static bool needsPartitionedCookies(const ResourceRequest&);
     WEBCORE_EXPORT static Vector<String> cnameCloakingCookieCapExemptTargetPatterns(const URL& firstPartyURL);
+    WEBCORE_EXPORT static bool needsFirstPartyCookieBlockingLatchModeQuirk(const URL& firstPartyURL, const URL& requestURL, const URL& redirectingURL);
+    WEBCORE_EXPORT static bool needsSameOwnerThirdPartyIPAddressQuirk(const URL& firstPartyURL, const URL& requestURL);
+    WEBCORE_EXPORT static const HashSet<RegistrableDomain>& domainsWhoseUserInteractionEnablesAQuirk();
     WEBCORE_EXPORT static bool anyPatternMatchesCNAMETarget(const Vector<String>& patterns, const String& cnameHostName);
     WEBCORE_EXPORT static bool isSingleOwnerLoginDomainPair(const RegistrableDomain& topFrameDomain, const RegistrableDomain& subResourceDomain);
     WEBCORE_EXPORT static bool shouldExemptCookieFromITPDataRemoval(const String& cookieName);
