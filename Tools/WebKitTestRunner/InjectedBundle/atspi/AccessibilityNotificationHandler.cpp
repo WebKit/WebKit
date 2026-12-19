@@ -63,7 +63,7 @@ AccessibilityNotificationHandler::AccessibilityNotificationHandler(JSValueRef ca
         RefPtr jsNotificationEventName = adoptRef(JSStringCreateWithUTF8CString(notificationName));
         JSValueRef jsParameter = WTF::switchOn(parameter,
             [&](String& stringValue) -> JSValueRef {
-                RefPtr jsStringValue = OpaqueJSString::tryCreate(stringValue);
+                RefPtr jsStringValue = OpaqueJSString::tryCreate(stringValue.impl());
                 return JSValueMakeString(jsContext, jsStringValue.get());
             },
             [&](bool& boolValue) -> JSValueRef {

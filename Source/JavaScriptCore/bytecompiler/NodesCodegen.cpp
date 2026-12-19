@@ -169,7 +169,7 @@ RefPtr<RegisterID> RegExpNode::emitBytecode(BytecodeGenerator& generator, Regist
 
     auto flags = Yarr::parseFlags(StringView { m_flags });
     ASSERT(flags);
-    RegExp* regExp = RegExp::create(generator.vm(), String { m_pattern }, flags.value());
+    RegExp* regExp = RegExp::create(generator.vm(), protect(m_pattern), flags.value());
     if (regExp->isValid()) {
         regExp->setIsComingFromLiteral();
         return generator.emitNewRegExp(generator.finalDestination(dst), regExp);

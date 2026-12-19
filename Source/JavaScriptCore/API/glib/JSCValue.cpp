@@ -374,7 +374,7 @@ JSCValue* jsc_value_new_string_from_bytes(JSCContext* context, GBytes* bytes)
         return jsc_value_new_string(context, nullptr);
 
     auto string = String::fromUTF8(span(bytes));
-    RefPtr jsString = OpaqueJSString::tryCreate(WTF::move(string));
+    RefPtr jsString = OpaqueJSString::tryCreate(string.releaseImpl());
     return jscContextGetOrCreateValue(context, JSValueMakeString(jscContextGetJSContext(context), jsString.get())).leakRef();
 }
 
@@ -1069,7 +1069,7 @@ void jsc_value_object_define_property_data(JSCValue* value, const char* property
         return;
     }
 
-    auto name = OpaqueJSString::tryCreate(String::fromUTF8(propertyName));
+    auto name = OpaqueJSString::tryCreate(StringImpl::fromUTF8(propertyName));
     if (!name)
         return;
 
@@ -1102,7 +1102,7 @@ static void jscValueObjectDefinePropertyAccessor(JSCValue* value, const char* pr
         return;
     }
 
-    auto name = OpaqueJSString::tryCreate(String::fromUTF8(propertyName));
+    auto name = OpaqueJSString::tryCreate(StringImpl::fromUTF8(propertyName));
     if (!name)
         return;
 

@@ -39,7 +39,7 @@
 struct StaticValueEntry {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(StaticValueEntry);
 public:
-    StaticValueEntry(JSObjectGetPropertyCallback _getProperty, JSObjectSetPropertyCallback _setProperty, JSPropertyAttributes _attributes, const String& propertyName)
+    StaticValueEntry(JSObjectGetPropertyCallback _getProperty, JSObjectSetPropertyCallback _setProperty, JSPropertyAttributes _attributes, StringImpl* propertyName)
         : getProperty(_getProperty)
         , setProperty(_setProperty)
         , attributes(_attributes)
@@ -103,7 +103,7 @@ struct OpaqueJSClass : public ThreadSafeRefCounted<OpaqueJSClass> {
     static Ref<OpaqueJSClass> createNoAutomaticPrototype(const JSClassDefinition*);
     JS_EXPORT_PRIVATE ~OpaqueJSClass();
     
-    const String& className() const LIFETIME_BOUND { return m_className; }
+    StringImpl* className() const LIFETIME_BOUND { return m_className.get(); }
     const OpaqueJSClassStaticValuesTable& staticValues() const LIFETIME_BOUND { return m_staticValues; }
     const OpaqueJSClassStaticFunctionsTable& staticFunctions() const LIFETIME_BOUND { return m_staticFunctions; }
     JSC::JSObject* prototype(JSC::JSGlobalObject*);
@@ -130,7 +130,7 @@ private:
 
     OpaqueJSClassContextData& contextData(JSC::JSGlobalObject*);
 
-    String m_className;
+    RefPtr<StringImpl> m_className;
     OpaqueJSClassStaticValuesTable m_staticValues;
     OpaqueJSClassStaticFunctionsTable m_staticFunctions;
 };

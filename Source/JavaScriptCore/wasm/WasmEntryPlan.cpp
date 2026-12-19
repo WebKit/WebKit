@@ -220,7 +220,7 @@ void EntryPlan::compileFunctions()
     if (!areWasmToWasmStubsCompiled) {
         if (!generateWasmToWasmStubs()) [[unlikely]] {
             Locker locker { m_lock };
-            fail(makeString("Out of executable memory at stub generation"_s));
+            fail(makeString("Out of executable memory at stub generation"_s).releaseImpl());
             return;
         }
     }
@@ -228,7 +228,7 @@ void EntryPlan::compileFunctions()
     if (!areWasmToJSStubsCompiled) {
         if (!generateWasmToJSStubs()) [[unlikely]] {
             Locker locker { m_lock };
-            fail(makeString("Out of executable memory at stub generation"_s));
+            fail(makeString("Out of executable memory at stub generation"_s).releaseImpl());
             return;
         }
     }
@@ -258,13 +258,13 @@ void EntryPlan::complete()
 bool EntryPlan::failIfMixedExceptionHandlingProposals()
 {
     if (m_moduleInformation->hasMixedExceptionProposals()) {
-        fail(makeString("Module uses both legacy exceptions and try_table"_s));
+        fail(makeString("Module uses both legacy exceptions and try_table"_s).releaseImpl());
         return true;
     }
     return false;
 }
 
-void EntryPlan::failFunctionCompilation(FunctionCodeIndex functionIndex, String&& errorMessage, CompilationError error)
+void EntryPlan::failFunctionCompilation(FunctionCodeIndex functionIndex, RefPtr<StringImpl>&& errorMessage, CompilationError error)
 {
     failAtFunction(functionIndex, WTF::move(errorMessage), error);
     m_currentIndex = m_numberOfFunctions;
@@ -291,14 +291,14 @@ void EntryPlan::generateStubsIfNecessary()
 {
     if (!std::exchange(m_areWasmToWasmStubsCompiled, true)) {
         if (!generateWasmToWasmStubs()) [[unlikely]] {
-            fail(makeString("Out of executable memory at stub generation"_s));
+            fail(makeString("Out of executable memory at stub generation"_s).releaseImpl());
             return;
         }
     }
 
     if (!std::exchange(m_areWasmToJSStubsCompiled, true)) {
         if (!generateWasmToJSStubs()) [[unlikely]] {
-            fail(makeString("Out of executable memory at stub generation"_s));
+            fail(makeString("Out of executable memory at stub generation"_s).releaseImpl());
             return;
         }
     }

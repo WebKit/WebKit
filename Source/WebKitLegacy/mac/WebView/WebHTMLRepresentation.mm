@@ -484,7 +484,7 @@ static RetainPtr<NSString> matchLabelsAgainstString(NSArray *labels, const Strin
     if (stringToMatch.isEmpty())
         return nil;
     
-    String mutableStringToMatch = stringToMatch;
+    RefPtr<StringImpl> mutableStringToMatch = stringToMatch.impl();
     
     // Make numbers and _'s in field names behave like word boundaries, e.g., "address2"
     replace(mutableStringToMatch, RegularExpression("\\d"_s), " "_s);
@@ -510,7 +510,7 @@ static RetainPtr<NSString> matchLabelsAgainstString(NSArray *labels, const Strin
     } while (pos != -1);
     
     if (bestPos != -1)
-        return mutableStringToMatch.substring(bestPos, bestLength).createNSString();
+        return createNSString(substring(mutableStringToMatch, bestPos, bestLength));
     return nil;
 }
 

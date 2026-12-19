@@ -2268,7 +2268,7 @@ void TestRunner::callUIScriptCallback(unsigned callbackID, JSStringRef result)
 
 void TestRunner::uiScriptDidComplete(const String& result, unsigned callbackID)
 {
-    RefPtr stringRef = createJSString(result);
+    RefPtr stringRef = createJSString(result.impl());
     callUIScriptCallback(callbackID, stringRef.get());
 }
 

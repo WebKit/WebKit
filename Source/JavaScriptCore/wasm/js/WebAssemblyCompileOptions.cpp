@@ -71,8 +71,7 @@ std::optional<WebAssemblyCompileOptions> WebAssemblyCompileOptions::tryCreate(JS
                 if (nextValue.isString()) {
                     auto contents = asString(nextValue)->value(globalObject);
                     RETURN_IF_EXCEPTION(scope, void());
-                    String qualifiedName = makeString("wasm:"_s, StringView(contents));
-                    options.m_qualifiedBuiltinSetNames.append(qualifiedName);
+                    options.m_qualifiedBuiltinSetNames.append(makeString("wasm:"_s, StringView(contents)).releaseImpl());
                 } else
                     sawBadEntries = true;
             });
@@ -107,18 +106,18 @@ WebAssemblyCompileOptions WebAssemblyCompileOptions::esmIntegrationDefaults()
     return options;
 }
 
-NODELETE static bool namesInclude(const String& expected, const Vector<String>& names)
+NODELETE static bool namesInclude(StringImpl* expected, const Vector<RefPtr<StringImpl>>& names)
 {
     for (auto& name : names) {
-        if (name == expected)
+        if (equal(name, expected))
             return true;
     }
     return false;
 }
 
-static String makeQualifiedName(const Wasm::Import& import)
+static RefPtr<StringImpl> makeQualifiedName(const Wasm::Import& import)
 {
-    return makeString(import.module, ":"_s, import.field);
+    return makeString(import.module, ":"_s, import.field).releaseImpl();
 }
 
 /**
@@ -126,13 +125,13 @@ static String makeQualifiedName(const Wasm::Import& import)
  *
  * Informally: the import should be an immutable global of type externref.
  */
-static std::optional<String> validateImportedStringConstant(const Wasm::Import& import, const Wasm::ModuleInformation& moduleInformation)
+static std::optional<RefPtr<StringImpl>> validateImportedStringConstant(const Wasm::Import& import, const Wasm::ModuleInformation& moduleInformation)
 {
     if (import.kind != Wasm::ExternalKind::Global)
-        return makeString("imported string constant "_s, makeQualifiedName(import), " is not a global"_s);
+        return makeString("imported string constant "_s, makeQualifiedName(import), " is not a global"_s).releaseImpl();
     const Wasm::GlobalInformation& global = moduleInformation.globals[import.kindIndex];
     if (global.mutability != Wasm::Immutable || !Wasm::isExternref(global.type))
-        return makeString("imported string constant "_s, makeQualifiedName(import), " is not an immutable external reference"_s);
+        return makeString("imported string constant "_s, makeQualifiedName(import), " is not an immutable external reference"_s).releaseImpl();
     return std::nullopt;
 }
 
@@ -146,14 +145,14 @@ static std::optional<String> validateImportedStringConstant(const Wasm::Import& 
  *  - the builtin set contains a builtin matching the function name, and
  *  - the builtin type does not match the import type.
  */
-bool WebAssemblyCompileOptions::validateImportForBuiltinSetNames(const Wasm::Import& import, const String& importModuleName, const Wasm::ModuleInformation& moduleInfo) const
+bool WebAssemblyCompileOptions::validateImportForBuiltinSetNames(const Wasm::Import& import, StringImpl* importModuleName, const Wasm::ModuleInformation& moduleInfo) const
 {
     if (!namesInclude(importModuleName, m_qualifiedBuiltinSetNames))
         return true;
     const WebAssemblyBuiltinSet* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(importModuleName);
     if (!builtinSet)
         return true;
-    const WebAssemblyBuiltin* builtin = builtinSet->findBuiltin(import.field);
+    const WebAssemblyBuiltin* builtin = builtinSet->findBuiltin(import.field.impl());
     if (!builtin)
         return true;
     auto& builtinSig = builtin->signature();
@@ -174,19 +173,19 @@ bool WebAssemblyCompileOptions::validateImportForBuiltinSetNames(const Wasm::Imp
  *
  * Return nullopt to indicate success or an error message if validation failed.
  */
-std::optional<String> WebAssemblyCompileOptions::validateBuiltinsAndImportedStrings(const Wasm::Module& module) const
+std::optional<RefPtr<StringImpl>> WebAssemblyCompileOptions::validateBuiltinsAndImportedStrings(const Wasm::Module& module) const
 {
     if (!validateBuiltinSetNames())
-        return String::fromLatin1("the list of builtin set names contains duplicates");
+        return StringImpl::fromLatin1("the list of builtin set names contains duplicates");
     auto moduleInfo = Ref(module.moduleInformation());
     for (const auto& import : moduleInfo.get().imports) {
-        if (m_importedStringConstants && *m_importedStringConstants == import.module) {
+        if (m_importedStringConstants && equal(m_importedStringConstants->get(), import.module.impl())) {
             auto errorMessage = validateImportedStringConstant(import, moduleInfo.get());
             if (errorMessage)
                 return errorMessage;
         } else {
-            if (!validateImportForBuiltinSetNames(import, import.module, moduleInfo.get()))
-                return makeString("builtin import "_s, makeQualifiedName(import), " has an unexpected signature"_s);
+            if (!validateImportForBuiltinSetNames(import, import.module.impl(), moduleInfo.get()))
+                return makeString("builtin import "_s, makeQualifiedName(import), " has an unexpected signature"_s).releaseImpl();
         }
     }
     return std::nullopt;
@@ -199,7 +198,7 @@ std::optional<String> WebAssemblyCompileOptions::validateBuiltinsAndImportedStri
  */
 bool WebAssemblyCompileOptions::validateBuiltinSetNames() const
 {
-    HashSet<String> seen;
+    HashSet<RefPtr<StringImpl>> seen;
     for (const auto& name : m_qualifiedBuiltinSetNames) {
         if (seen.contains(name))
             return false;

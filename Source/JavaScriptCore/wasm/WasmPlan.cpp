@@ -123,7 +123,7 @@ bool Plan::tryRemoveContextAndCancelIfLast(VM& vm)
     return false;
 }
 
-void Plan::fail(String&& errorMessage, CompilationError error)
+void Plan::fail(RefPtr<StringImpl>&& errorMessage, CompilationError error)
 {
     if (failed())
         return;
@@ -134,7 +134,7 @@ void Plan::fail(String&& errorMessage, CompilationError error)
     complete();
 }
 
-void Plan::failAtFunction(FunctionCodeIndex functionIndex, String&& errorMessage, CompilationError error)
+void Plan::failAtFunction(FunctionCodeIndex functionIndex, RefPtr<StringImpl>&& errorMessage, CompilationError error)
 {
     ASSERT(errorMessage);
     // Non-function failures (OOM, parse, cancel) win over function validation errors.

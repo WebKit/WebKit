@@ -207,10 +207,10 @@ bool JSCallbackObject<Parent>::getOwnPropertySlot(JSObject* object, JSGlobalObje
         return true;
 
     if (propertyName.uid() == Identifiers::toStringTagSymbol().impl()) {
-        String className = thisObject->classRef()->className();
-        if (className.isEmpty())
+        RefPtr<StringImpl> className = thisObject->classRef()->className();
+        if (isEmpty(className))
             className = thisObject->className();
-        slot.setValue(thisObject, static_cast<unsigned>(PropertyAttribute::DontEnum), jsString(vm, className.releaseImpl()));
+        slot.setValue(thisObject, static_cast<unsigned>(PropertyAttribute::DontEnum), jsString(vm, WTF::move(className)));
         return true;
     }
 

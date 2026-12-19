@@ -59,17 +59,17 @@ void IndexOrName::dump(PrintStream& out) const
         out.print(moduleName, ".wasm-function["_s, *name(), "]");
 }
 
-String makeString(const IndexOrName& ion)
+RefPtr<StringImpl> makeString(const IndexOrName& ion)
 {
     if (ion.isEmpty() || !ion.nameSection()) {
         if (ion.isIndex())
-            return makeString("wasm-stub["_s, ion.index(), "]"_s);
+            return makeString("wasm-stub["_s, ion.index(), "]"_s).releaseImpl();
         return "wasm-stub"_s;
     }
     const auto& moduleName = ion.moduleName();
     if (ion.isIndex())
-        return makeString(moduleName, ".wasm-function["_s, ion.index(), ']');
-    return makeString(moduleName, ".wasm-function["_s, *ion.name(), ']');
+        return makeString(moduleName, ".wasm-function["_s, ion.index(), ']').releaseImpl();
+    return makeString(moduleName, ".wasm-function["_s, *ion.name(), ']').releaseImpl();
 }
 
 } // namespace JSC::Wasm

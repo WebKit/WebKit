@@ -65,7 +65,7 @@ ALWAYS_INLINE uint32_t toNonWrappingUint32(JSGlobalObject* globalObject, JSValue
 
     constexpr auto message = "Expect an integer argument in the range: [0, 2^32 - 1]"_s;
     if (errorType == ErrorType::RangeError)
-        throwRangeError(globalObject, throwScope, message);
+        throwRangeError(globalObject, throwScope, StringImpl::create(message).ptr());
     else
         throwTypeError(globalObject, throwScope, message);
     return { };
@@ -84,7 +84,7 @@ ALWAYS_INLINE uint64_t toNonWrappingUint64(JSGlobalObject* globalObject, JSValue
 
     constexpr auto message = "Expect an integer argument in the range: [0, 2^64 - 1]"_s;
     if (errorType == ErrorType::RangeError)
-        throwRangeError(globalObject, throwScope, message);
+        throwRangeError(globalObject, throwScope, StringImpl::create(message).ptr());
     else
         throwTypeError(globalObject, throwScope, message);
     return { };

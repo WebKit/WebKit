@@ -99,10 +99,10 @@ bool ModuleInformation::isInstructionStart(uint32_t moduleOffset) const
     return starts.contains(moduleOffset);
 }
 
-String ModuleInformation::declaredName() const
+RefPtr<StringImpl> ModuleInformation::declaredName() const
 {
     if (debugInfo->cachedDeclaredName)
-        return *debugInfo->cachedDeclaredName;
+        return debugInfo->cachedDeclaredName->impl();
 
     StringBuilder result;
 
@@ -125,7 +125,7 @@ String ModuleInformation::declaredName() const
 
     debugInfo->cachedDeclaredName = result.toString();
     dataLogLnIf(Options::verboseWasmDebugger(), "[ModuleDebugInfo][declaredName] ", *debugInfo->cachedDeclaredName);
-    return *debugInfo->cachedDeclaredName;
+    return debugInfo->cachedDeclaredName->impl();
 }
 #endif
 
@@ -166,11 +166,11 @@ void ModuleInformation::populateImportShouldBeHidden()
     for (size_t i = 0; i < imports.size(); ++i) {
         const Import& import = imports[i];
 
-        if (importedStringConstantsEquals(import.module))
+        if (importedStringConstantsEquals(import.module.impl()))
             importShouldBeHidden.testAndSet(i);
-        else if (builtinSetsInclude(import.module)) {
-            auto* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(import.module);
-            if (builtinSet && builtinSet->findBuiltin(import.field))
+        else if (builtinSetsInclude(import.module.impl())) {
+            auto* builtinSet = WebAssemblyBuiltinRegistry::singleton().findByQualifiedName(import.module.impl());
+            if (builtinSet && builtinSet->findBuiltin(import.field.impl()))
                 importShouldBeHidden.testAndSet(i);
         }
     }

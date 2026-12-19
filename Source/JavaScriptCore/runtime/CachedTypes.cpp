@@ -1335,14 +1335,14 @@ class CachedRegExp : public CachedObject<RegExp> {
 public:
     void encode(Encoder& encoder, const RegExp& regExp)
     {
-        m_patternString.encode(encoder, regExp.m_patternString);
+        m_patternString.encode(encoder, String { regExp.m_patternString.get() });
         m_flags = regExp.m_flags;
     }
 
     RegExp* decode(Decoder& decoder) const
     {
         String pattern { m_patternString.decode(decoder) };
-        RegExp* regExp = RegExp::create(decoder.vm(), pattern, m_flags);
+        RegExp* regExp = RegExp::create(decoder.vm(), pattern.impl(), m_flags);
         regExp->setIsComingFromLiteral();
         return regExp;
     }
