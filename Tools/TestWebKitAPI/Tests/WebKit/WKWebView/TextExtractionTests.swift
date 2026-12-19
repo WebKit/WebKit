@@ -331,6 +331,18 @@ private func imageDescription(of element: IntelligenceElement?) -> String? {
 
 #endif // canImport(UIIntelligenceSupport, _version: 9052)
 
+#if canImport(UIIntelligenceSupport.Radar193651939)
+
+private func allToggles(in element: IntelligenceElement) -> [IntelligenceElement.Toggle] {
+    let togglesInSubelements = element.subelements.flatMap { allToggles(in: $0) }
+    guard case .toggle(let toggle) = element.content else {
+        return togglesInSubelements
+    }
+    return [toggle] + togglesInSubelements
+}
+
+#endif // canImport(UIIntelligenceSupport.Radar193651939)
+
 private func decodeJSONObject(_ text: String) throws -> [String: Any] {
     let data = try #require(text.data(using: .utf8))
     return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -4076,6 +4088,31 @@ struct TextExtractionTests {
         #expect(scrollables[1].scrollableAxes == .horizontal)
     }
     #endif // canImport(UIIntelligenceSupport, _version: 8429)
+
+    #if canImport(UIIntelligenceSupport.Radar193651939)
+    @Test
+    func intelligenceElementsForCheckboxes() async throws {
+        let markup = """
+            <label><input type="checkbox" checked> Remember me</label>
+            <p><input type="checkbox" id="newsletter"><label for="newsletter">Subscribe to the newsletter</label></p>
+            <p><input type="checkbox" id="mixed" aria-label="Select all"></p>
+            <p><input type="checkbox" switch checked disabled aria-label="Airplane mode"></p>
+            <script>document.getElementById("mixed").indeterminate = true</script>
+            """
+        webView.loadHTMLString(markup, baseURL: Bundle.testResources.resourceURL)
+        try await webView._test_waitForDidFinishNavigation()
+        await webView.nextPresentationUpdate()
+
+        let rootElement = try #require(await webView.intelligenceElementForTesting())
+        let toggles = allToggles(in: rootElement)
+        try #require(toggles.count == 4)
+
+        #expect(toggles.map { trimmedText(of: $0.title) } == ["Remember me", "Subscribe to the newsletter", "Select all", "Airplane mode"])
+        #expect(toggles.map(\.state) == [.on, .off, .mixed, .on])
+        #expect(toggles.map(\.style) == [.checkbox, .checkbox, .checkbox, .switch])
+        #expect(toggles.map(\.enablement) == [.enabled, .enabled, .enabled, .disabled])
+    }
+    #endif // canImport(UIIntelligenceSupport.Radar193651939)
 
     #if ENABLE_SCREEN_TIME
     @Test
