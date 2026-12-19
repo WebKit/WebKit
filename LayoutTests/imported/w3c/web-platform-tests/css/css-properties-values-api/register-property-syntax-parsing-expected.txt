@@ -220,6 +220,7 @@ PASS syntax:'<length>', initialValue:'calc(5px + 10%)' is invalid
 PASS syntax:'<length>', initialValue:'10em' is invalid
 PASS syntax:'<length>', initialValue:'calc(4px + 3em)' is invalid
 PASS syntax:'<length>', initialValue:'calc(4px + calc(8 * 2em))' is invalid
+PASS syntax:'<color>', initialValue:'light-dark(red, blue)' is invalid
 PASS syntax:'<length>+', initialValue:'calc(2ex + 16px)' is invalid
 PASS syntax:'<length>+', initialValue:'10px calc(20px + 4rem)' is invalid
 PASS syntax:'<length>+', initialValue:'' is invalid
