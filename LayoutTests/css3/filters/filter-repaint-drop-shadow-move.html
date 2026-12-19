@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Moving an element with a drop-shadow filter must repaint its old location</title>
+<link rel="match" href="filter-repaint-drop-shadow-move-expected.html">
+<script src="../../resources/ui-helper.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+
+    .bar {
+        width: 10px;
+        height: 100px;
+        background: green;
+        filter: drop-shadow(0 0 10px blue);
+    }
+
+    #in-flow {
+        margin-left: 50px;
+        margin-top: 50px;
+    }
+
+    #absolute {
+        position: absolute;
+        left: 50px;
+        top: 250px;
+    }
+</style>
+<script>
+window.testRunner?.waitUntilDone();
+window.testRunner?.dontForceRepaint();
+
+async function runTest()
+{
+    await UIHelper.renderingUpdate();
+    document.getElementById("in-flow").style.marginLeft = "250px";
+    document.getElementById("absolute").style.left = "250px";
+    await UIHelper.renderingUpdate();
+    await UIHelper.renderingUpdate();
+    window.testRunner?.notifyDone();
+}
+
+window.addEventListener("load", runTest);
+</script>
+</head>
+<body>
+    <div id="in-flow" class="bar"></div>
+    <div id="absolute" class="bar"></div>
+</body>
+</html>

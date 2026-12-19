@@ -38,7 +38,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderBlockSelectionGeometry);
 
 RenderSelectionGeometryBase::RenderSelectionGeometryBase(RenderObject& renderer)
     : m_renderer(renderer)
-    , m_repaintContainer(renderer.containerForRepaint().renderer)
+    , m_repaintContainer(renderer.containerForContentRepaint().renderer)
     , m_state(renderer.selectionState())
 {
 }

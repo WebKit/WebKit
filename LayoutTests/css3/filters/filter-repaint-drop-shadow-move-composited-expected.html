@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+    body {
+        margin: 0;
+    }
+
+    .bar {
+        width: 10px;
+        height: 60px;
+        background: green;
+    }
+
+    .shadow {
+        filter: drop-shadow(0 0 10px blue);
+    }
+
+    /* Two shadows are painted in software even when the element is composited. */
+    .software-shadow {
+        filter: drop-shadow(0 0 5px blue) drop-shadow(0 0 10px blue);
+    }
+
+    .composited {
+        will-change: transform;
+    }
+
+    .row {
+        position: absolute;
+        left: 250px;
+    }
+
+    #composited-filter { top: 30px; }
+    #composited-software-filter { top: 130px; }
+    #filter-with-composited-child { top: 230px; }
+</style>
+</head>
+<body>
+    <div id="composited-filter" class="row bar shadow composited"></div>
+    <div id="composited-software-filter" class="row bar software-shadow composited"></div>
+    <div id="filter-with-composited-child" class="row software-shadow" style="width: 10px; height: 60px;">
+        <div class="bar composited"></div>
+    </div>
+</body>
+</html>

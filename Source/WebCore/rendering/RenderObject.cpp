@@ -894,6 +894,16 @@ LayoutRect RenderObject::subtreePaintRootRect(LayoutRect& topLevelRect, RespectT
 
 RenderObject::RepaintContainerStatus RenderObject::containerForRepaint() const
 {
+    return containerForRepaint(IncludeOwnFilterLayer::No);
+}
+
+RenderObject::RepaintContainerStatus RenderObject::containerForContentRepaint() const
+{
+    return containerForRepaint(IncludeOwnFilterLayer::Yes);
+}
+
+RenderObject::RepaintContainerStatus RenderObject::containerForRepaint(IncludeOwnFilterLayer includeOwnFilterLayer) const
+{
     CheckedPtr<const RenderLayerModelObject> repaintContainer;
     auto fullRepaintAlreadyScheduled = false;
 
@@ -910,7 +920,8 @@ RenderObject::RepaintContainerStatus RenderObject::containerForRepaint() const
             }
             if (hasRenderersWithPixelMovingFilter) {
                 // A filter painted into an ancestor backing is not applied to the content of a composited descendant.
-                CheckedPtr pixelMovingFilterLayer = enclosingLayer->enclosingPixelMovingFilterLayer();
+                bool excludeSelf = includeOwnFilterLayer == IncludeOwnFilterLayer::No && &enclosingLayer->renderer() == this;
+                CheckedPtr pixelMovingFilterLayer = enclosingLayer->enclosingPixelMovingFilterLayer(excludeSelf ? ExcludeSelf : IncludeSelf);
                 if (pixelMovingFilterLayer && (!repaintContainer || pixelMovingFilterLayer->enclosingRepaintTargetLayer() == repaintContainer->layer())) {
                     fullRepaintAlreadyScheduled = enclosingLayer->scheduledFullRepaintCoversContentPaintedBy(*enclosingLayer);
                     return { fullRepaintAlreadyScheduled, &pixelMovingFilterLayer->renderer() };
@@ -1048,7 +1059,7 @@ NODELETE static inline bool fullRepaintIsScheduled(const RenderObject& renderer)
 
 void RenderObject::issueRepaint(std::optional<LayoutRect> partialRepaintRect, ClipRepaintToLayer clipRepaintToLayer, ForceRepaint forceRepaint, std::optional<LayoutBoxExtent> additionalRepaintOutsets) const
 {
-    auto repaintContainer = containerForRepaint();
+    auto repaintContainer = containerForContentRepaint();
     if (!repaintContainer.renderer)
         repaintContainer = { fullRepaintIsScheduled(*this), &view() };
 
@@ -1108,7 +1119,7 @@ void RenderObject::repaintSlowRepaintObject() const
     if (documentState().printing)
         return;
 
-    CheckedPtr repaintContainer = containerForRepaint().renderer;
+    CheckedPtr repaintContainer = containerForContentRepaint().renderer;
 
     auto clipRepaintToLayer = ClipRepaintToLayer::Yes;
     IntRect repaintRect;

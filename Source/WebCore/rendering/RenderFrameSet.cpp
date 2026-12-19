@@ -357,7 +357,7 @@ void RenderFrameSet::layout()
     LayoutRect oldBounds;
     CheckedPtr<const RenderLayerModelObject> repaintContainer;
     if (doFullRepaint) {
-        repaintContainer = containerForRepaint().renderer;
+        repaintContainer = containerForContentRepaint().renderer;
         oldBounds = clippedOverflowRectForRepaint(repaintContainer.get());
     }
 

@@ -676,7 +676,8 @@ void RenderFragmentedFlow::mapLocalToContainer(const RenderLayerModelObject* anc
 
         // If the repaint container is nullptr, we have to climb up to the RenderView, otherwise swap
         // it with the fragment's repaint container.
-        CheckedPtr<const RenderLayerModelObject> fragmentAncestorContainer = ancestorContainer ? fragment->containerForRepaint().renderer : nullptr;
+        // FIXME: It's wrong for mapLocalToContainer to consult repaint containers.
+        CheckedPtr<const RenderLayerModelObject> fragmentAncestorContainer = ancestorContainer ? fragment->containerForContentRepaint().renderer : nullptr;
 
         fragmentObject->mapLocalToContainer(fragmentAncestorContainer.get(), transformState, mode, wasFixed);
     }

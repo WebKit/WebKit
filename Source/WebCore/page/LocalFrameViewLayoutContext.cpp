@@ -611,7 +611,7 @@ void LocalFrameViewLayoutContext::flushPendingSVGTransformAttributeUpdatesIfNeed
         // ensure() runs the functor only when inserting, so the repaint container is resolved once per
         // parent (all children of a parent share it), never once per child.
         unionByParent.ensure(parent.get(), [&] {
-            return std::make_pair(renderer->containerForRepaint().renderer.get(), rect);
+            return std::make_pair(renderer->containerForContentRepaint().renderer.get(), rect);
         }).iterator->value.second.unite(rect);
     }
     // Map each parent-space union to its repaint container, once per parent.

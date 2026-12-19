@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Resizing an element with a drop-shadow filter must repaint the old and new areas</title>
+<link rel="match" href="filter-repaint-drop-shadow-resize-expected.html">
+<script src="../../resources/ui-helper.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+
+    .box {
+        position: absolute;
+        background: green;
+        filter: drop-shadow(0 0 10px blue);
+    }
+
+    #shrink {
+        left: 50px;
+        top: 50px;
+        width: 150px;
+        height: 150px;
+    }
+
+    #grow {
+        left: 300px;
+        top: 50px;
+        width: 20px;
+        height: 20px;
+    }
+</style>
+<script>
+window.testRunner?.waitUntilDone();
+window.testRunner?.dontForceRepaint();
+
+async function runTest()
+{
+    await UIHelper.renderingUpdate();
+    let shrink = document.getElementById("shrink");
+    shrink.style.width = "30px";
+    shrink.style.height = "40px";
+    let grow = document.getElementById("grow");
+    grow.style.width = "120px";
+    grow.style.height = "100px";
+    await UIHelper.renderingUpdate();
+    await UIHelper.renderingUpdate();
+    window.testRunner?.notifyDone();
+}
+
+window.addEventListener("load", runTest);
+</script>
+</head>
+<body>
+    <div id="shrink" class="box"></div>
+    <div id="grow" class="box"></div>
+</body>
+</html>
