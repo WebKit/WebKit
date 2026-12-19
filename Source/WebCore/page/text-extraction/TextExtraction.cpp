@@ -1164,6 +1164,17 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
         if (context.mergeParagraphs && control->isTextField())
             return { WTF::move(editable) };
 
+        if (context.mergeParagraphs && input && input->isCheckbox()) {
+            return { TextFormControlData {
+                .editable = { .label = normalizedLabelText(*input, IncludeAssociatedLabels::Yes) },
+                .controlType = input->type(),
+                .isDisabled = input->isDisabled(),
+                .isChecked = input->checked(),
+                .isIndeterminate = input->indeterminate(),
+                .isSwitch = input->isSwitch(),
+            } };
+        }
+
         if (!context.mergeParagraphs) {
             auto wholeNumberOrNull = [](int value) -> std::optional<int> {
                 if (value == -1)

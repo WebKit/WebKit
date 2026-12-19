@@ -5340,6 +5340,8 @@ header: <WebCore/TextExtractionTypes.h>
     bool isReadonly;
     bool isDisabled;
     bool isChecked;
+    bool isIndeterminate;
+    bool isSwitch;
     bool isAutofilled;
 };
 

@@ -222,6 +222,8 @@ inline static RetainPtr<WKTextExtractionItem> createItemWithChildren(const TextE
                 isReadonly:data.isReadonly
                 isDisabled:data.isDisabled
                 isChecked:data.isChecked
+                isIndeterminate:data.isIndeterminate
+                isSwitch:data.isSwitch
                 rectInWebView:rectInWebView
                 children:children
                 eventListeners:eventListeners

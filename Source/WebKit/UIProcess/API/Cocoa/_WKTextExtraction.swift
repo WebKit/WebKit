@@ -198,6 +198,16 @@ extension WKTextExtractionTextFormControlItem {
         get { backingIsChecked }
     }
 
+    @nonobjc
+    private let backingIsIndeterminate: Bool
+    @objc(indeterminate)
+    var isIndeterminate: Bool {
+        @objc(isIndeterminate)
+        get { backingIsIndeterminate }
+    }
+
+    let isSwitch: Bool
+
     init(
         editable: WKTextExtractionEditable,
         controlType: String,
@@ -205,6 +215,8 @@ extension WKTextExtractionTextFormControlItem {
         isReadonly: Bool,
         isDisabled: Bool,
         isChecked: Bool,
+        isIndeterminate: Bool,
+        isSwitch: Bool,
         rectInWebView: CGRect,
         children: [WKTextExtractionItem],
         eventListeners: WKTextExtractionEventListenerTypes,
@@ -218,6 +230,8 @@ extension WKTextExtractionTextFormControlItem {
         self.backingIsReadonly = isReadonly
         self.backingIsDisabled = isDisabled
         self.backingIsChecked = isChecked
+        self.backingIsIndeterminate = isIndeterminate
+        self.isSwitch = isSwitch
         super
             .init(
                 with: rectInWebView,

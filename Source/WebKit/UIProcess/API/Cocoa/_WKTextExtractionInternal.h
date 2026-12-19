@@ -181,7 +181,7 @@ typedef NS_ENUM(NSInteger, WKTextExtractionEditableType) {
 
 @interface WKTextExtractionTextFormControlItem : WKTextExtractionItem
 - (instancetype)init NS_UNAVAILABLE;
-- (instancetype)initWithEditable:(WKTextExtractionEditable *)editable controlType:(NSString *)controlType autocomplete:(NSString *)autocomplete isReadonly:(BOOL)isReadonly isDisabled:(BOOL)isDisabled isChecked:(BOOL)isChecked rectInWebView:(CGRect)rectInWebView children:(NSArray<WKTextExtractionItem *> *)children eventListeners:(WKTextExtractionEventListenerTypes)eventListeners ariaAttributes:(NSDictionary<NSString *, NSString *> *)ariaAttributes accessibilityRole:(NSString *)accessibilityRole nodeIdentifier:(nullable NSString *)nodeIdentifier;
+- (instancetype)initWithEditable:(WKTextExtractionEditable *)editable controlType:(NSString *)controlType autocomplete:(NSString *)autocomplete isReadonly:(BOOL)isReadonly isDisabled:(BOOL)isDisabled isChecked:(BOOL)isChecked isIndeterminate:(BOOL)isIndeterminate isSwitch:(BOOL)isSwitch rectInWebView:(CGRect)rectInWebView children:(NSArray<WKTextExtractionItem *> *)children eventListeners:(WKTextExtractionEventListenerTypes)eventListeners ariaAttributes:(NSDictionary<NSString *, NSString *> *)ariaAttributes accessibilityRole:(NSString *)accessibilityRole nodeIdentifier:(nullable NSString *)nodeIdentifier;
 @property (nonatomic, readonly) NSString *label;
 @property (nonatomic, readonly) NSString *placeholder;
 @property (nonatomic, readonly, getter=isSecure) BOOL secure;
@@ -191,6 +191,8 @@ typedef NS_ENUM(NSInteger, WKTextExtractionEditableType) {
 @property (nonatomic, readonly, getter=isReadonly) BOOL readonly;
 @property (nonatomic, readonly, getter=isDisabled) BOOL disabled;
 @property (nonatomic, readonly, getter=isChecked) BOOL checked;
+@property (nonatomic, readonly, getter=isIndeterminate) BOOL indeterminate;
+@property (nonatomic, readonly) BOOL isSwitch;
 @end
 
 @interface WKTextExtractionTextItem : WKTextExtractionItem
