@@ -1087,6 +1087,7 @@ private:
     void setPlaying(bool);
     bool potentiallyPlaying() const;
     bool endedPlayback() const;
+    bool hasEndedPlaybackAt(const MediaTime&) const;
     bool stoppedDueToErrors() const;
     bool pausedForUserInteraction() const;
     bool couldPlayIfEnoughData() const;

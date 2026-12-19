@@ -1,0 +1,4 @@
+
+PASS ended is false right after seeking a playing element to the duration
+PASS play() right after seeking an ended element to the duration restarts playback
+
