@@ -582,8 +582,7 @@ class SamplerCache : angle::NonCopyable
     std::unordered_map<Key, SamplerHandle, KeyHash> mSamplers;
 };
 
-void GenerateCaps(const WGPULimits &limitWgpu,
-                  bool float32Filterable,
+void GenerateCaps(const DisplayWgpu &display,
                   gl::Caps *glCaps,
                   gl::TextureCapsMap *glTextureCapsMap,
                   gl::Extensions *glExtensions,
