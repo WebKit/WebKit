@@ -26,6 +26,7 @@
 #include <JavaScriptCore/AuxiliaryBarrierInlines.h>
 #include <JavaScriptCore/BrandedStructure.h>
 #include <JavaScriptCore/ButterflyInlines.h>
+#include <JavaScriptCore/Debugger.h>
 #include <JavaScriptCore/Error.h>
 #include <JavaScriptCore/JSArrayInlines.h>
 #include <JavaScriptCore/JSFunctionInlines.h>
@@ -217,8 +218,10 @@ ALWAYS_INLINE bool JSObject::canPerformFastPutInlineExcludingProto()
     ASSERT_NOT_REACHED();
 }
 
-ALWAYS_INLINE bool JSObject::canPerformFastPutInline(VM&, PropertyName propertyName)
+ALWAYS_INLINE bool JSObject::canPerformFastPutInline(JSGlobalObject* globalObject, PropertyName propertyName)
 {
+    if (structure()->isUncacheableDictionary() && globalObject->debugger() && Debugger::isWatchedObject(getVM(globalObject), *this)) [[unlikely]]
+        return false;
     if (propertyName == Identifiers::underscoreProtoAtom()) [[unlikely]]
         return false;
     return canPerformFastPutInlineExcludingProto();
@@ -414,8 +417,6 @@ ALWAYS_INLINE PropertyOffset JSObject::prepareToPutDirectWithoutTransition(VM& v
 // https://tc39.es/ecma262/#sec-ordinaryset
 ALWAYS_INLINE bool JSObject::putInlineForJSObject(JSCell* cell, JSGlobalObject* globalObject, PropertyName propertyName, JSValue value, PutPropertySlot& slot)
 {
-    VM& vm = getVM(globalObject);
-
     JSObject* thisObject = uncheckedDowncast<JSObject>(cell);
     ASSERT(value);
     ASSERT(!Heap::heap(value) || Heap::heap(value) == Heap::heap(thisObject));
@@ -428,7 +429,7 @@ ALWAYS_INLINE bool JSObject::putInlineForJSObject(JSCell* cell, JSGlobalObject* 
         return thisObject->methodTable()->putByIndex(thisObject, globalObject, index.value(), value, slot.isStrictMode());
     }
 
-    if (!thisObject->canPerformFastPutInline(vm, propertyName))
+    if (!thisObject->canPerformFastPutInline(globalObject, propertyName))
         return thisObject->putInlineSlow(globalObject, propertyName, value, slot);
     if (isThisValueAltered(slot, thisObject)) [[unlikely]]
         return definePropertyOnReceiver(globalObject, propertyName, value, slot);
