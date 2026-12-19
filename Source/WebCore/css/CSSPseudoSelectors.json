@@ -549,6 +549,10 @@
         "checkmark": {
             "settings-flag": "htmlEnhancedSelectEnabled || cssAppearanceBaseEnabled"
         },
+        "color-swatch": {
+            "settings-flag": "cssAppearanceBaseEnabled",
+            "user-agent-part": true
+        },
         "cue": {
             "argument": "optional",
             "conditional": "ENABLE(VIDEO)",

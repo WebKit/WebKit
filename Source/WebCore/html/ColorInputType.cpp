@@ -54,6 +54,7 @@
 #include "RenderView.h"
 #include "ScopedEventQueue.h"
 #include "ScriptDisallowedScope.h"
+#include "Settings.h"
 #include "ShadowRoot.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include "UserAgentParts.h"
@@ -175,13 +176,15 @@ Color ColorInputType::valueAsColor() const
     return *color;
 }
 
-void ColorInputType::createShadowSubtree()
+void ColorInputType::createAppearanceAutoShadowSubtree()
 {
     ASSERT(needsShadowSubtree());
     ASSERT(element());
     ASSERT(element()->shadowRoot());
+    ASSERT(!m_appearanceAutoColorSwatch);
 
     Ref document = element()->document();
+
     Ref wrapperElement = HTMLDivElement::create(document);
     Ref colorSwatch = HTMLDivElement::create(document);
 
@@ -193,7 +196,34 @@ void ColorInputType::createShadowSubtree()
     wrapperElement->setUserAgentPart(UserAgentParts::webkitColorSwatchWrapper());
     colorSwatch->setUserAgentPart(UserAgentParts::webkitColorSwatch());
 
-    RenderTheme::singleton().createColorWellSwatchSubtree(colorSwatch.get());
+    RenderTheme::singleton().createColorWellSwatchSubtree(colorSwatch);
+    m_appearanceAutoColorSwatch = WTF::move(colorSwatch);
+}
+
+void ColorInputType::createAppearanceBaseShadowSubtree()
+{
+    ASSERT(needsShadowSubtree());
+    ASSERT(element());
+    ASSERT(element()->shadowRoot());
+    ASSERT(!m_appearanceBaseColorSwatch);
+
+    Ref document = element()->document();
+
+    Ref colorSwatch = HTMLDivElement::create(document);
+    colorSwatch->setUserAgentPart(UserAgentParts::colorSwatch());
+
+    Ref shadowRoot = *element()->userAgentShadowRoot();
+    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
+    shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, colorSwatch);
+
+    m_appearanceBaseColorSwatch = WTF::move(colorSwatch);
+}
+
+void ColorInputType::createShadowSubtree()
+{
+    createAppearanceAutoShadowSubtree();
+    if (element()->document().settings().cssAppearanceBaseEnabled())
+        createAppearanceBaseShadowSubtree();
 
     updateColorSwatch();
 }
@@ -301,22 +331,11 @@ void ColorInputType::endColorChooser()
 
 void ColorInputType::updateColorSwatch()
 {
-    RefPtr colorSwatch = shadowColorSwatch();
-    if (!colorSwatch)
-        return;
+    if (RefPtr swatch = m_appearanceAutoColorSwatch)
+        RenderTheme::singleton().setColorWellSwatchBackground(*swatch, valueAsColor());
 
-    RenderTheme::singleton().setColorWellSwatchBackground(*colorSwatch, valueAsColor());
-}
-
-HTMLElement* ColorInputType::shadowColorSwatch() const
-{
-    ASSERT(element());
-    auto* shadow = element()->userAgentShadowRoot();
-    if (!shadow)
-        return nullptr;
-
-    auto* wrapper = shadow->firstChild();
-    return wrapper ? downcast<HTMLElement>(wrapper->firstChild()) : nullptr;
+    if (RefPtr swatch = m_appearanceBaseColorSwatch)
+        swatch->setInlineStyleCustomProperty("--internal-selected-color"_s, serializationForHTML(valueAsColor()), IsImportant::Yes);
 }
 
 IntRect ColorInputType::elementRectRelativeToMainFrameView() const

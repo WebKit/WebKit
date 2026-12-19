@@ -903,7 +903,6 @@ imported/w3c/web-platform-tests/html/rendering/replaced-elements/the-select-elem
 ## -- CSS Forms -- ##
 imported/w3c/web-platform-tests/css/css-forms/input-text-base-appearance-rendering.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-forms/input-checkbox-base-appearance-rendering.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-forms/input-color-base-appearance-rendering.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-forms/input-number-base-appearance-rendering.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-forms/input-search-base-appearance-rendering.tentative.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-forms/meter-base-appearance-custom-style-initial-rendering.tentative.html [ ImageOnlyFailure ]
