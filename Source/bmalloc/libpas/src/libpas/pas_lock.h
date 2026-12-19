@@ -105,7 +105,7 @@ static inline void pas_lock_construct_disabled(pas_lock* lock)
 static inline void pas_lock_lock(pas_lock* lock)
 {
     if (PAS_LOCK_VERBOSE)
-        pas_log("Thread %p Locking lock %p\n", pthread_self(), lock);
+        pas_log("Thread %p Locking lock %p\n", pas_thread_self(), lock);
     pas_race_test_will_lock(lock);
 #if PAS_USE_ULOCK_SPI
     const os_unfair_lock_options_t options = (os_unfair_lock_options_t)(OS_UNFAIR_LOCK_DATA_SYNCHRONIZATION | OS_UNFAIR_LOCK_ADAPTIVE_SPIN);
@@ -128,7 +128,7 @@ static inline bool pas_lock_try_lock(pas_lock* lock)
 {
     bool result;
     if (PAS_LOCK_VERBOSE)
-        pas_log("Thread %p Trylocking lock %p\n", pthread_self(), lock);
+        pas_log("Thread %p Trylocking lock %p\n", pas_thread_self(), lock);
 #if PAS_USE_ULOCK_SPI && (!defined(OS_UNFAIR_LOCK_INLINE) || !OS_UNFAIR_LOCK_INLINE)
     result = false;
     PAS_ASSERT_IF(true, !"Should not be reached");
@@ -143,7 +143,7 @@ static inline bool pas_lock_try_lock(pas_lock* lock)
 static inline void pas_lock_unlock(pas_lock* lock)
 {
     if (PAS_LOCK_VERBOSE)
-        pas_log("Thread %p Unlocking lock %p\n", pthread_self(), lock);
+        pas_log("Thread %p Unlocking lock %p\n", pas_thread_self(), lock);
     pas_race_test_will_unlock(lock);
 #if PAS_USE_ULOCK_SPI && (!defined(OS_UNFAIR_LOCK_INLINE) || !OS_UNFAIR_LOCK_INLINE)
     PAS_ASSERT_IF(true, !"Should not be reached");
@@ -152,18 +152,18 @@ static inline void pas_lock_unlock(pas_lock* lock)
 #endif
 }
 
-static inline void pas_lock_assert_held(pas_lock* lock)
+static inline void pas_lock_assert_held(const pas_lock* lock)
 {
     os_unfair_lock_assert_owner(&lock->lock);
 }
 
-static inline void pas_lock_testing_assert_held(pas_lock* lock)
+static inline void pas_lock_testing_assert_held(const pas_lock* lock)
 {
     if (PAS_ENABLE_TESTING)
         os_unfair_lock_assert_owner(&lock->lock);
 }
 
-static inline void pas_lock_testing_assert_not_held(pas_lock* lock)
+static inline void pas_lock_testing_assert_not_held(const pas_lock* lock)
 {
     if (PAS_ENABLE_TESTING)
         os_unfair_lock_assert_not_owner(&lock->lock);
@@ -178,9 +178,16 @@ PAS_BEGIN_EXTERN_C;
 struct pas_lock;
 typedef struct pas_lock pas_lock;
 
+/* lock->futex is 0 when unlocked. Otherwise it holds the owner's thread id, with
+   PAS_LOCK_HAS_WAITERS_BIT set when other threads may be asleep on it, so only an unlock that sees the
+   bit pays for a wake. Thread ids are never 0 and never reach that bit: Linux caps them at 2^22,
+   FreeBSD numbers them from PID_MAX + 1 as a positive int32_t, and Windows draws them from a handle
+   table far smaller than 2^31 entries. */
 struct pas_lock {
     unsigned futex;
 };
+
+#define PAS_LOCK_HAS_WAITERS_BIT 0x80000000u
 
 #define PAS_LOCK_INITIALIZER ((pas_lock){ .futex = 0 })
 
@@ -194,20 +201,52 @@ static inline void pas_lock_construct_disabled(pas_lock* lock)
     pas_zero_memory(lock, sizeof(pas_lock));
 }
 
-PAS_BEXPORT PAS_NEVER_INLINE void pas_lock_lock_slow(pas_lock* lock, unsigned expected);
+#if PAS_OS(WINDOWS)
+
+/* Reads the thread environment block, so it costs no system call. */
+static inline unsigned pas_lock_current_thread_id(void)
+{
+    return (unsigned)GetCurrentThreadId();
+}
+
+#elif PAS_PLATFORM(PLAYSTATION)
+
+/* Exports here go through dllimport, which cannot name a thread-local variable. */
+PAS_BEXPORT unsigned pas_lock_current_thread_id(void);
+
+#else
+
+/* Zero until the thread first asks for its id. A trivially destructible thread-local keeps its value
+   until the thread is gone, so a lock taken from a thread-exit destructor still finds it. */
+PAS_BEXPORT extern __thread unsigned pas_lock_cached_thread_id;
+
+PAS_BEXPORT PAS_NEVER_INLINE unsigned pas_lock_current_thread_id_slow(void);
+
+static inline unsigned pas_lock_current_thread_id(void)
+{
+    unsigned thread_id = pas_lock_cached_thread_id;
+    if (PAS_LIKELY(thread_id))
+        return thread_id;
+    return pas_lock_current_thread_id_slow();
+}
+
+#endif
+
+PAS_BEXPORT PAS_NEVER_INLINE void pas_lock_lock_slow(pas_lock* lock, unsigned thread_id, unsigned expected);
 PAS_BEXPORT PAS_NEVER_INLINE void pas_lock_unlock_slow(pas_lock* lock);
 
 static inline void pas_lock_lock(pas_lock* lock)
 {
     unsigned expected = 0;
+    unsigned thread_id = pas_lock_current_thread_id();
 
     if (PAS_LOCK_VERBOSE)
-        pas_log("Thread %p Locking lock %p\n", (void*)pthread_self(), lock);
+        pas_log("Thread %u Locking lock %p\n", thread_id, lock);
 
     pas_race_test_will_lock(lock);
 
-    if (PAS_UNLIKELY(!__atomic_compare_exchange_n(&lock->futex, &expected, 1, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)))
-        pas_lock_lock_slow(lock, expected);
+    if (PAS_UNLIKELY(!__atomic_compare_exchange_n(&lock->futex, &expected, thread_id, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)))
+        pas_lock_lock_slow(lock, thread_id, expected);
 
     pas_race_test_did_lock(lock);
 }
@@ -215,12 +254,13 @@ static inline void pas_lock_lock(pas_lock* lock)
 static inline bool pas_lock_try_lock(pas_lock* lock)
 {
     unsigned expected = 0;
+    unsigned thread_id = pas_lock_current_thread_id();
     bool result;
 
     if (PAS_LOCK_VERBOSE)
-        pas_log("Thread %p Trylocking lock %p\n", (void*)pthread_self(), lock);
+        pas_log("Thread %u Trylocking lock %p\n", thread_id, lock);
 
-    result = __atomic_compare_exchange_n(&lock->futex, &expected, 1, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
+    result = __atomic_compare_exchange_n(&lock->futex, &expected, thread_id, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
 
     if (result)
         pas_race_test_did_try_lock(lock);
@@ -231,29 +271,34 @@ static inline bool pas_lock_try_lock(pas_lock* lock)
 static inline void pas_lock_unlock(pas_lock* lock)
 {
     if (PAS_LOCK_VERBOSE)
-        pas_log("Thread %p Unlocking lock %p\n", (void*)pthread_self(), lock);
+        pas_log("Thread %u Unlocking lock %p\n", pas_lock_current_thread_id(), lock);
 
     pas_race_test_will_unlock(lock);
 
-    if (PAS_UNLIKELY(__atomic_fetch_sub(&lock->futex, 1, __ATOMIC_RELEASE) != 1))
+    if (PAS_UNLIKELY(__atomic_exchange_n(&lock->futex, 0, __ATOMIC_RELEASE) & PAS_LOCK_HAS_WAITERS_BIT))
         pas_lock_unlock_slow(lock);
 }
 
-static inline void pas_lock_assert_held(pas_lock* lock)
+static inline unsigned pas_lock_owner_thread_id(const pas_lock* lock)
 {
-    PAS_ASSERT(__atomic_load_n(&lock->futex, __ATOMIC_RELAXED) != 0);
+    return __atomic_load_n(&lock->futex, __ATOMIC_RELAXED) & ~PAS_LOCK_HAS_WAITERS_BIT;
 }
 
-static inline void pas_lock_testing_assert_held(pas_lock* lock)
+static inline void pas_lock_assert_held(const pas_lock* lock)
+{
+    PAS_ASSERT(pas_lock_owner_thread_id(lock) == pas_lock_current_thread_id());
+}
+
+static inline void pas_lock_testing_assert_held(const pas_lock* lock)
 {
     if (PAS_ENABLE_TESTING)
-        PAS_TESTING_ASSERT(__atomic_load_n(&lock->futex, __ATOMIC_RELAXED) != 0);
+        PAS_TESTING_ASSERT(pas_lock_owner_thread_id(lock) == pas_lock_current_thread_id());
 }
 
-/* The futex does not record its owner, so a lock some other thread holds looks the same. */
-static inline void pas_lock_testing_assert_not_held(pas_lock* lock)
+static inline void pas_lock_testing_assert_not_held(const pas_lock* lock)
 {
-    PAS_UNUSED_PARAM(lock);
+    if (PAS_ENABLE_TESTING)
+        PAS_TESTING_ASSERT(pas_lock_owner_thread_id(lock) != pas_lock_current_thread_id());
 }
 
 PAS_END_EXTERN_C;

@@ -36,7 +36,7 @@ typedef __int64 ssize_t;
 #include <unistd.h>
 #endif
 
-pthread_t pas_thread_that_is_crash_logging;
+pas_thread_t pas_thread_that_is_crash_logging;
 
 // Debug option to log to a file instead of stdout by default.
 // This does not affect pas_fd_stream.
@@ -61,10 +61,10 @@ void pas_vlog_fd(int fd, const char* format, va_list list)
     ssize_t result;
     char* ptr;
     size_t bytes_left_to_write;
-    pthread_t thread_that_is_crash_logging;
+    pas_thread_t thread_that_is_crash_logging;
 
     thread_that_is_crash_logging = pas_thread_that_is_crash_logging;
-    while (thread_that_is_crash_logging && thread_that_is_crash_logging != pthread_self()) {
+    while (thread_that_is_crash_logging && thread_that_is_crash_logging != pas_thread_self()) {
         pas_compiler_fence();
         thread_that_is_crash_logging = pas_thread_that_is_crash_logging;
     }
@@ -123,6 +123,6 @@ void pas_log(const char* format, ...)
 
 void pas_start_crash_logging(void)
 {
-    pas_thread_that_is_crash_logging = pthread_self();
+    pas_thread_that_is_crash_logging = pas_thread_self();
     pas_fence();
 }

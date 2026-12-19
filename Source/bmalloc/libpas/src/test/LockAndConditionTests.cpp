@@ -43,16 +43,24 @@ void testLockBasic()
 {
     pas_lock lock = PAS_LOCK_INITIALIZER;
 
+    pas_lock_testing_assert_not_held(&lock);
     pas_lock_lock(&lock);
     pas_lock_assert_held(&lock);
     pas_lock_testing_assert_held(&lock);
     CHECK(!pas_lock_try_lock(&lock));
+    std::thread observer([&] {
+        pas_lock_testing_assert_not_held(&lock);
+        CHECK(!pas_lock_try_lock(&lock));
+    });
+    observer.join();
     pas_lock_unlock(&lock);
+    pas_lock_testing_assert_not_held(&lock);
 
     CHECK(pas_lock_try_lock(&lock));
     pas_lock_assert_held(&lock);
     CHECK(!pas_lock_try_lock(&lock));
     pas_lock_unlock(&lock);
+    pas_lock_testing_assert_not_held(&lock);
 
     pas_lock constructedLock;
     pas_lock_construct(&constructedLock);
@@ -204,22 +212,13 @@ void testConditionTimedWaitTimeoutAndSignal()
     CHECK(!pas_condition_timed_wait_for(&cond, &lock, 0));
     pas_lock_assert_held(&lock);
 
-    uint64_t now = pas_condition_get_time_in_nanoseconds();
-    CHECK(!pas_condition_timed_wait_until(&cond, &lock, now));
+    static constexpr uint64_t timeout = 15ULL * 1000000ULL;
+    // A spurious wakeup also returns true, so only the timeout elapsing reliably reports false.
+    uint64_t start = pas_futex_get_time_in_nanoseconds();
+    while (pas_condition_timed_wait_for(&cond, &lock, timeout))
+        start = pas_futex_get_time_in_nanoseconds();
     pas_lock_assert_held(&lock);
-
-    uint64_t deadline = pas_condition_get_time_in_nanoseconds() + 15ULL * 1000000ULL;
-    // A spurious wakeup also returns true, so only the deadline passing reliably reports a timeout.
-    while (pas_condition_timed_wait_until(&cond, &lock, deadline)) { }
-    pas_lock_assert_held(&lock);
-    CHECK_GREATER_EQUAL(pas_condition_get_time_in_nanoseconds(), deadline);
-
-    uint64_t start = pas_condition_get_time_in_nanoseconds();
-    while (pas_condition_timed_wait_for(&cond, &lock, 1000000ULL))
-        start = pas_condition_get_time_in_nanoseconds();
-    CHECK_GREATER_EQUAL(pas_condition_get_time_in_nanoseconds() - start, 1000000ULL);
-
-    CHECK(!pas_condition_timed_wait_until(&cond, &lock, deadline));
+    CHECK_GREATER_EQUAL(pas_futex_get_time_in_nanoseconds() - start, timeout);
     pas_lock_unlock(&lock);
 
     bool signaled = false;
@@ -243,9 +242,9 @@ void testConditionTimedWaitTimeoutAndSignal()
     pas_lock_lock(&lock);
     waiterEntered = true;
     pas_condition_signal(&enteredCond);
-    uint64_t longDeadline = pas_condition_get_time_in_nanoseconds() + 10ULL * 1000000000ULL;
     while (!signaled) {
-        bool didNotTimeOut = pas_condition_timed_wait_until(&cond, &lock, longDeadline);
+        // A timeout this long overflows the deadline, which must wait without one.
+        bool didNotTimeOut = pas_condition_timed_wait_for(&cond, &lock, UINT64_MAX);
         CHECK(didNotTimeOut);
     }
     pas_lock_assert_held(&lock);

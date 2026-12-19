@@ -67,7 +67,7 @@
 unsigned pas_status_reporter_enabled = 0;
 unsigned pas_status_reporter_period_in_microseconds = 10 * 1000 * 1000;
 
-static pthread_once_t once_control = PTHREAD_ONCE_INIT;
+static pas_thread_once_t once_control = PAS_THREAD_ONCE_INIT;
 
 static void dump_ratio_initial(
     pas_stream* stream, const char* full, uintptr_t numerator, uintptr_t denominator)
@@ -1027,15 +1027,7 @@ static void pas_sleep(unsigned microseconds)
 #endif
 }
 
-#if PAS_OS(WINDOWS)
-#define R_NULL 0
-
-static unsigned status_reporter_thread_main(void* arg)
-#else
-#define R_NULL NULL
-
-static void* status_reporter_thread_main(void* arg)
-#endif
+static PAS_THREAD_RETURN_TYPE status_reporter_thread_main(void* arg)
 {
     pas_fd_stream fd_stream;
 
@@ -1059,23 +1051,23 @@ static void* status_reporter_thread_main(void* arg)
     }
     
     PAS_ASSERT_NOT_REACHED();
-    return R_NULL;
+    return PAS_THREAD_RETURN_VALUE;
 }
 
 static void start_reporter(void)
 {
     int result;
-    pthread_t thread;
+    pas_thread_t thread;
 
-    result = pthread_create(&thread, NULL, status_reporter_thread_main, NULL);
+    result = pas_thread_create(&thread, status_reporter_thread_main, NULL);
     PAS_ASSERT(!result);
-    pthread_detach(thread);
+    pas_thread_detach(thread);
 }
 
 void pas_status_reporter_start_if_necessary(void)
 {
     if (pas_status_reporter_enabled)
-        pthread_once(&once_control, start_reporter);
+        pas_thread_once(&once_control, start_reporter);
 }
 
 #endif /* LIBPAS_ENABLED */

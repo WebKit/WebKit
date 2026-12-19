@@ -57,8 +57,8 @@ static void initialize(void)
 
 void pas_baseline_allocator_table_initialize_if_necessary(void)
 {
-    static pthread_once_t once_control = PTHREAD_ONCE_INIT;
-    pthread_once(&once_control, initialize);
+    static pas_thread_once_t once_control = PAS_THREAD_ONCE_INIT;
+    pas_thread_once(&once_control, initialize);
 }
 
 unsigned pas_baseline_allocator_table_get_random_index(void)
