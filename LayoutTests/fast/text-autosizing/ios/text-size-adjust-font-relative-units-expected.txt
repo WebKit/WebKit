@@ -1,0 +1,5 @@
+text
+
+PASS -webkit-text-size-adjust: calc(200% + 100% * sign(1ch - 90px))
+PASS -webkit-text-size-adjust: calc(200% + 100% * sign(1ex - 70px))
+

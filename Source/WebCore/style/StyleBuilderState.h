@@ -78,8 +78,6 @@ struct Zoom;
 
 enum class PositionTryFallbackTactic : uint8_t;
 
-void maybeUpdateFontForLetterSpacingOrWordSpacing(BuilderState&, CSSValue&);
-
 enum class ApplyValueType : uint8_t { Value, Initial, Inherit };
 
 struct BuilderPositionTryFallback {
@@ -155,6 +153,12 @@ public:
 
     bool fontDirty() const { return m_fontDirty; }
     void setFontDirty() { m_fontDirty = true; }
+
+    void updateFontForFontRelativeUnits()
+    {
+        if (m_fontDirty)
+            updateFont();
+    }
 
     inline const FontCascadeDescription& fontDescription() LIFETIME_BOUND;
     inline const FontCascadeDescription& parentFontDescription() LIFETIME_BOUND;
@@ -275,8 +279,6 @@ public:
     void didApplyAuthorProperty(CSSPropertyID);
 
 private:
-    // See the comment in maybeUpdateFontForLetterSpacingOrWordSpacing() about why this needs to be a friend.
-    friend void maybeUpdateFontForLetterSpacingOrWordSpacing(BuilderState&, CSSValue&);
     friend class BuilderStatePropertyScope;
     friend class Builder;
     friend class SubstitutionResolver;
