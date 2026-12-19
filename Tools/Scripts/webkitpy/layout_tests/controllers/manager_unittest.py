@@ -259,3 +259,163 @@ passes/text.html                       ['PASS']
         logs = self._upload_logs({f'{test}-stderr.txt': 'x' * 14610 for test in tests}, {f'{test}.html': [test_failures.FailureTimeout()] for test in tests})
         self.assertEqual(sorted(logs), [f'{test}.html' for test in tests])
         self.assertEqual({len(log) for log in logs.values()}, {8191})
+
+    def _get_stats_manager(self, stats_cache=None, cwd='/worker/builder/build'):
+        host = MockHost()
+        host.filesystem.maybe_make_directory(cwd)
+        host.filesystem.chdir(cwd)
+        port = host.port_factory.get('test-mac-leopard')
+        options = MockOptions(
+            test_list=None,
+            http=True,
+            verbose=False,
+            driver_names=list(port.DEFAULT_SUPPORTED_DRIVERS),
+            stats_cache=stats_cache,
+        )
+        manager = Manager(port, options=options, printer=Mock())
+        manager._results_directory = host.filesystem.join(cwd, 'layout-test-results')
+        host.filesystem.maybe_make_directory(manager._results_directory)
+        return manager
+
+    def _make_run_results(self, manager, timings, skipped=(), interrupted=False, keyboard_interrupted=False):
+        all_tests = list(timings.keys()) + list(skipped)
+        expectations = test_expectations.TestExpectations(manager._port, all_tests)
+        expectations.parse_all_expectations()
+        run_results = TestRunResults(expectations, len(all_tests))
+        run_results.interrupted = interrupted
+        run_results.keyboard_interrupted = keyboard_interrupted
+        for index, (test_name, duration) in enumerate(timings.items()):
+            result = test_results.TestResult(test_name, test_run_time=duration)
+            result.total_run_time = duration
+            result.worker_name = 'worker/0'
+            result.test_number = index
+            result.pid = 100
+            run_results.add(result, expected=True)
+        for test_name in skipped:
+            result = test_results.TestResult(test_name)
+            result.type = test_expectations.SKIP
+            run_results.add(result, expected=True)
+        return run_results
+
+    def test_stats_cache_path_single_and_subdirectory(self):
+        manager = self._get_stats_manager(stats_cache=None)
+        self.assertIsNone(manager._stats_cache_path())
+        self.assertIsNone(manager._stats_cache_path('wk1'))
+
+        manager = self._get_stats_manager(stats_cache='../layout-test-stats.json', cwd='/worker/builder/build')
+        self.assertEqual(manager._stats_cache_path(), '/worker/builder/layout-test-stats.json')
+        self.assertEqual(manager._stats_cache_path('wk1'), '/worker/builder/layout-test-stats-wk1.json')
+
+        manager = self._get_stats_manager(stats_cache='/worker/my.dir/stats')
+        self.assertEqual(manager._stats_cache_path('wk1'), '/worker/my.dir/stats-wk1')
+
+        manager = self._get_stats_manager(stats_cache='/worker/.stats')
+        self.assertEqual(manager._stats_cache_path('wk1'), '/worker/.stats-wk1')
+
+        manager = self._get_stats_manager(stats_cache='/stats.json')
+        self.assertEqual(manager._stats_cache_path('wk1'), '/stats-wk1.json')
+
+    def test_previous_test_times_reads_stats_cache_when_results_missing(self):
+        manager = self._get_stats_manager(stats_cache='../layout-test-stats.json')
+        cache_path = '/worker/builder/layout-test-stats.json'
+        manager._filesystem.write_text_file(cache_path, json.dumps({
+            'fast': {'a.html': {'results': [0, 1, 100, 1500, 2500]}},
+        }))
+        self.assertEqual(manager._previous_test_times(), {'fast/a.html': 2.5})
+
+    def test_previous_test_times_prefers_stats_cache_over_results_directory(self):
+        manager = self._get_stats_manager(stats_cache='../layout-test-stats.json')
+        cache_path = '/worker/builder/layout-test-stats.json'
+        results_stats = manager._filesystem.join(manager._results_directory, 'stats.json')
+        manager._filesystem.write_text_file(cache_path, json.dumps({
+            'fast': {'a.html': {'results': [0, 1, 100, 1000, 4000]}},
+            'http': {'b.html': {'results': [0, 2, 100, 2000, 8000]}},
+        }))
+        # Simulates a preceding stress-mode run leaving only a 1-test stats.json in results_directory.
+        manager._filesystem.write_text_file(results_stats, json.dumps({
+            'fast': {'only-modified.html': {'results': [0, 1, 100, 50, 100]}},
+        }))
+        self.assertEqual(manager._previous_test_times(), {'fast/a.html': 4.0, 'http/b.html': 8.0})
+
+    def test_previous_test_times_falls_back_to_results_directory_on_invalid_cache(self):
+        manager = self._get_stats_manager(stats_cache='../layout-test-stats.json')
+        cache_path = '/worker/builder/layout-test-stats.json'
+        results_stats = manager._filesystem.join(manager._results_directory, 'stats.json')
+        manager._filesystem.write_text_file(cache_path, '[]')
+        manager._filesystem.write_text_file(results_stats, json.dumps({
+            'fast': {'a.html': {'results': [0, 1, 100, 500, 1250]}},
+        }))
+        self.assertEqual(manager._previous_test_times(), {'fast/a.html': 1.25})
+
+    def test_previous_test_times_per_driver_subdirectory(self):
+        manager = self._get_stats_manager(stats_cache='../layout-test-stats.json')
+        manager._filesystem.write_text_file('/worker/builder/layout-test-stats.json', json.dumps({
+            'fast': {'a.html': {'results': [0, 1, 100, 1000, 2000]}},
+        }))
+        manager._filesystem.write_text_file('/worker/builder/layout-test-stats-wk1.json', json.dumps({
+            'fast': {'a.html': {'results': [0, 1, 100, 3000, 5000]}},
+        }))
+        self.assertEqual(manager._previous_test_times(None), {'fast/a.html': 2.0})
+        self.assertEqual(manager._previous_test_times('wk1'), {'fast/a.html': 5.0})
+
+    def test_update_stats_cache_merges_with_existing_entries(self):
+        manager = self._get_stats_manager(stats_cache='../layout-test-stats.json')
+        cache_path = '/worker/builder/layout-test-stats.json'
+        manager._filesystem.write_text_file(cache_path, json.dumps({
+            'fast': {
+                'a.html': {'results': [0, 1, 100, 9000, 10000]},
+                'b.html': {'results': [0, 2, 100, 1500, 2000]},
+            },
+        }))
+        run_results = self._make_run_results(manager, {'fast/b.html': 3.5, 'fast/c.html': 4.0}, skipped=('fast/a.html',))
+        manager._save_json_files({}, run_results)
+
+        results_stats = json.loads(manager._filesystem.read_text_file(manager._filesystem.join(manager._results_directory, 'stats.json')))
+        self.assertEqual(sorted(results_stats['fast'].keys()), ['b.html', 'c.html'])
+
+        self.assertEqual(manager._previous_test_times(), {
+            'fast/a.html': 10.0,
+            'fast/b.html': 3.5,
+            'fast/c.html': 4.0,
+        })
+        self.assertEqual([p for p in manager._filesystem.files if p.endswith('.tmp') and manager._filesystem.files[p] is not None], [])
+
+    def test_update_stats_cache_skips_interrupted_runs(self):
+        for flag in ('interrupted', 'keyboard_interrupted'):
+            manager = self._get_stats_manager(stats_cache='../layout-test-stats.json')
+            cache_path = '/worker/builder/layout-test-stats.json'
+            manager._filesystem.write_text_file(cache_path, json.dumps({
+                'fast': {'a.html': {'results': [0, 1, 100, 1000, 2000]}},
+            }))
+            run_results = self._make_run_results(manager, {'fast/a.html': 30.0}, **{flag: True})
+            manager._save_json_files({}, run_results)
+            self.assertEqual(manager._previous_test_times(), {'fast/a.html': 2.0})
+
+    def test_update_stats_cache_recovers_from_corrupt_cache(self):
+        manager = self._get_stats_manager(stats_cache='../layout-test-stats.json')
+        cache_path = '/worker/builder/layout-test-stats.json'
+        manager._filesystem.write_text_file(cache_path, '[]')
+        run_results = self._make_run_results(manager, {'fast/a.html': 1.5})
+        manager._save_json_files({}, run_results)
+        self.assertEqual(manager._previous_test_times(), {'fast/a.html': 1.5})
+
+    def test_update_stats_cache_write_error_does_not_fail_run(self):
+        manager = self._get_stats_manager(stats_cache='../layout-test-stats.json')
+        run_results = self._make_run_results(manager, {'fast/a.html': 1.5})
+
+        def fail_replace(source, destination):
+            raise OSError('disk full')
+
+        manager._filesystem.replace = fail_replace
+        manager._save_json_files({}, run_results)
+        self.assertFalse(manager._filesystem.exists('/worker/builder/layout-test-stats.json'))
+        self.assertEqual([p for p in manager._filesystem.files if p.endswith('.tmp') and manager._filesystem.files[p] is not None], [])
+
+    def test_update_stats_cache_separates_driver_subdirectories(self):
+        manager = self._get_stats_manager(stats_cache='../layout-test-stats.json')
+        wk2_results = self._make_run_results(manager, {'fast/a.html': 2.0})
+        wk1_results = self._make_run_results(manager, {'fast/a.html': 6.0})
+        manager._save_json_files({}, wk2_results, subdirectory=None)
+        manager._save_json_files({}, wk1_results, subdirectory='wk1')
+        self.assertEqual(manager._previous_test_times(None), {'fast/a.html': 2.0})
+        self.assertEqual(manager._previous_test_times('wk1'), {'fast/a.html': 6.0})

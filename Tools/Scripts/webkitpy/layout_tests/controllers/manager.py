@@ -469,7 +469,7 @@ class Manager(object):
                 _log.error("Build check failed")
                 return test_run_results.RunDetails(exit_code=-1)
 
-            test_times = self._previous_test_times()
+            test_times = self._previous_test_times(subdirectory)
             if self._options.clobber_old_results:
                 self._clobber_old_results()
 
@@ -940,9 +940,11 @@ class Manager(object):
         """
         _log.debug("Writing JSON files in %s." % self._results_directory)
 
-        stats_trie = self._stats_trie(initial_results)
+        current_stats = self._stats_for_results(initial_results)
+        stats_trie = self._stats_to_trie(current_stats)
         stats_path = self._filesystem.join(self._results_directory, "stats.json")
         self._filesystem.write_text_file(stats_path, json.dumps(stats_trie))
+        self._update_stats_cache(current_stats, initial_results, subdirectory)
 
         full_results_path = self._filesystem.join(self._results_directory, "full_results.json")
         # We write full_results.json out as jsonp because we need to load it from a file url and WebKit doesn't allow that.
@@ -975,7 +977,7 @@ class Manager(object):
         if self._filesystem.exists(results_file):
             self._filesystem.copyfile(results_file, destination_path)
 
-    def _stats_trie(self, initial_results):
+    def _stats_for_results(self, initial_results):
         def _worker_number(worker_name):
             return int(worker_name.split('/')[1]) if worker_name else -1
 
@@ -983,22 +985,85 @@ class Manager(object):
         for result in initial_results.results_by_name.values():
             if result.type != test_expectations.SKIP:
                 stats[result.test_name] = {'results': (_worker_number(result.worker_name), result.test_number, result.pid, int(result.test_run_time * 1000), int(result.total_run_time * 1000))}
+        return stats
+
+    @staticmethod
+    def _stats_to_trie(stats):
         stats_trie = {}
         for name, value in iteritems(stats):
             json_results_generator.add_path_to_trie(name, value, stats_trie)
         return stats_trie
 
-    def _previous_test_times(self):
-        path = self._filesystem.join(self._results_directory, 'stats.json')
-        if not self._filesystem.exists(path):
+    def _stats_trie(self, initial_results):
+        return self._stats_to_trie(self._stats_for_results(initial_results))
+
+    def _stats_cache_path(self, subdirectory=None):
+        stats_cache = getattr(self._options, 'stats_cache', None)
+        if not stats_cache:
+            return None
+        stats_cache = self._filesystem.abspath(stats_cache)
+        if not subdirectory:
+            return stats_cache
+        dirname, basename = self._filesystem.split(stats_cache)
+        dirname = dirname or self._filesystem.sep
+        root, ext = self._filesystem.splitext(basename)
+        if not root:
+            return self._filesystem.join(dirname, '{}-{}'.format(basename, subdirectory))
+        return self._filesystem.join(dirname, '{}-{}{}'.format(root, subdirectory, ext))
+
+    def _load_stats(self, path):
+        if not path or not self._filesystem.isfile(path):
             return None
         try:
             stats = json_results_generator.convert_trie_to_flat_paths(json_results_generator.load_json(self._filesystem, path))
             # Each value is _stats_trie's (worker, test number, pid, test time, total time), in milliseconds.
-            return {test_name: value['results'][4] / 1000.0 for test_name, value in stats.items()}
+            for value in stats.values():
+                float(value['results'][4])
+            return stats
         except (OSError, AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
             _log.warning('Could not read test times from {}: {}'.format(path, error))
             return None
+
+    def _previous_test_times(self, subdirectory=None):
+        candidate_paths = []
+        cache_path = self._stats_cache_path(subdirectory)
+        if cache_path:
+            candidate_paths.append(cache_path)
+        candidate_paths.append(self._filesystem.join(self._results_directory, 'stats.json'))
+
+        for path in candidate_paths:
+            stats = self._load_stats(path)
+            if stats:
+                return {test_name: value['results'][4] / 1000.0 for test_name, value in stats.items()}
+        return None
+
+    def _update_stats_cache(self, current_stats, initial_results, subdirectory=None):
+        cache_path = self._stats_cache_path(subdirectory)
+        if not cache_path or not current_stats:
+            return
+        if initial_results.interrupted or initial_results.keyboard_interrupted:
+            return
+
+        # Merge into any existing cache so subset runs (such as re-running only failing
+        # tests without the change) update those entries without wiping out full-suite timings.
+        merged_stats = self._load_stats(cache_path) or {}
+        merged_stats.update(current_stats)
+
+        stats_trie = self._stats_to_trie(merged_stats)
+        temp_path = '{}.{}.tmp'.format(cache_path, os.getpid())
+        try:
+            cache_dir = self._filesystem.dirname(cache_path)
+            if cache_dir:
+                self._filesystem.maybe_make_directory(cache_dir)
+            self._filesystem.write_text_file(temp_path, json.dumps(stats_trie, separators=(',', ':')))
+            self._filesystem.replace(temp_path, cache_path)
+        except OSError as error:
+            _log.warning('Could not write test times to {}: {}'.format(cache_path, error))
+            if self._filesystem.exists(temp_path):
+                try:
+                    self._filesystem.remove(temp_path)
+                except OSError:
+                    pass
 
     def _print_expectation_line_for_test(self, format_string, test, device_type):
         test_path = test.test_path

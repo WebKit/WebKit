@@ -225,6 +225,9 @@ class FileSystem(object):
     def move(self, source, destination):
         shutil.move(source, destination)
 
+    def replace(self, source, destination):
+        os.replace(source, destination)
+
     def mtime(self, path):
         return os.stat(path).st_mtime
 
