@@ -33,6 +33,7 @@
 #include "WebXRFrame.h"
 #include "WebXRSession.h"
 #include "WebXRView.h"
+#include "XRCanvasConfiguration.h"
 #include "XRCompositionLayer.h"
 #include "XRGPUProjectionLayerInit.h"
 #include "XRGPUSubImage.h"
@@ -80,8 +81,18 @@ ExceptionOr<Ref<XRProjectionLayer>> XRGPUBinding::createProjectionLayer(ScriptEx
     if (!projectionLayer)
         return Exception { ExceptionCode::AbortError };
 
+    Ref session = *m_session;
+    if (init) {
+        session->initializeTrackingAndRendering(XRCanvasConfiguration {
+            .colorFormat = convertedInit.colorFormat,
+            .depthStencilFormat = convertedInit.depthStencilFormat
+        });
+    } else
+        session->initializeTrackingAndRendering(std::nullopt);
+
     m_init = init;
-    Ref layer = XRProjectionLayer::create(scriptExecutionContext, *m_session, WebGPUXRLayerBacking::create(projectionLayer.releaseNonNull()), { });
+    Ref layer = XRProjectionLayer::create(scriptExecutionContext, session, WebGPUXRLayerBacking::create(projectionLayer.releaseNonNull()), { });
+    layer->setColorFormat(init ? init->colorFormat : GPUTextureFormat::Bgra8unorm);
     auto depthStencilFormat = init ? init->depthStencilFormat : std::nullopt;
     layer->setDepthStencilFormat(depthStencilFormat);
     layer->setIgnoreDepthValues(!depthStencilFormat);
@@ -121,7 +132,7 @@ ExceptionOr<Ref<XRGPUSubImage>> XRGPUBinding::getSubImage(XRProjectionLayer& pro
     // Every layer that an XRGPUBinding creates is backed by a WebGPUXRLayerBacking.
     Ref backing = downcast<WebGPUXRLayerBacking>(projectionLayer.backing());
     RefPtr subImage = m_backing->getViewSubImage(backing->projectionLayer());
-    return XRGPUSubImage::create(subImage.releaseNonNull(), convertToBacking(eye), WTF::move(actualSize), WTF::move(viewport), m_device, projectionLayer.depthStencilFormat());
+    return XRGPUSubImage::create(subImage.releaseNonNull(), convertToBacking(eye), WTF::move(actualSize), WTF::move(viewport), m_device, projectionLayer.colorFormat(), projectionLayer.depthStencilFormat());
 }
 
 ExceptionOr<Ref<XRGPUSubImage>> XRGPUBinding::getSubImage(XRProjectionLayer& projectionLayer, WebXRFrame&, std::optional<XREye> eye)

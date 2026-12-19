@@ -36,11 +36,25 @@
 
 namespace WebGPU::Metal {
 
-// A texture for an XR layer texture. The texture allows views in viewFormat.
-static Ref<Texture> createXRTexture(id<MTLTexture> texture, ASCIILiteral label, WebGPU::TextureFormat format, WebGPU::TextureFormat viewFormat, Device& device)
+static Vector<WebGPU::TextureFormat> colorTextureViewFormats(WebGPU::TextureFormat format, const Device& device)
 {
-    Vector<WebGPU::TextureFormat> viewFormats { viewFormat };
+    // https://immersive-web.github.io/webxr-webgpu-binding/#create-an-xr-gpu-texture-descriptor
+    if (!device.hasFeature(WebGPU::FeatureName::CoreFeaturesAndLimits))
+        return { };
 
+    switch (format) {
+    case WebGPU::TextureFormat::Rgba8unorm:
+        return { WebGPU::TextureFormat::Rgba8unormSRGB };
+    case WebGPU::TextureFormat::Bgra8unorm:
+        return { WebGPU::TextureFormat::Bgra8unormSRGB };
+    default:
+        return { };
+    }
+}
+
+// A texture for an XR layer texture. The texture allows views in viewFormats.
+static Ref<Texture> createXRTexture(id<MTLTexture> texture, ASCIILiteral label, WebGPU::TextureFormat format, Vector<WebGPU::TextureFormat>&& viewFormats, Device& device)
+{
     WebGPU::TextureDescriptor descriptor {
         .label = label,
         .usage = WebGPU::TextureUsage::RenderAttachment,
@@ -53,7 +67,7 @@ static Ref<Texture> createXRTexture(id<MTLTexture> texture, ASCIILiteral label, 
         .format = format,
         .mipLevelCount = 1,
         .sampleCount = static_cast<uint32_t>(texture.sampleCount),
-        .viewFormats = singleElementSpan(format),
+        .viewFormats = viewFormats.span(),
     };
     return Texture::create(texture, descriptor, WTF::move(viewFormats), device);
 }
@@ -96,7 +110,8 @@ void XRSubImage::update(const XRProjectionLayer& projectionLayer)
     id<MTLTexture> colorTexture = projectionLayer.colorTexture();
     id<MTLTexture> depthTexture =  projectionLayer.depthTexture();
     size_t currentTextureIndex = projectionLayer.reusableTextureIndex();
-    const std::pair<id<MTLSharedEvent>, uint64_t>& sharedEvent = projectionLayer.completionEvent();
+    const std::pair<id<MTLSharedEvent>, uint64_t> emptySharedEvent { nil, 0 };
+    const std::pair<id<MTLSharedEvent>, uint64_t>& sharedEvent = projectionLayer.needsDisplayP3ToLinearConversion() ? emptySharedEvent : projectionLayer.completionEvent();
 
     WebGPU::TextureFormat targetColorFormat = projectionLayer.colorFormat();
     std::optional<WebGPU::TextureFormat> targetDepthStencilFormat = projectionLayer.optionalDepthStencilFormat();
@@ -104,13 +119,10 @@ void XRSubImage::update(const XRProjectionLayer& projectionLayer)
     m_currentTextureIndex = currentTextureIndex;
     RefPtr texture = this->currentColorTexture();
     if (!texture || texture->texture() != colorTexture) {
-        auto colorFormat = Texture::textureFormat(colorTexture.pixelFormat);
-        if (!colorFormat)
+        if (!Texture::textureFormat(colorTexture.pixelFormat))
             return;
-        if (*colorFormat != targetColorFormat)
-            colorTexture = [colorTexture newTextureViewWithPixelFormat:Texture::pixelFormat(*colorFormat)];
 
-        Ref newTexture = createXRTexture(colorTexture, "color texture"_s, targetColorFormat, *colorFormat, *device);
+        Ref newTexture = createXRTexture(colorTexture, "color texture"_s, targetColorFormat, colorTextureViewFormats(targetColorFormat, *device), *device);
         newTexture->updateCompletionEvent(sharedEvent);
         newTexture->setRasterizationRateMaps(projectionLayer.rasterizationRateMaps());
         m_colorTextures.set(currentTextureIndex, WTF::move(newTexture));
@@ -131,7 +143,7 @@ void XRSubImage::update(const XRProjectionLayer& projectionLayer)
         if (!depthFormat)
             return;
 
-        m_depthTextures.set(currentTextureIndex, createXRTexture(depthTexture, "depth texture"_s, *depthFormat, *depthFormat, *device));
+        m_depthTextures.set(currentTextureIndex, createXRTexture(depthTexture, "depth texture"_s, *depthFormat, { }, *device));
     }
 }
 

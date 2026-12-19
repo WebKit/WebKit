@@ -652,6 +652,9 @@ public:
     // If this method returns true, that means the device will notify TrackingAndRenderingClient
     // when the platform has completed all steps to shut down the XR session.
     virtual bool supportsSessionShutdownNotification() const { return false; }
+    // If this method returns true, that means the device will notify TrackingAndRenderingClient
+    // via sessionDidInitializeRendering() once the swapchain dimensions are known.
+    virtual bool supportsRenderingInitializationNotification() const { return false; }
     virtual void initializeReferenceSpace(ReferenceSpaceType) = 0;
     virtual std::optional<LayerInfo> createLayerProjection(uint32_t width, uint32_t height, bool alpha) = 0;
 #if ENABLE(WEBXR_LAYERS)

@@ -79,6 +79,7 @@ void RemoteXRProjectionLayer::startFrame(uint64_t frameIndex, MachSendRight&& co
 
 void RemoteXRProjectionLayer::endFrame()
 {
+    protect(m_backing)->endFrame();
 }
 
 void RemoteXRProjectionLayer::destroy()

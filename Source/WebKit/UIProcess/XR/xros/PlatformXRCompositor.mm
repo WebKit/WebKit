@@ -520,11 +520,9 @@ void CompositorCoordinator::startSession(WebPageProxy& page, WeakPtr<PlatformXRC
     // An immersive space is a SwiftUI scene on the embedding app, but nothing about presenting
     // it is browser specific, so it is hosted here rather than behind a UI-delegate method.
     //
-    // A page creates its XRGPUBinding after the session has started, so nothing has described
-    // the canvas by the time the layer renderer has to be configured: `init` is still null even
-    // for a WebGPU session, and the granted feature list is the only thing that says which
-    // layout to ask for. The formats stay unspecified in that case and the host falls back to
-    // the preferred ones.
+    // WebGPU sessions defer initialization until XRGPUBinding.createProjectionLayer() supplies
+    // `init` with the requested color and depth formats; WebGL sessions leave `init` null and
+    // fall back to the preferred formats.
     //
     // The host lives in libWebKitSwift, which is only loaded here, when a session starts.
     if (!getWKWebXRImmersiveSpaceHostClassSingleton()) {
@@ -1404,17 +1402,17 @@ void CompositorCoordinator::didCompleteSessionSetup(WebPageProxy& page, WebCore:
         if (RetainPtr swapchainObject = (__bridge id)cp_layer_renderer_get_swapchain(m_cpLayer.get()); [swapchainObject isKindOfClass:getCP_OBJECT_cp_swapchainClassSingleton()]) {
             RetainPtr<CP_OBJECT_cp_swapchain> swapchain = (CP_OBJECT_cp_swapchain *)swapchainObject.get();
             for (cp_swapchain_link_t swapchainLink in swapchain.get().swapchainLinks) {
-                id<MTLTexture> referenceTexture = swapchainLink.depthTextures.firstObject;
+                RetainPtr<id<MTLTexture>> referenceTexture = swapchainLink.colorTextures.firstObject ?: swapchainLink.depthTextures.firstObject;
                 if (!referenceTexture)
                     continue;
-                initialWidth = static_cast<uint32_t>(referenceTexture.width);
-                initialHeight = static_cast<uint32_t>(referenceTexture.height);
-                initialArrayLength = static_cast<uint32_t>(referenceTexture.arrayLength);
+                initialWidth = static_cast<uint32_t>(referenceTexture.get().width);
+                initialHeight = static_cast<uint32_t>(referenceTexture.get().height);
+                initialArrayLength = static_cast<uint32_t>(referenceTexture.get().arrayLength);
                 break;
             }
         }
         if (!initialWidth || !initialHeight || !initialArrayLength)
-            RELEASE_LOG_ERROR(XR, "CompositorCoordinator: No swapchain depth texture to derive initial rendering dimensions from");
+            RELEASE_LOG_ERROR(XR, "CompositorCoordinator: No swapchain texture to derive initial rendering dimensions from");
         sessionEventClient->sessionDidInitializeRendering(m_headsetIdentifier.value(), initialWidth, initialHeight, initialArrayLength);
     }
 

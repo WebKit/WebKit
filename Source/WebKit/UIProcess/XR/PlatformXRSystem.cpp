@@ -191,7 +191,8 @@ void PlatformXRSystem::requestPermissionOnSessionFeatures(IPC::Connection& conne
     setImmersiveSessionState(ImmersiveSessionState::RequestingPermissions, [](bool) mutable { });
     m_immersiveSessionGrantedFeatures = std::nullopt;
 
-    xrCoordinator->requestPermissionOnSessionFeatures(*page, securityOriginData, mode, granted, consentRequired, consentOptional, requiredFeaturesRequested, optionalFeaturesRequested, [weakThis = WeakPtr { *this }, mode, securityOriginData, consentRequired, completionHandler = WTF::move(completionHandler)](std::optional<PlatformXR::Device::FeatureList>&& grantedFeatures) mutable {
+    WeakPtr<WebProcessProxy> requestingProcess = WebProcessProxy::fromConnection(connection).get();
+    xrCoordinator->requestPermissionOnSessionFeatures(*page, securityOriginData, mode, granted, consentRequired, consentOptional, requiredFeaturesRequested, optionalFeaturesRequested, [weakThis = WeakPtr { *this }, requestingProcess = WTF::move(requestingProcess), mode, securityOriginData, consentRequired, completionHandler = WTF::move(completionHandler)](std::optional<PlatformXR::Device::FeatureList>&& grantedFeatures) mutable {
         ASSERT(RunLoop::isMain());
         RefPtr protectedThis = weakThis;
         if (protectedThis && PlatformXR::isImmersive(mode)) {
@@ -199,6 +200,7 @@ void PlatformXRSystem::requestPermissionOnSessionFeatures(IPC::Connection& conne
                 protectedThis->m_immersiveSessionMode = mode;
                 protectedThis->m_immersiveSessionGrantedFeatures = grantedFeatures;
                 protectedThis->m_immersiveSessionSecurityOriginData = securityOriginData;
+                protectedThis->m_immersiveSessionProcess = requestingProcess.get();
                 protectedThis->setImmersiveSessionState(ImmersiveSessionState::PermissionsGranted, [grantedFeatures = WTF::move(grantedFeatures), completionHandler = WTF::move(completionHandler)](bool) mutable {
                     completionHandler(WTF::move(grantedFeatures));
                 });
@@ -246,6 +248,12 @@ void PlatformXRSystem::initializeTrackingAndRendering(IPC::Connection& connectio
 void PlatformXRSystem::shutDownTrackingAndRendering(IPC::Connection& connection)
 {
     ASSERT(RunLoop::isMain());
+    if (m_immersiveSessionState == ImmersiveSessionState::PermissionsGranted) {
+        RefPtr process = m_immersiveSessionProcess;
+        MESSAGE_CHECK(process && process->hasConnection(connection), connection);
+        invalidateImmersiveSessionState(ImmersiveSessionState::Idle);
+        return;
+    }
     if (m_immersiveSessionState != ImmersiveSessionState::SessionRunning) {
         // The page can end the session while the system is ending it. This then crosses SessionDidEnd, which the
         // web process won't answer with didCompleteShutdownTriggeredBySystem, so this is its answer.

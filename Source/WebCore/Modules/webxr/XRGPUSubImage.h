@@ -46,9 +46,9 @@ class IntRect;
 class XRGPUSubImage : public XRSubImage {
     WTF_MAKE_TZONE_ALLOCATED(XRGPUSubImage);
 public:
-    static Ref<XRGPUSubImage> create(Ref<::WebGPU::XRSubImage>&& backing, ::WebGPU::XREye eye, std::array<uint16_t, 2>&& physicalSize, WebCore::IntRect&& viewport, GPUDevice& device, std::optional<GPUTextureFormat> depthStencilFormat)
+    static Ref<XRGPUSubImage> create(Ref<::WebGPU::XRSubImage>&& backing, ::WebGPU::XREye eye, std::array<uint16_t, 2>&& physicalSize, WebCore::IntRect&& viewport, GPUDevice& device, GPUTextureFormat colorFormat, std::optional<GPUTextureFormat> depthStencilFormat)
     {
-        return adoptRef(*new XRGPUSubImage(WTF::move(backing), eye, WTF::move(physicalSize), WTF::move(viewport), device, depthStencilFormat));
+        return adoptRef(*new XRGPUSubImage(WTF::move(backing), eye, WTF::move(physicalSize), WTF::move(viewport), device, colorFormat, depthStencilFormat));
     }
 
     const WebXRViewport& viewport() const final;
@@ -58,7 +58,7 @@ public:
 
     const GPUTextureViewDescriptor& getViewDescriptor() const;
 private:
-    XRGPUSubImage(Ref<::WebGPU::XRSubImage>&&, ::WebGPU::XREye, std::array<uint16_t, 2>&&, WebCore::IntRect&&, GPUDevice&, std::optional<GPUTextureFormat>);
+    XRGPUSubImage(Ref<::WebGPU::XRSubImage>&&, ::WebGPU::XREye, std::array<uint16_t, 2>&&, WebCore::IntRect&&, GPUDevice&, GPUTextureFormat, std::optional<GPUTextureFormat>);
 
     bool isXRGPUSubImage() const final { return true; }
 
@@ -68,6 +68,7 @@ private:
     const Ref<WebXRViewport> m_viewport;
     const unsigned m_width;
     const unsigned m_height;
+    const GPUTextureFormat m_colorFormat;
     const std::optional<GPUTextureFormat> m_depthStencilFormat;
 };
 

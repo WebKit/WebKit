@@ -29,6 +29,7 @@
 #if ENABLE(WEBXR_LAYERS) && ENABLE(WEBGPU)
 
 #include "GPUDevice.h"
+#include "GPUSupportedFeatures.h"
 #include "GPUTextureDescriptor.h"
 #include "GPUTextureFormat.h"
 #include "WebXRViewport.h"
@@ -52,18 +53,35 @@ static auto makeTextureViewDescriptor(WebGPU::XREye eye)
     };
 }
 
-XRGPUSubImage::XRGPUSubImage(Ref<WebGPU::XRSubImage>&& backing, WebGPU::XREye eye, std::array<uint16_t, 2>&& physicalSize, WebCore::IntRect&& viewport, GPUDevice& device, std::optional<GPUTextureFormat> depthStencilFormat)
+XRGPUSubImage::XRGPUSubImage(Ref<WebGPU::XRSubImage>&& backing, WebGPU::XREye eye, std::array<uint16_t, 2>&& physicalSize, WebCore::IntRect&& viewport, GPUDevice& device, GPUTextureFormat colorFormat, std::optional<GPUTextureFormat> depthStencilFormat)
     : m_backing(WTF::move(backing))
     , m_device(device)
     , m_descriptor(makeTextureViewDescriptor(eye))
     , m_viewport(WebXRViewport::create(WTF::move(viewport)))
     , m_width(physicalSize[0])
     , m_height(physicalSize[1])
+    , m_colorFormat(colorFormat)
     , m_depthStencilFormat(depthStencilFormat)
 {
 }
 
-static GPUTextureDescriptor textureDescriptor(GPUTextureFormat format, unsigned width, unsigned height)
+static Vector<GPUTextureFormat> colorTextureViewFormats(GPUTextureFormat format, const GPUDevice& device)
+{
+    // https://immersive-web.github.io/webxr-webgpu-binding/#create-an-xr-gpu-texture-descriptor
+    if (!device.features()->backing().features().contains("core-features-and-limits"_s))
+        return { };
+
+    switch (format) {
+    case GPUTextureFormat::Rgba8unorm:
+        return { GPUTextureFormat::Rgba8unormSRGB };
+    case GPUTextureFormat::Bgra8unorm:
+        return { GPUTextureFormat::Bgra8unormSRGB };
+    default:
+        return { };
+    }
+}
+
+static GPUTextureDescriptor textureDescriptor(GPUTextureFormat format, unsigned width, unsigned height, Vector<GPUTextureFormat>&& viewFormats = { })
 {
     return GPUTextureDescriptor {
         { "canvas backing"_s },
@@ -73,7 +91,7 @@ static GPUTextureDescriptor textureDescriptor(GPUTextureFormat format, unsigned 
         GPUTextureDimension::_2d,
         format,
         GPUTextureUsage::RENDER_ATTACHMENT,
-        { }
+        WTF::move(viewFormats)
     };
 }
 
@@ -83,7 +101,7 @@ ExceptionOr<Ref<GPUTexture>> XRGPUSubImage::colorTexture()
     if (!texture)
         return Exception { ExceptionCode::InvalidStateError };
 
-    return GPUTexture::create(texture.releaseNonNull(), textureDescriptor(GPUTextureFormat::Bgra8unorm, m_width, m_height), m_device);
+    return GPUTexture::create(texture.releaseNonNull(), textureDescriptor(m_colorFormat, m_width, m_height, colorTextureViewFormats(m_colorFormat, m_device)), m_device);
 }
 
 RefPtr<GPUTexture> XRGPUSubImage::depthStencilTexture()

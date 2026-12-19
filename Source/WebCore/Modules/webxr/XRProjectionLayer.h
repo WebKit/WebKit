@@ -63,6 +63,9 @@ public:
     void setIgnoreDepthValues(bool ignoreDepthValues) { m_ignoreDepthValues = ignoreDepthValues; }
 
 #if ENABLE(WEBGPU)
+    GPUTextureFormat colorFormat() const { return m_colorFormat; }
+    void setColorFormat(GPUTextureFormat format) { m_colorFormat = format; }
+
     // The depthStencilFormat this layer was created with, if any. std::nullopt is what makes this
     // layer's sub-images report a null depthStencilTexture.
     std::optional<GPUTextureFormat> depthStencilFormat() const { return m_depthStencilFormat; }
@@ -97,6 +100,7 @@ private:
     bool m_ignoreDepthValues { false };
     std::optional<float> m_fixedFoveation;
 #if ENABLE(WEBGPU)
+    GPUTextureFormat m_colorFormat { GPUTextureFormat::Bgra8unorm };
     std::optional<GPUTextureFormat> m_depthStencilFormat;
     std::optional<PlatformXR::FrameData::LayerData> m_layerData;
 #endif

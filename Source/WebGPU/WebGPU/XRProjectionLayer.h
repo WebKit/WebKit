@@ -60,12 +60,13 @@ public:
 
     NODELETE bool isValid() const final;
     NODELETE void startFrame(size_t frameIndex, MachSendRight&& colorBuffer, MachSendRight&& depthBuffer, MachSendRight&& completionSyncEvent, size_t reusableTextureIndex, unsigned screenWidth, unsigned screenHeight, Vector<float>&& horizontalSamplesLeft, Vector<float>&& horizontalSamplesRight, Vector<float>&& verticalSamples) final;
-    void endFrame() final { }
+    void endFrame() final;
     void destroy() final;
 
     NODELETE id<MTLTexture> colorTexture() const;
     NODELETE id<MTLTexture> depthTexture() const;
     NODELETE const std::pair<id<MTLSharedEvent>, uint64_t>& completionEvent() const;
+    bool needsDisplayP3ToLinearConversion() const;
     NODELETE size_t reusableTextureIndex() const;
     WebGPU::TextureFormat colorFormat() const { return m_colorFormat; }
     std::optional<WebGPU::TextureFormat> optionalDepthStencilFormat() const { return m_optionalDepthStencilFormat; }
@@ -78,6 +79,9 @@ private:
     XRProjectionLayer(Device&);
 
     void clearDepthTexture();
+#if PLATFORM(VISION)
+    id<MTLRenderPipelineState> displayP3ToLinearTilePipelineState();
+#endif
 
     NSMutableDictionary<NSNumber*, id<MTLTexture>>* m_colorTextures { nil };
     NSMutableDictionary<NSNumber*, id<MTLTexture>>* m_depthTextures { nil };
@@ -90,6 +94,10 @@ private:
     OptionSet<WebGPU::TextureUsage> m_flags;
     id<MTLRasterizationRateMap> m_rasterizationMapLeft { nil };
     id<MTLRasterizationRateMap> m_rasterizationMapRight { nil };
+#if PLATFORM(VISION)
+    id<MTLRenderPipelineState> m_displayP3ToLinearTilePipelineState { nil };
+    bool m_displayP3ToLinearTilePipelineCreationFailed { false };
+#endif
     double m_scale { 1.f };
 
     const Ref<Device> m_device;

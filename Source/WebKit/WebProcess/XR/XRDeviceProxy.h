@@ -64,6 +64,9 @@ private:
     void shutDownTrackingAndRendering() final;
     void didCompleteShutdownTriggeredBySystem() final;
     bool supportsSessionShutdownNotification() const final { return true; }
+#if USE(COMPOSITORXR)
+    bool supportsRenderingInitializationNotification() const final { return true; }
+#endif
     void initializeReferenceSpace(PlatformXR::ReferenceSpaceType) final { }
     Vector<PlatformXR::Device::ViewData> views(PlatformXR::SessionMode) const final;
     void requestFrame(std::optional<PlatformXR::RequestData>&&, PlatformXR::Device::RequestFrameCallback&&) final;
