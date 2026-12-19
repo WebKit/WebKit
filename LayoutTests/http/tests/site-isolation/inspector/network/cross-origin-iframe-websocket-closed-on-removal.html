@@ -1,0 +1,190 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/websocket-test-utilities.js"></script>
+<script>
+function addIFrame(id, url) {
+    let iframe = document.createElement("iframe");
+    iframe.id = id;
+    iframe.src = url;
+    document.body.appendChild(iframe);
+}
+
+function removeIFrame(id) {
+    document.getElementById(id).remove();
+}
+
+function navigateIFrame(id, url) {
+    document.getElementById(id).src = url;
+}
+
+function test() {
+    const crossOriginIFrameURL = "http://localhost:8000/site-isolation/inspector/network/resources/websocket-iframe.html";
+    const sameOriginIFrameURL = "http://127.0.0.1:8000/site-isolation/inspector/network/resources/websocket-iframe.html";
+
+    function awaitFrameRemoved(frame) {
+        return new Promise((resolve) => {
+            if (!WI.networkManager.frameForIdentifier(frame.id)) {
+                resolve();
+                return;
+            }
+            let listener = WI.networkManager.addEventListener(WI.NetworkManager.Event.FrameWasRemoved, (event) => {
+                if (event.data.frame !== frame)
+                    return;
+                WI.networkManager.removeEventListener(WI.NetworkManager.Event.FrameWasRemoved, listener);
+                resolve();
+            });
+        });
+    }
+
+    function awaitNoChildFrames() {
+        return new Promise((resolve) => {
+            if (!WI.networkManager.mainFrame.childFrameCollection.size) {
+                resolve();
+                return;
+            }
+            let listener = WI.networkManager.addEventListener(WI.NetworkManager.Event.FrameWasRemoved, () => {
+                if (WI.networkManager.mainFrame.childFrameCollection.size)
+                    return;
+                WI.networkManager.removeEventListener(WI.NetworkManager.Event.FrameWasRemoved, listener);
+                resolve();
+            });
+        });
+    }
+
+    function awaitIncomingTextFrame(resource, expectedData) {
+        return new Promise((resolve) => {
+            if (resource.frames.some((frame) => !frame.isOutgoing && frame.opcode === WI.WebSocketResource.OpCodes.TextFrame && frame.dataForTest === expectedData)) {
+                resolve();
+                return;
+            }
+            let listener = resource.addEventListener(WI.WebSocketResource.Event.FrameAdded, (event) => {
+                let frame = event.data;
+                if (frame.isOutgoing || frame.opcode !== WI.WebSocketResource.OpCodes.TextFrame || frame.dataForTest !== expectedData)
+                    return;
+                resource.removeEventListener(WI.WebSocketResource.Event.FrameAdded, listener);
+                resolve();
+            });
+        });
+    }
+
+    async function openPersistentWebSocketInTarget(frameTarget) {
+        await waitForExpressionInTarget(frameTarget, "typeof openPersistentWebSocket === 'function'");
+        let resourcePromise = awaitWebSocketResource("localhost:8880");
+        await frameTarget.RuntimeAgent.evaluate.invoke({expression: "openPersistentWebSocket()", objectGroup: "test"});
+        let resource = await resourcePromise;
+        await awaitWebSocketOpen(resource);
+        return resource;
+    }
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.WebSocketClosedOnRemoval");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.WebSocketClosedOnRemoval.RemoveCrossOriginIFrame",
+        description: "Removing a cross-origin iframe with an open WebSocket should deliver Network.webSocketClosed and mark the resource Closed.",
+        async test() {
+            await InspectorTest.evaluateInPage(`addIFrame("removed-frame", "${crossOriginIFrameURL}?removed")`);
+
+            let frameTarget = await waitForFrameTargetForURLContaining("?removed");
+            InspectorTest.assert(frameTarget instanceof WI.FrameTarget, "Cross-origin iframe frame target should exist.");
+
+            let resource = await openPersistentWebSocketInTarget(frameTarget);
+            InspectorTest.expectEqual(resource.readyState, WI.WebSocketResource.ReadyState.Open, "WebSocket should be open before iframe removal.");
+            InspectorTest.expectNotEqual(resource.parentFrame, WI.networkManager.mainFrame, "WebSocket should belong to the cross-origin iframe.");
+            InspectorTest.expectEqual(WI.networkManager.resourceForRequestIdentifier(resource.requestIdentifier), resource, "Open WebSocket should be in active request map.");
+
+            let closedPromise = awaitWebSocketClosed(resource);
+            let removedPromise = awaitFrameRemoved(resource.parentFrame);
+            await InspectorTest.evaluateInPage(`removeIFrame("removed-frame")`);
+            await closedPromise;
+            await removedPromise;
+
+            InspectorTest.expectEqual(resource.readyState, WI.WebSocketResource.ReadyState.Closed, "WebSocket should transition to Closed when its iframe is removed.");
+            InspectorTest.expectNull(WI.networkManager.resourceForRequestIdentifier(resource.requestIdentifier), "Closed WebSocket should be removed from active request map.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.WebSocketClosedOnRemoval.TwoSameSiteCrossOriginIFrames",
+        description: "Removing one of two same-site cross-origin iframes sharing a process should close only its WebSocket while keeping the sibling's open and usable.",
+        async test() {
+            await InspectorTest.evaluateInPage(`addIFrame("sibling-1", "${crossOriginIFrameURL}?sibling-1")`);
+            await InspectorTest.evaluateInPage(`addIFrame("sibling-2", "${crossOriginIFrameURL}?sibling-2")`);
+
+            let target1 = await waitForFrameTargetForURLContaining("?sibling-1");
+            let target2 = await waitForFrameTargetForURLContaining("?sibling-2");
+            InspectorTest.assert(target1 instanceof WI.FrameTarget, "First cross-origin iframe frame target should exist.");
+            InspectorTest.assert(target2 instanceof WI.FrameTarget, "Sibling cross-origin iframe frame target should exist.");
+            InspectorTest.expectEqual(WI.TargetManager.processKeyForTarget(target1), WI.TargetManager.processKeyForTarget(target2), "Both same-site cross-origin iframes should share a process.");
+
+            let resource1 = await openPersistentWebSocketInTarget(target1);
+            let resource2 = await openPersistentWebSocketInTarget(target2);
+            InspectorTest.expectNotEqual(resource1.parentFrame, resource2.parentFrame, "Each WebSocket should belong to its own iframe.");
+            InspectorTest.expectNotEqual(resource1.requestIdentifier, resource2.requestIdentifier, "WebSockets should have distinct requestIds.");
+            InspectorTest.expectEqual(resource1.readyState, WI.WebSocketResource.ReadyState.Open, "First iframe's WebSocket should be open.");
+            InspectorTest.expectEqual(resource2.readyState, WI.WebSocketResource.ReadyState.Open, "Sibling iframe's WebSocket should be open.");
+
+            let closed1Promise = awaitWebSocketClosed(resource1);
+            let removed1Promise = awaitFrameRemoved(resource1.parentFrame);
+            await InspectorTest.evaluateInPage(`removeIFrame("sibling-1")`);
+            await closed1Promise;
+            await removed1Promise;
+
+            InspectorTest.expectEqual(resource1.readyState, WI.WebSocketResource.ReadyState.Closed, "Removed iframe's WebSocket should be closed.");
+            InspectorTest.expectNull(WI.networkManager.resourceForRequestIdentifier(resource1.requestIdentifier), "Removed iframe's WebSocket should be removed from active request map.");
+            InspectorTest.expectEqual(resource2.readyState, WI.WebSocketResource.ReadyState.Open, "Sibling iframe's WebSocket should remain open.");
+            InspectorTest.expectEqual(WI.networkManager.resourceForRequestIdentifier(resource2.requestIdentifier), resource2, "Sibling iframe's WebSocket should remain in active request map.");
+
+            let echoPromise = awaitIncomingTextFrame(resource2, "Still open in sibling");
+            await target2.RuntimeAgent.evaluate.invoke({expression: `webSocket.send("Still open in sibling")`, objectGroup: "test"});
+            await echoPromise;
+            InspectorTest.expectEqual(resource2.readyState, WI.WebSocketResource.ReadyState.Open, "Sibling iframe's WebSocket should still exchange messages after first iframe removal.");
+
+            let closed2Promise = awaitWebSocketClosed(resource2);
+            await target2.RuntimeAgent.evaluate.invoke({expression: "webSocket.close()", objectGroup: "test"});
+            await closed2Promise;
+            InspectorTest.expectEqual(resource2.readyState, WI.WebSocketResource.ReadyState.Closed, "Sibling iframe's WebSocket should close cleanly.");
+            InspectorTest.expectNull(WI.networkManager.resourceForRequestIdentifier(resource2.requestIdentifier), "Sibling iframe's WebSocket should be removed from active request map after closing.");
+
+            let noChildFramesPromise = awaitNoChildFrames();
+            await InspectorTest.evaluateInPage(`removeIFrame("sibling-2")`);
+            await noChildFramesPromise;
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.WebSocketClosedOnRemoval.CrossProcessNavigation",
+        description: "Navigating a cross-origin iframe to another site while it has an open WebSocket should close the WebSocket.",
+        async test() {
+            await InspectorTest.evaluateInPage(`addIFrame("navigated-frame", "${crossOriginIFrameURL}?before-nav")`);
+
+            let oldTarget = await waitForFrameTargetForURLContaining("?before-nav");
+            InspectorTest.assert(oldTarget instanceof WI.FrameTarget, "Cross-origin iframe frame target should exist.");
+
+            let resource = await openPersistentWebSocketInTarget(oldTarget);
+            InspectorTest.expectEqual(resource.readyState, WI.WebSocketResource.ReadyState.Open, "WebSocket should be open before cross-process navigation.");
+
+            let closedPromise = awaitWebSocketClosed(resource);
+            await InspectorTest.evaluateInPage(`navigateIFrame("navigated-frame", "${sameOriginIFrameURL}?after-nav")`);
+            await closedPromise;
+
+            let newTarget = await waitForFrameTargetForURLContaining("?after-nav", {excluding: oldTarget});
+            InspectorTest.assert(newTarget instanceof WI.FrameTarget, "Navigated iframe should have a new frame target.");
+            InspectorTest.expectNotEqual(WI.TargetManager.processKeyForTarget(newTarget), WI.TargetManager.processKeyForTarget(oldTarget), "Navigated iframe should move to a different process.");
+            InspectorTest.expectEqual(resource.readyState, WI.WebSocketResource.ReadyState.Closed, "WebSocket should transition to Closed on cross-process navigation.");
+            InspectorTest.expectNull(WI.networkManager.resourceForRequestIdentifier(resource.requestIdentifier), "Closed WebSocket should be removed from active request map.");
+
+            let noChildFramesPromise = awaitNoChildFrames();
+            await InspectorTest.evaluateInPage(`removeIFrame("navigated-frame")`);
+            await noChildFramesPromise;
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Tests that open WebSockets in a cross-origin iframe receive Network.webSocketClosed when the iframe is removed or navigates cross-process under Site Isolation.</p>
+</body>

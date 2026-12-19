@@ -161,6 +161,15 @@ private:
     void webSocketFrameError(IPC::Connection&, WebCore::ProcessIdentifier, uint64_t channelID, double timestamp, const String& errorMessage);
     void webSocketClosed(IPC::Connection&, WebCore::ProcessIdentifier, uint64_t channelID, double timestamp);
 
+    using WebSocketKey = std::pair<WebCore::ProcessIdentifier, uint64_t>;
+    struct OpenWebSocket {
+        WebCore::FrameIdentifier frameID;
+        bool didSendHandshakeRequest { false };
+    };
+    void closeWebSocketsMatching(NOESCAPE const Function<bool(const WebSocketKey&, const OpenWebSocket&)>&);
+    void closeWebSocketsForFrame(WebCore::ProcessIdentifier, WebCore::FrameIdentifier);
+    void closeWebSocketsForProcess(WebCore::ProcessIdentifier);
+
     void removeAllRegisteredReceivers();
 
     const UniqueRef<NetworkFrontendDispatcher> m_frontendDispatcher;
@@ -183,6 +192,8 @@ private:
     // started it.
     HashMap<String, ResourceID> m_pendingInterceptRequests;
     HashMap<String, ResourceID> m_pendingInterceptResponses;
+
+    HashMap<WebSocketKey, OpenWebSocket> m_openWebSockets;
 
     // Pin each instrumented WebProcessProxy alive while we hold an IPC message
     // receiver registration on it. Without this, the process can be destructed

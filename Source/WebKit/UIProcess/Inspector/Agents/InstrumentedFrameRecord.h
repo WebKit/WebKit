@@ -53,6 +53,15 @@ public:
         return frames(isProvisional).add(frameID, key).isNewEntry;
     }
 
+    std::optional<Key> get(WebCore::FrameIdentifier frameID, IsProvisionalFrame isProvisional) const
+    {
+        auto& frames = isProvisional == IsProvisionalFrame::Yes ? m_provisionalFrames : m_committedFrames;
+        auto it = frames.find(frameID);
+        if (it == frames.end())
+            return std::nullopt;
+        return it->value;
+    }
+
     std::optional<Key> take(WebCore::FrameIdentifier frameID, IsProvisionalFrame isProvisional)
     {
         auto& frames = this->frames(isProvisional);
