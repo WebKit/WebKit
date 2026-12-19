@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+
+<title>Importing a CSS module when the CSS is previously loaded using link element, and the CSS is cached</title>
+
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<link rel="stylesheet" crossorigin href="resources/stylesheet-with-etag.py?fresh">
+
+<script>
+  promise_test(async () => {
+    const { default: sheet } = await import("./resources/stylesheet-with-etag.py?fresh", { with: { type: "css" } });
+    assert_equals(sheet.cssRules[0].cssText, "#a { color: red; }");
+  })
+</script>

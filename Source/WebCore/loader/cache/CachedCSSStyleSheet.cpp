@@ -57,14 +57,17 @@ CachedCSSStyleSheet::~CachedCSSStyleSheet()
 
 void CachedCSSStyleSheet::didAddClient(CachedResourceClient& client)
 {
-    ASSERT(client.resourceClientType() == CachedStyleSheetClient::expectedType());
-    // CachedResource::didAddClient() must be before setCSSStyleSheet(),
-    // because setCSSStyleSheet() may cause scripts to be executed, which could destroy 'c' if it is an instance of HTMLLinkElement.
-    // see the comment of HTMLLinkElement::setCSSStyleSheet.
-    CachedResource::didAddClient(client);
+    Ref protectedClient = client;
 
-    if (!isLoading())
-        downcast<CachedStyleSheetClient>(client).setCSSStyleSheet(m_resourceRequest.url().string(), response().url(), m_decoder->encoding().name(), *this);
+    ASSERT(protectedClient->resourceClientType() == CachedStyleSheetClient::expectedType());
+    // CachedResource::didAddClient() must be before setCSSStyleSheet(),
+    // because setCSSStyleSheet() may cause scripts to be executed, which could destroy the client if it is an instance of HTMLLinkElement.
+    // see the comment of HTMLLinkElement::setCSSStyleSheet.
+    CachedResource::didAddClient(protectedClient);
+
+    // didAddClient calls client.notifyFinished, and the client might have removed itself, so check if it's still a client.
+    if (!isLoading() && hasClient(protectedClient))
+        downcast<CachedStyleSheetClient>(protectedClient).setCSSStyleSheet(m_resourceRequest.url().string(), response().url(), m_decoder->encoding().name(), *this);
 }
 
 void CachedCSSStyleSheet::setEncoding(const String& chs)

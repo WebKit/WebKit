@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+
+<title>Importing a CSS module when the CSS is previously loaded using link element, and the CSS requires revalidation, and server returns 200 OK</title>
+
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<link rel="stylesheet" crossorigin href="resources/stylesheet-with-etag.py?no304">
+
+<script>
+  promise_test(async () => {
+    // Helps to make the dynamic import revalidate the CSS instead of using the loaded one.
+    await new Promise(setTimeout);
+
+    const { default: sheet } = await import("./resources/stylesheet-with-etag.py?no304", { with: { type: "css" } });
+    assert_equals(sheet.cssRules[0].cssText, "#a { color: red; }");
+  })
+</script>

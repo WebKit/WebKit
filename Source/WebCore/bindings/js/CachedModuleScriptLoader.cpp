@@ -110,8 +110,11 @@ void CachedModuleScriptLoader::setCSSStyleSheet(const String&, const URL&, ASCII
 
 void CachedModuleScriptLoader::notifyFinishedInternal(const CachedResource& resource)
 {
+    // m_cachedResource == nullptr means we already got notified, so don't do any work.
+    if (!m_cachedResource)
+        return;
+
     ASSERT_UNUSED(resource, &resource == m_cachedResource.get());
-    ASSERT(m_cachedResource);
     ASSERT(m_promise);
 
     Ref<CachedModuleScriptLoader> protectedThis(*this);
