@@ -151,7 +151,7 @@ IntlDateTimeFormat::DateTimeValueRecord IntlDateTimeFormat::handleDateTimeValue(
         bool iso8601Exempt = (kind == Kind::PlainDate || kind == Kind::PlainDateTime);
         if (!dtf || (calendarId == iso8601CalendarID() && iso8601Exempt))
             return false;
-        if (!IntlDateTimeFormat::calendarMatchesICU(TemporalCore::calendarIDToString(calendarId), dtf->ensureCalendar())) [[unlikely]] {
+        if (!IntlDateTimeFormat::calendarMatchesICU(TemporalCore::calendarIDToString(calendarId), protect(dtf->ensureCalendar()))) [[unlikely]] {
             throwRangeError(globalObject, scope, "Temporal object's calendar does not match DateTimeFormat calendar"_s);
             return true;
         }

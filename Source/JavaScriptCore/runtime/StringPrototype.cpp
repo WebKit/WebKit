@@ -1834,7 +1834,7 @@ static EncodedJSValue toLocaleCase(JSGlobalObject* globalObject, CallFrame* call
         return JSValue::encode(sVal);
 
     // 4. Let requestedLocales be CanonicalizeLocaleList(locales).
-    Vector<String> requestedLocales = canonicalizeLocaleList(globalObject, localeValue);
+    Vector<RefPtr<StringImpl>> requestedLocales = canonicalizeLocaleList(globalObject, localeValue);
 
     // 5. ReturnIfAbrupt(requestedLocales).
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
@@ -1846,16 +1846,16 @@ static EncodedJSValue toLocaleCase(JSGlobalObject* globalObject, CallFrame* call
     // a. Let requestedLocale be the first element of requestedLocales.
     // 8. Else
     // a. Let requestedLocale be DefaultLocale().
-    String requestedLocale = len > 0 ? requestedLocales.first() : defaultLocale(globalObject);
+    RefPtr<StringImpl> requestedLocale = len > 0 ? requestedLocales.first() : defaultLocale(globalObject);
 
     // 9. Let noExtensionsLocale be the String value that is requestedLocale with all Unicode locale extension sequences (6.2.1) removed.
-    String noExtensionsLocale = removeUnicodeLocaleExtension(requestedLocale);
+    RefPtr<StringImpl> noExtensionsLocale = removeUnicodeLocaleExtension(requestedLocale);
 
     // 10. Let availableLocales be a List with the language tags of the languages for which the Unicode character database contains language sensitive case mappings.
     // Note 1: As of Unicode 5.1, the availableLocales list contains the elements "az", "el", "lt", and "tr".
     // 11. Let locale be BestAvailableLocale(availableLocales, noExtensionsLocale).
-    String locale = bestAvailableLocale(noExtensionsLocale, [](const String& candidate) {
-        if (candidate.length() != 2)
+    RefPtr<StringImpl> locale = bestAvailableLocale(noExtensionsLocale.get(), [](StringImpl* candidate) {
+        if (length(candidate) != 2)
             return false;
         switch (computeTwoCharacters16Code(candidate)) {
         case computeTwoCharacters16Code("az"_s):
@@ -1869,7 +1869,7 @@ static EncodedJSValue toLocaleCase(JSGlobalObject* globalObject, CallFrame* call
     });
 
     // 12. If locale is undefined, let locale be "und".
-    if (locale.isNull()) {
+    if (!locale) {
         // Case mapping is locale-independent here, so skip ICU and use the root conversion.
         String converted = mode == CaseConversionMode::Lower ? s->get()->convertToLowercaseWithoutLocale() : s->get()->convertToUppercaseWithoutLocale();
         if (converted.impl() == s->get())
