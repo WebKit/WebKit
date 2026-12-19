@@ -31,6 +31,10 @@
 #include <openssl/asn1.h>
 #include <wtf/text/Base64.h>
 
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+#include <openssl/core_names.h>
+#endif
+
 namespace WebCore {
 
 static int curveIdentifier(CryptoKeyEC::NamedCurve curve)
@@ -73,6 +77,29 @@ static ECKeyPtr createECKey(CryptoKeyEC::NamedCurve curve)
     return key;
 }
 
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+static BIGNUMPtr getBigNumberParameter(const EVP_PKEY* key, const char* name)
+{
+    BIGNUM* value = nullptr;
+    if (EVP_PKEY_get_bn_param(key, name, &value) <= 0)
+        return nullptr;
+    return BIGNUMPtr(value);
+}
+
+// Before OpenSSL 3.2, keys set from an EC_KEY only provide the public key as a compressed point.
+static ECPointPtr publicKeyPoint(const EVP_PKEY* key, const EC_GROUP* group, size_t keySizeInBytes)
+{
+    Vector<uint8_t> publicKey(1 + 2 * keySizeInBytes);
+    size_t publicKeySize = 0;
+    if (EVP_PKEY_get_octet_string_param(key, OSSL_PKEY_PARAM_PUB_KEY, publicKey.mutableSpan().data(), publicKey.size(), &publicKeySize) <= 0)
+        return nullptr;
+
+    ECPointPtr point(EC_POINT_new(group));
+    if (!point || EC_POINT_oct2point(group, point.get(), publicKey.span().data(), publicKeySize, nullptr) != 1)
+        return nullptr;
+    return point;
+}
+#else
 // This function verifies that the group represents the named curve.
 static bool verifyCurve(const EC_GROUP* group, CryptoKeyEC::NamedCurve curve)
 {
@@ -85,6 +112,7 @@ static bool verifyCurve(const EC_GROUP* group, CryptoKeyEC::NamedCurve curve)
 
     return !EC_GROUP_cmp(group, EC_KEY_get0_group(key.get()), nullptr);
 }
+#endif
 
 size_t CryptoKeyEC::keySizeInBits() const
 {
@@ -359,6 +387,22 @@ RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportPkcs8(CryptoAlgorithmIdentifier i
     if (!pkey || EVP_PKEY_base_id(pkey.get()) != EVP_PKEY_EC)
         return nullptr;
 
+    // EVP_PKEY_get0_EC_KEY() is deprecated only in OpenSSL 3. Other libraries keep using it.
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    EvpPKeyCtxPtr ctx(EVP_PKEY_CTX_new(pkey.get(), nullptr));
+    if (!ctx || EVP_PKEY_check(ctx.get()) <= 0)
+        return nullptr;
+
+    std::array<char, 64> groupName;
+    if (EVP_PKEY_get_group_name(pkey.get(), groupName.data(), groupName.size(), nullptr) <= 0)
+        return nullptr;
+
+    if (OBJ_sn2nid(groupName.data()) != curveIdentifier(curve))
+        return nullptr;
+
+    if (EVP_PKEY_set_utf8_string_param(pkey.get(), OSSL_PKEY_PARAM_EC_ENCODING, OSSL_PKEY_EC_ENCODING_GROUP) <= 0)
+        return nullptr;
+#else
     auto ecKey = EVP_PKEY_get0_EC_KEY(pkey.get());
     if (!ecKey)
         return nullptr;
@@ -370,12 +414,33 @@ RefPtr<CryptoKeyEC> CryptoKeyEC::platformImportPkcs8(CryptoAlgorithmIdentifier i
         return nullptr;
 
     EC_KEY_set_asn1_flag(const_cast<EC_KEY*>(ecKey), OPENSSL_EC_NAMED_CURVE);
+#endif
 
     return adoptRef(new CryptoKeyEC(identifier, curve, CryptoKeyType::Private, WTF::move(pkey), extractable, usages));
 }
 
 Vector<uint8_t> CryptoKeyEC::platformExportRaw() const
 {
+    // EVP_PKEY_get0_EC_KEY() is deprecated only in OpenSSL 3. Other libraries keep using it.
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    ECGroupPtr group(EC_GROUP_new_by_curve_name(curveIdentifier(m_curve)));
+    if (!group)
+        return { };
+
+    ECPointPtr point = publicKeyPoint(platformKey().get(), group.get(), (keySizeInBits() + 7) / 8);
+    if (!point)
+        return { };
+
+    size_t keyDataSize = EC_POINT_point2oct(group.get(), point.get(), POINT_CONVERSION_UNCOMPRESSED, nullptr, 0, nullptr);
+    if (!keyDataSize)
+        return { };
+
+    Vector<uint8_t> keyData(keyDataSize);
+    if (EC_POINT_point2oct(group.get(), point.get(), POINT_CONVERSION_UNCOMPRESSED, keyData.mutableSpan().data(), keyData.size(), nullptr) != keyDataSize)
+        return { };
+
+    return keyData;
+#else
     const EC_KEY* key = EVP_PKEY_get0_EC_KEY(platformKey().get());
     if (!key)
         return { };
@@ -391,12 +456,38 @@ Vector<uint8_t> CryptoKeyEC::platformExportRaw() const
         return { };
 
     return keyData;
+#endif
 }
 
 bool CryptoKeyEC::platformAddFieldElements(JsonWebKey& jwk) const
 {
     size_t keySizeInBytes = (keySizeInBits() + 7) / 8;
 
+    // EVP_PKEY_get0_EC_KEY() is deprecated only in OpenSSL 3. Other libraries keep using it.
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+    ECGroupPtr group(EC_GROUP_new_by_curve_name(curveIdentifier(m_curve)));
+    if (!group)
+        return false;
+
+    ECPointPtr point = publicKeyPoint(platformKey().get(), group.get(), keySizeInBytes);
+    if (!point)
+        return false;
+
+    BIGNUMPtr x(BN_new());
+    BIGNUMPtr y(BN_new());
+    if (!x || !y || EC_POINT_get_affine_coordinates(group.get(), point.get(), x.get(), y.get(), nullptr) != 1)
+        return false;
+
+    jwk.x = base64URLEncodeToString(convertToBytesExpand(x.get(), keySizeInBytes));
+    jwk.y = base64URLEncodeToString(convertToBytesExpand(y.get(), keySizeInBytes));
+
+    if (type() == Type::Private) {
+        BIGNUMPtr privateKey = getBigNumberParameter(platformKey().get(), OSSL_PKEY_PARAM_PRIV_KEY);
+        if (privateKey)
+            jwk.d = base64URLEncodeToString(convertToBytesExpand(privateKey.get(), keySizeInBytes));
+    }
+    return true;
+#else
     const EC_KEY* key = EVP_PKEY_get0_EC_KEY(platformKey().get());
     if (!key)
         return false;
@@ -418,6 +509,7 @@ bool CryptoKeyEC::platformAddFieldElements(JsonWebKey& jwk) const
             jwk.d = base64URLEncodeToString(convertToBytesExpand(privateKey, keySizeInBytes));
     }
     return true;
+#endif
 }
 
 Vector<uint8_t> CryptoKeyEC::platformExportSpki() const
