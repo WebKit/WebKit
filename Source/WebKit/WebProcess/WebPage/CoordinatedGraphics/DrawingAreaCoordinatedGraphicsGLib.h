@@ -72,6 +72,7 @@ private:
 
     bool enterAcceleratedCompositingModeIfNeeded() override;
     void backgroundColorDidChange() override;
+    void renderingUpdateFramesPerSecondChanged() override;
 
     void releaseMemory(WTF::Critical) override;
 

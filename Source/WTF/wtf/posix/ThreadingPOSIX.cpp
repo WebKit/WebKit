@@ -55,22 +55,7 @@
 #include <sys/resource.h>
 #include <sys/syscall.h>
 #include <wtf/linux/HighPriorityThreads.h>
-
-// See the NOTES section of
-// https://man7.org/linux/man-pages/man2/sched_setattr.2.html
-#if defined(SYS_sched_setattr)
-#define HAVE_SCHED_SETATTR 1
-#endif
-
-#ifndef SCHED_FLAG_RESET_ON_FORK
-#define SCHED_FLAG_RESET_ON_FORK 0x01
-#endif
-#ifndef SCHED_FLAG_UTIL_CLAMP_MIN
-#define SCHED_FLAG_UTIL_CLAMP_MIN 0x20
-#endif
-#ifndef SCHED_RESET_ON_FORK
-#define SCHED_RESET_ON_FORK 0x40000000
-#endif
+#include <wtf/linux/SchedAttr.h>
 #endif
 
 #if !OS(DARWIN) && OS(UNIX)
@@ -297,32 +282,12 @@ NODELETE static int schedPolicy(Thread::SchedulingPolicy schedulingPolicy)
 #endif
 
 #if OS(LINUX)
-#if HAVE(SCHED_SETATTR)
-// SCHED_ATTR_SIZE_VER1
-struct SchedAttr {
-    uint32_t size;
-    uint32_t policy;
-    uint64_t flags;
-    int32_t nice;
-    uint32_t priority;
-    uint64_t runtime;
-    uint64_t deadline;
-    uint64_t period;
-    uint32_t utilMin;
-    uint32_t utilMax;
-};
-static_assert(sizeof(SchedAttr) == 56);
-#endif
-
 struct SchedulingAttributes {
     int policy;
     int niceLevel;
-    // DVFS floor, see s_utilizationScale
+    // DVFS floor, see utilizationScale
     uint32_t minUtil;
 };
-
-// The kernel's utilization scale, on which 1024 means a fully utilized CPU.
-static constexpr uint32_t s_utilizationScale = 1024;
 
 static bool canSetNegativeNiceLevel()
 {
@@ -355,9 +320,9 @@ static SchedulingAttributes schedulingAttributesForQOS(Thread::QOS qos)
     switch (qos) {
     case Thread::QOS::UserInteractive:
     case Thread::QOS::UserInitiated:
-        return { SCHED_OTHER, 0, s_utilizationScale };
+        return { SCHED_OTHER, 0, utilizationScale };
     case Thread::QOS::Default:
-        return { SCHED_OTHER, 0, s_utilizationScale * 20 / 100 };
+        return { SCHED_OTHER, 0, utilizationScale * 20 / 100 };
     case Thread::QOS::Utility:
         // Unprivileged threads cannot go back from nice 10 to 0.
         return { SCHED_BATCH, Thread::mayLowerNiceLevelToZero() ? 10 : 0, 0 };
@@ -427,16 +392,54 @@ bool Thread::establishHandle(NewThreadContext& context, StackAllocationSpecifica
     return true;
 }
 
-void Thread::updateSchedulingAttributes(SchedulingState state) const
+#if OS(LINUX)
+static WordLock schedulingAttributesLock;
+#if HAVE(SCHED_SETATTR)
+static std::atomic<bool> utilizationClampSupported { true };
+#endif
+
+static SchedulingAttributes schedulingAttributesFor(Thread::QOS qos, Thread::SchedulingState state)
+{
+    return schedulingAttributesForQOS(state == Thread::SchedulingState::Demoted ? Thread::QOS::Default : qos);
+}
+
+uint32_t Thread::utilizationMinimumFloor() const
+{
+    Locker locker { schedulingAttributesLock };
+    return schedulingAttributesFor(m_qos, m_schedulingState).minUtil;
+}
+
+bool Thread::setUtilizationMinimumBoost(uint32_t boost)
+{
+#if HAVE(SCHED_SETATTR)
+    Locker locker { schedulingAttributesLock };
+    m_utilizationMinimumBoost = boost;
+    if (!utilizationClampSupported.load(std::memory_order_relaxed))
+        return false;
+
+    SchedAttr schedAttr { };
+    schedAttr.size = sizeof(schedAttr);
+    schedAttr.flags = SCHED_FLAG_KEEP_POLICY | SCHED_FLAG_KEEP_PARAMS | SCHED_FLAG_UTIL_CLAMP_MIN;
+    schedAttr.utilMin = std::max(schedulingAttributesFor(m_qos, m_schedulingState).minUtil, boost);
+    return !syscall(SYS_sched_setattr, m_id, &schedAttr, 0);
+#else
+    UNUSED_PARAM(boost);
+    return false;
+#endif
+}
+#endif
+
+void Thread::updateSchedulingAttributes(SchedulingState state)
 {
 #if OS(LINUX)
     ASSERT(m_schedulingPolicy == SchedulingPolicy::Other);
 
-    const auto attributes = schedulingAttributesForQOS(state == SchedulingState::Demoted ? QOS::Default : m_qos);
+    Locker locker { schedulingAttributesLock };
+    m_schedulingState = state;
+    auto attributes = schedulingAttributesFor(m_qos, state);
+    attributes.minUtil = std::max(attributes.minUtil, m_utilizationMinimumBoost);
 
 #if HAVE(SCHED_SETATTR)
-    static std::atomic<bool> utilizationClampSupported { true };
-
     SchedAttr schedAttr { };
     schedAttr.size = sizeof(schedAttr);
     schedAttr.policy = attributes.policy;

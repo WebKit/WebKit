@@ -376,6 +376,11 @@ void LayerTreeHost::backgroundColorDidChange()
     m_compositor->backgroundColorDidChange();
 }
 
+void LayerTreeHost::renderingUpdateFramesPerSecondChanged()
+{
+    m_compositor->frameRatesDidChange(*protect(m_webPage)->corePage());
+}
+
 void LayerTreeHost::attachLayer(CoordinatedPlatformLayer& layer)
 {
     layer.setDamagePropagationEnabled(!!m_damageInGlobalCoordinateSpace);
