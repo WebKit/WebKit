@@ -718,7 +718,7 @@ class SingleTestRunner(object):
             return reference_file_name
 
         relative_path = os.path.relpath(reference_dir, test_dir)
-        return os.path.join(relative_path, reference_file_name)
+        return os.path.join(relative_path, reference_file_name).replace(os.sep, '/')
 
     def _fuzzy_tolerance_for_reference(self, reference_full_path):
         test_path = Port.test_name_and_variant(self._test_name)[0]

@@ -68,9 +68,10 @@ class ScriptErrorTest(unittest.TestCase):
 def never_ending_command():
     """Arguments for a command that will never end (useful for testing process
     killing). It should be a process that is unlikely to already be running
-    because all instances will be killed."""
+    because all instances will be killed. Run it with stdin=subprocess.PIPE."""
     if sys.platform.startswith('win'):
-        return ['wmic']
+        # Waits on stdin without doing any work.
+        return ['findstr', 'WebKitNeverEndingCommand']
     return ['yes']
 
 
@@ -135,17 +136,8 @@ class ExecutiveTest(unittest.TestCase):
         to Executive.run* methods, and they will return unicode()
         objects by default unless decode_output=False"""
         unicode_tor_input = u"WebKit \u2661 Tor Arne Vestb\u00F8!"
-        if sys.platform.startswith('win'):
-            encoding = 'mbcs'
-        else:
-            encoding = 'utf-8'
-        encoded_tor = string_utils.encode(unicode_tor_input, encoding=encoding)
-        # On Windows, we expect the unicode->mbcs->unicode roundtrip to be
-        # lossy. On other platforms, we expect a lossless roundtrip.
-        if sys.platform.startswith('win'):
-            unicode_tor_output = string_utils.decode(encoded_tor, encoding=encoding)
-        else:
-            unicode_tor_output = unicode_tor_input
+        encoded_tor = string_utils.encode(unicode_tor_input, encoding='utf-8')
+        unicode_tor_output = unicode_tor_input
 
         executive = Executive()
 
@@ -172,7 +164,7 @@ class ExecutiveTest(unittest.TestCase):
 
     def serial_test_kill_process(self):
         executive = Executive()
-        with executive.popen(never_ending_command(), stdout=subprocess.PIPE) as process:
+        with executive.popen(never_ending_command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
             self.assertEqual(process.poll(), None)  # Process is running
             executive.kill_process(process.pid)
             # Note: Can't use a ternary since signal.SIGKILL is undefined for sys.platform == "win32"
@@ -194,7 +186,7 @@ class ExecutiveTest(unittest.TestCase):
 
     def serial_test_kill_all(self):
         executive = Executive()
-        with executive.popen(never_ending_command(), stdout=subprocess.PIPE) as process:
+        with executive.popen(never_ending_command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
             self.assertIsNone(process.poll())  # Process is running
             executive.kill_all(never_ending_command()[0])
             # Note: Can't use a ternary since signal.SIGTERM is undefined for sys.platform == "win32"
@@ -277,9 +269,9 @@ def main(platform, stdin, stdout, cmd, args):
         import msvcrt
         msvcrt.setmode(stdout.fileno(), os.O_BINARY)
     if cmd == '--cat':
-        stdout.write(stdin.read())
+        stdout.buffer.write(stdin.buffer.read())
     elif cmd == '--echo':
-        stdout.write(' '.join(args))
+        stdout.buffer.write(' '.join(args).encode('utf-8'))
     return 0
 
 if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] in ('--cat', '--echo'):
