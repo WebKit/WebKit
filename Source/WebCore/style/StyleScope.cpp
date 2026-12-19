@@ -47,6 +47,7 @@
 #include "InspectorInstrumentation.h"
 #include "Logging.h"
 #include "MatchResultCache.h"
+#include "MediaQueryParser.h"
 #include "ProcessingInstruction.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -72,6 +73,7 @@
 #include "UserStyleSheet.h"
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/text/StringBuilder.h>
 
 namespace WebCore {
 
@@ -168,6 +170,11 @@ auto Scope::makeResolverSharingKey() -> ResolverSharingKey
     constexpr bool isNonEmptyHashTableValue = true;
     return {
         m_activeStyleSheets.map([&](auto& sheet) { return protect(&sheet->contents()); }),
+        m_activeStyleSheets.map([](auto& sheet) {
+            StringBuilder builder;
+            MQ::serialize(builder, sheet->mediaQueries());
+            return builder.toString();
+        }),
         isForUserAgentShadowTree(),
         isNonEmptyHashTableValue
     };

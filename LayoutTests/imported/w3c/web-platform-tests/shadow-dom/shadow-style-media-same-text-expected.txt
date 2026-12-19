@@ -1,0 +1,6 @@
+
+PASS A new style with media=print and the same text as a removed style does not apply
+PASS Removing a media=all style leaves a same-text media=print style that does not apply
+PASS Two shadow trees with same-text styles but different media resolve independently
+PASS A shadow tree with an unconditional style is not affected by a same-text media=print style in another shadow tree
+
