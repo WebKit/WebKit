@@ -153,6 +153,22 @@ static Ref<Inspector::Protocol::Network::Request> buildObjectForResourceRequest(
     return ResourceUtilities::buildObjectForResourceRequest(request, ResourceUtilities::copyRequestExtras(request, resourceLoader));
 }
 
+// The web process only receives a sanitized response, so ask the network process for the one it received.
+static std::optional<ResourceResponse> unsanitizedResponse(ResourceLoaderIdentifier identifier, const ResourceResponse& sanitizedResponse)
+{
+    if (!platformStrategies()->loaderStrategy()->havePerformedSecurityChecks(sanitizedResponse))
+        return std::nullopt;
+
+    std::optional<ResourceResponse> realResponse;
+    callOnMainThreadAndWait([&] {
+        // We do not need to isolate response since it comes straight from IPC, but we might want to isolate it for extra safety.
+        auto response = platformStrategies()->loaderStrategy()->responseFromResourceLoadIdentifier(identifier);
+        if (!response.isNull())
+            realResponse = WTF::move(response);
+    });
+    return realResponse;
+}
+
 NODELETE static Inspector::Protocol::Network::Response::Source responseSource(ResourceResponse::Source source)
 {
     switch (source) {
@@ -271,7 +287,8 @@ void InspectorNetworkAgent::willSendRequest(ResourceLoaderIdentifier identifier,
     if (type != ResourceType::Other)
         typePayload = protocolResourceType;
     auto& effectiveRedirectResponse = loader && type == ResourceType::Document && redirectResponse.isNull() ? loader->redirectResponseFromPreviousProcessForInspector() : redirectResponse;
-    m_frontendDispatcher->requestWillBeSent(requestId, frameId, loaderId, url, buildObjectForResourceRequest(request, resourceLoader), sendTimestamp, walltime.secondsSinceEpoch().seconds(), WTF::move(initiatorObject), buildObjectForResourceResponse(effectiveRedirectResponse, nullptr), WTF::move(typePayload), targetId);
+    auto realRedirectResponse = redirectResponse.isNull() ? std::nullopt : unsanitizedResponse(identifier, redirectResponse);
+    m_frontendDispatcher->requestWillBeSent(requestId, frameId, loaderId, url, buildObjectForResourceRequest(request, resourceLoader), sendTimestamp, walltime.secondsSinceEpoch().seconds(), WTF::move(initiatorObject), buildObjectForResourceResponse(realRedirectResponse ? *realRedirectResponse : effectiveRedirectResponse, nullptr), WTF::move(typePayload), targetId);
 }
 
 static ResourceType resourceTypeForCachedResource(const CachedResource* resource)
@@ -335,15 +352,7 @@ void InspectorNetworkAgent::didReceiveResponse(ResourceLoaderIdentifier identifi
 
     String requestId = requestIdentifier(identifier);
 
-    std::optional<ResourceResponse> realResponse;
-    if (platformStrategies()->loaderStrategy()->havePerformedSecurityChecks(response)) {
-        callOnMainThreadAndWait([&] {
-            // We do not need to isolate response since it comes straight from IPC, but we might want to isolate it for extra safety.
-            auto response = platformStrategies()->loaderStrategy()->responseFromResourceLoadIdentifier(identifier);
-            if (!response.isNull())
-                realResponse = WTF::move(response);
-        });
-    }
+    auto realResponse = unsanitizedResponse(identifier, response);
 
     auto resourceResponse = buildObjectForResourceResponse(realResponse ? *realResponse : response, resourceLoader);
     ASSERT(resourceResponse);
