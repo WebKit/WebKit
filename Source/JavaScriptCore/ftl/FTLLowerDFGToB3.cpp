@@ -16970,8 +16970,6 @@ IGNORE_CLANG_WARNINGS_END
             m_out.branch(m_out.testNonZero64(flags, m_out.constInt64(StringImpl::flagIsAtom())), unsure(loopAround), unsure(slowPath));
         };
 
-        // A deleted entry holds a VM-private symbol, which is never a key and is neither a string
-        // nor a BigInt, so every case below already sends it to loopAround.
         switch (m_node->child2().useKind()) {
         case BooleanUse:
         case Int32Use:
