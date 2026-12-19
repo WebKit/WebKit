@@ -26,6 +26,9 @@
 #include "config.h"
 #include "UIRemoteObjectRegistry.h"
 
+#include "RemoteObjectInvocation.h"
+#include "RemoteObjectRegistryMessages.h"
+#include "UserData.h"
 #include "WebPageProxy.h"
 #include "WebProcessProxy.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -61,18 +64,37 @@ void UIRemoteObjectRegistry::sendInvocation(const RemoteObjectInvocation& invoca
     RemoteObjectRegistry::sendInvocation(invocation);
 }
 
-auto UIRemoteObjectRegistry::messageSender() -> std::optional<MessageSender>
+template<typename M> void UIRemoteObjectRegistry::sendMessage(M&& message)
 {
     if (RefPtr page = m_page.get())
-        return page->legacyMainFrameProcess();
-    return std::nullopt;
+        protect(page->legacyMainFrameProcess())->send(WTF::move(message), page->webPageIDInMainFrameProcess().toUInt64());
 }
 
-std::optional<uint64_t> UIRemoteObjectRegistry::messageDestinationID()
+void UIRemoteObjectRegistry::send(Messages::RemoteObjectRegistry::InvokeMethod&& message)
 {
-    if (auto* page = m_page.get())
-        return page->webPageIDInMainFrameProcess().toUInt64();
-    return std::nullopt;
+    sendMessage(WTF::move(message));
+}
+
+void UIRemoteObjectRegistry::send(Messages::RemoteObjectRegistry::CallReplyBlock&& message)
+{
+    sendMessage(WTF::move(message));
+}
+
+void UIRemoteObjectRegistry::send(Messages::RemoteObjectRegistry::ReleaseUnusedReplyBlock&& message)
+{
+    sendMessage(WTF::move(message));
+}
+
+void UIRemoteObjectRegistry::addPendingReply(uint64_t replyID)
+{
+    ASSERT(!m_pendingReplies.contains(replyID));
+    m_pendingReplies.add(replyID, backgroundActivity("RemoteObjectRegistry invocation"_s));
+}
+
+void UIRemoteObjectRegistry::removePendingReply(uint64_t replyID)
+{
+    bool wasRemoved = m_pendingReplies.remove(replyID);
+    ASSERT_UNUSED(wasRemoved, wasRemoved);
 }
 
 } // namespace WebKit

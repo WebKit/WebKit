@@ -346,6 +346,7 @@ UIProcess/FrameProcess.cpp
 UIProcess/GeolocationPermissionRequestManagerProxy.cpp @cost:3
 UIProcess/GeolocationPermissionRequestProxy.cpp
 UIProcess/GlobalPreferenceOverridesController.cpp
+UIProcess/JavaScriptEvaluationResultUIProcess.cpp
 UIProcess/LegacyGlobalSettings.cpp
 UIProcess/MediaKeySystemPermissionRequestManagerProxy.cpp @cost:4
 UIProcess/MediaKeySystemPermissionRequestProxy.cpp
@@ -550,6 +551,7 @@ UIProcess/Extensions/WebExtensionControllerConfiguration.cpp
 UIProcess/Extensions/WebExtensionDataRecord.cpp
 UIProcess/Extensions/WebExtensionDeclarativeNetRequestSQLiteStore.cpp
 UIProcess/Extensions/WebExtensionDynamicScripts.cpp
+UIProcess/Extensions/WebExtensionLocalizationUIProcess.cpp
 UIProcess/Extensions/WebExtensionMatchPattern.cpp
 UIProcess/Extensions/WebExtensionStorageSQLiteStore.cpp
 
@@ -654,6 +656,8 @@ WebProcess/EncryptedMedia/MediaKeySystemPermissionRequestManager.cpp
 
 WebProcess/Extensions/WebExtensionContextProxy.cpp
 WebProcess/Extensions/WebExtensionControllerProxy.cpp
+WebProcess/Extensions/WebExtensionFrameIdentifierWebProcess.cpp
+WebProcess/Extensions/WebExtensionUtilitiesWebProcess.cpp
 
 WebProcess/Extensions/API/WebExtensionAPIAlarms.cpp
 WebProcess/Extensions/API/WebExtensionAPIEvent.cpp
@@ -903,6 +907,7 @@ WebProcess/WebPage/EventDispatcher.cpp @cost:3
 WebProcess/WebPage/FindIndicator.cpp
 WebProcess/WebPage/FindController.cpp @cost:3
 WebProcess/WebPage/IPCTestingAPI.cpp
+WebProcess/WebPage/JavaScriptEvaluationResultWebProcess.cpp
 WebProcess/WebPage/MomentumEventDispatcher.cpp
 WebProcess/WebPage/PageBanner.cpp
 WebProcess/WebPage/VisitedLinkTableController.cpp

@@ -1,4 +1,5 @@
 /*
+ * Copyright (C) 2022 Apple Inc. All rights reserved.
  * Copyright (C) 2024-2026 Igalia S.L. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -26,12 +27,9 @@
 #include "config.h"
 #include "WebExtensionUtilities.h"
 
-#include "JSWebExtensionWrapper.h"
+#include "Logging.h"
 #include "WebExtensionConstants.h"
 #include "WebExtensionMessage.h"
-#include "WebFrame.h"
-#include <WebCore/Document.h>
-#include <WebCore/LocalFrameInlines.h>
 #include <wtf/Borrow.h>
 #include <wtf/text/MakeString.h>
 
@@ -247,6 +245,119 @@ bool parseMessageSerializationOption(const String& value, const String& sourceKe
 
     outExceptionString = toErrorString(nullString(), sourceKey, makeString("it must be either '"_s, messageSerializationJSON, "' or '"_s, apiMessageSerializationStructuredClone, '\''));
     return false;
+}
+
+String toString(JSStringRef string)
+{
+    if (!string)
+        return nullString();
+
+    return String { utf8CString(string) };
+}
+
+JSValueRef toJSValueRef(JSContextRef context, const String& string, NullOrEmptyString nullOrEmptyString)
+{
+    ASSERT(context);
+
+    switch (nullOrEmptyString) {
+    case NullOrEmptyString::NullStringAsNull:
+        if (string.isEmpty())
+            return JSValueMakeNull(context);
+        [[fallthrough]];
+
+    case NullOrEmptyString::NullStringAsEmptyString:
+        if (RefPtr stringRef = toJSString(string))
+            return JSValueMakeString(context, stringRef.get());
+
+        return JSValueMakeNull(context);
+    }
+}
+
+JSObjectRef toJSError(JSContextRef context, const String& string)
+{
+    ASSERT(context);
+
+    RELEASE_LOG_ERROR(Extensions, "Exception thrown: %" PUBLIC_LOG_STRING, string);
+
+    JSValueRef messageArgument = toJSValueRef(context, string, NullOrEmptyString::NullStringAsEmptyString);
+
+    return JSObjectMakeError(context, 1, &messageArgument, nullptr);
+}
+
+String serializeJSObject(JSContextRef context, JSValueRef value, JSValueRef* exception)
+{
+    ASSERT(context);
+
+    if (!value)
+        return nullString();
+
+    RefPtr string = adoptRef(JSValueCreateJSONString(context, value, 0, exception));
+
+    return toString(string.get());
+}
+
+String toJSONString(JSContextRef context, JSValueRef value)
+{
+    if (!context)
+        return nullString();
+
+    return serializeJSObject(context, value, nullptr);
+}
+
+bool isFunction(JSContextRef context, JSValueRef value)
+{
+    if (!context || !value || !JSValueIsObject(context, value))
+        return false;
+
+    JSObjectRef functionRef = JSValueToObject(context, value, nullptr);
+    return functionRef && JSObjectIsFunction(context, functionRef);
+}
+
+bool isDictionary(JSContextRef context, JSValueRef value)
+{
+    // Equivalent to JavaScript: this.__proto__ === Object.prototype
+    if (!context || !JSValueIsObject(context, value))
+        return false;
+
+    if (isThenable(context, value))
+        return false;
+
+    RefPtr protoString = toJSString("__proto__"_s);
+    RefPtr objectString = toJSString("Object"_s);
+    RefPtr prototypeString = toJSString("prototype"_s);
+
+    JSObjectRef thisObject = JSValueToObject(context, value, nullptr);
+    JSObjectRef globalObject = JSContextGetGlobalObject(context);
+
+    JSValueRef protoObject = JSObjectGetProperty(context, thisObject, protoString.get(), nullptr);
+    JSObjectRef contextObject = JSValueToObject(context, JSObjectGetProperty(context, globalObject, objectString.get(), nullptr), nullptr);
+    JSValueRef prototypeObject = JSObjectGetProperty(context, contextObject, prototypeString.get(), nullptr);
+
+    return JSValueIsStrictEqual(context, protoObject, prototypeObject);
+}
+
+bool isRegularExpression(JSContextRef context, JSValueRef value)
+{
+    if (!context || !JSValueIsObject(context, value))
+        return false;
+
+    RefPtr regexpString = toJSString("RegExp"_s);
+    JSObjectRef globalObject = JSContextGetGlobalObject(context);
+    JSObjectRef regexpValue = JSValueToObject(context, JSObjectGetProperty(context, globalObject, regexpString.get(), nullptr), nullptr);
+
+    return JSValueIsInstanceOfConstructor(context, value, regexpValue, nullptr);
+}
+
+bool isThenable(JSContextRef context, JSValueRef value)
+{
+    if (!context || !JSValueIsObject(context, value))
+        return false;
+
+    RefPtr thenableString = toJSString("then"_s);
+    JSObjectRef valueObject = JSValueToObject(context, value, nullptr);
+    JSValueRef thenableObject = JSObjectGetProperty(context, valueObject, thenableString.get(), nullptr);
+
+    return isFunction(context, thenableObject);
 }
 
 JSObjectRef toJSError(JSContextRef context, const String& callingAPIName, const String& sourceKey, const String& underlyingErrorString)
@@ -483,15 +594,6 @@ void callAfterRandomDelay(Function<void()>&& callback)
     RunLoop::mainSingleton().dispatchAfter(delay, [callback = WTF::move(callback)]() {
         callback();
     });
-}
-
-Markable<WTF::UUID> toDocumentIdentifier(WebFrame& frame)
-{
-    auto* coreFrame = frame.coreLocalFrame();
-    auto* document = coreFrame ? coreFrame->document() : nullptr;
-    if (!document)
-        return { };
-    return document->identifier().object();
 }
 
 } // namespace WebKit

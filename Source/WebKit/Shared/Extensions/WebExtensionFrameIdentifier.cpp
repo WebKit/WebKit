@@ -26,30 +26,7 @@
 #include "config.h"
 #include "WebExtensionFrameIdentifier.h"
 
-#include "WebFrame.h"
-#include "WebPage.h"
-#include <WebCore/Frame.h>
-
 namespace WebKit {
-
-WebCore::FrameIdentifier toWebCoreFrameIdentifier(const WebExtensionFrameIdentifier& identifier, const WebPage& page)
-{
-    if (isMainFrame(identifier))
-        return page.mainWebFrame().frameID();
-
-    return WebCore::FrameIdentifier(identifier.toUInt64());
-}
-
-bool matchesFrame(const WebExtensionFrameIdentifier& identifier, const WebFrame& frame)
-{
-    if (auto* coreFrame = frame.coreFrame(); coreFrame && coreFrame->isMainFrame() && isMainFrame(identifier))
-        return true;
-
-    if (RefPtr page = frame.page(); page && &page->mainWebFrame() == &frame && isMainFrame(identifier))
-        return true;
-
-    return frame.frameID().toUInt64() == identifier.toUInt64() && !frame.isMainFrame();
-}
 
 WebExtensionFrameIdentifier toWebExtensionFrameIdentifier(std::optional<WebCore::FrameIdentifier> frameIdentifier)
 {
@@ -65,17 +42,6 @@ WebExtensionFrameIdentifier toWebExtensionFrameIdentifier(std::optional<WebCore:
     }
 
     return WebExtensionFrameIdentifier { identifierAsUInt64 };
-}
-
-WebExtensionFrameIdentifier toWebExtensionFrameIdentifier(const WebFrame& frame)
-{
-    if (auto* coreFrame = frame.coreFrame(); coreFrame && coreFrame->isMainFrame())
-        return WebExtensionFrameConstants::MainFrameIdentifier;
-
-    if (RefPtr page = frame.page(); page && &page->mainWebFrame() == &frame)
-        return WebExtensionFrameConstants::MainFrameIdentifier;
-
-    return toWebExtensionFrameIdentifier(std::optional { frame.frameID() });
 }
 
 std::optional<WebExtensionFrameIdentifier> toWebExtensionFrameIdentifier(double identifier)

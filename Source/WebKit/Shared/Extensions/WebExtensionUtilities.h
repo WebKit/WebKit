@@ -34,6 +34,7 @@
 #else
 #include <JavaScriptCore/JavaScript.h>
 #endif
+#include <JavaScriptCore/JSStringRefCPP.h>
 #include <wtf/Borrow.h>
 #include <wtf/Function.h>
 #include <wtf/JSONValues.h>
@@ -47,8 +48,6 @@
 #endif
 
 namespace WebKit {
-
-class WebFrame;
 
 Ref<JSON::Array> filterObjects(const JSON::Array&, NOESCAPE const WTF::Function<bool(const JSON::Value&)>&);
 
@@ -74,6 +73,30 @@ inline std::unexpected<WebExtensionError> toWebExtensionError(const String& call
 
 /// Returns an error object that combines the provided information into a single, descriptive message.
 JSObjectRef toJSError(JSContextRef, const String& callingAPIName, const String& sourceKey, const String& underlyingErrorString);
+
+enum class NullOrEmptyString : bool {
+    NullStringAsNull,
+    NullStringAsEmptyString
+};
+
+inline RefPtr<OpaqueJSString> toJSString(const String& string)
+{
+    return createJSString(string);
+}
+
+String toString(JSStringRef);
+
+JSValueRef toJSValueRef(JSContextRef, const String&, NullOrEmptyString = NullOrEmptyString::NullStringAsEmptyString);
+
+JSObjectRef toJSError(JSContextRef, const String&);
+
+String serializeJSObject(JSContextRef, JSValueRef, JSValueRef* exception);
+String toJSONString(JSContextRef, JSValueRef);
+
+bool isFunction(JSContextRef, JSValueRef);
+bool isDictionary(JSContextRef, JSValueRef);
+bool isRegularExpression(JSContextRef, JSValueRef);
+bool isThenable(JSContextRef, JSValueRef);
 
 /// Serializes large data to JSON chunks to avoid StringBuilder overflow.
 void serializeToMultipleJSONStrings(Ref<JSON::Object>, NOESCAPE const Function<void(String&&)>&);
@@ -132,6 +155,9 @@ bool anyItemsExceedQuota(RefPtr<JSON::Object>, size_t quota, String& outKeyWithE
 
 #ifdef __OBJC__
 
+JSContext *toJSContext(JSContextRef);
+JSValue *toJSValue(JSContextRef, JSValueRef);
+
 /// Verifies that a dictionary:
 ///  - Contains a required set of string keys, as listed in `requiredKeys`, all other types specified in `keyTypes` are optional keys.
 ///  - Has values that are the appropriate type for each key, as specified by `keyTypes`. The keys in this dictionary
@@ -184,8 +210,6 @@ inline NSNumber *toWebAPI(size_t index)
 }
 
 #endif // __OBJC__
-
-NODELETE Markable<WTF::UUID> toDocumentIdentifier(WebFrame&);
 
 } // namespace WebKit
 

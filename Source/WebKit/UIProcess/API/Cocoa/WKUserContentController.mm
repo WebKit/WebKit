@@ -28,7 +28,7 @@
 
 #import "APIContentWorld.h"
 #import "InjectUserScriptImmediately.h"
-#import "JavaScriptEvaluationResult.h"
+#import "JavaScriptEvaluationResultUIProcess.h"
 #import "WKContentRuleListInternal.h"
 #import "WKContentWorldInternal.h"
 #import "WKFrameInfoInternal.h"
@@ -153,7 +153,7 @@ public:
             if (!page.cocoaView())
                 return replyHandler(makeUnexpected("The WKWebView was deallocated before the message was delivered"_s));
 
-            RetainPtr message = wrapper(API::ScriptMessage::create(jsMessage.toID(), page, API::FrameInfo::create(WTF::move(frameInfoData)), RetainPtr { m_name }, world));
+            RetainPtr message = wrapper(API::ScriptMessage::create(WebKit::toID(WTF::move(jsMessage)), page, API::FrameInfo::create(WTF::move(frameInfoData)), RetainPtr { m_name }, world));
 
             if (m_supportsAsyncReply) {
                 __block auto handler = CompletionHandlerWithFinalizer<void(std::expected<WebKit::JavaScriptEvaluationResult, String>&&)>(WTF::move(replyHandler), [](auto& function) {
@@ -166,7 +166,7 @@ public:
                     if (errorMessage)
                         return handler(makeUnexpected(errorMessage));
 
-                    auto extracted = WebKit::JavaScriptEvaluationResult::extract(result);
+                    auto extracted = WebKit::extractJavaScriptEvaluationResult(result);
                     if (!extracted)
                         return handler(makeUnexpected("The result value passed back from the WKWebView API client was unable to be serialized"_s));
                     handler(WTF::move(*extracted));

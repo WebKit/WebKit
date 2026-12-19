@@ -32,6 +32,7 @@
 #include "Logging.h"
 
 #include "WebExtensionConstants.h"
+#include "WebExtensionLocalizationUIProcess.h"
 #include "WebExtensionMessage.h"
 #include "WebExtensionPermission.h"
 #include "WebExtensionUtilities.h"
@@ -321,7 +322,7 @@ bool WebExtension::parseManifest(StringView manifestString)
             recordError(createError(Error::InvalidDefaultLocale));
     }
 
-    Ref localization = WebExtensionLocalization::create(*this);
+    Ref localization = makeWebExtensionLocalization(*this);
     m_localization = localization.copyRef();
 
     RefPtr localizedManifestObject = localization->localizedJSONforJSON(manifestObject);

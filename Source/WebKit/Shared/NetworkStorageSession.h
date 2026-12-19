@@ -27,6 +27,7 @@
 
 #include "WebPageProxyIdentifier.h"
 #include <WebCore/CookieChangeObserver.h>
+#include <WebCore/CookieJar.h>
 #include <WebCore/CookieStorageSession.h>
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/RegistrableDomain.h>
@@ -89,8 +90,6 @@ struct CookieStoreGetOptions;
 struct SameSiteInfo;
 
 enum class HTTPCookieAcceptPolicy : uint8_t;
-enum class IncludeSecureCookies : bool;
-enum class IncludeHttpOnlyCookies : bool;
 enum class RestoredFromBackForwardCache : bool;
 enum class ShouldPartitionCookie : bool;
 
@@ -164,7 +163,10 @@ public:
 #endif
     void deleteAllCookiesModifiedSince(WallTime, CompletionHandler<void()>&&);
     void deleteCookies(const WebCore::ClientOrigin&, CompletionHandler<void()>&&);
-    void deleteCookiesForHostnames(std::span<const String> cookieHostNames, CompletionHandler<void()>&&);
+    void deleteCookiesForHostnames(std::span<const String> cookieHostNames, CompletionHandler<void()>&& completionHandler)
+    {
+        deleteCookiesForHostnames(cookieHostNames, WebCore::IncludeHttpOnlyCookies::Yes, WebCore::ScriptWrittenCookiesOnly::No, ExemptAllowlistedCookies::No, WTF::move(completionHandler));
+    }
     void deleteCookiesForHostnames(std::span<const String> cookieHostNames, WebCore::IncludeHttpOnlyCookies, WebCore::ScriptWrittenCookiesOnly, ExemptAllowlistedCookies, CompletionHandler<void()>&&);
     Vector<WebCore::Cookie> getAllCookies();
     Vector<WebCore::Cookie> getCookies(const URL&);

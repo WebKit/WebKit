@@ -56,7 +56,7 @@
 #include "InjectedBundle.h"
 #include "InjectedBundleHitTestResult.h"
 #include "InjectedBundleScriptWorld.h"
-#include "JavaScriptEvaluationResult.h"
+#include "JavaScriptEvaluationResultWebProcess.h"
 #include "LibWebRTCCodecs.h"
 #include "LibWebRTCProvider.h"
 #include "LoadParameters.h"
@@ -5622,7 +5622,7 @@ void WebPage::runJavaScript(WebFrame* frame, RunJavaScriptParameters&& parameter
 
         JSGlobalContextRef context = frame->jsContextForWorld(world.ptr());
         JSValueRef jsValue = toRef(protect(coreFrame->script())->globalObject(Ref { world->coreWorld() }), result.value());
-        if (auto result = JavaScriptEvaluationResult::extract(context, jsValue))
+        if (auto result = extractJavaScriptEvaluationResult(context, jsValue))
             return completionHandler(WTF::move(*result));
         return completionHandler(makeUnexpected(std::nullopt));
     };

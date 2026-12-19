@@ -24,6 +24,7 @@
  */
 
 #import "_WKRemoteObjectRegistry.h"
+#import <wtf/Forward.h>
 
 namespace IPC {
 class MessageSender;
@@ -33,16 +34,13 @@ namespace WebKit {
 class RemoteObjectInvocation;
 class RemoteObjectRegistry;
 class UserData;
-class WebPage;
-class WebPageProxy;
 }
 
 @interface _WKRemoteObjectRegistry ()
 
 @property (nonatomic, readonly) WebKit::RemoteObjectRegistry* remoteObjectRegistry;
 
-- (id)_initWithWebPage:(std::reference_wrapper<WebKit::WebPage>)messageSender;
-- (id)_initWithWebPageProxy:(std::reference_wrapper<WebKit::WebPageProxy>)messageSender;
+- (void)_setRemoteObjectRegistry:(Ref<WebKit::RemoteObjectRegistry>&&)remoteObjectRegistry;
 - (void)_invalidate;
 
 - (void)_sendInvocation:(NSInvocation *)invocation interface:(_WKRemoteObjectInterface *)interface;

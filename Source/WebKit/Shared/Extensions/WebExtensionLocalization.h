@@ -35,7 +35,6 @@ class RegularExpression;
 } }
 
 namespace WebKit {
-class WebExtension;
 
 class WebExtensionLocalization : public RefCounted<WebExtensionLocalization> {
     WTF_MAKE_NONCOPYABLE(WebExtensionLocalization)
@@ -55,13 +54,11 @@ public:
     String localizedStringForString(const String&);
 
 private:
-    explicit WebExtensionLocalization(WebKit::WebExtension&);
     explicit WebExtensionLocalization(RefPtr<JSON::Object> localizedJSON, const String& uniqueIdentifier);
     explicit WebExtensionLocalization(RefPtr<JSON::Object> regionalLocalization, RefPtr<JSON::Object> languageLocalization, RefPtr<JSON::Object> defaultLocalization, const String& withBestLocale, const String& uniqueIdentifier);
 
     void loadRegionalLocalization(RefPtr<JSON::Object> regionalLocalization, RefPtr<JSON::Object> languageLocalization, RefPtr<JSON::Object> defaultLocalization, const String& withBestLocale = { }, const String& uniqueIdentifier = { });
 
-    RefPtr<JSON::Object> localizationJSONForWebExtension(WebKit::WebExtension&, const String& withLocale);
     RefPtr<JSON::Array> localizedArrayForArray(RefPtr<JSON::Array>);
     Ref<JSON::Object> predefinedMessages();
 

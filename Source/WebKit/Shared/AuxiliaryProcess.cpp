@@ -53,14 +53,26 @@
 namespace WebKit {
 using namespace WebCore;
 
+static AuxiliaryProcess* auxiliaryProcessSingleton;
+
+AuxiliaryProcess& AuxiliaryProcess::singleton()
+{
+    RELEASE_ASSERT(auxiliaryProcessSingleton);
+    return *auxiliaryProcessSingleton;
+}
+
 AuxiliaryProcess::AuxiliaryProcess()
     : m_terminationCounter(0)
     , m_processSuppressionDisabled("Process Suppression Disabled by UIProcess"_s)
 {
+    auxiliaryProcessSingleton = this;
 }
 
 AuxiliaryProcess::~AuxiliaryProcess()
 {
+    if (auxiliaryProcessSingleton == this)
+        auxiliaryProcessSingleton = nullptr;
+
     if (RefPtr connection = m_connection)
         connection->invalidate();
 }

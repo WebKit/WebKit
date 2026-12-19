@@ -30,7 +30,7 @@
 
 #import "InspectorExtensionDelegate.h"
 #import "InspectorExtensionTypes.h"
-#import "JavaScriptEvaluationResult.h"
+#import "JavaScriptEvaluationResultUIProcess.h"
 #import "WKError.h"
 #import "WKObject.h"
 #import "WKWebViewInternal.h"
@@ -97,7 +97,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKInspectorExtension);
             return;
         }
 
-        capturedBlock(nil, valueOrException->toID().get());
+        capturedBlock(nil, WebKit::toID(WTF::move(*valueOrException)).get());
     });
 }
 
@@ -115,7 +115,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKInspectorExtension);
             return;
         }
 
-        capturedBlock(nil, valueOrException->toID().get());
+        capturedBlock(nil, WebKit::toID(WTF::move(*valueOrException)).get());
     });
 }
 

@@ -55,6 +55,7 @@
 #import "WebPage.h"
 #import "WebPageGroupProxy.h"
 #import "WebProcess.h"
+#import "WebRemoteObjectRegistry.h"
 #import "_WKRemoteObjectRegistryInternal.h"
 #import "_WKRenderingProgressEventsInternal.h"
 #import "_WKSameDocumentNavigationTypeInternal.h"
@@ -443,8 +444,11 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKWebProcessPlugInBrowserContextController);
 
 - (_WKRemoteObjectRegistry *)_remoteObjectRegistry
 {
-    if (!_remoteObjectRegistry)
-        _remoteObjectRegistry = adoptNS([[_WKRemoteObjectRegistry alloc] _initWithWebPage:*_page]);
+    if (!_remoteObjectRegistry) {
+        RetainPtr remoteObjectRegistry = adoptNS([[_WKRemoteObjectRegistry alloc] init]);
+        [remoteObjectRegistry _setRemoteObjectRegistry:WebKit::WebRemoteObjectRegistry::create(remoteObjectRegistry.get(), Ref { *_page })];
+        _remoteObjectRegistry = WTF::move(remoteObjectRegistry);
+    }
 
     return _remoteObjectRegistry.get();
 }

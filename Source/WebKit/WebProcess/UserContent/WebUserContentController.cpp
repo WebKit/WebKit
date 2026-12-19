@@ -30,7 +30,7 @@
 #include "FrameInfoData.h"
 #include "InjectUserScriptImmediately.h"
 #include "InjectedBundleScriptWorld.h"
-#include "JavaScriptEvaluationResult.h"
+#include "JavaScriptEvaluationResultWebProcess.h"
 #include "Logging.h"
 #include "ScriptMessageHandlerIdentifier.h"
 #include "SharedMemoryJSBuffer.h"
@@ -357,7 +357,7 @@ private:
             return;
 
         JSRetainPtr context { JSContextGetGlobalContext(toRef(&globalObject)) };
-        auto message = JavaScriptEvaluationResult::extract(context.get(), toRef(&globalObject, jsMessage));
+        auto message = extractJavaScriptEvaluationResult(context.get(), toRef(&globalObject, jsMessage));
         if (!message)
             return;
 
@@ -386,7 +386,7 @@ private:
             return JSC::jsUndefined();
 
         JSRetainPtr context { JSContextGetGlobalContext(toRef(&globalObject)) };
-        auto message = JavaScriptEvaluationResult::extract(context.get(), toRef(&globalObject, jsMessage));
+        auto message = extractJavaScriptEvaluationResult(context.get(), toRef(&globalObject, jsMessage));
         if (!message)
             return JSC::jsUndefined();
 

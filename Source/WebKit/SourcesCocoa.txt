@@ -143,6 +143,7 @@ Shared/API/c/cocoa/WKURLResponseNS.mm @nonARC
 Shared/API/c/cocoa/WKWebArchiveRef.cpp
 Shared/API/c/cocoa/WKWebArchiveResource.cpp
 
+Shared/API/Cocoa/_WKErrorRecoveryAttempting.mm @nonARC
 Shared/API/Cocoa/_WKFrameHandle.mm @nonARC
 Shared/API/Cocoa/_WKNSFileManagerExtras.mm @nonARC
 Shared/API/Cocoa/_WKRemoteObjectInterface.mm @nonARC
@@ -167,7 +168,6 @@ Shared/ApplePay/mac/WebPaymentCoordinatorProxyMac.mm @nonARC
 
 Shared/APIWebArchive.mm @nonARC
 Shared/APIWebArchiveResource.mm @nonARC
-Shared/JavaScriptEvaluationResult.mm @nonARC
 Shared/DocumentEditingContext.mm @nonARC
 Shared/SharedVideoFrame.cpp
 Shared/VisibleContentRectUpdateInfo.cpp
@@ -262,6 +262,7 @@ WebProcess/Model/WebModelPlayer.mm
 
 UIProcess/_WKWebViewPrintFormatter.mm @nonARC
 UIProcess/ApplicationStateTracker.mm @nonARC
+UIProcess/JavaScriptEvaluationResultUIProcess.mm @nonARC
 UIProcess/MemoryFootprintMonitor.cpp
 UIProcess/ViewGestureController.cpp
 UIProcess/ViewSnapshotStore.cpp
@@ -294,7 +295,6 @@ UIProcess/API/Cocoa/_WKCustomHeaderFields.mm @nonARC @no-unify-when(bundle<=8)
 UIProcess/API/Cocoa/_WKDataTask.mm @nonARC
 UIProcess/API/Cocoa/_WKDownload.mm @nonARC
 UIProcess/API/Cocoa/_WKElementAction.mm @nonARC
-UIProcess/API/Cocoa/_WKErrorRecoveryAttempting.mm @nonARC
 UIProcess/API/Cocoa/_WKExperimentalFeature.mm @nonARC
 UIProcess/API/Cocoa/_WKFeature.mm @nonARC
 UIProcess/API/Cocoa/_WKFrameTreeNode.mm @nonARC

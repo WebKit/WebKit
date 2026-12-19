@@ -30,14 +30,11 @@
 #import "BlockSPI.h"
 #import "Connection.h"
 #import "RemoteObjectInvocation.h"
-#import "UIRemoteObjectRegistry.h"
+#import "RemoteObjectRegistry.h"
 #import "UserData.h"
 #import "WKRemoteObject.h"
 #import "WKRemoteObjectCoder.h"
 #import "WKSharedAPICast.h"
-#import "WebPage.h"
-#import "WebPageProxy.h"
-#import "WebRemoteObjectRegistry.h"
 #import "_WKRemoteObjectInterface.h"
 #import <objc/runtime.h>
 #import <wtf/MainThread.h>
@@ -109,24 +106,10 @@ struct PendingReply {
     return remoteObject.autorelease();
 }
 
-- (id)_initWithWebPage:(std::reference_wrapper<WebKit::WebPage>)page
+- (void)_setRemoteObjectRegistry:(Ref<WebKit::RemoteObjectRegistry>&&)remoteObjectRegistry
 {
-    if (!(self = [super init]))
-        return nil;
-
-    _remoteObjectRegistry = WebKit::WebRemoteObjectRegistry::create(self, Ref { page.get() });
-
-    return self;
-}
-
-- (id)_initWithWebPageProxy:(std::reference_wrapper<WebKit::WebPageProxy>)page
-{
-    if (!(self = [super init]))
-        return nil;
-
-    _remoteObjectRegistry = WebKit::UIRemoteObjectRegistry::create(self, Ref { page.get() });
-
-    return self;
+    ASSERT(!_remoteObjectRegistry);
+    _remoteObjectRegistry = WTF::move(remoteObjectRegistry);
 }
 
 - (void)_invalidate

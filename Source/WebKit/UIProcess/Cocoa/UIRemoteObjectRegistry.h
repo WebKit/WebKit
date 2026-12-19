@@ -25,7 +25,9 @@
 
 #pragma once
 
+#include "ProcessThrottler.h"
 #include "RemoteObjectRegistry.h"
+#include <wtf/HashMap.h>
 #include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
@@ -52,11 +54,17 @@ public:
 private:
     UIRemoteObjectRegistry(_WKRemoteObjectRegistry *, WebPageProxy&);
 
-    std::optional<MessageSender> messageSender() final;
-    std::optional<uint64_t> messageDestinationID() final;
-    RefPtr<ProcessThrottler::BackgroundActivity> backgroundActivity(ASCIILiteral) final;
+    void send(Messages::RemoteObjectRegistry::InvokeMethod&&) final;
+    void send(Messages::RemoteObjectRegistry::CallReplyBlock&&) final;
+    void send(Messages::RemoteObjectRegistry::ReleaseUnusedReplyBlock&&) final;
+    template<typename M> void sendMessage(M&&);
+
+    void addPendingReply(uint64_t replyID) final;
+    void removePendingReply(uint64_t replyID) final;
+    RefPtr<ProcessThrottler::BackgroundActivity> backgroundActivity(ASCIILiteral);
 
     WeakPtr<WebPageProxy> m_page;
+    HashMap<uint64_t, RefPtr<ProcessThrottler::BackgroundActivity>> m_pendingReplies;
 };
 
 } // namespace WebKit

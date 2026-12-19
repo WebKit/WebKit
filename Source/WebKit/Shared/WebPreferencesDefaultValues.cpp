@@ -26,6 +26,7 @@
 #include "config.h"
 #include "WebPreferencesDefaultValues.h"
 
+#include "AuxiliaryProcess.h"
 #include <WebCore/SettingsBase.h>
 #include <wtf/text/WTFString.h>
 
@@ -45,7 +46,6 @@
 #endif
 
 #if ENABLE(MEDIA_SESSION_COORDINATOR)
-#import "WebProcess.h"
 #import <wtf/cocoa/Entitlements.h>
 #endif
 
@@ -190,7 +190,7 @@ bool defaultMediaSessionCoordinatorEnabled()
 {
     static bool enabled = [] {
         if (isInWebProcess())
-            return WebProcess::singleton().parentProcessHasEntitlement("com.apple.developer.group-session.urlactivity"_s);
+            return AuxiliaryProcess::singleton().parentProcessHasEntitlement("com.apple.developer.group-session.urlactivity"_s);
         return WTF::processHasEntitlement("com.apple.developer.group-session.urlactivity"_s);
     }();
     return enabled;

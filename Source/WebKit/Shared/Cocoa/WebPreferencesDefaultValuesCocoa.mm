@@ -28,9 +28,9 @@
 
 #if PLATFORM(COCOA)
 
+#import "AuxiliaryProcess.h"
 #import "ImageAnalysisUtilities.h"
 #import "SandboxUtilities.h"
-#import "WebProcess.h"
 #import <Foundation/NSBundle.h>
 #import <pal/spi/cocoa/FeatureFlagsSPI.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
@@ -118,7 +118,7 @@ bool uiProcessMayPresentDigitalCredentials()
         bool inWebProcess = isInWebProcess();
         auto hasEntitlement = [inWebProcess](ASCIILiteral entitlement) {
             if (inWebProcess)
-                return WebProcess::singleton().parentProcessHasEntitlement(entitlement);
+                return AuxiliaryProcess::singleton().parentProcessHasEntitlement(entitlement);
             return WTF::processHasEntitlement(entitlement);
         };
         if (hasEntitlement("com.apple.developer.web-browser"_s) || hasEntitlement("com.apple.developer.identity-document-services.web-presentment-controller"_s))
@@ -128,7 +128,7 @@ bool uiProcessMayPresentDigitalCredentials()
         auto lookUp = static_cast<enum sandbox_filter_type>(SANDBOX_FILTER_GLOBAL_NAME | SANDBOX_CHECK_NO_REPORT);
         static constexpr auto presentmentService = "com.apple.coreidvd.web-presentment.xpc";
         if (inWebProcess) {
-            auto uiProcessAuditToken = WebProcess::singleton().parentProcessConnection()->getAuditToken();
+            auto uiProcessAuditToken = AuxiliaryProcess::singleton().parentProcessConnection()->getAuditToken();
             return uiProcessAuditToken
                 && sandbox_check_by_audit_token(*uiProcessAuditToken, nullptr, SANDBOX_FILTER_NONE)
                 && !sandbox_check_by_audit_token(*uiProcessAuditToken, "mach-lookup", lookUp, presentmentService);

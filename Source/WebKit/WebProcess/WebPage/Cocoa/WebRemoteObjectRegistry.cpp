@@ -26,7 +26,10 @@
 #include "config.h"
 #include "WebRemoteObjectRegistry.h"
 
+#include "MessageSenderInlines.h"
+#include "RemoteObjectInvocation.h"
 #include "RemoteObjectRegistryMessages.h"
+#include "UserData.h"
 #include "WebPage.h"
 #include "WebProcess.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -60,18 +63,25 @@ void WebRemoteObjectRegistry::close()
     }
 }
 
-auto WebRemoteObjectRegistry::messageSender() -> std::optional<MessageSender>
+template<typename M> void WebRemoteObjectRegistry::sendMessage(M&& message)
 {
-    if (m_page)
-        return *m_page;
-    return std::nullopt;
+    if (RefPtr page = m_page)
+        page->send(WTF::move(message), page->webPageProxyIdentifier().toUInt64());
 }
 
-std::optional<uint64_t> WebRemoteObjectRegistry::messageDestinationID()
+void WebRemoteObjectRegistry::send(Messages::RemoteObjectRegistry::InvokeMethod&& message)
 {
-    if (m_page)
-        return m_page->webPageProxyIdentifier().toUInt64();
-    return std::nullopt;
+    sendMessage(WTF::move(message));
+}
+
+void WebRemoteObjectRegistry::send(Messages::RemoteObjectRegistry::CallReplyBlock&& message)
+{
+    sendMessage(WTF::move(message));
+}
+
+void WebRemoteObjectRegistry::send(Messages::RemoteObjectRegistry::ReleaseUnusedReplyBlock&& message)
+{
+    sendMessage(WTF::move(message));
 }
 
 } // namespace WebKit

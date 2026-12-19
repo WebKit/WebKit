@@ -24,7 +24,7 @@
  */
 
 #import "config.h"
-#import "JavaScriptEvaluationResult.h"
+#import "JavaScriptEvaluationResultUIProcess.h"
 
 #import "WKDOMNodeSnapshotInternal.h"
 #import "WKJSHandleInternal.h"
@@ -33,8 +33,13 @@
 
 namespace WebKit {
 
-class JavaScriptEvaluationResult::ObjCExtractor {
+class ObjCExtractor {
 public:
+    using Map = JavaScriptEvaluationResult::Map;
+    using ObjectMap = JavaScriptEvaluationResult::ObjectMap;
+    using Value = JavaScriptEvaluationResult::Value;
+    using EmptyType = JavaScriptEvaluationResult::EmptyType;
+
     NODELETE Map takeMap() { return WTF::move(m_map); }
     JSObjectID addObjectToMap(id);
     bool failed() const { return m_failed; }
@@ -46,8 +51,12 @@ private:
     bool m_failed { false };
 };
 
-class JavaScriptEvaluationResult::ObjCInserter {
+class ObjCInserter {
 public:
+    using ObjectMap = JavaScriptEvaluationResult::ObjectMap;
+    using Value = JavaScriptEvaluationResult::Value;
+    using EmptyType = JavaScriptEvaluationResult::EmptyType;
+
     using Dictionaries = Vector<std::pair<ObjectMap, RetainPtr<NSMutableDictionary>>>;
     using Arrays = Vector<std::pair<Vector<JSObjectID>, RetainPtr<NSMutableArray>>>;
     RetainPtr<id> toID(Value&&);
@@ -58,7 +67,7 @@ private:
     Arrays m_arrays;
 };
 
-RetainPtr<id> JavaScriptEvaluationResult::ObjCInserter::toID(Value&& root)
+RetainPtr<id> ObjCInserter::toID(Value&& root)
 {
     return WTF::switchOn(WTF::move(root), [] (EmptyType type) -> RetainPtr<id> {
         switch (type) {
@@ -91,12 +100,12 @@ RetainPtr<id> JavaScriptEvaluationResult::ObjCInserter::toID(Value&& root)
     });
 }
 
-RetainPtr<id> JavaScriptEvaluationResult::toID()
+RetainPtr<id> toID(JavaScriptEvaluationResult&& result)
 {
     HashMap<JSObjectID, RetainPtr<id>> instantiatedObjects;
     ObjCInserter inserter;
 
-    for (auto&& [identifier, value] : std::exchange(m_map, { }))
+    for (auto&& [identifier, value] : std::exchange(result.map(), { }))
         instantiatedObjects.add(identifier, inserter.toID(WTF::move(value)));
 
     for (auto [vector, array] : inserter.takeArrays()) {
@@ -120,10 +129,10 @@ RetainPtr<id> JavaScriptEvaluationResult::toID()
         }
     }
 
-    return std::exchange(instantiatedObjects, { }).take(m_root);
+    return std::exchange(instantiatedObjects, { }).take(result.root());
 }
 
-auto JavaScriptEvaluationResult::ObjCExtractor::toValue(id object) -> Value
+auto ObjCExtractor::toValue(id object) -> Value
 {
     ASSERT(object);
 
@@ -171,7 +180,7 @@ auto JavaScriptEvaluationResult::ObjCExtractor::toValue(id object) -> Value
     return EmptyType::Undefined;
 }
 
-JSObjectID JavaScriptEvaluationResult::ObjCExtractor::addObjectToMap(id object)
+JSObjectID ObjCExtractor::addObjectToMap(id object)
 {
     ASSERT(object);
 
@@ -184,10 +193,10 @@ JSObjectID JavaScriptEvaluationResult::ObjCExtractor::addObjectToMap(id object)
     return identifier;
 }
 
-std::optional<JavaScriptEvaluationResult> JavaScriptEvaluationResult::extract(id object)
+std::optional<JavaScriptEvaluationResult> extractJavaScriptEvaluationResult(id object)
 {
     if (!object)
-        return jsUndefined();
+        return JavaScriptEvaluationResult::jsUndefined();
 
     ObjCExtractor extractor;
     auto root = extractor.addObjectToMap(object);

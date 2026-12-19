@@ -73,6 +73,9 @@ class AuxiliaryProcess : public IPC::Connection::Client, public IPC::MessageSend
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(AuxiliaryProcess);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(AuxiliaryProcess);
 public:
+    // The process's WebProcess, NetworkProcess, GPUProcess or ModelProcess; the UI process has none.
+    static AuxiliaryProcess& singleton();
+
     void initialize(AuxiliaryProcessInitializationParameters&&);
 
     // disable and enable termination of the process. when disableTermination is called, the

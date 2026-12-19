@@ -60,7 +60,7 @@
 #include "ContentAsStringIncludesChildFrames.h"
 #include "DownloadProxy.h"
 #include "GeolocationPermissionRequestProxy.h"
-#include "JavaScriptEvaluationResult.h"
+#include "JavaScriptEvaluationResultUIProcess.h"
 #include "LegacySessionStateCoding.h"
 #include "Logging.h"
 #include "MediaKeySystemPermissionRequest.h"
@@ -2812,7 +2812,7 @@ void WKPageEvaluateJavaScriptInFrame(WKPageRef pageRef, WKFrameInfoRef frame, WK
         if (!callback)
             return;
         if (result)
-            callback(toAPI(result->toAPI().get()), nullptr, context);
+            callback(toAPI(toAPIObject(WTF::move(*result)).get()), nullptr, context);
         else
             callback(nullptr, nullptr, context);
     });
@@ -2826,7 +2826,7 @@ static void callAsyncJavaScript(bool withUserGesture, WKPageRef page, WKStringRe
 
         Vector<std::pair<String, JavaScriptEvaluationResult>> result;
         for (auto& [key, value] : dictionary->map()) {
-            if (auto js = JavaScriptEvaluationResult::extract(protect(value.get())))
+            if (auto js = extractJavaScriptEvaluationResult(protect(value.get())))
                 result.append({ key, WTF::move(*js) });
         }
         return { WTF::move(result) };
@@ -2851,7 +2851,7 @@ static void callAsyncJavaScript(bool withUserGesture, WKPageRef page, WKStringRe
         if (!callback)
             return;
         if (result)
-            callback(toAPI(result->toAPI().get()), nullptr, context);
+            callback(toAPI(toAPIObject(WTF::move(*result)).get()), nullptr, context);
         else
             callback(nullptr, nullptr, context);
     });

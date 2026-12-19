@@ -52,8 +52,10 @@ public:
 private:
     WebRemoteObjectRegistry(_WKRemoteObjectRegistry *, WebPage&);
 
-    std::optional<MessageSender> messageSender() final;
-    std::optional<uint64_t> messageDestinationID() final;
+    void send(Messages::RemoteObjectRegistry::InvokeMethod&&) final;
+    void send(Messages::RemoteObjectRegistry::CallReplyBlock&&) final;
+    void send(Messages::RemoteObjectRegistry::ReleaseUnusedReplyBlock&&) final;
+    template<typename M> void sendMessage(M&&);
 
     WeakPtr<WebPage> m_page;
 };

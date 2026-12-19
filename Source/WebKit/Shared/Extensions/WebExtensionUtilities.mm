@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Apple Inc. All rights reserved.
+ * Copyright (C) 2022-2025 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -33,7 +33,6 @@
 #if ENABLE(WK_WEB_EXTENSIONS)
 
 #import "CocoaHelpers.h"
-#import "JSWebExtensionWrapper.h"
 #import "Logging.h"
 #import "WebExtensionAPITabs.h"
 #import "WebExtensionMessageSenderParameters.h"
@@ -313,6 +312,22 @@ bool validateObject(NSObject *object, NSString *sourceKey, id expectedValueType,
         *outExceptionString = toErrorString(nullString(), sourceKey, errorString).createNSString().autorelease();
 
     return !errorString;
+}
+
+JSContext *toJSContext(JSContextRef context)
+{
+    ASSERT(context);
+    return [JSContext contextWithJSGlobalContextRef:JSContextGetGlobalContext(context)];
+}
+
+JSValue *toJSValue(JSContextRef context, JSValueRef value)
+{
+    ASSERT(context);
+
+    if (!value)
+        return nil;
+
+    return [JSValue valueWithJSValueRef:value inContext:toJSContext(context)];
 }
 
 static JSObjectRef toJSRejectedPromise(JSContextRef context, NSString *callingAPIName, NSString *sourceKey, NSString *underlyingErrorString)

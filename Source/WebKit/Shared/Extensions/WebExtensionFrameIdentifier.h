@@ -32,9 +32,6 @@ OBJC_CLASS WKFrameInfo;
 
 namespace WebKit {
 
-class WebFrame;
-class WebPage;
-
 struct WebExtensionFrameIdentifierType;
 using WebExtensionFrameIdentifier = ObjectIdentifier<WebExtensionFrameIdentifierType>;
 
@@ -73,12 +70,7 @@ inline bool isValid(std::optional<WebExtensionFrameIdentifier> identifier)
     return identifier && !isNone(identifier.value());
 }
 
-NODELETE WebCore::FrameIdentifier toWebCoreFrameIdentifier(const WebExtensionFrameIdentifier&, const WebPage&);
-
-bool matchesFrame(const WebExtensionFrameIdentifier&, const WebFrame&);
-
 NODELETE WebExtensionFrameIdentifier toWebExtensionFrameIdentifier(std::optional<WebCore::FrameIdentifier>);
-WebExtensionFrameIdentifier toWebExtensionFrameIdentifier(const WebFrame&);
 
 #ifdef __OBJC__
 WebExtensionFrameIdentifier toWebExtensionFrameIdentifier(WKFrameInfo *);

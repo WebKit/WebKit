@@ -26,12 +26,9 @@
 #import "config.h"
 #import "RemoteObjectRegistry.h"
 
-#import "MessageSenderInlines.h"
 #import "RemoteObjectInvocation.h"
 #import "RemoteObjectRegistryMessages.h"
 #import "UserData.h"
-#import "WebPage.h"
-#import "WebProcessProxy.h"
 #import "_WKRemoteObjectRegistryInternal.h"
 #import <wtf/TZoneMallocInlines.h>
 
@@ -46,24 +43,10 @@ RemoteObjectRegistry::RemoteObjectRegistry(_WKRemoteObjectRegistry *remoteObject
 
 RemoteObjectRegistry::~RemoteObjectRegistry() = default;
 
-template<typename M> void RemoteObjectRegistry::send(M&& message)
-{
-    auto messageSender = this->messageSender();
-    auto messageDestinationID = this->messageDestinationID();
-    if (!messageSender || !messageDestinationID)
-        return;
-
-    WTF::switchOn(*messageSender, [&] (auto sender) {
-        protect(sender.get())->send(WTF::move(message), *messageDestinationID);
-    });
-}
-
 void RemoteObjectRegistry::sendInvocation(const RemoteObjectInvocation& invocation)
 {
-    if (auto& replyInfo = invocation.replyInfo()) {
-        ASSERT(!m_pendingReplies.contains(replyInfo->replyID));
-        m_pendingReplies.add(replyInfo->replyID, backgroundActivity("RemoteObjectRegistry invocation"_s));
-    }
+    if (auto& replyInfo = invocation.replyInfo())
+        addPendingReply(replyInfo->replyID);
 
     send(Messages::RemoteObjectRegistry::InvokeMethod(invocation));
 }
@@ -85,8 +68,7 @@ void RemoteObjectRegistry::invokeMethod(const RemoteObjectInvocation& invocation
 
 void RemoteObjectRegistry::callReplyBlock(IPC::Connection& connection, uint64_t replyID, const UserData& blockInvocation)
 {
-    bool wasRemoved = m_pendingReplies.remove(replyID);
-    ASSERT_UNUSED(wasRemoved, wasRemoved);
+    removePendingReply(replyID);
 
     @try {
         [m_remoteObjectRegistry.get() _callReplyWithID:replyID blockInvocation:blockInvocation];
@@ -98,8 +80,7 @@ void RemoteObjectRegistry::callReplyBlock(IPC::Connection& connection, uint64_t 
 
 void RemoteObjectRegistry::releaseUnusedReplyBlock(uint64_t replyID)
 {
-    bool wasRemoved = m_pendingReplies.remove(replyID);
-    ASSERT_UNUSED(wasRemoved, wasRemoved);
+    removePendingReply(replyID);
 
     [m_remoteObjectRegistry.get() _releaseReplyWithID:replyID];
 }

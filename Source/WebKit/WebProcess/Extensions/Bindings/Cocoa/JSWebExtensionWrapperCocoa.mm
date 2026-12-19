@@ -153,22 +153,6 @@ NSArray *toNSArray(JSContextRef context, JSValueRef value, Class containingObjec
     return dynamic_objc_cast<NSArray>(toNSObject(context, value, containingObjectsOfClass));
 }
 
-JSContext *toJSContext(JSContextRef context)
-{
-    ASSERT(context);
-    return [JSContext contextWithJSGlobalContextRef:JSContextGetGlobalContext(context)];
-}
-
-JSValue *toJSValue(JSContextRef context, JSValueRef value)
-{
-    ASSERT(context);
-
-    if (!value)
-        return nil;
-
-    return [JSValue valueWithJSValueRef:value inContext:toJSContext(context)];
-}
-
 JSValueRef toJSValueRef(JSContextRef context, id object)
 {
     ASSERT(context);

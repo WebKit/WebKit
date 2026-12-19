@@ -46,7 +46,7 @@
 #import "GlobalFindInPageState.h"
 #import "IconLoadingDelegate.h"
 #import "ImageAnalysisUtilities.h"
-#import "JavaScriptEvaluationResult.h"
+#import "JavaScriptEvaluationResultUIProcess.h"
 #import "LegacySessionStateCoding.h"
 #import "Logging.h"
 #import "MediaPlaybackState.h"
@@ -72,6 +72,7 @@
 #import "TextExtractionURLCache.h"
 #import "UIDelegate.h"
 #import "UIKitUtilities.h"
+#import "UIRemoteObjectRegistry.h"
 #import "UserMediaPermissionRequestProxy.h"
 #import "VideoPresentationManagerProxy.h"
 #import "ViewGestureController.h"
@@ -1596,7 +1597,7 @@ NODELETE static WKMediaPlaybackState toWKMediaPlaybackState(WebKit::MediaPlaybac
         }
 
         RetainPtr<id> value = [arguments objectForKey:keyString.get()];
-        auto serializedValue = WebKit::JavaScriptEvaluationResult::extract(value.get());
+        auto serializedValue = WebKit::extractJavaScriptEvaluationResult(value.get());
         if (!serializedValue) {
             errorMessage = @"Function argument values must be one of the following types, or contain only the following types: NSNumber, NSNull, NSDate, NSString, NSArray, and NSDictionary";
             break;
@@ -1653,7 +1654,7 @@ NODELETE static WKMediaPlaybackState toWKMediaPlaybackState(WebKit::MediaPlaybac
         auto rawHandler = (void (^)(id, NSError *))handler.get();
         if (!result)
             return rawHandler(nil, nsErrorFromExceptionDetails(result.error()).get());
-        rawHandler(result->toID().get(), nil);
+        rawHandler(WebKit::toID(WTF::move(*result)).get(), nil);
     });
 }
 
@@ -5032,8 +5033,11 @@ static RetainPtr<NSArray> wkTextManipulationErrors(NSArray<_WKTextManipulationIt
 #if PLATFORM(MAC)
     return _impl->remoteObjectRegistry();
 #else
-    if (!_remoteObjectRegistry)
-        _remoteObjectRegistry = adoptNS([[_WKRemoteObjectRegistry alloc] _initWithWebPageProxy:*_page]);
+    if (!_remoteObjectRegistry) {
+        RetainPtr remoteObjectRegistry = adoptNS([[_WKRemoteObjectRegistry alloc] init]);
+        [remoteObjectRegistry _setRemoteObjectRegistry:WebKit::UIRemoteObjectRegistry::create(remoteObjectRegistry.get(), Ref { *_page })];
+        _remoteObjectRegistry = WTF::move(remoteObjectRegistry);
+    }
 
     return _remoteObjectRegistry.get();
 #endif

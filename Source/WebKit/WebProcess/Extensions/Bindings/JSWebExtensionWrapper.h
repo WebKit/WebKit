@@ -29,6 +29,7 @@
 
 #include "Protected.h"
 #include "WebExtensionMessage.h"
+#include "WebExtensionUtilities.h"
 #include <JavaScriptCore/APICast.h>
 #include <JavaScriptCore/JSCJSValuePropertyInlines.h>
 #include <JavaScriptCore/JSCellInlines.h>
@@ -100,11 +101,6 @@ enum class NullStringPolicy : uint8_t {
     NullAndUndefinedAsNullString
 };
 
-enum class NullOrEmptyString : bool {
-    NullStringAsNull,
-    NullStringAsEmptyString
-};
-
 enum class NullValuePolicy : bool {
     NotAllowed,
     Allowed,
@@ -117,11 +113,6 @@ enum class ValuePolicy : bool {
 
 RefPtr<WebFrame> toWebFrame(JSContextRef);
 RefPtr<WebPage> toWebPage(JSContextRef);
-
-inline RefPtr<OpaqueJSString> toJSString(const String& string)
-{
-    return createJSString(string);
-}
 
 inline JSValueRef toJSValueRefOrJSNull(JSContextRef context, JSValueRef value)
 {
@@ -193,24 +184,14 @@ RefPtr<WebExtensionCallbackHandler> toJSCallbackHandler(JSContextRef, JSValueRef
 
 String toString(JSContextRef, JSValueRef, NullStringPolicy = NullStringPolicy::NullAndUndefinedAsNullString);
 
-String toString(JSStringRef);
-
-JSObjectRef toJSError(JSContextRef, const String&);
-
 JSValueRef deserializeJSONString(JSContextRef, const String& jsonString);
-String serializeJSObject(JSContextRef, JSValueRef, JSValueRef* exception);
 
 // Serializes with structured clone when requested, otherwise as JSON. Returns nothing when the value
 // cannot be serialized, and structured clone also sets the exception.
 std::optional<WebExtensionMessage> serializeMessage(JSContextRef, JSValueRef, bool useStructuredClone, JSValueRef* exception);
 std::optional<WebExtensionMessage> serializeMessage(JSContextRef, JSValueRef, bool useStructuredClone, String& outExceptionString);
 
-String toJSONString(JSContextRef, JSValueRef);
 String toSortedJSONString(JSContextRef, JSValueRef);
-bool isFunction(JSContextRef, JSValueRef);
-bool isDictionary(JSContextRef, JSValueRef);
-bool isRegularExpression(JSContextRef, JSValueRef);
-bool isThenable(JSContextRef, JSValueRef);
 
 JSValueRef fromArray(JSContextRef, Vector<Protected<JSValueRef>>&&);
 JSValueRef fromArray(JSContextRef, Vector<size_t>&&);
@@ -221,7 +202,6 @@ JSValueRef fromMessageJSON(JSContextRef, JSStringRef messageJSON);
 JSValueRef fromObject(JSContextRef, HashMap<String, Protected<JSValueRef>>&&);
 JSValueRef makeEnumObject(JSContextRef, std::initializer_list<std::pair<ASCIILiteral, ASCIILiteral>> entries);
 
-JSValueRef toJSValueRef(JSContextRef, const String&, NullOrEmptyString = NullOrEmptyString::NullStringAsEmptyString);
 JSValueRef toJSValueRef(JSContextRef, const URL&, NullOrEmptyString = NullOrEmptyString::NullStringAsEmptyString);
 
 JSValueRef toWindowObject(JSContextRef, WebFrame&);
@@ -240,10 +220,7 @@ inline JSValueRef toJSValueRefOrJSNull(JSContextRef context, RefPtr<JSON::Object
 id toNSObject(JSContextRef, JSValueRef, Class containingObjectsOfClass = Nil, NullValuePolicy = NullValuePolicy::NotAllowed, ValuePolicy = ValuePolicy::Recursive);
 NSDictionary *toNSDictionary(JSContextRef, JSValueRef, NullValuePolicy = NullValuePolicy::NotAllowed, ValuePolicy = ValuePolicy::Recursive);
 
-JSContext *toJSContext(JSContextRef);
-
 NSArray *toNSArray(JSContextRef, JSValueRef, Class containingObjectsOfClass = NSObject.class);
-JSValue *toJSValue(JSContextRef, JSValueRef);
 
 JSValueRef toJSValueRef(JSContextRef, id);
 

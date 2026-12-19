@@ -47,10 +47,6 @@ namespace WebCore {
 struct SerializedNode;
 }
 
-namespace API {
-class Object;
-}
-
 namespace WebKit {
 
 struct JSHandleInfo;
@@ -83,43 +79,26 @@ public:
 
     JSObjectID root() const { return m_root; }
     const Map& map() const LIFETIME_BOUND { return m_map; }
+    Map& map() LIFETIME_BOUND { return m_map; }
 
     String toString() const;
-
-#if PLATFORM(COCOA)
-    static std::optional<JavaScriptEvaluationResult> extract(id);
-    RetainPtr<id> toID();
-#endif
 
 #if USE(GLIB)
     static std::optional<JavaScriptEvaluationResult> extract(GVariant*);
     GRefPtr<JSCValue> toJSC();
 #endif
 
-    static std::optional<JavaScriptEvaluationResult> extract(JSGlobalContextRef, JSValueRef);
     Protected<JSValueRef> toJS(JSGlobalContextRef);
 
-    static std::optional<JavaScriptEvaluationResult> extract(API::Object*);
-    RefPtr<API::Object> toAPI();
-
-private:
     static JavaScriptEvaluationResult jsUndefined();
 
-#if PLATFORM(COCOA)
-    class ObjCExtractor;
-    class ObjCInserter;
-#endif
-
+private:
 #if USE(GLIB)
     class GLibExtractor;
     // GLib uses JS for insertion.
 #endif
 
-    class JSExtractor;
     class JSInserter;
-
-    class APIExtractor;
-    class APIInserter;
 
     Map m_map;
     JSObjectID m_root;

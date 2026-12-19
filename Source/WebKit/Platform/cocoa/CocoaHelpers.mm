@@ -33,9 +33,9 @@
 #if ENABLE(WK_WEB_EXTENSIONS)
 
 #import "APIData.h"
-#import "JSWebExtensionWrapper.h"
 #import "Logging.h"
 #import "WKNSData.h"
+#import "WebExtensionUtilities.h"
 #import <JavaScriptCore/JavaScriptCore.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/FileSystem.h>

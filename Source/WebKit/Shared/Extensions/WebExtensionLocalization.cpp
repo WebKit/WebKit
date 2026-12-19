@@ -29,7 +29,6 @@
 #if ENABLE(WK_WEB_EXTENSIONS)
 
 #include "Logging.h"
-#include "WebExtension.h"
 #include "WebExtensionUtilities.h"
 #include <JavaScriptCore/RegularExpression.h>
 #include <wtf/Borrow.h>
@@ -55,48 +54,6 @@ static constexpr auto predefinedMessageValueLeftToRight = "ltr"_s;
 static constexpr auto predefinedMessageValueRightToLeft = "rtl"_s;
 static constexpr auto predefinedMessageValueTextEdgeLeft = "left"_s;
 static constexpr auto predefinedMessageValueTextEdgeRight = "right"_s;
-
-WebExtensionLocalization::WebExtensionLocalization(WebExtension& webExtension)
-{
-    auto defaultLocaleString = webExtension.defaultLocale();
-    if (defaultLocaleString.isEmpty()) {
-        RELEASE_LOG_DEBUG(Extensions, "No default locale provided");
-        loadRegionalLocalization(nullptr, nullptr, nullptr, emptyString(), emptyString());
-        return;
-    }
-
-    RefPtr defaultLocaleJSON = localizationJSONForWebExtension(webExtension, defaultLocaleString);
-    if (!defaultLocaleJSON) {
-        RELEASE_LOG_DEBUG(Extensions, "No localization found for default locale %s", defaultLocaleString);
-        loadRegionalLocalization(nullptr, nullptr, nullptr, emptyString(), emptyString());
-        return;
-    }
-
-    RELEASE_LOG_DEBUG(Extensions, "Loaded default locale %s", defaultLocaleString);
-
-    auto bestLocaleString = webExtension.bestMatchLocale();
-    auto defaultLocaleComponents = parseLocale(defaultLocaleString.impl());
-    auto bestLocaleComponents = parseLocale(bestLocaleString.impl());
-    String bestLocaleLanguageOnlyString = bestLocaleComponents.languageCode.get();
-
-    RELEASE_LOG_DEBUG(Extensions, "Best locale is %s", bestLocaleString);
-
-    RefPtr<JSON::Object> languageJSON;
-    if (!bestLocaleLanguageOnlyString.isEmpty() && bestLocaleLanguageOnlyString != defaultLocaleString) {
-        languageJSON = localizationJSONForWebExtension(webExtension, bestLocaleLanguageOnlyString);
-        if (languageJSON)
-            RELEASE_LOG_DEBUG(Extensions, "Loaded language-only locale %s", bestLocaleLanguageOnlyString);
-    }
-
-    RefPtr<JSON::Object> regionalJSON;
-    if (bestLocaleString != bestLocaleLanguageOnlyString && bestLocaleString != defaultLocaleString) {
-        regionalJSON = localizationJSONForWebExtension(webExtension, bestLocaleString);
-        if (regionalJSON)
-            RELEASE_LOG_DEBUG(Extensions, "Loaded regional locale %s", bestLocaleString);
-    }
-
-    loadRegionalLocalization(regionalJSON, languageJSON, defaultLocaleJSON, bestLocaleString);
-}
 
 WebExtensionLocalization::WebExtensionLocalization(RefPtr<JSON::Object> localizedJSON, const String& uniqueIdentifier)
 {
@@ -237,25 +194,6 @@ String WebExtensionLocalization::localizedStringForString(const String& sourceSt
     }
 
     return localizedString;
-}
-
-RefPtr<JSON::Object> WebExtensionLocalization::localizationJSONForWebExtension(WebExtension& webExtension, const String& locale)
-{
-    StringBuilder pathBuilder;
-    pathBuilder.append("_locales/"_s);
-    pathBuilder.append(locale);
-    pathBuilder.append("/messages.json"_s);
-
-    auto path = pathBuilder.toString();
-
-    auto jsonStringResult = webExtension.resourceStringForPath(path, WebExtension::CacheResult::No, WebExtension::SuppressNotFoundErrors::Yes);
-    if (!jsonStringResult) {
-        webExtension.recordErrorIfNeeded(jsonStringResult.error());
-        return nullptr;
-    }
-
-    RefPtr json = JSON::Value::parseJSON(jsonStringResult.value());
-    return json ? json->asObject() : nullptr;
 }
 
 Ref<JSON::Object> WebExtensionLocalization::predefinedMessages()

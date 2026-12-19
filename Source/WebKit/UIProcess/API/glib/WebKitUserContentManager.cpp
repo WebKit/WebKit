@@ -22,7 +22,7 @@
 
 #include "APISerializedScriptValue.h"
 #include "InjectUserScriptImmediately.h"
-#include "JavaScriptEvaluationResult.h"
+#include "JavaScriptEvaluationResultWebProcess.h"
 #include "WebKitInitialize.h"
 #include "WebKitUserContentManagerPrivate.h"
 #include "WebKitUserContentPrivate.h"
@@ -291,7 +291,7 @@ struct _WebKitScriptMessageReply {
 
     void sendValue(JSCValue* value)
     {
-        if (auto result = JavaScriptEvaluationResult::extract(API::SerializedScriptValue::deserializationContext().get(), jscValueGetJSValue(value)))
+        if (auto result = extractJavaScriptEvaluationResult(API::SerializedScriptValue::deserializationContext().get(), jscValueGetJSValue(value)))
             return completionHandler(WTF::move(*result));
         completionHandler(makeUnexpected(String()));
     }

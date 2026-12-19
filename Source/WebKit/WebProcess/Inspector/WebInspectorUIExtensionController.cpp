@@ -30,7 +30,7 @@
 
 #if ENABLE(INSPECTOR_EXTENSIONS)
 
-#include "JavaScriptEvaluationResult.h"
+#include "JavaScriptEvaluationResultWebProcess.h"
 #include "Logging.h"
 #include "RunJavaScriptResult.h"
 #include "WebInspectorUI.h"
@@ -303,7 +303,7 @@ void WebInspectorUIExtensionController::evaluateScriptForExtension(const Inspect
 
         JSC::JSValue resultPayload = objectResult->get(frontendGlobalObject, JSC::Identifiers::resultAtom());
 
-        if (auto extracted = JavaScriptEvaluationResult::extract(JSContextGetGlobalContext(toRef(frontendGlobalObject)), toRef(frontendGlobalObject, resultPayload)))
+        if (auto extracted = extractJavaScriptEvaluationResult(JSContextGetGlobalContext(toRef(frontendGlobalObject)), toRef(frontendGlobalObject, resultPayload)))
             completionHandler(WTF::move(*extracted), std::nullopt);
         else
             completionHandler(makeUnexpected(std::nullopt), std::nullopt);
@@ -495,7 +495,7 @@ void WebInspectorUIExtensionController::evaluateScriptInExtensionTab(const Inspe
 
         JSC::JSValue resultPayload = objectResult->get(frontendGlobalObject, JSC::Identifiers::resultAtom());
 
-        if (auto extracted = JavaScriptEvaluationResult::extract(JSContextGetGlobalContext(toRef(frontendGlobalObject)), toRef(frontendGlobalObject, resultPayload)))
+        if (auto extracted = extractJavaScriptEvaluationResult(JSContextGetGlobalContext(toRef(frontendGlobalObject)), toRef(frontendGlobalObject, resultPayload)))
             completionHandler(WTF::move(*extracted), std::nullopt);
         else
             completionHandler(makeUnexpected(std::nullopt), std::nullopt);
