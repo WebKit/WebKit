@@ -81,6 +81,14 @@ struct WKWebExtensionAPIStorageTests {
         try await manager.run()
     }
 
+    private func contextErrors(whileRunning backgroundScript: String) async throws -> [String] {
+        let manager = try loadWebExtension(manifest: storageManifest, resources: ["background.js": backgroundScript])
+        try await manager.run()
+
+        let context = try #require(manager.context)
+        return context.errors.map(\.localizedDescription)
+    }
+
     @Test
     func errors() async throws {
         try await loadAndRun(
@@ -560,6 +568,64 @@ struct WKWebExtensionAPIStorageTests {
                 browser.test.notifyPass()
                 """
         )
+    }
+
+    @Test(arguments: ["null", "undefined", "null, undefined", "undefined, null"])
+    func getAllItemsWithoutCallbackDoesNotRecordContextError(callArguments: String) async throws {
+        let contextErrors = try await contextErrors(
+            whileRunning: """
+                await browser.storage.local.set({ theme: 'dark', fontSize: 14, recentSites: ['example.com', 'webkit.org'] })
+
+                const items = await browser.storage.local.get(\(callArguments))
+                browser.test.assertDeepEq(items, { theme: 'dark', fontSize: 14, recentSites: ['example.com', 'webkit.org'] }, 'Should return every stored item')
+
+                browser.test.notifyPass()
+                """
+        )
+
+        #expect(contextErrors.isEmpty, "An unspecified callback should not record an error: \(contextErrors)")
+    }
+
+    @Test
+    func explicitNullAndUndefinedCallbacksDoNotRecordContextError() async throws {
+        let contextErrors = try await contextErrors(
+            whileRunning: """
+                await browser.storage.local.set({ theme: 'dark', fontSize: 14 }, null)
+                browser.test.assertDeepEq(await browser.storage.local.get('theme', null), { theme: 'dark' }, 'Should return the requested item')
+
+                await browser.storage.local.remove('theme', undefined)
+                browser.test.assertDeepEq(await browser.storage.local.get(['theme', 'fontSize'], undefined), { fontSize: 14 }, 'Should no longer return the removed item')
+
+                await browser.storage.local.clear(null)
+                browser.test.assertDeepEq(await browser.storage.local.get(undefined), {}, 'Should return nothing after clearing')
+
+                browser.test.notifyPass()
+                """
+        )
+
+        #expect(contextErrors.isEmpty, "An unspecified callback should not record an error: \(contextErrors)")
+    }
+
+    @Test
+    func getWithCallbackReturnsItemsWithoutRecordingContextError() async throws {
+        let contextErrors = try await contextErrors(
+            whileRunning: """
+                await browser.storage.local.set({ theme: 'dark', fontSize: 14 })
+
+                const allItems = await new Promise(resolve => browser.storage.local.get(null, resolve))
+                browser.test.assertDeepEq(allItems, { theme: 'dark', fontSize: 14 }, 'Callback should receive every stored item')
+
+                const someItems = await new Promise(resolve => browser.storage.local.get(['theme'], resolve))
+                browser.test.assertDeepEq(someItems, { theme: 'dark' }, 'Callback should receive the requested item')
+
+                const callbackOnly = await new Promise(resolve => browser.storage.local.get(resolve))
+                browser.test.assertDeepEq(callbackOnly, { theme: 'dark', fontSize: 14 }, 'A lone callback should receive every stored item')
+
+                browser.test.notifyPass()
+                """
+        )
+
+        #expect(contextErrors.isEmpty, "A function callback should not record an error: \(contextErrors)")
     }
 
     @Test
