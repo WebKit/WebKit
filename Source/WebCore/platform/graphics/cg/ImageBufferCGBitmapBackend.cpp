@@ -52,16 +52,15 @@ NODELETE static CGBitmapInfo bitmapInfoForPixelFormat(PixelFormat pixelFormat)
     if (pixelFormat == PixelFormat::RGBA16)
         return static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedLast) | static_cast<CGBitmapInfo>(kCGBitmapByteOrder16Little);
 #endif
-#if !ENABLE(PIXEL_FORMAT_RGBA16F) && !ENABLE(PIXEL_FORMAT_RGBA16)
-    UNUSED_PARAM(pixelFormat);
-#endif
+    if (pixelFormat == PixelFormat::BGRX8)
+        return static_cast<CGBitmapInfo>(kCGImageAlphaNoneSkipFirst) | static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Host);
     return static_cast<CGBitmapInfo>(kCGImageAlphaPremultipliedFirst) | static_cast<CGBitmapInfo>(kCGBitmapByteOrder32Host);
 }
 
 std::unique_ptr<ImageBufferCGBitmapBackend> ImageBufferCGBitmapBackend::create(const ImageBufferParameters& parameters, const ImageBufferCreationContext&)
 {
     auto pixelFormat = parameters.bufferFormat.pixelFormat;
-    ASSERT(pixelFormat == PixelFormat::BGRA8
+    ASSERT(pixelFormat == PixelFormat::BGRA8 || pixelFormat == PixelFormat::BGRX8
 #if ENABLE(PIXEL_FORMAT_RGBA16F)
         || pixelFormat == PixelFormat::RGBA16F
 #endif
