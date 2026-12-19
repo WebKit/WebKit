@@ -487,7 +487,7 @@ void PlatformCALayerCocoa::copyContentsFromLayer(PlatformCALayer* layer)
     END_BLOCK_OBJC_EXCEPTIONS
 }
 
-PlatformCALayer* PlatformCALayerCocoa::superlayer() const
+RefPtr<PlatformCALayer> PlatformCALayerCocoa::superlayer() const
 {
     void* superlayer = (__bridge void*)[m_layer superlayer];
     if (!superlayer)

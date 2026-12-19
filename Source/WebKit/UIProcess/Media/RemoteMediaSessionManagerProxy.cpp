@@ -94,9 +94,9 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteMediaSessionManagerAudioHardwareListener);
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteMediaSessionManagerProxy);
 
-NODELETE static WeakPtr<RemoteMediaSessionManagerProxy>& singletonWeakPtr()
+NODELETE static ThreadSafeWeakPtr<RemoteMediaSessionManagerProxy>& singletonWeakPtr()
 {
-    static NeverDestroyed<WeakPtr<RemoteMediaSessionManagerProxy>> singleton;
+    static NeverDestroyed<ThreadSafeWeakPtr<RemoteMediaSessionManagerProxy>> singleton;
     return singleton;
 }
 
@@ -109,7 +109,7 @@ Ref<RemoteMediaSessionManagerProxy> RemoteMediaSessionManagerProxy::singleton()
 
 RefPtr<RemoteMediaSessionManagerProxy> RemoteMediaSessionManagerProxy::singletonIfCreated()
 {
-    return singletonWeakPtr().get();
+    return singletonWeakPtr();
 }
 
 RemoteMediaSessionManagerProxy::RemoteMediaSessionManagerProxy()

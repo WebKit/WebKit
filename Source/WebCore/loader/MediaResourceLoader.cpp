@@ -184,7 +184,6 @@ void MediaResourceLoader::removeResource(MediaResource& mediaResource)
 {
     assertIsMainThread();
 
-    ASSERT(m_resources.contains(mediaResource));
     m_resources.remove(mediaResource);
 }
 

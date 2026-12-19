@@ -65,7 +65,7 @@ NODELETE static RefPtr<LibWebRTCAudioModule> audioModuleFromSource(RealtimeMedia
 RefPtr<AudioMediaStreamTrackRenderer> AudioTrackPrivateMediaStream::createRenderer(AudioTrackPrivateMediaStream& stream)
 {
     return AudioMediaStreamTrackRenderer::create(AudioMediaStreamTrackRenderer::Init {
-        [stream = WeakPtr { stream }] {
+        [stream = ThreadSafeWeakPtr { stream }] {
             if (RefPtr protectedStream = stream)
                 protectedStream->createNewRenderer();
         }

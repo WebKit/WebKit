@@ -12,15 +12,15 @@
 #import <wtf/RefPtr.h>
 
 @implementation WKModelProcessModelLayer {
-    WeakPtr<WebKit::ModelProcessModelPlayerProxy> _player;
+    ThreadSafeWeakPtr<WebKit::ModelProcessModelPlayerProxy> _player;
 }
 
-- (void)setPlayer:(WeakPtr<WebKit::ModelProcessModelPlayerProxy>)player
+- (void)setPlayer:(ThreadSafeWeakPtr<WebKit::ModelProcessModelPlayerProxy>)player
 {
     _player = player;
 }
 
-- (WeakPtr<WebKit::ModelProcessModelPlayerProxy>)player
+- (ThreadSafeWeakPtr<WebKit::ModelProcessModelPlayerProxy>)player
 {
     return _player;
 }

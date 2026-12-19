@@ -55,7 +55,7 @@ public:
 
     void copyContentsFromLayer(PlatformCALayer*) override;
 
-    PlatformCALayer* superlayer() const override;
+    RefPtr<PlatformCALayer> superlayer() const override;
     void removeFromSuperlayer() override;
     void setSublayers(const PlatformCALayerList&) override;
     PlatformCALayerList sublayersForLogging() const override;

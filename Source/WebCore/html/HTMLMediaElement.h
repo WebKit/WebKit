@@ -663,7 +663,7 @@ public:
     void isVisibleInViewportChanged();
     void updateRateChangeRestrictions();
 
-    NODELETE WEBCORE_EXPORT const MediaResourceLoader* lastMediaResourceLoaderForTesting() const;
+    WEBCORE_EXPORT RefPtr<const MediaResourceLoader> lastMediaResourceLoaderForTesting() const;
 
 #if ENABLE(MEDIA_STREAM)
     void mediaStreamCaptureStarted();
@@ -1502,7 +1502,7 @@ private:
 
     std::unique_ptr<SleepDisabler> m_sleepDisabler;
 
-    WeakPtr<const MediaResourceLoader> m_lastMediaResourceLoaderForTesting;
+    ThreadSafeWeakPtr<const MediaResourceLoader> m_lastMediaResourceLoaderForTesting;
 
     std::optional<DynamicRangeMode> m_overrideDynamicRangeMode;
     PlatformDynamicRangeLimit m_platformDynamicRangeLimit { PlatformDynamicRangeLimit::initialValueForVideos() };

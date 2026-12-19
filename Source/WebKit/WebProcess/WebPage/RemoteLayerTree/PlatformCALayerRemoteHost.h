@@ -30,6 +30,8 @@
 namespace WebKit {
 
 class PlatformCALayerRemoteHost final : public PlatformCALayerRemote {
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(PlatformCALayerRemoteHost);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PlatformCALayerRemoteHost);
     friend class PlatformCALayerRemote;
 public:
     static Ref<PlatformCALayerRemote> create(WebCore::LayerHostingContextIdentifier, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);

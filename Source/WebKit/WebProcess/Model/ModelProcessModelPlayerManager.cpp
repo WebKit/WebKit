@@ -92,14 +92,14 @@ void ModelProcessModelPlayerManager::deleteModelProcessModelPlayer(WebCore::Mode
 
 void ModelProcessModelPlayerManager::didReceivePlayerMessage(IPC::Connection& connection, IPC::Decoder& decoder)
 {
-    if (const auto& player = m_players.get(WebCore::ModelPlayerIdentifier(decoder.destinationID())))
+    if (RefPtr player = m_players.get(WebCore::ModelPlayerIdentifier(decoder.destinationID())))
         player->didReceiveMessage(connection, decoder);
 }
 
 void ModelProcessModelPlayerManager::didUnloadModelProcessModelPlayer(WebCore::ModelPlayerIdentifier modelPlayerIdentifier)
 {
     auto previousPlayerCount = m_players.size();
-    if (const auto& player = m_players.take(modelPlayerIdentifier))
+    if (RefPtr player = m_players.take(modelPlayerIdentifier))
         player->didUnload();
     if (previousPlayerCount && !m_players.size())
         WebProcess::singleton().send(Messages::WebProcessPool::StoppedPlayingModels(), 0);

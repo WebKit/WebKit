@@ -32,6 +32,7 @@
 #import "MediaSelectionOption.h"
 #import "PlaybackSessionModel.h"
 #import "TimeRanges.h"
+#import "VideoPresentationInterfaceCocoa.h"
 #import <AVFoundation/AVTime.h>
 #import <wtf/LoggerHelper.h>
 #import <wtf/RetainPtr.h>
@@ -126,9 +127,9 @@ void PlaybackSessionInterfaceCocoa::exitInWindowFullscreen()
         model->exitInWindowFullscreen();
 }
 
-void PlaybackSessionInterfaceCocoa::setVideoPresentationInterface(WeakPtr<VideoPresentationInterfaceCocoa> videoPresentationInterface)
+void PlaybackSessionInterfaceCocoa::setVideoPresentationInterface(VideoPresentationInterfaceCocoa& videoPresentationInterface)
 {
-    m_videoPresentationInterface = WTF::move(videoPresentationInterface);
+    m_videoPresentationInterface = videoPresentationInterface;
 }
 
 void PlaybackSessionInterfaceCocoa::startObservingNowPlayingMetadata()

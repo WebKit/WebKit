@@ -9413,14 +9413,14 @@ Ref<PlatformMediaResourceLoader> HTMLMediaElement::mediaPlayerCreateResourceLoad
     auto destination = isVideo() ? FetchOptions::Destination::Video : FetchOptions::Destination::Audio;
     Ref mediaResourceLoader = MediaResourceLoader::create(protect(document()), *this, crossOrigin(), destination);
 
-    m_lastMediaResourceLoaderForTesting = mediaResourceLoader.get();
+    m_lastMediaResourceLoaderForTesting = mediaResourceLoader;
 
     return mediaResourceLoader;
 }
 
-const MediaResourceLoader* HTMLMediaElement::lastMediaResourceLoaderForTesting() const
+RefPtr<const MediaResourceLoader> HTMLMediaElement::lastMediaResourceLoaderForTesting() const
 {
-    return m_lastMediaResourceLoaderForTesting.get();
+    return m_lastMediaResourceLoaderForTesting;
 }
 
 bool HTMLMediaElement::mediaPlayerShouldUsePersistentCache() const
