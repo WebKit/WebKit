@@ -1,0 +1,38 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ AsyncOverflowScrollingEnabled=true ] -->
+<html>
+<head>
+<style>
+    body { margin: 0; }
+    .scroller {
+        width: 100px;
+        height: 100px;
+        overflow: auto;
+        scrollbar-width: none;
+        isolation: isolate;
+    }
+    .box {
+        position: absolute;
+        top: 0;
+        left: 150px;
+        width: 100px;
+        height: 100px;
+        transform: translateZ(0);
+        transform-style: preserve-3d;
+    }
+    .content {
+        width: 100px;
+        height: 100px;
+        background-color: green;
+    }
+    .spacer {
+        height: 500px;
+    }
+</style>
+</head>
+<body>
+    <div class="scroller">
+        <div class="box"><div class="content"></div></div>
+        <div class="spacer"></div>
+    </div>
+</body>
+</html>
