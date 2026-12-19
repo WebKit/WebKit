@@ -413,8 +413,7 @@ void ApplyStyleCommand::applyRelativeFontStyleChange(EditingStyle* style)
         RefPtr<MutableStyleProperties> inlineStyle = copyStyleOrCreateEmpty(protect(element->inlineStyle()));
         float currentFontSize = computedFontSize(node.get());
         float desiredFontSize = std::max(MinimumFontSize, startingFontSizes.get(node.get()) + style->fontSizeDelta());
-        RefPtr<CSSValue> value = inlineStyle->getPropertyCSSValue(CSSPropertyID::FontSize);
-        if (value) {
+        if (inlineStyle->hasProperty(CSSPropertyID::FontSize)) {
             element->removeInlineStyleProperty(CSSPropertyID::FontSize);
             currentFontSize = computedFontSize(node.get());
         }

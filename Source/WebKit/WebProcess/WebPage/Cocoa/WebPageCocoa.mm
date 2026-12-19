@@ -1852,12 +1852,7 @@ static std::optional<bool> elementHasHiddenVisibility(StyledElement* styledEleme
     RefPtr inlineStyle = styledElement->inlineStyle();
     if (!inlineStyle)
         return std::nullopt;
-
-    RefPtr value = dynamicDowncast<CSSKeywordValue>(inlineStyle->getPropertyCSSValue(CSSPropertyID::Visibility));
-    if (!value)
-        return false;
-
-    return value->valueID() == CSSValueID::Hidden;
+    return inlineStyle->propertyAsValueID(CSSPropertyID::Visibility) == CSSValueHidden;
 }
 
 void WebPage::createTextIndicatorForElementWithID(const String& elementID, CompletionHandler<void(RefPtr<WebCore::TextIndicator>&&)>&& completionHandler)

@@ -220,7 +220,7 @@ public:
 
     virtual bool matches(const Element& element) const { return !m_tagName || element.hasTagName(*m_tagName); }
     virtual bool hasAttribute() const { return false; }
-    virtual bool propertyExistsInStyle(const EditingStyle& style) const { return style.m_mutableStyle && protect(style.style())->getPropertyCSSValue(m_propertyID); }
+    virtual bool propertyExistsInStyle(const EditingStyle& style) const { return style.m_mutableStyle && protect(style.style())->hasProperty(m_propertyID); }
     virtual bool valueIsPresentInStyle(Element&, const EditingStyle&) const;
     virtual void addToStyle(Element*, EditingStyle*) const;
 
@@ -280,8 +280,8 @@ public:
             return false;
 
         Ref mutableStyle = *style.m_mutableStyle;
-        return mutableStyle->getPropertyCSSValue(CSSPropertyID::WebkitTextDecorationsInEffect)
-            || mutableStyle->getPropertyCSSValue(CSSPropertyID::TextDecorationLine);
+        return mutableStyle->hasProperty(CSSPropertyID::WebkitTextDecorationsInEffect)
+            || mutableStyle->hasProperty(CSSPropertyID::TextDecorationLine);
     }
 
     bool valueIsPresentInStyle(Element& element, const EditingStyle& style) const override
@@ -623,7 +623,7 @@ void EditingStyle::extractFontSizeDelta()
         return;
 
     RefPtr mutableStyle = style();
-    if (mutableStyle->getPropertyCSSValue(CSSPropertyID::FontSize)) {
+    if (mutableStyle->hasProperty(CSSPropertyID::FontSize)) {
         // Explicit font size overrides any delta.
         mutableStyle->removeProperty(CSSPropertyID::WebkitFontSizeDelta);
         return;
@@ -1014,7 +1014,7 @@ bool EditingStyle::conflictsWithInlineStyleOfElement(StyledElement& element, Ref
         if ((propertyID == CSSPropertyID::WhiteSpaceCollapse || propertyID == CSSPropertyID::TextWrapMode || propertyID == CSSPropertyID::WhiteSpaceTrim) && tabSpanNode(&element))
             continue;
 
-        if (propertyID == CSSPropertyID::WebkitTextDecorationsInEffect && inlineStyle->getPropertyCSSValue(CSSPropertyID::TextDecorationLine)) {
+        if (propertyID == CSSPropertyID::WebkitTextDecorationsInEffect && inlineStyle->hasProperty(CSSPropertyID::TextDecorationLine)) {
             if (!newInlineStyle)
                 return true;
             conflicts = true;
@@ -1025,10 +1025,10 @@ bool EditingStyle::conflictsWithInlineStyleOfElement(StyledElement& element, Ref
             }
         }
 
-        if (!inlineStyle->getPropertyCSSValue(propertyID))
+        if (!inlineStyle->hasProperty(propertyID))
             continue;
 
-        if (propertyID == CSSPropertyID::UnicodeBidi && inlineStyle->getPropertyCSSValue(CSSPropertyID::Direction)) {
+        if (propertyID == CSSPropertyID::UnicodeBidi && inlineStyle->hasProperty(CSSPropertyID::Direction)) {
             if (!newInlineStyle)
                 return true;
             conflicts = true;
@@ -1506,7 +1506,7 @@ void EditingStyle::removeStyleInContextNotOverridenByMatchedRules(StyledElement&
 {
     auto computedStyle = EditingStyle::create(context, PropertiesToInclude::EditingPropertiesInEffect);
     if (RefPtr computedStyleMutableStyle = computedStyle->m_mutableStyle) {
-        if (!computedStyleMutableStyle->getPropertyCSSValue(CSSPropertyID::BackgroundColor))
+        if (!computedStyleMutableStyle->hasProperty(CSSPropertyID::BackgroundColor))
             computedStyleMutableStyle->setProperty(CSSPropertyID::BackgroundColor, CSSValueID::Transparent);
 
         // If white-space differs from context, do not remove white-space longhand values.
@@ -1572,10 +1572,10 @@ void EditingStyle::removeDisplayPropertyFromSpanStyleIfRedundant(StyledElement& 
         return;
 
     Ref mutableStyle = *m_mutableStyle;
-    if (!styleFromMatchedRules.getPropertyCSSValue(CSSPropertyID::Display) && identifierForStyleProperty(mutableStyle, CSSPropertyID::Display) == CSSValueID::Inline)
+    if (!styleFromMatchedRules.hasProperty(CSSPropertyID::Display) && identifierForStyleProperty(mutableStyle, CSSPropertyID::Display) == CSSValueID::Inline)
         mutableStyle->removeProperty(CSSPropertyID::Display);
-    if (!styleFromMatchedRules.getPropertyCSSValue(CSSPropertyID::Float) && identifierForStyleProperty(mutableStyle, CSSPropertyID::Float) == CSSValueID::None)
-    mutableStyle->removeProperty(CSSPropertyID::Float);
+    if (!styleFromMatchedRules.hasProperty(CSSPropertyID::Float) && identifierForStyleProperty(mutableStyle, CSSPropertyID::Float) == CSSValueID::None)
+        mutableStyle->removeProperty(CSSPropertyID::Float);
 }
 
 
@@ -1622,7 +1622,7 @@ void EditingStyle::removeEquivalentProperties(T& style)
         }
 
         // Do not remove equivalent properties when they share a shorthand with non-equivalent ones, and the removal would prevent them from being serialized with the shorthand.
-        if (mutableStyle->getPropertyValue(shorthandID).isEmpty()) {
+        if (!mutableStyle->getPropertyValue(shorthandID).isEmpty()) {
             propertiesToRemove.append(property.id());
             continue;
         }
@@ -1686,9 +1686,7 @@ bool EditingStyle::convertPositionStyle()
 
 bool EditingStyle::isFloating()
 {
-    RefPtr v = protect(style())->getPropertyCSSValue(CSSPropertyID::Float);
-    RefPtr noneValue = CSSKeywordValue::create(CSSValueID::None);
-    return v && !v->equals(*noneValue);
+    return protect(style())->propertyAsValueID(CSSPropertyID::Float).value_or(CSSValueID::None) != CSSValueID::None;
 }
 
 int EditingStyle::legacyFontSize(Document& document) const
@@ -1975,7 +1973,7 @@ StyleChange::StyleChange(EditingStyle* style, const Position& position)
 
     // If unicode-bidi is present in mutableStyle and direction is not, then add direction to mutableStyle.
     // FIXME: Shouldn't this be done in getPropertiesNotIn?
-    if (mutableStyle->getPropertyCSSValue(CSSPropertyID::UnicodeBidi) && !protect(style->style())->getPropertyCSSValue(CSSPropertyID::Direction))
+    if (mutableStyle->hasProperty(CSSPropertyID::UnicodeBidi) && !protect(style->style())->hasProperty(CSSPropertyID::Direction))
         mutableStyle->setProperty(CSSPropertyID::Direction, protect(style->style())->getPropertyValue(CSSPropertyID::Direction));
 
     if (!mutableStyle->isEmpty())
