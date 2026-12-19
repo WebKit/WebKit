@@ -1,0 +1,7 @@
+
+PASS Adding a sheet restyles elements with the attribute of an [attr] selector
+PASS Adding a sheet restyles elements with the attribute of an [attr=value] selector
+PASS Adding a sheet restyles elements with the attribute of an [*|attr] selector
+PASS Adding a sheet restyles SVG elements with a mixed-case attribute
+PASS Removing a sheet restyles elements whose attribute was removed at the same time
+
