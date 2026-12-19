@@ -30,10 +30,13 @@
 #include "NodeName.h"
 #include "RenderSVGResourceFilterPrimitive.h"
 #include "SVGElementInlines.h"
+#include "SVGElementTypeHelpers.h"
+#include "SVGFEImageElement.h"
 #include "SVGParsingError.h"
 #include "SVGPropertyOwnerRegistry.h"
 #include "Settings.h"
 #include <wtf/NeverDestroyed.h>
+#include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -107,6 +110,19 @@ RefPtr<FilterEffect> SVGFilterPrimitiveStandardAttributes::filterEffect(const Fi
     if (RefPtr effect = m_effect)
         updateTaintsOrigin(*effect, inputs);
     return m_effect;
+}
+
+RefPtr<FilterEffect> SVGFilterPrimitiveStandardAttributes::filterEffectForBackdrop(const FilterEffectVector& inputs, const GraphicsContext& destinationContext, const FilterEffectPlacement& placement)
+{
+    // A regular filter can share this element, but its source and input restrictions may differ.
+    SetForScope placementScope(m_effectPlacement, placement);
+    RefPtr effect = createFilterEffect(inputs, destinationContext);
+    if (!effect)
+        return nullptr;
+    updateTaintsOrigin(*effect, inputs);
+    if (auto* image = dynamicDowncast<SVGFEImageElement>(*this); image && !image->isOriginCleanForBackdrop())
+        effect->setTaintsOrigin(true);
+    return effect;
 }
 
 void SVGFilterPrimitiveStandardAttributes::updateTaintsOrigin(FilterEffect& effect, const FilterEffectVector& inputs) const

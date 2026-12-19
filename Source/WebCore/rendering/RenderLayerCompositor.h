@@ -263,6 +263,8 @@ public:
     void repaintOnCompositingChange(RenderLayer&, RenderLayerModelObject* repaintContainer);
 
     void repaintInCompositedAncestor(RenderLayer&, const LayoutRect&);
+    void setHasReferenceBackdropFilter(RenderLayer&, bool);
+    void repaintBackdropFilters(const RenderLayer& source, const std::optional<LayoutRect>& = std::nullopt);
     
     // Notify us that a layer has been removed
     void layerWillBeRemoved(RenderLayer& parent, RenderLayer& child);
@@ -695,6 +697,7 @@ private:
 
     bool m_isTrackingRepaints { false }; // Used for testing.
 
+    InlineWeakKeyHashSet<RenderLayer> m_referenceBackdropLayers;
     unsigned m_contentLayersCount { 0 };
     unsigned m_layersWithTiledBackingCount { 0 };
     unsigned m_layerFlushCount { 0 };

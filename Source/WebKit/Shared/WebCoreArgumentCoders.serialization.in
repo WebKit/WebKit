@@ -6964,7 +6964,8 @@ header: <WebCore/Filter.h>
 [OptionSet] enum class WebCore::FilterRenderingOption : uint8_t {
     ShowDebugOverlay,
     FastAndLowQuality,
-    ApplyToSVGRenderer
+    ApplyToSVGRenderer,
+    ApplyToBackdrop
 };
 
 header: <WebCore/FEComponentTransfer.h>

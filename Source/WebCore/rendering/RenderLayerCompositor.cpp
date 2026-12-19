@@ -2346,6 +2346,10 @@ void RenderLayerCompositor::layerStyleChanged(Style::Difference diff, RenderLaye
     if (diff == Style::DifferenceResult::Equal)
         return;
 
+    // A composited transform, opacity or background can change without painting its backing.
+    if (oldStyle && layer.isComposited())
+        repaintBackdropFilters(layer);
+
     // Create or destroy backing here so that code that runs during layout can reliably use isComposited() (though this
     // is only true for layers composited for direct reasons).
     // Also, it allows us to avoid a tree walk in updateCompositingLayers() when no layer changed its compositing state.
@@ -3266,6 +3270,67 @@ auto RenderLayerCompositor::attachWidgetContentLayersIfNecessary(RenderWidget& r
     }
 
     return result;
+}
+
+void RenderLayerCompositor::setHasReferenceBackdropFilter(RenderLayer& layer, bool hasReferenceFilter)
+{
+    if (hasReferenceFilter)
+        m_referenceBackdropLayers.add(layer);
+    else
+        m_referenceBackdropLayers.remove(layer);
+}
+
+void RenderLayerCompositor::repaintBackdropFilters(const RenderLayer& source, const std::optional<LayoutRect>& rect)
+{
+    if (m_referenceBackdropLayers.computeIsEmpty())
+        return;
+
+    std::optional<FloatRect> damage;
+    if (rect && !source.renderer().needsLayout())
+        damage = source.renderer().localToAbsoluteQuad(FloatRect(*rect)).boundingBox();
+
+    struct Backdrop {
+        Ref<GraphicsLayer> layer;
+        FloatRect bounds;
+    };
+    Vector<Backdrop, 4> backdrops;
+    for (CheckedRef target : m_referenceBackdropLayers | dereferenceView) {
+        if (!target->isComposited() || (rect && target.ptr() == &source))
+            continue;
+        CheckedPtr root = target->enclosingBackdropRoot();
+        if (!root || !source.isDescendantOf(*root))
+            continue;
+        RefPtr graphicsLayer = target->backing()->graphicsLayer();
+        if (!graphicsLayer || !graphicsLayer->drawsContent())
+            continue;
+        CheckedPtr box = target->renderBox();
+        if (!box)
+            continue;
+        if (box->needsLayout())
+            damage = std::nullopt;
+        FloatRect bounds;
+        if (damage)
+            bounds = box->localToAbsoluteQuad(FloatRect(box->borderBoxRect())).boundingBox();
+        backdrops.append({ graphicsLayer.releaseNonNull(), bounds });
+    }
+
+    // A displacement can move damage into the input of another backdrop. The set
+    // is unordered, so revisit skipped layers when the damaged area expands.
+    for (unsigned pass = 0; !backdrops.isEmpty(); ++pass) {
+        if (pass == RenderLayer::maximumBackdropFilterCaptures)
+            damage = std::nullopt;
+        auto count = backdrops.size();
+        backdrops.removeAllMatching([&](auto& backdrop) {
+            if (damage && !damage->intersects(backdrop.bounds))
+                return false;
+            if (damage)
+                damage->unite(backdrop.bounds);
+            protect(backdrop.layer)->setNeedsDisplay();
+            return true;
+        });
+        if (count == backdrops.size())
+            break;
+    }
 }
 
 void RenderLayerCompositor::repaintCompositedLayers()

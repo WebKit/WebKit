@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A displacement map derived from backdrop SourceAlpha passes through its primary input</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#fedisplacemnentmap-restrictions">
+<link rel="match" href="backdrop-filter-svg-source-alpha-ref.html">
+<style>
+  .scene { width: 120px; background: red }
+  .overlay { height: 80px; backdrop-filter: url(#displace) }
+</style>
+<div class="scene">
+  <div class="overlay"></div>
+</div>
+<svg width="0" height="0">
+  <filter id="displace" filterUnits="userSpaceOnUse" x="0" y="0" width="120" height="80">
+    <feOffset in="SourceAlpha" dx="0" dy="0" result="map"/>
+    <feFlood flood-color="lime" result="primary"/>
+    <feDisplacementMap in="primary" in2="map" xChannelSelector="A" yChannelSelector="A" scale="32"/>
+  </filter>
+</svg>

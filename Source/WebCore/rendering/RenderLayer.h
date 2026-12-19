@@ -61,6 +61,7 @@
 #include <WebCore/ScrollBehavior.h>
 #include <WebCore/ScrollIntoViewContainer.h>
 #include <WebCore/TransformationMatrix.h>
+#include <wtf/HashMap.h>
 #include <wtf/InlineWeakPtr.h>
 #include <wtf/Markable.h>
 #include <wtf/Range.h>
@@ -85,6 +86,7 @@ class ClipRectsCache;
 class HitTestRequest;
 class HitTestResult;
 class HitTestingTransformState;
+class ImageBuffer;
 class Region;
 namespace Paint {
 class ClipPathScope;
@@ -105,6 +107,8 @@ class RenderSVGResourceClipper;
 class RenderView;
 class Scrollbar;
 class TransformationMatrix;
+
+struct FilterGeometry;
 
 enum BorderRadiusClippingRule { IncludeSelfForBorderRadius, DoNotIncludeSelfForBorderRadius };
 enum IncludeSelfOrNot { IncludeSelf, ExcludeSelf };
@@ -906,6 +910,8 @@ public:
     {
         m_hasBackdropFilterDescendantsWithoutRoot = hasBackdropFilterDescendantsWithoutRoot;
     }
+    static constexpr unsigned maximumBackdropFilterCaptures = 32;
+    RenderLayer* enclosingBackdropRoot() const;
     bool canBeBackdropRoot() const { return m_canBeBackdropRoot; }
     bool isBackdropRoot() const { return hasBackdropFilterDescendantsWithoutRoot() && canBeBackdropRoot(); }
 
@@ -1034,6 +1040,23 @@ public:
 
     bool ancestorLayerIsDOMParent(const RenderLayer* ancestor) const;
 
+    struct BackdropFilterCapture {
+        // All captures in this walk use the full local border box at document scale.
+        // Cache earlier siblings' filtered images only during this paint.
+        struct Cache {
+            HashMap<CheckedRef<RenderLayer>, RefPtr<ImageBuffer>> images;
+            float remainingPixels { 4096 * 4096 };
+            bool failed { false };
+        };
+
+        RefPtr<ImageBuffer> captureSource(GraphicsContext&, OptionSet<PaintBehavior>, const FilterGeometry&);
+
+        CheckedRef<RenderLayer> root;
+        CheckedRef<RenderLayer> target;
+        Cache& cache;
+        bool reachedTarget { false };
+    };
+
     struct LayerPaintingInfo {
         LayerPaintingInfo(RenderLayer* inRootLayer, const LayoutRect& inDirtyRect, OptionSet<PaintBehavior> inPaintBehavior, const LayoutSize& inSubpixelOffset, RenderObject* inSubtreePaintRoot = nullptr, OverlapTestRequestMap* inOverlapTestRequests = nullptr, bool inRequireSecurityOriginAccessForWidgets = false)
             : rootLayer(inRootLayer)
@@ -1054,6 +1077,9 @@ public:
         bool requireSecurityOriginAccessForWidgets { false };
         CheckedPtr<RegionContext> regionContext;
         SUPPRESS_FORWARD_DECL_MEMBER Paint::SelectionFillTracker* selectionFillTracker { nullptr };
+        BackdropFilterCapture* backdropCapture { nullptr };
+        bool reachedBackdrop() const;
+        bool isBackdropRootForCapture(const RenderLayer&) const;
     };
 
 private:
@@ -1316,6 +1342,7 @@ private:
     void paintContentForRenderer(PaintInfo&, const LayerFragment&, const LayerPaintingInfo&);
     void paintRenderer(PaintInfo&, const LayerFragment&, const LayerPaintingInfo&);
     bool hitTestContentForRenderer(const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& rendererOrigin, HitTestFilter) const;
+    void paintBackdropFilter(GraphicsContext&, const LayerPaintingInfo&, const LayerFragment&);
     void paintBackgroundForFragments(const LayerFragments&, GraphicsContext&, GraphicsContext& transparencyLayerContext,
         const LayoutRect& transparencyPaintDirtyRect, bool haveTransparency, const LayerPaintingInfo&, OptionSet<PaintBehavior>, RenderObject* paintingRootForRenderer);
     void paintForegroundForFragments(const LayerFragments&, GraphicsContext&, GraphicsContext& transparencyLayerContext,

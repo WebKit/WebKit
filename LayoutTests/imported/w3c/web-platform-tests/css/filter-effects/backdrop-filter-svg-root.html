@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SVG backdrop filter stops at the nearest opacity group</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-2/#BackdropRoot">
+<link rel="match" href="backdrop-filter-svg-root-ref.html">
+<style>
+  .scene { width: 120px; background: fuchsia }
+  .group { position: relative; height: 80px; opacity: 0.6 }
+  .inside { width: 60px; height: 80px; background: red }
+  .overlay { position: absolute; inset: 0; backdrop-filter: url(#invert) }
+</style>
+<div class="scene">
+  <div class="group">
+    <div class="inside"></div>
+    <div class="overlay"></div>
+  </div>
+</div>
+<svg width="0" height="0">
+  <filter id="invert" color-interpolation-filters="sRGB">
+    <feColorMatrix values="-1 0 0 0 1  0 -1 0 0 1  0 0 -1 0 1  0 0 0 1 0"/>
+  </filter>
+</svg>

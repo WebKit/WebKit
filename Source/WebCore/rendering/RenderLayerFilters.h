@@ -60,7 +60,7 @@ public:
     NODELETE bool hasFilterThatShouldBeRestrictedBySecurityOrigin() const;
     bool hasSourceImage() const;
 
-    void updateReferenceFilterClients(const Style::Filter&);
+    void addReferenceFilterClients(const Style::Filter&);
     void removeReferenceFilterClients();
 
     static IntOutsets calculateOutsets(RenderElement&, const FloatRect& targetBoundingBox);
