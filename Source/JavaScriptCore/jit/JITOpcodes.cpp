@@ -343,6 +343,17 @@ void JIT::emit_op_not(const JSInstruction* currentInstruction)
     emitPutVirtualRegister(bytecode.m_dst, regT0);
 }
 
+void JIT::emitSlow_op_not(const JSInstruction* currentInstruction, Vector<SlowCaseEntry>::iterator& iter)
+{
+    linkAllSlowCases(iter);
+
+    auto bytecode = currentInstruction->as<OpNot>();
+    move(regT0, BaselineJITRegisters::JFalse::valueGPR);
+    nearCallThunk(CodeLocationLabel { vm().getCTIStub(valueIsFalseyGenerator).retaggedCode<NoPtrTag>() });
+    boxBoolean(regT0, regT0);
+    emitPutVirtualRegister(bytecode.m_dst, regT0);
+}
+
 void JIT::emit_op_jfalse(const JSInstruction* currentInstruction)
 {
     auto bytecode = currentInstruction->as<OpJfalse>();
