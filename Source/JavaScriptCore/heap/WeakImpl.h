@@ -99,12 +99,18 @@ inline WeakImpl::WeakImpl()
 
 inline void WeakImpl::initialize(JSValue jsValue, WeakHandleOwner* weakHandleOwner, void* context)
 {
+<<<<<<< HEAD
     ASSERT(state() == Deallocated);
     ASSERT(jsValue && jsValue.isCell());
     ASSERT(!(std::bit_cast<uintptr_t>(weakHandleOwner) & StateMask));
     m_jsValue.store<MemoryOrder::Relaxed>(JSValue::encode(jsValue));
     m_context.store<MemoryOrder::Relaxed>(context);
     m_weakHandleOwner.store<MemoryOrder::Relaxed>(std::bit_cast<uintptr_t>(weakHandleOwner) | Live);
+=======
+    // FIXME: Add ASSERT(heap()->hasHeapAccess() || heap()->worldIsStopped()) when merging to main.
+    ASSERT(Deallocated >= this->state());
+    m_weakHandleOwner = std::bit_cast<WeakHandleOwner*>(static_cast<uintptr_t>(Deallocated));
+>>>>>>> 31f80fdcb343 (Public API weak containers should take the API lock when clearing)
 }
 
 inline uintptr_t WeakImpl::stateWord()
