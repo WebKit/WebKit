@@ -1,0 +1,23 @@
+This test ensures a section becomes a region landmark when it gets a label after load, and stops being one when the label is removed.
+
+PASS: isRegion('labeled') === true
+PASS: isRegion('aria-label-later') === false
+PASS: isRegion('title-later') === false
+PASS: isRegion('aria-label-later') === true
+PASS: isRegion('title-later') === true
+PASS: isRegion('labeled') === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+First
+
+First content
+
+Second
+
+Second content
+
+Third
+
+Third content

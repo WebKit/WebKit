@@ -1,0 +1,43 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<section id="labeled" aria-label="First section"><h2>First</h2><p>First content</p></section>
+<section id="aria-label-later"><h2>Second</h2><p>Second content</p></section>
+<section id="title-later"><h2>Third</h2><p>Third content</p></section>
+
+<script>
+var output = "This test ensures a section becomes a region landmark when it gets a label after load, and stops being one when the label is removed.\n\n";
+
+function isRegion(id) {
+    var section = accessibilityController.accessibleElementById(id);
+    return !!section && `${section.role} ${section.subrole}`.toLowerCase().includes("landmarkregion");
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("isRegion('labeled')", "true");
+    output += expect("isRegion('aria-label-later')", "false");
+    output += expect("isRegion('title-later')", "false");
+
+    document.getElementById("aria-label-later").setAttribute("aria-label", "Second section");
+    document.getElementById("title-later").setAttribute("title", "Third section");
+    setTimeout(async function() {
+        output += await expectAsync("isRegion('aria-label-later')", "true");
+        output += await expectAsync("isRegion('title-later')", "true");
+
+        document.getElementById("labeled").removeAttribute("aria-label");
+        output += await expectAsync("isRegion('labeled')", "false");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
