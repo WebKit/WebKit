@@ -1584,6 +1584,7 @@ fast/css/caret-color-with-initial-color-property.html [ Skip ]
 fast/css/caret-color-with-inherited-color-property.html [ Skip ]
 fast/history/visited-link-caret-color.html [ Skip ]
 css3/color-filters/color-filter-caret-color.html [ Skip ]
+editing/selection/caret-repaint-after-collapse-in-moving-editing-host.html [ Skip ]
 
 # Not relevant for iOS.
 css3/color-filters/color-filter-ignore-semantic.html [ Skip ]
