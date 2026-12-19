@@ -6754,21 +6754,17 @@ static std::optional<WebArchiveSource> webArchiveSourceForNavigation(API::Naviga
 #if ENABLE(WEB_ARCHIVE)
 std::expected<WebPageProxy::DataStoreUpdateResult, WebCore::ResourceError> WebPageProxy::dataStoreForWebArchiveLoad(WebFrameProxy& frame, PolicyAction policyAction, NavigationType navigationType, API::Navigation& navigation)
 {
-    RefPtr<WebsiteDataStore> updatedWebsiteDataStore;
-    LoadedWebArchive loadedWebArchive { LoadedWebArchive::No };
     if (policyAction != PolicyAction::Use || navigationType == NavigationType::Reload)
-        return DataStoreUpdateResult { updatedWebsiteDataStore, loadedWebArchive };
+        return DataStoreUpdateResult { };
 
     // Only update data store of the page in main frame navigation.
     if (!frame.isMainFrame())
-        return DataStoreUpdateResult { updatedWebsiteDataStore, loadedWebArchive };
+        return DataStoreUpdateResult { };
 
     auto webArchiveSource = webArchiveSourceForNavigation(navigation);
-    loadedWebArchive = webArchiveSource ? LoadedWebArchive::Yes : LoadedWebArchive::No;
     if (!webArchiveSource) {
         // If data store is changed for archive load, switch back to original data store.
-        updatedWebsiteDataStore = m_browsingContextGroup->replacedDataStoreForWebArchiveLoad();
-        return DataStoreUpdateResult { updatedWebsiteDataStore, loadedWebArchive };
+        return DataStoreUpdateResult { m_browsingContextGroup->replacedDataStoreForWebArchiveLoad(), nullptr };
     }
 
 #if PLATFORM(MAC)
@@ -6780,15 +6776,13 @@ std::expected<WebPageProxy::DataStoreUpdateResult, WebCore::ResourceError> WebPa
     }
 #endif
 
-    if (RefPtr targetItem = navigation.targetItem(); targetItem && targetItem->browsingContextGroup() && targetItem->browsingContextGroup()->isForWebArchive()) {
-        updatedWebsiteDataStore = &targetItem->browsingContextGroup()->websiteDataStore();
-        return DataStoreUpdateResult { updatedWebsiteDataStore, loadedWebArchive };
-    }
+    RefPtr replacedDataStore = m_browsingContextGroup->isForWebArchive() ? m_browsingContextGroup->replacedDataStoreForWebArchiveLoad() : &websiteDataStore();
+    if (RefPtr targetItem = navigation.targetItem(); targetItem && targetItem->browsingContextGroup() && targetItem->browsingContextGroup()->isForWebArchive())
+        return DataStoreUpdateResult { &targetItem->browsingContextGroup()->websiteDataStore(), WTF::move(replacedDataStore) };
 
     Ref newWebsiteDataStore = WebsiteDataStore::createNonPersistent();
     newWebsiteDataStore->setStorageSiteValidationEnabled(websiteDataStore().storageSiteValidationEnabled());
-    updatedWebsiteDataStore = newWebsiteDataStore.ptr();
-    return DataStoreUpdateResult { updatedWebsiteDataStore, loadedWebArchive };
+    return DataStoreUpdateResult { WTF::move(newWebsiteDataStore), WTF::move(replacedDataStore) };
 }
 #endif
 
@@ -7043,7 +7037,6 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
     }
 
     RefPtr<WebsiteDataStore> replacedDataStoreForWebArchiveLoad;
-    LoadedWebArchive loadedWebArchive { LoadedWebArchive::No };
 #if ENABLE(WEB_ARCHIVE)
     // If websiteDataStore is specified by website policies, we should not update it.
     if (&this->websiteDataStore() == websiteDataStore.ptr()) {
@@ -7054,11 +7047,9 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
             receivedPolicyDecision(processInitiatingNavigation, PolicyAction::Ignore, &navigation, std::nullopt, WTF::move(navigationAction), WillContinueLoadInNewProcess::No, std::nullopt, WTF::move(message), WTF::move(completionHandler));
             return;
         }
-        auto& [updatedWebsiteDataStore, updatedLoadedWebArchive] = result.value();
-        loadedWebArchive = updatedLoadedWebArchive;
+        auto& [updatedWebsiteDataStore, replacedDataStore] = result.value();
         if (updatedWebsiteDataStore && updatedWebsiteDataStore.get() != websiteDataStore.ptr()) {
-            if (loadedWebArchive == LoadedWebArchive::Yes)
-                replacedDataStoreForWebArchiveLoad = m_browsingContextGroup->isForWebArchive() ? m_browsingContextGroup->replacedDataStoreForWebArchiveLoad() : websiteDataStore.ptr();
+            replacedDataStoreForWebArchiveLoad = replacedDataStore;
             websiteDataStore = *updatedWebsiteDataStore;
         }
     }
@@ -7152,7 +7143,6 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
         frame = protect(frame),
         processInitiatingNavigation = protect(processInitiatingNavigation),
         message = WTF::move(message),
-        loadedWebArchive,
         site,
         mainFrameSite,
         backForwardInheritedSite,
@@ -7249,7 +7239,6 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
                 bcgForNavigation = WTF::move(bcgForNavigation),
                 processNavigatingTo = WTF::move(processNavigatingTo),
                 processSwapRequestedByClient,
-                loadedWebArchive,
                 navigationUpgradeToHTTPSBehavior,
                 frameProcessNavigatingTo = WTF::move(frameProcessNavigatingTo),
                 backForwardInheritedSite = WTF::move(backForwardInheritedSite),
@@ -7278,7 +7267,7 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
                 }
 
                 protectedThis->receivedPolicyDecision(processInitiatingNavigation, policyAction, navigation.ptr(), std::nullopt, WTF::move(navigationAction), WillContinueLoadInNewProcess::Yes, std::nullopt, WTF::move(message), WTF::move(completionHandler));
-                protectedThis->continueNavigationInNewProcess(navigation, frame.get(), WTF::move(suspendedPage), bcgForNavigation, WTF::move(processNavigatingTo), processSwapRequestedByClient, ShouldTreatAsContinuingLoad::YesAfterNavigationPolicyDecision, std::nullopt, loadedWebArchive, navigationUpgradeToHTTPSBehavior, MonotonicTime { }, backForwardInheritedSite);
+                protectedThis->continueNavigationInNewProcess(navigation, frame.get(), WTF::move(suspendedPage), bcgForNavigation, WTF::move(processNavigatingTo), processSwapRequestedByClient, ShouldTreatAsContinuingLoad::YesAfterNavigationPolicyDecision, std::nullopt, navigationUpgradeToHTTPSBehavior, MonotonicTime { }, backForwardInheritedSite);
             };
 
             // A lost reply is not a hang: Connection::cancelAsyncReplyHandlers runs pending handlers with a
@@ -7390,10 +7379,10 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
         return continueWithProcessForNavigation(Ref { frame.process() }, nullptr, "Navigation is treated as same-site (archive load)"_s);
     }
 
-    selectProcessForNavigation(frame, navigation, processInitiatingNavigation, browsingContextGroup, websiteDataStore, policies.get(), site, mainFrameSite, sourceURL, processSwapRequestedByClient, lockdownMode, enhancedSecurity, loadedWebArchive, frameInfo, backForwardInheritedSite, WTF::move(continueWithProcessForNavigation));
+    selectProcessForNavigation(frame, navigation, processInitiatingNavigation, browsingContextGroup, websiteDataStore, policies.get(), site, mainFrameSite, sourceURL, processSwapRequestedByClient, lockdownMode, enhancedSecurity, frameInfo, backForwardInheritedSite, WTF::move(continueWithProcessForNavigation));
 }
 
-void WebPageProxy::selectProcessForNavigation(WebFrameProxy& frame, API::Navigation& navigation, WebProcessProxy& processInitiatingNavigation, BrowsingContextGroup& browsingContextGroup, WebsiteDataStore& websiteDataStore, API::WebsitePolicies* websitePolicies, const Site& site, const Site& mainFrameSite, const URL& sourceURL, ProcessSwapRequestedByClient processSwapRequestedByClient, WebProcessProxy::LockdownMode lockdownMode, EnhancedSecurity enhancedSecurity, LoadedWebArchive loadedWebArchive, const FrameInfoData& frameInfo, const std::optional<InheritedSite>& backForwardInheritedSite, CompletionHandler<void(Ref<WebProcessProxy>&&, SuspendedPageProxy*, ASCIILiteral)>&& completionHandler)
+void WebPageProxy::selectProcessForNavigation(WebFrameProxy& frame, API::Navigation& navigation, WebProcessProxy& processInitiatingNavigation, BrowsingContextGroup& browsingContextGroup, WebsiteDataStore& websiteDataStore, API::WebsitePolicies* websitePolicies, const Site& site, const Site& mainFrameSite, const URL& sourceURL, ProcessSwapRequestedByClient processSwapRequestedByClient, WebProcessProxy::LockdownMode lockdownMode, EnhancedSecurity enhancedSecurity, const FrameInfoData& frameInfo, const std::optional<InheritedSite>& backForwardInheritedSite, CompletionHandler<void(Ref<WebProcessProxy>&&, SuspendedPageProxy*, ASCIILiteral)>&& completionHandler)
 {
     browsingContextGroup.sharedProcessForSite(websiteDataStore, websitePolicies, protect(m_preferences), site, mainFrameSite, lockdownMode, enhancedSecurity, protect(m_configuration), frame.isMainFrame() ? IsMainFrame::Yes : IsMainFrame::No, [
         this,
@@ -7408,7 +7397,6 @@ void WebPageProxy::selectProcessForNavigation(WebFrameProxy& frame, API::Navigat
         processSwapRequestedByClient,
         lockdownMode,
         enhancedSecurity,
-        loadedWebArchive,
         frameInfo = FrameInfoData { frameInfo },
         websiteDataStore = Ref { websiteDataStore },
         backForwardInheritedSite,
@@ -7433,7 +7421,7 @@ void WebPageProxy::selectProcessForNavigation(WebFrameProxy& frame, API::Navigat
             return;
         }
         auto isolatedProcessType = frame->isMainFrame() ? WebProcessProxy::IsolatedProcessType::MainFrame : WebProcessProxy::IsolatedProcessType::SubFrame;
-        protect(m_configuration->processPool())->processForNavigation(*this, frame, navigation, processInitiatingNavigation, sourceURL, browsingContextGroup, isolatedProcessType, mainFrameSite, processSwapRequestedByClient, lockdownMode, enhancedSecurity, loadedWebArchive, frameInfo, WTF::move(websiteDataStore), backForwardInheritedSite, WTF::move(completionHandler));
+        protect(m_configuration->processPool())->processForNavigation(*this, frame, navigation, processInitiatingNavigation, sourceURL, browsingContextGroup, isolatedProcessType, mainFrameSite, processSwapRequestedByClient, lockdownMode, enhancedSecurity, frameInfo, WTF::move(websiteDataStore), backForwardInheritedSite, WTF::move(completionHandler));
     });
 }
 
@@ -7484,7 +7472,7 @@ void WebPageProxy::updateFrameProcessForSite(WebFrameProxy& frame, const API::Na
     auto& frameProcessSite = frame.frameProcess().site();
     if (!frameProcessSite || frame.frameProcess().isArchiveProcess() || site.isEmpty() || frameProcessSite == site)
         return;
-    frame.setProcess(browsingContextGroupForCommittingNavigation(&navigation)->ensureProcessForSite(site, mainFrameSite, protect(frame.frameProcess().process()), protect(m_preferences), LoadedWebArchive::No, BrowsingContextGroupUpdate::AddProcess));
+    frame.setProcess(browsingContextGroupForCommittingNavigation(&navigation)->ensureProcessForSite(site, mainFrameSite, protect(frame.frameProcess().process()), protect(m_preferences), BrowsingContextGroupUpdate::AddProcess));
 }
 
 void WebPageProxy::loadAlternateHTMLInProcessForNavigation(WebFrameProxy& mainFrame, API::Navigation& navigation)
@@ -7504,7 +7492,7 @@ void WebPageProxy::loadAlternateHTMLInProcessForNavigation(WebFrameProxy& mainFr
     enhancedSecurity = enhancedSecurityForSiteInBrowsingContextGroup(enhancedSecurity, isEnhancedSecurityExplicitlySet, browsingContextGroup, site, mainFrame);
 
     FrameInfoData frameInfo { mainFrame.frameName(), mainFrame.frameID(), std::nullopt, false, false, { } };
-    selectProcessForNavigation(mainFrame, navigation, protect(mainFrame.process()), browsingContextGroup, websiteDataStore, websitePolicies.get(), site, site, pageLoadState().url(), ProcessSwapRequestedByClient::No, lockdownMode, enhancedSecurity, LoadedWebArchive::No, frameInfo, std::nullopt, [
+    selectProcessForNavigation(mainFrame, navigation, protect(mainFrame.process()), browsingContextGroup, websiteDataStore, websitePolicies.get(), site, site, pageLoadState().url(), ProcessSwapRequestedByClient::No, lockdownMode, enhancedSecurity, frameInfo, std::nullopt, [
         this,
         protectedThis = Ref { *this },
         mainFrame = Ref { mainFrame },
@@ -7529,7 +7517,7 @@ void WebPageProxy::loadAlternateHTMLInProcessForNavigation(WebFrameProxy& mainFr
         if (process->coreProcessIdentifier() != mainFrame->process().coreProcessIdentifier()) {
             WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "loadAlternateHTMLInProcessForNavigation: Swapping process %i with process %i, reason=%" PUBLIC_LOG_STRING, mainFrame->process().processID(), process->processID(), reason);
             removeSuspendedPagesBeforeNavigation(process);
-            continueNavigationInNewProcess(navigation, mainFrame, nullptr, targetBrowsingContextGroup, WTF::move(process), ProcessSwapRequestedByClient::No, ShouldTreatAsContinuingLoad::YesAfterNavigationPolicyDecision, std::nullopt, LoadedWebArchive::No, NavigationUpgradeToHTTPSBehavior::BasedOnPolicy, MonotonicTime { }, std::nullopt);
+            continueNavigationInNewProcess(navigation, mainFrame, nullptr, targetBrowsingContextGroup, WTF::move(process), ProcessSwapRequestedByClient::No, ShouldTreatAsContinuingLoad::YesAfterNavigationPolicyDecision, std::nullopt, NavigationUpgradeToHTTPSBehavior::BasedOnPolicy, MonotonicTime { }, std::nullopt);
             return;
         }
 
@@ -7930,7 +7918,7 @@ void WebPageProxy::destroyProvisionalPage()
     m_provisionalPage = nullptr;
 }
 
-void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, WebFrameProxy& frame, RefPtr<SuspendedPageProxy>&& suspendedPage, BrowsingContextGroup& browsingContextGroup, Ref<WebProcessProxy>&& newProcessMoveIn, ProcessSwapRequestedByClient processSwapRequestedByClient, ShouldTreatAsContinuingLoad shouldTreatAsContinuingLoad, std::optional<NetworkResourceLoadIdentifier> existingNetworkResourceLoadIdentifierToResume, LoadedWebArchive loadedWebArchive, NavigationUpgradeToHTTPSBehavior navigationUpgradeToHTTPSBehavior, MonotonicTime originalNavigationStartTime, const std::optional<InheritedSite>& backForwardInheritedSite)
+void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, WebFrameProxy& frame, RefPtr<SuspendedPageProxy>&& suspendedPage, BrowsingContextGroup& browsingContextGroup, Ref<WebProcessProxy>&& newProcessMoveIn, ProcessSwapRequestedByClient processSwapRequestedByClient, ShouldTreatAsContinuingLoad shouldTreatAsContinuingLoad, std::optional<NetworkResourceLoadIdentifier> existingNetworkResourceLoadIdentifierToResume, NavigationUpgradeToHTTPSBehavior navigationUpgradeToHTTPSBehavior, MonotonicTime originalNavigationStartTime, const std::optional<InheritedSite>& backForwardInheritedSite)
 {
     Ref newProcess = WTF::move(newProcessMoveIn);
     WEBPAGEPROXY_RELEASE_LOG(Loading, "continueNavigationInNewProcess: newProcessPID=%i, hasSuspendedPage=%i", newProcess->processID(), !!suspendedPage);
@@ -7951,7 +7939,7 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
             committedMainFrame->didReceiveServerRedirectForProvisionalLoad(URL { navigation.currentRequest().url() });
         else
             committedMainFrame->didStartProvisionalLoad(URL { navigation.currentRequest().url() });
-        continueNavigationInNewProcess(navigation, *committedMainFrame, nullptr, browsingContextGroup, WTF::move(newProcess), processSwapRequestedByClient, shouldTreatAsContinuingLoad, existingNetworkResourceLoadIdentifierToResume, loadedWebArchive, navigationUpgradeToHTTPSBehavior, originalNavigationStartTime, backForwardInheritedSite);
+        continueNavigationInNewProcess(navigation, *committedMainFrame, nullptr, browsingContextGroup, WTF::move(newProcess), processSwapRequestedByClient, shouldTreatAsContinuingLoad, existingNetworkResourceLoadIdentifierToResume, navigationUpgradeToHTTPSBehavior, originalNavigationStartTime, backForwardInheritedSite);
         return;
     }
     navigation.setProcessID(newProcess->coreProcessIdentifier());
@@ -8112,7 +8100,7 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
         return;
     }
 
-    Ref frameProcess = browsingContextGroup.ensureProcessForSite(navigationSite, Site { mainFrame()->url() }, newProcess, preferences, loadedWebArchive, BrowsingContextGroupUpdate::None);
+    Ref frameProcess = browsingContextGroup.ensureProcessForSite(navigationSite, Site { mainFrame()->url() }, newProcess, preferences, BrowsingContextGroupUpdate::None);
     // Make sure we destroy any existing ProvisionalPageProxy object *before* we construct a new one.
     // It is important from the previous provisional page to unregister itself before we register a
     // new one to avoid confusion.
@@ -8181,7 +8169,7 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
             requestSite = Site { currentRequestURL },
             process,
             preventProcessShutdownScope = process->shutdownPreventingScope(),
-            loadedWebArchive
+            loadedWebArchive = browsingContextGroup.isForWebArchive() ? LoadedWebArchive::Yes : LoadedWebArchive::No
         ] () mutable {
             protectedThis->addAllowedFirstPartyForCookies(process, requestSite, loadedWebArchive, WTF::move(continuation));
         };
@@ -13984,7 +13972,7 @@ void WebPageProxy::performProcessSwapForNavigationResponse(API::Navigation& navi
 
         auto destinationWebProcessIdentifier = processForNavigation->coreProcessIdentifier();
 
-        continueNavigationInNewProcess(*navigation, *mainFrame, nullptr, browsingContextGroupForSwap, WTF::move(processForNavigation), ProcessSwapRequestedByClient::No, ShouldTreatAsContinuingLoad::YesAfterProvisionalLoadStarted, existingNetworkResourceLoadIdentifierToResume, LoadedWebArchive::No, NavigationUpgradeToHTTPSBehavior::BasedOnPolicy, originalNavigationStartTime, std::nullopt);
+        continueNavigationInNewProcess(*navigation, *mainFrame, nullptr, browsingContextGroupForSwap, WTF::move(processForNavigation), ProcessSwapRequestedByClient::No, ShouldTreatAsContinuingLoad::YesAfterProvisionalLoadStarted, existingNetworkResourceLoadIdentifierToResume, NavigationUpgradeToHTTPSBehavior::BasedOnPolicy, originalNavigationStartTime, std::nullopt);
         completionHandler(destinationWebProcessIdentifier);
     };
 
@@ -14091,7 +14079,7 @@ void WebPageProxy::triggerProcessSwapForDocumentIsolationPolicy(WebCore::Navigat
     // The old process must not report the provisional load as failed, as it continues in the new one.
     processLoadingNavigation->send(Messages::WebFrame::StopLoadingDueToProcessSwap(navigationID), frame->frameID());
     auto destinationWebProcessIdentifier = processForNavigation->coreProcessIdentifier();
-    continueNavigationInNewProcess(*navigation, *frame, nullptr, browsingContextGroupForSwap, processForNavigation.releaseNonNull(), ProcessSwapRequestedByClient::No, ShouldTreatAsContinuingLoad::YesAfterProvisionalLoadStarted, existingNetworkResourceLoadIdentifierToResume, LoadedWebArchive::No, NavigationUpgradeToHTTPSBehavior::BasedOnPolicy, originalNavigationStartTime, std::nullopt);
+    continueNavigationInNewProcess(*navigation, *frame, nullptr, browsingContextGroupForSwap, processForNavigation.releaseNonNull(), ProcessSwapRequestedByClient::No, ShouldTreatAsContinuingLoad::YesAfterProvisionalLoadStarted, existingNetworkResourceLoadIdentifierToResume, NavigationUpgradeToHTTPSBehavior::BasedOnPolicy, originalNavigationStartTime, std::nullopt);
     completionHandler(destinationWebProcessIdentifier);
 }
 
