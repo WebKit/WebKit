@@ -115,9 +115,9 @@ void CachedImage::setBodyDataFrom(const CachedResource& resource)
 
 void CachedImage::didAddClient(CachedResourceClient& client)
 {
-    if (m_data && !m_image && !errorOccurred()) {
+    if (resourceBuffer() && !m_image && !errorOccurred()) {
         createImage();
-        protect(m_image)->setData(m_data.copyRef(), true);
+        protect(m_image)->setData(resourceBuffer(), true);
     }
 
     ASSERT(client.resourceClientType() == CachedImageClient::expectedType());
@@ -376,8 +376,8 @@ inline void CachedImage::clearImage()
 void CachedImage::updateBufferInternal(const FragmentedSharedBuffer& data)
 {
     RefPtr protectedThis { *this };
-    m_data = const_cast<FragmentedSharedBuffer*>(&data);
-    setEncodedSize(m_data->size());
+    setResourceBuffer(const_cast<FragmentedSharedBuffer*>(&data));
+    setEncodedSize(resourceBuffer()->size());
     createImage();
 
     // Don't update the image with the new buffer very often. Changing the decoder
@@ -436,9 +436,9 @@ void CachedImage::didUpdateImageData()
 EncodedDataStatus CachedImage::updateImageData(bool allDataReceived)
 {
     RefPtr image = m_image;
-    if (!image || !m_data)
+    if (!image || !resourceBuffer())
         return EncodedDataStatus::Error;
-    EncodedDataStatus result = image->setData(m_data.copyRef(), allDataReceived);
+    EncodedDataStatus result = image->setData(resourceBuffer(), allDataReceived);
     didUpdateImageData();
     return result;
 }
@@ -457,9 +457,9 @@ void CachedImage::updateData(const SharedBuffer& data)
 
 void CachedImage::finishLoading(const FragmentedSharedBuffer* data, const NetworkLoadMetrics& metrics)
 {
-    m_data = convertedDataIfNeeded(data);
-    if (m_data) {
-        setEncodedSize(m_data->size());
+    setResourceBuffer(convertedDataIfNeeded(data));
+    if (resourceBuffer()) {
+        setEncodedSize(resourceBuffer()->size());
         createImage();
     }
 
@@ -485,7 +485,7 @@ void CachedImage::didReplaceSharedBufferContents()
     if (RefPtr image = m_image) {
         // Let the Image know that the FragmentedSharedBuffer has been rejigged, so it can let go of any references to the heap-allocated resource buffer.
         // FIXME(rdar://problem/24275617): It would be better if we could somehow tell the Image's decoder to swap in the new contents without destroying anything.
-        RefPtr data = m_data;
+        RefPtr data = resourceBuffer();
         if (!image->tryReplaceData(data.releaseNonNull())) {
             // If the image doesn't support replacing encoded data and re-decoding, then just
             // destroy decoded data.
