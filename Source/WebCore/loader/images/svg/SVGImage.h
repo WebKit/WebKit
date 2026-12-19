@@ -84,7 +84,7 @@ private:
     virtual ~SVGImage();
 
     String filenameExtension() const final;
-    NaturalDimensions unorientedNaturalDimensions() const final;
+    NaturalDimensions unorientedNaturalDimensions(const ImageRenditionOptions&) const final;
     bool usesConcreteObjectSizeAsViewport() const final { return true; }
 
     RefPtr<SVGSVGElement> defaultInstanceRootElement() const;
@@ -101,6 +101,8 @@ private:
     bool currentFrameIsComplete() const final { return !!defaultInstancePage(); }
 
     bool hasHDRContent() const final;
+
+    void dump(WTF::TextStream&) const final;
 
     RefPtr<NativeImage> currentNativeImage(const ImageDrawDescriptor&) final;
     RefPtr<NativeImage> currentPreTransformedNativeImage(const ImageDrawDescriptor&) final;

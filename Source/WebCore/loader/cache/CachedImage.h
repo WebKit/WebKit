@@ -65,7 +65,7 @@ public:
     void updateBuffer(const FragmentedSharedBuffer&) override;
     void finishLoading(const FragmentedSharedBuffer*, const NetworkLoadMetrics&) override;
 
-    NaturalDimensions naturalDimensions(ImageOrientation = ImageOrientation::Orientation::FromImage) const;
+    NaturalDimensions naturalDimensions(const ImageRenditionOptions&, ImageOrientation = ImageOrientation::Orientation::FromImage) const;
 
     bool hasHDRContent() const;
 

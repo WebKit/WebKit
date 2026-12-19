@@ -94,7 +94,7 @@ public:
     bool hasSolidColor() final { return m_source->hasSolidColor(); }
 #endif
 
-    NaturalDimensions unorientedNaturalDimensions() const final;
+    NaturalDimensions unorientedNaturalDimensions(const ImageRenditionOptions&) const final;
 
     // ImageFrame
     Seconds frameDurationAtIndex(unsigned index) const { return m_source->frameDurationAtIndex(index); }

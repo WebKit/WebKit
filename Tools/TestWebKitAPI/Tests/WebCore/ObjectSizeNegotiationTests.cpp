@@ -208,11 +208,13 @@ TEST(ObjectSizeNegotiation, BitmapImageNaturalDimensions)
     Ref image = BitmapImage::create();
     image->setData(SharedBuffer::create(WTF::move(data)), true);
 
-    auto naturalDimensions = image->naturalDimensions();
+    auto rendition = ImageRenditionOptions::withoutURL("The image has no URL"_s);
+
+    auto naturalDimensions = image->naturalDimensions(rendition);
     EXPECT_EQ(20, naturalDimensions.width.value_or(0));
     EXPECT_EQ(10, naturalDimensions.height.value_or(0));
 
-    auto turned = image->naturalDimensions(ImageOrientation::Orientation::OriginRightTop);
+    auto turned = image->naturalDimensions(rendition, ImageOrientation::Orientation::OriginRightTop);
     EXPECT_EQ(10, turned.width.value_or(0));
     EXPECT_EQ(20, turned.height.value_or(0));
 }

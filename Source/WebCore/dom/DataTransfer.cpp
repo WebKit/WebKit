@@ -657,7 +657,8 @@ std::pair<DragImage, IntPoint> DataTransfer::createDragImage(const Document* doc
         // FIXME; Sizing images for DataTransfer is not fully specified. See https://github.com/whatwg/html/issues/13099.
 
         Ref image = *protect(m_dragImage)->image();
-        RefPtr nativeImage = image->currentNativeImage(ImageDrawDescriptor { DefaultSizing { std::nullopt, m_dragImageDensity }.resolve(image->naturalDimensions()), m_dragImageRendition });
+        auto naturalDimensions = image->naturalDimensions(m_dragImageRendition);
+        RefPtr nativeImage = image->currentNativeImage(ImageDrawDescriptor { DefaultSizing { std::nullopt, m_dragImageDensity }.resolve(naturalDimensions), m_dragImageRendition });
         if (!nativeImage)
             return { };
 

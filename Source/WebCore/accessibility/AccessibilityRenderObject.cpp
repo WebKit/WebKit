@@ -1334,7 +1334,7 @@ bool AccessibilityRenderObject::computeIsIgnored() const
                     return true;
 
                 // check whether rendered image was stretched from one-dimensional file image
-                auto naturalDimensions = cachedImage->naturalDimensions();
+                auto naturalDimensions = image->imageNaturalDimensions();
                 return naturalDimensions.width && naturalDimensions.height && (*naturalDimensions.width <= 1 || *naturalDimensions.height <= 1);
             }
         }

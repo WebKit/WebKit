@@ -92,7 +92,7 @@ void BitmapImage::destroyDecodedData(bool destroyAll)
     invalidateAdapter();
 }
 
-NaturalDimensions BitmapImage::unorientedNaturalDimensions() const
+NaturalDimensions BitmapImage::unorientedNaturalDimensions(const ImageRenditionOptions&) const
 {
     auto size = m_source->size(ImageOrientation::Orientation::None);
     if (size.isEmpty())

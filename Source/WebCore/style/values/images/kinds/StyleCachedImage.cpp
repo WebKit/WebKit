@@ -129,7 +129,9 @@ RefPtr<SVGSVGElement> CachedImage::svgImageRootElement(const RenderElement& rend
     RefPtr image = dynamicDowncast<SVGImage>(protect(m_cachedImage)->image());
     if (!image)
         return nullptr;
-    return image->rootElement(descriptorForRenderer(renderer, ImageDrawDescriptor { DefaultSizing { }.resolve(image->naturalDimensions()), renditionOptionsForRenderer(renderer) }));
+    auto rendition = renditionOptionsForRenderer(renderer);
+    auto concreteObjectSize = DefaultSizing { }.resolve(image->naturalDimensions(rendition));
+    return image->rootElement(descriptorForRenderer(renderer, ImageDrawDescriptor { concreteObjectSize, WTF::move(rendition) }));
 }
 
 CheckedPtr<LegacyRenderSVGResourceContainer> CachedImage::uncheckedRenderSVGResource(TreeScope& treeScope, const AtomString& fragment) const
@@ -273,7 +275,7 @@ NaturalDimensions CachedImage::naturalDimensions(const RenderElement& renderer, 
     if (!cachedImage)
         return NaturalDimensions::none();
 
-    return cachedImage->naturalDimensions(usedOrientation(renderer.imageOrientation()));
+    return cachedImage->naturalDimensions(renditionOptionsForRenderer(renderer), usedOrientation(renderer.imageOrientation()));
 }
 
 WebCore::ImageOrientation CachedImage::usedOrientation(WebCore::ImageOrientation orientation) const
@@ -285,10 +287,8 @@ ImageRenditionOptions CachedImage::renditionOptionsForRenderer(const RenderEleme
 {
     Ref document = renderer.document();
     CheckedRef style = renderer.style();
-    auto rendition = ImageRenditionOptions::forStyle(document, style.ptr());
+    auto rendition = ImageRenditionOptions::forStyle(document, style.ptr(), m_url.resolved, borrow(m_url.modifiers.linkParameters.value)->span());
     rendition.deviceScaleFactor = document->deviceScaleFactor();
-
-    rendition.setImageURL(document, m_url.resolved, borrow(m_url.modifiers.linkParameters.value)->span(), style->linkParametersOutOfLine());
     return rendition;
 }
 
@@ -435,12 +435,12 @@ ImageDrawResult CachedImage::drawSVGResourceAsPattern(GraphicsContext& context, 
     return result;
 }
 
-static std::optional<FloatSize> fixedContentSize(const WebCore::Image& image, WebCore::ImageOrientation orientation = WebCore::ImageOrientation::Orientation::FromImage)
+static std::optional<FloatSize> fixedContentSize(const WebCore::Image& image, const ImageRenditionOptions& rendition, WebCore::ImageOrientation orientation = WebCore::ImageOrientation::Orientation::FromImage)
 {
     if (image.usesConcreteObjectSizeAsViewport())
         return std::nullopt;
 
-    auto naturalDimensions = image.naturalDimensions(orientation);
+    auto naturalDimensions = image.naturalDimensions(rendition, orientation);
     if (!naturalDimensions.width || !naturalDimensions.height)
         return std::nullopt;
     return FloatSize { *naturalDimensions.width, *naturalDimensions.height };
@@ -452,18 +452,18 @@ NODELETE static ConcreteObjectSize viewportSize(const RenderElement& renderer, C
     return ConcreteObjectSize::fixed(concreteObjectSize.size() * concreteObjectSize.zoom() / zoom, zoom);
 }
 
-ConcreteObjectSize CachedImage::concreteSizeToDrawAt(const WebCore::Image& image, const RenderElement& renderer, ConcreteObjectSize concreteObjectSize, WebCore::ImageOrientation orientation) const
+ConcreteObjectSize CachedImage::concreteSizeToDrawAt(const WebCore::Image& image, const RenderElement& renderer, const ImageDrawDescriptor& descriptor) const
 {
-    if (auto size = fixedContentSize(image, orientation))
+    if (auto size = fixedContentSize(image, descriptor.rendition, descriptor.orientation))
         return ConcreteObjectSize::fixed(*size);
-    return viewportSize(renderer, concreteObjectSize);
+    return viewportSize(renderer, descriptor.concreteObjectSize);
 }
 
-NaturalDimensions CachedImage::tileNaturalDimensions(const WebCore::Image& image) const
+NaturalDimensions CachedImage::tileNaturalDimensions(const WebCore::Image& image, const ImageRenditionOptions& rendition) const
 {
     if (image.usesConcreteObjectSizeAsViewport())
         return NaturalDimensions::none();
-    return image.naturalDimensions();
+    return image.naturalDimensions(rendition);
 }
 
 ImageDrawResult CachedImage::draw(GraphicsContext& context, const RenderElement& renderer, const ImageDrawDescriptor& descriptor, const FloatRect& destination, const FloatRect& source, bool) const
@@ -480,7 +480,7 @@ ImageDrawResult CachedImage::draw(GraphicsContext& context, const RenderElement&
 
     ImageDrawDescriptor imageDescriptor { descriptor, usedOrientation(descriptor.orientation) };
     auto concreteObjectSize = descriptor.concreteObjectSize;
-    if (auto size = fixedContentSize(*image, imageDescriptor.orientation))
+    if (auto size = fixedContentSize(*image, imageDescriptor.rendition, imageDescriptor.orientation))
         return drawResolved(context, renderer, *image, ImageDrawDescriptor { imageDescriptor, ConcreteObjectSize::fixed(*size) }, destination, mapSourceToSize(source, concreteObjectSize, *size));
     return drawResolved(context, renderer, *image, ImageDrawDescriptor { imageDescriptor, viewportSize(renderer, concreteObjectSize) }, destination, source);
 }
@@ -499,7 +499,7 @@ ImageDrawResult CachedImage::drawAsPattern(GraphicsContext& context, const Rende
         return ImageDrawResult::DidNothing;
 
     ImageDrawDescriptor imageDescriptor { descriptor, usedOrientation(descriptor.orientation) };
-    imageDescriptor.concreteObjectSize = concreteSizeToDrawAt(*image, renderer, concreteObjectSize, imageDescriptor.orientation);
+    imageDescriptor.concreteObjectSize = concreteSizeToDrawAt(*image, renderer, imageDescriptor);
     return drawResolvedAsPattern(context, renderer, *image, imageDescriptor, destination, tile, patternTransform, phase, spacing);
 }
 
@@ -521,8 +521,8 @@ ImageDrawResult CachedImage::drawTiled(GraphicsContext& context, const RenderEle
         return ImageDrawResult::DidNothing;
 
     ImageDrawDescriptor imageDescriptor { descriptor, usedOrientation(descriptor.orientation) };
-    imageDescriptor.concreteObjectSize = concreteSizeToDrawAt(*image, renderer, descriptor.concreteObjectSize, imageDescriptor.orientation);
-    return drawResolvedTiled(context, renderer, *image, tileNaturalDimensions(*image), imageDescriptor, destination, phase, tileSize, spacing);
+    imageDescriptor.concreteObjectSize = concreteSizeToDrawAt(*image, renderer, imageDescriptor);
+    return drawResolvedTiled(context, renderer, *image, tileNaturalDimensions(*image, imageDescriptor.rendition), imageDescriptor, destination, phase, tileSize, spacing);
 }
 
 ImageDrawResult CachedImage::drawNinePiece(GraphicsContext& context, const RenderElement& renderer, const ImageDrawDescriptor& descriptor, const NinePieceGeometry& geometry) const
@@ -545,7 +545,7 @@ ImageDrawResult CachedImage::drawNinePiece(GraphicsContext& context, const Rende
         return ImageDrawResult::DidNothing;
 
     ImageDrawDescriptor imageDescriptor { descriptor, usedOrientation(descriptor.orientation) };
-    imageDescriptor.concreteObjectSize = concreteSizeToDrawAt(*image, renderer, concreteObjectSize, imageDescriptor.orientation);
+    imageDescriptor.concreteObjectSize = concreteSizeToDrawAt(*image, renderer, imageDescriptor);
     return drawResolvedNinePiece(context, renderer, *image, imageDescriptor, geometry);
 }
 
@@ -662,7 +662,7 @@ InterpolationQuality CachedImage::interpolationQualityForImageDraw(GraphicsConte
 {
     if (!m_cachedImage || renderSVGResource(&renderer) || legacyRenderSVGResource(&renderer))
         return Image::interpolationQualityForImageDraw(context, renderer, concreteObjectSize, layer, size);
-    auto contentSize = fixedContentSize(*protect(protect(m_cachedImage)->image()));
+    auto contentSize = fixedContentSize(*protect(protect(m_cachedImage)->image()), renditionOptionsForRenderer(renderer));
     if (!contentSize)
         return InterpolationQuality::Default;
     return ImageQualityController::chooseInterpolationQuality(context, renderer, IntSize(*contentSize), layer, size);
@@ -677,7 +677,7 @@ FloatRect CachedImage::mapChangedRectToSource(const RenderElement& renderer, Con
     if (!image)
         return Image::mapChangedRectToSource(renderer, concreteObjectSize, changedRect);
 
-    if (auto size = fixedContentSize(*image, usedOrientation(renderer.imageOrientation())))
+    if (auto size = fixedContentSize(*image, renditionOptionsForRenderer(renderer), usedOrientation(renderer.imageOrientation())))
         return mapSizeToSource(changedRect, *size, concreteObjectSize);
     return mapSizeToSource(changedRect, viewportSize(renderer, concreteObjectSize).size(), concreteObjectSize);
 }

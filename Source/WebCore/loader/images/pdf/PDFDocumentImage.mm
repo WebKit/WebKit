@@ -56,7 +56,7 @@ String PDFDocumentImage::filenameExtension() const
     return "pdf"_s;
 }
 
-NaturalDimensions PDFDocumentImage::unorientedNaturalDimensions() const
+NaturalDimensions PDFDocumentImage::unorientedNaturalDimensions(const ImageRenditionOptions&) const
 {
     // FIXME: If we want size negotiation with PDF documents as-image, this is the place to implement it (https://bugs.webkit.org/show_bug.cgi?id=12095).
 

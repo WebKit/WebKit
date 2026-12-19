@@ -160,9 +160,8 @@
         return nullptr;
     
     Ref image = *cachedImage->image();
-    WebCore::ImageRenditionOptions rendition;
-    rendition.setImageURL(WebCore::strictCSSParserContext(), url);
-    auto nativeImage = image->nativeImage(WebCore::ImageDrawDescriptor { WebCore::DefaultSizing { }.resolve(image->naturalDimensions()), rendition });
+    auto rendition = WebCore::ImageRenditionOptions::forParserContext(WebCore::strictCSSParserContext(), url);
+    auto nativeImage = image->nativeImage(WebCore::ImageDrawDescriptor { WebCore::DefaultSizing { }.resolve(image->naturalDimensions(rendition)), rendition });
     if (!nativeImage)
         return nullptr;
 

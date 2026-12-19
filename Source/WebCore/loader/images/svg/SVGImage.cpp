@@ -54,6 +54,7 @@
 #include "TypedElementDescendantIteratorInlines.h"
 #include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/JSLock.h>
+#include <wtf/text/TextStream.h>
 
 namespace WebCore {
 
@@ -309,10 +310,33 @@ LocalFrameView* SVGImage::defaultInstanceFrameView() const
     return instance ? instance->frameView() : nullptr;
 }
 
-NaturalDimensions SVGImage::unorientedNaturalDimensions() const
+NaturalDimensions SVGImage::unorientedNaturalDimensions(const ImageRenditionOptions& rendition) const
 {
     RefPtr rootElement = defaultInstanceRootElement();
-    return rootElement ? rootElement->naturalDimensions() : NaturalDimensions::none();
+    if (!rootElement)
+        return NaturalDimensions::none();
+
+    if (!rendition.fragmentURL.hasFragmentIdentifier())
+        return rootElement->naturalDimensions();
+
+    auto allowsSpatialMediaFragments = rendition.contentSettings && rendition.contentSettings->svgSpatialMediaFragmentsEnabled ? AllowsSpatialMediaFragments::Yes : AllowsSpatialMediaFragments::No;
+    return rootElement->naturalDimensionsForFragment(rendition.fragmentURL.fragmentIdentifier(), allowsSpatialMediaFragments);
+}
+
+void SVGImage::dump(TextStream& ts) const
+{
+    Image::dump(ts);
+
+    RefPtr rootElement = defaultInstanceRootElement();
+    if (!rootElement)
+        return;
+
+    if (rootElement->hasIntrinsicWidth())
+        ts.dumpProperty("width"_s, rootElement->intrinsicWidth());
+    if (rootElement->hasIntrinsicHeight())
+        ts.dumpProperty("height"_s, rootElement->intrinsicHeight());
+    if (rootElement->hasValidViewBox())
+        ts.dumpProperty("view-box"_s, rootElement->viewBox());
 }
 
 void SVGImage::startAnimation()
