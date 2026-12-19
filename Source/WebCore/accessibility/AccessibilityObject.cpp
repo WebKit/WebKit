@@ -4902,6 +4902,10 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityObject::relatedObjects(AX
 
 bool AccessibilityObject::shouldFocusActiveDescendant() const
 {
+    // A text field inside an ARIA 1.1 combobox is a combobox without having the role itself.
+    if (role() == AccessibilityRole::ComboBox)
+        return true;
+
     switch (ariaRoleAttribute()) {
     case AccessibilityRole::ComboBox:
     case AccessibilityRole::Group:
