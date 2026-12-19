@@ -1,5 +1,5 @@
-Modules/model-element/EnvironmentMapLoader.cpp
-Modules/model-element/SpatialPortalController.cpp
+[ macOS ] Modules/model-element/EnvironmentMapLoader.cpp
+[ macOS ] Modules/model-element/SpatialPortalController.cpp
 StyleBuilderGenerated.cpp
 rendering/RenderBlockFlow.cpp
 rendering/RenderBox.cpp
@@ -8,6 +8,6 @@ rendering/RenderElement.h
 rendering/RenderIterator.h
 rendering/RenderLayer.cpp
 rendering/RenderLayerBacking.cpp
-rendering/RenderLayerCompositor.cpp
+[ macOS ] rendering/RenderLayerCompositor.cpp
 rendering/RenderObject.cpp
 rendering/paint/InlineBoxPainter.cpp

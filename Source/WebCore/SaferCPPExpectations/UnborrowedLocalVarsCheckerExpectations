@@ -1,11 +1,11 @@
 Modules/identity/protocols/openid/ValidatedOpenID4VPRequest.h
-Modules/model-element/SpatialPortalController.cpp
+[ macOS ] Modules/model-element/SpatialPortalController.cpp
 Modules/webaudio/AudioNode.cpp
-Modules/webxr/WebXRBoundedReferenceSpace.cpp
-Modules/webxr/WebXRInputSourceArray.cpp
-Modules/webxr/WebXRSession.cpp
-Modules/webxr/WebXRSystem.cpp
-Modules/webxr/WebXRWebGLSwapchain.cpp
+[ macOS ] Modules/webxr/WebXRBoundedReferenceSpace.cpp
+[ macOS ] Modules/webxr/WebXRInputSourceArray.cpp
+[ macOS ] Modules/webxr/WebXRSession.cpp
+[ macOS ] Modules/webxr/WebXRSystem.cpp
+[ macOS ] Modules/webxr/WebXRWebGLSwapchain.cpp
 animation/AnimationTimelinesController.cpp
 animation/BlendingKeyframes.cpp
 animation/DocumentTimeline.cpp
@@ -460,9 +460,9 @@ svg/graphics/filters/SVGFilterRenderer.cpp
 svg/properties/SVGAnimatedPropertyAnimator.h
 svg/properties/SVGAnimationAdditiveListFunctionImpl.h
 svg/properties/SVGPropertyList.h
-testing/WebFakeXRDevice.cpp
-testing/WebFakeXRInputController.cpp
-testing/WebXRTest.cpp
+[ macOS ] testing/WebFakeXRDevice.cpp
+[ macOS ] testing/WebFakeXRInputController.cpp
+[ macOS ] testing/WebXRTest.cpp
 workers/WorkerAnimationController.cpp
 workers/WorkerGlobalScope.cpp
 workers/WorkerMessagingProxy.cpp

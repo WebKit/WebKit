@@ -1,2 +1,2 @@
 UIProcess/PhoneNumberPossession/Cocoa/WebPhoneNumberPossessionCoordinatorProxyCocoa.mm
-WebProcess/Model/WebModelPlayer.mm
+[ macOS ] WebProcess/Model/WebModelPlayer.mm

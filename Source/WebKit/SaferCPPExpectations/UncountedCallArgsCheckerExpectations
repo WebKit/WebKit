@@ -1,5 +1,5 @@
-UIProcess/mac/AppKitGestures/WKAppKitGestureControllerCxxSupport.mm
-WebProcess/Model/WebModelPlayer.mm
-WebProcess/Model/WebModelPlayerProvider.cpp
-WebProcess/WebPage/Cocoa/PositionInformationForWebPage.mm
-WebProcess/WebPage/WebPage.cpp
+[ macOS ] UIProcess/mac/AppKitGestures/WKAppKitGestureControllerCxxSupport.mm
+[ macOS ] WebProcess/Model/WebModelPlayer.mm
+[ macOS ] WebProcess/Model/WebModelPlayerProvider.cpp
+[ macOS ] WebProcess/WebPage/Cocoa/PositionInformationForWebPage.mm
+[ macOS ] WebProcess/WebPage/WebPage.cpp

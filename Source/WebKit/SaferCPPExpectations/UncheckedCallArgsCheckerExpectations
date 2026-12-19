@@ -1,2 +1,2 @@
-WebProcess/Model/WebModelPlayer.mm
-WebProcess/WebPage/Cocoa/PositionInformationForWebPage.mm
+[ macOS ] WebProcess/Model/WebModelPlayer.mm
+[ macOS ] WebProcess/WebPage/Cocoa/PositionInformationForWebPage.mm
