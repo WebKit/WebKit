@@ -59,6 +59,7 @@ class HTMLSlotElement;
 class Node;
 class ProcessingInstruction;
 class RenderBoxModelObject;
+class StyleRule;
 class StyleSheet;
 class StyleSheetContents;
 class ShadowRoot;
@@ -115,6 +116,7 @@ public:
     void didChangeActiveStyleSheetCandidates();
     // This is called when contents of a stylesheet is mutated.
     void didChangeStyleSheetContents();
+    void didMutateRule(const StyleRule&);
 
     void didChangeViewportSize();
 
@@ -170,7 +172,7 @@ private:
     void didRemovePendingStylesheet();
 
     enum class UpdateType : uint8_t { ActiveSet, FullForExtensionStyleSheets, ContentsOrInterpretation };
-    void updateActiveStyleSheets(UpdateType);
+    void updateActiveStyleSheets(UpdateType, Vector<Ref<const StyleRule>>&&);
     void scheduleUpdate(UpdateType);
 
     WEBCORE_EXPORT void flushPendingSelfUpdate();
@@ -191,6 +193,7 @@ private:
     struct StyleSheetChange {
         ResolverUpdateType resolverUpdateType;
         Vector<Ref<StyleSheetContents>> addedSheets { };
+        Vector<Ref<const StyleRule>> invalidationRules { };
     };
     StyleSheetChange analyzeStyleSheetChange(const Vector<Ref<CSSStyleSheet>>& newStylesheets);
     void invalidateStyleAfterStyleSheetChange(const StyleSheetChange&);
@@ -230,6 +233,7 @@ private:
     WeakListHashSet<Node, WeakPtrImplWithEventTargetData> m_styleSheetCandidateNodes;
 
     std::optional<UpdateType> m_pendingUpdate;
+    Vector<Ref<const StyleRule>> m_pendingInvalidationRules;
 
     bool m_hasDescendantWithPendingUpdate { false };
     bool m_usesStyleBasedEditability { false };
