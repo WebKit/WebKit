@@ -85,7 +85,7 @@
 @end
 
 @implementation WKModelProcessModelPlayerProxyObjCAdapter {
-    WeakPtr<WebKit::ModelProcessModelPlayerProxy> _modelProcessModelPlayerProxy;
+    ThreadSafeWeakPtr<WebKit::ModelProcessModelPlayerProxy> _modelProcessModelPlayerProxy;
 }
 
 - (instancetype)initWithModelProcessModelPlayerProxy:(std::reference_wrapper<WebKit::ModelProcessModelPlayerProxy>)modelProcessModelPlayerProxy
@@ -99,13 +99,15 @@
 
 - (void)entityAnimationPlaybackStateDidUpdate:(WKRKEntity *)entity
 {
-    _modelProcessModelPlayerProxy->animationPlaybackStateDidUpdate(entity);
+    if (RefPtr modelProcessModelPlayerProxy = _modelProcessModelPlayerProxy)
+        modelProcessModelPlayerProxy->animationPlaybackStateDidUpdate(entity);
 }
 
 #if HAVE(CORE_RE)
 - (void)stageModeInteractionDidUpdateModel
 {
-    _modelProcessModelPlayerProxy->stageModeInteractionDidUpdateModel();
+    if (RefPtr modelProcessModelPlayerProxy = _modelProcessModelPlayerProxy)
+        modelProcessModelPlayerProxy->stageModeInteractionDidUpdateModel();
 }
 #endif
 
@@ -401,7 +403,7 @@ void ModelProcessModelPlayerProxy::createLayer()
     [m_layer setValue:@YES forKeyPath:@"separatedOptions.updates.texture"];
 
     [m_layer setDelegate:[WebActionDisablingCALayerDelegate shared]];
-    [m_layer setPlayer:WeakPtr { this }];
+    [m_layer setPlayer:ThreadSafeWeakPtr { *this }];
 
     LayerHostingContextOptions contextOptions;
     m_layerHostingContext = LayerHostingContext::create(contextOptions);
@@ -1097,7 +1099,7 @@ void ModelProcessModelPlayerProxy::didFinishLoading(WebCore::REModelLoader& load
 #endif
 
     if (isReportingModel) {
-        applyEnvironmentMapDataAndRelease([weakThis = WeakPtr { *this }] () mutable {
+        applyEnvironmentMapDataAndRelease([weakThis = ThreadSafeWeakPtr { *this }] mutable {
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
         if (RefPtr protectedThis = weakThis.get())
             protectedThis->triggerModelLoadedCallbacks(true);
@@ -1230,7 +1232,7 @@ void ModelProcessModelPlayerProxy::load(WebCore::NodeIdentifier nodeID, WebCore:
     tracked.loader = loader.ptr();
 
     RetainPtr<NSData> modelData = model.data()->createNSData();
-    [getWKRKEntityClassSingleton() loadFromData:modelData.get() withAttributionTaskID:nil entityMemoryLimit:0 completionHandler:makeBlockPtr([weakThis = WeakPtr { *this }, loader = WTF::move(loader)] (WKRKEntity *entity) mutable {
+    [getWKRKEntityClassSingleton() loadFromData:modelData.get() withAttributionTaskID:nil entityMemoryLimit:0 completionHandler:makeBlockPtr([weakThis = ThreadSafeWeakPtr { *this }, loader = WTF::move(loader)](WKRKEntity *entity) mutable {
         if (loader->isCanceled())
             return;
 
@@ -1733,7 +1735,7 @@ void ModelProcessModelPlayerProxy::applyEnvironmentMapDataAndRelease(CompletionH
         {
             RetainPtr entity = environmentMapTargetEntity();
             RetainPtr nsData = data->createNSData();
-            [entity applyIBLData:nsData.get() attributionHandler:makeBlockPtr([weakThis = WeakPtr { *this }] (REAssetRef coreEnvironmentResourceAsset) {
+            [entity applyIBLData:nsData.get() attributionHandler:makeBlockPtr([weakThis = ThreadSafeWeakPtr { *this }](REAssetRef coreEnvironmentResourceAsset) {
                 RefPtr protectedThis = weakThis.get();
                 if (!protectedThis || !protectedThis->m_attributionTaskID || !coreEnvironmentResourceAsset)
                     return;
@@ -1741,7 +1743,7 @@ void ModelProcessModelPlayerProxy::applyEnvironmentMapDataAndRelease(CompletionH
 #if HAVE(MODEL_MEMORY_ATTRIBUTION)
                 setIBLAssetOwnership(*(protectedThis->m_attributionTaskID), coreEnvironmentResourceAsset);
 #endif
-            }).get() withCompletion:makeBlockPtr([weakThis = WeakPtr { *this }, completion = WTF::move(completion)] (BOOL succeeded) mutable {
+            }).get() withCompletion:makeBlockPtr([weakThis = ThreadSafeWeakPtr { *this }, completion = WTF::move(completion)](BOOL succeeded) mutable {
                 completion();
                 RefPtr protectedThis = weakThis.get();
                 if (!protectedThis)
@@ -1924,7 +1926,7 @@ void ModelProcessModelPlayerProxy::setPortalHostedLayers(Vector<WebCore::PortalH
     // The model process only draws its layers in the portal scene once it has a root entity for them, which a portal
     // without models has to create here.
     if (!hostedLayers.isEmpty() && !m_hostingEntity) {
-        WKREEngine::singleton().runWithSharedScene([weakThis = WeakPtr { *this }](RESceneRef scene) {
+        WKREEngine::singleton().runWithSharedScene([weakThis = ThreadSafeWeakPtr { *this }](RESceneRef scene) {
             RefPtr protectedThis = weakThis;
             if (!protectedThis || protectedThis->m_hostingEntity)
                 return;
@@ -3163,7 +3165,7 @@ void ModelProcessModelPlayerProxy::ensureImmersivePresentation(CompletionHandler
         load(*m_nodeID, *m_currentModel, m_layoutSize, true);
     }
 
-    ensureModelLoaded([weakThis = WeakPtr { *this }, completion = WTF::move(completion)] (bool loaded) mutable {
+    ensureModelLoaded([weakThis = ThreadSafeWeakPtr { *this }, completion = WTF::move(completion)](bool loaded) mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return completion(std::nullopt);

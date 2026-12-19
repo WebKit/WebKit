@@ -457,7 +457,7 @@ private:
 
     NODELETE void checkConsistency() const;
 
-    WeakHashSet<MessagePort, WeakPtrImplWithEventTargetData> m_messagePorts;
+    ThreadSafeWeakHashSet<MessagePort> m_messagePorts;
     WeakHashSet<ContextDestructionObserver> m_destructionObservers;
     WeakHashSet<ActiveDOMObject> m_activeDOMObjects;
 

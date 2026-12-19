@@ -35,11 +35,11 @@
 #include <WebCore/PlaceholderFrameIdentifier.h>
 #include <WebCore/PlatformCALayer.h>
 #include <WebCore/Region.h>
+#include <wtf/CheckedRef.h>
 #include <wtf/MachSendRight.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
-#include <wtf/WeakRef.h>
 
 OBJC_CLASS CALayer;
 OBJC_CLASS UIView;
@@ -180,7 +180,8 @@ private:
 
     WebCore::IntRect layerBounds() const;
 
-    WeakRef<PlatformCALayerRemote> m_layer;
+    CheckedRef<PlatformCALayerRemote> m_layer;
+    WeakPtr<RemoteLayerBackingStoreCollection> m_backingStoreCollection;
     const RefPtr<RemoteImageBufferSetProxy> m_bufferSet;
 
     Parameters m_parameters;

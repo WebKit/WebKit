@@ -124,7 +124,7 @@ VideoPresentationInterfaceIOS::VideoPresentationInterfaceIOS(PlaybackSessionInte
     : VideoPresentationInterfaceCocoa { playbackSessionInterface }
     , m_watchdogTimer(RunLoop::mainSingleton(), "VideoPresentationInterfaceIOS::WatchdogTimer"_s, this, &VideoPresentationInterfaceIOS::watchdogTimerFired)
 {
-    playbackSessionInterface.setVideoPresentationInterface(this);
+    playbackSessionInterface.setVideoPresentationInterface(*this);
 }
 
 VideoPresentationInterfaceIOS::~VideoPresentationInterfaceIOS() = default;

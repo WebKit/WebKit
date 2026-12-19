@@ -59,8 +59,7 @@ void RemoteLegacyCDMFactoryProxy::clear()
     auto proxies = std::exchange(m_proxies, { });
     auto sessions = std::exchange(m_sessions, { });
 
-    // FIXME: Make ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr::ref/deref work inside a destructor.
-    SUPPRESS_UNCOUNTED_LOCAL auto* connection = m_gpuConnectionToWebProcess.get();
+    RefPtr connection = m_gpuConnectionToWebProcess;
     if (!connection)
         return;
 
@@ -216,7 +215,7 @@ const Logger& RemoteLegacyCDMFactoryProxy::logger() const
 
 std::optional<SharedPreferencesForWebProcess> RemoteLegacyCDMFactoryProxy::sharedPreferencesForWebProcess() const
 {
-    if (auto* gpuConnectionToWebProcess = m_gpuConnectionToWebProcess.get())
+    if (RefPtr gpuConnectionToWebProcess = m_gpuConnectionToWebProcess)
         return gpuConnectionToWebProcess->sharedPreferencesForWebProcess();
 
     return std::nullopt;

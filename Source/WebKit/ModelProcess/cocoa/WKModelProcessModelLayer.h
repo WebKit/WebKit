@@ -7,7 +7,7 @@
 #if ENABLE(MODEL_PROCESS)
 
 #import <QuartzCore/QuartzCore.h>
-#import <wtf/WeakPtr.h>
+#import <wtf/ThreadSafeWeakPtr.h>
 
 namespace WebKit {
 class ModelProcessModelPlayerProxy;
@@ -15,7 +15,7 @@ class ModelProcessModelPlayerProxy;
 
 @interface WKModelProcessModelLayer : CALayer
 
-@property (direct) WeakPtr<WebKit::ModelProcessModelPlayerProxy> player;
+@property (direct) ThreadSafeWeakPtr<WebKit::ModelProcessModelPlayerProxy> player;
 
 @end
 

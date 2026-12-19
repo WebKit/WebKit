@@ -149,7 +149,7 @@ void RemoteRenderingBackendProxy::ensureGPUProcessConnection()
     callOnMainRunLoopAndWait([&, serverHandle = WTF::move(serverHandle)]() mutable {
         Ref gpuProcessConnection = WebProcess::singleton().ensureGPUProcessConnection();
         gpuProcessConnection->createRenderingBackend(m_identifier, WTF::move(serverHandle));
-        m_gpuProcessConnection = gpuProcessConnection.get();
+        m_gpuProcessConnection = gpuProcessConnection;
         m_gpuProcessIPCConnection = &gpuProcessConnection->connection();
         m_sharedResourceCache = gpuProcessConnection->sharedResourceCache();
     });

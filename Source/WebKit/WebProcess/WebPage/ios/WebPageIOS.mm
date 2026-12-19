@@ -4513,7 +4513,7 @@ void WebPage::createPDFPageNumberIndicator(PDFPluginBase& plugin, const IntRect&
     ASSERT(!m_pdfPlugInWithPageNumberIndicator.first || m_pdfPlugInWithPageNumberIndicator.first == plugin.identifier());
     if (m_pdfPlugInWithPageNumberIndicator.first == plugin.identifier())
         return;
-    m_pdfPlugInWithPageNumberIndicator = std::make_pair(plugin.identifier(), WeakPtr { plugin });
+    m_pdfPlugInWithPageNumberIndicator = std::make_pair(plugin.identifier(), ThreadSafeWeakPtr { plugin });
     send(Messages::WebPageProxy::CreatePDFPageNumberIndicator(plugin.identifier(), boundingBox, pageCount));
 }
 

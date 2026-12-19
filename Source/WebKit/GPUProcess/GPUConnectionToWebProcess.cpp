@@ -454,6 +454,7 @@ void GPUConnectionToWebProcess::didClose(IPC::Connection& connection)
     m_remoteGraphicsContextGLMap.clear();
 #endif
 #if USE(GRAPHICS_LAYER_WC)
+    m_remoteWCLayerTreeHostMap.clear();
     remoteGraphicsStreamWorkQueue().dispatch([webProcessIdentifier = m_webProcessIdentifier] {
 #if ENABLE(WEBGL)
         WCContentBufferManager::singleton().removeAllContentBuffersForProcess(webProcessIdentifier);
@@ -469,7 +470,8 @@ void GPUConnectionToWebProcess::didClose(IPC::Connection& connection)
         m_cdmFactoryProxy->clear();
 #endif
 #if ENABLE(LEGACY_ENCRYPTED_MEDIA)
-    RemoteLegacyCDMFactoryProxy& legacyCdmFactoryProxy();
+    if (m_legacyCdmFactoryProxy)
+        m_legacyCdmFactoryProxy->clear();
 #endif
 
 #if ENABLE(VIDEO)

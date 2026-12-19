@@ -41,6 +41,8 @@ class LayerHostingContext;
 
 // PlatformCALayerRemoteCustom is used for CALayers that live in the web process and are hosted into the UI process via remote context.
 class PlatformCALayerRemoteCustom final : public PlatformCALayerRemote {
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(PlatformCALayerRemoteCustom);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PlatformCALayerRemoteCustom);
     friend class PlatformCALayerRemote;
 public:
     static Ref<PlatformCALayerRemote> create(PlatformLayer *, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);
