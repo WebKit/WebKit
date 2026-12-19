@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>video-src-change-to-video-only-updates-is-playing-audio</title>
+        <script src=video-test.js></script>
+        <script src=media-file.js></script>
+        <script>
+        async function runTest() {
+            findMediaElement();
+            run('video.src = findMediaFile("video", "content/audio-tracks")');
+            await waitFor(video, 'canplay');
+
+            runWithKeyDown('video.play().catch(() => { })');
+            await waitFor(video, 'playing');
+            testExpected('internals.pageMediaState().includes("IsPlayingAudio")', true);
+
+            run('video.src = "content/test-video-only.mp4"');
+            await waitFor(video, 'canplay');
+
+            runWithKeyDown('video.play().catch(() => { })');
+            await waitFor(video, 'playing');
+            testExpected('internals.pageMediaState().includes("IsPlayingAudio")', false);
+        };
+
+        window.addEventListener('load', event => {
+            runTest().then(endTest).catch(failTest);
+        });
+        </script>
+    </head>
+    <body>
+        <video loop></video>
+    </body>
+</html>
