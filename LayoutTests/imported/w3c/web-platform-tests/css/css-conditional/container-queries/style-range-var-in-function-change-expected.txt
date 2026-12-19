@@ -1,0 +1,5 @@
+
+PASS Initially the query does not match
+PASS Query matches after changing the custom property to an even number
+PASS Query stops matching after changing the custom property to an odd number
+

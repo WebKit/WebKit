@@ -1,0 +1,14 @@
+Should be green
+Should be green
+
+PASS unnamed: Initially, container does not match attr(var(--name)). Target is red.
+PASS unnamed: Changing an attribute not named by var(--name) does not match
+FAIL unnamed: Changing the attribute named by var(--name) toggles matching assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL unnamed: Changing the attribute newly named by var(--name) toggles matching assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+PASS unnamed: Changing var(--name) and the newly named attribute without a flush in between
+PASS named: Initially, container does not match attr(var(--name)). Target is red.
+PASS named: Changing an attribute not named by var(--name) does not match
+FAIL named: Changing the attribute named by var(--name) toggles matching assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+FAIL named: Changing the attribute newly named by var(--name) toggles matching assert_equals: expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+PASS named: Changing var(--name) and the newly named attribute without a flush in between
+

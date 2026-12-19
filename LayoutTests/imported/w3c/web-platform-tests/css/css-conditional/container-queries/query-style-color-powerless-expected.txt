@@ -1,0 +1,11 @@
+
+FAIL oklch() hues are powerless when the chroma is zero assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL lch() hues are powerless when the chroma is within the epsilon of 0.0015 assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+PASS lch() hues are not powerless when the chroma is above the epsilon of 0.0015
+PASS hsl() hues are powerless when the saturation is zero
+PASS hwb() hues are powerless when whiteness and blackness sum to 100
+PASS oklch() hues are not powerless when the chroma is large
+FAIL lch() hues are powerless when the chroma is exactly the epsilon of 0.0015 assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+PASS lch() hues are not powerless when the chroma is just above the epsilon of 0.0015
+FAIL oklch() hues are powerless when the chroma is exactly the epsilon of 0.000004 assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+

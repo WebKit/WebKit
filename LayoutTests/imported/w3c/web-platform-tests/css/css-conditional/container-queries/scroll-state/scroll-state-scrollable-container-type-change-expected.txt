@@ -2,4 +2,6 @@
 PASS Check scroll-state(scrollable) initially matching
 PASS Check scroll-state(scrollable) not matching when overflow is removed
 PASS Check scroll-state(scrollable) not matching when container-type is removed
+PASS Check scroll-state(scrollable) not matching when overflow is hidden
+PASS Check scroll-state(scrollable) per-axis matching when overflow-x is hidden
 

@@ -1,0 +1,10 @@
+text
+item
+nested
+single
+
+FAIL Failed ::before match in inner @scope activation does not match ::marker assert_equals: expected "rgb(255, 0, 0)" but got "rgb(0, 128, 0)"
+PASS Nested @scope roots do not apply ::before:not(:is()) properties to ::marker
+PASS Backtracking across nested @scope roots still matches outer ::marker rule
+PASS Failed @scope activation does not generate ::before
+

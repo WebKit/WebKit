@@ -1,0 +1,6 @@
+yyy
+ yyy
+
+PASS Leading collapsed text during min/max pass does not skip abspos relayout
+PASS Collapsed text after abspos during min/max pass does not skip abspos relayout
+
