@@ -304,7 +304,10 @@ void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection&, co
 
     reassertLayoutViewportAfterCommit();
 
-    Ref scrollingCoordinatorProxy = *page->scrollingCoordinatorProxy();
+    RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy();
+    if (!scrollingCoordinatorProxy)
+        return;
+
     auto newScrollbarStyle = scrollingCoordinatorProxy->overlayScrollbarsEnabled() ? ScrollbarStyle::Overlay : ScrollbarStyle::AlwaysVisible;
     if (m_scrollbarStyle != newScrollbarStyle) {
         // Each scroller pair takes the style of its own page, so other pages' scrollers don't change.
