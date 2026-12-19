@@ -50,6 +50,7 @@ private:
     void postConnectionSteps() final;
     void removingSteps(RemovalType, ContainerNode&) final;
     void movingSteps(MovingType, ContainerNode&, Node&) final;
+    void childrenChanged(const ChildChange&) final;
 
     RefPtr<HTMLSelectElement> updateOwningSelect();
 
