@@ -226,8 +226,7 @@ loader/cocoa/PrivateClickMeasurementCocoa.mm @nonARC
 loader/cocoa/ResourceLoaderCocoa.mm @nonARC
 loader/cocoa/SubresourceLoaderCocoa.mm @nonARC
 loader/images/cocoa/ImageAdapterCocoa.mm @nonARC
-loader/images/pdf/PDFDocumentImage.cpp
-loader/images/pdf/mac/PDFDocumentImageMac.mm @nonARC
+loader/images/pdf/PDFDocumentImage.mm @nonARC
 loader/ios/LegacyPreviewLoader.mm @nonARC
 page/CaptionUserPreferencesMediaAF.cpp
 page/cocoa/CaptionUserPreferencesMediaAFCocoa.mm @nonARC

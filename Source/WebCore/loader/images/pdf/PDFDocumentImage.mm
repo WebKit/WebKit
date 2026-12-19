@@ -23,20 +23,24 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. 
  */
 
-#include "config.h"
-#include "PDFDocumentImage.h"
+#import "config.h"
+#import "PDFDocumentImage.h"
 
 #if USE(CG)
 
-#include "GeometryUtilities.h"
-#include "GraphicsContext.h"
-#include "ImageBuffer.h"
-#include "ImageObserver.h"
-#include <CoreGraphics/CGContext.h>
-#include <CoreGraphics/CGPDFDocument.h>
-#include <pal/spi/cg/CoreGraphicsSPI.h>
-#include <wtf/RetainPtr.h>
-#include <wtf/text/TextStream.h>
+#import "GeometryUtilities.h"
+#import "GraphicsContext.h"
+#import "GraphicsContextStateSaver.h"
+#import "ImageBuffer.h"
+#import "ImageObserver.h"
+#import "SharedBuffer.h"
+#import <CoreGraphics/CGContext.h>
+#import <CoreGraphics/CGPDFDocument.h>
+#import <pal/spi/cg/CoreGraphicsSPI.h>
+#import <wtf/RetainPtr.h>
+#import <wtf/text/TextStream.h>
+
+#import <pal/cocoa/PDFKitSoftLink.h>
 
 namespace WebCore {
 
@@ -217,18 +221,43 @@ void PDFDocumentImage::destroyDecodedData(bool)
     decodedSizeChanged(0);
 }
 
-#if !USE(PDFKIT_FOR_PDFDOCUMENTIMAGE)
+#if HAVE(PDFKIT)
 
 void PDFDocumentImage::createPDFDocument()
 {
-    RetainPtr dataProvider = adoptCF(CGDataProviderCreateWithCFData(protect(data())->makeContiguous()->createCFData().get()));
-    m_document = adoptCF(CGPDFDocumentCreateWithProvider(dataProvider.get()));
+    m_document = adoptNS([PAL::allocPDFDocumentInstance() initWithData:protect(data())->makeContiguous()->createNSData()]);
+}
+
+void PDFDocumentImage::computeBoundsForCurrentPage()
+{
+    RetainPtr pdfPage = [m_document pageAtIndex:0];
+
+    m_cropBox = [pdfPage boundsForBox:kPDFDisplayBoxCropBox];
+    m_rotationDegrees = [pdfPage rotation];
+}
+
+unsigned PDFDocumentImage::pageCount() const
+{
+    return [m_document pageCount];
+}
+
+void PDFDocumentImage::drawPDFPage(GraphicsContext& context)
+{
+    [[m_document pageAtIndex:0] drawWithBox:kPDFDisplayBoxCropBox toContext:protect(context.platformContext())];
+}
+
+#else
+
+void PDFDocumentImage::createPDFDocument()
+{
+    RetainPtr dataProvider = adoptCF(CGDataProviderCreateWithCFData(protect(data())->makeContiguous()->createCFData()));
+    m_document = adoptCF(CGPDFDocumentCreateWithProvider(dataProvider));
 }
 
 void PDFDocumentImage::computeBoundsForCurrentPage()
 {
     ASSERT(pageCount() > 0);
-    RetainPtr cgPage = CGPDFDocumentGetPage(m_document.get(), 1);
+    RetainPtr cgPage = CGPDFDocumentGetPage(m_document, 1);
     CGRect mediaBox = CGPDFPageGetBoxRect(cgPage, kCGPDFMediaBox);
 
     // The crop box is optional, and is clipped to the media box.
@@ -241,7 +270,7 @@ void PDFDocumentImage::computeBoundsForCurrentPage()
 
 unsigned PDFDocumentImage::pageCount() const
 {
-    return CGPDFDocumentGetNumberOfPages(m_document.get());
+    return CGPDFDocumentGetNumberOfPages(m_document);
 }
 
 static void applyRotationForPainting(GraphicsContext& context, FloatSize size, int rotationDegrees)
@@ -263,11 +292,11 @@ void PDFDocumentImage::drawPDFPage(GraphicsContext& context)
     context.translate(-m_cropBox.location());
 
     // CGPDF pages are indexed from 1.
-    RetainPtr page = CGPDFDocumentGetPage(m_document.get(), 1);
+    RetainPtr page = CGPDFDocumentGetPage(m_document, 1);
     CGContextDrawPDFPageWithAnnotations(protect(context.platformContext()), page, nullptr);
 }
 
-#endif // !USE(PDFKIT_FOR_PDFDOCUMENTIMAGE)
+#endif // HAVE(PDFKIT)
 
 void PDFDocumentImage::dump(TextStream& ts) const
 {

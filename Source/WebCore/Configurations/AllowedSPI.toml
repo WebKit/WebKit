@@ -1585,14 +1585,6 @@ selectors = [
     { name = "sharedTextEffectsWindowForWindowScene:", class = "?" },
 ]
 
-# Used to draw PDF images with their annotations. Other browsers can use public
-# -[PDFPage drawWithBox:toContext:]. WebKit already draws PDF images with PDFKit on
-# macOS (USE(PDFKIT_FOR_PDFDOCUMENTIMAGE)) and plans to enable that path on iOS,
-# which will remove this use.
-[[equivalent-api]]
-request = "rdar://194866052"
-symbols = ["CGContextDrawPDFPageWithAnnotations"]
-
 # Used to attribute audio sessions to the host app. Other browsers get the same
 # attribution through public BrowserEngineKit API (BEMediaEnvironment).
 [[equivalent-api]]

@@ -374,7 +374,7 @@ list(APPEND WebCore_SOURCES
 
     loader/cocoa/PrivateClickMeasurementCocoa.mm
 
-    loader/images/pdf/PDFDocumentImage.cpp
+    loader/images/pdf/PDFDocumentImage.mm
 
     page/ViewportConfiguration.cpp
 
@@ -613,8 +613,6 @@ list(APPEND WebCore_SOURCES
 
     editing/mac/EditorMac.mm
     editing/mac/TextUndoInsertionMarkupMac.mm
-
-    loader/images/pdf/mac/PDFDocumentImageMac.mm
 
     page/mac/EventHandlerMac.mm
     page/mac/ServicesOverlayController.mm
