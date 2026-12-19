@@ -998,6 +998,7 @@
 				WebCore/MediaQueryListCapacity.cpp,
 				WebCore/MediaReorderQueue.cpp,
 				WebCore/MeshGradientRendererTests.cpp,
+				WebCore/MessagePortChannelRegistry.cpp,
 				WebCore/MIMESniffer.cpp,
 				WebCore/MIMEType.cpp,
 				WebCore/MIMETypeRegistry.cpp,

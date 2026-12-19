@@ -110,7 +110,7 @@ void MessagePortChannel::disentanglePort(const MessagePortIdentifier& port)
     auto protectedThis = WTF::move(m_entangledToProcessProtectors[i]);
 }
 
-void MessagePortChannel::closePort(const MessagePortIdentifier& port, MessagePortStatus status)
+Vector<TransferredMessagePort> MessagePortChannel::closePort(const MessagePortIdentifier& port, MessagePortStatus status)
 {
     RELEASE_ASSERT(isMainThread());
     ASSERT(status != MessagePortStatus::Open);
@@ -122,10 +122,23 @@ void MessagePortChannel::closePort(const MessagePortIdentifier& port, MessagePor
     if (m_status[i] != MessagePortStatus::Closed)
         m_status[i] = status;
 
-    m_pendingMessages[i].clear();
+    Vector<TransferredMessagePort> droppedPorts;
+    for (auto& pendingMessage : std::exchange(m_pendingMessages[i], { }))
+        droppedPorts.appendVector(WTF::move(pendingMessage.first.transferredPorts));
+
     m_pendingMessagePortTransfers[i].clear();
     m_pendingMessageProtectors[i] = nullptr;
     m_entangledToProcessProtectors[i] = nullptr;
+
+    return droppedPorts;
+}
+
+bool MessagePortChannel::isPortOpen(const MessagePortIdentifier& port) const
+{
+    ASSERT(isMainThread());
+    ASSERT(port == m_ports[0] || port == m_ports[1]);
+    size_t i = port == m_ports[0] ? 0 : 1;
+    return m_status[i] == MessagePortStatus::Open;
 }
 
 bool MessagePortChannel::postMessageToRemote(MessageWithMessagePorts&& message, const MessagePortIdentifier& remoteTarget, CompletionHandlerCallingScope&& blobURLsInFlight)

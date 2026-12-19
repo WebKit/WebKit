@@ -50,6 +50,7 @@ public:
     WEBCORE_EXPORT void didDisentangleMessagePort(const MessagePortIdentifier& local);
     WEBCORE_EXPORT void didCloseMessagePort(const MessagePortIdentifier& local, MessagePortStatus);
     WEBCORE_EXPORT bool didPostMessageToRemote(MessageWithMessagePorts&&, const MessagePortIdentifier& remoteTarget, CompletionHandlerCallingScope&& blobURLsInFlight = { });
+    WEBCORE_EXPORT void didDropMessageFromProcess(Vector<TransferredMessagePort>&&, ProcessIdentifier origin);
     WEBCORE_EXPORT void takeAllMessagesForPort(const MessagePortIdentifier&, CompletionHandler<void(Vector<MessageWithMessagePorts>&&, CompletionHandler<void()>&&)>&&);
 
     NODELETE WEBCORE_EXPORT MessagePortChannel* existingChannelContainingPort(const MessagePortIdentifier&);
@@ -65,6 +66,8 @@ public:
     WEBCORE_EXPORT bool claimPendingTransferDestination(const MessagePortIdentifier&, ProcessIdentifier expected);
 
 private:
+    void closeTransferredPorts(Vector<TransferredMessagePort>&&);
+
     HashMap<MessagePortIdentifier, WeakRef<MessagePortChannel>> m_openChannels;
     HashMap<MessagePortIdentifier, ProcessIdentifier> m_pendingTransferOrigins;
     HashMap<MessagePortIdentifier, ProcessIdentifier> m_pendingTransferDestinations;

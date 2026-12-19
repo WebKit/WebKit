@@ -55,7 +55,8 @@ public:
     NODELETE WEBCORE_EXPORT bool includesPort(const MessagePortIdentifier&);
     void entanglePortWithProcess(const MessagePortIdentifier&, ProcessIdentifier);
     void disentanglePort(const MessagePortIdentifier&);
-    void closePort(const MessagePortIdentifier&, MessagePortStatus);
+    Vector<TransferredMessagePort> closePort(const MessagePortIdentifier&, MessagePortStatus);
+    bool isPortOpen(const MessagePortIdentifier&) const;
     bool postMessageToRemote(MessageWithMessagePorts&&, const MessagePortIdentifier& remoteTarget, CompletionHandlerCallingScope&& blobURLsInFlight);
 
     void takeAllMessagesForPort(const MessagePortIdentifier&, CompletionHandler<void(Vector<MessageWithMessagePorts>&&, CompletionHandler<void()>&&)>&&);

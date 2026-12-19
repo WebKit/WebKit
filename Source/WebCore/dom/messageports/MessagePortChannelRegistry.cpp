@@ -92,6 +92,10 @@ void MessagePortChannelRegistry::didEntangleLocalToRemote(const MessagePortIdent
     ASSERT_UNUSED(remote, channel->includesPort(remote));
 
     channel->entanglePortWithProcess(local, process);
+
+    // The transfer is complete, so neither end of it may claim the port anymore.
+    m_pendingTransferOrigins.remove(local);
+    m_pendingTransferDestinations.remove(local);
 }
 
 void MessagePortChannelRegistry::didDisentangleMessagePort(const MessagePortIdentifier& port)
@@ -118,7 +122,7 @@ void MessagePortChannelRegistry::didCloseMessagePort(const MessagePortIdentifier
         LOG_WITH_STREAM(MessagePorts, stream << "Registry: (Note) The channel closed for port "_s << port.logString() << " had messages pending or in flight"_s);
 #endif
 
-    channel->closePort(port, status);
+    closeTransferredPorts(channel->closePort(port, status));
 
     // FIXME: When making message ports be multi-process, this should probably push a notification
     // to the remaining port to tell it this port closed.
@@ -134,10 +138,46 @@ bool MessagePortChannelRegistry::didPostMessageToRemote(MessageWithMessagePorts&
     RefPtr channel = m_openChannels.get(remoteTarget);
     if (!channel) {
         LOG_WITH_STREAM(MessagePorts, stream << "Registry: Could not find MessagePortChannel for port "_s << remoteTarget.logString() << "; It was probably closed. Message will be dropped."_s);
+        closeTransferredPorts(WTF::move(message.transferredPorts));
+        return false;
+    }
+
+    if (!channel->isPortOpen(remoteTarget)) {
+        LOG_WITH_STREAM(MessagePorts, stream << "Registry: MessagePort "_s << remoteTarget.logString() << " is not open. Message will be dropped."_s);
+        closeTransferredPorts(WTF::move(message.transferredPorts));
         return false;
     }
 
     return channel->postMessageToRemote(WTF::move(message), remoteTarget, WTF::move(blobURLsInFlight));
+}
+
+void MessagePortChannelRegistry::didDropMessageFromProcess(Vector<TransferredMessagePort>&& transferredPorts, ProcessIdentifier origin)
+{
+    RELEASE_ASSERT(isMainThread());
+
+    // Only close the ports this process disentangled for transfer; it has no say over any others.
+    transferredPorts.removeAllMatching([&](auto& transferredPort) {
+        return !claimPendingTransferOrigin(transferredPort.first, origin);
+    });
+    closeTransferredPorts(WTF::move(transferredPorts));
+}
+
+void MessagePortChannelRegistry::closeTransferredPorts(Vector<TransferredMessagePort>&& worklist)
+{
+    // These ports were disentangled for transfer but will never be entangled, so nothing else would close them.
+    // Closing one can drop messages carrying more ports, so use a worklist rather than recursing.
+    while (!worklist.isEmpty()) {
+        auto port = worklist.takeLast().first;
+        RefPtr channel = m_openChannels.get(port);
+        if (!channel)
+            continue;
+
+        // A port that a process owns, or that is on its way to one, is not ours to close.
+        if (channel->processForPort(port) || m_pendingTransferDestinations.contains(port))
+            continue;
+
+        worklist.appendVector(channel->closePort(port, MessagePortStatus::Closed));
+    }
 }
 
 void MessagePortChannelRegistry::takeAllMessagesForPort(const MessagePortIdentifier& port, CompletionHandler<void(Vector<MessageWithMessagePorts>&&, CompletionHandler<void()>&&)>&& callback)
