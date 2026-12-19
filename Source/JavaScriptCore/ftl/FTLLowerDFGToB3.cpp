@@ -20742,14 +20742,16 @@ IGNORE_CLANG_WARNINGS_END
         LBasicBlock lastNext = nullptr;
 
         LValue globalObject = lowCell(m_node->child1());
-        LValue base = lowRegExpObject(m_node->child2());
+        LValue base = nullptr;
         LValue argument = nullptr;
-        bool haveStringArg = m_node->child3().useKind() == StringUse;
+        bool haveStringArg = m_node->child2().useKind() == StringUse;
 
         if (haveStringArg)
-            argument = lowString(m_node->child3());
-        else
-            argument = lowJSValue(m_node->child3());
+            argument = lowString(m_node->child2());
+        else {
+            argument = lowJSValue(m_node->child2());
+            base = lowRegExpObject(m_node->child3());
+        }
 
         auto vm = &this->vm();
         auto stackChecker = &m_graph.m_stackChecker;
@@ -20765,11 +20767,11 @@ IGNORE_CLANG_WARNINGS_END
 
             m_out.appendTo(isStringCase, check8BitString);
 
-            m_out.branch(isRopeString(argument, m_node->child3()), rarely(operationCase), usually(check8BitString));
+            m_out.branch(isRopeString(argument, m_node->child2()), rarely(operationCase), usually(check8BitString));
 
             m_out.appendTo(check8BitString, inlineCase);
         } else {
-            m_out.branch(isRopeString(argument, m_node->child3()), unsure(operationCase), unsure(check8BitString));
+            m_out.branch(isRopeString(argument, m_node->child2()), unsure(operationCase), unsure(check8BitString));
 
             lastNext = m_out.appendTo(check8BitString, inlineCase);
         }
@@ -20865,7 +20867,7 @@ IGNORE_CLANG_WARNINGS_END
         ValueFromBlock operationResult;
 
         if (haveStringArg)
-            operationResult = m_out.anchor(vmCall(Int32, operationRegExpTestString, globalObject, base, argument));
+            operationResult = m_out.anchor(vmCall(Int32, operationRegExpTestNonGlobalOrSticky, globalObject, frozenPointer(m_node->cellOperand2()), argument));
         else
             operationResult = m_out.anchor(vmCall(Int32, operationRegExpTest, globalObject, base, argument));
         m_out.jump(continuation);

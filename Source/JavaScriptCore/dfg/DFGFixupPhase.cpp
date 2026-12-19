@@ -1817,8 +1817,7 @@ private:
             break;
             
         case RegExpExec:
-        case RegExpTest:
-        case RegExpTestInline: {
+        case RegExpTest: {
             fixEdge<KnownCellUse>(node->child1());
 
             if (op == RegExpTest) {
@@ -2896,6 +2895,7 @@ private:
         case RecordRegExpCachedResult:
         case RegExpExecNonGlobalOrSticky:
         case RegExpExecSticky:
+        case RegExpTestInline:
         case RegExpMatchFastGlobal:
         case GetUndetachedTypeArrayLength:
         case ObjectDefinePropertyFromFields:
