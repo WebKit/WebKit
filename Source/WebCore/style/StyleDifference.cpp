@@ -275,6 +275,10 @@ public:
             // Don't return; keep looking for another change
         }
 
+        // These change when animations start or stop being current, which may change the containing block of out-of-flow descendants.
+        if (a.willChangeEffectsFromAnimations != b.willChangeEffectsFromAnimations)
+            return true;
+
         if (a.breakBefore != b.breakBefore || a.breakAfter != b.breakAfter || a.breakInside != b.breakInside || a.pageName != b.pageName)
             return true;
 

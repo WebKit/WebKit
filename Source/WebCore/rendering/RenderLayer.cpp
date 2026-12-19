@@ -707,7 +707,8 @@ bool RenderLayer::computeCanBeBackdropRoot() const
         || renderer().hasBlendMode()
         || renderer().hasMask()
         || (renderer().requiresRenderingConsolidationForViewTransition() && !renderer().isDocumentElementRenderer())
-        || renderer().style().willChange().canBeBackdropRoot();
+        || renderer().style().willChange().canBeBackdropRoot()
+        || renderer().style().willChangeEffectsFromAnimations().canBeBackdropRoot();
 }
 
 bool RenderLayer::setIsNormalFlowOnly(bool isNormalFlowOnly)

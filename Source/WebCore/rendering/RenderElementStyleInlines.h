@@ -92,8 +92,12 @@ inline bool RenderElement::canContainAbsolutelyPositionedObjects(const Style::Co
         return true;
     // styleToUse is a parameter and style() returns a member of this renderer, so both outlive this function.
     SUPPRESS_UNCHECKED_LOCAL auto& style = styleToUse ? *styleToUse : this->style();
-    return style.position() != Style::PositionType::Static
-        || (isRenderBlock() && style.willChange().createsContainingBlockForAbsolutelyPositioned(isDocumentElementRenderer()));
+    if (style.position() != Style::PositionType::Static)
+        return true;
+    if (!isRenderBlock())
+        return false;
+    return style.willChange().createsContainingBlockForAbsolutelyPositioned(isDocumentElementRenderer())
+        || style.willChangeEffectsFromAnimations().createsContainingBlockForAbsolutelyPositioned(isDocumentElementRenderer());
 }
 
 inline bool RenderElement::canContainFixedPositionObjects(const Style::ComputedStyle* styleToUse) const
@@ -104,7 +108,8 @@ inline bool RenderElement::canContainFixedPositionObjects(const Style::ComputedS
         return false;
     // styleToUse is a parameter and style() returns a member of this renderer, so both outlive this function.
     SUPPRESS_UNCHECKED_LOCAL auto& style = styleToUse ? *styleToUse : this->style();
-    return style.willChange().createsContainingBlockForOutOfFlowPositioned(isDocumentElementRenderer());
+    return style.willChange().createsContainingBlockForOutOfFlowPositioned(isDocumentElementRenderer())
+        || style.willChangeEffectsFromAnimations().createsContainingBlockForOutOfFlowPositioned(isDocumentElementRenderer());
 }
 
 inline bool RenderElement::createsGroupForStyleExcludingClipPathAndMask(const Style::ComputedStyle& style)

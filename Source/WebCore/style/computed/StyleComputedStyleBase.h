@@ -408,6 +408,7 @@ struct WebkitTextStrokeWidth;
 struct WhiteSpaceTrim;
 struct Widows;
 struct WillChange;
+struct WillChangeEffects;
 struct WordSpacing;
 struct ZIndex;
 struct Zoom;
@@ -512,6 +513,9 @@ public:
 
     inline void setIsPopoverInvoker();
     inline bool isPopoverInvoker() const;
+
+    void setWillChangeEffectsFromAnimations(WillChangeEffects);
+    inline WillChangeEffects willChangeEffectsFromAnimations() const;
 
     inline bool nativeAppearanceDisabled() const;
     inline void setNativeAppearanceDisabled(bool);

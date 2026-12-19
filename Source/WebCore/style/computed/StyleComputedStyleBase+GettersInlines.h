@@ -219,6 +219,11 @@ inline bool ComputedStyleBase::isPopoverInvoker() const
     return m_nonInheritedData->rareData->isPopoverInvoker;
 }
 
+inline WillChangeEffects ComputedStyleBase::willChangeEffectsFromAnimations() const
+{
+    return WillChangeEffects::fromRaw(m_nonInheritedData->rareData->willChangeEffectsFromAnimations);
+}
+
 inline bool ComputedStyleBase::autoRevealsWhenFound() const
 {
     return m_inheritedRareData->autoRevealsWhenFound;
