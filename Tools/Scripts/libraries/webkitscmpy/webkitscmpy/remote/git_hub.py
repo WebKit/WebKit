@@ -57,6 +57,7 @@ class GitHub(Scm):
 
     class PRGenerator(Scm.PRGenerator):
         SUPPORTS_DRAFTS = True
+        SUPPORTS_HIDING_COMMENTS = True
         repository: GitHub
 
         # 'data' is a pull-request's JSON, from either the REST or the GraphQL API.
@@ -339,6 +340,50 @@ class GitHub(Scm):
                     timestamp=comment.timestamp,
                     content=comment.content,
                 )
+
+        def hide_outdated_comments(self, pull_request: PullRequestType, head: str, authors: list[str]) -> int | None:
+            # Hiding comments is only supported by GitHub's GraphQL API
+            response = self.repository.graphql('''query {{
+  repository(owner: "{}", name: "{}") {{
+    pullRequest(number: {}) {{
+      comments(last: 100) {{
+        nodes {{
+          id
+          author {{
+            login
+          }}
+          body
+          isMinimized
+          viewerCanMinimize
+        }}
+      }}
+    }}
+  }}
+}}'''.format(self.repository.owner, self.repository.name, pull_request.number))
+            data = ((response or {}).get('data') or {}).get('repository') or {}
+            if not data.get('pullRequest'):
+                return None
+
+            outdated = []
+            for comment in data['pullRequest']['comments']['nodes']:
+                if comment['isMinimized'] or (comment.get('author') or {}).get('login') not in authors:
+                    continue
+                hashes = [match.group('hash') for match in self.repository._hash_link_re.finditer(comment['body'])]
+                if hashes and not any(head.startswith(hash) for hash in hashes):
+                    outdated.append(comment)
+            if not outdated:
+                return 0
+
+            ids = [comment['id'] for comment in outdated if comment['viewerCanMinimize']]
+            if not ids:
+                return None
+
+            response = self.repository.graphql('mutation {{\n{}\n}}'.format('\n'.join(
+                '  comment{}: minimizeComment(input: {{subjectId: "{}", classifier: OUTDATED}}) {{ clientMutationId }}'.format(index, id)
+                for index, id in enumerate(ids)
+            )))
+            hidden = sum(1 for result in ((response or {}).get('data') or {}).values() if result)
+            return hidden or None
 
         HUNK_HEADER_RE = re.compile(r'^@@ -\d+(?:,\d+)? \+(?P<new_start>\d+)(?:,\d+)? @@')
 
