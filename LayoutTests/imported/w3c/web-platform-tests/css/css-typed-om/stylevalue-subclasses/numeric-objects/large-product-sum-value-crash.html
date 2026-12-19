@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<title>Don't crash when converting a product of many sums</title>
+<link rel="help" href="https://drafts.css-houdini.org/css-typed-om-1/#create-a-sum-value">
+<script>
+  const product = new CSSMathProduct(...Array(64).fill(new CSSMathSum(CSS.px(1), CSS.em(1))));
+  try { product.to('px'); } catch { }
+  try { product.toSum(); } catch { }
+</script>

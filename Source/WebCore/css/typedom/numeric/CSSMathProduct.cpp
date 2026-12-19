@@ -106,8 +106,18 @@ auto CSSMathProduct::toSumValue() const -> std::optional<SumValue>
         SumValue temp;
         for (auto& item1 : values) {
             for (auto& item2 : *newValues) {
-                Addend item { item1.value * item2.value, productOfUnits(item1.units, item2.units) };
-                temp.append(WTF::move(item));
+                auto units = productOfUnits(item1.units, item2.units);
+                auto value = item1.value * item2.value;
+                auto index = temp.findIf([&](auto& addend) {
+                    return addend.units == units;
+                });
+                if (index != notFound) {
+                    temp[index].value += value;
+                    continue;
+                }
+                if (temp.size() >= maximumSumValueSize)
+                    return std::nullopt;
+                temp.append({ value, WTF::move(units) });
             }
         }
         values = WTF::move(temp);
