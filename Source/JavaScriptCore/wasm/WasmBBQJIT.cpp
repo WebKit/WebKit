@@ -1860,8 +1860,8 @@ void BBQJIT::pushArrayNewFromSegment(ArraySegmentOperation operation, TypeSignat
             emitMove(reference.type(), loadIfNecessary(reference), Location::fromGPR(resultGPR));
 
         JumpList done;
-        done.append(m_jit.branchIfInt32(resultGPR, DoNotHaveTagRegisters));
-        done.append(m_jit.branchIfNotNumber(resultGPR, DoNotHaveTagRegisters));
+        done.append(m_jit.branchIfInt32(resultGPR));
+        done.append(m_jit.branchIfNotNumber(resultGPR));
         JumpList slowPath;
         slowPath.append(m_jit.jump());
         MacroAssembler::Label doneLabel(m_jit);
@@ -5983,11 +5983,6 @@ void BBQJIT::assignPinnedLocals()
     const auto& hotLocals = m_profiledCallee.hotLocals();
 
     // Candidates come from the callee-save bank, so a call preserves a pinned local for free.
-    //
-    // The JSValue tag registers are deliberately left in, though specialRegisters() withholds them
-    // from every other allocator: JIT'd JavaScript expects them across a call, but wasm never reads
-    // them. Taking them is safe only because they land in this function's callee-save list, so the
-    // prologue, the epilogue and an unwind past this frame all recover the caller's values.
     RegisterSet candidates = RegisterSet::vmCalleeSaveRegisters();
     candidates.exclude(RegisterSet::stackRegisters());
     candidates.exclude(RegisterSet::reservedHardwareRegisters());

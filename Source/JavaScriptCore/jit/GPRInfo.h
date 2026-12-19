@@ -110,14 +110,12 @@ private:
 class GPRInfo {
 public:
     typedef GPRReg RegisterType;
-    static constexpr unsigned numberOfRegisters = 10;
+    static constexpr unsigned numberOfRegisters = 12;
     static constexpr unsigned numberOfArgumentRegisters = NUMBER_OF_ARGUMENT_REGISTERS;
     static constexpr unsigned numberOfCalleeSaveRegisters = 5;
 
     // These registers match the baseline JIT.
     static constexpr GPRReg callFrameRegister = X86Registers::ebp;
-    static constexpr GPRReg numberTagRegister = X86Registers::r14;
-    static constexpr GPRReg notCellMaskRegister = X86Registers::r15;
     static constexpr GPRReg jitDataRegister = X86Registers::r13;
     static constexpr GPRReg wasmIPIntPCRegister = X86Registers::r13; // IPInt PC = csr2 = r13
     static constexpr GPRReg wasmIPIntMCRegister = X86Registers::r12; // IPInt MC = csr1 = r12
@@ -136,8 +134,8 @@ public:
     static constexpr GPRReg regCS0 = X86Registers::ebx; // WasmInstance
     static constexpr GPRReg regCS1 = X86Registers::r12; // metadataTable in LLInt/Baseline / IPIntMC
     static constexpr GPRReg regCS2 = X86Registers::r13; // jitData / IPIntPC
-    static constexpr GPRReg regCS3 = X86Registers::r14; // numberTag / WasmBaseMemory
-    static constexpr GPRReg regCS4 = X86Registers::r15; // notCellMask / WasmBoundsCheckingSize
+    static constexpr GPRReg regCS3 = X86Registers::r14; // WasmBaseMemory
+    static constexpr GPRReg regCS4 = X86Registers::r15; // WasmBoundsCheckingSize
 
     static constexpr GPRReg regWS0 = X86Registers::eax;
     static constexpr GPRReg regWS1 = X86Registers::r10;
@@ -181,7 +179,7 @@ public:
     static constexpr GPRReg toRegister(unsigned index)
     {
         ASSERT_UNDER_CONSTEXPR_CONTEXT(index < numberOfRegisters);
-        constexpr GPRReg registerForIndex[numberOfRegisters] = { regT0, regT1, regT2, regT3, regT4, regT5, regT6, regT7, regCS0, regCS1 };
+        constexpr GPRReg registerForIndex[numberOfRegisters] = { regT0, regT1, regT2, regT3, regT4, regT5, regT6, regT7, regCS0, regCS1, regCS3, regCS4 };
         return registerForIndex[index];
     }
     
@@ -196,7 +194,7 @@ public:
     {
         ASSERT(reg != InvalidGPRReg);
         ASSERT(static_cast<int>(reg) < 16);
-        static const unsigned indexForRegister[16] = { 0, 3, 2, 8, InvalidIndex, InvalidIndex, 1, 6, 4, 7, 5, InvalidIndex, 9, InvalidIndex, InvalidIndex, InvalidIndex };
+        static const unsigned indexForRegister[16] = { 0, 3, 2, 8, InvalidIndex, InvalidIndex, 1, 6, 4, 7, 5, InvalidIndex, 9, InvalidIndex, 10, 11 };
         return indexForRegister[reg];
     }
 
@@ -214,12 +212,10 @@ public:
         return MacroAssembler::gprName(reg);
     }
 
-    static const std::array<GPRReg, 3>& reservedRegisters()
+    static const std::array<GPRReg, 1>& reservedRegisters()
     {
-        static const std::array<GPRReg, 3> reservedRegisters { {
+        static const std::array<GPRReg, 1> reservedRegisters { {
             MacroAssembler::s_scratchRegister,
-            numberTagRegister,
-            notCellMaskRegister,
         } };
         return reservedRegisters;
     }
@@ -246,8 +242,6 @@ public:
 
     // These registers match the baseline JIT.
     static constexpr GPRReg callFrameRegister = ARM64Registers::fp;
-    static constexpr GPRReg numberTagRegister = ARM64Registers::x27;
-    static constexpr GPRReg notCellMaskRegister = ARM64Registers::x28;
     static constexpr GPRReg jitDataRegister = ARM64Registers::x26;
     static constexpr GPRReg wasmIPIntPCRegister = ARM64Registers::x26; // IPInt PC = csr7 = x26
     static constexpr GPRReg wasmIPIntMCRegister = ARM64Registers::x25; // IPInt MC = csr6 = x25
@@ -279,8 +273,8 @@ public:
     static constexpr GPRReg regCS5 = ARM64Registers::x24; //
     static constexpr GPRReg regCS6 = ARM64Registers::x25; // metadataTable in LLInt/Baseline / IPIntMC
     static constexpr GPRReg regCS7 = ARM64Registers::x26; // jitData / IPIntPC
-    static constexpr GPRReg regCS8 = ARM64Registers::x27; // numberTag
-    static constexpr GPRReg regCS9 = ARM64Registers::x28; // notCellMask
+    static constexpr GPRReg regCS8 = ARM64Registers::x27; //
+    static constexpr GPRReg regCS9 = ARM64Registers::x28; //
     // These constants provide the names for the general purpose argument & return value registers.
     static constexpr GPRReg argumentGPR0 = ARM64Registers::x0; // regT0
     static constexpr GPRReg argumentGPR1 = ARM64Registers::x1; // regT1
@@ -367,13 +361,11 @@ public:
         return MacroAssembler::gprName(reg);
     }
 
-    static const std::array<GPRReg, 4>& reservedRegisters()
+    static const std::array<GPRReg, 2>& reservedRegisters()
     {
-        static const std::array<GPRReg, 4> reservedRegisters { {
+        static const std::array<GPRReg, 2> reservedRegisters { {
             dataTempRegister,
             memoryTempRegister,
-            numberTagRegister,
-            notCellMaskRegister,
         } };
         return reservedRegisters;
     }
@@ -395,8 +387,6 @@ public:
     static constexpr unsigned numberOfArgumentRegisters = NUMBER_OF_ARGUMENT_REGISTERS;
 
     static constexpr GPRReg callFrameRegister = RISCV64Registers::fp;
-    static constexpr GPRReg numberTagRegister = RISCV64Registers::x25;
-    static constexpr GPRReg notCellMaskRegister = RISCV64Registers::x26;
     static constexpr GPRReg jitDataRegister = RISCV64Registers::x24;
     static constexpr GPRReg wasmIPIntPCRegister = RISCV64Registers::x24; // IPInt PC = csr7 = x24
     static constexpr GPRReg wasmIPIntMCRegister = RISCV64Registers::x23; // IPInt MC = csr6 = x23
@@ -424,8 +414,8 @@ public:
     static constexpr GPRReg regCS5 = RISCV64Registers::x22;
     static constexpr GPRReg regCS6 = RISCV64Registers::x23; // metadataTable in LLInt/Baseline / IPIntMC
     static constexpr GPRReg regCS7 = RISCV64Registers::x24; // jitData / IPIntPC
-    static constexpr GPRReg regCS8 = RISCV64Registers::x25; // numberTag
-    static constexpr GPRReg regCS9 = RISCV64Registers::x26; // notCellMask
+    static constexpr GPRReg regCS8 = RISCV64Registers::x25;
+    static constexpr GPRReg regCS9 = RISCV64Registers::x26;
     static constexpr GPRReg regCS10 = RISCV64Registers::x27;
 
     static constexpr GPRReg argumentGPR0 = RISCV64Registers::x10; // regT0

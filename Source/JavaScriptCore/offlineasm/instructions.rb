@@ -43,6 +43,7 @@ MACRO_INSTRUCTIONS =
      "negp",
      "negq",
      "noti",
+     "notq",
      "ori",
      "orf",
      "ord",
@@ -354,7 +355,12 @@ X86_INSTRUCTIONS =
      "cqoq",
      "idivq",
      "udivq",
-     "notq",
+     "btsq",
+     "btcq",
+     "x86_branch_if_either_not_int32",
+     "x86_branch_if_number",
+     "x86_branch_if_not_number",
+     "x86_test_is_number",
      "atomicxchgaddb",
      "atomicxchgaddh",
      "atomicxchgaddi",
@@ -392,10 +398,11 @@ X86_SIMD_INSTRUCTIONS =
 
 ARM64_INSTRUCTIONS =
     [
-     "bfiq", # Bit field insert <source reg> <last bit written> <width immediate> <dest reg>
-     "pcrtoaddr",   # Address from PC relative offset - adr instruction
+     "bfiq", # Bitfield Insert
+     "pcrtoaddr", # Address from PC relative offset - adr instruction
      "globaladdr",
-     "notq",
+     "bcmpqlsro",
+     "bcmpqlsrno",
      "loadqinc",
      "loadbinc", # Post-indexed byte load: <address> <dest reg> <increment>. Loads from the base register, then adds the increment to it.
      "loadbpreinc", # Pre-indexed byte load: <address with immediate offset> <dest reg>. Adds the offset into the base register, then loads from it.

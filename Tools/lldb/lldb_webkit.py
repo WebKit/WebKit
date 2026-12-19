@@ -1493,12 +1493,14 @@ class JSValueMirror:
 
     TOP_15_BITS_MASK        = 0xFFFE << 48
     TOP_15_BITS_POINTER_TAG = 0
-    TOP_15_BITS_INTEGER_TAG     = 0xFFFE << 48
+    TOP_15_BITS_INTEGER_TAG = 0x8000 << 48
 
-    NUMBER_TAG = 0xFFFE000000000000
+    NUMBER_MASK = 0xFFFE000000000000
+    INT32_TAG = 0x8000000000000000
+    DOUBLE_MASK = 0x7FFE000000000000
     MISC_TAG = OTHER_TAG | BOOL_TAG | UNDEFINED_TAG
 
-    NOT_CELL_MASK = NUMBER_TAG | OTHER_TAG
+    NOT_CELL_MASK = NUMBER_MASK | OTHER_TAG | 1
 
     VALUE_NULL      = OTHER_TAG
     VALUE_UNDEFINED = OTHER_TAG | UNDEFINED_TAG
@@ -1532,7 +1534,7 @@ class JSValueMirror:
         return self.bits == self.VALUE_TRUE
 
     def isInt32(self):
-        return self.bits & self.NUMBER_TAG == self.NUMBER_TAG or self.isHeapInt32()
+        return self.bits & self.NUMBER_MASK == self.INT32_TAG or self.isHeapInt32()
 
     def isHeapInt32(self):
         if not self.isCell():
@@ -1549,10 +1551,10 @@ class JSValueMirror:
         return mirror.m_type == JSCellMirror.Type.HEAP_DOUBLE
 
     def isNumber(self):
-        return self.bits & self.NUMBER_TAG != 0 or self.isHeapDouble() or self.isHeapInt32()
+        return self.bits & self.NUMBER_MASK != 0 or self.isHeapDouble() or self.isHeapInt32()
 
     def isDouble(self):
-        return self.isNumber() and not self.isInt32()
+        return self.bits & self.DOUBLE_MASK != 0 or self.isHeapDouble()
 
     def isCell(self):
         return self.bits & self.NOT_CELL_MASK == 0
@@ -1562,7 +1564,7 @@ class JSValueMirror:
         if self.isHeapInt32():
             return self.toHeapInt32()
         masked = self.bits & 0xFFFFFFFF
-        if masked > 0x80000000:
+        if masked >= 0x80000000:
             return masked - 0x100000000  # => -1
         else:
             return masked
@@ -1581,7 +1583,7 @@ class JSValueMirror:
         assert self.isDouble()
         if self.isHeapDouble():
             return self.toHeapDouble()
-        corrected = self.bits - (1 << 49)
+        corrected = (~self.bits) & 0xFFFFFFFFFFFFFFFF
         return struct.unpack('<d', corrected.to_bytes(8, 'little'))[0]
 
     def summary(self):

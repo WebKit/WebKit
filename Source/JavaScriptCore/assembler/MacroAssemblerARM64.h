@@ -1840,6 +1840,16 @@ public:
         m_assembler.mvn<64>(srcDst, srcDst);
     }
 
+    void notDouble(FPRegisterID src, FPRegisterID dest)
+    {
+        m_assembler.vectorNot<64>(dest, src);
+    }
+
+    void notDouble(FPRegisterID srcDst)
+    {
+        m_assembler.vectorNot<64>(srcDst, srcDst);
+    }
+
     // Memory access operations:
     Assembler::ExtendType indexExtendType(BaseIndex address)
     {
@@ -3043,6 +3053,12 @@ public:
     {
         m_assembler.fcmp<64>(left, right);
         return jumpAfterFloatingPointCompare(cond);
+    }
+
+    Jump branchDoubleUnordered(FPRegisterID left, FPRegisterID right)
+    {
+        m_assembler.fcmp<64>(left, right);
+        return Jump(makeBranch(Assembler::ConditionVS));
     }
 
     Jump branchFloat(DoubleCondition cond, FPRegisterID left, FPRegisterID right)
@@ -4804,6 +4820,37 @@ public:
         return Jump(makeBranch(cond));
     }
 
+    // Compares left against (right >> amount) and branches on signed overflow (VS / VC).
+    Jump branchCompare64RightShiftOverflow(RegisterID left, RegisterID right, TrustedImm32 amount, bool invert = false)
+    {
+        ASSERT(left != ARM64Registers::sp);
+        ASSERT(right != ARM64Registers::sp);
+        m_assembler.cmp<64>(left, right, Assembler::LSR, amount.m_value);
+        return Jump(makeBranch(invert ? Assembler::ConditionVC : Assembler::ConditionVS));
+    }
+
+    // LessThan branches when left < ((right >> amount) | (1 << 63)), GreaterThanOrEqual when not. With a non-zero
+    // amount, (right >> amount) is non-negative, so this is exactly the signed overflow of left - (right >> amount).
+    Jump branchCompare64RightShiftOverflow(RelationalCondition cond, RegisterID left, RegisterID right, TrustedImm32 amount)
+    {
+        ASSERT(cond == LessThan || cond == GreaterThanOrEqual);
+        ASSERT(amount.m_value > 0 && amount.m_value < 64);
+        return branchCompare64RightShiftOverflow(left, right, amount, cond == GreaterThanOrEqual);
+    }
+
+    // Tests (left | right) against mask; if zero, performs CCMN(left, right, 0, EQ) so Carry
+    // is set iff both sign bits are set, then branches on CC (not both) or CS (both).
+    Jump branchTest64OrCCMNCarry(RegisterID left, RegisterID right, RegisterID scratch, TrustedImm64 mask, bool branchIfCarrySet = false)
+    {
+        ASSERT(left != ARM64Registers::sp && right != ARM64Registers::sp && scratch != ARM64Registers::sp);
+        or64(left, right, scratch);
+        LogicalImmediate logicalImm = LogicalImmediate::create64(mask.m_value);
+        RELEASE_ASSERT(logicalImm.isValid());
+        m_assembler.tst<64>(scratch, logicalImm);
+        m_assembler.ccmn<64>(left, right, 0, Assembler::ConditionEQ);
+        return Jump(makeBranch(branchIfCarrySet ? Assembler::ConditionCS : Assembler::ConditionCC));
+    }
+
     Jump branch64(RelationalCondition cond, RegisterID left, TrustedImm32 right)
     {
         auto immediate = right.m_value;
@@ -5114,6 +5161,12 @@ public:
     }
 
     Jump branchTest64(ResultCondition cond, BaseIndex address, TrustedImm32 mask = TrustedImm32(-1))
+    {
+        load64(address, getCachedMemoryTempRegisterIDAndInvalidate());
+        return branchTest64(cond, memoryTempRegister, mask);
+    }
+
+    Jump branchTest64(ResultCondition cond, BaseIndex address, TrustedImm64 mask)
     {
         load64(address, getCachedMemoryTempRegisterIDAndInvalidate());
         return branchTest64(cond, memoryTempRegister, mask);
@@ -5642,6 +5695,17 @@ public:
     {
         m_assembler.cmp<64>(left, right);
         m_assembler.cset<32>(dest, ARM64Condition(cond));
+    }
+
+    // Same condition as branchCompare64RightShiftOverflow(RelationalCondition, ...).
+    void compare64RightShiftOverflow(RelationalCondition cond, RegisterID left, RegisterID right, TrustedImm32 amount, RegisterID dest)
+    {
+        ASSERT(cond == LessThan || cond == GreaterThanOrEqual);
+        ASSERT(amount.m_value > 0 && amount.m_value < 64);
+        ASSERT(left != ARM64Registers::sp);
+        ASSERT(right != ARM64Registers::sp);
+        m_assembler.cmp<64>(left, right, Assembler::LSR, amount.m_value);
+        m_assembler.cset<32>(dest, cond == LessThan ? Assembler::ConditionVS : Assembler::ConditionVC);
     }
     
     void compare64(RelationalCondition cond, RegisterID left, TrustedImm32 right, RegisterID dest)

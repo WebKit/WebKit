@@ -10915,6 +10915,540 @@ static void testMove64ToDoubleX64()
 }
 #endif
 
+#if ASSERT_ENABLED
+static void testJSValueNaNBoxingJITAssert()
+{
+    bool savedUseJITAsserts = Options::useJITAsserts();
+    Options::useJITAsserts() = true;
+    auto jitAssertInt32 = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        jit.jitAssertIsJSInt32(GPRInfo::argumentGPR0);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+    Options::useJITAsserts() = savedUseJITAsserts;
+    for (int32_t i : { INT32_MIN, -1, 0, 1, 42, INT32_MAX })
+        invoke<void>(jitAssertInt32, 0x8000000000000000ULL | static_cast<uint32_t>(i));
+}
+#endif
+
+static void testJSValueNaNBoxing()
+{
+    constexpr uint64_t refNumberMask = 0xfffe000000000000ULL;
+    constexpr uint64_t refInt32Tag = 0x8000000000000000ULL;
+    constexpr uint64_t refDoubleMask = 0x7ffe000000000000ULL;
+    constexpr uint64_t refNotCellMask = 0xfffe000000000003ULL;
+
+    auto refIsNumber = [](uint64_t v) -> bool {
+        return !!(v & refNumberMask);
+    };
+    auto refIsDouble = [](uint64_t v) -> bool {
+        return !!(v & refDoubleMask);
+    };
+    auto refIsInt32 = [](uint64_t v) -> bool {
+        return (v & refNumberMask) == refInt32Tag;
+    };
+    auto refIsCell = [](uint64_t v) -> bool {
+        return !(v & refNotCellMask);
+    };
+    auto refIsImpureNaN = [](uint64_t rawDoubleBits) -> bool {
+        return (rawDoubleBits & refDoubleMask) == refDoubleMask;
+    };
+    auto refIsQuietNaN = [](uint64_t rawDoubleBits) -> bool {
+        return (rawDoubleBits & 0x7ff8000000000000ULL) == 0x7ff8000000000000ULL;
+    };
+    auto refBoxInt32 = [](int32_t i) -> uint64_t {
+        return refInt32Tag | static_cast<uint32_t>(i);
+    };
+    auto refBoxDouble = [](double d) -> uint64_t {
+        return ~std::bit_cast<uint64_t>(d);
+    };
+
+    // Verify sentinel encodings explicitly.
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(jsDoubleNumber(0.0))), UINT64_MAX);
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(jsDoubleNumber(-0.0))), static_cast<uint64_t>(INT64_MAX));
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(jsNumber(0))), refInt32Tag);
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(jsNumber(-1))), refInt32Tag | 0xffffffffULL);
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(jsNumber(INT32_MIN))), refInt32Tag | 0x80000000ULL);
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(jsNumber(INT32_MAX))), refInt32Tag | 0x7fffffffULL);
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(JSValue())), static_cast<uint64_t>(JSValue::ValueEmpty));
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(jsNull())), static_cast<uint64_t>(JSValue::ValueNull));
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(jsUndefined())), static_cast<uint64_t>(JSValue::ValueUndefined));
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(jsBoolean(false))), static_cast<uint64_t>(JSValue::ValueFalse));
+    CHECK_EQ(static_cast<uint64_t>(JSValue::encode(jsBoolean(true))), static_cast<uint64_t>(JSValue::ValueTrue));
+
+    // Sweep all 65,536 high-halfword prefixes with representative lower 48-bit payloads.
+    constexpr uint64_t lowPayloads[] = {
+        0x000000000000ULL,
+        0x000000000001ULL,
+        0x000000000002ULL,
+        0x000000000003ULL,
+        0x000000000004ULL,
+        0x000000000006ULL,
+        0x000000000007ULL,
+        0x00000000000aULL,
+        0x00007fffffffULL,
+        0x000080000000ULL,
+        0x0000ffffffffULL,
+        0x000100000000ULL,
+        0x800000000000ULL,
+        0xffffffffffffULL,
+    };
+
+    for (uint32_t prefix = 0; prefix <= 0xffffu; ++prefix) {
+        for (uint64_t low : lowPayloads) {
+            uint64_t bits = (static_cast<uint64_t>(prefix) << 48) | low;
+            JSValue v = JSValue::decode(static_cast<EncodedJSValue>(bits));
+
+            CHECK_EQ(v.isNumber(), refIsNumber(bits));
+            CHECK_EQ(v.isDouble(), refIsDouble(bits));
+            CHECK_EQ(v.isInt32(), refIsInt32(bits));
+            CHECK_EQ(v.isCell(), refIsCell(bits));
+
+            // Every non-Double must decode under ~v to a quiet NaN.
+            if (!refIsDouble(bits))
+                CHECK_EQ(refIsQuietNaN(~bits), true);
+
+            // Check raw double purity & round-trip.
+            double rawDouble = std::bit_cast<double>(bits);
+            CHECK_EQ(isImpureNaN(rawDouble), refIsImpureNaN(bits));
+            if (!refIsImpureNaN(bits)) {
+                JSValue boxed(JSValue::EncodeAsDouble, rawDouble);
+                CHECK_EQ(boxed.isDouble(), true);
+                CHECK_EQ(boxed.isNumber(), true);
+                CHECK_EQ(boxed.isInt32(), false);
+                CHECK_EQ(boxed.isCell(), false);
+                CHECK_EQ(std::bit_cast<uint64_t>(boxed.asDouble()), bits);
+            } else {
+                double purified = purifyNaN(rawDouble);
+                CHECK_EQ(isImpureNaN(purified), false);
+                CHECK_EQ(std::isnan(purified), true);
+            }
+        }
+    }
+
+    // Check signaling NaNs that become impure if quieted (0x7ff6, 0x7ff7, 0xfff6, 0xfff7) are purified.
+    for (uint64_t sNaN : { 0x7ff6000000000001ULL, 0x7ff7ffffffffffffULL, 0xfff6000000000001ULL, 0xfff7ffffffffffffULL }) {
+        double d = std::bit_cast<double>(sNaN);
+        CHECK_EQ(std::isnan(d), true);
+        double purified = purifyNaN(d);
+        CHECK_EQ(std::bit_cast<uint64_t>(purified), PNaNAsBits);
+        CHECK_EQ(isImpureNaN(purified), false);
+    }
+
+    // Compile AssemblyHelpers predicates and verify against reference classifier.
+    auto makePred = [](auto emitJump) {
+        return compile([&](CCallHelpers& jit) {
+            jit.emitFunctionPrologue();
+            CCallHelpers::Jump taken = emitJump(jit);
+            jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::returnValueGPR);
+            CCallHelpers::Jump done = jit.jump();
+            taken.link(&jit);
+            jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+            done.link(&jit);
+            jit.emitFunctionEpilogue();
+            jit.ret();
+        });
+    };
+
+    auto jitIsCell = makePred([](CCallHelpers& jit) {
+        return jit.branchIfCell(GPRInfo::argumentGPR0);
+    });
+    auto jitIsNotCell = makePred([](CCallHelpers& jit) {
+        return jit.branchIfNotCell(GPRInfo::argumentGPR0);
+    });
+    auto jitIsCellMem = makePred([](CCallHelpers& jit) {
+        return jit.branchIfCell(CCallHelpers::Address(GPRInfo::argumentGPR0, 0));
+    });
+    auto jitIsNotCellMem = makePred([](CCallHelpers& jit) {
+        return jit.branchIfNotCell(CCallHelpers::Address(GPRInfo::argumentGPR0, 0));
+    });
+    auto jitIsCellBaseIndex = makePred([](CCallHelpers& jit) {
+        jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::regT2);
+        return jit.branchIfCell(CCallHelpers::BaseIndex(GPRInfo::argumentGPR0, GPRInfo::regT2, CCallHelpers::TimesEight));
+    });
+    auto jitIsCellKnownNotDoubleAliased = makePred([](CCallHelpers& jit) {
+        return jit.branchIfCellKnownNotDouble(GPRInfo::argumentGPR0, GPRInfo::argumentGPR0);
+    });
+    auto jitIsCellKnownNotDoubleDistinct = makePred([](CCallHelpers& jit) {
+        return jit.branchIfCellKnownNotDouble(GPRInfo::argumentGPR0, GPRInfo::regT2);
+    });
+    auto jitIsNumber = makePred([](CCallHelpers& jit) {
+        return jit.branchIfNumber(GPRInfo::argumentGPR0);
+    });
+    auto jitIsNotNumber = makePred([](CCallHelpers& jit) {
+        return jit.branchIfNotNumber(GPRInfo::argumentGPR0);
+    });
+    auto jitIsNumberMem = makePred([](CCallHelpers& jit) {
+        return jit.branchIfNumber(CCallHelpers::Address(GPRInfo::argumentGPR0, 0));
+    });
+    auto jitIsNotNumberMem = makePred([](CCallHelpers& jit) {
+        return jit.branchIfNotNumber(CCallHelpers::Address(GPRInfo::argumentGPR0, 0));
+    });
+    auto jitIsDouble = makePred([](CCallHelpers& jit) {
+        return jit.branchIfDouble(GPRInfo::argumentGPR0);
+    });
+    auto jitIsNotDouble = makePred([](CCallHelpers& jit) {
+        return jit.branchIfNotDouble(GPRInfo::argumentGPR0);
+    });
+    auto jitIsDoubleMem = makePred([](CCallHelpers& jit) {
+        return jit.branchIfDouble(CCallHelpers::Address(GPRInfo::argumentGPR0, 0));
+    });
+    auto jitIsNotDoubleMem = makePred([](CCallHelpers& jit) {
+        return jit.branchIfNotDouble(CCallHelpers::Address(GPRInfo::argumentGPR0, 0));
+    });
+    auto jitIsInt32 = makePred([](CCallHelpers& jit) {
+        return jit.branchIfInt32(GPRInfo::argumentGPR0);
+    });
+    auto jitIsNotInt32 = makePred([](CCallHelpers& jit) {
+        return jit.branchIfNotInt32(GPRInfo::argumentGPR0);
+    });
+    auto jitIsInt32Mem = makePred([](CCallHelpers& jit) {
+        return jit.branchIfInt32(CCallHelpers::Address(GPRInfo::argumentGPR0, 0));
+    });
+    auto jitIsNotInt32Mem = makePred([](CCallHelpers& jit) {
+        return jit.branchIfNotInt32(CCallHelpers::Address(GPRInfo::argumentGPR0, 0));
+    });
+    auto jitIsInt32KnownNumber = makePred([](CCallHelpers& jit) {
+        return jit.branchIfInt32KnownNumber(GPRInfo::argumentGPR0);
+    });
+    auto jitIsInt32KnownNotDouble = makePred([](CCallHelpers& jit) {
+        return jit.branchIfInt32KnownNotDouble(GPRInfo::argumentGPR0);
+    });
+    auto jitIsCanonicalInt32 = makePred([](CCallHelpers& jit) {
+        return jit.branchIfCanonicalInt32(GPRInfo::argumentGPR0);
+    });
+    auto jitTestIsNumber = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        jit.testIsNumber(GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    auto jitBoxInt32 = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        jit.zeroExtend32ToWord(GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+        jit.boxInt32(GPRInfo::returnValueGPR, GPRInfo::returnValueGPR);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    auto jitBoxDouble = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        jit.move64ToDouble(GPRInfo::argumentGPR0, FPRInfo::fpRegT0);
+        jit.boxDouble(FPRInfo::fpRegT0, GPRInfo::returnValueGPR);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    auto jitUnboxDoubleOrBranch = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        auto notDouble = jit.unboxDoubleOrBranchIfNotDouble(GPRInfo::argumentGPR0, GPRInfo::regT3, FPRInfo::fpRegT0);
+        jit.moveDoubleTo64(FPRInfo::fpRegT0, GPRInfo::returnValueGPR);
+        jit.store64(GPRInfo::returnValueGPR, CCallHelpers::Address(GPRInfo::argumentGPR1, 0));
+        jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+        auto done = jit.jump();
+        notDouble.link(&jit);
+        jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::returnValueGPR);
+        done.link(&jit);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    auto jitNotDoubleDistinct = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        jit.move64ToDouble(GPRInfo::argumentGPR0, FPRInfo::fpRegT0);
+        jit.notDouble(FPRInfo::fpRegT0, FPRInfo::fpRegT1);
+        jit.moveDoubleTo64(FPRInfo::fpRegT1, GPRInfo::returnValueGPR);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    auto jitNotDoubleAliased = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        jit.move64ToDouble(GPRInfo::argumentGPR0, FPRInfo::fpRegT0);
+        jit.notDouble(FPRInfo::fpRegT0, FPRInfo::fpRegT0);
+        jit.moveDoubleTo64(FPRInfo::fpRegT0, GPRInfo::returnValueGPR);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    // Speculative FPR unbox matching DFG/FTL Section 3 (returns 1 = double/nan, 2 = int32, 0 = badType; stores unboxed double bits to *arg1).
+    auto jitSpeculativeUnboxNumber = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        jit.move64ToDouble(GPRInfo::argumentGPR0, FPRInfo::fpRegT0);
+        jit.notDouble(FPRInfo::fpRegT0, FPRInfo::fpRegT1);
+        auto nanCase = jit.branchDoubleUnordered(FPRInfo::fpRegT1, FPRInfo::fpRegT1);
+        jit.moveDoubleTo64(FPRInfo::fpRegT1, GPRInfo::regT2);
+        jit.store64(GPRInfo::regT2, CCallHelpers::Address(GPRInfo::argumentGPR1, 0));
+        jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+        auto done = jit.jump();
+
+        nanCase.link(&jit);
+        jit.moveDoubleTo64(FPRInfo::fpRegT0, GPRInfo::regT2);
+        auto notInt32 = jit.branchIfNotInt32(GPRInfo::regT2);
+        jit.convertInt32ToDouble(GPRInfo::regT2, FPRInfo::fpRegT1);
+        jit.moveDoubleTo64(FPRInfo::fpRegT1, GPRInfo::regT2);
+        jit.store64(GPRInfo::regT2, CCallHelpers::Address(GPRInfo::argumentGPR1, 0));
+        jit.move(CCallHelpers::TrustedImm32(2), GPRInfo::returnValueGPR);
+        auto doneInt = jit.jump();
+
+        notInt32.link(&jit);
+        auto badType = jit.branchIfNotNumber(GPRInfo::regT2);
+        jit.moveDoubleTo64(FPRInfo::fpRegT1, GPRInfo::regT2);
+        jit.store64(GPRInfo::regT2, CCallHelpers::Address(GPRInfo::argumentGPR1, 0));
+        jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+        auto doneNaN = jit.jump();
+
+        badType.link(&jit);
+        jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::returnValueGPR);
+
+        done.link(&jit);
+        doneInt.link(&jit);
+        doneNaN.link(&jit);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    // Build canonical test vector spanning every class, boundary, and disjoint DoubleMask bits.
+    Vector<uint64_t> canonicalValues = {
+        0x0000000000000000ULL, // Empty
+        0x0000000000000002ULL, // Null
+        0x0000000000000004ULL, // Deleted
+        0x0000000000000006ULL, // False
+        0x0000000000000007ULL, // True
+        0x000000000000000aULL, // Undefined
+        0x0000000000000003ULL, // NativeCallee-like low bits
+        0x0000000123456780ULL, // Cell pointer (aligned)
+        0x0001fffffffffff8ULL, // Max 49-bit Cell pointer (bit 48 set)
+        refBoxInt32(0),
+        refBoxInt32(1),
+        refBoxInt32(-1),
+        refBoxInt32(42),
+        refBoxInt32(-42),
+        refBoxInt32(INT32_MAX),
+        refBoxInt32(INT32_MIN),
+        refBoxDouble(0.0),
+        refBoxDouble(-0.0),
+        refBoxDouble(1.0),
+        refBoxDouble(-1.0),
+        refBoxDouble(3.141592653589793),
+        refBoxDouble(std::numeric_limits<double>::infinity()),
+        refBoxDouble(-std::numeric_limits<double>::infinity()),
+        refBoxDouble(std::numeric_limits<double>::denorm_min()),
+        refBoxDouble(-std::numeric_limits<double>::denorm_min()),
+        refBoxDouble(std::numeric_limits<double>::max()),
+        refBoxDouble(std::numeric_limits<double>::lowest()),
+        refBoxDouble(PNaN),
+        refBoxDouble(-PNaN),
+        // Two Doubles with disjoint DoubleMask bits (bit 49 only vs bit 50 only) and both signs.
+        0x0002000000000000ULL,
+        0x0004000000000000ULL,
+        0x8002000000000000ULL,
+        0x8004000000000000ULL,
+        0x4000000000000000ULL,
+        0xc000000000000000ULL,
+    };
+
+    auto checkSinglePredicates = [&](uint64_t v) {
+        uint64_t memSlot = v;
+        CHECK_EQ(invoke<int32_t>(jitIsCell, v), static_cast<int32_t>(refIsCell(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsNotCell, v), static_cast<int32_t>(!refIsCell(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsCellMem, &memSlot), static_cast<int32_t>(refIsCell(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsNotCellMem, &memSlot), static_cast<int32_t>(!refIsCell(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsCellBaseIndex, &memSlot), static_cast<int32_t>(refIsCell(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsNumber, v), static_cast<int32_t>(refIsNumber(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsNotNumber, v), static_cast<int32_t>(!refIsNumber(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsNumberMem, &memSlot), static_cast<int32_t>(refIsNumber(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsNotNumberMem, &memSlot), static_cast<int32_t>(!refIsNumber(v)));
+        CHECK_EQ(invoke<int32_t>(jitTestIsNumber, v), static_cast<int32_t>(refIsNumber(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsDouble, v), static_cast<int32_t>(refIsDouble(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsNotDouble, v), static_cast<int32_t>(!refIsDouble(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsDoubleMem, &memSlot), static_cast<int32_t>(refIsDouble(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsNotDoubleMem, &memSlot), static_cast<int32_t>(!refIsDouble(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsInt32, v), static_cast<int32_t>(refIsInt32(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsNotInt32, v), static_cast<int32_t>(!refIsInt32(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsInt32Mem, &memSlot), static_cast<int32_t>(refIsInt32(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsNotInt32Mem, &memSlot), static_cast<int32_t>(!refIsInt32(v)));
+        CHECK_EQ(invoke<int32_t>(jitIsCanonicalInt32, v), static_cast<int32_t>((v >> 32) == 0x80000000ULL));
+        if (refIsNumber(v))
+            CHECK_EQ(invoke<int32_t>(jitIsInt32KnownNumber, v), static_cast<int32_t>(refIsInt32(v)));
+        if (!refIsDouble(v)) {
+            CHECK_EQ(invoke<int32_t>(jitIsInt32KnownNotDouble, v), static_cast<int32_t>(refIsInt32(v)));
+            CHECK_EQ(invoke<int32_t>(jitIsCellKnownNotDoubleAliased, v), static_cast<int32_t>(refIsCell(v)));
+            CHECK_EQ(invoke<int32_t>(jitIsCellKnownNotDoubleDistinct, v), static_cast<int32_t>(refIsCell(v)));
+        }
+    };
+
+    // Sweep all 65,536 high-halfword prefixes.
+    for (uint32_t prefix = 0; prefix <= 0xffffu; ++prefix) {
+        uint64_t v = static_cast<uint64_t>(prefix) << 48;
+        if (refIsInt32(v) && (v & 0x0001ffff00000000ULL)) {
+            CHECK_EQ(invoke<int32_t>(jitIsCanonicalInt32, v), 0);
+            continue;
+        }
+        checkSinglePredicates(v);
+    }
+
+    for (uint64_t nonCanonicalInt32 : { 0x8000000100000000ULL, 0x8001000000000000ULL, 0x8001000000000001ULL })
+        CHECK_EQ(invoke<int32_t>(jitIsCanonicalInt32, nonCanonicalInt32), 0);
+
+    for (int32_t i : { INT32_MIN, INT32_MIN + 1, -65536, -65535, -1, 0, 1, 42, 65535, 65536, INT32_MAX - 1, INT32_MAX })
+        CHECK_EQ(invoke<uint64_t>(jitBoxInt32, i), refBoxInt32(i));
+
+    for (uint64_t v : canonicalValues) {
+        checkSinglePredicates(v);
+        CHECK_EQ(invoke<uint64_t>(jitNotDoubleDistinct, v), ~v);
+        CHECK_EQ(invoke<uint64_t>(jitNotDoubleAliased, v), ~v);
+
+        uint64_t unboxedBits = 0;
+        int32_t wasDouble = invoke<int32_t>(jitUnboxDoubleOrBranch, v, &unboxedBits);
+        CHECK_EQ(wasDouble, static_cast<int32_t>(refIsDouble(v)));
+        if (refIsDouble(v)) {
+            CHECK_EQ(unboxedBits, ~v);
+            CHECK_EQ(invoke<uint64_t>(jitBoxDouble, unboxedBits), v);
+        }
+
+        uint64_t specOutBits = 0;
+        int32_t specStatus = invoke<int32_t>(jitSpeculativeUnboxNumber, v, &specOutBits);
+        if (refIsDouble(v)) {
+            CHECK_EQ(specStatus, 1);
+            CHECK_EQ(specOutBits, ~v);
+        } else if (refIsInt32(v)) {
+            CHECK_EQ(specStatus, 2);
+            double expected = static_cast<double>(static_cast<int32_t>(v));
+            CHECK_EQ(specOutBits, std::bit_cast<uint64_t>(expected));
+        } else
+            CHECK_EQ(specStatus, 0);
+    }
+
+    // Test paired predicates across all pairings in both operand orders.
+    auto jitEitherDouble = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        auto taken = jit.branchIfEitherDouble(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, GPRInfo::regT2);
+        jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::returnValueGPR);
+        auto done = jit.jump();
+        taken.link(&jit);
+        jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+        done.link(&jit);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    auto jitNotBothInt32OneTemp = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        auto taken = jit.branchIfNotBothInt32(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, GPRInfo::regT2);
+        jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::returnValueGPR);
+        auto done = jit.jump();
+        taken.link(&jit);
+        jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+        done.link(&jit);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    auto jitNotBothInt32TwoTemp = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        auto taken = jit.branchIfNotBothInt32(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, GPRInfo::regT2, GPRInfo::regT3);
+        jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::returnValueGPR);
+        auto done = jit.jump();
+        taken.link(&jit);
+        jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+        done.link(&jit);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    auto jitNotBothInt32NoTemp = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        auto taken = jit.branchIfNotBothInt32(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1);
+        jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::returnValueGPR);
+        auto done = jit.jump();
+        taken.link(&jit);
+        jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+        done.link(&jit);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    auto jitNotBothInt32Aliased = compile([](CCallHelpers& jit) {
+        jit.emitFunctionPrologue();
+        auto taken = jit.branchIfNotBothInt32(GPRInfo::argumentGPR0, GPRInfo::argumentGPR0);
+        jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::returnValueGPR);
+        auto done = jit.jump();
+        taken.link(&jit);
+        jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+        done.link(&jit);
+        jit.emitFunctionEpilogue();
+        jit.ret();
+    });
+
+    for (uint64_t a : canonicalValues) {
+        CHECK_EQ(invoke<int32_t>(jitNotBothInt32Aliased, a), static_cast<int32_t>(!refIsInt32(a)));
+        for (uint64_t b : canonicalValues) {
+            bool expectedEitherDouble = refIsDouble(a) || refIsDouble(b);
+            bool expectedNotBothInt32 = !(refIsInt32(a) && refIsInt32(b));
+            CHECK_EQ(invoke<int32_t>(jitEitherDouble, a, b), static_cast<int32_t>(expectedEitherDouble));
+            CHECK_EQ(invoke<int32_t>(jitNotBothInt32NoTemp, a, b), static_cast<int32_t>(expectedNotBothInt32));
+            CHECK_EQ(invoke<int32_t>(jitNotBothInt32OneTemp, a, b), static_cast<int32_t>(expectedNotBothInt32));
+            CHECK_EQ(invoke<int32_t>(jitNotBothInt32TwoTemp, a, b), static_cast<int32_t>(expectedNotBothInt32));
+        }
+    }
+
+    // Verify single-bit 64-bit bitwise and branchTest64 immediate fast paths.
+    for (unsigned bit : { 31u, 49u, 63u }) {
+        uint64_t mask = 1ULL << bit;
+        auto jitOr2 = compile([mask](CCallHelpers& jit) {
+            jit.emitFunctionPrologue();
+            jit.move(GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+            jit.or64(CCallHelpers::TrustedImm64(static_cast<int64_t>(mask)), GPRInfo::returnValueGPR);
+            jit.emitFunctionEpilogue();
+            jit.ret();
+        });
+        auto jitOr3 = compile([mask](CCallHelpers& jit) {
+            jit.emitFunctionPrologue();
+            jit.or64(CCallHelpers::TrustedImm64(static_cast<int64_t>(mask)), GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+            jit.emitFunctionEpilogue();
+            jit.ret();
+        });
+        auto jitXor2 = compile([mask](CCallHelpers& jit) {
+            jit.emitFunctionPrologue();
+            jit.move(GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+            jit.xor64(CCallHelpers::TrustedImm64(static_cast<int64_t>(mask)), GPRInfo::returnValueGPR);
+            jit.emitFunctionEpilogue();
+            jit.ret();
+        });
+        auto jitXor3 = compile([mask](CCallHelpers& jit) {
+            jit.emitFunctionPrologue();
+            jit.xor64(CCallHelpers::TrustedImm64(static_cast<int64_t>(mask)), GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+            jit.emitFunctionEpilogue();
+            jit.ret();
+        });
+        auto jitAnd3 = compile([mask](CCallHelpers& jit) {
+            jit.emitFunctionPrologue();
+            jit.and64(CCallHelpers::TrustedImm64(static_cast<int64_t>(~mask)), GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+            jit.emitFunctionEpilogue();
+            jit.ret();
+        });
+        auto jitTestNZ = makePred([mask](CCallHelpers& jit) {
+            return jit.branchTest64(CCallHelpers::NonZero, GPRInfo::argumentGPR0, CCallHelpers::TrustedImm64(static_cast<int64_t>(mask)));
+        });
+        auto jitTestZ = makePred([mask](CCallHelpers& jit) {
+            return jit.branchTest64(CCallHelpers::Zero, GPRInfo::argumentGPR0, CCallHelpers::TrustedImm64(static_cast<int64_t>(mask)));
+        });
+
+        for (uint64_t v : canonicalValues) {
+            CHECK_EQ(invoke<uint64_t>(jitOr2, v), v | mask);
+            CHECK_EQ(invoke<uint64_t>(jitOr3, v), v | mask);
+            CHECK_EQ(invoke<uint64_t>(jitXor2, v), v ^ mask);
+            CHECK_EQ(invoke<uint64_t>(jitXor3, v), v ^ mask);
+            CHECK_EQ(invoke<uint64_t>(jitAnd3, v), v & ~mask);
+            CHECK_EQ(invoke<int32_t>(jitTestNZ, v), static_cast<int32_t>(!!(v & mask)));
+            CHECK_EQ(invoke<int32_t>(jitTestZ, v), static_cast<int32_t>(!(v & mask)));
+        }
+    }
+}
+
 static void testGPRInfoConsistency()
 {
     for (unsigned index = 0; index < GPRInfo::numberOfRegisters; ++index) {
@@ -11361,6 +11895,7 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
 
     RUN(testProbeStackSetFlushesStraddlingWrite());
     RUN(testGPRInfoConsistency());
+    RUN(testJSValueNaNBoxing());
     RUN(testAssemblerCommonAndCodeRef());
 
     if (tasks.isEmpty())
@@ -11391,6 +11926,16 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
     for (auto& thread : threads)
         thread->waitForCompletion();
 
+#if ASSERT_ENABLED
+    // Options are process-wide, so JIT asserts can only be forced on once no other test is compiling.
+    if (shouldRun("testJSValueNaNBoxingJITAssert")) {
+        numberOfTests++;
+        dataLog("testJSValueNaNBoxingJITAssert...\n");
+        testJSValueNaNBoxingJITAssert();
+        dataLog("testJSValueNaNBoxingJITAssert: OK!\n");
+    }
+#endif
+
 #if CPU(X86_64)
     // CPU feature flags are process-wide, so a fallback path can only be forced once no other test is running.
     if (shouldRun("testVectorDupElementWithoutAVX2") && MacroAssembler::supportsAVX2()) {
@@ -11400,6 +11945,14 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
         testVectorDupElement();
         MacroAssembler::s_avx2CheckState = MacroAssembler::CPUIDCheckState::Set;
         dataLog("testVectorDupElementWithoutAVX2: OK!\n");
+    }
+    if (shouldRun("testJSValueNaNBoxingWithoutAVX") && MacroAssembler::supportsAVX()) {
+        numberOfTests++;
+        dataLog("testJSValueNaNBoxingWithoutAVX...\n");
+        MacroAssembler::s_avxCheckState = MacroAssembler::CPUIDCheckState::Clear;
+        testJSValueNaNBoxing();
+        MacroAssembler::s_avxCheckState = MacroAssembler::CPUIDCheckState::Set;
+        dataLog("testJSValueNaNBoxingWithoutAVX: OK!\n");
     }
 #endif
 

@@ -146,7 +146,6 @@ RefPtr<BaselineJITCode> LOLJIT::compileAndLinkWithoutFinalizing(JITCompilationEf
     checkStackPointerAlignment();
 
     emitSaveCalleeSaves();
-    emitMaterializeTagCheckRegisters();
     emitMaterializeMetadataAndConstantPoolRegisters();
 
     if (m_unlinkedCodeBlock->codeType() == FunctionCode) {
@@ -257,7 +256,6 @@ void LOLJIT::privateCompileMainPass()
 
     dataLogIf(LOLJITInternal::verbose, "Compiling ", *m_profiledCodeBlock, "\n");
 
-    jitAssertTagsInPlace();
     jitAssertArgumentCountSane();
 
     auto& instructions = m_unlinkedCodeBlock->instructions();

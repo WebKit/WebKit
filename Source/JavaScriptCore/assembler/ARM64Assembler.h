@@ -1663,9 +1663,12 @@ public:
         insn(simdFloatingPointVectorCompare(1, 0, 0, lane, vd, vn, vm));
     }
 
+    template<int datasize = 128>
     ALWAYS_INLINE void vectorNot(FPRegisterID vd, FPRegisterID vn)
     {
-        insn(0b01101110001000000101100000000000 | (vn << 5) | vd);
+        static_assert(datasize == 64 || datasize == 128);
+        constexpr uint32_t qBit = datasize == 128 ? (1u << 30) : 0u;
+        insn(0b00101110001000000101100000000000 | qBit | (vn << 5) | vd);
     }
 
     static int sizeForIntegralSIMDOp(SIMDLane lane)

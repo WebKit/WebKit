@@ -84,14 +84,7 @@ void CallFrameShuffler::emitBox(CachedRecovery& cachedRecovery)
             m_jit.zeroExtend32ToWord(
                 cachedRecovery.recovery().gpr(),
                 cachedRecovery.recovery().gpr());
-            m_lockedRegisters.add(cachedRecovery.recovery().gpr(), IgnoreVectors);
-            if (!isARM64() && tryAcquireNumberTagRegister())
-                m_jit.or64(m_numberTagRegister, cachedRecovery.recovery().gpr());
-            else {
-                m_jit.or64(MacroAssembler::TrustedImm64(JSValue::NumberTag),
-                    cachedRecovery.recovery().gpr());
-            }
-            m_lockedRegisters.remove(cachedRecovery.recovery().gpr());
+            m_jit.boxInt32(cachedRecovery.recovery().gpr(), cachedRecovery.recovery().gpr());
             cachedRecovery.setRecovery(
                 ValueRecovery::inGPR(cachedRecovery.recovery().gpr(), DataFormatJS));
             if (verbose)
@@ -133,13 +126,7 @@ void CallFrameShuffler::emitBox(CachedRecovery& cachedRecovery)
             ASSERT(resultGPR != InvalidGPRReg);
             ASSERT(Reg::fromIndex(resultGPR).isGPR());
             m_jit.purifyNaN(cachedRecovery.recovery().fpr(), cachedRecovery.recovery().fpr());
-            m_jit.moveDoubleTo64(cachedRecovery.recovery().fpr(), resultGPR);
-            m_lockedRegisters.add(resultGPR, IgnoreVectors);
-            if (tryAcquireNumberTagRegister())
-                m_jit.sub64(m_numberTagRegister, resultGPR);
-            else
-                m_jit.sub64(MacroAssembler::TrustedImm64(JSValue::NumberTag), resultGPR);
-            m_lockedRegisters.remove(resultGPR);
+            m_jit.boxDouble(cachedRecovery.recovery().fpr(), resultGPR);
             updateRecovery(cachedRecovery, ValueRecovery::inGPR(resultGPR, DataFormatJS));
             if (verbose)
                 dataLog(" into ", cachedRecovery.recovery(), "\n");
@@ -334,21 +321,6 @@ void CallFrameShuffler::emitDisplace(CachedRecovery& cachedRecovery)
     }
 
     ASSERT(m_registers[wantedReg] == &cachedRecovery);
-}
-    
-bool CallFrameShuffler::tryAcquireNumberTagRegister()
-{
-    if (m_numberTagRegister != InvalidGPRReg)
-        return true;
-
-    m_numberTagRegister = getFreeGPR();
-
-    if (m_numberTagRegister == InvalidGPRReg)
-        return false;
-
-    m_lockedRegisters.add(m_numberTagRegister, IgnoreVectors);
-    m_jit.move(MacroAssembler::TrustedImm64(JSValue::NumberTag), m_numberTagRegister);
-    return true;
 }
 
 } // namespace JSC

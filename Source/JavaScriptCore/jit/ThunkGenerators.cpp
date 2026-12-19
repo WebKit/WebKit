@@ -231,13 +231,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> virtualThunkFor(VM& vm, CallMode mo
     // FIXME: we should have a story for eliminating these checks. In many cases,
     // the DFG knows that the value is definitely a cell, or definitely a function.
 
-    if (mode == CallMode::Tail) {
-        // Tail calls could have clobbered the GPRInfo::notCellMaskRegister because they
-        // restore callee saved registers before getthing here. So, let's materialize
-        // the NotCellMask in a temp register and use the temp instead.
-        slowCase.append(jit.branchIfNotCell(GPRInfo::regT0, DoNotHaveTagRegisters));
-    } else
-        slowCase.append(jit.branchIfNotCell(GPRInfo::regT0));
+    slowCase.append(jit.branchIfNotCell(GPRInfo::regT0));
     auto notJSFunction = jit.branchIfNotFunction(GPRInfo::regT0);
 
     // Now we know we have a JSFunction.
@@ -336,7 +330,7 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> polymorphicThunkFor(ClosureMode clo
     if (isClosureCall) {
         comparisonValueGPR = GPRInfo::regT4;
         // Verify that we have a function and stash the executable in scratchGPR.
-        slowCase.append(jit.branchIfNotCell(GPRInfo::regT0, DoNotHaveTagRegisters));
+        slowCase.append(jit.branchIfNotCell(GPRInfo::regT0));
         // FIXME: We could add a fast path for InternalFunction with closure call.
         slowCase.append(jit.branchIfNotFunction(GPRInfo::regT0));
 
@@ -443,9 +437,6 @@ static MacroAssemblerCodeRef<JITThunkPtrTag> nativeForGenerator(VM& vm, ThunkFun
         jit.emitFunctionPrologue();
         break;
     case EnterViaJumpWithSavedTags:
-        // We're coming from a specialized thunk that has saved the prior tag registers' contents.
-        // Restore them now.
-        jit.popPair(JSInterfaceJIT::numberTagRegister, JSInterfaceJIT::notCellMaskRegister);
         break;
     case EnterViaJumpWithoutSavedTags:
         jit.move(JSInterfaceJIT::framePointerRegister, JSInterfaceJIT::stackPointerRegister);

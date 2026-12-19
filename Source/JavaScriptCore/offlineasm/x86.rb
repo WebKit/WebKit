@@ -39,8 +39,8 @@ require "config"
 # rbx =>                 csr0 (callee-save, wasmInstance)
 # r12 =>                 csr1 (callee-save, metadataTable)
 # r13 =>                 csr2 (callee-save, PB)
-# r14 =>                 csr3 (callee-save, tagTypeNumber)
-# r15 =>                 csr4 (callee-save, tagMask)
+# r14 =>                 csr3 (callee-save)
+# r15 =>                 csr4 (callee-save)
 # rsp => sp
 # rbp => cfr
 # r11 =>                       (scratch)
@@ -1039,7 +1039,31 @@ class Instruction
         when "noti"
             $asm.puts "not#{x86Suffix(:int)} #{x86Operands(:int)}"
         when "notq"
-            $asm.puts "not#{x86Suffix(:quad)} #{x86Operands(:quad)}"
+            if operands.size == 1
+                $asm.puts "not#{x86Suffix(:quad)} #{x86Operands(:quad)}"
+            else
+                if operands[0].x86Operand(:quad) != operands[1].x86Operand(:quad)
+                    $asm.puts "mov#{x86Suffix(:quad)} #{orderOperands(operands[0].x86Operand(:quad), operands[1].x86Operand(:quad))}"
+                end
+                $asm.puts "not#{x86Suffix(:quad)} #{operands[1].x86Operand(:quad)}"
+            end
+        when "btsq"
+            $asm.puts "bts#{x86Suffix(:quad)} #{orderOperands(operands[0].x86Operand(:quad), operands[1].x86Operand(:quad))}"
+        when "btcq"
+            $asm.puts "btc#{x86Suffix(:quad)} #{orderOperands(operands[0].x86Operand(:quad), operands[1].x86Operand(:quad))}"
+        when "x86_branch_if_either_not_int32"
+            $asm.puts "cmp#{x86Suffix(:quad)} #{orderOperands(operands[4].x86Operand(:quad), operands[0].x86Operand(:quad))}"
+            $asm.puts "jge #{operands[1].asmLabel}"
+            $asm.puts "cmp#{x86Suffix(:quad)} #{orderOperands(operands[4].x86Operand(:quad), operands[2].x86Operand(:quad))}"
+            $asm.puts "jge #{operands[3].asmLabel}"
+        when "x86_branch_if_number", "x86_branch_if_not_number"
+            $asm.puts "movq #{orderOperands(operands[0].x86Operand(:quad), X64_SCRATCH_REGISTER.x86Operand(:quad))}"
+            $asm.puts "shrq #{orderOperands(const(49), X64_SCRATCH_REGISTER.x86Operand(:quad))}"
+            $asm.puts "#{opcode == 'x86_branch_if_number' ? 'jnz' : 'jz'} #{operands[1].asmLabel}"
+        when "x86_test_is_number"
+            $asm.puts "movq #{orderOperands(operands[0].x86Operand(:quad), X64_SCRATCH_REGISTER.x86Operand(:quad))}"
+            $asm.puts "shrq #{orderOperands(const(49), X64_SCRATCH_REGISTER.x86Operand(:quad))}"
+            handleX86Set("setnz", operands[1])
         when "ori"
             handleX86Op("or#{x86Suffix(:int)}", :int)
         when "orp"

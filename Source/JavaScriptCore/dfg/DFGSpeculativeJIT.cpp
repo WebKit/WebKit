@@ -908,10 +908,10 @@ void SpeculativeJIT::silentFillImpl(const SilentRegisterSavePlan& plan)
         loadLinkableConstant(LinkableConstant(*this, plan.node()->constant()->value().asCell()), plan.gpr());
         break;
     case SetTrustedJSConstant:
-        moveTrustedValue(plan.node()->asJSValue(), plan.gpr(), HaveTagRegisters);
+        moveTrustedValue(plan.node()->asJSValue(), plan.gpr());
         break;
     case SetJSConstant:
-        moveValue(plan.node()->asJSValue(), plan.gpr(), HaveTagRegisters);
+        moveValue(plan.node()->asJSValue(), plan.gpr());
         break;
     case SetDoubleConstant:
         move64ToDouble(Imm64(reinterpretDoubleToInt64(plan.node()->asNumber())), plan.fpr());
@@ -2138,7 +2138,6 @@ void SpeculativeJIT::compileCurrentBlock()
     m_stream.appendAndLog(VariableEvent::reset());
     
     jitAssertHasValidCallFrame();
-    jitAssertTagsInPlace();
     jitAssertArgumentCountSane();
 
     m_state.reset();
@@ -2288,7 +2287,7 @@ void SpeculativeJIT::checkArgumentTypes()
         
         switch (format) {
         case FlushedInt32: {
-            speculationCheck(BadType, valueSource, node, branch64(Below, addressFor(virtualRegister), GPRInfo::numberTagRegister));
+            speculationCheck(BadType, valueSource, node, branchIfNotInt32(addressFor(virtualRegister)));
             break;
         }
         case FlushedBoolean: {
@@ -9803,7 +9802,7 @@ void SpeculativeJIT::compileArraySlice(Node* node)
         // with one of the following indexing shapes: Int32, Contiguous, Double. Therefore,
         // we're a double array here.
         move(TrustedImmPtr(m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithDouble))), tempValue);
-        emitMoveEmptyValue(jsNaN());
+        move(TrustedImm64(std::bit_cast<int64_t>(PNaN)), emptyValueGPR);
         done.append(jump());
 
         isContiguous.link(this);
@@ -16005,7 +16004,7 @@ void SpeculativeJIT::compileNewButterflyWithSize(Node* node)
             emitFillStorageWithJSEmpty(storageGPR, 0, vectorLength, scratchGPR);
     } else {
         if (hasDouble(indexingMode))
-            moveTrustedValue(jsNaN(), scratchGPR);
+            move(TrustedImm64(std::bit_cast<int64_t>(PNaN)), scratchGPR);
         else
             moveTrustedValue(JSValue(), scratchGPR);
 
@@ -17430,7 +17429,7 @@ void SpeculativeJIT::compileAllocateNewArrayWithSize(Node* node, GPRReg resultGP
 
     GPRReg emptyValueGPR(scratchGPR);
     if (hasDouble(structure->indexingType()))
-        moveTrustedValue(jsNaN(), emptyValueGPR);
+        move(TrustedImm64(std::bit_cast<int64_t>(PNaN)), emptyValueGPR);
     else
         moveTrustedValue(JSValue(), emptyValueGPR);
     emitInitializeButterfly(storageGPR, resultGPR, emptyValueGPR, resultGPR);

@@ -1386,6 +1386,20 @@ private:
             }
         };
 
+        auto isNotInt32 = [&](Value* value) -> Value* {
+            if constexpr (isX86_64())
+                return currentBlock->appendNew<Value>(m_proc, GreaterEqual, m_origin, value, constant(Int64, JSValue::Int32UpperBound));
+            else if constexpr (isARM64()) {
+                // For a JSValue, value - (value >> 15) overflows exactly when it is an Int32. This form lowers to one cmp.
+                Value* shifted = currentBlock->appendNew<Value>(m_proc, ZShr, m_origin, value, constant(Int32, 15));
+                Value* bound = currentBlock->appendNew<Value>(m_proc, BitOr, m_origin, shifted, constant(Int64, std::numeric_limits<int64_t>::min()));
+                return currentBlock->appendNew<Value>(m_proc, GreaterEqual, m_origin, value, bound);
+            } else {
+                Value* shifted = currentBlock->appendNew<Value>(m_proc, ZShr, m_origin, value, constant(Int32, 49));
+                return currentBlock->appendNew<Value>(m_proc, NotEqual, m_origin, currentBlock->appendNew<Value>(m_proc, Trunc, m_origin, shifted), constant(Int32, 0x4000));
+            }
+        };
+
         auto emitCheckOrBranchForCast = [&](CastKind kind, Value* condition, const auto& generator, BasicBlock* falseBlock) {
             if (kind == CastKind::Cast) {
                 CheckValue* check = currentBlock->appendNew<CheckValue>(m_proc, Check, m_origin, condition);
@@ -1472,7 +1486,7 @@ private:
                 BasicBlock* checkObject = m_proc.addBlock(m_block->frequency());
 
                 // The eqref case chains together checks for i31, array, and struct with disjunctions so the control flow is more complicated, and requires some extra basic blocks to be created.
-                emitCheckOrBranchForCast(CastKind::Test, currentBlock->appendNew<Value>(m_proc, Below, m_origin, value, constant(Int64, JSValue::NumberTag)), nop, checkObject);
+                emitCheckOrBranchForCast(CastKind::Test, isNotInt32(value), nop, checkObject);
                 Value* untagged = currentBlock->appendNew<Value>(m_proc, Trunc, m_origin, value);
                 emitCheckOrBranchForCast(CastKind::Test, currentBlock->appendNew<Value>(m_proc, GreaterThan, m_origin, untagged, constant(Int32, Wasm::maxI31ref)), nop, checkObject);
                 emitCheckOrBranchForCast(CastKind::Test, currentBlock->appendNew<Value>(m_proc, LessThan, m_origin, untagged, constant(Int32, Wasm::minI31ref)), nop, checkObject);
@@ -1492,7 +1506,7 @@ private:
                 break;
             }
             case Wasm::TypeKind::I31ref: {
-                emitCheckOrBranchForCast(castKind, currentBlock->appendNew<Value>(m_proc, Below, m_origin, value, constant(Int64, JSValue::NumberTag)), castFailure, falseBlock);
+                emitCheckOrBranchForCast(castKind, isNotInt32(value), castFailure, falseBlock);
                 Value* untagged = currentBlock->appendNew<Value>(m_proc, Trunc, m_origin, value);
                 emitCheckOrBranchForCast(castKind, currentBlock->appendNew<Value>(m_proc, GreaterThan, m_origin, untagged, constant(Int32, Wasm::maxI31ref)), castFailure, falseBlock);
                 emitCheckOrBranchForCast(castKind, currentBlock->appendNew<Value>(m_proc, LessThan, m_origin, untagged, constant(Int32, Wasm::minI31ref)), castFailure, falseBlock);

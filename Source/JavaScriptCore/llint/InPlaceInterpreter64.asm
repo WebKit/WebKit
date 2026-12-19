@@ -3331,7 +3331,7 @@ ipintOp(_ref_i31, macro()
     popInt32(t0)
     lshifti 0x1, t0
     rshifti 0x1, t0
-    orq TagNumber, t0
+    boxInt32(t0)
     pushQuad(t0)
 
     loadbAndAdvance(MC, t0)

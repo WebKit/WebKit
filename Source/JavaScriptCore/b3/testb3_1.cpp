@@ -445,6 +445,7 @@ void run(const TestConfig* config)
     RUN_UNARY(testNegFloat, floatingPointOperands<float>());
     RUN_UNARY(testNegFloatWithUselessDoubleConversion, floatingPointOperands<float>());
     RUN(testImpureNaN());
+    RUN(testCompareRightShiftOverflow());
 
     addBitTests(config, tasks);
 

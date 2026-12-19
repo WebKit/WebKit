@@ -3743,24 +3743,161 @@ void testNegDouble(double a)
 
 void testImpureNaN()
 {
-    if (isARM64()) {
-        {
-            Procedure proc;
-            BasicBlock* root = proc.addBlock();
-            auto arguments = cCallArgumentValues<double>(proc, root);
-            root->clearSuccessors();
-            root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, Neg, Origin(), arguments[0]));
-            double res = compileAndRun<double>(proc, ImpureNaN);
-            CHECK(!isImpureNaN(res));
-        }
-        {
-            Procedure proc;
-            BasicBlock* root = proc.addBlock();
-            auto arguments = cCallArgumentValues<double>(proc, root);
-            root->clearSuccessors();
-            root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, Abs, Origin(), arguments[0]));
-            double res = compileAndRun<double>(proc, ImpureNaN);
-            CHECK(!isImpureNaN(res));
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, Neg, Origin(), arguments[0]));
+        auto code = compileProc(proc);
+        CHECK(isImpureNaN(invoke<double>(*code, ImpureNaN)));
+        CHECK(!isImpureNaN(invoke<double>(*code, PNaN)));
+        CHECK(!isImpureNaN(invoke<double>(*code, -PNaN)));
+    }
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, Abs, Origin(), arguments[0]));
+        auto code = compileProc(proc);
+        CHECK(isImpureNaN(invoke<double>(*code, ImpureNaN)));
+        CHECK(!isImpureNaN(invoke<double>(*code, PNaN)));
+        CHECK(!isImpureNaN(invoke<double>(*code, -PNaN)));
+    }
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, PurifyNaN, Origin(), root->appendNew<Value>(proc, Neg, Origin(), arguments[0])));
+        CHECK(!isImpureNaN(compileAndRun<double>(proc, ImpureNaN)));
+    }
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        root->clearSuccessors();
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, PurifyNaN, Origin(), root->appendNew<Value>(proc, Abs, Origin(), arguments[0])));
+        CHECK(!isImpureNaN(compileAndRun<double>(proc, ImpureNaN)));
+    }
+}
+
+static Value* compareRightShiftOverflowValue(Procedure& proc, BasicBlock* block, B3::Opcode opcode, bool flipped, Value* left, Value* bound)
+{
+    if (!flipped)
+        return block->appendNew<Value>(proc, opcode, Origin(), left, bound);
+    return block->appendNew<Value>(proc, opcode == LessThan ? GreaterThan : LessEqual, Origin(), bound, left);
+}
+
+void testCompareRightShiftOverflow()
+{
+    static constexpr uint64_t inputs[] = {
+        0, 1, 0x2, 0xa, 0x123456789, 0x0001ffffffffffffULL, 0x0002000000000000ULL, 0x7ffe000000000000ULL, 0x7fffffffffffffffULL,
+        0x8000000000000000ULL, 0x8000000000000005ULL, 0x80000000ffffffffULL, 0x8000000100000000ULL, 0x8001000000000000ULL,
+        0x8001000200000000ULL, 0x8001800000000000ULL, 0x8001ffffffffffffULL, 0x8002000000000000ULL, 0xfffe000000000000ULL, 0xffffffffffffffffULL,
+    };
+
+    for (unsigned amount : { 1u, 15u, 49u, 63u }) {
+        for (B3::Opcode opcode : { LessThan, GreaterEqual }) {
+            for (bool flipped : { false, true }) {
+                for (bool sameOperand : { true, false }) {
+                    auto expected = [&](uint64_t left, uint64_t right) -> bool {
+                        int64_t bound = static_cast<int64_t>((right >> amount) | (1ULL << 63));
+                        bool lessThan = static_cast<int64_t>(left) < bound;
+                        return opcode == LessThan ? lessThan : !lessThan;
+                    };
+
+                    auto build = [&](Procedure& proc, BasicBlock* root, Value*& bound) -> Value* {
+                        auto arguments = cCallArgumentValues<int64_t, int64_t>(proc, root);
+                        Value* left = arguments[0];
+                        Value* right = sameOperand ? left : arguments[1];
+                        Value* shifted = root->appendNew<Value>(proc, ZShr, Origin(), right, root->appendNew<Const32Value>(proc, Origin(), amount));
+                        bound = root->appendNew<Value>(proc, BitOr, Origin(), shifted, root->appendNew<Const64Value>(proc, Origin(), std::numeric_limits<int64_t>::min()));
+                        return compareRightShiftOverflowValue(proc, root, opcode, flipped, left, bound);
+                    };
+
+                    auto checkCode = [&](Compilation& code, const auto& expectedResult) {
+                        if (isARM64())
+                            checkUsesInstruction(code, ", lsr #");
+                        for (uint64_t left : inputs) {
+                            if (sameOperand) {
+                                CHECK_EQ(invoke<int64_t>(code, left, left), static_cast<int64_t>(expectedResult(left, left)));
+                                continue;
+                            }
+                            for (uint64_t right : inputs)
+                                CHECK_EQ(invoke<int64_t>(code, left, right), static_cast<int64_t>(expectedResult(left, right)));
+                        }
+                    };
+
+                    {
+                        Procedure proc;
+                        BasicBlock* root = proc.addBlock();
+                        Value* bound;
+                        Value* predicate = build(proc, root, bound);
+                        root->clearSuccessors();
+                        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, ZExt32, Origin(), predicate));
+                        auto code = compileProc(proc);
+                        checkCode(*code, [&](uint64_t left, uint64_t right) -> int64_t {
+                            return expected(left, right);
+                        });
+                    }
+
+                    {
+                        Procedure proc;
+                        BasicBlock* root = proc.addBlock();
+                        BasicBlock* thenCase = proc.addBlock();
+                        BasicBlock* elseCase = proc.addBlock();
+                        Value* bound;
+                        Value* predicate = build(proc, root, bound);
+                        root->clearSuccessors();
+                        root->appendNew<Value>(proc, Branch, Origin(), predicate);
+                        root->setSuccessors(FrequentedBlock(thenCase), FrequentedBlock(elseCase));
+                        thenCase->appendNew<Value>(proc, Return, Origin(), thenCase->appendNew<Const64Value>(proc, Origin(), 42));
+                        elseCase->appendNew<Value>(proc, Return, Origin(), elseCase->appendNew<Const64Value>(proc, Origin(), 7));
+                        auto code = compileProc(proc);
+                        checkCode(*code, [&](uint64_t left, uint64_t right) -> int64_t {
+                            return expected(left, right) ? 42 : 7;
+                        });
+                    }
+
+                    {
+                        Procedure proc;
+                        BasicBlock* root = proc.addBlock();
+                        Value* bound;
+                        Value* predicate = build(proc, root, bound);
+                        CheckValue* check = root->appendNew<CheckValue>(proc, Check, Origin(), predicate);
+                        check->setGenerator(
+                            [&](CCallHelpers& jit, const StackmapGenerationParams&) {
+                                AllowMacroScratchRegisterUsage allowScratch(jit);
+                                jit.move(CCallHelpers::TrustedImm32(42), GPRInfo::returnValueGPR);
+                                jit.emitFunctionEpilogue();
+                                jit.ret();
+                            });
+                        root->clearSuccessors();
+                        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Const64Value>(proc, Origin(), 7));
+                        auto code = compileProc(proc);
+                        checkCode(*code, [&](uint64_t left, uint64_t right) -> int64_t {
+                            return expected(left, right) ? 42 : 7;
+                        });
+                    }
+
+                    {
+                        // The bound has a second user, so it is computed even though the comparison is fused.
+                        Procedure proc;
+                        BasicBlock* root = proc.addBlock();
+                        Value* bound;
+                        Value* predicate = build(proc, root, bound);
+                        root->clearSuccessors();
+                        root->appendNew<Value>(proc, Return, Origin(),
+                            root->appendNew<Value>(proc, BitXor, Origin(), root->appendNew<Value>(proc, ZExt32, Origin(), predicate), bound));
+                        auto code = compileProc(proc);
+                        checkCode(*code, [&](uint64_t left, uint64_t right) -> int64_t {
+                            return static_cast<int64_t>(static_cast<uint64_t>(expected(left, right)) ^ ((right >> amount) | (1ULL << 63)));
+                        });
+                    }
+                }
+            }
         }
     }
 }
