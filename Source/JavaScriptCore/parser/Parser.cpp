@@ -90,8 +90,127 @@
 namespace JSC {
 
 std::atomic<unsigned> globalParseCount { 0 };
+std::atomic<unsigned> globalIIFEDetectionCount { 0 };
+std::atomic<unsigned> globalIIFESuccessCount { 0 };
+std::atomic<unsigned> globalEagerIIFEBytecodeCount { 0 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ModuleScopeData);
+
+// Eager IIFE parsing builds the tree of a likely immediately-invoked function expression (IIFE)
+// while the code containing it is parsed. The tree is allocated in the parser's arena and owned by
+// the IIFE's FunctionMetadataNode, and the generator of the containing code generates the IIFE from
+// it (see BytecodeGenerator::makeFunction()) instead of reparsing the function when it is called.
+//
+// EagerIIFEParseState is created in parseFunctionInfo() when an IIFE candidate is detected. It holds
+// the ASTBuilder for the IIFE, whose features must not mix with those of the enclosing code, and
+// installs itself into the parser while the IIFE is parsed.
+
+template <typename LexerType>
+class Parser<LexerType>::EagerIIFEParseState {
+public:
+    EagerIIFEParseState(Parser& parser, unsigned startOffset)
+        : m_parser(parser)
+        , m_builder(const_cast<VM&>(parser.m_vm), parser.m_parserArena, const_cast<SourceCode*>(parser.m_source))
+        , m_savedIIFEParseState(parser.m_iifeParseState)
+        , m_savedCallOrApplyDepthScope(parser.m_callOrApplyDepthScope)
+        , m_savedFlags(parser.seenFlags())
+        , m_wasCachedAtStart(Options::useSourceProviderCache() && parser.findCachedFunctionInfo(startOffset))
+    {
+        parser.m_iifeParseState = this;
+        // The depth of x.call() and x.apply() calls nested in each other's arguments affects their
+        // bytecode (see CallFunctionCallDotNode). A lazy parse would only syntax-check the IIFE
+        // body here, which records no depth, and parse it later on its own, so calls in it would not
+        // count toward an enclosing call and their depth would start at zero. Match that by hiding
+        // the enclosing call.
+        parser.m_callOrApplyDepthScope = nullptr;
+        // A lazy parse of the IIFE would start with no flags, so match that by clearing them. The
+        // destructor merges them back.
+        parser.setSeenFlags({ });
+    }
+
+    ~EagerIIFEParseState()
+    {
+        m_parser.m_iifeParseState = m_savedIIFEParseState;
+        ASSERT(!m_parser.m_callOrApplyDepthScope);
+        m_parser.m_callOrApplyDepthScope = m_savedCallOrApplyDepthScope;
+
+        // A lazy parse of the enclosing code would syntax-check the bodies it could not skip as
+        // cached, and their flags would reach the enclosing code, except `arguments.length`, which a
+        // syntax check never records (see tryParseArgumentsDotLengthForFastPath()). Match that by
+        // passing on only those bodies' flags, without `arguments.length`.
+        SeenFlags seen = m_parser.seenFlags();
+        seen.argumentsDotLength = false;
+        SeenFlags enclosingFlags = m_savedFlags;
+        if (m_savedIIFEParseState) {
+            // A later lazy parse of the enclosing IIFE would skip this body if it is cached now, so
+            // match that by using the cache state at the end.
+            if (!m_isCachedAtEnd)
+                enclosingFlags |= seen;
+            if (!m_wasCachedAtStart) {
+                if (m_isCachedAtEnd)
+                    m_savedIIFEParseState->m_flagsForEnclosingCode |= seen;
+                m_savedIIFEParseState->m_flagsForEnclosingCode |= m_flagsForEnclosingCode;
+            }
+        } else if (!m_wasCachedAtStart) {
+            enclosingFlags |= seen;
+            enclosingFlags |= m_flagsForEnclosingCode;
+        }
+        m_parser.setSeenFlags(enclosingFlags);
+    }
+
+    void parseFunctionParameters(ParserFunctionInfo<ASTBuilder>& functionInfo)
+    {
+        ASSERT(!m_functionParameters);
+        m_functionParameters = m_parser.parseFunctionParameters(m_builder, functionInfo);
+    }
+
+    SourceElements* parseSourceElements(SourceElementsMode mode)
+    {
+        ASSERT(!m_sourceElements);
+        ASSERT(m_parser.m_lastTokenType == OPENBRACE);
+        JSTokenLocation bodyLocation = m_parser.m_lastTokenLocation;
+        SourceElements* bodyElements = m_parser.parseSourceElements(m_builder, mode);
+        if (!bodyElements)
+            return nullptr;
+
+        // A lazy reparse would see the function body as a block statement, so match that by building
+        // one.
+        StatementNode* body = m_builder.createBlockStatement(bodyLocation, bodyElements, VariableEnvironment(), DeclarationStacks::FunctionStack());
+        m_builder.setStartOffset(body, bodyLocation.startOffset);
+        m_builder.setEndOffset(body, m_parser.m_token.m_startPosition.offset);
+        m_sourceElements = m_builder.createSourceElements();
+        m_builder.appendStatement(m_sourceElements, body);
+        return m_sourceElements;
+    }
+
+    void setIsCachedAtEnd(bool isCached) { m_isCachedAtEnd = isCached; }
+
+    void reassignFlagsOfSkippedNestedFunction(const SeenFlags& flagsBeforeNestedFunction)
+    {
+        m_flagsForEnclosingCode |= m_parser.seenFlags() - flagsBeforeNestedFunction;
+        m_parser.setSeenFlags(flagsBeforeNestedFunction);
+    }
+
+    CodeFeatures features() const { return m_builder.features(); }
+    FunctionParameters* functionParameters() const { return m_functionParameters; }
+    SourceElements* sourceElements() const { return m_sourceElements; }
+
+private:
+    Parser& m_parser;
+    ASTBuilder m_builder;
+
+    EagerIIFEParseState* m_savedIIFEParseState;
+    CallOrApplyDepthScope* m_savedCallOrApplyDepthScope;
+    SeenFlags m_savedFlags;
+    bool m_wasCachedAtStart;
+    bool m_isCachedAtEnd { false };
+    // Flags of nested bodies that a lazy parse of this IIFE would skip but a lazy parse of the
+    // enclosing code would see, because they were not cached when this parse reached them.
+    SeenFlags m_flagsForEnclosingCode;
+
+    FunctionParameters* m_functionParameters { nullptr };
+    SourceElements* m_sourceElements { nullptr };
+};
 
 ALWAYS_INLINE static SourceParseMode getAsyncFunctionBodyParseMode(SourceParseMode parseMode)
 {
@@ -144,6 +263,7 @@ Parser<LexerType>::Parser(VM& vm, const SourceCode& source, ImplementationVisibi
     , m_scriptMode(scriptMode)
     , m_superBinding(superBinding)
     , m_hasStackOverflow(false)
+    , m_buildsIIFEsEagerly(Options::useEagerIIFEParsing() && !debuggerParseData)
 {
     m_lexer = makeUnique<LexerType>(vm, builtinMode, scriptMode);
     m_lexer->setCode(source, &m_parserArena);
@@ -211,6 +331,14 @@ void JSToken::dump(PrintStream& out) const
 NODELETE static ALWAYS_INLINE bool isPrivateFieldName(UniquedStringImpl* uid)
 {
     return uid->length() && uid->at(0) == '#';
+}
+
+static void markCapturedVariables(Scope* scope, VariableEnvironment& declarations)
+{
+    IdentifierSet capturedVariables;
+    scope->getCapturedVars(capturedVariables);
+    for (auto& entry : capturedVariables)
+        declarations.markVariableAsCaptured(entry.get());
 }
 
 template <typename LexerType>
@@ -306,24 +434,13 @@ std::expected<typename Parser<LexerType>::ParseInnerResult, String> Parser<Lexer
             return makeUnexpected(errorMessage);
     }
 
-    UniquedStringImplPtrSet usedPrivateNames;
-    if (m_seenPrivateNameUse) {
-        scope->forEachUsedVariable([&](UniquedStringImpl* impl) {
-            if (isPrivateFieldName(impl))
-                usedPrivateNames.add(impl);
-            return IterationStatus::Continue;
-        });
-    }
+    unsigned privateNameCount = usedPrivateNameCount(scope);
 
     // It's essential to finalize the hoisting before computing captured variables.
     scope->finalizeSloppyModeFunctionHoisting();
 
-    IdentifierSet capturedVariables;
-    scope->getCapturedVars(capturedVariables);
-
     VariableEnvironment& varDeclarations = scope->declaredVariables();
-    for (auto& entry : capturedVariables)
-        varDeclarations.markVariableAsCaptured(entry.get());
+    markCapturedVariables(scope, varDeclarations);
     scope->finalizeLexicalEnvironment();
 
     if (isGeneratorWrapperParseMode(parseMode) || isAsyncFunctionOrAsyncGeneratorWrapperParseMode(parseMode)) {
@@ -331,21 +448,7 @@ std::expected<typename Parser<LexerType>::ParseInnerResult, String> Parser<Lexer
             context.propagateArgumentsUse();
     }
 
-    CodeFeatures features = context.features();
-    if (scope->shadowsArguments())
-        features |= ShadowsArgumentsFeature;
-    if (m_seenTaggedTemplateInNonReparsingFunctionMode)
-        features |= TaggedTemplateFeature;
-    if (scope->hasNonSimpleParameterList())
-        features |= NonSimpleParameterListFeature;
-    if (scope->usesImportMeta())
-        features |= ImportMetaFeature;
-    if (m_seenArgumentsDotLength && scope->hasDeclaredGlobalArguments())
-        features |= ArgumentsFeature;
-    if (scope->asyncFunctionBodyDoesNotUseAwait())
-        features |= AsyncFunctionWithoutAwaitFeature;
-    if (scope->usesAwait())
-        features |= AwaitFeature;
+    CodeFeatures features = collectCodeFeatures(context.features(), scope);
 
 #if ASSERT_ENABLED
     if (m_parsingBuiltin && isProgramParseMode(parseMode)) {
@@ -362,12 +465,53 @@ std::expected<typename Parser<LexerType>::ParseInnerResult, String> Parser<Lexer
     }
 #endif // ASSERT_ENABLED
 
-    return ParseInnerResult { parameters, sourceElements, scope->takeFunctionDeclarations(), scope->takeDeclaredVariables(), scope->takeLexicalEnvironment(), features, usedPrivateNames.size() };
+    return ParseInnerResult { parameters, sourceElements, scope->takeFunctionDeclarations(), scope->takeDeclaredVariables(), scope->takeLexicalEnvironment(), features, privateNameCount };
 }
 
 template <typename LexerType>
-template <class TreeBuilder> bool Parser<LexerType>::isArrowFunctionParameters(TreeBuilder& context)
+CodeFeatures Parser<LexerType>::collectCodeFeatures(CodeFeatures features, Scope* scope)
 {
+    if (scope->shadowsArguments())
+        features |= ShadowsArgumentsFeature;
+    if (scope->hasNonSimpleParameterList())
+        features |= NonSimpleParameterListFeature;
+    if (m_seenTaggedTemplateInNonReparsingFunctionMode)
+        features |= TaggedTemplateFeature;
+    if (scope->usesImportMeta())
+        features |= ImportMetaFeature;
+    if (m_seenArgumentsDotLength && scope->hasDeclaredGlobalArguments())
+        features |= ArgumentsFeature;
+    if (scope->asyncFunctionBodyDoesNotUseAwait())
+        features |= AsyncFunctionWithoutAwaitFeature;
+    if (scope->usesAwait())
+        features |= AwaitFeature;
+    return features;
+}
+
+template <typename LexerType>
+unsigned Parser<LexerType>::usedPrivateNameCount(Scope* scope)
+{
+    if (!m_seenPrivateNameUse)
+        return 0;
+    UniquedStringImplPtrSet usedPrivateNames;
+    scope->forEachUsedVariable([&](UniquedStringImpl* impl) {
+        if (isPrivateFieldName(impl))
+            usedPrivateNames.add(impl);
+        return IterationStatus::Continue;
+    });
+    return usedPrivateNames.size();
+}
+
+template <typename LexerType>
+template <class TreeBuilder> bool Parser<LexerType>::isArrowFunctionParameters(TreeBuilder& context, bool* hasBlockBody)
+{
+    auto checkForBlockBody = [&](bool isArrowFunction) {
+        if (isArrowFunction && hasBlockBody) [[unlikely]] {
+            next();
+            *hasBlockBody = match(OPENBRACE);
+        }
+    };
+
     if (match(OPENPAREN)) {
         SavePoint saveArrowFunctionPoint = createSavePoint(context);
         next();
@@ -389,6 +533,7 @@ template <class TreeBuilder> bool Parser<LexerType>::isArrowFunctionParameters(T
             propagateError();
             popScope(fakeScope, syntaxChecker.NeedsFreeVariableInfo);
         }
+        checkForBlockBody(isArrowFunction);
         restoreSavePoint(context, saveArrowFunctionPoint);
         return isArrowFunction;
     }
@@ -398,6 +543,7 @@ template <class TreeBuilder> bool Parser<LexerType>::isArrowFunctionParameters(T
         SavePoint saveArrowFunctionPoint = createSavePoint(context);
         next();
         bool isArrowFunction = match(ARROWFUNCTION);
+        checkForBlockBody(isArrowFunction);
         restoreSavePoint(context, saveArrowFunctionPoint);
         return isArrowFunction;
     }
@@ -2355,7 +2501,7 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFormalParameters(TreeB
 template <typename LexerType>
 template <class TreeBuilder> TreeFunctionBody Parser<LexerType>::parseFunctionBody(
     TreeBuilder& context, SyntaxChecker& syntaxChecker, const JSTokenLocation& startLocation, unsigned functionStart, int functionNameStart, int parametersStart,
-    ConstructorKind constructorKind, SuperBinding superBinding, FunctionBodyType bodyType, unsigned parameterCount)
+    ConstructorKind constructorKind, SuperBinding superBinding, FunctionBodyType bodyType, unsigned parameterCount, bool isEagerIIFEBody)
 {
     SetForScope overrideParsingClassFieldInitializer(m_parserState.isParsingClassFieldInitializer, bodyType != StandardFunctionBodyBlock && m_parserState.isParsingClassFieldInitializer);
     SetForScope maybeUnmaskAsync(m_parserState.classFieldInitMasksAsync, !isAsyncFunctionParseMode(m_parseMode) && m_parserState.classFieldInitMasksAsync);
@@ -2363,7 +2509,7 @@ template <class TreeBuilder> TreeFunctionBody Parser<LexerType>::parseFunctionBo
     bool isArrowFunctionBodyExpression = bodyType == ArrowFunctionBodyExpression;
     if (!isArrowFunctionBodyExpression) {
         next();
-        if (match(CLOSEBRACE)) {
+        if (match(CLOSEBRACE) && !isEagerIIFEBody) {
             SuperBinding functionSuperBinding = adjustSuperBindingForBaseConstructor(constructorKind, superBinding, sourceParseMode(), currentScope());
             return context.createFunctionMetadata(startLocation, tokenLocation(), functionStart, functionNameStart, parametersStart, implementationVisibility(), lexicallyScopedFeatures(), constructorKind, functionSuperBinding, parameterCount, sourceParseMode(), isArrowFunctionBodyExpression);
         }
@@ -2377,7 +2523,9 @@ template <class TreeBuilder> TreeFunctionBody Parser<LexerType>::parseFunctionBo
         else
             failIfFalse(parseArrowFunctionSingleExpressionBodySourceElements(syntaxChecker), "Cannot parse body of this arrow function");
     } else {
-        if (m_debuggerParseData)
+        if (isEagerIIFEBody) [[unlikely]]
+            failIfFalse(m_iifeParseState->parseSourceElements(CheckForStrictMode), bodyType == StandardFunctionBodyBlock ? "Cannot parse body of this function" : "Cannot parse body of this arrow function");
+        else if (m_debuggerParseData)
             failIfFalse(parseSourceElements(context, CheckForStrictMode), bodyType == StandardFunctionBodyBlock ? "Cannot parse body of this function" : "Cannot parse body of this arrow function");
         else
             failIfFalse(parseSourceElements(syntaxChecker, CheckForStrictMode), bodyType == StandardFunctionBodyBlock ? "Cannot parse body of this function" : "Cannot parse body of this arrow function");
@@ -2567,9 +2715,23 @@ template <class TreeBuilder> typename TreeBuilder::FormalParameterList Parser<Le
     return parameters;
 }
 
-template <typename LexerType>
-template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuilder& context, FunctionNameRequirements requirements, bool nameIsInContainingScope, ConstructorKind constructorKind, SuperBinding expectedSuperBinding, unsigned functionStart, ParserFunctionInfo<TreeBuilder>& functionInfo, FunctionDefinitionType functionDefinitionType, std::optional<int> functionConstructorParametersEndPosition)
+// Static blocks count as part of the class body, because the class's initializer is compiled from the
+// class source and parses them.
+static bool isInClassBody(Scope* scope)
 {
+    for (; scope; scope = scope->containingScope()) {
+        if (scope->isClassScope())
+            return true;
+        if (scope->isFunctionBoundary() && !scope->isStaticBlock())
+            return false;
+    }
+    return false;
+}
+
+template <typename LexerType>
+template <class TreeBuilder, bool ExpectIIFE> bool Parser<LexerType>::parseFunctionInfo(TreeBuilder& context, FunctionNameRequirements requirements, bool nameIsInContainingScope, ConstructorKind constructorKind, SuperBinding expectedSuperBinding, unsigned functionStart, ParserFunctionInfo<TreeBuilder>& functionInfo, FunctionDefinitionType functionDefinitionType, std::optional<int> functionConstructorParametersEndPosition)
+{
+    static_assert(!ExpectIIFE || std::is_same_v<TreeBuilder, ASTBuilder>);
     auto mode = sourceParseMode();
     RELEASE_ASSERT(isFunctionParseMode(mode));
 
@@ -2579,6 +2741,10 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
     const char* isDisallowedAwaitFunctionNameReason = functionNameIsAwait && !canUseIdentifierAwait() ? disallowedIdentifierAwaitReason() : nullptr;
 
     AutoPopScope functionScope(this, pushScope());
+
+    std::optional<SeenFlags> flagsBeforeFunctionInEagerIIFE;
+    if (m_iifeParseState) [[unlikely]]
+        flagsBeforeFunctionInEagerIIFE = seenFlags();
 
     functionScope->setSourceParseMode(mode);
     resetImplementationVisibilityIfNeeded();
@@ -2594,67 +2760,11 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
     JSTokenLocation startLocation;
     FunctionBodyType functionBodyType;
 
-    auto tryLoadCachedFunction = [&] () -> bool {
-        if (!Options::useSourceProviderCache()) [[unlikely]]
-            return false;
-
-        if (m_debuggerParseData) [[unlikely]]
-            return false;
-
-        ASSERT(parametersStart != -1);
-
-        // If we know about this function already, we can use the cached info and skip the parser to the end of the function.
-        if (const SourceProviderCacheItem* cachedInfo = TreeBuilder::CanUseFunctionCache ? findCachedFunctionInfo(parametersStart) : nullptr) {
-            // If we're in a strict context, the cached function info must say it was strict too.
-            ASSERT(!strictMode() || (cachedInfo->lexicallyScopedFeatures() & StrictModeLexicallyScopedFeature));
-            JSTokenLocation endLocation;
-
-            ConstructorKind constructorKind = static_cast<ConstructorKind>(cachedInfo->constructorKind);
-            SuperBinding expectedSuperBinding = static_cast<SuperBinding>(cachedInfo->expectedSuperBinding);
-
-            endLocation.startOffset = cachedInfo->lastTokenStartOffset;
-            FunctionBodyType functionBodyType;
-            if (SourceParseModeSet(SourceParseMode::ArrowFunctionMode, SourceParseMode::AsyncArrowFunctionMode).contains(mode)) [[unlikely]]
-                functionBodyType = cachedInfo->isBodyArrowExpression ?  ArrowFunctionBodyExpression : ArrowFunctionBodyBlock;
-            else
-                functionBodyType = StandardFunctionBodyBlock;
-
-            SuperBinding functionSuperBinding = adjustSuperBindingForBaseConstructor(constructorKind, expectedSuperBinding, mode, cachedInfo->needsSuperBinding, cachedInfo->usesEval, cachedInfo->innerArrowFunctionFeatures);
-
-            functionInfo.body = context.createFunctionMetadata(
-                startLocation, endLocation, functionStart,
-                functionNameStart, parametersStart, static_cast<ImplementationVisibility>(cachedInfo->implementationVisibility),
-                cachedInfo->lexicallyScopedFeatures(), constructorKind, functionSuperBinding,
-                cachedInfo->parameterCount,
-                mode, functionBodyType == ArrowFunctionBodyExpression);
-            functionInfo.endOffset = cachedInfo->endFunctionOffset;
-            functionInfo.parameterCount = cachedInfo->parameterCount;
-
-            functionScope->restoreFromSourceProviderCache(cachedInfo);
-            popScope(functionScope, TreeBuilder::NeedsFreeVariableInfo);
-            
-            m_token = cachedInfo->endFunctionToken();
-
-            m_lexer->setOffset(m_token.m_endPosition.offset);
-
-            switch (functionBodyType) {
-            case ArrowFunctionBodyExpression:
-                next();
-                context.setEndOffset(functionInfo.body, m_lexer->currentOffset());
-                break;
-            case ArrowFunctionBodyBlock:
-            case StandardFunctionBodyBlock:
-                context.setEndOffset(functionInfo.body, m_lexer->currentOffset());
-                next();
-                break;
-            }
-            return true;
-        }
-
-        return false;
-    };
-
     SyntaxChecker syntaxChecker(const_cast<VM&>(m_vm), m_lexer.get());
+
+    using EagerIIFEParseStateType = std::conditional_t<ExpectIIFE, std::optional<EagerIIFEParseState>, std::monostate>;
+    [[maybe_unused]] EagerIIFEParseStateType eagerIIFEParseState;
+    bool isEagerIIFE = false;
 
     ParserState oldState;
     if ((SourceParseModeSet(SourceParseMode::ArrowFunctionMode, SourceParseMode::AsyncArrowFunctionMode).contains(mode))) [[unlikely]] {
@@ -2663,7 +2773,13 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
         parametersStart = m_token.m_startPosition.offset;
         functionInfo.startOffset = parametersStart;
 
-        if (tryLoadCachedFunction())
+        if constexpr (ExpectIIFE) {
+            if (mode == SourceParseMode::ArrowFunctionMode && m_buildsIIFEsEagerly) [[unlikely]] {
+                eagerIIFEParseState.emplace(*this, parametersStart);
+                isEagerIIFE = true;
+            }
+        }
+        if (!isEagerIIFE && tryLoadCachedFunctionInfo<TreeBuilder>(context, functionInfo, functionScope, startLocation, parametersStart, functionStart, functionNameStart, mode))
             return true;
 
         m_parserState.lastFunctionName = lastFunctionName;
@@ -2673,7 +2789,13 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
             // in ArrowFormalParameters, per ES6 #sec-arrow-function-definitions-static-semantics-early-errors.
             Scope::MaybeParseAsGeneratorFunctionForScope parseAsGeneratorFunction(functionScope.scope(), parentScope->isGeneratorFunction());
             SetForScope overrideAllowAwait(m_parserState.allowAwait, !parentScope->isAsyncFunction() && !isAsyncFunctionParseMode(mode));
-            parseFunctionParameters(syntaxChecker, functionInfo);
+            if constexpr (ExpectIIFE) {
+                if (isEagerIIFE) [[unlikely]]
+                    eagerIIFEParseState->parseFunctionParameters(functionInfo);
+                else
+                    parseFunctionParameters(syntaxChecker, functionInfo);
+            } else
+                parseFunctionParameters(syntaxChecker, functionInfo);
             propagateError();
         }
 
@@ -2688,6 +2810,7 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
         // and we need use common approach to parse function body
         next();
         functionBodyType = match(OPENBRACE) ? ArrowFunctionBodyBlock : ArrowFunctionBodyExpression;
+        ASSERT(!isEagerIIFE || functionBodyType == ArrowFunctionBodyBlock);
     } else {
         // http://ecma-international.org/ecma-262/6.0/#sec-function-definitions
         // FunctionExpression :
@@ -2738,14 +2861,26 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
         parametersStart = m_token.m_startPosition.offset;
         functionInfo.startOffset = parametersStart;
 
-        if (tryLoadCachedFunction())
+        if constexpr (ExpectIIFE) {
+            if (mode == SourceParseMode::NormalFunctionMode && m_buildsIIFEsEagerly) [[unlikely]] {
+                eagerIIFEParseState.emplace(*this, parametersStart);
+                isEagerIIFE = true;
+            }
+        }
+        if (!isEagerIIFE && tryLoadCachedFunctionInfo<TreeBuilder>(context, functionInfo, functionScope, startLocation, parametersStart, functionStart, functionNameStart, mode))
             return true;
 
         m_parserState.lastFunctionName = lastFunctionName;
         oldState = internalSaveParserState(context);
         {
             SetForScope overrideAllowAwait(m_parserState.allowAwait, !isAsyncFunctionParseMode(mode));
-            parseFunctionParameters(syntaxChecker, functionInfo);
+            if constexpr (ExpectIIFE) {
+                if (isEagerIIFE) [[unlikely]]
+                    eagerIIFEParseState->parseFunctionParameters(functionInfo);
+                else
+                    parseFunctionParameters(syntaxChecker, functionInfo);
+            } else
+                parseFunctionParameters(syntaxChecker, functionInfo);
             propagateError();
         }
         
@@ -2776,10 +2911,6 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
     if (!nonLocalCapturesFromParameterExpressions.isEmpty())
         parentScope->collectFreeVariablesFrom(functionScope.scope(), TreeBuilder::NeedsFreeVariableInfo);
 
-    auto performParsingFunctionBody = [&] {
-        return parseFunctionBody(context, syntaxChecker, startLocation, functionStart, functionNameStart, parametersStart, constructorKind, expectedSuperBinding, functionBodyType, functionInfo.parameterCount);
-    };
-
     ImplementationVisibility implementationVisibility = this->implementationVisibility();
     if (isGeneratorOrAsyncFunctionWrapperParseMode(mode)) {
         AutoPopScope generatorBodyScope(this, pushScope());
@@ -2796,7 +2927,7 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
         if (functionScope->hasNonSimpleParameterList())
             generatorBodyScope->setHasNonSimpleParameterList();
 
-        functionInfo.body = performParsingFunctionBody();
+        functionInfo.body = parseFunctionBody(context, syntaxChecker, startLocation, functionStart, functionNameStart, parametersStart, constructorKind, expectedSuperBinding, functionBodyType, functionInfo.parameterCount, isEagerIIFE);
 
         // When a generator has a "use strict" directive, a generator function wrapping it should be strict mode.
         if  (generatorBodyScope->strictMode())
@@ -2805,8 +2936,8 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
         implementationVisibility = generatorBodyScope->implementationVisibility();
         popScope(generatorBodyScope, TreeBuilder::NeedsFreeVariableInfo);
     } else
-        functionInfo.body = performParsingFunctionBody();
-    
+        functionInfo.body = parseFunctionBody(context, syntaxChecker, startLocation, functionStart, functionNameStart, parametersStart, constructorKind, expectedSuperBinding, functionBodyType, functionInfo.parameterCount, isEagerIIFE);
+
     restoreParserState(context, oldState);
     failIfFalse(functionInfo.body, "Cannot parse the body of this ", stringForFunctionMode(mode));
     context.setEndOffset(functionInfo.body, m_lexer->currentOffset());
@@ -2838,7 +2969,14 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
     int sourceLength = functionInfo.endOffset - functionInfo.startOffset;
     SourceProviderCacheItemCreationParameters parameters;
     bool hasPrecomputedFreeVariables = false;
-    if (TreeBuilder::CanUseFunctionCache && m_functionCache && sourceLength > minimumSourceLengthToCache) {
+    bool isCacheable = TreeBuilder::CanUseFunctionCache && m_functionCache && sourceLength > minimumSourceLengthToCache;
+    // An eagerly built IIFE normally gets its bytecode as soon as the code containing it is
+    // generated (see BytecodeGenerator::makeFunction()) and is never reparsed. Only a reparse of it
+    // would use its entry or the entries of the functions directly in its body, so treat those as
+    // cached. Keep the entries in class bodies, because field initializers and static blocks are
+    // compiled from the class source.
+    bool skipsCacheEntry = isCacheable && std::is_same_v<TreeBuilder, ASTBuilder> && m_iifeParseState && !isInClassBody(parentScope);
+    if (isCacheable && !skipsCacheEntry) {
         parameters.endFunctionOffset = functionInfo.endOffset;
         parameters.lastTokenStartOffset = location.startOffset;
         parameters.lastTokenEndOffset = location.endOffset;
@@ -2856,9 +2994,16 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
     }
 
     bool functionScopeWasStrictMode = functionScope->strictMode();
-    
-    popScope(functionScope, TreeBuilder::NeedsFreeVariableInfo, hasPrecomputedFreeVariables, parameters.freeVariables());
-    
+
+    if constexpr (ExpectIIFE) {
+        if (isEagerIIFE && eagerIIFEParseState->sourceElements() && match(CLOSEBRACE)) [[unlikely]] {
+            ASSERT(eagerIIFEParseState->functionParameters());
+            popScopeAndBuildFunctionNode(functionScope, functionInfo, startLocation);
+        } else
+            popScope(functionScope, TreeBuilder::NeedsFreeVariableInfo, hasPrecomputedFreeVariables, parameters.freeVariables());
+    } else
+        popScope(functionScope, TreeBuilder::NeedsFreeVariableInfo, hasPrecomputedFreeVariables, parameters.freeVariables());
+
     if (functionBodyType != ArrowFunctionBodyExpression)
         consumeOrFail(CLOSEBRACE, "Expected a closing '}' after a ", stringForFunctionMode(mode), " body");
     else {
@@ -2872,10 +3017,149 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
             lexCurrentTokenAgainUnderCurrentContext(context);
     }
 
+    bool isCachedAtEnd = Options::useSourceProviderCache() && (skipsCacheEntry || newInfo);
     if (newInfo)
         m_functionCache->add(functionInfo.startOffset, WTF::move(newInfo));
-    
+
+    if constexpr (ExpectIIFE) {
+        if (isEagerIIFE) {
+            eagerIIFEParseState->setIsCachedAtEnd(isCachedAtEnd);
+            return true;
+        }
+    }
+    if (flagsBeforeFunctionInEagerIIFE && isCachedAtEnd) [[unlikely]]
+        m_iifeParseState->reassignFlagsOfSkippedNestedFunction(*flagsBeforeFunctionInEagerIIFE);
+
     return true;
+}
+
+template <typename LexerType>
+template <class TreeBuilder>
+ALWAYS_INLINE bool Parser<LexerType>::tryLoadCachedFunctionInfo(TreeBuilder& context, ParserFunctionInfo<TreeBuilder>& functionInfo, AutoPopScope& functionScope, const JSTokenLocation& startLocation, int parametersStart, unsigned functionStart, int functionNameStart, SourceParseMode mode)
+{
+    if (!Options::useSourceProviderCache()) [[unlikely]]
+        return false;
+
+    if (m_debuggerParseData) [[unlikely]]
+        return false;
+
+    ASSERT(parametersStart != -1);
+
+    // If we know about this function already, we can use the cached info and skip the parser to the end of the function.
+    if (const SourceProviderCacheItem* cachedInfo = TreeBuilder::CanUseFunctionCache ? findCachedFunctionInfo(parametersStart) : nullptr) {
+        // If we're in a strict context, the cached function info must say it was strict too.
+        ASSERT(!strictMode() || (cachedInfo->lexicallyScopedFeatures() & StrictModeLexicallyScopedFeature));
+        JSTokenLocation endLocation;
+
+        ConstructorKind constructorKind = static_cast<ConstructorKind>(cachedInfo->constructorKind);
+        SuperBinding expectedSuperBinding = static_cast<SuperBinding>(cachedInfo->expectedSuperBinding);
+
+        endLocation.startOffset = cachedInfo->lastTokenStartOffset;
+        FunctionBodyType functionBodyType;
+        if (SourceParseModeSet(SourceParseMode::ArrowFunctionMode, SourceParseMode::AsyncArrowFunctionMode).contains(mode)) [[unlikely]]
+            functionBodyType = cachedInfo->isBodyArrowExpression ?  ArrowFunctionBodyExpression : ArrowFunctionBodyBlock;
+        else
+            functionBodyType = StandardFunctionBodyBlock;
+
+        SuperBinding functionSuperBinding = adjustSuperBindingForBaseConstructor(constructorKind, expectedSuperBinding, mode, cachedInfo->needsSuperBinding, cachedInfo->usesEval, cachedInfo->innerArrowFunctionFeatures);
+
+        functionInfo.body = context.createFunctionMetadata(
+            startLocation, endLocation, functionStart,
+            functionNameStart, parametersStart, static_cast<ImplementationVisibility>(cachedInfo->implementationVisibility),
+            cachedInfo->lexicallyScopedFeatures(), constructorKind, functionSuperBinding,
+            cachedInfo->parameterCount,
+            mode, functionBodyType == ArrowFunctionBodyExpression);
+        functionInfo.endOffset = cachedInfo->endFunctionOffset;
+        functionInfo.parameterCount = cachedInfo->parameterCount;
+
+        functionScope->restoreFromSourceProviderCache(cachedInfo);
+        popScope(functionScope, TreeBuilder::NeedsFreeVariableInfo);
+
+        m_token = cachedInfo->endFunctionToken();
+
+        m_lexer->setOffset(m_token.m_endPosition.offset);
+
+        switch (functionBodyType) {
+        case ArrowFunctionBodyExpression:
+            next();
+            context.setEndOffset(functionInfo.body, m_lexer->currentOffset());
+            break;
+        case ArrowFunctionBodyBlock:
+        case StandardFunctionBodyBlock:
+            context.setEndOffset(functionInfo.body, m_lexer->currentOffset());
+            next();
+            break;
+        }
+        return true;
+    }
+
+    return false;
+}
+
+template <typename LexerType>
+template <class TreeBuilder>
+NEVER_INLINE void Parser<LexerType>::popScopeAndBuildFunctionNode(AutoPopScope& functionScope, ParserFunctionInfo<TreeBuilder>& functionInfo, const JSTokenLocation& startLocation)
+{
+    unsigned privateNameCount = usedPrivateNameCount(functionScope.scope());
+
+    // A lazy parse of the enclosing function would only syntax-check this function, or skip it
+    // using an earlier syntax check, and a syntax check does not apply sloppy-mode function
+    // hoisting. Match that by collecting the free variables before the hoisting.
+    Vector<UniquedStringImpl*, 8> freeVariablesBeforeHoisting;
+    functionScope->copyFreeVariablesToVector(freeVariablesBeforeHoisting);
+
+    // A lazy reparse of this function would finalize sloppy-mode function hoisting at its top level
+    // before collecting its declarations (see parseInner()), so match that.
+    if (!functionScope->strictMode()) {
+        functionScope->finalizeSloppyModeFunctionHoisting();
+        // A lazy parse of the enclosing code would only syntax-check this IIFE, which adds no
+        // hoisting candidates, so match that by dropping them. Their metadata nodes belong to this
+        // IIFE's FunctionNode.
+        functionScope->clearSloppyModeFunctionHoistingCandidates();
+    }
+
+    CodeFeatures features = collectCodeFeatures(m_iifeParseState->features(), functionScope.scope());
+    LexicallyScopedFeatures lexFeatures = functionScope->lexicallyScopedFeatures();
+    InnerArrowFunctionCodeFeatures innerFeatures = functionScope->innerArrowFunctionFeatures();
+
+    VariableEnvironment varDeclarations = functionScope->declaredVariables();
+    markCapturedVariables(functionScope.scope(), varDeclarations);
+
+    auto [lexicalEnvironment, functionDeclarations] = popScope(functionScope, TreeBuilder::NeedsFreeVariableInfo, true, freeVariablesBeforeHoisting.span());
+
+    SourceCode functionSource = m_source->subExpression(functionInfo.startOffset, functionInfo.endOffset);
+
+    // A lazy reparse would set these offsets to where it stops lexing, the end of functionSource, so
+    // match that.
+    int sourceEndOffset = functionSource.endOffset();
+    JSTokenLocation endLocation;
+    endLocation.startOffset = sourceEndOffset;
+
+    // The nodes stay in the parser's arena, which outlives the generation of the enclosing code, where
+    // the tree is used, so this FunctionNode takes over an empty arena.
+    ParserArena emptyArena;
+    auto functionNode = makeUnique<FunctionNode>(
+        emptyArena,
+        startLocation,
+        endLocation,
+        m_iifeParseState->sourceElements(),
+        WTF::move(varDeclarations),
+        WTF::move(functionDeclarations),
+        WTF::move(lexicalEnvironment),
+        m_iifeParseState->functionParameters(),
+        functionSource,
+        features,
+        lexFeatures,
+        innerFeatures,
+        nullptr /* moduleScopeData */);
+
+    functionNode->setStartOffset(sourceEndOffset);
+    functionNode->setEndOffset(sourceEndOffset);
+    functionNode->setUsedPrivateNameCount(privateNameCount);
+
+    functionInfo.body->setEagerIIFETree(WTF::move(functionNode));
+    if (Options::useDollarVM()) [[unlikely]]
+        globalIIFESuccessCount.fetch_add(1, std::memory_order_relaxed);
 }
 
 NODELETE static NO_RETURN_DUE_TO_CRASH FunctionMetadataNode* getMetadata(ParserFunctionInfo<SyntaxChecker>&) { RELEASE_ASSERT_NOT_REACHED(); }
@@ -3573,7 +3857,7 @@ template <class TreeBuilder> TreeStatement Parser<LexerType>::parseExpressionSta
 
     JSTextPosition start = tokenStartPosition();
     JSTokenLocation location(tokenLocation());
-    TreeExpression expression = parseExpression(context);
+    TreeExpression expression = parseExpression(context, ExpressionValueUse::Discarded);
     failIfFalse(expression, "Cannot parse expression statement");
     if (!autoSemiColon()) [[unlikely]]
         failDueToUnexpectedToken();
@@ -4166,10 +4450,14 @@ template <class TreeBuilder> TreeStatement Parser<LexerType>::parseExportDeclara
 }
 
 template <typename LexerType>
-template <class TreeBuilder> TreeExpression Parser<LexerType>::parseExpression(TreeBuilder& context)
+template <class TreeBuilder> TreeExpression Parser<LexerType>::parseExpression(TreeBuilder& context, ExpressionValueUse valueUse)
 {
     failIfStackOverflow();
     JSTokenLocation headLocation(tokenLocation());
+    // When the operands' values are discarded, mark each operand's start as a likely IIFE start,
+    // because a function expression there is almost always called right away, as in the
+    // `a(), function() { ... }()` that minifiers make of consecutive statements.
+    bool operandValuesAreDiscarded = std::is_same_v<TreeBuilder, ASTBuilder> && valueUse == ExpressionValueUse::Discarded;
     TreeExpression node = parseAssignmentExpression(context);
     failIfFalse(node, "Cannot parse expression");
     context.setEndOffset(node, m_lastTokenLocation.endOffset);
@@ -4180,6 +4468,8 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parseExpression(T
     m_parserState.nonTrivialExpressionCount++;
     m_parserState.nonLHSCount++;
     JSTokenLocation tailLocation(tokenLocation());
+    if (operandValuesAreDiscarded)
+        m_likelyIIFEStart = tailLocation.startOffset;
     TreeExpression right = parseAssignmentExpression(context);
     failIfFalse(right, "Cannot parse expression in a comma expression");
     recordPauseLocation(context.breakpointLocation(right));
@@ -4189,6 +4479,8 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parseExpression(T
     while (match(COMMA)) {
         next(TreeBuilder::DontBuildStrings);
         tailLocation = tokenLocation();
+        if (operandValuesAreDiscarded)
+            m_likelyIIFEStart = tailLocation.startOffset;
         right = parseAssignmentExpression(context);
         failIfFalse(right, "Cannot parse expression in a comma expression");
         context.setEndOffset(right, m_lastTokenLocation.endOffset);
@@ -4239,7 +4531,7 @@ template <typename TreeBuilder> TreeExpression Parser<LexerType>::parseDestructu
 }
 
 template <typename LexerType>
-template <typename TreeBuilder> TreeExpression Parser<LexerType>::parseArrowFunctionCandidate(TreeBuilder& context, SavePoint& savePoint, const JSTokenLocation& location, bool isArrowFunctionToken, bool wasOpenParen, size_t usedVariablesSize, bool& shouldReturnResult)
+template <typename TreeBuilder> TreeExpression Parser<LexerType>::parseArrowFunctionCandidate(TreeBuilder& context, SavePoint& savePoint, const JSTokenLocation& location, bool isArrowFunctionToken, bool wasOpenParen, bool isAtLikelyIIFEStart, size_t usedVariablesSize, bool& shouldReturnResult)
 {
     SavePointWithError errorRestorationSavePoint = swapSavePointForError(context, savePoint);
     bool isAsync = false;
@@ -4253,11 +4545,15 @@ template <typename TreeBuilder> TreeExpression Parser<LexerType>::parseArrowFunc
         }
     }
 
-    if (isArrowFunctionParameters(context)) {
+    // Look past `=>` now, because only an arrow function with a block body is built eagerly, and
+    // parseFunctionInfo() decides that before it parses the parameters.
+    bool isLikelyIIFE = isAtLikelyIIFEStart && !isAsync;
+    bool hasBlockBody = false;
+    if (isArrowFunctionParameters(context, isLikelyIIFE ? &hasBlockBody : nullptr)) {
         if (wasOpenParen)
             currentScope()->revertToPreviousUsedVariables(usedVariablesSize);
         shouldReturnResult = true;
-        return parseArrowFunctionExpression(context, isAsync, location);
+        return parseArrowFunctionExpression(context, isAsync, location, isLikelyIIFE && hasBlockBody);
     }
 
     // The reason why we use propagateError only when isArrowFunctionToken = true is that
@@ -4330,6 +4626,9 @@ template <typename TreeBuilder> TreeExpression Parser<LexerType>::parseAssignmen
     // Whether spec identifier is will be validated by isArrowFunctionParameters().
     bool wasIdentifierOrKeyword = matchIdentifierOrKeyword() || (m_token.m_type == ESCAPED_KEYWORD);
     bool maybeValidArrowFunctionStart = wasOpenParen || wasIdentifierOrKeyword;
+    // Taken before parseConditionalExpression() below, which parses an arrow function's parameter
+    // list as a parenthesized expression first and so moves m_likelyIIFEStart.
+    bool isAtLikelyIIFEStart = std::is_same_v<TreeBuilder, ASTBuilder> && location.startOffset == m_likelyIIFEStart;
     std::optional<SavePoint> savePoint;
     if (maybeValidArrowFunctionStart || maybeAssignmentPattern)
         savePoint.emplace(createSavePoint(context));
@@ -4349,7 +4648,7 @@ template <typename TreeBuilder> TreeExpression Parser<LexerType>::parseAssignmen
     if (wasOpenParen && m_lexer->nextCharacterIsCloseParen()) {
         // "()" can only start an arrow function.
         bool shouldReturnResult = false;
-        TreeExpression result = parseArrowFunctionCandidate(context, *savePoint, location, /* isArrowFunctionToken */ false, wasOpenParen, usedVariablesSize, shouldReturnResult);
+        TreeExpression result = parseArrowFunctionCandidate(context, *savePoint, location, /* isArrowFunctionToken */ false, wasOpenParen, isAtLikelyIIFEStart, usedVariablesSize, shouldReturnResult);
         if (shouldReturnResult)
             return result;
     }
@@ -4376,7 +4675,7 @@ template <typename TreeBuilder> TreeExpression Parser<LexerType>::parseAssignmen
         bool isArrowFunctionToken = match(ARROWFUNCTION);
         if (!lhs || isArrowFunctionToken) {
             bool shouldReturnResult = false;
-            TreeExpression result = parseArrowFunctionCandidate(context, *savePoint, location, isArrowFunctionToken, wasOpenParen, usedVariablesSize, shouldReturnResult);
+            TreeExpression result = parseArrowFunctionCandidate(context, *savePoint, location, isArrowFunctionToken, wasOpenParen, isAtLikelyIIFEStart, usedVariablesSize, shouldReturnResult);
             if (shouldReturnResult)
                 return result;
         }
@@ -5180,6 +5479,7 @@ template <typename LexerType>
 template <class TreeBuilder> TreeExpression Parser<LexerType>::parseFunctionExpression(TreeBuilder& context)
 {
     ASSERT(match(FUNCTION));
+    bool isLikelyIIFE = tokenStart() == m_likelyIIFEStart || m_lastTokenType == EXCLAMATION;
     SetForScope nonLHSCountScope(m_parserState.nonLHSCount);
     JSTokenLocation location(tokenLocation());
     unsigned functionStart = tokenStart();
@@ -5193,6 +5493,14 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parseFunctionExpr
     ConstructorKind constructorKind = currentScope()->isGlobalCode() ? m_constructorKindForTopLevelFunctionExpressions : ConstructorKind::None;
     SuperBinding expectedSuperBinding = constructorKind == ConstructorKind::Extends ? SuperBinding::Needed : SuperBinding::NotNeeded;
 
+    if (isLikelyIIFE) [[unlikely]] {
+        if (Options::useDollarVM()) [[unlikely]]
+            globalIIFEDetectionCount.fetch_add(1, std::memory_order_relaxed);
+        if constexpr (std::is_same_v<TreeBuilder, ASTBuilder>) {
+            failIfFalse((parseFunctionInfo<TreeBuilder, true>(context, FunctionNameRequirements::None, false, constructorKind, expectedSuperBinding, functionStart, functionInfo, FunctionDefinitionType::Expression)), "Cannot parse function expression");
+            return context.createFunctionExpr(location, functionInfo);
+        }
+    }
     failIfFalse((parseFunctionInfo(context, FunctionNameRequirements::None, false, constructorKind, expectedSuperBinding, functionStart, functionInfo, FunctionDefinitionType::Expression)), "Cannot parse function expression");
     return context.createFunctionExpr(location, functionInfo);
 }
@@ -5343,6 +5651,7 @@ template <class TreeBuilder> TreeExpression Parser<LexerType>::parsePrimaryExpre
         return parseArrayLiteral(context);
     case OPENPAREN: {
         next();
+        m_likelyIIFEStart = tokenStart();
         SetForScope nonLHSCountScope(m_parserState.nonLHSCount);
         TreeExpression result = parseExpression(context);
         handleProductionOrFail(CLOSEPAREN, ")", "end", "compound expression");
@@ -5841,11 +6150,20 @@ endOfChain:
 }
 
 template <typename LexerType>
-template <class TreeBuilder> TreeExpression Parser<LexerType>::parseArrowFunctionExpression(TreeBuilder& context, bool isAsync, const JSTokenLocation& location)
+template <class TreeBuilder> TreeExpression Parser<LexerType>::parseArrowFunctionExpression(TreeBuilder& context, bool isAsync, const JSTokenLocation& location, bool isLikelyIIFE)
 {
     ParserFunctionInfo<TreeBuilder> info;
 
     SetForScope innerParseMode(m_parseMode, isAsync ? SourceParseMode::AsyncArrowFunctionMode : SourceParseMode::ArrowFunctionMode);
+    if constexpr (std::is_same_v<TreeBuilder, ASTBuilder>) {
+        if (isLikelyIIFE) [[unlikely]] {
+            if (Options::useDollarVM()) [[unlikely]]
+                globalIIFEDetectionCount.fetch_add(1, std::memory_order_relaxed);
+            failIfFalse((parseFunctionInfo<TreeBuilder, true>(context, FunctionNameRequirements::Unnamed, true, ConstructorKind::None, SuperBinding::NotNeeded, location.startOffset, info, FunctionDefinitionType::Expression)), "Cannot parse arrow function expression");
+            return context.createArrowFunctionExpr(location, info);
+        }
+    } else
+        ASSERT_UNUSED(isLikelyIIFE, !isLikelyIIFE);
     failIfFalse((parseFunctionInfo(context, FunctionNameRequirements::Unnamed, true, ConstructorKind::None, SuperBinding::NotNeeded, location.startOffset, info, FunctionDefinitionType::Expression)), "Cannot parse arrow function expression");
 
     return context.createArrowFunctionExpr(location, info);

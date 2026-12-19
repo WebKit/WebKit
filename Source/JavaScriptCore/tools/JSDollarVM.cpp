@@ -2162,6 +2162,7 @@ static JSC_DECLARE_HOST_FUNCTION(functionDumpSubspaceHashes);
 static JSC_DECLARE_HOST_FUNCTION(functionCallFrame);
 static JSC_DECLARE_HOST_FUNCTION(functionCodeBlockForFrame);
 static JSC_DECLARE_HOST_FUNCTION(functionCodeBlockFor);
+static JSC_DECLARE_HOST_FUNCTION(functionNumCalleeLocalsFor);
 static JSC_DECLARE_HOST_FUNCTION(functionDumpSourceFor);
 static JSC_DECLARE_HOST_FUNCTION(functionDumpBytecodeFor);
 static JSC_DECLARE_HOST_FUNCTION(functionDataLog);
@@ -2243,6 +2244,9 @@ static JSC_DECLARE_HOST_FUNCTION(functionWarmUpMarkedBlocksAreEnabled);
 static JSC_DECLARE_HOST_FUNCTION(functionWarmUpMarkedBlockCount);
 static JSC_DECLARE_HOST_FUNCTION(functionSetWarmUpMarkedBlockAllocationShouldFail);
 static JSC_DECLARE_HOST_FUNCTION(functionParseCount);
+static JSC_DECLARE_HOST_FUNCTION(functionIIFEDetectionCount);
+static JSC_DECLARE_HOST_FUNCTION(functionIIFESuccessCount);
+static JSC_DECLARE_HOST_FUNCTION(functionEagerIIFEBytecodeCount);
 static JSC_DECLARE_HOST_FUNCTION(functionIsWasmSupported);
 static JSC_DECLARE_HOST_FUNCTION(functionWasmCanonicalTypeCount);
 static JSC_DECLARE_HOST_FUNCTION(functionWasmStructFieldOffsets);
@@ -2937,6 +2941,17 @@ JSC_DEFINE_HOST_FUNCTION(functionCodeBlockFor, (JSGlobalObject* globalObject, Ca
         return JSValue::encode(jsString(globalObject->vm(), stream.toString()));
     }
     return JSValue::encode(jsUndefined());
+}
+
+// Returns the number of callee locals in the function's bytecode.
+// Usage: $vm.numCalleeLocalsFor(functionObj)
+JSC_DEFINE_HOST_FUNCTION(functionNumCalleeLocalsFor, (JSGlobalObject* globalObject, CallFrame* callFrame))
+{
+    DollarVMAssertScope assertScope;
+    CodeBlock* codeBlock = codeBlockFromArg(globalObject, callFrame);
+    if (!codeBlock)
+        return JSValue::encode(jsUndefined());
+    return JSValue::encode(jsNumber(codeBlock->unlinkedCodeBlock()->numCalleeLocals()));
 }
 
 // Usage: $vm.dumpSourceFor(functionObj)
@@ -4213,6 +4228,24 @@ JSC_DEFINE_HOST_FUNCTION(functionParseCount, (JSGlobalObject*, CallFrame*))
     return JSValue::encode(jsNumber(globalParseCount.load()));
 }
 
+JSC_DEFINE_HOST_FUNCTION(functionIIFEDetectionCount, (JSGlobalObject*, CallFrame*))
+{
+    DollarVMAssertScope assertScope;
+    return JSValue::encode(jsNumber(globalIIFEDetectionCount.load()));
+}
+
+JSC_DEFINE_HOST_FUNCTION(functionIIFESuccessCount, (JSGlobalObject*, CallFrame*))
+{
+    DollarVMAssertScope assertScope;
+    return JSValue::encode(jsNumber(globalIIFESuccessCount.load()));
+}
+
+JSC_DEFINE_HOST_FUNCTION(functionEagerIIFEBytecodeCount, (JSGlobalObject*, CallFrame*))
+{
+    DollarVMAssertScope assertScope;
+    return JSValue::encode(jsNumber(globalEagerIIFEBytecodeCount.load()));
+}
+
 JSC_DEFINE_HOST_FUNCTION(functionIsWasmSupported, (JSGlobalObject*, CallFrame*))
 {
     DollarVMAssertScope assertScope;
@@ -4970,6 +5003,7 @@ void JSDollarVM::finishCreation(VM& vm)
 
     addFunction(vm, allowIfNotFuzz, "callFrame"_s, functionCallFrame, 1);
     addFunction(vm, allowIfNotFuzz, "codeBlockFor"_s, functionCodeBlockFor, 1);
+    addFunction(vm, allowIfNotFuzz, "numCalleeLocalsFor"_s, functionNumCalleeLocalsFor, 1);
     addFunction(vm, allowIfNotFuzz, "codeBlockForFrame"_s, functionCodeBlockForFrame, 1);
     addFunction(vm, allowIfNotFuzz, "dumpSourceFor"_s, functionDumpSourceFor, 1);
     addFunction(vm, allowIfNotFuzz, "lineStartTableIsBuilt"_s, functionLineStartTableIsBuilt, 1);
@@ -5077,6 +5111,9 @@ void JSDollarVM::finishCreation(VM& vm)
     addFunction(vm, alwaysAllow, "setWarmUpMarkedBlockAllocationShouldFail"_s, functionSetWarmUpMarkedBlockAllocationShouldFail, 1);
 
     addFunction(vm, alwaysAllow, "parseCount"_s, functionParseCount, 0);
+    addFunction(vm, alwaysAllow, "iifeDetectionCount"_s, functionIIFEDetectionCount, 0);
+    addFunction(vm, alwaysAllow, "iifeSuccessCount"_s, functionIIFESuccessCount, 0);
+    addFunction(vm, alwaysAllow, "eagerIIFEBytecodeCount"_s, functionEagerIIFEBytecodeCount, 0);
 
     addFunction(vm, alwaysAllow, "isWasmSupported"_s, functionIsWasmSupported, 0);
     addFunction(vm, alwaysAllow, "wasmCanonicalTypeCount"_s, functionWasmCanonicalTypeCount, 0);
