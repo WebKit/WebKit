@@ -122,6 +122,9 @@ fast/events/ios/do-not-show-keyboard-when-focusing-after-blur.html [ Skip ]
 fast/forms/ios/inputmode-removing-none.html [ Skip ]
 fast/forms/ios/inputmode-change-update-keyboard.html [ Skip ]
 
+# rdar://194631357 On visionOS a long press in editable text selects a word instead of placing the caret.
+http/tests/site-isolation/ios/long-press-moves-caret-in-editable-cross-origin-iframe.html [ Skip ]
+
 model-element/gpup [ Skip ]
 
 # WebXR - Missing modules.
@@ -174,6 +177,9 @@ webkit.org/b/274980 imported/w3c/web-platform-tests/webxr/xrViewport_valid.https
 fast/events/pointer/ios/drag-gives-pointerdown-pointermove-pointerup.html [ Timeout ]
 fast/events/pointer/ios/drag-populates-pointer-events-with-movementxy-fields.html [ Timeout ]
 fast/events/pointer/ios/tap-gives-pointerdown-pointerup.html [ Timeout ]
+
+# rdar://194631357 A hardware Tab in a focused text field is consumed by UIKit's keyboard focus system and never reaches the page.
+http/tests/site-isolation/focus-tab-navigation-activeElement.html [ Timeout ]
 
 webkit.org/b/275115 imported/w3c/web-platform-tests/webxr/getInputPose_pointer.https.html [ Skip ]
 
