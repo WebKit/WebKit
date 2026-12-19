@@ -84,8 +84,8 @@ RefPtr<WebCore::ModelPlayer> WebModelPlayerProvider::createModelPlayer(WebCore::
     if (page->corePage() && page->corePage()->settings().modelProcessEnabled())
         return WebProcess::singleton().modelProcessModelPlayerManager().createModelProcessModelPlayer(page, client);
 #elif ENABLE(GPU_PROCESS_MODEL)
-    if (page->corePage() && page->corePage()->settings().modelElementEnabled())
-        return WebModelPlayer::create(*page->corePage(), client);
+    if (RefPtr corePage = page->corePage(); corePage && corePage->settings().modelElementEnabled())
+        return WebModelPlayer::create(*corePage, client);
 #else
     UNUSED_PARAM(page);
 #endif

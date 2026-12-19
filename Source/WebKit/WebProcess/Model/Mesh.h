@@ -197,7 +197,7 @@ private:
 
 #define WEBMODEL_WEB_MODEL_PLAYER_DECLARE_DIFFUSE_AND_SPECULAR_TEXTURES \
 WebModel::ImageAsset diffuseTexture { \
-    .dataHandle = loadData(adoptCF(static_cast<CFStringRef>(@"modelDefaultDiffuseData"))), \
+    .dataHandle = loadData(CFSTR("modelDefaultDiffuseData")), \
     .width = 64, \
     .height = 64, \
     .depth = 1, \
@@ -209,7 +209,7 @@ WebModel::ImageAsset diffuseTexture { \
     .swizzle = { } \
 }; \
 WebModel::ImageAsset specularTexture { \
-    .dataHandle = loadData(adoptCF(static_cast<CFStringRef>(@"modelDefaultSpecularData"))), \
+    .dataHandle = loadData(CFSTR("modelDefaultSpecularData")), \
     .width = 256, \
     .height = 256, \
     .depth = 1, \

@@ -24,6 +24,7 @@
 #import <WebCore/TransformationMatrix.h>
 #import <pal/spi/cocoa/MetalSPI.h>
 #import <wtf/BlockPtr.h>
+#import <wtf/Borrow.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/SystemTracing.h>
 
@@ -1553,7 +1554,7 @@ void CompositorCoordinator::getSupportedFeatures(WebPageProxy& page)
 std::optional<size_t> CompositorCoordinator::indexOfReusableTextures(id<MTLTexture> colorTexture, id<MTLTexture> depthTexture)
 {
     for (size_t i = 0; i < m_compositorTextures.size(); ++i) {
-        auto [cachedColorTexture, cachedDepthTexture] = m_compositorTextures[i];
+        auto [cachedColorTexture, cachedDepthTexture] = borrow(m_compositorTextures)[i];
         if (cachedColorTexture && cachedColorTexture.get() == colorTexture && cachedDepthTexture && cachedDepthTexture.get() == depthTexture)
             return i;
     }

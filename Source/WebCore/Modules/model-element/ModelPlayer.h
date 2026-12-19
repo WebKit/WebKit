@@ -92,16 +92,16 @@ public:
     // Loading.
     virtual void load(NodeIdentifier, Model&, LayoutSize, bool) = 0;
     virtual void unload(NodeIdentifier);
-    NODELETE virtual void reload(NodeIdentifier, Model&, LayoutSize, ModelPlayerAnimationState&, std::unique_ptr<ModelPlayerTransformState>&&);
+    virtual void reload(NodeIdentifier, Model&, LayoutSize, ModelPlayerAnimationState&, std::unique_ptr<ModelPlayerTransformState>&&);
 
     // Graphics.
     virtual void configureGraphicsLayer(GraphicsLayer&, ModelPlayerGraphicsLayerConfiguration&&) = 0;
-    NODELETE virtual void adoptContentsDisplayDelegateFrom(ModelPlayer&);
+    virtual void adoptContentsDisplayDelegateFrom(ModelPlayer&);
 
     virtual RefPtr<ImageBuffer> snapshotCurrentFrame(const FloatSize& deviceSize, const ColorSpace&);
 
     // State changes.
-    NODELETE virtual void visibilityStateDidChange();
+    virtual void visibilityStateDidChange();
     virtual void sizeDidChange(LayoutSize) = 0;
 
     // State accessors.

@@ -52,6 +52,7 @@
 #endif
 #include <limits>
 #include <tuple>
+#include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/ZippedRange.h>
@@ -308,7 +309,7 @@ void RemoteMesh::updateModel(WebCore::NodeIdentifier nodeIdentifier, Vector<WebM
     constexpr uint8_t initialUpdateType = 0;
 
     HashMap<int64_t, const WebModel::MeshDescriptor*> newDescriptors;
-    for (auto& update : descriptor) {
+    for (auto& update : borrow(descriptor)) {
         auto identifier = update.identifier.hashValue;
         MESSAGE_CHECK(identifier != std::numeric_limits<int64_t>::min() && identifier != std::numeric_limits<int64_t>::max());
 
@@ -352,7 +353,7 @@ void RemoteMesh::render(uint32_t textureIndex, CompletionHandler<void(bool)>&& c
 
 #if ENABLE(SPATIAL_PORTAL) && HAVE(IOSURFACE) && ENABLE(VIDEO) && PLATFORM(COCOA)
     Vector<WebCore::MediaPlayerIdentifier> videoPlayerIdentifiers;
-    for (auto& source : m_portalContentSources) {
+    for (auto& source : borrow(m_portalContentSources)) {
         if (source.mediaPlayerIdentifier && !videoPlayerIdentifiers.contains(*source.mediaPlayerIdentifier))
             videoPlayerIdentifiers.append(*source.mediaPlayerIdentifier);
     }
@@ -455,7 +456,7 @@ void RemoteMesh::setPortalContentSources(Vector<WebModel::PortalContentSource>&&
 {
     MESSAGE_CHECK_COMPLETION_BASE(sources.size() <= WebModel::maximumPortalContentSources, m_streamConnection, completionHandler(false));
 
-    for (auto& source : sources) {
+    for (auto& source : borrow(sources)) {
 #if ENABLE(VIDEO) && PLATFORM(COCOA)
         MESSAGE_CHECK_COMPLETION_BASE(static_cast<bool>(source.bufferSet) != static_cast<bool>(source.mediaPlayerIdentifier), m_streamConnection, completionHandler(false));
 #else
@@ -475,7 +476,7 @@ void RemoteMesh::setPortalContentSources(Vector<WebModel::PortalContentSource>&&
     for (size_t i = 0; i < m_portalContentSources.size(); ++i) {
         for (size_t prevIndex = 0; prevIndex < previousSources.size(); ++prevIndex) {
             if (!reusedPreviousState[prevIndex] && previousSources[prevIndex] == m_portalContentSources[i]) {
-                m_portalContentTextureStates[i] = WTF::move(previousStates[prevIndex]);
+                borrow(m_portalContentTextureStates)[i] = WTF::move(borrow(previousStates)[prevIndex]);
                 reusedPreviousState[prevIndex] = true;
                 break;
             }
@@ -549,10 +550,14 @@ bool RemoteMesh::updatePortalContentTextures()
     if (!requests.isEmpty())
         surfaces = protect(m_gpu)->fetchPortalContentSurfaces(requests);
 
+    // Nothing below changes the size of these vectors, only the elements' contents.
+    Borrow portalContentSources { m_portalContentSources };
+    Borrow portalContentTextureStates { m_portalContentTextureStates };
+
     bool isReady = true;
     for (auto [sourceIndex, surface] : WTF::zippedRange(bufferSetSourceIndices, surfaces)) {
-        auto& source = m_portalContentSources[sourceIndex];
-        auto& state = m_portalContentTextureStates[sourceIndex];
+        auto& source = portalContentSources[sourceIndex];
+        auto& state = portalContentTextureStates[sourceIndex];
 
         if (surface.isBusy) {
             isReady = false;
@@ -595,7 +600,7 @@ bool RemoteMesh::updatePortalContentTextures()
 
         RetainPtr<CVPixelBufferRef> pixelBuffer;
         MediaTime presentationTime = MediaTime::invalidTime();
-        for (auto& fetched : fetchedVideoFrames) {
+        for (auto& fetched : borrow(fetchedVideoFrames)) {
             if (fetched.mediaPlayerIdentifier == *source.mediaPlayerIdentifier) {
                 pixelBuffer = fetched.pixelBuffer;
                 presentationTime = fetched.presentationTime;

@@ -234,7 +234,7 @@ public:
     void processDidExit();
     void pageClosed();
     void didRelaunchProcess();
-    NODELETE void scrollingCoordinatorWasCreated();
+    void scrollingCoordinatorWasCreated();
 
     void setDrawsBackground(bool);
     NODELETE bool drawsBackground() const;

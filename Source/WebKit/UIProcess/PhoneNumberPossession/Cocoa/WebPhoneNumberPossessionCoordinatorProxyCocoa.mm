@@ -43,7 +43,7 @@ namespace WebKit {
 
 id<WKPhoneNumberPossessionPlatformManaging> phoneNumberPossessionPlatformManager()
 {
-    return adoptNS([getWKPhoneNumberPossessionPlatformManagerClassSingleton() new]).autorelease();
+    return adoptNS([[getWKPhoneNumberPossessionPlatformManagerClassSingleton() alloc] init]).autorelease();
 }
 
 NODELETE static bool& cachedPhoneNumberPossessionPlatformEnabled()

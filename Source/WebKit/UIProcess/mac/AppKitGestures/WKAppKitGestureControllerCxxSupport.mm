@@ -108,7 +108,7 @@ static bool isAnalyzableImageForLiveText(const WebKit::InteractionInformationAtP
     const auto elementContext = *info.hostImageOrVideoElementContext;
 
     // This dereference is guaranteed to be non-nil due to the `isAnalyzableImageForLiveText` check above.
-    RetainPtr cgImage = info.image->createPlatformImage();
+    RetainPtr cgImage = protect(info.image)->createPlatformImage();
     if (!cgImage) {
         // An image we can't rasterize: treat it as an image without text so the press falls
         // through to drag / context menu.

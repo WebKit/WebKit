@@ -31,6 +31,7 @@
 #import "ArgumentCodersCocoa.h"
 #import "Logging.h"
 #import "WKKeyedCoder.h"
+#import <wtf/Borrow.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <pal/cocoa/PassKitSoftLink.h>
 
@@ -133,7 +134,7 @@ RetainPtr<id> CoreIPCPKPaymentSetupFeature::toID() const
 
     if (m_data->identifiers) {
         RetainPtr identifiersSet = adoptNS([[NSMutableSet alloc] initWithCapacity:m_data->identifiers->size()]);
-        for (auto& identifier : *m_data->identifiers)
+        for (auto& identifier : borrow(*m_data->identifiers))
             [identifiersSet addObject:identifier.get()];
         [dictionary setObject:identifiersSet.get() forKey:@"identifiers"];
     }

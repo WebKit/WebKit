@@ -48,6 +48,7 @@
 #include <WebCore/WebGPU.h>
 #include <WebCore/WebGPUCppAPI.h>
 #include <WebCore/WebGPUPresentationContextDescriptor.h>
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 #include <wtf/threads/BinarySemaphore.h>
 
@@ -310,7 +311,7 @@ static RefPtr<WebKit::Mesh> createModelBackingInternal(unsigned width, unsigned 
 {
     auto ioSurfaceVector = RemoteGPU::createRenderBuffers(width, height, processIdentity, standardDynamicRange);
     Vector<RetainPtr<IOSurfaceRef>> ioSurfaces;
-    for (auto& ioSurface : ioSurfaceVector)
+    for (auto& ioSurface : borrow(ioSurfaceVector))
         ioSurfaces.append(ioSurface->surface());
 
     WebModelCreateMeshDescriptor backingDescriptor {

@@ -31,6 +31,7 @@
 #import "ArgumentCodersCocoa.h"
 #import "Logging.h"
 #import "WKKeyedCoder.h"
+#import <wtf/Borrow.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <pal/cocoa/PassKitSoftLink.h>
 
@@ -148,7 +149,7 @@ RetainPtr<id> CoreIPCPKPaymentMerchantSession::toID() const
 
     if (m_data->signedFields) {
         RetainPtr arr = [NSMutableArray arrayWithCapacity:m_data->signedFields->size()];
-        for (auto& element : *m_data->signedFields)
+        for (auto& element : borrow(*m_data->signedFields))
             [arr addObject:element.get()];
         [dictionary setObject:arr.get() forKey:@"signedFields"];
     }

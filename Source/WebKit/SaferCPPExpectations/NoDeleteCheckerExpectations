@@ -1,6 +1,0 @@
-[ macOS ] GPUProcess/graphics/Model/ModelObjectHeap.cpp
-[ macOS ] GPUProcess/graphics/Model/WebKitMesh.mm
-[ macOS ] UIProcess/mac/WebViewImpl.mm
-[ macOS ] WebProcess/GPU/graphics/Model/RemoteMeshProxy.cpp
-[ macOS ] WebProcess/GPU/graphics/WebGPU/RemoteGPUProxy.cpp
-[ macOS ] WebProcess/Model/WebModelPlayer.mm

@@ -57,7 +57,7 @@ public:
 
     ~ModelObjectHeap();
 
-    NODELETE void addObject(WebModelIdentifier, RemoteMesh&);
+    void addObject(WebModelIdentifier, RemoteMesh&);
 
     void removeObject(WebModelIdentifier);
 

@@ -388,7 +388,7 @@ static bool isVisuallyHidden(const WebCore::Element& element)
     if (visibleRect.width() <= 1 || visibleRect.height() <= 1)
         return true;
 
-    return !visibleRect.intersects(renderer->view().documentRect());
+    return !visibleRect.intersects(protect(renderer->view())->documentRect());
 }
 
 static bool isCustomSlider(WebCore::Node& hitNode, WebCore::HTMLVideoElement& video)
@@ -655,7 +655,7 @@ static void selectionPositionInformation(WebPage& page, WebCore::LocalFrame& loc
     }
 
     if (CheckedPtr layerRenderer = dynamicDowncast<WebCore::RenderLayerModelObject>(renderer); layerRenderer && layerRenderer->hasLayer())
-        info.isInResizeControl = layerRenderer->layer()->isPointInResizeControl(WebCore::roundedIntPoint(result.localPoint()));
+        info.isInResizeControl = protect(layerRenderer->layer())->isPointInResizeControl(WebCore::roundedIntPoint(result.localPoint()));
 
     constexpr auto allElementsHitType = hitType | OptionSet {
         WebCore::HitTestRequest::Type::CollectMultipleElements,

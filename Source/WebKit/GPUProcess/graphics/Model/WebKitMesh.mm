@@ -586,7 +586,7 @@ static RetainPtr<NSData> convert(const Vector<T>& data)
     if (!data.size())
         return nil;
 
-    return adoptNS([[NSData alloc] initWithBytes:data.span().data() length:data.sizeInBytes()]);
+    return adoptNS([[NSData alloc] initWithBytes:borrow(data)->span().data() length:data.sizeInBytes()]);
 }
 
 template<typename T>
@@ -1226,7 +1226,7 @@ static RetainPtr<NSString> computeEnvironmentMapHash(WKBridgeImageAsset *bridgeA
     sha1.addBytes(asByteSpan(pixelFormat));
     auto layoutCount = layout.size();
     sha1.addBytes(asByteSpan(layoutCount));
-    for (const auto& level : layout) {
+    for (const auto& level : borrow(layout)) {
         sha1.addBytes(asByteSpan(level.dataOffset));
         sha1.addBytes(asByteSpan(level.byteCountPerRow));
         sha1.addBytes(asByteSpan(level.byteCountPerImage));

@@ -5226,7 +5226,7 @@ void WebPage::setObscuredContentInsets(const FloatBoxExtent& obscuredContentInse
 #if HAVE(NSREFRESHCONTROLLER)
 void WebPage::setHasRefreshController(bool hasRefreshController)
 {
-    m_page->setHasRefreshController(hasRefreshController);
+    protect(m_page)->setHasRefreshController(hasRefreshController);
 }
 #endif
 

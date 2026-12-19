@@ -40,6 +40,7 @@
 #include <WebCore/SecurityOrigin.h>
 #include <WebCore/Settings.h>
 #include <WebCore/XRCanvasConfiguration.h>
+#include <wtf/Borrow.h>
 #include <wtf/Vector.h>
 
 namespace WebKit {
@@ -63,7 +64,7 @@ void PlatformXRSystemProxy::enumerateImmersiveXRDevices(CompletionHandler<void(c
             return;
 
         PlatformXR::DeviceList devices;
-        for (auto& deviceInfo : devicesInfos) {
+        for (auto& deviceInfo : borrow(devicesInfos)) {
             if (auto device = protectedThis->deviceByIdentifier(deviceInfo.identifier))
                 devices.append(*device);
             else

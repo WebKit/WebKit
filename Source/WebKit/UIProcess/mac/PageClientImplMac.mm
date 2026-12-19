@@ -328,7 +328,7 @@ void PageClientImpl::setDocumentPictureInPictureWindowFrame(const WebCore::Float
 
 void PageClientImpl::scrollingCoordinatorWasCreated()
 {
-    m_impl->scrollingCoordinatorWasCreated();
+    protect(m_impl)->scrollingCoordinatorWasCreated();
 }
 
 void PageClientImpl::didRelaunchProcess()

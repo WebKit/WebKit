@@ -175,7 +175,7 @@ void MeshImpl::updateContentsHeadroom(float headroom)
 {
 #if HAVE(SUPPORT_HDR_DISPLAY) && PLATFORM(COCOA)
     m_contentsHeadroom = headroom;
-    for (auto& renderBuffer : m_renderBuffers)
+    for (auto& renderBuffer : borrow(m_renderBuffers))
         renderBuffer->setContentEDRHeadroom(headroom);
 #else
     UNUSED_PARAM(headroom);
