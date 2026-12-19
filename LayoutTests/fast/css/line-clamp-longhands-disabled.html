@@ -1,0 +1,34 @@
+<!-- webkit-test-runner [ CSSLineClampLonghandsEnabled=false ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<title>line-clamp parses and clamps when continue, max-lines and block-ellipsis are disabled</title>
+<meta charset="utf-8">
+<style>
+#clamped {
+    width: 100px;
+    font: 20px/20px Ahem;
+    line-clamp: 2;
+}
+</style>
+</head>
+<body>
+<div id="clamped">X X X X X X</div>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../imported/w3c/web-platform-tests/css/support/parsing-testcommon.js"></script>
+<script>
+test_valid_value("line-clamp", "none");
+test_valid_value("line-clamp", "2");
+test_valid_value("line-clamp", '2 "more"');
+
+test_invalid_value("max-lines", "2");
+test_invalid_value("continue", "discard");
+test_invalid_value("block-ellipsis", '"more"');
+
+test(() => {
+    assert_equals(document.getElementById("clamped").getBoundingClientRect().height, 40);
+}, "line-clamp: 2 clamps the content to two lines");
+</script>
+</body>
+</html>

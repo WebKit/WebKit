@@ -1199,6 +1199,14 @@ CSSLineClampEnabled:
   humanReadableDescription: "Enable CSS line-clamp"
   defaultValue: true
 
+CSSLineClampLonghandsEnabled:
+  type: bool
+  status: preview
+  category: css
+  humanReadableName: "CSS continue, max-lines and block-ellipsis"
+  humanReadableDescription: "Enable the CSS continue, max-lines and block-ellipsis properties"
+  defaultValue: false
+
 CSSLineFitEdgeEnabled:
   type: bool
   status: unstable

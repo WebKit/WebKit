@@ -1,0 +1,10 @@
+X X X X X X
+
+PASS e.style['line-clamp'] = "none" should set the property value
+PASS e.style['line-clamp'] = "2" should set the property value
+PASS e.style['line-clamp'] = "2 \"more\"" should set the property value
+PASS e.style['max-lines'] = "2" should not set the property value
+PASS e.style['continue'] = "discard" should not set the property value
+PASS e.style['block-ellipsis'] = "\"more\"" should not set the property value
+PASS line-clamp: 2 clamps the content to two lines
+

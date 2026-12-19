@@ -526,7 +526,7 @@
                 "-webkit-legacy"
             ],
             "codegen-properties": {
-                "settings-flag": "cssLineClampEnabled",
+                "settings-flag": "cssLineClampLonghandsEnabled",
                 "computed": {
                     "name-for-methods": "OverflowContinue",
                     "value": {
@@ -3207,7 +3207,7 @@
                 "ellipsis"
             ],
             "codegen-properties": {
-                "settings-flag": "cssLineClampEnabled",
+                "settings-flag": "cssLineClampLonghandsEnabled",
                 "computed": {
                     "value": {
                         "path": ["m_inheritedRareData"],
@@ -8895,7 +8895,7 @@
                 "auto"
             ],
             "codegen-properties": {
-                "settings-flag": "cssLineClampEnabled",
+                "settings-flag": "cssLineClampLonghandsEnabled",
                 "computed": {
                     "initial": {
                         "constexpr": true
