@@ -156,7 +156,7 @@ void Editor::platformPasteFont()
     style->setProperty(CSSPropertyID::TextShadow, serializationForCSS(fontShadow));
 
     auto superscriptStyle = [[fontAttributes objectForKey:NSSuperscriptAttributeName] intValue];
-    style->setProperty(CSSPropertyID::VerticalAlign, (superscriptStyle > 0) ? CSSValueID::Super : ((superscriptStyle < 0) ? CSSValueID::Sub : CSSValueID::Baseline));
+    style->setProperty(CSSPropertyID::VerticalAlign, (superscriptStyle > 0) ? "super"_s : ((superscriptStyle < 0) ? "sub"_s : "baseline"_s));
 
     // FIXME: Underline wins here if we have both (see bug 3790443).
     auto underlineStyle = [[fontAttributes objectForKey:NSUnderlineStyleAttributeName] intValue];

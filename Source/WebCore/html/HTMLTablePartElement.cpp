@@ -69,13 +69,13 @@ void HTMLTablePartElement::collectPresentationalHintsForAttribute(const Qualifie
         break;
     case AttributeNames::valignAttr:
         if (equalLettersIgnoringASCIICase(value, "top"_s))
-            addPropertyToPresentationalHintStyle(style, CSSPropertyID::VerticalAlign, CSSValueID::Top);
+            addVerticalAlignToPresentationalHintStyle(style, CSSValueID::Top);
         else if (equalLettersIgnoringASCIICase(value, "middle"_s))
-            addPropertyToPresentationalHintStyle(style, CSSPropertyID::VerticalAlign, CSSValueID::Middle);
+            addVerticalAlignToPresentationalHintStyle(style, CSSValueID::Middle);
         else if (equalLettersIgnoringASCIICase(value, "bottom"_s))
-            addPropertyToPresentationalHintStyle(style, CSSPropertyID::VerticalAlign, CSSValueID::Bottom);
+            addVerticalAlignToPresentationalHintStyle(style, CSSValueID::Bottom);
         else if (equalLettersIgnoringASCIICase(value, "baseline"_s))
-            addPropertyToPresentationalHintStyle(style, CSSPropertyID::VerticalAlign, CSSValueID::Baseline);
+            addVerticalAlignToPresentationalHintStyle(style, CSSValueID::Baseline);
         else
             addPropertyToPresentationalHintStyle(style, CSSPropertyID::VerticalAlign, value);
         break;

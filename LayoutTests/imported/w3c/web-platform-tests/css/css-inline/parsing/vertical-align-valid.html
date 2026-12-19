@@ -53,6 +53,16 @@ test_valid_value("vertical-align", "last baseline sub", "last sub");
 test_valid_value("vertical-align", "super middle first", "first middle super");
 test_valid_value("vertical-align", "1em last", "last 1em");
 test_valid_value("vertical-align", "text-top first 10%", "first text-top 10%");
+
+// An alignment-baseline value and a baseline-shift value, in either order
+test_valid_value("vertical-align", "sub baseline", "sub");
+test_valid_value("vertical-align", "baseline sub", "sub");
+test_valid_value("vertical-align", "10px baseline", "10px");
+test_valid_value("vertical-align", "baseline -10px", "-10px");
+test_valid_value("vertical-align", "central sub");
+test_valid_value("vertical-align", "sub central", "central sub");
+test_valid_value("vertical-align", "middle 20%");
+test_valid_value("vertical-align", "text-bottom top");
 </script>
 </body>
 </html>

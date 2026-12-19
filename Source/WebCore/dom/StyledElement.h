@@ -96,6 +96,8 @@ protected:
     void addPropertyToPresentationalHintStyle(MutableStyleProperties&, CSSPropertyID, double value, CSSUnitType);
     void addPropertyToPresentationalHintStyle(MutableStyleProperties&, CSSPropertyID, const String& value);
     void addPropertyToPresentationalHintStyle(MutableStyleProperties&, CSSPropertyID, Ref<CSSValue>&&);
+    // `vertical-align` is a shorthand, which can't be set from a keyword. This sets the longhands that a keyword of it stands for.
+    void addVerticalAlignToPresentationalHintStyle(MutableStyleProperties&, CSSValueID identifier);
 
     void mapLanguageAttributeToLocale(const AtomString& value, MutableStyleProperties&);
 
