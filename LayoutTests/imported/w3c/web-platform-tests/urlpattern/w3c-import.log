@@ -21,5 +21,6 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/urlpattern/urlpattern-empty-regexp-group.html
 /LayoutTests/imported/w3c/web-platform-tests/urlpattern/urlpattern-generate.tentative.any.js
 /LayoutTests/imported/w3c/web-platform-tests/urlpattern/urlpattern-hasregexpgroups.any.js
+/LayoutTests/imported/w3c/web-platform-tests/urlpattern/urlpattern-should-match-percent-encoded-username-and-password.html
 /LayoutTests/imported/w3c/web-platform-tests/urlpattern/urlpattern.any.js
 /LayoutTests/imported/w3c/web-platform-tests/urlpattern/urlpattern.https.any.js

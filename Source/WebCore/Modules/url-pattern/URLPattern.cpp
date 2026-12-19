@@ -394,8 +394,8 @@ ExceptionOr<void> URLPattern::compileAllComponents(URLPatternInit&& processedIni
 static inline void matchHelperAssignInputsFromURL(const URL& input, String& protocol, String& username, String& password, String& hostname, String& port, String& pathname, String& search, String& hash)
 {
     protocol = input.protocol().toString();
-    username = input.user();
-    password = input.password();
+    username = input.encodedUser().toString();
+    password = input.encodedPassword().toString();
     hostname = input.host().toString();
     port = input.port() ? String::number(*input.port()) : emptyString();
     pathname = input.path().toString();

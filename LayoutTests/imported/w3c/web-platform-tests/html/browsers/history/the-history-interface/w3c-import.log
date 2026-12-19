@@ -45,6 +45,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-history-interface/combination_history_006.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-history-interface/combination_history_007.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-history-interface/history-associated-with-document.window.js
+/LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-history-interface/history-pushstate-should-compare-percent-encoded-username-and-password.html
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-history-interface/history-state-after-bfcache.window.js
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-history-interface/history.js
 /LayoutTests/imported/w3c/web-platform-tests/html/browsers/history/the-history-interface/history_back-1.html

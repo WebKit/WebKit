@@ -58,6 +58,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/navigation-api/navigate-event/navigate-destination-getState-navigate.html
 /LayoutTests/imported/w3c/web-platform-tests/navigation-api/navigate-event/navigate-destination-getState-reload.html
 /LayoutTests/imported/w3c/web-platform-tests/navigation-api/navigate-event/navigate-event-canintercept-cross-port.html
+/LayoutTests/imported/w3c/web-platform-tests/navigation-api/navigate-event/navigate-event-canintercept-should-compare-percent-encoded-username-and-password.html
 /LayoutTests/imported/w3c/web-platform-tests/navigation-api/navigate-event/navigate-form-get-sourceElement.html
 /LayoutTests/imported/w3c/web-platform-tests/navigation-api/navigate-event/navigate-form-get.html
 /LayoutTests/imported/w3c/web-platform-tests/navigation-api/navigate-event/navigate-form-onformdata-navigate-crash.html
