@@ -276,6 +276,11 @@ private:
 
     AddResult inlineEnsure(auto&& key, NOESCAPE const Invocable<MappedType()> auto&);
 
+    template<typename K, typename V>
+    AddResult addImpl(K&&, V&&);
+
+    AddResult ensureImpl(auto&& key, NOESCAPE const Invocable<MappedType()> auto&);
+
     template<typename... Items>
     void addForInitialization(KeyValuePairType&& item, Items&&... items)
     {
@@ -449,56 +454,70 @@ template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTrai
 template<typename K, typename V>
 ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::inlineAdd(K&& key, V&& value) -> AddResult
 {
-    return m_impl.template add<HashMapTranslator<KeyValuePairTraits, HashFunctions>>(std::forward<K>(key), [&] ALWAYS_INLINE_LAMBDA -> MappedType { return std::forward<V>(value); });
+    return HashTableType::knownGoodAddResult(m_impl.template add<HashMapTranslator<KeyValuePairTraits, HashFunctions>>(std::forward<K>(key), [&] ALWAYS_INLINE_LAMBDA -> MappedType { return std::forward<V>(value); }));
 }
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
 template<typename K>
 ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::inlineEnsure(K&& key, NOESCAPE const Invocable<MappedType()> auto& functor) -> AddResult
 {
-    return m_impl.template add<HashMapTranslator<KeyValuePairTraits, HashFunctions>>(std::forward<K>(key), functor);
+    return HashTableType::knownGoodAddResult(m_impl.template add<HashMapTranslator<KeyValuePairTraits, HashFunctions>>(std::forward<K>(key), functor));
+}
+
+template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
+template<typename K, typename V>
+auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::addImpl(K&& key, V&& value) -> AddResult
+{
+    return inlineAdd(std::forward<K>(key), std::forward<V>(value));
+}
+
+template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
+template<typename K>
+auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::ensureImpl(K&& key, NOESCAPE const Invocable<MappedType()> auto& functor) -> AddResult
+{
+    return inlineEnsure(std::forward<K>(key), functor);
 }
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
 template<typename T>
-auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::set(const KeyType& key, T&& mapped) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::set(const KeyType& key, T&& mapped) LIFETIME_BOUND -> AddResult
 {
-    return inlineSet(key, std::forward<T>(mapped));
+    return HashTableType::knownGoodAddResult(inlineSet(key, std::forward<T>(mapped)));
 }
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
 template<typename T>
-auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::set(KeyType&& key, T&& mapped) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::set(KeyType&& key, T&& mapped) LIFETIME_BOUND -> AddResult
 {
-    return inlineSet(WTF::move(key), std::forward<T>(mapped));
+    return HashTableType::knownGoodAddResult(inlineSet(WTF::move(key), std::forward<T>(mapped)));
 }
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
 template<typename HashTranslator, typename K>
-auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::ensure(K&& key, NOESCAPE const Invocable<MappedType()> auto& functor) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::ensure(K&& key, NOESCAPE const Invocable<MappedType()> auto& functor) LIFETIME_BOUND -> AddResult
 {
-    return m_impl.template addPassingHashCode<HashMapTranslatorAdapter<KeyValuePairTraits, HashTranslator>>(std::forward<K>(key), functor);
+    return HashTableType::knownGoodAddResult(m_impl.template addPassingHashCode<HashMapTranslatorAdapter<KeyValuePairTraits, HashTranslator>>(std::forward<K>(key), functor));
 }
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
 template<typename HashTranslator, typename K, typename V>
-auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::add(K&& key, V&& value) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::add(K&& key, V&& value) LIFETIME_BOUND -> AddResult
 {
-    return m_impl.template addPassingHashCode<HashMapTranslatorAdapter<KeyValuePairTraits, HashTranslator>>(std::forward<K>(key), [&] ALWAYS_INLINE_LAMBDA -> MappedType { return std::forward<V>(value); });
+    return HashTableType::knownGoodAddResult(m_impl.template addPassingHashCode<HashMapTranslatorAdapter<KeyValuePairTraits, HashTranslator>>(std::forward<K>(key), [&] ALWAYS_INLINE_LAMBDA -> MappedType { return std::forward<V>(value); }));
 }
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
 template<typename T>
-auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::add(const KeyType& key, T&& mapped) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::add(const KeyType& key, T&& mapped) LIFETIME_BOUND -> AddResult
 {
-    return inlineAdd(key, std::forward<T>(mapped));
+    return HashTableType::knownGoodAddResult(addImpl(key, std::forward<T>(mapped)));
 }
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
 template<typename T>
-auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::add(KeyType&& key, T&& mapped) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::add(KeyType&& key, T&& mapped) LIFETIME_BOUND -> AddResult
 {
-    return inlineAdd(WTF::move(key), std::forward<T>(mapped));
+    return HashTableType::knownGoodAddResult(addImpl(WTF::move(key), std::forward<T>(mapped)));
 }
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
@@ -516,15 +535,15 @@ ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTrait
 }
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
-auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::ensure(const KeyType& key, NOESCAPE const Invocable<MappedType()> auto& functor) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::ensure(const KeyType& key, NOESCAPE const Invocable<MappedType()> auto& functor) LIFETIME_BOUND -> AddResult
 {
-    return inlineEnsure(key, functor);
+    return HashTableType::knownGoodAddResult(ensureImpl(key, functor));
 }
 
 template<typename KeyArg, typename MappedArg, typename HashArg, typename KeyTraitsArg, typename MappedTraitsArg, typename TableTraitsArg, typename M>
-auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::ensure(KeyType&& key, NOESCAPE const Invocable<MappedType()> auto& functor) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTraitsArg, M>::ensure(KeyType&& key, NOESCAPE const Invocable<MappedType()> auto& functor) LIFETIME_BOUND -> AddResult
 {
-    return inlineEnsure(std::forward<KeyType>(key), functor);
+    return HashTableType::knownGoodAddResult(ensureImpl(WTF::move(key), functor));
 }
     
 template<typename T, typename U, typename V, typename W, typename X, typename Y, typename M>

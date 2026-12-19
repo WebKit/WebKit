@@ -336,6 +336,9 @@ public:
     const_iterator begin() const LIFETIME_BOUND { return isEmpty() ? end() : makeConstIterator(m_table); }
     const_iterator end() const LIFETIME_BOUND { return makeKnownGoodConstIterator(m_table + tableSize()); }
 
+    // Iterator dereferences are not checked against end(), so there is nothing to tell the compiler.
+    static ALWAYS_INLINE AddResult knownGoodAddResult(AddResult result) { return result; }
+
     iterator random() LIFETIME_BOUND
     {
         if (isEmpty())
