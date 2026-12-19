@@ -3462,6 +3462,27 @@ llintOpWithMetadata(op_instanceof, OpInstanceof, macro (size, get, dispatch, met
     end)
 
 .instanceof:
+    isObject(m_hasInstanceOrPrototype, .instanceofSlow)
+    move t0, t3
+    getAndLoadConstantOrVariable(m_value, t1, t0)
+
+.instanceofLoop:
+    btbnz JSCell::m_flags[t0], OverridesGetPrototype, .instanceofSlow
+    loadStructureWithScratch(t0, t2, t1)
+    loadq Structure::m_prototype[t2], t0
+    bqeq t0, t3, .true
+    btqz t0, .instanceofSlow # Poly proto.
+    bqneq t0, ValueNull, .instanceofLoop
+
+.false:
+    store(ValueFalse, m_dst)
+    dispatch()
+
+.true:
+    store(ValueTrue, m_dst)
+    dispatch()
+
+.instanceofSlow:
     callSlowPath(_llint_slow_path_instanceof_from_instanceof)
     dispatch()
 
@@ -3471,10 +3492,6 @@ llintOpWithMetadata(op_instanceof, OpInstanceof, macro (size, get, dispatch, met
 
 .instanceofCustom:
     callSlowPath(_slow_path_instanceof_custom_from_instanceof)
-    dispatch()
-
-.false:
-    store(ValueFalse, m_dst)
     dispatch()
 end)
 
