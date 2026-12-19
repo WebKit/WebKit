@@ -2710,7 +2710,6 @@ platform/graphics/ColorSerialization.cpp
 platform/graphics/ColorSpace.cpp
 platform/graphics/ColorSpaceName.cpp
 platform/graphics/ColorUtilities.cpp
-platform/graphics/ComplexTextController.cpp
 platform/graphics/ContentsFormat.cpp
 platform/graphics/CornerRadii.cpp
 platform/graphics/DebugText.cpp
@@ -2735,10 +2734,6 @@ platform/graphics/Font.cpp
 platform/graphics/FontAccessor.cpp
 platform/graphics/FontBase.cpp
 platform/graphics/FontCache.cpp
-platform/graphics/FontCascade.cpp
-platform/graphics/FontCascadeCache.cpp
-platform/graphics/FontCascadeDescription.cpp
-platform/graphics/FontCascadeFonts.cpp
 platform/graphics/FontDescription.cpp
 platform/graphics/FontDescriptionKey.cpp
 platform/graphics/FontFamilySpecificationNull.cpp
@@ -2750,7 +2745,6 @@ platform/graphics/FontPaletteMix.cpp
 platform/graphics/FontRanges.cpp
 platform/graphics/FontRenderOptions.cpp
 platform/graphics/FontSelectionAlgorithm.cpp
-platform/graphics/FontSelector.cpp
 platform/graphics/FontTaggedSettings.cpp
 platform/graphics/FourCC.cpp
 platform/graphics/FreeformGradient.cpp
@@ -2837,10 +2831,8 @@ platform/graphics/SharedPDFDocument.cpp
 platform/graphics/SourceBrush.cpp
 platform/graphics/SourceBufferPrivate.cpp
 platform/graphics/SourceImage.cpp
-platform/graphics/StringTruncator.cpp
 platform/graphics/SystemFallbackFontCache.cpp
 platform/graphics/SystemFontDatabase.cpp
-platform/graphics/TextRun.cpp
 platform/graphics/TextShapingResult.cpp
 platform/graphics/TextTrackRepresentation.cpp
 platform/graphics/TextTransform.cpp
@@ -2853,7 +2845,6 @@ platform/graphics/VelocityData.cpp
 platform/graphics/WOFFFileFormat.cpp
 platform/graphics/WebGPUFramePacer.cpp
 platform/graphics/WebMResourceClient.cpp
-platform/graphics/WidthIterator.cpp
 platform/graphics/controls/ApplePayButtonPart.cpp
 platform/graphics/controls/ControlFactory.cpp
 platform/graphics/controls/ControlPart.cpp
@@ -3308,6 +3299,15 @@ rendering/svg/legacy/LegacyRenderSVGViewportContainer.cpp
 rendering/svg/legacy/SVGResources.cpp @header:RenderStyleGetters
 rendering/svg/legacy/SVGResourcesCache.cpp @header:RenderStyleGetters
 rendering/svg/legacy/SVGResourcesCycleSolver.cpp
+rendering/text/ComplexTextController.cpp
+rendering/text/FontCascade.cpp
+rendering/text/FontCascadeCache.cpp
+rendering/text/FontCascadeDescription.cpp
+rendering/text/FontCascadeFonts.cpp
+rendering/text/FontSelector.cpp
+rendering/text/StringTruncator.cpp
+rendering/text/TextRun.cpp
+rendering/text/WidthIterator.cpp
 rendering/updating/RenderTreeBuilder.cpp @header:RenderStyleGetters
 rendering/updating/RenderTreeBuilderBlock.cpp @header:RenderStyleGetters
 rendering/updating/RenderTreeBuilderBlockFlow.cpp

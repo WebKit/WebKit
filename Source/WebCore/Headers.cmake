@@ -2420,7 +2420,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/ColorTypes.h
     platform/graphics/ColorUtilities.h
     platform/graphics/ColorWhitePoint.h
-    platform/graphics/ComplexTextController.h
     platform/graphics/ContentsFormat.h
     platform/graphics/CopyImageOptions.h
     platform/graphics/CornerRadii.h
@@ -2452,12 +2451,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/FontBase.h
     platform/graphics/FontBaseline.h
     platform/graphics/FontCache.h
-    platform/graphics/FontCascade.h
-    platform/graphics/FontCascadeCache.h
-    platform/graphics/FontCascadeDescription.h
-    platform/graphics/FontCascadeEnums.h
-    platform/graphics/FontCascadeFonts.h
-    platform/graphics/FontCascadeInlines.h
     platform/graphics/FontCreationContext.h
     platform/graphics/FontCustomPlatformData.h
     platform/graphics/FontDescription.h
@@ -2473,8 +2466,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/FontRanges.h
     platform/graphics/FontRenderOptions.h
     platform/graphics/FontSelectionAlgorithm.h
-    platform/graphics/FontSelector.h
-    platform/graphics/FontSelectorClient.h
     platform/graphics/FontSizeAdjust.h
     platform/graphics/FontTaggedSettings.h
     platform/graphics/FourCC.h
@@ -2632,13 +2623,10 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/SourceBufferPrivate.h
     platform/graphics/SourceBufferPrivateClient.h
     platform/graphics/SourceImage.h
-    platform/graphics/StringTruncator.h
     platform/graphics/SystemFallbackFontCache.h
     platform/graphics/SystemFontDatabase.h
     platform/graphics/SystemImage.h
     platform/graphics/TabSize.h
-    platform/graphics/TextMeasurementCache.h
-    platform/graphics/TextRun.h
     platform/graphics/TextShaper.h
     platform/graphics/TextShapingResult.h
     platform/graphics/TextShapingResultAndDisplayList.h
@@ -2658,7 +2646,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/VideoTrackPrivateClient.h
     platform/graphics/ViewCoordinateSpaceRect.h
     platform/graphics/WebGPUFramePacer.h
-    platform/graphics/WidthIterator.h
     platform/graphics/WindRule.h
 
     platform/graphics/angle/ANGLEHeaders.h
@@ -3072,6 +3059,20 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     rendering/svg/SVGTextMetrics.h
 
     rendering/svg/legacy/LegacyRenderSVGModelObject.h
+
+    rendering/text/ComplexTextController.h
+    rendering/text/FontCascade.h
+    rendering/text/FontCascadeCache.h
+    rendering/text/FontCascadeDescription.h
+    rendering/text/FontCascadeEnums.h
+    rendering/text/FontCascadeFonts.h
+    rendering/text/FontCascadeInlines.h
+    rendering/text/FontSelector.h
+    rendering/text/FontSelectorClient.h
+    rendering/text/StringTruncator.h
+    rendering/text/TextMeasurementCache.h
+    rendering/text/TextRun.h
+    rendering/text/WidthIterator.h
 
     storage/Storage.h
     storage/StorageArea.h

@@ -256,13 +256,11 @@ platform/encryptedmedia/CDMProxy.h
 [ macOS ] platform/gamepad/mac/LogitechGamepad.cpp
 [ macOS ] platform/gamepad/mac/StadiaHIDGamepad.cpp
 platform/graphics/BezierUtilities.cpp
-platform/graphics/ComplexTextController.cpp
 platform/graphics/CornerShapeUtilities.cpp
 platform/graphics/FloatPointGraph.cpp
 platform/graphics/FloatPolygon.cpp
 platform/graphics/FloatSegment.h
 platform/graphics/FontCache.cpp
-platform/graphics/FontCascadeFonts.cpp
 platform/graphics/FontFeatureValues.cpp
 platform/graphics/FontInlines.h
 platform/graphics/FontPalette.cpp
@@ -282,7 +280,6 @@ platform/graphics/PlatformTimeRanges.cpp
 platform/graphics/SourceBufferPrivate.cpp
 platform/graphics/TrackPrivateBase.cpp
 platform/graphics/TransparencyLayerContextSwitcher.cpp
-platform/graphics/WidthIterator.cpp
 platform/graphics/avfoundation/CDMFairPlayStreaming.cpp
 platform/graphics/avfoundation/FormatDescriptionUtilities.cpp
 platform/graphics/avfoundation/ISOFairPlayStreamingPsshBox.cpp
@@ -407,6 +404,9 @@ rendering/svg/SVGTextLayoutAlgorithm.cpp
 rendering/svg/SVGTextQuery.cpp
 rendering/svg/legacy/LegacyRenderSVGPath.cpp
 rendering/svg/legacy/LegacyRenderSVGResourceContainer.cpp
+rendering/text/ComplexTextController.cpp
+rendering/text/FontCascadeFonts.cpp
+rendering/text/WidthIterator.cpp
 rendering/updating/RenderTreeBuilder.cpp
 rendering/updating/RenderTreeBuilderMultiColumn.cpp
 rendering/updating/RenderTreeUpdater.cpp

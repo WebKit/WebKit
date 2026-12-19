@@ -137,7 +137,6 @@ platform/encryptedmedia/CDMProxy.h
 [ macOS ] platform/gamepad/mac/LogitechGamepad.cpp
 [ macOS ] platform/gamepad/mac/StadiaHIDGamepad.cpp
 platform/graphics/BezierUtilities.cpp
-platform/graphics/ComplexTextController.cpp
 platform/graphics/FloatPointGraph.cpp
 platform/graphics/Font.cpp
 platform/graphics/FontPaletteMix.cpp
@@ -231,6 +230,7 @@ rendering/paint/TextDecorationPainter.cpp
 rendering/shapes/BoxLayoutShape.cpp
 rendering/shapes/PathLayoutShape.cpp
 rendering/svg/SVGPathFromElement.cpp
+rendering/text/ComplexTextController.cpp
 style/PropertyCascade.cpp
 style/RuleSetBuilder.cpp
 style/StyleDocumentScope.cpp

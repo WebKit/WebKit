@@ -30,7 +30,6 @@
 #include "Filter.h"
 #include "FilterImage.h"
 #include "FloatRoundedRect.h"
-#include "FontCascade.h"
 #include "FreeformGradientRendererCPU.h"
 #include "Gradient.h"
 #include "ImageBuffer.h"
