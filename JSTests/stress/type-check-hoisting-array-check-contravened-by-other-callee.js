@@ -179,3 +179,61 @@ for (let i = 0; i < testLoopCount; ++i) {
     shouldBe(readDirectArgsOrWrapper(isArgs ? directArgs : argsWrapper, isArgs, i & 3), ((i & 3) + 1) * 10);
 }
 shouldBe(reoptimizationRetryCount(readDirectArgsOrWrapper), 0);
+
+// Guarded CheckArray with no contravening check on the other path: hoisting must not occur
+// when the variable's prediction includes types the ArrayMode rejects.
+function stepRowsOrSkip(items, k) {
+    let item = items[k & 1];
+    if ((k & 1) === 0)
+        return item[k & 7] + item[(k + 1) & 7];
+    return 0;
+}
+
+function sumRowsOrSkip(items, n) {
+    let s = 0;
+    for (let k = 0; k < n; ++k)
+        s += stepRowsOrSkip(items, k);
+    return s;
+}
+noInline(sumRowsOrSkip);
+
+function sumTypedOrSkip(items, n) {
+    let s = 0;
+    for (let k = 0; k < n; ++k) {
+        let item = items[k & 1];
+        if ((k & 1) === 0)
+            s += item[k & 7] + item[(k + 1) & 7];
+    }
+    return s;
+}
+noInline(sumTypedOrSkip);
+
+function readRowsOrSkip(x, isRows, i) {
+    if (isRows)
+        return x[i] + x[i ^ 1];
+    return 0;
+}
+noInline(readRowsOrSkip);
+
+function readTypedOrSkip(x, isTyped, i) {
+    if (isTyped)
+        return x[i] + x[i ^ 1];
+    return 0;
+}
+noInline(readTypedOrSkip);
+
+let plainObj = { data: 1 };
+let rowsOrPlain = [rows, plainObj];
+let typedOrPlain = [fixedView, plainObj];
+for (let i = 0; i < testLoopCount; ++i) {
+    shouldBe(sumRowsOrSkip(rowsOrPlain, 16), 56);
+    shouldBe(sumTypedOrSkip(typedOrPlain, 16), 56);
+    let flag = (i & 1) === 0;
+    let idx = i & 7;
+    shouldBe(readRowsOrSkip(flag ? rows : plainObj, flag, idx), flag ? idx + (idx ^ 1) : 0);
+    shouldBe(readTypedOrSkip(flag ? fixedView : plainObj, flag, idx), flag ? idx + (idx ^ 1) : 0);
+}
+shouldBe(reoptimizationRetryCount(sumRowsOrSkip), 0);
+shouldBe(reoptimizationRetryCount(sumTypedOrSkip), 0);
+shouldBe(reoptimizationRetryCount(readRowsOrSkip), 0);
+shouldBe(reoptimizationRetryCount(readTypedOrSkip), 0);

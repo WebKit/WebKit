@@ -637,8 +637,19 @@ private:
         return true;
     }
     
+    // We try to hoist checks to where the variable is set, however that set could be above some
+    // control flow that limits the value. If the predicted type of the variable is wider than what
+    // the check accepts we shouldn't hoist.
+    static bool isPredictionAcceptedByCheck(VariableAccessData* variable, SpeculatedType acceptedTypes)
+    {
+        ASSERT(!speculationContains(variable->prediction(), SpecEmpty));
+        return isSubtypeSpeculation(variable->prediction(), acceptedTypes);
+    }
+
     void noticeStructureCheck(VariableAccessData* variable, RegisteredStructure structure)
     {
+        if (structure && !isPredictionAcceptedByCheck(variable, speculationFromStructure(structure.get())))
+            structure = RegisteredStructure();
         HashMap<VariableAccessData*, CheckData>::AddResult result = m_map.add(variable, CheckData(structure.get()));
         if (result.isNewEntry)
             return;
@@ -684,8 +695,82 @@ private:
         noticeStructureCheck(variable, m_graph.registerStructure(structures.onlyStructure()));
     }
 
+    static SpeculatedType acceptedTypesForArrayMode(ArrayMode arrayMode)
+    {
+        switch (arrayMode.type()) {
+        case Array::String:
+            return SpecString;
+        case Array::DirectArguments:
+            return SpecDirectArguments;
+        case Array::ScopedArguments:
+            return SpecScopedArguments;
+        case Array::Int8Array:
+            return SpecInt8Array;
+        case Array::Int16Array:
+            return SpecInt16Array;
+        case Array::Int32Array:
+            return SpecInt32Array;
+        case Array::Uint8Array:
+            return SpecUint8Array;
+        case Array::Uint8ClampedArray:
+            return SpecUint8ClampedArray;
+        case Array::Uint16Array:
+            return SpecUint16Array;
+        case Array::Uint32Array:
+            return SpecUint32Array;
+        case Array::Float16Array:
+            return SpecFloat16Array;
+        case Array::Float32Array:
+            return SpecFloat32Array;
+        case Array::Float64Array:
+            return SpecFloat64Array;
+        case Array::BigInt64Array:
+            return SpecBigInt64Array;
+        case Array::BigUint64Array:
+            return SpecBigUint64Array;
+        case Array::AnyTypedArray:
+            return SpecTypedArrayView;
+        case Array::Int32:
+        case Array::Double:
+        case Array::Contiguous:
+        case Array::Undecided:
+        case Array::ArrayStorage:
+        case Array::SlowPutArrayStorage: {
+            SpeculatedType excludedObjects = SpecTypedArrayView | SpecProxyObject;
+            if (arrayMode.type() != Array::ArrayStorage && arrayMode.type() != Array::SlowPutArrayStorage)
+                excludedObjects |= SpecDirectArguments | SpecScopedArguments;
+            switch (arrayMode.arrayClass()) {
+            case Array::OriginalArray:
+            case Array::OriginalNonCopyOnWriteArray:
+            case Array::OriginalCopyOnWriteArray:
+                return SpecArray;
+            case Array::Array:
+                return SpecArray | SpecDerivedArray;
+            case Array::NonArray:
+            case Array::OriginalNonArray:
+                return SpecObject & ~(SpecArray | SpecDerivedArray | excludedObjects);
+            case Array::PossiblyArray:
+                return SpecObject & ~excludedObjects;
+            }
+            RELEASE_ASSERT_NOT_REACHED();
+        }
+        case Array::Generic:
+            return SpecCell;
+        case Array::ForceExit:
+        case Array::SelectUsingPredictions:
+        case Array::SelectUsingArguments:
+        case Array::Unprofiled:
+            return SpecNone;
+        }
+        RELEASE_ASSERT_NOT_REACHED();
+    }
+
     void noticeCheckArray(VariableAccessData* variable, ArrayMode arrayMode)
     {
+        if (!isPredictionAcceptedByCheck(variable, acceptedTypesForArrayMode(arrayMode))) {
+            disableCheckArrayHoisting(variable);
+            return;
+        }
         HashMap<VariableAccessData*, CheckData>::AddResult result = m_map.add(variable, CheckData(arrayMode));
         if (result.isNewEntry)
             return;
