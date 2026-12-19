@@ -204,6 +204,8 @@ struct TextFormControlData {
     bool isReadonly { false };
     bool isDisabled { false };
     bool isChecked { false };
+    bool isIndeterminate { false };
+    bool isSwitch { false };
     bool isAutofilled { false };
 };
 
