@@ -110,9 +110,22 @@ WindowProxy* HTMLFrameOwnerElement::contentWindow() const
 
 void HTMLFrameOwnerElement::setSandboxFlags(SandboxFlags flags)
 {
+    // The element stores only the flags parsed from the sandbox attribute; the embedder's flags are
+    // unioned in when the subframe is created (WebFrame::createSubframe), so m_sandboxFlags stays as
+    // just the attribute flags here.
     m_sandboxFlags = flags;
-    if (RefPtr contentFrame = m_contentFrame.get())
-        contentFrame->updateSandboxFlags(flags, Frame::NotifyUIProcess::Yes);
+    RefPtr contentFrame = m_contentFrame.get();
+    if (!contentFrame)
+        return;
+    // A frame's sandboxing flags are the union of the attribute flags and the embedder (parent) frame's
+    // effective sandboxing flags. Re-apply the inherited flags here so mutating the sandbox attribute
+    // cannot drop flags inherited from the embedder and let the frame's next document recover a less
+    // restrictive origin. This runs in the embedder process, where document().frame() is always the
+    // local parent frame, so it covers both LocalFrame and RemoteFrame (site-isolated) children, and the
+    // UI process receives the correct combined flags.
+    if (RefPtr parentFrame = document().frame())
+        flags.add(parentFrame->effectiveSandboxFlags());
+    contentFrame->updateSandboxFlags(flags, Frame::NotifyUIProcess::Yes);
 }
 
 bool HTMLFrameOwnerElement::isKeyboardFocusable(const FocusEventData& focusEventData) const
