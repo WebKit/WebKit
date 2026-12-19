@@ -1921,3 +1921,43 @@ TEST(URLSchemeHandler, SubresourcesFromSecurePageAreNotMixedContent)
 
     EXPECT_WK_STREQ("true rgb(0, 128, 0)", [webView _test_waitForAlert]);
 }
+
+TEST(URLSchemeHandler, NavigationResponseWithFileURL)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    RetainPtr schemeHandler = adoptNS([TestURLSchemeHandler new]);
+    [schemeHandler setStartURLSchemeTaskHandler:^(WKWebView *, id<WKURLSchemeTask> task) {
+        NSString *path = task.request.URL.path;
+        NSString *html = [path isEqualToString:@"/frame.html"]
+            ? @"<script>window.webkit.messageHandlers.testHandler.postMessage('Frame URL: ' + document.URL);</script>"
+            : @"<iframe src='frame.html'></iframe>";
+        RetainPtr fileURL = [NSURL fileURLWithPath:[@"/tmp/scheme-handler-file-url-response" stringByAppendingPathComponent:path]];
+        RetainPtr response = adoptNS([[NSURLResponse alloc] initWithURL:fileURL.get() MIMEType:@"text/html" expectedContentLength:html.length textEncodingName:nil]);
+        [task didReceiveResponse:response.get()];
+        [task didReceiveData:[html dataUsingEncoding:NSUTF8StringEncoding]];
+        [task didFinish];
+    }];
+    [configuration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"testing"];
+
+    RetainPtr messageHandler = adoptNS([[URLSchemeHandlerMessageHandler alloc] init]);
+    [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"testHandler"];
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    static bool webProcessTerminated;
+    webProcessTerminated = false;
+    [navigationDelegate setWebContentProcessDidTerminate:^(WKWebView *, _WKProcessTerminationReason) {
+        webProcessTerminated = true;
+    }];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    receivedScriptMessage = false;
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"testing://main/index.html"]]];
+    TestWebKitAPI::Util::waitFor([&] {
+        return receivedScriptMessage || webProcessTerminated;
+    });
+    EXPECT_FALSE(webProcessTerminated);
+    EXPECT_TRUE(receivedScriptMessage);
+    EXPECT_WK_STREQ(@"Frame URL: testing://main/frame.html", [lastScriptMessage body]);
+    EXPECT_WK_STREQ(@"testing://main/index.html", [webView URL].absoluteString);
+}
