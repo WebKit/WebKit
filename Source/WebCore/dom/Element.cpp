@@ -1152,12 +1152,8 @@ void Element::setActive(bool value, Style::InvalidationScope invalidationScope)
         document().userActionElements().setActive(*this, value);
     }
 
-    CheckedPtr renderer = this->renderer();
-    if (!renderer)
-        return;
-
-    if (!isDisabledFormControl() && renderer->style().hasUsedAppearance())
-        renderer->repaint();
+    if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
+        invalidateRendererState();
 }
 
 static bool shouldAlwaysHaveFocusVisibleWhenFocused(const Element& element)
@@ -1186,6 +1182,8 @@ void Element::setFocus(bool value, FocusVisibility visibility)
     }
 
     setHasFocusVisible(value && (visibility == FocusVisibility::Visible || (visibility == FocusVisibility::Invisible && shouldAlwaysHaveFocusVisibleWhenFocused(*this))));
+
+    invalidateRendererState();
 }
 
 void Element::setHasFocusVisible(bool value)
@@ -1234,10 +1232,8 @@ void Element::setHovered(bool value, Style::InvalidationScope invalidationScope,
         document().userActionElements().setHovered(*this, value);
     }
 
-    if (CheckedPtr style = renderStyle(); style && style->hasUsedAppearance()) {
-        if (CheckedPtr renderer = this->renderer(); renderer && renderer->theme().supportsHover())
-            renderer->repaint();
-    }
+    if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
+        invalidateRendererState();
 }
 
 void Element::setBeingDragged(bool value)

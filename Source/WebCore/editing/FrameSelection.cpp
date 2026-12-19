@@ -2437,6 +2437,8 @@ void FrameSelection::focusedOrActiveStateChanged()
     bool activeAndFocused = isFocusedAndActive();
 
     RefPtr document = m_document.get();
+    if (RefPtr focusedElement = document->focusedElement())
+        focusedElement->invalidateRendererState();
     document->updateStyleIfNeeded();
 
 #if USE(UIKIT_EDITING)

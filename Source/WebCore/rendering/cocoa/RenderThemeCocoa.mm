@@ -50,6 +50,7 @@
 #import "NodeRenderStyle.h"
 #import "Page.h"
 #import "PlatformRenderTheme.h"
+#import "RenderAncestorIterator.h"
 #import "RenderBoxInlines.h"
 #import "RenderBoxModelObjectInlines.h"
 #import "RenderElementInlines.h"
@@ -57,6 +58,7 @@
 #import "RenderMeter.h"
 #import "RenderObjectInlines.h"
 #import "RenderProgress.h"
+#import "RenderSearchField.h"
 #import "RenderSlider.h"
 #import "StyleComputedStyle+SettersInlines.h"
 #import "RenderText.h"
@@ -3067,7 +3069,8 @@ static bool paintTextAreaOrTextField(const RenderElement& box, const PaintInfo& 
     RefPtr input = dynamicDowncast<HTMLInputElement>(box.element());
 
 #if PLATFORM(MAC)
-    const auto hasInnerButton = input && (input->hasDataList() || input->isNumberField());
+    CheckedPtr textField = dynamicDowncast<RenderTextControlSingleLine>(box);
+    const auto hasInnerButton = textField && (RenderTheme::singleton().hasListButton(*textField) || textField->isNumberField());
     const auto cornerRadius = hasInnerButton ? cornerRadiusForConcentricTextBasedControl(box, rect) : defaultCornerRadiusForTextBasedControls * usedZoom;
 #else
     const auto cornerRadius = defaultCornerRadiusForTextBasedControls * usedZoom;
@@ -4345,8 +4348,8 @@ bool RenderThemeCocoa::paintSearchFieldCancelButtonForVectorBasedControls(const 
     glyphPath.transform(transform);
 
     auto isEnabled = true;
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(box.element()->shadowHost()))
-        isEnabled = !input->isDisabledFormControl();
+    if (CheckedPtr searchField = ancestorsOfType<RenderSearchField>(box).first())
+        isEnabled = this->isEnabled(*searchField);
 
     const auto styleColorOptions = box.styleColorOptions(StyleColorOptionsPurpose::Rendering);
     const auto isDarkMode = styleColorOptions.contains(StyleColorOptions::UseDarkAppearance);
@@ -4406,7 +4409,8 @@ bool RenderThemeCocoa::paintSearchFieldDecorationPartForVectorBasedControls(cons
     auto isDarkMode = styleColorOptions.contains(StyleColorOptions::UseDarkAppearance);
 
     RefPtr input = dynamicDowncast<HTMLInputElement>(box.element()->shadowHost());
-    auto isEnabled = input && !input->isDisabledFormControl();
+    CheckedPtr searchField = ancestorsOfType<RenderSearchField>(box).first();
+    auto isEnabled = searchField && this->isEnabled(*searchField);
 
     static constexpr auto colorForDarkMode = Color::white;
     static constexpr auto colorForLightMode = SRGBA<uint8_t> { 76, 76, 76 };

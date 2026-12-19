@@ -1137,7 +1137,7 @@ void HTMLInputElement::setChecked(bool isChecked, WasSetByJavaScript wasCheckedB
     if (auto* buttons = radioButtonGroups())
         buttons->updateCheckedState(*this);
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
-        renderer->repaint();
+        invalidateRendererState();
     updateValidity();
 
     // Ideally we'd do this from the render tree (matching
@@ -1158,7 +1158,7 @@ void HTMLInputElement::setIndeterminate(bool newValue)
     m_isIndeterminate = newValue;
 
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
-        renderer->repaint();
+        invalidateRendererState();
 
     if (CheckedPtr cache = protect(document())->existingAXObjectCache())
         cache->valueChanged(*this);
@@ -2005,6 +2005,7 @@ void HTMLInputElement::dataListMayHaveChanged()
 {
     auto protectedInputType = m_inputType;
     protectedInputType->dataListMayHaveChanged();
+    invalidateRendererState();
 }
 
 void HTMLInputElement::scheduleDataListMayHaveChanged()
