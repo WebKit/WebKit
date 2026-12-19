@@ -173,6 +173,12 @@ extension WKAlternatePDFHUDView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    // The HUD spans the whole plugin, so only the controls' hover region should claim the mouse.
+    final override func hitTest(_ point: NSPoint) -> NSView? {
+        let hitView = super.hitTest(point)
+        return hitView === self ? nil : hitView
+    }
+
     func show() {
         model.show()
     }

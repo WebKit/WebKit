@@ -1347,6 +1347,22 @@ UNIFIED_PDF_TEST(PDFHUDMultiplePluginsDoNotInterceptHitTesting)
     }
 }
 
+UNIFIED_PDF_TEST(PDFHUDDoesNotInterceptMouseMovesOutsideControls)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configurationForWebViewTestingUnifiedPDF(true).get() addToWindow:YES]);
+    [webView loadData:testPDFData().get() MIMEType:@"application/pdf" characterEncodingName:@"" baseURL:[NSURL URLWithString:@"https://www.apple.com/testPath"]];
+    [webView _test_waitForDidFinishNavigation];
+    EXPECT_EQ([webView _pdfHUDs].count, 1u);
+
+    [webView objectByEvaluatingJavaScript:@"window.mouseMoveCount = 0; document.addEventListener('mousemove', () => ++window.mouseMoveCount)"];
+
+    // Near the top of the PDF, far from the HUD controls along the bottom edge.
+    [webView mouseMoveToPoint:NSMakePoint(400, 500) withFlags:0];
+    [webView waitForPendingMouseEvents];
+
+    EXPECT_GT([[webView objectByEvaluatingJavaScript:@"window.mouseMoveCount"] intValue], 0);
+}
+
 static void checkFrame(NSRect frame, CGFloat x, CGFloat y, CGFloat width, CGFloat height, std::optional<CGFloat> frameOriginTolerance = { }, std::optional<CGFloat> frameSizeTolerance = { })
 {
     if (frameOriginTolerance) {
