@@ -33,11 +33,11 @@
 
 namespace WebCore::Layout {
 
-ExplicitGridTrackSizes ExplicitGridResolver::resolve(const Style::ComputedStyle& gridContainerStyle, const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint, LayoutUnit usedColumnGap, LayoutUnit usedRowGap)
+ExplicitGridTrackSizes ExplicitGridResolver::resolve(const Style::ComputedStyle& gridContainerStyle, const GridContainerAxisSizes& inlineAxisContainerSizes, const GridContainerAxisSizes& blockAxisContainerSizes, LayoutUnit usedColumnGap, LayoutUnit usedRowGap)
 {
     auto zoom = gridContainerStyle.usedZoomForLength();
-    auto resolvedColumns = resolveTrackSizes(gridContainerStyle.gridTemplateColumns(), inlineAxisAutoRepeatConstraint, usedColumnGap, zoom);
-    auto resolvedRows = resolveTrackSizes(gridContainerStyle.gridTemplateRows(), blockAxisAutoRepeatConstraint, usedRowGap, zoom);
+    auto resolvedColumns = resolveTrackSizes(gridContainerStyle.gridTemplateColumns(), inlineAxisContainerSizes, usedColumnGap, zoom);
+    auto resolvedRows = resolveTrackSizes(gridContainerStyle.gridTemplateRows(), blockAxisContainerSizes, usedRowGap, zoom);
     return { WTF::move(resolvedColumns.trackSizes), WTF::move(resolvedRows.trackSizes), resolvedColumns.autoRepeatTracksIndexes, resolvedRows.autoRepeatTracksIndexes };
 }
 
@@ -61,7 +61,7 @@ static Vector<Style::GridTrackSize> trackSizesWithAutoRepetitions(const Style::G
     return trackSizes;
 }
 
-ExplicitGridResolver::ResolveTrackSizesResult ExplicitGridResolver::resolveTrackSizes(const Style::GridTemplateList& gridTemplateList, const AutoRepeatConstraint& autoRepeatConstraint, LayoutUnit usedGap, Style::ZoomFactor zoom)
+ExplicitGridResolver::ResolveTrackSizesResult ExplicitGridResolver::resolveTrackSizes(const Style::GridTemplateList& gridTemplateList, const GridContainerAxisSizes& containerSizes, LayoutUnit usedGap, Style::ZoomFactor zoom)
 {
     auto& autoRepeatSizes = gridTemplateList.autoRepeatSizes;
     if (gridTemplateList.autoRepeatType == AutoRepeatType::None || autoRepeatSizes.isEmpty())
@@ -69,7 +69,7 @@ ExplicitGridResolver::ResolveTrackSizesResult ExplicitGridResolver::resolveTrack
 
     size_t maximumTracksCount = Style::GridPosition::max();
     auto insertionPoint = gridTemplateList.autoRepeatInsertionPoint;
-    auto repetitionCount = AutoRepeatResolver::resolveRepetitions(gridTemplateList, autoRepeatConstraint, usedGap, zoom);
+    auto repetitionCount = AutoRepeatResolver::resolveRepetitions(gridTemplateList, containerSizes, usedGap, zoom);
     // The tracks before the repeat() can already reach the limit, which leaves no room for auto-repeated tracks.
     auto remainingTracksCount = insertionPoint < maximumTracksCount ? maximumTracksCount - insertionPoint : 0;
     auto autoRepeatTracksCount = std::min(repetitionCount * autoRepeatSizes.size(), remainingTracksCount);

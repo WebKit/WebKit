@@ -43,9 +43,9 @@ class ElementBox;
 class PlacedGridItem;
 class UnplacedGridItem;
 
-struct AutoRepeatConstraint;
 struct AxisConstraint;
 struct GridAreaLines;
+struct GridContainerAxisSizes;
 struct GridLayoutConstraints;
 
 enum class PackingStrategy : bool {
@@ -121,7 +121,7 @@ public:
         LayoutUnit maximum;
     };
 
-    IntrinsicWidths computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint);
+    IntrinsicWidths computeIntrinsicWidths(const GridContainerAxisSizes& inlineAxisContainerSizes, const GridContainerAxisSizes& blockAxisContainerSizes);
 
     PlacedGridItems constructPlacedGridItems(const GridAreas&) const;
 

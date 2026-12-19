@@ -53,7 +53,7 @@ static std::optional<LayoutUnit> minimumSizeConstraint(const Style::MinimumSize&
             return Style::evaluate<LayoutUnit>(calcValue, *percentageResolutionSize, gridContainerZoom);
         },
         [](const CSS::Keyword::Auto&) -> std::optional<LayoutUnit> {
-            return 0_lu;
+            return { };
         },
         [&percentageResolutionSize, &gridContainerZoom](const Style::MinimumSize::CalcSize& calcSizeValue) -> std::optional<LayoutUnit> {
             if (calcSizeValue.hasPercentage()) {
@@ -66,7 +66,7 @@ static std::optional<LayoutUnit> minimumSizeConstraint(const Style::MinimumSize&
         // https://drafts.csswg.org/css-grid-1/#auto-repeat
         // The intrinsic keywords are not definite sizes, so they give no constraint to the number of auto-repeat tracks.
         // RenderBox applies them to the used size once the content size is known. stretch and -webkit-fill-available
-        // are resolved by inlineAxisMinMaxSizeConstraints and blockAxisMinMaxSizeConstraints.
+        // are resolved by inlineAxisDefiniteMinMaxSizes and blockAxisDefiniteMinMaxSizes.
         [](const CSS::Keyword::MinContent&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::MaxContent&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::FitContent&) -> std::optional<LayoutUnit> { return { }; },
@@ -112,7 +112,7 @@ static std::optional<LayoutUnit> maximumSizeConstraint(const Style::MaximumSize&
         // https://drafts.csswg.org/css-grid-1/#auto-repeat
         // The intrinsic keywords are not definite sizes, so they give no constraint to the number of auto-repeat tracks.
         // RenderBox applies them to the used size once the content size is known. stretch and -webkit-fill-available
-        // are resolved by inlineAxisMinMaxSizeConstraints and blockAxisMinMaxSizeConstraints.
+        // are resolved by inlineAxisDefiniteMinMaxSizes and blockAxisDefiniteMinMaxSizes.
         [](const CSS::Keyword::MinContent&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::MaxContent&) -> std::optional<LayoutUnit> { return { }; },
         [](const CSS::Keyword::FitContent&) -> std::optional<LayoutUnit> { return { }; },
@@ -166,7 +166,12 @@ static bool resolvesAgainstContainingBlock(const auto& size)
     return size.isStretch() || size.isPercentOrCalculated() || size.isCalcSize();
 }
 
-static MinMaxSizeConstraints outOfFlowInlineAxisMinMaxForIntrinsicSizing(const RenderGrid& gridContainerRenderer)
+struct DefiniteMinMaxSizes {
+    std::optional<LayoutUnit> minimum;
+    std::optional<LayoutUnit> maximum;
+};
+
+static DefiniteMinMaxSizes outOfFlowInlineAxisDefiniteMinMaxSizesForIntrinsicSizing(const RenderGrid& gridContainerRenderer)
 {
     ASSERT(gridContainerRenderer.isOutOfFlowPositioned());
     CheckedRef gridContainerStyle = gridContainerRenderer.style();
@@ -202,17 +207,17 @@ static MinMaxSizeConstraints outOfFlowInlineAxisMinMaxForIntrinsicSizing(const R
     return { resolvedConstraintForComputedSize(minWidthStyle), resolvedConstraintForComputedSize(maxWidthStyle) };
 }
 
-MinMaxSizeConstraints inlineAxisMinMaxSizeConstraints(const RenderGrid& gridContainerRenderer, IsComputingIntrinsicSize isComputingIntrinsicSize)
+static DefiniteMinMaxSizes inlineAxisDefiniteMinMaxSizes(const RenderGrid& gridContainerRenderer, IsComputingIntrinsicSize isComputingIntrinsicSize)
 {
     if (isComputingIntrinsicSize == IsComputingIntrinsicSize::Yes && gridContainerRenderer.isOutOfFlowPositioned())
-        return outOfFlowInlineAxisMinMaxForIntrinsicSizing(gridContainerRenderer);
+        return outOfFlowInlineAxisDefiniteMinMaxSizesForIntrinsicSizing(gridContainerRenderer);
 
     CheckedRef gridContainerStyle = gridContainerRenderer.style();
     auto gridContainerZoom = gridContainerStyle->usedZoomForLength();
     auto boxSizing = gridContainerStyle->boxSizing();
 
-    auto& minWidthStyle = gridContainerStyle->minWidth();
-    auto& maxWidthStyle = gridContainerStyle->maxWidth();
+    auto& minWidthStyle = gridContainerStyle->logicalMinWidth();
+    auto& maxWidthStyle = gridContainerStyle->logicalMaxWidth();
 
     // Only a percentage, calc(), stretch or calc-size() resolves against the containing block, so only those can be cyclic.
     auto containingBlockSize = [&] -> std::optional<LayoutUnit> {
@@ -254,16 +259,16 @@ MinMaxSizeConstraints inlineAxisMinMaxSizeConstraints(const RenderGrid& gridCont
     return { constraint(minWidthStyle, containingBlockSize), constraint(maxWidthStyle, containingBlockSize) };
 }
 
-static MinMaxSizeConstraints blockAxisMinMaxSizeConstraints(const RenderGrid& gridContainerRenderer)
+static DefiniteMinMaxSizes blockAxisDefiniteMinMaxSizes(const RenderGrid& gridContainerRenderer)
 {
     CheckedRef gridContainerStyle = gridContainerRenderer.style();
-    return {
-        gridContainerRenderer.computeContentLogicalHeight(gridContainerStyle->minHeight(), { }),
-        gridContainerRenderer.computeContentLogicalHeight(gridContainerStyle->maxHeight(), { })
-    };
+    auto& minHeightStyle = gridContainerStyle->logicalMinHeight();
+    // An automatic minimum is indefinite, which RenderBox::computeContentLogicalHeight() would resolve to 0.
+    auto minimum = minHeightStyle.isAuto() ? std::optional<LayoutUnit> { } : gridContainerRenderer.computeContentLogicalHeight(minHeightStyle, { });
+    return { minimum, gridContainerRenderer.computeContentLogicalHeight(gridContainerStyle->logicalMaxHeight(), { }) };
 }
 
-static BlockAxisConstraintsForContent outOfFlowBlockAxisConstraintsForContent(const RenderGrid& gridContainerRenderer, IsComputingIntrinsicSize isComputingIntrinsicSize)
+static Layout::GridContainerAxisSizes outOfFlowBlockAxisContainerSizes(const RenderGrid& gridContainerRenderer, IsComputingIntrinsicSize isComputingIntrinsicSize)
 {
     ASSERT(gridContainerRenderer.isOutOfFlowPositioned());
     CheckedRef gridContainerStyle = gridContainerRenderer.style();
@@ -357,12 +362,24 @@ static BlockAxisConstraintsForContent outOfFlowBlockAxisConstraintsForContent(co
     return { availableBlockSpace, minimum, maximum };
 }
 
-BlockAxisConstraintsForContent blockAxisConstraintsForContent(const RenderGrid& gridContainerRenderer, IsComputingIntrinsicSize isComputingIntrinsicSize)
+std::pair<Layout::GridContainerAxisSizes, Layout::GridContainerAxisSizes> gridContainerSizes(const RenderGrid& gridContainerRenderer, IsComputingIntrinsicSize isComputingIntrinsicSize)
 {
+    auto inlineAxisMinMaxSizes = inlineAxisDefiniteMinMaxSizes(gridContainerRenderer, isComputingIntrinsicSize);
+
+    // The grid's used content-box inline size is definite outside of intrinsic sizing.
+    std::optional<LayoutUnit> definiteInlineSize;
+    if (isComputingIntrinsicSize == IsComputingIntrinsicSize::No) {
+        if (auto overridingWidth = gridContainerRenderer.overridingBorderBoxLogicalWidth())
+            definiteInlineSize = gridContainerRenderer.contentBoxLogicalWidth(*overridingWidth);
+        else
+            definiteInlineSize = gridContainerRenderer.contentBoxLogicalWidth();
+    }
+    Layout::GridContainerAxisSizes inlineAxisContainerSizes { definiteInlineSize, inlineAxisMinMaxSizes.minimum, inlineAxisMinMaxSizes.maximum };
+
     if (gridContainerRenderer.isOutOfFlowPositioned())
-        return outOfFlowBlockAxisConstraintsForContent(gridContainerRenderer, isComputingIntrinsicSize);
-    auto [ minimum, maximum ] = blockAxisMinMaxSizeConstraints(gridContainerRenderer);
-    return { gridContainerRenderer.availableLogicalHeightForContentBox(), minimum, maximum };
+        return { inlineAxisContainerSizes, outOfFlowBlockAxisContainerSizes(gridContainerRenderer, isComputingIntrinsicSize) };
+    auto blockAxisMinMaxSizes = blockAxisDefiniteMinMaxSizes(gridContainerRenderer);
+    return { inlineAxisContainerSizes, { gridContainerRenderer.availableLogicalHeightForContentBox(), blockAxisMinMaxSizes.minimum, blockAxisMinMaxSizes.maximum } };
 }
 
 } // namespace LayoutIntegration

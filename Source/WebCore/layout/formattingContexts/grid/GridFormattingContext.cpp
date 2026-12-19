@@ -181,7 +181,7 @@ static bool hasPercentageTrackSize(const auto& trackSizes)
     });
 }
 
-NODELETE static AutoRepeatConstraint autoRepeatConstraint(const AxisConstraint& axisConstraint)
+NODELETE static GridContainerAxisSizes gridContainerAxisSizes(const AxisConstraint& axisConstraint)
 {
     auto containerMinimumSize = axisConstraint.containerMinimumSize();
     auto containerMaximumSize = axisConstraint.containerMaximumSize();
@@ -191,9 +191,9 @@ NODELETE static AutoRepeatConstraint autoRepeatConstraint(const AxisConstraint& 
     return { { }, containerMinimumSize, containerMaximumSize };
 }
 
-static ExplicitGridTrackSizes explicitGridTrackSizesForIntrinsicWidths(const Style::ComputedStyle& gridStyle, const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint, LayoutUnit usedColumnGap, LayoutUnit usedRowGap)
+static ExplicitGridTrackSizes explicitGridTrackSizesForIntrinsicWidths(const Style::ComputedStyle& gridStyle, const GridContainerAxisSizes& inlineAxisContainerSizes, const GridContainerAxisSizes& blockAxisContainerSizes, LayoutUnit usedColumnGap, LayoutUnit usedRowGap)
 {
-    auto explicitGridTrackSizes = ExplicitGridResolver::resolve(gridStyle, inlineAxisAutoRepeatConstraint, blockAxisAutoRepeatConstraint, usedColumnGap, usedRowGap);
+    auto explicitGridTrackSizes = ExplicitGridResolver::resolve(gridStyle, inlineAxisContainerSizes, blockAxisContainerSizes, usedColumnGap, usedRowGap);
     return {
         trackSizesWithPercentagesConvertedToAuto(explicitGridTrackSizes.columnTrackSizes),
         trackSizesWithPercentagesConvertedToAuto(explicitGridTrackSizes.rowTrackSizes),
@@ -422,7 +422,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     CheckedRef gridStyle = root().style();
     auto usedColumnGap = usedGapValue(gridStyle->columnGap(), gridStyle);
     auto usedRowGap = usedGapValue(gridStyle->rowGap(), gridStyle);
-    auto explicitGridTrackSizes = ExplicitGridResolver::resolve(gridStyle, autoRepeatConstraint(layoutConstraints.inlineAxis), autoRepeatConstraint(layoutConstraints.blockAxis), usedColumnGap, usedRowGap);
+    auto explicitGridTrackSizes = ExplicitGridResolver::resolve(gridStyle, gridContainerAxisSizes(layoutConstraints.inlineAxis), gridContainerAxisSizes(layoutConstraints.blockAxis), usedColumnGap, usedRowGap);
     auto leadingImplicitTracks = computeLeadingImplicitTracks(logicalGridItems, explicitGridTrackSizes);
 
     GridAutoFlowOptions autoFlowOptions {
@@ -636,7 +636,7 @@ IntrinsicWidthSizingPath GridFormattingContext::classifyIntrinsicWidthSizingPath
 // The max-content size (min-content size) of a grid container is the sum of
 // the grid container's track sizes (including gutters) in the appropriate axis,
 // when the grid is sized under a max-content constraint (min-content constraint).
-GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint)
+GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWidths(const GridContainerAxisSizes& inlineAxisContainerSizes, const GridContainerAxisSizes& blockAxisContainerSizes)
 {
     CheckedRef gridStyle = root().style();
     GridAutoFlowOptions autoFlowOptions {
@@ -651,7 +651,7 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
     auto usedColumnGap = usedGapValue(gridStyle->columnGap(), gridStyle);
     auto usedRowGap = usedGapValue(gridStyle->rowGap(), gridStyle);
     GridDefinition gridDefinition {
-        explicitGridTrackSizesForIntrinsicWidths(gridStyle, inlineAxisAutoRepeatConstraint, blockAxisAutoRepeatConstraint, usedColumnGap, usedRowGap),
+        explicitGridTrackSizesForIntrinsicWidths(gridStyle, inlineAxisContainerSizes, blockAxisContainerSizes, usedColumnGap, usedRowGap),
         gridAutoTrackSizesWithPercentagesConvertedToAuto(gridStyle->gridAutoColumns()),
         gridAutoTrackSizesWithPercentagesConvertedToAuto(gridStyle->gridAutoRows()),
         autoFlowOptions,

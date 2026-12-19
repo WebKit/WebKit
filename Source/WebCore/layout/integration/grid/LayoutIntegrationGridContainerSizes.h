@@ -25,8 +25,8 @@
 
 #pragma once
 
-#include <WebCore/LayoutUnit.h>
-#include <optional>
+#include "GridLayoutConstraints.h"
+#include <utility>
 
 namespace WebCore {
 
@@ -35,19 +35,7 @@ enum class IsComputingIntrinsicSize : bool;
 
 namespace LayoutIntegration {
 
-struct MinMaxSizeConstraints {
-    std::optional<LayoutUnit> minimum;
-    std::optional<LayoutUnit> maximum;
-};
-
-struct BlockAxisConstraintsForContent {
-    std::optional<LayoutUnit> availableBlockSpace;
-    std::optional<LayoutUnit> minimumContentBoxSizeConstraint;
-    std::optional<LayoutUnit> maximumContentBoxSizeConstraint;
-};
-
-MinMaxSizeConstraints inlineAxisMinMaxSizeConstraints(const RenderGrid&, IsComputingIntrinsicSize);
-BlockAxisConstraintsForContent blockAxisConstraintsForContent(const RenderGrid&, IsComputingIntrinsicSize);
+std::pair<Layout::GridContainerAxisSizes, Layout::GridContainerAxisSizes> gridContainerSizes(const RenderGrid&, IsComputingIntrinsicSize);
 
 } // namespace LayoutIntegration
 } // namespace WebCore

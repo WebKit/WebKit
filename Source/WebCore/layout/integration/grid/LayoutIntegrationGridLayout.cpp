@@ -75,18 +75,13 @@ static inline Layout::GridLayoutConstraints constraintsForGridContent(const Layo
 {
     CheckedRef gridContainerRenderer = downcast<RenderGrid>(*gridContainer.rendererForIntegration());
 
-    auto availableInlineSpace = [&]() -> LayoutUnit {
-        if (auto overridingWidth = gridContainerRenderer->overridingBorderBoxLogicalWidth())
-            return gridContainerRenderer->contentBoxLogicalWidth(*overridingWidth);
-        return gridContainerRenderer->contentBoxLogicalWidth();
-    }();
-    auto [ minWidth, maxWidth ] = inlineAxisMinMaxSizeConstraints(gridContainerRenderer, IsComputingIntrinsicSize::No);
-    auto inlineAxisConstraint = Layout::AxisConstraint::definite(availableInlineSpace, minWidth, maxWidth);
+    auto [ inlineAxisContainerSizes, blockAxisContainerSizes ] = gridContainerSizes(gridContainerRenderer, IsComputingIntrinsicSize::No);
 
-    auto blockConstraintsForContent = blockAxisConstraintsForContent(gridContainerRenderer, IsComputingIntrinsicSize::No);
-    auto blockAxisConstraint = blockConstraintsForContent.availableBlockSpace
-        ? Layout::AxisConstraint::definite(*blockConstraintsForContent.availableBlockSpace, blockConstraintsForContent.minimumContentBoxSizeConstraint, blockConstraintsForContent.maximumContentBoxSizeConstraint)
-        : Layout::AxisConstraint::maxContent(blockConstraintsForContent.minimumContentBoxSizeConstraint, blockConstraintsForContent.maximumContentBoxSizeConstraint);
+    ASSERT(inlineAxisContainerSizes.definiteSize);
+    auto inlineAxisConstraint = Layout::AxisConstraint::definite(*inlineAxisContainerSizes.definiteSize, inlineAxisContainerSizes.definiteMinimumSize, inlineAxisContainerSizes.definiteMaximumSize);
+    auto blockAxisConstraint = blockAxisContainerSizes.definiteSize
+        ? Layout::AxisConstraint::definite(*blockAxisContainerSizes.definiteSize, blockAxisContainerSizes.definiteMinimumSize, blockAxisContainerSizes.definiteMaximumSize)
+        : Layout::AxisConstraint::maxContent(blockAxisContainerSizes.definiteMinimumSize, blockAxisContainerSizes.definiteMaximumSize);
 
     // https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum
     // GFC applies the automatic minimum itself and RenderBox applies it again after grid layout, so the
@@ -223,14 +218,10 @@ void GridLayout::invalidateFormattingContextRootRenderer(RenderGrid& renderGrid)
 std::pair<LayoutUnit, LayoutUnit> GridLayout::computeIntrinsicWidths()
 {
     CheckedRef gridContainerRenderer = gridBoxRenderer();
-    auto [ minWidth, maxWidth ] = inlineAxisMinMaxSizeConstraints(gridContainerRenderer, IsComputingIntrinsicSize::Yes);
-    auto inlineAxisAutoRepeatConstraint = Layout::AutoRepeatConstraint { { }, minWidth, maxWidth };
-
-    auto blockConstraintsForContent = blockAxisConstraintsForContent(gridContainerRenderer, IsComputingIntrinsicSize::Yes);
-    auto blockAxisAutoRepeatConstraint = Layout::AutoRepeatConstraint { blockConstraintsForContent.availableBlockSpace, blockConstraintsForContent.minimumContentBoxSizeConstraint, blockConstraintsForContent.maximumContentBoxSizeConstraint };
+    auto [ inlineAxisContainerSizes, blockAxisContainerSizes ] = gridContainerSizes(gridContainerRenderer, IsComputingIntrinsicSize::Yes);
 
     auto gridFormattingContext = Layout::GridFormattingContext { gridBox(), protect(layoutState()) };
-    auto intrinsicWidths = gridFormattingContext.computeIntrinsicWidths(inlineAxisAutoRepeatConstraint, blockAxisAutoRepeatConstraint);
+    auto intrinsicWidths = gridFormattingContext.computeIntrinsicWidths(inlineAxisContainerSizes, blockAxisContainerSizes);
     return { intrinsicWidths.minimum, intrinsicWidths.maximum };
 }
 

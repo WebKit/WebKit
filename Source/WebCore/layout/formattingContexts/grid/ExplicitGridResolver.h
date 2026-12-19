@@ -39,7 +39,7 @@ struct ZoomFactor;
 
 namespace Layout {
 
-struct AutoRepeatConstraint;
+struct GridContainerAxisSizes;
 
 // https://drafts.csswg.org/css-grid-1/#explicit-grids
 // Resolves grid-template-{columns,rows} into the explicit grid's track lists. The rest of grid
@@ -47,7 +47,7 @@ struct AutoRepeatConstraint;
 // auto-repeat mean the track lists in style are not the explicit grid's final tracks.
 class ExplicitGridResolver {
 public:
-    static ExplicitGridTrackSizes resolve(const Style::ComputedStyle& gridContainerStyle, const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint, LayoutUnit usedColumnGap, LayoutUnit usedRowGap);
+    static ExplicitGridTrackSizes resolve(const Style::ComputedStyle& gridContainerStyle, const GridContainerAxisSizes& inlineAxisContainerSizes, const GridContainerAxisSizes& blockAxisContainerSizes, LayoutUnit usedColumnGap, LayoutUnit usedRowGap);
 
 private:
     struct ResolveTrackSizesResult {
@@ -55,7 +55,7 @@ private:
         WTF::Range<size_t> autoRepeatTracksIndexes;
     };
     // This is clamped by the large grid limit.
-    static ResolveTrackSizesResult resolveTrackSizes(const Style::GridTemplateList&, const AutoRepeatConstraint&, LayoutUnit usedGap, Style::ZoomFactor);
+    static ResolveTrackSizesResult resolveTrackSizes(const Style::GridTemplateList&, const GridContainerAxisSizes&, LayoutUnit usedGap, Style::ZoomFactor);
 };
 
 } // namespace Layout
