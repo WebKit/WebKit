@@ -33,7 +33,7 @@ public:
 
     const PlatformMouseEvent& event() const LIFETIME_BOUND { return m_event; }
     const HitTestResult& hitTestResult() const LIFETIME_BOUND { return m_hitTestResult; }
-    LayoutPoint localPoint() const { return m_hitTestResult.localPoint(); }
+    const DoublePoint& preciseLocalPoint() const LIFETIME_BOUND { return m_hitTestResult.preciseLocalPoint(); }
     Scrollbar* scrollbar() const LIFETIME_BOUND { return m_hitTestResult.scrollbar(); }
     NODELETE bool isOverLink() const;
     bool isOverWidget() const { return m_hitTestResult.isOverWidget(); }

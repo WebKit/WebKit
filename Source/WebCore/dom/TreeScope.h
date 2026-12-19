@@ -46,6 +46,7 @@ class CSSStyleSheetObservableArray;
 class ContainerNode;
 class CustomElementRegistry;
 class Document;
+class DoublePoint;
 class Element;
 class FloatPoint;
 class JSDOMGlobalObject;
@@ -174,7 +175,7 @@ protected:
     void destroyTreeScopeData();
     inline void setDocumentScope(Document&);
 
-    RefPtr<Node> nodeFromPoint(const LayoutPoint& clientPoint, LayoutPoint* localPoint, HitTestSource);
+    RefPtr<Node> nodeFromPoint(const LayoutPoint& clientPoint, DoublePoint* localPoint, HitTestSource);
 
 private:
     IdTargetObserverRegistry& ensureIdTargetObserverRegistry();

@@ -979,7 +979,7 @@ VisiblePosition LocalFrame::visiblePositionForPoint(const IntPoint& framePoint) 
     CheckedPtr renderer = node->renderer();
     if (!renderer)
         return VisiblePosition();
-    auto visiblePos = renderer->visiblePositionForPoint(result.localPoint(), HitTestSource::User);
+    auto visiblePos = renderer->visiblePositionForPoint(result.preciseLocalPoint(), HitTestSource::User);
     if (visiblePos.isNull())
         visiblePos = firstPositionInOrBeforeNode(node.get());
     return visiblePos;

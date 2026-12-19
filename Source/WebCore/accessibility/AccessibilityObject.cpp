@@ -1966,7 +1966,7 @@ VisiblePosition AccessibilityObject::visiblePositionForPoint(const IntPoint& poi
 
     // Locate the node containing the point
     // FIXME: Remove this loop and instead add HitTestRequest::Type::AllowVisibleChildFrameContentOnly to the hit test request type.
-    LayoutPoint pointResult;
+    DoublePoint pointResult;
     while (1) {
         LayoutPoint pointToUse;
 #if PLATFORM(MAC)
@@ -1985,7 +1985,7 @@ VisiblePosition AccessibilityObject::visiblePositionForPoint(const IntPoint& poi
         if (!renderer)
             return VisiblePosition();
 
-        pointResult = result.localPoint();
+        pointResult = result.preciseLocalPoint();
 
         // done if hit something other than a widget
         RefPtr renderWidget = dynamicDowncast<RenderWidget>(*renderer);
