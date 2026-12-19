@@ -426,7 +426,8 @@ if (ENABLE_WEBCORE)
     if (NOT TESTWEBKITAPI_MERGED_BINARY)
         WEBKIT_EXECUTABLE_DECLARE(TestWebCore)
         webkit_target_compile_definitions(TestWebCore PUBLIC
-            "WEBKIT_SRC_DIR=\"${CMAKE_SOURCE_DIR}\"")
+            "WEBKIT_SRC_DIR=\"${CMAKE_SOURCE_DIR}\""
+            "QUIRK_TABLE_JSONL_PATH=\"${WebCore_DERIVED_SOURCES_DIR}/QuirkTable.jsonl\"")
     endif ()
 endif ()
 
@@ -858,6 +859,10 @@ endif ()
 # TestWebCore target
 if (ENABLE_WEBCORE AND NOT TESTWEBKITAPI_MERGED_BINARY)
     WEBKIT_TEST(TestWebCore)
+    add_dependencies(TestWebCore WebCore_GenerateQuirkTable)
+    add_custom_command(TARGET TestWebCore POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${WebCore_DERIVED_SOURCES_DIR}/QuirkTable.jsonl" "$<TARGET_FILE_DIR:TestWebCore>/QuirkTable.jsonl"
+        VERBATIM)
 endif ()
 
 # TestWebKitLegacy target
