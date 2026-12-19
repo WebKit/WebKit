@@ -49,6 +49,11 @@ Vector<std::pair<CSSValueID, CSS::Percentage<>>> consumeKeyframeKeyList(CSSParse
 // https://drafts.csswg.org/css-animations-1/#typedef-keyframe-selector
 Vector<std::pair<CSSValueID, CSS::Percentage<>>> parseKeyframeKeyList(StringView, const CSSParserContext&);
 
+// MARK: Web Animations keyframe offset <number> parsing
+// Keyframe offsets provided as strings to the Web Animations API may be a <number>, including a math function
+// such as calc(), as long as it can be resolved without an element.
+std::optional<double> parseKeyframeOffsetNumber(StringView, const CSSParserContext&);
+
 // MARK: <keyframes-name> consuming
 // https://drafts.csswg.org/css-animations/#typedef-keyframes-name
 RefPtr<CSSValue> consumeKeyframesName(CSSParserTokenRange&, CSS::PropertyParserState&);

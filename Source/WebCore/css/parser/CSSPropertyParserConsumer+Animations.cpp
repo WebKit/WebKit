@@ -31,14 +31,18 @@
 #include "CSSParserContext.h"
 #include "CSSParserIdioms.h"
 #include "CSSParserTokenRange.h"
+#include "CSSPrimitiveNumericTypes+EvaluateCalc.h"
 #include "CSSPrimitiveValue.h"
 #include "CSSPropertyParser.h"
 #include "CSSPropertyParserConsumer+Ident.h"
 #include "CSSPropertyParserConsumer+MetaConsumer.h"
+#include "CSSPropertyParserConsumer+NumberDefinitions.h"
 #include "CSSPropertyParserConsumer+PercentageDefinitions.h"
 #include "CSSPropertyParserConsumer+Timeline.h"
 #include "CSSPropertyParserState.h"
 #include "CSSStringValue.h"
+#include "CSSTokenizer.h"
+#include "StylePrimitiveNumericTypes+Conversions.h"
 
 namespace WebCore::CSSPropertyParserHelpers {
 
@@ -104,6 +108,32 @@ Vector<std::pair<CSSValueID, CSS::Percentage<>>> parseKeyframeKeyList(StringView
         return { };
 
     return result;
+}
+
+std::optional<double> parseKeyframeOffsetNumber(StringView string, const CSSParserContext& context)
+{
+    auto tokenizer = CSSTokenizer(string);
+    auto range = tokenizer.tokenRange();
+
+    // Handle leading whitespace.
+    range.consumeWhitespace();
+
+    auto state = CSS::PropertyParserState { .context = context };
+    auto number = MetaConsumer<CSS::Number<>>::consume(range, state);
+    if (!number)
+        return { };
+
+    // Handle trailing whitespace.
+    range.consumeWhitespace();
+
+    if (!range.atEnd())
+        return { };
+
+    // There is no element to resolve against, so reject math functions that require one, such as those using relative units.
+    if (CSS::requiresConversionData(*number))
+        return { };
+
+    return Style::toStyleNoConversionDataRequired(*number).value;
 }
 
 RefPtr<CSSValue> consumeKeyframesName(CSSParserTokenRange& range, CSS::PropertyParserState& state)
