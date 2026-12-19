@@ -121,7 +121,6 @@ set(_webkit_c_api_headers
     WebProcess/InjectedBundle/API/c/WKBundleHitTestResult.h
     WebProcess/InjectedBundle/API/c/WKBundleInitialize.h
     WebProcess/InjectedBundle/API/c/WKBundleNavigationAction.h
-    WebProcess/InjectedBundle/API/c/WKBundleNavigationActionPrivate.h
     WebProcess/InjectedBundle/API/c/WKBundleNodeHandle.h
     WebProcess/InjectedBundle/API/c/WKBundleNodeHandlePrivate.h
     WebProcess/InjectedBundle/API/c/WKBundlePage.h

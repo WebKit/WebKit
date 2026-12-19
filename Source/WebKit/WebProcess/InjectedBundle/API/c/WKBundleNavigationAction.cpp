@@ -25,7 +25,6 @@
 
 #include "config.h"
 #include "WKBundleNavigationAction.h"
-#include "WKBundleNavigationActionPrivate.h"
 
 WKTypeID WKBundleNavigationActionGetTypeID()
 {
@@ -53,21 +52,6 @@ WKBundleHitTestResultRef WKBundleNavigationActionCopyHitTestResult(WKBundleNavig
 }
 
 WKBundleNodeHandleRef WKBundleNavigationActionCopyFormElement(WKBundleNavigationActionRef navigationActionRef)
-{
-    return 0;
-}
-
-bool WKBundleNavigationActionGetShouldOpenExternalURLs(WKBundleNavigationActionRef navigationActionRef)
-{
-    return 0;
-}
-
-bool WKBundleNavigationActionGetShouldTryAppLinks(WKBundleNavigationActionRef navigationActionRef)
-{
-    return 0;
-}
-
-WKStringRef WKBundleNavigationActionCopyDownloadAttribute(WKBundleNavigationActionRef navigationActionRef)
 {
     return 0;
 }

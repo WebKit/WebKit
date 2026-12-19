@@ -926,11 +926,6 @@ framework module WebKit_Private [system] {
     export *
   }
 
-  explicit module WKBundleNavigationActionPrivate {
-    header "WKBundleNavigationActionPrivate.h"
-    export *
-  }
-
   explicit module WKBundleNodeHandle {
     header "WKBundleNodeHandle.h"
     export *
