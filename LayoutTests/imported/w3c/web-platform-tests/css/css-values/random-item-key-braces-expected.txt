@@ -1,0 +1,6 @@
+
+PASS Property color value 'random-item({fixed 0.5}, rgb(1, 0, 0), rgb(0, 1, 0), rgb(0, 0, 1))'
+PASS Property color value 'random-item({ fixed 0.5 }, rgb(1, 0, 0), rgb(0, 1, 0), rgb(0, 0, 1))'
+PASS e.style['color'] = "random-item({fixed} 0.5, rgb(1, 0, 0), rgb(0, 1, 0))" should not set the property value
+PASS e.style['color'] = "random-item({}, rgb(1, 0, 0), rgb(0, 1, 0))" should not set the property value
+
