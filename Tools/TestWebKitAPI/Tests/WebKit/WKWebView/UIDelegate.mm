@@ -42,6 +42,7 @@
 #import <WebKit/WKContentWorldPrivate.h>
 #import <WebKit/WKContext.h>
 #import <WebKit/WKContextPrivateMac.h>
+#import <WebKit/WKErrorPrivate.h>
 #import <WebKit/WKGeolocationManager.h>
 #import <WebKit/WKGeolocationPosition.h>
 #import <WebKit/WKPreferencesPrivate.h>
@@ -502,11 +503,17 @@ TEST(WebKit, GeolocationPermissionInIFrameExampleWebArchive)
     }];
     TestWebKitAPI::Util::run(&doneEvaluatingJavaScript);
 
+<<<<<<< HEAD
     permissionDelegate->_done = false;
     uiDelegateDidReceiveMessage = false;
     [webView evaluateJavaScript:getCurrentPosition completionHandler:nil];
     TestWebKitAPI::Util::run(&uiDelegateDidReceiveMessage);
     TestWebKitAPI::Util::run(&permissionDelegate->_done);
+=======
+    uiDelegateDidReceiveMessage = false;
+    [webView evaluateJavaScript:getCurrentPosition completionHandler:nil];
+    TestWebKitAPI::Util::run(&uiDelegateDidReceiveMessage);
+>>>>>>> def6bb6bebcd (Web Archives may bypass TCC of some geolocation permission)
 
     // Reset web process state.
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/"]]];
@@ -514,20 +521,25 @@ TEST(WebKit, GeolocationPermissionInIFrameExampleWebArchive)
     [webView loadRequest:[NSURLRequest requestWithURL:testURL.get()]];
     [navigationDelegate waitForDidFinishNavigation];
 
+<<<<<<< HEAD
     permissionDelegate->_done = false;
+=======
+>>>>>>> def6bb6bebcd (Web Archives may bypass TCC of some geolocation permission)
     uiDelegateDidReceiveMessage = false;
     doneEvaluatingJavaScript = false;
     [webView callAsyncJavaScript:@"return (await new Promise(function (resolve, reject) {"
         "navigator.geolocation.getCurrentPosition((position) => { resolve(JSON.stringify(position.toJSON())) }, (error) => { reject(error.message) });"
     "}));" arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
-        EXPECT_NULL(error);
-        EXPECT_TRUE([result isKindOfClass:[NSString class]]);
-        EXPECT_WK_STREQ(@"{\"coords\":{\"latitude\":50.644358,\"longitude\":3.345453,\"altitude\":null,\"accuracy\":2.53,\"altitudeAccuracy\":null,\"heading\":null,\"speed\":null,\"floorLevel\":null},\"timestamp\":0}", result);
+        EXPECT_NOT_NULL(error);
+        EXPECT_WK_STREQ(@"User denied Geolocation", [error.userInfo objectForKey:_WKJavaScriptExceptionMessageErrorKey]);
         doneEvaluatingJavaScript = true;
     }];
     TestWebKitAPI::Util::run(&doneEvaluatingJavaScript);
     EXPECT_FALSE(uiDelegateDidReceiveMessage);
+<<<<<<< HEAD
     EXPECT_TRUE(permissionDelegate->_done);
+=======
+>>>>>>> def6bb6bebcd (Web Archives may bypass TCC of some geolocation permission)
 #endif
 }
 
