@@ -53,7 +53,7 @@ static ExceptionOr<CanvasImageSourceUsability> checkUsabilityOfImageElement(auto
     RefPtr sourceImage = image.sourceImage();
     if (!sourceImage)
         return CanvasImageSourceUsability::Bad;
-    auto naturalDimensions = sourceImage->naturalDimensions();
+    auto naturalDimensions = sourceImage->naturalDimensions(image.renditionOptionsForSourceImage());
     if ((naturalDimensions.width && !*naturalDimensions.width) || (naturalDimensions.height && !*naturalDimensions.height))
         return CanvasImageSourceUsability::Bad;
 

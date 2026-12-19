@@ -9126,8 +9126,7 @@ void Internals::loadArtworkImage(String&& url, ArtworkImagePromise&& promise)
     }
     m_artworkImagePromise = makeUnique<ArtworkImagePromise>(WTF::move(promise));
     Ref document = *contextDocument();
-    auto rendition = ImageRenditionOptions::forDocument(document);
-    rendition.setImageURL(document, document->parseURL(url));
+    auto rendition = ImageRenditionOptions::forDocument(document, document->parseURL(url));
     m_artworkLoader = ArtworkImageLoader::create(document, url, [weakThis = WeakPtr { *this }, rendition = WTF::move(rendition)](Image* image) {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
@@ -9138,7 +9137,7 @@ void Internals::loadArtworkImage(String&& url, ArtworkImagePromise&& promise)
             return;
 
         auto promise = std::exchange(protectedThis->m_artworkImagePromise, { });
-        RefPtr nativeImage = image ? image->nativeImage(ImageDrawDescriptor { MediaSessionArtworkSizing { }.resolve(image->naturalDimensions()), rendition }) : nullptr;
+        RefPtr nativeImage = image ? image->nativeImage(ImageDrawDescriptor { MediaSessionArtworkSizing { }.resolve(image->naturalDimensions(rendition)), rendition }) : nullptr;
         if (!nativeImage) {
             promise->reject(Exception { ExceptionCode::InvalidAccessError, "No image retrieved."_s });
             return;

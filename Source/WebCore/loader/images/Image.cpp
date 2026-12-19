@@ -173,7 +173,7 @@ static void tryCreateNativeImageFromData(std::span<const uint8_t> data, std::opt
             completionHandler(nullptr);
             return;
         }
-        completionHandler(svgImage->nativeImage(ImageDrawDescriptor { ConcreteObjectSize::fixed(DefaultSizing { preferredSize }.resolve(svgImage->naturalDimensions()).size()), rendition }));
+        completionHandler(svgImage->nativeImage(ImageDrawDescriptor { ConcreteObjectSize::fixed(DefaultSizing { preferredSize }.resolve(svgImage->naturalDimensions(rendition)).size()), rendition }));
     });
 }
 
@@ -407,14 +407,6 @@ void Image::dump(TextStream& ts) const
 
     if (!hasSomethingToDraw())
         ts.dumpProperty("is-null-image"_s, true);
-
-    auto naturalDimensions = unorientedNaturalDimensions();
-    if (naturalDimensions.width)
-        ts.dumpProperty("width"_s, *naturalDimensions.width);
-    if (naturalDimensions.height)
-        ts.dumpProperty("height"_s, *naturalDimensions.height);
-    if (naturalDimensions.aspectRatio)
-        ts.dumpProperty("aspect-ratio"_s, *naturalDimensions.aspectRatio);
 }
 
 TextStream& operator<<(TextStream& ts, const Image& image)

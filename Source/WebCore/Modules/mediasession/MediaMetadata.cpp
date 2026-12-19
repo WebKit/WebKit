@@ -270,14 +270,13 @@ void MediaMetadata::tryNextArtworkImage(uint32_t index, Vector<Pair>&& artworks)
         return;
 
     String artworkImageSrc = artworks[index].src;
-    auto rendition = ImageRenditionOptions::forDocument(*document);
-    rendition.setImageURL(*document, document->parseURL(artworkImageSrc));
+    auto rendition = ImageRenditionOptions::forDocument(*document, document->parseURL(artworkImageSrc));
 
     m_artworkLoader = ArtworkImageLoader::create(*document, artworkImageSrc, [weakThis = WeakPtr { *this }, index, artworkImageSrc, rendition = WTF::move(rendition), artworks = WTF::move(artworks)](Image* image) mutable {
         RefPtr strongThis = weakThis;
         if (!strongThis)
             return;
-        auto concreteObjectSize = image ? MediaSessionArtworkSizing { }.resolve(image->naturalDimensions()) : ConcreteObjectSize::zero();
+        auto concreteObjectSize = image ? MediaSessionArtworkSizing { }.resolve(image->naturalDimensions(rendition)) : ConcreteObjectSize::zero();
         if (image && image->data() && !concreteObjectSize.isEmpty()) {
             auto size = flooredIntSize(concreteObjectSize.size());
             float imageScore = imageDimensionsScore(size);

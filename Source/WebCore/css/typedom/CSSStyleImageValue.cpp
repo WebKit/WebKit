@@ -59,6 +59,14 @@ Document* CSSStyleImageValue::document() const
     return m_document.get();
 }
 
+ImageRenditionOptions CSSStyleImageValue::renditionOptionsForSourceImage() const
+{
+    auto& url = m_cssValue->url();
+    if (RefPtr document = m_document)
+        return ImageRenditionOptions::forDocument(*document, url.resolved, borrow(url.modifiers.linkParameters.value)->span());
+    return ImageRenditionOptions::forParserContext(strictCSSParserContext(), url.resolved, borrow(url.modifiers.linkParameters.value)->span());
+}
+
 std::optional<DrawableImage> CSSStyleImageValue::drawableImage(const ImageSizingContext& sizing) const
 {
     RefPtr cachedImage = m_cssValue->cachedImage();
@@ -66,18 +74,8 @@ std::optional<DrawableImage> CSSStyleImageValue::drawableImage(const ImageSizing
     if (!image)
         return std::nullopt;
 
-    auto rendition = [&] {
-        auto& url = m_cssValue->url();
-        if (RefPtr document = m_document) {
-            auto rendition = ImageRenditionOptions::forDocument(*document);
-            rendition.setImageURL(*document, url.resolved, borrow(url.modifiers.linkParameters.value)->span());
-            return rendition;
-        }
-        ImageRenditionOptions rendition;
-        rendition.setImageURL(strictCSSParserContext(), url.resolved, borrow(url.modifiers.linkParameters.value)->span());
-        return rendition;
-    }();
-    auto concreteObjectSize = sizing.resolve(image->naturalDimensions());
+    auto rendition = renditionOptionsForSourceImage();
+    auto concreteObjectSize = sizing.resolve(image->naturalDimensions(rendition));
     return DrawableImage { image.releaseNonNull(), ImageDrawDescriptor { concreteObjectSize, WTF::move(rendition) } };
 }
 

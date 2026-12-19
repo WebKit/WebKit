@@ -636,7 +636,7 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
 
     auto imageSize = FloatSize { };
     if (RefPtr image = cachedImage->hasImage() ? cachedImage->image() : nullptr) {
-        auto naturalDimensions = image->naturalDimensions();
+        auto naturalDimensions = image->naturalDimensions(rendition);
         imageSize = { naturalDimensions.width.value_or(0), naturalDimensions.height.value_or(0) };
     }
     if ((!imageSize.width() || !imageSize.height()) && (!options.resizeWidth || !options.resizeHeight)) {

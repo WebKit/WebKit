@@ -43,9 +43,14 @@ class RenderBlockFlow;
 class Text;
 class WeakPtrImplWithEventTargetData;
 
+namespace Style {
+class Image;
+}
+
 using DOMHighResTimeStamp = double;
 
 struct PerElementImageData {
+    // Used to tell if the element already painted this image. A new Style::Image can be created for the same CachedImage.
     WeakPtr<CachedImage> image;
     FloatRect rect;
     Markable<MonotonicTime> loadTime;
@@ -64,8 +69,8 @@ public:
     LargestContentfulPaintData();
     ~LargestContentfulPaintData();
 
-    void didLoadImage(Element&, CachedImage*);
-    void didPaintImage(Element&, CachedImage*, FloatRect localRect);
+    void didLoadImage(Element&, const Style::Image*);
+    void didPaintImage(Element&, const Style::Image*, FloatRect localRect);
     void didPaintText(const RenderBlockFlow& formattingContextRoot, FloatRect localRect, bool isOnlyTextBoxForElement);
 
     RefPtr<LargestContentfulPaint> generateLargestContentfulPaintEntry(DOMHighResTimeStamp);
@@ -74,7 +79,7 @@ public:
 
 private:
 
-    static std::optional<float> effectiveVisualArea(const Element&, CachedImage*, FloatRect imageLocalRect, FloatRect intersectionRect, FloatSize viewportSize);
+    static std::optional<float> effectiveVisualArea(const Element&, const Style::Image*, FloatRect imageLocalRect, FloatRect intersectionRect, FloatSize viewportSize);
 
     static FloatRect computeViewportIntersectionRect(Element&, FloatRect localRect);
     static FloatRect computeViewportIntersectionRectForTextContainer(Element&, const WeakHashSet<Text, WeakPtrImplWithEventTargetData>&);
@@ -82,14 +87,14 @@ private:
     NODELETE static bool isEligibleForLargestContentfulPaint(const Element&, float effectiveVisualArea);
     NODELETE static bool canCompareWithLargestPaintArea(const Element&);
 
-    void potentiallyAddLargestContentfulPaintEntry(Element&, CachedImage*, FloatRect imageLocalRect, FloatRect intersectionRect, MonotonicTime loadTime, DOMHighResTimeStamp paintTimestamp, std::optional<FloatSize>& viewportSize);
+    void potentiallyAddLargestContentfulPaintEntry(Element&, const Style::Image*, FloatRect imageLocalRect, FloatRect intersectionRect, MonotonicTime loadTime, DOMHighResTimeStamp paintTimestamp, std::optional<FloatSize>& viewportSize);
 
     void scheduleRenderingUpdateIfNecessary(Element&);
 
     float m_largestPaintArea { 0 };
 
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_paintedTextRecords;
-    WeakHashMap<Element, Vector<WeakPtr<CachedImage>>, WeakPtrImplWithEventTargetData> m_pendingImageRecords;
+    WeakHashMap<Element, Vector<Ref<const Style::Image>>, WeakPtrImplWithEventTargetData> m_pendingImageRecords;
 
     RefPtr<LargestContentfulPaint> m_pendingEntry;
     bool m_haveNewCandidate { false };

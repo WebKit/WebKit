@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>Background images of different views of one SVG are sized by their own view's aspect ratio</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#background-size">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#natural-dimensions">
+<link rel="help" href="https://svgwg.org/svg2-draft/coords.html#SizingSVGInCSS">
+<link rel="match" href="svg-image-view-background-size-ref.html">
+<style>
+  div { width: 100px; height: 100px; margin: 10px; border: 1px solid; background-repeat: no-repeat }
+  #wide { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="400" height="400" fill="green"/></svg>#svgView(viewBox(0,0,100,50))'); background-size: 100px auto }
+  #tall { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="400" height="400" fill="green"/></svg>#svgView(viewBox(0,0,50,100))'); background-size: auto 100px }
+  #contain { background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="400" height="400" fill="green"/></svg>#svgView(viewBox(0,0,100,25))'); background-size: contain }
+</style>
+<div id="wide"></div>
+<div id="tall"></div>
+<div id="contain"></div>

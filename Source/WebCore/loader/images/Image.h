@@ -95,12 +95,12 @@ public:
     virtual ImageOrientation orientation() const { return ImageOrientation::Orientation::FromImage; }
 
     // https://drafts.csswg.org/css-images-3/#natural-dimensions
-    NaturalDimensions naturalDimensions(ImageOrientation requestedOrientation = ImageOrientation::Orientation::FromImage) const
+    NaturalDimensions naturalDimensions(const ImageRenditionOptions& rendition, ImageOrientation requestedOrientation = ImageOrientation::Orientation::FromImage) const
     {
         auto orientation = requestedOrientation.orientation() == ImageOrientation::Orientation::FromImage ? this->orientation() : requestedOrientation;
         if (orientation.orientation() == ImageOrientation::Orientation::FromImage)
             orientation = ImageOrientation::Orientation::None;
-        return unorientedNaturalDimensions().oriented(orientation);
+        return unorientedNaturalDimensions(rendition).oriented(orientation);
     }
 
     virtual bool usesConcreteObjectSizeAsViewport() const { return false; }
@@ -202,7 +202,7 @@ protected:
     virtual bool canReplaceData() const { return false; }
     virtual void dataReplaced() { }
 
-    virtual NaturalDimensions unorientedNaturalDimensions() const { return NaturalDimensions::none(); }
+    virtual NaturalDimensions unorientedNaturalDimensions(const ImageRenditionOptions&) const { return NaturalDimensions::none(); }
 
 private:
     RefPtr<FragmentedSharedBuffer> m_encodedImageData;

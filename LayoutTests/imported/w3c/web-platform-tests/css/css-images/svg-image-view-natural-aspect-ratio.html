@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<title>An SVG image's natural aspect ratio comes from the SVG view its URL selects</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#natural-dimensions">
+<link rel="help" href="https://svgwg.org/svg2-draft/coords.html#SizingSVGInCSS">
+<link rel="help" href="https://svgwg.org/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-drawimage">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="container"></div>
+<script>
+const svgURL = attributes => "data:image/svg+xml," + encodeURIComponent(`
+  <svg xmlns="http://www.w3.org/2000/svg" ${attributes}>
+    <view id="wide" viewBox="0 0 100 50"/>
+    <view id="a view" viewBox="0 0 100 25"/>
+    <view id="no-viewbox"/>
+    <rect id="rect" width="400" height="400" fill="green"/>
+  </svg>`);
+const square = svgURL('viewBox="0 0 100 100"');
+const wideView = square + "#svgView(viewBox(0,0,100,50))";
+
+function load(element, attribute, url) {
+  return new Promise((resolve, reject) => {
+    element.addEventListener("load", () => resolve(element), { once: true });
+    element.addEventListener("error", () => reject(new Error("The image failed to load")), { once: true });
+    element.setAttribute(attribute, url);
+  });
+}
+
+function testNaturalSize(url, expected, description) {
+  promise_test(async () => {
+    const image = await load(new Image, "src", url);
+    assert_array_equals([image.naturalWidth, image.naturalHeight], expected);
+  }, description);
+}
+
+testNaturalSize(wideView, [300, 150], "svgView() with a viewBox");
+testNaturalSize(square + "#svgView(viewBox(0%2C0%2C100%2C50))", [300, 150], "Percent-encoded svgView() with a viewBox");
+testNaturalSize(square + "#svgView(preserveAspectRatio(none))", [150, 150], "svgView() without a viewBox");
+testNaturalSize(square + "#svgView(viewBox(0,0,100))", [150, 150], "Invalid svgView()");
+testNaturalSize(square + "#svgView(viewBox(0,0,0,0))", [300, 150], "svgView() with an empty viewBox");
+testNaturalSize(wideView + ":~:param(--x, 1)", [300, 150], "svgView() before a fragment directive");
+testNaturalSize(square + "#wide", [300, 150], "view element with a viewBox");
+testNaturalSize(square + "#a%20view", [300, 75], "Percent-encoded ID of a view element");
+testNaturalSize(square + "#no-viewbox", [150, 150], "view element without a viewBox");
+testNaturalSize(square + "#rect", [150, 150], "Element that isn't a view");
+testNaturalSize(square + "#xywh=0,0,100,50", [300, 150], "Spatial media fragment");
+testNaturalSize(svgURL("") + "#wide", [300, 150], "View of an SVG without a viewBox");
+testNaturalSize(svgURL('width="100" height="100"') + "#wide", [100, 100], "View of an SVG with a natural width and height");
+
+promise_test(async t => {
+  container.innerHTML = '<input type="image">';
+  t.add_cleanup(() => container.replaceChildren());
+  const input = container.firstChild;
+  await load(input, "src", wideView);
+  input.style.display = "none";
+  assert_greater_than(input.height, 0);
+  assert_equals(input.width / input.height, 2);
+}, "input element that isn't rendered");
+
+// The view fills a canvas that is 400px wide to a height of 200px.
+function checkDrawnSize(source) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 400;
+  canvas.height = 300;
+  const context = canvas.getContext("2d");
+  context.drawImage(source, 0, 0);
+  const alphaAt = (x, y) => context.getImageData(x, y, 1, 1).data[3];
+  assert_equals(alphaAt(5, 5), 255, "top left");
+  assert_equals(alphaAt(395, 195), 255, "bottom right");
+  assert_equals(alphaAt(200, 205), 0, "below");
+}
+
+promise_test(async () => {
+  checkDrawnSize(await load(new Image, "src", wideView));
+}, "drawImage() of an img element");
+
+async function appendSVGImage(t) {
+  container.innerHTML = '<svg><image width="100"/></svg>';
+  t.add_cleanup(() => container.replaceChildren());
+  return load(container.querySelector("image"), "href", wideView);
+}
+
+promise_test(async t => {
+  checkDrawnSize(await appendSVGImage(t));
+}, "drawImage() of an SVG image element");
+
+promise_test(async t => {
+  const box = (await appendSVGImage(t)).getBBox();
+  assert_array_equals([box.width, box.height], [100, 50]);
+}, "Bounding box of an SVG image element without a height");
+</script>

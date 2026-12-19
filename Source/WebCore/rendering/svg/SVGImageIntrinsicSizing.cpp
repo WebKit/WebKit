@@ -40,21 +40,34 @@
 
 namespace WebCore {
 
-SVGImageIntrinsicSizing resolveSVGImageIntrinsicSizing(CachedImage& cachedImage, float usedZoom)
+struct SVGImageIntrinsicSizing {
+    enum class HasRatio : bool { No, Yes };
+
+    FloatSize size;
+    FloatSize ratio;
+    HasRatio hasRatio { HasRatio::No };
+};
+
+// CSS Images Level 3 default sizing algorithm for <svg:image> sources.
+// https://www.w3.org/TR/css-images-3/#default-sizing-algorithm
+//
+// HasRatio distinguishes a real intrinsic aspect ratio from the 300x150 fallback: callers must not
+// resolve 'auto' dimensions against a fallback ratio, or they get the wrong size.
+static SVGImageIntrinsicSizing resolveSVGImageIntrinsicSizing(const SVGImageElement& imageElement, CachedImage& cachedImage, float usedZoom)
 {
     using HasRatio = SVGImageIntrinsicSizing::HasRatio;
+
+    Ref document = imageElement.document();
+    auto naturalDimensions = cachedImage.naturalDimensions(ImageRenditionOptions::forDocument(document, document->encodingParseURL(imageElement.imageSourceURL())));
 
     RefPtr image = cachedImage.image();
 
     // Raster (non-SVG) sources: the intrinsic size *is* the ratio.
     if (!image || !image->isSVGImage()) {
-        auto naturalDimensions = cachedImage.naturalDimensions();
         auto size = naturalDimensions.width && naturalDimensions.height ? FloatSize { *naturalDimensions.width, *naturalDimensions.height } : FloatSize { };
         size.scale(usedZoom);
         return { size, size, size.isEmpty() ? HasRatio::No : HasRatio::Yes };
     }
-
-    auto naturalDimensions = image->naturalDimensions();
 
     auto concreteObjectSize = SVGImageElementSizing { }.resolve(naturalDimensions);
 
@@ -69,7 +82,7 @@ FloatRect calculateSVGImageObjectBoundingBox(const SVGImageElement& imageElement
 {
     SVGImageIntrinsicSizing sizing;
     if (RefPtr protectedCachedImage = cachedImage)
-        sizing = resolveSVGImageIntrinsicSizing(*protectedCachedImage, style.usedZoom());
+        sizing = resolveSVGImageIntrinsicSizing(imageElement, *protectedCachedImage, style.usedZoom());
 
     SVGLengthContext lengthContext(&imageElement);
 
@@ -102,7 +115,7 @@ static NaturalDimensions calculateSVGImageNaturalDimensions(const Style::Image& 
     if (styleImage.errorOccurred()) {
         if (RefPtr cachedImage = styleImage.cachedImage()) {
             if (RefPtr image = cachedImage->image())
-                return image->naturalDimensions(renderer.imageOrientation());
+                return image->naturalDimensions(styleImage.renditionOptionsForRenderer(renderer), renderer.imageOrientation());
         }
     }
     return styleImage.naturalDimensions(renderer, SVGImageElementSizing { });

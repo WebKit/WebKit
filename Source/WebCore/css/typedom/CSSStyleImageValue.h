@@ -49,6 +49,7 @@ public:
     void serialize(StringBuilder&, OptionSet<SerializationArguments>) const final;
 
     CachedImage* image() { return m_cssValue->cachedImage(); }
+    ImageRenditionOptions renditionOptionsForSourceImage() const;
     std::optional<DrawableImage> drawableImage(const ImageSizingContext&) const;
     NODELETE Document* document() const;
     
