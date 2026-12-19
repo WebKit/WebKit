@@ -1,0 +1,10 @@
+Test that ApplePaySession ignores ApplePayPaymentRequest.referenceMerchantSession when ApplePayReferenceSessionEnabled is off.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS internals.mockPaymentCoordinator.referenceMerchantSession is null
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

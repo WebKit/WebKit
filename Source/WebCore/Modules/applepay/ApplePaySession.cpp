@@ -68,6 +68,7 @@
 #include "PaymentRequestValidator.h"
 #include "SecurityOrigin.h"
 #include "UserGestureIndicator.h"
+#include <JavaScriptCore/JSONObject.h>
 #include <wtf/Borrow.h>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -341,6 +342,19 @@ static ExceptionOr<ApplePaySessionPaymentRequest> convertAndValidate(Document& d
         result.setDisbursementRequest(WTF::move(*paymentRequest.disbursementRequest));
 #endif
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    if (paymentRequest.referenceMerchantSession) {
+        auto* globalObject = document.globalObject();
+        auto scope = DECLARE_THROW_SCOPE(globalObject->vm());
+        auto referenceMerchantSession = JSONStringify(globalObject, paymentRequest.referenceMerchantSession.get(), 0);
+        if (scope.exception())
+            return Exception { ExceptionCode::ExistingExceptionError };
+        if (referenceMerchantSession.isNull())
+            return Exception { ExceptionCode::TypeError, "referenceMerchantSession is not a valid reference merchant session."_s };
+        result.setReferenceMerchantSession(WTF::move(referenceMerchantSession));
+    }
+#endif
+
     // FIXME: Merge this validation into the validation we are doing above.
     constexpr OptionSet fieldsToValidate = {
         PaymentRequestValidator::Field::MerchantCapabilities,
@@ -487,6 +501,12 @@ ExceptionOr<Ref<ApplePaySession>> ApplePaySession::create(Document& document, un
     auto convertedPaymentRequest = convertAndValidate(document, version, WTF::move(paymentRequest), protect(document.page()->paymentCoordinator()).get());
     if (convertedPaymentRequest.hasException())
         return convertedPaymentRequest.releaseException();
+
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    // Serializing referenceMerchantSession can run page script, which can detach the frame.
+    if (!document.page())
+        return Exception { ExceptionCode::InvalidAccessError, "Frame is detached"_s };
+#endif
 
     auto session = adoptRef(*new ApplePaySession(document, version, convertedPaymentRequest.releaseReturnValue()));
     session->suspendIfNeeded();

@@ -139,6 +139,10 @@ public:
     const std::optional<bool> isDelegatedRequest() const { return m_isDelegatedRequest; }
 #endif
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    const String& referenceMerchantSession() const LIFETIME_BOUND { return m_referenceMerchantSession; }
+#endif
+
     bool installmentConfigurationReturnsNil() const;
 
 private:
@@ -244,6 +248,10 @@ private:
     String m_completedDelegateSession;
     bool m_delegateValidationCompleted { false };
     bool m_showingDelegatedWebCheckout { false };
+#endif
+
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    String m_referenceMerchantSession;
 #endif
 };
 

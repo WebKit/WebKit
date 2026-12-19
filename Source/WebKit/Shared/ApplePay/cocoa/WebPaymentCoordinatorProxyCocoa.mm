@@ -408,6 +408,12 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         [result setIsDelegatedRequest:*isDelegatedRequest];
 #endif
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    // FIXME: <rdar://194653614> (Remove PKPaymentRequest referenceMerchantSessionData staging code from WebKit)
+    if (auto& referenceMerchantSession = paymentRequest.referenceMerchantSession(); !referenceMerchantSession.isNull() && hostAppHasWebBrowserEntitlement() && [result respondsToSelector:@selector(setReferenceMerchantSessionData:)])
+        [result setReferenceMerchantSessionData:referenceMerchantSession.createNSString().get()];
+#endif
+
     return result;
 }
 

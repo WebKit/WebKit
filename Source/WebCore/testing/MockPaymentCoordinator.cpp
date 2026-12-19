@@ -160,6 +160,10 @@ bool MockPaymentCoordinator::showPaymentUI(const URL&, const Vector<URL>&, const
     m_isDelegatedRequest = request.isDelegatedRequest();
 #endif
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    m_referenceMerchantSession = request.referenceMerchantSession();
+#endif
+
     RefPtr page = m_page.get();
     if (!page)
         return false;

@@ -1,0 +1,17 @@
+Test that ApplePaySession passes ApplePayPaymentRequest.referenceMerchantSession to the payment coordinator.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS internals.mockPaymentCoordinator.referenceMerchantSession is null
+PASS internals.mockPaymentCoordinator.referenceMerchantSession is null
+PASS internals.mockPaymentCoordinator.referenceMerchantSession is "{\"session\":\"session\"}"
+PASS thrownError(ApplePaySession, requestWithSession(null)).name is "TypeError"
+PASS thrownError(ApplePaySession, requestWithSession('session')).name is "TypeError"
+PASS thrownError(ApplePaySession, requestWithSession(throwingSession)).message is "toJSON threw"
+PASS thrownError(ApplePaySession, requestWithSession(undefinedSession)).message is "referenceMerchantSession is not a valid reference merchant session."
+PASS thrownError(frame.contentWindow.ApplePaySession, requestWithSession(detachingSession)).message is "Frame is detached"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
