@@ -45,6 +45,7 @@ public:
     NODELETE WEBCORE_EXPORT String href() const;
     WEBCORE_EXPORT MediaList& media() const;
     WEBCORE_EXPORT CSSStyleSheet* styleSheet() const;
+    CSSStyleSheet* styleSheetIfExists() const { return m_styleSheetCSSOMWrapper.get(); }
     String layerName() const;
     NODELETE String supportsText() const;
 

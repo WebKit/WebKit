@@ -533,6 +533,17 @@ Style::Scope* CSSStyleSheet::styleScope()
     return m_styleScope.get();
 }
 
+void CSSStyleSheet::setStyleScope(Style::Scope* scope)
+{
+    m_styleScope = scope;
+    for (auto& rule : m_childRuleCSSOMWrappers) {
+        if (RefPtr importRule = dynamicDowncast<CSSImportRule>(rule)) {
+            if (RefPtr sheet = importRule->styleSheetIfExists())
+                sheet->setStyleScope(scope);
+        }
+    }
+}
+
 void CSSStyleSheet::clearChildRuleCSSOMWrappers()
 {
     m_childRuleCSSOMWrappers.clear();
