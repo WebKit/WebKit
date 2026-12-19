@@ -905,6 +905,10 @@ void WebLoaderStrategy::loadResourceSynchronously(FrameLoader& frameLoader, WebC
     loadParameters.options = options;
     loadParameters.sourceOrigin = document->securityOrigin();
     loadParameters.topOrigin = document->topOrigin();
+    loadParameters.frameURL = document->url();
+#if ENABLE(CONTENT_EXTENSIONS) || (ENABLE(CONTENT_FILTERING) && HAVE(WEBCONTENTRESTRICTIONS))
+    loadParameters.mainDocumentURL = page->mainFrameURL();
+#endif
     if (!document->shouldBypassMainWorldContentSecurityPolicy()) {
         if (CheckedPtr contentSecurityPolicy = document->contentSecurityPolicy())
             loadParameters.cspResponseHeaders = contentSecurityPolicy->responseHeaders();

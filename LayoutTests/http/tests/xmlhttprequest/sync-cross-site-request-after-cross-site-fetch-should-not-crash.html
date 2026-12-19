@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("A synchronous cross-site XMLHttpRequest after a cross-site fetch() should not crash.");
+jsTestIsAsync = true;
+
+const url = "http://localhost:8000/xmlhttprequest/resources/access-control-basic-allow-star.cgi";
+var xhr;
+fetch(url, { mode: "no-cors" }).finally(() => {
+    xhr = new XMLHttpRequest();
+    xhr.open("GET", url, false);
+    xhr.send();
+    shouldBe("xhr.status", "200");
+    finishJSTest();
+});
+</script>
