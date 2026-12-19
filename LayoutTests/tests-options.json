@@ -10574,6 +10574,18 @@
     "imported/w3c/web-platform-tests/selection/addRange-56.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/selection/bidi/caret-around-contenteditable-false.tentative.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/selection/bidi/caret-multiline-plaintext.tentative.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/selection/bidi/textarea-bidi-line-start.tentative.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/selection/bidi/textarea-bidi-navigation.tentative.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/selection/collapse-00.html": [
         "slow"
     ],
@@ -10596,6 +10608,9 @@
         "slow"
     ],
     "imported/w3c/web-platform-tests/selection/extend-40.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/selection/longpress-selection.html": [
         "slow"
     ],
     "imported/w3c/web-platform-tests/selection/onselectstart-on-key-in-contenteditable.html": [

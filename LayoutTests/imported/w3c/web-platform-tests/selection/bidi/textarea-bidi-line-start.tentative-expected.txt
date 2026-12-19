@@ -1,0 +1,6 @@
+
+
+PASS Wait for document load
+PASS textarea dir=ltr unicode-bidi:plaintext (Hello / Hebrew): Left and Right distinct at line 2 start
+PASS textarea dir=ltr unicode-bidi:plaintext (Hello / Hebrew): Left+Right reversible at line 2 start
+

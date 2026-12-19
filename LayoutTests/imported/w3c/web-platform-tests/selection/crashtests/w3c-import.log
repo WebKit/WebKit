@@ -15,6 +15,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/selection/crashtests/find-soft-hyphen-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/selection/crashtests/find-whole-word-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/selection/crashtests/find-with-moving-iframe.html
+/LayoutTests/imported/w3c/web-platform-tests/selection/crashtests/focus-change-with-dirty-slot-assignment-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/selection/crashtests/marquee-ua-shadow-slot-range-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/selection/crashtests/move-track-from-video-after-selection-setBaseAndExtent-from-outside-video-to-before-track.html
 /LayoutTests/imported/w3c/web-platform-tests/selection/crashtests/selectall-and-find-svg-text-on-selectstart.html
 /LayoutTests/imported/w3c/web-platform-tests/selection/crashtests/selection-add-range-collapsed-in-unassigned-node-and-shadow-has-no-content.html

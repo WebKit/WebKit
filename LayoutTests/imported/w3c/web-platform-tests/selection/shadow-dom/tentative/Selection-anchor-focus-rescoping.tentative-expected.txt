@@ -1,0 +1,26 @@
+Light text
+Slotted text
+Outer AOuter B
+
+PASS Document tree, setBaseAndExtent(lightText, 1, lightText, 5): anchor is (lightText, 1), focus is (lightText, 5)
+PASS Slotted node, setBaseAndExtent(slottedText, 1, slottedText, 5): anchor is (slottedText, 1), focus is (slottedText, 5)
+PASS Slotted node, setBaseAndExtent(slottedText, 5, slottedText, 1): anchor is (slottedText, 5), focus is (slottedText, 1)
+PASS Slotted nodes in reverse order, setBaseAndExtent(outerAText, 1, outerBText, 3): anchor is (outerAText, 1), focus is (outerBText, 3)
+PASS Slotted nodes in reverse order, setBaseAndExtent(outerBText, 3, outerAText, 1): anchor is (outerBText, 3), focus is (outerAText, 1)
+PASS Open shadow tree, setBaseAndExtent(openShadowText, 1, openShadowText, 5): anchorNode and focusNode are rescoped out of the shadow tree
+FAIL Open shadow tree, setBaseAndExtent(openShadowText, 1, openShadowText, 5): anchor is (body, index of openHost), focus is (body, index of openHost + 1) assert_equals: focusOffset expected 4 but got 3
+PASS Open shadow tree, setBaseAndExtent(openShadowText, 5, openShadowText, 1): anchorNode and focusNode are rescoped out of the shadow tree
+FAIL Open shadow tree, setBaseAndExtent(openShadowText, 5, openShadowText, 1): anchor is (body, index of openHost + 1), focus is (body, index of openHost) assert_equals: anchorOffset expected 4 but got 3
+PASS Closed shadow tree, setBaseAndExtent(closedShadowText, 1, closedShadowText, 5): anchorNode and focusNode are rescoped out of the shadow tree
+FAIL Closed shadow tree, setBaseAndExtent(closedShadowText, 1, closedShadowText, 5): anchor is (body, index of closedHost), focus is (body, index of closedHost + 1) assert_equals: focusOffset expected 6 but got 5
+PASS Nested shadow tree, setBaseAndExtent(innerShadowText, 1, innerShadowText, 5): anchorNode and focusNode are rescoped out of the shadow tree
+FAIL Nested shadow tree, setBaseAndExtent(innerShadowText, 1, innerShadowText, 5): anchor is (body, index of outerHost), focus is (body, index of outerHost + 1) assert_equals: focusOffset expected 8 but got 7
+PASS Nested shadow tree, setBaseAndExtent(innerShadowText, 5, innerShadowText, 1): anchorNode and focusNode are rescoped out of the shadow tree
+FAIL Nested shadow tree, setBaseAndExtent(innerShadowText, 5, innerShadowText, 1): anchor is (body, index of outerHost + 1), focus is (body, index of outerHost) assert_equals: anchorOffset expected 8 but got 7
+PASS Outer shadow tree, into a child of the inner host, setBaseAndExtent(outerShadowText, 1, innerAText, 3): anchorNode and focusNode are rescoped out of the shadow tree
+FAIL Outer shadow tree, into a child of the inner host, setBaseAndExtent(outerShadowText, 1, innerAText, 3): anchor is (body, index of outerHost), focus is (body, index of outerHost + 1) assert_equals: focusOffset expected 8 but got 7
+PASS Outer shadow tree, slotted nodes in reverse order, setBaseAndExtent(innerAText, 1, innerBText, 3): anchorNode and focusNode are rescoped out of the shadow tree
+FAIL Outer shadow tree, slotted nodes in reverse order, setBaseAndExtent(innerAText, 1, innerBText, 3): anchor is (body, index of outerHost), focus is (body, index of outerHost + 1) assert_equals: focusOffset expected 8 but got 7
+PASS Outer shadow tree, slotted nodes in reverse order, setBaseAndExtent(innerBText, 3, innerAText, 1): anchorNode and focusNode are rescoped out of the shadow tree
+FAIL Outer shadow tree, slotted nodes in reverse order, setBaseAndExtent(innerBText, 3, innerAText, 1): anchor is (body, index of outerHost + 1), focus is (body, index of outerHost) assert_equals: anchorOffset expected 8 but got 7
+

@@ -1,0 +1,8 @@
+abc אבג def
+
+PASS Wait for document load
+PASS Single RTL plaintext line with embedded LTR run: ArrowLeft sweep
+PASS Single RTL plaintext line with embedded LTR run: ArrowRight sweep
+PASS Single LTR plaintext line with embedded RTL run: ArrowRight sweep
+PASS Single LTR plaintext line with embedded RTL run: ArrowLeft sweep
+

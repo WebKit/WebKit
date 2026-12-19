@@ -1,0 +1,10 @@
+CancelTarget
+ShiftTarget
+UnselectableTarget
+SelectableTarget
+
+FAIL Gesture long-press with canceled selectstart should not change selection assert_equals: selectstart should only be dispatched once expected 1 but got 0
+FAIL Gesture long-press with layout shift during selectstart should select target word assert_equals: Selection should select the original target word despite layout shift expected "ShiftTarget" but got ""
+FAIL Gesture long-press with pending user-select change to text should select target word assert_equals: Pending user-select: text style change should allow word selection expected "UnselectableTarget" but got ""
+PASS Gesture long-press with pending user-select change to none should not select text
+

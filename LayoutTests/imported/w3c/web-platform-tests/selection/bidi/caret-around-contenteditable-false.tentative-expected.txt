@@ -1,0 +1,23 @@
+abcאבגdef
+
+PASS Wait for document load
+PASS RTL paragraph with inline contenteditable=false: ArrowLeft sweep
+PASS RTL paragraph with inline contenteditable=false: ArrowRight sweep
+PASS RTL paragraph with inline contenteditable=false: forward Shift+Arrow round-trip
+PASS RTL paragraph with inline contenteditable=false: backward Shift+Arrow round-trip
+PASS LTR paragraph with inline contenteditable=false: ArrowRight sweep
+PASS LTR paragraph with inline contenteditable=false: ArrowLeft sweep
+PASS LTR paragraph with inline contenteditable=false: Shift+ArrowRight round-trip
+PASS Embedded LTR in RTL before inline contenteditable=false: Left and Right distinct
+FAIL Embedded LTR in RTL before inline contenteditable=false: Right+Left reversible assert_equals: Embedded LTR in RTL before inline chip (Right+Left): right then left did not return to start (0@1 -> 0.2@1 -> 0@2) expected "0@1" but got "0@2"
+PASS Embedded LTR in RTL before inline contenteditable=false: Left+Right reversible
+PASS Embedded LTR in RTL before inline contenteditable=false: Shift+Left and Shift+Right distinct
+PASS Embedded RTL in LTR before inline contenteditable=false: Left and Right distinct
+FAIL Embedded RTL in LTR before inline contenteditable=false: Left+Right reversible assert_equals: Embedded RTL in LTR before inline chip (Left+Right): left then right did not return to start (0@1 -> 0.2@1 -> 0@2) expected "0@1" but got "0@2"
+PASS Embedded RTL in LTR before inline contenteditable=false: Right+Left reversible
+PASS Embedded RTL in LTR before inline contenteditable=false: Shift+Left and Shift+Right distinct
+PASS Adjacent non-editable RTL inline span without spaces: ArrowRight sweep
+PASS Adjacent non-editable RTL inline span without spaces: ArrowLeft sweep
+PASS Adjacent non-editable RTL inline span without spaces: word ArrowRight sweep
+PASS Adjacent non-editable RTL inline span without spaces: word ArrowLeft sweep
+

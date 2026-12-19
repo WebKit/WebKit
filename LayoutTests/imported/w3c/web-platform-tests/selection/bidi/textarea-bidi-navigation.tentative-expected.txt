@@ -1,0 +1,10 @@
+
+
+PASS Wait for document load
+PASS textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): Shift+word grows and shrinks back
+PASS textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): word ArrowRight sweep
+PASS textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): plain ArrowRight sweep
+PASS textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): Shift+ArrowRight round-trip
+PASS textarea dir=rtl unicode-bidi:plaintext blank line: plain ArrowLeft sweep
+PASS textarea dir=rtl unicode-bidi:plaintext digit-only line: plain ArrowLeft sweep
+
