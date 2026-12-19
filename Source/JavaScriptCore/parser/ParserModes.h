@@ -195,11 +195,6 @@ ALWAYS_INLINE bool isGeneratorMethodParseMode(SourceParseMode parseMode)
         SourceParseMode::GeneratorWrapperMethodMode).contains(parseMode);
 }
 
-ALWAYS_INLINE bool isAsyncMethodParseMode(SourceParseMode parseMode)
-{
-    return SourceParseModeSet(SourceParseMode::AsyncMethodMode).contains(parseMode);
-}
-    
 ALWAYS_INLINE bool isAsyncGeneratorMethodParseMode(SourceParseMode parseMode)
 {
     return SourceParseModeSet(SourceParseMode::AsyncGeneratorWrapperMethodMode).contains(parseMode);
