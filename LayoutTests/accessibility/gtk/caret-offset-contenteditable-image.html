@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script src="../../resources/js-test.js"></script>
+<style>
+#generated::before { content: "ABC"; }
+</style>
+<div id="image" contenteditable>foo <img> bar &ndash; baz</div>
+<div id="hidden" contenteditable>foo<span style="visibility: hidden">ABC</span>baz</div>
+<div id="generated" contenteditable>foobaz</div>
+<p id="description"></p>
+<div id="console"></div>
+<script>
+description("AT-SPI editable text and caret offsets should include images and exclude hidden and CSS-generated text.");
+
+let accessible, caretOffset;
+async function checkEditor(id, expectedText, expectedOffset)
+{
+    debug("Checking " + id);
+    const editor = document.getElementById(id);
+    editor.focus();
+    accessible = accessibilityController.focusedElement;
+    caretOffset = undefined;
+    accessible.addNotificationListener((name, offset) => {
+        if (name === "AXTextCaretMoved")
+            caretOffset = offset;
+    });
+    shouldBeEqualToString("accessible.stringValue", "AXValue: " + expectedText);
+    getSelection().collapse(editor.lastChild, editor.lastChild.length);
+    await shouldBecomeEqual("caretOffset", String(expectedOffset));
+    accessible.removeNotificationListener();
+}
+
+if (window.accessibilityController) {
+    jsTestIsAsync = true;
+    (async () => {
+        await checkEditor("image", "foo <obj> bar – baz", 15);
+        await checkEditor("hidden", "foobaz", 6);
+        await checkEditor("generated", "foobaz", 6);
+        finishJSTest();
+    })();
+}
+</script>

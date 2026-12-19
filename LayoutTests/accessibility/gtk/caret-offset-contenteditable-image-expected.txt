@@ -1,0 +1,21 @@
+foo  bar – baz
+foobaz
+foobaz
+AT-SPI editable text and caret offsets should include images and exclude hidden and CSS-generated text.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Checking image
+PASS accessible.stringValue is "AXValue: foo <obj> bar – baz"
+PASS caretOffset became 15
+Checking hidden
+PASS accessible.stringValue is "AXValue: foobaz"
+PASS caretOffset became 6
+Checking generated
+PASS accessible.stringValue is "AXValue: foobaz"
+PASS caretOffset became 6
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
