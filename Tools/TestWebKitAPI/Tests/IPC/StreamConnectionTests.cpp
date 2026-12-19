@@ -711,10 +711,8 @@ TEST_P(StreamMessageTest, SendAsyncReplyCancel)
     }
     m_clientConnection->invalidate();
     workQueueWait.signal();
-    // FIXME: this should be more consistent: the async replies are asynchronous, and they cannot be invoked at the
-    // point of invalidate as that is not always guaranteed to be in safe call stack.
-    // They should be scheduled during invalidate() and ran from the event loop.
-    // EXPECT_EQ(0u, replies.size());
+    // The cancelled replies are not delivered inside invalidate(), but later from the run loop.
+    EXPECT_EQ(0u, replies.size());
 
     while (replies.size() < 55u)
         RunLoop::currentSingleton().cycle();
