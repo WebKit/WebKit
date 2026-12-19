@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("Tests that script run while converting the keys passed to IDBCursor.continuePrimaryKey() cannot abort the transaction or iterate the cursor out from under it.");
+jsTestIsAsync = true;
+
+function arrayKeyWithGetter(getter)
+{
+    const key = [0];
+    Object.defineProperty(key, 0, { get: getter });
+    return key;
+}
+
+function populate(db)
+{
+    const store = db.createObjectStore("store");
+    store.createIndex("index", "value");
+    store.put({ value: 1 }, 1);
+    store.put({ value: 1 }, 2);
+    store.put({ value: 1 }, 3);
+}
+
+function openDatabase(name, onUpgrade)
+{
+    return new Promise(resolve => {
+        const deleteRequest = indexedDB.deleteDatabase(name);
+        deleteRequest.onsuccess = () => {
+            const openRequest = indexedDB.open(name);
+            openRequest.onupgradeneeded = event => onUpgrade(event, resolve);
+            openRequest.onsuccess = () => resolve(openRequest.result);
+            openRequest.onerror = () => resolve(null);
+        };
+    });
+}
+
+function runInTransaction(db, callback)
+{
+    return new Promise(resolve => {
+        const transaction = db.transaction("store", "readwrite");
+        let firstCursor = true;
+        const request = transaction.objectStore("store").index("index").openCursor();
+        request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor || !firstCursor)
+                return;
+            firstCursor = false;
+            callback(transaction, cursor);
+        };
+        transaction.oncomplete = () => resolve("complete");
+        transaction.onabort = () => resolve("abort");
+    });
+}
+
+async function abortInGetter()
+{
+    debug("Abort from a key getter:");
+    const db = await openDatabase("cursor-continuePrimaryKey-reentrant-1", event => populate(event.target.result));
+    const result = await runInTransaction(db, (transaction, cursor) => {
+        globalThis.cursor = cursor;
+        globalThis.key = arrayKeyWithGetter(() => { transaction.abort(); return 1; });
+        shouldThrowErrorName("cursor.continuePrimaryKey(key, 2)", "TransactionInactiveError");
+    });
+    globalThis.result = result;
+    shouldBeEqualToString("result", "abort");
+    db.close();
+}
+
+async function reentrantContinueInGetter()
+{
+    debug("");
+    debug("Reentrant continuePrimaryKey() from a key getter:");
+    const db = await openDatabase("cursor-continuePrimaryKey-reentrant-2", event => populate(event.target.result));
+    const result = await runInTransaction(db, (transaction, cursor) => {
+        globalThis.cursor = cursor;
+        globalThis.key = arrayKeyWithGetter(() => {
+            shouldNotThrow("cursor.continuePrimaryKey([1], 2)");
+            return 1;
+        });
+        shouldThrowErrorName("cursor.continuePrimaryKey(key, 2)", "InvalidStateError");
+    });
+    globalThis.result = result;
+    shouldBeEqualToString("result", "complete");
+    db.close();
+}
+
+async function abortVersionChangeInGetter()
+{
+    debug("");
+    debug("Abort a version change transaction from a key getter:");
+    await openDatabase("cursor-continuePrimaryKey-reentrant-3", (event, resolve) => {
+        const transaction = event.target.transaction;
+        populate(event.target.result);
+        const request = transaction.objectStore("store").index("index").openCursor();
+        request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor)
+                return;
+            request.onsuccess = null;
+            globalThis.cursor = cursor;
+            globalThis.key = arrayKeyWithGetter(() => { transaction.abort(); return 1; });
+            shouldThrowErrorName("cursor.continuePrimaryKey(key, 2)", "TransactionInactiveError");
+        };
+        transaction.onabort = () => resolve(null);
+    });
+}
+
+(async () => {
+    await abortInGetter();
+    await reentrantContinueInGetter();
+    await abortVersionChangeInGetter();
+    finishJSTest();
+})();
+</script>
+</body>
+</html>
