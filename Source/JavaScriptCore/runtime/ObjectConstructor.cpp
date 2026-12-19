@@ -276,6 +276,39 @@ JSC_DEFINE_HOST_FUNCTION(objectConstructorKeys, (JSGlobalObject* globalObject, C
     RELEASE_AND_RETURN(scope, JSValue::encode(ownPropertyKeys(globalObject, object, PropertyNameMode::Strings, DontEnumPropertiesMode::Exclude)));
 }
 
+static ALWAYS_INLINE bool canGetOwnPropertiesFromStructure(JSObject* object)
+{
+    Structure* structure = object->structure();
+    return !structure->typeInfo().overridesGetOwnPropertySlot()
+        && !structure->typeInfo().overridesAnyFormOfGetOwnPropertyNames()
+        && !structure->isDictionary()
+        && !object->hasNonReifiedStaticProperties()
+        && !object->canHaveExistingOwnIndexedProperties();
+}
+
+using OwnPropertyEntries = Vector<PropertyTableEntry, 16>;
+
+static ALWAYS_INLINE OwnPropertyEntries getOwnPropertiesFromStructure(VM& vm, Structure* structure)
+{
+    OwnPropertyEntries entries;
+    bool foundSymbol = false;
+    structure->forEachProperty(vm, [&](const PropertyTableEntry& entry) -> bool {
+        if (entry.key()->isSymbol())
+            foundSymbol = true;
+        else
+            entries.append(entry);
+        return true;
+    });
+    if (foundSymbol) {
+        structure->forEachProperty(vm, [&](const PropertyTableEntry& entry) -> bool {
+            if (entry.key()->isSymbol() && !PropertyName(entry.key()).isPrivateName())
+                entries.append(entry);
+            return true;
+        });
+    }
+    return entries;
+}
+
 void objectAssignGeneric(JSGlobalObject* globalObject, VM& vm, JSObject* target, JSObject* source)
 {
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -283,22 +316,21 @@ void objectAssignGeneric(JSGlobalObject* globalObject, VM& vm, JSObject* target,
     // [[GetOwnPropertyNames]], [[Get]] etc. could modify target object and invalidate this assumption.
     // For example, [[Get]] of source object could configure setter to target object. So disable the fast path.
 
-    PropertyNameArrayBuilder properties(vm, PropertyNameMode::StringsAndSymbols, PrivateSymbolMode::Exclude);
-    source->methodTable()->getOwnPropertyNames(source, globalObject, properties, DontEnumPropertiesMode::Include);
-    RETURN_IF_EXCEPTION(scope, void());
+    auto put = [&](PropertyName propertyName, JSValue value) ALWAYS_INLINE_LAMBDA {
+        PutPropertySlot putPropertySlot(target, true);
+        target->putInline(globalObject, propertyName, value, putPropertySlot);
+    };
 
-    unsigned numProperties = properties.size();
-    for (unsigned j = 0; j < numProperties; j++) {
-        const auto& propertyName = properties[j];
+    auto getAndPut = [&](PropertyName propertyName) ALWAYS_INLINE_LAMBDA {
         ASSERT(!propertyName.isPrivateName());
 
         PropertySlot slot(source, PropertySlot::InternalMethodType::GetOwnProperty);
         bool hasProperty = source->methodTable()->getOwnPropertySlot(source, globalObject, propertyName, slot);
         RETURN_IF_EXCEPTION(scope, void());
         if (!hasProperty)
-            continue;
+            return;
         if (slot.attributes() & PropertyAttribute::DontEnum)
-            continue;
+            return;
 
         JSValue value;
         if (!slot.isTaintedByOpaqueObject()) [[likely]]
@@ -307,8 +339,32 @@ void objectAssignGeneric(JSGlobalObject* globalObject, VM& vm, JSObject* target,
             value = source->get(globalObject, propertyName);
         RETURN_IF_EXCEPTION(scope, void());
 
-        PutPropertySlot putPropertySlot(target, true);
-        target->putInline(globalObject, propertyName, value, putPropertySlot);
+        put(propertyName, value);
+    };
+
+    if (canGetOwnPropertiesFromStructure(source)) {
+        Structure* sourceStructure = source->structure();
+        EnsureStillAliveScope sourceStructureScope(sourceStructure);
+        for (const auto& entry : getOwnPropertiesFromStructure(vm, sourceStructure)) {
+            PropertyName propertyName(entry.key());
+            if (source->structure() == sourceStructure && !(entry.attributes() & PropertyAttribute::AccessorOrCustomAccessorOrValue)) [[likely]] {
+                if (entry.attributes() & PropertyAttribute::DontEnum)
+                    continue;
+                put(propertyName, source->getDirect(entry.offset()));
+            } else
+                getAndPut(propertyName);
+            RETURN_IF_EXCEPTION(scope, void());
+        }
+        return;
+    }
+
+    PropertyNameArrayBuilder properties(vm, PropertyNameMode::StringsAndSymbols, PrivateSymbolMode::Exclude);
+    source->methodTable()->getOwnPropertyNames(source, globalObject, properties, DontEnumPropertiesMode::Include);
+    RETURN_IF_EXCEPTION(scope, void());
+
+    unsigned numProperties = properties.size();
+    for (unsigned j = 0; j < numProperties; j++) {
+        getAndPut(properties[j]);
         RETURN_IF_EXCEPTION(scope, void());
     }
 }
