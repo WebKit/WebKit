@@ -1,0 +1,5 @@
+
+PASS decode() called synchronously after setting a malformed src URL rejects
+PASS decode() on a lazy image with a malformed src URL rejects after src changes to ""
+PASS decode() on a lazy image with a malformed src URL rejects after src changes to " "
+

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-complete">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<title>An image on a blocked port is incomplete until its error event</title>
+<script>
+"use strict";
+async_test(t => {
+  const img = new Image();
+  img.src = "http://" + location.hostname + ":6000/images/green.png";
+  assert_false(img.complete, "complete right after setting src");
+  img.onload = t.unreached_func("load event");
+  img.onerror = t.step_func_done(() => assert_true(img.complete, "complete in onerror"));
+}, "blocked port");
+</script>
