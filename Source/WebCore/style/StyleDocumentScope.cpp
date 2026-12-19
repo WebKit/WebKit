@@ -62,10 +62,6 @@
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 
-#if ENABLE(ADAPTIVE_DARK_MODE)
-#include <WebKitAdditions/StyleDocumentScopeAdditions.cpp>
-#endif
-
 namespace WebCore::Style {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(DocumentScope);
@@ -266,6 +262,32 @@ bool DocumentScope::invalidateForLayoutDependencies(LayoutDependencyUpdateContex
 #endif
     return didInvalidate;
 }
+
+#if ENABLE(ADAPTIVE_DARK_MODE)
+void DocumentScope::invalidateForSmartImageResizer(LayoutDependencyUpdateContext& context, bool& didInvalidate)
+{
+    // Tile detection depends on layout, but shouldn't ever *change* layout, so only
+    // invalidate once the dependencies above have finished since they will change geometry.
+    if (didInvalidate)
+        return;
+
+    auto shouldInvalidate = [&] {
+        if (m_document->inRenderTreeUpdate())
+            return false;
+
+        if (std::exchange(context.didUpdateForSmartImageResizer, true))
+            return false;
+
+        CheckedPtr renderView = m_document->renderView();
+        if (!renderView)
+            return false;
+
+        return renderView->updateForSmartImageResizer() == DidInvalidateStyle::Yes;
+    };
+
+    didInvalidate |= shouldInvalidate();
+}
+#endif
 
 bool DocumentScope::invalidateForContainerDependencies(LayoutDependencyUpdateContext& context)
 {

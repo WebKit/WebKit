@@ -111,8 +111,9 @@
 #include "HTMLImageElement.h"
 #endif
 
-#if USE(APPLE_INTERNAL_SDK)
-#include <WebKitAdditions/StyleAdjusterAdditions.cpp>
+#if ENABLE(ADAPTIVE_DARK_MODE)
+#include "Document.h"
+#include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
 namespace WebCore::Style {
@@ -533,6 +534,13 @@ void Adjuster::adjustFromBuilder(Style::ComputedStyle& style)
     adjustViewTimelines(style);
     adjustTimelineTriggers(style);
 }
+
+#if ENABLE(ADAPTIVE_DARK_MODE)
+void Adjuster::adjustForAXCustomColorMode(Style::ComputedStyle& style) const
+{
+    AXCustomColorModeController::adjustStyle(m_document, m_element.get(), m_parentStyle, style);
+}
+#endif
 
 void Adjuster::adjustFirstLetterStyle(Style::ComputedStyle& style)
 {
