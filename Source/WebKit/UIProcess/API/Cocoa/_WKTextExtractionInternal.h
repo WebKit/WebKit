@@ -204,8 +204,12 @@ typedef NS_ENUM(NSInteger, WKTextExtractionEditableType) {
 
 @interface WKTextExtractionScrollableItem : WKTextExtractionItem
 - (instancetype)init NS_UNAVAILABLE;
-- (instancetype)initWithContentSize:(CGSize)contentSize rectInWebView:(CGRect)rectInWebView children:(NSArray<WKTextExtractionItem *> *)children eventListeners:(WKTextExtractionEventListenerTypes)eventListeners ariaAttributes:(NSDictionary<NSString *, NSString *> *)ariaAttributes accessibilityRole:(NSString *)accessibilityRole nodeIdentifier:(nullable NSString *)nodeIdentifier;
+- (instancetype)initWithContentSize:(CGSize)contentSize visibleSize:(CGSize)visibleSize contentOffset:(CGPoint)contentOffset canScrollHorizontally:(BOOL)canScrollHorizontally canScrollVertically:(BOOL)canScrollVertically rectInWebView:(CGRect)rectInWebView children:(NSArray<WKTextExtractionItem *> *)children eventListeners:(WKTextExtractionEventListenerTypes)eventListeners ariaAttributes:(NSDictionary<NSString *, NSString *> *)ariaAttributes accessibilityRole:(NSString *)accessibilityRole nodeIdentifier:(nullable NSString *)nodeIdentifier;
 @property (nonatomic, readonly) CGSize contentSize;
+@property (nonatomic, readonly) CGSize visibleSize;
+@property (nonatomic, readonly) CGPoint contentOffset;
+@property (nonatomic, readonly) BOOL canScrollHorizontally;
+@property (nonatomic, readonly) BOOL canScrollVertically;
 @end
 
 @interface WKTextExtractionSelectItem : WKTextExtractionItem

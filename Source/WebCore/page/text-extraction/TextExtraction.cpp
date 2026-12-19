@@ -85,6 +85,7 @@
 #include "PseudoElement.h"
 #include "RenderAncestorIterator.h"
 #include "RenderBox.h"
+#include "RenderBoxInlines.h"
 #include "RenderDescendantIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -1235,7 +1236,11 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
             if (CheckedPtr scrollableArea = layer->scrollableArea()) {
                 return { ScrollableItemData {
                     .contentSize = scrollableArea->totalContentsSize(),
+                    .visibleSize = scrollableArea->visibleSize(),
                     .scrollPosition = scrollableArea->scrollPosition(),
+                    .scrollOffset = scrollableArea->scrollOffset(),
+                    .canScrollHorizontally = box->hasScrollableOverflowX(),
+                    .canScrollVertically = box->hasScrollableOverflowY(),
                     .isRoot = false,
                     .hasOverflowItems = false,
                 } };
@@ -2217,9 +2222,15 @@ Result extractItem(Request&& request, LocalFrame& frame)
     if (!view)
         return { root, 0 };
 
+    auto rootContentsSize = view->contentsSize();
+    auto rootVisibleSize = view->visibleSize();
     root.data = { ScrollableItemData {
-        .contentSize = view->contentsSize(),
+        .contentSize = rootContentsSize,
+        .visibleSize = rootVisibleSize,
         .scrollPosition = view->scrollPosition(),
+        .scrollOffset = view->scrollOffset(),
+        .canScrollHorizontally = rootContentsSize.width() - rootVisibleSize.width() > 1,
+        .canScrollVertically = rootContentsSize.height() - rootVisibleSize.height() > 1,
         .isRoot = true,
         .hasOverflowItems = false,
     } };

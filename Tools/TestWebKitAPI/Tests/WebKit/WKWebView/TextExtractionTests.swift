@@ -50,7 +50,7 @@ private import AppKit
 private import UIKit
 #endif
 
-#if canImport(UIIntelligenceSupport, _version: 9052)
+#if canImport(UIIntelligenceSupport, _version: 8429)
 private import UIIntelligenceSupport
 #endif
 
@@ -292,6 +292,18 @@ extension WKWebView {
 }
 
 #endif // ENABLE_UNIFIED_PDF
+
+#if canImport(UIIntelligenceSupport, _version: 8429)
+
+private func allScrollables(in element: IntelligenceElement) -> [IntelligenceElement.Scrollable] {
+    let scrollablesInSubelements = element.subelements.flatMap { allScrollables(in: $0) }
+    guard case .scrollable(let scrollable) = element.content else {
+        return scrollablesInSubelements
+    }
+    return [scrollable] + scrollablesInSubelements
+}
+
+#endif // canImport(UIIntelligenceSupport, _version: 8429)
 
 #if canImport(UIIntelligenceSupport, _version: 9052)
 
@@ -4029,6 +4041,41 @@ struct TextExtractionTests {
         #expect(paragraph != nil)
     }
     #endif // canImport(UIIntelligenceSupport, _version: 9052)
+
+    #if canImport(UIIntelligenceSupport, _version: 8429)
+    @Test
+    func intelligenceElementsForScrollableContainers() async throws {
+        let markup = """
+            <style>
+            .container { width: 200px; height: 100px; }
+            .content { width: 600px; height: 400px; }
+            </style>
+            <div id="both" class="container" style="overflow: scroll;"><div class="content">Scrolls both ways</div></div>
+            <div class="container" style="overflow-x: auto; overflow-y: hidden;"><div class="content">Scrolls horizontally</div></div>
+            <div class="container" style="overflow: hidden;"><div class="content">Clipped</div></div>
+            <script>document.getElementById("both").scrollTo(50, 30)</script>
+            """
+        webView.loadHTMLString(markup, baseURL: Bundle.testResources.resourceURL)
+        try await webView._test_waitForDidFinishNavigation()
+        await webView.nextPresentationUpdate()
+
+        let metrics = try await webView.callJavaScript(returning: [Double].self) {
+            "const both = document.getElementById('both'); return [both.clientWidth, both.clientHeight, both.scrollWidth, both.scrollHeight]"
+        }
+        try #require(metrics.count == 4)
+
+        let rootElement = try #require(await webView.intelligenceElementForTesting())
+        let scrollables = allScrollables(in: rootElement)
+        try #require(scrollables.count == 2)
+
+        #expect(scrollables[0].boundsSize == CGSize(width: metrics[0], height: metrics[1]))
+        #expect(scrollables[0].contentSize == CGSize(width: metrics[2], height: metrics[3]))
+        #expect(scrollables[0].contentOffset == CGPoint(x: 50, y: 30))
+        #expect(scrollables[0].contentInsets == .zero)
+        #expect(scrollables[0].scrollableAxes == .both)
+        #expect(scrollables[1].scrollableAxes == .horizontal)
+    }
+    #endif // canImport(UIIntelligenceSupport, _version: 8429)
 
     #if ENABLE_SCREEN_TIME
     @Test

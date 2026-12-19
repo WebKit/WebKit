@@ -30,6 +30,7 @@
 #include <WebCore/FloatRect.h>
 #include <WebCore/FloatSize.h>
 #include <WebCore/IntPoint.h>
+#include <WebCore/IntSize.h>
 #include <WebCore/NodeIdentifier.h>
 #include <WebCore/WebKitJSHandle.h>
 #include <wtf/Forward.h>
@@ -143,7 +144,11 @@ struct TextItemData {
 
 struct ScrollableItemData {
     FloatSize contentSize;
+    IntSize visibleSize;
     IntPoint scrollPosition;
+    IntPoint scrollOffset;
+    bool canScrollHorizontally { false };
+    bool canScrollVertically { false };
     bool isRoot { false };
     bool hasOverflowItems { false };
 };

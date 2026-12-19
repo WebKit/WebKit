@@ -71,11 +71,34 @@ private func createButton(movingTitleAndImageOutOf subelements: inout [Intellige
 }
 #endif
 
+#if canImport(UIIntelligenceSupport, _version: 8429)
+private func createScrollable(for item: WKTextExtractionScrollableItem) -> IntelligenceElement.Scrollable {
+    var scrollableAxes: IntelligenceElement.Axis = []
+    if item.canScrollHorizontally {
+        scrollableAxes.insert(.horizontal)
+    }
+    if item.canScrollVertically {
+        scrollableAxes.insert(.vertical)
+    }
+    return IntelligenceElement.Scrollable(
+        boundsSize: item.visibleSize,
+        contentSize: item.contentSize,
+        contentOffset: item.contentOffset,
+        contentInsets: .zero,
+        scrollableAxes: scrollableAxes
+    )
+}
+#endif
+
 private func createElementContent(for item: WKTextExtractionItem, subelements: inout [IntelligenceElement]) -> IntelligenceElement.Content {
     switch item {
     #if canImport(UIIntelligenceSupport, _version: 9052)
     case let container as WKTextExtractionContainerItem where container.container == .button:
         return .button(createButton(movingTitleAndImageOutOf: &subelements))
+    #endif
+    #if canImport(UIIntelligenceSupport, _version: 8429)
+    case let scrollable as WKTextExtractionScrollableItem where scrollable.canScrollHorizontally || scrollable.canScrollVertically:
+        return .scrollable(createScrollable(for: scrollable))
     #endif
     case let text as WKTextExtractionTextItem:
         var content = AttributedString(text.content)

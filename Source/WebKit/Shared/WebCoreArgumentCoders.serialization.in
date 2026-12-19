@@ -5281,7 +5281,11 @@ header: <WebCore/TextExtractionTypes.h>
 header: <WebCore/TextExtractionTypes.h>
 [CustomHeader] struct WebCore::TextExtraction::ScrollableItemData {
     WebCore::FloatSize contentSize;
+    WebCore::IntSize visibleSize;
     WebCore::IntPoint scrollPosition;
+    WebCore::IntPoint scrollOffset;
+    bool canScrollHorizontally;
+    bool canScrollVertically;
     bool isRoot;
     bool hasOverflowItems;
 };

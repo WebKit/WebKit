@@ -381,9 +381,17 @@ extension WKTextExtractionTextItem {
 @implementation
 extension WKTextExtractionScrollableItem {
     let contentSize: CGSize
+    let visibleSize: CGSize
+    let contentOffset: CGPoint
+    let canScrollHorizontally: Bool
+    let canScrollVertically: Bool
 
     init(
         contentSize: CGSize,
+        visibleSize: CGSize,
+        contentOffset: CGPoint,
+        canScrollHorizontally: Bool,
+        canScrollVertically: Bool,
         rectInWebView: CGRect,
         children: [WKTextExtractionItem],
         eventListeners: WKTextExtractionEventListenerTypes,
@@ -392,6 +400,10 @@ extension WKTextExtractionScrollableItem {
         nodeIdentifier: String?
     ) {
         self.contentSize = contentSize
+        self.visibleSize = visibleSize
+        self.contentOffset = contentOffset
+        self.canScrollHorizontally = canScrollHorizontally
+        self.canScrollVertically = canScrollVertically
         super
             .init(
                 with: rectInWebView,
