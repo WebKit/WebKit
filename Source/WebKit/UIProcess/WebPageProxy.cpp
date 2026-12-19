@@ -20629,6 +20629,15 @@ bool WebPageProxy::shouldUseRemoteSnapshotting(const WebFrameProxy* rootFrame)
     return false;
 }
 
+bool WebPageProxy::shouldUseRemoteSnapshottingForPDFData(const WebFrameProxy* rootFrame)
+{
+    if (!rootFrame)
+        return false;
+
+    Ref preferences = this->preferences();
+    return preferences->remoteSnapshottingEnabled() && useGPUProcessForDOMRenderingEnabled();
+}
+
 bool WebPageProxy::shouldLaunchPrintProcess(const WebFrameProxy* rootFrame)
 {
     if (!protect(preferences())->remoteSnapshottingPrintProcessEnabled())
@@ -20705,7 +20714,7 @@ std::optional<IPC::Connection::AsyncReplyID> WebPageProxy::drawPagesToPDF(WebFra
 {
     auto frameID = frame.frameID();
 
-    if (!shouldUseRemoteSnapshotting(&frame)) {
+    if (!shouldUseRemoteSnapshottingForPDFData(&frame)) {
         Ref drawing = PendingSnapshotDrawing::create();
         auto drawingCallback = drawing->completionHandler(toAPIDataSharedBufferCallback(WTF::move(callback)));
         if (m_isPerformingDOMPrintOperation) {
@@ -20779,7 +20788,7 @@ void WebPageProxy::drawToPDF(const std::optional<FloatRect>& rect, bool allowTra
         callback({ });
         return;
     }
-    if (!shouldUseRemoteSnapshotting(protect(m_mainFrame).get())) {
+    if (!shouldUseRemoteSnapshottingForPDFData(protect(m_mainFrame).get())) {
         sendWithAsyncReply(Messages::WebPage::DrawToPDF(rect, allowTransparentBackground), WTF::move(callback));
         return;
     }

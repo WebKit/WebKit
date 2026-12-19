@@ -2391,6 +2391,7 @@ public:
     void takeSnapshot(const WebCore::IntRect&, const WebCore::IntSize& bitmapSize, SnapshotOptions, CompletionHandler<void(CGImageRef)>&&);
     void takeSnapshot(std::optional<WebCore::FrameIdentifier> rootFrameID, const WebCore::IntRect&, const WebCore::IntSize& bitmapSize, SnapshotOptions, CompletionHandler<void(CGImageRef)>&&);
     bool shouldUseRemoteSnapshotting(const WebFrameProxy* rootFrame);
+    bool shouldUseRemoteSnapshottingForPDFData(const WebFrameProxy* rootFrame);
 #endif
 
     void navigationGestureDidBegin();
