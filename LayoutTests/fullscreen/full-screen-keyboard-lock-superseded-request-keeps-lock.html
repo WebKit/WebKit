@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>A fullscreen request superseded by a later one must not clear the later request's keyboard lock.</title>
+</head>
+<body>
+    <div id="first"></div>
+    <div id="second"></div>
+    <script src="full-screen-test.js"></script>
+    <script>
+    window.internals.settings.setFullScreenKeyboardLock(true);
+
+    async function run()
+    {
+        try {
+            window.firstRejected = false;
+            let firstRequest;
+            let secondRequest;
+            let entered = waitFor(document, "fullscreenchange");
+
+            // Both requests pass their synchronous checks before either queued task runs, so the second
+            // request supersedes the first, which is then rejected.
+            runWithKeyDown(() => {
+                firstRequest = document.getElementById("first").requestFullscreen().catch(() => { window.firstRejected = true; });
+            });
+            runWithKeyDown(() => {
+                secondRequest = document.getElementById("second").requestFullscreen({ keyboardLock: "browser" });
+            });
+
+            await firstRequest;
+            await secondRequest;
+            await entered;
+            testExpected("firstRejected", true);
+            testExpected("document.fullscreenElement === document.getElementById('second')", true);
+
+            // The second request's lock must survive, so Escape must reach the page instead of exiting.
+            window.escapeReachedPage = false;
+            let keydown = waitFor(document, "keydown", true);
+            document.addEventListener("keydown", event => { if (event.key == "Escape") window.escapeReachedPage = true; });
+            document.addEventListener("fullscreenchange", () => logResult(false, "Fullscreen exited on Escape"));
+            eventSender.keyDown("escape");
+            await keydown;
+            testExpected("escapeReachedPage", true);
+            testExpected("document.fullscreenElement === document.getElementById('second')", true);
+
+            await document.exitFullscreen();
+        } catch (err) {
+            logResult(false, `Unexpected error: ${err}`);
+        } finally {
+            endTest();
+        }
+    }
+    run();
+    </script>
+</body>
+</html>

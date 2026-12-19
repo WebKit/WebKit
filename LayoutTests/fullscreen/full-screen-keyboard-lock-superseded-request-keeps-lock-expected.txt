@@ -1,0 +1,7 @@
+EVENT(fullscreenchange)
+EXPECTED (firstRejected == 'true') OK
+EXPECTED (document.fullscreenElement === document.getElementById('second') == 'true') OK
+EXPECTED (escapeReachedPage == 'true') OK
+EXPECTED (document.fullscreenElement === document.getElementById('second') == 'true') OK
+END OF TEST
+
