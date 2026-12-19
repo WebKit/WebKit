@@ -404,11 +404,10 @@ std::optional<audit_token_t> Connection::getAuditToken()
 }
 
 #if !USE(EXTENSIONKIT_PROCESS_TERMINATION)
-bool Connection::kill(std::optional<MessageName> invalidMessageName)
+bool Connection::kill()
 {
     if (OSObjectPtr xpcConnection = m_xpcConnection) {
-        auto reasonCode = invalidMessageName ? WebKitReasonCode::MessageCheckKilled : WebKitReasonCode::ConnectionKilled;
-        WebKit::terminateWithReason(xpcConnection, reasonCode, "Connection::kill", invalidMessageName);
+        WebKit::terminateWithReason(xpcConnection, WebKitReasonCode::ConnectionKilled, "Connection::kill");
         m_didRequestProcessTermination = true;
         return true;
     }
