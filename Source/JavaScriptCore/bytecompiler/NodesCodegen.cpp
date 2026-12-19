@@ -608,6 +608,7 @@ ArgumentListNode* ArrayNode::toArgumentList(ParserArena& parserArena, int startP
     ASSERT(!m_elision);
     JSTokenLocation location;
     location.startOffset = startPosition;
+<<<<<<< HEAD
     ArgumentListNode* head = nullptr;
     ArgumentListNode* tail = nullptr;
     auto append = [&](ExpressionNode* value) {
@@ -625,6 +626,14 @@ ArgumentListNode* ArrayNode::toArgumentList(ParserArena& parserArena, int startP
     for (ElementNode* ptr = m_element; ptr; ptr = ptr->next()) {
         ASSERT(!ptr->elision());
         append(ptr->value());
+=======
+    ArgumentListNode* head = parserArena.makeNode<ArgumentListNode>(location, ptr->value());
+    ArgumentListNode* tail = head;
+    ptr = ptr->next();
+    for (; ptr; ptr = ptr->next()) {
+        ASSERT(!ptr->elision());
+        tail = parserArena.makeNode<ArgumentListNode>(location, tail, ptr->value());
+>>>>>>> cbbd1ea675f9 ([JSC] Better enforce Parser arena rules)
     }
     return head;
 }
