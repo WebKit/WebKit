@@ -616,7 +616,7 @@ void ServiceWorkerFetchTask::processPreloadResponse()
         return;
     }
 
-    bool needsContinueDidReceiveResponseMessage = m_currentRequest.requester() == ResourceRequestRequester::Main;
+    bool needsContinueDidReceiveResponseMessage = m_loader && m_loader->needsContinueDidReceiveResponseMessage();
     processResponse(WTF::move(response), m_currentRequest.url(), needsContinueDidReceiveResponseMessage, ShouldSetSource::No);
     if (needsContinueDidReceiveResponseMessage)
         return;
@@ -769,7 +769,7 @@ void ServiceWorkerFetchTask::respondWithCacheResponse(std::optional<DOMCacheEngi
     if (response.url().isNull())
         response.setURL(URL { m_currentRequest.url() });
 
-    bool needsContinueDidReceiveResponseMessage = m_currentRequest.requester() == ResourceRequestRequester::Main;
+    bool needsContinueDidReceiveResponseMessage = m_loader && m_loader->needsContinueDidReceiveResponseMessage();
     processResponse(WTF::move(response), m_currentRequest.url(), needsContinueDidReceiveResponseMessage, ShouldSetSource::No);
     if (needsContinueDidReceiveResponseMessage) {
         m_cacheRecord = WTF::move(*record);
