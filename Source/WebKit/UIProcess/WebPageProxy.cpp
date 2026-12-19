@@ -10311,6 +10311,7 @@ void WebPageProxy::preferencesDidChange()
     // Preferences need to be updated during synchronous printing to make "print backgrounds" preference work when toggled from a print dialog checkbox.
     forEachWebContentProcessIncludingProvisionalPage([&](auto& webProcess, auto pageID) {
         webProcess.updateNearSuspendedAssertionPolicy();
+        webProcess.recordPageWithoutSiteIsolationIfNeeded(*this);
 
         std::optional<uint64_t> sharedPreferencesVersion;
         if (auto sharedPreferences = webProcess.updateSharedPreferences(preferencesStore()))

@@ -46,11 +46,12 @@
 namespace WebKit {
 
 // Without site isolation, WebProcessProxy records only the main frame's site while the process hosts
-// every site the page pulls in, so no first-party question has a useful answer.
+// every site the page pulls in, so no first-party question has a useful answer. That is also true of a
+// process whose shared preferences have site isolation on but that has hosted a page that has it off.
 inline bool firstPartyAccessIsAnswerable(const WebProcessProxy& process)
 {
     auto& preferences = process.sharedPreferencesForWebProcessValue();
-    return preferences.siteIsolationEnabled && !preferences.usesSingleWebProcess;
+    return preferences.siteIsolationEnabled && !preferences.usesSingleWebProcess && !process.hasHostedPageWithoutSiteIsolation();
 }
 
 // Maps WebProcessProxy's three-way answer onto a validation outcome: no failure for Pass, and a

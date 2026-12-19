@@ -103,6 +103,12 @@ bool WebProcessCache::canCacheProcess(WebProcessProxy& process) const
         return false;
     }
 
+    // Such a process may hold content from any site, so it must not be reused for a page with site isolation.
+    if (process.hasHostedPageWithoutSiteIsolation() && process.sharedPreferencesForWebProcessValue().siteIsolationEnabled) {
+        WEBPROCESSCACHE_RELEASE_LOG("canCacheProcess: Not caching process because it has site isolation on but has hosted a page that has it off", process.processID());
+        return false;
+    }
+
     if (!process.isSharedProcess() && (!process.site() || process.site()->domain().isEmpty())) {
         WEBPROCESSCACHE_RELEASE_LOG("canCacheProcess: Not caching process because it does not have an associated registrable domain", process.processID());
         return false;
