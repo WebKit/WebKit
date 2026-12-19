@@ -66,7 +66,8 @@ public:
 
     unsigned redirectCount() const { return m_redirectCount; }
 
-    void markInAsyncResponsePolicyCheck() { m_inAsyncResponsePolicyCheck = true; }
+    void markInAsyncResponsePolicyCheck() { ++m_asyncResponsePolicyCheckCount; }
+    bool isInAsyncResponsePolicyCheck() const { return m_asyncResponsePolicyCheckCount > 0; }
     void didReceiveResponsePolicy();
 
     void clearRequestCountTracker() { m_requestCountTracker = std::nullopt; }
@@ -145,8 +146,8 @@ private:
     CompletionHandler<void()> m_policyForResponseCompletionHandler;
     ResourceResponse m_previousPartResponse;
     unsigned m_redirectCount { 0 };
+    unsigned m_asyncResponsePolicyCheckCount { 0 };
     bool m_loadingMultipartContent { false };
-    bool m_inAsyncResponsePolicyCheck { false };
     FetchMetadataSite m_site { FetchMetadataSite::SameOrigin };
 };
 
