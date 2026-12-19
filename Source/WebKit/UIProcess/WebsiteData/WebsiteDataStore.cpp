@@ -112,6 +112,10 @@
 #include "VirtualAuthenticatorManager.h"
 #endif
 
+#if PLATFORM(GTK) || PLATFORM(WPE)
+#include "GLShaderCacheStorage.h"
+#endif
+
 namespace WebKit {
 
 static bool allowsWebsiteDataRecordsForAllOrigins;
@@ -929,6 +933,13 @@ void WebsiteDataStore::removeData(OptionSet<WebsiteDataType> dataTypes, WallTime
         m_queue->dispatch([modifiedSince, mediaCacheDirectory = m_configuration->mediaCacheDirectory().isolatedCopy(), callbackAggregator] {
             WebCore::HTMLMediaElement::clearMediaCache(mediaCacheDirectory, modifiedSince);
         });
+    }
+#endif
+
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    if (dataTypes.contains(WebsiteDataType::DiskCache)) {
+        if (RefPtr storage = glShaderCacheStorage())
+            storage->clear();
     }
 #endif
 

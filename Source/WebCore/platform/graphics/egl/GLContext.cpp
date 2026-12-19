@@ -420,6 +420,7 @@ GLContext::GLContext(GLDisplay& display, EGLContext context, EGLSurface surface,
     , m_config(config)
 {
     RELEASE_ASSERT(context != EGL_NO_CONTEXT);
+    display.didCreateContext();
 
 #if !RELEASE_LOG_DISABLED
     if (shouldEnableDebugLogging()) [[unlikely]] {

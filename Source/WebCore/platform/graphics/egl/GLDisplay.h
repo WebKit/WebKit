@@ -52,6 +52,7 @@ public:
     bool isSoftwareRendered() const;
 #endif
 
+    void didCreateContext();
     void terminate();
     bool runIfNotTerminated(NOESCAPE const Function<void(EGLDisplay)>&);
 
@@ -67,6 +68,7 @@ public:
         bool EXT_image_dma_buf_import_modifiers { false };
         bool MESA_image_dma_buf_export { false };
         bool ANDROID_native_fence_sync { false };
+        bool ANDROID_blob_cache { false };
 #if OS(ANDROID)
         bool ANDROID_get_native_client_buffer { false };
         bool ANDROID_image_native_buffer { false };
@@ -98,6 +100,7 @@ private:
         int minor { 0 };
     } m_version;
     Extensions m_extensions;
+    std::atomic<bool> m_didInitializeShaderCache { false };
 
 #if USE(GBM)
     Lock m_bufferFormatsLock;

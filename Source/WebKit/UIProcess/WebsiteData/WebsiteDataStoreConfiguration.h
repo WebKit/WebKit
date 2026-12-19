@@ -64,6 +64,7 @@ public:
     Ref<WebsiteDataStoreConfiguration> copy() const;
 
     bool isPersistent() const { return m_isPersistent == IsPersistent::Yes; }
+    const String& baseCacheDirectory() const LIFETIME_BOUND { return m_baseCacheDirectory; }
     std::optional<WTF::UUID> identifier() const { return m_identifier; }
 
     uint64_t perOriginStorageQuota() const { return m_perOriginStorageQuota; }

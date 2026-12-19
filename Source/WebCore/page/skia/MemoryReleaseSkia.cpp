@@ -26,13 +26,15 @@
 #include "config.h"
 #include "MemoryRelease.h"
 
+#include "GLShaderCache.h"
 #include <skia/core/SkGraphics.h>
 
 namespace WebCore {
 
-void platformReleaseMemory(Critical)
+void platformReleaseMemory(Critical critical)
 {
     SkGraphics::PurgeAllCaches();
+    GLShaderCache::singleton().releaseMemory(critical);
 }
 
 } // namespace WebCore
