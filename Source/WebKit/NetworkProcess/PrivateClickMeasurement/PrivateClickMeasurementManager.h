@@ -95,7 +95,11 @@ private:
     void clearExpired();
     bool featureEnabled() const;
     bool debugModeEnabled() const;
+<<<<<<< HEAD
     bool shouldBypassPrivateRelay() const;
+=======
+    PrivateClickMeasurement::PcmDataCarried pcmDataPersonallyIdentifiableMode() const;
+>>>>>>> fd9809f9b80d (PCM fraud-prevention requests fail open to the page-declared site)
     Seconds randomlyBetweenFifteenAndThirtyMinutes() const;
 
     RunLoop::Timer m_firePendingAttributionRequestsTimer;
