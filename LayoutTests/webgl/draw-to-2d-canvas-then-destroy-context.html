@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+<canvas id="canvas2D" width="1" height="1"></canvas>
+<script>
+"use strict";
+description("Tests that a 2D canvas can be read after a WebGL canvas is drawn to it and the WebGL context is destroyed before the GPU process copied the WebGL canvas.");
+window.jsTestIsAsync = true;
+
+// A triangle that covers the whole canvas.
+const vertexShaderSource = `#version 300 es
+void main() {
+    vec2 position = vec2(float((gl_VertexID & 1) * 4 - 1), float((gl_VertexID & 2) * 2 - 1));
+    gl_Position = vec4(position, 0.0, 1.0);
+}`;
+
+// Runs long enough for the WebGL context to be destroyed while the GPU process waits for it.
+const fragmentShaderSource = `#version 300 es
+precision highp float;
+uniform int count;
+out vec4 fragColor;
+void main() {
+    float value = gl_FragCoord.x;
+    for (int i = 0; i < count; ++i) {
+        for (int j = 0; j < count; ++j)
+            value = fract(sin(value + float(i) * 0.001 + float(j)) * 43758.5453);
+    }
+    fragColor = vec4(value, 0.0, 0.0, 1.0);
+}`;
+const loopCount = 150;
+
+function compileShader(gl, type, source)
+{
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    return shader;
+}
+
+function drawWebGLCanvas(context2D)
+{
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const gl = canvas.getContext("webgl2");
+    const program = gl.createProgram();
+    gl.attachShader(program, compileShader(gl, gl.VERTEX_SHADER, vertexShaderSource));
+    gl.attachShader(program, compileShader(gl, gl.FRAGMENT_SHADER, fragmentShaderSource));
+    gl.linkProgram(program);
+    gl.useProgram(program);
+    const countLocation = gl.getUniformLocation(program, "count");
+    gl.uniform1i(countLocation, loopCount);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // The GPU process does not handle the messages that follow until the draw has completed.
+    gl.finish();
+    // More messages than the GPU process handles at once, so that it handles the destruction of
+    // the context before it copies the canvas.
+    for (let i = 0; i < 5000; ++i)
+        gl.uniform1i(countLocation, 0);
+    gl.clearColor(0, 1, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    context2D.drawImage(canvas, 0, 0);
+}
+
+const context2D = document.getElementById("canvas2D").getContext("2d");
+drawWebGLCanvas(context2D);
+// Destroys the WebGL context, as nothing references it any more.
+GCController.collect();
+var pixel = context2D.getImageData(0, 0, 1, 1).data;
+shouldBe("Array.from(pixel)", "[0, 255, 0, 255]");
+finishJSTest();
+</script>
+</body>
+</html>
