@@ -2536,8 +2536,11 @@ void DocumentLoader::subresourceLoaderFinishedLoadingOnePart(ResourceLoader& loa
     }
 
     checkLoadComplete();
-    if (RefPtr frame = m_frame)
-        protect(frame->loader())->checkLoadComplete();
+    if (RefPtr frame = m_frame) {
+        Ref frameLoader = frame->loader();
+        frameLoader->checkCompleted();
+        frameLoader->checkLoadComplete();
+    }
 }
 
 void DocumentLoader::maybeFinishLoadingMultipartContent()
