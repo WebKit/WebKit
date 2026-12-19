@@ -419,7 +419,7 @@ void PageClientImplCocoa::updateScreenTimeWebpageControllerURL(WKWebView *webVie
     if (!PAL::isScreenTimeFrameworkAvailable())
         return;
 
-    RefPtr pageProxy = [webView _page].get();
+    RefPtr pageProxy = [webView _page];
     if (pageProxy && !protect(pageProxy->preferences())->screenTimeEnabled()) {
         [webView _uninstallScreenTimeWebpageController];
         return;

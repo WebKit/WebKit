@@ -253,7 +253,7 @@ struct WKWebViewState {
         else
             [webView _clearOverrideLayoutParameters];
 
-        if (RefPtr page = webView._page.get()) {
+        if (RefPtr page = [webView _page]) {
             page->setObscuredContentInsets(_savedWebPageObscuredContentInsets);
             page->setForceAlwaysUserScalable(_savedForceAlwaysUserScalable);
         }
@@ -279,7 +279,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         _savedContentInsetAdjustmentBehaviorWasExternallyOverridden = scrollView._contentInsetAdjustmentBehaviorWasExternallyOverridden;
         _savedContentInsetAdjustmentBehavior = scrollView.contentInsetAdjustmentBehavior;
 #endif
-        if (RefPtr page = webView._page.get()) {
+        if (RefPtr page = [webView _page]) {
             _savedWebPageObscuredContentInsets = page->obscuredContentInsets();
             _savedForceAlwaysUserScalable = page->forceAlwaysUserScalable();
         }
@@ -916,7 +916,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     self._webView = webView;
 #if !RELEASE_LOG_DISABLED
-    if (auto webPage = RefPtr { [webView _page].get() }) {
+    if (RefPtr webPage = [webView _page]) {
         _logger = webPage->logger();
         _logIdentifier = webPage->logIdentifier();
     }
@@ -997,7 +997,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     if (self.isFullScreen)
         return completionHandler(false);
 
-    RefPtr page = self._webView._page.get();
+    RefPtr page = [self._webView _page];
     if (!page)
         return completionHandler(false);
 
@@ -1072,7 +1072,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     ASSERT(windowScene);
 
     RetainPtr<WKWebView> webView = self._webView;
-    RefPtr page = [webView _page].get();
+    RefPtr page = [webView _page];
     RefPtr<WebKit::WebFullScreenManagerProxy> manager = self._manager;
     if (!page || !manager)
         return completionHandler(false);
@@ -1212,7 +1212,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     auto logIdentifier = OBJC_LOGIDENTIFIER;
     auto didTakeSnapshot = [self, protectedSelf = RetainPtr { self }, logIdentifier, completionHandler = WTF::move(completionHandler)](UIImage * snapshotImage, NSError * error) mutable {
         RetainPtr<WKWebView> webView = self._webView;
-        RefPtr page = [self._webView _page].get();
+        RefPtr page = [self._webView _page];
         if (!page)
             return completionHandler(false);
 
@@ -1283,7 +1283,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 #if HAVE(CORE_ANIMATION_RENDER_SERVER)
     RetainPtr<WKWebView> webView = self._webView;
-    RefPtr page = [webView _page].get();
+    RefPtr page = [webView _page];
     CGRect bounds = [webView bounds];
     if (!page || CGRectIsEmpty(bounds))
         return;
@@ -1391,7 +1391,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
             return completionHandler(false);
         }
 
-        RefPtr page = [[strongSelf _webView] _page].get();
+        RefPtr page = [[strongSelf _webView] _page];
         RefPtr manager = [strongSelf _manager];
 
         if (page && manager) {
@@ -1465,7 +1465,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     }
 
     // Switch the active tab if needed
-    if (RefPtr page = [self._webView _page].get())
+    if (RefPtr page = [self._webView _page])
         page->fullscreenMayReturnToInline();
 
     if (RefPtr<WebKit::WebFullScreenManagerProxy> manager = self._manager) {
@@ -1577,7 +1577,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     _finalFrame.size = WebKit::sizeExpandedToSize(_finalFrame.size, CGSizeMake(1, 1));
     _finalFrame = WebKit::safeInlineRect(_finalFrame, [_rootViewController view].frame.size);
 
-    if (RefPtr page = [self._webView _page].get()) {
+    if (RefPtr page = [self._webView _page]) {
         page->setSuppressVisibilityUpdates(true);
         page->startDeferringResizeEvents();
         page->startDeferringScrollEvents();
@@ -1610,7 +1610,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     [webView _setForcesInitialScaleFactor:NO];
     _viewState.applyTo(webView.get());
-    if (RefPtr page = [webView _page].get())
+    if (RefPtr page = [webView _page])
         page->setOverrideViewportArguments(std::nullopt);
 
     [webView setNeedsLayout];
@@ -1643,7 +1643,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         manager->setAnimatingFullScreen(false);
     completionHandler();
 
-    if (RefPtr page = [self._webView _page].get()) {
+    if (RefPtr page = [self._webView _page]) {
         page->flushDeferredResizeEvents();
         page->flushDeferredScrollEvents();
         page->flushDeferredIntersectionObservations();
@@ -1667,7 +1667,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         [webViewPlaceholder setParent:nil];
         [webViewPlaceholder removeFromSuperview];
 
-        if (RefPtr page = [self._webView _page].get()) {
+        if (RefPtr page = [self._webView _page]) {
             page->setSuppressVisibilityUpdates(false);
             page->setNeedsDOMWindowResizeEvent();
             page->flushDeferredResizeEvents();
@@ -1689,7 +1689,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         [CATransaction commit];
     });
 
-    RefPtr page = [self._webView _page].get();
+    RefPtr page = [self._webView _page];
     if (page && page->isViewFocused())
         page->updateRenderingWithForcedRepaint(WTF::move(completionHandlerAfterRenderingUpdateIfFocused));
     else
@@ -1882,7 +1882,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     _fullScreenState = WebKit::NotInFullScreen;
     _shouldReturnToFullscreenFromPictureInPicture = false;
 
-    RefPtr page = [webView _page].get();
+    RefPtr page = [webView _page];
     if (page)
         page->setSuppressVisibilityUpdates(true);
 
@@ -1993,14 +1993,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (WebKit::WebFullScreenManagerProxy*)_manager
 {
-    if (RefPtr page = [self._webView _page].get())
+    if (RefPtr page = [self._webView _page])
         return page->fullScreenManager();
     return nullptr;
 }
 
 - (WebKit::VideoPresentationManagerProxy*)_videoPresentationManager
 {
-    if (RefPtr page = [self._webView _page].get())
+    if (RefPtr page = [self._webView _page])
         return page->videoPresentationManager();
     return nullptr;
 }
@@ -2092,14 +2092,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (BOOL)_sceneDimmingEnabled
 {
-    if (auto page = [self._webView _page])
+    if (RefPtr page = [self._webView _page])
         return page->preferences().fullscreenSceneDimmingEnabled();
     return NO;
 }
 
 - (BOOL)_sceneAspectRatioLockingEnabled
 {
-    if (auto page = [self._webView _page])
+    if (RefPtr page = [self._webView _page])
         return page->preferences().fullscreenSceneAspectRatioLockingEnabled();
     return YES;
 }
@@ -2285,7 +2285,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     BOOL allowSceneGeometryUpdates = NO;
 #if ENABLE(SCENE_GEOMETRY_UPDATE)
     // FIXME: https://bugs.webkit.org/show_bug.cgi?id=303664
-    if (auto page = [self._webView _page])
+    if (RefPtr page = [self._webView _page])
         allowSceneGeometryUpdates = page->preferences().updateSceneGeometryEnabled() && shouldAnimateResizeScene;
 #endif
 

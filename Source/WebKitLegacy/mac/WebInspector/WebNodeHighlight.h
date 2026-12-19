@@ -31,7 +31,7 @@
 #import <WebKitLegacy/WAKAppKitStubs.h>
 #import <WebKitLegacy/WAKView.h>
 #endif
-#import <wtf/NakedPtr.h>
+#import <wtf/CheckedPtr.h>
 #import <wtf/RetainPtr.h>
 
 @class WebNodeHighlightView;
@@ -64,10 +64,10 @@ class PageInspectorController;
 #else
     __weak WebNodeHighlightView *_highlightView;
 #endif
-    NakedPtr<WebCore::PageInspectorController> _inspectorController;
+    CheckedPtr<WebCore::PageInspectorController> _inspectorController;
     id _delegate;
 }
-- (id)initWithTargetView:(NSView *)targetView inspectorController:(NakedPtr<WebCore::PageInspectorController>)inspectorController;
+- (id)initWithTargetView:(NSView *)targetView inspectorController:(WebCore::PageInspectorController*)inspectorController;
 
 - (void)setDelegate:(id)delegate;
 - (id)delegate;
@@ -78,7 +78,7 @@ class PageInspectorController;
 - (NSView *)targetView;
 - (WebNodeHighlightView *)highlightView;
 
-- (NakedPtr<WebCore::PageInspectorController>)inspectorController;
+- (WebCore::PageInspectorController*)inspectorController;
 
 #if !PLATFORM(IOS_FAMILY)
 - (void)setNeedsUpdateInTargetViewRect:(NSRect)rect;

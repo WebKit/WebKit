@@ -1777,7 +1777,7 @@ WebCore::HandleUserInputEventResult WebFrame::handleMouseEvent(const WebMouseEve
     case PlatformEvent::Type::MousePressed: {
 #if ENABLE(CONTEXT_MENUS)
         if (isContextClick(platformMouseEvent))
-            page()->corePage()->contextMenuController().clearContextMenu();
+            protect(page()->corePage()->contextMenuController())->clearContextMenu();
 #endif
 
 #if HAVE(APPKIT_GESTURES_SUPPORT)

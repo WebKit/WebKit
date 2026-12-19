@@ -276,7 +276,7 @@ Vector<Vector<String>> vectorForDictationPhrasesArray(NSArray *dictationPhrases)
 
 SUPPRESS_NODELETE WebCore::LocalFrame* core(WebFrame *frame)
 {
-    return frame ? frame->_private->coreFrame : 0;
+    return frame ? frame->_private->coreFrame.get() : nullptr;
 }
 
 WebFrame *kit(WebCore::LocalFrame* frame)

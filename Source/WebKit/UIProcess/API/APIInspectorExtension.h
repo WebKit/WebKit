@@ -41,7 +41,7 @@ class WebInspectorUIExtensionControllerProxy;
 
 namespace API {
 
-class InspectorExtension final : public API::ObjectImpl<Object::Type::InspectorExtension> {
+class InspectorExtension final : public API::ObjectImpl<Object::Type::InspectorExtension>, public CanMakeWeakPtr<InspectorExtension> {
 public:
     static Ref<InspectorExtension> create(const WTF::String& identifier, WebKit::WebInspectorUIExtensionControllerProxy&);
 

@@ -58,7 +58,6 @@
 #import <WebKitLegacy/DOMExtensions.h>
 #import <algorithm>
 #import <wtf/Borrow.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/text/Base64.h>
 
@@ -87,9 +86,9 @@ static const CGFloat initialWindowHeight = 650;
 - (void)attach;
 - (void)detach;
 - (BOOL)attached;
-- (void)setFrontendClient:(NakedPtr<WebInspectorFrontendClient>)frontendClient;
-- (void)setInspectorClient:(NakedPtr<WebInspectorClient>)inspectorClient;
-- (NakedPtr<WebInspectorClient>)inspectorClient;
+- (void)setFrontendClient:(WebInspectorFrontendClient*)frontendClient;
+- (void)setInspectorClient:(WebInspectorClient*)inspectorClient;
+- (WebInspectorClient*)inspectorClient;
 - (void)setAttachedWindowHeight:(unsigned)height;
 - (void)setDockingUnavailable:(BOOL)unavailable;
 - (void)destroyInspectorView;
@@ -272,7 +271,7 @@ void WebInspectorFrontendClient::resetState()
 {
     InspectorFrontendClientLocal::resetState();
 
-    auto inspectorClient = [m_frontendWindowController inspectorClient];
+    auto* inspectorClient = [m_frontendWindowController inspectorClient];
     inspectorClient->deleteInspectorStartsAttached();
     inspectorClient->deleteInspectorAttachDisabled();
 
@@ -714,17 +713,17 @@ void WebInspectorFrontendClient::sendMessageToBackend(const String& message)
     return _attachedToInspectedWebView;
 }
 
-- (void)setFrontendClient:(NakedPtr<WebInspectorFrontendClient>)frontendClient
+- (void)setFrontendClient:(WebInspectorFrontendClient*)frontendClient
 {
-    _frontendClient = frontendClient.get();
+    _frontendClient = frontendClient;
 }
 
-- (void)setInspectorClient:(NakedPtr<WebInspectorClient>)inspectorClient
+- (void)setInspectorClient:(WebInspectorClient*)inspectorClient
 {
     _inspectorClient = inspectorClient;
 }
 
-- (NakedPtr<WebInspectorClient>)inspectorClient
+- (WebInspectorClient*)inspectorClient
 {
     return _inspectorClient;
 }

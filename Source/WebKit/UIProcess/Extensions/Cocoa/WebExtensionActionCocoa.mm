@@ -1029,7 +1029,7 @@ WKWebView *WebExtensionAction::popupWebView()
     [m_popupWebView _overrideViewportWithArguments:@{ @"width": @"device-width", @"initial-scale": @"1", @"minimum-scale": @"1", @"maximum-scale": @"1", @"user-scalable": @"no" }];
 #endif
 
-    extensionContext->addPopupPage(Ref { *m_popupWebView.get()._page.get() }, *this);
+    extensionContext->addPopupPage(Ref { *m_popupWebView.get()._page }, *this);
 
     auto url = URL { extensionContext->baseURL(), popupPath().impl() };
     [m_popupWebView loadRequest:[NSURLRequest requestWithURL:url.createNSURL().get()]];

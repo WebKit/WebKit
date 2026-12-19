@@ -26,7 +26,6 @@
 #if PLATFORM(MAC)
 
 #import <WebKit/WKFoundation.h>
-#import <wtf/NakedPtr.h>
 
 OBJC_CLASS WKWebView;
 OBJC_CLASS _WKInspectorConfiguration;
@@ -44,7 +43,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) WKWebView *webView;
 @property (nonatomic, weak) id <WKInspectorViewControllerDelegate> delegate;
 
-- (instancetype)initWithConfiguration:(_WKInspectorConfiguration *)configuration inspectedPage:(NakedPtr<WebKit::WebPageProxy>)inspectedPage;
+- (instancetype)initWithConfiguration:(_WKInspectorConfiguration *)configuration inspectedPage:(nullable WebKit::WebPageProxy*)inspectedPage;
 
 + (BOOL)viewIsInspectorWebView:(NSView *)view;
 + (NSURL * _Nullable)URLForInspectorResource:(NSString *)resource;

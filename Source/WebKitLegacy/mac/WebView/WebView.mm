@@ -2769,7 +2769,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 #endif // PLATFORM(IOS_FAMILY)
 #endif // ENABLE(REMOTE_INSPECTOR)
 
-- (NakedPtr<WebCore::Page>)page
+- (WebCore::Page*)page
 {
     return _private->page.get();
 }
@@ -8922,7 +8922,7 @@ FORWARD(toggleUnderline)
 
 #if ENABLE(VIDEO_PRESENTATION_MODE)
 
-- (void)_enterVideoFullscreenForVideoElement:(NakedPtr<WebCore::HTMLVideoElement>)videoElement mode:(WebCore::HTMLMediaElementEnums::VideoFullscreenMode)mode
+- (void)_enterVideoFullscreenForVideoElement:(WebCore::HTMLVideoElement*)videoElement mode:(WebCore::HTMLMediaElementEnums::VideoFullscreenMode)mode
 {
     if (_private->fullscreenController) {
         if ([_private->fullscreenController videoElement] == videoElement) {
@@ -8933,7 +8933,7 @@ FORWARD(toggleUnderline)
         }
 
         // First exit Fullscreen for the old videoElement.
-        protect([_private->fullscreenController videoElement].get())->exitFullscreen();
+        protect([_private->fullscreenController videoElement])->exitFullscreen();
         _private->fullscreenControllersExiting.append(std::exchange(_private->fullscreenController, nil));
     }
 
@@ -9025,7 +9025,7 @@ FORWARD(toggleUnderline)
 #endif // ENABLE(VIDEO)
 
 #if ENABLE(FULLSCREEN_API) && !PLATFORM(IOS_FAMILY)
-- (BOOL)_supportsFullScreenForElement:(NakedPtr<const WebCore::Element>)element withKeyboard:(BOOL)withKeyboard
+- (BOOL)_supportsFullScreenForElement:(WebCore::Element*)element withKeyboard:(BOOL)withKeyboard
 {
     if (![[self preferences] fullScreenEnabled])
         return NO;
@@ -9033,17 +9033,17 @@ FORWARD(toggleUnderline)
     return true;
 }
 
-- (void)_enterFullScreenForElement:(NakedPtr<WebCore::Element>)element willEnterFullscreen:(CompletionHandler<void(WebCore::ExceptionOr<void>)>&&)willEnterFullscreen didEnterFullscreen:(CompletionHandler<void(bool)>&&)didEnterFullscreen
+- (void)_enterFullScreenForElement:(WebCore::Element*)element willEnterFullscreen:(CompletionHandler<void(WebCore::ExceptionOr<void>)>&&)willEnterFullscreen didEnterFullscreen:(CompletionHandler<void(bool)>&&)didEnterFullscreen
 {
     if (!_private->newFullscreenController)
         _private->newFullscreenController = adoptNS([[WebFullScreenController alloc] init]);
 
-    [_private->newFullscreenController setElement:element.get()];
+    [_private->newFullscreenController setElement:element];
     [_private->newFullscreenController setWebView:self];
     [_private->newFullscreenController enterFullScreen:[[self window] screen] willEnterFullscreen:WTF::move(willEnterFullscreen) didEnterFullscreen:WTF::move(didEnterFullscreen)];
 }
 
-- (void)_exitFullScreenForElement:(NakedPtr<WebCore::Element>)element completionHandler:(CompletionHandler<void()>&&)completionHandler
+- (void)_exitFullScreenForElement:(WebCore::Element*)element completionHandler:(CompletionHandler<void()>&&)completionHandler
 {
     if (!_private->newFullscreenController)
         return completionHandler();

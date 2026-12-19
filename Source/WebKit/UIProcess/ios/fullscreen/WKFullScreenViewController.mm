@@ -423,7 +423,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     CheckedPtr playbackSessionModel = playbackSessionInterface ? playbackSessionInterface->playbackSessionModel() : nullptr;
     self.playing = playbackSessionModel ? playbackSessionModel->isPlaying() : NO;
     bool isPiPEnabled = false;
-    if (RefPtr page = [self._webView _page].get())
+    if (RefPtr page = [self._webView _page])
         isPiPEnabled = protect(page->preferences())->pictureInPictureAPIEnabled() && protect(page->preferences())->allowsPictureInPictureMediaPlayback();
     bool isPiPSupported = playbackSessionModel && playbackSessionModel->isPictureInPictureSupported();
 #if ENABLE(VIDEO_USES_ELEMENT_FULLSCREEN)
@@ -432,7 +432,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 #if PLATFORM(VISION)
     bool isDimmingEnabled = false;
-    if (auto page = [self._webView _page])
+    if (RefPtr page = [self._webView _page])
         isDimmingEnabled = page->preferences().fullscreenSceneDimmingEnabled();
     [_moreActionsButton setHidden:_shouldHideCustomControls || !isDimmingEnabled];
 
@@ -441,7 +441,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     [_pipButton setHidden:!isPiPEnabled || !isPiPSupported];
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
-    if (auto page = [self._webView _page]; page && !page->preferences().videoFullsceenPrefersMostVisibleHeuristic())
+    if (RefPtr page = [self._webView _page]; page && !page->preferences().videoFullsceenPrefersMostVisibleHeuristic())
         [self configureEnvironmentPickerOrFullscreenVideoButtonView];
 #endif
 }
@@ -458,7 +458,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (RefPtr<WebCore::PlatformVideoPresentationInterface>)_bestVideoPresentationInterface
 {
     ASSERT(_valid);
-    RefPtr page = [self._webView _page].get();
+    RefPtr page = [self._webView _page];
     if (!page)
         return nullptr;
 
@@ -571,7 +571,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 {
     ASSERT(_valid);
 
-    RefPtr page = self._webView._page.get();
+    RefPtr page = [self._webView _page];
     if (!page || !page->preferences().linearMediaPlayerEnabled() || page->fullscreenClient().preventDocking(page.get())) {
         [self _removeEnvironmentPickerButtonView];
         [self _removeEnvironmentFullscreenVideoButtonView];
@@ -1008,7 +1008,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 #if ENABLE(LINEAR_MEDIA_PLAYER)
 - (void)viewDidAppear:(BOOL) animated
 {
-    RefPtr page = [self._webView _page].get();
+    RefPtr page = [self._webView _page];
     if (!page)
         return;
 
@@ -1092,7 +1092,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (WebKit::WebFullScreenManagerProxy*)_manager
 {
     ASSERT(_valid);
-    if (auto page = [self._webView _page])
+    if (RefPtr page = [self._webView _page])
         return protect(*page)->fullScreenManager();
     return nullptr;
 }
@@ -1112,7 +1112,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (RefPtr<WebCore::PlatformPlaybackSessionInterface>)_playbackSessionInterface
 {
-    RefPtr page = [self._webView _page].get();
+    RefPtr page = [self._webView _page];
     if (!page)
         return nullptr;
 
@@ -1125,7 +1125,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (void)_pauseIfNeeded
 {
-    RefPtr page = self._webView._page.get();
+    RefPtr page = [self._webView _page];
     if (!page)
         return;
 
@@ -1218,7 +1218,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 {
     ASSERT(_valid);
 
-    RefPtr page = self._webView._page.get();
+    RefPtr page = [self._webView _page];
     if (page && !protect(page->preferences())->fullScreenEnabled()) {
         ASSERT(page->preferences().videoFullscreenRequiresElementFullscreen());
         _secheuristic.reset();
@@ -1236,14 +1236,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     RetainPtr exitAction = [UIAlertAction actionWithTitle:WEB_UI_STRING_KEY("Exit Full Screen", "Exit Full Screen (Element Full Screen)", "Full Screen Deceptive Website Exit Action").createNSString().get() style:UIAlertActionStyleCancel handler:^(UIAlertAction * action) {
         [self _cancelAction:action];
-        if (RefPtr page = self._webView._page.get()) {
+        if (RefPtr page = [self._webView _page]) {
             page->resumeActiveDOMObjectsAndAnimations();
             page->resumeAllMediaPlayback([] { });
         }
     }];
 
     RetainPtr stayAction = [UIAlertAction actionWithTitle:WEB_UI_STRING_KEY("Stay in Full Screen", "Stay in Full Screen (Element Full Screen)", "Full Screen Deceptive Website Stay Action").createNSString().get() style:UIAlertActionStyleDefault handler:^(UIAlertAction * action) {
-        if (RefPtr page = self._webView._page.get()) {
+        if (RefPtr page = [self._webView _page]) {
             page->resumeActiveDOMObjectsAndAnimations();
             page->resumeAllMediaPlayback([] { });
         }

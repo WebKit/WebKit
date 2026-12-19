@@ -617,7 +617,7 @@ void InspectorFrontendHost::showContextMenu(Event& event, Vector<ContextMenuItem
 
     Ref menuProvider = FrontendMenuProvider::create(this, &globalObject, frontendAPIObject, menu.items());
     m_menuProvider = menuProvider;
-    m_frontendPage->contextMenuController().showContextMenu(event, menuProvider);
+    protect(m_frontendPage->contextMenuController())->showContextMenu(event, menuProvider);
 #else
     UNUSED_PARAM(event);
     UNUSED_PARAM(items);
@@ -638,7 +638,7 @@ void InspectorFrontendHost::dispatchEventAsContextMenuEvent(Event& event)
         location.move(insets.left(), insets.top());
     }
 
-    m_frontendPage->contextMenuController().showContextMenuAt(frame, roundedIntPoint(location));
+    protect(m_frontendPage->contextMenuController())->showContextMenuAt(frame, roundedIntPoint(location));
 #else
     UNUSED_PARAM(event);
 #endif

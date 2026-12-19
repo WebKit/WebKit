@@ -158,13 +158,13 @@
 #import <wtf/BlockObjCExceptions.h>
 #import <wtf/MainThread.h>
 #import <wtf/MathExtras.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/RunLoop.h>
 #import <wtf/RuntimeApplicationChecks.h>
 #import <wtf/SystemTracing.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/WeakObjCPtr.h>
+#import <wtf/WeakPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
 
@@ -240,11 +240,11 @@ using WebEvent = NSEvent;
 const auto WebEventMouseDown = NSEventTypeLeftMouseDown;
 
 @interface WebMenuTarget : NSObject {
-    NakedPtr<WebCore::ContextMenuController> _menuController;
+    WeakPtr<WebCore::ContextMenuController> _menuController;
 }
 + (WebMenuTarget*)sharedMenuTarget;
-- (NakedPtr<WebCore::ContextMenuController>)menuController;
-- (void)setMenuController:(NakedPtr<WebCore::ContextMenuController>)menuController;
+- (WebCore::ContextMenuController*)menuController;
+- (void)setMenuController:(WebCore::ContextMenuController*)menuController;
 - (void)forwardContextMenuAction:(id)sender;
 @end
 
@@ -647,12 +647,12 @@ NODELETE static std::optional<NSInteger> toTag(WebCore::ContextMenuAction action
     return target.get();
 }
 
-- (NakedPtr<WebCore::ContextMenuController>)menuController
+- (WebCore::ContextMenuController*)menuController
 {
-    return _menuController;
+    return _menuController.get();
 }
 
-- (void)setMenuController:(NakedPtr<WebCore::ContextMenuController>)menuController
+- (void)setMenuController:(WebCore::ContextMenuController*)menuController
 {
     _menuController = menuController;
 }
@@ -674,7 +674,8 @@ NODELETE static std::optional<NSInteger> toTag(WebCore::ContextMenuAction action
         [[NSApplication sharedApplication] orderFrontColorPanel:nil];
         break;
     default:
-        _menuController->contextMenuItemSelected(*action, [sender title]);
+        if (CheckedPtr menuController = _menuController)
+            menuController->contextMenuItemSelected(*action, [sender title]);
         break;
     }
 }
@@ -1029,7 +1030,7 @@ struct WebHTMLViewInterpretKeyEventsParameters {
     RetainPtr<WebDataSource> dataSource;
 
 #if PLATFORM(MAC)
-    NakedPtr<WebCore::CachedImage> promisedDragTIFFDataSource;
+    WeakPtr<WebCore::CachedImage> promisedDragTIFFDataSource;
     std::optional<WebCore::ImageDrawDescriptor> promisedDragTIFFDataDescriptor;
 #endif
 
@@ -3713,7 +3714,7 @@ static RetainPtr<NSArray> customMenuFromDefaultItems(WebView *webView, const Web
 
     // Match behavior of other browsers by sending a mousedown event for right clicks.
     _private->handlingMouseDownEvent = YES;
-    page->contextMenuController().clearContextMenu();
+    protect(page->contextMenuController())->clearContextMenu();
     coreFrame->eventHandler().mouseDown(event, [[self _webView] _pressureEvent]);
     BOOL handledEvent = coreFrame->eventHandler().sendContextMenuEvent(WebCore::PlatformEventFactory::createPlatformMouseEvent(event, [[self _webView] _pressureEvent], protect(page->chrome().platformPageClient())));
     _private->handlingMouseDownEvent = NO;
@@ -3747,7 +3748,7 @@ static RetainPtr<NSArray> customMenuFromDefaultItems(WebView *webView, const Web
         }
     }
 
-    [[WebMenuTarget sharedMenuTarget] setMenuController:&page->contextMenuController()];
+    [[WebMenuTarget sharedMenuTarget] setMenuController:protect(page->contextMenuController()).ptr()];
     
     return menu.autorelease();
 }
@@ -5962,7 +5963,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 #if PLATFORM(MAC)
 
-- (BOOL)_interpretKeyEvent:(NakedPtr<WebCore::KeyboardEvent>)event savingCommands:(BOOL)savingCommands
+- (BOOL)_interpretKeyEvent:(WebCore::KeyboardEvent*)event savingCommands:(BOOL)savingCommands
 {
     ASSERT(core([self _frame]) == downcast<WebCore::Node>(event->target())->document().frame());
     ASSERT(!savingCommands || event->keypressCommands().isEmpty()); // Save commands once for each event.
@@ -6091,9 +6092,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 #if PLATFORM(MAC)
 
-- (void)setPromisedDragTIFFDataSource:(NakedPtr<WebCore::CachedImage>)source descriptor:(const WebCore::ImageDrawDescriptor&)descriptor
+- (void)setPromisedDragTIFFDataSource:(WebCore::CachedImage*)source descriptor:(const WebCore::ImageDrawDescriptor&)descriptor
 {
-    if (RefPtr cachedImage = source.get())
+    if (RefPtr cachedImage = source)
         cachedImage->addClient(promisedDataClientSingleton());
     
     if (RefPtr cachedImage = _private->promisedDragTIFFDataSource.get())

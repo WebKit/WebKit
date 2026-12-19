@@ -77,7 +77,7 @@ namespace ax = WebCore::Accessibility;
     [super dealloc];
 }
 
-- (void)setWebPage:(NakedPtr<WebKit::WebPage>)page
+- (void)setWebPage:(WebKit::WebPage*)page
 {
     RELEASE_ASSERT(isMainRunLoop());
     [super setWebPage:page];

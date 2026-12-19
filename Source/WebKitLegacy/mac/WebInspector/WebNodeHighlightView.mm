@@ -97,7 +97,7 @@
 
         RetainPtr cgContext = [[NSGraphicsContext currentContext] CGContext];
         WebCore::GraphicsContextCG context(cgContext);
-        if (CheckedPtr controller = [protect(_webNodeHighlight) inspectorController].get())
+        if (CheckedPtr controller = [protect(_webNodeHighlight) inspectorController])
             controller->drawHighlight(context);
         [NSGraphicsContext restoreGraphicsState];
     }
@@ -325,7 +325,7 @@ static void layerPath(CAShapeLayer *layer, const FloatQuad& outerQuad)
         return;
 
     InspectorOverlay::Highlight h;
-    protect([webNodeHighlight inspectorController].get())->getHighlight(h, InspectorOverlay::CoordinateSystem::View);
+    protect([webNodeHighlight inspectorController])->getHighlight(h, InspectorOverlay::CoordinateSystem::View);
 
     if (h.type == InspectorOverlay::Highlight::Type::Node)
         [self _layoutForNodeHighlight:&h parent:parentLayer];

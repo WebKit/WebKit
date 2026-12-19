@@ -159,7 +159,7 @@ void WebContextMenuClient::sharingServicePickerWillBeDestroyed(WebSharingService
 
 WebCore::FloatRect WebContextMenuClient::screenRectForCurrentSharingServicePickerItem(WebSharingServicePickerController &)
 {
-    RefPtr page = [protect(m_webView) page].get();
+    RefPtr page = [protect(m_webView) page];
     if (!page)
         return NSZeroRect;
 
@@ -187,7 +187,7 @@ WebCore::FloatRect WebContextMenuClient::screenRectForCurrentSharingServicePicke
 
 RetainPtr<NSImage> WebContextMenuClient::imageForCurrentSharingServicePickerItem(WebSharingServicePickerController &)
 {
-    auto page = [protect(m_webView) page];
+    RefPtr page = [protect(m_webView) page];
     if (!page)
         return nil;
 
@@ -239,7 +239,7 @@ NSMenu *WebContextMenuClient::contextMenuForEvent(NSEvent *event, NSView *view, 
 {
     isServicesMenu = false;
 
-    RefPtr page = [protect(m_webView) page].get();
+    RefPtr page = [protect(m_webView) page];
     if (!page)
         return nil;
 
@@ -248,7 +248,7 @@ NSMenu *WebContextMenuClient::contextMenuForEvent(NSEvent *event, NSView *view, 
 
 void WebContextMenuClient::showContextMenu()
 {
-    auto page = [protect(m_webView) page];
+    RefPtr page = [protect(m_webView) page];
     if (!page)
         return;
     RefPtr frame = page->contextMenuController().hitTestResult().innerNodeFrame();

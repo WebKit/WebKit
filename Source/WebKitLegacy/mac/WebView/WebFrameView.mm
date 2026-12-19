@@ -137,7 +137,7 @@ enum {
     return [[self _scrollView] verticalLineScroll];
 }
 
-- (NakedPtr<WebCore::LocalFrame>)_web_frame
+- (WebCore::LocalFrame*)_web_frame
 {
     return core(_private->webFrame);
 }
@@ -332,7 +332,7 @@ enum {
     // See WebFrameLoaderClient::provisionalLoadStarted.
     if ([[[self webFrame] webView] drawsBackground])
         [[self _scrollView] setDrawsBackground:YES];
-    if (auto coreFrame = [self _web_frame]) {
+    if (RefPtr coreFrame = [self _web_frame]) {
         if (RefPtr coreFrameView = coreFrame->view())
             coreFrameView->availableContentSizeChanged(WebCore::ScrollableArea::AvailableSizeChangeReason::AreaSizeChanged);
     }
@@ -610,7 +610,7 @@ enum {
 
 - (BOOL)_isVerticalDocument
 {
-    auto coreFrame = [self _web_frame];
+    RefPtr coreFrame = [self _web_frame];
     if (!coreFrame)
         return YES;
     RefPtr document = coreFrame->document();
@@ -624,7 +624,7 @@ enum {
 
 - (BOOL)_isFlippedDocument
 {
-    auto coreFrame = [self _web_frame];
+    RefPtr coreFrame = [self _web_frame];
     if (!coreFrame)
         return NO;
     RefPtr document = coreFrame->document();
@@ -892,7 +892,7 @@ enum {
 #endif
     int index, count;
     BOOL callSuper = YES;
-    auto coreFrame = [self _web_frame];
+    RefPtr coreFrame = [self _web_frame];
     BOOL maintainsBackForwardList = coreFrame && downcast<BackForwardList>(coreFrame->page()->backForward().client()).enabled() ? YES : NO;
 
     count = [characters length];

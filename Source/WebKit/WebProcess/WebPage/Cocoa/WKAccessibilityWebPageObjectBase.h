@@ -28,7 +28,6 @@
 #import <WebCore/LocalFrame.h>
 #import <WebCore/PageIdentifier.h>
 #import <wtf/Lock.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/WeakObjCPtr.h>
 #import <wtf/WeakPtr.h>
 
@@ -63,7 +62,7 @@ class AXIsolatedTree;
     std::optional<WebCore::FrameIdentifier> m_frameID;
 }
 
-- (void)setWebPage:(NakedPtr<WebKit::WebPage>)page;
+- (void)setWebPage:(WebKit::WebPage*)page;
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
 - (void)setPosition:(const WebCore::FloatPoint&)point;
 - (void)setSize:(const WebCore::IntSize&)size;

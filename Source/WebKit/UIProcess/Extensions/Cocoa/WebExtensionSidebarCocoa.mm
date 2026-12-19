@@ -496,7 +496,7 @@ WKWebView *WebExtensionSidebar::webView()
     m_webViewDelegate = [[_WKWebExtensionSidebarWebViewDelegate alloc] initWithWebExtensionSidebar:*this];
     m_webView.get().navigationDelegate = m_webViewDelegate.get();
 
-    if (auto *page = m_webView.get()._page.get())
+    if (auto *page = m_webView.get()._page)
         context->addSidebarPage(*page, *this);
 
     reloadWebView();

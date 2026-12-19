@@ -37,7 +37,6 @@
 #import <WebCore/Geolocation.h>
 #import <WebCore/LocalFrameInlines.h>
 #import <wtf/BlockObjCExceptions.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/TZoneMallocInlines.h>
 
 #if PLATFORM(IOS_FAMILY)
@@ -59,7 +58,7 @@
     RefPtr<WebCore::Geolocation> _geolocation;
     RetainPtr<WebView> _webView;
 }
-- (id)initWithGeolocation:(NakedPtr<WebCore::Geolocation>)geolocation forWebView:(WebView*)webView;
+- (id)initWithGeolocation:(WebCore::Geolocation*)geolocation forWebView:(WebView*)webView;
 @end
 #endif
 
@@ -166,12 +165,12 @@ std::optional<WebCore::GeolocationPositionData> WebGeolocationClient::lastPositi
 
 #else
 @implementation WebGeolocationPolicyListener
-- (id)initWithGeolocation:(NakedPtr<WebCore::Geolocation>)geolocation forWebView:(WebView*)webView
+- (id)initWithGeolocation:(WebCore::Geolocation*)geolocation forWebView:(WebView*)webView
 {
     self = [super init];
     if (!self)
         return nil;
-    _geolocation = geolocation.get();
+    _geolocation = geolocation;
     _webView = webView;
     return self;
 }

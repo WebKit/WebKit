@@ -63,7 +63,6 @@
 #import <WebKitLegacy/DOMPrivate.h>
 #import <wtf/Assertions.h>
 #import <wtf/MainThread.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/RefPtr.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/RunLoop.h>
@@ -384,7 +383,7 @@ void addTypesFromClass(NSMutableDictionary *allTypes, Class objCClass, NSArray *
 #endif
 }
 
-- (NakedPtr<WebCore::DocumentLoader>)_documentLoader
+- (WebCore::DocumentLoader*)_documentLoader
 {
     return toPrivate(_private)->loader.ptr();
 }

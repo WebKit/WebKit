@@ -4293,7 +4293,7 @@ RefPtr<WebContextMenu> WebPage::contextMenuAtPointInWindow(FrameIdentifier frame
     if (!coreFrame)
         return nullptr;
 
-    corePage()->contextMenuController().clearContextMenu();
+    protect(corePage()->contextMenuController())->clearContextMenu();
 
     // Simulate a mouse click to generate the correct menu.
     PlatformMouseEvent mousePressEvent(point, point, MouseButton::Right, PlatformEvent::Type::MousePressed, 1, { }, MonotonicTime::now(), WebCore::ForceAtClick, WebCore::SyntheticClickType::NoTap, MouseEventInputSource::Default);
@@ -4482,7 +4482,7 @@ private:
 
 void WebPage::didDismissContextMenu()
 {
-    corePage()->contextMenuController().didDismissContextMenu();
+    protect(corePage()->contextMenuController())->didDismissContextMenu();
 }
 
 void WebPage::showContextMenuFromFrame(const FrameInfoData& frameInfo, const ContextMenuContextData& contextMenuContextData, const UserData& userData)
@@ -4499,7 +4499,7 @@ void WebPage::showContextMenuFromFrame(const FrameInfoData& frameInfo, const Con
 void WebPage::contextMenuForKeyEvent()
 {
 #if ENABLE(CONTEXT_MENUS)
-    corePage()->contextMenuController().clearContextMenu();
+    protect(corePage()->contextMenuController())->clearContextMenu();
 #endif
 
     RefPtr frame = corePage()->focusController().focusedOrMainFrame();
@@ -4527,7 +4527,7 @@ void WebPage::requestContextMenuForDrag(std::optional<FrameIdentifier> frameID, 
         return completionHandler();
 
     // No mouse press is sent, since it would reset the drag in progress.
-    corePage()->contextMenuController().clearContextMenu();
+    protect(corePage()->contextMenuController())->clearContextMenu();
 
     // WebContextMenu::show() stamps this into the menu.
     SetForScope requestIDForScope { m_contextMenuForDragRequestID, requestID };

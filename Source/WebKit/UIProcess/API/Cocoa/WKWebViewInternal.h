@@ -47,7 +47,6 @@
 #import <wtf/BlockPtr.h>
 #import <wtf/CompletionHandler.h>
 #import <wtf/HashMap.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/RefPtr.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/UniqueRef.h>
@@ -753,7 +752,7 @@ struct LiveResizeSnapshotState {
 #endif
 
 - (WKPageRef)_pageForTesting;
-- (NakedPtr<WebKit::WebPageProxy>)_page;
+- (WebKit::WebPageProxy*)_page;
 - (RefPtr<WebKit::WebPageProxy>)_protectedPage;
 #if PLATFORM(MAC)
 - (nullable WebKit::WebViewImpl *)_impl;

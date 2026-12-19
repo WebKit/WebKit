@@ -173,7 +173,7 @@ static void* openerAppearanceObservationContext = &openerAppearanceObservationCo
 
 - (WebKit::WebPageProxy *)page
 {
-    return [_webView _page].get();
+    return [_webView _page];
 }
 
 #pragma mark Corner snapping

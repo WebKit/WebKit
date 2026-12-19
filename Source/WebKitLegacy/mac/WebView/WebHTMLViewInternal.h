@@ -29,7 +29,6 @@
 // Things internal to the WebKit framework; not SPI.
 
 #import "WebHTMLViewPrivate.h"
-#import <wtf/NakedPtr.h>
 
 @class CALayer;
 @class WebFrame;
@@ -64,13 +63,13 @@ enum class ScrollbarWidth : uint8_t;
 
 #if PLATFORM(MAC)
 - (void)_lookUpInDictionaryFromMenu:(id)sender;
-- (BOOL)_interpretKeyEvent:(NakedPtr<WebCore::KeyboardEvent>)event savingCommands:(BOOL)savingCommands;
+- (BOOL)_interpretKeyEvent:(WebCore::KeyboardEvent*)event savingCommands:(BOOL)savingCommands;
 - (DOMDocumentFragment *)_documentFragmentFromPasteboard:(NSPasteboard *)pasteboard;
 - (NSEvent *)_mouseDownEvent;
 - (BOOL)isGrammarCheckingEnabled;
 - (void)setGrammarCheckingEnabled:(BOOL)flag;
 - (void)toggleGrammarChecking:(id)sender;
-- (void)setPromisedDragTIFFDataSource:(NakedPtr<WebCore::CachedImage>)source descriptor:(const WebCore::ImageDrawDescriptor&)descriptor;
+- (void)setPromisedDragTIFFDataSource:(WebCore::CachedImage*)source descriptor:(const WebCore::ImageDrawDescriptor&)descriptor;
 - (void)clearPromisedDragTIFFDataSource;
 #endif
 

@@ -31,7 +31,6 @@
 #import "WebHitTestResultData.h"
 #import <pal/spi/mac/NSImmediateActionGestureRecognizerSPI.h>
 #import <wtf/CheckedPtr.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/WeakObjCPtr.h>
 

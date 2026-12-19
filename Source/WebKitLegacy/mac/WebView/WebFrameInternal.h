@@ -37,7 +37,7 @@
 #import <WebCore/FrameSelection.h>
 #import <WebCore/Position.h>
 #import <WebCore/Settings.h>
-#import <wtf/NakedPtr.h>
+#import <wtf/WeakPtr.h>
 
 @class DOMCSSStyleDeclaration;
 @class DOMDocumentFragment;
@@ -87,7 +87,7 @@ WebView *getWebView(WebFrame *webFrame);
 
 @interface WebFramePrivate : NSObject {
 @public
-    NakedPtr<WebCore::LocalFrame> coreFrame;
+    WeakPtr<WebCore::LocalFrame> coreFrame;
     RetainPtr<WebFrameView> webFrameView;
     std::unique_ptr<WebScriptDebugger> scriptDebugger;
     std::unique_ptr<WebCore::CaptionUserPreferencesTestingModeToken> captionPreferencesTestingModeToken;

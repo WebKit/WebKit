@@ -1889,7 +1889,7 @@ bool AccessibilityObject::performShowMenuAction()
     // sendContextMenuEvent (which does not dispatch to subframes) hit-tests
     // in the correct frame. This is necessary for elements inside iframes.
     auto point = frameView->contentsToWindow(roundedIntPoint(elementRect().center()));
-    page->contextMenuController().showContextMenuAt(*frame, point);
+    protect(page->contextMenuController())->showContextMenuAt(*frame, point);
     return true;
 #else
     return false;

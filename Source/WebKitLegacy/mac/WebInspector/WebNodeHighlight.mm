@@ -81,7 +81,7 @@
 
 @implementation WebNodeHighlight
 
-- (id)initWithTargetView:(NSView *)targetView inspectorController:(NakedPtr<WebCore::PageInspectorController>)inspectorController
+- (id)initWithTargetView:(NSView *)targetView inspectorController:(WebCore::PageInspectorController*)inspectorController
 {
     self = [super init];
     if (!self)
@@ -251,9 +251,9 @@
     return _targetView;
 }
 
-- (NakedPtr<WebCore::PageInspectorController>)inspectorController
+- (WebCore::PageInspectorController*)inspectorController
 {
-    return _inspectorController;
+    return _inspectorController.get();
 }
 
 @end

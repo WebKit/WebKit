@@ -8167,6 +8167,27 @@ class WebKitStyleTest(CppStyleTestBase):
         self.assert_lint('    JSC::JSObject* m_wrapper { nullptr }; // NOLINT', '', 'Source/WebCore/foo.h')
         self.assert_lint('    JSC::JSValue m_nonCell { }; // NOLINT', '', 'Source/WebCore/foo.h')
 
+    def test_naked_ptr(self):
+        error_message = ('NakedPtr neither keeps the object alive nor gets cleared when the object is destroyed. '
+                         'Use WeakPtr or CheckedPtr for data members, and raw pointers for parameters and return values.  [safercpp/naked_ptr] [4]')
+
+        self.assert_lint('    NakedPtr<WebCore::LocalFrame> m_frame;', error_message, 'Source/WebCore/foo.h')
+        self.assert_lint('- (NakedPtr<WebKit::WebPageProxy>)_page;', error_message, 'Source/WebKit/foo.h')
+        self.assert_lint('- (void)setElement:(NakedPtr<const WebCore::Element>)element;', error_message, 'Source/WebKitLegacy/foo.mm')
+        self.assert_lint('void foo(NakedPtr<Node>, NakedPtr<Element>);', error_message, 'Tools/foo.cpp')
+
+        # JavaScriptCore's API reports exceptions through a NakedPtr<JSC::Exception>& out-parameter.
+        self.assert_lint('    NakedPtr<JSC::Exception> returnedException;', '', 'Source/WebCore/foo.cpp')
+        self.assert_lint('    NakedPtr<Exception> exception;', '', 'Source/WebCore/foo.cpp')
+
+        # JavaScriptCore and NakedPtr's own definition are fine.
+        self.assert_lint('    NakedPtr<JSObject> m_object;', '', 'Source/JavaScriptCore/foo.h')
+        self.assert_lint('    NakedPtr<T>& operator=(const NakedPtr&);', '', 'Source/WTF/wtf/NakedPtr.h')
+        self.assert_lint('    NakedPtr<Node> m_node;', error_message, 'Source/WTF/wtf/foo.h')
+
+        # Comments and strings are ignored.
+        self.assert_lint('    // NakedPtr<Node> is not safe.', '', 'Source/WebCore/foo.cpp')
+
     def test_ctype_fucntion(self):
         self.assert_lint(
             'int i = isascii(8);',

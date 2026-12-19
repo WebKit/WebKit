@@ -27,7 +27,6 @@
  */
 
 #import "WebNotification.h"
-#import <wtf/NakedPtr.h>
 
 #if ENABLE(NOTIFICATIONS)
 

@@ -31,12 +31,12 @@
 
 @implementation WebInspectorFrontend
 
-- (id)initWithFrontendClient:(NakedPtr<WebInspectorFrontendClient>)frontendClient
+- (id)initWithFrontendClient:(WebInspectorFrontendClient*)frontendClient
 {
     if (!(self = [super init]))
         return nil;
 
-    m_frontendClient = frontendClient.get();
+    m_frontendClient = frontendClient;
     return self;
 }
 

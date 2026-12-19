@@ -52,7 +52,7 @@ namespace ax = WebCore::Accessibility;
 
 @implementation WKAccessibilityWebPageObjectBase
 
-- (NakedPtr<WebCore::AXObjectCache>)axObjectCache
+- (WebCore::AXObjectCache*)axObjectCache
 {
     RELEASE_ASSERT(isMainRunLoop());
 
@@ -128,7 +128,7 @@ namespace ax = WebCore::Accessibility;
             }
         }
 
-        if (CheckedPtr cache = protectedSelf.get().axObjectCache.get()) {
+        if (CheckedPtr cache = [protectedSelf.get() axObjectCache]) {
             // It's possible we were given a null frame (this is explicitly expected when off the main-thread, since
             // we can't access the webpage off the main-thread to get a frame). Now that we are actually on the main-thread,
             // try again if necessary.
@@ -142,11 +142,11 @@ namespace ax = WebCore::Accessibility;
     });
 }
 
-- (void)setWebPage:(NakedPtr<WebKit::WebPage>)nakedPage
+- (void)setWebPage:(WebKit::WebPage*)page
 {
     RELEASE_ASSERT(isMainRunLoop());
 
-    m_page = nakedPage.get();
+    m_page = page;
 
     if (RefPtr webPage = m_page) {
         m_pageID = webPage->identifier();

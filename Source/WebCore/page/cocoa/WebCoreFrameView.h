@@ -24,7 +24,6 @@
  */
 
 #import <WebCore/ScrollTypes.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/Platform.h>
 
 #if PLATFORM(IOS_FAMILY)
@@ -45,5 +44,5 @@ class LocalFrame;
 @end
 
 @protocol WebCoreFrameView
-- (NakedPtr<WebCore::LocalFrame>)_web_frame;
+- (WebCore::LocalFrame*)_web_frame;
 @end

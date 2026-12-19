@@ -97,7 +97,7 @@ static void *kAutomationTestChannelKey = &kAutomationTestChannelKey;
 
 - (NSString *)_registerWebViewForTesting:(WKWebView *)webView
 {
-    RefPtr page = [webView _page].get();
+    RefPtr page = [webView _page];
     if (!page)
         return nil;
     Ref session = downcast<WebKit::WebAutomationSession>([self _apiObject]);

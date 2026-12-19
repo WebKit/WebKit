@@ -528,7 +528,7 @@ static void cancelOutstandingCheck(const void *item, void *context)
                                                      pluginPageURL:nil
                                                         pluginName:nil // FIXME: Get this from somewhere
                                                           MIMEType:[response MIMEType]]);
-        protect([protect(_dataSource) _documentLoader].get())->cancelMainResourceLoad(error.get());
+        protect([protect(_dataSource) _documentLoader])->cancelMainResourceLoad(error.get());
     }        
 }
 

@@ -3386,6 +3386,30 @@ def check_raw_js_cell_member(filename, clean_lines, line_number, error):
           "Use JSC::Weak or JSValueInWrappedObject instead.")
 
 
+def check_naked_ptr(filename, clean_lines, line_number, error):
+    """Looks for uses of NakedPtr outside of JavaScriptCore.
+
+    Args:
+      filename: The current file cpp_style is running over.
+      clean_lines: A CleansedLines instance containing the file.
+      line_number: The number of the line to check.
+      error: The function to call with any errors found.
+    """
+
+    if filename.startswith('Source/JavaScriptCore/') or filename == 'Source/WTF/wtf/NakedPtr.h':
+        return
+
+    line = clean_lines.elided[line_number]  # Get rid of comments and strings.
+    for naked_ptr in re.finditer(r'\bNakedPtr\s*<\s*(?:const\s+)?([\w:]+)', line):
+        # JavaScriptCore's API reports exceptions through a NakedPtr<JSC::Exception>& out-parameter.
+        if naked_ptr.group(1) in ('JSC::Exception', 'Exception'):
+            continue
+        error(line_number, 'safercpp/naked_ptr', 4,
+              "NakedPtr neither keeps the object alive nor gets cleared when the object is destroyed. "
+              "Use WeakPtr or CheckedPtr for data members, and raw pointers for parameters and return values.")
+        return
+
+
 def check_callonmainthread(filename, clean_lines, line_number, file_state, error):
     """Looks for use of 'callOnMainThread()' which should be replaced with 'callOnMainRunLoop()'.
 
@@ -6213,6 +6237,7 @@ def process_line(filename, file_extension,
     check_redundant_get(filename, clean_lines, line, file_state, error)
     check_callonmainthread(filename, clean_lines, line, file_state, error)
     check_raw_js_cell_member(filename, clean_lines, line, error)
+    check_naked_ptr(filename, clean_lines, line, error)
     check_ismainthread(filename, clean_lines, line, file_state, error)
     check_mainthreadneverdestroyed(filename, clean_lines, line, file_state, error)
     check_mainthreadlazyneverdestroyed(filename, clean_lines, line, file_state, error)
@@ -6408,6 +6433,7 @@ class CppChecker(object):
         'safercpp/memmove',
         'safercpp/memset',
         'safercpp/memset_s',
+        'safercpp/naked_ptr',
         'safercpp/strcmp',
         'safercpp/strncmp',
         'safercpp/printf',

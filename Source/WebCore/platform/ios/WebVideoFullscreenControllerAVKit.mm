@@ -56,12 +56,12 @@ using namespace WebCore;
 #if !(ENABLE(VIDEO_PRESENTATION_MODE) && HAVE(AVKIT))
 
 @implementation WebVideoFullscreenController
-- (void)setVideoElement:(NakedPtr<WebCore::HTMLVideoElement>)videoElement
+- (void)setVideoElement:(WebCore::HTMLVideoElement*)videoElement
 {
     UNUSED_PARAM(videoElement);
 }
 
-- (NakedPtr<WebCore::HTMLVideoElement>)videoElement
+- (WebCore::HTMLVideoElement*)videoElement
 {
     return nullptr;
 }
@@ -1074,12 +1074,12 @@ void VideoFullscreenControllerContext::requestHideAndExitFullscreen()
     return self;
 }
 
-- (void)setVideoElement:(NakedPtr<HTMLVideoElement>)videoElement
+- (void)setVideoElement:(HTMLVideoElement*)videoElement
 {
     _videoElement = videoElement;
 }
 
-- (NakedPtr<HTMLVideoElement>)videoElement
+- (HTMLVideoElement*)videoElement
 {
     return _videoElement.get();
 }

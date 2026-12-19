@@ -3491,7 +3491,7 @@ void WebExtensionContext::loadInspectorBackgroundPage(WebInspectorUIProxy& inspe
         IGNORE_CLANG_WARNINGS_END
     public:
         explicit InspectorExtensionClient(API::InspectorExtension& inspectorExtension, WebExtensionContext& extensionContext)
-            : m_inspectorExtension(&inspectorExtension)
+            : m_inspectorExtension(inspectorExtension)
             , m_extensionContext(extensionContext)
         {
         }
@@ -3500,28 +3500,28 @@ void WebExtensionContext::loadInspectorBackgroundPage(WebInspectorUIProxy& inspe
         void didShowExtensionTab(const Inspector::ExtensionTabID& identifier, WebCore::FrameIdentifier frameIdentifier) override
         {
             if (RefPtr extensionContext = m_extensionContext.get())
-                extensionContext->didShowInspectorExtensionPanel(Ref { *m_inspectorExtension }, identifier, frameIdentifier);
+                extensionContext->didShowInspectorExtensionPanel(Ref { m_inspectorExtension }, identifier, frameIdentifier);
         }
 
         void didHideExtensionTab(const Inspector::ExtensionTabID& identifier) override
         {
             if (RefPtr extensionContext = m_extensionContext.get())
-                extensionContext->didHideInspectorExtensionPanel(Ref { *m_inspectorExtension }, identifier);
+                extensionContext->didHideInspectorExtensionPanel(Ref { m_inspectorExtension }, identifier);
         }
 
         void inspectedPageDidNavigate(const WTF::URL& url) override
         {
             if (RefPtr extensionContext = m_extensionContext.get())
-                extensionContext->inspectedPageDidNavigate(Ref { *m_inspectorExtension }, url);
+                extensionContext->inspectedPageDidNavigate(Ref { m_inspectorExtension }, url);
         }
 
         void effectiveAppearanceDidChange(Inspector::ExtensionAppearance appearance) override
         {
             if (RefPtr extensionContext = m_extensionContext.get())
-                extensionContext->inspectorEffectiveAppearanceDidChange(Ref { *m_inspectorExtension }, appearance);
+                extensionContext->inspectorEffectiveAppearanceDidChange(Ref { m_inspectorExtension }, appearance);
         }
 
-        NakedPtr<API::InspectorExtension> m_inspectorExtension;
+        const WeakRef<API::InspectorExtension> m_inspectorExtension;
         WeakPtr<WebExtensionContext> m_extensionContext;
     };
 

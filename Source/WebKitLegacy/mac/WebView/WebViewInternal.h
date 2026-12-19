@@ -49,7 +49,6 @@
 #import <WebCore/WebCoreKeyboardUIMode.h>
 #import <functional>
 #import <wtf/Forward.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/RetainPtr.h>
 
 #if !TARGET_OS_IPHONE
@@ -211,7 +210,7 @@ WebLayoutMilestones kitLayoutMilestones(OptionSet<WebCore::LayoutMilestone>);
 + (WebCacheModel)_cacheModel;
 
 #ifdef __cplusplus
-- (NakedPtr<WebCore::Page>)page;
+- (WebCore::Page*)page;
 - (WTF::String)_userAgentString;
 #endif
 
@@ -319,7 +318,7 @@ WebLayoutMilestones kitLayoutMilestones(OptionSet<WebCore::LayoutMilestone>);
 
 #if ENABLE(VIDEO) && defined(__cplusplus)
 #if ENABLE(VIDEO_PRESENTATION_MODE)
-- (void)_enterVideoFullscreenForVideoElement:(NakedPtr<WebCore::HTMLVideoElement>)videoElement mode:(WebCore::HTMLMediaElementEnums::VideoFullscreenMode)mode;
+- (void)_enterVideoFullscreenForVideoElement:(WebCore::HTMLVideoElement*)videoElement mode:(WebCore::HTMLMediaElementEnums::VideoFullscreenMode)mode;
 - (void)_exitVideoFullscreen;
 #if PLATFORM(MAC)
 - (BOOL)_hasActiveVideoForControlsInterface;
@@ -331,9 +330,9 @@ WebLayoutMilestones kitLayoutMilestones(OptionSet<WebCore::LayoutMilestone>);
 #endif
 
 #if ENABLE(FULLSCREEN_API) && !PLATFORM(IOS_FAMILY) && defined(__cplusplus)
-- (BOOL)_supportsFullScreenForElement:(NakedPtr<WebCore::Element>)element withKeyboard:(BOOL)withKeyboard;
-- (void)_enterFullScreenForElement:(NakedPtr<WebCore::Element>)element willEnterFullscreen:(CompletionHandler<void(WebCore::ExceptionOr<void>)>&&)willEnterFullscreen didEnterFullscreen:(CompletionHandler<void(bool)>&&)didEnterFullscreen;
-- (void)_exitFullScreenForElement:(NakedPtr<WebCore::Element>)element completionHandler:(CompletionHandler<void()>&&)completionHandler;
+- (BOOL)_supportsFullScreenForElement:(WebCore::Element*)element withKeyboard:(BOOL)withKeyboard;
+- (void)_enterFullScreenForElement:(WebCore::Element*)element willEnterFullscreen:(CompletionHandler<void(WebCore::ExceptionOr<void>)>&&)willEnterFullscreen didEnterFullscreen:(CompletionHandler<void(bool)>&&)didEnterFullscreen;
+- (void)_exitFullScreenForElement:(WebCore::Element*)element completionHandler:(CompletionHandler<void()>&&)completionHandler;
 #endif
 
 // Conversion functions between WebCore root view coordinates and web view coordinates.

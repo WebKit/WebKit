@@ -23,7 +23,6 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. 
  */
 
-#import <wtf/NakedPtr.h>
 #import <wtf/WeakPtr.h>
 
 class WebInspectorFrontendClient;
@@ -32,7 +31,7 @@ class WebInspectorFrontendClient;
 @private
     WeakPtr<WebInspectorFrontendClient> m_frontendClient;
 }
-- (id)initWithFrontendClient:(NakedPtr<WebInspectorFrontendClient>)frontendClient;
+- (id)initWithFrontendClient:(WebInspectorFrontendClient*)frontendClient;
 - (void)attach;
 - (void)detach;
 - (void)close;

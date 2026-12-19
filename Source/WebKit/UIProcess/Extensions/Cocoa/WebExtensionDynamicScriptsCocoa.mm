@@ -178,7 +178,7 @@ void removeStyleSheets(const SourcePairs& styleSheetPairs, WKWebView *webView,  
         for (Ref userStyleSheet : borrow(dynamicallyInjectedUserStyleSheets)) {
             if (userStyleSheetMatchesContent(userStyleSheet, styleSheetContent, injectedFrames)) {
                 styleSheetsToRemove.append(userStyleSheet);
-                Ref controller = webView._page.get()->userContentController();
+                Ref controller = webView._page->userContentController();
                 controller->removeUserStyleSheet(userStyleSheet);
             }
         }

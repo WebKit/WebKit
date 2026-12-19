@@ -47,7 +47,7 @@ WebSelectionServiceController::WebSelectionServiceController(WebView *webView)
 void WebSelectionServiceController::handleSelectionServiceClick(WebCore::FrameSelection& selection, const Vector<String>& /*telephoneNumbers*/, const WebCore::IntPoint& point)
 {
     RetainPtr webView = m_webView;
-    RefPtr page = [webView page].get();
+    RefPtr page = [webView page];
     if (!page)
         return;
 

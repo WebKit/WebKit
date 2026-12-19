@@ -2905,7 +2905,7 @@ void Node::defaultEventHandler(Event& event)
     case EventType::contextmenu:
         if (RefPtr frame = document().frame()) {
             if (RefPtr page = frame->page())
-                page->contextMenuController().handleContextMenuEvent(event);
+                protect(page->contextMenuController())->handleContextMenuEvent(event);
         }
         break;
 #endif

@@ -31,9 +31,11 @@
 #include <WebCore/ContextMenuContext.h>
 #include <WebCore/ContextMenuItem.h>
 #include <WebCore/HitTestRequest.h>
+#include <wtf/CheckedRef.h>
 #include <wtf/OptionSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UniqueRef.h>
+#include <wtf/WeakPtr.h>
 #include <wtf/WeakRef.h>
 
 namespace WebCore {
@@ -46,8 +48,9 @@ class Page;
 class Range;
 struct TextCheckingGuesses;
 
-class ContextMenuController {
+class ContextMenuController final : public CanMakeWeakPtr<ContextMenuController>, public CanMakeCheckedPtr<ContextMenuController> {
     WTF_MAKE_TZONE_ALLOCATED(ContextMenuController);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ContextMenuController);
 public:
     ContextMenuController(Page&, UniqueRef<ContextMenuClient>&&);
     ~ContextMenuController();

@@ -63,7 +63,6 @@
 #import <wtf/Deque.h>
 #import <wtf/HashSet.h>
 #import <wtf/MathExtras.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/TZoneMallocInlines.h>

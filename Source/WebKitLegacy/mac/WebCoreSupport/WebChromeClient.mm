@@ -327,7 +327,7 @@ RefPtr<WebCore::Page> WebChromeClient::createWindow(WebCore::LocalFrame& frame, 
     if (newPage) {
         Ref mainFrame = newPage->mainFrame();
         if (!features.wantsNoOpener()) {
-            RefPtr page = [webView page].get();
+            RefPtr page = [webView page];
             protect(page->storageNamespaceProvider())->cloneSessionStorageNamespaceForPage(*page, *newPage);
             mainFrame->setOpenerForWebKitLegacy(&frame);
             newPage->applyWindowFeatures(features);

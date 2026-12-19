@@ -608,7 +608,7 @@ public:
         if (!page)
             return;
 
-        page->contextMenuController().showContextMenu(event, m_contextMenuProvider);
+        protect(page->contextMenuController())->showContextMenu(event, m_contextMenuProvider);
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();
@@ -968,7 +968,7 @@ bool MediaControlsHost::showMediaControlsContextMenu(HTMLElement& target, String
     page->chrome().client().showMediaControlsContextMenu(contextMenuAnchorRect(target), WTF::move(items), mediaElement.get(), WTF::move(handleItemSelected));
 #elif ENABLE(CONTEXT_MENUS) && USE(ACCESSIBILITY_CONTEXT_MENUS)
     target.addEventListener(eventNames().contextmenuEvent, MediaControlsContextMenuEventListener::create(MediaControlsContextMenuProvider::create(mediaElement->identifier(), WTF::move(items), WTF::move(handleItemSelected))), { { /*capture */ true }, /* passive */ std::nullopt, /* once */ true, nullptr, false });
-    page->contextMenuController().showContextMenuAt(*protect(target.document().frame()), target.boundsInRootViewSpace().center());
+    protect(page->contextMenuController())->showContextMenuAt(*protect(target.document().frame()), target.boundsInRootViewSpace().center());
 #endif
 
     return true;

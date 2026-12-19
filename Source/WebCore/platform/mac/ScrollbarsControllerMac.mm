@@ -42,7 +42,6 @@
 
 #import <pal/spi/mac/NSScrollerImpSPI.h>
 #import <wtf/BlockObjCExceptions.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/text/TextStream.h>
 
@@ -363,7 +362,7 @@ using WebCore::LogOverlayScrollbars;
     END_BLOCK_OBJC_EXCEPTIONS
 }
 
-- (NakedPtr<WebCore::ScrollbarsControllerMac>)scrollbarsController
+- (WebCore::ScrollbarsControllerMac*)scrollbarsController
 {
     return &downcast<WebCore::ScrollbarsControllerMac>(protect(_scrollbar->scrollableArea())->scrollbarsController());
 }
@@ -438,7 +437,7 @@ using WebCore::LogOverlayScrollbars;
 
 - (void)setUpAlphaAnimation:(RetainPtr<WebScrollbarPartAnimation>&)scrollbarPartAnimation scrollerPainter:(NSScrollerImp *)scrollerPainter part:(WebCore::ScrollbarPart)part animateAlphaTo:(CGFloat)newAlpha duration:(NSTimeInterval)duration
 {
-    CheckedPtr scrollbarsController = [self scrollbarsController].get();
+    CheckedPtr scrollbarsController = [self scrollbarsController];
 
     // If the user has scrolled the page, then the scrollbars must be animated here.
     // This overrides the early returns.

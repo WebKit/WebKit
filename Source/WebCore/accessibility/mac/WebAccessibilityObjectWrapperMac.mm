@@ -3354,7 +3354,7 @@ static RenderObject* rendererForView(NSView* view)
         return nullptr;
 
     NSView<WebCoreFrameView>* frameView = (NSView<WebCoreFrameView>*)view;
-    auto frame = [frameView _web_frame];
+    RefPtr frame = [frameView _web_frame];
     if (!frame)
         return nullptr;
 

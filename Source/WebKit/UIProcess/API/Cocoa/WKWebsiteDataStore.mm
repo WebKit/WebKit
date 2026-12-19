@@ -242,7 +242,7 @@ private:
                 return;
             checker->didCallCompletionHandler();
 
-            callback(RefPtr { newWebView._page.get() }.get());
+            callback(RefPtr { newWebView._page }.get());
         });
 
         RetainPtr nsURL = URL { url.impl() }.createNSURL();
@@ -1015,7 +1015,7 @@ struct WKWebsiteData {
         return;
     }
 
-    RefPtr page = [webView _page].get();
+    RefPtr page = [webView _page];
     if (!page) {
         completionHandler(nil);
         return;
@@ -1034,7 +1034,7 @@ struct WKWebsiteData {
     if (!webView)
         return;
 
-    if (RefPtr page = [webView _page].get())
+    if (RefPtr page = [webView _page])
         page->clearLoadedSubresourceDomains();
 }
 

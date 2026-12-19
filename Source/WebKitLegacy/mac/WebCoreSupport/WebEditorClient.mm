@@ -241,7 +241,7 @@ bool WebEditorClient::shouldDeleteRange(const std::optional<WebCore::SimpleRange
 
 bool WebEditorClient::smartInsertDeleteEnabled()
 {
-    RefPtr page = [protect(m_webView) page].get();
+    RefPtr page = [protect(m_webView) page];
     if (!page)
         return false;
     return page->settings().smartInsertDeleteEnabled();
@@ -249,7 +249,7 @@ bool WebEditorClient::smartInsertDeleteEnabled()
 
 bool WebEditorClient::isSelectTrailingWhitespaceEnabled() const
 {
-    RefPtr page = [protect(m_webView) page].get();
+    RefPtr page = [protect(m_webView) page];
     if (!page)
         return false;
     return page->settings().selectTrailingWhitespaceEnabled();

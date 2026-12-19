@@ -38,7 +38,6 @@
 #import <WebCore/ShareableBitmap.h>
 #import <pal/spi/cg/CoreGraphicsSPI.h>
 #import <wtf/MathExtras.h>
-#import <wtf/NakedPtr.h>
 #import <wtf/SystemTracing.h>
 
 // FIXME: Make it possible to leave a snapshot of the content presented in the WKView while the thumbnail is live.
@@ -100,7 +99,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         return nil;
     
     _wkWebView = webView;
-    _webPageProxy = [_wkWebView _page].get();
+    _webPageProxy = [_wkWebView _page];
     _originalMayStartMediaWhenInWindow = _webPageProxy->mayStartMediaWhenInWindow();
     _originalSourceViewIsInWindow = !![_wkWebView window];
     

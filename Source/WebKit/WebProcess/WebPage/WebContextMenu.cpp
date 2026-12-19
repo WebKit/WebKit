@@ -54,8 +54,8 @@ WebContextMenu::~WebContextMenu() = default;
 bool WebContextMenu::show()
 {
     Ref page = *m_page;
-    auto& controller = page->corePage()->contextMenuController();
-    RefPtr frame = controller.hitTestResult().innerNodeFrame();
+    CheckedRef controller = page->corePage()->contextMenuController();
+    RefPtr frame = controller->hitTestResult().innerNodeFrame();
     if (!frame)
         return false;
     RefPtr webFrame = WebFrame::fromCoreFrame(*frame);
@@ -69,9 +69,9 @@ bool WebContextMenu::show()
     RefPtr<API::Object> userData;
     menuItemsWithUserData(menuItems, userData);
 
-    auto menuLocation = view->contentsToMainFrameView(controller.hitTestResult().roundedPointInInnerNodeFrame());
+    auto menuLocation = view->contentsToMainFrameView(controller->hitTestResult().roundedPointInInnerNodeFrame());
 
-    auto contextMenuContextData = makeContextMenuContextData(menuLocation, menuItems, controller.context());
+    auto contextMenuContextData = makeContextMenuContextData(menuLocation, menuItems, controller->context());
 #if HAVE(APPKIT_GESTURES_SUPPORT)
     if (auto requestID = page->contextMenuForDragRequestID())
         contextMenuContextData.setDragRequestID(*requestID);
@@ -83,14 +83,14 @@ bool WebContextMenu::show()
 
 void WebContextMenu::itemSelected(const WebContextMenuItemData& item)
 {
-    m_page->corePage()->contextMenuController().contextMenuItemSelected(static_cast<ContextMenuAction>(item.action()), item.title());
+    protect(m_page->corePage()->contextMenuController())->contextMenuItemSelected(static_cast<ContextMenuAction>(item.action()), item.title());
 }
 
 void WebContextMenu::menuItemsWithUserData(Vector<WebContextMenuItemData> &menuItems, RefPtr<API::Object>& userData) const
 {
-    ContextMenuController& controller = m_page->corePage()->contextMenuController();
+    CheckedRef controller = m_page->corePage()->contextMenuController();
 
-    ContextMenu* menu = controller.contextMenu();
+    ContextMenu* menu = controller->contextMenu();
     if (!menu)
         return;
 
@@ -98,7 +98,7 @@ void WebContextMenu::menuItemsWithUserData(Vector<WebContextMenuItemData> &menuI
     const Vector<ContextMenuItem>& coreItems = menu->items();
 
     RefPtr page = m_page.get();
-    if (page->injectedBundleContextMenuClient().getCustomMenuFromDefaultItems(*page, controller.hitTestResult(), coreItems, menuItems, controller.context(), userData))
+    if (page->injectedBundleContextMenuClient().getCustomMenuFromDefaultItems(*page, controller->hitTestResult(), coreItems, menuItems, controller->context(), userData))
         return;
     menuItems = kitItems(coreItems);
 }

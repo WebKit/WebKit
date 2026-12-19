@@ -2468,7 +2468,7 @@ inline OptionSet<WebKit::FindOptions> toFindOptions(WKFindConfiguration *configu
     return toAPI(_page.get());
 }
 
-- (NakedPtr<WebKit::WebPageProxy>)_page
+- (WebKit::WebPageProxy*)_page
 {
     return _page.get();
 }
