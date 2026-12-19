@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+
+description("Tests that GPUTexture.createView() rejects uint32-overflowing baseArrayLayer + arrayLayerCount and baseMipLevel + mipLevelCount with a validation error without crashing the GPU process.");
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+        testFailed("No WebGPU adapter available");
+        return;
+    }
+    const device = await adapter.requestDevice();
+
+    const tex2d = device.createTexture({
+        size: [4, 4, 1],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    const texCube = device.createTexture({
+        size: [4, 4, 6],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.TEXTURE_BINDING,
+    });
+    const tex3d = device.createTexture({
+        size: [4, 4, 4],
+        dimension: "3d",
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.TEXTURE_BINDING,
+    });
+
+    async function expectValidationError(label, texture, descriptor) {
+        device.pushErrorScope("validation");
+        texture.createView(descriptor);
+        const error = await device.popErrorScope();
+        if (error)
+            testPassed(`${label}: rejected with validation error`);
+        else
+            testFailed(`${label}: unexpectedly accepted`);
+    }
+
+    await expectValidationError("2d baseArrayLayer 0xFFFFFFFF (implicit count 1)", tex2d, { baseArrayLayer: 0xFFFFFFFF });
+    await expectValidationError("2d baseArrayLayer 0xFFFFFFFE count 2", tex2d, { baseArrayLayer: 0xFFFFFFFE, arrayLayerCount: 2 });
+    await expectValidationError("2d baseArrayLayer 0xFFFFFFF0 count 0x10", tex2d, { baseArrayLayer: 0xFFFFFFF0, arrayLayerCount: 0x10 });
+    await expectValidationError("2d baseArrayLayer 0xFFFFFFFE (non-wrapping)", tex2d, { baseArrayLayer: 0xFFFFFFFE });
+    await expectValidationError("cube baseArrayLayer 0xFFFFFFFA (implicit count 6)", texCube, { dimension: "cube", baseArrayLayer: 0xFFFFFFFA });
+    await expectValidationError("3d baseArrayLayer 0xFFFFFFFF", tex3d, { dimension: "3d", baseArrayLayer: 0xFFFFFFFF });
+    await expectValidationError("2d baseMipLevel 0xFFFFFFFF", tex2d, { baseMipLevel: 0xFFFFFFFF });
+    await expectValidationError("2d baseMipLevel 0xFFFFFFFE mipLevelCount 2", tex2d, { baseMipLevel: 0xFFFFFFFE, mipLevelCount: 2 });
+
+    // Confirm the GPU process and device remain healthy and valid views still succeed.
+    device.pushErrorScope("validation");
+    tex2d.createView({ baseArrayLayer: 0, arrayLayerCount: 1 });
+    const validError = await device.popErrorScope();
+    if (!validError)
+        testPassed("valid 2d view succeeded after overflow probes");
+    else
+        testFailed(`valid 2d view failed: ${validError.message}`);
+
+    tex2d.destroy();
+    texCube.destroy();
+    tex3d.destroy();
+}
+
+main().catch(e => testFailed("Exception: " + e)).finally(() => finishJSTest());
+</script>
