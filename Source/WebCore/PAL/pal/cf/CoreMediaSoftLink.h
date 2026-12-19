@@ -79,6 +79,11 @@ SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CoreMedia, CMTimebaseGetTypeID, CFTypeID, (vo
 template <> struct WTF::CFTypeTrait<CMTimebaseRef> {
     static inline CFTypeID typeID() { return PAL::CMTimebaseGetTypeID(); }
 };
+SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CoreMedia, CMClockGetTypeID, CFTypeID, (void), ())
+#define CMClockGetTypeID softLink_CoreMedia_CMClockGetTypeID
+template <> struct WTF::CFTypeTrait<CMClockRef> {
+    static inline CFTypeID typeID() { return PAL::CMClockGetTypeID(); }
+};
 SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CoreMedia, CMSampleBufferGetDataBuffer, CMBlockBufferRef, (CMSampleBufferRef sbuf), (sbuf))
 #define CMSampleBufferGetDataBuffer softLink_CoreMedia_CMSampleBufferGetDataBuffer
 SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CoreMedia, CMSampleBufferGetFormatDescription, CMFormatDescriptionRef, (CMSampleBufferRef sbuf), (sbuf))
@@ -259,7 +264,7 @@ SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CoreMedia, CMSetAttachment, void, (CMAttachme
 SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CoreMedia, CMRemoveAttachment, void, (CMAttachmentBearerRef target, CFStringRef key), (target, key))
 #define CMRemoveAttachment softLink_CoreMedia_CMRemoveAttachment
 
-SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CoreMedia, CMTimebaseCreateWithSourceClock, OSStatus, (CFAllocatorRef allocator, CMClockRef masterClock, CMTimebaseRef* timebaseOut), (allocator, masterClock, timebaseOut))
+SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CoreMedia, CMTimebaseCreateWithSourceClock, OSStatus, (CFAllocatorRef allocator, CMClockRef masterClock, CF_RETURNS_RETAINED CMTimebaseRef* timebaseOut), (allocator, masterClock, timebaseOut))
 #define CMTimebaseCreateWithSourceClock softLink_CoreMedia_CMTimebaseCreateWithSourceClock
 SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CoreMedia, CMTimebaseGetTime, CMTime, (CMTimebaseRef timebase), (timebase))
 #define CMTimebaseGetTime softLink_CoreMedia_CMTimebaseGetTime

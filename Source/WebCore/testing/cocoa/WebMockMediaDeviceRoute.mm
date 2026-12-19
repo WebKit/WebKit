@@ -98,7 +98,8 @@ NSErrorDomain const WebMockMediaDeviceRouteErrorDomain = @"WebMockMediaDeviceRou
 - (void)seekToPosition:(CMTime)position tolerance:(CMTime)tolerance
 {
     _lastSeekTolerance = tolerance;
-    RetainPtr playbackPosition = adoptNS([allocAVPlaybackUserInterfacePlaybackPositionInstance() initWithPosition:position hostTime:CMClockGetTime(CMClockGetHostTimeClock()) rate:0]);
+    RetainPtr hostTimeClock = CMClockGetHostTimeClock();
+    RetainPtr playbackPosition = adoptNS([allocAVPlaybackUserInterfacePlaybackPositionInstance() initWithPosition:position hostTime:CMClockGetTime(hostTimeClock) rate:0]);
     self.playbackPosition = playbackPosition.get();
 }
 
@@ -122,12 +123,12 @@ NSErrorDomain const WebMockMediaDeviceRouteErrorDomain = @"WebMockMediaDeviceRou
     if (!_urlCallback)
         return completionHandler([NSError errorWithDomain:WebMockMediaDeviceRouteErrorDomain code:WebMockMediaDeviceRouteErrorCodeInvalidState userInfo:nil], nil);
 
-    auto result = _urlCallback->invoke(url.absoluteString);
+    auto result = protect(_urlCallback)->invoke(url.absoluteString);
     if (result.type() != WebCore::CallbackResultType::Success)
         return completionHandler([NSError errorWithDomain:WebMockMediaDeviceRouteErrorDomain code:WebMockMediaDeviceRouteErrorCodeInvalidState userInfo:nil], nil);
 
     _urlPromise = result.releaseReturnValue();
-    _urlPromise->whenSettled([weakSelf = WeakObjCPtr { self }, completionHandler = makeBlockPtr(completionHandler)]() {
+    protect(_urlPromise)->whenSettled([weakSelf = WeakObjCPtr { self }, completionHandler = makeBlockPtr(completionHandler)] {
         RetainPtr strongSelf = weakSelf.get();
         if (!strongSelf)
             return completionHandler([NSError errorWithDomain:WebMockMediaDeviceRouteErrorDomain code:WebMockMediaDeviceRouteErrorCodeInvalidState userInfo:nil], nil);
