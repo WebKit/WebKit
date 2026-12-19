@@ -1,0 +1,14 @@
+Line one
+
+Line one
+
+Line one
+
+Line one
+
+
+PASS The inline box open on a line with only a forced line break doesn't contribute to its height
+PASS A line with a forced line break and the start of an inline box with padding is sized as usual
+PASS A line with a forced line break and the start of an inline box with border is sized as usual
+PASS A line with a forced line break and the start of an inline box with margin is sized as usual
+

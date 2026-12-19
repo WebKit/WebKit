@@ -106,6 +106,11 @@ bool InlineFormattingUtils::inlineLevelBoxAffectsLineBox(const InlineLevelBox& i
     if (!inlineLevelBox.mayStretchLineBox())
         return false;
 
+    // https://drafts.csswg.org/css-overflow-4/#block-ellipsis
+    // "If this results in the entire contents of the line box being displaced, the line box is considered to contain a strut styled according to the root inline box"
+    if (lineBox.blockEllipsisDisplacesEntireContent())
+        return inlineLevelBox.isRootInlineBox();
+
     if (inlineLevelBox.isLineBreakBox()) {
         // A line break box affects the line box when it has a non-default
         // line-height (e.g. br { line-height: 200px }).
@@ -113,13 +118,8 @@ bool InlineFormattingUtils::inlineLevelBoxAffectsLineBox(const InlineLevelBox& i
             return false;
         return formattingContext().layoutState().inStandardsMode() ? true : InlineQuirks::lineBreakBoxIsOnlyContentOnLine(lineBox);
     }
-    if (inlineLevelBox.isInlineBox()) {
-        // https://drafts.csswg.org/css-overflow-4/#block-ellipsis
-        // "If this results in the entire contents of the line box being displaced, the line box is considered to contain a strut styled according to the root inline box"
-        if (lineBox.hasBlockEllipsisContentOnly())
-            return inlineLevelBox.isRootInlineBox();
+    if (inlineLevelBox.isInlineBox())
         return formattingContext().layoutState().inStandardsMode() ? true : formattingContext().quirks().inlineBoxAffectsLineBox(inlineLevelBox);
-    }
     if (inlineLevelBox.isAtomicInlineBox())
         return !inlineLevelBox.layoutBox().isRubyAnnotationBox();
     return false;

@@ -104,8 +104,6 @@ struct LineLayoutResult {
     bool hasContentfulInFlowContent() const { return inflowContentType().has_value(); }
     bool hasContentfulInlineContent() const { return inflowContentType() == InflowContentType::Inline; }
     bool isBlockContent() const { return inflowContentType() == InflowContentType::Block; }
-    bool hasBlockEllipsisContentOnly() const { return blockEllipsis && !contentfulInlineContentEnding; }
-
     bool endsWithHyphen() const { return contentfulInlineContentEnding && *contentfulInlineContentEnding == InlineContentEnding::Hyphen; }
     bool endsWithLineBreak() const { return contentfulInlineContentEnding && *contentfulInlineContentEnding == InlineContentEnding::LineBreak; }
 
@@ -115,6 +113,8 @@ struct LineLayoutResult {
     std::optional<InlineLayoutUnit> hintForNextLineTopToAvoidIntrusiveFloat { }; // This is only used for cases when intrusive floats prevent any content placement at current vertical position.
     std::optional<BlockOverflowEllipsis> blockEllipsis { };
     bool isLastLineWithoutBlockEllipsis { false };
+    // The line box only gets the strut of the root inline box, as when the block ellipsis displaces the entire contents of the line (see LineBuilder::layoutInlineContent).
+    bool blockEllipsisDisplacesEntireContent { false };
 };
 
 }

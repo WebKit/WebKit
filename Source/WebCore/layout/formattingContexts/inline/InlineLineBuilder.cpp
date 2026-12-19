@@ -40,6 +40,7 @@
 #include "StyleWebKitLineBoxContain.h"
 #include "TextUtil.h"
 #include "UnicodeBidi.h"
+#include <algorithm>
 #include <ranges>
 #include <wtf/unicode/CharacterNames.h>
 
@@ -323,6 +324,16 @@ LineLayoutResult LineBuilder::layoutInlineContent(const LineInput& lineInput, co
     auto blockEllipsis = m_lineClamp.blockEllipsis && (inlineContentEnding || m_lineClamp.blockEllipsisContentOnly) ? m_lineClamp.blockEllipsis : std::nullopt;
     // When the ellipsis moved the entire content to the next line, the line stays with the ellipsis and a strut (see LineLayoutResult::inflowContentType).
     auto hasContentfulInlineContent = inlineContentEnding || blockEllipsis;
+    // https://drafts.csswg.org/css-overflow-4/#block-ellipsis
+    // "If this results in the entire contents of the line box being displaced, the line box is considered to contain a strut styled according to the root inline box"
+    // A line whose only content is a forced line break is treated the same way (https://github.com/w3c/csswg-drafts/issues/14963).
+    auto blockEllipsisDisplacesEntireContent = [&] {
+        if (!blockEllipsis)
+            return false;
+        if (!inlineContentEnding)
+            return true;
+        return *inlineContentEnding == LineLayoutResult::InlineContentEnding::LineBreak && std::ranges::count_if(result.runs, [&](auto& run) { return Line::Run::isContentfulOrHasDecoration(run, formattingContext()); }) == 1;
+    }();
 
     auto updateMarginStateIfNeeded = [&] {
         // When a line places contentful inline content, the block margin from previous content stays
@@ -395,6 +406,7 @@ LineLayoutResult LineBuilder::layoutInlineContent(const LineInput& lineInput, co
         , lineContent->range.isEmpty() && !blockEllipsis ? std::make_optional(m_lineLogicalRect.top() + m_candidateContentMaximumHeight) : std::nullopt
         , blockEllipsis
         , (isLastInlineContent && !nextContentfulInlineItem(lineContent->range.endIndex(), lineInput.needsLayoutRange.endIndex())) || m_lineClamp.isLastLineWithoutBlockEllipsis
+        , blockEllipsisDisplacesEntireContent
     };
 }
 

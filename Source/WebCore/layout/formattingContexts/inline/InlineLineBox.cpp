@@ -38,10 +38,10 @@ namespace WebCore::Layout {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(LineBox);
 
-LineBox::LineBox(const Box& rootLayoutBox, InlineLayoutUnit contentLogicalLeft, InlineLayoutUnit contentLogicalWidth, size_t lineIndex, bool isFirstFormattedLine, bool hasBlockEllipsisContentOnly, size_t nonSpanningInlineLevelBoxCount)
+LineBox::LineBox(const Box& rootLayoutBox, InlineLayoutUnit contentLogicalLeft, InlineLayoutUnit contentLogicalWidth, size_t lineIndex, bool isFirstFormattedLine, bool blockEllipsisDisplacesEntireContent, size_t nonSpanningInlineLevelBoxCount)
     : m_lineIndex(lineIndex)
     , m_isFirstFormattedLine(isFirstFormattedLine)
-    , m_hasBlockEllipsisContentOnly(hasBlockEllipsisContentOnly)
+    , m_blockEllipsisDisplacesEntireContent(blockEllipsisDisplacesEntireContent)
     , m_rootInlineBox(InlineLevelBox::createRootInlineBox(rootLayoutBox, protect(isFirstFormattedLine ? rootLayoutBox.firstLineStyle() : rootLayoutBox.style()), contentLogicalLeft, contentLogicalWidth))
 {
     m_nonRootInlineLevelBoxList.reserveInitialCapacity(nonSpanningInlineLevelBoxCount);

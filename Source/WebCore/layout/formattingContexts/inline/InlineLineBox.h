@@ -59,7 +59,7 @@ class RubyFormattingContext;
 class LineBox {
     WTF_MAKE_TZONE_ALLOCATED(LineBox);
 public:
-    LineBox(const Box& rootLayoutBox, InlineLayoutUnit contentLogicalLeft, InlineLayoutUnit contentLogicalWidth, size_t lineIndex, bool isFirstFormattedLine, bool hasBlockEllipsisContentOnly, size_t nonSpanningInlineLevelBoxCount);
+    LineBox(const Box& rootLayoutBox, InlineLayoutUnit contentLogicalLeft, InlineLayoutUnit contentLogicalWidth, size_t lineIndex, bool isFirstFormattedLine, bool blockEllipsisDisplacesEntireContent, size_t nonSpanningInlineLevelBoxCount);
 
     // Note that the line can have many inline boxes and be "empty" the same time e.g. <div><span></span><span></span></div>
     bool hasInlineBox() const { return m_boxTypes.contains(InlineLevelBox::Type::InlineBox); }
@@ -89,7 +89,7 @@ public:
 
     bool isFirstFormattedLine() const { return m_isFirstFormattedLine; }
 
-    bool hasBlockEllipsisContentOnly() const { return m_hasBlockEllipsisContentOnly; }
+    bool blockEllipsisDisplacesEntireContent() const { return m_blockEllipsisDisplacesEntireContent; }
 
 private:
     friend class LineBoxBuilder;
@@ -120,7 +120,7 @@ private:
 private:
     size_t m_lineIndex { 0 };
     bool m_isFirstFormattedLine { true };
-    bool m_hasBlockEllipsisContentOnly { false };
+    bool m_blockEllipsisDisplacesEntireContent { false };
     InlineRect m_logicalRect;
     EnumSet<InlineLevelBox::Type> m_boxTypes;
 

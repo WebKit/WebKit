@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>A line whose only content is a forced line break and which gets the block ellipsis only has the root inline box's strut</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+.clamp {
+    font: 20px/20px monospace;
+    width: 10ch;
+    line-clamp: 2;
+}
+.big {
+    font-size: 40px;
+    line-height: 40px;
+}
+</style>
+<div class="clamp" id="plain">Line one<br><span class="big"><br>more text</span></div>
+<div class="clamp" id="padding">Line one<br><span class="big" style="padding-left: 10px"><br>more text</span></div>
+<div class="clamp" id="border">Line one<br><span class="big" style="border-left: 2px solid"><br>more text</span></div>
+<div class="clamp" id="margin">Line one<br><span class="big" style="margin-left: 10px"><br>more text</span></div>
+<script>
+// https://github.com/w3c/csswg-drafts/issues/14963
+// "A line box whose only content is a forced line break, and which gets the block overflow ellipsis, is treated as having its entire contents displaced.
+// It contains a strut styled according to the root inline box, and the inline boxes that are open on that line don't contribute to its height."
+test(() => {
+    assert_equals(document.getElementById("plain").getBoundingClientRect().height, 40);
+}, "The inline box open on a line with only a forced line break doesn't contribute to its height");
+
+// An inline box start with margin, border or padding is content on the line, as elsewhere in inline layout.
+for (const id of ["padding", "border", "margin"]) {
+    test(() => {
+        assert_equals(document.getElementById(id).getBoundingClientRect().height, 60);
+    }, `A line with a forced line break and the start of an inline box with ${id} is sized as usual`);
+}
+</script>

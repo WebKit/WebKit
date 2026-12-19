@@ -4226,14 +4226,8 @@ imported/w3c/web-platform-tests/css/css-overflow/line-clamp/webkit-line-clamp-05
 # Tests that failed on the 2026-10-15 import of css-overflow/line-clamp
 imported/w3c/web-platform-tests/css/css-overflow/line-clamp/webkit-line-clamp-035.html [ ImageOnlyFailure ]
 
-# These tests expect the whole line to be displaced by the block ellipsis, which since https://github.com/w3c/csswg-drafts/issues/14448
-# instead removes characters off the end of the line. They need to be updated upstream.
-# Updating the strut tests depends on https://github.com/w3c/csswg-drafts/issues/14963.
-imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-018.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-036.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-039.html [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-quirk-002.html [ ImageOnlyFailure ]
-# Updating the ::first-letter and ::first-line tests depends on whether the whole line is displaced when not even one character fits.
+# These ::first-letter and ::first-line tests expect the whole line to be displaced by the block ellipsis, which since https://github.com/w3c/csswg-drafts/issues/14448
+# instead removes characters off the end of the line. Updating them depends on whether the whole line is displaced when not even one character fits.
 imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-019.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-020.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-overflow/line-clamp/block-ellipsis-021.html [ ImageOnlyFailure ]
