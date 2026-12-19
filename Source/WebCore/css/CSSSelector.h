@@ -329,8 +329,7 @@ inline bool CSSSelector::matchesPseudoElement() const
 
 static inline bool pseudoClassIsRelativeToSiblings(CSSSelector::PseudoClass type)
 {
-    return type == CSSSelector::PseudoClass::Empty
-        || type == CSSSelector::PseudoClass::FirstChild
+    return type == CSSSelector::PseudoClass::FirstChild
         || type == CSSSelector::PseudoClass::FirstOfType
         || type == CSSSelector::PseudoClass::LastChild
         || type == CSSSelector::PseudoClass::LastOfType
@@ -344,7 +343,9 @@ static inline bool pseudoClassIsRelativeToSiblings(CSSSelector::PseudoClass type
 
 static inline bool isTreeStructuralPseudoClass(CSSSelector::PseudoClass type)
 {
-    return pseudoClassIsRelativeToSiblings(type) || type == CSSSelector::PseudoClass::Root;
+    return pseudoClassIsRelativeToSiblings(type)
+        || type == CSSSelector::PseudoClass::Empty
+        || type == CSSSelector::PseudoClass::Root;
 }
 
 inline bool isLogicalCombinationPseudoClass(CSSSelector::PseudoClass pseudoClass)
