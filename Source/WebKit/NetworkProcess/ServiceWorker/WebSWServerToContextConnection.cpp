@@ -139,6 +139,9 @@ uint64_t WebSWServerToContextConnection::messageSenderDestinationID() const
 
 void WebSWServerToContextConnection::postMessageToServiceWorkerClient(const ScriptExecutionContextIdentifier& destinationIdentifier, const MessageWithMessagePorts& message, ServiceWorkerIdentifier sourceIdentifier, IPC::Untrusted<WebCore::SecurityOriginData>&& untrustedSourceOrigin, Vector<URL>&& blobURLs)
 {
+    for (auto& url : borrow(blobURLs))
+        MESSAGE_CHECK(!url.isEmpty());
+
     // FIXME: This becomes MessageEvent.origin in the client, so it should be checked
     // against the origin of the service worker named by sourceIdentifier.
     auto sourceOrigin = WTF::move(untrustedSourceOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);

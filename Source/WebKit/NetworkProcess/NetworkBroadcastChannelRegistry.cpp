@@ -111,6 +111,8 @@ void NetworkBroadcastChannelRegistry::postMessage(IPC::Connection& connection, I
     MESSAGE_CHECK_COMPLETION(isValidClientOrigin(origin), connection, completionHandler());
     MESSAGE_CHECK_COMPLETION(!name.isNull(), connection, completionHandler());
     MESSAGE_CHECK_COMPLETION(isOriginAllowedForConnection(connection, origin), connection, completionHandler());
+    for (auto& url : borrow(blobURLs))
+        MESSAGE_CHECK_COMPLETION(!url.isEmpty(), connection, completionHandler());
 
     Borrow broadcastChannels { m_broadcastChannels };
     auto channelsForOriginIterator = broadcastChannels->find(origin);
