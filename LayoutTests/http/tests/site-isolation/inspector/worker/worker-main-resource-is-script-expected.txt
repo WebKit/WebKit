@@ -1,0 +1,22 @@
+Tests that, with Site Isolation enabled, a worker's main script load is reported as a Script resource and becomes the worker target's main resource.
+
+
+== Running test suite: SiteIsolation.Worker.MainResource
+-- Running test case: SiteIsolation.Worker.MainResource.Blob
+PASS: Main script should belong to the new worker target.
+Main script: blob:<sanitized>
+PASS: Main script should be associated with its network resource.
+PASS: Main script's network resource should have Script type.
+PASS: Main script's network resource should return its body without error.
+PASS: Main script's network resource body should be the worker script source.
+PASS: Worker target's resource list should be empty.
+
+-- Running test case: SiteIsolation.Worker.MainResource.URL
+PASS: Main script should belong to the new worker target.
+Main script: worker-echo.js
+PASS: Main script should be associated with its network resource.
+PASS: Main script's network resource should have Script type.
+PASS: Main script's network resource should return its body without error.
+PASS: Main script's network resource body should be the worker script source.
+PASS: Worker target's resource list should be empty.
+

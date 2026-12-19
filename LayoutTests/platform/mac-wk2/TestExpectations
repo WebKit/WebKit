@@ -2807,7 +2807,6 @@ webkit.org/b/336804 http/tests/inspector/network/clear-resource-data-on-navigate
 webkit.org/b/312828 http/tests/inspector/network/resource-mime-type.html [ Failure Timeout ]
 webkit.org/b/330867 http/tests/inspector/network/set-extra-http-headers.html [ Failure ]
 webkit.org/b/320122 inspector/network/clear-resource-data-on-navigate.html [ Timeout ]
-webkit.org/b/330883 http/tests/inspector/worker/blob-script-with-cross-domain-imported-scripts.html [ Failure Timeout ]
 webkit.org/b/335528 inspector/css/setEmulatedMediaForPrintStyles.html [ Failure ]
 
 webkit.org/b/335732 [ Debug ] webaudio/audioworklet-addmodule-document-stop-crash.html [ Pass Crash ]

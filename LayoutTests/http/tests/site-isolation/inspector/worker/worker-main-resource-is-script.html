@@ -1,0 +1,84 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+let workers = [];
+
+function startBlobWorker() {
+    let blob = new Blob([`self.postMessage("ready");`]);
+    workers.push(new Worker(URL.createObjectURL(blob)));
+}
+
+function startURLWorker() {
+    workers.push(new Worker("resources/worker-echo.js"));
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Worker.MainResource");
+
+    function sanitizeURL(url) {
+        return url.startsWith("blob:") ? "blob:<sanitized>" : url.replace(/^.*\//, "");
+    }
+
+    function addTestCase({name, description, expression, contentSnippet}) {
+        suite.addTestCase({
+            name,
+            description,
+            async test() {
+                let workerTargetPromise = WI.targetManager.awaitEvent(WI.TargetManager.Event.TargetAdded).then((event) => event.data.target);
+                let mainScriptPromise = new Promise((resolve) => {
+                    let listener = WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.ScriptAdded, (event) => {
+                        let {script} = event.data;
+                        if (script.target.type !== WI.TargetType.Worker || !script.isMainResource())
+                            return;
+                        WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.ScriptAdded, listener);
+                        resolve(script);
+                    });
+                });
+
+                InspectorTest.evaluateInPage(expression);
+
+                let workerTarget = await workerTargetPromise;
+                let script = await mainScriptPromise;
+                InspectorTest.expectEqual(script.target, workerTarget, "Main script should belong to the new worker target.");
+                InspectorTest.log("Main script: " + sanitizeURL(script.url));
+                InspectorTest.expectNotNull(script.resource, "Main script should be associated with its network resource.");
+                InspectorTest.expectEqual(script.resource?.type, WI.Resource.Type.Script, "Main script's network resource should have Script type.");
+
+                let {content, error} = await script.resource?.requestContent() ?? {};
+                InspectorTest.expectThat(!error, "Main script's network resource should return its body without error.");
+                InspectorTest.expectThat(content?.includes(contentSnippet), "Main script's network resource body should be the worker script source.");
+
+                let urls = Array.from(workerTarget.resourceCollection, (resource) => sanitizeURL(resource.url));
+                InspectorTest.expectEqual(urls.length, 0, "Worker target's resource list should be empty.");
+                for (let url of urls)
+                    InspectorTest.log("Unexpected resource: " + url);
+            }
+        });
+    }
+
+    addTestCase({
+        name: "SiteIsolation.Worker.MainResource.Blob",
+        description: "A worker started from a blob: URL should report its main script as a Script resource.",
+        expression: "startBlobWorker()",
+        contentSnippet: `self.postMessage("ready");`,
+    });
+
+    addTestCase({
+        name: "SiteIsolation.Worker.MainResource.URL",
+        description: "A worker started from an http: URL should report its main script as a Script resource.",
+        expression: "startURLWorker()",
+        contentSnippet: "echo: true",
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that, with Site Isolation enabled, a worker's main script load is reported as a Script resource and becomes the worker target's main resource.</p>
+</body>
+</html>

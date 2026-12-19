@@ -492,6 +492,8 @@ void FrameNetworkAgentProxy::didLoadResourceFromMemoryCache(DocumentLoader* load
 
 void FrameNetworkAgentProxy::didReceiveScriptResponse(ResourceLoaderIdentifier resourceID)
 {
+    // This must run before didReceiveResponse() sends the resource type to the UI process. SubresourceLoader ensures that by notifying
+    // the cached resource's clients (Worker::didReceiveResponse) before ResourceLoader::didReceiveResponse reaches instrumentation.
     m_resourcesData->setResourceType(resourceID, ResourceType::Script);
 }
 
