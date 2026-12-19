@@ -117,7 +117,7 @@ ScriptedAnimationController::CallbackId ScriptedAnimationController::registerCal
     RefPtr<ImminentlyScheduledWorkScope> workScope;
     if (RefPtr page = this->page())
         workScope = page->opportunisticTaskScheduler().makeScheduledWorkScope(ImminentlyScheduledWorkScope::Source::AnimationFrame);
-    m_callbackDataList.append({ WTF::move(callback), UserGestureIndicator::currentUserGesture(), WTF::move(workScope) });
+    m_callbackDataList.append({ WTF::move(callback), UserGestureIndicator::currentUserGesture(), UserGestureIndicator::currentScope(), WTF::move(workScope) });
 
     if (RefPtr document = m_document.get())
         InspectorInstrumentation::didRequestAnimationFrame(*document, callbackId);
@@ -175,7 +175,7 @@ void ScriptedAnimationController::serviceRequestAnimationFrameCallbacks(ReducedR
         return;
 
     bool canExecuteScriptsInAnyWorld = false;
-    for (auto& [callback, userGestureTokenToForward, scheduledWorkScope] : callbackDataList) {
+    for (auto& [callback, userGestureTokenToForward, userGestureScopeToForward, scheduledWorkScope] : callbackDataList) {
         if (callback->m_firedOrCancelled)
             continue;
 
@@ -192,7 +192,7 @@ void ScriptedAnimationController::serviceRequestAnimationFrameCallbacks(ReducedR
 
         if (userGestureTokenToForward && Ref { *userGestureTokenToForward }->hasExpired(UserGestureToken::maximumIntervalForUserGestureForwarding))
             userGestureTokenToForward = nullptr;
-        UserGestureIndicator gestureIndicator(userGestureTokenToForward);
+        UserGestureIndicator gestureIndicator(userGestureTokenToForward, userGestureScopeToForward);
 
         auto identifier = callback->m_id;
         InspectorInstrumentation::willFireAnimationFrame(document, identifier);

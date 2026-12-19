@@ -66,6 +66,7 @@ DOMTimer::DOMTimer(ScriptExecutionContext& context, Function<void(ScriptExecutio
     , m_oneShot(type == Type::SingleShot)
     , m_currentTimerInterval(intervalClampedToMinimum())
     , m_userGestureTokenToForward(UserGestureIndicator::currentUserGesture())
+    , m_userGestureScopeToForward(UserGestureIndicator::currentScope())
 {
     CheckedRef eventLoop = context.eventLoop();
     m_hasReachedMaxNestingLevel = m_nestingLevel >= (m_oneShot ? maxTimerNestingLevelForOneShotTimers : maxTimerNestingLevelForRepeatingTimers);
@@ -172,7 +173,7 @@ void DOMTimer::fired()
         m_userGestureTokenToForward = nullptr;
 
     ASSERT(!context->activeDOMObjectsAreSuspended());
-    UserGestureIndicator gestureIndicator(m_userGestureTokenToForward);
+    UserGestureIndicator gestureIndicator(m_userGestureTokenToForward, m_userGestureScopeToForward);
     // Only the first execution of a multi-shot timer should get an affirmative user gesture indicator.
     m_userGestureTokenToForward = nullptr;
 

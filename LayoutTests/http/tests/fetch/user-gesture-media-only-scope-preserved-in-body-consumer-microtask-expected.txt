@@ -1,0 +1,11 @@
+A media-only user gesture forwarded to a Response body promise must stay media-only in the promise reaction.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+fetch() resolved: isProcessingUserGesture = true
+PASS internals.isProcessingUserGesture() is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

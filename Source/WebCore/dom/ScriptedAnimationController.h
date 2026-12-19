@@ -44,6 +44,8 @@ class RequestAnimationFrameCallback;
 class UserGestureToken;
 class WeakPtrImplWithEventTargetData;
 
+enum class GestureScope : bool;
+
 class ScriptedAnimationController : public RefCounted<ScriptedAnimationController>
 {
 public:
@@ -80,6 +82,7 @@ private:
     struct CallbackData {
         Ref<RequestAnimationFrameCallback> callback;
         RefPtr<UserGestureToken> userGestureTokenToForward;
+        GestureScope userGestureScopeToForward;
         RefPtr<ImminentlyScheduledWorkScope> scheduledWorkScope;
     };
     Vector<CallbackData> m_callbackDataList;
