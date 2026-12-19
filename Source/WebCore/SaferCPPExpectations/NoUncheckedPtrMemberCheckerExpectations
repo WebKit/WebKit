@@ -4,8 +4,6 @@ rendering/RenderGeometryMap.h
 rendering/RenderIterator.h
 rendering/RenderLayer.h
 rendering/RenderLayerBacking.cpp
-rendering/RenderLayerBacking.h
 rendering/RenderLayerCompositor.cpp
-rendering/RenderLayerScrollableArea.h
 rendering/paint/InlineBoxPainter.h
 rendering/paint/PaintInfo.h

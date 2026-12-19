@@ -84,7 +84,7 @@ public:
     // Do cleanup while layer->backing() is still valid.
     void willBeDestroyed(OptionSet<UpdateBackingSharingFlags>);
 
-    RenderLayer& owningLayer() const { return m_owningLayer; }
+    RenderLayer& owningLayer() const { return *m_owningLayer; }
 
     // Included layers are non-z-order descendant layers that are painted into this backing.
     const InlineWeakKeyListHashSet<RenderLayer>& backingSharingLayers() const LIFETIME_BOUND { return m_backingSharingLayers; }
@@ -383,9 +383,10 @@ private:
     
     Ref<GraphicsLayer> createGraphicsLayer(const String&, GraphicsLayerType = GraphicsLayerType::Normal);
 
-    RenderLayerModelObject& renderer() const { return m_owningLayer.renderer(); }
-    RenderBox* renderBox() const { return m_owningLayer.renderBox(); }
-    RenderLayerCompositor& compositor() const { return m_owningLayer.compositor(); }
+    RenderLayerModelObject& renderer() const { return m_owningLayer->renderer(); }
+    RenderBox* renderBox() const { return m_owningLayer->renderBox(); }
+    // The owning layer owns this backing, so it outlives it.
+    RenderLayerCompositor& compositor() const { SUPPRESS_UNCHECKED_ARG SUPPRESS_UNCOUNTED_ARG return m_owningLayer->compositor(); }
 
     void updateInternalHierarchy();
     bool updateViewportConstrainedSublayers(ViewportConstrainedSublayers);
@@ -534,7 +535,7 @@ private:
 
     void setNeedsFixedContainerEdgesUpdateIfNeeded();
 
-    RenderLayer& m_owningLayer;
+    InlineWeakPtr<RenderLayer> m_owningLayer;
     
     // A list other layers that paint into this backing store, later than m_owningLayer in paint order.
     InlineWeakKeyListHashSet<RenderLayer> m_backingSharingLayers;

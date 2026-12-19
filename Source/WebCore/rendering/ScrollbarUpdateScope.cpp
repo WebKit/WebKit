@@ -46,7 +46,7 @@ ScrollbarUpdateScope::ScrollbarUpdateScope(RenderLayerScrollableArea& scrollable
 
 ScrollbarUpdateScope::~ScrollbarUpdateScope()
 {
-    CheckedPtr box = m_renderLayerScrollableArea->m_layer.renderBox();
+    CheckedPtr box = m_renderLayerScrollableArea->m_layer->renderBox();
     ASSERT(box);
 
     // Set up the range.
@@ -58,10 +58,10 @@ ScrollbarUpdateScope::~ScrollbarUpdateScope()
     m_renderLayerScrollableArea->updateScrollbarSteps();
 
     auto hasScrollableOverflow = [&]() {
-        if (m_hasVerticalOverflow == HasVerticalOverflow::Yes && m_renderLayerScrollableArea->m_layer.renderBox()->scrollsOverflowY())
+        if (m_hasVerticalOverflow == HasVerticalOverflow::Yes && m_renderLayerScrollableArea->m_layer->renderBox()->scrollsOverflowY())
             return true;
 
-        if (m_hasHorizontalOverflow == HasHorizontalOverflow::Yes && m_renderLayerScrollableArea->m_layer.renderBox()->scrollsOverflowX())
+        if (m_hasHorizontalOverflow == HasHorizontalOverflow::Yes && m_renderLayerScrollableArea->m_layer->renderBox()->scrollsOverflowX())
             return true;
 
         return false;
@@ -78,17 +78,17 @@ ScrollbarUpdateScope::~ScrollbarUpdateScope()
     if (m_originalScrollPosition != m_renderLayerScrollableArea->scrollPosition())
         m_renderLayerScrollableArea->scrollToPositionWithoutAnimation(IntPoint(m_renderLayerScrollableArea->scrollPosition()));
 
-    if (m_renderLayerScrollableArea->m_layer.isComposited()) {
-        m_renderLayerScrollableArea->m_layer.setNeedsCompositingGeometryUpdate();
-        m_renderLayerScrollableArea->m_layer.setNeedsCompositingConfigurationUpdate();
+    if (m_renderLayerScrollableArea->m_layer->isComposited()) {
+        m_renderLayerScrollableArea->m_layer->setNeedsCompositingGeometryUpdate();
+        m_renderLayerScrollableArea->m_layer->setNeedsCompositingConfigurationUpdate();
     }
 
     if (m_renderLayerScrollableArea->canUseCompositedScrolling())
-        m_renderLayerScrollableArea->m_layer.setNeedsPostLayoutCompositingUpdate();
+        m_renderLayerScrollableArea->m_layer->setNeedsPostLayoutCompositingUpdate();
 
     m_renderLayerScrollableArea->resnapAfterLayout();
 
-    InspectorInstrumentation::didAddOrRemoveScrollbars(protect(m_renderLayerScrollableArea->m_layer.renderer()));
+    InspectorInstrumentation::didAddOrRemoveScrollbars(protect(m_renderLayerScrollableArea->m_layer->renderer()));
 }
 
 } // namespace WebCore

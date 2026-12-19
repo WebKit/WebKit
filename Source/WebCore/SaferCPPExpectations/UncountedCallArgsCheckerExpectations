@@ -4,6 +4,5 @@ Modules/model-element/SpatialPortalController.cpp
 css/CSSEnvironmentMapRule.cpp
 rendering/RenderLayer.cpp
 rendering/RenderLayerBacking.cpp
-rendering/RenderLayerBacking.h
 rendering/RenderLayerCompositor.cpp
 rendering/RenderObject.cpp
