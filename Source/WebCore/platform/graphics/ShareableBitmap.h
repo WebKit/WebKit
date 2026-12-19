@@ -181,6 +181,7 @@ public:
 
     WEBCORE_EXPORT void setOwnershipOfMemory(const ProcessIdentity&);
 
+    const ShareableBitmapConfiguration& configuration() const LIFETIME_BOUND { return m_configuration; }
     IntSize size() const { return m_configuration.size(); }
     IntRect bounds() const { return IntRect(IntPoint(), size()); }
 

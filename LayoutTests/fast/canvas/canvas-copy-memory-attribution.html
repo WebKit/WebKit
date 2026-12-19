@@ -1,0 +1,79 @@
+<!DOCTYPE html><!-- webkit-test-runner [ AcceleratedImageBufferLimit=0 ] -->
+<script src="../../resources/js-test.js"></script>
+<script>
+var jsTestIsAsync = true;
+
+description("Tests that the copies the GPU process makes of an unaccelerated canvas count as graphics memory of the web process.");
+
+const width = 1024;
+const height = 1024;
+const copyCount = 8;
+
+function graphicsMemoryFootprint()
+{
+    return window.internals ? internals.graphicsMemoryFootprint() : 0;
+}
+
+function createContext(settings)
+{
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    return canvas.getContext("2d", settings);
+}
+
+function draw(context, value)
+{
+    context.fillStyle = `rgb(${value}, 0, 0)`;
+    context.fillRect(0, 0, width, height);
+}
+
+function waitForGPUProcess(context)
+{
+    // Reading back after a draw waits until the GPU process has executed the commands sent before the draw.
+    context.fillRect(0, 0, 1, 1);
+    context.getImageData(0, 0, 1, 1);
+}
+
+// Returns the growth of the graphics memory of this process after taking copyCount copies of the canvas.
+function measureCopies(context, patterns)
+{
+    draw(context, 1);
+    waitForGPUProcess(context);
+    const before = graphicsMemoryFootprint();
+    for (let i = 0; i < copyCount; ++i) {
+        draw(context, i + 2);
+        patterns.push(context.createPattern(context.canvas, "repeat"));
+    }
+    waitForGPUProcess(context);
+    return graphicsMemoryFootprint() - before;
+}
+
+var bufferGrowth;
+var copiesGrowth;
+var patterns = [];
+
+onload = async () => {
+    for (let i = 0; i < 3; ++i)
+        await new Promise(requestAnimationFrame);
+
+    // The GPU process allocates the backing store of this canvas and attributes it to the web process.
+    // The growth calibrates how much one canvas-sized allocation of the GPU process counts.
+    let before = graphicsMemoryFootprint();
+    const gpuProcessAllocatedContext = createContext({ });
+    draw(gpuProcessAllocatedContext, 0);
+    waitForGPUProcess(gpuProcessAllocatedContext);
+    bufferGrowth = graphicsMemoryFootprint() - before;
+
+    debug("Canvas with backing store allocated by the GPU process:");
+    copiesGrowth = measureCopies(gpuProcessAllocatedContext, patterns);
+    shouldBeTrue("Math.abs(copiesGrowth - copyCount * bufferGrowth) <= bufferGrowth / 2");
+
+    debug("Canvas with backing store allocated by the web process:");
+    const webProcessAllocatedContext = createContext({ willReadFrequently: true });
+    copiesGrowth = measureCopies(webProcessAllocatedContext, patterns);
+    shouldBeTrue("Math.abs(copiesGrowth - copyCount * bufferGrowth) <= bufferGrowth / 2");
+
+    finishJSTest();
+};
+</script>

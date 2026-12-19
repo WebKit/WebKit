@@ -90,10 +90,10 @@ std::unique_ptr<ImageBufferShareableBitmapBackend> ImageBufferShareableBitmapBac
     if (!context)
         return nullptr;
 
-    return makeUnique<ImageBufferShareableBitmapBackend>(parameters, bitmap.releaseNonNull(), WTF::move(context));
+    return makeUnique<ImageBufferShareableBitmapBackend>(parameters, bitmap.releaseNonNull(), WTF::move(context), creationContext.resourceOwner);
 }
 
-std::unique_ptr<ImageBufferShareableBitmapBackend> ImageBufferShareableBitmapBackend::create(const WebCore::ImageBufferParameters& parameters, ShareableBitmap::Handle handle)
+std::unique_ptr<ImageBufferShareableBitmapBackend> ImageBufferShareableBitmapBackend::create(const WebCore::ImageBufferParameters& parameters, ShareableBitmap::Handle handle, const ProcessIdentity& resourceOwner)
 {
     auto bitmap = ShareableBitmap::create(WTF::move(handle), SharedMemory::Protection::ReadWrite, SharedMemory::CopyOnWrite::No);
     if (!bitmap)
@@ -121,12 +121,13 @@ std::unique_ptr<ImageBufferShareableBitmapBackend> ImageBufferShareableBitmapBac
     if (!context)
         return nullptr;
 
-    return makeUnique<ImageBufferShareableBitmapBackend>(parameters, bitmap.releaseNonNull(), WTF::move(context));
+    return makeUnique<ImageBufferShareableBitmapBackend>(parameters, bitmap.releaseNonNull(), WTF::move(context), resourceOwner);
 }
 
-ImageBufferShareableBitmapBackend::ImageBufferShareableBitmapBackend(const WebCore::ImageBufferParameters& parameters, Ref<ShareableBitmap>&& bitmap, std::unique_ptr<GraphicsContext>&& context)
+ImageBufferShareableBitmapBackend::ImageBufferShareableBitmapBackend(const WebCore::ImageBufferParameters& parameters, Ref<ShareableBitmap>&& bitmap, std::unique_ptr<GraphicsContext>&& context, const ProcessIdentity& resourceOwner)
     : ImageBufferShareableBitmapBackendBase(parameters)
     , m_bitmap(WTF::move(bitmap))
+    , m_resourceOwner(resourceOwner)
 {
     adoptGraphicsContext(WTF::move(context));
 }
@@ -172,8 +173,10 @@ std::optional<ImageBufferBackendHandle> ImageBufferShareableBitmapBackend::creat
 
 void ImageBufferShareableBitmapBackend::transferToNewContext(const ImageBufferCreationContext& creationContext)
 {
-    if (creationContext.resourceOwner)
+    if (creationContext.resourceOwner) {
         m_bitmap->setOwnershipOfMemory(creationContext.resourceOwner);
+        m_resourceOwner = creationContext.resourceOwner;
+    }
 }
 
 unsigned ImageBufferShareableBitmapBackend::bytesPerRow() const
@@ -190,7 +193,16 @@ RefPtr<cairo_surface_t> ImageBufferShareableBitmapBackend::createCairoSurface()
 
 RefPtr<NativeImage> ImageBufferShareableBitmapBackend::copyNativeImage()
 {
-    return NativeImage::create(m_bitmap->createPlatformImage(CopyBackingStore));
+    if (!m_resourceOwner)
+        return NativeImage::create(m_bitmap->createPlatformImage(CopyBackingStore));
+
+    // Copy into shared memory so that the copy is attributed to the resource owner.
+    RefPtr copy = ShareableBitmap::create(m_bitmap->configuration());
+    if (!copy)
+        return nullptr;
+    copy->setOwnershipOfMemory(m_resourceOwner);
+    memcpySpan(copy->mutableSpan(), m_bitmap->span().first(copy->sizeInBytes()));
+    return NativeImage::create(copy->createPlatformImage(DontCopyBackingStore));
 }
 
 RefPtr<NativeImage> ImageBufferShareableBitmapBackend::createNativeImageReference()

@@ -1036,6 +1036,7 @@ enum LayerType {
     MallocStatistics mallocStatistics();
     TypeConversions typeConversions();
     MemoryInfo memoryInfo();
+    unsigned long long graphicsMemoryFootprint();
 
     sequence<DOMString> getReferencedFilePaths();
 
