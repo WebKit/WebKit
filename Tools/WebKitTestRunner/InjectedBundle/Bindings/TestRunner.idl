@@ -123,6 +123,7 @@ interface TestRunner {
     // UserContent testing.
     undefined addUserScript(DOMString source, boolean runAtStart, boolean allFrames);
     undefined addUserStyleSheet(DOMString source, boolean allFrames);
+    undefined removeAllUserContent();
 
     // Local storage API
     undefined clearAllDatabases();
