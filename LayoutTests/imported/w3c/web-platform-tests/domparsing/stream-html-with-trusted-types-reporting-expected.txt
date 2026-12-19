@@ -1,0 +1,26 @@
+
+FAIL Element.streamHTMLUnsafe reports a Trusted Types violation with sink "Element streamHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL Element.streamHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL ShadowRoot.streamHTMLUnsafe reports a Trusted Types violation with sink "ShadowRoot streamHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL ShadowRoot.streamHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL Element.streamAppendHTMLUnsafe reports a Trusted Types violation with sink "Element streamAppendHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL Element.streamAppendHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL ShadowRoot.streamAppendHTMLUnsafe reports a Trusted Types violation with sink "ShadowRoot streamAppendHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL ShadowRoot.streamAppendHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL Element.streamPrependHTMLUnsafe reports a Trusted Types violation with sink "Element streamPrependHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL Element.streamPrependHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL ShadowRoot.streamPrependHTMLUnsafe reports a Trusted Types violation with sink "ShadowRoot streamPrependHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL ShadowRoot.streamPrependHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL Element.streamBeforeHTMLUnsafe reports a Trusted Types violation with sink "Node streamBeforeHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL Element.streamBeforeHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL Text.streamBeforeHTMLUnsafe reports a Trusted Types violation with sink "Node streamBeforeHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL Text.streamBeforeHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL Element.streamAfterHTMLUnsafe reports a Trusted Types violation with sink "Node streamAfterHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL Element.streamAfterHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL Text.streamAfterHTMLUnsafe reports a Trusted Types violation with sink "Node streamAfterHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL Text.streamAfterHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL Element.streamReplaceWithHTMLUnsafe reports a Trusted Types violation with sink "Node streamReplaceWithHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL Element.streamReplaceWithHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+FAIL Text.streamReplaceWithHTMLUnsafe reports a Trusted Types violation with sink "Node streamReplaceWithHTMLUnsafe" assert_equals: a single violation reported expected 1 but got 0
+FAIL Text.streamReplaceWithHTML does not report a Trusted Types violation assert_equals: no exception thrown expected null but got object "TypeError: receiver[method] is not a function. (In 'receiver[method]()', 'receiver[method]' is undefined)"
+

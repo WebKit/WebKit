@@ -1,0 +1,14 @@
+
+FAIL Streaming with trusted types and a default policy without createParserOptions does not throw for streamHTML. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL Streaming with trusted types and a default policy without createParserOptions throws for streamHTMLUnsafe. assert_equals: streamHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL Streaming with trusted types and a default policy without createParserOptions does not throw for streamAppendHTML. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL Streaming with trusted types and a default policy without createParserOptions throws for streamAppendHTMLUnsafe. assert_equals: streamAppendHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL Streaming with trusted types and a default policy without createParserOptions does not throw for streamPrependHTML. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL Streaming with trusted types and a default policy without createParserOptions throws for streamPrependHTMLUnsafe. assert_equals: streamPrependHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL Streaming with trusted types and a default policy without createParserOptions does not throw for streamBeforeHTML. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL Streaming with trusted types and a default policy without createParserOptions throws for streamBeforeHTMLUnsafe. assert_equals: streamBeforeHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL Streaming with trusted types and a default policy without createParserOptions does not throw for streamAfterHTML. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL Streaming with trusted types and a default policy without createParserOptions throws for streamAfterHTMLUnsafe. assert_equals: streamAfterHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL Streaming with trusted types and a default policy without createParserOptions does not throw for streamReplaceWithHTML. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL Streaming with trusted types and a default policy without createParserOptions throws for streamReplaceWithHTMLUnsafe. assert_equals: streamReplaceWithHTMLUnsafe is supported expected "function" but got "undefined"
+

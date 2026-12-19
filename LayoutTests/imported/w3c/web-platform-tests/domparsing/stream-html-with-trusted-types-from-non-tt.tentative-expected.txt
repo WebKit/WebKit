@@ -1,0 +1,14 @@
+
+FAIL streamHTML called from non-TT document on an element adopted into a TT document returns a WritableStream. promise_test: Unhandled rejection with value: object "TypeError: adoptedDiv[method] is not a function. (In 'adoptedDiv[method]()', 'adoptedDiv[method]' is undefined)"
+FAIL streamHTMLUnsafe called from non-TT document on an element adopted into a TT document throws TypeError. assert_equals: streamHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamAppendHTML called from non-TT document on an element adopted into a TT document returns a WritableStream. promise_test: Unhandled rejection with value: object "TypeError: adoptedDiv[method] is not a function. (In 'adoptedDiv[method]()', 'adoptedDiv[method]' is undefined)"
+FAIL streamAppendHTMLUnsafe called from non-TT document on an element adopted into a TT document throws TypeError. assert_equals: streamAppendHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamPrependHTML called from non-TT document on an element adopted into a TT document returns a WritableStream. promise_test: Unhandled rejection with value: object "TypeError: adoptedDiv[method] is not a function. (In 'adoptedDiv[method]()', 'adoptedDiv[method]' is undefined)"
+FAIL streamPrependHTMLUnsafe called from non-TT document on an element adopted into a TT document throws TypeError. assert_equals: streamPrependHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamBeforeHTML called from non-TT document on an element adopted into a TT document returns a WritableStream. promise_test: Unhandled rejection with value: object "TypeError: adoptedDiv[method] is not a function. (In 'adoptedDiv[method]()', 'adoptedDiv[method]' is undefined)"
+FAIL streamBeforeHTMLUnsafe called from non-TT document on an element adopted into a TT document throws TypeError. assert_equals: streamBeforeHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamAfterHTML called from non-TT document on an element adopted into a TT document returns a WritableStream. promise_test: Unhandled rejection with value: object "TypeError: adoptedDiv[method] is not a function. (In 'adoptedDiv[method]()', 'adoptedDiv[method]' is undefined)"
+FAIL streamAfterHTMLUnsafe called from non-TT document on an element adopted into a TT document throws TypeError. assert_equals: streamAfterHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamReplaceWithHTML called from non-TT document on an element adopted into a TT document returns a WritableStream. promise_test: Unhandled rejection with value: object "TypeError: adoptedDiv[method] is not a function. (In 'adoptedDiv[method]()', 'adoptedDiv[method]' is undefined)"
+FAIL streamReplaceWithHTMLUnsafe called from non-TT document on an element adopted into a TT document throws TypeError. assert_equals: streamReplaceWithHTMLUnsafe is supported expected "function" but got "undefined"
+

@@ -1,0 +1,47 @@
+
+PASS DOMParser + importNode: closed <script> stays inert
+FAIL DOMParser + importNode: unclosed <script> at EOF stays inert assert_false: DOMParser + importNode (unclosed <script> at EOF) must not execute script expected false got true
+PASS DOMParser + importNode: closed <svg><script> stays inert
+PASS DOMParser + cloneNode: closed <script> stays inert
+FAIL DOMParser + cloneNode: unclosed <script> at EOF stays inert assert_false: DOMParser + cloneNode (unclosed <script> at EOF) must not execute script expected false got true
+PASS DOMParser + cloneNode: closed <svg><script> stays inert
+PASS DOMParser + adoptNode: closed <script> stays inert
+PASS DOMParser + adoptNode: unclosed <script> at EOF stays inert
+PASS DOMParser + adoptNode: closed <svg><script> stays inert
+PASS Document.parseHTMLUnsafe + importNode: closed <script> stays inert
+FAIL Document.parseHTMLUnsafe + importNode: unclosed <script> at EOF stays inert assert_false: Document.parseHTMLUnsafe + importNode (unclosed <script> at EOF) must not execute script expected false got true
+PASS Document.parseHTMLUnsafe + importNode: closed <svg><script> stays inert
+PASS Document.parseHTMLUnsafe + cloneNode: closed <script> stays inert
+FAIL Document.parseHTMLUnsafe + cloneNode: unclosed <script> at EOF stays inert assert_false: Document.parseHTMLUnsafe + cloneNode (unclosed <script> at EOF) must not execute script expected false got true
+PASS Document.parseHTMLUnsafe + cloneNode: closed <svg><script> stays inert
+PASS Document.parseHTMLUnsafe + adoptNode: closed <script> stays inert
+PASS Document.parseHTMLUnsafe + adoptNode: unclosed <script> at EOF stays inert
+PASS Document.parseHTMLUnsafe + adoptNode: closed <svg><script> stays inert
+PASS createHTMLDocument + document.write + importNode: closed <script> stays inert
+FAIL createHTMLDocument + document.write + importNode: unclosed <script> at EOF stays inert assert_false: createHTMLDocument + document.write + importNode (unclosed <script> at EOF) must not execute script expected false got true
+PASS createHTMLDocument + document.write + importNode: closed <svg><script> stays inert
+PASS createHTMLDocument + document.write + cloneNode: closed <script> stays inert
+FAIL createHTMLDocument + document.write + cloneNode: unclosed <script> at EOF stays inert assert_false: createHTMLDocument + document.write + cloneNode (unclosed <script> at EOF) must not execute script expected false got true
+PASS createHTMLDocument + document.write + cloneNode: closed <svg><script> stays inert
+PASS createHTMLDocument + document.write + adoptNode: closed <script> stays inert
+PASS createHTMLDocument + document.write + adoptNode: unclosed <script> at EOF stays inert
+PASS createHTMLDocument + document.write + adoptNode: closed <svg><script> stays inert
+PASS XHR + importNode: closed <script> stays inert
+FAIL XHR + importNode: unclosed <script> at EOF stays inert assert_false: XHR + importNode (unclosed <script> at EOF) must not execute script expected false got true
+PASS XHR + importNode: closed <svg><script> stays inert
+PASS XHR + cloneNode: closed <script> stays inert
+FAIL XHR + cloneNode: unclosed <script> at EOF stays inert assert_false: XHR + cloneNode (unclosed <script> at EOF) must not execute script expected false got true
+PASS XHR + cloneNode: closed <svg><script> stays inert
+PASS XHR + adoptNode: closed <script> stays inert
+PASS XHR + adoptNode: unclosed <script> at EOF stays inert
+PASS XHR + adoptNode: closed <svg><script> stays inert
+FAIL DOMParser + importNode: unclosed <script src> at EOF stays inert assert_false: DOMParser + importNode (unclosed <script src> at EOF) must not execute external script expected false got true
+FAIL DOMParser + cloneNode: unclosed <script src> at EOF stays inert assert_false: DOMParser + cloneNode (unclosed <script src> at EOF) must not execute external script expected false got true
+PASS DOMParser + adoptNode: unclosed <script src> at EOF stays inert
+FAIL Document.parseHTMLUnsafe + importNode: unclosed <script src> at EOF stays inert assert_false: Document.parseHTMLUnsafe + importNode (unclosed <script src> at EOF) must not execute external script expected false got true
+FAIL Document.parseHTMLUnsafe + cloneNode: unclosed <script src> at EOF stays inert assert_false: Document.parseHTMLUnsafe + cloneNode (unclosed <script src> at EOF) must not execute external script expected false got true
+PASS Document.parseHTMLUnsafe + adoptNode: unclosed <script src> at EOF stays inert
+FAIL createHTMLDocument + document.write + importNode: unclosed <script src> at EOF stays inert assert_false: createHTMLDocument + document.write + importNode (unclosed <script src> at EOF) must not execute external script expected false got true
+FAIL createHTMLDocument + document.write + cloneNode: unclosed <script src> at EOF stays inert assert_false: createHTMLDocument + document.write + cloneNode (unclosed <script src> at EOF) must not execute external script expected false got true
+PASS createHTMLDocument + document.write + adoptNode: unclosed <script src> at EOF stays inert
+

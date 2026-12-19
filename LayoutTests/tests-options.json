@@ -2063,7 +2063,13 @@
     "imported/w3c/web-platform-tests/dom/traversal/TreeWalker.html": [
         "slow"
     ],
-    "imported/w3c/web-platform-tests/domparsing/tentative/stream-html-parser-blocking-script.html": [
+    "imported/w3c/web-platform-tests/domparsing/stream-html-parser-blocking-script.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/domparsing/stream-html-reentrancy.html": [
+        "slow"
+    ],
+    "imported/w3c/web-platform-tests/domparsing/stream-sanitizer-resource-fetch.html": [
         "slow"
     ],
     "imported/w3c/web-platform-tests/editing/crashtests/designMode-on-when-textarea-gets-focus.html": [

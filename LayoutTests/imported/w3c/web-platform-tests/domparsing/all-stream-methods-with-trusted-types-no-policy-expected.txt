@@ -1,0 +1,40 @@
+
+FAIL streamHTML with trusted types and no default policy returns a WritableStream. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL streamHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamAppendHTML with trusted types and no default policy returns a WritableStream. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL streamAppendHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamAppendHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamPrependHTML with trusted types and no default policy returns a WritableStream. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL streamPrependHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamPrependHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamBeforeHTML with trusted types and no default policy returns a WritableStream. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL streamBeforeHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamBeforeHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamAfterHTML with trusted types and no default policy returns a WritableStream. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL streamAfterHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamAfterHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamReplaceWithHTML with trusted types and no default policy returns a WritableStream. d[method] is not a function. (In 'd[method]()', 'd[method]' is undefined)
+FAIL streamReplaceWithHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamReplaceWithHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL ShadowRoot.streamHTML with trusted types and no default policy returns a WritableStream. sr[method] is not a function. (In 'sr[method]()', 'sr[method]' is undefined)
+FAIL ShadowRoot.streamHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamHTMLUnsafe is supported on ShadowRoot expected "function" but got "undefined"
+FAIL ShadowRoot.streamAppendHTML with trusted types and no default policy returns a WritableStream. sr[method] is not a function. (In 'sr[method]()', 'sr[method]' is undefined)
+FAIL ShadowRoot.streamAppendHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamAppendHTMLUnsafe is supported on ShadowRoot expected "function" but got "undefined"
+FAIL ShadowRoot.streamPrependHTML with trusted types and no default policy returns a WritableStream. sr[method] is not a function. (In 'sr[method]()', 'sr[method]' is undefined)
+FAIL ShadowRoot.streamPrependHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamPrependHTMLUnsafe is supported on ShadowRoot expected "function" but got "undefined"
+FAIL CharacterData.streamBeforeHTML with trusted types and no default policy returns a WritableStream. text[method] is not a function. (In 'text[method]()', 'text[method]' is undefined)
+FAIL CharacterData.streamBeforeHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamBeforeHTMLUnsafe is supported on CharacterData expected "function" but got "undefined"
+FAIL CharacterData.streamAfterHTML with trusted types and no default policy returns a WritableStream. text[method] is not a function. (In 'text[method]()', 'text[method]' is undefined)
+FAIL CharacterData.streamAfterHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamAfterHTMLUnsafe is supported on CharacterData expected "function" but got "undefined"
+FAIL CharacterData.streamReplaceWithHTML with trusted types and no default policy returns a WritableStream. text[method] is not a function. (In 'text[method]()', 'text[method]' is undefined)
+FAIL CharacterData.streamReplaceWithHTMLUnsafe with trusted types and no default policy throws. assert_equals: streamReplaceWithHTMLUnsafe is supported on CharacterData expected "function" but got "undefined"
+FAIL streamBeforeHTMLUnsafe on a detached node with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamBeforeHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamBeforeHTMLUnsafe on a DocumentFragment child with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamBeforeHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamBeforeHTMLUnsafe on head (parent is the html element) with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamBeforeHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamAfterHTMLUnsafe on a detached node with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamAfterHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamAfterHTMLUnsafe on a DocumentFragment child with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamAfterHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamAfterHTMLUnsafe on head (parent is the html element) with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamAfterHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamReplaceWithHTMLUnsafe on a detached node with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamReplaceWithHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamReplaceWithHTMLUnsafe on a DocumentFragment child with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamReplaceWithHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamReplaceWithHTMLUnsafe on head (parent is the html element) with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamReplaceWithHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamAppendHTMLUnsafe on the html element with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamAppendHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamPrependHTMLUnsafe on the html element with no default policy throws TypeError before HierarchyRequestError. assert_equals: streamPrependHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamHTMLUnsafe on a <script> with no default policy throws TypeError before NotSupportedError. assert_equals: streamHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamAppendHTMLUnsafe on a <script> with no default policy throws TypeError before NotSupportedError. assert_equals: streamAppendHTMLUnsafe is supported expected "function" but got "undefined"
+FAIL streamPrependHTMLUnsafe on a <script> with no default policy throws TypeError before NotSupportedError. assert_equals: streamPrependHTMLUnsafe is supported expected "function" but got "undefined"
+

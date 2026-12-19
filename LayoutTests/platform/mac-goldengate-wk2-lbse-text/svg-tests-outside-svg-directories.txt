@@ -1483,11 +1483,13 @@ imported/w3c/web-platform-tests/domparsing/DOMParser-parseFromString-xml-parsere
 imported/w3c/web-platform-tests/domparsing/DOMParser-parseFromString-xml-scripting-support-disabled.html
 imported/w3c/web-platform-tests/domparsing/DOMParser-parseFromString-xml.html
 imported/w3c/web-platform-tests/domparsing/DOMParser-xml-character-entities.html
+imported/w3c/web-platform-tests/domparsing/frameless-document-script-already-started.html
+imported/w3c/web-platform-tests/domparsing/frameless-document-svg-script-already-started.tentative.html
 imported/w3c/web-platform-tests/domparsing/positional-html-into-script-safe.html
+imported/w3c/web-platform-tests/domparsing/stream-fragment-context.html
+imported/w3c/web-platform-tests/domparsing/stream-html-run-scripts-option.html
+imported/w3c/web-platform-tests/domparsing/stream-html-script-safe.html
 imported/w3c/web-platform-tests/domparsing/svg-template.html
-imported/w3c/web-platform-tests/domparsing/tentative/stream-fragment-context.html
-imported/w3c/web-platform-tests/domparsing/tentative/stream-html-run-scripts-option.html
-imported/w3c/web-platform-tests/domparsing/tentative/stream-html-script-safe.html
 imported/w3c/web-platform-tests/domxpath/text-html-attributes.html
 imported/w3c/web-platform-tests/domxpath/text-html-elements.html
 imported/w3c/web-platform-tests/editing/crashtests/delete-at-next-to-svg-display-table-cell.html

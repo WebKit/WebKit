@@ -1,0 +1,6 @@
+
+FAIL streamHTMLUnsafe with runScripts: true into a disconnected element: external scripts run async once connected promise_test: Unhandled rejection with value: object "TypeError: element[method] is not a function. (In 'element[method]({ runScripts: true })', 'element[method]' is undefined)"
+FAIL streamHTMLUnsafe with runScripts: false into a disconnected element: scripts never run promise_test: Unhandled rejection with value: object "TypeError: element[method] is not a function. (In 'element[method]({ runScripts: false })', 'element[method]' is undefined)"
+FAIL streamAppendHTMLUnsafe with runScripts: true into a disconnected element: external scripts run async once connected promise_test: Unhandled rejection with value: object "TypeError: element[method] is not a function. (In 'element[method]({ runScripts: true })', 'element[method]' is undefined)"
+FAIL streamAppendHTMLUnsafe with runScripts: false into a disconnected element: scripts never run promise_test: Unhandled rejection with value: object "TypeError: element[method] is not a function. (In 'element[method]({ runScripts: false })', 'element[method]' is undefined)"
+
