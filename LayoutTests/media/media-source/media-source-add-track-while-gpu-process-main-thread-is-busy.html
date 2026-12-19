@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>Tests that the GPU process dispatches a MediaSource renderer's CreateManager message before its AddTrack message when an AllowedWhenWaitingForSyncReply message is still queued behind a busy GPU process main thread.</p>
+<video id="warmup" muted></video>
+<video id="flood" muted preload="auto" src="../content/test.mp4"></video>
+<pre id="result"></pre>
+<script src="media-source-loader.js"></script>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const iterations = 3;
+const floodMessageCount = 20000;
+
+function waitFor(target, type) {
+    return new Promise(resolve => target.addEventListener(type, resolve, { once: true }));
+}
+
+async function appendInitSegment(video, loader) {
+    const source = new MediaSource();
+    video.src = URL.createObjectURL(source);
+    await waitFor(source, 'sourceopen');
+    const sourceBuffer = source.addSourceBuffer(loader.type());
+    sourceBuffer.appendBuffer(loader.initSegment());
+    await waitFor(sourceBuffer, 'updateend');
+    await new Promise(resolve => setTimeout(resolve, 0));
+}
+
+function createFrameWithWebGLContext() {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    const canvas = frame.contentDocument.createElement('canvas');
+    frame.contentDocument.body.appendChild(canvas);
+    const gl = canvas.getContext('webgl');
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.finish();
+    return frame;
+}
+
+window.addEventListener('load', async () => {
+    const loader = new MediaSourceLoader('content/test-fragmented-manifest.json');
+    await new Promise((resolve, reject) => { loader.onload = resolve; loader.onerror = reject; });
+
+    const flood = document.getElementById('flood');
+    if (flood.readyState < HTMLMediaElement.HAVE_METADATA)
+        await waitFor(flood, 'loadedmetadata');
+
+    await appendInitSegment(document.getElementById('warmup'), loader);
+
+    let failure = null;
+    for (let i = 0; i < iterations && !failure; ++i) {
+        const frame = createFrameWithWebGLContext();
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        for (let j = 0; j < floodMessageCount; ++j)
+            flood.preservesPitch = !!(j & 1);
+
+        frame.remove();
+
+        const video = document.createElement('video');
+        video.muted = true;
+        document.body.appendChild(video);
+        await appendInitSegment(video, loader);
+
+        if (video.error)
+            failure = `FAIL: media error ${video.error.code} in iteration ${i}`;
+        video.remove();
+    }
+
+    document.getElementById('result').textContent = failure ?? 'PASS';
+    if (window.testRunner)
+        testRunner.notifyDone();
+});
+</script>
+</body>
+</html>
