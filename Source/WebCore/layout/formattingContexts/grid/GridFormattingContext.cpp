@@ -440,15 +440,19 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     auto inlineAxisDependsOnTracks = layoutConstraints.inlineAxis.scenario() != AxisConstraint::FreeSpaceScenario::Definite;
     auto blockAxisDependsOnTracks = layoutConstraints.blockAxis.scenario() != AxisConstraint::FreeSpaceScenario::Definite;
 
+    // https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum
+    ASSERT(layoutConstraints.applyAspectRatioAutomaticMinimum == ApplyAspectRatioAutomaticMinimum::No || !blockAxisDependsOnTracks);
+    bool applyAspectRatioAutomaticMinimum = layoutConstraints.applyAspectRatioAutomaticMinimum == ApplyAspectRatioAutomaticMinimum::Yes;
+
     if (inlineAxisDependsOnTracks)
         explicitGridTrackSizes.columnTrackSizes = trackSizesWithPercentagesConvertedToAuto(explicitGridTrackSizes.columnTrackSizes);
     // The rows as specified are kept for the second grid sizing pass, which resolves their percentages.
     Vector<Style::GridTrackSize> specifiedRowTrackSizes;
-    if (blockAxisDependsOnTracks)
+    if (blockAxisDependsOnTracks || applyAspectRatioAutomaticMinimum)
         specifiedRowTrackSizes = std::exchange(explicitGridTrackSizes.rowTrackSizes, trackSizesWithPercentagesConvertedToAuto(explicitGridTrackSizes.rowTrackSizes));
 
     auto gridAutoColumns = inlineAxisDependsOnTracks ? gridAutoTrackSizesWithPercentagesConvertedToAuto(gridStyle->gridAutoColumns()) : gridStyle->gridAutoColumns();
-    auto gridAutoRows = blockAxisDependsOnTracks ? gridAutoTrackSizesWithPercentagesConvertedToAuto(gridStyle->gridAutoRows()) : gridStyle->gridAutoRows();
+    auto gridAutoRows = blockAxisDependsOnTracks || applyAspectRatioAutomaticMinimum ? gridAutoTrackSizesWithPercentagesConvertedToAuto(gridStyle->gridAutoRows()) : gridStyle->gridAutoRows();
 
     GridDefinition gridDefinition { WTF::move(explicitGridTrackSizes), gridAutoColumns, gridAutoRows, autoFlowOptions, gridStyle->usedZoomForLength() };
 
@@ -475,14 +479,28 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     GridLayoutState layoutState { layoutConstraints, usedJustifyContent, usedAlignContent, usedColumnGap, usedRowGap, WTF::move(collapsedColumnTracks), WTF::move(collapsedRowTracks), WTF::move(baselineSharingGroups) };
 
     // 2. Find the size of the grid container.
-    auto usedTrackSizes = GridSizer { *this, layoutState }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+    auto usedTrackSizes = [&] {
+        if (applyAspectRatioAutomaticMinimum) {
+            GridLayoutConstraints minContentLayoutConstraints { layoutConstraints.inlineAxis, AxisConstraint::minContent() };
+            GridLayoutState minContentLayoutState { minContentLayoutConstraints, usedJustifyContent, usedAlignContent, usedColumnGap, usedRowGap, layoutState.collapsedColumnTracksList, layoutState.collapsedRowTracksList, layoutState.baselineSharingGroups };
+            return GridSizer { *this, minContentLayoutState }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+        }
+        return GridSizer { *this, layoutState }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+    }();
     auto usedBlockContentSize = [&] {
         auto& blockAxisConstraint = layoutConstraints.blockAxis;
-        if (blockAxisConstraint.scenario() == AxisConstraint::FreeSpaceScenario::Definite)
+        if (blockAxisConstraint.scenario() == AxisConstraint::FreeSpaceScenario::Definite && !applyAspectRatioAutomaticMinimum)
             return blockAxisConstraint.availableSpace();
 
         auto& rowSizes = usedTrackSizes.rowSizes;
         auto blockContentSize = std::reduce(rowSizes.begin(), rowSizes.end()) + GridLayoutUtils::totalGuttersSize(rowSizes.size(), layoutState.collapsedRowTracksList, layoutState.usedRowGap);
+        if (applyAspectRatioAutomaticMinimum) {
+            // The automatic minimum is the min-content size capped by the maximum size, and the block
+            // size is the aspect-ratio size floored by it.
+            if (auto containerMaximumSize = blockAxisConstraint.containerMaximumSize())
+                blockContentSize = std::min(blockContentSize, *containerMaximumSize);
+            return std::max(blockAxisConstraint.availableSpace(), blockContentSize);
+        }
         return usedAutoBlockContentSize(blockContentSize, blockAxisConstraint);
     }();
 
@@ -494,7 +512,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     bool hasFlexibleRows = blockAxisDependsOnTracks && rowTrackSizingFunctionsList.containsIf([](auto& trackSizingFunctions) {
         return trackSizingFunctions.max.isFlex();
     });
-    if (rowsHadPercentages || hasFlexibleRows) {
+    if (rowsHadPercentages || hasFlexibleRows || applyAspectRatioAutomaticMinimum) {
         auto resolvedRowTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.rowsCount, leadingImplicitTracks.rowsCount, specifiedRowTrackSizes, gridStyle->gridAutoRows(), layoutState.collapsedRowTracksList, gridDefinition.zoom);
         auto& blockAxisConstraint = layoutConstraints.blockAxis;
         GridLayoutConstraints layoutConstraintsForGridSizing {

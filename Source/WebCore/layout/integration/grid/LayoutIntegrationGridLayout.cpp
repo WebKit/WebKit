@@ -429,7 +429,15 @@ static inline Layout::GridLayoutConstraints constraintsForGridContent(const Layo
         ? Layout::AxisConstraint::definite(*blockConstraintsForContent.availableBlockSpace, blockConstraintsForContent.minimumContentBoxSizeConstraint, blockConstraintsForContent.maximumContentBoxSizeConstraint)
         : Layout::AxisConstraint::maxContent(blockConstraintsForContent.minimumContentBoxSizeConstraint, blockConstraintsForContent.maximumContentBoxSizeConstraint);
 
-    return { inlineAxisConstraint, blockAxisConstraint };
+    // https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum
+    // GFC applies the automatic minimum itself and RenderBox applies it again after grid layout, so the
+    // predicate must match RenderBox's. An overriding block size is imposed on the grid (e.g. a stretched
+    // flex or grid item's) and gets no minimum.
+    auto applyAspectRatioAutomaticMinimum = !gridContainerRenderer->overridingBorderBoxLogicalHeight() && gridContainerRenderer->shouldComputeAutomaticMinimumLogicalHeightFromAspectRatio()
+        ? Layout::ApplyAspectRatioAutomaticMinimum::Yes
+        : Layout::ApplyAspectRatioAutomaticMinimum::No;
+
+    return { inlineAxisConstraint, blockAxisConstraint, applyAspectRatioAutomaticMinimum };
 }
 
 GridLayout::GridItemBorderBoxRects GridLayout::gridItemBorderBoxRects() const

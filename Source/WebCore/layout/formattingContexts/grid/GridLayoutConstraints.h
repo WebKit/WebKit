@@ -29,9 +29,12 @@
 
 namespace WebCore::Layout {
 
+enum class ApplyAspectRatioAutomaticMinimum : bool { No, Yes };
+
 struct GridLayoutConstraints {
     AxisConstraint inlineAxis;
     AxisConstraint blockAxis;
+    ApplyAspectRatioAutomaticMinimum applyAspectRatioAutomaticMinimum { ApplyAspectRatioAutomaticMinimum::No };
 };
 
 // https://drafts.csswg.org/css-grid-1/#auto-repeat
