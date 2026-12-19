@@ -11,4 +11,7 @@ PASS A border-shape extends the scrollable overflow in the block-end and inline-
 PASS A border-shape extending in the block-start and inline-start directions does not make a vertical-rl scroll container scrollable
 PASS A border-shape extends the scrollable overflow in the block-end and inline-end directions for vertical-lr
 PASS A border-shape extending in the block-start and inline-start directions does not make a vertical-lr scroll container scrollable
+PASS A border-shape inside the border box does not shrink the scrollable overflow
+PASS Dynamically adding and removing a border-shape updates the scrollable overflow
+FAIL A border-shape on an inline element extends the scrollable overflow assert_approx_equals: scrollWidth expected 350 +/- 1 but got 200
 

@@ -1,0 +1,8 @@
+inline
+
+FAIL getBoundingClientRect and getClientRects reflect shrunk border-shape assert_equals: expected 15 but got 0
+FAIL getBoundingClientRect reflects protruding border-shape assert_equals: expected -20 but got 0
+FAIL getBoundingClientRect includes stroke width for single-shape border-shape assert_approx_equals: expected 15 +/- 1 but got 0
+PASS border-shape does not affect layout
+FAIL getBoundingClientRect and getClientRects reflect border-shape on inline elements assert_equals: expected -10 but got 0
+

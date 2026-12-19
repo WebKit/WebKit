@@ -1,0 +1,4 @@
+
+FAIL offset-path stays on painted bar for t-right-spike assert_less_than_equal: center x <= 300 for t-right-spike expected a number less than or equal to 300.5 but got 350
+FAIL offset-path stays on painted bar for t-left-spike assert_greater_than_equal: center x >= 100 for t-left-spike expected a number greater than or equal to 99.5 but got 50
+

@@ -6669,6 +6669,18 @@ webkit.org/b/277912 imported/w3c/web-platform-tests/css/css-borders/corner-shape
 webkit.org/b/277912 imported/w3c/web-platform-tests/css/css-backgrounds/background-clip/clip-border-area-border-shape-overflow.html [ ImageOnlyFailure ]
 webkit.org/b/277912 imported/w3c/web-platform-tests/css/css-backgrounds/background-clip/clip-border-area-border-shape.html [ ImageOnlyFailure ]
 
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-backdrop-filter.html [ ImageOnlyFailure ]
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-background-clip.html [ ImageOnlyFailure ]
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-border-style.html [ ImageOnlyFailure ]
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-filter-drop-shadow.html [ ImageOnlyFailure ]
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline-dashed.html [ ImageOnlyFailure ]
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline-dotted.html [ ImageOnlyFailure ]
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline-double-path.html [ ImageOnlyFailure ]
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline-groove.html [ ImageOnlyFailure ]
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline-inset.html [ ImageOnlyFailure ]
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline-outset.html [ ImageOnlyFailure ]
+webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline-ridge.html [ ImageOnlyFailure ]
+
 webkit.org/b/316474 imported/w3c/web-platform-tests/css/css-borders/border-width-rounding.tentative.html [ Pass Failure ]
 
 imported/w3c/web-platform-tests/css/css-borders/border-image-repeat-round-003.html [ ImageOnlyFailure ]
