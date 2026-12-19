@@ -1063,6 +1063,9 @@ void LocalFrame::createView(const IntSize& viewportSize, const std::optional<Col
         ownerRenderer->setWidget(frameView);
 
     protect(view())->setCanHaveScrollbars(scrollingMode() != ScrollbarMode::AlwaysOff);
+
+    if (isRootFrame && protect(page())->shouldSuppressScrollbarAnimations())
+        frameView->lockOverlayScrollbarStateToHidden(true);
 }
 
 LocalDOMWindow* LocalFrame::window() const

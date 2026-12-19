@@ -8863,7 +8863,9 @@ void WebPageProxy::setSuppressScrollbarAnimations(bool suppressAnimations)
     if (!hasRunningProcess())
         return;
 
-    send(Messages::WebPage::SetSuppressScrollbarAnimations(suppressAnimations));
+    forEachWebContentProcessIncludingProvisionalPage([&](auto& process, auto pageID) {
+        process.send(Messages::WebPage::SetSuppressScrollbarAnimations(suppressAnimations), pageID);
+    });
 }
 
 void WebPageProxy::setScrollbarStyleOverride(std::optional<WebCore::ScrollbarStyle> styleOverride)
