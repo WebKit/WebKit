@@ -140,6 +140,8 @@ UniqueRef<ComputedStyle> ComputedStyle::createStyleInheritingFromPseudoStyle(con
 
     auto style = create();
     style->inheritFrom(pseudoStyle);
+    // link-parameters isn't inherited, but it applies to the images the pseudo-element references.
+    style->setLinkParameters(Style::LinkParameters { pseudoStyle.linkParameters() });
     return style;
 }
 
