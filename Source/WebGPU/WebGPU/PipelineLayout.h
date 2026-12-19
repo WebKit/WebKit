@@ -72,6 +72,7 @@ public:
     bool isAutoImmediateSize() const { return m_isAutoImmediateSize; }
     uint32_t immediateSize() const { return m_immediateSize; }
     size_t numberOfBindGroupLayouts() const { return m_bindGroupLayouts ? m_bindGroupLayouts->size() : 0; }
+    bool describesBindGroupLayouts() const { return m_bindGroupLayouts.has_value(); }
     NODELETE BindGroupLayout& bindGroupLayout(size_t) const;
     NODELETE BindGroupLayout* optionalBindGroupLayout(size_t) const;
 

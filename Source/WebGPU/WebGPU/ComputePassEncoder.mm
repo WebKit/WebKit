@@ -288,6 +288,8 @@ void ComputePassEncoder::executePreDispatchCommands(const Buffer* indirectBuffer
             }
             group->validatedSuccessfully(bindGroupIndex, pipelineIdentifier, m_maxDynamicOffsetAtIndex[bindGroupIndex]);
         }
+        if (bindGroupIndex >= pipelineLayoutCount)
+            continue;
         if (m_isDeferringEncoding) {
             if (!m_parentEncoder->submitWillBeInvalid())
                 m_deferredState->commands.append(DeferredState::SetBuffer { group->computeArgumentBuffer(), group->computeArgumentBufferOffset(), bindGroupIndex });

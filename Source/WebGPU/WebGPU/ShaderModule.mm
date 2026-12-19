@@ -168,7 +168,7 @@ static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, WGSL::Succe
         Ref layout = metal(hint.layout.get());
         hints.add(hintKey, layout);
         WGSL::PipelineLayout* convertedPipelineLayout = nullptr;
-        if (layout->numberOfBindGroupLayouts()) {
+        if (layout->describesBindGroupLayouts()) {
             wgslPipelineLayouts.append(ShaderModule::convertPipelineLayout(layout));
             convertedPipelineLayout = &wgslPipelineLayouts.last();
         }

@@ -74,7 +74,7 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
         return std::nullopt;
 
     std::optional<WGSL::PipelineLayout> wgslPipelineLayout { std::nullopt };
-    if (pipelineLayout && !pipelineLayout->isAutoLayout())
+    if (pipelineLayout && pipelineLayout->describesBindGroupLayouts())
         wgslPipelineLayout = ShaderModule::convertPipelineLayout(*pipelineLayout);
 
     auto prepareResult = WGSL::prepare(*ast, entryPoint, wgslPipelineLayout ? &*wgslPipelineLayout : nullptr);
@@ -144,7 +144,7 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
         }
     }
 
-    if (pipelineLayout && !pipelineLayout->isAutoLayout()) {
+    if (pipelineLayout && pipelineLayout->describesBindGroupLayouts()) {
         for (unsigned i = 0; i < pipelineLayout->numberOfBindGroupLayouts(); ++i) {
             auto& wgslBindGroupLayout = wgslPipelineLayout->bindGroupLayouts[i];
             auto it = mininumBufferSizes.add(i, BufferBindingSizesForBindGroup()).iterator;

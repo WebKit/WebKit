@@ -960,6 +960,8 @@ bool RenderPassEncoder::executePreDrawCommands(uint32_t firstInstance, uint32_t 
             }
             group->validatedSuccessfully(groupIndex, pipelineIdentifier, m_maxDynamicOffsetAtIndex[groupIndex]);
         }
+        if (groupIndex >= pipelineLayout->numberOfBindGroupLayouts())
+            continue;
         setVertexBuffer(commandEncoder, group->vertexArgumentBuffer(), group->vertexArgumentBufferOffset(), m_device->vertexBufferIndexForBindGroup(groupIndex));
         setFragmentBuffer(commandEncoder, group->fragmentArgumentBuffer(), group->fragmentArgumentBufferOffset(), groupIndex);
     }

@@ -1,0 +1,228 @@
+<script src="../../../resources/js-test.js"></script>
+<script>
+
+jsTestIsAsync = true;
+
+description("Regression test for rdar://186003479: PipelineLayout treated an absent bind-group-layout list " +
+           "(m_bindGroupLayouts == std::nullopt) as vacuously valid. WGPUPipelineLayoutDescriptor could only " +
+           "express layout:'auto' as a null bindGroupLayouts pointer, and an empty Vector's span().data() is " +
+           "also null, so createPipelineLayout({bindGroupLayouts: []}) was indistinguishable from the " +
+           "auto-layout placeholder. The resulting absent list then made createLibrary() skip the " +
+           "shader-vs-layout coverage check (compiling in auto-layout mode) and made " +
+           "errorValidatingBindGroupCompatibility() return success without comparing anything, while the " +
+           "encoders still bound the mismatched argument buffer into the Metal bind table - a shader " +
+           "declaring @group(0) @binding(0) could dereference a bind group that describes something else " +
+           "entirely. An explicit empty bind-group-layout list is now a real (engaged, zero-length) list, so " +
+           "a shader that declares bindings is rejected against it, and neither encoder binds an argument " +
+           "buffer for a group index the pipeline layout does not describe. The accepted cases guard against " +
+           "over-strictness: a genuinely empty explicit layout, layout:'auto', and bind groups set past the " +
+           "end of the layout all remain legal.");
+
+let device;
+
+// Runs body inside a validation error scope, records "accepted" or "rejected" under key so the expected
+// output names each case, and echoes the validation message when the outcome is not the expected one.
+async function check(key, expected, body) {
+    device.pushErrorScope('validation');
+    let exception = null;
+    try {
+        await body();
+    } catch (e) {
+        exception = e;
+    }
+    const error = await device.popErrorScope();
+    window[key] = (error || exception) ? 'rejected' : 'accepted';
+    if (window[key] !== expected && (error || exception))
+        debug('    ' + (error ? error.message : String(exception)));
+    shouldBeEqualToString(key, expected);
+}
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter({});
+    device = await adapter.requestDevice({});
+
+    const storageBuffer = device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE });
+    const storageLayout = device.createBindGroupLayout({ entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE | GPUShaderStage.FRAGMENT, buffer: { type: 'storage' } },
+    ] });
+    const storageGroup = device.createBindGroup({ layout: storageLayout, entries: [
+        { binding: 0, resource: { buffer: storageBuffer } },
+    ] });
+
+    // A sampler-only bind group: its argument buffer holds a 64-bit sampler handle where a shader compiled
+    // against storageLayout expects a device pointer. This is the mismatch the bug allowed to reach the GPU.
+    const samplerLayout = device.createBindGroupLayout({ entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE | GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+    ] });
+    const samplerGroup = device.createBindGroup({ layout: samplerLayout, entries: [
+        { binding: 0, resource: device.createSampler() },
+    ] });
+
+    const computeNoBinding = device.createShaderModule({ code: `
+        @compute @workgroup_size(1) fn main() { }
+    ` });
+    const computeWithBinding = device.createShaderModule({ code: `
+        @group(0) @binding(0) var<storage, read_write> b : u32;
+        @compute @workgroup_size(1) fn main() { b = 0x41414141u; }
+    ` });
+    const renderNoBinding = device.createShaderModule({ code: `
+        @vertex fn vs() -> @builtin(position) vec4f { return vec4f(0, 0, 0, 1); }
+        @fragment fn fs() -> @location(0) vec4f { return vec4f(0, 1, 0, 1); }
+    ` });
+    const renderWithBinding = device.createShaderModule({ code: `
+        @group(0) @binding(0) var<storage, read_write> b : u32;
+        @vertex fn vs() -> @builtin(position) vec4f { return vec4f(0, 0, 0, 1); }
+        @fragment fn fs() -> @location(0) vec4f { b = 0x41414141u; return vec4f(0, 1, 0, 1); }
+    ` });
+
+    const format = 'rgba8unorm';
+    const target = device.createTexture({ size: [1, 1], format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+
+    async function dispatch(pipeline, groups) {
+        const encoder = device.createCommandEncoder();
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(pipeline);
+        for (const [index, group] of groups)
+            pass.setBindGroup(index, group);
+        pass.dispatchWorkgroups(1);
+        pass.end();
+        device.queue.submit([encoder.finish()]);
+        await device.queue.onSubmittedWorkDone();
+    }
+
+    async function draw(pipeline, groups) {
+        const encoder = device.createCommandEncoder();
+        const pass = encoder.beginRenderPass({ colorAttachments: [
+            { view: target.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } },
+        ] });
+        pass.setPipeline(pipeline);
+        for (const [index, group] of groups)
+            pass.setBindGroup(index, group);
+        pass.draw(3);
+        pass.end();
+        device.queue.submit([encoder.finish()]);
+        await device.queue.onSubmittedWorkDone();
+    }
+
+    // Checked separately from the dispatch below so the two gates cannot cover for each other: the
+    // shader-vs-layout coverage check belongs at pipeline creation, and a regression that moved it to
+    // the dispatch gate alone would still leave a valid pipeline published in the object heap.
+    await check('emptyLayoutWithBindingComputePipelineCreation', 'rejected', async () => {
+        device.createComputePipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [] }),
+            compute: { module: computeWithBinding, entryPoint: 'main' },
+        });
+    });
+
+    // The bug: an explicit empty layout describes no bindings, so a shader declaring @group(0) @binding(0)
+    // must not compile against it, and the sampler-only bind group must never reach the dispatch.
+    await check('emptyLayoutWithBindingUsingComputeShader', 'rejected', async () => {
+        const pipeline = device.createComputePipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [] }),
+            compute: { module: computeWithBinding, entryPoint: 'main' },
+        });
+        await dispatch(pipeline, [[0, samplerGroup]]);
+    });
+
+    // An explicit empty layout is still legal for a shader that declares no bindings, and a bind group set
+    // at an index the layout does not describe is unused rather than an error.
+    await check('emptyLayoutWithBindinglessComputeShader', 'accepted', async () => {
+        const pipeline = device.createComputePipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [] }),
+            compute: { module: computeNoBinding, entryPoint: 'main' },
+        });
+        await dispatch(pipeline, [[0, samplerGroup]]);
+    });
+
+    // The ordinary case the coverage check has to keep accepting: a layout that describes exactly the
+    // bind group the shader declares, with that group set.
+    await check('populatedLayoutCoveringComputeBinding', 'accepted', async () => {
+        const pipeline = device.createComputePipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [storageLayout] }),
+            compute: { module: computeWithBinding, entryPoint: 'main' },
+        });
+        await dispatch(pipeline, [[0, storageGroup]]);
+    });
+
+    await check('populatedLayoutWithUnusedBindGroupPastEnd', 'accepted', async () => {
+        const pipeline = device.createComputePipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [storageLayout] }),
+            compute: { module: computeWithBinding, entryPoint: 'main' },
+        });
+        await dispatch(pipeline, [[0, storageGroup], [1, samplerGroup]]);
+    });
+
+    // A layout may declare more bind groups than the shader consumes.
+    await check('populatedLayoutWithGroupUnusedByShader', 'accepted', async () => {
+        device.createComputePipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [storageLayout, samplerLayout] }),
+            compute: { module: computeWithBinding, entryPoint: 'main' },
+        });
+    });
+
+    await check('autoLayoutWithBindingUsingComputeShader', 'accepted', async () => {
+        const pipeline = device.createComputePipeline({
+            layout: 'auto',
+            compute: { module: computeWithBinding, entryPoint: 'main' },
+        });
+        const autoGroup = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+            { binding: 0, resource: { buffer: storageBuffer } },
+        ] });
+        await dispatch(pipeline, [[0, autoGroup]]);
+    });
+
+    // layout:'auto' with a bindingless shader generates an empty layout of its own; that must stay
+    // dispatchable now that an absent bind-group-layout list is rejected.
+    await check('autoLayoutWithBindinglessComputeShader', 'accepted', async () => {
+        const pipeline = device.createComputePipeline({
+            layout: 'auto',
+            compute: { module: computeNoBinding, entryPoint: 'main' },
+        });
+        await dispatch(pipeline, [[0, samplerGroup]]);
+    });
+
+    // Same creation/dispatch split for the render path, where the binding is declared by the fragment
+    // shader and ShaderModule.mm's compilation-hint path reaches the same conflation.
+    await check('emptyLayoutWithBindingRenderPipelineCreation', 'rejected', async () => {
+        device.createRenderPipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [] }),
+            vertex: { module: renderWithBinding, entryPoint: 'vs' },
+            fragment: { module: renderWithBinding, entryPoint: 'fs', targets: [{ format }] },
+        });
+    });
+
+    await check('emptyLayoutWithBindingUsingFragmentShader', 'rejected', async () => {
+        const pipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [] }),
+            vertex: { module: renderWithBinding, entryPoint: 'vs' },
+            fragment: { module: renderWithBinding, entryPoint: 'fs', targets: [{ format }] },
+        });
+        await draw(pipeline, [[0, samplerGroup]]);
+    });
+
+    await check('emptyLayoutWithBindinglessRenderShaders', 'accepted', async () => {
+        const pipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [] }),
+            vertex: { module: renderNoBinding, entryPoint: 'vs' },
+            fragment: { module: renderNoBinding, entryPoint: 'fs', targets: [{ format }] },
+        });
+        await draw(pipeline, [[0, samplerGroup]]);
+    });
+
+    await check('populatedLayoutCoveringFragmentBinding', 'accepted', async () => {
+        const pipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [storageLayout] }),
+            vertex: { module: renderWithBinding, entryPoint: 'vs' },
+            fragment: { module: renderWithBinding, entryPoint: 'fs', targets: [{ format }] },
+        });
+        await draw(pipeline, [[0, storageGroup]]);
+    });
+}
+
+main().catch(e => {
+    testFailed("Exception: " + e);
+}).finally(() => {
+    finishJSTest();
+});
+
+</script>
