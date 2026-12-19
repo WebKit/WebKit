@@ -2513,6 +2513,12 @@ class CppStyleTest(CppStyleTestBase):
         self.assert_lint('    str [strLength] = \'\\0\';', 'Extra space before [.  [whitespace/brackets] [5]')
         self.assert_lint('define FOO [[noreturn]];', '')
         self.assert_lint('define FOO [[return]];', 'Extra space before [.  [whitespace/brackets] [5]')
+        self.assert_lint('#define WTF_VIEW_TYPE [[gsl::Pointer]]', '')
+        self.assert_lint('#define LIFETIME_BOUND [[clang::lifetimebound]]', '')
+        self.assert_lint('#define LIFETIME_BOUND [[lifetimebound]]', '')
+        self.assert_lint('#define LEGACY_NODELETE [[clang::annotate_type("webkit.nodelete")]]', '')
+        self.assert_lint('int value [[maybe_unused]] = 0;', '')
+        self.assert_lint('define FOO [[nodiscard("reason")]];', '')
 
     def test_cpp_lambda_functions(self):
         self.assert_lint('        [&](Type argument) {', '')
