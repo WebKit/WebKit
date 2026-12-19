@@ -145,6 +145,9 @@ private:
     RefPtr<JSC::Breakpoint> m_pauseOnAllTimeoutsBreakpoint;
     RefPtr<JSC::Breakpoint> m_pauseOnAllAnimationFramesBreakpoint;
 
+    // The removal of a `once` listener drops its breakpoint, so didHandleEvent() can't look it up again.
+    HashMap<const RegisteredEventListener*, Ref<JSC::Breakpoint>> m_scheduledListenerBreakpoints;
+
     struct URLBreakpoint {
         String url;
         bool isRegex { false };
