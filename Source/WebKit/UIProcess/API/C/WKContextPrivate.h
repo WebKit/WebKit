@@ -79,10 +79,6 @@ WK_EXPORT void WKContextSetHTTPPipeliningEnabled(WKContextRef context, bool enab
 
 WK_EXPORT void WKContextWarmInitialProcess(WKContextRef context);
 
-// FIXME: This function is temporary and useful during the development of the NetworkProcess feature.
-// At some point it should be removed.
-WK_EXPORT void WKContextSetUsesNetworkProcess(WKContextRef, bool);
-
 WK_EXPORT void WKContextTerminateGPUProcess(WKContextRef);
 WK_EXPORT void WKContextTerminateServiceWorkers(WKContextRef);
 

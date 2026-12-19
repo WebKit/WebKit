@@ -204,11 +204,6 @@ framework module WebKit_Private [system] {
     export *
   }
 
-  explicit module WKBundleFileHandleRef {
-    header "WKBundleFileHandleRef.h"
-    export *
-  }
-
   explicit module WKBundleFrame {
     header "WKBundleFrame.h"
     export *
