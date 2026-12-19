@@ -59,6 +59,14 @@ if (window.accessibilityController) {
         document.querySelector("#native optgroup").prepend(legend);
         output += await expectAsync("items(axNative)", "'AXStaticText Berries (disabled), AXStaticText Apple, AXStaticText Seeds (disabled), AXStaticText Almond, AXStaticText Gone (disabled), AXStaticText Durian (disabled)'");
 
+        // Check the legend text change before adding a legend, which rebuilds the items.
+        document.querySelector("#base legend").firstChild.data = "Seeds";
+        output += await expectAsync("items(axBase)", "'AXStaticText Fruit (disabled), AXStaticText Apple, AXStaticText Seeds (disabled), AXStaticText Almond, AXStaticText Gone (disabled), AXStaticText Durian (disabled)'");
+        const baseLegend = document.createElement("legend");
+        baseLegend.textContent = "Berries";
+        document.querySelector("#base optgroup").prepend(baseLegend);
+        output += await expectAsync("items(axBase)", "'AXStaticText Berries (disabled), AXStaticText Apple, AXStaticText Seeds (disabled), AXStaticText Almond, AXStaticText Gone (disabled), AXStaticText Durian (disabled)'");
+
         window.axPicker = await waitForElementById("picker");
         axPicker.press();
         output += await expectAsync("axPicker.isExpanded", "true");

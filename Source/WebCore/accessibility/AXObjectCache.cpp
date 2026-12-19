@@ -3300,6 +3300,17 @@ void AXObjectCache::onSelectPickerStyleChange(HTMLSelectElement& select)
     }
 }
 
+void AXObjectCache::onOptGroupLabelChanged(Element& label)
+{
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    // The label of an optgroup is exposed as an item whose value is the label text.
+    if (RefPtr object = get(label))
+        updateIsolatedTree(*object, AXProperty::StringValue);
+#else
+    UNUSED_PARAM(label);
+#endif
+}
+
 void AXObjectCache::onSlottedContentChange(const HTMLSlotElement& slot)
 {
     childrenChanged(protect(get(const_cast<HTMLSlotElement&>(slot))));
