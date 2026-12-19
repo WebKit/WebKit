@@ -1,0 +1,8 @@
+
+FAIL 1-lane item margin after break-before: column assert_equals: The item starts in column 2 expected 40 but got 0
+FAIL 1-lane item margin after break-after: column assert_equals: The item starts in column 2 expected 40 but got 0
+PASS 1-lane item margin after break-inside: avoid
+FAIL 2-lane item margin after break-before: column assert_equals: The item starts in column 2 expected 40 but got 0
+FAIL 2-lane item margin after break-after: column assert_equals: The item starts in column 2 expected 40 but got 0
+PASS 2-lane item margin after break-inside: avoid
+

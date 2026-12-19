@@ -10,10 +10,9 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 box-decoration-break
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/border-collapse-001-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/border-collapse-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/border-spacing-at-breaks.tentative-expected.xht
@@ -94,6 +93,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/oof-in-cell-with-alignment-003.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/oof-in-cell-with-alignment-004-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/oof-in-cell-with-alignment-004.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/oof-static-pos-percentage-height-001-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/oof-static-pos-percentage-height-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/oof-static-pos-percentage-height-002-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/oof-static-pos-percentage-height-002.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/oof-static-pos-percentage-height-003-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/oof-static-pos-percentage-height-003.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/overflow-scroll-row-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/overflow-scroll-row.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/overflow-scroll-section-expected.xht
@@ -242,9 +247,18 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-parts-offsets-vertical-lr.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-parts-offsets-vertical-rl.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-parts-offsets.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-break-inside-avoid-later-forced-break-print-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-break-inside-avoid-later-forced-break-print-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-break-inside-avoid-later-forced-break-print.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-end-border-1-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-end-border-2-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-end-padding-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-group-break-inside-avoid-forced-break-moved-by-rowspan-print-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-group-break-inside-avoid-forced-break-moved-by-rowspan-print-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-group-break-inside-avoid-forced-break-moved-by-rowspan-print.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-group-break-inside-avoid-later-forced-break-print-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-group-break-inside-avoid-later-forced-break-print-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-group-break-inside-avoid-later-forced-break-print.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-paint-htb-ltr-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-paint-htb-ltr-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/table-row-paint-htb-ltr.html

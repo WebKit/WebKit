@@ -10,10 +10,9 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/abspos-in-monolithic.tentative-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/abspos-in-monolithic.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/abspos-uncontained-text-expected.html
@@ -42,6 +41,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/fixedpos-in-footer-forced-break-print.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/footer.tentative-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/footer.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/forced-break-before-repeated-footer-001.tentative-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/forced-break-before-repeated-footer-001.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/forced-break-before-repeated-footer-002.tentative-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/forced-break-before-repeated-footer-002.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/forced-break-before-repeated-footer-003.tentative-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/forced-break-before-repeated-footer-003.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/header-after-break.tentative-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/header-after-break.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/header-footer.tentative-expected.xht
@@ -60,6 +65,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/multiple-row-groups.tentative-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/multiple-row-groups.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/nested-repeated-header-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/repeated-footer-insufficient-space-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/repeated-header-border-spacing.tentative-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/repeated-header-border-spacing.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/repeated-section-in-clipped-overflow-001.tentative-expected.xht
@@ -69,6 +75,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/repeated-section-in-clipped-overflow-003.tentative-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/repeated-section-in-clipped-overflow-003.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/special-elements-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/svg-dynamic-opacity.tentative-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/svg-dynamic-opacity.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/svg-foreign-object-relayout-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/svg-foreign-object-starts-repeating-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/tall-monolithic-after-repeated-header.tentative-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/tall-monolithic-after-repeated-header.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-break/table/repeated-section/text-in-nested-multicol-expected.html
