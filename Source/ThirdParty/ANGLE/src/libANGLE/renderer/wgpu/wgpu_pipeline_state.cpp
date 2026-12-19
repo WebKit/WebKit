@@ -444,38 +444,58 @@ angle::Result RenderPipelineDesc::createPipeline(ContextWgpu *context,
     // The samples past the 8 that the mask keeps are covered, though the pipelines have at most 4.
     pipelineDesc.multisample.mask = 0xFFFFFF00u | mCoverageMask;
 
-    // The context binds the data of the attribute N to the vertex buffer slot N, so the layout N
-    // describes the attribute N. The layouts of the attributes that the pipeline does not have are
-    // empty: no attributes and step mode undefined.
-    size_t vertexBufferCount = 0;
+    // The used vertex buffer slots are 0 to bufferCount - 1. Each slot's layout lists the
+    // attributes that share it.
+    size_t bufferCount = 0;
+    for (const PackedVertexAttribute &packedAttrib : mVertexAttributes)
+    {
+        if (packedAttrib.enabled)
+        {
+            bufferCount = std::max<size_t>(bufferCount, packedAttrib.bufferSlot + 1u);
+        }
+    }
+
+    size_t attribCount = 0;
     gl::AttribArray<WGPUVertexBufferLayout> vertexBuffers;
     gl::AttribArray<WGPUVertexAttribute> vertexAttribs;
 
-    for (size_t attribIndex = 0; attribIndex < mVertexAttributes.size(); ++attribIndex)
+    for (size_t slot = 0; slot < bufferCount; ++slot)
     {
-        const PackedVertexAttribute &packedAttrib = mVertexAttributes[attribIndex];
-        WGPUVertexBufferLayout &newBufferLayout   = vertexBuffers[attribIndex];
-        newBufferLayout                           = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
-        if (!packedAttrib.enabled)
+        const size_t firstSlotAttrib = attribCount;
+        uint32_t slotStride          = 0;
+        bool slotPerInstance         = false;
+        for (const PackedVertexAttribute &packedAttrib : mVertexAttributes)
         {
-            continue;
+            if (!packedAttrib.enabled || packedAttrib.bufferSlot != slot)
+            {
+                continue;
+            }
+
+            WGPUVertexAttribute &newAttribute = vertexAttribs[attribCount];
+            newAttribute                      = WGPU_VERTEX_ATTRIBUTE_INIT;
+            newAttribute.format               = static_cast<WGPUVertexFormat>(packedAttrib.format);
+            newAttribute.offset               = packedAttrib.offset;
+            newAttribute.shaderLocation       = packedAttrib.shaderLocation;
+            ASSERT(attribCount == firstSlotAttrib || slotStride == packedAttrib.stride);
+            ASSERT(attribCount == firstSlotAttrib || slotPerInstance == packedAttrib.perInstance);
+            slotStride      = packedAttrib.stride;
+            slotPerInstance = packedAttrib.perInstance;
+
+            attribCount++;
         }
+        ASSERT(attribCount > firstSlotAttrib);
 
-        WGPUVertexAttribute &newAttribute = vertexAttribs[attribIndex];
-        newAttribute                      = WGPU_VERTEX_ATTRIBUTE_INIT;
-        newAttribute.format               = static_cast<WGPUVertexFormat>(packedAttrib.format);
-        newAttribute.offset               = packedAttrib.offset;
-        newAttribute.shaderLocation       = packedAttrib.shaderLocation;
-
-        newBufferLayout.arrayStride    = packedAttrib.stride;
-        newBufferLayout.stepMode       = WGPUVertexStepMode_Vertex;
-        newBufferLayout.attributeCount = 1;
-        newBufferLayout.attributes     = &newAttribute;
-
-        vertexBufferCount = attribIndex + 1;
+        const WGPUVertexStepMode stepMode =
+            slotPerInstance ? WGPUVertexStepMode_Instance : WGPUVertexStepMode_Vertex;
+        WGPUVertexBufferLayout &newBufferLayout = vertexBuffers[slot];
+        newBufferLayout                         = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
+        newBufferLayout.arrayStride             = slotStride;
+        newBufferLayout.stepMode                = stepMode;
+        newBufferLayout.attributeCount          = attribCount - firstSlotAttrib;
+        newBufferLayout.attributes              = &vertexAttribs[firstSlotAttrib];
     }
 
-    pipelineDesc.vertex.bufferCount = vertexBufferCount;
+    pipelineDesc.vertex.bufferCount = bufferCount;
     pipelineDesc.vertex.buffers     = vertexBuffers.data();
 
     WGPUFragmentState fragmentState = WGPU_FRAGMENT_STATE_INIT;
