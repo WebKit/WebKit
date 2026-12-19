@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<body>
+<iframe src="about:blank"></iframe>
+<script>
+window.addEventListener("load", () => {
+    opener.postMessage("page1-loaded", "*");
+});
+window.addEventListener("pageshow", (event) => {
+    if (event.persisted)
+        opener.postMessage("page1-restored", "*");
+});
+window.addEventListener("message", (event) => {
+    if (event.data === "navigate-to-page2")
+        setTimeout(() => { location.href = "popup-with-iframe-bfcache-page2.html"; }, 0);
+    else if (event.data === "go-forward")
+        setTimeout(() => { history.forward(); }, 0);
+});
+</script>
+</body>
+</html>

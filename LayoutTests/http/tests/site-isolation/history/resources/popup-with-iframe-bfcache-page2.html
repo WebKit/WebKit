@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+window.addEventListener("load", () => {
+    opener.postMessage("page2-loaded", "*");
+});
+window.addEventListener("pageshow", (event) => {
+    if (event.persisted)
+        opener.postMessage("page2-restored", "*");
+});
+window.addEventListener("message", (event) => {
+    if (event.data === "go-back")
+        setTimeout(() => { history.back(); }, 0);
+});
+</script>
+</body>
+</html>

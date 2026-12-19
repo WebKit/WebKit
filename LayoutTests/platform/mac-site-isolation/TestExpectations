@@ -29,10 +29,6 @@ http/tests/navigation/cross-site-iframe-nav-with-bfcache.html [ Pass Timeout ]
 imported/w3c/web-platform-tests/css/compositing/mix-blend-mode/mix-blend-mode-video.html [ Pass Timeout ]
 webkit.org/b/320122 inspector/network/clear-resource-data-on-navigate.html [ Timeout ]
 
-# The opener still counts the popup's old child frames after the popup navigates within its own process.
-imported/w3c/web-platform-tests/html/browsers/origin/inheritance/about-blank-popup-navigated-by-non-opener.window.html?cross-site&1-4 [ Skip ]
-imported/w3c/web-platform-tests/html/browsers/origin/inheritance/about-blank-popup-navigated-by-non-opener.window.html?cross-site&5-last [ Skip ]
-
 ########################
 # Tests that Text fail #
 ########################
@@ -105,3 +101,8 @@ http/tests/document-isolation-policy [ Pass ]
 
 # history.go(-2) navigates a same-origin iframe together with the main frame only with Site Isolation.
 webkit.org/b/331658 imported/w3c/web-platform-tests/html/browsers/browsing-the-web/history-traversal/history-traversal-navigates-multiple-frames.html [ Pass ]
+
+# Intended behavior difference: with Site Isolation enabled, the sandboxed-opener check passes (throws
+# SecurityError instead of exposing "about:blank"), so SI-on and SI-off have different expected outputs
+# in --site-isolation self-comparison mode.
+imported/w3c/web-platform-tests/html/browsers/origin/inheritance/about-blank-popup-navigated-by-non-opener.window.html?cross-site&5-last [ Pass Failure ]
