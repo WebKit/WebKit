@@ -918,7 +918,7 @@ Internals::Internals(Document& document)
 
 #if ENABLE(WIRELESS_PLAYBACK_MEDIA_PLAYER)
     if (RefPtr mockMediaDeviceRouteController = m_mockMediaDeviceRouteController) {
-        m_mockMediaDeviceRouteController->setEnabled(false);
+        mockMediaDeviceRouteController->setEnabled(false);
         m_mockMediaDeviceRouteController = nullptr;
     }
 #endif

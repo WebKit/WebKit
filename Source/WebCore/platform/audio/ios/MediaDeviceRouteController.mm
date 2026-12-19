@@ -146,7 +146,7 @@ static bool& mockMediaDeviceRouteControllerEnabledValue()
 void setMockMediaDeviceRouteControllerEnabled(bool isEnabled)
 {
     MediaDeviceRouteController::singleton().deactivateAllRoutes();
-    MediaDeviceRouteController::singleton().setClient(isEnabled ? &MediaSessionHelper::sharedHelper() : nullptr);
+    MediaDeviceRouteController::singleton().setClient(protect(isEnabled ? &MediaSessionHelper::sharedHelper() : nullptr).get());
 
     if (mockMediaDeviceRouteControllerEnabledValue() == isEnabled)
         return;

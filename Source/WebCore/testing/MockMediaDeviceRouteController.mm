@@ -61,12 +61,12 @@ Ref<MockMediaDeviceRoute> MockMediaDeviceRouteController::createMockMediaDeviceR
 
 bool MockMediaDeviceRouteController::activateRoute(const MockMediaDeviceRoute& route)
 {
-    return MediaDeviceRouteController::singleton().activateRoute(route.platformRoute());
+    return MediaDeviceRouteController::singleton().activateRoute(protect(route.platformRoute()));
 }
 
 bool MockMediaDeviceRouteController::deactivateRoute(const MockMediaDeviceRoute& route)
 {
-    return MediaDeviceRouteController::singleton().deactivateRoute(route.platformRoute());
+    return MediaDeviceRouteController::singleton().deactivateRoute(protect(route.platformRoute()));
 }
 
 } // namespace WebCore
