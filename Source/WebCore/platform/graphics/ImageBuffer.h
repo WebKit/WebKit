@@ -147,6 +147,7 @@ public:
     NODELETE static FloatRect clampedRect(const FloatRect&);
 
     WEBCORE_EXPORT RefPtr<ImageBuffer> clone() const;
+    WEBCORE_EXPORT RefPtr<ImageBuffer> cloneForLayerContents() const;
 
     WEBCORE_EXPORT virtual GraphicsContext& context() const;
 

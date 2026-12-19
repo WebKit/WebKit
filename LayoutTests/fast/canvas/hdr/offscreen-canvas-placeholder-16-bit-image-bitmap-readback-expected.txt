@@ -1,0 +1,3 @@
+
+PASS OffscreenCanvas placeholder preserves full 16-bit ImageBitmap depth for readbacks while composited
+

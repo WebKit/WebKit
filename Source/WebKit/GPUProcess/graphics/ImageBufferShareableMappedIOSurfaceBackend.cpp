@@ -93,6 +93,11 @@ std::optional<ImageBufferBackendHandle> ImageBufferShareableMappedIOSurfaceBacke
     return ImageBufferBackendHandle(m_surface->createSendRight());
 }
 
+void ImageBufferShareableMappedIOSurfaceBackend::detachFromSurfacePool()
+{
+    m_ioSurfacePool = nullptr;
+}
+
 String ImageBufferShareableMappedIOSurfaceBackend::debugDescription() const
 {
     TextStream stream;

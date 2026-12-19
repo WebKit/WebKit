@@ -50,6 +50,7 @@ public:
     virtual bool hasBackendHandle() const { return true; }
     virtual void setBackendHandle(ImageBufferBackendHandle&&) { }
     virtual void clearBackendHandle() { }
+    virtual void detachFromSurfacePool() { }
 
 private:
     bool isImageBufferBackendHandleSharing() const final { return true; }
