@@ -556,6 +556,10 @@ bool CachedImage::currentFrameIsComplete(const RenderElement*) const
 
 Resolution<> CachedImage::imageResolution() const
 {
+    // "If the image reference is for a raster image, it also specifies the image's natural resolution".
+    // https://drafts.csswg.org/css-images-4/#image-set-notation
+    if (drawsSVGImage())
+        return 1;
     return m_resolution;
 }
 

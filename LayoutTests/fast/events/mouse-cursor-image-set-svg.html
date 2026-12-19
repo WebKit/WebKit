@@ -23,13 +23,13 @@
         25x25 image at 1.5x, 30x30 image at 5x
     </div>
     <div style='cursor: image-set(url(resources/greenbox.svg) 0.0001x), pointer'>
-        Invalid tiny scale on with fallback to pointer
+        25x25 image at 0.0001x, which doesn't scale an SVG image
     </div>
     <div style='cursor: image-set(url(resources/greenbox200.svg) 1x), pointer'>
         Over-large image with fallback to pointer
     </div>
     <div style='cursor: image-set(url(resources/greenbox200.svg) 4x), pointer'>
-        200x200 image at 4x (not over-large in UI pixels)
+        200x200 image at 4x, which doesn't scale an SVG image, so over-large with fallback to pointer
     </div>
     <div style='cursor: image-set(url(doesntexist.svg) 1x), url(resources/greenbox.svg), pointer'>
         Non-existent image in image-set with fallback to 25x25 image
@@ -58,13 +58,13 @@
         [-webkit- prefixed] 25x25 image at 1.5x, 30x30 image at 5x
     </div>
     <div style='cursor: -webkit-image-set(url(resources/greenbox.svg) 0.0001x), pointer'>
-        [-webkit- prefixed] Invalid tiny scale on with fallback to pointer
+        [-webkit- prefixed] 25x25 image at 0.0001x, which doesn't scale an SVG image
     </div>
     <div style='cursor: -webkit-image-set(url(resources/greenbox200.svg) 1x), pointer'>
         [-webkit- prefixed] Over-large image with fallback to pointer
     </div>
     <div style='cursor: -webkit-image-set(url(resources/greenbox200.svg) 4x), pointer'>
-        [-webkit- prefixed] 200x200 image at 4x (not over-large in UI pixels)
+        [-webkit- prefixed] 200x200 image at 4x, which doesn't scale an SVG image, so over-large with fallback to pointer
     </div>
     <div style='cursor: -webkit-image-set(url(doesntexist.svg) 1x), url(resources/greenbox.svg), pointer'>
         [-webkit- prefixed] Non-existent image in image-set with fallback to 25x25 image

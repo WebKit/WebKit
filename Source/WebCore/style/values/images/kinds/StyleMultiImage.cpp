@@ -80,10 +80,7 @@ void MultiImage::load(CachedResourceLoader& loader, const ResourceLoaderOptions&
         m_selectedImage = bestFitImage.image;
         protect(m_selectedImage)->load(loader, options);
     } else if (RefPtr styleCachedImage = dynamicDowncast<CachedImage>(bestFitImage.image)) {
-        if (styleCachedImage->imageResolution() == bestFitImage.resolution)
-            m_selectedImage = WTF::move(styleCachedImage);
-        else
-            m_selectedImage = CachedImage::copyOverridingResolution(*styleCachedImage, bestFitImage.resolution);
+        m_selectedImage = CachedImage::copyOverridingResolution(*styleCachedImage, bestFitImage.resolution);
 
         if (protect(m_selectedImage)->isPending())
             protect(m_selectedImage)->load(loader, options);
