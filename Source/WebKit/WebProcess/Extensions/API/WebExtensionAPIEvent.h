@@ -31,6 +31,7 @@
 #include "JSWebExtensionWrappable.h"
 #include "WebExtensionAPIObject.h"
 #include "WebExtensionEventListenerType.h"
+#include <wtf/WeakPtr.h>
 
 OBJC_CLASS JSValue;
 
@@ -41,7 +42,7 @@ struct JSListenerArgument {
     bool convertToJSON;
 };
 
-class WebExtensionAPIEvent : public WebExtensionAPIObject, public JSWebExtensionWrappable {
+class WebExtensionAPIEvent : public WebExtensionAPIObject, public JSWebExtensionWrappable, public CanMakeWeakPtr<WebExtensionAPIEvent> {
     WEB_EXTENSION_DECLARE_JS_WRAPPER_CLASS(WebExtensionAPIEvent, event, event);
 
 public:
