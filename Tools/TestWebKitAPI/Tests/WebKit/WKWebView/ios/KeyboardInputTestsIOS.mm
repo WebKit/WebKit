@@ -52,6 +52,7 @@
 #import <WebKitLegacy/WebEvent.h>
 #import <cmath>
 #import <pal/spi/cocoa/NSAttributedStringSPI.h>
+#import <wtf/Scope.h>
 #import <wtf/darwin/DispatchExtras.h>
 
 #import <pal/cocoa/CoreTelephonySoftLink.h>
@@ -1597,6 +1598,9 @@ TEST(KeyboardInputTests, DeviceEIDAndIMEIAutoFill)
         reinterpret_cast<IMP>(allowESIMAutoFillForWebKit)
     };
     [WKWebView _setApplicationBundleIdentifier:@"org.webkit.SomeTelephonyApp"];
+    auto clearApplicationBundleIdentifier = makeScopeExit([] {
+        [WKWebView _clearApplicationBundleIdentifierTestingOverride];
+    });
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
     [webView focusInWindow];
@@ -1658,6 +1662,9 @@ TEST(KeyboardInputTests, AdditionalEsimDeviceAutoFill)
         reinterpret_cast<IMP>(allowESIMAutoFillForWebKit)
     };
     [WKWebView _setApplicationBundleIdentifier:@"org.webkit.SomeTelephonyApp"];
+    auto clearApplicationBundleIdentifier = makeScopeExit([] {
+        [WKWebView _clearApplicationBundleIdentifierTestingOverride];
+    });
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
     [webView focusInWindow];

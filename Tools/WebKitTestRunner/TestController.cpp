@@ -1486,8 +1486,9 @@ void TestController::ensureViewSupportsOptionsForTest(const TestInvocation& test
     if (m_mainWebView) {
         // Having created another page (via window.open()) prevents process swapping on navigation and it may therefore
         // cause flakiness to reuse the view. We should also always make a new view if the test is marked as app-bound, because
-        // the view configuration must change.
-        if (!m_createdOtherPage && m_mainWebView->viewSupportsOptions(options) && !options.isAppBoundWebView())
+        // the view configuration must change, or if the test overrides the application bundle identifier, which is only set
+        // when creating a view.
+        if (!m_createdOtherPage && m_mainWebView->viewSupportsOptions(options) && !options.isAppBoundWebView() && options.applicationBundleIdentifier().empty())
             return;
 
         willDestroyWebView();
@@ -1564,6 +1565,14 @@ void TestController::resetPreferencesToConsistentValues(const TestOptions& optio
 bool TestController::resetStateToConsistentValues(const TestOptions& options, ResetStage resetStage)
 {
     SetForScope changeState(m_state, Resetting);
+
+    if (resetStage == ResetStage::AfterTest) {
+#if PLATFORM(COCOA)
+        clearApplicationBundleIdentifierTestingOverride();
+#endif
+        clearBundleIdentifierInNetworkProcess();
+    }
+
     m_beforeUnloadReturnValue = true;
 
     m_globalPrivacyControlEnabled = std::nullopt;
@@ -1791,10 +1800,8 @@ bool TestController::resetStateToConsistentValues(const TestOptions& options, Re
     if (resetStage == ResetStage::AfterTest) {
         updateLiveDocumentsAfterTest();
 #if PLATFORM(COCOA)
-        clearApplicationBundleIdentifierTestingOverride();
         clearAppPrivacyReportTestingData();
 #endif
-        clearBundleIdentifierInNetworkProcess();
     }
 
     m_downloadTotalBytesWritten = { };
