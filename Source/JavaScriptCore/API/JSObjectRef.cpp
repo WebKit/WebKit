@@ -107,7 +107,7 @@ JSObjectRef JSObjectMakeFunctionWithCallback(JSContextRef ctx, JSStringRef name,
     JSGlobalObject* globalObject = toJS(ctx);
     VM& vm = globalObject->vm();
     JSLockHolder locker(vm);
-    return toRef(JSCallbackFunction::create(vm, globalObject, callAsFunction, name ? name->string() : "anonymous"_s));
+    return toRef(JSCallbackFunction::create(vm, globalObject, callAsFunction, (name ? RefPtr { name->string() } : "anonymous"_si).get()));
 }
 
 JSObjectRef JSObjectMakeConstructor(JSContextRef ctx, JSClassRef jsClass, JSObjectCallAsConstructorCallback callAsConstructor)
@@ -146,8 +146,8 @@ JSObjectRef JSObjectMakeFunction(JSContextRef ctx, JSStringRef name, unsigned pa
     MarkedArgumentBuffer args;
     args.ensureCapacity(parameterCount + 1);
     for (unsigned i = 0; i < parameterCount; i++)
-        args.append(jsString(vm, parameterNames[i]->string().impl()));
-    args.append(jsString(vm, body->string().impl()));
+        args.append(jsString(vm, protect(parameterNames[i]->string())));
+    args.append(jsString(vm, protect(body->string())));
     if (args.hasOverflowed()) [[unlikely]] {
         auto throwScope = DECLARE_THROW_SCOPE(vm);
         throwOutOfMemoryError(globalObject, throwScope);
@@ -155,7 +155,7 @@ JSObjectRef JSObjectMakeFunction(JSContextRef ctx, JSStringRef name, unsigned pa
         return nullptr;
     }
 
-    auto sourceURL = sourceURLString ? URL({ }, sourceURLString->string().impl()) : URL();
+    auto sourceURL = sourceURLString ? URL({ }, protect(sourceURLString->string())) : URL();
     JSObject* result = constructFunction(globalObject, args, nameID, SourceOrigin { sourceURL }, sourceURL.string(), SourceTaintedOrigin::Untainted, TextPosition(OrdinalNumber::fromOneBasedInt(startingLineNumber), OrdinalNumber()));
     if (handleExceptionIfNeeded(scope, ctx, exception) == ExceptionStatus::DidThrow)
         result = nullptr;
@@ -817,7 +817,7 @@ JSPropertyNameArrayRef JSObjectCopyPropertyNames(JSContextRef ctx, JSObjectRef o
     jsObject->getPropertyNames(globalObject, arrayBuilder, DontEnumPropertiesMode::Exclude);
 
     propertyNames->array = WTF::map(arrayBuilder, [](auto& item) {
-        return OpaqueJSString::tryCreate(item.string()).releaseNonNull();
+        return OpaqueJSString::tryCreate(item.impl()).releaseNonNull();
     });
 
     return &propertyNames.leakRef();

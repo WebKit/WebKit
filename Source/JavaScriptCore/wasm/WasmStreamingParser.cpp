@@ -75,7 +75,7 @@ template <typename ...Args>
 [[nodiscard]] NEVER_INLINE auto StreamingParser::fail(Args... args) -> State
 {
     using namespace FailureHelper; // See ADL comment in namespace above.
-    m_errorMessage = makeString("WebAssembly.Module doesn't parse at byte "_s, m_offset, ": "_s, makeString(args)...);
+    m_errorMessage = makeString("WebAssembly.Module doesn't parse at byte "_s, m_offset, ": "_s, makeString(args)...).releaseImpl();
     dataLogLnIf(WasmStreamingParserInternal::verbose, m_errorMessage);
     return State::FatalError;
 }

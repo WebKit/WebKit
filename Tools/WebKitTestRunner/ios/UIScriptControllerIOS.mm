@@ -1727,7 +1727,7 @@ void UIScriptControllerIOS::doAfterDoubleTapDelay(JSValueRef callback)
 
 void UIScriptControllerIOS::copyText(JSStringRef text)
 {
-    UIPasteboard.generalPasteboard.string = text->string().createNSString().get();
+    UIPasteboard.generalPasteboard.string = createNSString(text->string()).get();
 }
 
 int64_t UIScriptControllerIOS::pasteboardChangeCount() const
@@ -1796,7 +1796,7 @@ bool UIScriptControllerIOS::isWebContentFirstResponder() const
 
 void UIScriptControllerIOS::setInlinePrediction(JSStringRef text, unsigned startIndex)
 {
-    RetainPtr plainText = text->string().substring(startIndex).createNSString();
+    RetainPtr plainText = createNSString(substring(text->string(), startIndex));
     auto attributedText = adoptNS([[NSAttributedString alloc] initWithString:plainText.get() attributes:@{
         NSBackgroundColorAttributeName : UIColor.clearColor,
         NSForegroundColorAttributeName : UIColor.systemGrayColor,

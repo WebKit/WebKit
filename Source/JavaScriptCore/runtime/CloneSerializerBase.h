@@ -473,7 +473,7 @@ protected:
         }
         if (auto* regExp = dynamicDowncast<RegExpObject>(obj)) {
             write(RegExpTag);
-            write(regExp->regExp()->pattern());
+            write(String { regExp->regExp()->pattern() });
             write(String { JSC::Yarr::flagsString(regExp->regExp()->flags()).span() });
             return true;
         }

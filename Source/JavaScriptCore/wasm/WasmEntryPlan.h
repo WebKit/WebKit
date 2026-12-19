@@ -99,7 +99,7 @@ public:
 
     virtual void completeInStreaming() = 0;
     virtual void didCompileFunctionInStreaming() = 0;
-    virtual void didFailInStreaming(String&&) = 0;
+    virtual void didFailInStreaming(RefPtr<StringImpl>&&) = 0;
 
 private:
     class ThreadCountHolder;
@@ -122,7 +122,7 @@ protected:
     // Records a function validation error (lowest index wins) and stops assigning more work.
     // Completion is deferred to ThreadCountHolder / completeInStreaming so concurrent
     // workers can still report a lower-index failure.
-    void failFunctionCompilation(FunctionCodeIndex, String&& errorMessage, CompilationError = CompilationError::Default) WTF_REQUIRES_LOCK(m_lock);
+    void failFunctionCompilation(FunctionCodeIndex, RefPtr<StringImpl>&& errorMessage, CompilationError = CompilationError::Default) WTF_REQUIRES_LOCK(m_lock);
 
     virtual void prepareImpl() = 0;
     virtual void compileFunction(FunctionCodeIndex functionIndex) = 0;
@@ -133,7 +133,7 @@ protected:
     {
         if (!vector.tryReserveCapacity(size)) [[unlikely]] {
             Locker locker { m_lock };
-            fail(WTF::makeString("Failed allocating enough space for "_s, size, what));
+            fail(WTF::makeString("Failed allocating enough space for "_s, size, what).releaseImpl());
             return false;
         }
         return true;

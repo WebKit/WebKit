@@ -83,7 +83,7 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyModuleCustomSections, (JSGlobalObject* globa
     if (!module)
         return JSValue::encode(throwException(globalObject, throwScope, createTypeError(globalObject, "WebAssembly.Module.customSections called with non WebAssembly.Module argument"_s)));
 
-    String sectionNameString = callFrame->uncheckedArgument(1).toWTFString(globalObject);
+    RefPtr<StringImpl> sectionNameString = callFrame->uncheckedArgument(1).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(throwScope, { });
 
     JSArray* result = constructEmptyArray(globalObject, nullptr);
@@ -91,7 +91,7 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyModuleCustomSections, (JSGlobalObject* globa
 
     const auto& customSections = module->moduleInformation().customSections;
     for (const Wasm::CustomSection& section : customSections) {
-        if (sectionNameString == section.name) {
+        if (equal(sectionNameString.get(), section.name.impl())) {
             auto buffer = ArrayBuffer::tryCreate(section.payload);
             if (!buffer)
                 return JSValue::encode(throwException(globalObject, throwScope, createOutOfMemoryError(globalObject)));
@@ -129,7 +129,7 @@ static JSObject* createTypeReflectionObject(JSGlobalObject* globalObject, JSWebA
         for (unsigned i = 0; i < argumentCount; ++i) {
             JSString* typeString = Wasm::typeToJSAPIString(vm, signature->argumentType(i));
             if (!typeString) {
-                throwException(globalObject, throwScope, createTypeError(globalObject, errorMessage));
+                throwException(globalObject, throwScope, createTypeError(globalObject, StringImpl::create(errorMessage).ptr()));
                 return nullptr;
             }
             functionParametersTypes->push(globalObject, typeString);
@@ -142,7 +142,7 @@ static JSObject* createTypeReflectionObject(JSGlobalObject* globalObject, JSWebA
         for (unsigned i = 0; i < returnCount; ++i) {
             JSString* typeString = Wasm::typeToJSAPIString(vm, signature->returnType(i));
             if (!typeString) {
-                throwException(globalObject, throwScope, createTypeError(globalObject, errorMessage));
+                throwException(globalObject, throwScope, createTypeError(globalObject, StringImpl::create(errorMessage).ptr()));
                 return nullptr;
             }
             functionResultsTypes->push(globalObject, typeString);
@@ -175,7 +175,7 @@ static JSObject* createTypeReflectionObject(JSGlobalObject* globalObject, JSWebA
         const auto& table = module->moduleInformation().table(impOrExp.kindIndex);
         JSString* typeString = Wasm::typeToJSAPIString(vm, table.wasmType());
         if (!typeString) {
-            throwException(globalObject, throwScope, createTypeError(globalObject, errorMessage));
+            throwException(globalObject, throwScope, createTypeError(globalObject, StringImpl::create(errorMessage).ptr()));
             return nullptr;
         }
         auto addressType = table.addressType();
@@ -199,7 +199,7 @@ static JSObject* createTypeReflectionObject(JSGlobalObject* globalObject, JSWebA
         const auto& global = module->moduleInformation().global(impOrExp.kindIndex);
         JSString* typeString = Wasm::typeToJSAPIString(vm, global.type);
         if (!typeString) {
-            throwException(globalObject, throwScope, createTypeError(globalObject, errorMessage));
+            throwException(globalObject, throwScope, createTypeError(globalObject, StringImpl::create(errorMessage).ptr()));
             return nullptr;
         }
         typeObj->putDirect(vm, Identifiers::mutableAtom(), jsBoolean(global.mutability == Wasm::Mutability::Mutable));
@@ -302,7 +302,7 @@ JSC_DEFINE_HOST_FUNCTION(constructJSWebAssemblyModule, (JSGlobalObject* globalOb
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     if (!globalObject->webAssemblyEnabled()) [[unlikely]]
-        return JSValue::encode(throwException(globalObject, scope, createJSWebAssemblyCompileError(globalObject, vm, globalObject->webAssemblyDisabledErrorMessage())));
+        return JSValue::encode(throwException(globalObject, scope, createJSWebAssemblyCompileError(globalObject, vm, globalObject->webAssemblyDisabledErrorMessage().impl())));
 
     Vector<uint8_t> source = createSourceBufferFromValue(vm, globalObject, callFrame->argument(0));
     RETURN_IF_EXCEPTION(scope, { });

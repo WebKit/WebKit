@@ -120,7 +120,7 @@ RefPtr<WebPage> toWebPage(JSContextRef);
 
 inline RefPtr<OpaqueJSString> toJSString(const String& string)
 {
-    return createJSString(string);
+    return createJSString(string.impl());
 }
 
 inline JSValueRef toJSValueRefOrJSNull(JSContextRef context, JSValueRef value)

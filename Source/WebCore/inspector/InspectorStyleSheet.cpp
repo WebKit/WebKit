@@ -1464,11 +1464,11 @@ static Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSSelector>> selectorsFromSo
         if (selectorIndex >= selectors.size())
             break;
 
-        String selectorText = sheetText.substring(range.start, range.length());
+        RefPtr<StringImpl> selectorText = sheetText.substring(range.start, range.length()).releaseImpl();
 
         // We don't want to see any comments in the selector components, only the meaningful parts.
         replace(selectorText, comment, String());
-        result->addItem(buildObjectForSelectorHelper(selectorText.trim(deprecatedIsSpaceOrNewline), *selectors.at(selectorIndex)));
+        result->addItem(buildObjectForSelectorHelper(trim(selectorText, deprecatedIsSpaceOrNewline), *selectors.at(selectorIndex)));
 
         ++selectorIndex;
     }

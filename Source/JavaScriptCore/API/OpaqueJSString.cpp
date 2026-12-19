@@ -33,17 +33,17 @@
 
 using namespace JSC;
 
-RefPtr<OpaqueJSString> OpaqueJSString::tryCreate(const String& string)
+RefPtr<OpaqueJSString> OpaqueJSString::tryCreate(StringImpl* string)
 {
-    if (string.isNull())
+    if (!string)
         return nullptr;
 
-    return adoptRef(new OpaqueJSString(String { string }));
+    return adoptRef(new OpaqueJSString(RefPtr<StringImpl> { string }));
 }
 
-RefPtr<OpaqueJSString> OpaqueJSString::tryCreate(String&& string)
+RefPtr<OpaqueJSString> OpaqueJSString::tryCreate(RefPtr<StringImpl>&& string)
 {
-    if (string.isNull())
+    if (!string)
         return nullptr;
 
     return adoptRef(new OpaqueJSString(WTF::move(string)));
@@ -56,7 +56,7 @@ OpaqueJSString::~OpaqueJSString()
     if (!characters)
         return;
 
-    if (!m_string.is8Bit() && m_string.span16().data() == characters)
+    if (!WTF::is8Bit(m_string) && WTF::span16(m_string).data() == characters)
         return;
 
     fastFree(characters);
@@ -64,17 +64,17 @@ OpaqueJSString::~OpaqueJSString()
 
 Identifier OpaqueJSString::identifier(VM* vm) const
 {
-    if (m_string.isNull())
+    if (!m_string)
         return Identifier();
-    if (m_string.isEmpty())
+    if (isEmpty(m_string))
         return Identifier(Identifier::EmptyIdentifierFlag::EmptyIdentifier);
-    if (m_string.impl()->isAtom())
-        return Identifier::fromString(*vm, m_string);
+    if (m_string->isAtom())
+        return Identifier::fromString(*vm, String { m_string.get() });
     // Copy via span so non-owning buffers (e.g. JSStringCreateWithCharactersNoCopy)
     // are not inserted into the global atom table in place.
-    if (m_string.is8Bit())
-        return Identifier::fromString(*vm, m_string.span8());
-    return Identifier::fromString(*vm, m_string.span16());
+    if (WTF::is8Bit(m_string))
+        return Identifier::fromString(*vm, WTF::span8(m_string));
+    return Identifier::fromString(*vm, WTF::span16(m_string));
 }
 
 const char16_t* OpaqueJSString::characters() LIFETIME_BOUND
@@ -84,10 +84,10 @@ const char16_t* OpaqueJSString::characters() LIFETIME_BOUND
     if (characters)
         return characters;
 
-    if (m_string.isNull())
+    if (!m_string)
         return nullptr;
 
-    auto newCharacters = MallocSpan<char16_t>::malloc(m_string.length() * sizeof(char16_t));
+    auto newCharacters = MallocSpan<char16_t>::malloc(WTF::length(m_string) * sizeof(char16_t));
     StringView { m_string }.getCharacters(newCharacters.mutableSpan());
 
     if (!m_characters.compare_exchange_strong(characters, newCharacters.mutableSpan().data()))
@@ -104,5 +104,5 @@ bool OpaqueJSString::equal(const OpaqueJSString* a, const OpaqueJSString* b)
     if (!a || !b)
         return false;
 
-    return a->m_string == b->m_string;
+    return WTF::equal(a->m_string, b->m_string);
 }

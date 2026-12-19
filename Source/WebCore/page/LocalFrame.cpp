@@ -615,7 +615,7 @@ static String matchLabelsAgainstString(const Vector<String>& labels, const Strin
     if (stringToMatch.isEmpty())
         return String();
 
-    String mutableStringToMatch = stringToMatch;
+    RefPtr<StringImpl> mutableStringToMatch = stringToMatch.impl();
 
     // Make numbers and _'s in field names behave like word boundaries, e.g., "address2"
     replace(mutableStringToMatch, JSC::Yarr::RegularExpression("\\d"_s), " "_s);
@@ -641,7 +641,7 @@ static String matchLabelsAgainstString(const Vector<String>& labels, const Strin
     } while (pos != -1);
     
     if (bestPos != -1)
-        return mutableStringToMatch.substring(bestPos, bestLength);
+        return substring(mutableStringToMatch, bestPos, bestLength);
     return String();
 }
     

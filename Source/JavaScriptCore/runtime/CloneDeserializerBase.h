@@ -600,7 +600,7 @@ protected:
             if (!reFlags.has_value())
                 return JSValue();
             VM& vm = m_lexicalGlobalObject->vm();
-            RegExp* regExp = RegExp::create(vm, pattern->string(), reFlags.value());
+            RegExp* regExp = RegExp::create(vm, pattern->string().impl(), reFlags.value());
             return RegExpObject::create(vm, m_globalObject->regExpStructure(), regExp);
         }
         case NumberObjectTag: {

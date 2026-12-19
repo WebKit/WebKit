@@ -32,7 +32,8 @@
 
 namespace JSC {
 
-JSObject* createJSWebAssemblyRuntimeError(JSGlobalObject*, VM&, const String&);
+JSObject* createJSWebAssemblyRuntimeError(JSGlobalObject*, VM&, StringImpl*);
+inline JSObject* createJSWebAssemblyRuntimeError(JSGlobalObject* globalObject, VM& vm, ASCIILiteral message) { return createJSWebAssemblyRuntimeError(globalObject, vm, StringImpl::createOrNull(message).get()); }
 JSObject* createJSWebAssemblyRuntimeError(JSGlobalObject*, VM&, Wasm::ExceptionType);
 
 } // namespace JSC

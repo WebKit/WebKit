@@ -33,7 +33,8 @@
 
 namespace JSC {
 
-JSObject* createJSWebAssemblyLinkError(JSGlobalObject*, VM&, const String&);
+JSObject* createJSWebAssemblyLinkError(JSGlobalObject*, VM&, StringImpl*);
+inline JSObject* createJSWebAssemblyLinkError(JSGlobalObject* globalObject, VM& vm, ASCIILiteral message) { return createJSWebAssemblyLinkError(globalObject, vm, StringImpl::createOrNull(message).get()); }
 
 } // namespace JSC
 

@@ -463,7 +463,7 @@ public:
         return !!wrappedBlock() || m_type == CallbackInitMethod;
     }
 
-    String name();
+    RefPtr<StringImpl> name();
 
 private:
     CallbackType m_type;
@@ -562,7 +562,7 @@ ObjCCallbackFunction::ObjCCallbackFunction(JSC::VM& vm, JSC::Structure* structur
 {
 }
 
-ObjCCallbackFunction* ObjCCallbackFunction::create(JSC::VM& vm, JSC::JSGlobalObject* globalObject, const String& name, std::unique_ptr<ObjCCallbackFunctionImpl> impl)
+ObjCCallbackFunction* ObjCCallbackFunction::create(JSC::VM& vm, JSC::JSGlobalObject* globalObject, StringImpl* name, std::unique_ptr<ObjCCallbackFunctionImpl> impl)
 {
     Structure* structure = globalObject->objcCallbackFunctionStructure();
     ObjCCallbackFunction* function = new (NotNull, allocateCell<ObjCCallbackFunction>(vm)) ObjCCallbackFunction(vm, structure, objCCallbackFunctionCallAsFunction, objCCallbackFunctionCallAsConstructor, WTF::move(impl));
@@ -577,13 +577,13 @@ void ObjCCallbackFunction::destroy(JSCell* cell)
     function.~ObjCCallbackFunction();
 }
 
-String ObjCCallbackFunctionImpl::name()
+RefPtr<StringImpl> ObjCCallbackFunctionImpl::name()
 {
     if (m_type == CallbackInitMethod)
-        return String::fromLatin1(class_getName(m_instanceClass.get()));
+        return StringImpl::fromLatin1(class_getName(m_instanceClass.get()));
     // FIXME: Maybe we could support having the selector as the name of the non-init 
     // functions to make it a bit more user-friendly from the JS side?
-    return emptyString();
+    return StringImpl::empty();
 }
 
 JSValueRef ObjCCallbackFunctionImpl::call(JSContext *context, JSObjectRef thisObject, size_t argumentCount, const JSValueRef arguments[], JSValueRef* exception)
@@ -716,7 +716,7 @@ static JSObjectRef objCCallbackFunctionForInvocation(JSContext *context, NSInvoc
     JSC::VM& vm = globalObject->vm();
     JSC::JSLockHolder locker(vm);
     auto impl = makeUnique<JSC::ObjCCallbackFunctionImpl>(invocation, type, instanceClass, WTF::move(arguments), WTF::move(result));
-    const String& name = impl->name();
+    const RefPtr<StringImpl>& name = impl->name();
     return toRef(JSC::ObjCCallbackFunction::create(vm, globalObject, name, WTF::move(impl)));
 }
 

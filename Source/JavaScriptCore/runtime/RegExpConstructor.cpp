@@ -326,7 +326,7 @@ static inline RegExpObject* createRegExpObject(JSGlobalObject* globalObject, JSV
     return RegExpObject::create(vm, structure, regExp, areLegacyFeaturesEnabled(globalObject, newTarget));
 }
 
-RegExpObject* regExpCreate(JSGlobalObject* globalObject, JSValue newTarget, const String& pattern, OptionSet<Yarr::Flags> flags)
+RegExpObject* regExpCreate(JSGlobalObject* globalObject, JSValue newTarget, StringImpl* pattern, OptionSet<Yarr::Flags> flags)
 {
     VM& vm = globalObject->vm();
     RegExp* regExp = RegExp::create(vm, pattern, flags);
@@ -367,23 +367,23 @@ RegExpObject* regExpCreate(JSGlobalObject* globalObject, JSValue newTarget, JSVa
                     regExp = lookUpRegExpForRopeOnStack<char16_t>(vm, rope, flags);
                 if (regExp) {
                     // Share the cached pattern, so a pattern string that is used again is not copied again.
-                    rope->convertToNonRope(regExp->pattern().impl());
+                    rope->convertToNonRope(regExp->pattern());
                     RELEASE_AND_RETURN(scope, createRegExpObject(globalObject, newTarget, regExp));
                 }
             }
-            String pattern = patternArg.toWTFString(globalObject);
+            RefPtr<StringImpl> pattern = patternArg.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, nullptr);
-            RELEASE_AND_RETURN(scope, regExpCreate(globalObject, newTarget, pattern, flags));
+            RELEASE_AND_RETURN(scope, regExpCreate(globalObject, newTarget, pattern.get(), flags));
         }
     }
 
-    String pattern = patternArg.isUndefined() ? emptyString() : patternArg.toWTFString(globalObject);
+    RefPtr<StringImpl> pattern = patternArg.isUndefined() ? RefPtr { StringImpl::empty() } : patternArg.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     auto flags = toFlags(globalObject, flagsArg);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    RELEASE_AND_RETURN(scope, regExpCreate(globalObject, newTarget, pattern, flags));
+    RELEASE_AND_RETURN(scope, regExpCreate(globalObject, newTarget, pattern.get(), flags));
 }
 
 JSObject* constructRegExp(JSGlobalObject* globalObject, const ArgList& args,  JSObject* callee, JSValue newTarget)
@@ -415,7 +415,7 @@ JSObject* constructRegExp(JSGlobalObject* globalObject, const ArgList& args,  JS
             auto flags = toFlags(globalObject, flagsArg);
             RETURN_IF_EXCEPTION(scope, nullptr);
 
-            regExp = RegExp::create(vm, regExp->pattern(), flags);
+            regExp = RegExp::create(vm, protect(regExp->pattern()), flags);
             if (!regExp->isValid()) [[unlikely]] {
                 throwException(globalObject, scope, regExp->errorToThrow(globalObject));
                 return nullptr;

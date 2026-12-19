@@ -69,12 +69,12 @@ JSC_DEFINE_HOST_FUNCTION(constructJSWebAssemblyTable, (JSGlobalObject* globalObj
     JSValue addressTypeValue = memoryDescriptor->get(globalObject, addressIdent);
     RETURN_IF_EXCEPTION(throwScope, encodedJSValue());
     if (!addressTypeValue.isUndefined()) {
-        String addressTypeString = addressTypeValue.toWTFString(globalObject);
+        RefPtr<StringImpl> addressTypeString = addressTypeValue.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(throwScope, encodedJSValue());
 
-        if (addressTypeString == "i64"_s)
+        if (equal(addressTypeString, "i64"_s))
             addressType =  Wasm::AddressType::I64;
-        else if (addressTypeString != "i32"_s) {
+        else if (!equal(addressTypeString, "i32"_s)) {
             throwTypeError(globalObject, throwScope, "WebAssembly.Table 'address' must be a string of value 'i32' or 'i64'"_s);
             return { };
         }
@@ -90,11 +90,11 @@ JSC_DEFINE_HOST_FUNCTION(constructJSWebAssemblyTable, (JSGlobalObject* globalObj
         Identifier elementIdent = Identifiers::elementAtom();
         JSValue elementValue = memoryDescriptor->get(globalObject, elementIdent);
         RETURN_IF_EXCEPTION(throwScope, encodedJSValue());
-        String elementString = elementValue.toWTFString(globalObject);
+        RefPtr<StringImpl> elementString = elementValue.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(throwScope, encodedJSValue());
-        if (elementString == "funcref"_s || elementString == "anyfunc"_s)
+        if (equal(elementString, "funcref"_s) || equal(elementString, "anyfunc"_s))
             type = Wasm::TableElementType::Funcref;
-        else if (elementString == "externref"_s)
+        else if (equal(elementString, "externref"_s))
             type = Wasm::TableElementType::Externref;
         else
             return throwVMTypeError(globalObject, throwScope, "WebAssembly.Table expects its 'element' field to be the string 'funcref' or 'externref'"_s);
