@@ -113,25 +113,25 @@ public:
     void updateCachedMemoryBaseSizePair(unsigned i)
     {
         cachedMemoryBaseSizePairs()[i] = {
-            m_memories[i]->basePointer(),
-            m_memories[i]->mappedCapacity()
+            m_wasmMemories[i]->basePointer(),
+            m_wasmMemories[i]->mappedCapacity()
         };
     }
 
     void setMemory(VM& vm, unsigned i, JSWebAssemblyMemory* value)
     {
-        if (!i)
-            RELEASE_ASSERT(!m_wasmMemory);
+        RELEASE_ASSERT(!m_wasmMemories[i]);
 
         m_memories[i].set(vm, this, value);
-        m_wasmMemories[i] = value->memory();
-        if (!i)
-            m_wasmMemory = m_wasmMemories[i];
-
-        value->memory().registerInstance(*this);
         {
-            Locker locker { value->memory().handle().lock() };
-            cachedMemoryBaseSizePairs()[i] = { m_wasmMemories[i]->basePointer(), m_wasmMemories[i]->mappedCapacity() };
+            Locker anchorLocker { m_anchor->lock() };
+            m_wasmMemories[i] = &value->memory();
+        }
+
+        m_wasmMemories[i]->registerInstance(*this);
+        {
+            Locker locker { m_wasmMemories[i]->handle().lock() };
+            updateCachedMemoryBaseSizePair(i);
             if (!i) {
                 WTF::storeStoreFence();
                 m_cachedMemory0Size = m_wasmMemories[i]->size();
@@ -142,14 +142,17 @@ public:
     // FIXME: is setDummyMemory necessary at all?
     void setDummyMemory(VM& vm, JSWebAssemblyMemory* value)
     {
-        // Do not set m_wasmMemory.
-        RELEASE_ASSERT(!m_wasmMemory);
+        // A dummy memory is never registered on a handle, so leave m_wasmMemories[0] null.
+        RELEASE_ASSERT(!m_wasmMemories[0]);
 
         // If there are any imported memories, they will be filled in later
         // If there are zero memories then there will be space for a dummy memory (handled in constructor)
 
         m_memories[0].set(vm, this, value);
-        updateCachedMemoryBaseSizePair(0);
+        cachedMemoryBaseSizePairs()[0] = {
+            value->memory().basePointer(),
+            value->memory().mappedCapacity()
+        };
     }
 
     MemoryMode memory0Mode() const { return memory(0)->memory().mode(); }
@@ -226,10 +229,12 @@ public:
 
     void updateCachedMemories()
     {
+        // Note: In MemoryMode::BoundsChecking, mappedCapacity() == size().
+        // We assert this in the constructor of MemoryHandle.
         for (unsigned i = 0; i < m_wasmMemories.size(); ++i) {
             if (!m_wasmMemories[i])
                 continue;
-            cachedMemoryBaseSizePairs()[i] = { m_wasmMemories[i]->basePointer(), m_wasmMemories[i]->mappedCapacity() };
+            updateCachedMemoryBaseSizePair(i);
             if (!i)
                 m_cachedMemory0Size = m_wasmMemories[i]->size();
         }
@@ -240,7 +245,7 @@ public:
         for (unsigned i = 0; i < m_wasmMemories.size(); ++i) {
             if (!m_wasmMemories[i] || m_wasmMemories[i]->shared() != &grownMemory)
                 continue;
-            cachedMemoryBaseSizePairs()[i] = { m_wasmMemories[i]->basePointer(), m_wasmMemories[i]->mappedCapacity() };
+            updateCachedMemoryBaseSizePair(i);
             if (!i)
                 m_cachedMemory0Size = m_wasmMemories[i]->size();
         }
@@ -507,7 +512,6 @@ private:
     MemoryIsMemory64BitSet m_memoryIsMemory64Bits;
     uint64_t m_cachedMemory0Size { 0 }; // memory.size for memory 0, handled specially to avoid performance regressions
 
-    RefPtr<Wasm::Memory> m_wasmMemory;
     Wasm::Global::Value* m_globals { nullptr };
 
     using ConstantExpressionValueMap = HashMap<uint64_t, WriteBarrier<Unknown>>;
