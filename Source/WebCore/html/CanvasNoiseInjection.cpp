@@ -50,7 +50,7 @@ NODELETE static inline bool isIndexInBounds(int size, int index)
     return index < size;
 }
 
-static inline bool setTightnessBounds(std::span<uint8_t> bytes, std::array<int, 4>& tightestBoundingDiff, int index1, int index2, int index3)
+static inline bool setTightnessBounds(std::span<const uint8_t> bytes, std::array<int, 4>& tightestBoundingDiff, int index1, int index2, int index3)
 {
     int boundingRedDiff = std::abs(static_cast<int>(bytes[index1]) - static_cast<int>(bytes[index3]));
     int boundingGreenDiff = std::abs(static_cast<int>(bytes[index1 + 1]) - static_cast<int>(bytes[index3 + 1]));
@@ -90,7 +90,7 @@ static inline bool setTightnessBounds(std::span<uint8_t> bytes, std::array<int, 
     return updatedTightnessBounds;
 }
 
-static std::pair<std::array<int, 4>, std::array<int, 4>> boundingNeighbors(int index, std::span<uint8_t> bytes, const IntSize& size)
+static std::pair<std::array<int, 4>, std::array<int, 4>> boundingNeighbors(int index, std::span<const uint8_t> bytes, const IntSize& size)
 {
     constexpr auto bytesPerPixel = 4U;
     auto bufferSize = bytes.size_bytes();
@@ -259,64 +259,84 @@ bool CanvasNoiseInjection::postProcessPixelBufferResults(PixelBuffer& pixelBuffe
     if (!salt)
         return false;
 
-    for (size_t i = 0; i < bytes.size_bytes(); i += bytesPerPixel) {
-        auto& redChannel = bytes[i];
-        auto& greenChannel = bytes[i + 1];
-        auto& blueChannel = bytes[i + 2];
-        auto& alphaChannel = bytes[i + 3];
-        bool isBlack { !redChannel && !greenChannel && !blueChannel };
+    const size_t rowSize = pixelBuffer.size().width() * bytesPerPixel;
+    if (!rowSize)
+        return false;
 
-        if (!alphaChannel)
-            continue;
+    // Each noised row is written back only after the row below it has been processed,
+    // so boundingNeighbors() reads original pixels only.
+    Vector<uint8_t> noisedRow(rowSize);
+    Vector<uint8_t> pendingRow(rowSize);
 
-        const auto clampedColorComponentOffset = [](int colorComponentOffset, int originalComponentValue, int minValue, int maxValue) {
-            if (originalComponentValue > maxValue)
-                maxValue = 255;
-            if (originalComponentValue < minValue)
-                minValue = 0;
-            if (colorComponentOffset + originalComponentValue > maxValue)
-                colorComponentOffset = maxValue - originalComponentValue;
-            else if (colorComponentOffset + originalComponentValue < minValue)
-                colorComponentOffset = minValue - originalComponentValue;
-            return colorComponentOffset;
-        };
+    for (size_t rowStart = 0; rowStart < bytes.size_bytes(); rowStart += rowSize) {
+        memcpySpan(noisedRow.mutableSpan(), bytes.subspan(rowStart, rowSize));
 
-        std::array<int, 4> lowerBoundColor { 0, 0, 0, 0 };
-        std::array<int, 4> upperBoundColor { 255, 255, 255, 255 };
-        auto [neighborColor1, neighborColor2] = boundingNeighbors(i, bytes, pixelBuffer.size());
+        for (size_t column = 0; column < rowSize; column += bytesPerPixel) {
+            size_t i = rowStart + column;
+            auto& redChannel = noisedRow[column];
+            auto& greenChannel = noisedRow[column + 1];
+            auto& blueChannel = noisedRow[column + 2];
+            auto& alphaChannel = noisedRow[column + 3];
+            bool isBlack { !redChannel && !greenChannel && !blueChannel };
 
-        // +/- 1 is roughly ~0.5% of the 255 max value.
-        // +/- 3 is roughly ~1% of the 255 max value.
-        int maxNoiseValue = 3;
-        if (neighborColor1 != neighborColor2 && neighborColor1 != lowerBoundColor && neighborColor2 != upperBoundColor) {
-            maxNoiseValue = 1;
-            adjustNeighborColorBounds(neighborColor1, { redChannel, greenChannel, blueChannel, alphaChannel }, neighborColor2);
-        }
+            if (!alphaChannel)
+                continue;
 
-        lowerBoundColor = neighborColor1;
-        upperBoundColor = neighborColor2;
+            const auto clampedColorComponentOffset = [](int colorComponentOffset, int originalComponentValue, int minValue, int maxValue) {
+                if (originalComponentValue > maxValue)
+                    maxValue = 255;
+                if (originalComponentValue < minValue)
+                    minValue = 0;
+                if (colorComponentOffset + originalComponentValue > maxValue)
+                    colorComponentOffset = maxValue - originalComponentValue;
+                else if (colorComponentOffset + originalComponentValue < minValue)
+                    colorComponentOffset = minValue - originalComponentValue;
+                return colorComponentOffset;
+            };
 
-        const uint64_t pixelHash = computeHash(salt, redChannel, greenChannel, blueChannel, alphaChannel);
-        auto noiseValue = static_cast<int8_t>(((pixelHash * 2 * maxNoiseValue) / std::numeric_limits<uint32_t>::max()) - maxNoiseValue);
+            std::array<int, 4> lowerBoundColor { 0, 0, 0, 0 };
+            std::array<int, 4> upperBoundColor { 255, 255, 255, 255 };
+            auto [neighborColor1, neighborColor2] = boundingNeighbors(i, bytes, pixelBuffer.size());
 
-        const auto applyOffset = [&](uint8_t& channel, int lowerBound, int upperBound) {
-            if (auto offset = clampedColorComponentOffset(noiseValue, channel, lowerBound, upperBound)) {
-                channel += offset;
-                wasPixelBufferModified = true;
+            // +/- 1 is roughly ~0.5% of the 255 max value.
+            // +/- 3 is roughly ~1% of the 255 max value.
+            int maxNoiseValue = 3;
+            if (neighborColor1 != neighborColor2 && neighborColor1 != lowerBoundColor && neighborColor2 != upperBoundColor) {
+                maxNoiseValue = 1;
+                adjustNeighborColorBounds(neighborColor1, { redChannel, greenChannel, blueChannel, alphaChannel }, neighborColor2);
             }
-        };
 
-        // If alpha is non-zero and the color channels are zero, then only tweak the alpha channel's value;
-        if (isBlack)
-            applyOffset(alphaChannel, lowerBoundColor[3], upperBoundColor[3]);
-        else {
-            // If alpha and any of the color channels are non-zero, then tweak all of the channels;
-            applyOffset(redChannel, lowerBoundColor[0], upperBoundColor[0]);
-            applyOffset(greenChannel, lowerBoundColor[1], upperBoundColor[1]);
-            applyOffset(blueChannel, lowerBoundColor[2], upperBoundColor[2]);
-            applyOffset(alphaChannel, lowerBoundColor[3], upperBoundColor[3]);
+            lowerBoundColor = neighborColor1;
+            upperBoundColor = neighborColor2;
+
+            const uint64_t pixelHash = computeHash(salt, redChannel, greenChannel, blueChannel, alphaChannel);
+            auto noiseValue = static_cast<int8_t>(((pixelHash * 2 * maxNoiseValue) / std::numeric_limits<uint32_t>::max()) - maxNoiseValue);
+
+            const auto applyOffset = [&](uint8_t& channel, int lowerBound, int upperBound) {
+                if (auto offset = clampedColorComponentOffset(noiseValue, channel, lowerBound, upperBound)) {
+                    channel += offset;
+                    wasPixelBufferModified = true;
+                }
+            };
+
+            // If alpha is non-zero and the color channels are zero, then only tweak the alpha channel's value;
+            if (isBlack)
+                applyOffset(alphaChannel, lowerBoundColor[3], upperBoundColor[3]);
+            else {
+                // If alpha and any of the color channels are non-zero, then tweak all of the channels;
+                applyOffset(redChannel, lowerBoundColor[0], upperBoundColor[0]);
+                applyOffset(greenChannel, lowerBoundColor[1], upperBoundColor[1]);
+                applyOffset(blueChannel, lowerBoundColor[2], upperBoundColor[2]);
+                applyOffset(alphaChannel, lowerBoundColor[3], upperBoundColor[3]);
+            }
         }
+
+        if (rowStart)
+            memcpySpan(bytes.subspan(rowStart - rowSize, rowSize), pendingRow.span());
+        std::swap(noisedRow, pendingRow);
     }
+    memcpySpan(bytes.last(rowSize), pendingRow.span());
+
     return wasPixelBufferModified;
 }
 
