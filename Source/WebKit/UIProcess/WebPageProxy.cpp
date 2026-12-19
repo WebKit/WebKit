@@ -621,6 +621,13 @@ static bool shouldUseEnhancedSecurityHeuristics(const Ref<WebPreferences>& prefe
         && !preferences->enhancedSecurityForceDisabled();
 }
 
+static bool isExpressibleAsIntRect(const FloatRect& rect)
+{
+    return isWithinIntRange(rect.x()) && isWithinIntRange(rect.y())
+        && isWithinIntRange(rect.width()) && isWithinIntRange(rect.height())
+        && isWithinIntRange(rect.maxX()) && isWithinIntRange(rect.maxY());
+}
+
 #if USE(RUNNINGBOARD)
 static constexpr Seconds audibleActivityClearDelay = 10_s;
 #endif
@@ -14953,9 +14960,7 @@ void WebPageProxy::setWindowFrameIPC(IPC::Connection& connection, const FloatRec
 {
     // A well-behaved web process clamps the rect to the screen via adjustWindowRect, so a
     // NaN, infinite, or out-of-int-range rect would crash AppKit in -[NSWindow setFrame:].
-    MESSAGE_CHECK_BASE(isWithinIntRange(newWindowFrame.x()) && isWithinIntRange(newWindowFrame.y())
-        && isWithinIntRange(newWindowFrame.width()) && isWithinIntRange(newWindowFrame.height())
-        && isWithinIntRange(newWindowFrame.maxX()) && isWithinIntRange(newWindowFrame.maxY()), connection);
+    MESSAGE_CHECK_BASE(isExpressibleAsIntRect(newWindowFrame), connection);
 
     setWindowFrame(newWindowFrame);
 }
@@ -20950,8 +20955,10 @@ void WebPageProxy::toggleAutomaticTextReplacement()
 
 #if USE(DICTATION_ALTERNATIVES)
 
-void WebPageProxy::showDictationAlternativeUI(const WebCore::FloatRect& boundingBoxOfDictatedText, WebCore::DictationContext dictationContext)
+void WebPageProxy::showDictationAlternativeUI(IPC::Connection& connection, const WebCore::FloatRect& boundingBoxOfDictatedText, WebCore::DictationContext dictationContext)
 {
+    MESSAGE_CHECK_BASE(isExpressibleAsIntRect(boundingBoxOfDictatedText), connection);
+
     if (RefPtr pageClient = this->pageClient())
         pageClient->showDictationAlternativeUI(boundingBoxOfDictatedText, dictationContext);
 }
@@ -20979,8 +20986,10 @@ void WebPageProxy::substitutionsPanelIsShowing(CompletionHandler<void(bool)>&& c
     completionHandler(TextChecker::substitutionsPanelIsShowing());
 }
 
-void WebPageProxy::showCorrectionPanel(AlternativeTextType panelType, FloatRect boundingBoxOfReplacedString, const String& replacedString, const String& replacementString, const Vector<String>& alternativeReplacementStrings)
+void WebPageProxy::showCorrectionPanel(IPC::Connection& connection, AlternativeTextType panelType, FloatRect boundingBoxOfReplacedString, const String& replacedString, const String& replacementString, const Vector<String>& alternativeReplacementStrings)
 {
+    MESSAGE_CHECK_BASE(isExpressibleAsIntRect(boundingBoxOfReplacedString), connection);
+
     RefPtr pageClient = this->pageClient();
     if (!pageClient)
         return;

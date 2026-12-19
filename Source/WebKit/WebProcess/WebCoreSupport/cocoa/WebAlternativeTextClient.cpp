@@ -29,6 +29,7 @@
 #include "MessageSenderInlines.h"
 #include "WebPage.h"
 #include "WebPageProxyMessages.h"
+#include <wtf/MathExtras.h>
 
 namespace WebKit {
 using namespace WebCore;
@@ -46,9 +47,19 @@ WebAlternativeTextClient::~WebAlternativeTextClient()
 #endif
 }
 
+static bool isExpressibleAsIntRect(const FloatRect& rect)
+{
+    return isWithinIntRange(rect.x()) && isWithinIntRange(rect.y())
+        && isWithinIntRange(rect.width()) && isWithinIntRange(rect.height())
+        && isWithinIntRange(rect.maxX()) && isWithinIntRange(rect.maxY());
+}
+
 #if USE(AUTOCORRECTION_PANEL)
 void WebAlternativeTextClient::showCorrectionAlternative(AlternativeTextType type, const FloatRect& boundingBoxOfReplacedString, const String& replacedString, const String& replacementString, const Vector<String>& alternativeReplacementStrings)
 {
+    if (!isExpressibleAsIntRect(boundingBoxOfReplacedString))
+        return;
+
     m_page->send(Messages::WebPageProxy::ShowCorrectionPanel(type, boundingBoxOfReplacedString, replacedString, replacementString, alternativeReplacementStrings));
 }
 
@@ -77,6 +88,9 @@ void WebAlternativeTextClient::removeDictationAlternatives(WebCore::DictationCon
 
 void WebAlternativeTextClient::showDictationAlternativeUI(const WebCore::FloatRect& boundingBoxOfDictatedText, WebCore::DictationContext dictationContext)
 {
+    if (!isExpressibleAsIntRect(boundingBoxOfDictatedText))
+        return;
+
     m_page->send(Messages::WebPageProxy::ShowDictationAlternativeUI(boundingBoxOfDictatedText, dictationContext));
 }
 

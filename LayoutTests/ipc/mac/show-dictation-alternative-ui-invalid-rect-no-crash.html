@@ -1,0 +1,41 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/ipc.js"></script>
+<title>ShowDictationAlternativeUI IPC with a non-finite or out-of-int-range bounding box must not crash the UI process.</title>
+</head>
+<body>
+<p>This test passes if it does not crash.</p>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+if (window.IPC) {
+    import("../coreipc.js").then(async ({ CoreIPC }) => {
+        // ShowDictationAlternativeUI reaches the same correction panel as ShowCorrectionPanel, so
+        // the UI process must reject a bounding box it cannot turn into a window frame here too.
+        CoreIPC.UI.WebPageProxy.ShowDictationAlternativeUI(IPC.webPageProxyID, {
+            boundingBoxOfDictatedText: {
+                location: { x: Infinity, y: -965678630417057.2 },
+                size: { width: 4.307128549813604e-9, height: 1.8247053215467074e-10 }
+            },
+            dictationContext: 1
+        });
+
+        // Let the UI process dispatch the message(s) above before finishing.
+        await asyncFlush("UI");
+
+        if (window.testRunner)
+            testRunner.notifyDone();
+    }).catch(e => {
+        document.body.textContent = "FAIL: " + e;
+        if (window.testRunner)
+            testRunner.notifyDone();
+    });
+} else if (window.testRunner)
+    testRunner.notifyDone();
+</script>
+</body>
+</html>
