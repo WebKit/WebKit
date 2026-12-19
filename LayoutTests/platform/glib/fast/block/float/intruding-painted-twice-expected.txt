@@ -27,4 +27,4 @@ layer at (0,0) size 800x600
           RenderText {#text} at (0,0) size 270x27
             text run at (0,0) width 270: "Lorem ipsum dolor sit amet"
       RenderBlock (anonymous) at (0,113) size 784x27
-        RenderBR {BR} at (270,0) size 0x18
+        RenderLineBreak {BR} at (270,0) size 0x18

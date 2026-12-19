@@ -23,7 +23,7 @@ layer at (0,0) size 800x600
             RenderBlock {DIV} at (0,3) size 9x10
         RenderText {#text} at (183,3) size 4x19
           text run at (183,3) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderTextControl {INPUT} at (2,28) size 249x22 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
           RenderFlexibleBox {DIV} at (3,3) size 243x16
             RenderBlock {DIV} at (222,1) size 18x14
@@ -31,7 +31,7 @@ layer at (0,0) size 800x600
             RenderBlock {DIV} at (0,3) size 9x10
         RenderText {#text} at (253,29) size 4x19
           text run at (253,29) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderTextControl {INPUT} at (2,54) size 179x22 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
           RenderFlexibleBox {DIV} at (3,3) size 173x16
             RenderBlock {DIV} at (152,1) size 18x14

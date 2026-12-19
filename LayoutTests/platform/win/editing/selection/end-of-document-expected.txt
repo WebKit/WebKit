@@ -16,7 +16,7 @@ layer at (0,0) size 800x600
             RenderText {#text} at (0,0) size 308x17
               text run at (0,0) width 308: "On Feb 1, 2006, at 7:37 PM, David Hyatt wrote:"
           RenderBlock (anonymous) at (0,18) size 784x18
-            RenderBR {BR} at (0,0) size 0x17
+            RenderLineBreak {BR} at (0,0) size 0x17
           RenderBlock {BLOCKQUOTE} at (40,52) size 704x234 [color=#0000FF]
             RenderBlock {DIV} at (0,0) size 704x90
               RenderText {#text} at (0,0) size 438x17
@@ -40,7 +40,7 @@ layer at (0,0) size 800x600
                 text run at (0,54) width 700: "that then move into our image cache and stay around until the CGImageRef goes away (which could be a long "
                 text run at (0,72) width 36: "time)."
             RenderBlock {DIV} at (0,90) size 704x18
-              RenderBR {BR} at (0,0) size 0x17
+              RenderLineBreak {BR} at (0,0) size 0x17
             RenderBlock {DIV} at (0,108) size 704x54
               RenderText {#text} at (0,0) size 315x17
                 text run at (0,0) width 315: "I think this is terrible but am not sure how to fix it."
@@ -62,7 +62,7 @@ layer at (0,0) size 800x600
                 text run at (228,18) width 463: "Could we just eliminate the key in favor of a DOM extension method for "
                 text run at (0,36) width 150: "accessing an NSImage?"
             RenderBlock {DIV} at (0,162) size 704x18
-              RenderBR {BR} at (0,0) size 0x17
+              RenderLineBreak {BR} at (0,0) size 0x17
             RenderBlock {DIV} at (0,180) size 704x18
               RenderText {#text} at (0,0) size 30x17
                 text run at (0,0) width 30: "dave"
@@ -70,7 +70,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (0,0) size 121x17
                 text run at (0,0) width 121: "(hyatt@apple.com)"
             RenderBlock {DIV} at (0,216) size 704x18
-              RenderBR {BR} at (0,0) size 0x17
+              RenderLineBreak {BR} at (0,0) size 0x17
         RenderBlock (anonymous) at (0,302) size 784x18
-          RenderBR {BR} at (0,0) size 0x17
+          RenderLineBreak {BR} at (0,0) size 0x17
 caret: position 0 of child 0 {BR} of child 6 {DIV} of child 2 {BLOCKQUOTE} of child 1 {DIV} of child 1 {DIV} of body

@@ -32,7 +32,7 @@ layer at (208,67) size 469x163
   RenderBlock {DIV} at (200,0) size 469x163 [bgcolor=#FFA500]
     RenderText {#text} at (0,0) size 140x18
       text run at (0,0) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,0) size 0x18
+    RenderLineBreak {BR} at (140,0) size 0x18
     RenderText {#text} at (0,18) size 94x18
       text run at (0,18) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (94,18) size 193x18
@@ -46,14 +46,14 @@ layer at (208,67) size 469x163
         text run at (73,39) width 128: "overflow: hidden"
     RenderText {#text} at (201,36) size 4x18
       text run at (201,36) width 4: ";"
-    RenderBR {BR} at (205,36) size 0x18
+    RenderLineBreak {BR} at (205,36) size 0x18
     RenderText {#text} at (0,55) size 327x17
       text run at (0,55) width 327: "\x{2013} has a 100px left margin and a 100px right margin;"
-    RenderBR {BR} at (326,55) size 1x17
-    RenderBR {BR} at (0,73) size 0x17
+    RenderLineBreak {BR} at (326,55) size 1x17
+    RenderLineBreak {BR} at (0,73) size 0x17
     RenderText {#text} at (0,91) size 140x17
       text run at (0,91) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,91) size 0x17
+    RenderLineBreak {BR} at (140,91) size 0x17
     RenderText {#text} at (0,109) size 94x17
       text run at (0,109) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (94,109) size 193x17
@@ -67,7 +67,7 @@ layer at (208,67) size 469x163
         text run at (73,130) width 128: "overflow: hidden"
     RenderText {#text} at (201,127) size 4x17
       text run at (201,127) width 4: ";"
-    RenderBR {BR} at (205,127) size 0x17
+    RenderLineBreak {BR} at (205,127) size 0x17
     RenderText {#text} at (0,145) size 327x18
       text run at (0,145) width 327: "\x{2013} has a 100px left margin and a 100px right margin;"
 layer at (56,315) size 673x2 clip at (0,0) size 0x0
@@ -83,7 +83,7 @@ layer at (208,412) size 569x164
   RenderBlock {DIV} at (200,0) size 569x164 [bgcolor=#FFA500]
     RenderText {#text} at (0,0) size 140x18
       text run at (0,0) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,0) size 0x18
+    RenderLineBreak {BR} at (140,0) size 0x18
     RenderText {#text} at (0,18) size 94x18
       text run at (0,18) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (94,18) size 193x18
@@ -97,14 +97,14 @@ layer at (208,412) size 569x164
         text run at (0,40) width 48: "hidden"
     RenderText {#text} at (48,37) size 4x17
       text run at (48,37) width 4: ";"
-    RenderBR {BR} at (52,37) size 0x17
+    RenderLineBreak {BR} at (52,37) size 0x17
     RenderText {#text} at (0,55) size 164x18
       text run at (0,55) width 164: "\x{2013} has a 200px left margin;"
-    RenderBR {BR} at (163,55) size 1x18
-    RenderBR {BR} at (0,73) size 0x18
+    RenderLineBreak {BR} at (163,55) size 1x18
+    RenderLineBreak {BR} at (0,73) size 0x18
     RenderText {#text} at (0,91) size 140x18
       text run at (0,91) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,91) size 0x18
+    RenderLineBreak {BR} at (140,91) size 0x18
     RenderText {#text} at (0,109) size 94x18
       text run at (0,109) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (94,109) size 193x18
@@ -118,7 +118,7 @@ layer at (208,412) size 569x164
         text run at (0,131) width 48: "hidden"
     RenderText {#text} at (48,128) size 4x17
       text run at (48,128) width 4: ";"
-    RenderBR {BR} at (52,128) size 0x17
+    RenderLineBreak {BR} at (52,128) size 0x17
     RenderText {#text} at (0,146) size 164x18
       text run at (0,146) width 164: "\x{2013} has a 200px left margin;"
 layer at (56,660) size 673x2 clip at (0,0) size 0x0
@@ -135,7 +135,7 @@ layer at (308,757) size 369x163
   RenderBlock {DIV} at (300,0) size 369x163 [bgcolor=#FFA500]
     RenderText {#text} at (0,0) size 140x18
       text run at (0,0) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,0) size 0x18
+    RenderLineBreak {BR} at (140,0) size 0x18
     RenderText {#text} at (0,18) size 94x18
       text run at (0,18) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (94,18) size 193x18
@@ -149,14 +149,14 @@ layer at (308,757) size 369x163
         text run at (129,39) width 128: "overflow: hidden"
     RenderText {#text} at (257,36) size 4x18
       text run at (257,36) width 4: ";"
-    RenderBR {BR} at (261,36) size 0x18
+    RenderLineBreak {BR} at (261,36) size 0x18
     RenderText {#text} at (0,55) size 311x17
       text run at (0,55) width 311: "\x{2013} has a 0px left margin and a 100px right margin;"
-    RenderBR {BR} at (310,55) size 1x17
-    RenderBR {BR} at (0,73) size 0x17
+    RenderLineBreak {BR} at (310,55) size 1x17
+    RenderLineBreak {BR} at (0,73) size 0x17
     RenderText {#text} at (0,91) size 140x17
       text run at (0,91) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,91) size 0x17
+    RenderLineBreak {BR} at (140,91) size 0x17
     RenderText {#text} at (0,109) size 94x17
       text run at (0,109) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (94,109) size 193x17
@@ -170,7 +170,7 @@ layer at (308,757) size 369x163
         text run at (129,130) width 128: "overflow: hidden"
     RenderText {#text} at (257,127) size 4x17
       text run at (257,127) width 4: ";"
-    RenderBR {BR} at (261,127) size 0x17
+    RenderLineBreak {BR} at (261,127) size 0x17
     RenderText {#text} at (0,145) size 311x18
       text run at (0,145) width 311: "\x{2013} has a 0px left margin and a 100px right margin;"
 layer at (56,1005) size 673x2 clip at (0,0) size 0x0
@@ -191,7 +191,7 @@ layer at (208,1102) size 369x163
   RenderBlock {DIV} at (200,0) size 369x163 [bgcolor=#FFA500]
     RenderText {#text} at (0,0) size 140x18
       text run at (0,0) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,0) size 0x18
+    RenderLineBreak {BR} at (140,0) size 0x18
     RenderText {#text} at (0,18) size 94x18
       text run at (0,18) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (94,18) size 193x18
@@ -205,14 +205,14 @@ layer at (208,1102) size 369x163
         text run at (129,39) width 128: "overflow: hidden"
     RenderText {#text} at (257,36) size 4x18
       text run at (257,36) width 4: ";"
-    RenderBR {BR} at (261,36) size 0x18
+    RenderLineBreak {BR} at (261,36) size 0x18
     RenderText {#text} at (0,55) size 327x17
       text run at (0,55) width 327: "\x{2013} has a 100px left margin and a 100px right margin;"
-    RenderBR {BR} at (326,55) size 1x17
-    RenderBR {BR} at (0,73) size 0x17
+    RenderLineBreak {BR} at (326,55) size 1x17
+    RenderLineBreak {BR} at (0,73) size 0x17
     RenderText {#text} at (0,91) size 140x17
       text run at (0,91) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,91) size 0x17
+    RenderLineBreak {BR} at (140,91) size 0x17
     RenderText {#text} at (0,109) size 94x17
       text run at (0,109) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (94,109) size 193x17
@@ -226,7 +226,7 @@ layer at (208,1102) size 369x163
         text run at (129,130) width 128: "overflow: hidden"
     RenderText {#text} at (257,127) size 4x17
       text run at (257,127) width 4: ";"
-    RenderBR {BR} at (261,127) size 0x17
+    RenderLineBreak {BR} at (261,127) size 0x17
     RenderText {#text} at (0,145) size 327x18
       text run at (0,145) width 327: "\x{2013} has a 100px left margin and a 100px right margin;"
 layer at (56,1350) size 673x2 clip at (0,0) size 0x0
@@ -247,7 +247,7 @@ layer at (208,1446) size 369x163
   RenderBlock {DIV} at (200,0) size 369x163 [bgcolor=#FFA500]
     RenderText {#text} at (0,0) size 140x18
       text run at (0,0) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,0) size 0x18
+    RenderLineBreak {BR} at (140,0) size 0x18
     RenderText {#text} at (0,18) size 94x18
       text run at (0,18) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (94,18) size 193x18
@@ -261,14 +261,14 @@ layer at (208,1446) size 369x163
         text run at (129,39) width 128: "overflow: hidden"
     RenderText {#text} at (257,36) size 4x18
       text run at (257,36) width 4: ";"
-    RenderBR {BR} at (261,36) size 0x18
+    RenderLineBreak {BR} at (261,36) size 0x18
     RenderText {#text} at (0,55) size 173x17
       text run at (0,55) width 173: "\x{2013} has a 200px right margin;"
-    RenderBR {BR} at (172,55) size 1x17
-    RenderBR {BR} at (0,73) size 0x17
+    RenderLineBreak {BR} at (172,55) size 1x17
+    RenderLineBreak {BR} at (0,73) size 0x17
     RenderText {#text} at (0,91) size 140x17
       text run at (0,91) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,91) size 0x17
+    RenderLineBreak {BR} at (140,91) size 0x17
     RenderText {#text} at (0,109) size 94x17
       text run at (0,109) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (94,109) size 193x17
@@ -282,7 +282,7 @@ layer at (208,1446) size 369x163
         text run at (129,130) width 128: "overflow: hidden"
     RenderText {#text} at (257,127) size 4x17
       text run at (257,127) width 4: ";"
-    RenderBR {BR} at (261,127) size 0x17
+    RenderLineBreak {BR} at (261,127) size 0x17
     RenderText {#text} at (0,145) size 173x18
       text run at (0,145) width 173: "\x{2013} has a 200px right margin;"
 layer at (56,1694) size 673x2 clip at (0,0) size 0x0
@@ -305,7 +305,7 @@ layer at (308,1791) size 169x271
   RenderBlock {DIV} at (300,0) size 169x271 [bgcolor=#FFA500]
     RenderText {#text} at (0,0) size 140x18
       text run at (0,0) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,0) size 0x18
+    RenderLineBreak {BR} at (140,0) size 0x18
     RenderText {#text} at (0,18) size 94x18
       text run at (0,18) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (0,18) size 163x36
@@ -320,15 +320,15 @@ layer at (308,1791) size 169x271
         text run at (0,75) width 128: "overflow: hidden"
     RenderText {#text} at (128,72) size 4x18
       text run at (128,72) width 4: ";"
-    RenderBR {BR} at (132,72) size 0x18
+    RenderLineBreak {BR} at (132,72) size 0x18
     RenderText {#text} at (0,91) size 147x35
       text run at (0,91) width 144: "\x{2013} has a 0px left margin"
       text run at (0,109) width 147: "and a 0px right margin;"
-    RenderBR {BR} at (146,109) size 1x17
-    RenderBR {BR} at (0,127) size 0x17
+    RenderLineBreak {BR} at (146,109) size 1x17
+    RenderLineBreak {BR} at (0,127) size 0x17
     RenderText {#text} at (0,145) size 140x17
       text run at (0,145) width 140: "This orange rectangle:"
-    RenderBR {BR} at (140,145) size 0x17
+    RenderLineBreak {BR} at (140,145) size 0x17
     RenderText {#text} at (0,163) size 94x17
       text run at (0,163) width 94: "\x{2013} establishes a "
     RenderInline {STRONG} at (0,163) size 163x35
@@ -343,7 +343,7 @@ layer at (308,1791) size 169x271
         text run at (0,220) width 128: "overflow: hidden"
     RenderText {#text} at (128,217) size 4x17
       text run at (128,217) width 4: ";"
-    RenderBR {BR} at (132,217) size 0x17
+    RenderLineBreak {BR} at (132,217) size 0x17
     RenderText {#text} at (0,235) size 147x36
       text run at (0,235) width 144: "\x{2013} has a 0px left margin"
       text run at (0,253) width 147: "and a 0px right margin;"

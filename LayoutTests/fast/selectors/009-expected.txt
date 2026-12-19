@@ -6,6 +6,6 @@ layer at (0,0) size 800x68
       RenderBlock {P} at (0,0) size 784x36 [bgcolor=#00FF00]
         RenderText {#text} at (0,0) size 308x18
           text run at (0,0) width 308: "This paragraph should have a green background"
-        RenderBR {BR} at (307,0) size 1x18
+        RenderLineBreak {BR} at (307,0) size 1x18
         RenderText {#text} at (0,18) size 273x18
           text run at (0,18) width 273: "because its title attribute begins with \"foo\""

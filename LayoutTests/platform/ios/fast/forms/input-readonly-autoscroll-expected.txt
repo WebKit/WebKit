@@ -20,7 +20,7 @@ layer at (0,0) size 800x600
       RenderBlock {DIV} at (0,97) size 784x20
         RenderText {#text} at (0,0) size 82x19
           text run at (0,0) width 82: "ScrollLeft: 0"
-        RenderBR {BR} at (81,15) size 1x0
+        RenderLineBreak {BR} at (81,15) size 1x0
 layer at (17,85) size 122x14 scrollWidth 140
   RenderBlock {DIV} at (6,3) size 123x15
     RenderText {#text} at (0,0) size 141x14

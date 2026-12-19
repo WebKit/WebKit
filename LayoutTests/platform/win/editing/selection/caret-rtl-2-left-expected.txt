@@ -13,5 +13,5 @@ layer at (0,0) size 800x139
       RenderBlock (anonymous) at (0,97) size 784x18
         RenderText {#text} at (0,0) size 37x17
           text run at (0,0) width 37: "PASS"
-        RenderBR {BR} at (37,0) size 0x17
+        RenderLineBreak {BR} at (37,0) size 0x17
 caret: position 0 of child 0 {#text} of child 3 {DIV} of body

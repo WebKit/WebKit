@@ -27,7 +27,7 @@ layer at (0,0) size 800x585
                 text run at (0,0) width 32: "PASS"
             RenderText {#text} at (32,0) size 280x16
               text run at (32,0) width 280: " t.getStartPositionOfChar(0).x is 0"
-          RenderBR {br} at (312,0) size 0x16
+          RenderLineBreak {br} at (312,0) size 0x16
         RenderInline {span} at (0,0) size 440x16
           RenderInline {span} at (0,0) size 440x16
             RenderInline {span} at (0,0) size 32x16
@@ -35,7 +35,7 @@ layer at (0,0) size 800x585
                 text run at (0,16) width 32: "FAIL"
             RenderText {#text} at (32,16) size 408x16
               text run at (32,16) width 408: " t.getStartPositionOfChar(1).x should be 0. Was 63."
-          RenderBR {br} at (440,16) size 0x16
+          RenderLineBreak {br} at (440,16) size 0x16
         RenderInline {span} at (0,0) size 456x16
           RenderInline {span} at (0,0) size 456x16
             RenderInline {span} at (0,0) size 32x16
@@ -43,7 +43,7 @@ layer at (0,0) size 800x585
                 text run at (0,32) width 32: "FAIL"
             RenderText {#text} at (32,32) size 424x16
               text run at (32,32) width 424: " t.getStartPositionOfChar(2).x should be 70. Was 126."
-          RenderBR {br} at (456,32) size 0x16
+          RenderLineBreak {br} at (456,32) size 0x16
         RenderInline {span} at (0,0) size 464x16
           RenderInline {span} at (0,0) size 464x16
             RenderInline {span} at (0,0) size 32x16
@@ -51,7 +51,7 @@ layer at (0,0) size 800x585
                 text run at (0,48) width 32: "FAIL"
             RenderText {#text} at (32,48) size 432x16
               text run at (32,48) width 432: " t.getStartPositionOfChar(3).x should be 170. Was 229."
-          RenderBR {br} at (464,48) size 0x16
+          RenderLineBreak {br} at (464,48) size 0x16
         RenderInline {span} at (0,0) size 464x16
           RenderInline {span} at (0,0) size 464x16
             RenderInline {span} at (0,0) size 32x16
@@ -59,7 +59,7 @@ layer at (0,0) size 800x585
                 text run at (0,64) width 32: "FAIL"
             RenderText {#text} at (32,64) size 432x16
               text run at (32,64) width 432: " t.getStartPositionOfChar(4).x should be 170. Was 292."
-          RenderBR {br} at (464,64) size 0x16
+          RenderLineBreak {br} at (464,64) size 0x16
         RenderInline {span} at (0,0) size 464x16
           RenderInline {span} at (0,0) size 464x16
             RenderInline {span} at (0,0) size 32x16
@@ -67,7 +67,7 @@ layer at (0,0) size 800x585
                 text run at (0,80) width 32: "FAIL"
             RenderText {#text} at (32,80) size 432x16
               text run at (32,80) width 432: " t.getStartPositionOfChar(5).x should be 240. Was 355."
-          RenderBR {br} at (464,80) size 0x16
+          RenderLineBreak {br} at (464,80) size 0x16
         RenderInline {span} at (0,0) size 464x16
           RenderInline {span} at (0,0) size 464x16
             RenderInline {span} at (0,0) size 32x16
@@ -75,7 +75,7 @@ layer at (0,0) size 800x585
                 text run at (0,96) width 32: "FAIL"
             RenderText {#text} at (32,96) size 432x16
               text run at (32,96) width 432: " t.getStartPositionOfChar(6).x should be 240. Was 438."
-          RenderBR {br} at (464,96) size 0x16
+          RenderLineBreak {br} at (464,96) size 0x16
         RenderInline {span} at (0,0) size 464x16
           RenderInline {span} at (0,0) size 464x16
             RenderInline {span} at (0,0) size 32x16
@@ -83,7 +83,7 @@ layer at (0,0) size 800x585
                 text run at (0,112) width 32: "FAIL"
             RenderText {#text} at (32,112) size 432x16
               text run at (32,112) width 432: " t.getStartPositionOfChar(7).x should be 310. Was 521."
-          RenderBR {br} at (464,112) size 0x16
+          RenderLineBreak {br} at (464,112) size 0x16
         RenderInline {span} at (0,0) size 464x16
           RenderInline {span} at (0,0) size 464x16
             RenderInline {span} at (0,0) size 32x16
@@ -91,7 +91,7 @@ layer at (0,0) size 800x585
                 text run at (0,128) width 32: "FAIL"
             RenderText {#text} at (32,128) size 432x16
               text run at (32,128) width 432: " t.getStartPositionOfChar(8).x should be 390. Was 604."
-          RenderBR {br} at (464,128) size 0x16
+          RenderLineBreak {br} at (464,128) size 0x16
         RenderInline {span} at (0,0) size 464x16
           RenderInline {span} at (0,0) size 464x16
             RenderInline {span} at (0,0) size 32x16
@@ -99,4 +99,4 @@ layer at (0,0) size 800x585
                 text run at (0,144) width 32: "FAIL"
             RenderText {#text} at (32,144) size 432x16
               text run at (32,144) width 432: " t.getStartPositionOfChar(9).x should be 490. Was 727."
-          RenderBR {br} at (464,144) size 0x16
+          RenderLineBreak {br} at (464,144) size 0x16

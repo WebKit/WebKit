@@ -5,8 +5,8 @@ layer at (0,0) size 800x358
     RenderBody {body} at (8,8) size 784x342
       RenderText {#text} at (0,0) size 773x18
         text run at (0,0) width 773: "There should be no red displayed on the screen, and the patterns should not change when the browser window is resized."
-      RenderBR {br} at (772,0) size 1x18
-      RenderBR {br} at (0,18) size 0x18
+      RenderLineBreak {br} at (772,0) size 1x18
+      RenderLineBreak {br} at (0,18) size 0x18
       RenderText {#text} at (202,324) size 4x18
         text run at (202,324) width 4: " "
       RenderText {#text} at (408,324) size 4x18

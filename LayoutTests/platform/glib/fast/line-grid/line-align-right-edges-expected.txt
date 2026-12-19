@@ -15,7 +15,7 @@ layer at (8,8) size 784x216
     RenderBlock (anonymous) at (0,156) size 784x60
       RenderText {#text} at (456,3) size 216x24
         text run at (456,3) width 216: "X X X X X"
-      RenderBR {BR} at (672,3) size 0x24
+      RenderLineBreak {BR} at (672,3) size 0x24
       RenderBlock (floating) {DIV} at (612,30) size 78x78 [bgcolor=#800080]
       RenderText {#text} at (384,33) size 216x24
         text run at (384,33) width 216: "X X X X X"

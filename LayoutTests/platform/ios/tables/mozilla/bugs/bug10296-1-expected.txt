@@ -369,7 +369,7 @@ layer at (0,0) size 800x5955
             RenderTableCell {TD} at (38,2) size 35x40 [border: (1px solid #000000)] [r=0 c=1 rs=1 cs=1]
               RenderText {#text} at (2,2) size 31x18
                 text run at (2,2) width 31: "Data"
-              RenderBR {BR} at (32,2) size 1x18
+              RenderLineBreak {BR} at (32,2) size 1x18
               RenderText {#text} at (2,20) size 31x18
                 text run at (2,20) width 31: "Data"
             RenderTableCell {TD} at (74,11) size 35x22 [border: (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
@@ -394,13 +394,13 @@ layer at (0,0) size 800x5955
               RenderInline {SPAN} at (2,3) size 121x72
                 RenderText {#text} at (2,3) size 121x72
                   text run at (2,3) width 121: "Data"
-              RenderBR {BR} at (122,46) size 1x19
+              RenderLineBreak {BR} at (122,46) size 1x19
               RenderText {#text} at (2,76) size 31x18
                 text run at (2,76) width 31: "Data"
             RenderTableCell {TD} at (165,46) size 125x97 [border: (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,46) size 31x19
                 text run at (2,2) width 31: "Data"
-              RenderBR {BR} at (32,46) size 1x19
+              RenderLineBreak {BR} at (32,46) size 1x19
               RenderInline {SPAN} at (2,65) size 121x72
                 RenderText {#text} at (2,65) size 121x72
                   text run at (2,21) width 121: "Data"
@@ -417,13 +417,13 @@ layer at (0,0) size 800x5955
               RenderInline {SPAN} at (2,3) size 121x72
                 RenderText {#text} at (2,3) size 121x72
                   text run at (2,3) width 121: "Data"
-              RenderBR {BR} at (122,46) size 1x19
+              RenderLineBreak {BR} at (122,46) size 1x19
               RenderText {#text} at (2,76) size 31x18
                 text run at (2,76) width 31: "Data"
             RenderTableCell {TD} at (165,46) size 125x97 [border: (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,46) size 31x19
                 text run at (2,2) width 31: "Data"
-              RenderBR {BR} at (32,46) size 1x19
+              RenderLineBreak {BR} at (32,46) size 1x19
               RenderInline {SPAN} at (2,65) size 121x72
                 RenderText {#text} at (2,65) size 121x72
                   text run at (2,21) width 121: "Data"
@@ -470,13 +470,13 @@ layer at (0,0) size 800x5955
               RenderInline {SPAN} at (2,3) size 121x72
                 RenderText {#text} at (2,3) size 121x72
                   text run at (2,3) width 121: "Data"
-              RenderBR {BR} at (122,46) size 1x19
+              RenderLineBreak {BR} at (122,46) size 1x19
               RenderText {#text} at (2,76) size 31x18
                 text run at (2,76) width 31: "Data"
             RenderTableCell {TD} at (165,46) size 125x97 [border: (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,46) size 31x19
                 text run at (2,2) width 31: "Data"
-              RenderBR {BR} at (32,46) size 1x19
+              RenderLineBreak {BR} at (32,46) size 1x19
               RenderInline {SPAN} at (2,65) size 121x72
                 RenderText {#text} at (2,65) size 121x72
                   text run at (2,21) width 121: "Data"

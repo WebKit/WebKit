@@ -27,7 +27,7 @@ layer at (0,0) size 800x600
                       text run at (26,3) width 99: " Remember this location"
                   RenderText {#text} at (0,0) size 0x0
         RenderBlock (anonymous) at (0,39) size 784x18
-          RenderBR {BR} at (392,0) size 0x18
+          RenderLineBreak {BR} at (392,0) size 0x18
 layer at (206,13) size 280x13 backgroundClip at (206,13) size 279x13 clip at (206,13) size 279x13
   RenderBlock {DIV} at (3,3) size 280x13
 caret: position 1 of child 0 {#text} of child 1 {TD} of child 0 {TR} of child 1 {TBODY} of child 1 {TABLE} of child 1 {FORM} of child 1 {CENTER} of body

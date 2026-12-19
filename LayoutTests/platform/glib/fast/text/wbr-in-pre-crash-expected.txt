@@ -22,6 +22,6 @@ layer at (0,0) size 800x600
       RenderBlock {DIV} at (0,86) size 100x36
         RenderText {#text} at (0,0) size 84x18
           text run at (0,0) width 84: "Lorem ipsum"
-        RenderWordBreak {WBR} at (0,0) size 0x0
+        RenderLineBreak {WBR} at (0,0) size 0x0
         RenderText {#text} at (0,18) size 85x18
           text run at (0,18) width 85: "dolor sit amet"

@@ -23,17 +23,17 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x54
           RenderText {#text} at (0,0) size 60x27
             text run at (0,0) width 60: "Tests:"
-          RenderBR {BR} at (59,0) size 1x27
+          RenderLineBreak {BR} at (59,0) size 1x27
           RenderText {#text} at (0,27) size 264x27
             text run at (0,27) width 264: "Pasting and matching style."
         RenderBlock {DIV} at (14,84) size 756x108
           RenderText {#text} at (0,0) size 184x27
             text run at (0,0) width 184: "Expected Results:"
-          RenderBR {BR} at (183,0) size 1x27
+          RenderLineBreak {BR} at (183,0) size 1x27
           RenderText {#text} at (0,27) size 738x54
             text run at (0,27) width 738: "The pasted letter should match the style of the preexisting bold letter. Should"
             text run at (0,54) width 358: "see this content in the red box below:"
-          RenderBR {BR} at (357,54) size 1x27
+          RenderLineBreak {BR} at (357,54) size 1x27
           RenderInline {B} at (0,81) size 26x27
             RenderText {#text} at (0,81) size 26x27
               text run at (0,81) width 26: "ab"

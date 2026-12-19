@@ -21,7 +21,7 @@ layer at (0,0) size 800x972
               RenderText {#text} at (6,6) size 164x14
                 text run at (6,6) width 164: "This cell should grow"
       RenderBlock (anonymous) at (0,118) size 784x40
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 438x19
           text run at (0,20) width 438: "This test checks that word-break is ignored when white-space is pre."
       RenderBlock {PRE} at (0,171) size 110x24 [border: (5px solid #000000)]
@@ -29,7 +29,7 @@ layer at (0,0) size 800x972
           text run at (5,5) width 437: "Thislongwordshouldnotgetbrokenbutshouldstickoutofthepre."
           text run at (441,5) width 1: " "
       RenderBlock (anonymous) at (0,208) size 784x80
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 774x59
           text run at (0,20) width 476: "The next two examples test our custom break-word value for word-break. "
           text run at (475,20) width 299: "We should get the same results as break-all for"
@@ -50,13 +50,13 @@ layer at (0,0) size 800x972
               RenderText {#text} at (6,6) size 164x14
                 text run at (6,6) width 164: "This cell should grow"
       RenderBlock (anonymous) at (0,386) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderBlock {PRE} at (0,419) size 110x24 [border: (5px solid #000000)]
         RenderText {#text} at (5,5) size 437x14
           text run at (5,5) width 437: "Thislongwordshouldnotgetbrokenbutshouldstickoutofthepre."
           text run at (441,5) width 1: " "
       RenderBlock (anonymous) at (0,456) size 784x80
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 776x59
           text run at (0,20) width 641: "This test makes sure floating and positioned elements do the right thing with word-break: break-all. "
           text run at (640,20) width 133: "The minimum width"
@@ -69,11 +69,11 @@ layer at (0,0) size 800x972
             text run at (0,0) width 297: "Eventhoughthishasareallylongword itsho"
             text run at (0,14) width 297: "uldnotstick out oftheenclosing300pxblo"
             text run at (0,28) width 24: "ck."
-        RenderBR {BR} at (302,2) size 0x14
+        RenderLineBreak {BR} at (302,2) size 0x14
       RenderBlock (anonymous) at (0,582) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderBlock (anonymous) at (0,706) size 784x80
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 783x59
           text run at (0,20) width 658: "This test makes sure floating and positioned elements do the right thing with word-break: break-word. "
           text run at (657,20) width 92: "The minimum"
@@ -86,9 +86,9 @@ layer at (0,0) size 800x972
             text run at (0,0) width 250: "Eventhoughthishasareallylongword"
             text run at (0,14) width 157: "itshouldnotstick out"
             text run at (0,28) width 196: "oftheenclosing300pxblock."
-        RenderBR {BR} at (302,2) size 0x14
+        RenderLineBreak {BR} at (302,2) size 0x14
       RenderBlock (anonymous) at (0,832) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
 layer at (8,610) size 304x104
   RenderBlock (relative positioned) {DIV} at (0,602) size 304x104 [border: (2px solid #000000)]
 layer at (10,612) size 300x42

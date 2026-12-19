@@ -12,31 +12,31 @@ layer at (0,0) size 800x600
             RenderTableCell {TD} at (10,10) size 765x211 [r=0 c=0 rs=1 cs=2]
               RenderText {#text} at (1,1) size 333x19
                 text run at (1,1) width 333: "The css in the head of this file is like this:"
-              RenderBR {BR} at (333,1) size 1x19
-              RenderBR {BR} at (1,20) size 0x19
+              RenderLineBreak {BR} at (333,1) size 1x19
+              RenderLineBreak {BR} at (1,20) size 0x19
               RenderText {#text} at (1,39) size 103x19
                 text run at (1,39) width 103: "html, body {"
-              RenderBR {BR} at (103,39) size 1x19
+              RenderLineBreak {BR} at (103,39) size 1x19
               RenderText {#text} at (1,58) size 198x19
                 text run at (1,58) width 198: "    font-family: Verdana;"
-              RenderBR {BR} at (198,58) size 1x19
+              RenderLineBreak {BR} at (198,58) size 1x19
               RenderText {#text} at (1,77) size 11x19
                 text run at (1,77) width 11: "}"
-              RenderBR {BR} at (11,77) size 1x19
+              RenderLineBreak {BR} at (11,77) size 1x19
               RenderText {#text} at (1,96) size 78x19
                 text run at (1,96) width 78: "tt, span {"
-              RenderBR {BR} at (78,96) size 1x19
+              RenderLineBreak {BR} at (78,96) size 1x19
               RenderText {#text} at (1,115) size 164x19
                 text run at (1,115) width 164: "    font-size: 0.8em;"
-              RenderBR {BR} at (164,115) size 1x19
+              RenderLineBreak {BR} at (164,115) size 1x19
               RenderText {#text} at (1,134) size 11x19
                 text run at (1,134) width 11: "}"
-              RenderBR {BR} at (11,134) size 1x19
-              RenderBR {BR} at (1,153) size 0x19
+              RenderLineBreak {BR} at (11,134) size 1x19
+              RenderLineBreak {BR} at (1,153) size 0x19
               RenderText {#text} at (1,172) size 736x38
                 text run at (1,172) width 736: "The two columns below show that inheriting the font does not correctly inherit the font-size"
                 text run at (1,191) width 135: "for a <tt> block."
-              RenderBR {BR} at (135,191) size 1x19
+              RenderLineBreak {BR} at (135,191) size 1x19
           RenderTableRow {TR} at (0,231) size 784x21
             RenderTableCell {TH} at (10,231) size 378x21 [r=1 c=0 rs=1 cs=1]
               RenderText {#text} at (167,1) size 43x19

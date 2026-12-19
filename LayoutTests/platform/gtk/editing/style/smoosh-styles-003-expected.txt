@@ -20,7 +20,7 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x104
           RenderText {#text} at (0,0) size 67x26
             text run at (0,0) width 67: "Tests: "
-          RenderBR {BR} at (0,0) size 0x0
+          RenderLineBreak {BR} at (0,0) size 0x0
           RenderText {#text} at (0,26) size 750x52
             text run at (0,26) width 750: "Pasting styles we should not remove during the \"smoosh styles\" process. This"
             text run at (0,52) width 152: "tests the fix for "
@@ -33,11 +33,11 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,134) size 756x104
           RenderText {#text} at (0,0) size 189x26
             text run at (0,0) width 189: "Expected Results: "
-          RenderBR {BR} at (189,21) size 0x0
+          RenderLineBreak {BR} at (189,21) size 0x0
           RenderText {#text} at (0,26) size 730x52
             text run at (0,26) width 730: "Should see this content in the red box below: foo. Note that there should be"
             text run at (0,52) width 174: "no visible indent. "
-          RenderBR {BR} at (174,73) size 0x0
+          RenderLineBreak {BR} at (174,73) size 0x0
           RenderText {#text} at (0,78) size 183x26
             text run at (0,78) width 183: "This demonstrates "
           RenderInline {A} at (0,0) size 53x26 [color=#0000EE]

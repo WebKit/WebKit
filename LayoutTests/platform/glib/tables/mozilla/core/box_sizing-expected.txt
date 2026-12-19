@@ -14,7 +14,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 20x18
                 text run at (2,2) width 20: "bar"
       RenderBlock (anonymous) at (0,110) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,128) size 160x110 [bgcolor=#0000FF] [border: (20px solid #000000)]
         RenderTableSection {TBODY} at (30,30) size 100x50
           RenderTableRow {TR} at (0,2) size 100x22
@@ -26,7 +26,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 20x18
                 text run at (2,2) width 20: "bar"
       RenderBlock (anonymous) at (0,238) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,256) size 160x110 [bgcolor=#0000FF] [border: (20px solid #000000)]
         RenderTableSection {TBODY} at (30,30) size 100x50
           RenderTableRow {TR} at (0,2) size 100x22

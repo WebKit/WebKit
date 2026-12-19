@@ -11,7 +11,7 @@ layer at (0,0) size 800x429
           text run at (182,167) width 4: " "
         RenderText {#text} at (368,167) size 4x19
           text run at (368,167) width 4: " "
-        RenderBR {BR} at (554,167) size 0x19
+        RenderLineBreak {BR} at (554,167) size 0x19
         RenderText {#text} at (182,353) size 4x19
           text run at (182,353) width 4: " "
         RenderText {#text} at (368,353) size 4x19

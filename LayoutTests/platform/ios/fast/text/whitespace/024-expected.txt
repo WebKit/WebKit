@@ -60,7 +60,7 @@ layer at (0,0) size 800x1172
                 text run at (1,1) width 346: "The blank line between '2003' and the nested element "
                 text run at (346,1) width 146: "triggers the width bug."
       RenderBlock (anonymous) at (0,397) size 784x21
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderBlock {H2} at (0,437) size 784x31
         RenderText {#text} at (0,1) size 109x28
           text run at (0,1) width 109: "Example 2"
@@ -101,7 +101,7 @@ layer at (0,0) size 800x1172
                   text run at (356,0) width 246: "number of characters contained by the"
                   text run at (0,20) width 100: "nested element."
       RenderBlock (anonymous) at (0,648) size 784x21
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderBlock {H2} at (0,687) size 784x31
         RenderText {#text} at (0,1) size 109x28
           text run at (0,1) width 109: "Example 3"
@@ -136,7 +136,7 @@ layer at (0,0) size 800x1172
                 text run at (346,1) width 230: "has been removed, so the bug is not"
                 text run at (1,21) width 62: "triggered."
       RenderBlock (anonymous) at (0,884) size 784x21
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderBlock {H2} at (0,924) size 784x31
         RenderText {#text} at (0,1) size 109x28
           text run at (0,1) width 109: "Example 4"
@@ -175,4 +175,4 @@ layer at (0,0) size 800x1172
                 text run at (1,21) width 289: "because now the '2003' is itself contained by "
                 text run at (289,21) width 297: "a nested element (in this case, another SPAN)."
       RenderBlock (anonymous) at (0,1135) size 784x21
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19

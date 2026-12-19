@@ -21,21 +21,21 @@ layer at (0,0) size 800x961
         RenderText {#text} at (18,0) size 606x18
           text run at (18,0) width 606: "This text should be flowing past a tall orange rectangle on the left side of the browser window."
       RenderBlock (anonymous) at (0,159) size 784x18
-        RenderBR {BR} at (18,0) size 0x18
+        RenderLineBreak {BR} at (18,0) size 0x18
         RenderImage {IMG} at (0,18) size 15x50
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,227) size 784x18
         RenderText {#text} at (0,0) size 662x18
           text run at (0,0) width 662: "This paragraph should appear below the tall orange rectangle above and to the left, and not flow past it."
       RenderBlock (anonymous) at (0,261) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderImage {IMG} at (769,18) size 15x50
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,329) size 784x18
         RenderText {#text} at (0,0) size 671x18
           text run at (0,0) width 671: "This paragraph should appear below the tall orange rectangle above and to the right, and not flow past it."
       RenderBlock (anonymous) at (0,363) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderImage {IMG} at (0,18) size 15x50
         RenderText {#text} at (0,0) size 0x0
         RenderImage {IMG} at (769,18) size 15x50
@@ -49,7 +49,7 @@ layer at (0,0) size 800x961
         RenderText {#text} at (18,0) size 397x18
           text run at (18,0) width 397: "This paragraph should be between both tall orange rectangles."
       RenderBlock (anonymous) at (0,499) size 784x18
-        RenderBR {BR} at (18,0) size 0x18
+        RenderLineBreak {BR} at (18,0) size 0x18
       RenderTable {TABLE} at (0,517) size 693x428 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 691x426
           RenderTableRow {TR} at (0,0) size 691x26
@@ -67,21 +67,21 @@ layer at (0,0) size 800x961
                 RenderText {#text} at (18,0) size 606x18
                   text run at (18,0) width 606: "This text should be flowing past a tall orange rectangle on the left side of the browser window."
               RenderBlock (anonymous) at (4,38) size 671x18
-                RenderBR {BR} at (18,0) size 0x18
+                RenderLineBreak {BR} at (18,0) size 0x18
                 RenderImage {IMG} at (0,18) size 15x50
                 RenderText {#text} at (0,0) size 0x0
               RenderBlock {P} at (4,106) size 671x18
                 RenderText {#text} at (0,0) size 662x18
                   text run at (0,0) width 662: "This paragraph should appear below the tall orange rectangle above and to the left, and not flow past it."
               RenderBlock (anonymous) at (4,140) size 671x18
-                RenderBR {BR} at (0,0) size 0x18
+                RenderLineBreak {BR} at (0,0) size 0x18
                 RenderImage {IMG} at (655,18) size 16x50
                 RenderText {#text} at (0,0) size 0x0
               RenderBlock {P} at (4,208) size 671x18
                 RenderText {#text} at (0,0) size 671x18
                   text run at (0,0) width 671: "This paragraph should appear below the tall orange rectangle above and to the right, and not flow past it."
               RenderBlock (anonymous) at (4,242) size 671x18
-                RenderBR {BR} at (0,0) size 0x18
+                RenderLineBreak {BR} at (0,0) size 0x18
                 RenderImage {IMG} at (0,18) size 15x50
                 RenderText {#text} at (0,0) size 0x0
                 RenderImage {IMG} at (655,18) size 16x50
@@ -95,6 +95,6 @@ layer at (0,0) size 800x961
                 RenderText {#text} at (18,0) size 397x18
                   text run at (18,0) width 397: "This paragraph should be between both tall orange rectangles."
               RenderBlock (anonymous) at (4,378) size 671x18
-                RenderBR {BR} at (18,0) size 0x18
+                RenderLineBreak {BR} at (18,0) size 0x18
 layer at (8,115) size 784x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,107) size 784x2 [color=#808080] [border: (1px inset #808080)]

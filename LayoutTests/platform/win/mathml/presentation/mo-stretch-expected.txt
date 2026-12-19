@@ -63,7 +63,7 @@ layer at (0,0) size 800x272
                 text run at (0,-45) width 8: "\x{2225}"
       RenderText {#text} at (131,7) size 5x19
         text run at (131,7) width 5: " "
-      RenderBR {BR} at (0,0) size 0x0
+      RenderLineBreak {BR} at (0,0) size 0x0
       RenderMathMLMath {math} at (0,36) size 170x142
         RenderMathMLRow {mrow} at (0,0) size 170x142
           RenderMathMLOperator {mo} at (0,0) size 14x142
@@ -247,7 +247,7 @@ layer at (0,0) size 800x272
           RenderMathMLSpace {mspace} at (141,2) size 0x21
       RenderText {#text} at (487,96) size 5x19
         text run at (487,96) width 5: " "
-      RenderBR {BR} at (0,0) size 0x0
+      RenderLineBreak {BR} at (0,0) size 0x0
       RenderMathMLMath {math} at (0,178) size 187x79
         RenderMathMLRoot {msqrt} at (0,0) size 187x79
           RenderMathMLOperator {mo} at (17,6) size 14x73

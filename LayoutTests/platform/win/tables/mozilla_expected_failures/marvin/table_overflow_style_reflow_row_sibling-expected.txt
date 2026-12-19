@@ -15,10 +15,10 @@ layer at (0,0) size 785x477
             RenderTableCell {TD} at (114,30) size 54x50 [border: (1px inset #000000)] [r=0 c=1 rs=1 cs=1]
               RenderText {#text} at (1,1) size 17x15
                 text run at (1,1) width 17: "bar"
-              RenderBR {BR} at (18,1) size 0x15
+              RenderLineBreak {BR} at (18,1) size 0x15
               RenderText {#text} at (1,17) size 18x15
                 text run at (1,17) width 18: "baz"
-              RenderBR {BR} at (19,17) size 0x15
+              RenderLineBreak {BR} at (19,17) size 0x15
               RenderText {#text} at (1,33) size 18x15
                 text run at (1,33) width 18: "zap"
           RenderTableRow {TR} at (0,110) size 198x113

@@ -76,10 +76,10 @@ layer at (0,0) size 800x600
         RenderBlock (anonymous) at (14,14) size 756x56
           RenderText {#text} at (0,0) size 168x28
             text run at (0,0) width 168: "the notational bar"
-          RenderBR {BR} at (167,0) size 1x28
+          RenderLineBreak {BR} at (167,0) size 1x28
           RenderInline {SPAN} at (0,0) size 0x28
           RenderText {#text} at (0,28) size 34x28
             text run at (0,28) width 34: "baz"
         RenderBlock {DIV} at (14,70) size 756x28
-          RenderBR {BR} at (0,0) size 0x28
+          RenderLineBreak {BR} at (0,0) size 0x28
 caret: position 0 of child 0 {BR} of child 4 {DIV} of child 5 {DIV} of body

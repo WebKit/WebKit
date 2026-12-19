@@ -15,10 +15,10 @@ layer at (0,0) size 800x600
           text run at (596,0) width 175: "The table should push it out"
           text run at (0,18) width 309: "to 100% but it doesn't. Instead the layer collapses"
       RenderBlock {P} at (0,52) size 784x72
-        RenderBR {BR} at (0,0) size 0x18
-        RenderBR {BR} at (0,18) size 0x18
-        RenderBR {BR} at (0,36) size 0x18
-        RenderBR {BR} at (0,54) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,18) size 0x18
+        RenderLineBreak {BR} at (0,36) size 0x18
+        RenderLineBreak {BR} at (0,54) size 0x18
       RenderBlock {P} at (0,140) size 784x36
         RenderText {#text} at (0,0) size 260x18
           text run at (0,0) width 260: "The next table is inside a div tag set with "
@@ -27,7 +27,7 @@ layer at (0,0) size 800x600
             text run at (260,0) width 50: "relative"
         RenderText {#text} at (309,0) size 79x18
           text run at (309,0) width 79: " positioning."
-        RenderBR {BR} at (387,0) size 1x18
+        RenderLineBreak {BR} at (387,0) size 1x18
         RenderText {#text} at (0,18) size 140x18
           text run at (0,18) width 140: "No width has been set"
 layer at (8,70) size 139x28

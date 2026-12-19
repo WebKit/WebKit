@@ -12,19 +12,19 @@ layer at (0,0) size 800x600
             text run at (54,3) width 192: "This is should be center justified."
         RenderText {#text} at (300,3) size 4x19
           text run at (300,3) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderButton {BUTTON} at (0,28) size 300x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
           RenderText {#text} at (54,3) size 192x16
             text run at (54,3) width 192: "This is should be center justified."
         RenderText {#text} at (300,29) size 4x19
           text run at (300,29) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderButton {BUTTON} at (0,54) size 300x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
           RenderText {#text} at (54,3) size 192x16
             text run at (54,3) width 192: "This is should be center justified."
         RenderText {#text} at (300,55) size 4x19
           text run at (300,55) width 4: " "
-        RenderBR {BR} at (0,0) size 0x0
+        RenderLineBreak {BR} at (0,0) size 0x0
         RenderButton {BUTTON} at (0,80) size 300x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
           RenderText {#text} at (54,3) size 192x16
             text run at (54,3) width 192: "This is should be center justified."

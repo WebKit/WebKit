@@ -17,14 +17,14 @@ layer at (0,0) size 800x600
           RenderText {#text} at (378,0) size 96x18
             text run at (378,0) width 96: "This test that ."
       RenderBlock (anonymous) at (0,18) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock {DIV} at (0,52) size 784x88
         RenderBlock {BLOCKQUOTE} at (40,0) size 704x36
-          RenderBR {BR} at (0,0) size 0x18
+          RenderLineBreak {BR} at (0,0) size 0x18
           RenderText {#text} at (0,18) size 12x18
             text run at (0,18) width 12: "A"
         RenderBlock (anonymous) at (0,52) size 784x36
-          RenderBR {BR} at (0,0) size 0x18
+          RenderLineBreak {BR} at (0,0) size 0x18
           RenderText {#text} at (0,18) size 11x18
             text run at (0,18) width 11: "B"
 selection start: position 0 of child 1 {BR} of child 1 {BLOCKQUOTE} of child 5 {DIV} of body

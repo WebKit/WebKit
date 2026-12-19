@@ -29,25 +29,25 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (20,20) size 744x69
           RenderText {#text} at (0,0) size 59x27
             text run at (0,0) width 59: "Tests:"
-          RenderBR {BR} at (58,0) size 1x27
+          RenderLineBreak {BR} at (58,0) size 1x27
           RenderText {#text} at (0,27) size 658x21
             text run at (0,27) width 658: "Our ability to \"edit around\" content the HTML editing code does not yet handle very well."
-          RenderBR {BR} at (657,27) size 1x21
+          RenderLineBreak {BR} at (657,27) size 1x21
           RenderInline {I} at (0,48) size 99x21
             RenderText {#text} at (0,48) size 99x21
               text run at (0,48) width 99: "For this test: "
           RenderText {#text} at (99,48) size 177x21
             text run at (99,48) width 177: "Test typing after a table."
         RenderBlock (anonymous) at (20,89) size 744x21
-          RenderBR {BR} at (0,0) size 0x21
+          RenderLineBreak {BR} at (0,0) size 0x21
         RenderBlock {DIV} at (20,110) size 744x90
           RenderText {#text} at (0,0) size 183x27
             text run at (0,0) width 183: "Expected Results:"
-          RenderBR {BR} at (183,0) size 0x27
+          RenderLineBreak {BR} at (183,0) size 0x27
           RenderText {#text} at (0,27) size 709x42
             text run at (0,27) width 709: "The content in the red box must exactly match the content in the green box (except for the border"
             text run at (0,48) width 48: "color)."
-          RenderBR {BR} at (48,48) size 0x21
+          RenderLineBreak {BR} at (48,48) size 0x21
           RenderInline {I} at (0,69) size 99x21
             RenderText {#text} at (0,69) size 99x21
               text run at (0,69) width 99: "For this test: "

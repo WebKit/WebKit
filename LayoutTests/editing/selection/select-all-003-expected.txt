@@ -9,8 +9,8 @@ layer at (0,0) size 785x1044
   RenderBlock {HTML} at (0,0) size 785x1044
     RenderBody {BODY} at (64,64) size 748x916 [border: (50px solid #FF0000)]
       RenderBlock (anonymous) at (74,74) size 600x768
-        RenderBR {BR} at (0,11) size 0x26
-        RenderBR {BR} at (0,59) size 0x26
+        RenderLineBreak {BR} at (0,11) size 0x26
+        RenderLineBreak {BR} at (0,59) size 0x26
         RenderText {#text} at (0,107) size 600x602
           text run at (0,107) width 552: "Four score and seven years ago our fathers brought forth,"
           text run at (552,107) width 6: " "
@@ -37,8 +37,8 @@ layer at (0,0) size 785x1044
           text run at (0,635) width 554: "Liberty, and dedicated to the proposition that all men are"
           text run at (554,635) width 6: " "
           text run at (0,683) width 142: "created equal. "
-        RenderBR {BR} at (142,704) size 0x0
-        RenderBR {BR} at (0,731) size 0x26
+        RenderLineBreak {BR} at (142,704) size 0x0
+        RenderLineBreak {BR} at (0,731) size 0x26
       RenderBlock {DIV} at (74,842) size 600x0
 selection start: position 0 of child 1 {BR} of body
 selection end:   position 1 of child 5 {BR} of body

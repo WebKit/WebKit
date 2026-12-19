@@ -86,8 +86,8 @@ layer at (28,28) size 125x100 clip at (29,29) size 110x85 scrollHeight 2120
       text run at (11,776) width 68: "lorem a leo"
       text run at (11,791) width 45: "lobortis"
       text run at (11,806) width 87: "condimentum."
-    RenderBR {BR} at (97,806) size 1x15
-    RenderBR {BR} at (11,821) size 0x15
+    RenderLineBreak {BR} at (97,806) size 1x15
+    RenderLineBreak {BR} at (11,821) size 0x15
     RenderText {#text} at (11,836) size 90x720
       text run at (11,836) width 90: "Cras commodo"
       text run at (11,851) width 88: "rutrum augue."
@@ -137,8 +137,8 @@ layer at (28,28) size 125x100 clip at (29,29) size 110x85 scrollHeight 2120
       text run at (11,1511) width 84: "augue. Donec"
       text run at (11,1526) width 56: "hendrerit"
       text run at (11,1541) width 89: "lectus id enim."
-    RenderBR {BR} at (99,1541) size 1x15
-    RenderBR {BR} at (11,1556) size 0x15
+    RenderLineBreak {BR} at (99,1541) size 1x15
+    RenderLineBreak {BR} at (11,1556) size 0x15
     RenderText {#text} at (11,1571) size 90x540
       text run at (11,1571) width 67: "Nulla ligula"
       text run at (11,1586) width 78: "dui, euismod"
@@ -233,8 +233,8 @@ layer at (197,28) size 125x100 clip at (198,29) size 110x98 scrollHeight 2120
       text run at (11,776) width 68: "lorem a leo"
       text run at (11,791) width 45: "lobortis"
       text run at (11,806) width 87: "condimentum."
-    RenderBR {BR} at (97,806) size 1x15
-    RenderBR {BR} at (11,821) size 0x15
+    RenderLineBreak {BR} at (97,806) size 1x15
+    RenderLineBreak {BR} at (11,821) size 0x15
     RenderText {#text} at (11,836) size 90x720
       text run at (11,836) width 90: "Cras commodo"
       text run at (11,851) width 88: "rutrum augue."
@@ -284,8 +284,8 @@ layer at (197,28) size 125x100 clip at (198,29) size 110x98 scrollHeight 2120
       text run at (11,1511) width 84: "augue. Donec"
       text run at (11,1526) width 56: "hendrerit"
       text run at (11,1541) width 89: "lectus id enim."
-    RenderBR {BR} at (99,1541) size 1x15
-    RenderBR {BR} at (11,1556) size 0x15
+    RenderLineBreak {BR} at (99,1541) size 1x15
+    RenderLineBreak {BR} at (11,1556) size 0x15
     RenderText {#text} at (11,1571) size 90x540
       text run at (11,1571) width 67: "Nulla ligula"
       text run at (11,1586) width 78: "dui, euismod"
@@ -338,8 +338,8 @@ layer at (366,28) size 125x100 clip at (367,29) size 110x85 scrollWidth 420 scro
         text run at (10,130) width 380: "rhoncus, condimentum ut, tortor. Integer est. Quisque viverra."
         text run at (10,145) width 312: "Praesent sed arcu. Maecenas id lorem a leo lobortis"
         text run at (10,160) width 87: "condimentum."
-      RenderBR {BR} at (96,160) size 1x15
-      RenderBR {BR} at (10,175) size 0x15
+      RenderLineBreak {BR} at (96,160) size 1x15
+      RenderLineBreak {BR} at (10,175) size 0x15
       RenderText {#text} at (10,190) size 398x135
         text run at (10,190) width 356: "Cras commodo rutrum augue. Vivamus iaculis. Nullam est."
         text run at (10,205) width 387: "Maecenas consequat. Sed id dui. Vivamus a nisl. Donec pretium"
@@ -350,8 +350,8 @@ layer at (366,28) size 125x100 clip at (367,29) size 110x85 scrollWidth 420 scro
         text run at (10,280) width 386: "eu, iaculis et, ligula. Praesent mattis ante vel sem. Suspendisse"
         text run at (10,295) width 371: "porta rhoncus urna. Phasellus felis. Praesent viverra convallis"
         text run at (10,310) width 368: "libero. Maecenas non augue. Donec hendrerit lectus id enim."
-      RenderBR {BR} at (377,310) size 1x15
-      RenderBR {BR} at (10,325) size 0x15
+      RenderLineBreak {BR} at (377,310) size 1x15
+      RenderLineBreak {BR} at (10,325) size 0x15
       RenderText {#text} at (10,340) size 397x105
         text run at (10,340) width 397: "Nulla ligula dui, euismod et, sodales quis, sollicitudin quis, elit. In"
         text run at (10,355) width 368: "adipiscing est sed enim. Fusce at massa vitae metus semper"
@@ -417,8 +417,8 @@ layer at (535,28) size 125x100 clip at (536,29) size 110x85 scrollHeight 2120
       text run at (11,776) width 68: "lorem a leo"
       text run at (11,791) width 45: "lobortis"
       text run at (11,806) width 87: "condimentum."
-    RenderBR {BR} at (97,806) size 1x15
-    RenderBR {BR} at (11,821) size 0x15
+    RenderLineBreak {BR} at (97,806) size 1x15
+    RenderLineBreak {BR} at (11,821) size 0x15
     RenderText {#text} at (11,836) size 90x720
       text run at (11,836) width 90: "Cras commodo"
       text run at (11,851) width 88: "rutrum augue."
@@ -468,8 +468,8 @@ layer at (535,28) size 125x100 clip at (536,29) size 110x85 scrollHeight 2120
       text run at (11,1511) width 84: "augue. Donec"
       text run at (11,1526) width 56: "hendrerit"
       text run at (11,1541) width 89: "lectus id enim."
-    RenderBR {BR} at (99,1541) size 1x15
-    RenderBR {BR} at (11,1556) size 0x15
+    RenderLineBreak {BR} at (99,1541) size 1x15
+    RenderLineBreak {BR} at (11,1556) size 0x15
     RenderText {#text} at (11,1571) size 90x540
       text run at (11,1571) width 67: "Nulla ligula"
       text run at (11,1586) width 78: "dui, euismod"
@@ -564,8 +564,8 @@ layer at (28,168) size 125x100 clip at (29,169) size 110x98 scrollHeight 2120
       text run at (11,776) width 68: "lorem a leo"
       text run at (11,791) width 45: "lobortis"
       text run at (11,806) width 87: "condimentum."
-    RenderBR {BR} at (97,806) size 1x15
-    RenderBR {BR} at (11,821) size 0x15
+    RenderLineBreak {BR} at (97,806) size 1x15
+    RenderLineBreak {BR} at (11,821) size 0x15
     RenderText {#text} at (11,836) size 90x720
       text run at (11,836) width 90: "Cras commodo"
       text run at (11,851) width 88: "rutrum augue."
@@ -615,8 +615,8 @@ layer at (28,168) size 125x100 clip at (29,169) size 110x98 scrollHeight 2120
       text run at (11,1511) width 84: "augue. Donec"
       text run at (11,1526) width 56: "hendrerit"
       text run at (11,1541) width 89: "lectus id enim."
-    RenderBR {BR} at (99,1541) size 1x15
-    RenderBR {BR} at (11,1556) size 0x15
+    RenderLineBreak {BR} at (99,1541) size 1x15
+    RenderLineBreak {BR} at (11,1556) size 0x15
     RenderText {#text} at (11,1571) size 90x540
       text run at (11,1571) width 67: "Nulla ligula"
       text run at (11,1586) width 78: "dui, euismod"
@@ -669,8 +669,8 @@ layer at (197,168) size 125x100 clip at (198,169) size 110x85 scrollWidth 420 sc
         text run at (10,130) width 380: "rhoncus, condimentum ut, tortor. Integer est. Quisque viverra."
         text run at (10,145) width 312: "Praesent sed arcu. Maecenas id lorem a leo lobortis"
         text run at (10,160) width 87: "condimentum."
-      RenderBR {BR} at (96,160) size 1x15
-      RenderBR {BR} at (10,175) size 0x15
+      RenderLineBreak {BR} at (96,160) size 1x15
+      RenderLineBreak {BR} at (10,175) size 0x15
       RenderText {#text} at (10,190) size 398x135
         text run at (10,190) width 356: "Cras commodo rutrum augue. Vivamus iaculis. Nullam est."
         text run at (10,205) width 387: "Maecenas consequat. Sed id dui. Vivamus a nisl. Donec pretium"
@@ -681,8 +681,8 @@ layer at (197,168) size 125x100 clip at (198,169) size 110x85 scrollWidth 420 sc
         text run at (10,280) width 386: "eu, iaculis et, ligula. Praesent mattis ante vel sem. Suspendisse"
         text run at (10,295) width 371: "porta rhoncus urna. Phasellus felis. Praesent viverra convallis"
         text run at (10,310) width 368: "libero. Maecenas non augue. Donec hendrerit lectus id enim."
-      RenderBR {BR} at (377,310) size 1x15
-      RenderBR {BR} at (10,325) size 0x15
+      RenderLineBreak {BR} at (377,310) size 1x15
+      RenderLineBreak {BR} at (10,325) size 0x15
       RenderText {#text} at (10,340) size 397x105
         text run at (10,340) width 397: "Nulla ligula dui, euismod et, sodales quis, sollicitudin quis, elit. In"
         text run at (10,355) width 368: "adipiscing est sed enim. Fusce at massa vitae metus semper"
@@ -748,8 +748,8 @@ layer at (366,168) size 125x100 clip at (367,169) size 110x98 scrollHeight 2120
       text run at (11,776) width 68: "lorem a leo"
       text run at (11,791) width 45: "lobortis"
       text run at (11,806) width 87: "condimentum."
-    RenderBR {BR} at (97,806) size 1x15
-    RenderBR {BR} at (11,821) size 0x15
+    RenderLineBreak {BR} at (97,806) size 1x15
+    RenderLineBreak {BR} at (11,821) size 0x15
     RenderText {#text} at (11,836) size 90x720
       text run at (11,836) width 90: "Cras commodo"
       text run at (11,851) width 88: "rutrum augue."
@@ -799,8 +799,8 @@ layer at (366,168) size 125x100 clip at (367,169) size 110x98 scrollHeight 2120
       text run at (11,1511) width 84: "augue. Donec"
       text run at (11,1526) width 56: "hendrerit"
       text run at (11,1541) width 89: "lectus id enim."
-    RenderBR {BR} at (99,1541) size 1x15
-    RenderBR {BR} at (11,1556) size 0x15
+    RenderLineBreak {BR} at (99,1541) size 1x15
+    RenderLineBreak {BR} at (11,1556) size 0x15
     RenderText {#text} at (11,1571) size 90x540
       text run at (11,1571) width 67: "Nulla ligula"
       text run at (11,1586) width 78: "dui, euismod"
@@ -910,8 +910,8 @@ layer at (28,308) size 125x100 clip at (29,309) size 110x98 scrollHeight 2120
       text run at (11,776) width 68: "lorem a leo"
       text run at (11,791) width 45: "lobortis"
       text run at (11,806) width 87: "condimentum."
-    RenderBR {BR} at (97,806) size 1x15
-    RenderBR {BR} at (11,821) size 0x15
+    RenderLineBreak {BR} at (97,806) size 1x15
+    RenderLineBreak {BR} at (11,821) size 0x15
     RenderText {#text} at (11,836) size 90x720
       text run at (11,836) width 90: "Cras commodo"
       text run at (11,851) width 88: "rutrum augue."
@@ -961,8 +961,8 @@ layer at (28,308) size 125x100 clip at (29,309) size 110x98 scrollHeight 2120
       text run at (11,1511) width 84: "augue. Donec"
       text run at (11,1526) width 56: "hendrerit"
       text run at (11,1541) width 89: "lectus id enim."
-    RenderBR {BR} at (99,1541) size 1x15
-    RenderBR {BR} at (11,1556) size 0x15
+    RenderLineBreak {BR} at (99,1541) size 1x15
+    RenderLineBreak {BR} at (11,1556) size 0x15
     RenderText {#text} at (11,1571) size 90x540
       text run at (11,1571) width 67: "Nulla ligula"
       text run at (11,1586) width 78: "dui, euismod"
@@ -1030,8 +1030,8 @@ layer at (366,308) size 125x100 clip at (367,309) size 110x85 scrollWidth 420 sc
         text run at (10,130) width 380: "rhoncus, condimentum ut, tortor. Integer est. Quisque viverra."
         text run at (10,145) width 312: "Praesent sed arcu. Maecenas id lorem a leo lobortis"
         text run at (10,160) width 87: "condimentum."
-      RenderBR {BR} at (96,160) size 1x15
-      RenderBR {BR} at (10,175) size 0x15
+      RenderLineBreak {BR} at (96,160) size 1x15
+      RenderLineBreak {BR} at (10,175) size 0x15
       RenderText {#text} at (10,190) size 398x135
         text run at (10,190) width 356: "Cras commodo rutrum augue. Vivamus iaculis. Nullam est."
         text run at (10,205) width 387: "Maecenas consequat. Sed id dui. Vivamus a nisl. Donec pretium"
@@ -1042,8 +1042,8 @@ layer at (366,308) size 125x100 clip at (367,309) size 110x85 scrollWidth 420 sc
         text run at (10,280) width 386: "eu, iaculis et, ligula. Praesent mattis ante vel sem. Suspendisse"
         text run at (10,295) width 371: "porta rhoncus urna. Phasellus felis. Praesent viverra convallis"
         text run at (10,310) width 368: "libero. Maecenas non augue. Donec hendrerit lectus id enim."
-      RenderBR {BR} at (377,310) size 1x15
-      RenderBR {BR} at (10,325) size 0x15
+      RenderLineBreak {BR} at (377,310) size 1x15
+      RenderLineBreak {BR} at (10,325) size 0x15
       RenderText {#text} at (10,340) size 397x105
         text run at (10,340) width 397: "Nulla ligula dui, euismod et, sodales quis, sollicitudin quis, elit. In"
         text run at (10,355) width 368: "adipiscing est sed enim. Fusce at massa vitae metus semper"
@@ -1067,8 +1067,8 @@ layer at (535,308) size 125x100 clip at (536,309) size 110x85 scrollWidth 420 sc
         text run at (10,130) width 380: "rhoncus, condimentum ut, tortor. Integer est. Quisque viverra."
         text run at (10,145) width 312: "Praesent sed arcu. Maecenas id lorem a leo lobortis"
         text run at (10,160) width 87: "condimentum."
-      RenderBR {BR} at (96,160) size 1x15
-      RenderBR {BR} at (10,175) size 0x15
+      RenderLineBreak {BR} at (96,160) size 1x15
+      RenderLineBreak {BR} at (10,175) size 0x15
       RenderText {#text} at (10,190) size 398x135
         text run at (10,190) width 356: "Cras commodo rutrum augue. Vivamus iaculis. Nullam est."
         text run at (10,205) width 387: "Maecenas consequat. Sed id dui. Vivamus a nisl. Donec pretium"
@@ -1079,8 +1079,8 @@ layer at (535,308) size 125x100 clip at (536,309) size 110x85 scrollWidth 420 sc
         text run at (10,280) width 386: "eu, iaculis et, ligula. Praesent mattis ante vel sem. Suspendisse"
         text run at (10,295) width 371: "porta rhoncus urna. Phasellus felis. Praesent viverra convallis"
         text run at (10,310) width 368: "libero. Maecenas non augue. Donec hendrerit lectus id enim."
-      RenderBR {BR} at (377,310) size 1x15
-      RenderBR {BR} at (10,325) size 0x15
+      RenderLineBreak {BR} at (377,310) size 1x15
+      RenderLineBreak {BR} at (10,325) size 0x15
       RenderText {#text} at (10,340) size 397x105
         text run at (10,340) width 397: "Nulla ligula dui, euismod et, sodales quis, sollicitudin quis, elit. In"
         text run at (10,355) width 368: "adipiscing est sed enim. Fusce at massa vitae metus semper"
@@ -1104,8 +1104,8 @@ layer at (28,448) size 125x100 clip at (29,449) size 110x85 scrollWidth 420 scro
         text run at (10,130) width 380: "rhoncus, condimentum ut, tortor. Integer est. Quisque viverra."
         text run at (10,145) width 312: "Praesent sed arcu. Maecenas id lorem a leo lobortis"
         text run at (10,160) width 87: "condimentum."
-      RenderBR {BR} at (96,160) size 1x15
-      RenderBR {BR} at (10,175) size 0x15
+      RenderLineBreak {BR} at (96,160) size 1x15
+      RenderLineBreak {BR} at (10,175) size 0x15
       RenderText {#text} at (10,190) size 398x135
         text run at (10,190) width 356: "Cras commodo rutrum augue. Vivamus iaculis. Nullam est."
         text run at (10,205) width 387: "Maecenas consequat. Sed id dui. Vivamus a nisl. Donec pretium"
@@ -1116,8 +1116,8 @@ layer at (28,448) size 125x100 clip at (29,449) size 110x85 scrollWidth 420 scro
         text run at (10,280) width 386: "eu, iaculis et, ligula. Praesent mattis ante vel sem. Suspendisse"
         text run at (10,295) width 371: "porta rhoncus urna. Phasellus felis. Praesent viverra convallis"
         text run at (10,310) width 368: "libero. Maecenas non augue. Donec hendrerit lectus id enim."
-      RenderBR {BR} at (377,310) size 1x15
-      RenderBR {BR} at (10,325) size 0x15
+      RenderLineBreak {BR} at (377,310) size 1x15
+      RenderLineBreak {BR} at (10,325) size 0x15
       RenderText {#text} at (10,340) size 397x105
         text run at (10,340) width 397: "Nulla ligula dui, euismod et, sodales quis, sollicitudin quis, elit. In"
         text run at (10,355) width 368: "adipiscing est sed enim. Fusce at massa vitae metus semper"
@@ -1141,8 +1141,8 @@ layer at (197,448) size 125x100 clip at (198,449) size 110x85 scrollWidth 420 sc
         text run at (10,130) width 380: "rhoncus, condimentum ut, tortor. Integer est. Quisque viverra."
         text run at (10,145) width 312: "Praesent sed arcu. Maecenas id lorem a leo lobortis"
         text run at (10,160) width 87: "condimentum."
-      RenderBR {BR} at (96,160) size 1x15
-      RenderBR {BR} at (10,175) size 0x15
+      RenderLineBreak {BR} at (96,160) size 1x15
+      RenderLineBreak {BR} at (10,175) size 0x15
       RenderText {#text} at (10,190) size 398x135
         text run at (10,190) width 356: "Cras commodo rutrum augue. Vivamus iaculis. Nullam est."
         text run at (10,205) width 387: "Maecenas consequat. Sed id dui. Vivamus a nisl. Donec pretium"
@@ -1153,8 +1153,8 @@ layer at (197,448) size 125x100 clip at (198,449) size 110x85 scrollWidth 420 sc
         text run at (10,280) width 386: "eu, iaculis et, ligula. Praesent mattis ante vel sem. Suspendisse"
         text run at (10,295) width 371: "porta rhoncus urna. Phasellus felis. Praesent viverra convallis"
         text run at (10,310) width 368: "libero. Maecenas non augue. Donec hendrerit lectus id enim."
-      RenderBR {BR} at (377,310) size 1x15
-      RenderBR {BR} at (10,325) size 0x15
+      RenderLineBreak {BR} at (377,310) size 1x15
+      RenderLineBreak {BR} at (10,325) size 0x15
       RenderText {#text} at (10,340) size 397x105
         text run at (10,340) width 397: "Nulla ligula dui, euismod et, sodales quis, sollicitudin quis, elit. In"
         text run at (10,355) width 368: "adipiscing est sed enim. Fusce at massa vitae metus semper"
@@ -1178,8 +1178,8 @@ layer at (366,448) size 125x100 clip at (367,449) size 110x85 scrollWidth 420 sc
         text run at (10,130) width 380: "rhoncus, condimentum ut, tortor. Integer est. Quisque viverra."
         text run at (10,145) width 312: "Praesent sed arcu. Maecenas id lorem a leo lobortis"
         text run at (10,160) width 87: "condimentum."
-      RenderBR {BR} at (96,160) size 1x15
-      RenderBR {BR} at (10,175) size 0x15
+      RenderLineBreak {BR} at (96,160) size 1x15
+      RenderLineBreak {BR} at (10,175) size 0x15
       RenderText {#text} at (10,190) size 398x135
         text run at (10,190) width 356: "Cras commodo rutrum augue. Vivamus iaculis. Nullam est."
         text run at (10,205) width 387: "Maecenas consequat. Sed id dui. Vivamus a nisl. Donec pretium"
@@ -1190,8 +1190,8 @@ layer at (366,448) size 125x100 clip at (367,449) size 110x85 scrollWidth 420 sc
         text run at (10,280) width 386: "eu, iaculis et, ligula. Praesent mattis ante vel sem. Suspendisse"
         text run at (10,295) width 371: "porta rhoncus urna. Phasellus felis. Praesent viverra convallis"
         text run at (10,310) width 368: "libero. Maecenas non augue. Donec hendrerit lectus id enim."
-      RenderBR {BR} at (377,310) size 1x15
-      RenderBR {BR} at (10,325) size 0x15
+      RenderLineBreak {BR} at (377,310) size 1x15
+      RenderLineBreak {BR} at (10,325) size 0x15
       RenderText {#text} at (10,340) size 397x105
         text run at (10,340) width 397: "Nulla ligula dui, euismod et, sodales quis, sollicitudin quis, elit. In"
         text run at (10,355) width 368: "adipiscing est sed enim. Fusce at massa vitae metus semper"

@@ -35,7 +35,7 @@ layer at (0,0) size 800x511
                     RenderTableCell {TD} at (2,10) size 67x61 [border: (10px solid #0000FF) (1px inset #808080) (5px solid #0000FF) (1px inset #000000)] [r=0 c=0 rs=1 cs=1]
                       RenderText {#text} at (2,15) size 34x19
                         text run at (2,15) width 34: "tetuer"
-                      RenderBR {BR} at (36,15) size 0x19
+                      RenderLineBreak {BR} at (36,15) size 0x19
                       RenderText {#text} at (2,35) size 63x19
                         text run at (2,35) width 63: "adipiscing."
             RenderTableCell {TD} at (388,2) size 64x4 [border: (1px inset #000000)] [r=0 c=6 rs=1 cs=1]
@@ -56,7 +56,7 @@ layer at (0,0) size 800x511
               RenderBlock (anonymous) at (2,122) size 58x40
                 RenderText {#text} at (0,0) size 49x19
                   text run at (0,0) width 49: "dolor sit"
-                RenderBR {BR} at (49,0) size 0x19
+                RenderLineBreak {BR} at (49,0) size 0x19
                 RenderText {#text} at (0,20) size 33x19
                   text run at (0,20) width 33: "amet."
             RenderTableCell {TD} at (574,42) size 64x64 [border: (1px inset #000000)] [r=0 c=9 rs=1 cs=1]

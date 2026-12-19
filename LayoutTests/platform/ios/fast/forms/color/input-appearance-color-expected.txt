@@ -9,7 +9,7 @@ layer at (0,0) size 800x600
       RenderBlock (anonymous) at (0,40) size 784x47
         RenderText {#text} at (0,0) size 457x18
           text run at (0,0) width 457: "List color controls have different appearance if ENABLE(DATALIST)."
-        RenderBR {BR} at (456,0) size 1x18
+        RenderLineBreak {BR} at (456,0) size 1x18
         RenderBlock {INPUT} at (0,18) size 28x28 [bgcolor=#FFFFFF]
           RenderFlexibleBox {DIV} at (3,3) size 22x22
             RenderBlock {DIV} at (2,2) size 18x18 [bgcolor=#000000]
@@ -23,7 +23,7 @@ layer at (0,0) size 800x600
       RenderBlock (anonymous) at (0,146) size 784x47
         RenderText {#text} at (0,0) size 590x18
           text run at (0,0) width 590: "List color controls have different sizes depending on font sizes. Normal color controls don't."
-        RenderBR {BR} at (589,0) size 1x18
+        RenderLineBreak {BR} at (589,0) size 1x18
         RenderBlock {INPUT} at (0,18) size 28x28 [bgcolor=#FFFFFF]
           RenderFlexibleBox {DIV} at (3,3) size 22x22
             RenderBlock {DIV} at (2,2) size 18x18 [bgcolor=#00FF00]

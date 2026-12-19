@@ -15,7 +15,7 @@ layer at (0,0) size 800x600
                 RenderText {#text} at (53,0) size 563x19
                   text run at (53,0) width 563: "This text should be flowing past a tall orange rectangle on the left side of the browser window."
               RenderBlock {DIV} at (4,40) size 620x20 [bgcolor=#008000]
-                RenderBR {BR} at (53,0) size 0x19
+                RenderLineBreak {BR} at (53,0) size 0x19
               RenderImage {IMG} at (4,60) size 50x50 [bgcolor=#FFA500]
               RenderBlock {DIV} at (4,110) size 620x20
                 RenderText {#text} at (0,0) size 620x19

@@ -10,7 +10,7 @@ layer at (0,0) size 800x600
           RenderInline {A} at (155,0) size 278x18 [color=#0000EE]
             RenderText {#text} at (155,0) size 278x18
               text run at (155,0) width 278: "http://www.linuxplanet.com/linuxplanet/"
-          RenderBR {BR} at (432,0) size 1x18
+          RenderLineBreak {BR} at (432,0) size 1x18
           RenderText {#text} at (0,18) size 147x18
             text run at (0,18) width 147: "First cell is coded as: "
         RenderInline {CODE} at (146,20) size 282x16
@@ -29,4 +29,4 @@ layer at (0,0) size 800x600
             RenderTableCell {TD} at (48,1) size 2x50 [r=0 c=1 rs=1 cs=1]
               RenderImage {IMG} at (0,1) size 1x50
             RenderTableCell {TD} at (49,17) size 735x18 [r=0 c=2 rs=1 cs=1]
-              RenderBR {BR} at (0,17) size 0x18
+              RenderLineBreak {BR} at (0,17) size 0x18

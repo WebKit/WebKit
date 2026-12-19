@@ -7,7 +7,7 @@ layer at (0,0) size 785x2464
         RenderInline {FONT} at (0,0) size 475x73 [color=#FF0000]
           RenderText {#text} at (0,0) size 295x36
             text run at (0,0) width 295: "Acceptance Test Case"
-          RenderBR {BR} at (295,29) size 0x0
+          RenderLineBreak {BR} at (295,29) size 0x0
           RenderText {#text} at (0,37) size 475x36
             text run at (0,37) width 475: "Web Browser: Web View (HTML)"
       RenderBlock {P} at (0,95) size 769x28
@@ -144,7 +144,7 @@ layer at (0,0) size 785x2464
                 RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,637) size 769x129
         RenderBlock (anonymous) at (0,0) size 769x20
-          RenderBR {BR} at (0,0) size 0x19
+          RenderLineBreak {BR} at (0,0) size 0x19
         RenderTable {TABLE} at (0,20) size 693x108 [bgcolor=#FFD700] [border: (1px outset #000000)]
           RenderTableSection {TBODY} at (1,1) size 691x106
             RenderTableRow {TR} at (0,2) size 691x102
@@ -170,8 +170,8 @@ layer at (0,0) size 785x2464
                       text run at (612,51) width 58: "above or"
                       text run at (11,71) width 637: "below it. The browser flows the contents of the spanning cell to occupy the entire spanned space."
       RenderBlock {P} at (0,781) size 769x41
-        RenderBR {BR} at (0,0) size 0x19
-        RenderBR {BR} at (0,20) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,20) size 0x19
       RenderBlock {UL} at (0,837) size 769x285
         RenderTable {TABLE} at (40,0) size 474x284 [border: (1px outset #000000)]
           RenderBlock {CAPTION} at (0,0) size 474x20
@@ -187,7 +187,7 @@ layer at (0,0) size 785x2464
               RenderTableCell {TH} at (2,5) size 100x44 [bgcolor=#FFE4C4] [border: (1px inset #000000)] [r=0 c=0 rs=2 cs=1]
                 RenderText {#text} at (18,2) size 63x19
                   text run at (18,2) width 63: "Header 1"
-                RenderBR {BR} at (80,20) size 1x0
+                RenderLineBreak {BR} at (80,20) size 1x0
                 RenderText {#text} at (8,22) size 84x19
                   text run at (8,22) width 84: "span=2 rows"
               RenderTableCell {TD} at (103,2) size 40x24 [bgcolor=#EE82EE] [border: (1px inset #000000)] [r=0 c=1 rs=1 cs=1]
@@ -249,7 +249,7 @@ layer at (0,0) size 785x2464
               RenderTableCell {TH} at (2,96) size 100x44 [bgcolor=#FFE4C4] [border: (1px inset #000000)] [r=2 c=0 rs=5 cs=1]
                 RenderText {#text} at (18,2) size 63x19
                   text run at (18,2) width 63: "Header 2"
-                RenderBR {BR} at (80,59) size 1x0
+                RenderLineBreak {BR} at (80,59) size 1x0
                 RenderText {#text} at (8,22) size 84x19
                   text run at (8,22) width 84: "span=5 rows"
               RenderTableCell {TD} at (103,54) size 40x24 [bgcolor=#90EE90] [border: (1px inset #000000)] [r=2 c=1 rs=1 cs=1]
@@ -395,7 +395,7 @@ layer at (0,0) size 785x2464
               RenderTableCell {TH} at (2,200) size 100x44 [bgcolor=#FFE4C4] [border: (1px inset #000000)] [r=7 c=0 rs=3 cs=1]
                 RenderText {#text} at (18,2) size 63x19
                   text run at (18,2) width 63: "Header 3"
-                RenderBR {BR} at (80,33) size 1x0
+                RenderLineBreak {BR} at (80,33) size 1x0
                 RenderText {#text} at (8,22) size 84x19
                   text run at (8,22) width 84: "span=3 rows"
               RenderTableCell {TD} at (103,184) size 40x24 [bgcolor=#ADD8E6] [border: (1px inset #000000)] [r=7 c=1 rs=1 cs=1]
@@ -503,7 +503,7 @@ layer at (0,0) size 785x2464
                 RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,1219) size 769x129
         RenderBlock (anonymous) at (0,0) size 769x20
-          RenderBR {BR} at (0,0) size 0x19
+          RenderLineBreak {BR} at (0,0) size 0x19
         RenderTable {TABLE} at (0,20) size 693x108 [bgcolor=#FFD700] [border: (1px outset #000000)]
           RenderTableSection {TBODY} at (1,1) size 691x106
             RenderTableRow {TR} at (0,2) size 691x102
@@ -529,8 +529,8 @@ layer at (0,0) size 785x2464
                       text run at (562,51) width 100: "above or below"
                       text run at (11,71) width 595: "it. The browser flows the contents of the spanning cell to occupy the entire spanned space."
       RenderBlock {P} at (0,1363) size 769x41
-        RenderBR {BR} at (0,0) size 0x19
-        RenderBR {BR} at (0,20) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,20) size 0x19
       RenderBlock {UL} at (0,1419) size 769x285
         RenderTable {TABLE} at (40,0) size 474x284 [border: (1px outset #000000)]
           RenderBlock {CAPTION} at (0,0) size 474x20
@@ -549,7 +549,7 @@ layer at (0,0) size 785x2464
               RenderTableCell {TD} at (45,5) size 88x44 [bgcolor=#FFFACD] [border: (1px inset #000000)] [r=0 c=1 rs=2 cs=1]
                 RenderText {#text} at (2,2) size 41x19
                   text run at (2,2) width 41: "Data 1"
-                RenderBR {BR} at (43,20) size 0x0
+                RenderLineBreak {BR} at (43,20) size 0x0
                 RenderText {#text} at (2,22) size 79x19
                   text run at (2,22) width 79: "span=2 rows"
               RenderTableCell {TD} at (134,2) size 36x24 [bgcolor=#EE82EE] [border: (1px inset #000000)] [r=0 c=2 rs=1 cs=1]
@@ -617,7 +617,7 @@ layer at (0,0) size 785x2464
               RenderTableCell {TD} at (45,96) size 88x44 [bgcolor=#FFFACD] [border: (1px inset #000000)] [r=2 c=1 rs=5 cs=1]
                 RenderText {#text} at (2,2) size 41x19
                   text run at (2,2) width 41: "Data 2"
-                RenderBR {BR} at (43,59) size 0x0
+                RenderLineBreak {BR} at (43,59) size 0x0
                 RenderText {#text} at (2,22) size 79x19
                   text run at (2,22) width 79: "span=5 rows"
               RenderTableCell {TD} at (134,54) size 36x24 [bgcolor=#90EE90] [border: (1px inset #000000)] [r=2 c=2 rs=1 cs=1]
@@ -778,7 +778,7 @@ layer at (0,0) size 785x2464
               RenderTableCell {TD} at (45,200) size 88x44 [bgcolor=#FFFACD] [border: (1px inset #000000)] [r=7 c=1 rs=3 cs=1]
                 RenderText {#text} at (2,2) size 41x19
                   text run at (2,2) width 41: "Data 3"
-                RenderBR {BR} at (43,33) size 0x0
+                RenderLineBreak {BR} at (43,33) size 0x0
                 RenderText {#text} at (2,22) size 79x19
                   text run at (2,22) width 79: "span=3 rows"
               RenderTableCell {TD} at (134,184) size 36x24 [bgcolor=#ADD8E6] [border: (1px inset #000000)] [r=7 c=2 rs=1 cs=1]
@@ -892,8 +892,8 @@ layer at (0,0) size 785x2464
                       text run at (11,31) width 353: "ROWSPAN=integer value> <TD ROWSPAN=integer value> tag)"
                 RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,1818) size 769x41
-        RenderBR {BR} at (0,0) size 0x19
-        RenderBR {BR} at (0,20) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,20) size 0x19
       RenderBlock {UL} at (0,1874) size 769x485
         RenderTable {TABLE} at (40,0) size 474x484 [border: (1px outset #000000)]
           RenderBlock {CAPTION} at (0,0) size 474x20
@@ -914,14 +914,14 @@ layer at (0,0) size 785x2464
               RenderTableCell {TH} at (2,130) size 82x64 [bgcolor=#FFE4C4] [border: (1px inset #000000)] [r=0 c=0 rs=7 cs=1]
                 RenderText {#text} at (9,2) size 63x19
                   text run at (9,2) width 63: "Header 1"
-                RenderBR {BR} at (71,145) size 1x0
+                RenderLineBreak {BR} at (71,145) size 1x0
                 RenderText {#text} at (16,22) size 49x39
                   text run at (16,22) width 49: "span=7"
                   text run at (25,42) width 32: "rows"
               RenderTableCell {TD} at (85,15) size 79x64 [bgcolor=#FFFACD] [border: (1px inset #000000)] [r=0 c=1 rs=2 cs=1]
                 RenderText {#text} at (2,2) size 41x19
                   text run at (2,2) width 41: "Data 1"
-                RenderBR {BR} at (43,30) size 0x0
+                RenderLineBreak {BR} at (43,30) size 0x0
                 RenderText {#text} at (2,22) size 45x39
                   text run at (2,22) width 45: "span=2"
                   text run at (2,42) width 30: "rows"
@@ -1002,7 +1002,7 @@ layer at (0,0) size 785x2464
               RenderTableCell {TD} at (85,176) size 79x64 [bgcolor=#FFFACD] [border: (1px inset #000000)] [r=2 c=1 rs=5 cs=1]
                 RenderText {#text} at (2,2) size 41x19
                   text run at (2,2) width 41: "Data 2"
-                RenderBR {BR} at (43,99) size 0x0
+                RenderLineBreak {BR} at (43,99) size 0x0
                 RenderText {#text} at (2,22) size 45x39
                   text run at (2,22) width 45: "span=5"
                   text run at (2,42) width 30: "rows"
@@ -1194,14 +1194,14 @@ layer at (0,0) size 785x2464
               RenderTableCell {TH} at (2,360) size 82x64 [bgcolor=#FFE4C4] [border: (1px inset #000000)] [r=7 c=0 rs=3 cs=1]
                 RenderText {#text} at (9,2) size 63x19
                   text run at (9,2) width 63: "Header 2"
-                RenderBR {BR} at (71,53) size 1x0
+                RenderLineBreak {BR} at (71,53) size 1x0
                 RenderText {#text} at (16,22) size 49x39
                   text run at (16,22) width 49: "span=3"
                   text run at (25,42) width 32: "rows"
               RenderTableCell {TD} at (85,360) size 79x64 [bgcolor=#FFFACD] [border: (1px inset #000000)] [r=7 c=1 rs=3 cs=1]
                 RenderText {#text} at (2,2) size 41x19
                   text run at (2,2) width 41: "Data 3"
-                RenderBR {BR} at (43,53) size 0x0
+                RenderLineBreak {BR} at (43,53) size 0x0
                 RenderText {#text} at (2,22) size 45x39
                   text run at (2,22) width 45: "span=3"
                   text run at (2,42) width 30: "rows"
@@ -1324,6 +1324,6 @@ layer at (0,0) size 785x2464
         RenderInline {A} at (0,0) size 77x19 [color=#0000EE]
           RenderText {#text} at (141,0) size 77x19
             text run at (141,0) width 77: "Ronald Greti"
-        RenderBR {BR} at (218,15) size 0x0
+        RenderLineBreak {BR} at (218,15) size 0x0
       RenderBlock {P} at (0,2420) size 769x21
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19

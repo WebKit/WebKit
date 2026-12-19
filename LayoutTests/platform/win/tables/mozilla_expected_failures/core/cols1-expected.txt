@@ -17,7 +17,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 23x19
                 text run at (2,2) width 23: "c12"
       RenderBlock (anonymous) at (0,50) size 784x40
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 187x19
           text run at (0,20) width 187: "Both columns should be 200px"
       RenderTable {TABLE} at (0,90) size 62x30 [bgcolor=#FFA500] [border: (1px outset #000000)]
@@ -32,7 +32,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 23x19
                 text run at (2,2) width 23: "c12"
       RenderBlock (anonymous) at (0,120) size 784x40
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderText {#text} at (0,20) size 187x19
           text run at (0,20) width 187: "Both columns should be 200px"
       RenderTable {TABLE} at (0,160) size 408x30 [bgcolor=#FFA500] [border: (1px outset #000000)]
@@ -47,4 +47,4 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 23x19
                 text run at (2,2) width 23: "c12"
       RenderBlock (anonymous) at (0,190) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19

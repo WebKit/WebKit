@@ -9,7 +9,7 @@ layer at (0,0) size 800x436
       RenderBlock {P} at (3,53) size 640x36
         RenderText {#text} at (0,0) size 310x18
           text run at (0,0) width 310: "0123456789012345678901234567890"
-        RenderBR {BR} at (310,0) size 0x18
+        RenderLineBreak {BR} at (310,0) size 0x18
         RenderText {#text} at (0,18) size 80x18
           text run at (0,18) width 80: "X\x{9}XX\x{9}XXX"
       RenderBlock {OL} at (3,105) size 640x54
@@ -56,7 +56,7 @@ layer at (0,0) size 800x436
       RenderBlock {P} at (3,279) size 640x36
         RenderText {#text} at (0,0) size 510x18
           text run at (0,0) width 510: "012345678901234567890123456789012345678901234567890"
-        RenderBR {BR} at (510,0) size 0x18
+        RenderLineBreak {BR} at (510,0) size 0x18
         RenderText {#text} at (0,18) size 690x18
           text run at (0,18) width 690: "X\x{9}\x{9}XX\x{9}\x{9}XXX\x{9}\x{9}XXXX\x{9}\x{9}XXXXX"
       RenderBlock {P} at (3,331) size 640x18 [color=#0000FF]

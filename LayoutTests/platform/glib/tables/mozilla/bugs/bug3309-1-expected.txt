@@ -19,8 +19,8 @@ layer at (0,0) size 800x600
                   RenderText {#text} at (18,5) size 28x18
                     text run at (18,5) width 28: "4:53"
           RenderBlock {DIV} at (0,38) size 784x54
-            RenderBR {BR} at (784,0) size 0x18
-            RenderBR {BR} at (784,18) size 0x18
+            RenderLineBreak {BR} at (784,0) size 0x18
+            RenderLineBreak {BR} at (784,18) size 0x18
             RenderInline {A} at (650,36) size 134x18 [color=#0000EE]
               RenderInline {FONT} at (650,36) size 134x18 [color=#FFCC33]
                 RenderText {#text} at (650,36) size 134x18

@@ -145,7 +145,7 @@ layer at (0,0) size 800x1508
                       text run at (0,40) width 60: "summary"
                   RenderBlock {SLOT} at (20,0) size 0x120
       RenderBlock (anonymous) at (0,358) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,378) size 614x358 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 612x356
           RenderTableRow {TR} at (0,2) size 612x32
@@ -288,7 +288,7 @@ layer at (0,0) size 800x1508
                       text run at (0,0) width 60: "summary"
                   RenderBlock {SLOT} at (20,0) size 0x120
       RenderBlock (anonymous) at (0,736) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,756) size 614x358 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 612x356
           RenderTableRow {TR} at (0,2) size 612x32
@@ -431,7 +431,7 @@ layer at (0,0) size 800x1508
                       text run at (0,20) width 60: "summary"
                   RenderBlock {SLOT} at (20,0) size 0x120
       RenderBlock (anonymous) at (0,1114) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,1134) size 614x358 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 612x356
           RenderTableRow {TR} at (0,2) size 612x32

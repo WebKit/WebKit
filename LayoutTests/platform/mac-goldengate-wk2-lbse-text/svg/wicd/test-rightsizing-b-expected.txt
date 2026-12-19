@@ -78,8 +78,8 @@ layer at (0,0) size 785x845
           RenderText {#text} at (0,-1) size 663x34
             text run at (0,0) width 663: "Above there must be four times the same, square SVG child visible, each referenced by an object element"
             text run at (0,15) width 420: "with different widths (40%, 20%, 10%, 5%) and no height defined."
-          RenderBR {br} at (419,15) size 1x18
-          RenderBR {br} at (0,31) size 0x18
+          RenderLineBreak {br} at (419,15) size 1x18
+          RenderLineBreak {br} at (0,31) size 0x18
           RenderText {#text} at (0,47) size 409x18
             text run at (0,47) width 409: "Beyond there is the same, only with PNG images instead of SVG."
         RenderBlock (anonymous) at (0,435) size 738x299
@@ -99,7 +99,7 @@ layer at (0,0) size 785x845
             text run at (0,0) width 675: "This test has succeeded, if both rows look exactly the same (SVGs must be square!) and no red background"
             text run at (0,15) width 95: "color is visible."
         RenderBlock {p} at (0,774) size 679x33
-          RenderBR {br} at (0,-1) size 0x18
+          RenderLineBreak {br} at (0,-1) size 0x18
           RenderInline {a} at (0,15) size 31x18 [color=#000066]
             RenderText {#text} at (0,15) size 31x18
               text run at (0,15) width 31: "Back"

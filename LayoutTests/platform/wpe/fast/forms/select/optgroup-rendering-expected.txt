@@ -6,7 +6,7 @@ layer at (0,0) size 800x408
       RenderBlock {FORM} at (0,0) size 784x392
         RenderListBox {SELECT} at (0,0) size 86x361 [bgcolor=#FFFFFF] [border: (1px inset #808080)]
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (86,344) size 0x17
+        RenderLineBreak {BR} at (86,344) size 0x17
         RenderMenuList {SELECT} at (0,361) size 81x31 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderText {#text} at (0,0) size 0x0
 layer at (9,371) size 79x28

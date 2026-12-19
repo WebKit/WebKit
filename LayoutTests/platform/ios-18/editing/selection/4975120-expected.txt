@@ -11,7 +11,7 @@ layer at (0,0) size 800x600
           text run at (0,40) width 43: "active."
       RenderBlock (anonymous) at (0,76) size 784x176
         RenderTextControl {INPUT} at (0,0) size 155x22 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
-        RenderBR {BR} at (154,-1) size 1x19
+        RenderLineBreak {BR} at (154,-1) size 1x19
         RenderIFrame {IFRAME} at (0,21) size 304x155 [border: (2px inset #000000)]
           layer at (0,0) size 300x150
             RenderView at (0,0) size 300x150

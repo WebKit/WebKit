@@ -9,8 +9,8 @@ layer at (0,0) size 785x6640
           text run at (0,18) width 715: "family accepts PostScript names, which may name a font with a particular weight. However, there is another CSS"
           text run at (0,36) width 752: "property, font-weight, in which the author may also name a particular weight. Our font selection algorithm takes both of"
           text run at (0,54) width 299: "these signals into account when choosing fonts."
-        RenderBR {BR} at (299,54) size 0x18
-        RenderBR {BR} at (0,72) size 0x18
+        RenderLineBreak {BR} at (299,54) size 0x18
+        RenderLineBreak {BR} at (0,72) size 0x18
         RenderText {#text} at (0,90) size 753x54
           text run at (0,90) width 753: "There is currently no good way in JavaScript to find the actual font chosen for some text. Therefore, the best way to test"
           text run at (0,108) width 714: "this aspect of the font selection algorithm is to dump the render tree, therefore testing glyph advances (which are a"

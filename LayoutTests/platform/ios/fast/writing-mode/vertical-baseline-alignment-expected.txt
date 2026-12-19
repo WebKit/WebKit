@@ -10,7 +10,7 @@ layer at (548,0) size 252x600
         RenderInline {SPAN} at (0,0) size 110x457
           RenderText {#text} at (0,103) size 55x324
             text run at (0,103) width 324: "PARAGRAPH 1"
-          RenderBR {BR} at (0,426) size 55x1
+          RenderLineBreak {BR} at (0,426) size 55x1
           RenderText {#text} at (55,0) size 55x294
             text run at (55,0) width 295: "MORE TEXT. "
           RenderInline {SPAN} at (75,293) size 15x164

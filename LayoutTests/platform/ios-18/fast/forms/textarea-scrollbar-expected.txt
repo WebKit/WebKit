@@ -5,7 +5,7 @@ layer at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderText {#text} at (0,0) size 449x19
         text run at (0,0) width 449: "This tests that a scrollbar will appear when text overflows the textarea"
-      RenderBR {BR} at (448,0) size 1x19
+      RenderLineBreak {BR} at (448,0) size 1x19
       RenderText {#text} at (0,0) size 0x0
 layer at (8,28) size 168x90 clip at (9,29) size 151x88 scrollHeight 130
   RenderTextControl {TEXTAREA} at (0,20) size 168x90 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]

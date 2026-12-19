@@ -31,7 +31,7 @@ layer at (0,0) size 800x600
                   RenderTableRow {TR} at (0,30) size 462x107
                     RenderTableCell {TD} at (1,30) size 460x107 [border: (1px inset #000000)] [r=1 c=0 rs=1 cs=5]
                       RenderBlock (anonymous) at (5,5) size 450x18
-                        RenderBR {BR} at (224,0) size 1x18
+                        RenderLineBreak {BR} at (224,0) size 1x18
                       RenderTable {TABLE} at (79,23) size 302x79
                         RenderTableSection {TBODY} at (0,0) size 301x79
                           RenderTableRow {TR} at (0,2) size 301x75

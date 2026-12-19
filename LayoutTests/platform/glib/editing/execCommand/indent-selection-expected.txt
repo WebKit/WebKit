@@ -14,14 +14,14 @@ layer at (0,0) size 800x600
         RenderText {#text} at (0,0) size 361x18
           text run at (0,0) width 361: "This test uses the execCommand to indent the text below."
       RenderBlock (anonymous) at (0,18) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock {DIV} at (0,36) size 784x194
         RenderBlock {BLOCKQUOTE} at (40,0) size 744x54
           RenderBlock (anonymous) at (0,0) size 744x36
             RenderInline {SPAN} at (0,0) size 42x18
               RenderText {#text} at (0,0) size 42x18
                 text run at (0,0) width 42: "Lorem"
-              RenderBR {BR} at (42,0) size 0x18
+              RenderLineBreak {BR} at (42,0) size 0x18
             RenderText {#text} at (0,18) size 83x18
               text run at (0,18) width 83: "more Lorem!"
           RenderBlock {BLOCKQUOTE} at (40,36) size 704x18
@@ -55,7 +55,7 @@ layer at (0,0) size 800x600
           RenderBlock (anonymous) at (0,18) size 744x36
             RenderText {#text} at (0,0) size 34x18
               text run at (0,0) width 34: "Sum!"
-            RenderBR {BR} at (34,0) size 0x18
+            RenderLineBreak {BR} at (34,0) size 0x18
             RenderInline {SPAN} at (0,18) size 38x18
               RenderText {#text} at (0,18) size 38x18
                 text run at (0,18) width 38: "Thing"

@@ -45,7 +45,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (1,1) size 4x19
                 text run at (1,1) width 4: " "
       RenderBlock (anonymous) at (0,152) size 784x21
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderBlock {H4} at (0,193) size 784x21
         RenderText {#text} at (0,0) size 477x19
           text run at (0,0) width 477: "This is the same table as above but with all <SPAN> elements removed."

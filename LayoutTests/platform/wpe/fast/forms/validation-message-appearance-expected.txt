@@ -29,7 +29,7 @@ layer at (11,42) size 220x92
       RenderBlock {DIV} at (0,18) size 200x54
         RenderText {#text} at (0,0) size 144x18
           text run at (0,0) width 144: "Needs at least 8 letters."
-        RenderBR {BR} at (144,0) size 0x18
+        RenderLineBreak {BR} at (144,0) size 0x18
         RenderText {#text} at (0,18) size 200x36
           text run at (0,18) width 200: "Should not be identical with the"
           text run at (0,36) width 112: "current password."

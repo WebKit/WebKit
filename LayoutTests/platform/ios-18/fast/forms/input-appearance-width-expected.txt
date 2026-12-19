@@ -5,17 +5,17 @@ layer at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderText {#text} at (0,0) size 353x19
         text run at (0,0) width 353: "This tests that the new text fields use the correct width."
-      RenderBR {BR} at (352,0) size 1x19
+      RenderLineBreak {BR} at (352,0) size 1x19
       RenderTextControl {INPUT} at (0,20) size 155x22 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
-      RenderBR {BR} at (154,19) size 1x19
+      RenderLineBreak {BR} at (154,19) size 1x19
       RenderTextControl {INPUT} at (0,41) size 200x22 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
-      RenderBR {BR} at (200,40) size 0x20
+      RenderLineBreak {BR} at (200,40) size 0x20
       RenderTextControl {INPUT} at (0,62) size 365x23 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
-      RenderBR {BR} at (364,61) size 1x20
+      RenderLineBreak {BR} at (364,61) size 1x20
       RenderTextControl {INPUT} at (0,84) size 200x22 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
-      RenderBR {BR} at (200,83) size 0x20
+      RenderLineBreak {BR} at (200,83) size 0x20
       RenderTextControl {INPUT} at (0,105) size 85x23 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
-      RenderBR {BR} at (84,104) size 1x20
+      RenderLineBreak {BR} at (84,104) size 1x20
 layer at (15,31) size 141x14
   RenderBlock {DIV} at (6,3) size 143x15
 layer at (15,53) size 187x14

@@ -29,8 +29,8 @@ layer at (0,0) size 800x600
               RenderTableCell {TD} at (0,17) size 784x2 [r=1 c=0 rs=1 cs=1]
                 RenderImage {IMG} at (0,1) size 1x2
         RenderBlock (anonymous) at (0,20) size 784x36
-          RenderBR {BR} at (392,0) size 0x18
-          RenderBR {BR} at (392,18) size 0x18
+          RenderLineBreak {BR} at (392,0) size 0x18
+          RenderLineBreak {BR} at (392,18) size 0x18
         RenderBlock {DIV} at (0,56) size 784x101 [border: (2px solid #AAAAFF)]
           RenderTable {TABLE} at (215,2) size 354x24
             RenderTableSection {TBODY} at (0,0) size 354x24
@@ -84,7 +84,7 @@ layer at (0,0) size 800x600
                     text run at (0,0) width 4: " "
                 RenderTableCell {TD} at (189,0) size 400x39 [r=0 c=1 rs=1 cs=1]
                   RenderTextControl {INPUT} at (0,0) size 399x19 [bgcolor=#FFFFFF] [border: (1px solid #3C3C4399)]
-                  RenderBR {BR} at (398,-1) size 1x18
+                  RenderLineBreak {BR} at (398,-1) size 1x18
                   RenderButton {INPUT} at (91,19) size 102x20 [color=#FFFFFF] [bgcolor=#0088FF] [border: (1px solid #FFFFFF)]
                     RenderText {#text} at (12,3) size 77x14
                       text run at (12,3) width 77: "Google Search"
@@ -98,20 +98,20 @@ layer at (0,0) size 800x600
                     RenderInline {A} at (5,-1) size 71x13 [color=#0000CC]
                       RenderText {#text} at (5,-1) size 71x13
                         text run at (5,0) width 71: "Advanced Search"
-                    RenderBR {BR} at (75,-1) size 1x13
+                    RenderLineBreak {BR} at (75,-1) size 1x13
                     RenderText {#text} at (0,10) size 5x13
                       text run at (0,10) width 5: "  "
                     RenderInline {A} at (5,10) size 47x13 [color=#0000CC]
                       RenderText {#text} at (5,10) size 47x13
                         text run at (5,10) width 47: "Preferences"
-                    RenderBR {BR} at (51,10) size 1x13
+                    RenderLineBreak {BR} at (51,10) size 1x13
                     RenderText {#text} at (0,21) size 5x13
                       text run at (0,21) width 5: "  "
                     RenderInline {A} at (5,21) size 65x13 [color=#0000CC]
                       RenderText {#text} at (5,21) size 65x13
                         text run at (5,21) width 65: "Language Tools"
           RenderBlock (anonymous) at (2,65) size 780x34
-            RenderBR {BR} at (390,0) size 0x18
+            RenderLineBreak {BR} at (390,0) size 0x18
             RenderInline {FONT} at (317,18) size 146x16
               RenderInline {FONT} at (317,18) size 30x16 [color=#FF0000]
                 RenderText {#text} at (317,18) size 30x16
@@ -125,9 +125,9 @@ layer at (0,0) size 800x600
                 text run at (459,18) width 4: "."
             RenderText {#text} at (0,0) size 0x0
         RenderBlock (anonymous) at (0,157) size 784x70
-          RenderBR {BR} at (392,0) size 0x18
-          RenderBR {BR} at (392,18) size 0x18
-          RenderBR {BR} at (392,36) size 0x18
+          RenderLineBreak {BR} at (392,0) size 0x18
+          RenderLineBreak {BR} at (392,18) size 0x18
+          RenderLineBreak {BR} at (392,36) size 0x18
           RenderInline {FONT} at (237,54) size 310x16
             RenderInline {A} at (237,54) size 116x16 [color=#0000CC]
               RenderText {#text} at (237,54) size 116x16

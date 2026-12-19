@@ -37,7 +37,7 @@ layer at (0,0) size 800x600
                 text run at (2,56) width 169: "marriages. All eyes look to"
                 text run at (2,74) width 59: "Vermont."
       RenderBlock (anonymous) at (0,248) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock {P} at (0,282) size 784x18
         RenderInline {B} at (0,0) size 337x18
           RenderText {#text} at (0,0) size 337x18

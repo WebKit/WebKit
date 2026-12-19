@@ -14,13 +14,13 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x56
           RenderText {#text} at (0,0) size 60x28
             text run at (0,0) width 60: "Tests:"
-          RenderBR {BR} at (59,0) size 1x28
+          RenderLineBreak {BR} at (59,0) size 1x28
           RenderText {#text} at (0,28) size 595x28
             text run at (0,28) width 595: "Style checks performed on boundaries between style changes."
         RenderBlock {DIV} at (14,86) size 756x56
           RenderText {#text} at (0,0) size 184x28
             text run at (0,0) width 184: "Expected Results:"
-          RenderBR {BR} at (183,0) size 1x28
+          RenderLineBreak {BR} at (183,0) size 1x28
           RenderText {#text} at (0,28) size 438x28
             text run at (0,28) width 438: "Should see this content in the red box below: "
           RenderInline {B} at (437,28) size 27x28

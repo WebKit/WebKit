@@ -5,7 +5,7 @@ layer at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderText {#text} at (0,0) size 377x19
         text run at (0,0) width 377: "This tests that aqua-style search fields do not honor height."
-      RenderBR {BR} at (376,15) size 1x0
+      RenderLineBreak {BR} at (376,15) size 1x0
       RenderTextControl {INPUT} at (0,124) size 75x6 [bgcolor=#FFFFFF] [border: (1px solid #4C4C4C)]
         RenderFlexibleBox {DIV} at (4,0) size 67x7
           RenderBlock {DIV} at (0,3) size 0x0

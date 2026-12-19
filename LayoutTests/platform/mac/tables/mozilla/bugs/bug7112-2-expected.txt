@@ -57,7 +57,7 @@ layer at (0,0) size 785x1000
                 RenderText {#text} at (98,0) size 25x18
                   text run at (98,0) width 25: "text"
       RenderBlock (anonymous) at (0,414) size 769x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (234,432) size 301x28 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 298x26
           RenderTableRow {TR} at (0,2) size 298x22
@@ -65,7 +65,7 @@ layer at (0,0) size 785x1000
               RenderText {#text} at (2,2) size 105x18
                 text run at (2,2) width 105: "Data of Table 1!"
       RenderBlock (anonymous) at (0,460) size 769x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,478) size 300x28 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 298x26
           RenderTableRow {TR} at (0,2) size 298x22
@@ -73,7 +73,7 @@ layer at (0,0) size 785x1000
               RenderText {#text} at (94,2) size 106x18
                 text run at (94,2) width 106: "Data of Table 2!"
       RenderBlock (anonymous) at (0,506) size 769x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock {DIV} at (0,524) size 769x26 [border: (1px solid #000000)]
         RenderTable {TABLE} at (329,1) size 111x24
           RenderTableSection {TBODY} at (0,0) size 111x24
@@ -82,7 +82,7 @@ layer at (0,0) size 785x1000
                 RenderText {#text} at (1,1) size 105x18
                   text run at (1,1) width 105: "Data of Table 3!"
       RenderBlock (anonymous) at (0,550) size 769x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock {DIV} at (0,568) size 769x26 [border: (1px solid #000000)]
         RenderTable {TABLE} at (1,1) size 111x24
           RenderTableSection {TBODY} at (0,0) size 111x24
@@ -91,7 +91,7 @@ layer at (0,0) size 785x1000
                 RenderText {#text} at (1,1) size 105x18
                   text run at (1,1) width 105: "Data of Table 4!"
       RenderBlock (anonymous) at (0,594) size 769x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderTable {TABLE} at (0,612) size 769x48
         RenderTableSection {TBODY} at (0,0) size 769x48
           RenderTableRow {TR} at (0,2) size 769x44

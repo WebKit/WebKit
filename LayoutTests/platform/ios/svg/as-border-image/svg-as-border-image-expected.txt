@@ -12,7 +12,7 @@ layer at (0,0) size 800x600
           RenderText {#text} at (180,165) size 4x19
             text run at (180,165) width 4: " "
           RenderBlock {DIV} at (194,10) size 160x160 [border: (30px solid #000000)]
-          RenderBR {BR} at (364,165) size 0x19
+          RenderLineBreak {BR} at (364,165) size 0x19
           RenderBlock {DIV} at (10,193) size 160x161 [border: (30px solid #000000)]
           RenderText {#text} at (180,349) size 4x19
             text run at (180,349) width 4: " "
@@ -29,7 +29,7 @@ layer at (0,0) size 800x600
           RenderText {#text} at (180,165) size 4x19
             text run at (180,165) width 4: " "
           RenderBlock {DIV} at (194,10) size 160x160 [border: (30px solid #000000)]
-          RenderBR {BR} at (364,165) size 0x19
+          RenderLineBreak {BR} at (364,165) size 0x19
           RenderBlock {DIV} at (10,193) size 160x161 [border: (30px solid #000000)]
           RenderText {#text} at (180,349) size 4x19
             text run at (180,349) width 4: " "

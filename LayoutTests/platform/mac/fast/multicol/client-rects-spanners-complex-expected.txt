@@ -67,7 +67,7 @@ layer at (16,71) size 48x115
     RenderBlock {DIV} at (0,0) size 48x10 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (0,10) size 0x0
     RenderBlock (anonymous) at (0,10) size 48x105
-      RenderBR {BR} at (0,0) size 0x25
+      RenderLineBreak {BR} at (0,0) size 0x25
       RenderText {#text} at (0,25) size 25x80
         text run at (0,25) width 25: "x"
         text run at (0,55) width 25: "y"
@@ -82,7 +82,7 @@ layer at (136,71) size 48x115
     RenderBlock {DIV} at (0,0) size 48x10 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (0,10) size 0x0
     RenderBlock (anonymous) at (0,10) size 48x105
-      RenderBR {BR} at (0,0) size 0x25
+      RenderLineBreak {BR} at (0,0) size 0x25
       RenderInline {SPAN} at (0,25) size 25x75
         RenderText {#text} at (0,25) size 25x80
           text run at (0,25) width 25: "x"
@@ -99,7 +99,7 @@ layer at (256,71) size 48x115
     RenderBlock {DIV} at (0,0) size 48x10 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (0,10) size 0x0
     RenderBlock (anonymous) at (0,10) size 48x25
-      RenderBR {BR} at (0,0) size 0x25
+      RenderLineBreak {BR} at (0,0) size 0x25
     RenderBlock {DIV} at (0,35) size 48x80
       RenderText {#text} at (0,0) size 25x80
         text run at (0,0) width 25: "x"
@@ -115,9 +115,9 @@ layer at (376,71) size 48x115
     RenderBlock {DIV} at (0,0) size 48x10 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (0,10) size 0x0
     RenderBlock (anonymous) at (0,10) size 48x25
-      RenderBR {BR} at (0,0) size 0x25
+      RenderLineBreak {BR} at (0,0) size 0x25
     RenderBlock {DIV} at (0,35) size 48x80
-      RenderBR {BR} at (0,0) size 0x25
+      RenderLineBreak {BR} at (0,0) size 0x25
       RenderText {#text} at (0,30) size 25x50
         text run at (0,30) width 25: "y"
         text run at (0,55) width 25: "z"
@@ -131,9 +131,9 @@ layer at (496,71) size 48x94
     RenderBlock {DIV} at (0,0) size 48x10 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (0,10) size 0x0
     RenderBlock (anonymous) at (0,10) size 48x25
-      RenderBR {BR} at (0,0) size 0x25
+      RenderLineBreak {BR} at (0,0) size 0x25
     RenderBlock {DIV} at (0,35) size 48x59
-      RenderBR {BR} at (0,0) size 0x25
+      RenderLineBreak {BR} at (0,0) size 0x25
       RenderSlider {INPUT} at (2,32) size 25x25 [color=#909090] [bgcolor=#ADD8E6]
         RenderFlexibleBox {DIV} at (0,0) size 25x25
           RenderBlock {DIV} at (0,12) size 25x0
@@ -148,9 +148,9 @@ layer at (616,71) size 48x90
     RenderBlock {DIV} at (0,0) size 48x10 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (0,10) size 0x0
     RenderBlock (anonymous) at (0,10) size 48x25
-      RenderBR {BR} at (0,0) size 0x25
+      RenderLineBreak {BR} at (0,0) size 0x25
     RenderBlock {DIV} at (0,35) size 48x55
-      RenderBR {BR} at (0,0) size 0x25
+      RenderLineBreak {BR} at (0,0) size 0x25
       RenderImage {IMG} at (0,30) size 25x25 [bgcolor=#ADD8E6]
 layer at (8,189) size 116x106
   RenderBlock {DIV} at (0,136) size 116x106 [color=#ADD8E6] [border: (3px solid #000000)]
@@ -172,7 +172,7 @@ layer at (146,197) size 115x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 105x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
       RenderText {#text} at (25,0) size 80x25
         text run at (25,0) width 25: "x"
         text run at (55,0) width 25: "y"
@@ -187,7 +187,7 @@ layer at (276,197) size 115x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 105x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
       RenderInline {SPAN} at (25,0) size 75x25
         RenderText {#text} at (25,0) size 80x25
           text run at (25,0) width 25: "x"
@@ -204,7 +204,7 @@ layer at (406,197) size 115x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 25x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
     RenderBlock {DIV} at (35,0) size 80x48
       RenderText {#text} at (0,0) size 80x25
         text run at (0,0) width 25: "x"
@@ -220,9 +220,9 @@ layer at (536,197) size 115x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 25x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
     RenderBlock {DIV} at (35,0) size 80x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
       RenderText {#text} at (30,0) size 50x25
         text run at (30,0) width 25: "y"
         text run at (55,0) width 25: "z"
@@ -236,9 +236,9 @@ layer at (666,197) size 94x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 25x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
     RenderBlock {DIV} at (35,0) size 59x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
       RenderSlider {INPUT} at (32,2) size 25x25 [color=#909090] [bgcolor=#ADD8E6]
         RenderFlexibleBox {DIV} at (0,0) size 25x25
           RenderBlock {DIV} at (0,12) size 25x0
@@ -253,9 +253,9 @@ layer at (26,317) size 90x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 25x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
     RenderBlock {DIV} at (35,0) size 55x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
       RenderImage {IMG} at (30,0) size 25x25 [bgcolor=#ADD8E6]
 layer at (148,309) size 106x116
   RenderBlock {DIV} at (140,256) size 106x116 [color=#ADD8E6] [border: (3px solid #000000)]
@@ -277,7 +277,7 @@ layer at (261,317) size 115x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 105x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
       RenderText {#text} at (25,0) size 80x25
         text run at (25,0) width 25: "x"
         text run at (55,0) width 25: "y"
@@ -292,7 +292,7 @@ layer at (391,317) size 115x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 105x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
       RenderInline {SPAN} at (25,0) size 75x25
         RenderText {#text} at (25,0) size 80x25
           text run at (25,0) width 25: "x"
@@ -309,7 +309,7 @@ layer at (521,317) size 115x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 25x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
     RenderBlock {DIV} at (35,0) size 80x48
       RenderText {#text} at (0,0) size 80x25
         text run at (0,0) width 25: "x"
@@ -325,9 +325,9 @@ layer at (651,317) size 115x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 25x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
     RenderBlock {DIV} at (35,0) size 80x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
       RenderText {#text} at (30,0) size 50x25
         text run at (30,0) width 25: "y"
         text run at (55,0) width 25: "z"
@@ -341,9 +341,9 @@ layer at (22,437) size 94x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 25x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
     RenderBlock {DIV} at (35,0) size 59x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
       RenderSlider {INPUT} at (32,2) size 25x25 [color=#909090] [bgcolor=#ADD8E6]
         RenderFlexibleBox {DIV} at (0,0) size 25x25
           RenderBlock {DIV} at (0,12) size 25x0
@@ -358,9 +358,9 @@ layer at (156,437) size 90x48
     RenderBlock {DIV} at (0,0) size 10x48 [bgcolor=#000080]
     RenderMultiColumnSpannerPlaceholder at (10,0) size 0x0
     RenderBlock (anonymous) at (10,0) size 25x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
     RenderBlock {DIV} at (35,0) size 55x48
-      RenderBR {BR} at (0,0) size 25x0
+      RenderLineBreak {BR} at (0,0) size 25x0
       RenderImage {IMG} at (30,0) size 25x25 [bgcolor=#ADD8E6]
 layer at (278,429) size 106x116
   RenderBlock {DIV} at (270,376) size 106x116 [color=#ADD8E6] [border: (3px solid #000000)]

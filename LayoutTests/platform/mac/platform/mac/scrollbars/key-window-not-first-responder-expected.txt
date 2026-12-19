@@ -33,7 +33,7 @@ layer at (0,0) size 800x600
         RenderListBox {SELECT} at (484,0) size 48x57 [bgcolor=#FFFFFF] [border: (1px inset #808080)]
         RenderListBox {SELECT} at (532,0) size 48x57 [bgcolor=#FFFFFF] [border: (1px inset #808080)]
         RenderText {#text} at (0,0) size 0x0
-        RenderBR {BR} at (580,39) size 0x18
+        RenderLineBreak {BR} at (580,39) size 0x18
         RenderText {#text} at (52,445) size 4x18
           text run at (52,445) width 4: " "
         RenderText {#text} at (0,0) size 0x0

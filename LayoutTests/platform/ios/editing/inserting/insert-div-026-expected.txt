@@ -26,7 +26,7 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x108
           RenderText {#text} at (0,0) size 60x27
             text run at (0,0) width 60: "Tests:"
-          RenderBR {BR} at (59,0) size 1x27
+          RenderLineBreak {BR} at (59,0) size 1x27
           RenderText {#text} at (0,27) size 716x54
             text run at (0,27) width 716: "Inserting blocks for paragraphs should do a better job of finding a block to"
             text run at (0,54) width 114: "insert after. "
@@ -39,7 +39,7 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,138) size 756x54
           RenderText {#text} at (0,0) size 184x27
             text run at (0,0) width 184: "Expected Results:"
-          RenderBR {BR} at (183,0) size 1x27
+          RenderLineBreak {BR} at (183,0) size 1x27
           RenderText {#text} at (0,27) size 438x27
             text run at (0,27) width 438: "Should see this content in the red box below: "
           RenderInline {B} at (437,27) size 21x27

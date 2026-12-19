@@ -27,7 +27,7 @@ layer at (0,0) size 800x579
               RenderText {#text} at (3,3) size 15x21
                 text run at (3,3) width 10 RTL: "\x{5D0}"
                 text run at (12,3) width 6: "."
-              RenderBR {BR} at (17,20) size 1x0
+              RenderLineBreak {BR} at (17,20) size 1x0
               RenderText {#text} at (3,26) size 10x21
                 text run at (3,26) width 10: "b"
             RenderTableCell {TD} at (94,26) size 33x49 [border: (1px solid #008000)] [r=1 c=2 rs=1 cs=1]
@@ -50,7 +50,7 @@ layer at (0,0) size 800x579
               RenderText {#text} at (3,3) size 15x21
                 text run at (3,3) width 10 RTL: "\x{5D0}"
                 text run at (12,3) width 6: "."
-              RenderBR {BR} at (17,20) size 1x0
+              RenderLineBreak {BR} at (17,20) size 1x0
               RenderText {#text} at (3,26) size 9x21
                 text run at (3,26) width 9 RTL: "\x{5D1}"
             RenderTableCell {TD} at (94,75) size 33x51 [border: (1px solid #008000)] [r=2 c=2 rs=1 cs=1]
@@ -71,7 +71,7 @@ layer at (0,0) size 800x579
             RenderTableCell {TD} at (49,126) size 45x49 [border: (1px solid #008000)] [r=3 c=1 rs=1 cs=1]
               RenderText {#text} at (3,3) size 19x21
                 text run at (3,3) width 19 RTL: "\x{5D0}\x{5D0}"
-              RenderBR {BR} at (3,20) size 0x0
+              RenderLineBreak {BR} at (3,20) size 0x0
               RenderText {#text} at (3,26) size 26x21
                 text run at (3,26) width 10: "b"
                 text run at (12,26) width 7 RTL: " "
@@ -96,7 +96,7 @@ layer at (0,0) size 800x579
             RenderTableCell {TD} at (49,175) size 45x47 [border: (1px solid #008000)] [r=4 c=1 rs=1 cs=1]
               RenderText {#text} at (3,3) size 20x21
                 text run at (3,3) width 20: "aa"
-              RenderBR {BR} at (3,20) size 0x0
+              RenderLineBreak {BR} at (3,20) size 0x0
               RenderText {#text} at (3,24) size 26x21
                 text run at (3,24) width 10: "b"
                 text run at (12,24) width 7 RTL: " "
@@ -119,7 +119,7 @@ layer at (0,0) size 800x579
             RenderTableCell {TD} at (49,222) size 45x51 [border: (1px solid #008000)] [r=5 c=1 rs=1 cs=1]
               RenderText {#text} at (3,3) size 19x21
                 text run at (3,3) width 19 RTL: "\x{5D0}\x{5D0}"
-              RenderBR {BR} at (3,20) size 0x0
+              RenderLineBreak {BR} at (3,20) size 0x0
               RenderText {#text} at (3,26) size 25x21
                 text run at (3,26) width 15 RTL: " \x{5D1}"
                 text run at (17,26) width 11: "1"
@@ -142,7 +142,7 @@ layer at (0,0) size 800x579
             RenderTableCell {TD} at (49,273) size 45x49 [border: (1px solid #008000)] [r=6 c=1 rs=1 cs=1]
               RenderText {#text} at (3,3) size 20x21
                 text run at (3,3) width 20: "aa"
-              RenderBR {BR} at (3,20) size 0x0
+              RenderLineBreak {BR} at (3,20) size 0x0
               RenderText {#text} at (3,24) size 25x21
                 text run at (3,24) width 15 RTL: " \x{5D1}"
                 text run at (17,24) width 11: "1"
@@ -165,7 +165,7 @@ layer at (0,0) size 800x579
             RenderTableCell {TD} at (49,322) size 45x47 [border: (1px solid #008000)] [r=7 c=1 rs=1 cs=1]
               RenderText {#text} at (3,3) size 23x21
                 text run at (3,3) width 23: "a ("
-              RenderBR {BR} at (25,20) size 1x0
+              RenderLineBreak {BR} at (25,20) size 1x0
               RenderText {#text} at (3,24) size 23x21
                 text run at (3,24) width 23: "] b"
             RenderTableCell {TD} at (94,322) size 33x47 [border: (1px solid #008000)] [r=7 c=2 rs=1 cs=1]
@@ -187,7 +187,7 @@ layer at (0,0) size 800x579
               RenderText {#text} at (3,3) size 22x21
                 text run at (3,3) width 10 RTL: "\x{5D0}"
                 text run at (12,3) width 13: " ("
-              RenderBR {BR} at (24,20) size 1x0
+              RenderLineBreak {BR} at (24,20) size 1x0
               RenderText {#text} at (3,26) size 23x21
                 text run at (3,26) width 23: "] b"
             RenderTableCell {TD} at (94,369) size 33x49 [border: (1px solid #008000)] [r=8 c=2 rs=1 cs=1]
@@ -209,7 +209,7 @@ layer at (0,0) size 800x579
             RenderTableCell {TD} at (49,418) size 45x49 [border: (1px solid #008000)] [r=9 c=1 rs=1 cs=1]
               RenderText {#text} at (3,3) size 23x21
                 text run at (3,3) width 23: "a ("
-              RenderBR {BR} at (25,20) size 1x0
+              RenderLineBreak {BR} at (25,20) size 1x0
               RenderText {#text} at (3,24) size 22x21
                 text run at (3,24) width 13: "] "
                 text run at (15,24) width 10 RTL: "\x{5D1}"
@@ -233,7 +233,7 @@ layer at (0,0) size 800x579
               RenderText {#text} at (3,3) size 22x21
                 text run at (3,3) width 10 RTL: "\x{5D0}"
                 text run at (12,3) width 13: " ("
-              RenderBR {BR} at (24,20) size 1x0
+              RenderLineBreak {BR} at (24,20) size 1x0
               RenderText {#text} at (3,26) size 22x21
                 text run at (3,26) width 13: "] "
                 text run at (15,26) width 10 RTL: "\x{5D1}"

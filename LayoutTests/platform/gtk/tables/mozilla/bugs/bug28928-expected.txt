@@ -18,7 +18,7 @@ layer at (0,0) size 800x600
                   RenderText {#text} at (8,4) size 29x18
                     text run at (8,4) width 29: " Go "
                 RenderText {#text} at (0,0) size 0x0
-                RenderBR {BR} at (178,4) size 0x18
+                RenderLineBreak {BR} at (178,4) size 0x18
                 RenderText {#text} at (0,27) size 188x18
                   text run at (0,27) width 188: "Enter City Name or Zip Code"
           RenderTableRow {TR} at (0,67) size 194x0
@@ -37,7 +37,7 @@ layer at (0,0) size 800x600
                   RenderText {#text} at (8,4) size 29x18
                     text run at (8,4) width 29: " Go "
                 RenderText {#text} at (0,0) size 0x0
-                RenderBR {BR} at (178,4) size 0x18
+                RenderLineBreak {BR} at (178,4) size 0x18
                 RenderText {#text} at (0,27) size 188x18
                   text run at (0,27) width 188: "Enter City Name or Zip Code"
           RenderTableRow {TR} at (0,67) size 194x0

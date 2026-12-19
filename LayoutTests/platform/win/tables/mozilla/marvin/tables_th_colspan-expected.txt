@@ -6,8 +6,8 @@ layer at (0,0) size 800x600
       RenderBlock (anonymous) at (0,0) size 784x40
         RenderText {#text} at (0,0) size 574x19
           text run at (0,0) width 574: "This table uses a COLSPAN attribute in the TH tag. The COLSPAN attribute has a value of 6."
-        RenderBR {BR} at (574,15) size 0x0
-        RenderBR {BR} at (0,20) size 0x19
+        RenderLineBreak {BR} at (574,15) size 0x0
+        RenderLineBreak {BR} at (0,20) size 0x19
       RenderTable {TABLE} at (0,40) size 335x56 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 333x54
           RenderTableRow {TR} at (0,2) size 333x24

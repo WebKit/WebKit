@@ -655,7 +655,7 @@ layer at (376,923) size 181x42 clip at (377,924) size 164x25 scrollWidth 226 scr
         text run at (224,234) width 0: " "
         text run at (0,252) width 224: "This is a text area with wrap=\"soft\""
         text run at (224,252) width 0: " "
-      RenderBR {BR} at (0,270) size 0x18
+      RenderLineBreak {BR} at (0,270) size 0x18
 layer at (376,984) size 181x42 clip at (377,985) size 164x40 scrollHeight 544
   RenderTextControl {TEXTAREA} at (15,1) size 181x42 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
     RenderBlock {DIV} at (3,3) size 160x540
@@ -704,7 +704,7 @@ layer at (376,984) size 181x42 clip at (377,985) size 164x40 scrollHeight 544
         text run at (0,486) width 146: "This is a text area with "
         text run at (0,504) width 78: "wrap=\"soft\""
         text run at (78,504) width 0: " "
-      RenderBR {BR} at (0,522) size 0x18
+      RenderLineBreak {BR} at (0,522) size 0x18
 layer at (376,1044) size 181x42 clip at (377,1045) size 164x40 scrollHeight 544
   RenderTextControl {TEXTAREA} at (15,1) size 181x42 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
     RenderBlock {DIV} at (3,3) size 160x540
@@ -753,4 +753,4 @@ layer at (376,1044) size 181x42 clip at (377,1045) size 164x40 scrollHeight 544
         text run at (0,486) width 146: "This is a text area with "
         text run at (0,504) width 78: "wrap=\"soft\""
         text run at (78,504) width 0: " "
-      RenderBR {BR} at (0,522) size 0x18
+      RenderLineBreak {BR} at (0,522) size 0x18

@@ -6,25 +6,25 @@ layer at (10,10) size 620x305
     RenderBlock {DIV} at (10,10) size 600x285 [color=#00FF00]
       RenderText {#text} at (0,3) size 612x36
         text run at (0,3) width 612: "xxxxxxxxxxxxxxxxx"
-      RenderBR {BR} at (612,3) size 0x36
+      RenderLineBreak {BR} at (612,3) size 0x36
       RenderText {#text} at (0,44) size 612x36
         text run at (0,44) width 612: "xxxxxxxxxxxxxxxxx"
-      RenderBR {BR} at (612,44) size 0x36
+      RenderLineBreak {BR} at (612,44) size 0x36
       RenderText {#text} at (0,85) size 612x36
         text run at (0,85) width 612: "xxxxxxxxxxxxxxxxx"
-      RenderBR {BR} at (612,85) size 0x36
+      RenderLineBreak {BR} at (612,85) size 0x36
       RenderText {#text} at (0,126) size 612x36
         text run at (0,126) width 612: "xxxxxxxxxxxxxxxxx"
-      RenderBR {BR} at (612,126) size 0x36
+      RenderLineBreak {BR} at (612,126) size 0x36
       RenderText {#text} at (0,167) size 612x36
         text run at (0,167) width 612: "xxxxxxxxxxxxxxxxx"
-      RenderBR {BR} at (612,167) size 0x36
+      RenderLineBreak {BR} at (612,167) size 0x36
       RenderText {#text} at (0,208) size 612x36
         text run at (0,208) width 612: "xxxxxxxxxxxxxxxxx"
-      RenderBR {BR} at (612,208) size 0x36
+      RenderLineBreak {BR} at (612,208) size 0x36
       RenderText {#text} at (0,249) size 612x36
         text run at (0,249) width 612: "xxxxxxxxxxxxxxxxx"
-      RenderBR {BR} at (612,249) size 0x36
+      RenderLineBreak {BR} at (612,249) size 0x36
 layer at (0,0) size 800x600 layerType: foreground only
   RenderBlock {HTML} at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
@@ -37,9 +37,9 @@ layer at (10,10) size 620x301
     RenderBlock {DIV} at (10,160) size 600x131
       RenderText {#text} at (0,34) size 103x14
         text run at (0,34) width 103: "This text should snap"
-      RenderBR {BR} at (102,34) size 1x14
+      RenderLineBreak {BR} at (102,34) size 1x14
       RenderText {#text} at (0,75) size 115x14
         text run at (0,75) width 115: "to a 36px font-size grid."
-      RenderBR {BR} at (114,75) size 1x14
+      RenderLineBreak {BR} at (114,75) size 1x14
       RenderText {#text} at (0,116) size 250x14
         text run at (0,116) width 250: "There should be lots of spacing between these lines."

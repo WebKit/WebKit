@@ -18,7 +18,7 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x112
           RenderText {#text} at (0,0) size 60x28
             text run at (0,0) width 60: "Tests:"
-          RenderBR {BR} at (59,0) size 1x28
+          RenderLineBreak {BR} at (59,0) size 1x28
           RenderText {#text} at (0,28) size 606x28
             text run at (0,28) width 606: "A scenario I thought of based on my experiences with this bug:"
           RenderInline {A} at (0,56) size 257x28 [color=#0000EE]
@@ -31,7 +31,7 @@ layer at (0,0) size 800x600
           RenderBlock (anonymous) at (0,0) size 756x112
             RenderText {#text} at (0,0) size 184x28
               text run at (0,0) width 184: "Expected Results:"
-            RenderBR {BR} at (183,0) size 1x28
+            RenderLineBreak {BR} at (183,0) size 1x28
             RenderText {#text} at (0,28) size 740x84
               text run at (0,28) width 718: "Should see this content in the red box below (note that there should be two"
               text run at (0,56) width 740: "blank lines between \"foo\" and \"baz\"; also note that the insertion point should"
@@ -40,9 +40,9 @@ layer at (0,0) size 800x600
             RenderText {#text} at (0,0) size 32x28
               text run at (0,0) width 32: "foo"
           RenderBlock {DIV} at (0,140) size 756x28
-            RenderBR {BR} at (0,0) size 0x28
+            RenderLineBreak {BR} at (0,0) size 0x28
           RenderBlock {DIV} at (0,168) size 756x28
-            RenderBR {BR} at (0,0) size 0x28
+            RenderLineBreak {BR} at (0,0) size 0x28
           RenderBlock {DIV} at (0,196) size 756x28
             RenderText {#text} at (0,0) size 34x28
               text run at (0,0) width 34: "baz"
@@ -52,9 +52,9 @@ layer at (0,0) size 800x600
             RenderText {#text} at (0,0) size 32x28
               text run at (0,0) width 32: "foo"
           RenderBlock {DIV} at (2,30) size 780x28
-            RenderBR {BR} at (0,0) size 0x28
+            RenderLineBreak {BR} at (0,0) size 0x28
           RenderBlock {DIV} at (2,58) size 780x28
-            RenderBR {BR} at (0,0) size 0x28
+            RenderLineBreak {BR} at (0,0) size 0x28
           RenderBlock {DIV} at (2,86) size 780x28
             RenderText {#text} at (0,0) size 34x28
               text run at (0,0) width 34: "baz"

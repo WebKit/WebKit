@@ -10,7 +10,7 @@ layer at (0,0) size 800x600
         RenderInline {xhtml:a} at (0,0) size 66x18 [color=#0000EE]
           RenderText {#text} at (0,0) size 66x18
             text run at (0,0) width 66: "and a link."
-        RenderBR {xhtml:br} at (66,0) size 0x18
+        RenderLineBreak {xhtml:br} at (66,0) size 0x18
         RenderButton {xhtml:input} at (2,20) size 16x18 [bgcolor=#C0C0C0]
         RenderText {#text} at (0,0) size 0x0
     RenderSVGRect {rect} at (9,9) size 582x382 [stroke={[type=SOLID] [color=#008000]}] [x=10.00] [y=10.00] [width=580.00] [height=380.00]

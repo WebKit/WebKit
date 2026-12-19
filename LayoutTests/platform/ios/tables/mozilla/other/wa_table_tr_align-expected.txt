@@ -6,12 +6,12 @@ layer at (0,0) size 800x1310
       RenderBlock (anonymous) at (0,0) size 784x18
         RenderText {#text} at (0,0) size 607x18
           text run at (0,0) width 607: "If there is missing vertical space between tables and/or tables and other content, it is bug 6997."
-        RenderBR {BR} at (606,0) size 1x18
+        RenderLineBreak {BR} at (606,0) size 1x18
       RenderBlock {H1} at (0,39) size 784x75
         RenderInline {FONT} at (0,0) size 470x74 [color=#FF0000]
           RenderText {#text} at (0,0) size 294x37
             text run at (0,0) width 294: "Acceptance Test Case"
-          RenderBR {BR} at (293,0) size 1x37
+          RenderLineBreak {BR} at (293,0) size 1x37
           RenderText {#text} at (0,37) size 470x37
             text run at (0,37) width 470: "Web Browser: Web View (HTML)"
       RenderBlock {P} at (0,134) size 784x28
@@ -325,9 +325,9 @@ layer at (0,0) size 800x1310
         RenderInline {A} at (135,0) size 84x18 [color=#0000EE]
           RenderText {#text} at (135,0) size 84x18
             text run at (135,0) width 84: "Ronald Greti"
-        RenderBR {BR} at (218,0) size 1x18
+        RenderLineBreak {BR} at (218,0) size 1x18
       RenderBlock {P} at (0,1267) size 784x19
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
       RenderBlock {P} at (0,1301) size 784x0
 layer at (8,186) size 784x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,177) size 784x3 [color=#808080] [border: (1px inset #808080)]

@@ -11,19 +11,19 @@ layer at (0,0) size 800x100
         RenderInline {SPAN} at (0,0) size 320x64 [color=#FF0000]
           RenderText {#text} at (0,-51) size 320x64
             text run at (0,-51) width 320: "xxxxx"
-        RenderBR {BR} at (320,-51) size 0x64
+        RenderLineBreak {BR} at (320,-51) size 0x64
         RenderInline {SPAN} at (0,0) size 320x64 [color=#FF0000]
           RenderText {#text} at (0,-51) size 320x64
             text run at (0,-51) width 320: "xxxxx"
-        RenderBR {BR} at (320,-51) size 0x64
+        RenderLineBreak {BR} at (320,-51) size 0x64
         RenderInline {SPAN} at (0,0) size 320x64 [color=#FF0000]
           RenderText {#text} at (0,-51) size 320x64
             text run at (0,-51) width 320: "xxxxx"
-        RenderBR {BR} at (320,-51) size 0x64
+        RenderLineBreak {BR} at (320,-51) size 0x64
         RenderInline {SPAN} at (0,0) size 320x64 [color=#FF0000]
           RenderText {#text} at (0,-51) size 320x64
             text run at (0,-51) width 320: "xxxxx"
-        RenderBR {BR} at (320,-51) size 0x64
+        RenderLineBreak {BR} at (320,-51) size 0x64
         RenderInline {SPAN} at (0,0) size 320x64 [color=#008000]
           RenderText {#text} at (0,-51) size 320x64
             text run at (0,-51) width 320: "xxxxx"

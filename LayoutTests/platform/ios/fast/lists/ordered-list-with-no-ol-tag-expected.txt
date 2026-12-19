@@ -29,7 +29,7 @@ layer at (0,0) size 800x503
                 text run at (0,0) width 16: "a. "
             RenderText {#text} at (33,1) size 41x18
               text run at (33,1) width 41: "Item a"
-            RenderBR {BR} at (73,1) size 1x18
+            RenderLineBreak {BR} at (73,1) size 1x18
             RenderText {#text} at (33,19) size 90x18
               text run at (33,19) width 90: "Item a, Line 2"
           RenderListItem {DIV} at (33,57) size 692x20 [border: (1px solid #000000)]
@@ -69,7 +69,7 @@ layer at (0,0) size 800x503
                 text run at (0,0) width 16: "a. "
             RenderText {#text} at (33,1) size 41x18
               text run at (33,1) width 41: "Item a"
-            RenderBR {BR} at (73,1) size 1x18
+            RenderLineBreak {BR} at (73,1) size 1x18
             RenderText {#text} at (33,19) size 90x18
               text run at (33,19) width 90: "Item a, Line 2"
           RenderBlock {DIV} at (33,57) size 692x20 [border: (1px solid #000000)]

@@ -50,4 +50,4 @@ layer at (8,8) size 200x200 clip at (9,9) size 183x198 scrollHeight 316
         text run at (0,273) width 83: "Lots of content."
         text run at (82,273) width 1: " "
         text run at (0,286) width 0: " "
-      RenderBR {BR} at (0,299) size 0x13
+      RenderLineBreak {BR} at (0,299) size 0x13

@@ -75,5 +75,5 @@ layer at (8,26) size 111x186 clip at (9,27) size 94x184 scrollY 134 scrollHeight
         text run at (18,522) width 0: " "
         text run at (0,540) width 18: "30"
         text run at (18,540) width 0: " "
-      RenderBR {BR} at (0,558) size 0x18
+      RenderLineBreak {BR} at (0,558) size 0x18
 caret: position 37 of child 0 {#text} of child 0 {DIV} of {#document-fragment} of child 3 {TEXTAREA} of body

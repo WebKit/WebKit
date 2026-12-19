@@ -15,39 +15,39 @@ layer at (8,64) size 384x600 backgroundClip at (0,0) size 800x600 clip at (0,0) 
     RenderBlock {DIV} at (0,0) size 384x260 [border: (10px dashed #800000)]
       RenderText {#text} at (10,10) size 104x19
         text run at (10,10) width 104: "This is some text."
-      RenderBR {BR} at (114,25) size 0x0
+      RenderLineBreak {BR} at (114,25) size 0x0
       RenderText {#text} at (10,30) size 104x19
         text run at (10,30) width 104: "This is some text."
-      RenderBR {BR} at (114,45) size 0x0
+      RenderLineBreak {BR} at (114,45) size 0x0
       RenderText {#text} at (10,50) size 104x19
         text run at (10,50) width 104: "This is some text."
-      RenderBR {BR} at (114,65) size 0x0
+      RenderLineBreak {BR} at (114,65) size 0x0
       RenderText {#text} at (10,70) size 104x19
         text run at (10,70) width 104: "This is some text."
-      RenderBR {BR} at (114,85) size 0x0
+      RenderLineBreak {BR} at (114,85) size 0x0
       RenderText {#text} at (10,90) size 104x19
         text run at (10,90) width 104: "This is some text."
-      RenderBR {BR} at (114,105) size 0x0
+      RenderLineBreak {BR} at (114,105) size 0x0
       RenderText {#text} at (10,110) size 104x19
         text run at (10,110) width 104: "This is some text."
-      RenderBR {BR} at (114,125) size 0x0
+      RenderLineBreak {BR} at (114,125) size 0x0
       RenderText {#text} at (10,130) size 104x19
         text run at (10,130) width 104: "This is some text."
-      RenderBR {BR} at (114,145) size 0x0
+      RenderLineBreak {BR} at (114,145) size 0x0
       RenderText {#text} at (10,150) size 104x19
         text run at (10,150) width 104: "This is some text."
-      RenderBR {BR} at (114,165) size 0x0
+      RenderLineBreak {BR} at (114,165) size 0x0
       RenderText {#text} at (10,170) size 104x19
         text run at (10,170) width 104: "This is some text."
-      RenderBR {BR} at (114,185) size 0x0
+      RenderLineBreak {BR} at (114,185) size 0x0
       RenderText {#text} at (10,190) size 104x19
         text run at (10,190) width 104: "This is some text."
-      RenderBR {BR} at (114,205) size 0x0
+      RenderLineBreak {BR} at (114,205) size 0x0
       RenderText {#text} at (10,210) size 104x19
         text run at (10,210) width 104: "This is some text."
-      RenderBR {BR} at (114,225) size 0x0
+      RenderLineBreak {BR} at (114,225) size 0x0
       RenderText {#text} at (10,230) size 104x19
         text run at (10,230) width 104: "This is some text."
-      RenderBR {BR} at (114,245) size 0x0
+      RenderLineBreak {BR} at (114,245) size 0x0
       RenderImage {IMG} at (274,400) size 100x200 [bgcolor=#CCCCCC]
       RenderText {#text} at (0,0) size 0x0

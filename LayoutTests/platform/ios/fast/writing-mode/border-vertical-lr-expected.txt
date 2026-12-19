@@ -10,8 +10,8 @@ layer at (0,0) size 784x600
           text run at (149,0) width 577: "\x{304F}\x{3001}\x{8A2A}\x{554F}\x{3057}\x{305F}\x{30A6}\x{30A7}\x{30D6}\x{30DA}\x{30FC}\x{30B8}\x{306E}\x{30B3}\x{30F3}\x{30C6}\x{30F3}\x{30C4}\x{304B}\x{3089}\x{3082}\x{691C}\x{7D22}\x{3059}\x{308B}\x{3053}\x{3068}"
           text run at (213,0) width 129: "\x{304C}\x{3067}\x{304D}\x{307E}\x{3059}\x{3002}"
       RenderText {#text} at (0,0) size 0x0
-      RenderBR {BR} at (213,132) size 22x0
-      RenderBR {BR} at (277,0) size 22x0
+      RenderLineBreak {BR} at (213,132) size 22x0
+      RenderLineBreak {BR} at (277,0) size 22x0
       RenderInline {SPAN} at (334,0) size 420x584 [border: (5px solid #000000)]
         RenderText {#text} at (341,0) size 406x584
           text run at (341,7) width 577: "\x{305B}\x{3063}\x{304B}\x{304F}\x{898B}\x{3064}\x{3051}\x{305F}\x{3059}\x{3070}\x{3089}\x{3057}\x{3044}\x{8A18}\x{4E8B}\x{304C}\x{3069}\x{3053}\x{306B}\x{3042}\x{3063}\x{305F}\x{304B}\x{5FD8}\x{308C}\x{3066}\x{3057}"

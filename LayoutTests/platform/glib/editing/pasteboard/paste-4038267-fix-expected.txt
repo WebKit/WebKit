@@ -18,7 +18,7 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (14,14) size 756x81
           RenderText {#text} at (0,0) size 59x27
             text run at (0,0) width 59: "Tests:"
-          RenderBR {BR} at (58,0) size 1x27
+          RenderLineBreak {BR} at (58,0) size 1x27
           RenderText {#text} at (0,27) size 113x27
             text run at (0,27) width 113: "Bug fix for "
           RenderInline {A} at (113,27) size 260x27 [color=#0000EE]
@@ -31,7 +31,7 @@ layer at (0,0) size 800x600
           RenderBlock (anonymous) at (0,0) size 756x81
             RenderText {#text} at (0,0) size 183x27
               text run at (0,0) width 183: "Expected Results:"
-            RenderBR {BR} at (183,0) size 0x27
+            RenderLineBreak {BR} at (183,0) size 0x27
             RenderText {#text} at (0,27) size 732x54
               text run at (0,27) width 732: "Should see this content in the red box below (insertion point must be on the"
               text run at (0,54) width 308: "second line, right before \"bar\"):"

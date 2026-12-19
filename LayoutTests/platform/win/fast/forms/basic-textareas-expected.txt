@@ -15,81 +15,81 @@ layer at (0,0) size 785x1716
               RenderBlock (anonymous) at (0,25) size 785x851
                 RenderBlock {DIV} at (0,32) size 187x64 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,13) size 80x0
-                  RenderBR {BR} at (81,1) size 0x15
+                  RenderLineBreak {BR} at (81,1) size 0x15
                 RenderBlock {DIV} at (187,32) size 187x64 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 77x15
                       text run at (0,0) width 77: "disabled: \"true\","
-                  RenderBR {BR} at (81,1) size 0x15
+                  RenderLineBreak {BR} at (81,1) size 0x15
                 RenderBlock {DIV} at (374,0) size 203x96 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 78x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 78: "\"padding:10px\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (577,20) size 183x76 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 72x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 72: "\"padding:0px\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (0,132) size 203x96 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 72x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 72: "\"margin:10px\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (203,152) size 183x76 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 66x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 66: "\"margin:0px\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (386,148) size 82x80 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 68x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 68: "\"width:60px\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (468,96) size 104x132 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x48
                     RenderText {#text} at (0,0) size 73x47
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 63: "\"width:60px;"
                       text run at (0,32) width 73: "padding:20px\","
-                  RenderBR {BR} at (81,33) size 0x15
+                  RenderLineBreak {BR} at (81,33) size 0x15
                 RenderBlock {DIV} at (572,136) size 82x92 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x48
                     RenderText {#text} at (0,0) size 63x47
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 63: "\"width:60px;"
                       text run at (0,32) width 55: "padding:0\","
-                  RenderBR {BR} at (81,33) size 0x15
+                  RenderLineBreak {BR} at (81,33) size 0x15
                 RenderBlock {DIV} at (0,260) size 187x104 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 69x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 69: "\"height:60px\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (187,244) size 82x120 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x48
                     RenderText {#text} at (0,0) size 64x47
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 63: "\"width:60px;"
                       text run at (0,32) width 64: "height:60px\","
-                  RenderBR {BR} at (81,33) size 0x15
+                  RenderLineBreak {BR} at (81,33) size 0x15
                 RenderBlock {DIV} at (269,284) size 187x80 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 91x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 91: "\"overflow:hidden\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (456,269) size 187x95 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 85x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 85: "\"overflow:scroll\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (643,228) size 82x136 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x64
                     RenderText {#text} at (0,0) size 86x63
@@ -97,7 +97,7 @@ layer at (0,0) size 785x1716
                       text run at (0,16) width 86: "\"overflow:hidden;"
                       text run at (0,32) width 58: "width:60px;"
                       text run at (0,48) width 64: "height:60px\","
-                  RenderBR {BR} at (81,49) size 0x15
+                  RenderLineBreak {BR} at (81,49) size 0x15
                 RenderBlock {DIV} at (0,364) size 82x136 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x64
                     RenderText {#text} at (0,0) size 80x63
@@ -105,21 +105,21 @@ layer at (0,0) size 785x1716
                       text run at (0,16) width 80: "\"overflow:scroll;"
                       text run at (0,32) width 58: "width:60px;"
                       text run at (0,48) width 64: "height:60px\","
-                  RenderBR {BR} at (81,49) size 0x15
+                  RenderLineBreak {BR} at (81,49) size 0x15
                 RenderBlock {DIV} at (82,380) size 82x120 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x48
                     RenderText {#text} at (0,0) size 74x47
                       text run at (0,0) width 74: "cols: \"5\", style:"
                       text run at (0,16) width 63: "\"width:60px;"
                       text run at (0,32) width 64: "height:60px\","
-                  RenderBR {BR} at (81,33) size 0x15
+                  RenderLineBreak {BR} at (81,33) size 0x15
                 RenderBlock {DIV} at (164,380) size 82x120 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x48
                     RenderText {#text} at (0,0) size 79x47
                       text run at (0,0) width 79: "rows: \"4\", style:"
                       text run at (0,16) width 63: "\"width:60px;"
                       text run at (0,32) width 64: "height:60px\","
-                  RenderBR {BR} at (81,33) size 0x15
+                  RenderLineBreak {BR} at (81,33) size 0x15
                 RenderBlock {DIV} at (246,364) size 82x136 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x64
                     RenderText {#text} at (0,0) size 74x63
@@ -127,84 +127,84 @@ layer at (0,0) size 785x1716
                       text run at (0,16) width 49: "\"4\", style:"
                       text run at (0,32) width 63: "\"width:60px;"
                       text run at (0,48) width 64: "height:60px\","
-                  RenderBR {BR} at (81,49) size 0x15
+                  RenderLineBreak {BR} at (81,49) size 0x15
                 RenderBlock {DIV} at (328,436) size 82x64 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 44x15
                       text run at (0,0) width 44: "cols: \"3\","
-                  RenderBR {BR} at (81,1) size 0x15
+                  RenderLineBreak {BR} at (81,1) size 0x15
                 RenderBlock {DIV} at (410,420) size 187x80 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 49x15
                       text run at (0,0) width 49: "rows: \"3\","
-                  RenderBR {BR} at (81,1) size 0x15
+                  RenderLineBreak {BR} at (81,1) size 0x15
                 RenderBlock {DIV} at (597,436) size 83x64 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 44x15
                       text run at (0,0) width 44: "cols: \"7\","
-                  RenderBR {BR} at (81,1) size 0x15
+                  RenderLineBreak {BR} at (81,1) size 0x15
                 RenderBlock {DIV} at (0,500) size 187x144 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 49x15
                       text run at (0,0) width 49: "rows: \"7\","
-                  RenderBR {BR} at (81,1) size 0x15
+                  RenderLineBreak {BR} at (81,1) size 0x15
                 RenderBlock {DIV} at (187,532) size 82x112 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 74x31
                       text run at (0,0) width 74: "cols: \"5\", rows:"
                       text run at (0,16) width 19: "\"4\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (269,565) size 187x79 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 58x15
                       text run at (0,0) width 58: "wrap: \"off\","
-                  RenderBR {BR} at (81,1) size 0x15
+                  RenderLineBreak {BR} at (81,1) size 0x15
                 RenderBlock {DIV} at (456,580) size 187x64 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 65x15
                       text run at (0,0) width 65: "wrap: \"hard\","
-                  RenderBR {BR} at (81,1) size 0x15
+                  RenderLineBreak {BR} at (81,1) size 0x15
                 RenderBlock {DIV} at (0,660) size 187x64 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 63x15
                       text run at (0,0) width 63: "wrap: \"soft\","
-                  RenderBR {BR} at (81,1) size 0x15
+                  RenderLineBreak {BR} at (81,1) size 0x15
                 RenderBlock {DIV} at (187,644) size 187x80 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 71x31
                       text run at (0,0) width 66: "style: \"white-"
                       text run at (0,16) width 71: "space:normal\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (374,644) size 187x80 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 66x31
                       text run at (0,0) width 66: "style: \"white-"
                       text run at (0,16) width 54: "space:pre\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (561,644) size 187x80 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 79x31
                       text run at (0,0) width 66: "style: \"white-"
                       text run at (0,16) width 79: "space:prewrap\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (0,771) size 187x80 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 75x31
                       text run at (0,0) width 66: "style: \"white-"
                       text run at (0,16) width 75: "space:nowrap\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (187,771) size 187x80 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 75x31
                       text run at (0,0) width 66: "style: \"white-"
                       text run at (0,16) width 75: "space:pre-line\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (374,756) size 187x95 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 69x31
                       text run at (0,0) width 64: "style: \"word-"
                       text run at (0,16) width 69: "wrap:normal\","
-                  RenderBR {BR} at (81,17) size 0x15
+                  RenderLineBreak {BR} at (81,17) size 0x15
                 RenderBlock {DIV} at (561,724) size 187x127 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x64
                     RenderText {#text} at (0,0) size 66x63
@@ -212,7 +212,7 @@ layer at (0,0) size 785x1716
                       text run at (0,16) width 66: "style: \"white-"
                       text run at (0,32) width 50: "space:pre-"
                       text run at (0,48) width 33: "wrap\","
-                  RenderBR {BR} at (81,49) size 0x15
+                  RenderLineBreak {BR} at (81,49) size 0x15
         layer at (3,81) size 181x38 clip at (4,82) size 179x36
           RenderTextControl {TEXTAREA} at (3,19) size 181x38 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
             RenderBlock {DIV} at (3,3) size 175x16
@@ -697,81 +697,81 @@ layer at (0,0) size 785x1716
               RenderBlock (anonymous) at (0,25) size 785x805
                 RenderBlock {DIV} at (0,50) size 185x42 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x0
-                  RenderBR {BR} at (81,1) size 0x0
+                  RenderLineBreak {BR} at (81,1) size 0x0
                 RenderBlock {DIV} at (185,34) size 185x58 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 77x15
                       text run at (0,0) width 77: "disabled: \"true\","
-                  RenderBR {BR} at (81,13) size 0x0
+                  RenderLineBreak {BR} at (81,13) size 0x0
                 RenderBlock {DIV} at (370,0) size 203x92 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 78x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 78: "\"padding:10px\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (573,20) size 183x72 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 72x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 72: "\"padding:0px\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (0,130) size 201x90 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 72x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 72: "\"margin:10px\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (201,150) size 181x70 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 66x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 66: "\"margin:0px\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (382,146) size 82x74 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 68x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 68: "\"width:60px\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (464,92) size 82x128 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x48
                     RenderText {#text} at (0,0) size 73x47
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 63: "\"width:60px;"
                       text run at (0,32) width 73: "padding:20px\","
-                  RenderBR {BR} at (81,45) size 0x0
+                  RenderLineBreak {BR} at (81,45) size 0x0
                 RenderBlock {DIV} at (546,132) size 82x88 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x48
                     RenderText {#text} at (0,0) size 63x47
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 63: "\"width:60px;"
                       text run at (0,32) width 55: "padding:0\","
-                  RenderBR {BR} at (81,45) size 0x0
+                  RenderLineBreak {BR} at (81,45) size 0x0
                 RenderBlock {DIV} at (0,252) size 185x94 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 69x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 69: "\"height:60px\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (185,236) size 82x110 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x48
                     RenderText {#text} at (0,0) size 64x47
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 63: "\"width:60px;"
                       text run at (0,32) width 64: "height:60px\","
-                  RenderBR {BR} at (81,45) size 0x0
+                  RenderLineBreak {BR} at (81,45) size 0x0
                 RenderBlock {DIV} at (267,272) size 185x74 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 91x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 91: "\"overflow:hidden\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (452,257) size 185x89 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 85x31
                       text run at (0,0) width 27: "style:"
                       text run at (0,16) width 85: "\"overflow:scroll\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (637,220) size 82x126 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x64
                     RenderText {#text} at (0,0) size 86x63
@@ -779,7 +779,7 @@ layer at (0,0) size 785x1716
                       text run at (0,16) width 86: "\"overflow:hidden;"
                       text run at (0,32) width 58: "width:60px;"
                       text run at (0,48) width 64: "height:60px\","
-                  RenderBR {BR} at (81,61) size 0x0
+                  RenderLineBreak {BR} at (81,61) size 0x0
                 RenderBlock {DIV} at (0,346) size 82x126 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x64
                     RenderText {#text} at (0,0) size 80x63
@@ -787,21 +787,21 @@ layer at (0,0) size 785x1716
                       text run at (0,16) width 80: "\"overflow:scroll;"
                       text run at (0,32) width 58: "width:60px;"
                       text run at (0,48) width 64: "height:60px\","
-                  RenderBR {BR} at (81,61) size 0x0
+                  RenderLineBreak {BR} at (81,61) size 0x0
                 RenderBlock {DIV} at (82,362) size 82x110 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x48
                     RenderText {#text} at (0,0) size 74x47
                       text run at (0,0) width 74: "cols: \"5\", style:"
                       text run at (0,16) width 63: "\"width:60px;"
                       text run at (0,32) width 64: "height:60px\","
-                  RenderBR {BR} at (81,45) size 0x0
+                  RenderLineBreak {BR} at (81,45) size 0x0
                 RenderBlock {DIV} at (164,362) size 82x110 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x48
                     RenderText {#text} at (0,0) size 79x47
                       text run at (0,0) width 79: "rows: \"4\", style:"
                       text run at (0,16) width 63: "\"width:60px;"
                       text run at (0,32) width 64: "height:60px\","
-                  RenderBR {BR} at (81,45) size 0x0
+                  RenderLineBreak {BR} at (81,45) size 0x0
                 RenderBlock {DIV} at (246,346) size 82x126 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x64
                     RenderText {#text} at (0,0) size 74x63
@@ -809,84 +809,84 @@ layer at (0,0) size 785x1716
                       text run at (0,16) width 49: "\"4\", style:"
                       text run at (0,32) width 63: "\"width:60px;"
                       text run at (0,48) width 64: "height:60px\","
-                  RenderBR {BR} at (81,61) size 0x0
+                  RenderLineBreak {BR} at (81,61) size 0x0
                 RenderBlock {DIV} at (328,414) size 82x58 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 44x15
                       text run at (0,0) width 44: "cols: \"3\","
-                  RenderBR {BR} at (81,13) size 0x0
+                  RenderLineBreak {BR} at (81,13) size 0x0
                 RenderBlock {DIV} at (410,398) size 185x74 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 49x15
                       text run at (0,0) width 49: "rows: \"3\","
-                  RenderBR {BR} at (81,13) size 0x0
+                  RenderLineBreak {BR} at (81,13) size 0x0
                 RenderBlock {DIV} at (595,414) size 82x58 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 44x15
                       text run at (0,0) width 44: "cols: \"7\","
-                  RenderBR {BR} at (81,13) size 0x0
+                  RenderLineBreak {BR} at (81,13) size 0x0
                 RenderBlock {DIV} at (0,472) size 185x138 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 49x15
                       text run at (0,0) width 49: "rows: \"7\","
-                  RenderBR {BR} at (81,13) size 0x0
+                  RenderLineBreak {BR} at (81,13) size 0x0
                 RenderBlock {DIV} at (185,504) size 82x106 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 74x31
                       text run at (0,0) width 74: "cols: \"5\", rows:"
                       text run at (0,16) width 19: "\"4\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (267,537) size 185x73 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 58x15
                       text run at (0,0) width 58: "wrap: \"off\","
-                  RenderBR {BR} at (81,13) size 0x0
+                  RenderLineBreak {BR} at (81,13) size 0x0
                 RenderBlock {DIV} at (452,552) size 185x58 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 65x15
                       text run at (0,0) width 65: "wrap: \"hard\","
-                  RenderBR {BR} at (81,13) size 0x0
+                  RenderLineBreak {BR} at (81,13) size 0x0
                 RenderBlock {DIV} at (0,626) size 185x58 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x16
                     RenderText {#text} at (0,0) size 63x15
                       text run at (0,0) width 63: "wrap: \"soft\","
-                  RenderBR {BR} at (81,13) size 0x0
+                  RenderLineBreak {BR} at (81,13) size 0x0
                 RenderBlock {DIV} at (185,610) size 185x74 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 71x31
                       text run at (0,0) width 66: "style: \"white-"
                       text run at (0,16) width 71: "space:normal\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (370,610) size 185x74 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 66x31
                       text run at (0,0) width 66: "style: \"white-"
                       text run at (0,16) width 54: "space:pre\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (555,610) size 185x74 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 79x31
                       text run at (0,0) width 66: "style: \"white-"
                       text run at (0,16) width 79: "space:prewrap\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (0,731) size 185x74 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 75x31
                       text run at (0,0) width 66: "style: \"white-"
                       text run at (0,16) width 75: "space:nowrap\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (185,731) size 185x74 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 75x31
                       text run at (0,0) width 66: "style: \"white-"
                       text run at (0,16) width 75: "space:pre-line\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (370,716) size 185x89 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x32
                     RenderText {#text} at (0,0) size 69x31
                       text run at (0,0) width 64: "style: \"word-"
                       text run at (0,16) width 69: "wrap:normal\","
-                  RenderBR {BR} at (81,29) size 0x0
+                  RenderLineBreak {BR} at (81,29) size 0x0
                 RenderBlock {DIV} at (555,684) size 185x121 [border: (1px solid #0000FF)]
                   RenderBlock {SPAN} at (1,1) size 80x64
                     RenderText {#text} at (0,0) size 66x63
@@ -894,7 +894,7 @@ layer at (0,0) size 785x1716
                       text run at (0,16) width 66: "style: \"white-"
                       text run at (0,32) width 50: "space:pre-"
                       text run at (0,48) width 33: "wrap\","
-                  RenderBR {BR} at (81,61) size 0x0
+                  RenderLineBreak {BR} at (81,61) size 0x0
         layer at (3,83) size 179x36 clip at (4,84) size 177x34
           RenderTextControl {TEXTAREA} at (3,3) size 179x36 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
             RenderBlock {DIV} at (3,3) size 175x16

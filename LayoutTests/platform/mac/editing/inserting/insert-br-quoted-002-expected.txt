@@ -20,13 +20,13 @@ layer at (0,0) size 800x600
         RenderBlock {DIV} at (0,28) size 784x82
           RenderText {#text} at (0,0) size 184x28
             text run at (0,0) width 184: "Expected Results:"
-          RenderBR {BR} at (183,0) size 1x28
+          RenderLineBreak {BR} at (183,0) size 1x28
           RenderText {#text} at (0,28) size 374x18
             text run at (0,28) width 374: "Two blockquotes, with an unquoted blank line in between."
-          RenderBR {BR} at (373,28) size 1x18
+          RenderLineBreak {BR} at (373,28) size 1x18
           RenderText {#text} at (0,46) size 410x18
             text run at (0,46) width 410: "The first blockquote contains two lines, the second one is blank."
-          RenderBR {BR} at (409,46) size 1x18
+          RenderLineBreak {BR} at (409,46) size 1x18
           RenderText {#text} at (0,64) size 318x18
             text run at (0,64) width 318: "The second blockquote is a single non-blank line."
       RenderBlock {DIV} at (0,110) size 784x224 [border: (2px solid #FF0000)]
@@ -41,9 +41,9 @@ layer at (0,0) size 800x600
             RenderBlock {DIV} at (2,30) size 672x28
               RenderBlock {DIV} at (0,0) size 672x28
                 RenderBlock {DIV} at (0,0) size 672x28
-                  RenderBR {BR} at (0,0) size 0x28
+                  RenderLineBreak {BR} at (0,0) size 0x28
           RenderBlock (anonymous) at (0,60) size 756x28
-            RenderBR {BR} at (0,0) size 0x28
+            RenderLineBreak {BR} at (0,0) size 0x28
           RenderBlock {BLOCKQUOTE} at (40,112) size 676x32 [border: (2px solid #0000FF)]
             RenderBlock {DIV} at (2,2) size 672x28
               RenderText {#text} at (0,0) size 36x28

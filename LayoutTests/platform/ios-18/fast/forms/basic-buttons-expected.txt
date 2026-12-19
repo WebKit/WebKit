@@ -6,14 +6,14 @@ layer at (0,0) size 800x279
       RenderBlock (anonymous) at (0,0) size 784x80
         RenderText {#text} at (0,0) size 543x19
           text run at (0,0) width 543: "Tests for basic button rendering. Creates a table with seven columns and seven rows."
-        RenderBR {BR} at (542,0) size 1x19
+        RenderLineBreak {BR} at (542,0) size 1x19
         RenderText {#text} at (0,20) size 517x19
           text run at (0,20) width 517: "Creates two different types of buttons, one with an image (a red dot) and another"
-        RenderBR {BR} at (516,20) size 1x19
+        RenderLineBreak {BR} at (516,20) size 1x19
         RenderText {#text} at (0,40) size 656x19
           text run at (0,40) width 656: "with text (\"foo\") and then uses six different paddings to make sure each of the buttons render properly."
-        RenderBR {BR} at (655,40) size 1x19
-        RenderBR {BR} at (0,60) size 0x19
+        RenderLineBreak {BR} at (655,40) size 1x19
+        RenderLineBreak {BR} at (0,60) size 0x19
       RenderTable {TABLE} at (0,80) size 696x183
         RenderTableSection {TBODY} at (0,0) size 696x183
           RenderTableRow {TR} at (0,0) size 696x22

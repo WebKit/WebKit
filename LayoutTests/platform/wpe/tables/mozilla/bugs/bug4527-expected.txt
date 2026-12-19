@@ -24,9 +24,9 @@ layer at (0,0) size 800x600
                         RenderText {#text} at (0,0) size 0x0
                 RenderInline {A} at (468,46) size 19x17 [color=#0000EE]
                   RenderImage {IMG} at (468,0) size 19x60
-              RenderBR {BR} at (487,46) size 0x17
+              RenderLineBreak {BR} at (487,46) size 0x17
               RenderImage {IMG} at (0,60) size 470x10
-              RenderBR {BR} at (470,56) size 0x17
+              RenderLineBreak {BR} at (470,56) size 0x17
           RenderTableRow {TR} at (0,70) size 613x25
             RenderTableCell {TD} at (126,70) size 240x25 [bgcolor=#CCCCCC] [r=1 c=1 rs=1 cs=1]
               RenderImage {IMG} at (0,0) size 232x25

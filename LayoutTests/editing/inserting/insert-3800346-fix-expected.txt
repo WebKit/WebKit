@@ -31,8 +31,8 @@ layer at (0,0) size 800x600
             RenderText {#text} at (0,0) size 40x28
               text run at (0,0) width 40: "Test"
           RenderBlock (anonymous) at (0,104) size 756x112
-            RenderBR {BR} at (0,0) size 0x28
-            RenderBR {BR} at (0,28) size 0x28
-            RenderBR {BR} at (0,56) size 0x28
-            RenderBR {BR} at (0,84) size 0x28
+            RenderLineBreak {BR} at (0,0) size 0x28
+            RenderLineBreak {BR} at (0,28) size 0x28
+            RenderLineBreak {BR} at (0,56) size 0x28
+            RenderLineBreak {BR} at (0,84) size 0x28
 caret: position 0 of child 5 {BR} of child 1 {DIV} of child 1 {DIV} of body

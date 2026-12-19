@@ -10,7 +10,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 20x19
                 text run at (2,2) width 20: "foo"
       RenderBlock (anonymous) at (0,30) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,50) size 35x30 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 33x28
           RenderTableRow {TR} at (0,2) size 33x24

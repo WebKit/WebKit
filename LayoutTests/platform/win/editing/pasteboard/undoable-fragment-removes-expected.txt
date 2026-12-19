@@ -34,7 +34,7 @@ layer at (0,0) size 800x600
             text run at (0,0) width 20: "bar"
       RenderBlock {DIV} at (0,108) size 784x22 [border: (1px solid #000000)]
         RenderBlock (anonymous) at (1,1) size 782x20
-          RenderBR {BR} at (0,0) size 0x19
+          RenderLineBreak {BR} at (0,0) size 0x19
 layer at (8,64) size 784x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (0,56) size 784x2 [color=#808080] [border: (1px inset #808080)]
 caret: position 0 of child 0 {BR} of child 6 {DIV} of body

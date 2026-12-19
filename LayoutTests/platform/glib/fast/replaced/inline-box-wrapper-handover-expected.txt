@@ -33,7 +33,7 @@ layer at (0,0) size 800x600
         RenderText {#text} at (41,55) size 15x18
           text run at (41,55) width 15: " C"
       RenderBlock (anonymous) at (0,201) size 784x36
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
         RenderText {#text} at (0,18) size 43x18
           text run at (0,18) width 43: "Box 2:"
       RenderBlock {DIV} at (0,237) size 67x79 [border: (1px solid #000000)]

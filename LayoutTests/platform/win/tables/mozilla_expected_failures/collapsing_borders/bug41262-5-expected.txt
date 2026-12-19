@@ -61,7 +61,7 @@ layer at (0,0) size 800x600
             RenderText {#text} at (8,3) size 65x16
               text run at (8,3) width 18: "All "
               text run at (26,3) width 47: "borders"
-          RenderBR {BR} at (532,18) size 1x0
+          RenderLineBreak {BR} at (532,18) size 1x0
           RenderButton {BUTTON} at (214,28) size 112x22 [bgcolor=#F0F0F0] [border: (2px outset #F0F0F0)]
             RenderText {#text} at (8,3) size 95x16
               text run at (8,3) width 48: "Column "

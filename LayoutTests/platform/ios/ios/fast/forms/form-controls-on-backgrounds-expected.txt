@@ -24,15 +24,15 @@ layer at (0,0) size 800x825
         RenderBlock {DIV} at (10,84) size 800x86
           RenderText {#text} at (0,0) size 55x19
             text run at (0,0) width 55: "Buttons:"
-          RenderBR {BR} at (54,0) size 1x19
+          RenderLineBreak {BR} at (54,0) size 1x19
           RenderBlock {INPUT} at (2,23) size 16x16 [bgcolor=#FFFFFF02] [border: (1px solid #4C4C4C)]
           RenderText {#text} at (20,22) size 65x19
             text run at (20,22) width 65: "Check me"
-          RenderBR {BR} at (84,22) size 1x19
+          RenderLineBreak {BR} at (84,22) size 1x19
           RenderBlock {INPUT} at (2,45) size 16x16 [bgcolor=#FFFFFF02] [border: (1px solid #4C4C4C)]
           RenderText {#text} at (20,44) size 66x19
             text run at (20,44) width 66: "Floor wax"
-          RenderBR {BR} at (85,44) size 1x19
+          RenderLineBreak {BR} at (85,44) size 1x19
           RenderBlock {INPUT} at (2,67) size 16x16 [bgcolor=#FFFFFF02] [border: (1px solid #4C4C4C)]
           RenderText {#text} at (20,66) size 101x19
             text run at (20,66) width 101: "Dessert topping"
@@ -73,15 +73,15 @@ layer at (0,0) size 800x825
         RenderBlock {DIV} at (10,84) size 800x86
           RenderText {#text} at (0,0) size 55x19
             text run at (0,0) width 55: "Buttons:"
-          RenderBR {BR} at (54,0) size 1x19
+          RenderLineBreak {BR} at (54,0) size 1x19
           RenderBlock {INPUT} at (2,23) size 16x16 [color=#000000] [bgcolor=#FFFFFF02] [border: (1px solid #4C4C4C)]
           RenderText {#text} at (20,22) size 65x19
             text run at (20,22) width 65: "Check me"
-          RenderBR {BR} at (84,22) size 1x19
+          RenderLineBreak {BR} at (84,22) size 1x19
           RenderBlock {INPUT} at (2,45) size 16x16 [color=#000000] [bgcolor=#FFFFFF02] [border: (1px solid #4C4C4C)]
           RenderText {#text} at (20,44) size 66x19
             text run at (20,44) width 66: "Floor wax"
-          RenderBR {BR} at (85,44) size 1x19
+          RenderLineBreak {BR} at (85,44) size 1x19
           RenderBlock {INPUT} at (2,67) size 16x16 [color=#000000] [bgcolor=#FFFFFF02] [border: (1px solid #4C4C4C)]
           RenderText {#text} at (20,66) size 101x19
             text run at (20,66) width 101: "Dessert topping"
@@ -122,15 +122,15 @@ layer at (0,0) size 800x825
         RenderBlock {DIV} at (10,84) size 800x86
           RenderText {#text} at (0,0) size 55x19
             text run at (0,0) width 55: "Buttons:"
-          RenderBR {BR} at (54,0) size 1x19
+          RenderLineBreak {BR} at (54,0) size 1x19
           RenderBlock {INPUT} at (2,23) size 16x16 [bgcolor=#FFFFFF02] [border: (1px solid #4C4C4C)]
           RenderText {#text} at (20,22) size 65x19
             text run at (20,22) width 65: "Check me"
-          RenderBR {BR} at (84,22) size 1x19
+          RenderLineBreak {BR} at (84,22) size 1x19
           RenderBlock {INPUT} at (2,45) size 16x16 [bgcolor=#FFFFFF02] [border: (1px solid #4C4C4C)]
           RenderText {#text} at (20,44) size 66x19
             text run at (20,44) width 66: "Floor wax"
-          RenderBR {BR} at (85,44) size 1x19
+          RenderLineBreak {BR} at (85,44) size 1x19
           RenderBlock {INPUT} at (2,67) size 16x16 [bgcolor=#FFFFFF02] [border: (1px solid #4C4C4C)]
           RenderText {#text} at (20,66) size 101x19
             text run at (20,66) width 101: "Dessert topping"

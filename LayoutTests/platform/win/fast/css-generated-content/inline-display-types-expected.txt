@@ -37,14 +37,14 @@ layer at (0,0) size 800x600
               text run at (0,0) width 34: "Test: "
           RenderText {#text} at (34,0) size 46x17
             text run at (34,0) width 46: "content"
-        RenderBR {BR} at (80,0) size 0x17
+        RenderLineBreak {BR} at (80,0) size 0x17
         RenderInline {SPAN} at (0,0) size 76x17
           RenderBlock (generated) at (0,18) size 30x18
             RenderText at (0,0) size 30x17
               text run at (0,0) width 30: "Test:"
           RenderText {#text} at (30,18) size 46x17
             text run at (30,18) width 46: "content"
-        RenderBR {BR} at (76,18) size 0x17
+        RenderLineBreak {BR} at (76,18) size 0x17
         RenderInline {SPAN} at (0,0) size 76x17
           RenderTable at (0,36) size 30x18
             RenderTableSection (anonymous) at (0,0) size 30x18
@@ -54,4 +54,4 @@ layer at (0,0) size 800x600
                     text run at (0,0) width 30: "Test:"
           RenderText {#text} at (30,36) size 46x17
             text run at (30,36) width 46: "content"
-        RenderBR {BR} at (76,36) size 0x17
+        RenderLineBreak {BR} at (76,36) size 0x17

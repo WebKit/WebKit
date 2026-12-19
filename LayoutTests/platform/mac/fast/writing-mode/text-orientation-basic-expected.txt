@@ -22,35 +22,35 @@ layer at (0,0) size 785x722
           RenderInline {SPAN} at (2,1) size 40x173
             RenderText {#text} at (2,1) size 40x173
               text run at (2,1) width 174: "Hello world"
-          RenderBR {BR} at (1,173) size 42x1
+          RenderLineBreak {BR} at (1,173) size 42x1
           RenderInline {SPAN} at (44,1) size 40x337
             RenderText {#text} at (44,1) size 40x337
               text run at (44,1) width 337: "Hello world"
-          RenderBR {BR} at (43,337) size 42x1
+          RenderLineBreak {BR} at (43,337) size 42x1
           RenderInline {SPAN} at (93,1) size 37x198
             RenderText {#text} at (93,1) size 38x198
               text run at (93,1) width 199: "Hello world"
-          RenderBR {BR} at (91,198) size 42x1
+          RenderLineBreak {BR} at (91,198) size 42x1
           RenderInline {SPAN} at (147,1) size 37x396
             RenderText {#text} at (147,1) size 38x396
               text run at (147,1) width 397: "Hello world"
-          RenderBR {BR} at (145,397) size 42x0
+          RenderLineBreak {BR} at (145,397) size 42x0
         RenderText {#text} at (0,0) size 0x0
         RenderBlock {DIV} at (194,0) size 194x398 [border: (1px solid #008000)]
           RenderInline {SPAN} at (2,1) size 40x173
             RenderText {#text} at (2,1) size 40x173
               text run at (2,1) width 174: "Hello world"
-          RenderBR {BR} at (1,173) size 42x1
+          RenderLineBreak {BR} at (1,173) size 42x1
           RenderInline {SPAN} at (44,1) size 40x337
             RenderText {#text} at (44,1) size 40x337
               text run at (44,1) width 337: "Hello world"
-          RenderBR {BR} at (43,337) size 42x1
+          RenderLineBreak {BR} at (43,337) size 42x1
           RenderInline {SPAN} at (93,1) size 37x198
             RenderText {#text} at (93,1) size 38x198
               text run at (93,1) width 199: "Hello world"
-          RenderBR {BR} at (91,198) size 42x1
+          RenderLineBreak {BR} at (91,198) size 42x1
           RenderInline {SPAN} at (147,1) size 37x396
             RenderText {#text} at (147,1) size 38x396
               text run at (147,1) width 397: "Hello world"
-          RenderBR {BR} at (145,397) size 42x0
+          RenderLineBreak {BR} at (145,397) size 42x0
         RenderText {#text} at (0,0) size 0x0

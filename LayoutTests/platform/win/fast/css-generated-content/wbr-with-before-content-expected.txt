@@ -10,6 +10,6 @@ layer at (0,0) size 800x600
         RenderBlock {A} at (1,1) size 200x25 [color=#0000EE] [bgcolor=#FFFFFF]
           RenderText {#text} at (0,4) size 21x17
             text run at (0,4) width 21: "foo"
-          RenderWordBreak {WBR} at (0,0) size 0x0
+          RenderLineBreak {WBR} at (0,0) size 0x0
           RenderText {#text} at (21,4) size 20x17
             text run at (21,4) width 20: "bar"

@@ -5,7 +5,7 @@ layer at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderText {#text} at (0,0) size 511x19
         text run at (0,0) width 511: "This tests that the display:none style will work on a search field's cancel button."
-      RenderBR {BR} at (510,0) size 1x19
+      RenderLineBreak {BR} at (510,0) size 1x19
       RenderTextControl {INPUT} at (0,20) size 155x22 [bgcolor=#EEEEEF] [border: (1px solid #FFFFFF)]
         RenderFlexibleBox {DIV} at (6,3) size 143x15
           RenderBlock {DIV} at (0,1) size 11x12

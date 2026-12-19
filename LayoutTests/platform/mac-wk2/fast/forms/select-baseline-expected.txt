@@ -5,7 +5,7 @@ layer at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderText {#text} at (0,0) size 474x18
         text run at (0,0) width 474: "This tests that empty select controls and buttons have the correct baseline."
-      RenderBR {BR} at (473,0) size 1x18
+      RenderLineBreak {BR} at (473,0) size 1x18
       RenderMenuList {SELECT} at (0,19) size 38x20 [color=#000000D8] [bgcolor=#FFFFFF] [border: (1px solid #000000D8)]
       RenderText {#text} at (38,18) size 31x19
         text run at (38,18) width 31: " test "

@@ -18,11 +18,11 @@ layer at (0,0) size 800x600
                 text run at (0,0) width 193: "And another block!"
             RenderText {#text} at (2,128) size 97x18
               text run at (2,128) width 97: "Now more text."
-            RenderBR {BR} at (98,128) size 1x18
+            RenderLineBreak {BR} at (98,128) size 1x18
             RenderText {#text} at (2,146) size 66x18
               text run at (2,146) width 66: "This is red"
           RenderText {#text} at (67,146) size 229x18
             text run at (67,146) width 229: " but now only italic on the same line"
-        RenderBR {BR} at (295,146) size 1x18
+        RenderLineBreak {BR} at (295,146) size 1x18
         RenderText {#text} at (2,164) size 128x18
           text run at (2,164) width 128: "Plain line at the end."

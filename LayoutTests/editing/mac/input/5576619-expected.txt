@@ -16,5 +16,5 @@ layer at (0,0) size 800x600
         RenderText {#text} at (0,0) size 594x18
           text run at (0,0) width 594: "This tests for a bug where deleting a character inserted with Kotoeri would remove the caret."
       RenderBlock {DIV} at (0,34) size 784x18
-        RenderBR {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
 caret: position 0 of child 0 {BR} of child 2 {DIV} of body

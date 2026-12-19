@@ -7,7 +7,7 @@ layer at (0,0) size 800x385
         RenderListBox {SELECT} at (2,2) size 87x341 [bgcolor=#FFFFFF] [border: (1px inset #808080)]
         RenderText {#text} at (91,323) size 4x19
           text run at (91,323) width 4: " "
-        RenderBR {BR} at (95,323) size 0x19
+        RenderLineBreak {BR} at (95,323) size 0x19
         RenderMenuList {SELECT} at (2,347) size 73x20 [bgcolor=#FFFFFF]
           RenderBlock {DIV} at (4,2) size 48x16
             RenderText {#text} at (0,0) size 36x16

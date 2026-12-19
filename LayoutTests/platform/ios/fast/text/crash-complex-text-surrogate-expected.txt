@@ -32,17 +32,17 @@ layer at (0,0) size 800x664
         text run at (0,364) width 53: "object"
         text run at (0,378) width 97: "(evaluating"
         text run at (0,392) width 273: "'document.scripts[3].toString')"
-      RenderBR {BR} at (0,0) size 0x0
+      RenderLineBreak {BR} at (0,0) size 0x0
       RenderInline {ACRONYM} at (0,0) size 0x0
       RenderText {#text} at (0,0) size 0x0
       RenderText {#text} at (0,406) size 137x46
         text run at (0,406) width 45: "s is:"
         text run at (0,420) width 27: "{,}"
         text run at (0,438) width 137: "\x{A888}{0}P{P}\\7H\\8"
-      RenderBR {BR} at (0,0) size 0x0
+      RenderLineBreak {BR} at (0,0) size 0x0
       RenderText {#text} at (0,452) size 71x14
         text run at (0,452) width 71: "f is: gi"
-      RenderBR {BR} at (70,452) size 1x14
+      RenderLineBreak {BR} at (70,452) size 1x14
       RenderText {#text} at (0,466) size 361x182
         text run at (0,466) width 53: "Errlog"
         text run at (0,480) width 115: "webtest_fn_4:"
@@ -57,4 +57,4 @@ layer at (0,0) size 800x664
         text run at (0,606) width 71: "*|*:out-"
         text run at (0,620) width 27: "of-"
         text run at (0,634) width 194: "range\").insertBefore')"
-      RenderBR {BR} at (0,0) size 0x0
+      RenderLineBreak {BR} at (0,0) size 0x0

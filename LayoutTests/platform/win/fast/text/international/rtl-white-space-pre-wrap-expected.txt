@@ -29,8 +29,8 @@ layer at (0,0) size 800x600
           text run at (141,0) width 6 RTL: " "
           text run at (147,0) width 44 RTL: "\x{5D0}\x{5DB}\x{5DC}\x{5EA}"
       RenderBlock (anonymous) at (0,123) size 784x78
-        RenderBR {BR} at (0,0) size 0x17
-        RenderBR {BR} at (199,64) size 0x17
+        RenderLineBreak {BR} at (0,0) size 0x17
+        RenderLineBreak {BR} at (199,64) size 0x17
       RenderBlock {DIV} at (0,201) size 191x27 [bgcolor=#FFFF00]
         RenderText {#text} at (0,0) size 191x26
           text run at (0,0) width 191 RTL: "\x{5D0}\x{5DB}\x{5DC}\x{5EA} \x{5E4}\x{5DC}\x{5E4}\x{5DC}? \x{5E9}\x{5EA}\x{5D4} \x{5DE}\x{5D9}\x{5E5}!"

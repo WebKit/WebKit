@@ -23,28 +23,28 @@ layer at (10,90) size 61x596 backgroundClip at (0,0) size 834x585 clip at (0,0) 
       text run at (0,28) width 15: "is"
       text run at (0,60) width 50: "some"
       text run at (0,88) width 37: "text"
-    RenderBR {BR} at (37,109) size 0x0
+    RenderLineBreak {BR} at (37,109) size 0x0
     RenderText {#text} at (0,120) size 50x115
       text run at (0,120) width 41: "This"
       text run at (0,148) width 15: "is"
       text run at (0,180) width 50: "some"
       text run at (0,208) width 37: "text"
-    RenderBR {BR} at (37,229) size 0x0
+    RenderLineBreak {BR} at (37,229) size 0x0
     RenderText {#text} at (0,240) size 50x115
       text run at (0,240) width 41: "This"
       text run at (0,268) width 15: "is"
       text run at (0,300) width 50: "some"
       text run at (0,328) width 37: "text"
-    RenderBR {BR} at (37,349) size 0x0
+    RenderLineBreak {BR} at (37,349) size 0x0
     RenderText {#text} at (0,360) size 50x115
       text run at (0,360) width 41: "This"
       text run at (0,388) width 15: "is"
       text run at (0,420) width 50: "some"
       text run at (0,448) width 37: "text"
-    RenderBR {BR} at (37,469) size 0x0
+    RenderLineBreak {BR} at (37,469) size 0x0
     RenderText {#text} at (0,480) size 50x115
       text run at (0,480) width 41: "This"
       text run at (0,508) width 15: "is"
       text run at (0,540) width 50: "some"
       text run at (0,568) width 37: "text"
-    RenderBR {BR} at (37,589) size 0x0
+    RenderLineBreak {BR} at (37,589) size 0x0

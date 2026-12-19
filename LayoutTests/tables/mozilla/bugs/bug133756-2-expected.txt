@@ -44,12 +44,12 @@ layer at (0,0) size 800x428
                 text run at (2,2) width 64: "First Row"
           RenderTableRow {TR} at (0,24) size 70x0
       RenderBlock (anonymous) at (0,170) size 784x90
-        RenderBR {BR} at (0,0) size 0x18
-        RenderBR {BR} at (0,18) size 0x18
+        RenderLineBreak {BR} at (0,0) size 0x18
+        RenderLineBreak {BR} at (0,18) size 0x18
         RenderText {#text} at (0,36) size 462x18
           text run at (0,36) width 462: "Same tables as above but removing height=\"50%\" from the second row:"
-        RenderBR {BR} at (461,36) size 1x18
-        RenderBR {BR} at (0,54) size 0x18
+        RenderLineBreak {BR} at (461,36) size 1x18
+        RenderLineBreak {BR} at (0,54) size 0x18
         RenderText {#text} at (0,72) size 304x18
           text run at (0,72) width 304: "Table 5: border=1 cellspacing=0 cellpadding=0"
       RenderTable {TABLE} at (0,260) size 68x22 [border: (1px outset #000000)]

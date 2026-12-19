@@ -9,8 +9,8 @@ layer at (0,0) size 785x996
   RenderBlock {HTML} at (0,0) size 785x996
     RenderBody {BODY} at (64,64) size 748x868 [border: (50px solid #FF0000)]
       RenderBlock (anonymous) at (74,74) size 600x720
-        RenderBR {BR} at (0,10) size 0x28
-        RenderBR {BR} at (0,58) size 0x28
+        RenderLineBreak {BR} at (0,10) size 0x28
+        RenderLineBreak {BR} at (0,58) size 0x28
         RenderText {#text} at (0,106) size 606x556
           text run at (0,106) width 556: "Four score and seven years ago our fathers brought forth, "
           text run at (0,154) width 581: "upon this continent, a new nation, conceived in Liberty, and "
@@ -24,8 +24,8 @@ layer at (0,0) size 785x996
           text run at (0,538) width 602: "this. Four score and seven years ago our fathers brought forth, "
           text run at (0,586) width 581: "upon this continent, a new nation, conceived in Liberty, and "
           text run at (0,634) width 568: "dedicated to the proposition that all men are created equal. "
-        RenderBR {BR} at (567,634) size 1x28
-        RenderBR {BR} at (0,682) size 0x28
+        RenderLineBreak {BR} at (567,634) size 1x28
+        RenderLineBreak {BR} at (0,682) size 0x28
       RenderBlock {DIV} at (74,794) size 600x0
 selection start: position 0 of child 1 {BR} of body
 selection end:   position 1 of child 5 {BR} of body

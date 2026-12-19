@@ -68,7 +68,7 @@ layer at (276,0) size 524x600
         RenderInline {SPAN} at (0,0) size 37x223
           RenderText {#text} at (0,0) size 37x223
             text run at (0,0) width 224: "OFF=\x{5B57}\x{3042}\x{FF21}A%"
-        RenderBR {BR} at (10,223) size 17x0
+        RenderLineBreak {BR} at (10,223) size 17x0
         RenderInline {SPAN} at (37,0) size 272x584
           RenderInline {SPAN} at (37,0) size 37x32
             RenderText {#text} at (37,0) size 37x32

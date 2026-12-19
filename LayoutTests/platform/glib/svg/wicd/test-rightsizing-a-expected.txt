@@ -14,7 +14,7 @@ layer at (0,0) size 800x540
           RenderImage {object} at (0,0) size 176x62
           RenderText {#text} at (0,0) size 0x0
         RenderBlock (anonymous) at (0,128) size 752x19
-          RenderBR {br} at (0,0) size 0x17
+          RenderLineBreak {br} at (0,0) size 0x17
         RenderBlock {div} at (0,146) size 176x63 [bgcolor=#FF0000]
           RenderEmbeddedObject {object} at (0,0) size 176x62
             layer at (0,0) size 176x62
@@ -37,7 +37,7 @@ layer at (0,0) size 800x540
           RenderImage {object} at (0,0) size 176x62
           RenderText {#text} at (0,0) size 0x0
         RenderBlock (anonymous) at (0,310) size 752x19
-          RenderBR {br} at (0,0) size 0x17
+          RenderLineBreak {br} at (0,0) size 0x17
         RenderBlock {div} at (0,328) size 176x63 [bgcolor=#FF0000]
           RenderEmbeddedObject {object} at (0,0) size 176x62
             layer at (0,0) size 176x62
@@ -61,7 +61,7 @@ layer at (0,0) size 800x540
             text run at (0,0) width 671: "This tests have succeeded, if in both cases, the look (dimensions) of the SVG and the GIF are exactly the same (except"
             text run at (0,16) width 335: "the text apparently) and no red background color is visible."
         RenderBlock {p} at (0,469) size 692x33
-          RenderBR {br} at (0,0) size 0x15
+          RenderLineBreak {br} at (0,0) size 0x15
           RenderInline {a} at (0,0) size 28x15 [color=#000066]
             RenderText {#text} at (0,16) size 28x15
               text run at (0,16) width 28: "Back"

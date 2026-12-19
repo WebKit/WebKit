@@ -24,7 +24,7 @@ layer at (0,0) size 800x600
             RenderBlock {RT} at (0,100) size 100x20 [color=#FFA500]
               RenderText {#text} at (45,0) size 10x10
                 text run at (45,0) width 10: "y"
-              RenderBR {BR} at (55,0) size 0x10
+              RenderLineBreak {BR} at (55,0) size 0x10
               RenderText {#text} at (45,10) size 10x10
                 text run at (45,10) width 10: "y"
           RenderText {#text} at (100,80) size 20x20
@@ -54,7 +54,7 @@ layer at (0,0) size 800x600
             RenderBlock {RT} at (70,0) size 20x100 [color=#FFA500]
               RenderText {#text} at (0,45) size 10x10
                 text run at (0,45) width 10: "y"
-              RenderBR {BR} at (0,55) size 10x0
+              RenderLineBreak {BR} at (0,55) size 10x0
               RenderText {#text} at (10,45) size 10x10
                 text run at (10,45) width 10: "y"
           RenderText {#text} at (90,100) size 20x20
@@ -85,7 +85,7 @@ layer at (0,0) size 800x600
             RenderBlock {RT} at (0,70) size 100x20 [color=#FFA500]
               RenderText {#text} at (45,0) size 10x10
                 text run at (45,0) width 10: "y"
-              RenderBR {BR} at (55,0) size 0x10
+              RenderLineBreak {BR} at (55,0) size 0x10
               RenderText {#text} at (45,10) size 10x10
                 text run at (45,10) width 10: "y"
           RenderText {#text} at (100,90) size 20x20
@@ -115,7 +115,7 @@ layer at (0,0) size 800x600
             RenderBlock {RT} at (100,0) size 20x100 [color=#FFA500]
               RenderText {#text} at (0,45) size 10x10
                 text run at (0,45) width 10: "y"
-              RenderBR {BR} at (0,55) size 10x0
+              RenderLineBreak {BR} at (0,55) size 10x0
               RenderText {#text} at (10,45) size 10x10
                 text run at (10,45) width 10: "y"
           RenderText {#text} at (80,100) size 20x20

@@ -16,7 +16,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 20x19
                 text run at (2,2) width 20: "foo"
       RenderBlock (anonymous) at (0,50) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,70) size 500x30 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 498x28
           RenderTableRow {TR} at (0,2) size 498x24
@@ -30,7 +30,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 92x19
                 text run at (2,2) width 92: "foo foo foo foo"
       RenderBlock (anonymous) at (0,100) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,120) size 500x90 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 498x88
           RenderTableRow {TR} at (0,2) size 498x84
@@ -47,7 +47,7 @@ layer at (0,0) size 800x600
                 text run at (2,42) width 20: "foo"
                 text run at (2,62) width 20: "foo"
       RenderBlock (anonymous) at (0,210) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
       RenderTable {TABLE} at (0,230) size 784x30 [border: (1px outset #000000)]
         RenderTableSection {TBODY} at (1,1) size 782x28
           RenderTableRow {TR} at (0,2) size 782x24
@@ -61,4 +61,4 @@ layer at (0,0) size 800x600
               RenderText {#text} at (370,2) size 93x19
                 text run at (370,2) width 93: "foo foo foo foo"
       RenderBlock (anonymous) at (0,260) size 784x20
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19

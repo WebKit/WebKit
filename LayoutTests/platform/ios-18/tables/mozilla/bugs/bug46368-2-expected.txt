@@ -15,12 +15,12 @@ layer at (0,0) size 800x600
                 text run at (253,17) width 28: "dual"
                 text run at (2,40) width 124: "MPL/GPL license. "
                 text run at (125,40) width 141: "See the for more info."
-              RenderBR {BR} at (265,40) size 1x19
+              RenderLineBreak {BR} at (265,40) size 1x19
             RenderTableCell {TD} at (308,21) size 472x24 [border: (1px inset #000000)] [r=0 c=1 rs=1 cs=1]
               RenderText {#text} at (2,21) size 245x19
                 text run at (2,2) width 245: "foo bar foo bar foo bar foo bar foo bar"
       RenderBlock (anonymous) at (0,68) size 784x43
-        RenderBR {BR} at (0,0) size 0x19
+        RenderLineBreak {BR} at (0,0) size 0x19
         RenderButton {INPUT} at (0,21) size 60x20 [color=#FFFFFF] [bgcolor=#007AFF] [border: (1px solid #FFFFFF)]
           RenderText {#text} at (12,3) size 36x14
             text run at (12,3) width 36: "Reload"
