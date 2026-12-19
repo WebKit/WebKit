@@ -61,6 +61,7 @@
 #include "XRRenderStateInit.h"
 #include "XRSessionEvent.h"
 #include "XRTransientInputHitTestOptionsInit.h"
+#include <wtf/Borrow.h>
 #include <wtf/HashSet.h>
 #include <wtf/RefPtr.h>
 #include <wtf/SystemTracing.h>
@@ -140,7 +141,7 @@ const WebXRRenderState& WebXRSession::renderState() const
 const Vector<String> WebXRSession::enabledFeatures() const
 {
     Vector<String> enabledFeatureArray;
-    for (const auto& feature : m_requestedFeatures) {
+    for (const auto& feature : borrow(m_requestedFeatures)) {
         String sessionFeature = PlatformXR::sessionFeatureDescriptor(feature);
         if (sessionFeature != ""_s)
             enabledFeatureArray.append(WTF::move(sessionFeature));
@@ -209,7 +210,7 @@ ExceptionOr<void> WebXRSession::updateRenderState(const XRRenderStateInit& newSt
     // https://www.w3.org/TR/webxrlayers-1/#updaterenderstatechanges
 #if ENABLE(WEBXR_LAYERS)
     else if (newState.layers) {
-        for (auto& layer : *newState.layers) {
+        for (auto& layer : borrow(*newState.layers)) {
             if (layer->isDestroyed())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot set a destroyed layer in the layers list."_s };
         }
@@ -230,10 +231,10 @@ ExceptionOr<void> WebXRSession::updateRenderState(const XRRenderStateInit& newSt
             if (i != newState.layers->reverseFind(layer))
                 return Exception { ExceptionCode::TypeError, "Cannot set the same XRLayer instance multiple times in the layers array."_s };
 
-            if (auto* compositionLayer = dynamicDowncast<XRCompositionLayer>(layer); compositionLayer && compositionLayer->session() != this)
+            if (RefPtr compositionLayer = dynamicDowncast<XRCompositionLayer>(layer); compositionLayer && compositionLayer->session() != this)
                 return Exception { ExceptionCode::TypeError, "XRCompositionLayer's session does not match the XRSession."_s };
 
-            if (auto* webGLLayer = dynamicDowncast<WebXRWebGLLayer>(layer); webGLLayer && webGLLayer->session() != this)
+            if (RefPtr webGLLayer = dynamicDowncast<WebXRWebGLLayer>(layer); webGLLayer && webGLLayer->session() != this)
                 return Exception { ExceptionCode::TypeError, "XRWebGLLayer's session does not match the XRSession."_s };
         }
 

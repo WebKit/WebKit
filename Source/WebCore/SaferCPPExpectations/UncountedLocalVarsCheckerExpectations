@@ -1,4 +1,1 @@
-[ macOS ] Modules/webxr/WebXRSession.cpp
-[ macOS ] Modules/webxr/XRWebGLBinding.cpp
 rendering/RenderLayer.cpp
-[ macOS ] rendering/RenderLayerCompositor.cpp

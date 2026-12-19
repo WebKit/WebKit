@@ -51,6 +51,7 @@
 #include "WebXRSession.h"
 #include "XRReferenceSpaceType.h"
 #include "XRSessionInit.h"
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -227,7 +228,7 @@ bool WebXRSystem::inlineSessionRequestIsAllowedForGlobalObject(LocalDOMWindow& g
         if (features.isEmpty())
             return true;
         if (features.size() == 1) {
-            auto sessionFeature = PlatformXR::parseSessionFeatureDescriptor(features.first());
+            auto sessionFeature = PlatformXR::parseSessionFeatureDescriptor(borrow(features)->first());
             if (sessionFeature && *sessionFeature == PlatformXR::SessionFeature::ReferenceSpaceTypeViewer)
                 return true;
         }
@@ -380,7 +381,7 @@ std::optional<WebXRSystem::ResolvedRequestedFeatures> WebXRSystem::resolveReques
     enum class ParsingMode { Strict, Loose };
     auto parseFeatures = [this, &device, mode, &resolvedFeatures, &previouslyEnabled](const Vector<String>& sessionFeatures, ParsingMode parsingMode) -> bool {
         bool returnOnFailure = parsingMode == ParsingMode::Strict;
-        for (const auto& sessionFeature : sessionFeatures) {
+        for (const auto& sessionFeature : borrow(sessionFeatures)) {
             // 1. If the feature is null, continue to the next entry.
             if (sessionFeature.isNull())
                 continue;

@@ -954,9 +954,9 @@ public:
 
 #if ENABLE(SPATIAL_PORTAL)
     SpatialPortalController& ensureSpatialPortalController();
-    WEBCORE_EXPORT SpatialPortalController* spatialPortalController() const;
+    NODELETE WEBCORE_EXPORT SpatialPortalController* spatialPortalController() const;
     void clearSpatialPortalController();
-    WEBCORE_EXPORT bool establishesSpatialPortal() const;
+    NODELETE WEBCORE_EXPORT bool establishesSpatialPortal() const;
 #endif
 
 protected:

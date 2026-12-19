@@ -1,6 +1,0 @@
-[ macOS ] Modules/model-element/HTMLModelElement.cpp
-[ macOS ] css/CSSEnvironmentMapRule.cpp
-css/calc/CSSCalcTree+Parser.cpp
-[ macOS ] platform/mac/ScrollingEffectsController.mm
-[ macOS ] rendering/RenderLayerCompositor.cpp
-testing/Internals.cpp

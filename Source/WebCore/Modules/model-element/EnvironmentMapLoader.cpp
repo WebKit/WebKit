@@ -74,12 +74,12 @@ std::optional<URL> resolvedEnvironmentMapURL(const Element& element, const Style
         return resolver->ruleSets().authorStyle().environmentMapRuleForName(ruleName);
     };
 
-    const Style::Scope& elementScope = Style::Scope::forNode(element);
+    CheckedRef elementScope = Style::Scope::forNode(element);
     RefPtr rule = ruleForName(elementScope);
 
     if (!rule) {
         const Style::Scope& documentScope = element.document().styleScope();
-        if (&documentScope != &elementScope)
+        if (&documentScope != elementScope.ptr())
             rule = ruleForName(documentScope);
     }
 
@@ -122,7 +122,7 @@ void EnvironmentMapLoader::load(Element& element, const URL& url, LoadCompletion
 
     m_completionHandler = WTF::move(completionHandler);
 
-    auto resource = protect(element.document().cachedResourceLoader())->requestEnvironmentMapResource(createEnvironmentMapResourceRequest(element, url));
+    auto resource = protect(protect(element.document())->cachedResourceLoader())->requestEnvironmentMapResource(createEnvironmentMapResourceRequest(element, url));
     if (!resource.has_value()) {
         complete(nullptr);
         return;
@@ -130,7 +130,7 @@ void EnvironmentMapLoader::load(Element& element, const URL& url, LoadCompletion
 
     m_data.empty();
     m_resource = resource.value();
-    m_resource->addClient(*this);
+    protect(m_resource)->addClient(*this);
 }
 
 void EnvironmentMapLoader::cancel()
@@ -145,7 +145,7 @@ void EnvironmentMapLoader::clearResource()
     if (!m_resource)
         return;
 
-    m_resource->removeClient(*this);
+    protect(m_resource)->removeClient(*this);
     m_resource = nullptr;
 }
 

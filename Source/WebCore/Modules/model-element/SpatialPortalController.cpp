@@ -92,6 +92,7 @@
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <array>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/RefCounted.h>
 #include <wtf/Vector.h>
 #include <wtf/text/MakeString.h>
@@ -288,7 +289,7 @@ private:
         CheckedPtr controller = m_controller.get();
         if (!controller)
             return { };
-        for (auto& entry : entries)
+        for (auto& entry : borrow(entries))
             controller->viewportIntersectionChanged(entry->isIntersecting());
         return { };
     }
@@ -386,7 +387,7 @@ void SpatialPortalController::resumeFromDocumentSuspension()
 
     // Defer model backing creation until after CachedPage::restore() finishes so
     // synchronous GPUProcess IPC does not block navigation completion.
-    element->document().eventLoop().queueTask(TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
+    protect(element->document())->queueTask(TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
         CheckedPtr controller = weakThis;
         if (!controller || controller->m_isSuspended || controller->m_isBeingDestroyed)
             return;
@@ -544,8 +545,9 @@ void SpatialPortalController::observePortalVisibility()
     Ref document = element->document();
 
     if (!m_visibilityChangeClient) {
-        m_visibilityChangeClient = PortalVisibilityChangeClient::create(*this);
-        document->registerForVisibilityStateChangedCallbacks(*m_visibilityChangeClient);
+        Ref visibilityChangeClient = PortalVisibilityChangeClient::create(*this);
+        m_visibilityChangeClient = visibilityChangeClient.copyRef();
+        document->registerForVisibilityStateChangedCallbacks(visibilityChangeClient);
     }
 
     if (m_intersectionObserver)
@@ -558,7 +560,7 @@ void SpatialPortalController::observePortalVisibility()
         return;
 
     m_intersectionObserver = observer.returnValue().ptr();
-    m_intersectionObserver->observe(*element);
+    protect(m_intersectionObserver)->observe(*element);
 }
 
 void SpatialPortalController::stopObservingPortalVisibility()
@@ -568,7 +570,7 @@ void SpatialPortalController::stopObservingPortalVisibility()
 
     if (RefPtr client = std::exchange(m_visibilityChangeClient, nullptr)) {
         if (RefPtr element = m_portalElement.get())
-            element->document().unregisterForVisibilityStateChangedCallbacks(*client);
+            protect(element->document())->unregisterForVisibilityStateChangedCallbacks(*client);
     }
 
     m_isIntersectingViewport = false;
@@ -656,16 +658,17 @@ ModelPlayer* SpatialPortalController::ensureModelPlayer()
         lazyInitialize(m_playerClient, PortalModelPlayerClient::create(*this));
 
     m_modelPlayer = provider->createModelPlayer(*m_playerClient);
-    if (!m_modelPlayer)
+    RefPtr modelPlayer = m_modelPlayer;
+    if (!modelPlayer)
         return nullptr;
 
-    m_modelPlayer->setPortalTransform(m_portalTransform);
-    m_modelPlayer->setPortalAction(m_portalAction);
+    modelPlayer->setPortalTransform(m_portalTransform);
+    modelPlayer->setPortalAction(m_portalAction);
     if (m_portalAction == PortalActionKind::Orbit && m_savedPortalOrbitRotation)
-        m_modelPlayer->setPortalOrbitRotation(*m_savedPortalOrbitRotation);
+        modelPlayer->setPortalOrbitRotation(*m_savedPortalOrbitRotation);
 
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
-    pushEnvironmentMapToPlayer(*m_modelPlayer);
+    pushEnvironmentMapToPlayer(*modelPlayer);
 #endif
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
@@ -687,10 +690,10 @@ void SpatialPortalController::updatePortalTransform()
 
 void SpatialPortalController::updatePortalTransform(const RenderBox& box)
 {
-    auto& style = box.style();
-    auto& portalTransform = style.portalTransform();
+    CheckedRef style = box.style();
+    auto& portalTransform = style->portalTransform();
     auto referenceSize = FloatSize { box.borderBoxSize() };
-    auto zoom = style.usedZoomForLength();
+    auto zoom = style->usedZoomForLength();
 
     UsedPortalTransform used { .fitsContent = portalTransform.hasAuto() };
     portalTransform.applyBeforeAuto(used.transformBeforeAuto, referenceSize, zoom);
@@ -745,9 +748,9 @@ static PortalActionKind usedPortalActionKind(PortalActionKind portalAction, cons
 
 void SpatialPortalController::updatePortalTransformAndAction(const RenderBox& box)
 {
-    auto& style = box.style();
+    CheckedRef style = box.style();
     updatePortalTransform(box);
-    setPortalAction(usedPortalActionKind(portalActionKind(style.portalAction()), style.portalTransform()));
+    setPortalAction(usedPortalActionKind(portalActionKind(style->portalAction()), style->portalTransform()));
 }
 
 static bool isNestedInsideSpatialPortal(const Element& element)
@@ -819,7 +822,7 @@ void SpatialPortalController::updatePromotedChildren(Vector<PortalPromotedChild>
 
     bool hadPromotedChildren = !m_promotedChildren.isEmpty();
     m_promotedChildren = WTF::move(children);
-    for (auto& child : m_promotedChildren)
+    for (auto& child : borrow(m_promotedChildren))
         m_previouslyPromotedChildRoots.add(child.rootNodeID);
     scheduleAnchorUpdate();
 
@@ -857,7 +860,7 @@ bool SpatialPortalController::hostsPromotedChild(NodeIdentifier rootNodeID) cons
 Vector<NodeIdentifier> SpatialPortalController::promotedChildRoots() const
 {
     Vector<NodeIdentifier> roots;
-    for (auto& child : m_promotedChildren) {
+    for (auto& child : borrow(m_promotedChildren)) {
         if (!roots.contains(child.rootNodeID))
             roots.append(child.rootNodeID);
     }
@@ -871,14 +874,16 @@ unsigned SpatialPortalController::numberOfHostedPromotedChildren() const
     });
 }
 
-static RenderLayer* layerForNode(NodeIdentifier nodeID)
+static CheckedPtr<RenderLayer> layerForNode(NodeIdentifier nodeID)
 {
     RefPtr element = dynamicDowncast<Element>(Node::fromIdentifier(nodeID));
     if (!element)
         return nullptr;
 
-    auto* renderer = dynamicDowncast<RenderLayerModelObject>(element->renderer());
-    return renderer ? renderer->layer() : nullptr;
+    CheckedPtr renderer = dynamicDowncast<RenderLayerModelObject>(element->renderer());
+    if (!renderer)
+        return nullptr;
+    return renderer->layer();
 }
 
 void SpatialPortalController::hostedPromotedChildrenDidChange()
@@ -923,7 +928,7 @@ void SpatialPortalController::notifySelectionProjectionChanged()
         return;
 
     frame->selection().setCaretRectNeedsUpdate();
-    if (auto* client = frame->editor().client())
+    if (CheckedPtr client = frame->editor().client())
         client->respondToChangedSelection(frame.get());
 }
 
@@ -1074,7 +1079,7 @@ std::optional<Vector<PortalHostedLayerSelection>> SpatialPortalController::compu
     Color tintColor = SRGBA<uint8_t> { 0, 122, 255, 255 };
     if (selection.hasEditableStyle()) {
         if (RefPtr editableRoot = selection.rootEditableElement(); editableRoot && editableRoot->renderer()) {
-            Color customColor = CaretBase::computeCaretColor(editableRoot->renderer()->style(), editableRoot.get());
+            Color customColor = CaretBase::computeCaretColor(protect(editableRoot->renderer()->style()), editableRoot.get());
             if (customColor.isValid()) {
                 if (!customColor.isVisible())
                     return Vector<PortalHostedLayerSelection> { };
@@ -1176,7 +1181,7 @@ std::optional<Vector<PortalHostedLayerSelection>> SpatialPortalController::compu
             if (const auto* hostedChild = findPromotedChild(targetNodeID)) {
                 if (CheckedPtr hostedRenderer = hostedRendererForNode(targetNodeID)) {
                     auto geometries = RenderObject::collectSelectionGeometries(*selectedRange).geometries;
-                    for (const auto& geometry : geometries) {
+                    for (const auto& geometry : borrow(geometries)) {
                         FloatRect unprojected = hostedRenderer->absoluteToLocalQuad(geometry.quad(), MapCoordinatesMode::UseTransforms).boundingBox();
                         if (unprojected.isEmpty())
                             continue;
@@ -1194,12 +1199,13 @@ std::optional<Vector<PortalHostedLayerSelection>> SpatialPortalController::compu
     }
 
     if (frame->editor().hasComposition()) {
-        if (auto compositionRange = frame->editor().compositionRange()) {
+        if (auto compositionRange = protect(frame->editor())->compositionRange()) {
             CheckedPtr compositionRenderer = compositionRange->start.container->renderer();
             auto targetNodeID = compositionRenderer ? findOwningHostedNodeID(*compositionRenderer) : selectedRootNodeID;
             if (const auto* hostedChild = findPromotedChild(targetNodeID)) {
                 if (CheckedPtr hostedRenderer = hostedRendererForNode(targetNodeID)) {
-                    for (const auto& geometry : RenderObject::collectSelectionGeometries(*compositionRange).geometries) {
+                    auto geometries = RenderObject::collectSelectionGeometries(*compositionRange).geometries;
+                    for (const auto& geometry : borrow(geometries)) {
                         FloatRect unprojected = hostedRenderer->absoluteToLocalQuad(geometry.quad(), MapCoordinatesMode::UseTransforms).boundingBox();
                         if (unprojected.isEmpty())
                             continue;
@@ -1449,7 +1455,7 @@ std::optional<TransformationMatrix> SpatialPortalController::transformForHostedL
             return std::nullopt;
 
         std::optional<TransformationMatrix> animatedTransform;
-        if (owner && owner->transform() && owner->compositor().isRunningTransformAnimation(owner->renderer())) {
+        if (owner && owner->transform() && protect(owner->compositor())->isRunningTransformAnimation(owner->renderer())) {
             animatedTransform = owner->currentTransform(Style::TransformResolver::individualTransformOperations);
             if (isAnimating)
                 *isAnimating = true;
@@ -1485,7 +1491,7 @@ TransformationMatrix SpatialPortalController::transformForPromotedChild(RenderLa
     if (!layer || !layer->transform())
         return { };
 
-    if (!layer->compositor().isRunningTransformAnimation(renderer))
+    if (!protect(layer->compositor())->isRunningTransformAnimation(renderer))
         return *layer->transform();
 
     auto animatedStyle = renderer.animatedStyle();
@@ -1527,7 +1533,7 @@ bool SpatialPortalController::refreshPromotedChildTransforms()
 {
     bool didChange = false;
     bool isAnimating = false;
-    for (auto& child : m_promotedChildren) {
+    for (auto& child : borrow(m_promotedChildren)) {
         CheckedPtr layer = layerForNode(child.nodeID);
         CheckedPtr promotedChild = layerForNode(child.rootNodeID);
         if (!layer || !promotedChild)
@@ -1568,7 +1574,7 @@ void SpatialPortalController::environmentMapStyleDidChange()
     if (!element)
         return;
 
-    element->document().queueTask(TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
+    protect(element->document())->queueTask(TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
         if (CheckedPtr controller = weakThis.get())
             controller->updateEnvironmentMap();
     });
@@ -2259,7 +2265,7 @@ void SpatialPortalController::updatePromotedChildAnchors(const AnchorsByName& an
             continue;
 
         auto& state = m_promotedChildAnchors.add(rootNodeID, PromotedChildAnchor { }).iterator->value;
-        auto anchor = resolvedAnchor(*element, renderer->style(), anchorsByName, state.anchorWarningIssued);
+        auto anchor = resolvedAnchor(*element, protect(renderer->style()), anchorsByName, state.anchorWarningIssued);
         if (state.anchorNode == anchor.node && state.anchorPlacement == anchor.placement)
             continue;
 
@@ -2415,7 +2421,7 @@ bool SpatialPortalController::isPortalVisible() const
     if (m_presentationMode != ModelPresentationMode::Inline)
         return true;
 #endif
-    return !element->document().hidden() && m_isIntersectingViewport;
+    return !protect(element->document())->hidden() && m_isIntersectingViewport;
 }
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)

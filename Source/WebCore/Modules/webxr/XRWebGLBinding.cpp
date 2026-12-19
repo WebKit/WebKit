@@ -326,7 +326,7 @@ ExceptionOr<void> XRWebGLBinding::validateCompositionLayerDimensions(const XRLay
 
     uint64_t maxTextureSize = WTF::switchOn(m_context,
         [](const Ref<WebGLRenderingContextBase>& baseContext) -> uint64_t {
-            auto* context = baseContext->graphicsContextGL();
+            RefPtr context = baseContext->graphicsContextGL();
             return context ? std::max(context->maxTextureSize(), 0) : 0;
         });
     uint64_t textureWidth = init.viewPixelWidth;

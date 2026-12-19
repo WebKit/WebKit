@@ -37,6 +37,7 @@
 #include "WebGLRenderingContext.h"
 #include "WebGLRenderingContextBase.h"
 #include "WebGLUtilities.h"
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 #include <wtf/SystemTracing.h>
 
@@ -482,7 +483,7 @@ bool WebXROpaqueFramebuffer::setupFramebuffer(GraphicsContextGL& gl, const Platf
     if (foveationChange) {
         if (m_usingFoveation) {
             const auto& frmd = data.foveationRateMapDesc;
-            if (!gl.addFoveation(leftPhysicalSize, rightPhysicalSize, frmd.screenSize, frmd.horizontalSamplesLeft, frmd.verticalSamples, frmd.horizontalSamplesRight))
+            if (!gl.addFoveation(leftPhysicalSize, rightPhysicalSize, frmd.screenSize, borrow(frmd.horizontalSamplesLeft)->span(), borrow(frmd.verticalSamples)->span(), borrow(frmd.horizontalSamplesRight)->span()))
                 return false;
             gl.enableFoveation(m_drawAttachments.colorBuffer);
         } else

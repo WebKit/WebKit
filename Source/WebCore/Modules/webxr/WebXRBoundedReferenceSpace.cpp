@@ -35,6 +35,7 @@
 #include "ScriptWrappableInlines.h"
 #include "WebXRRigidTransform.h"
 #include "WebXRSession.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -109,7 +110,7 @@ void WebXRBoundedReferenceSpace::updateIfNeeded()
     if (frameData.stageParameters.bounds.size() >= MinimumBoundsVertices) {
         // Each point has to multiplied by the inverse of originOffset.
         auto transform = valueOrDefault(originOffset().rawTransform().inverse());
-        for (auto& point : frameData.stageParameters.bounds) {
+        for (auto& point : borrow(frameData.stageParameters.bounds)) {
             auto mappedPoint = transform.mapPoint(FloatPoint3D(point.x(), 0.0, point.y()));
             m_boundsGeometry.append(DOMPointReadOnly::create(quantize(mappedPoint.x()), quantize(mappedPoint.y()), quantize(mappedPoint.z()), 1.0));
         }

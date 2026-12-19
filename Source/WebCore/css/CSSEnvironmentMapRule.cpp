@@ -113,7 +113,7 @@ String CSSEnvironmentMapRule::src() const
 
 String CSSEnvironmentMapRule::cssText() const
 {
-    auto declarations = m_environmentMapRule->properties().asText(CSS::defaultSerializationContext());
+    auto declarations = protect(m_environmentMapRule->properties())->asText(CSS::defaultSerializationContext());
     if (declarations.isEmpty())
         return "@environment-map { }"_s;
 

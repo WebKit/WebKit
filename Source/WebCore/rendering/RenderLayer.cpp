@@ -5054,20 +5054,20 @@ bool RenderLayer::ignoresParentPerspectiveInSpatialPortalScene() const
     return false;
 }
 
-RenderLayer* RenderLayer::enclosingHostedSpatialPortalChildLayer() const
+CheckedPtr<RenderLayer> RenderLayer::enclosingHostedSpatialPortalChildLayer() const
 {
-    auto* promotedChild = RenderLayerCompositor::promotedSpatialPortalChildForLayer(const_cast<RenderLayer&>(*this));
-    if (!promotedChild || !CheckedPtr { promotedChild }->isHostedInSpatialPortalScene())
+    CheckedPtr promotedChild = RenderLayerCompositor::promotedSpatialPortalChildForLayer(const_cast<RenderLayer&>(*this));
+    if (!promotedChild || !promotedChild->isHostedInSpatialPortalScene())
         return nullptr;
     return promotedChild;
 }
 
-RenderLayer* RenderLayer::enclosingSpatialPortalLayerIfHosted() const
+CheckedPtr<RenderLayer> RenderLayer::enclosingSpatialPortalLayerIfHosted() const
 {
     CheckedPtr promotedChild = enclosingHostedSpatialPortalChildLayer();
     if (!promotedChild)
         return nullptr;
-    return const_cast<RenderLayer*>(RenderLayerCompositor::spatialPortalForPromotedChild(*promotedChild));
+    return const_cast<RenderLayer*>(RenderLayerCompositor::spatialPortalForPromotedChild(*promotedChild).get());
 }
 
 static LayoutSize rendererOffsetInPortal(const RenderLayerModelObject& childRenderer, const RenderLayerModelObject& portalRenderer)

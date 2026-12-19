@@ -29,6 +29,7 @@
 #include <WebCore/DigitalCredentialPresentationProtocol.h>
 #include <algorithm>
 #include <optional>
+#include <wtf/Borrow.h>
 #include <wtf/Variant.h>
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
@@ -119,10 +120,10 @@ inline bool isWithinOpenID4VPRequestLimits(const ValidatedOpenID4VPRequestObject
         return addElement() && std::ranges::all_of(strings, addString);
     };
 
-    for (auto& credential : request.credentials) {
+    for (auto& credential : borrow(request.credentials)) {
         if (!addElement() || !addString(credential.identifier) || !addString(credential.documentType) || !addStrings(credential.verifiableCredentialTypes))
             return false;
-        for (auto& trustedAuthority : credential.trustedAuthorities) {
+        for (auto& trustedAuthority : borrow(credential.trustedAuthorities)) {
             if (!addStrings(trustedAuthority.values))
                 return false;
         }
@@ -140,16 +141,16 @@ inline bool isWithinOpenID4VPRequestLimits(const ValidatedOpenID4VPRequestObject
                     return false;
             }
         }
-        for (auto& claimSet : credential.claimSets) {
+        for (auto& claimSet : borrow(credential.claimSets)) {
             if (!addStrings(claimSet))
                 return false;
         }
     }
 
-    for (auto& credentialSet : request.credentialSets) {
+    for (auto& credentialSet : borrow(request.credentialSets)) {
         if (!addElement())
             return false;
-        for (auto& option : credentialSet.options) {
+        for (auto& option : borrow(credentialSet.options)) {
             if (!addStrings(option))
                 return false;
         }

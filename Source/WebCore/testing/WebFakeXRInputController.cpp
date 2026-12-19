@@ -31,6 +31,7 @@
 #include "WebFakeXRDevice.h"
 #include "XRHandJoint.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -98,7 +99,7 @@ void WebFakeXRInputController::reconnect()
 void WebFakeXRInputController::setSupportedButtons(const Vector<FakeXRButtonStateInit>& buttons)
 {
     m_buttons.clear();
-    for (auto& button : buttons)
+    for (auto& button : borrow(buttons))
         m_buttons.add(button.buttonType, button);
 }
 

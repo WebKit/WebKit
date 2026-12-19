@@ -218,14 +218,14 @@ public:
 
     std::optional<RubberbandingState> captureRubberbandingState() const;
     bool restoreRubberbandingState(const RubberbandingState&);
-    NODELETE bool shouldAttemptRubberbandingRestoration(const RubberbandingState&);
+    bool shouldAttemptRubberbandingRestoration(const RubberbandingState&);
 #if HAVE(APPKIT_GESTURES_SUPPORT)
-    NODELETE FloatSize computeDampedStretchDelta(FloatSize delta, bool horizontalDeltaOpposesStretch, bool verticalDeltaOpposesStretch);
-    NODELETE float deltaAdjustedForRefreshController(float generalDampedHeight, float verticalDelta, float verticalStretch, bool verticalDeltaOpposesStretch);
+    FloatSize computeDampedStretchDelta(FloatSize delta, bool horizontalDeltaOpposesStretch, bool verticalDeltaOpposesStretch);
+    float deltaAdjustedForRefreshController(float generalDampedHeight, float verticalDelta, float verticalStretch, bool verticalDeltaOpposesStretch);
 
     float rubberbandHyperbolicCoefficientForTesting() const { return m_rubberbandHyperbolicCoefficient; }
 #else
-    NODELETE FloatSize deltaAdjustedForRefreshController(const FloatSize& adjustedDelta, bool);
+    FloatSize deltaAdjustedForRefreshController(const FloatSize& adjustedDelta, bool);
 #endif
 #endif
 

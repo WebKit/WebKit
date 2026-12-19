@@ -32,6 +32,7 @@
 #include "Logging.h"
 #include "WebGLRenderingContextBase.h"
 #include "WebGLUtilities.h"
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 #include <wtf/SystemTracing.h>
 
@@ -202,9 +203,9 @@ void WebXRWebGLSharedImageSwapchain::releaseTexturesAtIndex(size_t index)
 
 
     if (RefPtr gl = m_context->graphicsContextGL())
-        m_displayImagesSets[index].release(*gl);
+        borrow(m_displayImagesSets)[index].release(*gl);
     else
-        m_displayImagesSets[index].leakObject();
+        borrow(m_displayImagesSets)[index].leakObject();
 }
 
 static void createAndBindCompositorTexture(GL& gl, WebXRExternalImage& externalImage, GCGLenum internalFormat, GL::ExternalImageSource source, GCGLint layer)
@@ -328,7 +329,7 @@ void WebXRExternalImage::leakObject()
 
 bool WebXRWebGLSharedImageSwapchain::allTexturesAreBound() const
 {
-    return m_displayImagesSets.size() == m_imageCount && std::all_of(m_displayImagesSets.begin(), m_displayImagesSets.end(), [](const auto& imageSet) {
+    return m_displayImagesSets.size() == m_imageCount && std::ranges::all_of(borrow(m_displayImagesSets), [](const auto& imageSet) {
         return imageSet && imageSet.colorBuffer.tex;
     });
 }
@@ -479,7 +480,7 @@ void WebXRWebGLStaticImageSwapchain::endFrame(PlatformXR::DeviceLayer&)
 bool WebXRWebGLStaticImageSwapchain::allTexturesAreBound() const
 {
     size_t expected = m_imageAttributes.textureType == GL::TEXTURE_CUBE_MAP ? m_imageCount * m_imageAttributes.arrayLength : m_imageCount;
-    return m_textures.size() == expected && std::all_of(m_textures.begin(), m_textures.end(), [](const auto& texture) {
+    return m_textures.size() == expected && std::ranges::all_of(borrow(m_textures), [](const auto& texture) {
         return texture;
     });
 }
@@ -511,7 +512,7 @@ void WebXRWebGLMultiTextureSwapchain::releaseResources()
 
 void WebXRWebGLMultiTextureSwapchain::TextureSet::release(GraphicsContextGL& gl)
 {
-    for (auto& texture : renderTextures) {
+    for (auto& texture : borrow(renderTextures)) {
         if (texture)
             gl.deleteTexture(texture);
     }
@@ -545,9 +546,9 @@ void WebXRWebGLMultiTextureSwapchain::releaseTexturesAtIndex(size_t index)
         return;
 
     if (RefPtr gl = m_context->graphicsContextGL())
-        m_textureSets[index].release(*gl);
+        borrow(m_textureSets)[index].release(*gl);
     else
-        m_textureSets[index].leakObject();
+        borrow(m_textureSets)[index].leakObject();
 }
 
 const WebXRExternalImages* WebXRWebGLMultiTextureSwapchain::reusableTextures(const PlatformXR::FrameData::ExternalTextureData& textureData) const
@@ -589,7 +590,7 @@ void WebXRWebGLMultiTextureSwapchain::endFrame(PlatformXR::DeviceLayer& layerDat
 
 bool WebXRWebGLMultiTextureSwapchain::allTexturesAreBound() const
 {
-    return m_textureSets.size() == m_imageCount && std::all_of(m_textureSets.begin(), m_textureSets.end(), [](const auto& set) {
+    return m_textureSets.size() == m_imageCount && std::ranges::all_of(borrow(m_textureSets), [](const auto& set) {
         return static_cast<bool>(set);
     });
 }
@@ -619,7 +620,8 @@ void WebXRWebGLTextureArraySwapchain::bindCompositorTexturesForDisplay(GraphicsC
         return;
     }
 
-    auto& currentSet = m_textureSets[m_currentImageIndex];
+    Borrow textureSets { m_textureSets };
+    auto& currentSet = textureSets[m_currentImageIndex];
 
     // If the shared image is already bound (reusable), only create the array texture if needed.
     auto* reusable = reusableTextures(*(layerData.textureData));
@@ -657,7 +659,8 @@ void WebXRWebGLTextureArraySwapchain::bindCompositorTexturesForDisplay(GraphicsC
 
 void WebXRWebGLTextureArraySwapchain::blitToSharedImage(GraphicsContextGL& gl)
 {
-    auto& currentSet = m_textureSets[m_currentImageIndex];
+    Borrow textureSets { m_textureSets };
+    auto& currentSet = textureSets[m_currentImageIndex];
     if (currentSet.renderTextures.isEmpty() || !currentSet.sharedImage.colorBuffer.tex)
         return;
 
@@ -721,7 +724,8 @@ void WebXRWebGLCubeSwapchain::bindCompositorTexturesForDisplay(GraphicsContextGL
         return;
     }
 
-    auto& currentSet = m_textureSets[m_currentImageIndex];
+    Borrow textureSets { m_textureSets };
+    auto& currentSet = textureSets[m_currentImageIndex];
 
     auto* reusable = reusableTextures(*(layerData.textureData));
     if (!reusable) {
@@ -758,7 +762,8 @@ void WebXRWebGLCubeSwapchain::bindCompositorTexturesForDisplay(GraphicsContextGL
 
 void WebXRWebGLCubeSwapchain::blitToSharedImage(GraphicsContextGL& gl)
 {
-    auto& currentSet = m_textureSets[m_currentImageIndex];
+    Borrow textureSets { m_textureSets };
+    auto& currentSet = textureSets[m_currentImageIndex];
     if (currentSet.renderTextures.isEmpty() || !currentSet.sharedImage.colorBuffer.tex)
         return;
 

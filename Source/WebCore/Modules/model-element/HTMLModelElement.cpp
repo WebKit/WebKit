@@ -1381,7 +1381,7 @@ void HTMLModelElement::attributeChanged(const QualifiedName& name, const AtomStr
     if (name == srcAttr || name == surfacecolorAttr)
         sourcesChanged();
     else if (name == interactiveAttr) {
-        if (auto* modelPlayer = m_modelPlayer.get())
+        if (RefPtr modelPlayer = m_modelPlayer)
             modelPlayer->setInteractionEnabled(isInteractive());
     }
 #if ENABLE(MODEL_ELEMENT_ANIMATIONS_CONTROL)
@@ -1662,8 +1662,8 @@ WebCore::StageModeOperation HTMLModelElement::stageMode() const
 void HTMLModelElement::updateStageMode()
 {
     auto mode = stageMode();
-    if (m_modelPlayer)
-        m_modelPlayer->setStageMode(mode);
+    if (RefPtr modelPlayer = m_modelPlayer)
+        modelPlayer->setStageMode(mode);
 
 #if ENABLE(TOUCH_EVENTS)
     if (!m_eventListener)

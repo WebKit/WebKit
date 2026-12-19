@@ -1842,13 +1842,13 @@ public:
 #endif
 
 #if ENABLE(SPATIAL_PORTAL)
-    NODELETE unsigned numberOfHostedModelsInSpatialPortal(Element&);
+    unsigned numberOfHostedModelsInSpatialPortal(Element&);
     unsigned numberOfHostedPromotedChildrenInSpatialPortal(Element&);
-    NODELETE bool establishesSpatialPortal(Element&);
-    NODELETE RefPtr<Element> spatialPortalAnchorForModel(HTMLModelElement&);
+    bool establishesSpatialPortal(Element&);
+    RefPtr<Element> spatialPortalAnchorForModel(HTMLModelElement&);
     RefPtr<Element> spatialPortalAnchorForPromotedChild(Element&);
-    NODELETE std::optional<Vector<double>> spatialPortalResolvedTransform(Element&);
-    NODELETE String effectiveEnvironmentMap(Element&);
+    std::optional<Vector<double>> spatialPortalResolvedTransform(Element&);
+    String effectiveEnvironmentMap(Element&);
 #endif
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
@@ -1869,7 +1869,7 @@ public:
     void testAsyncIterator(JSDOMGlobalObject&, JSC::JSValue, IteratorResultPromise&&);
 
 #if ENABLE(WIRELESS_PLAYBACK_MEDIA_PLAYER)
-    NODELETE MockMediaDeviceRouteController& mockMediaDeviceRouteController();
+    MockMediaDeviceRouteController& mockMediaDeviceRouteController();
 #endif
 
 private:

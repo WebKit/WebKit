@@ -1,6 +1,3 @@
-[ macOS ] Modules/webxr/WebXROpaqueFramebuffer.cpp
-[ macOS ] Modules/webxr/WebXRSystem.cpp
-[ macOS ] Modules/webxr/WebXRWebGLSwapchain.cpp
 animation/BlendingKeyframes.cpp
 animation/KeyframeEffect.cpp
 animation/KeyframeInterpolation.cpp

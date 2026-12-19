@@ -35,6 +35,7 @@
 #include "XRInputSourceEvent.h"
 #include "XRInputSourcesChangeEvent.h"
 #include <algorithm>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -169,7 +170,7 @@ void WebXRInputSourceArray::handleAddedOrUpdatedInputSources(MonotonicTime times
     if (!document)
         return;
 
-    for (auto& inputSource : inputSources) {
+    for (auto& inputSource : borrow(inputSources)) {
         auto index = m_inputSources.findIf([&inputSource](auto& item) { return item->handle() == inputSource.handle; });
         if (index == notFound) {
             // When new XR input sources become available for XRSession session, the user agent MUST run the following steps:

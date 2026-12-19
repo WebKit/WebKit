@@ -189,7 +189,7 @@ public:
     NODELETE WEBCORE_EXPORT bool supportsDragging() const;
     bool isDraggableIgnoringAttributes() const final;
 
-    NODELETE WEBCORE_EXPORT bool isInteractive() const;
+    WEBCORE_EXPORT bool isInteractive() const;
 
 #if ENABLE(MODEL_ELEMENT_ANIMATIONS_CONTROL)
     double playbackRate() const { return m_playbackRate; }
@@ -269,7 +269,7 @@ private:
     void modelDidChange();
     void createModelPlayer();
     void deleteModelPlayer();
-    NODELETE void deletePendingModelPlayer();
+    void deletePendingModelPlayer();
     void unloadModelPlayer(bool onSuspend);
     void reloadModelPlayer();
     void updatePlayerVisibility();
@@ -364,7 +364,7 @@ private:
     void updateSpatialPortalController();
 #endif
 
-    NODELETE ModelPlayer* effectiveModelPlayer() const;
+    ModelPlayer* effectiveModelPlayer() const;
 
     void reportExtraMemoryCost();
 

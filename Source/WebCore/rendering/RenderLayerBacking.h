@@ -307,7 +307,7 @@ public:
     LayoutSize subpixelOffsetFromRenderer() const { return m_subpixelOffsetFromRenderer; }
 
 #if ENABLE(SPATIAL_PORTAL)
-    SpatialPortalController* hostingSpatialPortalController() const;
+    CheckedPtr<SpatialPortalController> hostingSpatialPortalController() const;
     SpatialPortalController* promotedChildPortalController() const;
     void updateIsHostedInSpatialPortalScene();
 #endif

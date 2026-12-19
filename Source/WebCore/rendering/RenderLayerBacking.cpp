@@ -2540,13 +2540,13 @@ SpatialPortalController* RenderLayerBacking::promotedChildPortalController() con
     return portalLayer ? spatialPortalControllerForPortalLayer(*portalLayer) : nullptr;
 }
 
-SpatialPortalController* RenderLayerBacking::hostingSpatialPortalController() const
+CheckedPtr<SpatialPortalController> RenderLayerBacking::hostingSpatialPortalController() const
 {
     CheckedPtr portalLayer = RenderLayerCompositor::spatialPortalForPromotedChild(*m_owningLayer);
     if (!portalLayer)
         return nullptr;
 
-    auto* controller = spatialPortalControllerForPortalLayer(*portalLayer);
+    CheckedPtr controller = spatialPortalControllerForPortalLayer(*portalLayer);
     RefPtr element = renderer().element();
     if (!element || !controller || !controller->hostsPromotedChild(element->nodeIdentifier()))
         return nullptr;

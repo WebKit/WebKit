@@ -111,8 +111,8 @@ static std::optional<TypedChild> parseCalcSum(CSSParserTokenRange&, int depth, P
 static std::optional<TypedChild> parseCalcProduct(CSSParserTokenRange&, int depth, ParserState&);
 static std::optional<TypedChild> parseCalcValue(CSSParserTokenRange&, int depth, ParserState&);
 static std::optional<TypedChild> parseCalcKeyword(const CSSParserToken&, ParserState&);
-NODELETE SUPPRESS_NODELETE static std::optional<TypedChild> parseCalcNumber(const CSSParserToken&, ParserState&);
-NODELETE SUPPRESS_NODELETE static std::optional<TypedChild> parseCalcPercentage(const CSSParserToken&, ParserState&);
+static std::optional<TypedChild> parseCalcNumber(const CSSParserToken&, ParserState&);
+static std::optional<TypedChild> parseCalcPercentage(const CSSParserToken&, ParserState&);
 static std::optional<TypedChild> parseCalcDimension(const CSSParserToken&, ParserState&);
 
 std::optional<Tree> parseAndSimplify(CSSParserTokenRange& range, CSS::PropertyParserState& propertyParserState, const ParserOptions& parserOptions, const SimplificationOptions& simplificationOptions)

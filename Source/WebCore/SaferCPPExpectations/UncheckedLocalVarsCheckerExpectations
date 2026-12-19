@@ -1,12 +1,7 @@
-[ macOS ] Modules/model-element/EnvironmentMapLoader.cpp
-[ macOS ] Modules/model-element/SpatialPortalController.cpp
-[ macOS ] Modules/webxr/WebXRSession.cpp
 rendering/RenderBlock.cpp
 rendering/RenderBlockFlow.cpp
 rendering/RenderBox.cpp
 rendering/RenderBoxModelObject.cpp
 rendering/RenderIterator.h
 rendering/RenderLayer.cpp
-[ macOS ] rendering/RenderLayerBacking.cpp
-[ macOS ] rendering/RenderLayerCompositor.cpp
 rendering/RenderObject.cpp

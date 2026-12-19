@@ -40,6 +40,7 @@
 #include "WebFakeXRInputController.h"
 #include <JavaScriptCore/HeapCellInlines.h>
 #include <JavaScriptCore/JSCJSValueInlines.h>
+#include <wtf/Borrow.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/MathExtras.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -90,7 +91,7 @@ void SimulatedXRDevice::setNativeBoundsGeometry(const Vector<FakeXRBoundsPoint>&
 {
     m_frameData.stageParameters.id++;
     m_frameData.stageParameters.bounds.clear();
-    for (auto& point : geometry)
+    for (auto& point : borrow(geometry))
         m_frameData.stageParameters.bounds.append({ static_cast<float>(point.x), static_cast<float>(point.z) });
 }
 
@@ -194,7 +195,7 @@ void SimulatedXRDevice::frameTimerFired()
         data.layers.add(layer.key, WTF::move(layerData));
     }
 
-    for (auto& input : m_inputConnections) {
+    for (auto& input : borrow(m_inputConnections)) {
         if (input->isConnected())
             data.inputSources.append(input->getFrameData());
     }
@@ -683,7 +684,7 @@ void WebFakeXRDevice::setViews(const Vector<FakeXRViewInit>& views)
 {
     Vector<PlatformXR::FrameData::View> deviceViews;
 
-    for (auto& viewInit : views) {
+    for (auto& viewInit : borrow(views)) {
         auto parsedView = parseView(viewInit);
         if (!parsedView.hasException()) {
             auto fakeView = parsedView.releaseReturnValue();

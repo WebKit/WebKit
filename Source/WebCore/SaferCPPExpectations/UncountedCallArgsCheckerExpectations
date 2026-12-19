@@ -1,8 +1,3 @@
-[ macOS ] Modules/model-element/EnvironmentMapLoader.cpp
-[ macOS ] Modules/model-element/HTMLModelElement.cpp
-[ macOS ] Modules/model-element/SpatialPortalController.cpp
-[ macOS ] css/CSSEnvironmentMapRule.cpp
 rendering/RenderLayer.cpp
 rendering/RenderLayerBacking.cpp
-[ macOS ] rendering/RenderLayerCompositor.cpp
 rendering/RenderObject.cpp

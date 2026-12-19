@@ -37,6 +37,7 @@
 #include "UserGestureIndicator.h"
 #include "WebXRSystem.h"
 #include "XRSessionMode.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -50,7 +51,7 @@ WebXRTest::~WebXRTest() = default;
 static PlatformXR::Device::FeatureList parseFeatures(const Vector<String>& featureList)
 {
     PlatformXR::Device::FeatureList features;
-    for (auto& feature : featureList) {
+    for (auto& feature : borrow(featureList)) {
         if (auto sessionFeature = PlatformXR::parseSessionFeatureDescriptor(feature))
             features.append(*sessionFeature);
     }
@@ -99,7 +100,7 @@ void WebXRTest::simulateDeviceConnection(ScriptExecutionContext& context, const 
                 supportedModes.append(XRSessionMode::ImmersiveVr);
         }
 
-        for (auto& mode : supportedModes) {
+        for (auto& mode : borrow(supportedModes)) {
             simulatedDevice.setSupportedFeatures(mode, supportedFeatures);
             simulatedDevice.setEnabledFeatures(mode, enabledFeatures);
         }
@@ -121,7 +122,7 @@ void WebXRTest::simulateUserActivation(Document& document, XRSimulateUserActivat
 
 void WebXRTest::disconnectAllDevices(DOMPromiseDeferred<void>&& promise)
 {
-    for (auto& device : m_devices)
+    for (auto& device : borrow(m_devices))
         protect(m_context)->unregisterSimulatedXRDeviceForTesting(protect(device->simulatedXRDevice()));
     m_devices.clear();
     promise.resolve();

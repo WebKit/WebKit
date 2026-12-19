@@ -3663,7 +3663,7 @@ OptionSet<CompositingReason> RenderLayerCompositor::reasonsForCompositing(const 
     if (requiresCompositingForAnchorPositioning(*renderer->layer()))
         reasons.add(CompositingReason::AnchorPositioning);
 
-    if (requiresCompositingForSpatialPortalHosting(*renderer->layer()))
+    if (requiresCompositingForSpatialPortalHosting(*protect(renderer->layer())))
         reasons.add(CompositingReason::SpatialPortalHosting);
 
     switch (renderer->layer()->indirectCompositingReason()) {
@@ -4010,13 +4010,13 @@ bool RenderLayerCompositor::isSpatialPortal(const RenderObject& renderer)
     CheckedPtr renderElement = dynamicDowncast<RenderElement>(renderer);
     if (!renderElement)
         return false;
-    RefPtr element = renderElement->element();
+    auto* element = renderElement->element();
     return element && element->establishesSpatialPortal();
 }
 
-const RenderLayer* RenderLayerCompositor::spatialPortalReachableFrom(const RenderLayer& layer)
+CheckedPtr<const RenderLayer> RenderLayerCompositor::spatialPortalReachableFrom(const RenderLayer& layer)
 {
-    for (auto* current = &layer; current; current = current->parent()) {
+    for (CheckedPtr current = &layer; current; current = current->parent()) {
         if (isSpatialPortal(current->renderer()))
             return current;
         if (current->transform() || current->participatesInPreserve3D())
@@ -4025,7 +4025,7 @@ const RenderLayer* RenderLayerCompositor::spatialPortalReachableFrom(const Rende
     return nullptr;
 }
 
-const RenderLayer* RenderLayerCompositor::spatialPortalForPromotedChild(const RenderLayer& layer)
+CheckedPtr<const RenderLayer> RenderLayerCompositor::spatialPortalForPromotedChild(const RenderLayer& layer)
 {
     if (!layer.renderer().settings().spatialPortalEnabled())
         return nullptr;
@@ -4042,13 +4042,13 @@ bool RenderLayerCompositor::isPromotedSpatialPortalChild(const RenderLayer& laye
     return !!spatialPortalForPromotedChild(layer);
 }
 
-RenderLayer* RenderLayerCompositor::promotedSpatialPortalChildForLayer(RenderLayer& layer)
+CheckedPtr<RenderLayer> RenderLayerCompositor::promotedSpatialPortalChildForLayer(RenderLayer& layer)
 {
     if (!layer.renderer().settings().spatialPortalEnabled())
         return nullptr;
 
-    RenderLayer* pendingPromotedChild = nullptr;
-    for (auto* current = &layer; current; current = current->parent()) {
+    CheckedPtr<RenderLayer> pendingPromotedChild;
+    for (CheckedPtr current = &layer; current; current = current->parent()) {
         if (isSpatialPortal(current->renderer()))
             return pendingPromotedChild;
 

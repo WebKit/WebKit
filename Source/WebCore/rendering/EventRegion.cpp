@@ -46,6 +46,7 @@
 #include "SimpleRange.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "WindRule.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -797,7 +798,7 @@ void EventRegion::uniteTouchActions(const Region& touchRegion, OptionSet<TouchAc
 
 void EventRegion::subtractAutoFromTouchActions(const Region& region)
 {
-    for (auto& regionEntry : m_touchActionRegions)
+    for (auto& regionEntry : borrow(m_touchActionRegions))
         regionEntry.subtract(region);
 }
 
@@ -976,7 +977,7 @@ bool EventRegion::uniteWouldNotChangeRegions(const Region& region, const RenderO
         return false;
 
 #if ENABLE(TOUCH_ACTION_REGIONS)
-    for (auto& touchActionRegion : m_touchActionRegions) {
+    for (auto& touchActionRegion : borrow(m_touchActionRegions)) {
         if (touchActionRegion.intersects(region))
             return false;
     }
