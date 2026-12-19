@@ -1,0 +1,49 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/ipc.js"></script>
+<title>ShowCorrectionPanel IPC with a bounding box far outside the web view must not crash the UI process.</title>
+</head>
+<body>
+<p>This test passes if it does not crash.</p>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+if (window.IPC) {
+    import("../coreipc.js").then(async ({ CoreIPC }) => {
+        const send = (x, y) => {
+            CoreIPC.UI.WebPageProxy.ShowCorrectionPanel(IPC.webPageProxyID, {
+                panelType: 1,
+                boundingBoxOfReplacedString: { location: { x, y }, size: { width: 8, height: 16 } },
+                replacedString: "a",
+                replacementString: "B".repeat(400),
+                alternativeReplacementStrings: ["c".repeat(400), "d".repeat(400)]
+            });
+        };
+        // These bounding boxes are expressible as an IntRect, so they pass the range check in
+        // WebPageProxy, but the window frame AppKit derives from them is not: the view is flipped
+        // and the window has an origin of its own, so the panel frame leaves the range a window
+        // frame can express and AppKit raises an unhandled exception.
+        send(2147483520, 0);
+        send(-2147483520, 0);
+        send(0, 2147483520);
+        send(0, -2147483520);
+
+        // Let the UI process dispatch the message(s) above before finishing.
+        await asyncFlush("UI");
+
+        if (window.testRunner)
+            testRunner.notifyDone();
+    }).catch(e => {
+        document.body.textContent = "FAIL: " + e;
+        if (window.testRunner)
+            testRunner.notifyDone();
+    });
+} else if (window.testRunner)
+    testRunner.notifyDone();
+</script>
+</body>
+</html>

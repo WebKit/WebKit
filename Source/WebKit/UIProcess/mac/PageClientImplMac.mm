@@ -767,10 +767,21 @@ void PageClientImpl::didPerformDictionaryLookup(const DictionaryPopupInfo& dicti
     protect(m_impl)->prepareForDictionaryLookup();
 }
 
+#if USE(AUTOCORRECTION_PANEL) || USE(DICTATION_ALTERNATIVES)
+
+static bool overlapsViewBounds(NSView *view, const FloatRect& boundingBox)
+{
+    return view && FloatRect { [view bounds] }.inclusivelyIntersects(boundingBox);
+}
+
+#endif
+
 void PageClientImpl::showCorrectionPanel(AlternativeTextType type, const FloatRect& boundingBoxOfReplacedString, const String& replacedString, const String& replacementString, const Vector<String>& alternativeReplacementStrings)
 {
 #if USE(AUTOCORRECTION_PANEL)
     if (!isActiveViewVisible() || !isViewInWindow())
+        return;
+    if (!overlapsViewBounds(m_view.get().get(), boundingBoxOfReplacedString))
         return;
     m_correctionPanel.show(m_view.get().get(), *protect(m_impl), type, boundingBoxOfReplacedString, replacedString, replacementString, alternativeReplacementStrings);
 #endif
@@ -838,6 +849,8 @@ bool PageClientImpl::executeSavedCommandBySelector(const String& selectorString)
 void PageClientImpl::showDictationAlternativeUI(const WebCore::FloatRect& boundingBoxOfDictatedText, WebCore::DictationContext dictationContext)
 {
     if (!isActiveViewVisible() || !isViewInWindow())
+        return;
+    if (!overlapsViewBounds(m_view.get().get(), boundingBoxOfDictatedText))
         return;
     m_alternativeTextUIController->showAlternatives(m_view.get().get(), boundingBoxOfDictatedText, dictationContext, ^(NSString *acceptedAlternative) {
         protect(m_impl)->handleAcceptedAlternativeText(acceptedAlternative);
