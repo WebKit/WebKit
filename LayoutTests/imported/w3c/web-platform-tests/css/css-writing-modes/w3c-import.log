@@ -11,7 +11,6 @@ Do NOT modify or remove this file.
 Properties requiring vendor prefixes:
 padding-start
 padding-end
-box-decoration-break
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/META.yml
@@ -712,6 +711,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-isolate-override-012-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-isolate-override-012.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-line-break-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-nested-inline-padding-001-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-nested-inline-padding-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-nested-inline-padding-002-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-nested-inline-padding-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-normal-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-normal-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-normal-002-expected.html
@@ -782,6 +785,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-plaintext-011.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-plaintext-br-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-plaintext-br-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-plaintext-br-002-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-plaintext-br-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-table-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-table-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/bidi-unset-001-expected.html
@@ -1544,6 +1549,14 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-rowspan-001-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-rowspan-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-rowspan-002-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-rowspan-002.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-rowspan-003-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-rowspan-003.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-rowspan-004-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-cell-rowspan-004.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-child-with-border-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-child-with-border.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/orthogonal-child-with-padding-expected.xht
@@ -2237,6 +2250,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/text-combine-upright-gen-con-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/text-combine-upright-gen-con-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/text-combine-upright-gen-con-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/text-combine-upright-generated-content-001-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/text-combine-upright-generated-content-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/text-combine-upright-inherit-all-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/text-combine-upright-inherit-all-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/text-combine-upright-inherit-all-002-expected.html
@@ -2512,6 +2527,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/vertical-containing-block-width-changes-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/vertical-containing-block-width-changes-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/vertical-containing-block-width-changes.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/vertical-space-glyph-001-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/vertical-space-glyph-001-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/vertical-space-glyph-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/vlr-text-orientation-sideways-alongside-vlr-floats-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/vlr-text-orientation-sideways-alongside-vlr-floats-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/vlr-text-orientation-sideways-alongside-vlr-floats.html
@@ -2596,6 +2614,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/wm-propagation-body-dynamic-change-003-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/wm-propagation-body-dynamic-change-003-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/wm-propagation-body-dynamic-change-003.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/wm-propagation-body-inline-dynamic.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/wm-propagation-body-scroll-offset-htb-rtl.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/wm-propagation-body-scroll-offset-vertical-lr.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/wm-propagation-body-scroll-offset-vertical-rl.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/wm-propagation-svg-root-scrollbar-expected-mismatch.html
@@ -2604,6 +2624,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/writing-mode-horizontal-001l.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/writing-mode-horizontal-001r-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/writing-mode-horizontal-001r.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/writing-mode-independent-formatting-context-dynamic-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/writing-mode-independent-formatting-context-dynamic-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/writing-mode-initial-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/writing-mode-initial-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/writing-mode-initial.html
