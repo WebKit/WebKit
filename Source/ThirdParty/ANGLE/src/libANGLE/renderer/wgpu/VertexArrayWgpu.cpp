@@ -180,6 +180,145 @@ CopyIndexFunction GetCopyIndexFunction(gl::DrawElementsType sourceType,
     return copyFunction;
 }
 
+// Writes the low bytes of |index| as an index of |destIndexUnitSize| bytes.
+void WriteStreamedIndex(angle::Span<uint8_t> indexData,
+                        size_t destIndexUnitSize,
+                        size_t position,
+                        uint32_t index)
+{
+    indexData.subspan(position * destIndexUnitSize, destIndexUnitSize)
+        .copy_from(angle::byte_span_from_ref(index).first(destIndexUnitSize));
+}
+
+template <typename In>
+uint64_t TriangleFanRestartIndexCountHelper(GLsizei indexCount, const uint8_t *srcPtr)
+{
+    constexpr In restartIndex = gl::GetPrimitiveRestartIndexFromType<In>();
+    const In *inIndices       = reinterpret_cast<const In *>(srcPtr);
+    uint64_t numIndices       = 0;
+    GLsizei fanVertices       = 0;
+    for (GLsizei curIndex = 0; curIndex < indexCount; curIndex++)
+    {
+        if (ANGLE_UNSAFE_TODO(inIndices[curIndex]) == restartIndex)
+        {
+            fanVertices = 0;
+            continue;
+        }
+        fanVertices++;
+        if (fanVertices >= 3)
+        {
+            numIndices += 3;
+        }
+    }
+    return numIndices;
+}
+
+uint64_t GetTriangleFanWithRestartIndexCount(gl::DrawElementsType glIndexType,
+                                             GLsizei indexCount,
+                                             const uint8_t *srcPtr)
+{
+    switch (glIndexType)
+    {
+        case gl::DrawElementsType::UnsignedByte:
+            return TriangleFanRestartIndexCountHelper<uint8_t>(indexCount, srcPtr);
+        case gl::DrawElementsType::UnsignedShort:
+            return TriangleFanRestartIndexCountHelper<uint16_t>(indexCount, srcPtr);
+        case gl::DrawElementsType::UnsignedInt:
+            return TriangleFanRestartIndexCountHelper<uint32_t>(indexCount, srcPtr);
+        default:
+            UNREACHABLE();
+            return 0;
+    }
+}
+
+template <typename In, typename Out, bool kPrimitiveRestart>
+void CopyTriangleFanIndices(GLsizei indexCount, const uint8_t *srcPtr, angle::Span<uint8_t> outData)
+{
+    constexpr In restartIndex = gl::GetPrimitiveRestartIndexFromType<In>();
+    const In *inIndices       = reinterpret_cast<const In *>(srcPtr);
+    size_t outPosition        = 0;
+    auto writeOut             = [&](Out value) {
+        outData.subspan(outPosition * sizeof(Out), sizeof(Out))
+            .copy_from(angle::byte_span_from_ref(value));
+        outPosition++;
+    };
+    GLsizei fanVertices = 0;
+    Out firstVertex     = 0;
+    Out prevVertex      = 0;
+    for (GLsizei curIndex = 0; curIndex < indexCount; curIndex++)
+    {
+        In vertex = ANGLE_UNSAFE_TODO(inIndices[curIndex]);
+        if constexpr (kPrimitiveRestart)
+        {
+            if (vertex == restartIndex)
+            {
+                fanVertices = 0;
+                continue;
+            }
+        }
+        Out outVertex = static_cast<Out>(vertex);
+        if (fanVertices == 0)
+        {
+            firstVertex = outVertex;
+        }
+        else if (fanVertices >= 2)
+        {
+            writeOut(firstVertex);
+            writeOut(prevVertex);
+            writeOut(outVertex);
+        }
+        prevVertex = outVertex;
+        fanVertices++;
+    }
+}
+
+void StreamEmulatedTriangleFanIndices(gl::DrawElementsType sourceType,
+                                      gl::DrawElementsType destType,
+                                      GLsizei indexCount,
+                                      const uint8_t *srcPtr,
+                                      bool primitiveRestartEnabled,
+                                      angle::Span<uint8_t> outData)
+{
+    switch (sourceType)
+    {
+        case gl::DrawElementsType::UnsignedByte:
+            ASSERT(destType == gl::DrawElementsType::UnsignedShort);
+            if (primitiveRestartEnabled)
+            {
+                CopyTriangleFanIndices<uint8_t, uint16_t, true>(indexCount, srcPtr, outData);
+            }
+            else
+            {
+                CopyTriangleFanIndices<uint8_t, uint16_t, false>(indexCount, srcPtr, outData);
+            }
+            break;
+        case gl::DrawElementsType::UnsignedShort:
+            ASSERT(destType == gl::DrawElementsType::UnsignedShort);
+            if (primitiveRestartEnabled)
+            {
+                CopyTriangleFanIndices<uint16_t, uint16_t, true>(indexCount, srcPtr, outData);
+            }
+            else
+            {
+                CopyTriangleFanIndices<uint16_t, uint16_t, false>(indexCount, srcPtr, outData);
+            }
+            break;
+        case gl::DrawElementsType::UnsignedInt:
+            ASSERT(destType == gl::DrawElementsType::UnsignedInt);
+            if (primitiveRestartEnabled)
+            {
+                CopyTriangleFanIndices<uint32_t, uint32_t, true>(indexCount, srcPtr, outData);
+            }
+            else
+            {
+                CopyTriangleFanIndices<uint32_t, uint32_t, false>(indexCount, srcPtr, outData);
+            }
+            break;
+        default:
+            UNREACHABLE();
+    }
+}
+
 }  // namespace
 
 VertexArrayWgpu::VertexArrayWgpu(const gl::VertexArrayState &data,
@@ -277,16 +416,19 @@ angle::Result VertexArrayWgpu::syncClientArrays(
 {
     const DawnProcTable *wgpu = webgpu::GetProcs(context);
 
+    ASSERT(indexCountOut);
     *adjustedIndicesPtr = indices;
+    *indexCountOut      = static_cast<uint32_t>(count);
 
     gl::AttributesMask clientAttributesToSync =
         (mState.getClientMemoryAttribsMask() | mForcedStreamingAttributes) &
         mState.getEnabledAttributesMask() & activeAttributesMask;
 
-    gl::DrawElementsType destDrawElementsTypeOrInvalid = sourceDrawElementsTypeOrInvalid;
+    const gl::DrawElementsType destDrawElementsTypeOrInvalid =
+        CalculateDrawElementsType(mode, sourceDrawElementsTypeOrInvalid, first, count);
 
-    IndexDataNeedsStreaming indexDataNeedsStreaming = determineIndexDataNeedsStreaming(
-        sourceDrawElementsTypeOrInvalid, count, mode, &destDrawElementsTypeOrInvalid);
+    IndexDataNeedsStreaming indexDataNeedsStreaming =
+        determineIndexDataNeedsStreaming(sourceDrawElementsTypeOrInvalid, mode);
 
     // An earlier draw may have streamed the indices of the element array buffer. Draw from the
     // element array buffer again when this draw does not stream them.
@@ -310,10 +452,16 @@ angle::Result VertexArrayWgpu::syncClientArrays(
     ContextWgpu *contextWgpu       = webgpu::GetImpl(context);
     webgpu::DeviceHandle device    = webgpu::GetDevice(context);
     const uint8_t *srcIndexData    = static_cast<const uint8_t *>(indices);
-    // Only line loops with primitive restart read the indices on the CPU here. The element array
-    // buffer has no MapRead usage, so read the indices back through a staging buffer.
+    // Line loops with primitive restart and indexed triangle fans read the indices on the CPU
+    // here. The element array buffer has no MapRead usage, so read the indices back through a
+    // staging buffer.
     webgpu::BufferReadback indexReadback;
-    if (elementArrayBuffer && mode == gl::PrimitiveMode::LineLoop && primitiveRestartEnabled)
+    const bool needsIndexReadback =
+        elementArrayBuffer &&
+        ((mode == gl::PrimitiveMode::LineLoop && primitiveRestartEnabled) ||
+         (mode == gl::PrimitiveMode::TriangleFan &&
+          sourceDrawElementsTypeOrInvalid != gl::DrawElementsType::InvalidEnum));
+    if (needsIndexReadback)
     {
         webgpu::BufferHelper &srcBuffer = GetImplAs<BufferWgpu>(elementArrayBuffer)->getBuffer();
         ANGLE_TRY(srcBuffer.readDataImmediate(
@@ -323,18 +471,15 @@ angle::Result VertexArrayWgpu::syncClientArrays(
             webgpu::RenderPassClosureReason::IndexRangeReadback, &indexReadback));
         srcIndexData = indexReadback.data.data();
     }
-    uint32_t adjustedCount = calculateAdjustedIndexCount(
+    uint64_t adjustedCount64 = calculateAdjustedIndexCount(
         mode, primitiveRestartEnabled, sourceDrawElementsTypeOrInvalid, count, srcIndexData);
+    ANGLE_CHECK_GL_ALLOC(contextWgpu, adjustedCount64 <= std::numeric_limits<uint32_t>::max());
+    uint32_t adjustedCount = static_cast<uint32_t>(adjustedCount64);
 
-    // If there aren't any client attributes to sync but the adjusted count is 0, that means
-    // there no indices outside the primitive restart index, so this is a no-op.
-    if (!clientAttributesToSync.any() && adjustedCount == 0)
+    *indexCountOut = adjustedCount;
+    if (adjustedCount == 0)
     {
         return angle::Result::Continue;
-    }
-    if (indexCountOut)
-    {
-        *indexCountOut = adjustedCount;
     }
 
     // If any attributes need to be streamed, we need to know the index range. We also need to know
@@ -361,9 +506,11 @@ angle::Result VertexArrayWgpu::syncClientArrays(
 
     // Allocating staging buffer space for indices is not needed when the indices are copied from
     // the source index buffer.
-    const bool indicesNeedStaging = !CanCopyLineLoopIndicesFromElementArrayBuffer(
-        sourceDrawElementsTypeOrInvalid, destDrawElementsTypeOrInvalid, primitiveRestartEnabled,
-        elementArrayBuffer, indices, count);
+    const bool indicesNeedStaging =
+        mode != gl::PrimitiveMode::LineLoop ||
+        !CanCopyLineLoopIndicesFromElementArrayBuffer(
+            sourceDrawElementsTypeOrInvalid, destDrawElementsTypeOrInvalid, primitiveRestartEnabled,
+            elementArrayBuffer, indices, count);
     ANGLE_TRY(calculateStagingBufferSize(
         contextWgpu, indicesNeedStaging, indexDataNeedsStreaming, destDrawElementsTypeOrInvalid,
         adjustedCount, clientAttributesToSync, instanceCount, indexRange, &stagingBufferSize));
@@ -406,7 +553,11 @@ angle::Result VertexArrayWgpu::syncClientArrays(
                     &stagingUploads, &currentStagingDataPosition));
                 break;
             case IndexDataNeedsStreaming::TriangleFanStreaming:
-                UNIMPLEMENTED();
+                ANGLE_TRY(streamIndicesTriangleFan(
+                    contextWgpu, sourceDrawElementsTypeOrInvalid, destDrawElementsTypeOrInvalid,
+                    count, adjustedCount, primitiveRestartEnabled, stagingData, destIndexBufferSize,
+                    indexRange, srcIndexData, stagingBuffer.slice(), &stagingUploads,
+                    &currentStagingDataPosition));
                 break;
             case IndexDataNeedsStreaming::NonEmulatedStreaming:
                 ANGLE_TRY(streamIndicesDefault(
@@ -638,21 +789,14 @@ angle::Result VertexArrayWgpu::ensureBufferCreated(const gl::Context *context,
 
 IndexDataNeedsStreaming VertexArrayWgpu::determineIndexDataNeedsStreaming(
     gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
-    GLsizei count,
-    gl::PrimitiveMode mode,
-    gl::DrawElementsType *destDrawElementsTypeOrInvalidOut)
+    gl::PrimitiveMode mode)
 {
     if (mode == gl::PrimitiveMode::LineLoop)
     {
-        // Promote 8-bit indices to 16-bit indices
-        *destDrawElementsTypeOrInvalidOut =
-            calculateDrawElementsType(sourceDrawElementsTypeOrInvalid, count);
         return IndexDataNeedsStreaming::LineLoopStreaming;
     }
     else if (mode == gl::PrimitiveMode::TriangleFan)
     {
-        *destDrawElementsTypeOrInvalidOut =
-            calculateDrawElementsType(sourceDrawElementsTypeOrInvalid, count);
         return IndexDataNeedsStreaming::TriangleFanStreaming;
     }
     else if (sourceDrawElementsTypeOrInvalid != gl::DrawElementsType::InvalidEnum &&
@@ -660,14 +804,12 @@ IndexDataNeedsStreaming VertexArrayWgpu::determineIndexDataNeedsStreaming(
               sourceDrawElementsTypeOrInvalid == gl::DrawElementsType::UnsignedByte))
     {
         // Index data needs to be uploaded to the GPU, or converted, as WebGPU has no 8-bit indices
-        *destDrawElementsTypeOrInvalidOut =
-            calculateDrawElementsType(sourceDrawElementsTypeOrInvalid, count);
         return IndexDataNeedsStreaming::NonEmulatedStreaming;
     }
     return IndexDataNeedsStreaming::None;
 }
 
-uint32_t VertexArrayWgpu::calculateAdjustedIndexCount(
+uint64_t VertexArrayWgpu::calculateAdjustedIndexCount(
     gl::PrimitiveMode mode,
     bool primitiveRestartEnabled,
     gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
@@ -681,7 +823,7 @@ uint32_t VertexArrayWgpu::calculateAdjustedIndexCount(
             return GetLineLoopWithRestartIndexCount(sourceDrawElementsTypeOrInvalid, count,
                                                     srcIndexData);
         }
-        return count + 1;
+        return static_cast<uint64_t>(count) + 1;
     }
     else if (mode == gl::PrimitiveMode::TriangleFan)
     {
@@ -689,12 +831,13 @@ uint32_t VertexArrayWgpu::calculateAdjustedIndexCount(
         // triangle fans emulation.
         if (primitiveRestartEnabled)
         {
-            UNIMPLEMENTED();
-            return count;
+            return GetTriangleFanWithRestartIndexCount(sourceDrawElementsTypeOrInvalid, count,
+                                                       srcIndexData);
         }
-        return 3 * (count - 2);
+        ASSERT(count >= 3);
+        return 3 * (static_cast<uint64_t>(count) - 2);
     }
-    return count;
+    return static_cast<uint64_t>(count);
 }
 
 angle::Result VertexArrayWgpu::calculateStagingBufferSize(
@@ -702,7 +845,7 @@ angle::Result VertexArrayWgpu::calculateStagingBufferSize(
     bool indicesNeedStaging,
     IndexDataNeedsStreaming indexDataNeedsStreaming,
     gl::DrawElementsType destDrawElementsTypeOrInvalid,
-    GLsizei adjustedCountForStreamedIndices,
+    size_t adjustedCountForStreamedIndices,
     gl::AttributesMask clientAttributesToSync,
     GLsizei instanceCount,
     std::optional<gl::IndexRange> indexRange,
@@ -744,32 +887,25 @@ angle::Result VertexArrayWgpu::calculateStagingBufferSize(
         }
     }
 
-    if (*stagingBufferSizeOut > contextWgpu->getDisplay()->getLimitsWgpu().maxBufferSize)
-    {
-        ERR() << "Staging buffer size of " << stagingBufferSizeOut
-              << " in sync client arrays is larger than the max buffer size "
-              << contextWgpu->getDisplay()->getLimitsWgpu().maxBufferSize;
-        return angle::Result::Stop;
-    }
+    ANGLE_CHECK_GL_ALLOC(contextWgpu, *stagingBufferSizeOut <=
+                                          contextWgpu->getDisplay()->getLimitsWgpu().maxBufferSize);
     return angle::Result::Continue;
 }
 
-gl::DrawElementsType VertexArrayWgpu::calculateDrawElementsType(
+gl::DrawElementsType VertexArrayWgpu::CalculateDrawElementsType(
+    gl::PrimitiveMode mode,
     gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
+    GLint first,
     GLsizei count)
 {
     if (sourceDrawElementsTypeOrInvalid == gl::DrawElementsType::UnsignedByte)
     {
-        // Promote 8-bit indices to 16-bit indices
         return gl::DrawElementsType::UnsignedShort;
     }
-    // Index data will always need streaming for line loop mode regardless of what type of draw
-    // call it is.
-    else if (sourceDrawElementsTypeOrInvalid == gl::DrawElementsType::InvalidEnum)
+    if (sourceDrawElementsTypeOrInvalid == gl::DrawElementsType::InvalidEnum &&
+        (mode == gl::PrimitiveMode::LineLoop || mode == gl::PrimitiveMode::TriangleFan))
     {
-        // Line loop draw array calls are emulated via indexed draw calls, so an index type must
-        // be set.
-        if (count >= std::numeric_limits<unsigned short>::max())
+        if (static_cast<int64_t>(first) + count >= std::numeric_limits<unsigned short>::max())
         {
             return gl::DrawElementsType::UnsignedInt;
         }
@@ -857,16 +993,11 @@ angle::Result VertexArrayWgpu::streamIndicesLineLoop(
         uint32_t startVertex        = static_cast<uint32_t>(indexRange->start());
         angle::Span<uint8_t> indexData =
             stagingData.subspan(*currentStagingDataPositionOut, destIndexBufferSize);
-        // Writes the low bytes of |index| as an index of destIndexUnitSize bytes.
-        auto writeIndex = [&](size_t position, uint32_t index) {
-            indexData.subspan(position * destIndexUnitSize, destIndexUnitSize)
-                .copy_from(angle::byte_span_from_ref(index).first(destIndexUnitSize));
-        };
         for (uint32_t i = 0; i < clampedVertexCount; i++)
         {
-            writeIndex(i, startVertex + i);
+            WriteStreamedIndex(indexData, destIndexUnitSize, i, startVertex + i);
         }
-        writeIndex(count, startVertex);
+        WriteStreamedIndex(indexData, destIndexUnitSize, count, startVertex);
 
         size_t copySize = destIndexBufferSize;
         stagingUploadsOut->push_back(
@@ -882,6 +1013,56 @@ angle::Result VertexArrayWgpu::streamIndicesLineLoop(
             gl::PrimitiveMode::LineLoop, count, indices, primitiveRestartEnabled, stagingData,
             destIndexBufferSize, stagingBuffer, stagingUploadsOut, currentStagingDataPositionOut));
     }
+    return angle::Result::Continue;
+}
+
+angle::Result VertexArrayWgpu::streamIndicesTriangleFan(
+    ContextWgpu *contextWgpu,
+    gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
+    gl::DrawElementsType destDrawElementsTypeOrInvalid,
+    GLsizei count,
+    uint32_t adjustedCount,
+    bool primitiveRestartEnabled,
+    angle::Span<uint8_t> stagingData,
+    size_t destIndexBufferSize,
+    std::optional<gl::IndexRange> indexRange,
+    const uint8_t *srcIndexData,
+    const webgpu::BufferSlice &stagingBuffer,
+    std::vector<BufferCopy> *stagingUploadsOut,
+    size_t *currentStagingDataPositionOut)
+{
+    size_t destIndexUnitSize =
+        static_cast<size_t>(gl::GetDrawElementsTypeSize(destDrawElementsTypeOrInvalid));
+    angle::Span<uint8_t> indexData =
+        stagingData.subspan(*currentStagingDataPositionOut, destIndexBufferSize);
+
+    if (sourceDrawElementsTypeOrInvalid == gl::DrawElementsType::InvalidEnum)
+    {
+        ASSERT(destDrawElementsTypeOrInvalid != gl::DrawElementsType::InvalidEnum);
+        ASSERT(indexRange.has_value());
+        ASSERT(adjustedCount % 3 == 0);
+        const uint32_t triangleCount = adjustedCount / 3;
+        const uint32_t startVertex   = static_cast<uint32_t>(indexRange->start());
+        for (uint32_t tri = 0; tri < triangleCount; tri++)
+        {
+            const size_t base = static_cast<size_t>(tri) * 3;
+            WriteStreamedIndex(indexData, destIndexUnitSize, base, startVertex);
+            WriteStreamedIndex(indexData, destIndexUnitSize, base + 1, startVertex + tri + 1);
+            WriteStreamedIndex(indexData, destIndexUnitSize, base + 2, startVertex + tri + 2);
+        }
+    }
+    else
+    {
+        StreamEmulatedTriangleFanIndices(sourceDrawElementsTypeOrInvalid,
+                                         destDrawElementsTypeOrInvalid, count, srcIndexData,
+                                         primitiveRestartEnabled, indexData);
+    }
+
+    size_t copySize = destIndexBufferSize;
+    stagingUploadsOut->push_back({stagingBuffer.subslice(*currentStagingDataPositionOut, copySize),
+                                  mStreamingIndexBuffer.slice().subslice(0, copySize)});
+    mStreamingIndexBuffer.markUsedByUnsubmittedCommands(contextWgpu);
+    *currentStagingDataPositionOut += copySize;
     return angle::Result::Continue;
 }
 
