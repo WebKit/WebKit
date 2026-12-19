@@ -1126,10 +1126,12 @@ TEST_F(WGSLMetalCompilationTests, ConcurrentStaticCheck)
 TEST_F(WGSLMetalCompilationTests, FragDepthModes)
 {
     testCompilation(
+        "requires conservative_depth;\n"
         "@fragment fn fragLess() -> @builtin(frag_depth, less) f32 { return 0.5; }\n"_s,
         checkLiteral("[[depth(less)]]"_s));
 
     testCompilation(
+        "requires conservative_depth;\n"
         "@fragment fn fragGreater() -> @builtin(frag_depth, greater) f32 { return 0.5; }\n"_s,
         checkLiteral("[[depth(greater)]]"_s));
 }

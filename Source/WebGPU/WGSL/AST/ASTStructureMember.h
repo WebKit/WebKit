@@ -27,6 +27,7 @@
 
 #include "ASTAttribute.h"
 #include "ASTBuilder.h"
+#include "ASTBuiltinAttribute.h"
 #include "ASTExpression.h"
 #include "ASTIdentifier.h"
 #include "ASTInterpolateAttribute.h"
@@ -53,6 +54,7 @@ public:
 
     bool invariant() const { return m_invariant; }
     std::optional<Builtin> builtin() const { return m_builtin; }
+    DepthMode depthMode() const { return m_depthMode; }
     std::optional<unsigned> location() const { return m_location; }
     std::optional<unsigned> blendSrc() const { return m_blendSrc; }
     std::optional<Interpolation> interpolation() const { return m_interpolation; }
@@ -86,6 +88,7 @@ private:
     std::optional<unsigned> m_alignment;
     std::optional<unsigned> m_size;
     std::optional<Builtin> m_builtin;
+    DepthMode m_depthMode { DepthMode::Any };
     std::optional<unsigned> m_location;
     std::optional<unsigned> m_blendSrc;
     std::optional<Interpolation> m_interpolation;
