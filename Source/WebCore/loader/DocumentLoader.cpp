@@ -1218,8 +1218,12 @@ void DocumentLoader::continueAfterContentPolicy(PolicyAction policy, CompletionH
             if (m_request.url().protocolIsData()) {
                 // We decode data URL internally, there is no resource load to convert.
                 protect(frameLoader()->client())->startDownload(m_request);
-            } else
-                protect(frameLoader()->client())->convertMainResourceLoadToDownload(this, m_request, m_response);
+            } else {
+                auto downloadRequest = m_request;
+                downloadRequest.removeHTTPHeaderField(HTTPHeaderName::SecPurpose);
+                downloadRequest.removeHTTPHeaderField(HTTPHeaderName::SecSpeculationTags);
+                protect(frameLoader()->client())->convertMainResourceLoadToDownload(this, downloadRequest, m_response);
+            }
         } else if (RefPtr document = frame->document())
             document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "Not allowed to download due to sandboxing"_s);
 

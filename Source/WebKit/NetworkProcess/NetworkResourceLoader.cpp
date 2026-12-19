@@ -736,24 +736,21 @@ void NetworkResourceLoader::convertToDownload(DownloadID downloadID, const Resou
         task->cancelFromClient();
     }
 
-    // This can happen if the resource came from the disk cache.
-    if (!m_networkLoad) {
+    // This can happen if the resource came from the disk cache, or if response delivery already continued.
+    if (!m_networkLoad || m_responseCompletionHandlers.isEmpty()) {
         protect(protect(NetworkProcess::singleton())->downloadManager())->startDownload(sessionID(), downloadID, request, m_parameters.topOrigin ? std::optional { m_parameters.topOrigin->data() } : std::nullopt, m_parameters.isNavigatingToAppBoundDomain, m_parameters.advancedPrivacyProtections);
         abort();
         return;
     }
 
     auto networkLoad = std::exchange(m_networkLoad, nullptr);
-
-    if (!m_responseCompletionHandlers.isEmpty()) {
-        auto firstHandler = m_responseCompletionHandlers.takeFirst();
+    auto firstHandler = m_responseCompletionHandlers.takeFirst();
 #if HAVE(BROKEN_MULTIPART_RESPONSE_FLOW_CONTROL)
-        cancelDeferredMessages();
+    cancelDeferredMessages();
 #endif
-        while (!m_responseCompletionHandlers.isEmpty())
-            m_responseCompletionHandlers.takeFirst()(PolicyAction::Ignore);
-        protect(protect(NetworkProcess::singleton())->downloadManager())->convertNetworkLoadToDownload(downloadID, networkLoad.releaseNonNull(), WTF::move(firstHandler), WTF::move(m_fileReferences), request, response);
-    }
+    while (!m_responseCompletionHandlers.isEmpty())
+        m_responseCompletionHandlers.takeFirst()(PolicyAction::Ignore);
+    protect(protect(NetworkProcess::singleton())->downloadManager())->convertNetworkLoadToDownload(downloadID, networkLoad.releaseNonNull(), WTF::move(firstHandler), WTF::move(m_fileReferences), request, response);
 }
 
 void NetworkResourceLoader::abort()
