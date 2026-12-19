@@ -3021,7 +3021,8 @@ void AccessibilityRenderObject::updateRoleAfterChildrenCreation()
     if (role == AccessibilityRole::Menu) {
         // Elements marked as menus must have at least one menu item child.
         bool hasMenuItemDescendant = false;
-        for (const auto& child : unignoredChildren()) {
+        auto childrenCopy = unignoredChildren();
+        for (const auto& child : childrenCopy) {
             if (child->isMenuItem()) {
                 hasMenuItemDescendant = true;
                 break;
