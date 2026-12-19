@@ -1,0 +1,6 @@
+
+PASS Class selector matches an ancestor in an XML namespace
+PASS Class selector matches a parent in an XML namespace
+PASS Class selector matches a previous sibling in an XML namespace
+PASS Changing class on an ancestor in an XML namespace updates style
+

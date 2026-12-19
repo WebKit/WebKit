@@ -1,0 +1,3 @@
+
+PASS Mixed-case SVG attribute invalidates in HTML documents
+

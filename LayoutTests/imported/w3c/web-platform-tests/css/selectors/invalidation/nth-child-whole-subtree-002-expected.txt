@@ -1,0 +1,4 @@
+
+PASS :nth-child(of) invalidated alongside universal descendant rule
+PASS :nth-child(of) invalidated after earlier universal descendant rule
+
