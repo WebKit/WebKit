@@ -374,7 +374,7 @@ void ContextWgpu::updatePipelineMultisampleCoverage()
 
 void ContextWgpu::invalidateVertexBuffer(size_t slot)
 {
-    if (mCurrentRenderPipelineAllAttributes[slot])
+    if (mUsedVertexBufferSlots[slot])
     {
         mDirtyBits.set(DIRTY_BIT_VERTEX_BUFFERS);
         mDirtyVertexBuffers.set(slot);
@@ -384,7 +384,7 @@ void ContextWgpu::invalidateVertexBuffer(size_t slot)
 void ContextWgpu::invalidateVertexBuffers()
 {
     mDirtyBits.set(DIRTY_BIT_VERTEX_BUFFERS);
-    mDirtyVertexBuffers = mCurrentRenderPipelineAllAttributes;
+    mDirtyVertexBuffers = mUsedVertexBufferSlots;
 }
 
 void ContextWgpu::invalidateIndexBuffer()
@@ -508,11 +508,6 @@ angle::Result ContextWgpu::drawArrays(const gl::Context *context,
     {
         return angle::Result::Continue;
     }
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
 
     uint32_t firstIndex = 0;
     uint32_t indexCount = static_cast<uint32_t>(count);
@@ -521,6 +516,11 @@ angle::Result ContextWgpu::drawArrays(const gl::Context *context,
     if (mode == gl::PrimitiveMode::LineLoop)
     {
         mCommandBuffer.drawIndexed(indexCount, 1, firstIndex, 0, 0);
+    }
+    else if (mode == gl::PrimitiveMode::TriangleFan)
+    {
+        // The indices that emulate the fan are relative to the first vertex.
+        mCommandBuffer.drawIndexed(indexCount, 1, firstIndex, first, 0);
     }
     else
     {
@@ -539,11 +539,6 @@ angle::Result ContextWgpu::drawArraysInstanced(const gl::Context *context,
     {
         return angle::Result::Continue;
     }
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
 
     uint32_t firstIndex = 0;
     uint32_t indexCount = static_cast<uint32_t>(count);
@@ -553,6 +548,12 @@ angle::Result ContextWgpu::drawArraysInstanced(const gl::Context *context,
     {
         mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instanceCount), firstIndex, 0,
                                    0);
+    }
+    else if (mode == gl::PrimitiveMode::TriangleFan)
+    {
+        // The indices that emulate the fan are relative to the first vertex.
+        mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instanceCount), firstIndex,
+                                   first, 0);
     }
     else
     {
@@ -573,11 +574,6 @@ angle::Result ContextWgpu::drawArraysInstancedBaseInstance(const gl::Context *co
     {
         return angle::Result::Continue;
     }
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
 
     uint32_t firstIndex = 0;
     uint32_t indexCount = static_cast<uint32_t>(count);
@@ -587,6 +583,12 @@ angle::Result ContextWgpu::drawArraysInstancedBaseInstance(const gl::Context *co
     {
         mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instanceCount), firstIndex, 0,
                                    baseInstance);
+    }
+    else if (mode == gl::PrimitiveMode::TriangleFan)
+    {
+        // The indices that emulate the fan are relative to the first vertex.
+        mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instanceCount), firstIndex,
+                                   first, baseInstance);
     }
     else
     {
@@ -608,13 +610,12 @@ angle::Result ContextWgpu::drawElements(const gl::Context *context,
     }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
-    if (mode == gl::PrimitiveMode::TriangleFan)
+    ANGLE_TRY(setupDraw(context, mode, 0, count, 1, type, indices, 0, &firstVertex, &indexCount));
+    if (indexCount == 0)
     {
-        UNIMPLEMENTED();
+        // The emulated primitives have no indices.
         return angle::Result::Continue;
     }
-
-    ANGLE_TRY(setupDraw(context, mode, 0, count, 1, type, indices, 0, &firstVertex, &indexCount));
     mCommandBuffer.drawIndexed(indexCount, 1, firstVertex, 0, 0);
     return angle::Result::Continue;
 }
@@ -632,14 +633,13 @@ angle::Result ContextWgpu::drawElementsBaseVertex(const gl::Context *context,
     }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
-
     ANGLE_TRY(setupDraw(context, mode, 0, count, 1, type, indices, baseVertex, &firstVertex,
                         &indexCount));
+    if (indexCount == 0)
+    {
+        // The emulated primitives have no indices.
+        return angle::Result::Continue;
+    }
     mCommandBuffer.drawIndexed(indexCount, 1, firstVertex, static_cast<uint32_t>(baseVertex), 0);
     return angle::Result::Continue;
 }
@@ -657,14 +657,13 @@ angle::Result ContextWgpu::drawElementsInstanced(const gl::Context *context,
     }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
-
     ANGLE_TRY(
         setupDraw(context, mode, 0, count, instances, type, indices, 0, &firstVertex, &indexCount));
+    if (indexCount == 0)
+    {
+        // The emulated primitives have no indices.
+        return angle::Result::Continue;
+    }
     mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instances), firstVertex, 0, 0);
     return angle::Result::Continue;
 }
@@ -683,14 +682,13 @@ angle::Result ContextWgpu::drawElementsInstancedBaseVertex(const gl::Context *co
     }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
-
     ANGLE_TRY(setupDraw(context, mode, 0, count, instances, type, indices, baseVertex, &firstVertex,
                         &indexCount));
+    if (indexCount == 0)
+    {
+        // The emulated primitives have no indices.
+        return angle::Result::Continue;
+    }
     mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instances), firstVertex,
                                static_cast<uint32_t>(baseVertex), 0);
     return angle::Result::Continue;
@@ -711,14 +709,13 @@ angle::Result ContextWgpu::drawElementsInstancedBaseVertexBaseInstance(const gl:
     }
     uint32_t firstVertex = 0;
     uint32_t indexCount  = static_cast<uint32_t>(count);
-    if (mode == gl::PrimitiveMode::TriangleFan)
-    {
-        UNIMPLEMENTED();
-        return angle::Result::Continue;
-    }
-
     ANGLE_TRY(setupDraw(context, mode, 0, count, instances, type, indices, baseVertex, &firstVertex,
                         &indexCount));
+    if (indexCount == 0)
+    {
+        // The emulated primitives have no indices.
+        return angle::Result::Continue;
+    }
     mCommandBuffer.drawIndexed(indexCount, static_cast<uint32_t>(instances), firstVertex,
                                static_cast<uint32_t>(baseVertex),
                                static_cast<uint32_t>(baseInstance));
@@ -1246,7 +1243,8 @@ angle::Result ContextWgpu::syncState(const gl::Context *context,
                         case gl::state::EXTENDED_DIRTY_BIT_FETCH_PER_SAMPLE_ENABLED:
                             break;
                         case gl::state::EXTENDED_DIRTY_BIT_VARIABLE_RASTERIZATION_RATE:
-                            // ANGLE_variable_rasterization_rate_metal is only supported by the Metal backend.
+                            // ANGLE_variable_rasterization_rate_metal is only supported by the
+                            // Metal backend.
                             break;
                         default:
                             UNREACHABLE();
@@ -1636,7 +1634,7 @@ angle::Result ContextWgpu::setupDraw(const gl::Context *context,
                                      uint32_t *indexCountOut)
 {
     gl::DrawElementsType dstIndexTypeOrInvalid = indexTypeOrInvalid;
-    if (mode == gl::PrimitiveMode::LineLoop &&
+    if ((mode == gl::PrimitiveMode::LineLoop || mode == gl::PrimitiveMode::TriangleFan) &&
         dstIndexTypeOrInvalid == gl::DrawElementsType::InvalidEnum)
     {
         if (vertexOrIndexCount >= std::numeric_limits<unsigned short>::max())
@@ -1671,19 +1669,20 @@ angle::Result ContextWgpu::setupDraw(const gl::Context *context,
 
     const void *adjustedIndicesPtr = indices;
     // Streaming is also needed when client arrays are disabled, for indices and attributes that
-    // WebGPU cannot read from their buffers.
+    // WebGPU cannot read from their buffers. Pass in original indexTypeOrInvalid into
+    // syncClientArrays because the method will need to determine if the original draw call was a
+    // DrawElements or DrawArrays call. Primitive restart applies only to DrawElements calls.
+    VertexArrayWgpu *vertexArrayWgpu   = GetImplAs<VertexArrayWgpu>(mState.getVertexArray());
+    const bool primitiveRestartEnabled = mState.isPrimitiveRestartEnabled() &&
+                                         indexTypeOrInvalid != gl::DrawElementsType::InvalidEnum;
+    ANGLE_TRY(vertexArrayWgpu->syncClientArrays(
+        context, mode, firstVertexOrInvalid, vertexOrIndexCount, instanceCount, indexTypeOrInvalid,
+        indices, baseVertex, primitiveRestartEnabled, &adjustedIndicesPtr, indexCountOut));
+    if (*indexCountOut == 0)
     {
-        VertexArrayWgpu *vertexArrayWgpu = GetImplAs<VertexArrayWgpu>(mState.getVertexArray());
-        // Pass in original indexTypeOrInvalid into syncClientArrays because the method will need to
-        // determine if the original draw call was a DrawElements or DrawArrays call. Primitive
-        // restart applies only to DrawElements calls.
-        const bool primitiveRestartEnabled =
-            mState.isPrimitiveRestartEnabled() &&
-            indexTypeOrInvalid != gl::DrawElementsType::InvalidEnum;
-        ANGLE_TRY(vertexArrayWgpu->syncClientArrays(
-            context, mState.getProgramExecutable()->getActiveAttribLocationsMask(), mode,
-            firstVertexOrInvalid, vertexOrIndexCount, instanceCount, indexTypeOrInvalid, indices,
-            baseVertex, primitiveRestartEnabled, &adjustedIndicesPtr, indexCountOut));
+        // The emulated primitives have no indices, so the draw is a no-op, and the index buffer
+        // may not exist. Leave the state dirty for the next draw.
+        return angle::Result::Continue;
     }
 
     bool reAddDirtyIndexBufferBit = false;
@@ -1881,51 +1880,74 @@ void ContextWgpu::resolveRenderPassOcclusionQueries()
 
 angle::Result ContextWgpu::updateVertexInputs()
 {
-    mVertexInputsDirty = false;
-
     const gl::ProgramExecutable *executable = mState.getProgramExecutable();
     ASSERT(executable);
     const gl::AttributesMask activeAttribs  = executable->getActiveAttribLocationsMask();
     const gl::ComponentTypeMask attribTypes = executable->getAttributesTypeMask();
     VertexArrayWgpu *vertexArrayWgpu        = GetImplAs<VertexArrayWgpu>(mState.getVertexArray());
 
-    // The attribute N of the pipeline reads the vertex buffer slot N. An active attribute reads its
-    // vertex attribute array if that is enabled, and else its current value. The pipeline has no
-    // attribute for an inactive one, even if its array is enabled, so that the draw calls do not
-    // need a vertex buffer for it.
-    gl::AttributesMask defaultAttribs;
+    // An active attribute reads its vertex attribute array if that is enabled, and else its
+    // current value. The pipeline has no attribute for an inactive one, even if its array is
+    // enabled, so that the draw calls do not need a vertex buffer for it. The vertex array's
+    // attributes are in the slots 0 to slotCount - 1, and the current values in one slot after
+    // them.
+    const gl::AttributesMask defaultAttribs =
+        activeAttribs & ~mState.getVertexArray()->getEnabledAttributesMask();
+    size_t slotCount = 0;
+    ANGLE_TRY(vertexArrayWgpu->updateVertexBufferSlots(this, activeAttribs,
+                                                       defaultAttribs.any() ? 1 : 0, &slotCount));
+
+    if (defaultAttribs.any())
+    {
+        mDefaultAttribSlot = slotCount++;
+        if ((defaultAttribs & mDirtyDefaultAttribValues).any() || mDefaultAttribBuffer.empty())
+        {
+            const std::vector<gl::VertexAttribCurrentValueData> &currentValues =
+                mState.getVertexAttribCurrentValues();
+            constexpr size_t kBufferSize = kDefaultAttribValueSize * gl::MAX_VERTEX_ATTRIBS;
+            static_assert(sizeof(gl::VertexAttribCurrentValueData::Values) ==
+                          kDefaultAttribValueSize);
+            webgpu::BufferHelper buffer;
+            ANGLE_TRY(buffer.initBuffer(getProcs(), getDevice(), kBufferSize,
+                                        WGPUBufferUsage_Vertex, webgpu::MapAtCreation::Yes));
+            angle::Span<uint8_t> data = buffer.getMapWritePointer(0, kBufferSize);
+            for (size_t attribIndex = 0; attribIndex < currentValues.size(); ++attribIndex)
+            {
+                data.subspan(attribIndex * kDefaultAttribValueSize, kDefaultAttribValueSize)
+                    .copy_from(angle::byte_span_from_ref(currentValues[attribIndex].Values));
+            }
+            ANGLE_TRY(buffer.unmap());
+            mDefaultAttribBuffer = buffer.slice();
+            mDirtyDefaultAttribValues.reset();
+        }
+    }
+
     for (size_t attribIndex = 0; attribIndex < gl::MAX_VERTEX_ATTRIBS; ++attribIndex)
     {
-        webgpu::PackedVertexAttribute attrib;
-        if (activeAttribs[attribIndex])
+        webgpu::PackedVertexAttribute attrib = vertexArrayWgpu->getVertexAttribute(attribIndex);
+        if (defaultAttribs[attribIndex])
         {
-            const webgpu::PackedVertexAttribute &arrayAttrib =
-                vertexArrayWgpu->getVertexAttribute(attribIndex);
-            if (arrayAttrib.enabled)
+            // The format only needs to have the component type of the shader input. Array
+            // stride 0 makes all the vertices read the same value.
+            WGPUVertexFormat format = WGPUVertexFormat_Float32x4;
+            switch (gl::GetComponentTypeMask(attribTypes, attribIndex))
             {
-                attrib = arrayAttrib;
+                case gl::ComponentType::Int:
+                    format = WGPUVertexFormat_Sint32x4;
+                    break;
+                case gl::ComponentType::UnsignedInt:
+                    format = WGPUVertexFormat_Uint32x4;
+                    break;
+                default:
+                    break;
             }
-            else
-            {
-                // The format only needs to have the component type of the shader input. Array
-                // stride 0 makes all the vertices read the same value.
-                WGPUVertexFormat format = WGPUVertexFormat_Float32x4;
-                switch (gl::GetComponentTypeMask(attribTypes, attribIndex))
-                {
-                    case gl::ComponentType::Int:
-                        format = WGPUVertexFormat_Sint32x4;
-                        break;
-                    case gl::ComponentType::UnsignedInt:
-                        format = WGPUVertexFormat_Uint32x4;
-                        break;
-                    default:
-                        break;
-                }
-                SetBitField(attrib.enabled, true);
-                SetBitField(attrib.format, format);
-                SetBitField(attrib.shaderLocation, attribIndex);
-                defaultAttribs.set(attribIndex);
-            }
+            attrib = {};
+            SetBitField(attrib.enabled, true);
+            SetBitField(attrib.format, format);
+            SetBitField(attrib.shaderLocation, attribIndex);
+            SetBitField(attrib.bufferSlot, mDefaultAttribSlot);
+            SetBitField(attrib.offset, attribIndex * kDefaultAttribValueSize);
+            SetBitField(attrib.stride, 0);
         }
         if (mRenderPipelineDesc.setVertexAttribute(attribIndex, attrib))
         {
@@ -1933,44 +1955,15 @@ angle::Result ContextWgpu::updateVertexInputs()
         }
     }
 
-    // A slot needs to be bound again if the pipeline did not read it before, or if it switches
-    // between the vertex array's buffer and the default attribute buffer, or if the current value
-    // changed.
-    gl::AttributesMask slotsToBind =
-        (activeAttribs & ~mCurrentRenderPipelineAllAttributes) | (defaultAttribs ^ mDefaultAttribs);
-    const gl::AttributesMask newDefaultValues = defaultAttribs & mDirtyDefaultAttribValues;
-    if (newDefaultValues.any())
+    mDefaultAttribs = defaultAttribs;
+    mUsedVertexBufferSlots.reset();
+    for (size_t slot = 0; slot < slotCount; ++slot)
     {
-        const DawnProcTable *wgpu = getProcs();
-        const std::vector<gl::VertexAttribCurrentValueData> &currentValues =
-            mState.getVertexAttribCurrentValues();
-        for (size_t attribIndex : newDefaultValues)
-        {
-            const auto &values = currentValues[attribIndex].Values;
-            static_assert(sizeof(values) % webgpu::kBufferSizeAlignment == 0);
-            webgpu::BufferHelper buffer;
-            ANGLE_TRY(buffer.initBuffer(wgpu, getDevice(), sizeof(values), WGPUBufferUsage_Vertex,
-                                        webgpu::MapAtCreation::Yes));
-            buffer.getMapWritePointer(0, sizeof(values))
-                .copy_from(angle::byte_span_from_ref(values));
-            ANGLE_TRY(buffer.unmap());
-            mDefaultAttribBuffers[attribIndex] = buffer.slice();
-        }
-        mDirtyDefaultAttribValues &= ~newDefaultValues;
-        slotsToBind |= newDefaultValues;
+        mUsedVertexBufferSlots.set(slot);
     }
-
-    mCurrentRenderPipelineAllAttributes = activeAttribs;
-    mDefaultAttribs                     = defaultAttribs;
-
-    // The slots that the pipeline no longer reads have no buffer to bind.
-    mDirtyVertexBuffers &= activeAttribs;
-    slotsToBind &= activeAttribs;
-    if (slotsToBind.any())
-    {
-        mDirtyBits.set(DIRTY_BIT_VERTEX_BUFFERS);
-        mDirtyVertexBuffers |= slotsToBind;
-    }
+    // The slots may hold other buffers than before, so bind them all again.
+    invalidateVertexBuffers();
+    mVertexInputsDirty = false;
     return angle::Result::Continue;
 }
 
@@ -2124,7 +2117,7 @@ angle::Result ContextWgpu::handleDirtyRenderPass(DirtyBits::Iterator *dirtyBitsI
         ANGLE_TRY(drawFramebufferWgpu->startNewRenderPass(this));
     }
     dirtyBitsIterator->setLaterBits(mNewRenderPassDirtyBits);
-    mDirtyVertexBuffers = mCurrentRenderPipelineAllAttributes;
+    mDirtyVertexBuffers = mUsedVertexBufferSlots;
     return angle::Result::Continue;
 }
 
@@ -2134,11 +2127,10 @@ angle::Result ContextWgpu::handleDirtyVertexBuffers(const gl::AttributesMask &sl
     VertexArrayWgpu *vertexArrayWgpu = GetImplAs<VertexArrayWgpu>(mState.getVertexArray());
     for (size_t slot : slots)
     {
-        if (mDefaultAttribs[slot])
+        if (mDefaultAttribs.any() && slot == mDefaultAttribSlot)
         {
-            ASSERT(!mDefaultAttribBuffers[slot].empty());
-            mCommandBuffer.setVertexBuffer(static_cast<uint32_t>(slot),
-                                           mDefaultAttribBuffers[slot]);
+            ASSERT(!mDefaultAttribBuffer.empty());
+            mCommandBuffer.setVertexBuffer(static_cast<uint32_t>(slot), mDefaultAttribBuffer);
             continue;
         }
         const VertexBufferWithOffset &buffer = vertexArrayWgpu->getVertexBuffer(slot);

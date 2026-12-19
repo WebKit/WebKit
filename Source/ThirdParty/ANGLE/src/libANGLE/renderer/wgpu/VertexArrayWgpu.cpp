@@ -9,10 +9,14 @@
 
 #include "libANGLE/renderer/wgpu/VertexArrayWgpu.h"
 
+#include <algorithm>
 #include <array>
+#include <sstream>
+#include <string>
 
 #include "common/unsafe_buffers.h"
 
+#include "common/FixedVector.h"
 #include "common/PackedEnums.h"
 #include "common/debug.h"
 #include "common/utilities.h"
@@ -25,35 +29,23 @@ namespace rx
 
 namespace
 {
-// The stride of the vertices that are streamed in |format|. WebGPU requires vertex buffer strides
-// that are multiples of 4 bytes, so the vertices of the 8-bit and 16-bit formats of fewer than 4
-// bytes are padded.
-size_t GetStreamedVertexStride(const webgpu::Format &format)
-{
-    return rx::roundUpPow2<size_t>(format.getActualBufferFormat().pixelBytes, 4);
-}
-
 bool AttributeNeedsStreaming(ContextWgpu *context,
                              const gl::VertexAttribute &attrib,
                              const gl::VertexBinding &binding,
                              const gl::Buffer *bufferGl)
 {
-    // WebGPU requires the vertex buffer strides and offsets to be multiples of 4 bytes, and a
-    // validation error loses the commands of the command encoder. The attributes of the other
-    // strides and offsets, which OpenGL ES allows, are streamed.
+    // WebGPU requires the vertex buffer strides to be multiples of 4 bytes, and a validation error
+    // loses the commands of the command encoder. The attributes of the other strides, which OpenGL
+    // ES allows, are streamed. updateVertexBufferSlots() checks the offsets that WebGPU requires.
     const size_t stride = ComputeVertexAttributeStride(attrib, binding);
     if (stride % 4 != 0)
     {
         return true;
     }
 
-    if (reinterpret_cast<uintptr_t>(attrib.pointer) % 4 != 0)
-    {
-        return true;
-    }
-
-    const size_t typeSize = gl::ComputeVertexAttributeTypeSize(attrib);
-    if (stride % typeSize != 0)
+    // WebGPU limits the vertex buffer strides to maxVertexBufferArrayStride. OpenGL ES 3.0 has no
+    // limit; GL_MAX_VERTEX_ATTRIB_STRIDE is from OpenGL ES 3.1.
+    if (stride > context->getDisplay()->getLimitsWgpu().maxVertexBufferArrayStride)
     {
         return true;
     }
@@ -180,6 +172,27 @@ CopyIndexFunction GetCopyIndexFunction(gl::DrawElementsType sourceType,
     return copyFunction;
 }
 
+std::string GetStagingBufferTooLargeMessage(uint64_t stagingBufferSize, uint64_t maxBufferSize)
+{
+    std::ostringstream message;
+    message << "The streamed vertex and index data of " << stagingBufferSize
+            << " bytes is larger than the maximum buffer size " << maxBufferSize << ".";
+    return message.str();
+}
+
+// The number of elements of a streamed vertex buffer slot: the vertices of the draw, or its
+// instances.
+uint64_t GetStreamedElementCount(bool perInstance,
+                                 const std::optional<gl::IndexRange> &indexRange,
+                                 GLsizei instanceCount)
+{
+    if (perInstance)
+    {
+        return static_cast<uint64_t>(std::max(instanceCount, 1));
+    }
+    return indexRange->vertexCount();
+}
+
 }  // namespace
 
 VertexArrayWgpu::VertexArrayWgpu(const gl::VertexArrayState &data,
@@ -215,31 +228,31 @@ angle::Result VertexArrayWgpu::syncState(const gl::Context *context,
                 contextWgpu->invalidateIndexBuffer();
                 break;
 
-#define ANGLE_VERTEX_DIRTY_ATTRIB_FUNC(INDEX)                                     \
-    case gl::VertexArray::DIRTY_BIT_ATTRIB_0 + INDEX:                             \
-        ANGLE_TRY(syncDirtyAttrib(contextWgpu, attribs[INDEX],                    \
-                                  bindings[attribs[INDEX].bindingIndex], INDEX)); \
-        (*attribBits)[INDEX].reset();                                             \
-        syncedAttributes.set(INDEX);                                              \
+#define ANGLE_VERTEX_DIRTY_ATTRIB_FUNC(INDEX)                                               \
+    case gl::VertexArray::DIRTY_BIT_ATTRIB_0 + INDEX:                                       \
+        syncDirtyAttrib(contextWgpu, attribs[INDEX], bindings[attribs[INDEX].bindingIndex], \
+                        INDEX);                                                             \
+        (*attribBits)[INDEX].reset();                                                       \
+        syncedAttributes.set(INDEX);                                                        \
         break;
 
                 ANGLE_VERTEX_INDEX_CASES(ANGLE_VERTEX_DIRTY_ATTRIB_FUNC)
 
-#define ANGLE_VERTEX_DIRTY_BINDING_FUNC(INDEX)                                    \
-    case gl::VertexArray::DIRTY_BIT_BINDING_0 + INDEX:                            \
-        ANGLE_TRY(syncDirtyAttrib(contextWgpu, attribs[INDEX],                    \
-                                  bindings[attribs[INDEX].bindingIndex], INDEX)); \
-        (*bindingBits)[INDEX].reset();                                            \
-        syncedAttributes.set(INDEX);                                              \
+#define ANGLE_VERTEX_DIRTY_BINDING_FUNC(INDEX)                                              \
+    case gl::VertexArray::DIRTY_BIT_BINDING_0 + INDEX:                                      \
+        syncDirtyAttrib(contextWgpu, attribs[INDEX], bindings[attribs[INDEX].bindingIndex], \
+                        INDEX);                                                             \
+        (*bindingBits)[INDEX].reset();                                                      \
+        syncedAttributes.set(INDEX);                                                        \
         break;
 
                 ANGLE_VERTEX_INDEX_CASES(ANGLE_VERTEX_DIRTY_BINDING_FUNC)
 
-#define ANGLE_VERTEX_DIRTY_BUFFER_DATA_FUNC(INDEX)                                \
-    case gl::VertexArray::DIRTY_BIT_BUFFER_DATA_0 + INDEX:                        \
-        ANGLE_TRY(syncDirtyAttrib(contextWgpu, attribs[INDEX],                    \
-                                  bindings[attribs[INDEX].bindingIndex], INDEX)); \
-        syncedAttributes.set(INDEX);                                              \
+#define ANGLE_VERTEX_DIRTY_BUFFER_DATA_FUNC(INDEX)                                          \
+    case gl::VertexArray::DIRTY_BIT_BUFFER_DATA_0 + INDEX:                                  \
+        syncDirtyAttrib(contextWgpu, attribs[INDEX], bindings[attribs[INDEX].bindingIndex], \
+                        INDEX);                                                             \
+        syncedAttributes.set(INDEX);                                                        \
         break;
 
                 ANGLE_VERTEX_INDEX_CASES(ANGLE_VERTEX_DIRTY_BUFFER_DATA_FUNC)
@@ -250,20 +263,260 @@ angle::Result VertexArrayWgpu::syncState(const gl::Context *context,
 
     if (syncedAttributes.any())
     {
-        // The context combines the attributes with the active attributes of the program and the
-        // current values of the disabled ones.
+        // The context assigns the attributes that the program uses to vertex buffer slots with
+        // updateVertexBufferSlots(), and combines them with the current values of the disabled
+        // ones.
         contextWgpu->invalidateVertexInputs();
     }
-    for (size_t syncedAttribIndex : syncedAttributes)
+    return angle::Result::Continue;
+}
+
+angle::Result VertexArrayWgpu::updateVertexBufferSlots(ContextWgpu *contextWgpu,
+                                                       const gl::AttributesMask &activeAttributes,
+                                                       size_t reservedSlotCount,
+                                                       size_t *slotCountOut)
+{
+    const WGPULimits &limits = contextWgpu->getDisplay()->getLimitsWgpu();
+    const size_t maxSlotCount =
+        std::min<size_t>(limits.maxVertexBuffers, gl::MAX_VERTEX_ATTRIBS) - reservedSlotCount;
+    // The offsets of the attributes in a slot are less than maxArrayStride, or than the stride,
+    // which is at most maxArrayStride, and go into PackedVertexAttribute::offset.
+    const size_t maxArrayStride = limits.maxVertexBufferArrayStride;
+    ASSERT(maxArrayStride <= (1u << webgpu::kAttributeOffsetMaxBits));
+
+    const std::vector<gl::VertexAttribute> &attribs = mState.getVertexAttributes();
+    const std::vector<gl::VertexBinding> &bindings  = mState.getVertexBindings();
+
+    // The attributes that read a buffer directly. The offsets of all attributes of a slot are in
+    // [firstOffset, endOffset), which is within one element of the slot. The slot is bound at
+    // firstOffset rounded down to a multiple of 4, as setVertexBuffer() requires.
+    struct BufferSlot
     {
-        contextWgpu->invalidateVertexBuffer(syncedAttribIndex);
+        webgpu::BufferHelper *buffer;
+        size_t stride;
+        bool perInstance;
+        uintptr_t firstOffset;
+        uintptr_t endOffset;
+        gl::AttributesMask attributes;
+    };
+    angle::FixedVector<BufferSlot, gl::MAX_VERTEX_ATTRIBS> bufferSlots;
+    gl::AttributesMask streamedAttributes;
+    // The attributes whose offset is past the end of their buffer.
+    gl::AttributesMask zeroAttributes;
+
+    for (size_t attribIndex : mState.getEnabledAttributesMask() & activeAttributes)
+    {
+        const gl::VertexAttribute &attrib = attribs[attribIndex];
+        const gl::VertexBinding &binding  = bindings[attrib.bindingIndex];
+        gl::Buffer *bufferGl              = getVertexArrayBuffer(attrib.bindingIndex);
+        const uintptr_t offset            = gl::ComputeVertexAttributeOffset(attrib, binding);
+        const size_t size                 = gl::ComputeVertexAttributeTypeSize(attrib);
+
+        if (bufferGl)
+        {
+            const uint64_t bufferSize = static_cast<uint64_t>(bufferGl->getSize());
+            if (ANGLE_UNLIKELY(offset >= bufferSize || bufferSize - offset < size))
+            {
+                // Not even one vertex fits after the offset. The fetched values are undefined in
+                // ES (KHR_robust_buffer_access_behavior allows any value from the buffer, or
+                // zero), but WebGPU's setVertexBuffer() rejects an offset past the end of the
+                // buffer and draw() rejects vertex ranges that do not fit the bound size. Either
+                // error invalidates the render pass and its command encoder, losing all work
+                // recorded in it, and streaming the attribute would read past the end of the
+                // buffer. Read zeros from mZeroBuffer instead, like the Vulkan backend's
+                // empty-buffer path.
+                zeroAttributes.set(attribIndex);
+                continue;
+            }
+        }
+
+        // WebGPU steps per-instance vertex buffers once per instance, so the attributes with a
+        // divisor above 1 are streamed with an element for each instance, like the Vulkan
+        // backend does when the device does not support the divisor.
+        if (mForcedStreamingAttributes[attribIndex] || binding.getDivisor() > 1)
+        {
+            streamedAttributes.set(attribIndex);
+            continue;
+        }
+
+        ASSERT(bufferGl);
+        webgpu::BufferHelper *buffer = &webgpu::GetImpl(bufferGl)->getBuffer();
+        const size_t stride          = binding.getStride();
+        const bool perInstance       = binding.getDivisor() != 0;
+        // WebGPU requires that an attribute ends within the array stride, or within
+        // maxVertexBufferArrayStride when the stride is 0.
+        const size_t maxElementSize = stride == 0 ? maxArrayStride : stride;
+
+        // WebGPU requires attribute offsets to be multiples of min(4, size).
+        if (offset % std::min<size_t>(4, size) != 0)
+        {
+            streamedAttributes.set(attribIndex);
+            continue;
+        }
+
+        bool shared = false;
+        for (BufferSlot &slot : bufferSlots)
+        {
+            if (slot.buffer != buffer || slot.stride != stride || slot.perInstance != perInstance)
+            {
+                continue;
+            }
+            const uintptr_t firstOffset = std::min(slot.firstOffset, offset);
+            const uintptr_t endOffset   = std::max(slot.endOffset, offset + size);
+            if (endOffset - rx::roundDownPow2<uintptr_t>(firstOffset, 4) > maxElementSize)
+            {
+                continue;
+            }
+            slot.firstOffset = firstOffset;
+            slot.endOffset   = endOffset;
+            slot.attributes.set(attribIndex);
+            shared = true;
+            break;
+        }
+        if (shared)
+        {
+            continue;
+        }
+
+        if (offset + size - rx::roundDownPow2<uintptr_t>(offset, 4) > maxElementSize)
+        {
+            streamedAttributes.set(attribIndex);
+            continue;
+        }
+        BufferSlot newSlot = {buffer, stride, perInstance, offset, offset + size, {}};
+        newSlot.attributes.set(attribIndex);
+        bufferSlots.push_back(newSlot);
     }
+
+    // The streamed attributes are interleaved into a per-vertex slot and a per-instance slot.
+    // syncClientArrays() expands the per-instance attributes to an element for each instance.
+    auto getStreamedAttributes = [&](bool perInstance) {
+        gl::AttributesMask attributes;
+        for (size_t attribIndex : streamedAttributes)
+        {
+            if ((bindings[attribs[attribIndex].bindingIndex].getDivisor() != 0) == perInstance)
+            {
+                attributes.set(attribIndex);
+            }
+        }
+        return attributes;
+    };
+    auto getStreamedSlotCount = [&]() {
+        return (getStreamedAttributes(false).any() ? 1 : 0) +
+               (getStreamedAttributes(true).any() ? 1 : 0);
+    };
+
+    // When there are more slots than the device has, stream the attributes of the buffer slots
+    // that have the fewest attributes. The attributes that read zeros share one slot.
+    const size_t zeroSlotCount = zeroAttributes.any() ? 1 : 0;
+    while (bufferSlots.size() + getStreamedSlotCount() + zeroSlotCount > maxSlotCount)
+    {
+        ANGLE_CHECK(contextWgpu, !bufferSlots.empty(),
+                    "The vertex attributes need more vertex buffers than the device has.",
+                    GL_INVALID_OPERATION);
+        size_t streamedSlot = 0;
+        for (size_t slot = 1; slot < bufferSlots.size(); ++slot)
+        {
+            if (bufferSlots[slot].attributes.count() <=
+                bufferSlots[streamedSlot].attributes.count())
+            {
+                streamedSlot = slot;
+            }
+        }
+        streamedAttributes |= bufferSlots[streamedSlot].attributes;
+        bufferSlots[streamedSlot] = bufferSlots.back();
+        bufferSlots.pop_back();
+    }
+
+    gl::AttribArray<webgpu::PackedVertexAttribute> newAttribs;
+    auto initAttrib = [&](size_t attribIndex, size_t slot, bool perInstance) {
+        const webgpu::Format &webgpuFormat =
+            contextWgpu->getFormat(attribs[attribIndex].format->glInternalFormat);
+        webgpu::PackedVertexAttribute &newAttrib = newAttribs[attribIndex];
+        SetBitField(newAttrib.enabled, true);
+        SetBitField(newAttrib.format, webgpuFormat.getActualWgpuVertexFormat());
+        SetBitField(newAttrib.shaderLocation, attribIndex);
+        SetBitField(newAttrib.bufferSlot, slot);
+        SetBitField(newAttrib.perInstance, perInstance);
+        return webgpuFormat.getActualBufferFormat().pixelBytes;
+    };
+
+    mStreamingVertexBufferSlots.reset();
+    size_t slotCount = 0;
+    for (const BufferSlot &bufferSlot : bufferSlots)
+    {
+        const uintptr_t slotOffset = rx::roundDownPow2<uintptr_t>(bufferSlot.firstOffset, 4);
+        for (size_t attribIndex : bufferSlot.attributes)
+        {
+            const gl::VertexAttribute &attrib = attribs[attribIndex];
+            initAttrib(attribIndex, slotCount, bufferSlot.perInstance);
+            SetBitField(newAttribs[attribIndex].offset,
+                        gl::ComputeVertexAttributeOffset(attrib, bindings[attrib.bindingIndex]) -
+                            slotOffset);
+            SetBitField(newAttribs[attribIndex].stride, bufferSlot.stride);
+        }
+        mCurrentArrayBuffers[slotCount] = {bufferSlot.buffer, slotOffset};
+        slotCount++;
+    }
+
+    for (bool perInstance : {false, true})
+    {
+        const gl::AttributesMask slotAttributes = getStreamedAttributes(perInstance);
+        if (slotAttributes.none())
+        {
+            continue;
+        }
+        StreamingVertexBufferSlot &streamingSlot = mStreamingSlots[slotCount];
+        streamingSlot                            = {};
+        streamingSlot.perInstance                = perInstance;
+        for (size_t attribIndex : slotAttributes)
+        {
+            // WebGPU requires vertex buffer strides that are multiples of 4 bytes, so the
+            // attributes of the 8-bit and 16-bit formats of fewer than 4 bytes are padded.
+            const size_t destTypeSize = initAttrib(attribIndex, slotCount, perInstance);
+            SetBitField(newAttribs[attribIndex].offset, streamingSlot.stride);
+            streamingSlot.stride += rx::roundUpPow2<size_t>(destTypeSize, 4);
+            streamingSlot.attributes.set(attribIndex);
+        }
+        for (size_t attribIndex : streamingSlot.attributes)
+        {
+            SetBitField(newAttribs[attribIndex].stride, streamingSlot.stride);
+        }
+        mCurrentArrayBuffers[slotCount] = {&mStreamingArrayBuffers[slotCount], 0};
+        mStreamingVertexBufferSlots.set(slotCount);
+        slotCount++;
+    }
+    if (zeroAttributes.any())
+    {
+        // WebGPU initializes buffers to zero. Every attribute reads the element at offset 0 for
+        // every vertex.
+        if (!mZeroBuffer.valid())
+        {
+            ANGLE_TRY(mZeroBuffer.initBuffer(
+                webgpu::GetProcs(contextWgpu), contextWgpu->getDisplay()->getDevice(),
+                kZeroBufferSize, WGPUBufferUsage_Vertex, webgpu::MapAtCreation::No));
+        }
+        for (size_t attribIndex : zeroAttributes)
+        {
+            // The slot has a stride of 0, so per-vertex and per-instance attributes share it.
+            const size_t destTypeSize = initAttrib(attribIndex, slotCount, false);
+            ASSERT(destTypeSize <= kZeroBufferSize);
+            ANGLE_UNUSED_VARIABLE(destTypeSize);
+            SetBitField(newAttribs[attribIndex].offset, 0);
+            SetBitField(newAttribs[attribIndex].stride, 0);
+        }
+        mCurrentArrayBuffers[slotCount] = {&mZeroBuffer, 0};
+        slotCount++;
+    }
+    ASSERT(slotCount <= maxSlotCount);
+
+    mCurrentAttribs = newAttribs;
+    *slotCountOut   = slotCount;
     return angle::Result::Continue;
 }
 
 angle::Result VertexArrayWgpu::syncClientArrays(
     const gl::Context *context,
-    const gl::AttributesMask &activeAttributesMask,
     gl::PrimitiveMode mode,
     GLint first,
     GLsizei count,
@@ -279,9 +532,12 @@ angle::Result VertexArrayWgpu::syncClientArrays(
 
     *adjustedIndicesPtr = indices;
 
-    gl::AttributesMask clientAttributesToSync =
-        (mState.getClientMemoryAttribsMask() | mForcedStreamingAttributes) &
-        mState.getEnabledAttributesMask() & activeAttributesMask;
+    const bool hasStreamedAttributes    = mStreamingVertexBufferSlots.any();
+    bool hasStreamedPerVertexAttributes = false;
+    for (size_t slot : mStreamingVertexBufferSlots)
+    {
+        hasStreamedPerVertexAttributes |= !mStreamingSlots[slot].perInstance;
+    }
 
     gl::DrawElementsType destDrawElementsTypeOrInvalid = sourceDrawElementsTypeOrInvalid;
 
@@ -301,7 +557,7 @@ angle::Result VertexArrayWgpu::syncClientArrays(
         }
     }
 
-    if (!clientAttributesToSync.any() && indexDataNeedsStreaming == IndexDataNeedsStreaming::None)
+    if (!hasStreamedAttributes && indexDataNeedsStreaming == IndexDataNeedsStreaming::None)
     {
         return angle::Result::Continue;
     }
@@ -310,10 +566,15 @@ angle::Result VertexArrayWgpu::syncClientArrays(
     ContextWgpu *contextWgpu       = webgpu::GetImpl(context);
     webgpu::DeviceHandle device    = webgpu::GetDevice(context);
     const uint8_t *srcIndexData    = static_cast<const uint8_t *>(indices);
-    // Only line loops with primitive restart read the indices on the CPU here. The element array
-    // buffer has no MapRead usage, so read the indices back through a staging buffer.
+    // Only line loops with primitive restart and triangle fans read the indices on the CPU here.
+    // The element array buffer has no MapRead usage, so read the indices back through a staging
+    // buffer.
+    const bool readsIndicesOnCpu =
+        sourceDrawElementsTypeOrInvalid != gl::DrawElementsType::InvalidEnum &&
+        ((mode == gl::PrimitiveMode::LineLoop && primitiveRestartEnabled) ||
+         mode == gl::PrimitiveMode::TriangleFan);
     webgpu::BufferReadback indexReadback;
-    if (elementArrayBuffer && mode == gl::PrimitiveMode::LineLoop && primitiveRestartEnabled)
+    if (elementArrayBuffer && readsIndicesOnCpu)
     {
         webgpu::BufferHelper &srcBuffer = GetImplAs<BufferWgpu>(elementArrayBuffer)->getBuffer();
         ANGLE_TRY(srcBuffer.readDataImmediate(
@@ -323,24 +584,32 @@ angle::Result VertexArrayWgpu::syncClientArrays(
             webgpu::RenderPassClosureReason::IndexRangeReadback, &indexReadback));
         srcIndexData = indexReadback.data.data();
     }
-    uint32_t adjustedCount = calculateAdjustedIndexCount(
+    const uint64_t adjustedCount64 = calculateAdjustedIndexCount(
         mode, primitiveRestartEnabled, sourceDrawElementsTypeOrInvalid, count, srcIndexData);
+    // The emulated primitives of a triangle fan can have more indices than 32-bit indices can
+    // index.
+    ANGLE_CHECK(contextWgpu, adjustedCount64 <= std::numeric_limits<uint32_t>::max(),
+                "The emulated primitives need more indices than 32-bit indices can index.",
+                GL_OUT_OF_MEMORY);
+    const uint32_t adjustedCount = static_cast<uint32_t>(adjustedCount64);
 
-    // If there aren't any client attributes to sync but the adjusted count is 0, that means
-    // there no indices outside the primitive restart index, so this is a no-op.
-    if (!clientAttributesToSync.any() && adjustedCount == 0)
-    {
-        return angle::Result::Continue;
-    }
     if (indexCountOut)
     {
         *indexCountOut = adjustedCount;
     }
+    // An adjusted count of 0 means that the emulated primitives have no indices, for example a
+    // line loop of only primitive restart indices. The draw is a no-op, so there is nothing to
+    // stream.
+    if (adjustedCount == 0)
+    {
+        return angle::Result::Continue;
+    }
 
-    // If any attributes need to be streamed, we need to know the index range. We also need to know
-    // the index range if there is a draw arrays call and we have to stream the index data for it.
+    // If any per-vertex attributes need to be streamed, we need to know the index range. We also
+    // need to know the index range if there is a draw arrays call and we have to stream the index
+    // data for it. The per-instance attributes are streamed for the instances of the draw.
     std::optional<gl::IndexRange> indexRange;
-    if (clientAttributesToSync.any())
+    if (hasStreamedPerVertexAttributes)
     {
         GLint startVertex  = 0;
         size_t vertexCount = 0;
@@ -352,21 +621,26 @@ angle::Result VertexArrayWgpu::syncClientArrays(
     else if (indexDataNeedsStreaming != IndexDataNeedsStreaming::None &&
              sourceDrawElementsTypeOrInvalid == gl::DrawElementsType::InvalidEnum)
     {
-        indexRange = gl::IndexRange(first, first + count - 1);
+        // first + count - 1 can overflow GLint, but not uint32_t, as first and count are not
+        // negative.
+        const uint32_t firstVertex = static_cast<uint32_t>(first);
+        indexRange = gl::IndexRange(firstVertex, firstVertex + static_cast<uint32_t>(count) - 1);
     }
 
     // Pre-compute the total size of all streamed vertex and index data so a single staging buffer
     // can be used
     size_t stagingBufferSize = 0;
 
-    // Allocating staging buffer space for indices is not needed when the indices are copied from
-    // the source index buffer.
-    const bool indicesNeedStaging = !CanCopyLineLoopIndicesFromElementArrayBuffer(
-        sourceDrawElementsTypeOrInvalid, destDrawElementsTypeOrInvalid, primitiveRestartEnabled,
-        elementArrayBuffer, indices, count);
-    ANGLE_TRY(calculateStagingBufferSize(
-        contextWgpu, indicesNeedStaging, indexDataNeedsStreaming, destDrawElementsTypeOrInvalid,
-        adjustedCount, clientAttributesToSync, instanceCount, indexRange, &stagingBufferSize));
+    // Allocating staging buffer space for indices is not needed when the indices of a line loop
+    // are copied from the source index buffer.
+    const bool indicesNeedStaging =
+        indexDataNeedsStreaming != IndexDataNeedsStreaming::LineLoopStreaming ||
+        !CanCopyLineLoopIndicesFromElementArrayBuffer(
+            sourceDrawElementsTypeOrInvalid, destDrawElementsTypeOrInvalid, primitiveRestartEnabled,
+            elementArrayBuffer, indices, count);
+    ANGLE_TRY(calculateStagingBufferSize(contextWgpu, indicesNeedStaging, indexDataNeedsStreaming,
+                                         destDrawElementsTypeOrInvalid, adjustedCount,
+                                         instanceCount, indexRange, &stagingBufferSize));
 
     ASSERT(stagingBufferSize % webgpu::kBufferSizeAlignment == 0);
     webgpu::BufferHelper stagingBuffer;
@@ -406,7 +680,11 @@ angle::Result VertexArrayWgpu::syncClientArrays(
                     &stagingUploads, &currentStagingDataPosition));
                 break;
             case IndexDataNeedsStreaming::TriangleFanStreaming:
-                UNIMPLEMENTED();
+                streamIndicesTriangleFan(contextWgpu, sourceDrawElementsTypeOrInvalid,
+                                         destDrawElementsTypeOrInvalid, count, adjustedCount,
+                                         primitiveRestartEnabled, stagingData, destIndexBufferSize,
+                                         srcIndexData, stagingBuffer.slice(), &stagingUploads,
+                                         &currentStagingDataPosition);
                 break;
             case IndexDataNeedsStreaming::NonEmulatedStreaming:
                 ANGLE_TRY(streamIndicesDefault(
@@ -422,62 +700,108 @@ angle::Result VertexArrayWgpu::syncClientArrays(
 
     const std::vector<gl::VertexAttribute> &attribs = mState.getVertexAttributes();
     const std::vector<gl::VertexBinding> &bindings  = mState.getVertexBindings();
-    for (size_t attribIndex : clientAttributesToSync)
+    for (size_t slot : mStreamingVertexBufferSlots)
     {
-        const gl::VertexAttribute &attrib = attribs[attribIndex];
-        const gl::VertexBinding &binding  = bindings[attrib.bindingIndex];
-        const gl::Buffer *buffer          = getVertexArrayBuffer(attrib.bindingIndex);
+        const StreamingVertexBufferSlot &streamingSlot = mStreamingSlots[slot];
 
-        size_t streamedVertexCount = gl::ComputeVertexBindingElementCount(
-            binding.getDivisor(), indexRange->vertexCount(), std::max(instanceCount, 1), 0);
+        // A per-vertex slot has the elements of the vertices of the draw, at their indices. A
+        // per-instance slot has an element for each instance. Vertices do not apply the 'start'
+        // offset to per-instance attributes, even in a non-instanced draw call.
+        // calculateStagingBufferSize() checked that the slot fits in a buffer.
+        const size_t streamedVertexCount = static_cast<size_t>(
+            GetStreamedElementCount(streamingSlot.perInstance, indexRange, instanceCount));
+        const size_t firstIndex = streamingSlot.perInstance ? 0 : indexRange->start();
 
-        const size_t sourceStride   = ComputeVertexAttributeStride(attrib, binding);
-        const size_t sourceTypeSize = gl::ComputeVertexAttributeTypeSize(attrib);
-
-        // Vertices do not apply the 'start' offset when the divisor is non-zero even when doing
-        // a non-instanced draw call
-        const size_t firstIndex = (binding.getDivisor() == 0) ? indexRange->start() : 0;
-
-        // Attributes using client memory ignore the VERTEX_ATTRIB_BINDING state.
-        // https://www.opengl.org/registry/specs/ARB/vertex_attrib_binding.txt
-        const uint8_t *inputPointer = static_cast<const uint8_t *>(attrib.pointer);
-
-        webgpu::BufferReadback readbackBuffer;
-        if (buffer)
-        {
-            webgpu::BufferHelper &srcBuffer = webgpu::GetImpl(buffer)->getBuffer();
-            size_t sourceVertexDataSize =
-                sourceStride * (firstIndex + streamedVertexCount - 1) + sourceTypeSize;
-
-            ANGLE_TRY(srcBuffer.readDataImmediate(
-                contextWgpu, 0, reinterpret_cast<uintptr_t>(attrib.pointer) + sourceVertexDataSize,
-                webgpu::RenderPassClosureReason::IndexRangeReadback, &readbackBuffer));
-            inputPointer =
-                readbackBuffer.data.subspan(reinterpret_cast<uintptr_t>(attrib.pointer)).data();
-        }
-
-        const webgpu::Format &vertexFormat =
-            contextWgpu->getFormat(attrib.format->glInternalFormat);
-        const size_t destTypeSize = vertexFormat.getActualBufferFormat().pixelBytes;
-        const size_t destStride   = GetStreamedVertexStride(vertexFormat);
-
-        VertexCopyFunction copyFunction = vertexFormat.getVertexLoadFunction();
-        ASSERT(copyFunction != nullptr);
+        // The attributes of the slot are interleaved.
+        const size_t destStride = streamingSlot.stride;
         ASSERT(!stagingData.empty());
-        angle::Span<uint8_t> destData =
+        angle::Span<uint8_t> slotStagingData =
             stagingData.subspan(currentStagingDataPosition, streamedVertexCount * destStride);
-        const uint8_t *sourceData = ANGLE_UNSAFE_TODO(inputPointer + (sourceStride * firstIndex));
-        if (destStride == destTypeSize)
+
+        for (size_t attribIndex : streamingSlot.attributes)
         {
-            copyFunction(sourceData, sourceStride, streamedVertexCount, destData.data());
-        }
-        else
-        {
-            // The padding of each vertex is not read.
-            for (size_t vertex = 0; vertex < streamedVertexCount; ++vertex)
+            const gl::VertexAttribute &attrib = attribs[attribIndex];
+            const gl::VertexBinding &binding  = bindings[attrib.bindingIndex];
+            const gl::Buffer *buffer          = getVertexArrayBuffer(attrib.bindingIndex);
+
+            const size_t sourceStride   = ComputeVertexAttributeStride(attrib, binding);
+            const size_t sourceTypeSize = gl::ComputeVertexAttributeTypeSize(attrib);
+
+            // Instance i reads the element i / divisor of a per-instance attribute, so each of its
+            // elements is copied to divisor consecutive elements of the slot.
+            const size_t divisor = streamingSlot.perInstance ? binding.getDivisor() : 1;
+            ASSERT(divisor > 0);
+            size_t sourceElementCount = (streamedVertexCount - 1) / divisor + 1;
+
+            // Attributes using client memory ignore the VERTEX_ATTRIB_BINDING state.
+            // https://www.opengl.org/registry/specs/ARB/vertex_attrib_binding.txt
+            const uint8_t *inputPointer = static_cast<const uint8_t *>(attrib.pointer);
+
+            webgpu::BufferReadback readbackBuffer;
+            if (buffer)
             {
-                copyFunction(ANGLE_UNSAFE_TODO(sourceData + sourceStride * vertex), sourceStride, 1,
-                             destData.subspan(vertex * destStride, destTypeSize).data());
+                // Read only the elements that are in the buffer. The values of the others are
+                // undefined in ES, and they stay zero in the staging buffer. The attributes that
+                // have no element in the buffer read zeros from another slot.
+                const uintptr_t sourceOffset = gl::ComputeVertexAttributeOffset(attrib, binding);
+                const size_t bufferSize      = static_cast<size_t>(buffer->getSize());
+                ASSERT(bufferSize >= sourceOffset + sourceTypeSize);
+                if (sourceStride != 0)
+                {
+                    const size_t bufferElementCount =
+                        (bufferSize - sourceOffset - sourceTypeSize) / sourceStride + 1;
+                    sourceElementCount = std::min(
+                        sourceElementCount,
+                        bufferElementCount > firstIndex ? bufferElementCount - firstIndex : 0);
+                }
+                if (sourceElementCount == 0)
+                {
+                    continue;
+                }
+                const size_t sourceVertexDataSize =
+                    sourceStride * (firstIndex + sourceElementCount - 1) + sourceTypeSize;
+
+                webgpu::BufferHelper &srcBuffer = webgpu::GetImpl(buffer)->getBuffer();
+                ANGLE_TRY(srcBuffer.readDataImmediate(
+                    contextWgpu, 0, sourceOffset + sourceVertexDataSize,
+                    webgpu::RenderPassClosureReason::IndexRangeReadback, &readbackBuffer));
+                inputPointer = readbackBuffer.data.subspan(sourceOffset).data();
+            }
+
+            const webgpu::Format &vertexFormat =
+                contextWgpu->getFormat(attrib.format->glInternalFormat);
+            const size_t destTypeSize = vertexFormat.getActualBufferFormat().pixelBytes;
+            const size_t destOffset   = mCurrentAttribs[attribIndex].offset;
+
+            VertexCopyFunction copyFunction = vertexFormat.getVertexLoadFunction();
+            ASSERT(copyFunction != nullptr);
+            const uint8_t *sourceData =
+                ANGLE_UNSAFE_TODO(inputPointer + (sourceStride * firstIndex));
+            if (divisor == 1 && destTypeSize == destStride)
+            {
+                // The attribute is the only one in the slot, so its data is tightly packed.
+                copyFunction(sourceData, sourceStride, sourceElementCount, slotStagingData.data());
+            }
+            else
+            {
+                // The other attributes and the padding of each vertex are written separately.
+                for (size_t sourceElement = 0; sourceElement < sourceElementCount; ++sourceElement)
+                {
+                    // sourceElement * divisor < streamedVertexCount.
+                    const size_t firstElement          = sourceElement * divisor;
+                    angle::Span<uint8_t> firstDestData = slotStagingData.subspan(
+                        firstElement * destStride + destOffset, destTypeSize);
+                    copyFunction(ANGLE_UNSAFE_TODO(sourceData + sourceStride * sourceElement),
+                                 sourceStride, 1, firstDestData.data());
+                    // The divisor can be as large as UINT_MAX, so compute the end in 64 bits.
+                    const size_t endElement = static_cast<size_t>(std::min<uint64_t>(
+                        static_cast<uint64_t>(firstElement) + divisor, streamedVertexCount));
+                    for (size_t element = firstElement + 1; element < endElement; ++element)
+                    {
+                        slotStagingData.subspan(element * destStride + destOffset, destTypeSize)
+                            .copy_from(firstDestData);
+                    }
+                }
             }
         }
 
@@ -488,13 +812,13 @@ angle::Result VertexArrayWgpu::syncClientArrays(
         size_t destCopyOffset = firstIndex * destStride;
 
         ANGLE_TRY(ensureBufferCreated(
-            context, mStreamingArrayBuffers[attribIndex], destCopyOffset + copySize, attribIndex,
+            context, mStreamingArrayBuffers[slot], destCopyOffset + copySize, slot,
             WGPUBufferUsage_CopyDst | WGPUBufferUsage_Vertex, BufferType::ArrayBuffer));
 
         stagingUploads.push_back(
             {stagingBuffer.slice().subslice(currentStagingDataPosition, copySize),
-             mStreamingArrayBuffers[attribIndex].slice().subslice(destCopyOffset, copySize)});
-        mStreamingArrayBuffers[attribIndex].markUsedByUnsubmittedCommands(contextWgpu);
+             mStreamingArrayBuffers[slot].slice().subslice(destCopyOffset, copySize)});
+        mStreamingArrayBuffers[slot].markUsedByUnsubmittedCommands(contextWgpu);
 
         currentStagingDataPosition += copySize;
     }
@@ -520,70 +844,14 @@ angle::Result VertexArrayWgpu::syncClientArrays(
     return angle::Result::Continue;
 }
 
-angle::Result VertexArrayWgpu::syncDirtyAttrib(ContextWgpu *contextWgpu,
-                                               const gl::VertexAttribute &attrib,
-                                               const gl::VertexBinding &binding,
-                                               size_t attribIndex)
+void VertexArrayWgpu::syncDirtyAttrib(ContextWgpu *contextWgpu,
+                                      const gl::VertexAttribute &attrib,
+                                      const gl::VertexBinding &binding,
+                                      size_t attribIndex)
 {
     gl::Buffer *bufferGl = getVertexArrayBuffer(attrib.bindingIndex);
     mForcedStreamingAttributes[attribIndex] =
-        AttributeNeedsStreaming(contextWgpu, attrib, binding, bufferGl);
-
-    if (attrib.enabled)
-    {
-        SetBitField(mCurrentAttribs[attribIndex].enabled, true);
-        const webgpu::Format &webgpuFormat =
-            contextWgpu->getFormat(attrib.format->glInternalFormat);
-        SetBitField(mCurrentAttribs[attribIndex].format, webgpuFormat.getActualWgpuVertexFormat());
-        SetBitField(mCurrentAttribs[attribIndex].shaderLocation, attribIndex);
-
-        if (!mForcedStreamingAttributes[attribIndex])
-        {
-            // Data is sourced directly from the array buffer.
-            SetBitField(mCurrentAttribs[attribIndex].offset, 0);
-
-            ASSERT(bufferGl);
-            BufferWgpu *bufferWgpu                   = webgpu::GetImpl(bufferGl);
-            mCurrentArrayBuffers[attribIndex].buffer = &(bufferWgpu->getBuffer());
-
-            const uintptr_t bindingOffset = reinterpret_cast<uintptr_t>(attrib.pointer);
-            const uint64_t bufferSize     = static_cast<uint64_t>(bufferGl->getSize());
-            const size_t typeSize         = gl::ComputeVertexAttributeTypeSize(attrib);
-            if (ANGLE_LIKELY(bindingOffset < bufferSize && bufferSize - bindingOffset >= typeSize))
-            {
-                SetBitField(mCurrentAttribs[attribIndex].stride, binding.getStride());
-                mCurrentArrayBuffers[attribIndex].offset = bindingOffset;
-            }
-            else
-            {
-                // Not even one vertex fits after the offset. The fetched values are undefined in
-                // ES (KHR_robust_buffer_access_behavior allows any value from the buffer), but
-                // WebGPU's setVertexBuffer() rejects an offset past the end of the buffer and
-                // draw() rejects vertex ranges that do not fit the bound size. Either error
-                // invalidates the render pass and its command encoder, losing all work recorded
-                // in it. Bind offset 0 with stride 0 so every vertex reads the first element of
-                // the buffer, like the Vulkan backend's empty-buffer path.
-                SetBitField(mCurrentAttribs[attribIndex].stride, 0);
-                mCurrentArrayBuffers[attribIndex].offset = 0;
-            }
-        }
-        else
-        {
-            SetBitField(mCurrentAttribs[attribIndex].offset, 0);
-            SetBitField(mCurrentAttribs[attribIndex].stride, GetStreamedVertexStride(webgpuFormat));
-            mCurrentArrayBuffers[attribIndex].buffer = &mStreamingArrayBuffers[attribIndex];
-            mCurrentArrayBuffers[attribIndex].offset = 0;
-        }
-    }
-    else
-    {
-        ANGLE_UNSAFE_TODO(
-            memset(&mCurrentAttribs[attribIndex], 0, sizeof(webgpu::PackedVertexAttribute)));
-        mCurrentArrayBuffers[attribIndex].buffer = nullptr;
-        mCurrentArrayBuffers[attribIndex].offset = 0;
-    }
-
-    return angle::Result::Continue;
+        attrib.enabled && AttributeNeedsStreaming(contextWgpu, attrib, binding, bufferGl);
 }
 
 angle::Result VertexArrayWgpu::syncDirtyElementArrayBuffer(ContextWgpu *contextWgpu)
@@ -605,7 +873,7 @@ angle::Result VertexArrayWgpu::syncDirtyElementArrayBuffer(ContextWgpu *contextW
 angle::Result VertexArrayWgpu::ensureBufferCreated(const gl::Context *context,
                                                    webgpu::BufferHelper &buffer,
                                                    size_t size,
-                                                   size_t attribIndex,
+                                                   size_t vertexBufferSlot,
                                                    WGPUBufferUsage usage,
                                                    BufferType bufferType)
 {
@@ -624,7 +892,7 @@ angle::Result VertexArrayWgpu::ensureBufferCreated(const gl::Context *context,
         else
         {
             ASSERT(bufferType == BufferType::ArrayBuffer);
-            contextWgpu->invalidateVertexBuffer(attribIndex);
+            contextWgpu->invalidateVertexBuffer(vertexBufferSlot);
         }
     }
 
@@ -667,7 +935,7 @@ IndexDataNeedsStreaming VertexArrayWgpu::determineIndexDataNeedsStreaming(
     return IndexDataNeedsStreaming::None;
 }
 
-uint32_t VertexArrayWgpu::calculateAdjustedIndexCount(
+uint64_t VertexArrayWgpu::calculateAdjustedIndexCount(
     gl::PrimitiveMode mode,
     bool primitiveRestartEnabled,
     gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
@@ -681,18 +949,16 @@ uint32_t VertexArrayWgpu::calculateAdjustedIndexCount(
             return GetLineLoopWithRestartIndexCount(sourceDrawElementsTypeOrInvalid, count,
                                                     srcIndexData);
         }
-        return count + 1;
+        return static_cast<uint64_t>(count) + 1;
     }
     else if (mode == gl::PrimitiveMode::TriangleFan)
     {
-        // TODO(crbug.com/401499251): implement helper to calculate the primitive restart count for
-        // triangle fans emulation.
         if (primitiveRestartEnabled)
         {
-            UNIMPLEMENTED();
-            return count;
+            return GetTriangleFanWithRestartIndexCount(sourceDrawElementsTypeOrInvalid, count,
+                                                       srcIndexData);
         }
-        return 3 * (count - 2);
+        return GetTriangleFanIndexCount(count);
     }
     return count;
 }
@@ -702,55 +968,58 @@ angle::Result VertexArrayWgpu::calculateStagingBufferSize(
     bool indicesNeedStaging,
     IndexDataNeedsStreaming indexDataNeedsStreaming,
     gl::DrawElementsType destDrawElementsTypeOrInvalid,
-    GLsizei adjustedCountForStreamedIndices,
-    gl::AttributesMask clientAttributesToSync,
+    size_t adjustedCountForStreamedIndices,
     GLsizei instanceCount,
     std::optional<gl::IndexRange> indexRange,
     size_t *stagingBufferSizeOut)
 {
+    const uint64_t maxBufferSize = contextWgpu->getDisplay()->getLimitsWgpu().maxBufferSize;
     if (indexDataNeedsStreaming != IndexDataNeedsStreaming::None)
     {
         size_t destIndexUnitSize =
             static_cast<size_t>(gl::GetDrawElementsTypeSize(destDrawElementsTypeOrInvalid));
-        size_t destIndexDataSize = destIndexUnitSize * adjustedCountForStreamedIndices;
+        size_t destIndexBufferSize =
+            rx::roundUpPow2(destIndexUnitSize * adjustedCountForStreamedIndices,
+                            webgpu::kBufferCopyToBufferAlignment);
+        // The streaming index buffer is as large.
+        ANGLE_CHECK(contextWgpu, destIndexBufferSize <= maxBufferSize,
+                    "The streamed indices are larger than the maximum buffer size.",
+                    GL_OUT_OF_MEMORY);
         if (indicesNeedStaging)
         {
-            *stagingBufferSizeOut +=
-                rx::roundUpPow2(destIndexDataSize, webgpu::kBufferCopyToBufferAlignment);
+            *stagingBufferSizeOut += destIndexBufferSize;
         }
     }
 
-    const std::vector<gl::VertexAttribute> &attribs = mState.getVertexAttributes();
-    const std::vector<gl::VertexBinding> &bindings  = mState.getVertexBindings();
-
-    if (clientAttributesToSync.any())
+    // The sizes are computed in 64 bits: a per-instance slot has an element for each instance, so
+    // with a large instance count its size does not fit in 32 bits. The stride is at most
+    // MAX_VERTEX_ATTRIBS times the largest vertex format, and the element count is at most 2^32, so
+    // the products do not overflow.
+    uint64_t stagingBufferSize = *stagingBufferSizeOut;
+    for (size_t slot : mStreamingVertexBufferSlots)
     {
-        for (size_t attribIndex : clientAttributesToSync)
-        {
-            const gl::VertexAttribute &attrib = attribs[attribIndex];
-            const gl::VertexBinding &binding  = bindings[attrib.bindingIndex];
+        const StreamingVertexBufferSlot &streamingSlot = mStreamingSlots[slot];
+        ASSERT(streamingSlot.stride > 0);
 
-            size_t elementCount = gl::ComputeVertexBindingElementCount(
-                binding.getDivisor(), indexRange->vertexCount(), std::max(instanceCount, 1), 0);
-
-            const webgpu::Format &vertexFormat =
-                contextWgpu->getFormat(attrib.format->glInternalFormat);
-            size_t destStride = GetStreamedVertexStride(vertexFormat);
-            ASSERT(destStride > 0);
-
-            size_t attribSize = destStride * elementCount;
-            *stagingBufferSizeOut +=
-                rx::roundUpPow2(attribSize, webgpu::kBufferCopyToBufferAlignment);
-        }
+        const uint64_t stride = streamingSlot.stride;
+        const uint64_t elementCount =
+            GetStreamedElementCount(streamingSlot.perInstance, indexRange, instanceCount);
+        const uint64_t slotSize =
+            rx::roundUpPow2<uint64_t>(stride * elementCount, webgpu::kBufferCopyToBufferAlignment);
+        // The streaming vertex buffer of a per-vertex slot also has room for the vertices before
+        // the first vertex of the draw.
+        const uint64_t firstElement = streamingSlot.perInstance ? 0 : indexRange->start();
+        ANGLE_CHECK(contextWgpu, stride * firstElement + slotSize <= maxBufferSize,
+                    "The streamed vertex data is larger than the maximum buffer size.",
+                    GL_OUT_OF_MEMORY);
+        stagingBufferSize += slotSize;
     }
 
-    if (*stagingBufferSizeOut > contextWgpu->getDisplay()->getLimitsWgpu().maxBufferSize)
-    {
-        ERR() << "Staging buffer size of " << stagingBufferSizeOut
-              << " in sync client arrays is larger than the max buffer size "
-              << contextWgpu->getDisplay()->getLimitsWgpu().maxBufferSize;
-        return angle::Result::Stop;
-    }
+    // ANGLE_CHECK() evaluates the message only when the check fails.
+    ANGLE_CHECK(contextWgpu, stagingBufferSize <= maxBufferSize,
+                GetStagingBufferTooLargeMessage(stagingBufferSize, maxBufferSize).c_str(),
+                GL_OUT_OF_MEMORY);
+    *stagingBufferSizeOut = static_cast<size_t>(stagingBufferSize);
     return angle::Result::Continue;
 }
 
@@ -883,6 +1152,59 @@ angle::Result VertexArrayWgpu::streamIndicesLineLoop(
             destIndexBufferSize, stagingBuffer, stagingUploadsOut, currentStagingDataPositionOut));
     }
     return angle::Result::Continue;
+}
+
+void VertexArrayWgpu::streamIndicesTriangleFan(ContextWgpu *contextWgpu,
+                                               gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
+                                               gl::DrawElementsType destDrawElementsTypeOrInvalid,
+                                               GLsizei count,
+                                               uint32_t adjustedCount,
+                                               bool primitiveRestartEnabled,
+                                               angle::Span<uint8_t> stagingData,
+                                               size_t destIndexBufferSize,
+                                               const uint8_t *srcIndexData,
+                                               const webgpu::BufferSlice &stagingBuffer,
+                                               std::vector<BufferCopy> *stagingUploadsOut,
+                                               size_t *currentStagingDataPositionOut)
+{
+    ASSERT(!stagingData.empty());
+    angle::Span<uint8_t> indexData =
+        stagingData.subspan(*currentStagingDataPositionOut, destIndexBufferSize);
+    const size_t destIndexUnitSize =
+        static_cast<size_t>(gl::GetDrawElementsTypeSize(destDrawElementsTypeOrInvalid));
+    size_t writtenCount = 0;
+    if (sourceDrawElementsTypeOrInvalid == gl::DrawElementsType::InvalidEnum)
+    {
+        // glDrawArrays: the indices are relative to the first vertex, so they do not depend on it
+        // and do not overflow the index type, which is chosen for the vertex count. The triangles
+        // are in the order of rx::CopyTriangleFanIndices().
+        for (uint32_t vertex = 2; vertex < static_cast<uint32_t>(count); vertex++)
+        {
+            const uint32_t triangle[] = {vertex, 0, vertex - 1};
+            for (uint32_t index : triangle)
+            {
+                // Writes the low bytes of |index| as an index of destIndexUnitSize bytes.
+                indexData.subspan(writtenCount * destIndexUnitSize, destIndexUnitSize)
+                    .copy_from(angle::byte_span_from_ref(index).first(destIndexUnitSize));
+                writtenCount++;
+            }
+        }
+    }
+    else
+    {
+        ASSERT(indexData.size() >= destIndexUnitSize * adjustedCount);
+        writtenCount = rx::StreamEmulatedTriangleFanIndices(sourceDrawElementsTypeOrInvalid, count,
+                                                            srcIndexData, indexData.data(),
+                                                            primitiveRestartEnabled);
+    }
+    // The staging buffer has space for adjustedCount indices.
+    ASSERT(writtenCount == adjustedCount);
+
+    stagingUploadsOut->push_back(
+        {stagingBuffer.subslice(*currentStagingDataPositionOut, destIndexBufferSize),
+         mStreamingIndexBuffer.slice().subslice(0, destIndexBufferSize)});
+    mStreamingIndexBuffer.markUsedByUnsubmittedCommands(contextWgpu);
+    *currentStagingDataPositionOut += destIndexBufferSize;
 }
 
 angle::Result VertexArrayWgpu::streamIndicesDefault(
