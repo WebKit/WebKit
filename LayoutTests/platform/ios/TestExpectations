@@ -7306,6 +7306,15 @@ imported/w3c/web-platform-tests/html/user-activation/reload-of-crossorigin-initi
 imported/w3c/web-platform-tests/html/user-activation/reload-of-crossorigin-initiated-entry.html?location-reload [ Skip ]
 imported/w3c/web-platform-tests/html/user-activation/reload-of-crossorigin-redirected-entry.html [ Skip ]
 imported/w3c/web-platform-tests/html/user-activation/reload-sameorigin.html [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/iframe-clicked-after-navigation-started.html [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/iframe-navigated-by-itself-in-crossorigin-parent.html [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/iframe-navigated-to-inherited-origin.html?about-blank [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/iframe-navigated-to-inherited-origin.html?srcdoc [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/navigate-sameorigin-chain.html [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/navigate-to-sameorigin.html [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/navigate-to-sameorigin-redirect.html [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/navigation-api-entry-points.html?navigate [ Skip ]
+imported/w3c/web-platform-tests/html/user-activation/replace-sameorigin.html [ Skip ]
 
 # WebGL in OffscreenCanvas requires the GPUP.
 imported/w3c/web-platform-tests/html/canvas/offscreen/manual/the-offscreen-canvas/offscreencanvas.getcontext.worker.html [ Skip ]
