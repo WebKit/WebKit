@@ -271,16 +271,6 @@ CrossOriginOpenerPolicy obtainCrossOriginOpenerPolicy(const ResourceResponse& re
     return policy;
 }
 
-CrossOriginOpenerPolicy CrossOriginOpenerPolicy::isolatedCopy() const &
-{
-    return { value, reportOnlyValue, reportingEndpoint.isolatedCopy(), reportOnlyReportingEndpoint.isolatedCopy() };
-}
-
-CrossOriginOpenerPolicy CrossOriginOpenerPolicy::isolatedCopy() &&
-{
-    return { value, reportOnlyValue, WTF::move(reportingEndpoint).isolatedCopy(), WTF::move(reportOnlyReportingEndpoint).isolatedCopy() };
-}
-
 void CrossOriginOpenerPolicy::addPolicyHeadersTo(ResourceResponse& response) const
 {
     if (value != CrossOriginOpenerPolicyValue::UnsafeNone) {

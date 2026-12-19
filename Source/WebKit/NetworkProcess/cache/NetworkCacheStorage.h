@@ -70,8 +70,6 @@ public:
             , bodyHash(bodyHash)
         {
         }
-        Record isolatedCopy() const & { return { crossThreadCopy(key), timeStamp, header, body, bodyHash }; }
-        Record isolatedCopy() && { return { crossThreadCopy(WTF::move(key)), timeStamp, WTF::move(header), WTF::move(body), WTF::move(bodyHash) }; }
         bool isNull() const { return key.isNull(); }
 
         Key key;
@@ -243,3 +241,5 @@ private:
 
 }
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::NetworkCache::Storage::Record> = true;

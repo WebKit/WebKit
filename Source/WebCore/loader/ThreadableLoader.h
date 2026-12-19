@@ -62,8 +62,6 @@ namespace WebCore {
         ThreadableLoaderOptions(const ResourceLoaderOptions&, ContentSecurityPolicyEnforcement, AtomString&& initiatorType, ResponseFilteringPolicy);
         ~ThreadableLoaderOptions();
 
-        ThreadableLoaderOptions isolatedCopy() const;
-
         ContentSecurityPolicyEnforcement contentSecurityPolicyEnforcement { ContentSecurityPolicyEnforcement::EnforceConnectSrcDirective };
         AtomString initiatorType;
         ResponseFilteringPolicy filteringPolicy { ResponseFilteringPolicy::Disable };

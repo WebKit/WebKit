@@ -90,24 +90,6 @@ public:
 
     static String partitionToPartitionHashAsString(const String& partition, const Salt&);
 
-    Key isolatedCopy() && { return {
-        crossThreadCopy(WTF::move(m_partition)),
-        crossThreadCopy(WTF::move(m_type)),
-        crossThreadCopy(WTF::move(m_identifier)),
-        crossThreadCopy(WTF::move(m_range)),
-        m_hash,
-        m_partitionHash
-    }; }
-
-    Key isolatedCopy() const & { return {
-        crossThreadCopy(m_partition),
-        crossThreadCopy(m_type),
-        crossThreadCopy(m_identifier),
-        crossThreadCopy(m_range),
-        m_hash,
-        m_partitionHash
-    }; }
-
 private:
     friend struct WTF::Persistence::Coder<Key>;
     static String hashAsString(const HashType&);
@@ -160,3 +142,5 @@ template<> struct HashTraits<WebKit::NetworkCache::Key> : SimpleClassHashTraits<
 };
 
 } // namespace WTF
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::NetworkCache::Key> = true;

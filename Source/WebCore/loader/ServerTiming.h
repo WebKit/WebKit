@@ -42,8 +42,6 @@ struct ServerTiming {
     ServerTiming(String&& name, double duration, String&& description, bool durationSet, bool descriptionSet);
 
     void setParameter(const String&, const String&);
-    ServerTiming isolatedCopy() const &;
-    ServerTiming isolatedCopy() &&;
 };
 
 inline ServerTiming::ServerTiming(String&& name)
@@ -68,3 +66,5 @@ inline ServerTiming::ServerTiming(String&& name, double duration, String&& descr
 }
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ServerTiming> = true;

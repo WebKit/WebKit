@@ -170,21 +170,6 @@ uint64_t FormDataElement::lengthInBytes() const
     });
 }
 
-FormDataElement FormDataElement::isolatedCopy() const
-{
-    return WTF::switchOn(data,
-        [] (const Vector<uint8_t>& bytes) {
-            return FormDataElement(Vector<uint8_t> { bytes });
-        }, [] (const FormDataElement::EncodedFileData& fileData) {
-            return FormDataElement(fileData.isolatedCopy());
-        }, [] (const FormDataElement::EncodedBlobData& blobData) {
-            return FormDataElement(blobData.url);
-        }, [] (const FormDataElement::PendingStreamData& pendingStream) {
-            return FormDataElement(FormDataElement::PendingStreamData { pendingStream });
-        }
-    );
-}
-
 void FormData::appendData(std::span<const uint8_t> data)
 {
     m_lengthInBytes = std::nullopt;

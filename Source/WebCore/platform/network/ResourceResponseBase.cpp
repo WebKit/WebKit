@@ -110,7 +110,7 @@ ResourceResponseData ResourceResponseData::isolatedCopy() const
     result.httpStatusCode = httpStatusCode;
     result.httpStatusText = httpStatusText.isolatedCopy();
     result.httpVersion = httpVersion.isolatedCopy();
-    result.httpHeaderFields = httpHeaderFields.isolatedCopy();
+    result.httpHeaderFields = httpHeaderFields;
     if (networkLoadMetrics)
         result.networkLoadMetrics = networkLoadMetrics->isolatedCopy();
     result.source = source;
@@ -139,7 +139,7 @@ ResourceResponseData ResourceResponseBase::crossThreadData() const
     data.httpStatusText = httpStatusText().isolatedCopy();
     data.httpVersion = httpVersion().isolatedCopy();
 
-    data.httpHeaderFields = httpHeaderFields().isolatedCopy();
+    data.httpHeaderFields = httpHeaderFields();
     if (m_networkLoadMetrics)
         data.networkLoadMetrics = m_networkLoadMetrics->isolatedCopy();
     data.source = m_source;

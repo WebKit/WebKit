@@ -67,54 +67,6 @@ ThreadableLoaderOptions::ThreadableLoaderOptions(const ResourceLoaderOptions& ba
 {
 }
 
-ThreadableLoaderOptions ThreadableLoaderOptions::isolatedCopy() const
-{
-    ThreadableLoaderOptions copy;
-
-    // FetchOptions
-    copy.destination = this->destination;
-    copy.mode = this->mode;
-    copy.credentials = this->credentials;
-    copy.cache = this->cache;
-    copy.redirect = this->redirect;
-    copy.referrerPolicy = this->referrerPolicy;
-    copy.integrity = this->integrity.isolatedCopy();
-    copy.keepAlive = this->keepAlive;
-    copy.clientIdentifier = this->clientIdentifier;
-    copy.resultingClientIdentifier = this->resultingClientIdentifier;
-
-    // ResourceLoaderOptions
-    copy.sendLoadCallbacks = this->sendLoadCallbacks;
-    copy.sniffContent = this->sniffContent;
-    copy.contentEncodingSniffingPolicy = this->contentEncodingSniffingPolicy;
-    copy.dataBufferingPolicy = this->dataBufferingPolicy;
-    copy.storedCredentialsPolicy = this->storedCredentialsPolicy;
-    copy.securityCheck = this->securityCheck;
-    copy.certificateInfoPolicy = this->certificateInfoPolicy;
-    copy.contentSecurityPolicyImposition = this->contentSecurityPolicyImposition;
-    copy.defersLoadingPolicy = this->defersLoadingPolicy;
-    copy.cachingPolicy = this->cachingPolicy;
-    copy.sameOriginDataURLFlag = this->sameOriginDataURLFlag;
-    copy.initiatorContext = this->initiatorContext;
-    copy.initiator = this->initiator;
-    copy.clientCredentialPolicy = this->clientCredentialPolicy;
-    copy.remainingRedirectCount = this->remainingRedirectCount;
-    copy.preflightPolicy = this->preflightPolicy;
-    copy.navigationPreloadIdentifier = this->navigationPreloadIdentifier;
-    copy.priority = this->priority;
-    copy.shouldEnableContentExtensionsCheck = this->shouldEnableContentExtensionsCheck;
-    copy.workerIdentifier = this->workerIdentifier;
-    copy.workerURL = this->workerURL;
-
-    // ThreadableLoaderOptions
-    copy.contentSecurityPolicyEnforcement = this->contentSecurityPolicyEnforcement;
-    copy.initiatorType = this->initiatorType;
-    copy.filteringPolicy = this->filteringPolicy;
-
-    return copy;
-}
-
-
 RefPtr<ThreadableLoader> ThreadableLoader::create(ScriptExecutionContext& context, ThreadableLoaderClient& client, ResourceRequest&& request, const ThreadableLoaderOptions& options, String&& referrer, String&& taskMode)
 {
     RefPtr document = [&] {

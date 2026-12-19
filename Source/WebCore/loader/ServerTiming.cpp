@@ -46,14 +46,4 @@ void ServerTiming::setParameter(const String& name, const String& value)
     }
 }
 
-ServerTiming ServerTiming::isolatedCopy() const &
-{
-    return ServerTiming { name.isolatedCopy(), duration, description.isolatedCopy(), durationSet, descriptionSet };
-}
-
-ServerTiming ServerTiming::isolatedCopy() &&
-{
-    return ServerTiming { WTF::move(name).isolatedCopy(), duration, WTF::move(description).isolatedCopy(), durationSet, descriptionSet };
-}
-
 } // namespace WebCore

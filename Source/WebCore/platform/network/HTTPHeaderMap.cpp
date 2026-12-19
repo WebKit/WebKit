@@ -51,22 +51,6 @@ HTTPHeaderMap::HTTPHeaderMap(CommonHeadersVector&& commonHeaders, UncommonHeader
 {
 }
 
-HTTPHeaderMap HTTPHeaderMap::isolatedCopy() const &
-{
-    HTTPHeaderMap map;
-    map.m_commonHeaders = crossThreadCopy(m_commonHeaders);
-    map.m_uncommonHeaders = crossThreadCopy(m_uncommonHeaders);
-    return map;
-}
-
-HTTPHeaderMap HTTPHeaderMap::isolatedCopy() &&
-{
-    HTTPHeaderMap map;
-    map.m_commonHeaders = crossThreadCopy(WTF::move(m_commonHeaders));
-    map.m_uncommonHeaders = crossThreadCopy(WTF::move(m_uncommonHeaders));
-    return map;
-}
-
 String HTTPHeaderMap::get(StringView name) const
 {
     HTTPHeaderName headerName;

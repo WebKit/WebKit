@@ -119,9 +119,6 @@ struct Cookie {
         , sameSite(sameSite)
     {
     }
-
-    Cookie isolatedCopy() const & { return { name.isolatedCopy(), value.isolatedCopy(), domain.isolatedCopy(), path.isolatedCopy(), partitionKey.isolatedCopy(), created, expires, httpOnly, secure, session, comment.isolatedCopy(), URL { commentURL }, ports, sameSite }; }
-    Cookie isolatedCopy() && { return { WTF::move(name).isolatedCopy(), WTF::move(value).isolatedCopy(), WTF::move(domain).isolatedCopy(), WTF::move(path).isolatedCopy(), WTF::move(partitionKey).isolatedCopy(), created, expires, httpOnly, secure, session, WTF::move(comment).isolatedCopy(), WTF::move(commentURL), WTF::move(ports), sameSite }; }
 };
 
 namespace CookieUtil {
@@ -140,6 +137,8 @@ WEBCORE_EXPORT String cookieStringForStorage(const String& scriptValue);
 } // namespace CookieUtil
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::Cookie> = true;
 
 namespace WTF {
     template<> struct HashTraits<WebCore::Cookie> : GenericHashTraits<WebCore::Cookie> {

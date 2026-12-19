@@ -35,8 +35,8 @@
 namespace WebCore {
 
 struct RetrieveRecordsOptions {
-    RetrieveRecordsOptions isolatedCopy() const & { return { request.isolatedCopy(), crossOriginEmbedderPolicy.isolatedCopy(), documentIsolationPolicy.isolatedCopy(), sourceOrigin->isolatedCopy(), clientAddressSpace, ignoreSearch, ignoreMethod, ignoreVary, shouldProvideResponse }; }
-    RetrieveRecordsOptions isolatedCopy() && { return { WTF::move(request).isolatedCopy(), WTF::move(crossOriginEmbedderPolicy).isolatedCopy(), WTF::move(documentIsolationPolicy).isolatedCopy(), sourceOrigin->isolatedCopy(), clientAddressSpace, ignoreSearch, ignoreMethod, ignoreVary, shouldProvideResponse }; }
+    RetrieveRecordsOptions isolatedCopy() const & { return { request.isolatedCopy(), crossOriginEmbedderPolicy, documentIsolationPolicy, sourceOrigin->isolatedCopy(), clientAddressSpace, ignoreSearch, ignoreMethod, ignoreVary, shouldProvideResponse }; }
+    RetrieveRecordsOptions isolatedCopy() && { return { WTF::move(request).isolatedCopy(), WTF::move(crossOriginEmbedderPolicy), WTF::move(documentIsolationPolicy), sourceOrigin->isolatedCopy(), clientAddressSpace, ignoreSearch, ignoreMethod, ignoreVary, shouldProvideResponse }; }
 
     ResourceRequest request;
     CrossOriginEmbedderPolicy crossOriginEmbedderPolicy;

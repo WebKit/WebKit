@@ -41,18 +41,12 @@ public:
         HTTPHeaderName key;
         String value;
 
-        CommonHeader isolatedCopy() const & { return { key , value.isolatedCopy() }; }
-        CommonHeader isolatedCopy() && { return { key , WTF::move(value).isolatedCopy() }; }
-
         friend bool operator==(const CommonHeader&, const CommonHeader&) = default;
     };
 
     struct UncommonHeader {
         String key;
         String value;
-
-        UncommonHeader isolatedCopy() const & { return { key.isolatedCopy() , value.isolatedCopy() }; }
-        UncommonHeader isolatedCopy() && { return { WTF::move(key).isolatedCopy() , WTF::move(value).isolatedCopy() }; }
 
         friend bool operator==(const UncommonHeader&, const UncommonHeader&) = default;
     };
@@ -138,10 +132,6 @@ public:
 
     NODELETE WEBCORE_EXPORT HTTPHeaderMap();
     WEBCORE_EXPORT HTTPHeaderMap(CommonHeadersVector&&, UncommonHeadersVector&&);
-
-    // Gets a copy of the data suitable for passing to another thread.
-    WEBCORE_EXPORT HTTPHeaderMap isolatedCopy() const &;
-    WEBCORE_EXPORT HTTPHeaderMap isolatedCopy() &&;
 
     bool isEmpty() const { return m_commonHeaders.isEmpty() && m_uncommonHeaders.isEmpty(); }
     int size() const { return m_commonHeaders.size() + m_uncommonHeaders.size(); }
@@ -230,3 +220,7 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::HTTPHeaderMap> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::HTTPHeaderMap::CommonHeader> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::HTTPHeaderMap::UncommonHeader> = true;

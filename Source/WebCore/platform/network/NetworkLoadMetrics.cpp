@@ -146,7 +146,7 @@ Ref<AdditionalNetworkLoadMetricsForWebInspector> AdditionalNetworkLoadMetricsFor
     copy->connectionIdentifier = connectionIdentifier.isolatedCopy();
     copy->tlsProtocol = tlsProtocol.isolatedCopy();
     copy->tlsCipher = tlsCipher.isolatedCopy();
-    copy->requestHeaders = requestHeaders.isolatedCopy();
+    copy->requestHeaders = requestHeaders;
     copy->requestHeaderBytesSent = requestHeaderBytesSent;
     copy->responseHeaderBytesReceived = responseHeaderBytesReceived;
     copy->requestBodyBytesSent = requestBodyBytesSent;

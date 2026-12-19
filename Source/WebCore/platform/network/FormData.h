@@ -64,8 +64,6 @@ struct FormDataElement {
     uint64_t lengthInBytes(NOESCAPE const Function<uint64_t(const URL&)>&) const;
     uint64_t lengthInBytes() const;
 
-    FormDataElement isolatedCopy() const;
-
     struct EncodedFileData {
         String filename;
         int64_t fileStart { 0 };
@@ -74,11 +72,6 @@ struct FormDataElement {
 
         bool fileModificationTimeMatchesExpectation() const;
 
-        EncodedFileData isolatedCopy() const
-        {
-            return { filename.isolatedCopy(), fileStart, fileLength, expectedFileModificationTime };
-        }
-        
         friend bool operator==(const EncodedFileData&, const EncodedFileData&) = default;
     };
 
@@ -215,4 +208,6 @@ inline bool operator==(const FormData& a, const FormData& b)
 }
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::FormDataElement> = true;
 

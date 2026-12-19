@@ -44,38 +44,28 @@ struct UnlinkableToken {
     RetainPtr<RSABSSATokenReady> readyToken;
 #endif
     String valueBase64URL;
-    
-    UnlinkableToken isolatedCopy() const &;
-    UnlinkableToken isolatedCopy() &&;
 };
 
-struct SourceUnlinkableToken : UnlinkableToken {
-    SourceUnlinkableToken isolatedCopy() const &;
-    SourceUnlinkableToken isolatedCopy() &&;
-};
+struct SourceUnlinkableToken : UnlinkableToken { };
 
-struct DestinationUnlinkableToken : UnlinkableToken {
-    DestinationUnlinkableToken isolatedCopy() const &;
-    DestinationUnlinkableToken isolatedCopy() &&;
-};
+struct DestinationUnlinkableToken : UnlinkableToken { };
 
 struct SecretToken {
     String tokenBase64URL;
     String signatureBase64URL;
     String keyIDBase64URL;
-    SecretToken isolatedCopy() const & { return { tokenBase64URL.isolatedCopy(), signatureBase64URL.isolatedCopy(), keyIDBase64URL.isolatedCopy() }; }
-    SecretToken isolatedCopy() && { return { WTF::move(tokenBase64URL).isolatedCopy(), WTF::move(signatureBase64URL).isolatedCopy(), WTF::move(keyIDBase64URL).isolatedCopy() }; }
     NODELETE bool isValid() const;
 };
 
-struct SourceSecretToken : SecretToken {
-    SourceSecretToken isolatedCopy() const & { return { SecretToken::isolatedCopy() }; }
-    SourceSecretToken isolatedCopy() && { return { SecretToken::isolatedCopy() }; }
-};
+struct SourceSecretToken : SecretToken { };
 
-struct DestinationSecretToken : SecretToken {
-    DestinationSecretToken isolatedCopy() const & { return { SecretToken::isolatedCopy() }; }
-    DestinationSecretToken isolatedCopy() && { return { SecretToken::isolatedCopy() }; }
-};
+struct DestinationSecretToken : SecretToken { };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PCM::UnlinkableToken> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PCM::SourceUnlinkableToken> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PCM::DestinationUnlinkableToken> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PCM::SecretToken> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PCM::SourceSecretToken> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PCM::DestinationSecretToken> = true;

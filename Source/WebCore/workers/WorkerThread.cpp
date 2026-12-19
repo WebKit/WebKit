@@ -73,7 +73,7 @@ WorkerParameters WorkerParameters::isolatedCopy() const
         isOnline,
         contentSecurityPolicyResponseHeaders.isolatedCopy(),
         shouldBypassMainWorldContentSecurityPolicy,
-        crossOriginEmbedderPolicy.isolatedCopy(),
+        crossOriginEmbedderPolicy,
         ipAddressSpace,
         timeOrigin,
         referrerPolicy,
@@ -91,7 +91,7 @@ WorkerParameters WorkerParameters::isolatedCopy() const
         isSecureContext,
         hasUnpartitionedStorageAccess,
         canBeCrossOriginIsolated,
-        documentIsolationPolicy.isolatedCopy()
+        documentIsolationPolicy
     };
 }
 

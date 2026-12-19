@@ -32,12 +32,12 @@ namespace WebCore {
 
 PolicyContainer PolicyContainer::isolatedCopy() const &
 {
-    return { contentSecurityPolicyResponseHeaders.isolatedCopy(), crossOriginEmbedderPolicy.isolatedCopy(), crossOriginOpenerPolicy.isolatedCopy(), documentIsolationPolicy.isolatedCopy(), referrerPolicy, ipAddressSpace };
+    return { contentSecurityPolicyResponseHeaders.isolatedCopy(), crossOriginEmbedderPolicy, crossOriginOpenerPolicy, documentIsolationPolicy, referrerPolicy, ipAddressSpace };
 }
 
 PolicyContainer PolicyContainer::isolatedCopy() &&
 {
-    return { WTF::move(contentSecurityPolicyResponseHeaders).isolatedCopy(), WTF::move(crossOriginEmbedderPolicy).isolatedCopy(), WTF::move(crossOriginOpenerPolicy).isolatedCopy(), WTF::move(documentIsolationPolicy).isolatedCopy(), referrerPolicy, ipAddressSpace };
+    return { WTF::move(contentSecurityPolicyResponseHeaders).isolatedCopy(), WTF::move(crossOriginEmbedderPolicy), WTF::move(crossOriginOpenerPolicy), WTF::move(documentIsolationPolicy), referrerPolicy, ipAddressSpace };
 }
 
 void addPolicyContainerHeaders(ResourceResponse& response, const PolicyContainer& policyContainer)

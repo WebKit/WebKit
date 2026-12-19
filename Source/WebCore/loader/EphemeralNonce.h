@@ -32,10 +32,9 @@ namespace WebCore::PCM {
 struct EphemeralNonce {
     String nonce;
 
-    EphemeralNonce isolatedCopy() const & { return { nonce.isolatedCopy() }; }
-    EphemeralNonce isolatedCopy() &&  { return { WTF::move(nonce).isolatedCopy() }; }
-
     WEBCORE_EXPORT bool isValid() const;
 };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PCM::EphemeralNonce> = true;

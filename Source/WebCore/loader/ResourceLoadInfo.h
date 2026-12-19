@@ -114,10 +114,10 @@ struct ResourceLoadInfo {
 
     bool isThirdParty() const;
     ResourceFlags getResourceFlags() const;
-    ResourceLoadInfo isolatedCopy() const & { return { resourceURL, mainDocumentURL, frameURL, type, mainFrameContext, requestMethod }; }
-    ResourceLoadInfo isolatedCopy() && { return { WTF::move(resourceURL), WTF::move(mainDocumentURL), WTF::move(frameURL), type, mainFrameContext, requestMethod }; }
 };
 
 } // namespace WebCore::ContentExtensions
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ContentExtensions::ResourceLoadInfo> = true;
 
 #endif

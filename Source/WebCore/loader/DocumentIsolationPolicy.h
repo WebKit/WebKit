@@ -53,9 +53,6 @@ struct DocumentIsolationPolicy {
     String reportingEndpoint;
     String reportOnlyReportingEndpoint;
 
-    DocumentIsolationPolicy isolatedCopy() const & { return { value, reportOnlyValue, reportingEndpoint.isolatedCopy(), reportOnlyReportingEndpoint.isolatedCopy() }; }
-    DocumentIsolationPolicy isolatedCopy() && { return { value, reportOnlyValue, WTF::move(reportingEndpoint).isolatedCopy(), WTF::move(reportOnlyReportingEndpoint).isolatedCopy() }; }
-
     friend bool operator==(const DocumentIsolationPolicy&, const DocumentIsolationPolicy&) = default;
 
     void addPolicyHeadersTo(ResourceResponse&) const;
@@ -71,3 +68,5 @@ WEBCORE_EXPORT DocumentIsolationPolicy parseDocumentIsolationPolicy(const Resour
 void sendDocumentIsolationPolicyCORPViolation(ReportingClient&, const URL& contextURL, const String& endpoint, COEPDisposition, FetchOptionsDestination, const URL& blockedURL);
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::DocumentIsolationPolicy> = true;

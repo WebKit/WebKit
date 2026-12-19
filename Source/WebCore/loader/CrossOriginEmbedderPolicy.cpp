@@ -120,26 +120,6 @@ CrossOriginEmbedderPolicy obtainCrossOriginEmbedderPolicy(const ResourceResponse
     return policy;
 }
 
-CrossOriginEmbedderPolicy CrossOriginEmbedderPolicy::isolatedCopy() const &
-{
-    return {
-        value,
-        reportOnlyValue,
-        reportingEndpoint.isolatedCopy(),
-        reportOnlyReportingEndpoint.isolatedCopy()
-    };
-}
-
-CrossOriginEmbedderPolicy CrossOriginEmbedderPolicy::isolatedCopy() &&
-{
-    return {
-        value,
-        reportOnlyValue,
-        WTF::move(reportingEndpoint).isolatedCopy(),
-        WTF::move(reportOnlyReportingEndpoint).isolatedCopy()
-    };
-}
-
 void CrossOriginEmbedderPolicy::addPolicyHeadersTo(ResourceResponse& response) const
 {
     auto token = [](CrossOriginEmbedderPolicyValue value) {

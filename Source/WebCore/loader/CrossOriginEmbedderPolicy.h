@@ -65,8 +65,6 @@ struct CrossOriginEmbedderPolicy {
     String reportingEndpoint;
     String reportOnlyReportingEndpoint;
 
-    CrossOriginEmbedderPolicy isolatedCopy() const &;
-    WEBCORE_EXPORT CrossOriginEmbedderPolicy isolatedCopy() &&;
     void encode(WTF::Persistence::Encoder&) const;
     static std::optional<CrossOriginEmbedderPolicy> decode(WTF::Persistence::Decoder &);
 
@@ -90,3 +88,5 @@ WEBCORE_EXPORT void sendCOEPInheritenceViolation(ReportingClient&, const URL& em
 void sendCOEPCORPViolation(ReportingClient&, const URL& embedderURL, const String& endpoint, COEPDisposition, FetchOptionsDestination, const URL& blockedURL);
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::CrossOriginEmbedderPolicy> = true;

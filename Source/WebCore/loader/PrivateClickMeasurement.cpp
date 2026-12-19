@@ -60,46 +60,6 @@ bool PrivateClickMeasurement::isValid() const
         && (m_timesToSend.sourceEarliestTimeToSend || m_timesToSend.destinationEarliestTimeToSend);
 }
 
-PCM::UnlinkableToken PCM::UnlinkableToken::isolatedCopy() const &
-{
-    return {
-#if PLATFORM(COCOA)
-        blinder, waitingToken, readyToken,
-#endif
-        valueBase64URL.isolatedCopy()
-    };
-}
-
-PCM::UnlinkableToken PCM::UnlinkableToken::isolatedCopy()&&
-{
-    return {
-#if PLATFORM(COCOA)
-        blinder, waitingToken, readyToken,
-#endif
-        WTF::move(valueBase64URL).isolatedCopy()
-    };
-}
-
-PCM::SourceUnlinkableToken PCM::SourceUnlinkableToken::isolatedCopy() const &
-{
-    return { UnlinkableToken::isolatedCopy() };
-}
-
-PCM::SourceUnlinkableToken PCM::SourceUnlinkableToken::isolatedCopy() &&
-{
-    return { UnlinkableToken::isolatedCopy() };
-}
-
-PCM::DestinationUnlinkableToken PCM::DestinationUnlinkableToken::isolatedCopy() const &
-{
-    return { UnlinkableToken::isolatedCopy() };
-}
-
-PCM::DestinationUnlinkableToken PCM::DestinationUnlinkableToken::isolatedCopy() &&
-{
-    return { UnlinkableToken::isolatedCopy() };
-}
-
 PrivateClickMeasurement PrivateClickMeasurement::isolatedCopy() const &
 {
     PrivateClickMeasurement copy {
@@ -113,7 +73,7 @@ PrivateClickMeasurement PrivateClickMeasurement::isolatedCopy() const &
     copy.m_attributionTriggerData = m_attributionTriggerData;
     copy.m_timesToSend = m_timesToSend;
     copy.m_ephemeralSourceNonce = crossThreadCopy(m_ephemeralSourceNonce);
-    copy.m_sourceUnlinkableToken = m_sourceUnlinkableToken.isolatedCopy();
+    copy.m_sourceUnlinkableToken = m_sourceUnlinkableToken;
     copy.m_sourceSecretToken = crossThreadCopy(m_sourceSecretToken);
     return copy;
 }
@@ -131,7 +91,7 @@ PrivateClickMeasurement PrivateClickMeasurement::isolatedCopy() &&
     copy.m_attributionTriggerData = WTF::move(m_attributionTriggerData);
     copy.m_timesToSend = WTF::move(m_timesToSend);
     copy.m_ephemeralSourceNonce = crossThreadCopy(WTF::move(m_ephemeralSourceNonce));
-    copy.m_sourceUnlinkableToken = WTF::move(m_sourceUnlinkableToken).isolatedCopy();
+    copy.m_sourceUnlinkableToken = WTF::move(m_sourceUnlinkableToken);
     copy.m_sourceSecretToken = crossThreadCopy(WTF::move(m_sourceSecretToken));
     return copy;
 }
