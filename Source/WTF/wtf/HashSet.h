@@ -373,15 +373,15 @@ inline auto HashSet<Value, HashFunctions, Traits, TableTraits>::ensure(T&& key, 
 }
 
 template<typename T, typename U, typename V, typename W>
-inline auto HashSet<T, U, V, W>::add(const ValueType& value) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashSet<T, U, V, W>::add(const ValueType& value) LIFETIME_BOUND -> AddResult
 {
-    return m_impl.add(value);
+    return HashTableType::knownGoodAddResult(m_impl.add(value));
 }
 
 template<typename T, typename U, typename V, typename W>
-inline auto HashSet<T, U, V, W>::add(ValueType&& value) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashSet<T, U, V, W>::add(ValueType&& value) LIFETIME_BOUND -> AddResult
 {
-    return m_impl.add(WTF::move(value));
+    return HashTableType::knownGoodAddResult(m_impl.add(WTF::move(value)));
 }
 
 template<typename T, typename U, typename V, typename W>
@@ -398,9 +398,9 @@ inline void HashSet<T, U, V, W>::addVoid(ValueType&& value)
 
 template<typename Value, typename HashFunctions, typename Traits, typename TableTraits>
 template<typename HashTranslator>
-inline auto HashSet<Value, HashFunctions, Traits, TableTraits>::add(const auto& value) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashSet<Value, HashFunctions, Traits, TableTraits>::add(const auto& value) LIFETIME_BOUND -> AddResult
 {
-    return m_impl.template addPassingHashCode<HashSetTranslatorAdapter<HashTranslator>>(value, [&] ALWAYS_INLINE_LAMBDA { return value; });
+    return HashTableType::knownGoodAddResult(m_impl.template addPassingHashCode<HashSetTranslatorAdapter<HashTranslator>>(value, [&] ALWAYS_INLINE_LAMBDA { return value; }));
 }
 
 template<typename T, typename U, typename V, typename W>

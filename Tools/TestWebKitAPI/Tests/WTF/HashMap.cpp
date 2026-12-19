@@ -1654,4 +1654,70 @@ TEST(WTF_HashMapBorrowDeathTest, DestroyWhileBorrowedCrashes)
     ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
+TEST(WTF_HashMapDeathTest, DereferenceFindMissCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map { { 1, 10 } };
+        [[maybe_unused]] int value = map.find(2)->value;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapDeathTest, DereferenceFindOnEmptyMapCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map;
+        [[maybe_unused]] int value = map.find(1)->value;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapDeathTest, DereferenceEndCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map { { 1, 10 } };
+        [[maybe_unused]] int key = (*map.end()).key;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapDeathTest, DereferenceConstFindMissCrashes)
+{
+    auto shouldCrash = [] {
+        const HashMap<int, int> map { { 1, 10 } };
+        [[maybe_unused]] int value = map.find(2)->value;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapDeathTest, DereferenceKeysEndCrashes)
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map { { 1, 10 } };
+        [[maybe_unused]] int key = *map.keys().end();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMap, DereferenceValidIterators)
+{
+    HashMap<int, int> map;
+    map.add(1, 10).iterator->value = 11;
+    map.set(2, 20);
+    EXPECT_EQ(map.find(1)->value, 11);
+    EXPECT_EQ(map.find(2)->value, 20);
+    EXPECT_EQ(map.ensure(3, [] { return 30; }).iterator->value, 30);
+
+    int sum = 0;
+    for (auto& entry : map)
+        sum += entry.value;
+    EXPECT_EQ(sum, 61);
+
+    auto it = map.find(2);
+    map.remove(it);
+    EXPECT_FALSE(map.contains(2));
+    map.remove(map.find(42));
+    EXPECT_EQ(map.size(), 2u);
+}
+
 } // namespace TestWebKitAPI

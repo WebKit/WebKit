@@ -840,7 +840,7 @@
 
 /* UNREACHABLE */
 
-#define WTF_UNREACHABLE(...) __builtin_unreachable();
+#define WTF_UNREACHABLE(...) __builtin_unreachable()
 
 /* WTF_ALLOW_UNSAFE_BUFFER_USAGE */
 
