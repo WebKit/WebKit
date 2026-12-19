@@ -670,18 +670,23 @@ TEST_P(GLSLOutputGLSLVerifyIRUseTest, Basic)
 class GLSLOutputTest_EnsureLoopForwardProgress : public GLSLOutputTest
 {
   protected:
-    // The implementation of EnsureLoopForwardProgress is different for Metal.  It uses a helper
-    // named loopForwardProgress.  Elsewhere, it's implemented with a counter and a break.  The
-    // counter counts up to 2147483647.
+    // EnsureLoopForwardProgress is implemented with a counter and a break.  The counter counts up
+    // to 2147483647.  For Metal, it also calls a helper named loopForwardProgress, which writes a
+    // volatile variable, before the break.  With the IR, Metal uses only the helper, called in the
+    // loop.
+    bool usesCounter() { return !IsMetal() || !getEGLWindow()->isFeatureEnabled(Feature::UseIr); }
+    // MSL writes the initial value of the counter, INT_MIN, as (-2147483647 - 1), so match the
+    // comparison of the counter instead.
+    const char *counterLimit() const { return IsMetal() ? "== 2147483647" : "2147483647"; }
     void verifyNoLoopForwardProgress()
     {
         if (IsMetal())
         {
             verifyIsNotInTranslation(GL_FRAGMENT_SHADER, "loopForwardProgress");
         }
-        else
+        if (usesCounter())
         {
-            verifyIsNotInTranslation(GL_FRAGMENT_SHADER, "2147483647");
+            verifyIsNotInTranslation(GL_FRAGMENT_SHADER, counterLimit());
         }
     }
     void verifyLoopForwardProgress()
@@ -690,9 +695,9 @@ class GLSLOutputTest_EnsureLoopForwardProgress : public GLSLOutputTest
         {
             verifyIsInTranslation(GL_FRAGMENT_SHADER, "loopForwardProgress");
         }
-        else
+        if (usesCounter())
         {
-            verifyIsInTranslation(GL_FRAGMENT_SHADER, "2147483647");
+            verifyIsInTranslation(GL_FRAGMENT_SHADER, counterLimit());
         }
     }
     void verifyLoopForwardProgressCount(uint32_t expect)
@@ -703,9 +708,9 @@ class GLSLOutputTest_EnsureLoopForwardProgress : public GLSLOutputTest
             // loop.
             verifyCountInTranslation(GL_FRAGMENT_SHADER, "loopForwardProgress", expect + 1);
         }
-        else
+        if (usesCounter())
         {
-            verifyCountInTranslation(GL_FRAGMENT_SHADER, "2147483647", expect);
+            verifyCountInTranslation(GL_FRAGMENT_SHADER, counterLimit(), expect);
         }
     }
 };

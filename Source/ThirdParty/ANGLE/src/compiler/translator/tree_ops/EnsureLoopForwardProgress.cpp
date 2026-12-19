@@ -254,7 +254,6 @@ class EnsureLoopForwardProgressTraverser final : public TLValueTrackingTraverser
     void traverseLoop(TIntermLoop *node) override;
 
   private:
-    void ensureProgressWithVolatile(TIntermLoop *node);
     void ensureProgressWithCounter(TIntermLoop *node);
 
     LoopInfoStack *mLoopInfoStack = nullptr;
@@ -290,34 +289,9 @@ void EnsureLoopForwardProgressTraverser::traverseLoop(TIntermLoop *node)
 
     if (!loopInfo.isFinite())
     {
-        switch (mMode)
-        {
-            case EnsureLoopForwardProgressMode::Volatile:
-                ensureProgressWithVolatile(node);
-                break;
-            case EnsureLoopForwardProgressMode::Counter:
-                ensureProgressWithCounter(node);
-                break;
-        }
+        ensureProgressWithCounter(node);
     }
     mLoopInfoStack = mLoopInfoStack->getParent();
-}
-
-void EnsureLoopForwardProgressTraverser::ensureProgressWithVolatile(TIntermLoop *node)
-{
-    // Turn the loop into the following:
-    //
-    //     <loop> {
-    //         loopForwardProgress();
-    //         {
-    //             <original body>
-    //         }
-    //     }
-    TIntermBlock *newBody = new TIntermBlock();
-    newBody->appendStatement(CreateBuiltInFunctionCallNode("loopForwardProgress", {}, *mSymbolTable,
-                                                           kESSLInternalBackendBuiltIns));
-    newBody->appendStatement(node->getBody());
-    node->setBody(newBody);
 }
 
 void EnsureLoopForwardProgressTraverser::ensureProgressWithCounter(TIntermLoop *node)
@@ -329,6 +303,7 @@ void EnsureLoopForwardProgressTraverser::ensureProgressWithCounter(TIntermLoop *
     //         ++progressCounter;
     //         if (progressCounter == INT_MAX)
     //         {
+    //             loopForwardProgress();  // Volatile mode only
     //             break;
     //         }
     //         {
@@ -337,7 +312,8 @@ void EnsureLoopForwardProgressTraverser::ensureProgressWithCounter(TIntermLoop *
     //     }
     //
     // A 32-bit counter is sufficient, as 4 billions iterations would most likely times out on the
-    // GPU before it's reached.
+    // GPU before it's reached. In the Volatile mode, the volatile write of loopForwardProgress()
+    // keeps the compiler from removing the exit of the loop.
     TIntermDeclaration *declaration = nullptr;
     const TVariable *progressCounter =
         DeclareTempVariable(mSymbolTable, CreateIndexNode(std::numeric_limits<int32_t>::min()),
@@ -347,6 +323,11 @@ void EnsureLoopForwardProgressTraverser::ensureProgressWithCounter(TIntermLoop *
     insertStatementInParentBlock(declaration);
 
     TIntermBlock *ifBody = new TIntermBlock();
+    if (mMode == EnsureLoopForwardProgressMode::Volatile)
+    {
+        ifBody->appendStatement(CreateBuiltInFunctionCallNode(
+            "loopForwardProgress", {}, *mSymbolTable, kESSLInternalBackendBuiltIns));
+    }
     ifBody->appendStatement(new TIntermBranch(EOpBreak, nullptr));
     TIntermBinary *ifCondition =
         new TIntermBinary(EOpEqual, progressCounterSymbol->deepCopy(),
