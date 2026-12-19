@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../resources/runner.js"></script>
+<script>
+var sentence = "The quick brown fox jumps over the lazy dog while the cue text tokenizer accumulates characters. ";
+var cueText = sentence.repeat(10) + "<i>" + sentence.repeat(5) + "</i> <c.yellow>" + sentence.repeat(5) + "</c>";
+var numberOfCues = 2000;
+
+PerfTestRunner.measureRunsPerSecond({
+    description: "This benchmark tests the WebVTT cue text tokenizer on cues made of long text runs",
+    run: function() {
+        for (var i = 0; i < numberOfCues; ++i)
+            new VTTCue(0, 1, cueText).getCueAsHTML();
+    }});
+</script>
+</body>
+</html>
