@@ -49,6 +49,7 @@ class PullRequest(Command):
     TITLE_STYLE_TOP_COMMIT = 'top-commit'
     TITLE_STYLE_COMMON_PREFIX = 'common-prefix'
     TITLE_STYLES = [TITLE_STYLE_TOP_COMMIT, TITLE_STYLE_COMMON_PREFIX]
+    BOT_ACCOUNTS = ['webkit-early-warning-system', 'webkit-ews-buildbot']
 
     @classmethod
     def parser(cls, parser, loggers=None):
@@ -147,6 +148,12 @@ class PullRequest(Command):
             '--title-style',
             dest='title_style', default=None, choices=cls.TITLE_STYLES,
             help="Derive the pull request's title from the top commit's title or from the prefix common to all commits' titles (also configurable via webkitscmpy.title-style).",
+        )
+        parser.add_argument(
+            '--hide-outdated-comments', '--no-hide-outdated-comments',
+            dest='hide_outdated_comments', default=None,
+            help="When updating a pull request, hide (or don't hide) EWS comments about its previous versions (also configurable via webkitscmpy.hide-outdated-comments).",
+            action=arguments.NoAction,
         )
         parser.add_argument(
             '--no-issue', '--no-bug',
@@ -512,6 +519,25 @@ class PullRequest(Command):
             print('Posted pull request link to {}'.format(issue.link))
 
     @classmethod
+    def hide_outdated_comments(cls, repository, args, remote_repo, pr, head):
+        should_hide = getattr(args, 'hide_outdated_comments', None)
+        if should_hide is None:
+            should_hide = repository.config().get('webkitscmpy.hide-outdated-comments', 'false') == 'true'
+        if not should_hide or not remote_repo.pull_requests.SUPPORTS_HIDING_COMMENTS:
+            return
+
+        log.info('Hiding outdated comments on PR #{}...'.format(pr.number))
+        try:
+            count = remote_repo.pull_requests.hide_outdated_comments(pr, head=head, authors=cls.BOT_ACCOUNTS)
+        except OSError as e:  # Includes every exception raised by requests
+            sys.stderr.write('{}\n'.format(e))
+            count = None
+        if count is None:
+            sys.stderr.write('Failed to hide outdated comments on PR #{}. Error is non fatal, continuing...\n'.format(pr.number))
+        elif count:
+            print('Hid {} on PR #{}'.format(string_utils.pluralize(count, 'outdated comment'), pr.number))
+
+    @classmethod
     def create_pull_request(cls, repository, args, branch_point, callback=None, unblock=True, update_issue=None):
         if update_issue is None:
             update_issue = getattr(args, 'update_issue', True)
@@ -873,6 +899,9 @@ class PullRequest(Command):
                 labels = pr_issue.labels
                 labels.append(cls.SKIP_EWS_LABEL)
                 pr_issue.set_labels(labels)
+
+        if existing_pr and commits:
+            cls.hide_outdated_comments(repository, args, remote_repo, pr, head=commits[0].hash)
 
         if pr.url:
             print(pr.url)

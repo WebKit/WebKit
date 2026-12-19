@@ -27,7 +27,7 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import patch
 
-from webkitbugspy import Tracker, bugzilla, github, radar
+from webkitbugspy import Issue, Tracker, bugzilla, github, radar
 from webkitbugspy import mocks as bmocks
 from webkitbugspy.mocks.radar import RadarModel
 from webkitcorepy import OutputCapture, testing
@@ -660,6 +660,95 @@ No pre-PR checks to run""")
                 "Updated 'PR 1 | [Testing] Creating commits'!\n"
                 "https://github.example.com/WebKit/WebKit/pull/1\n",
             )
+
+    def _hide_outdated_comments(self, args=(), config=None, can_minimize=True, exception=None):
+        with mocks.remote.GitHub() as remote, mocks.local.Git(
+            self.path,
+            remote='https://{}'.format(remote.remote),
+            remotes=dict(fork='https://{}/Contributor/WebKit'.format(remote.hosts[0])),
+        ) as repo, patch('webkitbugspy.Tracker._trackers', []):
+            if config:
+                repo.edit_config('webkitscmpy.hide-outdated-comments', config)
+            with OutputCapture():
+                repo.staged['added.txt'] = 'added'
+                self.assertEqual(0, program.main(
+                    args=('pull-request', '-i', 'pr-branch'),
+                    path=self.path,
+                ))
+
+            repo.head = Commit(
+                hash='d05082bf6707252aef3472692598a587ed3fb213',
+                identifier='3.2@eng/pr-branch',
+                timestamp=repo.head.timestamp + 1,
+                author=repo.head.author,
+                message='[Testing] Creating more commits\n',
+            )
+            repo.commits['eng/pr-branch'].append(repo.head)
+
+            ews = remote.users.create(username='webkit-early-warning-system')
+            buildbot = remote.users.create(username='webkit-ews-buildbot')
+            reviewer = remote.users.create(username='ereviewer')
+            current = 'https://{}/commit/{}'.format(remote.remote, repo.head.hash)
+            previous = 'https://{}/commit/{}'.format(remote.remote, 'a' * 40)
+            remote.can_minimize_comments = can_minimize
+            remote.issues[1]['comments'] = [
+                Issue.Comment(user=user, timestamp=1639536160, content=content) for user, content in [
+                    (ews, 'EWS run on current version of this PR (hash {})'.format(previous)),
+                    (buildbot, 'Safer C++ Build ({})'.format(previous)),
+                    (reviewer, 'I preferred {}'.format(previous)),
+                    (buildbot, 'A comment without a commit'),
+                    (ews, 'EWS run on current version of this PR (hash {})'.format(current)),
+                    (None, 'From a deleted user, about {}'.format(previous)),
+                ]
+            ]
+
+            graphql = remote.graphql
+
+            def mock_graphql(url, auth=None, json=None):
+                if exception and 'comments(' in json['query']:
+                    raise exception
+                return graphql(url, auth=auth, json=json)
+
+            with OutputCapture() as captured, patch.object(remote, 'graphql', mock_graphql):
+                self.assertEqual(0, program.main(
+                    args=('pull-request', '--no-history', *args),
+                    path=self.path,
+                ))
+            return remote.minimized_comments, captured
+
+    def test_github_hide_outdated_comments_default(self):
+        minimized, captured = self._hide_outdated_comments()
+        self.assertEqual(minimized, {})
+        self.assertNotIn('outdated comment', captured.stdout.getvalue())
+
+    def test_github_hide_outdated_comments_config(self):
+        minimized, captured = self._hide_outdated_comments(config='true')
+        self.assertEqual(minimized, dict(IC_1_0='OUTDATED', IC_1_1='OUTDATED'))
+        self.assertIn('Hid 2 outdated comments on PR #1\n', captured.stdout.getvalue())
+        self.assertEqual(captured.stderr.getvalue(), '')
+
+    def test_github_hide_outdated_comments_flag(self):
+        minimized, _ = self._hide_outdated_comments(args=('--hide-outdated-comments',))
+        self.assertEqual(minimized, dict(IC_1_0='OUTDATED', IC_1_1='OUTDATED'))
+
+    def test_github_hide_outdated_comments_flag_overrides_config(self):
+        minimized, _ = self._hide_outdated_comments(args=('--no-hide-outdated-comments',), config='true')
+        self.assertEqual(minimized, {})
+
+    def test_github_hide_outdated_comments_no_permission(self):
+        minimized, captured = self._hide_outdated_comments(config='true', can_minimize=False)
+        self.assertEqual(minimized, {})
+        self.assertEqual(captured.stderr.getvalue(), 'Failed to hide outdated comments on PR #1. Error is non fatal, continuing...\n')
+        self.assertIn('https://github.example.com/WebKit/WebKit/pull/1\n', captured.stdout.getvalue())
+
+    def test_github_hide_outdated_comments_network_error(self):
+        minimized, captured = self._hide_outdated_comments(config='true', exception=OSError('Connection lost'))
+        self.assertEqual(minimized, {})
+        self.assertEqual(
+            captured.stderr.getvalue(),
+            'Connection lost\nFailed to hide outdated comments on PR #1. Error is non fatal, continuing...\n',
+        )
+        self.assertIn('https://github.example.com/WebKit/WebKit/pull/1\n', captured.stdout.getvalue())
 
     def _pull_request_title_style(self, args=(), config=None):
         with mocks.remote.GitHub() as remote, mocks.local.Git(

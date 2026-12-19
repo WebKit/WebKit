@@ -47,6 +47,8 @@ class GitHub(bmocks.GitHub):
         self.forks = []
         self.private = private
         self._comment_id = 1234
+        self.minimized_comments = {}
+        self.can_minimize_comments = True
 
         super(GitHub, self).__init__(remote, environment=environment, issues=issues, projects=projects, labels=labels)
 
@@ -333,7 +335,7 @@ class GitHub(bmocks.GitHub):
     def _node_id(pull_request):
         return pull_request.get('node_id') or 'PR_{}'.format(pull_request['number'])
 
-    # FIXME: Not a very flexible mock of GitHub's GraphQL API, only supports pull-request querying and enabling auto-merge
+    # FIXME: Not a very flexible mock of GitHub's GraphQL API, only supports pull-request querying, enabling auto-merge and minimizing comments
     def graphql(self, url, auth=None, json=None):
         query = (json or {}).get('query')
         if not query:
@@ -350,6 +352,33 @@ class GitHub(bmocks.GitHub):
                 data=dict(enablePullRequestAutoMerge=None),
                 errors=[dict(type='NOT_FOUND', message="Could not resolve to a node with the global id of '{}'".format(auto_merge.group('id')))],
             ), url=url)
+
+        to_minimize = re.findall(r'(\w+): minimizeComment\(input: \{subjectId: "([^"]+)", classifier: ([A-Z]+)\}\)', query)
+        if to_minimize:
+            if self.can_minimize_comments:
+                self.minimized_comments.update({id: classifier for _, id, classifier in to_minimize})
+            return mocks.Response.fromJson(dict(data={
+                alias: dict(clientMutationId=None) if self.can_minimize_comments else None
+                for alias, _, _ in to_minimize
+            }), url=url)
+
+        comments_query = re.search(r'pullRequest\(number: (?P<number>\d+)\) \{\s*comments\(', query)
+        if comments_query:
+            number = int(comments_query.group('number'))
+            nodes = []
+            for index, comment in enumerate(self.issues[number]['comments']):
+                id = 'IC_{}_{}'.format(number, index)
+                nodes.append(dict(
+                    id=id,
+                    author=dict(login=comment.user.username) if comment.user else None,
+                    body=comment.content,
+                    isMinimized=id in self.minimized_comments,
+                    viewerCanMinimize=self.can_minimize_comments,
+                ))
+            return mocks.Response.fromJson(
+                dict(data=dict(repository=dict(pullRequest=dict(comments=dict(nodes=nodes))))),
+                url=url,
+            )
 
         pr_search = re.match(r'\s*search\(query:\s+"(?P<query>.+)",\s+type:\s+ISSUE,\s+last:\s+(?P<last>\d+)\)\s*\{', qline)
         if pr_search:

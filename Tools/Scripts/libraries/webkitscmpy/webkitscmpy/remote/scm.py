@@ -37,6 +37,7 @@ class Scm(ScmBase):
 
     class PRGenerator(object):
         SUPPORTS_DRAFTS = False
+        SUPPORTS_HIDING_COMMENTS = False
 
         def __init__(self, repository: Scm) -> None:
             self.repository = repository
@@ -66,6 +67,10 @@ class Scm(ScmBase):
             raise NotImplementedError()
 
         def comments(self, pull_request: PullRequest) -> Iterator[PullRequest.Comment]:
+            raise NotImplementedError()
+
+        # Hides comments by 'authors' which link to commits, but not to 'head'. Returns the number of comments hidden, None on failure.
+        def hide_outdated_comments(self, pull_request: PullRequest, head: str, authors: list[str]) -> int | None:
             raise NotImplementedError()
 
         # Diff comments are keyed by file, and then by line (or None, for comments on the whole file).
