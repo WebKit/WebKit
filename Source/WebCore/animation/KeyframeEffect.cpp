@@ -200,6 +200,9 @@ static std::optional<Variant<double, TimelineRangeOffset>> doubleOrTimelineRange
         return { doubleValue };
 
     CSSParserContext parserContext(document);
+    if (auto numberOffset = CSSPropertyParserHelpers::parseKeyframeOffsetNumber(offsetString, parserContext))
+        return { *numberOffset };
+
     auto offsets = CSSPropertyParserHelpers::parseKeyframeKeyList(offsetString, parserContext);
     if (offsets.size() != 1)
         return { };
