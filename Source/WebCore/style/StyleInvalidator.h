@@ -36,6 +36,7 @@ class Document;
 class Element;
 class HTMLSlotElement;
 class ShadowRoot;
+class StyleRule;
 class StyleSheetContents;
 
 namespace MQ {
@@ -52,6 +53,7 @@ struct SelectorMatchingState;
 class Invalidator {
 public:
     Invalidator(const Vector<Ref<StyleSheetContents>>&, const MQ::MediaQueryEvaluator&);
+    Invalidator(const Vector<Ref<const StyleRule>>&, const MQ::MediaQueryEvaluator&);
     Invalidator(const InvalidationRuleSetVector&);
 
     ~Invalidator();
