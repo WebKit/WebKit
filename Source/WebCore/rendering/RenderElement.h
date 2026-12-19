@@ -417,6 +417,7 @@ protected:
     NODELETE bool layerCreationAllowedForSubtree() const;
 
     bool repaintBeforeStyleChange(Style::Difference, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
+    bool canSkipStyleChangeHooks(Style::Difference, const Style::ComputedStyle& newStyle) const;
 
     virtual void updateFromStyle() { }
 
