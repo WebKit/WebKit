@@ -693,6 +693,12 @@ private:
     bool m_forceCompositingMode { false };
     bool m_rootElementCapturedInViewTransition { false };
 
+    // See layerStyleChanged() and updateCompositingLayers().
+    bool m_canSkipPostLayoutUpdateForThreadedTransformProgress { false };
+    bool m_requirementsTraversalHadOtherWork { false };
+    unsigned m_requirementsTraversalPostLayoutOnlyLayerCount { 0 };
+    unsigned m_layersDirtiedOnlyByThreadedTransformProgressCount { 0 };
+
     bool m_isTrackingRepaints { false }; // Used for testing.
 
     unsigned m_contentLayersCount { 0 };
