@@ -27,6 +27,7 @@
 
 #include "Connection.h"
 #include "CoordinateSystem.h"
+#include "WebAutomationScriptValues.h"
 #include <JavaScriptCore/InspectorBackendDispatcher.h>
 #include <JavaScriptCore/JSBase.h>
 #include <JavaScriptCore/PrivateName.h>
@@ -51,12 +52,14 @@
 #endif
 
 namespace JSC {
+class JSGlobalObject;
 class JSObject;
 }
 
 namespace WebCore {
 struct Cookie;
 class AccessibilityObject;
+class Document;
 class Element;
 class HTMLInputElement;
 class LocalDOMWindow;
@@ -71,6 +74,9 @@ namespace WebKit {
 class WebFrame;
 class WebPage;
 class WebAutomationDOMWindowObserver;
+class WebAutomationScriptEvaluation;
+class WebAutomationScriptState;
+enum class WebAutomationScriptEvaluationKind : uint8_t { Classic, BidiEvaluate, BidiCallFunction };
 
 class WebAutomationSessionProxy : public IPC::MessageReceiver
 #if ENABLE(WEBDRIVER_BIDI)
@@ -86,6 +92,8 @@ public:
     void deref() const final { ThreadSafeRefCounted::deref(); }
 
     String sessionIdentifier() const { return m_sessionIdentifier; }
+    // The name of the global object's property that holds the session's WebAutomationScriptState.
+    const JSC::PrivateName& scriptStateName() const { return m_scriptStateName; }
 
     void didClearWindowObjectForFrame(WebFrame&);
     void willDestroyGlobalObjectForFrame(WebCore::FrameIdentifier);
@@ -110,14 +118,16 @@ public:
 
 private:
     explicit WebAutomationSessionProxy(const String& sessionIdentifier);
-    JSObjectRef scriptObject(JSGlobalContextRef);
-    void setScriptObject(JSGlobalContextRef, JSObjectRef);
-    JSObjectRef scriptObjectForFrame(WebFrame&);
+    std::optional<WebAutomationScriptState> existingScriptState(WebFrame&);
+    std::optional<WebAutomationScriptState> ensureScriptState(WebFrame&);
+
+    Ref<WebAutomationScriptEvaluation> startScriptEvaluation(WebAutomationScriptEvaluationKind, WebCore::FrameIdentifier, WebCore::Document&, std::optional<double> timeout, CompletionHandler<void(String&&, String&&)>&&);
+    void runClassicScript(WebAutomationScriptState&, WebAutomationScriptEvaluation&, const String& function, const Vector<String>& arguments, bool expectsImplicitCallbackArgument);
+    void didSettleClassicScript(JSC::JSGlobalObject&, WebAutomationScriptEvaluation&, JSC::JSValue, bool isRejected);
     std::expected<Ref<WebCore::Element>, String> elementForNodeHandle(WebFrame&, const String&);
     RefPtr<WebCore::Node> nodeForNodeHandle(WebFrame&, const String&);
     String nodeHandleForNode(WebFrame&, WebCore::Node&);
     std::expected<Ref<WebCore::HTMLInputElement>, String> fileInputForBidi(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& nodeHandle, uint64_t fileCount);
-    static String errorTypeFromJavaScriptExceptionName(const String& exceptionName);
     WebCore::AccessibilityObject* getAccessibilityObjectForNode(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& nodeHandle, String& error);
 
     void ensureObserverForFrame(WebFrame&);
@@ -129,9 +139,10 @@ private:
     void evaluateJavaScriptFunction(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& function, const Vector<String>& arguments, bool expectsImplicitCallbackArgument, bool forceUserGesture, std::optional<double> callbackTimeout, CompletionHandler<void(String&&, String&&)>&&);
     void locateNodesForBidi(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& locator, std::optional<Vector<String>>&& startNodeIdentifiers, std::optional<uint64_t> maxNodeCount, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, std::optional<WebCore::FrameIdentifier> containerFrameID, CompletionHandler<void(String&&, String&&)>&&);
 #if ENABLE(WEBDRIVER_BIDI)
-    void evaluateBidiScript(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& expression, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, BidiScriptResultOwnership, bool userActivation, std::optional<double> callbackTimeout, CompletionHandler<void(String&&, std::optional<RealmIdentifier>, String&&)>&&);
+    using BidiScriptCompletionHandler = CompletionHandler<void(String&&, std::optional<RealmIdentifier>, String&&)>;
+    void evaluateBidiScript(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& expression, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, BidiScriptResultOwnership, bool userActivation, std::optional<double> callbackTimeout, BidiScriptCompletionHandler&&);
     void releaseBidiHandles(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<RealmIdentifier> expectedRealmIdentifier, Vector<String>&& handles, CompletionHandler<void(std::expected<void, String>&&)>&&);
-    void evaluateBidiCallFunction(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<RealmIdentifier>, const String& functionDeclaration, const Vector<String>& arguments, std::optional<String> thisValue, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, bool userActivation, std::optional<double> callbackTimeout, CompletionHandler<void(String&&, std::optional<RealmIdentifier>, String&&)>&&);
+    void evaluateBidiCallFunction(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<RealmIdentifier>, const String& functionDeclaration, const Vector<String>& arguments, std::optional<String> thisValue, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, bool userActivation, std::optional<double> callbackTimeout, BidiScriptCompletionHandler&&);
     void nodeHandleForActiveFileChooser(WebCore::PageIdentifier, WebCore::FrameIdentifier, CompletionHandler<void(std::optional<String>&&)>&&);
 #endif
     void resolveChildFrameWithOrdinal(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, uint32_t ordinal, CompletionHandler<void(std::optional<String>, std::optional<WebCore::FrameIdentifier>)>&&);
@@ -155,8 +166,22 @@ private:
     void deleteCookie(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& cookieName, CompletionHandler<void(std::optional<String>)>&&);
 
 #if ENABLE(WEBDRIVER_BIDI)
-    static JSValueRef createBidiChannel(JSContextRef, JSObjectRef, JSObjectRef, size_t, const JSValueRef[], JSValueRef*);
-    void sendBidiScriptMessage(JSGlobalContextRef, WebCore::FrameIdentifier, RealmIdentifier, const String& channel, bool rootOwnership, JSObjectRef serializer, JSValueRef message, JSValueRef* exception);
+    Ref<WebAutomationScriptEvaluation> startBidiScriptEvaluation(WebAutomationScriptEvaluationKind, WebCore::FrameIdentifier, WebCore::Document&, RealmIdentifier, BidiSerializationOptions&&, std::optional<double> timeout, BidiScriptCompletionHandler&&);
+    void registerBidiHandleOwner(WebCore::FrameIdentifier, WebAutomationScriptState&);
+    void awaitBidiScriptResultIfNeeded(JSC::JSGlobalObject&, WebAutomationScriptEvaluation&, JSC::JSValue, bool awaitPromise);
+    void didSettleBidiScript(JSC::JSGlobalObject&, WebAutomationScriptEvaluation&, JSC::JSValue, bool isException);
+
+    struct BidiLocateNodesParameters {
+        String locator;
+        std::optional<Vector<String>> startNodeIdentifiers;
+        std::optional<uint64_t> maxNodeCount;
+        BidiSerializationOptions serializationOptions;
+        RefPtr<WebCore::Element> containerElement;
+    };
+    String locateNodesForBidiResult(WebAutomationScriptState&, BidiLocateNodesParameters&&);
+
+    JSC::JSValue createBidiChannel(JSC::JSGlobalObject&, WebCore::FrameIdentifier, const String& channel, bool rootOwnership, BidiSerializationOptions&&);
+    void sendBidiScriptMessage(JSC::JSGlobalObject&, WebCore::FrameIdentifier, RealmIdentifier, const String& channel, bool rootOwnership, const BidiSerializationOptions&, JSC::JSValue message);
     void runPreloadScript(WebFrame&, const String& functionDeclaration);
     std::optional<RealmIdentifier> realmIdentifierForFrame(WebCore::LocalFrame&) const;
     std::optional<RealmIdentifier> ensureRealmForFrame(WebCore::LocalFrame&);
@@ -176,12 +201,16 @@ private:
 #endif
 
     String m_sessionIdentifier;
-    JSC::PrivateName m_scriptObjectIdentifier;
+    JSC::PrivateName m_scriptStateName;
+    // The property that stands for a node in the JSON of classic script arguments and results.
+    String m_sessionNodePropertyName;
 
     HashMap<WebCore::FrameIdentifier, HashMap<JSCallbackIdentifier, CompletionHandler<void(String&&, String&&)>>> m_webFramePendingEvaluateJavaScriptCallbacksMap;
+    // The evaluations that can still report a result, for their timeouts.
+    HashMap<JSCallbackIdentifier, Ref<WebAutomationScriptEvaluation>> m_scriptEvaluations;
     HashMap<WebCore::FrameIdentifier, Ref<WebAutomationDOMWindowObserver>> m_frameObservers;
 
-    // Outlives the page's global object, which is where the JS-side maps live, so a
+    // Outlives the page's global object, which is where the node handle maps live, so a
     // reference minted in a previous document can still be told apart from one this
     // navigable never issued.
     //
@@ -210,7 +239,7 @@ private:
     };
     HashMap<WebCore::FrameIdentifier, WindowRealm> m_frameRealms;
     HashMap<DedicatedWorkerRealmKey, DedicatedWorkerRealmInfo> m_dedicatedWorkerRealmInfo;
-    // Keep a reference to the exact realm's proxy for cleanup, without keeping the realm alive.
+    // Keep a reference to the exact realm's WebAutomationScriptState object for cleanup, without keeping the realm alive.
     HashMap<WebCore::FrameIdentifier, JSC::Weak<JSC::JSObject>> m_bidiHandleOwners;
 
     // Whether a BiDi session is subscribed to log.entryAdded in any browsing context. Serializing console
