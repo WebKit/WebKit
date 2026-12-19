@@ -75,7 +75,6 @@ public:
     void setAutoRepeatEmptyColumns(std::unique_ptr<OrderedTrackIndexSet>);
     void setAutoRepeatEmptyRows(std::unique_ptr<OrderedTrackIndexSet>);
 
-    unsigned autoRepeatEmptyTracksCount(Style::GridTrackSizingDirection) const;
     NODELETE bool hasAutoRepeatEmptyTracks(Style::GridTrackSizingDirection) const;
     NODELETE bool isEmptyAutoRepeatTrack(Style::GridTrackSizingDirection, unsigned) const;
     bool containsEmptyAutoRepeatTrack(Style::GridTrackSizingDirection, const GridSpan& position) const;
