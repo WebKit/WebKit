@@ -37,6 +37,7 @@
 #include "GraphicsContext.h"
 #include "ImageBuffer.h"
 #include "InlineIteratorInlineBox.h"
+#include "MediaQueryFeatures.h"
 #include "NativeImage.h"
 #include "ObjectSizeNegotiation.h"
 #include "PaintDispatcher.h"
@@ -66,6 +67,46 @@
 
 namespace WebCore {
 namespace Paint {
+
+static constexpr LayoutUnit minimumInvertedColorsPhotoExtent { 64 };
+static constexpr float minimumInvertedColorsPhotoArea = 160 * 160;
+
+// Smart Invert inverts the whole page, and the UA stylesheet only double-inverts <img>, <picture> and <video>.
+// Paint photographic background images pre-inverted so they also show their real colors.
+static bool shouldPreInvertBackgroundPhoto(const RenderElement& renderer, const Style::Image& image, const BackgroundImageGeometry& geometry)
+{
+    if (image.drawsSVGImage())
+        return false;
+
+    RefPtr cachedImage = image.cachedImage();
+    if (!cachedImage)
+        return false;
+
+    RefPtr platformImage = cachedImage->image();
+    if (!platformImage || !platformImage->isBitmapImage() || !platformImage->currentFrameKnownToBeOpaque())
+        return false;
+
+    auto& tileSize = geometry.tileSize;
+    auto& destination = geometry.destinationRect;
+    if (tileSize.width() < minimumInvertedColorsPhotoExtent || tileSize.height() < minimumInvertedColorsPhotoExtent)
+        return false;
+    if (tileSize.width().toFloat() * tileSize.height().toFloat() < minimumInvertedColorsPhotoArea)
+        return false;
+
+    // A tiled pattern is texture rather than a photo.
+    if (tileSize.width() < destination.width() || tileSize.height() < destination.height())
+        return false;
+
+    if (renderer.hasFilter())
+        return false;
+
+    Ref document = renderer.document();
+#if ENABLE(ADAPTIVE_DARK_MODE)
+    if (document->isAXCustomColorModeActive())
+        return false;
+#endif
+    return MQ::Features::documentHasInvertedColors(document);
+}
 
 static void paintMaskForTextFillBox(const RenderBoxModelObject& renderer, GraphicsContext& context, const FloatRect& paintRect, const InlineIterator::InlineBoxIterator& inlineBox, const LayoutRect& scrolledPaintRect)
 {
@@ -683,7 +724,28 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
             auto dirtyGeometry = geometry;
             dirtyGeometry.clip(LayoutRect(encloseRectToDevicePixels(intersection(geometry.destinationRect, dirtyRect), snappingScaleFactor)));
 
-            auto drawResult = bgImage->drawTiled(context, clientForBackgroundImage, descriptor, dirtyGeometry.destinationRect, toLayoutPoint(dirtyGeometry.relativePhase()), dirtyGeometry.tileSize, dirtyGeometry.spaceSize, isFirstLine);
+            auto drawTiled = [&](const ImageDrawDescriptor& drawDescriptor) {
+                return bgImage->drawTiled(context, clientForBackgroundImage, drawDescriptor, dirtyGeometry.destinationRect, toLayoutPoint(dirtyGeometry.relativePhase()), dirtyGeometry.tileSize, dirtyGeometry.spaceSize, isFirstLine);
+            };
+
+            auto drawResult = [&] {
+                if constexpr (std::is_same_v<Layer, Style::BackgroundLayer>) {
+                    if (shouldPreInvertBackgroundPhoto(clientForBackgroundImage, *bgImage, geometry)) {
+                        FloatRect destination = dirtyGeometry.destinationRect;
+                        GraphicsContextStateSaver stateSaver(context);
+                        context.clip(destination);
+                        context.beginTransparencyLayer(descriptor.compositeOperator, descriptor.blendMode);
+                        auto result = drawTiled({ descriptor, CompositeOperator::SourceOver, BlendMode::Normal });
+                        if (result == ImageDrawResult::DidDraw || result == ImageDrawResult::DidRecord) {
+                            context.fillRect(destination, Color::white, CompositeOperator::SourceOver, BlendMode::Difference);
+                            drawTiled({ descriptor, CompositeOperator::DestinationIn, BlendMode::Normal });
+                        }
+                        context.endTransparencyLayer();
+                        return result;
+                    }
+                }
+                return drawTiled(descriptor);
+            }();
             if (drawResult == ImageDrawResult::DidRequestDecoding) {
                 ASSERT(bgImage->hasCachedImage());
                 bgImage->addClientWaitingForAsyncDecoding(protect(m_renderer->styleImageClient()));
