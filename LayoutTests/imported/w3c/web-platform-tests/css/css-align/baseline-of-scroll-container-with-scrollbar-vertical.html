@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Align: the content baseline of a scroll container with a scrollbar in a vertical writing mode</title>
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-export">
+<link rel="help" href="https://drafts.csswg.org/css-inline-3/#baseline-source">
+<meta name="assert" content="An inline-block with a scrollbar in its block axis is aligned by its content baseline, so its content lines up with that of an inline-block without one, in vertical writing modes too.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+html, body {
+  margin: 0;
+}
+.line {
+  font: 20px/160px Ahem;
+  white-space: nowrap;
+  margin: 0 0 20px;
+}
+.box {
+  display: inline-block;
+  width: 150px;
+  height: 100px;
+  vertical-align: baseline;
+  font: 20px/20px Ahem;
+  baseline-source: last;
+}
+.content {
+  display: block;
+  width: 200px;
+  height: 120px;
+}
+.block-axis-scrollbar-horizontal {
+  overflow-x: hidden;
+  overflow-y: scroll;
+}
+.block-axis-scrollbar-vertical {
+  overflow-x: scroll;
+  overflow-y: hidden;
+}
+</style>
+<div class="line" style="writing-mode: horizontal-tb">
+  <span>Outer</span>
+  <span id="horizontal-ref" class="box"><span class="content">Inner</span></span>
+  <span id="horizontal" class="box block-axis-scrollbar-vertical"><span class="content">Inner</span></span>
+</div>
+<div class="line" style="writing-mode: vertical-lr">
+  <span>Outer</span>
+  <span id="vertical-lr-ref" class="box"><span class="content">Inner</span></span>
+  <span id="vertical-lr" class="box block-axis-scrollbar-horizontal"><span class="content">Inner</span></span>
+</div>
+<div class="line" style="writing-mode: vertical-rl">
+  <span>Outer</span>
+  <span id="vertical-rl-ref" class="box"><span class="content">Inner</span></span>
+  <span id="vertical-rl" class="box block-axis-scrollbar-horizontal"><span class="content">Inner</span></span>
+</div>
+<script>
+const rect = id => document.querySelector(`#${id} > .content`).getBoundingClientRect();
+promise_test(async () => {
+  await document.fonts.ready;
+  assert_approx_equals(rect("horizontal").top, rect("horizontal-ref").top, 1);
+}, "horizontal-tb");
+promise_test(async () => {
+  await document.fonts.ready;
+  assert_approx_equals(rect("vertical-lr").left, rect("vertical-lr-ref").left, 1);
+}, "vertical-lr");
+promise_test(async () => {
+  await document.fonts.ready;
+  assert_approx_equals(rect("vertical-rl").left, rect("vertical-rl-ref").left, 1);
+}, "vertical-rl");
+</script>
