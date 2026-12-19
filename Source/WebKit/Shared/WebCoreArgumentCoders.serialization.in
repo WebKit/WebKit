@@ -5784,6 +5784,13 @@ header: <WebCore/ScrollingConstraints.h>
     WebCore::FloatSize anchorLayerOffsetAtLastLayout();
     WebCore::FloatRect viewportRectAtLastLayout();
     WebCore::FloatPoint layerPositionAtLastLayout();
+    std::optional<WebCore::StickyPositionViewportConstraints::PerAxisScrollingNodes> perAxisScrollingNodes();
+};
+
+header: <WebCore/ScrollingConstraints.h>
+[Nested, CustomHeader] struct WebCore::StickyPositionViewportConstraints::PerAxisScrollingNodes {
+    std::optional<WebCore::ScrollingNodeID> horizontal;
+    std::optional<WebCore::ScrollingNodeID> vertical;
 };
 
 class WebCore::FloatLine {

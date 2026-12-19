@@ -54,6 +54,7 @@ protected:
 
     FloatPoint computeClippingLayerPosition() const;
     std::optional<FloatRect> findConstrainingRect() const;
+    std::optional<FloatRect> findConstrainingRect(std::optional<ScrollingNodeID> constrainingNodeID) const;
     std::pair<std::optional<FloatRect>, FloatPoint> computeConstrainingRectAndAnchorLayerPosition() const;
     void dumpProperties(WTF::TextStream&, OptionSet<ScrollingStateTreeAsTextBehavior>) const override;
 
