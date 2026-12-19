@@ -25,7 +25,9 @@
 
 #import "config.h"
 
+#import "Helpers/cocoa/CGImagePixelReader.h"
 #import "Helpers/cocoa/TestCocoa.h"
+#import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/ios/UserInterfaceSwizzler.h"
 #import "Helpers/Utilities.h"
@@ -895,6 +897,82 @@ TEST(SampledPageTopColor, HitTestCSSPointerEventsNone)
 
     [webView synchronouslyLoadHTMLStringAndWaitUntilAllImmediateChildFramesPaint:@"<body style='margin: 0'><div style='width: 100%; height: 100%; background-color: red; pointer-events: none'></div>Test"];
     EXPECT_EQ(WebCore::roundAndClampToSRGBALossy([webView _sampledPageTopColor].CGColor), WebCore::Color::red);
+}
+
+TEST(SampledPageTopColor, SamplingDoesNotLimitBlurFilter)
+{
+    // The sampler takes its snapshots with FastAndLowQualityFilters, which limits the standard deviation of blur() to 20px.
+    // The box is near enough to the top of the page to be painted in these snapshots. Later paints must draw the full blur.
+    NSString *html = @"<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<body style='margin: 0; background-color: white'>"
+        "<div style='position: absolute; top: 150px; left: 300px; width: 200px; height: 200px; background-color: black; filter: blur(60px)'></div>"
+        "<div style='position: absolute; top: 500px; left: 600px'>Test</div>"
+        "</body>";
+
+    auto webViewWithoutSampling = createWebViewWithSampledPageTopColorMaxDifference(0);
+    [webViewWithoutSampling synchronouslyLoadHTMLStringAndWaitUntilAllImmediateChildFramesPaint:html];
+
+    auto webView = createWebViewWithSampledPageTopColorMaxDifference(5);
+    waitForSampledPageTopColorToChangeForHTML(webView.get(), html);
+    EXPECT_NOT_NULL([webView _sampledPageTopColor]);
+
+    RetainPtr expectedImage = [webViewWithoutSampling snapshotAfterScreenUpdates];
+    RetainPtr actualImage = [webView snapshotAfterScreenUpdates];
+    ASSERT_NOT_NULL(expectedImage.get());
+    ASSERT_NOT_NULL(actualImage.get());
+    CGImagePixelReader expected { expectedImage.get() };
+    CGImagePixelReader actual { actualImage.get() };
+
+    // 60px to the left of the box, at its vertical center. blur(60px) makes this point darker, blur(20px) does not.
+    unsigned x = 240 * expected.width() / 800;
+    unsigned y = 250 * expected.height() / 600;
+    EXPECT_WK_STRNE("rgb(255, 255, 255)", expected.cssColorAt(x, y));
+    EXPECT_WK_STREQ(expected.cssColorAt(x, y), actual.cssColorAt(x, y));
+}
+
+TEST(SampledPageTopColor, SamplingFeImageReferencingFilteredAncestor)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration _setSampledPageTopColorMaxDifference:5];
+    bool enabledLayerBasedSVGEngine = false;
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"LayerBasedSVGEngineEnabled"]) {
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+            enabledLayerBasedSVGEngine = true;
+            break;
+        }
+    }
+    ASSERT_TRUE(enabledLayerBasedSVGEngine);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+
+    __block bool webProcessTerminated = false;
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate setWebContentProcessDidTerminate:^(WKWebView *, _WKProcessTerminationReason) {
+        webProcessTerminated = true;
+    }];
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    // In the snapshots of the sampler, the <feImage> paints the <g> again while the <g> still draws its children into the source image of its filter.
+    [webView loadHTMLString:@"<body style='margin: 0; background-color: white'>"
+        "<svg width='800' height='300' style='display: block'>"
+        "<defs>"
+        "<filter id='saturate'><feColorMatrix type='saturate' values='0.5'/></filter>"
+        "<filter id='image'><feImage href='#target'/></filter>"
+        "</defs>"
+        "<g id='target' filter='url(#saturate)'>"
+        "<rect width='800' height='300' fill='white'/>"
+        "<rect x='100' y='100' width='100' height='100' fill='white' filter='url(#image)'/>"
+        "</g>"
+        "</svg>"
+        "<div>Test</div>"
+        "</body>" baseURL:nil];
+
+    // If the nested paint frees the source image of the outer paint, the outer paint draws into freed memory and the web
+    // process can crash. Then the sampled color stays nil.
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !![webView _sampledPageTopColor];
+    }));
+    EXPECT_FALSE(webProcessTerminated);
 }
 
 // FIXME: <https://webkit.org/b/225167> (Sampled Page Top Color: hook into painting logic instead of taking snapshots)
