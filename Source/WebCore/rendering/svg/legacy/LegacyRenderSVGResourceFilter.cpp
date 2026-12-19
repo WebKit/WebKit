@@ -68,9 +68,9 @@ void LegacyRenderSVGResourceFilter::removeClientFromCache(RenderElement& client)
 {
     auto findResult = m_rendererFilterDataMap.find(client);
     if (findResult != m_rendererFilterDataMap.end()) {
-        FilterData& filterData = *findResult->value;
-        if (filterData.savedContext)
-            filterData.state = FilterData::MarkedForRemoval;
+        auto& filterData = findResult->value;
+        if (filterData->savedContext())
+            filterData->setState(FilterData::MarkedForRemoval);
         else
             m_rendererFilterDataMap.remove(findResult);
     }
@@ -84,22 +84,22 @@ auto LegacyRenderSVGResourceFilter::applyResource(RenderElement& renderer, const
     LOG(Filters, "LegacyRenderSVGResourceFilter %p applyResource renderer %p", this, &renderer);
 
     bool isNewEntry = false;
-    auto* filterData = m_rendererFilterDataMap.ensure(renderer, [&] {
+    Ref filterData = m_rendererFilterDataMap.ensure(renderer, [&] {
         isNewEntry = true;
-        return makeUnique<FilterData>();
-    }).iterator->value.get();
+        return FilterData::create();
+    }).iterator->value;
 
     if (!isNewEntry) {
-        if (filterData->state == FilterData::PaintingSource || filterData->state == FilterData::Applying) {
-            filterData->state = FilterData::CycleDetected;
+        if (filterData->state() == FilterData::PaintingSource || filterData->state() == FilterData::Applying) {
+            filterData->setState(FilterData::CycleDetected);
             return { }; // Already built, or we're in a cycle, or we're marked for removal. Regardless, just do nothing more now.
         }
 
-        ASSERT(filterData->targetSwitcher);
-        if (filterData->targetSwitcher->hasSourceImage())
+        ASSERT(filterData->targetSwitcher());
+        if (filterData->targetSwitcher()->hasSourceImage())
             return { };
 
-        filterData->targetSwitcher->beginDrawSourceImage(*context);
+        filterData->targetSwitcher()->beginDrawSourceImage(*context);
         return { ApplyResult::ResourceApplied };
     }
 
@@ -124,29 +124,30 @@ auto LegacyRenderSVGResourceFilter::applyResource(RenderElement& renderer, const
     FloatSize filterScale = FloatSize(absoluteTransform.xScale(), absoluteTransform.yScale()).expandedTo(context->scaleFactor());
 
     // Determine absolute boundaries of the filter and the drawing region.
-    filterData->sourceImageRect = renderer.strokeBoundingBox();
-    filterData->sourceImageRect.intersect(filterRegion);
+    auto sourceImageRect = renderer.strokeBoundingBox();
+    sourceImageRect.intersect(filterRegion);
+    filterData->setSourceImageRect(sourceImageRect);
 
     // Determine scale factor for filter. The size of intermediate ImageBuffers shouldn't be bigger than kMaxFilterSize.
-    ImageBuffer::sizeNeedsClamping(filterData->sourceImageRect.size(), filterScale);
+    ImageBuffer::sizeNeedsClamping(sourceImageRect.size(), filterScale);
 
     auto preferredFilterModes = protect(renderer.page())->preferredFilterRenderingModes(*context, IsRenderingSVGFilter::Yes);
     auto renderingOptions(renderer.settings().showDebugBorders() ? std::make_optional(FilterRenderingOption::ShowDebugOverlay) : std::nullopt);
 
     // Create the SVGFilterRenderer object.
-    filterData->filter = SVGFilterRenderer::create(contextElement.get(), filterElement, FilterGeometry {
+    filterData->setFilter(SVGFilterRenderer::create(contextElement.get(), filterElement, FilterGeometry {
         .referenceBox = targetBoundingBox,
         .filterRegion = filterRegion,
         .userSpaceOffset = { },
         .scale = filterScale,
-    }, preferredFilterModes, renderingOptions, *context, RenderingResourceIdentifier::generate());
+    }, preferredFilterModes, renderingOptions, *context, RenderingResourceIdentifier::generate()));
 
-    if (!filterData->filter) {
+    if (!filterData->filter()) {
         m_rendererFilterDataMap.remove(renderer);
         return { };
     }
 
-    protect(filterData->filter)->clampFilterRegionIfNeeded();
+    protect(filterData->filter())->clampFilterRegionIfNeeded();
 
 #if USE(CAIRO)
     auto colorSpace = ColorSpace::SRGB();
@@ -154,27 +155,27 @@ auto LegacyRenderSVGResourceFilter::applyResource(RenderElement& renderer, const
     auto colorSpace = ColorSpace::LinearSRGB();
 #endif
 
-    auto& results = protect(filterData->filter)->ensureResults([&]() {
+    auto& results = protect(filterData->filter())->ensureResults([&] {
         return makeUnique<FilterResults>();
     });
 
-    filterData->targetSwitcher = GraphicsContextSwitcher::create(*context, filterData->sourceImageRect, colorSpace, filterData->filter, &results);
-    if (!filterData->targetSwitcher) {
+    filterData->setTargetSwitcher(GraphicsContextSwitcher::create(*context, sourceImageRect, colorSpace, filterData->filter(), &results));
+    if (!filterData->targetSwitcher()) {
         m_rendererFilterDataMap.remove(renderer);
         return { };
     }
 
     ASSERT(m_rendererFilterDataMap.contains(renderer));
 
-    filterData->targetSwitcher->beginDrawSourceImage(*context);
-    filterData->savedContext = context;
+    filterData->targetSwitcher()->beginDrawSourceImage(*context);
+    filterData->setSavedContext(context);
 
     // If the sourceImageRect is empty, we have something like <g filter=".."/>.
     // Even if the target objectBoundingBox() is empty, we still have to draw the last effect result image in postApplyResource.
-    if (filterData->sourceImageRect.isEmpty())
+    if (sourceImageRect.isEmpty())
         return { };
 
-    context = filterData->targetSwitcher->drawingContext(*context);
+    context = filterData->targetSwitcher()->drawingContext(*context);
     return { ApplyResult::ResourceApplied };
 }
 
@@ -187,11 +188,11 @@ void LegacyRenderSVGResourceFilter::postApplyResource(RenderElement& renderer, G
     if (findResult == m_rendererFilterDataMap.end())
         return;
 
-    FilterData& filterData = *findResult->value;
+    Ref filterData = findResult->value;
 
-    LOG_WITH_STREAM(Filters, stream << "\nRenderSVGResourceFilter " << this << " postApplyResource - renderer " << &renderer << " filter state " << filterData.state);
+    LOG_WITH_STREAM(Filters, stream << "\nRenderSVGResourceFilter " << this << " postApplyResource - renderer " << &renderer << " filter state " << filterData->state());
 
-    switch (filterData.state) {
+    switch (filterData->state()) {
     case FilterData::MarkedForRemoval:
         m_rendererFilterDataMap.remove(findResult);
         return;
@@ -202,26 +203,26 @@ void LegacyRenderSVGResourceFilter::postApplyResource(RenderElement& renderer, G
         // This can occur due to FeImage referencing a source that makes use of the FEImage itself.
         // This is the first place we've hit the cycle, so set the state back to PaintingSource so the return stack
         // will continue correctly.
-        filterData.state = FilterData::PaintingSource;
+        filterData->setState(FilterData::PaintingSource);
         return;
 
     case FilterData::PaintingSource:
-        if (!filterData.savedContext) {
+        if (!filterData->savedContext()) {
             removeClientFromCacheAndMarkForInvalidation(renderer);
             return;
         }
 
-        context = filterData.savedContext;
-        filterData.savedContext = nullptr;
+        context = filterData->savedContext();
+        filterData->setSavedContext(nullptr);
         break;
 
     case FilterData::Built:
         break;
     }
 
-    if (filterData.targetSwitcher) {
-        filterData.state = FilterData::Built;
-        filterData.targetSwitcher->endDrawSourceImage(*context, ColorSpace::LinearSRGB());
+    if (filterData->targetSwitcher()) {
+        filterData->setState(FilterData::Built);
+        filterData->targetSwitcher()->endDrawSourceImage(*context, ColorSpace::LinearSRGB());
     }
 
     LOG_WITH_STREAM(Filters, stream << "LegacyRenderSVGResourceFilter " << this << " postApplyResource done\n");
@@ -246,13 +247,13 @@ void LegacyRenderSVGResourceFilter::markFilterForRepaint(FilterEffect& effect)
 
     for (const auto& objectFilterDataPair : borrow(m_rendererFilterDataMap)) {
         const auto& filterData = objectFilterDataPair.value;
-        if (filterData->state != FilterData::Built)
+        if (filterData->state() != FilterData::Built)
             continue;
 
         // Repaint the image on the screen.
         markClientForInvalidation(protect(objectFilterDataPair.key.get()), RepaintInvalidation);
 
-        protect(filterData->filter)->clearEffectResult(effect);
+        protect(filterData->filter())->clearEffectResult(effect);
     }
 }
 
@@ -266,15 +267,15 @@ void LegacyRenderSVGResourceFilter::markFilterForRebuild()
 FloatRect LegacyRenderSVGResourceFilter::drawingRegion(RenderObject& object) const
 {
     FilterData* filterData = m_rendererFilterDataMap.get(object);
-    return filterData ? filterData->sourceImageRect : FloatRect();
+    return filterData ? filterData->sourceImageRect() : FloatRect();
 }
 
 RefPtr<ImageBuffer> LegacyRenderSVGResourceFilter::sourceImage(RenderObject& object) const
 {
-    FilterData* filterData = m_rendererFilterDataMap.get(object);
-    if (!filterData || !filterData->targetSwitcher)
+    RefPtr filterData = m_rendererFilterDataMap.get(object);
+    if (!filterData || !filterData->targetSwitcher())
         return nullptr;
-    return filterData->targetSwitcher->sourceImage();
+    return filterData->targetSwitcher()->sourceImage();
 }
 
 TextStream& operator<<(TextStream& ts, FilterData::FilterDataState state)

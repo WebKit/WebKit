@@ -198,18 +198,18 @@ auto LegacyRenderSVGResourceClipper::applyClippingToContext(GraphicsContext& con
     if (resourceWasApplied(clipResult)) {
         auto it = m_clipperMap.find(renderer);
         if (it != m_clipperMap.end())
-            it->value->image = nullptr;
+            protect(it->value)->setImage(nullptr);
 
         return clipResult;
     }
 
-    auto& clipperData = *m_clipperMap.ensure(renderer, [&]() {
-        return makeUnique<ClipperData>();
+    Ref clipperData = m_clipperMap.ensure(renderer, [&] {
+        return ClipperData::create();
     }).iterator->value;
 
-    if (clipperData.invalidate(computeInputs(context, renderer, objectBoundingBox, clippedContentBounds, usedZoom))) {
+    if (clipperData->invalidate(computeInputs(context, renderer, objectBoundingBox, clippedContentBounds, usedZoom))) {
         // FIXME (149469): This image buffer should not be unconditionally unaccelerated. Making it match the context breaks nested clipping, though.
-        RefPtr maskImageBuffer = context.createScaledImageBuffer(clippedContentBounds, clipperData.inputs.scale, ColorSpace::SRGB(), RenderingMode::Unaccelerated); // FIXME
+        RefPtr maskImageBuffer = context.createScaledImageBuffer(clippedContentBounds, clipperData->inputs().scale, ColorSpace::SRGB(), RenderingMode::Unaccelerated);
         if (!maskImageBuffer)
             return { };
 
@@ -232,15 +232,17 @@ auto LegacyRenderSVGResourceClipper::applyClippingToContext(GraphicsContext& con
             succeeded = drawContentIntoMaskImage(*maskImageBuffer, objectBoundingBox, usedZoom);
 
         if (succeeded)
-            clipperData.image = ImageBuffer::sinkIntoNativeImage(WTF::move(maskImageBuffer));
+            clipperData->setImage(ImageBuffer::sinkIntoNativeImage(WTF::move(maskImageBuffer)));
         else
-            clipperData = { };
+            clipperData->clear();
     }
 
-    if (!clipperData.image)
+    RefPtr image = clipperData->image();
+    if (!image)
         return { };
 
-    SVGRenderingContext::clipToNativeImage(context, clippedContentBounds, clipperData.inputs.scale, clipperData.image, true);
+    SVGRenderingContext::clipToNativeImage(context, clippedContentBounds, clipperData->inputs().scale, image, true);
+    clipperData->setImage(WTF::move(image));
     return { ApplyResult::ResourceApplied };
 }
 

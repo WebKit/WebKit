@@ -37,21 +37,37 @@ class GraphicsContext;
 class ImageBuffer;
 class SVGFilterElement;
 
-struct FilterData {
+class FilterData : public RefCounted<FilterData> {
     WTF_MAKE_TZONE_ALLOCATED(FilterData);
     WTF_MAKE_NONCOPYABLE(FilterData);
 public:
     enum FilterDataState { PaintingSource, Applying, Built, CycleDetected, MarkedForRemoval };
 
+    static Ref<FilterData> create() { return adoptRef(*new FilterData); }
+
+    SVGFilterRenderer* filter() const LIFETIME_BOUND { return m_filter.get(); }
+    void setFilter(RefPtr<SVGFilterRenderer>&& filter) { m_filter = WTF::move(filter); }
+
+    GraphicsContextSwitcher* targetSwitcher() const LIFETIME_BOUND { return m_targetSwitcher.get(); }
+    void setTargetSwitcher(std::unique_ptr<GraphicsContextSwitcher>&& targetSwitcher) { m_targetSwitcher = WTF::move(targetSwitcher); }
+
+    const FloatRect& sourceImageRect() const LIFETIME_BOUND { return m_sourceImageRect; }
+    void setSourceImageRect(const FloatRect& sourceImageRect) { m_sourceImageRect = sourceImageRect; }
+
+    GraphicsContext* savedContext() const { return m_savedContext; }
+    void setSavedContext(GraphicsContext* savedContext) { m_savedContext = savedContext; }
+
+    FilterDataState state() const { return m_state; }
+    void setState(FilterDataState state) { m_state = state; }
+
+private:
     FilterData() = default;
 
-    RefPtr<SVGFilterRenderer> filter;
-
-    std::unique_ptr<GraphicsContextSwitcher> targetSwitcher;
-    FloatRect sourceImageRect;
-
-    GraphicsContext* savedContext { nullptr };
-    FilterDataState state { PaintingSource };
+    RefPtr<SVGFilterRenderer> m_filter;
+    std::unique_ptr<GraphicsContextSwitcher> m_targetSwitcher;
+    FloatRect m_sourceImageRect;
+    GraphicsContext* m_savedContext { nullptr };
+    FilterDataState m_state { PaintingSource };
 };
 
 class LegacyRenderSVGResourceFilter final : public LegacyRenderSVGResourceContainer {
@@ -88,7 +104,7 @@ private:
 
     ASCIILiteral renderName() const override { return "RenderSVGResourceFilter"_s; }
 
-    HashMap<SingleThreadWeakRef<RenderObject>, std::unique_ptr<FilterData>> m_rendererFilterDataMap;
+    HashMap<SingleThreadWeakRef<RenderObject>, Ref<FilterData>> m_rendererFilterDataMap;
 };
 
 WTF::TextStream& operator<<(WTF::TextStream&, FilterData::FilterDataState);

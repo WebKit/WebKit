@@ -35,9 +35,18 @@ class SVGMaskElement;
 
 struct ImageDrawDescriptor;
 
-struct MaskerData {
-    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(MaskerData);
-    RefPtr<NativeImage> maskImage;
+class MaskerData : public RefCounted<MaskerData> {
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(MaskerData);
+public:
+    static Ref<MaskerData> create() { return adoptRef(*new MaskerData); }
+
+    NativeImage* maskImage() const LIFETIME_BOUND { return m_maskImage.get(); }
+    void setMaskImage(RefPtr<NativeImage>&& maskImage) { m_maskImage = WTF::move(maskImage); }
+
+private:
+    MaskerData() = default;
+
+    RefPtr<NativeImage> m_maskImage;
 };
 
 class LegacyRenderSVGResourceMasker final : public LegacyRenderSVGResourceContainer {
@@ -70,7 +79,7 @@ private:
     void calculateMaskContentRepaintRect(RepaintRectCalculation);
 
     EnumeratedArray<RepaintRectCalculation, FloatRect, RepaintRectCalculation::Accurate> m_maskContentBoundaries;
-    HashMap<SingleThreadWeakRef<RenderObject>, std::unique_ptr<MaskerData>> m_masker;
+    HashMap<SingleThreadWeakRef<RenderObject>, Ref<MaskerData>> m_masker;
 };
 
 } // namespace WebCore

@@ -32,13 +32,31 @@
 
 namespace WebCore {
 
-struct PatternData {
+class PatternData : public RefCounted<PatternData> {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(PatternData);
 public:
-    RefPtr<const Pattern> pattern;
-    // The pattern for a non-scaling stroke. The fill keeps using the pattern above.
-    RefPtr<const Pattern> nonScalingStrokePattern;
-    AffineTransform transform;
+    static Ref<PatternData> create(Ref<const Pattern>&& pattern, const AffineTransform& transform)
+    {
+        return adoptRef(*new PatternData(WTF::move(pattern), transform));
+    }
+
+    const Pattern& pattern() const LIFETIME_BOUND { return m_pattern; }
+    const AffineTransform& transform() const LIFETIME_BOUND { return m_transform; }
+
+    // The pattern for a non-scaling stroke. The fill keeps using pattern().
+    const Pattern* nonScalingStrokePattern() const LIFETIME_BOUND { return m_nonScalingStrokePattern.get(); }
+    void setNonScalingStrokePattern(Ref<const Pattern>&& pattern) { m_nonScalingStrokePattern = WTF::move(pattern); }
+
+private:
+    PatternData(Ref<const Pattern>&& pattern, const AffineTransform& transform)
+        : m_pattern(WTF::move(pattern))
+        , m_transform(transform)
+    {
+    }
+
+    const Ref<const Pattern> m_pattern;
+    const AffineTransform m_transform;
+    RefPtr<const Pattern> m_nonScalingStrokePattern;
 };
 
 class LegacyRenderSVGResourcePattern final : public LegacyRenderSVGResourceContainer {
@@ -73,7 +91,7 @@ private:
     PatternData* buildPattern(RenderElement&, OptionSet<RenderSVGResourceMode>, GraphicsContext&);
 
     PatternAttributes m_attributes;
-    HashMap<SingleThreadWeakRef<RenderElement>, std::unique_ptr<PatternData>> m_patternMap;
+    HashMap<SingleThreadWeakRef<RenderElement>, Ref<PatternData>> m_patternMap;
     bool m_shouldCollectPatternAttributes { true };
 };
 

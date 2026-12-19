@@ -32,8 +32,10 @@ namespace WebCore {
 class GraphicsContext;
 class SVGClipPathElement;
 
-struct ClipperData {
-    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(ClipperData);
+class ClipperData : public RefCounted<ClipperData> {
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(ClipperData);
+public:
+    static Ref<ClipperData> create() { return adoptRef(*new ClipperData); }
 
     struct Inputs {
         bool operator==(const Inputs& other) const = default;
@@ -47,15 +49,29 @@ struct ClipperData {
 
     bool invalidate(const Inputs& inputs)
     {
-        if (this->inputs != inputs) {
-            image = nullptr;
-            this->inputs = inputs;
+        if (m_inputs != inputs) {
+            m_image = nullptr;
+            m_inputs = inputs;
         }
-        return !image;
+        return !m_image;
     }
 
-    RefPtr<NativeImage> image;
-    Inputs inputs;
+    void clear()
+    {
+        m_image = nullptr;
+        m_inputs = { };
+    }
+
+    const Inputs& inputs() const LIFETIME_BOUND { return m_inputs; }
+
+    NativeImage* image() const LIFETIME_BOUND { return m_image.get(); }
+    void setImage(RefPtr<NativeImage>&& image) { m_image = WTF::move(image); }
+
+private:
+    ClipperData() = default;
+
+    RefPtr<NativeImage> m_image;
+    Inputs m_inputs;
 };
 
 class LegacyRenderSVGResourceClipper final : public LegacyRenderSVGResourceContainer {
@@ -99,7 +115,7 @@ private:
     void calculateClipContentRepaintRect(RepaintRectCalculation);
 
     EnumeratedArray<RepaintRectCalculation, FloatRect, RepaintRectCalculation::Accurate> m_clipBoundaries;
-    WeakHashMap<const RenderObject, std::unique_ptr<ClipperData>, SingleThreadWeakPtrImpl> m_clipperMap;
+    WeakHashMap<const RenderObject, Ref<ClipperData>, SingleThreadWeakPtrImpl> m_clipperMap;
     bool m_hasClientsWithProvisionalBounds { false };
 };
 

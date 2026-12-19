@@ -96,38 +96,42 @@ GradientData* LegacyRenderSVGResourceGradient::gradientDataForRenderer(RenderEle
     if (inputs.objectBoundingBox && inputs.objectBoundingBox->isEmpty())
         return nullptr;
 
-    auto& gradientData = *m_gradientMap.ensure(renderer, [&]() {
-        return makeUnique<GradientData>();
+    auto& gradientData = m_gradientMap.ensure(renderer, [&] {
+        return GradientData::create();
     }).iterator->value;
 
     if (!gradientTransform().isInvertible())
         return nullptr;
 
-    if (gradientData.invalidate(inputs)) {
-        gradientData.gradient = buildGradient(style);
-        ASSERT(gradientData.userspaceTransform.isIdentity());
+    if (gradientData->invalidate(inputs)) {
+        gradientData->setGradient(buildGradient(style));
+        ASSERT(gradientData->userspaceTransform().isIdentity());
+
+        auto userspaceTransform = gradientData->userspaceTransform();
 
         // CG platforms will handle the gradient space transform for text after applying the
         // resource, so don't apply it here. For non-CG platforms, we want the text bounding
         // box applied to the gradient space transform now, so the gradient shader can use it.
-        if (gradientData.inputs.objectBoundingBox
+        if (inputs.objectBoundingBox
 #if USE(CG)
             && !resourceMode.contains(RenderSVGResourceMode::ApplyToText)
 #endif
         ) {
-            gradientData.userspaceTransform.translate(gradientData.inputs.objectBoundingBox->location());
-            gradientData.userspaceTransform.scale(gradientData.inputs.objectBoundingBox->size());
+            userspaceTransform.translate(inputs.objectBoundingBox->location());
+            userspaceTransform.scale(inputs.objectBoundingBox->size());
         }
 
-        gradientData.userspaceTransform *= gradientTransform();
+        userspaceTransform *= gradientTransform();
 
         // Depending on font scaling factor, we may need to rescale the gradient here since
         // text painting removes the scale factor from the context.
-        if (gradientData.inputs.textPaintingScale != 1)
-            gradientData.userspaceTransform.scale(gradientData.inputs.textPaintingScale);
+        if (inputs.textPaintingScale != 1)
+            userspaceTransform.scale(inputs.textPaintingScale);
+
+        gradientData->setUserspaceTransform(userspaceTransform);
     }
 
-    return &gradientData;
+    return gradientData.ptr();
 }
 
 static inline void applyGradientResource(RenderElement& renderer, const Style::ComputedStyle& style, GraphicsContext& context, const GradientData& gradientData, OptionSet<RenderSVGResourceMode> resourceMode)
@@ -137,14 +141,14 @@ static inline void applyGradientResource(RenderElement& renderer, const Style::C
 
     if (resourceMode.contains(RenderSVGResourceMode::ApplyToFill)) {
         context.setAlpha(Style::evaluate<float>(style.fillOpacity()));
-        context.setFillGradient(*gradientData.gradient, gradientData.userspaceTransform);
+        context.setFillGradient(*gradientData.gradient(), gradientData.userspaceTransform());
         context.setFillRule(style.fillRule());
     } else if (resourceMode.contains(RenderSVGResourceMode::ApplyToStroke)) {
         context.setAlpha(Style::evaluate<float>(style.strokeOpacity()));
         if (style.vectorEffect() == VectorEffect::NonScalingStroke)
-            context.setStrokeGradient(*gradientData.gradient, LegacyRenderSVGResourceContainer::transformOnNonScalingStroke(&renderer, gradientData.userspaceTransform));
+            context.setStrokeGradient(*gradientData.gradient(), LegacyRenderSVGResourceContainer::transformOnNonScalingStroke(&renderer, gradientData.userspaceTransform()));
         else
-            context.setStrokeGradient(*gradientData.gradient, gradientData.userspaceTransform);
+            context.setStrokeGradient(*gradientData.gradient(), gradientData.userspaceTransform());
         SVGRenderSupport::applyStrokeStyleToContext(context, style, renderer);
     }
 }
@@ -249,7 +253,7 @@ void TextGradientClipper::postApplyResource(RenderElement& renderer, GraphicsCon
     auto [targetRect, scale] = calculateGradientGeometry(renderer);
     ImageBuffer::sizeNeedsClamping(targetRect.size(), scale);
 
-    Ref gradient = *gradientData.gradient;
+    Ref gradient = *gradientData.gradient();
     auto userspaceTransform = calculateGradientUserspaceTransform(renderer, gradientUnits, gradientTransform);
 
     // Restore on-screen drawing context
@@ -293,7 +297,7 @@ void TextGradientCompositor::postApplyResource(RenderElement& renderer, Graphics
 
     [[maybe_unused]] auto [targetRect, scale] = calculateGradientGeometry(renderer);
 
-    Ref gradient = *gradientData.gradient;
+    Ref gradient = *gradientData.gradient();
     auto userspaceTransform = calculateGradientUserspaceTransform(renderer, gradientUnits, gradientTransform);
 
     context->setFillGradient(WTF::move(gradient), userspaceTransform);
@@ -311,7 +315,7 @@ auto LegacyRenderSVGResourceGradient::applyResource(RenderElement& renderer, con
     ASSERT(context);
     ASSERT(!resourceMode.isEmpty());
 
-    auto gradientData = gradientDataForRenderer(renderer, style, resourceMode);
+    RefPtr gradientData = gradientDataForRenderer(renderer, style, resourceMode);
     if (!gradientData)
         return { };
 
@@ -348,7 +352,7 @@ void LegacyRenderSVGResourceGradient::postApplyResource(RenderElement& renderer,
         Borrow gradientMap { m_gradientMap };
         auto gradientData = gradientMap->find(renderer);
         if (gradientData != gradientMap->end())
-            m_gradientApplier->postApplyResource(renderer, context, *gradientData->value, gradientUnits(), gradientTransform(), resourceMode, path, shape);
+            m_gradientApplier->postApplyResource(renderer, context, gradientData->value, gradientUnits(), gradientTransform(), resourceMode, path, shape);
     }
 
     m_gradientApplier = nullptr;

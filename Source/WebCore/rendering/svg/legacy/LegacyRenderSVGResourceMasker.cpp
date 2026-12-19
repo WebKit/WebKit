@@ -60,11 +60,11 @@ auto LegacyRenderSVGResourceMasker::applyResource(RenderElement& renderer, const
     ASSERT_UNUSED(resourceMode, !resourceMode);
 
     auto result = m_masker.ensure(renderer, [] {
-        return makeUnique<MaskerData>();
+        return MaskerData::create();
     });
 
     bool missingMaskerData = result.isNewEntry;
-    MaskerData* maskerData = result.iterator->value.get();
+    Ref maskerData = result.iterator->value;
     AffineTransform absoluteTransform = SVGRenderingContext::calculateTransformationToOutermostCoordinateSystem(renderer);
     FloatRect decoratedBounds = renderer.decoratedBoundingBox();
 
@@ -78,7 +78,7 @@ auto LegacyRenderSVGResourceMasker::applyResource(RenderElement& renderer, const
     // Determine scale factor for the mask. The size of intermediate ImageBuffers shouldn't be bigger than kMaxFilterSize.
     ImageBuffer::sizeNeedsClamping(decoratedBounds.size(), scale);
 
-    if (!maskerData->maskImage && !decoratedBounds.isEmpty()) {
+    if (!maskerData->maskImage() && !decoratedBounds.isEmpty()) {
         auto maskColorSpace = ColorSpace::SRGB();
         auto drawColorSpace = ColorSpace::SRGB();
 
@@ -94,13 +94,15 @@ auto LegacyRenderSVGResourceMasker::applyResource(RenderElement& renderer, const
             return { };
 
         if (drawContentIntoMaskImage(*maskImageBuffer, drawColorSpace, &renderer))
-            maskerData->maskImage = ImageBuffer::sinkIntoNativeImage(WTF::move(maskImageBuffer));
+            maskerData->setMaskImage(ImageBuffer::sinkIntoNativeImage(WTF::move(maskImageBuffer)));
     }
 
-    if (!maskerData->maskImage)
+    RefPtr maskImage = maskerData->maskImage();
+    if (!maskImage)
         return { };
 
-    SVGRenderingContext::clipToNativeImage(*context, decoratedBounds, scale, maskerData->maskImage, missingMaskerData);
+    SVGRenderingContext::clipToNativeImage(*context, decoratedBounds, scale, maskImage, missingMaskerData);
+    maskerData->setMaskImage(WTF::move(maskImage));
     return { ApplyResult::ResourceApplied };
 }
 
