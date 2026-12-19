@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Tests that speechSynthesis does not start speaking until the page is allowed to start media (e.g. while preloaded and not yet in a window), and that cancel() while waiting fires an error.");
+
+window.jsTestIsAsync = true;
+
+if (window.internals) {
+    internals.enableMockSpeechSynthesizer();
+    internals.settings.setCanStartMedia(false);
+}
+
+var events = [];
+
+function runCancelWhileWaitingTest() {
+    var u = new SpeechSynthesisUtterance("canceled");
+    u.onstart = () => testFailed("Canceled utterance should never start.");
+    u.onerror = (event) => {
+        errorEvent = event;
+        shouldBeEqualToString("errorEvent.error", "canceled");
+        shouldBeFalse("speechSynthesis.pending");
+
+        if (window.internals)
+            internals.settings.setCanStartMedia(true);
+        setTimeout(runDeferredSpeakTest, 50);
+    };
+
+    speechSynthesis.speak(u);
+    shouldBeFalse("speechSynthesis.speaking");
+    shouldBeTrue("speechSynthesis.pending");
+    speechSynthesis.cancel();
+}
+
+function runDeferredSpeakTest() {
+    if (window.internals)
+        internals.settings.setCanStartMedia(false);
+
+    var u1 = new SpeechSynthesisUtterance("first");
+    u1.onstart = () => events.push("u1 start");
+    u1.onend = () => events.push("u1 end");
+
+    var u2 = new SpeechSynthesisUtterance("second");
+    u2.onstart = () => events.push("u2 start");
+    u2.onend = () => {
+        events.push("u2 end");
+        shouldBeEqualToString("events.join(', ')", "u1 start, u1 end, u2 start, u2 end");
+        finishJSTest();
+    };
+
+    speechSynthesis.speak(u1);
+    speechSynthesis.speak(u2);
+
+    setTimeout(() => {
+        shouldBe("events.length", "0");
+        shouldBeFalse("speechSynthesis.speaking");
+        shouldBeTrue("speechSynthesis.pending");
+
+        if (window.internals)
+            internals.settings.setCanStartMedia(true);
+    }, 100);
+}
+
+runCancelWhileWaitingTest();
+</script>
+</body>
+</html>
