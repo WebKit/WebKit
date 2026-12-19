@@ -631,8 +631,10 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
         // https://w3c.github.io/aria/#term and https://w3c.github.io/aria/#definition
         return AccessibilityRole::Term;
     }
+    // https://w3c.github.io/html-aam/#att-popover: an element with the popover attribute that would otherwise be generic has a minimum role of group.
+    bool isPopover = element->popoverState() != PopoverState::None;
     if (elementName == ElementName::HTML_div && !isNonNativeTextControl())
-        return AccessibilityRole::Generic;
+        return isPopover ? AccessibilityRole::Group : AccessibilityRole::Generic;
     if (is<HTMLFormElement>(*element))
         return AccessibilityRole::Form;
     if (elementName == ElementName::HTML_article)
@@ -730,8 +732,8 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
     if (elementName == ElementName::HTML_hgroup)
         return AccessibilityRole::Group;
 
-    // If the element does not have role, but it has ARIA attributes, or accepts tab focus, accessibility should fallback to exposing it as a group.
-    if (supportsARIAAttributes() || canSetFocusAttribute() || element->isFocusable())
+    // If the element does not have role, but it has ARIA attributes, accepts tab focus or is a popover, accessibility should fallback to exposing it as a group.
+    if (supportsARIAAttributes() || canSetFocusAttribute() || element->isFocusable() || isPopover)
         return AccessibilityRole::Group;
 
     return AccessibilityRole::Unknown;

@@ -1,0 +1,23 @@
+This test ensures an element with the popover attribute that would otherwise be generic is exposed with a minimum role of group, and that elements that are not rendered or are visibility: hidden have no computed role.
+
+PASS: roleAndSubrole('div-popover') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: roleAndSubrole('span-popover') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: roleAndSubrole('nav-popover') === 'AXRole: AXGroup AXSubrole: AXLandmarkNavigation'
+PASS: roleAndSubrole('generic') === 'AXRole: AXGroup AXSubrole: '
+PASS: roleAndSubrole('b-popover') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: roleAndSubrole('small-popover') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: roleAndSubrole('unknown-popover') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+
+Computed role of closed-popover: none
+Computed role of hidden-button: none
+Computed role of visible-button: button
+Computed role of option: option
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Div popoverSpan popoverNavigation popover
+Generic div
+Bold popoverSmall popoverUnknown element popover
+Visible button
+
