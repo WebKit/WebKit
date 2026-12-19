@@ -185,8 +185,6 @@ public:
     WEBCORE_EXPORT bool canBlend(const PathOperation&) const final;
     RefPtr<PathOperation> blend(const PathOperation*, const BlendingContext&) const final;
 
-    double lengthForPath() const;
-    double lengthForContainPath(const FloatRect& elementRect, double computedPathLength) const;
     std::optional<Path> getPath(const TransformOperationData&, Style::ZoomFactor) const final;
 
     bool operator==(const RayPathOperation&) const;

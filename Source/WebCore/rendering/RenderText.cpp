@@ -590,16 +590,6 @@ void RenderText::boundingRects(Vector<LayoutRect>& rects, const LayoutPoint& acc
     }
 }
 
-Vector<IntRect> RenderText::absoluteRectsForRange(unsigned start, unsigned end, bool useSelectionHeight, bool* wasFixed) const
-{
-    OptionSet<RenderObject::BoundingRectBehavior> behavior;
-    if (useSelectionHeight)
-        behavior.add(RenderObject::BoundingRectBehavior::UseSelectionHeight);
-    return absoluteQuadsForRange(start, end, behavior, wasFixed).map([](auto& quad) {
-        return quad.enclosingBoundingBox();
-    });
-}
-
 // This function is similar in spirit to addLineBoxRects, but returns rectangles
 // which are annotated with additional state which helps the iPhone draw selections in its unique way.
 // Full annotations are added in this class.
@@ -1036,26 +1026,6 @@ bool RenderText::containsOnlyCollapsibleWhitespace() const
     if (text().is8Bit())
         return WebCore::containsOnlyCollapsibleWhitespace(text().span8(), style());
     return WebCore::containsOnlyCollapsibleWhitespace(text().span16(), style());
-}
-
-// FIXME: merge this with isCSSSpace somehow
-template<typename CharacterType> NODELETE static inline bool containsOnlyPossiblyCollapsibleWhitespace(std::span<const CharacterType> characters)
-{
-    for (auto character : characters) {
-        if (!(character == '\n' || character == ' ' || character == '\t'))
-            return false;
-    }
-    return true;
-}
-
-bool RenderText::containsOnlyCSSWhitespace(unsigned from, unsigned length) const
-{
-    ASSERT(from <= text().length());
-    ASSERT(length <= text().length());
-    ASSERT(from + length <= text().length());
-    if (text().is8Bit())
-        return containsOnlyPossiblyCollapsibleWhitespace(text().span8().subspan(from, length));
-    return containsOnlyPossiblyCollapsibleWhitespace(text().span16().subspan(from, length));
 }
 
 Vector<std::pair<unsigned, unsigned>> RenderText::contentRangesBetweenOffsetsForType(DocumentMarkerType type, unsigned startOffset, unsigned endOffset) const

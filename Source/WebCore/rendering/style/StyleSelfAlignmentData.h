@@ -53,7 +53,6 @@ public:
     }
 
     void setPosition(ItemPosition position) { m_position = std::to_underlying(position); }
-    void setPositionType(ItemPositionType positionType) { m_positionType = std::to_underlying(positionType); }
     void setOverflow(OverflowAlignment overflow) { m_overflow = std::to_underlying(overflow); }
 
     ItemPosition position() const { return static_cast<ItemPosition>(m_position); }

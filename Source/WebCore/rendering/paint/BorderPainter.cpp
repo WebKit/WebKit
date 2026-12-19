@@ -1355,15 +1355,6 @@ void BorderPainter::drawLineForBoxSide(GraphicsContext& graphicsContext, float d
     }
 }
 
-LayoutRect BorderPainter::borderRectAdjustedForBleedAvoidance(const LayoutRect& rect, BleedAvoidance bleedAvoidance) const
-{
-    if (bleedAvoidance != BleedAvoidance::BackgroundOverBorder)
-        return rect;
-
-    // We shrink the rectangle by one device pixel on each side to make it fully overlap the anti-aliased background border
-    return shrinkRectByOneDevicePixel(m_paintInfo.context(), rect, documentState().deviceScaleFactor);
-}
-
 bool BorderPainter::shouldAntialiasLines(GraphicsContext& context)
 {
     // FIXME: We may want to not antialias when scaled by an integral value,

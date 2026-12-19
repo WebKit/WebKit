@@ -46,7 +46,6 @@ public:
     RenderObject* nextSibling() const { ASSERT(m_hasValidNextSibling); return m_nextSibling.get(); }
 
     void computeNextSibling(const Node&);
-    void moveToLastChild();
     void invalidateNextSibling() { m_hasValidNextSibling = false; }
     NODELETE void invalidateNextSibling(const RenderObject&);
 
@@ -60,11 +59,5 @@ private:
     unsigned m_assertionLimitCounter { 0 };
 #endif
 };
-
-inline void RenderTreePosition::moveToLastChild()
-{
-    m_nextSibling = nullptr;
-    m_hasValidNextSibling = true;
-}
 
 } // namespace WebCore

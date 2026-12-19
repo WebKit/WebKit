@@ -915,8 +915,6 @@ enum class ColorScheme : uint8_t {
     Dark = 1 << 1
 };
 
-constexpr size_t ColorSchemeBits = 2;
-
 enum class AutoRepeatType : uint8_t {
     None,
     Fill,
@@ -1196,8 +1194,6 @@ enum class MaskType : uint8_t {
 NODELETE CSSBoxType transformBoxToCSSBoxType(TransformBox);
 
 constexpr float defaultMiterLimit = 4;
-
-enum class UsesSVGZoomRulesForLength : bool { No, Yes };
 
 WTF::TextStream& operator<<(WTF::TextStream&, AnimationDirection);
 WTF::TextStream& operator<<(WTF::TextStream&, AnimationFillMode);

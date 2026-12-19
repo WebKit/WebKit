@@ -85,8 +85,6 @@ private:
     void drawBoxSideFromPath(const BorderShapePainter&, const Path& borderPath, const BorderEdges&, float thickness, float drawThickness, BoxSide, Color, BorderStyle, BleedAvoidance) const;
     void clipBorderSidePolygon(const BorderShapePainter&, BoxSide, bool firstEdgeMatches, bool secondEdgeMatches) const;
 
-    LayoutRect borderRectAdjustedForBleedAvoidance(const LayoutRect&, BleedAvoidance) const;
-
     static Color calculateBorderStyleColor(const BorderStyle&, const BoxSide&, const Color&);
 
     NODELETE const RenderTreeDocumentState& documentState() const;

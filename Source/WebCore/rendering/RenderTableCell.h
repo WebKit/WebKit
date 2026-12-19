@@ -153,8 +153,6 @@ private:
 
     LayoutUnit containingBlockLogicalWidthForContent() const override;
 
-    static RenderPtr<RenderTableCell> createTableCellWithStyle(Document&, const Style::ComputedStyle&);
-
     ASCIILiteral renderName() const override;
 
     void willBeRemovedFromTree() override;

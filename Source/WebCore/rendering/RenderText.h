@@ -116,7 +116,6 @@ public:
     String textWithoutConvertingBackslashToYenSymbol() const;
 
     void boundingRects(Vector<LayoutRect>&, const LayoutPoint& accumulatedOffset) const final;
-    Vector<IntRect> absoluteRectsForRange(unsigned startOffset = 0, unsigned endOffset = UINT_MAX, bool useSelectionHeight = false, bool* wasFixed = nullptr) const;
 
     void collectSelectionGeometries(Vector<SelectionGeometry>&, unsigned startOffset = 0, unsigned endOffset = std::numeric_limits<unsigned>::max()) final;
 
@@ -171,8 +170,6 @@ public:
 
     NODELETE StringView stringView(unsigned start = 0, std::optional<unsigned> stop = std::nullopt) const;
     
-    NODELETE bool containsOnlyCSSWhitespace(unsigned from, unsigned length) const;
-
     Vector<std::pair<unsigned, unsigned>> contentRangesBetweenOffsetsForType(const DocumentMarkerType, unsigned startOffset, unsigned endOffset) const;
 
     bool canUseSimplifiedTextMeasuring() const { return layoutBox().canUseSimplifiedContentMeasuring(); }

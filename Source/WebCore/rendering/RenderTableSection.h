@@ -166,8 +166,6 @@ public:
     bool backgroundIsKnownToBeOpaqueInRect(const LayoutRect&) const override { return false; }
 
 private:
-    static RenderPtr<RenderTableSection> createTableSectionWithStyle(Document&, const Style::ComputedStyle&);
-
     enum ShouldIncludeAllIntersectingCells {
         IncludeAllIntersectingCells,
         DoNotIncludeAllIntersectingCells

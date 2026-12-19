@@ -702,18 +702,6 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
     }
 }
 
-void BackgroundPainter::clipRoundedInnerRect(GraphicsContext& context, const FloatRoundedRect& clipRect)
-{
-    if (!clipRect.isRenderable()) [[unlikely]] {
-        auto adjustedClipRect = clipRect;
-        adjustedClipRect.adjustRadii();
-        context.clipRoundedRect(adjustedClipRect);
-        return;
-    }
-
-    context.clipRoundedRect(clipRect);
-}
-
 NODELETE static inline std::optional<LayoutUnit> getSpace(LayoutUnit areaSize, LayoutUnit tileSize)
 {
     if (int numberOfTiles = areaSize / tileSize; numberOfTiles > 1)

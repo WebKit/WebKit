@@ -101,7 +101,4 @@ private:
 typedef ShapeInterval<int> IntShapeInterval;
 typedef ShapeInterval<float> FloatShapeInterval;
 
-typedef Vector<IntShapeInterval> IntShapeIntervals;
-typedef Vector<FloatShapeInterval> FloatShapeIntervals;
-
 } // namespace WebCore

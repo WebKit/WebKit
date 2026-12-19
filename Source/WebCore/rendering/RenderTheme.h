@@ -489,7 +489,6 @@ protected:
         Color annotationHighlightForegroundColor;
 
         Color defaultButtonTextColor;
-        Color defaultSubmitButtonTextColor;
 
         Color spellingMarkerColor;
         Color dictationAlternativesMarkerColor;

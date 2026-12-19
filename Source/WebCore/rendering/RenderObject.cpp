@@ -801,10 +801,10 @@ RenderBlock* RenderObject::containingBlock() const
     return containingBlockForRenderer(downcast<RenderElement>(*this));
 }
 
-// This function is similar in spirit to RenderText::absoluteRectsForRange, but returns rectangles
+// This function is similar in spirit to RenderText::absoluteQuadsForRange, but returns rectangles
 // which are annotated with additional state which helps iOS draw selections in its unique way.
 // No annotations are added in this class.
-// FIXME: Move to RenderText with absoluteRectsForRange()?
+// FIXME: Move to RenderText with absoluteQuadsForRange()?
 void RenderObject::collectSelectionGeometries(Vector<SelectionGeometry>& geometries, unsigned start, unsigned end)
 {
     Vector<FloatQuad> quads;

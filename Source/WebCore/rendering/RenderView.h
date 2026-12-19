@@ -259,8 +259,6 @@ private:
     bool accumulateRepaintRect(IntRect dirtyRect, IntRect viewRect);
     void flushAccumulatedRepaintRegion() const;
 
-    void layoutContent(const RenderLayoutState&);
-
     bool isScrollableOrRubberbandableBox() const override;
 
     Node* nodeForHitTest() const override;

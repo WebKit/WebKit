@@ -76,7 +76,6 @@ public:
     bool backgroundIsKnownToBeOpaqueInRect(const LayoutRect&) const override { return false; }
 
 private:
-    static RenderPtr<RenderTableRow> createTableRowWithStyle(Document&, const Style::ComputedStyle&);
 
     ASCIILiteral renderName() const override;
     bool canHaveChildren() const override { return true; }

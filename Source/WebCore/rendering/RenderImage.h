@@ -221,8 +221,6 @@ private:
     bool m_hasShadowControls { false };
     bool m_hasImageOverlay { false };
     float m_currentPixelDensity { 1 };
-
-    friend class RenderImageScaleObserver;
 };
 
 } // namespace WebCore
