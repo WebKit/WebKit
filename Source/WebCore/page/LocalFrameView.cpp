@@ -206,6 +206,21 @@ Pagination::Mode paginationModeForRenderStyle(const Style::ComputedStyle& style)
     return style.writingMode().isAnyTopToBottom() ? Pagination::Mode::TopToBottomPaginated : Pagination::Mode::BottomToTopPaginated;
 }
 
+static bool hasDelegatedPageScale(const LocalFrameView& view)
+{
+    Ref frame = view.frame();
+    if (!frame->isMainFrame())
+        return false;
+
+    RefPtr page = frame->page();
+    return page && page->delegatesScaling();
+}
+
+static bool hasDelegatedPageScaleWithoutNativeScrollView(const LocalFrameView& view)
+{
+    return hasDelegatedPageScale(view) && !view.delegatesScrollingToNativeView();
+}
+
 LocalFrameView::LocalFrameView(LocalFrame& frame)
     : m_frame(frame)
     , m_layoutContext(makeUniqueRef<LocalFrameViewLayoutContext>(*this))
@@ -300,6 +315,7 @@ void LocalFrameView::reset()
     m_isPainting = false;
     m_needsDeferredScrollbarsUpdate = false;
     m_needsDeferredPositionScrollbarLayers = false;
+    m_needsDelegatedViewportUpdateAfterLayout = false;
     m_maintainScrollPositionAnchor = nullptr;
     m_layoutSizeHeldForDelegatedScale = std::nullopt;
     resetLayoutMilestones();
@@ -464,6 +480,11 @@ void LocalFrameView::setFrameRect(const IntRect& newRect)
     updateScrollableAreaSet();
 
     if (oldRect.size() != newRect.size()) {
+        if (useFixedLayout() && hasDelegatedPageScaleWithoutNativeScrollView(*this)) {
+            updateDelegatedViewportForViewSizeChange();
+            updateScrollbars(scrollPosition());
+            updateLayoutViewport();
+        }
         if (CheckedPtr renderView = this->renderView(); renderView && renderView->usesCompositing())
             protect(renderView->compositor())->frameViewDidChangeSize();
 
@@ -1149,6 +1170,10 @@ void LocalFrameView::obscuredContentInsetsDidChange(const FloatBoxExtent& newObs
 
     if (platformWidget())
         platformSetContentInsets(newObscuredContentInsets);
+
+    updateDelegatedViewportForViewSizeChange();
+    if (m_layoutViewportOverrideRect && hasDelegatedPageScaleWithoutNativeScrollView(*this))
+        m_needsDelegatedViewportUpdateAfterLayout = true;
 
     if (RefPtr document = m_frame->document())
         document->updateViewportUnitsOnResize();
@@ -4336,8 +4361,45 @@ bool LocalFrameView::renderedCharactersExceed(unsigned threshold)
     return countRenderedCharactersInRenderObjectWithThreshold(*renderView, threshold) >= threshold;
 }
 
+void LocalFrameView::updateDelegatedViewportForViewSizeChange()
+{
+    if (!hasDelegatedPageScaleWithoutNativeScrollView(*this) || m_inAutoSize)
+        return;
+
+    auto scale = visibleContentScaleFactor();
+    if (scale == 1)
+        return;
+
+    auto unobscuredSize = FloatSize { sizeForUnobscuredContent() };
+    unobscuredSize.scale(1 / scale);
+
+    if (hasDelegatedScrollingGeometry())
+        setUnobscuredContentSize(unobscuredSize);
+
+    if (m_visualViewportOverrideRect)
+        m_visualViewportOverrideRect->setSize(LayoutSize { unobscuredSize });
+
+    if (m_layoutViewportOverrideRect) {
+        auto visualViewport = visualViewportRect();
+        auto baseSize = LayoutSize { layoutSize() };
+        if (CheckedPtr renderView = this->renderView()) {
+            auto documentRect = LayoutRect { renderView->unscaledDocumentRect() };
+            auto constrainedVisualViewport = visualViewport;
+            constrainedVisualViewport.intersect(documentRect);
+            auto newRect = computeUpdatedLayoutViewportRect(*m_layoutViewportOverrideRect, documentRect, constrainedVisualViewport.size(), visualViewport, baseSize, minStableLayoutViewportOrigin(), maxStableLayoutViewportOrigin(), LayoutViewportConstraint::ConstrainedToDocumentRect);
+            if (newRect != *m_layoutViewportOverrideRect)
+                setLayoutViewportOverrideRect(newRect, TriggerLayoutOrNot::Yes);
+        } else if (auto newLayoutSize = baseSize.expandedTo(visualViewport.size()); newLayoutSize != m_layoutViewportOverrideRect->size())
+            setLayoutViewportOverrideRect(LayoutRect { m_layoutViewportOverrideRect->location(), newLayoutSize }, TriggerLayoutOrNot::Yes);
+    }
+}
+
 void LocalFrameView::availableContentSizeChanged(AvailableSizeChangeReason reason)
 {
+    updateDelegatedViewportForViewSizeChange();
+    if (m_layoutViewportOverrideRect && hasDelegatedPageScaleWithoutNativeScrollView(*this))
+        m_needsDelegatedViewportUpdateAfterLayout = true;
+
     if (RefPtr document = m_frame->document()) {
         if (document->quirks().shouldDeferIntersectionObserversDuringResize()) {
             if (RefPtr page = m_frame->page())
@@ -5138,6 +5200,9 @@ void LocalFrameView::performPostLayoutTasks()
 
     m_updateEmbeddedObjectsTimer.startOneShot(0_s);
 
+    if (std::exchange(m_needsDelegatedViewportUpdateAfterLayout, false))
+        updateDelegatedViewportForViewSizeChange();
+
     if (RefPtr scrollingCoordinator = this->scrollingCoordinator())
         scrollingCoordinator->frameViewLayoutUpdated(*this);
 
@@ -5233,11 +5298,16 @@ IntSize LocalFrameView::sizeForResizeEvent() const
     if (useFixedLayout() && !fixedLayoutSize().isEmpty() && delegatesScrolling())
         return fixedLayoutSize();
 
-    // The window doesn't change size when the page is zoomed, so neither may this. The visible content rect
-    // is the view divided by the page scale when scaling is delegated, so scale it back up. A no-op otherwise.
-    auto size = FloatSize { visibleContentRectIncludingScrollbars().size() };
-    size.scale(visibleContentScaleFactor());
-    return expandedIntSize(size);
+    if (m_layoutSizeHeldForDelegatedScale && !useFixedLayout())
+        return *m_layoutSizeHeldForDelegatedScale;
+
+    // The window doesn't change size when the page is zoomed, so neither may this. When scaling is delegated
+    // without a native scroll view, visibleContentRectIncludingScrollbars() is divided by the page scale, while
+    // sizeForUnobscuredContent() stays in unscaled view coordinates.
+    if (hasDelegatedPageScaleWithoutNativeScrollView(*this))
+        return sizeForUnobscuredContent(VisibleContentRectIncludesScrollbars::Yes);
+
+    return visibleContentRectIncludingScrollbars().size();
 }
 
 void LocalFrameView::primeResizeEventBaseline(IntSize size)
@@ -5334,23 +5404,27 @@ void LocalFrameView::autoSizeIfEnabled()
     if (!firstChild)
         return;
 
-    SetForScope changeInAutoSize(m_inAutoSize, true);
-    if (layoutContext().subtreeLayoutRoot())
-        protect(layoutContext())->convertSubtreeLayoutToFullLayout();
+    {
+        SetForScope changeInAutoSize(m_inAutoSize, true);
+        if (layoutContext().subtreeLayoutRoot())
+            protect(layoutContext())->convertSubtreeLayoutToFullLayout();
 
-    switch (m_autoSizeMode) {
-    case AutoSizeMode::SizeToContent:
-        performSizeToContentAutoSize();
-        break;
-    case AutoSizeMode::FixedWidth:
-        performFixedWidthAutoSize();
-        break;
+        switch (m_autoSizeMode) {
+        case AutoSizeMode::SizeToContent:
+            performSizeToContentAutoSize();
+            break;
+        case AutoSizeMode::FixedWidth:
+            performFixedWidthAutoSize();
+            break;
+        }
+
+        if (RefPtr page = m_frame->page(); page && m_frame->isMainFrame())
+            page->chrome().client().intrinsicContentsSizeChanged(m_autoSizeContentSize);
+
+        m_didRunAutosize = true;
     }
 
-    if (RefPtr page = m_frame->page(); page && m_frame->isMainFrame())
-        page->chrome().client().intrinsicContentsSizeChanged(m_autoSizeContentSize);
-
-    m_didRunAutosize = true;
+    updateDelegatedViewportForViewSizeChange();
 }
 
 void LocalFrameView::performFixedWidthAutoSize()
@@ -7413,16 +7487,6 @@ void LocalFrameView::setOverrideSizeForCSSLargeViewportUnits(OverrideViewportSiz
 FloatSize LocalFrameView::sizeForCSSLargeViewportUnits() const
 {
     return calculateSizeForCSSViewportUnitsOverride(m_largeViewportSizeOverride);
-}
-
-static bool hasDelegatedPageScale(const LocalFrameView& view)
-{
-    Ref frame = view.frame();
-    if (!frame->isMainFrame())
-        return false;
-
-    RefPtr page = frame->page();
-    return page && page->delegatesScaling();
 }
 
 static std::optional<FloatSize> printedPageAreaSize(const LocalFrameView& view)

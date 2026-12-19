@@ -298,6 +298,15 @@ void ScrollView::setUnobscuredContentSize(const FloatSize& size)
     unobscuredContentSizeChanged();
 }
 
+void ScrollView::clearDelegatedScrollingGeometry()
+{
+    if (!m_delegatedScrollingGeometry)
+        return;
+
+    m_delegatedScrollingGeometry = std::nullopt;
+    unobscuredContentSizeChanged();
+}
+
 IntRect ScrollView::unobscuredContentRect(VisibleContentRectIncludesScrollbars scrollbarInclusion) const
 {
     if (platformWidget())
