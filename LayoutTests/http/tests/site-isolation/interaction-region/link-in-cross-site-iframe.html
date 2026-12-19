@@ -1,0 +1,38 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<style>
+    body { margin: 0; }
+
+    #frame {
+        position: absolute;
+        left: 150px;
+        top: 100px;
+        width: 200px;
+        height: 200px;
+        border: 0;
+    }
+</style>
+<body>
+<iframe id="frame" src="http://localhost:8000/site-isolation/interaction-region/resources/link-frame.html"></iframe>
+
+<pre id="results"></pre>
+<script src="/js-test-resources/ui-helper.js"></script>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+// The cross-site frame runs in its own process and sends its layer tree back.
+// The UI-side layer tree then shows where the frame's interaction region ends up in the page.
+window.addEventListener("message", async event => {
+    await UIHelper.ensureStablePresentationUpdate();
+    const uiSideLayerTree = await UIHelper.getCALayerTreeForCompositedElement(frame);
+    results.textContent = `Layer tree of the cross-site frame:\n${event.data}\nUI-side layer tree of the frame:\n${uiSideLayerTree}`;
+    if (window.testRunner)
+        testRunner.notifyDone();
+});
+</script>
+</body>
+</html>

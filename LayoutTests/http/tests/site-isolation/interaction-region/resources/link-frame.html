@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<style>
+    body { margin: 0; }
+</style>
+<body>
+<a href="#">This</a> is a link, inside the cross-site frame.
+<script>
+window.onload = function () {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (window.internals)
+            parent.postMessage(internals.layerTreeAsText(document, internals.LAYER_TREE_INCLUDES_EVENT_REGION | internals.LAYER_TREE_INCLUDES_ROOT_LAYER_PROPERTIES), "*");
+    }));
+};
+</script>
+</body>
+</html>
