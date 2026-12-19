@@ -49,6 +49,7 @@ class RenderTableCell;
 class RenderTableCol;
 class RenderTextControl;
 class RenderTextControlMultiLine;
+class RenderTextControlInnerBlock;
 class RenderTextControlSingleLine;
 class RenderWidget;
 class ImageMap;
@@ -71,6 +72,7 @@ public:
 
 private:
     static void updateTextField(const Element&, RenderTextControlSingleLine&);
+    static void updateTextControlInnerText(const Element&, RenderTextControlInnerBlock&);
     static void updateTextArea(const Element&, RenderTextControlMultiLine&);
     static void updateListBox(const Element&, RenderListBox&);
     static void updateMenuList(const Element&, RenderMenuList&);

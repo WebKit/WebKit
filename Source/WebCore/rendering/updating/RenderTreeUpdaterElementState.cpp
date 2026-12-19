@@ -93,6 +93,7 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         [&](RenderMeter& meter) { updateMeter(element, meter); },
         [&](RenderImage& image) { updateImage(element, image); },
         [&](RenderTextControlSingleLine& textField) { updateTextField(element, textField); },
+        [&](RenderTextControlInnerBlock& innerText) { updateTextControlInnerText(element, innerText); },
         [&](RenderTextControlMultiLine& textArea) { updateTextArea(element, textArea); },
         [&](RenderListBox& listBox) { updateListBox(element, listBox); },
         [&](RenderMenuList& menuList) { updateMenuList(element, menuList); },
@@ -436,6 +437,16 @@ void RenderTreeUpdater::ElementState::updateTextField(const Element& element, Re
     bool sizeIncludesDecoration = inputElement->sizeShouldIncludeDecoration(sizeInCharacters);
     textField.setSizeInCharacters(std::max(sizeInCharacters, 0), sizeIncludesDecoration);
     textField.setIsNumberField(inputElement->isNumberField());
+    textField.setHasAutofillStrongPasswordButton(inputElement->hasAutofillStrongPasswordButton());
+}
+
+void RenderTreeUpdater::ElementState::updateTextControlInnerText(const Element& element, RenderTextControlInnerBlock& innerText)
+{
+    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element.shadowHost());
+    if (!inputElement)
+        return;
+    innerText.setScreenCaptureProtection(inputElement->requiresLayerForScreenCaptureProtection(), inputElement->shouldHideFromScreenCapture());
+    innerText.setIsInStrongPasswordField(inputElement->hasAutofillStrongPasswordButton());
 }
 
 void RenderTreeUpdater::ElementState::updateTextArea(const Element& element, RenderTextControlMultiLine& textArea)

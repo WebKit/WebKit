@@ -45,6 +45,7 @@ public:
     void setSizeInCharacters(size_t, bool sizeIncludesDecoration);
     void setIsNumberField(bool isNumberField) { m_isNumberField = isNumberField; }
     bool isNumberField() const { return m_isNumberField; }
+    void setHasAutofillStrongPasswordButton(bool);
 
     RenderBox* containerRenderer() const;
     RenderBox* innerBlockRenderer() const;
@@ -94,6 +95,7 @@ private:
     size_t m_sizeInCharacters { 0 };
     bool m_sizeIncludesDecoration { false };
     bool m_isNumberField { false };
+    bool m_hasAutofillStrongPasswordButton { false };
 };
 
 // ----------------------------
@@ -105,12 +107,18 @@ public:
     RenderTextControlInnerBlock(Element&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderTextControlInnerBlock();
 
-    bool requiresLayerForScreenCaptureProtection() const;
-    bool shouldHideFromScreenCapture() const;
+    bool requiresLayerForScreenCaptureProtection() const { return m_requiresLayerForScreenCaptureProtection; }
+    bool shouldHideFromScreenCapture() const { return m_shouldHideFromScreenCapture; }
+    void setScreenCaptureProtection(bool requiresLayer, bool shouldHide);
+    void setIsInStrongPasswordField(bool isInStrongPasswordField) { m_isInStrongPasswordField = isInStrongPasswordField; }
 
 private:
     bool hasLineIfEmpty() const override { return true; }
-    bool canBeProgramaticallyScrolled() const override;
+    bool canBeProgramaticallyScrolled() const override { return !m_isInStrongPasswordField; }
+
+    bool m_requiresLayerForScreenCaptureProtection { false };
+    bool m_shouldHideFromScreenCapture { false };
+    bool m_isInStrongPasswordField { false };
 };
 
 } // namespace WebCore

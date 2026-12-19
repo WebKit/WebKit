@@ -63,6 +63,16 @@ RenderTextControlSingleLine::RenderTextControlSingleLine(Type type, HTMLInputEle
 
 RenderTextControlSingleLine::~RenderTextControlSingleLine() = default;
 
+void RenderTextControlSingleLine::setHasAutofillStrongPasswordButton(bool hasAutofillStrongPasswordButton)
+{
+    if (m_hasAutofillStrongPasswordButton == hasAutofillStrongPasswordButton)
+        return;
+    m_hasAutofillStrongPasswordButton = hasAutofillStrongPasswordButton;
+
+    if (parent())
+        setNeedsLayout();
+}
+
 void RenderTextControlSingleLine::setSizeInCharacters(size_t sizeInCharacters, bool sizeIncludesDecoration)
 {
     if (m_sizeInCharacters == sizeInCharacters && m_sizeIncludesDecoration == sizeIncludesDecoration)
@@ -225,7 +235,7 @@ void RenderTextControlSingleLine::layout()
         oldContainerLogicalTop = containerRenderer->logicalTop();
         LayoutUnit containerLogicalHeight = containerRenderer->logicalHeight();
 
-        CheckedPtr autoFillStrongPasswordButtonRenderer = inputElement().hasAutofillStrongPasswordButton() ? autoFillButtonRenderer() : nullptr;
+        CheckedPtr autoFillStrongPasswordButtonRenderer = m_hasAutofillStrongPasswordButton ? autoFillButtonRenderer() : nullptr;
 
         CheckedRef containerStyle = containerRenderer->mutableStyle();
         auto usedZoomForLength = containerStyle->usedZoomForLength().value;
@@ -256,7 +266,7 @@ void RenderTextControlSingleLine::layout()
 
     // Fix up the y-position of the container as it may have been flexed when the strong password or strong
     // confirmation password button wraps to the next line.
-    if (inputElement().hasAutofillStrongPasswordButton() && containerRenderer)
+    if (m_hasAutofillStrongPasswordButton && containerRenderer)
         containerRenderer->setLogicalTop(oldContainerLogicalTop);
 
     // Center the child block in the block progression direction (vertical centering for horizontal text fields).
@@ -516,23 +526,10 @@ RenderTextControlInnerBlock::RenderTextControlInnerBlock(Element& element, Uniqu
 
 RenderTextControlInnerBlock::~RenderTextControlInnerBlock() = default;
 
-bool RenderTextControlInnerBlock::requiresLayerForScreenCaptureProtection() const
+void RenderTextControlInnerBlock::setScreenCaptureProtection(bool requiresLayer, bool shouldHide)
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(element()->shadowHost());
-    return input && input->requiresLayerForScreenCaptureProtection();
-}
-
-bool RenderTextControlInnerBlock::shouldHideFromScreenCapture() const
-{
-    RefPtr input = dynamicDowncast<HTMLInputElement>(element()->shadowHost());
-    return input && input->shouldHideFromScreenCapture();
-}
-
-bool RenderTextControlInnerBlock::canBeProgramaticallyScrolled() const
-{
-    if (auto* shadowHost = dynamicDowncast<HTMLInputElement>(element()->shadowHost()))
-        return !shadowHost->hasAutofillStrongPasswordButton();
-    return true;
+    m_requiresLayerForScreenCaptureProtection = requiresLayer;
+    m_shouldHideFromScreenCapture = shouldHide;
 }
 
 }

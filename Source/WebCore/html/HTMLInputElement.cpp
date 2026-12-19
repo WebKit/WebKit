@@ -538,8 +538,10 @@ void HTMLInputElement::invalidateScreenCaptureProtectionOnFocusChangeIfNeeded()
 
 void HTMLInputElement::invalidateScreenCaptureProtection()
 {
-    if (RefPtr innerText = innerTextElement())
+    if (RefPtr innerText = innerTextElement()) {
+        innerText->invalidateRendererState();
         innerText->invalidateStyleAndLayerComposition();
+    }
 }
 
 void HTMLInputElement::resignStrongPasswordAppearance()
@@ -1641,6 +1643,9 @@ void HTMLInputElement::setAutofillButtonType(AutoFillButtonType autoFillButtonTy
     protect(m_inputType)->updateAutoFillButton();
     updateInnerTextElementEditability();
     invalidateStyleForSubtree();
+    invalidateRendererState();
+    if (RefPtr innerText = innerTextElement())
+        innerText->invalidateRendererState();
 
     if (CheckedPtr cache = protect(document())->existingAXObjectCache())
         cache->autofillTypeChanged(*this);
