@@ -129,73 +129,77 @@ bool Connection::processMessage()
     if (m_readBuffer.size() < sizeof(MessageInfo))
         return false;
 
-    Borrow readBuffer = m_readBuffer;
-    auto messageData = readBuffer->mutableSpan();
-    MessageInfo messageInfo;
-    memcpySpan(asMutableByteSpan(messageInfo), consumeSpan(messageData, sizeof(messageInfo)));
-
-    if (messageInfo.attachmentCount() > attachmentMaxAmount || (!messageInfo.isBodyOutOfLine() && messageInfo.bodySize() > messageMaxSize)) {
-        ASSERT_NOT_REACHED();
-        return false;
-    }
-
-    size_t messageLength = sizeof(MessageInfo) + messageInfo.attachmentCount() * sizeof(AttachmentInfo) + (messageInfo.isBodyOutOfLine() ? 0 : messageInfo.bodySize());
-    if (m_readBuffer.size() < messageLength)
-        return false;
-
+    size_t messageLength = 0;
     size_t attachmentFileDescriptorCount = 0;
-    size_t attachmentCount = messageInfo.attachmentCount();
-    Vector<AttachmentInfo> attachmentInfo(attachmentCount);
+    std::unique_ptr<Decoder> decoder;
+    {
+        Borrow readBuffer = m_readBuffer;
+        auto messageData = readBuffer->mutableSpan();
+        MessageInfo messageInfo;
+        memcpySpan(asMutableByteSpan(messageInfo), consumeSpan(messageData, sizeof(messageInfo)));
 
-    if (attachmentCount) {
-        memcpySpan(asMutableByteSpan(attachmentInfo.mutableSpan()), consumeSpan(messageData, sizeof(AttachmentInfo) * attachmentCount));
+        if (messageInfo.attachmentCount() > attachmentMaxAmount || (!messageInfo.isBodyOutOfLine() && messageInfo.bodySize() > messageMaxSize)) {
+            ASSERT_NOT_REACHED();
+            return false;
+        }
+
+        messageLength = sizeof(MessageInfo) + messageInfo.attachmentCount() * sizeof(AttachmentInfo) + (messageInfo.isBodyOutOfLine() ? 0 : messageInfo.bodySize());
+        if (m_readBuffer.size() < messageLength)
+            return false;
+
+        size_t attachmentCount = messageInfo.attachmentCount();
+        Vector<AttachmentInfo> attachmentInfo(attachmentCount);
+
+        if (attachmentCount) {
+            memcpySpan(asMutableByteSpan(attachmentInfo.mutableSpan()), consumeSpan(messageData, sizeof(AttachmentInfo) * attachmentCount));
+            for (size_t i = 0; i < attachmentCount; ++i) {
+                if (!attachmentInfo[i].isNull())
+                    attachmentFileDescriptorCount++;
+            }
+
+            if (messageInfo.isBodyOutOfLine())
+                attachmentCount--;
+        }
+
+        Vector<Attachment> attachments(attachmentCount);
+        RefPtr<WebCore::SharedMemory> oolMessageBody;
+
+        size_t fdIndex = 0;
         for (size_t i = 0; i < attachmentCount; ++i) {
-            if (!attachmentInfo[i].isNull())
-                attachmentFileDescriptorCount++;
+            int fd = !attachmentInfo[i].isNull() ? m_fileDescriptors[fdIndex++] : -1;
+            attachments[attachmentCount - i - 1] = UnixFileDescriptor { fd, UnixFileDescriptor::Adopt };
         }
 
+        if (messageInfo.isBodyOutOfLine()) {
+            ASSERT(messageInfo.bodySize());
+
+            if (attachmentInfo[attachmentCount].isNull()) {
+                ASSERT_NOT_REACHED();
+                return false;
+            }
+
+            auto fd = UnixFileDescriptor { m_fileDescriptors[attachmentFileDescriptorCount - 1], UnixFileDescriptor::Adopt };
+            if (!fd) {
+                ASSERT_NOT_REACHED();
+                return false;
+            }
+
+            auto handle = WebCore::SharedMemory::Handle { WTF::move(fd), messageInfo.bodySize() };
+            oolMessageBody = WebCore::SharedMemory::map(WTF::move(handle), WebCore::SharedMemory::Protection::ReadOnly);
+            if (!oolMessageBody) {
+                ASSERT_NOT_REACHED();
+                return false;
+            }
+        }
+
+        ASSERT(attachments.size() == (messageInfo.isBodyOutOfLine() ? messageInfo.attachmentCount() - 1 : messageInfo.attachmentCount()));
+
+        auto messageBody = messageData;
         if (messageInfo.isBodyOutOfLine())
-            attachmentCount--;
+            messageBody = oolMessageBody->mutableSpan();
+
+        decoder = Decoder::create(messageBody.first(messageInfo.bodySize()), WTF::move(attachments));
     }
-
-    Vector<Attachment> attachments(attachmentCount);
-    RefPtr<WebCore::SharedMemory> oolMessageBody;
-
-    size_t fdIndex = 0;
-    for (size_t i = 0; i < attachmentCount; ++i) {
-        int fd = !attachmentInfo[i].isNull() ? m_fileDescriptors[fdIndex++] : -1;
-        attachments[attachmentCount - i - 1] = UnixFileDescriptor { fd, UnixFileDescriptor::Adopt };
-    }
-
-    if (messageInfo.isBodyOutOfLine()) {
-        ASSERT(messageInfo.bodySize());
-
-        if (attachmentInfo[attachmentCount].isNull()) {
-            ASSERT_NOT_REACHED();
-            return false;
-        }
-
-        auto fd = UnixFileDescriptor { m_fileDescriptors[attachmentFileDescriptorCount - 1], UnixFileDescriptor::Adopt };
-        if (!fd) {
-            ASSERT_NOT_REACHED();
-            return false;
-        }
-
-        auto handle = WebCore::SharedMemory::Handle { WTF::move(fd), messageInfo.bodySize() };
-        oolMessageBody = WebCore::SharedMemory::map(WTF::move(handle), WebCore::SharedMemory::Protection::ReadOnly);
-        if (!oolMessageBody) {
-            ASSERT_NOT_REACHED();
-            return false;
-        }
-    }
-
-    ASSERT(attachments.size() == (messageInfo.isBodyOutOfLine() ? messageInfo.attachmentCount() - 1 : messageInfo.attachmentCount()));
-
-    auto messageBody = messageData;
-    if (messageInfo.isBodyOutOfLine())
-        messageBody = oolMessageBody->mutableSpan();
-
-    auto decoder = Decoder::create(messageBody.first(messageInfo.bodySize()), WTF::move(attachments));
     ASSERT(decoder);
     if (!decoder)
         return false;

@@ -154,4 +154,152 @@ TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(MutatingDuringBo
     ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(ShrinkWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.shrink(1);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(RemoveLastWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.removeLast();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(TakeLastWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.takeLast();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(ClearWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.clear();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(ResizeDownWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.resize(1);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(RemoveAtWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.removeAt(0);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(RemoveFirstWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.removeFirst(2);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(RemoveAllMatchingWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.removeAllMatching([](auto value) { return value == 2; });
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(InsertWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.insert(0, 4);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(InsertFillWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.insertFill(0, 4, 2);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(InsertVectorWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.insertVector(0, Vector<uint8_t> { 4, 5 });
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrowDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(MoveToWhileBorrowedCrashes))
+{
+    auto shouldCrash = [] {
+        Vector<uint8_t> vector { 1, 2, 3 };
+        vector.reserveCapacity(16);
+        auto borrowed = borrow(vector);
+        vector.moveTo(0, 2);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_VectorBorrow, RemoveAllMatchingWithoutMatchWhileBorrowed)
+{
+    Vector<uint8_t> vector { 1, 2, 3 };
+    auto borrowed = borrow(vector);
+    EXPECT_EQ(vector.removeAllMatching([](auto value) { return value == 4; }), 0u);
+    EXPECT_EQ(borrowed->size(), 3u);
+}
+
+TEST(WTF_VectorBorrow, ResizeToSameSizeWhileBorrowed)
+{
+    Vector<uint8_t> vector { 1, 2, 3 };
+    auto borrowed = borrow(vector);
+    vector.resize(3);
+    EXPECT_EQ(borrowed->size(), 3u);
+}
+
 } // namespace TestWebKitAPI

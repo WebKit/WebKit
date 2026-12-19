@@ -1389,6 +1389,7 @@ void WebProcessPool::lockdownModeStateChanged()
 
     WEBPROCESSPOOL_RELEASE_LOG(Loading, "WebProcessPool::lockdownModeStateChanged() isNowEnabled=%d", isNowEnabled);
 
+    Vector<Ref<WebPageProxy>> pagesToReload;
     for (Ref process : borrow(m_processes)) {
         bool processHasLockdownModeEnabled = process->lockdownMode() == WebProcessProxy::LockdownMode::Enabled;
         if (processHasLockdownModeEnabled == isNowEnabled)
@@ -1397,12 +1398,14 @@ void WebProcessPool::lockdownModeStateChanged()
         for (Ref page : process->pages()) {
             // When the Lockdown mode changes globally at system level, we reload every page that relied on the system setting (rather
             // than being explicitly opted in/out by the client app at navigation or PageConfiguration level).
-            if (page->isLockdownModeExplicitlySet())
-                continue;
-
-            WEBPROCESSPOOL_RELEASE_LOG(Loading, "WebProcessPool::lockdownModeStateChanged() Reloading page with pageProxyID=%" PRIu64 " due to Lockdown mode change", page->identifier().toUInt64());
-            page->reload({ });
+            if (!page->isLockdownModeExplicitlySet())
+                pagesToReload.append(WTF::move(page));
         }
+    }
+
+    for (Ref page : pagesToReload) {
+        WEBPROCESSPOOL_RELEASE_LOG(Loading, "WebProcessPool::lockdownModeStateChanged() Reloading page with pageProxyID=%" PRIu64 " due to Lockdown mode change", page->identifier().toUInt64());
+        page->reload({ });
     }
 }
 

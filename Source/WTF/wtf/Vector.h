@@ -1400,7 +1400,8 @@ inline U* Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::expan
 template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
 inline void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::resize(size_t size)
 {
-    if (size <= m_size) {
+    if (size < m_size) {
+        Base::crashIfBorrowed();
         TypeOperations::destruct(begin() + size, end());
         asanBufferSizeWillChangeTo(size);
     } else {
@@ -1424,6 +1425,7 @@ void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::resizeToFi
 template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
 void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::shrink(size_t size)
 {
+    Base::crashIfBorrowed();
     TypeOperations::destruct(mutableSpan().subspan(size).data(), end());
     asanBufferSizeWillChangeTo(size);
     m_size = size;
@@ -1758,6 +1760,7 @@ template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t min
 template<typename U, std::size_t Extent>
 void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::insertSpan(size_t position, std::span<U, Extent> data)
 {
+    Base::crashIfBorrowed();
     size_t newSize = m_size + data.size();
     if (newSize > capacity()) {
         data = unsafeMakeSpan<U, Extent>(expandCapacity<FailureAction::Crash>(newSize, data.data()), data.size());
@@ -1776,6 +1779,7 @@ template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t min
 template<typename U>
 inline void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::insert(size_t position, U&& value)
 {
+    Base::crashIfBorrowed();
     auto ptr = const_cast<std::remove_cvref_t<U>*>(addressOfArgument(value));
     if (size() == capacity()) {
         ptr = expandCapacity<FailureAction::Crash>(size() + 1, ptr);
@@ -1793,6 +1797,7 @@ inline void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::ins
 template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
 void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::insertFill(size_t position, const T& data, size_t dataSize)
 {
+    Base::crashIfBorrowed();
     // Copy data before mutating the vector, since data may reference an element
     // within this vector that could be invalidated by reallocation or the
     // moveOverlapping shift.
@@ -1828,6 +1833,7 @@ inline void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::rem
 template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
 inline void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::removeAt(size_t position, size_t length)
 {
+    Base::crashIfBorrowed();
     auto beginSpot = mutableSpan().subspan(position);
     T* endSpot = beginSpot.subspan(length).data();
     TypeOperations::destruct(beginSpot.data(), endSpot);
@@ -1844,6 +1850,8 @@ inline void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::mov
 
     if (oldPosition == newPosition)
         return;
+
+    Base::crashIfBorrowed();
 
     // Lift the element out, shift only the range between the two positions into the gap, then drop it back.
     T* data = mutableSpan().data();
@@ -1918,9 +1926,10 @@ inline unsigned Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>:
     unsigned matchCount = 0;
     for (auto it = begin() + startIndex, itEnd = end(); it < itEnd; ++it) {
         if (matches(*it)) {
-            if (holeBegin == end())
+            if (holeBegin == end()) {
+                Base::crashIfBorrowed();
                 holeBegin = it;
-            else if (holeEnd != it) {
+            } else if (holeEnd != it) {
                 TypeOperations::moveOverlapping(holeEnd, it, holeBegin);
                 holeBegin += it - holeEnd;
             }

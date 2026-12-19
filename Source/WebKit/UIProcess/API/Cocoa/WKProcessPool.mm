@@ -187,15 +187,22 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 @end
 
-static BOOL requestWebProcessTermination(WebKit::WebProcessPool& processPool, pid_t pid, WebKit::ProcessTerminationReason reason)
+static RefPtr<WebKit::WebProcessProxy> webProcessWithPID(WebKit::WebProcessPool& processPool, pid_t pid)
 {
     for (Ref process : borrow(processPool.processes()).get()) {
-        if (process->processID() == pid) {
-            process->requestTermination(reason);
-            return YES;
-        }
+        if (process->processID() == pid)
+            return process;
     }
-    return NO;
+    return nullptr;
+}
+
+static BOOL requestWebProcessTermination(WebKit::WebProcessPool& processPool, pid_t pid, WebKit::ProcessTerminationReason reason)
+{
+    RefPtr process = webProcessWithPID(processPool, pid);
+    if (!process)
+        return NO;
+    process->requestTermination(reason);
+    return YES;
 }
 
 ALLOW_DEPRECATED_IMPLEMENTATIONS_BEGIN
@@ -480,11 +487,8 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 
 - (BOOL)_detectAndHandleTerminationForTesting:(pid_t)pid
 {
-    for (Ref process : borrow(_processPool->processes()).get()) {
-        if (process->processID() == pid)
-            return process->detectAndHandleTermination();
-    }
-    return NO;
+    RefPtr process = webProcessWithPID(protect(*_processPool), pid);
+    return process && process->detectAndHandleTermination();
 }
 
 - (BOOL)_isWebProcessSuspended:(pid_t)pid
