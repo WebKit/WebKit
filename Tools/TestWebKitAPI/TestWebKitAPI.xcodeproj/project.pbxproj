@@ -164,6 +164,7 @@
 		BC575A97126E74F1006F0F12 /* InjectedBundleMain.cpp in Sources */ = {isa = PBXBuildFile; fileRef = BC575946126E7351006F0F12 /* InjectedBundleMain.cpp */; };
 		BC575AA2126E7660006F0F12 /* InjectedBundleController.cpp in Sources */ = {isa = PBXBuildFile; fileRef = BC575AA0126E7657006F0F12 /* InjectedBundleController.cpp */; };
 		CC1FEED000000000000FF002 /* WebFoundTextRange.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CC1FEED000000000000FF001 /* WebFoundTextRange.cpp */; };
+		A14433760300000000000012 /* BufferHeapAllocator.mm in Sources */ = {isa = PBXBuildFile; fileRef = A14433760300000000000011 /* BufferHeapAllocator.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		DD0EDF8D2798A6AD005152AD /* libgtest.a in Product Dependencies */ = {isa = PBXBuildFile; fileRef = F3FC3EE213678B7300126A65 /* libgtest.a */; };
 		DD403D4A28EB932F009B4684 /* libbmalloc.a in Frameworks */ = {isa = PBXBuildFile; fileRef = DD403D4928EB932F009B4684 /* libbmalloc.a */; };
 		DD42949F284BE0B7004D49ED /* WebKit.framework in Product Dependencies */ = {isa = PBXBuildFile; fileRef = C081224813FC1B0300DC39AE /* WebKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -555,6 +556,7 @@
 		C081224813FC1B0300DC39AE /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = WebKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		C20F88A62295B96700D610FA /* CoreText.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreText.framework; path = System/Library/Frameworks/CoreText.framework; sourceTree = SDKROOT; };
 		CC1FEED000000000000FF001 /* WebFoundTextRange.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = WebFoundTextRange.cpp; path = ../../Source/WebKit/Shared/WebFoundTextRange.cpp; sourceTree = SOURCE_ROOT; };
+		A14433760300000000000011 /* BufferHeapAllocator.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = BufferHeapAllocator.mm; path = ../../Source/WebGPU/WebGPU/BufferHeapAllocator.mm; sourceTree = SOURCE_ROOT; };
 		CDA3159C1ED5643F009F60D3 /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
 		DD403D4928EB932F009B4684 /* libbmalloc.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = libbmalloc.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		DD5697FF2DC1320500050321 /* rdar150228472.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = rdar150228472.swift; sourceTree = "<group>"; };
@@ -1643,6 +1645,7 @@
 			membershipExceptions = (
 				WebGPU/CAPIHandleTests.cpp,
 				WebGPU/DeviceLostFutureTests.cpp,
+				WebGPU/BufferHeapAllocationTests.mm,
 				WebGPU/DeviceLostTests.cpp,
 				WebGPU/FutureTests.cpp,
 				WebGPU/InstanceDestroyTests.cpp,
@@ -2229,6 +2232,7 @@
 		DD7024AE302CE42A009B6CC0 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				A14433760300000000000011 /* BufferHeapAllocator.mm */,
 				2C4F7A1E2FB1C0D000A1B201 /* JSBasics.cpp */,
 				7A1C4E2F2E8B9D0100A1B2D0 /* QuirkTable.json */,
 				2B7E14D63A5F60718293C1A1 /* SyntheticNSEvent.h */,
@@ -2733,6 +2737,7 @@
 		3A15783F28D1505B00142DB1 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
+				A14433760300000000000012 /* BufferHeapAllocator.mm in Sources */,
 			);
 		};
 		7B9FC39B28A26137007570E7 /* Sources */ = {

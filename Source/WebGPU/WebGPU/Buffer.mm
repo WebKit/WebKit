@@ -159,15 +159,21 @@ id<MTLBuffer> Device::safeCreateBuffer(NSUInteger length, MTLStorageMode storage
     }
 
     MTLResourceOptions resourceOptions = (cpuCacheMode << MTLResourceCPUCacheModeShift) | (storageMode << MTLResourceStorageModeShift) | (hazardTrackingMode << MTLResourceHazardTrackingModeShift);
-    id<MTLBuffer> buffer = [m_device newBufferWithLength:allocationLength options:resourceOptions];
-    if (!skipAttribution)
+    id<MTLBuffer> buffer = m_bufferHeapAllocator->createBuffer(allocationLength, resourceOptions);
+    if (buffer.heap && storageMode == MTLStorageModePrivate) {
+        if (m_defaultQueue->ensureBlitCommandEncoder())
+            m_defaultQueue->clearBuffer(buffer);
+        else
+            buffer = [m_device newBufferWithLength:allocationLength options:resourceOptions];
+    }
+    if (!skipAttribution && !buffer.heap)
         setOwnerWithIdentity(buffer);
     return buffer;
 }
 
 void Device::recycleBuffer(id<MTLBuffer> buffer) const
 {
-    if (!buffer || buffer == m_placeholderBuffer || !isValid())
+    if (!buffer || buffer == m_placeholderBuffer || buffer.heap || !isValid())
         return;
     if (buffer.storageMode != MTLStorageModeShared || buffer.cpuCacheMode != MTLCPUCacheModeDefaultCache || buffer.hazardTrackingMode != MTLHazardTrackingModeDefault)
         return;
@@ -208,18 +214,23 @@ Device::ArgumentBufferAllocation Device::suballocateArgumentBuffer(NSUInteger le
     if (!length || !m_device)
         return { };
 
+    constexpr MTLResourceOptions argumentBufferOptions = MTLResourceStorageModeShared | MTLResourceCPUCacheModeDefaultCache | MTLResourceHazardTrackingModeDefault;
     constexpr NSUInteger slabSize = 256 * KB;
     NSUInteger effectiveAlignment = std::max<NSUInteger>(256, WTF::roundUpToPowerOfTwo(alignment));
     if (length > slabSize / 2) {
-        id<MTLBuffer> dedicated = safeCreateBuffer(length, MTLStorageModeShared);
+        id<MTLBuffer> dedicated = m_argumentBufferHeapAllocator->createBuffer(length, argumentBufferOptions);
+        if (dedicated && !dedicated.heap)
+            setOwnerWithIdentity(dedicated);
         return { dedicated, 0, dedicated ? length : 0 };
     }
 
     NSUInteger alignedOffset = WTF::roundUpToMultipleOf(effectiveAlignment, m_argumentBufferSlabOffset);
     if (!m_argumentBufferSlab || alignedOffset + length > m_argumentBufferSlab.length) {
-        m_argumentBufferSlab = safeCreateBuffer(slabSize, MTLStorageModeShared);
+        m_argumentBufferSlab = m_argumentBufferHeapAllocator->createBuffer(slabSize, argumentBufferOptions);
         if (!m_argumentBufferSlab)
             return { };
+        if (!m_argumentBufferSlab.heap)
+            setOwnerWithIdentity(m_argumentBufferSlab);
         alignedOffset = 0;
     }
 

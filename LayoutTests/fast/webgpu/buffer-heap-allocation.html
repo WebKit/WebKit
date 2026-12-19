@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description('Tests WebGPU MTLHeap-backed GPUBuffer allocations, growth, oversized fallback, bind group argument buffers, and zero-initialization on heap reuse.');
+jsTestIsAsync = true;
+
+(async () => {
+    try {
+        if (!navigator.gpu) {
+            testPassed('WebGPU not available');
+            finishJSTest();
+            return;
+        }
+        const adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) {
+            testPassed('No WebGPU adapter');
+            finishJSTest();
+            return;
+        }
+        const device = await adapter.requestDevice();
+        device.pushErrorScope('validation');
+
+        const oneMB = 1 << 20;
+        const buffers = [];
+        for (let i = 0; i < 16; ++i)
+            buffers.push(device.createBuffer({ size: oneMB, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }));
+        if (buffers.every(b => b.size === oneMB))
+            testPassed('created 16 storage buffers of 1MB across growing heaps');
+        else
+            testFailed('unexpected buffer sizes');
+
+        // mappedAtCreation write + compute shader read/write through bind group argument buffer + readback.
+        const source = device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
+        new Uint32Array(source.getMappedRange()).fill(0x12345670);
+        source.unmap();
+
+        const dest = device.createBuffer({ size: 256, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+        const readback = device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+
+        const module = device.createShaderModule({
+            code: `
+@group(0) @binding(0) var<storage, read> src: array<u32>;
+@group(0) @binding(1) var<storage, read_write> dst: array<u32>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+    dst[id.x] = src[id.x] + 1u;
+}
+`,
+        });
+        const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'main' } });
+        const bindGroup = device.createBindGroup({
+            layout: pipeline.getBindGroupLayout(0),
+            entries: [
+                { binding: 0, resource: { buffer: source } },
+                { binding: 1, resource: { buffer: dest } },
+            ],
+        });
+        {
+            const enc = device.createCommandEncoder();
+            const pass = enc.beginComputePass();
+            pass.setPipeline(pipeline);
+            pass.setBindGroup(0, bindGroup);
+            pass.dispatchWorkgroups(1);
+            pass.end();
+            enc.copyBufferToBuffer(dest, 0, readback, 0, 256);
+            device.queue.submit([enc.finish()]);
+            await device.queue.onSubmittedWorkDone();
+        }
+        await readback.mapAsync(GPUMapMode.READ);
+        const vals = Array.from(new Uint32Array(readback.getMappedRange().slice(0, 256)));
+        readback.unmap();
+        if (vals.every(v => v === 0x12345671))
+            testPassed('heap-backed buffer and bind group compute round-trip succeeded');
+        else
+            testFailed('unexpected compute round-trip values: ' + vals.slice(0, 4).join(', '));
+
+        // Oversized buffer exceeding maxHeapBackedAllocationSize (32MB) takes standalone fallback.
+        const oversized = device.createBuffer({ size: 40 * oneMB, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        if (oversized.size === 40 * oneMB)
+            testPassed('oversized 40MB buffer succeeded on standalone fallback');
+        else
+            testFailed('oversized buffer failed');
+        oversized.destroy();
+
+        // Destroy dirty buffer and verify newly created buffer reusing heap storage is zero-initialized.
+        for (const b of buffers)
+            b.destroy();
+        source.destroy();
+        dest.destroy();
+
+        const dirty = device.createBuffer({ size: 4096, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
+        new Uint8Array(dirty.getMappedRange()).fill(0xAA);
+        dirty.unmap();
+        dirty.destroy();
+
+        const fresh = device.createBuffer({ size: 4096, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.STORAGE });
+        const freshReadback = device.createBuffer({ size: 4096, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+        {
+            const enc = device.createCommandEncoder();
+            enc.copyBufferToBuffer(fresh, 0, freshReadback, 0, 4096);
+            device.queue.submit([enc.finish()]);
+            await device.queue.onSubmittedWorkDone();
+        }
+        await freshReadback.mapAsync(GPUMapMode.READ);
+        const freshBytes = new Uint8Array(freshReadback.getMappedRange().slice(0, 4096));
+        freshReadback.unmap();
+        if (freshBytes.every(b => b === 0))
+            testPassed('newly created buffer after destroy/reclaim is zero-initialized');
+        else
+            testFailed('newly created buffer leaked non-zero bytes after heap reuse');
+
+        fresh.destroy();
+        freshReadback.destroy();
+        readback.destroy();
+
+        const err = await device.popErrorScope();
+        if (!err)
+            testPassed('no validation errors');
+        else
+            testFailed('unexpected validation error: ' + err.message);
+
+        device.destroy();
+    } catch (e) {
+        testFailed('unexpected exception: ' + e);
+    }
+    finishJSTest();
+})();
+</script>
+</body>
+</html>
