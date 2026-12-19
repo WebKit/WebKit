@@ -37,6 +37,7 @@
 #include <pal/SessionID.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/WeakHashSet.h>
 
 #if HAVE(VISIBILITY_PROPAGATION_VIEW)
 #include "LayerHostingContext.h"
@@ -79,6 +80,7 @@ public:
 
     void updateProcessAssertion();
 
+    void terminateForInvalidMessage(IPC::MessageName);
     void terminateForTesting();
     void webProcessConnectionCountForTesting(CompletionHandler<void(uint64_t)>&&);
     void modelPlayerCountForTesting(CompletionHandler<void(uint64_t)>&&);
@@ -127,6 +129,9 @@ private:
     void didCreateContextForVisibilityPropagation(WebPageProxyIdentifier, WebCore::PageIdentifier, LayerHostingContextID);
 #endif
 
+#if ENABLE(GPU_PROCESS)
+    void createGPUProcessConnectionForWebProcess(WebCore::ProcessIdentifier, IPC::Connection::Handle&&);
+#endif
 #if PLATFORM(VISION) && ENABLE(GPU_PROCESS)
     void requestSharedSimulationConnection(WebCore::ProcessIdentifier, CompletionHandler<void(std::optional<IPC::SharedFileHandle>)>&&);
 #endif
@@ -140,6 +145,7 @@ private:
     RefPtr<ProcessThrottler::Activity> m_activityFromWebProcesses;
 
     HashSet<PAL::SessionID> m_sessionIDs;
+    WeakHashSet<WebProcessProxy> m_connectedWebProcesses;
 
 #if PLATFORM(VISION) && ENABLE(GPU_PROCESS)
     bool m_didInitializeSharedSimulationConnection { false };

@@ -65,6 +65,10 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
 
+#if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL) && HAVE(IOSURFACE)
+#include <wtf/UUID.h>
+#endif
+
 namespace WTF {
 enum class Critical : bool;
 enum class Synchronous : bool;
@@ -141,6 +145,11 @@ public:
     RefPtr<WebCore::ImageBuffer> allocateImageBuffer(const WebCore::FloatSize& logicalSize, WebCore::RenderingMode, WebCore::RenderingPurpose, float resolutionScale, const WebCore::ColorSpace&, WebCore::ImageBufferFormat, WebCore::ImageBufferCreationContext, std::optional<ImageBufferBackendHandle>&& providedBackingStore = std::nullopt);
 
     RemoteRenderingBackendIdentifier identifier() { return m_renderingBackendIdentifier; }
+
+#if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL) && HAVE(IOSURFACE)
+    void frontBufferForExternalRead(ImageBufferSetIdentifier, WTF::UUID externalReadToken, std::optional<uint64_t> alreadyMappedBuffer, CompletionHandler<void(std::optional<MachSendRight>&&, uint64_t bufferIdentifier, bool isBusy)>&&);
+#endif
+
 private:
     friend class RemoteImageBufferSet;
     RemoteRenderingBackend(GPUConnectionToWebProcess&, RemoteRenderingBackendIdentifier, Ref<IPC::StreamServerConnection>&&);

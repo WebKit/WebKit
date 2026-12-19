@@ -80,9 +80,13 @@ public:
 #include <WebCore/NodeIdentifier.h>
 #include <WebCore/StageModeOperations.h>
 #include <WebCore/TransformationMatrix.h>
+#if ENABLE(SPATIAL_PORTAL)
+#include "ImageBufferSetIdentifier.h"
+#include "RemoteRenderingBackendIdentifier.h"
+#include <wtf/UUID.h>
+#endif
 #include <simd/simd.h>
 #include <wtf/HashMap.h>
-#include <wtf/MachSendRight.h>
 #include <wtf/Markable.h>
 #include <wtf/RefPtr.h>
 #include <wtf/RunLoop.h>
@@ -185,7 +189,7 @@ public:
     void setPortalAction(WebCore::PortalActionKind) final;
     void setAnchor(WebCore::NodeIdentifier, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement) final;
     void setPortalHostedLayers(Vector<WebCore::PortalHostedLayer>&&);
-    void setPortalHostedLayerContents(WebCore::NodeIdentifier, WebCore::PortalHostedLayerKind, MachSendRight&&);
+    void updatePortalHostedLayerContents(WebCore::NodeIdentifier, WebCore::PortalHostedLayerKind, RemoteRenderingBackendIdentifier, ImageBufferSetIdentifier, WTF::UUID externalReadToken, CompletionHandler<void(bool)>&&);
     void setPortalHostedLayerSelections(Vector<WebCore::PortalHostedLayerSelection>&&);
     void setPortalInteractionRegionContexts(Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>&&);
     void setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement);
@@ -382,7 +386,11 @@ private:
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
         RetainPtr<CALayerHost> interactionRegionsHost;
 #endif
+        Markable<IPC::Connection::UniqueID> gpuConnectionID;
+        Markable<ImageBufferSetIdentifier> bufferSetID;
+        uint64_t bufferIdentifier { 0 };
     };
+    PortalSceneLayer* portalSceneLayer(WebCore::NodeIdentifier, WebCore::PortalHostedLayerKind);
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
     void updateInteractionRegionsHost(PortalSceneLayer&);
 #endif

@@ -66,6 +66,7 @@
 #include <WebCore/RenderingResourceIdentifier.h>
 #include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
+#include <wtf/CompletionHandler.h>
 #include <wtf/RunLoop.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/SystemTracing.h>
@@ -461,6 +462,31 @@ void RemoteRenderingBackend::releaseImageBufferSet(ImageBufferSetIdentifier iden
     bool success = m_remoteImageBufferSets.take(identifier).get();
     MESSAGE_CHECK(success, "Missing ImageBufferSet");
 }
+
+#if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL) && HAVE(IOSURFACE)
+void RemoteRenderingBackend::frontBufferForExternalRead(ImageBufferSetIdentifier identifier, WTF::UUID externalReadToken, std::optional<uint64_t> alreadyMappedBuffer, CompletionHandler<void(std::optional<MachSendRight>&&, uint64_t, bool)>&& completionHandler)
+{
+    ASSERT(RunLoop::isMain());
+    CompletionHandlerWithFinalizer<void(std::optional<MachSendRight>&&, uint64_t, bool)> guardedHandler(
+        [completionHandler = WTF::move(completionHandler)](std::optional<MachSendRight>&& sendRight, uint64_t bufferIdentifier, bool isBusy) mutable {
+            ensureOnMainRunLoop([completionHandler = WTF::move(completionHandler), sendRight = WTF::move(sendRight), bufferIdentifier, isBusy] mutable {
+                completionHandler(WTF::move(sendRight), bufferIdentifier, isBusy);
+            });
+        },
+        [](auto& function) {
+            function(std::nullopt, 0, false);
+        },
+        CompletionHandlerCallThread::AnyThread
+    );
+
+    dispatch([protectedThis = Ref { *this }, identifier, externalReadToken, alreadyMappedBuffer, guardedHandler = WTF::move(guardedHandler)] mutable {
+        assertIsCurrent(protectedThis->workQueue());
+        RefPtr bufferSet = protectedThis->imageBufferSet(identifier);
+        auto result = bufferSet ? bufferSet->frontBufferSendRightForExternalRead(externalReadToken, alreadyMappedBuffer) : RemoteImageBufferSet::ExternalReadSendRight { };
+        guardedHandler(WTF::move(result.sendRight), result.bufferIdentifier, result.isBusy);
+    });
+}
+#endif
 
 void RemoteRenderingBackend::destroyGetPixelBufferSharedMemory()
 {
