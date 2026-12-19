@@ -687,6 +687,7 @@ namespace JSC {
         static MacroAssemblerCodeRef<JITThunkPtrTag> op_enter_handlerGenerator(VM&);
         static MacroAssemblerCodeRef<JITThunkPtrTag> valueIsTruthyGenerator(VM&);
         static MacroAssemblerCodeRef<JITThunkPtrTag> valueIsFalseyGenerator(VM&);
+        void branchIfTruthyOrFalseyWithoutCall(GPRReg valueGPR, GPRReg scratchGPR, JumpList& isTruthy, JumpList& isFalsey);
 
         Jump getSlowCase(Vector<SlowCaseEntry>::iterator& iter)
         {
