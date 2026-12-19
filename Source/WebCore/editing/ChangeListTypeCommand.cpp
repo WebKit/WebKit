@@ -93,7 +93,7 @@ static void removeSourceListAttributes(const HTMLElement& listToReplace, HTMLEle
     }
 
     RefPtr existingInlineStyle = listToReplace.inlineStyle();
-    if (existingInlineStyle && !existingInlineStyle->getPropertyValue(CSSPropertyID::ListStyleType).isEmpty())
+    if (existingInlineStyle && existingInlineStyle->hasProperty(CSSPropertyID::ListStyleType))
         list.setInlineStyleProperty(CSSPropertyID::ListStyleType, (convertToUnorderedList ? CSSValueID::Disc : CSSValueID::Decimal));
 }
 

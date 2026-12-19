@@ -561,11 +561,10 @@ void MediaControlTextTrackContainerElement::show()
 
 bool MediaControlTextTrackContainerElement::isShowing() const
 {
-    RefPtr propertySet = inlineStyle();
-
     // Following the code from show() and hide() above, we only have
-    // to check for the presense of inline display.
-    return (!propertySet || !propertySet->getPropertyCSSValue(CSSPropertyID::Display));
+    // to check for the presence of inline display.
+    RefPtr propertySet = inlineStyle();
+    return !propertySet || !propertySet->hasProperty(CSSPropertyID::Display);
 }
 
 CueList MediaControlTextTrackContainerElement::currentlyActiveCues() const

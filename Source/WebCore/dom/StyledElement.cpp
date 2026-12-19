@@ -148,7 +148,7 @@ CSSStyleProperties* StyledElement::inlineStyleCSSOMWrapper()
 
 static bool usesStyleBasedEditability(const StyleProperties& properties)
 {
-    return properties.getPropertyCSSValue(CSSPropertyID::WebkitUserModify);
+    return properties.hasProperty(CSSPropertyID::WebkitUserModify);
 }
 
 void StyledElement::setInlineStyleFromString(const AtomString& newStyleString)
