@@ -28,6 +28,7 @@ messages -> WebFrame {
     GetFrameInfo() -> (struct std::optional<WebKit::FrameInfoData> data)
     CreateProvisionalFrame(struct WebKit::ProvisionalFrameCreationParameters creationParameters)
     DestroyProvisionalFrame();
+    StopProvisionalFrameForBackForwardCache()
     StopLoadingDueToProcessSwap(WebCore::NavigationIdentifier navigationID)
     StopAllLoadersFromParentFrame(enum:bool WebCore::ClearProvisionalItem clearProvisionalItem)
     DisposeOfForwardNavigationEntriesInParents(WebCore::FrameIdentifier navigatedFrameID, WebCore::BackForwardItemIdentifier itemID)

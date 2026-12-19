@@ -152,6 +152,7 @@ public:
     void createProvisionalFrame(ProvisionalFrameCreationParameters&&);
     void commitProvisionalFrame();
     void destroyProvisionalFrame();
+    void stopProvisionalFrameForBackForwardCache();
     void stopLoadingDueToProcessSwap(WebCore::NavigationIdentifier);
     bool cancelProvisionalLoadDueToProcessSwap(WebCore::NavigationIdentifier);
     void stopAllLoadersFromParentFrame(WebCore::ClearProvisionalItem);
