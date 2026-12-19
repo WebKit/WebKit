@@ -2989,8 +2989,6 @@
 // fail to compile.
 42266907 WGPU : Texture2DArrayLayerSelectionTestES3.ShadowGradRoundsAndClampsLayerCoordinate/* = SKIP
 42266907 WGPU : TextureLimitsTest.MaxCombinedTextures/* = SKIP
-42266907 WGPU : TriangleFanDrawTest.DrawTriangleFan/* = SKIP
-42266907 WGPU : TriangleFanDrawTest.DrawTriangleFanElements/* = SKIP
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticaching/* = SKIP
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticachingWithOneUnchangedAttrib/* = SKIP
 42266907 WGPU : VertexAttributeTest.AliasingVectorAttribLocations/* = SKIP
@@ -3545,7 +3543,6 @@
 336559 WGPU : TransformFeedbackTest.*/* = SKIP
 336559 WGPU : TransformFeedbackTestVkEvent.*/* = SKIP
 336559 WGPU : TransformFeedbackWithDepthBufferTest.*/* = SKIP
-336559 WGPU : TriangleFanDrawTest.*/ES3_WebGPU* = SKIP
 336559 WGPU : ValidationStateChangeTest.RebindBufferShouldPickupBufferChange/* = SKIP
 336559 WGPU : ValidationStateChangeTest.TransformFeedbackDrawModes/* = SKIP
 336559 WGPU : VertexAttributeResizeTest.ResizeAndSwitch/* = SKIP
@@ -3680,9 +3677,6 @@
 // Some GLES drivers don't accept BGRA as internal format for renderbuffers
 42267264 GLES : FramebufferFormatsTest.Renderbuffer_BGRA_EXT/* = SKIP
 42267264 GLES : FramebufferFormatsTest.Renderbuffer_BGRA8_EXT/* = SKIP
-
-// Pixel (32, 32) reads Black after a GL_TRIANGLE_FAN draw, and WebGPU reports "setVertexBuffer: size overflowed".
-0 WGPU : VertexAttributeTest.OutOfBoundsOffsetNoFormatConversion/* = SKIP
 
 405286904 SWIFTSHADER : TextureBufferTestES31.UseAsXFBThenAsTextureBuffer/* = SKIP
 
@@ -3984,12 +3978,6 @@
 0 WGPU : GLSLConstantFoldingTest.ParseFloatTen/* = SKIP
 0 WGPU : GLSLConstantFoldingTest.ParseFloatTenScientific/* = SKIP
 0 WGPU : GLSLConstantFoldingTest.ParseFloatUppercaseE/* = SKIP
-// dbb8d2a8eb: primitive restart draws the wrong colors.
-0 WGPU : TriangleFanDrawTestES3.DrawTriangleFanPrimitiveRestartAtBegin/* = SKIP
-0 WGPU : TriangleFanDrawTestES3.DrawTriangleFanPrimitiveRestartAtEnd/* = SKIP
-0 WGPU : TriangleFanDrawTestES3.DrawTriangleFanPrimitiveRestartAtMiddle/* = SKIP
-0 WGPU : TriangleFanDrawTestES3.DrawTriangleFanPrimitiveRestartManyFans/* = SKIP
-0 WGPU : TriangleFanDrawTestES3.DrawTriangleFanPrimitiveRestartNonIndexedDraw/* = SKIP
 // 2992acf328: redefined textures read back the wrong colors.
 0 WGPU : Texture2DArrayTestES3.RedefineDepthOnly/* = SKIP
 0 WGPU : Texture2DTestES3.RedefineRGBToCompressed/* = SKIP

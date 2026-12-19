@@ -775,6 +775,38 @@ TEST_P(SimpleOperationTest, DrawLineStrip)
     }
 }
 
+constexpr size_t kLargeFirstVertex = std::numeric_limits<GLushort>::max() - 1;
+
+TEST_P(SimpleOperationTest, DrawLineLoopLargeFirst)
+{
+    ASSERT_EQ(getWindowWidth(), getWindowHeight());
+
+    ANGLE_GL_PROGRAM(program, kBasicVertexShader, kGreenFragmentShader);
+    glUseProgram(program);
+
+    std::vector<Vector3> vertices(kLargeFirstVertex, Vector3(0.0f, 0.0f, 0.0f));
+    vertices.push_back(Vector3(-1.0f, -1.0f, 0.0f));
+    vertices.push_back(Vector3(1.0f, 1.0f, 0.0f));
+    vertices.push_back(Vector3(1.0f, -1.0f, 0.0f));
+
+    const GLint positionLocation = glGetAttribLocation(program, "position");
+    ASSERT_NE(-1, positionLocation);
+
+    GLBuffer vertexBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices[0]) * vertices.size(), vertices.data(),
+                 GL_STATIC_DRAW);
+    glVertexAttribPointer(positionLocation, 3, GL_FLOAT, GL_FALSE, 0, 0);
+    glEnableVertexAttribArray(positionLocation);
+
+    glClearColor(1, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_LINE_LOOP, static_cast<GLint>(kLargeFirstVertex), 3);
+
+    ASSERT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(getWindowWidth() / 2, getWindowHeight() / 2, GLColor::green);
+}
+
 // A gridSize x gridSize grid of squares tiling [-1, 1]^2. Each square is a triangle fan around its
 // center, with |segments| fan edges per square side.
 struct FanGrid
@@ -930,6 +962,306 @@ class TriangleFanDrawTestES3 : public TriangleFanDrawTest
 TEST_P(TriangleFanDrawTest, DrawTriangleFan)
 {
     glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, static_cast<GLsizei>(mVertices.size()));
+
+    EXPECT_GL_NO_ERROR();
+
+    verifyTriangles();
+}
+
+TEST_P(TriangleFanDrawTest, DrawTriangleFanElementsShort)
+{
+    std::vector<GLushort> indices = {0, 1, 2, 3, 4};
+
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices[0]) * indices.size(), indices.data(),
+                 GL_STATIC_DRAW);
+    glEnable(GL_CULL_FACE);
+
+    glDrawElements(GL_TRIANGLE_FAN, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_SHORT, 0);
+
+    EXPECT_GL_NO_ERROR();
+
+    verifyTriangles();
+}
+
+TEST_P(TriangleFanDrawTest, DrawTriangleFanElementsInt)
+{
+    ANGLE_SKIP_TEST_IF(getClientMajorVersion() < 3 &&
+                       !IsGLExtensionEnabled("GL_OES_element_index_uint"));
+
+    std::vector<GLuint> indices = {0, 1, 2, 3, 4};
+
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices[0]) * indices.size(), indices.data(),
+                 GL_STATIC_DRAW);
+
+    glDrawElements(GL_TRIANGLE_FAN, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_INT, 0);
+
+    EXPECT_GL_NO_ERROR();
+
+    verifyTriangles();
+}
+
+TEST_P(TriangleFanDrawTestES3, DrawTriangleFanPrimitiveRestartShort)
+{
+    std::vector<GLushort> indices = {0, 1, 2, 0xffff, 0xffff, 3, 4, 0, 2};
+
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices[0]) * indices.size(), indices.data(),
+                 GL_STATIC_DRAW);
+    glEnable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
+
+    glDrawElements(GL_TRIANGLE_FAN, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_SHORT, 0);
+
+    EXPECT_GL_NO_ERROR();
+
+    verifyTriangles();
+}
+
+TEST_P(TriangleFanDrawTestES3, DrawTriangleFanPrimitiveRestartInt)
+{
+    std::vector<GLuint> indices = {0, 1, 2, 0xffffffffu, 0xffffffffu, 3, 4, 0, 2};
+
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices[0]) * indices.size(), indices.data(),
+                 GL_STATIC_DRAW);
+    glEnable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
+
+    glDrawElements(GL_TRIANGLE_FAN, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_INT, 0);
+
+    EXPECT_GL_NO_ERROR();
+
+    verifyTriangles();
+}
+
+TEST_P(TriangleFanDrawTest, DrawTriangleFanClientMemory)
+{
+    const GLint positionLocation = glGetAttribLocation(mProgram, "position");
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glVertexAttribPointer(positionLocation, 3, GL_FLOAT, GL_FALSE, 0, mVertices.data());
+
+    std::vector<GLushort> indices = {0, 1, 2, 3, 4};
+    glDrawElements(GL_TRIANGLE_FAN, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_SHORT,
+                   indices.data());
+
+    EXPECT_GL_NO_ERROR();
+
+    verifyTriangles();
+}
+
+TEST_P(TriangleFanDrawTest, DrawTriangleFanAlternatingWithTriangles)
+{
+    std::vector<GLushort> indices = {0, 1, 2, 3, 4, 0, 1, 2, 0, 2, 3, 0, 3, 4};
+
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices[0]) * indices.size(), indices.data(),
+                 GL_STATIC_DRAW);
+
+    glDrawElements(GL_TRIANGLE_FAN, 5, GL_UNSIGNED_SHORT, 0);
+    EXPECT_GL_NO_ERROR();
+    verifyTriangles();
+
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawElements(GL_TRIANGLES, 9, GL_UNSIGNED_SHORT,
+                   reinterpret_cast<const void *>(5 * sizeof(GLushort)));
+    EXPECT_GL_NO_ERROR();
+    verifyTriangles();
+
+    std::vector<GLubyte> byteTriangles = {0, 1, 2, 0, 2, 3, 0, 3, 4};
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(byteTriangles[0]) * byteTriangles.size(),
+                 byteTriangles.data(), GL_STATIC_DRAW);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(byteTriangles.size()), GL_UNSIGNED_BYTE, 0);
+    EXPECT_GL_NO_ERROR();
+    verifyTriangles();
+}
+
+TEST_P(TriangleFanDrawTest, DrawTriangleFanRestartValuesWithRestartDisabled)
+{
+    constexpr size_t kLargeIndex = static_cast<size_t>(std::numeric_limits<GLushort>::max()) + 1;
+    std::vector<Vector3> vertices(kLargeIndex + 1, Vector3(0.0f, 0.0f, 0.0f));
+    for (size_t i = 0; i < 4; ++i)
+    {
+        vertices[i] = mVertices[i];
+    }
+    vertices[std::numeric_limits<GLubyte>::max()]  = mVertices[4];
+    vertices[std::numeric_limits<GLushort>::max()] = mVertices[4];
+    vertices[kLargeIndex]                          = mVertices[4];
+
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices[0]) * vertices.size(), vertices.data(),
+                 GL_STATIC_DRAW);
+
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+
+    std::vector<GLubyte> byteIndices = {0, 1, 2, 3, std::numeric_limits<GLubyte>::max()};
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(byteIndices[0]) * byteIndices.size(),
+                 byteIndices.data(), GL_STATIC_DRAW);
+    glDrawElements(GL_TRIANGLE_FAN, static_cast<GLsizei>(byteIndices.size()), GL_UNSIGNED_BYTE, 0);
+    EXPECT_GL_NO_ERROR();
+    verifyTriangles();
+
+    std::vector<GLushort> shortIndices = {0, 1, 2, 3, std::numeric_limits<GLushort>::max()};
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(shortIndices[0]) * shortIndices.size(),
+                 shortIndices.data(), GL_STATIC_DRAW);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawElements(GL_TRIANGLE_FAN, static_cast<GLsizei>(shortIndices.size()), GL_UNSIGNED_SHORT,
+                   0);
+    EXPECT_GL_NO_ERROR();
+    verifyTriangles();
+
+    if (getClientMajorVersion() >= 3 || IsGLExtensionEnabled("GL_OES_element_index_uint"))
+    {
+        std::vector<GLuint> uintIndices = {0, 1, 2, 3, static_cast<GLuint>(kLargeIndex)};
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(uintIndices[0]) * uintIndices.size(),
+                     uintIndices.data(), GL_STATIC_DRAW);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDrawElements(GL_TRIANGLE_FAN, static_cast<GLsizei>(uintIndices.size()), GL_UNSIGNED_INT,
+                       0);
+        EXPECT_GL_NO_ERROR();
+        verifyTriangles();
+    }
+}
+
+TEST_P(TriangleFanDrawTestES3, DrawTriangleFanPrimitiveRestartZeroTriangles)
+{
+    std::vector<GLushort> indices = {1, 2, 0xffff, 3, 4};
+
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices[0]) * indices.size(), indices.data(),
+                 GL_STATIC_DRAW);
+    glEnable(GL_PRIMITIVE_RESTART_FIXED_INDEX);
+
+    glDrawElementsInstanced(GL_TRIANGLE_FAN, static_cast<GLsizei>(indices.size()),
+                            GL_UNSIGNED_SHORT, 0, 2);
+
+    EXPECT_GL_NO_ERROR();
+    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::red);
+
+    glDrawArrays(GL_TRIANGLE_FAN, 0, static_cast<GLsizei>(mVertices.size()));
+    EXPECT_GL_NO_ERROR();
+
+    verifyTriangles();
+}
+
+TEST_P(TriangleFanDrawTestES3, DrawTriangleFanInstanced)
+{
+    constexpr char kInstancedVS[] = R"(#version 300 es
+in vec3 position;
+void main()
+{
+    vec2 xy = (gl_InstanceID == 0) ? position.xy : -position.xy;
+    gl_Position = vec4(xy, position.z, 1.0);
+})";
+    constexpr char kGreenFS[]     = R"(#version 300 es
+precision mediump float;
+out vec4 fragColor;
+void main()
+{
+    fragColor = vec4(0.0, 1.0, 0.0, 1.0);
+})";
+
+    ANGLE_GL_PROGRAM(program, kInstancedVS, kGreenFS);
+    glUseProgram(program);
+
+    const GLint positionLocation = glGetAttribLocation(program, "position");
+    ASSERT_NE(-1, positionLocation);
+    glVertexAttribPointer(positionLocation, 3, GL_FLOAT, GL_FALSE, 0, 0);
+    glEnableVertexAttribArray(positionLocation);
+
+    glDrawArraysInstanced(GL_TRIANGLE_FAN, 0, static_cast<GLsizei>(mVertices.size()), 2);
+
+    EXPECT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(getWindowWidth() * 3 / 4, getWindowHeight() / 4, GLColor::green);
+    EXPECT_PIXEL_COLOR_EQ(getWindowWidth() / 4, getWindowHeight() * 3 / 4, GLColor::green);
+}
+
+TEST_P(TriangleFanDrawTestES3, DrawTriangleFanElementsInstanced)
+{
+    constexpr char kInstancedVS[] = R"(#version 300 es
+in vec3 position;
+void main()
+{
+    vec2 xy = (gl_InstanceID == 0) ? position.xy : -position.xy;
+    gl_Position = vec4(xy, position.z, 1.0);
+})";
+    constexpr char kGreenFS[]     = R"(#version 300 es
+precision mediump float;
+out vec4 fragColor;
+void main()
+{
+    fragColor = vec4(0.0, 1.0, 0.0, 1.0);
+})";
+
+    ANGLE_GL_PROGRAM(program, kInstancedVS, kGreenFS);
+    glUseProgram(program);
+
+    const GLint positionLocation = glGetAttribLocation(program, "position");
+    ASSERT_NE(-1, positionLocation);
+    glVertexAttribPointer(positionLocation, 3, GL_FLOAT, GL_FALSE, 0, 0);
+    glEnableVertexAttribArray(positionLocation);
+
+    std::vector<GLushort> indices = {0, 1, 2, 3, 4};
+
+    GLBuffer indexBuffer;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices[0]) * indices.size(), indices.data(),
+                 GL_STATIC_DRAW);
+
+    glDrawElementsInstanced(GL_TRIANGLE_FAN, static_cast<GLsizei>(indices.size()),
+                            GL_UNSIGNED_SHORT, 0, 2);
+
+    EXPECT_GL_NO_ERROR();
+    EXPECT_PIXEL_COLOR_EQ(getWindowWidth() * 3 / 4, getWindowHeight() / 4, GLColor::green);
+    EXPECT_PIXEL_COLOR_EQ(getWindowWidth() / 4, getWindowHeight() * 3 / 4, GLColor::green);
+}
+
+TEST_P(TriangleFanDrawTest, DrawTriangleFanLargeFirst)
+{
+    glEnable(GL_CULL_FACE);
+
+    for (size_t first : {size_t{65529}, size_t{65530}, size_t{65531}, kLargeFirstVertex})
+    {
+        std::vector<Vector3> vertices(first, Vector3(0.0f, 0.0f, 0.0f));
+        vertices.insert(vertices.end(), mVertices.begin(), mVertices.end());
+
+        glBufferData(GL_ARRAY_BUFFER, sizeof(vertices[0]) * vertices.size(), vertices.data(),
+                     GL_STATIC_DRAW);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glDrawArrays(GL_TRIANGLE_FAN, static_cast<GLint>(first),
+                     static_cast<GLsizei>(mVertices.size()));
+
+        EXPECT_GL_NO_ERROR();
+
+        verifyTriangles();
+    }
+}
+
+TEST_P(TriangleFanDrawTest, DrawTriangleFanOutOfMemory)
+{
+    ANGLE_SKIP_TEST_IF(!IsMetal() && !IsWebGPU());
+
+    constexpr GLsizei kCountOverIntMax = std::numeric_limits<GLsizei>::max() / 3 + 3;
+    constexpr GLsizei kCountOverUintMax =
+        static_cast<GLsizei>(std::numeric_limits<GLuint>::max() / 3 + 3);
+
+    const GLint positionLocation = glGetAttribLocation(mProgram, "position");
+    glDisableVertexAttribArray(positionLocation);
+
+    glDrawArrays(GL_TRIANGLE_FAN, 0, kCountOverIntMax);
+    EXPECT_GL_ERROR(GL_OUT_OF_MEMORY);
+
+    glDrawArrays(GL_TRIANGLE_FAN, 0, kCountOverUintMax);
+    EXPECT_GL_ERROR(GL_OUT_OF_MEMORY);
+
+    glEnableVertexAttribArray(positionLocation);
     glDrawArrays(GL_TRIANGLE_FAN, 0, static_cast<GLsizei>(mVertices.size()));
 
     EXPECT_GL_NO_ERROR();

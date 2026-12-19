@@ -62,6 +62,12 @@ class VertexArrayWgpu : public VertexArrayImpl
     }
     webgpu::BufferHelper *getIndexBuffer() const { return mCurrentIndexBuffer; }
 
+    static gl::DrawElementsType CalculateDrawElementsType(
+        gl::PrimitiveMode mode,
+        gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
+        GLint first,
+        GLsizei count);
+
     angle::Result syncClientArrays(const gl::Context *context,
                                    const gl::AttributesMask &activeAttributesMask,
                                    gl::PrimitiveMode mode,
@@ -97,11 +103,9 @@ class VertexArrayWgpu : public VertexArrayImpl
 
     IndexDataNeedsStreaming determineIndexDataNeedsStreaming(
         gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
-        GLsizei count,
-        gl::PrimitiveMode mode,
-        gl::DrawElementsType *destDrawElementsTypeOrInvalidOut);
+        gl::PrimitiveMode mode);
 
-    uint32_t calculateAdjustedIndexCount(gl::PrimitiveMode mode,
+    uint64_t calculateAdjustedIndexCount(gl::PrimitiveMode mode,
                                          bool primitiveRestartEnabled,
                                          gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
                                          GLsizei count,
@@ -111,15 +115,11 @@ class VertexArrayWgpu : public VertexArrayImpl
                                              bool indicesNeedStaging,
                                              IndexDataNeedsStreaming indexDataNeedsStreaming,
                                              gl::DrawElementsType destDrawElementsTypeOrInvalid,
-                                             GLsizei adjustedCountForStreamedIndices,
+                                             size_t adjustedCountForStreamedIndices,
                                              gl::AttributesMask clientAttributesToSync,
                                              GLsizei instanceCount,
                                              std::optional<gl::IndexRange> indexRange,
                                              size_t *stagingBufferSizeOut);
-
-    gl::DrawElementsType calculateDrawElementsType(
-        gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
-        GLsizei count);
 
     angle::Result streamIndicesLineLoop(ContextWgpu *contextWgpu,
                                         gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
@@ -135,6 +135,20 @@ class VertexArrayWgpu : public VertexArrayImpl
                                         const webgpu::BufferSlice &stagingBuffer,
                                         std::vector<BufferCopy> *stagingUploadsOut,
                                         size_t *currentStagingDataPositionOut);
+
+    angle::Result streamIndicesTriangleFan(ContextWgpu *contextWgpu,
+                                           gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
+                                           gl::DrawElementsType destDrawElementsTypeOrInvalid,
+                                           GLsizei count,
+                                           uint32_t adjustedCount,
+                                           bool primitiveRestartEnabled,
+                                           angle::Span<uint8_t> stagingData,
+                                           size_t destIndexBufferSize,
+                                           std::optional<gl::IndexRange> indexRange,
+                                           const uint8_t *srcIndexData,
+                                           const webgpu::BufferSlice &stagingBuffer,
+                                           std::vector<BufferCopy> *stagingUploadsOut,
+                                           size_t *currentStagingDataPositionOut);
 
     angle::Result streamIndicesDefault(ContextWgpu *contextWgpu,
                                        gl::DrawElementsType sourceDrawElementsTypeOrInvalid,
