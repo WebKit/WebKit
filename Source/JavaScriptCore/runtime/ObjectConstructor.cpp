@@ -283,34 +283,11 @@ void objectAssignGeneric(JSGlobalObject* globalObject, VM& vm, JSObject* target,
     // [[GetOwnPropertyNames]], [[Get]] etc. could modify target object and invalidate this assumption.
     // For example, [[Get]] of source object could configure setter to target object. So disable the fast path.
 
-    PropertyNameArrayBuilder properties(vm, PropertyNameMode::StringsAndSymbols, PrivateSymbolMode::Exclude);
-    source->methodTable()->getOwnPropertyNames(source, globalObject, properties, DontEnumPropertiesMode::Include);
-    RETURN_IF_EXCEPTION(scope, void());
-
-    unsigned numProperties = properties.size();
-    for (unsigned j = 0; j < numProperties; j++) {
-        const auto& propertyName = properties[j];
-        ASSERT(!propertyName.isPrivateName());
-
-        PropertySlot slot(source, PropertySlot::InternalMethodType::GetOwnProperty);
-        bool hasProperty = source->methodTable()->getOwnPropertySlot(source, globalObject, propertyName, slot);
-        RETURN_IF_EXCEPTION(scope, void());
-        if (!hasProperty)
-            continue;
-        if (slot.attributes() & PropertyAttribute::DontEnum)
-            continue;
-
-        JSValue value;
-        if (!slot.isTaintedByOpaqueObject()) [[likely]]
-            value = slot.getValue(globalObject, propertyName);
-        else
-            value = source->get(globalObject, propertyName);
-        RETURN_IF_EXCEPTION(scope, void());
-
+    scope.release();
+    forEachEnumerableOwnProperty(globalObject, source, PropertyNameMode::StringsAndSymbols, [&](VM&, JSGlobalObject* globalObject, const Identifier& propertyName, JSValue value) {
         PutPropertySlot putPropertySlot(target, true);
         target->putInline(globalObject, propertyName, value, putPropertySlot);
-        RETURN_IF_EXCEPTION(scope, void());
-    }
+    });
 }
 
 JSC_DEFINE_HOST_FUNCTION(objectConstructorAssign, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -525,37 +502,18 @@ JSC_DEFINE_HOST_FUNCTION(objectConstructorEntries, (JSGlobalObject* globalObject
     JSArray* entries = constructEmptyArray(globalObject, nullptr);
     RETURN_IF_EXCEPTION(scope, { });
 
-    PropertyNameArrayBuilder properties(vm, PropertyNameMode::Strings, PrivateSymbolMode::Exclude);
-    target->methodTable()->getOwnPropertyNames(target, globalObject, properties, DontEnumPropertiesMode::Include);
-    RETURN_IF_EXCEPTION(scope, { });
-
     unsigned index = 0;
-    auto append = [&] (JSGlobalObject* globalObject, PropertyName propertyName) {
-        PropertySlot slot(target, PropertySlot::InternalMethodType::GetOwnProperty);
-        bool hasProperty = target->methodTable()->getOwnPropertySlot(target, globalObject, propertyName, slot);
-        RETURN_IF_EXCEPTION(scope, void());
-        if (!hasProperty)
-            return;
-        if (slot.attributes() & PropertyAttribute::DontEnum)
-            return;
+    forEachEnumerableOwnProperty(globalObject, target, PropertyNameMode::Strings, [&](VM& vm, JSGlobalObject* globalObject, const Identifier& propertyName, JSValue value) {
+        auto scope = DECLARE_THROW_SCOPE(vm);
 
-        JSValue value;
-        if (!slot.isTaintedByOpaqueObject()) [[likely]]
-            value = slot.getValue(globalObject, propertyName);
-        else
-            value = target->get(globalObject, propertyName);
-        RETURN_IF_EXCEPTION(scope, void());
-
-        JSString* key = jsOwnedString(vm, protect(propertyName.uid()));
+        JSString* key = jsOwnedString(vm, propertyName.string().impl());
         JSArray* entry = constructArrayPair(globalObject, key, value);
         RETURN_IF_EXCEPTION(scope, void());
-        entries->putDirectIndex(globalObject, index++, entry);
-    };
 
-    for (const auto& propertyName : properties) {
-        append(globalObject, propertyName);
-        RETURN_IF_EXCEPTION(scope, { });
-    }
+        scope.release();
+        entries->putDirectIndex(globalObject, index++, entry);
+    });
+    RETURN_IF_EXCEPTION(scope, { });
 
     return JSValue::encode(entries);
 }
@@ -638,34 +596,11 @@ JSC_DEFINE_HOST_FUNCTION(objectConstructorValues, (JSGlobalObject* globalObject,
     JSArray* values = constructEmptyArray(globalObject, nullptr);
     RETURN_IF_EXCEPTION(scope, { });
 
-    PropertyNameArrayBuilder properties(vm, PropertyNameMode::Strings, PrivateSymbolMode::Exclude);
-    target->methodTable()->getOwnPropertyNames(target, globalObject, properties, DontEnumPropertiesMode::Include);
-    RETURN_IF_EXCEPTION(scope, { });
-
     unsigned index = 0;
-    auto append = [&] (JSGlobalObject* globalObject, PropertyName propertyName) {
-        PropertySlot slot(target, PropertySlot::InternalMethodType::GetOwnProperty);
-        bool hasProperty = target->methodTable()->getOwnPropertySlot(target, globalObject, propertyName, slot);
-        RETURN_IF_EXCEPTION(scope, void());
-        if (!hasProperty)
-            return;
-        if (slot.attributes() & PropertyAttribute::DontEnum)
-            return;
-
-        JSValue value;
-        if (!slot.isTaintedByOpaqueObject()) [[likely]]
-            value = slot.getValue(globalObject, propertyName);
-        else
-            value = target->get(globalObject, propertyName);
-        RETURN_IF_EXCEPTION(scope, void());
-
+    forEachEnumerableOwnProperty(globalObject, target, PropertyNameMode::Strings, [&](VM&, JSGlobalObject* globalObject, const Identifier&, JSValue value) {
         values->putDirectIndex(globalObject, index++, value);
-    };
-
-    for (const auto& propertyName : properties) {
-        append(globalObject, propertyName);
-        RETURN_IF_EXCEPTION(scope, { });
-    }
+    });
+    RETURN_IF_EXCEPTION(scope, { });
 
     return JSValue::encode(values);
 }
@@ -832,40 +767,15 @@ static JSValue definePropertiesSlow(JSGlobalObject* globalObject, JSObject* obje
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    PropertyNameArrayBuilder propertyNames(vm, PropertyNameMode::StringsAndSymbols, PrivateSymbolMode::Exclude);
-    asObject(properties)->methodTable()->getOwnPropertyNames(asObject(properties), globalObject, propertyNames, DontEnumPropertiesMode::Include);
-    RETURN_IF_EXCEPTION(scope, { });
-    size_t numProperties = propertyNames.size();
     Vector<Identifier> enumerableNames;
     Vector<PropertyDescriptor> descriptors;
     MarkedArgumentBuffer markBuffer;
-#define RETURN_IF_EXCEPTION_CLEARING_OVERFLOW(value) do { \
-    if (scope.exception()) [[unlikely]] { \
-        markBuffer.overflowCheckNotNeeded(); \
-        return value; \
-    } \
-} while (false)
-    for (size_t i = 0; i < numProperties; i++) {
-        auto& propertyName = propertyNames[i];
-        ASSERT(!propertyName.isPrivateName());
+    forEachEnumerableOwnProperty(globalObject, properties, PropertyNameMode::StringsAndSymbols, [&](VM& vm, JSGlobalObject* globalObject, const Identifier& propertyName, JSValue value) {
+        auto scope = DECLARE_THROW_SCOPE(vm);
 
-        PropertySlot slot(properties, PropertySlot::InternalMethodType::GetOwnProperty);
-        bool hasProperty = properties->methodTable()->getOwnPropertySlot(properties, globalObject, propertyName, slot);
-        RETURN_IF_EXCEPTION_CLEARING_OVERFLOW({ });
-        if (!hasProperty)
-            continue;
-        if (slot.attributes() & PropertyAttribute::DontEnum)
-            continue;
-
-        JSValue prop;
-        if (!slot.isTaintedByOpaqueObject()) [[likely]]
-            prop = slot.getValue(globalObject, propertyName);
-        else
-            prop = properties->get(globalObject, propertyName);
-        RETURN_IF_EXCEPTION_CLEARING_OVERFLOW({ });
         PropertyDescriptor descriptor;
-        toPropertyDescriptor(globalObject, prop, descriptor);
-        RETURN_IF_EXCEPTION_CLEARING_OVERFLOW({ });
+        toPropertyDescriptor(globalObject, value, descriptor);
+        RETURN_IF_EXCEPTION(scope, void());
         enumerableNames.append(propertyName);
         descriptors.append(descriptor);
         // Ensure we mark all the values that we're accumulating
@@ -877,9 +787,12 @@ static JSValue definePropertiesSlow(JSGlobalObject* globalObject, JSObject* obje
             if (descriptor.setter())
                 markBuffer.append(descriptor.setter());
         }
+    });
+    if (scope.exception()) [[unlikely]] {
+        markBuffer.overflowCheckNotNeeded();
+        return { };
     }
     RELEASE_ASSERT(!markBuffer.hasOverflowed());
-#undef RETURN_IF_EXCEPTION_CLEARING_OVERFLOW
     for (size_t i = 0; i < descriptors.size(); i++) {
         object->methodTable()->defineOwnProperty(object, globalObject, enumerableNames[i], descriptors[i], true);
         RETURN_IF_EXCEPTION(scope, { });

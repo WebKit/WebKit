@@ -28,6 +28,7 @@
 #include "JSObjectInlines.h"
 #include "MarkedVector.h"
 #include "ObjectConstructor.h"
+#include "PropertyNameArray.h"
 #include "StructureCreateInlines.h"
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -53,6 +54,39 @@ ALWAYS_INLINE bool canPerformFastPropertyNameEnumerationForJSONStringifyWithSide
     if (structure->hasNonReifiedStaticProperties())
         return false;
     return true;
+}
+
+ALWAYS_INLINE void forEachEnumerableOwnProperty(JSGlobalObject* globalObject, JSObject* object, PropertyNameMode propertyNameMode, NOESCAPE const Invocable<void(VM&, JSGlobalObject*, const Identifier&, JSValue)> auto& callback)
+{
+    VM& vm = globalObject->vm();
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    // We cannot use DontEnumPropertiesMode::Exclude: enumerability can change during the loop, and a Proxy would observe the extra [[GetOwnProperty]].
+    PropertyNameArrayBuilder propertyNames(vm, propertyNameMode, PrivateSymbolMode::Exclude);
+    object->methodTable()->getOwnPropertyNames(object, globalObject, propertyNames, DontEnumPropertiesMode::Include);
+    RETURN_IF_EXCEPTION(scope, void());
+
+    for (const auto& propertyName : propertyNames) {
+        ASSERT(!propertyName.isPrivateName());
+
+        PropertySlot slot(object, PropertySlot::InternalMethodType::GetOwnProperty);
+        bool hasProperty = object->methodTable()->getOwnPropertySlot(object, globalObject, propertyName, slot);
+        RETURN_IF_EXCEPTION(scope, void());
+        if (!hasProperty)
+            continue;
+        if (slot.attributes() & PropertyAttribute::DontEnum)
+            continue;
+
+        JSValue value;
+        if (!slot.isTaintedByOpaqueObject()) [[likely]]
+            value = slot.getValue(globalObject, propertyName);
+        else
+            value = object->get(globalObject, propertyName);
+        RETURN_IF_EXCEPTION(scope, void());
+
+        callback(vm, globalObject, propertyName, value);
+        RETURN_IF_EXCEPTION(scope, void());
+    }
 }
 
 ALWAYS_INLINE void objectAssignIndexedPropertiesFast(JSGlobalObject* globalObject, JSObject* target, JSObject* source)

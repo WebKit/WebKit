@@ -1108,29 +1108,10 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncCloneObject, (JSGlobalObject* globalObject, C
         return JSValue::encode(target);
     }
 
-    PropertyNameArrayBuilder propertyNames(vm, PropertyNameMode::StringsAndSymbols, PrivateSymbolMode::Exclude);
-    source->methodTable()->getOwnPropertyNames(source, globalObject, propertyNames, DontEnumPropertiesMode::Include);
-    RETURN_IF_EXCEPTION(scope, { });
-
-    for (const auto& propertyName : propertyNames) {
-        PropertySlot slot(source, PropertySlot::InternalMethodType::GetOwnProperty);
-        bool hasProperty = source->methodTable()->getOwnPropertySlot(source, globalObject, propertyName, slot);
-        RETURN_IF_EXCEPTION(scope, { });
-        if (!hasProperty)
-            continue;
-        if (slot.attributes() & PropertyAttribute::DontEnum)
-            continue;
-
-        JSValue value;
-        if (!slot.isTaintedByOpaqueObject()) [[likely]]
-            value = slot.getValue(globalObject, propertyName);
-        else
-            value = source->get(globalObject, propertyName);
-        RETURN_IF_EXCEPTION(scope, { });
-
+    forEachEnumerableOwnProperty(globalObject, source, PropertyNameMode::StringsAndSymbols, [&](VM&, JSGlobalObject* globalObject, const Identifier& propertyName, JSValue value) {
         target->putDirectMayBeIndex(globalObject, propertyName, value);
-        RETURN_IF_EXCEPTION(scope, { });
-    }
+    });
+    RETURN_IF_EXCEPTION(scope, { });
     return JSValue::encode(target);
 }
 
