@@ -123,6 +123,22 @@ public:
         }
         serializationForCSS(builder, context, extractorState.style, extractorState.style->testColorPropertyWithVisitedLinkSupport());
     }
+    static RefPtr<CSSValue> extractTestFontProperty(ExtractorState& extractorState)
+    {
+        return createCSSValue(extractorState.pool, extractorState.style, extractorState.style->testFontProperty());
+    }
+    static void extractTestFontPropertySerialization(ExtractorState& extractorState, StringBuilder& builder, const CSS::SerializationContext& context)
+    {
+        serializationForCSS(builder, context, extractorState.style, extractorState.style->testFontProperty());
+    }
+    static RefPtr<CSSValue> extractTestFontPropertyGetterNodeleteFalse(ExtractorState& extractorState)
+    {
+        return createCSSValue(extractorState.pool, extractorState.style, extractorState.style->testFontPropertyGetterNodeleteFalse());
+    }
+    static void extractTestFontPropertyGetterNodeleteFalseSerialization(ExtractorState& extractorState, StringBuilder& builder, const CSS::SerializationContext& context)
+    {
+        serializationForCSS(builder, context, extractorState.style, extractorState.style->testFontPropertyGetterNodeleteFalse());
+    }
     static RefPtr<CSSValue> extractTestRenderStyleGetterNodeleteFalse(ExtractorState& extractorState)
     {
         return createCSSValue(extractorState.pool, extractorState.style, extractorState.style->testRenderStyleGetterNodeleteFalse());
@@ -322,6 +338,10 @@ RefPtr<CSSValue> ExtractorGenerated::extractValue(ExtractorState& extractorState
         return ExtractorFunctions::extractTestColorPropertyWithVisitedLinkSupport(extractorState);
     case CSSPropertyID::TestCustomExtractor:
         return ExtractorCustom::extractTestCustomExtractor(extractorState);
+    case CSSPropertyID::TestFontProperty:
+        return ExtractorFunctions::extractTestFontProperty(extractorState);
+    case CSSPropertyID::TestFontPropertyGetterNodeleteFalse:
+        return ExtractorFunctions::extractTestFontPropertyGetterNodeleteFalse(extractorState);
     case CSSPropertyID::TestFunctionBoundedParameters:
         // Skipped - Not computable
         return nullptr;
@@ -696,6 +716,12 @@ void ExtractorGenerated::extractValueSerialization(ExtractorState& extractorStat
         return;
     case CSSPropertyID::TestCustomExtractor:
         ExtractorCustom::extractTestCustomExtractorSerialization(extractorState, builder, context);
+        return;
+    case CSSPropertyID::TestFontProperty:
+        ExtractorFunctions::extractTestFontPropertySerialization(extractorState, builder, context);
+        return;
+    case CSSPropertyID::TestFontPropertyGetterNodeleteFalse:
+        ExtractorFunctions::extractTestFontPropertyGetterNodeleteFalseSerialization(extractorState, builder, context);
         return;
     case CSSPropertyID::TestFunctionBoundedParameters:
         // Skipped - Not computable

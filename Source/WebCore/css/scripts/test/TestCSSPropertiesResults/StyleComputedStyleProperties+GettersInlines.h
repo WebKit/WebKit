@@ -66,6 +66,16 @@ inline decltype(auto) ComputedStyleProperties::testColorPropertyWithVisitedLinkS
     return ColorPropertyResolver<ColorPropertyTraits<PropertyNameConstant<CSSPropertyID::TestColorPropertyWithVisitedLinkSupport>>> { *this };
 }
 
+inline Style::TestEnumeration ComputedStyleProperties::testFontProperty() const
+{
+    return static_cast<Style::TestEnumeration>(level1->testFontProperty);
+}
+
+inline Style::TestEnumeration ComputedStyleProperties::testFontPropertyGetterNodeleteFalse() const
+{
+    return static_cast<Style::TestEnumeration>(level1->testFontPropertyGetterNodeleteFalse);
+}
+
 inline Style::TestEnumeration ComputedStyleProperties::testRenderStyleGetterNodeleteFalse() const
 {
     return static_cast<Style::TestEnumeration>(level1->testRenderStyleGetterNodeleteFalse);

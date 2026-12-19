@@ -58,6 +58,28 @@ static bool isKeywordValidForTestCodegenSubgroupVariantSecond(CSSValueID keyword
     }
 }
 
+static bool isKeywordValidForTestFontProperty(CSSValueID keyword)
+{
+    switch (keyword) {
+    case CSSValueID::Bar:
+    case CSSValueID::Foo:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool isKeywordValidForTestFontPropertyGetterNodeleteFalse(CSSValueID keyword)
+{
+    switch (keyword) {
+    case CSSValueID::Bar:
+    case CSSValueID::Foo:
+        return true;
+    default:
+        return false;
+    }
+}
+
 static bool isKeywordValidForTestKeyword(CSSValueID keyword)
 {
     switch (keyword) {
@@ -3440,6 +3462,10 @@ RefPtr<CSSValue> CSSPropertyParsing::parseStylePropertyLonghand(CSSParserTokenRa
         return consumeColor(range, state, { .allowedColorTypes = { CSS::ColorType::Absolute, CSS::ColorType::Current, CSS::ColorType::System } });
     case CSSPropertyID::TestColorAllowsTypesAbsolute:
         return consumeColor(range, state, { .allowedColorTypes = { CSS::ColorType::Absolute } });
+    case CSSPropertyID::TestFontProperty:
+        return consumeIdent(range, isKeywordValidForTestFontProperty);
+    case CSSPropertyID::TestFontPropertyGetterNodeleteFalse:
+        return consumeIdent(range, isKeywordValidForTestFontPropertyGetterNodeleteFalse);
     case CSSPropertyID::TestFunctionBoundedParameters:
         return consumeTestFunctionBoundedParameters(range, state);
     case CSSPropertyID::TestFunctionFixedParameters:
@@ -3630,6 +3656,10 @@ bool CSSPropertyParsing::isKeywordValidForStyleProperty(CSSPropertyID id, CSSVal
         return isKeywordValidForTestCodegenSubgroupVariantFirst(keyword);
     case CSSPropertyID::TestCodegenSubgroupVariantSecond:
         return isKeywordValidForTestCodegenSubgroupVariantSecond(keyword);
+    case CSSPropertyID::TestFontProperty:
+        return isKeywordValidForTestFontProperty(keyword);
+    case CSSPropertyID::TestFontPropertyGetterNodeleteFalse:
+        return isKeywordValidForTestFontPropertyGetterNodeleteFalse(keyword);
     case CSSPropertyID::TestKeyword:
         return isKeywordValidForTestKeyword(keyword);
     case CSSPropertyID::TestKeywordWithAliasedTo:
@@ -3674,6 +3704,8 @@ bool CSSPropertyParsing::isKeywordFastPathEligibleStyleProperty(CSSPropertyID id
     case CSSPropertyID::TestCodegenGroupVariantSecond:
     case CSSPropertyID::TestCodegenSubgroupVariantFirst:
     case CSSPropertyID::TestCodegenSubgroupVariantSecond:
+    case CSSPropertyID::TestFontProperty:
+    case CSSPropertyID::TestFontPropertyGetterNodeleteFalse:
     case CSSPropertyID::TestKeyword:
     case CSSPropertyID::TestKeywordWithAliasedTo:
     case CSSPropertyID::TestMatchOneWithGroupWithSettingsFlag:

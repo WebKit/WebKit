@@ -27,7 +27,7 @@ namespace WebCore {
 
 static_assert(cssPropertyIDEnumValueCount <= (std::numeric_limits<uint16_t>::max() + 1), "CSSPropertyID should fit into uint16_t.");
 
-const std::array<CSSPropertyID, 27> computedPropertyIDs {
+const std::array<CSSPropertyID, 29> computedPropertyIDs {
     CSSPropertyID::BackgroundCoordinatedValueListPropertyTestDiscrete,
     CSSPropertyID::BackgroundCoordinatedValueListPropertyTestTwo,
     CSSPropertyID::TestAnimationWrapper,
@@ -40,6 +40,8 @@ const std::array<CSSPropertyID, 27> computedPropertyIDs {
     CSSPropertyID::TestColor,
     CSSPropertyID::TestColorAllowsTypesAbsolute,
     CSSPropertyID::TestColorPropertyWithVisitedLinkSupport,
+    CSSPropertyID::TestFontProperty,
+    CSSPropertyID::TestFontPropertyGetterNodeleteFalse,
     CSSPropertyID::TestLogicalPropertyGroupLogicalBlock,
     CSSPropertyID::TestLogicalPropertyGroupPhysicalVertical,
     CSSPropertyID::TestRenderStyleGetterNodeleteFalse,
@@ -57,7 +59,7 @@ const std::array<CSSPropertyID, 27> computedPropertyIDs {
     CSSPropertyID::TestSettingsOne,
 };
 
-static constexpr std::array<StringImpl::StaticStringImpl, 125> propertyNameData = {{
+static constexpr std::array<StringImpl::StaticStringImpl, 127> propertyNameData = {{
     StringImpl::StaticStringImpl("test-top-priority", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-high-priority", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-medium-priority", StringImpl::StringAtom),
@@ -88,6 +90,8 @@ static constexpr std::array<StringImpl::StaticStringImpl, 125> propertyNameData 
     StringImpl::StaticStringImpl("test-color-allows-types-absolute", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-color-property-with-visited-link-support", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-custom-extractor", StringImpl::StringAtom),
+    StringImpl::StaticStringImpl("test-font-property", StringImpl::StringAtom),
+    StringImpl::StaticStringImpl("test-font-property-getter-nodelete-false", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-function-bounded-parameters", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-function-fixed-parameters", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-function-no-parameters", StringImpl::StringAtom),
@@ -230,6 +234,8 @@ test-color, CSSPropertyID::TestColor
 test-color-allows-types-absolute, CSSPropertyID::TestColorAllowsTypesAbsolute
 test-color-property-with-visited-link-support, CSSPropertyID::TestColorPropertyWithVisitedLinkSupport
 test-custom-extractor, CSSPropertyID::TestCustomExtractor
+test-font-property, CSSPropertyID::TestFontProperty
+test-font-property-getter-nodelete-false, CSSPropertyID::TestFontPropertyGetterNodeleteFalse
 test-function-bounded-parameters, CSSPropertyID::TestFunctionBoundedParameters
 test-function-fixed-parameters, CSSPropertyID::TestFunctionFixedParameters
 test-function-no-parameters, CSSPropertyID::TestFunctionNoParameters
@@ -482,6 +488,8 @@ constexpr bool isInheritedPropertyTable[cssPropertyIDEnumValueCount] = {
     false, // CSSPropertyID::TestColorAllowsTypesAbsolute
     false, // CSSPropertyID::TestColorPropertyWithVisitedLinkSupport
     false, // CSSPropertyID::TestCustomExtractor
+    true , // CSSPropertyID::TestFontProperty
+    true , // CSSPropertyID::TestFontPropertyGetterNodeleteFalse
     false, // CSSPropertyID::TestFunctionBoundedParameters
     false, // CSSPropertyID::TestFunctionFixedParameters
     false, // CSSPropertyID::TestFunctionNoParameters

@@ -182,6 +182,32 @@ public:
         if (builderState.applyPropertyToVisitedLinkStyle())
             builderState.style().setVisitedLinkTestColorPropertyWithVisitedLinkSupport(toStyleFromCSSValue<Style::Color>(builderState, value, ForVisitedLink::Yes));
     }
+    static void applyInitialTestFontProperty(BuilderState& builderState)
+    {
+        builderState.setFontDescriptionTestFontProperty(Style::ComputedStyle::initialTestFontProperty());
+    }
+    static void applyInheritTestFontProperty(BuilderState& builderState)
+    {
+        auto inheritedValue = builderState.parentStyle().testFontProperty();
+        builderState.setFontDescriptionTestFontProperty(WTF::move(inheritedValue));
+    }
+    static void applyValueTestFontProperty(BuilderState& builderState, CSSValue& value)
+    {
+        builderState.setFontDescriptionTestFontProperty(toStyleFromCSSValue<Style::TestEnumeration>(builderState, value));
+    }
+    static void applyInitialTestFontPropertyGetterNodeleteFalse(BuilderState& builderState)
+    {
+        builderState.setFontDescriptionTestFontPropertyGetterNodeleteFalse(Style::ComputedStyle::initialTestFontPropertyGetterNodeleteFalse());
+    }
+    static void applyInheritTestFontPropertyGetterNodeleteFalse(BuilderState& builderState)
+    {
+        auto inheritedValue = protect(builderState.parentStyle())->testFontPropertyGetterNodeleteFalse();
+        builderState.setFontDescriptionTestFontPropertyGetterNodeleteFalse(WTF::move(inheritedValue));
+    }
+    static void applyValueTestFontPropertyGetterNodeleteFalse(BuilderState& builderState, CSSValue& value)
+    {
+        builderState.setFontDescriptionTestFontPropertyGetterNodeleteFalse(toStyleFromCSSValue<Style::TestEnumeration>(builderState, value));
+    }
     static void applyInitialTestRenderStyleGetterNodeleteFalse(BuilderState& builderState)
     {
         builderState.style().setTestRenderStyleGetterNodeleteFalse(Style::ComputedStyle::initialTestRenderStyleGetterNodeleteFalse());
@@ -568,6 +594,32 @@ void BuilderGenerated::applyProperty(CSSPropertyID id, BuilderState& builderStat
         }
         break;
     case CSSPropertyID::TestCustomExtractor:
+        break;
+    case CSSPropertyID::TestFontProperty:
+        switch (valueType) {
+        case ApplyValueType::Initial:
+            BuilderFunctions::applyInitialTestFontProperty(builderState);
+            break;
+        case ApplyValueType::Inherit:
+            BuilderFunctions::applyInheritTestFontProperty(builderState);
+            break;
+        case ApplyValueType::Value:
+            BuilderFunctions::applyValueTestFontProperty(builderState, value);
+            break;
+        }
+        break;
+    case CSSPropertyID::TestFontPropertyGetterNodeleteFalse:
+        switch (valueType) {
+        case ApplyValueType::Initial:
+            BuilderFunctions::applyInitialTestFontPropertyGetterNodeleteFalse(builderState);
+            break;
+        case ApplyValueType::Inherit:
+            BuilderFunctions::applyInheritTestFontPropertyGetterNodeleteFalse(builderState);
+            break;
+        case ApplyValueType::Value:
+            BuilderFunctions::applyValueTestFontPropertyGetterNodeleteFalse(builderState, value);
+            break;
+        }
         break;
     case CSSPropertyID::TestFunctionBoundedParameters:
         break;

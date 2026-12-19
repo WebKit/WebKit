@@ -5202,7 +5202,9 @@ class GenerateStyleBuilderGenerated:
         to.write(f"builderState.{property.codegen_properties.font.setter.replace('set', 'setFontDescription', 1)}(Style::ComputedStyle::{property.codegen_properties.computed.initial.name}());")
 
     def _generate_font_property_inherit_value_setter(self, to, property):
-        to.write(f"auto inheritedValue = builderState.parentStyle().{property.codegen_properties.computed.getter.name}();")
+        getter = property.codegen_properties.computed.getter
+        parent_style = "builderState.parentStyle()." if getter.nodelete else "protect(builderState.parentStyle())->"
+        to.write(f"auto inheritedValue = {parent_style}{getter.name}();")
         to.write(f"builderState.{property.codegen_properties.font.setter.replace('set', 'setFontDescription', 1)}(WTF::move(inheritedValue));")
 
     def _generate_font_property_value_setter(self, to, property, value):

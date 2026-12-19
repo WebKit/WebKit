@@ -38,6 +38,8 @@ StylePropertyShorthand allShorthand()
         CSSPropertyID::TestColorAllowsTypesAbsolute,
         CSSPropertyID::TestColorPropertyWithVisitedLinkSupport,
         CSSPropertyID::TestCustomExtractor,
+        CSSPropertyID::TestFontProperty,
+        CSSPropertyID::TestFontPropertyGetterNodeleteFalse,
         CSSPropertyID::TestFunctionBoundedParameters,
         CSSPropertyID::TestFunctionFixedParameters,
         CSSPropertyID::TestFunctionNoParameters,
@@ -214,6 +216,8 @@ StylePropertyShorthandVector matchingShorthandsForLonghand(CSSPropertyID id)
     case CSSPropertyID::TestColorAllowsTypesAbsolute:
     case CSSPropertyID::TestColorPropertyWithVisitedLinkSupport:
     case CSSPropertyID::TestCustomExtractor:
+    case CSSPropertyID::TestFontProperty:
+    case CSSPropertyID::TestFontPropertyGetterNodeleteFalse:
     case CSSPropertyID::TestFunctionBoundedParameters:
     case CSSPropertyID::TestFunctionFixedParameters:
     case CSSPropertyID::TestFunctionNoParameters:

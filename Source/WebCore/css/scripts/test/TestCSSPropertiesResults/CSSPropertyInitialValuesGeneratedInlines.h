@@ -49,6 +49,8 @@ static constexpr InitialValue initialValueForLonghand(CSSPropertyID longhand)
     case CSSPropertyID::TestCodegenGroupVariantSecond:
     case CSSPropertyID::TestCodegenSubgroupVariantFirst:
     case CSSPropertyID::TestCodegenSubgroupVariantSecond:
+    case CSSPropertyID::TestFontProperty:
+    case CSSPropertyID::TestFontPropertyGetterNodeleteFalse:
     case CSSPropertyID::TestKeyword:
     case CSSPropertyID::TestKeywordWithAliasedTo:
     case CSSPropertyID::TestRenderStyleGetterNodeleteFalse:

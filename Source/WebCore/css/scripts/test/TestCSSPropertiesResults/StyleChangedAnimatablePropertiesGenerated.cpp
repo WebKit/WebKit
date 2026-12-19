@@ -62,6 +62,10 @@ public:
             changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestColorAllowsTypesAbsolute));
         if (a.testColorPropertyWithVisitedLinkSupport != b.testColorPropertyWithVisitedLinkSupport)
             changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestColorPropertyWithVisitedLinkSupport));
+        if (a.testFontProperty != b.testFontProperty)
+            changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestFontProperty));
+        if (a.testFontPropertyGetterNodeleteFalse != b.testFontPropertyGetterNodeleteFalse)
+            changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestFontPropertyGetterNodeleteFalse));
         if (a.testLogicalPropertyGroupPhysicalHorizontal != b.testLogicalPropertyGroupPhysicalHorizontal)
             changingProperties.m_properties.set(std::to_underlying(CSSPropertyID::TestLogicalPropertyGroupPhysicalHorizontal));
         if (a.testLogicalPropertyGroupPhysicalVertical != b.testLogicalPropertyGroupPhysicalVertical)

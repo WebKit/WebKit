@@ -113,6 +113,16 @@ WebCore::Color ComputedStyleProperties::visitedDependentTestColorPropertyWithVis
     return testColorPropertyWithVisitedLinkSupportResolver().visitedDependentColorApplyingColorFilter(paintBehavior);
 }
 
+Style::TestEnumeration ComputedStyleProperties::testFontPropertyOutOfLine() const
+{
+    return testFontProperty();
+}
+
+Style::TestEnumeration ComputedStyleProperties::testFontPropertyGetterNodeleteFalseOutOfLine() const
+{
+    return testFontPropertyGetterNodeleteFalse();
+}
+
 Style::TestEnumeration ComputedStyleProperties::testRenderStyleGetterNodeleteFalseOutOfLine() const
 {
     return testRenderStyleGetterNodeleteFalse();

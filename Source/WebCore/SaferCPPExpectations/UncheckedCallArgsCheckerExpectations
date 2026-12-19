@@ -1,6 +1,5 @@
 [ macOS ] Modules/model-element/EnvironmentMapLoader.cpp
 [ macOS ] Modules/model-element/SpatialPortalController.cpp
-StyleBuilderGenerated.cpp
 rendering/RenderBlockFlow.cpp
 rendering/RenderBox.cpp
 rendering/RenderDescendantIterator.h

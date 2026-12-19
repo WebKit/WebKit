@@ -67,6 +67,20 @@ inline void ComputedStyleProperties::setVisitedLinkTestColorPropertyWithVisitedL
     }
 }
 
+inline void ComputedStyleProperties::setTestFontProperty(Style::TestEnumeration value)
+{
+    if (value != static_cast<Style::TestEnumeration>(level1->testFontProperty)) {
+        level1.access().testFontProperty = static_cast<unsigned>(value);
+    }
+}
+
+inline void ComputedStyleProperties::setTestFontPropertyGetterNodeleteFalse(Style::TestEnumeration value)
+{
+    if (value != static_cast<Style::TestEnumeration>(level1->testFontPropertyGetterNodeleteFalse)) {
+        level1.access().testFontPropertyGetterNodeleteFalse = static_cast<unsigned>(value);
+    }
+}
+
 inline void ComputedStyleProperties::setTestRenderStyleGetterNodeleteFalse(Style::TestEnumeration value)
 {
     if (value != static_cast<Style::TestEnumeration>(level1->testRenderStyleGetterNodeleteFalse)) {

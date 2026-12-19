@@ -70,6 +70,18 @@ public:
     WebCore::Color visitedDependentTestColorPropertyWithVisitedLinkSupport(OptionSet<PaintBehavior> = { }) const;
     WebCore::Color visitedDependentTestColorPropertyWithVisitedLinkSupportApplyingColorFilter(OptionSet<PaintBehavior> = { }) const;
 
+    // 'test-font-property'
+    NODELETE inline Style::TestEnumeration testFontProperty() const;
+    NODELETE Style::TestEnumeration testFontPropertyOutOfLine() const;
+    inline void setTestFontProperty(Style::TestEnumeration);
+    static constexpr Style::TestEnumeration initialTestFontProperty();
+
+    // 'test-font-property-getter-nodelete-false'
+    inline Style::TestEnumeration testFontPropertyGetterNodeleteFalse() const;
+    Style::TestEnumeration testFontPropertyGetterNodeleteFalseOutOfLine() const;
+    inline void setTestFontPropertyGetterNodeleteFalse(Style::TestEnumeration);
+    static constexpr Style::TestEnumeration initialTestFontPropertyGetterNodeleteFalse();
+
     // 'test-render-style-getter-nodelete-false'
     inline Style::TestEnumeration testRenderStyleGetterNodeleteFalse() const;
     Style::TestEnumeration testRenderStyleGetterNodeleteFalseOutOfLine() const;

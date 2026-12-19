@@ -1993,6 +1993,41 @@
                 }
             }
         },
+        "test-font-property": {
+            "animation-type": "discrete",
+            "inherited": true,
+            "initial": "foo",
+            "codegen-properties": {
+                "font": true,
+                "parser": "foo | bar",
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "enum",
+                        "type": "Style::TestEnumeration"
+                    }
+                }
+            }
+        },
+        "test-font-property-getter-nodelete-false": {
+            "animation-type": "discrete",
+            "inherited": true,
+            "initial": "foo",
+            "codegen-properties": {
+                "font": true,
+                "parser": "foo | bar",
+                "computed": {
+                    "getter": {
+                        "nodelete": false
+                    },
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "enum",
+                        "type": "Style::TestEnumeration"
+                    }
+                }
+            }
+        },
         "test-codegen-subgroup-variant-first": {
             "animation-type": "discrete",
             "initial": "foo",
