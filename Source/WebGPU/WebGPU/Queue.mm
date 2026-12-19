@@ -30,12 +30,15 @@
 #import "Buffer.h"
 #import "CommandBuffer.h"
 #import "CommandEncoder.h"
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
 #import "Device.h"
 #import "IsValidToUseWith.h"
 #import "MetalFunctionWriter.h"
 #import "MetalSPI.h"
 #import "Texture.h"
 #import "TextureView.h"
+#import "WebGPUSwift-Generated.h"
 #import <mutex>
 #import <simd/simd.h>
 #import <wtf/Borrow.h>
@@ -48,12 +51,6 @@
 #import <wtf/ThreadSafeWeakHashSet.h>
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/spi/darwin/DispatchSPI.h>
-
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import <WebGPU/CxxBridgingPublic.h>
-#import "WebGPUSwift-Generated.h"
-#endif
 
 namespace WebGPU::Metal {
 
@@ -1047,37 +1044,13 @@ std::pair<id<MTLBuffer>, uint64_t> Queue::newTemporaryBufferWithBytes(std::span<
 
 void Queue::writeBuffer(id<MTLBuffer> buffer, uint64_t bufferOffset, std::span<uint8_t> data)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        queueWriteBuffer(this, buffer, bufferOffset, data);
+    if (!buffer || data.empty())
         return;
-    }
-#endif
-
-    stageBufferWrite(buffer, bufferOffset, data);
+    queueWriteBuffer(this, buffer, bufferOffset, data);
 }
 
-void Queue::stageBufferWrite(id<MTLBuffer> buffer, uint64_t bufferOffset, std::span<uint8_t> data)
-{
-    auto device = m_device.get();
-    if (!device || !buffer || data.empty())
-        return;
-
-    bool noCopy = data.size() >= largeBufferSize;
-    auto bufferWithOffset = newTemporaryBufferWithBytes(data, noCopy);
-    id<MTLBuffer> temporaryBuffer = bufferWithOffset.first;
-    uint64_t temporaryBufferOffset = bufferWithOffset.second;
-    if (!temporaryBuffer) {
-        ASSERT_NOT_REACHED();
-        return;
-    }
-
-    encodeStagedCopy(temporaryBuffer, temporaryBufferOffset, buffer, bufferOffset, data.size(), noCopy);
-}
-
-// Encodes an already-staged copy, choosing the channel it rides. Split out from stageBufferWrite so
-// the Swift entry point can share the channel decision without converting spans across the language
-// boundary (Queue.swift).
+// Encodes an already-staged copy, choosing the channel it rides. Takes the staging buffer and byte
+// offsets so Queue.swift can call it without converting spans across the language boundary.
 //
 // Encode the staged copy on the compute channel when possible. Standalone blit-only staging command
 // buffers interleaved with user compute submissions intermittently deadlock the AGX blit/DMA channel

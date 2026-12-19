@@ -52,11 +52,11 @@ extension WebGPU.Metal.Queue {
             return
         }
 
-        // Shared channel decision with the C++ backend (Queue::encodeStagedCopy): the staged copy
-        // is encoded on the compute channel when possible, because standalone blit-only staging
-        // command buffers interleaved with user compute submissions intermittently deadlock the
-        // AGX blit/DMA channel. See Queue.mm for the full rationale. Passing the staging buffer
-        // and byte offsets keeps this call free of span interop, so it needs no 'unsafe'.
+        // Queue::encodeStagedCopy picks the channel: the staged copy is encoded on the compute
+        // channel when possible, because standalone blit-only staging command buffers interleaved
+        // with user compute submissions intermittently deadlock the AGX blit/DMA channel. See
+        // Queue.mm for the full rationale. Passing the staging buffer and byte offsets keeps this
+        // call free of span interop, so it needs no 'unsafe'.
         encodeStagedCopy(temporaryBuffer, temporaryBufferOffset, buffer, bufferOffset, UInt64(count), noCopy)
     }
 }

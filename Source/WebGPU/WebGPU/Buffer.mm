@@ -29,10 +29,14 @@
 #import "APIConversions.h"
 #import "BindGroup.h"
 #import "CommandBuffer.h"
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
 #import "Device.h"
 #import "RenderBundle.h"
 #import "RenderBundleEncoder.h"
+#import "WebGPUSwift-Generated.h"
 
+#import <WebGPU/WebGPU.h>
 #import <wtf/AvailableMemory.h>
 #import <wtf/Borrow.h>
 #import <wtf/CheckedArithmetic.h>
@@ -41,13 +45,6 @@
 #import <wtf/PageBlock.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
-
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import <WebGPU/CxxBridgingPublic.h>
-#import <WebGPU/WebGPU.h>
-#import "WebGPUSwift-Generated.h"
-#endif
 
 namespace WebGPU::Metal {
 
@@ -477,23 +474,7 @@ std::span<uint8_t> Buffer::getMappedRangeSpan(uint64_t apiOffset, std::optional<
         return std::span<uint8_t> { };
     auto [offset, rangeSize] = *offsetAndSize;
 
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return bufferGetMappedRange(this, offset, rangeSize);
-#endif
-
-    if (!isValid())
-        return std::span<uint8_t> { };
-
-    if (!validateGetMappedRange(offset, rangeSize))
-        return std::span<uint8_t> { };
-
-    m_mappedRanges.add({ offset, offset + rangeSize });
-    m_mappedRanges.compact();
-
-    if (!m_buffer.contents)
-        return { };
-    return getBufferContents().subspan(offset, rangeSize);
+    return bufferGetMappedRange(this, offset, rangeSize);
 }
 
 std::span<uint8_t> Buffer::persistentMappedRange(uint64_t offset, std::optional<uint64_t> size)
@@ -517,12 +498,7 @@ void Buffer::copyFrom(std::span<const uint8_t> data, size_t offset)
     m_mappedRanges.add({ offset, offset + data.size() });
     m_mappedRanges.compact();
 #endif
-#if ENABLE(WEBGPU_SWIFT)
     bufferCopyFrom(this, data, offset);
-#else
-    UNUSED_PARAM(data);
-    UNUSED_PARAM(offset);
-#endif
 }
 
 NSString *Buffer::errorValidatingMapAsync(OptionSet<WebGPU::MapMode> mode, size_t offset, size_t rangeSize) const
