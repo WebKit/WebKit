@@ -944,6 +944,9 @@ TextStream& operator<<(WTF::TextStream& stream, AXProperty property)
     case AXProperty::IsExposableTable:
         stream << "IsExposableTable";
         break;
+    case AXProperty::IsFieldset:
+        stream << "IsFieldset";
+        break;
     case AXProperty::IsExposedTableCell:
         stream << "IsExposedTableCell";
         break;

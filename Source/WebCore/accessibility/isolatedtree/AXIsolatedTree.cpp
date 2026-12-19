@@ -2477,6 +2477,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         // authored role="group" containers, and those containers are often ignored, so this has to
         // be cached for ignored objects too.
         setProperty(AXProperty::HasExplicitGroupRole, object.hasExplicitGroupRole());
+        setProperty(AXProperty::IsFieldset, object.isFieldset());
         if (object.isBlockFlow()) {
             setProperty(AXProperty::IsBlockFlow, true);
             setProperty(AXProperty::StitchGroups, object.stitchGroups());

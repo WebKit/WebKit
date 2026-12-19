@@ -1,0 +1,14 @@
+This test ensures only a fieldset without an explicit role has the AXFieldset subrole.
+
+PASS: subrole('fieldset') === 'AXSubrole: AXFieldset'
+PASS: subrole('group-fieldset') == 'AXSubrole: AXFieldset' === false
+PASS: subrole('radiogroup-fieldset') == 'AXSubrole: AXFieldset' === false
+PASS: subrole('group-fieldset') === 'AXSubrole: AXFieldset'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Plain
+
+
+

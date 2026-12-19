@@ -1,0 +1,44 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<fieldset id="fieldset">
+<legend>Plain</legend>
+<input type="text" id="input-in-fieldset">
+</fieldset>
+
+<fieldset id="group-fieldset" role="group" aria-label="Group">
+<input type="text" id="input-in-group">
+</fieldset>
+
+<fieldset role="radiogroup" aria-label="Radio group">
+<input type="radio" name="r" id="radio-in-radiogroup">
+<input type="radio" name="r">
+</fieldset>
+
+<script>
+var output = "This test ensures a fieldset with an explicit role is not exposed as a fieldset.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var fieldset = accessibilityController.accessibleElementById("fieldset");
+    output += expect("accessibilityController.accessibleElementById('input-in-fieldset').fieldsetAncestorElement().isEqual(fieldset)", "true");
+    output += expect("accessibilityController.accessibleElementById('input-in-group').fieldsetAncestorElement()", "null");
+    output += expect("accessibilityController.accessibleElementById('radio-in-radiogroup').fieldsetAncestorElement()", "null");
+
+    document.getElementById("group-fieldset").removeAttribute("role");
+    setTimeout(async function() {
+        output += await expectAsync("accessibilityController.accessibleElementById('input-in-group').fieldsetAncestorElement()?.isEqual(accessibilityController.accessibleElementById('group-fieldset'))", "true");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

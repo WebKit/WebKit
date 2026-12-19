@@ -1,0 +1,47 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<fieldset id="fieldset">
+<legend>Plain</legend>
+<input type="text">
+</fieldset>
+
+<fieldset id="group-fieldset" role="group" aria-label="Group">
+<input type="text">
+</fieldset>
+
+<fieldset id="radiogroup-fieldset" role="radiogroup" aria-label="Radio group">
+<input type="radio" name="r">
+<input type="radio" name="r">
+</fieldset>
+
+<script>
+var output = "This test ensures only a fieldset without an explicit role has the AXFieldset subrole.\n\n";
+
+function subrole(id) {
+    return accessibilityController.accessibleElementById(id).subrole;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("subrole('fieldset')", "'AXSubrole: AXFieldset'");
+    output += expect("subrole('group-fieldset') == 'AXSubrole: AXFieldset'", "false");
+    output += expect("subrole('radiogroup-fieldset') == 'AXSubrole: AXFieldset'", "false");
+
+    document.getElementById("group-fieldset").removeAttribute("role");
+    setTimeout(async function() {
+        output += await expectAsync("subrole('group-fieldset')", "'AXSubrole: AXFieldset'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

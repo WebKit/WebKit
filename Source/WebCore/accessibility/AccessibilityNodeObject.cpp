@@ -1527,7 +1527,7 @@ bool AccessibilityNodeObject::isBusy() const
 
 bool AccessibilityNodeObject::isFieldset() const
 {
-    return elementName() == ElementName::HTML_fieldset;
+    return elementName() == ElementName::HTML_fieldset && ariaRoleAttribute() == AccessibilityRole::Unknown;
 }
 
 AccessibilityButtonState AccessibilityNodeObject::checkboxOrRadioValue() const

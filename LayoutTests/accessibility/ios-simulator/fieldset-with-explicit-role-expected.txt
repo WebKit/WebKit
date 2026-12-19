@@ -1,0 +1,14 @@
+This test ensures a fieldset with an explicit role is not exposed as a fieldset.
+
+PASS: accessibilityController.accessibleElementById('input-in-fieldset').fieldsetAncestorElement().isEqual(fieldset) === true
+PASS: accessibilityController.accessibleElementById('input-in-group').fieldsetAncestorElement() === null
+PASS: accessibilityController.accessibleElementById('radio-in-radiogroup').fieldsetAncestorElement() === null
+PASS: accessibilityController.accessibleElementById('input-in-group').fieldsetAncestorElement()?.isEqual(accessibilityController.accessibleElementById('group-fieldset')) === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Plain
+
+
+
