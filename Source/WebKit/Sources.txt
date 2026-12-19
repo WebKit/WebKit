@@ -640,6 +640,8 @@ WebProcess/WebSystemSoundDelegate.cpp
 
 WebProcess/Automation/WebAutomationSessionProxy.cpp @no-unify-when(bundle<=8) @cost:4
 WebProcess/Automation/WebAutomationDOMWindowObserver.cpp
+WebProcess/Automation/WebAutomationScriptState.cpp
+WebProcess/Automation/WebAutomationScriptValues.cpp
 
 WebProcess/Cache/WebCacheStorageConnection.cpp @cost:3
 WebProcess/Cache/WebCacheStorageProvider.cpp
