@@ -51,6 +51,7 @@
 #include <JavaScriptCore/OpaqueJSString.h>
 #include <JavaScriptCore/SourceCode.h>
 #include <JavaScriptCore/SourceTaintedness.h>
+#include <JavaScriptCore/TopExceptionScope.h>
 #include <WebCore/AXObjectCache.h>
 #include <WebCore/AccessibilityObject.h>
 #include <WebCore/CanvasBase.h>
@@ -115,7 +116,6 @@
 #include <JavaScriptCore/ScriptArguments.h>
 #include <JavaScriptCore/ScriptCallStack.h>
 #include <JavaScriptCore/ThrowScope.h>
-#include <JavaScriptCore/TopExceptionScope.h>
 #include <JavaScriptCore/WeakInlines.h>
 #include <WebCore/AutomationInstrumentation.h>
 #include <WebCore/DOMWrapperWorld.h>
@@ -599,6 +599,134 @@ static JSValueRef shadowRootForElement(JSContextRef context, JSObjectRef functio
     return toRef(globalObject, WebCore::toJS(globalObject, elementGlobalObject, static_cast<WebCore::Node&>(*shadowRoot)));
 }
 
+// bidiNodeProperties(node, includeChildNodes) returns [nodeType, nodeValue, localName, namespaceURI, isInCallerDocument, childNodeCount,
+// childNodes, attributes] for https://w3c.github.io/webdriver-bidi/#serialize-as-a-remote-value, or null for something that isn't a node.
+// isInCallerDocument says whether the node's document is the caller's. childNodes is null unless includeChildNodes is true, since it
+// creates a wrapper for every child, which lives as long as the child. attributes alternates qualified names and values, and is null
+// for a node that isn't an element. The properties are read from the node itself rather than through the DOM getters, which page
+// script can replace and which would then receive the node, even a closed shadow root. Arrays are returned rather than objects, so
+// that page script can't change what the caller reads through accessors on Object.prototype.
+static JSValueRef bidiNodeProperties(JSContextRef context, JSObjectRef function, JSObjectRef thisObject, size_t rawArgumentCount, const JSValueRef rawArguments[], JSValueRef* exception)
+{
+    // This is using the JSC C API so we cannot take a std::span in argument directly.
+    auto arguments = unsafeMakeSpan(rawArguments, rawArgumentCount);
+    if (arguments.size() != 2 || !JSValueIsObject(context, arguments[0]))
+        return JSValueMakeNull(context);
+
+    auto* globalObject = toJS(context);
+    SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = globalObject->vm();
+    // C API callbacks run with the JSC lock dropped, and toJS() may need to create wrappers.
+    JSC::JSLockHolder locker(vm);
+    // Creating wrappers and arrays can throw, for example when out of memory.
+    auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+    auto returnException = [&] -> JSValueRef {
+        if (exception)
+            *exception = toRef(globalObject, scope.exception()->value());
+        scope.clearException();
+        return JSValueMakeNull(context);
+    };
+
+    auto* nodeWrapper = dynamicDowncast<WebCore::JSNode>(JSC::asObject(toJS(globalObject, arguments[0])));
+    if (!nodeWrapper)
+        return JSValueMakeNull(context);
+
+    Ref node = nodeWrapper->wrapped();
+    bool includeChildNodes = JSValueToBoolean(context, arguments[1]);
+
+    unsigned childNodeCount = 0;
+    JSC::MarkedArgumentBuffer childNodes;
+    // New wrappers for the node's children belong in the node's realm, which may not be the caller's.
+    auto* nodeGlobalObject = nodeWrapper->realm();
+    for (RefPtr child = node->firstChild(); child; child = child->nextSibling()) {
+        ++childNodeCount;
+        if (includeChildNodes) {
+            auto childWrapper = WebCore::toJS(globalObject, nodeGlobalObject, *child);
+            if (scope.exception()) [[unlikely]]
+                return returnException();
+            childNodes.append(childWrapper);
+        }
+    }
+
+    JSC::MarkedArgumentBuffer attributes;
+    RefPtr element = dynamicDowncast<WebCore::Element>(node);
+    if (element && element->hasAttributes()) {
+        for (auto& attribute : element->attributes()) {
+            attributes.append(JSC::jsString(vm, attribute.name().toString()));
+            attributes.append(JSC::jsString(vm, attribute.value().string()));
+        }
+    }
+
+    if (childNodes.hasOverflowed() || attributes.hasOverflowed()) {
+        if (exception)
+            *exception = toRef(JSC::createOutOfMemoryError(globalObject));
+        return JSValueMakeNull(context);
+    }
+
+    JSC::JSValue childNodesArray = JSC::jsNull();
+    if (includeChildNodes) {
+        childNodesArray = WebCore::constructArray(globalObject, childNodes);
+        if (scope.exception()) [[unlikely]]
+            return returnException();
+    }
+
+    JSC::JSValue attributesArray = JSC::jsNull();
+    if (element) {
+        attributesArray = WebCore::constructArray(globalObject, attributes);
+        if (scope.exception()) [[unlikely]]
+            return returnException();
+    }
+
+    auto stringOrNull = [&](const String& string) -> JSC::JSValue {
+        return string.isNull() ? JSC::jsNull() : JSC::jsString(vm, string);
+    };
+
+    auto* callerGlobalObject = dynamicDowncast<WebCore::JSDOMGlobalObject>(globalObject);
+    RefPtr callerDocument = callerGlobalObject ? dynamicDowncast<WebCore::Document>(callerGlobalObject->scriptExecutionContext()) : nullptr;
+    JSC::JSValue properties[] = {
+        JSC::jsNumber(static_cast<unsigned>(node->nodeType())),
+        stringOrNull(node->nodeValue()),
+        stringOrNull(node->localName()),
+        stringOrNull(node->namespaceURI()),
+        JSC::jsBoolean(callerDocument && &node->document() == callerDocument.get()),
+        JSC::jsNumber(childNodeCount),
+        childNodesArray,
+        attributesArray,
+    };
+    auto* result = WebCore::constructArray(globalObject, properties, std::size(properties));
+    if (scope.exception()) [[unlikely]]
+        return returnException();
+    return toRef(globalObject, result);
+}
+
+// shadowIncludingRoot(node) returns the root of the node's tree, looking through shadow roots to their hosts, as
+// getRootNode({ composed: true }) does. Page script can replace getRootNode(), which would then receive the node.
+static JSValueRef shadowIncludingRoot(JSContextRef context, JSObjectRef function, JSObjectRef thisObject, size_t rawArgumentCount, const JSValueRef rawArguments[], JSValueRef* exception)
+{
+    // This is using the JSC C API so we cannot take a std::span in argument directly.
+    auto arguments = unsafeMakeSpan(rawArguments, rawArgumentCount);
+    if (arguments.size() != 1 || !JSValueIsObject(context, arguments[0]))
+        return JSValueMakeNull(context);
+
+    auto* globalObject = toJS(context);
+    SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = globalObject->vm();
+    JSC::JSLockHolder locker(vm);
+    auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+
+    auto* nodeWrapper = dynamicDowncast<WebCore::JSNode>(JSC::asObject(toJS(globalObject, arguments[0])));
+    if (!nodeWrapper)
+        return JSValueMakeNull(context);
+
+    Ref root = nodeWrapper->wrapped().shadowIncludingRoot();
+    auto rootWrapper = WebCore::toJS(globalObject, nodeWrapper->realm(), root.get());
+    if (scope.exception()) [[unlikely]] {
+        if (exception)
+            *exception = toRef(globalObject, scope.exception()->value());
+        scope.clearException();
+        return JSValueMakeNull(context);
+    }
+    return toRef(globalObject, rootWrapper);
+}
+
 // accessibilityPropertiesForElement(element, includeRole, includeName, updateCache) returns [role, name] for an element, with
 // null for a property that wasn't asked for, or null when the element has no accessibility object. An array is returned
 // rather than an object, so that page script can't change what the caller reads through accessors on Object.prototype.
@@ -760,6 +888,8 @@ JSObjectRef WebAutomationSessionProxy::scriptObjectForFrame(WebFrame& frame)
     JSObjectRef frameIdentifierForWindowProxyFunction = JSObjectMakeFunctionWithCallback(context, nullptr, frameIdentifierForWindowProxy);
     JSObjectRef shadowRootModeFunction = JSObjectMakeFunctionWithCallback(context, nullptr, shadowRootMode);
     JSObjectRef accessibilityPropertiesForElementFunction = JSObjectMakeFunctionWithCallback(context, nullptr, accessibilityPropertiesForElement);
+    JSObjectRef bidiNodePropertiesFunction = JSObjectMakeFunctionWithCallback(context, nullptr, bidiNodeProperties);
+    JSObjectRef shadowIncludingRootFunction = JSObjectMakeFunctionWithCallback(context, nullptr, shadowIncludingRoot);
     JSValueRef callFunctionWithUserActivationFunction = JSValueMakeUndefined(context);
     JSValueRef isPromiseFunction = JSValueMakeUndefined(context);
     JSValueRef textForErrorFunction = JSValueMakeUndefined(context);
@@ -770,7 +900,7 @@ JSObjectRef WebAutomationSessionProxy::scriptObjectForFrame(WebFrame& frame)
     textForErrorFunction = JSObjectMakeFunctionWithCallback(context, nullptr, textForError);
     createBidiChannelFunction = JSObjectMakeFunctionWithCallback(context, nullptr, createBidiChannel);
 #endif
-    JSValueRef arguments[] = { sessionIdentifier, currentFrameIdentifier, evaluateFunction, createUUIDFunction, isValidNodeIdentifierFunction, isKnownReferenceFunction, addKnownReferenceFunction, shadowRootForElementFunction, bidiRemoteValueTypeFunction, frameIdentifierForWindowProxyFunction, shadowRootModeFunction, accessibilityPropertiesForElementFunction, callFunctionWithUserActivationFunction, isPromiseFunction, textForErrorFunction, createBidiChannelFunction };
+    JSValueRef arguments[] = { sessionIdentifier, currentFrameIdentifier, evaluateFunction, createUUIDFunction, isValidNodeIdentifierFunction, isKnownReferenceFunction, addKnownReferenceFunction, shadowRootForElementFunction, bidiRemoteValueTypeFunction, frameIdentifierForWindowProxyFunction, shadowRootModeFunction, accessibilityPropertiesForElementFunction, callFunctionWithUserActivationFunction, isPromiseFunction, textForErrorFunction, createBidiChannelFunction, bidiNodePropertiesFunction, shadowIncludingRootFunction };
     JSObjectRef scriptObject = const_cast<JSObjectRef>(JSObjectCallAsFunction(context, scriptObjectFunction, nullptr, std::size(arguments), arguments, &exception));
     if (exception || !scriptObject || !JSValueIsObject(context, scriptObject))
         return nullptr;

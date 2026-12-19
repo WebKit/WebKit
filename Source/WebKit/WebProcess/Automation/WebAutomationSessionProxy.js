@@ -25,7 +25,7 @@
 
 //# sourceURL=__InjectedScript_WebAutomationSessionProxy.js
 
-(function (sessionIdentifier, currentFrameIdentifier, evaluate, createUUID, isValidNodeIdentifier, isKnownReference, addKnownReference, shadowRootForElement, bidiRemoteValueType, frameIdentifierForWindowProxy, shadowRootMode, accessibilityPropertiesForElement, callFunctionWithUserActivation, isPromise, textForError, createBidiChannel) {
+(function (sessionIdentifier, currentFrameIdentifier, evaluate, createUUID, isValidNodeIdentifier, isKnownReference, addKnownReference, shadowRootForElement, bidiRemoteValueType, frameIdentifierForWindowProxy, shadowRootMode, accessibilityPropertiesForElement, callFunctionWithUserActivation, isPromise, textForError, createBidiChannel, bidiNodeProperties, shadowIncludingRoot) {
 
 const sessionNodePropertyName = "session-node-" + sessionIdentifier;
 
@@ -36,13 +36,17 @@ const dateToISOString = Date.prototype.toISOString;
 const defineProperty = Object.defineProperty;
 const jsonParse = JSON.parse;
 const jsonStringify = JSON.stringify;
+// Maps that hold nodes are only used through these, so that page script that replaces Map or its methods
+// afterwards never receives a node, such as a closed shadow root.
 const mapConstructor = Map;
 const mapDelete = Map.prototype.delete;
 const mapForEach = Map.prototype.forEach;
 const mapGet = Map.prototype.get;
+const mapHas = Map.prototype.has;
 const mapSet = Map.prototype.set;
 const objectHasOwn = Object.hasOwn;
 const objectPrototypeToString = Object.prototype.toString;
+const objectSetPrototypeOf = Object.setPrototypeOf;
 const promiseConstructor = Promise;
 const promiseReject = Promise.reject;
 const promiseResolve = Promise.resolve;
@@ -81,6 +85,22 @@ const dateTimeStringFormat = (() => {
 // How deep in JSON the remote value being built is. Page script could intercept this if it were a property
 // of the proxy object.
 let bidiRemoteValueJSONDepth = 0;
+
+// Serialized values are built from objects and arrays without a prototype, so that page script can't read them
+// through accessors on Object.prototype or Array.prototype, such as the toJSON that JSON.stringify looks up on
+// every object, or replace how they're filled. JSON.stringify still writes an array without a prototype as an array.
+function createSerializedList(...items)
+{
+    let list = objectSetPrototypeOf([], null);
+    for (let i = 0; i < items.length; ++i)
+        appendToSerializedList(list, items[i]);
+    return list;
+}
+
+function appendToSerializedList(list, item)
+{
+    defineProperty(list, list.length, { __proto__: null, value: item, writable: true, enumerable: true, configurable: true });
+}
 
 function bidiValueCanHaveHandle(value)
 {
@@ -165,8 +185,8 @@ let AutomationSessionProxy = class AutomationSessionProxy
     constructor()
     {
         // FIXME: <https://webkit.org/b/328548> Use weak node-reference storage for Classic and BiDi.
-        this._nodeToIdMap = new Map;
-        this._idToNodeMap = new Map;
+        this._nodeToIdMap = new mapConstructor;
+        this._idToNodeMap = new mapConstructor;
         this._staleIdentifiers = new Set;
     }
 
@@ -280,8 +300,11 @@ let AutomationSessionProxy = class AutomationSessionProxy
                 nodes = this._bidiLocateNodes(locator, contextNodes, maxNodeCount);
 
             // Each node gets its own serialization internal map.
-            let serializedNodes = nodes.map(node => this.serializeBidiRemoteValue(node, maxObjectDepth, maxDomDepth, includeShadowTree, new Map));
-            return jsonStringify({ nodes: serializedNodes });
+            // Not nodes.map(), which page script can replace and which would then receive the nodes.
+            let serializedNodes = createSerializedList();
+            for (let i = 0; i < nodes.length; ++i)
+                appendToSerializedList(serializedNodes, this.serializeBidiRemoteValue(nodes[i], maxObjectDepth, maxDomDepth, includeShadowTree, new mapConstructor));
+            return jsonStringify({ __proto__: null, nodes: serializedNodes });
         } catch (error) {
             let name = safelyReadStringProperty(error, "name");
             if (!bidiLocateNodesErrorNames.has(name))
@@ -421,13 +444,13 @@ let AutomationSessionProxy = class AutomationSessionProxy
             this._clearStaleNodes();
 
             let resolveWithExceptionResult = error => {
-                resolve({ result: this._bidiExceptionResult(error), value: error });
+                resolve({ __proto__: null, result: this._bidiExceptionResult(error), value: error });
             };
 
             let serializeAndResolveResult = value => {
                 try {
                     let serializedValue = this.serializeBidiRemoteValue(value, maxObjectDepth, maxDomDepth, includeShadowTree);
-                    resolve({ result: { success: true, result: serializedValue }, value });
+                    resolve({ __proto__: null, result: { __proto__: null, success: true, result: serializedValue }, value });
                 } catch (error) {
                     reject(createBidiScriptError(error, "InternalError", "Script result serialization failed."));
                 }
@@ -478,15 +501,16 @@ let AutomationSessionProxy = class AutomationSessionProxy
         } catch {
             // Report the exception without its contents instead of failing the command. Only an
             // object can fail to serialize.
-            serializedException = { type: bidiRemoteValueType(error) ?? "object" };
+            serializedException = { __proto__: null, type: bidiRemoteValueType(error) ?? "object" };
         }
 
         let errorProperties = {
+            __proto__: null,
             exception: serializedException,
             text: exceptionText(error),
             stack: safelyReadStringProperty(error, "stack")
         };
-        return { success: false, error: errorProperties };
+        return { __proto__: null, success: false, error: errorProperties };
     }
 
     _executeBidiCallFunction(functionDeclaration, argumentStrings, thisString, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, userActivation, callbackTimeout)
@@ -504,7 +528,7 @@ let AutomationSessionProxy = class AutomationSessionProxy
         let executionPromise;
         let serializeResult = value => {
             try {
-                return { success: true, result: this.serializeBidiRemoteValue(value, maxObjectDepth, maxDomDepth, includeShadowTree) };
+                return { __proto__: null, success: true, result: this.serializeBidiRemoteValue(value, maxObjectDepth, maxDomDepth, includeShadowTree) };
             } catch (error) {
                 throw createBidiScriptError(error, "InternalError", "Script result serialization failed.");
             }
@@ -819,7 +843,7 @@ let AutomationSessionProxy = class AutomationSessionProxy
         if (!isValidNodeIdentifier(identifier))
             throw {name: "InvalidNodeIdentifier", message: "Node identifier '" + identifier + "' is invalid"};
 
-        let node = this._idToNodeMap.get(identifier);
+        let node = reflectApply(mapGet, this._idToNodeMap, [identifier]);
         if (node)
             return node;
 
@@ -832,14 +856,14 @@ let AutomationSessionProxy = class AutomationSessionProxy
 
     _identifierForNode(node)
     {
-        let identifier = this._nodeToIdMap.get(node);
+        let identifier = reflectApply(mapGet, this._nodeToIdMap, [node]);
         if (identifier)
             return identifier;
 
         identifier = "node-" + createUUID();
 
-        this._nodeToIdMap.set(node, identifier);
-        this._idToNodeMap.set(identifier, node);
+        reflectApply(mapSet, this._nodeToIdMap, [node, identifier]);
+        reflectApply(mapSet, this._idToNodeMap, [identifier, node]);
         addKnownReference(currentFrameIdentifier, identifier);
 
         return identifier;
@@ -847,11 +871,12 @@ let AutomationSessionProxy = class AutomationSessionProxy
 
     _validateBidiLocateNodesStartNodeType(identifier)
     {
-        let node = this._idToNodeMap.get(identifier);
+        let node = reflectApply(mapGet, this._idToNodeMap, [identifier]);
         if (!node)
             return;
 
-        let nodeType = node.nodeType;
+        // Read natively, since page script could otherwise receive the node through a nodeType getter.
+        let nodeType = bidiNodeProperties(node, false)[0];
         if (nodeType !== elementNodeType && nodeType !== documentNodeType && nodeType !== documentFragmentNodeType)
             throw { name: "InvalidParameter", message: "startNodes must be elements, documents or document fragments." };
     }
@@ -1021,10 +1046,9 @@ let AutomationSessionProxy = class AutomationSessionProxy
     _clearStaleNodes()
     {
         reflectApply(mapForEach, this._nodeToIdMap, [(identifier, node) => {
-            const rootNode = node.getRootNode({ composed: true });
-            if (rootNode !== document) {
-                this._nodeToIdMap.delete(node);
-                this._idToNodeMap.delete(identifier);
+            if (shadowIncludingRoot(node) !== document) {
+                reflectApply(mapDelete, this._nodeToIdMap, [node]);
+                reflectApply(mapDelete, this._idToNodeMap, [identifier]);
                 this._staleIdentifiers.add(identifier);
             }
         }]);
@@ -1092,22 +1116,22 @@ let AutomationSessionProxy = class AutomationSessionProxy
         }
     }
 
-    serializeBidiRemoteValue(value, maxObjectDepth = null, maxDomDepth = 0, includeShadowTree = "none", serializationInternalMap = new Map)
+    serializeBidiRemoteValue(value, maxObjectDepth = null, maxDomDepth = 0, includeShadowTree = "none", serializationInternalMap = new mapConstructor)
     {
         // Handle primitives, without isNaN(), Object.is() or toString(), which page script can replace.
-        if (value === null) return { type: "null" };
-        if (value === undefined) return { type: "undefined" };
-        if (typeof value === "boolean") return { type: "boolean", value: value };
-        if (typeof value === "string") return { type: "string", value: value };
+        if (value === null) return { __proto__: null, type: "null" };
+        if (value === undefined) return { __proto__: null, type: "undefined" };
+        if (typeof value === "boolean") return { __proto__: null, type: "boolean", value: value };
+        if (typeof value === "string") return { __proto__: null, type: "string", value: value };
         if (typeof value === "number") {
-            if (value !== value) return { type: "number", value: "NaN" };
-            if (value === Infinity) return { type: "number", value: "Infinity" };
-            if (value === -Infinity) return { type: "number", value: "-Infinity" };
-            if (value === 0 && 1 / value < 0) return { type: "number", value: "-0" };
-            return { type: "number", value: value };
+            if (value !== value) return { __proto__: null, type: "number", value: "NaN" };
+            if (value === Infinity) return { __proto__: null, type: "number", value: "Infinity" };
+            if (value === -Infinity) return { __proto__: null, type: "number", value: "-Infinity" };
+            if (value === 0 && 1 / value < 0) return { __proto__: null, type: "number", value: "-0" };
+            return { __proto__: null, type: "number", value: value };
         }
-        if (typeof value === "bigint") return { type: "bigint", value: `${value}` };
-        if (typeof value === "symbol") return { type: "symbol" };
+        if (typeof value === "bigint") return { __proto__: null, type: "bigint", value: `${value}` };
+        if (typeof value === "symbol") return { __proto__: null, type: "symbol" };
 
         // Everything else is an object, including document.all.
         let type = bidiRemoteValueType(value);
@@ -1124,22 +1148,22 @@ let AutomationSessionProxy = class AutomationSessionProxy
         case "node":
             return this._serializeBidiNode(value, maxObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap);
         case "date":
-            return { type, value: reflectApply(dateToISOString, value, []) };
+            return { __proto__: null, type, value: reflectApply(dateToISOString, value, []) };
         case "regexp":
             // The spec converts these with ToString, so page script that overrides them can't make the pattern or flags an object.
-            return { type, value: { pattern: `${value.source}`, flags: `${value.flags}` } };
+            return { __proto__: null, type, value: { __proto__: null, pattern: `${value.source}`, flags: `${value.flags}` } };
         case "window": {
             // The UI process replaces the frame identifier with the browsing context id.
             // FIXME: Page script can read the frame identifier on its way out, which reveals a counter shared by
             // all pages, and can replace it with another frame's.
             let frameIdentifier = frameIdentifierForWindowProxy(value);
             if (frameIdentifier === null)
-                return { type };
-            return { type, value: { context: frameIdentifier } };
+                return { __proto__: null, type };
+            return { __proto__: null, type, value: { __proto__: null, context: frameIdentifier } };
         }
         default:
             // Platform objects and the types that are serialized without a value.
-            return { type };
+            return { __proto__: null, type };
         }
     }
 
@@ -1161,12 +1185,12 @@ let AutomationSessionProxy = class AutomationSessionProxy
 
     _setBidiInternalIdsIfNeeded(serializationInternalMap, remoteValue, value)
     {
-        if (!serializationInternalMap.has(value)) {
-            serializationInternalMap.set(value, remoteValue);
+        if (!reflectApply(mapHas, serializationInternalMap, [value])) {
+            reflectApply(mapSet, serializationInternalMap, [value, remoteValue]);
             return;
         }
 
-        let previouslySerializedRemoteValue = serializationInternalMap.get(value);
+        let previouslySerializedRemoteValue = reflectApply(mapGet, serializationInternalMap, [value]);
         if (!previouslySerializedRemoteValue.internalId)
             previouslySerializedRemoteValue.internalId = createUUID();
         remoteValue.internalId = previouslySerializedRemoteValue.internalId;
@@ -1174,114 +1198,125 @@ let AutomationSessionProxy = class AutomationSessionProxy
 
     _serializeBidiList(value, type, maxObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap)
     {
-        let remoteValue = { type };
-        let knownObject = serializationInternalMap.has(value);
+        let remoteValue = { __proto__: null, type };
+        let knownObject = reflectApply(mapHas, serializationInternalMap, [value]);
         this._setBidiInternalIdsIfNeeded(serializationInternalMap, remoteValue, value);
         if (knownObject || maxObjectDepth === 0)
             return remoteValue;
 
         let childObjectDepth = maxObjectDepth === null ? null : maxObjectDepth - 1;
-        remoteValue.value = [];
+        remoteValue.value = createSerializedList();
         if (type === "set") {
             reflectApply(setForEach, value, [childValue => {
-                remoteValue.value.push(this._serializeNestedBidiRemoteValue(2, childValue, childObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap));
+                appendToSerializedList(remoteValue.value, this._serializeNestedBidiRemoteValue(2, childValue, childObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap));
             }]);
             return remoteValue;
         }
 
         for (let i = 0; i < value.length; ++i)
-            remoteValue.value.push(this._serializeNestedBidiRemoteValue(2, value[i], childObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap));
+            appendToSerializedList(remoteValue.value, this._serializeNestedBidiRemoteValue(2, value[i], childObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap));
         return remoteValue;
     }
 
     _serializeBidiMap(value, maxObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap)
     {
-        let remoteValue = { type: "map" };
-        let knownObject = serializationInternalMap.has(value);
+        let remoteValue = { __proto__: null, type: "map" };
+        let knownObject = reflectApply(mapHas, serializationInternalMap, [value]);
         this._setBidiInternalIdsIfNeeded(serializationInternalMap, remoteValue, value);
         if (knownObject || maxObjectDepth === 0)
             return remoteValue;
 
         let childObjectDepth = maxObjectDepth === null ? null : maxObjectDepth - 1;
-        remoteValue.value = [];
+        remoteValue.value = createSerializedList();
         reflectApply(mapForEach, value, [(childValue, key) => {
             let serializedKey = typeof key === "string" ? key : this._serializeNestedBidiRemoteValue(3, key, childObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap);
             let serializedValue = this._serializeNestedBidiRemoteValue(3, childValue, childObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap);
-            remoteValue.value.push([serializedKey, serializedValue]);
+            appendToSerializedList(remoteValue.value, createSerializedList(serializedKey, serializedValue));
         }]);
         return remoteValue;
     }
 
     _serializeBidiMapping(value, maxObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap)
     {
-        let remoteValue = { type: "object" };
-        let knownObject = serializationInternalMap.has(value);
+        let remoteValue = { __proto__: null, type: "object" };
+        let knownObject = reflectApply(mapHas, serializationInternalMap, [value]);
         this._setBidiInternalIdsIfNeeded(serializationInternalMap, remoteValue, value);
         if (knownObject || maxObjectDepth === 0)
             return remoteValue;
 
         let childObjectDepth = maxObjectDepth === null ? null : maxObjectDepth - 1;
-        remoteValue.value = [];
+        remoteValue.value = createSerializedList();
         let keys = Object.keys(value);
         for (let i = 0; i < keys.length; ++i) {
             let key = keys[i];
             let serializedValue = this._serializeNestedBidiRemoteValue(3, value[key], childObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap);
-            remoteValue.value.push([key, serializedValue]);
+            appendToSerializedList(remoteValue.value, createSerializedList(key, serializedValue));
         }
         return remoteValue;
     }
 
     _serializeBidiNode(value, maxObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap)
     {
-        let remoteValue = { type: "node" };
-        // FIXME: Read node properties natively. Page script can override them, for example with an own nodeType
-        // property, and make serialization fail.
-        let nodeType = value.nodeType;
-        let nodeDocument = nodeType === documentNodeType ? value : value.ownerDocument;
-        if (nodeDocument === document)
-            remoteValue.sharedId = this._identifierForNode(value);
-
-        let knownObject = serializationInternalMap.has(value);
-        this._setBidiInternalIdsIfNeeded(serializationInternalMap, remoteValue, value);
-        if (knownObject)
-            return remoteValue;
-
-        let serialized = {
-            nodeType,
-            childNodeCount: value.childNodes.length
-        };
-
-        if (value.nodeValue !== null)
-            serialized.nodeValue = value.nodeValue;
-
-        if (nodeType === elementNodeType || nodeType === attributeNodeType) {
-            serialized.localName = value.localName;
-            serialized.namespaceURI = value.namespaceURI;
-        }
+        // The node's properties are read natively, so that the DOM getters, which page script can replace, never receive the node,
+        // such as a closed shadow root. The objects built here have no prototype, so that an attribute named __proto__ is kept,
+        // and setters on Object.prototype don't run. FIXME: <https://webkit.org/b/336428> Map and Reflect methods
+        // are captured when the session first uses this global object, after page script could have replaced them.
+        let remoteValue = { __proto__: null, type: "node" };
+        let knownObject = reflectApply(mapHas, serializationInternalMap, [value]);
 
         let mode = shadowRootMode(value);
-        let shouldSerializeChildren = maxDomDepth !== 0;
+        let shouldSerializeChildren = !knownObject && maxDomDepth !== 0;
         if (mode) {
             if (includeShadowTree === "none" || (includeShadowTree === "open" && mode === "closed"))
                 shouldSerializeChildren = false;
         }
 
+        // Read by index, since destructuring would call Array.prototype[Symbol.iterator], which page script can replace.
+        let properties = bidiNodeProperties(value, shouldSerializeChildren);
+        let nodeType = properties[0];
+        let nodeValue = properties[1];
+        let localName = properties[2];
+        let namespaceURI = properties[3];
+        let isInThisDocument = properties[4];
+        let childNodeCount = properties[5];
+        let childNodes = properties[6];
+        let attributes = properties[7];
+
+        if (isInThisDocument)
+            remoteValue.sharedId = this._identifierForNode(value);
+
+        this._setBidiInternalIdsIfNeeded(serializationInternalMap, remoteValue, value);
+        if (knownObject)
+            return remoteValue;
+
+        let serialized = {
+            __proto__: null,
+            nodeType,
+            childNodeCount
+        };
+
+        if (nodeValue !== null)
+            serialized.nodeValue = nodeValue;
+
+        if (nodeType === elementNodeType || nodeType === attributeNodeType) {
+            serialized.localName = localName;
+            serialized.namespaceURI = namespaceURI;
+        }
+
         if (shouldSerializeChildren) {
             let childDomDepth = maxDomDepth === null ? null : maxDomDepth - 1;
-            serialized.children = [];
-            let childNodes = value.childNodes;
+            let children = createSerializedList();
             for (let i = 0; i < childNodes.length; ++i)
-                serialized.children.push(this._serializeNestedBidiRemoteValue(3, childNodes[i], maxObjectDepth, childDomDepth, includeShadowTree, serializationInternalMap));
+                appendToSerializedList(children, this._serializeNestedBidiRemoteValue(3, childNodes[i], maxObjectDepth, childDomDepth, includeShadowTree, serializationInternalMap));
+            serialized.children = children;
         }
 
         if (nodeType === elementNodeType) {
-            serialized.attributes = {};
-            for (let i = 0; i < value.attributes.length; ++i) {
-                let attribute = value.attributes[i];
-                serialized.attributes[attribute.name] = attribute.value;
-            }
+            let serializedAttributes = { __proto__: null };
+            for (let i = 0; i < attributes.length; i += 2)
+                serializedAttributes[attributes[i]] = attributes[i + 1];
+            serialized.attributes = serializedAttributes;
 
-            // FIXME: <https://webkit.org/b/328583> Prevent script.evaluate result serialization from exposing closed shadow roots to page code.
             let shadowRoot = shadowRootForElement(value);
             serialized.shadowRoot = shadowRoot ? this._serializeNestedBidiRemoteValue(2, shadowRoot, maxObjectDepth, maxDomDepth, includeShadowTree, serializationInternalMap) : null;
         }
