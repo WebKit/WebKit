@@ -381,6 +381,11 @@ static void addParametersShared(const LocalFrame* frame, NetworkResourceLoadPara
     if (!frame)
         return;
 
+#if ENABLE(APP_BOUND_DOMAINS)
+    if (RefPtr webFrame = WebFrame::fromCoreFrame(*frame))
+        parameters.isNavigatingToAppBoundDomain = webFrame->isTopFrameNavigatingToAppBoundDomain();
+#endif
+
     // When loading the main frame, we need to get allowPrivacyProxy from the same DocumentLoader that
     // WebLocalFrameLoaderClient::applyToDocumentLoader stored the value on. Otherwise, we need to get the
     // value from the main frame's current DocumentLoader.
@@ -396,6 +401,12 @@ static void addParametersShared(const LocalFrame* frame, NetworkResourceLoadPara
     }
 
     if (RefPtr document = frame->document()) {
+        parameters.frameURL = document->url();
+        parameters.documentURL = document->url();
+        if (!isMainFrameNavigation) {
+            parameters.topOrigin = document->topOrigin();
+            parameters.hasUnpartitionedStorageAccess = document->hasUnpartitionedStorageAccess();
+        }
         parameters.crossOriginEmbedderPolicy = document->crossOriginEmbedderPolicy();
         parameters.documentIsolationPolicy = document->documentIsolationPolicy();
         parameters.isClearSiteDataHeaderEnabled = document->settings().clearSiteDataHTTPHeaderEnabled();
@@ -410,10 +421,17 @@ static void addParametersShared(const LocalFrame* frame, NetworkResourceLoadPara
     }
 
     if (RefPtr page = frame->page()) {
+#if ENABLE(CONTENT_EXTENSIONS) || (ENABLE(CONTENT_FILTERING) && HAVE(WEBCONTENTRESTRICTIONS))
+        parameters.mainDocumentURL = page->mainFrameURL();
+#endif
         parameters.pageHasResourceLoadClient = page->hasResourceLoadClient();
         page->logMediaDiagnosticMessage(parameters.request.httpBody());
 
         if (RefPtr webPage = WebPage::fromCorePage(*page)) {
+#if ENABLE(CONTENT_EXTENSIONS)
+            // FIXME: Instead of passing userContentControllerIdentifier, the NetworkProcess should be able to get it using webPageId.
+            parameters.userContentControllerIdentifier = webPage->userContentControllerIdentifier();
+#endif
 #if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
             if (auto* extensionControllerProxy = webPage->webExtensionControllerProxy())
                 parameters.pageHasLoadedWebExtensions = extensionControllerProxy->hasLoadedContexts();
@@ -515,24 +533,6 @@ void WebLoaderStrategy::scheduleLoadFromNetworkProcess(ResourceLoader& resourceL
     auto* webFrameLoaderClient = frame ? dynamicDowncast<WebLocalFrameLoaderClient>(frame->loader().client()) : nullptr;
     RefPtr webFrame = webFrameLoaderClient ? &webFrameLoaderClient->webFrame() : nullptr;
 
-#if ENABLE(APP_BOUND_DOMAINS)
-    if (webFrame)
-        loadParameters.isNavigatingToAppBoundDomain = webFrame->isTopFrameNavigatingToAppBoundDomain();
-#endif
-
-    if (document) {
-        loadParameters.frameURL = document->url();
-#if ENABLE(CONTENT_EXTENSIONS) || (ENABLE(CONTENT_FILTERING) && HAVE(WEBCONTENTRESTRICTIONS))
-    if (RefPtr page = document->page())
-        loadParameters.mainDocumentURL = page->mainFrameURL();
-#endif
-#if ENABLE(CONTENT_EXTENSIONS)
-        // FIXME: Instead of passing userContentControllerIdentifier, the NetworkProcess should be able to get it using webPageId.
-        if (RefPtr webPage = webFrame ? webFrame->page() : nullptr)
-            loadParameters.userContentControllerIdentifier = webPage->userContentControllerIdentifier();
-#endif
-    }
-
     // FIXME: All loaders should provide their origin if navigation mode is cors/no-cors/same-origin.
     // As a temporary approach, we use the document origin if available or the HTTP Origin header otherwise.
     if (RefPtr loader = dynamicDowncast<SubresourceLoader>(resourceLoader)) {
@@ -565,13 +565,7 @@ void WebLoaderStrategy::scheduleLoadFromNetworkProcess(ResourceLoader& resourceL
             loadParameters.topOrigin = resourceLoader.documentLoader()->triggeringAction().requester()->topOrigin.ptr();
         else
             loadParameters.topOrigin = SecurityOrigin::create(request.url());
-    } else if (document) {
-        loadParameters.topOrigin = document->topOrigin();
-        loadParameters.hasUnpartitionedStorageAccess = document->hasUnpartitionedStorageAccess();
     }
-
-    if (document)
-        loadParameters.documentURL = document->url();
 
     if (loadParameters.options.mode != FetchOptions::Mode::Navigate) {
         ASSERT(loadParameters.sourceOrigin);
@@ -904,20 +898,11 @@ void WebLoaderStrategy::loadResourceSynchronously(FrameLoader& frameLoader, WebC
 
     loadParameters.options = options;
     loadParameters.sourceOrigin = document->securityOrigin();
-    loadParameters.topOrigin = document->topOrigin();
-    loadParameters.frameURL = document->url();
-#if ENABLE(CONTENT_EXTENSIONS) || (ENABLE(CONTENT_FILTERING) && HAVE(WEBCONTENTRESTRICTIONS))
-    loadParameters.mainDocumentURL = page->mainFrameURL();
-#endif
     if (!document->shouldBypassMainWorldContentSecurityPolicy()) {
         if (CheckedPtr contentSecurityPolicy = document->contentSecurityPolicy())
             loadParameters.cspResponseHeaders = contentSecurityPolicy->responseHeaders();
     }
     loadParameters.originalRequestHeaders = originalRequestHeaders;
-#if ENABLE(APP_BOUND_DOMAINS)
-    if (webFrame)
-        loadParameters.isNavigatingToAppBoundDomain = webFrame->isTopFrameNavigatingToAppBoundDomain();
-#endif
     addParametersShared(protect(webFrame->coreLocalFrame()).get(), loadParameters);
 
     data.shrink(0);
@@ -980,25 +965,16 @@ bool WebLoaderStrategy::addDeferredFetch(LocalFrame& frame, DeferredFetchIdentif
         .webPageID = webPage->identifier(),
         .webFrameID = webFrame->frameID(),
         .request = request,
-        .topOrigin = document->topOrigin(),
         .sourceOrigin = document->securityOrigin(),
         .parentPID = legacyPresentingApplicationPID(),
         .storedCredentialsPolicy = options.credentials == FetchOptions::Credentials::Omit ? StoredCredentialsPolicy::DoNotUse : StoredCredentialsPolicy::Use,
         .shouldClearReferrerOnHTTPSToHTTPRedirect = shouldClearReferrerOnHTTPSToHTTPRedirect(&frame),
-#if ENABLE(APP_BOUND_DOMAINS)
-        .isNavigatingToAppBoundDomain = webFrame->isTopFrameNavigatingToAppBoundDomain(),
-#endif
         .identifier = ResourceLoaderIdentifier::generate(),
         .options = options,
         .cspResponseHeaders = WTF::move(cspResponseHeaders),
-        .frameURL = document->url(),
     };
     loadParameters.createSandboxExtensionHandlesIfNecessary();
     addParametersShared(&frame, loadParameters);
-#if ENABLE(CONTENT_EXTENSIONS) || (ENABLE(CONTENT_FILTERING) && HAVE(WEBCONTENTRESTRICTIONS))
-    if (RefPtr page = document->page())
-        loadParameters.mainDocumentURL = page->mainFrameURL();
-#endif
 
     Ref connection = WebProcess::singleton().ensureNetworkProcessConnection().connection();
     connection->send(Messages::NetworkConnectionToWebProcess::AddDeferredFetch(reservationIdentifier, WTF::move(loadParameters)), 0);
