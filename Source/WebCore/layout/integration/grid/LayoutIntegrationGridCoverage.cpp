@@ -72,7 +72,6 @@ enum class GridAvoidanceReason : uint8_t {
     GridItemHasUnsupportedMaxHeight,
     GridItemHasUnsupportedWritingMode,
     GridItemHasRTLDirection,
-    GridItemHasAspectRatio,
     GridItemHasUnsupportedInlineAxisAlignment,
     GridItemHasUnsupportedBlockAxisAlignment,
     GridItemHasNonVisibleOverflow,
@@ -516,9 +515,6 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
                 ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::RelativeGridItemHasPercentageInset, reasons, reasonCollectionMode);
         }
 
-        if (gridItemStyle->aspectRatio().hasRatio())
-            ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridItemHasAspectRatio, reasons, reasonCollectionMode);
-
         if (!gridItemStyle->isOverflowVisible())
             ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridItemHasNonVisibleOverflow, reasons, reasonCollectionMode);
 
@@ -648,9 +644,6 @@ static void printReason(GridAvoidanceReason reason, TextStream& stream)
         break;
     case GridAvoidanceReason::GridItemHasRTLDirection:
         stream << "grid item has RTL direction";
-        break;
-    case GridAvoidanceReason::GridItemHasAspectRatio:
-        stream << "grid item has aspect-ratio";
         break;
     case GridAvoidanceReason::GridItemHasUnsupportedInlineAxisAlignment:
         stream << "grid item has unsupported inline-axis alignment";
