@@ -651,6 +651,7 @@ class TestExpectedBuildSteps(unittest.TestCase):
             'set-credential-helper',
             'checkout-source',
             'fetch-branch-references',
+            'set-base-revision-from-post-commit-builder',
             'checkout-specific-revision',
             'show-identifier',
             'show-webkit-version',
