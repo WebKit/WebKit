@@ -2696,7 +2696,27 @@ bool RenderBox::sizesLogicalWidthToFitContent() const
             return false;
         }
     };
-    if (logicalWidth.isAuto() && !isStretchingColumnFlexItem() && isIntrinsicWidthElement())
+
+    // https://drafts.csswg.org/css-align-3/#valdef-justify-self-stretch
+    auto stretchesAsBlockLevelWidget = [&] {
+        if (isInline() || isFloatingOrOutOfFlowPositioned() || isAnonymous())
+            return false;
+
+        // https://html.spec.whatwg.org/multipage/rendering.html#the-fieldset-and-legend-elements
+        if (elementName() == ElementName::HTML_legend)
+            return false;
+
+        CheckedPtr blockContainer = dynamicDowncast<RenderBlockFlow>(containingBlock());
+        if (!blockContainer)
+            return false;
+
+        if (style.marginStart(blockContainer->writingMode()).isAuto() || style.marginEnd(blockContainer->writingMode()).isAuto())
+            return false;
+
+        SUPPRESS_UNCHECKED_ARG return style.justifySelf().resolve(&blockContainer->style()).isStretch();
+    };
+
+    if (logicalWidth.isAuto() && !isStretchingColumnFlexItem() && isIntrinsicWidthElement() && !stretchesAsBlockLevelWidget())
         return true;
 
     if (isHorizontalWritingMode() != containingBlock()->isHorizontalWritingMode())
