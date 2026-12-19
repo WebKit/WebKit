@@ -1129,10 +1129,17 @@ void RenderTreeBuilder::reportVisuallyNonEmptyContent(const RenderElement& paren
     if (m_view->frameView().hasEnoughContentForVisualMilestones())
         return;
 
-    if (is<RenderText>(child)) {
-        // FIXME: Find out how to increment the visually non empty character count when the font becomes available.
-        if (parent.usedStyle().visibility() == UsedVisibility::Visible && !parent.style().fontCascade().isLoadingCustomFonts())
-            m_view->frameView().incrementVisuallyNonEmptyCharacterCount(downcast<RenderText>(child).text());
+    if (CheckedPtr textRenderer = dynamicDowncast<RenderText>(child)) {
+        if (parent.usedStyle().visibility() != UsedVisibility::Visible)
+            return;
+        if (parent.style().fontCascade().isLoadingCustomFonts()) {
+            // Count the text once its font has loaded.
+            if (!m_view->frameView().isVisuallyNonEmpty())
+                m_view->frameView().addTextRendererWaitingForWebFont(*textRenderer);
+            return;
+        }
+        m_view->frameView().removeTextRendererWaitingForWebFont(*textRenderer);
+        m_view->frameView().incrementVisuallyNonEmptyCharacterCount(textRenderer->text());
         return;
     }
     if (isAnyOf<RenderHTMLCanvas, RenderEmbeddedObject>(child)) {

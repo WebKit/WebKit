@@ -1,0 +1,5 @@
+PASS paintEntry.startTime < timestamps[slowScriptCount - 1] is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

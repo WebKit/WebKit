@@ -68,6 +68,7 @@ class RenderLayerModelObject;
 class RenderObject;
 class RenderReplaced;
 class RenderScrollbarPart;
+class RenderText;
 class RenderView;
 class RenderWidget;
 class ScrollingCoordinator;
@@ -209,7 +210,7 @@ public:
 #endif
 
     void clear();
-    NODELETE void resetLayoutMilestones();
+    void resetLayoutMilestones();
 
     // This represents externally-imposed transparency. iframes are transparent by default, but that's handled in RenderView::shouldPaintBaseBackground().
     NODELETE WEBCORE_EXPORT bool isTransparent() const;
@@ -486,6 +487,8 @@ public:
 
     inline void incrementVisuallyNonEmptyCharacterCount(const String&); // Defined in LocalFrameViewInlines.h
     inline void incrementVisuallyNonEmptyPixelCount(const IntSize&); // Defined in LocalFrameViewInlines.h
+    void addTextRendererWaitingForWebFont(const RenderText&);
+    void removeTextRendererWaitingForWebFont(const RenderText&);
     bool isVisuallyNonEmpty() const { return m_contentQualifiesAsVisuallyNonEmpty; }
 
     inline bool hasEnoughContentForVisualMilestones() const; // Defined in LocalFrameViewInlines.h
@@ -828,6 +831,7 @@ private:
     NODELETE bool isFlippedDocument() const final;
 
     NODELETE void incrementVisuallyNonEmptyCharacterCountSlowCase(const String&);
+    void countTextRenderersWithLoadedWebFonts();
 
     void reset();
     void init();
@@ -1074,6 +1078,7 @@ private:
     unsigned m_visuallyNonEmptyCharacterCount { 0 };
     unsigned m_visuallyNonEmptyPixelCount { 0 };
     unsigned m_textRendererCountForVisuallyNonEmptyCharacters { 0 };
+    SingleThreadWeakHashSet<RenderText> m_textRenderersWaitingForWebFonts;
     int m_headerHeight { 0 };
     int m_footerHeight { 0 };
 
