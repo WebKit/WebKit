@@ -2100,8 +2100,10 @@ void AXCoreObject::appendRadioButtonDescendants(AXCoreObject& parent, Accessibil
     for (const auto& child : borrow(childrenCopy)) {
         if (child->isRadioButton())
             linkedUIElements.append(child);
-        else
+        else if (child->role() != AccessibilityRole::RadioGroup) {
+            // The radios of a nested radiogroup belong to that group, not this one.
             appendRadioButtonDescendants(child.get(), linkedUIElements);
+        }
     }
 }
 
