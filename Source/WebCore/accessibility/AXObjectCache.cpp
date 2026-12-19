@@ -133,7 +133,6 @@
 #include "RenderImage.h"
 #include "RenderLayer.h"
 #include "RenderLineBreak.h"
-#include "RenderListBox.h"
 #include "RenderListItem.h"
 #include "RenderMathMLOperator.h"
 #include "RenderMeter.h"

@@ -76,7 +76,6 @@
 #include "RenderLayerCompositor.h"
 #include "RenderLayerModelObject.h"
 #include "RenderLayerScrollableArea.h"
-#include "RenderListBox.h"
 #include "RenderListItem.h"
 #include "RenderMathMLBlock.h"
 #include "RenderMathMLOperator.h"
@@ -241,7 +240,7 @@ static bool isReplacedElement(const RenderElement& renderer)
 
 static bool isFormControl(const RenderElement& renderer)
 {
-    return is<RenderTextControl>(renderer) || is<RenderMenuList>(renderer) || is<RenderListBox>(renderer);
+    return is<RenderTextControl>(renderer) || is<RenderMenuList>(renderer);
 }
 
 #if ENABLE(MATHML)
@@ -291,10 +290,8 @@ void StyleChangeInvalidation::updateForInitialStyle()
         invalidateMathMLContent(nullptr);
 #endif
     // A new text control updates its placeholder visibility from RenderTreeUpdater::Observers::didCreateRenderer().
-    if (isFormControl(m_renderer)) {
+    if (isFormControl(m_renderer))
         updateMenuListOptionsWidth(nullptr);
-        updateListBoxOptionsWidth(nullptr);
-    }
 
     // As invalidateViewAfterChange().
 #if ENABLE(ADAPTIVE_DARK_MODE)
@@ -922,16 +919,6 @@ void StyleChangeInvalidation::updateMenuListOptionsWidth(const Style::ComputedSt
     menuList->updateOptionsWidth();
 }
 
-void StyleChangeInvalidation::updateListBoxOptionsWidth(const Style::ComputedStyle* oldStyle)
-{
-    CheckedPtr listBox = dynamicDowncast<RenderListBox>(m_renderer);
-    if (!listBox)
-        return;
-    if (oldStyle && oldStyle->fontCascadeEqual(protect(listBox->style())) && oldStyle->textTransform() == listBox->style().textTransform())
-        return;
-    listBox->updateOptionsWidth();
-}
-
 void StyleChangeInvalidation::invalidateAsInitialContainingBlockAfterChange(const Style::ComputedStyle& oldStyle)
 {
     ASSERT(isInitialContainingBlock(m_renderer));
@@ -948,16 +935,12 @@ void StyleChangeInvalidation::invalidateAsInitialContainingBlockAfterChange(cons
         renderView->frameView().topContentDirectionDidChange();
 }
 
-// Menu lists and list boxes size themselves to their options, and text controls lay out the inner renderers of their shadow tree.
+// Menu lists size themselves to their options, and text controls lay out the inner renderers of their shadow tree.
 void StyleChangeInvalidation::invalidateFormControlInnerContentAfterChange(const Style::ComputedStyle& oldStyle)
 {
     ASSERT(isFormControl(m_renderer));
     if (is<RenderMenuList>(m_renderer)) {
         updateMenuListOptionsWidth(&oldStyle);
-        return;
-    }
-    if (is<RenderListBox>(m_renderer)) {
-        updateListBoxOptionsWidth(&oldStyle);
         return;
     }
     CheckedRef textControl = downcast<RenderTextControl>(m_renderer);
@@ -1961,14 +1944,6 @@ void StyleChangeInvalidation::invalidateAsScrollContainerAfterChange(const Style
             layer->updateScrollbarSteps();
     };
     updateScrollbarSteps();
-
-    auto updateListBoxScrollbarOrientation = [&] {
-        CheckedPtr listBox = dynamicDowncast<RenderListBox>(*layerModelObject);
-        if (!listBox || !listBox->hasScrollbar() || oldStyle.writingMode() == newStyle->writingMode())
-            return;
-        listBox->setHasScrollbar(listBox->scrollbarOrientationForWritingMode());
-    };
-    updateListBoxScrollbarOrientation();
 
     CheckedPtr box = dynamicDowncast<RenderBox>(*layerModelObject);
     CheckedPtr layer = layerModelObject->layer();

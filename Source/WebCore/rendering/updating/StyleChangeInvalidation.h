@@ -90,7 +90,6 @@ private:
 #endif
     void updateTableLayout(const Style::ComputedStyle* oldStyle);
     void updateMenuListOptionsWidth(const Style::ComputedStyle* oldStyle);
-    void updateListBoxOptionsWidth(const Style::ComputedStyle* oldStyle);
     void invalidateAsInitialContainingBlockAfterChange(const Style::ComputedStyle& oldStyle);
 
     void invalidateFormControlInnerContentAfterChange(const Style::ComputedStyle& oldStyle);

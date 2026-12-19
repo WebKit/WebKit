@@ -35,6 +35,7 @@
 #include "GeometryUtilities.h"
 #include "GraphicsContext.h"
 #include "HTMLNames.h"
+#include "HTMLSelectElement.h"
 #include "InlineIteratorBoxInlines.h"
 #include "InlineIteratorInlineBox.h"
 #include "InlineIteratorLineBox.h"
@@ -46,7 +47,6 @@
 #include "RenderChildIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
-#include "RenderListBox.h"
 #include "RenderObjectDocument.h"
 #include "RenderSVGModelObject.h"
 #include "RenderTheme.h"
@@ -423,37 +423,12 @@ void OutlinePainter::collectFocusRingRects(const RenderElement& renderer, Vector
         collectFocusRingRectsForInline(downcast<RenderBoxModelObject>(renderer), rects, additionalOffset, paintContainer);
         return;
     }
-    if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(renderer)) {
-        if (collectFocusRingRectsForListBox(*listBox, rects, additionalOffset, paintContainer))
-            return;
-    }
     if (CheckedPtr block = dynamicDowncast<RenderBlock>(renderer)) {
         if (collectFocusRingRectsForBlock(*block, rects, additionalOffset, paintContainer))
             return;
     }
     if (CheckedPtr box = dynamicDowncast<RenderBox>(renderer))
         appendIfNotEmpty(rects, { additionalOffset, box->borderBoxSize() }, box.get());
-}
-
-bool OutlinePainter::collectFocusRingRectsForListBox(const RenderListBox& renderer, Vector<FocusRingRect>& rects, const LayoutPoint& additionalOffset, const RenderLayerModelObject*)
-{
-    auto& state = renderer.selectState();
-    if (!state.allowsNonContiguousSelection)
-        return false;
-
-    // Focus the last selected item.
-    if (state.activeSelectionEndIndex >= 0) {
-        rects.append({ snappedIntRect(renderer.itemBoundingBoxRect(additionalOffset, state.activeSelectionEndIndex)), nullptr });
-        return true;
-    }
-
-    // No selected items, find the first non-disabled item.
-    auto firstEnabledOptionIndex = state.items.findIf([](auto& item) {
-        return item.kind == RenderListBox::Item::Kind::Option && !item.isDisabled;
-    });
-    if (firstEnabledOptionIndex != notFound)
-        rects.append({ renderer.itemBoundingBoxRect(additionalOffset, firstEnabledOptionIndex), nullptr });
-    return true;
 }
 
 void OutlinePainter::collectFocusRingRectsForInline(const RenderBoxModelObject& renderer, Vector<FocusRingRect>& rects, const LayoutPoint& additionalOffset, const RenderLayerModelObject* paintContainer)

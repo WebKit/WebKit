@@ -544,8 +544,7 @@ static void paintDebugBoxShadowIfApplicable(const RenderBlock& block, GraphicsCo
 void BlockPainter::paintContentsAndDecorations(const DisplayIterator::BlockBox& box, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 {
     CheckedRef block = box.renderer();
-    bool paintsFormControlParts = FormControlPainter::paintsPartsAroundBlock(block);
-    if (paintsFormControlParts && !FormControlPainter::paintBeforeBlock(box, paintInfo, paintOffset))
+    if (FormControlPainter::paintsPartsAroundBlock(block) && !FormControlPainter::paintBeforeBlock(box, paintInfo, paintOffset))
         return;
 
     auto action = paintBeforeContents(box, paintInfo, paintOffset);
@@ -554,9 +553,6 @@ void BlockPainter::paintContentsAndDecorations(const DisplayIterator::BlockBox& 
             paintContents(block, paintInfo, scrolledPaintOffset(block, paintOffset));
         paintAfterContents(box, paintInfo, paintOffset);
     }
-
-    if (paintsFormControlParts)
-        FormControlPainter::paintAfterBlock(box, paintInfo, paintOffset);
 }
 
 LayoutPoint BlockPainter::scrolledPaintOffset(const RenderBlock& block, const LayoutPoint& paintOffset)
@@ -642,8 +638,8 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const DisplayIter
         LOG_WITH_STREAM(EventRegions, stream << "  may have touch-action elements: " << document->mayHaveElementsWithNonAutoTouchAction());
 #endif
 #if ENABLE(WHEEL_EVENT_REGIONS)
-        needsTraverseDescendants |= document->hasWheelEventHandlers() || document->mayHaveListBoxes();
-        LOG_WITH_STREAM(EventRegions, stream << "  has wheel event handlers: " << document->hasWheelEventHandlers() << " may have list boxes: " << document->mayHaveListBoxes());
+        needsTraverseDescendants |= document->hasWheelEventHandlers();
+        LOG_WITH_STREAM(EventRegions, stream << "  has wheel event handlers: " << document->hasWheelEventHandlers());
 #endif
 
 #if ENABLE(EDITABLE_REGION)

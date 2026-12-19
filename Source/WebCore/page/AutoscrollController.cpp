@@ -30,14 +30,12 @@
 #include "AutoscrollController.h"
 
 #include "EventHandler.h"
-#include "HTMLSelectElement.h"
 #include "HitTestResult.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "MouseEventTypes.h"
 #include "Page.h"
 #include "RenderBox.h"
-#include "RenderListBox.h"
 #include "RenderObjectInlines.h"
 #include "RenderView.h"
 #include "ScrollView.h"
@@ -82,9 +80,6 @@ bool AutoscrollController::startAutoscrollForSelection(RenderObject* renderer)
 
     CheckedPtr scrollable = RenderBox::findAutoscrollable(renderer);
     if (!scrollable)
-        scrollable = renderer->isRenderListBox() ? downcast<RenderListBox>(renderer) : nullptr;
-
-    if (!scrollable)
         return false;
 
     auto rendererIsInsideFixedPosition = [renderer] ALWAYS_INLINE_LAMBDA {
@@ -105,33 +100,6 @@ bool AutoscrollController::startAutoscrollForSelection(RenderObject* renderer)
     return true;
 }
 
-// Autoscrolling a list box also changes the selection, which its <select> does.
-static void autoscroll(RenderBox& renderer, const IntPoint& position)
-{
-    if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(renderer)) {
-        protect(listBox->selectElement())->autoscrollListBox();
-        return;
-    }
-    renderer.autoscroll(position);
-}
-
-#if ENABLE(PAN_SCROLLING)
-static void panScroll(RenderBox& renderer, const IntPoint& panStartMousePosition)
-{
-    if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(renderer)) {
-        protect(listBox->selectElement())->panScrollListBox(panStartMousePosition);
-        return;
-    }
-    renderer.panScroll(panStartMousePosition);
-}
-#endif
-
-static void stopAutoscroll(RenderBox& renderer)
-{
-    if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(renderer))
-        protect(listBox->selectElement())->stopListBoxAutoscroll();
-}
-
 void AutoscrollController::stopAutoscrollTimer(bool rendererIsBeingDestroyed)
 {
     CheckedPtr scrollable = m_autoscrollRenderer.get();
@@ -148,9 +116,6 @@ void AutoscrollController::stopAutoscrollTimer(bool rendererIsBeingDestroyed)
             subframe->eventHandler().stopAutoscrollTimer(rendererIsBeingDestroyed);
         return;
     }
-
-    if (!rendererIsBeingDestroyed)
-        stopAutoscroll(*scrollable);
 
 #if ENABLE(PAN_SCROLLING)
     if (panScrollInProgress()) {
@@ -301,7 +266,7 @@ void AutoscrollController::autoscrollTimerFired()
     switch (m_autoscrollType) {
     case AutoscrollType::DragAndDrop:
         if (MonotonicTime::now() - m_dragAndDropAutoscrollStartTime > autoscrollDelay)
-            autoscroll(CheckedRef { *m_autoscrollRenderer }, m_dragAndDropAutoscrollReferencePosition);
+            CheckedRef { *m_autoscrollRenderer }->autoscroll(m_dragAndDropAutoscrollReferencePosition);
         break;
     case AutoscrollType::Selection: {
         if (!frame->eventHandler().shouldUpdateAutoscroll()) {
@@ -311,7 +276,7 @@ void AutoscrollController::autoscrollTimerFired()
 #if ENABLE(DRAG_SUPPORT)
         frame->eventHandler().updateSelectionForMouseDrag();
 #endif
-        autoscroll(CheckedRef { *m_autoscrollRenderer }, frame->eventHandler().targetPositionInWindowForSelectionAutoscroll());
+        CheckedRef { *m_autoscrollRenderer }->autoscroll(frame->eventHandler().targetPositionInWindowForSelectionAutoscroll());
         break;
     }
     case AutoscrollType::None:
@@ -328,7 +293,7 @@ void AutoscrollController::autoscrollTimerFired()
         }
         if (RefPtr view = frame->view())
             updatePanScrollState(view.get(), flooredIntPoint(frame->eventHandler().lastKnownMousePosition()));
-        panScroll(CheckedRef { *m_autoscrollRenderer }, m_panScrollStartPos);
+        CheckedRef { *m_autoscrollRenderer }->panScroll(m_panScrollStartPos);
         break;
 #endif
     }
