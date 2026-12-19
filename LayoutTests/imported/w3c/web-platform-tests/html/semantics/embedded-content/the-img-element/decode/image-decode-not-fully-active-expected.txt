@@ -1,0 +1,6 @@
+
+PASS decode() of a loaded image in a removed iframe rejects
+PASS decode() of a loaded image rejects when its iframe is removed afterwards
+PASS decode() of a loaded image in a navigated-away document rejects
+PASS decode() of a loaded image in an iframe whose parent document was navigated away rejects
+

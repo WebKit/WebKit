@@ -640,7 +640,7 @@ void ImageLoader::decode(Ref<DeferredPromise>&& promise)
 {
     m_decodingPromises.append(WTF::move(promise));
 
-    if (!element().document().window()) {
+    if (!protect(element().document())->isFullyActive()) {
         rejectDecodePromises("Inactive document."_s);
         return;
     }
@@ -667,7 +667,7 @@ void ImageLoader::decode()
     if (!hasPendingDecodePromises())
         return;
 
-    if (!element().document().window()) {
+    if (!protect(element().document())->isFullyActive()) {
         rejectDecodePromises("Inactive document."_s);
         return;
     }
