@@ -102,6 +102,41 @@ std::optional<uint8_t> findAVCCMaxNumReorderFrames(std::span<const uint8_t> avcc
     return H264BitstreamParser::parseSpsMaxNumReorderFrames(avcc.subspan(spsStart, *size));
 }
 
+static bool readAVCCParameterSets(BitReader& reader, uint32_t count, Vector<std::span<const uint8_t>>& parameterSets)
+{
+    for (uint32_t index = 0; index < count; ++index) {
+        // unsigned int(16) parameterSetLength, followed by the NAL unit.
+        auto parameterSet = reader.readSpan(reader.readBits(16));
+        if (!reader.ok() || parameterSet.empty())
+            return false;
+        parameterSets.constructAndAppend(parameterSet);
+    }
+    return true;
+}
+
+std::optional<AVCCParameterSets> parseAVCCParameterSets(std::span<const uint8_t> avcc)
+{
+    // ISO/IEC 14496-15 5.3.3.1 AVCDecoderConfigurationRecord.
+    BitReader reader { avcc };
+    // configurationVersion, AVCProfileIndication, profile_compatibility, AVCLevelIndication and reserved(6) -- unused.
+    reader.consumeBits(38);
+
+    AVCCParameterSets result;
+    result.lengthFieldSize = reader.readBits(2) + 1;
+
+    // reserved(3) -- unused.
+    reader.consumeBits(3);
+    if (!readAVCCParameterSets(reader, reader.readBits(5), result.sequenceParameterSets))
+        return std::nullopt;
+
+    if (!readAVCCParameterSets(reader, reader.readBits(8), result.pictureParameterSets))
+        return std::nullopt;
+
+    if (!reader.ok())
+        return std::nullopt;
+    return result;
+}
+
 // Table A-1 of the H.264 spec: MaxDpbMbs for a given level.
 NODELETE static uint64_t maxDpbMbsFromLevelNumber(uint32_t profileIDC, uint32_t levelIDC, bool constraintSet3Flag)
 {

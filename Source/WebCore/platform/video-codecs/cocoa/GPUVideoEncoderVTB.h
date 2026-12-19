@@ -29,6 +29,7 @@
 
 #include "GPUVideoEncoder.h"
 #include <CoreMedia/CMFormatDescription.h>
+#include <wtf/Lock.h>
 
 typedef struct opaqueCMSampleBuffer *CMSampleBufferRef;
 
@@ -44,12 +45,8 @@ public:
 protected:
     GPUVideoEncoderVTB(CreationInfo&&, GPUVideoEncoderCallback&&, GPUVideoEncoderDescriptionCallback&&, GPUVideoEncoderErrorCallback&&);
 
-    bool useAnnexB() const { return m_creationInfo.useAnnexB; }
-    bool needsToSendDescription() const { return m_needsToSendDescription; }
-    void setNeedsToSendDescription(bool value) { m_needsToSendDescription = value; }
-
     void notifyEncodedFrame(std::span<const uint8_t>, const GPUVideoEncoderFrameInfo&);
-    void notifyDescriptionIfNeeded(CMSampleBufferRef, CFStringRef boxName, const PlatformVideoColorSpace&);
+    void notifyDescriptionIfNeeded(CMSampleBufferRef, CFStringRef atomName, const PlatformVideoColorSpace&);
     void notifyError();
     void notifyFrameDropped();
 
@@ -73,7 +70,6 @@ private:
     void configureCompressionSession();
     void setEncoderBitrateBps(uint32_t);
     NODELETE CMVideoCodecType codecType() const;
-    void notifyDescription(std::span<const uint8_t>, const PlatformVideoColorSpace&);
 
     const CreationInfo m_creationInfo;
     const GPUVideoEncoderCallback m_callback;
@@ -81,7 +77,8 @@ private:
     const GPUVideoEncoderErrorCallback m_errorCallback;
     const UniqueRef<GPUVideoEncoderBitrateAdjuster> m_bitrateAdjuster;
 
-    std::atomic<bool> m_needsToSendDescription { true };
+    Lock m_descriptionLock;
+    RetainPtr<CMFormatDescriptionRef> m_lastFormatDescription WTF_GUARDED_BY_LOCK(m_descriptionLock);
 
     RefPtr<VideoEncoderVTBSession> m_encoder WTF_GUARDED_BY_CAPABILITY(queue());
     uint16_t m_width WTF_GUARDED_BY_CAPABILITY(queue()) { 0 };

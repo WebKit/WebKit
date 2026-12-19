@@ -65,7 +65,6 @@ public:
 
     struct CreationInfo {
         VideoCodecType codecType;
-        bool useAnnexB;
         VideoEncoderScalabilityMode scalabilityMode;
         bool isLowLatencyEnabled;
         IntSize size;

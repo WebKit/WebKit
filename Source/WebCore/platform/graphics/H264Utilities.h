@@ -63,6 +63,16 @@ WEBCORE_EXPORT size_t findH264AnnexBSpsIndex(std::span<const uint8_t>, const Vec
 WEBCORE_EXPORT std::optional<uint8_t> findH264AnnexBMaxNumReorderFrames(std::span<const uint8_t>, const Vector<NaluIndex>&);
 WEBCORE_EXPORT std::optional<uint8_t> findAVCCMaxNumReorderFrames(std::span<const uint8_t>);
 
+struct AVCCParameterSets {
+    Vector<std::span<const uint8_t>> sequenceParameterSets;
+    Vector<std::span<const uint8_t>> pictureParameterSets;
+    size_t lengthFieldSize { 0 };
+};
+
+// Parses an "avcC" box (ISO/IEC 14496-15) into its length field size and its sequence and picture parameter set NAL units,
+// in the order they appear in the box.
+WEBCORE_EXPORT std::optional<AVCCParameterSets> parseAVCCParameterSets(std::span<const uint8_t>);
+
 // Stateful H.264 Annex B bitstream parser used to recover the QP of the most recently parsed slice.
 class WEBCORE_EXPORT H264BitstreamParser {
     WTF_MAKE_TZONE_ALLOCATED(H264BitstreamParser);
