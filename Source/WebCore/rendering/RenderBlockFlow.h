@@ -491,8 +491,6 @@ private:
     std::pair<LayoutUnit, LayoutUnit> computeInlineIntrinsicLogicalWidths() const;
     void adjustInitialLetterPosition(RenderBox& childBox, LayoutUnit& logicalTopOffset, LayoutUnit& marginBeforeOffset);
 
-    void setTextBoxTrimForSubtree(const RenderBlockFlow* inlineFormattingContextRootForTextBoxTrimEnd = nullptr);
-    void adjustTextBoxTrimAfterLayout();
     std::pair<float, float> inlineContentTopAndBottomIncludingInkOverflow() const;
 
     void dirtyForLayoutFromPercentageHeightDescendants();

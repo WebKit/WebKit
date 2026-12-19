@@ -200,8 +200,6 @@ public:
     LayoutUnit marginEndForChild(const RenderBoxModelObject& child) const { return child.marginEnd(writingMode()); }
     void setMarginBeforeForChild(RenderBox& child, LayoutUnit value) const { child.setMarginBefore(value, writingMode()); }
     void setMarginAfterForChild(RenderBox& child, LayoutUnit value) const { child.setMarginAfter(value, writingMode()); }
-    LayoutUnit collapsedMarginBeforeForChild(const RenderBox& child) const;
-    LayoutUnit collapsedMarginAfterForChild(const RenderBox& child) const;
 
     std::pair<RenderObject*, RenderElement*> firstLetterAndContainer(RenderObject* skipThisAsFirstLetter = nullptr);
 
@@ -289,8 +287,6 @@ protected:
     void beginUpdateScrollInfoAfterLayoutTransaction();
     void endAndCommitUpdateScrollInfoAfterLayoutTransaction();
 
-    void removeFromUpdateScrollInfoAfterLayoutTransaction();
-
     std::optional<ScrollbarUpdateScope> updateScrollInfoAfterLayout();
 
     void updateFromStyle() override;
@@ -299,8 +295,6 @@ protected:
     virtual void simplifiedNormalFlowLayout();
 
     bool childBoxIsUnsplittableForFragmentation(const RenderBox& child) const;
-
-    static LayoutUnit layoutOverflowLogicalBottom(const RenderBlock&);
 
     virtual void computeInFlowOverflow(LayoutRect contentArea, OptionSet<ComputeOverflowOptions> = { });
     void addOverflowFromOutOfFlowBoxes();
