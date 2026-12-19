@@ -30,8 +30,11 @@
 #include "GPUProcessConnection.h"
 #include <WebCore/MediaPlayer.h>
 #include <WebCore/MediaPlayerIdentifier.h>
+#include <WebCore/PlatformMediaDecodingType.h>
 #include <wtf/HashMap.h>
+#include <wtf/HashSet.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/text/StringHash.h>
 
 namespace WebCore {
 class MediaPlayerPrivateInterface;
@@ -40,7 +43,6 @@ class MediaPlayerPrivateInterface;
 namespace WebKit {
 
 class MediaPlayerPrivateRemote;
-class RemoteMediaPlayerMIMETypeCache;
 class WebProcess;
 struct PlatformTextTrackData;
 struct TrackPrivateRemoteConfiguration;
@@ -65,8 +67,6 @@ public:
 
     std::optional<WebCore::MediaPlayerIdentifier> findRemotePlayerId(const WebCore::MediaPlayerPrivateInterface*);
 
-    RemoteMediaPlayerMIMETypeCache& typeCache(WebCore::MediaPlayerEnums::MediaEngineIdentifier);
-
     WTF_ABSTRACT_THREAD_SAFE_REF_COUNTED_AND_CAN_MAKE_WEAK_PTR_IMPL;
 
     void initialize(const WebProcessCreationParameters&);
@@ -83,7 +83,11 @@ private:
     WebCore::MediaPlayer::SupportsType supportsTypeAndCodecs(WebCore::MediaPlayerEnums::MediaEngineIdentifier, const WebCore::MediaEngineSupportParameters&);
     NODELETE bool supportsKeySystem(WebCore::MediaPlayerEnums::MediaEngineIdentifier, const String& keySystem, const String& mimeType);
 
+    using SupportedTypesAndCodecsKey = std::tuple<WebCore::MediaPlayerEnums::MediaEngineIdentifier, String, WebCore::PlatformMediaDecodingType, bool, WebCore::MediaPlaybackTargetType>;
+
     HashMap<WebCore::MediaPlayerIdentifier, ThreadSafeWeakPtr<MediaPlayerPrivateRemote>> m_players;
+    HashMap<WebCore::MediaPlayerEnums::MediaEngineIdentifier, HashSet<String>, WTF::IntHash<WebCore::MediaPlayerEnums::MediaEngineIdentifier>> m_supportedTypes;
+    HashMap<SupportedTypesAndCodecsKey, WebCore::MediaPlayerEnums::SupportsType> m_supportsTypeAndCodecs;
     ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection;
 };
 
