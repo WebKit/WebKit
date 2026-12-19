@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Writing Modes Test: the root element's own writing-mode applies again when propagation from body stops</title>
+<link rel="help" href="https://drafts.csswg.org/css-writing-modes-3/#principal-flow">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#contain-property">
+<meta name="assert" content="When the body element's writing-mode stops propagating to the root element and the viewport, because it is removed or because body gets containment, the principal writing mode is the root element's own writing-mode again.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+html {
+  writing-mode: horizontal-tb;
+}
+body {
+  margin: 0;
+  width: 100px;
+  height: 100px;
+}
+body.vertical {
+  writing-mode: vertical-rl;
+}
+</style>
+<body class="vertical">
+<script>
+// In a horizontal-tb root, body is at the left edge. In a vertical-rl root, it is at the right edge.
+const bodyIsAtLeftEdge = () => document.body.getBoundingClientRect().left == 0;
+
+function reset() {
+  document.body.className = "vertical";
+  document.body.style.contain = "";
+}
+
+test(t => {
+  t.add_cleanup(reset);
+  assert_false(bodyIsAtLeftEdge(), "body's writing-mode propagates");
+  document.body.className = "";
+  assert_true(bodyIsAtLeftEdge(), "html's writing-mode applies");
+  assert_equals(getComputedStyle(document.body).writingMode, "horizontal-tb", "body inherits html's writing-mode");
+}, "Removing writing-mode from body");
+
+test(t => {
+  t.add_cleanup(reset);
+  assert_false(bodyIsAtLeftEdge(), "body's writing-mode propagates");
+  document.body.style.contain = "style";
+  assert_true(bodyIsAtLeftEdge(), "html's writing-mode applies");
+}, "Adding contain: style to body");
+
+test(t => {
+  t.add_cleanup(reset);
+  document.body.style.contain = "style";
+  assert_true(bodyIsAtLeftEdge(), "html's writing-mode applies");
+  document.body.style.contain = "";
+  assert_false(bodyIsAtLeftEdge(), "body's writing-mode propagates");
+}, "Removing contain: style from body");
+</script>
+</body>

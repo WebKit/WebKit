@@ -75,6 +75,7 @@
 #include "StyleBuilderState.h"
 #include "StyleableInlines.h"
 #include "StyleContainmentCheckerInlines.h"
+#include "StyleDocumentScope.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+InitialInlines.h"
 #include "StyleComputedStyle+SettersInlines.h"
@@ -1408,6 +1409,9 @@ void Adjuster::propagateToDocumentElementAndInitialContainingBlock(Update& updat
     auto writingMode = [&] {
         if (shouldPropagateFromBody && bodyStyle && bodyStyle->hasExplicitlySetWritingMode())
             return bodyStyle->writingMode().computedWritingMode();
+        // The document element's style may hold a writing mode that was propagated from the body.
+        if (auto computedWritingMode = document.styleScope().documentElementComputedWritingMode())
+            return *computedWritingMode;
         if (documentElementStyle->hasExplicitlySetWritingMode())
             return documentElementStyle->writingMode().computedWritingMode();
         return ComputedStyle::initialWritingMode();
@@ -1462,17 +1466,22 @@ void Adjuster::propagateToDocumentElementAndInitialContainingBlock(Update& updat
     }
 }
 
-std::unique_ptr<Style::ComputedStyle> Adjuster::restoreUsedDocumentElementStyleToComputed(const Style::ComputedStyle& style)
+std::unique_ptr<Style::ComputedStyle> Adjuster::restoreUsedDocumentElementStyleToComputed(const Style::ComputedStyle& style, std::optional<StyleWritingMode> computedWritingMode)
 {
-    if (style.writingMode().computedWritingMode() == ComputedStyle::initialWritingMode() && style.writingMode().computedTextDirection() == ComputedStyle::initialDirection())
+    auto writingMode = [&] {
+        if (!style.hasExplicitlySetWritingMode())
+            return ComputedStyle::initialWritingMode();
+        // An explicitly set writing mode may still have been replaced by the one propagated from the body.
+        return computedWritingMode.value_or(style.writingMode().computedWritingMode());
+    }();
+    auto direction = style.hasExplicitlySetDirection() ? style.writingMode().computedTextDirection() : ComputedStyle::initialDirection();
+
+    if (writingMode == style.writingMode().computedWritingMode() && direction == style.writingMode().computedTextDirection())
         return { };
 
     auto adjusted = Style::ComputedStyle::clonePtr(style);
-    if (!style.hasExplicitlySetWritingMode())
-        adjusted->setWritingMode(ComputedStyle::initialWritingMode());
-    if (!style.hasExplicitlySetDirection())
-        adjusted->setDirection(ComputedStyle::initialDirection());
-
+    adjusted->setWritingMode(writingMode);
+    adjusted->setDirection(direction);
     return adjusted;
 }
 
