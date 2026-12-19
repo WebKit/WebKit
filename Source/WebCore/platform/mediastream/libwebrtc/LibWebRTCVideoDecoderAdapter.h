@@ -49,15 +49,6 @@ public:
         String codec;
         WebCore::VideoDecoder::HardwareAcceleration hardwareAcceleration { WebCore::VideoDecoder::HardwareAcceleration::No };
         bool isVP9 { false };
-
-        Description isolatedCopy() &&
-        {
-            return {
-                .codec = WTF::move(codec).isolatedCopy(),
-                .hardwareAcceleration = hardwareAcceleration,
-                .isVP9 = isVP9
-            };
-        }
     };
 
     explicit LibWebRTCVideoDecoderAdapter(Description&&);
@@ -79,5 +70,7 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::LibWebRTCVideoDecoderAdapter::Description> = true;
 
 #endif // USE(LIBWEBRTC) && PLATFORM(COCOA)

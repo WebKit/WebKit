@@ -34,17 +34,8 @@ struct RsaOtherPrimesInfo {
     String r;
     String d;
     String t;
-
-    RsaOtherPrimesInfo isolatedCopy() &&;
 };
 
-inline RsaOtherPrimesInfo RsaOtherPrimesInfo::isolatedCopy() &&
-{
-    return {
-        crossThreadCopy(WTF::move(r)),
-        crossThreadCopy(WTF::move(d)),
-        crossThreadCopy(WTF::move(t))
-    };
-}
-
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::RsaOtherPrimesInfo> = true;

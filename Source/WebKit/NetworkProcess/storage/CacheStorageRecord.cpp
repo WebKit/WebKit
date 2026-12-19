@@ -59,32 +59,4 @@ void CacheStorageRecordInformation::updateVaryHeaders(const WebCore::ResourceReq
         m_varyHeaders = { };
 }
 
-CacheStorageRecordInformation CacheStorageRecordInformation::isolatedCopy() &&
-{
-    return {
-        crossThreadCopy(WTF::move(m_key)),
-        m_insertionTime,
-        m_identifier,
-        m_updateResponseCounter,
-        m_size,
-        crossThreadCopy(WTF::move(m_url)),
-        m_hasVaryStar,
-        crossThreadCopy(WTF::move(m_varyHeaders))
-    };
-}
-
-CacheStorageRecordInformation CacheStorageRecordInformation::isolatedCopy() const &
-{
-    return {
-        crossThreadCopy(m_key),
-        m_insertionTime,
-        m_identifier,
-        m_updateResponseCounter,
-        m_size,
-        crossThreadCopy(m_url),
-        m_hasVaryStar,
-        crossThreadCopy(m_varyHeaders)
-    };
-}
-
 } // namespace WebKit

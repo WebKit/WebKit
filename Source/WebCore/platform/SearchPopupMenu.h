@@ -33,8 +33,6 @@ class PopupMenu;
 struct RecentSearch {
     String string;
     WallTime time;
-
-    RecentSearch isolatedCopy() const { return { string.isolatedCopy(), time }; }
 };
 
 class SearchPopupMenu : public RefCounted<SearchPopupMenu> {
@@ -47,3 +45,5 @@ public:
 };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::RecentSearch> = true;

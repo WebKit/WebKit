@@ -41,19 +41,6 @@ struct NotificationOptionsPayload {
     String dataJSONString;
     std::optional<bool> silent;
 
-    NotificationOptionsPayload isolatedCopy() &&
-    {
-        return NotificationOptionsPayload {
-            dir,
-            WTF::move(lang).isolatedCopy(),
-            WTF::move(body).isolatedCopy(),
-            WTF::move(tag).isolatedCopy(),
-            WTF::move(icon).isolatedCopy(),
-            WTF::move(dataJSONString).isolatedCopy(),
-            silent
-        };
-    }
-
 #if ENABLE(DECLARATIVE_WEB_PUSH)
 #if PLATFORM(COCOA)
     static std::optional<NotificationOptionsPayload> fromDictionary(NSDictionary *);
@@ -63,3 +50,5 @@ struct NotificationOptionsPayload {
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::NotificationOptionsPayload> = true;

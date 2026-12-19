@@ -44,9 +44,6 @@ struct FileInformation {
     String path;
     String relativePath;
     String displayName;
-
-    FileInformation isolatedCopy() const & { return { path.isolatedCopy(), relativePath.isolatedCopy(), displayName.isolatedCopy() }; }
-    FileInformation isolatedCopy() && { return { WTF::move(path).isolatedCopy(), relativePath.isolatedCopy(), WTF::move(displayName).isolatedCopy() }; }
 };
 
 static void appendDirectoryFiles(const String& directory, const String& relativePath, Vector<FileInformation>& files)
@@ -100,7 +97,7 @@ void DirectoryFileListCreator::start(Document* document, const Vector<FileChoose
     // Resolve directories on a background thread to avoid blocking the main thread.
     protect(m_workQueue)->dispatch([this, protectedThis = Ref { *this }, document = RefPtr { document }, paths = crossThreadCopy(paths)]() mutable {
         auto files = gatherFileInformation(paths);
-        callOnMainThread([this, protectedThis = WTF::move(protectedThis), document = WTF::move(document), files = crossThreadCopy(files)]() mutable {
+        callOnMainThread([this, protectedThis = WTF::move(protectedThis), document = WTF::move(document), files = WTF::move(files)] mutable {
             if (auto completionHandler = std::exchange(m_completionHandler, nullptr))
                 completionHandler(toFileList(document.get(), files));
         });

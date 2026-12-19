@@ -33,9 +33,6 @@
 namespace WebCore {
 
 struct CookieInit {
-    CookieInit isolatedCopy() const & { return { name.isolatedCopy(), value.isolatedCopy(), expires, domain.isolatedCopy(), path.isolatedCopy(), sameSite, maxAge }; }
-    CookieInit isolatedCopy() && { return { WTF::move(name).isolatedCopy(), WTF::move(value).isolatedCopy(), expires, WTF::move(domain).isolatedCopy(), WTF::move(path).isolatedCopy(), sameSite, maxAge }; }
-
     String name;
     String value;
     std::optional<DOMHighResTimeStamp> expires { }; // Milliseconds
@@ -46,3 +43,5 @@ struct CookieInit {
 };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::CookieInit> = true;

@@ -39,9 +39,8 @@ struct PushSubscriptionData {
     Vector<uint8_t> serverVAPIDPublicKey;
     Vector<uint8_t> clientECDHPublicKey;
     Vector<uint8_t> sharedAuthenticationSecret;
-
-    WEBCORE_EXPORT PushSubscriptionData isolatedCopy() const &;
-    WEBCORE_EXPORT PushSubscriptionData isolatedCopy() &&;
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PushSubscriptionData> = true;

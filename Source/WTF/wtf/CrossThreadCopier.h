@@ -442,6 +442,15 @@ template<typename F, typename S> struct CrossThreadCopierBase<false, false, std:
     }
 };
 
+template<typename K, typename V> struct CrossThreadCopierBase<false, false, KeyValuePair<K, V>> {
+    using Type = KeyValuePair<K, V>;
+    static constexpr bool IsNeeded = CrossThreadCopier<K>::IsNeeded || CrossThreadCopier<V>::IsNeeded;
+    template<typename U> static Type copy(U&& source)
+    {
+        return { CrossThreadCopier<K>::copy(std::forward<U>(source).key), CrossThreadCopier<V>::copy(std::forward<U>(source).value) };
+    }
+};
+
 // Default specialization for std::optional of CrossThreadCopyable class.
 template<typename T> struct CrossThreadCopierBase<false, false, std::optional<T>> {
     using Type = std::optional<T>;

@@ -122,17 +122,11 @@ WEBCORE_EXPORT Record fromCrossThreadRecord(CrossThreadRecord&&);
 struct CacheInfo {
     DOMCacheIdentifier identifier;
     String name;
-
-    CacheInfo isolatedCopy() const & { return { identifier, name.isolatedCopy() }; }
-    CacheInfo isolatedCopy() && { return { identifier, WTF::move(name).isolatedCopy() }; }
 };
 
 struct CacheInfos {
     Vector<CacheInfo> infos;
     uint64_t updateCounter;
-
-    CacheInfos isolatedCopy() const & { return { crossThreadCopy(infos), updateCounter }; }
-    CacheInfos isolatedCopy() && { return { crossThreadCopy(WTF::move(infos)), updateCounter }; }
 };
 
 struct CacheIdentifierOperationResult {
@@ -178,3 +172,6 @@ using CompletionCallback = CompletionHandler<void(std::optional<Error>&&)>;
 } // namespace DOMCacheEngine
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::DOMCacheEngine::CacheInfo> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::DOMCacheEngine::CacheInfos> = true;

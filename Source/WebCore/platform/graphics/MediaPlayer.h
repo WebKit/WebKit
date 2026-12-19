@@ -132,8 +132,6 @@ struct MediaEngineSupportParameters {
 #if ENABLE(WIRELESS_PLAYBACK_TARGET)
     MediaPlaybackTargetType playbackTargetType { MediaPlaybackTargetType::None };
 #endif
-
-    MediaEngineSupportParameters isolatedCopy() const;
 };
 
 struct MediaPlayerEngineSelection {
@@ -987,6 +985,8 @@ inline bool MediaPlayer::hasMediaEngine() const
 }
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::MediaEngineSupportParameters> = true;
 
 using WebCore::TrackID;
 

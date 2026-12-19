@@ -48,9 +48,6 @@ enum class MediaCaptureType : uint8_t {
 };
 
 struct FileChooserFileInfo {
-    FileChooserFileInfo isolatedCopy() const & { return { path.isolatedCopy(), replacementPath.isolatedCopy(), displayName.isolatedCopy() }; }
-    FileChooserFileInfo isolatedCopy() && { return { WTF::move(path).isolatedCopy(), WTF::move(replacementPath).isolatedCopy(), WTF::move(displayName).isolatedCopy() }; }
-
     String path;
     String replacementPath;
     String displayName;
@@ -109,3 +106,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::FileChooserFileInfo> = true;

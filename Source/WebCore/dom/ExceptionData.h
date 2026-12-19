@@ -34,11 +34,10 @@ struct ExceptionData {
     ExceptionCode code;
     String message;
 
-    ExceptionData isolatedCopy() const & { return { code, message.isolatedCopy() }; }
-    ExceptionData isolatedCopy() && { return { code, WTF::move(message).isolatedCopy() }; }
-
     Exception toException() const & { return Exception { code, String { message } }; }
     Exception toException() && { return Exception { code, WTF::move(message) }; }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ExceptionData> = true;

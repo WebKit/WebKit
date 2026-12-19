@@ -30,24 +30,4 @@
 
 namespace WebKit::PCM {
 
-DebugInfo DebugInfo::isolatedCopy() const &
-{
-    return { crossThreadCopy(messages) };
-}
-
-DebugInfo DebugInfo::isolatedCopy() &&
-{
-    return { crossThreadCopy(WTF::move(messages)) };
-}
-
-DebugInfo::Message DebugInfo::Message::isolatedCopy() const &
-{
-    return { messageLevel, message.isolatedCopy() };
-}
-
-DebugInfo::Message DebugInfo::Message::isolatedCopy() &&
-{
-    return { messageLevel, WTF::move(message).isolatedCopy() };
-}
-
 } // namespace WebKit::PCM

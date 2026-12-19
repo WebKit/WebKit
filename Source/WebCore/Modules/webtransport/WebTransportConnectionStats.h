@@ -35,17 +35,8 @@ struct WebTransportConnectionStats {
     WebTransportDatagramStats datagrams { };
     std::optional<uint64_t> estimatedSendRate { };
     bool atSendCapacity { false };
-
-    WebTransportConnectionStats isolatedCopy() const
-    {
-        return {
-            bytesSent,
-            bytesReceived,
-            datagrams,
-            estimatedSendRate,
-            atSendCapacity
-        };
-    }
 };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::WebTransportConnectionStats> = true;

@@ -145,6 +145,25 @@ TEST(WTF_CrossThreadCopier, Pair)
     EXPECT_TRUE(pair2.second.isNull());
 }
 
+TEST(WTF_CrossThreadCopier, KeyValuePair)
+{
+    static_assert(!CrossThreadCopier<KeyValuePair<String, String>>::IsNeeded);
+    static_assert(!CrossThreadCopier<Vector<KeyValuePair<String, URL>>>::IsNeeded);
+
+    KeyValuePair<String, String> pair { "foo"_str, "bar"_str };
+    auto* keyImpl = pair.key.impl();
+    auto* valueImpl = pair.value.impl();
+    auto copy = crossThreadCopy(pair);
+    EXPECT_EQ(copy.key.impl(), keyImpl);
+    EXPECT_EQ(copy.value.impl(), valueImpl);
+
+    auto moved = crossThreadCopy(WTF::move(pair));
+    EXPECT_EQ(moved.key.impl(), keyImpl);
+    EXPECT_EQ(moved.value.impl(), valueImpl);
+    EXPECT_TRUE(pair.key.isNull());
+    EXPECT_TRUE(pair.value.isNull());
+}
+
 TEST(WTF_CrossThreadCopier, Variant)
 {
     Variant<String, URL> variant;

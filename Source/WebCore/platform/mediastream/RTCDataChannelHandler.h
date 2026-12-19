@@ -41,24 +41,7 @@ struct RTCDataChannelInit {
     bool negotiated;
     std::optional<unsigned short> id;
     RTCPriorityType priority { RTCPriorityType::Low };
-
-    RTCDataChannelInit isolatedCopy() const &;
-    RTCDataChannelInit isolatedCopy() &&;
 };
-
-inline RTCDataChannelInit RTCDataChannelInit::isolatedCopy() const &
-{
-    auto copy = *this;
-    copy.protocol = protocol.isolatedCopy();
-    return copy;
-}
-
-inline RTCDataChannelInit RTCDataChannelInit::isolatedCopy() &&
-{
-    auto copy = WTF::move(*this);
-    copy.protocol = WTF::move(copy.protocol).isolatedCopy();
-    return copy;
-}
 
 class RTCDataChannelHandlerClient;
 
@@ -76,5 +59,7 @@ public:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::RTCDataChannelInit> = true;
 
 #endif // ENABLE(WEB_RTC)

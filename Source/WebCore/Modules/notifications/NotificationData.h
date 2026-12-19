@@ -43,9 +43,6 @@ static constexpr Seconds silentPushTimeoutForProduction { 30_s };
 static constexpr Seconds silentPushTimeoutForTesting { 1_s };
 
 struct NotificationData {
-    WEBCORE_EXPORT NotificationData isolatedCopy() const &;
-    WEBCORE_EXPORT NotificationData isolatedCopy() &&;
-
 #if PLATFORM(COCOA)
     WEBCORE_EXPORT static std::optional<NotificationData> fromDictionary(NSDictionary *dictionaryRepresentation);
     WEBCORE_EXPORT NSDictionary *dictionaryRepresentation() const;
@@ -71,3 +68,5 @@ struct NotificationData {
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::NotificationData> = true;

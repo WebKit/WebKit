@@ -105,7 +105,7 @@ bool SWClientConnection::postTaskForJob(ServiceWorkerJobIdentifier jobIdentifier
 
 void SWClientConnection::jobRejectedInServer(ServiceWorkerJobIdentifier jobIdentifier, ExceptionData&& exceptionData)
 {
-    postTaskForJob(jobIdentifier, IsJobComplete::Yes, [exceptionData = WTF::move(exceptionData).isolatedCopy()] (auto& job) mutable {
+    postTaskForJob(jobIdentifier, IsJobComplete::Yes, [exceptionData = WTF::move(exceptionData)](auto& job) mutable {
         job.failedWithException(WTF::move(exceptionData).toException());
     });
 }

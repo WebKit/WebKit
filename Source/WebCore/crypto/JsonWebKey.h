@@ -32,31 +32,6 @@
 namespace WebCore {
 
 struct JsonWebKey {
-    JsonWebKey isolatedCopy() &&
-    {
-        return {
-            crossThreadCopy(WTF::move(kty)),
-            crossThreadCopy(WTF::move(use)),
-            crossThreadCopy(WTF::move(key_ops)),
-            crossThreadCopy(WTF::move(alg)),
-            ext,
-            crossThreadCopy(WTF::move(crv)),
-            crossThreadCopy(WTF::move(x)),
-            crossThreadCopy(WTF::move(y)),
-            crossThreadCopy(WTF::move(d)),
-            crossThreadCopy(WTF::move(n)),
-            crossThreadCopy(WTF::move(e)),
-            crossThreadCopy(WTF::move(p)),
-            crossThreadCopy(WTF::move(q)),
-            crossThreadCopy(WTF::move(dp)),
-            crossThreadCopy(WTF::move(dq)),
-            crossThreadCopy(WTF::move(qi)),
-            crossThreadCopy(WTF::move(oth)),
-            crossThreadCopy(WTF::move(k)),
-            usages,
-        };
-    }
-
     String kty;
     String use;
     std::optional<Vector<String>> key_ops;
@@ -83,3 +58,5 @@ struct JsonWebKey {
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::JsonWebKey> = true;

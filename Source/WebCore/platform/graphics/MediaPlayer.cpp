@@ -426,26 +426,6 @@ const MediaPlayerFactory* MediaPlayer::mediaEngine(const MediaPlayerEngineSelect
     return engines[currentIndex].get();
 }
 
-MediaEngineSupportParameters MediaEngineSupportParameters::isolatedCopy() const
-{
-    return {
-        .platformType = platformType,
-        .type = crossThreadCopy(type),
-        .url = url,
-        .requiresRemotePlayback = requiresRemotePlayback,
-        .supportsLimitedMatroska = supportsLimitedMatroska,
-        .contentTypesRequiringHardwareSupport = crossThreadCopy(contentTypesRequiringHardwareSupport),
-        .allowedMediaContainerTypes = crossThreadCopy(allowedMediaContainerTypes),
-        .allowedMediaCodecTypes = crossThreadCopy(allowedMediaCodecTypes),
-        .allowedMediaVideoCodecIDs = allowedMediaVideoCodecIDs,
-        .allowedMediaAudioCodecIDs = allowedMediaAudioCodecIDs,
-        .allowedMediaCaptionFormatTypes = allowedMediaCaptionFormatTypes,
-#if ENABLE(WIRELESS_PLAYBACK_TARGET)
-        .playbackTargetType = playbackTargetType,
-#endif
-    };
-}
-
 static const MediaPlayerFactory* bestMediaEngineForSupportParameters(const MediaEngineSupportParameters& parameters, const MediaPlayerEngineSelection& selection, const WeakHashSet<const MediaPlayerFactory>& attemptedEngines = { }, const MediaPlayerFactory* current = nullptr)
 {
     if (!parameters.type && parameters.platformType == PlatformMediaDecodingType::FileOrHLS)

@@ -40,11 +40,6 @@ CertificateInfo::CertificateInfo(int verificationError, CertificateChain&& certi
 {
 }
 
-CertificateInfo CertificateInfo::isolatedCopy() const
-{
-    return { m_verificationError, crossThreadCopy(m_certificateChain) };
-}
-
 String CertificateInfo::verificationErrorDescription() const
 {
     return String::fromLatin1(X509_verify_cert_error_string(m_verificationError));

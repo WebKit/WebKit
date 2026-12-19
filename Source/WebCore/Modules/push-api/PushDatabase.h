@@ -53,35 +53,23 @@ struct PushRecord {
     Vector<uint8_t> clientPrivateKey;
     Vector<uint8_t> sharedAuthSecret;
     std::optional<EpochTimeStamp> expirationTime { };
-
-    WEBCORE_EXPORT PushRecord isolatedCopy() const &;
-    WEBCORE_EXPORT PushRecord isolatedCopy() &&;
 };
 
 struct RemovedPushRecord {
     PushSubscriptionIdentifier identifier;
     String topic;
     Vector<uint8_t> serverVAPIDPublicKey;
-
-    WEBCORE_EXPORT RemovedPushRecord isolatedCopy() const &;
-    WEBCORE_EXPORT RemovedPushRecord isolatedCopy() &&;
 };
 
 struct PushSubscriptionSetRecord {
     PushSubscriptionSetIdentifier identifier;
     String securityOrigin;
     bool enabled;
-
-    WEBCORE_EXPORT PushSubscriptionSetRecord isolatedCopy() const &;
-    WEBCORE_EXPORT PushSubscriptionSetRecord isolatedCopy() &&;
 };
 
 struct PushTopics {
     Vector<String> enabledTopics;
     Vector<String> ignoredTopics;
-
-    WEBCORE_EXPORT PushTopics isolatedCopy() const &;
-    WEBCORE_EXPORT PushTopics isolatedCopy() &&;
 };
 
 class PushDatabase : public RefCountedAndCanMakeWeakPtr<PushDatabase> {
@@ -130,3 +118,8 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PushRecord> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::RemovedPushRecord> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PushSubscriptionSetRecord> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PushTopics> = true;

@@ -147,8 +147,6 @@ public:
         String currentRemoteDescriptionSdp;
         std::optional<RTCSdpType> pendingRemoteDescriptionSdpType;
         String pendingRemoteDescriptionSdp;
-
-        DescriptionStates isolatedCopy() &&;
     };
     struct TransceiverState {
         String mid;
@@ -293,20 +291,6 @@ private:
 #endif
 };
 
-inline PeerConnectionBackend::DescriptionStates PeerConnectionBackend::DescriptionStates::isolatedCopy() &&
-{
-    return DescriptionStates {
-        signalingState,
-        currentLocalDescriptionSdpType,
-        WTF::move(currentLocalDescriptionSdp).isolatedCopy(),
-        pendingLocalDescriptionSdpType,
-        WTF::move(pendingLocalDescriptionSdp).isolatedCopy(),
-        currentRemoteDescriptionSdpType,
-        WTF::move(currentRemoteDescriptionSdp).isolatedCopy(),
-        pendingRemoteDescriptionSdpType,
-        WTF::move(pendingRemoteDescriptionSdp).isolatedCopy()
-    };
-}
 } // namespace WebCore
 
 namespace WTF {
@@ -325,5 +309,7 @@ struct LogArgument<WebCore::PeerConnectionBackend::TransceiverStates> {
 };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PeerConnectionBackend::DescriptionStates> = true;
 
 #endif // ENABLE(WEB_RTC)

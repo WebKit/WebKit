@@ -45,17 +45,6 @@ struct NotificationPayload {
     std::optional<NotificationOptionsPayload> options;
     bool isMutable { false };
 
-    NotificationPayload isolatedCopy() &&
-    {
-        return NotificationPayload {
-            WTF::move(defaultActionURL),
-            WTF::move(title).isolatedCopy(),
-            appBadge,
-            crossThreadCopy(WTF::move(options)),
-            isMutable
-        };
-    }
-
 #if ENABLE(DECLARATIVE_WEB_PUSH)
     WEBCORE_EXPORT static bool hasDeclarativeMessageHeader(const String& message);
     WEBCORE_EXPORT static ExceptionOr<NotificationPayload> parseJSON(const String&);
@@ -72,3 +61,4 @@ struct NotificationPayload {
 
 } // namespace WebCore
 
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::NotificationPayload> = true;

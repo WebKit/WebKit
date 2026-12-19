@@ -109,7 +109,6 @@ struct RTCNetwork {
 
     RTCNetwork() = default;
     explicit RTCNetwork(String&& name, String&& description, IPAddress prefix, int prefixLength, int type, uint16_t id, int preference, bool active, bool ignored, int scopeID, Vector<InterfaceAddress>&& ips);
-    RTCNetwork isolatedCopy() const;
 
     std::unique_ptr<webrtc::Network> value() const;
 
@@ -130,5 +129,6 @@ struct RTCNetwork {
 
 template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::WebRTCNetwork::IPAddress> = true;
 template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::WebRTCNetwork::InterfaceAddress> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::RTCNetwork> = true;
 
 #endif // USE(LIBWEBRTC)

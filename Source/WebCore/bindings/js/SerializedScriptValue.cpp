@@ -3881,7 +3881,7 @@ SerializedScriptValueInternals SerializedScriptValueInternals::clone() const
         .arrayBufferContentsArray = copyArrayBufferContentsArray(arrayBufferContentsArray),
 #if ENABLE(WEB_RTC)
         .detachedRTCDataChannels = detachedRTCDataChannels.map([](const auto& channel) {
-            return makeUnique<DetachedRTCDataChannel>(channel->identifier, channel->label.isolatedCopy(), channel->options.isolatedCopy(), channel->state);
+            return makeUnique<DetachedRTCDataChannel>(channel->identifier, channel->label.isolatedCopy(), RTCDataChannelInit { channel->options }, channel->state);
         }),
 #endif
 #if ENABLE(WEB_CODECS)

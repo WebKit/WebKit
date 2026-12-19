@@ -87,23 +87,6 @@ std::unique_ptr<webrtc::Network> RTCNetwork::value() const
     return network.Clone();
 }
 
-RTCNetwork RTCNetwork::isolatedCopy() const
-{
-    return RTCNetwork {
-        crossThreadCopy(name),
-        crossThreadCopy(description),
-        prefix,
-        prefixLength,
-        type,
-        id,
-        preference,
-        active,
-        ignored,
-        scopeID,
-        crossThreadCopy(ips)
-    };
-}
-
 namespace WebRTCNetwork {
 
 webrtc::SocketAddress SocketAddress::rtcAddress() const

@@ -57,7 +57,7 @@ WebNotificationClient::~WebNotificationClient()
 bool WebNotificationClient::show(ScriptExecutionContext& context, NotificationData&& notification, RefPtr<NotificationResources>&& resources, CompletionHandler<void()>&& callback)
 {
     bool result;
-    callOnMainRunLoopAndWait([&result, notification = WTF::move(notification).isolatedCopy(), resources = WTF::move(resources), page = m_page, contextIdentifier = context.identifier(), callbackIdentifier = context.addNotificationCallback(WTF::move(callback))]() mutable {
+    callOnMainRunLoopAndWait([&result, notification = WTF::move(notification), resources = WTF::move(resources), page = m_page, contextIdentifier = context.identifier(), callbackIdentifier = context.addNotificationCallback(WTF::move(callback))] mutable {
         result = protect(WebProcess::singleton().notificationManager())->show(WTF::move(notification), WTF::move(resources), RefPtr { page.get() }.get(), [contextIdentifier, callbackIdentifier] {
             ScriptExecutionContext::ensureOnContextThread(contextIdentifier, [callbackIdentifier](auto& context) {
                 if (auto callback = context.takeNotificationCallback(callbackIdentifier))
@@ -70,14 +70,14 @@ bool WebNotificationClient::show(ScriptExecutionContext& context, NotificationDa
 
 void WebNotificationClient::cancel(NotificationData&& notification)
 {
-    callOnMainRunLoopAndWait([notification = WTF::move(notification).isolatedCopy(), page = m_page]() mutable {
+    callOnMainRunLoopAndWait([notification = WTF::move(notification), page = m_page] mutable {
         protect(WebProcess::singleton().notificationManager())->cancel(WTF::move(notification), RefPtr { page.get() }.get());
     });
 }
 
 void WebNotificationClient::notificationObjectDestroyed(NotificationData&& notification)
 {
-    callOnMainRunLoopAndWait([notification = WTF::move(notification).isolatedCopy(), page = m_page]() mutable {
+    callOnMainRunLoopAndWait([notification = WTF::move(notification), page = m_page] mutable {
         protect(WebProcess::singleton().notificationManager())->didDestroyNotification(WTF::move(notification), RefPtr { page.get() }.get());
     });
 }

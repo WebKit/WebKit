@@ -67,15 +67,6 @@ struct GrammarDetail {
     Vector<String> guesses;
     String userDescription;
     String uuid;
-
-    GrammarDetail isolatedCopy() && {
-        return {
-            range,
-            crossThreadCopy(WTF::move(guesses)),
-            WTF::move(userDescription).isolatedCopy(),
-            WTF::move(uuid).isolatedCopy()
-        };
-    }
 };
 
 struct TextCheckingResult {
@@ -83,15 +74,6 @@ struct TextCheckingResult {
     CharacterRange range;
     Vector<GrammarDetail> details;
     String replacement;
-
-    TextCheckingResult isolatedCopy() && {
-        return {
-            type,
-            range,
-            crossThreadCopy(WTF::move(details)),
-            WTF::move(replacement).isolatedCopy()
-        };
-    }
 };
 
 struct TextCheckingGuesses {
@@ -135,3 +117,6 @@ public:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::GrammarDetail> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::TextCheckingResult> = true;

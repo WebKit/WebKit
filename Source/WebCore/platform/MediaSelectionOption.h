@@ -62,9 +62,6 @@ struct MediaSelectionOption {
     {
     }
 
-    MediaSelectionOption isolatedCopy() const & { return { mediaType, displayName.isolatedCopy(), legibleType, languageTag.isolatedCopy() }; }
-    MediaSelectionOption isolatedCopy() && { return { mediaType, WTF::move(displayName).isolatedCopy(), legibleType, WTF::move(languageTag).isolatedCopy() }; }
-
     MediaType mediaType { MediaType::Unknown };
     String displayName;
     LegibleType legibleType { LegibleType::Regular };
@@ -72,3 +69,5 @@ struct MediaSelectionOption {
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::MediaSelectionOption> = true;

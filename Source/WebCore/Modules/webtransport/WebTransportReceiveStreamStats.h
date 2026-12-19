@@ -25,19 +25,15 @@
 
 #pragma once
 
+#include <wtf/Forward.h>
+
 namespace WebCore {
 
 struct WebTransportReceiveStreamStats {
     uint64_t bytesReceived { 0 };
     uint64_t bytesRead { 0 };
-
-    WebTransportReceiveStreamStats isolatedCopy() const
-    {
-        return {
-            bytesReceived,
-            bytesRead
-        };
-    }
 };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::WebTransportReceiveStreamStats> = true;

@@ -364,7 +364,7 @@ void LibWebRTCVideoDecoderAdapterBackend::decoderOutput(std::expected<VideoDecod
 WTF_MAKE_TZONE_ALLOCATED_IMPL(LibWebRTCVideoDecoderAdapter);
 
 LibWebRTCVideoDecoderAdapter::LibWebRTCVideoDecoderAdapter(Description&& description)
-    : m_description(WTF::move(description).isolatedCopy())
+    : m_description(WTF::move(description))
     , m_hardwareAcceleration(m_description.hardwareAcceleration)
     , m_backend(LibWebRTCVideoDecoderAdapterBackend::create(String { m_description.codec }))
 {

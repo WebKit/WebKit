@@ -42,9 +42,6 @@ struct CookieChangeSubscription {
         , url(WTF::move(url))
     { }
 
-    CookieChangeSubscription isolatedCopy() const & { return { name.isolatedCopy(), url.isolatedCopy() }; }
-    CookieChangeSubscription isolatedCopy() && { return { WTF::move(name).isolatedCopy(), WTF::move(url).isolatedCopy() }; }
-
     explicit CookieChangeSubscription(WTF::HashTableDeletedValueType deletedValue)
         : name(deletedValue)
     { }
@@ -81,3 +78,5 @@ template<> struct HashTraits<WebCore::CookieChangeSubscription> : SimpleClassHas
 };
 
 } // namespace WTF
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::CookieChangeSubscription> = true;

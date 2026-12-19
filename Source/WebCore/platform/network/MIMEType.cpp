@@ -312,22 +312,4 @@ String MIMEType::serialize() const
     return builder.toString();
 }
 
-MIMEType MIMEType::isolatedCopy() const &
-{
-    Parameters parameters;
-    parameters.reserveInitialCapacity(m_parameters.size());
-    for (auto& [name, value] : m_parameters)
-        parameters.append({ name.isolatedCopy(), value.isolatedCopy() });
-    return { m_essence.isolatedCopy(), WTF::move(parameters) };
-}
-
-MIMEType MIMEType::isolatedCopy() &&
-{
-    for (auto& [name, value] : m_parameters) {
-        name = WTF::move(name).isolatedCopy();
-        value = WTF::move(value).isolatedCopy();
-    }
-    return { WTF::move(m_essence).isolatedCopy(), WTF::move(m_parameters) };
-}
-
 } // namespace WebCore

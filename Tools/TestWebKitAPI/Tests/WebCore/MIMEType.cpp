@@ -27,6 +27,7 @@
 
 #include "Helpers/Test.h"
 #include <WebCore/MIMEType.h>
+#include <wtf/CrossThreadCopier.h>
 #include <wtf/text/StringBuilder.h>
 
 namespace TestWebKitAPI {
@@ -294,8 +295,8 @@ TEST(MIMEType, Copy)
     auto copy = *mimeType;
     EXPECT_EQ(copy.serialize(), "text/html;charset=gbk;x=\"a b\""_s);
 
-    auto isolatedCopy = mimeType->isolatedCopy();
-    EXPECT_EQ(isolatedCopy.serialize(), "text/html;charset=gbk;x=\"a b\""_s);
+    auto crossThreadCopiedType = crossThreadCopy(*mimeType);
+    EXPECT_EQ(crossThreadCopiedType.serialize(), "text/html;charset=gbk;x=\"a b\""_s);
 
     copy.setCharset("utf-8"_s);
     EXPECT_EQ(copy.serialize(), "text/html;charset=utf-8;x=\"a b\""_s);

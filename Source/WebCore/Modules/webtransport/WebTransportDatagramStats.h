@@ -25,10 +25,12 @@
 
 #pragma once
 
+#include <wtf/Forward.h>
+
 namespace WebCore {
 
-struct WebTransportDatagramStats {
-    WebTransportDatagramStats isolatedCopy() const { return { }; }
-};
+struct WebTransportDatagramStats { };
 
 }
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::WebTransportDatagramStats> = true;

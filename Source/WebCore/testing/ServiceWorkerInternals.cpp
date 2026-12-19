@@ -99,9 +99,9 @@ void ServiceWorkerInternals::schedulePushSubscriptionChangeEvent(PushSubscriptio
     std::optional<PushSubscriptionData> oldSubscriptionData;
 
     if (newSubscription)
-        newSubscriptionData = newSubscription->data().isolatedCopy();
+        newSubscriptionData = newSubscription->data();
     if (oldSubscription)
-        oldSubscriptionData = oldSubscription->data().isolatedCopy();
+        oldSubscriptionData = oldSubscription->data();
 
     callOnMainThread([identifier = m_identifier, newSubscriptionData = WTF::move(newSubscriptionData), oldSubscriptionData = WTF::move(oldSubscriptionData)]() mutable {
         SWContextManager::singleton().firePushSubscriptionChangeEvent(identifier, WTF::move(newSubscriptionData), WTF::move(oldSubscriptionData));

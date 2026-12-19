@@ -48,9 +48,6 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(DOMFileSystem);
 struct ListedChild {
     String filename;
     FileSystem::FileType type;
-
-    ListedChild isolatedCopy() const & { return { filename.isolatedCopy(), type }; }
-    ListedChild isolatedCopy() && { return { WTF::move(filename).isolatedCopy(), type }; }
 };
 
 static std::optional<FileSystem::FileType> fileTypeIgnoringHiddenFiles(const String& fullPath)
@@ -255,7 +252,7 @@ void DOMFileSystem::listDirectory(ScriptExecutionContext& context, FileSystemDir
 
     m_workQueue->dispatch([protectedThis = Ref { *this }, context = Ref { context }, completionHandler = WTF::move(completionHandler), fullPath = crossThreadCopy(WTF::move(fullPath)), directoryVirtualPath = crossThreadCopy(WTF::move(directoryVirtualPath))]() mutable {
         auto listedChildren = listDirectoryWithMetadata(fullPath);
-        callOnMainThread([protectedThis = WTF::move(protectedThis), context = WTF::move(context), completionHandler = WTF::move(completionHandler), listedChildren = crossThreadCopy(WTF::move(listedChildren)), directoryVirtualPath = WTF::move(directoryVirtualPath).isolatedCopy()]() mutable {
+        callOnMainThread([protectedThis = WTF::move(protectedThis), context = WTF::move(context), completionHandler = WTF::move(completionHandler), listedChildren = WTF::move(listedChildren), directoryVirtualPath = WTF::move(directoryVirtualPath).isolatedCopy()] mutable {
             completionHandler(toFileSystemEntries(context, protectedThis, WTF::move(listedChildren), directoryVirtualPath));
         });
     });

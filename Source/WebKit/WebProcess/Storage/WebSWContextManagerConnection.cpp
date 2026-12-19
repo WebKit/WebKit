@@ -422,7 +422,7 @@ void WebSWContextManagerConnection::fireNotificationEvent(ServiceWorkerIdentifie
             callback(result);
         });
     };
-    callOnMainRunLoop([identifier, data = WTF::move(data).isolatedCopy(), eventType, callback = WTF::move(inQueueCallback)]() mutable {
+    callOnMainRunLoop([identifier, data = WTF::move(data), eventType, callback = WTF::move(inQueueCallback)] mutable {
         SWContextManager::singleton().fireNotificationEvent(identifier, WTF::move(data), eventType, WTF::move(callback));
     });
 }

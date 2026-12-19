@@ -35,15 +35,12 @@ struct DebugInfo {
     struct Message {
         JSC::MessageLevel messageLevel;
         String message;
-
-        Message isolatedCopy() const &;
-        Message isolatedCopy() &&;
     };
 
     Vector<Message> messages;
-
-    DebugInfo isolatedCopy() const &;
-    DebugInfo isolatedCopy() &&;
 };
 
 } // namespace WebKit
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::PCM::DebugInfo> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::PCM::DebugInfo::Message> = true;

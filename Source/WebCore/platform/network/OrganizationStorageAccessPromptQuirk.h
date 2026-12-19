@@ -50,23 +50,6 @@ struct OrganizationStorageAccessPromptQuirk {
         { }
 
     OrganizationStorageAccessPromptQuirk() = default;
-    OrganizationStorageAccessPromptQuirk isolatedCopy() const &
-    {
-        return {
-            crossThreadCopy(organizationName),
-            crossThreadCopy(quirkDomains),
-            crossThreadCopy(triggerPages)
-        };
-    }
-
-    OrganizationStorageAccessPromptQuirk isolatedCopy() &&
-    {
-        return {
-            crossThreadCopy(WTF::move(organizationName)),
-            crossThreadCopy(WTF::move(quirkDomains)),
-            crossThreadCopy(WTF::move(triggerPages))
-        };
-    }
 };
 
 inline bool operator==(const OrganizationStorageAccessPromptQuirk& a, const OrganizationStorageAccessPromptQuirk& b)
@@ -92,3 +75,5 @@ namespace WTF {
 template<> struct HashTraits<WebCore::OrganizationStorageAccessPromptQuirk> : WebCore::OrganizationStorageAccessPromptQuirkHashTraits { };
 
 } // namespace WTF
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::OrganizationStorageAccessPromptQuirk> = true;

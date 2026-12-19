@@ -47,9 +47,6 @@ struct PushSubscriptionSetIdentifier {
     bool isHashTableDeletedValue() const;
     static constexpr bool safeToCompareToHashTableEmptyOrDeletedValue = true;
 
-    PushSubscriptionSetIdentifier isolatedCopy() const &;
-    PushSubscriptionSetIdentifier isolatedCopy() &&;
-
     WEBCORE_EXPORT String debugDescription() const;
 };
 
@@ -84,16 +81,6 @@ inline bool PushSubscriptionSetIdentifier::isHashTableDeletedValue() const
     return dataStoreIdentifier && dataStoreIdentifier->isHashTableDeletedValue();
 }
 
-inline PushSubscriptionSetIdentifier PushSubscriptionSetIdentifier::isolatedCopy() const &
-{
-    return { bundleIdentifier.isolatedCopy(), pushPartition.isolatedCopy(), dataStoreIdentifier };
-}
-
-inline PushSubscriptionSetIdentifier PushSubscriptionSetIdentifier::isolatedCopy() &&
-{
-    return { WTF::move(bundleIdentifier).isolatedCopy(), WTF::move(pushPartition).isolatedCopy(), dataStoreIdentifier };
-}
-
 } // namespace WebCore
 
 namespace WTF {
@@ -107,3 +94,5 @@ template<> struct HashTraits<WebCore::PushSubscriptionSetIdentifier> : GenericHa
 };
 
 } // namespace WTF
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PushSubscriptionSetIdentifier> = true;

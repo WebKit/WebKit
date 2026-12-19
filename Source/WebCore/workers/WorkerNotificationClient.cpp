@@ -52,7 +52,7 @@ WorkerNotificationClient::WorkerNotificationClient(WorkerGlobalScope& workerScop
 bool WorkerNotificationClient::show(ScriptExecutionContext& workerContext, NotificationData&& notification, RefPtr<NotificationResources>&& resources, CompletionHandler<void()>&& completionHandler)
 {
     auto callbackID = workerContext.addNotificationCallback(WTF::move(completionHandler));
-    postToMainThread([protectedThis = Ref { *this }, notification = WTF::move(notification).isolatedCopy(), resources = WTF::move(resources), callbackID](auto* client, auto& context) mutable {
+    postToMainThread([protectedThis = Ref { *this }, notification = WTF::move(notification), resources = WTF::move(resources), callbackID](auto* client, auto& context) mutable {
         if (!client) {
             protectedThis->postToWorkerThread([callbackID](auto& workerContext) {
                 if (auto callback = workerContext.takeNotificationCallback(callbackID))
@@ -72,7 +72,7 @@ bool WorkerNotificationClient::show(ScriptExecutionContext& workerContext, Notif
 
 void WorkerNotificationClient::cancel(NotificationData&& notification)
 {
-    postToMainThread([notification = WTF::move(notification).isolatedCopy()](auto* client, auto&) mutable {
+    postToMainThread([notification = WTF::move(notification)](auto* client, auto&) mutable {
         if (client)
             client->cancel(WTF::move(notification));
     });
@@ -80,7 +80,7 @@ void WorkerNotificationClient::cancel(NotificationData&& notification)
 
 void WorkerNotificationClient::notificationObjectDestroyed(NotificationData&& notification)
 {
-    postToMainThread([notification = WTF::move(notification).isolatedCopy()](auto* client, auto&) mutable {
+    postToMainThread([notification = WTF::move(notification)](auto* client, auto&) mutable {
         if (client)
             client->notificationObjectDestroyed(WTF::move(notification));
     });

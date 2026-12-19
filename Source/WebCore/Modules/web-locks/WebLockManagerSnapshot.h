@@ -36,16 +36,13 @@ struct WebLockManagerSnapshot {
         String name;
         WebLockMode mode { WebLockMode::Exclusive };
         String clientId;
-
-        Info isolatedCopy() const & { return { name.isolatedCopy(), mode, clientId.isolatedCopy() }; }
-        Info isolatedCopy() && { return { WTF::move(name).isolatedCopy(), mode, WTF::move(clientId).isolatedCopy() }; }
     };
 
     Vector<Info> held;
     Vector<Info> pending;
-
-    WebLockManagerSnapshot isolatedCopy() const & { return { crossThreadCopy(held), crossThreadCopy(pending) }; }
-    WebLockManagerSnapshot isolatedCopy() && { return { crossThreadCopy(WTF::move(held)), crossThreadCopy(WTF::move(pending)) }; }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::WebLockManagerSnapshot> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::WebLockManagerSnapshot::Info> = true;

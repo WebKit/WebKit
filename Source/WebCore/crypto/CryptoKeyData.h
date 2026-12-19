@@ -55,21 +55,6 @@ struct CryptoKeyData {
         , type(type)
     {
     }
-    CryptoKeyData isolatedCopy() && {
-        return {
-            keyClass,
-            algorithmIdentifier,
-            extractable,
-            usages,
-            key,
-            crossThreadCopy(WTF::move(jwk)),
-            hashAlgorithmIdentifier,
-            crossThreadCopy(WTF::move(namedCurveString)),
-            lengthBits,
-            type
-        };
-    }
-
     CryptoKeyClass keyClass;
     CryptoAlgorithmIdentifier algorithmIdentifier;
     bool extractable { false };
@@ -83,3 +68,5 @@ struct CryptoKeyData {
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::CryptoKeyData> = true;

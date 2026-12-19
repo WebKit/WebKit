@@ -41,11 +41,10 @@ struct AudioParamDescriptor {
     float minValue { -3.4028235e38 };
     float maxValue { 3.4028235e38 };
     AutomationRate automationRate { AutomationRate::ARate };
-
-    AudioParamDescriptor isolatedCopy() const & { return { name.isolatedCopy(), defaultValue, minValue, maxValue, automationRate }; }
-    AudioParamDescriptor isolatedCopy() && { return { WTF::move(name).isolatedCopy(), defaultValue, minValue, maxValue, automationRate }; }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::AudioParamDescriptor> = true;
 
 #endif // ENABLE(WEB_AUDIO)

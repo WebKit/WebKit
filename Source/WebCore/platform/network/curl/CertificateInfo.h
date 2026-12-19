@@ -44,8 +44,6 @@ public:
     CertificateInfo() = default;
     WEBCORE_EXPORT CertificateInfo(int verificationError, CertificateChain&&);
 
-    WEBCORE_EXPORT CertificateInfo isolatedCopy() const;
-
     int verificationError() const { return m_verificationError; }
     WEBCORE_EXPORT String verificationErrorDescription() const;
     const Vector<Certificate>& certificateChain() const LIFETIME_BOUND { return m_certificateChain; }
@@ -66,3 +64,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::CertificateInfo> = true;

@@ -516,7 +516,7 @@ void WorkerSWClientConnection::matchBackgroundFetch(ServiceWorkerRegistrationIde
 static ExceptionOr<ResourceResponse::CrossThreadData> toCrossThreadData(ExceptionOr<ResourceResponse>&& data)
 {
     if (data.hasException())
-        return data.releaseException().isolatedCopy();
+        return data.releaseException();
     return data.releaseReturnValue().crossThreadData();
 }
 

@@ -52,7 +52,7 @@ public:
         copy.availableProxyAuth = availableProxyAuth;
         copy.httpVersion = httpVersion;
 
-        copy.certificateInfo = certificateInfo.isolatedCopy();
+        copy.certificateInfo = certificateInfo;
         copy.networkLoadMetrics = networkLoadMetrics.isolatedCopy();
 
         return copy;

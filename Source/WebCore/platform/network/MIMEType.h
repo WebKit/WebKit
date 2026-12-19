@@ -55,9 +55,6 @@ public:
 
     WEBCORE_EXPORT String serialize() const;
 
-    WEBCORE_EXPORT MIMEType isolatedCopy() const &;
-    WEBCORE_EXPORT MIMEType isolatedCopy() &&;
-
     bool operator==(const MIMEType&) const = default;
 
 private:
@@ -80,5 +77,7 @@ template<typename> struct LogArgument;
 template<> struct LogArgument<WebCore::MIMEType> {
     static RefPtr<StringImpl> toString(const WebCore::MIMEType& mimeType) { return mimeType.serialize().releaseImpl(); }
 };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::MIMEType> = true;
 
 } // namespace WTF
