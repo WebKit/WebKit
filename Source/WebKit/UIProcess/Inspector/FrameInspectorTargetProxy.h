@@ -52,6 +52,7 @@ public:
     void didCommitProvisionalTarget() override;
     bool isProvisional() const override;
     String processIdentifier() const override;
+    String frameIdentifier() const override;
 
     void connect(Inspector::FrontendChannel::ConnectionType) override;
     void disconnect() override;

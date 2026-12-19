@@ -1,0 +1,113 @@
+Test that Network initiator stack traces resolve eval scripts for frames without execution contexts yet and for cross-frame same-process requests, without resolving across processes.
+
+
+
+== Running test suite: SiteIsolation.Network.Initiator.SameProcessAndNewFrames
+-- Running test case: SiteIsolation.Network.Initiator.MainFrame.NewAboutBlankIFrameFirstRequest
+PASS: New about:blank iframe should have a frame target matched by frameIdentifier.
+PASS: New about:blank iframe target should have no execution context when the request arrives.
+PASS: New about:blank iframe should share the main frame's process.
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should resolve the eval code frame to its script.
+PASS: The eval script should belong to the initiating frame's target.
+PASS: Initiator source code location should resolve to the eval script.
+PASS: No initiator frame should resolve to a script from another process.
+
+-- Running test case: SiteIsolation.Network.Initiator.MainFrame.EvalMemoryCacheStylesheetInSameOriginIFrame
+PASS: Should find the same-origin iframe target.
+PASS: Second load should be served from the memory cache.
+PASS: Cached stylesheet should belong to the same-origin iframe.
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should resolve the eval code frame to its script.
+PASS: The eval script should belong to the initiating frame's target.
+PASS: Initiator source code location should resolve to the eval script.
+PASS: No initiator frame should resolve to a script from another process.
+
+-- Running test case: SiteIsolation.Network.Initiator.MainFrame.StaticAboutBlankIFrameOwnEval
+PASS: Should find the static about:blank iframe.
+PASS: Should find the static about:blank iframe's frame target.
+PASS: Frame target should expose the iframe's frameIdentifier.
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should resolve the eval code frame to its script.
+PASS: The eval script should belong to the initiating frame's target.
+PASS: Initiator source code location should resolve to the eval script.
+PASS: No initiator frame should resolve to a script from another process.
+
+-- Running test case: SiteIsolation.Network.Initiator.MainFrame.EvalFetchesInSameOriginIFrame
+PASS: Should find the same-origin iframe target.
+PASS: Same-origin iframe should share the main frame's process.
+PASS: Same-origin iframe should have its own frame target.
+PASS: Fetch should belong to the same-origin iframe.
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should resolve the eval code frame to its script.
+PASS: The eval script should belong to the initiating frame's target.
+PASS: Initiator source code location should resolve to the eval script.
+PASS: No initiator frame should resolve to a script from another process.
+
+-- Running test case: SiteIsolation.Network.Initiator.SameOriginIFrame.EvalFetchesInMainFrame
+PASS: Should find the same-origin iframe target.
+PASS: Fetch should belong to the main frame.
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should resolve the eval code frame to its script.
+PASS: The eval script should belong to the initiating frame's target.
+PASS: Initiator source code location should resolve to the eval script.
+PASS: No initiator frame should resolve to a script from another process.
+
+-- Running test case: SiteIsolation.Network.Initiator.MainFrame.AnonymousEvalFetchesInSameOriginIFrame
+PASS: Should find the same-origin iframe target.
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should include the anonymous eval function.
+PASS: Anonymous eval call frame should not be treated as native code.
+PASS: Anonymous eval call frame should resolve to a WI.Script.
+PASS: Anonymous eval script should have no URL.
+PASS: Anonymous eval script should have no sourceURL.
+PASS: Anonymous eval script should belong to the main frame's target.
+
+-- Running test case: SiteIsolation.Network.Initiator.CrossOriginIFrame.NewAboutBlankIFrameFirstRequest
+PASS: Should find the cross-origin iframe target.
+PASS: New about:blank iframe inside cross-origin iframe should have a frame target.
+PASS: New about:blank iframe target should have no execution context when the request arrives.
+PASS: New about:blank iframe should share the cross-origin iframe's process.
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should resolve the eval code frame to its script.
+PASS: The eval script should belong to the initiating frame's target.
+PASS: Initiator source code location should resolve to the eval script.
+PASS: No initiator frame should resolve to a script from another process.
+
+-- Running test case: SiteIsolation.Network.Initiator.CrossOriginIFrame.StaticAboutBlankIFrameOwnEval
+PASS: Should find the cross-origin iframe target.
+PASS: Should find the nested static about:blank iframe.
+PASS: Should find the nested static about:blank iframe's frame target.
+PASS: Nested frame target should expose the iframe's frameIdentifier.
+PASS: Nested static about:blank iframe should share the cross-origin iframe's process.
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should resolve the eval code frame to its script.
+PASS: The eval script should belong to the initiating frame's target.
+PASS: Initiator source code location should resolve to the eval script.
+PASS: No initiator frame should resolve to a script from another process.
+
+-- Running test case: SiteIsolation.Network.Initiator.CrossOriginIFrame.EvalFetchesInNestedSameOriginIFrame
+PASS: Should find the cross-origin iframe target.
+PASS: Should find the nested same-origin iframe target.
+PASS: Nested same-origin iframe should share the cross-origin iframe's process.
+PASS: Nested same-origin iframe should have its own frame target.
+PASS: Fetch should belong to the nested same-origin iframe.
+PASS: Resource should have an initiator stack trace.
+PASS: Initiator stack should resolve the eval code frame to its script.
+PASS: The eval script should belong to the initiating frame's target.
+PASS: Initiator source code location should resolve to the eval script.
+PASS: No initiator frame should resolve to a script from another process.
+
+-- Running test case: SiteIsolation.Network.Initiator.CrossProcessSafety
+PASS: Should find the same-origin iframe target.
+PASS: Should find the cross-origin iframe target.
+PASS: Cross-origin iframe should run in a different process from the main frame.
+PASS: Main frame target should own main-eval-to-same-origin.js.
+PASS: Same-origin iframe target should not own the main frame's eval script.
+PASS: sameProcess lookup on a same-process frame target should resolve the script.
+PASS: Lookup without sameProcess or deliveredOnTarget should not search other frame targets.
+PASS: sameProcess lookup on the page target should never fall back to the main frame target.
+PASS: sameProcess lookup on a cross-origin frame target must never resolve to a script from another process.
+PASS: Main frame target should own script identifiers absent from the cross-origin process.
+PASS: Script identifiers absent from the cross-origin process must not resolve from a cross-origin frame target.
+

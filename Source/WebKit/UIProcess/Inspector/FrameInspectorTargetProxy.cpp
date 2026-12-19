@@ -34,6 +34,7 @@
 #include "WebFrameProxy.h"
 #include "WebProcessProxy.h"
 #include <JavaScriptCore/InspectorTarget.h>
+#include <WebCore/InspectorIdentifierRegistry.h>
 #include <memory>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -85,6 +86,11 @@ bool FrameInspectorTargetProxy::isProvisional() const
 String FrameInspectorTargetProxy::processIdentifier() const
 {
     return String::number(m_processID.toUInt64());
+}
+
+String FrameInspectorTargetProxy::frameIdentifier() const
+{
+    return Inspector::IdentifierRegistry::protocolFrameId(m_frameID, m_processID);
 }
 
 } // namespace WebKit
