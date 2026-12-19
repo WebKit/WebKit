@@ -151,6 +151,8 @@ bool PageClientImpl::isViewInWindow()
 
 void PageClientImpl::processDidExit()
 {
+    // Also called on a process swap. The state is of the process that the page leaves, and the next one may send none.
+    m_view.setInputMethodState(std::nullopt);
 }
 
 void PageClientImpl::didRelaunchProcess()

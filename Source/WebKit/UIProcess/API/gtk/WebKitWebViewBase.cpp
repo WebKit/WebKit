@@ -2994,12 +2994,15 @@ void webkitWebViewBaseExitAcceleratedCompositingMode(WebKitWebViewBase* webkitWe
 void webkitWebViewBaseWillSwapWebProcess(WebKitWebViewBase* webkitWebViewBase)
 {
     WebKitWebViewBasePrivate* priv = webkitWebViewBase->priv;
+    // The state is of the web process that the page leaves, and the next one may send none.
+    priv->inputMethodFilter.setState(std::nullopt);
     if (priv->viewGestureController)
         priv->viewGestureController->disconnectFromProcess();
 }
 
 void webkitWebViewBaseDidExitWebProcess(WebKitWebViewBase* webkitWebViewBase)
 {
+    webkitWebViewBase->priv->inputMethodFilter.setState(std::nullopt);
     webkitWebViewBase->priv->viewGestureController = nullptr;
 }
 
