@@ -272,9 +272,6 @@ public:
 
     void establishesTopLayerWillChangeForLayer(RenderLayer&);
 
-    // Get the nearest ancestor layer that has overflow or clip, but is not a stacking context
-    NODELETE RenderLayer* enclosingNonStackingClippingLayer(const RenderLayer&) const;
-
     // Repaint all composited layers.
     void repaintCompositedLayers();
 

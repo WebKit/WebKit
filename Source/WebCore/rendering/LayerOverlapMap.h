@@ -34,7 +34,6 @@ class TextStream;
 
 namespace WebCore {
 
-class OverflowAwareOverlapContainer;
 class OverlapMapContainer;
 class RenderLayer;
 

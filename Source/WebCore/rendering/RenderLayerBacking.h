@@ -447,7 +447,6 @@ private:
     void setBackgroundLayerPaintsFixedRootBackground(bool);
 
     NODELETE LayoutSize contentOffsetInCompositingLayer() const;
-    LayoutSize offsetRelativeToRendererOriginForDescendantLayers() const;
     
     void ensureClippingStackLayers(LayerAncestorClippingStack&);
     void removeClippingStackLayers(LayerAncestorClippingStack&);
@@ -481,8 +480,6 @@ private:
     NODELETE float compositingOpacity(float rendererOpacity) const;
     Color rendererBackgroundColor() const;
 
-    bool isMainFrameRenderViewLayer() const;
-    
     bool paintsBoxDecorations() const;
     void determinePaintsContent(RenderLayer::PaintedContentRequest&) const;
 
@@ -522,9 +519,6 @@ private:
     OptionSet<RenderLayer::PaintLayerFlag> paintFlagsForLayer(const GraphicsLayer&) const;
     
     void paintDebugOverlays(const GraphicsLayer*, GraphicsContext&);
-
-    NODELETE static CSSPropertyID graphicsLayerToCSSProperty(AnimatedProperty);
-    NODELETE static AnimatedProperty cssToGraphicsLayerProperty(CSSPropertyID);
 
     bool canIssueSetNeedsDisplay() const { return !paintsIntoWindow() && !paintsIntoCompositedAncestor(); }
     NODELETE float pixelSnappingScaleFactor() const;

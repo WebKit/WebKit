@@ -4869,17 +4869,6 @@ GraphicsLayer* RenderLayerBacking::childForSuperlayersExcludingViewTransitions()
     return m_graphicsLayer.get();
 }
 
-LayoutSize RenderLayerBacking::offsetRelativeToRendererOriginForDescendantLayers() const
-{
-    if (m_scrolledContentsLayer)
-        return toLayoutSize(scrollContainerLayerBox(protect(downcast<RenderBox>(renderer()))).location());
-
-    if (hasClippingLayer())
-        return toLayoutSize(clippingLayerBox(protect(renderer())).location());
-
-    return { };
-}
-
 bool RenderLayerBacking::paintsIntoWindow() const
 {
 #if USE(COORDINATED_GRAPHICS)
@@ -6067,67 +6056,6 @@ LayoutRect RenderLayerBacking::compositedBoundsIncludingMargin() const
     boundsIncludingMargin.expand(leftMarginWidth + tiledBacking->rightMarginWidth(), topMarginHeight + tiledBacking->bottomMarginHeight());
 
     return boundsIncludingMargin;
-}
-
-CSSPropertyID RenderLayerBacking::graphicsLayerToCSSProperty(AnimatedProperty property)
-{
-    CSSPropertyID cssProperty = CSSPropertyID::Invalid;
-    switch (property) {
-    case AnimatedProperty::Translate:
-        cssProperty = CSSPropertyID::Translate;
-        break;
-    case AnimatedProperty::Scale:
-        cssProperty = CSSPropertyID::Scale;
-        break;
-    case AnimatedProperty::Rotate:
-        cssProperty = CSSPropertyID::Rotate;
-        break;
-    case AnimatedProperty::Transform:
-        cssProperty = CSSPropertyID::Transform;
-        break;
-    case AnimatedProperty::Opacity:
-        cssProperty = CSSPropertyID::Opacity;
-        break;
-    case AnimatedProperty::BackgroundColor:
-        cssProperty = CSSPropertyID::BackgroundColor;
-        break;
-    case AnimatedProperty::Filter:
-        cssProperty = CSSPropertyID::Filter;
-        break;
-    case AnimatedProperty::WebkitBackdropFilter:
-        cssProperty = CSSPropertyID::WebkitBackdropFilter;
-        break;
-    case AnimatedProperty::Invalid:
-        ASSERT_NOT_REACHED();
-    }
-    return cssProperty;
-}
-
-AnimatedProperty RenderLayerBacking::cssToGraphicsLayerProperty(CSSPropertyID cssProperty)
-{
-    switch (cssProperty) {
-    case CSSPropertyID::Translate:
-        return AnimatedProperty::Translate;
-    case CSSPropertyID::Scale:
-        return AnimatedProperty::Scale;
-    case CSSPropertyID::Rotate:
-        return AnimatedProperty::Rotate;
-    case CSSPropertyID::Transform:
-        return AnimatedProperty::Transform;
-    case CSSPropertyID::Opacity:
-        return AnimatedProperty::Opacity;
-    case CSSPropertyID::BackgroundColor:
-        return AnimatedProperty::BackgroundColor;
-    case CSSPropertyID::Filter:
-        return AnimatedProperty::Filter;
-    case CSSPropertyID::BackdropFilter:
-    case CSSPropertyID::WebkitBackdropFilter:
-        return AnimatedProperty::WebkitBackdropFilter;
-    default:
-        // It's fine if we see other css properties here; they are just not accelerated.
-        break;
-    }
-    return AnimatedProperty::Invalid;
 }
 
 CompositingLayerType RenderLayerBacking::compositingLayerType() const

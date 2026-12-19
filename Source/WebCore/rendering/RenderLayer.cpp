@@ -2120,28 +2120,6 @@ void RenderLayer::setBehavesAsFixed(bool behavesAsFixed)
     m_behavesAsFixed = behavesAsFixed;
 }
 
-void RenderLayer::setHasVisibleContent()
-{ 
-    if (m_hasVisibleContent && !m_visibleContentStatusDirty) {
-        ASSERT(!parent() || parent()->m_visibleDescendantStatusDirty || parent()->hasVisibleDescendant());
-        return;
-    }
-
-    m_visibleContentStatusDirty = false; 
-    m_hasVisibleContent = true;
-    computeRepaintRects(renderer().containerForRepaint().renderer.get());
-    setNeedsPositionUpdate();
-    if (!isNormalFlowOnly()) {
-        // We don't collect invisible layers in z-order lists if they are not composited.
-        // As we became visible, we need to dirty our stacking containers ancestors to be properly
-        // collected.
-        dirtyHiddenStackingContextAncestorZOrderLists();
-    }
-
-    if (parent())
-        parent()->dirtyAncestorChainVisibleDescendantStatus();
-}
-
 void RenderLayer::dirtyVisibleContentStatus() 
 { 
     m_visibleContentStatusDirty = true;
@@ -3102,12 +3080,6 @@ static RenderLayer* findCommonAncestor(const RenderLayer& firstLayer, const Rend
 RenderLayer* RenderLayer::commonAncestorWithLayer(const RenderLayer& layer) const
 {
     return findCommonAncestor(*this, layer);
-}
-
-void RenderLayer::convertToPixelSnappedLayerCoords(const RenderLayer* ancestorLayer, IntPoint& roundedLocation, ColumnOffsetAdjustment adjustForColumns) const
-{
-    LayoutPoint location = convertToLayerCoords(ancestorLayer, roundedLocation, adjustForColumns);
-    roundedLocation = roundedIntPoint(location);
 }
 
 // Returns the layer reached on the walk up towards the ancestor.
@@ -4994,18 +4966,6 @@ void RenderLayer::establishesTopLayerDidChange()
         CheckedPtr beforeChild = renderer().layerNextSibling(*parentLayer);
         parentLayer->addChild(*this, beforeChild.get());
     }
-}
-
-RenderLayer* RenderLayer::enclosingFragmentedFlowAncestor() const
-{
-    RenderLayer* curr = parent();
-    for (; curr && !curr->isRenderFragmentedFlow(); curr = curr->parent()) {
-        if (curr->isStackingContext() && curr->isComposited()) {
-            // We only adjust the position of the first level of layers.
-            return nullptr;
-        }
-    }
-    return curr;
 }
 
 // Compute the z-offset of the point in the transformState.

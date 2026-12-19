@@ -30,7 +30,6 @@
 #include "RenderLayerCompositor.h"
 #include "ScrollingConstraints.h"
 #include "ScrollingCoordinator.h"
-#include <ranges>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -97,16 +96,6 @@ GraphicsLayer* LayerAncestorClippingStack::firstLayer() const
 GraphicsLayer* LayerAncestorClippingStack::lastLayer() const
 {
     return m_stack.last().parentForSublayers();
-}
-
-std::optional<ScrollingNodeID> LayerAncestorClippingStack::lastOverflowScrollProxyNodeID() const
-{
-    for (auto& entry : m_stack | std::views::reverse) {
-        if (entry.overflowScrollProxyNodeID)
-            return entry.overflowScrollProxyNodeID;
-    }
-    
-    return std::nullopt;
 }
 
 void LayerAncestorClippingStack::updateScrollingNodeLayers(ScrollingCoordinator& scrollingCoordinator)

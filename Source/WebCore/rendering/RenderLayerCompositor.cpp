@@ -2771,17 +2771,6 @@ void RenderLayerCompositor::layerWillBeRemoved(RenderLayer& parent, RenderLayer&
     child.setNeedsCompositingLayerConnection();
 }
 
-RenderLayer* RenderLayerCompositor::enclosingNonStackingClippingLayer(const RenderLayer& layer) const
-{
-    for (auto* parent = layer.parent(); parent; parent = parent->parent()) {
-        if (parent->isStackingContext())
-            return nullptr;
-        if (parent->renderer().hasClipOrNonVisibleOverflow())
-            return parent;
-    }
-    return nullptr;
-}
-
 void RenderLayerCompositor::computeExtent(const LayerOverlapMap& overlapMap, const RenderLayer& layer, OverlapExtent& extent) const
 {
     if (extent.extentComputed)

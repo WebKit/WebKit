@@ -243,10 +243,6 @@ public:
     // Gets the enclosing stacking context for this layer, excluding this layer itself.
     NODELETE RenderLayer* stackingContext() const;
 
-    // Gets the enclosing stacking container for this layer, possibly the layer
-    // itself, if it is a stacking container.
-    RenderLayer* enclosingStackingContext() { return isStackingContext() ? this : stackingContext(); }
-
     void forceStackingContextIfNeeded();
 
     RenderLayer* paintOrderParent() const;
@@ -410,7 +406,6 @@ public:
     }
 
     bool needsAnyCompositingTraversal() const { return !m_compositingDirtyBits.isEmpty(); }
-    void clearCompositingPaintOrderState() { m_compositingDirtyBits = { }; }
 
     class LayerList {
         friend class RenderLayer;
@@ -613,7 +608,6 @@ public:
     bool hasVisibleContent() const { return m_hasVisibleContent; }
     bool hasVisibleDescendant() const { return m_hasVisibleDescendant; }
 
-    void setHasVisibleContent();
     NODELETE void dirtyVisibleContentStatus();
     NODELETE void dirtyVisibleContentStatusIncludingAncestors();
 
@@ -633,7 +627,6 @@ public:
 
 #if HAVE(SUPPORT_HDR_DISPLAY)
         void setHasHDRContent() { hasHDRContent = RequestState::True; }
-        void makeHDRContentFalse() { hasHDRContent = RequestState::False; }
 
         void setHDRRequestState(RequestState state) { hasHDRContent = state; }
         bool isHDRContentSatisfied() const { return hasHDRContent != RequestState::Unknown; }
@@ -711,7 +704,6 @@ public:
 
     // FIXME: adjustForColumns allows us to position compositing layers in columns correctly, but eventually they need to be split across columns too.
     enum ColumnOffsetAdjustment { DontAdjustForColumns, AdjustForColumns };
-    void convertToPixelSnappedLayerCoords(const RenderLayer* ancestorLayer, IntPoint& location, ColumnOffsetAdjustment adjustForColumns = DontAdjustForColumns) const;
     LayoutPoint convertToLayerCoords(const RenderLayer* ancestorLayer, const LayoutPoint&, ColumnOffsetAdjustment adjustForColumns = DontAdjustForColumns) const;
     LayoutSize offsetFromAncestor(const RenderLayer*, ColumnOffsetAdjustment = DontAdjustForColumns) const;
 
@@ -1010,8 +1002,6 @@ public:
 
     bool isRenderFragmentedFlow() const { return renderer().isRenderFragmentedFlow(); }
     bool isInsideFragmentedFlow() const { return renderer().fragmentedFlowState() != RenderObject::FragmentedFlowState::NotInsideFlow; }
-
-    NODELETE RenderLayer* enclosingFragmentedFlowAncestor() const;
 
     WEBCORE_EXPORT void simulateFrequentPaint();
     bool paintingFrequently() const { return m_paintFrequencyTracker.paintingFrequently(); }
@@ -1397,8 +1387,6 @@ private:
     void removeReflection();
 
     UniqueRef<Style::ComputedStyle> createReflectionStyle();
-    bool paintingInsideReflection() const { return m_paintingInsideReflection; }
-    void setPaintingInsideReflection(bool b) { m_paintingInsideReflection = b; }
 
     void updateFiltersAfterStyleChange(Style::Difference, const Style::ComputedStyle* oldStyle);
     void updateFilterPaintingStrategy();

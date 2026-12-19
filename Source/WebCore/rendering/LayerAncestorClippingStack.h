@@ -86,7 +86,6 @@ public:
 
     NODELETE GraphicsLayer* firstLayer() const;
     NODELETE GraphicsLayer* lastLayer() const;
-    NODELETE std::optional<ScrollingNodeID> lastOverflowScrollProxyNodeID() const;
 
     struct ClippingStackEntry {
         CompositedClipData clipData;
