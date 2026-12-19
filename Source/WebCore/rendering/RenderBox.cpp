@@ -552,7 +552,7 @@ void RenderBox::applyTransform(TransformationMatrix& t, const Style::ComputedSty
     Style::TransformResolver::applyTransform(t, style, TransformOperationData(boundingBox, this), options);
 }
 
-void RenderBox::constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& computedMinSize, LayoutUnit& computedMaxSize, LayoutUnit computedSize, MinimumSizeIsAutomaticContentBased minimumSizeType, ConstrainDimension dimension) const
+void RenderBox::constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& computedMinSize, LayoutUnit& computedMaxSize, MinimumSizeIsAutomaticContentBased minimumSizeType, ConstrainDimension dimension) const
 {
     // TODO: Here we use isSpecified() to present the definite value. This is not quite correct, for the definite value should also include
     // a size of the initial containing block and the “stretch-fit” sizing of non-replaced blocks if they have definite values.
@@ -561,12 +561,8 @@ void RenderBox::constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& computedMin
     ASSERT(styleToUse->aspectRatio().hasRatio() || preferredAspectRatio().value_or(0.0));
     auto logicalSize = dimension == ConstrainDimension::Width ? styleToUse->logicalWidth() : styleToUse->logicalHeight();
     // https://www.w3.org/TR/css-sizing-4/#aspect-ratio-minimum
-    if (minimumSizeType == MinimumSizeIsAutomaticContentBased::Yes) {
-        // Only use Automatic Content-based Minimum Sizes in the ratio-dependent axis.
-        if (logicalSize.isSpecified())
-            computedMinSize = std::min(computedMinSize, computedSize);
+    if (minimumSizeType == MinimumSizeIsAutomaticContentBased::Yes)
         computedMinSize = std::min(computedMinSize, computedMaxSize);
-    }
 
     if (logicalSize.isSpecified())
         return;
@@ -633,7 +629,7 @@ LayoutUnit RenderBox::constrainLogicalWidthByMinMax(LayoutUnit logicalWidth, Lay
     auto computedMinWidth = computeLogicalWidthUsing(logicalMinWidth, availableWidth, containingBlock);
 
     if (styleToUse.aspectRatio().hasRatio())
-        constrainLogicalMinMaxSizesByAspectRatio(computedMinWidth, computedMaxWidth, logicalWidth, minimumSizeType, ConstrainDimension::Width);
+        constrainLogicalMinMaxSizesByAspectRatio(computedMinWidth, computedMaxWidth, minimumSizeType, ConstrainDimension::Width);
 
     logicalWidth = std::min(logicalWidth, computedMaxWidth);
     return std::max(logicalWidth, computedMinWidth);
@@ -700,7 +696,7 @@ LayoutUnit RenderBox::constrainLogicalHeightByMinMax(LayoutUnit logicalHeight, s
     auto maxHeight = computedLogicalMaxHeight.value_or(LayoutUnit::max());
     auto minHeight = computedLogicalMinHeight.value_or(0_lu);
     if (styleToUse.aspectRatio().hasRatio())
-        constrainLogicalMinMaxSizesByAspectRatio(minHeight, maxHeight, logicalHeight, minimumSizeType, ConstrainDimension::Height);
+        constrainLogicalMinMaxSizesByAspectRatio(minHeight, maxHeight, minimumSizeType, ConstrainDimension::Height);
     logicalHeight = std::min(logicalHeight, maxHeight);
     return std::max(logicalHeight, minHeight);
 }
