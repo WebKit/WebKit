@@ -1,0 +1,41 @@
+Test that under Site Isolation, removing frames during a recording keeps the rendering frames of each process going, including when the frame that reports them is removed.
+
+
+== Running test suite: SiteIsolation.Timeline.RenderingFramesFrameRemovedDuringRecording
+-- Running test case: SiteIsolation.Timeline.RenderingFramesFrameRemovedDuringRecording.Setup
+PASS: The same-origin iframe should be in the page's process.
+PASS: The cross-origin iframes should be in another process than the page.
+PASS: Both cross-origin iframes should be in the same process.
+
+-- Running test case: SiteIsolation.Timeline.RenderingFramesFrameRemovedDuringRecording.OtherFrameRemoved
+PASS: The same-origin iframe's target was removed.
+PASS: Capturing stopped.
+PASS: There should be rendering frames of the page's process.
+PASS: The rendering frames of the page's process should not overlap.
+PASS: There should be a Script record for each animation callback in the page's process.
+PASS: The animation callbacks should belong to rendering frames of the page's process.
+PASS: The rendering frames sent for the page's process, including those without work, should not overlap.
+
+-- Running test case: SiteIsolation.Timeline.RenderingFramesFrameRemovedDuringRecording.ReportingFrameRemoved
+PASS: The first cross-origin iframe, which comes first in its process, should send more rendering frames than the second one.
+PASS: The first cross-origin iframe's target was removed.
+PASS: Capturing stopped.
+PASS: The second cross-origin iframe should send rendering frames after the first one was removed.
+PASS: A record made while the removed iframe had a rendering frame open should still belong to a rendering frame of its process.
+PASS: There should be rendering frames of the cross-origin iframes' process.
+PASS: The rendering frames of the cross-origin iframes' process should not overlap.
+PASS: There should be a Script record for each animation callback in the cross-origin iframes' process.
+PASS: The animation callbacks should belong to rendering frames of the cross-origin iframes' process.
+PASS: The rendering frames sent for the cross-origin iframes' process, including those without work, should not overlap.
+
+-- Running test case: SiteIsolation.Timeline.RenderingFramesFrameRemovedDuringRecording.LastReportingFrameRemoved
+PASS: The cross-origin iframe should send rendering frames.
+PASS: The cross-origin iframe's target was removed.
+PASS: Capturing stopped.
+PASS: The added cross-origin iframe should send rendering frames.
+PASS: There should be rendering frames of the added cross-origin iframe's process.
+PASS: The rendering frames of the added cross-origin iframe's process should not overlap.
+PASS: There should be a Script record for each animation callback in the added cross-origin iframe's process.
+PASS: The animation callbacks should belong to rendering frames of the added cross-origin iframe's process.
+PASS: The rendering frames sent for the added cross-origin iframe's process, including those without work, should not overlap.
+

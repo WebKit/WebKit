@@ -52,36 +52,11 @@
 #include "WebDebuggerAgent.h"
 #include <wtf/SetForScope.h>
 
-#if PLATFORM(IOS_FAMILY)
-#include "WebCoreThreadInternal.h"
-#include <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
-#endif
-
-#if PLATFORM(COCOA)
-#include "RunLoopObserver.h"
-#endif
-
 namespace WebCore {
 
 using namespace Inspector;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PageTimelineAgent);
-
-#if PLATFORM(COCOA)
-static CFRunLoopRef currentRunLoop()
-{
-#if PLATFORM(IOS_FAMILY)
-    // A race condition during WebView deallocation can lead to a crash if the layer sync run loop
-    // observer is added to the main run loop <rdar://problem/9798550>. However, for responsiveness,
-    // we still allow this, see <rdar://problem/7403328>. Since the race condition and subsequent
-    // crash are especially troublesome for Apple Books, we never allow the observer to be added to the
-    // main run loop in Apple Books.
-    if (WTF::CocoaApplication::isAppleBooks())
-        return WebThreadRunLoop();
-#endif
-    return CFRunLoopGetCurrent();
-}
-#endif
 
 PageTimelineAgent::PageTimelineAgent(PageAgentContext& context)
     : InspectorTimelineAgent(context)
@@ -121,52 +96,6 @@ void PageTimelineAgent::internalStart(std::optional<int>&& maxCallStackDepth)
 {
     Ref { m_instrumentingAgents.get() }->setTrackingPageTimelineAgent(this);
 
-    // FIXME: Abstract away platform-specific code once https://bugs.webkit.org/show_bug.cgi?id=142748 is fixed.
-
-#if PLATFORM(COCOA)
-    m_frameStartObserver = makeUnique<RunLoopObserver>(RunLoopObserver::WellKnownOrder::InspectorFrameBegin, [weakThis = WeakPtr { *this }] {
-        CheckedPtr checkedThis = weakThis.get();
-        if (!checkedThis)
-            return;
-        if (!checkedThis->tracking() || protect(checkedThis->environment())->debugger()->isPaused())
-            return;
-        if (!checkedThis->m_runLoopNestingLevel) {
-            checkedThis->pushCurrentRecord(JSON::Object::create(), TimelineRecordType::RenderingFrame, false);
-            checkedThis->m_runLoopNestingLevel++;
-        }
-    });
-
-    m_frameStartObserver->schedule(protect(currentRunLoop()), { RunLoopObserver::Activity::Entry, RunLoopObserver::Activity::AfterWaiting });
-
-    // Create a runloop record and increment the runloop nesting level, to capture the current turn of the main runloop
-    // (which is the outer runloop if recording started while paused in the debugger).
-    pushCurrentRecord(JSON::Object::create(), TimelineRecordType::RenderingFrame, false);
-
-    m_runLoopNestingLevel = 1;
-#elif USE(GLIB_EVENT_LOOP)
-    m_runLoopObserver = RunLoop::EventObserver::create([weakThis = WeakPtr { *this }](RunLoop::Event event, const String& name) {
-        CheckedPtr checkedThis = weakThis.get();
-        if (!checkedThis)
-            return;
-        if (!checkedThis->tracking() || protect(checkedThis->environment())->debugger()->isPaused())
-            return;
-
-        switch (event) {
-        case RunLoop::Event::WillDispatch:
-            checkedThis->pushCurrentRecord(TimelineRecordFactory::createRenderingFrameData(name), TimelineRecordType::RenderingFrame, false);
-            break;
-        case RunLoop::Event::DidDispatch:
-            if (checkedThis->m_startedComposite) {
-                ASSERT(checkedThis->m_inspectedPage->localMainFrame());
-                checkedThis->didComposite(*checkedThis->m_inspectedPage->localMainFrame());
-            }
-            checkedThis->didCompleteCurrentRecord(TimelineRecordType::RenderingFrame);
-            break;
-        }
-    });
-    RunLoop::currentSingleton().observeEvent(*m_runLoopObserver);
-#endif
-
     InspectorTimelineAgent::internalStart(WTF::move(maxCallStackDepth));
 
     if (auto* client = m_inspectedPage->inspectorController().inspectorBackendClient())
@@ -178,14 +107,6 @@ void PageTimelineAgent::internalStop()
     Ref { m_instrumentingAgents.get() }->setTrackingPageTimelineAgent(nullptr);
 
     m_pendingClientScreenshotTime = std::nullopt;
-
-#if PLATFORM(COCOA)
-    m_frameStartObserver = nullptr;
-    m_runLoopNestingLevel = 0;
-#elif USE(GLIB_EVENT_LOOP)
-    m_runLoopObserver = nullptr;
-#endif
-    m_startedComposite = false;
 
     // Tell the client before the frontend learns that recording stopped, so that the client drops
     // a screenshot that it is still taking.
@@ -286,31 +207,8 @@ void PageTimelineAgent::didRecalculateStyle(Document& document)
     didCompleteCurrentRecord(TimelineRecordType::RecalculateStyles);
 }
 
-void PageTimelineAgent::willComposite()
+void PageTimelineAgent::didCompositeForScreenshot()
 {
-    ASSERT(!m_startedComposite);
-    pushCurrentRecord(JSON::Object::create(), TimelineRecordType::Composite, true);
-    m_startedComposite = true;
-}
-
-void PageTimelineAgent::didComposite(const LocalFrame& frame)
-{
-    if (m_startedComposite) {
-        auto* entry = lastRecordEntry();
-        if (!entry)
-            return;
-
-        ASSERT(entry->type == TimelineRecordType::Composite);
-
-        ASSERT(frame.document());
-        Ref document = *frame.document();
-        if (auto nodeId = nodeIdForDocument(document.get()))
-            TimelineRecordFactory::appendNodeId(protect(entry->data).get(), nodeId);
-
-        didCompleteCurrentRecord(TimelineRecordType::Composite);
-    }
-    m_startedComposite = false;
-
     if (instruments().contains(Inspector::Protocol::Timeline::Instrument::Screenshot))
         captureScreenshot();
 }
@@ -372,31 +270,22 @@ bool PageTimelineAgent::mainFrameStartedLoading()
     return true;
 }
 
-void PageTimelineAgent::didCompleteRenderingFrame(const LocalFrame& frame)
+Page* PageTimelineAgent::renderingFramePage() const
 {
-#if PLATFORM(COCOA)
-    if (!tracking() || protect(environment())->debugger()->isPaused())
-        return;
-
-    ASSERT(m_runLoopNestingLevel > 0);
-    m_runLoopNestingLevel--;
-    if (m_runLoopNestingLevel)
-        return;
-
-    if (m_startedComposite)
-        didComposite(frame);
-
-    didCompleteCurrentRecord(TimelineRecordType::RenderingFrame);
-#else
-    UNUSED_PARAM(frame);
-#endif
+    return m_inspectedPage.ptr();
 }
 
-bool PageTimelineAgent::shouldSendRenderingFramesWithoutChildren() const
+bool PageTimelineAgent::isPreferredRenderingFrameOwner() const
 {
-    // Under site isolation, script, layout and paint records come from frame targets, so they never nest under
-    // this agent's rendering frames. The frontend groups them into these frames by time instead.
-    return protect(m_inspectedPage)->settings().siteIsolationEnabled();
+    // Under site isolation, frame targets report the rendering frames of every process.
+    return !protect(m_inspectedPage)->settings().siteIsolationEnabled();
+}
+
+Inspector::Protocol::DOM::NodeId PageTimelineAgent::nodeIdForCompositeDocument() const
+{
+    RefPtr localMainFrame = m_inspectedPage->localMainFrame();
+    RefPtr document = localMainFrame ? localMainFrame->document() : nullptr;
+    return document ? nodeIdForDocument(*document) : 0;
 }
 
 #if PLATFORM(COCOA)
@@ -463,7 +352,7 @@ void PageTimelineAgent::takeScreenshotInClient(double snapshotStartTime)
         return;
 
     m_isWaitingForClientScreenshot = true;
-    client->takeTimelineScreenshot(localMainFrameView->unobscuredContentRect(), snapshotStartTime, [weakThis = WeakPtr { *this }] {
+    client->takeTimelineScreenshot(localMainFrameView->unobscuredContentRect(), snapshotStartTime, [weakThis = WeakPtr<PageTimelineAgent> { *this }] {
         CheckedPtr checkedThis = weakThis;
         if (!checkedThis)
             return;

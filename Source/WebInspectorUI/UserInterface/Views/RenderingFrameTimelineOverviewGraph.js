@@ -34,6 +34,7 @@ WI.RenderingFrameTimelineOverviewGraph = class RenderingFrameTimelineOverviewGra
 
         this._renderingFrameTimeline = timeline;
         this._renderingFrameTimeline.addEventListener(WI.Timeline.Event.RecordAdded, this._timelineRecordAdded, this);
+        this._renderingFrameTimeline.addEventListener(WI.RenderingFrameTimeline.Event.RecordChildAdded, this._timelineRecordChildAdded, this);
 
         this._selectedFrameMarker = document.createElement("div");
         this._selectedFrameMarker.classList.add("frame-marker");
@@ -393,6 +394,14 @@ WI.RenderingFrameTimelineOverviewGraph = class RenderingFrameTimelineOverviewGra
     {
         this._maximumFrameDuration = Math.max(this._maximumFrameDuration, event.data.record.duration);
         this._graphHeightSeconds = NaN;
+
+        this.needsLayout();
+    }
+
+    _timelineRecordChildAdded(event)
+    {
+        // The frame's breakdown by task type changed.
+        this._cachedDisplayDataForRecord.delete(event.data.record);
 
         this.needsLayout();
     }

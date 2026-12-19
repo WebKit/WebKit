@@ -686,14 +686,4 @@ JSC::VM& PageInspectorController::vm()
     return commonVM();
 }
 
-void PageInspectorController::willComposite(LocalFrame& frame)
-{
-    InspectorInstrumentation::willComposite(frame);
-}
-
-void PageInspectorController::didComposite(LocalFrame& frame)
-{
-    InspectorInstrumentation::didComposite(frame);
-}
-
 } // namespace WebCore

@@ -47,7 +47,13 @@ WI.RenderingFrameTimelineDataGridNode = class RenderingFrameTimelineDataGridNode
         this._cachedData.layoutTime = this.record.durationForTask(WI.RenderingFrameTimelineRecord.TaskType.Layout);
         this._cachedData.paintTime = this.record.durationForTask(WI.RenderingFrameTimelineRecord.TaskType.Paint);
         this._cachedData.otherTime = this.record.durationForTask(WI.RenderingFrameTimelineRecord.TaskType.Other);
+        this._cachedData.url = this.record.frameURLs[0] || "";
         return this._cachedData;
+    }
+
+    frameURLsForURLColumn()
+    {
+        return this.record.frameURLs;
     }
 
     createCellContent(columnIdentifier, cell)
