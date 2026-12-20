@@ -2756,6 +2756,14 @@ static RenderObject* rendererForView(WAKView* view)
     if (!object)
         return nil;
 
+    if (RefPtr renderObject = dynamicDowncast<AccessibilityRenderObject>(*object); renderObject && renderObject->hasTextSegments()) {
+        auto position = [marker visiblePosition].deepEquivalent();
+        if (position.containerNode() == renderObject->node()) {
+            if (RefPtr segment = renderObject->textSegmentForDOMOffset(position.computeOffsetInContainerNode()))
+                return protect(segment->wrapper()).autorelease();
+        }
+    }
+
     return AccessibilityUnignoredAncestor(protect(object->wrapper()));
 }
 

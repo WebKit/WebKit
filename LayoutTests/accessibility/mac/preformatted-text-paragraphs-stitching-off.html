@@ -1,0 +1,168 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=false AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<!-- A reduction of the message body of https://lists.gnu.org/archive/html/autoconf/2021-01/msg00049.html -->
+<h1 id="heading">Future directions for Autoconf</h1>
+<pre id="message">Now we've all had a while to recover from the long-awaited Autoconf
+2.70 release.
+
+As a starting point, I wrote up an analysis [
+<a href="https://example.org/sampler.html">https://example.org/sampler.html</a> ].
+You can also read it on my blog.
+
+zw
+----
+
+Autoconf not having made a release in eight years is a symptom of a
+deeper problem.
+</pre>
+<p id="after">After the message</p>
+
+<script>
+var output = "This test ensures that, with text stitching off, preformatted text is exposed as one element per paragraph, split at blank lines, with text markers, hit testing and selection mapped to the paragraph.\n\n";
+
+function value(element) {
+    return element.stringValue.replace(/^AXValue: /, "");
+}
+
+function brief(element) {
+    if (!element)
+        return "null";
+    if (element.role.includes("StaticText"))
+        return value(element).replace(/\n/g, "\\n").slice(0, 24);
+    return element.role.replace("AXRole: ", "");
+}
+
+function paragraphs() {
+    var result = [];
+    var pre = accessibilityController.accessibleElementById("message");
+    for (var i = 0; i < pre.childrenCount; ++i) {
+        var child = pre.childAtIndex(i);
+        if (child.role.includes("StaticText"))
+            result.push(child);
+    }
+    return result;
+}
+
+function walk(label) {
+    output += `${label}:\n`;
+    var webArea = accessibilityController.rootElement.childAtIndex(0);
+    var element = accessibilityController.accessibleElementById("heading");
+    var forwards = [];
+    for (var i = 0; i < 20; ++i) {
+        element = webArea.uiElementForSearchPredicate(element, true, "AXAnyTypeSearchKey", "", false);
+        if (!element || value(element).includes("After the message"))
+            break;
+        forwards.push(brief(element));
+    }
+    output += `    Forwards: ${forwards.join(" | ")}\n`;
+
+    var items = paragraphs();
+    var backwards = [];
+    element = items[items.length - 1];
+    for (var i = 0; i < 20; ++i) {
+        element = webArea.uiElementForSearchPredicate(element, false, "AXAnyTypeSearchKey", "", false);
+        if (!element || element.role.includes("Heading") || element.role.includes("AXGroup"))
+            break;
+        backwards.push(brief(element));
+    }
+    output += `    Backwards from the last paragraph: ${backwards.join(" | ")}\n`;
+
+    var fromParagraph = webArea.uiElementForSearchPredicate(items[0], true, "AXAnyTypeSearchKey", "", false);
+    output += `    Next after the first paragraph: ${brief(fromParagraph)}\n`;
+    var link = accessibilityController.accessibleElementById("message").childAtIndex(2);
+    output += `    Next after the link: ${brief(webArea.uiElementForSearchPredicate(link, true, "AXAnyTypeSearchKey", "", false))}\n`;
+    output += `    Previous before the link: ${brief(webArea.uiElementForSearchPredicate(link, false, "AXAnyTypeSearchKey", "", false))}\n`;
+}
+
+function rectForText(text) {
+    var walker = document.createTreeWalker(document.getElementById("message"), NodeFilter.SHOW_TEXT);
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+        var start = node.data.indexOf(text);
+        if (start < 0)
+            continue;
+        var range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, start + text.length);
+        return range.getBoundingClientRect();
+    }
+    return null;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => paragraphs().length == 5);
+        var webArea = accessibilityController.rootElement.childAtIndex(0);
+        var pre = accessibilityController.accessibleElementById("message");
+        output += `pre children: ${Array.from({ length: pre.childrenCount }, (_, i) => brief(pre.childAtIndex(i))).join(" | ")}\n`;
+        output += `Parent of the first paragraph is the pre: ${paragraphs()[0].parentElement().isEqual(pre)}\n\n`;
+
+        walk("VO-Right order");
+
+        var items = paragraphs();
+        output += "\nText markers:\n";
+        for (var item of items) {
+            var range = webArea.textMarkerRangeForElement(item);
+            var start = webArea.startTextMarkerForTextMarkerRange(range);
+            var end = webArea.endTextMarkerForTextMarkerRange(range);
+            var index = webArea.indexForTextMarker(start);
+            var roundTrip = webArea.textMarkerForIndex(index);
+            output += `    ${brief(item)}: text matches ${webArea.stringForTextMarkerRange(range) == value(item)}, length ${webArea.textMarkerRangeLength(range) == value(item).length}, element for start ${webArea.accessibilityElementForTextMarker(start).isEqual(item)}, element for end ${webArea.accessibilityElementForTextMarker(end).isEqual(item)}, index round trip ${webArea.indexForTextMarker(roundTrip) == index}\n`;
+        }
+
+        var crossing = webArea.textMarkerRangeForMarkers(webArea.startTextMarkerForTextMarkerRange(webArea.textMarkerRangeForElement(items[0])), webArea.endTextMarkerForTextMarkerRange(webArea.textMarkerRangeForElement(items[1])));
+        output += `    Range across a paragraph break: ${JSON.stringify(webArea.stringForTextMarkerRange(crossing))}\n`;
+        output += `    pre text is the DOM text: ${webArea.stringForTextMarkerRange(webArea.textMarkerRangeForElement(pre)).trim() == document.getElementById("message").innerText.trim()}\n`;
+
+        var zwStart = webArea.startTextMarkerForTextMarkerRange(webArea.textMarkerRangeForElement(items[3]));
+        output += `    Element for the marker at the start of a paragraph: ${brief(webArea.accessibilityElementForTextMarker(zwStart))}\n`;
+        var blankLine = webArea.previousTextMarker(zwStart);
+        output += `    Element for a marker on the blank line before it: ${brief(webArea.accessibilityElementForTextMarker(blankLine))}\n`;
+        var afterEnd = webArea.nextTextMarker(webArea.endTextMarkerForTextMarkerRange(webArea.textMarkerRangeForElement(items[0])));
+        output += `    Element for the marker after the end of the first paragraph: ${brief(webArea.accessibilityElementForTextMarker(afterEnd))}\n`;
+
+        output += "\nHit tests:\n";
+        for (var item of items) {
+            var text = value(item);
+            var rect = rectForText(text);
+            var hit = rect ? accessibilityController.elementAtPoint(rect.left + 5 + window.scrollX, rect.top + rect.height / 2 + window.scrollY) : null;
+            var lastLineHit = rect ? accessibilityController.elementAtPoint(rect.left + 5 + window.scrollX, rect.bottom - 3 + window.scrollY) : null;
+            output += `    ${brief(item)}: ${!!hit && hit.isEqual(item)}, last line ${!!lastLineHit && lastLineHit.isEqual(item)}\n`;
+        }
+
+        var textNode = document.getElementById("message").firstChild;
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        var domRange = document.createRange();
+        var offset = textNode.data.indexOf("starting point");
+        domRange.setStart(textNode, offset);
+        domRange.setEnd(textNode, offset + "starting point".length);
+        selection.addRange(domRange);
+        var selectedRange;
+        await waitFor(() => {
+            selectedRange = webArea.selectedTextMarkerRange();
+            return webArea.isTextMarkerRangeValid(selectedRange) && webArea.stringForTextMarkerRange(selectedRange) == "starting point";
+        });
+        var selectionElement = webArea.accessibilityElementForTextMarker(webArea.startTextMarkerForTextMarkerRange(selectedRange));
+        output += `\nSelection "${webArea.stringForTextMarkerRange(selectedRange)}" is in: ${brief(selectionElement)}\n`;
+        selection.removeAllRanges();
+
+        var firstParagraph = paragraphs()[0];
+        textNode.data = "Edited first paragraph.\n\nEdited second paragraph.\n";
+        await waitFor(() => paragraphs().length && value(paragraphs()[0]).startsWith("Edited"));
+        output += `\nSame element after editing the text: ${paragraphs()[0].isEqual(firstParagraph)}\n`;
+        walk("After editing the text");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

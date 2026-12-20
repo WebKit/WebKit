@@ -48,6 +48,10 @@ namespace Style {
 class ComputedStyle;
 }
 
+// The paragraphs of preformatted text, separated by blank lines, with surrounding whitespace trimmed.
+// Empty unless the text has at least two paragraphs.
+Vector<CharacterRange> preformattedParagraphRanges(StringView);
+
 bool hasRole(Element&, StringView role);
 bool hasAnyRole(Element&, std::initializer_list<StringView> roles);
 bool hasAnyRole(Element*, std::initializer_list<StringView> roles);

@@ -178,6 +178,42 @@ CheckedPtr<RenderImage> toSimpleImage(RenderObject& renderer)
     return renderImage;
 }
 
+Vector<CharacterRange> preformattedParagraphRanges(StringView text)
+{
+    unsigned length = text.length();
+    auto isBlank = [](char16_t character) {
+        return character == ' ' || character == '\t' || character == '\r';
+    };
+    auto isBlankLineAfter = [&](unsigned newlineOffset) {
+        unsigned offset = newlineOffset + 1;
+        while (offset < length && isBlank(text[offset]))
+            ++offset;
+        return offset < length && text[offset] == '\n';
+    };
+
+    Vector<CharacterRange> paragraphs;
+    unsigned offset = 0;
+    while (offset < length) {
+        while (offset < length && (isBlank(text[offset]) || text[offset] == '\n'))
+            ++offset;
+        if (offset == length)
+            break;
+
+        unsigned start = offset;
+        while (offset < length && !(text[offset] == '\n' && isBlankLineAfter(offset)))
+            ++offset;
+
+        unsigned end = offset;
+        while (end > start && (isBlank(text[end - 1]) || text[end - 1] == '\n'))
+            --end;
+        paragraphs.append({ start, end - start });
+    }
+
+    if (paragraphs.size() < 2)
+        return { };
+    return paragraphs;
+}
+
 // FIXME: This probably belongs on Element.
 bool hasRole(Element& element, StringView role)
 {

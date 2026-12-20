@@ -1,0 +1,86 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p id="plain">A plain paragraph of text.</p>
+<pre id="single">A single preformatted paragraph
+on two lines.</pre>
+<pre id="message">First paragraph.
+
+Second paragraph
+on two lines.
+
+Third paragraph.</pre>
+
+<script>
+var output = "This test ensures that the character index APIs answer for a paragraph of preformatted text as they do for any other static text, and that text marker indexes and the caret map into the paragraph.\n\n";
+
+var webArea;
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function characterIndexAPIs(label, element) {
+    var rect = { x: element.x + 5, y: element.y + element.height / 2 };
+    var names = element.parameterizedAttributeNames().split("\n").filter(name => /ForIndex|ForLine|ForPosition|ForRange/.test(name)).sort();
+    output += `${label} "${value(element)}":\n`;
+    output += `    parameterized: ${names.join(", ")}\n`;
+    output += `    AXLineForIndex(3): ${element.lineForIndex(3)}, AXRangeForLine(0): ${element.rangeForLine(0)}, AXRangeForPosition: ${element.rangeForPosition(rect.x, rect.y)}\n`;
+    output += `    AXStringForRange(0, 5): ${element.stringForRange(0, 5)}, AXBoundsForRange(0, 5) set: ${element.boundsForRange(0, 5) != null && element.boundsForRange(0, 5) != ""}\n`;
+    output += `    AXRangeForIndex, AXStyleRangeForIndex supported: ${element.isAttributeSupported("AXRangeForIndex")}, ${element.isAttributeSupported("AXStyleRangeForIndex")}\n`;
+    output += `    AXSelectedTextRange: ${element.selectedTextRange}, AXInsertionPointLineNumber: ${element.insertionPointLineNumber}, AXNumberOfCharacters: ${element.numberOfCharacters}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        webArea = accessibilityController.rootElement.childAtIndex(0);
+        var pre = accessibilityController.accessibleElementById("message");
+        await waitFor(() => pre.childrenCount == 3);
+        var plain = accessibilityController.accessibleElementById("plain").childAtIndex(0);
+        var single = accessibilityController.accessibleElementById("single").childAtIndex(0);
+        var second = pre.childAtIndex(1);
+        characterIndexAPIs("Plain static text", plain);
+        characterIndexAPIs("Unsplit pre", single);
+        characterIndexAPIs("Second paragraph", second);
+
+        output += "\nText marker indexes:\n";
+        var range = webArea.textMarkerRangeForElement(second);
+        var start = webArea.startTextMarkerForTextMarkerRange(range);
+        var end = webArea.endTextMarkerForTextMarkerRange(range);
+        var startIndex = webArea.indexForTextMarker(start);
+        var endIndex = webArea.indexForTextMarker(end);
+        output += `    length of the paragraph range: ${webArea.textMarkerRangeLength(range)}, end index - start index: ${endIndex - startIndex}\n`;
+        var roundTrip = webArea.textMarkerForIndex(startIndex + 7);
+        output += `    element for the marker at start index + 7: ${value(webArea.accessibilityElementForTextMarker(roundTrip))}\n`;
+        output += `    character there: "${webArea.stringForTextMarkerRange(webArea.textMarkerRangeForMarkers(roundTrip, webArea.nextTextMarker(roundTrip)))}"\n`;
+
+        output += "\nCaret in the second paragraph:\n";
+        var caret = start;
+        for (var i = 0; i < 20; ++i)
+            caret = webArea.nextTextMarker(caret);
+        webArea.setSelectedTextMarkerRange(webArea.textMarkerRangeForMarkers(caret, caret));
+        await waitFor(() => webArea.selectedTextMarkerRange() && webArea.stringForTextMarkerRange(webArea.selectedTextMarkerRange()) == "");
+        var selected = webArea.selectedTextMarkerRange();
+        var selectedStart = webArea.startTextMarkerForTextMarkerRange(selected);
+        output += `    element for the caret: ${value(webArea.accessibilityElementForTextMarker(selectedStart))}\n`;
+        output += `    line at the caret: "${webArea.stringForTextMarkerRange(webArea.lineTextMarkerRangeForTextMarker(selectedStart))}"\n`;
+        output += `    paragraph AXSelectedTextRange: ${second.selectedTextRange}, AXInsertionPointLineNumber: ${second.insertionPointLineNumber}\n`;
+        output += `    caret index - paragraph start index: ${webArea.indexForTextMarker(selectedStart) - startIndex}\n`;
+        var extended = webArea.textMarkerRangeForMarkers(selectedStart, webArea.nextLineEndTextMarkerForTextMarker(selectedStart));
+        webArea.setSelectedTextMarkerRange(extended);
+        await waitFor(() => webArea.stringForTextMarkerRange(webArea.selectedTextMarkerRange()) != "");
+        output += `    selection to the line end: "${webArea.stringForTextMarkerRange(webArea.selectedTextMarkerRange())}", paragraph AXSelectedTextRange: ${second.selectedTextRange}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

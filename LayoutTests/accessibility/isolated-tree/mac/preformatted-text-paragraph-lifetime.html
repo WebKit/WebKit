@@ -1,0 +1,129 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p id="before">Before</p>
+<pre id="removed">First removed.
+
+Second removed.</pre>
+<pre id="shrunk">First shrunk.
+
+Second shrunk.
+
+Third shrunk.</pre>
+<pre id="replaced">First replaced.
+
+Second replaced.</pre>
+<pre id="hidden">First hidden.
+
+Second hidden.</pre>
+<iframe id="frame" srcdoc="<pre id='framed'>First framed.&#10;&#10;Second framed.</pre>"></iframe>
+<p id="after">After</p>
+
+<script>
+var output = "This test ensures that a paragraph element of preformatted text that is held after its text goes away reports itself as gone and doesn't crash.\n\n";
+
+var webArea;
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function paragraphCount(id, root) {
+    var pre = (root || accessibilityController).accessibleElementById(id);
+    return pre ? pre.childrenCount : -1;
+}
+
+function brief(element) {
+    if (!element)
+        return "null";
+    var role = (element.role || "").replace("AXRole: ", "");
+    return role == "AXStaticText" ? value(element) : role;
+}
+
+function findText(text) {
+    var found = webArea.uiElementForSearchPredicate(null, true, "AXAnyTypeSearchKey", text, false, false);
+    return found && value(found) == text ? found : null;
+}
+
+function describeStale(label, element) {
+    var range = webArea.textMarkerRangeForElement(element);
+    var text = range ? webArea.stringForTextMarkerRange(range) : "";
+    var start = range ? webArea.startTextMarkerForTextMarkerRange(range) : null;
+    var elementForStart = start ? webArea.accessibilityElementForTextMarker(start) : null;
+    var parent = element.parentElement();
+    var role = element.role || "";
+    var next = webArea.uiElementForSearchPredicate(element, true, "AXAnyTypeSearchKey", "", false, false);
+    var previous = webArea.uiElementForSearchPredicate(element, false, "AXAnyTypeSearchKey", "", false, false);
+    var frame = `${element.width}x${element.height}`;
+    output += `${label}: role "${role.replace("AXRole: ", "")}", value "${value(element)}", frame ${frame}, children ${element.childrenCount}, parent ${parent ? (parent.role || "").replace("AXRole: ", "") : "null"}, text "${text}", element for start ${elementForStart ? value(elementForStart) : "null"}, next ${brief(next)}, previous ${brief(previous)}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        webArea = accessibilityController.rootElement.childAtIndex(0);
+        await waitFor(() => paragraphCount("removed") == 2 && paragraphCount("shrunk") == 3 && paragraphCount("replaced") == 2 && paragraphCount("hidden") == 2);
+        await waitFor(() => findText("Second framed."));
+
+        var removedSecond = accessibilityController.accessibleElementById("removed").childAtIndex(1);
+        var shrunkThird = accessibilityController.accessibleElementById("shrunk").childAtIndex(2);
+        var shrunkFirst = accessibilityController.accessibleElementById("shrunk").childAtIndex(0);
+        var replacedFirst = accessibilityController.accessibleElementById("replaced").childAtIndex(0);
+        var hiddenSecond = accessibilityController.accessibleElementById("hidden").childAtIndex(1);
+        var framedSecond = findText("Second framed.");
+        output += `Held: ${value(removedSecond)} | ${value(shrunkThird)} | ${value(replacedFirst)} | ${value(hiddenSecond)} | ${value(framedSecond)}\n\n`;
+
+        document.getElementById("removed").remove();
+        await waitFor(() => !accessibilityController.accessibleElementById("removed"));
+        describeStale("(a) pre removed", removedSecond);
+
+        document.getElementById("shrunk").firstChild.data = "First shrunk.\n\nSecond shrunk.";
+        await waitFor(() => paragraphCount("shrunk") == 2);
+        describeStale("(b) paragraph count dropped, removed paragraph", shrunkThird);
+        output += `(b) kept paragraph: ${value(shrunkFirst)}, same as the new first child ${shrunkFirst.isEqual(accessibilityController.accessibleElementById("shrunk").childAtIndex(0))}\n`;
+
+        var replacedPre = document.getElementById("replaced");
+        replacedPre.replaceChild(document.createTextNode("New first.\n\nNew second.\n\nNew third."), replacedPre.firstChild);
+        await waitFor(() => paragraphCount("replaced") == 3);
+        describeStale("(c) text node replaced", replacedFirst);
+        output += `(c) new paragraphs: ${[0, 1, 2].map(i => value(accessibilityController.accessibleElementById("replaced").childAtIndex(i))).join(" | ")}\n`;
+
+        document.getElementById("hidden").style.display = "none";
+        await waitFor(() => !accessibilityController.accessibleElementById("hidden"));
+        describeStale("display: none", hiddenSecond);
+        document.getElementById("hidden").style.display = "";
+        await waitFor(() => paragraphCount("hidden") == 2);
+        output += `display restored: ${[0, 1].map(i => value(accessibilityController.accessibleElementById("hidden").childAtIndex(i))).join(" | ")}, held paragraph back ${hiddenSecond.isEqual(accessibilityController.accessibleElementById("hidden").childAtIndex(1))}\n`;
+
+        document.getElementById("frame").srcdoc = "<p id='other'>Another document</p>";
+        await waitFor(() => findText("Another document"));
+        describeStale("(d) frame navigated", framedSecond);
+
+        var frameElement = document.getElementById("frame");
+        frameElement.srcdoc = "<pre id='framed'>First framed.&#10;&#10;Second framed.</pre>";
+        await waitFor(() => findText("Second framed."));
+        var framedAgain = findText("Second framed.");
+        frameElement.contentWindow.location.reload();
+        await waitFor(() => { var current = findText("Second framed."); return current && !current.isEqual(framedAgain); });
+        describeStale("(d) frame reloaded", framedAgain);
+        frameElement.remove();
+        await waitFor(() => !findText("Second framed."));
+        describeStale("(d) frame removed", framedAgain);
+
+        gc();
+        describeStale("(a) pre removed, after gc", removedSecond);
+        describeStale("(b) removed paragraph, after gc", shrunkThird);
+        output += `Next after "Before": ${brief(webArea.uiElementForSearchPredicate(accessibilityController.accessibleElementById("before").childAtIndex(0), true, "AXAnyTypeSearchKey", "", false, false))}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

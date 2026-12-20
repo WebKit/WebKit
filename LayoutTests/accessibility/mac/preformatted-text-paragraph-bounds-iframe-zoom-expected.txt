@@ -1,0 +1,27 @@
+This test ensures that preformatted paragraph frames are correct relative to other elements inside a scrolled iframe and with page zoom.
+
+Iframe scrolled by 250px:
+    main Main frame paragraph one: offset true, size true
+    main Main frame paragraph two: offset true, size true
+    iframe paragraphs: 2
+    iframe Frame paragraph one.: offset true, size true
+    iframe Frame paragraph two.: offset true, size true
+
+Page zoom scale > 1: true
+After zooming in:
+    main Main frame paragraph one: offset true, size true
+    main Main frame paragraph two: offset true, size true
+    iframe paragraphs: 2
+    iframe Frame paragraph one.: offset true, size true
+    iframe Frame paragraph two.: offset true, size true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Reference
+
+Main frame paragraph one.
+
+Main frame paragraph two
+on two lines.
+

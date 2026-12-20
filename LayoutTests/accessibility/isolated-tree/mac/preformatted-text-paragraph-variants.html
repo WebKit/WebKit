@@ -1,0 +1,89 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre id="pre">One
+
+Two</pre>
+<div id="pre-wrap" style="white-space: pre-wrap">One
+
+Two</div>
+<div id="pre-line" style="white-space: pre-line">One   one
+
+   Two    two</div>
+<div id="break-spaces" style="white-space: break-spaces">One
+
+Two</div>
+<div id="normal">One
+
+Two</div>
+<pre id="single">One
+still one</pre>
+<pre id="trailing">One
+
+Two
+
+
+
+</pre>
+<pre id="crlf"></pre>
+<pre id="contenteditable" contenteditable="true">One
+
+Two</pre>
+<div contenteditable="true"><div id="editable-descendant" style="white-space: pre">One
+
+Two</div></div>
+<textarea id="textarea">One
+
+Two</textarea>
+<a id="link" href="#"><pre style="display: inline">One
+
+Two</pre></a>
+<h2 id="heading" style="white-space: pre">One
+
+Two</h2>
+<button id="button" style="white-space: pre">One
+
+Two</button>
+<pre id="hidden" aria-hidden="true">One
+
+Two</pre>
+
+<script>
+var output = "This test ensures that only preformatted, non-editable text that isn't part of a name computed from contents is split into paragraphs.\n\n";
+
+function describeChildren(element, depth) {
+    var parts = [];
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        var role = child.role.replace("AXRole: ", "");
+        if (role == "AXStaticText")
+            parts.push(JSON.stringify(child.stringValue.replace(/^AXValue: /, "")));
+        else if (child.childrenCount && depth < 3)
+            parts.push(`${role} [${describeChildren(child, depth + 1)}]`);
+        else
+            parts.push(role);
+    }
+    return parts.join(", ");
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    document.getElementById("crlf").appendChild(document.createTextNode("One\r\n\r\nTwo\r\n"));
+    setTimeout(async function() {
+        await waitFor(() => accessibilityController.accessibleElementById("pre") && accessibilityController.accessibleElementById("pre").childrenCount == 2);
+        for (var id of ["pre", "pre-wrap", "pre-line", "break-spaces", "normal", "single", "trailing", "crlf", "contenteditable", "editable-descendant", "textarea", "link", "heading", "button", "hidden"]) {
+            var element = accessibilityController.accessibleElementById(id);
+            output += `${id}: ${element ? describeChildren(element, 0) : "not exposed"}\n`;
+        }
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

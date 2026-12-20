@@ -1661,8 +1661,40 @@ NODELETE static Seconds relativeFrameTimeout(bool shouldServeInitialFrame)
     return 5_s;
 }
 
+#if PLATFORM(MAC)
+FloatRect AXIsolatedObject::textSegmentRelativeFrame() const
+{
+    // A segment's geometry comes from its range of its text object's runs. Measure each line separately so
+    // that the advance of the line break ending a line doesn't widen the frame.
+    auto range = textMarkerRange();
+    RefPtr textObject = range.start().isolatedObject();
+    const auto* runs = textObject ? textObject->textRuns() : nullptr;
+    if (!runs)
+        return { };
+
+    StringView text = runs->toStringView();
+    unsigned start = std::min(range.start().offset(), text.length());
+    unsigned end = std::clamp(range.end().offset(), start, text.length());
+    FloatRect frame;
+    unsigned lineStart = start;
+    for (unsigned offset = start; offset <= end; ++offset) {
+        if (offset < end && text[offset] != '\n')
+            continue;
+        if (offset > lineStart)
+            frame.unite(AXTextMarkerRange { tree().treeID(), textObject->objectID(), lineStart, offset }.viewportRelativeFrame());
+        lineStart = offset + 1;
+    }
+    return frame;
+}
+#endif
+
 FloatRect AXIsolatedObject::relativeFrame() const
 {
+#if PLATFORM(MAC)
+    if (isTextSegment())
+        return textSegmentRelativeFrame();
+#endif
+
     FloatRect relativeFrame;
 
     if (std::optional cachedRelativeFrame = this->cachedRelativeFrame()) {
@@ -2139,6 +2171,41 @@ bool AXIsolatedObject::isMockObject() const
 {
     AX_ASSERT_NOT_REACHED();
     return false;
+}
+
+std::optional<CharacterRange> AXIsolatedObject::textSegmentRenderedRange() const
+{
+    RefPtr textObject = parentObject();
+    const auto* runs = textObject ? textObject->textRuns() : nullptr;
+    if (!runs)
+        return std::nullopt;
+
+    auto domRange = textSegmentDOMRange();
+    unsigned start = runs->renderedOffset(domRange.location);
+    unsigned end = std::max(start, runs->renderedOffset(domRange.location + domRange.length));
+    return CharacterRange { start, end - start };
+}
+
+AXCoreObject* AXIsolatedObject::textSegmentContainingOffset(unsigned offset) const
+{
+    const auto* runs = textRuns();
+    if (!runs)
+        return nullptr;
+
+    // Positions in the blank lines after a paragraph belong to it, and those before the first paragraph to the first.
+    const auto& children = const_cast<AXIsolatedObject*>(this)->children(/* updateChildrenIfNeeded */ false);
+    std::optional<size_t> resultIndex;
+    for (size_t i = 0; i < children.size(); ++i) {
+        Ref segment = downcast<AXIsolatedObject>(children[i]);
+        if (!segment->isTextSegment())
+            continue;
+        if (resultIndex && runs->renderedOffset(segment->textSegmentDOMRange().location) > offset)
+            break;
+        resultIndex = i;
+    }
+    if (!resultIndex)
+        return nullptr;
+    return children[*resultIndex].ptr();
 }
 
 bool AXIsolatedObject::isNonNativeTextControl() const

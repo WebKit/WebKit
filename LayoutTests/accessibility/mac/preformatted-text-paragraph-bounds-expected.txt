@@ -1,0 +1,31 @@
+Condition '() => paragraphs().every(item => item.stringDescriptionOfAttributeValue("AXVisib...' was not satisfied in 3s, timing out.
+This test ensures that the frame of each preformatted paragraph element covers its text, stays correct after scrolling, and that ranges relative to the element are measured within it.
+
+Initial frames:
+    The first paragraph\: frame matches the text true, has size true
+    The second paragraph: frame matches the text true, has size true
+    Third.: frame matches the text true, has size true
+Visible character ranges:
+    The first paragraph\: NSRange: {0, 34}
+    The second paragraph: NSRange: {0, 46}
+    Third.: NSRange: {0, 6}
+After scrolling the page by 100px:
+    The first paragraph\: frame matches the text true, has size true
+    The second paragraph: frame matches the text true, has size true
+    Third.: frame matches the text true, has size true
+    Screen position moved with the page: true
+
+Bounds for the whole range of the second paragraph match its frame: true
+Bounds for "second" (4, 6) relative to the paragraph: true
+String for range (4, 6) relative to the paragraph: second
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+The first paragraph
+has two lines.
+
+The second paragraph is longer than the first.
+
+Third.
+

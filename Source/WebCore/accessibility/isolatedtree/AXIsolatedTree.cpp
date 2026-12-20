@@ -42,6 +42,7 @@
 #include "AccessibilityNodeObjectInlines.h"
 #include "AccessibilityObjectInlines.h"
 #include "AccessibilityScrollView.h"
+#include "AccessibilityTextSegment.h"
 #include "Chrome.h"
 #include "ChromeClient.h"
 #include "DocumentPage.h"
@@ -1000,6 +1001,10 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
         }
         case AXProperty::TextRuns:
             properties.append({ AXProperty::TextRuns, WTF::makeUnique<AXTextRuns>(axObject.textRuns()) });
+            break;
+        case AXProperty::TextSegmentRange:
+            if (RefPtr segment = dynamicDowncast<AccessibilityTextSegment>(axObject))
+                properties.append({ AXProperty::TextSegmentRange, segment->domRange() });
             break;
         case AXProperty::UnderlineColor: {
             if (axObject.hasUnderline())
@@ -2449,6 +2454,8 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         setProperty(AXProperty::TitleAttribute, object.titleAttribute());
 
         setProperty(AXProperty::TextRuns, WTF::makeUnique<AXTextRuns>(object.textRuns()));
+        if (RefPtr segment = dynamicDowncast<AccessibilityTextSegment>(object))
+            setProperty(AXProperty::TextSegmentRange, segment->domRange());
         setProperty(AXProperty::IsReplacedElementForTextEmission, object.isReplacedElementForTextEmission());
         setProperty(AXProperty::IsInUserAgentShadowTree, object.isInUserAgentShadowTree());
         setProperty(AXProperty::IsInsideNativeTextControl, object.isInsideNativeTextControl());

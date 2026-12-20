@@ -233,6 +233,8 @@ public:
     virtual bool isSpinButtonPart() const { return false; }
     virtual bool isIncrementor() const { return false; }
     bool isMockObject() const override { return false; }
+    bool isTextSegment() const override { return false; }
+    AXCoreObject* textSegmentContainingOffset(unsigned) const override { return nullptr; }
     virtual bool isMediaObject() const { return false; }
     bool isARIATextControl() const;
     bool isEditableWebArea() const final;

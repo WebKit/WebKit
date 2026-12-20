@@ -1,0 +1,98 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+body { margin: 8px; }
+pre { font: 16px/20px monospace; margin-left: 40px; }
+</style>
+</head>
+<body>
+
+<pre id="message">The first paragraph
+has two lines.
+
+The second paragraph is longer than the first.
+
+Third.
+</pre>
+<div style="height: 2000px"></div>
+
+<script>
+var output = "This test ensures that the frame of each preformatted paragraph element covers its text, stays correct after scrolling, and that ranges relative to the element are measured within it.\n\n";
+
+function value(element) {
+    return element.stringValue.replace(/^AXValue: /, "");
+}
+
+function domRect(text) {
+    var node = document.getElementById("message").firstChild;
+    var start = node.data.indexOf(text);
+    var range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + text.length);
+    return range.getBoundingClientRect();
+}
+
+function close(a, b) {
+    return Math.abs(a - b) <= 2;
+}
+
+function paragraphs() {
+    var result = [];
+    var pre = accessibilityController.accessibleElementById("message");
+    for (var i = 0; i < pre.childrenCount; ++i)
+        result.push(pre.childAtIndex(i));
+    return result;
+}
+
+function checkFrames(label) {
+    output += `${label}:\n`;
+    for (var item of paragraphs()) {
+        var text = value(item);
+        var rect = domRect(text);
+        var pageMatches = close(item.pageX, rect.left + window.scrollX) && close(item.pageY, rect.top + window.scrollY) && close(item.width, rect.width) && close(item.height, rect.height);
+        output += `    ${text.replace(/\n/g, "\\n").slice(0, 20)}: frame matches the text ${pageMatches}, has size ${item.width > 0 && item.height > 0}\n`;
+        if (!pageMatches)
+            output += `        page (${item.pageX}, ${item.pageY}, ${item.width}, ${item.height}) text (${rect.left + window.scrollX}, ${rect.top + window.scrollY}, ${rect.width}, ${rect.height})\n`;
+    }
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => paragraphs().length == 3);
+        await waitForFrameGeometryReady();
+        checkFrames("Initial frames");
+
+        // VoiceOver only draws its cursor around the visible part of a text element.
+        await waitFor(() => paragraphs().every(item => item.stringDescriptionOfAttributeValue("AXVisibleCharacterRange").includes(`length:${value(item).length}`)));
+        output += "Visible character ranges:\n";
+        for (var item of paragraphs())
+            output += `    ${value(item).replace(/\n/g, "\\n").slice(0, 20)}: ${item.stringDescriptionOfAttributeValue("AXVisibleCharacterRange").replace(/^.*value = /, "").replace(/ type.*$/, "")}\n`;
+
+        var items = paragraphs();
+        var screenYBefore = items[1].y;
+        window.scrollTo(0, 100);
+        await waitFor(() => Math.abs(paragraphs()[1].y - screenYBefore) >= 90);
+        checkFrames("After scrolling the page by 100px");
+        output += `    Screen position moved with the page: ${close(Math.abs(paragraphs()[1].y - screenYBefore), 100)}\n`;
+        window.scrollTo(0, 0);
+
+        var second = paragraphs()[1];
+        var secondRect = domRect(value(second));
+        var bounds = second.boundsForRange(0, value(second).length).match(/[\d.]+/g).map(Number);
+        output += `\nBounds for the whole range of the second paragraph match its frame: ${close(bounds[2], secondRect.width) && close(bounds[3], secondRect.height)}\n`;
+        var wordBounds = second.boundsForRange(4, 6).match(/[\d.]+/g).map(Number);
+        var wordRect = domRect("second");
+        output += `Bounds for "second" (4, 6) relative to the paragraph: ${close(wordBounds[2], wordRect.width) && close(wordBounds[3], wordRect.height)}\n`;
+        output += `String for range (4, 6) relative to the paragraph: ${second.stringForRange(4, 6)}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

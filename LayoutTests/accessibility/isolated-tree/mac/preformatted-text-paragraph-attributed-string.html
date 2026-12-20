@@ -1,0 +1,39 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+pre { font: 16px monospace; }
+</style>
+</head>
+<body>
+
+<pre id="message">Plain first paragraph.
+
+Second <b>bold</b> <mark>marked</mark> paragraph.
+Still second.
+
+Third paragraph.</pre>
+
+<script>
+var output = "This test ensures that the attributed string of a preformatted paragraph element covers exactly its text, with its style runs.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        var pre = accessibilityController.accessibleElementById("message");
+        await waitFor(() => pre.childrenCount >= 4);
+        var webArea = accessibilityController.rootElement.childAtIndex(0);
+        for (var i = 0; i < pre.childrenCount; ++i) {
+            var child = pre.childAtIndex(i);
+            var range = webArea.textMarkerRangeForElement(child);
+            output += `Child ${i} (${child.role.replace("AXRole: ", "")}):\n${webArea.attributedStringForTextMarkerRange(range)}\n\n`;
+        }
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

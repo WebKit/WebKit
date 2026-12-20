@@ -29,6 +29,7 @@
 #pragma once
 
 #include "AccessibilityNodeObject.h"
+#include "CharacterRange.h"
 #include "LayoutRect.h"
 #include "PluginViewBase.h"
 #include "RenderObject.h"
@@ -38,6 +39,7 @@
 namespace WebCore {
 
 class AccessibilitySVGObject;
+class AccessibilityTextSegment;
 class AXObjectCache;
 class Element;
 class HTMLAreaElement;
@@ -146,6 +148,21 @@ public:
     bool press() override;
 
     void addChildren() override;
+    bool canHaveChildren() const override;
+
+    // A preformatted text object with two or more paragraphs is ignored and exposed through one
+    // AccessibilityTextSegment child per paragraph.
+    bool hasTextSegments() const { return !textSegmentRanges().isEmpty(); }
+    AccessibilityTextSegment* textSegmentForDOMOffset(unsigned) const;
+    AXCoreObject* textSegmentContainingOffset(unsigned) const final;
+    // Recomputes the paragraphs after the text changed, keeping the existing segments where possible.
+    void updateTextSegments();
+    // Rebuilds the segments after a change that can alter whether the text is split at all (e.g. its style).
+    void invalidateTextSegments();
+    // Removes the segments, e.g. when the text loses its renderer.
+    void removeTextSegments();
+    // Whether the text is hidden (e.g. aria-hidden, inert or visibility: hidden), so its segments are too.
+    bool textSegmentsAreHidden() const { return defaultObjectInclusion() == AccessibilityObjectInclusion::IgnoreObject; }
 
     IntRect boundsForVisiblePositionRange(const VisiblePositionRange&) const final;
     void setSelectedVisiblePositionRange(const VisiblePositionRange&) const final;
@@ -200,6 +217,10 @@ private:
     RefPtr<AccessibilityObject> elementAccessibilityHitTest(const IntPoint&) const override;
 
     bool renderObjectIsObservable(RenderObject&) const;
+
+    bool computeIsIgnoredIgnoringTextSegments() const;
+    const Vector<CharacterRange>& textSegmentRanges() const;
+    void addTextSegmentChildren();
     NODELETE RenderObject* renderParentObject() const;
     RenderObject* markerRenderer() const;
 

@@ -1,0 +1,21 @@
+This test ensures that on iOS a paragraph of preformatted text below the fold has a frame outside the viewport and can be scrolled into view.
+
+"First paragraph, at the top." in the viewport: true
+"Far paragraph, three thousand pixels down." in the viewport: false
+scrollY before: 0
+scrolled down: true
+"Far paragraph, three thousand pixels down." in the viewport after scrolling to it: true
+"First paragraph, at the top." in the viewport after scrolling to the far paragraph: false
+scrollY after scrolling back to the first paragraph: 0
+"First paragraph, at the top." in the viewport: true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+First paragraph, at the top.
+
+Second paragraph, at the top.
+
+Far paragraph, three thousand pixels down.
+
+Last paragraph.

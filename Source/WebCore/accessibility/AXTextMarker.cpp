@@ -231,6 +231,17 @@ RefPtr<AXCoreObject> AXTextMarker::object() const
     return tree ? tree->objectForID(*objectID()) : nullptr;
 }
 
+RefPtr<AXCoreObject> AXTextMarker::exposedObject() const
+{
+    RefPtr object = this->object();
+    if (!object)
+        return nullptr;
+
+    if (RefPtr segment = object->textSegmentContainingOffset(offset()))
+        return segment;
+    return object->stitchRepresentativeOrSelf();
+}
+
 String AXTextMarker::description() const
 {
     auto separator = ", "_s;
@@ -2128,7 +2139,9 @@ RefPtr<AXIsolatedObject> findObjectWithRuns(AXIsolatedObject& start, AXDirection
                     //
                     // We also don't want to descend into non-image replaced elements (e.g. <audio>), which can have user-agent shadow tree markup.
                     // This matches TextIterator behavior, and prevents us from emitting incorrect text.
-                    if (canDescendFrom(object, protect(children[0]).get()))
+                    // Text segments only expose ranges of their text object's runs, so there is no text inside them.
+                    Ref firstChild = children[0];
+                    if (canDescendFrom(object, firstChild.get()) && !firstChild->isTextSegment())
                         return downcast<AXIsolatedObject>(children[0].ptr());
                 }
             }
@@ -2168,8 +2181,11 @@ RefPtr<AXIsolatedObject> findObjectWithRuns(AXIsolatedObject& start, AXDirection
                 return nullptr;
 
             const auto& children = sibling->childrenIncludingIgnored(/* updateChildrenIfNeeded */ true);
-            if (children.size() && canDescendFrom(*sibling, protect(children.last()).get()))
-                return downcast<AXIsolatedObject>(sibling->deepestLastChildIncludingIgnored(/* updateChildrenIfNeeded */ true));
+            if (children.size()) {
+                Ref lastChild = children.last();
+                if (canDescendFrom(*sibling, lastChild.get()) && !lastChild->isTextSegment())
+                    return downcast<AXIsolatedObject>(sibling->deepestLastChildIncludingIgnored(/* updateChildrenIfNeeded */ true));
+            }
             return downcast<AXIsolatedObject>(WTF::move(sibling));
         }
         return object.parentObject();

@@ -1,0 +1,60 @@
+This test ensures that on iOS the paragraphs of preformatted text are exposed through the accessibility container APIs, track edits, support line, sentence and paragraph text marker movement, have frames that follow scrolling, and that excluded text is not split.
+
+Container of the second paragraph: TextGroup
+accessibilityElementCount: 3
+accessibilityElementAtIndex: First paragraph, on one line. | Second paragraph, which goes on\nfor three lines. It has two\nsentences. | Third paragraph.
+indexOfAccessibilityElement: 0, 1, 2
+Element at index 1 is the second paragraph: true
+
+Text marker movement inside the second paragraph:
+    lines: "\nSecond paragraph, which goes on" (First paragraph,), "Second paragraph, which goes on\nfor three lines. It has two" (Second paragraph), "for three lines. It has two\nsentences." (Second paragraph), "sentences.\n\nThird paragraph." (Second paragraph)
+    sentence at the start: "Second paragraph, which goes on"
+    next sentence ends in: Second paragraph
+    paragraph at the start: "Second paragraph, which goes on"
+    next paragraph ends in: Second paragraph, which goes on\nfor three lines. It has two\nsentences.
+    previous paragraph starts in: First paragraph, on one line.
+    element for a marker 40 characters in: Second paragraph
+
+Edits:
+    same count: First paragraph, on one line. | Second paragraph, now shorter. | Third paragraph., second paragraph kept true
+    added: count 4, First paragraph, on one line. | Second paragraph, now shorter. | Third paragraph. | Fourth paragraph.
+    blank line removed: count 2, First paragraph, on one line.\nSecond paragraph, now shorter. | Third paragraph.
+    indexOfAccessibilityElement of the last: 1
+
+Frames after scrolling:
+    paragraph moved as much as the control paragraph: true, moved at all: true
+    paragraph size unchanged: true
+    paragraph left edge matches the control's: true
+    frame restored after scrolling back: true
+
+Excluded text (not split):
+    Editable one: "Editable one.\n\nEditable two."
+    Link one: "Link one.\n\nLink two."
+    Heading one: "Heading one.\n\nHeading two."
+    Button one: "Button one.\n\nButton two."
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+First paragraph, on one line.
+Second paragraph, now shorter.
+
+Third paragraph.
+Editable one.
+
+Editable two.
+Link one.
+
+Link two.
+ Heading one.
+
+Heading two.
+
+
+Button one.
+
+Button two.
+ Far one.
+
+Far two.
+Far control paragraph.

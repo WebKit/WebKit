@@ -1,0 +1,125 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p>Before</p>
+<pre id="removed">First removed.
+
+Second removed.</pre>
+<pre id="shrunk">First shrunk.
+
+Second shrunk.
+
+Third shrunk.</pre>
+<pre id="replaced">First replaced.
+
+Second replaced.</pre>
+<pre id="hidden">First hidden.
+
+Second hidden.</pre>
+<iframe id="frame" srcdoc="<pre>First framed.&#10;&#10;Second framed.</pre>"></iframe>
+<p>After</p>
+
+<script>
+var output = "This test ensures that on iOS a paragraph element of preformatted text that is held after its text goes away reports itself as gone and doesn't crash.\n\n";
+
+function label(element) {
+    return element ? (element.description || "").replace(/^AXLabel: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function collectLeaves(element, leaves, depth) {
+    if (depth > 12)
+        return leaves;
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (!child)
+            continue;
+        if (child.childrenCount)
+            collectLeaves(child, leaves, depth + 1);
+        else if (label(child).trim().length)
+            leaves.push(child);
+    }
+    return leaves;
+}
+
+function leafWithLabel(text) {
+    return collectLeaves(accessibilityController.rootElement, [], 0).find(leaf => label(leaf) == text) || null;
+}
+
+function labels() {
+    return collectLeaves(accessibilityController.rootElement, [], 0).map(label);
+}
+
+function describeStale(text, element) {
+    var range = element.textMarkerRangeForElement(element);
+    var string = range ? element.stringForTextMarkerRange(range) : "";
+    var start = range ? element.startTextMarkerForTextMarkerRange(range) : null;
+    var elementForStart = start ? element.accessibilityElementForTextMarker(start) : null;
+    var parent = element.parentElement();
+    var hit = accessibilityController.elementAtPoint(element.x + 2, element.y + 2);
+    output += `${text}: label "${label(element)}", frame ${element.width}x${element.height}, children ${element.childrenCount}, container ${parent ? "set" : "null"}, text "${string || ""}", element for start ${elementForStart ? label(elementForStart) : "null"}, hit test at its old origin ${hit && hit.isEqual(element) ? "itself" : "not itself"}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => leafWithLabel("Second framed.") && leafWithLabel("Third shrunk."));
+        var removedSecond = leafWithLabel("Second removed.");
+        var shrunkThird = leafWithLabel("Third shrunk.");
+        var shrunkFirst = leafWithLabel("First shrunk.");
+        var replacedFirst = leafWithLabel("First replaced.");
+        var hiddenSecond = leafWithLabel("Second hidden.");
+        var framedSecond = leafWithLabel("Second framed.");
+        output += `Held: ${[removedSecond, shrunkThird, replacedFirst, hiddenSecond, framedSecond].map(label).join(" | ")}\n\n`;
+
+        document.getElementById("removed").remove();
+        await waitFor(() => !leafWithLabel("Second removed."));
+        describeStale("(a) pre removed", removedSecond);
+
+        document.getElementById("shrunk").firstChild.data = "First shrunk.\n\nSecond shrunk.";
+        await waitFor(() => !leafWithLabel("Third shrunk."));
+        describeStale("(b) paragraph count dropped, removed paragraph", shrunkThird);
+        output += `(b) kept paragraph: ${label(shrunkFirst)}, same as the current one ${shrunkFirst.isEqual(leafWithLabel("First shrunk."))}\n`;
+
+        var replacedPre = document.getElementById("replaced");
+        replacedPre.replaceChild(document.createTextNode("New first.\n\nNew second.\n\nNew third."), replacedPre.firstChild);
+        await waitFor(() => leafWithLabel("New third."));
+        describeStale("(c) text node replaced", replacedFirst);
+
+        document.getElementById("hidden").style.display = "none";
+        await waitFor(() => !leafWithLabel("Second hidden."));
+        describeStale("display: none", hiddenSecond);
+        document.getElementById("hidden").style.display = "";
+        await waitFor(() => leafWithLabel("Second hidden."));
+        output += `display restored: ${label(leafWithLabel("First hidden."))} | ${label(leafWithLabel("Second hidden."))}, held paragraph back ${hiddenSecond.isEqual(leafWithLabel("Second hidden."))}\n`;
+
+        var frame = document.getElementById("frame");
+        frame.srcdoc = "<p>Another document</p>";
+        await waitFor(() => leafWithLabel("Another document"));
+        describeStale("(d) frame navigated", framedSecond);
+
+        frame.srcdoc = "<pre>First framed.&#10;&#10;Second framed.</pre>";
+        await waitFor(() => leafWithLabel("Second framed."));
+        var framedAgain = leafWithLabel("Second framed.");
+        frame.contentWindow.location.reload();
+        await waitFor(() => { var current = leafWithLabel("Second framed."); return current && !current.isEqual(framedAgain); });
+        describeStale("(d) frame reloaded", framedAgain);
+        frame.remove();
+        await waitFor(() => !leafWithLabel("Second framed."));
+        describeStale("(d) frame removed", framedAgain);
+
+        gc();
+        describeStale("(a) pre removed, after gc", removedSecond);
+        output += `\nLeaves now: ${labels().join(" | ")}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

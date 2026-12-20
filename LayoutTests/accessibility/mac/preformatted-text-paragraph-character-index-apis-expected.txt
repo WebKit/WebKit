@@ -1,0 +1,47 @@
+This test ensures that the character index APIs answer for a paragraph of preformatted text as they do for any other static text, and that text marker indexes and the caret map into the paragraph.
+
+Plain static text "A plain paragraph of text.":
+    parameterized: AXBoundsForRange, AXStringForRange, AXTextMarkerForIndex, AXTextMarkerForPosition, AXTextMarkerRangeForLine
+    AXLineForIndex(3): -1, AXRangeForLine(0): null, AXRangeForPosition: null
+    AXStringForRange(0, 5): A pla, AXBoundsForRange(0, 5) set: true
+    AXRangeForIndex, AXStyleRangeForIndex supported: false, false
+    AXSelectedTextRange: {9223372036854775807, 0}, AXInsertionPointLineNumber: -1, AXNumberOfCharacters: 0
+Unsplit pre "A single preformatted paragraph\non two lines.":
+    parameterized: AXBoundsForRange, AXStringForRange, AXTextMarkerForIndex, AXTextMarkerForPosition, AXTextMarkerRangeForLine
+    AXLineForIndex(3): -1, AXRangeForLine(0): null, AXRangeForPosition: null
+    AXStringForRange(0, 5): A sin, AXBoundsForRange(0, 5) set: true
+    AXRangeForIndex, AXStyleRangeForIndex supported: false, false
+    AXSelectedTextRange: {9223372036854775807, 0}, AXInsertionPointLineNumber: -1, AXNumberOfCharacters: 0
+Second paragraph "Second paragraph\non two lines.":
+    parameterized: AXBoundsForRange, AXStringForRange, AXTextMarkerForIndex, AXTextMarkerForPosition, AXTextMarkerRangeForLine
+    AXLineForIndex(3): -1, AXRangeForLine(0): null, AXRangeForPosition: null
+    AXStringForRange(0, 5): Secon, AXBoundsForRange(0, 5) set: true
+    AXRangeForIndex, AXStyleRangeForIndex supported: false, false
+    AXSelectedTextRange: {9223372036854775807, 0}, AXInsertionPointLineNumber: -1, AXNumberOfCharacters: 0
+
+Text marker indexes:
+    length of the paragraph range: 30, end index - start index: 30
+    element for the marker at start index + 7: Second paragraph\non two lines.
+    character there: "p"
+
+Caret in the second paragraph:
+    element for the caret: Second paragraph\non two lines.
+    line at the caret: "on two lines.
+"
+    paragraph AXSelectedTextRange: {9223372036854775807, 0}, AXInsertionPointLineNumber: -1
+    caret index - paragraph start index: 20
+    selection to the line end: "two lines.", paragraph AXSelectedTextRange: {9223372036854775807, 0}
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+A plain paragraph of text.
+
+A single preformatted paragraph
+on two lines.
+First paragraph.
+
+Second paragraph
+on two lines.
+
+Third paragraph.

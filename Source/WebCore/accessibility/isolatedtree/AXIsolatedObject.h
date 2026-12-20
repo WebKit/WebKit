@@ -543,6 +543,15 @@ private:
     bool isAXRemoteFrame() const final { return false; }
     bool isNativeTextControl() const final;
     bool isMockObject() const final;
+    bool isTextSegment() const final { return indexOfProperty(AXProperty::TextSegmentRange) != notFound; }
+    AXCoreObject* textSegmentContainingOffset(unsigned) const final;
+    // The segment's paragraph as DOM offsets into its text object's text node.
+    CharacterRange textSegmentDOMRange() const { return propertyValue<CharacterRange>(AXProperty::TextSegmentRange); }
+    // The segment's paragraph as offsets into its text object's text runs.
+    std::optional<CharacterRange> textSegmentRenderedRange() const;
+#if PLATFORM(MAC)
+    FloatRect textSegmentRelativeFrame() const;
+#endif
     bool isNonNativeTextControl() const final;
     bool isIndeterminate() const final { return boolAttributeValue(AXProperty::IsIndeterminate); }
     bool isLoaded() const final { return loadingProgress() >= 1; }

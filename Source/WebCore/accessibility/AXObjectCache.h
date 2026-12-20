@@ -73,6 +73,7 @@ class AccessibilityNodeObject;
 class AccessibilityObject;
 class AccessibilityRenderObject;
 class AccessibilitySpinButton;
+class AccessibilityTextSegment;
 class AffineTransform;
 class Document;
 class Event;
@@ -291,6 +292,8 @@ public:
     // used for objects without backing elements
     AccessibilityObject* create(AccessibilityRole);
     Ref<AccessibilitySpinButton> createSpinButton(SpinButtonElement&);
+    Ref<AccessibilityTextSegment> createTextSegment();
+    void textSegmentRangeChanged(AccessibilityTextSegment&);
 
     // Will only return the AccessibilityObject if it already exists.
     inline AccessibilityObject* get(RenderObject* renderer) const
@@ -592,6 +595,7 @@ public:
     static bool shouldCreateAXThreadCompatibleMarkers() { return isIsolatedTreeEnabled(); }
 #endif
     static bool isAXTextStitchingEnabled() { return gAccessibilityTextStitchingEnabled; }
+    static bool isAXPreformattedTextSegmentsEnabled() { return gAccessibilityPreformattedTextSegmentsEnabled; }
     NODELETE WEBCORE_EXPORT static bool isAXThreadHitTestingEnabled();
 
 #if PLATFORM(COCOA)
@@ -1119,6 +1123,7 @@ private:
 
     // Accessed on and off the main thread.
     static std::atomic<bool> gAccessibilityTextStitchingEnabled;
+    static std::atomic<bool> gAccessibilityPreformattedTextSegmentsEnabled;
     // Accessed on and off the main thread.
     static std::atomic<bool> gAccessibilityThreadHitTestingEnabled;
 

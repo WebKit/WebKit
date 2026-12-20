@@ -1,0 +1,100 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=false AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<!-- A reduction of the message body of https://lists.gnu.org/archive/html/autoconf/2021-01/msg00049.html -->
+<h1>Future directions for Autoconf</h1>
+<pre id="message">Now we've all had a while to recover from the long-awaited Autoconf
+2.70 release.
+
+As a starting point, I wrote up an analysis [
+<a href="https://example.org/sampler.html">https://example.org/sampler.html</a> ].
+You can also read it on my blog.
+
+zw
+----
+
+Autoconf not having made a release in eight years is a symptom of a
+deeper problem.
+</pre>
+<pre id="single" style="margin: 0em;">A single paragraph
+spanning two lines.</pre>
+<p>After the message</p>
+
+<script>
+var output = "This test ensures that on iOS, with text stitching off, preformatted text is exposed as one element per paragraph, split at blank lines, and that touching a paragraph hit-tests to it.\n\n";
+
+function label(element) {
+    return element.description.replace(/^AXLabel: /, "");
+}
+
+var leaves = [];
+function collectLeaves(element, depth) {
+    if (depth > 10)
+        return;
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (child.childrenCount)
+            collectLeaves(child, depth + 1);
+        else if (label(child).trim().length)
+            leaves.push(child);
+    }
+}
+
+function rectForText(text) {
+    for (var id of ["message", "single"]) {
+        var walker = document.createTreeWalker(document.getElementById(id), NodeFilter.SHOW_TEXT);
+        for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+            var start = node.data.indexOf(text);
+            if (start < 0)
+                continue;
+            var range = document.createRange();
+            range.setStart(node, start);
+            range.setEnd(node, start + text.length);
+            return range.getBoundingClientRect();
+        }
+    }
+    return null;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => {
+            leaves = [];
+            collectLeaves(accessibilityController.rootElement, 0);
+            return leaves.length > 5;
+        });
+        for (var leaf of leaves)
+            output += `${label(leaf).replace(/\n/g, "\\n")} | has frame ${leaf.width > 0 && leaf.height > 0}\n`;
+
+        output += "\nText markers:\n";
+        for (var leaf of leaves) {
+            var range = leaf.textMarkerRangeForElement(leaf);
+            var start = leaf.startTextMarkerForTextMarkerRange(range);
+            var end = leaf.endTextMarkerForTextMarkerRange(range);
+            var startElement = leaf.accessibilityElementForTextMarker(start);
+            var endElement = leaf.accessibilityElementForTextMarker(end);
+            output += `${label(leaf).replace(/\n/g, "\\n").slice(0, 20)}: text matches ${leaf.stringForTextMarkerRange(range) == label(leaf)}, element for start ${!!startElement && startElement.isEqual(leaf)}, element for end ${!!endElement && endElement.isEqual(leaf)}\n`;
+        }
+
+        output += "\nHit tests:\n";
+        for (var leaf of leaves) {
+            var text = label(leaf);
+            var rect = text.length > 1 ? rectForText(text) : null;
+            if (!rect)
+                continue;
+            var hit = accessibilityController.elementAtPoint(rect.left + 5 + window.scrollX, rect.top + rect.height / 2 + window.scrollY);
+            output += `${text.replace(/\n/g, "\\n").slice(0, 20)}: ${!!hit && hit.isEqual(leaf)}\n`;
+        }
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

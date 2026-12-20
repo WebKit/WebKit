@@ -1269,6 +1269,9 @@ TextStream& operator<<(WTF::TextStream& stream, AXProperty property)
     case AXProperty::TextRuns:
         stream << "TextRuns";
         break;
+    case AXProperty::TextSegmentRange:
+        stream << "TextSegmentRange";
+        break;
     case AXProperty::TitleAttribute:
         stream << "TitleAttribute";
         break;

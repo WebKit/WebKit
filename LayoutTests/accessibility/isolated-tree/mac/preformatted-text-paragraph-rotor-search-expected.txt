@@ -1,0 +1,49 @@
+This test ensures that searches (as used by the rotor) starting from inside a paragraph of preformatted text find the right elements in both directions.
+
+Children of the pre: "First paragraph, before the link." | "Second paragraph with a" | AXLink "first link" | "inside it." | "Third paragraph."
+
+From the first paragraph, next AXStaticTextSearchKey: "Second paragraph with a"
+From the second paragraph, next AXStaticTextSearchKey: "first link"
+From the second paragraph, previous AXStaticTextSearchKey: "First paragraph, before the link."
+From the last paragraph, previous AXStaticTextSearchKey: "inside it."
+From the first paragraph, next AXHeadingSearchKey: AXHeading "Bottom heading"
+From the second paragraph, next AXHeadingSearchKey: AXHeading "Bottom heading"
+From the second paragraph, previous AXHeadingSearchKey: AXHeading "Top heading"
+From the last paragraph, previous AXHeadingSearchKey: AXHeading "Top heading"
+From the first paragraph, next AXLinkSearchKey: AXLink "first link"
+From the second paragraph, next AXLinkSearchKey: AXLink "first link"
+From the second paragraph, previous AXLinkSearchKey: null
+From the last paragraph, previous AXLinkSearchKey: AXLink "first link"
+From the first paragraph, next AXAnyTypeSearchKey: "Second paragraph with a"
+From the second paragraph, next AXAnyTypeSearchKey: AXLink "first link"
+From the second paragraph, previous AXAnyTypeSearchKey: "First paragraph, before the link."
+From the last paragraph, previous AXAnyTypeSearchKey: "inside it."
+
+Static text from the top heading, forwards: "Top heading" | "First paragraph, before the link." | "Second paragraph with a" | "first link" | "inside it." | "Third paragraph." | "Bottom heading" | "Below the fold paragraph" | "Far first." | "Far second."
+Static text from the bottom heading, backwards: "Third paragraph." | "inside it." | "first link" | "Second paragraph with a" | "First paragraph, before the link." | "Top heading"
+Static text from the last paragraph, backwards: "inside it." | "first link" | "Second paragraph with a" | "First paragraph, before the link." | "Top heading"
+Static text from the first paragraph, forwards, visible only: "Second paragraph with a" | "first link" | "inside it." | "Third paragraph." | "Bottom heading" | "Below the fold paragraph"
+Static text from the first paragraph, forwards, all: "Second paragraph with a" | "first link" | "inside it." | "Third paragraph." | "Bottom heading" | "Below the fold paragraph" | "Far first." | "Far second."
+Count of static text after the first paragraph: 8
+Count of static text after the first paragraph, visible only: 6
+Text search "Third" from the first paragraph: "Third paragraph."
+Text search "before the link" backwards from the last paragraph: "First paragraph, before the link."
+Text search "Far second" from the second paragraph: "Far second."
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Top heading
+
+First paragraph, before the link.
+
+Second paragraph with a first link inside it.
+
+Third paragraph.
+Bottom heading
+
+Below the fold paragraph
+
+Far first.
+
+Far second.

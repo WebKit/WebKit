@@ -4451,6 +4451,12 @@ Vector<AXStitchGroup> AccessibilityNodeObject::stitchGroups() const
                 if (!renderText || !renderText->hasRenderedText())
                     continue;
 
+                // Text exposed one paragraph at a time is never stitched.
+                if (RefPtr renderObject = dynamicDowncast<AccessibilityRenderObject>(*object); renderObject && renderObject->hasTextSegments()) {
+                    finalizeCurrentGroup();
+                    continue;
+                }
+
                 if (currentGroup.isEmpty()) {
                     if (renderText->text().containsOnly<isASCIIWhitespace>()) {
                         // Do not start a stitch-group with whitspace.

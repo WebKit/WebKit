@@ -650,6 +650,10 @@ public:
     virtual AXCoreObject* decrementButton() = 0;
 
     virtual bool isMockObject() const = 0;
+    // A paragraph of preformatted text exposed in place of the text object that holds it.
+    virtual bool isTextSegment() const = 0;
+    // For a text object exposed through text segments, the segment containing the text marker offset.
+    virtual AXCoreObject* textSegmentContainingOffset(unsigned) const = 0;
     bool isSwitch() const { return role() == AccessibilityRole::Switch; }
     bool isToggleButton() const { return role() == AccessibilityRole::ToggleButton; }
     NODELETE bool isTextControl() const;

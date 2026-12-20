@@ -260,6 +260,9 @@ public:
     RefPtr<AXIsolatedObject> isolatedObject() const;
 #endif
     RefPtr<AXCoreObject> object() const;
+    // The object exposed to assistive technologies for this position: the text segment containing it if its
+    // object is exposed through text segments, the stitch representative if it is stitched, or object() otherwise.
+    RefPtr<AXCoreObject> exposedObject() const;
     bool isValid() const { return object(); }
     bool isRedacted() const { return m_data.isRedacted; }
     Affinity affinity() const { return m_data.affinity; }

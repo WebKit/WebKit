@@ -225,6 +225,16 @@ AccessibilityFormErrorDetectionEnabled:
     "ENABLE(ACCESSIBILITY_FORM_ERROR_DETECTION)": true
     default: false
 
+AccessibilityPreformattedTextSegmentsEnabled:
+  type: bool
+  status: embedder
+  humanReadableName: "Enable Accessibility Preformatted Text Segments"
+  humanReadableDescription: "Expose each paragraph of preformatted text as its own accessibility element"
+  webcoreDeprecatedGlobalSettings: true
+  defaultValue:
+    "PLATFORM(COCOA)": true
+    default: false
+
 AccessibilityTextStitchingEnabled:
   type: bool
   status: embedder

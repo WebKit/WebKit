@@ -40,6 +40,7 @@
 #include "AXLoggerBase.h"
 #include "AXNotifications.h"
 #include "AXObjectCacheInlines.h"
+#include "AXObjectRareData.h"
 #include "AXRemoteFrame.h"
 #include "AXTextMarker.h"
 #include "AXTreeStoreInlines.h"
@@ -59,6 +60,7 @@
 #include "AccessibilitySpinButton.h"
 #include "AccessibilityTableColumn.h"
 #include "AccessibilityTableHeaderContainer.h"
+#include "AccessibilityTextSegment.h"
 #include "AriaNotifyOptions.h"
 #include "BorderShapePainter.h"
 #include "CaretRectComputation.h"
@@ -302,6 +304,7 @@ std::atomic<AccessibilityMode> AXObjectCache::gAccessibilityMode { Accessibility
 bool AXObjectCache::gAccessibilityEnhancedUserInterfaceEnabled = false;
 std::atomic<bool> AXObjectCache::gForceDeferredSpellChecking = false;
 std::atomic<bool> AXObjectCache::gAccessibilityTextStitchingEnabled = false;
+std::atomic<bool> AXObjectCache::gAccessibilityPreformattedTextSegmentsEnabled = false;
 std::atomic<bool> AXObjectCache::gAccessibilityThreadHitTestingEnabled = false;
 std::atomic<bool> AXObjectCache::gForceInitialFrameCaching = false;
 #if PLATFORM(COCOA)
@@ -517,6 +520,7 @@ AXObjectCache::AXObjectCache(LocalFrame& localFrame, Document* document)
 #endif
 
     gAccessibilityTextStitchingEnabled = DeprecatedGlobalSettings::accessibilityTextStitchingEnabled();
+    gAccessibilityPreformattedTextSegmentsEnabled = DeprecatedGlobalSettings::accessibilityPreformattedTextSegmentsEnabled();
     gAccessibilityThreadHitTestingEnabled = DeprecatedGlobalSettings::accessibilityThreadHitTestingEnabled();
 
 #if PLATFORM(COCOA)
@@ -1654,6 +1658,23 @@ Ref<AccessibilitySpinButton> AXObjectCache::createSpinButton(SpinButtonElement& 
     return spinButton;
 }
 
+Ref<AccessibilityTextSegment> AXObjectCache::createTextSegment()
+{
+    Ref segment = AccessibilityTextSegment::create(AXID::generate(), *this);
+    cacheAndInitializeWrapper(segment.get());
+    return segment;
+}
+
+void AXObjectCache::textSegmentRangeChanged(AccessibilityTextSegment& segment)
+{
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    if (RefPtr tree = AXIsolatedTree::treeForFrameID(m_frameID))
+        tree->queueNodeUpdate(segment.objectID(), { AXProperty::TextSegmentRange });
+#else
+    UNUSED_PARAM(segment);
+#endif
+}
+
 void AXObjectCache::remove(AXID axID)
 {
     AXTRACE(makeString("AXObjectCache::remove 0x"_s, hex(reinterpret_cast<uintptr_t>(this))));
@@ -1701,6 +1722,7 @@ void AXObjectCache::remove(RenderObject& renderer)
         if (RefPtr existingObject = dynamicDowncast<AccessibilityRenderObject>(get(*node))) {
             if (existingObject->setRendererIfNeeded(nullptr)) {
                 // We do need to update the object in response to losing its renderer, though.
+                existingObject->removeTextSegments();
                 m_deferredRendererChangedList.add(*existingObject);
             }
         }
@@ -1800,6 +1822,8 @@ void AXObjectCache::handleTextChanged(AccessibilityObject* object)
     }
 
     postNotification(object, protect(object->document()).get(), AXNotification::TextChanged);
+    if (RefPtr renderObject = dynamicDowncast<AccessibilityRenderObject>(*object))
+        renderObject->updateTextSegments();
     object->recomputeIsIgnored();
 
 #if PLATFORM(COCOA)
@@ -2194,8 +2218,15 @@ void AXObjectCache::onTextRunsChanged(const RenderObject& renderer)
     }
 
     if (std::optional axID = getAXID(const_cast<RenderObject&>(renderer))) {
-        if (RefPtr tree = AXIsolatedTree::treeForFrameID(m_frameID))
+        if (RefPtr tree = AXIsolatedTree::treeForFrameID(m_frameID)) {
             tree->queueNodeUpdate(*axID, { AXProperty::TextRuns });
+            // Segment ranges map into the runs, so update them in the same commit.
+            if (RefPtr object = dynamicDowncast<AccessibilityRenderObject>(objectForID(*axID)); object && object->hasRareData()) {
+                object->updateTextSegments();
+                for (const auto& segment : object->rareData()->textSegments())
+                    tree->queueNodeUpdate(segment->objectID(), { AXProperty::TextSegmentRange });
+            }
+        }
     }
 }
 #endif
@@ -3530,6 +3561,11 @@ bool AXObjectCache::onTextColorChange(Element& element, const Style::ComputedSty
 
 void AXObjectCache::onStyleChange(RenderText& renderText, Style::Difference difference, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle)
 {
+    if (oldStyle && (oldStyle->preserveNewline() != newStyle.preserveNewline() || oldStyle->usedUserModify() != newStyle.usedUserModify())) {
+        if (RefPtr object = dynamicDowncast<AccessibilityRenderObject>(get(renderText)); object && (object->hasRareData() || newStyle.preserveNewline()))
+            object->invalidateTextSegments();
+    }
+
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
     if (!oldStyle)
         return;
