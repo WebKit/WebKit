@@ -1421,12 +1421,19 @@ void Adjuster::propagateToDocumentElementAndInitialContainingBlock(Update& updat
         return ComputedStyle::initialDirection();
     }();
 
+    auto textOrientation = [&] {
+        if (shouldPropagateFromBody && bodyStyle)
+            return bodyStyle->writingMode().computedTextOrientation();
+        return documentElementStyle->writingMode().computedTextOrientation();
+    }();
+
     // https://drafts.csswg.org/css-writing-modes-3/#icb
+    auto viewDirection = WritingMode { writingMode, direction, textOrientation }.bidiDirection();
     WritingMode viewWritingMode = document.renderView()->writingMode();
-    if (writingMode != viewWritingMode.computedWritingMode() || direction != viewWritingMode.computedTextDirection()) {
+    if (writingMode != viewWritingMode.computedWritingMode() || viewDirection != viewWritingMode.computedTextDirection()) {
         auto newRootStyle = Style::ComputedStyle::clonePtr(protect(document.renderView()->style()));
         newRootStyle->setWritingMode(writingMode);
-        newRootStyle->setDirection(direction);
+        newRootStyle->setDirection(viewDirection);
         adjustColumnStylesForPaginationMode(*newRootStyle, document.view()->pagination().mode);
         update.addInitialContainingBlockUpdate(WTF::move(newRootStyle));
     }
