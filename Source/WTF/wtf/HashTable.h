@@ -795,7 +795,6 @@ static_assert(std::is_trivial_v<StatusBytes>);
         // the end iterator lets it drop the end check in HashTableConstIterator::get().
         static ALWAYS_INLINE void assumeNotEnd(const ValueType* position, const ValueType* endPosition)
         {
-            ASSERT(position != endPosition);
             if (position == endPosition)
                 WTF_UNREACHABLE();
         }
