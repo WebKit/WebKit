@@ -1,0 +1,12 @@
+Before
+
+scrollable 1
+
+scrollable 2
+
+After
+
+
+FAIL Down arrow key should move to the start of the container assert_equals: Expected caret to be at #scrollable1 after 1 down arrow presses. expected Element node <p id="scrollable1">scrollable 1</p> but got Element node <p id="before">Before</p>
+FAIL Up arrow key should move to the end of the container assert_equals: Expected caret to be at #scrollable2 after 1 up arrow presses. expected Element node <p id="scrollable2">scrollable 2</p> but got Element node <p id="after">After</p>
+

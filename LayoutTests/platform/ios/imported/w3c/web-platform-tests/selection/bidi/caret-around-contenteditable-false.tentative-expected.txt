@@ -1,0 +1,23 @@
+abcאבגdef
+
+PASS Wait for document load
+FAIL RTL paragraph with inline contenteditable=false: ArrowLeft sweep assert_not_equals: RTL inline chip ArrowLeft sweep step 1 [0@0 -> 0@0]: stalled before target edge got disallowed value "0@0"
+FAIL RTL paragraph with inline contenteditable=false: ArrowRight sweep assert_not_equals: RTL inline chip ArrowRight sweep step 1 [0@3 -> 0@3]: stalled before target edge got disallowed value "0@3"
+FAIL RTL paragraph with inline contenteditable=false: forward Shift+Arrow round-trip assert_unreached: RTL inline chip forward Shift+Arrow round-trip: neither Shift+Left nor Shift+Right moved focus from 0@0 Reached unreachable code
+FAIL RTL paragraph with inline contenteditable=false: backward Shift+Arrow round-trip assert_unreached: RTL inline chip backward Shift+Arrow round-trip: neither Shift+Left nor Shift+Right moved focus from 0@3 Reached unreachable code
+FAIL LTR paragraph with inline contenteditable=false: ArrowRight sweep assert_not_equals: LTR inline chip ArrowRight sweep step 1 [0@0 -> 0@0]: stalled before target edge got disallowed value "0@0"
+FAIL LTR paragraph with inline contenteditable=false: ArrowLeft sweep assert_not_equals: LTR inline chip ArrowLeft sweep step 1 [0@3 -> 0@3]: stalled before target edge got disallowed value "0@3"
+FAIL LTR paragraph with inline contenteditable=false: Shift+ArrowRight round-trip assert_not_equals: LTR inline chip Shift+ArrowRight round-trip grow step 1 [0@0 -> 0@0]: stalled while growing selection got disallowed value "0@0"
+FAIL Embedded LTR in RTL before inline contenteditable=false: Left and Right distinct assert_not_equals: Embedded LTR in RTL before inline chip (plain): Left stalled at 0@1 got disallowed value "0@1"
+FAIL Embedded LTR in RTL before inline contenteditable=false: Right+Left reversible assert_not_equals: Embedded LTR in RTL before inline chip (Right+Left): first right press stalled at 0@1 got disallowed value "0@1"
+FAIL Embedded LTR in RTL before inline contenteditable=false: Left+Right reversible assert_not_equals: Embedded LTR in RTL before inline chip (Left+Right): first left press stalled at 0@1 got disallowed value "0@1"
+FAIL Embedded LTR in RTL before inline contenteditable=false: Shift+Left and Shift+Right distinct assert_not_equals: Embedded LTR in RTL before inline chip (Shift): Shift+Left stalled at 0@1 got disallowed value "0@1"
+FAIL Embedded RTL in LTR before inline contenteditable=false: Left and Right distinct assert_not_equals: Embedded RTL in LTR before inline chip (plain): Left stalled at 0@1 got disallowed value "0@1"
+FAIL Embedded RTL in LTR before inline contenteditable=false: Left+Right reversible assert_not_equals: Embedded RTL in LTR before inline chip (Left+Right): first left press stalled at 0@1 got disallowed value "0@1"
+FAIL Embedded RTL in LTR before inline contenteditable=false: Right+Left reversible assert_not_equals: Embedded RTL in LTR before inline chip (Right+Left): first right press stalled at 0@1 got disallowed value "0@1"
+FAIL Embedded RTL in LTR before inline contenteditable=false: Shift+Left and Shift+Right distinct assert_not_equals: Embedded RTL in LTR before inline chip (Shift): Shift+Left stalled at 0@1 got disallowed value "0@1"
+FAIL Adjacent non-editable RTL inline span without spaces: ArrowRight sweep assert_not_equals: Touching RTL chip in LTR ArrowRight sweep step 1 [0@0 -> 0@0]: stalled before target edge got disallowed value "0@0"
+FAIL Adjacent non-editable RTL inline span without spaces: ArrowLeft sweep assert_not_equals: Touching RTL chip in LTR ArrowLeft sweep step 1 [0@3 -> 0@3]: stalled before target edge got disallowed value "0@3"
+FAIL Adjacent non-editable RTL inline span without spaces: word ArrowRight sweep assert_not_equals: Touching RTL chip in LTR word-right sweep step 1 [0@0 -> 0@0]: stalled before target edge got disallowed value "0@0"
+FAIL Adjacent non-editable RTL inline span without spaces: word ArrowLeft sweep assert_not_equals: Touching RTL chip in LTR word-left sweep step 1 [0@3 -> 0@3]: stalled before target edge got disallowed value "0@3"
+

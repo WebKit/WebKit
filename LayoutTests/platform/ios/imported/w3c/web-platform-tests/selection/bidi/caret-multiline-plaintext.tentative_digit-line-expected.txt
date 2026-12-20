@@ -1,0 +1,9 @@
+אבג
+123
+אבג
+
+PASS Wait for document load
+FAIL RTL paragraphs separated by digit-only plaintext line: plain ArrowLeft sweep assert_not_equals: RTL digit-only middle line ArrowLeft sweep step 1 [0@0 -> 0@0]: stalled before target edge got disallowed value "0@0"
+FAIL RTL paragraphs separated by digit-only plaintext line: plain ArrowRight sweep assert_not_equals: RTL digit-only middle line ArrowRight sweep step 1 [2@1 -> 2@1]: stalled before target edge got disallowed value "2@1"
+FAIL RTL paragraphs separated by digit-only plaintext line: Shift+Arrow round-trip assert_unreached: RTL digit-only middle line Shift+Arrow round-trip: neither Shift+Left nor Shift+Right moved focus from 0@0 Reached unreachable code
+

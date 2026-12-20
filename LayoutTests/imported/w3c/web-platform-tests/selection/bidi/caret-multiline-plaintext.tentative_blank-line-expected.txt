@@ -1,0 +1,12 @@
+אבג
+
+אבג
+
+PASS Wait for document load
+PASS RTL paragraphs separated by blank line (plaintext-nonempty): plain ArrowLeft sweep
+PASS RTL paragraphs separated by blank line (plaintext-nonempty): plain ArrowRight sweep
+PASS RTL paragraphs separated by blank line (plaintext-nonempty): Shift+Arrow round-trip
+FAIL RTL paragraphs separated by blank line (plaintext-all): plain ArrowLeft sweep assert_false: RTL blank line (plaintext-all) ArrowLeft sweep step 6 [0@0 -> 0.0@1 -> 0.0@2 -> 0@1 -> 1@0 -> 0@1 -> 1@0]: entered cycle (repeated 0@1->1@0) expected false got true
+PASS RTL paragraphs separated by blank line (plaintext-all): plain ArrowRight sweep
+PASS RTL paragraphs separated by blank line (plaintext-all): Shift+Arrow round-trip
+

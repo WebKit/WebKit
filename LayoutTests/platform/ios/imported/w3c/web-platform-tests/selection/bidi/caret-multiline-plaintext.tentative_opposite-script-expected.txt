@@ -1,0 +1,12 @@
+abc
+אבג
+abc
+
+PASS Wait for document load
+FAIL Opposite-script plaintext paragraphs (abc / Hebrew / abc): plain ArrowRight sweep assert_not_equals: Opposite-script paragraphs ArrowRight sweep step 1 [0@0 -> 0@0]: stalled before target edge got disallowed value "0@0"
+FAIL Opposite-script plaintext paragraphs (abc / Hebrew / abc): plain ArrowLeft sweep assert_not_equals: Opposite-script paragraphs ArrowLeft sweep step 1 [2@1 -> 2@1]: stalled before target edge got disallowed value "2@1"
+FAIL Opposite-script plaintext paragraphs (abc / Hebrew / abc): Shift+ArrowRight round-trip assert_not_equals: Opposite-script paragraphs Shift+ArrowRight round-trip grow step 1 [0@0 -> 0@0]: stalled while growing selection got disallowed value "0@0"
+FAIL Opposite-script plaintext paragraphs (abc / Hebrew / abc): word ArrowRight sweep assert_not_equals: Opposite-script paragraphs word-right sweep step 1 [0@0 -> 0@0]: stalled before target edge got disallowed value "0@0"
+FAIL Opposite-script plaintext paragraphs (abc / Hebrew / abc): word ArrowLeft sweep assert_not_equals: Opposite-script paragraphs word-left sweep step 1 [2@1 -> 2@1]: stalled before target edge got disallowed value "2@1"
+FAIL Opposite-script plaintext paragraphs (abc / Hebrew / abc): Shift+word grow and shrink assert_not_equals: Opposite-script paragraphs Shift+word round-trip grow step 1 [0@0 -> 0@0]: stalled while growing selection got disallowed value "0@0"
+

@@ -1,0 +1,8 @@
+abc אבג def
+
+PASS Wait for document load
+FAIL Single RTL plaintext line with embedded LTR run: ArrowLeft sweep assert_not_equals: Same-line mixed RTL ArrowLeft sweep step 1 [0@0 -> 0@0]: stalled before target edge got disallowed value "0@0"
+FAIL Single RTL plaintext line with embedded LTR run: ArrowRight sweep assert_not_equals: Same-line mixed RTL ArrowRight sweep step 1 [0@1 -> 0@1]: stalled before target edge got disallowed value "0@1"
+FAIL Single LTR plaintext line with embedded RTL run: ArrowRight sweep assert_not_equals: Same-line mixed LTR ArrowRight sweep step 1 [0@0 -> 0@0]: stalled before target edge got disallowed value "0@0"
+FAIL Single LTR plaintext line with embedded RTL run: ArrowLeft sweep assert_not_equals: Same-line mixed LTR ArrowLeft sweep step 1 [0@1 -> 0@1]: stalled before target edge got disallowed value "0@1"
+

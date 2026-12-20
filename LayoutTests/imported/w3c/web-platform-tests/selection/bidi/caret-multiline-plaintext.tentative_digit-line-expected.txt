@@ -1,0 +1,9 @@
+אבג
+123
+אבג
+
+PASS Wait for document load
+PASS RTL paragraphs separated by digit-only plaintext line: plain ArrowLeft sweep
+PASS RTL paragraphs separated by digit-only plaintext line: plain ArrowRight sweep
+PASS RTL paragraphs separated by digit-only plaintext line: Shift+Arrow round-trip
+

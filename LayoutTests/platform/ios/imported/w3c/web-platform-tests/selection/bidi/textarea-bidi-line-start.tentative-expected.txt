@@ -1,0 +1,6 @@
+
+
+PASS Wait for document load
+FAIL textarea dir=ltr unicode-bidi:plaintext (Hello / Hebrew): Left and Right distinct at line 2 start assert_not_equals: textarea Hebrew line in LTR at start of line 2: Left stalled at 6 got disallowed value "6"
+FAIL textarea dir=ltr unicode-bidi:plaintext (Hello / Hebrew): Left+Right reversible at line 2 start assert_not_equals: textarea Hebrew line in LTR at start of line 2 (Left+Right): first left press stalled at 6 got disallowed value "6"
+
