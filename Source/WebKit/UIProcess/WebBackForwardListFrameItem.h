@@ -70,7 +70,7 @@ public:
     Ref<WebBackForwardListFrameItem> mainFrame();
     NODELETE WebBackForwardListFrameItem* childItemForFrameID(WebCore::FrameIdentifier);
     NODELETE WebBackForwardListFrameItem* childItemForFrameItemID(WebCore::BackForwardFrameItemIdentifier);
-    NODELETE WebBackForwardListFrameItem* childItemForFrameName(const String& frameName);
+    WebBackForwardListFrameItem* childItemForFrameName(const String& frameName);
     NODELETE WebBackForwardListFrameItem* childItemAtIndex(uint64_t);
     const Vector<Ref<WebBackForwardListFrameItem>>& children() const LIFETIME_BOUND { return m_children; }
     NODELETE bool containsItemSequenceNumber(int64_t) const;

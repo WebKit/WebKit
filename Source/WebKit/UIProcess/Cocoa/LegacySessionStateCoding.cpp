@@ -28,6 +28,7 @@
 
 #include "APIData.h"
 #include "SessionState.h"
+#include <WebCore/HistoryItem.h>
 #include <mutex>
 #include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
@@ -953,6 +954,7 @@ static void decodeBackForwardTreeNode(HistoryEntryDataDecoder& decoder, FrameSta
     }
 
     decoder >> frameState.target;
+    frameState.target = WebCore::HistoryItem::normalizedTarget(frameState.target);
 
 #if PLATFORM(IOS_FAMILY)
     // FIXME: iOS should not use the legacy session state decoder.

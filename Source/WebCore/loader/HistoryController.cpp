@@ -890,7 +890,7 @@ void HistoryController::initializeItem(HistoryItem& item, RefPtr<DocumentLoader>
     StringWithDirection title = documentLoader->title();
 
     item.setURL(url);
-    item.setTarget(m_frame->tree().uniqueName());
+    item.setTarget(m_frame->tree().normalizedUniqueName());
     item.setFrameID(m_frame->frameID());
     // FIXME: Should store the title direction as well.
     item.setTitle(WTF::move(title.string));

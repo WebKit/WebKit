@@ -22,6 +22,7 @@
 
 #include "WebKitWebViewSessionStatePrivate.h"
 #include <WebCore/BackForwardItemIdentifier.h>
+#include <WebCore/HistoryItem.h>
 #include <wtf/glib/GLibExtras.h>
 #include <wtf/glib/GRefPtr.h>
 #include <wtf/glib/GUniquePtr.h>
@@ -336,7 +337,7 @@ static inline void decodeFrameState(GVariant* frameStateVariant, FrameState& fra
     if (auto referrerString = String::fromUTF8(referrer); !referrerString.isEmpty())
         frameState.referrer = WTF::move(referrerString);
     if (auto targetString = AtomString::fromUTF8(target); !targetString.isEmpty())
-        frameState.target = WTF::move(targetString);
+        frameState.target = WebCore::HistoryItem::normalizedTarget(targetString);
     if (gsize documentStateLength = g_variant_iter_n_children(documentStateIter.get())) {
         Vector<AtomString> documentState(ReserveCapacityTag { }, documentStateLength);
         const char* documentStateString;
