@@ -140,7 +140,7 @@ TrackPositions ContentAligner::alignTracks(TrackSizes&& trackSizes, const BitVec
     auto leftoverSpace = leftoverSpaceInAlignmentContainer(trackSizes, collapsedTracks, gap, alignmentContainerSize);
     auto leadingOffset = firstTrackOffsetForEdge(usedAlignmentEdge(usedContentAlignment, leftoverSpace), leftoverSpace);
     auto trackStarts = trackStartPositions(trackSizes, collapsedTracks, gap, leadingOffset, nonCollapsedTracksCount);
-    return { WTF::move(trackSizes), WTF::move(trackStarts), leadingOffset, { } };
+    return { WTF::move(trackSizes), WTF::move(trackStarts), leadingOffset };
 }
 
 } // namespace Layout

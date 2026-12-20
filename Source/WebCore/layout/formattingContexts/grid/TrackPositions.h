@@ -34,11 +34,10 @@ namespace Layout {
 
 class TrackPositions {
 public:
-    TrackPositions(TrackSizes&& sizes, Vector<LayoutUnit>&& trackStarts, LayoutUnit leadingOffset, LayoutUnit distributedSpacePerGutter)
+    TrackPositions(TrackSizes&& sizes, Vector<LayoutUnit>&& trackStarts, LayoutUnit leadingOffset)
         : m_sizes(WTF::move(sizes))
         , m_trackStarts(WTF::move(trackStarts))
         , m_leadingOffset(leadingOffset)
-        , m_distributedSpacePerGutter(distributedSpacePerGutter)
     {
         ASSERT(m_sizes.size() == m_trackStarts.size());
     }
@@ -65,15 +64,10 @@ public:
         return trackEnd(endLine - 1) - trackStart(startLine);
     }
 
-    // Only used by RenderGrid, for its offsetBetweenTracks(). The track starts already include these offsets.
-    LayoutUnit leadingOffset() const { return m_leadingOffset; }
-    LayoutUnit distributedSpacePerGutter() const { return m_distributedSpacePerGutter; }
-
 private:
     TrackSizes m_sizes;
     Vector<LayoutUnit> m_trackStarts;
     LayoutUnit m_leadingOffset;
-    LayoutUnit m_distributedSpacePerGutter;
 };
 
 struct UsedTrackPositions {
