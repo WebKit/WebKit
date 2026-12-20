@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Tests that normalize() merges runs that mix 8-bit and 16-bit text.");
+
+function normalized(...parts) {
+    const div = document.createElement("div");
+    div.append(...parts);
+    div.normalize();
+    return div.childNodes.length == 1 ? div.firstChild.data : null;
+}
+
+shouldBeEqualToString('normalized("ab", "\u4e00")', "ab\u4e00");
+shouldBeEqualToString('normalized("a", "\u4e00", "b")', "a\u4e00b");
+shouldBeEqualToString('normalized("\u4e00", "ab", "cd")', "\u4e00abcd");
+shouldBeEqualToString('normalized("ab", "cd", "\u4e00\u4e01", "ef")', "abcd\u4e00\u4e01ef");
+shouldBeEqualToString('normalized("x".repeat(100), "\u4e00".repeat(100))', "x".repeat(100) + "\u4e00".repeat(100));
+</script>
+</body>
+</html>
