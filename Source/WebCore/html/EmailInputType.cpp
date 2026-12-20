@@ -30,9 +30,10 @@
 #include "HTMLParserIdioms.h"
 #include "InputTypeNames.h"
 #include "LocalizedStrings.h"
-#include <JavaScriptCore/RegularExpression.h>
-#include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/URLHelpers.h>
+#include <wtf/URLParser.h>
+#include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
 
 namespace WebCore {
@@ -41,21 +42,93 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(EmailInputType);
 
 using namespace HTMLNames;
 
-// From https://html.spec.whatwg.org/#valid-e-mail-address.
-static constexpr ASCIILiteral emailPattern = "^[a-zA-Z0-9.!#$%&'*+\\/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"_s;
+static constexpr bool isForbiddenLocalPartCodeUnit(char16_t character)
+{
+    switch (character) {
+    case '"':
+    case '(':
+    case ')':
+    case ',':
+    case ':':
+    case ';':
+    case '<':
+    case '>':
+    case '[':
+    case '\\':
+    case ']':
+    case 0x7F:
+        return true;
+    default:
+        return character <= ' ';
+    }
+}
+
+// https://html.spec.whatwg.org/#parsing-and-serializing-an-email-address
+static std::optional<String> parseAndSerializeEmailAddress(StringView input)
+{
+    if (hasUnpairedSurrogate(input))
+        return std::nullopt;
+
+    size_t atPosition = input.find('@');
+    if (atPosition == notFound || input.find('@', atPosition + 1) != notFound)
+        return std::nullopt;
+    auto local = input.left(atPosition);
+    auto domain = input.substring(atPosition + 1);
+    if (local.isEmpty() || domain.isEmpty())
+        return std::nullopt;
+
+    if (local.contains(isForbiddenLocalPartCodeUnit))
+        return std::nullopt;
+
+    auto asciiDomain = WTF::URLParser::parseDomain(domain, WTF::URLParser::BeStrict::Yes);
+    if (!asciiDomain || WTF::URLParser::endsInANumber(*asciiDomain))
+        return std::nullopt;
+
+    return makeString(local, '@', *asciiDomain);
+}
 
 static bool isValidEmailAddress(StringView address)
 {
-    int addressLength = address.length();
-    if (!addressLength)
-        return false;
+    return !!parseAndSerializeEmailAddress(address);
+}
 
-    static NeverDestroyed<const JSC::Yarr::RegularExpression> regExp(StringView { emailPattern }, OptionSet<JSC::Yarr::Flags> { JSC::Yarr::Flags::IgnoreCase });
+// https://html.spec.whatwg.org/#sanitize-an-email-address
+static String sanitizeEmailAddress(StringView input)
+{
+    auto trimmed = input.trim(isASCIIWhitespace<char16_t>);
+    if (auto address = parseAndSerializeEmailAddress(trimmed))
+        return WTF::move(*address);
+    return trimmed.toString();
+}
 
-    int matchLength;
-    int matchOffset = regExp.get().match(address, 0, &matchLength);
+// This uses the policy for URLs, so that domains that could be confused with others remain in ASCII.
+static String visibleEmailAddress(StringView address)
+{
+    if (!address.contains("xn--"_s) || parseAndSerializeEmailAddress(address) != address)
+        return address.toString();
 
-    return !matchOffset && matchLength == addressLength;
+    size_t atPosition = address.find('@');
+    auto domain = address.substring(atPosition + 1).toString();
+    auto unicodeDomain = WTF::URLHelpers::mapHostName(domain.impl(), nullptr);
+    if (!unicodeDomain || !*unicodeDomain)
+        return address.toString();
+    return makeString(address.left(atPosition + 1), String { WTF::move(*unicodeDomain) });
+}
+
+template<typename Function>
+static String mapEmailAddresses(StringView value, bool multiple, NOESCAPE const Function& function)
+{
+    if (!multiple)
+        return function(value);
+    StringBuilder builder;
+    bool isFirst = true;
+    for (auto address : value.splitAllowingEmptyEntries(',')) {
+        if (!isFirst)
+            builder.append(',');
+        isFirst = false;
+        builder.append(function(address));
+    }
+    return builder.toString();
 }
 
 const AtomString& EmailInputType::formControlType() const
@@ -106,6 +179,9 @@ void EmailInputType::attributeChanged(const QualifiedName& name)
 
 ValueOrReference<String> EmailInputType::sanitizeValue(const String& proposedValue LIFETIME_BOUND) const
 {
+    if (proposedValue.isEmpty())
+        return proposedValue;
+
     // Passing a lambda instead of a function name helps the compiler inline isHTMLLineBreak.
     String noLineBreakValue = proposedValue;
     if (containsHTMLLineBreak(proposedValue)) [[unlikely]] {
@@ -115,17 +191,46 @@ ValueOrReference<String> EmailInputType::sanitizeValue(const String& proposedVal
     }
 
     ASSERT(element());
-    if (!element()->multiple())
-        return noLineBreakValue.trim(isASCIIWhitespace);
-    StringBuilder strippedValue;
-    bool first = true;
-    for (auto address : StringView(noLineBreakValue).splitAllowingEmptyEntries(',')) {
-        if (!first)
-            strippedValue.append(',');
-        first = false;
-        strippedValue.append(address.trim(isASCIIWhitespace));
+    auto sanitizedValue = mapEmailAddresses(noLineBreakValue, element()->multiple(), sanitizeEmailAddress);
+    if (sanitizedValue == proposedValue)
+        return proposedValue;
+    return String { WTF::move(sanitizedValue) };
+}
+
+String EmailInputType::visibleValue() const
+{
+    ASSERT(element());
+    String value = protect(element())->value();
+    if (!value.contains("xn--"_s))
+        return value;
+    return mapEmailAddresses(value, element()->multiple(), visibleEmailAddress);
+}
+
+String EmailInputType::limitInsertedText(const String& text, StringView textBeforeSelection, StringView textAfterSelection, unsigned maxLength) const
+{
+    auto limitedText = BaseTextInputType::limitInsertedText(text, textBeforeSelection, textAfterSelection, maxLength);
+
+    ASSERT(element());
+    if (element()->maxLength() < 0)
+        return limitedText;
+
+    auto fitsMaxLength = [&](StringView insertion) {
+        return sanitizeValue(makeString(textBeforeSelection, insertion, textAfterSelection))->length() <= maxLength;
+    };
+    if (fitsMaxLength(limitedText))
+        return limitedText;
+
+    // A longer prefix can fit when a shorter one does not, so this finds a prefix that fits, if any, but not necessarily the longest.
+    unsigned low = 0;
+    unsigned high = limitedText.length();
+    while (high - low > 1) {
+        unsigned middle = low + (high - low) / 2;
+        if (fitsMaxLength(limitLength(limitedText, middle).get()))
+            low = middle;
+        else
+            high = middle;
     }
-    return String { strippedValue.toString() };
+    return limitLength(limitedText, low).get();
 }
 
 } // namespace WebCore

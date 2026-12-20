@@ -1179,4 +1179,88 @@ TEST_F(WTF_URLParser, DotSegmentsInLongPaths)
             "http://host/aaaaaaaaaaaaaaaa/cccccccccccccccc"_s });
 }
 
+static std::optional<String> parseDomain(const char16_t* domain, WTF::URLParser::BeStrict beStrict = WTF::URLParser::BeStrict::Yes)
+{
+    return WTF::URLParser::parseDomain(StringView { std::span<const char16_t> { domain, std::char_traits<char16_t>::length(domain) } }, beStrict);
+}
+
+TEST_F(WTF_URLParser, ParseDomain)
+{
+    // Without beStrict, ASCII domains are only lowercased, but forbidden domain code points remain an error.
+    EXPECT_EQ(parseDomain(u"EXAMPLE.Com", WTF::URLParser::BeStrict::No), "example.com"_s);
+    EXPECT_EQ(parseDomain(u"ab--cd", WTF::URLParser::BeStrict::No), "ab--cd"_s);
+    EXPECT_EQ(parseDomain(u"exa_mple.com", WTF::URLParser::BeStrict::No), "exa_mple.com"_s);
+    EXPECT_EQ(parseDomain(u"example.com.", WTF::URLParser::BeStrict::No), "example.com."_s);
+    EXPECT_EQ(parseDomain(u"bücher.example", WTF::URLParser::BeStrict::No), "xn--bcher-kva.example"_s);
+    EXPECT_EQ(parseDomain(u"exa%mple.com", WTF::URLParser::BeStrict::No), std::nullopt);
+    EXPECT_EQ(parseDomain(u"", WTF::URLParser::BeStrict::No), std::nullopt);
+
+    // With beStrict, domains are validated, including when they are ASCII.
+    EXPECT_EQ(parseDomain(u"example.com"), "example.com"_s);
+    EXPECT_EQ(parseDomain(u"EXAMPLE.Com"), "example.com"_s);
+    EXPECT_EQ(parseDomain(u"localhost"), "localhost"_s);
+    EXPECT_EQ(parseDomain(u"a-b.1example.com"), "a-b.1example.com"_s);
+    EXPECT_EQ(parseDomain(u"bücher.example"), "xn--bcher-kva.example"_s);
+    EXPECT_EQ(parseDomain(u"BÜCHER.example"), "xn--bcher-kva.example"_s);
+    EXPECT_EQ(parseDomain(u"XN--BCHER-KVA.Example"), "xn--bcher-kva.example"_s);
+    EXPECT_EQ(parseDomain(u"faß.de"), "xn--fa-hia.de"_s);
+    EXPECT_EQ(parseDomain(u"ｅｘａｍｐｌｅ.com"), "example.com"_s);
+    EXPECT_EQ(parseDomain(u"example。com"), "example.com"_s);
+    EXPECT_EQ(parseDomain(u"example.123"), "example.123"_s);
+
+    // CheckHyphens.
+    EXPECT_EQ(parseDomain(u"-a.com"), std::nullopt);
+    EXPECT_EQ(parseDomain(u"a-.com"), std::nullopt);
+    EXPECT_EQ(parseDomain(u"ab--cd"), std::nullopt);
+    // UseSTD3ASCIIRules.
+    EXPECT_EQ(parseDomain(u"exa_mple.com"), std::nullopt);
+    EXPECT_EQ(parseDomain(u"%25.%25"), std::nullopt);
+    EXPECT_EQ(parseDomain(u"a b"), std::nullopt);
+    EXPECT_EQ(parseDomain(u"[127.0.0.1]"), std::nullopt);
+    EXPECT_EQ(parseDomain(u"⒈com"), std::nullopt);
+    // VerifyDnsLength, including the empty root label.
+    EXPECT_EQ(parseDomain(u""), std::nullopt);
+    EXPECT_EQ(parseDomain(u"."), std::nullopt);
+    EXPECT_EQ(parseDomain(u"a..b"), std::nullopt);
+    EXPECT_EQ(parseDomain(u".example"), std::nullopt);
+    EXPECT_EQ(parseDomain(u"example.com."), std::nullopt);
+    EXPECT_EQ(parseDomain(u"bücher.example."), std::nullopt);
+    // IgnoreInvalidPunycode set to false.
+    EXPECT_EQ(parseDomain(u"xn--a.example"), std::nullopt);
+    // CheckJoiners and CheckBidi.
+    EXPECT_EQ(parseDomain(u"a‍b.com"), std::nullopt);
+    EXPECT_EQ(parseDomain(u"aא"), std::nullopt);
+
+    String label63 { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"_s };
+    EXPECT_EQ(label63.length(), 63u);
+    EXPECT_EQ(WTF::URLParser::parseDomain(makeString(label63, ".com"_s), WTF::URLParser::BeStrict::Yes), makeString(label63, ".com"_s));
+    EXPECT_EQ(WTF::URLParser::parseDomain(makeString(label63, "a.com"_s), WTF::URLParser::BeStrict::Yes), std::nullopt);
+    // 63 + 1 + 63 + 1 + 63 + 1 + 61 = 253.
+    auto domain253 = makeString(label63, '.', label63, '.', label63, '.', label63.left(61));
+    EXPECT_EQ(WTF::URLParser::parseDomain(domain253, WTF::URLParser::BeStrict::Yes), domain253);
+    EXPECT_EQ(WTF::URLParser::parseDomain(makeString(domain253, 'a'), WTF::URLParser::BeStrict::Yes), std::nullopt);
+    // Each é becomes one ASCII code point in the Punycode encoding, so 57 of them fit in a 63-character label.
+    StringBuilder accents57;
+    for (unsigned i = 0; i < 57; ++i)
+        accents57.append(char16_t(0x00E9));
+    EXPECT_TRUE(WTF::URLParser::parseDomain(accents57.toString(), WTF::URLParser::BeStrict::Yes).has_value());
+    accents57.append(char16_t(0x00E9));
+    EXPECT_EQ(WTF::URLParser::parseDomain(accents57.toString(), WTF::URLParser::BeStrict::Yes), std::nullopt);
+}
+
+TEST_F(WTF_URLParser, EndsInANumber)
+{
+    EXPECT_TRUE(WTF::URLParser::endsInANumber("127.0.0.1"_s));
+    EXPECT_TRUE(WTF::URLParser::endsInANumber("example.123"_s));
+    EXPECT_TRUE(WTF::URLParser::endsInANumber("example.123."_s));
+    EXPECT_TRUE(WTF::URLParser::endsInANumber("0x7f"_s));
+    EXPECT_TRUE(WTF::URLParser::endsInANumber("example.0x"_s));
+    EXPECT_TRUE(WTF::URLParser::endsInANumber("example.0XfF"_s));
+    EXPECT_FALSE(WTF::URLParser::endsInANumber("example.com"_s));
+    EXPECT_FALSE(WTF::URLParser::endsInANumber("com.1a"_s));
+    EXPECT_FALSE(WTF::URLParser::endsInANumber("1.com"_s));
+    EXPECT_FALSE(WTF::URLParser::endsInANumber("example.0xg"_s));
+    EXPECT_FALSE(WTF::URLParser::endsInANumber("."_s));
+}
+
 } // namespace TestWebKitAPI

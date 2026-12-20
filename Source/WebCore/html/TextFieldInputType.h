@@ -87,6 +87,9 @@ protected:
     virtual String convertFromVisibleValue(const String&) const;
     virtual void didSetValueByUserEdit();
 
+    virtual String limitInsertedText(const String& text, StringView textBeforeSelection, StringView textAfterSelection, unsigned maxLength) const;
+    static ValueOrReference<String> limitLength(const String& string LIFETIME_BOUND, unsigned maxLength);
+
 private:
     bool isKeyboardFocusable(const FocusEventData&) const final;
     bool isMouseFocusable() const final;

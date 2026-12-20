@@ -57,6 +57,8 @@ private:
     String typeMismatchText() const final;
     bool supportsSelectionAPI() const final;
     ValueOrReference<String> sanitizeValue(const String& value LIFETIME_BOUND) const final;
+    String visibleValue() const final;
+    String limitInsertedText(const String& text, StringView textBeforeSelection, StringView textAfterSelection, unsigned maxLength) const final;
     void attributeChanged(const QualifiedName&) final;
 };
 
