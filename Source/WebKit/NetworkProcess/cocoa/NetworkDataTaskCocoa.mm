@@ -109,7 +109,8 @@ void setPCMDataCarriedOnRequest(WebCore::PrivateClickMeasurement::PcmDataCarried
     if (request._needsNetworkTrackingPrevention || pcmDataCarried == WebCore::PrivateClickMeasurement::PcmDataCarried::PersonallyIdentifiable)
         return;
 
-    request._needsNetworkTrackingPrevention = YES;
+    if (pcmDataCarried == WebCore::PrivateClickMeasurement::PcmDataCarried::NonPersonallyIdentifiable)
+        request._needsNetworkTrackingPrevention = YES;
     request._privacyProxyFailClosed = YES;
 #else
     UNUSED_PARAM(pcmDataCarried);
