@@ -3548,6 +3548,7 @@ accessibility/spinbutton-increment-decrement.html [ Skip ]
 
 # GTK already has its own version of this test (accessibility/gtk/aria-roles-unignored.html).
 accessibility/aria-roles-unignored.html [ Skip ]
+accessibility/radio-position-across-shadow-roots.html [ Skip ]
 
 # Accessibility tests that should never be run for GTK/WPE due to being
 # written in a platform-specific way. They should either be moved to

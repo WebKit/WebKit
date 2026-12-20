@@ -2906,6 +2906,7 @@ accessibility/blockquote-with-block-children.html [ Pass ]
 accessibility/display-contents/search-traversal.html [ Pass ]
 accessibility/search-traversal-after-role-change.html [ Pass ]
 accessibility/table-search-traversal.html [ Pass ]
+accessibility/radio-position-across-shadow-roots.html [ Pass ]
 # Regression from ENABLE(ACCESSIBILITY_LOCAL_FRAME).
 # accessibility/dynamically-changing-iframe-remains-accessible.html [ Pass ]
 accessibility/ignore-modals-without-any-content.html [ Pass ]

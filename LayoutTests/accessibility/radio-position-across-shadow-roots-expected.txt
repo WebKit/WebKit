@@ -1,0 +1,13 @@
+This test ensures radios in separate shadow roots inside the same radiogroup get a position.
+
+PASS: radioPosition(radioOne) === '{0, 2}'
+PASS: radioPosition(radioTwo) === '{1, 2}'
+PASS: radioPosition(accessibilityController.accessibleElementById('plain-two')) === '{1, 2}'
+PASS: radioPosition(accessibilityController.accessibleElementById('alone')).endsWith(', 0}') || radioPosition(accessibilityController.accessibleElementById('alone')).endsWith(', 1}') === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+  Plain group
+
+
