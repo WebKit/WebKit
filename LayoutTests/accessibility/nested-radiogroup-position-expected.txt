@@ -1,0 +1,17 @@
+This test ensures radios in a radiogroup aren't grouped with the radios of a nested radiogroup.
+
+PASS: radioPosition('outer-a') === '{0, 2}'
+PASS: radioPosition('outer-b') === '{1, 2}'
+PASS: radioPosition('inner-x') === '{0, 3}'
+PASS: radioPosition('inner-z') === '{2, 3}'
+PASS: radioPosition('outer-a') === '{0, 5}'
+PASS: radioPosition('inner-z') === '{4, 5}'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Outer A
+Outer B
+Inner X
+Inner Y
+Inner Z
