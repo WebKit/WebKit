@@ -29,7 +29,7 @@
 #include "CairoUtilities.h"
 #include "Font.h"
 #include "FontDescription.h"
-#include "FontFeatureValues.h"
+#include "FontFeatureResolution.h"
 #include "FontTaggedSettings.h"
 #include "HbUniquePtr.h"
 #include "SurrogatePairAwareTextIterator.h"
@@ -171,13 +171,6 @@ static Vector<hb_feature_t, 4> fontFeatures(const FontDescription& description, 
 {
     FeaturesMap featuresToBeApplied;
 
-    // 7.2. Feature precedence
-    // https://www.w3.org/TR/css-fonts-3/#feature-precedence
-
-    // 1. Font features enabled by default, including features required for a given script.
-
-    // 2. If the font is defined via an @font-face rule, the font features implied by the
-    //    font-feature-settings descriptor in the @font-face rule.
     auto* fcPattern = fontPlatformData.fcPattern();
     FcChar8* fcFontFeature;
     for (int i = 0; FcPatternGetString(fcPattern, FC_FONT_FEATURES, i, &fcFontFeature) == FcResultMatch; ++i) {
@@ -185,25 +178,16 @@ static Vector<hb_feature_t, 4> fontFeatures(const FontDescription& description, 
         featuresToBeApplied.set(fontFeatureTag(fcFontFeatureSpan), 1);
     }
 
-    // 3. Font features implied by the value of the ‘font-variant’ property, the related ‘font-variant’
-    //    subproperties and any other CSS property that uses OpenType features.
-
-    // FIXME: pass a proper FontFeatureValues object.
-    // https://bugs.webkit.org/show_bug.cgi?id=246121
-    for (auto& feature : computeFeatureSettingsFromVariants(description.variantSettings(), { }))
-        featuresToBeApplied.set(feature.key, feature.value);
-
     featuresToBeApplied.set(fontFeatureTag("kern"), enableKerning ? 1 : 0);
 
-    // 4. Feature settings determined by properties other than ‘font-variant’ or ‘font-feature-settings’.
     if (fontPlatformData.orientation() == FontOrientation::Vertical) {
         featuresToBeApplied.set(fontFeatureTag("vert"), 1);
         featuresToBeApplied.set(fontFeatureTag("vrt2"), 1);
     }
 
-    // 5. Font features implied by the value of ‘font-feature-settings’ property.
-    for (auto& feature : description.featureSettings())
-        featuresToBeApplied.set(feature.tag(), feature.value());
+    // FIXME: pass a proper FontFeatureValues object.
+    // https://bugs.webkit.org/show_bug.cgi?id=246121
+    applyFontFeatures(featuresToBeApplied, description, nullptr);
 
     Vector<hb_feature_t, 4> features(ReserveCapacityTag { }, featuresToBeApplied.size());
     for (auto& iter : featuresToBeApplied) {

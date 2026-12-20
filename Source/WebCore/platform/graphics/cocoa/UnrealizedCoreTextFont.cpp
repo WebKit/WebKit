@@ -29,6 +29,7 @@
 #include "FontCacheCoreText.h"
 #include "FontCreationContext.h"
 #include "FontDescription.h"
+#include "FontFeatureResolution.h"
 #include "FontInterrogation.h"
 #include "FontMetricsNormalization.h"
 #include "FontPalette.h"
@@ -259,10 +260,6 @@ void UnrealizedCoreTextFont::modifyFromContext(CFMutableDictionaryRef attributes
 {
     auto fontStyleAxis = variationStyleAxis(fontDescription, fontCreationContext.fontFaceCapabilities());
     const auto& variations = fontDescription.variationSettings();
-    const auto& features = fontDescription.featureSettings();
-    const auto& variantSettings = fontDescription.variantSettings();
-    auto textRenderingMode = fontDescription.textRenderingMode();
-    auto shouldDisableLigaturesForSpacing = fontDescription.shouldDisableLigaturesForSpacing();
 
     // This algorithm is described at https://drafts.csswg.org/css-fonts-4/#feature-variation-precedence
     FeaturesMap featuresToBeApplied;
@@ -289,26 +286,7 @@ void UnrealizedCoreTextFont::modifyFromContext(CFMutableDictionaryRef attributes
 
     addAttributesForOpticalSizing(attributes, variationsToBeApplied, opticalSizingType, size);
 
-    for (auto& newFeature : computeFeatureSettingsFromVariants(variantSettings, fontCreationContext.fontFeatureValues()))
-        featuresToBeApplied.set(newFeature.key, newFeature.value);
-
-    if (textRenderingMode == TextRenderingMode::OptimizeSpeed) {
-        featuresToBeApplied.set(fontFeatureTag("liga"), 0);
-        featuresToBeApplied.set(fontFeatureTag("clig"), 0);
-        featuresToBeApplied.set(fontFeatureTag("dlig"), 0);
-        featuresToBeApplied.set(fontFeatureTag("hlig"), 0);
-        featuresToBeApplied.set(fontFeatureTag("calt"), 0);
-    }
-    if (shouldDisableLigaturesForSpacing) {
-        featuresToBeApplied.set(fontFeatureTag("liga"), 0);
-        featuresToBeApplied.set(fontFeatureTag("clig"), 0);
-        featuresToBeApplied.set(fontFeatureTag("dlig"), 0);
-        featuresToBeApplied.set(fontFeatureTag("hlig"), 0);
-        // Core Text doesn't disable calt when letter-spacing is applied, so we won't either.
-    }
-
-    for (auto& newFeature : features)
-        featuresToBeApplied.set(newFeature.tag(), newFeature.value());
+    applyFontFeatures(featuresToBeApplied, fontDescription, fontCreationContext.fontFeatureValues().get());
 
     for (auto& newVariation : variations)
         variationsToBeApplied.set(newVariation.tag(), newVariation.value());

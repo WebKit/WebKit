@@ -29,6 +29,7 @@
 #include "Font.h"
 #include "FontCustomPlatformData.h"
 #include "FontDescription.h"
+#include "FontFeatureResolution.h"
 #include <wtf/Assertions.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/CharacterProperties.h>
@@ -246,43 +247,12 @@ Vector<hb_feature_t> FontCache::computeFeatures(const FontDescription& fontDescr
 {
     FeaturesMap featuresToBeApplied;
 
-    // 7.2. Feature precedence
-    // https://www.w3.org/TR/css-fonts-3/#feature-precedence
-
-    // 1. Font features enabled by default, including features required for a given script.
-
     // FIXME: optical sizing.
 
-    // 2. If the font is defined via an @font-face rule, the font features implied by the
-    //    font-feature-settings descriptor in the @font-face rule.
     if (fontCreationContext.fontFaceFeatures()) {
         for (auto& fontFaceFeature : *fontCreationContext.fontFaceFeatures())
             featuresToBeApplied.set(fontFaceFeature.tag(), fontFaceFeature.value());
     }
-
-    // 3. Font features implied by the value of the ‘font-variant’ property, the related ‘font-variant’
-    //    subproperties and any other CSS property that uses OpenType features.
-    for (auto& newFeature : computeFeatureSettingsFromVariants(fontDescription.variantSettings(), fontCreationContext.fontFeatureValues()))
-        featuresToBeApplied.set(newFeature.key, newFeature.value);
-
-    // 4. Feature settings determined by properties other than ‘font-variant’ or ‘font-feature-settings’.
-    bool optimizeSpeed = fontDescription.textRenderingMode() == TextRenderingMode::OptimizeSpeed;
-    bool shouldDisableLigaturesForSpacing = fontDescription.shouldDisableLigaturesForSpacing();
-
-    // clig and liga are on by default in HarfBuzz.
-    if (shouldDisableLigaturesForSpacing || (optimizeSpeed && fontDescription.variantCommonLigatures() == FontVariantLigatures::Normal)) {
-        featuresToBeApplied.set(fontFeatureTag("liga"), 0);
-        featuresToBeApplied.set(fontFeatureTag("clig"), 0);
-    }
-
-    if (shouldDisableLigaturesForSpacing) {
-        featuresToBeApplied.set(fontFeatureTag("dlig"), 0);
-        featuresToBeApplied.set(fontFeatureTag("hlig"), 0);
-    }
-
-    // calt is on by default in HarfBuzz.
-    if (shouldDisableLigaturesForSpacing || (optimizeSpeed && fontDescription.variantContextualAlternates() == FontVariantLigatures::Normal))
-        featuresToBeApplied.set(fontFeatureTag("calt"), 0);
 
     switch (fontDescription.widthVariant()) {
     case FontWidthVariant::RegularWidth:
@@ -298,9 +268,7 @@ Vector<hb_feature_t> FontCache::computeFeatures(const FontDescription& fontDescr
         break;
     }
 
-    // 5. Font features implied by the value of ‘font-feature-settings’ property.
-    for (auto& newFeature : fontDescription.featureSettings())
-        featuresToBeApplied.set(newFeature.tag(), newFeature.value());
+    applyFontFeatures(featuresToBeApplied, fontDescription, fontCreationContext.fontFeatureValues().get());
 
     if (featuresToBeApplied.isEmpty())
         return { };

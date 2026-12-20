@@ -152,6 +152,8 @@ void FontTaggedSettings<T>::insert(FontTaggedSetting<T>&& feature)
     m_list.insert(i, WTF::move(feature));
 }
 
+using FeaturesMap = HashMap<FontTag, int, FourCharacterTagHash, FourCharacterTagHashTraits>;
+
 using FontFeature = FontTaggedSetting<int>;
 using FontFeatureSettings = FontTaggedSettings<int>;
 using FontVariationSettings = FontTaggedSettings<float>;
