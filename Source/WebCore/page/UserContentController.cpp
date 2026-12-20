@@ -56,7 +56,7 @@ void UserContentController::forEachUserScript(NOESCAPE const Function<void(DOMWr
     });
 
     for (const auto& [world, userScriptVector] : userScripts) {
-        for (const auto& userScript : userScriptVector)
+        for (const auto& userScript : borrow(userScriptVector).get())
             functor(world, userScript);
     }
 }

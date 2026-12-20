@@ -337,7 +337,6 @@ platform/sql/SQLiteDatabase.cpp
 platform/video-codecs/cocoa/GPUVideoEncoderVTBH264.mm
 rendering/AutoTableLayout.cpp
 rendering/CSSFilterRenderer.cpp
-[ iOS ] rendering/EventRegion.cpp
 rendering/GridBaselineAlignment.cpp
 rendering/GridTrackSizingAlgorithm.cpp
 rendering/LayerAncestorClippingStack.cpp
