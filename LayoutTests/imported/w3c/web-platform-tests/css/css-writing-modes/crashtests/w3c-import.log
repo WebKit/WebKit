@@ -21,3 +21,6 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/crashtests/table-root-direction-propagation-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/crashtests/unicode-bidi-select-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/crashtests/wm-body-propagation-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/crashtests/wm-propagation-body-inline-position-try-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/crashtests/wm-propagation-body-inline-size-container-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-writing-modes/crashtests/wm-propagation-body-inline-size-container-display-change-crash.html

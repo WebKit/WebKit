@@ -1,0 +1,3 @@
+
+FAIL CSS Test: writing-mode formation of independent formatting context reacts properly to dynamic property changes assert_equals: expected 50 but got 100
+

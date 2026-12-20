@@ -1,0 +1,4 @@
+X
+
+FAIL CSS Writing Modes: dynamic propagation from inline body when first body is removed assert_equals: expected 800 but got 12
+
