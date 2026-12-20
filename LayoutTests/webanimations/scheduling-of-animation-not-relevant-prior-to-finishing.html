@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<body>
+<script>
+'use strict';
+
+const createAnimation = (t, timing) => {
+    const target = document.body.appendChild(document.createElement("div"));
+    t.add_cleanup(() => target.remove());
+    return target.animate({ marginLeft: ["0px", "100px"] }, timing);
+};
+
+promise_test(async t => {
+    const animation = createAnimation(t, { duration: 1000, delay: 500 });
+    await animation.ready;
+
+    animation.currentTime = 400;
+    animation.playbackRate = -1;
+    assert_equals(internals.timeToNextAnimationTick(animation), 400);
+
+    animation.playbackRate = -2;
+    assert_equals(internals.timeToNextAnimationTick(animation), 200);
+}, "Computing the time until the next tick for an animation playing backwards through its start delay.");
+
+promise_test(async t => {
+    const animation = createAnimation(t, { duration: 1000, endDelay: 500 });
+    await animation.ready;
+
+    animation.currentTime = 1200;
+    assert_equals(internals.timeToNextAnimationTick(animation), 300);
+
+    animation.playbackRate = 2;
+    assert_equals(internals.timeToNextAnimationTick(animation), 150);
+}, "Computing the time until the next tick for an animation playing forwards through its end delay.");
+
+</script>
+</body>

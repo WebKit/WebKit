@@ -2051,7 +2051,22 @@ Seconds WebAnimation::timeToNextTick() const
         return Seconds::infinity();
 
     ASSERT(effect());
-    return protect(effect())->timeToNextTick(protect(effect())->getBasicTiming()) / playbackRate;
+    Ref effect = *m_effect;
+    auto timing = effect->getBasicTiming();
+    ASSERT(timing.localTime);
+
+    // When playing backwards in the "before" phase, or forwards in the "after" phase, the effect is past its
+    // active interval in the direction of playback and its progress will no longer change. However, since
+    // we're running, we've yet to reach the effect end, or zero when playing backwards, and we need a tick
+    // then to run the finish notification steps. This is notably the case when playing backwards through a
+    // positive start delay or forwards through a positive end delay.
+    auto isPlayingBackwards = playbackRate < 0;
+    if ((isPlayingBackwards && timing.phase == AnimationEffectPhase::Before) || (!isPlayingBackwards && timing.phase == AnimationEffectPhase::After)) {
+        auto remainingLocalTime = isPlayingBackwards ? *timing.localTime : timing.endTime - *timing.localTime;
+        return Seconds(remainingLocalTime) / std::abs(playbackRate);
+    }
+
+    return effect->timeToNextTick(timing) / playbackRate;
 }
 
 std::optional<Seconds> WebAnimation::convertAnimationTimeToTimelineTime(Seconds animationTime) const
