@@ -1112,6 +1112,23 @@ sub determineCrossTarget {
     }
 }
 
+# xcrun exports SDKROOT as an SDK path to the tools it runs (a buildbot worker under the /usr/bin/python3 shim inherits it), and Makefile.shared passes SDKROOT on as --sdk.
+sub isXcodeSDKPath($)
+{
+    my ($sdk) = @_;
+    return $sdk =~ m{/[^/]+\.sdk/?$};
+}
+
+# MacOSX.sdk, MacOSX26.sdk and MacOSX26.2.sdk name macosx; MacOSX26.2.Internal.sdk names macosx.internal.
+sub xcodeSDKNameFromSDKPath($)
+{
+    my ($path) = @_;
+    $path =~ s{/$}{};
+    my $name = lc basename($path, ".sdk");
+    $name =~ s/\d[\d.]*(?=(?:\.internal)?$)//;
+    return $name;
+}
+
 sub determineXcodeSDKPlatformName {
     return if defined $xcodeSDKPlatformName;
     my $sdk;
@@ -1123,8 +1140,9 @@ sub determineXcodeSDKPlatformName {
         $xcodeSDKPlatformNameExplanation = "via argument, `--maccatalyst`";
     }
     if (checkForArgumentAndRemoveFromARGVGettingValue("--sdk", \$sdk)) {
-        $xcodeSDK = lc $sdk;
-        $xcodeSDKPlatformName ||= $sdk;
+        my $isSDKPath = isXcodeSDKPath($sdk);
+        $xcodeSDK = $isSDKPath ? $sdk : lc $sdk;
+        $xcodeSDKPlatformName ||= $isSDKPath ? xcodeSDKNameFromSDKPath($sdk) : $sdk;
         $xcodeSDKPlatformName =~ s/(\d+\.[\d\.]+)?(\.internal)?$//;
         $xcodeSDKPlatformNameExplanation ||= "via argument, `--sdk $sdk`";
         die "Couldn't determine platform name from Xcode SDK" unless isValidXcodeSDKPlatformName($xcodeSDKPlatformName);
