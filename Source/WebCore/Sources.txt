@@ -3306,6 +3306,7 @@ rendering/text/FontCascadeDescription.cpp
 rendering/text/FontCascadeFonts.cpp
 rendering/text/FontSelector.cpp
 rendering/text/StringTruncator.cpp
+rendering/text/TextExpansion.cpp
 rendering/text/TextRun.cpp
 rendering/text/WidthIterator.cpp
 rendering/updating/RenderTreeBuilder.cpp @header:RenderStyleGetters

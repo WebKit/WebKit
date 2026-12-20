@@ -26,6 +26,7 @@
 
 #include <WebCore/FloatPoint.h>
 #include <WebCore/GlyphBuffer.h>
+#include <WebCore/TextExpansion.h>
 #include <WebCore/TextRun.h>
 #include <WebCore/TextShaper.h>
 #include <WebCore/TextSpacing.h>
@@ -139,7 +140,6 @@ public:
 private:
     ComplexTextController(const TextRun&, const FontCascade&);
 
-    void computeExpansionOpportunity();
     void finishConstruction();
     
     static unsigned stringBegin(const ComplexTextRun& run) { return run.stringLocation() + run.indexBegin(); }
@@ -194,8 +194,7 @@ private:
     unsigned m_currentRun { 0 };
     unsigned m_glyphInCurrentRun { 0 };
     unsigned m_characterInCurrentGlyph { 0 };
-    float m_expansion { 0 };
-    float m_expansionPerOpportunity { 0 };
+    TextExpansion m_expansion;
 
     float m_minGlyphBoundingBoxX { std::numeric_limits<float>::max() };
     float m_maxGlyphBoundingBoxX { std::numeric_limits<float>::lowest() };

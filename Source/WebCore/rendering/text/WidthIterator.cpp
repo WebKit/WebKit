@@ -43,26 +43,13 @@ using namespace WTF::Unicode;
 WidthIterator::WidthIterator(const FontCascade& fontCascade, const TextRun& run, bool accountForGlyphBounds, bool forTextEmphasis)
     : m_fontCascade(fontCascade)
     , m_run(run)
-    , m_expansion(run.expansion())
+    , m_expansion(run, TextExpansion::Order::Logical)
     , m_glyphBounds { accountForGlyphBounds }
     , m_direction(m_run.direction())
-    , m_isAfterExpansion(run.expansionBehavior().left == ExpansionBehavior::Behavior::Forbid)
     , m_enableKerning(fontCascade.enableKerning())
     , m_requiresShaping(fontCascade.requiresShaping())
     , m_forTextEmphasis(forTextEmphasis)
 {
-    // FIXME: Should we clamp m_expansion so it can never be negative?
-
-    if (!m_expansion)
-        m_expansionPerOpportunity = 0;
-    else {
-        unsigned expansionOpportunityCount = FontCascade::expansionOpportunityCount(m_run.text(), direction(), run.expansionBehavior()).first;
-
-        if (!expansionOpportunityCount)
-            m_expansionPerOpportunity = 0;
-        else
-            m_expansionPerOpportunity = m_expansion / expansionOpportunityCount;
-    }
 }
 
 struct OriginalAdvancesForCharacterTreatedAsSpace {
@@ -120,35 +107,6 @@ inline auto WidthIterator::applyFontTransforms(GlyphBuffer& glyphBuffer, unsigne
     return { afterWidth - beforeWidth, initialAdvance };
 }
 
-NODELETE static inline std::pair<bool, bool> expansionLocation(bool ideograph, bool treatAsSpace, bool ltr, bool isAfterExpansion, bool forbidLeftExpansion, bool forbidRightExpansion, bool forceLeftExpansion, bool forceRightExpansion)
-{
-    bool expandLeft = ideograph;
-    bool expandRight = ideograph;
-    if (treatAsSpace) {
-        if (ltr)
-            expandRight = true;
-        else
-            expandLeft = true;
-    }
-    if (isAfterExpansion) {
-        if (ltr)
-            expandLeft = false;
-        else
-            expandRight = false;
-    }
-    ASSERT(!forbidLeftExpansion || !forceLeftExpansion);
-    ASSERT(!forbidRightExpansion || !forceRightExpansion);
-    if (forbidLeftExpansion)
-        expandLeft = false;
-    if (forbidRightExpansion)
-        expandRight = false;
-    if (forceLeftExpansion)
-        expandLeft = true;
-    if (forceRightExpansion)
-        expandRight = true;
-    return std::make_pair(expandLeft, expandRight);
-}
-
 void WidthIterator::applyInitialAdvance(GlyphBuffer& glyphBuffer, GlyphBufferAdvance initialAdvance, unsigned lastGlyphCount)
 {
     ASSERT(glyphBuffer.size() >= lastGlyphCount);
@@ -173,11 +131,6 @@ void WidthIterator::applyInitialAdvance(GlyphBuffer& glyphBuffer, GlyphBufferAdv
         } else
             glyphBuffer.expandInitialAdvance(initialAdvance);
     }
-}
-
-bool WidthIterator::hasExtraSpacing() const
-{
-    return (m_fontCascade.letterSpacing() || m_fontCascade.wordSpacing() || m_expansion) && !m_run.spacingDisabled();
 }
 
 static void resetGlyphBuffer(GlyphBuffer& glyphBuffer, GlyphBufferStringOffset index)
@@ -473,12 +426,11 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
     commitCurrentFontRange(advanceInternalState);
 }
 
-auto WidthIterator::calculateAdditionalWidth(GlyphBuffer& glyphBuffer, GlyphBufferStringOffset currentCharacterIndex, unsigned leadingGlyphIndex, unsigned trailingGlyphIndex, float position) const -> AdditionalWidth
+auto WidthIterator::calculateAdditionalWidth(GlyphBuffer& glyphBuffer, GlyphBufferStringOffset currentCharacterIndex, unsigned leadingGlyphIndex, unsigned trailingGlyphIndex, float position) -> AdditionalWidth
 {
     float leftAdditionalWidth = 0;
     float rightAdditionalWidth = 0;
-    float leftExpansionAdditionalWidth = 0;
-    float rightExpansionAdditionalWidth = 0;
+    TextExpansion::Amounts expansion;
 
     auto character = m_run[currentCharacterIndex];
 
@@ -489,7 +441,7 @@ auto WidthIterator::calculateAdditionalWidth(GlyphBuffer& glyphBuffer, GlyphBuff
         rightAdditionalWidth += newWidth - currentWidth;
     }
 
-    if (hasExtraSpacing()) {
+    if (m_fontCascade.hasExtraSpacing(m_run, m_expansion.remaining())) {
         bool treatAsSpace = TextRenderingPolicies::treatAsSpace(character);
 
         // This is a heuristic to determine if the character is non-visible. Non-visible characters don't get letter-spacing.
@@ -502,33 +454,14 @@ auto WidthIterator::calculateAdditionalWidth(GlyphBuffer& glyphBuffer, GlyphBuff
         if (treatAsSpace && (character != tabCharacter || !m_run.allowTabs()) && (currentCharacterIndex || character == noBreakSpace) && m_fontCascade.wordSpacing())
             rightAdditionalWidth += m_fontCascade.wordSpacing();
 
-        if (m_expansion > 0) {
-            bool currentIsLastCharacter = m_lastCharacterIndex && currentCharacterIndex == static_cast<GlyphBufferStringOffset>(*m_lastCharacterIndex);
-
-            bool isLeftmostCharacter = !currentCharacterIndex;
-            bool isRightmostCharacter = currentIsLastCharacter;
-            if (rtl())
-                std::swap(isLeftmostCharacter, isRightmostCharacter);
-
-            bool forceLeftExpansion = isLeftmostCharacter && m_run.expansionBehavior().left == ExpansionBehavior::Behavior::Force;
-            bool forceRightExpansion = isRightmostCharacter && m_run.expansionBehavior().right == ExpansionBehavior::Behavior::Force;
-            bool forbidLeftExpansion = isLeftmostCharacter && m_run.expansionBehavior().left == ExpansionBehavior::Behavior::Forbid;
-            bool forbidRightExpansion = isRightmostCharacter && m_run.expansionBehavior().right == ExpansionBehavior::Behavior::Forbid;
-
-            bool isIdeograph = TextRenderingPolicies::isExpansionOpportunityIdeograph(character);
-
-            if (treatAsSpace || isIdeograph || forceLeftExpansion || forceRightExpansion) {
-                auto [expandLeft, expandRight] = expansionLocation(isIdeograph, treatAsSpace, ltr(), m_isAfterExpansion, forbidLeftExpansion, forbidRightExpansion, forceLeftExpansion, forceRightExpansion);
-
-                if (expandLeft)
-                    leftExpansionAdditionalWidth += m_expansionPerOpportunity;
-                if (expandRight)
-                    rightExpansionAdditionalWidth += m_expansionPerOpportunity;
-            }
-        }
+        bool isLeftmostCharacter = !currentCharacterIndex;
+        bool isRightmostCharacter = m_lastCharacterIndex && currentCharacterIndex == static_cast<GlyphBufferStringOffset>(*m_lastCharacterIndex);
+        if (rtl())
+            std::swap(isLeftmostCharacter, isRightmostCharacter);
+        expansion = m_expansion.expand(character, isLeftmostCharacter, isRightmostCharacter);
     }
 
-    return { leftAdditionalWidth, rightAdditionalWidth, leftExpansionAdditionalWidth, rightExpansionAdditionalWidth };
+    return { leftAdditionalWidth, rightAdditionalWidth, expansion.left, expansion.right };
 }
 
 struct GlyphIndexRange {
@@ -539,8 +472,6 @@ struct GlyphIndexRange {
 
 void WidthIterator::applyAdditionalWidth(GlyphBuffer& glyphBuffer, GlyphIndexRange glyphIndexRange, float leftAdditionalWidth, float rightAdditionalWidth, float leftExpansionAdditionalWidth, float rightExpansionAdditionalWidth)
 {
-    m_expansion -= leftExpansionAdditionalWidth + rightExpansionAdditionalWidth;
-
     leftAdditionalWidth += leftExpansionAdditionalWidth;
     rightAdditionalWidth += rightExpansionAdditionalWidth;
 
@@ -652,8 +583,6 @@ void WidthIterator::applyExtraSpacingAfterShaping(GlyphBuffer& glyphBuffer, unsi
         applyAdditionalWidth(glyphBuffer, glyphIndexRange.value(), width.left, width.right, width.leftExpansion, width.rightExpansion);
 
         previousCharacterClass = applyTextAutospaceIfNeededAndGetCharacterClass(glyphBuffer, textAutospace, characterIndex, *glyphIndexRange, previousCharacterClass);
-
-        m_isAfterExpansion = (ltr() && width.rightExpansion) || (rtl() && width.leftExpansion);
 
         // This isn't quite perfect, because we may come across a tab character in between two glyphs which both report to correspond to a previous character.
         // But, the fundamental concept of tabs isn't really compatible with complex text shaping, so this is probably okay.
@@ -838,7 +767,7 @@ void WidthIterator::advance(unsigned offset, GlyphBuffer& glyphBuffer)
         m_leftoverJustificationWidth = 0;
     }
 
-    if (hasExtraSpacing() || m_containsTabs || m_run.horizontalGlyphStretch() != 1 || !m_fontCascade.textAutospace().isNoAutospace())
+    if (m_fontCascade.hasExtraSpacing(m_run, m_expansion.remaining()) || m_containsTabs || m_run.horizontalGlyphStretch() != 1 || !m_fontCascade.textAutospace().isNoAutospace())
         applyExtraSpacingAfterShaping(glyphBuffer, characterStartIndex, glyphBufferStartIndex, offset, startingRunWidth);
 
     applyCSSVisibilityRules(glyphBuffer, glyphBufferStartIndex);

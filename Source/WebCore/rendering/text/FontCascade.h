@@ -29,6 +29,7 @@
 #include <WebCore/FontCascadeEnums.h>
 #include <WebCore/GlyphBuffer.h>
 #include <WebCore/TextRenderingPolicies.h>
+#include <WebCore/TextRun.h>
 #include <WebCore/TextShapingResult.h>
 #include <optional>
 #include <wtf/TZoneMalloc.h>
@@ -50,7 +51,6 @@ class GraphicsContext;
 class FontCascadeFonts;
 class FontSelector;
 class LayoutRect;
-class TextRun;
 
 struct GlyphData;
 struct GlyphGeometryCacheEntry;
@@ -121,6 +121,7 @@ public:
     float wordSpacing() const { return m_spacing.word; }
     void setLetterSpacing(float spacing) { m_spacing.letter = spacing; }
     void setWordSpacing(float spacing) { m_spacing.word = spacing; }
+    bool hasExtraSpacing(const TextRun& run, float expansion) const { return (letterSpacing() || wordSpacing() || expansion) && !run.spacingDisabled(); }
     TextSpacingTrim textSpacingTrim() const { return m_fontDescription.textSpacingTrim(); }
     TextAutospace textAutospace() const { return m_fontDescription.textAutospace(); }
     inline bool isFixedPitch() const; // Defined in FontCascadeInlines.h
@@ -160,10 +161,6 @@ public:
     // Sets matchedPrecomposedCharacter when the font was chosen for the precomposed character that the sequence is canonically equivalent to.
     RefPtr<const Font> fontForCombiningCharacterSequence(StringView, std::optional<char32_t>& matchedPrecomposedCharacter) const;
 
-    // Returns (the number of opportunities, whether the last expansion is a trailing expansion)
-    // If there are no opportunities, the bool will be true iff we are forbidding leading expansions.
-    static std::pair<unsigned, bool> expansionOpportunityCount(StringView, TextDirection, ExpansionBehavior);
-
     using CodePath = FontCascadeCodePath;
     WEBCORE_EXPORT CodePath codePath(const TextRun&, std::optional<unsigned> from = std::nullopt, std::optional<unsigned> to = std::nullopt) const;
 
@@ -195,9 +192,6 @@ private:
     TextShapingResult layoutComplexText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
     int offsetForPositionForComplexText(const TextRun&, float position, bool includePartialGlyphs) const;
     void adjustSelectionRectForComplexText(const TextRun&, LayoutRect& selectionRect, unsigned from, unsigned to) const;
-
-    static std::pair<unsigned, bool> expansionOpportunityCountInternal(std::span<const Latin1Character>, TextDirection, ExpansionBehavior);
-    NODELETE static std::pair<unsigned, bool> expansionOpportunityCountInternal(std::span<const char16_t>, TextDirection, ExpansionBehavior);
 
     friend struct WidthIterator;
     friend class ComplexTextController;

@@ -43,31 +43,15 @@
 
 namespace WebCore {
 
-void ComplexTextController::computeExpansionOpportunity()
-{
-    if (!m_expansion)
-        m_expansionPerOpportunity = 0;
-    else {
-        unsigned expansionOpportunityCount = FontCascade::expansionOpportunityCount(m_run.text(), m_run.ltr() ? TextDirection::LTR : TextDirection::RTL, m_run.expansionBehavior()).first;
-
-        if (!expansionOpportunityCount)
-            m_expansionPerOpportunity = 0;
-        else
-            m_expansionPerOpportunity = m_expansion / expansionOpportunityCount;
-    }
-}
-
 ComplexTextController::ComplexTextController(const FontCascade& fontCascade, const TextRun& run, bool mayUseNaturalWritingDirection, bool forTextEmphasis)
     : m_fontCascade(fontCascade)
     , m_run(run)
     , m_end(run.length())
-    , m_expansion(run.expansion())
+    , m_expansion(run, TextExpansion::Order::Visual)
     , m_mayUseNaturalWritingDirection(mayUseNaturalWritingDirection)
     , m_forTextEmphasis(forTextEmphasis)
     , m_textSpacingState(run.textSpacingState())
 {
-    computeExpansionOpportunity();
-
     collectComplexTextRuns();
 
     finishConstruction();
@@ -77,10 +61,8 @@ ComplexTextController::ComplexTextController(const FontCascade& fontCascade, con
     : m_fontCascade(fontCascade)
     , m_run(run)
     , m_end(run.length())
-    , m_expansion(run.expansion())
+    , m_expansion(run, TextExpansion::Order::Visual)
 {
-    computeExpansionOpportunity();
-
     for (auto& run : runs)
         m_complexTextRuns.append(run.ptr());
 
@@ -91,6 +73,7 @@ ComplexTextController::ComplexTextController(const TextRun& run, const FontCasca
     : m_fontCascade(fontCascade)
     , m_run(run)
     , m_end(run.length())
+    , m_expansion(run, TextExpansion::Order::Visual)
 {
 }
 
@@ -656,40 +639,10 @@ void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, G
     }
 }
 
-NODELETE static inline std::pair<bool, bool> expansionLocationForComplexText(bool ideograph, bool treatAsSpace, bool ltr, bool isAfterExpansion, bool forbidLeftExpansion, bool forbidRightExpansion, bool forceLeftExpansion, bool forceRightExpansion)
-{
-    bool expandLeft = ideograph;
-    bool expandRight = ideograph;
-    if (treatAsSpace) {
-        if (ltr)
-            expandRight = true;
-        else
-            expandLeft = true;
-    }
-    if (isAfterExpansion)
-        expandLeft = false;
-    ASSERT(!forbidLeftExpansion || !forceLeftExpansion);
-    ASSERT(!forbidRightExpansion || !forceRightExpansion);
-    if (forbidLeftExpansion)
-        expandLeft = false;
-    if (forbidRightExpansion)
-        expandRight = false;
-    if (forceLeftExpansion)
-        expandLeft = true;
-    if (forceRightExpansion)
-        expandRight = true;
-    return std::make_pair(expandLeft, expandRight);
-}
-
 void ComplexTextController::adjustGlyphsAndAdvances()
 {
-    bool afterExpansion = m_run.expansionBehavior().left == ExpansionBehavior::Behavior::Forbid;
     size_t runCount = m_complexTextRuns.size();
-    bool hasExtraSpacing = (m_fontCascade.letterSpacing() || m_fontCascade.wordSpacing() || m_expansion) && !m_run.spacingDisabled();
-    bool runForcesLeftExpansion = m_run.expansionBehavior().left == ExpansionBehavior::Behavior::Force;
-    bool runForcesRightExpansion = m_run.expansionBehavior().right == ExpansionBehavior::Behavior::Force;
-    bool runForbidsLeftExpansion = m_run.expansionBehavior().left == ExpansionBehavior::Behavior::Forbid;
-    bool runForbidsRightExpansion = m_run.expansionBehavior().right == ExpansionBehavior::Behavior::Forbid;
+    bool hasExtraSpacing = m_fontCascade.hasExtraSpacing(m_run, m_expansion.remaining());
 
     TextSpacing::CharacterClass previousCharacterClass = m_textSpacingState.lastCharacterClassFromPreviousRun;
     // We are iterating in glyph order, not string order. Compare this to WidthIterator::advanceInternal()
@@ -802,55 +755,31 @@ void ComplexTextController::adjustGlyphsAndAdvances()
                 bool isLastCharacter = characterIndexInRun + 1 == m_run.length()
                     || (U16_IS_LEAD(character) && characterIndexInRun + 2 == m_run.length() && characterIndex + 2 == charactersSpan.size() && U16_IS_TRAIL(charactersSpan[characterIndex + 1]));
 
-                bool forceLeftExpansion = false; // On the left, regardless of m_run.ltr()
-                bool forceRightExpansion = false; // On the right, regardless of m_run.ltr()
-                bool forbidLeftExpansion = false;
-                bool forbidRightExpansion = false;
-                if (runForcesLeftExpansion)
-                    forceLeftExpansion = m_run.ltr() ? isFirstCharacter : isLastCharacter;
-                if (runForcesRightExpansion)
-                    forceRightExpansion = m_run.ltr() ? isLastCharacter : isFirstCharacter;
-                if (runForbidsLeftExpansion)
-                    forbidLeftExpansion = m_run.ltr() ? isFirstCharacter : isLastCharacter;
-                if (runForbidsRightExpansion)
-                    forbidRightExpansion = m_run.ltr() ? isLastCharacter : isFirstCharacter;
-                // Handle justification and word-spacing.
-                bool ideograph = TextRenderingPolicies::isExpansionOpportunityIdeograph(character);
-                if (treatAsSpace || ideograph || forceLeftExpansion || forceRightExpansion) {
-                    // Distribute the run's total expansion evenly over all expansion opportunities in the run.
-                    if (m_expansion) {
-                        auto [expandLeft, expandRight] = expansionLocationForComplexText(ideograph, treatAsSpace, m_run.ltr(), afterExpansion, forbidLeftExpansion, forbidRightExpansion, forceLeftExpansion, forceRightExpansion);
-                        if (expandLeft) {
-                            m_expansion -= m_expansionPerOpportunity;
-                            // Increase previous width
-                            if (m_adjustedBaseAdvances.isEmpty()) {
-                                advance.expand(m_expansionPerOpportunity, 0);
-                                complexTextRun->growInitialAdvanceHorizontally(m_expansionPerOpportunity);
-                                // This went into the run's initial advance, so like the rest of it, it leaves the
-                                // origins of this glyph's marks alone.
-                                advanceAdjustmentExcludedFromMarkCompensation += m_expansionPerOpportunity;
-                            } else {
-                                // This widens a glyph already emitted, moving this glyph and everything after it.
-                                // If this glyph is one of that glyph's marks, it needs the compensation.
-                                m_adjustedBaseAdvances.last().expand(m_expansionPerOpportunity, 0);
-                                m_totalAdvance.expand(m_expansionPerOpportunity, 0);
-                                if (shouldCompensateMarkOrigins)
-                                    pendingMarkOriginCompensation -= m_expansionPerOpportunity;
-                            }
-                        }
-                        if (expandRight) {
-                            m_expansion -= m_expansionPerOpportunity;
-                            advance.expand(m_expansionPerOpportunity, 0);
-                            afterExpansion = true;
-                        }
-                    } else
-                        afterExpansion = false;
+                bool isLeftmostCharacter = m_run.ltr() ? isFirstCharacter : isLastCharacter;
+                bool isRightmostCharacter = m_run.ltr() ? isLastCharacter : isFirstCharacter;
+                auto expansion = m_expansion.expand(character, isLeftmostCharacter, isRightmostCharacter);
+                if (expansion.left) {
+                    // Increase previous width
+                    if (m_adjustedBaseAdvances.isEmpty()) {
+                        advance.expand(expansion.left, 0);
+                        complexTextRun->growInitialAdvanceHorizontally(expansion.left);
+                        // This went into the run's initial advance, so like the rest of it, it leaves the
+                        // origins of this glyph's marks alone.
+                        advanceAdjustmentExcludedFromMarkCompensation += expansion.left;
+                    } else {
+                        // This widens a glyph already emitted, moving this glyph and everything after it.
+                        // If this glyph is one of that glyph's marks, it needs the compensation.
+                        m_adjustedBaseAdvances.last().expand(expansion.left, 0);
+                        m_totalAdvance.expand(expansion.left, 0);
+                        if (shouldCompensateMarkOrigins)
+                            pendingMarkOriginCompensation -= expansion.left;
+                    }
+                }
+                advance.expand(expansion.right, 0);
 
-                    // Account for word-spacing. Test for it first: it is rare, and the rest of these checks are not free.
-                    if (m_fontCascade.wordSpacing() && treatAsSpace && (character != '\t' || !m_run.allowTabs()) && (characterIndex > 0 || runIndex > 0 || character == noBreakSpace))
-                        advance.expand(m_fontCascade.wordSpacing(), 0);
-                } else
-                    afterExpansion = false;
+                // Account for word-spacing. Test for it first: it is rare, and the rest of these checks are not free.
+                if (m_fontCascade.wordSpacing() && treatAsSpace && (character != '\t' || !m_run.allowTabs()) && (characterIndex > 0 || runIndex > 0 || character == noBreakSpace))
+                    advance.expand(m_fontCascade.wordSpacing(), 0);
             }
 
             const auto& textAutoSpace =  m_fontCascade.textAutospace();

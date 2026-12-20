@@ -38,7 +38,6 @@
 #include "TextRun.h"
 #include "TextShapingResultAndDisplayList.h"
 #include "WidthIterator.h"
-#include <ranges>
 #include <unicode/uchar.h>
 #include <wtf/MainThread.h>
 #include <wtf/MathExtras.h>
@@ -938,113 +937,6 @@ FontCascade::CodePath FontCascade::characterRangeCodePath(std::span<const char16
             return CodePath::Complex;
     }
     return result;
-}
-
-std::pair<unsigned, bool> FontCascade::expansionOpportunityCountInternal(std::span<const Latin1Character> characters, TextDirection direction, ExpansionBehavior expansionBehavior)
-{
-    unsigned count = 0;
-    bool isAfterExpansion = expansionBehavior.left == ExpansionBehavior::Behavior::Forbid;
-    if (expansionBehavior.left == ExpansionBehavior::Behavior::Force) {
-        ++count;
-        isAfterExpansion = true;
-    }
-    auto handleExpansionsForCharacters = [&](const auto& range) {
-        for (auto character : range) {
-            if (TextRenderingPolicies::treatAsSpace(character)) {
-                ++count;
-                isAfterExpansion = true;
-            } else
-                isAfterExpansion = false;
-        }
-    };
-
-    if (direction == TextDirection::LTR)
-        handleExpansionsForCharacters(characters);
-    else
-        handleExpansionsForCharacters(characters | std::views::reverse);
-
-    if (!isAfterExpansion && expansionBehavior.right == ExpansionBehavior::Behavior::Force) {
-        ++count;
-        isAfterExpansion = true;
-    } else if (isAfterExpansion && expansionBehavior.right == ExpansionBehavior::Behavior::Forbid) {
-        ASSERT(count);
-        --count;
-        isAfterExpansion = false;
-    }
-    return std::make_pair(count, isAfterExpansion);
-}
-
-std::pair<unsigned, bool> FontCascade::expansionOpportunityCountInternal(std::span<const char16_t> characters, TextDirection direction, ExpansionBehavior expansionBehavior)
-{
-    unsigned count = 0;
-    bool isAfterExpansion = expansionBehavior.left == ExpansionBehavior::Behavior::Forbid;
-    if (expansionBehavior.left == ExpansionBehavior::Behavior::Force) {
-        ++count;
-        isAfterExpansion = true;
-    }
-    if (direction == TextDirection::LTR) {
-        for (size_t i = 0; i < characters.size(); ++i) {
-            char32_t character = characters[i];
-            if (TextRenderingPolicies::treatAsSpace(character)) {
-                ++count;
-                isAfterExpansion = true;
-                continue;
-            }
-            if (U16_IS_LEAD(character) && i + 1 < characters.size() && U16_IS_TRAIL(characters[i + 1])) {
-                character = U16_GET_SUPPLEMENTARY(character, characters[i + 1]);
-                ++i;
-            }
-            if (TextRenderingPolicies::isExpansionOpportunityIdeograph(character)) {
-                if (!isAfterExpansion)
-                    ++count;
-                ++count;
-                isAfterExpansion = true;
-                continue;
-            }
-            isAfterExpansion = false;
-        }
-    } else {
-        for (size_t i = characters.size(); i > 0; --i) {
-            char32_t character = characters[i - 1];
-            if (TextRenderingPolicies::treatAsSpace(character)) {
-                ++count;
-                isAfterExpansion = true;
-                continue;
-            }
-            if (U16_IS_TRAIL(character) && i > 1 && U16_IS_LEAD(characters[i - 2])) {
-                character = U16_GET_SUPPLEMENTARY(characters[i - 2], character);
-                --i;
-            }
-            if (TextRenderingPolicies::isExpansionOpportunityIdeograph(character)) {
-                if (!isAfterExpansion)
-                    ++count;
-                ++count;
-                isAfterExpansion = true;
-                continue;
-            }
-            isAfterExpansion = false;
-        }
-    }
-    if (!isAfterExpansion && expansionBehavior.right == ExpansionBehavior::Behavior::Force) {
-        ++count;
-        isAfterExpansion = true;
-    } else if (isAfterExpansion && expansionBehavior.right == ExpansionBehavior::Behavior::Forbid) {
-        ASSERT(count);
-        --count;
-        isAfterExpansion = false;
-    }
-    return std::make_pair(count, isAfterExpansion);
-}
-
-std::pair<unsigned, bool> FontCascade::expansionOpportunityCount(StringView stringView, TextDirection direction, ExpansionBehavior expansionBehavior)
-{
-    // For each character, iterating from left to right:
-    //   If it is recognized as a space, insert an opportunity after it
-    //   If it is an ideograph, insert one opportunity before it and one opportunity after it
-    // Do this such a way so that there are not two opportunities next to each other.
-    if (stringView.is8Bit())
-        return expansionOpportunityCountInternal(stringView.span8(), direction, expansionBehavior);
-    return expansionOpportunityCountInternal(stringView.span16(), direction, expansionBehavior);
 }
 
 // https://www.w3.org/TR/css-text-decor-3/#text-emphasis-style-property

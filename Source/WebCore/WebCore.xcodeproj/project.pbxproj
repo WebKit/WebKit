@@ -3233,6 +3233,7 @@
 		7C5266981F1B0302000F068B /* StringAdaptors.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5266961F1B02FC000F068B /* StringAdaptors.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C57BFE71EDE2F6100534A48 /* JSDOMAbstractOperations.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C57BFE61EDE2F5B00534A48 /* JSDOMAbstractOperations.h */; };
 		7C5F0A132EF4A10000FEA701 /* FontFeatureResolution.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5F0A112EF4A10000FEA701 /* FontFeatureResolution.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		7C5E10032F9A4D1100E3B0A1 /* TextExpansion.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C5F28FC1A827D8400C0F31F /* HTMLAttachmentElement.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C5F28FA1A827D8400C0F31F /* HTMLAttachmentElement.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7C6522EF1E00A4C700677F22 /* ApplePayPaymentMethod.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C6522EC1E00A4C700677F22 /* ApplePayPaymentMethod.h */; };
 		7C6522F51E00A51700677F22 /* ApplePayPaymentPass.h in Headers */ = {isa = PBXBuildFile; fileRef = 7C6522F21E00A51700677F22 /* ApplePayPaymentPass.h */; };
@@ -15321,6 +15322,8 @@
 		7C5BEA3C1E9EE77100CC517B /* NavigatorOnLine.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = NavigatorOnLine.idl; sourceTree = "<group>"; };
 		7C5F0A112EF4A10000FEA701 /* FontFeatureResolution.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FontFeatureResolution.h; sourceTree = "<group>"; };
 		7C5F0A122EF4A10000FEA701 /* FontFeatureResolution.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FontFeatureResolution.cpp; sourceTree = "<group>"; };
+		7C5E10012F9A4D1100E3B0A1 /* TextExpansion.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TextExpansion.cpp; sourceTree = "<group>"; };
+		7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextExpansion.h; sourceTree = "<group>"; };
 		7C5F28F91A827D8400C0F31F /* HTMLAttachmentElement.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = HTMLAttachmentElement.cpp; sourceTree = "<group>"; };
 		7C5F28FA1A827D8400C0F31F /* HTMLAttachmentElement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HTMLAttachmentElement.h; sourceTree = "<group>"; };
 		7C60128060078BB70E367A95 /* DNSResolveQueue.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DNSResolveQueue.cpp; sourceTree = "<group>"; };
@@ -44746,6 +44749,8 @@
 				0F376F3F2994C58D004CA2F9 /* FontSelector.cpp */,
 				B2C3DA5A0D006CD600EF6F26 /* FontSelector.h */,
 				E419041E1CC6486B00C35F5D /* FontSelectorClient.h */,
+				7C5E10012F9A4D1100E3B0A1 /* TextExpansion.cpp */,
+				7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */,
 				B23540F00D00782E002382FA /* StringTruncator.cpp */,
 				B23540F10D00782E002382FA /* StringTruncator.h */,
 				1411DCB0164C39A800D49BC1 /* TextMeasurementCache.h */,
@@ -50553,6 +50558,7 @@
 				448DF9DC2F60EFA700F068C3 /* TextEffectController.h in Headers */,
 				933A14300B7D188600A53FFD /* TextEvent.h in Headers */,
 				A77B41A012E675A90054343D /* TextEventInputType.h in Headers */,
+				7C5E10032F9A4D1100E3B0A1 /* TextExpansion.h in Headers */,
 				F457F4C32F156C5D00E97771 /* TextExtraction.h in Headers */,
 				F457F4D22F156C5D00E97771 /* TextExtractionScriptFiltering.h in Headers */,
 				F457F4C42F156C5D00E97771 /* TextExtractionTypes.h in Headers */,

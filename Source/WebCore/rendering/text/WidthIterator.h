@@ -23,6 +23,7 @@
 #define WidthIterator_h
 
 #include <WebCore/GlyphBuffer.h>
+#include <WebCore/TextExpansion.h>
 #include <WebCore/TextRun.h>
 #include <WebCore/WritingMode.h>
 #include <unicode/umachine.h>
@@ -87,7 +88,6 @@ private:
     void startNewFontRangeIfNeeded(AdvanceInternalState&, SmallCapsState&, const FontCascadeDescription&);
     NODELETE void applyInitialAdvance(GlyphBuffer&, GlyphBufferAdvance initialAdvance, unsigned lastGlyphCount);
 
-    NODELETE bool hasExtraSpacing() const;
     void applyExtraSpacingAfterShaping(GlyphBuffer&, unsigned characterStartIndex, unsigned glyphBufferStartIndex, unsigned characterDestinationIndex, float startingRunWidth);
     TextSpacing::CharacterClass applyTextAutospaceIfNeededAndGetCharacterClass(GlyphBuffer&, const TextAutospace&, unsigned characterIndex, GlyphIndexRange, TextSpacing::CharacterClass previousCharacterClass);
     void applyCSSVisibilityRules(GlyphBuffer&, unsigned glyphBufferStartIndex);
@@ -107,7 +107,7 @@ private:
 
         void computeIfNeeded(Glyph, const Font&, unsigned charIndex, float glyphWidth);
     };
-    AdditionalWidth calculateAdditionalWidth(GlyphBuffer&, GlyphBufferStringOffset currentCharacterIndex, unsigned leadingGlyphIndex, unsigned trailingGlyphIndex, float position) const;
+    AdditionalWidth calculateAdditionalWidth(GlyphBuffer&, GlyphBufferStringOffset currentCharacterIndex, unsigned leadingGlyphIndex, unsigned trailingGlyphIndex, float position);
     NODELETE void applyAdditionalWidth(GlyphBuffer&, GlyphIndexRange, float leftAdditionalWidth, float rightAdditionalWidth, float leftExpansionAdditionalWidth, float rightExpansionAdditionalWidth);
 
     TextDirection direction() const { return m_direction; }
@@ -122,12 +122,10 @@ private:
     unsigned m_currentCharacterIndex { 0 };
     float m_leftoverJustificationWidth { 0 };
     float m_runWidthSoFar { 0 };
-    float m_expansion { 0 };
-    float m_expansionPerOpportunity { 0 };
+    TextExpansion m_expansion;
     GlyphBounds m_glyphBounds;
     TextDirection m_direction { TextDirection::LTR };
     bool m_containsTabs { false };
-    bool m_isAfterExpansion { false };
     bool m_enableKerning { false };
     bool m_requiresShaping { false };
     bool m_forTextEmphasis { false };

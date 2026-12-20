@@ -33,6 +33,7 @@
 #include "LayoutState.h"
 #include "PlacedFloats.h"
 #include "RenderElementInlines.h"
+#include "TextExpansion.h"
 #include "TextUtil.h"
 #include "UsedStyle.h"
 
@@ -207,7 +208,9 @@ static void computedExpansions(std::span<Line::Run> runs, size_t hangingTrailing
                     // Trailing hanging whitespace sequence is ignored when computing the expansion opportunities.
                     length -= hangingTrailingWhitespaceLength;
                 }
-                std::tie(expansionOpportunitiesInRun, runIsAfterExpansion) = FontCascade::expansionOpportunityCount(StringView(downcast<InlineTextBox>(run.layoutBox()).content()).substring(textContent.start, length), run.inlineDirection(), expansionBehavior);
+                auto opportunities = TextExpansion::opportunities(StringView(downcast<InlineTextBox>(run.layoutBox()).content()).substring(textContent.start, length), run.inlineDirection(), expansionBehavior);
+                expansionOpportunitiesInRun = opportunities.count;
+                runIsAfterExpansion = opportunities.forbidsExpansionAfterRun;
             }
         } else if (run.isAtomicInlineBox())
             runIsAfterExpansion = false;
