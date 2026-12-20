@@ -1725,6 +1725,7 @@ public:
     void processWillSuspend();
     void processDidResume();
     bool didReceiveRemoteCommand(WebCore::PlatformMediaSessionRemoteControlCommandType, const WebCore::PlatformMediaSessionRemoteCommandArgument&, std::optional<WebCore::MediaSessionIdentifier> targetSession);
+    void clearCachedNowPlayingInfo();
 
 #if PLATFORM(COCOA)
     void processSystemWillSleep() const;

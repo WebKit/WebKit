@@ -193,6 +193,7 @@ public:
     };
     const HashMap<WebCore::PageIdentifier, UniqueRef<NowPlayingCandidate>>& nowPlayingCandidates() const LIFETIME_BOUND { return m_nowPlayingCandidates; }
     void clearNowPlayingInfoForPage(std::optional<WebCore::PageIdentifier>);
+    void withdrawNowPlayingCandidate(WebCore::PageIdentifier);
     void becomeNowPlayingOwner(WebCore::PageIdentifier);
     void becomeRemoteCommandFallbackTarget();
     void resignNowPlayingManagerClient();

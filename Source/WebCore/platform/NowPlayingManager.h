@@ -58,6 +58,7 @@ public:
     void removeClient(NowPlayingManagerClient&);
 
     void clearNowPlayingInfoForPage(std::optional<PageIdentifier>);
+    void clearCachedNowPlayingInfo();
     bool setNowPlayingInfo(const NowPlayingInfo&, std::optional<PageIdentifier> = std::nullopt);
     void updateNowPlayingCandidateState(const NowPlayingCandidateState&);
     void setSupportsSeeking(bool);

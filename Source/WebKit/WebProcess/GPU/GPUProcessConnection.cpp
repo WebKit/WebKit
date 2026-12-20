@@ -372,6 +372,15 @@ void GPUProcessConnection::didReceiveRemoteCommand(PlatformMediaSession::RemoteC
 #endif
 }
 
+void GPUProcessConnection::clearCachedNowPlayingInfoForPage(WebCore::PageIdentifier pageIdentifier)
+{
+#if ENABLE(VIDEO) || ENABLE(WEB_AUDIO)
+    WebProcess::singleton().clearCachedNowPlayingInfoForPage(pageIdentifier);
+#else
+    UNUSED_PARAM(pageIdentifier);
+#endif
+}
+
 #if ENABLE(ROUTING_ARBITRATION)
 void GPUProcessConnection::beginRoutingArbitrationWithCategory(AudioSession::CategoryType category, AudioSessionRoutingArbitrationClient::ArbitrationCallback&& callback)
 {

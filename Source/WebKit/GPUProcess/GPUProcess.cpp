@@ -593,7 +593,7 @@ void GPUProcess::withdrawNowPlayingCandidate(WebCore::QualifiedPageIdentifier pa
     // Sent by the UI process when a page commits a new main-frame load. The page re-enters the election on
     // its next candidate push if it still has an eligible session.
     if (RefPtr connection = webProcessConnection(page.processIdentifier()))
-        connection->clearNowPlayingInfoForPage(page.object());
+        connection->withdrawNowPlayingCandidate(page.object());
 }
 
 void GPUProcess::nowPlayingClientDidClose(WebCore::ProcessIdentifier process)

@@ -8248,6 +8248,12 @@ bool WebPage::didReceiveRemoteCommand(PlatformMediaSession::RemoteControlCommand
     return manager && manager->processDidReceiveRemoteControlCommand(type, argument, targetSession);
 }
 
+void WebPage::clearCachedNowPlayingInfo()
+{
+    if (RefPtr manager = mediaSessionManagerIfExists())
+        manager->clearCachedNowPlayingInfo();
+}
+
 void WebPage::setMayStartMediaWhenInWindow(bool mayStartMedia)
 {
     if (mayStartMedia == m_mayStartMediaWhenInWindow)

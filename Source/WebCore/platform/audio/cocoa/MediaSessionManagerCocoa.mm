@@ -240,6 +240,16 @@ void MediaSessionManagerCocoa::resetSessionState()
     m_previousHadAudibleAudioOrVideoMediaType = false;
 }
 
+void MediaSessionManagerCocoa::clearCachedNowPlayingInfo()
+{
+    if (m_nowPlayingManager)
+        m_nowPlayingManager->clearCachedNowPlayingInfo();
+    m_lastSentNowPlayingCandidateState = std::nullopt;
+    m_registeredAsNowPlayingApplication = false;
+    m_nowPlayingActive = false;
+    m_nowPlayingInfo = std::nullopt;
+}
+
 void MediaSessionManagerCocoa::beginInterruption(PlatformMediaSession::InterruptionType type)
 {
     if (type == PlatformMediaSession::InterruptionType::SystemInterruption) {

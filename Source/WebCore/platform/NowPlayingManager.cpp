@@ -57,15 +57,21 @@ void NowPlayingManager::removeClient(NowPlayingManagerClient& client)
 
     m_remoteCommandListener = nullptr;
     m_client.clear();
-    m_nowPlayingInfo = { };
 
     clearNowPlayingInfoForPage(std::nullopt);
 }
 
+void NowPlayingManager::clearCachedNowPlayingInfo()
+{
+    m_nowPlayingInfo = { };
+    m_nowPlayingInfoArtwork = { };
+    m_setAsNowPlayingApplication = false;
+}
+
 void NowPlayingManager::clearNowPlayingInfoForPage(std::optional<PageIdentifier> pageIdentifier)
 {
+    clearCachedNowPlayingInfo();
     clearNowPlayingInfoPrivate(pageIdentifier);
-    m_setAsNowPlayingApplication = false;
 }
 
 void NowPlayingManager::clearNowPlayingInfoPrivate(std::optional<PageIdentifier>)
