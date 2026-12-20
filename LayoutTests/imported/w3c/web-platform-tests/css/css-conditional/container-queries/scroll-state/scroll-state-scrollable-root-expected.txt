@@ -2,4 +2,5 @@
 PASS Check that scroll-state(scrollable) matches bottom before scroll
 PASS Check that scroll-state(scrollable) matches both top and bottom in a middle position
 PASS Check that scroll-state(scrollable) matches both top when scrolled to the end
+PASS Check that scroll-state(scrollable) does not match when root has overflow:hidden
 

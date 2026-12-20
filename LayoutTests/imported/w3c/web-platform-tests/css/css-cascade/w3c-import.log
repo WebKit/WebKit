@@ -9,11 +9,11 @@ Do NOT modify or remove this file.
 
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
-initial-letter
 box-decoration-break
 mask-position-x
-mask-position-y
 text-size-adjust
+mask-position-y
+initial-letter
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/META.yml
@@ -199,6 +199,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-layer.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-media.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-name-defining-rules.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-nested-declarations-invalidation-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-nesting.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-overlapping-has.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-part-expected.html
@@ -209,17 +210,21 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-placeholder.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-proximity.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-pseudo-element-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-pseudo-element-matching.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-pseudo-element-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-pseudo-element.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-rule-attr-with-colons.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-shadow-host-outer-and-inner-scope.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-shadow-sharing-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-shadow-sharing-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-shadow-sharing.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-shadow.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-sheet-invalidation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-slotted-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-slotted-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-slotted.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-specificity.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-start-mixed-case-type-selector.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-starting-style.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-style-sharing-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-cascade/scope-style-sharing-002.html

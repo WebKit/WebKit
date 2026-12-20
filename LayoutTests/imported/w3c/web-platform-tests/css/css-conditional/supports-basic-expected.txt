@@ -1,0 +1,3 @@
+
+PASS @supports rule should parse correctly
+

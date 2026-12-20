@@ -1,0 +1,3 @@
+
+PASS @container with invalid prelude is dropped without throwing
+

@@ -12,4 +12,5 @@ Properties requiring vendor prefixes:
 None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/crashtests/abspos-remove-after-container-query-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-conditional/crashtests/supports-malformed.html

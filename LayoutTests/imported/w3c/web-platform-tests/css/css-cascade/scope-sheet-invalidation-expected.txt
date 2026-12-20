@@ -1,0 +1,5 @@
+
+PASS Inserting, changing and deleting nested declarations in a @scope rule
+PASS Inserting and deleting a grouping rule with nested declarations in a @scope rule
+PASS A scope nested inside two style rules targets its own root
+

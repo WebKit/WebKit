@@ -1,0 +1,4 @@
+
+PASS Document @scope rule applies to a host whose shadow root @scope rule has no scope root
+PASS Shadow root @scope rule applies to a host that no document @scope rule is scoped to
+

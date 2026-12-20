@@ -960,6 +960,7 @@ webkit.org/b/308144 imported/w3c/web-platform-tests/css/selectors/user-invalid-f
 webkit.org/b/308145 imported/w3c/web-platform-tests/css/css-position/sticky/position-sticky-writing-modes.html [ Pass ImageOnlyFailure ]
 
 webkit.org/b/308148 imported/w3c/web-platform-tests/css/css-conditional/container-queries/crashtests/chrome-bug-439886903-crash.html [ Pass Timeout ]
+webkit.org/b/336856 imported/w3c/web-platform-tests/css/css-conditional/container-queries/style-container-viewport-unit-invalidation.html [ Skip ]
 
 webkit.org/b/308540 fast/repaint/border-radius-partial-repaint-corner.html [ Pass ImageOnlyFailure ]
 

@@ -1,0 +1,9 @@
+
+PASS Initial state with 300px outer size container
+PASS Resizing outer size container to 200px matches equality style() query
+PASS Resizing outer size container to 150px matches range style() query and if()
+PASS Restoring outer size container to 300px clears style() query matches
+PASS Changing :root line-height invalidates style() query using rlh
+PASS Changing :root font-family invalidates style() query using rch
+FAIL Changing writing-mode invalidates style() query using cqi assert_equals: vertical-rl 100cqi = 100px expected "rgb(0, 128, 0)" but got "rgb(255, 0, 0)"
+
