@@ -631,6 +631,8 @@ bool SubstitutionResolver::substituteDashedFunction(StringView functionName, CSS
     auto bodyStyles = Style::ComputedStyle::createPtr();
     // Font-relative units in the body resolve against the hypothetical element's own font, so it has to
     // inherit one. Custom properties are resolved lazily through the calling context's builder instead.
+    // The body's builder can't update the calling element's font, so update it before it is inherited.
+    protect(m_styleBuilder.state())->updateFont();
     bodyStyles->inheritIgnoringCustomPropertiesFrom(protect(m_styleBuilder.state().style()));
     Builder bodyBuilder(*bodyStyles, WTF::move(builderContext), bodyMatchResult);
     bodyBuilder.state().addGuardedFunctionContexts(protect(m_styleBuilder.state()));

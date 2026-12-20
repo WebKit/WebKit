@@ -328,6 +328,7 @@ struct CSSToLengthConversionDataAdaptor {
         case CSSPropertyID::FontVariantPosition:
         case CSSPropertyID::FontWeight:
         case CSSPropertyID::FontWidth:
+        case CSSPropertyID::WebkitTextSizeAdjust:
 #if ENABLE(VARIATION_FONTS)
         case CSSPropertyID::FontOpticalSizing:
         case CSSPropertyID::FontVariationSettings:
@@ -401,17 +402,23 @@ struct CSSToLengthConversionDataAdaptor {
         return textSizeAdjustMultiplierForFontUnits();
     }
 
-    NODELETE const FontCascade& fontCascadeForFontUnits() const
+    const FontCascade& fontCascadeForFontUnits() const
     {
         if (computingFontProperty()) {
             ASSERT(conversionData.parentStyle());
             return conversionData.parentStyle()->fontCascade();
         }
 
+        // The element's own font can be out of date while its style is being built. The font properties have been applied
+        // but not realized when `zoom` is applied, and `letter-spacing` and `word-spacing` make it dirty again. The root
+        // and parent styles are already complete at this point, so only this font may need updating.
+        if (CheckedPtr builderState = conversionData.styleBuilderState())
+            builderState->updateFont();
+
         return conversionData.style().fontCascade();
     }
 
-    NODELETE const FontCascade& fontCascadeForRootFontUnits() const
+    const FontCascade& fontCascadeForRootFontUnits() const
     {
         if (conversionData.rootStyle())
             return conversionData.rootStyle()->fontCascade();

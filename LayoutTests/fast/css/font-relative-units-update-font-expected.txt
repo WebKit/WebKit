@@ -1,0 +1,10 @@
+text text
+text text
+text
+text
+text
+
+PASS The size of a monospace font is adjusted once with font-relative units in zoom
+PASS Font-relative units in a custom function take zoom into account
+PASS Font-relative units in a custom function use the font of the element that calls it
+

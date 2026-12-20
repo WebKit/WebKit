@@ -238,33 +238,6 @@ inline void BuilderCustom::applyValueZoom(BuilderState& builderState, CSSValue& 
     builderState.setZoom(isZero(zoom) ? Zoom { 1.0f } : zoom);
 }
 
-void maybeUpdateFontForLetterSpacingOrWordSpacing(BuilderState& builderState, CSSValue& value)
-{
-    // This is unfortunate. It's related to https://github.com/w3c/csswg-drafts/issues/5498.
-    //
-    // From Style::Builder's point of view, there's a dependency cycle:
-    // letter-spacing accepts an arbitrary <length>, which must be resolved against a font, which must
-    // be selected after all the properties that affect font selection are processed, but letter-spacing
-    // itself affects font selection because it can disable font features. Style::Builder has some (valid)
-    // ASSERT()s which would fire because of this cycle.
-    //
-    // There isn't *actually* a dependency cycle, though, as none of the font-relative units are
-    // actually sensitive to font features (luckily). The problem is that our StyleBuilder is only
-    // smart enough to consider fonts as one indivisible thing, rather than having the deeper
-    // understanding that different parts of fonts may or may not depend on each other.
-    //
-    // So, we update the font early here, so that if there is a font-relative unit inside the CSSValue,
-    // its font is updated and ready to go. In the worst case there might be a second call to
-    // updateFont() later, but that isn't bad for perf because 1. It only happens twice if there is
-    // actually a font-relative unit passed to letter-spacing or word-spacing, and 2. updateFont() internally
-    // has logic to only do work if the font is actually dirty.
-
-    if (auto* primitiveValue = dynamicDowncast<CSSPrimitiveValue>(value)) {
-        if (primitiveValue->isFontRelativeLength() || primitiveValue->isCalculated())
-            builderState.updateFont();
-    }
-}
-
 inline void BuilderCustom::applyInheritWordSpacing(BuilderState& builderState)
 {
     builderState.style().setWordSpacing(forwardInheritedValue(builderState.parentStyle().computedWordSpacing()));
@@ -279,7 +252,6 @@ inline void BuilderCustom::applyInitialWordSpacing(BuilderState& builderState)
 
 void BuilderCustom::applyValueWordSpacing(BuilderState& builderState, CSSValue& value)
 {
-    maybeUpdateFontForLetterSpacingOrWordSpacing(builderState, value);
     builderState.style().setWordSpacing(toStyleFromCSSValue<WordSpacing>(builderState, value));
     builderState.setFontDirty();
 }
@@ -298,7 +270,6 @@ inline void BuilderCustom::applyInitialLetterSpacing(BuilderState& builderState)
 
 inline void BuilderCustom::applyValueLetterSpacing(BuilderState& builderState, CSSValue& value)
 {
-    maybeUpdateFontForLetterSpacingOrWordSpacing(builderState, value);
     builderState.style().setLetterSpacing(toStyleFromCSSValue<LetterSpacing>(builderState, value));
     builderState.setFontDirty();
 }

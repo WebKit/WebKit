@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<title>Updating the font to resolve font-relative units</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+@font-face {
+    font-family: Ahem;
+    src: url(../../resources/Ahem.ttf);
+}
+@function --zoom() returns <number> {
+    result: calc(2 + sign(1ch - 90px));
+}
+@function --spacing() returns <length> {
+    result: 1ch;
+}
+</style>
+<div style="font-size: 150%">
+    <code id="monospace">text</code>
+    <code id="monospace-zoom" style="zoom: calc(2 + sign(1ch - 1px))">text</code>
+</div>
+<code id="zoomed" style="zoom: 2; letter-spacing: 1ch">text</code>
+<code id="zoomed-function" style="zoom: 2; letter-spacing: --spacing()">text</code>
+<!-- These use parent fonts that nothing else here does, as the assertion they test is only reached when a font is first used. -->
+<div style="font: bold 37px Courier"><div style="font-feature-settings: 'liga' 0; zoom: calc(2 + sign(1ch - 1px))">text</div></div>
+<div style="font: bold 38px Courier"><div style="font-feature-settings: 'liga' 0; zoom: --zoom()">text</div></div>
+<div id="parent" style="font: 100px serif">text</div>
+<script>
+function fontSize(id)
+{
+    return getComputedStyle(document.getElementById(id)).fontSize;
+}
+
+test(() => {
+    assert_equals(fontSize("monospace-zoom"), fontSize("monospace"));
+}, "The size of a monospace font is adjusted once with font-relative units in zoom");
+
+test(() => {
+    const letterSpacing = id => getComputedStyle(document.getElementById(id)).letterSpacing;
+    assert_equals(letterSpacing("zoomed-function"), letterSpacing("zoomed"));
+}, "Font-relative units in a custom function take zoom into account");
+
+promise_test(async () => {
+    await document.fonts.load("100px Ahem");
+    const parent = document.getElementById("parent");
+    parent.offsetWidth;
+
+    const child = document.createElement("div");
+    child.style = "font-family: Ahem; zoom: --zoom()";
+    parent.append(child);
+    const zoom = getComputedStyle(child).zoom;
+    child.remove();
+    assert_equals(zoom, "3");
+}, "Font-relative units in a custom function use the font of the element that calls it");
+</script>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<title>Font-relative units in -webkit-text-size-adjust are relative to the parent's font</title>
+<script>
+if (window.internals)
+    internals.settings.setTextAutosizingEnabled(true);
+</script>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<style>
+@font-face {
+    font-family: Ahem;
+    src: url(../../../resources/Ahem.ttf);
+}
+</style>
+<div id="parent" style="font: 100px serif">text</div>
+<script>
+const parent = document.getElementById("parent");
+
+promise_setup(async () => {
+    await document.fonts.load("100px Ahem");
+    // Make sure that the parent's font has been used.
+    parent.offsetWidth;
+});
+
+for (const expression of ["1ch - 90px", "1ex - 70px"]) {
+    const value = `calc(200% + 100% * sign(${expression}))`;
+    promise_test(async t => {
+        const child = document.createElement("div");
+        t.add_cleanup(() => child.remove());
+        child.style.fontFamily = "Ahem";
+        child.style.webkitTextSizeAdjust = value;
+        parent.append(child);
+        assert_equals(getComputedStyle(child).webkitTextSizeAdjust, "100%");
+    }, `-webkit-text-size-adjust: ${value}`);
+}
+</script>
