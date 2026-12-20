@@ -1,0 +1,4 @@
+
+PASS Event handler IDL attributes must return a function from the element's document's realm
+FAIL Event handler IDL attribute compilation errors must be fired on the element's document's global assert_array_equals: expected property 0 to be "error event in frames[0] / error object realm = frames[0]" but got "error event in frames[0] / error object realm = unknown" (expected array ["error event in frames[0] / error object realm = frames[0]"] got ["error event in frames[0] / error object realm = unknown"])
+

@@ -14,6 +14,7 @@ None
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/timers/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/timers/arguments.html
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/timers/clear-due-timeout.any.js
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/timers/clearinterval-from-callback.any.js
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/timers/cleartimeout-clearinterval.any.js
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/timers/errors.html

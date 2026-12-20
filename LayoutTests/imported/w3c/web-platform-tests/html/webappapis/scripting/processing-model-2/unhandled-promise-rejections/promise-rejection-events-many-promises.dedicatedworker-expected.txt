@@ -1,0 +1,8 @@
+
+PASS unhandledrejection: fires once for each of many rejections in one turn
+PASS unhandledrejection: does not fire when many rejections are all handled in the same turn
+PASS unhandledrejection: fires only for the rejections left unhandled
+PASS unhandledrejection: does not fire when many rejections are handled in reverse order
+PASS rejectionhandled: fires once for each of many rejections handled after they were reported
+PASS unhandledrejection: handling a reported batch does not suppress a batch rejected after it
+

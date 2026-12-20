@@ -1,0 +1,3 @@
+
+FAIL document.open() with a deferred script during the initial about:blank load event must not crash or refire load assert_less_than_equal: iframe load must not refire expected a number less than or equal to 1 but got 2
+

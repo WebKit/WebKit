@@ -10,10 +10,11 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/resources/async.js
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/resources/common.js
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/resources/defer.js
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/resources/iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/resources/page-with-frame.html
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/resources/worker_microtask_after_raf.js

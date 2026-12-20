@@ -1,0 +1,4 @@
+188
+
+PASS Optimization of requestAnimationFrame callbacks that don't modify the DOM shouldn't break animations
+

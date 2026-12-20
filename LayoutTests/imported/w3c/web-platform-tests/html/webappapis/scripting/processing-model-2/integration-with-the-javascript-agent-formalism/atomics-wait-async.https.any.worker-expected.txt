@@ -1,0 +1,4 @@
+
+PASS Atomics.waitAsync timeout in a DedicatedWorkerGlobalScope
+PASS Atomics.waitAsync notification in a DedicatedWorkerGlobalScope
+

@@ -10,10 +10,10 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/WEB_FEATURES.yml
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/callback-cross-realm-report-exception.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/callback-exception.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/callback-handle.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/callback-invoked.html
@@ -21,4 +21,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/callback-timestamp.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/cancel-invoked.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/cancel-pending.html
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/nested-raf-not-sync.html
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/no-interference-timers.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/same-dispatch-time.html
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/animation-frames/spurious-frame-callbacks-optimization.html

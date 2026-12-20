@@ -1,0 +1,5 @@
+
+PASS document.open() while an active parser is loading does not fire readystatechange or set domInteractive/domComplete
+PASS document.open() aborts an active network parser after commit and discards its remaining input
+PASS document.open() aborts a previous script-created parser and allows subsequent writes
+

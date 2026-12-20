@@ -1,0 +1,5 @@
+A microtask checkpoint should notify about rejected promises. After cleaning up after running script involves running a microtask checkpoint. So the order of unhandledrejection should occur before error2.
+
+
+FAIL Promise rejection ordering assert_array_equals: lengths differ, expected array ["raf1", "resolve1", "raf2", "resolve2", "error1", "unhandledrejection", "error2"] length 7, got ["raf1", "resolve1", "raf2", "resolve2", "error1", "error2"] length 6
+

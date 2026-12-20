@@ -1,0 +1,6 @@
+
+PASS Mutation observer for classic script element
+PASS Mutation observer for module script element
+PASS Mutation observer for async script element
+PASS Mutation observer for defer script element
+

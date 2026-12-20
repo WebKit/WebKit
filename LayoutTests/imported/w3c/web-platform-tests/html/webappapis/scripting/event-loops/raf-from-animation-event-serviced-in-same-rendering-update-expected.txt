@@ -1,0 +1,4 @@
+test
+
+PASS rAF scheduled at animation event is called during the same rendering update
+

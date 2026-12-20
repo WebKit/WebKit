@@ -1,0 +1,3 @@
+
+PASS returning undefined from a click inline event handler does nothing
+

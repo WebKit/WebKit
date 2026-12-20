@@ -1,0 +1,8 @@
+
+PASS div.onreadystatechange is not an event handler content attribute
+PASS div.onvisibilitychange is not an event handler content attribute
+PASS body.onreadystatechange is not an event handler content attribute
+PASS body.onvisibilitychange is not an event handler content attribute
+PASS frameset.onreadystatechange is not an event handler content attribute
+PASS frameset.onvisibilitychange is not an event handler content attribute
+

@@ -10,14 +10,18 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/document-without-browsing-context-parsing.window.js
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/document-without-browsing-context.window.js
-/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/fully_active_document.window.js
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/microtask_after_raf.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/microtask_after_script.html
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/microtask_before_prepare_the_script_element-01.html
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/microtask_before_prepare_the_script_element-02.xhtml
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/new-scroll-event-dispatched-at-next-updating-rendering-time.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/opaque-origin-same-agent.window.js
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/raf-from-animation-event-serviced-in-same-rendering-update.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/task_microtask_ordering.html
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/update-the-rendering-resize-autofocus.html
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/scripting/event-loops/worker_microtask_after_raf.html

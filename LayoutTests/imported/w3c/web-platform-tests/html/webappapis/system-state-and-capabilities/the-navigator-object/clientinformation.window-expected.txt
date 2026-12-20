@@ -1,3 +1,4 @@
 
 PASS window.clientInformation exists and equals window.navigator
+PASS window.clientInformation is Replaceable
 

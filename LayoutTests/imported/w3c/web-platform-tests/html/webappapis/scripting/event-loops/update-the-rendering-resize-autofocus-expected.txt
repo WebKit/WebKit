@@ -1,0 +1,4 @@
+
+
+PASS resize steps happen after autofocus, but before animation callbacks
+

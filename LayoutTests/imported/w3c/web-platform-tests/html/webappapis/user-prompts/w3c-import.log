@@ -10,10 +10,9 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/html/webappapis/user-prompts/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/user-prompts/print-during-beforeunload.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/user-prompts/print-during-unload.html
 /LayoutTests/imported/w3c/web-platform-tests/html/webappapis/user-prompts/print-in-detached-frame.html

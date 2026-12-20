@@ -1,0 +1,3 @@
+
+FAIL Window move event assert_true: The onMove handler has been executed. expected true got false
+

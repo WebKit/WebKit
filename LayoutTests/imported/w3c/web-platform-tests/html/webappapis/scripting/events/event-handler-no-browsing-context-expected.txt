@@ -1,0 +1,14 @@
+
+PASS addEventListener() listener runs on an element in a createHTMLDocument document
+PASS Event handler IDL attribute runs on an element in a createHTMLDocument document
+PASS Event handler content attribute does not run on an element in a createHTMLDocument document
+PASS Event handler content attribute is not compiled on an element in a createHTMLDocument document
+PASS addEventListener() listener runs on an element in a DOMParser document
+PASS Event handler IDL attribute runs on an element in a DOMParser document
+PASS Event handler content attribute does not run on an element in a DOMParser document
+PASS Event handler content attribute is not compiled on an element in a DOMParser document
+PASS addEventListener() listener runs on an element in a template contents document
+PASS Event handler IDL attribute runs on an element in a template contents document
+PASS Event handler content attribute does not run on an element in a template contents document
+PASS Event handler content attribute is not compiled on an element in a template contents document
+

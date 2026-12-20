@@ -15418,8 +15418,6 @@
         "web-platform-tests/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/016-1.html",
         "web-platform-tests/html/webappapis/dynamic-markup-insertion/opening-the-input-stream/document.open-03-frame.html",
         "web-platform-tests/html/webappapis/scripting/events/onerroreventhandler-frame.html",
-        "web-platform-tests/html/webappapis/user-prompts/cannot-show-simple-dialogs/support/confirm.html",
-        "web-platform-tests/html/webappapis/user-prompts/cannot-show-simple-dialogs/support/prompt.html",
         "web-platform-tests/infrastructure/assumptions/ahem-notref.html",
         "web-platform-tests/infrastructure/reftest/red.html",
         "web-platform-tests/infrastructure/reftest/reftest_match-print-ref.html",

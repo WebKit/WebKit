@@ -1,0 +1,16 @@
+
+PASS Reaction job should run even if onFulfilled handler belongs to detached iframe
+PASS Reaction job should run even if onRejected handler belongs to detached iframe
+PASS Reaction job should not be skipped if onFulfilled handler belongs to fully active global
+PASS Reaction job should not be skipped if onRejected handler belongs to fully active global
+PASS Thenable job for fulfilled promise should run even if it belongs to detached iframe
+PASS Thenable job for rejected promise should run even if it belongs to detached iframe
+PASS No job with detached iframe's realm should be used for Promise.reject on fulfilled promise
+PASS No job with detached iframe's realm should be used for Promise.reject on rejected promise
+PASS Thenable job created by reaction job for fulfillment should run even if it belongs to detached iframe
+PASS Thenable job created by reaction job for rejection should run even if it belongs to detached iframe
+PASS Thenable job created by Promise.all should run even if it belongs to detached iframe
+PASS Thenable job created by Promise.allSettled should run even if it belongs to detached iframe
+PASS Thenable job created by Promise.any should run even if it belongs to detached iframe
+PASS Thenable job created by Promise.race should run even if it belongs to detached iframe
+

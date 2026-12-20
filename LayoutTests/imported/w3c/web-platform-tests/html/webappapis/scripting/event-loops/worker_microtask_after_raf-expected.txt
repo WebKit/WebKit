@@ -1,0 +1,3 @@
+
+PASS Microtask checkpoint runs between animation frame callbacks in a dedicated worker
+

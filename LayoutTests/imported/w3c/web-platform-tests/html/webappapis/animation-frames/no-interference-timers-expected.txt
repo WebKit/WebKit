@@ -1,0 +1,7 @@
+
+PASS Animation frame IDs must be unaffected by timer IDs
+PASS Animation frame callbacks must still be invoked even if passed to clearTimeout
+PASS Animation frame callbacks must still be invoked even if passed to clearInterval
+PASS setTimeout callbacks must still be invoked even if passed to cancelAnimationFrame
+PASS setInterval callbacks must still be invoked even if passed to cancelAnimationFrame
+

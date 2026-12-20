@@ -1,0 +1,4 @@
+
+PASS Clear timeout from another timeout callback scheduled at the same time
+PASS Cancel one timeout among many scheduled at the same time
+
