@@ -701,6 +701,18 @@ static RetainPtr<NSArray<NSDictionary<NSString *, NSString *> *>> devicesForTest
     WebKit::ViewSnapshotStore::singleton().setDisableSnapshotVolatilityForTesting(true);
 }
 
++ (void)_setLastCompletedNavigationSwipeTimeForTesting:(NSDate *)date
+{
+#if PLATFORM(IOS_FAMILY)
+    std::optional<WallTime> time;
+    if (date)
+        time = WallTime::fromRawSeconds(date.timeIntervalSince1970);
+    WebKit::ViewSnapshotStore::singleton().setLastCompletedNavigationSwipeTimeForTesting(time);
+#else
+    UNUSED_PARAM(date);
+#endif
+}
+
 - (BOOL)_beginBackSwipeForTesting
 {
 #if PLATFORM(MAC)
