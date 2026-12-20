@@ -845,7 +845,6 @@ def types_that_cannot_be_forward_declared():
         'WebKit::ActivityStateChangeID',
         'WebKit::ContentWorldIdentifier',
         'WebKit::DisplayLinkObserverID',
-        'WebKit::DisplayListRecorderFlushIdentifier',
         'WebKit::DragOperationResult',
         'WebKit::EditorStateIdentifier',
         'WebCore::FileSystemHandleInfo',
