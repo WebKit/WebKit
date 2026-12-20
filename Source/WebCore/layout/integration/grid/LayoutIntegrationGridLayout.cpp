@@ -246,6 +246,17 @@ void GridLayout::updateGridContent(const Layout::GridContainerBaselines& baselin
 #endif
 }
 
+// This matches the minimum height logic in RenderGrid::layoutGrid
+static void applyEditableGridContainerMinimumLineHeight(RenderGrid& renderGrid)
+{
+    if (renderGrid.hasLineIfEmpty()) {
+        auto minHeightForEmptyLine = renderGrid.borderAndPaddingLogicalHeight()
+            + renderGrid.lineHeight()
+            + renderGrid.scrollbarLogicalHeight();
+        renderGrid.setLogicalHeight(std::max(renderGrid.logicalHeight(), minHeightForEmptyLine));
+    }
+}
+
 void GridLayout::layout()
 {
 #if ASSERT_ENABLED
@@ -274,6 +285,7 @@ void GridLayout::layout()
     // parent stretches the grid), and out-of-flow descendants must be laid out against the final size.
     renderGrid->updateLogicalHeight();
     ASSERT(!renderGrid->isOutOfFlowPositioned() || usedBlockContentSize + renderGrid->borderAndPaddingLogicalHeight() == renderGrid->logicalHeight());
+    applyEditableGridContainerMinimumLineHeight(renderGrid);
     layoutOutOfFlowBoxes(usedTrackPositions);
     updateOverflow(renderGrid);
 
