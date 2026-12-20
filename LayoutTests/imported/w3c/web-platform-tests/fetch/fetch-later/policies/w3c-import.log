@@ -16,4 +16,6 @@ None
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/fetch/fetch-later/policies/csp-allowed.https.window.js
 /LayoutTests/imported/w3c/web-platform-tests/fetch/fetch-later/policies/csp-blocked.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/fetch/fetch-later/policies/csp-redirect-to-blocked-should-report-document-url.https.window.js
+/LayoutTests/imported/w3c/web-platform-tests/fetch/fetch-later/policies/csp-redirect-to-blocked-should-report-document-url.https.window.js.headers
 /LayoutTests/imported/w3c/web-platform-tests/fetch/fetch-later/policies/csp-redirect-to-blocked.https.window.js
