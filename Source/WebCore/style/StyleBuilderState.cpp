@@ -190,7 +190,6 @@ void BuilderState::updateFont()
     if (!needsUpdate())
         return;
 
-    updateFontForGenericFamilyChange();
     updateFontForTextSizeAdjust();
     updateFontForZoomChange();
     updateFontForOrientationChange();
@@ -235,36 +234,6 @@ void BuilderState::updateFontForZoomChange()
         return;
 
     setFontDescriptionFontSize(m_style->fontDescription().computedSize());
-}
-
-void BuilderState::updateFontForGenericFamilyChange()
-{
-    const auto& childFont = m_style->fontDescription();
-
-    if (childFont.isAbsoluteSize())
-        return;
-
-    const auto& parentFont = parentStyle().fontDescription();
-    if (childFont.useFixedDefaultSize() == parentFont.useFixedDefaultSize())
-        return;
-
-    // We know the parent is monospace or the child is monospace, and that font
-    // size was unspecified. We want to scale our font size as appropriate.
-    // If the font uses a keyword size, then we refetch from the table rather than
-    // multiplying by our scale factor.
-    float size = [&] {
-        if (auto sizeIdentifier = childFont.keywordSizeAsIdentifier(); sizeIdentifier != CSSValueID::Invalid)
-            return Style::fontSizeForKeyword(sizeIdentifier, childFont.useFixedDefaultSize(), protect(document()));
-
-        auto fixedSize =  document().settings().defaultFixedFontSize();
-        auto defaultSize =  document().settings().defaultFontSize();
-        float fixedScaleFactor = (fixedSize && defaultSize) ? static_cast<float>(fixedSize) / defaultSize : 1;
-        return parentFont.useFixedDefaultSize() ? childFont.computedSize() / fixedScaleFactor : childFont.computedSize() * fixedScaleFactor;
-    }();
-
-    auto newFontDescription = childFont;
-    setFontSize(newFontDescription, size);
-    m_style->setFontDescriptionWithoutUpdate(WTF::move(newFontDescription));
 }
 
 void BuilderState::updateFontForOrientationChange()

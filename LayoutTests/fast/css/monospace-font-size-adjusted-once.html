@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<title>The size of a monospace font is adjusted once</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+@keyframes font-size {
+    from, to { font-size: 40px; }
+}
+@keyframes font-size-em {
+    from, to { font-size: 1em; }
+}
+</style>
+<div style="font-size: 150%">
+    <code id="monospace">text</code>
+    <code id="monospace-letter-spacing" style="letter-spacing: 0.05em">text</code>
+</div>
+<code id="monospace-animation" style="letter-spacing: 0.1em; animation: font-size 1s infinite">text</code>
+<div style="font-size: 150%">
+    <code id="monospace-animation-em" style="letter-spacing: 0.1em; animation: font-size-em 1s infinite">text</code>
+</div>
+<script>
+function fontSize(id)
+{
+    return getComputedStyle(document.getElementById(id)).fontSize;
+}
+
+test(() => {
+    assert_equals(fontSize("monospace-letter-spacing"), fontSize("monospace"));
+}, "The size of a monospace font is adjusted once with font-relative units in letter-spacing");
+
+test(() => {
+    assert_equals(fontSize("monospace-animation"), "40px");
+}, "An animated size of a monospace font is not adjusted");
+
+test(() => {
+    assert_equals(fontSize("monospace-animation-em"), fontSize("monospace"));
+}, "A font-relative size of a monospace font in keyframes is adjusted once");
+</script>

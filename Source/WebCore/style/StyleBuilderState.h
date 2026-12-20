@@ -289,7 +289,6 @@ private:
     void updateFont();
     void updateFontForTextSizeAdjust();
     void updateFontForZoomChange();
-    void updateFontForGenericFamilyChange();
     void updateFontForOrientationChange();
     void updateFontForSizeChange();
 

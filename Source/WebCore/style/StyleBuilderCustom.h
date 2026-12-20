@@ -119,6 +119,8 @@ public:
 private:
     static void resetUsedZoom(BuilderState&);
 
+    static void applyFontFamilies(BuilderState&, FontFamilies&&);
+    static float adjustFontSizeForGenericFamilyChange(BuilderState&, float size, bool oldFamilyUsedFixedDefaultSize);
     static float largerFontSize(float size);
     static float smallerFontSize(float size);
     static float determineRubyTextSizeMultiplier(BuilderState&);
@@ -404,37 +406,48 @@ inline void BuilderCustom::applyValueWebkitTextZoom(BuilderState& builderState, 
     builderState.setFontDirty();
 }
 
-inline void BuilderCustom::applyInitialFontFamily(BuilderState& builderState)
+inline float BuilderCustom::adjustFontSizeForGenericFamilyChange(BuilderState& builderState, float size, bool oldFamilyUsedFixedDefaultSize)
 {
     auto& fontDescription = builderState.fontDescription();
+    bool usesFixedDefaultSize = fontDescription.useFixedDefaultSize();
+    if (usesFixedDefaultSize == oldFamilyUsedFixedDefaultSize)
+        return size;
 
-    // We need to adjust the size to account for the generic family change from monospace to non-monospace.
-    if (fontDescription.useFixedDefaultSize()) {
-        if (auto sizeIdentifier = fontDescription.keywordSizeAsIdentifier(); sizeIdentifier != CSSValueID::Invalid)
-            builderState.setFontDescriptionFontSize(fontSizeForKeyword(sizeIdentifier, false, protect(builderState.document())));
-    }
+    if (auto sizeIdentifier = fontDescription.keywordSizeAsIdentifier(); sizeIdentifier != CSSValueID::Invalid)
+        return fontSizeForKeyword(sizeIdentifier, usesFixedDefaultSize, protect(builderState.document()));
 
-    builderState.setFontDescriptionFamilies(FontFamilies { standardFamily, FontFamilyKind::Generic });
+    if (fontDescription.isAbsoluteSize())
+        return size;
+
+    auto fixedSize = builderState.document().settings().defaultFixedFontSize();
+    auto defaultSize = builderState.document().settings().defaultFontSize();
+    float fixedScaleFactor = fixedSize && defaultSize ? static_cast<float>(fixedSize) / defaultSize : 1;
+    return usesFixedDefaultSize ? size * fixedScaleFactor : size / fixedScaleFactor;
+}
+
+inline void BuilderCustom::applyFontFamilies(BuilderState& builderState, FontFamilies&& families)
+{
+    bool oldFamilyUsedFixedDefaultSize = builderState.fontDescription().useFixedDefaultSize();
+    builderState.setFontDescriptionFamilies(WTF::move(families));
+    if (builderState.fontDescription().useFixedDefaultSize() == oldFamilyUsedFixedDefaultSize)
+        return;
+
+    builderState.setFontDescriptionFontSize(adjustFontSizeForGenericFamilyChange(builderState, builderState.fontDescription().computedSize(), oldFamilyUsedFixedDefaultSize));
+}
+
+inline void BuilderCustom::applyInitialFontFamily(BuilderState& builderState)
+{
+    applyFontFamilies(builderState, FontFamilies { standardFamily, FontFamilyKind::Generic });
 }
 
 inline void BuilderCustom::applyInheritFontFamily(BuilderState& builderState)
 {
-    builderState.setFontDescriptionFamilies(forwardInheritedValue(protect(builderState.parentStyle())->fontFamily()));
+    applyFontFamilies(builderState, forwardInheritedValue(protect(builderState.parentStyle())->fontFamily()));
 }
 
 inline void BuilderCustom::applyValueFontFamily(BuilderState& builderState, CSSValue& value)
 {
-    auto& fontDescription = builderState.fontDescription();
-
-    // Before mapping in a new font-family property, we should reset the generic family.
-    bool oldFamilyUsedFixedDefaultSize = fontDescription.useFixedDefaultSize();
-
-    builderState.setFontDescriptionFamilies(toStyleFromCSSValue<FontFamilies>(builderState, value));
-
-    if (fontDescription.useFixedDefaultSize() != oldFamilyUsedFixedDefaultSize) {
-        if (auto sizeIdentifier = fontDescription.keywordSizeAsIdentifier(); sizeIdentifier != CSSValueID::Invalid)
-            builderState.setFontDescriptionFontSize(fontSizeForKeyword(sizeIdentifier, !oldFamilyUsedFixedDefaultSize, protect(builderState.document())));
-    }
+    applyFontFamilies(builderState, toStyleFromCSSValue<FontFamilies>(builderState, value));
 }
 
 inline void BuilderCustom::applyInitialFontSize(BuilderState& builderState)
@@ -459,7 +472,7 @@ inline void BuilderCustom::applyInheritFontSize(BuilderState& builderState)
         return;
 
     builderState.setFontDescriptionKeywordSize(parentFontDescription.keywordSize());
-    builderState.setFontDescriptionFontSize(size);
+    builderState.setFontDescriptionFontSize(adjustFontSizeForGenericFamilyChange(builderState, size, parentFontDescription.useFixedDefaultSize()));
 }
 
 // When the CSS keyword "larger" is used, this function will attempt to match within the keyword
@@ -649,7 +662,7 @@ inline void BuilderCustom::applyValueFontSize(BuilderState& builderState, CSSVal
     if (size < 0)
         return;
 
-    builderState.setFontDescriptionFontSize(std::min(maximumAllowedFontSize, size));
+    builderState.setFontDescriptionFontSize(adjustFontSizeForGenericFamilyChange(builderState, std::min(maximumAllowedFontSize, size), builderState.parentStyle().fontDescription().useFixedDefaultSize()));
 }
 
 // CanvasText is the initial color according to spec.

@@ -1,0 +1,8 @@
+text text
+text
+text
+
+PASS The size of a monospace font is adjusted once with font-relative units in letter-spacing
+PASS An animated size of a monospace font is not adjusted
+PASS A font-relative size of a monospace font in keyframes is adjusted once
+
