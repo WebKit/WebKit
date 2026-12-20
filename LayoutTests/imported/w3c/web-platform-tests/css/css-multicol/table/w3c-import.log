@@ -10,10 +10,9 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-multicol/table/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/css/css-multicol/table/balance-breakafter-before-table-section-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-multicol/table/balance-table-with-border-spacing.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-multicol/table/balance-table-with-fractional-height-row.html
