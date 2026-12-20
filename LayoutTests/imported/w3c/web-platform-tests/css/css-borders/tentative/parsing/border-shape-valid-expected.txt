@@ -10,5 +10,7 @@ PASS e.style['border-shape'] = "circle() circle()" should set the property value
 PASS e.style['border-shape'] = "circle() polygon(10px 10px, 100px 10px, 10px 100px)" should set the property value
 PASS e.style['border-shape'] = "circle(closest-corner) ellipse(farthest-corner closest-corner)" should set the property value
 FAIL e.style['border-shape'] = "circle() border-box circle() content-box" should set the property value assert_equals: serialization should be canonical expected "circle() circle() content-box" but got "circle() border-box circle() content-box"
+FAIL e.style['border-shape'] = "circle() margin-box circle() padding-box" should set the property value assert_equals: serialization should be canonical expected "circle() margin-box circle()" but got "circle() margin-box circle() padding-box"
+FAIL e.style['border-shape'] = "circle() half-border-box" should set the property value assert_equals: serialization should be canonical expected "circle()" but got "circle() half-border-box"
 PASS e.style['border-shape'] = "circle() margin-box circle() view-box" should set the property value
 
