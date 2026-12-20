@@ -2912,8 +2912,6 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSVGFilterPrimitiveStandardAttribu
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSVGFilterPrimitiveStandardAttributes.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSVGFitToViewBox.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSVGFitToViewBox.h
-$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSVGFontElement.cpp
-$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSVGFontElement.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSVGForeignObjectElement.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSVGForeignObjectElement.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSSVGGElement.cpp
