@@ -1,0 +1,29 @@
+
+PASS Box created with width=100 height=100, CSS width/height auto: width and height removed
+PASS Box created with width=100 height=100, CSS width/height auto: width and height set to the empty string
+PASS Box created with width=100 height=100, CSS width/height auto: width and height set to trash
+PASS Box created with width=100 height=100, CSS width/height auto: width and height set to 50%
+PASS Box created with width=100 height=100, CSS width/height auto: width and height set to calc(50px)
+PASS Box created with width=100 height=100, CSS width/height auto: width and height set to -5
+PASS Box created with width=100 height=100, CSS width/height auto: width removed
+PASS Box created with width=100 height=100, CSS width/height auto: height removed
+PASS Box created with width=100 height=100, CSS width/height auto: width and height set to 50
+PASS Box created with width=100 height=100, CSS width/height auto: width and height removed, laid out, then set to 50
+PASS Box laid out before width=100 height=100, CSS width/height auto: width and height removed
+PASS Box laid out before width=100 height=100, CSS width/height auto: width and height set to the empty string
+PASS Box laid out before width=100 height=100, CSS width/height auto: width and height set to trash
+PASS Box laid out before width=100 height=100, CSS width/height auto: width and height set to 50%
+PASS Box laid out before width=100 height=100, CSS width/height auto: width and height set to calc(50px)
+PASS Box laid out before width=100 height=100, CSS width/height auto: width and height set to -5
+PASS Box laid out before width=100 height=100, CSS width/height auto: width removed
+PASS Box laid out before width=100 height=100, CSS width/height auto: height removed
+PASS Box laid out before width=100 height=100, CSS width/height auto: width and height set to 50
+PASS Box laid out before width=100 height=100, CSS width/height auto: width and height removed, laid out, then set to 50
+PASS Box created with width=100 height=100, no CSS override: width and height removed
+PASS Box created with width=100 height=100, no CSS override: width and height set to the empty string
+PASS Box created with width=100 height=100, no CSS override: width and height set to trash
+PASS Box created with width=100 height=100, no CSS override: width and height set to -5
+PASS Box created with width=100 height=100, no CSS override: width removed
+PASS Box created with width=100 height=100, no CSS override: height removed
+PASS Box created with width=100 height=100, no CSS override: width and height set to 50
+

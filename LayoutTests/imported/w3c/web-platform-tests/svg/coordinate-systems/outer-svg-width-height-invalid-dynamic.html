@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Outermost svg element: width or height made invalid or removed after layout sizes the element as if it were absent</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#syntax">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#InvalidValues">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElement">
+<meta name="assert" content="When script sets the width or height attribute of a laid out outermost svg element to an invalid value, or removes it, the element gets the same size as an svg that never had the attribute.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<!-- Each svg sits in a 400px wide block, inside an inline span with a width that does not apply.
+     Keeping the old attribute's size would give 200 (or a height of 80), a literal width of 100%
+     would give 400, and no natural width gives the CSS default of 300. The svg elements start
+     with the attribute in their markup, so its value is known when they are first rendered. -->
+<div style="width:400px"><span style="width:200px"><svg id="ref"><rect width="100%" height="100%" fill="#4a90d9"/></svg></span></div>
+<div style="width:400px"><span style="width:200px"><svg id="ref-viewbox" viewBox="0 0 100 50"><rect width="100%" height="100%" fill="#4a90d9"/></svg></span></div>
+<div id="cases"></div>
+<script>
+const cases = [
+  { name: 'width="200" changed to "auto"', markup: ' width="200"', reference: "ref", change: el => el.setAttribute("width", "auto") },
+  { name: 'width="200" changed to "initial"', markup: ' width="200"', reference: "ref", change: el => el.setAttribute("width", "initial") },
+  { name: 'width="200" changed to "foo"', markup: ' width="200"', reference: "ref", change: el => el.setAttribute("width", "foo") },
+  { name: 'width="200" changed to "-10"', markup: ' width="200"', reference: "ref", change: el => el.setAttribute("width", "-10") },
+  { name: 'width="200" removed', markup: ' width="200"', reference: "ref", change: el => el.removeAttribute("width") },
+  { name: 'width="200" changed to "auto", "initial", "inherit", then "foo"', markup: ' width="200"', reference: "ref", change: el => {
+      for (const value of ["auto", "initial", "inherit", "foo"]) {
+        el.setAttribute("width", value);
+        el.getBoundingClientRect();
+      }
+    } },
+  { name: 'height="80" changed to "foo"', markup: ' height="80"', reference: "ref", change: el => el.setAttribute("height", "foo") },
+  { name: 'width="200" with a viewBox changed to "foo"', markup: ' viewBox="0 0 100 50" width="200"', reference: "ref-viewbox", change: el => el.setAttribute("width", "foo") },
+];
+
+const container = document.getElementById("cases");
+for (const c of cases) {
+  const block = document.createElement("div");
+  block.style.width = "400px";
+  block.innerHTML = '<span style="width:200px"><svg' + c.markup + '><rect width="100%" height="100%" fill="#4a90d9"/></svg></span>';
+  container.appendChild(block);
+  c.element = block.querySelector("svg");
+}
+
+// Lay out every svg with its first attribute value before changing it.
+for (const c of cases)
+  c.element.getBoundingClientRect();
+for (const c of cases)
+  c.change(c.element);
+
+for (const c of cases) {
+  test(() => {
+    const expected = document.getElementById(c.reference).getBoundingClientRect();
+    const actual = c.element.getBoundingClientRect();
+    assert_equals(actual.width, expected.width, "width");
+    assert_equals(actual.height, expected.height, "height");
+  }, c.name);
+}
+</script>

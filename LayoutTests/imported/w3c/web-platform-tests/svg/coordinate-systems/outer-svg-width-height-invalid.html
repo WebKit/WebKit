@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Outermost svg element: an invalid width or height attribute sizes the element as if it were absent</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#syntax">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/struct.html#SVGElement">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/geometry.html#Sizing">
+<meta name="assert" content="An invalid width or height presentation attribute on an outermost svg element is treated as its initial value, auto, so the element gets the same size as without the attribute.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<!-- Each svg sits in a 400px wide block, inside an inline span with a width that does not apply.
+     A literal width of 100% would give 400, 'inherit' taken from the span would give 200,
+     and no natural width gives the CSS default of 300. -->
+<div style="width:400px"><span style="width:200px"><svg id="ref"><rect width="100%" height="100%" fill="#4a90d9"/></svg></span></div>
+<div style="width:400px"><span style="width:200px"><svg id="ref-viewbox" viewBox="0 0 100 50"><rect width="100%" height="100%" fill="#4a90d9"/></svg></span></div>
+<div id="cases"></div>
+<script>
+const cases = [
+  { attribute: "width", value: "auto", reference: "ref" },
+  { attribute: "width", value: "initial", reference: "ref" },
+  { attribute: "width", value: "foo", reference: "ref" },
+  { attribute: "width", value: "", reference: "ref" },
+  { attribute: "width", value: "-10", reference: "ref" },
+  { attribute: "width", value: "none", reference: "ref" },
+  { attribute: "width", value: "10px 20px", reference: "ref" },
+  { attribute: "height", value: "auto", reference: "ref" },
+  { attribute: "height", value: "initial", reference: "ref" },
+  { attribute: "height", value: "foo", reference: "ref" },
+  { attribute: "height", value: "-10", reference: "ref" },
+  { attribute: "height", value: "", reference: "ref" },
+  { attribute: "width", value: "auto", reference: "ref-viewbox" },
+  { attribute: "width", value: "foo", reference: "ref-viewbox" },
+];
+
+const container = document.getElementById("cases");
+for (const c of cases) {
+  const viewBox = c.reference === "ref-viewbox" ? ' viewBox="0 0 100 50"' : "";
+  const block = document.createElement("div");
+  block.style.width = "400px";
+  block.innerHTML = '<span style="width:200px"><svg' + viewBox + ' ' + c.attribute + '="' + c.value + '"><rect width="100%" height="100%" fill="#4a90d9"/></svg></span>';
+  container.appendChild(block);
+  c.element = block.querySelector("svg");
+}
+
+for (const c of cases) {
+  test(() => {
+    const expected = document.getElementById(c.reference).getBoundingClientRect();
+    const actual = c.element.getBoundingClientRect();
+    assert_equals(actual.width, expected.width, "width");
+    assert_equals(actual.height, expected.height, "height");
+  }, `${c.attribute}="${c.value}"${c.reference === "ref-viewbox" ? " with a viewBox" : ""} sizes the svg as if ${c.attribute} were absent`);
+}
+</script>

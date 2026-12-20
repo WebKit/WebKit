@@ -66,12 +66,31 @@ LegacyRenderSVGRoot::LegacyRenderSVGRoot(SVGSVGElement& element, UniqueRef<Style
     : RenderReplaced(Type::LegacySVGRoot, element, WTF::move(style), ReplacedFlag::UsesBoundaryCaching)
 {
     ASSERT(isLegacyRenderSVGRoot());
-    LayoutSize intrinsicSize(computeIntrinsicSize());
-    if (!element.hasIntrinsicWidth())
+    setIntrinsicSize(intrinsicSizeWithDefaults());
+}
+
+LayoutSize LegacyRenderSVGRoot::intrinsicSizeWithDefaults() const
+{
+    // computeIntrinsicSize() is logical; the stored intrinsic size is physical.
+    auto logicalSize = computeIntrinsicSize();
+    LayoutSize intrinsicSize(isHorizontalWritingMode() ? logicalSize : logicalSize.transposedSize());
+    Ref element = svgSVGElement();
+    if (!element->hasIntrinsicWidth())
         intrinsicSize.setWidth(ObjectSizeNegotiation::defaultObjectSize.width());
-    if (!element.hasIntrinsicHeight())
+    if (!element->hasIntrinsicHeight())
         intrinsicSize.setHeight(ObjectSizeNegotiation::defaultObjectSize.height());
-    setIntrinsicSize(intrinsicSize);
+    return intrinsicSize;
+}
+
+void LegacyRenderSVGRoot::naturalSizeAttributeChanged()
+{
+    // Without this, an axis that loses its natural size keeps the last one instead of the default.
+    auto newSize = intrinsicSizeWithDefaults();
+    if (newSize == intrinsicSize())
+        return;
+    setIntrinsicSize(newSize);
+    if (parent())
+        setNeedsLayoutIfNeededAfterIntrinsicSizeChange();
 }
 
 LegacyRenderSVGRoot::~LegacyRenderSVGRoot() = default;
