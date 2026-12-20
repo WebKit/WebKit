@@ -1,0 +1,3 @@
+
+PASS canIntercept should be true for a query change in a file: document
+

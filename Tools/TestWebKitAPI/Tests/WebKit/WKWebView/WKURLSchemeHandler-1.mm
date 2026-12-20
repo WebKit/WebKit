@@ -1921,3 +1921,25 @@ TEST(URLSchemeHandler, SubresourcesFromSecurePageAreNotMixedContent)
 
     EXPECT_WK_STREQ("true rgb(0, 128, 0)", [webView _test_waitForAlert]);
 }
+
+TEST(URLSchemeHandler, URLRewritingShouldAllowPathAndQueryChanges)
+{
+    RetainPtr handler = adoptNS([TestURLSchemeHandler new]);
+    [handler setStartURLSchemeTaskHandler:^(WKWebView *, id<WKURLSchemeTask> task) {
+        NSData *data = [@"<body></body>" dataUsingEncoding:NSUTF8StringEncoding];
+        RetainPtr response = adoptNS([[NSURLResponse alloc] initWithURL:task.request.URL MIMEType:@"text/html" expectedContentLength:data.length textEncodingName:nil]);
+        [task didReceiveResponse:response.get()];
+        [task didReceiveData:data];
+        [task didFinish];
+    }];
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setURLSchemeHandler:handler.get() forURLScheme:@"app-scheme"];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView synchronouslyLoadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"app-scheme://host/index.html"]]];
+
+    EXPECT_WK_STREQ("app-scheme://host/route?query", [webView stringByEvaluatingJavaScript:@"try { history.pushState(null, '', '/route?query'); location.href } catch (error) { error.name }"]);
+    EXPECT_WK_STREQ("true", [webView stringByEvaluatingJavaScript:@"navigation.addEventListener('navigate', event => window.canIntercept = event.canIntercept, { once: true });"
+        "history.pushState(null, '', '/other-route?other-query');"
+        "String(window.canIntercept)"]);
+}

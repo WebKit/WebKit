@@ -118,6 +118,7 @@ enum class ShouldCopyStateObjectFromCurrentEntry : bool { No, Yes };
 // For intercepted traversals, timing depends on handler presence (see spec).
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#notify-about-the-committed-to-entry
 enum class ShouldNotifyCommitted : bool { No, Yes };
+enum class URLRewritingRestriction : uint8_t { SchemeUsernamePasswordHostOrPort, Path, PathOrQuery };
 
 class Navigation final : public RefCounted<Navigation>, public EventTarget, public LocalDOMWindowProperty {
     WTF_MAKE_TZONE_ALLOCATED(Navigation);
@@ -178,7 +179,8 @@ public:
     NavigationHistoryEntry* findEntryByKey(const String&) const;
     bool suppressNormalScrollRestoration() const { return m_suppressNormalScrollRestorationDuringOngoingNavigation; }
 
-    static bool documentCanHaveURLRewritten(const Document&, const URL&);
+    static std::optional<URLRewritingRestriction> urlRewritingRestriction(const Document&, const URL&);
+    static bool documentCanHaveURLRewritten(const Document& document, const URL& targetURL) { return !urlRewritingRestriction(document, targetURL); }
 
     ExceptionOr<RefPtr<SerializedScriptValue>> serializeState(JSC::JSValue state);
 

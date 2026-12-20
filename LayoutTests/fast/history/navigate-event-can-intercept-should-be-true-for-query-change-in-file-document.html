@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<title>canIntercept should be true for a query change in a file: document</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+test(() => {
+    assert_equals(location.protocol, "file:");
+    let canIntercept;
+    navigation.addEventListener("navigate", event => canIntercept = event.canIntercept, { once: true });
+    history.pushState(null, "", "?rewritten");
+    assert_true(canIntercept);
+}, "canIntercept should be true for a query change in a file: document");
+</script>

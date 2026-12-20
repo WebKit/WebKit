@@ -53,6 +53,7 @@
 #include "JSDOMPromiseDeferred.h"
 #include "JSNavigationHistoryEntry.h"
 #include "JSValueInWrappedObjectInlines.h"
+#include "LegacySchemeRegistry.h"
 #include "LocalFrameInlines.h"
 #include "Logging.h"
 #include "MessagePort.h"
@@ -894,25 +895,28 @@ void Navigation::updateForReactivation(Vector<Ref<HistoryItem>>&& newHistoryItem
 }
 
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#can-have-its-url-rewritten
-bool Navigation::documentCanHaveURLRewritten(const Document& document, const URL& targetURL)
+std::optional<URLRewritingRestriction> Navigation::urlRewritingRestriction(const Document& document, const URL& targetURL)
 {
     const URL& documentURL = document.url();
-    Ref documentOrigin = document.securityOrigin();
-    auto targetOrigin = SecurityOrigin::create(targetURL);
-
-    if (!documentOrigin->isSameOriginAs(targetOrigin))
-        return false;
-
-    if (!equal(documentURL.username(), targetURL.username()) || !equal(documentURL.password(), targetURL.password()))
-        return false;
+    if (!protocolHostAndPortAreEqual(documentURL, targetURL) || !equal(documentURL.username(), targetURL.username()) || !equal(documentURL.password(), targetURL.password()))
+        return URLRewritingRestriction::SchemeUsernamePasswordHostOrPort;
 
     if (targetURL.protocolIsInHTTPFamily())
-        return true;
+        return std::nullopt;
 
-    if (targetURL.protocolIsFile() && !isEqualIgnoringQueryAndFragments(documentURL, targetURL))
-        return false;
+    if (targetURL.protocolIsFile()) {
+        if (documentURL.path() != targetURL.path())
+            return URLRewritingRestriction::Path;
+        return std::nullopt;
+    }
 
-    return equalIgnoringFragmentIdentifier(documentURL, targetURL);
+    // Apps route within their own schemes, which WebKit otherwise treats like HTTP(S) as well.
+    if (!targetURL.hasFetchScheme() && LegacySchemeRegistry::schemeIsHandledBySchemeHandler(targetURL.protocol()))
+        return std::nullopt;
+
+    if (documentURL.path() != targetURL.path() || documentURL.query() != targetURL.query())
+        return URLRewritingRestriction::PathOrQuery;
+    return std::nullopt;
 }
 
 void Navigation::MethodTrackerRegistry::setUpcomingNonTraverse(Ref<NavigationAPIMethodTracker>&& tracker)
