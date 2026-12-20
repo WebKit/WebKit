@@ -281,6 +281,9 @@ String capitalize(const String& string, const AtomString& locale)
 
 String capitalize(const String& string, char32_t previousCharacter, const AtomString& locale)
 {
+    if (string.isEmpty())
+        return string;
+
     int32_t length = string.length();
     Ref stringImpl = *string.impl();
 
