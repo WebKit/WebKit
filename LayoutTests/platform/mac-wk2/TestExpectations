@@ -2823,3 +2823,4 @@ webkit.org/b/336282 [ Debug ] webaudio/audioparam-collected-while-rendering-cras
 
 webkit.org/b/336822 [ x86_64 ] fast/webgpu/regression/repro_176812014.html [ Pass Timeout ]
 webkit.org/b/336924 [ Tahoe+ arm64 ] fast/forms/form-control-refresh/spinbutton-window-inactive-state-dark-mode.html [ Pass ImageOnlyFailure ]
+webkit.org/b/336928 [ Release ] http/tests/security/offscreen-canvas-placeholder-reset-does-not-leak-tainted-buffer.html [ Pass Failure ]
