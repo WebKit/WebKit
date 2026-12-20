@@ -1604,16 +1604,13 @@ RefPtr<const Font> FontCascade::fontForCombiningCharacterSequence(StringView str
     if (!baseCharacterGlyphData.glyph)
         return nullptr;
 
-    auto fontMatchesEmojiPolicy = [&](const Font* font) {
+    auto fontMatchesEmojiPolicy = [&](const Font& font) {
 #if ENABLE(EMOJI_POLICY_FONT_MATCHING)
-        if (!font)
-            return false;
-
         switch (emojiPolicy) {
         case ResolvedEmojiPolicy::RequireEmoji:
-            return font->platformData().isColorBitmapFont();
+            return font.platformData().isColorBitmapFont();
         case ResolvedEmojiPolicy::RequireText:
-            return !font->platformData().isColorBitmapFont();
+            return !font.platformData().isColorBitmapFont();
         case ResolvedEmojiPolicy::NoPreference:
             break;
         }
@@ -1623,8 +1620,10 @@ RefPtr<const Font> FontCascade::fontForCombiningCharacterSequence(StringView str
         return true;
     };
 
-    if (isOnlySingleCodePoint && !shouldForceEmojiFont && fontMatchesEmojiPolicy(baseCharacterGlyphData.font.get()))
-        return baseCharacterGlyphData.font.get();
+    if (isOnlySingleCodePoint && !shouldForceEmojiFont) {
+        if (RefPtr font = baseCharacterGlyphData.font; font && fontMatchesEmojiPolicy(*font))
+            return font;
+    }
 
     // Computed once, and only when a font fails the first rule, because most clusters never need it.
     std::optional<std::optional<char32_t>> cachedPrecomposedCharacter;
@@ -1637,7 +1636,7 @@ RefPtr<const Font> FontCascade::fontForCombiningCharacterSequence(StringView str
     // https://drafts.csswg.org/css-fonts-4/#cluster-matching: "If a sequence of multiple codepoints is canonically equivalent to a single character and the font supports that character, select this font for the sequence".
     auto fontForPrecomposedCharacter = [&](const FontRanges& fontRanges, char32_t character) -> RefPtr<const Font> {
         RefPtr font = fontRanges.fontForCharacter(character);
-        if (!font || !fontMatchesEmojiPolicy(font.get()))
+        if (!font || !fontMatchesEmojiPolicy(*font))
             return nullptr;
 #if ENABLE(VERTICAL_ORIENTATION_FONT_MATCHING)
         if (font->platformData().orientation() == FontOrientation::Vertical)
@@ -1660,7 +1659,7 @@ RefPtr<const Font> FontCascade::fontForCombiningCharacterSequence(StringView str
             continue;
         if (baseCharacter >= 0x0600 && baseCharacter <= 0x06ff && font->shouldNotBeUsedForArabic())
             continue;
-        if (!fontMatchesEmojiPolicy(font.get()))
+        if (!fontMatchesEmojiPolicy(*font))
             continue;
 #if ENABLE(VERTICAL_ORIENTATION_FONT_MATCHING)
         font = fontForOrientation(*font, baseCharacter, baseCharacterGlyphData.glyph, m_fontDescription.nonCJKGlyphOrientation());

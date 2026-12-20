@@ -45,30 +45,36 @@ const AtomString& FontFamilyName::string() const
     return m_name;
 }
 
+#if PLATFORM(COCOA)
+static bool isCaseSensitiveFamilyName(const String& family)
+{
+    return family.startsWith('.');
+}
+#else
+static constexpr bool isCaseSensitiveFamilyName(const String&)
+{
+    return false;
+}
+#endif
+
 bool FontFamilyName::areEqual(const AtomString& family1, const AtomString& family2)
 {
-#if PLATFORM(COCOA)
-    if (family1.startsWith('.'))
+    if (isCaseSensitiveFamilyName(family1))
         return family1 == family2;
-#endif
     return ASCIICaseInsensitiveHash::equal(family1, family2);
 }
 
 unsigned FontFamilyName::hash(const AtomString& family)
 {
-#if PLATFORM(COCOA)
-    if (family.startsWith('.'))
+    if (isCaseSensitiveFamilyName(family))
         return family.existingHash();
-#endif
     return ASCIICaseInsensitiveHash::hash(family);
 }
 
 String FontFamilyName::fold(const String& family)
 {
-#if PLATFORM(COCOA)
-    if (family.startsWith('.'))
+    if (isCaseSensitiveFamilyName(family))
         return family;
-#endif
     return family.convertToASCIILowercase();
 }
 

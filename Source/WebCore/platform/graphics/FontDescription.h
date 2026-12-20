@@ -47,9 +47,9 @@ namespace WebCore {
 using namespace WebKitFontFamilyNames;
 
 #if PLATFORM(COCOA)
-typedef FontFamilySpecificationCoreText FontFamilyPlatformSpecification;
+using FontFamilyPlatformSpecification = FontFamilySpecificationCoreText;
 #else
-typedef FontFamilySpecificationNull FontFamilyPlatformSpecification;
+using FontFamilyPlatformSpecification = FontFamilySpecificationNull;
 #endif
 
 class FontDescription {
