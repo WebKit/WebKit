@@ -28,6 +28,7 @@
 #include <WebCore/HostingContext.h>
 #include <WebCore/MediaPlayerEnums.h>
 #include <WebCore/MediaPromiseTypes.h>
+#include <WebCore/NativeImage.h>
 #include <WebCore/PlatformLayer.h>
 #include <WebCore/ShareableBitmap.h>
 #include <WebCore/TrackInfo.h>
@@ -49,7 +50,6 @@ class GraphicsContext;
 class LegacyCDMSession;
 class LayoutRect;
 class MediaSample;
-class NativeImage;
 class PlatformDynamicRangeLimit;
 class ProcessIdentity;
 class SharedTimebase;
