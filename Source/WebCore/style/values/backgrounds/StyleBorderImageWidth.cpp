@@ -125,9 +125,9 @@ auto Blending<BorderImageWidth>::canBlend(const BorderImageWidth& a, const Borde
 auto Blending<BorderImageWidth>::requiresInterpolationForAccumulativeIteration(const BorderImageWidth& a, const BorderImageWidth& b) -> bool
 {
     return Style::requiresInterpolationForAccumulativeIteration(a.values.top(),    b.values.top())
-        && Style::requiresInterpolationForAccumulativeIteration(a.values.right(),  b.values.right())
-        && Style::requiresInterpolationForAccumulativeIteration(a.values.bottom(), b.values.bottom())
-        && Style::requiresInterpolationForAccumulativeIteration(a.values.left(),   b.values.left());
+        || Style::requiresInterpolationForAccumulativeIteration(a.values.right(),  b.values.right())
+        || Style::requiresInterpolationForAccumulativeIteration(a.values.bottom(), b.values.bottom())
+        || Style::requiresInterpolationForAccumulativeIteration(a.values.left(),   b.values.left());
 }
 
 auto Blending<BorderImageWidth>::blend(const BorderImageWidth& a, const BorderImageWidth& b, const BlendingContext& context) -> BorderImageWidth

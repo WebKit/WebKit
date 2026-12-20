@@ -94,11 +94,6 @@ template<auto R, typename V> struct Blending<LengthPercentage<R, V>> {
     using Percentage = typename StyleType::Percentage;
     using Calc = typename StyleType::Calc;
 
-    auto requiresInterpolationForAccumulativeIteration(const StyleType& from, const StyleType& to) -> bool
-    {
-        return WTF::holdsAlternative<Calc>(from) || WTF::holdsAlternative<Calc>(to) || !from.hasSameType(to);
-    }
-
     auto blend(const StyleType& from, const StyleType& to, const BlendingContext& context) -> StyleType
     {
         if (WTF::holdsAlternative<Calc>(from) || WTF::holdsAlternative<Calc>(to) || !from.hasSameType(to))
@@ -140,6 +135,18 @@ template<auto R, typename V> struct Blending<LengthPercentage<R, V>> {
 
         if (context.compositeOperation != CompositeOperation::Replace)
             return Calc { Calculation::add(copyCalculation(from), copyCalculation(to)) };
+
+        // https://drafts.csswg.org/web-animations-2/#effect-accumulation-section
+        // Accumulating the final value onto both keyframes current iteration times amounts to adding it, scaled by
+        // the current iteration, to the interpolated value. Scaling rather than repeating the addition keeps the
+        // calculation tree from growing with the iteration, and puts the accumulated term first as other engines do.
+        if (context.iterationCompositeOperation == IterationCompositeOperation::Accumulate && context.currentIteration) {
+            auto interpolationContext = context;
+            interpolationContext.iterationCompositeOperation = IterationCompositeOperation::Replace;
+            interpolationContext.currentIteration = 0;
+            auto interpolated = blendMixedTypes(from, to, interpolationContext);
+            return Calc { Calculation::add(Calculation::multiply(copyCalculation(to), Calculation::number(context.currentIteration)), copyCalculation(interpolated)) };
+        }
 
         if (!WTF::holdsAlternative<Calc>(from) && !WTF::holdsAlternative<Calc>(to)) {
             if (!WTF::holdsAlternative<Percentage>(from) && (context.progress == 1 || isLengthZero(from))) {
