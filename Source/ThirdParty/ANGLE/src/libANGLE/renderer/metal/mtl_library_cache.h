@@ -36,6 +36,8 @@ class LibraryCache : angle::NonCopyable
         bool usesInvariance,
         angle::ObjCPtr<NSError> *errorOut);
 
+    void clear();
+
   private:
     struct LibraryKey
     {

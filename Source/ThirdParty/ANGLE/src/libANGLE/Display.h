@@ -202,6 +202,7 @@ class ScratchBuffers final : angle::NonCopyable
     angle::ScratchBuffer requestScratchBuffer();
     void returnScratchBuffer(angle::ScratchBuffer scratchBuffer);
     void tick();
+    void clear();
 
   private:
     angle::SimpleMutex mMutex;

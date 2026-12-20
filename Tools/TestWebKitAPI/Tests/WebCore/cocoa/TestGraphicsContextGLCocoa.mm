@@ -33,6 +33,7 @@
 #import <WebCore/AlphaPremultiplication.h>
 #import <WebCore/Color.h>
 #import <WebCore/GraphicsContextGLCocoa.h>
+#import <WebCore/MemoryRelease.h>
 #import <WebCore/ProcessIdentity.h>
 #import <atomic>
 #import <limits>
@@ -1653,6 +1654,54 @@ TEST_F(GraphicsContextGLCocoaTest, TexSubImage3DRejectsOffsetWithNoPBO)
     gl->reshape(1, 1);
     gl->texSubImage3D(GL::TEXTURE_2D_ARRAY, 0, 0, 0, 0, 4, 4, 1, GL::RGBA, GL::UNSIGNED_BYTE, 0x41414140);
     EXPECT_TRUE(gl->getErrors().contains(GCGLErrorCode::InvalidOperation));
+}
+
+TEST_F(GraphicsContextGLCocoaTest, ReleaseGraphicsMemoryTerminatesIdleDisplay)
+{
+    using GL = GraphicsContextGL;
+    GraphicsContextGLAttributes attributes;
+    attributes.isWebGL2 = true;
+
+    GCGLDisplay display = nullptr;
+    {
+        auto gl = TestedGraphicsContextGLCocoa::create(GraphicsContextGLAttributes { attributes });
+        ASSERT_NE(gl, nullptr);
+        gl->reshape(4, 4);
+        gl->clearColor(0.25f, 0.5f, 0.75f, 1.0f);
+        gl->clear(GL::COLOR_BUFFER_BIT);
+        EXPECT_TRUE(gl->getErrors().isEmpty());
+        display = gl->platformDisplay();
+        EXPECT_TRUE(GraphicsContextGLCocoa::isDisplayInitializedForTesting(display));
+    }
+
+    EXPECT_TRUE(GraphicsContextGLCocoa::isDisplayInitializedForTesting(display));
+    releaseGraphicsMemory(Critical::No, Synchronous::Yes);
+    EXPECT_TRUE(GraphicsContextGLCocoa::isDisplayInitializedForTesting(display));
+
+    releaseGraphicsMemory(Critical::Yes, Synchronous::Yes);
+    EXPECT_FALSE(GraphicsContextGLCocoa::isDisplayInitializedForTesting(display));
+
+    GCGLDisplay reinitializedDisplay = nullptr;
+    {
+        auto gl = TestedGraphicsContextGLCocoa::create(GraphicsContextGLAttributes { attributes });
+        ASSERT_NE(gl, nullptr);
+        reinitializedDisplay = gl->platformDisplay();
+        EXPECT_TRUE(GraphicsContextGLCocoa::isDisplayInitializedForTesting(reinitializedDisplay));
+        gl->reshape(4, 4);
+        gl->clearColor(1.0f, 0.0f, 0.0f, 1.0f);
+        gl->clear(GL::COLOR_BUFFER_BIT);
+        EXPECT_TRUE(gl->getErrors().isEmpty());
+
+        releaseGraphicsMemory(Critical::Yes, Synchronous::Yes);
+        EXPECT_TRUE(GraphicsContextGLCocoa::isDisplayInitializedForTesting(reinitializedDisplay));
+
+        gl->clearColor(0.0f, 1.0f, 0.0f, 1.0f);
+        gl->clear(GL::COLOR_BUFFER_BIT);
+        EXPECT_TRUE(gl->getErrors().isEmpty());
+    }
+
+    releaseGraphicsMemory(Critical::Yes, Synchronous::Yes);
+    EXPECT_FALSE(GraphicsContextGLCocoa::isDisplayInitializedForTesting(reinitializedDisplay));
 }
 
 }

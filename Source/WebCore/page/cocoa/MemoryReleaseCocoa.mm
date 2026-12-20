@@ -36,6 +36,10 @@
 #import <pal/spi/ios/GraphicsServicesSPI.h>
 #import <wtf/darwin/DispatchExtras.h>
 
+#if ENABLE(WEBGL)
+#import "GraphicsContextGLCocoa.h"
+#endif
+
 #if PLATFORM(IOS_FAMILY)
 #import "LegacyTileCache.h"
 #import "TileControllerMemoryHandlerIOS.h"
@@ -66,12 +70,18 @@ void platformReleaseMemory(Critical)
 #endif
 }
 
-void platformReleaseGraphicsMemory(Critical)
+void platformReleaseGraphicsMemory(Critical critical)
 {
     IOSurfacePool::sharedPoolSingleton().discardAllSurfaces();
 
 #if CACHE_SUBIMAGES
     CGSubimageCacheWithTimer::clear();
+#endif
+
+#if ENABLE(WEBGL)
+    GraphicsContextGLCocoa::releaseMemory(critical);
+#else
+    UNUSED_PARAM(critical);
 #endif
 }
 
