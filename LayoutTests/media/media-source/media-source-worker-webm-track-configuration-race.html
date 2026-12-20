@@ -1,0 +1,236 @@
+<!DOCTYPE html><!-- webkit-test-runner [ MediaSourceEnabled=true MediaSourceInWorkerEnabled=true VP9DecoderEnabled=true ] -->
+<html>
+<head>
+    <title>media-source-worker-webm-track-configuration-race</title>
+    <script src="../video-test.js"></script>
+    <script>
+    // The main thread builds the mirror VideoTrack of a worker MediaSource from its track private
+    // while the MSE work queue keeps updating that private's configuration. Test passes if it does not crash.
+
+    const FRAMES = 1000;
+    const ITERATIONS = 6;
+    const PRE_MIRROR_SPIN_MS = 80;
+    const MIME = 'video/webm; codecs="vp09.00.10.08"';
+
+    var completedIterations = 0;
+    var mirrorTracksAdded = 0;
+    var malformedCodecs = 0;
+
+    const workerSource = `
+    const FRAMES = ${FRAMES}, ITERATIONS = ${ITERATIONS}, MIME = ${JSON.stringify(MIME)};
+
+    function u8(...bytes) { return new Uint8Array(bytes); }
+    function cat(...parts) {
+        let length = 0;
+        for (const part of parts)
+            length += part.length;
+        const result = new Uint8Array(length);
+        let offset = 0;
+        for (const part of parts) {
+            result.set(part, offset);
+            offset += part.length;
+        }
+        return result;
+    }
+    function vint(value) {
+        for (let length = 1; length <= 8; length++) {
+            if (value > Math.pow(2, 7 * length) - 2)
+                continue;
+            const result = new Uint8Array(length);
+            let remaining = value;
+            for (let i = length - 1; i >= 0; i--) {
+                result[i] = remaining & 0xff;
+                remaining = Math.floor(remaining / 256);
+            }
+            result[0] |= 0x80 >> (length - 1);
+            return result;
+        }
+        throw new Error('vint too large');
+    }
+    function uintBE(value, length) {
+        const result = new Uint8Array(length);
+        for (let i = length - 1; i >= 0; i--) {
+            result[i] = value & 0xff;
+            value = Math.floor(value / 256);
+        }
+        return result;
+    }
+    function ascii(text) { return new TextEncoder().encode(text); }
+    function element(id, payload) { return cat(u8(...id), vint(payload.length), payload); }
+
+    const ID = {
+        EBML: [0x1A, 0x45, 0xDF, 0xA3], EBMLVersion: [0x42, 0x86], EBMLReadVersion: [0x42, 0xF7],
+        EBMLMaxIDLength: [0x42, 0xF2], EBMLMaxSizeLength: [0x42, 0xF3], DocType: [0x42, 0x82],
+        DocTypeVersion: [0x42, 0x87], DocTypeReadVersion: [0x42, 0x85],
+        Segment: [0x18, 0x53, 0x80, 0x67], Info: [0x15, 0x49, 0xA9, 0x66], TimecodeScale: [0x2A, 0xD7, 0xB1],
+        Tracks: [0x16, 0x54, 0xAE, 0x6B], TrackEntry: [0xAE], TrackNumber: [0xD7], TrackUID: [0x73, 0xC5],
+        TrackType: [0x83], FlagEnabled: [0xB9], CodecID: [0x86], Video: [0xE0], PixelWidth: [0xB0],
+        PixelHeight: [0xBA], Cluster: [0x1F, 0x43, 0xB6, 0x75], Timecode: [0xE7], SimpleBlock: [0xA3],
+    };
+
+    function initializationSegment() {
+        const header = element(ID.EBML, cat(
+            element(ID.EBMLVersion, u8(1)), element(ID.EBMLReadVersion, u8(1)),
+            element(ID.EBMLMaxIDLength, u8(4)), element(ID.EBMLMaxSizeLength, u8(8)),
+            element(ID.DocType, ascii('webm')), element(ID.DocTypeVersion, u8(2)),
+            element(ID.DocTypeReadVersion, u8(2))));
+        const info = element(ID.Info, element(ID.TimecodeScale, uintBE(1000000, 3)));
+        const trackEntry = element(ID.TrackEntry, cat(
+            element(ID.TrackNumber, u8(1)), element(ID.TrackUID, u8(1)), element(ID.TrackType, u8(1)),
+            element(ID.FlagEnabled, u8(1)),
+            element(ID.CodecID, ascii('V_VP9')),
+            element(ID.Video, cat(element(ID.PixelWidth, uintBE(640, 2)), element(ID.PixelHeight, uintBE(480, 2))))));
+        const segmentHead = cat(u8(...ID.Segment), u8(0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF));
+        return cat(header, segmentHead, info, element(ID.Tracks, trackEntry));
+    }
+
+    function vp9Keyframe(profile, width, height) {
+        const bits = [];
+        const put = (value, count) => {
+            for (let i = count - 1; i >= 0; i--)
+                bits.push((value >> i) & 1);
+        };
+        put(2, 2);                                  // frame_marker
+        put(profile & 1, 1);
+        put((profile >> 1) & 1, 1);
+        put(0, 1);                                  // show_existing_frame
+        put(0, 1);                                  // frame_type = KEY_FRAME
+        put(1, 1);                                  // show_frame
+        put(0, 1);                                  // error_resilient_mode
+        put(0x49, 8); put(0x83, 8); put(0x42, 8);   // sync code
+        if (profile >= 2)
+            put(0, 1);                              // ten_or_twelve_bit = ten
+        put(2, 3);                                  // color_space = BT.709
+        put(0, 1);                                  // color_range = studio
+        put(width - 1, 16);
+        put(height - 1, 16);
+        put(0, 1);                                  // render_and_frame_size_different
+        put(1, 1);                                  // refresh_frame_context
+        put(0, 1);                                  // frame_parallel_decoding_mode
+        put(0, 2);                                  // frame_context_idx
+        while (bits.length % 8)
+            bits.push(0);
+        const result = new Uint8Array(Math.max(24, bits.length / 8));
+        for (let i = 0; i < bits.length; i++)
+            result[i >> 3] |= bits[i] << (7 - (i & 7));
+        return result;
+    }
+
+    function mediaSegment(frameCount) {
+        const frameA = vp9Keyframe(0, 640, 480);
+        const frameB = vp9Keyframe(2, 720, 480);
+        const framesPerCluster = 500;
+        const clusters = [];
+        for (let cluster = 0; cluster * framesPerCluster < frameCount; cluster++) {
+            const blocks = [];
+            for (let i = 0; i < framesPerCluster; i++) {
+                const frame = cluster * framesPerCluster + i;
+                if (frame >= frameCount)
+                    break;
+                blocks.push(element(ID.SimpleBlock, cat(u8(0x81), uintBE(i, 2), u8(0x80), (frame & 1) ? frameB : frameA)));
+            }
+            clusters.push(element(ID.Cluster, cat(element(ID.Timecode, uintBE(cluster * framesPerCluster, 4)), ...blocks)));
+        }
+        return cat(...clusters);
+    }
+
+    onmessage = async (event) => {
+        if (event.data.type !== 'start')
+            return;
+        try {
+            if (!MediaSource.canConstructInDedicatedWorker) {
+                postMessage({ type: 'unsupported' });
+                return;
+            }
+            const source = new MediaSource();
+            const handle = source.handle;
+            postMessage({ type: 'handle', handle }, [handle]);
+            await new Promise(resolve => source.addEventListener('sourceopen', resolve, { once: true }));
+            const buffer = cat(initializationSegment(), mediaSegment(FRAMES));
+            for (let iteration = 0; iteration < ITERATIONS; iteration++) {
+                const sourceBuffer = source.addSourceBuffer(MIME);
+                const appended = new Promise(resolve => sourceBuffer.addEventListener('updateend', resolve, { once: true }));
+                postMessage({ type: 'appending' });
+                sourceBuffer.appendBuffer(buffer);
+                await appended;
+                source.removeSourceBuffer(sourceBuffer);
+                postMessage({ type: 'appended' });
+            }
+            postMessage({ type: 'done' });
+        } catch (exception) {
+            postMessage({ type: 'exception', message: String(exception) });
+        }
+    };
+    `;
+
+    function codecIsWellFormed(codec)
+    {
+        return codec === '' || codec === 'vp09' || /^vp09(\.[0-9]{2}){3}/.test(codec);
+    }
+
+    async function runTest()
+    {
+        findMediaElement();
+
+        if (!MediaSource.isTypeSupported(MIME)) {
+            consoleWrite(`SKIPPED: ${MIME} is not supported`);
+            return;
+        }
+
+        video.videoTracks.addEventListener('addtrack', event => {
+            ++mirrorTracksAdded;
+            const configuration = event.track.configuration;
+            if (!configuration || !codecIsWellFormed(configuration.codec))
+                ++malformedCodecs;
+        });
+
+        const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' })));
+        await new Promise(resolve => {
+            worker.onmessage = event => {
+                switch (event.data.type) {
+                case 'handle':
+                    video.srcObject = event.data.handle;
+                    break;
+                case 'appending':
+                    // Keep the main thread busy so the queued mirror task runs while the work queue is parsing.
+                    for (const end = performance.now() + PRE_MIRROR_SPIN_MS; performance.now() < end;) { }
+                    break;
+                case 'appended':
+                    ++completedIterations;
+                    break;
+                case 'unsupported':
+                    consoleWrite('SKIPPED: MediaSource is not available in a dedicated worker');
+                    resolve();
+                    break;
+                case 'exception':
+                    consoleWrite(`FAIL: worker threw ${event.data.message}`);
+                    resolve();
+                    break;
+                case 'done':
+                    resolve();
+                    break;
+                }
+            };
+            worker.onerror = event => {
+                consoleWrite(`FAIL: worker error ${event.message}`);
+                resolve();
+            };
+            worker.postMessage({ type: 'start' });
+        });
+        worker.terminate();
+
+        testExpected('completedIterations', ITERATIONS);
+        testExpected('mirrorTracksAdded', 1, '>=');
+        testExpected('malformedCodecs', 0);
+        consoleWrite('PASS: did not crash');
+    }
+
+    window.addEventListener('load', event => {
+        runTest().then(endTest).catch(failTest);
+    });
+    </script>
+</head>
+<body>
+    <video muted playsinline></video>
+</body>
+</html>
