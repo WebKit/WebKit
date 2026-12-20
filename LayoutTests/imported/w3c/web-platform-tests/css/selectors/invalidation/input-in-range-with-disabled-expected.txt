@@ -1,0 +1,10 @@
+
+
+
+
+
+FAIL :in-range invalidation when input.disabled changes assert_equals: expected "rgb(0, 0, 0)" but got "rgb(0, 128, 0)"
+FAIL :in-range invalidation when ancestor fieldset.disabled changes assert_equals: expected "rgb(0, 0, 0)" but got "rgb(0, 128, 0)"
+FAIL :out-of-range invalidation when input.disabled changes assert_equals: expected "rgb(0, 0, 0)" but got "rgb(0, 0, 255)"
+FAIL :out-of-range invalidation when ancestor fieldset.disabled changes assert_equals: expected "rgb(0, 0, 0)" but got "rgb(0, 0, 255)"
+

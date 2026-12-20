@@ -1,0 +1,6 @@
+
+
+PASS :empty invalidation when mutating children of <input>
+PASS :has() invalidation when appending and removing a child of <input>
+PASS :has() invalidation when removing all children of <input>
+

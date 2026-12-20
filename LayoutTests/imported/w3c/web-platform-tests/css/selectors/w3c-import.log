@@ -18,6 +18,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/active-display-none-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/active-inside-link.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/active-observable.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/active-shadow-host.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/active-toplayer-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/attribute-selector-escape.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/backdrop-input-crash.html
@@ -30,6 +31,16 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/child-indexed-no-parent.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/child-indexed-pseudo-class.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/chrome-40257746-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-prefix-selector-has-invalidation.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-prefix-selector-has-matching.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-prefix-selector-invalidation-quirks.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-prefix-selector-invalidation.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-prefix-selector-matching-quirks.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-prefix-selector-matching.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-prefix-selector-prefix-boundary-invalidation.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-prefix-selector-pseudo-class-invalidation.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-prefix-selector-queryselector.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-prefix-selector-shadow-dom-invalidation.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-selector-change.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/class-selector-escape-exclamation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/dir-pseudo-in-has-expected.xht
@@ -214,13 +225,20 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/focus-within-shadow-005.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/focus-within-shadow-006-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/focus-within-shadow-006.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/focus-within-shadow-007-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/focus-within-shadow-007.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/focus-within-shadow-008-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/focus-within-shadow-008.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/focus-within-toplayer-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/focus-within.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/forgiving-selector-list-comma-in-block.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/has-argument-with-explicit-scope.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/has-basic.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/has-display-none-checked-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/has-display-none-checked-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/has-display-none-checked.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/has-featureless-mixed-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/has-featureless-mixed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/has-focus-display-change.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/has-matches-to-uninserted-elements.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/has-nth-of-crash.html
@@ -291,6 +309,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/is-default-ns-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/is-default-ns-003-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/is-default-ns-003.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/is-nested-adjacent-backtracking.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/is-nested.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/is-specificity-shadow.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/is-specificity.html
@@ -326,6 +345,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-and-nth-last-child-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-and-nth-last-child.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-large-anplusb-clamp.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-large-negative-b-no-overflow.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-of-attribute-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-of-attribute.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-of-classname-002-expected.xht
@@ -365,6 +385,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-of-tagname.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-of-universal-selector-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-of-universal-selector.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-of-whole-subtree-invalidation-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-specificity-1-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-specificity-1-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-child-specificity-1.html
@@ -413,6 +434,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-last-child-specificity-4-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-last-child-specificity-4-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-last-child-specificity-4.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-last-of-type-namespace.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-of-invalid-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-of-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/nth-of-selector-before-expected.html
@@ -523,6 +545,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/visited-part-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/webkit-pseudo-element.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/x-pseudo-element.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/xml-class-selector-combinators.xml
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/xml-class-selector-expected.xml
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/xml-class-selector-ref.xml
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/xml-class-selector.xml
