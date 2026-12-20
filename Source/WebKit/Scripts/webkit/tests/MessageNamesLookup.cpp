@@ -31,14 +31,9 @@ namespace Detail {
 
 std::atomic<const MessageTable*> installedMessageTable;
 
-const MessageTable& installCompleteMessageTableIfNoneInstalled()
+NEVER_INLINE void messageTableNotInstalled()
 {
-    ASSERT_NOT_REACHED_WITH_MESSAGE("No IPC message table is installed: call IPC::setMessageTable() before the first lookup");
-    // If the process installed its own table in the meantime, keep it.
-    const MessageTable* installed = nullptr;
-    if (installedMessageTable.compare_exchange_strong(installed, &completeMessageTable(), std::memory_order_relaxed))
-        return completeMessageTable();
-    return *installed;
+    RELEASE_ASSERT_NOT_REACHED_WITH_MESSAGE("No IPC message table is installed: call IPC::setMessageTable() before the first lookup");
 }
 
 } // namespace Detail

@@ -346,18 +346,18 @@ const MessageTable& networkProcessMessageTable();
 const MessageTable& modelProcessMessageTable();
 #endif
 
-// Installs the table this process looks messages up in. Install one before the first lookup: debug builds assert, release builds fall back to the complete table.
+// Installs the table this process looks messages up in. A lookup before the first install crashes.
 void setMessageTable(const MessageTable&);
 
 namespace Detail {
 extern std::atomic<const MessageTable*> installedMessageTable;
-const MessageTable& installCompleteMessageTableIfNoneInstalled();
+[[noreturn]] void messageTableNotInstalled();
 
 inline const MessageDescription& messageDescription(MessageName messageName)
 {
     auto* table = installedMessageTable.load(std::memory_order_relaxed);
     if (!table) [[unlikely]]
-        table = &installCompleteMessageTableIfNoneInstalled();
+        messageTableNotInstalled();
     auto index = static_cast<size_t>(std::min(messageName, MessageName::Last));
     return table->descriptions[table->indices.empty() ? index : table->indices[index]];
 }
