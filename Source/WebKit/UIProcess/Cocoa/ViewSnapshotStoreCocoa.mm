@@ -27,8 +27,10 @@
 #import "ViewSnapshotStore.h"
 
 #import <CoreGraphics/CoreGraphics.h>
+#import <Foundation/Foundation.h>
 #import <WebCore/IOSurface.h>
 #import <WebCore/ImageBuffer.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 #if PLATFORM(IOS_FAMILY)
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
@@ -58,6 +60,7 @@ void ViewSnapshot::setSurface(std::unique_ptr<WebCore::IOSurface> surface)
 
     m_surface = WTF::move(surface);
     ViewSnapshotStore::singleton().didAddImageToSnapshot(*this);
+    setVolatile(true);
 }
 
 bool ViewSnapshot::hasImage() const
@@ -80,6 +83,14 @@ WebCore::SetNonVolatileResult ViewSnapshot::setVolatile(bool becomeVolatile)
     if (ViewSnapshotStore::singleton().disableSnapshotVolatilityForTesting())
         return WebCore::SetNonVolatileResult::Valid;
 
+    if (becomeVolatile && m_activeDisplayCount)
+        return WebCore::SetNonVolatileResult::Valid;
+
+#if PLATFORM(IOS_FAMILY)
+    if (becomeVolatile && !ViewSnapshotStore::singleton().shouldMarkSnapshotsVolatile())
+        return WebCore::SetNonVolatileResult::Valid;
+#endif
+
     if (!m_surface)
         return WebCore::SetNonVolatileResult::Empty;
     return m_surface->setVolatile(becomeVolatile);
@@ -98,6 +109,26 @@ id ViewSnapshot::asLayerContents()
     return m_surface->asLayerContents();
 }
 
+id ViewSnapshot::beginDisplaying()
+{
+    id contents = asLayerContents();
+    if (contents)
+        ++m_activeDisplayCount;
+    return contents;
+}
+
+void ViewSnapshot::endDisplaying()
+{
+    ASSERT(m_activeDisplayCount);
+    if (m_activeDisplayCount && !--m_activeDisplayCount)
+        setVolatile(true);
+}
+
+bool ViewSnapshot::isVolatileForTesting() const
+{
+    return m_surface && m_surface->isVolatile();
+}
+
 RetainPtr<CGImageRef> ViewSnapshot::asImageForTesting()
 {
     if (!m_surface)
@@ -109,5 +140,68 @@ RetainPtr<CGImageRef> ViewSnapshot::asImageForTesting()
     auto context = m_surface->createPlatformContext();
     return m_surface->createImage(context.get());
 }
+
+#if PLATFORM(IOS_FAMILY)
+
+static NSString * const lastCompletedNavigationSwipeTimeDefaultsKey = @"WebKitLastCompletedNavigationSwipeTime";
+static constexpr Seconds recentNavigationSwipeWindow = 7 * 24_h;
+static constexpr Seconds persistNavigationSwipeDebounceInterval = 1_h;
+
+void ViewSnapshotStore::loadLastCompletedNavigationSwipeTimeIfNeeded()
+{
+    if (m_hasLoadedLastCompletedNavigationSwipeTime)
+        return;
+    m_hasLoadedLastCompletedNavigationSwipeTime = true;
+
+    if (RetainPtr storedTimestamp = dynamic_objc_cast<NSNumber>([[NSUserDefaults standardUserDefaults] objectForKey:lastCompletedNavigationSwipeTimeDefaultsKey])) {
+        auto timestamp = WallTime::fromRawSeconds([storedTimestamp doubleValue]);
+        m_lastCompletedNavigationSwipeTime = timestamp;
+        m_lastPersistedNavigationSwipeTime = timestamp;
+    }
+}
+
+bool ViewSnapshotStore::shouldMarkSnapshotsVolatile()
+{
+    loadLastCompletedNavigationSwipeTimeIfNeeded();
+    if (!m_lastCompletedNavigationSwipeTime)
+        return true;
+
+    auto elapsed = WallTime::now() - *m_lastCompletedNavigationSwipeTime;
+    return elapsed >= recentNavigationSwipeWindow || elapsed < -24_h;
+}
+
+void ViewSnapshotStore::didCompleteNavigationSwipe(bool shouldPersist)
+{
+    loadLastCompletedNavigationSwipeTimeIfNeeded();
+
+    auto now = WallTime::now();
+    m_lastCompletedNavigationSwipeTime = now;
+
+    if (!shouldPersist)
+        return;
+
+    if (m_lastPersistedNavigationSwipeTime) {
+        auto sinceLastPersist = now - *m_lastPersistedNavigationSwipeTime;
+        if (sinceLastPersist >= 0_s && sinceLastPersist < persistNavigationSwipeDebounceInterval)
+            return;
+    }
+
+    m_lastPersistedNavigationSwipeTime = now;
+    [[NSUserDefaults standardUserDefaults] setDouble:now.secondsSinceEpoch().value() forKey:lastCompletedNavigationSwipeTimeDefaultsKey];
+}
+
+void ViewSnapshotStore::setLastCompletedNavigationSwipeTimeForTesting(std::optional<WallTime> time)
+{
+    m_hasLoadedLastCompletedNavigationSwipeTime = true;
+    m_lastCompletedNavigationSwipeTime = time;
+    m_lastPersistedNavigationSwipeTime = time;
+
+    if (time)
+        [[NSUserDefaults standardUserDefaults] setDouble:time->secondsSinceEpoch().value() forKey:lastCompletedNavigationSwipeTimeDefaultsKey];
+    else
+        [[NSUserDefaults standardUserDefaults] removeObjectForKey:lastCompletedNavigationSwipeTimeDefaultsKey];
+}
+
+#endif // PLATFORM(IOS_FAMILY)
 
 } // namespace WebKit

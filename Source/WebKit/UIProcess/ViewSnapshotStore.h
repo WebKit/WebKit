@@ -32,6 +32,7 @@
 #include <wtf/ListHashSet.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
+#include <wtf/WallTime.h>
 #include <wtf/text/WTFString.h>
 
 #if HAVE(IOSURFACE)
@@ -82,6 +83,8 @@ public:
 
 #if HAVE(IOSURFACE)
     id asLayerContents();
+    id beginDisplaying();
+    void endDisplaying();
     RetainPtr<CGImageRef> asImageForTesting();
 #endif
 
@@ -112,6 +115,7 @@ public:
     void setSurface(std::unique_ptr<WebCore::IOSurface>);
 
     WebCore::SetNonVolatileResult setVolatile(bool);
+    bool isVolatileForTesting() const;
 #endif
 
 #if PLATFORM(GTK)
@@ -137,6 +141,7 @@ private:
     explicit ViewSnapshot(std::unique_ptr<WebCore::IOSurface>);
 
     std::unique_ptr<WebCore::IOSurface> m_surface;
+    uint32_t m_activeDisplayCount { 0 };
 #endif
 
 #if PLATFORM(GTK)
@@ -184,15 +189,29 @@ public:
     void setDisableSnapshotVolatilityForTesting(bool disable) { m_disableSnapshotVolatility = disable; }
     bool disableSnapshotVolatilityForTesting() const { return m_disableSnapshotVolatility; }
 
+#if PLATFORM(IOS_FAMILY)
+    void didCompleteNavigationSwipe(bool shouldPersist);
+    bool shouldMarkSnapshotsVolatile();
+    void setLastCompletedNavigationSwipeTimeForTesting(std::optional<WallTime>);
+#endif
+
 private:
     void didAddImageToSnapshot(ViewSnapshot&);
     void willRemoveImageFromSnapshot(ViewSnapshot&);
     void pruneSnapshots(WebPageProxy&);
+#if PLATFORM(IOS_FAMILY)
+    void loadLastCompletedNavigationSwipeTimeIfNeeded();
+#endif
 
     size_t m_snapshotCacheSize { 0 };
 
     ListHashSet<WeakRef<ViewSnapshot>> m_snapshotsWithImages;
     bool m_disableSnapshotVolatility { false };
+#if PLATFORM(IOS_FAMILY)
+    bool m_hasLoadedLastCompletedNavigationSwipeTime { false };
+    std::optional<WallTime> m_lastCompletedNavigationSwipeTime;
+    std::optional<WallTime> m_lastPersistedNavigationSwipeTime;
+#endif
 };
 
 } // namespace WebKit

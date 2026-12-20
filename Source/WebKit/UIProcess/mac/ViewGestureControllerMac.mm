@@ -481,6 +481,7 @@ std::optional<bool> ViewGestureController::platformEventShouldCancelSwipe(Platfo
 void ViewGestureController::beginSwipeGesture(WebBackForwardListItem* targetItem, SwipeDirection direction)
 {
     ASSERT(m_currentSwipeLiveLayers.isEmpty());
+    ASSERT(!m_currentSwipeSnapshot);
 
     RefPtr page = m_webPageProxy.get();
     if (!page)
@@ -523,13 +524,16 @@ void ViewGestureController::beginSwipeGesture(WebBackForwardListItem* targetItem
 
     RetainPtr backgroundColor = CGColorGetConstantColor(kCGColorWhite);
     if (RefPtr snapshot = targetItem->snapshot()) {
-        if (shouldUseSnapshotForSize(*snapshot, swipeArea.size(), obscuredContentInsets))
-            [m_swipeSnapshotLayer setContents:protect(snapshot->asLayerContents()).get()];
+        if (shouldUseSnapshotForSize(*snapshot, swipeArea.size(), obscuredContentInsets)) {
+            if (RetainPtr contents = snapshot->beginDisplaying()) {
+                [m_swipeSnapshotLayer setContents:contents.get()];
+                m_currentSwipeSnapshot = snapshot;
+            }
+        }
 
         Color coreColor = snapshot->backgroundColor();
         if (coreColor.isValid())
             backgroundColor = cachedCGColor(coreColor);
-        m_currentSwipeSnapshot = snapshot;
     }
 
     [m_swipeLayer setBackgroundColor:backgroundColor.get()];
@@ -714,9 +718,8 @@ void ViewGestureController::resetState()
     if (m_swipeProgressTracker)
         protect(*m_swipeProgressTracker)->reset();
 
-    if (RefPtr currentSwipeSnapshot = m_currentSwipeSnapshot)
-        currentSwipeSnapshot->setVolatile(true);
-    m_currentSwipeSnapshot = nullptr;
+    if (RefPtr currentSwipeSnapshot = std::exchange(m_currentSwipeSnapshot, nullptr))
+        currentSwipeSnapshot->endDisplaying();
 
     if (m_swipeCancellationTracker)
         [m_swipeCancellationTracker setIsCancelled:YES];
