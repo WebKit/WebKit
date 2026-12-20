@@ -1773,8 +1773,11 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
                 auto lastAncestor = lastAncestorRuleType();
                 ASSERT(lastAncestor);
                 // Style rule only support nested group rule.
-                if (*lastAncestor == CSSParserEnum::NestedContextType::Style && !rule->isGroupRule())
+                if (*lastAncestor == CSSParserEnum::NestedContextType::Style && !rule->isGroupRule()) {
+                    if (useObserver)
+                        observerWrapper->observer().discardRule(observerWrapper->startOffset(initialRange));
                     break;
+                }
                 storeDeclarations();
                 topContext().m_parsedRules.append(rule.releaseNonNull());
             } else {

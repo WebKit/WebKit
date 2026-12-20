@@ -271,34 +271,9 @@ void ParsedStyleSheet::clearText()
     setSourceData(nullptr);
 }
 
-static void flattenSourceData(RuleSourceDataList& dataList, RuleSourceDataList& target)
+void ParsedStyleSheet::setSourceData(std::unique_ptr<FlatRuleSourceDataList> sourceData)
 {
-    for (auto& data : borrow(dataList)) {
-        switch (flatteningStrategyForStyleRuleType(data->type)) {
-        case RuleFlatteningStrategy::CommitSelfThenChildren:
-            target.append(data.copyRef());
-            flattenSourceData(data->childRules, target);
-            break;
-
-        case RuleFlatteningStrategy::CommitSelfOnly:
-            target.append(data.copyRef());
-            break;
-
-        case RuleFlatteningStrategy::Ignore:
-            break;
-        }
-    }
-}
-
-void ParsedStyleSheet::setSourceData(std::unique_ptr<RuleSourceDataList> sourceData)
-{
-    if (!sourceData) {
-        m_sourceData.reset();
-        return;
-    }
-
-    m_sourceData = makeUnique<RuleSourceDataList>();
-    flattenSourceData(*sourceData, *m_sourceData);
+    m_sourceData = WTF::move(sourceData);
 }
 
 NODELETE WebCore::CSSRuleSourceData* ParsedStyleSheet::ruleSourceDataAt(unsigned index) const
@@ -306,7 +281,7 @@ NODELETE WebCore::CSSRuleSourceData* ParsedStyleSheet::ruleSourceDataAt(unsigned
     if (!hasSourceData() || index >= m_sourceData->size())
         return nullptr;
 
-    return m_sourceData->at(index).ptr();
+    return m_sourceData->at(index).get();
 }
 
 class StyleSheetHandler : public CSSParserObserver {
@@ -328,6 +303,7 @@ private:
     void markRuleBodyContainsImplicitlyNestedProperties() override;
     void observeProperty(unsigned startOffset, unsigned endOffset, bool isImportant, bool isParsed) override;
     void observeComment(unsigned startOffset, unsigned endOffset) override;
+    void discardRule(unsigned startOffset) override;
     
     Ref<CSSRuleSourceData> popRuleData();
     template <typename CharacterType> inline void setRuleHeaderEnd(std::span<const CharacterType>);
@@ -533,6 +509,13 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
         m_currentRuleDataStack.last()->childRules.append(WTF::move(rule));
 }
 
+void StyleSheetHandler::discardRule(unsigned startOffset)
+{
+    auto& rules = m_currentRuleDataStack.isEmpty() ? *m_ruleSourceDataResult : m_currentRuleDataStack.last()->childRules;
+    if (!rules.isEmpty() && rules.last()->ruleHeaderRange.start >= startOffset)
+        rules.removeLast();
+}
+
 void StyleSheetHandler::markRuleBodyContainsImplicitlyNestedProperties()
 {
     ASSERT(!m_currentRuleDataStack.isEmpty());
@@ -728,6 +711,63 @@ static RefPtr<CSSRuleList> asCSSRuleList(CSSRule* rule)
         return &groupingRule->cssRules();
 
     return nullptr;
+}
+
+static bool isBlockWithoutValidDeclarations(const CSSRuleSourceData& data)
+{
+    return data.type == StyleRuleType::NestedDeclarations && std::ranges::none_of(data.styleSourceData->propertyData, [](auto& property) {
+        return property.parsedOk && !property.disabled;
+    });
+}
+
+static bool sourceDataMatchesRule(const CSSRuleSourceData& data, CSSRule& rule)
+{
+    if (data.type != rule.styleRuleType())
+        return false;
+
+    // A nested declarations rule of the CSSOM without declarations can be for a block whose declarations Web Inspector commented
+    // out or removed since.
+    if (RefPtr nestedDeclarations = dynamicDowncast<CSSNestedDeclarations>(rule); nestedDeclarations && protect(nestedDeclarations->style())->length())
+        return !isBlockWithoutValidDeclarations(data);
+    return true;
+}
+
+// The source data comes from parsing the text again, and has a nested declarations rule for each block of declarations, which the
+// CSSOM only has if one of them was valid when it was made. The rules of the CSSOM and their source data match by index, so this
+// skips these blocks, and gives no source data to the rules of the CSSOM without any, instead of the source data of the next rule.
+static void flattenSourceData(const RuleSourceDataList& dataList, CSSRuleList* ruleList, FlatRuleSourceDataList& target)
+{
+    static NeverDestroyed<const RuleSourceDataList> noSourceData;
+    size_t dataIndex = 0;
+    for (unsigned ruleIndex = 0; ruleList && ruleIndex < ruleList->length(); ++ruleIndex) {
+        RefPtr rule = ruleList->item(ruleIndex);
+        if (!rule)
+            continue;
+
+        auto strategy = flatteningStrategyForStyleRuleType(rule->styleRuleType());
+        if (strategy == RuleFlatteningStrategy::Ignore)
+            continue;
+
+        // The rules split from the same rule have its source data.
+        if (RefPtr styleRule = dynamicDowncast<CSSStyleRule>(*rule); styleRule && styleRule->styleRule().isSplitRule() && !styleRule->styleRule().isLastRuleInSplitRule())
+            continue;
+
+        RefPtr<CSSRuleSourceData> matchingData;
+        for (auto index = dataIndex; index < dataList.size(); ++index) {
+            Ref data = dataList[index];
+            if (sourceDataMatchesRule(data, *rule)) {
+                matchingData = WTF::move(data);
+                dataIndex = index + 1;
+                break;
+            }
+            if (flatteningStrategyForStyleRuleType(data->type) != RuleFlatteningStrategy::Ignore && !isBlockWithoutValidDeclarations(data))
+                break;
+        }
+
+        target.append(matchingData);
+        if (strategy == RuleFlatteningStrategy::CommitSelfThenChildren)
+            flattenSourceData(matchingData ? matchingData->childRules : noSourceData.get(), asCSSRuleList(rule.get()).get(), target);
+    }
 }
 
 static String sourceURLForCSSRule(CSSRule& rule)
@@ -1922,7 +1962,10 @@ bool InspectorStyleSheet::ensureSourceData()
 
     StyleSheetHandler handler(m_parsedStyleSheet->text(), pageStyleSheet->ownerDocument(), ruleSourceDataResult.get());
     CSSParser::parseStyleSheetForInspector(m_parsedStyleSheet->text(), context, newStyleSheet, handler);
-    m_parsedStyleSheet->setSourceData(WTF::move(ruleSourceDataResult));
+
+    auto flatSourceData = makeUnique<FlatRuleSourceDataList>();
+    flattenSourceData(*ruleSourceDataResult, asCSSRuleList(pageStyleSheet.get()).get(), *flatSourceData);
+    m_parsedStyleSheet->setSourceData(WTF::move(flatSourceData));
     return m_parsedStyleSheet->hasSourceData();
 }
 

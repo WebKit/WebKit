@@ -60,6 +60,8 @@ class InspectorStyleSheet;
 
 enum class StyleSheetMutation : uint8_t;
 
+using FlatRuleSourceDataList = Vector<RefPtr<CSSRuleSourceData>>;
+
 class ParsedStyleSheet {
     WTF_MAKE_TZONE_ALLOCATED(ParsedStyleSheet);
 public:
@@ -69,8 +71,8 @@ public:
     void setText(const String&);
     void clearText();
     NODELETE bool hasText() const { return m_hasText; }
-    NODELETE RuleSourceDataList* sourceData() const LIFETIME_BOUND { return m_sourceData.get(); }
-    void setSourceData(std::unique_ptr<RuleSourceDataList>);
+    // The source data of the rules of the CSSOM, by index, or null for the rules without source data.
+    void setSourceData(std::unique_ptr<FlatRuleSourceDataList>);
     NODELETE bool hasSourceData() const { return m_sourceData != nullptr; }
     CSSRuleSourceData* ruleSourceDataAt(unsigned) const;
 
@@ -78,7 +80,7 @@ private:
 
     String m_text;
     bool m_hasText;
-    std::unique_ptr<RuleSourceDataList> m_sourceData;
+    std::unique_ptr<FlatRuleSourceDataList> m_sourceData;
 };
 
 class InspectorCSSId {
