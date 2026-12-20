@@ -257,6 +257,12 @@ static void applyEditableGridContainerMinimumLineHeight(RenderGrid& renderGrid)
     }
 }
 
+// Grid items whose motion path depends on the grid's geometry defer their transform update until the grid is laid out.
+static void updateGridItemTransformsAfterLayout(RenderGrid& renderGrid)
+{
+    renderGrid.updateInFlowDescendantTransformsAfterLayout();
+}
+
 void GridLayout::layout()
 {
 #if ASSERT_ENABLED
@@ -286,6 +292,7 @@ void GridLayout::layout()
     renderGrid->updateLogicalHeight();
     ASSERT(!renderGrid->isOutOfFlowPositioned() || usedBlockContentSize + renderGrid->borderAndPaddingLogicalHeight() == renderGrid->logicalHeight());
     applyEditableGridContainerMinimumLineHeight(renderGrid);
+    updateGridItemTransformsAfterLayout(renderGrid);
     layoutOutOfFlowBoxes(usedTrackPositions);
     updateOverflow(renderGrid);
 
