@@ -319,6 +319,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         PointerType get() const
         {
             checkValidity();
+            RELEASE_ASSERT(m_position != m_endPosition);
             return m_position;
         }
         ReferenceType operator*() const { return *get(); }
@@ -339,7 +340,9 @@ static_assert(std::is_trivial_v<StatusBytes>);
         bool operator==(const const_iterator& other) const
         {
             checkValidity(other);
-            return m_position == other.m_position;
+            // Iterators of the same table share m_endPosition. Comparing against our own end position when
+            // other is an end iterator lets the compiler drop the end check in get() after `it != end()`.
+            return m_position == (other.m_position == other.m_endPosition ? m_endPosition : other.m_position);
         }
         bool operator==(const iterator& other) const
         {
@@ -580,9 +583,9 @@ static_assert(std::is_trivial_v<StatusBytes>);
         // This is more efficient because we don't have to skip all the empty and deleted
         // buckets, and iterating an empty table is a common case that's worth optimizing.
         iterator begin() LIFETIME_BOUND { return isEmpty() ? end() : makeIterator(allocatedTable()); }
-        iterator end() LIFETIME_BOUND { return makeKnownGoodIterator(tableEnd()); }
+        iterator end() LIFETIME_BOUND { return makeEndIterator(); }
         const_iterator begin() const LIFETIME_BOUND { return isEmpty() ? end() : makeConstIterator(allocatedTable()); }
-        const_iterator end() const LIFETIME_BOUND { return makeKnownGoodConstIterator(tableEnd()); }
+        const_iterator end() const LIFETIME_BOUND { return makeEndConstIterator(); }
 
         iterator random() LIFETIME_BOUND
         {
@@ -598,6 +601,14 @@ static_assert(std::is_trivial_v<StatusBytes>);
         }
 
         const_iterator random() const LIFETIME_BOUND { return static_cast<const_iterator>(const_cast<HashTable*>(this)->random()); }
+
+        // add() never returns end(). Wrapping the result of a call that may not be inlined lets the
+        // compiler drop the end check in get() at the call site.
+        static ALWAYS_INLINE AddResult knownGoodAddResult(AddResult result)
+        {
+            assumeNotEnd(result.iterator.m_iterator.m_position, result.iterator.m_iterator.m_endPosition);
+            return result;
+        }
 
         unsigned size() const { return keyCount(); }
         unsigned capacity() const { return tableSize(); }
@@ -777,9 +788,36 @@ static_assert(std::is_trivial_v<StatusBytes>);
 
         iterator makeIterator(ValueType* pos) { return iterator(this, pos, tableEnd(), statusByteFor(pos)); }
         const_iterator makeConstIterator(ValueType* pos) const { return const_iterator(this, pos, tableEnd(), statusByteFor(pos)); }
-        iterator makeKnownGoodIterator(ValueType* pos) { return iterator(this, pos, tableEnd(), statusByteFor(pos), HashItemKnownGood); }
-        iterator makeKnownGoodIterator(const WriteLocation& location) { return iterator(this, location.entry(), location.table + location.statusBytes.size(), &location.statusBytes[location.index], HashItemKnownGood); }
-        const_iterator makeKnownGoodConstIterator(ValueType* pos) const { return const_iterator(this, pos, tableEnd(), statusByteFor(pos), HashItemKnownGood); }
+        iterator makeEndIterator() { auto* end = tableEnd(); return iterator(this, end, end, statusByteFor(end), HashItemKnownGood); }
+        const_iterator makeEndConstIterator() const { auto* end = tableEnd(); return const_iterator(this, end, end, statusByteFor(end), HashItemKnownGood); }
+
+        // Known-good iterators point to an occupied bucket. Telling the compiler that they are not
+        // the end iterator lets it drop the end check in HashTableConstIterator::get().
+        static ALWAYS_INLINE void assumeNotEnd(const ValueType* position, const ValueType* endPosition)
+        {
+            ASSERT(position != endPosition);
+            if (position == endPosition)
+                WTF_UNREACHABLE();
+        }
+        iterator makeKnownGoodIterator(ValueType* pos)
+        {
+            auto* end = tableEnd();
+            assumeNotEnd(pos, end);
+            return iterator(this, pos, end, statusByteFor(pos), HashItemKnownGood);
+        }
+        iterator makeKnownGoodIterator(const WriteLocation& location)
+        {
+            auto* position = location.entry();
+            auto* end = location.table + location.statusBytes.size();
+            assumeNotEnd(position, end);
+            return iterator(this, position, end, &location.statusBytes[location.index], HashItemKnownGood);
+        }
+        const_iterator makeKnownGoodConstIterator(ValueType* pos) const
+        {
+            auto* end = tableEnd();
+            assumeNotEnd(pos, end);
+            return const_iterator(this, pos, end, statusByteFor(pos), HashItemKnownGood);
+        }
 
 #if ASSERT_ENABLED
         void checkTableConsistencyExceptSize() const;
@@ -1227,7 +1265,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         if (it == end())
             return;
 
-        removeAndInvalidate(const_cast<ValueType*>(it.get()));
+        removeAndInvalidate(const_cast<ValueType*>(it.m_iterator.m_position));
     }
 
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
@@ -1237,7 +1275,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         if (it == end())
             return;
 
-        removeAndInvalidateWithoutEntryConsistencyCheck(const_cast<ValueType*>(it.get()));
+        removeAndInvalidateWithoutEntryConsistencyCheck(const_cast<ValueType*>(it.m_iterator.m_position));
     }
 
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
@@ -1247,7 +1285,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         if (it == end())
             return;
 
-        removeAndInvalidateWithoutEntryConsistencyCheck(const_cast<ValueType*>(it.get()));
+        removeAndInvalidateWithoutEntryConsistencyCheck(const_cast<ValueType*>(it.m_position));
     }
 
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>

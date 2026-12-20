@@ -1117,4 +1117,22 @@ TEST(WTF_HashSet, AddAssumingAbsentDoesNotCompareKeys)
 #endif
 }
 
+TEST(WTF_HashSetDeathTest, DereferenceFindMissCrashes)
+{
+    auto shouldCrash = [] {
+        HashSet<int> set { 1 };
+        [[maybe_unused]] int value = *set.find(2);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashSetDeathTest, DereferenceEndCrashes)
+{
+    auto shouldCrash = [] {
+        HashSet<int> set { 1 };
+        [[maybe_unused]] int value = *set.end();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
 } // namespace TestWebKitAPI

@@ -58,8 +58,9 @@ using IntTable = HashTable<int, int, TestIdentityExtractor, DefaultHash<int>, Ha
 template<typename Table>
 class Layout {
 public:
+    // HashTable's first data member, m_table, points at the first slot when the table is allocated.
     explicit Layout(const Table& table)
-        : m_slots(table.end().get() - table.capacity())
+        : m_slots(table.capacity() ? *reinterpret_cast<const typename Table::ValueType* const*>(&table) : nullptr)
         , m_capacity(table.capacity())
     {
     }
