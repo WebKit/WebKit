@@ -33,12 +33,18 @@
 #include "CSSParserTokenRange.h"
 #include "CSSPrimitiveValue.h"
 #include "CSSPropertyParser.h"
+#include "CSSPropertyParserConsumer+CSSPrimitiveValueResolver.h"
 #include "CSSPropertyParserConsumer+Ident.h"
 #include "CSSPropertyParserConsumer+MetaConsumer.h"
+#include "CSSPropertyParserConsumer+NumberDefinitions.h"
 #include "CSSPropertyParserConsumer+PercentageDefinitions.h"
 #include "CSSPropertyParserConsumer+Timeline.h"
 #include "CSSPropertyParserState.h"
 #include "CSSStringValue.h"
+#include "CSSTokenizer.h"
+#include "StyleBuilderState.h"
+#include "StyleComputedStyle.h"
+#include "StylePrimitiveNumericTypes+CSSValueConversion.h"
 
 namespace WebCore::CSSPropertyParserHelpers {
 
@@ -104,6 +110,33 @@ Vector<std::pair<CSSValueID, CSS::Percentage<>>> parseKeyframeKeyList(StringView
         return { };
 
     return result;
+}
+
+std::optional<Style::Number<>> parseAbsoluteKeyframeOffsetNumberRaw(StringView string, const CSSParserContext& context, const Document& document)
+{
+    auto tokenizer = CSSTokenizer(string);
+    auto range = tokenizer.tokenRange();
+
+    // Handle leading whitespace.
+    range.consumeWhitespace();
+
+    auto state = CSS::PropertyParserState { .context = context, .absoluteLengthUnitsOnly = true };
+    auto parsedValue = CSSPrimitiveValueResolver<CSS::Number<>>::consumeAndResolve(range, state);
+    if (!parsedValue)
+        return { };
+
+    // Handle trailing whitespace.
+    range.consumeWhitespace();
+
+    if (!range.atEnd())
+        return { };
+
+    auto dummyStyle = Style::ComputedStyle::create();
+    auto dummyState = Style::BuilderState::create(dummyStyle, Style::BuilderContext { document });
+
+    ASSERT(parsedValue->computedStyleDependencies().isAbsolute());
+
+    return Style::toStyleFromCSSValue<Style::Number<>>(*CheckedPtr { dummyState.ptr() }, *parsedValue);
 }
 
 RefPtr<CSSValue> consumeKeyframesName(CSSParserTokenRange& range, CSS::PropertyParserState& state)

@@ -1,0 +1,23 @@
+
+PASS A keyframe sequence accepts the string offset '0.5'
+PASS A keyframe sequence accepts the string offset 'calc(0.5)'
+PASS A keyframe sequence accepts the string offset ' calc(0.5) '
+PASS A keyframe sequence accepts the string offset 'calc(0.25 + 0.25)'
+PASS A keyframe sequence accepts the string offset 'calc(1 / 4)'
+PASS A keyframe sequence accepts the string offset 'min(0.5, 0.75)'
+PASS A keyframe sequence accepts the string offset 'clamp(0, 0.5, 1)'
+PASS A keyframe sequence accepts the string offset 'calc(NaN)'
+PASS A keyframe sequence accepts the string offset '50%'
+PASS A keyframe sequence accepts the string offset 'calc(50%)'
+PASS A property-indexed keyframe accepts a list of calc() string offsets
+PASS A property-indexed keyframe accepts a single calc() string offset
+PASS A keyframe sequence throws with the string offset 'calc(1.5)'
+PASS A keyframe sequence throws with the string offset 'calc(-0.5)'
+PASS A keyframe sequence throws with the string offset 'calc(infinity)'
+PASS A keyframe sequence throws with the string offset 'calc(0.5 + 0.25 * sign(100em - 1px))'
+PASS A keyframe sequence throws with the string offset 'calc(0.5 * sign(1vw - 1px))'
+PASS A keyframe sequence throws with the string offset 'calc(0.2 * sibling-index())'
+PASS A keyframe sequence throws with the string offset 'calc(0.5px)'
+PASS A keyframe sequence throws with the string offset 'calc(0.5) calc(0.5)'
+PASS A property-indexed keyframe throws with a calc() string offset that requires an element to be resolved
+

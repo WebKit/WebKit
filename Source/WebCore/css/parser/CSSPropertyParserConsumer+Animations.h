@@ -26,12 +26,14 @@
 #pragma once
 
 #include "CSSPrimitiveNumeric+Forward.h"
+#include "StylePrimitiveNumeric+Forward.h"
 #include <wtf/Forward.h>
 
 namespace WebCore {
 
 class CSSParserTokenRange;
 class CSSValue;
+class Document;
 enum class CSSValueID : uint16_t;
 struct CSSParserContext;
 
@@ -48,6 +50,14 @@ Vector<std::pair<CSSValueID, CSS::Percentage<>>> consumeKeyframeKeyList(CSSParse
 // MARK: <keyframe-selector> parsing
 // https://drafts.csswg.org/css-animations-1/#typedef-keyframe-selector
 Vector<std::pair<CSSValueID, CSS::Percentage<>>> parseKeyframeKeyList(StringView, const CSSParserContext&);
+
+// MARK: Web Animations keyframe offset <number> parsing
+// https://drafts.csswg.org/web-animations-2/#keyframe-offset-type
+// The specification only defines string keyframe offsets in terms of <keyframe-selector> but, since keyframe offsets
+// were a `double` in Web Animations Level 1, numeric strings such as "0.5" are also accepted and we allow any <number>,
+// including math functions, as long as it only uses absolute units.
+// https://github.com/w3c/csswg-drafts/issues/14092
+std::optional<Style::Number<>> parseAbsoluteKeyframeOffsetNumberRaw(StringView, const CSSParserContext&, const Document&);
 
 // MARK: <keyframes-name> consuming
 // https://drafts.csswg.org/css-animations/#typedef-keyframes-name
