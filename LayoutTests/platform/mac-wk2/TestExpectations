@@ -2822,3 +2822,4 @@ webkit.org/b/336282 [ Debug ] webaudio/audioparam-collected-while-rendering-cras
 [ x86_64 ] imported/w3c/web-platform-tests/mediacapture-record/MediaRecorder-pause-resume.html?mimeType=video/mp4;codecs=hvc1.1.6.L186.B0,opus [ Pass Failure ]
 
 webkit.org/b/336822 [ x86_64 ] fast/webgpu/regression/repro_176812014.html [ Pass Timeout ]
+webkit.org/b/336924 [ Tahoe+ arm64 ] fast/forms/form-control-refresh/spinbutton-window-inactive-state-dark-mode.html [ Pass ImageOnlyFailure ]
