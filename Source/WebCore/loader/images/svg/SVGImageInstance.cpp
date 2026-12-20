@@ -108,8 +108,11 @@ Ref<SVGImageInstance> SVGImageInstance::create(SVGImage& image, const std::optio
     Ref loader = localMainFrame->loader();
     ASSERT(localMainFrame->effectiveSandboxFlags() == SandboxFlags::all());
 
+    // SVG images cannot be scrolled. Turn scrolling off on the frame, like <iframe scrolling="no">,
+    // so that overflow: scroll on the root element does not bring the scrollbars back.
+    localMainFrame->setScrollingMode(ScrollbarMode::AlwaysOff);
+
     RefPtr frameView = localMainFrame->view();
-    frameView->setCanHaveScrollbars(false); // SVG Images will always synthesize a viewBox, if it's not available, and thus never see scrollbars.
     frameView->setTransparent(true); // SVG Images are transparent.
 
     RefPtr activeDocumentLoader = loader->activeDocumentLoader();
