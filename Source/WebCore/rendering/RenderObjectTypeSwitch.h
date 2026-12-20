@@ -249,6 +249,13 @@ static_assert(eachTypeHasOneClass(AllClasses { }), "Each RenderObject::Type must
 
 template<typename T> inline constexpr RenderObjectTypeSet renderObjectTypes = RenderObjectTypeSwitch::types<T>(RenderObjectTypeSwitch::AllClasses { });
 
+template<RenderObject::Type> struct RenderObjectClassForType;
+
+#define WEBCORE_DEFINE_RENDER_OBJECT_CLASS_FOR_TYPE(Class, BaseClass, ...) \
+    __VA_OPT__(template<> struct RenderObjectClassForType<RenderObject::Type::__VA_ARGS__> { using type = Class; };)
+WEBCORE_FOR_EACH_RENDER_OBJECT_CLASS(WEBCORE_DEFINE_RENDER_OBJECT_CLASS_FOR_TYPE)
+#undef WEBCORE_DEFINE_RENDER_OBJECT_CLASS_FOR_TYPE
+
 } // namespace WebCore
 
 namespace WTF {
@@ -258,6 +265,7 @@ struct TypeSwitchTagTraits<T> {
     using Tag = WebCore::RenderObject::Type;
     static Tag tag(const WebCore::RenderObject& renderer) { return renderer.type(); }
     static constexpr auto& tags = WebCore::renderObjectTypes<T>;
+    template<Tag tag> using ClassForTag = typename WebCore::RenderObjectClassForType<tag>::type;
 };
 
 } // namespace WTF
