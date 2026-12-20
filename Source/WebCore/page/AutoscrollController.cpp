@@ -29,6 +29,7 @@
 #include "config.h"
 #include "AutoscrollController.h"
 
+#include "DocumentView.h"
 #include "EventHandler.h"
 #include "HTMLSelectElement.h"
 #include "HitTestResult.h"
