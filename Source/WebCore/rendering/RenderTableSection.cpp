@@ -111,6 +111,34 @@ void RenderTableSection::willBeRemovedFromTree()
 {
     RenderBox::willBeRemovedFromTree();
 
+    auto hasSiblingSection = [](const RenderTableSection& section) {
+        for (CheckedPtr sibling = section.previousSibling(); sibling; sibling = sibling->previousSibling()) {
+            if (sibling->isRenderTableSection())
+                return true;
+        }
+        for (CheckedPtr sibling = section.nextSibling(); sibling; sibling = sibling->nextSibling()) {
+            if (sibling->isRenderTableSection())
+                return true;
+        }
+        return false;
+    };
+    if (CheckedPtr table = this->table(); table && !renderTreeBeingDestroyed() && table->collapseBorders() && hasSiblingSection(*this)) {
+        table->invalidateCollapsedBorders();
+        // sectionAbove() and sectionBelow() recalculate the sections, which can shrink the column count.
+        CheckedPtr sectionAbove = table->sectionAbove(this, SkipEmptySections::Yes);
+        CheckedPtr sectionBelow = table->sectionBelow(this, SkipEmptySections::Yes);
+        auto setNeedsLayoutOnCellsInRow = [numberOfColumns = table->numEffCols()](RenderTableSection& section, unsigned row) {
+            for (unsigned column = 0; column < numberOfColumns; ++column) {
+                if (CheckedPtr cell = section.primaryCellAt(row, column))
+                    cell->setNeedsLayoutAndInvalidateContentLogicalWidths();
+            }
+        };
+        if (sectionAbove)
+            setNeedsLayoutOnCellsInRow(*sectionAbove, sectionAbove->numRows() - 1);
+        if (sectionBelow)
+            setNeedsLayoutOnCellsInRow(*sectionBelow, 0);
+    }
+
     // Preventively invalidate our cells as we may be re-inserted into
     // a new table which would require us to rebuild our structure.
     setNeedsCellRecalc();
