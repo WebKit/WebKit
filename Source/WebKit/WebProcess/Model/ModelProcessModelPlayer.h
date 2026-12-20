@@ -43,11 +43,14 @@
 #if ENABLE(SPATIAL_PORTAL)
 #import <WebCore/PlatformLayerIdentifier.h>
 #import <WebCore/PortalTransform.h>
-#import <wtf/MachSendRight.h>
 #import <wtf/RunLoop.h>
 #endif
 
 namespace WebKit {
+
+#if ENABLE(GPU_PROCESS) && ENABLE(SPATIAL_PORTAL)
+class RemoteImageBufferSetProxy;
+#endif
 
 class ModelProcessModelPlayer
     : public WebCore::ModelPlayer
@@ -170,6 +173,15 @@ private:
 
     // The model process draws each hosted layer of a promoted child from that layer's front buffer.
     struct PortalHostedLayerContentsState {
+        PortalHostedLayerContentsState();
+        PortalHostedLayerContentsState(PortalHostedLayerContentsState&&);
+        PortalHostedLayerContentsState& operator=(PortalHostedLayerContentsState&&);
+        ~PortalHostedLayerContentsState();
+
+#if ENABLE(GPU_PROCESS)
+        void setSharedBufferSet(RefPtr<RemoteImageBufferSetProxy>&&);
+        RefPtr<RemoteImageBufferSetProxy> sharedBufferSet;
+#endif
         bool needsUpdate { true };
         bool isRequestPending { false };
     };
@@ -178,7 +190,7 @@ private:
 
     void resolvePortalHostedLayers();
     void updatePortalHostedLayerContents();
-    void didFetchPortalHostedLayerContents(WebCore::NodeIdentifier, WebCore::PortalHostedLayerKind, std::optional<MachSendRight>&&);
+    void didUpdatePortalHostedLayerContents(WebCore::NodeIdentifier, WebCore::PortalHostedLayerKind, bool didUpdate);
     void setDisplayedPortalChildren(Vector<WebCore::NodeIdentifier>&&);
     void sendPortalInteractionRegionContexts();
     bool hasPendingPortalWork() const;

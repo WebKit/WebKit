@@ -38,6 +38,9 @@
 #include "GPUProcessProxyMessages.h"
 #include "GPUProcessSessionParameters.h"
 #include "Logging.h"
+#if ENABLE(MODEL_PROCESS)
+#include "ModelProcessProxy.h"
+#endif
 #include "OverrideLanguages.h"
 #include "ProcessTerminationReason.h"
 #include "ProvisionalPageProxy.h"
@@ -605,6 +608,19 @@ void GPUProcessProxy::createGPUProcessConnection(WebProcessProxy& webProcessProx
     }, 0, IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
 }
 
+#if ENABLE(MODEL_PROCESS)
+void GPUProcessProxy::createGPUConnectionToModelProcess(WebCore::ProcessIdentifier webProcessIdentifier, IPC::Connection::Handle&& connectionIdentifier)
+{
+    RELEASE_LOG(ProcessSuspension, "%p - GPUProcessProxy is taking a background assertion because the model process is requesting a connection", this);
+    startResponsivenessTimer(UseLazyStop::No);
+    sendWithAsyncReply(Messages::GPUProcess::CreateGPUConnectionToModelProcess { webProcessIdentifier, WTF::move(connectionIdentifier) }, [weakThis = WeakPtr { *this }, scope = shutdownPreventingScope()] mutable {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->stopResponsivenessTimer();
+        scope = nullptr;
+    }, 0, IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply);
+}
+#endif
+
 void GPUProcessProxy::sharedPreferencesForWebProcessDidChange(WebProcessProxy& webProcessProxy, SharedPreferencesForWebProcess&& sharedPreferencesForWebProcess, CompletionHandler<void()>&& completionHandler)
 {
     sendWithAsyncReply(Messages::GPUProcess::SharedPreferencesForWebProcessDidChange { webProcessProxy.coreProcessIdentifier(), WTF::move(sharedPreferencesForWebProcess) }, WTF::move(completionHandler));
@@ -877,6 +893,15 @@ void GPUProcessProxy::terminateWebProcess(WebCore::ProcessIdentifier webProcessI
     if (auto process = WebProcessProxy::processForIdentifier(webProcessIdentifier))
         process->requestTermination(ProcessTerminationReason::RequestedByGPUProcess, invalidMessageName);
 }
+
+#if ENABLE(MODEL_PROCESS)
+void GPUProcessProxy::terminateModelProcess(IPC::MessageName invalidMessageName)
+{
+    RELEASE_LOG_ERROR(Process, "GPUProcessProxy::terminateModelProcess: invalidMessageName=%" PUBLIC_LOG_STRING, IPC::description(invalidMessageName).characters());
+    if (RefPtr modelProcess = ModelProcessProxy::singletonIfCreated())
+        modelProcess->terminateForInvalidMessage(invalidMessageName);
+}
+#endif
 
 #if ENABLE(VIDEO) || ENABLE(WEB_AUDIO)
 static RefPtr<WebPageProxy> pageForNowPlayingOwner(const WebCore::QualifiedPageIdentifier& owner)

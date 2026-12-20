@@ -36,7 +36,9 @@
 #include <WebCore/GraphicsContext.h>
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/NullImageBufferBackend.h>
+#include <algorithm>
 #include <wtf/Borrow.h>
+#include <wtf/StdLibExtras.h>
 
 #if ENABLE(GPU_PROCESS)
 
@@ -129,7 +131,21 @@ void RemoteImageBufferSet::endPrepareForDisplay(RenderingUpdateID renderingUpdat
 }
 
 #if HAVE(IOSURFACE)
-auto RemoteImageBufferSet::frontBufferSendRightForExternalRead(const Vector<uint64_t>& alreadyMappedBuffers) -> ExternalReadSendRight
+#if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL)
+auto RemoteImageBufferSet::frontBufferSendRightForExternalRead(WTF::UUID externalReadToken, std::optional<uint64_t> alreadyMappedBuffer) -> ExternalReadSendRight
+{
+    assertIsCurrent(workQueue());
+
+    if (!m_externalReadToken || *m_externalReadToken != externalReadToken)
+        return { };
+
+    if (alreadyMappedBuffer)
+        return frontBufferSendRightForExternalRead(singleElementSpan(*alreadyMappedBuffer));
+    return frontBufferSendRightForExternalRead({ });
+}
+#endif
+
+auto RemoteImageBufferSet::frontBufferSendRightForExternalRead(std::span<const uint64_t> alreadyMappedBuffers) -> ExternalReadSendRight
 {
     assertIsCurrent(workQueue());
 
@@ -146,7 +162,7 @@ auto RemoteImageBufferSet::frontBufferSendRightForExternalRead(const Vector<uint
     auto bufferIdentifier = frontBuffer->renderingResourceIdentifier().toUInt64();
     frontBuffer->flushDrawingContext();
 
-    if (alreadyMappedBuffers.contains(bufferIdentifier))
+    if (std::ranges::find(alreadyMappedBuffers, bufferIdentifier) != alreadyMappedBuffers.end())
         return { std::nullopt, bufferIdentifier };
 
     auto* sharing = dynamicDowncast<ImageBufferBackendHandleSharing>(frontBuffer->toBackendSharing());
@@ -166,7 +182,7 @@ auto RemoteImageBufferSet::frontBufferSendRightForExternalRead(const Vector<uint
 
 RemoteImageBufferSet::ExternalReadResult RemoteImageBufferSet::frontBufferSurfaceForExternalRead(const Vector<uint64_t>& alreadyMappedBuffers)
 {
-    auto [sendRight, bufferIdentifier, isBusy] = frontBufferSendRightForExternalRead(alreadyMappedBuffers);
+    auto [sendRight, bufferIdentifier, isBusy] = frontBufferSendRightForExternalRead(borrow(alreadyMappedBuffers)->span());
     if (!sendRight)
         return { nullptr, bufferIdentifier, isBusy };
 
@@ -179,9 +195,14 @@ RemoteImageBufferSet::ExternalReadResult RemoteImageBufferSet::frontBufferSurfac
 #endif
 
 #if ENABLE(MODEL_PROCESS) && ENABLE(SPATIAL_PORTAL)
-void RemoteImageBufferSet::frontBufferForExternalRead(CompletionHandler<void(std::optional<MachSendRight>&&)>&& completionHandler)
+void RemoteImageBufferSet::setExternalReadToken(std::optional<WTF::UUID> externalReadToken)
 {
-    completionHandler(frontBufferSendRightForExternalRead({ }).sendRight);
+    assertIsCurrent(workQueue());
+#if HAVE(IOSURFACE)
+    m_externalReadToken = externalReadToken;
+#else
+    UNUSED_PARAM(externalReadToken);
+#endif
 }
 #endif
 
