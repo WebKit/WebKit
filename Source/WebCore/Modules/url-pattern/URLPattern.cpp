@@ -96,7 +96,7 @@ static ExceptionOr<URLPatternInit> processInit(URLPatternInit&& init, BaseURLStr
             && init.port.isNull()
             && init.username.isNull()
             && init.password.isNull())
-            result.password = processBaseURLString(baseURL.encodedPassword(), type);
+            result.password = processBaseURLString(baseURL.password(), type);
 
         if (init.protocol.isNull()
             && init.hostname.isNull()) {
@@ -395,7 +395,7 @@ static inline void matchHelperAssignInputsFromURL(const URL& input, String& prot
 {
     protocol = input.protocol().toString();
     username = input.username().toString();
-    password = input.encodedPassword().toString();
+    password = input.password().toString();
     hostname = input.host().toString();
     port = input.port() ? String::number(*input.port()) : emptyString();
     pathname = input.path().toString();

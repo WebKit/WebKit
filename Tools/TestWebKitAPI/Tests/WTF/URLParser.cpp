@@ -486,7 +486,7 @@ static void testUserPassword(StringView value, StringView decoded, StringView en
     URL userURL { makeString("http://"_s, value, "@example.com/"_s).releaseImpl() };
     URL passURL { makeString("http://user:"_s, value, "@example.com/"_s).releaseImpl() };
     EXPECT_EQ(encoded, userURL.username());
-    EXPECT_EQ(encoded, passURL.encodedPassword());
+    EXPECT_EQ(encoded, passURL.password());
     EXPECT_EQ(decoded, userURL.decodedUsername());
     EXPECT_EQ(decoded, passURL.decodedPassword());
 }

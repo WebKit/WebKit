@@ -113,7 +113,7 @@ String canonicalizePassword(StringView value, BaseURLStringType valueType)
     URL dummyURL(dummyURLCharacters);
     dummyURL.setPassword(value);
 
-    return dummyURL.encodedPassword().toString();
+    return dummyURL.password().toString();
 }
 
 // https://urlpattern.spec.whatwg.org/#canonicalize-a-hostname, combined with https://urlpattern.spec.whatwg.org/#process-hostname-for-init

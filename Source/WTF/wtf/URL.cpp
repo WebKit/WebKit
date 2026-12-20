@@ -200,7 +200,7 @@ RefPtr<StringImpl> URL::decodedUsername() const
 
 RefPtr<StringImpl> URL::decodedPassword() const
 {
-    return decodeEscapeSequencesFromParsedURL(encodedPassword());
+    return decodeEscapeSequencesFromParsedURL(password());
 }
 
 StringView URL::username() const LIFETIME_BOUND
@@ -208,7 +208,7 @@ StringView URL::username() const LIFETIME_BOUND
     return StringView(m_string).substring(m_userStart, m_userEnd - m_userStart);
 }
 
-StringView URL::encodedPassword() const LIFETIME_BOUND
+StringView URL::password() const LIFETIME_BOUND
 {
     if (m_passwordEnd == m_userEnd)
         return { };

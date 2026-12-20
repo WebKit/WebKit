@@ -78,7 +78,7 @@ void URLDecomposition::setUsername(StringView user)
 
 String URLDecomposition::password() const
 {
-    return fullURL().encodedPassword().toString();
+    return fullURL().password().toString();
 }
 
 void URLDecomposition::setPassword(StringView password)

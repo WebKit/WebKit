@@ -903,7 +903,7 @@ bool Navigation::documentCanHaveURLRewritten(const Document& document, const URL
     if (!documentOrigin->isSameOriginAs(targetOrigin))
         return false;
 
-    if (!equal(documentURL.username(), targetURL.username()) || !equal(documentURL.encodedPassword(), targetURL.encodedPassword()))
+    if (!equal(documentURL.username(), targetURL.username()) || !equal(documentURL.password(), targetURL.password()))
         return false;
 
     if (targetURL.protocolIsInHTTPFamily())
