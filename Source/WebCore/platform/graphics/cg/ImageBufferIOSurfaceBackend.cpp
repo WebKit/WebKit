@@ -168,7 +168,10 @@ ImageBufferIOSurfaceBackend::ImageBufferIOSurfaceBackend(const ImageBufferParame
 RefPtr<GraphicsLayerContentsDisplayDelegate> ImageBufferIOSurfaceBackend::layerContentsDisplayDelegate()
 {
     if (!m_layerContentsDisplayDelegate) {
-        m_layerContentsDisplayDelegate = ImageBufferIOSurfaceDisplayDelegate::create(convertToContentsFormat(pixelFormat()));
+        auto contentsFormat = contentsFormatForPixelFormat(pixelFormat());
+        if (!contentsFormat)
+            return nullptr;
+        m_layerContentsDisplayDelegate = ImageBufferIOSurfaceDisplayDelegate::create(*contentsFormat);
         prepareForDisplay();
     }
     return m_layerContentsDisplayDelegate;

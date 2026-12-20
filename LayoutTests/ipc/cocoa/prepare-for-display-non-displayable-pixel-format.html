@@ -1,0 +1,84 @@
+<!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<pre id="log"></pre>
+<script src="../../resources/ipc.js"></script>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function log(message)
+{
+    document.getElementById("log").textContent += message + "\n";
+}
+
+async function runTest()
+{
+    if (!window.IPC) {
+        log("PASS");
+        return;
+    }
+
+    const { CoreIPC, sRGBColorSpace } = await import('../coreipc.js');
+
+    const enumMap = (name) => {
+        const result = {};
+        for (const entry of IPC.serializedEnumInfo[name].valueMap)
+            result[entry.name] = entry.value;
+        return result;
+    };
+
+    const pixelFormats = enumMap('WebCore::PixelFormat');
+    if (pixelFormats.RGBA16 === undefined) {
+        log("PASS");
+        return;
+    }
+    const renderingModes = enumMap('WebCore::RenderingMode');
+    const renderingPurposes = enumMap('WebCore::RenderingPurpose');
+
+    const renderingBackendIdentifier = randomIPCID();
+    const streamConnection = CoreIPC.newStreamConnection();
+    CoreIPC.GPU.GPUConnectionToWebProcess.CreateRenderingBackend(0, { renderingBackendIdentifier, connectionHandle: streamConnection });
+    const remoteRenderingBackend = streamConnection.newInterface("RemoteRenderingBackend", renderingBackendIdentifier);
+
+    let nextIdentifier = 1;
+    const createImageBuffer = (pixelFormat) => {
+        const identifier = nextIdentifier++;
+        remoteRenderingBackend.CreateImageBuffer({
+            logicalSize: { width: 505, height: 43 },
+            renderingMode: renderingModes.Accelerated,
+            renderingPurpose: renderingPurposes.DOM,
+            resolutionScale: 2,
+            colorSpace: sRGBColorSpace(),
+            bufferFormat: { pixelFormat, useLosslessCompression: 0 },
+            identifier,
+            contextIdentifier: nextIdentifier++
+        });
+        return streamConnection.newInterface("RemoteImageBuffer", identifier);
+    };
+
+    // The GPU process must answer every request, whether or not it has a surface to display.
+    const preparesForDisplay = (remoteImageBuffer) => {
+        let replied = false;
+        remoteImageBuffer.PrepareForDisplay({ finishedSignal: IPC.createSemaphore() }, () => replied = true);
+        return replied;
+    };
+
+    // No ContentsFormat holds 16 bit unorm, so an RGBA16 buffer is never layer contents. The second
+    // request covers finding no display delegate cached by the first one.
+    const nonDisplayableBuffer = createImageBuffer(pixelFormats.RGBA16);
+    const failures = [];
+    if (!preparesForDisplay(nonDisplayableBuffer))
+        failures.push("no reply to the first PrepareForDisplay of an RGBA16 buffer");
+    if (!preparesForDisplay(nonDisplayableBuffer))
+        failures.push("no reply to the second PrepareForDisplay of an RGBA16 buffer");
+    if (!preparesForDisplay(createImageBuffer(pixelFormats.BGRA8)))
+        failures.push("no reply to PrepareForDisplay of a BGRA8 buffer");
+
+    streamConnection.connection.invalidate();
+
+    log(failures.length ? "FAIL: " + failures.join(", ") : "PASS");
+}
+
+runTest().catch((error) => log("FAIL: " + error)).finally(() => window.testRunner?.notifyDone());
+</script>

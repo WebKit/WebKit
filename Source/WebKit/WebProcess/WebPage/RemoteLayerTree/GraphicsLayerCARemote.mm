@@ -149,7 +149,7 @@ public:
 
     bool tryCopyToLayer(ImageBuffer& buffer, bool opaque, PlaceholderFrameIdentifier frame, const std::optional<IntRect>&) final
     {
-        auto clone = buffer.clone();
+        RefPtr clone = buffer.cloneForLayerContents();
         if (!clone)
             return false;
 
@@ -206,6 +206,10 @@ private:
     // Keeps the contents for display() to hand to the next rendering update.
     std::optional<ImageBufferBackendHandle> storeContents(ImageBuffer& buffer, bool opaque, PlaceholderFrameIdentifier frame)
     {
+        auto contentsFormat = contentsFormatForPixelFormat(buffer.pixelFormat());
+        if (!contentsFormat)
+            return std::nullopt;
+
         buffer.flushDrawingContext();
 
         auto* sharing = dynamicDowncast<ImageBufferBackendHandleSharing>(buffer.toBackendSharing());
@@ -219,7 +223,7 @@ private:
         Locker locker { m_surfaceLock };
         m_surfaceBackendHandle = ImageBufferBackendHandle { *backendHandle };
         m_frame = frame;
-        m_contentsFormat = convertToContentsFormat(buffer.pixelFormat());
+        m_contentsFormat = *contentsFormat;
         m_opaque = opaque;
         return backendHandle;
     }

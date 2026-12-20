@@ -499,6 +499,7 @@ fast/text/font-face/css-font-selector-opportunistic-load-reentrancy-crash.html [
 fast/text/font-face/font-cascade-fallback-walk-prune-crash.html [ Skip ]
 fast/canvas/canvas-lang-direction-state.html [ Skip ]
 fast/canvas/canvas-letterSpacing-wordSpacing-parsing.html [ Skip ]
+fast/canvas/offscreen-canvas-placeholder-16-bit-image-bitmap.html [ Skip ]
 fast/canvas/offscreen-canvas-placeholder-over-accelerated-image-buffer-limit.html [ Skip ]
 http/tests/security/offscreen-canvas-placeholder-reset-does-not-leak-tainted-buffer.html [ Skip ] # Timeout
 fast/canvas/offscreen-canvas-worker-calc-font-race-crash.html [ Skip ]
