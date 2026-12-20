@@ -94,6 +94,7 @@ private:
     void clearExpired();
     bool featureEnabled() const;
     bool debugModeEnabled() const;
+    PrivateClickMeasurement::PcmDataCarried pcmDataPersonallyIdentifiableMode() const;
     Seconds randomlyBetweenFifteenAndThirtyMinutes() const;
 
     RunLoop::Timer m_firePendingAttributionRequestsTimer;
