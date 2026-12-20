@@ -239,6 +239,17 @@ RefPtr<AXCoreObject> AXTextMarker::object() const
     return tree ? tree->objectForID(*objectID()) : nullptr;
 }
 
+RefPtr<AXCoreObject> AXTextMarker::exposedObject() const
+{
+    RefPtr object = this->object();
+    if (!object)
+        return nullptr;
+
+    if (RefPtr segment = object->textSegmentContainingOffset(offset()))
+        return segment;
+    return object->stitchRepresentativeOrSelf();
+}
+
 String AXTextMarker::description() const
 {
     auto separator = ", "_s;
@@ -1356,6 +1367,23 @@ AXTextMarkerRange AXTextMarker::rangeWithSameStyle() const
     return { findMarkerWithDifferentStyle(AXDirection::Previous), findMarkerWithDifferentStyle(AXDirection::Next) };
 }
 
+// The frame of a text object starts at its first line with content, but local rects are measured from its first run,
+// which can be an empty line (e.g. the blank lines a <pre> starts with).
+static float blockOffsetOfFirstLineWithContent(const AXTextRuns& runs)
+{
+    StringView text = runs.toStringView();
+    float offset = 0;
+    for (size_t i = 0; i < runs.size(); ++i) {
+        const auto& run = runs.at(i);
+        unsigned end = std::min<unsigned>(run.endIndex, text.length());
+        unsigned start = std::min<unsigned>(run.startIndex, end);
+        if (!text.substring(start, end - start).containsOnly<isASCIIWhitespace>())
+            return offset;
+        offset += run.lineHeight;
+    }
+    return 0;
+}
+
 static FloatRect viewportRelativeFrameFromRuns(Ref<AXIsolatedObject> object, unsigned start, unsigned end)
 {
     const auto* runs = object->textRuns();
@@ -1369,10 +1397,15 @@ static FloatRect viewportRelativeFrameFromRuns(Ref<AXIsolatedObject> object, uns
         return relativeFrame;
     }
 
-    auto runsLocalRect = runs->localRect(start, end, object->fontOrientation());
+    auto orientation = object->fontOrientation();
+    auto runsLocalRect = runs->localRect(start, end, orientation);
     // The rect we got above is a "local" rect, relative to nothing else. Move it to be
     // anchored at this object's relative frame.
-    runsLocalRect.move(relativeFrame.x(), relativeFrame.y());
+    float emptyLinesOffset = blockOffsetOfFirstLineWithContent(*runs);
+    if (orientation == FontOrientation::Horizontal)
+        runsLocalRect.move(relativeFrame.x(), relativeFrame.y() - emptyLinesOffset);
+    else
+        runsLocalRect.move(relativeFrame.x() - emptyLinesOffset, relativeFrame.y());
     return runsLocalRect;
 }
 
@@ -2151,7 +2184,9 @@ RefPtr<AXIsolatedObject> findObjectWithRuns(AXIsolatedObject& start, AXDirection
                     //
                     // We also don't want to descend into non-image replaced elements (e.g. <audio>), which can have user-agent shadow tree markup.
                     // This matches TextIterator behavior, and prevents us from emitting incorrect text.
-                    if (canDescendFrom(object, protect(children[0]).get()))
+                    // Text segments only expose ranges of their text object's runs, so there is no text inside them.
+                    Ref firstChild = children[0];
+                    if (canDescendFrom(object, firstChild.get()) && !firstChild->isTextSegment())
                         return downcast<AXIsolatedObject>(children[0].ptr());
                 }
             }
@@ -2191,8 +2226,11 @@ RefPtr<AXIsolatedObject> findObjectWithRuns(AXIsolatedObject& start, AXDirection
                 return nullptr;
 
             const auto& children = sibling->childrenIncludingIgnored(/* updateChildrenIfNeeded */ true);
-            if (children.size() && canDescendFrom(*sibling, protect(children.last()).get()))
-                return downcast<AXIsolatedObject>(sibling->deepestLastChildIncludingIgnored(/* updateChildrenIfNeeded */ true));
+            if (children.size()) {
+                Ref lastChild = children.last();
+                if (canDescendFrom(*sibling, lastChild.get()) && !lastChild->isTextSegment())
+                    return downcast<AXIsolatedObject>(sibling->deepestLastChildIncludingIgnored(/* updateChildrenIfNeeded */ true));
+            }
             return downcast<AXIsolatedObject>(WTF::move(sibling));
         }
         return object.parentObject();

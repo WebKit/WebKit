@@ -1,0 +1,34 @@
+This test ensures that on iOS a paragraph element of preformatted text that is held after its text goes away reports itself as gone and doesn't crash.
+
+Held: Second removed. | Third shrunk. | First replaced. | Second hidden. | Second framed.
+
+(a) pre removed: label "", frame 0x0, children 0, container null, text "", element for start null, hit test at its old origin not itself
+(b) paragraph count dropped, removed paragraph: label "", frame 0x0, children 0, container null, text "", element for start null, hit test at its old origin not itself
+(b) kept paragraph: First shrunk., same as the current one true
+(c) text node replaced: label "", frame 0x0, children 0, container null, text "", element for start null, hit test at its old origin not itself
+display: none: label "", frame 0x0, children 0, container null, text "", element for start null, hit test at its old origin not itself
+display restored: First hidden. | Second hidden., held paragraph back false
+(d) frame navigated: label "", frame 0x0, children 0, container null, text "", element for start null, hit test at its old origin not itself
+(d) frame reloaded: label "", frame 0x0, children 0, container null, text "", element for start null, hit test at its old origin not itself
+(d) frame removed: label "", frame 0x0, children 0, container null, text "", element for start null, hit test at its old origin not itself
+(a) pre removed, after gc: label "", frame 0x0, children 0, container null, text "", element for start null, hit test at its old origin not itself
+
+Leaves now: Before | First shrunk. | Second shrunk. | New first. | New second. | New third. | First hidden. | Second hidden. | After
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Before
+
+First shrunk.
+
+Second shrunk.
+New first.
+
+New second.
+
+New third.
+First hidden.
+
+Second hidden.
+After

@@ -1,0 +1,28 @@
+This test ensures that the right notifications are posted when the number of paragraphs of preformatted text changes, and that paragraphs keep their identity when it doesn't.
+
+Initially: First. | Second. | Third.
+Same count, text edited: First (edited). | Second. | Third.
+    paragraphs kept: 3 of 3, removed paragraphs now none
+    notifications: AXLayoutComplete on AXWebArea
+Blank line removed (3 -> 2): First (edited).\nSecond. | Third.
+    paragraphs kept: 2 of 3, removed paragraphs now (detached)
+    notifications: AXLayoutComplete on AXWebArea
+Blank line added (2 -> 3): First (edited). | Second. | Third.
+    paragraphs kept: 2 of 2, removed paragraphs now none
+    notifications: AXLayoutComplete on AXWebArea
+Paragraph added at the end (3 -> 4): First (edited). | Second. | Third. | Fourth.
+    paragraphs kept: 3 of 3, removed paragraphs now none
+    notifications: AXLayoutComplete on AXWebArea
+Down to one paragraph (not split): Only one.
+    paragraphs kept: 0 of 4, removed paragraphs now (detached), (detached), (detached), (detached)
+    notifications: AXLayoutComplete on AXWebArea
+Split again (1 -> 2): One. | Two.
+    paragraphs kept: 0 of 1, removed paragraphs now "One.\n\nTwo." (ignored true)
+    notifications: AXLayoutComplete on AXWebArea
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+One.
+
+Two.

@@ -1,0 +1,39 @@
+This test ensures that the style, selection, search, press and character index APIs of a preformatted paragraph element answer for its text.
+
+Style searches:
+    bold after the first styled paragraph: Bold italic red second paragraph.
+    italic after the first styled paragraph: Bold italic red second paragraph.
+    underline after the first styled paragraph: Bold italic red second paragraph.
+    font color change after "Plain text before.": AXGroup styled
+    font color change after the first styled paragraph: AXGroup between
+    style change after the first styled paragraph: AXGroup between
+
+Misspelling search from the start of the page:
+    Second paragraph with a tezt typo.
+
+Selection set on the second paragraph:
+    marker range for (7, 9) relative to the paragraph: "paragraph"
+    DOM selection: "paragraph"
+    selected text marker range of the paragraph: "paragraph"
+
+Text search inside the second paragraph:
+    found: typo
+
+Press on the third paragraph:
+    clicks on the container: 1
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Plain text before.
+
+Bold italic red first paragraph.
+
+Bold italic red second paragraph.
+Plain text between.
+
+First paragraph of the message.
+
+Second paragraph with a tezt typo.
+
+Third paragraph of the message.

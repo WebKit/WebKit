@@ -1,0 +1,96 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+body { margin: 8px; }
+pre { font: 16px/20px monospace; margin: 0 0 20px 40px; }
+#scroller { height: 100px; overflow: auto; }
+</style>
+</head>
+<body>
+
+<pre id="scroller">Scrolled paragraph one.
+
+Scrolled paragraph two.
+
+Scrolled paragraph three.
+
+Scrolled paragraph four.
+
+Scrolled paragraph five.
+
+Scrolled paragraph six.</pre>
+
+<script>
+var output = "This test ensures that on iOS hit testing a preformatted paragraph element inside a scrolled scroll container finds the paragraph under the point.\n\n";
+
+function label(element) {
+    return element ? (element.description || "").replace(/^AXLabel: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function collectLeaves(element, leaves, depth) {
+    if (depth > 12)
+        return leaves;
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (!child)
+            continue;
+        if (child.childrenCount)
+            collectLeaves(child, leaves, depth + 1);
+        else if (label(child).trim().length)
+            leaves.push(child);
+    }
+    return leaves;
+}
+
+function leaves(root) {
+    return collectLeaves(root || accessibilityController.rootElement, [], 0);
+}
+
+function leafStartingWith(text) {
+    return leaves().find(leaf => label(leaf).startsWith(text)) || null;
+}
+
+function labels(root) {
+    return leaves(root).map(label).join(" | ");
+}
+
+function domRect(text) {
+    var node = document.getElementById("scroller").firstChild;
+    var start = node.data.indexOf(text);
+    var range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + text.length);
+    return range.getBoundingClientRect();
+}
+
+function hitTest(text) {
+    var rect = domRect(text);
+    var hit = accessibilityController.elementAtPoint(rect.left + 5 + window.scrollX, rect.top + rect.height / 2 + window.scrollY);
+    output += `    ${text}: ${hit ? label(hit) : "null"}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => leafStartingWith("Scrolled paragraph six"));
+        output += "Not scrolled:\n";
+        hitTest("Scrolled paragraph one.");
+        hitTest("Scrolled paragraph two.");
+
+        document.getElementById("scroller").scrollTop = 120;
+        await waitFor(() => document.getElementById("scroller").scrollTop == 120);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        output += "\nScroll container scrolled by 120px:\n";
+        hitTest("Scrolled paragraph four.");
+        hitTest("Scrolled paragraph five.");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

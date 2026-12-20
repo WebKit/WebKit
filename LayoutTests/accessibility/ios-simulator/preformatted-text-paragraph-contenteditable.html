@@ -1,0 +1,110 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre id="editable-pre" contenteditable="true">Editable one.
+
+Editable two.</pre>
+<div contenteditable="true"><pre>Inside one.
+
+Inside two.</pre></div>
+<div contenteditable="true" style="white-space: pre">Div one.
+
+Div two.</div>
+<div contenteditable="true"><div contenteditable="false"><pre>Island one.
+
+Island two.</pre></div></div>
+<div contenteditable="false"><pre>Outside one.
+
+Outside two.</pre></div>
+<pre id="toggled">Toggled one.
+
+Toggled two.</pre>
+<pre id="typed" contenteditable="true">Typed</pre>
+
+<script>
+var output = "This test ensures that on iOS preformatted text that is editable, or inside an editing host, is not split into paragraphs, and that text markers and the caret still work there.\n\n";
+
+function label(element) {
+    return element ? (element.description || "").replace(/^AXLabel: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function text(element) {
+    if (!element)
+        return "null";
+    var value = (element.stringValue || "").replace(/^AXValue: /, "");
+    return (label(element) || value).replace(/\n/g, "\\n");
+}
+
+function collectLeaves(element, leaves, depth) {
+    if (depth > 12)
+        return leaves;
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (!child)
+            continue;
+        if (child.childrenCount)
+            collectLeaves(child, leaves, depth + 1);
+        else if (text(child).trim().length)
+            leaves.push(child);
+    }
+    return leaves;
+}
+
+function leavesWith(word) {
+    return collectLeaves(accessibilityController.rootElement, [], 0).filter(leaf => text(leaf).includes(word));
+}
+
+function describe(word) {
+    output += `${word}: ${leavesWith(word).map(leaf => `"${text(leaf)}"`).join(", ")}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => leavesWith("Toggled").length == 2);
+        for (var word of ["Editable", "Inside", "Div", "Island", "Outside", "Toggled"])
+            describe(word);
+
+        output += "\nToggling editability with the cursor on a paragraph:\n";
+        var held = leavesWith("Toggled two")[0];
+        var toggled = document.getElementById("toggled");
+        toggled.contentEditable = "true";
+        await waitFor(() => leavesWith("Toggled").length == 1);
+        describe("Toggled");
+        output += `    held paragraph now: label "${label(held)}", container ${held.parentElement() ? "set" : "null"}\n`;
+        toggled.removeAttribute("contenteditable");
+        await waitFor(() => leavesWith("Toggled").length == 2);
+        describe("Toggled");
+
+        output += "\nEditing an editable pre:\n";
+        document.getElementById("editable-pre").firstChild.appendData("\n\nEditable three.");
+        await waitFor(() => leavesWith("Editable three").length);
+        describe("Editable");
+        var typed = document.getElementById("typed");
+        typed.focus();
+        getSelection().collapse(typed.firstChild, typed.firstChild.length);
+        for (var insertion of ["\n", "\n", "Second", "\n", "\n", "Third"]) {
+            document.execCommand("insertText", false, insertion);
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        await waitFor(() => leavesWith("Third").length);
+        describe("Typed");
+        describe("Second");
+        var third = leavesWith("Third")[0];
+        var thirdRange = third.textMarkerRangeForElement(third);
+        output += `    element for the start of "Third": "${text(third.accessibilityElementForTextMarker(third.startTextMarkerForTextMarkerRange(thirdRange)))}"\n`;
+        output += `    line at the start of "Third": "${third.stringForTextMarkerRange(third.lineTextMarkerRangeForTextMarker(third.startTextMarkerForTextMarkerRange(thirdRange)))}"\n`;
+        typed.blur();
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

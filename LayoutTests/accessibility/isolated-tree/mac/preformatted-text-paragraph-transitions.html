@@ -1,0 +1,124 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre id="merged">First merged.
+
+Second merged.</pre>
+<pre id="unstyled">First unstyled.
+
+Second unstyled.</pre>
+<pre id="editable">First editable.
+
+Second editable.</pre>
+<pre id="toggled">First toggled.
+
+Second toggled.</pre>
+<pre id="unsplit">First unsplit.
+
+Second unsplit.</pre>
+<pre id="direct">First direct.
+
+Second direct.</pre>
+
+<script>
+var output = "This test ensures that preformatted text that stops being split into paragraph elements (its paragraphs merge, it loses white-space: pre, it becomes editable) drops them, and that text edited while it has no renderer is split by its new paragraphs.\n\n";
+
+var webArea;
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function role(element) {
+    return element ? (element.role || "").replace("AXRole: ", "") : "null";
+}
+
+function children(id) {
+    var pre = accessibilityController.accessibleElementById(id);
+    if (!pre)
+        return "no element";
+    var result = [];
+    for (var i = 0; i < pre.childrenCount; ++i)
+        result.push(`${role(pre.childAtIndex(i))} "${value(pre.childAtIndex(i))}"`);
+    return result.join(", ");
+}
+
+function describeHeld(label, element) {
+    var parent = element.parentElement();
+    output += `${label}: held paragraph role "${role(element)}", value "${value(element)}", parent ${parent ? role(parent) : "null"}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        webArea = accessibilityController.rootElement.childAtIndex(0);
+        var ids = ["merged", "unstyled", "editable", "toggled", "unsplit"];
+        await waitFor(() => ids.every(id => accessibilityController.accessibleElementById(id).childrenCount == 2));
+        var held = { };
+        for (var id of ids)
+            held[id] = accessibilityController.accessibleElementById(id).childAtIndex(1);
+
+        document.getElementById("merged").firstChild.data = "First merged.\nSecond merged.";
+        await waitFor(() => accessibilityController.accessibleElementById("merged").childrenCount == 1);
+        output += `(a) one paragraph left: ${children("merged")}\n`;
+        describeHeld("(a)", held.merged);
+
+        document.getElementById("unstyled").style.whiteSpace = "normal";
+        await waitFor(() => accessibilityController.accessibleElementById("unstyled").childrenCount == 1);
+        output += `(b) white-space: normal: ${children("unstyled")}\n`;
+        describeHeld("(b)", held.unstyled);
+
+        document.getElementById("editable").contentEditable = "true";
+        await waitFor(() => accessibilityController.accessibleElementById("editable").childrenCount == 1);
+        output += `(c) contenteditable: ${children("editable")}\n`;
+        describeHeld("(c)", held.editable);
+
+        var toggled = document.getElementById("toggled");
+        toggled.style.display = "none";
+        await waitFor(() => !accessibilityController.accessibleElementById("toggled"));
+        toggled.firstChild.data = "First toggled.\n\nSecond toggled.\n\nThird toggled.";
+        toggled.style.display = "";
+        await waitFor(() => accessibilityController.accessibleElementById("toggled") && accessibilityController.accessibleElementById("toggled").childrenCount >= 2);
+        output += `(d) display: none, three paragraphs, display: block: ${children("toggled")}\n`;
+
+        var unsplit = document.getElementById("unsplit");
+        unsplit.style.display = "none";
+        await waitFor(() => !accessibilityController.accessibleElementById("unsplit"));
+        unsplit.firstChild.data = "Only unsplit.";
+        unsplit.style.display = "";
+        await waitFor(() => accessibilityController.accessibleElementById("unsplit") && value(accessibilityController.accessibleElementById("unsplit").childAtIndex(0)).startsWith("Only"));
+        output += `(e) display: none, one paragraph, display: block: ${children("unsplit")}\n`;
+        describeHeld("(e)", held.unsplit);
+
+        document.getElementById("unstyled").style.whiteSpace = "";
+        document.getElementById("editable").contentEditable = "false";
+        await waitFor(() => accessibilityController.accessibleElementById("unstyled").childrenCount == 2 && accessibilityController.accessibleElementById("editable").childrenCount == 2);
+        output += `(f) split again: ${children("unstyled")} | ${children("editable")}\n`;
+
+        // Resolve a marker in a new paragraph before anything asks for the children of the text.
+        var direct = document.getElementById("direct");
+        direct.firstChild.data = "First direct.\n\nSecond direct.\n\nThird direct.";
+        var elementForMarker;
+        await waitFor(() => {
+            var range = webArea.textMarkerRangeForElement(webArea);
+            var text = webArea.stringForTextMarkerRange(range);
+            if (!text.includes("Third direct."))
+                return false;
+            var marker = webArea.textMarkerForIndex(webArea.indexForTextMarker(webArea.startTextMarkerForTextMarkerRange(range)) + text.indexOf("Third direct.") + 2);
+            elementForMarker = webArea.accessibilityElementForTextMarker(marker);
+            return value(elementForMarker) == "Third direct.";
+        });
+        output += `(g) element for a marker in a new paragraph: ${value(elementForMarker)}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

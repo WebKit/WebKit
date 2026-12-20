@@ -1,0 +1,24 @@
+This test ensures that on iOS hit testing a preformatted paragraph element inside a scrolled scroll container finds the paragraph under the point.
+
+Not scrolled:
+    Scrolled paragraph one.: Scrolled paragraph one.
+    Scrolled paragraph two.: Scrolled paragraph two.
+
+Scroll container scrolled by 120px:
+    Scrolled paragraph four.: Scrolled paragraph four.
+    Scrolled paragraph five.: Scrolled paragraph five.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Scrolled paragraph one.
+
+Scrolled paragraph two.
+
+Scrolled paragraph three.
+
+Scrolled paragraph four.
+
+Scrolled paragraph five.
+
+Scrolled paragraph six.

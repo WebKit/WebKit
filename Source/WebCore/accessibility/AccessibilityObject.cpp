@@ -46,6 +46,7 @@
 #include "AccessibilityObjectInlines.h"
 #include "AccessibilityRenderObject.h"
 #include "AccessibilityScrollView.h"
+#include "AccessibilityTextSegment.h"
 #include "BoundaryPointInlines.h"
 #include "CachedImage.h"
 #include "Chrome.h"
@@ -442,6 +443,11 @@ Vector<AXTextMarkerRange> AccessibilityObject::misspellingRanges() const
     AXTRACE("AccessibilityObject::misspellingRanges"_s);
 
     RefPtr node = this->node();
+    if (!node) {
+        // Mock objects such as text segments have no node of their own, only a range of one.
+        if (auto range = simpleRange())
+            node = range->start.container.ptr();
+    }
     if (!node)
         return { };
 
@@ -982,7 +988,7 @@ static std::optional<SimpleRange> rangeClosestToRange(const SimpleRange& referen
 
 std::optional<SimpleRange> AccessibilityObject::rangeOfStringClosestToRangeInDirection(const SimpleRange& referenceRange, AccessibilitySearchDirection searchDirection, const Vector<String>& searchStrings) const
 {
-    RefPtr frame = this->frame();
+    RefPtr frame = protect(referenceRange.start.document())->frame();
     if (!frame)
         return std::nullopt;
 
@@ -1042,6 +1048,9 @@ bool AccessibilityObject::writingToolsAvailable() const
 
 std::optional<SimpleRange> AccessibilityObject::simpleRange() const
 {
+    if (RefPtr segment = dynamicDowncast<AccessibilityTextSegment>(*this))
+        return segment->segmentRange();
+
     RefPtr node = this->node();
     if (!node)
         return std::nullopt;
@@ -2410,6 +2419,10 @@ String AccessibilityObject::textContentPrefixFromListMarker() const
 
 bool AccessibilityObject::shouldCacheStringValue() const
 {
+    // A segment's text is computed from its text object's runs, so it stays current as they change.
+    if (isTextSegment())
+        return false;
+
     if (!isStaticText()) {
         // Quick non-virtual exit path (this only checks m_role — renderer() is virtual).
         return true;
@@ -3649,6 +3662,11 @@ CheckedPtr<RenderObject> AccessibilityObject::rendererOrNearestAncestor() const
 
 const Style::ComputedStyle* AccessibilityObject::style() const
 {
+    if (RefPtr segment = dynamicDowncast<AccessibilityTextSegment>(*this)) {
+        RefPtr textObject = segment->textObject();
+        return textObject ? textObject->style() : nullptr;
+    }
+
     if (auto* renderer = this->renderer()) {
         if (auto* renderText = dynamicDowncast<RenderText>(*renderer)) {
             // Trying to get the style from a RenderText that has no parent (e.g. because it hasn't been
@@ -4366,7 +4384,12 @@ void AccessibilityObject::scrollToMakeVisible(const ScrollRectToVisibleOptions& 
     if (isScrollArea() && parentObject())
         parentObject()->scrollToMakeVisible();
 
-    if (auto* renderer = this->renderer())
+    CheckedPtr renderer = this->renderer();
+    if (!renderer && isTextSegment()) {
+        if (RefPtr textObject = downcast<AccessibilityTextSegment>(*this).textObject())
+            renderer = textObject->renderer();
+    }
+    if (renderer)
         LocalFrameView::scrollRectToVisible(boundingBoxRect(), *renderer, false, options);
 }
 

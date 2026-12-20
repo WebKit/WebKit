@@ -1,0 +1,21 @@
+This test ensures that a paragraph of preformatted text below the fold reports itself as off screen and can be scrolled into view.
+
+"First paragraph, at the top." on screen: true
+"Far paragraph, three thousand pixels down." on screen: false
+scrollY before: 0
+scrolled down: true
+"Far paragraph, three thousand pixels down." on screen after scrolling to it: true
+"First paragraph, at the top." on screen after scrolling to the far paragraph: false
+scrollY after scrolling back to the first paragraph: 0
+"First paragraph, at the top." on screen: true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+First paragraph, at the top.
+
+Second paragraph, at the top.
+
+Far paragraph, three thousand pixels down.
+
+Last paragraph.

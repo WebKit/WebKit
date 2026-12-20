@@ -1,0 +1,36 @@
+This test ensures that preformatted text that stops being split into paragraph elements (its paragraphs merge, it loses white-space: pre, it becomes editable) drops them, and that text edited while it has no renderer is split by its new paragraphs.
+
+(a) one paragraph left: AXStaticText "First merged.\nSecond merged."
+(a): held paragraph role "", value "", parent null
+(b) white-space: normal: AXStaticText "First unstyled. Second unstyled."
+(b): held paragraph role "", value "", parent null
+(c) contenteditable: AXStaticText "First editable.\n\nSecond editable."
+(c): held paragraph role "", value "", parent null
+(d) display: none, three paragraphs, display: block: AXStaticText "First toggled.", AXStaticText "Second toggled.", AXStaticText "Third toggled."
+(e) display: none, one paragraph, display: block: AXStaticText "Only unsplit."
+(e): held paragraph role "", value "", parent null
+(f) split again: AXStaticText "First unstyled.", AXStaticText "Second unstyled." | AXStaticText "First editable.", AXStaticText "Second editable."
+(g) element for a marker in a new paragraph: Third direct.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+First merged.
+Second merged.
+First unstyled.
+
+Second unstyled.
+First editable.
+
+Second editable.
+First toggled.
+
+Second toggled.
+
+Third toggled.
+Only unsplit.
+First direct.
+
+Second direct.
+
+Third direct.

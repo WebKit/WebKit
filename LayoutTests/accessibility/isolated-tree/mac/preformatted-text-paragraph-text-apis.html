@@ -1,0 +1,86 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+pre { font: 16px monospace; }
+#styled { font-weight: bold; font-style: italic; color: rgb(200, 0, 0); text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<p id="before">Plain text before.</p>
+<pre id="styled">Bold italic red first paragraph.
+
+Bold italic red second paragraph.</pre>
+<p id="between">Plain text between.</p>
+<div id="clickable" onclick="clicks++">
+<pre id="message">First paragraph of the message.
+
+Second paragraph with a tezt typo.
+
+Third paragraph of the message.</pre>
+</div>
+
+<script>
+var output = "This test ensures that the style, selection, search, press and character index APIs of a preformatted paragraph element answer for its text.\n\n";
+
+var clicks = 0;
+var webArea;
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function search(start, key) {
+    var found = webArea.uiElementForSearchPredicate(start, true, key, "", false, false);
+    return found && value(found).length ? value(found) : (found ? found.role.replace("AXRole: ", "") + " " + found.domIdentifier : "null");
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        webArea = accessibilityController.rootElement.childAtIndex(0);
+        await waitFor(() => accessibilityController.accessibleElementById("styled").childrenCount == 2 && accessibilityController.accessibleElementById("message").childrenCount == 3);
+        var before = accessibilityController.accessibleElementById("before").childAtIndex(0);
+        var styledFirst = accessibilityController.accessibleElementById("styled").childAtIndex(0);
+        var message = accessibilityController.accessibleElementById("message");
+        var second = message.childAtIndex(1);
+
+        output += "Style searches:\n";
+        output += `    bold after the first styled paragraph: ${search(styledFirst, "AXBoldFontSearchKey")}\n`;
+        output += `    italic after the first styled paragraph: ${search(styledFirst, "AXItalicFontSearchKey")}\n`;
+        output += `    underline after the first styled paragraph: ${search(styledFirst, "AXUnderlineSearchKey")}\n`;
+        output += `    font color change after "Plain text before.": ${search(before, "AXFontColorChangeSearchKey")}\n`;
+        output += `    font color change after the first styled paragraph: ${search(styledFirst, "AXFontColorChangeSearchKey")}\n`;
+        output += `    style change after the first styled paragraph: ${search(styledFirst, "AXStyleChangeSearchKey")}\n`;
+        output += "\nMisspelling search from the start of the page:\n";
+        output += `    ${search(null, "AXMisspelledWordSearchKey")}\n`;
+
+        output += "\nSelection set on the second paragraph:\n";
+        var secondRange = second.textMarkerRangeForElement(second);
+        var wordRange = second.textMarkerRangeForRange(7, 9);
+        output += `    marker range for (7, 9) relative to the paragraph: "${second.stringForTextMarkerRange(wordRange)}"\n`;
+        second.setSelectedTextMarkerRange(wordRange);
+        await waitFor(() => window.getSelection().toString().length > 0);
+        output += `    DOM selection: "${window.getSelection().toString()}"\n`;
+        await waitFor(() => second.selectedTextMarkerRange() && second.stringForTextMarkerRange(second.selectedTextMarkerRange()) == "paragraph");
+        output += `    selected text marker range of the paragraph: "${second.stringForTextMarkerRange(second.selectedTextMarkerRange())}"\n`;
+
+        output += "\nText search inside the second paragraph:\n";
+        var found = second.searchTextWithCriteria("typo", "AXSearchTextStartFromBegin", "AXSearchTextDirectionForward");
+        output += `    found: ${found && found.length ? second.stringForTextMarkerRange(found[0]) : "nothing"}\n`;
+
+        output += "\nPress on the third paragraph:\n";
+        message.childAtIndex(2).press();
+        await waitFor(() => clicks > 0);
+        output += `    clicks on the container: ${clicks}\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

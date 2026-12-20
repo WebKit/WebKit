@@ -1,0 +1,25 @@
+This test ensures that on iOS preformatted text that stops being split into paragraph elements drops them, and that text edited while it has no renderer is split by its new paragraphs.
+
+(a) one paragraph left: held paragraph label "", container null
+(b) white-space: normal: held paragraph label "", container null
+(c) contenteditable: held paragraph label "", container null
+(d) display: none, three paragraphs, display: block: First toggled. | Second toggled. | Third toggled.
+(e) display: none, one paragraph, display: block: held paragraph label "", container null
+
+Leaves now: First merged.\nSecond merged. | First unstyled. Second unstyled. | First editable.\n\nSecond editable. | First toggled. | Second toggled. | Third toggled. | Only unsplit.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+First merged.
+Second merged.
+First unstyled. Second unstyled.
+First editable.
+
+Second editable.
+First toggled.
+
+Second toggled.
+
+Third toggled.
+Only unsplit.

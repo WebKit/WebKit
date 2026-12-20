@@ -42,6 +42,7 @@
 #include "AccessibilityObjectInlines.h"
 #include "AccessibilitySVGObject.h"
 #include "AccessibilitySpinButton.h"
+#include "AccessibilityTextSegment.h"
 #include "BorderShapePainter.h"
 #include "CachedImage.h"
 #include "Chrome.h"
@@ -195,6 +196,9 @@ Ref<AccessibilityRenderObject> AccessibilityRenderObject::create(AXID axID, Node
 void AccessibilityRenderObject::detachRemoteParts(AccessibilityDetachmentType detachmentType)
 {
     AccessibilityNodeObject::detachRemoteParts(detachmentType);
+
+    if (detachmentType != AccessibilityDetachmentType::CacheDestroyed)
+        removeTextSegments();
 
     detachRemoteSVGRoot();
     m_renderer = nullptr;
@@ -1074,6 +1078,23 @@ static bool hasContentChildNode(const Node& node)
 }
 
 bool AccessibilityRenderObject::computeIsIgnored() const
+{
+    bool isIgnored = computeIsIgnoredIgnoringTextSegments();
+    if (!hasTextSegments())
+        return isIgnored;
+
+    // The paragraphs are exposed instead of this object, and are ignored exactly when it would be.
+    if (hasRareData()) {
+        auto segments = rareData()->textSegments();
+        for (Ref segment : segments) {
+            if (std::optional segmentIsIgnored = segment->cachedIsIgnored(); segmentIsIgnored && *segmentIsIgnored != isIgnored)
+                segment->recomputeIsIgnored();
+        }
+    }
+    return true;
+}
+
+bool AccessibilityRenderObject::computeIsIgnoredIgnoringTextSegments() const
 {
 #if ASSERT_ENABLED
     AX_ASSERT(m_initialized);
@@ -2374,6 +2395,19 @@ RefPtr<AccessibilityObject> AccessibilityRenderObject::elementAccessibilityHitTe
     if (isSVGImage())
         return remoteSVGElementHitTest(point);
 
+    if (CheckedPtr renderText = dynamicDowncast<RenderText>(m_renderer); renderText && hasTextSegments()) {
+        // Text runs are positioned in the scrolled contents of the containing block.
+        if (CheckedPtr containingBlock = renderText->containingBlock()) {
+            LayoutPoint localPoint { containingBlock->absoluteToLocal(FloatPoint(point), MapCoordinatesMode::UseTransforms) };
+            containingBlock->offsetForContents(localPoint);
+            auto position = renderText->positionForPoint(localPoint, HitTestSource::User);
+            if (position.containerNode() == node()) {
+                if (RefPtr segment = textSegmentForDOMOffset(position.computeOffsetInContainerNode()))
+                    return segment;
+            }
+        }
+    }
+
     if (role() == AccessibilityRole::ListBox) {
         if (CheckedPtr renderListBox = dynamicDowncast<RenderListBox>(m_renderer.get())) {
             LayoutRect parentRect = boundingBoxRect();
@@ -3048,6 +3082,182 @@ void AccessibilityRenderObject::updateRoleAfterChildrenCreation()
     }
 }
 
+static bool isNameFromContentsAncestor(Element& element)
+{
+    if (element.isLink())
+        return true;
+
+    switch (element.elementName()) {
+    case ElementName::HTML_button:
+    case ElementName::HTML_h1:
+    case ElementName::HTML_h2:
+    case ElementName::HTML_h3:
+    case ElementName::HTML_h4:
+    case ElementName::HTML_h5:
+    case ElementName::HTML_h6:
+    case ElementName::HTML_label:
+    case ElementName::HTML_legend:
+    case ElementName::HTML_option:
+    case ElementName::HTML_summary:
+        return true;
+    default:
+        break;
+    }
+    return hasAnyRole(element, { "button"_s, "checkbox"_s, "heading"_s, "link"_s, "menuitem"_s, "menuitemcheckbox"_s, "menuitemradio"_s, "option"_s, "radio"_s, "switch"_s, "tab"_s, "treeitem"_s });
+}
+
+// The paragraphs of the text if it should be exposed one paragraph at a time: preformatted text with at least
+// two paragraphs separated by blank lines, that isn't editable, inside an editing host (also not in a non-editable
+// island of one) or part of an accessible name computed from contents.
+static Vector<CharacterRange> preformattedTextSegmentRanges(const RenderText& renderText)
+{
+    if (!AXObjectCache::isAXPreformattedTextSegmentsEnabled() || !renderText.style().preserveNewline())
+        return { };
+
+    RefPtr textNode = renderText.textNode();
+    if (!textNode || textNode->hasEditableStyle() || textNode->isInUserAgentShadowTree())
+        return { };
+
+    if (auto* fragment = dynamicDowncast<RenderTextFragment>(renderText); fragment && fragment->firstLetter())
+        return { };
+
+    for (Ref ancestor : ancestorsOfType<Element>(*textNode)) {
+        if (isNameFromContentsAncestor(ancestor) || ancestor->hasEditableStyle())
+            return { };
+    }
+    return preformattedParagraphRanges(textNode->data());
+}
+
+const Vector<CharacterRange>& AccessibilityRenderObject::textSegmentRanges() const
+{
+    static NeverDestroyed<const Vector<CharacterRange>> noRanges;
+    CheckedPtr renderText = dynamicDowncast<RenderText>(m_renderer);
+    if (!renderText || !AXObjectCache::isAXPreformattedTextSegmentsEnabled() || !renderText->style().preserveNewline())
+        return noRanges.get();
+
+    if (hasRareData() && rareData()->textSegmentRangesAreValid())
+        return rareData()->textSegmentRanges();
+
+    CheckedRef ensuredRareData = const_cast<AccessibilityRenderObject*>(this)->ensureRareData();
+    ensuredRareData->setTextSegmentRanges(preformattedTextSegmentRanges(*renderText));
+    return rareData()->textSegmentRanges();
+}
+
+bool AccessibilityRenderObject::canHaveChildren() const
+{
+    if (hasTextSegments())
+        return true;
+    return AccessibilityNodeObject::canHaveChildren();
+}
+
+void AccessibilityRenderObject::addTextSegmentChildren()
+{
+    const auto& ranges = textSegmentRanges();
+    CheckedPtr rareData = this->rareData();
+    if (!rareData)
+        return;
+
+    CheckedPtr cache = axObjectCache();
+    if (!cache)
+        return;
+
+    auto& segments = rareData->textSegments();
+    // Reuse the existing segments in order, so their identity survives edits to the text.
+    while (segments.size() > ranges.size()) {
+        Ref segment = segments.takeLast();
+        cache->remove(segment->objectID());
+        segment->setParent(nullptr);
+    }
+
+    for (size_t i = 0; i < ranges.size(); ++i) {
+        if (i == segments.size())
+            segments.append(cache->createTextSegment(i));
+        Ref segment = segments[i];
+        segment->setParent(this);
+        addChild(segment.get(), DescendIfIgnored::No);
+    }
+}
+
+void AccessibilityRenderObject::removeTextSegments()
+{
+    CheckedPtr rareData = this->rareData();
+    if (!rareData || rareData->textSegments().isEmpty())
+        return;
+
+    rareData->invalidateTextSegmentRanges();
+    CheckedPtr cache = axObjectCache();
+    for (Ref segment : std::exchange(rareData->textSegments(), { })) {
+        if (cache)
+            cache->remove(segment->objectID());
+        segment->setParent(nullptr);
+    }
+    clearChildren();
+}
+
+AccessibilityTextSegment* AccessibilityRenderObject::textSegmentForDOMOffset(unsigned offset) const
+{
+    if (!hasTextSegments())
+        return nullptr;
+
+    // Make sure the segments match the current paragraphs.
+    const_cast<AccessibilityRenderObject*>(this)->children();
+    if (!hasRareData() || rareData()->textSegments().isEmpty())
+        return nullptr;
+
+    const auto& segments = rareData()->textSegments();
+    const auto& ranges = textSegmentRanges();
+    for (size_t i = std::min(segments.size(), ranges.size()); i > 1; --i) {
+        if (ranges[i - 1].location <= offset)
+            return segments[i - 1].ptr();
+    }
+    return segments[0].ptr();
+}
+
+AXCoreObject* AccessibilityRenderObject::textSegmentContainingOffset(unsigned offset) const
+{
+    return textSegmentForDOMOffset(offset);
+}
+
+void AccessibilityRenderObject::updateTextSegments()
+{
+    CheckedPtr rareData = this->rareData();
+    CheckedPtr renderText = dynamicDowncast<RenderText>(m_renderer);
+    if (!renderText || (!rareData && !renderText->style().preserveNewline()))
+        return;
+
+    auto previousRanges = rareData && rareData->textSegmentRangesAreValid() ? rareData->textSegmentRanges() : Vector<CharacterRange> { };
+    if (rareData)
+        rareData->invalidateTextSegmentRanges();
+
+    const auto& ranges = textSegmentRanges();
+    CheckedPtr cache = axObjectCache();
+    if (!cache)
+        return;
+
+    rareData = this->rareData();
+    if (!rareData)
+        return;
+
+    if (ranges.isEmpty()) {
+        if (!rareData->textSegments().isEmpty()) {
+            removeTextSegments();
+            recomputeIsIgnored();
+            cache->childrenChanged(this);
+        }
+        return;
+    }
+
+    const auto& segments = rareData->textSegments();
+    size_t reusedCount = std::min({ segments.size(), ranges.size(), previousRanges.size() });
+    for (size_t i = 0; i < reusedCount; ++i) {
+        if (previousRanges[i] != ranges[i])
+            cache->textSegmentRangeChanged(protect(segments[i]).get());
+    }
+
+    if (segments.size() != ranges.size())
+        cache->childrenChanged(this);
+}
+
 void AccessibilityRenderObject::addChildren()
 {
     if (!renderer()) [[unlikely]] {
@@ -3082,6 +3292,11 @@ void AccessibilityRenderObject::addChildren()
         return;
     }
 #endif
+
+    if (is<RenderText>(*m_renderer)) {
+        addTextSegmentChildren();
+        return;
+    }
 
     auto addChildIfNeeded = [this](AccessibilityObject& object) {
 #if USE(ATSPI)
@@ -3251,7 +3466,7 @@ bool AccessibilityRenderObject::hasPlainText() const
 
 bool AccessibilityRenderObject::hasSameFont(AXCoreObject& object)
 {
-    CheckedPtr renderer = object.renderer();
+    CheckedPtr renderer = AccessibilityTextSegment::styleSource(object)->renderer();
     if (!m_renderer || !renderer)
         return false;
 
@@ -3276,7 +3491,7 @@ ApplePayButtonType AccessibilityRenderObject::applePayButtonType() const
 
 bool AccessibilityRenderObject::hasSameFontColor(AXCoreObject& object)
 {
-    CheckedPtr renderer = object.renderer();
+    CheckedPtr renderer = AccessibilityTextSegment::styleSource(object)->renderer();
     if (!m_renderer || !renderer)
         return false;
 
@@ -3285,7 +3500,7 @@ bool AccessibilityRenderObject::hasSameFontColor(AXCoreObject& object)
 
 bool AccessibilityRenderObject::hasSameStyle(AXCoreObject& object)
 {
-    CheckedPtr renderer = object.renderer();
+    CheckedPtr renderer = AccessibilityTextSegment::styleSource(object)->renderer();
     if (!m_renderer || !renderer)
         return false;
 

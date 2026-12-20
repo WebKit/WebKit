@@ -721,6 +721,18 @@ PlatformRoleMap createPlatformRoleMap()
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
 std::optional<AXTextMarkerRange> markerRangeFrom(NSRange range, const AXCoreObject& object)
 {
+    if (object.isTextSegment()) {
+        // A segment's text is contiguous in its text object's runs, so offsets into it map directly.
+        auto segmentRange = object.textMarkerRange();
+        if (!segmentRange || segmentRange.start().objectID() != segmentRange.end().objectID())
+            return std::nullopt;
+        unsigned segmentStart = segmentRange.start().offset();
+        unsigned segmentLength = segmentRange.end().offset() - segmentStart;
+        unsigned location = std::min<NSUInteger>(range.location, segmentLength);
+        unsigned length = std::min<NSUInteger>(range.length, segmentLength - location);
+        return AXTextMarkerRange { segmentRange.start().treeID(), segmentRange.start().objectID(), segmentStart + location, segmentStart + location + length };
+    }
+
     std::optional stopAtID = object.idOfNextSiblingIncludingIgnoredOrParent();
     if (object.stitchGroupIfRepresentative()) {
         // The range can span every member, and members may be nested in inline wrappers (e.g. <strong>),

@@ -201,6 +201,28 @@ std::optional<NSRange> AXIsolatedObject::visibleCharacterRange() const
     }
 
     const auto& mostRecentlyPaintedText = tree->mostRecentlyPaintedText();
+    if (isTextSegment()) {
+        // A segment's text is a range of its text object's runs, so intersect it with the text object's painted lines.
+        RefPtr textObject = parentObject();
+        const auto* runs = textObject ? textObject->textRuns() : nullptr;
+        std::optional renderedRange = textSegmentRenderedRange();
+        if (!runs || !renderedRange)
+            return { };
+        if (mostRecentlyPaintedText.isEmpty())
+            return NSMakeRange(0, renderedRange->length);
+
+        auto paintedRange = mostRecentlyPaintedText.getOptional(textObject->objectID());
+        if (!paintedRange)
+            return NSMakeRange(0, 0);
+        uint64_t paintedStart = paintedRange->startLineIndex ? runs->runLengthSumTo(paintedRange->startLineIndex - 1) : 0;
+        uint64_t paintedEnd = runs->runLengthSumTo(paintedRange->endLineIndex);
+        uint64_t start = std::max(paintedStart, renderedRange->location);
+        uint64_t end = std::min(paintedEnd, renderedRange->location + renderedRange->length);
+        if (end <= start)
+            return NSMakeRange(0, 0);
+        return NSMakeRange(start - renderedRange->location, end - start);
+    }
+
     if (mostRecentlyPaintedText.isEmpty()) {
         // If nothing has been painted, but the viewport is not empty (evidenced by us not early-returning above),
         // assume a paint just hasn't happened yet and consider everything to be visible.
@@ -281,6 +303,15 @@ AXTextMarkerRange AXIsolatedObject::textMarkerRange() const
     if (isSecureField()) {
         // FIXME: return a null range to match non ITM behavior, but this should be revisited since we should return ranges for secure fields.
         return { };
+    }
+
+    if (isTextSegment()) {
+        // A segment's text is a range of its text object's runs, and the text object anchors its markers.
+        RefPtr textObject = parentObject();
+        std::optional renderedRange = textSegmentRenderedRange();
+        if (!textObject || !renderedRange)
+            return { };
+        return { AXTextMarker { *textObject, static_cast<unsigned>(renderedRange->location) }, AXTextMarker { *textObject, static_cast<unsigned>(renderedRange->location + renderedRange->length) } };
     }
 
     if (std::optional stitchGroup = stitchGroupIfRepresentative()) {

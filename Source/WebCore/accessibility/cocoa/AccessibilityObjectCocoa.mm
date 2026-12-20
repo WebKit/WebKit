@@ -30,6 +30,7 @@
 #if PLATFORM(COCOA)
 
 #import "AXObjectCacheInlines.h"
+#import "AccessibilityTextSegment.h"
 #import "ChromeClient.h"
 #import "FontCascadeInlines.h"
 #import "StyleBaselineShift.h"
@@ -102,6 +103,16 @@ std::optional<NSRange> AccessibilityObject::visibleCharacterRange() const
     std::optional visibleRange = visibleCharacterRangeInternal(*range, contentRect, elementRect);
     if (!visibleRange)
         return NSMakeRange(NSNotFound, 0);
+
+    if (isTextSegment()) {
+        // The visible lines can extend past a segment's paragraph, which is part of a larger text node.
+        if (is_lt(treeOrder(visibleRange->start, range->start)))
+            visibleRange->start = range->start;
+        if (is_gt(treeOrder(visibleRange->end, range->end)))
+            visibleRange->end = range->end;
+        if (is_gt(treeOrder(visibleRange->start, visibleRange->end)))
+            return NSMakeRange(0, 0);
+    }
 
     auto characters = characterRange(elementStart, *visibleRange);
     return NSMakeRange(characters.location, characters.length);
@@ -267,7 +278,7 @@ bool AccessibilityObject::hasTextShadow() const
 
 LineDecorationStyle AccessibilityObject::lineDecorationStyle() const
 {
-    CheckedPtr renderer = this->renderer();
+    CheckedPtr renderer = AccessibilityTextSegment::styleSource(const_cast<AccessibilityObject&>(*this))->renderer();
     return renderer ? LineDecorationStyle(*renderer) : LineDecorationStyle();
 }
 

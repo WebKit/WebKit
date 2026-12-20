@@ -1,0 +1,114 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+body { margin: 8px; }
+pre { font: 16px/20px monospace; margin: 0 0 20px 40px; }
+#scroller { height: 100px; overflow: auto; }
+</style>
+</head>
+<body>
+
+<pre id="leading">
+
+
+Leading blank lines before this paragraph.
+
+Second paragraph after leading blank lines.</pre>
+<pre id="scroller">Scrolled paragraph one.
+
+Scrolled paragraph two.
+
+Scrolled paragraph three.
+
+Scrolled paragraph four.
+
+Scrolled paragraph five.
+
+Scrolled paragraph six.</pre>
+<pre id="tall"></pre>
+
+<script>
+var output = "This test ensures that the frames of preformatted paragraph elements and hit tests on them stay correct when the text starts with blank lines, when it is scrolled inside its own scroll container, and when its first lines are scrolled out of the page.\n\n";
+
+var tallText = "";
+for (var i = 1; i <= 60; ++i)
+    tallText += `Tall paragraph ${i}.\n\n`;
+document.getElementById("tall").textContent = tallText.trimEnd();
+
+function value(element) {
+    return element ? element.stringValue.replace(/^AXValue: /, "") : "null";
+}
+
+function domRect(id, text) {
+    var node = document.getElementById(id).firstChild;
+    var start = node.data.indexOf(text);
+    var range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + text.length);
+    return range.getBoundingClientRect();
+}
+
+function close(a, b) {
+    return Math.abs(a - b) <= 2;
+}
+
+function paragraph(id, text) {
+    var pre = accessibilityController.accessibleElementById(id);
+    for (var i = 0; pre && i < pre.childrenCount; ++i) {
+        var child = pre.childAtIndex(i);
+        if (value(child).startsWith(text))
+            return child;
+    }
+    return null;
+}
+
+function check(id, text, hitTest = true) {
+    var item = paragraph(id, text);
+    if (!item) {
+        output += `    ${text}: no element\n`;
+        return;
+    }
+    var rect = domRect(id, value(item));
+    var matches = close(item.pageX, rect.left + window.scrollX) && close(item.pageY, rect.top + window.scrollY) && close(item.width, rect.width) && close(item.height, rect.height);
+    var hit = hitTest ? accessibilityController.elementAtPoint(rect.left + 5 + window.scrollX, rect.top + rect.height / 2 + window.scrollY) : null;
+    output += `    ${text}: frame matches the text ${matches}` + (hitTest ? `, hit test ${hit && hit.isEqual(item) ? "finds it" : "finds " + (hit && value(hit).length ? value(hit) : (hit ? hit.role.replace("AXRole: ", "") + " " + hit.domIdentifier : "null"))}` : "") + "\n";
+    if (!matches)
+        output += `        frame (${item.pageX}, ${item.pageY}, ${item.width}, ${item.height}) text (${rect.left + window.scrollX}, ${rect.top + window.scrollY}, ${rect.width}, ${rect.height})\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => paragraph("leading", "Second") && paragraph("scroller", "Scrolled paragraph six") && paragraph("tall", "Tall paragraph 60."));
+        await waitForFrameGeometryReady();
+
+        output += "Text starting with blank lines:\n";
+        check("leading", "Leading blank lines");
+        check("leading", "Second paragraph");
+
+        var scroller = document.getElementById("scroller");
+        scroller.scrollTop = 120;
+        var fourthY = domRect("scroller", "Scrolled paragraph four.").top;
+        await waitFor(() => { var item = paragraph("scroller", "Scrolled paragraph four"); return item && close(item.pageY, fourthY + window.scrollY); });
+        output += "\nScroll container scrolled by 120px:\n";
+        check("scroller", "Scrolled paragraph four");
+        check("scroller", "Scrolled paragraph five");
+
+        var tall = document.getElementById("tall");
+        window.scrollTo(0, tall.offsetTop + 1200);
+        var targetY = domRect("tall", "Tall paragraph 32.").top + window.scrollY;
+        await waitFor(() => { var item = paragraph("tall", "Tall paragraph 32."); return item && close(item.pageY, targetY); });
+        output += "\nPage scrolled so that the first lines of the text are out of view:\n";
+        check("tall", "Tall paragraph 32.", false);
+        check("tall", "Tall paragraph 34.", false);
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

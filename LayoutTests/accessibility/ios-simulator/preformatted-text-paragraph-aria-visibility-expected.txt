@@ -1,0 +1,57 @@
+This test ensures that on iOS preformatted paragraph elements are exposed exactly when their text would be: under aria-hidden, presentational roles, inert, visibility, display, content-visibility, aria-owns and modal dialogs, and that names computed from the text don't change.
+
+Initial: Toggled one. | Toggled two. | Role none one. | Role none two. | Presentation one. | Presentation two. | Visible again one. | Visible again two. | Owned one. | Owned two. | Label one.\n\nLabel two. | Label one. | Label two. | Before description. | Description one. | Description two.
+
+Leaves of the aria-owns owner: Owned one. | Owned two.
+Button label: Label one.\n\nLabel two.
+Button hint:
+
+aria-hidden set, inert and display: none removed: Role none one. | Role none two. | Presentation one. | Presentation two. | Inert one. | Inert two. | Visible again one. | Visible again two. | Undisplayed one. | Undisplayed two. | Owned one. | Owned two. | Label one.\n\nLabel two. | Label one. | Label two. | Before description. | Description one. | Description two.
+
+aria-hidden removed: Toggled one. | Toggled two. | Role none one. | Role none two. | Presentation one. | Presentation two. | Inert one. | Inert two. | Visible again one. | Visible again two. | Undisplayed one. | Undisplayed two. | Owned one. | Owned two. | Label one.\n\nLabel two. | Label one. | Label two. | Before description. | Description one. | Description two.
+
+Modal dialog shown: Dialog one. | Dialog two.
+
+Dialog no longer modal: everything exposed
+
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Hidden one.
+
+Hidden two.
+Hidden ancestor one.
+
+Hidden ancestor two.
+Toggled one.
+
+Toggled two.
+Role none one.
+
+Role none two.
+Presentation one.
+
+Presentation two.
+Inert one.
+
+Inert two.
+Visible again one.
+
+Visible again two.
+Undisplayed one.
+
+Undisplayed two.
+X
+Label one.
+
+Label two.
+Before description. Description one.
+
+Description two.
+Owned one.
+
+Owned two.
+Dialog one.
+
+Dialog two.
