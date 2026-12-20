@@ -66,7 +66,7 @@ PrivateClickMeasurement PrivateClickMeasurement::isolatedCopy() const &
         m_sourceID,
         m_sourceSite,
         m_destinationSite,
-        m_sourceApplicationBundleID.isolatedCopy(),
+        m_sourceApplicationBundleID,
         m_timeOfAdClick,
         m_isEphemeral,
     };
@@ -84,7 +84,7 @@ PrivateClickMeasurement PrivateClickMeasurement::isolatedCopy() &&
         m_sourceID,
         WTF::move(m_sourceSite),
         WTF::move(m_destinationSite),
-        WTF::move(m_sourceApplicationBundleID).isolatedCopy(),
+        WTF::move(m_sourceApplicationBundleID),
         m_timeOfAdClick,
         m_isEphemeral,
     };

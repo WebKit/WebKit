@@ -803,7 +803,7 @@ std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(con
             return std::nullopt;
 
         if (!workerRealmMatches(m_dedicatedWorkerRealms.ensure(realmIdentifier, [&] {
-            return DedicatedWorkerRealmInfo { workerIdentifier.isolatedCopy(), ownerFrameIdentifier, ownerRealmIdentifier, ownerBrowsingContext.isolatedCopy() };
+            return DedicatedWorkerRealmInfo { workerIdentifier, ownerFrameIdentifier, ownerRealmIdentifier, ownerBrowsingContext };
         }).iterator->value))
             return std::nullopt;
 

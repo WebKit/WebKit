@@ -208,7 +208,7 @@ void NetworkRTCProvider::createResolver(LibWebRTCResolverIdentifier identifier, 
     MESSAGE_CHECK(!address.isNull());
 
     if (!isMainRunLoop()) {
-        callOnMainRunLoop([this, protectedThis = Ref { *this }, identifier, address = WTF::move(address).isolatedCopy()]() mutable {
+        callOnMainRunLoop([this, protectedThis = Ref { *this }, identifier, address = WTF::move(address)] mutable {
             if (!m_connection)
                 return;
             createResolver(identifier, WTF::move(address));
@@ -278,7 +278,7 @@ const String& NetworkRTCProvider::attributedBundleIdentifierFromPageIdentifier(W
         callOnMainRunLoopAndWait([protectedThis, &value, pageIdentifier] {
             RefPtr connection = protectedThis->m_connection.get();
             if (CheckedPtr session = connection ? connection->networkSession() : nullptr)
-                value = session->attributedBundleIdentifierFromPageIdentifier(pageIdentifier).isolatedCopy();
+                value = session->attributedBundleIdentifierFromPageIdentifier(pageIdentifier);
         });
         return value;
     }).iterator->value;
@@ -392,7 +392,7 @@ void NetworkRTCProvider::createClientTCPSocket(LibWebRTCSocketIdentifier identif
         return;
     }
 
-    callOnMainRunLoop([this, protectedThis = Ref { *this }, identifier, localAddress, remoteAddress, userAgent = WTF::move(userAgent).isolatedCopy(), options]() mutable {
+    callOnMainRunLoop([this, protectedThis = Ref { *this }, identifier, localAddress, remoteAddress, userAgent = WTF::move(userAgent), options] mutable {
         if (!m_connection)
             return;
 

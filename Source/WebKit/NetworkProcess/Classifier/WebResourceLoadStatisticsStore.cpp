@@ -136,7 +136,7 @@ WebResourceLoadStatisticsStore::WebResourceLoadStatisticsStore(NetworkSession& n
         return;
 
     if (!resourceLoadStatisticsDirectory.isEmpty()) {
-        postTask([resourceLoadStatisticsDirectory = resourceLoadStatisticsDirectory.isolatedCopy(), shouldIncludeLocalhost, sessionID = networkSession.sessionID()](auto& store) {
+        postTask([resourceLoadStatisticsDirectory, shouldIncludeLocalhost, sessionID = networkSession.sessionID()](auto& store) {
             Ref statisticsStore = ResourceLoadStatisticsStore::create(store, Ref { store.m_statisticsQueue }, shouldIncludeLocalhost, resourceLoadStatisticsDirectory, sessionID);
             store.m_statisticsStore = statisticsStore.copyRef();
 
@@ -1138,7 +1138,7 @@ void WebResourceLoadStatisticsStore::dumpResourceLoadStatistics(CompletionHandle
 
     postTask([completionHandler = WTF::move(completionHandler)](auto& store) mutable {
         auto innerCompletionHandler = [completionHandler = WTF::move(completionHandler)](const String& result) mutable {
-            postTaskReply([result = result.isolatedCopy(), completionHandler = WTF::move(completionHandler)]() mutable {
+            postTaskReply([result = String { result }, completionHandler = WTF::move(completionHandler)] mutable {
                 completionHandler(WTF::move(result));
             });
         };

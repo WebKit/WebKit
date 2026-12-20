@@ -40,7 +40,7 @@ Ref<StorageSyncManager> StorageSyncManager::create(const String& path)
 
 StorageSyncManager::StorageSyncManager(const String& path)
     : m_thread(makeUnique<StorageThread>())
-    , m_path(path.isolatedCopy())
+    , m_path(path)
 {
     ASSERT(isMainThread());
     ASSERT(!m_path.isEmpty());

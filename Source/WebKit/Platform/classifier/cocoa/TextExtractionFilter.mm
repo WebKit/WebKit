@@ -108,7 +108,7 @@ void TextExtractionFilter::shouldFilter(const String& text, CompletionHandler<vo
     if (textLength <= chunkSize)
         return completionHandler(false);
 
-    m_modelQueue->dispatch([protectedThis = Ref { *this }, text = text.isolatedCopy(), completionHandler = WTF::move(completionHandler), textLength] mutable {
+    m_modelQueue->dispatch([protectedThis = Ref { *this }, text, completionHandler = WTF::move(completionHandler), textLength] mutable {
         RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), result = protectedThis->shouldFilter(text), textLength] mutable {
             if (result)
                 RELEASE_LOG_INFO(TextExtraction, "Classifier filtered out %{public}u characters", textLength);

@@ -185,7 +185,7 @@ void NetworkScriptSourceProfiler::profileIfAllowed(NetworkConnectionToWebProcess
         return;
 
     auto scripts = WTF::map(WTF::move(sources), [](ProfiledScriptSource&& source) {
-        return ScriptToProfile { source.type, WTF::move(source.sourceURL).isolatedCopy(), WTF::move(source.source).isolatedCopy(), source.originalSize, WTF::move(source.pageURL).isolatedCopy(), WTF::move(source.frameURL).isolatedCopy() };
+        return ScriptToProfile { source.type, WTF::move(source.sourceURL), WTF::move(source.source), source.originalSize, WTF::move(source.pageURL), WTF::move(source.frameURL) };
     });
     if (scripts.isEmpty())
         return;

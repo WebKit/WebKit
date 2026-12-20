@@ -226,7 +226,7 @@ WebSocketChannel::ConnectStatus WebSocketChannel::connect(const URL& url, const 
 
         // The only main thread work a worker channel does: snapshot what the handshake needs from
         // the Document, then hand it back so the channel can talk to the network process itself.
-        loaderProxy->postTaskToLoader([weakThis = ThreadSafeWeakPtr<WebSocketChannel> { *this }, contextIdentifier = *m_workerContextIdentifier, url, protocol = protocol.isolatedCopy(), progressIdentifier = progressIdentifier()](ScriptExecutionContext& context) mutable {
+        loaderProxy->postTaskToLoader([weakThis = ThreadSafeWeakPtr<WebSocketChannel> { *this }, contextIdentifier = *m_workerContextIdentifier, url, protocol = String { protocol }, progressIdentifier = progressIdentifier()](ScriptExecutionContext& context) mutable {
             ASSERT(isMainRunLoop());
 
             RefPtr channel = weakThis;
@@ -239,7 +239,7 @@ WebSocketChannel::ConnectStatus WebSocketChannel::connect(const URL& url, const 
 
             if (RefPtr frame = document.frame(); frame && MixedContentChecker::shouldBlockRequest(*frame, url)) {
                 auto errorMessage = makeString("The page at "_s, document.url().stringCenterEllipsizedToLength(), " was blocked from connecting insecurely to "_s, url.stringCenterEllipsizedToLength(), " either because the protocol is insecure or the page is embedded from an insecure page."_s);
-                ScriptExecutionContext::postTaskTo(contextIdentifier, [weakThis = WTF::move(weakThis), errorMessage = WTF::move(errorMessage).isolatedCopy()](ScriptExecutionContext&) mutable {
+                ScriptExecutionContext::postTaskTo(contextIdentifier, [weakThis = WTF::move(weakThis), errorMessage = WTF::move(errorMessage)](ScriptExecutionContext&) mutable {
                     if (RefPtr channel = weakThis)
                         channel->fail(WTF::move(errorMessage));
                 });
@@ -251,7 +251,7 @@ WebSocketChannel::ConnectStatus WebSocketChannel::connect(const URL& url, const 
                 if (RefPtr channel = weakThis)
                     channel->logErrorMessage(context, errorMessage);
 
-                ScriptExecutionContext::postTaskTo(contextIdentifier, [weakThis = WTF::move(weakThis), errorMessage = WTF::move(errorMessage).isolatedCopy()](ScriptExecutionContext&) mutable {
+                ScriptExecutionContext::postTaskTo(contextIdentifier, [weakThis = WTF::move(weakThis), errorMessage = WTF::move(errorMessage)](ScriptExecutionContext&) mutable {
                     RefPtr channel = weakThis;
                     if (!channel)
                         return;
@@ -271,7 +271,7 @@ WebSocketChannel::ConnectStatus WebSocketChannel::connect(const URL& url, const 
                 return;
             }
 
-            ScriptExecutionContext::postTaskTo(contextIdentifier, [weakThis = WTF::move(weakThis), parameters = WTF::move(*parameters).isolatedCopy(), protocol = WTF::move(protocol).isolatedCopy()](ScriptExecutionContext&) mutable {
+            ScriptExecutionContext::postTaskTo(contextIdentifier, [weakThis = WTF::move(weakThis), parameters = WTF::move(*parameters).isolatedCopy(), protocol = WTF::move(protocol)](ScriptExecutionContext&) mutable {
                 if (RefPtr channel = weakThis)
                     channel->connectWithParameters(WTF::move(parameters), protocol);
             });
@@ -503,7 +503,7 @@ void WebSocketChannel::logErrorMessage(WebCore::ScriptExecutionContext& context,
         if (!loaderProxy)
             return;
 
-        loaderProxy->postTaskToLoader([consoleMessage = WTF::move(consoleMessage).isolatedCopy()](ScriptExecutionContext& context) {
+        loaderProxy->postTaskToLoader([consoleMessage = WTF::move(consoleMessage)](ScriptExecutionContext& context) {
             context.addConsoleMessage(MessageSource::Network, MessageLevel::Error, consoleMessage);
         });
     } else
@@ -525,7 +525,7 @@ void WebSocketChannel::networkProcessCrashed()
 {
     String errorMessage = "WebSocket network error: Network process crashed."_s;
     if (m_workerContextIdentifier) {
-        ScriptExecutionContext::postTaskTo(*m_workerContextIdentifier, [weakThis = ThreadSafeWeakPtr<WebSocketChannel> { *this }, errorMessage = WTF::move(errorMessage).isolatedCopy()](ScriptExecutionContext&) mutable {
+        ScriptExecutionContext::postTaskTo(*m_workerContextIdentifier, [weakThis = ThreadSafeWeakPtr<WebSocketChannel> { *this }, errorMessage = WTF::move(errorMessage)](ScriptExecutionContext&) mutable {
             if (RefPtr channel = weakThis)
                 channel->fail(WTF::move(errorMessage));
         });

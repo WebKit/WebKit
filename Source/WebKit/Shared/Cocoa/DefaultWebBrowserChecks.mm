@@ -151,7 +151,7 @@ void determineTrackingPreventionState()
 
     Ref queue = WorkQueue::create("com.apple.WebKit.itpCheckQueue"_s);
     itpQueue() = queue.copyRef();
-    queue->dispatch([appWasLinkedOnOrAfter, bundleIdentifier = String { applicationBundleIdentifier() }.isolatedCopy()] {
+    queue->dispatch([appWasLinkedOnOrAfter, bundleIdentifier = String { applicationBundleIdentifier() }] {
         currentTrackingPreventionState = determineTrackingPreventionStateInternal(appWasLinkedOnOrAfter, bundleIdentifier) ? TrackingPreventionState::Enabled : TrackingPreventionState::Disabled;
         RunLoop::mainSingleton().dispatch([] {
             itpQueue() = nullptr;

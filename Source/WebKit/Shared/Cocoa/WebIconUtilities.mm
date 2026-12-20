@@ -281,7 +281,7 @@ void iconForAttachment(const String& fileExtension, const String& attachmentType
         completionHandler(WTF::move(*iconImage), WTF::move(*downloadIconImage));
     });
 
-    dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_USER_INITIATED, 0), makeBlockPtr([fileExtension = fileExtension.isolatedCopy(), attachmentType = attachmentType.isolatedCopy(), title = title.isolatedCopy(), size, scale, includeDownloadVariant, iconImage, downloadIconImage, aggregator = WTF::move(aggregator)] {
+    dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_USER_INITIATED, 0), makeBlockPtr([fileExtension, attachmentType, title, size, scale, includeDownloadVariant, iconImage, downloadIconImage, aggregator = WTF::move(aggregator)] {
         RetainPtr icon = iconForAttachmentAttributes(fileExtension, attachmentType, title);
 
         auto requestImage = [&](ISImageDescriptor *descriptor, Box<RetainPtr<CGImageRef>> result) {

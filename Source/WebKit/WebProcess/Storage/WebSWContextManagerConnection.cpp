@@ -159,7 +159,7 @@ void WebSWContextManagerConnection::installServiceWorker(ServiceWorkerContextDat
 {
     assertIsCurrent(m_queue.get());
 
-    callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, contextData = WTF::move(contextData).isolatedCopy(), workerData = WTF::move(workerData), userAgent = WTF::move(userAgent).isolatedCopy(), workerThreadMode, inspectable, advancedPrivacyProtections] mutable {
+    callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, contextData = WTF::move(contextData).isolatedCopy(), workerData = WTF::move(workerData), userAgent = WTF::move(userAgent), workerThreadMode, inspectable, advancedPrivacyProtections] mutable {
         auto pageConfiguration = pageConfigurationWithEmptyClients(m_pageID, WebProcess::singleton().sessionID());
         pageConfiguration.badgeClient = WebBadgeClient::create();
         pageConfiguration.databaseProvider = WebDatabaseProvider::getOrCreate(m_pageGroupID);
@@ -287,7 +287,7 @@ void WebSWContextManagerConnection::installServiceWorker(ServiceWorkerContextDat
 void WebSWContextManagerConnection::setUserAgent(String&& userAgent)
 {
     if (!isMainThread()) {
-        callOnMainRunLoop([protectedThis = Ref { *this }, userAgent = WTF::move(userAgent).isolatedCopy()]() mutable {
+        callOnMainRunLoop([protectedThis = Ref { *this }, userAgent = WTF::move(userAgent)] mutable {
             protectedThis->setUserAgent(WTF::move(userAgent));
         });
         return;
@@ -785,7 +785,7 @@ void WebSWContextManagerConnection::dispatchMessageFromInspector(WebCore::Servic
 {
     assertIsCurrent(m_queue.get());
 
-    callOnMainRunLoop([identifier, message = WTF::move(message).isolatedCopy()]() mutable {
+    callOnMainRunLoop([identifier, message = WTF::move(message)] mutable {
         if (RefPtr serviceWorkerThreadProxy = SWContextManager::singleton().serviceWorkerThreadProxy(identifier))
             serviceWorkerThreadProxy->inspectorProxy().sendMessageToWorker(WTF::move(message));
     });

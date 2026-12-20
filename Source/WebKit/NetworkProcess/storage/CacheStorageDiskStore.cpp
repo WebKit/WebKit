@@ -405,7 +405,7 @@ static void deleteOldVersionDirectories(const String& path)
 
 void CacheStorageDiskStore::readAllRecordInfosInternal(ReadAllRecordInfosCallback&& callback)
 {
-    m_ioQueue->dispatch([this, protectedThis = Ref { *this }, path = m_path.isolatedCopy(), recordsDirectory = recordsDirectoryPath().isolatedCopy(), cacheName = m_cacheName.isolatedCopy(), salt = m_salt, callback = WTF::move(callback)] mutable {
+    m_ioQueue->dispatch([this, protectedThis = Ref { *this }, path = m_path, recordsDirectory = recordsDirectoryPath(), cacheName = m_cacheName, salt = m_salt, callback = WTF::move(callback)] mutable {
         deleteOldVersionDirectories(path);
         Vector<CacheStorageRecordInformation> recordInfos;
         const auto partitionNames = FileSystem::listDirectory(recordsDirectory.impl());

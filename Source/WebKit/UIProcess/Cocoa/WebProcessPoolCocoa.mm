@@ -336,7 +336,7 @@ void WebProcessPool::updateTextScaleFactor()
 {
     static NeverDestroyed<OSObjectPtr<dispatch_queue_t>> textScaleFactorQueue = adoptOSObject(dispatch_queue_create("Text scale factor queue", serialQueueWithAutoreleasePoolAttrSingleton()));
 
-    dispatch_async(textScaleFactorQueue.get().get(), [weakThis = WeakPtr { *this }, contentSizeCategory = preferredContentSizeCategory().isolatedCopy()] mutable {
+    dispatch_async(textScaleFactorQueue.get().get(), [weakThis = WeakPtr { *this }, contentSizeCategory = preferredContentSizeCategory()] mutable {
         std::optional<float> textScaleFactor;
         if (!contentSizeCategory.isNull())
             textScaleFactor = WebCore::textScaleFactorForContentSizeCategory(contentSizeCategory.createCFString().get());

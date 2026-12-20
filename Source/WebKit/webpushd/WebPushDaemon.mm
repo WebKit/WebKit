@@ -151,7 +151,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_BEGIN
         return;
 
     String centerIdentifier = retainPtr([[_centers allKeysForObject:center] firstObject]).get();
-    ensureOnMainRunLoop([center = retainPtr(center), centerIdentifier = WTF::move(centerIdentifier).isolatedCopy(), notification = retainPtr(notification)] {
+    ensureOnMainRunLoop([center = retainPtr(center), centerIdentifier = WTF::move(centerIdentifier), notification = retainPtr(notification)] {
         ::WebPushD::WebPushDaemon::singleton().handleWebCenterNotificationActivation(center.get(), centerIdentifier, notification.get());
     });
 }

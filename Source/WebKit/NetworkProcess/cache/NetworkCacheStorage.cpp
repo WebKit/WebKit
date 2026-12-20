@@ -882,7 +882,7 @@ void Storage::deleteFiles(const Key& key)
 
 void Storage::updateFileModificationTime(String&& path)
 {
-    serialBackgroundIOQueue().dispatch([path = WTF::move(path).isolatedCopy()] {
+    serialBackgroundIOQueue().dispatch([path = WTF::move(path)] {
         updateFileModificationTimeIfNeeded(path);
     });
 }
@@ -1300,7 +1300,7 @@ void Storage::clear(String&& type, WallTime modifiedSinceTime, CompletionHandler
         return (type.isEmpty() || operation->record().key.type() == type) && operation->record().timeStamp >= modifiedSinceTime;
     });
 
-    ioQueue().dispatch([this, protectedThis = Ref { *this }, modifiedSinceTime, completionHandler = WTF::move(completionHandler), type = WTF::move(type).isolatedCopy()] () mutable {
+    ioQueue().dispatch([this, protectedThis = Ref { *this }, modifiedSinceTime, completionHandler = WTF::move(completionHandler), type = WTF::move(type)] mutable {
         auto recordsPath = this->recordsPath();
         traverseRecordsFiles(recordsPath, type, [modifiedSinceTime](const String& fileName, const String& hashString, const String& type, bool isBlob, const String& recordDirectoryPath) {
             String filePath = FileSystem::pathByAppendingComponent(recordDirectoryPath, fileName);

@@ -57,7 +57,7 @@ PersistentStore::PersistentStore(const String& databaseDirectory)
     : m_queue(sharedWorkQueueSingleton())
 {
     if (!databaseDirectory.isEmpty()) {
-        postTask([this, protectedThis = Ref { *this }, databaseDirectory = databaseDirectory.isolatedCopy()] () mutable {
+        postTask([this, protectedThis = Ref { *this }, databaseDirectory = String { databaseDirectory }] mutable {
             m_database = Database::create(m_queue, WTF::move(databaseDirectory));
         });
     }
@@ -96,7 +96,7 @@ void PersistentStore::markAllUnattributedPrivateClickMeasurementAsExpiredForTest
 
 void PersistentStore::attributePrivateClickMeasurement(WebCore::PCM::SourceSite&& sourceSite, WebCore::PCM::AttributionDestinationSite&& destinationSite, const ApplicationBundleIdentifier& applicationBundleIdentifier, WebCore::PCM::AttributionTriggerData&& attributionTriggerData, WebCore::PrivateClickMeasurement::IsRunningLayoutTest isRunningTest, CompletionHandler<void(std::optional<WebCore::PCM::AttributionSecondsUntilSendData>&&, DebugInfo&&)>&& completionHandler)
 {
-    postTask([this, protectedThis = Ref { *this }, sourceSite = WTF::move(sourceSite), destinationSite = WTF::move(destinationSite), applicationBundleIdentifier = applicationBundleIdentifier.isolatedCopy(), attributionTriggerData = WTF::move(attributionTriggerData), isRunningTest, completionHandler = WTF::move(completionHandler)] mutable {
+    postTask([this, protectedThis = Ref { *this }, sourceSite = WTF::move(sourceSite), destinationSite = WTF::move(destinationSite), applicationBundleIdentifier, attributionTriggerData = WTF::move(attributionTriggerData), isRunningTest, completionHandler = WTF::move(completionHandler)] mutable {
         RefPtr database = m_database;
         if (!database) {
             return postTaskReply([completionHandler = WTF::move(completionHandler)] () mutable {
@@ -118,7 +118,7 @@ void PersistentStore::privateClickMeasurementToStringForTesting(CompletionHandle
         String result;
         if (RefPtr database = m_database)
             result = database->privateClickMeasurementToStringForTesting();
-        postTaskReply([result = WTF::move(result).isolatedCopy(), completionHandler = WTF::move(completionHandler)]() mutable {
+        postTaskReply([result = WTF::move(result), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(result));
         });
     });

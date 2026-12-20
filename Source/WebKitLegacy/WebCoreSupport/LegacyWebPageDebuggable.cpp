@@ -49,7 +49,7 @@ String LegacyWebPageDebuggable::name() const
     callOnMainThreadAndWait([this, protectedThis = Ref { *this }, &result] {
         if (RefPtr page = m_page) {
             if (RefPtr document = page->localTopDocument())
-                result = document->title().isolatedCopy();
+                result = document->title();
         }
     });
     return result;
@@ -101,7 +101,7 @@ void LegacyWebPageDebuggable::disconnect(Inspector::FrontendChannel& frontendCha
 
 void LegacyWebPageDebuggable::dispatchMessageFromRemote(String&& message)
 {
-    callOnMainThreadAndWait([this, protectedThis = Ref { *this }, message = WTF::move(message).isolatedCopy()] mutable {
+    callOnMainThreadAndWait([this, protectedThis = Ref { *this }, message = WTF::move(message)] mutable {
         if (RefPtr controller = m_inspectorController)
             controller->dispatchMessageFromFrontend(WTF::move(message));
     });

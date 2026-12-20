@@ -691,22 +691,22 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
         AXLOG(makeString("Property: "_s, property));
         switch (property) {
         case AXProperty::Abbreviation:
-            properties.append({ AXProperty::Abbreviation, axObject.abbreviation().isolatedCopy() });
+            properties.append({ AXProperty::Abbreviation, axObject.abbreviation() });
             break;
         case AXProperty::AccessKey:
-            properties.append({ AXProperty::AccessKey, axObject.accessKey().isolatedCopy() });
+            properties.append({ AXProperty::AccessKey, axObject.accessKey() });
             break;
         case AXProperty::AccessibilityText: {
             Vector<AccessibilityText> texts;
             axObject.accessibilityText(texts);
             auto axTextValue = texts.map([] (const auto& text) -> AccessibilityText {
-                return { text.text.isolatedCopy(), text.textSource };
+                return { text.text, text.textSource };
             });
             properties.append({ AXProperty::AccessibilityText, WTF::move(axTextValue) });
             break;
         }
         case AXProperty::ARIARoleDescription:
-            properties.append({ AXProperty::ARIARoleDescription, axObject.ariaRoleDescription().isolatedCopy() });
+            properties.append({ AXProperty::ARIARoleDescription, axObject.ariaRoleDescription() });
             break;
         case AXProperty::ARIALevel:
             properties.append({ AXProperty::ARIALevel, axObject.ariaLevel() });
@@ -722,10 +722,10 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             properties.append({ AXProperty::AXColumnCount, axObject.axColumnCount() });
             break;
         case AXProperty::BrailleLabel:
-            properties.append({ AXProperty::BrailleLabel, axObject.brailleLabel().isolatedCopy() });
+            properties.append({ AXProperty::BrailleLabel, axObject.brailleLabel() });
             break;
         case AXProperty::BrailleRoleDescription:
-            properties.append({ AXProperty::BrailleRoleDescription, axObject.brailleRoleDescription().isolatedCopy() });
+            properties.append({ AXProperty::BrailleRoleDescription, axObject.brailleRoleDescription() });
             break;
         case AXProperty::AXColumnIndex: {
             if (std::optional<unsigned> columnIndex = axObject.axColumnIndex())
@@ -733,7 +733,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             break;
         }
         case AXProperty::AXColumnIndexText:
-            properties.append({ AXProperty::AXColumnIndexText, axObject.axColumnIndexText().isolatedCopy() });
+            properties.append({ AXProperty::AXColumnIndexText, axObject.axColumnIndexText() });
             break;
         case AXProperty::CanSetFocusAttribute:
             properties.append({ AXProperty::CanSetFocusAttribute, axObject.canSetFocusAttribute() });
@@ -779,7 +779,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             properties.append({ AXProperty::CurrentState, static_cast<int>(axObject.currentState()) });
             break;
         case AXProperty::DatetimeAttributeValue:
-            properties.append({ AXProperty::DatetimeAttributeValue, axObject.datetimeAttributeValue().isolatedCopy() });
+            properties.append({ AXProperty::DatetimeAttributeValue, axObject.datetimeAttributeValue() });
             break;
         case AXProperty::DisclosedRows:
             properties.append({ AXProperty::DisclosedRows, axIDs(axObject.disclosedRows()) });
@@ -793,16 +793,16 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             break;
         }
         case AXProperty::Description:
-            properties.append({ AXProperty::Description, axObject.description().isolatedCopy() });
+            properties.append({ AXProperty::Description, axObject.description() });
             break;
         case AXProperty::ExtendedDescription:
-            properties.append({ AXProperty::ExtendedDescription, axObject.extendedDescription().isolatedCopy() });
+            properties.append({ AXProperty::ExtendedDescription, axObject.extendedDescription() });
             break;
         case AXProperty::HasClickHandler:
             properties.append({ AXProperty::HasClickHandler, axObject.hasClickHandler() });
             break;
         case AXProperty::IdentifierAttribute:
-            properties.append({ AXProperty::IdentifierAttribute, axObject.identifierAttribute().isolatedCopy() });
+            properties.append({ AXProperty::IdentifierAttribute, axObject.identifierAttribute() });
             break;
         case AXProperty::InputType:
             if (std::optional inputType = axObject.inputType())
@@ -861,7 +861,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             properties.append({ AXProperty::MinValueForRange, axObject.minValueForRange() });
             break;
         case AXProperty::NameAttribute:
-            properties.append({ AXProperty::NameAttribute, axObject.nameAttribute().isolatedCopy() });
+            properties.append({ AXProperty::NameAttribute, axObject.nameAttribute() });
             break;
         case AXProperty::PosInSet:
             properties.append({ AXProperty::PosInSet, axObject.posInSet() });
@@ -873,7 +873,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             properties.append({ AXProperty::StitchGroups, axObject.stitchGroups() });
             break;
         case AXProperty::StringValue:
-            properties.append({ AXProperty::StringValue, axObject.stringValue().isolatedCopy() });
+            properties.append({ AXProperty::StringValue, axObject.stringValue() });
             break;
         case AXProperty::HasRemoteFrameChild:
             properties.append({ AXProperty::HasRemoteFrameChild, axObject.hasRemoteFrameChild() });
@@ -890,16 +890,16 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             break;
         }
         case AXProperty::AXRowIndexText:
-            properties.append({ AXProperty::AXRowIndexText, axObject.axRowIndexText().isolatedCopy() });
+            properties.append({ AXProperty::AXRowIndexText, axObject.axRowIndexText() });
             break;
         case AXProperty::CellScope:
-            properties.append({ AXProperty::CellScope, axObject.cellScope().isolatedCopy() });
+            properties.append({ AXProperty::CellScope, axObject.cellScope() });
             break;
         case AXProperty::HasCursorPointer:
             properties.append({ AXProperty::HasCursorPointer, axObject.hasCursorPointer() });
             break;
         case AXProperty::InvalidStatus:
-            properties.append({ AXProperty::InvalidStatus, axObject.invalidStatusIncludingInferred().isolatedCopy() });
+            properties.append({ AXProperty::InvalidStatus, axObject.invalidStatusIncludingInferred() });
             break;
         case AXProperty::RadioButtonGroupMembers:
             properties.append({ AXProperty::RadioButtonGroupMembers, axIDs(axObject.radioButtonGroup()) });
@@ -908,7 +908,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             properties.append({ AXProperty::ScreenRelativePosition, axObject.screenRelativePosition() });
             break;
         case AXProperty::SelectedOptionCheckmark:
-            properties.append({ AXProperty::SelectedOptionCheckmark, axObject.selectedOptionCheckmark().isolatedCopy() });
+            properties.append({ AXProperty::SelectedOptionCheckmark, axObject.selectedOptionCheckmark() });
             break;
         case AXProperty::SelectedTextRange:
             properties.append({ AXProperty::SelectedTextRange, axObject.selectedTextRange() });
@@ -924,7 +924,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             break;
         case AXProperty::KeyShortcuts:
             properties.append({ AXProperty::SupportsKeyShortcuts, axObject.supportsKeyShortcuts() });
-            properties.append({ AXProperty::KeyShortcuts, axObject.keyShortcuts().isolatedCopy() });
+            properties.append({ AXProperty::KeyShortcuts, axObject.keyShortcuts() });
             break;
         case AXProperty::ShowsCursorOnHover:
             properties.append({ AXProperty::ShowsCursorOnHover, axObject.showsCursorOnHover() });
@@ -983,7 +983,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             break;
         case AXProperty::RevealableText: {
             if (String text = axObject.revealableText(); !text.isEmpty())
-                properties.append({ AXProperty::RevealableText, WTF::move(text).isolatedCopy() });
+                properties.append({ AXProperty::RevealableText, WTF::move(text) });
             break;
         }
         case AXProperty::TextColor: {
@@ -2446,7 +2446,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         auto elementName = object.elementName();
         if (shouldCacheElementName(elementName))
             setProperty(AXProperty::ElementName, elementName);
-        setProperty(AXProperty::TitleAttribute, object.titleAttribute().isolatedCopy());
+        setProperty(AXProperty::TitleAttribute, object.titleAttribute());
 
         setProperty(AXProperty::TextRuns, WTF::makeUnique<AXTextRuns>(object.textRuns()));
         setProperty(AXProperty::IsReplacedElementForTextEmission, object.isReplacedElementForTextEmission());
@@ -2466,11 +2466,11 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
             break;
         }
         if (object.role() == AccessibilityRole::ListMarker)
-            setProperty(AXProperty::ListMarkerText, object.listMarkerText().isolatedCopy());
+            setProperty(AXProperty::ListMarkerText, object.listMarkerText());
 
         String language = object.language();
         if (!language.isEmpty())
-            setProperty(AXProperty::Language, WTF::move(language).isolatedCopy());
+            setProperty(AXProperty::Language, WTF::move(language));
         setProperty(AXProperty::IsEnabled, object.isEnabled());
         setProperty(AXProperty::IsHiddenUntilFoundContainer, object.isHiddenUntilFoundContainer());
         // AXCoreObject::hierarchicalLevel() walks the ancestor chain of a tree item looking for
@@ -2484,7 +2484,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         }
 
         if (AXIsolatedTree::shouldCacheIdentifierAttribute())
-            setProperty(AXProperty::IdentifierAttribute, object.identifierAttribute().isolatedCopy());
+            setProperty(AXProperty::IdentifierAttribute, object.identifierAttribute());
 
         appendBasePlatformProperties(properties, propertyFlags, axObject);
 
@@ -2538,41 +2538,41 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         setProperty(AXProperty::IsSelected, object.isSelected());
         setProperty(AXProperty::IsVisited, object.isVisited());
         setProperty(AXProperty::IsValueAutofillAvailable, object.isValueAutofillAvailable());
-        setProperty(AXProperty::ARIARoleDescription, object.ariaRoleDescription().isolatedCopy());
-        setProperty(AXProperty::SubrolePlatformString, object.subrolePlatformString().isolatedCopy());
+        setProperty(AXProperty::ARIARoleDescription, object.ariaRoleDescription());
+        setProperty(AXProperty::SubrolePlatformString, object.subrolePlatformString());
         setProperty(AXProperty::CanSetFocusAttribute, object.canSetFocusAttribute());
         setProperty(AXProperty::CanSetValueAttribute, object.canSetValueAttribute());
         setProperty(AXProperty::CanSetSelectedAttribute, object.canSetSelectedAttribute());
-        setProperty(AXProperty::ValueDescription, object.valueDescription().isolatedCopy());
+        setProperty(AXProperty::ValueDescription, object.valueDescription());
         setProperty(AXProperty::ValueForRange, object.valueForRange());
         setProperty(AXProperty::MaxValueForRange, object.maxValueForRange());
         setProperty(AXProperty::MinValueForRange, object.minValueForRange());
         setProperty(AXProperty::SupportsARIAOwns, object.supportsARIAOwns());
         setProperty(AXProperty::PopupValue, static_cast<int>(object.popupValue()));
-        setProperty(AXProperty::InvalidStatus, object.invalidStatusIncludingInferred().isolatedCopy());
+        setProperty(AXProperty::InvalidStatus, object.invalidStatusIncludingInferred());
         setProperty(AXProperty::SupportsExpanded, object.supportsExpanded());
         setProperty(AXProperty::SortDirection, static_cast<int>(object.sortDirection()));
         // FIXME: We never update AXProperty::SupportsDropping.
         setProperty(AXProperty::SupportsDropping, object.supportsDropping());
         setProperty(AXProperty::SupportsDragging, object.supportsDragging());
         setProperty(AXProperty::IsGrabbed, object.isGrabbed());
-        setProperty(AXProperty::PlaceholderValue, object.placeholderValue().isolatedCopy());
+        setProperty(AXProperty::PlaceholderValue, object.placeholderValue());
         setProperty(AXProperty::ValueAutofillButtonType, static_cast<int>(object.valueAutofillButtonType()));
         setProperty(AXProperty::URL, WTF::makeUnique<URL>(object.url()));
-        setProperty(AXProperty::AccessKey, object.accessKey().isolatedCopy());
-        setProperty(AXProperty::ExplicitAutoCompleteValue, object.explicitAutoCompleteValue().isolatedCopy());
+        setProperty(AXProperty::AccessKey, object.accessKey());
+        setProperty(AXProperty::ExplicitAutoCompleteValue, object.explicitAutoCompleteValue());
         setProperty(AXProperty::ColorValue, object.colorValue());
         if (std::optional orientation = object.explicitOrientation())
             setProperty(AXProperty::ExplicitOrientation, *orientation);
-        setProperty(AXProperty::ExplicitLiveRegionStatus, object.explicitLiveRegionStatus().isolatedCopy());
-        setProperty(AXProperty::ExplicitLiveRegionRelevant, object.explicitLiveRegionRelevant().isolatedCopy());
+        setProperty(AXProperty::ExplicitLiveRegionStatus, object.explicitLiveRegionStatus());
+        setProperty(AXProperty::ExplicitLiveRegionRelevant, object.explicitLiveRegionRelevant());
         setProperty(AXProperty::LiveRegionAtomic, object.liveRegionAtomic());
         setProperty(AXProperty::HasBoldFont, object.hasBoldFont());
         setProperty(AXProperty::HasItalicFont, object.hasItalicFont());
         setProperty(AXProperty::HasPlainText, object.hasPlainText());
         setProperty(AXProperty::IsKeyboardFocusable, object.isKeyboardFocusable());
-        setProperty(AXProperty::BrailleRoleDescription, object.brailleRoleDescription().isolatedCopy());
-        setProperty(AXProperty::BrailleLabel, object.brailleLabel().isolatedCopy());
+        setProperty(AXProperty::BrailleRoleDescription, object.brailleRoleDescription());
+        setProperty(AXProperty::BrailleLabel, object.brailleLabel());
         setProperty(AXProperty::IsNonLayerSVGObject, object.isNonLayerSVGObject());
 
         // Only cache input types on things that are an input.
@@ -2627,7 +2627,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
 
         if (object.supportsKeyShortcuts()) {
             setProperty(AXProperty::SupportsKeyShortcuts, true);
-            setProperty(AXProperty::KeyShortcuts, object.keyShortcuts().isolatedCopy());
+            setProperty(AXProperty::KeyShortcuts, object.keyShortcuts());
         }
 
         if (object.supportsCurrent()) {
@@ -2646,7 +2646,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         }
 
         if (object.supportsDatetimeAttribute())
-            setProperty(AXProperty::DatetimeAttributeValue, object.datetimeAttributeValue().isolatedCopy());
+            setProperty(AXProperty::DatetimeAttributeValue, object.datetimeAttributeValue());
 
         if (object.supportsCheckedState()) {
             setProperty(AXProperty::SupportsCheckedState, true);
@@ -2674,12 +2674,12 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
                 setProperty(AXProperty::AXColumnIndex, *columnIndex);
             if (std::optional rowIndex = object.axRowIndex())
                 setProperty(AXProperty::AXRowIndex, *rowIndex);
-            setProperty(AXProperty::AXColumnIndexText, object.axColumnIndexText().isolatedCopy());
-            setProperty(AXProperty::AXRowIndexText, object.axRowIndexText().isolatedCopy());
+            setProperty(AXProperty::AXColumnIndexText, object.axColumnIndexText());
+            setProperty(AXProperty::AXRowIndexText, object.axRowIndexText());
             setProperty(AXProperty::IsColumnHeader, object.isColumnHeader());
             setProperty(AXProperty::IsRowHeader, object.isRowHeader());
-            setProperty(AXProperty::CellScope, object.cellScope().isolatedCopy());
-            setProperty(AXProperty::Abbreviation, object.abbreviation().isolatedCopy());
+            setProperty(AXProperty::CellScope, object.cellScope());
+            setProperty(AXProperty::Abbreviation, object.abbreviation());
         }
 
         bool isExposedTableRow = object.isExposedTableRow();
@@ -2704,12 +2704,12 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
 
         setProperty(AXProperty::IsTree, object.isTree());
         if (object.isRadioButton()) {
-            setProperty(AXProperty::NameAttribute, object.nameAttribute().isolatedCopy());
+            setProperty(AXProperty::NameAttribute, object.nameAttribute());
             setObjectVectorProperty(AXProperty::RadioButtonGroupMembers, object.radioButtonGroup());
         }
 
         if (object.isImage())
-            setProperty(AXProperty::EmbeddedImageDescription, object.embeddedImageDescription().isolatedCopy());
+            setProperty(AXProperty::EmbeddedImageDescription, object.embeddedImageDescription());
 
         if (object.isDateTime()) {
             setProperty(AXProperty::DateTimeValue, object.dateTimeValue());
@@ -2733,9 +2733,9 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
             setProperty(AXProperty::IsMathTableCell, object.isMathTableCell());
             setProperty(AXProperty::IsMathMultiscript, object.isMathMultiscript());
             setProperty(AXProperty::IsMathToken, object.isMathToken());
-            setProperty(AXProperty::MathFencedOpenString, object.mathFencedOpenString().isolatedCopy());
-            setProperty(AXProperty::MathFencedCloseString, object.mathFencedCloseString().isolatedCopy());
-            setProperty(AXProperty::MathEncloseNotation, object.mathEncloseNotation().isolatedCopy());
+            setProperty(AXProperty::MathFencedOpenString, object.mathFencedOpenString());
+            setProperty(AXProperty::MathFencedCloseString, object.mathFencedCloseString());
+            setProperty(AXProperty::MathEncloseNotation, object.mathEncloseNotation());
             setProperty(AXProperty::MathLineThickness, object.mathLineThickness());
             setProperty(AXProperty::IsAnonymousMathOperator, object.isAnonymousMathOperator());
 
@@ -2763,7 +2763,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         Vector<AccessibilityText> texts;
         object.accessibilityText(texts);
         auto axTextValue = texts.map([] (const auto& text) -> AccessibilityText {
-            return { text.text.isolatedCopy(), text.textSource };
+            return { text.text, text.textSource };
         });
         setProperty(AXProperty::AccessibilityText, axTextValue);
 
@@ -2791,10 +2791,10 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         }
 
         if (String description = object.description(); description.length())
-            setProperty(AXProperty::Description, WTF::move(description).isolatedCopy());
+            setProperty(AXProperty::Description, WTF::move(description));
 
         if (String extendedDescription = object.extendedDescription(); extendedDescription.length())
-            setProperty(AXProperty::ExtendedDescription, WTF::move(extendedDescription).isolatedCopy());
+            setProperty(AXProperty::ExtendedDescription, WTF::move(extendedDescription));
 
         if (object.isTextControl()) {
             // FIXME: We don't keep this property up-to-date, and we can probably just compute it using
@@ -2821,10 +2821,10 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         if (!object.isWidget())
             setProperty(AXProperty::IsVisible, object.isVisible());
 
-        setProperty(AXProperty::ActionVerb, object.actionVerb().isolatedCopy());
+        setProperty(AXProperty::ActionVerb, object.actionVerb());
         setProperty(AXProperty::IsPressed, object.isPressed());
         setProperty(AXProperty::IsSelectedOptionActive, object.isSelectedOptionActive());
-        setProperty(AXProperty::LocalizedActionVerb, object.localizedActionVerb().isolatedCopy());
+        setProperty(AXProperty::LocalizedActionVerb, object.localizedActionVerb());
 #endif // USE(ATSPI)
         setObjectProperty(AXProperty::InternalLinkElement, object.internalLinkElement());
     }
@@ -2838,7 +2838,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         if (String text = axObject->revealableText(); !text.isEmpty()) {
             // We only need to cache this for ignored objects, as unignored objects
             // have no need to be revealed.
-            setProperty(AXProperty::RevealableText, WTF::move(text).isolatedCopy());
+            setProperty(AXProperty::RevealableText, WTF::move(text));
         }
     }
 

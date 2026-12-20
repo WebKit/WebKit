@@ -157,7 +157,7 @@ void RTCDataChannelRemoteManager::receiveData(WebCore::RTCDataChannelIdentifier 
     else
         text = String::fromUTF8(data);
 
-    postTaskToHandler(handlerIdentifier, [isRaw, text = WTF::move(text).isolatedCopy(), buffer = WTF::move(buffer)](auto& handler) mutable {
+    postTaskToHandler(handlerIdentifier, [isRaw, text = WTF::move(text), buffer = WTF::move(buffer)](auto& handler) mutable {
         if (isRaw)
             handler.didReceiveRawData(borrow(buffer)->span());
         else

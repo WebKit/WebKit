@@ -733,7 +733,7 @@ void ResourceLoadStatisticsStore::logTestingEvent(String&& event)
 {
     assertIsCurrent(m_workQueue);
 
-    RunLoop::mainSingleton().dispatch([store = Ref { m_store.get() }, event = WTF::move(event).isolatedCopy()] {
+    RunLoop::mainSingleton().dispatch([store = Ref { m_store }, event = WTF::move(event)] {
         store->logTestingEvent(event);
     });
 }

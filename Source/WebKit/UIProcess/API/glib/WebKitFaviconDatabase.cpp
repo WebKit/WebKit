@@ -137,7 +137,7 @@ void webkitFaviconDatabaseGetLoadDecisionForIcon(WebKitFaviconDatabase* database
 
     database->priv->iconDatabase->checkIconURLAndSetPageURLIfNeeded(icon.url.string(), pageURL,
         isEphemeral ? IconDatabase::AllowDatabaseWrite::No : IconDatabase::AllowDatabaseWrite::Yes,
-            [database = GRefPtr<WebKitFaviconDatabase>(database), url = String { icon.url.string() }.isolatedCopy(), pageURL = pageURL.isolatedCopy(), completionHandler = WTF::move(completionHandler)](bool found, bool changed) {
+            [database = GRefPtr<WebKitFaviconDatabase>(database), url = String { icon.url.string() }, pageURL, completionHandler = WTF::move(completionHandler)](bool found, bool changed) {
             if (!webkitFaviconDatabaseIsOpen(database.get())) {
                 completionHandler(false);
                 return;
@@ -161,7 +161,7 @@ void webkitFaviconDatabaseSetIconForPageURL(WebKitFaviconDatabase* database, con
 
     database->priv->iconDatabase->setIconForPageURL(icon.url.string(), iconData.span(), pageURL,
         isEphemeral ? IconDatabase::AllowDatabaseWrite::No : IconDatabase::AllowDatabaseWrite::Yes,
-        [database = GRefPtr<WebKitFaviconDatabase>(database), url = String { icon.url.string() }.isolatedCopy(), pageURL = pageURL.isolatedCopy()](bool success) {
+        [database = GRefPtr<WebKitFaviconDatabase>(database), url = String { icon.url.string() }, pageURL](bool success) {
             if (!webkitFaviconDatabaseIsOpen(database.get()) || !success)
                 return;
 

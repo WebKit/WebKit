@@ -71,7 +71,7 @@ RefPtr<LibWebRTCNetworkManager> LibWebRTCNetworkManager::getOrCreate(WebCore::Sc
 
 void LibWebRTCNetworkManager::signalUsedInterface(WebCore::ScriptExecutionContextIdentifier contextIdentifier, String&& name)
 {
-    callOnMainRunLoop([contextIdentifier, name = WTF::move(name).isolatedCopy()]() mutable {
+    callOnMainRunLoop([contextIdentifier, name = WTF::move(name)] mutable {
         if (RefPtr manager = LibWebRTCNetworkManager::getOrCreate(contextIdentifier))
             manager->signalUsedInterface(WTF::move(name));
     });
@@ -238,7 +238,7 @@ void LibWebRTCNetworkManager::CreateNameForAddress(const webrtc::IPAddress& addr
             return;
 
         protect(protect(WebProcess::singleton().libWebRTCNetwork())->mdnsRegister())->registerMDNSName(weakThis->m_documentIdentifier, fromStdString(address.ToString()), [address, callback = WTF::move(callback)](auto name, auto error) mutable {
-            WebCore::LibWebRTCProvider::callOnWebRTCNetworkThread([address, callback = WTF::move(callback), name = WTF::move(name).isolatedCopy(), error] {
+            WebCore::LibWebRTCProvider::callOnWebRTCNetworkThread([address, callback = WTF::move(callback), name = WTF::move(name), error] {
                 RELEASE_LOG_ERROR_IF(error, WebRTC, "MDNS registration of a host candidate failed with error %hhu", std::to_underlying(*error));
                 // In case of error, we provide the name to let gathering complete.
                 callback(address, std::string_view { byteCast<char>(makeUTF8CString(name).span()) });

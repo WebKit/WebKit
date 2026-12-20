@@ -4019,7 +4019,7 @@ static id handleReplaceRangeWithTextAttribute(WebAccessibilityObjectWrapper* wra
 
     if (AXObjectIsTextMarkerRange(range)) {
         AXTextMarkerRange markerRange { (AXTextMarkerRangeRef)range };
-        bool replaced = Accessibility::retrieveValueFromMainThread<bool>([protectedSelf = retainPtr(wrapper), markerRange = WTF::move(markerRange), text = String(text.get()).isolatedCopy()] {
+        bool replaced = Accessibility::retrieveValueFromMainThread<bool>([protectedSelf = retainPtr(wrapper), markerRange = WTF::move(markerRange), text = String(text.get())] {
             RefPtr object = downcast<AccessibilityObject>(protectedSelf.get().axBackingObject);
             std::optional simpleRange = markerRange.simpleRange();
             return object && simpleRange && object->replaceTextInRange(text, *simpleRange);

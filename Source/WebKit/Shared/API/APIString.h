@@ -40,12 +40,12 @@ public:
 
     static Ref<String> create(WTF::String&& string)
     {
-        return adoptRef(*new String(string.isNull() ? WTF::String(StringImpl::empty()) : WTF::move(string).isolatedCopy()));
+        return adoptRef(*new String(string.isNull() ? WTF::String(StringImpl::empty()) : WTF::move(string)));
     }
 
     static Ref<String> create(const WTF::String& string)
     {
-        return create(string.isolatedCopy());
+        return create(WTF::String { string });
     }
 
     virtual ~String()
@@ -53,7 +53,7 @@ public:
     }
 
     WTF::StringView stringView() const LIFETIME_BOUND { return m_string; }
-    WTF::String string() const { return m_string.isolatedCopy(); }
+    WTF::String string() const { return m_string; }
 
 private:
     String()

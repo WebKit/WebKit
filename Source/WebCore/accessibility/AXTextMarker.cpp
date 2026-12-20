@@ -691,7 +691,7 @@ String AXTextMarkerRange::toString(IncludeListMarkerText includeListMarkerText, 
                 builder.append(objectReplacementCharacter);
         }
     }
-    return builder.toString().isolatedCopy();
+    return builder.toString();
 }
 
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)

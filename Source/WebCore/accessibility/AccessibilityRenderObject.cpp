@@ -1596,7 +1596,7 @@ AXTextRuns AccessibilityRenderObject::textRuns()
         return AXTextRuns(
             box ? static_cast<void*>(renderLineBreak->containingBlock()) : renderLineBreak.get(),
             { AXTextRun(box ? box->lineIndex() : 0, /* startIndex */ 0, /* endIndex */ 1, { lengthOneDomOffsets }, { 0 }, 0, 0) },
-            makeString('\n').isolatedCopy()
+            makeString('\n')
         );
     }
 
@@ -1826,7 +1826,7 @@ AXTextRuns AccessibilityRenderObject::textRuns()
 
         fullString.append(lineString.toString());
     }
-    return { renderText->containingBlock(), WTF::move(runs), fullString.toString().isolatedCopy(), containsOnlyASCII };
+    return { renderText->containingBlock(), WTF::move(runs), String { fullString.toString() }, containsOnlyASCII };
 }
 
 String AccessibilityRenderObject::listMarkerText() const

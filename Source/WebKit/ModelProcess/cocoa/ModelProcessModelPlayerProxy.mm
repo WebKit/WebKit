@@ -275,7 +275,7 @@ Ref<REModelLoader> RKUSDModelLoadScheduler::scheduleModelLoad(Model& model, cons
 
 void RKUSDModelLoadScheduler::scheduleModelConversion(Ref<WebCore::SharedBuffer>&& modelData, const String& mimeType, RetainPtr<CGColorRef>&& surfaceColor, ThreadSafeWeakPtr<ModelProcessModelPlayerProxy>&& player, Function<void(ModelProcessModelPlayerProxy&, RetainPtr<NSData>&&)>&& completion)
 {
-    m_conversionQueue->dispatch([modelData = WTF::move(modelData), mimeType = mimeType.isolatedCopy(), surfaceColor = WTF::move(surfaceColor), player = WTF::move(player), completion = WTF::move(completion)] mutable {
+    m_conversionQueue->dispatch([modelData = WTF::move(modelData), mimeType, surfaceColor = WTF::move(surfaceColor), player = WTF::move(player), completion = WTF::move(completion)] mutable {
         // Skip the copy + conversion if the player is already gone (e.g. its <model> element was unloaded).
         if (!player.get())
             return;

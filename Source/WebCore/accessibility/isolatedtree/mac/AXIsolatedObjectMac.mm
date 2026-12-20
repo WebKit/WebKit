@@ -61,7 +61,7 @@ void appendPlatformProperties(AXPropertyVector& properties, OptionSet<AXProperty
 
     setProperty(AXProperty::HasApplePDFAnnotationAttribute, object->hasApplePDFAnnotationAttribute());
     setProperty(AXProperty::SpeakAs, object->speakAs());
-    setProperty(AXProperty::SelectedOptionCheckmark, object->selectedOptionCheckmark().isolatedCopy());
+    setProperty(AXProperty::SelectedOptionCheckmark, object->selectedOptionCheckmark());
     if (object->isStaticText()) {
         auto style = object->stylesForAttributedString();
         // Font and TextColor are handled in initializeBasePlatformProperties, since ignored objects could be "containers" where those styles are set.
@@ -77,7 +77,7 @@ void appendPlatformProperties(AXPropertyVector& properties, OptionSet<AXProperty
     }
 
     if (object->shouldCacheStringValue())
-        setProperty(AXProperty::StringValue, object->stringValue().isolatedCopy());
+        setProperty(AXProperty::StringValue, object->stringValue());
 
     setProperty(AXProperty::RemoteFramePlatformElement, object->remoteFramePlatformElement());
     setProperty(AXProperty::RemoteFrameProcessIdentifier, object->remoteFramePID());
@@ -488,7 +488,7 @@ String AXIsolatedObject::computedRoleString() const
 
     return Accessibility::retrieveValueFromMainThreadWithTimeoutAndDefault([context = mainThreadContext()] -> String {
         if (RefPtr object = context.axObjectOnMainThread())
-            return object->computedRoleString().isolatedCopy();
+            return object->computedRoleString();
         return { };
     }, Accessibility::GeneralPropertyTimeout, const_cast<AXIsolatedObject*>(this)->rolePlatformString());
 }

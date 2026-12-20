@@ -63,7 +63,7 @@ BackgroundFetchStoreManager::BackgroundFetchStoreManager(const String& path, Ref
     , m_ioQueue(WorkQueue::create("com.apple.WebKit.BackgroundFetchStoreManager"_s))
     , m_quotaCheckFunction(WTF::move(quotaCheckFunction))
 {
-    m_ioQueue->dispatch([directoryPath = m_path.isolatedCopy()]() mutable {
+    m_ioQueue->dispatch([directoryPath = m_path] mutable {
         FileSystem::makeAllDirectories(directoryPath.impl());
     });
 }
@@ -79,7 +79,7 @@ void BackgroundFetchStoreManager::initializeFetches(InitializeCallback&& callbac
         return;
     }
 
-    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, directoryPath = m_path.isolatedCopy(), callback = WTF::move(callback)]() mutable {
+    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, directoryPath = m_path, callback = WTF::move(callback)] mutable {
         Vector<std::pair<RefPtr<WebCore::SharedBuffer>, String>> fetches;
         for (auto& fileName : FileSystem::listDirectory(directoryPath.impl())) {
             if (!endsWith(fileName, fetchSuffix))
@@ -111,7 +111,7 @@ void BackgroundFetchStoreManager::clearFetch(const String& identifier, Completio
     }
 
     auto filePath = FileSystem::pathByAppendingComponents(m_path, std::initializer_list<StringView>({ identifier }));
-    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, directoryPath = m_path.isolatedCopy(), identifier = identifier.isolatedCopy(), callback = WTF::move(callback)]() mutable {
+    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, directoryPath = m_path, identifier, callback = WTF::move(callback)] mutable {
         for (auto& fileName : FileSystem::listDirectory(directoryPath.impl())) {
             if (startsWith(fileName, identifier))
                 FileSystem::deleteFile(FileSystem::pathByAppendingComponent(directoryPath, fileName));
@@ -184,7 +184,7 @@ void BackgroundFetchStoreManager::storeFetchAfterQuotaCheck(const String& identi
     }
 
     String filePath = FileSystem::pathByAppendingComponents(m_path, std::initializer_list<StringView>({ identifier }));
-    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePath = WTF::move(filePath).isolatedCopy(), responseBodyIndexToClear, data = WTF::move(data), callback = WTF::move(callback)]() mutable {
+    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePath = WTF::move(filePath), responseBodyIndexToClear, data = WTF::move(data), callback = WTF::move(callback)] mutable {
         // FIXME: Cover the case of partial write.
         auto writtenSize = FileSystem::overwriteEntireFile(filePath.impl(), borrow(data)->span());
         auto result = writtenSize == data.size() ? StoreResult::OK : StoreResult::InternalError;
@@ -221,7 +221,7 @@ void BackgroundFetchStoreManager::storeFetchResponseBodyChunk(const String& iden
     }
 
     String filePath = FileSystem::pathByAppendingComponent(m_path, createFetchResponseBodyFile(identifier, index));
-    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePath = WTF::move(filePath).isolatedCopy(), data = Ref { data }, callback = WTF::move(callback)]() mutable {
+    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePath = WTF::move(filePath), data = Ref { data }, callback = WTF::move(callback)] mutable {
         auto result = StoreResult::InternalError;
         if (auto handle = FileSystem::openFile(filePath.impl(), FileSystem::FileOpenMode::ReadWrite); handle) {
             // FIXME: Cover the case of partial write.
@@ -254,7 +254,7 @@ void BackgroundFetchStoreManager::retrieveResponseBody(const String& identifier,
     }
 
     String filePath = FileSystem::pathByAppendingComponent(m_path, createFetchResponseBodyFile(identifier, index));
-    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePath = WTF::move(filePath).isolatedCopy(), callback = WTF::move(callback)]() mutable {
+    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePath = WTF::move(filePath), callback = WTF::move(callback)] mutable {
         RefPtr<SharedBuffer> buffer;
         auto fileSize = FileSystem::fileSize(filePath.impl());
         if (fileSize)

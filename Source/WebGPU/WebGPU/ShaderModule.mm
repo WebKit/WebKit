@@ -295,7 +295,7 @@ static Ref<ShaderModule> handleShaderSuccessOrFailure(WebGPU::Metal::Device &obj
             UNUSED_PARAM(earlyCompileShaderModule);
         }
 
-        return ShaderModule::create(WTF::move(*successfulCheck), descriptor.code.isolatedCopy(), WTF::move(configuration), { }, { }, nil, object);
+        return ShaderModule::create(WTF::move(*successfulCheck), String { descriptor.code }, WTF::move(configuration), { }, { }, nil, object);
     }
 
     auto& failedCheck = std::get<WGSL::FailedCheck>(checkResult);
@@ -345,8 +345,8 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
             .scopeOperationIndex = scopeOpIndex,
             .suppressErrors = m_supressAllErrors,
         });
-        Ref pendingCheck = ShaderModule::PendingCheck::create(descriptor.code.isolatedCopy(), WTF::move(isolatedConfig));
-        Ref shaderModule = ShaderModule::createPending(descriptor.code.isolatedCopy(), WTF::move(configuration), pendingCheck.copyRef(), WTF::move(pendingValidationState), *this);
+        Ref pendingCheck = ShaderModule::PendingCheck::create(String { descriptor.code }, WTF::move(isolatedConfig));
+        Ref shaderModule = ShaderModule::createPending(String { descriptor.code }, WTF::move(configuration), pendingCheck.copyRef(), WTF::move(pendingValidationState), *this);
         ThreadSafeWeakPtr<ShaderModule> weakShaderModule { shaderModule.get() };
         ThreadSafeWeakPtr<Device> weakDevice { *this };
         m_pendingShaderModules.append(weakShaderModule);
@@ -375,7 +375,7 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
         return shaderModule;
     }
 
-    auto checkResult = WGSL::staticCheck(descriptor.code.isolatedCopy(), std::nullopt, configuration);
+    auto checkResult = WGSL::staticCheck(descriptor.code, std::nullopt, configuration);
 
     return handleShaderSuccessOrFailure(*this, checkResult, descriptor, WTF::move(configuration));
 }
@@ -853,7 +853,7 @@ void ShaderModule::populateEntryPointMetadata()
 {
     bool allowVertexDefault = true, allowFragmentDefault = true, allowComputeDefault = true;
     for (auto& entryPoint : m_ast->callGraph().entrypoints()) {
-        String entryPointName = entryPoint.originalName.isolatedCopy();
+        String entryPointName = entryPoint.originalName;
         switch (entryPoint.stage) {
         case WGSL::ShaderStage::Vertex: {
             m_stageInTypesForEntryPoint.add(entryPointName, parseStageIn(entryPoint.function));
@@ -1492,7 +1492,7 @@ auto ShaderModule::ast() const -> ASTHandle
     }
 
     // The source passed this exact check when the module was created, so it passes again.
-    auto checkResult = WGSL::staticCheck(m_source.isolatedCopy(), std::nullopt, *m_configuration);
+    auto checkResult = WGSL::staticCheck(m_source, std::nullopt, *m_configuration);
     auto* successfulCheck = std::get_if<WGSL::SuccessfulCheck>(&checkResult);
     if (!successfulCheck) {
         ASSERT_NOT_REACHED();

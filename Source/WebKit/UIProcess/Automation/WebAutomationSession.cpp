@@ -171,14 +171,14 @@ String WebAutomationSession::Debuggable::name() const
     String name;
     callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, &name] {
         if (RefPtr session = m_session.get())
-            name = session->name().isolatedCopy();
+            name = session->name();
     });
     return name;
 }
 
 void WebAutomationSession::Debuggable::dispatchMessageFromRemote(String&& message)
 {
-    callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, message = WTF::move(message).isolatedCopy()]() mutable {
+    callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, message = WTF::move(message)] mutable {
         if (RefPtr session = m_session.get())
             session->dispatchMessageFromRemote(WTF::move(message));
     });

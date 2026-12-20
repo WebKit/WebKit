@@ -105,7 +105,7 @@ ResourceTiming ResourceTiming::isolatedCopy() const &
 {
     return ResourceTiming {
         URL { m_url },
-        m_initiatorType.isolatedCopy(),
+        String { m_initiatorType },
         ResourceLoadTiming { m_resourceLoadTiming },
         m_networkLoadMetrics.isolatedCopy(),
         crossThreadCopy(m_serverTiming),
@@ -118,7 +118,7 @@ ResourceTiming ResourceTiming::isolatedCopy() &&
 {
     return ResourceTiming {
         WTF::move(m_url),
-        WTF::move(m_initiatorType).isolatedCopy(),
+        WTF::move(m_initiatorType),
         WTF::move(m_resourceLoadTiming),
         WTF::move(m_networkLoadMetrics).isolatedCopy(),
         crossThreadCopy(WTF::move(m_serverTiming)),

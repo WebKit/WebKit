@@ -99,7 +99,7 @@ StorageTracker& StorageTracker::tracker()
 }
 
 StorageTracker::StorageTracker(const String& storagePath)
-    : m_storageDirectoryPath(storagePath.isolatedCopy())
+    : m_storageDirectoryPath(storagePath)
     , m_client(0)
     , m_thread(makeUniqueRef<StorageThread>())
     , m_isActive(false)
@@ -200,7 +200,7 @@ void StorageTracker::syncImportOriginIdentifiers()
             {
                 Locker lockOrigins { m_originSetMutex };
                 while ((result = statement->step()) == SQLITE_ROW)
-                    m_originSet.add(statement->columnText(0).isolatedCopy());
+                    m_originSet.add(statement->columnText(0));
             }
             
             if (result != SQLITE_DONE) {
@@ -248,7 +248,7 @@ void StorageTracker::syncFileSystemAndTrackerDatabase()
     {
         Locker locker { m_originSetMutex };
         for (OriginSet::const_iterator it = m_originSet.begin(), end = m_originSet.end(); it != end; ++it)
-            originSetCopy.add((*it).isolatedCopy());
+            originSetCopy.add((*it));
     }
     
     // Add missing StorageTracker records.
@@ -273,7 +273,7 @@ void StorageTracker::syncFileSystemAndTrackerDatabase()
         if (foundOrigins.contains(originIdentifier))
             continue;
 
-        callOnMainThread([this, originIdentifier = originIdentifier.isolatedCopy()] {
+        callOnMainThread([this, originIdentifier] {
             deleteOriginWithIdentifier(originIdentifier);
         });
     }
@@ -293,7 +293,7 @@ void StorageTracker::setOriginDetails(const String& originIdentifier, const Stri
         m_originSet.add(originIdentifier);
     }
 
-    auto function = [this, originIdentifier = originIdentifier.isolatedCopy(), databaseFile = databaseFile.isolatedCopy()] {
+    auto function = [this, originIdentifier, databaseFile] {
         syncSetOriginDetails(originIdentifier, databaseFile);
     };
 
@@ -487,7 +487,7 @@ void StorageTracker::deleteOrigin(const SecurityOriginData& origin)
         m_originSet.remove(originId);
     }
 
-    m_thread->dispatch([this, originId = WTF::move(originId).isolatedCopy()] {
+    m_thread->dispatch([this, originId = WTF::move(originId)] {
         syncDeleteOrigin(originId);
     });
 }
@@ -561,7 +561,7 @@ void StorageTracker::willDeleteAllOrigins()
 
     OriginSet::const_iterator end = m_originSet.end();
     for (OriginSet::const_iterator it = m_originSet.begin(); it != end; ++it)
-        m_originsBeingDeleted.add((*it).isolatedCopy());
+        m_originsBeingDeleted.add((*it));
 }
 
 void StorageTracker::willDeleteOrigin(const String& originIdentifier)

@@ -389,7 +389,7 @@ static LibraryCacheKey makeLibraryCacheKey(id<MTLDevice> device, const LibraryCo
         .devicePtr = reinterpret_cast<uintptr_t>((__bridge void*)device),
         .appleGPUFamily = request.deviceState.appleGPUFamily,
         .flags = flags,
-        .msl = request.mslKey.isolatedCopy(),
+        .msl = request.mslKey,
     };
 }
 
@@ -470,7 +470,7 @@ void cacheComputePipelineState(id<MTLLibrary> library, const String& mangledName
             .libraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)library),
             .bindGroupCount = bindGroupCount,
             .validationState = validationState,
-            .mangledName = mangledName.isolatedCopy(),
+            .mangledName = mangledName,
         };
         caches.computePSOs.set(WTF::move(key), ComputePSOCacheEntry { library, pso }, evicted);
     }
@@ -511,8 +511,8 @@ void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragm
         RenderPSOCacheKey key {
             .vertexLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
             .fragmentLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
-            .vertexMangledName = vertexMangledName.isolatedCopy(),
-            .fragmentMangledName = fragmentMangledName.isolatedCopy(),
+            .vertexMangledName = vertexMangledName,
+            .fragmentMangledName = fragmentMangledName,
             .signature = signature,
         };
         caches.renderPSOs.set(WTF::move(key), makeUnique<RenderPSOCacheEntry>(RenderPSOCacheEntry { vertexLibrary, fragmentLibrary, vertexFunction, fragmentFunction, pso }), evicted);
@@ -531,7 +531,7 @@ static void completeInFlightLibrary(const LibraryCacheKey& ownedKey, const std::
                 .devicePtr = ownedKey.devicePtr,
                 .appleGPUFamily = ownedKey.appleGPUFamily,
                 .flags = ownedKey.flags,
-                .msl = ownedKey.msl.isolatedCopy(),
+                .msl = ownedKey.msl,
             };
             caches.libraries.set(WTF::move(cacheKey), RetainPtr<id<MTLLibrary>> { library }, evicted);
         }
@@ -590,7 +590,7 @@ void compileOrCoalesceLibraryAsync(id<MTLDevice> device, const LibraryCompileReq
             ownedKey = makeLibraryCacheKey(device, request);
             inFlight = std::make_shared<InFlightLibraryCompilation>();
             inFlight->asyncWaiters.append(WTF::move(callback));
-            caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl.isolatedCopy() }, inFlight);
+            caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl }, inFlight);
         }
     }
 
@@ -634,11 +634,11 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
                 .libraryPtr = lookupKey.libraryPtr,
                 .bindGroupCount = bindGroupCount,
                 .validationState = validationStateRaw,
-                .mangledName = mangledName.isolatedCopy(),
+                .mangledName = mangledName,
             };
             inFlight = std::make_shared<InFlightComputePSOCompilation>();
             inFlight->waiters.append(WTF::move(callback));
-            caches.inFlightComputePSOs.set(ComputePSOCacheKey { ownedKey.libraryPtr, ownedKey.bindGroupCount, ownedKey.validationState, ownedKey.mangledName.isolatedCopy() }, inFlight);
+            caches.inFlightComputePSOs.set(ComputePSOCacheKey { ownedKey.libraryPtr, ownedKey.bindGroupCount, ownedKey.validationState, ownedKey.mangledName }, inFlight);
         }
     }
 
@@ -664,7 +664,7 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
                             .libraryPtr = key.libraryPtr,
                             .bindGroupCount = key.bindGroupCount,
                             .validationState = key.validationState,
-                            .mangledName = key.mangledName.isolatedCopy(),
+                            .mangledName = key.mangledName,
                         };
                         caches.computePSOs.set(WTF::move(cacheKey), ComputePSOCacheEntry { lib, pso }, localEvicted);
                     }
@@ -736,13 +736,13 @@ void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertex
             ownedKey = RenderPSOCacheKey {
                 .vertexLibraryPtr = lookupKey.vertexLibraryPtr,
                 .fragmentLibraryPtr = lookupKey.fragmentLibraryPtr,
-                .vertexMangledName = vertexMangledName.isolatedCopy(),
-                .fragmentMangledName = fragmentMangledName.isolatedCopy(),
+                .vertexMangledName = vertexMangledName,
+                .fragmentMangledName = fragmentMangledName,
                 .signature = signature,
             };
             inFlight = std::make_shared<InFlightRenderPSOCompilation>();
             inFlight->waiters.append(WTF::move(callback));
-            caches.inFlightRenderPSOs.set(RenderPSOCacheKey { ownedKey.vertexLibraryPtr, ownedKey.fragmentLibraryPtr, ownedKey.vertexMangledName.isolatedCopy(), ownedKey.fragmentMangledName.isolatedCopy(), ownedKey.signature }, inFlight);
+            caches.inFlightRenderPSOs.set(RenderPSOCacheKey { ownedKey.vertexLibraryPtr, ownedKey.fragmentLibraryPtr, ownedKey.vertexMangledName, ownedKey.fragmentMangledName, ownedKey.signature }, inFlight);
         }
     }
 
@@ -771,8 +771,8 @@ void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertex
                         RenderPSOCacheKey cacheKey {
                             .vertexLibraryPtr = key.vertexLibraryPtr,
                             .fragmentLibraryPtr = key.fragmentLibraryPtr,
-                            .vertexMangledName = key.vertexMangledName.isolatedCopy(),
-                            .fragmentMangledName = key.fragmentMangledName.isolatedCopy(),
+                            .vertexMangledName = key.vertexMangledName,
+                            .fragmentMangledName = key.fragmentMangledName,
                             .signature = key.signature,
                         };
                         caches.renderPSOs.set(WTF::move(cacheKey), makeUnique<RenderPSOCacheEntry>(RenderPSOCacheEntry { vLib, fLib, vFunc, fFunc, pso }), localEvicted);
@@ -854,7 +854,7 @@ id<MTLLibrary> compileLibrary(id<MTLDevice> device, const LibraryCompileRequest&
         else {
             ownedKey = makeLibraryCacheKey(device, request);
             ownedInFlight = std::make_shared<InFlightLibraryCompilation>();
-            caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl.isolatedCopy() }, ownedInFlight);
+            caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl }, ownedInFlight);
         }
     }
 

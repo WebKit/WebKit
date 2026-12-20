@@ -1856,11 +1856,11 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
 
     auto vertexCompileRequest = libraryCompileRequest(*preparedVertexLibrary);
     std::optional<LibraryCompileRequest> fragmentCompileRequest;
-    String vertexMangledName = preparedVertexLibrary->entryPointInformation.mangledName.isolatedCopy();
+    String vertexMangledName = preparedVertexLibrary->entryPointInformation.mangledName;
     String fragmentMangledName;
     if (preparedFragmentLibrary) {
         fragmentCompileRequest = libraryCompileRequest(*preparedFragmentLibrary);
-        fragmentMangledName = preparedFragmentLibrary->entryPointInformation.mangledName.isolatedCopy();
+        fragmentMangledName = preparedFragmentLibrary->entryPointInformation.mangledName;
     } else if (needsSampleMask) {
         fragmentMangledName = "__wgslSampleMaskFragment"_s;
         fragmentCompileRequest = LibraryCompileRequest {
@@ -2006,8 +2006,8 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
     String vertexMSL;
     String fragmentMSL;
 #if !defined(NDEBUG) || (defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED)
-    vertexMSL = preparedVertexLibrary->msl.isolatedCopy();
-    fragmentMSL = fragmentCompileRequest ? fragmentCompileRequest->mslKey.isolatedCopy() : String { };
+    vertexMSL = preparedVertexLibrary->msl;
+    fragmentMSL = fragmentCompileRequest ? fragmentCompileRequest->mslKey : String { };
 #endif
 
     CompletionHandler<void(id<MTLLibrary>, id<MTLLibrary>, NSError *)> finishCreation = [protectedThis = protect(*this), isAsync, suppressErrors = m_supressAllErrors, libraryCompilation, label = WTF::move(label), renderPipelineDescriptor = RetainPtr { mtlRenderPipelineDescriptor }, pipeline = WTF::move(pipeline), vertexMangledName = WTF::move(vertexMangledName), fragmentMangledName = WTF::move(fragmentMangledName), psoSignature = WTF::move(psoSignature), hasFragmentStage, vertexMSL = WTF::move(vertexMSL), fragmentMSL = WTF::move(fragmentMSL), shaderLocations = WTF::move(shaderLocations), callback = WTF::move(callback)](id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, NSError *libraryError) mutable {

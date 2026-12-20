@@ -205,7 +205,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
 
             RetainPtr<id<MTLDevice>> retainedDevice = m_device;
             RetainPtr<NSString> retainedLabel = label;
-            String mangledName = preparedLibrary->entryPointInformation.mangledName.isolatedCopy();
+            String mangledName = preparedLibrary->entryPointInformation.mangledName;
 
             compileOrCoalesceLibraryAsync(m_device, compileRequest, [pending = WTF::move(pending), retainedDevice = WTF::move(retainedDevice), retainedLabel = WTF::move(retainedLabel), mangledName = WTF::move(mangledName), bindGroupCount, validationStateRaw, notifyWebGPUThread = WTF::move(notifyWebGPUThread)](id<MTLLibrary> library, NSError *libraryError) mutable {
                 if (!library) {
@@ -259,7 +259,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
 
             RetainPtr<id<MTLDevice>> retainedDevice = m_device;
             RetainPtr<NSString> retainedLabel = label;
-            String mangledName = preparedLibrary->entryPointInformation.mangledName.isolatedCopy();
+            String mangledName = preparedLibrary->entryPointInformation.mangledName;
 
             compileOrCoalesceLibraryAsync(m_device, compileRequest, [retainedDevice = WTF::move(retainedDevice), retainedLabel = WTF::move(retainedLabel), mangledName = WTF::move(mangledName), bindGroupCount, validationStateRaw, finishHop = WTF::move(finishHop)](id<MTLLibrary> library, NSError *libraryError) mutable {
                 if (!library) {
@@ -278,9 +278,9 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
     }
 
     // Nothing below this point reads `descriptor`, so it may run after the MSL compile finishes.
-    String asyncMangledName = preparedLibrary->entryPointInformation.mangledName.isolatedCopy();
+    String asyncMangledName = preparedLibrary->entryPointInformation.mangledName;
     RetainPtr<NSString> asyncFunctionName = asyncMangledName.createNSString();
-    String asyncMSL = preparedLibrary->msl.isolatedCopy();
+    String asyncMSL = preparedLibrary->msl;
     CompletionHandler<void(id<MTLLibrary>, NSError *)> finishCreation = [protectedThis = protect(*this), isAsync, suppressErrors = m_supressAllErrors, libraryCompilation, label = WTF::move(label), pipelineLayout = WTF::move(finalPipelineLayout), mangledName = WTF::move(asyncMangledName), functionName = WTF::move(asyncFunctionName), msl = WTF::move(asyncMSL), minimumBufferSizes = WTF::move(minimumBufferSizes), size, pipelineId, maxLinearIndexingWorkgroups, requiredImmediateSlots, usesImmediates, bindGroupCount, validationStateRaw, callback = WTF::move(callback)](id<MTLLibrary> library, NSError *libraryError) mutable {
         auto errorReporting = scopedErrorReporting(protectedThis, suppressErrors);
 

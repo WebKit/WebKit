@@ -161,16 +161,16 @@ void WebScriptSourceProfiler::profile(JSC::SourceProfiler::Type type, JSC::JSGlo
         .type = scriptSourceType(type),
         .startOffset = sourceCode.startOffset(),
         .endOffset = sourceCode.startOffset() + static_cast<int>(length),
-        .sourceURL = provider->sourceURL().left(maximumProfiledURLLength()).isolatedCopy(),
+        .sourceURL = provider->sourceURL().left(maximumProfiledURLLength()),
     };
     if (RefPtr document = dynamicDowncast<WebCore::Document>(context)) {
         if (RefPtr page = document->page()) {
             const URL& mainFrameURL = page->mainFrameURL();
             if (!mainFrameURL.isEmpty())
-                script.pageURL = String { mainFrameURL.string() }.left(maximumProfiledURLLength()).isolatedCopy();
+                script.pageURL = String { mainFrameURL.string() }.left(maximumProfiledURLLength());
             RefPtr frame = document->frame();
             if (frame && !frame->isMainFrame() && !document->url().isEmpty() && document->url() != mainFrameURL)
-                script.frameURL = String { document->url().string() }.left(maximumProfiledURLLength()).isolatedCopy();
+                script.frameURL = String { document->url().string() }.left(maximumProfiledURLLength());
         }
     }
     if (isMainRunLoop()) {

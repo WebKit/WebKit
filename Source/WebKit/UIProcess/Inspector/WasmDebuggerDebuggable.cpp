@@ -155,7 +155,7 @@ void WasmDebuggerDebuggable::disconnect(FrontendChannel& channel)
 
 void WasmDebuggerDebuggable::dispatchMessageFromRemote(String&& message)
 {
-    callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, message = WTF::move(message).isolatedCopy()]() mutable {
+    callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, message = WTF::move(message)] mutable {
         RefPtr process = m_process.get();
         if (!process)
             return;

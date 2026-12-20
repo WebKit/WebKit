@@ -1546,7 +1546,7 @@ static void verboseLog(PDFIncrementalLoader* incrementalLoader, std::optional<ui
 void PDFPluginBase::incrementalLoaderLog(const String& message)
 {
 #if HAVE(INCREMENTAL_PDF_APIS)
-    ensureOnMainRunLoop([this, protectedThis = Ref { *this }, message = message.isolatedCopy(), byteCount = streamedBytesForDebugLogging()] mutable {
+    ensureOnMainRunLoop([this, protectedThis = Ref { *this }, message, byteCount = streamedBytesForDebugLogging()] mutable {
         // If we failed to acquire the data lock, try again post main thread hop.
         byteCount = byteCount.or_else([&protectedThis] {
             return protectedThis->streamedBytesForDebugLogging();

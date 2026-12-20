@@ -851,7 +851,7 @@ void PDFIncrementalLoader::incrementalLoaderLog(const String& message)
         return;
 
     if (!isMainRunLoop()) {
-        callOnMainRunLoop([protectedPlugin = plugin, message = message.isolatedCopy()] {
+        callOnMainRunLoop([protectedPlugin = plugin, message] {
             protectedPlugin->incrementalLoaderLog(message);
         });
         return;

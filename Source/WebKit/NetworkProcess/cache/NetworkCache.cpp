@@ -1003,7 +1003,7 @@ void Cache::dumpContentsToFile()
 
 void Cache::deleteDumpFile()
 {
-    WorkQueue::create("com.apple.WebKit.Cache.delete"_s)->dispatch([path = dumpFilePath().isolatedCopy()] {
+    WorkQueue::create("com.apple.WebKit.Cache.delete"_s)->dispatch([path = dumpFilePath()] {
         deleteFile(path.impl());
     });
 }

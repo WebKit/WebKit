@@ -73,7 +73,7 @@ InProcessIDBServer::InProcessIDBServer(PAL::SessionID sessionID, const String& d
 {
     ASSERT(isMainThread());
     lazyInitialize(m_connectionToServer, IDBClient::IDBConnectionToServer::create(*this, sessionID));
-    dispatchTask([this, protectedThis = Ref { *this }, directory = databaseDirectoryPath.isolatedCopy()] () mutable {
+    dispatchTask([this, protectedThis = Ref { *this }, directory = databaseDirectoryPath] mutable {
         assertIsCurrent(m_queue.get());
         Ref connectionToClient = IDBServer::IDBConnectionToClient::create(*this);
         m_connectionToClient = connectionToClient.copyRef();
@@ -278,7 +278,7 @@ void InProcessIDBServer::createObjectStore(const WebCore::IDBRequestData& result
 
 void InProcessIDBServer::deleteObjectStore(const WebCore::IDBRequestData& requestData, const String& objectStoreName)
 {
-    dispatchTask([this, protectedThis = Ref { *this }, requestData, objectStoreName = objectStoreName.isolatedCopy()] mutable {
+    dispatchTask([this, protectedThis = Ref { *this }, requestData, objectStoreName] mutable {
         assertIsCurrent(m_queue.get());
         protect(m_server)->deleteObjectStore(requestData, objectStoreName);
     });
@@ -286,7 +286,7 @@ void InProcessIDBServer::deleteObjectStore(const WebCore::IDBRequestData& reques
 
 void InProcessIDBServer::renameObjectStore(const WebCore::IDBRequestData& requestData, WebCore::IDBObjectStoreIdentifier objectStoreIdentifier, const String& newName)
 {
-    dispatchTask([this, protectedThis = Ref { *this }, requestData, objectStoreIdentifier, newName = newName.isolatedCopy()] mutable {
+    dispatchTask([this, protectedThis = Ref { *this }, requestData, objectStoreIdentifier, newName] mutable {
         assertIsCurrent(m_queue.get());
         protect(m_server)->renameObjectStore(requestData, objectStoreIdentifier, newName);
     });
@@ -310,7 +310,7 @@ void InProcessIDBServer::createIndex(const WebCore::IDBRequestData& requestData,
 
 void InProcessIDBServer::deleteIndex(const WebCore::IDBRequestData& requestData, WebCore::IDBObjectStoreIdentifier objectStoreIdentifier, const String& indexName)
 {
-    dispatchTask([this, protectedThis = Ref { *this }, requestData, objectStoreIdentifier, indexName = indexName.isolatedCopy()] {
+    dispatchTask([this, protectedThis = Ref { *this }, requestData, objectStoreIdentifier, indexName] {
         assertIsCurrent(m_queue.get());
         protect(m_server)->deleteIndex(requestData, objectStoreIdentifier, indexName);
     });
@@ -318,7 +318,7 @@ void InProcessIDBServer::deleteIndex(const WebCore::IDBRequestData& requestData,
 
 void InProcessIDBServer::renameIndex(const WebCore::IDBRequestData& requestData, WebCore::IDBObjectStoreIdentifier objectStoreIdentifier, WebCore::IDBIndexIdentifier indexIdentifier, const String& newName)
 {
-    dispatchTask([this, protectedThis = Ref { *this }, requestData, objectStoreIdentifier, indexIdentifier, newName = newName.isolatedCopy()] {
+    dispatchTask([this, protectedThis = Ref { *this }, requestData, objectStoreIdentifier, indexIdentifier, newName] {
         assertIsCurrent(m_queue.get());
         protect(m_server)->renameIndex(requestData, objectStoreIdentifier, indexIdentifier, newName);
     });

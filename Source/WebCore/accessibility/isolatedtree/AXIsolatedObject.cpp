@@ -672,7 +672,7 @@ bool AXIsolatedObject::setValue(const String& value)
 
 void AXIsolatedObject::setValueIgnoringResult(const String& value)
 {
-    performFunctionOnMainThread([value = value.isolatedCopy()] (auto* object) {
+    performFunctionOnMainThread([value](auto* object) {
         object->setValueIgnoringResult(value);
     });
 }
@@ -716,7 +716,7 @@ String AXIsolatedObject::selectedText() const
 
 void AXIsolatedObject::setSelectedText(const String& value)
 {
-    performFunctionOnMainThread([value = value.isolatedCopy()] (auto* object) {
+    performFunctionOnMainThread([value](auto* object) {
         object->setSelectedText(value);
     });
 }
@@ -1468,10 +1468,10 @@ T AXIsolatedObject::getOrRetrievePropertyValue(AXProperty property)
 
         switch (property) {
         case AXProperty::InnerHTML:
-            value = axObject->innerHTML().isolatedCopy();
+            value = axObject->innerHTML();
             break;
         case AXProperty::OuterHTML:
-            value = axObject->outerHTML().isolatedCopy();
+            value = axObject->outerHTML();
             break;
         default:
             break;
@@ -1832,7 +1832,7 @@ FloatRect AXIsolatedObject::convertFrameToSpace(const FloatRect& rect, Accessibi
 
 bool AXIsolatedObject::replaceTextInRange(const String& replacementText, const CharacterRange& textRange)
 {
-    return Accessibility::retrieveValueFromMainThreadWithTimeoutAndDefault([text = replacementText.isolatedCopy(), &textRange, context = mainThreadContext()] () -> bool {
+    return Accessibility::retrieveValueFromMainThreadWithTimeoutAndDefault([text = replacementText, &textRange, context = mainThreadContext()] -> bool {
         if (RefPtr axObject = context.axObjectOnMainThread())
             return axObject->replaceTextInRange(text, textRange);
         return false;
@@ -1845,7 +1845,7 @@ bool AXIsolatedObject::insertText(const String& text)
 
     // Dispatch to the main thread without waiting since AXObject::insertText waits for the UI process that can be waiting resulting in a deadlock. That is the case when running LayoutTests.
     // The return value of insertText is not used, so not waiting does not result in any loss of functionality.
-    performFunctionOnMainThread([text = text.isolatedCopy()] (auto* axObject) {
+    performFunctionOnMainThread([text](auto* axObject) {
         axObject->insertText(text);
     });
     return true;
@@ -1953,7 +1953,7 @@ String AXIsolatedObject::identifierAttribute() const
 
     return Accessibility::retrieveValueFromMainThreadWithTimeoutAndDefault([context = mainThreadContext()] () -> String {
         if (RefPtr object = context.axObjectOnMainThread())
-            return object->identifierAttribute().isolatedCopy();
+            return object->identifierAttribute();
         return { };
     }, Accessibility::GeneralPropertyTimeout, emptyString());
 }
@@ -2270,7 +2270,7 @@ String AXIsolatedObject::linkRelValue() const
 {
     return Accessibility::retrieveValueFromMainThreadWithTimeoutAndDefault([context = mainThreadContext()] () -> String {
         if (RefPtr object = context.axObjectOnMainThread())
-            return object->linkRelValue().isolatedCopy();
+            return object->linkRelValue();
         return { };
     }, Accessibility::GeneralPropertyTimeout, String { });
 }

@@ -37,10 +37,10 @@ namespace WebKit {
 namespace NetworkCache {
 
 Key::Key(const Key& o)
-    : m_partition(o.m_partition.isolatedCopy())
-    , m_type(o.m_type.isolatedCopy())
-    , m_identifier(o.m_identifier.isolatedCopy())
-    , m_range(o.m_range.isolatedCopy())
+    : m_partition(o.m_partition)
+    , m_type(o.m_type)
+    , m_identifier(o.m_identifier)
+    , m_range(o.m_range)
     , m_hash(o.m_hash)
     , m_partitionHash(o.m_partitionHash)
 {
@@ -72,10 +72,10 @@ Key::Key(const DataKey& dataKey, const Salt& salt)
 
 Key& Key::operator=(const Key& other)
 {
-    m_partition = other.m_partition.isolatedCopy();
-    m_type = other.m_type.isolatedCopy();
-    m_identifier = other.m_identifier.isolatedCopy();
-    m_range = other.m_range.isolatedCopy();
+    m_partition = other.m_partition;
+    m_type = other.m_type;
+    m_identifier = other.m_identifier;
+    m_range = other.m_range;
     m_hash = other.m_hash;
     m_partitionHash = other.m_partitionHash;
     return *this;

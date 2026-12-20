@@ -315,7 +315,7 @@ void LegacyWebPageInspectorController::disconnectAllFrontends()
 
 void LegacyWebPageInspectorController::dispatchMessageFromFrontend(const String& message)
 {
-    callOnMainThread([backendDispatcher = Ref { m_backendDispatcher }, message = message.isolatedCopy()] {
+    callOnMainThread([backendDispatcher = Ref { m_backendDispatcher }, message] {
         backendDispatcher->dispatch(message);
     });
 }

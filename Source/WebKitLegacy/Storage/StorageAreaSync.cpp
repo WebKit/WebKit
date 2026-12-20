@@ -56,7 +56,7 @@ inline StorageAreaSync::StorageAreaSync(RefPtr<StorageSyncManager>&& storageSync
     , m_storageArea(WTF::move(storageArea))
     , m_syncManager(WTF::move(storageSyncManager))
     , m_database(makeUniqueRef<SQLiteDatabase>())
-    , m_databaseIdentifier(databaseIdentifier.isolatedCopy())
+    , m_databaseIdentifier(databaseIdentifier)
     , m_clearItemsWhileSyncing(false)
     , m_syncScheduled(false)
     , m_syncInProgress(false)
@@ -191,7 +191,7 @@ void StorageAreaSync::syncTimerFired()
                 partialSync = true;
                 break;
             }
-            m_itemsPendingSync.set(key.isolatedCopy(), value.isolatedCopy());
+            m_itemsPendingSync.set(key, value);
             ++count;
         }
 
@@ -518,7 +518,7 @@ void StorageAreaSync::deleteEmptyDatabase()
 
     m_database->close();
     if (StorageTracker::tracker().isActive()) {
-        callOnMainThread([databaseIdentifier = m_databaseIdentifier.isolatedCopy()] {
+        callOnMainThread([databaseIdentifier = m_databaseIdentifier] {
             StorageTracker::tracker().deleteOriginWithIdentifier(databaseIdentifier);
         });
     } else {
