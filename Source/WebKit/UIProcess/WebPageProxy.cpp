@@ -3167,6 +3167,14 @@ void WebPageProxy::recordAutomaticNavigationSnapshot()
         recordNavigationSnapshot(*item);
 }
 
+void WebPageProxy::recordAutomaticNavigationSnapshotOfItem(WebBackForwardListItem& item)
+{
+    if (m_shouldSuppressNextAutomaticNavigationSnapshot)
+        return;
+
+    recordNavigationSnapshot(item);
+}
+
 void WebPageProxy::recordNavigationSnapshot(WebBackForwardListItem& item)
 {
     if (!m_shouldRecordNavigationSnapshots)

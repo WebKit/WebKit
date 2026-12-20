@@ -116,7 +116,9 @@ private:
     explicit WebBackForwardList(WebPageProxy&);
 
     enum class NavigationDirection { Backward, Forward };
-    std::pair<RefPtr<WebBackForwardListItem>, size_t> itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(NavigationDirection, size_t startingIndex) const;
+    enum class LogSkippedItems : bool { No, Yes };
+    std::pair<RefPtr<WebBackForwardListItem>, size_t> itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(NavigationDirection, size_t startingIndex, LogSkippedItems = LogSkippedItems::Yes) const;
+    bool canGoToItemAtIndexSkippingItemsWithoutUserGesture(size_t index) const;
     std::pair<RefPtr<WebBackForwardListItem>, size_t> itemAtIndexWithoutSkipping(size_t) const;
 
     std::pair<unsigned, RefPtr<API::Array>> backListWithLimitInternal(unsigned limit, MakeAPIArray) const;

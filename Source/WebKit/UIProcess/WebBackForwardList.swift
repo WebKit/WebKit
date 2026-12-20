@@ -195,8 +195,9 @@ final class WebBackForwardList {
 
         var removedItems: [WebKit.WebBackForwardListItem] = []
 
+        var itemBeingLeft: WebKit.WebBackForwardListItem?
         if let initialCurrentIndex = currentIndex {
-            page.recordAutomaticNavigationSnapshot()
+            itemBeingLeft = entries[initialCurrentIndex]
 
             // Toss everything in the forward list.
             let targetSize = initialCurrentIndex + 1
@@ -263,6 +264,13 @@ final class WebBackForwardList {
             if unwrappedCurrentIndex <= entries.count {
                 entries.insert(newItem, at: unwrappedCurrentIndex)
             }
+        }
+
+        // Snapshot the item we are leaving only if back/forward navigation can return to it, now that the new item follows it.
+        if let itemBeingLeft, shouldKeepCurrentItem,
+            canGoToItemAtIndexSkippingItemsWithoutUserGesture(index: unwrappedCurrentIndex - 1)
+        {
+            page.recordAutomaticNavigationSnapshotOfItem(itemBeingLeft)
         }
 
         WebKit.LogChannel.BackForward().debugLog
@@ -827,7 +835,8 @@ final class WebBackForwardList {
 
     private func itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(
         direction: Direction,
-        startingIndex: Int
+        startingIndex: Int,
+        logSkippedItems: Bool = true
     ) -> (item: WebKit.WebBackForwardListItem?, index: Int) {
         if direction == .backward && startingIndex == 0 {
             return (nil, 0)
@@ -899,18 +908,22 @@ final class WebBackForwardList {
                 // If there are no more back items that ever had a user gesture, then we should not enable going back.
                 // This happens when e.g. a new window is created by JavaScript then client redirects occur that create
                 // a sequence of history items, each without user interaction.
-                WebKit.LogChannel.Loading().releaseLog
-                    .log(
-                        "UI Navigation is disabling going back because no more WebBackForwardListItem items in the back list had user interaction"
-                    )
+                if logSkippedItems {
+                    WebKit.LogChannel.Loading().releaseLog
+                        .log(
+                            "UI Navigation is disabling going back because no more WebBackForwardListItem items in the back list had user interaction"
+                        )
+                }
                 return (nil, 0)
             }
             item = (thisItem, thisItemIndex)
 
-            WebKit.LogChannel.Loading().releaseLog
-                .log(
-                    "UI Navigation is skipping a WebBackForwardListItem because it was added by JavaScript without user interaction"
-                )
+            if logSkippedItems {
+                WebKit.LogChannel.Loading().releaseLog
+                    .log(
+                        "UI Navigation is skipping a WebBackForwardListItem because it was added by JavaScript without user interaction"
+                    )
+            }
         }
 
         // We are now on the next item that has user interaction.
@@ -930,10 +943,12 @@ final class WebBackForwardList {
             }
             item = (thisItem, thisItemIndex)
 
-            WebKit.LogChannel.Loading().releaseLog
-                .log(
-                    "UI Navigation is skipping a WebBackForwardListItem that has user interaction because we started on an item that didn't have interaction"
-                )
+            if logSkippedItems {
+                WebKit.LogChannel.Loading().releaseLog
+                    .log(
+                        "UI Navigation is skipping a WebBackForwardListItem that has user interaction because we started on an item that didn't have interaction"
+                    )
+            }
         } else {
             // If going forward and there are items that we created by JS without user interaction, move forward to the last
             // one in the series.
@@ -971,6 +986,30 @@ final class WebBackForwardList {
         return WebKit.RefPtrWebBackForwardListItem(
             itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(direction: Direction.forward, startingIndex: currentIndex).item
         )
+    }
+
+    private func canGoToItemAtIndexSkippingItemsWithoutUserGesture(index: Int) -> Bool {
+        // Ask the skipping logic whether going back from the next item or forward from the previous item stops on this one.
+        // Navigations from items farther away go to it only if one of these does.
+        if index + 1 < entries.count {
+            let result = itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(
+                direction: .backward,
+                startingIndex: index + 1,
+                logSkippedItems: false
+            )
+            if result.item != nil && result.index == index {
+                return true
+            }
+        }
+        guard index > 0 else {
+            return false
+        }
+        let result = itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(
+            direction: .forward,
+            startingIndex: index - 1,
+            logSkippedItems: false
+        )
+        return result.item != nil && result.index == index
     }
 
     @used

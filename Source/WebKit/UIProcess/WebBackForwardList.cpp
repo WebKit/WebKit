@@ -138,8 +138,9 @@ void WebBackForwardList::addItem(Ref<WebBackForwardListItem>&& newItem)
 
     Vector<Ref<WebBackForwardListItem>> removedItems;
     
+    RefPtr<WebBackForwardListItem> itemBeingLeft;
     if (m_currentIndex) {
-        page->recordAutomaticNavigationSnapshot();
+        itemBeingLeft = m_entries[*m_currentIndex].ptr();
 
         // Toss everything in the forward list.
         unsigned targetSize = *m_currentIndex + 1;
@@ -201,6 +202,13 @@ void WebBackForwardList::addItem(Ref<WebBackForwardListItem>&& newItem)
 
         if (*m_currentIndex <= m_entries.size())
             m_entries.insert(*m_currentIndex, WTF::move(newItem));
+    }
+
+    // Snapshot the item we are leaving only if back/forward navigation can return to it, now that the new item follows it.
+    if (itemBeingLeft && shouldKeepCurrentItem) {
+        ASSERT(*m_currentIndex && m_entries[*m_currentIndex - 1].ptr() == itemBeingLeft);
+        if (canGoToItemAtIndexSkippingItemsWithoutUserGesture(*m_currentIndex - 1))
+            page->recordAutomaticNavigationSnapshotOfItem(*itemBeingLeft);
     }
 
     LOG(BackForward, "(Back/Forward) WebBackForwardList %p added an item. Current size %zu, current index %zu, threw away %zu items", this, m_entries.size(), *m_currentIndex, removedItems.size());
@@ -638,7 +646,7 @@ void WebBackForwardList::didRemoveItem(WebBackForwardListItem& backForwardListIt
 #endif
 }
 
-std::pair<RefPtr<WebBackForwardListItem>, size_t> WebBackForwardList::itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(NavigationDirection direction, size_t startingIndex) const
+std::pair<RefPtr<WebBackForwardListItem>, size_t> WebBackForwardList::itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(NavigationDirection direction, size_t startingIndex, LogSkippedItems logSkippedItems) const
 {
     if (direction == NavigationDirection::Backward && !startingIndex)
         return { nullptr, 0 };
@@ -695,11 +703,13 @@ std::pair<RefPtr<WebBackForwardListItem>, size_t> WebBackForwardList::itemStarti
             // If there are no more back items that ever had a user gesture, then we should not enable going back.
             // This happens when e.g. a new window is created by JavaScript then client redirects occur that create
             // a sequence of history items, each without user interaction.
-            RELEASE_LOG(Loading, "UI Navigation is disabling going back because no more WebBackForwardListItem items in the back list had user interaction");
+            if (logSkippedItems == LogSkippedItems::Yes)
+                RELEASE_LOG(Loading, "UI Navigation is disabling going back because no more WebBackForwardListItem items in the back list had user interaction");
             return { };
         }
 
-        RELEASE_LOG(Loading, "UI Navigation is skipping a WebBackForwardListItem because it was added by JavaScript without user interaction");
+        if (logSkippedItems == LogSkippedItems::Yes)
+            RELEASE_LOG(Loading, "UI Navigation is skipping a WebBackForwardListItem because it was added by JavaScript without user interaction");
     }
 
     // We are now on the next item that has user interaction.
@@ -715,7 +725,8 @@ std::pair<RefPtr<WebBackForwardListItem>, size_t> WebBackForwardList::itemStarti
         item = itemAtIndexWithoutSkipping(itemIndex);
         if (!item.first)
             return originalitem;
-        RELEASE_LOG(Loading, "UI Navigation is skipping a WebBackForwardListItem that has user interaction because we started on an item that didn't have interaction");
+        if (logSkippedItems == LogSkippedItems::Yes)
+            RELEASE_LOG(Loading, "UI Navigation is skipping a WebBackForwardListItem that has user interaction because we started on an item that didn't have interaction");
     } else {
         // If going forward and there are items that we created by JS without user interaction, move forward to the last
         // one in the series.
@@ -738,6 +749,16 @@ RefPtr<WebBackForwardListItem> WebBackForwardList::goForwardItemSkippingItemsWit
     if (!m_currentIndex || *m_currentIndex >= m_entries.size())
         return nullptr;
     return itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(NavigationDirection::Forward, *m_currentIndex).first;
+}
+
+bool WebBackForwardList::canGoToItemAtIndexSkippingItemsWithoutUserGesture(size_t index) const
+{
+    // Ask the skipping logic whether going back from the next item or forward from the previous item stops on this one.
+    // Navigations from items farther away go to it only if one of these does.
+    RefPtr item = m_entries[index].ptr();
+    if (index + 1 < m_entries.size() && itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(NavigationDirection::Backward, index + 1, LogSkippedItems::No).first == item)
+        return true;
+    return index && itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture(NavigationDirection::Forward, index - 1, LogSkippedItems::No).first == item;
 }
 
 NODELETE static inline void setBackForwardItemIdentifier(FrameState& frameState, BackForwardItemIdentifier itemID)
