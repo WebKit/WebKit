@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<script>
+var output = "This test ensures we don't crash when asking a radio button for its linked objects causes its radio group's accessibility children to be cleared while they are being iterated.\n\n";
+
+// Asking a radio button for its linked objects walks its radio group's children
+// (AXCoreObject::appendRadioButtonDescendants). Descending into a dirty descendant rebuilds it, and
+// that rebuild re-inserts the group it aria-owns, which clears the group's children while the walk
+// over them is still in progress.
+//
+// rowIndexRange() is the iOS-family entry point (-[WebAccessibilityObjectWrapper
+// accessibilityRowRange] asks a radio button for its linked objects), and linkedUIElementAtIndex()
+// is the macOS one (AXLinkedUIElements).
+//
+// Each attempt builds:
+//   <div id="g" role="radiogroup" aria-owns="e d"> <div id="b" role="radio"></div> </div>
+//   <div id="x" role="group"></div>
+//   <div id="d" role="group"> <div id="e" role="group"> <div id="z" role="group"></div> </div> </div>
+// After the first accessibility build, g's children are [b, e, d]. Then z is made to aria-own g: the
+// synchronous add is cycle-rejected but dirties the relations, and on the next relations rebuild the
+// hash order decides whether "z owns g" is accepted before "g owns e d" is rejected. When it is, z
+// goes dirty and g is left clean with stale children, so the walk b -> g -> e -> z rebuilds z, which
+// re-inserts g and clears it mid-walk. Whether the relations rebuild happens in the problematic
+// order depends on hash iteration order, so try several times with fresh elements.
+function createElement(tag, attributes) {
+    const element = document.createElement(tag);
+    for (const name in attributes)
+        element.setAttribute(name, attributes[name]);
+    return element;
+}
+
+function build(i) {
+    // Which of "z owns g" and "g owns e d" the relations rebuild accepts depends on the iteration
+    // order of the set of elements with relation attributes, so vary how many elements are in that
+    // set per attempt.
+    const fillers = [];
+    for (let k = 0; k < i % 8; k++) {
+        const filler = createElement("div", { role: "group", "aria-owns": "no-such-id" });
+        document.body.appendChild(filler);
+        fillers.push(filler);
+    }
+
+    const g = createElement("div", { id: `g${i}`, role: "radiogroup", "aria-owns": `e${i} d${i}` });
+    const b = createElement("div", { id: `b${i}`, role: "radio", "aria-checked": "false" });
+    b.textContent = "r";
+    g.appendChild(b);
+
+    const x = createElement("div", { id: `x${i}`, role: "group" });
+    const d = createElement("div", { id: `d${i}`, role: "group" });
+    const e = createElement("div", { id: `e${i}`, role: "group" });
+    e.appendChild(createElement("div", { id: `z${i}`, role: "group" }));
+    d.appendChild(e);
+
+    document.body.appendChild(g);
+    document.body.appendChild(x);
+    document.body.appendChild(d);
+    return { g, x, d, fillers };
+}
+
+function cleanup({ g, x, d, fillers }) {
+    g.remove();
+    x.remove();
+    d.remove();
+    for (const filler of fillers)
+        filler.remove();
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async function() {
+        accessibilityController.rootElement;
+        await sleep(50);
+
+        for (let i = 0; i < 24; i++) {
+            const elements = build(i);
+            await sleep(60);
+
+            // Build the accessibility tree through the group, so the group is clean with children
+            // [b, e, d].
+            const axB = accessibilityController.accessibleElementById(`b${i}`);
+            if (!axB) {
+                cleanup(elements);
+                continue;
+            }
+            axB.rowIndexRange();
+            axB.linkedUIElementAtIndex(0);
+            await sleep(60);
+
+            // Make a descendant of the group's owned subtree own the group, then dirty an unrelated
+            // subtree so that the relations rebuild happens.
+            document.getElementById(`z${i}`).setAttribute("aria-owns", `g${i}`);
+            elements.x.appendChild(document.createElement("div"));
+            await sleep(120);
+
+            // Walk the group's children from the radio button.
+            axB.rowIndexRange();
+            axB.linkedUIElementAtIndex(0);
+            await sleep(30);
+
+            cleanup(elements);
+        }
+
+        output += "PASS: No crash.\n";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

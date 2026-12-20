@@ -2051,7 +2051,8 @@ AXCoreObject::AccessibilityChildrenVector AXCoreObject::linkedObjects() const
 
 void AXCoreObject::appendRadioButtonDescendants(AXCoreObject& parent, AccessibilityChildrenVector& linkedUIElements) const
 {
-    for (const auto& child : parent.unignoredChildren()) {
+    auto childrenCopy = parent.unignoredChildren();
+    for (const auto& child : childrenCopy) {
         if (child->isRadioButton())
             linkedUIElements.append(child);
         else
