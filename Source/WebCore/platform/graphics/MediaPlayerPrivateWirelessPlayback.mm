@@ -229,13 +229,13 @@ void MediaPlayerPrivateWirelessPlayback::setShouldPlayToPlaybackTarget(bool shou
 
     updateURLIfNeeded();
 
-    if (RefPtr player = m_player.get())
+    if (RefPtr player = m_player)
         player->currentPlaybackTargetIsWirelessChanged(true);
 }
 
 void MediaPlayerPrivateWirelessPlayback::notifyRateAndPlaybackStateChanged()
 {
-    RefPtr player = m_player.get();
+    RefPtr player = m_player;
     if (!player)
         return;
 
@@ -246,7 +246,7 @@ void MediaPlayerPrivateWirelessPlayback::notifyRateAndPlaybackStateChanged()
 
 MediaPlaybackTargetWirelessPlayback* MediaPlayerPrivateWirelessPlayback::wirelessPlaybackTarget() const
 {
-    return dynamicDowncast<MediaPlaybackTargetWirelessPlayback>(m_playbackTarget.get());
+    return dynamicDowncast<MediaPlaybackTargetWirelessPlayback>(m_playbackTarget);
 }
 
 MediaDeviceRoute* MediaPlayerPrivateWirelessPlayback::route() const
@@ -272,7 +272,7 @@ void MediaPlayerPrivateWirelessPlayback::updateURLIfNeeded()
     setNetworkState(MediaPlayer::NetworkState::Loading);
 
     route->loadURL(m_url, [weakThis = ThreadSafeWeakPtr { *this }](const MediaDeviceRouteLoadURLResult& result) {
-        RefPtr protectedThis = weakThis.get();
+        RefPtr protectedThis = weakThis;
         if (!protectedThis)
             return;
 
@@ -465,7 +465,7 @@ void MediaPlayerPrivateWirelessPlayback::setNetworkState(MediaPlayer::NetworkSta
 
     ALWAYS_LOG(LOGIDENTIFIER, networkState);
     m_networkState = networkState;
-    if (RefPtr player = m_player.get())
+    if (RefPtr player = m_player)
         player->networkStateChanged();
 }
 
@@ -476,7 +476,7 @@ void MediaPlayerPrivateWirelessPlayback::setReadyState(MediaPlayer::ReadyState r
 
     ALWAYS_LOG(LOGIDENTIFIER, readyState);
     m_readyState = readyState;
-    if (RefPtr player = m_player.get())
+    if (RefPtr player = m_player)
         player->readyStateChanged();
 }
 
@@ -500,7 +500,7 @@ void MediaPlayerPrivateWirelessPlayback::timeRangeDidChange(MediaDeviceRoute& ro
     ASSERT(&route == this->route());
     ALWAYS_LOG(LOGIDENTIFIER, route.timeRange());
 
-    if (RefPtr player = m_player.get())
+    if (RefPtr player = m_player)
         player->durationChanged();
 
     updateReadyState();
@@ -528,7 +528,7 @@ void MediaPlayerPrivateWirelessPlayback::audioOptionsDidChange(MediaDeviceRoute&
     ASSERT(&route == this->route());
     ALWAYS_LOG(LOGIDENTIFIER, route.audioOptions().size());
 
-    if (RefPtr player = m_player.get())
+    if (RefPtr player = m_player)
         player->characteristicChanged();
 }
 
@@ -547,7 +547,7 @@ void MediaPlayerPrivateWirelessPlayback::playbackPositionDidChange(MediaDeviceRo
         seekPromise->resolve(currentTime);
     }
 
-    if (RefPtr player = m_player.get())
+    if (RefPtr player = m_player)
         player->timeChanged();
 
     if (m_currentTimeDidChangeCallback)
@@ -563,7 +563,7 @@ void MediaPlayerPrivateWirelessPlayback::playingDidChange(MediaDeviceRoute& rout
 
     updateTimebaseTimeAndRate(route.playbackPosition(), playing ? route.playbackSpeed() : 0);
 
-    if (RefPtr player = m_player.get()) {
+    if (RefPtr player = m_player) {
         player->rateChanged();
         player->playbackStateChanged();
     }
@@ -581,7 +581,7 @@ void MediaPlayerPrivateWirelessPlayback::playbackSpeedDidChange(MediaDeviceRoute
         scheduleTimebaseTimer();
     }
 
-    if (RefPtr player = m_player.get())
+    if (RefPtr player = m_player)
         player->rateChanged();
 }
 
@@ -592,7 +592,7 @@ void MediaPlayerPrivateWirelessPlayback::mutedDidChange(MediaDeviceRoute& route)
     auto muted = route.muted();
     ALWAYS_LOG(LOGIDENTIFIER, muted);
 
-    if (RefPtr player = m_player.get())
+    if (RefPtr player = m_player)
         player->muteChanged(muted);
 }
 
@@ -606,7 +606,7 @@ void MediaPlayerPrivateWirelessPlayback::volumeDidChange(MediaDeviceRoute& route
     auto volume = route.volume();
     ALWAYS_LOG(LOGIDENTIFIER, volume);
 
-    if (RefPtr player = m_player.get())
+    if (RefPtr player = m_player)
         player->volumeChanged(volume);
 }
 
@@ -616,7 +616,7 @@ CMTimebaseRef MediaPlayerPrivateWirelessPlayback::ensureTimebase()
         return m_timebase.get();
 
     CMTimebaseRef rawTimebase = nullptr;
-    OSStatus result = PAL::CMTimebaseCreateWithSourceClock(kCFAllocatorDefault, PAL::CMClockGetHostTimeClock(), &rawTimebase);
+    OSStatus result = PAL::CMTimebaseCreateWithSourceClock(kCFAllocatorDefault, protect(PAL::CMClockGetHostTimeClock()), &rawTimebase);
     if (result != noErr) {
         ERROR_LOG(LOGIDENTIFIER, "failed to create timebase with error ", result);
         return nullptr;
@@ -626,7 +626,7 @@ CMTimebaseRef MediaPlayerPrivateWirelessPlayback::ensureTimebase()
     m_timerSource = adoptOSObject(dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, mainDispatchQueueSingleton()));
 
     dispatch_source_set_event_handler(m_timerSource.get(), makeBlockPtr([weakThis = ThreadSafeWeakPtr { *this }] {
-        if (RefPtr protectedThis = weakThis.get())
+        if (RefPtr protectedThis = weakThis)
             protectedThis->timebaseTimerFired();
     }).get());
 
@@ -681,7 +681,7 @@ void MediaPlayerPrivateWirelessPlayback::timebaseTimerFired()
     if (!m_currentTimeDidChangeCallback)
         return;
 
-    auto timebase = ensureTimebase();
+    RetainPtr timebase = ensureTimebase();
     if (!timebase)
         return;
 
