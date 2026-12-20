@@ -55,7 +55,6 @@ enum class GridAvoidanceReason : uint8_t {
     GridHasNonVisibleOverflow,
     GridItemIsReplacedElement,
     GridItemIsSubgrid,
-    GridIsEmpty,
     GridHasGridTemplateAreas,
     GridHasNonFixedGaps,
     GridIsOutOfFlow,
@@ -326,9 +325,6 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
 
     if (!renderGridStyle->isOverflowVisible())
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridHasNonVisibleOverflow, reasons, reasonCollectionMode);
-
-    if (!renderGrid.firstInFlowChild())
-        ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridIsEmpty, reasons, reasonCollectionMode);
 
     // Check for non-fixed gaps. GFC currently only supports fixed-length gaps.
     if (!renderGridStyle->rowGap().isNormal()) {
@@ -603,9 +599,6 @@ static void printReason(GridAvoidanceReason reason, TextStream& stream)
         break;
     case GridAvoidanceReason::GridItemIsSubgrid:
         stream << "grid item is a subgrid";
-        break;
-    case GridAvoidanceReason::GridIsEmpty:
-        stream << "grid is empty";
         break;
     case GridAvoidanceReason::GridHasGridTemplateAreas:
         stream << "grid has grid-template-areas";
