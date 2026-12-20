@@ -533,7 +533,7 @@ void Debugger::toggleBreakpoint(CodeBlock* codeBlock, Breakpoint& breakpoint, Br
 
 void Debugger::applyBreakpoints(CodeBlock* codeBlock)
 {
-    for (auto& breakpoint : m_breakpoints)
+    for (Ref breakpoint : m_breakpoints)
         toggleBreakpoint(codeBlock, breakpoint, BreakpointEnabled);
 
     dispatchFunctionToObservers([&] (Observer& observer) {

@@ -114,7 +114,7 @@ void AudioWorklet::releaseProcessors(AudioWorkletMessagingProxy& proxy)
     for (auto& node : m_nodes) {
         if (!node)
             continue;
-        RefPtr processor = node->takeProcessorForThreadShutdown();
+        RefPtr processor = protect(node.get())->takeProcessorForThreadShutdown();
         if (!processor)
             continue;
         proxy.postTaskForModeToWorkletGlobalScope([processor = WTF::move(processor)](ScriptExecutionContext& context) mutable {

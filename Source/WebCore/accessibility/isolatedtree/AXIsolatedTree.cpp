@@ -1148,7 +1148,7 @@ void AXIsolatedTree::updateChildren(AccessibilityObject& axObject, ResolveNodeCh
             childrenChanged = true;
             AXLOG(makeString("AXID "_s, axAncestor->objectID().loggingString(), " gaining new subtree, starting at ID "_s, newChildren[i]->objectID().loggingString(), ':'));
             AXLOG(newChildren[i]);
-            collectNodeChangesForSubtree(downcast<AccessibilityObject>(newChildren[i].get()));
+            collectNodeChangesForSubtree(protect(downcast<AccessibilityObject>(newChildren[i])));
         }
     }
     m_nodeMap.set(axAncestor->objectID(), ParentChildrenIDs { oldIDs.parentID, WTF::move(newChildrenIDs) });
@@ -1564,7 +1564,7 @@ void AXIsolatedTree::clearTreeContentsLocked()
     AX_ASSERT(!isMainThread());
     AX_ASSERT(m_changeLogLock.isLocked());
 
-    for (const auto& object : borrow(m_readerThreadNodeMap).values())
+    for (Ref object : borrow(m_readerThreadNodeMap).values())
         object->detach(AccessibilityDetachmentType::CacheDestroyed);
 
     // Because each AXIsolatedObject holds a RefPtr to this tree, clear out any member variable

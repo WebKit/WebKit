@@ -69,7 +69,7 @@ Vector<Ref<PerformanceEntry>> PerformanceObserverEntryList::getEntriesByName(con
     for (auto& entry : borrow(m_entries)) {
         if (!name.isNull() && entry->name() != name)
             continue;
-        if (type && entry->performanceEntryType() != *type)
+        if (type && protect(entry)->performanceEntryType() != *type)
             continue;
         entries.append(entry.copyRef());
     }

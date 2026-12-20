@@ -40,7 +40,7 @@ static UnplacedGridItems constructUnplacedGridItems(const GridAutoFlowRelativeIt
 {
     return WTF::map(itemPositions, [&](auto& itemPosition) {
         return UnplacedGridItem {
-            itemPosition.gridItem,
+            protect(itemPosition.gridItem),
             itemPosition.nonAutoFlowStart,
             itemPosition.nonAutoFlowEnd,
             itemPosition.autoFlowStart,

@@ -4688,7 +4688,7 @@ int runJSC(const CommandLine& options, bool isWorker, UniqueRef<Worker>&& worker
         } else if (success && (options.m_uncaughtExceptionName.isNull() || !didCheckUncaughtException)) {
             // Once a script has failed or --exception has been checked the result is decided, so
             // don't wait on keep-alives such as a live Worker.
-            vm.deferredWorkTimer->runRunLoop();
+            protect(vm.deferredWorkTimer)->runRunLoop();
             {
                 JSLockHolder locker(vm);
 

@@ -1019,7 +1019,7 @@ void InspectorCanvasAgent::programDestroyedTimerFired()
 
 void InspectorCanvasAgent::reset()
 {
-    for (auto& inspectorCanvas : m_identifierToInspectorCanvas.values()) {
+    for (Ref inspectorCanvas : m_identifierToInspectorCanvas.values()) {
         inspectorCanvas->setHasActiveInspectorCanvasCallTracer(false);
 
         if (RefPtr context = inspectorCanvas->canvasContext())

@@ -1564,7 +1564,7 @@ void NetworkSessionCocoa::invalidateAndCancel()
     NetworkSession::invalidateAndCancel();
 
     invalidateAndCancelSessionSet(m_defaultSessionSet.get());
-    for (auto& sessionSet : borrow(m_perPageSessionSets).values())
+    for (Ref sessionSet : borrow(m_perPageSessionSets).values())
         invalidateAndCancelSessionSet(sessionSet.get());
 
     for (auto& sessionWrapper : borrow(m_replacedSessionWrappers)) {

@@ -691,7 +691,7 @@ template<typename Entry>
 void ScopedTimelines<Entry>::forEachTimeline(NOESCAPE const Function<bool(Entry&)>& function) const
 {
     for (auto& timelines : m_nameToTimelineMap.values()) {
-        for (auto& timeline : timelines) {
+        for (Ref timeline : timelines) {
             if (function(timeline.get()))
                 return;
         }

@@ -267,7 +267,7 @@ void RemoteAnimationStack::applyEffectsFromMainThread(PlatformLayer *layer, bool
 WebCore::AcceleratedEffectValues RemoteAnimationStack::computeValues() const
 {
     auto values = m_baseValues;
-    for (auto& animation : borrow(m_animations))
+    for (Ref animation : borrow(m_animations))
         animation->apply(values);
     return values;
 }
@@ -288,7 +288,7 @@ auto RemoteAnimationStack::timeBasedTransformMotion(const WebCore::FloatPoint& a
     TimeBasedTransformMotion motion;
     auto intervalStartValues = m_baseValues;
     auto intervalEndValues = m_baseValues;
-    for (auto& animation : borrow(m_animations)) {
+    for (Ref animation : borrow(m_animations)) {
         auto changes = animation->transformRelatedValueChanges(samplingIntervalDuration);
         if (changes.stepsPerSecond)
             motion.stepsPerSecond = std::max(motion.stepsPerSecond, *changes.stepsPerSecond);
@@ -360,7 +360,7 @@ Ref<JSON::Object> RemoteAnimationStack::toJSONForTesting() const
     Ref convertedAnimations = JSON::Array::create();
     OptionSet<WebCore::AcceleratedEffectProperty> animatedProperties;
 
-    for (auto& animation : borrow(m_animations)) {
+    for (Ref animation : borrow(m_animations)) {
         animatedProperties.add(animation->animatedProperties());
         convertedAnimations->pushObject(animation->toJSONForTesting());
     }

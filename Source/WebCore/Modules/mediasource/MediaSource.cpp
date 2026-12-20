@@ -1237,7 +1237,7 @@ void MediaSource::onReadyStateChange(ReadyState oldState, ReadyState newState)
         // We need to force the recalculation of the buffered range as its value depends
         // on the readyState.
         // https://w3c.github.io/media-source/#htmlmediaelement-extensions-buffered
-        for (auto& sourceBuffer : m_sourceBuffers.get())
+        for (Ref sourceBuffer : m_sourceBuffers.get())
             sourceBuffer->setMediaSourceEnded(true);
     }
     if (newState == ReadyState::Ended || (newState == ReadyState::Open && oldState == ReadyState::Ended))

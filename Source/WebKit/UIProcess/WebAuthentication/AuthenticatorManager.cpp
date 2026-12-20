@@ -638,7 +638,7 @@ void AuthenticatorManager::invokePendingCompletionHandler(Respond&& respond)
 
 void AuthenticatorManager::restartDiscovery()
 {
-    for (auto& service : borrow(m_services))
+    for (Ref service : borrow(m_services))
         service->restartDiscovery();
 }
 

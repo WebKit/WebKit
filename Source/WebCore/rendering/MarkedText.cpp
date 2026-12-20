@@ -124,7 +124,7 @@ Vector<MarkedText> MarkedText::collectForHighlights(const RenderText& renderer, 
             if (renderStyle->textDecorationLineInEffect().isNone() && phase == PaintPhase::Decoration)
                 continue;
             Ref protectedHighlight = highlight;
-            for (auto& highlightRange : protectedHighlight->highlightRangesFor(renderer)) {
+            for (Ref highlightRange : protectedHighlight->highlightRangesFor(renderer)) {
                 if (!renderHighlight.setRenderRange(highlightRange))
                     continue;
                 if (auto* staticRange = dynamicDowncast<StaticRange>(highlightRange->range()); staticRange
@@ -132,7 +132,7 @@ Vector<MarkedText> MarkedText::collectForHighlights(const RenderText& renderer, 
                     continue;
                 // FIXME: Potentially move this check elsewhere, to where we collect this range information.
                 auto hasRenderer = [&] {
-                    IntersectingNodeRange nodes(makeSimpleRange(highlightRange->range()));
+                    IntersectingNodeRange nodes(makeSimpleRange(protect(highlightRange->range())));
                     for (Ref iterator : nodes) {
                         if (iterator->renderer())
                             return true;

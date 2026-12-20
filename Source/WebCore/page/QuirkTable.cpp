@@ -485,7 +485,7 @@ QuirkTableParseResult QuirkTableParser::parse(StringView json)
     QuirkTable table;
     table.quirks.reserveInitialCapacity(rows->length());
     size_t index = 0;
-    for (auto& row : *rows) {
+    for (Ref row : *rows) {
         if (auto quirk = parseRow(row, index++))
             table.quirks.append(WTF::move(*quirk));
     }

@@ -148,7 +148,7 @@ void RenderLayerBacking::clearSVGSegmentLayers()
 {
     for (auto& segment : m_svgPaintOrderSegments) {
         if (segment.graphicsLayer) {
-            willDestroyLayer(segment.graphicsLayer.get());
+            willDestroyLayer(protect(segment.graphicsLayer).get());
             GraphicsLayer::unparentAndClear(segment.graphicsLayer);
         }
     }

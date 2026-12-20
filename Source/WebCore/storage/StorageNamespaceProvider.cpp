@@ -91,7 +91,7 @@ void StorageNamespaceProvider::setSessionIDForTesting(PAL::SessionID newSessionI
     if (m_localStorageNamespace && newSessionID != m_localStorageNamespace->sessionID())
         m_localStorageNamespace->setSessionIDForTesting(newSessionID);
     
-    for (auto& transientLocalStorageNamespace : borrow(m_transientLocalStorageNamespaces).values()) {
+    for (Ref transientLocalStorageNamespace : borrow(m_transientLocalStorageNamespaces).values()) {
         if (newSessionID != transientLocalStorageNamespace->sessionID())
             m_localStorageNamespace->setSessionIDForTesting(newSessionID);
     }

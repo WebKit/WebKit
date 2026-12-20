@@ -56,7 +56,7 @@ static RefPtr<CSSValue> cssValueFromStyleValues(CSSPropertyID propertyID, Vector
     if (values.size() == 1)
         return toCSSValue(protect(values[0]));
     CSSValueListBuilder list;
-    for (auto&& value : WTF::move(values)) {
+    for (Ref value : WTF::move(values)) {
         auto cssValue = toCSSValue(value);
         if (!cssValue)
             return nullptr;

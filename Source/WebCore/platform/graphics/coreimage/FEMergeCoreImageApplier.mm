@@ -56,7 +56,7 @@ bool FEMergeCoreImageApplier::apply(const Filter& filter, std::span<const Ref<Fi
 
     RetainPtr<CIImage> accumulatedImage;
 
-    for (auto& input : inputs) {
+    for (Ref input : inputs) {
         RetainPtr layerImage = input->ciImage();
         if (!layerImage)
             continue;

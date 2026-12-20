@@ -83,7 +83,7 @@ void RemoteProgressBasedTimelineRegistry::update(const RemoteScrollingTree& scro
                 auto& existingTimelines = sourceIterator->value;
                 for (auto& existingTimeline : existingTimelines) {
                     if (existingTimeline->identifier() == timelineID) {
-                        existingTimeline->setResolutionData(sourceNode.get(), resolutionData);
+                        protect(existingTimeline)->setResolutionData(sourceNode.get(), resolutionData);
                         return;
                     }
                 }
@@ -172,7 +172,7 @@ void RemoteProgressBasedTimelineRegistry::updateTimelinesForNode(const WebCore::
     Borrow processTimelines { processIterator->value };
     auto sourceIterator = processTimelines->find(node.scrollingNodeID());
     if (sourceIterator != processTimelines->end()) {
-        for (auto& timeline : sourceIterator->value)
+        for (Ref timeline : sourceIterator->value)
             timeline->updateCurrentTime(node);
     }
 }

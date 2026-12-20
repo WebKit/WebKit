@@ -229,7 +229,7 @@ RefPtr<const Element> ContainerQueryEvaluator::selectContainer(CQ::ContainerRequ
     }
 
     if (evaluationState && requirements.needsSizeContainer()) {
-        for (auto& container : evaluationState->sizeQueryContainers | std::views::reverse) {
+        for (Ref container : evaluationState->sizeQueryContainers | std::views::reverse) {
             if (isContainerForQuery(container))
                 return container.ptr();
         }

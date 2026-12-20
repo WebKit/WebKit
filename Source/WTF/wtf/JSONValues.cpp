@@ -639,7 +639,7 @@ void Value::dump(PrintStream& out) const
         for (const auto& entry : object.m_map) {
             StringBuilder builder;
             builder.appendQuotedJSONString(String { entry.key.get() });
-            out.print(comma, builder.toString(), ":"_s, entry.value.get());
+            out.print(comma, builder.toString(), ":"_s, protect(entry.value).get());
         }
         out.print("}"_s);
     }, [&](ArrayTypeTag) {
@@ -647,7 +647,7 @@ void Value::dump(PrintStream& out) const
         SUPPRESS_UNCOUNTED_LAMBDA_CAPTURE auto& array = *static_cast<const ArrayBase*>(this);
         CommaPrinter comma(","_s);
         out.print("["_s);
-        for (auto& value : array.m_map)
+        for (Ref value : array.m_map)
             out.print(comma, value.get());
         out.print("]"_s);
     }), m_value);
@@ -811,7 +811,7 @@ void ArrayBase::writeJSONImpl(StringBuilder& output, KeyOrder order) const
 {
     output.append('[');
     bool isFirst = true;
-    for (auto& value : m_map) {
+    for (Ref value : m_map) {
         if (isFirst)
             isFirst = false;
         else
@@ -881,7 +881,7 @@ Ref<Array> Array::create()
 size_t ArrayBase::memoryCostImpl() const
 {
     size_t memoryCost = sizeof(*this);
-    for (const auto& item : m_map)
+    for (Ref item : m_map)
         memoryCost += item->memoryCost();
     return memoryCost;
 }

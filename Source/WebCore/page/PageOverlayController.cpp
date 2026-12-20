@@ -196,7 +196,7 @@ GraphicsLayer& PageOverlayController::layerWithDocumentOverlaysForFrame(LocalFra
 
         RefPtr hostFrame { overlay->frameForGeometry() };
         bool belongsToThisRoot { hostFrame && hostFrame == rootFrame };
-        auto& layer = overlayAndLayer.value;
+        Ref layer = overlayAndLayer.value;
         if (!belongsToThisRoot) {
             if (layer->parent() == rootLayer.ptr())
                 layer->removeFromParent();
@@ -235,7 +235,7 @@ GraphicsLayer& PageOverlayController::layerWithViewOverlays()
         if (overlay->overlayType() != PageOverlay::OverlayType::View)
             continue;
 
-        auto& layer = overlayAndLayer.value;
+        Ref layer = overlayAndLayer.value;
         GraphicsLayer::traverse(layer.get(), [inWindow](GraphicsLayer& layer) {
             layer.setIsInWindow(inWindow);
         });
@@ -377,7 +377,7 @@ void PageOverlayController::didChangeViewSize()
 {
     for (auto overlayAndLayer : m_overlayGraphicsLayers) {
         if (overlayAndLayer.key.overlayType() == PageOverlay::OverlayType::View)
-            updateOverlayGeometry(Ref { overlayAndLayer.key }, overlayAndLayer.value.get());
+            updateOverlayGeometry(Ref { overlayAndLayer.key }, protect(overlayAndLayer.value).get());
     }
 }
 
@@ -385,7 +385,7 @@ void PageOverlayController::didChangeDocumentSize()
 {
     for (auto overlayAndLayer : m_overlayGraphicsLayers) {
         if (overlayAndLayer.key.overlayType() == PageOverlay::OverlayType::Document)
-            updateOverlayGeometry(Ref { overlayAndLayer.key }, overlayAndLayer.value.get());
+            updateOverlayGeometry(Ref { overlayAndLayer.key }, protect(overlayAndLayer.value).get());
     }
 }
 

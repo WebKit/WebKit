@@ -105,13 +105,13 @@ void AnimationTimeline::detachFromDocument()
 
 void AnimationTimeline::suspendAnimations()
 {
-    for (const auto& animation : m_animations)
+    for (Ref animation : m_animations)
         animation->setSuspended(true);
 }
 
 void AnimationTimeline::resumeAnimations()
 {
-    for (const auto& animation : m_animations)
+    for (Ref animation : m_animations)
         animation->setSuspended(false);
 }
 

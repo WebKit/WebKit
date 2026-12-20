@@ -769,7 +769,7 @@ void WebLoaderStrategy::networkProcessCrashed()
 {
     WEBLOADERSTRATEGY_RELEASE_LOG_ERROR_BASIC("networkProcessCrashed: failing all pending resource loaders");
 
-    for (auto& loader : borrow(m_webResourceLoaders).values()) {
+    for (Ref loader : borrow(m_webResourceLoaders).values()) {
         scheduleInternallyFailedLoad(*protect(loader->resourceLoader()));
         loader->detachFromCoreLoader();
     }

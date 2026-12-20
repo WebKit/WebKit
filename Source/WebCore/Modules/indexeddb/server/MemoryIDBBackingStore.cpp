@@ -88,7 +88,7 @@ IDBError MemoryIDBBackingStore::beginTransaction(const IDBTransactionInfo& info)
 
     // VersionChange transactions are scoped to "every object store".
     if (transaction->isVersionChange()) {
-        for (auto& objectStore : borrow(m_objectStoresByIdentifier).values())
+        for (Ref objectStore : borrow(m_objectStoresByIdentifier).values())
             transaction->addExistingObjectStore(objectStore);
     } else if (transaction->isWriting()) {
         for (auto& iterator : borrow(m_objectStoresByName)) {

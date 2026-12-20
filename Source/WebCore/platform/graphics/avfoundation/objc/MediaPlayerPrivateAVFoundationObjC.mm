@@ -754,7 +754,7 @@ void MediaPlayerPrivateAVFoundationObjC::synchronizeTextTrackState()
 
     const auto& outOfBandTrackSources = player->outOfBandTrackSources();
 
-    for (auto& textTrack : m_textTracks) {
+    for (RefPtr textTrack : m_textTracks) {
         if (textTrack->textTrackCategory() != InbandTextTrackPrivateAVF::OutOfBand)
             continue;
 
@@ -2542,7 +2542,7 @@ void determineChangedTracksFromNewTracksAndOldItems(MediaSelectionGroupAVFObjC* 
     group->updateOptions(characteristics);
 
     ListHashSet<Ref<MediaSelectionOptionAVFObjC>> newSelectionOptions;
-    for (auto& option : group->options()) {
+    for (Ref option : group->options()) {
         RetainPtr avOption = option->avMediaSelectionOption();
         if (!avOption)
             continue;
@@ -2615,7 +2615,7 @@ void MediaPlayerPrivateAVFoundationObjC::updateAudioTracks()
     else
         determineChangedTracksFromNewTracksAndOldItems(m_cachedTracks.get(), AVMediaTypeAudio, m_audioTracks, &AudioTrackPrivateAVFObjC::create, player, &MediaPlayer::removeAudioTrack, &MediaPlayer::addAudioTrack);
 
-    for (auto& track : m_audioTracks)
+    for (Ref track : m_audioTracks)
         track->resetPropertiesFromTrack();
 
     ALWAYS_LOG(LOGIDENTIFIER, "track count was ", count, ", is ", m_audioTracks.size());
@@ -2639,7 +2639,7 @@ void MediaPlayerPrivateAVFoundationObjC::updateVideoTracks()
     if (m_visualGroup)
         determineChangedTracksFromNewTracksAndOldItems(m_visualGroup.get(), m_videoTracks, Vector<String>(), &VideoTrackPrivateAVFObjC::create, player, &MediaPlayer::removeVideoTrack, &MediaPlayer::addVideoTrack);
 
-    for (auto& track : m_videoTracks)
+    for (Ref track : m_videoTracks)
         track->resetPropertiesFromTrack();
 
     // In case the video track content changed, we may be able to perform a readback again.

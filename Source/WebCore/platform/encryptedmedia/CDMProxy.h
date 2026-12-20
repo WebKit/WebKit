@@ -170,7 +170,7 @@ public:
     [[nodiscard]] KeyStatusVector convertToJSKeyStatusVector() const
     {
         KeyStoreBase::KeyStatusVector vector;
-        for (const auto& key : m_keys.values())
+        for (Ref key : m_keys.values())
             vector.append(std::pair { key->idAsSharedBuffer(), key->status() });
         return vector;
     }

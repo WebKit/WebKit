@@ -59,7 +59,7 @@ void AnimationTriggersController::registerNamedTimeline(const Style::ScopedName&
     RefPtr trigger = [&] -> RefPtr<TimelineTrigger> {
         for (auto& existingTrigger : borrow(triggers)) {
             if (existingTrigger->declaringStyleable() == subject) {
-                updateTimelineName(existingTrigger.get(), scopedName);
+                updateTimelineName(protect(existingTrigger).get(), scopedName);
                 return existingTrigger.ptr();
             }
         }

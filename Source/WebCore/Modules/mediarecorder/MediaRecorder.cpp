@@ -213,7 +213,7 @@ ExceptionOr<void> MediaRecorder::startRecording(std::optional<unsigned> timeSlic
         });
     });
 
-    for (auto& track : borrow(m_tracks))
+    for (Ref track : borrow(m_tracks))
         track->addObserver(*this);
 
     m_state = RecordingState::Recording;
@@ -371,7 +371,7 @@ void MediaRecorder::stopRecordingInternal(CompletionHandler<void()>&& completion
         return;
     }
 
-    for (auto& track : borrow(m_tracks))
+    for (Ref track : borrow(m_tracks))
         track->removeObserver(*this);
 
     m_state = RecordingState::Inactive;

@@ -90,7 +90,7 @@ void AsyncPDFRenderer::teardown()
 {
     for (auto& keyValuePair : borrow(m_layerIDtoLayerMap)) {
         auto& layer = keyValuePair.value;
-        if (CheckedPtr tiledBacking = layer->tiledBacking())
+        if (CheckedPtr tiledBacking = protect(layer)->tiledBacking())
             tiledBacking->setClient(nullptr);
     }
 

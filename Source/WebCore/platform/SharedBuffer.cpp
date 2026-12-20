@@ -110,7 +110,7 @@ static Vector<uint8_t> combineSegmentsData(const FragmentedSharedBuffer::DataSeg
 {
     Vector<uint8_t> combinedData(ReserveCapacityTag { }, size);
     for (auto& segment : segments)
-        combinedData.append(segment.segment->span());
+        combinedData.append(protect(segment.segment)->span());
     ASSERT(combinedData.size() == size);
     return combinedData;
 }
@@ -214,9 +214,9 @@ Ref<SharedBuffer> FragmentedSharedBuffer::getContiguousData(size_t position, siz
     combinedData.append(segment->span().subspan(offsetInSegment));
 
     for (skip(elements, 1); combinedData.size() < length && !elements.empty(); skip(elements, 1)) {
-        auto& element = elements[0];
-        auto canCopy = std::min(length - combinedData.size(), element.segment->size());
-        combinedData.append(element.segment->span().first(canCopy));
+        Ref dataSegment = elements[0].segment;
+        auto canCopy = std::min(length - combinedData.size(), dataSegment->size());
+        combinedData.append(dataSegment->span().first(canCopy));
     }
     return SharedBuffer::create(WTF::move(combinedData));
 }
@@ -307,8 +307,9 @@ bool FragmentedSharedBuffer::startsWith(std::span<const uint8_t> prefix) const
 
     size_t remaining = prefix.size();
     for (auto& segment : m_segments) {
-        size_t amountToCompareThisTime = std::min(remaining, segment.segment->size());
-        if (!spanHasPrefix(segment.segment->span(), prefix.first(amountToCompareThisTime)))
+        Ref dataSegment = segment.segment;
+        size_t amountToCompareThisTime = std::min(remaining, dataSegment->size());
+        if (!spanHasPrefix(dataSegment->span(), prefix.first(amountToCompareThisTime)))
             return false;
         remaining -= amountToCompareThisTime;
         if (!remaining)
@@ -341,9 +342,9 @@ Vector<uint8_t> FragmentedSharedBuffer::read(size_t offset, size_t length) const
         skip(segments, 1);
         if (segments.empty())
             break;
-        auto& currentSegment = segments[0];
-        size_t lengthInSegment = std::min(currentSegment.segment->size(), remaining);
-        data.append(currentSegment.segment->span().first(lengthInSegment));
+        Ref currentSegment = segments[0].segment;
+        size_t lengthInSegment = std::min(currentSegment->size(), remaining);
+        data.append(currentSegment->span().first(lengthInSegment));
         remaining -= lengthInSegment;
     }
     return data;
@@ -384,9 +385,9 @@ void FragmentedSharedBuffer::copyTo(std::span<uint8_t> destination, size_t offse
 
     // If we reach here, there must be at least another segment available as we have content left to be fetched.
     for (skip(segments, 1); !segments.empty(); skip(segments, 1)) {
-        auto& segment = segments[0];
-        size_t amountToCopyThisTime = std::min(remaining, segment.segment->size());
-        memcpySpan(destination, segment.segment->span().first(amountToCopyThisTime));
+        Ref segment = segments[0].segment;
+        size_t amountToCopyThisTime = std::min(remaining, segment->size());
+        memcpySpan(destination, segment->span().first(amountToCopyThisTime));
         remaining -= amountToCopyThisTime;
         if (!remaining)
             return;

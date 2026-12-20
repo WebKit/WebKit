@@ -408,7 +408,7 @@ void PeerConnectionBackend::setLocalDescriptionSucceeded(std::optional<Descripti
             Vector<MediaStreamAndTrackItem> addListNoOp;
             for (auto& transceiverState : borrow(*transceiverStates)) {
                 RefPtr<RTCRtpTransceiver> transceiver;
-                for (auto& item : peerConnection.currentTransceivers()) {
+                for (Ref item : peerConnection.currentTransceivers()) {
                     if (item->mid() == transceiverState.mid) {
                         transceiver = item.ptr();
                         break;
@@ -478,7 +478,7 @@ void PeerConnectionBackend::setRemoteDescriptionSucceeded(std::optional<Descript
 
         Vector<MediaStreamAndTrackItem> removeList;
         if (transceiverStates) {
-            for (auto& transceiver : peerConnection.currentTransceivers()) {
+            for (Ref transceiver : peerConnection.currentTransceivers()) {
                 if (std::ranges::none_of(*transceiverStates, [&transceiver](auto& state) { return state.mid == transceiver->mid(); })) {
                     for (auto& stream : transceiver->receiver().associatedStreams()) {
                         if (stream)
@@ -512,7 +512,7 @@ void PeerConnectionBackend::setRemoteDescriptionSucceeded(std::optional<Descript
             Vector<Ref<RTCTrackEvent>> trackEventList;
             for (auto& transceiverState : borrow(*transceiverStates)) {
                 RefPtr<RTCRtpTransceiver> transceiver;
-                for (auto& item : peerConnection.currentTransceivers()) {
+                for (Ref item : peerConnection.currentTransceivers()) {
                     if (item->mid() == transceiverState.mid) {
                         transceiver = item.ptr();
                         break;

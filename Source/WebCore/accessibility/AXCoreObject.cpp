@@ -1153,7 +1153,7 @@ AXCoreObject::AccessibilityChildrenVector AXCoreObject::selectedRows()
     }
 
     auto rowsIteration = [&](const auto& rows) {
-        for (auto& row : borrow(rows)) {
+        for (Ref row : borrow(rows)) {
             if (row->isSelected() || row->isActiveDescendantOfFocusedContainer()) {
                 result.append(row);
                 if (!isMulti)

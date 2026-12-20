@@ -76,7 +76,7 @@ void AccessibilityTableHeaderContainer::addChildren()
     for (auto& columnHeader : parentTable->columnHeaders())
         addChild(downcast<AccessibilityObject>(columnHeader.get()));
 
-    for (const auto& child : borrow(m_children))
+    for (Ref child : borrow(m_children))
         m_headerRect.unite(child->elementRect());
 
 #if ASSERT_ENABLED

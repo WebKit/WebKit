@@ -68,7 +68,7 @@ FontFaceSet::FontFaceSet(ScriptExecutionContext& context, const Vector<Ref<FontF
     , m_readyPromise(makeUniqueRef<ReadyPromise>(*this, &FontFaceSet::readyPromiseResolve))
 {
     m_backing->addFontEventClient(*this);
-    for (auto& face : initialFaces)
+    for (Ref face : initialFaces)
         add(face);
 }
 

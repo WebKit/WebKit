@@ -260,7 +260,7 @@ UniqueRef<RemoteLayerTreeTransaction> RemoteLayerTreeContext::FullStateEncodingS
     transaction->setCreatedLayers(WTF::map(m_layers, [&](auto& layerAndOriginalChanges) {
         auto& layer = layerAndOriginalChanges.first;
         RefPtr videoElement = context.videoElementForLayer(layer->layerID());
-        return creationProperties(context, layer, layer->layerType(), videoElement);
+        return creationProperties(context, protect(layer), layer->layerType(), videoElement);
     }));
 
     for (auto& [layer, originalChanges] : borrow(m_layers)) {

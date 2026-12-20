@@ -70,7 +70,7 @@ public:
     void start(SVGElement&) override
     {
         m_animated->startAnimation(*this);
-        for (auto& instance : m_animatedInstances)
+        for (Ref instance : m_animatedInstances)
             instance->instanceStartAnimation(*this, m_animated);
     }
 
@@ -87,7 +87,7 @@ public:
             return;
 
         m_animated->stopAnimation(*this);
-        for (auto& instance : m_animatedInstances)
+        for (Ref instance : m_animatedInstances)
             instance->instanceStopAnimation(*this);
 
         applyAnimatedPropertyChange(targetElement);

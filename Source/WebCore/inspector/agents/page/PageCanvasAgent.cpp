@@ -176,7 +176,7 @@ void PageCanvasAgent::frameNavigated(LocalFrame& frame)
     for (auto& inspectorCanvas : borrow(m_identifierToInspectorCanvas).values()) {
         if (!inspectorCanvas->canvasContext())
             continue;
-        for (RefPtr canvasElement : inspectorCanvas->canvasElements()) {
+        for (RefPtr canvasElement : protect(inspectorCanvas)->canvasElements()) {
             if (canvasElement->document().frame() == &frame) {
                 inspectorCanvases.append(inspectorCanvas.ptr());
                 break;

@@ -332,7 +332,7 @@ void ScrollTimeline::cacheCurrentTime()
 
 void ScrollTimeline::sourceMetricsDidChange()
 {
-    for (auto& animation : m_animations)
+    for (Ref animation : m_animations)
         animation->progressBasedTimelineSourceDidChangeMetrics();
 #if ENABLE(THREADED_ANIMATIONS)
     if (m_acceleratedRepresentation)

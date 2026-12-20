@@ -131,7 +131,7 @@ void WebExtensionContext::menusRemove(const String& identifier, CompletionHandle
 
     Function<void(WebExtensionMenuItem&)> removeRecursive;
     removeRecursive = [this, protectedThis = Ref { *this }, &removeRecursive](WebExtensionMenuItem& menuItem) {
-        for (auto& submenuItem : menuItem.submenuItems())
+        for (Ref submenuItem : menuItem.submenuItems())
             removeRecursive(submenuItem);
 
         m_menuItems.remove(menuItem.identifier());

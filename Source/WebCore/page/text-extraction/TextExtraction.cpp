@@ -586,7 +586,7 @@ static Vector<Ref<HTMLLabelElement>> associatedLabels(HTMLElement& element)
 static inline String labelText(std::span<const Ref<HTMLLabelElement>> labels)
 {
     StringBuilder builder;
-    for (auto& label : labels) {
+    for (Ref label : labels) {
         if (!label->renderer())
             continue;
 
@@ -603,7 +603,7 @@ static inline String labelText(std::span<const Ref<HTMLLabelElement>> labels)
 
 static inline std::optional<FloatRect> visibleAssociatedLabelBounds(HTMLElement& element, TraversalContext& context, const Element* transparentAncestor = nullptr)
 {
-    for (auto& label : context.labelsForControl(element)) {
+    for (Ref label : context.labelsForControl(element)) {
         if (transparentAncestor && label->isDescendantOf(*transparentAncestor))
             continue;
 

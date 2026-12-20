@@ -591,7 +591,7 @@ void LineLayout::setOutsideMarkerPositions(const Layout::BlockFormattingState& p
     // box, past the border and padding (its right edge when right to left).
     auto contentBoxStartEdge = (isLeftToRight ? m_inlineContentConstraints->horizontal().logicalLeft : m_inlineContentConstraints->contentBoxLineRightEdge()).toFloat();
     auto isLineStartConstrainedByFloat = lineStartEdge != contentBoxStartEdge;
-    for (auto& listItem : outsideMarkers) {
+    for (CheckedPtr listItem : outsideMarkers) {
         CheckedPtr marker = listItem->outsideMarker();
         if (!marker)
             continue;

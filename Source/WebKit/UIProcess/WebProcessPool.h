@@ -1159,7 +1159,7 @@ private:
 template<typename T>
 void WebProcessPool::sendToAllProcesses(const T& message)
 {
-    for (auto& process : borrow(m_processes)) {
+    for (Ref process : borrow(m_processes)) {
         if (process->canSendMessage())
             process->send(T(message), 0);
     }

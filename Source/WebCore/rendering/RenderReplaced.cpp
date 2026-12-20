@@ -190,7 +190,7 @@ Color RenderReplaced::calculateHighlightColor() const
         if (appHighlightRegistry->highlightsVisibility() == HighlightVisibility::Visible) {
             for (auto& highlight : appHighlightRegistry->map()) {
                 Ref highlightValue = highlight.value;
-                for (auto& highlightRange : highlightValue->highlightRangesFor(*this)) {
+                for (Ref highlightRange : highlightValue->highlightRangesFor(*this)) {
                     if (!renderHighlight.setRenderRange(highlightRange))
                         continue;
 
@@ -208,7 +208,7 @@ Color RenderReplaced::calculateHighlightColor() const
     if (auto highlightRegistry = document().highlightRegistryIfExists()) {
         for (auto& highlight : highlightRegistry->map()) {
             Ref highlightValue = highlight.value;
-            for (auto& highlightRange : highlightValue->highlightRangesFor(*this)) {
+            for (Ref highlightRange : highlightValue->highlightRangesFor(*this)) {
                 if (!renderHighlight.setRenderRange(highlightRange))
                     continue;
 
@@ -226,7 +226,7 @@ Color RenderReplaced::calculateHighlightColor() const
         if (auto highlightRegistry = document().fragmentHighlightRegistryIfExists()) {
             for (auto& highlight : highlightRegistry->map()) {
                 Ref highlightValue = highlight.value;
-                for (auto& highlightRange : highlightValue->highlightRangesFor(*this)) {
+                for (Ref highlightRange : highlightValue->highlightRangesFor(*this)) {
                     if (!renderHighlight.setRenderRange(highlightRange))
                         continue;
 

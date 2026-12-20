@@ -48,14 +48,11 @@ css/CSSStyleSheet.cpp
 css/CSSStyleSheetObservableArray.cpp
 css/CSSVariableData.cpp
 css/CSSViewTransitionRule.cpp
-css/FontFaceSet.cpp
 css/MediaQueryMatcher.cpp
 css/MutableStyleProperties.cpp
 css/SelectorChecker.cpp
 css/SelectorFilter.cpp
 css/StyleProperties.cpp
-css/StyleRule.cpp
-css/StyleSheetContents.cpp
 css/calc/CSSCalcTree+ComputedStyleDependencies.cpp
 css/calc/CSSCalcTree+Evaluation.cpp
 css/calc/CSSCalcTree+Serialization.cpp
@@ -77,7 +74,6 @@ css/typedom/StylePropertyMap.cpp
 css/typedom/numeric/CSSMathInvert.cpp
 css/typedom/numeric/CSSMathProduct.cpp
 css/typedom/numeric/CSSMathSum.cpp
-css/typedom/transform/CSSTransformValue.cpp
 css/values/color/CSSColorLayersResolver.cpp
 css/values/grid/CSSGridNamedAreaMap.cpp
 cssjit/SelectorCompiler.cpp
@@ -107,7 +103,6 @@ dom/MessagePort.cpp
 dom/Microtasks.cpp
 dom/MutationObserver.cpp
 dom/Node.cpp
-dom/Range.cpp
 dom/ScopedEventQueue.cpp
 dom/ScriptElement.cpp
 dom/ScriptExecutionContext.cpp
@@ -128,7 +123,6 @@ html/HTMLImageElement.cpp
 html/HTMLMediaElement.cpp
 html/HTMLPlugInElement.cpp
 html/HTMLSelectElement.cpp
-html/HTMLSelectedContentElement.cpp
 html/HTMLSlotElement.cpp
 html/HTMLVideoElement.cpp
 html/ImageBitmap.cpp
@@ -152,11 +146,9 @@ html/parser/HTMLFormattingElementList.cpp
 html/parser/HTMLPreloadScanner.cpp
 html/parser/HTMLResourcePreloader.cpp
 html/parser/HTMLSrcsetParser.cpp
-html/shadow/DateTimeEditElement.cpp
 html/shadow/MediaControlTextTrackContainerElement.cpp
 html/shadow/SelectFallbackButtonElement.cpp
 inspector/CommandLineAPIHost.cpp
-inspector/DOMEditor.cpp
 inspector/DOMPatchSupport.cpp
 inspector/InspectorAuditAccessibilityObject.cpp
 inspector/InspectorCanvas.cpp
@@ -229,7 +221,6 @@ platform/ScrollSnapAnimatorState.cpp
 platform/SharedBuffer.cpp
 platform/Timer.cpp
 platform/animation/AcceleratedEffect.cpp
-platform/animation/AcceleratedEffectStack.cpp
 platform/audio/cocoa/AudioDecoderCocoa.cpp
 platform/audio/cocoa/AudioFileReaderCocoa.mm
 platform/audio/cocoa/CARingBuffer.cpp
@@ -279,7 +270,6 @@ platform/graphics/avfoundation/FormatDescriptionUtilities.cpp
 platform/graphics/avfoundation/ISOFairPlayStreamingPsshBox.cpp
 platform/graphics/avfoundation/InbandMetadataTextTrackPrivateAVF.cpp
 platform/graphics/avfoundation/InbandTextTrackPrivateAVF.cpp
-platform/graphics/avfoundation/MediaPlayerPrivateAVFoundation.cpp
 platform/graphics/avfoundation/WebAVSampleBufferListener.mm
 platform/graphics/avfoundation/objc/AVAssetTrackUtilities.mm
 platform/graphics/avfoundation/objc/CDMInstanceFairPlayStreamingAVFObjC.mm
@@ -303,7 +293,6 @@ platform/graphics/cocoa/FontCacheCoreText.cpp
 platform/graphics/cocoa/GraphicsContextCocoa.mm
 platform/graphics/cocoa/GraphicsContextGLCocoa.mm
 platform/graphics/cocoa/ISOBMFFPreParser.cpp
-platform/graphics/cocoa/MediaPlayerPrivateWebM.mm
 platform/graphics/cocoa/PeriodicSharedTimer.mm
 platform/graphics/cocoa/PlatformMediaEngineConfigurationFactoryCocoa.cpp
 platform/graphics/cocoa/SourceBufferParserWebM.cpp
@@ -329,10 +318,8 @@ platform/mediastream/MediaConstraints.h
 platform/mediastream/RealtimeMediaSource.cpp
 platform/mediastream/RealtimeMediaSourceCenter.cpp
 platform/mediastream/RealtimeVideoCaptureSource.cpp
-platform/mediastream/cocoa/AudioMediaStreamTrackRendererUnit.cpp
 platform/mediastream/cocoa/BaseAudioCaptureUnit.cpp
 [ macOS ] platform/mediastream/cocoa/CoreAudioCaptureDeviceManager.cpp
-platform/mediastream/cocoa/IncomingAudioMediaStreamTrackRendererUnit.cpp
 [ iOS ] platform/mediastream/ios/AVAudioSessionCaptureDeviceManager.mm
 platform/mock/MockRealtimeMediaSourceCenter.cpp
 platform/network/BlobData.cpp
@@ -411,7 +398,6 @@ style/ClassChangeInvalidation.cpp
 style/ContainerQueryEvaluator.cpp
 style/ElementRuleCollector.cpp
 style/IdChangeInvalidation.cpp
-style/InspectorCSSOMWrappers.cpp
 style/MatchedDeclarationsCache.cpp
 style/PageRuleCollector.cpp
 style/PropertyCascade.cpp
@@ -450,7 +436,6 @@ svg/SVGTransformList.cpp
 svg/animation/SMILTimeContainer.cpp
 svg/animation/SVGSMILElement.cpp
 svg/graphics/filters/SVGFilterRenderer.cpp
-svg/properties/SVGAnimatedPropertyAnimator.h
 svg/properties/SVGAnimationAdditiveListFunctionImpl.h
 svg/properties/SVGPropertyList.h
 workers/WorkerAnimationController.cpp

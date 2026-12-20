@@ -219,7 +219,7 @@ void IncomingAudioMediaStreamTrackRendererUnit::renderAudioChunk(uint64_t curren
     for (auto& renderMixer : m_renderMixers.values()) {
         // Mix all sources.
         bool hasCopiedData = false;
-        for (auto& source : renderMixer.inputSources) {
+        for (Ref source : renderMixer.inputSources) {
             if (source->pullAvailableSampleChunk(*m_audioBufferList, m_sampleCount, timeStamp, hasCopiedData ? AudioSampleDataSource::Mix : AudioSampleDataSource::Copy))
                 hasCopiedData = true;
         }

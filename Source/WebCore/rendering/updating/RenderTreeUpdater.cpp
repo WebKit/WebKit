@@ -159,7 +159,7 @@ void RenderTreeUpdater::commit(std::unique_ptr<Style::Update> styleUpdate)
 void RenderTreeUpdater::updateNonRenderedElementsRequiringStyle()
 {
     ListHashSet<Ref<Element>> dependentElements;
-    for (auto& element : m_styleUpdate->nonRenderedElementsRequiringStyle()) {
+    for (Ref element : m_styleUpdate->nonRenderedElementsRequiringStyle()) {
         // Keep the style of an element the walk didn't reach or give a renderer. Only keep it if the parent has
         // a kept style or a renderer, which the parent got first since the elements are in tree order.
         auto parentHasStyle = [&] {

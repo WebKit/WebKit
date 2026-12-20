@@ -1542,7 +1542,7 @@ bool DragController::tryToUpdateDroppedImagePlaceholders(const DragData& dragDat
         Borrow borrowedImageElements = imageElements;
         Borrow borrowedPlaceholders = m_droppedImagePlaceholders;
         auto& imageElement = borrowedImageElements[i];
-        auto& placeholder = borrowedPlaceholders[i];
+        Ref placeholder = borrowedPlaceholders[i];
         placeholder->setAttributeWithoutSynchronization(HTMLNames::srcAttr, imageElement->attributeWithoutSynchronization(HTMLNames::srcAttr));
 #if ENABLE(ATTACHMENT_ELEMENT)
         if (RefPtr attachment = imageElement->attachmentElement())

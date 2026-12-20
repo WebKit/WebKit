@@ -133,7 +133,7 @@ void RemoteLayerTreeDrawingArea::updateRootLayers()
             if (rootLayer.viewOverlayRootLayer)
                 children.append(Ref { *rootLayer.viewOverlayRootLayer });
         }
-        rootLayer.layer->setChildren(WTF::move(children));
+        protect(rootLayer.layer)->setChildren(WTF::move(children));
     }
 }
 
@@ -217,7 +217,7 @@ void RemoteLayerTreeDrawingArea::updatePreferences(const WebPreferencesStore& pr
     settings.setAcceleratedCompositingForFixedPositionEnabled(true);
 
     for (auto& rootLayer : borrow(m_rootLayers))
-        rootLayer.layer->setShowDebugBorder(settings.showDebugBorders());
+        protect(rootLayer.layer)->setShowDebugBorder(settings.showDebugBorders());
 
     m_remoteLayerTreeContext->setUseDynamicContentScalingDisplayListsForDOMRendering(preferences.getBoolValueForKey(WebPreferencesKey::useCGDisplayListsForDOMRenderingKey()));
 

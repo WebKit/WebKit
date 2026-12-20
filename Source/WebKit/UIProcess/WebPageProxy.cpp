@@ -10085,7 +10085,7 @@ static void addOriginalURLs(const Archive& archive, JSON::Object& originalURLs)
     for (auto& subresource : archive.subresources())
         originalURLs.setString(subresource->relativeFilePath().impl(), subresource->url().string());
 
-    for (auto& subframeArchive : archive.subframeArchives())
+    for (Ref subframeArchive : archive.subframeArchives())
         addOriginalURLs(subframeArchive, originalURLs);
 }
 
@@ -10116,7 +10116,7 @@ static bool hasValidRelativeFilePaths(const Archive& archive, const String& main
             return false;
     }
 
-    for (auto& subframeArchive : archive.subframeArchives()) {
+    for (Ref subframeArchive : archive.subframeArchives()) {
         if (!hasValidRelativeFilePaths(subframeArchive, mainResourceName, subresourcesDirectoryPrefix, false))
             return false;
     }
@@ -14816,7 +14816,7 @@ void WebPageProxy::runNextModalJavaScriptDialogIfNeeded()
         auto dialog = m_queuedModalDialogs.takeFirst();
         // The frame tree can change while a request waits in the queue.
         RefPtr frame = dialog.frame.get();
-        if (!frame || !isInDisplayedFrameTree(*frame, m_mainFrame.get())) {
+        if (!frame || !isInDisplayedFrameTree(*frame, protect(m_mainFrame).get())) {
             dialog.show(DialogDisposition::Cancel);
             continue;
         }
@@ -22614,10 +22614,10 @@ void WebPageProxy::cloneAttachmentData(IPC::Connection& connection, const String
 
 void WebPageProxy::invalidateAllAttachments()
 {
-    for (auto& attachment : borrow(m_attachmentIdentifierToAttachmentMap).values()) {
+    for (Ref attachment : borrow(m_attachmentIdentifierToAttachmentMap).values()) {
         if (attachment->insertionState() == API::Attachment::InsertionState::Inserted)
             didRemoveAttachment(attachment.get());
-        protect(attachment)->invalidate();
+        attachment->invalidate();
     }
     m_attachmentIdentifierToAttachmentMap.clear();
 }

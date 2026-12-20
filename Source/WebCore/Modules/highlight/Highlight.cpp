@@ -74,7 +74,7 @@ Highlight::Highlight(FixedVector<std::reference_wrapper<AbstractRange>>&& initia
 void Highlight::initializeSetLike(DOMSetAdapter& set)
 {
     for (auto& highlightRange : borrow(m_highlightRanges))
-        set.add<IDLInterface<AbstractRange>>(highlightRange->range());
+        set.add<IDLInterface<AbstractRange>>(protect(highlightRange->range()));
 }
 
 bool Highlight::removeFromSetLike(const AbstractRange& range)
@@ -110,7 +110,7 @@ bool Highlight::addToSetLike(AbstractRange& range)
 void Highlight::repaint()
 {
     for (auto& highlightRange : borrow(m_highlightRanges))
-        repaintRange(highlightRange->range());
+        repaintRange(protect(highlightRange->range()));
 }
 
 void Highlight::setAllRangesNeedPositionUpdate()
@@ -138,7 +138,7 @@ void Highlight::updateHighlightRangesForRendererIfNeeded(Document& document)
     m_highlightRangesForRendererRenderTreeVersion = document.renderTreeVersion();
 
     RenderHighlight renderHighlight;
-    for (auto& highlightRange : borrow(m_highlightRanges)) {
+    for (Ref highlightRange : borrow(m_highlightRanges)) {
         if (!renderHighlight.setRenderRange(highlightRange))
             continue;
         if (&renderHighlight.start()->document() != &document)

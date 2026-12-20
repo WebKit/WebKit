@@ -248,7 +248,7 @@ void BaseAudioContext::uninitialize()
         // them before their references are dropped so m_automaticPullNodes ends up empty.
         for (auto& node : borrow(m_referencedSourceNodes)) {
             if (is<AudioScheduledSourceNode>(node.get()))
-                removeAutomaticPullNode(node.get());
+                removeAutomaticPullNode(protect(node.get()));
         }
     }
 

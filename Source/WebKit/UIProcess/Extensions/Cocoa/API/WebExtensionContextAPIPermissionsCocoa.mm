@@ -58,7 +58,7 @@ void WebExtensionContext::permissionsGetAll(CompletionHandler<void(Vector<String
 
     bool hasGrantedAccessToAllURLsOrHosts = false;
 
-    for (auto& matchPattern : currentPermissionMatchPatterns()) {
+    for (Ref matchPattern : currentPermissionMatchPatterns()) {
         if (matchPattern->matchesAllHosts()) {
             hasGrantedAccessToAllURLsOrHosts = true;
             continue;

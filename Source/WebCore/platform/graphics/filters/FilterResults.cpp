@@ -48,7 +48,7 @@ size_t FilterResults::memoryCost() const
 {
     CheckedSize memoryCost;
 
-    for (auto& result : borrow(m_results).values())
+    for (Ref result : borrow(m_results).values())
         memoryCost += result->memoryCost();
 
     return memoryCost;

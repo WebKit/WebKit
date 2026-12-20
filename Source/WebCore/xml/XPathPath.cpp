@@ -125,7 +125,7 @@ void LocationPath::evaluate(NodeSet& nodes) const
         if (nodes.subtreesAreDisjoint() && (step->axis() == Step::ChildAxis || step->axis() == Step::SelfAxis))
             newNodes.markSubtreesDisjoint(true);
 
-        for (auto& node : nodes) {
+        for (Ref node : nodes) {
             NodeSet matches;
             step->evaluate(node.get(), matches);
 

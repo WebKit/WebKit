@@ -73,7 +73,7 @@ void MemoryObjectStore::transactionFinished(MemoryBackingStoreTransaction& trans
         return pair.value->transaction() == &transaction;
     });
 
-    for (auto& index : borrow(m_indexesByIdentifier).values())
+    for (Ref index : borrow(m_indexesByIdentifier).values())
         index->transactionFinished(transaction);
 }
 
@@ -105,7 +105,7 @@ void MemoryObjectStore::transactionAborted(MemoryBackingStoreTransaction& transa
 
     m_keyGeneratorValue = m_keyGeneratorValueBeforeTransaction;
 
-    for (auto& index : borrow(m_indexesByIdentifier).values())
+    for (Ref index : borrow(m_indexesByIdentifier).values())
         index->transactionAborted(transaction);
 }
 
@@ -117,7 +117,7 @@ void MemoryObjectStore::writeTransactionFinished(MemoryBackingStoreTransaction& 
     m_writeTransaction = nullptr;
 
     m_transactionModifiedRecords.clear();
-    for (auto& index : borrow(m_indexesByIdentifier).values())
+    for (Ref index : borrow(m_indexesByIdentifier).values())
         index->writeTransactionFinished(transaction);
 }
 
@@ -241,7 +241,7 @@ void MemoryObjectStore::clear()
         m_transactionModifiedRecords.add(key, value);
     m_orderedKeys = nullptr;
 
-    for (auto& index : borrow(m_indexesByIdentifier).values())
+    for (Ref index : borrow(m_indexesByIdentifier).values())
         index->objectStoreCleared();
 
     for (auto& cursor : m_cursors.values())
@@ -395,19 +395,19 @@ IDBError MemoryObjectStore::addRecord(MemoryBackingStoreTransaction& transaction
 
 void MemoryObjectStore::updateCursorsForPutRecord(IDBKeyDataSet::iterator iterator)
 {
-    for (auto& cursor : borrow(m_cursors).values())
+    for (Ref cursor : borrow(m_cursors).values())
         cursor->keyAdded(iterator);
 }
 
 void MemoryObjectStore::updateCursorsForDeleteRecord(const IDBKeyData& key)
 {
-    for (auto& cursor : borrow(m_cursors).values())
+    for (Ref cursor : borrow(m_cursors).values())
         cursor->keyDeleted(key);
 }
 
 void MemoryObjectStore::updateIndexesForDeleteRecord(const IDBKeyData& value)
 {
-    for (auto& index : borrow(m_indexesByName).values())
+    for (Ref index : borrow(m_indexesByName).values())
         index->removeEntriesWithValueKey(value);
 }
 

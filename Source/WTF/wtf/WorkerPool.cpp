@@ -120,7 +120,7 @@ WorkerPool::~WorkerPool()
             m_tasks.append(nullptr); // Use null task to indicate that we want the thread to terminate.
         m_condition->notifyAll(locker);
     }
-    for (auto& worker : m_workers)
+    for (Ref worker : m_workers)
         worker->finalize();
     ASSERT(!m_numberOfActiveWorkers);
 }

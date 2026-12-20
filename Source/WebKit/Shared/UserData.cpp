@@ -63,7 +63,7 @@ static bool shouldTransform(const API::Object& object, const UserData::Transform
             if (!element)
                 continue;
 
-            if (shouldTransform(*element, transformer))
+            if (shouldTransform(protect(*element), transformer))
                 return true;
         }
     }

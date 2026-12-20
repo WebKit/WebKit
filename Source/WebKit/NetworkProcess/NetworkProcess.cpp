@@ -207,7 +207,7 @@ NetworkProcess::NetworkProcess()
     NetworkStateNotifier::singleton().addListener([weakThis = WeakPtr { *this }](bool isOnLine) {
         if (!weakThis)
             return;
-        for (auto& webProcessConnection : borrow(weakThis->m_webProcessConnections).values())
+        for (Ref webProcessConnection : borrow(weakThis->m_webProcessConnections).values())
             webProcessConnection->setOnLineState(isOnLine);
     });
 }
@@ -951,7 +951,7 @@ std::unique_ptr<NetworkStorageSession> NetworkProcess::newTestingSession(PAL::Se
 
 void NetworkProcess::cookieAcceptPolicyChanged(HTTPCookieAcceptPolicy newPolicy)
 {
-    for (auto& connection : borrow(m_webProcessConnections).values())
+    for (Ref connection : borrow(m_webProcessConnections).values())
         connection->cookieAcceptPolicyChanged(newPolicy);
 }
 
@@ -3039,7 +3039,7 @@ void NetworkProcess::prepareToSuspend(bool isSuspensionImminent, MonotonicTime e
         session.storageManager().suspend([callbackAggregator] { });
     });
 
-    for (auto& storageManager : m_closingStorageManagers)
+    for (Ref storageManager : m_closingStorageManagers)
         storageManager->suspend([callbackAggregator] { });
 }
 
@@ -3066,7 +3066,7 @@ void NetworkProcess::processDidResume(bool forForegroundActivity)
         session.storageManager().resume();
     });
 
-    for (auto& storageManager : m_closingStorageManagers)
+    for (Ref storageManager : m_closingStorageManagers)
         storageManager->resume();
 }
 
@@ -3742,7 +3742,7 @@ void NetworkProcess::clearAppBoundSession(PAL::SessionID sessionID, CompletionHa
 
 void NetworkProcess::broadcastConsoleMessage(PAL::SessionID sessionID, JSC::MessageSource source, JSC::MessageLevel level, const String& message)
 {
-    for (auto& networkConnectionToWebProcess : borrow(m_webProcessConnections).values()) {
+    for (Ref networkConnectionToWebProcess : borrow(m_webProcessConnections).values()) {
         if (networkConnectionToWebProcess->sessionID() == sessionID)
             networkConnectionToWebProcess->broadcastConsoleMessage(source, level, message);
     }

@@ -2149,7 +2149,7 @@ void CachedResourceLoader::warnUnusedPreloads()
     if (!document)
         return;
 
-    for (const auto& resource : m_preloads) {
+    for (Ref resource : m_preloads) {
         if (resource->isLinkPreload() && resource->preloadResult() == CachedResource::PreloadResult::PreloadNotReferenced) {
             document->addConsoleMessage(MessageSource::Network, MessageLevel::Warning,
                 makeString("The resource "_s, protect(resource->url().string()),
@@ -2170,7 +2170,7 @@ bool CachedResourceLoader::isPreloaded(const String& urlString) const
     if (m_preloads.isEmpty())
         return false;
 
-    for (auto& resource : m_preloads) {
+    for (Ref resource : m_preloads) {
         if (resource->url() == url)
             return true;
     }

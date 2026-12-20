@@ -206,7 +206,7 @@ void ExtensionStyleSheets::setQuirkStyleSheets(Vector<String>&& sources)
     if (m_quirkStyleSheetSources == sources)
         return;
 
-    for (auto& sheet : m_quirkStyleSheets)
+    for (Ref sheet : m_quirkStyleSheets)
         sheet->detachFromDocument();
 
     m_quirkStyleSheetSources = WTF::move(sources);
@@ -285,15 +285,15 @@ void ExtensionStyleSheets::detachFromDocument()
 {
     if (m_pageUserSheet)
         protect(m_pageUserSheet)->detachFromDocument();
-    for (auto& sheet : m_injectedUserStyleSheets)
+    for (Ref sheet : m_injectedUserStyleSheets)
         sheet->detachFromDocument();
-    for (auto& sheet :  m_injectedAuthorStyleSheets)
+    for (Ref sheet :  m_injectedAuthorStyleSheets)
         sheet->detachFromDocument();
-    for (auto& sheet : m_userStyleSheets)
+    for (Ref sheet : m_userStyleSheets)
         sheet->detachFromDocument();
-    for (auto& sheet : m_authorStyleSheetsForTesting)
+    for (Ref sheet : m_authorStyleSheetsForTesting)
         sheet->detachFromDocument();
-    for (auto& sheet : m_quirkStyleSheets)
+    for (Ref sheet : m_quirkStyleSheets)
         sheet->detachFromDocument();
 }
 

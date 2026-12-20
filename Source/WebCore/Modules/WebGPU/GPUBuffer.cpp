@@ -266,7 +266,7 @@ void GPUBuffer::internalUnmap(ScriptExecutionContext& scriptExecutionContext)
     m_mapState = GPUBufferMapState::Unmapped;
 
     for (auto& arrayBufferAndOffset : borrow(m_arrayBuffers)) {
-        auto& arrayBuffer = arrayBufferAndOffset.buffer;
+        RefPtr arrayBuffer = arrayBufferAndOffset.buffer;
         if (arrayBuffer && arrayBuffer->data() && arrayBuffer->byteLength()) {
             m_backing->copyFrom(arrayBuffer->span(), arrayBufferAndOffset.offset);
             JSC::ArrayBufferContents emptyBuffer;

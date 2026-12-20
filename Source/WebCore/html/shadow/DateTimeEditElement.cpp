@@ -293,7 +293,7 @@ void DateTimeEditElement::layout(const LayoutParameters& layoutParameters)
         auto& focusedFieldId = focusedField->userAgentPart();
 
         auto foundFieldToFocus = false;
-        for (auto& field : m_fields) {
+        for (Ref field : m_fields) {
             if (field->userAgentPart() == focusedFieldId) {
                 foundFieldToFocus = true;
                 field->focus();
@@ -437,14 +437,14 @@ void DateTimeEditElement::resetFields()
 void DateTimeEditElement::setValueAsDate(const LayoutParameters& layoutParameters, const DateComponents& date)
 {
     layout(layoutParameters);
-    for (auto& field : m_fields)
+    for (Ref field : m_fields)
         field->setValueAsDate(date);
 }
 
 void DateTimeEditElement::setEmptyValue(const LayoutParameters& layoutParameters)
 {
     layout(layoutParameters);
-    for (auto& field : m_fields)
+    for (Ref field : m_fields)
         field->setEmptyValue();
 }
 
@@ -465,14 +465,14 @@ String DateTimeEditElement::placeholderValue() const
 DateTimeFieldsState DateTimeEditElement::valueAsDateTimeFieldsState(DateTimePlaceholderIfNoValue placeholderIfNoValue) const
 {
     DateTimeFieldsState dateTimeFieldsState;
-    for (auto& field : m_fields)
+    for (Ref field : m_fields)
         field->populateDateTimeFieldsState(dateTimeFieldsState, placeholderIfNoValue);
     return dateTimeFieldsState;
 }
 
 bool DateTimeEditElement::editableFieldsHaveValues() const
 {
-    for (auto& field : m_fields) {
+    for (Ref field : m_fields) {
         if (field->hasValue())
             return true;
     }

@@ -918,7 +918,7 @@ public:
         m_needsFullActivation = info->needsFullActivation;
         m_needsSuperBinding = info->needsSuperBinding;
         UniquedStringImplPtrSet& destSet = m_usedVariables.last();
-        for (auto& variable : info->usedVariables())
+        for (RefPtr variable : info->usedVariables())
             destSet.add(variable.get());
     }
 

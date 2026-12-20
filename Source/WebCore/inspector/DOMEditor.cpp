@@ -261,7 +261,7 @@ private:
 
     ExceptionOr<void> undo() final
     {
-        for (auto& addedNode : m_addedNodes)
+        for (Ref addedNode : m_addedNodes)
             addedNode->remove();
         m_addedNodes.clear();
         return { };

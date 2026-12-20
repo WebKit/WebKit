@@ -638,7 +638,7 @@ void RemoteMediaPlayerProxy::addRemoteAudioTrackProxy(WebCore::AudioTrackPrivate
     for (auto& audioTrack : borrow(m_audioTracks).get()) {
         if (audioTrack.get() == track)
             return;
-        if (audioTrack->id() == track.id()) {
+        if (protect(audioTrack)->id() == track.id()) {
             audioTrack = RemoteAudioTrackProxy::create(*manager->gpuConnectionToWebProcess(), track, m_id);
             return;
         }
@@ -671,7 +671,7 @@ void RemoteMediaPlayerProxy::addRemoteVideoTrackProxy(WebCore::VideoTrackPrivate
     for (auto& videoTrack : borrow(m_videoTracks).get()) {
         if (videoTrack.get() == track)
             return;
-        if (videoTrack->id() == track.id()) {
+        if (protect(videoTrack)->id() == track.id()) {
             videoTrack = RemoteVideoTrackProxy::create(*manager->gpuConnectionToWebProcess(), track, m_id);
             return;
         }
@@ -704,7 +704,7 @@ void RemoteMediaPlayerProxy::addRemoteTextTrackProxy(WebCore::InbandTextTrackPri
     for (auto& textTrack : borrow(m_textTracks).get()) {
         if (textTrack.get() == track)
             return;
-        if (textTrack->id() == track.id()) {
+        if (protect(textTrack)->id() == track.id()) {
             textTrack = RemoteTextTrackProxy::create(*manager->gpuConnectionToWebProcess(), track, m_id);
             return;
         }

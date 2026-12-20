@@ -89,7 +89,7 @@ WebCoreOpaqueRoot XSLStyleSheet::opaqueRootForGCThread()
 
 bool XSLStyleSheet::isLoading() const
 {
-    for (auto& import : borrow(m_children)) {
+    for (Ref import : borrow(m_children)) {
         if (import->isLoading())
             return true;
     }

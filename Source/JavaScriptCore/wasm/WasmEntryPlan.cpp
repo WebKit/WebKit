@@ -317,7 +317,7 @@ bool EntryPlan::generateWasmToWasmStubs()
 
 #if ENABLE(JIT)
         if (Options::useJIT()) {
-            auto binding = wasmToWasm(m_moduleInformation, importFunctionIndex);
+            auto binding = wasmToWasm(protect(m_moduleInformation), importFunctionIndex);
             if (!binding) [[unlikely]]
                 return false;
             m_wasmToWasmExitStubs[importFunctionIndex++] = binding.value();
@@ -339,7 +339,7 @@ bool EntryPlan::generateWasmToJSStubs()
     for (unsigned importIndex = 0; importIndex < importFunctionCount; ++importIndex) {
 #if ENABLE(JIT)
         if (Options::useJIT()) {
-            auto binding = wasmToJS(m_moduleInformation, importIndex);
+            auto binding = wasmToJS(protect(m_moduleInformation), importIndex);
             if (!binding) [[unlikely]]
                 return false;
             m_wasmToJSExitStubs[importIndex] = binding.value();

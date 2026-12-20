@@ -285,7 +285,7 @@ public:
                 advanceToNextSegment();
                 continue;
             }
-            currentSegment->copyTo(outputBuffer, m_positionWithinSegment);
+            protect(currentSegment)->copyTo(outputBuffer, m_positionWithinSegment);
             size_t lastRead = std::min(outputBuffer.size(), currentSegment->size() - m_positionWithinSegment);
             m_position += lastRead;
             *numActuallyRead += lastRead;

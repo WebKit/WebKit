@@ -655,7 +655,7 @@ void ScriptController::clearScriptObjects()
 {
     JSLockHolder lock(commonVM());
 
-    for (auto& rootObject : borrow(m_rootObjects).values())
+    for (Ref rootObject : borrow(m_rootObjects).values())
         rootObject->invalidate();
 
     m_rootObjects.clear();

@@ -301,7 +301,7 @@ ParserError BytecodeGenerator::generate(unsigned& size)
             emitLoad(&completionTypeRegister, completionType);
         }
 
-        emitJump(tryData->target.get());
+        emitJump(protect(tryData->target).get());
         tryData->target = WTF::move(realCatchTarget);
     }
 
@@ -824,7 +824,8 @@ BytecodeGenerator::BytecodeGenerator(VM& vm, FunctionNode* functionNode, Unlinke
             continue;
         if (generatorOrAsyncWrapperFunctionParameterNames && generatorOrAsyncWrapperFunctionParameterNames->contains(entry.key.get()))
             continue;
-        createVariable(entry.key.get(), varKind(entry.key.get()), functionSymbolTable, IgnoreExisting);
+        RefPtr key = entry.key;
+        createVariable(key.get(), varKind(key.get()), functionSymbolTable, IgnoreExisting);
     }
 
 
@@ -1142,7 +1143,8 @@ BytecodeGenerator::BytecodeGenerator(VM& vm, ModuleProgramNode* moduleProgramNod
         // the code block, we resolve the reference to the "ModuleVar".
         if (entry.value.isImported() && !entry.value.isImportedNamespace())
             continue;
-        createVariable(entry.key.get(), lookUpVarKind(entry.key.get(), entry.value), moduleEnvironmentSymbolTable, IgnoreExisting);
+        RefPtr key = entry.key;
+        createVariable(key.get(), lookUpVarKind(key.get(), entry.value), moduleEnvironmentSymbolTable, IgnoreExisting);
     }
 
     VariableEnvironment& lexicalVariables = moduleProgramNode->lexicalVariables();
@@ -1174,7 +1176,7 @@ BytecodeGenerator::BytecodeGenerator(VM& vm, ModuleProgramNode* moduleProgramNod
         RELEASE_ASSERT(iterator != moduleProgramNode->lexicalVariables().end());
         RELEASE_ASSERT(!iterator->value.isImported());
 
-        VarKind varKind = lookUpVarKind(iterator->key.get(), iterator->value);
+        VarKind varKind = lookUpVarKind(protect(iterator->key.get()).get(), iterator->value);
         if (varKind == VarKind::Scope) {
             // http://www.ecma-international.org/ecma-262/6.0/#sec-moduledeclarationinstantiation
             // Section 15.2.1.16.4, step 16-a-iv-1.
@@ -2264,7 +2266,7 @@ void BytecodeGenerator::emitPrefillStackTDZVariables(const VariableEnvironment& 
         if (entry.value.isFunction())
             continue;
 
-        SymbolTableEntry::Fast symbolTableEntry = symbolTable->get(NoLockingNecessary, entry.key.get());
+        SymbolTableEntry::Fast symbolTableEntry = symbolTable->get(NoLockingNecessary, protect(entry.key.get()).get());
         ASSERT(!symbolTableEntry.isNull());
         VarOffset offset = symbolTableEntry.varOffset();
         if (offset.isScope())
@@ -2518,7 +2520,7 @@ void BytecodeGenerator::popLexicalScopeInternal(VariableEnvironment& environment
             hasCapturedVariables = true;
             continue;
         }
-        SymbolTableEntry::Fast symbolTableEntry = symbolTable->get(NoLockingNecessary, entry.key.get());
+        SymbolTableEntry::Fast symbolTableEntry = symbolTable->get(NoLockingNecessary, protect(entry.key.get()).get());
         ASSERT(!symbolTableEntry.isNull());
         VarOffset offset = symbolTableEntry.varOffset();
         ASSERT(offset.isStack());
@@ -3507,7 +3509,7 @@ RefPtr<TDZEnvironmentLink> BytecodeGenerator::getVariablesUnderTDZ()
                 if (entry.value != TDZNecessityLevel::NotNeeded)
                     environment.add(entry.key.get());
             }
-            entry.second = TDZEnvironmentLink::create(m_vm.m_compactVariableMap->get(environment), parent);
+            entry.second = TDZEnvironmentLink::create(protect(m_vm.m_compactVariableMap)->get(environment), parent);
         }
         parent = entry.second;
     }
@@ -3648,7 +3650,7 @@ unsigned BytecodeGenerator::emitSpreadElements(ElementNode* elements, Vector<Ref
                 OpSpread::emit(this, argv[i].get(), tmp.get());
             } else {
                 ExpressionNode* expression = node->value();
-                emitNode(argv[i].get(), expression);
+                emitNode(protect(argv[i]).get(), expression);
             }
             i++;
         }
@@ -5420,16 +5422,17 @@ void BytecodeGenerator::emitUsingBodyScope(unsigned usingCount, bool hasAwaitUsi
         bool sawAsyncSlotInDisposalOrder = false;
         for (auto& slot : usingScope.slots | std::views::reverse) {
             Ref<Label> skipSlot = newLabel();
+            RefPtr method = slot.method;
 
             if (slot.isAsync) {
                 sawAsyncSlotInDisposalOrder = true;
                 // Async disposal slot.
                 // If the declaration was never reached (reached == false), skip entirely
                 // without setting needsAwait; the spec only adds a resource record on evaluation.
-                emitJumpIfFalse(slot.reached.get(), skipSlot.get());
+                emitJumpIfFalse(protect(slot.reached).get(), skipSlot.get());
 
                 Ref<Label> methodDefined = newLabel();
-                emitJumpIfFalse(emitIsUndefined(newTemporary(), slot.method.get()), methodDefined.get());
+                emitJumpIfFalse(emitIsUndefined(newTemporary(), method.get()), methodDefined.get());
 
                 // method is undefined (await using x = null/undefined).
                 // Per DisposeResources step 3.f: set needsAwait to true, no call.
@@ -5444,8 +5447,8 @@ void BytecodeGenerator::emitUsingBodyScope(unsigned usingCount, bool hasAwaitUsi
 
                 RefPtr<RegisterID> result = newTemporary();
                 CallArguments disposeArgs(*this, nullptr, 0);
-                move(disposeArgs.thisRegister(), slot.value.get());
-                emitCall(result.get(), slot.method.get(), NoExpectedFunction, disposeArgs, divot, divot, divot, DebuggableCall::No);
+                move(disposeArgs.thisRegister(), protect(slot.value).get());
+                emitCall(result.get(), method.get(), NoExpectedFunction, disposeArgs, divot, divot, divot, DebuggableCall::No);
 
                 // Set hasAwaited before Await: emitAwait throws on rejection, but a rejected
                 // Await still implies a microtask boundary has occurred.
@@ -5470,15 +5473,15 @@ void BytecodeGenerator::emitUsingBodyScope(unsigned usingCount, bool hasAwaitUsi
                     emitLabel(skipAwaitCheck.get());
                 }
 
-                emitJumpIfTrue(emitIsUndefined(newTemporary(), slot.method.get()), skipSlot.get());
+                emitJumpIfTrue(emitIsUndefined(newTemporary(), method.get()), skipSlot.get());
 
                 Ref<Label> catchLabel = newLabel();
                 Ref<Label> trySlotStart = newEmittedLabel();
                 TryData* trySlotData = pushTry(trySlotStart.get(), catchLabel.get(), HandlerType::SynthesizedCatch);
 
                 CallArguments disposeArgs(*this, nullptr, 0);
-                move(disposeArgs.thisRegister(), slot.value.get());
-                emitCallIgnoreResult(newTemporary(), slot.method.get(), NoExpectedFunction, disposeArgs, divot, divot, divot, DebuggableCall::No);
+                move(disposeArgs.thisRegister(), protect(slot.value).get());
+                emitCallIgnoreResult(newTemporary(), method.get(), NoExpectedFunction, disposeArgs, divot, divot, divot, DebuggableCall::No);
 
                 emitJump(skipSlot.get());
                 Ref<Label> trySlotEnd = newEmittedLabel();
@@ -6336,7 +6339,7 @@ void BytecodeGenerator::emitFinallyCompletion(FinallyContext& context, Label& no
 
             restoreScopeRegister(jump.targetLexicalScopeIndex);
             emitLoad(context.completionTypeRegister(), CompletionType::Normal);
-            emitJump(jump.targetLabel.get());
+            emitJump(protect(jump.targetLabel).get());
 
             emitLabel(nextLabel.get());
         }

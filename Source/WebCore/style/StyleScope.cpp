@@ -494,7 +494,7 @@ auto Scope::collectActiveStyleSheets() -> ActiveStyleSheetCollection
         return sheet.title().isEmpty() || sheet.title() == documentScope().m_preferredStylesheetSetName;
     };
 
-    for (auto& adoptedStyleSheet : treeScope().adoptedStyleSheets()) {
+    for (Ref adoptedStyleSheet : treeScope().adoptedStyleSheets()) {
         if (!canActivateAdoptedStyleSheet(adoptedStyleSheet.get()))
             continue;
         sheets.append(adoptedStyleSheet.get());

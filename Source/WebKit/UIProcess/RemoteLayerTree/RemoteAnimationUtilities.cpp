@@ -196,7 +196,7 @@ Ref<JSON::Object> toJSONForTesting(const WebCore::AcceleratedEffectValues& value
                 convertedValues->setValue(propertyName.impl(), JSON::Value::null());
             else {
                 Ref convertedTransform = JSON::Array::create();
-                for (auto& operation : values.transform)
+                for (Ref operation : values.transform)
                     convertedTransform->pushString(convertTransformOperation(operation.get()).impl());
                 convertedValues->setArray(propertyName.impl(), WTF::move(convertedTransform));
             }

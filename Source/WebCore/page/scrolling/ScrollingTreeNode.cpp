@@ -73,7 +73,7 @@ void ScrollingTreeNode::removeChild(ScrollingTreeNode& node)
         return;
     }
 
-    for (auto& child : borrow(m_children))
+    for (Ref child : borrow(m_children))
         child->removeChild(node);
 }
 
@@ -117,7 +117,7 @@ void ScrollingTreeNode::dump(TextStream& ts, OptionSet<ScrollingStateTreeAsTextB
 {
     dumpProperties(ts, behavior);
 
-    for (auto& child : borrow(m_children)) {
+    for (Ref child : borrow(m_children)) {
         TextStream::GroupScope scope(ts);
         child->dump(ts, behavior);
     }

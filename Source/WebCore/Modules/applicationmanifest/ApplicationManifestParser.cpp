@@ -332,7 +332,7 @@ Vector<ApplicationManifest::Icon> ApplicationManifestParser::parseIcons(const JS
         return imageResources;
     }
 
-    for (const auto& iconValue : *manifestIconsArray) {
+    for (Ref iconValue : *manifestIconsArray) {
         ApplicationManifest::Icon currentIcon;
         RefPtr iconJSON = iconValue->asObject();
         if (!iconJSON)
@@ -405,7 +405,7 @@ Vector<ApplicationManifest::Shortcut> ApplicationManifestParser::parseShortcuts(
         return shortcutResources;
     }
 
-    for (const auto& shortcutValue : *manifestShortcutsArray) {
+    for (Ref shortcutValue : *manifestShortcutsArray) {
         ApplicationManifest::Shortcut currentShortcut;
         RefPtr shortcutJSON = shortcutValue->asObject();
         if (!shortcutJSON)

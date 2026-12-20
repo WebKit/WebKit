@@ -382,7 +382,7 @@ void LibWebRTCMediaEndpoint::collectTransceivers(Vector<Ref<RTCRtpTransceiver>>&
         peerConnectionBackend->addInternalTransceiver(makeUniqueRef<LibWebRTCRtpTransceiverBackend>(toRef(WTF::move(rtcTransceiver))), rtcReceiver->media_type() == webrtc::MediaType::AUDIO ? RealtimeMediaSource::Type::Audio : RealtimeMediaSource::Type::Video);
     }
 
-    for (auto& transceiver : borrow(currentTransceivers))
+    for (Ref transceiver : borrow(currentTransceivers))
         peerConnectionBackend->removeTransceiver(transceiver);
 }
 

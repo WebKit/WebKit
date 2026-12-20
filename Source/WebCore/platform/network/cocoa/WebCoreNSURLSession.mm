@@ -433,7 +433,7 @@ NS_ASSUME_NONNULL_END
 {
     ASSERT(isMainThread());
     Locker<Lock> locker(_dataTasksLock);
-    for (auto& responseOrigin : _origins) {
+    for (Ref responseOrigin : _origins) {
         if (!origin.isSameOriginDomain(responseOrigin))
             return true;
     }

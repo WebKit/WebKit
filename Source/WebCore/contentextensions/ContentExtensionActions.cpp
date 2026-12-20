@@ -93,7 +93,7 @@ std::expected<ModifyHeadersAction, std::error_code> ModifyHeadersAction::parse(c
         if (!array)
             return makeUnexpected(ContentExtensionError::JSONModifyHeadersNotArray);
         Vector<ModifyHeaderInfo> vector(ReserveCapacityTag { }, array->length());
-        for (auto& value : *array) {
+        for (Ref value : *array) {
             auto info = ModifyHeaderInfo::parse(value.get());
             if (!info)
                 return makeUnexpected(info.error());
@@ -718,7 +718,7 @@ auto RedirectAction::URLTransformAction::QueryTransform::parse(const JSON::Objec
         if (!addOrReplaceParametersArray)
             return makeUnexpected(ContentExtensionError::JSONAddOrReplaceParametersNotArray);
         Vector<QueryKeyValue> keyValues(ReserveCapacityTag { }, addOrReplaceParametersArray->length());
-        for (auto& queryKeyValue : *addOrReplaceParametersArray) {
+        for (Ref queryKeyValue : *addOrReplaceParametersArray) {
             auto keyValue = QueryKeyValue::parse(queryKeyValue.get());
             if (!keyValue)
                 return makeUnexpected(keyValue.error());

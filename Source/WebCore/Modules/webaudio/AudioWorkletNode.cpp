@@ -271,7 +271,7 @@ void AudioWorkletNode::process(size_t framesToProcess)
         }
     }
 
-    for (auto& audioParam : m_parameters->map().values()) {
+    for (Ref audioParam : m_parameters->map().values()) {
         Borrow paramValuesMap { m_paramValuesMap };
         auto* paramValues = paramValuesMap->get(audioParam->name());
         ASSERT(paramValues);

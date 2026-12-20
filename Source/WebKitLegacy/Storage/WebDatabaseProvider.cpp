@@ -49,6 +49,6 @@ Ref<WebCore::IDBClient::IDBConnectionToServer> WebDatabaseProvider::idbConnectio
 
 void WebDatabaseProvider::deleteAllDatabases()
 {
-    for (auto& server : borrow(m_idbServerMap).values())
+    for (RefPtr server : borrow(m_idbServerMap).values())
         server->closeAndDeleteDatabasesModifiedSince(-WallTime::infinity());
 }

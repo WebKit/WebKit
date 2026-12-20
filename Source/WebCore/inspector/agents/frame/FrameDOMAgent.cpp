@@ -1177,7 +1177,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::getSearchResult
 
     auto nodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
     for (int i = fromIndex; i < toIndex; ++i)
-        nodeIds->addItem(pushNodePathToFrontend((it->value)[i].get()));
+        nodeIds->addItem(pushNodePathToFrontend(protect((it->value)[i]).get()));
     return nodeIds;
 }
 

@@ -50,7 +50,7 @@ IDBKeyData::IDBKeyData(const IDBKey* key)
     case IndexedDB::KeyType::Array: {
         m_value = Vector<IDBKeyData>();
         auto& array = std::get<Vector<IDBKeyData>>(m_value);
-        for (auto& key2 : borrow(key->array()))
+        for (Ref key2 : borrow(key->array()))
             array.append(IDBKeyData(key2.ptr()));
         break;
     }

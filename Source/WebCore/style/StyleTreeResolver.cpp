@@ -1462,7 +1462,7 @@ void TreeResolver::resolveComposedTree()
         if (RefPtr text = dynamicDowncast<Text>(node)) {
             auto containsOnlyASCIIWhitespace = text->containsOnlyASCIIWhitespace();
             auto isDisplayContentsParent = parent.style->display() == DisplayType::Contents;
-            auto inheritedDisplayContentsStyle = isDisplayContentsParent ? createInheritedDisplayContentsStyleIfNeeded(parent.style, protect(parentBoxStyle())) : nullptr;
+            auto inheritedDisplayContentsStyle = isDisplayContentsParent ? createInheritedDisplayContentsStyleIfNeeded(protect(parent.style), protect(parentBoxStyle())) : nullptr;
 
             auto needsTextUpdate = [&] {
                 if ((text->hasInvalidRenderer() && !parent.changes.contains(Change::Renderer)) || inheritedDisplayContentsStyle)
@@ -1486,7 +1486,7 @@ void TreeResolver::resolveComposedTree()
             if (needsTextUpdate()) {
                 TextUpdate textUpdate;
                 textUpdate.inheritedDisplayContentsStyle = WTF::move(inheritedDisplayContentsStyle);
-                update->addText(*text, parent.element.get(), WTF::move(textUpdate));
+                update->addText(*text, protect(parent.element).get(), WTF::move(textUpdate));
             }
 
             if (!containsOnlyASCIIWhitespace)
@@ -1562,7 +1562,7 @@ void TreeResolver::resolveComposedTree()
             descendantsToResolve = elementDescendantsToResolve;
 
             if (style || element->hasDisplayNone()) {
-                update->addElement(element.get(), parent.element.get(), WTF::move(elementUpdate));
+                update->addElement(element.get(), protect(parent.element).get(), WTF::move(elementUpdate));
                 if (style && requiresStyleWithoutRenderer(element.get()))
                     update->addNonRenderedElementRequiringStyle(element.get());
             }

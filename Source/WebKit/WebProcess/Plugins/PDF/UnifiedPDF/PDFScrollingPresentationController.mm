@@ -304,7 +304,7 @@ void PDFScrollingPresentationController::updateDebugBorders(bool showDebugBorder
 #endif
 
     if (m_pageBackgroundsContainerLayer) {
-        for (auto& pageLayer : m_pageBackgroundsContainerLayer->children()) {
+        for (Ref pageLayer : m_pageBackgroundsContainerLayer->children()) {
             propagateSettingsToLayer(pageLayer);
             if (pageLayer->children().size())
                 propagateSettingsToLayer(protect(pageLayer->children()[0]));

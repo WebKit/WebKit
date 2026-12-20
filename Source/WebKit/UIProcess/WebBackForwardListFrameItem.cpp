@@ -106,7 +106,7 @@ static std::optional<Site> hostingSiteForFrameState(const FrameState& frameState
 void WebBackForwardListFrameItem::setHostingSite(FrameState& frameState, WebProcessProxy& process, BrowsingContextGroup& browsingContextGroup)
 {
     frameState.hostingSite = hostingSiteForFrameState(frameState, process, browsingContextGroup);
-    for (auto& child : borrow(frameState.children))
+    for (Ref child : borrow(frameState.children))
         setHostingSite(child, process, browsingContextGroup);
 }
 
@@ -259,7 +259,7 @@ Ref<FrameState> WebBackForwardListFrameItem::copyFrameState()
 Ref<FrameState> WebBackForwardListFrameItem::copyFrameStateWithChildren()
 {
     Ref frameState = copyFrameState();
-    for (auto& child : borrow(m_children))
+    for (Ref child : borrow(m_children))
         frameState->children.append(child->copyFrameStateWithChildren());
     return frameState;
 }
@@ -296,7 +296,7 @@ Ref<FrameState> WebBackForwardListFrameItem::copyFrameStateWithChildrenForProces
     }();
 
     Ref frameState = processHostsFrame ? copyFrameState() : m_frameState->copyIdentifiersOnly();
-    for (auto& child : borrow(m_children))
+    for (Ref child : borrow(m_children))
         frameState->children.append(child->copyFrameStateWithChildrenForProcess(page, process));
     return frameState;
 }

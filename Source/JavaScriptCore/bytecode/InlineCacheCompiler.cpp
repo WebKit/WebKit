@@ -5310,7 +5310,7 @@ AccessGenerationResult InlineCacheCompiler::compile(const GCSafeConcurrentJSLock
     Vector<WatchpointSet*, 8> additionalWatchpointSets;
     Vector<Ref<AccessCase>, 16> cases(ReserveCapacityTag { }, poly.m_list.size());
     unsigned srcIndex = 0;
-    for (auto& someCase : poly.m_list) {
+    for (Ref someCase : poly.m_list) {
         [&] () {
             if (!someCase->couldStillSucceed())
                 return;
@@ -9851,7 +9851,7 @@ void PolymorphicAccess::dump(PrintStream& out) const
 {
     out.print(RawPointer(this), ":["_s);
     CommaPrinter comma;
-    for (auto& entry : m_list)
+    for (Ref entry : m_list)
         out.print(comma, entry.get());
     out.print("]"_s);
 }

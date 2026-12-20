@@ -67,7 +67,7 @@ bool FileSystemStorageManager::isActive() const
 uint64_t FileSystemStorageManager::allocatedUnusedCapacity() const
 {
     CheckedUint64 result = 0;
-    for (auto& handle : borrow(m_handles).values())
+    for (Ref handle : borrow(m_handles).values())
         result += handle->allocatedUnusedCapacity();
 
     if (result.hasOverflowed())

@@ -1403,7 +1403,7 @@ void WebExtensionContext::sendToProcesses(const WebProcessProxySet& processes, c
     if (!isLoaded())
         return;
 
-    for (auto& process : processes)
+    for (Ref process : processes)
         process->send(T(message), identifier());
 }
 

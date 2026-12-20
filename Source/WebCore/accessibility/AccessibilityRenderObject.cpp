@@ -3000,7 +3000,7 @@ void AccessibilityRenderObject::updateAttachmentViewParents()
 {
     // updateChildrenIfNeeded == false because this is called right after we've added children, so we know
     // they're clean and don't need updating.
-    for (const auto& child : children(/* updateChildrenIfNeeded */ false))
+    for (Ref child : children(/* updateChildrenIfNeeded */ false))
         downcast<AccessibilityObject>(child).overrideAttachmentParent(this);
 }
 #endif // PLATFORM(MAC)

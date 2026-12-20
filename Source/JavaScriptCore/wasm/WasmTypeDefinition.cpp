@@ -146,7 +146,7 @@ RTTGroup::~RTTGroup()
     // were later reused). With today's tryCleanup this destructor fires
     // only for the duplicate-on-insert path where the members are about to
     // be destroyed too -- the null-out is defensive for future reclamation.
-    for (auto& rtt : m_rtts)
+    for (Ref rtt : m_rtts)
         rtt->setCanonicalGroup(nullptr, 0);
 }
 
@@ -663,7 +663,7 @@ unsigned CanonicalRecursionGroupEntryHash::hash(const CanonicalRecursionGroupEnt
     const auto& rtts = entry.group->rtts();
     GroupLookup lookup { entry.group };
     unsigned h = rtts.size();
-    for (const auto& rtt : rtts)
+    for (Ref rtt : rtts)
         h = WTF::pairIntHash(h, hashRTTForRecGroup(rtt, lookup));
 
     entry.group->setHash(h);
@@ -757,7 +757,7 @@ Vector<Ref<const RTT>> TypeInformation::canonicalizeRecursionGroupImpl(TypeSecti
     CanonicalRecursionGroupEntry candidate { candidateGroup.copyRef() };
     auto addResult = m_canonicalRecursionGroups.add(WTF::move(candidate));
     if (!addResult.isNewEntry) {
-        for (const Ref<const RTT>& member : candidateGroup->rtts())
+        for (Ref member : candidateGroup->rtts())
             breakCyclesForReclamation(member.get());
     }
     return addResult.iterator->group->rtts();

@@ -440,7 +440,7 @@ void AnimationTimelinesController::scheduleNextTick()
         if (!is<DocumentTimeline>(timeline))
             continue;
 
-        for (const auto& animation : timeline->relevantAnimations()) {
+        for (Ref animation : timeline->relevantAnimations()) {
             if (!animation->isRelevant())
                 continue;
 

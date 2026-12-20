@@ -602,7 +602,7 @@ Ref<Protocol::Page::FrameResourceTree> ProxyingPageAgent::buildFrameTree(const W
 
     if (!frame.childFrames().isEmpty()) {
         auto childrenArray = JSON::ArrayOf<Protocol::Page::FrameResourceTree>::create();
-        for (auto& child : frame.childFrames())
+        for (Ref child : frame.childFrames())
             childrenArray->addItem(buildFrameTree(child, &protocolId, resourcesByFrame));
         result->setChildFrames(WTF::move(childrenArray));
     }
@@ -650,7 +650,7 @@ void ProxyingPageAgent::getResourceTree(Ref<GetResourceTreeCallback>&& callbackM
             }).iterator->value;
             entry.frameIDs.append(frame.frameID());
         }
-        for (auto& child : frame.childFrames())
+        for (Ref child : frame.childFrames())
             collectFrame(child.get());
     };
     collectFrame(*mainFrame);
@@ -926,7 +926,7 @@ void ProxyingPageAgent::searchInResources(const String& text, std::optional<bool
             }).iterator->value;
             entry.frameIDs.append(frame.frameID());
         }
-        for (auto& child : frame.childFrames())
+        for (Ref child : frame.childFrames())
             collectFrame(child.get());
     };
     collectFrame(*mainFrame);

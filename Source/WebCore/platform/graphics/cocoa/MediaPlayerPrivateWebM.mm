@@ -1206,7 +1206,7 @@ std::optional<bool> MediaPlayerPrivateWebM::isCrossOrigin(const SecurityOrigin& 
     if (m_didPassCORSAccessCheck)
         return false;
 
-    for (auto& responseOrigin : m_origins) {
+    for (Ref responseOrigin : m_origins) {
         if (!origin.isSameOriginAs(responseOrigin))
             return true;
     }
@@ -1709,7 +1709,7 @@ void MediaPlayerPrivateWebM::addTrackBuffer(TrackID trackId, RefPtr<MediaDescrip
 
 void MediaPlayerPrivateWebM::clearTracks() WTF_IGNORES_THREAD_SAFETY_ANALYSIS
 {
-    for (auto& track : m_videoTracks) {
+    for (RefPtr track : m_videoTracks) {
         track->setSelectedChangedCallback(nullptr);
         ensureOnMainThread([weakThis = ThreadSafeWeakPtr { *this }, trackRef = Ref { *track }] {
             if (RefPtr protectedThis = weakThis.get()) {
@@ -1721,7 +1721,7 @@ void MediaPlayerPrivateWebM::clearTracks() WTF_IGNORES_THREAD_SAFETY_ANALYSIS
     m_videoTracks.clear();
     m_videoFrameHasAlpha.store(false, std::memory_order_relaxed);
 
-    for (auto& track : m_audioTracks) {
+    for (RefPtr track : m_audioTracks) {
         track->setEnabledChangedCallback(nullptr);
         ensureOnMainThread([weakThis = ThreadSafeWeakPtr { *this }, trackRef = Ref { *track }] {
             if (RefPtr protectedThis = weakThis.get()) {

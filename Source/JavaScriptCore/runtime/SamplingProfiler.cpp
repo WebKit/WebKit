@@ -1176,7 +1176,7 @@ void SamplingProfiler::registerForReportAtExit()
     if (!profilesToReport) {
         profilesToReport = new HashSet<RefPtr<SamplingProfiler>>();
         atexit([]() {
-            for (const auto& profile : *profilesToReport)
+            for (RefPtr profile : *profilesToReport)
                 profile->reportDataToOptionFile();
         });
     }

@@ -363,7 +363,7 @@ void ScrollingTree::traverseScrollingTreeRecursive(ScrollingTreeNode& node, NOES
 
     visitorFunction(node.scrollingNodeID(), node.nodeType(), scrollPosition, layoutViewportOrigin, scrolledSinceLastCommit);
 
-    for (auto& child : node.children())
+    for (Ref child : node.children())
         traverseScrollingTreeRecursive(child.get(), visitorFunction);
 }
 
@@ -713,7 +713,7 @@ bool ScrollingTree::updateTreeFromStateNodeRecursive(const ScrollingStateNode* s
         node->removeAllChildren();
 
         // Now update the children if we have any.
-        for (auto& child : stateNode->children()) {
+        for (Ref child : stateNode->children()) {
             ASSERT(child->parent().get() == stateNode);
             if (!updateTreeFromStateNodeRecursive(child.ptr(), state))
                 return false;
@@ -802,7 +802,7 @@ void ScrollingTree::applyLayerPositionsRecursive(ScrollingTreeNode& node)
     if (!shouldDeferLayerPositionForNode(node))
         node.applyLayerPositions();
 
-    for (auto& child : node.children())
+    for (Ref child : node.children())
         applyLayerPositionsRecursive(child.get());
 }
 
@@ -834,7 +834,7 @@ void ScrollingTree::notifyRelatedNodesRecursive(ScrollingTreeNode& node)
     if (!shouldDeferLayerPositionForNode(node))
         node.applyLayerPositions();
 
-    for (auto& child : node.children()) {
+    for (Ref child : node.children()) {
         // Never need to cross frame boundaries, since scroll layer adjustments are isolated to each document.
         if (is<ScrollingTreeFrameScrollingNode>(child))
             continue;

@@ -98,7 +98,7 @@ static bool isValidSampleLocation(Document& document, const IntPoint& location)
         if (styleable.hasRunningTransitions())
             return false;
         if (auto* animations = styleable.animations()) {
-            for (auto& animation : *animations) {
+            for (Ref animation : *animations) {
                 if (animation->playState() == WebAnimation::PlayState::Running)
                     return false;
             }

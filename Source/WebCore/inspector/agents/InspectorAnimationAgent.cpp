@@ -198,7 +198,7 @@ static Ref<JSON::ArrayOf<Inspector::Protocol::Animation::Keyframe>> buildObjectF
             if (!parsedKeyframe.easing.isEmpty())
                 keyframePayload->setEasing(parsedKeyframe.easing);
             else if (const auto& timingFunction = parsedKeyframe.timingFunction)
-                keyframePayload->setEasing(timingFunction->cssText());
+                keyframePayload->setEasing(protect(timingFunction)->cssText());
 
             if (!parsedKeyframe.style->isEmpty())
                 keyframePayload->setStyle(protect(parsedKeyframe.style)->asText(CSS::defaultSerializationContext()));
@@ -288,7 +288,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::enable()
 
     agents->setEnabledAnimationAgent(this);
 
-    for (auto& animation : WebAnimation::instances()) {
+    for (Ref animation : WebAnimation::instances()) {
         if (matchesCurrentContext(protect(animation->scriptExecutionContext())))
             bindAnimation(animation, nullptr);
     }

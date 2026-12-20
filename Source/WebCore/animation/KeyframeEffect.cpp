@@ -683,12 +683,12 @@ static inline ExceptionOr<void> processPropertyIndexedKeyframes(JSGlobalObject& 
         // In case an invalid or null value was originally provided, then the property
         // was not set and the property count is 0, in which case there is nothing to merge.
         if (keyframe.styleStrings.size()) {
-            protect(previousKeyframe.style)->mergeAndOverrideOnConflict(keyframe.style);
+            protect(previousKeyframe.style)->mergeAndOverrideOnConflict(protect(keyframe.style));
             for (auto& [property, value] : keyframe.styleStrings)
                 previousKeyframe.styleStrings.set(property, value);
         }
         if (keyframe.customStyleStrings.size()) {
-            protect(previousKeyframe.style)->mergeAndOverrideOnConflict(keyframe.style);
+            protect(previousKeyframe.style)->mergeAndOverrideOnConflict(protect(keyframe.style));
             for (auto& [customProperty, value] : keyframe.customStyleStrings)
                 previousKeyframe.customStyleStrings.set(customProperty, value);
         }
@@ -1448,7 +1448,7 @@ void KeyframeEffect::computeCSSAnimationBlendingKeyframes(const Style::ComputedS
         // Ensure resource loads for all the frames.
         for (auto& keyframe : blendingKeyframes) {
             if (CheckedPtr style = keyframe.style())
-                Style::loadPendingResources(*style, protect(*document()), m_target.get());
+                Style::loadPendingResources(*style, protect(*document()), protect(m_target).get());
         }
     }
 

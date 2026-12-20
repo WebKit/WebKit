@@ -179,7 +179,7 @@ void CSSTransformValue::serialize(StringBuilder& builder, OptionSet<Serializatio
 RefPtr<CSSValue> CSSTransformValue::toCSSValue() const
 {
     CSSValueListBuilder builder;
-    for (auto& component : m_components) {
+    for (Ref component : m_components) {
         if (auto cssComponent = component->toCSSValue())
             builder.append(cssComponent.releaseNonNull());
     }

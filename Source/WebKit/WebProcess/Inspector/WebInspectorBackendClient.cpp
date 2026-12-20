@@ -435,7 +435,7 @@ Vector<FloatQuad> WebInspectorBackendClient::highlightQuadsForLocalRootForTestin
         return { };
 
     Vector<FloatQuad> quads;
-    for (auto& overlay : corePage->pageOverlayController().pageOverlays()) {
+    for (Ref overlay : corePage->pageOverlayController().pageOverlays()) {
         if (overlay->associatedFrame() != &rootFrame)
             continue;
 

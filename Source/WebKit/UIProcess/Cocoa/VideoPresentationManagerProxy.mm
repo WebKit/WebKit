@@ -1997,7 +1997,7 @@ void VideoPresentationManagerProxy::enterFullscreenForContext(PlaybackSessionCon
         if (contextId == otherContextId)
             continue;
 
-        auto& otherInterface = contextPair.value.second;
+        Ref otherInterface = contextPair.value.second;
         if (otherInterface->hasMode(interface->mode()))
             otherInterface->requestHideAndExitFullscreen();
     }

@@ -590,7 +590,7 @@ void GraphicsLayer::noteDeviceOrPageScaleFactorChangedIncludingDescendants()
     if (m_replicaLayer)
         protect(m_replicaLayer)->noteDeviceOrPageScaleFactorChangedIncludingDescendants();
 
-    for (auto& layer : children())
+    for (Ref layer : children())
         layer->noteDeviceOrPageScaleFactorChangedIncludingDescendants();
 }
 
@@ -892,7 +892,7 @@ void GraphicsLayer::traverse(GraphicsLayer& layer, NOESCAPE const Function<void(
 {
     traversalFunc(layer);
 
-    for (auto& childLayer : layer.children())
+    for (Ref childLayer : layer.children())
         traverse(childLayer.get(), traversalFunc);
 
     if (RefPtr replicaLayer = layer.replicaLayer())
@@ -925,7 +925,7 @@ void GraphicsLayer::dumpLayer(TextStream& ts, OptionSet<LayerTreeAsTextOptions> 
 static void dumpChildren(TextStream& ts, const Vector<Ref<GraphicsLayer>>& children, unsigned& totalChildCount, OptionSet<LayerTreeAsTextOptions> options)
 {
     totalChildCount += children.size();
-    for (auto& child : children) {
+    for (Ref child : children) {
         if ((options & LayerTreeAsTextOptions::Debug) || !child->client().shouldSkipLayerInDump(child.ptr(), options)) {
             TextStream::IndentScope indentScope(ts);
             child->dumpLayer(ts, options);

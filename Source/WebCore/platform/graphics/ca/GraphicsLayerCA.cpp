@@ -1715,7 +1715,7 @@ void GraphicsLayerCA::layerDidDisplay(PlatformCALayer* layer)
         layerCloneMap = &m_layerClones->contentsLayerClones;
 
     if (layerCloneMap) {
-        for (auto& platformLayerClone : layerCloneMap->values())
+        for (Ref platformLayerClone : layerCloneMap->values())
             platformLayerClone->copyContentsFromLayer(layer);
     }
 }
@@ -2891,7 +2891,7 @@ void GraphicsLayerCA::updateChildrenTransform()
     protect(primaryLayer())->setSublayerTransform(childrenTransform());
 
     if (LayerMap* layerCloneMap = primaryLayerClones()) {
-        for (auto& layer : layerCloneMap->values())
+        for (Ref layer : layerCloneMap->values())
             layer->setSublayerTransform(childrenTransform());
     }
 }
@@ -2901,7 +2901,7 @@ void GraphicsLayerCA::updateMasksToBounds()
     protect(m_layer)->setMasksToBounds(m_masksToBounds);
 
     if (m_layerClones) {
-        for (auto& layer : m_layerClones->primaryLayerClones.values())
+        for (Ref layer : m_layerClones->primaryLayerClones.values())
             layer->setMasksToBounds(m_masksToBounds);
     }
 }
@@ -2917,7 +2917,7 @@ void GraphicsLayerCA::updateContentsVisibility()
         layer->clearContents();
 
         if (m_layerClones) {
-            for (auto& layer : m_layerClones->primaryLayerClones.values())
+            for (Ref layer : m_layerClones->primaryLayerClones.values())
                 layer->setContents(nullptr);
         }
     }
@@ -2960,7 +2960,7 @@ void GraphicsLayerCA::updateContentsOpaque(float pageScaleFactor)
     protect(m_layer)->setOpaque(contentsOpaque);
 
     if (m_layerClones) {
-        for (auto& layer : m_layerClones->primaryLayerClones.values())
+        for (Ref layer : m_layerClones->primaryLayerClones.values())
             layer->setOpaque(contentsOpaque);
     }
 }
@@ -2971,7 +2971,7 @@ void GraphicsLayerCA::updateBackfaceVisibility()
         structuralLayer->setDoubleSided(m_backfaceVisibility);
 
         if (m_layerClones) {
-            for (auto& layer : m_layerClones->structuralLayerClones.values())
+            for (Ref layer : m_layerClones->structuralLayerClones.values())
                 layer->setDoubleSided(m_backfaceVisibility);
         }
     }
@@ -2979,7 +2979,7 @@ void GraphicsLayerCA::updateBackfaceVisibility()
     protect(m_layer)->setDoubleSided(m_backfaceVisibility);
 
     if (m_layerClones) {
-        for (auto& layer : m_layerClones->primaryLayerClones.values())
+        for (Ref layer : m_layerClones->primaryLayerClones.values())
             layer->setDoubleSided(m_backfaceVisibility);
     }
 }
@@ -3072,7 +3072,7 @@ void GraphicsLayerCA::updateBackdropFilters(CommitState& commitState)
         backdropLayer->setFilters(m_backdropFilters);
 
     if (m_layerClones) {
-        for (auto& clone : m_layerClones->backdropLayerClones.values()) {
+        for (Ref clone : m_layerClones->backdropLayerClones.values()) {
             clone->setHidden(!m_contentsVisible);
             clone->setBackdropRootIsOpaque(commitState.backdropRootIsOpaque);
             if (shouldSetFilters)
@@ -3164,7 +3164,7 @@ void GraphicsLayerCA::updateShape()
     protect(m_layer)->setShapePath(m_shapeLayerPath);
 
     if (LayerMap* layerCloneMap = primaryLayerClones()) {
-        for (auto& layer : layerCloneMap->values())
+        for (Ref layer : layerCloneMap->values())
             layer->setShapePath(m_shapeLayerPath);
     }
 }
@@ -3318,7 +3318,7 @@ bool GraphicsLayerCA::ensureStructuralLayer(StructuralLayerPurpose purpose)
     layer->setBlendMode(BlendMode::Normal);
     layer->setHidden(false);
     if (m_layerClones) {
-        for (auto& cloneLayer : m_layerClones->primaryLayerClones.values()) {
+        for (Ref cloneLayer : m_layerClones->primaryLayerClones.values()) {
             cloneLayer->setPosition(point);
             cloneLayer->setAnchorPoint(anchorPoint);
             cloneLayer->setTransform(TransformationMatrix());
@@ -3358,7 +3358,7 @@ void GraphicsLayerCA::updateDrawsContent()
     } else {
         layer->clearContents();
         if (m_layerClones) {
-            for (auto& cloneLayer : m_layerClones->primaryLayerClones.values())
+            for (Ref cloneLayer : m_layerClones->primaryLayerClones.values())
                 cloneLayer->setContents(nullptr);
         }
     }
@@ -3410,7 +3410,7 @@ void GraphicsLayerCA::updateCoverage(const CommitState& commitState)
 
     layer->setBackingStoreAttached(requiresBacking);
     if (m_layerClones) {
-        for (auto& layer : m_layerClones->primaryLayerClones.values())
+        for (Ref layer : m_layerClones->primaryLayerClones.values())
             layer->setBackingStoreAttached(requiresBacking);
     }
 
@@ -3469,15 +3469,15 @@ void GraphicsLayerCA::updateDebugIndicators()
         setLayerDebugBorder(*contentsLayer, contentsLayerDebugBorderColor(showDebugBorders), contentsLayerBorderWidth);
 
     if (m_layerClones) {
-        for (auto& layer : m_layerClones->primaryLayerClones.values())
+        for (Ref layer : m_layerClones->primaryLayerClones.values())
             setLayerDebugBorder(layer, borderColor, width);
 
         Color cloneLayerBorderColor = cloneLayerDebugBorderColor(showDebugBorders);
-        for (auto& layer : m_layerClones->structuralLayerClones.values())
+        for (Ref layer : m_layerClones->structuralLayerClones.values())
             setLayerDebugBorder(layer, cloneLayerBorderColor, cloneLayerBorderWidth);
 
         Color contentsLayerBorderColor = contentsLayerDebugBorderColor(showDebugBorders);
-        for (auto& layer : m_layerClones->contentsLayerClones.values())
+        for (Ref layer : m_layerClones->contentsLayerClones.values())
             setLayerDebugBorder(layer, contentsLayerBorderColor, contentsLayerBorderWidth);
     }
 }
@@ -3522,11 +3522,11 @@ void GraphicsLayerCA::updateContentsImage()
             setLayerContentsToImageBuffer(contentsLayer, protect(m_pendingContentsImageBuffer).get());
 
         if (m_layerClones) {
-            for (auto& layer : m_layerClones->contentsLayerClones.values()) {
+            for (Ref layer : m_layerClones->contentsLayerClones.values()) {
                 if (pendingContentsImage)
                     setLayerContentsToNativeImage(layer, *pendingContentsImage);
                 else
-                    setLayerContentsToImageBuffer(layer, m_pendingContentsImageBuffer.get());
+                    setLayerContentsToImageBuffer(layer, protect(m_pendingContentsImageBuffer).get());
             }
         }
 
@@ -3576,7 +3576,7 @@ void GraphicsLayerCA::updateContentsColorLayer()
     contentsLayer->setBackgroundColor(m_contentsSolidColor);
 
     if (m_layerClones) {
-        for (auto& layer : m_layerClones->contentsLayerClones.values())
+        for (Ref layer : m_layerClones->contentsLayerClones.values())
             layer->setBackgroundColor(m_contentsSolidColor);
     }
 }
@@ -3695,7 +3695,7 @@ void GraphicsLayerCA::updateContentsRects()
     }
 
     if (m_layerClones) {
-        for (auto& layer : m_layerClones->contentsLayerClones.values()) {
+        for (Ref layer : m_layerClones->contentsLayerClones.values()) {
             layer->setPosition(m_contentsRect.location());
             layer->setBounds(contentBounds);
         }
@@ -4350,7 +4350,7 @@ bool GraphicsLayerCA::createFilterAnimationsFromKeyframes(const GraphicsLayerKey
 
     int numberOfAnimations = operations.size();
     for (int animationIndex = 0; animationIndex < numberOfAnimations; ++animationIndex) {
-        if (!appendToUncommittedAnimations(valueList, operations[animationIndex], animation, animationName, animationIndex, timeOffset, keyframesShouldUseAnimationWideTimingFunction))
+        if (!appendToUncommittedAnimations(valueList, protect(operations[animationIndex]), animation, animationName, animationIndex, timeOffset, keyframesShouldUseAnimationWideTimingFunction))
             return false;
     }
 
@@ -5439,7 +5439,7 @@ void GraphicsLayerCA::ensureCloneLayers(CloneID cloneID, RefPtr<PlatformCALayer>
 
 void GraphicsLayerCA::clearClones(LayerMap& layerMap)
 {
-    for (auto& layer : layerMap.values())
+    for (Ref layer : layerMap.values())
         layer->setOwner(nullptr);
 }
 
@@ -5757,9 +5757,9 @@ Vector<GraphicsLayer::AcceleratedAnimationForTesting> GraphicsLayerCA::accelerat
     };
 
     if (RefPtr effectsStack = acceleratedEffectStack()) {
-        for (auto& effect : effectsStack->primaryLayerEffects())
+        for (Ref effect : effectsStack->primaryLayerEffects())
             addAcceleratedEffect(effect.get());
-        for (auto& effect : effectsStack->backdropLayerEffects())
+        for (Ref effect : effectsStack->backdropLayerEffects())
             addAcceleratedEffect(effect.get());
     }
 #endif

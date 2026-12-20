@@ -291,7 +291,7 @@ OSStatus AudioMediaStreamTrackRendererUnit::Unit::render(size_t sampleCount, Aud
 
     // Mix all sources.
     bool hasCopiedData = false;
-    for (auto& source : m_renderSources) {
+    for (Ref source : m_renderSources) {
         if (source->pullSamples(ioData, sampleCount, sampleTime, hostTime, hasCopiedData ? AudioSampleDataSource::Mix : AudioSampleDataSource::Copy))
             hasCopiedData = true;
     }

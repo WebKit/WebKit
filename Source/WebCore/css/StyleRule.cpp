@@ -386,7 +386,7 @@ String StyleRuleWithNesting::debugDescription() const
 {
     StringBuilder builder;
     builder.append(" StyleRuleWithNesting ["_s, "originalSelector: "_s, originalSelectorList().selectorsText(), StyleRule::debugDescription());
-    for (const auto& rule : m_nestedRules)
+    for (Ref rule : m_nestedRules)
         builder.append(rule->debugDescription());
     builder.append(']');
     return builder.toString();
@@ -551,7 +551,7 @@ String StyleRuleGroup::debugDescription() const
 {
     StringBuilder builder;
     builder.append("StyleRuleGroup ["_s);
-    for (const auto& rule : m_childRules)
+    for (Ref rule : m_childRules)
         builder.append(rule->debugDescription());
     builder.append(']');
     return builder.toString();
@@ -705,7 +705,7 @@ void StyleRuleBase::invalidateResolvedSelectorListRecursively()
     visitDerived(WTF::makeVisitor(
         [](StyleRuleWithNesting& rule) {
             rule.adoptSelectorList({ });
-            for (auto& child : rule.nestedRules())
+            for (Ref child : rule.nestedRules())
                 child->invalidateResolvedSelectorListRecursively();
         },
         [&](StyleRuleNestedDeclarations& rule) {
@@ -714,13 +714,13 @@ void StyleRuleBase::invalidateResolvedSelectorListRecursively()
         [&](StyleRuleScope& rule) {
             rule.setScopeStart({ });
             rule.setScopeEnd({ });
-            for (auto& child : rule.childRules())
+            for (Ref child : rule.childRules())
                 child->invalidateResolvedSelectorListRecursively();
         },
         [&](const auto& rule) {
             using ItemType = std::decay_t<decltype(rule)>;
             if constexpr (std::is_base_of_v<StyleRuleGroup, ItemType>) {
-                for (auto& child : rule.childRules())
+                for (Ref child : rule.childRules())
                     child->invalidateResolvedSelectorListRecursively();
             }
         }

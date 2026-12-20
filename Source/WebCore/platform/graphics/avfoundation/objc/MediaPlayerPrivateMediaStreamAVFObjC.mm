@@ -160,17 +160,17 @@ MediaPlayerPrivateMediaStreamAVFObjC::~MediaPlayerPrivateMediaStreamAVFObjC()
 {
     INFO_LOG(LOGIDENTIFIER);
 
-    for (const auto& track : m_audioTrackMap.values())
+    for (Ref track : m_audioTrackMap.values())
         track->pause();
 
     if (RefPtr mediaStreamPrivate = m_mediaStreamPrivate)
         mediaStreamPrivate->removeObserver(*this);
 
     for (auto& track : m_audioTrackMap.values())
-        track->streamTrack().removeObserver(*this);
+        protect(track->streamTrack())->removeObserver(*this);
 
     for (auto& track : m_videoTrackMap.values())
-        track->streamTrack().removeObserver(*this);
+        protect(track->streamTrack())->removeObserver(*this);
 
     if (m_activeVideoTrack)
         protect(m_activeVideoTrack->streamTrack().source())->removeVideoFrameObserver(*this);
@@ -644,7 +644,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::play()
     if (m_startTime.isInvalid())
         m_startTime = MediaTime::createWithDouble(MonotonicTime::now().secondsSinceEpoch().value());
 
-    for (const auto& track : m_audioTrackMap.values())
+    for (Ref track : m_audioTrackMap.values())
         track->play();
 
     if (RefPtr sampleBufferDisplayLayer = m_sampleBufferDisplayLayer)
@@ -674,7 +674,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::pause()
     m_pausedTime = currentTime();
     m_playbackState = PlaybackState::Paused;
 
-    for (const auto& track : m_audioTrackMap.values())
+    for (Ref track : m_audioTrackMap.values())
         track->pause();
 
     if (RefPtr sampleBufferDisplayLayer = m_sampleBufferDisplayLayer)
@@ -698,7 +698,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::setVolume(float volume)
 
     ALWAYS_LOG(LOGIDENTIFIER, volume);
     m_volume = volume;
-    for (const auto& track : m_audioTrackMap.values())
+    for (Ref track : m_audioTrackMap.values())
         track->setVolume(m_volume);
 }
 
@@ -709,7 +709,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::setMuted(bool muted)
 
     ALWAYS_LOG(LOGIDENTIFIER, muted);
     m_muted = muted;
-    for (const auto& track : m_audioTrackMap.values())
+    for (Ref track : m_audioTrackMap.values())
         track->setMuted(m_muted);
 }
 
@@ -992,7 +992,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::checkSelectedVideoTrack()
         for (const auto& track : m_videoTrackMap.values()) {
             if (&track->streamTrack() == activeVideoTrack) {
                 m_activeVideoTrack = track.ptr();
-                if (track->selected())
+                if (protect(track)->selected())
                     hideVideoLayer = false;
                 break;
             }
@@ -1253,7 +1253,7 @@ void MediaPlayerPrivateMediaStreamAVFObjC::audioOutputDeviceChanged()
     auto deviceId = player->audioOutputDeviceId();
     if (deviceId.isEmpty())
         deviceId = AudioMediaStreamTrackRenderer::defaultDeviceID();
-    for (auto& audioTrack : m_audioTrackMap.values())
+    for (Ref audioTrack : m_audioTrackMap.values())
         audioTrack->setAudioOutputDevice(deviceId);
 }
 

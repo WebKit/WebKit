@@ -438,7 +438,7 @@ void ServicesOverlayController::replaceHighlightsOfTypePreservingEquivalentHighl
 
         for (auto& newHighlight : newPotentialHighlights) {
             if (areEquivalent(oldHighlight.ptr(), newHighlight.ptr())) {
-                oldHighlight->setHighlight(protect(newHighlight->highlight()));
+                protect(oldHighlight)->setHighlight(protect(newHighlight->highlight()));
 
                 reusedPotentialHighlights.add(oldHighlight);
                 newPotentialHighlights.remove(newHighlight);
@@ -561,7 +561,7 @@ void ServicesOverlayController::determineActiveHighlight(bool& mouseIsOverActive
 
     RefPtr<DataDetectorHighlight> newActiveHighlight;
 
-    for (auto& highlight : m_potentialHighlights) {
+    for (Ref highlight : m_potentialHighlights) {
         if (highlight->type() == DataDetectorHighlight::Type::Selection) {
             // If we've already found a new active highlight, and it's
             // a telephone number highlight, prefer that over this selection highlight.

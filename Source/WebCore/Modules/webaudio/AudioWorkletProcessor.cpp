@@ -164,7 +164,7 @@ static void copyDataFromJSArrayToBuses(VM& vm, JSGlobalObject& globalObject, JSA
         auto* channelsArray = getArrayAtIndex<JSArray>(jsArray, globalObject, i);
         RETURN_IF_EXCEPTION(scope, void());
         if (!channelsArray) [[unlikely]] {
-            bus->zero();
+            protect(bus)->zero();
             continue;
         }
         for (unsigned j = 0; j < bus->numberOfChannels(); ++j) {

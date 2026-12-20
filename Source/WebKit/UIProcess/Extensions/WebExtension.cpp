@@ -1505,7 +1505,7 @@ bool WebExtension::hasStaticInjectedContentForURL(const URL& url)
     for (auto& injectedContent : borrow(m_staticInjectedContents)) {
         // FIXME: <https://webkit.org/b/246492> Add support for exclude globs.
         bool isExcluded = false;
-        for (auto& excludeMatchPattern : injectedContent.excludeMatchPatterns) {
+        for (Ref excludeMatchPattern : injectedContent.excludeMatchPatterns) {
             if (excludeMatchPattern->matchesURL(url)) {
                 isExcluded = true;
                 break;
@@ -1516,7 +1516,7 @@ bool WebExtension::hasStaticInjectedContentForURL(const URL& url)
             continue;
 
         // FIXME: <https://webkit.org/b/246492> Add support for include globs.
-        for (auto& includeMatchPattern : injectedContent.includeMatchPatterns) {
+        for (Ref includeMatchPattern : injectedContent.includeMatchPatterns) {
             if (includeMatchPattern->matchesURL(url))
                 return true;
         }
@@ -1534,13 +1534,13 @@ bool WebExtension::hasStaticInjectedContent()
 bool WebExtension::InjectedContentData::matchesURL(const URL& url) const
 {
     // FIXME: <https://webkit.org/b/246492> Add support for exclude globs.
-    for (auto& excludeMatchPattern : excludeMatchPatterns) {
+    for (Ref excludeMatchPattern : excludeMatchPatterns) {
         if (excludeMatchPattern->matchesURL(url))
             return false;
     }
 
     // FIXME: <https://webkit.org/b/246492> Add support for include globs.
-    for (auto& includeMatchPattern : includeMatchPatterns) {
+    for (Ref includeMatchPattern : includeMatchPatterns) {
         if (includeMatchPattern->matchesURL(url))
             return true;
     }
@@ -1552,7 +1552,7 @@ Vector<String> WebExtension::InjectedContentData::expandedIncludeMatchPatternStr
 {
     Vector<String> result;
 
-    for (auto& includeMatchPattern : includeMatchPatterns)
+    for (Ref includeMatchPattern : includeMatchPatterns)
         result.appendVector(includeMatchPattern->expandedStrings());
 
     return result;
@@ -1562,7 +1562,7 @@ Vector<String> WebExtension::InjectedContentData::expandedExcludeMatchPatternStr
 {
     Vector<String> result;
 
-    for (auto& excludeMatchPattern : excludeMatchPatterns)
+    for (Ref excludeMatchPattern : excludeMatchPatterns)
         result.appendVector(excludeMatchPattern->expandedStrings());
 
     return result;

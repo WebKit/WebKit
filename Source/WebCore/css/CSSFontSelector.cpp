@@ -148,7 +148,7 @@ void CSSFontSelector::buildCompleted()
     m_buildIsUnderway = false;
 
     // Some font faces weren't re-added during the build process.
-    for (auto& face : m_cssConnectionsPossiblyToRemove) {
+    for (Ref face : m_cssConnectionsPossiblyToRemove) {
         RefPtr connection = face->cssConnection();
         ASSERT(connection);
         if (!m_cssConnectionsEncounteredDuringBuild.contains(*connection))
@@ -156,7 +156,7 @@ void CSSFontSelector::buildCompleted()
     }
 
     for (auto& item : m_stagingArea)
-        addFontFaceRule(item.styleRuleFontFace, item.isInitiatingElementInUserAgentShadowTree);
+        addFontFaceRule(protect(item.styleRuleFontFace), item.isInitiatingElementInUserAgentShadowTree);
     m_cssConnectionsEncounteredDuringBuild.clear();
     m_stagingArea.clear();
     m_cssConnectionsPossiblyToRemove.clear();

@@ -51,7 +51,7 @@ void ShareDataReader::start(Document* document, ShareDataWithParsedURL&& shareDa
     m_shareData = WTF::move(shareData);
     int count = 0;
     m_pendingFileLoads.reserveInitialCapacity(m_shareData.shareData.files.size());
-    for (auto& blob : borrow(m_shareData.shareData.files)) {
+    for (Ref blob : borrow(m_shareData.shareData.files)) {
         Ref blobLoader = BlobLoader::create([weakThis = WeakPtr { *this }, count, fileName = blob->name()](BlobLoader&) {
             if (RefPtr protectedThis = weakThis)
                 protectedThis->didFinishLoading(count, fileName);

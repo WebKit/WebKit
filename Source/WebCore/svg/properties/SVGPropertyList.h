@@ -56,7 +56,7 @@ protected:
 
     void detachItems() override
     {
-        for (auto& item : m_items)
+        for (Ref item : m_items)
             item->detach();
     }
 

@@ -719,10 +719,10 @@ Vector<Ref<WebFrameProxy>> WebPageInspectorController::framesInSubtrees(const Ve
     Vector<Ref<WebFrameProxy>> frames;
     auto appendSubtree = [&](auto& appendSubtree, WebFrameProxy& frame) -> void {
         frames.append(frame);
-        for (auto& child : frame.childFrames())
+        for (Ref child : frame.childFrames())
             appendSubtree(appendSubtree, child);
     };
-    for (auto& frame : borrow(subtrees))
+    for (Ref frame : borrow(subtrees))
         appendSubtree(appendSubtree, frame);
     return frames;
 }

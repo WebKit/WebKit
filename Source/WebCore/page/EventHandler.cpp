@@ -3318,7 +3318,7 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
 
             for (auto& chain : borrow(leftElementsChain)) {
                 if (hasCapturingMouseLeaveListener || chain->hasEventListeners(eventNames.pointerleaveEvent) || chain->hasEventListeners(eventNames.mouseleaveEvent))
-                    chain->dispatchMouseEvent(platformMouseEvent, eventNames.mouseleaveEvent, 0, m_elementUnderMouse);
+                    chain->dispatchMouseEvent(platformMouseEvent, eventNames.mouseleaveEvent, 0, protect(m_elementUnderMouse));
             }
 
             if (auto elementUnderMouse = m_elementUnderMouse)
@@ -3331,7 +3331,7 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
 
                 if ((hasCapturingMouseEnterListener || chain->hasEventListeners(eventNames.pointerenterEvent) || chain->hasEventListeners(eventNames.mouseenterEvent))
                     && !isElementAnAncestorOfLastElementUnderMouse(chain.get())) {
-                    chain->dispatchMouseEvent(platformMouseEvent, eventNames.mouseenterEvent, 0, m_lastElementUnderMouse);
+                    chain->dispatchMouseEvent(platformMouseEvent, eventNames.mouseenterEvent, 0, protect(m_lastElementUnderMouse));
                 }
             }
 

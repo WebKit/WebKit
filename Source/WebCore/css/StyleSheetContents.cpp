@@ -513,7 +513,7 @@ Document* StyleSheetContents::singleOwnerDocument() const
 
 static bool traverseRulesInVector(const Vector<Ref<StyleRuleBase>>& rules, NOESCAPE const Function<bool(const StyleRuleBase&)>& handler)
 {
-    for (auto& rule : rules) {
+    for (Ref rule : rules) {
         if (handler(rule))
             return true;
         if (RefPtr styleRuleWithNesting = dynamicDowncast<StyleRuleWithNesting>(rule.ptr())) {
@@ -531,7 +531,7 @@ static bool traverseRulesInVector(const Vector<Ref<StyleRuleBase>>& rules, NOESC
 
 bool StyleSheetContents::traverseRules(NOESCAPE const Function<bool(const StyleRuleBase&)>& handler) const
 {
-    for (auto& importRule : m_importRules) {
+    for (Ref importRule : m_importRules) {
         if (handler(importRule))
             return true;
         RefPtr importedStyleSheet = importRule->styleSheet();

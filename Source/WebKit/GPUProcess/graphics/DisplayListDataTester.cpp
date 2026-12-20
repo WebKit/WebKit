@@ -421,7 +421,7 @@ static Ref<SharedFont> createWebFont(FontCustomPlatformData& customFont, float s
 static void testWebFonts(Tester& tester, const Vector<Ref<SharedBuffer>>& webFonts)
 {
     tester.expect(!webFonts.isEmpty(), "Web fonts are given"_s);
-    for (auto& webFont : borrow(webFonts)) {
+    for (Ref webFont : borrow(webFonts)) {
         RefPtr customFont = createCustomFont(webFont);
         tester.expect(!!customFont, "Web fonts are created"_s);
         if (!customFont)

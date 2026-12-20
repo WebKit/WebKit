@@ -68,7 +68,7 @@ WebExtensionMatchPattern::URLSchemeSet& WebExtensionMatchPattern::supportedSchem
 
 bool WebExtensionMatchPattern::patternsMatchURL(const MatchPatternSet& matchPatterns, const URL& url)
 {
-    for (auto& matchPattern : matchPatterns) {
+    for (Ref matchPattern : matchPatterns) {
         if (matchPattern->matchesURL(url))
             return true;
     }
@@ -78,7 +78,7 @@ bool WebExtensionMatchPattern::patternsMatchURL(const MatchPatternSet& matchPatt
 
 bool WebExtensionMatchPattern::patternsMatchPattern(const MatchPatternSet& matchPatterns, const WebExtensionMatchPattern& otherPattern)
 {
-    for (auto& matchPattern : matchPatterns) {
+    for (Ref matchPattern : matchPatterns) {
         if (matchPattern->matchesPattern(otherPattern))
             return true;
     }
@@ -468,7 +468,7 @@ HashSet<String> toStrings(const WebExtensionMatchPattern::MatchPatternSet& match
     HashSet<String> stringsToReturn;
     stringsToReturn.reserveInitialCapacity(matchPatterns.size());
 
-    for (auto& pattern : matchPatterns)
+    for (Ref pattern : matchPatterns)
         stringsToReturn.add(pattern.get().string());
 
     return stringsToReturn;

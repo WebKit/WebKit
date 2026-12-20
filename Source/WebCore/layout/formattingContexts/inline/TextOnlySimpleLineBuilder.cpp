@@ -364,7 +364,7 @@ TextOnlyLineBreakResult TextOnlySimpleLineBuilder::handleOverflowingTextContent(
     if (lineBreakingResult.action == InlineContentBreaker::Result::Action::Keep) {
         auto& committedRuns = candidateContent.runs();
         for (auto& run : committedRuns)
-            m_line.appendTextFast(downcast<InlineTextItem>(run.inlineItem), run.style, run.contentWidth());
+            m_line.appendTextFast(downcast<InlineTextItem>(run.inlineItem), protect(run.style), run.contentWidth());
         if (m_line.hasContent())
             m_wrapOpportunityList.append(&committedRuns.last().inlineItem);
         return { lineBreakingResult.isEndOfLine, committedRuns.size() };
@@ -391,7 +391,7 @@ TextOnlyLineBreakResult TextOnlySimpleLineBuilder::handleOverflowingTextContent(
             auto& runs = candidateContent.runs();
             for (size_t index = 0; index < trailingRunIndex; ++index) {
                 auto& run = runs[index];
-                m_line.appendTextFast(downcast<InlineTextItem>(run.inlineItem), run.style, run.contentWidth());
+                m_line.appendTextFast(downcast<InlineTextItem>(run.inlineItem), protect(run.style), run.contentWidth());
             }
 
             auto committedInlineItemCount = trailingRunIndex + 1;

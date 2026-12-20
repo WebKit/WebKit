@@ -2128,7 +2128,7 @@ void AudioVideoRendererAVFObjC::tryToEnqueueBlockedSamples()
         auto& firstPair = m_blockedSamples.first();
 
         // If we still can't enqueue the sample, bail.
-        if (!canEnqueueSample(firstPair.first, firstPair.second))
+        if (!canEnqueueSample(firstPair.first, protect(firstPair.second)))
             return;
 
         auto firstPairTaken = m_blockedSamples.takeFirst();

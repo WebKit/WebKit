@@ -238,7 +238,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         int currPos = [result length];
         unsigned size = children.size();
         for (unsigned i = 0; i < size; ++i) {
-            RetainPtr child = kit(children[i].ptr());
+            RetainPtr child = kit(protect(children[i]).ptr());
             [result appendString:@"\n"];
             [result appendString:[child.get() description]];
         }
@@ -419,7 +419,7 @@ WebHistoryItem *kit(WebCore::HistoryItem* item)
         NSMutableArray *childDicts = [NSMutableArray arrayWithCapacity:children.size()];
         
         for (int i = children.size() - 1; i >= 0; i--)
-            [childDicts addObject:[protect(kit(children[i].ptr())) dictionaryRepresentation]];
+            [childDicts addObject:[protect(kit(protect(children[i]).ptr())) dictionaryRepresentation]];
         [dict setObject: childDicts forKey:childrenKey];
     }
 

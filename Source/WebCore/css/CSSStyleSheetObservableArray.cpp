@@ -99,13 +99,13 @@ JSC::JSValue CSSStyleSheetObservableArray::valueAt(JSC::JSGlobalObject* lexicalG
 
 ExceptionOr<void> CSSStyleSheetObservableArray::setSheets(Vector<Ref<CSSStyleSheet>>&& sheets)
 {
-    for (auto& sheet : sheets) {
+    for (Ref sheet : sheets) {
         if (auto exception = shouldThrowWhenAddingSheet(sheet))
             return WTF::move(*exception);
     }
 
     auto oldSheets = std::exchange(m_sheets, WTF::move(sheets));
-    for (auto& sheet : m_sheets)
+    for (Ref sheet : m_sheets)
         didAddSheet(sheet);
     for (auto& sheet : oldSheets)
         didRemoveSheet(sheet);

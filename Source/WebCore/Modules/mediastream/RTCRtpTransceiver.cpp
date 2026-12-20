@@ -136,10 +136,10 @@ void RtpTransceiverSet::remove(const RTCRtpTransceiver& transceiver)
 Vector<std::reference_wrapper<RTCRtpSender>> RtpTransceiverSet::senders() const
 {
     Vector<std::reference_wrapper<RTCRtpSender>> senders;
-    for (auto& transceiver : borrow(m_transceivers)) {
+    for (Ref transceiver : borrow(m_transceivers)) {
         if (transceiver->stopped())
             continue;
-        senders.append(transceiver->sender());
+        senders.append(protect(transceiver->sender()));
     }
     return senders;
 }
@@ -147,10 +147,10 @@ Vector<std::reference_wrapper<RTCRtpSender>> RtpTransceiverSet::senders() const
 Vector<std::reference_wrapper<RTCRtpReceiver>> RtpTransceiverSet::receivers() const
 {
     Vector<std::reference_wrapper<RTCRtpReceiver>> receivers;
-    for (auto& transceiver : borrow(m_transceivers)) {
+    for (Ref transceiver : borrow(m_transceivers)) {
         if (transceiver->stopped())
             continue;
-        receivers.append(transceiver->receiver());
+        receivers.append(protect(transceiver->receiver()));
     }
     return receivers;
 }

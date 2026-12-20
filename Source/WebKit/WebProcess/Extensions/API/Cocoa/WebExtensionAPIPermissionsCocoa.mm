@@ -187,7 +187,7 @@ bool WebExtensionAPIPermissions::verifyRequestedPermissions(HashSet<String>& per
             return false;
         }
 
-        for (auto& requestedPattern : matchPatterns) {
+        for (Ref requestedPattern : matchPatterns) {
             for (auto& allowedPattern : allowedHostPermissions) {
                 if (allowedPattern->matchesPattern(requestedPattern, { WebExtensionMatchPattern::Options::IgnorePaths })) {
                     *outExceptionString = toErrorString(nullString(), originsKey, @"required permissions cannot be removed").createNSString().autorelease();
@@ -209,7 +209,7 @@ bool WebExtensionAPIPermissions::verifyRequestedPermissions(HashSet<String>& per
         return false;
     }
 
-    for (auto& requestedPattern : matchPatterns) {
+    for (Ref requestedPattern : matchPatterns) {
         bool matchFound = false;
         for (auto& allowedPattern : allowedHostPermissions) {
             if (allowedPattern->matchesPattern(requestedPattern, { WebExtensionMatchPattern::Options::IgnorePaths })) {

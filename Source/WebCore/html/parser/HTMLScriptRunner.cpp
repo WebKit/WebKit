@@ -198,7 +198,7 @@ bool HTMLScriptRunner::executeScriptsWaitingForParsing()
         ASSERT(!hasParserBlockingScript());
         ASSERT(m_scriptsToExecuteAfterParsing.first()->needsLoading());
         if (!protect(m_scriptsToExecuteAfterParsing.first())->isLoaded()) {
-            watchForLoad(m_scriptsToExecuteAfterParsing.first());
+            watchForLoad(protect(m_scriptsToExecuteAfterParsing.first()));
             return false;
         }
         executePendingScriptAndDispatchEvent(m_scriptsToExecuteAfterParsing.takeFirst().get());

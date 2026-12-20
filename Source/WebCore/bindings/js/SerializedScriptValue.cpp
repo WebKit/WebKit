@@ -1189,7 +1189,7 @@ public:
         if (RefPtr list = JSFileList::toWrapped(vm, obj)) {
             write(FileListTag);
             write(list->length());
-            for (auto& file : list->files())
+            for (Ref file : list->files())
                 write(file.get());
             return true;
         }
@@ -4152,7 +4152,7 @@ template<typename Transferable>
 static std::optional<HashSet<Ref<Transferable>>> canTransfer(const Vector<Ref<Transferable>>& transferables)
 {
     HashSet<Ref<Transferable>> visited;
-    for (auto& transferable : transferables) {
+    for (Ref transferable : transferables) {
         if (!transferable->canTransfer())
             return { };
         // Check the return value of add, we should not encounter duplicates.

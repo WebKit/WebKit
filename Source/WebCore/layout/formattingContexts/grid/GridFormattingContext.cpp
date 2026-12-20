@@ -567,7 +567,7 @@ BoxGeometry& GridFormattingContext::geometryForGridItem(const ElementBox& layout
 void GridFormattingContext::setGridItemGeometries(const GridItemRects& gridItemRects)
 {
     for (auto& gridItemRect : gridItemRects) {
-        auto& boxGeometry = geometryForGridItem(gridItemRect.layoutBox);
+        auto& boxGeometry = geometryForGridItem(protect(gridItemRect.layoutBox));
         auto& gridItemBorderBox = gridItemRect.borderBoxRect;
 
         auto& margins = gridItemRect.margins;

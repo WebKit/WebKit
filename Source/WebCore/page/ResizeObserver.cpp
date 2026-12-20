@@ -143,7 +143,7 @@ size_t ResizeObserver::gatherObservations(size_t deeperThan)
 {
     m_hasSkippedObservations = false;
     size_t minObservedDepth = maxElementDepth();
-    for (const auto& observation : m_observations) {
+    for (Ref observation : m_observations) {
         if (auto currentSizes = observation->elementSizeChanged()) {
             size_t depth = observation->targetElementDepth();
             if (depth > deeperThan) {

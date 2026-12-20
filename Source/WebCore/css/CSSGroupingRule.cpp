@@ -218,7 +218,7 @@ void CSSGroupingRule::reattach(StyleRuleBase& rule)
     m_groupRule = downcast<StyleRuleGroup>(rule);
     for (unsigned i = 0; i < m_childRuleCSSOMWrappers.size(); ++i) {
         if (m_childRuleCSSOMWrappers[i])
-            protect(m_childRuleCSSOMWrappers[i])->reattach(m_groupRule->childRules()[i]);
+            protect(m_childRuleCSSOMWrappers[i])->reattach(protect(m_groupRule->childRules()[i]));
     }
 }
 

@@ -339,7 +339,7 @@ void Styleable::elementWasRemoved() const
 void Styleable::willChangeRenderer() const
 {
     if (auto* animations = this->animations()) {
-        for (const auto& animation : *animations)
+        for (Ref animation : *animations)
             animation->willChangeRenderer();
     }
 }
@@ -424,7 +424,7 @@ void Styleable::updateCSSAnimations(const Style::ComputedStyle* currentStyle, co
     // that animations restart when the subtree becomes visible again).
     if (((!currentStyle || currentStyle->display() != Style::DisplayType::None) && newStyle.display() == Style::DisplayType::None)
         || isInDisplayNoneTree == Style::IsInDisplayNoneTree::Yes) {
-        for (auto& cssAnimation : animationsCreatedByMarkup())
+        for (Ref cssAnimation : animationsCreatedByMarkup())
             cssAnimation->cancelFromStyle();
         keyframeEffectStack.setCSSAnimationList(std::nullopt);
         setAnimationsCreatedByMarkup({ });
@@ -464,7 +464,7 @@ void Styleable::updateCSSAnimations(const Style::ComputedStyle* currentStyle, co
             auto& currentAnimationName = keyframesName->name;
 
             bool foundMatchingAnimation = false;
-            for (auto& previousAnimation : previousAnimations) {
+            for (Ref previousAnimation : previousAnimations) {
                 if (previousAnimation->animationName() == currentAnimationName) {
                     // Timing properties or play state may have changed so we need to update the backing animation with
                     // the Animation found in the current style.
@@ -493,7 +493,7 @@ void Styleable::updateCSSAnimations(const Style::ComputedStyle* currentStyle, co
     for (auto& previousAnimation : previousAnimations) {
         if (!newAnimations.contains(previousAnimation)) {
             if (previousAnimation->owningElement())
-                previousAnimation->cancelFromStyle();
+                protect(previousAnimation)->cancelFromStyle();
         }
     }
 

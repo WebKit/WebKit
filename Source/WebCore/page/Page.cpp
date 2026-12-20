@@ -1736,7 +1736,7 @@ Vector<Ref<Element>> Page::editableElementsInRect(const FloatRect& searchRectInR
             continue;
 
         auto& nodeSet = hitTestResult.listBasedTestResult();
-        for (auto& node : nodeSet) {
+        for (Ref node : nodeSet) {
             if (RefPtr editableElement = rootEditableElement(node)) {
                 ASSERT(searchRectInRootViewCoordinates.inclusivelyIntersects(editableElement->boundingBoxInMainFrameViewCoordinates()));
                 rootEditableElements.add(editableElement.releaseNonNull());

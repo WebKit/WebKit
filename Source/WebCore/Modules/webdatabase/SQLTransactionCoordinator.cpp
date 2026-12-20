@@ -123,7 +123,7 @@ void SQLTransactionCoordinator::shutdown()
         // transaction is interrupted?" at the top of SQLTransactionBackend.cpp.
         if (RefPtr transaction = info.activeWriteTransaction)
             transaction->notifyDatabaseThreadIsShuttingDown();
-        for (auto& transaction : info.activeReadTransactions)
+        for (Ref transaction : info.activeReadTransactions)
             transaction->notifyDatabaseThreadIsShuttingDown();
 
         // Clean up transactions that have NOT reached "lockAcquired":

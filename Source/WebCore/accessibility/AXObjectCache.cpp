@@ -571,7 +571,7 @@ AXObjectCache::~AXObjectCache()
     m_performCacheUpdateTimer.stop();
     m_pendingAnnouncementTimeoutTimer.stop();
 
-    for (const auto& object : m_objects.values())
+    for (Ref object : m_objects.values())
         object->detach(AccessibilityDetachmentType::CacheDestroyed);
 
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
@@ -6932,11 +6932,11 @@ void AXObjectCache::performDeferredCacheUpdate(ForceLayout forceLayout)
         handleDeferredNotification(notificationData);
 
     auto toggledPopovers = std::exchange(m_deferredToggledPopovers, { });
-    for (auto& toggledPopover : borrow(toggledPopovers))
+    for (Ref toggledPopover : borrow(toggledPopovers))
         handleDeferredPopoverToggle(toggledPopover);
 
     auto toggledSelectPickers = std::exchange(m_deferredToggledSelectPickers, { });
-    for (auto& axSelect : borrow(toggledSelectPickers))
+    for (Ref axSelect : borrow(toggledSelectPickers))
         handleDeferredSelectPickerToggle(axSelect);
 
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
@@ -7148,7 +7148,7 @@ void AXObjectCache::updateIsolatedTree(const Vector<std::pair<Ref<AccessibilityO
             tree->queueNodeUpdate(notification.first->objectID(), { AXProperty::CurrentState });
             break;
         case AXNotification::CursorTypeChanged:
-            tree->updatePropertiesForSelfAndDescendants(notification.first.get(), { AXProperty::HasCursorPointer });
+            tree->updatePropertiesForSelfAndDescendants(protect(notification.first).get(), { AXProperty::HasCursorPointer });
             break;
         case AXNotification::ColumnCountChanged:
             tree->queueNodeUpdate(notification.first->objectID(), { AXProperty::AXColumnCount });
@@ -7167,7 +7167,7 @@ void AXObjectCache::updateIsolatedTree(const Vector<std::pair<Ref<AccessibilityO
             tree->queueNodeUpdate(notification.first->objectID(), { AXProperty::DatetimeAttributeValue });
             break;
         case AXNotification::DisabledStateChanged:
-            tree->updatePropertiesForSelfAndDescendants(notification.first.get(), { { AXProperty::CanSetFocusAttribute, AXProperty::CanSetSelectedAttribute, AXProperty::IsEnabled } });
+            tree->updatePropertiesForSelfAndDescendants(protect(notification.first).get(), { { AXProperty::CanSetFocusAttribute, AXProperty::CanSetSelectedAttribute, AXProperty::IsEnabled } });
             break;
         case AXNotification::DraggableStateChanged:
             tree->queueNodeUpdate(notification.first->objectID(), { AXProperty::SupportsDragging });
@@ -7192,13 +7192,13 @@ void AXObjectCache::updateIsolatedTree(const Vector<std::pair<Ref<AccessibilityO
             tree->queueNodeUpdate(notification.first->objectID(), { AXProperty::CanSetFocusAttribute });
             break;
         case AXNotification::FontChanged:
-            tree->updatePropertiesForSelfAndDescendants(notification.first.get(), { AXProperty::Font });
+            tree->updatePropertiesForSelfAndDescendants(protect(notification.first).get(), { AXProperty::Font });
             break;
         case AXNotification::HiddenStateChanged:
             tree->queueNodeUpdate(notification.first->objectID(), { AXProperty::IsHiddenUntilFoundContainer });
             break;
         case AXNotification::InertOrVisibilityChanged:
-            tree->updatePropertiesForSelfAndDescendants(notification.first.get(), { AXProperty::IsIgnored });
+            tree->updatePropertiesForSelfAndDescendants(protect(notification.first).get(), { AXProperty::IsIgnored });
             break;
         case AXNotification::InputTypeChanged:
             tree->queueNodeUpdate(notification.first->objectID(), { AXProperty::InputType });
@@ -7232,7 +7232,7 @@ void AXObjectCache::updateIsolatedTree(const Vector<std::pair<Ref<AccessibilityO
             tree->queueNodeUpdate(notification.first->objectID(), { { AXProperty::PosInSet, AXProperty::SupportsPosInSet } });
             break;
         case AXNotification::PointerEventsChanged:
-            tree->updatePropertiesForSelfAndDescendants(notification.first.get(), { { AXProperty::HasCursorPointer, AXProperty::HasPointerEventsNone } });
+            tree->updatePropertiesForSelfAndDescendants(protect(notification.first).get(), { { AXProperty::HasCursorPointer, AXProperty::HasPointerEventsNone } });
             break;
         case AXNotification::PopoverTargetChanged:
             tree->queueNodeUpdate(notification.first->objectID(), { { AXProperty::SupportsExpanded, AXProperty::IsExpanded } });
@@ -7287,7 +7287,7 @@ void AXObjectCache::updateIsolatedTree(const Vector<std::pair<Ref<AccessibilityO
             tree->queueNodeUpdate(notification.first->objectID(), { { AXProperty::ShowsCursorOnHover, AXProperty::SelectedOptionCheckmark } });
             break;
         case AXNotification::TextColorChanged:
-            tree->updatePropertiesForSelfAndDescendants(notification.first.get(), { AXProperty::TextColor });
+            tree->updatePropertiesForSelfAndDescendants(protect(notification.first).get(), { AXProperty::TextColor });
             break;
         case AXNotification::TextCompositionChanged:
             tree->queueNodeUpdate(notification.first->objectID(), { AXProperty::TextInputMarkedTextMarkerRange });
@@ -7337,8 +7337,10 @@ void AXObjectCache::updateIsolatedTree(const Vector<std::pair<Ref<AccessibilityO
             // A text control's value and selection must stay consistent for clients that read the
             // selection in response to this notification, so push the current selection alongside the
             // value rather than letting it arrive later on the selection-change channel.
-            if (notification.first->isTextControl())
-                onSelectedTextChanged(protect(notification.first)->selectedVisiblePositionRange(), notification.first.ptr());
+            if (notification.first->isTextControl()) {
+                Ref object = notification.first;
+                onSelectedTextChanged(object->selectedVisiblePositionRange(), object.ptr());
+            }
             break;
         case AXNotification::LabelChanged: {
             tree->queueNodeUpdate(notification.first->objectID(), NodeUpdateOptions::nodeUpdate());

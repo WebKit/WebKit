@@ -2199,7 +2199,7 @@ static unsigned traverseSubtreeToUpdateTreeScope(Node& root, NOESCAPE const Move
             continue;
 
         if (element->hasSyntheticAttrChildNodes()) {
-            for (auto& attr : element->attrNodeList())
+            for (Ref attr : element->attrNodeList())
                 count += moveNode(attr);
         }
 

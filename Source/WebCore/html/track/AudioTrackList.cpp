@@ -85,7 +85,7 @@ AudioTrack* AudioTrackList::itemForBindings(unsigned index) const
 AudioTrack* AudioTrackList::firstEnabled() const
 {
     for (auto& item : borrow(m_inbandTracks)) {
-        if (item->enabled())
+        if (protect(item)->enabled())
             return downcast<AudioTrack>(item.ptr());
     }
     return nullptr;

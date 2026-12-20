@@ -5816,7 +5816,7 @@ void HTMLMediaElement::configureMetadataTextTrackGroup(const TrackGroup& group)
     // 3. If there are any text tracks in the media element's list of text tracks whose text track kind is
     // chapters or metadata that correspond to track elements with a default attribute set whose text track mode
     // is set to disabled, then set the text track mode of all such tracks to hidden.
-    for (auto& textTrack : group.tracks) {
+    for (Ref textTrack : group.tracks) {
         if (textTrack->mode() != TextTrack::Mode::Disabled)
             continue;
         if (!textTrack->isDefault())

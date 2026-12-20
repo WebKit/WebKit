@@ -2237,7 +2237,7 @@ void WebProcessProxy::addPreviouslyApprovedFileURLsFromFrameStateTree(const Fram
     URL originalURL { frameState.originalURLString.impl() };
     if (originalURL.protocolIsFile())
         addPreviouslyApprovedFileURL(originalURL);
-    for (auto& child : borrow(frameState.children))
+    for (Ref child : borrow(frameState.children))
         addPreviouslyApprovedFileURLsFromFrameStateTree(child.get());
 }
 

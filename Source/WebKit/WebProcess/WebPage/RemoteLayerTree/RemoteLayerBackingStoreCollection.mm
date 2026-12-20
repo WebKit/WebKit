@@ -121,7 +121,7 @@ Vector<std::unique_ptr<ThreadSafeImageBufferSetFlusher>> RemoteLayerBackingStore
     bool needToScheduleVolatilityTimer = false;
 
     Vector<std::unique_ptr<ThreadSafeImageBufferSetFlusher>> flushers;
-    for (auto& layer : transaction.changedLayers()) {
+    for (Ref layer : transaction.changedLayers()) {
         if (layer->properties().changedProperties & LayerChange::BackingStoreChanged) {
             needToScheduleVolatilityTimer = true;
             if (CheckedPtr store = layer->backingStore())

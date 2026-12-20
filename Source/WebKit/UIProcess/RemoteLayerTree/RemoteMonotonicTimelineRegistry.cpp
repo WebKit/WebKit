@@ -115,7 +115,7 @@ RemoteMonotonicTimeline* RemoteMonotonicTimelineRegistry::get(const TimelineID& 
 void RemoteMonotonicTimelineRegistry::advanceCurrentTime(MonotonicTime now)
 {
     for (auto& timelines : borrow(m_timelines).values()) {
-        for (auto& timeline : timelines)
+        for (Ref timeline : timelines)
             timeline->updateCurrentTime(now);
     }
 }

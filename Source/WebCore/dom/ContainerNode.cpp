@@ -128,7 +128,7 @@ ALWAYS_INLINE auto ContainerNode::removeAllChildrenWithScriptAssertion(ChildChan
     ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(*this));
     if (source == ChildChange::Source::API) {
         ChildListMutationScope mutation(*this);
-        for (auto& child : children) {
+        for (Ref child : children) {
             mutation.willRemoveChild(child.get());
             child->notifyMutationObserversNodeWillDetach();
             dispatchChildRemovalEvents(child);
@@ -138,7 +138,7 @@ ALWAYS_INLINE auto ContainerNode::removeAllChildrenWithScriptAssertion(ChildChan
         ScriptDisallowedScope::InMainThread scriptDisallowedScope;
         if (document().hasMutationObserversOfType(MutationObserverOptionType::ChildList)) [[unlikely]] {
             ChildListMutationScope mutation(*this);
-            for (auto& child : children)
+            for (Ref child : children)
                 mutation.willRemoveChild(child.get());
         }
         ASSERT(previousTreeVersion == document().domTreeVersion());
@@ -450,7 +450,7 @@ static ALWAYS_INLINE void executeNodeInsertionWithScriptAssertion(ContainerNode&
             if (containerNode.isShadowRoot() || containerNode.isInShadowTree()) [[unlikely]]
                 containerNode.containingShadowRoot()->resolveSlotsBeforeNodeInsertionOrRemoval();
 
-            for (auto& child : children) {
+            for (Ref child : children) {
                 doNodeInsertion(child);
                 mutation.childAdded(child);
                 notifyChildNodeInserted(containerNode, child, postInsertionNotificationTargets);
@@ -467,7 +467,7 @@ static ALWAYS_INLINE void executeNodeInsertionWithScriptAssertion(ContainerNode&
         target->postConnectionSteps();
 
     if (source == ContainerNode::ChildChange::Source::API) {
-        for (auto& child : children)
+        for (Ref child : children)
             dispatchChildInsertionEvents(child);
     }
 }
@@ -1119,7 +1119,7 @@ ExceptionOr<void> ContainerNode::insertChildrenBeforeWithoutPreInsertionValidity
     uint64_t beforeScriptExecutionCount = ScriptController::scriptExecutionCount();
 
     RefPtr refChild = nextChild;
-    for (auto& child : newChildren) {
+    for (Ref child : newChildren) {
         if (RefPtr oldParent = child->parentNode()) {
             if (refChild.get() == child.ptr())
                 refChild = child->nextSibling();
@@ -1130,7 +1130,7 @@ ExceptionOr<void> ContainerNode::insertChildrenBeforeWithoutPreInsertionValidity
 
     if (ScriptController::scriptExecutionCount() != beforeScriptExecutionCount) {
         // Check conditions when events in removeChild executed js.
-        for (auto& child : newChildren) {
+        for (Ref child : newChildren) {
             auto nodeTypeResult = checkAcceptChildGuaranteedNodeTypes(*this, child, refChild.get());
             if (nodeTypeResult.hasException())
                 return nodeTypeResult.releaseException();

@@ -145,7 +145,7 @@ RefPtr<WebGLOpaqueTexture> XRWebGLLayerBacking::currentColorTexture(uint32_t ind
 void XRWebGLLayerBacking::invalidateTextures()
 {
     auto invalidate = [](WebGLOpaqueTextureCache& cache) {
-        for (auto& texture : cache.values()) {
+        for (Ref texture : cache.values()) {
             if (RefPtr context = texture->context())
                 context->deleteTexture(texture.ptr());
         }

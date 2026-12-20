@@ -53,7 +53,7 @@ void barrierInstructionCacheOnAllThreads()
 #else
     Locker locker { wasmThreads().getLock() };
     Thread& currentThread = Thread::currentSingleton();
-    for (auto& thread : wasmThreads().threads(locker)) {
+    for (Ref thread : wasmThreads().threads(locker)) {
         if (thread.ptr() == &currentThread) {
             WTF::crossModifyingCodeFence();
             continue;

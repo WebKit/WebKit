@@ -101,7 +101,7 @@ auto CSSMathSum::toSumValue() const -> std::optional<SumValue>
 
     // https://drafts.css-houdini.org/css-typed-om/#create-a-sum-value
     SumValue values;
-    for (auto& item : m_values->array()) {
+    for (Ref item : m_values->array()) {
         auto value = item->toSumValue();
         if (!value)
             return std::nullopt;

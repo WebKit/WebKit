@@ -1507,7 +1507,7 @@ bool WebAutomationSession::BidiPendingNavigation::matches(const WebFrameProxy& f
 // to the oldest command on the frame that does not have one yet.
 void WebAutomationSession::recordNavigationIDForPendingBidiNavigation(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID)
 {
-    for (auto& pending : borrow(m_bidiPendingNavigations)) {
+    for (Ref pending : borrow(m_bidiPendingNavigations)) {
         if (!pending->navigationID && pending->matches(frame)) {
             pending->navigationID = navigationID;
             return;
@@ -1668,7 +1668,7 @@ void WebAutomationSession::completeBidiCommitWaits(NOESCAPE const Function<bool(
     // A callback removes its command's record, so the callbacks are taken before any of them runs. Every record is
     // offered to the predicate in order, so that it can tell which records come before a given one.
     Vector<Inspector::CommandCallback<void>> callbacks;
-    for (auto& pending : borrow(m_bidiPendingNavigations)) {
+    for (Ref pending : borrow(m_bidiPendingNavigations)) {
         if (shouldComplete(pending.get()) && pending->commitCallback)
             callbacks.append(std::exchange(pending->commitCallback, nullptr));
     }
@@ -2055,7 +2055,7 @@ void WebAutomationSession::navigationCommittedForFrame(const WebFrameProxy& fram
     // A command waiting on the frame completes when its navigation commits, and so does every command on the frame
     // requested before it, whose navigation it aborted.
     RefPtr<BidiPendingNavigation> committed;
-    for (auto& pending : borrow(m_bidiPendingNavigations)) {
+    for (Ref pending : borrow(m_bidiPendingNavigations)) {
         if (navigationID && pending->navigationID == navigationID && pending->matches(frame))
             committed = pending.ptr();
     }
@@ -2087,7 +2087,7 @@ void WebAutomationSession::navigationFailedForFrame(const WebFrameProxy& frame, 
     // A failure belongs to the command whose navigation has its id. A child frame command learns its id from
     // navigationStarted, so a failure with an id it does not have yet is another load's, e.g. an earlier one that
     // is still failing. A failure without an id is taken to be the oldest command's on the frame.
-    for (auto& pending : borrow(m_bidiPendingNavigations)) {
+    for (Ref pending : borrow(m_bidiPendingNavigations)) {
         if (!pending->matches(frame))
             continue;
         if (!navigationID) {
@@ -2169,7 +2169,7 @@ bool WebAutomationSession::reportSameDocumentNavigationForFrame(const WebFramePr
         // https://w3c.github.io/webdriver-bidi/#await-a-navigation: the event carries the navigation id of the navigate
         // command that caused it, which WebCore does not know for a main frame command (see above).
         auto reportedNavigationID = navigationID;
-        for (auto& pending : borrow(m_bidiPendingNavigations)) {
+        for (Ref pending : borrow(m_bidiPendingNavigations)) {
             if (pending->isFragmentNavigation && pending->navigationID && pending->matches(frame)) {
                 reportedNavigationID = pending->navigationID;
                 break;
@@ -3381,7 +3381,7 @@ CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::Automation::SessionPermissi
 CommandResult<void> WebAutomationSession::setSessionPermissions(Ref<JSON::Array>&& permissionsMoveIn)
 {
     const Ref permissions = WTF::move(permissionsMoveIn);
-    for (auto& value : permissions.get()) {
+    for (Ref value : permissions.get()) {
         auto permission = value->asObject();
         SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!permission, InvalidParameter, "The parameter 'permissions' is invalid."_s);
 
@@ -4255,7 +4255,7 @@ void WebAutomationSession::performKeyboardInteractions(const Inspector::Protocol
     Vector<WTF::Function<void()>> actionsToPerform;
     actionsToPerform.reserveCapacity(interactions->length());
 
-    for (const auto& interactionValue : interactions.get()) {
+    for (Ref interactionValue : interactions.get()) {
         auto interactionObject = interactionValue->asObject();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!interactionObject, InvalidParameter, "An interaction in the 'interactions' parameter was invalid."_s);
 
@@ -4360,7 +4360,7 @@ void WebAutomationSession::performInteractionSequence(const Inspector::Protocol:
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS(InvalidParameter, "The parameter 'inputSources' was not found or empty."_s);
 
     HashSet<String> sourceIdSet;
-    for (const auto& inputSourceValue : inputSources.get()) {
+    for (Ref inputSourceValue : inputSources.get()) {
         auto inputSourceObject = inputSourceValue->asObject();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!inputSourceObject, InvalidParameter, "An input source in the 'inputSources' parameter was invalid."_s);
 
@@ -4410,7 +4410,7 @@ void WebAutomationSession::performInteractionSequence(const Inspector::Protocol:
 
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!steps->length(), InvalidParameter, "The parameter 'steps' was not found or empty."_s);
 
-    for (const auto& stepValue : steps.get()) {
+    for (Ref stepValue : steps.get()) {
         auto stepObject = stepValue->asObject();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!stepObject, InvalidParameter, "A step in the 'steps' parameter was not an object."_s);
 
@@ -4420,7 +4420,7 @@ void WebAutomationSession::performInteractionSequence(const Inspector::Protocol:
         Vector<SimulatedInputKeyFrame::StateEntry> entries;
         entries.reserveCapacity(stepStates->length());
 
-        for (const auto& stateValue : *stepStates) {
+        for (Ref stateValue : *stepStates) {
             auto stateObject = stateValue->asObject();
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!stateObject, InvalidParameter, "Encountered a non-object step state."_s);
 
@@ -4954,7 +4954,7 @@ void WebAutomationSession::logEntryAdded(IPC::Connection& connection, WebCore::F
             if (!serializedArgs || text.isNull())
                 return;
 
-            for (auto& serializedArg : *serializedArgs)
+            for (Ref serializedArg : *serializedArgs)
                 args->addItem(scriptAgent->remoteValueFromSerializedValue(serializedArg));
         } else {
             // Messages that WebKit reports itself, such as failed loads, are reported like console methods that were

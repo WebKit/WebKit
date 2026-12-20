@@ -3784,7 +3784,7 @@ void Document::willBeRemovedFromFrame()
         editor->clear();
     detachFromFrame();
 
-    for (auto& scope : m_paintWorkletGlobalScopes.values())
+    for (Ref scope : m_paintWorkletGlobalScopes.values())
         scope->prepareForDestruction();
     m_paintWorkletGlobalScopes.clear();
 
@@ -4038,14 +4038,15 @@ AppHighlightStorage& Document::appHighlightStorage()
 void Document::collectHighlightRangesFromRegister(Vector<WeakPtr<HighlightRange>>& highlightRanges, const HighlightRegistry& highlightRegistry)
 {
     for (auto& highlight : highlightRegistry.map()) {
-        for (auto& highlightRange : highlight.value->highlightRanges()) {
-            if (highlightRange->startPosition().isNotNull() && highlightRange->endPosition().isNotNull() && !highlightRange->range().isLiveRange())
+        for (Ref highlightRange : highlight.value->highlightRanges()) {
+            Ref range = highlightRange->range();
+            if (highlightRange->startPosition().isNotNull() && highlightRange->endPosition().isNotNull() && !range->isLiveRange())
                 continue;
 
             if (auto* liveRange = dynamicDowncast<Range>(highlightRange->range()); liveRange && !liveRange->didChangeForHighlight() && !highlightRange->needsPositionUpdate())
                 continue;
 
-            auto simpleRange = makeSimpleRange(highlightRange->range());
+            auto simpleRange = makeSimpleRange(range);
             if (&simpleRange.startContainer().treeScope() != &simpleRange.endContainer().treeScope())
                 continue;
             highlightRanges.append(highlightRange.get());
@@ -6531,7 +6532,7 @@ bool Document::isCapturing() const
 MediaProducerMediaStateFlags Document::computeCaptureState() const
 {
     MediaProducerMediaStateFlags state;
-    for (auto& source : m_captureSources)
+    for (Ref source : m_captureSources)
         state.add(MediaStreamTrack::captureState(source.get()));
     return state;
 }
@@ -6776,7 +6777,7 @@ void Document::updateCaptureAccordingToMutedState()
         return;
 
     m_isUpdatingCaptureAccordingToMutedState = true;
-    for (auto& source : m_captureSources)
+    for (Ref source : m_captureSources)
         updateCaptureSourceToPageMutedState(*this, *page, source.get());
     m_isUpdatingCaptureAccordingToMutedState = false;
 
@@ -10703,12 +10704,12 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
         // root one more at the top of each lower scope it crosses so a slotted subtree is invalidated in
         // the scope whose stylesheet has the rule.
         Vector<Style::PseudoClassChangeInvalidation> descendantStyleInvalidations;
-        for (auto& element : elements) {
+        for (auto& element : borrow(elements)) {
             if (hasShadowRootParent(element) || element->assignedSlot())
-                descendantStyleInvalidations.append({ element, pseudoClass, value, Style::InvalidationScope::Descendants });
+                descendantStyleInvalidations.append({ protect(element), pseudoClass, value, Style::InvalidationScope::Descendants });
         }
 
-        for (auto& element : elements)
+        for (Ref element : elements)
             setter(element.get());
     };
 
@@ -11589,7 +11590,7 @@ void Document::updateVideoCaptureStateForMicrophoneInterruption(bool isMicrophon
         Ref protectedDocument = document.get();
         if (page.get() != document->page())
             continue;
-        for (auto& captureSource : document->m_captureSources) {
+        for (Ref captureSource : document->m_captureSources) {
             if (!captureSource->isEnded() && captureSource->deviceType() == CaptureDevice::DeviceType::Camera)
                 captureSource->setMuted(isMicrophoneInterrupted);
         }

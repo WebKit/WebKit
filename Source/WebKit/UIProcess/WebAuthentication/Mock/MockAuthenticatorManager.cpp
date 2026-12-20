@@ -86,7 +86,7 @@ void MockAuthenticatorManager::filterTransports(TransportSet& transports) const
 
 void MockAuthenticatorManager::validateHidExpectedCommands()
 {
-    for (auto& service : services())
+    for (Ref service : services())
         service->validateExpectedCommandsCompleted();
 
     RELEASE_LOG(WebAuthn, "MockAuthenticatorManager: validateHidExpectedCommandscompleted");

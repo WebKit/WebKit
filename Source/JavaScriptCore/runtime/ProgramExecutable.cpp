@@ -127,13 +127,14 @@ JSObject* ProgramExecutable::initializeGlobalProperties(VM& vm, JSGlobalObject* 
                 if (hasProperty) {
                     if (vm.allowRedeclaringSymbols()) [[unlikely]]
                         continue;
+                    RefPtr key = entry.key;
                     if (entry.value.isConst() && !vm.globalConstRedeclarationShouldThrow() && !isInStrictContext()) [[unlikely]] {
                         // We only allow "const" duplicate declarations under this setting.
                         // For example, we don't allow "let" variables to be overridden by "const" variables.
-                        if (globalLexicalEnvironment->isConstVariable(entry.key.get()))
+                        if (globalLexicalEnvironment->isConstVariable(key.get()))
                             continue;
                     }
-                    return createErrorForDuplicateGlobalVariableDeclaration(globalObject, entry.key.get());
+                    return createErrorForDuplicateGlobalVariableDeclaration(globalObject, key.get());
                 }
             }
 
@@ -165,7 +166,7 @@ JSObject* ProgramExecutable::initializeGlobalProperties(VM& vm, JSGlobalObject* 
                 bool hasProperty = globalLexicalEnvironment->hasProperty(globalObject, entry.key.get());
                 RETURN_IF_EXCEPTION(throwScope, nullptr);
                 if (hasProperty)
-                    return createErrorForDuplicateGlobalVariableDeclaration(globalObject, entry.key.get());
+                    return createErrorForDuplicateGlobalVariableDeclaration(globalObject, protect(entry.key.get()).get());
             }
         }
 
@@ -261,7 +262,7 @@ JSObject* ProgramExecutable::initializeGlobalProperties(VM& vm, JSGlobalObject* 
             ScopeOffset offset = symbolTable->takeNextScopeOffset(locker);
             SymbolTableEntry newEntry(VarOffset(offset), static_cast<unsigned>(entry.value.isConst() ? PropertyAttribute::ReadOnly : PropertyAttribute::None));
             newEntry.prepareToWatch();
-            symbolTable->add(locker, entry.key.get(), WTF::move(newEntry));
+            symbolTable->add(locker, protect(entry.key.get()).get(), WTF::move(newEntry));
             
             ScopeOffset offsetForAssert = globalLexicalEnvironment->addVariables(1, jsTDZValue());
             RELEASE_ASSERT(offsetForAssert == offset);

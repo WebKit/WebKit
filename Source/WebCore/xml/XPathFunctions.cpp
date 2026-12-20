@@ -346,7 +346,7 @@ Value FunId::evaluate() const
     if (!a.isNodeSet())
         idList.append(a.toString());
     else {
-        for (auto& node : a.toNodeSet()) {
+        for (Ref node : a.toNodeSet()) {
             idList.append(stringValue(node.get()));
             idList.append(' ');
         }
@@ -719,7 +719,7 @@ Value FunSum::evaluate() const
     // To be really compliant, we should sort the node-set, as floating point addition is not associative.
     // However, this is unlikely to ever become a practical issue, and sorting is slow.
 
-    for (auto& node : nodes)
+    for (Ref node : nodes)
         sum += Value(stringValue(node.get())).toNumber();
     
     return sum;

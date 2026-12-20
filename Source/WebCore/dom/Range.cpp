@@ -577,7 +577,7 @@ static ExceptionOr<RefPtr<Node>> processContentsBetweenOffsets(Range::ActionType
 
 static ExceptionOr<void> processNodes(Range::ActionType action, Vector<Ref<Node>>& nodes, Node* oldContainer, RefPtr<Node> newContainer)
 {
-    for (auto& node : nodes) {
+    for (Ref node : nodes) {
         switch (action) {
         case Range::Delete: {
             auto result = oldContainer->removeChild(node);

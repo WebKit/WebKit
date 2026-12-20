@@ -811,7 +811,7 @@ void MediaPlayerPrivateAVFoundation::trackModeChanged()
 void MediaPlayerPrivateAVFoundation::clearTextTracks()
 {
     auto player = this->player();
-    for (auto& track : m_textTracks) {
+    for (RefPtr track : m_textTracks) {
         if (player)
             player->removeTextTrack(*track);
         track->disconnect();

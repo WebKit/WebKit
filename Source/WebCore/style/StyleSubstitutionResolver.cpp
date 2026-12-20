@@ -593,7 +593,7 @@ bool SubstitutionResolver::substituteDashedFunction(StringView functionName, CSS
             if (!block.containerQueries.isEmpty())
                 m_styleBuilder.state().setDependsOnContainer();
             if (containerQueriesMatch(block.containerQueries))
-                mutableProperties->mergeAndOverrideOnConflict(block.properties.get());
+                mutableProperties->mergeAndOverrideOnConflict(protect(block.properties).get());
         }
         return mutableProperties;
     }();

@@ -486,7 +486,7 @@ void UniqueIDBDatabase::maybeNotifyConnectionsOfVersionChange()
     // Fire a versionchange event at each connection in m_openDatabaseConnections that is open.
     // The event must not be fired on connections which has the closePending flag set.
     HashSet<IDBDatabaseConnectionIdentifier> connectionIdentifiers;
-    for (const auto& connection : m_openDatabaseConnections) {
+    for (Ref connection : m_openDatabaseConnections) {
         if (connection->closePending())
             continue;
 
@@ -1565,7 +1565,7 @@ void UniqueIDBDatabase::immediateClose()
     // Error out all transactions.
     // Pending transactions must be cleared before in-progress transactions,
     // or they may get started right away after aborting in-progress transactions.
-    for (auto& transaction : m_pendingTransactions) {
+    for (Ref transaction : m_pendingTransactions) {
         if (RefPtr databaseConnection = transaction->databaseConnection())
             databaseConnection->deleteTransaction(transaction);
     }
@@ -1583,7 +1583,7 @@ void UniqueIDBDatabase::immediateClose()
     if (RefPtr request = std::exchange(m_currentOpenDBRequest, nullptr))
         errorOpenDBRequestForUserDelete(*request);
 
-    for (auto& request : m_pendingOpenDBRequests)
+    for (Ref request : m_pendingOpenDBRequests)
         errorOpenDBRequestForUserDelete(request);
 
     m_pendingOpenDBRequests.clear();
@@ -1622,7 +1622,7 @@ bool UniqueIDBDatabase::transactionBlocksPendingTransactions(UniqueIDBDatabaseTr
     CheckedPtr backingStore = m_backingStore.get();
     bool serializesReadWrites = backingStore && !backingStore->supportsSimultaneousReadWriteTransactions();
 
-    for (auto& pendingTransaction : m_pendingTransactions) {
+    for (Ref pendingTransaction : m_pendingTransactions) {
         if (isTransactionOfSuspendedClient(pendingTransaction))
             continue;
 
@@ -1664,7 +1664,7 @@ UniqueIDBDatabase::DidAbortAnyTransaction UniqueIDBDatabase::abortInProgressTran
         return DidAbortAnyTransaction::No;
 
     Vector<Ref<UniqueIDBDatabaseTransaction>> transactionsToAbort;
-    for (auto& transaction : borrow(m_inProgressTransactions).values()) {
+    for (Ref transaction : borrow(m_inProgressTransactions).values()) {
         if (!isTransactionOfSuspendedClient(transaction))
             continue;
 

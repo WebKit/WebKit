@@ -47,7 +47,7 @@ void Archive::clearAllSubframeArchives()
 void Archive::clearAllSubframeArchives(HashSet<Ref<Archive>>& clearedArchives)
 {
     ASSERT(clearedArchives.contains(*this));
-    for (auto& archive : borrow(m_subframeArchives)) {
+    for (Ref archive : borrow(m_subframeArchives)) {
         if (clearedArchives.add(archive).isNewEntry)
             archive->clearAllSubframeArchives(clearedArchives);
     }

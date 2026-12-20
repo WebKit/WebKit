@@ -186,7 +186,7 @@ RetainPtr<NSObject<NSSecureCoding>> Object::toNSObject()
     case Object::Type::Array: {
         auto& array = downcast<API::Array>(*this);
         auto result = adoptNS([[NSMutableArray alloc] initWithCapacity:array.size()]);
-        for (auto& element : array.elements()) {
+        for (RefPtr element : array.elements()) {
             if (auto nsObject = element ? element->toNSObject() : RetainPtr<NSObject<NSSecureCoding>>())
                 [result addObject:nsObject.get()];
         }

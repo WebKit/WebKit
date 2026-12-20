@@ -144,7 +144,7 @@ bool FileInputType::appendFormData(DOMFormData& formData) const
         return true;
     }
 
-    for (auto& file : fileList->files())
+    for (Ref file : fileList->files())
         formData.append(name, file.get());
     return true;
 }

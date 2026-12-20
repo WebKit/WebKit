@@ -603,7 +603,7 @@ std::optional<DynamicMediaQueryEvaluationChanges> RuleSet::evaluateDynamicMediaQ
         auto ruleSet = RuleSet::create();
         RuleSetBuilder builder(ruleSet, MQ::MediaQueryEvaluator { screenAtom(), MQ::EvaluationResult::True });
         for (auto* rules : collectedChanges.affectedRules) {
-            for (auto& rule : *rules)
+            for (Ref rule : *rules)
                 builder.addStyleRule(rule);
         }
         return ruleSet;

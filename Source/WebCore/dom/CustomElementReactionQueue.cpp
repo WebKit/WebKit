@@ -400,7 +400,7 @@ Vector<Ref<Element>, 4> CustomElementQueue::takeElements()
 
 void CustomElementReactionQueue::enqueueElementsOnAppropriateElementQueue(const Vector<Ref<Element>>& elements)
 {
-    for (auto& element : elements)
+    for (Ref element : elements)
         enqueueElementOnAppropriateElementQueue(element);
 }
 

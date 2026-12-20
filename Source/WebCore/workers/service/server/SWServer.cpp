@@ -534,7 +534,7 @@ void SWServer::clearInternal(const SecurityOriginData& topOrigin, Function<bool(
         });
 
         Vector<Ref<SWServerRegistration>> registrationsToRemove;
-        for (auto& registration : protectedThis->m_registrations.values()) {
+        for (Ref registration : protectedThis->m_registrations.values()) {
             if (matches(registration->key()))
                 registrationsToRemove.append(registration.get());
         }
@@ -1652,7 +1652,7 @@ void SWServer::unregisterServiceWorkerClientInternal(const ClientOrigin& clientO
                     return;
 
                 Vector<Ref<SWServerWorker>> workersToTerminate;
-                for (auto& worker : protectedThis->m_runningOrTerminatingWorkers.values()) {
+                for (Ref worker : protectedThis->m_runningOrTerminatingWorkers.values()) {
                     if (worker->isRunning() && worker->origin() == clientOrigin && !worker->shouldContinue())
                         workersToTerminate.append(worker);
                 }

@@ -243,7 +243,7 @@ void Navigation::initializeForNewWindow(std::optional<NavigationNavigationType> 
         }();
 
         if (shouldProcessPreviousNavigationEntries) {
-            for (auto& entry : borrow(previousNavigation->m_entries))
+            for (Ref entry : borrow(previousNavigation->m_entries))
                 m_entries.append(NavigationHistoryEntry::create(*this, entry.get()));
 
             RELEASE_ASSERT(m_entries.size() > previousNavigation->m_currentEntryIndex);
@@ -1181,7 +1181,7 @@ private:
         ASSERT(!m_totalPromises);
         ASSERT(!m_settled);
 
-        for (const auto& promise : borrow(promises)) {
+        for (Ref promise : borrow(promises)) {
             if (registerPromise(promise))
                 m_totalPromises++;
         }
@@ -1267,7 +1267,7 @@ std::optional<NavigateEventDispatchResult> Navigation::handleSameDocumentNavigat
 {
     Vector<Ref<DOMPromise>> promiseList;
 
-    for (auto& handler : event.handlers()) {
+    for (Ref handler : event.handlers()) {
         auto callbackResult = handler->invoke();
         if (callbackResult.type() == CallbackResultType::Success) {
             Ref promise = callbackResult.releaseReturnValue();
@@ -1369,7 +1369,7 @@ void Navigation::runNavigatePrecommitHandlers(NavigateEvent& event, NavigationAP
     Ref precommitController = NavigationPrecommitController::create(event);
 
     Vector<Ref<DOMPromise>> promiseList;
-    for (auto& handler : event.precommitHandlers()) {
+    for (Ref handler : event.precommitHandlers()) {
         auto callbackResult = handler->invoke(precommitController.get());
         if (callbackResult.type() == CallbackResultType::Success) {
             Ref promise = callbackResult.releaseReturnValue();

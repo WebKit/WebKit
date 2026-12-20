@@ -129,7 +129,7 @@ static inline bool checkFrameAncestors(ContentSecurityPolicySourceListDirective*
     if (!directive)
         return true;
     bool didReceiveRedirectResponse = false;
-    for (auto& origin : borrow(ancestorOrigins)) {
+    for (Ref origin : borrow(ancestorOrigins)) {
         URL originURL = urlFromOrigin(origin);
         if (!originURL.isValid() || !directive->allows(originURL, didReceiveRedirectResponse))
             return false;

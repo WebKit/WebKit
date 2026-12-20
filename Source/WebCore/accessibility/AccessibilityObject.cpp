@@ -2851,7 +2851,7 @@ void AccessibilityObject::clearChildren()
 {
     // Some objects have weak pointers to their parents and those associations need to be detached.
     auto children = std::exchange(m_children, { });
-    for (const auto& child : borrow(children))
+    for (Ref child : borrow(children))
         child->detachFromParent();
 
     m_childrenInitialized = false;
@@ -3885,7 +3885,7 @@ void AccessibilityObject::setSelectedRows(AccessibilityChildrenVector&& selected
         return;
 
     bool isMulti = isMultiSelectable();
-    for (const auto& selectedRow : borrow(selectedRows)) {
+    for (Ref selectedRow : borrow(selectedRows)) {
         // FIXME: At the time of writing, setSelected is only implemented for AccessibilityListBoxOption and AccessibilityMenuListOption which are unlikely to be "rows", so this function probably isn't doing anything useful.
         selectedRow->setSelected(true);
         if (isMulti)

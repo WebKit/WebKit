@@ -82,7 +82,7 @@ void PlaybackSessionModelMediaElement::setMediaElement(HTMLMediaElement* mediaEl
 
     if (oldMediaElement == newMediaElement) {
         if (oldMediaElement) {
-            for (auto& client : m_clients)
+            for (CheckedPtr client : m_clients)
                 client->isPictureInPictureSupportedChanged(isPictureInPictureSupported());
         }
         return;
@@ -145,14 +145,14 @@ void PlaybackSessionModelMediaElement::setMediaElement(HTMLMediaElement* mediaEl
 
     updateForEventName(eventNameAll());
 
-    for (auto& client : m_clients)
+    for (CheckedPtr client : m_clients)
         client->isPictureInPictureSupportedChanged(isPictureInPictureSupported());
 }
 
 void PlaybackSessionModelMediaElement::mediaEngineChanged()
 {
     bool wirelessVideoPlaybackDisabled = this->wirelessVideoPlaybackDisabled();
-    for (auto& client : m_clients)
+    for (CheckedPtr client : m_clients)
         client->wirelessVideoPlaybackDisabledChanged(wirelessVideoPlaybackDisabled);
 }
 
@@ -176,19 +176,19 @@ void PlaybackSessionModelMediaElement::updateForEventName(const WTF::AtomString&
     if (all
         || eventName == eventNames().durationchangeEvent) {
         double duration = this->duration();
-        for (auto& client : m_clients)
+        for (CheckedPtr client : m_clients)
             client->durationChanged(duration);
         // These is no standard event for minFastReverseRateChange; duration change is a reasonable proxy for it.
         // It happens every time a new item becomes ready to play.
         bool canPlayFastReverse = this->canPlayFastReverse();
-        for (auto& client : m_clients)
+        for (CheckedPtr client : m_clients)
             client->canPlayFastReverseChanged(canPlayFastReverse);
     }
 
     if (all
         || eventName == eventNames().playEvent
         || eventName == eventNames().playingEvent) {
-        for (auto& client : m_clients)
+        for (CheckedPtr client : m_clients)
             client->playbackStartedTimeChanged(playbackStartedTime());
     }
 
@@ -204,14 +204,14 @@ void PlaybackSessionModelMediaElement::updateForEventName(const WTF::AtomString&
         || eventName == eventNames().timeupdateEvent) {
         auto currentTime = this->currentTime();
         auto anchorTime = [[NSProcessInfo processInfo] systemUptime];
-        for (auto& client : m_clients)
+        for (CheckedPtr client : m_clients)
             client->currentTimeChanged(currentTime, anchorTime);
     }
 
     if (all
         || eventName == eventNames().progressEvent) {
         auto bufferedTime = this->bufferedTime();
-        for (auto& client : m_clients)
+        for (CheckedPtr client : m_clients)
             client->bufferedTimeChanged(bufferedTime);
     }
 
@@ -229,7 +229,7 @@ void PlaybackSessionModelMediaElement::updateForEventName(const WTF::AtomString&
 
         bool wirelessVideoPlaybackDisabled = this->wirelessVideoPlaybackDisabled();
 
-        for (auto& client : m_clients) {
+        for (CheckedPtr client : m_clients) {
             client->externalPlaybackChanged(enabled, targetType, localizedDeviceName, localizedRouteName);
             client->wirelessVideoPlaybackDisabledChanged(wirelessVideoPlaybackDisabled);
         }
@@ -240,7 +240,7 @@ void PlaybackSessionModelMediaElement::updateForEventName(const WTF::AtomString&
         bool isPictureInPictureActive = this->isPictureInPictureActive();
         bool isInWindowFullscreenActive = this->isInWindowFullscreenActive();
 
-        for (auto& client : m_clients) {
+        for (CheckedPtr client : m_clients) {
             client->pictureInPictureActiveChanged(isPictureInPictureActive);
             client->isInWindowFullscreenActiveChanged(isInWindowFullscreenActive);
         }
@@ -254,7 +254,7 @@ void PlaybackSessionModelMediaElement::updateForEventName(const WTF::AtomString&
 
     if (all
         || eventName == eventNames().volumechangeEvent) {
-        for (auto& client : m_clients) {
+        for (CheckedPtr client : m_clients) {
             client->mutedChanged(isMuted());
             client->volumeChanged(volume());
         }
@@ -547,7 +547,7 @@ void PlaybackSessionModelMediaElement::updateMediaSelectionOptions()
     auto legibleOptions = legibleMediaSelectionOptions();
     auto legibleIndex = legibleMediaSelectedIndex();
 
-    for (auto& client : m_clients) {
+    for (CheckedPtr client : m_clients) {
         client->audioMediaSelectionOptionsChanged(audioOptions, audioIndex);
         client->legibleMediaSelectionOptionsChanged(legibleOptions, legibleIndex);
     }
@@ -577,7 +577,7 @@ void PlaybackSessionModelMediaElement::maybeUpdateVideoMetadata()
     if (immersiveVideoMetadata != m_immersiveVideoMetadata) {
         m_immersiveVideoMetadata = WTF::move(immersiveVideoMetadata);
         ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, "immersiveVideoMetadata: ", m_immersiveVideoMetadata);
-        for (auto& client : m_clients)
+        for (CheckedPtr client : m_clients)
             client->immersiveVideoMetadataChanged(m_immersiveVideoMetadata);
     }
 }
@@ -587,7 +587,7 @@ void PlaybackSessionModelMediaElement::updateRate()
     auto playbackState = this->playbackState();
     double playbackRate =  this->playbackRate();
     double defaultPlaybackRate = this->defaultPlaybackRate();
-    for (auto& client : m_clients)
+    for (CheckedPtr client : m_clients)
         client->rateChanged(playbackState, playbackRate, defaultPlaybackRate);
 }
 
@@ -596,7 +596,7 @@ void PlaybackSessionModelMediaElement::updateMediaSelectionIndices()
     auto audioIndex = audioMediaSelectedIndex();
     auto legibleIndex = legibleMediaSelectedIndex();
 
-    for (auto& client : m_clients) {
+    for (CheckedPtr client : m_clients) {
         client->audioMediaSelectionIndexChanged(audioIndex);
         client->legibleMediaSelectionIndexChanged(legibleIndex);
     }
@@ -934,7 +934,7 @@ void PlaybackSessionModelMediaElement::updateSeekableRanges()
     m_lastSeekableTimeRangesLastModifiedTime = seekableTimeRangesLastModifiedTime;
     m_lastLiveUpdateInterval = liveUpdateInterval;
 
-    for (auto& client : m_clients)
+    for (CheckedPtr client : m_clients)
         client->seekableRangesChanged(timeRanges, seekableTimeRangesLastModifiedTime, liveUpdateInterval);
 }
 

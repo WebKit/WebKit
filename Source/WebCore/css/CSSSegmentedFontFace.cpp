@@ -41,7 +41,7 @@ CSSSegmentedFontFace::CSSSegmentedFontFace() = default;
 
 CSSSegmentedFontFace::~CSSSegmentedFontFace()
 {
-    for (auto& face : m_fontFaces)
+    for (Ref face : m_fontFaces)
         face->removeClient(*this);
 }
 
@@ -131,7 +131,7 @@ FontRanges CSSSegmentedFontFace::fontRanges(const FontDescription& fontDescripti
     FontRanges ranges;
     auto desiredRequest = fontDescription.fontSelectionRequest();
 
-    for (auto& face : m_fontFaces) {
+    for (Ref face : m_fontFaces) {
         if (face->computeFailureState())
             continue;
 

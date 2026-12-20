@@ -90,7 +90,7 @@ void BackgroundFetch::match(const RetrieveRecordsOptions& options, MatchBackgrou
     WebCore::CacheQueryOptions queryOptions { options.ignoreSearch, options.ignoreMethod, options.ignoreVary };
 
     Vector<Ref<Record>> records;
-    for (auto& record : m_records) {
+    for (Ref record : m_records) {
         if (options.request.url().isNull() || record->isMatching(options.request, queryOptions))
             records.append(record);
     }
@@ -104,7 +104,7 @@ void BackgroundFetch::pause()
         return;
 
     m_pausedFlag = true;
-    for (auto& record : m_records)
+    for (Ref record : m_records)
         record->pause();
 
     doStore([](auto) { });
@@ -116,7 +116,7 @@ void BackgroundFetch::resume(const CreateLoaderCallback& createLoaderCallback)
         return;
 
     m_pausedFlag = false;
-    for (auto& record : m_records)
+    for (Ref record : m_records)
         record->complete(createLoaderCallback);
 
     doStore([](auto) { });
@@ -130,7 +130,7 @@ bool BackgroundFetch::abort()
     m_abortFlag = true;
     m_isActive = false;
 
-    for (auto& record : m_records)
+    for (Ref record : m_records)
         record->abort();
 
     updateBackgroundFetchStatus(BackgroundFetchResult::Failure, BackgroundFetchFailureReason::Aborted);
@@ -140,7 +140,7 @@ bool BackgroundFetch::abort()
 void BackgroundFetch::perform(const CreateLoaderCallback& createLoaderCallback)
 {
     m_currentDownloadSize = 0;
-    for (auto& record : m_records)
+    for (Ref record : m_records)
         record->complete(createLoaderCallback);
 }
 

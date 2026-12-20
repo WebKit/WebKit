@@ -305,7 +305,7 @@ OptionSet<FilterRenderingMode> SVGFilterRenderer::supportedFilterRenderingModes(
     Vector<OptionSet<FilterRenderingMode>> stack;
 
     for (auto& term : m_expression) {
-        auto& effect = m_effects[term.index];
+        Ref effect = m_effects[term.index];
 
         OptionSet<FilterRenderingMode> effectModes = preferredFilterRenderingModes;
 
@@ -364,7 +364,7 @@ void SVGFilterRenderer::mergeEffects(const FilterEffectVector& effects)
         if (arePointingToEqualData(m_effects[index], effects[index]))
             continue;
 
-        clearEffectResult(m_effects[index]);
+        clearEffectResult(protect(m_effects[index]));
         m_effects[index] = effects[index];
     }
 }
@@ -396,7 +396,7 @@ RefPtr<FilterImage> SVGFilterRenderer::apply(FilterImage* sourceImage, FilterRes
     FilterImageVector stack;
 
     for (auto& term : m_expression) {
-        auto& effect = m_effects[term.index];
+        Ref effect = m_effects[term.index];
         auto& geometry = term.geometry;
 
         if (effect->filterType() == FilterEffect::Type::SourceGraphic) {
@@ -438,7 +438,7 @@ bool SVGFilterRenderer::isValidSVGFilterExpression(const SVGFilterExpression& ex
             return false;
 
         auto& effect = effects[term.index];
-        auto numberOfEffectInputs = effect->numberOfEffectInputs();
+        auto numberOfEffectInputs = protect(effect)->numberOfEffectInputs();
 
         // This stimulates popping the inputs from the stack.
         if (depth < numberOfEffectInputs)
@@ -473,7 +473,7 @@ FilterStyleVector SVGFilterRenderer::createFilterStyles(GraphicsContext& context
             continue;
 
         ASSERT(effect->numberOfImageInputs() == 1);
-        auto style = effect->createFilterStyle(context, *this, lastStyle, geometry);
+        auto style = protect(effect)->createFilterStyle(context, *this, lastStyle, geometry);
 
         lastStyle = style;
         styles.append(style);
@@ -493,7 +493,7 @@ TextStream& SVGFilterRenderer::externalRepresentation(TextStream& ts, FilterRepr
             ++it;
 
         TextStream::IndentScope indentScope(ts, term.level);
-        effect->externalRepresentation(ts, representation);
+        protect(effect)->externalRepresentation(ts, representation);
     }
 
     return ts;

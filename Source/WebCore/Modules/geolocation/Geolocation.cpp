@@ -204,7 +204,7 @@ void Geolocation::resumeTimerFired()
 
     // Resume GeoNotifier timeout timers.
     if (hasListeners()) {
-        for (auto& notifier : m_oneShots)
+        for (Ref notifier : m_oneShots)
             notifier->startTimerIfNeeded();
         GeoNotifierVector watcherCopy;
         m_watchers.getNotifiersVector(watcherCopy);
@@ -264,7 +264,7 @@ void Geolocation::resetAllGeolocationPermission()
     stopTimers();
 
     // Go over the one shot and re-request permission.
-    for (auto& notifier : m_oneShots)
+    for (Ref notifier : m_oneShots)
         startRequest(notifier);
     // Go over the watchers and re-request permission.
     GeoNotifierVector watcherCopy;
@@ -430,7 +430,7 @@ void Geolocation::makeCachedPositionCallbacks()
     // the callbacks.
     RefPtr lastPosition = this->lastPosition();
     bool providedCachedPosition = lastPosition && !m_requestsAwaitingCachedPosition.isEmpty();
-    for (auto& notifier : m_requestsAwaitingCachedPosition) {
+    for (Ref notifier : m_requestsAwaitingCachedPosition) {
         // FIXME: This seems wrong, since makeCachedPositionCallbacks() is called in a branch where
         // lastPosition() is known to be null in Geolocation::setIsAllowed().
         notifier->runSuccessCallback(lastPosition.get());
@@ -532,19 +532,19 @@ void Geolocation::setIsAllowed(bool allowed, const String& authorizationToken, A
 
 void Geolocation::sendError(GeoNotifierVector& notifiers, GeolocationPositionError& error)
 {
-    for (auto& notifier : borrow(notifiers))
+    for (Ref notifier : borrow(notifiers))
         notifier->runErrorCallback(error);
 }
 
 void Geolocation::sendPosition(GeoNotifierVector& notifiers, GeolocationPosition& position)
 {
-    for (auto& notifier : borrow(notifiers))
+    for (Ref notifier : borrow(notifiers))
         notifier->runSuccessCallback(&position);
 }
 
 void Geolocation::stopTimer(GeoNotifierVector& notifiers)
 {
-    for (auto& notifier : borrow(notifiers))
+    for (Ref notifier : borrow(notifiers))
         notifier->stopTimer();
 }
 
@@ -570,7 +570,7 @@ void Geolocation::stopTimers()
 
 void Geolocation::cancelRequests(GeoNotifierVector& notifiers)
 {
-    for (auto& notifier : borrow(notifiers))
+    for (Ref notifier : borrow(notifiers))
         notifier->setFatalError(GeolocationPositionError::create(GeolocationPositionError::POSITION_UNAVAILABLE, framelessDocumentErrorMessage));
 }
 
@@ -745,7 +745,7 @@ void Geolocation::handlePendingPermissionNotifiers()
 {
     // While we iterate through the list, we need not worry about list being modified as the permission 
     // has already been answered and no new listeners will be added to the pending list
-    for (auto& notifier : m_pendingForPermissionNotifiers) {
+    for (Ref notifier : m_pendingForPermissionNotifiers) {
         if (isAllowed()) {
             // start all pending notification requests as permission granted.
             // The notifier is always ref'ed by m_oneShots or m_watchers.

@@ -290,7 +290,7 @@ ExceptionOr<void> AudioBuffer::copyToChannel(Ref<Float32Array>&& source, unsigne
 
 void AudioBuffer::zero()
 {
-    for (auto& channel : m_channels)
+    for (Ref channel : m_channels)
         channel->zeroFill();
 
     m_noiseInjectionMultiplier = 0;

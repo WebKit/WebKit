@@ -251,7 +251,7 @@ void FrameState::replaceChildFrameState(Ref<FrameState>&& frameState)
             child = WTF::move(frameState);
             return;
         }
-        child->replaceChildFrameState(frameState.copyRef());
+        protect(child)->replaceChildFrameState(frameState.copyRef());
     }
 }
 

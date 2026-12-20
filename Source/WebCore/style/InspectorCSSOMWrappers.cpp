@@ -122,13 +122,13 @@ void InspectorCSSOMWrappers::collectFromStyleSheetContents(StyleSheetContents* s
 
 void InspectorCSSOMWrappers::collectFromStyleSheets(const Vector<Ref<CSSStyleSheet>>& sheets)
 {
-    for (auto& sheet : sheets)
+    for (Ref sheet : sheets)
         collect(sheet.ptr());
 }
 
 void InspectorCSSOMWrappers::maybeCollectFromStyleSheets(const Vector<Ref<CSSStyleSheet>>& sheets)
 {
-    for (auto& sheet : sheets) {
+    for (Ref sheet : sheets) {
         if (!m_styleSheetCSSOMWrapperSet.contains(sheet)) {
             m_styleSheetCSSOMWrapperSet.add(sheet.copyRef());
             collect(sheet.ptr());

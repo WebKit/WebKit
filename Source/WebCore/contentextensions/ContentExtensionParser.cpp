@@ -331,7 +331,7 @@ static std::expected<Vector<ContentExtensionRule>, std::error_code> loadEncodedR
     if (topLevelArray->length() > maxRuleCount)
         return makeUnexpected(ContentExtensionError::JSONTooManyRules);
     Vector<ContentExtensionRule> ruleList(ReserveCapacityTag { }, topLevelArray->length());
-    for (auto& value : *topLevelArray) {
+    for (Ref value : *topLevelArray) {
         auto ruleObject = value->asObject();
         if (!ruleObject)
             return makeUnexpected(ContentExtensionError::JSONInvalidRule);

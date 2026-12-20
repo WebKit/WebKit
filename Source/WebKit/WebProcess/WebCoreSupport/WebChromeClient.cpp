@@ -2215,7 +2215,7 @@ RefPtr<API::Object> userDataFromJSONData(JSON::Value& value)
         auto array = value.asArray();
         Vector<RefPtr<API::Object>> result;
         RefPtr jsonArray = value.asArray();
-        for (auto& item : *jsonArray)
+        for (Ref item : *jsonArray)
             result.append(userDataFromJSONData(item));
         return API::Array::create(WTF::move(result));
     }

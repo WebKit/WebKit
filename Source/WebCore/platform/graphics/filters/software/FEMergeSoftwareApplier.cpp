@@ -42,7 +42,7 @@ bool FEMergeSoftwareApplier::apply(const Filter&, std::span<const Ref<FilterImag
 
     auto& filterContext = resultImage->context();
 
-    for (auto& input : inputs) {
+    for (Ref input : inputs) {
         RefPtr inputImage = input->imageBuffer();
         if (!inputImage)
             continue;

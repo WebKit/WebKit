@@ -844,7 +844,7 @@ bool NetworkResourceLoader::shouldInterruptLoadForXFrameOptions(const String& xF
         auto topFrameOrigin = m_parameters.frameAncestorOrigins.last();
         if (!origin->isSameSchemeHostPort(topFrameOrigin))
             return true;
-        for (auto& ancestorOrigin : borrow(m_parameters.frameAncestorOrigins)) {
+        for (Ref ancestorOrigin : borrow(m_parameters.frameAncestorOrigins)) {
             if (!origin->isSameSchemeHostPort(ancestorOrigin))
                 return true;
         }

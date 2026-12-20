@@ -51,7 +51,7 @@ void AcceleratedEffectStack::setEffects(AcceleratedEffects&& effects)
     m_primaryLayerEffects.clear();
     m_backdropLayerEffects.clear();
 
-    for (auto& effect : effects) {
+    for (Ref effect : effects) {
         auto& animatedProperties = effect->animatedProperties();
 
         // If we don't have a keyframe targeting backdrop-filter, we can add the effect

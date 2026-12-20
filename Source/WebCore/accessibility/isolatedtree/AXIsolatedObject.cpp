@@ -263,7 +263,7 @@ void AXIsolatedObject::detachRemoteParts(AccessibilityDetachmentType)
 {
     AX_ASSERT(!isMainThread());
 
-    for (const auto& child : borrow(m_children))
+    for (Ref child : borrow(m_children))
         child->detachFromParent();
 
     for (const auto& childID : m_unresolvedChildrenIDs) {
@@ -388,7 +388,7 @@ size_t AXIsolatedObject::stitchedUnignoredChildrenCount()
             ++count;
             continue;
         }
-        std::optional stitchedIntoID = child->stitchedIntoID();
+        std::optional stitchedIntoID = protect(child)->stitchedIntoID();
         if (!stitchedIntoID || *stitchedIntoID == child->objectID())
             ++count;
     }
@@ -452,7 +452,7 @@ AXCoreObject::AccessibilityChildrenVector AXIsolatedObject::crossFrameUnignoredC
     size_t stitchedIndex = 0;
     for (const auto& child : borrow(entry.children)) {
         if (child->hasStitchableRole()) {
-            std::optional stitchedIntoID = child->stitchedIntoID();
+            std::optional stitchedIntoID = protect(child)->stitchedIntoID();
             if (stitchedIntoID && *stitchedIntoID != child->objectID())
                 continue;
         }
@@ -793,7 +793,7 @@ RefPtr<AXCoreObject> AXIsolatedObject::accessibilityHitTestForScreenPoint(const 
                 bool shouldCache = true;
                 if (RefPtr element = hitTestResult->element()) {
                     if (auto* animations = element->animations(std::nullopt)) {
-                        for (auto& animation : *animations) {
+                        for (Ref animation : *animations) {
                             if (animation->playState() == WebAnimation::PlayState::Running) {
                                 shouldCache = false;
                                 break;
@@ -1730,7 +1730,7 @@ FloatRect AXIsolatedObject::relativeFrame() const
             // For controls, we can try to use the frame of any associated labels.
             // Prefer ARIA labels first, fall back to native labels if none provide geometry.
             auto uniteLabelsIntoRect = [&rectFromLabels](const AccessibilityChildrenVector& labels) {
-                for (const auto& label : borrow(labels)) {
+                for (Ref label : borrow(labels)) {
                     std::optional frame = downcast<AXIsolatedObject>(label).cachedRelativeFrame();
                     if (!frame)
                         continue;

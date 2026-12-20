@@ -144,7 +144,7 @@ void loadPendingResources(const Style::ComputedStyle& style, Document& document,
         for (auto& contentItem : contentData->visible) {
             WTF::switchOn(contentItem,
                 [&](const Style::Content::Image& image) {
-                    loadPendingImage(document, image.image.value.ptr(), element);
+                    loadPendingImage(document, protect(image.image.value).ptr(), element);
                 },
                 [](const auto&) { }
             );

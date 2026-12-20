@@ -276,7 +276,7 @@ void RuleSetBuilder::addChildRule(Ref<StyleRuleBase> rule)
 
 void RuleSetBuilder::addRulesFromSheetContents(const StyleSheetContents& sheet)
 {
-    for (auto& rule : sheet.layerRulesBeforeImportRules())
+    for (Ref rule : sheet.layerRulesBeforeImportRules())
         registerLayers(rule->nameList());
 
     for (auto& rule : sheet.importRules()) {

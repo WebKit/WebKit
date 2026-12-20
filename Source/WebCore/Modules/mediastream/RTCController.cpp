@@ -78,7 +78,7 @@ bool RTCController::shouldDisableICECandidateFiltering(Document& document)
     if (!m_shouldFilterICECandidates)
         return true;
     return notFound != m_filteringDisabledOrigins.findIf([&] (const auto& origin) {
-        return matchDocumentOrigin(document, origin.topOrigin, origin.clientOrigin);
+        return matchDocumentOrigin(document, protect(origin.topOrigin), protect(origin.clientOrigin));
     });
 }
 

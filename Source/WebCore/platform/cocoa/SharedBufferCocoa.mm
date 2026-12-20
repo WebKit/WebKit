@@ -143,9 +143,10 @@ RetainPtr<CMBlockBufferRef> FragmentedSharedBuffer::createCMBlockBuffer() const
         return blockBuffer;
 
     for (auto& segment : m_segments) {
-        if (!segment.segment->size())
+        Ref dataSegment = segment.segment;
+        if (!dataSegment->size())
             continue;
-        auto partialBuffer = segmentToCMBlockBuffer(segment.segment);
+        auto partialBuffer = segmentToCMBlockBuffer(dataSegment);
         if (!partialBuffer)
             return nullptr;
         if (PAL::CMBlockBufferAppendBufferReference(rawBlockBuffer, partialBuffer.get(), 0, 0, 0) != kCMBlockBufferNoErr)

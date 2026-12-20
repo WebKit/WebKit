@@ -149,7 +149,7 @@ void WebSharedWorkerServer::didFinishFetchingSharedWorkerScript(WebSharedWorker&
 
 bool WebSharedWorkerServer::needsContextConnectionForRegistrableDomain(const WebCore::RegistrableDomain& registrableDomain) const
 {
-    for (auto& sharedWorker : borrow(m_sharedWorkers).values()) {
+    for (Ref sharedWorker : borrow(m_sharedWorkers).values()) {
         if (registrableDomain == sharedWorker->topRegistrableDomain())
             return true;
     }
@@ -226,7 +226,7 @@ void WebSharedWorkerServer::contextConnectionCreated(WebSharedWorkerServerToCont
     RELEASE_LOG(SharedWorker, "WebSharedWorkerServer::contextConnectionCreated(%p) webProcessIdentifier=%" PRIu64, &contextConnection, contextConnection.webProcessIdentifier() ? contextConnection.webProcessIdentifier()->toUInt64() : 0);
     auto& registrableDomain = contextConnection.registrableDomain();
     auto coep = contextConnection.crossOriginEmbedderPolicyValue();
-    for (auto& sharedWorker : borrow(m_sharedWorkers).values()) {
+    for (Ref sharedWorker : borrow(m_sharedWorkers).values()) {
         if (registrableDomain != sharedWorker->topRegistrableDomain())
             continue;
         if (!sharedWorker->didFinishFetching())

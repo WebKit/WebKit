@@ -222,7 +222,7 @@ const Style::RuleSet* TextTrack::embeddedStyleRuleSet()
         Ref ruleSet = Style::RuleSet::create();
         {
             Style::RuleSetBuilder builder(ruleSet, MQ::MediaQueryEvaluator { screenAtom(), MQ::EvaluationResult::True });
-            for (auto& styleSheet : borrow(m_styleSheets))
+            for (Ref styleSheet : borrow(m_styleSheets))
                 builder.addRulesFromSheet(styleSheet);
         }
         m_embeddedStyleRuleSet = WTF::move(ruleSet);

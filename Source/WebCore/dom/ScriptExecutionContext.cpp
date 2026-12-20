@@ -673,7 +673,7 @@ PublicURLManager& ScriptExecutionContext::publicURLManager()
 void ScriptExecutionContext::adjustMinimumDOMTimerInterval(Seconds oldMinimumTimerInterval)
 {
     if (minimumDOMTimerInterval() != oldMinimumTimerInterval) {
-        for (auto& timer : m_timeouts.values())
+        for (Ref timer : m_timeouts.values())
             timer->updateTimerIntervalIfNecessary();
     }
 }

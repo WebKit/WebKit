@@ -110,7 +110,7 @@ static void resolveWindowContexts(JSON::Value& value, WebAutomationSession& sess
     // A list holds remote values, and a mapping holds [key, remote value] pairs whose key can
     // also be a remote value.
     if (auto array = value.asArray()) {
-        for (auto& item : *array)
+        for (Ref item : *array)
             resolveWindowContexts(item, session);
         return;
     }
@@ -269,7 +269,7 @@ static bool validateLocalValue(const JSON::Value& jsonValue, HashSet<String>& ch
         if (!values)
             return false;
 
-        for (auto& value : *values) {
+        for (Ref value : *values) {
             if (!validateLocalValue(value.get(), channelNames))
                 return false;
         }
@@ -281,7 +281,7 @@ static bool validateLocalValue(const JSON::Value& jsonValue, HashSet<String>& ch
         if (!values)
             return false;
 
-        for (auto& value : *values) {
+        for (Ref value : *values) {
             auto pair = value->asArray();
             if (!pair || pair->length() != 2)
                 return false;
@@ -667,7 +667,7 @@ void BidiScriptAgent::addPreloadScript(const String& functionDeclaration, RefPtr
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
     if (optionalArguments) {
-        for (auto& argument : *optionalArguments) {
+        for (Ref argument : *optionalArguments) {
             auto channel = argument->asObject();
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!channel || validatedChannelName(*channel).isNull(), InvalidParameter, "arguments must contain valid channel values"_s);
         }
@@ -678,7 +678,7 @@ void BidiScriptAgent::addPreloadScript(const String& functionDeclaration, RefPtr
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!optionalContexts->length(), InvalidParameter, "contexts array cannot be empty"_s);
 
         contexts.emplace();
-        for (auto& value : *optionalContexts) {
+        for (Ref value : *optionalContexts) {
             RefPtr<StringImpl> context;
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value->asString(context), InvalidParameter, "contexts array must contain only strings"_s);
 
@@ -699,7 +699,7 @@ void BidiScriptAgent::addPreloadScript(const String& functionDeclaration, RefPtr
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!optionalUserContexts->length(), InvalidParameter, "userContexts array cannot be empty"_s);
 
         userContexts.emplace();
-        for (auto& value : *optionalUserContexts) {
+        for (Ref value : *optionalUserContexts) {
             RefPtr<StringImpl> userContext;
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value->asString(userContext), InvalidParameter, "userContexts array must contain only strings"_s);
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext.get()), NoSuchUserContext);

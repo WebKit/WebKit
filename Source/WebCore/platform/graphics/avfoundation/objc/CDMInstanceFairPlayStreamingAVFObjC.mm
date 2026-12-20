@@ -1296,7 +1296,7 @@ void CDMInstanceSessionFairPlayStreamingAVFObjC::didProvideRequests(Vector<Retai
             auto entry = JSON::Object::create();
             auto& keyID = requestData.first;
             auto& payload = requestData.second;
-            entry->setString("keyID"_s, base64EncodeToString(keyID->makeContiguous()->span()));
+            entry->setString("keyID"_s, base64EncodeToString(protect(keyID)->makeContiguous()->span()));
             entry->setString("payload"_s, base64EncodeToString(span(payload.get())));
             requestJSON->pushObject(WTF::move(entry));
         }

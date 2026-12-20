@@ -98,7 +98,7 @@ bool IDBKey::isValid() const
         return false;
 
     if (m_type == IndexedDB::KeyType::Array) {
-        for (auto& key : std::get<IDBKeyVector>(m_value)) {
+        for (Ref key : std::get<IDBKeyVector>(m_value)) {
             if (!key->isValid())
                 return false;
         }

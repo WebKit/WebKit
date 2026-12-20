@@ -1037,7 +1037,7 @@ void ViewTransition::handleTransitionFrame()
             return false;
 
         CheckedPtr timelinesController = document()->timelinesController();
-        for (auto& animation : *documentElement->animations(pseudoElementIdentifier)) {
+        for (Ref animation : *documentElement->animations(pseudoElementIdentifier)) {
             auto playState = animation->playState();
             if (playState == WebAnimation::PlayState::Paused || playState == WebAnimation::PlayState::Running)
                 return true;

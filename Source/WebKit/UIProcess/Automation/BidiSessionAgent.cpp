@@ -153,7 +153,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& eventsMoveIn, RefPtr<JSON::A
         RefPtr session = m_session;
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
-        for (const auto& userContextValue : *userContexts) {
+        for (Ref userContextValue : *userContexts) {
             RefPtr<StringImpl> userContext;
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!userContextValue->asString(userContext), InvalidParameter, "User context must be a valid string."_s);
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext.get()), NoSuchUserContext);

@@ -122,7 +122,7 @@ void IPIntPlan::didCompleteCompilation()
         // Set names here rather than at IPIntCallee creation: during streaming the name section
         // (which follows the code section) has not been parsed yet when a function is compiled.
         auto& nameSection = m_moduleInformation->nameSection();
-        for (auto& callee : *m_ipintCallees)
+        for (Ref callee : *m_ipintCallees)
             callee->setName(nameSection.get(callee->index()));
 
         NativeCalleeRegistry::singleton().registerCallees(*m_ipintCallees);

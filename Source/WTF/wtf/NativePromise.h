@@ -691,7 +691,7 @@ public:
         auto producer = adoptRef(new AllSettledPromiseProducer(promises.size()));
         auto promise = producer->promise();
         for (size_t i = 0; i < promises.size(); ++i) {
-            promises[i]->whenSettled([producer, i] (ResultParam result) {
+            protect(promises[i])->whenSettled([producer, i](ResultParam result) {
                 producer->settle(i, maybeMove(result));
             });
         }

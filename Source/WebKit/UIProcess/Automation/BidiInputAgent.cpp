@@ -538,7 +538,7 @@ static std::expected<Vector<Action>, String> processInputSourceActionSequence(Bi
         return makeUnexpected("'actions' must be an array"_s);
 
     Vector<Action> actions(ReserveCapacityTag { }, actionItems->length());
-    for (auto& actionItemValue : *actionItems) {
+    for (Ref actionItemValue : *actionItems) {
         RefPtr actionItem = actionItemValue->asObject();
         if (!actionItem)
             return makeUnexpected("Each action must be an object"_s);
@@ -567,7 +567,7 @@ static std::expected<Vector<Action>, String> processInputSourceActionSequence(Bi
 static std::expected<ActionsByTick, String> extractActionSequence(BidiInputState& state, const JSON::Array& actions)
 {
     ActionsByTick actionsByTick;
-    for (auto& sequence : actions) {
+    for (Ref sequence : actions) {
         auto sourceActions = processInputSourceActionSequence(state, sequence.get());
         if (!sourceActions)
             return makeUnexpected(sourceActions.error());

@@ -260,7 +260,7 @@ void DocumentMarkerController::updateRectsForInvalidatedMarkersOfType(DocumentMa
                 updateMainFrameLayoutIfNeeded(protect(m_document));
                 updatedLayout = true;
             }
-            updateRenderedRectsForMarker(marker, nodeMarkers.key);
+            updateRenderedRectsForMarker(marker, protect(nodeMarkers.key));
         }
     }
 }

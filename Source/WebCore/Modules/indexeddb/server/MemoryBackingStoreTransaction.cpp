@@ -206,7 +206,7 @@ void MemoryBackingStoreTransaction::abort()
     m_originalObjectStoreNames.clear();
 
     // Restore added object stores.
-    for (const auto& objectStore : m_versionChangeAddedObjectStores)
+    for (Ref objectStore : m_versionChangeAddedObjectStores)
         m_backingStore->removeObjectStoreForVersionChangeAbort(objectStore);
     m_deletedIndexes.removeIf([&](auto& index) {
         return m_versionChangeAddedObjectStores.contains(index->objectStore());
@@ -234,7 +234,7 @@ void MemoryBackingStoreTransaction::abort()
     m_deletedIndexes.clear();
 
     // Restore object store records.
-    for (auto& objectStore : m_objectStores)
+    for (Ref objectStore : m_objectStores)
         objectStore->transactionAborted(*this);
 
     finish();
@@ -260,9 +260,9 @@ void MemoryBackingStoreTransaction::finish()
         return;
     }
 
-    for (auto& objectStore : m_objectStores)
+    for (Ref objectStore : m_objectStores)
         objectStore->transactionFinished(*this);
-    for (auto& objectStore : borrow(m_deletedObjectStores).values())
+    for (Ref objectStore : borrow(m_deletedObjectStores).values())
         objectStore->transactionFinished(*this);
 }
 

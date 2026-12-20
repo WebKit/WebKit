@@ -840,7 +840,7 @@ void MediaSamplesDecoder::emitDecodedVideo(int64_t firstSequence, int64_t endSeq
         item.data = WTF::move(buffer);
         MediaSamplesBlock::SamplesVector items;
         items.append(WTF::move(item));
-        m_completedOutput.append({ m_videoOutputInfo, WTF::move(items) });
+        m_completedOutput.append({ protect(m_videoOutputInfo), WTF::move(items) });
         return;
     }
 }

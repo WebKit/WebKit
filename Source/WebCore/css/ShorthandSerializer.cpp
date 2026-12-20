@@ -749,7 +749,7 @@ public:
             if (longhand == CSSPropertyID::BackgroundSize || longhand == CSSPropertyID::MaskSize)
                 separator = " / "_s;
             if (auto& value = m_values[j])
-                builder.append(separator, serializeLonghandValue(context, longhand, *value));
+                builder.append(separator, serializeLonghandValue(context, longhand, protect(*value)));
             else
                 builder.append(separator, initialValueTextForLonghand(longhand));
             separator = " "_s;

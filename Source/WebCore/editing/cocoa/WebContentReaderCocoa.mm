@@ -560,7 +560,7 @@ static String sanitizeMarkupWithArchive(LocalFrame& frame, Document& destination
 
     HashMap<AtomString, AtomString> blobOrDataURLMap;
     bool useDataURLs = linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::DataURLForPastedImages);
-    for (const Ref<ArchiveResource>& subresource : markupAndArchive.archive->subresources()) {
+    for (Ref subresource : markupAndArchive.archive->subresources()) {
         auto& subresourceURL = subresource->url();
         if (!shouldReplaceSubresourceURLWithBlobDuringSanitization(subresourceURL))
             continue;

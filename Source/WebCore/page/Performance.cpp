@@ -622,7 +622,7 @@ void Performance::clearMeasures(const String& measureName)
 
 void Performance::removeAllObservers()
 {
-    for (auto& observer : m_observers)
+    for (Ref observer : m_observers)
         observer->disassociate();
     m_observers.clear();
 }
@@ -640,7 +640,7 @@ void Performance::unregisterPerformanceObserver(PerformanceObserver& observer)
 void Performance::queueEntry(PerformanceEntry& entry)
 {
     bool shouldScheduleTask = false;
-    for (auto& observer : m_observers) {
+    for (Ref observer : m_observers) {
         bool isObserverInterested = observer->typeFilter().contains(entry.performanceEntryType());
         if (entry.performanceEntryType() == PerformanceEntry::Type::Event && entry.duration() < observer->durationThreshold().milliseconds())
             isObserverInterested = false;

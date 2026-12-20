@@ -396,7 +396,7 @@ WebProcessPool::~WebProcessPool()
 
     m_messageReceiverMap.invalidate();
 
-    for (auto& supplement : borrow(m_supplements).values()) {
+    for (Ref supplement : borrow(m_supplements).values()) {
         supplement->processPoolDestroyed();
         supplement->clearProcessPool();
     }
@@ -1940,7 +1940,7 @@ void WebProcessPool::countWebPagesInAllProcessesForTesting(CompletionHandler<voi
     };
 
     Ref aggregator = ResultAggregator::create(WTF::move(completionHandler));
-    for (auto& process : borrow(m_processes)) {
+    for (Ref process : borrow(m_processes)) {
         process->sendWithAsyncReply(Messages::WebProcess::CountWebPagesForTesting(), [aggregator] (unsigned count) mutable {
             aggregator->addWebPageCount(count);
         });
@@ -2155,7 +2155,7 @@ void WebProcessPool::startMemorySampler(const double interval)
     WebMemorySampler::singleton()->start(interval);
 #endif
     
-    for (auto& process : borrow(m_processes)) {
+    for (Ref process : borrow(m_processes)) {
         if (!process->canSendMessage())
             continue;
 
@@ -3595,7 +3595,7 @@ void WebProcessPool::initializeAccessibilityIfNecessary()
     if (m_hasReceivedAXRequestInUIProcess)
         return;
 
-    for (auto& process : borrow(m_processes)) {
+    for (Ref process : borrow(m_processes)) {
         auto handleArray = SandboxExtension::createHandlesForMachLookup({ }, process->auditToken(), SandboxExtension::MachBootstrapOptions::EnableMachBootstrap);
         process->send(Messages::WebProcess::InitializeAccessibility(WTF::move(handleArray)), 0);
     }

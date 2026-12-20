@@ -44,7 +44,7 @@ AudioParamMap::~AudioParamMap() = default;
 void AudioParamMap::initializeMapLike(DOMMapAdapter& map)
 {
     for (auto& keyValue : m_map)
-        map.set<IDLDOMString, IDLInterface<AudioParam>>(keyValue.key, keyValue.value);
+        map.set<IDLDOMString, IDLInterface<AudioParam>>(keyValue.key, protect(keyValue.value));
 }
 
 void AudioParamMap::add(const String& name, Ref<AudioParam>&& param)

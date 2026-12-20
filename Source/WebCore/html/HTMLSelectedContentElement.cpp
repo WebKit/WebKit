@@ -115,7 +115,7 @@ void HTMLSelectedContentElement::updateFromOptions(const Vector<Ref<HTMLOptionEl
     ASSERT(document().settings().htmlEnhancedSelectMultipleAndListBoxEnabled());
 
     NodeVector clones;
-    for (auto& option : options)
+    for (Ref option : options)
         clones.append(option->cloneForSelectedContent());
     replaceChildrenWithoutValidityCheck(WTF::move(clones));
 }

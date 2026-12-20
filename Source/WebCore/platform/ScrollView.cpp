@@ -1435,13 +1435,13 @@ void ScrollView::frameRectsChanged()
 {
     if (platformWidget())
         return;
-    for (auto& child : m_children)
+    for (Ref child : m_children)
         child->frameRectsChanged();
 }
 
 void ScrollView::clipRectChanged()
 {
-    for (auto& child : m_children)
+    for (Ref child : m_children)
         child->clipRectChanged();
 }
 
@@ -1783,7 +1783,7 @@ void ScrollView::setParentVisible(bool visible)
     if (!isSelfVisible())
         return;
         
-    for (auto& child : m_children)
+    for (Ref child : m_children)
         child->setParentVisible(visible);
 }
 
@@ -1792,7 +1792,7 @@ void ScrollView::show()
     if (!isSelfVisible()) {
         setSelfVisible(true);
         if (isParentVisible()) {
-            for (auto& child : m_children)
+            for (Ref child : m_children)
                 child->setParentVisible(true);
         }
     }
@@ -1804,7 +1804,7 @@ void ScrollView::hide()
 {
     if (isSelfVisible()) {
         if (isParentVisible()) {
-            for (auto& child : m_children)
+            for (Ref child : m_children)
                 child->setParentVisible(false);
         }
         setSelfVisible(false);

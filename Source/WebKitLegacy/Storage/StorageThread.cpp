@@ -111,7 +111,7 @@ void StorageThread::performTerminate()
 
 void StorageThread::releaseFastMallocFreeMemoryInAllThreads()
 {
-    for (auto& thread : activeStorageThreads())
+    for (CheckedRef thread : activeStorageThreads())
         thread->dispatch(&WTF::releaseFastMallocFreeMemory);
 }
 

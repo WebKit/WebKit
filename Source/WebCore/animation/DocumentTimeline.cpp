@@ -202,7 +202,7 @@ void DocumentTimeline::removeReplacedAnimations()
     Vector<Ref<WebAnimation>> animationsToRemove;
 
     // When asked to remove replaced animations for a Document, doc, then for every animation, animation
-    for (auto& animation : m_animations) {
+    for (Ref animation : m_animations) {
         if (!animationCanBeRemoved(animation))
             continue;
 

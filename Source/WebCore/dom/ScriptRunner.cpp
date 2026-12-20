@@ -50,12 +50,12 @@ ScriptRunner::~ScriptRunner()
         UNUSED_PARAM(pendingScript);
         document->decrementLoadEventDelayCount();
     }
-    for (auto& pendingScript : m_scriptsToExecuteInOrder) {
+    for (Ref pendingScript : m_scriptsToExecuteInOrder) {
         if (pendingScript->watchingForLoad())
             pendingScript->clearClient();
         document->decrementLoadEventDelayCount();
     }
-    for (auto& pendingScript : m_pendingAsyncScripts) {
+    for (Ref pendingScript : m_pendingAsyncScripts) {
         if (pendingScript->watchingForLoad())
             pendingScript->clearClient();
         document->decrementLoadEventDelayCount();

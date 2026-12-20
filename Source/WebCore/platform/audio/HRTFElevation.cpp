@@ -302,8 +302,8 @@ std::unique_ptr<HRTFElevation> HRTFElevation::createByInterpolatingSlices(HRTFEl
     
     // Interpolate kernels of corresponding azimuths of the two elevations.
     for (unsigned i = 0; i < NumberOfTotalAzimuths; ++i) {
-        (*kernelListL)[i] = HRTFKernel::createInterpolatedKernel(kernelListL1->at(i).get(), kernelListL2->at(i).get(), x);
-        (*kernelListR)[i] = HRTFKernel::createInterpolatedKernel(kernelListR1->at(i).get(), kernelListR2->at(i).get(), x);
+        (*kernelListL)[i] = HRTFKernel::createInterpolatedKernel(protect(kernelListL1->at(i)).get(), protect(kernelListL2->at(i)).get(), x);
+        (*kernelListR)[i] = HRTFKernel::createInterpolatedKernel(protect(kernelListR1->at(i)).get(), protect(kernelListR2->at(i)).get(), x);
     }
 
     // Interpolate elevation angle.

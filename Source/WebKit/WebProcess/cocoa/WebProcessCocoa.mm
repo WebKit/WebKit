@@ -1151,7 +1151,7 @@ static NSURL *origin(WebPage& page)
 static Vector<String> activePagesOrigins(const HashMap<PageIdentifier, Ref<WebPage>>& pageMap)
 {
     Vector<String> origins;
-    for (auto& page : borrow(pageMap).values()) {
+    for (Ref page : borrow(pageMap).values()) {
         if (page->usesEphemeralSession())
             continue;
 
@@ -1465,7 +1465,7 @@ void WebProcess::setMediaAccessibilityPreferredCaptionDisplayMode(WebCore::Capti
 void WebProcess::updatePageAccessibilitySettings()
 {
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL) || ENABLE(ACCESSIBILITY_VIDEO_AUTOPLAY_CONTROL) || ENABLE(ACCESSIBILITY_NON_BLINKING_CURSOR)
-    for (auto& page : borrow(m_pageMap).values()) {
+    for (Ref page : borrow(m_pageMap).values()) {
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
         page->updateImageAnimationEnabled();
 #endif
@@ -1565,7 +1565,7 @@ void WebProcess::handlePreferenceChange(const String& domain, const String& key,
 
 void WebProcess::accessibilitySettingsDidChange()
 {
-    for (auto& page : borrow(m_pageMap).values())
+    for (Ref page : borrow(m_pageMap).values())
         page->accessibilitySettingsDidChange();
 }
 #endif
@@ -1628,7 +1628,7 @@ void WebProcess::setScreenProperties(WebCore::ScreenProperties&& properties)
 #endif
 
     WebCore::PlatformScreen::updateSingletonProperties(WTF::move(properties));
-    for (auto& page : borrow(m_pageMap).values())
+    for (Ref page : borrow(m_pageMap).values())
         page->screenPropertiesDidChange(affectsStyle);
 #if PLATFORM(MAC)
     updatePageScreenProperties();
@@ -1716,13 +1716,13 @@ void WebProcess::systemWillPowerOn()
 
 void WebProcess::systemWillSleep()
 {
-    for (auto& page : borrow(m_pageMap).values())
+    for (Ref page : borrow(m_pageMap).values())
         page->processSystemWillSleep();
 }
 
 void WebProcess::systemDidWake()
 {
-    for (auto& page : borrow(m_pageMap).values())
+    for (Ref page : borrow(m_pageMap).values())
         page->processSystemDidWake();
 }
 #endif
@@ -1876,7 +1876,7 @@ void WebProcess::initializeAccessibility(Vector<SandboxExtension::Handle>&& hand
 
     // Now that the accessibility server is registered, send any deferred
     // remote tokens so the UI process can resolve the remote elements.
-    for (auto& webPage : borrow(m_pageMap).values())
+    for (Ref webPage : borrow(m_pageMap).values())
         webPage->sendAccessibilityTokenIfNeeded();
 
     for (auto& extension : extensions)

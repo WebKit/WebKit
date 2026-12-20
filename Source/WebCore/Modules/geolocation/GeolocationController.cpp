@@ -58,7 +58,7 @@ GeolocationController::~GeolocationController()
 void GeolocationController::didNavigatePage()
 {
     while (!m_observers.isEmpty())
-        removeObserver(m_observers.begin()->get());
+        removeObserver(protect(m_observers.begin()->get()));
 }
 
 GeolocationClient& GeolocationController::client()

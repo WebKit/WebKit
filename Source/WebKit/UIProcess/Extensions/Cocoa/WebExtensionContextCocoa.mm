@@ -726,7 +726,7 @@ void WebExtensionContext::permissionsDidChange(PermissionNotification notificati
         // Fire the tab updated event for any tabs that match the changed patterns, now that the extension has / does not have permission to see the URL and title.
         constexpr auto changedProperties = OptionSet { WebExtensionTab::ChangedProperties::URL, WebExtensionTab::ChangedProperties::Title };
         for (Ref tab : openTabs()) {
-            for (auto& matchPattern : matchPatterns) {
+            for (Ref matchPattern : matchPatterns) {
                 if (matchPattern->matchesURL(tab->url()))
                     didChangeTabProperties(tab, changedProperties);
             }
@@ -739,7 +739,7 @@ void WebExtensionContext::permissionsDidChange(PermissionNotification notificati
 void WebExtensionContext::requestPermissionMatchPatterns(const MatchPatternSet& requestedMatchPatterns, RefPtr<WebExtensionTab> tab, CompletionHandler<void(MatchPatternSet&&, MatchPatternSet&&, WallTime expirationDate)>&& completionHandler, GrantOnCompletion grantOnCompletion, OptionSet<PermissionStateOptions> options)
 {
     MatchPatternSet neededMatchPatterns;
-    for (auto& pattern : requestedMatchPatterns) {
+    for (Ref pattern : requestedMatchPatterns) {
         if (needsPermission(pattern, tab.get(), options))
             neededMatchPatterns.addVoid(pattern);
     }
@@ -2268,7 +2268,7 @@ WebExtensionCommand* WebExtensionContext::command(NSEvent *event)
         return nullptr;
 
     for (auto& command : borrow(commands())) {
-        if (command->matchesEvent(event))
+        if (protect(command)->matchesEvent(event))
             return command.ptr();
     }
 
@@ -3841,7 +3841,7 @@ void WebExtensionContext::loadDeclarativeNetRequestRules(CompletionHandler<void(
                 allJSONData.get()[dynamicRulesetID] = dynamicRulesAsData;
 
             HashSet<double> dynamicRuleIDs;
-            for (const auto& rule : *rules)
+            for (Ref rule : *rules)
                 dynamicRuleIDs.add(*(rule->asObject()->getDouble("id"_s)));
 
             m_dynamicRulesIDs = WTF::move(dynamicRuleIDs);
@@ -3865,7 +3865,7 @@ void WebExtensionContext::loadDeclarativeNetRequestRules(CompletionHandler<void(
             allJSONData.get()[sessionRulesetID] = sessionRulesAsData;
 
         HashSet<double> sessionRuleIDs;
-        for (const auto& rule : *rules)
+        for (Ref rule : *rules)
             sessionRuleIDs.add(*(rule->asObject()->getDouble("id"_s)));
 
         m_sessionRulesIDs = WTF::move(sessionRuleIDs);

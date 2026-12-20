@@ -198,7 +198,7 @@ void TrackListBase::scheduleChangeEvent()
 
 bool TrackListBase::isAnyTrackEnabled() const
 {
-    for (auto& track : borrow(m_inbandTracks)) {
+    for (Ref track : borrow(m_inbandTracks)) {
         if (track->enabled())
             return true;
     }

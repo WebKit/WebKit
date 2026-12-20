@@ -471,7 +471,7 @@ void WebPageProxyTesting::storageAreaMapCount(CompletionHandler<void(uint64_t)>&
     Ref callbackAggregator = CallbackAggregator::create([totalCount, completionHandler = WTF::move(completionHandler)]() mutable {
         completionHandler(totalCount->value);
     });
-    for (auto& process : processPool->processes()) {
+    for (Ref process : processPool->processes()) {
         if (!process->pageCount())
             continue;
         process->sendWithAsyncReply(Messages::WebProcess::GetStorageAreaMapCountForTesting(), [totalCount, callbackAggregator](uint64_t count) {

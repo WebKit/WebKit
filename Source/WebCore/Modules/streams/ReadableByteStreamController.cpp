@@ -582,7 +582,7 @@ bool ReadableByteStreamController::fillPullIntoDescriptorFromQueue(PullIntoDescr
         auto& headOfQueue = m_queue.first();
         size_t bytesToCopy = std::min(totalBytesToCopyRemaining, headOfQueue.byteLength);
         size_t destStart = pullInto.byteOffset + pullInto.bytesFilled;
-        copyDataBlockBytes(pullInto.buffer.get(), destStart, headOfQueue.buffer.get(), headOfQueue.byteOffset, bytesToCopy);
+        copyDataBlockBytes(protect(pullInto.buffer).get(), destStart, protect(headOfQueue.buffer).get(), headOfQueue.byteOffset, bytesToCopy);
         if (headOfQueue.byteLength == bytesToCopy)
             m_queue.takeFirst();
         else {

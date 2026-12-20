@@ -585,7 +585,7 @@ void MemoryCache::removeResourcesWithOrigins(PAL::SessionID sessionID, const Has
 
     HashSet<String> originPartitions;
 
-    for (auto& origin : origins) {
+    for (Ref origin : origins) {
         RegistrableDomain domain = RegistrableDomain::uncheckedCreateFromHost(origin->host());
         originPartitions.add(domain.isEmpty() ? emptyString() : domain.string());
     }
@@ -726,7 +726,7 @@ MemoryCache::Statistics MemoryCache::getStatistics()
     Statistics stats;
 
     for (auto& resources : borrow(m_sessionResources).values()) {
-        for (auto& resource : resources->values()) {
+        for (RefPtr resource : resources->values()) {
             switch (resource->type()) {
             case CachedResource::Type::ImageResource:
                 stats.images.addResource(*resource);

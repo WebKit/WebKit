@@ -37,6 +37,7 @@
 #include "Event.h"
 #include "EventTarget.h"
 #include "JSEventListener.h"
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/MainThread.h>
 #include <wtf/NeverDestroyed.h>
@@ -121,7 +122,7 @@ void EventListenerMap::clear()
     Locker locker { m_lock };
 
     for (auto& entry : m_entries) {
-        for (auto& listener : entry.second)
+        for (Ref listener : entry.second)
             listener->markAsRemoved();
     }
 
@@ -133,9 +134,9 @@ void EventListenerMap::clearEntriesForTearDown(const EventTarget& owner)
     releaseAssertOrSetThreadUID();
 
     for (auto& entry : m_entries) {
-        for (auto& listener : entry.second) {
+        for (auto& listener : borrow(entry.second)) {
             if (listener->hasAbortSignal()) [[unlikely]]
-                listener->removeAbortAlgorithm(&owner);
+                protect(listener)->removeAbortAlgorithm(&owner);
         }
     }
 

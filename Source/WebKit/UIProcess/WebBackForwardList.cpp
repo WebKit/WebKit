@@ -64,7 +64,7 @@ static inline void setBackForwardItemIdentifiers(FrameState& frameState, BackFor
 {
     frameState.itemID = itemID;
     frameState.frameItemID = BackForwardFrameItemIdentifier::generate();
-    for (auto& child : borrow(frameState.children))
+    for (Ref child : borrow(frameState.children))
         setBackForwardItemIdentifiers(child, itemID);
 }
 
@@ -72,7 +72,7 @@ static void collectFrameItemIDs(const FrameState& frameState, HashSet<BackForwar
 {
     if (auto& frameItemID = frameState.frameItemID)
         frameItemIDs.add(*frameItemID);
-    for (auto& child : borrow(frameState.children))
+    for (Ref child : borrow(frameState.children))
         collectFrameItemIDs(child, frameItemIDs);
 }
 

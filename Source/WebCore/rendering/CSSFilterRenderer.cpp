@@ -237,7 +237,7 @@ OptionSet<FilterRenderingMode> CSSFilterRenderer::supportedFilterRenderingModes(
 {
     OptionSet<FilterRenderingMode> modes = allFilterRenderingModes;
 
-    for (auto& function : m_functions)
+    for (Ref function : m_functions)
         modes = modes & function->supportedFilterRenderingModes(preferredFilterRenderingModes);
 
     ASSERT(modes);
@@ -316,7 +316,7 @@ RefPtr<FilterImage> CSSFilterRenderer::apply(FilterImage* sourceImage, FilterRes
     LOG_WITH_STREAM(Filters, stream << "\nCSSFilterRenderer " << this << " apply - filterRegion " << filterRegion() << " scale " << filterScale());
     RefPtr<FilterImage> result = sourceImage;
 
-    for (auto& function : m_functions) {
+    for (Ref function : m_functions) {
         result = function->apply(*this, *result, results);
         if (!result)
             return nullptr;
@@ -332,7 +332,7 @@ FilterStyleVector CSSFilterRenderer::createFilterStyles(GraphicsContext& context
     FilterStyleVector styles;
     FilterStyle lastStyle = sourceStyle;
 
-    for (auto& function : m_functions) {
+    for (Ref function : m_functions) {
         if (function->filterType() == FilterEffect::Type::SourceGraphic)
             continue;
 
@@ -436,7 +436,7 @@ TextStream& CSSFilterRenderer::externalRepresentation(TextStream& ts, FilterRepr
             ++it;
 
         TextStream::IndentScope indentScope(ts, level++);
-        function->externalRepresentation(ts, representation);
+        protect(function)->externalRepresentation(ts, representation);
     }
 
     return ts;

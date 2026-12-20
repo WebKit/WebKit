@@ -57,7 +57,7 @@ CSSFontFaceSet::~CSSFontFaceSet()
         face->removeClient(*this);
 
     for (auto& pair : m_locallyInstalledFacesLookupTable) {
-        for (auto& face : pair.value)
+        for (Ref face : pair.value)
             face->removeClient(*this);
     }
 }
@@ -293,7 +293,7 @@ CSSFontFace* CSSFontFaceSet::lookUpByCSSConnection(StyleRuleFontFace& target)
 void CSSFontFaceSet::purge()
 {
     Vector<Ref<CSSFontFace>> toRemove;
-    for (auto& face : m_faces) {
+    for (Ref face : m_faces) {
         if (face->purgeable())
             toRemove.append(face.copyRef());
     }
@@ -310,7 +310,7 @@ void CSSFontFaceSet::emptyCaches()
 
 void CSSFontFaceSet::clear()
 {
-    for (auto& face : m_faces)
+    for (Ref face : m_faces)
         face->removeClient(*this);
     m_faces.clear();
     m_facesLookupTable.clear();

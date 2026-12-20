@@ -120,7 +120,7 @@ static String expressionForEvaluatingCommand(const String& command, Vector<Ref<J
 {
     StringBuilder expression;
     expression.append("InspectorFrontendAPI.dispatch([\""_s, command, '"');
-    for (auto& argument : arguments) {
+    for (Ref argument : arguments) {
         expression.append(", "_s);
         argument->writeJSON(expression);
     }

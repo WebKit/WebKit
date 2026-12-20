@@ -615,7 +615,7 @@ bool WebExtensionContext::removePermissionMatchPatterns(PermissionMatchPatternsM
             return false;
         }
 
-        for (auto& patternToRemove : matchPatternsToRemove) {
+        for (Ref patternToRemove : matchPatternsToRemove) {
             Ref pattern = entry.key;
             if (patternToRemove->matchesPattern(pattern, WebExtensionMatchPattern::Options::IgnorePaths)) {
                 removedMatchPatterns.add(pattern);
@@ -646,7 +646,7 @@ bool WebExtensionContext::removeGrantedPermissionMatchPatterns(MatchPatternSet& 
         if (!temporaryPattern)
             continue;
 
-        for (auto& pattern : matchPatternsToRemove) {
+        for (Ref pattern : matchPatternsToRemove) {
             if (pattern->matchesPattern(*temporaryPattern, WebExtensionMatchPattern::Options::IgnorePaths)) {
                 tab->setTemporaryPermissionMatchPattern(nullptr);
                 removeInjectedContent(tab);
@@ -884,7 +884,7 @@ bool WebExtensionContext::hasPermissions(PermissionsSet permissions, MatchPatter
 
     for (auto& pattern : matchPatterns) {
         bool matchFound = false;
-        for (auto& grantedPattern : currentPermissionMatchPatterns()) {
+        for (Ref grantedPattern : currentPermissionMatchPatterns()) {
             if (grantedPattern->matchesPattern(pattern, { WebExtensionMatchPattern::Options::IgnorePaths })) {
                 matchFound = true;
                 break;
@@ -1320,7 +1320,7 @@ void WebExtensionContext::addInjectedContent(const InjectedContentVector& inject
             removeInjectedContent(pattern);
     }
 
-    for (auto& pattern : grantedMatchPatterns)
+    for (Ref pattern : grantedMatchPatterns)
         addInjectedContent(injectedContents, pattern);
 }
 
@@ -1449,7 +1449,7 @@ void WebExtensionContext::addInjectedContent(const InjectedContentVector& inject
     for (auto& injectedContentData : borrow(injectedContents)) {
         HashSet<String> includeMatchPatternsSet;
 
-        for (auto& includeMatchPattern : injectedContentData.includeMatchPatterns) {
+        for (Ref includeMatchPattern : injectedContentData.includeMatchPatterns) {
             // Paths are not matched here since all we need to match at this point is scheme and host.
             // The path matching will happen in WebKit when deciding to inject content into a frame.
 
@@ -1585,12 +1585,12 @@ void WebExtensionContext::addInjectedContent(WebUserContentControllerProxy& user
         return;
 
     for (auto& entry : borrow(m_injectedScriptsPerPatternMap)) {
-        for (auto& userScript : borrow(entry.value))
+        for (Ref userScript : borrow(entry.value))
             userContentController.addUserScript(userScript, InjectUserScriptImmediately::Yes);
     }
 
     for (auto& entry : borrow(m_injectedStyleSheetsPerPatternMap)) {
-        for (auto& userStyleSheet : borrow(entry.value))
+        for (Ref userStyleSheet : borrow(entry.value))
             userContentController.addUserStyleSheet(userStyleSheet);
     }
 }
@@ -1676,7 +1676,7 @@ void WebExtensionContext::removeInjectedContent(const MatchPatternSet& removedMa
     if (!isLoaded())
         return;
 
-    for (auto& removedPattern : removedMatchPatterns)
+    for (Ref removedPattern : removedMatchPatterns)
         removeInjectedContent(removedPattern);
 
     // If "all hosts" was removed, then we need to add back any individual granted hosts,

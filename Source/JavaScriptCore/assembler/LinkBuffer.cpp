@@ -547,9 +547,9 @@ void LinkBuffer::performFinalization()
 #if ENABLE(MPROTECT_RX_TO_RWX)
     ExecutableAllocator::singleton().startWriting(code(), m_size);
 #endif
-    for (auto& task : m_linkTasks)
+    for (Ref task : m_linkTasks)
         task->run(*this);
-    for (auto& task : m_lateLinkTasks)
+    for (Ref task : m_lateLinkTasks)
         task->run(*this);
 #if ENABLE(MPROTECT_RX_TO_RWX)
     ExecutableAllocator::singleton().finishWriting(code(), m_size);

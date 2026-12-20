@@ -435,7 +435,7 @@ ExceptionOr<void> AudioNode::setChannelInterpretation(ChannelInterpretation inte
 
 void AudioNode::updateChannelsForInputs()
 {
-    for (auto& input : m_inputs)
+    for (Ref input : m_inputs)
         input->markRenderingStateAsDirty();
 }
 

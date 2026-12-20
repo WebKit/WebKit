@@ -96,7 +96,7 @@ static std::optional<SpeculationRules::DocumentPredicate> parseDocumentPredicate
     if (andValue && andValue->type() == JSON::Value::Type::Array) {
         if (auto array = andValue->asArray()) {
             SpeculationRules::Conjunction conjunction;
-            for (auto& item : *array) {
+            for (Ref item : *array) {
                 auto clauseObject = item->asObject();
                 if (!clauseObject)
                     return std::nullopt;
@@ -113,7 +113,7 @@ static std::optional<SpeculationRules::DocumentPredicate> parseDocumentPredicate
     if (orValue && orValue->type() == JSON::Value::Type::Array) {
         if (auto array = orValue->asArray()) {
             SpeculationRules::Disjunction disjunction;
-            for (auto& item : *array) {
+            for (Ref item : *array) {
                 auto clauseObject = item->asObject();
                 if (!clauseObject)
                     return std::nullopt;
@@ -334,7 +334,7 @@ static std::optional<Vector<SpeculationRules::Rule>> parseRules(const JSON::Obje
         return Vector<SpeculationRules::Rule> { };
 
     Vector<SpeculationRules::Rule> rules;
-    for (auto& item : *array) {
+    for (Ref item : *array) {
         // 8.1.1 If parsed[type] is a list, then for each rule of parsed[type]:
         auto ruleObject = item->asObject();
         if (!ruleObject)

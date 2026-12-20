@@ -210,7 +210,7 @@ ExceptionOr<void> WebXRSession::updateRenderState(const XRRenderStateInit& newSt
     // https://www.w3.org/TR/webxrlayers-1/#updaterenderstatechanges
 #if ENABLE(WEBXR_LAYERS)
     else if (newState.layers) {
-        for (auto& layer : borrow(*newState.layers)) {
+        for (Ref layer : borrow(*newState.layers)) {
             if (layer->isDestroyed())
                 return Exception { ExceptionCode::InvalidStateError, "Cannot set a destroyed layer in the layers list."_s };
         }

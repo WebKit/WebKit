@@ -1825,7 +1825,7 @@ bool AccessibilityNodeObject::showsCursorOnHover() const
             Ref matchResult = ruleCollector.releaseMatchResult();
 
             for (const auto& matchedProperties : borrow(matchResult->authorDeclarations)) {
-                if (std::optional cursorType = cursorTypeFrom(matchedProperties.properties))
+                if (std::optional cursorType = cursorTypeFrom(protect(matchedProperties.properties)))
                     return *cursorType == CursorType::Pointer;
             }
         }
@@ -2209,7 +2209,7 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityNodeObject::cells()
     // row * columns may not be exactly correct when considering things
     // like rowspan / colspan, but it should be close enough.
     AXCoreObject::AccessibilityChildrenVector cells(ReserveCapacityTag { }, rareData->rowCount() * rareData->columnCount());
-    for (const auto& row : rareData->tableRows())
+    for (Ref row : rareData->tableRows())
         cells.appendVector(row->unignoredChildren());
     return cells;
 }
@@ -2268,7 +2268,7 @@ void AccessibilityNodeObject::updateRowDescendantRoles()
     if (!rareData)
         return;
 
-    for (const auto& row : rareData->tableRows()) {
+    for (Ref row : rareData->tableRows()) {
         downcast<AccessibilityObject>(row.get()).updateRole();
         for (const auto& cell : row->unignoredChildren())
             downcast<AccessibilityObject>(cell.get()).updateRole();
@@ -3427,7 +3427,7 @@ String AccessibilityNodeObject::textForLabelElements(Vector<Ref<HTMLElement>>&& 
         || thisElement->hasAttributeWithoutSynchronization(aria_labeledbyAttr));
 
     WeakPtr cache = axObjectCache();
-    for (auto& labelElement : borrow(labelElements)) {
+    for (Ref labelElement : borrow(labelElements)) {
         RefPtr label = cache ? protect(cache)->getOrCreate(labelElement.get()) : nullptr;
         if (!label)
             continue;
@@ -4796,7 +4796,7 @@ String AccessibilityNodeObject::accessibilityDescriptionForChildren() const
 String AccessibilityNodeObject::descriptionForElements(const Vector<Ref<Element>>& elements) const
 {
     StringBuilder builder;
-    for (auto& element : borrow(elements)) {
+    for (Ref element : borrow(elements)) {
         // This is the aria-labelledby / aria-describedby traversal, so descend into containers
         // such as lists and tables to match the spec.
         appendNameToStringBuilder(builder, accessibleNameForNode(element.get(), protect(node()), DescendIntoContainers::Yes));
@@ -5103,7 +5103,7 @@ void AccessibilityNodeObject::setSelectedChildren(const AccessibilityChildrenVec
             child->setSelected(false);
     }
 
-    for (const auto& object : borrow(children)) {
+    for (Ref object : borrow(children)) {
         if (object->isListBoxOption())
             object->setSelected(true);
     }
@@ -5176,7 +5176,7 @@ static bool childrenContainOnlyStaticText(const AccessibilityObject::Accessibili
         if (child->role() == AccessibilityRole::StaticText)
             continue;
         if (child->isGroup()) {
-            if (!childrenContainOnlyStaticText(child->unignoredChildren()))
+            if (!childrenContainOnlyStaticText(protect(child)->unignoredChildren()))
                 return false;
         } else
             return false;

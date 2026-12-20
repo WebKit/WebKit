@@ -302,7 +302,7 @@ void IDBTransaction::abortOnServerAndCancelRequests(IDBClient::TransactionOperat
 
     abortInProgressOperations(error);
 
-    for (auto& operation : m_abortQueue) {
+    for (Ref operation : m_abortQueue) {
         m_transactionOperationsInProgressQueue.append(operation.copyRef());
         operation->doComplete(IDBResultData::error(operation->identifier(), error));
         m_currentlyCompletingRequest = nullptr;

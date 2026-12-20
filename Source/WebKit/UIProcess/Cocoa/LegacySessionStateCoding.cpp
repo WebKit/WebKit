@@ -319,7 +319,7 @@ static void encodeFrameStateNode(HistoryEntryDataEncoder& encoder, const FrameSt
 {
     encoder << static_cast<uint64_t>(frameState.children.size());
 
-    for (auto& childFrameState : borrow(frameState.children)) {
+    for (Ref childFrameState : borrow(frameState.children)) {
         encoder << childFrameState->originalURLString;
         encoder << childFrameState->urlString;
 
@@ -450,7 +450,7 @@ static RetainPtr<CFDictionaryRef> encodeSessionHistory(const BackForwardListStat
         }).get()));
 
         // We allow the first item to be unlimited in size. We refrain from serializing the data for subsequent items if they would cause us to trip over the maximumSessionStateDataSize limit.
-        if (auto data = totalDataSize <= maximumSessionStateDataSize ? encodeSessionHistoryEntryData(frameState) : nullptr) {
+        if (auto data = totalDataSize <= maximumSessionStateDataSize ? encodeSessionHistoryEntryData(protect(frameState)) : nullptr) {
             totalDataSize += CFDataGetLength(data.get());
             if (totalDataSize <= maximumSessionStateDataSize || !CFArrayGetCount(entries.get()))
                 CFDictionarySetValue(entryDictionary.get(), sessionHistoryEntryDataKey, data.get());

@@ -92,7 +92,7 @@ Ref<AbortSignal> AbortSignal::any(ScriptExecutionContext& context, const Vector<
     }
 
     resultSignal->markAsDependent();
-    for (auto& signal : signals)
+    for (Ref signal : signals)
         resultSignal->addSourceSignal(signal);
 
     return resultSignal;

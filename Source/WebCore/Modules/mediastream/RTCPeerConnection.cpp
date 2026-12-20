@@ -294,7 +294,7 @@ void RTCPeerConnection::createOffer(RTCOfferOptions&& options, Ref<DeferredPromi
     // https://www.w3.org/TR/webrtc/#legacy-configuration-extensions
     auto needsReceiveOnlyTransceiver = [&](auto option, auto&& trackKind) -> bool {
         if (!option) {
-            for (auto& transceiver : currentTransceivers()) {
+            for (Ref transceiver : currentTransceivers()) {
                 if (transceiver->stopped())
                     continue;
                 if (transceiver->sender().trackKind() != trackKind)
@@ -307,7 +307,7 @@ void RTCPeerConnection::createOffer(RTCOfferOptions&& options, Ref<DeferredPromi
             return false;
         }
 
-        for (auto& transceiver : currentTransceivers()) {
+        for (Ref transceiver : currentTransceivers()) {
             if (transceiver->stopped())
                 continue;
             if (transceiver->sender().trackKind() != trackKind)
@@ -654,7 +654,7 @@ ExceptionOr<Vector<MediaEndpointConfiguration::CertificatePEM>> RTCPeerConnectio
 
     Vector<MediaEndpointConfiguration::CertificatePEM> certificates(ReserveCapacityTag { }, configuration.certificates.size());
     for (auto& certificate : borrow(configuration.certificates)) {
-        if (!origin->isSameOriginAs(certificate->origin()))
+        if (!origin->isSameOriginAs(protect(certificate->origin())))
             return Exception { ExceptionCode::InvalidAccessError, "Certificate does not have a valid origin"_s };
 
         if (currentMilliSeconds > certificate->expires())
@@ -818,10 +818,10 @@ bool RTCPeerConnection::doClose()
     m_iceConnectionState = RTCIceConnectionState::Closed;
     m_signalingState = RTCSignalingState::Closed;
 
-    for (auto& transceiver : m_transceiverSet.list()) {
+    for (Ref transceiver : m_transceiverSet.list()) {
         transceiver->stop();
-        transceiver->sender().stop();
-        transceiver->receiver().stop();
+        protect(transceiver->sender())->stop();
+        protect(transceiver->receiver())->stop();
     }
     m_operations.clear();
 

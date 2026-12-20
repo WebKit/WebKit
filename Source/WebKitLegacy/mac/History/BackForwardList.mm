@@ -132,7 +132,7 @@ void BackForwardList::backListWithLimit(int limit, Vector<Ref<WebCore::HistoryIt
     if (m_current != NoCurrentItemIndex) {
         unsigned first = std::max(static_cast<int>(m_current) - limit, 0);
         for (; first < m_current; ++first)
-            list.append(m_entries[first].get());
+            list.append(protect(m_entries[first]).get());
     }
 }
 
@@ -148,7 +148,7 @@ void BackForwardList::forwardListWithLimit(int limit, Vector<Ref<WebCore::Histor
         int last = std::min(m_current + limit, lastEntry);
         limit = m_current + 1;
         for (; limit <= last; ++limit)
-            list.append(m_entries[limit].get());
+            list.append(protect(m_entries[limit]).get());
     }
 }
 

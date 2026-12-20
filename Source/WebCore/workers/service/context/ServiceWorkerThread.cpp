@@ -264,7 +264,7 @@ void ServiceWorkerThread::queueTaskToFireInstallEvent()
 
         installEvent->whenAllExtendLifetimePromisesAreSettled([weakThis = WTF::move(weakThis)](HashSet<Ref<DOMPromise>>&& extendLifetimePromises) mutable {
             bool hasRejectedAnyPromise = false;
-            for (auto& promise : extendLifetimePromises) {
+            for (Ref promise : extendLifetimePromises) {
                 if (promise->status() == DOMPromise::Status::Rejected) {
                     hasRejectedAnyPromise = true;
                     break;
@@ -321,7 +321,7 @@ void ServiceWorkerThread::queueTaskToFirePushEvent(std::optional<Vector<uint8_t>
 
         pushEvent->whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = protect(serviceWorkerGlobalScope), eventCreationTime = pushEvent->timeStamp(), callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
             bool hasRejectedAnyPromise = false;
-            for (auto& promise : extendLifetimePromises) {
+            for (Ref promise : extendLifetimePromises) {
                 if (promise->status() == DOMPromise::Status::Rejected) {
                     hasRejectedAnyPromise = true;
                     break;
@@ -357,7 +357,7 @@ void ServiceWorkerThread::queueTaskToFireDeclarativePushEvent(NotificationPayloa
             serviceWorkerGlobalScope->clearDeclarativePushEvent();
 
             bool hasRejectedAnyPromise = false;
-            for (auto& promise : extendLifetimePromises) {
+            for (Ref promise : extendLifetimePromises) {
                 if (promise->status() == DOMPromise::Status::Rejected) {
                     hasRejectedAnyPromise = true;
                     break;
@@ -439,7 +439,7 @@ void ServiceWorkerThread::queueTaskToFireNotificationEvent(NotificationData&& da
 
         notificationEvent->whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = Ref { serviceWorkerGlobalScope }, callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
             bool success = true;
-            for (auto& promise : extendLifetimePromises) {
+            for (Ref promise : extendLifetimePromises) {
                 if (promise->status() == DOMPromise::Status::Rejected) {
                     success = false;
                     break;
@@ -478,7 +478,7 @@ void ServiceWorkerThread::queueTaskToFireBackgroundFetchEvent(BackgroundFetchInf
 
         event->whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = Ref { serviceWorkerGlobalScope }, callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
             bool success = true;
-            for (auto& promise : extendLifetimePromises) {
+            for (Ref promise : extendLifetimePromises) {
                 if (promise->status() == DOMPromise::Status::Rejected) {
                     success = false;
                     break;
@@ -504,7 +504,7 @@ void ServiceWorkerThread::queueTaskToFireBackgroundFetchClickEvent(BackgroundFet
 
         event->whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = Ref { serviceWorkerGlobalScope }, callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
             bool success = true;
-            for (auto& promise : extendLifetimePromises) {
+            for (Ref promise : extendLifetimePromises) {
                 if (promise->status() == DOMPromise::Status::Rejected) {
                     success = false;
                     break;

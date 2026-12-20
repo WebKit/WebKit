@@ -159,7 +159,7 @@ bool MachineThreads::tryCopyOtherThreadStacks(const AbstractLocker& locker, void
         ThreadSuspendLocker threadSuspendLocker;
         {
             unsigned index = 0;
-            for (const Ref<Thread>& thread : threads) {
+            for (Ref thread : threads) {
                 if (thread.ptr() != &currentThread
                     && thread.ptr() != &conductorThread) {
                     auto result = thread->suspend(threadSuspendLocker);
@@ -181,7 +181,7 @@ bool MachineThreads::tryCopyOtherThreadStacks(const AbstractLocker& locker, void
 
         {
             unsigned index = 0;
-            for (auto& thread : threads) {
+            for (Ref thread : threads) {
                 if (isSuspended.get(index))
                     tryCopyOtherThreadStack(threadSuspendLocker, thread.get(), buffer, capacity, size);
                 ++index;
@@ -190,7 +190,7 @@ bool MachineThreads::tryCopyOtherThreadStacks(const AbstractLocker& locker, void
 
         {
             unsigned index = 0;
-            for (auto& thread : threads) {
+            for (Ref thread : threads) {
                 if (isSuspended.get(index))
                     thread->resume(threadSuspendLocker);
                 ++index;

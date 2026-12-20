@@ -49,7 +49,7 @@ public:
     {
         if (RefPtr defaultInstance = m_defaultInstance)
             function(*defaultInstance);
-        for (auto& instance : borrow(m_otherInstances))
+        for (Ref instance : borrow(m_otherInstances))
             function(instance.get());
     }
 

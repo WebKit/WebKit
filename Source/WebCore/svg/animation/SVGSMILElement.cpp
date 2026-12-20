@@ -657,7 +657,7 @@ void SVGSMILElement::disconnectConditions()
             condition.m_eventListener = nullptr;
         } else if (condition.m_type == Condition::Type::Syncbase) {
             if (condition.m_syncbase)
-                downcast<SVGSMILElement>(condition.m_syncbase.get())->removeTimeDependent(this);
+                protect(downcast<SVGSMILElement>(condition.m_syncbase))->removeTimeDependent(this);
         }
         condition.m_syncbase = nullptr;
     }

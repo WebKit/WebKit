@@ -443,7 +443,7 @@ void PlatformCALayerRemote::setSublayers(const PlatformCALayerList& list)
     removeAllSublayers();
     m_children = list;
 
-    for (const auto& layer : borrow(list)) {
+    for (RefPtr layer : borrow(list)) {
         layer->removeFromSuperlayer();
         downcast<PlatformCALayerRemote>(*layer).m_superlayer = *this;
     }

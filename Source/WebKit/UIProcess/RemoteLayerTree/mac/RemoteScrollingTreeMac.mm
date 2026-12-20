@@ -553,7 +553,7 @@ static void collectHitTestableScrollbarLayers(const ScrollingTreeNode& node, Has
             scrollbarLayers.add(WTF::move(layer));
     }
 
-    for (const Ref<ScrollingTreeNode>& child : node.children())
+    for (Ref child : node.children())
         collectHitTestableScrollbarLayers(child, scrollbarLayers);
 }
 
