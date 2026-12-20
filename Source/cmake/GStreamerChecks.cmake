@@ -8,8 +8,10 @@ if (USE_GSTREAMER)
           endif ()
       else ()
           set(GSTREAMER_COMPONENTS app pbutils)
+          set(GSTREAMER_OPTIONAL_COMPONENTS "")
           if (ENABLE_VIDEO)
-              list(APPEND GSTREAMER_COMPONENTS video mpegts tag gl)
+              list(APPEND GSTREAMER_COMPONENTS video tag)
+              list(APPEND GSTREAMER_OPTIONAL_COMPONENTS mpegts gl)
           endif ()
 
           if (ENABLE_WEB_AUDIO)
@@ -17,10 +19,12 @@ if (USE_GSTREAMER)
           endif ()
 
           if (USE_GSTREAMER_WEBRTC)
-              list(APPEND GSTREAMER_COMPONENTS webrtc)
+              list(APPEND GSTREAMER_OPTIONAL_COMPONENTS webrtc)
           endif ()
 
-          find_package(GStreamer 1.18.4 REQUIRED COMPONENTS ${GSTREAMER_COMPONENTS})
+          find_package(GStreamer 1.18.4 REQUIRED
+              COMPONENTS ${GSTREAMER_COMPONENTS}
+              OPTIONAL_COMPONENTS ${GSTREAMER_OPTIONAL_COMPONENTS})
 
           if (ENABLE_WEB_AUDIO)
               if (NOT PC_GSTREAMER_AUDIO_FOUND OR NOT PC_GSTREAMER_FFT_FOUND)
