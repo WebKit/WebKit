@@ -2135,7 +2135,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/ContextMenu.h
     platform/ContextMenuItem.h
     platform/Cookie.h
-    platform/CountedUserActivity.h
     platform/Cursor.h
     platform/DataListSuggestionPicker.h
     platform/DataListSuggestionsClient.h
