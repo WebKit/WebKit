@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script>
+// This document runs with an opaque origin inside <iframe sandbox="allow-scripts">.
+// It creates a CROSS-SITE nested sandboxed iframe (served from localhost while the
+// embedder is 127.0.0.1), so under site isolation the nested frame is a RemoteFrame
+// in this process. It then mutates that iframe's sandbox attribute (loosen, then
+// remove) and re-navigates it cross-site. Correct behavior: the nested document
+// stays sandboxed on the second navigation because the embedder's sandbox flags are
+// re-unioned and propagated to the nested frame's process. See rdar://183142030.
+var crossSiteBase = "http://localhost:8000/security/resources/sandboxed-iframe-nested-cross-site-attribute-mutation-reinherit-probe.html";
+
+window.onload = function () {
+    var nested = document.createElement("iframe");
+    nested.setAttribute("sandbox", "allow-scripts");
+    nested.src = crossSiteBase + "?phase=1";
+    nested.onload = function onFirstLoad() {
+        nested.onload = null;
+        // Attempt to escape: loosen the inherited restrictions, then remove the
+        // attribute entirely, before re-navigating cross-site.
+        nested.setAttribute("sandbox", "allow-scripts allow-same-origin allow-top-navigation");
+        nested.removeAttribute("sandbox");
+        nested.src = crossSiteBase + "?phase=2";
+    };
+    document.body.appendChild(nested);
+};
+</script>
+</head>
+<body>
+</body>
+</html>

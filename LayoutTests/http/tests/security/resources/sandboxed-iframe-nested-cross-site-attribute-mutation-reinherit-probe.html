@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script>
+// Probe document for the cross-site nested sandbox re-inheritance test. It is
+// loaded from localhost (cross-site to the 127.0.0.1 embedder) and reports whether
+// it can touch persistent storage. When correctly sandboxed (opaque origin), the
+// localStorage getter throws and access is denied. When the sandbox has been
+// escaped, the probe runs with its real localhost origin and localStorage succeeds.
+// See rdar://183142030.
+var phaseMatch = /phase=(\d)/.exec(location.search);
+var phase = phaseMatch ? phaseMatch[1] : "0";
+
+var canStorage = false;
+try {
+    localStorage.setItem("x", "1");
+    localStorage.removeItem("x");
+    canStorage = true;
+} catch (e) {
+    canStorage = false;
+}
+
+window.top.postMessage("phase" + phase + ":storage=" + canStorage, "*");
+</script>
+</head>
+<body>
+</body>
+</html>
