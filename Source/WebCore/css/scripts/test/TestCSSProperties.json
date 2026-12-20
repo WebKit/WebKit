@@ -214,6 +214,23 @@
                 "parser": "<number>#"
             }
         },
+        "background-coordinated-value-list-property-test-settings-flag": {
+            "animation-type": "discrete",
+            "initial": "0",
+            "codegen-properties": {
+                "settings-flag": "cssSettingsCoordinatedValueListEnabled",
+                "coordinated-value-list": {
+                    "item-type": "Style::Number<>"
+                },
+                "computed": {
+                    "value": {
+                        "container": "opaque",
+                        "path": ["coordinateValueList", "aggregates"]
+                    }
+                },
+                "parser": "<number>#"
+            }
+        },
         "test-numeric-value-range": {
             "animation-type": "discrete",
             "initial": "0",
@@ -1860,6 +1877,21 @@
                         "path": ["level1"],
                         "kind": "raw",
                         "type": "Style::TestRaw"
+                    }
+                }
+            }
+        },
+        "test-render-style-storage-one-level-settings-flag": {
+            "animation-type": "discrete",
+            "initial": "0",
+            "codegen-properties": {
+                "settings-flag": "cssSettingsRenderStyleStorageEnabled",
+                "parser": "<number>",
+                "computed": {
+                    "value": {
+                        "path": ["level1"],
+                        "kind": "value",
+                        "type": "Style::Number<>"
                     }
                 }
             }
