@@ -35,6 +35,7 @@
 #import "DaemonUtilities.h"
 #import "LogInitialization.h"
 #import "Logging.h"
+#import "MessageNames.h"
 #import "WebPushDaemon.h"
 #import <Foundation/Foundation.h>
 #import <WebCore/LogInitialization.h>
@@ -153,6 +154,8 @@ int WebPushDaemonMain(int argc, char** argv)
 {
     @autoreleasepool {
         WTF::initializeMainThread();
+        // It decodes every request as an IPC message.
+        IPC::setMessageTable(IPC::completeMessageTable());
 
         auto transaction = adoptOSObject(os_transaction_create("com.apple.webkit.webpushd.push-service-main"));
         auto peerEntitlementName = entitlementName;

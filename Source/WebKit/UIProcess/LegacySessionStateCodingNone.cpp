@@ -32,6 +32,7 @@
 #include "Encoder.h"
 #include "MessageNames.h"
 #include "SessionState.h"
+#include "UIProcessInitialization.h"
 
 namespace WebKit {
 
@@ -47,6 +48,8 @@ RefPtr<API::Data> encodeLegacySessionState(const SessionState& sessionState)
 
 bool decodeLegacySessionState(std::span<const uint8_t> data, SessionState& sessionState)
 {
+    // WKSessionStateCreateFromData() needs no data store or pool.
+    UIProcess::installMessageTable();
     auto decoder = IPC::Decoder::create(data, { });
     if (!decoder)
         return false;

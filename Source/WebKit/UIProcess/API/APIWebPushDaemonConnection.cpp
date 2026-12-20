@@ -28,6 +28,7 @@
 
 #include "MessageSenderInlines.h"
 #include "PushClientConnectionMessages.h"
+#include "UIProcessInitialization.h"
 #include "WebPushMessage.h"
 #include <WebCore/ExceptionData.h>
 #include <WebCore/NotificationData.h>
@@ -45,6 +46,8 @@ WebPushDaemonConnection::WebPushDaemonConnection(const WTF::String& machServiceN
     : m_connection(WebKit::WebPushD::Connection::create(makeUTF8CString(machServiceName), WTF::move(configuration)))
 #endif
 {
+    // It decodes IPC replies, and needs no data store or pool.
+    WebKit::UIProcess::installMessageTable();
 }
 
 void WebPushDaemonConnection::getPushPermissionState(const WTF::URL& scopeURL, CompletionHandler<void(WebCore::PushPermissionState)>&& completionHandler)

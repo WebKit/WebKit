@@ -26,6 +26,7 @@
 #import "config.h"
 #import "WebPushToolMain.h"
 
+#import "MessageNames.h"
 #import "PushMessageForTesting.h"
 #import "WebPushToolConnection.h"
 #import <optional>
@@ -246,6 +247,8 @@ private:
 int WebPushToolMain(int, char **)
 {
     WTF::initializeMainThread();
+    // It decodes the daemon's replies as IPC messages.
+    IPC::setMessageTable(IPC::completeMessageTable());
 
     auto preferTestService = WebPushTool::PreferTestService::Yes;
     bool host = false;
