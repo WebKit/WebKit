@@ -319,7 +319,8 @@ static_assert(std::is_trivial_v<StatusBytes>);
         PointerType get() const
         {
             checkValidity();
-            RELEASE_ASSERT(m_position != m_endPosition);
+            if (m_position == m_endPosition) [[unlikely]]
+                CRASH();
             return m_position;
         }
         ReferenceType operator*() const { return *get(); }
