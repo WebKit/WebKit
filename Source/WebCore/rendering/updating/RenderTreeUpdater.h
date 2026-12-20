@@ -60,6 +60,7 @@ public:
     static RenderTreePageSettings pageSettings(const Document&);
 
     static void tearDownRenderers(Element&);
+    static void tearDownRenderersForDisplayNoneFrame(Element&);
     static void tearDownRenderersForShadowRootInsertion(Element&);
     static void tearDownRenderersAfterSlotChange(Element& host);
     static void tearDownRenderersAfterSlotReassignment(Element&);
