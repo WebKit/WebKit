@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015-2018 Apple Inc. All rights reserved.
+ * Copyright (C) 2024 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -23,21 +23,18 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#import <WebKit/WKSecurityOrigin.h>
+#pragma once
 
-#import "APISecurityOrigin.h"
-#import <wtf/AlignedStorage.h>
+#if ENABLE(LOGD_BLOCKING_IN_WEBCONTENT)
+
+#include <cstddef>
 
 namespace WebKit {
 
-template<> struct WrapperTraits<API::SecurityOrigin> {
-    using WrapperClass = WKSecurityOrigin;
-};
+constexpr size_t logCategoryMaxSize = 32;
+constexpr size_t logSubsystemMaxSize = 32;
+constexpr size_t logStringMaxSize = 256;
 
-}
+} // namespace WebKit
 
-@interface WKSecurityOrigin () <WKObject> {
-@package
-    AlignedStorage<API::SecurityOrigin> _securityOrigin;
-}
-@end
+#endif // ENABLE(LOGD_BLOCKING_IN_WEBCONTENT)

@@ -75,7 +75,7 @@
 #if ENABLE(LOGD_BLOCKING_IN_WEBCONTENT)
 #import "LaunchLogHook.h"
 #import "LogClient.h"
-#import "LogStream.h"
+#import "LogStreamLimits.h"
 #import "StreamClientConnection.h"
 #import <WebCore/PublicSuffixStore.h>
 #import <wtf/BlockPtr.h>

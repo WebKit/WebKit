@@ -40,7 +40,6 @@ $(SRCROOT)/Platform/IPC/IPCEvent.h
 $(SRCROOT)/Platform/IPC/IPCSemaphore.h
 $(SRCROOT)/Platform/IPC/IPCUtilities.h
 $(SRCROOT)/Platform/IPC/cocoa/ImportanceAssertion.h
-$(SRCROOT)/Shared/LogStream.h
 $(SRCROOT)/Shared/LogStreamIdentifier.h
 $(SRCROOT)/Platform/IPC/cocoa/MachMessage.h
 $(SRCROOT)/Platform/IPC/MessageLog.h

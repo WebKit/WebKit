@@ -566,7 +566,7 @@ UIProcess/Launcher/ProcessLauncher.cpp @no-unify-when(bundle<=8)
 
 UIProcess/Network/NetworkProcessProxy.cpp @cost:7
 
-UIProcess/GPU/GPUProcessPreferences.cpp
+UIProcess/GPU/GPUProcessPreferencesUIProcess.cpp
 UIProcess/GPU/GPUProcessProxy.cpp @cost:4
 
 UIProcess/Model/ModelProcessProxy.cpp

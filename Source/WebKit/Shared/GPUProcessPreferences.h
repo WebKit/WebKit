@@ -31,11 +31,7 @@
 
 namespace WebKit {
 
-class WebPreferences;
-
 struct GPUProcessPreferences {
-    void copyEnabledWebPreferences(const WebPreferences&);
-
 #if PLATFORM(COCOA)
     std::optional<uint32_t> mediaResourceLoadTimeoutForTesting;
 #endif

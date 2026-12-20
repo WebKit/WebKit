@@ -153,6 +153,7 @@ Shared/API/Cocoa/RemoteObjectRegistry.mm @nonARC
 Shared/API/Cocoa/WKBrowsingContextHandle.mm @nonARC
 Shared/API/Cocoa/WKRemoteObject.mm @nonARC
 Shared/API/Cocoa/WKRemoteObjectCoder.mm @nonARC
+Shared/API/Cocoa/WKSecurityOrigin.mm @nonARC
 
 Shared/ApplePay/ApplePayPaymentSetupFeatures.mm @nonARC
 Shared/ApplePay/WebPaymentCoordinatorProxy.cpp
@@ -352,6 +353,7 @@ UIProcess/API/Cocoa/_WKWebsiteDataSize.mm @nonARC
 UIProcess/API/Cocoa/_WKWebsiteDataStoreConfiguration.mm @nonARC
 UIProcess/API/Cocoa/APIAttachmentCocoa.mm @nonARC
 UIProcess/API/Cocoa/APIContentRuleListStoreCocoa.mm @nonARC
+UIProcess/API/Cocoa/APIObjectUIProcess.mm @nonARC
 UIProcess/API/Cocoa/APIPageConfigurationCocoa.mm @nonARC
 UIProcess/API/Cocoa/LegacyBundleForClass.mm @nonARC
 UIProcess/API/Cocoa/NSAttributedString.mm @nonARC
@@ -389,7 +391,6 @@ UIProcess/API/Cocoa/WKPreviewElementInfo.mm @nonARC
 UIProcess/API/Cocoa/WKProcessPool.mm @nonARC
 UIProcess/API/Cocoa/WKScriptMessage.mm @nonARC
 UIProcess/API/Cocoa/WKScrollGeometry.mm @nonARC
-UIProcess/API/Cocoa/WKSecurityOrigin.mm @nonARC
 UIProcess/API/Cocoa/WKSnapshotConfiguration.mm @nonARC
 UIProcess/API/Cocoa/WKURLSchemeTask.mm @nonARC
 UIProcess/API/Cocoa/WKUserContentController.mm @nonARC
@@ -843,6 +844,7 @@ WebProcess/InjectedBundle/API/c/WKBundlePageBanner.cpp
 WebProcess/InjectedBundle/API/c/cocoa/WKBundleMac.mm @nonARC
 WebProcess/InjectedBundle/API/c/mac/WKBundlePageBannerMac.mm @nonARC
 
+WebProcess/InjectedBundle/API/Cocoa/APIObjectWebProcess.mm @nonARC
 WebProcess/InjectedBundle/API/Cocoa/WKDOMDocument.mm @nonARC
 WebProcess/InjectedBundle/API/Cocoa/WKDOMElement.mm @nonARC
 WebProcess/InjectedBundle/API/Cocoa/WKDOMInternals.mm @nonARC

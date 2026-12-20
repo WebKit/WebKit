@@ -24,10 +24,11 @@
  */
 
 #include "config.h"
-#include "GPUProcessPreferences.h"
+#include "GPUProcessPreferencesUIProcess.h"
 
 #if ENABLE(GPU_PROCESS)
 
+#include "GPUProcessPreferences.h"
 #include "WebPreferences.h"
 
 #if PLATFORM(COCOA)
@@ -36,18 +37,18 @@
 
 namespace WebKit {
 
-void GPUProcessPreferences::copyEnabledWebPreferences(const WebPreferences& webPreferences)
+void copyEnabledWebPreferences(const WebPreferences& webPreferences, GPUProcessPreferences& gpuPreferences)
 {
 #if PLATFORM(COCOA)
     if (auto timeout = webPreferences.mediaResourceLoadTimeoutForTesting())
-        mediaResourceLoadTimeoutForTesting = timeout;
+        gpuPreferences.mediaResourceLoadTimeoutForTesting = timeout;
 #endif
 
 #if ENABLE(VP9)
     if (webPreferences.vp9DecoderEnabled())
-        vp9DecoderEnabled = true;
+        gpuPreferences.vp9DecoderEnabled = true;
     if (webPreferences.sWVPDecodersAlwaysEnabled())
-        swVPDecodersAlwaysEnabled = true;
+        gpuPreferences.swVPDecodersAlwaysEnabled = true;
 #endif
 }
 

@@ -34,6 +34,7 @@
 #include "GPUProcessCreationParameters.h"
 #include "GPUProcessMessages.h"
 #include "GPUProcessPreferences.h"
+#include "GPUProcessPreferencesUIProcess.h"
 #include "GPUProcessProxyMessages.h"
 #include "GPUProcessSessionParameters.h"
 #include "Logging.h"
@@ -975,7 +976,7 @@ void GPUProcessProxy::updatePreferences(WebProcessProxy& webProcess)
         Ref webPreferences = page->preferences();
         if (!webPreferences->useGPUProcessForMediaEnabled())
             continue;
-        gpuPreferences.copyEnabledWebPreferences(webPreferences);
+        copyEnabledWebPreferences(webPreferences, gpuPreferences);
     }
     
     send(Messages::GPUProcess::UpdateGPUProcessPreferences(gpuPreferences), 0);

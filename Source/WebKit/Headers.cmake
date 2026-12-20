@@ -154,6 +154,7 @@ if (APPLE)
 list(APPEND WebKit_PUBLIC_FRAMEWORK_HEADERS
     Shared/API/Cocoa/WKDataDetectorTypes.h
     Shared/API/Cocoa/WKFoundation.h
+    Shared/API/Cocoa/WKSecurityOrigin.h
     Shared/API/Cocoa/WebKit.apinotes
     Shared/API/Cocoa/WebKit.h
 
@@ -192,7 +193,6 @@ list(APPEND WebKit_PUBLIC_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/WKScriptMessage.h
     UIProcess/API/Cocoa/WKScriptMessageHandler.h
     UIProcess/API/Cocoa/WKScriptMessageHandlerWithReply.h
-    UIProcess/API/Cocoa/WKSecurityOrigin.h
     UIProcess/API/Cocoa/WKSnapshotConfiguration.h
     UIProcess/API/Cocoa/WKUIDelegate.h
     UIProcess/API/Cocoa/WKURLSchemeHandler.h
@@ -236,11 +236,11 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     Shared/API/Cocoa/WKBrowsingContextHandlePrivate.h
     Shared/API/Cocoa/WKDragDestinationAction.h
     Shared/API/Cocoa/WKMain.h
+    Shared/API/Cocoa/WKSecurityOriginPrivate.h
     Shared/API/Cocoa/WebKitPrivate.h
+    Shared/API/Cocoa/_WKErrorRecoveryAttempting.h
     Shared/API/Cocoa/_WKFrameHandle.h
-    Shared/API/Cocoa/_WKHitTestResult.h
     Shared/API/Cocoa/_WKNSFileManagerExtras.h
-    Shared/API/Cocoa/_WKNSWindowExtras.h
     Shared/API/Cocoa/_WKRemoteObjectInterface.h
     Shared/API/Cocoa/_WKRemoteObjectRegistry.h
     Shared/API/Cocoa/_WKRenderingProgressEvents.h
@@ -306,7 +306,6 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/WKOpenPanelParametersPrivate.h
     UIProcess/API/Cocoa/WKPreferencesPrivate.h
     UIProcess/API/Cocoa/WKProcessPoolPrivate.h
-    UIProcess/API/Cocoa/WKSecurityOriginPrivate.h
     UIProcess/API/Cocoa/WKSnapshotConfigurationPrivate.h
     UIProcess/API/Cocoa/WKUIDelegatePrivate.h
     UIProcess/API/Cocoa/WKURLSchemeTaskPrivate.h
@@ -362,7 +361,6 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/_WKDownload.h
     UIProcess/API/Cocoa/_WKDownloadDelegate.h
     UIProcess/API/Cocoa/_WKElementAction.h
-    UIProcess/API/Cocoa/_WKErrorRecoveryAttempting.h
     UIProcess/API/Cocoa/_WKExperimentalFeature.h
     UIProcess/API/Cocoa/_WKFeature.h
     UIProcess/API/Cocoa/_WKFindDelegate.h
@@ -373,6 +371,7 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/_WKFullscreenDelegate.h
     UIProcess/API/Cocoa/_WKGeolocationCoreLocationProvider.h
     UIProcess/API/Cocoa/_WKGeolocationPosition.h
+    UIProcess/API/Cocoa/_WKHitTestResult.h
     UIProcess/API/Cocoa/_WKIconLoadingDelegate.h
     UIProcess/API/Cocoa/_WKInputDelegate.h
     UIProcess/API/Cocoa/_WKInspector.h
@@ -394,6 +393,7 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/Cocoa/_WKModalContainerInfo.h
     UIProcess/API/Cocoa/_WKNSStringExtras.h
     UIProcess/API/Cocoa/_WKNSURLExtras.h
+    UIProcess/API/Cocoa/_WKNSWindowExtras.h
     UIProcess/API/Cocoa/_WKNotificationData.h
     UIProcess/API/Cocoa/_WKOverlayScrollbarStyle.h
     UIProcess/API/Cocoa/_WKPageLoadTiming.h

@@ -5818,6 +5818,7 @@
 		41409FEB2E1BFA2D00F5F2B5 /* UserMediaCaptureManagerProxy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UserMediaCaptureManagerProxy.h; sourceTree = "<group>"; };
 		41409FEC2E1BFA2D00F5F2B5 /* UserMediaCaptureManagerProxy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = UserMediaCaptureManagerProxy.cpp; sourceTree = "<group>"; };
 		41409FED2E1BFA2D00F5F2B5 /* UserMediaCaptureManagerProxy.messages.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = UserMediaCaptureManagerProxy.messages.in; sourceTree = "<group>"; };
+		4145945BE9FE4D9B8AAD3CB4 /* LogStreamLimits.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LogStreamLimits.h; sourceTree = "<group>"; };
 		4149E97C2E95204700DA5303 /* RTCSocketCreationFlags.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RTCSocketCreationFlags.h; sourceTree = "<group>"; };
 		4150A5A023E06C910051264A /* GPUProcessSessionParameters.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = GPUProcessSessionParameters.h; sourceTree = "<group>"; };
 		41518535222704F5005430C6 /* ServiceWorkerFetchTask.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ServiceWorkerFetchTask.h; sourceTree = "<group>"; };
@@ -6759,7 +6760,7 @@
 		58E7CD7A2E7861B500338ED0 /* WebContentService.EnhancedSecurity.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = WebContentService.EnhancedSecurity.xcconfig; sourceTree = "<group>"; };
 		58E7CD902E7862A100338ED0 /* com.apple.WebKit.WebContent.EnhancedSecurity.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = com.apple.WebKit.WebContent.EnhancedSecurity.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A969E60F3651199D202E91F /* WebHitTestResultDataWebProcess.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WebHitTestResultDataWebProcess.cpp; sourceTree = "<group>"; };
-		5ABF2BEC2862353F000DCE74 /* GPUProcessPreferences.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessPreferences.cpp; sourceTree = "<group>"; };
+		5ABF2BEC2862353F000DCE74 /* GPUProcessPreferencesUIProcess.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessPreferencesUIProcess.cpp; sourceTree = "<group>"; };
 		5ABF2BED2862353F000DCE74 /* GPUProcessPreferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GPUProcessPreferences.h; sourceTree = "<group>"; };
 		5B32F9B70B6A87C73A8BE7A3 /* GeneratedSerializersModelProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = GeneratedSerializersModelProcess.mm; sourceTree = "<group>"; };
 		5C00993B2417FB7E00D53C25 /* ResourceLoadStatisticsParameters.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ResourceLoadStatisticsParameters.h; sourceTree = "<group>"; };
@@ -7114,6 +7115,7 @@
 		63C32C271E98119000699BD0 /* _WKGeolocationPositionInternal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = _WKGeolocationPositionInternal.h; sourceTree = "<group>"; };
 		63DCF6AF2980C0E50016E213 /* _WKInspectorWindowInternal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKInspectorWindowInternal.h; sourceTree = "<group>"; };
 		63FABE191E970D65003011D5 /* _WKGeolocationCoreLocationProvider.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKGeolocationCoreLocationProvider.h; sourceTree = "<group>"; };
+		64BD2C9C6CA94898A0F14E97 /* GPUProcessPreferencesUIProcess.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GPUProcessPreferencesUIProcess.h; sourceTree = "<group>"; };
 		6546A82913000164000CEB1C /* InjectedBundlePageResourceLoadClient.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = InjectedBundlePageResourceLoadClient.cpp; sourceTree = "<group>"; };
 		6546A82A13000164000CEB1C /* InjectedBundlePageResourceLoadClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = InjectedBundlePageResourceLoadClient.h; sourceTree = "<group>"; };
 		664CC3BB9C9D449AAB97EE3B /* DebuggerPauseCoordinator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DebuggerPauseCoordinator.h; sourceTree = "<group>"; };
@@ -9415,6 +9417,7 @@
 		92E0C9821D3264738B6A67AB /* WKScribbleController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKScribbleController.h; sourceTree = "<group>"; };
 		A9D5D69A7ABC0A3EB8FAC71B /* WKScribbleController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKScribbleController.mm; sourceTree = "<group>"; };
 		F6A90811133C1F3D0082C3F4 /* WebCookieManagerCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebCookieManagerCocoa.mm; sourceTree = "<group>"; };
+		F703CA53702C3C992434BB0D /* APIObjectWebProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = APIObjectWebProcess.mm; sourceTree = "<group>"; };
 		F98D069BBFD9CAA8FCDA2943 /* GeneratedSerializersUIProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = GeneratedSerializersUIProcess.mm; sourceTree = "<group>"; };
 		FA0657F62FAE6D9C00CB5D45 /* WKPageResourceLoadClient.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKPageResourceLoadClient.h; sourceTree = "<group>"; };
 		FA07D6912CFFB09700915660 /* AuthenticationManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AuthenticationManager.h; sourceTree = "<group>"; };
@@ -9579,6 +9582,7 @@
 		FC7104532E0ED23800CC0B24 /* WebInspectorBackendProxy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebInspectorBackendProxy.h; sourceTree = "<group>"; };
 		FC7104552E0ED24400CC0B24 /* WebInspectorUIProxy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebInspectorUIProxy.h; sourceTree = "<group>"; };
 		FC7104572E0ED24D00CC0B24 /* WebInspectorUIProxy.messages.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = WebInspectorUIProxy.messages.in; sourceTree = "<group>"; };
+		FE6A292912B97BC42812D62A /* APIObjectUIProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = APIObjectUIProcess.mm; sourceTree = "<group>"; };
 		FEDBDCD41E68D19C00A59F8F /* WebInspectorInterruptDispatcherMessageReceiver.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WebInspectorInterruptDispatcherMessageReceiver.cpp; sourceTree = "<group>"; };
 		FEDBDCD51E68D19C00A59F8F /* WebInspectorInterruptDispatcherMessages.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebInspectorInterruptDispatcherMessages.h; sourceTree = "<group>"; };
 		FEE43FD01E67AFC60077D6D1 /* WebInspectorInterruptDispatcher.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WebInspectorInterruptDispatcher.cpp; sourceTree = "<group>"; };
@@ -10743,8 +10747,8 @@
 				46B9E2372B04228A008346A5 /* LoadParameters.serialization.in */,
 				3A061B013017E09F00F8873B /* LoginDetectionMethod.h */,
 				3A061B023017E09F00F8873B /* LoginDetectionMethod.serialization.in */,
-				E326F4D92CA6C44F00182187 /* LogStream.h */,
 				E3DC5B1A2C9AE09700D73BB3 /* LogStreamIdentifier.h */,
+				4145945BE9FE4D9B8AAD3CB4 /* LogStreamLimits.h */,
 				462CD80B28204DF100F0EA04 /* MarkSurfacesAsVolatileRequestIdentifier.h */,
 				0744720525E5BD020054B231 /* MediaOverridesForTesting.h */,
 				49917DB0252E30750050313F /* MediaPlaybackState.h */,
@@ -11223,6 +11227,7 @@
 				A1DF631018E0B7C8003A3E2A /* LegacyDownloadClient.mm */,
 				1AFDE65B1954E8D500C48FFA /* LegacySessionStateCoding.cpp */,
 				3A4DC9C92E9463AE0083A531 /* LegacyWebArchiveCallbackAggregator.h */,
+				E326F4D92CA6C44F00182187 /* LogStream.h */,
 				E326F4DA2CA6C44F00182187 /* LogStream.mm */,
 				9342588F2555DCA50059EEDD /* MediaPermissionUtilities.mm */,
 				411286EF21C8A90C003A8550 /* MediaUtilities.h */,
@@ -12117,6 +12122,7 @@
 			isa = PBXGroup;
 			children = (
 				BC017D1016260FFD007054F5 /* DOM */,
+				F703CA53702C3C992434BB0D /* APIObjectWebProcess.mm */,
 				1AA2E56518D77508003814BD /* WKWebProcessBundleParameters.h */,
 				1AA2E56418D77508003814BD /* WKWebProcessBundleParameters.mm */,
 				BC989D80161A7E5C000D46D3 /* WKWebProcessPlugIn.h */,
@@ -12744,7 +12750,8 @@
 		2D7E43BB23752CC400EA5CA0 /* GPU */ = {
 			isa = PBXGroup;
 			children = (
-				5ABF2BEC2862353F000DCE74 /* GPUProcessPreferences.cpp */,
+				5ABF2BEC2862353F000DCE74 /* GPUProcessPreferencesUIProcess.cpp */,
+				64BD2C9C6CA94898A0F14E97 /* GPUProcessPreferencesUIProcess.h */,
 				2D7E43BD23752CC400EA5CA0 /* GPUProcessProxy.cpp */,
 				2D7E43BE23752CC400EA5CA0 /* GPUProcessProxy.h */,
 				2D7E43BC23752CC400EA5CA0 /* GPUProcessProxy.messages.in */,
@@ -13219,7 +13226,6 @@
 				379A873818BBFE0F00588AF2 /* _WKElementAction.h */,
 				379A873718BBFE0F00588AF2 /* _WKElementAction.mm */,
 				379A873B18BBFF0700588AF2 /* _WKElementActionInternal.h */,
-				1AD01BC71905D37E00C9C45F /* _WKErrorRecoveryAttempting.h */,
 				317FE7C71C487D9D00A0CA89 /* _WKExperimentalFeature.h */,
 				317FE7C81C487D9D00A0CA89 /* _WKExperimentalFeature.mm */,
 				DD8CD360296D03A300C04CA1 /* _WKFeature.h */,
@@ -13237,6 +13243,7 @@
 				63C32C241E9810D900699BD0 /* _WKGeolocationPosition.h */,
 				63C32C231E9810D900699BD0 /* _WKGeolocationPosition.mm */,
 				63C32C271E98119000699BD0 /* _WKGeolocationPositionInternal.h */,
+				93E6A4ED1BC5DD3900F8A0E7 /* _WKHitTestResult.h */,
 				93A88B371BC70F2E00ABA5C2 /* _WKHitTestResult.mm */,
 				93A88B3A1BC710D900ABA5C2 /* _WKHitTestResultInternal.h */,
 				5143B25E1DDCDFD10014FAC6 /* _WKIconLoadingDelegate.h */,
@@ -13283,6 +13290,7 @@
 				FA2F854C2E60CA7D00D0ECA8 /* _WKNSStringExtras.mm */,
 				FA2F854D2E60CA7D00D0ECA8 /* _WKNSURLExtras.h */,
 				FA2F854E2E60CA7D00D0ECA8 /* _WKNSURLExtras.mm */,
+				A5C0F0A62000654400536536 /* _WKNSWindowExtras.h */,
 				A5C0F0A52000654400536536 /* _WKNSWindowExtras.mm */,
 				9323611D1B015DA800FA9232 /* _WKOverlayScrollbarStyle.h */,
 				9B12A4D42C73C155008A9AAB /* _WKPageLoadTiming.h */,
@@ -13425,6 +13433,7 @@
 				41C5378F21F1362D008B1FAD /* _WKWebsiteDataStoreDelegate.h */,
 				F41056612130699A0092281D /* APIAttachmentCocoa.mm */,
 				7CEFA9601AC0999300B910FD /* APIContentRuleListStoreCocoa.mm */,
+				FE6A292912B97BC42812D62A /* APIObjectUIProcess.mm */,
 				FAB751D12BACB65D00AC26DB /* APIPageConfigurationCocoa.mm */,
 				1AFDE64319510B5500C48FFA /* LegacyBundleForClass.mm */,
 				0715310C2F3036F400B56C0E /* Logger+Extras.swift */,
@@ -13548,10 +13557,6 @@
 				7CC99A3518EF7CBC0048C8B4 /* WKScriptMessageInternal.h */,
 				07A33C992D67BE2200F30A05 /* WKScrollGeometry.h */,
 				07A33C9B2D67BF3000F30A05 /* WKScrollGeometry.mm */,
-				51CD1C5F1B34B9C900142CA5 /* WKSecurityOrigin.h */,
-				51CD1C601B34B9C900142CA5 /* WKSecurityOrigin.mm */,
-				51CD1C611B34B9C900142CA5 /* WKSecurityOriginInternal.h */,
-				519261772950EA3E00A975D1 /* WKSecurityOriginPrivate.h */,
 				93F549B31E3174B7000E7239 /* WKSnapshotConfiguration.h */,
 				93F549B51E3174DA000E7239 /* WKSnapshotConfiguration.mm */,
 				DF7A231B291B088D00B98DF3 /* WKSnapshotConfigurationPrivate.h */,
@@ -13889,14 +13894,13 @@
 			isa = PBXGroup;
 			children = (
 				44EC3EA8247F5C080059489C /* _WKDragActionsInternal.h */,
+				1AD01BC71905D37E00C9C45F /* _WKErrorRecoveryAttempting.h */,
 				1AD01BC61905D37E00C9C45F /* _WKErrorRecoveryAttempting.mm */,
 				373D122118A473010066D9CC /* _WKFrameHandle.h */,
 				373D122018A473010066D9CC /* _WKFrameHandle.mm */,
 				373D122618A473F60066D9CC /* _WKFrameHandleInternal.h */,
-				93E6A4ED1BC5DD3900F8A0E7 /* _WKHitTestResult.h */,
 				A118A9F11908B8EA00F7C92B /* _WKNSFileManagerExtras.h */,
 				A118A9F01908B8EA00F7C92B /* _WKNSFileManagerExtras.mm */,
-				A5C0F0A62000654400536536 /* _WKNSWindowExtras.h */,
 				1A9E328B182165A900F5D04C /* _WKRemoteObjectInterface.h */,
 				1A9E328C182165A900F5D04C /* _WKRemoteObjectInterface.mm */,
 				1AABFE391829C1ED005B070E /* _WKRemoteObjectInterfaceInternal.h */,
@@ -13932,6 +13936,10 @@
 				1A9E32981822E1CC00F5D04C /* WKRemoteObject.mm */,
 				1A9E329D1822FEDD00F5D04C /* WKRemoteObjectCoder.h */,
 				1A9E329C1822FEDD00F5D04C /* WKRemoteObjectCoder.mm */,
+				51CD1C5F1B34B9C900142CA5 /* WKSecurityOrigin.h */,
+				51CD1C601B34B9C900142CA5 /* WKSecurityOrigin.mm */,
+				51CD1C611B34B9C900142CA5 /* WKSecurityOriginInternal.h */,
+				519261772950EA3E00A975D1 /* WKSecurityOriginPrivate.h */,
 			);
 			path = Cocoa;
 			sourceTree = "<group>";

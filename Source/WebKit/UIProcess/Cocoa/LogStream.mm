@@ -27,6 +27,7 @@
 #if ENABLE(LOGD_BLOCKING_IN_WEBCONTENT)
 
 #import "AuxiliaryProcessProxy.h"
+#import "LogStreamLimits.h"
 #import "LogStreamMessages.h"
 #import "Logging.h"
 #import "StreamConnectionWorkQueue.h"

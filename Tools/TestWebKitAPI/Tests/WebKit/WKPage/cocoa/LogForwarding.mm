@@ -27,7 +27,6 @@
 
 #if WK_HAVE_C_SPI && ENABLE(LOGD_BLOCKING_IN_WEBCONTENT)
 
-#import "LogStream.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <WebKit/WKWebViewPrivate.h>

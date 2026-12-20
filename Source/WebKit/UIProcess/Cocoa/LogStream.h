@@ -45,10 +45,6 @@
 
 namespace WebKit {
 
-constexpr size_t logCategoryMaxSize = 32;
-constexpr size_t logSubsystemMaxSize = 32;
-constexpr size_t logStringMaxSize = 256;
-
 void logWithProcessNamePrefix(os_log_t, os_log_type_t, ASCIILiteral processName, int pid, UTF8CStringView message);
 
 class AuxiliaryProcessProxy;
