@@ -34,8 +34,8 @@
 
 #include "AbortSignal.h"
 #include "DOMWrapperWorld.h"
+#include "EventDispatcher.h"
 #include "EventNames.h"
-#include "EventPath.h"
 #include "EventTargetConcrete.h"
 #include "EventTargetInlines.h"
 #include "HTMLBodyElement.h"
@@ -277,21 +277,10 @@ ExceptionOr<bool> EventTarget::dispatchEventForBindings(Event& event)
 
 void EventTarget::dispatchEvent(Event& event)
 {
-    // FIXME: We should always use EventDispatcher.
     ASSERT(event.isInitialized());
     ASSERT(!event.isBeingDispatched());
 
-    auto eventPath = makeUniqueRef<EventPath>(*this);
-    event.setTarget(this);
-    event.setCurrentTarget(this);
-    event.setEventPhase(Event::AT_TARGET);
-    event.resetBeforeDispatch();
-    event.setEventPath(eventPath);
-    if (!event.propagationStopped())
-        fireEventListeners(event, EventInvokePhase::Capturing);
-    if (!event.propagationStopped())
-        fireEventListeners(event, EventInvokePhase::Bubbling);
-    event.resetAfterDispatch();
+    EventDispatcher::dispatchEvent(*this, event);
 }
 
 void EventTarget::uncaughtExceptionInEventHandler()

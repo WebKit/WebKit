@@ -72,10 +72,10 @@
 #include "Editor.h"
 #include "Element.h"
 #include "EventCounts.h"
+#include "EventDispatcher.h"
 #include "EventHandler.h"
 #include "EventListener.h"
 #include "EventNames.h"
-#include "EventPath.h"
 #include "FloatRect.h"
 #include "FocusController.h"
 #include "FrameConsoleClient.h"
@@ -2659,22 +2659,10 @@ void LocalDOMWindow::dispatchEventWithoutDebuggerDeferral(Event& event, EventTar
 
     Ref protectedThis { *this };
 
-    if (target)
-        event.setTarget(target);
-    else
-        event.setTarget(Ref { *this });
-
-    auto eventPath = makeUniqueRef<EventPath>(*this);
-    event.setCurrentTarget(this);
-    event.setEventPhase(Event::AT_TARGET);
-    event.resetBeforeDispatch();
-    event.setEventPath(eventPath);
-
     RefPtr<LocalFrame> protectedFrame;
     bool hasListenersForEvent = false;
     // FIXME: It doesn't seem right to have the inspector instrumentation here since not all
     // events dispatched to the window object are guaranteed to flow through this function.
-    // But the instrumentation prevents us from calling EventDispatcher::dispatchEvent here.
     if (InspectorInstrumentation::hasFrontends()) [[unlikely]] {
         protectedFrame = this->frame();
         hasListenersForEvent = hasEventListeners(event.type());
@@ -2682,16 +2670,10 @@ void LocalDOMWindow::dispatchEventWithoutDebuggerDeferral(Event& event, EventTar
             InspectorInstrumentation::willDispatchEventOnWindow(protectedFrame.get(), event);
     }
 
-    // FIXME: We should use EventDispatcher everywhere.
-    if (!event.propagationStopped())
-        fireEventListeners(event, EventInvokePhase::Capturing);
-    if (!event.propagationStopped())
-        fireEventListeners(event, EventInvokePhase::Bubbling);
+    EventDispatcher::dispatchEvent(*this, event, target);
 
     if (hasListenersForEvent)
         InspectorInstrumentation::didDispatchEventOnWindow(protectedFrame.get(), event);
-
-    event.resetAfterDispatch();
 }
 
 void LocalDOMWindow::removeAllEventListeners()

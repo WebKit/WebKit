@@ -636,7 +636,7 @@ void IDBTransaction::dispatchEvent(Event& event)
 
     Ref protectedThis { *this };
 
-    EventDispatcher::dispatchEvent(std::initializer_list<EventTarget*>({ this, m_database.ptr() }), event);
+    EventDispatcher::dispatchEvent(*this, event);
 
     if (!event.isTrusted())
         return;

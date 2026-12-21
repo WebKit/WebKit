@@ -96,6 +96,7 @@ public:
 
     NODELETE IDBTransaction* transaction() const;
     NODELETE IDBTransaction* transactionForBindings() const;
+    IDBTransaction* eventParent(const Event&) const;
     
     enum class ReadyState { Pending, Done };
     ReadyState readyState() const { return m_readyState; }

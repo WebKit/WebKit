@@ -105,9 +105,9 @@ static void dispatchEventInDOM(Event& event, const EventPath& path, const Docume
                 event.setEventPhase(Event::AT_TARGET);
             else
                 event.setEventPhase(Event::CAPTURING_PHASE);
-            eventContext.handleLocalEvents(event, EventTarget::EventInvokePhase::Capturing);
             if (event.propagationStopped())
                 return;
+            eventContext.handleLocalEvents(event, EventTarget::EventInvokePhase::Capturing);
         }
     }
 
@@ -122,9 +122,9 @@ static void dispatchEventInDOM(Event& event, const EventPath& path, const Docume
             event.setEventPhase(Event::BUBBLING_PHASE);
         else
             continue;
-        eventContext.handleLocalEvents(event, EventTarget::EventInvokePhase::Bubbling);
         if (event.propagationStopped())
             return;
+        eventContext.handleLocalEvents(event, EventTarget::EventInvokePhase::Bubbling);
     }
 }
 
@@ -190,7 +190,7 @@ static void resetAfterDispatchInShadowTree(Event& event)
 
 static void dispatchEventWithoutDebuggerDeferral(Node&, Event&);
 
-void EventDispatcher::dispatchEvent(Node& node, Event& event)
+void EventDispatcher::dispatchEventToNode(Node& node, Event& event)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(node));
 
@@ -287,7 +287,7 @@ static void dispatchEventWithoutDebuggerDeferral(Node& node, Event& event)
             cache->onTrustedUserInputWillDispatch(node, event);
     }
 
-    if (!event.propagationStopped() && !eventPath->isEmpty() && !shouldSuppressEventDispatchInDOM(node, event) && listenerCounts.hasAny()) {
+    if (!eventPath->isEmpty() && !shouldSuppressEventDispatchInDOM(node, event) && listenerCounts.hasAny()) {
         event.setEventPath(eventPath);
         dispatchEventInDOM(event, eventPath, listenerCounts);
     }
@@ -324,12 +324,29 @@ static void dispatchEventWithType(std::span<T* const> targets, Event& event)
     event.setEventPath(eventPath);
     event.resetBeforeDispatch();
     // Listeners are not tracked through document so pass { 1, 1 } as listener counts.
-    if (!event.propagationStopped())
-        dispatchEventInDOM(event, eventPath, { 1, 1 });
+    dispatchEventInDOM(event, eventPath, { 1, 1 });
     event.resetAfterDispatch();
 }
 
-void EventDispatcher::dispatchEvent(std::span<EventTarget* const> targets, Event& event)
+void EventDispatcher::dispatchEventToTarget(EventTarget& target, Event& event, EventTarget* legacyTargetOverride)
+{
+    ASSERT(!is<Node>(target));
+
+    auto eventPath = makeUniqueRef<EventPath>(target);
+    event.setTarget(legacyTargetOverride ? legacyTargetOverride : &target);
+    event.setCurrentTarget(&target);
+    event.setEventPhase(Event::AT_TARGET);
+    event.resetBeforeDispatch();
+    event.setEventPath(eventPath);
+    for (auto phase : { EventTarget::EventInvokePhase::Capturing, EventTarget::EventInvokePhase::Bubbling }) {
+        if (event.propagationStopped())
+            break;
+        target.fireEventListeners(event, phase);
+    }
+    event.resetAfterDispatch();
+}
+
+void EventDispatcher::dispatchEventToTargets(std::span<EventTarget* const> targets, Event& event)
 {
     dispatchEventWithType<EventTarget>(targets, event);
 }

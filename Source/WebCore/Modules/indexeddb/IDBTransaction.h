@@ -99,6 +99,7 @@ public:
     const IDBTransactionInfo& info() const LIFETIME_BOUND { return m_info; }
     IDBDatabase& database() LIFETIME_BOUND { return m_database.get(); }
     const IDBDatabase& database() const LIFETIME_BOUND { return m_database.get(); }
+    IDBDatabase* eventParent(const Event&) const { return m_database.ptr(); }
     IDBDatabaseInfo* originalDatabaseInfo() const LIFETIME_BOUND { return m_info.originalDatabaseInfo().get(); }
 
     void didStart(const IDBError&);

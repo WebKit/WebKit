@@ -50,6 +50,8 @@ namespace WebCore {
 
 enum class EventTargetInterfaceType : uint8_t;
 class DOMWrapperWorld;
+class Event;
+class EventDispatcher;
 class EventTarget;
 class JSEventListener;
 class WebCoreOpaqueRoot;
@@ -128,7 +130,6 @@ public:
     NODELETE const EventListenerVector& eventListeners(const AtomString& eventType);
 
     enum class EventInvokePhase { Capturing, Bubbling };
-    void fireEventListeners(Event&, EventInvokePhase);
 
     template<typename Visitor>
     inline void visitJSEventListenersInGCThread(Visitor&); // Defined in EventTargetInlines.h
@@ -198,9 +199,13 @@ protected:
     void clearEventTargetFlag(EventTargetFlag flag) { setEventTargetFlag(flag, false); }
 
 private:
+    friend class EventContext;
+    friend class EventDispatcher;
+
     virtual void refEventTarget() = 0;
     virtual void derefEventTarget() = 0;
 
+    void fireEventListeners(Event&, EventInvokePhase);
     void innerInvokeEventListeners(Event&, EventListenerVector, EventInvokePhase);
 };
 

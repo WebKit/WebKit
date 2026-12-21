@@ -297,6 +297,13 @@ void IDBRequest::enqueueEvent(Ref<Event>&& event)
     queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, WTF::move(event));
 }
 
+IDBTransaction* IDBRequest::eventParent(const Event& event) const
+{
+    if (!event.isTrusted() || &event == m_openDatabaseSuccessEvent || !m_transaction || m_transaction->didDispatchAbortOrCommit())
+        return nullptr;
+    return m_transaction.get();
+}
+
 void IDBRequest::dispatchEvent(Event& event)
 {
     LOG_WITH_STREAM(IndexedDB, stream << "IDBRequest::dispatchEvent - "_s << event.type().string() << " ("_s << this << ")"_s);
@@ -306,7 +313,7 @@ void IDBRequest::dispatchEvent(Event& event)
 
     Ref protectedThis { *this };
     if (!event.isTrusted()) {
-        EventDispatcher::dispatchEvent(std::initializer_list<EventTarget*>({ this }), event);
+        EventDispatcher::dispatchEvent(*this, event);
         return;
     }
 
@@ -328,20 +335,13 @@ void IDBRequest::dispatchEvent(Event& event)
         }
     }
 
-    bool shouldDispatchOnTransaction = false;
-    if (&event == m_openDatabaseSuccessEvent)
-        m_openDatabaseSuccessEvent = nullptr;
-    else if (m_transaction && !m_transaction->didDispatchAbortOrCommit())
-        shouldDispatchOnTransaction = true;
-
     {
         TransactionActivator activator(transaction());
-        if (shouldDispatchOnTransaction)
-            EventDispatcher::dispatchEvent(std::initializer_list<EventTarget*>({ this, m_transaction.get(), &m_transaction->database() }), event);
-        else
-            EventDispatcher::dispatchEvent(std::initializer_list<EventTarget*>({ this }), event);
+        EventDispatcher::dispatchEvent(*this, event);
     }
 
+    if (&event == m_openDatabaseSuccessEvent)
+        m_openDatabaseSuccessEvent = nullptr;
     m_eventBeingDispatched = nullptr;
     RefPtr transaction = m_transaction;
     if (!transaction)
