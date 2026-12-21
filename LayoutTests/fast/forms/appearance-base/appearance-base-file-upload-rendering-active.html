@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+
+<title>CSS base appearance: file upload button when active</title>
+
+<style>
+  input {
+    appearance: base;
+
+    /* To suppress the "no file selected text" */
+    width: 1px;
+  }
+</style>
+
+<input type=file id="btn">
+
+<script src="../../../resources/ui-helper.js"></script>
+<script>
+  if (window.testRunner)
+    testRunner.waitUntilDone();
+
+  onload = async () => {
+    const x = btn.offsetLeft + btn.offsetWidth / 2;
+    const y = btn.offsetTop + btn.offsetHeight / 2;
+
+    eventSender.mouseMoveTo(x, y);
+    eventSender.mouseDown(x, y);
+
+    if (window.testRunner)
+      testRunner.notifyDone();
+  }
+</script>

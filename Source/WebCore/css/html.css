@@ -426,6 +426,11 @@ input {
     cursor: auto;
 }
 
+input, button, ::file-selector-button {
+    color: -internal-auto-base(revert-rule, inherit);
+    font: -internal-auto-base(revert-rule, inherit);
+}
+
 @media (prefers-dark-interface) {
     input {
         background-color: transparent;
@@ -759,7 +764,6 @@ input:disabled, textarea:disabled {
 }
 
 input:is([type="hidden"], [type="image"], [type="file"]) {
-    appearance: initial;
     padding: initial;
     background-color: initial;
     border: initial;
@@ -860,39 +864,57 @@ input:is([type="button"], [type="submit"], [type="reset"]) {
 }
 
 input[type="file"]::file-selector-button {
+    appearance: inherit;
     white-space: nowrap;
     margin: 0;
     font-size: inherit;
 }
 
 input:is([type="button"], [type="submit"], [type="reset"]), input[type="file"]::file-selector-button, button {
-    text-align: center;
+    text-align: -internal-auto-base(center, initial);
     cursor: default;
-    padding-inline: 6px;
+    padding-inline: -internal-auto-base(6px, 0.5em);
 #if !(defined(WTF_PLATFORM_IOS_FAMILY) && WTF_PLATFORM_IOS_FAMILY)
-    color: ButtonText;
-    padding-block: 2px 3px;
-    border: 2px outset ButtonFace;
-    background-color: ButtonFace;
+    color: -internal-auto-base(ButtonText, inherit);
+    padding-block: -internal-auto-base(2px 3px, 0.25em);
+    border: -internal-auto-base(2px outset ButtonFace, 1px solid currentColor);
+    background-color: -internal-auto-base(ButtonFace, transparent);
 #else
-    padding-block: 0; /* override input padding */
-    border: 1px solid -webkit-control-background;
-    font: 11px system-ui;
-    color: -apple-system-blue;
+    color: -internal-auto-base(-apple-system-blue, inherit);
+    padding-block: -internal-auto-base(0, 0.25em); /* override input padding */
+    border: -internal-auto-base(1px solid -webkit-control-background, 1px solid currentColor);
+    font: -internal-auto-base(11px system-ui, inherit);
 #if defined(WTF_PLATFORM_VISION) && WTF_PLATFORM_VISION
-    background-color: rgba(0, 0, 0, 0.05);
+    background-color: -internal-auto-base(rgba(0, 0, 0, 0.05), transparent);
 #else
-    background-color: -apple-system-opaque-secondary-fill;
+    background-color: -internal-auto-base(-apple-system-opaque-secondary-fill, transparent);
 #endif /* defined(WTF_PLATFORM_VISION) && WTF_PLATFORM_VISION */
-#endif /* (defined(WTF_PLATFORM_IOS_FAMILY) && WTF_PLATFORM_IOS_FAMILY) */
+#endif /* !(defined(WTF_PLATFORM_IOS_FAMILY) && WTF_PLATFORM_IOS_FAMILY) */
     box-sizing: border-box;
+
+    border-radius: -internal-auto-base(revert-rule, 4px);
+
+    /* FIXME: the spec calls for calc-size(auto, max(size, 24px, 1lh)), but WebKit doesn't support calc-size (yet) */
+    min-block-size: -internal-auto-base(revert-rule, 24px);
+    min-inline-size: -internal-auto-base(revert-rule, 24px);
+
+    display: -internal-auto-base(revert-rule, inline-flex);
+    gap: -internal-auto-base(revert-rule, 0.5em);
+
+    -webkit-user-select: -internal-auto-base(revert-rule, none);
+}
+
+button:enabled:hover,
+input:is([type="button"], [type="reset"], [type="submit"]):enabled:hover,
+input[type="file"]:enabled::file-selector-button:hover {
+    background-color: -internal-auto-base(revert-rule, color-mix(currentColor 10%, transparent));
 }
 
 input:is([type="button"], [type="submit"], [type="reset"]):active, input[type="file"]::file-selector-button:active, button:active {
 #if !(defined(WTF_PLATFORM_IOS_FAMILY) && WTF_PLATFORM_IOS_FAMILY)
-    color: ActiveButtonText;
+    color: -internal-auto-base(ActiveButtonText, revert-rule);
 #else
-    color: -apple-system-blue;
+    color: -internal-auto-base(-apple-system-blue, revert-rule);
 #endif
 }
 
@@ -906,6 +928,13 @@ button[type="menu"], button[type="menu"]:active {
 }
 
 #endif
+
+button:enabled:active,
+input:is([type="button"], [type="reset"]):enabled:active,
+input[type="submit"]:active,
+input[type="file"]:enabled::file-selector-button:active {
+    background-color: -internal-auto-base(revert-rule, color-mix(currentColor 20%, transparent));
+}
 
 input[type="range"] {
     padding: initial;
@@ -961,7 +990,7 @@ select[disabled]>option {
 }
 
 input:is([type="button"], [type="submit"], [type="reset"]):active, input[type="file"]:active::file-selector-button, button:active {
-    border-style: inset;
+    border-style: -internal-auto-base(inset, revert-rule);
 }
 
 input:is([type="button"], [type="submit"], [type="reset"]):active:disabled,
@@ -986,6 +1015,12 @@ select:-internal-uses-menulist:disabled {
 }
 
 #endif
+
+button:disabled,
+input:is([type="button"], [type="reset"], [type="submit"]):disabled,
+input[type="file"]:disabled::file-selector-button {
+  color: -internal-auto-base(revert-rule, color-mix(currentColor 50%, transparent));
+}
 
 input[type="color"] {
     appearance: auto;
