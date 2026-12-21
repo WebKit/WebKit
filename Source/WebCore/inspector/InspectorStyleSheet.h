@@ -48,6 +48,7 @@ class IdentifierRegistry;
 
 namespace WebCore {
 
+class CSSFunctionRule;
 class CSSRule;
 class CSSRuleList;
 class CSSSelector;
@@ -57,6 +58,13 @@ class CSSStyleSheet;
 class Document;
 class Element;
 class InspectorStyleSheet;
+class StyleProperties;
+class StyleRuleFunction;
+
+namespace Style {
+struct MatchedStyleRule;
+enum class ScopeOrdinal : int8_t;
+}
 
 enum class StyleSheetMutation : uint8_t;
 
@@ -311,6 +319,26 @@ private:
     // Contains "style" attribute value.
     mutable String m_styleText;
     mutable bool m_isStyleTextValid;
+};
+
+// The @function rules that the declarations of the rules matching elements call, and that these functions call, for Web Inspector.
+class InspectorFunctionRulesCollector {
+public:
+    InspectorFunctionRulesCollector();
+    ~InspectorFunctionRulesCollector();
+
+    enum class OnlyInheritedProperties : bool { No, Yes };
+    void addFunctionsCalledByRules(Element&, const Vector<Style::MatchedStyleRule>&, OnlyInheritedProperties = OnlyInheritedProperties::No);
+    void addFunctionsCalledByDeclarations(Element&, const StyleProperties&, Style::ScopeOrdinal, OnlyInheritedProperties = OnlyInheritedProperties::No);
+
+    // The rules with the declarations of the @function rules, in the order the functions were found.
+    Vector<Ref<CSSRule>> functionDeclarationsRules() const;
+
+private:
+    void addFunctions(Element&, const Vector<AtomString>& names, Style::ScopeOrdinal);
+
+    Vector<Ref<CSSFunctionRule>> m_functionRules;
+    HashSet<const StyleRuleFunction*> m_seenFunctions;
 };
 
 class StyleSheetAction : public InspectorHistory::Action {

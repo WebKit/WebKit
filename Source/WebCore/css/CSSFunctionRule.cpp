@@ -26,7 +26,6 @@
 #include "config.h"
 #include "CSSFunctionRule.h"
 
-#include "CSSMarkup.h"
 #include "StyleRuleFunction.h"
 
 namespace WebCore {
@@ -75,31 +74,7 @@ String CSSFunctionRule::cssText() const
 {
     StringBuilder builder;
     builder.append("@function "_s);
-    serializeIdentifier(builder, name());
-    builder.append('(');
-
-    auto separator = ""_s;
-    for (auto& parameter : styleRuleFunction().parameters()) {
-        builder.append(separator);
-        serializeIdentifier(builder, parameter.name);
-
-        if (!parameter.type.isUniversal()) {
-            builder.append(' ');
-            serializeCustomPropertySyntaxAsCSSType(builder, parameter.type);
-        }
-
-        if (RefPtr defaultValue = parameter.defaultValue)
-            builder.append(": "_s, defaultValue->serialize());
-        separator = ", "_s;
-    }
-
-    builder.append(')');
-
-    if (auto& returnType = styleRuleFunction().returnType(); !returnType.isUniversal()) {
-        builder.append(" returns "_s);
-        serializeCustomPropertySyntaxAsCSSType(builder, returnType);
-    }
-
+    serializeFunctionPrelude(builder, protect(styleRuleFunction()));
     builder.append(" { "_s);
 
     for (unsigned index = 0; index < length(); ++index) {

@@ -30,6 +30,7 @@
 #include "InspectorCSSOMWrappers.h"
 
 #include "CSSContainerRule.h"
+#include "CSSFunctionRule.h"
 #include "CSSImportRule.h"
 #include "CSSKeyframesRule.h"
 #include "CSSLayerBlockRule.h"
@@ -46,6 +47,7 @@
 #include "Document.h"
 #include "ExtensionStyleSheets.h"
 #include "StyleRule.h"
+#include "StyleRuleFunction.h"
 #include "StyleScope.h"
 #include "StyleSheetContents.h"
 #include "UserAgentStyle.h"
@@ -104,6 +106,9 @@ void InspectorCSSOMWrappers::collect(ListType* listType)
         }
         case StyleRuleType::Keyframes:
             m_keyframesRuleToCSSOMWrapperMap.add(uncheckedDowncast<CSSKeyframesRule>(*cssRule).keyframesRule(), uncheckedDowncast<CSSKeyframesRule>(*cssRule));
+            break;
+        case StyleRuleType::Function:
+            m_functionRuleToCSSOMWrapperMap.add(&uncheckedDowncast<CSSFunctionRule>(*cssRule).styleRuleFunction(), uncheckedDowncast<CSSFunctionRule>(*cssRule));
             break;
         default:
             break;
@@ -183,6 +188,11 @@ CSSNestedDeclarations* InspectorCSSOMWrappers::getWrapperForNestedDeclarationsRu
 CSSKeyframesRule* InspectorCSSOMWrappers::getWrapperForKeyframesRuleInSheets(const StyleRuleKeyframes* rule)
 {
     return m_keyframesRuleToCSSOMWrapperMap.get(rule);
+}
+
+CSSFunctionRule* InspectorCSSOMWrappers::getWrapperForFunctionRuleInSheets(const StyleRuleFunction* rule)
+{
+    return m_functionRuleToCSSOMWrapperMap.get(rule);
 }
 
 } // namespace WebCore::Style

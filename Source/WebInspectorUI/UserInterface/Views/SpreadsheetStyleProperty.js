@@ -749,10 +749,10 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
         // FIXME: <https://webkit.org/b/233055> Web Inspector: Add a swatch for justify-content, justify-items, and justify-self
 
         if (this._property.name === "box-shadow")
-            return this._addBoxShadowTokens(tokens);
+            return this._addDashedFunctionTokens(this._addBoxShadowTokens(tokens));
 
         if (WI.AlignmentData.isAlignmentAwarePropertyName(this._property.name))
-            return this._addAlignmentTokens(tokens, this._property.name);
+            return this._addDashedFunctionTokens(this._addAlignmentTokens(tokens, this._property.name));
 
         if (this._property.isVariable || WI.CSSKeywordCompletions.isColorAwareProperty(this._property.name)) {
             tokens = this._addGradientTokens(tokens);
@@ -767,8 +767,55 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
         }
 
         tokens = this._addVariableTokens(tokens);
+        tokens = this._addDashedFunctionTokens(tokens);
 
         return tokens;
+    }
+
+    // The calls of the @function rules that the Styles sidebar shows have a button after them to show the function.
+    _addDashedFunctionTokens(tokens)
+    {
+        let nodeStyles = this._property.ownerStyle.nodeStyles;
+        if (!nodeStyles?.functionRules.length || this._property.ownerStyle.type === WI.CSSStyleDeclaration.Type.Computed || !this._delegate?.spreadsheetStylePropertyShowFunction)
+            return tokens;
+
+        let isToken = (token) => !(token instanceof Node) && typeof token.value === "string";
+        let newTokens = [];
+        let pendingCalls = [];
+        for (let i = 0; i < tokens.length; ++i) {
+            let token = tokens[i];
+            newTokens.push(token);
+            if (!isToken(token))
+                continue;
+
+            let nextToken = tokens[i + 1];
+            if (WI.CSSProperty.isVariable(token.value) && nextToken && isToken(nextToken) && nextToken.value === "(") {
+                pendingCalls.push({name: token.value, depth: 0});
+                continue;
+            }
+
+            let call = pendingCalls.at(-1);
+            if (!call)
+                continue;
+
+            if (token.value === "(")
+                ++call.depth;
+            else if (token.value === ")" && !--call.depth) {
+                pendingCalls.pop();
+                if (!nodeStyles.callsFunction(call.name))
+                    continue;
+
+                let arrowElement = WI.createGoToArrowButton();
+                arrowElement.classList.add("show-function");
+                arrowElement.title = WI.UIString("Go to function");
+                arrowElement.addEventListener("click", (event) => {
+                    event.stop();
+                    this._delegate.spreadsheetStylePropertyShowFunction(this, call.name);
+                });
+                newTokens.push(arrowElement);
+            }
+        }
+        return newTokens;
     }
 
     _addGradientTokens(tokens)
@@ -1063,7 +1110,9 @@ WI.SpreadsheetStyleProperty = class SpreadsheetStyleProperty extends WI.Object
                 if (variableNameIndex !== -1) {
                     let contents = rawTokens.slice(0, variableNameIndex + 1);
 
-                    if (WI.settings.experimentalEnableStylesJumpToVariableDeclaration.value && this._property.ownerStyle.type !== WI.CSSStyleDeclaration.Type.Computed && this._delegate && this._delegate.spreadsheetStylePropertySelectByProperty) {
+                    // The variables of a function body are its parameters and its local variables, not the ones of the node.
+                    let isInFunctionBody = !!WI.DOMNodeStyles.functionNameOfRule(this._property.ownerStyle.ownerRule);
+                    if (WI.settings.experimentalEnableStylesJumpToVariableDeclaration.value && this._property.ownerStyle.type !== WI.CSSStyleDeclaration.Type.Computed && !isInFunctionBody && this._delegate && this._delegate.spreadsheetStylePropertySelectByProperty) {
                         let effectiveVariableProperty = this._property.ownerStyle.nodeStyles.effectivePropertyForName(rawTokens[variableNameIndex].value);
                         if (effectiveVariableProperty) {
                             let arrowElement = WI.createGoToArrowButton();

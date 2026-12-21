@@ -351,7 +351,7 @@ void CSSParser::parseDeclarationListForInspector(StringView declaration, const C
     CSSParser parser(context, declaration, nullptr, wrapper.ptr());
     observer.startRuleHeader(StyleRuleType::Style, 0);
     observer.endRuleHeader(1);
-    parser.consumeDeclarationList(parser.tokenizer()->tokenRange(), StyleRuleType::Style);
+    parser.consumeDeclarationList(parser.tokenizer()->tokenRange(), context.enclosingRuleType.value_or(StyleRuleType::Style));
 }
 
 void CSSParser::parseStyleSheetForInspector(StringView string, const CSSParserContext& context, StyleSheetContents& styleSheet, CSSParserObserver& observer)
@@ -774,8 +774,8 @@ Vector<Ref<StyleRuleBase>> CSSParser::consumeNestedGroupRules(CSSParserTokenRang
             rules.appendVector(topContext().m_parsedRules);
         });
     } else if (isFunctionNestedContext()) {
-        // Only allow <declaration-rule-list> in @function context.
-        rules.appendVector(consumeDeclarationRuleListInNewNestingContext(block, StyleRuleType::Function));
+        // Only allow <declaration-rule-list> in @function context. The group rule tells the observer about its body.
+        rules.appendVector(consumeDeclarationRuleListInNewNestingContext(block, StyleRuleType::Function, ParsingStyleDeclarationsInRuleList::Yes));
     } else {
         consumeRuleList(block, RuleList::Regular, [&rules](Ref<StyleRuleBase>&& rule) {
             rules.append(WTF::move(rule));
@@ -1206,6 +1206,7 @@ RefPtr<StyleRuleFunction> CSSParser::consumeFunctionRule(CSSParserTokenRange pre
     if (prelude.peek().type() != FunctionToken)
         return nullptr;
 
+    auto preludeCopy = prelude;
     auto name = prelude.peek().value().toAtomString();
     auto parametersRange = CSSPropertyParserHelpers::consumeFunction(prelude);
 
@@ -1296,6 +1297,11 @@ RefPtr<StyleRuleFunction> CSSParser::consumeFunctionRule(CSSParserTokenRange pre
 
     if (!prelude.atEnd())
         return nullptr;
+
+    if (RefPtr observerWrapper = m_observerWrapper) {
+        observerWrapper->observer().startRuleHeader(StyleRuleType::Function, observerWrapper->startOffset(preludeCopy));
+        observerWrapper->observer().endRuleHeader(observerWrapper->endOffset(preludeCopy));
+    }
 
     m_ancestorRuleTypeStack.append(CSSParserEnum::NestedContextType::Function);
     auto functionBody = consumeDeclarationRuleListInNewNestingContext(block, StyleRuleType::Function);
@@ -1667,7 +1673,7 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
 
     RefPtr observerWrapper = m_observerWrapper.get();
 
-    bool useObserver = observerWrapper && (ruleType == StyleRuleType::Style || ruleType == StyleRuleType::Keyframe || ruleType == StyleRuleType::Page);
+    bool useObserver = observerWrapper && (ruleType == StyleRuleType::Style || ruleType == StyleRuleType::Keyframe || ruleType == StyleRuleType::Page || ruleType == StyleRuleType::Function || ruleType == StyleRuleType::FunctionDeclarations);
     if (useObserver) {
         if (isParsingStyleDeclarationsInRuleList == ParsingStyleDeclarationsInRuleList::No)
             observerWrapper->observer().startRuleBody(observerWrapper->previousTokenStartOffset(range));
@@ -1817,11 +1823,11 @@ ParsedPropertyVector CSSParser::consumeDeclarationListInNewNestingContext(CSSPar
     return result;
 }
 
-Vector<Ref<StyleRuleBase>> CSSParser::consumeDeclarationRuleListInNewNestingContext(CSSParserTokenRange range, StyleRuleType ruleType)
+Vector<Ref<StyleRuleBase>> CSSParser::consumeDeclarationRuleListInNewNestingContext(CSSParserTokenRange range, StyleRuleType ruleType, ParsingStyleDeclarationsInRuleList isParsingStyleDeclarationsInRuleList)
 {
     Vector<Ref<StyleRuleBase>> rules;
     runInNewNestingContext([&] {
-        consumeDeclarationRuleList(range, ruleType);
+        consumeDeclarationRuleList(range, ruleType, isParsingStyleDeclarationsInRuleList);
         rules.appendVector(topContext().m_parsedRules);
     });
     return rules;
@@ -1834,10 +1840,10 @@ void CSSParser::consumeDeclarationList(CSSParserTokenRange range, StyleRuleType 
     consumeBlockContent(range, ruleType, BlockAllowedRule::Declarations);
 }
 
-void CSSParser::consumeDeclarationRuleList(CSSParserTokenRange range, StyleRuleType ruleType)
+void CSSParser::consumeDeclarationRuleList(CSSParserTokenRange range, StyleRuleType ruleType, ParsingStyleDeclarationsInRuleList isParsingStyleDeclarationsInRuleList)
 {
     // <declaration-rule-list>: declarations and at-rules are allowed; qualified rules are automatically invalid.
-    consumeBlockContent(range, ruleType, { BlockAllowedRule::Declarations, BlockAllowedRule::AtRules });
+    consumeBlockContent(range, ruleType, { BlockAllowedRule::Declarations, BlockAllowedRule::AtRules }, isParsingStyleDeclarationsInRuleList);
 }
 
 void CSSParser::consumeStyleBlock(CSSParserTokenRange range, StyleRuleType ruleType, ParsingStyleDeclarationsInRuleList isParsingStyleDeclarationsInRuleList)
@@ -1920,7 +1926,7 @@ auto CSSParser::consumeDeclaration(CSSParserTokenRange range, StyleRuleType rule
         consumeDeclarationValue(range, propertyID, important, ruleType);
 
     RefPtr observerWrapper = m_observerWrapper.get();
-    if (observerWrapper&& (ruleType == StyleRuleType::Style || ruleType == StyleRuleType::Keyframe || ruleType == StyleRuleType::Page)) {
+    if (observerWrapper && (ruleType == StyleRuleType::Style || ruleType == StyleRuleType::Keyframe || ruleType == StyleRuleType::Page || ruleType == StyleRuleType::Function || ruleType == StyleRuleType::FunctionDeclarations)) {
         auto startOffset = observerWrapper->startOffset(rangeCopy);
         auto endOffset = observerWrapper->endOffset(rangeCopy);
         bool isImportant = important == IsImportant::Yes;

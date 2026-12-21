@@ -328,7 +328,7 @@ void ElementRuleCollector::transferMatchedRules(DeclarationOrigin declarationOri
             break;
 
         if (m_mode == SelectorChecker::Mode::CollectingRules) {
-            m_matchedRuleList.append({ protect(matchedRule.ruleData->styleRule()), matchedRule.ruleData->selectorListIndex() });
+            m_matchedRuleList.append({ protect(matchedRule.ruleData->styleRule()), matchedRule.ruleData->selectorListIndex(), matchedRule.styleScopeOrdinal });
             continue;
         }
 

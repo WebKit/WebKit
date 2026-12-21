@@ -26,6 +26,7 @@
 #include "config.h"
 #include "StyleRuleFunction.h"
 
+#include "CSSMarkup.h"
 #include "MutableStyleProperties.h"
 #include "StylePropertiesInlines.h"
 
@@ -66,6 +67,34 @@ MutableStyleProperties& StyleRuleFunctionDeclarations::mutableProperties()
         m_properties = properties->mutableCopy();
 
     return downcast<MutableStyleProperties>(m_properties.get());
+}
+
+void serializeFunctionPrelude(StringBuilder& builder, const StyleRuleFunction& function)
+{
+    serializeIdentifier(builder, function.name());
+    builder.append('(');
+
+    auto separator = ""_s;
+    for (auto& parameter : function.parameters()) {
+        builder.append(separator);
+        serializeIdentifier(builder, parameter.name);
+
+        if (!parameter.type.isUniversal()) {
+            builder.append(' ');
+            serializeCustomPropertySyntaxAsCSSType(builder, parameter.type);
+        }
+
+        if (RefPtr defaultValue = parameter.defaultValue)
+            builder.append(": "_s, defaultValue->serialize());
+        separator = ", "_s;
+    }
+
+    builder.append(')');
+
+    if (auto& returnType = function.returnType(); !returnType.isUniversal()) {
+        builder.append(" returns "_s);
+        serializeCustomPropertySyntaxAsCSSType(builder, returnType);
+    }
 }
 
 }

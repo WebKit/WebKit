@@ -27,6 +27,10 @@
 #include "InspectorStyleSheet.h"
 
 #include "CSSContainerRule.h"
+#include "CSSCustomPropertyValue.h"
+#include "CSSFunctionDeclarations.h"
+#include "CSSFunctionDescriptors.h"
+#include "CSSFunctionRule.h"
 #include "CSSGroupingRule.h"
 #include "CSSImportRule.h"
 #include "CSSKeyframeRule.h"
@@ -45,15 +49,19 @@
 #include "CSSRule.h"
 #include "CSSRuleList.h"
 #include "CSSSelectorParser.h"
+#include "CSSShorthandSubstitutionValue.h"
 #include "CSSStyleProperties.h"
 #include "CSSStyleRule.h"
 #include "CSSStyleSheet.h"
+#include "CSSSubstitutionValue.h"
 #include "CSSSupportsRule.h"
 #include "CSSTokenizer.h"
 #include "ContentSecurityPolicy.h"
+#include "CustomFunctionRegistry.h"
 #include "DocumentInlines.h"
 #include "DocumentView.h"
 #include "Element.h"
+#include "ElementRuleCollector.h"
 #include "ExtensionStyleSheets.h"
 #include "FrameDestructionObserverInlines.h"
 #include "HTMLHeadElement.h"
@@ -72,7 +80,9 @@
 #include "StyleProperties.h"
 #include "StyleResolver.h"
 #include "StyleRule.h"
+#include "StyleRuleFunction.h"
 #include "StyleRuleImport.h"
+#include "StyleScope.h"
 #include "StyleSheetContents.h"
 #include "StyleSheetList.h"
 #include <JavaScriptCore/ContentSearchUtilities.h>
@@ -109,15 +119,17 @@ NODELETE static RuleFlatteningStrategy flatteningStrategyForStyleRuleType(StyleR
     case StyleRuleType::Scope:
     case StyleRuleType::StartingStyle:
     case StyleRuleType::Keyframes:
+    case StyleRuleType::Function:
         // These rules MUST be handled by the following methods in order to provide functionality in
         // and avoid mismatched lists of source data and CSSOM wrappers:
-        // - `isValidRuleHeaderText`
+        // - `isValidRuleHeaderText`, unless their header text isn't editable, like for @function
         // - `protocolGroupingTypeForStyleRuleType`
         // - `asCSSRuleList`
         // - `InspectorCSSOMWrappers::collect` .
         return RuleFlatteningStrategy::CommitSelfThenChildren;
 
     case StyleRuleType::NestedDeclarations:
+    case StyleRuleType::FunctionDeclarations:
     case StyleRuleType::Keyframe:
         return RuleFlatteningStrategy::CommitSelfOnly;
 
@@ -138,8 +150,6 @@ NODELETE static RuleFlatteningStrategy flatteningStrategyForStyleRuleType(StyleR
     case StyleRuleType::Property:
     case StyleRuleType::ViewTransition:
     case StyleRuleType::EnvironmentMap:
-    case StyleRuleType::Function:
-    case StyleRuleType::FunctionDeclarations:
         // These rule types do not contain rules that apply directly to an element (i.e. these rules should not appear
         // in the Styles details sidebar of the Elements tab in Web Inspector).
         return RuleFlatteningStrategy::Ignore;
@@ -244,6 +254,8 @@ NODELETE static std::optional<Inspector::Protocol::CSS::Grouping::Type> protocol
         return Inspector::Protocol::CSS::Grouping::Type::StartingStyleRule;
     case StyleRuleType::Keyframes:
         return Inspector::Protocol::CSS::Grouping::Type::KeyframesRule;
+    case StyleRuleType::Function:
+        return Inspector::Protocol::CSS::Grouping::Type::FunctionRule;
     default:
         return std::nullopt;
     }
@@ -390,7 +402,13 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
     // match this structure by creating one inferred entry per contiguous block of properties,
     // inserted after the child rule each block follows. Properties before the first child rule stay with
     // the parent rule's own styleSourceData.
-    bool shouldCreateInferredRules = rule->containsImplicitlyNestedProperties;
+    //
+    // All the declarations of a function body are in function declarations rules.
+    bool isInFunctionBody = rule->type == StyleRuleType::Function || std::ranges::any_of(m_currentRuleDataStack, [](auto& parentData) {
+        return parentData->type == StyleRuleType::Function;
+    });
+    auto inferredRuleType = isInFunctionBody ? StyleRuleType::FunctionDeclarations : StyleRuleType::NestedDeclarations;
+    bool shouldCreateInferredRules = rule->containsImplicitlyNestedProperties || isInFunctionBody;
     if (!shouldCreateInferredRules && rule->styleSourceData && rule->styleSourceData->propertyData.size()) {
         if (rule->type == StyleRuleType::Style && !rule->childRules.isEmpty()) {
             shouldCreateInferredRules = true;
@@ -411,7 +429,7 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
         if (rule->childRules.isEmpty()) {
             // Rule with no child rules (e.g. @media with only orphaned declarations).
             // All properties go into a single inferred rule at position 0.
-            auto inferredStyleRule = CSSRuleSourceData::create(StyleRuleType::NestedDeclarations);
+            auto inferredStyleRule = CSSRuleSourceData::create(inferredRuleType);
             inferredStyleRule->isImplicitlyNested = true;
             inferredStyleRule->ruleHeaderRange = rule->ruleHeaderRange;
             inferredStyleRule->ruleBodyRange = rule->ruleBodyRange;
@@ -471,7 +489,7 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
 
                 // For at-rules, gap 0 becomes an inferred entry at position 0.
                 if (!isStyleRule && !propertyGaps[0].isEmpty()) {
-                    auto inferredStyleRule = CSSRuleSourceData::create(StyleRuleType::NestedDeclarations);
+                    auto inferredStyleRule = CSSRuleSourceData::create(inferredRuleType);
                     inferredStyleRule->isImplicitlyNested = true;
                     inferredStyleRule->ruleHeaderRange = rule->ruleHeaderRange;
                     inferredStyleRule->ruleBodyRange = rule->ruleBodyRange;
@@ -486,7 +504,7 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
                         newChildRules.append(WTF::move(childRules[i]));
 
                         if (!propertyGaps[i + 1].isEmpty()) {
-                            auto inferredStyleRule = CSSRuleSourceData::create(StyleRuleType::NestedDeclarations);
+                            auto inferredStyleRule = CSSRuleSourceData::create(inferredRuleType);
                             inferredStyleRule->isImplicitlyNested = true;
                             inferredStyleRule->ruleHeaderRange = rule->ruleHeaderRange;
                             inferredStyleRule->ruleBodyRange = rule->ruleBodyRange;
@@ -647,9 +665,14 @@ void StyleSheetHandler::observeComment(unsigned startOffset, unsigned endOffset)
     
     // FIXME: Use the actual rule type rather than STYLE_RULE?
     RuleSourceDataList sourceData;
-    
+
+    // The declarations of a function body are descriptors of the function.
+    auto context = parserContextForDocument(protect(m_document.get()).get());
+    if (std::ranges::any_of(m_currentRuleDataStack, [](auto& ruleData) { return ruleData->type == StyleRuleType::Function; }))
+        context.enclosingRuleType = StyleRuleType::FunctionDeclarations;
+
     StyleSheetHandler handler(commentText, m_document.get(), &sourceData);
-    CSSParser::parseDeclarationListForInspector(commentText, parserContextForDocument(protect(m_document.get()).get()), handler);
+    CSSParser::parseDeclarationListForInspector(commentText, context, handler);
     Vector<CSSPropertySourceData>& commentPropertyData = sourceData.first()->styleSourceData->propertyData;
     if (commentPropertyData.size() != 1)
         return;
@@ -715,7 +738,7 @@ static RefPtr<CSSRuleList> asCSSRuleList(CSSRule* rule)
 
 static bool isBlockWithoutValidDeclarations(const CSSRuleSourceData& data)
 {
-    return data.type == StyleRuleType::NestedDeclarations && std::ranges::none_of(data.styleSourceData->propertyData, [](auto& property) {
+    return (data.type == StyleRuleType::NestedDeclarations || data.type == StyleRuleType::FunctionDeclarations) && std::ranges::none_of(data.styleSourceData->propertyData, [](auto& property) {
         return property.parsedOk && !property.disabled;
     });
 }
@@ -728,6 +751,8 @@ static bool sourceDataMatchesRule(const CSSRuleSourceData& data, CSSRule& rule)
     // A nested declarations rule of the CSSOM without declarations can be for a block whose declarations Web Inspector commented
     // out or removed since.
     if (RefPtr nestedDeclarations = dynamicDowncast<CSSNestedDeclarations>(rule); nestedDeclarations && protect(nestedDeclarations->style())->length())
+        return !isBlockWithoutValidDeclarations(data);
+    if (RefPtr functionDeclarations = dynamicDowncast<CSSFunctionDeclarations>(rule); functionDeclarations && Ref<CSSStyleDeclaration> { functionDeclarations->style() }->length())
         return !isBlockWithoutValidDeclarations(data);
     return true;
 }
@@ -799,10 +824,18 @@ RefPtr<Inspector::Protocol::CSS::Grouping> InspectorStyleSheet::buildObjectForGr
     if (auto ruleId = this->ruleOrStyleId(groupingRule).asProtocolValue<Inspector::Protocol::CSS::CSSRuleId>())
         payload->setRuleId(ruleId.releaseNonNull());
 
-    if (RefPtr<CSSRuleSourceData> sourceData = ensureParsedDataReady() ? ruleSourceDataFor(groupingRule) : nullptr) {
-        if (auto text = m_parsedStyleSheet->text().substring(sourceData->ruleHeaderRange.start, sourceData->ruleHeaderRange.length()); !text.isEmpty())
-            payload->setText(text);
+    RefPtr<CSSRuleSourceData> sourceData = ensureParsedDataReady() ? ruleSourceDataFor(groupingRule) : nullptr;
+    String text = sourceData ? m_parsedStyleSheet->text().substring(sourceData->ruleHeaderRange.start, sourceData->ruleHeaderRange.length()) : String();
+    // The source of a style sheet isn't always available, and Web Inspector gets the name of a function from its prelude.
+    if (RefPtr functionRule = dynamicDowncast<CSSFunctionRule>(*groupingRule); functionRule && text.isEmpty()) {
+        StringBuilder builder;
+        serializeFunctionPrelude(builder, protect(functionRule->styleRuleFunction()));
+        text = builder.toString();
+    }
+    if (!text.isEmpty())
+        payload->setText(text);
 
+    if (sourceData) {
         if (auto range = buildSourceRangeObject(sourceData->ruleHeaderRange, lineEndings()))
             payload->setRange(range.releaseNonNull());
     }
@@ -1600,7 +1633,7 @@ RefPtr<Inspector::Protocol::CSS::SelectorList> InspectorStyleSheet::buildObjectF
         text = keyframeRule->keyText();
 
         selectors = JSON::ArrayOf<Inspector::Protocol::CSS::CSSSelector>::create();
-    } else if (is<CSSNestedDeclarations>(*rule)) {
+    } else if (is<CSSNestedDeclarations>(*rule) || is<CSSFunctionDeclarations>(*rule)) {
         text = emptyString();
 
         selectors = JSON::ArrayOf<Inspector::Protocol::CSS::CSSSelector>::create();
@@ -1629,6 +1662,8 @@ static CSSStyleDeclaration* styleForRule(CSSRule* rule)
         return &nestedDeclarations->style();
     if (RefPtr keyframeRule = dynamicDowncast<CSSKeyframeRule>(rule))
         return &keyframeRule->style();
+    if (RefPtr functionDeclarations = dynamicDowncast<CSSFunctionDeclarations>(rule))
+        return &functionDeclarations->style();
     return nullptr;
 }
 
@@ -1669,7 +1704,7 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForRul
     if (groupingsPayload->length())
         result->setGroupings(WTF::move(groupingsPayload));
 
-    if (is<CSSNestedDeclarations>(*rule))
+    if (is<CSSNestedDeclarations>(*rule) || is<CSSFunctionDeclarations>(*rule))
         result->setIsImplicitlyNested(true);
     else if (auto sourceData = ruleSourceDataFor(rule))
         result->setIsImplicitlyNested(sourceData->isImplicitlyNested);
@@ -1884,6 +1919,8 @@ unsigned InspectorStyleSheet::ruleIndexByStyle(StyleDeclarationOrCSSRule ruleOrD
                 if (cssStyleRule && &cssStyleRule->style() == styleDeclaration)
                     return true;
                 if (nestedDecl && &nestedDecl->style() == styleDeclaration)
+                    return true;
+                if (RefPtr functionDeclarations = dynamicDowncast<CSSFunctionDeclarations>(rule); functionDeclarations && &functionDeclarations->style() == styleDeclaration)
                     return true;
                 RefPtr keyframeRule = dynamicDowncast<CSSKeyframeRule>(rule.get());
                 return keyframeRule && &keyframeRule->style() == styleDeclaration;
@@ -2195,6 +2232,114 @@ Ref<CSSRuleSourceData> InspectorStyleSheetForInlineStyle::ruleSourceData() const
     StyleSheetHandler handler(m_styleText, &m_element->document(), &ruleSourceDataResult);
     CSSParser::parseDeclarationListForInspector(m_styleText, context, handler);
     return WTF::move(ruleSourceDataResult.first());
+}
+
+static void appendDashedFunctionNames(Vector<AtomString>& names, const Vector<CSSParserToken>& tokens)
+{
+    for (auto& token : tokens) {
+        if (token.type() == FunctionToken && isCustomPropertyName(token.value()))
+            names.appendIfNotContains(token.value().toAtomString());
+    }
+}
+
+// The names of the <dashed-function>s that the values of the declarations call.
+static Vector<AtomString> dashedFunctionNamesCalledBy(const StyleProperties& properties, InspectorFunctionRulesCollector::OnlyInheritedProperties onlyInheritedProperties)
+{
+    Vector<AtomString> names;
+    for (auto property : properties) {
+        if (onlyInheritedProperties == InspectorFunctionRulesCollector::OnlyInheritedProperties::Yes && property.id() != CSSPropertyID::Custom && !CSSProperty::isInheritedProperty(property.id()))
+            continue;
+
+        RefPtr value = property.value();
+        const Vector<CSSParserToken>* tokens = nullptr;
+        if (RefPtr substitutionValue = dynamicDowncast<CSSSubstitutionValue>(value))
+            tokens = &substitutionValue->data().tokens();
+        else if (RefPtr shorthandSubstitutionValue = dynamicDowncast<CSSShorthandSubstitutionValue>(value))
+            tokens = &shorthandSubstitutionValue->shorthandValue().data().tokens();
+        else if (RefPtr customPropertyValue = dynamicDowncast<CSSCustomPropertyValue>(value))
+            tokens = &customPropertyValue->tokens();
+        if (tokens)
+            appendDashedFunctionNames(names, *tokens);
+    }
+    return names;
+}
+
+InspectorFunctionRulesCollector::InspectorFunctionRulesCollector() = default;
+InspectorFunctionRulesCollector::~InspectorFunctionRulesCollector() = default;
+
+void InspectorFunctionRulesCollector::addFunctionsCalledByRules(Element& element, const Vector<Style::MatchedStyleRule>& matchedRules, OnlyInheritedProperties onlyInheritedProperties)
+{
+    for (auto& matchedRule : matchedRules)
+        addFunctionsCalledByDeclarations(element, protect(matchedRule.rule->properties()), matchedRule.styleScopeOrdinal, onlyInheritedProperties);
+}
+
+void InspectorFunctionRulesCollector::addFunctionsCalledByDeclarations(Element& element, const StyleProperties& properties, Style::ScopeOrdinal scopeOrdinal, OnlyInheritedProperties onlyInheritedProperties)
+{
+    addFunctions(element, dashedFunctionNamesCalledBy(properties, onlyInheritedProperties), scopeOrdinal);
+}
+
+// Like when a <dashed-function> is substituted, the function is the one of the scope of the declaration, or of an outer scope.
+void InspectorFunctionRulesCollector::addFunctions(Element& element, const Vector<AtomString>& names, Style::ScopeOrdinal scopeOrdinal)
+{
+    for (auto& name : names) {
+        auto resolved = Style::resolveTreeScopedReference(element, Style::ScopedName { name, scopeOrdinal }, [](const Style::Scope& scope, const Style::ScopedName& scopedName) -> std::optional<std::pair<CheckedRef<const Style::CustomFunction>, Style::ScopeOrdinal>> {
+            CheckedPtr function = Style::customFunctionForName(scope, scopedName.name);
+            if (!function)
+                return { };
+            return std::pair { function.releaseNonNull(), scopedName.scopeOrdinal };
+        });
+        if (!resolved)
+            continue;
+
+        auto& [function, functionScopeOrdinal] = *resolved;
+        if (!m_seenFunctions.add(function->rule.ptr()).isNewEntry)
+            continue;
+
+        CheckedPtr scope = Style::Scope::forOrdinal(element, functionScopeOrdinal);
+        if (!scope)
+            continue;
+
+        Ref resolver = scope->resolver();
+        auto& wrappers = resolver->inspectorCSSOMWrappers();
+        if (auto* extensionStyleSheets = resolver->document().extensionStyleSheetsIfExists())
+            wrappers.collectDocumentWrappers(*extensionStyleSheets);
+        wrappers.collectScopeWrappers(*scope);
+        if (RefPtr functionRule = wrappers.getWrapperForFunctionRuleInSheets(function->rule.ptr()))
+            m_functionRules.append(functionRule.releaseNonNull());
+
+        // A function body and the default values of the parameters resolve the functions they call in the scope of the function.
+        Vector<AtomString> calledNames;
+        for (auto& parameter : function->parameters()) {
+            if (RefPtr defaultValue = parameter.defaultValue)
+                appendDashedFunctionNames(calledNames, defaultValue->tokens());
+        }
+        for (auto& declarationsBlock : function->declarationBlocks) {
+            for (auto& calledName : dashedFunctionNamesCalledBy(declarationsBlock.properties, OnlyInheritedProperties::No))
+                calledNames.appendIfNotContains(calledName);
+        }
+        addFunctions(element, calledNames, functionScopeOrdinal);
+    }
+}
+
+static void collectFunctionDeclarationsRules(CSSRuleList& rules, Vector<Ref<CSSRule>>& functionDeclarationsRules)
+{
+    for (unsigned i = 0; i < rules.length(); ++i) {
+        RefPtr rule = rules.item(i);
+        if (!rule)
+            continue;
+        if (is<CSSFunctionDeclarations>(*rule))
+            functionDeclarationsRules.append(rule.releaseNonNull());
+        else if (RefPtr groupingRule = dynamicDowncast<CSSGroupingRule>(*rule))
+            collectFunctionDeclarationsRules(protect(groupingRule->cssRules()), functionDeclarationsRules);
+    }
+}
+
+Vector<Ref<CSSRule>> InspectorFunctionRulesCollector::functionDeclarationsRules() const
+{
+    Vector<Ref<CSSRule>> functionDeclarationsRules;
+    for (auto& functionRule : m_functionRules)
+        collectFunctionDeclarationsRules(protect(functionRule->cssRules()), functionDeclarationsRules);
+    return functionDeclarationsRules;
 }
 
 } // namespace WebCore
