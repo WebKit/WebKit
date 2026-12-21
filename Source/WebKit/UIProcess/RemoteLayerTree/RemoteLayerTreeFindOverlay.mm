@@ -106,11 +106,6 @@ static constexpr Seconds fadeInTimeout { 100_ms };
 
 enum class FindOverlayCoverageDirection : uint8_t { Horizontal = 1 << 0, Vertical = 1 << 1 };
 
-static bool hasFiniteCoordinates(const FloatRect& rect)
-{
-    return std::isfinite(rect.x()) && std::isfinite(rect.y()) && std::isfinite(rect.width()) && std::isfinite(rect.height());
-}
-
 // An absolute tolerance because areEssentiallyEqual() is relative and so never treats a value near 0 as 0.
 static bool areNearlyEqual(FloatPoint a, FloatPoint b)
 {
@@ -885,7 +880,7 @@ Vector<FloatRect> RemoteLayerTreeFindOverlay::holeRectsForTesting() const
 
 std::optional<FloatRect> RemoteLayerTreeFindOverlay::textIndicatorRectForTesting() const
 {
-    if (!m_textIndicatorPlacement || !m_textIndicatorClipLayer || ![protect(m_textIndicatorClipLayer)->platformLayer() superlayer])
+    if (!m_textIndicatorPlacement || !m_textIndicatorClipLayer || ![protect(protect(m_textIndicatorClipLayer)->platformLayer()) superlayer])
         return std::nullopt;
     return m_textIndicatorPlacement->layerFrame;
 }
@@ -1147,7 +1142,7 @@ Vector<FloatRect> RemoteLayerTreeFindOverlay::mapMatchRects(FindOverlayLayerTree
         // Snap the holes because the layers of a root other than the main frame, and so its text, are snapped to device pixels.
         bool shouldSnapToDevicePixels { root.transformToContainer && isOnlyTranslation(*root.transformToContainer) };
         auto addRect { [&root, &matchSearchRect, &matchRects, shouldSnapToDevicePixels, scale = inputs.paintRectGrid.scale](FloatRect mappedRect) {
-            if (!hasFiniteCoordinates(mappedRect))
+            if (!mappedRect.isFinite())
                 return;
             if (root.clipRect) {
                 mappedRect = shouldSnapToDevicePixels ? roundRectToDevicePixels(mappedRect, narrowPrecisionToFloat(scale)) : FloatRect { enclosingIntRect(mappedRect) };
@@ -1377,7 +1372,7 @@ void RemoteLayerTreeFindOverlay::ensureTiledLayer(FindOverlayTiles& overlayTiles
     tiledBacking->setClient(protect(tiledBackingClient()).ptr());
     tiledBacking->setPaintsTilesOffMainThread(true);
     tiledBacking->setDefaultTileColor(findOverlayBackgroundColor);
-    [m_containerLayer addSublayer:tiledLayer->platformLayer()];
+    [m_containerLayer addSublayer:protect(tiledLayer->platformLayer())];
     overlayTiles.tiledLayer = WTF::move(tiledLayer);
 }
 
@@ -1391,7 +1386,7 @@ void RemoteLayerTreeFindOverlay::destroyTiledLayer(FindOverlayTiles& overlayTile
     m_statistics.paintCount += tileStatistics.paintCount + tileStatistics.paintsInFlight;
     protect(tiledLayer->tiledBacking())->setClient(nullptr);
 
-    [tiledLayer->platformLayer() removeFromSuperlayer];
+    [protect(tiledLayer->platformLayer()) removeFromSuperlayer];
     GraphicsLayer::unparentAndClear(overlayTiles.tiledLayer);
     overlayTiles.tileKeys.clear();
 }
@@ -1524,7 +1519,7 @@ std::optional<FindOverlayMappedTextIndicator> RemoteLayerTreeFindOverlay::mapTex
         mappedTextBoundingRect = [m_containerLayer convertRect:textIndicator.textBoundingRect fromLayer:layer];
         ++m_layerQueriesUnderLock;
     }
-    if (!hasFiniteCoordinates(mappedTextBoundingRect) || mappedTextBoundingRect.isEmpty() || textIndicator.textBoundingRect.isEmpty())
+    if (!mappedTextBoundingRect.isFinite() || mappedTextBoundingRect.isEmpty() || textIndicator.textBoundingRect.isEmpty())
         return std::nullopt;
 
     FloatSize rootContentsLayerToContainerScale { mappedTextBoundingRect.size() / textIndicator.textBoundingRect.size() };
@@ -1643,7 +1638,7 @@ void RemoteLayerTreeFindOverlay::removeTextIndicatorLayer()
     auto tileStatistics { protect(textIndicatorLayer->tiledBacking())->tilePaintingStatisticsForTesting() };
     m_statistics.textIndicatorPaintCount += tileStatistics.paintCount + tileStatistics.paintsInFlight;
     protect(textIndicatorLayer->tiledBacking())->setClient(nullptr);
-    [protect(m_textIndicatorClipLayer)->platformLayer() removeFromSuperlayer];
+    [protect(protect(m_textIndicatorClipLayer)->platformLayer()) removeFromSuperlayer];
     GraphicsLayer::unparentAndClear(m_textIndicatorLayer);
     m_textIndicatorClipLayer = nullptr;
 }

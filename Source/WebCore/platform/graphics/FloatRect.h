@@ -262,6 +262,8 @@ public:
     static constexpr FloatRect nanRect();
     constexpr bool isNaN() const;
 
+    bool isFinite() const { return std::isfinite(x()) && std::isfinite(y()) && std::isfinite(width()) && std::isfinite(height()); }
+
     WEBCORE_EXPORT RefPtr<StringImpl> toJSONString() const;
     WEBCORE_EXPORT Ref<JSON::Object> toJSONObject() const;
 

@@ -590,11 +590,6 @@ static bool shouldUseUIProcessFindOverlay(const WebPreferences& preferences)
     return preferences.findOverlayInUIProcessEnabled() && (preferences.siteIsolationEnabled() || preferences.alwaysUseFindOverlayInUIProcess());
 }
 
-static bool hasFiniteCoordinates(const FloatRect& rect)
-{
-    return std::isfinite(rect.x()) && std::isfinite(rect.y()) && std::isfinite(rect.width()) && std::isfinite(rect.height());
-}
-
 static RefPtr<WebFrameProxy> rootFrameForFindOverlay(IPC::Connection& connection, WebPageProxy& page, std::optional<FrameIdentifier> rootFrameID)
 {
     RefPtr rootFrame { WebFrameProxy::webFrame(rootFrameID) };
@@ -611,7 +606,7 @@ static RefPtr<WebFrameProxy> storeFindOverlayData(IPC::Connection& connection, W
 
     Vector<FloatRect> matchRects { data.matchRects };
     matchRects.removeAllMatching([](auto& rect) {
-        return !hasFiniteCoordinates(rect);
+        return !rect.isFinite();
     });
     rootFrame->setFindOverlayData(data.rootContentsLayerID, WTF::move(matchRects));
     return rootFrame;
@@ -631,12 +626,12 @@ static void storeFindOverlayTextIndicator(IPC::Connection& connection, WebPagePr
     auto& textRects { textIndicator.textRectsInBoundingRectCoordinates };
     auto& textBoundingRect { textIndicator.textBoundingRect };
     float scaleFactor { textIndicator.contentImageScaleFactor };
-    if (!hasFiniteCoordinates(textBoundingRect) || !std::isfinite(textBoundingRect.maxX()) || !std::isfinite(textBoundingRect.maxY()) || !std::isfinite(scaleFactor) || scaleFactor <= 0)
+    if (!textBoundingRect.isFinite() || !std::isfinite(textBoundingRect.maxX()) || !std::isfinite(textBoundingRect.maxY()) || !std::isfinite(scaleFactor) || scaleFactor <= 0)
         return;
 
     FloatRect textRectBounds { { }, textBoundingRect.size() };
     textRectBounds.inflate(1);
-    if (!std::ranges::all_of(textRects, [&](auto& rect) { return hasFiniteCoordinates(rect) && textRectBounds.contains(rect); }))
+    if (!std::ranges::all_of(textRects, [&](auto& rect) { return rect.isFinite() && textRectBounds.contains(rect); }))
         return;
 
     if (!textRects.isEmpty()) {

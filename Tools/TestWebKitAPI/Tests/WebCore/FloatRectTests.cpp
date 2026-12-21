@@ -699,6 +699,35 @@ TEST(FloatRect, InfiniteRect)
 #endif
 }
 
+TEST(FloatRect, IsFinite)
+{
+    WebCore::FloatRect rect { 10, 20, 30, 40 };
+    EXPECT_TRUE(rect.isFinite());
+    EXPECT_TRUE(WebCore::FloatRect { }.isFinite());
+    EXPECT_FALSE(WebCore::FloatRect::nanRect().isFinite());
+
+    auto infinite { WebCore::FloatRect::infiniteRect() };
+    EXPECT_TRUE(infinite.isInfinite());
+    EXPECT_TRUE(infinite.isFinite());
+
+    constexpr float quietNaN { std::numeric_limits<float>::quiet_NaN() };
+    constexpr float infinity { std::numeric_limits<float>::infinity() };
+    for (float value : { quietNaN, infinity, -infinity }) {
+        WebCore::FloatRect rectWithBadX { value, 0, 1, 1 };
+        WebCore::FloatRect rectWithBadY { 0, value, 1, 1 };
+        WebCore::FloatRect rectWithBadWidth { 0, 0, value, 1 };
+        WebCore::FloatRect rectWithBadHeight { 0, 0, 1, value };
+        EXPECT_FALSE(rectWithBadX.isFinite());
+        EXPECT_FALSE(rectWithBadY.isFinite());
+        EXPECT_FALSE(rectWithBadWidth.isFinite());
+        EXPECT_FALSE(rectWithBadHeight.isFinite());
+    }
+
+    constexpr float largest { std::numeric_limits<float>::max() };
+    WebCore::FloatRect rectWithInfiniteMaxX { largest, 0, largest, 1 };
+    EXPECT_TRUE(rectWithInfiniteMaxX.isFinite());
+}
+
 TEST(FloatRect, EnclosingAndRounding)
 {
     WebCore::FloatRect rect(10.0f, 20.0f, 1024.3f, 768.3f);

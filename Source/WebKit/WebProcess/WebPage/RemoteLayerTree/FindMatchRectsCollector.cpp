@@ -134,7 +134,7 @@ static Vector<FloatRect> matchRectsInRootContentsLayer(LocalFrame& rootFrame)
             else if (!rootFrame.isMainFrame())
                 rect = enclosingIntRect(rect);
             rect.moveBy(rootView->scrollOrigin());
-            if (!rect.isEmpty() && std::isfinite(rect.x()) && std::isfinite(rect.y()) && std::isfinite(rect.width()) && std::isfinite(rect.height()))
+            if (!rect.isEmpty() && rect.isFinite())
                 matchRects.append(rect);
         }
     }
