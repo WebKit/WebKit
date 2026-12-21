@@ -262,6 +262,7 @@ bool CSSPropertyParser::parseValue(CSSPropertyID property, IsImportant important
         parseSuccess = consumePositionTryDescriptor(range, context, property, important, result);
         break;
     case StyleRuleType::Function:
+    case StyleRuleType::FunctionDeclarations:
         parseSuccess = consumeFunctionDescriptor(range, context, property, result);
         break;
 #if ENABLE(SPATIAL_PORTAL)

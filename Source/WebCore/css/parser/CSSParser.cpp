@@ -1872,7 +1872,8 @@ NODELETE static bool ruleDoesNotAllowImportant(StyleRuleType type)
         || type == StyleRuleType::PositionTry
         || type == StyleRuleType::ViewTransition
         || type == StyleRuleType::EnvironmentMap
-        || type == StyleRuleType::Function;
+        || type == StyleRuleType::Function
+        || type == StyleRuleType::FunctionDeclarations;
 }
 
 // https://drafts.csswg.org/css-syntax/#consume-declaration

@@ -52,7 +52,11 @@ StyleRuleFunctionDeclarations::StyleRuleFunctionDeclarations(Ref<StyleProperties
 {
 }
 
-StyleRuleFunctionDeclarations::StyleRuleFunctionDeclarations(const StyleRuleFunctionDeclarations&) = default;
+StyleRuleFunctionDeclarations::StyleRuleFunctionDeclarations(const StyleRuleFunctionDeclarations& other)
+    : StyleRuleBase(other)
+    , m_properties(protect(other.m_properties)->mutableCopy())
+{
+}
 
 MutableStyleProperties& StyleRuleFunctionDeclarations::mutableProperties()
 {
