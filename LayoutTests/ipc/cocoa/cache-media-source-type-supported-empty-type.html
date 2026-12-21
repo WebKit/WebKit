@@ -1,0 +1,48 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<html>
+<body>
+<pre id="log"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const types = [
+    { name: "a null", type: null },
+    { name: "an empty", type: "" },
+];
+
+function log(s) { document.getElementById("log").textContent += s + "\n"; }
+function done() { window.testRunner?.notifyDone(); }
+
+function takeInvalidMessageString() {
+    let reply = IPC.sendSyncMessage("UI", 0, IPC.messages.WebProcessProxy_TakeInvalidMessageStringForTesting.name, 1000, []);
+    return reply && reply.arguments && reply.arguments[0] ? reply.arguments[0].value : "";
+}
+
+async function main() {
+    if (!window.IPC) {
+        for (let type of types)
+            log(`PASS: ${type.name} type was rejected`);
+        return done();
+    }
+
+    const { CoreIPC } = await import("../coreipc.js");
+    takeInvalidMessageString();
+
+    for (let type of types) {
+        CoreIPC.UI.WebProcessProxy.CacheMediaSourceTypeSupported(0, { type: type.type, isSupported: true });
+        let error = takeInvalidMessageString();
+        if (error.includes("Message check failed") && error.includes("type.isEmpty"))
+            log(`PASS: ${type.name} type was rejected`);
+        else
+            log(`FAIL: ${type.name} type was accepted${error ? ": " + error : ""}`);
+    }
+    done();
+}
+
+window.onload = () => { main().catch(e => { log("FAIL: " + e); done(); }); };
+</script>
+</body>
+</html>

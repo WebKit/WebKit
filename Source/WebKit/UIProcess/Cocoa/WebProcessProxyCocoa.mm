@@ -141,6 +141,7 @@ const Vector<String>& WebProcessProxy::mediaMIMETypes()
 
 void WebProcessProxy::cacheMediaSourceTypeSupported(const String& type, bool isSupported)
 {
+    MESSAGE_CHECK(!type.isEmpty());
     protect(processPool())->cacheMediaSourceTypeSupported(type, isSupported);
 }
 
