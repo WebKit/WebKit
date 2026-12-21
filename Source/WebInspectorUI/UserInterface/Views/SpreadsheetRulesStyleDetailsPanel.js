@@ -200,7 +200,7 @@ WI.SpreadsheetRulesStyleDetailsPanel = class SpreadsheetRulesStyleDetailsPanel e
             let section = this._sections[index];
             if (section.editable) {
                 if (delta < 0)
-                    section._propertiesEditor.startEditingLastProperty();
+                    section.startEditingLastField();
                 else
                     section.startEditingFirstGroupingOrRuleSelector();
                 break;
@@ -238,7 +238,7 @@ WI.SpreadsheetRulesStyleDetailsPanel = class SpreadsheetRulesStyleDetailsPanel e
         if (!this._shouldRefreshSubviews)
             return;
 
-        if (this._sections.some((section) => section.style.locked))
+        if (this._sections.some((section) => section.hasLockedStyle))
             return;
 
         this._shouldRefreshSubviews = false;
@@ -350,7 +350,7 @@ WI.SpreadsheetRulesStyleDetailsPanel = class SpreadsheetRulesStyleDetailsPanel e
 
                 let didAddHeader = false;
                 for (let style of uniqueOrderedStyles) {
-                    if (!this._shouldIncludeStyle(style))
+                    if (!this._shouldIncludeStyle(style) || this._isInSectionOfNestingStyleRule(style))
                         continue;
 
                     if (!didAddHeader) {
@@ -370,7 +370,7 @@ WI.SpreadsheetRulesStyleDetailsPanel = class SpreadsheetRulesStyleDetailsPanel e
             if (style.inherited)
                 addPseudoStyles();
 
-            if (!this._shouldIncludeStyle(style))
+            if (!this._shouldIncludeStyle(style) || this._isInSectionOfNestingStyleRule(style))
                 continue;
 
             createSection(style);
@@ -424,6 +424,13 @@ WI.SpreadsheetRulesStyleDetailsPanel = class SpreadsheetRulesStyleDetailsPanel e
     _shouldIncludeStyle(style)
     {
         return WI.settings.showUserAgentStyles.value || style.ownerRule?.type !== WI.CSSStyleSheet.Type.UserAgent;
+    }
+
+    // The nested declarations rules of the block of a style rule, and of the group rules nested in it, are in its section.
+    _isInSectionOfNestingStyleRule(style)
+    {
+        let nestingStyleRule = style.ownerRule?.nestingStyleRule;
+        return !!nestingStyleRule && this._shouldIncludeStyle(nestingStyleRule.style);
     }
 
     _handleShowUserAgentStylesChanged(event)

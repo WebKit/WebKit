@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("CSS.getMatchedStyleForNode.NestedDeclarationsRules");
+
+    async function nodeStylesForSelector(selector)
+    {
+        let documentNode = await WI.domManager.requestDocument();
+        let domNode = WI.domManager.nodeForId(await documentNode.querySelector(selector));
+        InspectorTest.assert(domNode, `Should find DOM Node for selector "${selector}".`);
+
+        let domNodeStyles = WI.cssManager.stylesForNode(domNode);
+        await domNodeStyles.refresh();
+        return domNodeStyles;
+    }
+
+    function logStyleRule(rule)
+    {
+        let declarations = (rule) => rule.style.enabledProperties.map((property) => property.text).join(" ");
+        InspectorTest.log(`"${rule.selectorText}" { ${declarations(rule)} }`);
+        for (let nestedDeclarationsRule of rule.nestedDeclarationsRules) {
+            let index = nestedDeclarationsRule.groupings.findIndex((grouping) => grouping.type === WI.CSSGrouping.Type.StyleRule);
+            let groupings = nestedDeclarationsRule.groupings.slice(0, index).toReversed().map((grouping) => [grouping.prefix, grouping.text].filter(Boolean).join(" "));
+            InspectorTest.log(`  ${groupings.length ? groupings.join(" > ") + " > " : ""}{ ${declarations(nestedDeclarationsRule)} }${nestedDeclarationsRule.matches ? "" : " (not matching)"}`);
+            InspectorTest.assert(nestedDeclarationsRule.nestingStyleRule === rule, "The style rule of the nested declarations rule should be the rule.");
+        }
+    }
+
+    function addTestCase({name, description, selector, inherited})
+    {
+        suite.addTestCase({
+            name: "CSS.getMatchedStyleForNode.NestedDeclarationsRules." + name,
+            description,
+            async test() {
+                let domNodeStyles = await nodeStylesForSelector(selector);
+                let rules = inherited ? domNodeStyles.inheritedRules.flatMap((inheritedRuleInfo) => inheritedRuleInfo.matchedRules) : domNodeStyles.matchedRules;
+                for (let rule of rules.filter((rule) => rule.type === WI.CSSStyleSheet.Type.Author && !rule.isImplicitlyNested))
+                    logStyleRule(rule);
+                for (let rule of rules.filter((rule) => rule.type === WI.CSSStyleSheet.Type.Author && rule.isImplicitlyNested && !rule.nestingStyleRule))
+                    InspectorTest.log(`Nested declarations rule without its style rule: { ${rule.style.enabledProperties.map((property) => property.text).join(" ")} }`);
+            },
+        });
+    }
+
+    addTestCase({
+        name: "GroupRules",
+        description: "The nested declarations rules of a style rule should be the ones of its nested group rules and of its block, matching or not, in the order of the style sheet.",
+        selector: "#group-rules",
+    });
+
+    addTestCase({
+        name: "NestedStyleRule",
+        description: "The nested declarations rules of a nested style rule should be the ones of the nested style rule.",
+        selector: "#nested-style-rule > .child",
+    });
+
+    addTestCase({
+        name: "Inherited",
+        description: "The nested declarations rules of an inherited style rule should be the ones with inherited declarations.",
+        selector: "#inherited > .child",
+        inherited: true,
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+    #group-rules {
+        color: red;
+        @media (min-width: 0px) {
+            color: orange;
+            @supports (color: green) {
+                color: yellow;
+            }
+        }
+        @container (min-width: 0px) {
+            color: blue;
+        }
+        @supports (color: green) {
+            @media (max-width: 0px) {
+                color: purple;
+            }
+        }
+        & .descendant {
+            color: black;
+        }
+        color: green;
+        @scope (.descendant) {
+            color: white;
+        }
+    }
+
+    #nested-style-rule {
+        & > .child {
+            color: red;
+            @media (min-width: 0px) {
+                color: green;
+            }
+        }
+    }
+
+    #inherited {
+        color: red;
+        @media (min-width: 0px) {
+            color: green;
+        }
+    }
+</style>
+</head>
+<body onload="runTest()">
+    <p>Tests for the nested declarations rules of the style rules of the CSS.getMatchedStyleForNode command.</p>
+    <div id="group-rules"></div>
+    <div id="nested-style-rule"><div class="child"></div></div>
+    <div id="inherited"><div class="child"></div></div>
+</body>
+</html>

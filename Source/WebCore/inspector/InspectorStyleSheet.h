@@ -57,6 +57,7 @@ class CSSStyleSheet;
 class Document;
 class Element;
 class InspectorStyleSheet;
+class StyleRule;
 
 enum class StyleSheetMutation : uint8_t;
 
@@ -212,6 +213,7 @@ public:
     RefPtr<Inspector::Protocol::CSS::CSSStyleSheetBody> buildObjectForStyleSheet();
     RefPtr<Inspector::Protocol::CSS::CSSStyleSheetHeader> buildObjectForStyleSheetInfo();
     RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForRule(CSSRule*);
+    RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>> buildArrayForNonMatchingNestedDeclarationsRules(CSSStyleRule&, const HashSet<Ref<const StyleRule>>& matchedStyleRules);
     Ref<Inspector::Protocol::CSS::CSSStyle> buildObjectForStyle(CSSStyleDeclaration*);
     RefPtr<Inspector::Protocol::CSS::Grouping> buildObjectForGrouping(CSSRule*);
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> buildArrayForGroupings(CSSRule&);
