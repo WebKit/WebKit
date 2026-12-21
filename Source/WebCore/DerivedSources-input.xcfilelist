@@ -1633,6 +1633,7 @@ $(PROJECT_DIR)/dom/ShadowRootInit.idl
 $(PROJECT_DIR)/dom/ShadowRootMode.idl
 $(PROJECT_DIR)/dom/SlotAssignmentMode.idl
 $(PROJECT_DIR)/dom/Slotable.idl
+$(PROJECT_DIR)/dom/SnapEvent.idl
 $(PROJECT_DIR)/dom/StartViewTransitionOptions.idl
 $(PROJECT_DIR)/dom/StaticRange.idl
 $(PROJECT_DIR)/dom/StringCallback.idl
