@@ -788,6 +788,9 @@ void NetworkResourceLoader::abort()
         sendReplyToSynchronousRequest(*m_synchronousLoadData, nullptr, { });
     }
 
+    if (shouldCaptureExtraNetworkLoadMetrics())
+        protect(m_connection)->removeNetworkLoadInformation(coreIdentifier());
+
     cleanup(LoadResult::Cancel);
 }
 
@@ -2117,6 +2120,9 @@ void NetworkResourceLoader::continueWillSendRedirectedRequest(ResourceRequest&& 
         return;
     }
 
+    if (shouldCaptureExtraNetworkLoadMetrics())
+        protect(m_connection)->addNetworkLoadRedirectResponse(coreIdentifier(), redirectResponse);
+
     // We send the request body separately because the ResourceRequest body normally does not get encoded when sent over IPC, as an optimization.
     // However, we really need the body here because a redirect cross-site may cause a process-swap and the request to start again in a new WebContent process.
     sendWithAsyncReply(Messages::WebResourceLoader::WillSendRequest(redirectRequest, IPC::FormDataReference { redirectRequest.httpBody() }, sanitizeResponseIfPossible(WTF::move(redirectResponse), ResourceResponse::SanitizationType::Redirection)), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler), firstPartyForCookiesFromRedirectRequest = redirectRequest.firstPartyForCookies()] (ResourceRequest&& newRequest, bool isAllowedToAskUserForCredentials) mutable {
@@ -2125,6 +2131,10 @@ void NetworkResourceLoader::continueWillSendRedirectedRequest(ResourceRequest&& 
             return completionHandler({ });
 
         Ref connection = protectedThis->m_connection;
+        // Web Inspector has read the recorded redirect response by the time the web process answers.
+        if (protectedThis->shouldCaptureExtraNetworkLoadMetrics())
+            connection->removeNetworkLoadInformation(protectedThis->coreIdentifier());
+
         if (!connection->connection().isValid())
             return completionHandler({ });
 

@@ -11,6 +11,16 @@ function createRedirectRequest() {
     });
 }
 
+function createRedirectWithHeadersRequest() {
+    fetch("resources/redirect-with-headers.py?hop=1");
+}
+
+function createCacheableRedirectRequest() {
+    fetch("resources/redirect-with-headers.py?cacheable").then(() => {
+        TestPage.dispatchEventToFrontend("LoadComplete");
+    });
+}
+
 function test()
 {
     let suite = InspectorTest.createAsyncSuite("Resource.Redirect.RequestHeaders");
@@ -38,11 +48,65 @@ function test()
         }
     });
 
+    suite.addTestCase({
+        name: "Resource.Redirect.ResponseHeaders",
+        description: "Check that a redirect response has the headers the network process withholds from the web process.",
+        async test() {
+            let [event] = await Promise.all([
+                WI.Resource.awaitEvent(WI.Resource.Event.ResponseReceived),
+                InspectorTest.evaluateInPage(`createRedirectWithHeadersRequest()`),
+            ]);
+
+            let resource = event.target;
+            InspectorTest.expectEqual(resource.redirects.length, 2, "Resource should have two redirects.");
+
+            let [firstRedirect, secondRedirect] = resource.redirects;
+            InspectorTest.expectEqual(firstRedirect.responseStatusCode, 302, "First redirect status code should be `302`.");
+            InspectorTest.expectEqual(firstRedirect.responseHeaders["Server-Timing"], "app;dur=1", "First redirect should have a `Server-Timing` header.");
+            InspectorTest.expectEqual(firstRedirect.responseHeaders["X-Probe"], "hop-1", "First redirect should have a custom `X-Probe` header of `hop-1`.");
+            InspectorTest.expectEqual(secondRedirect.responseStatusCode, 302, "Second redirect status code should be `302`.");
+            InspectorTest.expectEqual(secondRedirect.responseHeaders["Server-Timing"], "app;dur=2", "Second redirect should have a `Server-Timing` header.");
+            InspectorTest.expectEqual(secondRedirect.responseHeaders["X-Probe"], "hop-2", "Second redirect should have a custom `X-Probe` header of `hop-2`.");
+            InspectorTest.expectEqual(resource.responseHeaders["X-Probe"], undefined, "Final response should not have an `X-Probe` header.");
+        }
+    });
+
+    function addCachedRedirectTestCase({name, description, setup, responseSource}) {
+        suite.addTestCase({
+            name, description, setup,
+            async test() {
+                let [event] = await Promise.all([
+                    WI.Resource.awaitEvent(WI.Resource.Event.ResponseReceived),
+                    InspectorTest.awaitEvent("LoadComplete"),
+                    InspectorTest.evaluateInPage(`createCacheableRedirectRequest()`),
+                ]);
+
+                let resource = event.target;
+                InspectorTest.expectEqual(resource.redirects.length, 1, "Resource should have one redirect.");
+                InspectorTest.expectEqual(resource.statusCode, 200, "Resource final status code should be `200`.");
+                if (responseSource)
+                    InspectorTest.expectEqual(resource.responseSource, responseSource, `responseSource should be ${String(responseSource)}`);
+            }
+        });
+    }
+
+    addCachedRedirectTestCase({
+        name: "Resource.Redirect.CachedRedirectNetworkLoad",
+        description: "Load a cacheable redirect, it might be in an earlier disk cache.",
+        setup(resolve) { InspectorTest.evaluateInPage(`internals.clearMemoryCache()`, resolve); },
+    });
+
+    addCachedRedirectTestCase({
+        name: "Resource.Redirect.CachedRedirectDiskCache",
+        description: "Load a cacheable redirect from the disk cache, the final response must not be the redirect response.",
+        responseSource: WI.Resource.ResponseSource.DiskCache,
+    });
+
     suite.runTestCasesAndFinish();
 }
 </script>
 </head>
 <body onload="runTest()">
-    <p>Tests that a resource request's headers have correct information after a redirect.</p>
+    <p>Tests that a resource request's and redirect response's headers have correct information after a redirect, including a cached redirect.</p>
 </body>
 </html>

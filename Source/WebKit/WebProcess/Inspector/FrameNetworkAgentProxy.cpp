@@ -86,6 +86,19 @@ static ScopedResourceLoaderIdentifier qualifyResourceID(ResourceLoaderIdentifier
     return { resourceID, Process::identifier() };
 }
 
+// The NetworkProcess sanitizes responses before this process sees them, so ask it for the one it received.
+static std::optional<ResourceResponse> unsanitizedResponse(ResourceLoaderIdentifier resourceID, const ResourceResponse& sanitizedResponse)
+{
+    if (!platformStrategies()->loaderStrategy()->havePerformedSecurityChecks(sanitizedResponse))
+        return std::nullopt;
+
+    ASSERT(isMainRunLoop());
+    auto networkResponse = platformStrategies()->loaderStrategy()->responseFromResourceLoadIdentifier(resourceID);
+    if (networkResponse.isNull())
+        return std::nullopt;
+    return networkResponse;
+}
+
 FrameNetworkAgentProxy::FrameNetworkAgentProxy(WebAgentContext& context, WebPage& page, FrameIdentifier frameID, BackendResourceDataStore& store, const HTTPHeaderMap& extraRequestHeaders)
     : NetworkAgentInstrumentation(context)
     , m_page(page)
@@ -213,8 +226,11 @@ void FrameNetworkAgentProxy::willSendRequest(ResourceLoaderIdentifier resourceID
     auto walltime = WallTime::now().secondsSinceEpoch().value();
     String documentURL = protectedLoader->url().string();
     std::optional<ResourceResponse> optionalRedirectResponse;
-    if (!redirectResponse.isNull())
-        optionalRedirectResponse = redirectResponse;
+    if (!redirectResponse.isNull()) {
+        optionalRedirectResponse = unsanitizedResponse(resourceID, redirectResponse);
+        if (!optionalRedirectResponse)
+            optionalRedirectResponse = redirectResponse;
+    }
 
     // Copy the initiator here, while the script that triggered this load is still on the stack.
     RefPtr frame = protectedLoader->frame();
@@ -325,12 +341,7 @@ void FrameNetworkAgentProxy::didReceiveResponse(ResourceLoaderIdentifier resourc
     // InspectorNetworkAgent::didReceiveResponse, report the unfiltered response the NetworkProcess
     // recorded for the inspector instead. It is recorded because enabling network instrumentation in
     // this process turned on setCaptureExtraNetworkLoadMetricsEnabled.
-    std::optional<ResourceResponse> realResponse;
-    if (platformStrategies()->loaderStrategy()->havePerformedSecurityChecks(responseFromPreviousLoad ? *responseFromPreviousLoad : response)) {
-        ASSERT(isMainRunLoop());
-        if (auto networkResponse = platformStrategies()->loaderStrategy()->responseFromResourceLoadIdentifier(resourceID); !networkResponse.isNull())
-            realResponse = WTF::move(networkResponse);
-    }
+    auto realResponse = unsanitizedResponse(resourceID, responseFromPreviousLoad ? *responseFromPreviousLoad : response);
 
     protect(WebProcess::singleton().parentProcessConnection())->send(
         Messages::ProxyingNetworkAgent::ResponseReceived(
