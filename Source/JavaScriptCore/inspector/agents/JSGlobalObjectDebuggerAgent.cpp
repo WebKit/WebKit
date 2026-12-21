@@ -60,7 +60,7 @@ InjectedScript JSGlobalObjectDebuggerAgent::injectedScriptForEval(Protocol::Erro
 
 void JSGlobalObjectDebuggerAgent::breakpointActionLog(JSC::JSGlobalObject* globalObject, const String& message)
 {
-    m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Log, message, createScriptCallStack(globalObject), 0));
+    m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Log, message.impl(), createScriptCallStack(globalObject), 0));
 }
 
 } // namespace Inspector

@@ -76,7 +76,7 @@ void JSGlobalObjectConsoleClient::messageWithTypeAndLevel(MessageType type, Mess
     String message;
     bool messageIsFirstArgument = arguments->getFirstArgumentAsString(message);
 
-    auto consoleMessage = makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, type, level, message, WTF::move(arguments), globalObject);
+    auto consoleMessage = makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, type, level, message.impl(), WTF::move(arguments), globalObject);
     consoleMessage->setMessageIsFirstArgument(messageIsFirstArgument);
     m_consoleAgent->addMessageToConsole(WTF::move(consoleMessage));
 
@@ -86,7 +86,7 @@ void JSGlobalObjectConsoleClient::messageWithTypeAndLevel(MessageType type, Mess
     }
 }
 
-void JSGlobalObjectConsoleClient::count(JSGlobalObject* globalObject, const String& label)
+void JSGlobalObjectConsoleClient::count(JSGlobalObject* globalObject, StringImpl* label)
 {
     if (!m_consoleAgent->developerExtrasEnabled()) [[likely]]
         return;
@@ -94,7 +94,7 @@ void JSGlobalObjectConsoleClient::count(JSGlobalObject* globalObject, const Stri
     m_consoleAgent->count(globalObject, label);
 }
 
-void JSGlobalObjectConsoleClient::countReset(JSGlobalObject* globalObject, const String& label)
+void JSGlobalObjectConsoleClient::countReset(JSGlobalObject* globalObject, StringImpl* label)
 {
     if (!m_consoleAgent->developerExtrasEnabled()) [[likely]]
         return;
@@ -102,18 +102,18 @@ void JSGlobalObjectConsoleClient::countReset(JSGlobalObject* globalObject, const
     m_consoleAgent->countReset(globalObject, label);
 }
 
-void JSGlobalObjectConsoleClient::profile(JSC::JSGlobalObject*, const String& title)
+void JSGlobalObjectConsoleClient::profile(JSC::JSGlobalObject*, StringImpl* title)
 {
     if (!m_consoleAgent->enabled()) [[likely]]
         return;
 
     // Allow duplicate unnamed profiles. Disallow duplicate named profiles.
-    if (!title.isEmpty()) {
+    if (!isEmpty(title)) {
         for (auto& existingTitle : m_profiles) {
-            if (existingTitle == title) {
+            if (equal(existingTitle, title)) {
                 // FIXME: Send an enum to the frontend for localization?
-                String warning = title.isEmpty() ? "Unnamed Profile already exists"_s : makeString("Profile \""_s, ScriptArguments::truncateStringForConsoleMessage(title), "\" already exists"_s);
-                m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Profile, MessageLevel::Warning, warning));
+                RefPtr<StringImpl> warning = isEmpty(title) ? "Unnamed Profile already exists"_si : makeString("Profile \""_s, ScriptArguments::truncateStringForConsoleMessage(title), "\" already exists"_s).releaseImpl();
+                m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Profile, MessageLevel::Warning, WTF::move(warning)));
                 return;
             }
         }
@@ -123,7 +123,7 @@ void JSGlobalObjectConsoleClient::profile(JSC::JSGlobalObject*, const String& ti
     startConsoleProfile();
 }
 
-void JSGlobalObjectConsoleClient::profileEnd(JSC::JSGlobalObject*, const String& title)
+void JSGlobalObjectConsoleClient::profileEnd(JSC::JSGlobalObject*, StringImpl* title)
 {
     if (!m_consoleAgent->enabled()) [[likely]]
         return;
@@ -131,7 +131,7 @@ void JSGlobalObjectConsoleClient::profileEnd(JSC::JSGlobalObject*, const String&
     // Stop profiles in reverse order. If the title is empty, then stop the last profile.
     // Otherwise, match the title of the profile to stop.
     for (ptrdiff_t i = m_profiles.size() - 1; i >= 0; --i) {
-        if (title.isEmpty() || m_profiles[i] == title) {
+        if (isEmpty(title) || equal(m_profiles[i], title)) {
             m_profiles.removeAt(i);
             if (m_profiles.isEmpty())
                 stopConsoleProfile();
@@ -140,8 +140,8 @@ void JSGlobalObjectConsoleClient::profileEnd(JSC::JSGlobalObject*, const String&
     }
 
     // FIXME: Send an enum to the frontend for localization?
-    String warning = title.isEmpty() ? "No profiles exist"_s : makeString("Profile \""_s, title, "\" does not exist"_s);
-    m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::ProfileEnd, MessageLevel::Warning, warning));
+    RefPtr<StringImpl> warning = isEmpty(title) ? "No profiles exist"_si : makeString("Profile \""_s, title, "\" does not exist"_s).releaseImpl();
+    m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::ProfileEnd, MessageLevel::Warning, WTF::move(warning)));
 }
 
 void JSGlobalObjectConsoleClient::startConsoleProfile()
@@ -164,7 +164,7 @@ void JSGlobalObjectConsoleClient::stopConsoleProfile()
         std::ignore = agent->setBreakpointsActive(m_profileRestoreBreakpointActiveValue);
 }
 
-void JSGlobalObjectConsoleClient::takeHeapSnapshot(JSC::JSGlobalObject*, const String& title)
+void JSGlobalObjectConsoleClient::takeHeapSnapshot(JSC::JSGlobalObject*, StringImpl* title)
 {
     if (!m_consoleAgent->developerExtrasEnabled()) [[likely]]
         return;
@@ -180,7 +180,7 @@ void JSGlobalObjectConsoleClient::takeHeapSnapshot(JSC::JSGlobalObject*, const S
     m_consoleAgent->reportHeapSnapshot(timestamp, snapshotData, title);
 }
 
-void JSGlobalObjectConsoleClient::time(JSGlobalObject* globalObject, const String& label)
+void JSGlobalObjectConsoleClient::time(JSGlobalObject* globalObject, StringImpl* label)
 {
     if (!m_consoleAgent->developerExtrasEnabled()) [[likely]]
         return;
@@ -188,7 +188,7 @@ void JSGlobalObjectConsoleClient::time(JSGlobalObject* globalObject, const Strin
     m_consoleAgent->startTiming(globalObject, label);
 }
 
-void JSGlobalObjectConsoleClient::timeLog(JSGlobalObject* globalObject, const String& label, Ref<ScriptArguments>&& arguments)
+void JSGlobalObjectConsoleClient::timeLog(JSGlobalObject* globalObject, StringImpl* label, Ref<ScriptArguments>&& arguments)
 {
     if (!m_consoleAgent->developerExtrasEnabled()) [[likely]]
         return;
@@ -196,7 +196,7 @@ void JSGlobalObjectConsoleClient::timeLog(JSGlobalObject* globalObject, const St
     m_consoleAgent->logTiming(globalObject, label, WTF::move(arguments));
 }
 
-void JSGlobalObjectConsoleClient::timeEnd(JSGlobalObject* globalObject, const String& label)
+void JSGlobalObjectConsoleClient::timeEnd(JSGlobalObject* globalObject, StringImpl* label)
 {
     if (!m_consoleAgent->developerExtrasEnabled()) [[likely]]
         return;
@@ -236,10 +236,10 @@ void JSGlobalObjectConsoleClient::screenshot(JSGlobalObject*, Ref<ScriptArgument
     warnUnimplemented("console.screenshot"_s);
 }
 
-void JSGlobalObjectConsoleClient::warnUnimplemented(const String& method)
+void JSGlobalObjectConsoleClient::warnUnimplemented(ASCIILiteral method)
 {
     auto message = makeString(method, " is currently ignored in JavaScript context inspection."_s);
-    m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Log, MessageLevel::Warning, message));
+    m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Log, MessageLevel::Warning, message.releaseImpl()));
 }
 
 } // namespace Inspector

@@ -263,8 +263,8 @@ void InspectorTimelineAgent::startFromConsole(const String& title)
             if (recordTitle == title) {
                 if (CheckedPtr consoleAgent = Ref { m_instrumentingAgents.get() } -> webConsoleAgent()) {
                     // FIXME: Send an enum to the frontend for localization?
-                    String warning = title.isEmpty() ? "Unnamed Profile already exists"_s : makeString("Profile \""_s, ScriptArguments::truncateStringForConsoleMessage(title), "\" already exists"_s);
-                    consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Profile, MessageLevel::Warning, warning));
+                    String warning = title.isEmpty() ? "Unnamed Profile already exists"_s : makeString("Profile \""_s, ScriptArguments::truncateStringForConsoleMessage(title.impl()), "\" already exists"_s);
+                    consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Profile, MessageLevel::Warning, warning.releaseImpl()));
                 }
                 return;
             }
@@ -298,8 +298,8 @@ void InspectorTimelineAgent::stopFromConsole(const String& title)
 
     if (CheckedPtr consoleAgent = Ref { m_instrumentingAgents.get() }->webConsoleAgent()) {
         // FIXME: Send an enum to the frontend for localization?
-        String warning = title.isEmpty() ? "No profiles exist"_s : makeString("Profile \""_s, ScriptArguments::truncateStringForConsoleMessage(title), "\" does not exist"_s);
-        consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::ProfileEnd, MessageLevel::Warning, warning));
+        String warning = title.isEmpty() ? "No profiles exist"_s : makeString("Profile \""_s, ScriptArguments::truncateStringForConsoleMessage(title.impl()), "\" does not exist"_s);
+        consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::ProfileEnd, MessageLevel::Warning, warning.releaseImpl()));
     }
 }
 
@@ -412,7 +412,7 @@ void InspectorTimelineAgent::performanceMeasure(PerformanceMeasure& entry, Monot
                     payload->setValue("preview"_s, preview.releaseNonNull());
                     data->setValue("detail"_s, WTF::move(payload));
                 }
-            } else if (auto wrappedDetail = injectedScript.wrapObject(detail, m_userTimingObjectGroup, true))
+            } else if (auto wrappedDetail = injectedScript.wrapObject(detail, m_userTimingObjectGroup.impl(), true))
                 data->setValue("detail"_s, wrappedDetail.releaseNonNull());
         }
     }

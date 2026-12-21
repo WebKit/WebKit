@@ -420,7 +420,7 @@ void WebXRWebGLLayer::addConsoleMessage(MessageLevel level, String&& message) co
     if (!scriptExecutionContext)
         return;
 
-    auto consoleMessage = makeUnique<Inspector::ConsoleMessage>(MessageSource::Rendering, MessageType::Log, level, WTF::move(message));
+    auto consoleMessage = makeUnique<Inspector::ConsoleMessage>(MessageSource::Rendering, MessageType::Log, level, message.releaseImpl());
     scriptExecutionContext->addConsoleMessage(WTF::move(consoleMessage));
 }
 

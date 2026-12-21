@@ -40,8 +40,8 @@
 
 namespace Inspector {
 
-InjectedScriptModule::InjectedScriptModule(const String& name)
-    : InjectedScriptBase(name)
+InjectedScriptModule::InjectedScriptModule(RefPtr<StringImpl>&& name)
+    : InjectedScriptBase(WTF::move(name))
 {
 }
 
@@ -62,7 +62,7 @@ void InjectedScriptModule::ensureInjected(InjectedScriptManager* injectedScriptM
     // FIXME: Make the InjectedScript a module itself.
     JSC::JSLockHolder locker(injectedScript.globalObject());
     ScriptFunctionCall function(injectedScript.globalObject(), injectedScript.injectedScriptObject(), "hasInjectedModule"_s, protect(injectedScriptManager->inspectorEnvironment())->functionCallHandler());
-    function.appendArgument(name());
+    function.appendArgument(protect(name()));
     auto hasInjectedModuleResult = injectedScript.callFunctionWithEvalEnabled(function);
     ASSERT(hasInjectedModuleResult);
     if (!hasInjectedModuleResult) {
@@ -81,7 +81,7 @@ void InjectedScriptModule::ensureInjected(InjectedScriptManager* injectedScriptM
     }
     if (!hasInjectedModuleResult.value().isBoolean() || !hasInjectedModuleResult.value().asBoolean()) {
         ScriptFunctionCall function(injectedScript.globalObject(), injectedScript.injectedScriptObject(), "injectModule"_s, protect(injectedScriptManager->inspectorEnvironment())->functionCallHandler());
-        function.appendArgument(name());
+        function.appendArgument(protect(name()));
         function.appendArgument(JSC::JSValue(injectModuleFunction(injectedScript.globalObject())));
         function.appendArgument(host(injectedScriptManager, injectedScript.globalObject()));
         auto injectModuleResult = injectedScript.callFunctionWithEvalEnabled(function);

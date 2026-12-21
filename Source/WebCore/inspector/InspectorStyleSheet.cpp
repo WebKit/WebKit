@@ -1820,7 +1820,7 @@ Vector<size_t> InspectorStyleSheet::lineEndings() const
 {
     if (!m_parsedStyleSheet->hasText())
         return { };
-    return ContentSearchUtilities::lineEndings(m_parsedStyleSheet->text());
+    return ContentSearchUtilities::lineEndings(m_parsedStyleSheet->text().impl());
 }
 
 
@@ -2090,7 +2090,7 @@ ExceptionOr<void> InspectorStyleSheetForInlineStyle::setRuleStyleText(const Insp
 
 Vector<size_t> InspectorStyleSheetForInlineStyle::lineEndings() const
 {
-    return ContentSearchUtilities::lineEndings(elementStyleText());
+    return ContentSearchUtilities::lineEndings(elementStyleText().impl());
 }
 
 Document* InspectorStyleSheetForInlineStyle::ownerDocument() const

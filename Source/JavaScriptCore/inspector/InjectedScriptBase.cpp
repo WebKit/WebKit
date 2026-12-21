@@ -112,13 +112,13 @@ InjectedScriptBase::InjectedScriptBase(const InjectedScriptBase&) = default;
 
 InjectedScriptBase& InjectedScriptBase::operator=(const InjectedScriptBase&) = default;
 
-InjectedScriptBase::InjectedScriptBase(const String& name)
-    : m_name(name)
+InjectedScriptBase::InjectedScriptBase(RefPtr<StringImpl>&& name)
+    : m_name(WTF::move(name))
 {
 }
 
-InjectedScriptBase::InjectedScriptBase(const String& name, JSC::JSGlobalObject* globalObject, JSC::JSObject* injectedScriptObject, InspectorEnvironment* environment)
-    : m_name(name)
+InjectedScriptBase::InjectedScriptBase(RefPtr<StringImpl>&& name, JSC::JSGlobalObject* globalObject, JSC::JSObject* injectedScriptObject, InspectorEnvironment* environment)
+    : m_name(WTF::move(name))
     , m_globalObject(globalObject)
     , m_injectedScriptObject(globalObject->vm(), injectedScriptObject)
     , m_environment(environment)
@@ -190,7 +190,7 @@ void InjectedScriptBase::makeAsyncCall(ScriptFunctionCall& function, AsyncCallCa
     {
         JSC::JSLockHolder locker(vm);
 
-        jsFunction = JSC::JSNativeStdFunction::create(vm, globalObject, 1, String(), [&, callback = WTF::move(callback)] (JSC::JSGlobalObject* globalObject, JSC::CallFrame* callFrame) {
+        jsFunction = JSC::JSNativeStdFunction::create(vm, globalObject, 1, nullString(), [&, callback = WTF::move(callback)](JSC::JSGlobalObject* globalObject, JSC::CallFrame* callFrame) {
             if (!callFrame)
                 checkAsyncCallResult(JSON::Value::create("Exception while making a call."_s), callback);
             else if (auto resultJSONValue = toInspectorValue(globalObject, callFrame->argument(0)))

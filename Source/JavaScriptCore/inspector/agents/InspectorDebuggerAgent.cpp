@@ -105,7 +105,7 @@ public:
 
 private:
     SpecialBreakpoint(const String& condition, ActionsVector&& actions, bool autoContinue, size_t ignoreCount)
-        : JSC::Breakpoint(JSC::noBreakpointID, condition, WTF::move(actions), autoContinue, ignoreCount)
+        : JSC::Breakpoint(JSC::noBreakpointID, condition.impl(), WTF::move(actions), autoContinue, ignoreCount)
     {
     }
 
@@ -298,7 +298,7 @@ Ref<JSC::Breakpoint> InspectorDebuggerAgent::ProtocolBreakpoint::createDebuggerB
     ASSERT(sourceID != JSC::noSourceID);
     ASSERT(sourceID == m_sourceID || m_sourceID == JSC::noSourceID);
 
-    auto debuggerBreakpoint = JSC::Breakpoint::create(debuggerBreakpointID, m_condition, copyToVector(m_actions), m_autoContinue, m_ignoreCount);
+    auto debuggerBreakpoint = JSC::Breakpoint::create(debuggerBreakpointID, m_condition.impl(), copyToVector(m_actions), m_autoContinue, m_ignoreCount);
     debuggerBreakpoint->link(sourceID, m_lineNumber, m_columnNumber);
     return debuggerBreakpoint;
 }
@@ -759,7 +759,7 @@ Protocol::ErrorStringOr<void> InspectorDebuggerAgent::removeBreakpoint(const Pro
 
     for (auto& debuggerBreakpoint : m_debuggerBreakpointsForProtocolBreakpointID.take(protocolBreakpointID)) {
         for (const auto& action : debuggerBreakpoint->actions())
-            injectedScriptManager().releaseObjectGroup(objectGroupForBreakpointAction(action.id));
+            injectedScriptManager().releaseObjectGroup(objectGroupForBreakpointAction(action.id).impl());
 
         JSC::JSLockHolder locker(m_debugger.vm());
         m_debugger.removeBreakpoint(debuggerBreakpoint);
@@ -1188,7 +1188,7 @@ Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Protocol::GenericTypes::SearchMatch>>>
     if (it == m_scripts.end())
         return makeUnexpected("Missing script for given scriptId"_s);
 
-    return ContentSearchUtilities::searchInTextByLines(it->value.source, query, caseSensitive.value_or(false), isRegex.value_or(false));
+    return ContentSearchUtilities::searchInTextByLines(it->value.source.impl(), query.impl(), caseSensitive.value_or(false), isRegex.value_or(false));
 }
 
 Protocol::ErrorStringOr<String> InspectorDebuggerAgent::getScriptSource(const Protocol::Debugger::ScriptId& scriptId)
@@ -1204,12 +1204,12 @@ Protocol::ErrorStringOr<Ref<Protocol::Debugger::FunctionDetails>> InspectorDebug
 {
     Protocol::ErrorString errorString;
 
-    auto injectedScript = injectedScriptManager().injectedScriptForObjectId(functionId);
+    auto injectedScript = injectedScriptManager().injectedScriptForObjectId(functionId.impl());
     if (injectedScript.hasNoValue())
         return makeUnexpected("Missing injected script for given functionId"_s);
 
     RefPtr<Protocol::Debugger::FunctionDetails> details;
-    injectedScript.getFunctionDetails(errorString, functionId, details);
+    injectedScript.getFunctionDetails(errorString, functionId.impl(), details);
     if (!details)
         return makeUnexpected(errorString);
 
@@ -1490,7 +1490,7 @@ Protocol::ErrorStringOr<void> InspectorDebuggerAgent::setPauseOnMicrotasks(bool 
 
 Protocol::ErrorStringOr<std::tuple<Ref<Protocol::Runtime::RemoteObject>, std::optional<bool> /* wasThrown */, std::optional<int> /* savedResultIndex */>> InspectorDebuggerAgent::evaluateOnCallFrame(const Protocol::Debugger::CallFrameId& callFrameId, const String& expression, const String& objectGroup, std::optional<bool>&& includeCommandLineAPI, std::optional<bool>&& doNotPauseOnExceptionsAndMuteConsole, std::optional<bool>&& returnByValue, std::optional<bool>&& generatePreview, std::optional<bool>&& saveResult, std::optional<bool>&& emulateUserGesture)
 {
-    auto injectedScript = injectedScriptManager().injectedScriptForObjectId(callFrameId);
+    auto injectedScript = injectedScriptManager().injectedScriptForObjectId(callFrameId.impl());
     if (injectedScript.hasNoValue())
         return makeUnexpected("Missing injected script for given callFrameId"_s);
 
@@ -1518,7 +1518,7 @@ Protocol::ErrorStringOr<std::tuple<Ref<Protocol::Runtime::RemoteObject>, std::op
     std::optional<bool> wasThrown;
     std::optional<int> savedResultIndex;
 
-    injectedScript.evaluateOnCallFrame(errorString, m_currentCallStack.get(), callFrameId, expression, objectGroup, includeCommandLineAPI.value_or(false), returnByValue.value_or(false), generatePreview.value_or(false), saveResult.value_or(false), result, wasThrown, savedResultIndex);
+    injectedScript.evaluateOnCallFrame(errorString, m_currentCallStack.get(), callFrameId.impl(), expression.impl(), objectGroup.impl(), includeCommandLineAPI.value_or(false), returnByValue.value_or(false), generatePreview.value_or(false), saveResult.value_or(false), result, wasThrown, savedResultIndex);
 
     if (pauseAndMute)
         unmuteConsole();
@@ -2143,7 +2143,7 @@ void InspectorDebuggerAgent::breakpointActionSound(JSC::BreakpointActionID id)
 void InspectorDebuggerAgent::breakpointActionProbe(JSC::JSGlobalObject* globalObject, JSC::BreakpointActionID actionID, unsigned batchId, unsigned sampleId, JSC::JSValue sample)
 {
     auto injectedScript = injectedScriptManager().injectedScriptFor(globalObject);
-    auto payload = injectedScript.wrapObject(sample, objectGroupForBreakpointAction(actionID), true);
+    auto payload = injectedScript.wrapObject(sample, objectGroupForBreakpointAction(actionID).impl(), true);
     if (!payload)
         return;
 
@@ -2367,9 +2367,9 @@ bool InspectorDebuggerAgent::BlackboxedScript::matches(const String& url)
     if (!m_urlSearcher) {
         auto searchType = isRegex ? ContentSearchUtilities::SearchType::Regex : ContentSearchUtilities::SearchType::ExactString;
         auto searchCaseSensitive = caseSensitive ? ContentSearchUtilities::SearchCaseSensitive::Yes : ContentSearchUtilities::SearchCaseSensitive::No;
-        m_urlSearcher = ContentSearchUtilities::createSearcherForString(this->url, searchType, searchCaseSensitive);
+        m_urlSearcher = ContentSearchUtilities::createSearcherForString(this->url.impl(), searchType, searchCaseSensitive);
     }
-    return ContentSearchUtilities::searcherMatchesText(*m_urlSearcher, url);
+    return ContentSearchUtilities::searcherMatchesText(*m_urlSearcher, url.impl());
 }
 
 bool InspectorDebuggerAgent::SymbolicBreakpoint::matches(const String& symbol)
@@ -2383,9 +2383,9 @@ bool InspectorDebuggerAgent::SymbolicBreakpoint::matches(const String& symbol)
     if (!m_symbolSearcher) {
         auto searchType = isRegex ? ContentSearchUtilities::SearchType::Regex : ContentSearchUtilities::SearchType::ExactString;
         auto searchCaseSensitive = caseSensitive ? ContentSearchUtilities::SearchCaseSensitive::Yes : ContentSearchUtilities::SearchCaseSensitive::No;
-        m_symbolSearcher = ContentSearchUtilities::createSearcherForString(this->symbol, searchType, searchCaseSensitive);
+        m_symbolSearcher = ContentSearchUtilities::createSearcherForString(this->symbol.impl(), searchType, searchCaseSensitive);
     }
-    if (!ContentSearchUtilities::searcherMatchesText(*m_symbolSearcher, symbol))
+    if (!ContentSearchUtilities::searcherMatchesText(*m_symbolSearcher, symbol.impl()))
         return false;
 
     knownMatchingSymbols.add(symbol);

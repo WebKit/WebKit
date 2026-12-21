@@ -470,7 +470,7 @@ void WebProcess::initializeProcess(const AuxiliaryProcessInitializationParameter
     platformInitializeProcess(parameters);
     updateCPULimit();
 
-    Inspector::IdentifiersFactory::setIdentifierPrefix(String::number(parameters.processIdentifier->toUInt64()));
+    Inspector::IdentifiersFactory::setIdentifierPrefix(String::number(parameters.processIdentifier->toUInt64()).releaseImpl());
 }
 
 void WebProcess::initializeConnection(IPC::Connection* connection)

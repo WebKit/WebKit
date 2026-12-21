@@ -57,11 +57,11 @@ InjectedScript::InjectedScript(JSC::JSGlobalObject* globalObject, JSC::JSObject*
 
 InjectedScript::~InjectedScript() = default;
 
-void InjectedScript::execute(Protocol::ErrorString& errorString, const String& functionString, ExecuteOptions&& options, RefPtr<Protocol::Runtime::RemoteObject>& result, std::optional<bool>& wasThrown, std::optional<int>& savedResultIndex)
+void InjectedScript::execute(Protocol::ErrorString& errorString, StringImpl* functionString, ExecuteOptions&& options, RefPtr<Protocol::Runtime::RemoteObject>& result, std::optional<bool>& wasThrown, std::optional<int>& savedResultIndex)
 {
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "execute"_s, protect(inspectorEnvironment())->functionCallHandler());
     function.appendArgument(functionString);
-    function.appendArgument(options.objectGroup);
+    function.appendArgument(protect(options.objectGroup));
     function.appendArgument(options.includeCommandLineAPI);
     function.appendArgument(options.returnByValue);
     function.appendArgument(options.generatePreview);
@@ -70,7 +70,7 @@ void InjectedScript::execute(Protocol::ErrorString& errorString, const String& f
     makeEvalCall(errorString, function, result, wasThrown, savedResultIndex);
 }
 
-void InjectedScript::evaluate(Protocol::ErrorString& errorString, const String& expression, const String& objectGroup, bool includeCommandLineAPI, bool returnByValue, bool generatePreview, bool saveResult, RefPtr<Protocol::Runtime::RemoteObject>& result, std::optional<bool>& wasThrown, std::optional<int>& savedResultIndex)
+void InjectedScript::evaluate(Protocol::ErrorString& errorString, StringImpl* expression, StringImpl* objectGroup, bool includeCommandLineAPI, bool returnByValue, bool generatePreview, bool saveResult, RefPtr<Protocol::Runtime::RemoteObject>& result, std::optional<bool>& wasThrown, std::optional<int>& savedResultIndex)
 {
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "evaluate"_s, protect(inspectorEnvironment())->functionCallHandler());
     function.appendArgument(expression);
@@ -82,7 +82,7 @@ void InjectedScript::evaluate(Protocol::ErrorString& errorString, const String& 
     makeEvalCall(errorString, function, result, wasThrown, savedResultIndex);
 }
 
-void InjectedScript::awaitPromise(const String& promiseObjectId, bool returnByValue, bool generatePreview, bool saveResult, AsyncCallCallback&& callback)
+void InjectedScript::awaitPromise(StringImpl* promiseObjectId, bool returnByValue, bool generatePreview, bool saveResult, AsyncCallCallback&& callback)
 {
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "awaitPromise"_s, protect(inspectorEnvironment())->functionCallHandler());
     function.appendArgument(promiseObjectId);
@@ -92,7 +92,7 @@ void InjectedScript::awaitPromise(const String& promiseObjectId, bool returnByVa
     makeAsyncCall(function, WTF::move(callback));
 }
 
-void InjectedScript::callFunctionOn(const String& objectId, const String& expression, const String& arguments, bool returnByValue, bool generatePreview, bool awaitPromise, AsyncCallCallback&& callback)
+void InjectedScript::callFunctionOn(StringImpl* objectId, StringImpl* expression, StringImpl* arguments, bool returnByValue, bool generatePreview, bool awaitPromise, AsyncCallCallback&& callback)
 {
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "callFunctionOn"_s, protect(inspectorEnvironment())->functionCallHandler());
     function.appendArgument(objectId);
@@ -104,7 +104,7 @@ void InjectedScript::callFunctionOn(const String& objectId, const String& expres
     makeAsyncCall(function, WTF::move(callback));
 }
 
-void InjectedScript::evaluateOnCallFrame(Protocol::ErrorString& errorString, JSC::JSValue callFrames, const String& callFrameId, const String& expression, const String& objectGroup, bool includeCommandLineAPI, bool returnByValue, bool generatePreview, bool saveResult, RefPtr<Protocol::Runtime::RemoteObject>& result, std::optional<bool>& wasThrown, std::optional<int>& savedResultIndex)
+void InjectedScript::evaluateOnCallFrame(Protocol::ErrorString& errorString, JSC::JSValue callFrames, StringImpl* callFrameId, StringImpl* expression, StringImpl* objectGroup, bool includeCommandLineAPI, bool returnByValue, bool generatePreview, bool saveResult, RefPtr<Protocol::Runtime::RemoteObject>& result, std::optional<bool>& wasThrown, std::optional<int>& savedResultIndex)
 {
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "evaluateOnCallFrame"_s, protect(inspectorEnvironment())->functionCallHandler());
     function.appendArgument(callFrames);
@@ -118,7 +118,7 @@ void InjectedScript::evaluateOnCallFrame(Protocol::ErrorString& errorString, JSC
     makeEvalCall(errorString, function, result, wasThrown, savedResultIndex);
 }
 
-void InjectedScript::getFunctionDetails(Protocol::ErrorString& errorString, const String& functionId, RefPtr<Protocol::Debugger::FunctionDetails>& result)
+void InjectedScript::getFunctionDetails(Protocol::ErrorString& errorString, StringImpl* functionId, RefPtr<Protocol::Debugger::FunctionDetails>& result)
 {
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "getFunctionDetails"_s, protect(inspectorEnvironment())->functionCallHandler());
     function.appendArgument(functionId);
@@ -150,7 +150,7 @@ void InjectedScript::functionDetails(Protocol::ErrorString& errorString, JSC::JS
     result = Protocol::BindingTraits<Protocol::Debugger::FunctionDetails>::runtimeCast(resultValue.releaseNonNull());
 }
 
-void InjectedScript::getPreview(Protocol::ErrorString& errorString, const String& objectId, RefPtr<Protocol::Runtime::ObjectPreview>& result)
+void InjectedScript::getPreview(Protocol::ErrorString& errorString, StringImpl* objectId, RefPtr<Protocol::Runtime::ObjectPreview>& result)
 {
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "getPreview"_s, protect(inspectorEnvironment())->functionCallHandler());
     function.appendArgument(objectId);
@@ -166,7 +166,7 @@ void InjectedScript::getPreview(Protocol::ErrorString& errorString, const String
     result = Protocol::BindingTraits<Protocol::Runtime::ObjectPreview>::runtimeCast(resultValue.releaseNonNull());
 }
 
-void InjectedScript::getProperties(Protocol::ErrorString& errorString, const String& objectId, bool ownProperties, int fetchStart, int fetchCount, bool generatePreview, RefPtr<JSON::ArrayOf<Protocol::Runtime::PropertyDescriptor>>& properties)
+void InjectedScript::getProperties(Protocol::ErrorString& errorString, StringImpl* objectId, bool ownProperties, int fetchStart, int fetchCount, bool generatePreview, RefPtr<JSON::ArrayOf<Protocol::Runtime::PropertyDescriptor>>& properties)
 {
     ASSERT(fetchStart >= 0);
     ASSERT(fetchCount >= 0);
@@ -187,7 +187,7 @@ void InjectedScript::getProperties(Protocol::ErrorString& errorString, const Str
     properties = Protocol::BindingTraits<JSON::ArrayOf<Protocol::Runtime::PropertyDescriptor>>::runtimeCast(result.releaseNonNull());
 }
 
-void InjectedScript::getDisplayableProperties(Protocol::ErrorString& errorString, const String& objectId, int fetchStart, int fetchCount, bool generatePreview, RefPtr<JSON::ArrayOf<Protocol::Runtime::PropertyDescriptor>>& properties)
+void InjectedScript::getDisplayableProperties(Protocol::ErrorString& errorString, StringImpl* objectId, int fetchStart, int fetchCount, bool generatePreview, RefPtr<JSON::ArrayOf<Protocol::Runtime::PropertyDescriptor>>& properties)
 {
     ASSERT(fetchStart >= 0);
     ASSERT(fetchCount >= 0);
@@ -207,7 +207,7 @@ void InjectedScript::getDisplayableProperties(Protocol::ErrorString& errorString
     properties = Protocol::BindingTraits<JSON::ArrayOf<Protocol::Runtime::PropertyDescriptor>>::runtimeCast(result.releaseNonNull());
 }
 
-void InjectedScript::getInternalProperties(Protocol::ErrorString& errorString, const String& objectId, bool generatePreview, RefPtr<JSON::ArrayOf<Protocol::Runtime::InternalPropertyDescriptor>>& properties)
+void InjectedScript::getInternalProperties(Protocol::ErrorString& errorString, StringImpl* objectId, bool generatePreview, RefPtr<JSON::ArrayOf<Protocol::Runtime::InternalPropertyDescriptor>>& properties)
 {
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "getInternalProperties"_s, protect(inspectorEnvironment())->functionCallHandler());
     function.appendArgument(objectId);
@@ -224,7 +224,7 @@ void InjectedScript::getInternalProperties(Protocol::ErrorString& errorString, c
         properties = WTF::move(array);
 }
 
-void InjectedScript::getCollectionEntries(Protocol::ErrorString& errorString, const String& objectId, const String& objectGroup, int fetchStart, int fetchCount, RefPtr<JSON::ArrayOf<Protocol::Runtime::CollectionEntry>>& entries)
+void InjectedScript::getCollectionEntries(Protocol::ErrorString& errorString, StringImpl* objectId, StringImpl* objectGroup, int fetchStart, int fetchCount, RefPtr<JSON::ArrayOf<Protocol::Runtime::CollectionEntry>>& entries)
 {
     ASSERT(fetchStart >= 0);
     ASSERT(fetchCount >= 0);
@@ -244,7 +244,7 @@ void InjectedScript::getCollectionEntries(Protocol::ErrorString& errorString, co
     entries = Protocol::BindingTraits<JSON::ArrayOf<Protocol::Runtime::CollectionEntry>>::runtimeCast(result.releaseNonNull());
 }
 
-void InjectedScript::saveResult(Protocol::ErrorString& errorString, const String& callArgumentJSON, std::optional<int>& savedResultIndex)
+void InjectedScript::saveResult(Protocol::ErrorString& errorString, StringImpl* callArgumentJSON, std::optional<int>& savedResultIndex)
 {
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "saveResult"_s, protect(inspectorEnvironment())->functionCallHandler());
     function.appendArgument(callArgumentJSON);
@@ -276,7 +276,7 @@ Ref<JSON::ArrayOf<Protocol::Debugger::CallFrame>> InjectedScript::wrapCallFrames
     return JSON::ArrayOf<Protocol::Debugger::CallFrame>::create();
 }
 
-RefPtr<Protocol::Runtime::RemoteObject> InjectedScript::wrapObject(JSC::JSValue value, const String& groupName, bool generatePreview, const String& descriptionHint) const
+RefPtr<Protocol::Runtime::RemoteObject> InjectedScript::wrapObject(JSC::JSValue value, StringImpl* groupName, bool generatePreview, StringImpl* descriptionHint) const
 {
     ASSERT(!hasNoValue());
     ScriptFunctionCall wrapFunction(globalObject(), injectedScriptObject(), "wrapObject"_s, protect(inspectorEnvironment())->functionCallHandler());
@@ -284,7 +284,7 @@ RefPtr<Protocol::Runtime::RemoteObject> InjectedScript::wrapObject(JSC::JSValue 
     wrapFunction.appendArgument(groupName);
     wrapFunction.appendArgument(hasAccessToInspectedScriptState());
     wrapFunction.appendArgument(generatePreview);
-    if (!descriptionHint.isNull())
+    if (descriptionHint)
         wrapFunction.appendArgument(descriptionHint);
 
     auto callResult = callFunctionWithEvalEnabled(wrapFunction);
@@ -302,7 +302,7 @@ RefPtr<Protocol::Runtime::RemoteObject> InjectedScript::wrapObject(JSC::JSValue 
     return Protocol::BindingTraits<Protocol::Runtime::RemoteObject>::runtimeCast(resultObject.releaseNonNull());
 }
 
-RefPtr<Protocol::Runtime::RemoteObject> InjectedScript::wrapJSONString(const String& json, const String& groupName, bool generatePreview) const
+RefPtr<Protocol::Runtime::RemoteObject> InjectedScript::wrapJSONString(StringImpl* json, StringImpl* groupName, bool generatePreview) const
 {
     ASSERT(!hasNoValue());
     ScriptFunctionCall wrapFunction(globalObject(), injectedScriptObject(), "wrapJSONString"_s, protect(inspectorEnvironment())->functionCallHandler());
@@ -405,7 +405,7 @@ void InjectedScript::clearExceptionValue()
     makeCall(function);
 }
 
-JSC::JSValue InjectedScript::findObjectById(const String& objectId) const
+JSC::JSValue InjectedScript::findObjectById(StringImpl* objectId) const
 {
     ASSERT(!hasNoValue());
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "findObjectById"_s, protect(inspectorEnvironment())->functionCallHandler());
@@ -426,14 +426,14 @@ void InjectedScript::inspectObject(JSC::JSValue value)
     makeCall(function);
 }
 
-void InjectedScript::releaseObject(const String& objectId)
+void InjectedScript::releaseObject(StringImpl* objectId)
 {
     ScriptFunctionCall function(globalObject(), injectedScriptObject(), "releaseObject"_s, protect(inspectorEnvironment())->functionCallHandler());
     function.appendArgument(objectId);
     makeCall(function);
 }
 
-void InjectedScript::releaseObjectGroup(const String& objectGroup)
+void InjectedScript::releaseObjectGroup(StringImpl* objectGroup)
 {
     ASSERT(!hasNoValue());
     ScriptFunctionCall releaseFunction(globalObject(), injectedScriptObject(), "releaseObjectGroup"_s, protect(inspectorEnvironment())->functionCallHandler());

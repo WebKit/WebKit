@@ -894,7 +894,7 @@ std::optional<CodePosition> ContentSecurityPolicy::getCurrentCodePosition()
     if (auto* callFrame = stack->firstNonNativeCallFrame()) {
         if (callFrame->lineNumber()) {
             return CodePosition {
-                callFrame->preRedirectURL().isEmpty() ? callFrame->sourceURL() : callFrame->preRedirectURL(),
+                isEmpty(callFrame->preRedirectURL()) ? callFrame->sourceURL() : callFrame->preRedirectURL(),
                 OrdinalNumber::fromOneBasedInt(callFrame->lineNumber()),
                 OrdinalNumber::fromOneBasedInt(callFrame->columnNumber())
             };
@@ -963,7 +963,8 @@ void ContentSecurityPolicy::reportViolation(const String& effectiveViolatedDirec
         auto stack = createScriptCallStack(JSExecState::currentState(), 2);
         auto* callFrame = stack->firstNonNativeCallFrame();
         if (callFrame && callFrame->lineNumber()) {
-            info.sourceFile = createURLForReporting(URL { (callFrame->preRedirectURL().isEmpty() ? callFrame->sourceURL() : callFrame->preRedirectURL()).impl() }, effectiveViolatedDirective, usesReportTo);
+            RefPtr sourceURL = isEmpty(callFrame->preRedirectURL()) ? callFrame->sourceURL() : callFrame->preRedirectURL();
+            info.sourceFile = createURLForReporting(URL { sourceURL.get() }, effectiveViolatedDirective, usesReportTo);
             info.lineNumber = callFrame->lineNumber();
             info.columnNumber = callFrame->columnNumber();
         }

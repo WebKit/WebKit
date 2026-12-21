@@ -138,10 +138,10 @@ void WorkletGlobalScope::logExceptionToConsole(const String& errorMessage, const
 {
     if (settingsValues().logsPageMessagesToSystemConsoleEnabled) [[unlikely]] {
         if (stack) {
-            Inspector::ConsoleMessage message { MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage, *stack };
+            Inspector::ConsoleMessage message { MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.impl(), *stack };
             FrameConsoleClient::logMessageToSystemConsole(message);
         } else {
-            Inspector::ConsoleMessage message { MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage, sourceURL, static_cast<unsigned>(lineNumber), static_cast<unsigned>(columnNumber) };
+            Inspector::ConsoleMessage message { MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.impl(), sourceURL.impl(), static_cast<unsigned>(lineNumber), static_cast<unsigned>(columnNumber) };
             FrameConsoleClient::logMessageToSystemConsole(message);
         }
     }

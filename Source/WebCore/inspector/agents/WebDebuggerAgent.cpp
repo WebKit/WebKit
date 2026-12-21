@@ -176,7 +176,7 @@ static Ref<Inspector::ScriptCallStack> remoteCallStack(const Vector<RemoteMessag
     size_t frameCount = std::min({ callFrames.size(), maxFrameCount, Inspector::ScriptCallStack::maxCallStackSizeToCapture });
     return Inspector::ScriptCallStack::create(Vector<Inspector::ScriptCallFrame>(frameCount, [&](size_t i) {
         auto& callFrame = callFrames[i];
-        return Inspector::ScriptCallFrame { callFrame.functionName, callFrame.sourceURL, JSC::noSourceID, { callFrame.lineNumber, callFrame.columnNumber } };
+        return Inspector::ScriptCallFrame { callFrame.functionName.impl(), callFrame.sourceURL.impl(), JSC::noSourceID, { callFrame.lineNumber, callFrame.columnNumber } };
     }));
 }
 

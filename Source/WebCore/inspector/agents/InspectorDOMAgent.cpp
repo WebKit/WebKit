@@ -3014,11 +3014,11 @@ RefPtr<Node> InspectorDOMAgent::nodeForPath(const String& path)
 
 Node* InspectorDOMAgent::nodeForObjectId(const Inspector::Protocol::Runtime::RemoteObjectId& objectId)
 {
-    auto injectedScript = m_injectedScriptManager->injectedScriptForObjectId(objectId);
+    auto injectedScript = m_injectedScriptManager->injectedScriptForObjectId(objectId.impl());
     if (injectedScript.hasNoValue())
         return nullptr;
 
-    return scriptValueAsNode(injectedScript.findObjectById(objectId));
+    return scriptValueAsNode(injectedScript.findObjectById(objectId.impl()));
 }
 
 Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDOMAgent::pushNodeByPathToFrontend(const String& path)
@@ -3048,7 +3048,7 @@ RefPtr<Inspector::Protocol::Runtime::RemoteObject> InspectorDOMAgent::resolveNod
     if (injectedScript.hasNoValue())
         return nullptr;
 
-    return injectedScript.wrapObject(nodeAsScriptValue(globalObject, node), objectGroup);
+    return injectedScript.wrapObject(nodeAsScriptValue(globalObject, node), objectGroup.impl());
 }
 
 Node* InspectorDOMAgent::scriptValueAsNode(JSC::JSValue value)

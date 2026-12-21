@@ -332,7 +332,7 @@ String sourceMapURLForResource(CachedResource* cachedResource)
     String content;
     bool base64Encoded;
     if (cachedResourceContent(*cachedResource, &content, &base64Encoded) && !base64Encoded)
-        return ContentSearchUtilities::findStylesheetSourceMapURL(content);
+        return ContentSearchUtilities::findStylesheetSourceMapURL(content.impl());
 
     return String();
 }

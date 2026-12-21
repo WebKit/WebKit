@@ -372,7 +372,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObjec
         return makeUnexpected("Internal error: unknown Animation for given animationId"_s);
     }
 
-    auto object = injectedScript.wrapObject(value, objectGroup);
+    auto object = injectedScript.wrapObject(value, objectGroup.impl());
     if (!object)
         return makeUnexpected("Internal error: unable to cast Animation"_s);
 

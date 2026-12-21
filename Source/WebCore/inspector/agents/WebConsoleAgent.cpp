@@ -78,9 +78,9 @@ void WebConsoleAgent::frameWindowDiscarded(LocalDOMWindow& window)
 void WebConsoleAgent::didReceiveResponse(const String& networkRequestId, const ResourceResponse& response)
 {
     if (response.httpStatusCode() >= httpStatus400BadRequest) {
-        auto message = makeString("Failed to load resource: the server responded with a status of "_s, response.httpStatusCode(), " ("_s, ScriptArguments::truncateStringForConsoleMessage(response.httpStatusText()), ')');
-        auto consoleMessage = makeUnique<ConsoleMessage>(MessageSource::Network, MessageType::Log, MessageLevel::Error, message, response.url().string(), 0, 0);
-        consoleMessage->setNetworkRequestId(networkRequestId);
+        auto message = makeString("Failed to load resource: the server responded with a status of "_s, response.httpStatusCode(), " ("_s, ScriptArguments::truncateStringForConsoleMessage(response.httpStatusText().impl()), ')');
+        auto consoleMessage = makeUnique<ConsoleMessage>(MessageSource::Network, MessageType::Log, MessageLevel::Error, message.releaseImpl(), response.url().string(), 0, 0);
+        consoleMessage->setNetworkRequestId(networkRequestId.impl());
         addMessageToConsole(WTF::move(consoleMessage));
     }
 }
@@ -101,8 +101,8 @@ void WebConsoleAgent::didFailLoading(const String& networkRequestId, const Resou
     else
         level = MessageLevel::Info;
 
-    auto consoleMessage = makeUnique<ConsoleMessage>(MessageSource::Network, MessageType::Log, level, WTF::move(message), error.failingURL().string(), 0, 0);
-    consoleMessage->setNetworkRequestId(networkRequestId);
+    auto consoleMessage = makeUnique<ConsoleMessage>(MessageSource::Network, MessageType::Log, level, message.releaseImpl(), error.failingURL().string(), 0, 0);
+    consoleMessage->setNetworkRequestId(networkRequestId.impl());
     addMessageToConsole(WTF::move(consoleMessage));
 }
 

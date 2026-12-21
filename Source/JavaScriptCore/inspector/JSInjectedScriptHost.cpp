@@ -119,7 +119,7 @@ JSValue JSInjectedScriptHost::savedResultAlias(JSGlobalObject* globalObject) con
     auto savedResultAlias = impl().savedResultAlias();
     if (!savedResultAlias)
         return jsUndefined();
-    return jsString(globalObject->vm(), savedResultAlias.value().impl());
+    return jsString(globalObject->vm(), savedResultAlias.value().get());
 }
 
 JSValue JSInjectedScriptHost::evaluateWithScopeExtension(JSGlobalObject* globalObject, CallFrame* callFrame)
@@ -329,11 +329,11 @@ JSValue JSInjectedScriptHost::functionDetails(JSGlobalObject* globalObject, Call
     return result;
 }
 
-static JSObject* constructInternalProperty(JSGlobalObject* globalObject, const String& name, JSValue value)
+static JSObject* constructInternalProperty(JSGlobalObject* globalObject, ASCIILiteral name, JSValue value)
 {
     VM& vm = globalObject->vm();
     JSObject* result = constructEmptyObject(globalObject);
-    result->putDirect(vm, Identifiers::nameAtom(), jsString(vm, name.impl()));
+    result->putDirect(vm, Identifiers::nameAtom(), jsNontrivialString(vm, name));
     result->putDirect(vm, Identifiers::valueAtom(), value);
     return result;
 }

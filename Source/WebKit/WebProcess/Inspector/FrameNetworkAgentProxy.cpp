@@ -397,7 +397,7 @@ void FrameNetworkAgentProxy::didFinishLoading(ResourceLoaderIdentifier resourceI
     if (auto* resourceData = m_resourcesData->data(resourceID); resourceData && resourceData->type() == ResourceType::StyleSheet) {
         sourceMapURL = resourceData->sourceMapURL();
         if (sourceMapURL.isEmpty() && resourceData->hasContent() && !resourceData->base64Encoded())
-            sourceMapURL = ContentSearchUtilities::findStylesheetSourceMapURL(resourceData->content());
+            sourceMapURL = ContentSearchUtilities::findStylesheetSourceMapURL(resourceData->content().impl());
     }
 
     // The metrics handed to this hook are usually incomplete in WebKit2: the load's real timing and

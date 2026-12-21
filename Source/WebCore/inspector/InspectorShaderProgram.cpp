@@ -213,7 +213,7 @@ void InspectorShaderProgram::updateShader(Inspector::Protocol::Canvas::ShaderTyp
                 RefPtr scriptContext = canvas->scriptExecutionContext();
                 for (auto error : StringView(errors).split('\n')) {
                     auto message = makeString("WebGL: "_s, error);
-                    scriptContext->addConsoleMessage(makeUnique<ConsoleMessage>(MessageSource::Rendering, MessageType::Log, MessageLevel::Error, message));
+                    scriptContext->addConsoleMessage(makeUnique<ConsoleMessage>(MessageSource::Rendering, MessageType::Log, MessageLevel::Error, message.releaseImpl()));
                 }
             }
             completionHandler(true);

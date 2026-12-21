@@ -287,7 +287,7 @@ void WorkerOrWorkletScriptController::evaluateInspectorBootstrapScript(const Str
     auto callStack = Inspector::createScriptCallStackFromException(&globalObject, exception);
     auto message = retrieveErrorMessage(globalObject, vm, exception->value(), scope);
     RefPtr globalScope = m_globalScope;
-    InspectorInstrumentation::addMessageToConsole(*globalScope, makeUnique<Inspector::ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Error, message, WTF::move(callStack)));
+    InspectorInstrumentation::addMessageToConsole(*globalScope, makeUnique<Inspector::ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Error, message.releaseImpl(), WTF::move(callStack)));
 }
 
 auto WorkerOrWorkletScriptController::evaluate(const ScriptSourceCode& sourceCode, NakedPtr<JSC::Exception>& returnedException, String* returnedExceptionMessage, ExceptionVisibility exceptionVisibility) -> ParseResult

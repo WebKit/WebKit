@@ -47,9 +47,9 @@ bool Intercept::matches(const String& url, NetworkStage networkStage)
     if (!m_urlSearcher) {
         auto searchType = isRegex ? ContentSearchUtilities::SearchType::Regex : ContentSearchUtilities::SearchType::ExactString;
         auto searchCaseSensitive = caseSensitive ? ContentSearchUtilities::SearchCaseSensitive::Yes : ContentSearchUtilities::SearchCaseSensitive::No;
-        m_urlSearcher = ContentSearchUtilities::createSearcherForString(this->url, searchType, searchCaseSensitive);
+        m_urlSearcher = ContentSearchUtilities::createSearcherForString(this->url.impl(), searchType, searchCaseSensitive);
     }
-    if (!ContentSearchUtilities::searcherMatchesText(*m_urlSearcher, url))
+    if (!ContentSearchUtilities::searcherMatchesText(*m_urlSearcher, url.impl()))
         return false;
 
     m_knownMatchingURLs.add(url);

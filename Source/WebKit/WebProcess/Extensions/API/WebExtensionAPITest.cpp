@@ -50,7 +50,7 @@ std::pair<String, unsigned> WebExtensionAPITest::scriptLocation(JSContextRef con
 {
     auto callStack = Inspector::createScriptCallStack(toJS(context));
     if (const Inspector::ScriptCallFrame* frame = callStack->firstNonNativeCallFrame()) {
-        auto sourceURL = frame->sourceURL();
+        String sourceURL = frame->sourceURL();
         if (sourceURL.isEmpty())
             sourceURL = "global code"_s;
         return { sourceURL, frame->lineNumber() };

@@ -677,7 +677,7 @@ void InspectorPageAgent::searchInResource(const Inspector::Protocol::Network::Fr
         return;
     }
 
-    callback->sendSuccess(ContentSearchUtilities::searchInTextByLines(content, query, caseSensitive && *caseSensitive, isRegex && *isRegex));
+    callback->sendSuccess(ContentSearchUtilities::searchInTextByLines(content.impl(), query.impl(), caseSensitive && *caseSensitive, isRegex && *isRegex));
 }
 
 static Ref<Inspector::Protocol::Page::SearchResult> buildObjectForSearchResult(const Inspector::Protocol::Network::FrameId& frameId, const String& url, int matchesCount)
@@ -696,7 +696,7 @@ void InspectorPageAgent::searchInResources(const String& text, std::optional<boo
 
     auto searchType = (isRegex && *isRegex) ? ContentSearchUtilities::SearchType::Regex : ContentSearchUtilities::SearchType::ContainsString;
     auto searchCaseSensitive = (caseSensitive && *caseSensitive) ? ContentSearchUtilities::SearchCaseSensitive::Yes : ContentSearchUtilities::SearchCaseSensitive::No;
-    auto regex = ContentSearchUtilities::createRegularExpressionForString(text, searchType, searchCaseSensitive);
+    auto regex = ContentSearchUtilities::createRegularExpressionForString(text.impl(), searchType, searchCaseSensitive);
 
     // FIXME: rework this frame tree traversal as it won't work with Site Isolation enabled.
     HashSet<String> searchedURLs;
@@ -707,7 +707,7 @@ void InspectorPageAgent::searchInResources(const String& text, std::optional<boo
         for (RefPtr cachedResource : ResourceUtilities::cachedResourcesForFrame(localFrame.get())) {
             if (auto textContent = ResourceUtilities::textContentForCachedResource(*cachedResource)) {
                 searchedURLs.add(cachedResource->url().string());
-                int matchesCount = ContentSearchUtilities::countRegularExpressionMatches(regex, *textContent);
+                int matchesCount = ContentSearchUtilities::countRegularExpressionMatches(regex, textContent->impl());
                 if (matchesCount)
                     result->addItem(buildObjectForSearchResult(frameId(localFrame.get()), cachedResource->url().string(), matchesCount));
             }

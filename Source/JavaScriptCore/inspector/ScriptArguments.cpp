@@ -40,7 +40,7 @@
 
 namespace Inspector {
 
-static inline String argumentAsString(JSC::JSGlobalObject* globalObject, JSC::JSValue argument)
+static inline RefPtr<StringImpl> argumentAsString(JSC::JSGlobalObject* globalObject, JSC::JSValue argument)
 {
     if (is<JSC::ProxyObject>(argument))
         return "[object Proxy]"_s;
@@ -75,7 +75,7 @@ JSC::JSGlobalObject* ScriptArguments::globalObject() const
     return m_globalObject.get();
 }
 
-std::optional<String> ScriptArguments::getArgumentAtIndexAsString(size_t argumentIndex) const
+std::optional<RefPtr<StringImpl>> ScriptArguments::getArgumentAtIndexAsString(size_t argumentIndex) const
 {
     if (argumentIndex >= argumentCount())
         return std::nullopt;
@@ -95,7 +95,7 @@ bool ScriptArguments::getFirstArgumentAsString(String& result) const
     if (!argument)
         return false;
 
-    result = *argument;
+    result = WTF::move(*argument);
     return true;
 }
 
@@ -107,7 +107,7 @@ Vector<String> ScriptArguments::getArgumentsAsStrings() const
         return { };
 
     return WTF::map(m_arguments, [globalObject](auto& argument) {
-        return argumentAsString(globalObject, argument.get());
+        return String { argumentAsString(globalObject, argument.get()) };
     });
 }
 

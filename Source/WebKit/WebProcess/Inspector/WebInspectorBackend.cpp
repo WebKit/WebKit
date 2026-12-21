@@ -645,7 +645,7 @@ void WebInspectorBackend::searchInRequest(WebCore::ResourceLoaderIdentifier reso
         return;
     }
 
-    auto matches = Inspector::ContentSearchUtilities::searchInTextByLines(resourceData->content(), query, caseSensitive, isRegex);
+    auto matches = Inspector::ContentSearchUtilities::searchInTextByLines(resourceData->content().impl(), query.impl(), caseSensitive, isRegex);
     completionHandler(convertSearchMatches(matches.get()), String());
 }
 
@@ -691,7 +691,7 @@ void WebInspectorBackend::searchInFrameResource(WebCore::FrameIdentifier frameID
         return;
     }
 
-    auto matches = Inspector::ContentSearchUtilities::searchInTextByLines(content, query, caseSensitive, isRegex);
+    auto matches = Inspector::ContentSearchUtilities::searchInTextByLines(content.impl(), query.impl(), caseSensitive, isRegex);
     completionHandler(convertSearchMatches(matches.get()), String());
 }
 
@@ -712,7 +712,7 @@ void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentif
 
     auto searchType = isRegex ? Inspector::ContentSearchUtilities::SearchType::Regex : Inspector::ContentSearchUtilities::SearchType::ContainsString;
     auto searchCaseSensitive = caseSensitive ? Inspector::ContentSearchUtilities::SearchCaseSensitive::Yes : Inspector::ContentSearchUtilities::SearchCaseSensitive::No;
-    auto regex = Inspector::ContentSearchUtilities::createRegularExpressionForString(query, searchType, searchCaseSensitive);
+    auto regex = Inspector::ContentSearchUtilities::createRegularExpressionForString(query.impl(), searchType, searchCaseSensitive);
 
     for (auto frameID : frameIDs) {
         RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
@@ -728,7 +728,7 @@ void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentif
                 continue;
             String urlString = cachedResource->url().string();
             cachedResourceURLs.add(urlString);
-            int matchesCount = Inspector::ContentSearchUtilities::countRegularExpressionMatches(regex, *textContent);
+            int matchesCount = Inspector::ContentSearchUtilities::countRegularExpressionMatches(regex, textContent->impl());
             if (!matchesCount)
                 continue;
             Inspector::SearchResult result;
@@ -747,7 +747,7 @@ void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentif
         // (e.g. a stylesheet is both a CachedResource and a buffered data-store entry).
         if (cachedResourceURLs.contains(entry.url()))
             return;
-        int matchesCount = Inspector::ContentSearchUtilities::countRegularExpressionMatches(regex, entry.content());
+        int matchesCount = Inspector::ContentSearchUtilities::countRegularExpressionMatches(regex, entry.content().impl());
         if (!matchesCount)
             return;
         Inspector::SearchResult result;

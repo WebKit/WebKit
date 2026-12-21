@@ -41,11 +41,11 @@ namespace Inspector {
 
 using namespace JSC;
 
-void ScriptCallArgumentHandler::appendArgument(const String& argument)
+void ScriptCallArgumentHandler::appendArgument(StringImpl* argument)
 {
     VM& vm = m_globalObject->vm();
     JSLockHolder lock(vm);
-    m_arguments.append(jsString(vm, argument.impl()));
+    m_arguments.append(jsString(vm, argument));
 }
 
 void ScriptCallArgumentHandler::appendArgument(const char* argument)
@@ -95,11 +95,11 @@ void ScriptCallArgumentHandler::appendArgument(bool argument)
     m_arguments.append(jsBoolean(argument));
 }
 
-ScriptFunctionCall::ScriptFunctionCall(JSC::JSGlobalObject* globalObject, JSC::JSObject* thisObject, const String& name, ScriptFunctionCallHandler callHandler)
+ScriptFunctionCall::ScriptFunctionCall(JSC::JSGlobalObject* globalObject, JSC::JSObject* thisObject, RefPtr<StringImpl>&& name, ScriptFunctionCallHandler callHandler)
     : ScriptCallArgumentHandler(globalObject)
     , m_callHandler(callHandler)
     , m_thisObject(globalObject->vm(), thisObject)
-    , m_name(name)
+    , m_name(WTF::move(name))
 {
 }
 
@@ -120,7 +120,7 @@ std::expected<JSValue, NakedPtr<Exception>> ScriptFunctionCall::call()
         return { };
     };
 
-    JSValue function = thisObject->get(m_globalObject, Identifier::fromString(vm, m_name));
+    JSValue function = thisObject->get(m_globalObject, Identifier::fromString(vm, String { m_name.get() }));
     Exception* exception = scope.exception();
     if (exception) [[unlikely]] {
         scope.clearException();

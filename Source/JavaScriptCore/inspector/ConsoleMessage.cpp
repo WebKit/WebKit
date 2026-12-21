@@ -49,23 +49,23 @@ namespace Inspector {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ConsoleMessage);
 
-ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLevel level, const String& message, unsigned long requestIdentifier, WallTime timestamp)
+ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLevel level, RefPtr<StringImpl>&& message, unsigned long requestIdentifier, WallTime timestamp)
     : m_source(source)
     , m_type(type)
     , m_level(level)
-    , m_message(message)
+    , m_message(WTF::move(message))
     , m_url()
     , m_requestId(IdentifiersFactory::requestId(requestIdentifier))
 {
     m_timestamp = timestamp ? timestamp : WallTime::now();
 }
 
-ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLevel level, const String& message, const String& url, unsigned line, unsigned column, JSC::JSGlobalObject* globalObject, unsigned long requestIdentifier, WallTime timestamp)
+ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLevel level, RefPtr<StringImpl>&& message, RefPtr<StringImpl>&& url, unsigned line, unsigned column, JSC::JSGlobalObject* globalObject, unsigned long requestIdentifier, WallTime timestamp)
     : m_source(source)
     , m_type(type)
     , m_level(level)
-    , m_message(message)
-    , m_url(url)
+    , m_message(WTF::move(message))
+    , m_url(WTF::move(url))
     , m_line(line)
     , m_column(column)
     , m_requestId(IdentifiersFactory::requestId(requestIdentifier))
@@ -74,11 +74,11 @@ ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLe
     autogenerateMetadata(globalObject);
 }
 
-ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLevel level, const String& message, Ref<ScriptCallStack>&& callStack, unsigned long requestIdentifier, WallTime timestamp)
+ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLevel level, RefPtr<StringImpl>&& message, Ref<ScriptCallStack>&& callStack, unsigned long requestIdentifier, WallTime timestamp)
     : m_source(source)
     , m_type(type)
     , m_level(level)
-    , m_message(message)
+    , m_message(WTF::move(message))
     , m_callStack(WTF::move(callStack))
     , m_url()
     , m_requestId(IdentifiersFactory::requestId(requestIdentifier))
@@ -92,11 +92,11 @@ ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLe
     }
 }
 
-ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLevel level, const String& message, Ref<ScriptArguments>&& arguments, Ref<ScriptCallStack>&& callStack, unsigned long requestIdentifier, WallTime timestamp)
+ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLevel level, RefPtr<StringImpl>&& message, Ref<ScriptArguments>&& arguments, Ref<ScriptCallStack>&& callStack, unsigned long requestIdentifier, WallTime timestamp)
     : m_source(source)
     , m_type(type)
     , m_level(level)
-    , m_message(message)
+    , m_message(WTF::move(message))
     , m_arguments(WTF::move(arguments))
     , m_callStack(WTF::move(callStack))
     , m_url()
@@ -111,11 +111,11 @@ ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLe
     }
 }
 
-ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLevel level, const String& message, Ref<ScriptArguments>&& arguments, JSC::JSGlobalObject* globalObject, unsigned long requestIdentifier, WallTime timestamp)
+ConsoleMessage::ConsoleMessage(MessageSource source, MessageType type, MessageLevel level, RefPtr<StringImpl>&& message, Ref<ScriptArguments>&& arguments, JSC::JSGlobalObject* globalObject, unsigned long requestIdentifier, WallTime timestamp)
     : m_source(source)
     , m_type(type)
     , m_level(level)
-    , m_message(message)
+    , m_message(WTF::move(message))
     , m_arguments(WTF::move(arguments))
     , m_url()
     , m_requestId(IdentifiersFactory::requestId(requestIdentifier))
@@ -245,18 +245,18 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
     auto messageObject = Protocol::Console::ConsoleMessage::create()
         .setSource(messageSourceValue(m_source))
         .setLevel(messageLevelValue(m_level))
-        .setText(m_message)
+        .setText(m_message.get())
         .release();
 
     // FIXME: only send out type for ConsoleAPI source messages.
     messageObject->setType(messageTypeValue(m_type));
     messageObject->setLine(static_cast<int>(m_line));
     messageObject->setColumn(static_cast<int>(m_column));
-    messageObject->setUrl(m_url);
+    messageObject->setUrl(m_url.get());
     messageObject->setRepeatCount(static_cast<int>(m_repeatCount));
 
-    if (m_source == MessageSource::Network && !m_requestId.isEmpty())
-        messageObject->setNetworkRequestId(m_requestId);
+    if (m_source == MessageSource::Network && !isEmpty(m_requestId))
+        messageObject->setNetworkRequestId(m_requestId.get());
 
     if (m_timestamp)
         messageObject->setTimestamp(m_timestamp.secondsSinceEpoch().value());
@@ -281,9 +281,9 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
                     }
                 } else {
                     for (unsigned i = 0; i < m_arguments->argumentCount(); ++i) {
-                        String descriptionHint;
+                        RefPtr<StringImpl> descriptionHint;
                         if (i == 0 && m_messageIsFirstArgument)
-                            descriptionHint = m_message.isNull() ? emptyString() : m_message;
+                            descriptionHint = !m_message ? RefPtr { StringImpl::empty() } : m_message;
 
                         auto inspectorValue = injectedScript.wrapObject(m_arguments->argumentAt(i), "console"_s, generatePreview, descriptionHint);
                         if (!inspectorValue) {
@@ -303,7 +303,7 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
                     RefPtr<Protocol::Runtime::RemoteObject> inspectorValue;
                     switch (message.type) {
                     case JSONLogValue::Type::JSON:
-                        inspectorValue = injectedScript.wrapJSONString(message.value.get(), "console"_s, generatePreview);
+                        inspectorValue = injectedScript.wrapJSONString(protect(message.value.get()), "console"_s, generatePreview);
                         break;
                     case JSONLogValue::Type::String:
                         inspectorValue = injectedScript.wrapObject(JSC::JSValue(JSC::jsString(globalObject()->vm(), protect(message.value.get()))), "console"_s, generatePreview);
@@ -327,7 +327,7 @@ void ConsoleMessage::addToFrontend(ConsoleFrontendDispatcher& consoleFrontendDis
     consoleFrontendDispatcher.messageAdded(WTF::move(messageObject));
 }
 
-String ConsoleMessage::toString() const
+RefPtr<StringImpl> ConsoleMessage::toString() const
 {
     if (m_jsonLogValues.isEmpty())
         return m_message;
@@ -335,7 +335,7 @@ String ConsoleMessage::toString() const
     StringBuilder builder;
     for (auto& message : m_jsonLogValues)
         builder.append(message.value);
-    return builder.toString();
+    return builder.releaseStringImpl();
 }
 
 void ConsoleMessage::updateRepeatCountInConsole(ConsoleFrontendDispatcher& consoleFrontendDispatcher)
@@ -386,11 +386,11 @@ bool ConsoleMessage::isEqual(ConsoleMessage* msg) const
     return msg->m_source == m_source
         && msg->m_type == m_type
         && msg->m_level == m_level
-        && msg->m_message == m_message
+        && equal(msg->m_message, m_message)
         && msg->m_line == m_line
         && msg->m_column == m_column
-        && msg->m_url == m_url
-        && msg->m_requestId == m_requestId;
+        && equal(msg->m_url, m_url)
+        && equal(msg->m_requestId, m_requestId);
 }
 
 void ConsoleMessage::clear()

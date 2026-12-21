@@ -44,9 +44,9 @@ namespace JSC {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ConsoleClient);
 
-static void appendURLAndPosition(StringBuilder& builder, const String& url, unsigned lineNumber, unsigned columnNumber)
+static void appendURLAndPosition(StringBuilder& builder, StringImpl* url, unsigned lineNumber, unsigned columnNumber)
 {
-    if (url.isEmpty())
+    if (isEmpty(url))
         return;
 
     builder.append(url);
@@ -60,7 +60,7 @@ static void appendURLAndPosition(StringBuilder& builder, const String& url, unsi
 
 static void appendMessagePrefix(StringBuilder& builder, MessageSource source, MessageType type, MessageLevel level)
 {
-    String sourceString;
+    RefPtr<StringImpl> sourceString;
     switch (source) {
     case MessageSource::ConsoleAPI:
         // Default, no need to be more specific.
@@ -115,7 +115,7 @@ static void appendMessagePrefix(StringBuilder& builder, MessageSource source, Me
         break;
     }
 
-    String typeString;
+    RefPtr<StringImpl> typeString;
     switch (type) {
     case MessageType::Log:
         // Default, no need to be more specific.
@@ -161,7 +161,7 @@ static void appendMessagePrefix(StringBuilder& builder, MessageSource source, Me
         break;
     }
 
-    String levelString;
+    RefPtr<StringImpl> levelString;
     switch (level) {
     case MessageLevel::Log:
         // Default, no need to be more specific.
@@ -183,19 +183,19 @@ static void appendMessagePrefix(StringBuilder& builder, MessageSource source, Me
     }
 
     builder.append("CONSOLE"_s);
-    if (!sourceString.isEmpty())
+    if (!isEmpty(sourceString))
         builder.append(' ', sourceString);
-    if (!typeString.isEmpty())
+    if (!isEmpty(typeString))
         builder.append(' ', typeString);
-    if (!levelString.isEmpty())
+    if (!isEmpty(levelString))
         builder.append(' ', levelString);
 }
 
-void ConsoleClient::printConsoleMessage(MessageSource source, MessageType type, MessageLevel level, const String& message, const String& url, unsigned lineNumber, unsigned columnNumber)
+void ConsoleClient::printConsoleMessage(MessageSource source, MessageType type, MessageLevel level, StringImpl* message, StringImpl* url, unsigned lineNumber, unsigned columnNumber)
 {
     StringBuilder builder;
 
-    if (!url.isEmpty()) {
+    if (!isEmpty(url)) {
         appendURLAndPosition(builder, url, lineNumber, columnNumber);
         builder.append(": "_s);
     }
@@ -215,8 +215,8 @@ void ConsoleClient::printConsoleMessageWithArguments(MessageSource source, Messa
 
     StringBuilder builder(OverflowPolicy::RecordOverflow);
 
-    if (!lastCaller.sourceURL().isEmpty()) {
-        appendURLAndPosition(builder, lastCaller.sourceURL(), lastCaller.lineNumber(), lastCaller.columnNumber());
+    if (!isEmpty(lastCaller.sourceURL())) {
+        appendURLAndPosition(builder, protect(lastCaller.sourceURL()), lastCaller.lineNumber(), lastCaller.columnNumber());
         builder.append(": "_s);
     }
 
@@ -237,13 +237,13 @@ void ConsoleClient::printConsoleMessageWithArguments(MessageSource source, Messa
     if (isTraceMessage) {
         for (size_t i = 0; i < callStack->size(); ++i) {
             const ScriptCallFrame& callFrame = callStack->at(i);
-            String functionName = callFrame.functionName();
-            if (functionName.isEmpty())
+            RefPtr<StringImpl> functionName = callFrame.functionName();
+            if (isEmpty(functionName))
                 functionName = "(unknown)"_s;
 
             StringBuilder callFrameBuilder;
             callFrameBuilder.append(i, ": "_s, functionName, '(');
-            appendURLAndPosition(callFrameBuilder, callFrame.sourceURL(), callFrame.lineNumber(), callFrame.columnNumber());
+            appendURLAndPosition(callFrameBuilder, protect(callFrame.sourceURL()), callFrame.lineNumber(), callFrame.columnNumber());
             callFrameBuilder.append(')');
 
             SAFE_WTFLOGALWAYS("%s", callFrameBuilder.toString());

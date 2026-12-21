@@ -37,7 +37,7 @@ const ContentSearchUtilities::Searcher& InspectorURLPattern::searcher() const
     if (!compiledSearcher) {
         auto searchType = isRegex ? ContentSearchUtilities::SearchType::Regex : ContentSearchUtilities::SearchType::ExactString;
         auto searchCaseSensitive = caseSensitive ? ContentSearchUtilities::SearchCaseSensitive::Yes : ContentSearchUtilities::SearchCaseSensitive::No;
-        compiledSearcher = ContentSearchUtilities::createSearcherForString(url, searchType, searchCaseSensitive);
+        compiledSearcher = ContentSearchUtilities::createSearcherForString(url.impl(), searchType, searchCaseSensitive);
     }
     return *compiledSearcher;
 }
@@ -53,7 +53,7 @@ bool InspectorURLPattern::matches(const URL& requestURL) const
     if (url.isEmpty())
         return true;
 
-    return ContentSearchUtilities::searcherMatchesText(searcher(), urlString);
+    return ContentSearchUtilities::searcherMatchesText(searcher(), urlString.impl());
 }
 
 bool InterceptPattern::matches(const URL& url) const

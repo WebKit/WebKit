@@ -138,7 +138,7 @@ JSValue JSJavaScriptCallFrame::scopeDescriptions(JSGlobalObject* globalObject)
         DebuggerScope* scope = iter.get();
         JSObject* description = constructEmptyObject(globalObject);
         description->putDirect(vm, Identifiers::typeAtom(), valueForScopeType(scope));
-        description->putDirect(vm, Identifiers::nameAtom(), jsString(vm, scope->name().impl()));
+        description->putDirect(vm, Identifiers::nameAtom(), jsString(vm, scope->name().get()));
         description->putDirect(vm, Identifiers::locationAtom(), valueForScopeLocation(globalObject, scope->location()));
         array->putDirectIndex(globalObject, index++, description);
         RETURN_IF_EXCEPTION(throwScope, JSValue());
@@ -170,7 +170,7 @@ JSValue JSJavaScriptCallFrame::column(JSGlobalObject*) const
 JSValue JSJavaScriptCallFrame::functionName(JSGlobalObject* globalObject) const
 {
     VM& vm = globalObject->vm();
-    return jsString(vm, impl().functionName(vm).impl());
+    return jsString(vm, impl().functionName(vm).get());
 }
 
 JSValue JSJavaScriptCallFrame::scopeChain(JSGlobalObject* globalObject) const

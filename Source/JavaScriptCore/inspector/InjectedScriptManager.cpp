@@ -114,7 +114,7 @@ int InjectedScriptManager::injectedScriptIdFor(JSGlobalObject* globalObject)
     return id;
 }
 
-InjectedScript InjectedScriptManager::injectedScriptForObjectId(const String& objectId)
+InjectedScript InjectedScriptManager::injectedScriptForObjectId(StringImpl* objectId)
 {
     auto parsedObjectId = JSON::Value::parseJSON(objectId);
     if (!parsedObjectId)
@@ -131,7 +131,7 @@ InjectedScript InjectedScriptManager::injectedScriptForObjectId(const String& ob
     return m_idToInjectedScript.get(*injectedScriptId);
 }
 
-void InjectedScriptManager::releaseObjectGroup(const String& objectGroup)
+void InjectedScriptManager::releaseObjectGroup(StringImpl* objectGroup)
 {
     for (auto& injectedScript : m_idToInjectedScript.values())
         injectedScript.releaseObjectGroup(objectGroup);

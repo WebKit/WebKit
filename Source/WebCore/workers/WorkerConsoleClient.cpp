@@ -84,10 +84,10 @@ void WorkerConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel
     String messageText;
     bool messageIsFirstArgument = arguments->getFirstArgumentAsString(messageText);
 
-    auto message = makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, type, level, messageText, arguments.copyRef(), exec);
+    auto message = makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, type, level, messageText.impl(), arguments.copyRef(), exec);
     message->setMessageIsFirstArgument(messageIsFirstArgument);
 
-    auto url = message->url();
+    String url = message->url();
     auto line = message->line();
     auto column = message->column();
 
@@ -98,56 +98,56 @@ void WorkerConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel
         domGlobalObject->invokeScriptErrorCallbacks(messageText, url, line, column);
 }
 
-void WorkerConsoleClient::count(JSC::JSGlobalObject* exec, const String& label)
+void WorkerConsoleClient::count(JSC::JSGlobalObject* exec, StringImpl* label)
 {
     // FIXME: <https://webkit.org/b/217724> Add support for WorkletGlobalScope.
     if (RefPtr worker = dynamicDowncast<WorkerGlobalScope>(m_globalScope.get()))
         InspectorInstrumentation::consoleCount(*worker, exec, label);
 }
 
-void WorkerConsoleClient::countReset(JSC::JSGlobalObject* exec, const String& label)
+void WorkerConsoleClient::countReset(JSC::JSGlobalObject* exec, StringImpl* label)
 {
     // FIXME: <https://webkit.org/b/217724> Add support for WorkletGlobalScope.
     if (RefPtr worker = dynamicDowncast<WorkerGlobalScope>(m_globalScope.get()))
         InspectorInstrumentation::consoleCountReset(*worker, exec, label);
 }
 
-void WorkerConsoleClient::time(JSC::JSGlobalObject* exec, const String& label)
+void WorkerConsoleClient::time(JSC::JSGlobalObject* exec, StringImpl* label)
 {
     // FIXME: <https://webkit.org/b/217724> Add support for WorkletGlobalScope.
     if (RefPtr worker = dynamicDowncast<WorkerGlobalScope>(m_globalScope.get()))
         InspectorInstrumentation::startConsoleTiming(*worker, exec, label);
 }
 
-void WorkerConsoleClient::timeLog(JSC::JSGlobalObject* exec, const String& label, Ref<ScriptArguments>&& arguments)
+void WorkerConsoleClient::timeLog(JSC::JSGlobalObject* exec, StringImpl* label, Ref<ScriptArguments>&& arguments)
 {
     // FIXME: <https://webkit.org/b/217724> Add support for WorkletGlobalScope.
     if (RefPtr worker = dynamicDowncast<WorkerGlobalScope>(m_globalScope.get()))
         InspectorInstrumentation::logConsoleTiming(*worker, exec, label, WTF::move(arguments));
 }
 
-void WorkerConsoleClient::timeEnd(JSC::JSGlobalObject* exec, const String& label)
+void WorkerConsoleClient::timeEnd(JSC::JSGlobalObject* exec, StringImpl* label)
 {
     // FIXME: <https://webkit.org/b/217724> Add support for WorkletGlobalScope.
     if (RefPtr worker = dynamicDowncast<WorkerGlobalScope>(m_globalScope.get()))
         InspectorInstrumentation::stopConsoleTiming(*worker, exec, label);
 }
 
-void WorkerConsoleClient::profile(JSC::JSGlobalObject*, const String& title)
+void WorkerConsoleClient::profile(JSC::JSGlobalObject*, StringImpl* title)
 {
     // FIXME: <https://webkit.org/b/217724> Add support for WorkletGlobalScope.
     if (RefPtr worker = dynamicDowncast<WorkerGlobalScope>(m_globalScope.get()))
         InspectorInstrumentation::startProfiling(*worker, title);
 }
 
-void WorkerConsoleClient::profileEnd(JSC::JSGlobalObject*, const String& title)
+void WorkerConsoleClient::profileEnd(JSC::JSGlobalObject*, StringImpl* title)
 {
     // FIXME: <https://webkit.org/b/217724> Add support for WorkletGlobalScope.
     if (RefPtr worker = dynamicDowncast<WorkerGlobalScope>(m_globalScope.get()))
         InspectorInstrumentation::stopProfiling(*worker, title);
 }
 
-void WorkerConsoleClient::takeHeapSnapshot(JSC::JSGlobalObject*, const String& title)
+void WorkerConsoleClient::takeHeapSnapshot(JSC::JSGlobalObject*, StringImpl* title)
 {
     // FIXME: <https://webkit.org/b/217724> Add support for WorkletGlobalScope.
     if (RefPtr worker = dynamicDowncast<WorkerGlobalScope>(m_globalScope.get()))
@@ -263,7 +263,7 @@ void WorkerConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, R
 
     if (InspectorInstrumentation::hasFrontends()) [[unlikely]] {
         if (dataURL.isEmpty()) {
-            InspectorInstrumentation::addMessageToConsole(protect(globalScope()), makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Error, "Could not capture screenshot"_s, WTF::move(arguments)));
+            InspectorInstrumentation::addMessageToConsole(protect(globalScope()), makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Error, "Could not capture screenshot"_si, WTF::move(arguments)));
             return;
         }
     }
@@ -272,7 +272,7 @@ void WorkerConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, R
     adjustedArguments.append({ vm, target ? target : JSC::jsNontrivialString(vm, "Viewport"_s) });
     for (size_t i = (!target ? 0 : 1); i < arguments->argumentCount(); ++i)
         adjustedArguments.append({ vm, arguments->argumentAt(i) });
-    InspectorInstrumentation::addMessageToConsole(protect(globalScope()), makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Log, dataURL, ScriptArguments::create(lexicalGlobalObject, WTF::move(adjustedArguments)), lexicalGlobalObject, /* requestIdentifier */ 0, timestamp));
+    InspectorInstrumentation::addMessageToConsole(protect(globalScope()), makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Log, dataURL.releaseImpl(), ScriptArguments::create(lexicalGlobalObject, WTF::move(adjustedArguments)), lexicalGlobalObject, /* requestIdentifier */ 0, timestamp));
 }
 
 } // namespace WebCore

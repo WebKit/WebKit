@@ -294,7 +294,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObjec
         return makeUnexpected("Internal error: unknown context of canvas for given canvasId"_s);
     }
 
-    auto result = injectedScript.wrapObject(value, objectGroup);
+    auto result = injectedScript.wrapObject(value, objectGroup.impl());
     if (!result)
         return makeUnexpected("Internal error: unable to cast Context"_s);
 

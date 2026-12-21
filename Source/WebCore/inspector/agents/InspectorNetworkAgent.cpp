@@ -501,21 +501,21 @@ void InspectorNetworkAgent::didLoadResourceFromMemoryCache(DocumentLoader* loade
 
 void InspectorNetworkAgent::setInitialScriptContent(ResourceLoaderIdentifier identifier, const String& sourceString)
 {
-    m_resourcesData->setResourceContent(IdentifiersFactory::requestId(identifier.toUInt64()).impl(), sourceString.impl());
+    m_resourcesData->setResourceContent(IdentifiersFactory::requestId(identifier.toUInt64()).get(), sourceString.impl());
 }
 
 void InspectorNetworkAgent::didReceiveScriptResponse(ResourceLoaderIdentifier identifier)
 {
-    m_resourcesData->setResourceType(IdentifiersFactory::requestId(identifier.toUInt64()).impl(), ResourceType::Script);
+    m_resourcesData->setResourceType(IdentifiersFactory::requestId(identifier.toUInt64()).get(), ResourceType::Script);
 }
 
 void InspectorNetworkAgent::didReceiveThreadableLoaderResponse(ResourceLoaderIdentifier identifier, DocumentThreadableLoader& documentThreadableLoader)
 {
     String initiatorType = documentThreadableLoader.options().initiatorType;
     if (initiatorType == cachedResourceRequestInitiatorTypes().fetch)
-        m_resourcesData->setResourceType(IdentifiersFactory::requestId(identifier.toUInt64()).impl(), ResourceType::Fetch);
+        m_resourcesData->setResourceType(IdentifiersFactory::requestId(identifier.toUInt64()).get(), ResourceType::Fetch);
     else if (initiatorType == cachedResourceRequestInitiatorTypes().xmlhttprequest)
-        m_resourcesData->setResourceType(IdentifiersFactory::requestId(identifier.toUInt64()).impl(), ResourceType::XHR);
+        m_resourcesData->setResourceType(IdentifiersFactory::requestId(identifier.toUInt64()).get(), ResourceType::XHR);
 }
 
 void InspectorNetworkAgent::willLoadXHRSynchronously()
@@ -836,7 +836,7 @@ RefPtr<WebSocket> InspectorNetworkAgent::webSocketForRequestId(const Inspector::
     Locker locker { WebSocket::allActiveWebSocketsLock() };
 
     for (Ref webSocket : activeWebSockets()) {
-        if (IdentifiersFactory::requestId(webSocket->channel()->progressIdentifier().toUInt64()) == requestId)
+        if (equal(IdentifiersFactory::requestId(webSocket->channel()->progressIdentifier().toUInt64()).get(), requestId.impl()))
             return webSocket;
     }
 
@@ -875,7 +875,7 @@ void InspectorNetworkAgent::resolveWebSocket(const Inspector::Protocol::Network:
     auto injectedScript = m_injectedScriptManager->injectedScriptFor(&globalObject);
     ASSERT(!injectedScript.hasNoValue());
 
-    auto object = injectedScript.wrapObject(webSocketAsScriptValue(globalObject, *webSocket), objectGroup);
+    auto object = injectedScript.wrapObject(webSocketAsScriptValue(globalObject, *webSocket), objectGroup.impl());
     if (!object) {
         callback->sendFailure("Internal error: unable to cast WebSocket"_s);
         return;
@@ -924,7 +924,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObjec
     if (injectedScript.hasNoValue())
         return makeUnexpected("Missing injected script for frame of web socket"_s);
 
-    auto object = injectedScript.wrapObject(WebCore::webSocketAsScriptValue(globalObject, *webSocket), objectGroup);
+    auto object = injectedScript.wrapObject(WebCore::webSocketAsScriptValue(globalObject, *webSocket), objectGroup.impl());
     if (!object)
         return makeUnexpected("Internal error: unable to cast WebSocket"_s);
 
@@ -1235,7 +1235,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptRequest
     if (loader->reachedTerminalState())
         return makeUnexpected("Unable to abort request, it has already been processed"_s);
 
-    addConsoleMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::Network, MessageType::Log, MessageLevel::Info, makeString("Web Inspector blocked "_s, protect(loader->url().string()), " from loading"_s), loader->identifier() ? loader->identifier()->toUInt64() : 0));
+    addConsoleMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::Network, MessageType::Log, MessageLevel::Info, makeString("Web Inspector blocked "_s, protect(loader->url().string()), " from loading"_s).releaseImpl(), loader->identifier() ? loader->identifier()->toUInt64() : 0));
 
     loader->didFail(ResourceError(InspectorNetworkAgent::errorDomain(), 0, loader->url(), "Blocked by Web Inspector"_s, toResourceErrorType(errorType)));
     return { };
@@ -1295,7 +1295,7 @@ void InspectorNetworkAgent::searchOtherRequests(const JSC::Yarr::RegularExpressi
         if (alreadySearchedURLs.contains(resourceData->url()))
             continue;
         if (auto textContent = textContentForResourceData(*resourceData)) {
-            int matchesCount = ContentSearchUtilities::countRegularExpressionMatches(regex, *textContent);
+            int matchesCount = ContentSearchUtilities::countRegularExpressionMatches(regex, textContent->impl());
             if (matchesCount)
                 result->addItem(buildObjectForSearchResult(resourceData->requestId(), resourceData->frameId(), resourceData->url(), matchesCount));
         }
@@ -1315,7 +1315,7 @@ void InspectorNetworkAgent::searchInRequest(Inspector::Protocol::ErrorString& er
         return;
     }
 
-    results = ContentSearchUtilities::searchInTextByLines(resourceData->content(), query, caseSensitive, isRegex);
+    results = ContentSearchUtilities::searchInTextByLines(protect(resourceData->content()), query.impl(), caseSensitive, isRegex);
 }
 
 void InspectorNetworkAgent::mainFrameNavigated(DocumentLoader& loader)

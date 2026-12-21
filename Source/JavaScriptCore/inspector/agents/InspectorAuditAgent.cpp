@@ -115,7 +115,7 @@ Protocol::ErrorStringOr<std::tuple<Ref<Protocol::Runtime::RemoteObject>, std::op
 
     muteConsole();
 
-    injectedScript.execute(errorString, functionString, WTF::move(options), result, wasThrown, savedResultIndex);
+    injectedScript.execute(errorString, functionString.impl(), WTF::move(options), result, wasThrown, savedResultIndex);
 
     unmuteConsole();
 

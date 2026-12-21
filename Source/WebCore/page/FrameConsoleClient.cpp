@@ -146,7 +146,7 @@ void FrameConsoleClient::logMessageToSystemConsole(const Inspector::ConsoleMessa
         ConsoleClient::printConsoleMessageWithArguments(consoleMessage.source(), consoleMessage.type(), consoleMessage.level(), arguments->globalObject(), *arguments);
         return;
     }
-    ConsoleClient::printConsoleMessage(consoleMessage.source(), consoleMessage.type(), consoleMessage.level(), consoleMessage.toString(), consoleMessage.url(), consoleMessage.line(), consoleMessage.column());
+    ConsoleClient::printConsoleMessage(consoleMessage.source(), consoleMessage.type(), consoleMessage.level(), consoleMessage.toString(), protect(consoleMessage.url()), consoleMessage.line(), consoleMessage.column());
 }
 
 void FrameConsoleClient::addMessage(std::unique_ptr<Inspector::ConsoleMessage>&& consoleMessage)
@@ -208,9 +208,9 @@ void FrameConsoleClient::addMessage(MessageSource source, MessageLevel level, co
     std::unique_ptr<Inspector::ConsoleMessage> message;
 
     if (callStack)
-        message = makeUnique<Inspector::ConsoleMessage>(source, MessageType::Log, level, messageText, callStack.releaseNonNull(), requestIdentifier);
+        message = makeUnique<Inspector::ConsoleMessage>(source, MessageType::Log, level, messageText.impl(), callStack.releaseNonNull(), requestIdentifier);
     else
-        message = makeUnique<Inspector::ConsoleMessage>(source, MessageType::Log, level, messageText, suggestedURL, suggestedLineNumber, suggestedColumnNumber, lexicalGlobalObject, requestIdentifier);
+        message = makeUnique<Inspector::ConsoleMessage>(source, MessageType::Log, level, messageText.impl(), suggestedURL.impl(), suggestedLineNumber, suggestedColumnNumber, lexicalGlobalObject, requestIdentifier);
 
     addMessage(WTF::move(message));
 }
@@ -221,10 +221,10 @@ void FrameConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel 
     String messageText;
     bool messageIsFirstArgument = arguments->getFirstArgumentAsString(messageText);
 
-    auto message = makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, type, level, messageText, arguments.copyRef(), lexicalGlobalObject);
+    auto message = makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, type, level, messageText.impl(), arguments.copyRef(), lexicalGlobalObject);
     message->setMessageIsFirstArgument(messageIsFirstArgument);
 
-    auto url = message->url();
+    String url = message->url();
     auto lineNumber = message->line();
     auto columnNumber = message->column();
 
@@ -261,50 +261,50 @@ void FrameConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel 
 
 // FIXME: WebDriver BiDi's log.entryAdded should report count(), countReset(), time(), timeLog() and timeEnd() too. Their
 // counters and timers only exist in Web Inspector's console agent, which only runs when developer extras are enabled.
-void FrameConsoleClient::count(JSC::JSGlobalObject* lexicalGlobalObject, const String& label)
+void FrameConsoleClient::count(JSC::JSGlobalObject* lexicalGlobalObject, StringImpl* label)
 {
     Ref frame = m_frame.get();
     InspectorInstrumentation::consoleCount(frame.get(), lexicalGlobalObject, label);
 }
 
-void FrameConsoleClient::countReset(JSC::JSGlobalObject* lexicalGlobalObject, const String& label)
+void FrameConsoleClient::countReset(JSC::JSGlobalObject* lexicalGlobalObject, StringImpl* label)
 {
     Ref frame = m_frame.get();
     InspectorInstrumentation::consoleCountReset(frame.get(), lexicalGlobalObject, label);
 }
 
-void FrameConsoleClient::profile(JSC::JSGlobalObject*, const String& title)
+void FrameConsoleClient::profile(JSC::JSGlobalObject*, StringImpl* title)
 {
     Ref frame = m_frame.get();
     InspectorInstrumentation::startProfiling(frame.get(), title);
 }
 
-void FrameConsoleClient::profileEnd(JSC::JSGlobalObject*, const String& title)
+void FrameConsoleClient::profileEnd(JSC::JSGlobalObject*, StringImpl* title)
 {
     Ref frame = m_frame.get();
     // FIXME: <https://webkit.org/b/153499> Web Inspector: console.profile should use the new Sampling Profiler
     InspectorInstrumentation::stopProfiling(frame.get(), title);
 }
 
-void FrameConsoleClient::takeHeapSnapshot(JSC::JSGlobalObject*, const String& title)
+void FrameConsoleClient::takeHeapSnapshot(JSC::JSGlobalObject*, StringImpl* title)
 {
     Ref frame = m_frame.get();
     InspectorInstrumentation::takeHeapSnapshot(frame.get(), title);
 }
 
-void FrameConsoleClient::time(JSC::JSGlobalObject* lexicalGlobalObject, const String& label)
+void FrameConsoleClient::time(JSC::JSGlobalObject* lexicalGlobalObject, StringImpl* label)
 {
     Ref frame = m_frame.get();
     InspectorInstrumentation::startConsoleTiming(frame.get(), lexicalGlobalObject, label);
 }
 
-void FrameConsoleClient::timeLog(JSC::JSGlobalObject* lexicalGlobalObject, const String& label, Ref<ScriptArguments>&& arguments)
+void FrameConsoleClient::timeLog(JSC::JSGlobalObject* lexicalGlobalObject, StringImpl* label, Ref<ScriptArguments>&& arguments)
 {
     Ref frame = m_frame.get();
     InspectorInstrumentation::logConsoleTiming(frame.get(), lexicalGlobalObject, label, WTF::move(arguments));
 }
 
-void FrameConsoleClient::timeEnd(JSC::JSGlobalObject* lexicalGlobalObject, const String& label)
+void FrameConsoleClient::timeEnd(JSC::JSGlobalObject* lexicalGlobalObject, StringImpl* label)
 {
     Ref frame = m_frame.get();
     InspectorInstrumentation::stopConsoleTiming(frame.get(), lexicalGlobalObject, label);
@@ -492,7 +492,7 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
         }
 
         if (dataURL.isEmpty()) {
-            addMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Error, "Could not capture screenshot"_s, WTF::move(arguments)));
+            addMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Error, "Could not capture screenshot"_si, WTF::move(arguments)));
             return;
         }
     }
@@ -501,7 +501,7 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
     adjustedArguments.append({ vm, target ? target : JSC::jsNontrivialString(vm, "Viewport"_s) });
     for (size_t i = (!target ? 0 : 1); i < arguments->argumentCount(); ++i)
         adjustedArguments.append({ vm, arguments->argumentAt(i) });
-    addMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Log, dataURL, ScriptArguments::create(lexicalGlobalObject, WTF::move(adjustedArguments)), lexicalGlobalObject, /* requestIdentifier */ 0, timestamp));
+    addMessage(makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Image, MessageLevel::Log, dataURL.releaseImpl(), ScriptArguments::create(lexicalGlobalObject, WTF::move(adjustedArguments)), lexicalGlobalObject, /* requestIdentifier */ 0, timestamp));
 }
 
 } // namespace WebCore

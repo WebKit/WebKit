@@ -488,7 +488,7 @@ Protocol::ErrorStringOr<Ref<Protocol::Runtime::RemoteObject>> InspectorHeapAgent
     if (injectedScript.hasNoValue())
         return makeUnexpected("Unable to get object details - InjectedScript"_s);
 
-    auto object = injectedScript.wrapObject(cell, objectGroup, true);
+    auto object = injectedScript.wrapObject(cell, objectGroup.impl(), true);
     if (!object)
         return makeUnexpected("Internal error: unable to cast Object"_s);
 
