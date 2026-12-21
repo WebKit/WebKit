@@ -686,6 +686,20 @@ ResourceLoadInfo NetworkResourceLoader::resourceLoadInfo()
     };
 }
 
+#if ENABLE(WK_WEB_EXTENSIONS)
+String NetworkResourceLoader::directConnectionIPAddressForWebExtensions(const ResourceResponse& response) const
+{
+    if (!m_parameters.pageHasLoadedWebExtensions || m_serviceWorkerFetchTask || m_privateRelayed == PrivateRelayed::Yes)
+        return { };
+    // A connection can fail before the server sends a response.
+    if (!response.isNull() && response.source() != ResourceResponse::Source::Network)
+        return { };
+    if (RefPtr networkLoad = m_networkLoad)
+        return networkLoad->directConnectionIPAddress();
+    return { };
+}
+#endif
+
 void NetworkResourceLoader::cleanup(LoadResult result)
 {
     RELEASE_ASSERT(RunLoop::isMain());
@@ -1433,6 +1447,9 @@ void NetworkResourceLoader::didReceiveResponse(ResourceResponse&& receivedRespon
     }
 
     auto resourceLoadInfo = this->resourceLoadInfo();
+#if ENABLE(WK_WEB_EXTENSIONS)
+    resourceLoadInfo.remoteIPAddress = directConnectionIPAddressForWebExtensions(m_response);
+#endif
 
     auto isFetchOrXHR = [] (const ResourceLoadInfo& info) {
         return info.type == ResourceLoadInfo::Type::Fetch
@@ -1871,8 +1888,13 @@ void NetworkResourceLoader::didFinishLoading(const NetworkLoadMetrics& originalN
 
     tryStoreAsCacheEntry();
 
-    if (shouldSendResourceLoadMessages())
-        protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), resourceLoadInfo(), m_response, { }), 0);
+    if (shouldSendResourceLoadMessages()) {
+        auto resourceLoadInfo = this->resourceLoadInfo();
+#if ENABLE(WK_WEB_EXTENSIONS)
+        resourceLoadInfo.remoteIPAddress = directConnectionIPAddressForWebExtensions(m_response);
+#endif
+        protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), WTF::move(resourceLoadInfo), m_response, { }), 0);
+    }
 
     // If this is done too early, we can receive the 2qwac response before the main frame main resource
     // actually commits with all the response IPC. Since it's low priority, do it here to avoid
@@ -1916,8 +1938,13 @@ void NetworkResourceLoader::didFailLoading(const ResourceError& error)
             connection->send(Messages::WebResourceLoader::DidFailResourceLoad(error), messageSenderDestinationID());
     }
 
-    if (shouldSendResourceLoadMessages())
-        protect(NetworkProcess::singleton().parentProcessConnection())->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), resourceLoadInfo(), { }, error), 0);
+    if (shouldSendResourceLoadMessages()) {
+        auto resourceLoadInfo = this->resourceLoadInfo();
+#if ENABLE(WK_WEB_EXTENSIONS)
+        resourceLoadInfo.remoteIPAddress = directConnectionIPAddressForWebExtensions(m_response);
+#endif
+        protect(NetworkProcess::singleton().parentProcessConnection())->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), WTF::move(resourceLoadInfo), { }, error), 0);
+    }
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     if (error.blockedKnownTracker()) {
         auto effectiveBlockedURL = error.failingURL();
@@ -2324,8 +2351,13 @@ void NetworkResourceLoader::continueWillSendRequest(ResourceRequest&& newRequest
     if (m_networkLoad) {
         LOADER_RELEASE_LOG("continueWillSendRequest: Telling NetworkLoad to proceed with the redirect");
 
-        if (shouldSendResourceLoadMessages() && !newRequest.isNull())
-            protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidPerformHTTPRedirection(webPageProxyID(), resourceLoadInfo(), m_redirectResponse, newRequest), 0);
+        if (shouldSendResourceLoadMessages() && !newRequest.isNull()) {
+            auto resourceLoadInfo = this->resourceLoadInfo();
+#if ENABLE(WK_WEB_EXTENSIONS)
+            resourceLoadInfo.remoteIPAddress = directConnectionIPAddressForWebExtensions(m_redirectResponse);
+#endif
+            protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidPerformHTTPRedirection(webPageProxyID(), WTF::move(resourceLoadInfo), m_redirectResponse, newRequest), 0);
+        }
 
         completionHandler(WTF::move(newRequest));
     } else

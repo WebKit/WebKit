@@ -813,6 +813,18 @@ String NetworkDataTaskCocoa::description() const
     return String([m_task description]);
 }
 
+void NetworkDataTaskCocoa::setFinalDirectConnectionIPAddress(NSURLSessionTaskTransactionMetrics *metrics)
+{
+    m_finalDirectConnectionIPAddress = String(lastRemoteIPAddress(metrics, DirectOnly::Yes));
+}
+
+String NetworkDataTaskCocoa::directConnectionIPAddress() const
+{
+    if (m_finalDirectConnectionIPAddress)
+        return *m_finalDirectConnectionIPAddress;
+    return lastRemoteIPAddress(m_task.get(), DirectOnly::Yes);
+}
+
 Vector<String> NetworkDataTaskCocoa::resolvedCNAMEChain() const
 {
     RetainPtr<NSArray<NSString *>> cnameChain = [m_task _resolvedCNAMEChain];

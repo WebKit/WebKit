@@ -90,6 +90,8 @@ public:
     bool navigationLosesFrameSpecificStorageAccess() const final { return m_navigationLosesFrameSpecificStorageAccess; }
 
     String description() const override;
+    String directConnectionIPAddress() const override;
+    void setFinalDirectConnectionIPAddress(NSURLSessionTaskTransactionMetrics *);
     Vector<String> resolvedCNAMEChain() const override;
 
     void setH2PingCallback(const URL&, CompletionHandler<void(std::expected<WTF::Seconds, WebCore::ResourceError>&&)>&&) override;
@@ -133,6 +135,7 @@ private:
     uint64_t m_requiredCookiesVersion { 0 };
     const OptionSet<WebCore::AdvancedPrivacyProtections> m_advancedPrivacyProtections;
     std::optional<CompressionDictionaryParameters> m_compressionDictionary;
+    std::optional<String> m_finalDirectConnectionIPAddress;
 };
 
 WebCore::Credential serverTrustCredential(const WebCore::AuthenticationChallenge&);

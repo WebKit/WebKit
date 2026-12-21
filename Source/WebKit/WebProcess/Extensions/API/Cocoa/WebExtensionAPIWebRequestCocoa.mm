@@ -34,6 +34,7 @@
 #import "WebExtensionAPINamespace.h"
 #import "WebExtensionAPIWebRequest.h"
 #import <WebCore/AuthenticationChallenge.h>
+#import <WebCore/AuthenticationCocoa.h>
 #import <WebCore/HTTPStatusCodes.h>
 #import <WebCore/ResourceRequest.h>
 #import <WebCore/ResourceResponse.h>
@@ -300,7 +301,6 @@ static NSMutableDictionary *headersReceivedDetails(const ResourceLoadInfo& resou
         statusLineKey: response.httpStatusText().createNSString().get(),
         statusCodeKey: @(response.httpStatusCode()),
         fromCacheKey: @(resourceLoad.loadedFromCache),
-        // FIXME: <rdar://problem/57132290> Add ip.
     }];
 
     return details;
@@ -383,6 +383,8 @@ void WebExtensionContextProxy::resourceLoadDidPerformHTTPRedirection(WebExtensio
     });
 
     details[redirectURLKey] = createNSString(newRequest.url().string()).get();
+    if (!resourceLoad.remoteIPAddress.isEmpty())
+        details[ipKey] = resourceLoad.remoteIPAddress.createNSString().get();
 
     enumerateNamespaceObjects([&](auto& namespaceObject) {
         handleListeners(protect(protect(namespaceObject.webRequest())->onBeforeRedirect()));
@@ -391,7 +393,7 @@ void WebExtensionContextProxy::resourceLoadDidPerformHTTPRedirection(WebExtensio
 
 void WebExtensionContextProxy::resourceLoadDidReceiveChallenge(WebExtensionTabIdentifier tabID, WebExtensionWindowIdentifier windowID, const WebCore::AuthenticationChallenge& webCoreChallenge, const ResourceLoadInfo& resourceLoad)
 {
-    auto *challenge = webCoreChallenge.nsURLAuthenticationChallenge();
+    auto *challenge = WebCore::mac(webCoreChallenge);
     auto *httpResponse = dynamic_objc_cast<NSHTTPURLResponse>(challenge.failureResponse);
     if (!httpResponse)
         return;
@@ -424,8 +426,10 @@ void WebExtensionContextProxy::resourceLoadDidReceiveResponse(WebExtensionTabIde
     auto *details = headersReceivedDetails(resourceLoad, tabID, response);
     NSArray *responseHeaders;
 
-    auto handleListeners = [&](WebExtensionAPIWebRequestEvent& listeners) {
+    auto handleListeners = [&](WebExtensionAPIWebRequestEvent& listeners, const String& ipAddress) {
         listeners.enumerateListeners(tabID, windowID, resourceLoad, [&](auto& listener, auto& extraInfo) {
+            if (!ipAddress.isEmpty())
+                details[ipKey] = ipAddress.createNSString().get();
             if (extraInfo.contains(String(responseHeadersKey))) {
                 if (!responseHeaders)
                     responseHeaders = convertHeaderFieldsToWebExtensionFormat(response.httpHeaderFields());
@@ -435,12 +439,13 @@ void WebExtensionContextProxy::resourceLoadDidReceiveResponse(WebExtensionTabIde
             listener.call(toJSValueRef(listener.globalContext(), details));
 
             [details removeObjectForKey:responseHeadersKey];
+            [details removeObjectForKey:ipKey];
         });
     };
 
     enumerateNamespaceObjects([&](auto& namespaceObject) {
-        handleListeners(protect(protect(namespaceObject.webRequest())->onHeadersReceived()));
-        handleListeners(protect(protect(namespaceObject.webRequest())->onResponseStarted()));
+        handleListeners(protect(protect(namespaceObject.webRequest())->onHeadersReceived()), { });
+        handleListeners(protect(protect(namespaceObject.webRequest())->onResponseStarted()), resourceLoad.remoteIPAddress);
     });
 }
 
@@ -453,6 +458,8 @@ void WebExtensionContextProxy::resourceLoadDidCompleteWithError(WebExtensionTabI
             @"tabId": @(toWebAPI(tabID)),
             errorKey: error.localizedDescription().createNSString().get()
         }];
+        if (!resourceLoad.remoteIPAddress.isEmpty())
+            details[ipKey] = resourceLoad.remoteIPAddress.createNSString().get();
 
         enumerateNamespaceObjects([&](auto& namespaceObject) {
             protect(protect(namespaceObject.webRequest())->onErrorOccurred())->invokeListenersWithArgument(details, tabID, windowID, resourceLoad);
@@ -462,6 +469,8 @@ void WebExtensionContextProxy::resourceLoadDidCompleteWithError(WebExtensionTabI
     }
 
     [details addEntriesFromDictionary:headersReceivedDetails(resourceLoad, tabID, response)];
+    if (!resourceLoad.remoteIPAddress.isEmpty())
+        details[ipKey] = resourceLoad.remoteIPAddress.createNSString().get();
 
     NSArray *responseHeaders;
 

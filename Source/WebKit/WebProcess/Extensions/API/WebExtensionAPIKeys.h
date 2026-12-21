@@ -136,6 +136,7 @@ static NSString * const imageKey = @"image";
 static NSString * const incognitoKey = @"incognito";
 static NSString * const indexKey = @"index";
 static NSString * const initiatorKey = @"initiator";
+static NSString * const ipKey = @"ip";
 static NSString * const isArticleKey = @"isArticle";
 static NSString * const isExceptionKey = @"isException";
 static NSString * const isInReaderModeKey = @"isInReaderMode";

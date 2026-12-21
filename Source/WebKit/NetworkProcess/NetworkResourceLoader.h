@@ -323,6 +323,9 @@ private:
     std::optional<Seconds> validateCacheEntryForMaxAgeCapValidation(const WebCore::ResourceRequest&, const WebCore::ResourceRequest& redirectRequest, const WebCore::ResourceResponse&);
 
     ResourceLoadInfo resourceLoadInfo();
+#if ENABLE(WK_WEB_EXTENSIONS)
+    String directConnectionIPAddressForWebExtensions(const WebCore::ResourceResponse&) const;
+#endif
 
 #if ENABLE(CONTENT_FILTERING)
     void startContentFiltering(WebCore::ResourceRequest&&, CompletionHandler<void(WebCore::ResourceRequest)>&&);

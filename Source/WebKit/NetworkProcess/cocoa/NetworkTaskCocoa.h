@@ -36,6 +36,7 @@
 OBJC_CLASS NSArray;
 OBJC_CLASS NSString;
 OBJC_CLASS NSURLSessionTask;
+OBJC_CLASS NSURLSessionTaskTransactionMetrics;
 
 namespace WebCore {
 class RegistrableDomain;
@@ -78,7 +79,9 @@ protected:
     void updateTaskWithStoragePartitionIdentifier(const WebCore::ResourceRequest&);
 #endif
     bool needsFirstPartyCookieBlockingLatchModeQuirk(const URL& firstPartyURL, const URL& requestURL, const URL& redirectingURL) const;
-    static NSString *lastRemoteIPAddress(NSURLSessionTask *);
+    enum class DirectOnly : bool { No, Yes };
+    static NSString *lastRemoteIPAddress(NSURLSessionTask *, DirectOnly = DirectOnly::No);
+    static NSString *lastRemoteIPAddress(NSURLSessionTaskTransactionMetrics *, DirectOnly);
     static WebCore::RegistrableDomain lastCNAMEDomain(const String&);
     WebCore::ThirdPartyCookieBlockingDecision requestThirdPartyCookieBlockingDecision(const WebCore::ResourceRequest&) const;
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)

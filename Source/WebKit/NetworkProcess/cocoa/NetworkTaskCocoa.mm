@@ -35,6 +35,7 @@
 #import <WebCore/Quirks.h>
 #import <WebCore/RegistrableDomain.h>
 #import <pal/spi/cf/CFNetworkSPI.h>
+#import <pal/spi/cocoa/NetworkSPI.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/ProcessPrivilege.h>
 #import <wtf/WeakObjCPtr.h>
@@ -83,9 +84,17 @@ NSHTTPCookieStorage *NetworkTaskCocoa::statelessCookieStorage()
     return statelessCookieStorage.get().get();
 }
 
-NSString *NetworkTaskCocoa::lastRemoteIPAddress(NSURLSessionTask *task)
+NSString *NetworkTaskCocoa::lastRemoteIPAddress(NSURLSessionTask *task, DirectOnly directOnly)
 {
-    return task._incompleteTaskMetrics.transactionMetrics.lastObject.remoteAddress;
+    RetainPtr<NSURLSessionTaskTransactionMetrics> metrics = task._incompleteTaskMetrics.transactionMetrics.lastObject;
+    return lastRemoteIPAddress(metrics.get(), directOnly);
+}
+
+NSString *NetworkTaskCocoa::lastRemoteIPAddress(NSURLSessionTaskTransactionMetrics *metrics, DirectOnly directOnly)
+{
+    if (directOnly == DirectOnly::Yes && (metrics.proxyConnection || metrics.resourceFetchType == NSURLSessionTaskMetricsResourceFetchTypeLocalCache || metrics._privacyStance == nw_connection_privacy_stance_proxied))
+        return nil;
+    return metrics.remoteAddress;
 }
 
 WebCore::RegistrableDomain NetworkTaskCocoa::lastCNAMEDomain(const String& cname)

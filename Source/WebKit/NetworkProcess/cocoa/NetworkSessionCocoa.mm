@@ -830,6 +830,7 @@ static NSDictionary<NSString *, id> *extractResolutionReport(NSError *error)
         networkLoadMetrics.multipath = m.get().multipath;
         networkLoadMetrics.isReusedConnection = m.get().isReusedConnection;
         networkLoadMetrics.privacyStance = toPrivacyStance(m.get()._privacyStance);
+        networkDataTask->setFinalDirectConnectionIPAddress(m.get());
 
         if (networkDataTask->shouldCaptureExtraNetworkLoadMetrics()) {
             auto additionalMetrics = WebCore::AdditionalNetworkLoadMetricsForWebInspector::create();

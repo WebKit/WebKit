@@ -49,4 +49,7 @@ struct WebKit::ResourceLoadInfo {
     bool loadedFromCache;
     WebKit::ResourceLoadInfo::Type type;
     bool parentFrameIsMainFrame;
+#if ENABLE(WK_WEB_EXTENSIONS)
+    String remoteIPAddress;
+#endif
 };

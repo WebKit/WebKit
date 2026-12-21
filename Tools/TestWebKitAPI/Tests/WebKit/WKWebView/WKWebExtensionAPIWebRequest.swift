@@ -1318,6 +1318,7 @@ struct WKWebExtensionAPIWebRequestTests {
               browser.test.assertEq(details?.statusLine, 'OK', 'details.statusLine should be')
 
               browser.test.assertEq(details?.responseHeaders, undefined, 'details.responseHeaders should be undefined')
+              browser.test.assertEq(details?.ip, undefined, 'details.ip should be undefined in onHeadersReceived')
 
               browser.test.notifyPass()
             })
@@ -1475,6 +1476,7 @@ struct WKWebExtensionAPIWebRequestTests {
 
               browser.test.assertEq(typeof details?.error, 'string', 'details.error should be a string')
               browser.test.assertTrue(details?.error?.length > 0, 'details.error should not be empty')
+              browser.test.assertTrue(['127.0.0.1', '::1'].includes(details.ip), 'details.ip should be the loopback address of the HTTP server')
 
               browser.test.notifyPass()
             })
@@ -1542,6 +1544,7 @@ struct WKWebExtensionAPIWebRequestTests {
               browser.test.assertEq(details.type, 'main_frame', 'onErrorOccurred type')
               browser.test.assertEq(typeof details.error, 'string', 'error is a string')
               browser.test.assertTrue(details.error.includes('content blocker'), 'error mentions content blocker')
+              browser.test.assertEq(details.ip, undefined, 'details.ip should be undefined when blocked before connecting')
               browser.test.notifyPass()
             }, { urls: [ '<all_urls>' ] })
             browser.test.sendMessage('Load Tab')
@@ -1794,6 +1797,7 @@ struct WKWebExtensionAPIWebRequestTests {
               browser.test.assertEq(details?.type, 'main_frame', 'details.type should be')
 
               browser.test.assertTrue(details?.redirectUrl?.includes('/target.html'), 'details.redirectUrl should include /target.html')
+              browser.test.assertTrue(['127.0.0.1', '::1'].includes(details.ip), 'details.ip should be the loopback address of the HTTP server')
 
               browser.test.notifyPass()
             })
@@ -1874,6 +1878,135 @@ struct WKWebExtensionAPIWebRequestTests {
     }
 
     @Test
+    func responseIPAddressInBackgroundAndPopup() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        let script = """
+            const page = location.pathname.endsWith('/popup.html') ? 'popup' : 'background'
+            const filter = { urls: ['<all_urls>'], types: ['main_frame'] }
+            let headersRequestId
+            browser.webRequest.onHeadersReceived.addListener(details => {
+              browser.test.assertFalse('ip' in details, page + ' onHeadersReceived should omit ip')
+              headersRequestId = details.requestId
+            }, filter)
+            browser.webRequest.onResponseStarted.addListener(details => {
+              browser.test.assertEq(headersRequestId, details.requestId, page + ' should receive both events for the same request')
+              browser.test.assertTrue(['127.0.0.1', '::1'].includes(details.ip), page + ' should receive the server address')
+              browser.test.sendMessage(page + ' done')
+            }, filter)
+            browser.test.sendMessage(page + ' ready')
+            """
+
+        var manifest = webRequestManifest
+        manifest["action"] = ["default_popup": "popup.html"]
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(
+                manifest: manifest,
+                resources: [
+                    "background.js": script,
+                    "popup.html": "<body><script src='background.js'></script></body>",
+                ]
+            )
+            let context = try requireNonNil(manager.context)
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+            manager.internalDelegate.presentPopupForAction = { _ in }
+
+            try await manager.waitForTestMessage("background ready")
+            context.performAction(for: manager.defaultTab)
+            try await manager.waitForTestMessage("popup ready")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+            try await manager.waitForTestMessage("background done")
+            try await manager.waitForTestMessage("popup done")
+        }
+    }
+
+    @Test
+    func cachedResponseOmitsIPAddress() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html", "Cache-Control": "max-age=3600"]) {
+                "Cacheable page"
+            }
+        }
+
+        let backgroundScript = """
+            let firstLoad = true
+            browser.webRequest.onCompleted.addListener(details => {
+              if (firstLoad) {
+                browser.test.assertFalse(details.fromCache, 'The first request should use the network')
+                browser.test.assertTrue(['127.0.0.1', '::1'].includes(details.ip), 'The first request should report the server address')
+                firstLoad = false
+                browser.test.sendMessage('Load from cache')
+                return
+              }
+              browser.test.assertTrue(details.fromCache, 'The second request should use the cache')
+              browser.test.assertFalse('ip' in details, 'A cached response should omit ip')
+              browser.test.notifyPass()
+            }, { urls: ['<all_urls>'], types: ['main_frame'] })
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let controllerConfiguration = WKWebExtensionController.Configuration.nonPersistent()
+            controllerConfiguration.defaultWebsiteDataStore = .default()
+            let manager = try loadWebExtension(
+                manifest: webRequestManifest,
+                resources: ["background.js": backgroundScript],
+                configuration: controllerConfiguration
+            )
+            let context = try requireNonNil(manager.context)
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Load Tab")
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+            try await manager.waitForTestMessage("Load from cache")
+            let secondTab = try requireNonNil(manager.defaultWindow?.openNewTab(at: 1))
+            let secondWebView = try requireNonNil(secondTab.webView)
+            secondWebView.load(URLRequest(url: configuration.localhostAddress, cachePolicy: .returnCacheDataDontLoad))
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func authRequiredOmitsIPAddress() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", statusCode: 401, headerFields: ["WWW-Authenticate": "Basic realm=\"WebExtension\""]) {
+                "Unauthorized"
+            }
+        }
+
+        let backgroundScript = """
+            browser.webRequest.onAuthRequired.addListener(details => {
+              browser.test.assertEq(details.statusCode, 401, 'The server should request authentication')
+              browser.test.assertFalse('ip' in details, 'onAuthRequired should omit ip')
+              browser.test.notifyPass()
+            })
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Load Tab")
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+            try await manager.run()
+        }
+    }
+
+    @Test
     func responseStartedEvent() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html"]) {
@@ -1899,6 +2032,7 @@ struct WKWebExtensionAPIWebRequestTests {
               browser.test.assertEq(details?.statusLine, 'OK', 'details.statusLine should be')
 
               browser.test.assertEq(details?.responseHeaders, undefined, 'details.responseHeaders should be undefined')
+              browser.test.assertTrue(['127.0.0.1', '::1'].includes(details.ip), 'details.ip should be the loopback address of the HTTP server')
 
               browser.test.notifyPass()
             })
@@ -2054,6 +2188,7 @@ struct WKWebExtensionAPIWebRequestTests {
               browser.test.assertEq(details?.statusLine, 'OK', 'details.statusLine should be')
 
               browser.test.assertEq(details?.responseHeaders, undefined, 'details.responseHeaders should be undefined')
+              browser.test.assertTrue(['127.0.0.1', '::1'].includes(details.ip), 'details.ip should be the loopback address of the HTTP server')
 
               browser.test.notifyPass()
             }, [ 'bogus' ])
