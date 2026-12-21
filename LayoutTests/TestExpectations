@@ -2425,7 +2425,6 @@ webkit.org/b/217904 imported/w3c/web-platform-tests/css/selectors/is-where-visit
 imported/w3c/web-platform-tests/css/selectors/focus-within-shadow-007.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/selectors/focus-within-shadow-008.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/selectors/crashtests/chrome-bug-565742178.html [ Skip ]
-webkit.org/b/336937 imported/w3c/web-platform-tests/css/selectors/invalidation/input-in-range-with-disabled.html [ Skip ]
 
 # This test is bit heavy for debug
 [ Debug ] imported/w3c/web-platform-tests/css/selectors/invalidation/has-complexity.html [ Skip ]
