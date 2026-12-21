@@ -523,10 +523,6 @@ public:
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Document::PendingScrollEventTargetList);
 
-#if USE(APPLE_INTERNAL_SDK)
-#include <WebKitAdditions/DocumentAdditions.cpp>
-#endif
-
 static const Seconds intersectionObserversInitialUpdateDelay { 2000_ms };
 
 static void CallbackForContainIntrinsicSize(const Vector<Ref<ResizeObserverEntry>>& entries, ResizeObserver& observer)
@@ -10952,6 +10948,19 @@ void Document::adjustStyleColorOptionsIfNeeded(OptionSet<StyleColorOptions>&) co
 #endif
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
+
+AXCustomColorModeController& Document::axCustomColorModeController()
+{
+    if (!m_axCustomColorModeController)
+        m_axCustomColorModeController = makeUnique<AXCustomColorModeController>(*this);
+    return *m_axCustomColorModeController;
+}
+
+void Document::adjustStyleColorOptionsIfNeeded(OptionSet<StyleColorOptions>& options) const
+{
+    if (isAXCustomColorModeActive())
+        options.add(StyleColorOptions::UseDarkAppearance);
+}
 
 bool Document::isAXCustomColorModeActive() const
 {

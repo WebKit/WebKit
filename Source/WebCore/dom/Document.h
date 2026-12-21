@@ -85,10 +85,10 @@
 #include <wtf/ThreadingPrimitives.h>
 #endif
 
-#if __has_include(<WebKitAdditions/DocumentAdditionsIncludes.h>)
+#if ENABLE(ADAPTIVE_DARK_MODE)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnon-modular-include-in-module"
-#include <WebKitAdditions/DocumentAdditionsIncludes.h>
+#include <WebKitAdditions/PredominantPageAppearance.h>
 #pragma clang diagnostic pop
 #endif
 
@@ -1790,6 +1790,9 @@ public:
     AXCustomColorModeController& axCustomColorModeController();
 
     WEBCORE_EXPORT bool isAXCustomColorModeActive() const;
+
+    std::optional<PredominantPageAppearance> cachedPredominantPageAppearance() const { return m_predominantPageAppearance; }
+    void setCachedPredominantPageAppearance(PredominantPageAppearance appearance) { m_predominantPageAppearance = appearance; }
 #endif
 
     NODELETE void adjustStyleColorOptionsIfNeeded(OptionSet<StyleColorOptions>&) const;
@@ -2818,13 +2821,7 @@ private:
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_associatedFormControls;
 #if ENABLE(ADAPTIVE_DARK_MODE)
     std::unique_ptr<AXCustomColorModeController> m_axCustomColorModeController;
-#endif
-
-#if __has_include(<WebKitAdditions/DocumentAdditions.h>)
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wnon-modular-include-in-module"
-#include <WebKitAdditions/DocumentAdditions.h>
-#pragma clang diagnostic pop
+    std::optional<PredominantPageAppearance> m_predominantPageAppearance;
 #endif
 
     const std::unique_ptr<OrientationNotifier> m_orientationNotifier;

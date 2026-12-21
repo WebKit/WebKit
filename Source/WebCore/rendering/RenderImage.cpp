@@ -101,10 +101,6 @@
 #endif
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
-#include <WebKitAdditions/RenderImageAdditions.cpp>
-#endif
-
-#if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
 #endif
 
@@ -202,6 +198,15 @@ RenderImage::RenderImage(Type type, Document& document, UniqueRef<Style::Compute
 
 // Do not add any code in below destructor. Add it to willBeDestroyed() instead.
 RenderImage::~RenderImage() = default;
+
+#if ENABLE(ADAPTIVE_DARK_MODE)
+void RenderImage::insertedIntoTree()
+{
+    RenderReplaced::insertedIntoTree();
+    if (settings().axCustomColorModeEnabled())
+        view().registerImageForSmartImageResizer(*this);
+}
+#endif
 
 void RenderImage::willBeDestroyed()
 {
