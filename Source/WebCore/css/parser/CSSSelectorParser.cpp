@@ -516,7 +516,12 @@ NODELETE static bool isUserActionPseudoClass(CSSSelector::PseudoClass pseudo)
     }
 }
 
-NODELETE static bool isPseudoClassValidAfterPseudoElement(CSSSelector::PseudoClass pseudoClass, CSSSelector::PseudoElement compoundPseudoElement)
+static bool isDetailsContentPseudoElement(const MutableCSSSelector& selector)
+{
+    return selector.pseudoElement() == CSSSelector::PseudoElement::UserAgentPart && selector.value() == UserAgentParts::detailsContent();
+}
+
+static bool isPseudoClassValidAfterPseudoElement(CSSSelector::PseudoClass pseudoClass, const MutableCSSSelector& compoundPseudoElement)
 {
     // FIXME: https://drafts.csswg.org/selectors-4/#pseudo-element-states states all pseudo-elements
     // can be followed by isUserActionPseudoClass().
@@ -524,9 +529,15 @@ NODELETE static bool isPseudoClassValidAfterPseudoElement(CSSSelector::PseudoCla
     if (isLogicalCombinationPseudoClass(pseudoClass))
         return true;
 
-    switch (compoundPseudoElement) {
+    auto isValidAfterElementBackedPseudoElement = [pseudoClass] {
+        return !isTreeStructuralPseudoClass(pseudoClass)
+            && pseudoClass != CSSSelector::PseudoClass::Host
+            && pseudoClass != CSSSelector::PseudoClass::Scope;
+    };
+
+    switch (compoundPseudoElement.pseudoElement()) {
     case CSSSelector::PseudoElement::Part:
-        return !isTreeStructuralPseudoClass(pseudoClass);
+        return isValidAfterElementBackedPseudoElement();
     case CSSSelector::PseudoElement::WebKitResizer:
     case CSSSelector::PseudoElement::WebKitScrollbar:
     case CSSSelector::PseudoElement::WebKitScrollbarCorner:
@@ -542,8 +553,11 @@ NODELETE static bool isPseudoClassValidAfterPseudoElement(CSSSelector::PseudoCla
     case CSSSelector::PseudoElement::ViewTransitionNew:
     case CSSSelector::PseudoElement::ViewTransitionOld:
         return pseudoClass == CSSSelector::PseudoClass::OnlyChild;
-    case CSSSelector::PseudoElement::Picker:
     case CSSSelector::PseudoElement::UserAgentPart:
+        if (isDetailsContentPseudoElement(compoundPseudoElement))
+            return isValidAfterElementBackedPseudoElement();
+        [[fallthrough]];
+    case CSSSelector::PseudoElement::Picker:
     case CSSSelector::PseudoElement::UserAgentPartLegacyAlias:
     case CSSSelector::PseudoElement::WebKitUnknown:
         return isUserActionPseudoClass(pseudoClass);
@@ -592,7 +606,7 @@ static bool isSimpleSelectorValidAfterPseudoElement(const MutableCSSSelector& si
     if (simpleSelector.match() != CSSSelector::Match::PseudoClass)
         return false;
 
-    return isPseudoClassValidAfterPseudoElement(simpleSelector.pseudoClass(), compoundPseudoElement.pseudoElement());
+    return isPseudoClassValidAfterPseudoElement(simpleSelector.pseudoClass(), compoundPseudoElement);
 }
 
 NODELETE static bool atEndIgnoringWhitespace(CSSParserTokenRange range)
