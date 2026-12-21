@@ -1058,10 +1058,16 @@ void ViewTransition::handleTransitionFrame()
             || checkForActiveAnimations({ PseudoElementType::ViewTransitionOld, name });
     }
 
-    if (!hasActiveAnimations) {
-        m_phase = ViewTransitionPhase::Done;
-        clearViewTransition();
-        protect(m_finished.second)->resolve();
+    if (!hasActiveAnimations && m_phase == ViewTransitionPhase::Animating) {
+        m_phase = ViewTransitionPhase::PendingDone;
+        protect(document())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
+            RefPtr protectedThis = weakThis;
+            if (!protectedThis || protectedThis->m_phase != ViewTransitionPhase::PendingDone)
+                return;
+            protectedThis->m_phase = ViewTransitionPhase::Done;
+            protectedThis->clearViewTransition();
+            protect(protectedThis->m_finished.second)->resolve();
+        });
         return;
     }
 
@@ -1391,6 +1397,7 @@ TextStream& operator<<(TextStream& ts, ViewTransitionPhase phase)
     case ViewTransitionPhase::CapturingOldState: ts << "CapturingOldState"_s; break;
     case ViewTransitionPhase::UpdateCallbackCalled: ts << "UpdateCallbackCalled"_s; break;
     case ViewTransitionPhase::Animating: ts << "Animating"_s; break;
+    case ViewTransitionPhase::PendingDone: ts << "PendingDone"_s; break;
     case ViewTransitionPhase::Done: ts << "Done"_s; break;
     }
     return ts;

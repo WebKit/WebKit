@@ -174,7 +174,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/far-away-capture-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/far-away-capture-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/far-away-capture.html
-/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/finished-promise-defers-cleanup.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/finished-promise-defers-cleanup-after-timeout.tentative.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/finished-promise-defers-cleanup.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/first-line-reparent-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-box-new-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-view-transitions/fractional-box-new.html

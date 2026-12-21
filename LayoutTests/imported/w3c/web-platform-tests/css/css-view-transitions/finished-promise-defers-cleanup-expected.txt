@@ -1,0 +1,3 @@
+
+PASS View transition cleanup is deferred until after the frame where `finished` promise resolves
+
