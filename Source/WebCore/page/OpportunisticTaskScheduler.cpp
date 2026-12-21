@@ -174,6 +174,9 @@ void OpportunisticTaskScheduler::runLoopObserverFired()
     }
 
     page->performOpportunisticallyScheduledTasks(deadline);
+
+    JSC::JSLockHolder locker(commonVM());
+    JSC::sanitizeStackForVM(commonVM());
 }
 
 bool OpportunisticTaskScheduler::hasImminentlyScheduledTimerFromRenderingUpdate(const Page& page) const
