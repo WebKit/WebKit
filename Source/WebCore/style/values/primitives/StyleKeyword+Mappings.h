@@ -483,6 +483,12 @@ constexpr CSSValueID toCSSValueID(FillBox e)
         return CSSValueID::Invalid;
     case FillBox::NoClip:
         return CSSValueID::NoClip;
+    case FillBox::FillBox:
+        return CSSValueID::FillBox;
+    case FillBox::StrokeBox:
+        return CSSValueID::StrokeBox;
+    case FillBox::ViewBox:
+        return CSSValueID::ViewBox;
     }
     ASSERT_NOT_REACHED_UNDER_CONSTEXPR_CONTEXT();
     return CSSValueID::Invalid;
@@ -507,6 +513,12 @@ template<> constexpr FillBox fromCSSValueID(CSSValueID valueID)
         return FillBox::Text;
     case CSSValueID::NoClip:
         return FillBox::NoClip;
+    case CSSValueID::FillBox:
+        return FillBox::FillBox;
+    case CSSValueID::StrokeBox:
+        return FillBox::StrokeBox;
+    case CSSValueID::ViewBox:
+        return FillBox::ViewBox;
     default:
         break;
     }
