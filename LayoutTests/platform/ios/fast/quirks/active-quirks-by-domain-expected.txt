@@ -171,9 +171,9 @@ https://www.google.com/
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -190,9 +190,9 @@ https://www.google.com/search
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -203,9 +203,9 @@ https://www.google.com/search/howsearchworks
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -220,7 +220,7 @@ https://www.google.co.jp/search
         elementSelector: .pla-unit
         computedStyle: [height: -webkit-fill-available]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
         secondaryURL: [*://myaccount.google.com/*?*startPath=profile-picture*]
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
@@ -231,9 +231,9 @@ https://www.google.com/maps
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -250,9 +250,9 @@ https://www.google.com/maps/
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -269,9 +269,9 @@ https://www.google.com/maps/@37.33,-122.01,15z
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -286,9 +286,9 @@ https://www.google.com/mapsearch
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -301,9 +301,9 @@ https://maps.google.com/maps/
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -322,9 +322,9 @@ https://docs.google.com/
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -340,9 +340,9 @@ https://translate.google.com/
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsGoogleTranslateScrollingQuirk
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsScriptToEvaluateBeforeRunningScriptFromURLQuirk
         script: (function() { let userAgent = navigator.userAgent; Object.defineProperty(navigator, 'userAgent', { get: () => { return userAgent + ' Chrome/130.0.0.0 Android/15.0'; }, configurable: true }); })();
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
@@ -356,9 +356,9 @@ https://mail.google.com/
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsGMailOverflowScrollQuirk
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -369,9 +369,9 @@ https://sites.google.com/
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -384,9 +384,9 @@ https://meet.google.com/
     NeedsFirstPartyCookieBlockingLatchModeQuirk
         secondaryURL: [*://*.googleusercontent.com/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*/*]
     NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk
         secondaryURL: [*://*.youtube.com/*, *://*.google.com/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
@@ -396,7 +396,7 @@ https://meet.google.com/
     ShouldEnableCameraBackgroundPlayback
 https://www.google.co.uk/
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.google.*/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsStorageAccessForGoogleMyAccountProfilePictureIframeQuirk
         secondaryURL: [*://myaccount.google.com/*?*startPath=profile-picture*]
     ShouldBypassBackForwardCacheWhenElementMatchesQuirk
@@ -791,7 +791,7 @@ https://www.yelp.com/
 https://www.youtube.com/
     HasBrokenEncryptedMediaAPISupportQuirk
     NeedsSameOwnerThirdPartyIPAddressQuirk
-        secondaryURL: [*://consent.youtube.com/*]
+        secondaryURL: [*://*.youtube.com/*, *://*.google.*/*]
     NeedsScrollbarWidthThinDisabledQuirk
     NeedsSingleOwnerLoginStorageAccessQuirk
         secondaryURL: [*://*.google.com/*]

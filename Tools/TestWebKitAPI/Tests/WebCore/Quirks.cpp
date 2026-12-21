@@ -1064,25 +1064,30 @@ TEST_F(QuirksTest, FirstPartyCookieBlockingLatchModeAppliesOnlyToTheRedirectingS
     EXPECT_FALSE(latchMode("https://www.yahoo.com/"_s, "https://www.example.com/"_s, "https://ymail.com/"_s));
 }
 
-TEST_F(QuirksTest, SameOwnerThirdPartyIPAddressQuirkCoversGoogleAndYouTubeConsentHosts)
+// The third-party IP address cookie cap compares a same-site subresource's address with the first party's.
+// These pairs are one owner serving its own hosts from unrelated address ranges.
+TEST_F(QuirksTest, SameOwnerThirdPartyIPAddressQuirkCoversGoogleAndYouTubeHosts)
 {
-    auto exempt = [](ASCIILiteral firstParty, ASCIILiteral request) {
+    auto shareSingleOwner = [](ASCIILiteral firstParty, ASCIILiteral request) {
         return WebCore::Quirks::needsSameOwnerThirdPartyIPAddressQuirk(URL { firstParty }, URL { request });
     };
 
-    EXPECT_TRUE(exempt("https://www.google.com/"_s, "https://www.example.com/"_s));
-    EXPECT_TRUE(exempt("https://google.com/"_s, "https://ssl.gstatic.com/x.js"_s));
-    EXPECT_TRUE(exempt("https://www.google.de/"_s, "https://consent.google.de/"_s));
-    EXPECT_TRUE(exempt("https://www.google.co.uk/"_s, "https://consent.google.co.uk/"_s));
-    EXPECT_TRUE(exempt("https://www.youtube.com/"_s, "https://consent.youtube.com/"_s));
+    EXPECT_TRUE(shareSingleOwner("https://www.google.com/"_s, "https://www.example.com/"_s));
+    EXPECT_TRUE(shareSingleOwner("https://google.com/"_s, "https://ssl.gstatic.com/x.js"_s));
+    EXPECT_TRUE(shareSingleOwner("https://www.google.de/"_s, "https://consent.google.de/"_s));
+    EXPECT_TRUE(shareSingleOwner("https://www.google.co.uk/"_s, "https://consent.google.co.uk/"_s));
+    EXPECT_TRUE(shareSingleOwner("https://www.google.de/"_s, "https://maps.google.de/"_s));
+    EXPECT_TRUE(shareSingleOwner("https://www.google.co.uk/"_s, "https://ogs.google.co.uk/"_s));
+    EXPECT_TRUE(shareSingleOwner("https://www.youtube.com/"_s, "https://consent.youtube.com/"_s));
+    EXPECT_TRUE(shareSingleOwner("https://www.youtube.com/"_s, "https://m.youtube.com/"_s));
+    EXPECT_TRUE(shareSingleOwner("https://m.youtube.com/"_s, "https://www.youtube.com/youtubei/v1/next"_s));
 
-    EXPECT_FALSE(exempt("https://www.google.de/"_s, "https://www.example.com/"_s));
-    EXPECT_FALSE(exempt("https://www.google.de/"_s, "https://www.google.de/"_s));
-    EXPECT_FALSE(exempt("https://www.google.de/"_s, "https://maps.google.de/"_s));
-    EXPECT_FALSE(exempt("https://www.youtube.com/"_s, "https://www.youtube.com/"_s));
-    EXPECT_FALSE(exempt("https://www.youtube.com/"_s, "https://consent.example.com/"_s));
-    EXPECT_FALSE(exempt("https://www.example.com/"_s, "https://consent.example.com/"_s));
-    EXPECT_FALSE(exempt("https://www.example.com/"_s, "https://consent.google.com/"_s));
+    EXPECT_FALSE(shareSingleOwner("https://www.google.de/"_s, "https://www.example.com/"_s));
+    EXPECT_FALSE(shareSingleOwner("https://www.youtube.com/"_s, "https://consent.example.com/"_s));
+    EXPECT_FALSE(shareSingleOwner("https://www.youtube.com/"_s, "https://m.notyoutube.com/"_s));
+    EXPECT_FALSE(shareSingleOwner("https://www.example.com/"_s, "https://consent.example.com/"_s));
+    EXPECT_FALSE(shareSingleOwner("https://www.example.com/"_s, "https://consent.google.com/"_s));
+    EXPECT_FALSE(shareSingleOwner("https://www.notyoutube.com/"_s, "https://m.notyoutube.com/"_s));
 }
 
 TEST_F(QuirksTest, PublicSuffixPatternsMatchMultiLabelHosts)

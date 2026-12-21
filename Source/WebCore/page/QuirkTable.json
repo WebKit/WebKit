@@ -607,16 +607,10 @@
             "behaviors": [{ "id": "NeedsSameOwnerThirdPartyIPAddressQuirk", "secondaryURL": ["*://*/*"] }]
         },
         {
-            "bugs": ["rdar://122811153"],
-            "comment": "Google's country sites embed consent.google.<tld>, which has a different IP address than the site that embeds it.",
-            "matches": ["*://*.google.*/*"],
-            "behaviors": [{ "id": "NeedsSameOwnerThirdPartyIPAddressQuirk", "secondaryURL": ["*://consent.google.*/*"] }]
-        },
-        {
-            "bugs": ["rdar://122811153"],
-            "comment": "consent.youtube.com has a different IP address than youtube.com.",
-            "matches": ["*://*.youtube.com/*"],
-            "behaviors": [{ "id": "NeedsSameOwnerThirdPartyIPAddressQuirk", "secondaryURL": ["*://consent.youtube.com/*"] }]
+            "bugs": ["rdar://122811153", "rdar://188121408", "rdar://190832074"],
+            "comment": "YouTube and Google serve their own hosts from address ranges that do not share a prefix, so their same-site subresources look like third-party IP address cloaking.",
+            "matches": ["*://*.youtube.com/*", "*://*.google.*/*"],
+            "behaviors": [{ "id": "NeedsSameOwnerThirdPartyIPAddressQuirk", "secondaryURL": ["*://*.youtube.com/*", "*://*.google.*/*"] }]
         },
         {
             "bugs": ["rdar://57670064", "rdar://59893415"],
