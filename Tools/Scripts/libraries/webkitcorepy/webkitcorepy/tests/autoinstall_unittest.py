@@ -23,8 +23,10 @@
 import hashlib
 import http.client
 import io
+import json
 import os
 import shutil
+import sys
 import tarfile
 import tempfile
 import threading
@@ -397,6 +399,8 @@ class InstallTest(unittest.TestCase):
             Package('example', Version(1, 0, 0)).install()
         self.assertFalse(os.path.exists(archive.path))
         self.assertTrue(os.path.isfile(os.path.join(self.temp_directory.name, 'example', '__init__.py')))
+        with open(os.path.join(self.temp_directory.name, AutoInstall.MANIFEST_JSON)) as file:
+            self.assertEqual(json.load(file), {'example': {'index': AutoInstall.index, 'version': str(archive.version)}})
 
 
 class IsCachedTest(unittest.TestCase):
@@ -577,3 +581,73 @@ class VerifyIndexTest(unittest.TestCase):
             str(context.exception),
             'Failed to set AutoInstall index to new.example.com, received 404 response when searching for simple/pip',
         )
+
+
+class SetDirectoryTest(unittest.TestCase):
+    def setUp(self):
+        self.temp_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_directory.cleanup)
+        self.directory = os.path.join(self.temp_directory.name, 'autoinstalled', 'python-3-arm64')
+        for patcher in (
+            patch.dict(os.environ, {AutoInstall.DISABLE_ENV_VAR: '0'}),
+            patch.object(AutoInstall, '_temporary_disable', 0),
+            patch.object(AutoInstall, 'directory', self.temp_directory.name),
+            patch.object(AutoInstall, 'manifest', {}),
+            patch.object(AutoInstall, 'userspace_should_own'),
+            patch.object(sys, 'path', list(sys.path)),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_creates_directory(self):
+        AutoInstall.set_directory(self.directory)
+        self.assertTrue(os.path.isdir(self.directory))
+        self.assertEqual(AutoInstall.directory, self.directory)
+        self.assertEqual(sys.path[0], self.directory)
+
+    def test_directory_created_by_another_process_after_check(self):
+        real_makedirs = os.makedirs
+
+        def another_process_creates_it_first(name, *args, **kwargs):
+            if name == self.directory:
+                real_makedirs(name)
+            real_makedirs(name, *args, **kwargs)
+
+        with patch('os.makedirs', side_effect=another_process_creates_it_first):
+            AutoInstall.set_directory(self.directory)
+        self.assertTrue(os.path.isdir(self.directory))
+        self.assertEqual(AutoInstall.directory, self.directory)
+
+    def test_file_in_place_of_directory(self):
+        os.makedirs(os.path.dirname(self.directory))
+        with open(self.directory, 'w'):
+            pass
+        with self.assertRaises(ValueError) as context:
+            AutoInstall.set_directory(self.directory)
+        self.assertEqual(
+            str(context.exception),
+            '{} is not a directory and cannot be used as the autoinstall location'.format(self.directory),
+        )
+        self.assertEqual(AutoInstall.directory, self.temp_directory.name)
+
+    def test_manifest_read_during_a_write_is_whole(self):
+        os.makedirs(self.directory)
+        manifest = os.path.join(self.directory, AutoInstall.MANIFEST_JSON)
+        with open(manifest, 'w') as file:
+            json.dump({'old': {'index': 'pypi.org', 'version': '1.0'}}, file)
+        AutoInstall.manifest['new'] = {'index': 'pypi.org', 'version': '2.0'}
+        read_during_write = []
+        real_dump = json.dump
+
+        def another_process_reads_while_dumping(obj, file, **kwargs):
+            with open(manifest) as reader:
+                read_during_write.append(json.load(reader))
+            real_dump(obj, file, **kwargs)
+
+        with patch('json.dump', side_effect=another_process_reads_while_dumping):
+            AutoInstall.write_manifest(self.directory)
+        self.assertEqual(read_during_write, [{'old': {'index': 'pypi.org', 'version': '1.0'}}])
+        with open(manifest) as file:
+            self.assertEqual(json.load(file), {'new': {'index': 'pypi.org', 'version': '2.0'}})
+        self.assertEqual(os.listdir(self.directory), [AutoInstall.MANIFEST_JSON])
+        AutoInstall.userspace_should_own.assert_called_once_with(manifest)

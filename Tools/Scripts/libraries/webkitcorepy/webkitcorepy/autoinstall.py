@@ -585,10 +585,7 @@ class Package(object):
                 if os.path.exists(archive.path):
                     os.remove(archive.path)
                 importlib.machinery.PathFinder.invalidate_caches()
-                manifest = os.path.join(directory, AutoInstall.MANIFEST_JSON)
-                with open(manifest, 'w') as file:
-                    json.dump(AutoInstall.manifest, file, indent=4)
-                AutoInstall.userspace_should_own(manifest)
+                AutoInstall.write_manifest(directory)
 
 
 def _pypi_indices_from_file(file: IO[str]) -> list[str]:
@@ -734,6 +731,16 @@ class AutoInstall(importlib.abc.MetaPathFinder):
                 os.chown(os.path.join(root, file), uid, gid)
 
     @classmethod
+    def write_manifest(cls, directory: str) -> None:
+        # Replace manifest.json in one step, because set_directory reads it without the lock.
+        manifest = os.path.join(directory, cls.MANIFEST_JSON)
+        partial = '{}.partial'.format(manifest)
+        with open(partial, 'w') as file:
+            json.dump(cls.manifest, file, indent=4)
+        os.replace(partial, manifest)
+        cls.userspace_should_own(manifest)
+
+    @classmethod
     def set_directory(cls, directory: str) -> None:
         if not directory or not isinstance(directory, str):
             raise ValueError('{} is an invalid autoinstall directory'.format(directory))
@@ -753,8 +760,8 @@ class AutoInstall(importlib.abc.MetaPathFinder):
                 creation_root = os.path.dirname(creation_root)
 
             if os.path.exists(directory):
-                raise ValueError('{} is not a directory and cannot be used as the autoinstall location')
-            os.makedirs(directory)
+                raise ValueError('{} is not a directory and cannot be used as the autoinstall location'.format(directory))
+            os.makedirs(directory, exist_ok=True)
 
             cls.userspace_should_own(creation_root)
 
