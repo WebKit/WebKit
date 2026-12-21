@@ -35,6 +35,7 @@
 #include "DataListButtonElement.h"
 #include "DeprecatedGlobalSettings.h"
 #include "Document.h"
+#include "Element.h"
 #include "FileList.h"
 #include "FloatConversion.h"
 #include "FloatRoundedRect.h"
@@ -61,6 +62,7 @@
 #include "MenuListPart.h"
 #include "MeterPart.h"
 #include "NativeImage.h"
+#include "NodeInlinesLight.h"
 #include "Page.h"
 #include "PaintInfo.h"
 #include "PlatformRenderTheme.h"
@@ -208,12 +210,16 @@ StyleAppearance RenderTheme::adjustAppearanceForElement(Style::ComputedStyle& st
     }
 
 #if ENABLE(APPLE_PAY)
-    // Only apply `appearance: -apple-pay-button` on buttons and non-form controls.
+    // Only apply `appearance: -apple-pay-button` on buttons (excluding buttons with UA parts) and non-form controls.
     if (appearance == StyleAppearance::ApplePayButton) {
-        if (autoAppearance == StyleAppearance::Button)
-            return appearance;
+        bool allowsApplePayButtonAppearance = [&] {
+            if (element->isInUserAgentShadowTree() && !!element->userAgentPart())
+                return false;
 
-        if (!inputElement && autoAppearance == StyleAppearance::None)
+            return (autoAppearance == StyleAppearance::Button) || (!inputElement && autoAppearance == StyleAppearance::None);
+        }();
+
+        if (allowsApplePayButtonAppearance)
             return appearance;
 
         style.setUsedAppearance(autoAppearance);
