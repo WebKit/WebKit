@@ -43,7 +43,6 @@ messages -> ModelProcessModelPlayer {
 #endif
     DidUpdateAnimationPlaybackState(WebCore::NodeIdentifier nodeID, bool isPaused, double playbackRate, Seconds duration, Seconds currentTime, MonotonicTime clockTimestamp)
     DidFinishEnvironmentMapLoading(bool succeeded)
-    DidUnload()
 }
 
 #endif // ENABLE(MODEL_PROCESS)

@@ -175,9 +175,6 @@ messages -> WebPage WantsAsyncDispatchMessage {
     CancelAutoscroll()
 #endif
 
-    ProcessWillSuspend()
-    ProcessDidResume()
-
     RequestImageBitmap(struct WebCore::ElementContext elementContext) -> (std::optional<WebCore::ShareableBitmapHandle> image, String sourceMIMEType)
 
     SetControlledByAutomation(bool controlled)
