@@ -1,0 +1,5 @@
+
+PASS unitType of a calc() attribute value is SVG_LENGTHTYPE_UNKNOWN
+PASS valueInSpecifiedUnits of a calc() attribute value is 0
+PASS unitType of a calc() value on a linearGradient attribute is SVG_LENGTHTYPE_UNKNOWN
+

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<title>SVGLength: valueAsString accepts a calc() length</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#__svg__SVGLength__valueAsString">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#__svg__SVGLength__value">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// The valueAsString setter parses [ <number> | <length> | <percentage> ] with
+// CSS syntax, and calc(10px + 5px) is a <length>, so it must not throw.
+function create(markup) {
+  const holder = document.createElement('div');
+  holder.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" style="font-size:10px">' + markup + '</svg>';
+  document.body.appendChild(holder);
+  return holder.firstElementChild;
+}
+
+test(t => {
+  const svg = create('');
+  t.add_cleanup(() => svg.parentNode.remove());
+  const length = svg.createSVGLength();
+  length.valueAsString = 'calc(10px + 5px)';
+  assert_equals(length.value, 15);
+}, 'detached SVGLength, valueAsString set to an absolute calc()');
+
+test(t => {
+  const svg = create('<rect x="1" width="40" height="40"/>');
+  t.add_cleanup(() => svg.parentNode.remove());
+  const rect = svg.firstElementChild;
+  rect.x.baseVal.valueAsString = 'calc(2px * 3)';
+  assert_equals(rect.x.baseVal.value, 6);
+}, 'rect x baseVal, valueAsString set to an absolute calc()');
+
+test(t => {
+  const svg = create('<rect x="calc(10px + 5px)" width="40" height="40"/>');
+  t.add_cleanup(() => svg.parentNode.remove());
+  const rect = svg.firstElementChild;
+  const length = svg.createSVGLength();
+  length.valueAsString = rect.x.baseVal.valueAsString;
+  assert_equals(length.value, 15);
+}, 'valueAsString of a calc() attribute parses back to the same length');
+</script>

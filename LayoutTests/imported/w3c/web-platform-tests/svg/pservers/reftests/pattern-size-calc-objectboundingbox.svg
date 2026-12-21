@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml" width="100" height="100">
+  <title>pattern: calc() in width and height, in objectBoundingBox units</title>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementWidthAttribute"/>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElementHeightAttribute"/>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/coords.html#ObjectBoundingBoxUnits"/>
+  <html:link rel="help" href="https://drafts.csswg.org/css-values-4/#calc-notation"/>
+  <html:link rel="match" href="reference/pattern-size-50pct-ref.svg"/>
+  <!-- Pass: a green 25 by 25 square in the top left corner of each 50 by 50 tile, the same as the reference. -->
+  <pattern id="p" width="calc(50%)" height="calc(50%)" patternContentUnits="userSpaceOnUse">
+    <rect width="25" height="25" fill="green"/>
+  </pattern>
+  <rect width="100" height="100" fill="url(#p)"/>
+</svg>

@@ -74,9 +74,11 @@ public:
 
     bool isZero() const;
     bool isRelative() const;
+    bool isCalculated() const;
 
     float value(const SVGLengthContext&) const;
     float valueAsPercentage() const;
+    float valueAsPercentage(const SVGLengthContext&) const;
     float valueInSpecifiedUnits() const;
 
     String valueAsString() const;

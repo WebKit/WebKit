@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml" width="100" height="100">
+  <title>radialGradient: calc() in r, in objectBoundingBox units</title>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementRAttribute"/>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/coords.html#ObjectBoundingBoxUnits"/>
+  <html:link rel="help" href="https://drafts.csswg.org/css-values-4/#calc-notation"/>
+  <html:link rel="match" href="reference/radialgradient-r-25pct-ref.svg"/>
+  <!-- Pass: a green disc on blue, the same size and place as in the reference. -->
+  <radialGradient id="g" r="calc(25%)">
+    <stop offset="1" stop-color="green"/>
+    <stop offset="1" stop-color="blue"/>
+  </radialGradient>
+  <rect width="100" height="100" fill="url(#g)"/>
+</svg>
