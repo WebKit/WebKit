@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body { margin: 0; }
+.scaled { width: 2px; height: 1px; transform: scale(100); transform-origin: 0 0; }
+svg { display: block; }
+text { font-family: Ahem; font-size: 0.1px; fill: green; }
+</style>
+</head>
+<body>
+<!-- The text is 10px high on screen. Its font size is 0.1px without the scale of the <div>. -->
+<div class="scaled"><svg width="2" height="1"><text x="0.1" y="0.5">XXXXX</text></svg></div>
+</body>
+</html>

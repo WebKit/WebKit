@@ -89,11 +89,6 @@ FloatRect selectionRectForTextFragment(const RenderSVGInlineText& renderer, Text
     return snappedSelectionRect;
 }
 
-NODELETE static inline bool textShouldBePainted(const RenderSVGInlineText& textRenderer)
-{
-    return textRenderer.scaledFont().size() >= 0.5;
-}
-
 void SVGTextBoxPainter::paintSelectionBackground()
 {
     ASSERT(m_paintInfo.shouldPaintWithinRoot(renderer()));
@@ -111,9 +106,6 @@ void SVGTextBoxPainter::paintSelectionBackground()
 
     Color backgroundColor = renderer().selectionBackgroundColor();
     if (!backgroundColor.isVisible())
-        return;
-
-    if (!textShouldBePainted(renderer()))
         return;
 
     CheckedRef style = renderer().style();
@@ -162,9 +154,6 @@ void SVGTextBoxPainter::paint()
     bool shouldPaintSelectionHighlight = !(m_paintInfo.paintBehavior.contains(PaintBehavior::SkipSelectionHighlight));
     bool hasSelection = !parentRenderer.documentState().printing && m_haveSelection;
     if (!hasSelection && paintSelectedTextOnly)
-        return;
-
-    if (!textShouldBePainted(renderer()))
         return;
 
     CheckedRef style = renderer().style();
