@@ -79,6 +79,15 @@ const Box& PlacedFloats::Item::layoutBox() const
     return m_renderer->layoutBox();
 }
 
+bool PlacedFloats::Item::isNextToLine(AxisPosition<ParentFormattingContextRoot> candidateTop, AxisPosition<ParentFormattingContextRoot> candidateBottom, LayoutUnit candidateHeight) const
+{
+    if (marginBoxSize().isEmpty())
+        return false;
+    if (!candidateHeight)
+        return marginBoxTop() <= candidateTop && marginBoxBottom() > candidateTop;
+    return marginBoxTop() < candidateBottom && marginBoxBottom() > candidateTop;
+}
+
 void PlacedFloats::Item::moveOnBlockAxis(LayoutUnit offset)
 {
     m_absoluteBoxGeometry.moveVertically(offset);

@@ -75,6 +75,7 @@ public:
         AxisPosition<ParentFormattingContextRoot> borderBoxTop() const { return AxisPosition<ParentFormattingContextRoot> { BoxGeometry::borderBoxRect(m_absoluteBoxGeometry).top() }; }
         AxisPosition<ParentFormattingContextRoot> borderBoxLeft() const { return AxisPosition<ParentFormattingContextRoot> { BoxGeometry::borderBoxRect(m_absoluteBoxGeometry).left() }; }
         BoxGeometry::HorizontalEdges inlineAxisMargin() const { return m_absoluteBoxGeometry.horizontalMargin(); }
+        NODELETE bool isNextToLine(AxisPosition<ParentFormattingContextRoot> candidateTop, AxisPosition<ParentFormattingContextRoot> candidateBottom, LayoutUnit candidateHeight) const;
 
         const LayoutShape* shape() const LIFETIME_BOUND { return m_shape.get(); }
         std::optional<size_t> placedByLine() const { return m_placedByLine; }

@@ -342,15 +342,6 @@ std::optional<FloatingContext::BlockAxisPositionWithClearance> FloatingContext::
     return { };
 }
 
-NODELETE static bool floatContainsLine(const PlacedFloats::Item& floatItem, AxisPosition<ParentFormattingContextRoot> candidateTop, AxisPosition<ParentFormattingContextRoot> candidateBottom, LayoutUnit candidateHeight)
-{
-    if (floatItem.marginBoxSize().isEmpty())
-        return false;
-    if (!candidateHeight)
-        return floatItem.marginBoxTop() <= candidateTop && floatItem.marginBoxBottom() > candidateTop;
-    return floatItem.marginBoxTop() < candidateBottom && floatItem.marginBoxBottom() > candidateTop;
-}
-
 static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPosition<ParentFormattingContextRoot>>> computeShapeEdge(const PlacedFloats::Item& floatItem, AxisPosition<ParentFormattingContextRoot> candidateTop, LayoutUnit candidateHeight)
 {
     RefPtr shape = floatItem.shape();
@@ -380,7 +371,7 @@ static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPo
 
 static std::optional<std::pair<AxisPosition<ParentFormattingContextRoot>, AxisPosition<ParentFormattingContextRoot>>> computeFloatEdgeAndBottom(const PlacedFloats::Item& floatItem, AxisPosition<ParentFormattingContextRoot> candidateTop, AxisPosition<ParentFormattingContextRoot> candidateBottom, LayoutUnit candidateHeight)
 {
-    if (!floatContainsLine(floatItem, candidateTop, candidateBottom, candidateHeight))
+    if (!floatItem.isNextToLine(candidateTop, candidateBottom, candidateHeight))
         return { };
 
     if (floatItem.shape())
