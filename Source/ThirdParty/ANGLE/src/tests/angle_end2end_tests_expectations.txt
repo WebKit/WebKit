@@ -2958,7 +2958,6 @@
 42267100 WGPU : GLSLTest_ES3.SamplerInStructAsFunctionArgInCommaCornerCase2/* = SKIP
 42267100 WGPU : GLSLTest_ES3.SamplerInStructAsFunctionArgInCommaCornerCase3/* = SKIP
 395659799 WGPU : SimpleOperationTest.BlendEquationGetInteger/* = SKIP
-42266907 WGPU : SimpleStateChangeTest.RebindTranslatedAttribute/* = SKIP
 42266907 WGPU : SixteenBppTextureTest.RGB565Validation/* = SKIP
 42266907 WGPU : SixteenBppTextureTest.RGBA4444Validation/* = SKIP
 42266907 WGPU : SixteenBppTextureTest.RGBA5551Validation/* = SKIP
@@ -2993,6 +2992,10 @@
 42266907 WGPU : TriangleFanDrawTest.DrawTriangleFanElements/* = SKIP
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticaching/* = SKIP
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticachingWithOneUnchangedAttrib/* = SKIP
+// The WGSL translator gives aliased attributes the same @location. These tests skip themselves
+// with fewer than 16 vertex attributes.
+42266907 WGPU : VertexAttributeTest.AliasingAttribNaming/* = SKIP
+42266907 WGPU : VertexAttributeTest.AliasingMatrixAttribLocations/* = SKIP
 42266907 WGPU : VertexAttributeTest.AliasingVectorAttribLocations/* = SKIP
 42266907 WGPU : VertexAttributeTest.AliasingVectorAttribLocationsDifferingPrecisions/* = SKIP
 42266907 AST WGPU : WebGLGLSLTest.MaxVaryingVec4PlusPointCoord/* = SKIP
@@ -3553,7 +3556,6 @@
 336559 WGPU : VertexAttributeResizeTest.ResizeStreamedAttribAndSwitchProgram/* = SKIP
 336559 WGPU : VertexAttributeShiftInstancedArrayDataWithOffsetTest.*/ES3_WebGPU* = SKIP
 336559 WGPU : VertexAttributeTestES3.ClientAttribAfterDynamicBufferGrowthAndRebindDuringTransformFeedback/* = SKIP
-336559 WGPU : VertexAttributeTestES3.FullClientBuffersSwitchToMixed/* = SKIP
 336559 WGPU : VertexAttributeTestES3.LargeVertexBufferWithConversionSimple/* = SKIP
 336559 WGPU : VertexAttributeTestES3.NaNCurrentValueInitialDraw/* = SKIP
 336559 WGPU : VertexAttributeTestES3.RedefineAttributeBufferAsLargeNoData/* = SKIP
