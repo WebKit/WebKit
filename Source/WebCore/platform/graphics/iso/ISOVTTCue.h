@@ -63,9 +63,6 @@ public:
 
     WEBCORE_EXPORT bool parse(const ByteView&, unsigned& offset) override;
 
-    ISOWebVTTCue isolatedCopy() const &;
-    ISOWebVTTCue isolatedCopy() &&;
-
 private:
     MediaTime m_presentationTime;
     MediaTime m_duration;
@@ -91,5 +88,7 @@ struct LogArgument<WebCore::ISOWebVTTCue> {
         return cue.toJSONString();
     }
 };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ISOWebVTTCue> = true;
 
 } // namespace WTF

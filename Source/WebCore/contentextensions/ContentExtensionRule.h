@@ -47,9 +47,6 @@ struct Trigger {
     ResourceFlags flags { 0 };
     Vector<String> conditions;
 
-    WEBCORE_EXPORT Trigger isolatedCopy() const &;
-    WEBCORE_EXPORT Trigger isolatedCopy() &&;
-    
     void checkValidity()
     {
         auto actionCondition = static_cast<ActionCondition>(flags & ActionConditionMask);
@@ -111,9 +108,6 @@ struct Action {
 
     const ActionData& data() const LIFETIME_BOUND { return m_data; }
 
-    WEBCORE_EXPORT Action isolatedCopy() const &;
-    WEBCORE_EXPORT Action isolatedCopy() &&;
-
 private:
     ActionData m_data;
 };
@@ -136,9 +130,6 @@ class ContentExtensionRule {
 public:
     WEBCORE_EXPORT ContentExtensionRule(Trigger&&, Action&&);
 
-    ContentExtensionRule isolatedCopy() const & { return { m_trigger.isolatedCopy(), m_action.isolatedCopy() }; }
-    ContentExtensionRule isolatedCopy() && { return { WTF::move(m_trigger).isolatedCopy(), WTF::move(m_action).isolatedCopy() }; }
-
     const Trigger& trigger() const LIFETIME_BOUND { return m_trigger; }
     const Action& action() const LIFETIME_BOUND { return m_action; }
 
@@ -150,5 +141,9 @@ private:
 };
 
 } // namespace WebCore::ContentExtensions
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ContentExtensions::Trigger> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ContentExtensions::Action> = true;
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ContentExtensions::ContentExtensionRule> = true;
 
 #endif // ENABLE(CONTENT_EXTENSIONS)

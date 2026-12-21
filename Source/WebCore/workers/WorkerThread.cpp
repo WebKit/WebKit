@@ -71,7 +71,7 @@ WorkerParameters WorkerParameters::isolatedCopy() const
         userAgent,
         navigatorPlatform,
         isOnline,
-        contentSecurityPolicyResponseHeaders.isolatedCopy(),
+        contentSecurityPolicyResponseHeaders,
         shouldBypassMainWorldContentSecurityPolicy,
         crossOriginEmbedderPolicy,
         ipAddressSpace,

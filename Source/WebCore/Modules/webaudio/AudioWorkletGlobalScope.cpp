@@ -99,8 +99,7 @@ RefPtr<AudioWorkletGlobalScope> AudioWorkletGlobalScope::tryCreate(AudioWorkletT
         return nullptr;
     auto scope = adoptRef(*new AudioWorkletGlobalScope(thread, vm.releaseNonNull(), parameters));
     scope->addToContextsMap();
-    auto contentSecurityPolicyResponseHeaders = parameters.contentSecurityPolicyResponseHeaders.isolatedCopy();
-    scope->applyContentSecurityPolicyResponseHeaders(contentSecurityPolicyResponseHeaders);
+    scope->applyContentSecurityPolicyResponseHeaders(parameters.contentSecurityPolicyResponseHeaders);
     return scope;
 }
 

@@ -173,7 +173,7 @@ void PersistentStore::clearExpiredPrivateClickMeasurement()
 
 void PersistentStore::clearSentAttribution(WebCore::PrivateClickMeasurement&& attributionToClear, WebCore::PCM::AttributionReportEndpoint attributionReportEndpoint)
 {
-    postTask([this, protectedThis = Ref { *this }, attributionToClear = WTF::move(attributionToClear).isolatedCopy(), attributionReportEndpoint]() mutable {
+    postTask([this, protectedThis = Ref { *this }, attributionToClear = WTF::move(attributionToClear), attributionReportEndpoint] mutable {
         if (RefPtr database = m_database)
             database->clearSentAttribution(WTF::move(attributionToClear), attributionReportEndpoint);
     });

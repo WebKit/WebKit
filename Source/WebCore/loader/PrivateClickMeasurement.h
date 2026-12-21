@@ -126,9 +126,6 @@ public:
     std::optional<uint64_t> adamID() const { return m_adamID; };
     void setAdamID(uint64_t adamID) { m_adamID = adamID; };
 
-    WEBCORE_EXPORT PrivateClickMeasurement isolatedCopy() const &;
-    WEBCORE_EXPORT PrivateClickMeasurement isolatedCopy() &&;
-
 private:
     static std::expected<PCM::AttributionTriggerData, String> parseAttributionRequestQuery(const URL&);
     bool isValid() const;
@@ -155,3 +152,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PrivateClickMeasurement> = true;

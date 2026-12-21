@@ -30,16 +30,6 @@
 
 namespace WebCore {
 
-PolicyContainer PolicyContainer::isolatedCopy() const &
-{
-    return { contentSecurityPolicyResponseHeaders.isolatedCopy(), crossOriginEmbedderPolicy, crossOriginOpenerPolicy, documentIsolationPolicy, referrerPolicy, ipAddressSpace };
-}
-
-PolicyContainer PolicyContainer::isolatedCopy() &&
-{
-    return { WTF::move(contentSecurityPolicyResponseHeaders).isolatedCopy(), WTF::move(crossOriginEmbedderPolicy), WTF::move(crossOriginOpenerPolicy), WTF::move(documentIsolationPolicy), referrerPolicy, ipAddressSpace };
-}
-
 void addPolicyContainerHeaders(ResourceResponse& response, const PolicyContainer& policyContainer)
 {
     policyContainer.contentSecurityPolicyResponseHeaders.addPolicyHeadersTo(response);

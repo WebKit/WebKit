@@ -143,14 +143,4 @@ RefPtr<StringImpl> ISOWebVTTCue::toJSONString() const
     return object->toJSONString().releaseImpl();
 }
 
-ISOWebVTTCue ISOWebVTTCue::isolatedCopy() const &
-{
-    return { m_presentationTime, m_duration, crossThreadCopy(m_identifier), crossThreadCopy(m_cueText), crossThreadCopy(m_settings), crossThreadCopy(m_sourceID), crossThreadCopy(m_originalStartTime) };
-}
-
-ISOWebVTTCue ISOWebVTTCue::isolatedCopy() &&
-{
-    return { m_presentationTime, m_duration, crossThreadCopy(WTF::move(m_identifier)), crossThreadCopy(WTF::move(m_cueText)), crossThreadCopy(WTF::move(m_settings)), crossThreadCopy(WTF::move(m_sourceID)), crossThreadCopy(WTF::move(m_originalStartTime)) };
-}
-
 } // namespace WebCore

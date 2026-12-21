@@ -98,26 +98,6 @@ size_t DeserializedAction::serializedLength(std::span<const uint8_t> serializedA
     return 1 + VariantDeserializer<ActionData>::serializedLength(serializedActions.subspan(location + 1), serializedActions[location]);
 }
 
-Trigger Trigger::isolatedCopy() const &
-{
-    return { urlFilter, urlFilterIsCaseSensitive, topURLFilterIsCaseSensitive, frameURLFilterIsCaseSensitive, flags, crossThreadCopy(conditions) };
-}
-
-Trigger Trigger::isolatedCopy() &&
-{
-    return { WTF::move(urlFilter), urlFilterIsCaseSensitive, topURLFilterIsCaseSensitive, frameURLFilterIsCaseSensitive, flags, crossThreadCopy(WTF::move(conditions)) };
-}
-
-Action Action::isolatedCopy() const &
-{
-    return { crossThreadCopy(m_data) };
-}
-
-Action Action::isolatedCopy() &&
-{
-    return { crossThreadCopy(WTF::move(m_data)) };
-}
-
 } // namespace WebCore::ContentExtensions
 
 #endif // ENABLE(CONTENT_EXTENSIONS)

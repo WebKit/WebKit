@@ -117,16 +117,6 @@ std::expected<ModifyHeadersAction, std::error_code> ModifyHeadersAction::parse(c
     return ModifyHeadersAction { WTF::move(*requestHeaders), WTF::move(*responseHeaders), static_cast<uint32_t>(priority.value()) };
 }
 
-ModifyHeadersAction ModifyHeadersAction::isolatedCopy() const &
-{
-    return { crossThreadCopy(requestHeaders), crossThreadCopy(responseHeaders), crossThreadCopy(priority) };
-}
-
-ModifyHeadersAction ModifyHeadersAction::isolatedCopy() &&
-{
-    return { crossThreadCopy(WTF::move(requestHeaders)), crossThreadCopy(WTF::move(responseHeaders)), crossThreadCopy(priority) };
-}
-
 void ModifyHeadersAction::serialize(Vector<uint8_t>& vector) const
 {
     auto beginIndex = vector.size();
@@ -236,16 +226,6 @@ auto ModifyHeadersAction::ModifyHeaderInfo::parse(const JSON::Value& infoValue) 
     return makeUnexpected(ContentExtensionError::JSONModifyHeadersInvalidOperation);
 }
 
-auto ModifyHeadersAction::ModifyHeaderInfo::isolatedCopy() const & -> ModifyHeaderInfo
-{
-    return { crossThreadCopy(operation) };
-}
-
-auto ModifyHeadersAction::ModifyHeaderInfo::isolatedCopy() && -> ModifyHeaderInfo
-{
-    return { crossThreadCopy(WTF::move(operation)) };
-}
-
 void ModifyHeadersAction::ModifyHeaderInfo::serialize(Vector<uint8_t>& vector) const
 {
     auto beginIndex = vector.size();
@@ -349,16 +329,6 @@ std::expected<RedirectAction, std::error_code> RedirectAction::parse(const JSON:
     }
 
     return makeUnexpected(ContentExtensionError::JSONRedirectInvalidType);
-}
-
-RedirectAction RedirectAction::isolatedCopy() const &
-{
-    return { crossThreadCopy(action), priority };
-}
-
-RedirectAction RedirectAction::isolatedCopy() &&
-{
-    return { crossThreadCopy(WTF::move(action)), priority };
 }
 
 void RedirectAction::serialize(Vector<uint8_t>& vector) const
@@ -540,18 +510,6 @@ auto RedirectAction::URLTransformAction::parse(const JSON::Object& transform) ->
         action.queryTransform = WTF::move(query);
     }
     return action;
-}
-
-auto RedirectAction::URLTransformAction::isolatedCopy() const & -> URLTransformAction
-{
-    return { crossThreadCopy(fragment), crossThreadCopy(host), crossThreadCopy(password), crossThreadCopy(path), crossThreadCopy(port), crossThreadCopy(queryTransform),
-        crossThreadCopy(scheme), crossThreadCopy(username) };
-}
-
-auto RedirectAction::URLTransformAction::isolatedCopy() && -> URLTransformAction
-{
-    return { crossThreadCopy(WTF::move(fragment)), crossThreadCopy(WTF::move(host)), crossThreadCopy(WTF::move(password)), crossThreadCopy(WTF::move(path)), crossThreadCopy(WTF::move(port)),
-        crossThreadCopy(WTF::move(queryTransform)), crossThreadCopy(WTF::move(scheme)), crossThreadCopy(WTF::move(username)) };
 }
 
 void RedirectAction::URLTransformAction::serialize(Vector<uint8_t>& vector) const
@@ -819,16 +777,6 @@ void RedirectAction::URLTransformAction::QueryTransform::applyToURL(URL& url) co
 
     if (modifiedQuery)
         url.setQuery(transformedQuery.toString());
-}
-
-auto RedirectAction::URLTransformAction::QueryTransform::isolatedCopy() const & -> QueryTransform
-{
-    return { crossThreadCopy(addOrReplaceParams), crossThreadCopy(removeParams) };
-}
-
-auto RedirectAction::URLTransformAction::QueryTransform::isolatedCopy() && -> QueryTransform
-{
-    return { crossThreadCopy(WTF::move(addOrReplaceParams)), crossThreadCopy(WTF::move(removeParams)) };
 }
 
 void RedirectAction::URLTransformAction::QueryTransform::serialize(Vector<uint8_t>& vector) const

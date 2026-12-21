@@ -45,7 +45,6 @@ struct Action;
 using SerializedActionByte = uint8_t;
 
 template<typename T> struct ActionWithoutMetadata {
-    T isolatedCopy() const { return { }; }
     friend bool operator==(const ActionWithoutMetadata&, const ActionWithoutMetadata&) = default;
     void serialize(Vector<uint8_t>&) const { }
     static T deserialize(std::span<const uint8_t>) { return { }; }
@@ -54,8 +53,6 @@ template<typename T> struct ActionWithoutMetadata {
 
 template<typename T> struct ActionWithStringMetadata {
     String string;
-    T isolatedCopy() const & { return { { string } }; }
-    T isolatedCopy() && { return { { WTF::move(string) } }; }
     friend bool operator==(const ActionWithStringMetadata&, const ActionWithStringMetadata&) = default;
     void serialize(Vector<uint8_t>& vector) const { serializeString(vector, string); }
     static T deserialize(std::span<const uint8_t> span) { return { { deserializeString(span) } }; }
@@ -78,31 +75,23 @@ struct WEBCORE_EXPORT ModifyHeadersAction {
             String header;
             String value;
 
-            AppendOperation isolatedCopy() const & { return { header, value }; }
-            AppendOperation isolatedCopy() && { return { WTF::move(header), WTF::move(value) }; }
             friend bool operator==(const AppendOperation&, const AppendOperation&) = default;
         };
         struct SetOperation {
             String header;
             String value;
 
-            SetOperation isolatedCopy() const & { return { header, value }; }
-            SetOperation isolatedCopy() && { return { WTF::move(header), WTF::move(value) }; }
             friend bool operator==(const SetOperation&, const SetOperation&) = default;
         };
         struct RemoveOperation {
             String header;
 
-            RemoveOperation isolatedCopy() const & { return { header }; }
-            RemoveOperation isolatedCopy() && { return { WTF::move(header) }; }
             friend bool operator==(const RemoveOperation&, const RemoveOperation&) = default;
         };
         using OperationVariant = Variant<AppendOperation, SetOperation, RemoveOperation>;
         OperationVariant operation;
 
         static std::expected<ModifyHeaderInfo, std::error_code> parse(const JSON::Value&);
-        ModifyHeaderInfo isolatedCopy() const &;
-        ModifyHeaderInfo isolatedCopy() &&;
         friend bool operator==(const ModifyHeaderInfo&, const ModifyHeaderInfo&) = default;
         void serialize(Vector<uint8_t>&) const;
         static ModifyHeaderInfo deserialize(std::span<const uint8_t>);
@@ -130,8 +119,6 @@ struct WEBCORE_EXPORT ModifyHeadersAction {
     static constexpr bool safeToCompareToHashTableEmptyOrDeletedValue = true;
 
     static std::expected<ModifyHeadersAction, std::error_code> parse(const JSON::Object&);
-    ModifyHeadersAction isolatedCopy() const &;
-    ModifyHeadersAction isolatedCopy() &&;
     friend bool operator==(const ModifyHeadersAction&, const ModifyHeadersAction&) = default;
     void serialize(Vector<uint8_t>&) const;
     static ModifyHeadersAction deserialize(std::span<const uint8_t>);
@@ -143,16 +130,12 @@ struct WEBCORE_EXPORT RedirectAction {
     struct ExtensionPathAction {
         String extensionPath;
 
-        ExtensionPathAction isolatedCopy() const & { return { extensionPath }; }
-        ExtensionPathAction isolatedCopy() && { return { WTF::move(extensionPath) }; }
         friend bool operator==(const ExtensionPathAction&, const ExtensionPathAction&) = default;
     };
     struct RegexSubstitutionAction {
         String regexSubstitution;
         String regexFilter;
 
-        RegexSubstitutionAction isolatedCopy() const & { return { regexSubstitution, regexFilter }; }
-        RegexSubstitutionAction isolatedCopy() && { return { WTF::move(regexSubstitution), WTF::move(regexFilter) }; }
         void serialize(Vector<uint8_t>&) const;
         static RegexSubstitutionAction deserialize(std::span<const uint8_t>);
         friend bool operator==(const RegexSubstitutionAction&, const RegexSubstitutionAction&) = default;
@@ -166,8 +149,6 @@ struct WEBCORE_EXPORT RedirectAction {
                 String value;
 
                 static std::expected<QueryKeyValue, std::error_code> parse(const JSON::Value&);
-                QueryKeyValue isolatedCopy() const & { return { key, replaceOnly, value }; }
-                QueryKeyValue isolatedCopy() && { return { WTF::move(key), replaceOnly, WTF::move(value) }; }
                 friend bool operator==(const QueryKeyValue&, const QueryKeyValue&) = default;
                 void serialize(Vector<uint8_t>&) const;
                 static QueryKeyValue deserialize(std::span<const uint8_t>);
@@ -178,8 +159,6 @@ struct WEBCORE_EXPORT RedirectAction {
             Vector<String> removeParams;
 
             static std::expected<QueryTransform, std::error_code> parse(const JSON::Object&);
-            QueryTransform isolatedCopy() const &;
-            QueryTransform isolatedCopy() &&;
             friend bool operator==(const QueryTransform&, const QueryTransform&) = default;
             void serialize(Vector<uint8_t>&) const;
             static QueryTransform deserialize(std::span<const uint8_t>);
@@ -198,8 +177,6 @@ struct WEBCORE_EXPORT RedirectAction {
         String username;
 
         static std::expected<URLTransformAction, std::error_code> parse(const JSON::Object&);
-        URLTransformAction isolatedCopy() const &;
-        URLTransformAction isolatedCopy() &&;
         friend bool operator==(const URLTransformAction&, const URLTransformAction&) = default;
         void serialize(Vector<uint8_t>&) const;
         static URLTransformAction deserialize(std::span<const uint8_t>);
@@ -209,8 +186,6 @@ struct WEBCORE_EXPORT RedirectAction {
     struct URLAction {
         String url;
 
-        URLAction isolatedCopy() const & { return { url }; }
-        URLAction isolatedCopy() && { return { WTF::move(url) }; }
         friend bool operator==(const URLAction&, const URLAction&) = default;
     };
 
@@ -230,8 +205,6 @@ struct WEBCORE_EXPORT RedirectAction {
     static constexpr bool safeToCompareToHashTableEmptyOrDeletedValue = true;
 
     static std::expected<RedirectAction, std::error_code> parse(const JSON::Object&, const String& urlFilter);
-    RedirectAction isolatedCopy() const &;
-    RedirectAction isolatedCopy() &&;
     friend bool operator==(const RedirectAction&, const RedirectAction&) = default;
     void serialize(Vector<uint8_t>&) const;
     static RedirectAction deserialize(std::span<const uint8_t>);
@@ -258,8 +231,6 @@ struct ReportIdentifierAction : public ActionWithStringMetadata<ReportIdentifier
     {
     }
 
-    ReportIdentifierAction isolatedCopy() const & { return { String { string }, identifier }; }
-    ReportIdentifierAction isolatedCopy() && { return { WTF::move(string), identifier }; }
     friend bool operator==(const ReportIdentifierAction&, const ReportIdentifierAction&) = default;
 
     void serialize(Vector<uint8_t>& vector) const
@@ -363,6 +334,17 @@ namespace WTF {
 
 template<> struct HashTraits<WebCore::ContentExtensions::RedirectAction> : public CustomHashTraits<WebCore::ContentExtensions::RedirectAction> { };
 template<> struct HashTraits<WebCore::ContentExtensions::ModifyHeadersAction> : public CustomHashTraits<WebCore::ContentExtensions::ModifyHeadersAction> { };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentExtensions::BlockLoadAction> = true;
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentExtensions::BlockCookiesAction> = true;
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentExtensions::CSSDisplayNoneSelectorAction> = true;
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentExtensions::NotifyAction> = true;
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentExtensions::IgnorePreviousRulesAction> = true;
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentExtensions::IgnoreFollowingRulesAction> = true;
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentExtensions::MakeHTTPSAction> = true;
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentExtensions::ModifyHeadersAction> = true;
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentExtensions::RedirectAction> = true;
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentExtensions::ReportIdentifierAction> = true;
 
 } // namespace WTF
 

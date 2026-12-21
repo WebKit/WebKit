@@ -46,22 +46,6 @@ ContentSecurityPolicyResponseHeaders::ContentSecurityPolicyResponseHeaders(const
     m_httpStatusCode = response.httpStatusCode();
 }
 
-ContentSecurityPolicyResponseHeaders ContentSecurityPolicyResponseHeaders::isolatedCopy() const &
-{
-    ContentSecurityPolicyResponseHeaders isolatedCopy;
-    isolatedCopy.m_headers = crossThreadCopy(m_headers);
-    isolatedCopy.m_httpStatusCode = m_httpStatusCode;
-    return isolatedCopy;
-}
-
-ContentSecurityPolicyResponseHeaders ContentSecurityPolicyResponseHeaders::isolatedCopy() &&
-{
-    ContentSecurityPolicyResponseHeaders isolatedCopy;
-    isolatedCopy.m_headers = crossThreadCopy(WTF::move(m_headers));
-    isolatedCopy.m_httpStatusCode = m_httpStatusCode;
-    return isolatedCopy;
-}
-
 void ContentSecurityPolicyResponseHeaders::addPolicyHeadersTo(ResourceResponse& response) const
 {
     for (const auto& header : borrow(m_headers)) {

@@ -70,26 +70,6 @@ bool AVAudioSessionCaptureDevice::isHeadset() const
     return [m_description portType] == (type() == CaptureDevice::DeviceType::Microphone ? AVAudioSessionPortHeadsetMic : AVAudioSessionPortHeadphones);
 }
 
-AVAudioSessionCaptureDevice::AVAudioSessionCaptureDevice(const String& persistentId, DeviceType type, const String& label, const String& groupId, bool isEnabled, bool isDefault, bool isMock, RetainPtr<AVAudioSessionPortDescription>&& description)
-    : CaptureDevice(persistentId, type, label, groupId, isEnabled, isDefault, isMock)
-    , m_description(WTF::move(description))
-{
-}
-
-AVAudioSessionCaptureDevice AVAudioSessionCaptureDevice::isolatedCopy() &&
-{
-    return {
-        WTF::move(m_persistentId),
-        m_type,
-        WTF::move(m_label),
-        WTF::move(m_groupId),
-        m_enabled,
-        m_default,
-        m_isMockDevice,
-        WTF::move(m_description)
-    };
-}
-
 }
 
 #endif // ENABLE(MEDIA_STREAM) && PLATFORM(IOS_FAMILY)

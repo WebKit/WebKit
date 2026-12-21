@@ -80,10 +80,9 @@ struct WebPreferencesStore {
 
     HashSet<String> m_reportedMaskedKeys { };
 
-    WebPreferencesStore isolatedCopy() const & { return { crossThreadCopy(m_values), crossThreadCopy(m_overriddenDefaults), crossThreadCopy(m_overriddenValues) }; }
-    WebPreferencesStore isolatedCopy() && { return { crossThreadCopy(WTF::move(m_values)), crossThreadCopy(WTF::move(m_overriddenDefaults)), crossThreadCopy(WTF::move(m_overriddenValues)) }; }
-
     static ValueMap& defaults();
 };
 
 } // namespace WebKit
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::WebPreferencesStore> = true;

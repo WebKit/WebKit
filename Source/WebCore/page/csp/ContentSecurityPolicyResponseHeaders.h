@@ -48,9 +48,6 @@ public:
 
     WEBCORE_EXPORT explicit ContentSecurityPolicyResponseHeaders(const ResourceResponse&);
 
-    ContentSecurityPolicyResponseHeaders isolatedCopy() const &;
-    ContentSecurityPolicyResponseHeaders isolatedCopy() &&;
-
     enum EmptyTag { Empty };
 
     void addPolicyHeadersTo(ResourceResponse&) const;
@@ -94,5 +91,7 @@ struct MarkableTraits<WebCore::ContentSecurityPolicyResponseHeaders> {
         return WebCore::ContentSecurityPolicyResponseHeaders(WebCore::ContentSecurityPolicyResponseHeaders::Empty);
     }
 };
+
+template<> inline constexpr bool isCrossThreadShareable<WebCore::ContentSecurityPolicyResponseHeaders> = true;
 
 } // namespace WTF

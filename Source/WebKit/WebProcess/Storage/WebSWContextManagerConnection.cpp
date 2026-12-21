@@ -132,7 +132,7 @@ void WebSWContextManagerConnection::stop()
 void WebSWContextManagerConnection::updatePreferencesStore(WebPreferencesStore&& store)
 {
     if (!isMainRunLoop()) {
-        callOnMainRunLoop([protectedThis = Ref { *this }, store = WTF::move(store).isolatedCopy()]() mutable {
+        callOnMainRunLoop([protectedThis = Ref { *this }, store = WTF::move(store)] mutable {
             protectedThis->updatePreferencesStore(WTF::move(store));
         });
         return;

@@ -40,19 +40,18 @@ public:
     static AVAudioSessionCaptureDevice createOutput(AVAudioSessionPortDescription *deviceOutput, AVAudioSessionPortDescription *defaultOutput);
     virtual ~AVAudioSessionCaptureDevice() = default;
 
-    AVAudioSessionCaptureDevice isolatedCopy() &&;
-
     bool isBuiltin() const;
     bool isLineInOrOut() const;
     bool isHeadset() const;
 
 private:
     AVAudioSessionCaptureDevice(AVAudioSessionPortDescription *deviceInput, AVAudioSessionPortDescription *defaultInput, CaptureDevice::DeviceType);
-    AVAudioSessionCaptureDevice(const String& persistentId, DeviceType, const String& label, const String& groupId, bool isEnabled, bool isDefault, bool isMock, RetainPtr<AVAudioSessionPortDescription>&&);
 
     RetainPtr<AVAudioSessionPortDescription> m_description;
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::AVAudioSessionCaptureDevice> = true;
 
 #endif // ENABLE(MEDIA_STREAM) && PLATFORM(IOS_FAMILY)

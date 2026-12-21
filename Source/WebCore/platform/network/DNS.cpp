@@ -134,18 +134,6 @@ std::optional<IPAddress> IPAddress::fromString(const String& string)
     return std::nullopt;
 }
 
-IPAddress IPAddress::isolatedCopy() const
-{
-    if (isIPv4())
-        return IPAddress { ipv4Address() };
-
-    if (isIPv6())
-        return IPAddress { ipv6Address() };
-
-    RELEASE_ASSERT_NOT_REACHED();
-    return IPAddress { WTF::HashTableEmptyValue };
-}
-
 unsigned IPAddress::matchingNetMaskLength(const IPAddress& other) const
 {
     std::span<const uint8_t> addressData;

@@ -45,11 +45,10 @@ struct PolicyContainer {
     IPAddressSpace ipAddressSpace = IPAddressSpace::Public;
 
     friend bool operator==(const PolicyContainer&, const PolicyContainer&) = default;
-
-    PolicyContainer isolatedCopy() const &;
-    PolicyContainer isolatedCopy() &&;
 };
 
 WEBCORE_EXPORT void addPolicyContainerHeaders(ResourceResponse&, const PolicyContainer&);
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::PolicyContainer> = true;

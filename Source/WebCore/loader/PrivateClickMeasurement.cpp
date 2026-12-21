@@ -60,42 +60,6 @@ bool PrivateClickMeasurement::isValid() const
         && (m_timesToSend.sourceEarliestTimeToSend || m_timesToSend.destinationEarliestTimeToSend);
 }
 
-PrivateClickMeasurement PrivateClickMeasurement::isolatedCopy() const &
-{
-    PrivateClickMeasurement copy {
-        m_sourceID,
-        m_sourceSite,
-        m_destinationSite,
-        m_sourceApplicationBundleID,
-        m_timeOfAdClick,
-        m_isEphemeral,
-    };
-    copy.m_attributionTriggerData = m_attributionTriggerData;
-    copy.m_timesToSend = m_timesToSend;
-    copy.m_ephemeralSourceNonce = crossThreadCopy(m_ephemeralSourceNonce);
-    copy.m_sourceUnlinkableToken = m_sourceUnlinkableToken;
-    copy.m_sourceSecretToken = crossThreadCopy(m_sourceSecretToken);
-    return copy;
-}
-
-PrivateClickMeasurement PrivateClickMeasurement::isolatedCopy() &&
-{
-    PrivateClickMeasurement copy {
-        m_sourceID,
-        WTF::move(m_sourceSite),
-        WTF::move(m_destinationSite),
-        WTF::move(m_sourceApplicationBundleID),
-        m_timeOfAdClick,
-        m_isEphemeral,
-    };
-    copy.m_attributionTriggerData = WTF::move(m_attributionTriggerData);
-    copy.m_timesToSend = WTF::move(m_timesToSend);
-    copy.m_ephemeralSourceNonce = crossThreadCopy(WTF::move(m_ephemeralSourceNonce));
-    copy.m_sourceUnlinkableToken = WTF::move(m_sourceUnlinkableToken);
-    copy.m_sourceSecretToken = crossThreadCopy(WTF::move(m_sourceSecretToken));
-    return copy;
-}
-
 bool PrivateClickMeasurement::isNeitherSameSiteNorCrossSiteTriggeringEvent(const RegistrableDomain& redirectDomain, const URL& firstPartyURL, const PCM::AttributionTriggerData& attributionTriggerData)
 {
     auto isSameSiteTriggeringEvent = redirectDomain.matches(firstPartyURL) && attributionTriggerData.sourceRegistrableDomain;
