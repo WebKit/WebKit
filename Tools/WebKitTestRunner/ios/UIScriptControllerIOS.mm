@@ -830,6 +830,11 @@ bool UIScriptControllerIOS::isPresentingModally() const
     return !!webView().window.rootViewController.presentedViewController;
 }
 
+bool UIScriptControllerIOS::lastVideoPresentationSupportsAutoDocking() const
+{
+    return [webView() _lastVideoPresentationSupportsAutoDockingForTesting];
+}
+
 static CGPoint contentOffsetBoundedIfNecessary(UIScrollView *scrollView, long x, long y, ScrollToOptions* options)
 {
     auto contentOffset = CGPointMake(x, y);

@@ -885,6 +885,13 @@ window.UIHelper = class UIHelper {
         });
     }
 
+    static lastVideoPresentationSupportsAutoDocking()
+    {
+        return new Promise(resolve => {
+            testRunner.runUIScript("uiController.lastVideoPresentationSupportsAutoDocking", result => resolve(result === "true"));
+        });
+    }
+
     static isZoomingOrScrolling()
     {
         return new Promise(resolve => {

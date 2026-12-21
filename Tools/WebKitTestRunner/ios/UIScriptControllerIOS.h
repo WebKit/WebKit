@@ -99,6 +99,7 @@ private:
     double timePickerValueHour() const override;
     double timePickerValueMinute() const override;
     bool isPresentingModally() const override;
+    bool lastVideoPresentationSupportsAutoDocking() const override;
     double contentOffsetX() const override;
     double contentOffsetY() const override;
     JSObjectRef adjustedContentInset() const override;

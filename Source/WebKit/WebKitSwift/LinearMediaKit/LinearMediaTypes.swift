@@ -98,6 +98,12 @@ extension WKSPlayableViewControllerHost {
         set { base.automaticallyDockOnFullScreenPresentation = newValue }
     }
 
+    // FIXME: Forward this to the player after rdar://190836971.
+    var shouldAutomaticallyDock: Bool {
+        get { true }
+        set {}
+    }
+
     var dismissFullScreenOnExitingDocking: Bool {
         get { base.dismissFullScreenOnExitingDocking }
         set { base.dismissFullScreenOnExitingDocking = newValue }

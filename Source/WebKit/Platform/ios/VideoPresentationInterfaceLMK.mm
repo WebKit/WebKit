@@ -96,6 +96,12 @@ void VideoPresentationInterfaceLMK::setSpatialImmersive(bool immersive)
     linearMediaPlayer().spatialImmersive = immersive;
 }
 
+void VideoPresentationInterfaceLMK::setSupportsAutoDocking(bool supportsAutoDocking)
+{
+    m_supportsAutoDocking = supportsAutoDocking;
+    [m_playerViewController setShouldAutomaticallyDock:supportsAutoDocking];
+}
+
 void VideoPresentationInterfaceLMK::setupFullscreen(const WebCore::FloatRect& initialRect, const WebCore::FloatSize& videoDimensions, UIView* parentView, WebCore::HTMLMediaElementEnums::VideoFullscreenMode mode, bool allowsPictureInPicturePlayback, bool standby, bool blocksReturnToFullscreenFromPictureInPicture)
 {
     linearMediaPlayer().contentDimensions = videoDimensions;
@@ -332,6 +338,7 @@ void VideoPresentationInterfaceLMK::ensurePlayableViewController()
 
     if (auto* playbackSessionModel = playbackSessionInterface().playbackSessionModel())
         [m_playerViewController setPrefersAutoDimming:playbackSessionModel->prefersAutoDimming()];
+    [m_playerViewController setShouldAutomaticallyDock:m_supportsAutoDocking];
 }
 
 void VideoPresentationInterfaceLMK::swapFullscreenModesWith(WebCore::VideoPresentationInterfaceCocoa& otherInterfaceCocoa)

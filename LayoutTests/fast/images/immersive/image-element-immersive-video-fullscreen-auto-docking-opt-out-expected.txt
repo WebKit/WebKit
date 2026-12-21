@@ -1,0 +1,5 @@
+
+PASS Video fullscreen auto-docks when no immersive environment is presented
+PASS Video fullscreen does not auto-dock while an opted-out immersive image environment is presented
+PASS Video fullscreen auto-docks again after the opted-out immersive image environment is dismissed
+

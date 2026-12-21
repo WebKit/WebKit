@@ -177,6 +177,7 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 @property (nonatomic, readonly) double _playbackControlsManagerVolume;
 
 @property (nonatomic, readonly) CGRect _lastVideoPresentationSetupRectForTesting;
+@property (nonatomic, readonly) BOOL _lastVideoPresentationSupportsAutoDockingForTesting;
 
 @property (nonatomic, readonly, nullable) NSDictionary<NSString *, id> *_videoProjectionStateForTesting;
 

@@ -1017,6 +1017,15 @@ static RetainPtr<NSArray<NSDictionary<NSString *, NSString *> *>> devicesForTest
     return CGRectZero;
 }
 
+- (BOOL)_lastVideoPresentationSupportsAutoDockingForTesting
+{
+#if ENABLE(VIDEO_PRESENTATION_MODE)
+    if (RefPtr videoPresentationManager = _page->videoPresentationManager())
+        return videoPresentationManager->lastSetupFullscreenSupportsAutoDockingForTesting();
+#endif
+    return YES;
+}
+
 - (NSDictionary<NSString *, id> *)_videoProjectionStateForTesting
 {
 #if ENABLE(VIDEO_PRESENTATION_MODE)

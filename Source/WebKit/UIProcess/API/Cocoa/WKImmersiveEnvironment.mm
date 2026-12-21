@@ -30,11 +30,16 @@
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 #import "UIKitSPI.h"
+#import "WKFrameInfoInternal.h"
 #import "WKPanoramaEnvironmentView.h"
+#import "WKWebViewInternal.h"
 #endif
 
 @implementation WKImmersiveEnvironment {
     RetainPtr<WKFrameInfo> _sourceFrame;
+#if PLATFORM(VISION)
+    BOOL _supportsAutoDocking;
+#endif
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
     RetainPtr<UIView> _environmentView;
 #if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
@@ -57,6 +62,7 @@
         return nil;
 
     _sourceFrame = frameInfo;
+    _supportsAutoDocking = YES;
     _contextID = contextID.toUInt64();
     _processIdentifier = processIdentifier;
 
@@ -70,6 +76,7 @@
         return nil;
 
     _sourceFrame = frameInfo;
+    _supportsAutoDocking = YES;
     _image = image;
     _focalLengthIn35mm = focalLengthIn35mm;
 
@@ -132,6 +139,22 @@
     return _focalLengthIn35mm.get();
 #else
     return nil;
+#endif
+}
+
+- (BOOL)_supportsAutoDocking
+{
+    return _supportsAutoDocking;
+}
+
+- (void)_setSupportsAutoDocking:(BOOL)supportsAutoDocking
+{
+    if (_supportsAutoDocking == supportsAutoDocking)
+        return;
+    _supportsAutoDocking = supportsAutoDocking;
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE)
+    RetainPtr webView = [_sourceFrame webView];
+    [webView _immersiveEnvironmentDidChangeSupportsAutoDocking:self];
 #endif
 }
 #endif

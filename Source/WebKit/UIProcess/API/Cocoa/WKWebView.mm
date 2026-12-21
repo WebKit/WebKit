@@ -2299,6 +2299,7 @@ inline OptionSet<WebKit::FindOptions> toFindOptions(WKFindConfiguration *configu
     if (previous != environment)
         [previous _cancelPanoramaPreparation];
 #endif
+    [self _updateVideoPresentationAutoDocking];
 }
 
 - (void)_presentImmersiveEnvironment:(WKImmersiveEnvironment *)environment completion:(CompletionHandler<void(bool)>&&)completion
@@ -2382,6 +2383,19 @@ inline OptionSet<WebKit::FindOptions> toFindOptions(WKFindConfiguration *configu
     [immersiveEnvironmentDelegate webView:self dismissImmersiveEnvironment:environment.get() completionHandler:makeBlockPtr([completion = WTF::move(completion)] mutable {
         completion();
     }).get()];
+}
+
+- (void)_immersiveEnvironmentDidChangeSupportsAutoDocking:(WKImmersiveEnvironment *)environment
+{
+    if (environment == _currentImmersiveEnvironment)
+        [self _updateVideoPresentationAutoDocking];
+}
+
+- (void)_updateVideoPresentationAutoDocking
+{
+#if ENABLE(VIDEO_PRESENTATION_MODE)
+    _page->setVideoPresentationSupportsAutoDocking(!_currentImmersiveEnvironment || [_currentImmersiveEnvironment _supportsAutoDocking]);
+#endif
 }
 #endif
 
