@@ -1,0 +1,17 @@
+
+PASS Static module import with integrity in import map runs
+PASS Static module import from inline module with integrity in import map runs
+PASS Static module import without integrity in import map is blocked
+PASS Static module import without integrity in import map runs and reports in report-only mode
+PASS Static module import with unknown integrity algorithm in import map is blocked
+PASS Top-level module script without integrity attribute using import map integrity runs
+PASS Top-level module script with explicit empty integrity attribute overrides import map and is blocked
+PASS Dynamic import() with integrity in import map runs
+PASS Dynamic import() without integrity in import map is blocked
+FAIL Static JSON module import with integrity in import map runs assert_true: expected true got false
+FAIL Static JSON module import with mismatched integrity in import map fails SRI without Integrity-Policy violation assert_equals: No policy violation report should be observed expected null but got object "[object Object]"
+FAIL Modulepreload link without integrity attribute using import map integrity loads assert_true: expected true got false
+PASS Modulepreload link without integrity in import map is blocked
+PASS Modulepreload link with explicit empty integrity attribute overrides import map and is blocked
+FAIL Initial HTML module script with import map integrity runs without Integrity-Policy reports assert_equals: No integrity-violation reports should be sent for initial HTML module script with import map integrity expected 0 but got 1
+

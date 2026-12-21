@@ -10937,6 +10937,9 @@
     "imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/preload-script-with-integrity.https.html": [
         "slow"
     ],
+    "imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/script-import-map.https.html": [
+        "slow"
+    ],
     "imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/script.https.html": [
         "slow"
     ],
