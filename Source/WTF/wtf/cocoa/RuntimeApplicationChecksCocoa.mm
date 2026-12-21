@@ -357,7 +357,7 @@ void setProcessIsExtension(bool processIsExtension)
 }
 
 #if !ASSERT_MSG_DISABLED
-static bool applicationBundleIdentifierOverrideWasQueried;
+static bool cachedApplicationCheckWasEvaluatedSinceLastClear;
 #endif
 
 // The application bundle identifier gets set to the UIProcess bundle identifier by the WebProcess and
@@ -365,9 +365,6 @@ static bool applicationBundleIdentifierOverrideWasQueried;
 NODELETE static RefPtr<StringImpl>& bundleIdentifierOverride()
 {
     static NeverDestroyed<RefPtr<StringImpl>> identifierOverride;
-#if !ASSERT_MSG_DISABLED
-    applicationBundleIdentifierOverrideWasQueried = true;
-#endif
     return identifierOverride;
 }
 
@@ -406,7 +403,8 @@ void setApplicationBundleIdentifier(StringImpl* identifier)
 void setApplicationBundleIdentifierOverride(StringImpl* identifier)
 {
     RELEASE_ASSERT(RunLoop::isMain());
-    ASSERT_WITH_MESSAGE(!applicationBundleIdentifierOverrideWasQueried, "applicationBundleIsEqualTo() and applicationBundleStartsWith() must not be called before setApplicationBundleIdentifierOverride()");
+    ASSERT_WITH_MESSAGE(!cachedApplicationCheckWasEvaluatedSinceLastClear, "applicationBundleIsEqualTo() and applicationBundleStartsWith() must not be called before setApplicationBundleIdentifierOverride()");
+    ASSERT_WITH_MESSAGE(!bundleIdentifierOverride(), "clearApplicationBundleIdentifierTestingOverride() must be called before setApplicationBundleIdentifierOverride() is called again");
     bundleIdentifierOverride() = identifier;
 }
 
@@ -415,7 +413,7 @@ void clearApplicationBundleIdentifierTestingOverride()
     RELEASE_ASSERT(RunLoop::isMain());
     bundleIdentifierOverride() = nullptr;
 #if !ASSERT_MSG_DISABLED
-    applicationBundleIdentifierOverrideWasQueried = false;
+    cachedApplicationCheckWasEvaluatedSinceLastClear = false;
 #endif
 }
 
@@ -447,7 +445,18 @@ bool isInBaseSystem()
 
 static bool applicationBundleIsEqualTo(ASCIILiteral bundleIdentifier)
 {
+#if !ASSERT_MSG_DISABLED
+    cachedApplicationCheckWasEvaluatedSinceLastClear = true;
+#endif
     return applicationBundleIdentifier() == bundleIdentifier;
+}
+
+static bool applicationBundleStartsWith(ASCIILiteral prefix)
+{
+#if !ASSERT_MSG_DISABLED
+    cachedApplicationCheckWasEvaluatedSinceLastClear = true;
+#endif
+    return startsWith(applicationBundleIdentifier(), prefix);
 }
 
 bool CocoaApplication::isAppleBooks()
@@ -464,7 +473,7 @@ bool CocoaApplication::isWebkitTestRunner()
 
 bool CocoaApplication::isAppleApplication()
 {
-    static bool isAppleApplication = startsWith(applicationBundleIdentifier(), "com.apple."_s);
+    static bool isAppleApplication = applicationBundleStartsWith("com.apple."_s);
     return isAppleApplication;
 }
 
@@ -489,8 +498,7 @@ bool CocoaApplication::shouldOSFaultLogForAppleApplicationUsingWebKit1()
         if (!isAppleApplication())
             return false;
 
-        RefPtr<StringImpl> bundleIdentifier = applicationBundleIdentifier();
-        if (startsWith(bundleIdentifier, "com.apple.InstallerRemotePluginService."_s))
+        if (applicationBundleStartsWith("com.apple.InstallerRemotePluginService."_s))
             return false;
         if (applicationBundleIsEqualTo("com.apple.WebKit.TestWebKitAPI"_s))
             return false;
@@ -515,7 +523,7 @@ bool MacApplication::isSafari()
 {
     static bool isSafari = applicationBundleIsEqualTo("com.apple.Safari"_s)
         || isSafariTechnologyPreview()
-        || startsWith(applicationBundleIdentifier(), "com.apple.Safari."_s);
+        || applicationBundleStartsWith("com.apple.Safari."_s);
     return isSafari;
 }
 
@@ -575,7 +583,7 @@ bool MacApplication::isHRBlock()
 
 bool MacApplication::isTurboTax()
 {
-    static bool isTurboTax = startsWith(applicationBundleIdentifier(), "com.intuit.turbotax."_s);
+    static bool isTurboTax = applicationBundleStartsWith("com.intuit.turbotax."_s);
     return isTurboTax;
 }
 
@@ -711,7 +719,7 @@ bool IOSApplication::isEssentialSkeleton()
 
 bool IOSApplication::isUNIQLOApp()
 {
-    static bool isUNIQLO = startsWith(applicationBundleIdentifier(), "com.uniqlo"_s);
+    static bool isUNIQLO = applicationBundleStartsWith("com.uniqlo"_s);
     return isUNIQLO;
 }
 
@@ -741,13 +749,13 @@ bool IOSApplication::isHimalaya()
 
 bool IOSApplication::isTableau()
 {
-    static bool isTableau = startsWith(applicationBundleIdentifier(), "com.tableausoftware"_s);
+    static bool isTableau = applicationBundleStartsWith("com.tableausoftware"_s);
     return isTableau;
 }
 
 bool IOSApplication::isTubular()
 {
-    static bool isTubular = startsWith(applicationBundleIdentifier(), "com.aaronbrannan.youtubeAVP"_s);
+    static bool isTubular = applicationBundleStartsWith("com.aaronbrannan.youtubeAVP"_s);
     return isTubular;
 }
 
