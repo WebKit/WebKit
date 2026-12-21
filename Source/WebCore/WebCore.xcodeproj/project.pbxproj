@@ -18953,6 +18953,8 @@
 		B2C3DA040D006C1D00EF6F26 /* TextBoundaries.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = TextBoundaries.h; sourceTree = "<group>"; };
 		B2C3DA150D006C1D00EF6F26 /* TextFlags.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = TextFlags.h; sourceTree = "<group>"; };
 		B2C3DA4F0D006CD600EF6F26 /* FontCascade.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = FontCascade.cpp; sourceTree = "<group>"; };
+		7C5E10A12F9A4D1100E3B0A1 /* GlyphInkIntersections.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GlyphInkIntersections.cpp; sourceTree = "<group>"; };
+		7C5E10A22F9A4D1100E3B0A1 /* GlyphInkIntersections.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GlyphInkIntersections.h; sourceTree = "<group>"; };
 		B2C3DA500D006CD600EF6F26 /* FontCascade.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FontCascade.h; sourceTree = "<group>"; };
 		B2C3DA510D006CD600EF6F26 /* FontCache.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = FontCache.cpp; sourceTree = "<group>"; };
 		B2C3DA520D006CD600EF6F26 /* FontCache.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = FontCache.h; sourceTree = "<group>"; };
@@ -44751,6 +44753,8 @@
 				E419041E1CC6486B00C35F5D /* FontSelectorClient.h */,
 				7C5E10012F9A4D1100E3B0A1 /* TextExpansion.cpp */,
 				7C5E10022F9A4D1100E3B0A1 /* TextExpansion.h */,
+				7C5E10A12F9A4D1100E3B0A1 /* GlyphInkIntersections.cpp */,
+				7C5E10A22F9A4D1100E3B0A1 /* GlyphInkIntersections.h */,
 				B23540F00D00782E002382FA /* StringTruncator.cpp */,
 				B23540F10D00782E002382FA /* StringTruncator.h */,
 				7C5E10042F9A4D1100E3B0A1 /* GlyphPainter.cpp */,
