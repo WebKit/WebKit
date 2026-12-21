@@ -84,6 +84,7 @@ public:
 
     enum class ChangedPreRenderedTiles : bool { No, Yes };
     ChangedPreRenderedTiles flushCompositingState(const OptionSet<WebCore::CompositionReason>&, Vector<RenderingUpdate, 2>&&, std::optional<uint64_t> renderingUpdateID);
+    void purgeBackingStores();
     void invalidate();
 
     void invalidateCommittedLayers();

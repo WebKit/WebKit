@@ -1,0 +1,1 @@
+PASS: the web process survived closing a page with a page overlay.

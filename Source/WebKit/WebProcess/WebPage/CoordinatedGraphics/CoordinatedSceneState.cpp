@@ -239,6 +239,14 @@ void CoordinatedSceneState::invalidateCommittedLayers()
     }
 }
 
+void CoordinatedSceneState::purgeBackingStores()
+{
+    assertIsMainThread();
+
+    for (Ref layer : m_layers)
+        layer->purgeBackingStores();
+}
+
 void CoordinatedSceneState::invalidate()
 {
     assertIsMainThread();

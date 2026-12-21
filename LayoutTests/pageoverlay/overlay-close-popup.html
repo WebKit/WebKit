@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function test()
+{
+    let popup = window.open("about:blank");
+    if (window.testRunner && window.internals)
+        popup.internals.installMockPageOverlay("view");
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        popup.close();
+        // The web process closes the page asynchronously.
+        setTimeout(() => {
+            document.body.textContent = "PASS: the web process survived closing a page with a page overlay.";
+            if (window.testRunner)
+                testRunner.notifyDone();
+        }, 100);
+    }));
+}
+</script>
+</head>
+<body onload="test()">
+</body>
+</html>

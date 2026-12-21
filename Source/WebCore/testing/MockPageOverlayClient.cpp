@@ -65,9 +65,9 @@ void MockPageOverlayClient::uninstallAllOverlays()
 {
     while (!m_overlays.isEmpty()) {
         RefPtr mockOverlay = m_overlays.takeAny();
-        PageOverlayController* overlayController = mockOverlay->overlay()->controller();
-        ASSERT(overlayController);
-        overlayController->uninstallPageOverlay(*mockOverlay->overlay(), PageOverlay::FadeMode::DoNotFade);
+        // The overlay has no controller when its page was closed, for instance a popup.
+        if (PageOverlayController* overlayController = mockOverlay->overlay()->controller())
+            overlayController->uninstallPageOverlay(*mockOverlay->overlay(), PageOverlay::FadeMode::DoNotFade);
     }
 }
 
