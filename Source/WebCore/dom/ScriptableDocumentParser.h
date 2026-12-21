@@ -40,9 +40,11 @@ public:
 
     virtual TextPosition textPosition() const = 0;
 
-    virtual bool hasScriptsWaitingForStylesheets() const { return false; }
+    virtual bool isWaitingForStylesheets() const { return false; }
+    virtual bool isWaitingForBodyStylesheets() const { return false; }
 
     void executeScriptsWaitingForStylesheetsSoon();
+    void resumeParsingAfterBodyStylesheetsSoon();
 
     // Returns true if the parser didn't yield or pause or synchronously execute a script,
     // so calls to FrameConsoleClient should be associated with the parser's text position.
@@ -58,6 +60,7 @@ protected:
     explicit ScriptableDocumentParser(Document&, OptionSet<ParserContentPolicy> = { DefaultParserContentPolicy });
 
     virtual void executeScriptsWaitingForStylesheets() { }
+    virtual void resumeParsingAfterBodyStylesheets() { }
 
     void detach() override;
 
