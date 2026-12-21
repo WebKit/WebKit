@@ -689,7 +689,9 @@ WI.TimelineRecordingContentView = class TimelineRecordingContentView extends WI.
         let timeline = this._recording.timelineForInstrument(instrument);
         console.assert(!this._timelineViewMap.has(timeline), timeline);
 
-        this._timelineViewMap.set(timeline, WI.ContentView.createFromRepresentedObject(timeline, {recording: this._recording}));
+        let timelineView = WI.ContentView.createFromRepresentedObject(timeline, {recording: this._recording});
+        timelineView.zeroTime = this._recording.startTime;
+        this._timelineViewMap.set(timeline, timelineView);
         if (timeline.type === WI.TimelineRecord.Type.RenderingFrame)
             this._renderingFrameTimeline = timeline;
 
@@ -880,7 +882,7 @@ WI.TimelineRecordingContentView = class TimelineRecordingContentView extends WI.
                 // Clamp selection to the end of the recording (with padding),
                 // so graph views will show an auto-sized graph without a lot of
                 // empty space at the end.
-                endTime = isNaN(this._recording.endTime) ? this._recording.currentTime : this._recording.endTime;
+                endTime = isNaN(this._recording.endTime) ? this._currentTime : this._recording.endTime;
                 endTime += timelineRuler.minimumSelectionDuration;
             }
         }

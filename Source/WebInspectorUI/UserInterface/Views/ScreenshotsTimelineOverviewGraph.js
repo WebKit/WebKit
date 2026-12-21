@@ -158,7 +158,7 @@ WI.ScreenshotsTimelineOverviewGraph = class ScreenshotsTimelineOverviewGraph ext
 
     _visibleRecords()
     {
-        // currentTime is 0 or NaN for an imported recording or a capture that starts while the inspector is hidden.
+        // currentTime is 0 or NaN until the first time update.
         let visibleEndTime = Math.min(this.endTime, this.currentTime) || this.endTime;
 
         return this._screenshotsTimeline.recordsInTimeRange(this.startTime, visibleEndTime, {
