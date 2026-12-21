@@ -141,7 +141,7 @@ void RenderListBox::updateOptionsWidth()
         }
         auto& font = isGroupLabel ? *boldFont : style->fontCascade();
         text = applyTextTransform(style, text);
-        auto textRun = constructTextRun(text, style, ExpansionBehavior::allowRightOnly());
+        auto textRun = constructTextRun(text, style);
         logicalWidth = std::max(logicalWidth, font.width(textRun));
     }
     // FIXME: Is ceiling right here, or should we be doing some kind of rounding instead?

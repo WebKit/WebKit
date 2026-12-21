@@ -61,8 +61,16 @@ TextRun TextBox::textRun(TextRunMode mode) const
         }();
         return positionRelativeToContentBox - line().contentLogicalLeft();
     };
-    auto characterScanForCodePath = isText() && !renderer().canUseSimpleFontCodePath();
-    auto textRun = TextRun { mode == TextRunMode::Editing ? originalText() : displayBox().text().renderedContent(), logicalLeft(), expansion.horizontalExpansion, expansion.behavior, direction(), style->rtlOrdering() == Order::Visual, characterScanForCodePath };
+    auto textRun = TextRun { mode == TextRunMode::Editing ? originalText() : displayBox().text().renderedContent(), {
+        .direction = direction(),
+        .directionalOverride = style->rtlOrdering() == Order::Visual,
+        .characterScanForCodePath = isText() && !renderer().canUseSimpleFontCodePath(),
+        .spacing = {
+            .xPos = logicalLeft(),
+            .expansion = expansion.horizontalExpansion,
+            .expansionBehavior = expansion.behavior,
+        },
+    } };
     textRun.setTabSize(!style->collapseWhiteSpace(), Style::toPlatform(style->tabSize(), style->usedZoomForLength()));
     return textRun;
 }

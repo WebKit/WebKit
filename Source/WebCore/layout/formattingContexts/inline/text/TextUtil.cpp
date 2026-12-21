@@ -128,7 +128,11 @@ InlineLayoutUnit TextUtil::width(const InlineTextBox& inlineTextBox, const FontC
             width = fontCascade.widthForTextUsingSimplifiedMeasuring(view, direction, directionalOverride);
     } else {
         CheckedRef style = inlineTextBox.style();
-        auto run = WebCore::TextRun { StringView(text).substring(from, to - from), contentLogicalLeft, { }, ExpansionBehavior::defaultBehavior(), direction, directionalOverride == DirectionalOverride::Yes };
+        auto run = WebCore::TextRun { StringView(text).substring(from, to - from), {
+            .direction = direction,
+            .directionalOverride = directionalOverride == DirectionalOverride::Yes,
+            .spacing = { .xPos = contentLogicalLeft },
+        } };
         if (!style->collapseWhiteSpace() && !style->tabSize().isZero())
             run.setTabSize(true, Style::toPlatform(style->tabSize(), style->usedZoomForLength()));
         // FIXME: consider moving this to TextRun ctor
@@ -223,8 +227,8 @@ TextUtil::FallbackFontList TextUtil::fallbackFontsForText(StringView textContent
     };
 
     if (includeHyphen == IncludeHyphen::Yes)
-        collectFallbackFonts(TextRun { StringView(style.hyphenString()), { }, { }, ExpansionBehavior::defaultBehavior(), style.writingMode().bidiDirection() });
-    collectFallbackFonts(TextRun { textContent, { }, { }, ExpansionBehavior::defaultBehavior(), style.writingMode().bidiDirection() });
+        collectFallbackFonts(TextRun { StringView(style.hyphenString()), { .direction = style.writingMode().bidiDirection() } });
+    collectFallbackFonts(TextRun { textContent, { .direction = style.writingMode().bidiDirection() } });
     return fallbackFonts;
 }
 

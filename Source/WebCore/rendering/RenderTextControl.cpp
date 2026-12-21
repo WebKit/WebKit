@@ -157,7 +157,7 @@ float RenderTextControl::getAverageCharWidth()
 
     const char16_t ch = '0';
     const String str = span(ch);
-    TextRun textRun = constructTextRun(str, style, ExpansionBehavior::allowRightOnly());
+    TextRun textRun = constructTextRun(str, style);
     return font.width(textRun);
 }
 

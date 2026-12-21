@@ -96,7 +96,7 @@ void OffscreenCanvasRenderingContext2D::drawText(const String& text, double x, d
     if (!canDrawText(x, y, fill, maxWidth))
         return;
 
-    drawTextUnchecked(TextRun { normalizeSpaces(text), 0, 0, ExpansionBehavior::allowRightOnly(), toTextDirection(state().direction) }, x, y, fill, maxWidth);
+    drawTextUnchecked(TextRun { normalizeSpaces(text), { .direction = toTextDirection(state().direction) } }, x, y, fill, maxWidth);
 }
 
 OffscreenCanvasRenderingContext2D::~OffscreenCanvasRenderingContext2D() = default;
@@ -290,7 +290,7 @@ void OffscreenCanvasRenderingContext2D::strokeText(const String& text, double x,
 
 Ref<TextMetrics> OffscreenCanvasRenderingContext2D::measureText(const String& text)
 {
-    return measureTextInternal(TextRun { normalizeSpaces(text), 0, 0, ExpansionBehavior::allowRightOnly(), toTextDirection(state().direction) });
+    return measureTextInternal(TextRun { normalizeSpaces(text), { .direction = toTextDirection(state().direction) } });
 }
 
 } // namespace WebCore

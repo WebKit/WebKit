@@ -183,7 +183,7 @@ void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox
 
     paintInfo.context().setFillColor(textColor);
 
-    TextRun textRun(itemText, 0, 0, ExpansionBehavior::allowRightOnly(), item.writingMode.bidiDirection(), item.hasBidiOverride, true);
+    TextRun textRun { itemText, { .direction = item.writingMode.bidiDirection(), .directionalOverride = item.hasBidiOverride } };
     FontCascade itemFont { style->fontCascade() };
     LayoutRect r = listBox.itemBoundingBoxRect(paintOffset, listIndex);
     r.move(listBoxItemOffsetForAlignment(textRun, style, item, itemFont, r, RenderListBox::optionsSpacingInlineStart));
@@ -267,7 +267,7 @@ void FormControlPainter::paintFileUploadControl(const DisplayIterator::BlockBox&
         const String& displayedFilename = control->fileTextValue();
         CheckedRef style = control->style();
         auto& font = style->fontCascade();
-        TextRun textRun = RenderBlock::constructTextRun(displayedFilename, style, ExpansionBehavior::allowRightOnly(), RespectDirection | RespectDirectionOverride);
+        TextRun textRun = RenderBlock::constructTextRun(displayedFilename, style, RespectDirection | RespectDirectionOverride);
 #if PLATFORM(COCOA)
         int iconLogicalHeight = RenderFileUploadControl::nodeLogicalHeight(control->uploadButton());
         int iconLogicalWidth = iconLogicalHeight;

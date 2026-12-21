@@ -45,24 +45,47 @@ class TextRun final {
     WTF_MAKE_TZONE_ALLOCATED(TextRun);
     friend void add(Hasher&, const TextRun&);
 public:
-    explicit TextRun(const String& text, float xpos = 0, float expansion = 0, ExpansionBehavior expansionBehavior = ExpansionBehavior::defaultBehavior(), TextDirection direction = TextDirection::LTR, bool directionalOverride = false, bool characterScanForCodePath = true)
+    struct Spacing {
+        float xPos { 0 }; // Relative to the left start of the line, not of the containing block. Only used for the width of tabs.
+        float expansion { 0 };
+        ExpansionBehavior expansionBehavior { };
+    };
+
+    struct Parameters {
+        TextDirection direction { TextDirection::LTR };
+        bool directionalOverride { false }; // Set by an override character or property.
+        bool characterScanForCodePath { true };
+        Spacing spacing { };
+    };
+
+    explicit TextRun(const String& text)
+        : TextRun(text, Parameters { })
+    {
+    }
+
+    explicit TextRun(StringView text)
+        : TextRun(text, Parameters { })
+    {
+    }
+
+    TextRun(const String& text, const Parameters& parameters)
         : m_text(text)
         , m_tabSize(0)
-        , m_xpos(xpos)
+        , m_xpos(parameters.spacing.xPos)
         , m_horizontalGlyphStretch(1)
-        , m_expansion(expansion)
-        , m_expansionBehavior(expansionBehavior)
+        , m_expansion(parameters.spacing.expansion)
+        , m_expansionBehavior(parameters.spacing.expansionBehavior)
         , m_allowTabs(false)
-        , m_direction(static_cast<unsigned>(direction))
-        , m_directionalOverride(directionalOverride)
-        , m_characterScanForCodePath(characterScanForCodePath)
+        , m_direction(static_cast<unsigned>(parameters.direction))
+        , m_directionalOverride(parameters.directionalOverride)
+        , m_characterScanForCodePath(parameters.characterScanForCodePath)
         , m_disableSpacing(false)
     {
         ASSERT(!m_text.isNull());
     }
 
-    explicit TextRun(StringView stringView, float xpos = 0, float expansion = 0, ExpansionBehavior expansionBehavior = ExpansionBehavior::defaultBehavior(), TextDirection direction = TextDirection::LTR, bool directionalOverride = false, bool characterScanForCodePath = true)
-        : TextRun(stringView.toStringWithoutCopying(), xpos, expansion, expansionBehavior, direction, directionalOverride, characterScanForCodePath)
+    TextRun(StringView text, const Parameters& parameters)
+        : TextRun(text.toStringWithoutCopying(), parameters)
     {
     }
 
@@ -138,7 +161,6 @@ public:
     void setTabSize(bool, const TabSize&);
 
     float xPos() const { return m_xpos; }
-    void setXPos(float xPos) { m_xpos = xPos; }
     float expansion() const { return m_expansion; }
     ExpansionBehavior expansionBehavior() const { return m_expansionBehavior; }
     TextDirection direction() const { return static_cast<TextDirection>(m_direction); }
@@ -166,11 +188,7 @@ private:
 
     TabSize m_tabSize;
 
-    // m_xpos is the x position relative to the left start of the text line, not relative to the left
-    // start of the containing block. In the case of right alignment or center alignment, left start of
-    // the text line is not the same as left start of the containing block. This variable is only used
-    // to calculate the width of \t
-    float m_xpos;  
+    float m_xpos;
     float m_horizontalGlyphStretch;
 
     float m_expansion;
@@ -180,7 +198,7 @@ private:
 
     unsigned m_allowTabs : 1;
     unsigned m_direction : 1;
-    unsigned m_directionalOverride : 1; // Was this direction set by an override character.
+    unsigned m_directionalOverride : 1;
     unsigned m_characterScanForCodePath : 1;
     unsigned m_disableSpacing : 1;
 };

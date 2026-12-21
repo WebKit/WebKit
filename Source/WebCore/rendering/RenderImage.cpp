@@ -790,7 +790,7 @@ void RenderImage::paintMissingImageState(PaintInfo& paintInfo, const LayoutPoint
     auto& fontMetrics = fontCascade.metricsOfPrimaryFont();
     auto isHorizontal = writingMode().isHorizontal();
     auto encodedDisplayString = protect(document())->displayStringModifiedByEncoding(altText);
-    auto textRun = RenderBlock::constructTextRun(encodedDisplayString, style, ExpansionBehavior::defaultBehavior(), RespectDirection | RespectDirectionOverride);
+    auto textRun = RenderBlock::constructTextRun(encodedDisplayString, style, RespectDirection | RespectDirectionOverride);
     auto textWidth = LayoutUnit { fontCascade.width(textRun) };
 
     auto hasRoomForAltText = [&] {

@@ -656,11 +656,18 @@ LayoutRect TextBoxPainter::measuredSelectionRectForRange(unsigned startOffset, u
         auto rangeLength = endOffset - startOffset;
         auto adjustedStartOffset = shapedContent.textBoxStartOffset + startOffset;
 
-        auto characterScanForCodePath = true;
         auto expansion = m_textBox.displayBox().expansion();
         auto paintRect = m_paintRect;
         paintRect.shiftXEdgeTo(shapedContent.visualLeft);
-        auto run = TextRun { shapedContent.text, paintRect.x(), expansion.horizontalExpansion, expansion.behavior, m_textBox.direction(), m_style->rtlOrdering() == Order::Visual, characterScanForCodePath };
+        auto run = TextRun { shapedContent.text, {
+            .direction = m_textBox.direction(),
+            .directionalOverride = m_style->rtlOrdering() == Order::Visual,
+            .spacing = {
+                .xPos = paintRect.x(),
+                .expansion = expansion.horizontalExpansion,
+                .expansionBehavior = expansion.behavior,
+            },
+        } };
 
         fontCascade().adjustSelectionRectForText(false, run, rect, adjustedStartOffset, adjustedStartOffset + rangeLength);
         return rect;
@@ -866,9 +873,16 @@ bool TextBoxPainter::paintForegroundForShapeRange(TextPainter& textPainter)
     auto paintRect = m_paintRect;
     paintRect.shiftXEdgeTo(m_paintOffset.x() + shapedContent.visualLeft);
 
-    auto characterScanForCodePath = true;
     auto expansion = m_textBox.displayBox().expansion();
-    auto run = TextRun { shapedContent.text, paintRect.x(), expansion.horizontalExpansion, expansion.behavior, m_textBox.direction(), m_style->rtlOrdering() == Order::Visual, characterScanForCodePath };
+    auto run = TextRun { shapedContent.text, {
+        .direction = m_textBox.direction(),
+        .directionalOverride = m_style->rtlOrdering() == Order::Visual,
+        .spacing = {
+            .xPos = paintRect.x(),
+            .expansion = expansion.horizontalExpansion,
+            .expansionBehavior = expansion.behavior,
+        },
+    } };
     run.disableSpacing();
 
     textPainter.paintRange(run, paintRect, textOriginFromPaintRect(paintRect), 0, shapedContent.text.length());

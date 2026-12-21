@@ -335,7 +335,7 @@ Ref<TextMetrics> CanvasRenderingContext2D::measureText(const String& text)
     CheckedPtr<const Style::ComputedStyle> computedStyle;
     auto direction = toTextDirection(state().direction, &computedStyle);
     bool override = computedStyle && isOverride(computedStyle->unicodeBidi());
-    TextRun textRun(normalizedText, 0, 0, ExpansionBehavior::allowRightOnly(), direction, override, true);
+    TextRun textRun { normalizedText, { .direction = direction, .directionalOverride = override } };
     return measureTextInternal(textRun);
 }
 
@@ -376,7 +376,7 @@ void CanvasRenderingContext2D::drawTextInternal(const String& text, double x, do
     CheckedPtr<const Style::ComputedStyle> computedStyle;
     auto direction = toTextDirection(state().direction, &computedStyle);
     bool override = computedStyle && isOverride(computedStyle->unicodeBidi());
-    TextRun textRun(normalizedText, 0, 0, ExpansionBehavior::allowRightOnly(), direction, override, true);
+    TextRun textRun { normalizedText, { .direction = direction, .directionalOverride = override } };
     drawTextUnchecked(textRun, x, y, fill, maxWidth);
 }
 

@@ -311,7 +311,11 @@ NEVER_INLINE float FontCascade::widthForSimpleTextSlow(StringView text, TextDire
 {
     float result = 0;
     if (!primaryFontCanApplyTransforms()) {
-        TextRun run { text, 0, 0, ExpansionBehavior::defaultBehavior(), textDirection, directionalOverride == DirectionalOverride::Yes, false };
+        TextRun run { text, {
+            .direction = textDirection,
+            .directionalOverride = directionalOverride == DirectionalOverride::Yes,
+            .characterScanForCodePath = false,
+        } };
         result = width(CodePath::Simple, run);
     } else {
         // Like WidthIterator, the simple path shapes by direction alone.

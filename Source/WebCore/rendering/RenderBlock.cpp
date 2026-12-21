@@ -2422,7 +2422,7 @@ String RenderBlock::debugDescription() const
     return RenderObject::debugDescription();
 }
 
-static TextRun constructTextRunFromString(String&& string, const Style::ComputedStyle& style, ExpansionBehavior expansion, TextRunFlags flags)
+static TextRun constructTextRunFromString(String&& string, const Style::ComputedStyle& style, TextRunFlags flags)
 {
     auto textDirection = TextDirection::LTR;
     bool directionalOverride = style.rtlOrdering() == Order::Visual;
@@ -2435,35 +2435,35 @@ static TextRun constructTextRunFromString(String&& string, const Style::Computed
 
     // This replacement doesn't affect string indices. We're replacing a single Unicode code unit with another Unicode code unit.
     auto updatedString = RenderBlock::updateSecurityDiscCharacters(style, WTF::move(string));
-    return TextRun(WTF::move(updatedString), 0, 0, expansion, textDirection, directionalOverride);
+    return TextRun { WTF::move(updatedString), { .direction = textDirection, .directionalOverride = directionalOverride } };
 }
 
-TextRun RenderBlock::constructTextRun(StringView stringView, const Style::ComputedStyle& style, ExpansionBehavior expansion, TextRunFlags flags)
+TextRun RenderBlock::constructTextRun(StringView stringView, const Style::ComputedStyle& style, TextRunFlags flags)
 {
     // The TextRun does not own the characters, the caller must keep them alive while the TextRun is used.
-    return constructTextRunFromString(stringView.toStringWithoutCopying(), style, expansion, flags);
+    return constructTextRunFromString(stringView.toStringWithoutCopying(), style, flags);
 }
 
-TextRun RenderBlock::constructTextRun(const String& string, const Style::ComputedStyle& style, ExpansionBehavior expansion, TextRunFlags flags)
+TextRun RenderBlock::constructTextRun(const String& string, const Style::ComputedStyle& style, TextRunFlags flags)
 {
-    return constructTextRunFromString(String { string.isNull() ? emptyString() : string }, style, expansion, flags);
+    return constructTextRunFromString(String { string.isNull() ? emptyString() : string }, style, flags);
 }
 
-TextRun RenderBlock::constructTextRun(const AtomString& atomString, const Style::ComputedStyle& style, ExpansionBehavior expansion, TextRunFlags flags)
+TextRun RenderBlock::constructTextRun(const AtomString& atomString, const Style::ComputedStyle& style, TextRunFlags flags)
 {
-    return constructTextRun(atomString.string(), style, expansion, flags);
+    return constructTextRun(atomString.string(), style, flags);
 }
 
-TextRun RenderBlock::constructTextRun(const RenderText& text, const Style::ComputedStyle& style, ExpansionBehavior expansion)
+TextRun RenderBlock::constructTextRun(const RenderText& text, const Style::ComputedStyle& style)
 {
-    return constructTextRun(text.stringView(), style, expansion);
+    return constructTextRun(text.stringView(), style);
 }
 
-TextRun RenderBlock::constructTextRun(const RenderText& text, unsigned offset, unsigned length, const Style::ComputedStyle& style, ExpansionBehavior expansion)
+TextRun RenderBlock::constructTextRun(const RenderText& text, unsigned offset, unsigned length, const Style::ComputedStyle& style)
 {
     unsigned stop = offset + length;
     ASSERT(stop <= text.text().length());
-    auto run = constructTextRun(text.stringView(offset, stop), style, expansion);
+    auto run = constructTextRun(text.stringView(offset, stop), style);
     // Measure with the same direction and override as inline layout, see Layout::TextUtil::width().
     if (auto direction = Layout::TextUtil::overridingDirection(text)) {
         run.setDirection(*direction);
@@ -2472,14 +2472,14 @@ TextRun RenderBlock::constructTextRun(const RenderText& text, unsigned offset, u
     return run;
 }
 
-TextRun RenderBlock::constructTextRun(std::span<const Latin1Character> characters, const Style::ComputedStyle& style, ExpansionBehavior expansion)
+TextRun RenderBlock::constructTextRun(std::span<const Latin1Character> characters, const Style::ComputedStyle& style)
 {
-    return constructTextRun(StringView { characters }, style, expansion);
+    return constructTextRun(StringView { characters }, style);
 }
 
-TextRun RenderBlock::constructTextRun(std::span<const char16_t> characters, const Style::ComputedStyle& style, ExpansionBehavior expansion)
+TextRun RenderBlock::constructTextRun(std::span<const char16_t> characters, const Style::ComputedStyle& style)
 {
-    return constructTextRun(StringView { characters }, style, expansion);
+    return constructTextRun(StringView { characters }, style);
 }
 
 bool RenderBlock::hasDefiniteLogicalHeightForPercentageResolutionFromStyle() const

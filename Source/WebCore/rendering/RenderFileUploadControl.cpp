@@ -94,11 +94,11 @@ std::pair<LayoutUnit, LayoutUnit> RenderFileUploadControl::computeIntrinsicLogic
     CheckedRef style = this->style();
     auto& font = style->fontCascade();
     // FIXME: Remove the need for this const_cast by making constructTextRun take a const RenderObject*.
-    auto characterTextRun = constructTextRun(characterAsString, style, ExpansionBehavior::allowRightOnly());
+    auto characterTextRun = constructTextRun(characterAsString, style);
     float minDefaultLabelWidth = defaultWidthNumChars * font.width(characterTextRun);
 
     const String label = theme().fileListDefaultLabel(inputElement().multiple());
-    auto labelTextRun = constructTextRun(label, style, ExpansionBehavior::allowRightOnly());
+    auto labelTextRun = constructTextRun(label, style);
     float defaultLabelWidth = font.width(labelTextRun);
     if (RefPtr button = uploadButton()) {
         if (CheckedPtr buttonRenderer = dynamicDowncast<RenderBox>(button->renderer()))

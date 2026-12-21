@@ -656,12 +656,7 @@ void SVGTextBoxPainter::paintText(const Style::ComputedStyle& style, const Style
 
 TextRun constructTextRun(StringView text, TextDirection direction, const Style::ComputedStyle& style)
 {
-    TextRun run(text,
-        0, /* xPos, only relevant with allowTabs=true */
-        0, /* padding, only relevant for justified text, not relevant for SVG */
-        ExpansionBehavior::allowRightOnly(),
-        direction,
-        style.rtlOrdering() == Order::Visual /* directionalOverride */);
+    TextRun run { text, { .direction = direction, .directionalOverride = style.rtlOrdering() == Order::Visual } };
 
     // We handle letter & word spacing ourselves.
     run.disableSpacing();

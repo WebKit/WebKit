@@ -625,7 +625,7 @@ static void truncateBlockEllipsisForTextOverflow(InlineDisplay::Line::Ellipsis& 
     // what is left of runs in the other direction is isolated, so that the line's direction lays them out in that order again.
     auto availableWidth = (isLeftToRight ? lineBoxPhysicalRight - ellipsisPhysicalLeft : ellipsisPhysicalRight - lineBoxPhysicalLeft) - fontCascade.width(textOverflowText);
     auto lineDirection = isLeftToRight ? TextDirection::LTR : TextDirection::RTL;
-    auto subruns = TextRun { StringView { blockEllipsis.text }, 0, 0, ExpansionBehavior::defaultBehavior(), lineDirection }.visuallyOrderedSubruns();
+    auto subruns = TextRun { StringView { blockEllipsis.text }, { .direction = lineDirection } }.visuallyOrderedSubruns();
     if (!isLeftToRight)
         subruns.reverse();
     StringBuilder textBuilder;

@@ -134,20 +134,13 @@ public:
     bool createsNewFormattingContext() const;
     static bool createsNewFormattingContext(const RenderBlock&, const Style::ComputedStyle&);
 
-    static TextRun constructTextRun(StringView, const Style::ComputedStyle&,
-        ExpansionBehavior = ExpansionBehavior::defaultBehavior(), TextRunFlags = DefaultTextRunFlags);
-    static TextRun constructTextRun(const String&, const Style::ComputedStyle&,
-        ExpansionBehavior = ExpansionBehavior::defaultBehavior(), TextRunFlags = DefaultTextRunFlags);
-    static TextRun constructTextRun(const AtomString&, const Style::ComputedStyle&,
-        ExpansionBehavior = ExpansionBehavior::defaultBehavior(), TextRunFlags = DefaultTextRunFlags);
-    static TextRun constructTextRun(const RenderText&, const Style::ComputedStyle&,
-        ExpansionBehavior = ExpansionBehavior::defaultBehavior());
-    static TextRun constructTextRun(const RenderText&, unsigned offset, unsigned length, const Style::ComputedStyle&,
-        ExpansionBehavior = ExpansionBehavior::defaultBehavior());
-    static TextRun constructTextRun(std::span<const Latin1Character> characters, const Style::ComputedStyle&,
-        ExpansionBehavior = ExpansionBehavior::defaultBehavior());
-    static TextRun constructTextRun(std::span<const char16_t> characters, const Style::ComputedStyle&,
-        ExpansionBehavior = ExpansionBehavior::defaultBehavior());
+    static TextRun constructTextRun(StringView, const Style::ComputedStyle&, TextRunFlags = DefaultTextRunFlags);
+    static TextRun constructTextRun(const String&, const Style::ComputedStyle&, TextRunFlags = DefaultTextRunFlags);
+    static TextRun constructTextRun(const AtomString&, const Style::ComputedStyle&, TextRunFlags = DefaultTextRunFlags);
+    static TextRun constructTextRun(const RenderText&, const Style::ComputedStyle&);
+    static TextRun constructTextRun(const RenderText&, unsigned offset, unsigned length, const Style::ComputedStyle&);
+    static TextRun constructTextRun(std::span<const Latin1Character> characters, const Style::ComputedStyle&);
+    static TextRun constructTextRun(std::span<const char16_t> characters, const Style::ComputedStyle&);
 
     NODELETE LayoutUnit paginationStrut() const;
     void setPaginationStrut(LayoutUnit);

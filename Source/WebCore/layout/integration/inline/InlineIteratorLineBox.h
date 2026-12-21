@@ -416,8 +416,7 @@ inline TextRun LineBox::ellipsisText() const
 {
     ASSERT(hasEllipsis());
 
-    return TextRun { lineEllipsis().text.string(), 0, 0, ExpansionBehavior::defaultBehavior(),
-        line().isLeftToRightInlineDirection() ? TextDirection::LTR : TextDirection::RTL };
+    return TextRun { lineEllipsis().text.string(), { .direction = line().isLeftToRightInlineDirection() ? TextDirection::LTR : TextDirection::RTL } };
 }
 
 inline float LineBox::contentLogicalLeft() const
