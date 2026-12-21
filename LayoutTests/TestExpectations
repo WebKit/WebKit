@@ -2723,9 +2723,6 @@ imported/w3c/web-platform-tests/infrastructure/testdriver/actions/penPointerEven
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/penPointerEvents.html [ Skip ]
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/touchPointerEventProperties.html [ Skip ]
 
-# WPT testdriver: send_keys() in testdriver-vendor.js does not attach the file to an <input type=file>, so the upload is empty.
-imported/w3c/web-platform-tests/infrastructure/testdriver/file_upload.sub.html [ Skip ]
-
 # WPT testdriver: testdriver-vendor.js ignores a pause-only action source, so the measured delay is 0.
 imported/w3c/web-platform-tests/infrastructure/testdriver/actions/pause.html [ Skip ]
 
