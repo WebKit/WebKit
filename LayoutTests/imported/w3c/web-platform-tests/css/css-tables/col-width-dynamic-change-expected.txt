@@ -1,0 +1,6 @@
+PASS Removing an earlier cell moves a cell out of a fixed-width column
+PASS Reducing a column's span moves a cell out of a fixed-width column
+PASS Inserting an earlier column moves a cell out of a fixed-width column
+PASS Shrinking a column's width shrinks the cell
+PASS Removing an earlier cell moves a spanning cell off one of its fixed-width columns
+

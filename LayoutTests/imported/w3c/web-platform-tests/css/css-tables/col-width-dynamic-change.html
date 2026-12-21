@@ -1,0 +1,72 @@
+<!doctype html>
+<title>Dynamic changes to a cell's &lt;col&gt; are reflected in the column width</title>
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#computing-column-measures">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  table { border-spacing: 0; }
+  td { padding: 0; }
+  td div { width: 20px; height: 10px; }
+</style>
+<table id="removeCell">
+  <col><col style="width: 300px"><col>
+  <tr><td><div></div></td><td id="removeCellTarget"><div></div></td><td><div></div></td></tr>
+</table>
+<table id="changeSpan">
+  <col id="changeSpanCol" span="2" style="width: 150px"><col>
+  <tr><td><div></div></td><td id="changeSpanTarget"><div></div></td><td><div></div></td></tr>
+</table>
+<table id="insertCol">
+  <col id="insertColCol" style="width: 300px"><col><col>
+  <tr><td id="insertColTarget"><div></div></td><td><div></div></td><td><div></div></td></tr>
+</table>
+<table id="changeColWidth">
+  <col id="changeColWidthCol" style="width: 300px"><col>
+  <tr><td id="changeColWidthTarget"><div></div></td><td><div></div></td></tr>
+</table>
+<table id="moveSpanningCell">
+  <col><col style="width: 150px"><col style="width: 150px"><col>
+  <tr><td><div></div></td><td id="moveSpanningCellTarget" colspan="2"><div></div></td><td><div></div></td></tr>
+  <tr><td><div></div></td></tr>
+</table>
+<script>
+  test(() => {
+    let target = document.getElementById("removeCellTarget");
+    document.body.offsetTop;
+    assert_equals(target.offsetWidth, 300);
+    document.querySelector("#removeCell td").remove();
+    assert_equals(target.offsetWidth, 20, "cell moved under an auto column");
+  }, "Removing an earlier cell moves a cell out of a fixed-width column");
+
+  test(() => {
+    let target = document.getElementById("changeSpanTarget");
+    document.body.offsetTop;
+    assert_equals(target.offsetWidth, 150);
+    document.getElementById("changeSpanCol").span = 1;
+    assert_equals(target.offsetWidth, 20, "cell is no longer covered by the fixed-width column");
+  }, "Reducing a column's span moves a cell out of a fixed-width column");
+
+  test(() => {
+    let target = document.getElementById("insertColTarget");
+    document.body.offsetTop;
+    assert_equals(target.offsetWidth, 300);
+    document.getElementById("insertColCol").before(document.createElement("col"));
+    assert_equals(target.offsetWidth, 20, "cell is now under the inserted auto column");
+  }, "Inserting an earlier column moves a cell out of a fixed-width column");
+
+  test(() => {
+    let target = document.getElementById("changeColWidthTarget");
+    document.body.offsetTop;
+    assert_equals(target.offsetWidth, 300);
+    document.getElementById("changeColWidthCol").style.width = "50px";
+    assert_equals(target.offsetWidth, 50, "column shrinks to the new width");
+  }, "Shrinking a column's width shrinks the cell");
+
+  test(() => {
+    let target = document.getElementById("moveSpanningCellTarget");
+    document.body.offsetTop;
+    assert_equals(target.offsetWidth, 300);
+    document.querySelector("#moveSpanningCell td").remove();
+    assert_equals(target.offsetWidth, 170, "spanning cell now covers a 20px auto column and a 150px column");
+  }, "Removing an earlier cell moves a spanning cell off one of its fixed-width columns");
+</script>

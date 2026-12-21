@@ -1514,22 +1514,8 @@ void StyleChangeInvalidation::invalidateAsTablePartAfterChange(const Style::Comp
             return;
         }
 
-        if (column) {
-            if (!table || oldStyle.width() == newStyle->width())
-                return;
-            table->recalcSectionsIfNeeded();
-            for (CheckedRef section : childrenOfType<RenderTableSection>(*table)) {
-                unsigned nEffCols = table->numEffCols();
-                for (unsigned j = 0; j < nEffCols; j++) {
-                    unsigned rowCount = section->numRows();
-                    for (unsigned i = 0; i < rowCount; i++) {
-                        if (CheckedPtr primaryCell = section->primaryCellAt(i, j))
-                            primaryCell->invalidateContentLogicalWidths();
-                    }
-                }
-            }
+        if (column)
             return;
-        }
 
         if (!cell)
             return;
