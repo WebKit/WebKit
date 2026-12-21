@@ -124,6 +124,19 @@ struct WKWebExtensionAPIRuntimeTests {
         ],
     ]
 
+    private let runtimeModuleServiceWorkerManifest: [String: Any] = [
+        "manifest_version": 3,
+
+        "name": "Runtime Test",
+        "description": "Runtime Test",
+        "version": "1",
+
+        "background": [
+            "service_worker": "background.js",
+            "type": "module",
+        ],
+    ]
+
     private let externallyConnectableManifest: [String: Any] = [
         "manifest_version": 3,
 
@@ -1144,6 +1157,62 @@ struct WKWebExtensionAPIRuntimeTests {
             )
             try await manager.run()
         }
+    }
+
+    @Test
+    func structuredCloneOfCryptoKeyInServiceWorker() async throws {
+        let backgroundScript = """
+            const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])
+            const clonedKey = structuredClone(key)
+
+            browser.test.assertEq(clonedKey.type, 'secret', 'The cloned key should be a secret key')
+            browser.test.assertEq(clonedKey.algorithm.name, 'AES-GCM', 'The cloned key should keep its algorithm')
+
+            const initializationVector = crypto.getRandomValues(new Uint8Array(12))
+            const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: initializationVector }, key, new TextEncoder().encode('Hello'))
+            const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: initializationVector }, clonedKey, encrypted)
+            browser.test.assertEq(new TextDecoder().decode(decrypted), 'Hello', 'The cloned key should decrypt what the original encrypted')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRun(manifest: runtimeModuleServiceWorkerManifest, backgroundScript: backgroundScript)
+    }
+
+    @Test
+    func storedCryptoKeyInServiceWorkerIndexedDB() async throws {
+        let backgroundScript = """
+            const key = await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, true, ['sign', 'verify'])
+
+            const database = await new Promise((resolve, reject) => {
+              const request = indexedDB.open('keys', 1)
+              request.onupgradeneeded = () => request.result.createObjectStore('keys')
+              request.onsuccess = () => resolve(request.result)
+              request.onerror = () => reject(request.error)
+            })
+
+            await new Promise((resolve, reject) => {
+              const request = database.transaction('keys', 'readwrite').objectStore('keys').put(key, 'signing')
+              request.onsuccess = () => resolve()
+              request.onerror = () => reject(request.error)
+            })
+
+            const storedKey = await new Promise((resolve, reject) => {
+              const request = database.transaction('keys', 'readonly').objectStore('keys').get('signing')
+              request.onsuccess = () => resolve(request.result)
+              request.onerror = () => reject(request.error)
+            })
+
+            browser.test.assertEq(storedKey.type, 'secret', 'The stored key should be a secret key')
+
+            const data = new TextEncoder().encode('Hello')
+            const signature = await crypto.subtle.sign('HMAC', key, data)
+            browser.test.assertTrue(await crypto.subtle.verify('HMAC', storedKey, signature, data), 'The stored key should verify what the original signed')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRun(manifest: runtimeModuleServiceWorkerManifest, backgroundScript: backgroundScript)
     }
 
     @Test
