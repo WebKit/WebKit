@@ -2835,3 +2835,4 @@ webkit.org/b/337132 http/wpt/css/css-page/cross-site-iframe-print-media-print.su
 webkit.org/b/337136 http/tests/site-isolation/scrolling/wheel-scroll-listbox-in-cross-site-iframe.html [ Pass Failure ]
 webkit.org/b/336924 [ Tahoe+ arm64 ] fast/forms/form-control-refresh/spinbutton-window-inactive-state-light-mode.html [ Pass ImageOnlyFailure ]
 webkit.org/b/337143 http/tests/site-isolation/move-cross-site-iframe-without-resizing.html [ Pass Failure ]
+webkit.org/b/337145 http/tests/site-isolation/edge-sampling-cross-site-iframe-top-locked.html [ Pass Failure ]
