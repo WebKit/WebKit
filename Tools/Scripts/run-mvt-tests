@@ -497,7 +497,7 @@ def run_mvt_tsuites(mvtwebdriver_runner, mvtresultsexpectations_parser, suites, 
         _log.info(f"{'-':>4} {total_new_tests} tests are NEW tests (found but not tracked in expectations).")
         should_advice_update_expectations = True
     if should_advice_update_expectations and not will_update_expectations:
-        log.info('Pass the flag "--update-expectations" to update the expectations')
+        _log.info('Pass the flag "--update-expectations" to update the expectations')
     return total_unexpected_failures
 
 
@@ -558,7 +558,7 @@ def main(argument_list):
         mvtwebdriver_runner.start_driver()
         mvtresultsexpectations_parser = MVTResultsExpectationsParser(args.platform, args.configuration, args.update_expectations, args.reset_expectations)
         suites = TEST_SUITES if args.suite is None else [args.suite]
-        exit_code = run_mvt_tsuites(mvtwebdriver_runner, mvtresultsexpectations_parser, suites, args.retry_unexpected_failures, args.timeout_to_load or args.timeout_to_run )
+        exit_code = run_mvt_tsuites(mvtwebdriver_runner, mvtresultsexpectations_parser, suites, args.retry_unexpected_failures, args.update_expectations or args.reset_expectations)
         did_ran_all_suites = len(suites) == len(TEST_SUITES)
         mvtresultsexpectations_parser.maybe_update_expectations(did_ran_all_suites)
     except ReadTimeoutError as e:
