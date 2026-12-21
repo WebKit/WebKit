@@ -341,6 +341,9 @@ void ProvisionalPageProxy::initializeWebPage(RefPtr<API::WebsitePolicies>&& webs
                 m_webPageID = existingRemotePageProxy->pageID();
                 m_siteOfTakenOverRemotePage = existingRemotePageProxy->site();
                 m_mainFrame = existingRemotePageProxy->page()->mainFrame();
+#if PLATFORM(GTK) || PLATFORM(WPE)
+                m_accessibilityPlugID = existingRemotePageProxy->accessibilityPlugID();
+#endif
                 m_messageReceiverRegistration.stopReceivingMessages();
                 m_messageReceiverRegistration.transferMessageReceivingFrom(existingRemotePageProxy->messageReceiverRegistration(), *this, *this);
                 existingRemotePageProxy->setDrawingArea(nullptr);
