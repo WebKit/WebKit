@@ -1,3 +1,0 @@
-
-FAIL TestDriver actions: element timing assert_true: Timed out waiting for click expected true got false
-
