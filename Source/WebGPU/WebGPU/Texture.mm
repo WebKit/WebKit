@@ -3097,7 +3097,7 @@ NSString* Texture::errorValidatingTextureViewCreation(const ResolvedTextureViewD
 
     auto endArrayLayer = checkedSum<uint32_t>(descriptor.baseArrayLayer, descriptor.arrayLayerCount);
     if (endArrayLayer.hasOverflowed() || endArrayLayer.value() > arrayLayerCount())
-        return ERROR_STRING([NSString stringWithFormat:@"endArrayLayer(%u) is not valid. Base texture array count is %u", endArrayLayer.value(), arrayLayerCount()]);
+        return ERROR_STRING([NSString stringWithFormat:@"endArrayLayer(%llu) is not valid. Base texture array count is %u", static_cast<unsigned long long>(descriptor.baseArrayLayer) + descriptor.arrayLayerCount, arrayLayerCount()]);
 
     if (m_sampleCount > 1) {
         if (descriptor.dimension != WebGPU::TextureViewDimension::_2d)

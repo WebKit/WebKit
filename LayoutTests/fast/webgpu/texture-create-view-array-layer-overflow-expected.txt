@@ -1,0 +1,18 @@
+Tests that GPUTexture.createView() rejects uint32-overflowing baseArrayLayer + arrayLayerCount and baseMipLevel + mipLevelCount with a validation error without crashing the GPU process.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS 2d baseArrayLayer 0xFFFFFFFF (implicit count 1): rejected with validation error
+PASS 2d baseArrayLayer 0xFFFFFFFE count 2: rejected with validation error
+PASS 2d baseArrayLayer 0xFFFFFFF0 count 0x10: rejected with validation error
+PASS 2d baseArrayLayer 0xFFFFFFFE (non-wrapping): rejected with validation error
+PASS cube baseArrayLayer 0xFFFFFFFA (implicit count 6): rejected with validation error
+PASS 3d baseArrayLayer 0xFFFFFFFF: rejected with validation error
+PASS 2d baseMipLevel 0xFFFFFFFF: rejected with validation error
+PASS 2d baseMipLevel 0xFFFFFFFE mipLevelCount 2: rejected with validation error
+PASS valid 2d view succeeded after overflow probes
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
