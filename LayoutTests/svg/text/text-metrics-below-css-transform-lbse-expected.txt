@@ -1,0 +1,9 @@
+XXXXX
+XXXXX
+XXXXX
+XXXXX
+PASS: plain is 80x16
+PASS: inScaledDiv is 80x16
+PASS: inTinyDiv is 80x16
+PASS: inScaledSVG is 80x16
+

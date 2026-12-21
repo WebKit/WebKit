@@ -136,23 +136,9 @@ public:
 
     float calculateScreenFontSizeScalingFactor() const
     {
-        // Walk up the render tree, accumulating transforms
-        CheckedPtr layer = m_renderer->enclosingLayer();
-
-        RenderLayer* stopAtLayer = nullptr;
-        while (layer) {
-            // We can stop at compositing layers, to match the backing resolution.
-            if (layer->isComposited()) {
-                stopAtLayer = layer.get();
-                break;
-            }
-
-            layer = layer->parent();
-        }
-
-        // TrackSVGScreenCTMMatrix deliberately produces a zoom independent matrix (getScreenCTM() semantics),
-        // whereas the scaling factor has to match the actual on-screen resolution -- re-apply the zoom.
-        auto ctm = computeAccumulatedTransform(stopAtLayer ? &stopAtLayer->renderer() : nullptr, TransformState::TrackSVGScreenCTMMatrix);
+        // Like for HTML text, the CSS transforms of the outermost <svg> and its ancestors do not affect the font size.
+        // computeTransformToSVGRoot() is zoom independent, but the font size is not, so apply the zoom again.
+        auto ctm = computeTransformToSVGRoot();
         ctm.scale(m_renderer->documentState().deviceScaleFactor);
         ctm.scale(m_renderer->style().usedZoom());
         return narrowPrecisionToFloat(std::hypot(ctm.xScale(), ctm.yScale()) / std::numbers::sqrt2);

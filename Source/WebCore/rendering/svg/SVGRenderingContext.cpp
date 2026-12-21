@@ -219,9 +219,22 @@ NODELETE static AffineTransform& currentContentTransformation()
     return s_currentContentTransformation;
 }
 
+static CheckedPtr<const RenderObject> accumulateTransformsUpToSVGRoot(const RenderObject& renderer, AffineTransform& transform)
+{
+    for (CheckedPtr<const RenderObject> ancestor = &renderer; ancestor; ancestor = ancestor->parent()) {
+        transform = ancestor->localToParentTransform() * transform;
+        if (ancestor->isRenderOrLegacyRenderSVGRoot())
+            return ancestor;
+    }
+    return nullptr;
+}
+
 float SVGRenderingContext::calculateScreenFontSizeScalingFactor(const RenderObject& renderer)
 {
-    AffineTransform ctm = calculateTransformationToOutermostCoordinateSystem(renderer);
+    // Like for HTML text, the CSS transforms of the outermost <svg> and its ancestors do not affect the font size.
+    AffineTransform ctm = currentContentTransformation();
+    accumulateTransformsUpToSVGRoot(renderer, ctm);
+    ctm.scale(renderer.documentState().deviceScaleFactor);
     return narrowPrecisionToFloat(std::hypot(ctm.xScale(), ctm.yScale()) / std::numbers::sqrt2);
 }
 
@@ -230,17 +243,10 @@ AffineTransform SVGRenderingContext::calculateTransformationToOutermostCoordinat
     AffineTransform absoluteTransform = currentContentTransformation();
 
     float deviceScaleFactor = renderer.documentState().deviceScaleFactor;
-    // Walk up the render tree, accumulating SVG transforms.
-    CheckedPtr<const RenderObject> ancestor = &renderer;
-    while (ancestor) {
-        absoluteTransform = ancestor->localToParentTransform() * absoluteTransform;
-        if (ancestor->isRenderOrLegacyRenderSVGRoot())
-            break;
-        ancestor = ancestor->parent();
-    }
+    auto svgRoot = accumulateTransformsUpToSVGRoot(renderer, absoluteTransform);
 
     // Continue walking up the layer tree, accumulating CSS transforms.
-    CheckedPtr layer = ancestor ? ancestor->enclosingLayer() : nullptr;
+    CheckedPtr layer = svgRoot ? svgRoot->enclosingLayer() : nullptr;
     while (layer) {
         if (TransformationMatrix* layerTransform = layer->transform())
             absoluteTransform = layerTransform->toAffineTransform() * absoluteTransform;

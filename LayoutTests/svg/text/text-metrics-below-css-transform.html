@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body { margin: 0; }
+div { width: 200px; height: 50px; transform-origin: 0 0; }
+text { font-family: Ahem; font-size: 16px; }
+</style>
+</head>
+<body>
+<div><svg width="200" height="50"><text id="plain" x="10" y="20">XXXXX</text></svg></div>
+<div style="transform: scale(0.3)"><svg width="200" height="50"><text id="inScaledDiv" x="10" y="20">XXXXX</text></svg></div>
+<div style="transform: scale(0.01)"><svg width="200" height="50"><text id="inTinyDiv" x="10" y="20">XXXXX</text></svg></div>
+<div><svg width="200" height="50" style="transform: scale(0.3)"><text id="inScaledSVG" x="10" y="20">XXXXX</text></svg></div>
+<pre id="log"></pre>
+<script>
+// Tests that CSS transforms on the outermost <svg> and its ancestors do not change how SVG text is measured.
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+for (const id of ["plain", "inScaledDiv", "inTinyDiv", "inScaledSVG"]) {
+    const text = document.getElementById(id);
+    text.getBBox();
+    // Measure again, now that the transforms of all ancestors are known.
+    text.setAttribute("transform", "scale(1)");
+    const box = text.getBBox();
+    const pass = box.width == 80 && box.height == 16;
+    log.textContent += `${pass ? "PASS" : "FAIL"}: ${id} is ${box.width}x${box.height}\n`;
+}
+</script>
+</body>
+</html>

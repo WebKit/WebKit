@@ -4403,8 +4403,6 @@ imported/w3c/web-platform-tests/css/css-view-transitions/navigation/mismatched-s
 
 imported/w3c/web-platform-tests/css/css-view-transitions/navigation/skip-outbound-vt-before-reveal.html [ Failure Pass ]
 
-imported/w3c/web-platform-tests/svg/text/reftests/transform-dynamic-change.html [ ImageOnlyFailure ]
-
 # Kerning for SVG not working as expected.
 webkit.org/b/156148 fast/text/svg-font-face-with-kerning.html [ Failure ]
 webkit.org/b/156148 svg/custom/glyph-selection-lang-attribute.svg [ Failure ]
