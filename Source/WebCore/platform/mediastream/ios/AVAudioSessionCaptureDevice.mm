@@ -79,10 +79,10 @@ AVAudioSessionCaptureDevice::AVAudioSessionCaptureDevice(const String& persisten
 AVAudioSessionCaptureDevice AVAudioSessionCaptureDevice::isolatedCopy() &&
 {
     return {
-        WTF::move(m_persistentId).isolatedCopy(),
+        WTF::move(m_persistentId),
         m_type,
-        WTF::move(m_label).isolatedCopy(),
-        WTF::move(m_groupId).isolatedCopy(),
+        WTF::move(m_label),
+        WTF::move(m_groupId),
         m_enabled,
         m_default,
         m_isMockDevice,

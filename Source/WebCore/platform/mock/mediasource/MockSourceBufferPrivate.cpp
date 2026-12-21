@@ -125,7 +125,7 @@ public:
 
 private:
     MockMediaDescription(const MockTrackBox& box)
-        : MediaDescription(box.codec().isolatedCopy())
+        : MediaDescription(String { box.codec() })
         , m_box(box)
     {
     }

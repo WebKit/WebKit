@@ -357,7 +357,7 @@ void WorkerSWClientConnection::getNotifications(const URL& serviceWorkerRegistra
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_getNotificationsCallbacks.add(requestIdentifier, WTF::move(callback));
 
-    callOnMainThread([thread = m_thread, requestIdentifier, serviceWorkerRegistrationURL, tag = tag.isolatedCopy()] mutable {
+    callOnMainThread([thread = m_thread, requestIdentifier, serviceWorkerRegistrationURL, tag] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->getNotifications(serviceWorkerRegistrationURL, tag, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
             thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
@@ -406,7 +406,7 @@ void WorkerSWClientConnection::setNavigationPreloadHeaderValue(ServiceWorkerRegi
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_voidCallbacks.add(requestIdentifier, WTF::move(callback));
 
-    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, headerValue = WTF::move(headerValue).isolatedCopy()]() mutable {
+    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, headerValue = WTF::move(headerValue)] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->setNavigationPreloadHeaderValue(registrationIdentifier, WTF::move(headerValue), [thread = WTF::move(thread), requestIdentifier](auto&& result) {
             thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
@@ -438,7 +438,7 @@ void WorkerSWClientConnection::startBackgroundFetch(ServiceWorkerRegistrationIde
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_backgroundFetchInformationCallbacks.add(requestIdentifier, WTF::move(callback));
 
-    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier = backgroundFetchIdentifier.isolatedCopy(), requests = crossThreadCopy(WTF::move(requests)), options = WTF::move(options)] mutable {
+    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier, requests = crossThreadCopy(WTF::move(requests)), options = WTF::move(options)] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->startBackgroundFetch(registrationIdentifier, backgroundFetchIdentifier, WTF::move(requests), WTF::move(options), [thread = WTF::move(thread), requestIdentifier](auto&& result) {
             thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
@@ -454,7 +454,7 @@ void WorkerSWClientConnection::backgroundFetchInformation(ServiceWorkerRegistrat
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_backgroundFetchInformationCallbacks.add(requestIdentifier, WTF::move(callback));
 
-    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier = backgroundFetchIdentifier.isolatedCopy()]() mutable {
+    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->backgroundFetchInformation(registrationIdentifier, backgroundFetchIdentifier, [thread = WTF::move(thread), requestIdentifier](auto&& result) {
             thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
@@ -486,7 +486,7 @@ void WorkerSWClientConnection::abortBackgroundFetch(ServiceWorkerRegistrationIde
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_abortBackgroundFetchCallbacks.add(requestIdentifier, WTF::move(callback));
 
-    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier = backgroundFetchIdentifier.isolatedCopy()]() mutable {
+    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->abortBackgroundFetch(registrationIdentifier, backgroundFetchIdentifier, [thread = WTF::move(thread), requestIdentifier](bool result) {
             thread->runLoop().postTaskForMode([requestIdentifier, result](auto& scope) mutable {
@@ -502,7 +502,7 @@ void WorkerSWClientConnection::matchBackgroundFetch(ServiceWorkerRegistrationIde
     auto requestIdentifier = SWClientRequestIdentifier::generate();
     m_matchBackgroundFetchCallbacks.add(requestIdentifier, WTF::move(callback));
 
-    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier = backgroundFetchIdentifier.isolatedCopy(), recordOptions = WTF::move(recordOptions).isolatedCopy()]() mutable {
+    callOnMainThread([thread = m_thread, requestIdentifier, registrationIdentifier, backgroundFetchIdentifier, recordOptions = WTF::move(recordOptions).isolatedCopy()] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->matchBackgroundFetch(registrationIdentifier, backgroundFetchIdentifier, WTF::move(recordOptions), [thread = WTF::move(thread), requestIdentifier](auto&& result) {
             thread->runLoop().postTaskForMode([requestIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {

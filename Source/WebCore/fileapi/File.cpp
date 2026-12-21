@@ -57,7 +57,7 @@ static void addRegisteredPath(const String& path)
     if (path.isEmpty())
         return;
     Locker locker { registeredPathsLock };
-    registeredPaths().add(path.isolatedCopy());
+    registeredPaths().add(path);
 }
 
 bool File::wasPathRegisteredByThisProcess(const String& path)
@@ -181,7 +181,7 @@ void File::computeNameAndContentType(const String& path, const String& nameOverr
     effectiveName = nameOverride.isEmpty() ? FileSystem::pathFileName(path.impl()) : nameOverride;
     if (auto extension = FileSystem::pathExtension(effectiveName); !extension.isEmpty()) {
         callOnMainThreadAndWait([&effectiveContentType, &extension] {
-            effectiveContentType = MIMETypeRegistry::mimeTypeForExtension(extension).isolatedCopy();
+            effectiveContentType = MIMETypeRegistry::mimeTypeForExtension(extension);
         });
     }
 }

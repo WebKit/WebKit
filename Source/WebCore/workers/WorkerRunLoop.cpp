@@ -459,7 +459,7 @@ void WorkerDedicatedRunLoop::Task::performTask(WorkerOrWorkletGlobalScope* conte
 
 WorkerDedicatedRunLoop::Task::Task(ScriptExecutionContext::Task&& task, const String& mode)
     : m_task(WTF::move(task))
-    , m_mode(mode.isolatedCopy())
+    , m_mode(mode)
 {
 }
 

@@ -45,7 +45,7 @@ public:
         copy.expectedContentLength = expectedContentLength;
 
         for (const auto& header : headers)
-            copy.headers.append(header.isolatedCopy());
+            copy.headers.append(header);
 
         copy.proxyUrl = proxyUrl;
         copy.availableHttpAuth = availableHttpAuth;

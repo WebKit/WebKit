@@ -164,7 +164,7 @@ Ref<DataSegment> BlobRegistryImpl::createDataSegment(Vector<uint8_t>&& movedData
     static uint64_t blobMappingFileCounter;
 
     String filePath = FileSystem::pathByAppendingComponent(m_fileDirectory, makeString("mapping-file-"_s, ++blobMappingFileCounter, ".blob"_s));
-    registryQueueSingleton().dispatch([blobData = Ref { blobData }, data, filePath = WTF::move(filePath).isolatedCopy()]() mutable {
+    registryQueueSingleton().dispatch([blobData = Ref { blobData }, data, filePath = WTF::move(filePath)] mutable {
         auto mappedFileData = storeInMappedFileData(filePath, data->span());
         if (!mappedFileData)
             return;
@@ -346,7 +346,7 @@ static WorkQueue& blobUtilityQueueSingleton()
 bool BlobRegistryImpl::populateBlobsForFileWriting(const Vector<String>& blobURLs, Vector<BlobForFileWriting>& blobsForWriting)
 {
     for (auto& url : blobURLs) {
-        blobsForWriting.append({ .blobURL = url.isolatedCopy(), .filePathsOrDataBuffers = { } });
+        blobsForWriting.append({ .blobURL = url, .filePathsOrDataBuffers = { } });
 
         RefPtr blobData = blobDataFromURL({ { }, url.impl() });
         if (!blobData)
@@ -358,7 +358,7 @@ bool BlobRegistryImpl::populateBlobsForFileWriting(const Vector<String>& blobURL
                     blobsForWriting.last().filePathsOrDataBuffers.append(data);
                 },
                 [&](BlobDataFileReference& file) {
-                    blobsForWriting.last().filePathsOrDataBuffers.append(file.path().isolatedCopy());
+                    blobsForWriting.last().filePathsOrDataBuffers.append(file.path());
                 }
             );
         }

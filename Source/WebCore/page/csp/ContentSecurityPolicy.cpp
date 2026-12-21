@@ -142,7 +142,7 @@ void ContentSecurityPolicy::copyStateFrom(const ContentSecurityPolicy* other, Sh
     m_sandboxFlags = other->m_sandboxFlags;
     for (auto& policy : borrow(other->m_policies))
         didReceiveHeader(policy->header(), policy->headerType(), ContentSecurityPolicy::PolicyFrom::Inherited, String { });
-    m_referrer = shouldMakeIsolatedCopy == ShouldMakeIsolatedCopy::Yes ? other->m_referrer.isolatedCopy() : other->m_referrer;
+    m_referrer = shouldMakeIsolatedCopy == ShouldMakeIsolatedCopy::Yes ? other->m_referrer : other->m_referrer;
     m_httpStatusCode = other->m_httpStatusCode;
 }
 

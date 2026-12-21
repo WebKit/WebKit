@@ -101,7 +101,7 @@ void IncomingAudioMediaStreamTrackRendererUnit::addSource(const String& identifi
     bool shouldStart = result.first;
     auto newSources = WTF::move(result.second);
 
-    postTask([this, protectedThis = Ref { *this }, newSources = WTF::move(newSources), shouldStart, deviceID = deviceID.isolatedCopy(), outputDescription]() mutable {
+    postTask([this, protectedThis = Ref { *this }, newSources = WTF::move(newSources), shouldStart, deviceID = String { deviceID }, outputDescription] mutable {
         assertIsCurrent(m_queue.get());
 
         m_renderMixers.ensure(deviceID, [] { return RenderMixer { }; }).iterator->value.inputSources = WTF::move(newSources);
@@ -122,7 +122,7 @@ void IncomingAudioMediaStreamTrackRendererUnit::addSource(const String& identifi
 
         m_renderMixers.ensure(deviceID, [] { return RenderMixer { }; }).iterator->value.mixedSource = mixedSource.ptr();
 
-        callOnMainThread([protectedThis = Ref { *this }, source = WTF::move(mixedSource), deviceID = deviceID.isolatedCopy()]() mutable {
+        callOnMainThread([protectedThis = Ref { *this }, source = WTF::move(mixedSource), deviceID = String { deviceID }] mutable {
             assertIsMainThread();
 
             auto& mixer = protectedThis->m_mixers.ensure(deviceID, [] { return Mixer { }; }).iterator->value;
@@ -159,14 +159,14 @@ void IncomingAudioMediaStreamTrackRendererUnit::removeSource(const String& ident
     bool shouldStop = result.first;
     auto newSources = WTF::move(result.second);
 
-    postTask([this, protectedThis = Ref { *this }, newSources = WTF::move(newSources), shouldStop, deviceID = deviceID.isolatedCopy()]() mutable {
+    postTask([this, protectedThis = Ref { *this }, newSources = WTF::move(newSources), shouldStop, deviceID = String { deviceID }] mutable {
         assertIsCurrent(m_queue.get());
 
         m_renderMixers.ensure(deviceID, [] { return RenderMixer { }; }).iterator->value.inputSources = WTF::move(newSources);
         if (!shouldStop)
             return;
 
-        callOnMainThread([protectedThis = Ref { *this }, deviceID = deviceID.isolatedCopy()]() mutable {
+        callOnMainThread([protectedThis = Ref { *this }, deviceID = String { deviceID }] mutable {
             assertIsMainThread();
 
             auto& mixer = protectedThis->m_mixers.ensure(deviceID, [] { return Mixer { }; }).iterator->value;

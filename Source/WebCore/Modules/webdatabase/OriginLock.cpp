@@ -36,7 +36,7 @@ static String lockFileNameForPath(const String& originPath)
 }
 
 OriginLock::OriginLock(const String& originPath)
-    : m_lockFileName(lockFileNameForPath(originPath).isolatedCopy())
+    : m_lockFileName(lockFileNameForPath(originPath))
 {
 }
 

@@ -716,7 +716,7 @@ void MediaRecorderPrivateEncoder::processVideoEncoderActiveConfiguration(const V
     }
     maybeStartWriter();
     if (configuration.codec.length()) {
-        callOnMainThread([weakThis = ThreadSafeWeakPtr { *this }, codec = configuration.codec.isolatedCopy()]() mutable {
+        callOnMainThread([weakThis = ThreadSafeWeakPtr { *this }, codec = configuration.codec] mutable {
             if (RefPtr protectedThis = weakThis.get()) {
                 assertIsMainThread();
                 protectedThis->m_videoCodecMimeType = WTF::move(codec);

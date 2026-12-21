@@ -49,8 +49,7 @@ std::optional<CryptoAlgorithmIdentifier> CryptoAlgorithmRegistry::identifier(con
 
     Locker locker { m_lock };
 
-    // FIXME: How is it helpful to call isolatedCopy on the argument to find?
-    return m_identifiers.getOptional(name.isolatedCopy());
+    return m_identifiers.getOptional(name);
 }
 
 String CryptoAlgorithmRegistry::name(CryptoAlgorithmIdentifier identifier)
@@ -61,7 +60,7 @@ String CryptoAlgorithmRegistry::name(CryptoAlgorithmIdentifier identifier)
     if (!contructor)
         return { };
 
-    return contructor->first.isolatedCopy();
+    return contructor->first;
 }
 
 RefPtr<CryptoAlgorithm> CryptoAlgorithmRegistry::create(CryptoAlgorithmIdentifier identifier)

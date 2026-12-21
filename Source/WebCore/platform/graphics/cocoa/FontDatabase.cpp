@@ -78,7 +78,7 @@ const FontDatabase::InstalledFontFamily& FontDatabase::collectionForFamily(const
     }();
 
     Locker locker { m_familyNameToFontDescriptorsLock };
-    return *m_familyNameToFontDescriptors.add(folded.isolatedCopy(), WTF::move(installedFontFamily)).iterator->value;
+    return *m_familyNameToFontDescriptors.add(folded, WTF::move(installedFontFamily)).iterator->value;
 }
 
 const FontDatabase::InstalledFont& FontDatabase::fontForPostScriptName(const AtomString& postScriptName)

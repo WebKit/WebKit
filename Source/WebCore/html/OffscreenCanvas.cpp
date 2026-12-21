@@ -92,7 +92,7 @@ DetachedOffscreenCanvas::~DetachedOffscreenCanvas() = default;
 
 std::unique_ptr<DetachedOffscreenCanvas> DetachedOffscreenCanvas::clone() const
 {
-    return makeUnique<DetachedOffscreenCanvas>(m_size, m_originClean, RefPtr { m_placeholderSource }, m_inheritedLanguage.isolatedCopy(), m_inheritedDirection);
+    return makeUnique<DetachedOffscreenCanvas>(m_size, m_originClean, RefPtr { m_placeholderSource }, String { m_inheritedLanguage }, m_inheritedDirection);
 }
 
 RefPtr<PlaceholderRenderingContextSource> DetachedOffscreenCanvas::takePlaceholderSource()
@@ -450,7 +450,7 @@ std::unique_ptr<DetachedOffscreenCanvas> OffscreenCanvas::detach()
 
     m_detached = true;
 
-    auto detached = makeUnique<DetachedOffscreenCanvas>(size(), originClean(), WTF::move(m_placeholderSource), m_inheritedLanguage.string().isolatedCopy(), m_inheritedDirection);
+    auto detached = makeUnique<DetachedOffscreenCanvas>(size(), originClean(), WTF::move(m_placeholderSource), String { m_inheritedLanguage.string() }, m_inheritedDirection);
     setSize(IntSize(0, 0));
     return detached;
 }

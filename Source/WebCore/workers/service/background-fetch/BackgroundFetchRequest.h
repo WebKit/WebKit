@@ -36,8 +36,8 @@
 namespace WebCore {
 
 struct BackgroundFetchRequest {
-    BackgroundFetchRequest isolatedCopy() const & { return { internalRequest.isolatedCopy(), options, guard, httpHeaders, referrer.isolatedCopy(), crossThreadCopy(cspResponseHeaders) }; }
-    BackgroundFetchRequest isolatedCopy() && { return { WTF::move(internalRequest).isolatedCopy(), WTF::move(options), guard, WTF::move(httpHeaders), WTF::move(referrer).isolatedCopy(), crossThreadCopy(WTF::move(cspResponseHeaders)) }; }
+    BackgroundFetchRequest isolatedCopy() const & { return { internalRequest.isolatedCopy(), options, guard, httpHeaders, referrer, crossThreadCopy(cspResponseHeaders) }; }
+    BackgroundFetchRequest isolatedCopy() && { return { WTF::move(internalRequest).isolatedCopy(), WTF::move(options), guard, WTF::move(httpHeaders), WTF::move(referrer), crossThreadCopy(WTF::move(cspResponseHeaders)) }; }
 
     ResourceRequest internalRequest;
     FetchOptions options;

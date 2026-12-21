@@ -65,11 +65,11 @@ WorkerParameters WorkerParameters::isolatedCopy() const
     return {
         scriptURL,
         ownerURL,
-        name.isolatedCopy(),
-        inspectorIdentifier.isolatedCopy(),
-        inspectorBootstrapScript.isolatedCopy(),
-        userAgent.isolatedCopy(),
-        navigatorPlatform.isolatedCopy(),
+        name,
+        inspectorIdentifier,
+        inspectorBootstrapScript,
+        userAgent,
+        navigatorPlatform,
         isOnline,
         contentSecurityPolicyResponseHeaders.isolatedCopy(),
         shouldBypassMainWorldContentSecurityPolicy,
@@ -86,7 +86,7 @@ WorkerParameters WorkerParameters::isolatedCopy() const
         clientIdentifier,
         advancedPrivacyProtections,
         noiseInjectionHashSalt,
-        agentClusterID.isolatedCopy(),
+        agentClusterID,
         networkLoadPolicy.isolatedCopy(),
         isSecureContext,
         hasUnpartitionedStorageAccess,
@@ -118,7 +118,7 @@ WorkerThreadStartupData::WorkerThreadStartupData(const WorkerParameters& other, 
 }
 
 WorkerThread::WorkerThread(const WorkerParameters& params, const ScriptBuffer& sourceCode, WorkerLoaderProxy& workerLoaderProxy, WorkerDebuggerProxy& workerDebuggerProxy, WorkerReportingProxy& workerReportingProxy, WorkerBadgeProxy& badgeProxy, WorkerThreadStartMode startMode, const SecurityOrigin& topOrigin, IDBClient::IDBConnectionProxy* connectionProxy, SocketProvider* socketProvider, JSC::RuntimeFlags runtimeFlags)
-    : WorkerOrWorkletThread(params.inspectorIdentifier.isolatedCopy(), params.workerThreadMode)
+    : WorkerOrWorkletThread(params.inspectorIdentifier, params.workerThreadMode)
     , m_workerLoaderProxy(&workerLoaderProxy)
     , m_workerDebuggerProxy(&workerDebuggerProxy)
     , m_workerReportingProxy(&workerReportingProxy)

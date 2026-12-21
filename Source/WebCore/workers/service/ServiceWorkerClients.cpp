@@ -57,7 +57,7 @@ void ServiceWorkerClients::get(ScriptExecutionContext& context, const String& id
 {
     auto serviceWorkerIdentifier = downcast<ServiceWorkerGlobalScope>(context).thread()->identifier();
 
-    callOnMainThread([promiseIdentifier = addPendingPromise(WTF::move(promise)), serviceWorkerIdentifier, id = id.isolatedCopy()] () {
+    callOnMainThread([promiseIdentifier = addPendingPromise(WTF::move(promise)), serviceWorkerIdentifier, id] {
         Ref connection = *SWContextManager::singleton().connection();
         connection->findClientByVisibleIdentifier(serviceWorkerIdentifier, id, [promiseIdentifier, serviceWorkerIdentifier]<typename ClientData> (ClientData&& clientData) {
             SWContextManager::singleton().postTaskToServiceWorker(serviceWorkerIdentifier, [promiseIdentifier, data = crossThreadCopy(std::forward<ClientData>(clientData))] (auto& context) mutable {

@@ -231,10 +231,6 @@ public:
     WTF_EXPORT_PRIVATE double toDouble(bool* ok = nullptr) const;
     WTF_EXPORT_PRIVATE float toFloat(bool* ok = nullptr) const;
 
-    // Strings can be shared across threads, so there is no need to copy.
-    [[nodiscard]] String isolatedCopy() const & { return *this; }
-    [[nodiscard]] String isolatedCopy() && { return WTF::move(*this); }
-
     // Prevent Strings from being implicitly convertable to bool as it will be ambiguous on any platform that
     // allows implicit conversion to another pointer type (e.g., Mac allows implicit conversion to NSString *).
     typedef struct ImplicitConversionFromWTFStringToBoolDisallowedA* (String::*UnspecifiedBoolTypeA);

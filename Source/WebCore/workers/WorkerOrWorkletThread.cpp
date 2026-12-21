@@ -196,7 +196,7 @@ void WorkerOrWorkletThread::workerOrWorkletThread()
     String exceptionMessage;
     evaluateScriptIfNecessary(exceptionMessage);
 
-    callOnMainThread([evaluateCallback = WTF::move(m_evaluateCallback), message = exceptionMessage.isolatedCopy()] {
+    callOnMainThread([evaluateCallback = WTF::move(m_evaluateCallback), message = exceptionMessage] {
         if (evaluateCallback)
             evaluateCallback(message);
     });

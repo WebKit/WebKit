@@ -289,7 +289,7 @@ void WorkerInspectorProxy::sendMessageToWorkerInspectorController(const String& 
     if (!m_workerThread)
         return;
 
-    m_workerThread->runLoop().postDebuggerTask([message = message.isolatedCopy()] (ScriptExecutionContext& context) {
+    m_workerThread->runLoop().postDebuggerTask([message = String { message }](ScriptExecutionContext& context) {
         downcast<WorkerGlobalScope>(context).inspectorController().dispatchMessageFromFrontend(message);
     });
 }

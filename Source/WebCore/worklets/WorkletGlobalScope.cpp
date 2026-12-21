@@ -58,7 +58,7 @@ WorkletGlobalScope::WorkletGlobalScope(WorkerOrWorkletThread& thread, Ref<JSC::V
     , m_url(parameters.windowURL)
     , m_jsRuntimeFlags(parameters.jsRuntimeFlags)
     , m_settingsValues(parameters.settingsValues.isolatedCopy())
-    , m_agentClusterID(parameters.agentClusterID.isolatedCopy())
+    , m_agentClusterID(parameters.agentClusterID)
     , m_canBeCrossOriginIsolated(parameters.canBeCrossOriginIsolated)
     , m_networkLoadPolicy(parameters.networkLoadPolicy.isolatedCopy())
 {

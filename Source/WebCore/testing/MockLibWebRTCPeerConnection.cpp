@@ -214,7 +214,7 @@ private:
 };
 
 MockLibWebRTCPeerConnectionFactory::MockLibWebRTCPeerConnectionFactory(const String& testCase)
-    : m_testCase(testCase.isolatedCopy())
+    : m_testCase(testCase)
 {
 }
 

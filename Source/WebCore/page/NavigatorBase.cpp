@@ -101,7 +101,7 @@ String NavigatorBase::platform() const
         struct utsname osname;
         return uname(&osname) >= 0 ? makeString(unsafeSpan(osname.sysname), " "_s, unsafeSpan(osname.machine)) : emptyString();
     }();
-    return platformName->isolatedCopy();
+    return platformName.get();
 #elif PLATFORM(IOS_FAMILY)
     return PAL::deviceName();
 #elif OS(MACOS)

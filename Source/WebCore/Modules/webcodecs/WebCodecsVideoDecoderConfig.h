@@ -47,8 +47,8 @@ struct WebCodecsVideoDecoderConfig {
     double rotation { 0 };
     bool flip { false };
 
-    WebCodecsVideoDecoderConfig isolatedCopyWithoutDescription() && { return { WTF::move(codec).isolatedCopy(), { }, codedWidth, codedHeight, displayAspectWidth, displayAspectHeight, colorSpace, hardwareAcceleration, optimizeForLatency, rotation, flip }; }
-    WebCodecsVideoDecoderConfig isolatedCopyWithoutDescription() const & { return { codec.isolatedCopy(), { }, codedWidth, codedHeight, displayAspectWidth, displayAspectHeight, colorSpace, hardwareAcceleration, optimizeForLatency, rotation, flip }; }
+    WebCodecsVideoDecoderConfig isolatedCopyWithoutDescription() && { return { WTF::move(codec), { }, codedWidth, codedHeight, displayAspectWidth, displayAspectHeight, colorSpace, hardwareAcceleration, optimizeForLatency, rotation, flip }; }
+    WebCodecsVideoDecoderConfig isolatedCopyWithoutDescription() const & { return { codec, { }, codedWidth, codedHeight, displayAspectWidth, displayAspectHeight, colorSpace, hardwareAcceleration, optimizeForLatency, rotation, flip }; }
 };
 
 }

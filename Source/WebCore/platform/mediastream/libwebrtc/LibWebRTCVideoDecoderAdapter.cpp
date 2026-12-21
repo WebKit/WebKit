@@ -130,7 +130,7 @@ private:
 
 LibWebRTCVideoDecoderAdapterBackend::LibWebRTCVideoDecoderAdapterBackend(String&& codec)
     : m_queue(WorkQueue::create("LibWebRTCVideoDecoderAdapter queue"_s, WorkQueue::QOS::UserInitiated))
-    , m_codec(WTF::move(codec).isolatedCopy())
+    , m_codec(WTF::move(codec))
 {
 }
 

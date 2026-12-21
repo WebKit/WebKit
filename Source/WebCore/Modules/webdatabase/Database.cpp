@@ -168,7 +168,7 @@ static inline void updateGUIDVersionMap(DatabaseGUID guid, const String& newVers
     auto addResult = guidToVersionMap().ensure(guid, [&] {
         return VersionAndUseCount { String(), 0 };
     });
-    addResult.iterator->value.version = newVersion.isolatedCopy();
+    addResult.iterator->value.version = newVersion;
     ++addResult.iterator->value.useCount;
 }
 
@@ -342,7 +342,7 @@ ExceptionOr<void> Database::performOpenAndVerify(bool shouldSetVersionInNewDatab
         Locker locker { guidLock };
 
         if (auto entry = guidToVersionMap().getOptional(m_guid)) {
-            currentVersion = entry->version.isolatedCopy();
+            currentVersion = entry->version;
             LOG(StorageAPI, "Current cached version for guid %i is %s", m_guid, currentVersion);
         } else {
             LOG(StorageAPI, "No cached version for guid %i", m_guid);
@@ -482,7 +482,7 @@ String Database::getCachedVersion() const
 {
     Locker locker { guidLock };
 
-    return guidToVersionMap().get(m_guid).version.isolatedCopy();
+    return guidToVersionMap().get(m_guid).version;
 }
 
 void Database::setCachedVersion(const String& actualVersion)

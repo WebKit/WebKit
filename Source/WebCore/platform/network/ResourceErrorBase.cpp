@@ -45,10 +45,10 @@ ResourceError ResourceErrorBase::isolatedCopy() const
     lazyInit();
 
     ResourceError errorCopy;
-    errorCopy.m_domain = m_domain.isolatedCopy();
+    errorCopy.m_domain = m_domain;
     errorCopy.m_errorCode = m_errorCode;
     errorCopy.m_failingURL = m_failingURL;
-    errorCopy.m_localizedDescription = m_localizedDescription.isolatedCopy();
+    errorCopy.m_localizedDescription = m_localizedDescription;
     errorCopy.m_type = m_type;
 
     errorCopy.doPlatformIsolatedCopy(asResourceError());

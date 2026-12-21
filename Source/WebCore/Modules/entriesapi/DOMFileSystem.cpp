@@ -252,7 +252,7 @@ void DOMFileSystem::listDirectory(ScriptExecutionContext& context, FileSystemDir
 
     m_workQueue->dispatch([protectedThis = Ref { *this }, context = Ref { context }, completionHandler = WTF::move(completionHandler), fullPath = crossThreadCopy(WTF::move(fullPath)), directoryVirtualPath = crossThreadCopy(WTF::move(directoryVirtualPath))]() mutable {
         auto listedChildren = listDirectoryWithMetadata(fullPath);
-        callOnMainThread([protectedThis = WTF::move(protectedThis), context = WTF::move(context), completionHandler = WTF::move(completionHandler), listedChildren = WTF::move(listedChildren), directoryVirtualPath = WTF::move(directoryVirtualPath).isolatedCopy()] mutable {
+        callOnMainThread([protectedThis = WTF::move(protectedThis), context = WTF::move(context), completionHandler = WTF::move(completionHandler), listedChildren = WTF::move(listedChildren), directoryVirtualPath = WTF::move(directoryVirtualPath)] mutable {
             completionHandler(toFileSystemEntries(context, protectedThis, WTF::move(listedChildren), directoryVirtualPath));
         });
     });

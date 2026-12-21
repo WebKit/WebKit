@@ -100,12 +100,12 @@ size_t DeserializedAction::serializedLength(std::span<const uint8_t> serializedA
 
 Trigger Trigger::isolatedCopy() const &
 {
-    return { urlFilter.isolatedCopy(), urlFilterIsCaseSensitive, topURLFilterIsCaseSensitive, frameURLFilterIsCaseSensitive, flags, crossThreadCopy(conditions) };
+    return { urlFilter, urlFilterIsCaseSensitive, topURLFilterIsCaseSensitive, frameURLFilterIsCaseSensitive, flags, crossThreadCopy(conditions) };
 }
 
 Trigger Trigger::isolatedCopy() &&
 {
-    return { WTF::move(urlFilter).isolatedCopy(), urlFilterIsCaseSensitive, topURLFilterIsCaseSensitive, frameURLFilterIsCaseSensitive, flags, crossThreadCopy(WTF::move(conditions)) };
+    return { WTF::move(urlFilter), urlFilterIsCaseSensitive, topURLFilterIsCaseSensitive, frameURLFilterIsCaseSensitive, flags, crossThreadCopy(WTF::move(conditions)) };
 }
 
 Action Action::isolatedCopy() const &

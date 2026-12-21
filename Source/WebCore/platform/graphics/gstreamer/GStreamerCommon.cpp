@@ -1234,7 +1234,7 @@ IGNORE_WARNINGS_END
             auto& clientName = getApplicationName();
             g_object_set(object, "client-name", makeUTF8CString(clientName).legacyCStringPointer(), nullptr);
         }
-    }), role.isolatedCopy().releaseImpl().leakRef(), static_cast<GClosureNotify>([](gpointer userData, GClosure*) {
+    }), String { role }.releaseImpl().leakRef(), static_cast<GClosureNotify>([](gpointer userData, GClosure*) {
         if (auto* roleImpl = reinterpret_cast<StringImpl*>(userData))
             roleImpl->deref();
     }), static_cast<GConnectFlags>(0));

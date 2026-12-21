@@ -722,7 +722,7 @@ void IDBTransaction::renameObjectStore(IDBObjectStore& objectStore, const String
     LOG_WITH_STREAM(IndexedDBOperations, stream << "IDB rename object store operation: "_s << objectStore.info().condensedLoggingString() << " to "_s << newName);
     scheduleOperation(IDBClient::TransactionOperationImpl::create(*this, [protectedThis = Ref { *this }] (const auto& result) {
         protectedThis->didRenameObjectStoreOnServer(result);
-    }, [protectedThis = Ref { *this }, objectStoreIdentifier, newName = newName.isolatedCopy()] (auto& operation) {
+    }, [protectedThis = Ref { *this }, objectStoreIdentifier, newName](auto& operation) {
         protectedThis->renameObjectStoreOnServer(operation, objectStoreIdentifier, newName);
     }), IsWriteOperation::Yes);
 
@@ -812,7 +812,7 @@ void IDBTransaction::renameIndex(IDBIndex& index, const String& newName)
     LOG_WITH_STREAM(IndexedDBOperations, stream << "IDB rename index operation: "_s << index.info().condensedLoggingString() << " to "_s << newName << " under object store "_s << objectStoreIdentifier.toUInt64());
     scheduleOperation(IDBClient::TransactionOperationImpl::create(*this, [protectedThis = Ref { *this }] (const auto& result) {
         protectedThis->didRenameIndexOnServer(result);
-    }, [protectedThis = Ref { *this }, objectStoreIdentifier, indexIdentifier, newName = newName.isolatedCopy()] (auto& operation) {
+    }, [protectedThis = Ref { *this }, objectStoreIdentifier, indexIdentifier, newName](auto& operation) {
         protectedThis->renameIndexOnServer(operation, objectStoreIdentifier, indexIdentifier, newName);
     }), IsWriteOperation::Yes);
 }
@@ -1375,7 +1375,7 @@ void IDBTransaction::deleteObjectStore(const String& objectStoreName)
     LOG_WITH_STREAM(IndexedDBOperations, stream << "IDB delete object store operation: "_s << objectStoreName);
     scheduleOperation(IDBClient::TransactionOperationImpl::create(*this, [protectedThis = Ref { *this }] (const auto& result) {
         protectedThis->didDeleteObjectStoreOnServer(result);
-    }, [protectedThis = Ref { *this }, objectStoreName = objectStoreName.isolatedCopy()] (auto& operation) {
+    }, [protectedThis = Ref { *this }, objectStoreName](auto& operation) {
         protectedThis->deleteObjectStoreOnServer(operation, objectStoreName);
     }), IsWriteOperation::Yes);
 }
@@ -1405,7 +1405,7 @@ void IDBTransaction::deleteIndex(IDBObjectStoreIdentifier objectStoreIdentifier,
     LOG_WITH_STREAM(IndexedDBOperations, stream << "IDB delete index operation: "_s << indexName << " ("_s << objectStoreIdentifier.toUInt64() << ")"_s);
     scheduleOperation(IDBClient::TransactionOperationImpl::create(*this, [protectedThis = Ref { *this }] (const auto& result) {
         protectedThis->didDeleteIndexOnServer(result);
-    }, [protectedThis = Ref { *this }, objectStoreIdentifier, indexName = indexName.isolatedCopy()] (auto& operation) {
+    }, [protectedThis = Ref { *this }, objectStoreIdentifier, indexName](auto& operation) {
         protectedThis->deleteIndexOnServer(operation, objectStoreIdentifier, indexName);
     }), IsWriteOperation::Yes);
 }

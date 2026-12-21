@@ -150,7 +150,7 @@ void WebSocketChannelInspector::didReceiveWebSocketFrameError(const String& erro
     if (!m_documentIdentifier)
         return;
 
-    ScriptExecutionContext::ensureOnContextThread(*m_documentIdentifier, [progressIdentifier = m_progressIdentifier, errorMessage = errorMessage.isolatedCopy()](ScriptExecutionContext& context) {
+    ScriptExecutionContext::ensureOnContextThread(*m_documentIdentifier, [progressIdentifier = m_progressIdentifier, errorMessage](ScriptExecutionContext& context) {
         if (RefPtr document = dynamicDowncast<Document>(context))
             InspectorInstrumentation::didReceiveWebSocketFrameError(document.get(), progressIdentifier, errorMessage);
     });

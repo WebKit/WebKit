@@ -157,8 +157,8 @@ SecurityOrigin::SecurityOrigin()
 
 SecurityOrigin::SecurityOrigin(const SecurityOrigin* other)
     : m_data { other->m_data }
-    , m_domain { other->m_domain.isolatedCopy() }
-    , m_filePath { other->m_filePath.isolatedCopy() }
+    , m_domain { other->m_domain }
+    , m_filePath { other->m_filePath }
     , m_universalAccess { other->m_universalAccess }
     , m_domainWasSetInDOM { other->m_domainWasSetInDOM }
     , m_canLoadLocalResources { other->m_canLoadLocalResources }

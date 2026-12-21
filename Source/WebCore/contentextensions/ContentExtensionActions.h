@@ -54,8 +54,8 @@ template<typename T> struct ActionWithoutMetadata {
 
 template<typename T> struct ActionWithStringMetadata {
     String string;
-    T isolatedCopy() const & { return { { string.isolatedCopy() } }; }
-    T isolatedCopy() && { return { { WTF::move(string).isolatedCopy() } }; }
+    T isolatedCopy() const & { return { { string } }; }
+    T isolatedCopy() && { return { { WTF::move(string) } }; }
     friend bool operator==(const ActionWithStringMetadata&, const ActionWithStringMetadata&) = default;
     void serialize(Vector<uint8_t>& vector) const { serializeString(vector, string); }
     static T deserialize(std::span<const uint8_t> span) { return { { deserializeString(span) } }; }
@@ -78,23 +78,23 @@ struct WEBCORE_EXPORT ModifyHeadersAction {
             String header;
             String value;
 
-            AppendOperation isolatedCopy() const & { return { header.isolatedCopy(), value.isolatedCopy() }; }
-            AppendOperation isolatedCopy() && { return { WTF::move(header).isolatedCopy(), WTF::move(value).isolatedCopy() }; }
+            AppendOperation isolatedCopy() const & { return { header, value }; }
+            AppendOperation isolatedCopy() && { return { WTF::move(header), WTF::move(value) }; }
             friend bool operator==(const AppendOperation&, const AppendOperation&) = default;
         };
         struct SetOperation {
             String header;
             String value;
 
-            SetOperation isolatedCopy() const & { return { header.isolatedCopy(), value.isolatedCopy() }; }
-            SetOperation isolatedCopy() && { return { WTF::move(header).isolatedCopy(), WTF::move(value).isolatedCopy() }; }
+            SetOperation isolatedCopy() const & { return { header, value }; }
+            SetOperation isolatedCopy() && { return { WTF::move(header), WTF::move(value) }; }
             friend bool operator==(const SetOperation&, const SetOperation&) = default;
         };
         struct RemoveOperation {
             String header;
 
-            RemoveOperation isolatedCopy() const & { return { header.isolatedCopy() }; }
-            RemoveOperation isolatedCopy() && { return { WTF::move(header).isolatedCopy() }; }
+            RemoveOperation isolatedCopy() const & { return { header }; }
+            RemoveOperation isolatedCopy() && { return { WTF::move(header) }; }
             friend bool operator==(const RemoveOperation&, const RemoveOperation&) = default;
         };
         using OperationVariant = Variant<AppendOperation, SetOperation, RemoveOperation>;
@@ -143,16 +143,16 @@ struct WEBCORE_EXPORT RedirectAction {
     struct ExtensionPathAction {
         String extensionPath;
 
-        ExtensionPathAction isolatedCopy() const & { return { extensionPath.isolatedCopy() }; }
-        ExtensionPathAction isolatedCopy() && { return { WTF::move(extensionPath).isolatedCopy() }; }
+        ExtensionPathAction isolatedCopy() const & { return { extensionPath }; }
+        ExtensionPathAction isolatedCopy() && { return { WTF::move(extensionPath) }; }
         friend bool operator==(const ExtensionPathAction&, const ExtensionPathAction&) = default;
     };
     struct RegexSubstitutionAction {
         String regexSubstitution;
         String regexFilter;
 
-        RegexSubstitutionAction isolatedCopy() const & { return { regexSubstitution.isolatedCopy(), regexFilter.isolatedCopy() }; }
-        RegexSubstitutionAction isolatedCopy() && { return { WTF::move(regexSubstitution).isolatedCopy(), WTF::move(regexFilter).isolatedCopy() }; }
+        RegexSubstitutionAction isolatedCopy() const & { return { regexSubstitution, regexFilter }; }
+        RegexSubstitutionAction isolatedCopy() && { return { WTF::move(regexSubstitution), WTF::move(regexFilter) }; }
         void serialize(Vector<uint8_t>&) const;
         static RegexSubstitutionAction deserialize(std::span<const uint8_t>);
         friend bool operator==(const RegexSubstitutionAction&, const RegexSubstitutionAction&) = default;
@@ -166,8 +166,8 @@ struct WEBCORE_EXPORT RedirectAction {
                 String value;
 
                 static std::expected<QueryKeyValue, std::error_code> parse(const JSON::Value&);
-                QueryKeyValue isolatedCopy() const & { return { key.isolatedCopy(), replaceOnly, value.isolatedCopy() }; }
-                QueryKeyValue isolatedCopy() && { return { WTF::move(key).isolatedCopy(), replaceOnly, WTF::move(value).isolatedCopy() }; }
+                QueryKeyValue isolatedCopy() const & { return { key, replaceOnly, value }; }
+                QueryKeyValue isolatedCopy() && { return { WTF::move(key), replaceOnly, WTF::move(value) }; }
                 friend bool operator==(const QueryKeyValue&, const QueryKeyValue&) = default;
                 void serialize(Vector<uint8_t>&) const;
                 static QueryKeyValue deserialize(std::span<const uint8_t>);
@@ -209,8 +209,8 @@ struct WEBCORE_EXPORT RedirectAction {
     struct URLAction {
         String url;
 
-        URLAction isolatedCopy() const & { return { url.isolatedCopy() }; }
-        URLAction isolatedCopy() && { return { WTF::move(url).isolatedCopy() }; }
+        URLAction isolatedCopy() const & { return { url }; }
+        URLAction isolatedCopy() && { return { WTF::move(url) }; }
         friend bool operator==(const URLAction&, const URLAction&) = default;
     };
 
@@ -258,8 +258,8 @@ struct ReportIdentifierAction : public ActionWithStringMetadata<ReportIdentifier
     {
     }
 
-    ReportIdentifierAction isolatedCopy() const & { return { string.isolatedCopy(), identifier }; }
-    ReportIdentifierAction isolatedCopy() && { return { WTF::move(string).isolatedCopy(), identifier }; }
+    ReportIdentifierAction isolatedCopy() const & { return { String { string }, identifier }; }
+    ReportIdentifierAction isolatedCopy() && { return { WTF::move(string), identifier }; }
     friend bool operator==(const ReportIdentifierAction&, const ReportIdentifierAction&) = default;
 
     void serialize(Vector<uint8_t>& vector) const

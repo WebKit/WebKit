@@ -142,10 +142,10 @@ Ref<AdditionalNetworkLoadMetricsForWebInspector> AdditionalNetworkLoadMetricsFor
 {
     auto copy = AdditionalNetworkLoadMetricsForWebInspector::create();
     copy->priority = priority;
-    copy->remoteAddress = remoteAddress.isolatedCopy();
-    copy->connectionIdentifier = connectionIdentifier.isolatedCopy();
-    copy->tlsProtocol = tlsProtocol.isolatedCopy();
-    copy->tlsCipher = tlsCipher.isolatedCopy();
+    copy->remoteAddress = remoteAddress;
+    copy->connectionIdentifier = connectionIdentifier;
+    copy->tlsProtocol = tlsProtocol;
+    copy->tlsCipher = tlsCipher;
     copy->requestHeaders = requestHeaders;
     copy->requestHeaderBytesSent = requestHeaderBytesSent;
     copy->responseHeaderBytesReceived = responseHeaderBytesReceived;
@@ -171,7 +171,7 @@ NetworkLoadMetrics NetworkLoadMetrics::isolatedCopy() const
     copy.workerStart = workerStart;
     copy.firstInterimResponseStart = firstInterimResponseStart;
 
-    copy.protocol = protocol.isolatedCopy();
+    copy.protocol = protocol;
 
     copy.redirectCount = redirectCount;
 

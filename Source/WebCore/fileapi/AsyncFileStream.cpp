@@ -137,7 +137,7 @@ void AsyncFileStream::getSize(const String& path, std::optional<WallTime> expect
 {
     // FIXME: Explicit return type here and in all the other cases like this below is a workaround for a deficiency
     // in the Windows compiler at the time of this writing. Could remove it if that is resolved.
-    perform([path = path.isolatedCopy(), expectedModificationTime](FileStream& stream) -> Function<void(FileStreamClient&)> {
+    perform([path, expectedModificationTime](FileStream& stream) -> Function<void(FileStreamClient&)> {
         long long size = stream.getSize(path, expectedModificationTime);
         return [size](FileStreamClient& client) {
             client.didGetSize(size);
@@ -148,7 +148,7 @@ void AsyncFileStream::getSize(const String& path, std::optional<WallTime> expect
 void AsyncFileStream::openForRead(const String& path, long long offset, long long length)
 {
     // FIXME: Explicit return type here is a workaround for a deficiency in the Windows compiler at the time of this writing.
-    perform([path = path.isolatedCopy(), offset, length](FileStream& stream) -> Function<void(FileStreamClient&)> {
+    perform([path, offset, length](FileStream& stream) -> Function<void(FileStreamClient&)> {
         bool success = stream.openForRead(path, offset, length);
         return [success](FileStreamClient& client) {
             client.didOpen(success);

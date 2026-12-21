@@ -42,8 +42,8 @@ struct BackgroundFetchRecordInformation {
     HTTPHeaderMap httpHeaders;
     String referrer;
 
-    BackgroundFetchRecordInformation isolatedCopy() const & { return { identifier, internalRequest.isolatedCopy(), options, guard, httpHeaders, referrer.isolatedCopy() }; }
-    BackgroundFetchRecordInformation isolatedCopy() && { return { identifier, WTF::move(internalRequest).isolatedCopy(), WTF::move(options), guard, WTF::move(httpHeaders), WTF::move(referrer).isolatedCopy() }; }
+    BackgroundFetchRecordInformation isolatedCopy() const & { return { identifier, internalRequest.isolatedCopy(), options, guard, httpHeaders, referrer }; }
+    BackgroundFetchRecordInformation isolatedCopy() && { return { identifier, WTF::move(internalRequest).isolatedCopy(), WTF::move(options), guard, WTF::move(httpHeaders), WTF::move(referrer) }; }
 };
 
 } // namespace WebCore

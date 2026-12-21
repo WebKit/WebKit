@@ -40,7 +40,7 @@ struct DetachedRTCDataChannel {
 public:
     DetachedRTCDataChannel(RTCDataChannelIdentifier identifier, String&& label, RTCDataChannelInit&& options, RTCDataChannelState state)
         : identifier(identifier)
-        , label(WTF::move(label).isolatedCopy())
+        , label(WTF::move(label))
         , options(WTF::move(options))
         , state(state)
     {

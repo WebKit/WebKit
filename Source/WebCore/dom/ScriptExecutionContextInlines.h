@@ -93,7 +93,7 @@ inline ScriptExecutionContext::AddConsoleMessageTask::AddConsoleMessageTask(std:
 }
 
 inline ScriptExecutionContext::AddConsoleMessageTask::AddConsoleMessageTask(MessageSource source, MessageLevel level, const String& message)
-    : Task([source, level, message = message.isolatedCopy()](ScriptExecutionContext& context) {
+    : Task([source, level, message](ScriptExecutionContext& context) {
         context.addConsoleMessage(source, level, message);
     })
 {

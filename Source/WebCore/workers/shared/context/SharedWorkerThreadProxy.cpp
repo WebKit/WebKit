@@ -169,7 +169,7 @@ void SharedWorkerThreadProxy::postExceptionToWorkerObject(const String& errorMes
     if (protect(m_workerThread->WorkerOrWorkletThread::globalScope())->settingsValues().workerParseErrorReportingEnabled)
         return;
 
-    callOnMainThread([sharedWorkerIdentifier = m_workerThread->identifier(), errorMessage = errorMessage.isolatedCopy(), lineNumber, columnNumber, sourceURL = sourceURL.isolatedCopy()] {
+    callOnMainThread([sharedWorkerIdentifier = m_workerThread->identifier(), errorMessage, lineNumber, columnNumber, sourceURL] {
         bool isErrorEvent = true;
         if (RefPtr connection = SharedWorkerContextManager::singleton().connection())
             connection->postErrorToWorkerObject(sharedWorkerIdentifier, errorMessage, lineNumber, columnNumber, sourceURL, isErrorEvent);
@@ -180,7 +180,7 @@ void SharedWorkerThreadProxy::reportErrorToWorkerObject(const String& errorMessa
 {
     assertIsCurrent(m_workerThread);
 
-    callOnMainThread([sharedWorkerIdentifier = m_workerThread->identifier(), errorMessage = errorMessage.isolatedCopy()] {
+    callOnMainThread([sharedWorkerIdentifier = m_workerThread->identifier(), errorMessage] {
         bool isErrorEvent = false;
         if (RefPtr connection = SharedWorkerContextManager::singleton().connection())
             connection->postErrorToWorkerObject(sharedWorkerIdentifier, errorMessage, 0, 0, { }, isErrorEvent);

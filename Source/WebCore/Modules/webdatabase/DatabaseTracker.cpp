@@ -93,13 +93,13 @@ DatabaseTracker& DatabaseTracker::singleton()
 
 DatabaseTracker::DatabaseTracker(const String& databasePath)
     : m_database(makeUniqueRef<SQLiteDatabase>())
-    , m_databaseDirectoryPath(databasePath.isolatedCopy())
+    , m_databaseDirectoryPath(databasePath)
 {
 }
 
 String DatabaseTracker::trackerDatabasePath() const
 {
-    return SQLiteFileSystem::appendDatabaseFileNameToPath(m_databaseDirectoryPath.isolatedCopy(), "Databases.db"_s);
+    return SQLiteFileSystem::appendDatabaseFileNameToPath(m_databaseDirectoryPath, "Databases.db"_s);
 }
 
 void DatabaseTracker::openTrackerDatabase(TrackerCreationAction createAction)
@@ -303,7 +303,7 @@ void DatabaseTracker::closeAllDatabases(CurrentQueryBehavior currentQueryBehavio
 
 String DatabaseTracker::originPath(const SecurityOriginData& origin) const
 {
-    return SQLiteFileSystem::appendDatabaseFileNameToPath(m_databaseDirectoryPath.isolatedCopy(), origin.databaseIdentifier());
+    return SQLiteFileSystem::appendDatabaseFileNameToPath(m_databaseDirectoryPath, origin.databaseIdentifier());
 }
 
 static String generateDatabaseFileName()
@@ -361,7 +361,7 @@ String DatabaseTracker::fullPathForDatabaseNoLock(const SecurityOriginData& orig
 String DatabaseTracker::fullPathForDatabase(const SecurityOriginData& origin, const String& name, bool createIfNotExists)
 {
     Locker lockDatabase { m_databaseGuard };
-    return fullPathForDatabaseNoLock(origin, name, createIfNotExists).isolatedCopy();
+    return fullPathForDatabaseNoLock(origin, name, createIfNotExists);
 }
 
 Vector<SecurityOriginData> DatabaseTracker::origins()
@@ -589,7 +589,7 @@ Ref<OriginLock> DatabaseTracker::originLockFor(const SecurityOriginData& origin)
     // the same origin. Hence, the databaseIdentifier key needs to be an
     // isolated copy. An isolated copy gives us a value whose refCounting is
     // thread-safe, since our copy is guarded by the m_databaseGuard mutex.
-    String databaseIdentifier = origin.databaseIdentifier().isolatedCopy();
+    String databaseIdentifier = origin.databaseIdentifier();
 
     return m_originLockMap.ensure(databaseIdentifier, [&] {
         return OriginLock::create(originPath(origin));
@@ -922,7 +922,7 @@ void DatabaseTracker::recordCreatingDatabase(const SecurityOriginData& origin, c
     auto it = m_beingCreated.find(origin);
     if (it == m_beingCreated.end())
         it = m_beingCreated.add(origin, HashCountedSet<String>()).iterator;
-    it->value.add(name.isolatedCopy());
+    it->value.add(name);
 }
 
 void DatabaseTracker::doneCreatingDatabase(const SecurityOriginData& origin, const String& name)
@@ -967,7 +967,7 @@ void DatabaseTracker::recordDeletingDatabase(const SecurityOriginData& origin, c
     if (it == m_beingDeleted.end())
         it = m_beingDeleted.add(origin, MemoryCompactRobinHoodHashSet<String>()).iterator;
     ASSERT(!it->value.contains(name));
-    it->value.add(name.isolatedCopy());
+    it->value.add(name);
 }
 
 void DatabaseTracker::doneDeletingDatabase(const SecurityOriginData& origin, const String& name)
@@ -1283,7 +1283,7 @@ NODELETE static NotificationQueue& notificationQueue() WTF_REQUIRES_LOCK(notific
 void DatabaseTracker::scheduleNotifyDatabaseChanged(const SecurityOriginData& origin, const String& name)
 {
     Locker locker { notificationLock };
-    notificationQueue().append(std::make_pair(origin, name.isolatedCopy()));
+    notificationQueue().append(std::make_pair(origin, name));
     scheduleForNotification();
 }
 

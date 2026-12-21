@@ -244,7 +244,7 @@ void WorkerThreadableWebSocketChannel::Peer::didConnect()
     Ref channel = *m_mainWebSocketChannel;
     String subprotocol = channel->subprotocol();
     String extensions = channel->extensions();
-    ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_workerContextIdentifier, [workerClientWrapper = workerClientWrapper.releaseNonNull(), subprotocol = WTF::move(subprotocol).isolatedCopy(), extensions = WTF::move(extensions).isolatedCopy()](ScriptExecutionContext& context) mutable {
+    ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_workerContextIdentifier, [workerClientWrapper = workerClientWrapper.releaseNonNull(), subprotocol = WTF::move(subprotocol), extensions = WTF::move(extensions)](ScriptExecutionContext& context) mutable {
         ASSERT_UNUSED(context, context.isWorkerGlobalScope() || context.isWorkletGlobalScope());
         workerClientWrapper->setSubprotocol(subprotocol);
         workerClientWrapper->setExtensions(extensions);
@@ -260,7 +260,7 @@ void WorkerThreadableWebSocketChannel::Peer::didReceiveMessage(String&& message)
     if (!workerClientWrapper)
         return;
 
-    ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_workerContextIdentifier, [workerClientWrapper = workerClientWrapper.releaseNonNull(), message = WTF::move(message).isolatedCopy()](ScriptExecutionContext& context) mutable {
+    ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_workerContextIdentifier, [workerClientWrapper = workerClientWrapper.releaseNonNull(), message = WTF::move(message)](ScriptExecutionContext& context) mutable {
         ASSERT_UNUSED(context, context.isWorkerGlobalScope() || context.isWorkletGlobalScope());
         workerClientWrapper->didReceiveMessage(WTF::move(message));
     }, m_taskMode);
@@ -317,7 +317,7 @@ void WorkerThreadableWebSocketChannel::Peer::didClose(uint64_t unhandledBuffered
     if (!workerClientWrapper)
         return;
 
-    ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_workerContextIdentifier, [workerClientWrapper = workerClientWrapper.releaseNonNull(), unhandledBufferedAmount, closingHandshakeCompletion, code, reason = reason.isolatedCopy()](ScriptExecutionContext& context) mutable {
+    ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_workerContextIdentifier, [workerClientWrapper = workerClientWrapper.releaseNonNull(), unhandledBufferedAmount, closingHandshakeCompletion, code, reason = String { reason }](ScriptExecutionContext& context) mutable {
         ASSERT_UNUSED(context, context.isWorkerGlobalScope() || context.isWorkletGlobalScope());
         workerClientWrapper->didClose(unhandledBufferedAmount, closingHandshakeCompletion, code, reason);
     }, m_taskMode);
@@ -331,7 +331,7 @@ void WorkerThreadableWebSocketChannel::Peer::didReceiveMessageError(String&& rea
     if (!workerClientWrapper)
         return;
 
-    ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_workerContextIdentifier, [workerClientWrapper = workerClientWrapper.releaseNonNull(), reason = WTF::move(reason).isolatedCopy()](ScriptExecutionContext& context) mutable {
+    ScriptExecutionContext::postTaskForModeToWorkerOrWorklet(m_workerContextIdentifier, [workerClientWrapper = workerClientWrapper.releaseNonNull(), reason = WTF::move(reason)](ScriptExecutionContext& context) mutable {
         ASSERT_UNUSED(context, context.isWorkerGlobalScope() || context.isWorkletGlobalScope());
         workerClientWrapper->didReceiveMessageError(WTF::move(reason));
     }, m_taskMode);
@@ -390,7 +390,7 @@ void WorkerThreadableWebSocketChannel::Bridge::initialize(WorkerGlobalScope& sco
             peer = mainThreadInitialize(*document, scope.thread(), scope.identifier(), m_workerClientWrapper.copyRef(), m_taskMode, m_socketProvider.copyRef(), IsInitiatedByWorker::Yes);
     } else {
         BinarySemaphore semaphore;
-        m_loaderProxy->postTaskToLoader([&semaphore, &peer, workerThread = Ref { scope.thread() }, workerContextIdentifier = scope.identifier(), workerClientWrapper = m_workerClientWrapper, taskMode = m_taskMode.isolatedCopy(), provider = m_socketProvider](ScriptExecutionContext& context) mutable {
+        m_loaderProxy->postTaskToLoader([&semaphore, &peer, workerThread = Ref { scope.thread() }, workerContextIdentifier = scope.identifier(), workerClientWrapper = m_workerClientWrapper, taskMode = m_taskMode, provider = m_socketProvider](ScriptExecutionContext& context) mutable {
             peer = mainThreadInitialize(context, workerThread.get(), workerContextIdentifier, WTF::move(workerClientWrapper), taskMode, WTF::move(provider), IsInitiatedByWorker::Yes);
             semaphore.signal();
         });
@@ -411,7 +411,7 @@ void WorkerThreadableWebSocketChannel::Bridge::connect(const URL& url, const Str
     if (!peer)
         return;
 
-    m_loaderProxy->postTaskToLoader([peer = peer.releaseNonNull(), url, protocol = protocol.isolatedCopy()](ScriptExecutionContext& context) {
+    m_loaderProxy->postTaskToLoader([peer = peer.releaseNonNull(), url, protocol](ScriptExecutionContext& context) {
         RELEASE_ASSERT(isMainThread());
 
         auto& document = downcast<Document>(context);
@@ -470,7 +470,7 @@ void WorkerThreadableWebSocketChannel::Bridge::send(Blob& binaryData)
     if (!peer)
         return;
 
-    m_loaderProxy->postTaskToLoader([peer = peer.releaseNonNull(), url = binaryData.url(), type = binaryData.type().isolatedCopy(), size = binaryData.size(), memoryCost = binaryData.memoryCost()](ScriptExecutionContext& context) {
+    m_loaderProxy->postTaskToLoader([peer = peer.releaseNonNull(), url = binaryData.url(), type = binaryData.type(), size = binaryData.size(), memoryCost = binaryData.memoryCost()](ScriptExecutionContext& context) {
         RELEASE_ASSERT(isMainThread());
         ASSERT_UNUSED(context, context.isDocument());
 
@@ -484,7 +484,7 @@ void WorkerThreadableWebSocketChannel::Bridge::close(int code, const String& rea
     if (!peer)
         return;
 
-    m_loaderProxy->postTaskToLoader([peer = peer.releaseNonNull(), code, reason = reason.isolatedCopy()](ScriptExecutionContext& context) {
+    m_loaderProxy->postTaskToLoader([peer = peer.releaseNonNull(), code, reason = String { reason }](ScriptExecutionContext& context) {
         ASSERT(isMainThread());
         ASSERT_UNUSED(context, context.isDocument());
 
@@ -498,7 +498,7 @@ void WorkerThreadableWebSocketChannel::Bridge::fail(String&& reason)
     if (!peer)
         return;
 
-    m_loaderProxy->postTaskToLoader([peer = peer.releaseNonNull(), reason = WTF::move(reason).isolatedCopy()](ScriptExecutionContext& context) mutable {
+    m_loaderProxy->postTaskToLoader([peer = peer.releaseNonNull(), reason = WTF::move(reason)](ScriptExecutionContext& context) mutable {
         ASSERT(isMainThread());
         ASSERT_UNUSED(context, context.isDocument());
 

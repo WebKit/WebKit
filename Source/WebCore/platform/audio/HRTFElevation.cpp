@@ -89,7 +89,7 @@ static RefPtr<AudioBus> getConcatenatedImpulseResponsesForSubject(const String& 
             ASSERT(bus);
             if (!bus)
                 return nullptr;
-            cache.add(subjectName.isolatedCopy(), *bus);
+            cache.add(subjectName, *bus);
         }
     }
 

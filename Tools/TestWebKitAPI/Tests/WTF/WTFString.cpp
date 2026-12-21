@@ -274,21 +274,6 @@ TEST(WTF, StringReplaceWithLiteral)
     EXPECT_EQ(UTF8CString { u8"résumé"_span }, makeUTF8CString(testString));
 }
 
-TEST(WTF, StringIsolatedCopy)
-{
-    String original = "1234"_s;
-    auto copy = WTF::move(original).isolatedCopy();
-    EXPECT_FALSE(original.impl() == copy.impl());
-}
-
-TEST(WTF, StringIsolatedCopySharesString)
-{
-    String original = String::number(1234);
-    auto copy = original.isolatedCopy();
-    EXPECT_EQ(copy, original);
-    EXPECT_EQ(copy.impl(), original.impl());
-}
-
 TEST(WTF, StringToDouble)
 {
     bool ok = false;

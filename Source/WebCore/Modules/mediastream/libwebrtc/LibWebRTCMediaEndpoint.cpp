@@ -749,7 +749,7 @@ struct LibWebRTCMediaEndpointTransceiverState {
 inline LibWebRTCMediaEndpointTransceiverState LibWebRTCMediaEndpointTransceiverState::isolatedCopy() &&
 {
     return {
-        WTF::move(mid).isolatedCopy(),
+        WTF::move(mid),
         crossThreadCopy(WTF::move(receiverStreamIds)),
         firedDirection
     };

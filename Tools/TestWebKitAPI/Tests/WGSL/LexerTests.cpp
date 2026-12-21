@@ -579,7 +579,7 @@ TEST(WGSLLexerTests, IdentifierOwnsStorage)
         checkNextTokenIs(lexer, WGSL::TokenType::KeywordFn, 1);
         auto token = checkNextTokenIs(lexer, WGSL::TokenType::Identifier, 1);
         ident8 = token.ident;
-        isolatedIdent8 = token.ident.isolatedCopy();
+        isolatedIdent8 = token.ident;
         auto identAddr = reinterpret_cast<uintptr_t>(ident8.span8().data());
         auto isolatedAddr = reinterpret_cast<uintptr_t>(isolatedIdent8.span8().data());
         EXPECT_FALSE(identAddr >= sourceBegin && identAddr < sourceEnd);
@@ -602,7 +602,7 @@ TEST(WGSLLexerTests, IdentifierOwnsStorage)
         auto& token = tokens[3];
         EXPECT_EQ(token.type, WGSL::TokenType::Identifier);
         ident16 = token.ident;
-        isolatedIdent16 = token.ident.isolatedCopy();
+        isolatedIdent16 = token.ident;
         auto identAddr = reinterpret_cast<uintptr_t>(ident16.span16().data());
         auto isolatedAddr = reinterpret_cast<uintptr_t>(isolatedIdent16.span16().data());
         EXPECT_FALSE(identAddr >= sourceBegin && identAddr < sourceEnd);

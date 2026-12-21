@@ -936,7 +936,7 @@ Vector<String> Quirks::cnameCloakingCookieCapExemptTargetPatterns(const URL& fir
     Vector<String> patterns;
     for (const auto& behavior : resolveTopURLQuirks(firstPartyURL).behaviorsMatching(QuirkBehaviorID::NeedsSingleOwnerMainFrameCNAMECloakingCookieCapQuirk)) {
         for (const auto& pattern : borrow(behavior.secondaryURL))
-            patterns.append(pattern.string().isolatedCopy());
+            patterns.append(pattern.string());
     }
     return patterns;
 }

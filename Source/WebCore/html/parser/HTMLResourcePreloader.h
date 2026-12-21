@@ -53,7 +53,7 @@ public:
 
     const String& charset() const LIFETIME_BOUND { return m_charset; }
     const String& media() const LIFETIME_BOUND { return m_mediaAttribute; }
-    void setCharset(const String& charset) { m_charset = charset.isolatedCopy(); }
+    void setCharset(const String& charset) { m_charset = charset; }
     void setCrossOriginMode(const String& mode) { m_crossOriginMode = mode; }
     void setNonce(const String& nonce) { m_nonceAttribute = nonce; }
     void setIntegrity(const String& integrity) { m_integrityAttribute = integrity; }

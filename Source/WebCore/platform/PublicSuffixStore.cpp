@@ -83,7 +83,7 @@ String PublicSuffixStore::topPrivatelyControlledDomain(StringView host) const
             return lowercaseHost;
 
         return platformTopPrivatelyControlledDomain(lowercaseHost);
-    }).iterator->value.isolatedCopy();
+    }).iterator->value;
 
     constexpr auto maxHostTopPrivatelyControlledDomainCache = 128;
     if (m_hostTopPrivatelyControlledDomainCache.size() > maxHostTopPrivatelyControlledDomainCache)

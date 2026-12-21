@@ -347,7 +347,7 @@ void AudioWorkletNode::fireProcessorErrorOnMainThread(ProcessorError error, std:
     // Heap allocations are forbidden on the audio thread for performance reasons so we need to
     // explicitly allow the following allocation(s).
     DisableMallocRestrictionsForCurrentThreadScope disableMallocRestrictions;
-    String sourceURL = exceptionDetails ? exceptionDetails->sourceURL.isolatedCopy() : String { };
+    String sourceURL = exceptionDetails ? exceptionDetails->sourceURL : String { };
     unsigned lineNumber = exceptionDetails ? exceptionDetails->lineNumber : 0;
     unsigned columnNumber = exceptionDetails ? exceptionDetails->columnNumber : 0;
     callOnMainThread([this, protectedThis = Ref { *this }, error, sourceURL = WTF::move(sourceURL), lineNumber, columnNumber]() mutable {

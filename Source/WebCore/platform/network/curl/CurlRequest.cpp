@@ -91,8 +91,8 @@ void CurlRequest::setUserPass(const String& user, const String& password)
 {
     ASSERT(isMainThread());
 
-    m_user = user.isolatedCopy();
-    m_password = password.isolatedCopy();
+    m_user = user;
+    m_password = password;
 }
 
 void CurlRequest::resume()

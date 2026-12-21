@@ -81,7 +81,7 @@ public:
     void postMessage(Ref<SerializedScriptValue>&&);
     NODELETE void detach() { m_broadcastChannel = nullptr; }
 
-    String name() const { return m_name.isolatedCopy(); }
+    String name() const { return m_name; }
 
 private:
     MainThreadBridge(BroadcastChannel&, const String& name);
@@ -95,7 +95,7 @@ private:
 
 BroadcastChannel::MainThreadBridge::MainThreadBridge(BroadcastChannel& channel, const String& name)
     : m_broadcastChannel(channel)
-    , m_name(name.isolatedCopy())
+    , m_name(name)
     , m_origin(partitionedSecurityOriginFromContext(*protect(channel.scriptExecutionContext())).isolatedCopy())
 {
 }

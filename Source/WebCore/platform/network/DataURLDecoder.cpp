@@ -71,7 +71,7 @@ static WorkQueue& decodeQueueSingleton()
 static Result parseMediaType(const String& mediaType)
 {
     if (std::optional<MIMEType> mimeType = MIMEType::parse(mediaType))
-        return { mimeType->essence().isolatedCopy(), mimeType->charset().isolatedCopy(), mimeType->serialize().isolatedCopy(), { } };
+        return { mimeType->essence(), mimeType->charset(), mimeType->serialize(), { } };
     return { "text/plain"_s, "US-ASCII"_s, "text/plain;charset=US-ASCII"_s, { } };
 }
 

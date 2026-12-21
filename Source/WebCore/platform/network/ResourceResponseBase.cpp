@@ -104,12 +104,12 @@ ResourceResponseData ResourceResponseData::isolatedCopy() const
 {
     ResourceResponseData result;
     result.url = url;
-    result.mimeType = mimeType.isolatedCopy();
+    result.mimeType = mimeType;
     result.expectedContentLength = expectedContentLength;
-    result.textEncodingName = textEncodingName.isolatedCopy();
+    result.textEncodingName = textEncodingName;
     result.httpStatusCode = httpStatusCode;
-    result.httpStatusText = httpStatusText.isolatedCopy();
-    result.httpVersion = httpVersion.isolatedCopy();
+    result.httpStatusText = httpStatusText;
+    result.httpVersion = httpVersion;
     result.httpHeaderFields = httpHeaderFields;
     if (networkLoadMetrics)
         result.networkLoadMetrics = networkLoadMetrics->isolatedCopy();
@@ -119,7 +119,7 @@ ResourceResponseData ResourceResponseData::isolatedCopy() const
     result.isRedirected = isRedirected;
     result.usedLegacyTLS = usedLegacyTLS;
     result.wasPrivateRelayed = wasPrivateRelayed;
-    result.proxyName = proxyName.isolatedCopy();
+    result.proxyName = proxyName;
     result.isRangeRequested = isRangeRequested;
     result.certificateInfo = crossThreadCopy(certificateInfo);
     result.ipAddressSpace = ipAddressSpace;
@@ -132,12 +132,12 @@ ResourceResponseData ResourceResponseBase::crossThreadData() const
 {
     CrossThreadData data;
     data.url = url();
-    data.mimeType = mimeType().isolatedCopy();
+    data.mimeType = mimeType();
     data.expectedContentLength = expectedContentLength();
-    data.textEncodingName = textEncodingName().isolatedCopy();
+    data.textEncodingName = textEncodingName();
     data.httpStatusCode = httpStatusCode();
-    data.httpStatusText = httpStatusText().isolatedCopy();
-    data.httpVersion = httpVersion().isolatedCopy();
+    data.httpStatusText = httpStatusText();
+    data.httpVersion = httpVersion();
 
     data.httpHeaderFields = httpHeaderFields();
     if (m_networkLoadMetrics)
@@ -148,7 +148,7 @@ ResourceResponseData ResourceResponseBase::crossThreadData() const
     data.isRedirected = m_isRedirected;
     data.usedLegacyTLS = m_usedLegacyTLS;
     data.wasPrivateRelayed = m_wasPrivateRelayed;
-    data.proxyName = m_proxyName.isolatedCopy();
+    data.proxyName = m_proxyName;
     data.isRangeRequested = m_isRangeRequested;
     data.certificateInfo = crossThreadCopy(m_certificateInfo);
     data.ipAddressSpace = m_ipAddressSpace;

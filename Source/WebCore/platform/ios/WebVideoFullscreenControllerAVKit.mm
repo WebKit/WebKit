@@ -510,7 +510,7 @@ void VideoFullscreenControllerContext::legibleMediaSelectionOptionsChanged(const
 void VideoFullscreenControllerContext::externalPlaybackChanged(bool enabled, PlaybackSessionModel::ExternalPlaybackTargetType type, const String& localizedDeviceName, const String& localizedRouteName)
 {
     if (WebThreadIsCurrent()) {
-        callOnMainThread([protectedThis = Ref { *this }, this, enabled, type, localizedDeviceName = localizedDeviceName.isolatedCopy(), localizedRouteName = localizedRouteName.isolatedCopy()] {
+        callOnMainThread([protectedThis = Ref { *this }, this, enabled, type, localizedDeviceName, localizedRouteName] {
             for (auto& client : m_playbackClients)
                 client->externalPlaybackChanged(enabled, type, localizedDeviceName, localizedRouteName);
         });

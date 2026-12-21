@@ -35,7 +35,7 @@ struct ServiceWorkerImportedScript {
     URL responseURL;
     String mimeType;
 
-    ServiceWorkerImportedScript isolatedCopy() const & { return { script.isolatedCopy(), responseURL, mimeType.isolatedCopy() }; }
-    ServiceWorkerImportedScript isolatedCopy() && { return { WTF::move(script).isolatedCopy(), WTF::move(responseURL), WTF::move(mimeType).isolatedCopy() }; }
+    ServiceWorkerImportedScript isolatedCopy() const & { return { script.isolatedCopy(), responseURL, mimeType }; }
+    ServiceWorkerImportedScript isolatedCopy() && { return { WTF::move(script).isolatedCopy(), WTF::move(responseURL), WTF::move(mimeType) }; }
 };
 } // namespace WebCore

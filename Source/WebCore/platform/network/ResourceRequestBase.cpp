@@ -35,6 +35,7 @@
 #include "ResourceResponse.h"
 #include "SecurityOrigin.h"
 #include "SecurityPolicy.h"
+#include <wtf/Borrow.h>
 #include <wtf/PointerComparison.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -68,10 +69,10 @@ void ResourceRequestBase::setAsIsolatedCopy(const ResourceRequest& other)
     setCachePolicy(other.cachePolicy());
     setTimeoutInterval(other.timeoutInterval());
     setFirstPartyForCookies(other.firstPartyForCookies());
-    setHTTPMethod(other.httpMethod().isolatedCopy());
+    setHTTPMethod(other.httpMethod());
     setInternalPriority(other.internalPriority());
     setRequester(other.requester());
-    setInitiatorIdentifier(other.initiatorIdentifier().isolatedCopy());
+    setInitiatorIdentifier(other.initiatorIdentifier());
     setShouldBlockThirdPartyStorage(other.shouldBlockThirdPartyStorage());
 
     if (auto inspectorInitiatorNodeIdentifier = other.inspectorInitiatorNodeIdentifier())
@@ -86,13 +87,13 @@ void ResourceRequestBase::setAsIsolatedCopy(const ResourceRequest& other)
 
     size_t encodingCount = other.m_requestData.m_responseContentDispositionEncodingFallbackArray.size();
     if (encodingCount > 0) {
-        String encoding1 = other.m_requestData.m_responseContentDispositionEncodingFallbackArray[0].isolatedCopy();
+        String encoding1 = other.m_requestData.m_responseContentDispositionEncodingFallbackArray[0];
         String encoding2;
         String encoding3;
         if (encodingCount > 1) {
-            encoding2 = other.m_requestData.m_responseContentDispositionEncodingFallbackArray[1].isolatedCopy();
+            encoding2 = copy(other.m_requestData.m_responseContentDispositionEncodingFallbackArray[1]);
             if (encodingCount > 2)
-                encoding3 = other.m_requestData.m_responseContentDispositionEncodingFallbackArray[2].isolatedCopy();
+                encoding3 = copy(other.m_requestData.m_responseContentDispositionEncodingFallbackArray[2]);
         }
         ASSERT(encodingCount <= 3);
         setResponseContentDispositionEncodingFallbackArray(encoding1, encoding2, encoding3);

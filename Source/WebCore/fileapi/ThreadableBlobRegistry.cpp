@@ -98,7 +98,7 @@ void ThreadableBlobRegistry::registerInternalFileBlobURL(const URL& url, const S
         return;
     }
 
-    callOnMainThread([url, effectivePath = effectivePath.isolatedCopy(), path = path.isolatedCopy(), contentType = contentType.isolatedCopy()] {
+    callOnMainThread([url, effectivePath, path, contentType] {
         blobRegistry()->registerInternalFileBlobURL(url, BlobDataFileReference::create(effectivePath), path, contentType);
     });
 }
@@ -110,7 +110,7 @@ void ThreadableBlobRegistry::registerInternalBlobURL(const URL& url, Vector<Blob
         blobRegistry()->registerInternalBlobURL(url, WTF::move(blobParts), contentType);
         return;
     }
-    callOnMainThread([url, blobParts = WTF::move(blobParts), contentType = contentType.isolatedCopy()] mutable {
+    callOnMainThread([url, blobParts = WTF::move(blobParts), contentType] mutable {
         blobRegistry()->registerInternalBlobURL(url, WTF::move(blobParts), contentType);
     });
 }
@@ -156,7 +156,7 @@ void ThreadableBlobRegistry::registerInternalBlobURLOptionallyFileBacked(const U
         blobRegistry()->registerInternalBlobURLOptionallyFileBacked(url, srcURL, BlobDataFileReference::create(fileBackedPath), contentType);
         return;
     }
-    callOnMainThread([url, srcURL, fileBackedPath = fileBackedPath.isolatedCopy(), contentType = contentType.isolatedCopy()] {
+    callOnMainThread([url, srcURL, fileBackedPath, contentType] {
         blobRegistry()->registerInternalBlobURLOptionallyFileBacked(url, srcURL, BlobDataFileReference::create(fileBackedPath), contentType);
     });
 }
@@ -169,7 +169,7 @@ void ThreadableBlobRegistry::registerInternalBlobURLForSlice(const URL& newURL, 
         return;
     }
 
-    callOnMainThread([newURL, srcURL, start, end, contentType = contentType.isolatedCopy()] {
+    callOnMainThread([newURL, srcURL, start, end, contentType] {
         blobRegistry()->registerInternalBlobURLForSlice(newURL, srcURL, start, end, contentType);
     });
 }
@@ -181,7 +181,7 @@ String ThreadableBlobRegistry::blobType(const URL& url)
 
     String result;
     callOnMainThreadAndWait([url, &result] {
-        result = blobRegistry()->blobType(url).isolatedCopy();
+        result = blobRegistry()->blobType(url);
     });
     return result;
 

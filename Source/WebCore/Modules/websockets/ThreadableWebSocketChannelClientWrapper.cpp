@@ -123,7 +123,7 @@ void ThreadableWebSocketChannelClientWrapper::didConnect()
 
 void ThreadableWebSocketChannelClientWrapper::didReceiveMessage(String&& message)
 {
-    m_pendingTasks.append(makeUnique<ScriptExecutionContext::Task>([this, protectedThis = Ref { *this }, message = WTF::move(message).isolatedCopy()] (ScriptExecutionContext&) mutable {
+    m_pendingTasks.append(makeUnique<ScriptExecutionContext::Task>([this, protectedThis = Ref { *this }, message = WTF::move(message)](ScriptExecutionContext&) mutable {
         if (RefPtr client = m_client.get())
             client->didReceiveMessage(WTF::move(message));
     }));
@@ -167,7 +167,7 @@ void ThreadableWebSocketChannelClientWrapper::didStartClosingHandshake()
 
 void ThreadableWebSocketChannelClientWrapper::didClose(uint64_t unhandledBufferedAmount, WebSocketChannelClient::ClosingHandshakeCompletionStatus closingHandshakeCompletion, unsigned short code, const String& reason)
 {
-    m_pendingTasks.append(makeUnique<ScriptExecutionContext::Task>([this, protectedThis = Ref { *this }, unhandledBufferedAmount, closingHandshakeCompletion, code, reason = reason.isolatedCopy()] (ScriptExecutionContext&) {
+    m_pendingTasks.append(makeUnique<ScriptExecutionContext::Task>([this, protectedThis = Ref { *this }, unhandledBufferedAmount, closingHandshakeCompletion, code, reason = String { reason }](ScriptExecutionContext&) {
         if (RefPtr client = m_client.get())
             client->didClose(unhandledBufferedAmount, closingHandshakeCompletion, code, reason);
     }));
@@ -178,7 +178,7 @@ void ThreadableWebSocketChannelClientWrapper::didClose(uint64_t unhandledBuffere
 
 void ThreadableWebSocketChannelClientWrapper::didReceiveMessageError(String&& reason)
 {
-    m_pendingTasks.append(makeUnique<ScriptExecutionContext::Task>([this, protectedThis = Ref { *this }, reason = WTF::move(reason).isolatedCopy()] (ScriptExecutionContext&) mutable {
+    m_pendingTasks.append(makeUnique<ScriptExecutionContext::Task>([this, protectedThis = Ref { *this }, reason = WTF::move(reason)](ScriptExecutionContext&) mutable {
         if (RefPtr client = m_client.get())
             client->didReceiveMessageError(WTF::move(reason));
     }));

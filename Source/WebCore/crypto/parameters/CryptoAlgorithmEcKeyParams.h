@@ -51,7 +51,7 @@ public:
     CryptoAlgorithmEcKeyParams isolatedCopy() const
     {
         CryptoAlgorithmEcKeyParams result { identifier };
-        result.namedCurve = namedCurve.isolatedCopy();
+        result.namedCurve = namedCurve;
 
         return result;
     }
