@@ -51,14 +51,24 @@ public:
     {
     }
 
+    static PseudoElementRequest markerOfPseudoElement(PseudoElementType originatingPseudoElementType)
+    {
+        ASSERT(originatingPseudoElementType == PseudoElementType::Before || originatingPseudoElementType == PseudoElementType::After);
+        PseudoElementRequest request(PseudoElementType::Marker);
+        request.m_originatingPseudoElementType = originatingPseudoElementType;
+        return request;
+    }
+
     const PseudoElementIdentifier& identifier() const LIFETIME_BOUND { return m_identifier; }
     PseudoElementType type() const { return m_identifier.type; }
     const AtomString& nameOrPart() const LIFETIME_BOUND { return m_identifier.nameOrPart; }
     const std::optional<StyleScrollbarState>& scrollbarState() const LIFETIME_BOUND { return m_scrollbarState; }
+    std::optional<PseudoElementType> originatingPseudoElementType() const { return m_originatingPseudoElementType; }
 
 private:
     PseudoElementIdentifier m_identifier;
     std::optional<StyleScrollbarState> m_scrollbarState;
+    std::optional<PseudoElementType> m_originatingPseudoElementType;
 };
 
 } // namespace WebCore

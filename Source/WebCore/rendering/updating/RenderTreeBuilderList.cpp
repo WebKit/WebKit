@@ -102,9 +102,8 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
     RefPtr styleImage = style->listStyleImage().tryStyleImage();
     auto hasListStyle = !style->listStyleType().isNone() || (styleImage && !styleImage->errorOccurred());
 
-    // Without a ::marker style, and always for a ::before or ::after list item, computeMarkerStyle() builds one with
-    // 'content: normal', which shows nothing without a list style.
-    if (!hasListStyle && (is<PseudoElement>(listItemRenderer.element()) || !style->pseudoElementStyle({ PseudoElementType::Marker }))) {
+    // Without a ::marker style, computeMarkerStyle() builds one with 'content: normal', which shows nothing without a list style.
+    if (!hasListStyle && !style->pseudoElementStyle({ PseudoElementType::Marker })) {
         destroyExistingMarker();
         return;
     }

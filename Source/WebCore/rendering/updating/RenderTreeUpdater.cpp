@@ -1071,9 +1071,8 @@ void RenderTreeUpdater::tearDownRenderersInternal(Element& root, TeardownType te
             GeneratedContent::removeAfterPseudoElement(element.get(), builder);
 
             if (!is<PseudoElement>(element.get())) {
-                // ::before and ::after cannot have a ::marker pseudo-element addressable via
-                // CSS selectors, and as such cannot possibly have animations on them. Additionally,
-                // we cannot create a Styleable with a PseudoElement.
+                // FIXME: Support animations on ::before::marker and ::after::marker. They are not
+                // run since a Styleable cannot represent a pseudo-element of a PseudoElement.
                 if (CheckedPtr renderListItem = dynamicDowncast<RenderListItem>(element->renderer())) {
                     if (renderListItem->markerRenderer())
                         Styleable(element.get(), Style::PseudoElementIdentifier { PseudoElementType::Marker }).cancelStyleOriginatedAnimations();

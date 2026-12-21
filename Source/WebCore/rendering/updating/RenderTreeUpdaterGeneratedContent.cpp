@@ -717,7 +717,12 @@ void RenderTreeUpdater::GeneratedContent::updateBeforeOrAfterPseudoElement(Eleme
     // The existing style is destroyed by updateElementRenderer() below, so it must not outlive this computation.
     auto styleChanges = [&] -> OptionSet<Style::Change> {
         CheckedPtr existingStyle = pseudoElement ? pseudoElement->renderOrDisplayContentsStyle() : nullptr;
-        return existingStyle ? Style::determineChanges(*updateStyle, *existingStyle) : Style::Change::Renderer;
+        if (!existingStyle)
+            return Style::Change::Renderer;
+        auto changes = Style::determineChanges(*updateStyle, *existingStyle);
+        if (!changes && Style::markerStyleDiffers(*updateStyle, *existingStyle))
+            changes.add(Style::Change::NonInherited);
+        return changes;
     }();
     if (!styleChanges)
         return;
