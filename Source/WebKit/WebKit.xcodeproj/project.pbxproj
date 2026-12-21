@@ -3538,6 +3538,7 @@
 		02789F0528D44ED800F77E40 /* WebGPUVertexBufferLayout.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = WebGPUVertexBufferLayout.serialization.in; sourceTree = "<group>"; };
 		028648C52C3F5A2E00E474D4 /* WebExtensionAPISidePanel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebExtensionAPISidePanel.h; sourceTree = "<group>"; };
 		028D30762C616E8A004F4FC6 /* WebExtensionSidebar.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebExtensionSidebar.h; sourceTree = "<group>"; };
+		046C1AFC74F5493C9D3F4B91 /* VisibleDomain.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = VisibleDomain.mm; sourceTree = "<group>"; };
 		0988AA28A762700C045263DE /* RemoteLayerBackingStoreBase.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteLayerBackingStoreBase.h; sourceTree = "<group>"; };
 		0A7F2C5D02D9515AF88F81A8 /* UnifiedSource81-nonARC.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "UnifiedSource81-nonARC.mm"; sourceTree = "<group>"; };
 		0D1147F60E7D37FF481F8C1B /* ContextMenuContextDataWebProcess.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ContextMenuContextDataWebProcess.cpp; sourceTree = "<group>"; };
@@ -7110,6 +7111,7 @@
 		A1B2C3D42F10000300ABCD01 /* BidiWebExtensionAgent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BidiWebExtensionAgent.cpp; sourceTree = "<group>"; };
 		60A43CA5CE63E3E98F4A4001 /* WKCapturePreviewViewController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKCapturePreviewViewController.mm; sourceTree = "<group>"; };
 		62A292882FD9661A03B030AA /* RemoteLayerBackingStoreProperties.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteLayerBackingStoreProperties.h; sourceTree = "<group>"; };
+		62A646711EB345C095ECFB24 /* WebKitFrameworkBundle.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebKitFrameworkBundle.mm; sourceTree = "<group>"; };
 		63108F941F96719C00A0DB84 /* _WKApplicationManifest.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKApplicationManifest.h; sourceTree = "<group>"; };
 		63108F951F96719C00A0DB84 /* _WKApplicationManifest.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = _WKApplicationManifest.mm; sourceTree = "<group>"; };
 		63108F981F9671F700A0DB84 /* _WKApplicationManifestInternal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = _WKApplicationManifestInternal.h; sourceTree = "<group>"; };
@@ -7902,6 +7904,7 @@
 		99B16762252BBE610073140E /* WebInspectorUIExtensionController.messages.in */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = WebInspectorUIExtensionController.messages.in; sourceTree = "<group>"; };
 		99BE3B1225422F4100C6551C /* APIInspectorExtension.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = APIInspectorExtension.h; sourceTree = "<group>"; };
 		99BE3B1625433B9400C6551C /* InspectorExtensionTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = InspectorExtensionTypes.h; sourceTree = "<group>"; };
+		99C1F05FF13B4A789BDB367F /* VisibleDomain.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VisibleDomain.h; sourceTree = "<group>"; };
 		99C3AE231DAD8E3400AF5C16 /* WebAutomationSessionMac.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebAutomationSessionMac.mm; sourceTree = "<group>"; };
 		99C3AE261DAD948500AF5C16 /* WebAutomationSessionCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebAutomationSessionCocoa.mm; sourceTree = "<group>"; };
 		99C607EA26FA9D4800A0953F /* _WKInspectorIBActions.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = _WKInspectorIBActions.h; sourceTree = "<group>"; };
@@ -8958,6 +8961,7 @@
 		E326F4D92CA6C44F00182187 /* LogStream.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LogStream.h; sourceTree = "<group>"; };
 		E326F4DA2CA6C44F00182187 /* LogStream.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = LogStream.mm; sourceTree = "<group>"; };
 		E3301EE22F48C84E00796190 /* WKNavigationPrivateForTesting.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKNavigationPrivateForTesting.h; sourceTree = "<group>"; };
+		E33DDE42EF3F435BBF46E3F8 /* WebKitFrameworkBundle.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebKitFrameworkBundle.h; sourceTree = "<group>"; };
 		E33E8FFC2C7FD2980002BEB3 /* UseDownloadPlaceholder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UseDownloadPlaceholder.h; sourceTree = "<group>"; };
 		E3439B632345463A0011DE0B /* NetworkProcessConnectionInfo.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = NetworkProcessConnectionInfo.h; path = Network/NetworkProcessConnectionInfo.h; sourceTree = "<group>"; };
 		B4F587DBD4BD453632C6DABB /* WebScriptSourceProfiler.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = WebScriptSourceProfiler.h; path = Network/WebScriptSourceProfiler.h; sourceTree = "<group>"; };
@@ -13833,6 +13837,8 @@
 				E385F3682E86D6DB00461B0C /* LaunchLogHook.h */,
 				E385F3662E86D6C900461B0C /* LaunchLogHook.mm */,
 				E385F37B2E87076100461B0C /* LaunchLogMessages.h */,
+				C14D37FC24ACDF45007FF014 /* LaunchServicesDatabaseManager.h */,
+				C14D37FD24ACE086007FF014 /* LaunchServicesDatabaseManager.mm */,
 				C1663E5A24AEA74200C6A3B2 /* LaunchServicesDatabaseXPCConstants.h */,
 				489B47702FED6E0100884EE7 /* LibAccessibilitySoftLink.h */,
 				489B47712FED6E0100884EE7 /* LibAccessibilitySoftLink.mm */,
@@ -13856,11 +13862,15 @@
 				462FFFE32B20F2FC0016A855 /* SharedCARingBuffer.serialization.in */,
 				44C51842266BE8C3006DD522 /* TCCSoftLink.h */,
 				44C51843266BE8C3006DD522 /* TCCSoftLink.mm */,
+				99C1F05FF13B4A789BDB367F /* VisibleDomain.h */,
+				046C1AFC74F5493C9D3F4B91 /* VisibleDomain.mm */,
 				86AE2A9628D61EDD007F5A1C /* WebCoreArgumentCodersCocoa.serialization.in */,
 				7AF236221E79A43100438A05 /* WebErrorsCocoa.mm */,
 				F44DFEB01E9E752F0038D196 /* WebIconUtilities.h */,
 				F44DFEB11E9E752F0038D196 /* WebIconUtilities.mm */,
 				465250E51ECF52CD002025CB /* WebKit2InitializeCocoa.mm */,
+				E33DDE42EF3F435BBF46E3F8 /* WebKitFrameworkBundle.h */,
+				62A646711EB345C095ECFB24 /* WebKitFrameworkBundle.mm */,
 				CDF1B919267021D60007EC10 /* WebKitSwiftSoftLink.h */,
 				CDF1B91A267021D60007EC10 /* WebKitSwiftSoftLink.mm */,
 				905620E512BC2476000799B6 /* WebMemorySamplerCocoa.mm */,
@@ -15436,6 +15446,8 @@
 		5CB930F126E7EE890032B1C0 /* cocoa */ = {
 			isa = PBXGroup;
 			children = (
+				5CB9310426E837FC0032B1C0 /* PCMDaemonEntryPoint.h */,
+				5CB9310526E837FD0032B1C0 /* PCMDaemonEntryPoint.mm */,
 				5CB930F426E801E80032B1C0 /* PrivateClickMeasurementConnectionCocoa.mm */,
 				5CB930F226E7EEE00032B1C0 /* PrivateClickMeasurementNetworkLoaderCocoa.mm */,
 				5CB9310726E841CB0032B1C0 /* PrivateClickMeasurementXPCUtilities.h */,
@@ -15451,8 +15463,6 @@
 				5C6C815D271928DF00D4FB42 /* com.apple.webkit.adattributiond.plist */,
 				5C6289A827068EC000CF5EC6 /* PCMDaemonConnectionSet.h */,
 				5C6289A927068EC000CF5EC6 /* PCMDaemonConnectionSet.mm */,
-				5CB9310426E837FC0032B1C0 /* PCMDaemonEntryPoint.h */,
-				5CB9310526E837FD0032B1C0 /* PCMDaemonEntryPoint.mm */,
 			);
 			name = Daemon;
 			path = Cocoa/Daemon;
@@ -15561,8 +15571,6 @@
 			children = (
 				CD4570CB2440FB2A00A3DCEB /* AudioSessionRoutingArbitrator.cpp */,
 				CD4570CA2440FB2A00A3DCEB /* AudioSessionRoutingArbitrator.h */,
-				C14D37FC24ACDF45007FF014 /* LaunchServicesDatabaseManager.h */,
-				C14D37FD24ACE086007FF014 /* LaunchServicesDatabaseManager.mm */,
 				CDA29A191CBDBF4100901CCF /* PlaybackSessionManager.h */,
 				CDA29A1C1CBDBF5B00901CCF /* PlaybackSessionManager.messages.in */,
 				CDA29A181CBDBF4100901CCF /* PlaybackSessionManager.mm */,

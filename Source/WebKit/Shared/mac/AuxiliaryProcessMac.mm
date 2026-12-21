@@ -34,6 +34,7 @@
 #import "SandboxInitializationParameters.h"
 #import "SandboxUtilities.h"
 #import "WKFoundation.h"
+#import "WebKitFrameworkBundle.h"
 #import "XPCServiceEntryPoint.h"
 #import <WebCore/SystemVersion.h>
 #import <mach-o/dyld.h>
@@ -502,7 +503,7 @@ static bool tryApplyCachedSandbox(const SandboxInfo& info)
 
 static inline const NSBundle *webKit2BundleSingleton()
 {
-    const static NeverDestroyed<RetainPtr<NSBundle>> bundle = [NSBundle bundleForClass:NSClassFromString(@"WKWebView")];
+    const static NeverDestroyed<RetainPtr<NSBundle>> bundle = webKitFrameworkBundle();
     return bundle.get().get();
 }
 

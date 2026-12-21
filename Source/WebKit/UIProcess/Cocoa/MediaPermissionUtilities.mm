@@ -31,6 +31,7 @@
 #import "GPUProcessProxy.h"
 #import "Logging.h"
 #import "SandboxUtilities.h"
+#import "VisibleDomain.h"
 #import "WKCapturePreviewPrompt.h"
 #import "WKCapturePreviewPrompting.h"
 #import "WKWebViewInternal.h"
@@ -54,7 +55,6 @@
 #import <wtf/NeverDestroyed.h>
 #import <wtf/ProcessID.h>
 #import <wtf/RunLoop.h>
-#import <wtf/URLHelpers.h>
 #import <wtf/Vector.h>
 #import <wtf/WeakHashSet.h>
 #import <wtf/WeakObjCPtr.h>
@@ -241,20 +241,6 @@ bool checkUsageDescriptionStringForType(MediaPermissionType type)
 bool checkUsageDescriptionStringForSpeechRecognition()
 {
     return dynamic_objc_cast<NSString>(NSBundle.mainBundle.infoDictionary[@"NSSpeechRecognitionUsageDescription"]).length > 0;
-}
-
-static RetainPtr<NSString> visibleDomain(const String& host)
-{
-    auto domain = WTF::URLHelpers::userVisibleURL(makeUTF8CString(host).span());
-    return startsWithLettersIgnoringASCIICase(domain, "www."_s) ? StringView(domain).substring(4).createNSString() : createNSString(domain);
-}
-
-RetainPtr<NSString> applicationVisibleNameFromOrigin(const WebCore::SecurityOriginData& origin)
-{
-    if (origin.protocol() != "http"_s && origin.protocol() != "https"_s)
-        return nil;
-
-    return visibleDomain(origin.host());
 }
 
 RetainPtr<NSString> applicationVisibleName()

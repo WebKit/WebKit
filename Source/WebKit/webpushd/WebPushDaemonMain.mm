@@ -24,9 +24,11 @@
  */
 
 #import "config.h"
-#if ENABLE(WEB_PUSH_NOTIFICATIONS)
-
 #import "WebPushDaemonMain.h"
+
+#import "WKMain.h"
+
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
 
 #import "AuxiliaryProcess.h"
 #import "DaemonConnection.h"
@@ -36,6 +38,7 @@
 #import "LogInitialization.h"
 #import "Logging.h"
 #import "MessageNames.h"
+#import "WebKitFrameworkBundle.h"
 #import "WebPushDaemon.h"
 #import <Foundation/Foundation.h>
 #import <WebCore/LogInitialization.h>
@@ -108,7 +111,7 @@ static void applySandbox()
     static ASCIILiteral profileName = "/com.apple.WebKit.webpushd.mac.sb"_s;
     static ASCIILiteral userDirectorySuffix = "com.apple.webkit.webpushd"_s;
 #endif
-    NSBundle *bundle = [NSBundle bundleForClass:NSClassFromString(@"WKWebView")];
+    RetainPtr bundle = webKitFrameworkBundle();
     auto profilePath = makeString(String([bundle resourcePath]), profileName);
     if (FileSystem::fileExists(profilePath.impl())) {
         AuxiliaryProcess::applySandboxProfileForDaemon(profilePath, userDirectorySuffix);
@@ -259,3 +262,11 @@ int WebPushDaemonMain(int argc, char** argv)
 
 #endif // ENABLE(WEB_PUSH_NOTIFICATIONS)
 
+int WKWebPushDaemonMain(int argc, char** argv)
+{
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
+    return WebKit::WebPushDaemonMain(argc, argv);
+#else
+    return -1;
+#endif
+}

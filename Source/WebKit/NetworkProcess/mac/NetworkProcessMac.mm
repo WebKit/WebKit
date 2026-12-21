@@ -35,6 +35,7 @@
 #import "SandboxInitializationParameters.h"
 #import "SecItemShim.h"
 #import "WKFoundation.h"
+#import "WebKitFrameworkBundle.h"
 #import <WebCore/CertificateInfo.h>
 #import <WebCore/LocalizedStrings.h>
 #import <notify.h>
@@ -75,7 +76,7 @@ void NetworkProcess::platformInitializeNetworkProcess(const NetworkProcessCreati
 
 void NetworkProcess::initializeSandbox(const AuxiliaryProcessInitializationParameters& parameters, SandboxInitializationParameters& sandboxParameters)
 {
-    RetainPtr webKitBundle = [NSBundle bundleForClass:NSClassFromString(@"WKWebView")];
+    RetainPtr webKitBundle = webKitFrameworkBundle();
 
     sandboxParameters.setOverrideSandboxProfilePath(makeString(String([webKitBundle resourcePath]), "/com.apple.WebKit.NetworkProcess.sb"_s));
 

@@ -33,6 +33,7 @@
 #import "XPCServiceEntryPoint.h"
 #import "XPCUtilities.h"
 #import <CoreFoundation/CoreFoundation.h>
+#import <dlfcn.h>
 #import <mach/mach.h>
 #import <pal/spi/cf/CFUtilitiesSPI.h>
 #import <pal/spi/cocoa/CoreServicesSPI.h>
@@ -44,7 +45,6 @@
 #import <wtf/RetainPtr.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/WTFProcess.h>
-#import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/darwin/XPCExtras.h>
 #import <wtf/spi/cocoa/OSLogSPI.h>
@@ -207,7 +207,7 @@ void XPCServiceEventHandler(xpc_connection_t peer)
 
             String uiProcessName = xpcDictionaryGetString(event, "ui-process-name"_s);
 
-            CFStringRef entryPointFunctionName = nullptr;
+            const char* entryPointFunctionName = nullptr;
             if (serviceName.startsWith(webContentServiceName)) {
 #if ENABLE(CLOSE_WEBCONTENT_XPC_CONNECTION_POST_LAUNCH)
                 s_isWebProcess = true;
@@ -217,33 +217,29 @@ void XPCServiceEventHandler(xpc_connection_t peer)
 #else
                 setUserDirSuffix(webContentServiceName);
 #endif
-                entryPointFunctionName = CFSTR(STRINGIZE_VALUE_OF(WEBCONTENT_SERVICE_INITIALIZER));
+                entryPointFunctionName = STRINGIZE_VALUE_OF(WEBCONTENT_SERVICE_INITIALIZER);
             } else if (serviceName == networkingServiceName) {
                 setUserDirSuffix(networkingServiceName);
-                entryPointFunctionName = CFSTR(STRINGIZE_VALUE_OF(NETWORK_SERVICE_INITIALIZER));
+                entryPointFunctionName = STRINGIZE_VALUE_OF(NETWORK_SERVICE_INITIALIZER);
             } else if (serviceName == gpuServiceName) {
 #if USE(EXTENSIONKIT)
                 setUserDirSuffix(WTF::move(uiProcessName));
 #else
                 setUserDirSuffix(gpuServiceName);
 #endif
-                entryPointFunctionName = CFSTR(STRINGIZE_VALUE_OF(GPU_SERVICE_INITIALIZER));
+                entryPointFunctionName = STRINGIZE_VALUE_OF(GPU_SERVICE_INITIALIZER);
             } else if (serviceName == modelServiceName)
-                entryPointFunctionName = CFSTR(STRINGIZE_VALUE_OF(MODEL_SERVICE_INITIALIZER));
+                entryPointFunctionName = STRINGIZE_VALUE_OF(MODEL_SERVICE_INITIALIZER);
             else {
                 RELEASE_LOG_ERROR(IPC, "XPCServiceEventHandler: Unexpected 'service-name': %{public}s", serviceName);
                 return;
             }
 
-            RetainPtr webKitBundle = CFBundleGetBundleWithIdentifier(CFSTR("com.apple.WebKit"));
-            if (!webKitBundle) {
-                RetainPtr webKitFrameworkURL = adoptCF(CFURLCreateWithFileSystemPath(nullptr, CFSTR("/System/Library/Frameworks/WebKit.framework"), kCFURLPOSIXPathStyle, true));
-                webKitBundle = adoptCF(CFBundleCreate(nullptr, webKitFrameworkURL.get()));
-            }
+            // Use the image the service linked rather than loading a bundle by identifier.
             typedef void (*InitializerFunction)(xpc_connection_t, xpc_object_t);
-            InitializerFunction initializerFunctionPtr = reinterpret_cast<InitializerFunction>(CFBundleGetFunctionPointerForName(webKitBundle.get(), entryPointFunctionName));
+            InitializerFunction initializerFunctionPtr = reinterpret_cast<InitializerFunction>(dlsym(RTLD_DEFAULT, entryPointFunctionName));
             if (!initializerFunctionPtr) {
-                RELEASE_LOG_FAULT(IPC, "Exiting: Unable to find entry point in WebKit.framework with name: %s", [bridge_cast(entryPointFunctionName) UTF8String]);
+                RELEASE_LOG_FAULT(IPC, "Exiting: Unable to find entry point in WebKit.framework with name: %s", entryPointFunctionName);
                 [[NSRunLoop mainRunLoop] performBlock:^{
                     exitProcess(EXIT_FAILURE);
                 }];

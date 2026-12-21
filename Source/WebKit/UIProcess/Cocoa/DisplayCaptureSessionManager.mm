@@ -34,6 +34,7 @@
 #import "TabCapturePicker.h"
 #import "TabCaptureWindow.h"
 #import "UserMediaPermissionRequestManagerProxy.h"
+#import "VisibleDomain.h"
 #import "WKWebViewInternal.h"
 #import "WebPageProxy.h"
 #import "WebPageProxyTesting.h"

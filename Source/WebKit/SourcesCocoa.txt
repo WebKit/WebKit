@@ -55,6 +55,7 @@ NetworkProcess/EntryPoint/Cocoa/XPCService/NetworkServiceEntryPoint.mm @nonARC
 
 NetworkProcess/Notifications/Cocoa/WebPushDaemonConnectionCocoa.mm @nonARC
 
+NetworkProcess/PrivateClickMeasurement/cocoa/PCMDaemonEntryPoint.mm @nonARC
 NetworkProcess/PrivateClickMeasurement/cocoa/PrivateClickMeasurementConnectionCocoa.mm @nonARC
 NetworkProcess/PrivateClickMeasurement/cocoa/PrivateClickMeasurementNetworkLoaderCocoa.mm @nonARC
 NetworkProcess/PrivateClickMeasurement/cocoa/PrivateClickMeasurementXPCUtilities.mm @nonARC
@@ -179,7 +180,6 @@ Shared/cf/CookieStorageUtilsCF.mm @nonARC
 Shared/Authentication/cocoa/AuthenticationChallengeDispositionCocoa.mm @nonARC
 
 Shared/EntryPointUtilities/Cocoa/Daemon/PCMDaemonConnectionSet.mm @nonARC
-Shared/EntryPointUtilities/Cocoa/Daemon/PCMDaemonEntryPoint.mm @nonARC
 
 Shared/Extensions/WebExtensionRegisteredScriptsSQLiteStoreCocoa.mm
 Shared/Extensions/WebExtensionUtilities.mm
@@ -208,8 +208,10 @@ Shared/Cocoa/SandboxUtilities.mm @nonARC
 Shared/Cocoa/SecItemRequestData.cpp
 Shared/Cocoa/SharedCARingBuffer.cpp
 Shared/Cocoa/TCCSoftLink.mm @nonARC @no-unify // SOFT_LINK_*_FOR_SOURCE defines non-inline symbols.
+Shared/Cocoa/VisibleDomain.mm @nonARC
 Shared/Cocoa/WebErrorsCocoa.mm @nonARC
 Shared/Cocoa/WebKit2InitializeCocoa.mm @nonARC
+Shared/Cocoa/WebKitFrameworkBundle.mm @nonARC
 Shared/Cocoa/WebKitSwiftSoftLink.mm @nonARC @no-unify // SOFT_LINK_*_FOR_SOURCE defines non-inline symbols.
 Shared/Cocoa/WebMemorySamplerCocoa.mm @nonARC
 Shared/Cocoa/WKNSArray.mm @nonARC

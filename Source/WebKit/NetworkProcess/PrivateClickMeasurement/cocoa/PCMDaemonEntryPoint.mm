@@ -32,6 +32,7 @@
 #import "PrivateClickMeasurementConnection.h"
 #import "PrivateClickMeasurementManagerInterface.h"
 #import "PrivateClickMeasurementXPCUtilities.h"
+#import "WKMain.h"
 #import <Foundation/Foundation.h>
 #import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cf/CFUtilitiesSPI.h>
@@ -53,7 +54,7 @@ static CompletionHandler<void(PCM::EncodedMessage&&)> replySender(PCM::MessageTy
 {
     if (!PCM::messageTypeSendsReply(messageType))
         return nullptr;
-    return [request = WTF::move(request)] (PCM::EncodedMessage&& message) {
+    return [request = WTF::move(request)](PCM::EncodedMessage&& message) {
         SUPPRESS_RETAINPTR_CTOR_ADOPT OSObjectPtr reply = adoptOSObject(xpc_dictionary_create_reply(request.get()));
         PCM::addVersionAndEncodedMessageToDictionary(WTF::move(message), reply.get());
         xpc_connection_send_message(OSObjectPtr<xpc_connection_t> { xpc_dictionary_get_remote_connection(request.get()) }.get(), reply.get());
@@ -159,3 +160,8 @@ int PCMDaemonMain(int argc, const char** argv)
 }
 
 } // namespace WebKit
+
+int WKAdAttributionDaemonMain(int argc, const char** argv)
+{
+    return WebKit::PCMDaemonMain(argc, argv);
+}

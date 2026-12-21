@@ -134,6 +134,7 @@ list(APPEND WebKit_SOURCES
     Shared/API/Cocoa/WKMain.mm
 
     Shared/Cocoa/DefaultWebBrowserChecks.mm
+    Shared/Cocoa/LaunchServicesDatabaseManager.mm
     Shared/Cocoa/XPCEndpoint.mm
     Shared/Cocoa/XPCEndpointClient.mm
 
@@ -187,7 +188,6 @@ list(APPEND WebKit_SOURCES
     WebProcess/WebAuthentication/WebAuthenticatorCoordinator.cpp
 
     WebProcess/cocoa/AudioSessionRoutingArbitrator.cpp
-    WebProcess/cocoa/LaunchServicesDatabaseManager.mm
 
     ${WEBKIT_DIR}/WebProcess/InjectedBundle/API/c/cocoa/WKBundlePageMac.mm
 )

@@ -31,12 +31,11 @@
 #import "SharedBufferReference.h"
 #import "WKCrashReporter.h"
 #import "WKProcessExtension.h"
-#import "WKWebView.h"
+#import "WebKitFrameworkBundle.h"
 #import "XPCServiceEntryPoint.h"
 #import <WebCore/FloatingPointEnvironment.h>
 #import <algorithm>
 #import <mach/task.h>
-#import <objc/runtime.h>
 #import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cg/CoreGraphicsSPI.h>
 #import <pal/spi/cocoa/NSKeyedUnarchiverSPI.h>
@@ -473,7 +472,7 @@ void AuxiliaryProcess::consumeAudioComponentRegistrations(const IPC::SharedBuffe
 bool AuxiliaryProcess::isSystemWebKit()
 {
     static bool isSystemWebKit = []() -> bool {
-        auto imagePath = class_getImageName([WKWebView class]);
+        auto imagePath = webKitFrameworkImagePath();
         if (!imagePath)
             return false;
 

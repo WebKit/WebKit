@@ -53,6 +53,7 @@ Shared/AdditionalFonts.mm @nonARC
 Shared/Cocoa/AnnotatedMachSendRight.mm @nonARC
 Shared/Cocoa/BackgroundFetchStateCocoa.mm @nonARC
 Shared/Cocoa/LaunchLogHook.mm @nonARC
+Shared/Cocoa/LaunchServicesDatabaseManager.mm @nonARC
 Shared/Cocoa/WKProcessExtension.mm @nonARC
 Shared/Cocoa/XPCEndpoint.mm @nonARC
 Shared/Cocoa/XPCEndpointClient.mm @nonARC
@@ -126,7 +127,6 @@ WebProcess/Network/WebMockContentFilterManager.cpp
 WebProcess/WebPage/Cocoa/PositionInformationForWebPage.mm @nonARC
 
 WebProcess/cocoa/AudioSessionRoutingArbitrator.cpp
-WebProcess/cocoa/LaunchServicesDatabaseManager.mm @nonARC
 WebProcess/cocoa/TextTrackRepresentationCocoa.mm @nonARC
 
 webpushd/ApplePushServiceConnection.mm @nonARC

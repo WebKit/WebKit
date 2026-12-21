@@ -31,8 +31,8 @@
 #import "GPUConnectionToWebProcess.h"
 #import "GPUProcessCreationParameters.h"
 #import "Logging.h"
-#import "MediaPermissionUtilities.h"
 #import "RemoteRenderingBackend.h"
+#import "VisibleDomain.h"
 #import <WebCore/AV1UtilitiesCocoa.h>
 #import <WebCore/LocalizedStrings.h>
 #import <WebCore/RealtimeMediaSourceCenter.h>

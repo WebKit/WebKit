@@ -28,6 +28,7 @@
 
 #import "MessageNames.h"
 #import "PushMessageForTesting.h"
+#import "WKMain.h"
 #import "WebPushToolConnection.h"
 #import <optional>
 #import <wtf/MainThread.h>
@@ -330,3 +331,12 @@ int WebPushToolMain(int, char **)
 }
 
 #endif // #if HAVE(OS_LAUNCHD_JOB) && (PLATFORM(MAC) || PLATFORM(IOS))
+
+int WKWebPushToolMain(int argc, char** argv)
+{
+#if ENABLE(WEB_PUSH_NOTIFICATIONS)
+    return WebKit::WebPushToolMain(argc, argv);
+#else
+    return -1;
+#endif
+}

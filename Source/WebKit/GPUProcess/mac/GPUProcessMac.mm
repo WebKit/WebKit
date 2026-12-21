@@ -31,6 +31,7 @@
 #import "GPUProcessCreationParameters.h"
 #import "SandboxInitializationParameters.h"
 #import "WKFoundation.h"
+#import "WebKitFrameworkBundle.h"
 #import <WebCore/LocalizedStrings.h>
 #import <WebCore/PlatformScreen.h>
 #import <WebCore/ScreenProperties.h>
@@ -81,7 +82,7 @@ ALLOW_NONLITERAL_FORMAT_END
 void GPUProcess::initializeSandbox(const AuxiliaryProcessInitializationParameters& parameters, SandboxInitializationParameters& sandboxParameters)
 {
     // Need to overide the default, because service has a different bundle ID.
-    RetainPtr webKit2Bundle = [NSBundle bundleForClass:NSClassFromString(@"WKWebView")];
+    RetainPtr webKit2Bundle = webKitFrameworkBundle();
 
     sandboxParameters.setOverrideSandboxProfilePath([webKit2Bundle pathForResource:@"com.apple.WebKit.GPUProcess" ofType:@"sb"]);
 

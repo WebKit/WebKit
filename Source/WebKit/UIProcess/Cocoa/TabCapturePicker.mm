@@ -31,6 +31,7 @@
 #import "CapturePromptUtilities.h"
 #import "MediaPermissionUtilities.h"
 #import "TabCapturePickerBanner.h"
+#import "VisibleDomain.h"
 #import "WKWebViewInternal.h"
 #import "WKWebViewPrivate.h"
 #import "WebInspectorUtilities.h"
