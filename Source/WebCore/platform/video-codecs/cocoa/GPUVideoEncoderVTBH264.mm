@@ -28,7 +28,6 @@
 
 #if USE(AVFOUNDATION)
 
-#import <WebCore/H264UtilitiesCocoa.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/text/StringToIntegerConversion.h>
 #import <wtf/text/WTFString.h>
@@ -303,16 +302,6 @@ void GPUVideoEncoderVTBH264::configureAdditionalProperties()
 
 bool GPUVideoEncoderVTBH264::convertAndNotify(RetainPtr<CMSampleBufferRef>&& sampleBuffer, GPUVideoEncoderFrameInfo&& info, const PlatformVideoColorSpace& colorSpace)
 {
-    if (useAnnexB()) {
-        auto annexBBuffer = convertAVCCMSampleBufferToAnnexB(sampleBuffer, info.isKeyFrame);
-        if (annexBBuffer.isEmpty())
-            return false;
-
-        notifyDescriptionIfNeeded(sampleBuffer, CFSTR("avcC"), colorSpace);
-        notifyEncodedFrame(annexBBuffer.span(), info);
-        return true;
-    }
-
     auto buffer = toVector(sampleBuffer);
     if (!buffer)
         return false;

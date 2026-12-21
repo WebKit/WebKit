@@ -38,6 +38,7 @@
 #import <wtf/Seconds.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/cf/TypeCastsCF.h>
+#import <wtf/cf/VectorCF.h>
 
 #import <pal/cf/CoreMediaSoftLink.h>
 #import <pal/cf/VideoToolboxSoftLink.h>
@@ -139,28 +140,21 @@ void GPUVideoEncoderVTB::notifyEncodedFrame(std::span<const uint8_t> data, const
     m_callback(data, info);
 }
 
-void GPUVideoEncoderVTB::notifyDescription(std::span<const uint8_t> data, const PlatformVideoColorSpace& colorSpace)
+void GPUVideoEncoderVTB::notifyDescriptionIfNeeded(CMSampleBufferRef sampleBuffer, CFStringRef atomName, const PlatformVideoColorSpace& colorSpace)
 {
-    ASSERT(needsToSendDescription());
-    setNeedsToSendDescription(false);
-    m_descriptionCallback(data, colorSpace);
-}
-
-void GPUVideoEncoderVTB::notifyDescriptionIfNeeded(CMSampleBufferRef sampleBuffer, CFStringRef boxName, const PlatformVideoColorSpace& colorSpace)
-{
-    if (!needsToSendDescription())
-        return;
-
-    if (useAnnexB()) {
-        notifyDescription({ }, colorSpace);
-        return;
-    }
-
     RetainPtr formatDescription = PAL::CMSampleBufferGetFormatDescription(sampleBuffer);
-    if (RetainPtr sampleExtensionsDict = dynamic_cf_cast<CFDictionaryRef>(PAL::CMFormatDescriptionGetExtension(formatDescription, PAL::kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms))) {
-        if (RetainPtr sampleExtensions = dynamic_cf_cast<CFDataRef>(CFDictionaryGetValue(sampleExtensionsDict, boxName)))
-            notifyDescription(unsafeMakeSpan(CFDataGetBytePtr(sampleExtensions), static_cast<size_t>(CFDataGetLength(sampleExtensions))), colorSpace);
+    {
+        Locker locker { m_descriptionLock };
+        if (m_lastFormatDescription && formatDescription && CFEqual(m_lastFormatDescription.get(), formatDescription.get()))
+            return;
+        m_lastFormatDescription = formatDescription;
     }
+
+    RetainPtr sampleExtensionsDict = dynamic_cf_cast<CFDictionaryRef>(PAL::CMFormatDescriptionGetExtension(formatDescription, PAL::kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms));
+    RetainPtr atom = sampleExtensionsDict ? dynamic_cf_cast<CFDataRef>(CFDictionaryGetValue(sampleExtensionsDict, atomName)) : nullptr;
+    RELEASE_LOG_ERROR_IF(!atom, WebRTC, "GPUVideoEncoderVTB::notifyDescriptionIfNeeded failed to find the description atom");
+
+    m_descriptionCallback(atom ? span(atom) : std::span<const uint8_t> { }, colorSpace);
 }
 
 void GPUVideoEncoderVTB::notifyError()
@@ -231,7 +225,10 @@ bool GPUVideoEncoderVTB::resetCompressionSession()
     if (!m_encoder)
         return false;
 
-    setNeedsToSendDescription(true);
+    {
+        Locker locker { m_descriptionLock };
+        m_lastFormatDescription = nullptr;
+    }
 
     configureCompressionSession();
     return true;

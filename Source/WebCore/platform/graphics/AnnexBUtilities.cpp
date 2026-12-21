@@ -26,6 +26,10 @@
 #include "config.h"
 #include "AnnexBUtilities.h"
 
+#include "H264Utilities.h"
+#include "HEVCUtilities.h"
+#include <array>
+#include <wtf/Borrow.h>
 #include <wtf/FlipBytes.h>
 #include <wtf/StdLibExtras.h>
 
@@ -99,6 +103,60 @@ Vector<uint8_t> annexBToLengthPrefixed(std::span<const uint8_t> data, std::span<
         uint32_t length = flipBytes(static_cast<uint32_t>(index.payloadSize));
         result.append(asByteSpan(length));
         result.append(data.subspan(index.payloadStartOffset, index.payloadSize));
+    }
+
+    return result;
+}
+
+static constexpr std::array<uint8_t, 4> annexBStartCode { 0, 0, 0, 1 };
+// lengthPrefixedToAnnexB only supports 4 byte NALU lengths.
+static constexpr size_t supportedLengthFieldSize = 4;
+
+static void appendAnnexBNalu(Vector<uint8_t>& result, std::span<const uint8_t> nalu)
+{
+    result.append(std::span { annexBStartCode });
+    result.append(nalu);
+}
+
+std::optional<Vector<uint8_t>> annexBParameterSetsFromAVCDecoderConfigurationRecord(std::span<const uint8_t> record)
+{
+    auto parameterSets = parseAVCCParameterSets(record);
+    if (!parameterSets || parameterSets->lengthFieldSize != supportedLengthFieldSize)
+        return { };
+
+    Vector<uint8_t> result;
+    for (auto nalu : borrow(parameterSets->sequenceParameterSets))
+        appendAnnexBNalu(result, nalu);
+    for (auto nalu : borrow(parameterSets->pictureParameterSets))
+        appendAnnexBNalu(result, nalu);
+    return result;
+}
+
+std::optional<Vector<uint8_t>> annexBParameterSetsFromHEVCDecoderConfigurationRecord(std::span<const uint8_t> record)
+{
+    auto parameterSets = parseHVCCParameterSets(record);
+    if (!parameterSets || parameterSets->lengthFieldSize != supportedLengthFieldSize)
+        return { };
+
+    Vector<uint8_t> result;
+    for (auto& parameterSet : borrow(parameterSets->paramSets))
+        appendAnnexBNalu(result, parameterSet.data);
+    return result;
+}
+
+std::optional<Vector<uint8_t>> lengthPrefixedToAnnexB(std::span<const uint8_t> data, std::span<const uint8_t> annexBPrefix)
+{
+    Vector<uint8_t> result(ReserveCapacityTag { }, annexBPrefix.size() + data.size());
+    result.append(annexBPrefix);
+
+    while (!data.empty()) {
+        if (data.size() < sizeof(uint32_t))
+            return { };
+        uint32_t naluSize = data[0] << 24 | data[1] << 16 | data[2] << 8 | data[3];
+        skip(data, sizeof(uint32_t));
+        if (naluSize > data.size())
+            return { };
+        appendAnnexBNalu(result, consumeSpan(data, naluSize));
     }
 
     return result;

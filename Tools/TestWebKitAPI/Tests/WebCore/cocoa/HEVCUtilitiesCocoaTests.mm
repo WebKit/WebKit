@@ -39,8 +39,7 @@
 namespace TestWebKitAPI {
 using namespace WebCore;
 
-// Arbitrary placeholder payloads: convertHEVCCMSampleBufferToAnnexB() and
-// CMVideoFormatDescriptionGetHEVCParameterSetAtIndex() only need to copy these bytes
+// Arbitrary placeholder payloads: the Annex B conversion routines only copy these bytes
 // verbatim, so they don't need to be syntactically valid H.265 parameter sets.
 static constexpr uint8_t vpsBytes[] = { 0xaa, 0xbb };
 static constexpr uint8_t spsBytes[] = { 0xcc, 0xdd, 0xee };
@@ -58,11 +57,14 @@ static void appendBytes(Vector<uint8_t>& buffer, std::span<const uint8_t> bytes)
     buffer.append(bytes);
 }
 
+static void appendBigEndianUInt32(Vector<uint8_t>& buffer, uint32_t value)
+{
+    appendBytes(buffer, std::array<uint8_t, 4> { static_cast<uint8_t>(value >> 24), static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value) });
+}
+
 // Builds a minimal but structurally valid ISO/IEC 14496-15 HEVCDecoderConfigurationRecord
-// ("hvcC" box payload) carrying exactly one VPS, one SPS and one PPS NAL unit, with a
-// 4-byte NAL length field (lengthSizeMinusOne = 3), matching the length prefixes used by
-// createHEVCSampleBuffer() below.
-static RetainPtr<NSData> makeHVCCData(std::span<const uint8_t> vps, std::span<const uint8_t> sps, std::span<const uint8_t> pps)
+// ("hvcC" box payload) carrying exactly one VPS, one SPS and one PPS NAL unit.
+static Vector<uint8_t> makeHVCCData(std::span<const uint8_t> vps, std::span<const uint8_t> sps, std::span<const uint8_t> pps, uint8_t lengthSizeMinusOne = 3)
 {
     Vector<uint8_t> hvcC;
     appendByte(hvcC, 0x01); // configurationVersion
@@ -76,7 +78,7 @@ static RetainPtr<NSData> makeHVCCData(std::span<const uint8_t> vps, std::span<co
     appendByte(hvcC, 0xf8); // reserved(5) | bit_depth_luma_minus8(3)=0
     appendByte(hvcC, 0xf8); // reserved(5) | bit_depth_chroma_minus8(3)=0
     appendBytes(hvcC, std::array<uint8_t, 2> { 0x00, 0x00 }); // avgFrameRate=0 (unspecified)
-    appendByte(hvcC, 0x03); // constantFrameRate(2)=0 | numTemporalLayers(3)=0 | temporalIdNested(1)=0 | lengthSizeMinusOne(2)=3
+    appendByte(hvcC, lengthSizeMinusOne); // constantFrameRate(2)=0 | numTemporalLayers(3)=0 | temporalIdNested(1)=0 | lengthSizeMinusOne(2)
     appendByte(hvcC, 0x03); // numOfArrays
 
     auto appendArray = [&](uint8_t naluType, std::span<const uint8_t> nalu) {
@@ -89,46 +91,18 @@ static RetainPtr<NSData> makeHVCCData(std::span<const uint8_t> vps, std::span<co
     appendArray(33, sps); // SPS
     appendArray(34, pps); // PPS
 
-    return adoptNS([[NSData alloc] initWithBytes:hvcC.span().data() length:hvcC.size()]);
+    return hvcC;
 }
 
-static RetainPtr<CMFormatDescriptionRef> createHEVCFormatDescription(std::span<const uint8_t> vps, std::span<const uint8_t> sps, std::span<const uint8_t> pps)
+// Builds a sequence of 4-byte-length-prefixed NAL units.
+static Vector<uint8_t> makeLengthPrefixedData(std::initializer_list<std::span<const uint8_t>> nalus)
 {
-    RetainPtr hvcCData = makeHVCCData(vps, sps, pps);
-    NSDictionary *extensions = @{
-        (__bridge NSString *)PAL::kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms: @{ @"hvcC": hvcCData.get() },
-    };
-    CMFormatDescriptionRef rawDescription = nullptr;
-    PAL::CMVideoFormatDescriptionCreate(kCFAllocatorDefault, kCMVideoCodecType_HEVC, 64, 64, (__bridge CFDictionaryRef)extensions, &rawDescription);
-    return adoptCF(rawDescription);
-}
-
-// Builds a CMSampleBuffer whose data buffer is a sequence of 4-byte-length-prefixed NAL
-// units (the "hvcC"/AVCC style convertHEVCCMSampleBufferToAnnexB() expects), matching the
-// lengthSizeMinusOne encoded by createHEVCFormatDescription() above.
-static RetainPtr<CMSampleBufferRef> createHEVCSampleBuffer(CMVideoFormatDescriptionRef formatDescription, std::initializer_list<std::span<const uint8_t>> nalus)
-{
-    Vector<uint8_t> frameData;
+    Vector<uint8_t> data;
     for (auto nalu : nalus) {
-        uint32_t length = CFSwapInt32HostToBig(static_cast<uint32_t>(nalu.size()));
-        frameData.append(std::span { reinterpret_cast<const uint8_t*>(&length), 4 });
-        frameData.append(nalu);
+        appendBigEndianUInt32(data, nalu.size());
+        appendBytes(data, nalu);
     }
-
-    CMBlockBufferRef rawBlockBuffer = nullptr;
-    if (PAL::CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault, nullptr, frameData.size(), kCFAllocatorDefault, nullptr, 0, frameData.size(), kCMBlockBufferAssureMemoryNowFlag, &rawBlockBuffer))
-        return nullptr;
-    RetainPtr blockBuffer = adoptCF(rawBlockBuffer);
-
-    if (PAL::CMBlockBufferReplaceDataBytes(frameData.span().data(), blockBuffer, 0, frameData.size()))
-        return nullptr;
-
-    CMSampleTimingInfo timing = { PAL::CMTimeMake(1, 30), PAL::CMTimeMake(0, 30), PAL::CMTimeMake(0, 30) };
-    size_t sampleSize = frameData.size();
-    CMSampleBufferRef rawSampleBuffer = nullptr;
-    if (PAL::CMSampleBufferCreate(kCFAllocatorDefault, blockBuffer, true, nullptr, nullptr, formatDescription, 1, 1, &timing, 1, &sampleSize, &rawSampleBuffer))
-        return nullptr;
-    return adoptCF(rawSampleBuffer);
+    return data;
 }
 
 static Vector<uint8_t> annexBStartCode()
@@ -138,12 +112,12 @@ static Vector<uint8_t> annexBStartCode()
 
 TEST(HEVCUtilitiesCocoa, KeyframePrependsParameterSets)
 {
-    auto description = createHEVCFormatDescription(vpsBytes, spsBytes, ppsBytes);
-    ASSERT_TRUE(description);
-    auto sample = createHEVCSampleBuffer(description, { slice1Bytes, slice2Bytes });
-    ASSERT_TRUE(sample);
+    auto parameterSets = annexBParameterSetsFromHEVCDecoderConfigurationRecord(makeHVCCData(vpsBytes, spsBytes, ppsBytes).span());
+    ASSERT_TRUE(parameterSets);
+    auto data = makeLengthPrefixedData({ slice1Bytes, slice2Bytes });
 
-    auto annexB = convertHEVCCMSampleBufferToAnnexB(sample, true);
+    auto annexB = lengthPrefixedToAnnexB(data.span(), parameterSets->span());
+    ASSERT_TRUE(annexB);
 
     Vector<uint8_t> expected;
     expected.append(annexBStartCode().span());
@@ -157,17 +131,15 @@ TEST(HEVCUtilitiesCocoa, KeyframePrependsParameterSets)
     expected.append(annexBStartCode().span());
     expected.append(std::span { slice2Bytes });
 
-    EXPECT_EQ(annexB, expected);
+    EXPECT_EQ(*annexB, expected);
 }
 
 TEST(HEVCUtilitiesCocoa, NonKeyframeOmitsParameterSets)
 {
-    auto description = createHEVCFormatDescription(vpsBytes, spsBytes, ppsBytes);
-    ASSERT_TRUE(description);
-    auto sample = createHEVCSampleBuffer(description, { slice1Bytes, slice2Bytes });
-    ASSERT_TRUE(sample);
+    auto data = makeLengthPrefixedData({ slice1Bytes, slice2Bytes });
 
-    auto annexB = convertHEVCCMSampleBufferToAnnexB(sample, false);
+    auto annexB = lengthPrefixedToAnnexB(data.span());
+    ASSERT_TRUE(annexB);
 
     Vector<uint8_t> expected;
     expected.append(annexBStartCode().span());
@@ -175,51 +147,45 @@ TEST(HEVCUtilitiesCocoa, NonKeyframeOmitsParameterSets)
     expected.append(annexBStartCode().span());
     expected.append(std::span { slice2Bytes });
 
-    EXPECT_EQ(annexB, expected);
+    EXPECT_EQ(*annexB, expected);
 }
 
-// Regression test for a bug where the second (and later) NAL unit's length was read from a
-// stale, non-advancing pointer instead of the current position in the block buffer, which
-// corrupted every NALU after the first one in a multi-NALU sample.
+// The second (and later) NAL unit's length must be read from the current position in the data,
+// not a stale pointer, otherwise every NALU after the first one in a multi-NALU sample is corrupted.
 TEST(HEVCUtilitiesCocoa, MultipleNALUsOfDifferentSizesAreAllExtracted)
 {
-    auto description = createHEVCFormatDescription(vpsBytes, spsBytes, ppsBytes);
-    ASSERT_TRUE(description);
-    auto sample = createHEVCSampleBuffer(description, { slice1Bytes, slice2Bytes });
-    ASSERT_TRUE(sample);
+    auto data = makeLengthPrefixedData({ slice1Bytes, slice2Bytes });
 
-    auto annexB = convertHEVCCMSampleBufferToAnnexB(sample, false);
-    ASSERT_EQ(annexB.size(), 4 + sizeof(slice1Bytes) + 4 + sizeof(slice2Bytes));
+    auto annexB = lengthPrefixedToAnnexB(data.span());
+    ASSERT_TRUE(annexB);
+    ASSERT_EQ(annexB->size(), 4 + sizeof(slice1Bytes) + 4 + sizeof(slice2Bytes));
 
     size_t slice2Offset = 4 + sizeof(slice1Bytes) + 4;
     for (size_t i = 0; i < sizeof(slice2Bytes); ++i)
-        EXPECT_EQ(annexB[slice2Offset + i], slice2Bytes[i]);
+        EXPECT_EQ((*annexB)[slice2Offset + i], slice2Bytes[i]);
 }
 
-// A NAL length prefix claiming more data than actually remains in the block buffer must be
-// rejected rather than read out of bounds.
-TEST(HEVCUtilitiesCocoa, TruncatedNALULengthReturnsEmpty)
+// A NAL length prefix claiming more data than actually remains must be rejected rather than read out of bounds.
+TEST(HEVCUtilitiesCocoa, TruncatedNALULengthIsRejected)
 {
-    auto description = createHEVCFormatDescription(vpsBytes, spsBytes, ppsBytes);
-    ASSERT_TRUE(description);
+    Vector<uint8_t> data;
+    appendBigEndianUInt32(data, 100);
+    appendBytes(data, slice1Bytes);
 
-    Vector<uint8_t> frameData;
-    uint32_t badLength = CFSwapInt32HostToBig(100);
-    frameData.append(std::span { reinterpret_cast<const uint8_t*>(&badLength), 4 });
-    frameData.append(std::span { slice1Bytes });
+    EXPECT_FALSE(lengthPrefixedToAnnexB(data.span()));
+}
 
-    CMBlockBufferRef rawBlockBuffer = nullptr;
-    ASSERT_EQ(PAL::CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault, nullptr, frameData.size(), kCFAllocatorDefault, nullptr, 0, frameData.size(), kCMBlockBufferAssureMemoryNowFlag, &rawBlockBuffer), noErr);
-    RetainPtr blockBuffer = adoptCF(rawBlockBuffer);
-    ASSERT_EQ(PAL::CMBlockBufferReplaceDataBytes(frameData.span().data(), blockBuffer, 0, frameData.size()), noErr);
+TEST(HEVCUtilitiesCocoa, TruncatedHEVCDecoderConfigurationRecordIsRejected)
+{
+    auto hvcC = makeHVCCData(vpsBytes, spsBytes, ppsBytes);
+    hvcC.removeLast();
 
-    CMSampleTimingInfo timing = { PAL::CMTimeMake(1, 30), PAL::CMTimeMake(0, 30), PAL::CMTimeMake(0, 30) };
-    size_t sampleSize = frameData.size();
-    CMSampleBufferRef rawSampleBuffer = nullptr;
-    ASSERT_EQ(PAL::CMSampleBufferCreate(kCFAllocatorDefault, blockBuffer, true, nullptr, nullptr, description, 1, 1, &timing, 1, &sampleSize, &rawSampleBuffer), noErr);
-    RetainPtr sample = adoptCF(rawSampleBuffer);
+    EXPECT_FALSE(annexBParameterSetsFromHEVCDecoderConfigurationRecord(hvcC.span()));
+}
 
-    EXPECT_TRUE(convertHEVCCMSampleBufferToAnnexB(sample, false).isEmpty());
+TEST(HEVCUtilitiesCocoa, HEVCDecoderConfigurationRecordWithTwoByteNALULengthIsRejected)
+{
+    EXPECT_FALSE(annexBParameterSetsFromHEVCDecoderConfigurationRecord(makeHVCCData(vpsBytes, spsBytes, ppsBytes, 1).span()));
 }
 
 // Annex B stream carrying an SPS and an IDR slice but no VPS.
