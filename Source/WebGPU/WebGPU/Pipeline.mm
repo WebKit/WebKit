@@ -145,12 +145,14 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
     }
 
     if (pipelineLayout && pipelineLayout->describesBindGroupLayouts()) {
+        Borrow wgslBindGroupLayouts { wgslPipelineLayout->bindGroupLayouts };
         for (unsigned i = 0; i < pipelineLayout->numberOfBindGroupLayouts(); ++i) {
-            auto& wgslBindGroupLayout = wgslPipelineLayout->bindGroupLayouts[i];
+            auto& wgslBindGroupLayout = wgslBindGroupLayouts[i];
             auto it = mininumBufferSizes.add(i, BufferBindingSizesForBindGroup()).iterator;
             BufferBindingSizesForBindGroup& shaderBindingSizeForBuffer = it->value;
-            for (unsigned i = 0; i < wgslBindGroupLayout.entries.size(); ++i) {
-                auto& wgslBindGroupLayoutEntry = wgslBindGroupLayout.entries[i];
+            Borrow wgslBindGroupLayoutEntries { wgslBindGroupLayout.entries };
+            for (unsigned i = 0; i < wgslBindGroupLayoutEntries->size(); ++i) {
+                auto& wgslBindGroupLayoutEntry = wgslBindGroupLayoutEntries[i];
                 auto* wgslBufferBinding = std::get_if<WGSL::BufferBindingLayout>(&wgslBindGroupLayoutEntry.bindingMember);
                 if (wgslBufferBinding && wgslBufferBinding->minBindingSize) {
                     auto newValue = wgslBufferBinding->minBindingSize;
@@ -552,13 +554,13 @@ static void completeInFlightLibrary(const LibraryCacheKey& ownedKey, const std::
         RetainPtr<NSError> retainedErr = error;
         @autoreleasepool {
             dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_USER_INITIATED, 0), makeBlockPtr([waiters = WTF::move(waiters), retainedLib = WTF::move(retainedLib), retainedErr = WTF::move(retainedErr)] mutable {
-                for (auto& waiter : waiters)
+                for (auto& waiter : borrow(waiters))
                     waiter(retainedLib.get(), retainedErr.get());
             }).get());
         }
         return;
     }
-    for (auto& waiter : waiters)
+    for (auto& waiter : borrow(waiters))
         waiter(library, error);
 }
 
@@ -671,7 +673,7 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
                     caches.inFlightComputePSOs.remove(key);
                     waiters = std::exchange(state->waiters, { });
                 }
-                for (auto& waiter : waiters)
+                for (auto& waiter : borrow(waiters))
                     waiter(pso, errMsg, isCompileFailure);
             };
 
@@ -780,7 +782,7 @@ void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertex
                     caches.inFlightRenderPSOs.remove(key);
                     waiters = std::exchange(state->waiters, { });
                 }
-                for (auto& waiter : waiters)
+                for (auto& waiter : borrow(waiters))
                     waiter(vFunc, fFunc, pso, funcErr);
             };
 

@@ -463,7 +463,8 @@ NODELETE static std::optional<std::pair<size_t, size_t>> mappedRangeOffsetAndSiz
 
 void Buffer::getMappedRange(uint64_t offset, std::optional<uint64_t> size, NOESCAPE const Function<void(std::span<uint8_t>)>& callback)
 {
-    callback(getMappedRangeSpan(offset, size));
+    // FIXME: Remove this suppression once the uncounted checker sees through Borrow, which is `this` here.
+    SUPPRESS_UNCOUNTED_ARG callback(borrow(*this)->getMappedRangeSpan(offset, size));
 }
 
 std::span<uint8_t> Buffer::getMappedRangeSpan(uint64_t apiOffset, std::optional<uint64_t> size)

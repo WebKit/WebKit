@@ -95,7 +95,7 @@ RefPtr<Queue::ExternalImageStagingTexture> Queue::ExternalImageStagingTextureCac
 {
     Locker locker { m_lock };
     for (size_t i = m_entries.size(); i-- > 0; ) {
-        auto& entry = m_entries[i];
+        Ref entry = m_entries[i];
         if (entry->pixelFormat == pixelFormat && entry->width == width && entry->height == height && !entry->inUse.load(std::memory_order_acquire)) {
             entry->inUse.store(true, std::memory_order_relaxed);
             Ref matched = entry.copyRef();
@@ -388,11 +388,11 @@ void Queue::makeInvalid()
     m_deferredPassReplays.clear();
     m_commandQueue = nil;
     for (auto& [_, callbackVector] : m_onSubmittedWorkScheduledCallbacks) {
-        for (auto& callback : callbackVector)
+        for (auto& callback : borrow(callbackVector))
             callback();
     }
     for (auto& [_, callbackVector] : m_onSubmittedWorkDoneCallbacks) {
-        for (auto& callback : callbackVector)
+        for (auto& callback : borrow(callbackVector))
             callback(false);
     }
 
@@ -764,7 +764,7 @@ void Queue::submit(Vector<Ref<WebGPU::Metal::CommandBuffer>>&& commands)
     HashSet<const void*> seenCommandBuffers;
     const bool useHashSet = commands.size() > 4;
     NSString* validationError = nil;
-    for (auto& command : commands) {
+    for (auto& command : borrow(commands)) {
         id<MTLCommandBuffer> mtlBuffer = command->commandBuffer();
         bool isDuplicate = false;
         if (mtlBuffer) {
@@ -795,7 +795,7 @@ void Queue::submit(Vector<Ref<WebGPU::Metal::CommandBuffer>>&& commands)
         return;
     }
 
-    for (auto& [commandBuffer, apiCommandBuffer] : commandBuffersToSubmit) {
+    for (auto& [commandBuffer, apiCommandBuffer] : borrow(commandBuffersToSubmit)) {
         apiCommandBuffer->preCommitHandler();
         // A command encoder that overflowed one MTLCommandBuffer's render encoder budget spilled the
         // filled buffers here. They hold the commands encoded before this one, so they have to be

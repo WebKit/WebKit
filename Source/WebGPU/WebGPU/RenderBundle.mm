@@ -30,6 +30,7 @@
 #import "BindGroup.h"
 #import "RenderBundleEncoder.h"
 #import "TextureOrTextureView.h"
+#import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
 
 @implementation ResourceUsageAndRenderStage {
@@ -54,7 +55,7 @@
     if (_resource == entryUsageData.resource)
         return;
 
-    for (auto& existing : _additionalResources) {
+    for (auto& existing : borrow(_additionalResources)) {
         if (existing.resource == entryUsageData.resource) {
             existing.usage |= entryUsageData.usage;
             existing.binding = entryUsageData.binding;
@@ -162,6 +163,7 @@ bool RenderBundle::validateRenderPass(bool depthReadOnly, bool stencilReadOnly, 
         return false;
 
     uint32_t defaultRasterSampleCount = 0;
+    Borrow borrowedColorAttachmentViews { colorAttachmentViews };
     for (size_t i = 0, colorFormatCount = std::max(colorAttachmentViews.size(), m_colorFormats.size()); i < colorFormatCount; ++i) {
         auto descriptorColorFormat = i < m_colorFormats.size() ? m_colorFormats[i] : std::nullopt;
         if (i >= colorAttachmentViews.size()) {
@@ -169,7 +171,7 @@ bool RenderBundle::validateRenderPass(bool depthReadOnly, bool stencilReadOnly, 
                 continue;
             return false;
         }
-        auto& attachmentView = colorAttachmentViews[i];
+        auto& attachmentView = borrowedColorAttachmentViews[i];
         if (!attachmentView) {
             if (!descriptorColorFormat)
                 continue;

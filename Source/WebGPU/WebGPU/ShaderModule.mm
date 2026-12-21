@@ -164,15 +164,18 @@ static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, WGSL::Succe
     Vector<WGSL::PipelineLayout> wgslPipelineLayouts;
     wgslPipelineLayouts.reserveCapacity(suppliedHints.size());
     for (const auto& hint : suppliedHints) {
-        auto& hintKey = hint.entryPoint;
         Ref layout = metal(hint.layout.get());
-        hints.add(hintKey, layout);
-        WGSL::PipelineLayout* convertedPipelineLayout = nullptr;
-        if (layout->describesBindGroupLayouts()) {
+        hints.add(hint.entryPoint, layout);
+        if (layout->describesBindGroupLayouts())
             wgslPipelineLayouts.append(ShaderModule::convertPipelineLayout(layout));
-            convertedPipelineLayout = &wgslPipelineLayouts.last();
-        }
-        wgslHints.add(hintKey, WTF::move(convertedPipelineLayout));
+    }
+    Borrow borrowedWGSLPipelineLayouts { wgslPipelineLayouts };
+    size_t wgslPipelineLayoutIndex = 0;
+    for (const auto& hint : suppliedHints) {
+        WGSL::PipelineLayout* convertedPipelineLayout = nullptr;
+        if (protect(metal(hint.layout.get()))->describesBindGroupLayouts())
+            convertedPipelineLayout = &borrowedWGSLPipelineLayouts[wgslPipelineLayoutIndex++];
+        wgslHints.add(hint.entryPoint, WTF::move(convertedPipelineLayout));
     }
 
     auto& shaderModule = successfulCheck.ast;
@@ -1108,7 +1111,7 @@ void ShaderModule::finalizePendingCheck()
         validationState->validationScope->completeAsyncOperation(m_device->isLost());
 
     auto callbacks = std::exchange(m_pendingCompilationInfoCallbacks, { });
-    for (auto& callback : callbacks)
+    for (auto& callback : borrow(callbacks))
         compilationInfo(WTF::move(callback));
 }
 

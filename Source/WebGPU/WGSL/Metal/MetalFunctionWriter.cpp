@@ -1265,7 +1265,7 @@ void FunctionDefinitionWriter::selectForcedInliningCallees()
 
     HashMap<AST::Function*, uint64_t> bodyCounts;
     for (size_t i = m_functionsCalleesFirst.size(); i--;) {
-        auto& function = *m_functionsCalleesFirst[i];
+        auto& function = *copy(m_functionsCalleesFirst[i]);
         uint64_t bodies = std::max<uint64_t>(bodyCounts.get(&function), 1);
         bool forced = returnsLargeAggregate(function);
         auto callSiteInfo = m_callSiteInfo.find(&function);

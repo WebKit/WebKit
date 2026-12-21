@@ -30,6 +30,7 @@
 #import "Texture.h"
 #import "TextureView.h"
 #import <CoreVideo/CVPixelBuffer.h>
+#import <wtf/Borrow.h>
 #import <wtf/MonotonicTime.h>
 #import <wtf/Scope.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -551,7 +552,8 @@ void PresentationContextIOSurface::configure(const WebGPU::CanvasConfiguration& 
                 resizeCommandBuffer = deviceQueue->commandBufferWithDescriptor([MTLCommandBufferDescriptor new]);
 
             auto existingBufferIndex = m_renderBuffers.size() - 1;
-            auto& existingRenderBuffer = m_existingRenderBuffers[existingBufferIndex];
+            Borrow existingRenderBuffers { m_existingRenderBuffers };
+            auto& existingRenderBuffer = existingRenderBuffers[existingBufferIndex];
             textureDescriptor.usage |= MTLTextureUsageShaderWrite;
             RetainPtr<IOSurfaceRef> iosurface = parentTexture->texture().iosurface;
             id<MTLTexture> destinationTexture = device->newTextureWithDescriptor(textureDescriptor, iosurface.get());
@@ -682,7 +684,8 @@ void PresentationContextIOSurface::present(uint32_t currentIndex)
         deviceQueue->commitMTLCommandBuffer(commandBuffer);
     }
 
-    auto& presentedBuffer = m_renderBuffers[currentIndex];
+    Borrow renderBuffers { m_renderBuffers };
+    auto& presentedBuffer = renderBuffers[currentIndex];
     Ref<Texture> inFlightTexture = presentedBuffer.luminanceClampTexture ? *presentedBuffer.luminanceClampTexture : presentedBuffer.texture.get();
     m_inFlightFrames.append(inFlightTexture);
     RELEASE_ASSERT(m_inFlightFrames.size() <= m_maximumInFlightFrames);

@@ -156,9 +156,10 @@ struct FunctionInfo {
 
     Node* getVariable(const String& name)
     {
-        for (int i = scopes.size() - 1; i >= 0; --i) {
-            auto it = scopes[i].find(name);
-            if (it != scopes[i].end())
+        Borrow borrowedScopes { scopes };
+        for (int i = borrowedScopes->size() - 1; i >= 0; --i) {
+            auto it = borrowedScopes[i].find(name);
+            if (it != borrowedScopes[i].end())
                 return it->value;
         }
         return nullptr;
@@ -396,9 +397,10 @@ std::optional<Error> UniformityGraph::processFunction(AST::Function& function)
     info.pushScope();
 
     info.parameters.resize(function.parameters().size());
+    Borrow parameters { info.parameters };
     for (unsigned i = 0; i < function.parameters().size(); ++i) {
         auto& param = function.parameters()[i];
-        auto& paramInfo = info.parameters[i];
+        auto& paramInfo = parameters[i];
         paramInfo.name = param.name();
         paramInfo.index = i;
 
@@ -475,7 +477,7 @@ std::optional<Error> UniformityGraph::processFunction(AST::Function& function)
     }
 
     auto getParamTag = [&](HashSet<Node*>& reachable, unsigned index) -> ParameterTag {
-        auto& paramInfo = info.parameters[index];
+        auto& paramInfo = parameters[index];
         bool isPointer = paramInfo.ptrInputContents != nullptr;
         if (isPointer) {
             if (reachable.contains(paramInfo.ptrInputContents))
@@ -550,8 +552,8 @@ std::optional<Error> UniformityGraph::processFunction(AST::Function& function)
             info.parameters[i].tagRetval = getParamTag(reachable, i);
     }
 
-    for (unsigned i = 0; i < info.parameters.size(); ++i) {
-        auto& paramInfo = info.parameters[i];
+    for (unsigned i = 0; i < parameters->size(); ++i) {
+        auto& paramInfo = parameters[i];
         if (!paramInfo.ptrOutputContents)
             continue;
 
@@ -1049,7 +1051,7 @@ Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
 
     case AST::NodeKind::BreakStatement: {
         if (!m_loopSwitchStack.isEmpty()) {
-            auto* loopSwitchInfoPtr = borrow(m_loopSwitchStack)->last();
+            auto* loopSwitchInfoPtr = copy(m_loopSwitchStack.last());
             for (auto& varName : info.localVarDecls) {
                 auto exitIt = loopSwitchInfoPtr->varExitNodes.find(varName);
                 Node* exitNode;
@@ -1069,7 +1071,7 @@ Node* UniformityGraph::processStatement(Node* cf, AST::Statement& statement)
 
     case AST::NodeKind::ContinueStatement: {
         for (int i = m_loopSwitchStack.size() - 1; i >= 0; --i) {
-            auto* loopSwitchInfoPtr = borrow(m_loopSwitchStack)[i];
+            auto* loopSwitchInfoPtr = copy(m_loopSwitchStack[i]);
             if (!loopSwitchInfoPtr->varInNodes.isEmpty()) {
                 for (auto& entry : loopSwitchInfoPtr->varInNodes) {
                     auto* inNode = entry.value;
@@ -1548,7 +1550,8 @@ std::pair<Node*, Node*> UniformityGraph::processCall(Node* cf, AST::CallExpressi
     HashSet<String> updatedPointerRoots;
     for (unsigned i = 0; i < args.size(); ++i) {
         if (funcInfo) {
-            auto& paramInfo = funcInfo->parameters[i];
+            Borrow funcParameters { funcInfo->parameters };
+            auto& paramInfo = funcParameters[i];
 
             switch (paramInfo.tagDirect.tag) {
             case ParameterTag::ValueRequiredToBeUniform:
@@ -1616,7 +1619,7 @@ std::pair<Node*, Node*> UniformityGraph::processCall(Node* cf, AST::CallExpressi
                 // getParamTag to incorrectly tag as ContentsRequiredToBeUniform.
                 // Use paramInfo.value instead to get ValueRequiredToBeUniform.
                 // This is a workgroup concern, so it does not apply at subgroup scope.
-                auto* ptrValueNode = borrow(args)[i];
+                auto* ptrValueNode = copy(args[i]);
                 auto* rootId = rootIdentifier(call.arguments()[i]);
                 if (rootId) {
                     for (auto& paramInfo : info.parameters) {
@@ -1629,7 +1632,7 @@ std::pair<Node*, Node*> UniformityGraph::processCall(Node* cf, AST::CallExpressi
                 if (auto* node = info.requiredToBeUniformForSeverity(callSiteSeverity))
                     node->addEdge(ptrValueNode);
             } else if ((name == "bufferLength"_s || name == "arrayLength"_s || call.isBufferViewCall()) && !i) {
-                auto* ptrValueNode = borrow(args)[0];
+                auto* ptrValueNode = copy(args[0]);
                 if (auto* rootId = rootIdentifier(call.arguments()[0])) {
                     for (auto& paramInfo : info.parameters) {
                         if (paramInfo.name == rootId->identifier().id() && paramInfo.ptrInputContents) {

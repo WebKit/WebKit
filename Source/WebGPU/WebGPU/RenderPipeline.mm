@@ -944,8 +944,9 @@ NSString* Device::addPipelineLayouts(Vector<Vector<ResolvedBindGroupLayoutEntry>
     if (pipelineEntries.size() < bindGroupLayoutCount)
         pipelineEntries.grow(bindGroupLayoutCount);
 
+    Borrow borrowedPipelineEntries { pipelineEntries };
     for (auto& bindGroupLayout : borrow(pipelineLayout.bindGroupLayouts)) {
-        auto& entries = pipelineEntries[bindGroupLayout.group];
+        auto& entries = borrowedPipelineEntries[bindGroupLayout.group];
         HashMap<String, uint64_t> entryMap;
         for (auto& entry : borrow(bindGroupLayout.entries)) {
             auto visibility = convertVisibility(entry.visibility);
@@ -2261,8 +2262,9 @@ NSString* RenderPipeline::errorValidatingColorDepthStencilTargets(const Vector<T
         if (colorAttachmentViews.size())
             return @"No fragment shader but render pass has color attachments";
     } else {
+        Borrow borrowedColorAttachmentViews { colorAttachmentViews };
         for (size_t i = 0, maxCount = std::max<size_t>(m_colorTargetFormats.size(), colorAttachmentViews.size()); i < maxCount; ++i) {
-            auto* attachmentView = i < colorAttachmentViews.size() ? &colorAttachmentViews[i] : nullptr;
+            auto* attachmentView = i < colorAttachmentViews.size() ? &borrowedColorAttachmentViews[i] : nullptr;
             auto descriptorTargetFormat = i < m_colorTargetFormats.size() ? m_colorTargetFormats[i] : std::nullopt;
             if (!attachmentView || !*attachmentView) {
                 if (!descriptorTargetFormat)

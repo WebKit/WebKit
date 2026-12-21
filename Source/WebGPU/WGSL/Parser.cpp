@@ -515,7 +515,8 @@ void Parser<Lexer>::disambiguateTemplates()
         case TokenType::KeywordVar: {
             // Potential start to a template argument list.
             // Push the address-of '<' to the stack, along with the current nesting expr_depth.
-            auto& next = m_tokens[i + 1];
+            Borrow tokens { m_tokens };
+            auto& next = tokens[i + 1];
             if (next.type == TokenType::Lt) {
                 stack.append(StackEntry { &m_tokens[i + 1], expressionDepth });
                 i++;

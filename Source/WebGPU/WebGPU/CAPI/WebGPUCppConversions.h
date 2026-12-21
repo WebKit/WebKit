@@ -2205,8 +2205,9 @@ inline Vector<WGPUCompilationMessage> toAPI(const WebGPU::CompilationInfo& compi
     for (auto& message : borrow(compilationInfo.messages))
         messageStorage.append(makeUTF8CString(message.message));
     Vector<WGPUCompilationMessage> result(ReserveCapacityTag { }, compilationInfo.messages.size());
+    Borrow borrowedMessageStorage { messageStorage };
     for (auto [i, message] : indexedRange(compilationInfo.messages)) {
-        auto utf8 = byteCast<char>(messageStorage[i].span());
+        auto utf8 = byteCast<char>(borrowedMessageStorage[i].span());
         result.append(WGPUCompilationMessage {
             .nextInChain = nullptr,
             .message = { .data = utf8.data(), .length = utf8.size() },

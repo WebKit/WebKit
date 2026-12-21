@@ -417,7 +417,7 @@ public:
     {
         auto& vector = const_cast<Vector<T, size>&>(constVector);
         if (m_activeCompilationScopes) {
-            auto entry = vector[position];
+            auto entry = copy(vector[position]);
             m_replacements.append([&vector, position, entry] mutable {
                 vector.insert(position, entry);
             });

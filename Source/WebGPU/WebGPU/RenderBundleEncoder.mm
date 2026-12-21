@@ -732,9 +732,10 @@ bool RenderBundleEncoder::runIndexBufferValidation(uint32_t firstInstance, uint3
         return true;
 
     auto& requiredBufferIndices = pipeline->requiredBufferIndices();
+    Borrow vertexBuffers { m_vertexBuffers };
     for (auto& [bufferIndex, bufferData] : requiredBufferIndices) {
-        RELEASE_ASSERT(bufferIndex < m_vertexBuffers.size());
-        auto& vertexBuffer = m_vertexBuffers[bufferIndex];
+        RELEASE_ASSERT(bufferIndex < vertexBuffers->size());
+        auto& vertexBuffer = vertexBuffers[bufferIndex];
         auto bufferSize = vertexBuffer.size;
         auto stride = bufferData.stride;
         auto lastStride = bufferData.lastStride;
@@ -770,6 +771,7 @@ bool RenderBundleEncoder::runVertexBufferValidation(uint32_t vertexCount, uint32
     }
 
     auto& requiredBufferIndices = pipeline->requiredBufferIndices();
+    Borrow vertexBuffers { m_vertexBuffers };
     for (auto& [bufferIndex, bufferData] : requiredBufferIndices) {
         Checked<uint64_t, WTF::RecordOverflow> strideCount = 0;
         switch (bufferData.stepMode) {
@@ -797,7 +799,7 @@ bool RenderBundleEncoder::runVertexBufferValidation(uint32_t vertexCount, uint32
             makeInvalid([NSString stringWithFormat:@"vertex buffer validation failed as vertex buffer %d was not set", bufferIndex]);
             return false;
         }
-        auto& vertexBuffer = m_vertexBuffers[bufferIndex];
+        auto& vertexBuffer = vertexBuffers[bufferIndex];
         auto bufferSize = vertexBuffer.size;
         auto strideSize = checkedProduct<uint64_t>((strideCount.value() - 1), bufferData.stride);
         auto requiredSize = checkedSum<uint64_t>(strideSize.value(), bufferData.lastStride);
@@ -1175,7 +1177,7 @@ void RenderBundleEncoder::endCurrentICB()
 
     {
         SetForScope replayingCommands(m_replayingCommands, true);
-        for (auto& command : m_recordedCommands)
+        for (auto& command : borrow(m_recordedCommands))
             command();
 
         m_pipeline = nullptr;
@@ -1470,15 +1472,16 @@ void RenderBundleEncoder::setBindGroupWithOwnedDynamicOffsets(uint32_t groupInde
 
     for (const auto& resource : group.resources()) {
         ASSERT(resource.mtlResources.size() == resource.resourceUsages.size());
-        for (size_t i = 0, resourceCount = resource.resourceUsages.size(); i < resourceCount; ++i) {
-            auto& resourceUsage = resource.resourceUsages[i];
+        Borrow resourceUsages { resource.resourceUsages };
+        for (size_t i = 0, resourceCount = resourceUsages->size(); i < resourceCount; ++i) {
+            auto& resourceUsage = resourceUsages[i];
             ResourceUsageAndRenderStage* usageAndRenderStage = [[ResourceUsageAndRenderStage alloc] initWithUsage:resource.usage renderStages:resource.renderStages entryUsage:resourceUsage.usage binding:resourceUsage.binding resource:resourceUsage.resource];
             if (!addResource(m_resources, resource.mtlResources[i], usageAndRenderStage))
                 return;
         }
         if (RefPtr renderPassEncoder = m_renderPassEncoder.get()) {
-            for (size_t i = 0, resourceCount = resource.resourceUsages.size(); i < resourceCount; ++i) {
-                auto& resourceUsage = resource.resourceUsages[i];
+            for (size_t i = 0, resourceCount = resourceUsages->size(); i < resourceCount; ++i) {
+                auto& resourceUsage = resourceUsages[i];
                 if (!renderPassEncoder->setCommandEncoder(resourceUsage.resource))
                     return;
             }

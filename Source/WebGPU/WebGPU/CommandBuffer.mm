@@ -115,7 +115,7 @@ bool CommandBuffer::preCommitHandler()
     if (RefPtr commandEncoder = m_commandEncoder) {
         auto& commandEncoderRef = *commandEncoder;
         m_device->getQueue()->resolveProvisionalTextureClears(commandEncoderRef.uniqueId());
-        for (auto& function : m_preCommitHandlers)
+        for (auto& function : borrow(m_preCommitHandlers))
             result = function(*this, commandEncoderRef) && result;
     } else
         m_device->getQueue()->resolveProvisionalTextureClears();
@@ -126,7 +126,7 @@ bool CommandBuffer::preCommitHandler()
 
 void CommandBuffer::postCommitHandler()
 {
-    for (auto& function : m_postCommitHandlers)
+    for (auto& function : borrow(m_postCommitHandlers))
         function(m_cachedCommandBuffer);
 
     m_postCommitHandlers.clear();

@@ -1838,7 +1838,7 @@ Result<void> TypeChecker::visit(AST::CallExpression& call)
 
             for (unsigned i = 0; i < numberOfArguments; ++i) {
                 auto& argument = call.arguments()[i];
-                auto* parameterType = borrow(functionType.parameters)[i];
+                auto* parameterType = copy(functionType.parameters[i]);
                 UNWRAP(argumentType, infer(argument, m_maxEvaluation));
                 if (!unify(parameterType, argumentType) && !canPassBufferPointerArgument(parameterType, argumentType)) [[unlikely]]
                     TYPE_ERROR(argument.span(), "type in function call does not match parameter type: expected '"_s, *parameterType, "', found '"_s, *argumentType, '\'');
@@ -2108,7 +2108,7 @@ Result<void> TypeChecker::bitcast(AST::CallExpression& call, const Vector<const 
         TYPE_ERROR(call.span(), "cannot discard the result of bitcast"_s);
 
     auto& argument = call.arguments()[0];
-    auto* destinationType = borrow(typeArguments)[0];
+    auto* destinationType = copy(typeArguments[0]);
     UNWRAP(sourceType, infer(argument, m_maxEvaluation));
 
     if (auto* reference = std::get_if<Types::Reference>(sourceType))
@@ -2198,7 +2198,7 @@ Result<void> TypeChecker::bufferView(AST::CallExpression& call, const Vector<con
     if (m_maxEvaluation < Evaluation::Runtime) [[unlikely]]
         TYPE_ERROR(call.span(), "cannot call "_s, funcName, " from "_s, evaluationToString(m_maxEvaluation), " context"_s);
 
-    const Type* viewType = typeArguments[0];
+    const Type* viewType = copy(typeArguments[0]);
     if (!viewType->isHostShareable() || std::holds_alternative<Types::Buffer>(*viewType) || viewType->containsOverrideArray() || viewType->containsOverrideBuffer()) [[unlikely]]
         TYPE_ERROR(call.span(), '\'', *viewType, "' cannot be used as the view type of "_s, funcName);
     if (isArrayView && !viewType->containsRuntimeArray()) [[unlikely]]
@@ -2722,7 +2722,7 @@ Result<Behaviors> TypeChecker::analyze(AST::Statement& statement)
         bool hasLoopTarget = false;
         bool hasSwitchTarget = false;
         for (int i = m_breakTargetStack.size() - 1; i >= 0; --i) {
-            auto& target = m_breakTargetStack[i];
+            auto target = copy(m_breakTargetStack[i]);
             if (std::holds_alternative<AST::SwitchStatement*>(target)) {
                 hasSwitchTarget = true;
                 continue;
@@ -2739,7 +2739,7 @@ Result<Behaviors> TypeChecker::analyze(AST::Statement& statement)
                     auto& continueStatement = downcast<AST::ContinueStatement>(statement);
                     continueStatement.setIsFromSwitchToContinuing();
                     for (size_t j = i + 1; j < m_breakTargetStack.size(); ++j) {
-                        auto* switchStatement = std::get<AST::SwitchStatement*>(borrow(m_breakTargetStack)[j]);
+                        auto* switchStatement = std::get<AST::SwitchStatement*>(copy(m_breakTargetStack[j]));
                         if (j == static_cast<size_t>(i + 1))
                             switchStatement->setIsInsideLoop();
                         else

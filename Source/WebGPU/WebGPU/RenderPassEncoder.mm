@@ -857,7 +857,7 @@ void RenderPassEncoder::flushDeferredStateToMetalEncoder()
         return;
 
     id<MTLRenderCommandEncoder> enc = renderCommandEncoder();
-    for (auto& command : deferredState->commands) {
+    for (auto& command : borrow(deferredState->commands)) {
         if (auto* setPipeline = std::get_if<DeferredRenderState::SetPipeline>(&command)) {
             if (!setPipeline->readyPSO && setPipeline->pending) {
                 setPipeline->readyPSO = setPipeline->pending->wait();
@@ -934,8 +934,9 @@ bool RenderPassEncoder::executePreDrawCommands(uint32_t firstInstance, uint32_t 
                     [renderCommandEncoder() useResources:&borrow(resource.mtlResources)[0] count:resource.mtlResources.size() usage:resource.usage stages:resource.renderStages];
 
                 ASSERT(resource.mtlResources.size() == resource.resourceUsages.size());
+                Borrow resourceUsages { resource.resourceUsages };
                 for (size_t i = 0, sz = resource.mtlResources.size(); i < sz; ++i) {
-                    auto& resourceUsage = resource.resourceUsages[i];
+                    auto& resourceUsage = resourceUsages[i];
                     m_parentEncoder->addResidentResource(resource.mtlResources[i]);
                     addResourceToActiveResources(resourceUsage.resource, resourceUsage.usage);
                     setCommandEncoder(resourceUsage.resource);
@@ -1735,7 +1736,7 @@ void RenderPassEncoder::endPass()
         m_isDeferringEncoding = false;
         RetainPtr<MTLRenderPassDescriptor> replayDescriptor = m_replayPassDescriptor;
         m_parentEncoder->addDeferredPassReplay([deferredState = WTF::move(deferredState), replayDescriptor = WTF::move(replayDescriptor), encoderLabel = WTF::move(encoderLabel)](id<MTLCommandBuffer> deferredCommandBuffer) mutable {
-            for (auto& command : deferredState->commands) {
+            for (auto& command : borrow(deferredState->commands)) {
                 if (auto* setPipeline = std::get_if<DeferredRenderState::SetPipeline>(&command)) {
                     if (!setPipeline->readyPSO && setPipeline->pending) {
                         setPipeline->readyPSO = setPipeline->pending->wait();
@@ -1750,7 +1751,7 @@ void RenderPassEncoder::endPass()
                 return;
             if (encoderLabel)
                 enc.label = encoderLabel.get();
-            for (auto& command : deferredState->commands)
+            for (auto& command : borrow(deferredState->commands))
                 DeferredRenderState::applyCommand(enc, command);
             [enc endEncoding];
         });
@@ -2163,8 +2164,9 @@ void RenderPassEncoder::executeBundles(std::span<const Ref<WebGPU::RenderBundle>
                 [renderCommandEncoder() useResources:&borrow(resource.mtlResources)[0] count:resource.mtlResources.size() usage:resource.usage stages:resource.renderStages];
 
             ASSERT(resource.mtlResources.size() == resource.resourceUsages.size());
+            Borrow resourceUsages { resource.resourceUsages };
             for (size_t i = 0, resourceCount = resource.mtlResources.size(); i < resourceCount; ++i) {
-                auto& resourceUsage = resource.resourceUsages[i];
+                auto& resourceUsage = resourceUsages[i];
                 m_parentEncoder->addResidentResource(resource.mtlResources[i]);
                 addResourceToActiveResources(resourceUsage.resource, resourceUsage.usage);
                 setCommandEncoder(resourceUsage.resource);
@@ -2419,8 +2421,9 @@ void RenderPassEncoder::setBindGroup(uint32_t groupIndex, const BindGroup* group
             [renderCommandEncoder() useResources:&borrow(resource.mtlResources)[0] count:resource.mtlResources.size() usage:resource.usage stages:resource.renderStages];
 
         ASSERT(resource.mtlResources.size() == resource.resourceUsages.size());
+        Borrow resourceUsages { resource.resourceUsages };
         for (size_t i = 0, sz = resource.mtlResources.size(); i < sz; ++i) {
-            auto& resourceUsage = resource.resourceUsages[i];
+            auto& resourceUsage = resourceUsages[i];
             parentEncoder->addResidentResource(resource.mtlResources[i]);
             addResourceToActiveResources(resourceUsage.resource, resourceUsage.usage);
             setCommandEncoder(resourceUsage.resource);
