@@ -110,6 +110,20 @@ TestPage.registerInitializer(() => {
         }
     };
 
+    // Like enableTimelineTypes, but also removes unselected instruments from an empty active recording so unused
+    // default instruments (such as Screenshots, Script, Layout, Network, and RenderingFrame) do not run.
+    FrameTimelineTest.setTimelineTypes = function(timelineTypes) {
+        let recording = WI.timelineManager.activeRecording;
+        if (recording?.isEmpty()) {
+            for (let instrument of recording.instruments.slice()) {
+                if (!timelineTypes.includes(instrument.timelineRecordType))
+                    recording.removeInstrument(instrument);
+            }
+        }
+
+        FrameTimelineTest.enableTimelineTypes(timelineTypes);
+    };
+
     // Starts a new recording, and resolves once each of the given targets has started each of the given domains.
     FrameTimelineTest.startCapturing = async function(targets, {domains = ["Timeline"]} = {}) {
         FrameTimelineTest.clearTrackingEvents();

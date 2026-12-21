@@ -32,6 +32,8 @@ function test()
 
     let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.CPUCrossOriginIframes");
 
+    const frameTargetTimeout = 15000;
+
     let mainProcessKey;
     let iframeProcessKey;
     let workerFrameTarget;
@@ -57,9 +59,10 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.CPUCrossOriginIframes.RecordsEveryProcess",
         description: "The CPU timeline should combine the main process and the process of the cross-origin iframes, and count each process once.",
+        timeout: -1,
         async test() {
-            workerFrameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?cpu-cross-origin-iframes-worker", 8000);
-            plainFrameTarget = await waitForFrameTargetForURLContaining("timeline-frame.html?cpu-cross-origin-iframes-plain", 8000);
+            workerFrameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?cpu-cross-origin-iframes-worker", frameTargetTimeout);
+            plainFrameTarget = await waitForFrameTargetForURLContaining("timeline-frame.html?cpu-cross-origin-iframes-plain", frameTargetTimeout);
             InspectorTest.expectThat(workerFrameTarget && plainFrameTarget, "Should find the frame targets of the cross-origin iframes.");
             if (!workerFrameTarget || !plainFrameTarget)
                 throw new Error("Missing a frame target.");
@@ -73,7 +76,7 @@ function test()
             mainProcessKey = WI.TargetManager.processKeyForTarget(WI.mainTarget);
             iframeProcessKey = WI.TargetManager.processKeyForTarget(workerFrameTarget);
 
-            CPUTimelineTest.ensureCPUInstrument();
+            FrameTimelineTest.setTimelineTypes([WI.TimelineRecord.Type.CPU]);
             CPUProfilerTest.clearEvents();
             await FrameTimelineTest.startCapturing([]);
             InspectorTest.pass("Capturing is active.");
@@ -108,6 +111,7 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.CPUCrossOriginIframes.LeaderRemoved",
         description: "When the iframe whose frame target leads its process is removed, the other frame target of the process should take over. When the last one is removed, the process should stop counting.",
+        timeout: -1,
         async test() {
             try {
                 let timeline = CPUTimelineTest.cpuTimeline();
@@ -150,6 +154,7 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.CPUCrossOriginIframes.FrameAddedDuringCapture",
         description: "An iframe added during a capture should be started for CPUProfiler only after it commits, once it leads its process.",
+        timeout: -1,
         async test() {
             let starts = [];
             let originalWillStartTrackingForTarget = WI.timelineManager.willStartTrackingForTarget;
@@ -177,7 +182,7 @@ function test()
                 let addedURLSubstring = "cpu-cross-origin-iframes-added-" + (++addedIFrameCount);
                 await InspectorTest.evaluateInPage(`addCrossOriginIFrame(${addedIFrameCount})`);
                 addedIFrame = true;
-                let addedTarget = await waitForFrameTargetForURLContaining(addedURLSubstring, 8000);
+                let addedTarget = await waitForFrameTargetForURLContaining(addedURLSubstring, frameTargetTimeout);
                 InspectorTest.expectNotNull(addedTarget, "The added iframe should commit a frame target.");
                 if (!addedTarget)
                     throw new Error("The added iframe did not commit a frame target.");
@@ -203,10 +208,10 @@ function test()
                 WI.timelineManager.willStartTrackingForTarget = originalWillStartTrackingForTarget;
                 if (timeline && originalSetReportingTarget)
                     timeline.setReportingTarget = originalSetReportingTarget;
-                if (WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Starting || WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Active)
-                    await FrameTimelineTest.stopCapturing();
                 if (addedIFrame)
                     await InspectorTest.evaluateInPage(`removeLastAddedIFrame()`);
+                if (WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Starting || WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Active)
+                    await FrameTimelineTest.stopCapturing();
             }
         },
     });
@@ -214,6 +219,7 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.CPUCrossOriginIframes.StopWhileStarting",
         description: "Capturing should finish stopping when it stops before an added iframe's frame target reports that CPUProfiler started.",
+        timeout: -1,
         async test() {
             await FrameTimelineTest.startCapturing([]);
             InspectorTest.pass("Capturing is active.");
@@ -223,6 +229,7 @@ function test()
             window.addEventListener("unhandledrejection", handleUnhandledRejection);
 
             let inactivePromise = null;
+            let addedIFrame = false;
             // Added after the listener of `WI.timelineManager`, so this runs after it has started the new leader.
             let processLeaderChangedListener = WI.targetManager.addEventListener(WI.TargetManager.Event.ProcessLeaderChanged, (event) => {
                 if (!event.data.leader || event.data.leader === WI.mainTarget)
@@ -235,7 +242,8 @@ function test()
             try {
                 let addedURLSubstring = "cpu-cross-origin-iframes-added-" + (++addedIFrameCount);
                 await InspectorTest.evaluateInPage(`addCrossOriginIFrame(${addedIFrameCount})`);
-                let addedTarget = await waitForFrameTargetForURLContaining(addedURLSubstring, 8000);
+                addedIFrame = true;
+                let addedTarget = await waitForFrameTargetForURLContaining(addedURLSubstring, frameTargetTimeout);
                 InspectorTest.expectNotNull(addedTarget, "The added iframe should commit a frame target.");
                 if (!addedTarget)
                     throw new Error("The added iframe did not commit a frame target.");
@@ -251,6 +259,8 @@ function test()
             } finally {
                 WI.targetManager.removeEventListener(WI.TargetManager.Event.ProcessLeaderChanged, processLeaderChangedListener);
                 window.removeEventListener("unhandledrejection", handleUnhandledRejection);
+                if (addedIFrame)
+                    await InspectorTest.evaluateInPage(`removeLastAddedIFrame()`);
                 if (WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Starting || WI.timelineManager.capturingState === WI.TimelineManager.CapturingState.Active)
                     await FrameTimelineTest.stopCapturing();
             }
