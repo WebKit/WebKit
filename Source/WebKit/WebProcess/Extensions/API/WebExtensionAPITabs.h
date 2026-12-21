@@ -58,7 +58,7 @@ public:
 
     void query(WebPageProxyIdentifier, NSDictionary *info, Ref<WebExtensionCallbackHandler>&&, NSString **outExceptionString);
 
-    void get(double tabID, Ref<WebExtensionCallbackHandler>&&, NSString **outExceptionString);
+    void get(WebPageProxyIdentifier, double tabID, Ref<WebExtensionCallbackHandler>&&, NSString **outExceptionString);
     void getCurrent(WebPageProxyIdentifier, Ref<WebExtensionCallbackHandler>&&);
     void getSelected(WebPageProxyIdentifier, double windowID, Ref<WebExtensionCallbackHandler>&&, NSString **outExceptionString);
 
@@ -85,7 +85,8 @@ public:
     void insertCSS(WebPageProxyIdentifier, double tabID, NSDictionary *options, Ref<WebExtensionCallbackHandler>&&, NSString **outExceptionString);
     void removeCSS(WebPageProxyIdentifier, double tabID, NSDictionary *options, Ref<WebExtensionCallbackHandler>&&, NSString **outExceptionString);
 
-    double tabIdentifierNone() const { return -1; }
+    double tabIdentifierNone() const { return WebExtensionTabConstants::None; }
+    double tabIdentifierAssociated() const { return WebExtensionTabConstants::Associated; }
 
     NODELETE NSDictionary *tabStatus();
     NODELETE NSDictionary *windowType();

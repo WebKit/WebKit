@@ -1089,6 +1089,88 @@ struct WKWebExtensionAPITabsTests {
     }
 
     @Test
+    func tabIdAssociatedConstant() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                browser.test.assertEq(browser.tabs.TAB_ID_ASSOCIATED, -2, 'TAB_ID_ASSOCIATED should be -2')
+                browser.test.assertEq(browser.tabs.TAB_ID_NONE, -1, 'TAB_ID_NONE should be -1')
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func getAssociatedTabFromBackgroundPage() async throws {
+        let backgroundScript = """
+            const [currentTab] = await browser.tabs.query({ active: true, currentWindow: true })
+            const tab = await browser.tabs.get(browser.tabs.TAB_ID_ASSOCIATED)
+
+            browser.test.assertDeepEq(tab, currentTab, 'The associated tab should match the tab returned by tabs.getCurrent()')
+
+            browser.test.notifyPass()
+            """
+
+        let manager = try loadWebExtension(manifest: tabsManifest, resources: ["background.js": backgroundScript])
+        let defaultWindow = try requireNonNil(manager.defaultWindow)
+
+        defaultWindow.openNewTab()
+
+        expectEqual(defaultWindow.tabs.count, 2)
+
+        try await manager.run()
+    }
+
+    @Test
+    func getAssociatedTabFromOptionsPage() async throws {
+        let optionsScript = """
+            const currentTab = await browser.tabs.getCurrent()
+            const associatedTab = await browser.tabs.get(browser.tabs.TAB_ID_ASSOCIATED)
+
+            browser.test.assertEq(typeof associatedTab, 'object', 'The associated tab should be an object')
+            browser.test.assertEq(associatedTab.id, currentTab.id, 'The associated tab id should match the id from tabs.getCurrent()')
+            browser.test.assertDeepEq(associatedTab, currentTab, 'The associated tab should match the tab returned by tabs.getCurrent()')
+
+            browser.test.notifyPass()
+            """
+
+        let resources: [String: Any] = [
+            "background.js": "// Not Used",
+            "options.html": "<script type='module' src='options.js'></script>",
+            "options.js": optionsScript,
+        ]
+
+        let manager = try loadWebExtension(manifest: tabsManifest, resources: resources)
+        let context = try requireNonNil(manager.context)
+        let defaultWindow = try requireNonNil(manager.defaultWindow)
+
+        defaultWindow.openNewTab()
+
+        expectEqual(defaultWindow.tabs.count, 2)
+
+        let optionsPageURL = try requireNonNil(context.optionsPageURL)
+
+        let defaultTab = try requireNonNil(manager.defaultTab)
+
+        defaultTab.changeWebViewIfNeeded(for: optionsPageURL, for: context)
+        try requireNonNil(defaultTab.webView).load(URLRequest(url: optionsPageURL))
+
+        try await manager.run()
+    }
+
+    @Test
+    func associatedTabIsRejectedByOtherMethods() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                browser.test.assertThrows(() => browser.tabs.duplicate(browser.tabs.TAB_ID_ASSOCIATED), /not a tab identifier/i)
+                browser.test.assertThrows(() => browser.tabs.remove(browser.tabs.TAB_ID_ASSOCIATED), /not a tab identifier/i)
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
     func getSelected() async throws {
         let backgroundScript = """
             const [selectedTab] = await browser.tabs.query({ active: true, currentWindow: true })
