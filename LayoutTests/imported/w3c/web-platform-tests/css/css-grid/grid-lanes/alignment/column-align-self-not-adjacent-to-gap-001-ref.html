@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Reference: self-alignment doesn't move an item that isn't adjacent to a gap in the stacking axis</title>
+<link rel="author" title="Joanne Pan" href="mailto:jopan@apple.com">
+<style>
+.container {
+  position: relative;
+  width: 110px;
+  height: 30px;
+  background: gray;
+}
+.container > div {
+  position: absolute;
+  width: 50px;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div style="left: 0; top: 0; height: 10px; background: orange;"></div>
+  <div style="left: 0; top: 10px; height: 20px; background: blue;"></div>
+  <div style="left: 60px; top: 0; height: 10px; background: orange;"></div>
+  <div style="left: 60px; top: 10px; height: 20px; background: blue;"></div>
+</div>
+</body>
+</html>
