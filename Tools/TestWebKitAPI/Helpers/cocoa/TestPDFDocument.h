@@ -49,6 +49,9 @@ NS_SWIFT_UI_ACTOR
 
 @property (nonatomic, readonly, nullable) NSURL *linkURL;
 
+// NSNotFound unless the annotation links to a destination inside the document.
+@property (nonatomic, readonly) NSInteger linkDestinationPageIndex;
+
 - (instancetype)init NS_UNAVAILABLE;
 
 - (instancetype)initWithPDFAnnotation:(PDFAnnotation *)annotation;

@@ -1,0 +1,36 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<a id="plain-link" href="#plain">plain</a>
+<a id="encoded-id-link" href="#caf%C3%A9">encoded id</a>
+<a id="encoded-name-link" href="#na%C3%AFve">encoded name</a>
+<a id="raw-first-link" href="#%72aw">raw first</a>
+
+<h2 id="plain">Plain</h2>
+<h2 id="café">Café</h2>
+<a name="naïve"></a><h2 id="naive-heading">Naïve</h2>
+<h2 id="%72aw">Raw</h2>
+<h2 id="raw">Decoded</h2>
+
+<script>
+description("This tests that internal links whose fragment is percent-encoded are linked to the element matching the decoded fragment, and that an exact match on the raw fragment still takes precedence.");
+
+function linkedId(linkId) {
+    const linked = accessibilityController.accessibleElementById(linkId).linkedUIElementAtIndex(0);
+    return linked ? linked.domIdentifier : "(none)";
+}
+
+if (window.accessibilityController) {
+    shouldBeEqualToString("linkedId('plain-link')", "plain");
+    shouldBeEqualToString("linkedId('encoded-id-link')", "café");
+    shouldBeEqualToString("linkedId('encoded-name-link')", "naive-heading");
+    shouldBeEqualToString("linkedId('raw-first-link')", "%72aw");
+}
+</script>
+</body>
+</html>
