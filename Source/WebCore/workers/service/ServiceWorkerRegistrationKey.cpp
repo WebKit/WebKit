@@ -112,7 +112,7 @@ std::optional<ServiceWorkerRegistrationKey> ServiceWorkerRegistrationKey::fromDa
     if (!topOriginURL.isValid())
         return std::nullopt;
 
-    URL scope { key.substring(third + 1).impl() };
+    URL scope { key.substring(third + 1).releaseImpl() };
     if (!scope.isValid())
         return std::nullopt;
 

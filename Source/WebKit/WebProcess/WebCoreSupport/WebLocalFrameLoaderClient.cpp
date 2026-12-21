@@ -1672,7 +1672,7 @@ void WebLocalFrameLoaderClient::loadStorageAccessQuirksIfNeeded()
         return;
 
     RefPtr document = m_localFrame->document();
-    URL documentURLWithoutFragmentOrQueries { document->url().viewWithoutQueryOrFragmentIdentifier().toStringWithoutCopying().impl() };
+    URL documentURLWithoutFragmentOrQueries { document->url().viewWithoutQueryOrFragmentIdentifier().toStringWithoutCopying().releaseImpl() };
     if (!WebProcess::singleton().haveStorageAccessQuirksForDomain(RegistrableDomain { documentURLWithoutFragmentOrQueries }))
         return;
 

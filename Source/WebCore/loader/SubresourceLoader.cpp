@@ -791,7 +791,7 @@ std::expected<void, String> SubresourceLoader::checkRedirectionCrossOriginAccess
         updateRequestForAccessControl(newRequest, *protect(m_origin), options().storedCredentialsPolicy);
     }
 
-    updateRequestReferrer(newRequest, referrerPolicy(), URL { previousRequest.httpReferrer().impl() }, OriginAccessPatternsForWebProcess::singleton());
+    updateRequestReferrer(newRequest, referrerPolicy(), URL { previousRequest.httpReferrer().releaseImpl() }, OriginAccessPatternsForWebProcess::singleton());
 
     FrameLoader::addHTTPOriginIfNeeded(newRequest, m_origin ? protect(m_origin)->toString() : String());
 

@@ -923,7 +923,7 @@ void WebFrameLoaderClient::dispatchDecidePolicyForNewWindowAction(const WebCore:
     if (tryAppLink) {
         appLinkURL = request.url().createNSURL();
         if (!request.httpReferrer().isEmpty())
-            referrerURL = URL(request.httpReferrer().impl()).createNSURL();
+            referrerURL = URL(request.httpReferrer().releaseImpl()).createNSURL();
     }
 
     [[webView.get() _policyDelegateForwarder] webView:webView.get()
@@ -943,7 +943,7 @@ void WebFrameLoaderClient::dispatchDecidePolicyForNavigationAction(const WebCore
     if (tryAppLink) {
         appLinkURL = request.url().createNSURL();
         if (!request.httpReferrer().isEmpty())
-            referrerURL = URL(request.httpReferrer().impl()).createNSURL();
+            referrerURL = URL(request.httpReferrer().releaseImpl()).createNSURL();
     }
 
     [[webView.get() _policyDelegateForwarder] webView:webView.get()

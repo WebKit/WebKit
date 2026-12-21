@@ -93,7 +93,7 @@ inline JSString* JSStringJoiner::join(JSGlobalObject* globalObject)
         ASSERT(!m_hasOverflowed);
         if (m_lastString)
             return m_lastString;
-        return jsString(globalObject->vm(), m_strings[0].m_view.toString().impl());
+        return jsString(globalObject->vm(), m_strings[0].m_view.toString().releaseImpl());
     }
     return joinImpl(globalObject);
 }

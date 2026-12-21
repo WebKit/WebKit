@@ -83,7 +83,7 @@ static bool shouldTranscodeHEICImagesForPage(std::optional<WebPageProxyIdentifie
     if (!page)
         return false;
 
-    return protect(page->preferences())->needsSiteSpecificQuirks() && Quirks::shouldTranscodeHeicImagesForURL(URL { page->currentURL().impl() });
+    return protect(page->preferences())->needsSiteSpecificQuirks() && Quirks::shouldTranscodeHeicImagesForURL(URL { page->currentURL().releaseImpl() });
 }
 
 #if ENABLE(ATTACHMENT_ELEMENT)

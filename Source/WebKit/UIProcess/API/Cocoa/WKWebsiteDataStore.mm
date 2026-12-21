@@ -203,8 +203,8 @@ private:
             completionHandler(quota);
         });
 
-        URL mainFrameURL { topOrigin.toString().impl() };
-        URL frameURL { frameOrigin.toString().impl() };
+        URL mainFrameURL { topOrigin.toString().releaseImpl() };
+        URL frameURL { frameOrigin.toString().releaseImpl() };
 
         [m_delegate.get() requestStorageSpace:mainFrameURL.createNSURL().get() frameOrigin:frameURL.createNSURL().get() quota:quota currentSize:currentSize spaceRequired:spaceRequired decisionHandler:decisionHandler.get()];
     }
@@ -350,8 +350,8 @@ private:
             completionHandler(result);
         });
 
-        URL mainFrameURL { topOrigin.toString().impl() };
-        URL frameURL { frameOrigin.toString().impl() };
+        URL mainFrameURL { topOrigin.toString().releaseImpl() };
+        URL frameURL { frameOrigin.toString().releaseImpl() };
 
         [m_delegate.get() requestBackgroundFetchPermission:mainFrameURL.createNSURL().get() frameOrigin:frameURL.createNSURL().get() decisionHandler:decisionHandler.get()];
     }

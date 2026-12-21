@@ -200,7 +200,7 @@ inline JSString* JSFunction::originalName(JSGlobalObject* globalObject)
         name = makeNameWithOutOfMemoryCheck(globalObject, scope, "Setter "_s, "set "_s, name);
         RETURN_IF_EXCEPTION(scope, { });
     }
-    return jsString(vm, WTF::move(name).impl());
+    return jsString(vm, name.releaseImpl());
 }
 
 inline bool JSFunction::canAssumeNameAndLengthAreOriginal(VM&)

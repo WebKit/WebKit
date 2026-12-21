@@ -1101,11 +1101,11 @@ Ref<JSON::Value> SamplingProfiler::stackTracesAsJSON()
 
         auto result = JSON::Object::create();
         result->setDouble("sourceID"_s, sourceID);
-        result->setString("name"_s, stackFrame.displayName(m_vm).impl());
-        result->setString("location"_s, descriptionForLocation(stackFrame.semanticLocation, stackFrame.wasmCompilationMode, stackFrame.wasmOffset).impl());
+        result->setString("name"_s, stackFrame.displayName(m_vm).releaseImpl());
+        result->setString("location"_s, descriptionForLocation(stackFrame.semanticLocation, stackFrame.wasmCompilationMode, stackFrame.wasmOffset).releaseImpl());
         result->setDouble("line"_s, stackFrame.semanticLocation.lineColumn.line);
         result->setDouble("column"_s, stackFrame.semanticLocation.lineColumn.column);
-        result->setString("category"_s, tierName(stackFrame).impl());
+        result->setString("category"_s, tierName(stackFrame).releaseImpl());
         uint32_t flags = 0;
         if (stackFrame.frameType == SamplingProfiler::FrameType::Executable && stackFrame.executable) {
             if (auto* executable = dynamicDowncast<FunctionExecutable>(stackFrame.executable); executable && executable->isBuiltinFunction())
@@ -1116,10 +1116,10 @@ Ref<JSON::Value> SamplingProfiler::stackTracesAsJSON()
         if (std::optional<std::pair<StackFrame::CodeLocation, CodeBlock*>> machineLocation = stackFrame.machineLocation) {
             auto inliner = JSON::Object::create();
             inliner->setString("name"_s, String::fromUTF8(machineLocation->second->inferredName().span()).releaseImpl());
-            inliner->setString("location"_s, descriptionForLocation(machineLocation->first, std::nullopt, BytecodeIndex()).impl());
+            inliner->setString("location"_s, descriptionForLocation(machineLocation->first, std::nullopt, BytecodeIndex()).releaseImpl());
             inliner->setDouble("line"_s, machineLocation->first.lineColumn.line);
             inliner->setDouble("column"_s, machineLocation->first.lineColumn.column);
-            inliner->setString("category"_s, tierName(stackFrame).impl());
+            inliner->setString("category"_s, tierName(stackFrame).releaseImpl());
             result->setValue("inliner"_s, WTF::move(inliner));
         }
         return result;

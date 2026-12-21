@@ -290,7 +290,7 @@ void CachedResourceRequest::updateReferrerAndOriginHeaders(FrameLoader& frameLoa
     // Implementing step 9 to 11 of https://fetch.spec.whatwg.org/#http-network-or-cache-fetch as of 16 March 2018
     URL outgoingReferrerURL;
     if (m_resourceRequest.hasHTTPReferrer())
-        outgoingReferrerURL = URL { m_resourceRequest.httpReferrer().impl() };
+        outgoingReferrerURL = URL { m_resourceRequest.httpReferrer().releaseImpl() };
     else
         outgoingReferrerURL = frameLoader.outgoingReferrerURL();
     updateRequestReferrer(m_resourceRequest, m_options.referrerPolicy, outgoingReferrerURL, OriginAccessPatternsForWebProcess::singleton());

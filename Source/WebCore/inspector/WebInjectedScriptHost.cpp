@@ -82,7 +82,7 @@ static JSObject* objectForPaymentOptions(VM& vm, JSGlobalObject* exec, const Pay
     object->putDirect(vm, JSC::Identifiers::requestPayerEmailAtom(), jsBoolean(paymentOptions.requestPayerEmail));
     object->putDirect(vm, JSC::Identifiers::requestPayerPhoneAtom(), jsBoolean(paymentOptions.requestPayerPhone));
     object->putDirect(vm, JSC::Identifiers::requestShippingAtom(), jsBoolean(paymentOptions.requestShipping));
-    object->putDirect(vm, JSC::Identifiers::shippingTypeAtom(), jsNontrivialString(vm, convertEnumerationToString(paymentOptions.shippingType).impl()));
+    object->putDirect(vm, JSC::Identifiers::shippingTypeAtom(), jsNontrivialString(vm, convertEnumerationToString(paymentOptions.shippingType).releaseImpl()));
     return object;
 }
 

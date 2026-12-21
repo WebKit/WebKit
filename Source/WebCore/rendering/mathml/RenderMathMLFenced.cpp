@@ -76,7 +76,7 @@ void RenderMathMLFenced::updateFenceCharacters()
             if (!deprecatedIsSpaceOrNewline(separators[i]))
                 characters.append(separators[i]);
         }
-        m_separators = !characters.length() ? 0 : characters.toString().impl();
+        m_separators = !characters.length() ? nullptr : characters.releaseStringImpl();
     } else {
         // The separator defaults to a single comma.
         m_separators = StringImpl::create(","_s);

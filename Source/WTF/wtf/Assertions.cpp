@@ -497,8 +497,7 @@ void WTFLoggingAccumulator::resetAccumulatedLogs()
 RefPtr<StringImpl> WTFLoggingAccumulator::getAndResetAccumulatedLogs()
 {
     Locker locker { accumulatorLock };
-    RefPtr<StringImpl> result = loggingAccumulator.toString().impl();
-    loggingAccumulator.clear();
+    RefPtr<StringImpl> result = loggingAccumulator.releaseStringImpl();
     return result;
 }
 

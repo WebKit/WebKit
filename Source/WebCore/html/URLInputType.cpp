@@ -49,7 +49,7 @@ const AtomString& URLInputType::formControlType() const
 
 bool URLInputType::typeMismatchFor(StringView value) const
 {
-    return !value.isEmpty() && !URL(value.toStringWithoutCopying().impl()).isValid();
+    return !value.isEmpty() && !URL(value.toStringWithoutCopying().releaseImpl()).isValid();
 }
 
 bool URLInputType::typeMismatch() const

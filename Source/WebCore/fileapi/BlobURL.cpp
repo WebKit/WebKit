@@ -68,7 +68,7 @@ URL BlobURL::getOriginURL(const URL& url)
 {
     ASSERT(url.protocolIsBlob());
 
-    return URL(SecurityOrigin::createForBlobURL(url)->toString().impl());
+    return URL(SecurityOrigin::createForBlobURL(url)->toString().releaseImpl());
 }
 
 bool BlobURL::isSecureBlobURL(const URL& url)

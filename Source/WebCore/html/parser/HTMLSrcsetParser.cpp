@@ -225,7 +225,7 @@ void getURLsFromSrcsetAttribute(const Element& element, StringView attribute, Or
     for (auto& candidate : parseImageCandidatesFromSrcsetAttribute(attribute)) {
         if (candidate.isEmpty())
             continue;
-        URL url { element.resolveURLStringIfNeeded(candidate.string.toString()).impl() };
+        URL url { element.resolveURLStringIfNeeded(candidate.string.toString()).releaseImpl() };
         if (!url.isNull())
             urls.add(url);
     }

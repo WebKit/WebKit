@@ -205,7 +205,7 @@ Ref<SecurityOrigin> SecurityOrigin::createForBlobURL(const URL& url)
     if (auto origin = getCachedOrigin(url))
         return origin.releaseNonNull();
 
-    URL pathURL { url.path().toString().impl() };
+    URL pathURL { url.path().toString().releaseImpl() };
     if (isSafelistedBlobProtocol(pathURL))
         return adoptRef(*new SecurityOrigin(pathURL));
 

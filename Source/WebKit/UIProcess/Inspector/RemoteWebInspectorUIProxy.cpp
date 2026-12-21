@@ -82,7 +82,7 @@ void RemoteWebInspectorUIProxy::initialize(Ref<API::DebuggableInfo>&& debuggable
 
     RefPtr inspectorPage = m_inspectorPage.get();
     protect(inspectorPage->legacyMainFrameProcess())->send(Messages::RemoteWebInspectorUI::Initialize(m_debuggableInfo->debuggableInfoData(), backendCommandsURL), m_inspectorPage->webPageIDInMainFrameProcess());
-    inspectorPage->loadRequest(URL { WebInspectorUIProxy::inspectorPageURL().impl() });
+    inspectorPage->loadRequest(URL { WebInspectorUIProxy::inspectorPageURL().releaseImpl() });
 }
 
 void RemoteWebInspectorUIProxy::closeFromBackend()

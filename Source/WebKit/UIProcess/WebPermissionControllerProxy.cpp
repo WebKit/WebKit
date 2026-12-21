@@ -97,7 +97,7 @@ RefPtr<WebPageProxy> WebPermissionControllerProxy::mostReasonableWebPageProxy(co
     RefPtr<WebPageProxy> webPageProxy;
     auto findWebPageProxy = [&topOrigin, &webPageProxy](WebProcessProxy& process) {
         for (Ref potentialWebPageProxy : process.pages()) {
-            if (WebCore::SecurityOriginData::fromURLWithoutStrictOpaqueness(URL { potentialWebPageProxy->currentURL().impl() }) != topOrigin)
+            if (WebCore::SecurityOriginData::fromURLWithoutStrictOpaqueness(URL { potentialWebPageProxy->currentURL().releaseImpl() }) != topOrigin)
                 continue;
             // The most reasonable webPageProxy is the newest one (the one with the greatest identifier).
             if (webPageProxy && webPageProxy->identifier() > potentialWebPageProxy->identifier())

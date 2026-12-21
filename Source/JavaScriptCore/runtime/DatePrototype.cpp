@@ -113,7 +113,7 @@ static EncodedJSValue formateDateInstance(JSGlobalObject* globalObject, CallFram
     if (!gregorianDateTime)
         return JSValue::encode(jsNontrivialString(vm, "Invalid Date"_s));
 
-    return JSValue::encode(jsNontrivialString(vm, formatDateTime(gregorianDateTime, format, asUTCVariant, cache).impl()));
+    return JSValue::encode(jsNontrivialString(vm, formatDateTime(gregorianDateTime, format, asUTCVariant, cache).releaseImpl()));
 }
 
 
@@ -368,7 +368,7 @@ JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToISOString, (JSGlobalObject* globalObject
     int second = gregorianDateTime.second();
 
     if (year < 0 || year > 9999) [[unlikely]]
-        return JSValue::encode(jsNontrivialString(vm, (makeString(year < 0 ? '-' : '+', pad('0', 6, std::abs(year)), '-', pad('0', 2, month), '-', pad('0', 2, day), 'T', pad('0', 2, hour), ':', pad('0', 2, minute), ':', pad('0', 2, second), '.', pad('0', 3, ms), 'Z')).impl()));
+        return JSValue::encode(jsNontrivialString(vm, makeString(year < 0 ? '-' : '+', pad('0', 6, std::abs(year)), '-', pad('0', 2, month), '-', pad('0', 2, day), 'T', pad('0', 2, hour), ':', pad('0', 2, minute), ':', pad('0', 2, second), '.', pad('0', 3, ms), 'Z').releaseImpl()));
 
     // Directly build a string in the form of "YYYY-MM-DDTHH:mm:ss.sssZ".
     constexpr size_t length = 24;
@@ -390,7 +390,7 @@ JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToISOString, (JSGlobalObject* globalObject
     result[20] = '0' + ms / 100;
     WTF::writeDecimalDigitPair(result.subspan<21, 2>(), ms % 100);
     result[23] = 'Z';
-    return JSValue::encode(jsNontrivialString(vm, String { WTF::move(impl) }.impl()));
+    return JSValue::encode(jsNontrivialString(vm, WTF::move(impl)));
 }
 
 JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToDateString, (JSGlobalObject* globalObject, CallFrame* callFrame))

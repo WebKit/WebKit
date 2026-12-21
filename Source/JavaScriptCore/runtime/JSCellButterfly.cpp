@@ -230,7 +230,7 @@ JSCellButterfly* JSCellButterfly::createFromString(JSGlobalObject* globalObject,
                 characters[index],
                 characters[index + 1],
             };
-            value = jsNontrivialString(vm, String(string).impl());
+            value = jsNontrivialString(vm, String(string).releaseImpl());
         }
 
         result->setIndex(vm, resultIndex++, value);

@@ -744,7 +744,7 @@ void BidiBrowsingContextAgent::navigate(const BrowsingContext& browsingContext, 
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!webPageProxy, FrameNotFound);
 
     // The URL is parsed against the navigable's active document.
-    URL baseURL { webPageProxy->currentURL().impl() };
+    URL baseURL { webPageProxy->currentURL().releaseImpl() };
     if (!frameHandle.isEmpty()) {
         bool frameNotFound = false;
         auto frameID = session->webFrameIDForHandle(frameHandle, frameNotFound);

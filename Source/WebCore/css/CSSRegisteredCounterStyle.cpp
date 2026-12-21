@@ -89,7 +89,7 @@ RefPtr<StringImpl> CSSRegisteredCounterStyle::counterForSystemSymbolic(unsigned 
     result.reserveCapacity(totalLength.value());
     for (unsigned i = 0; i < frequency; ++i)
         result.append(symbol);
-    return result.toString().impl();
+    return result.releaseStringImpl();
 }
 
 // https://www.w3.org/TR/css-counter-styles-3/#alphabetic-system
@@ -110,7 +110,7 @@ RefPtr<StringImpl> CSSRegisteredCounterStyle::counterForSystemAlphabetic(unsigne
     StringBuilder result;
     for (auto iter = reversed.rbegin(); iter != reversed.rend(); ++iter)
         result.append(*iter);
-    return result.toString().impl();
+    return result.releaseStringImpl();
 }
 
 // https://www.w3.org/TR/css-counter-styles-3/#numeric-system
@@ -130,7 +130,7 @@ RefPtr<StringImpl> CSSRegisteredCounterStyle::counterForSystemNumeric(unsigned v
     StringBuilder result;
     for (auto iter = reversed.rbegin(); iter != reversed.rend(); ++iter)
         result.append(*iter);
-    return result.toString().impl();
+    return result.releaseStringImpl();
 }
 
 // https://www.w3.org/TR/css-counter-styles-3/#additive-system
@@ -162,7 +162,7 @@ RefPtr<StringImpl> CSSRegisteredCounterStyle::counterForSystemAdditive(unsigned 
         appendToResult(symbol.text.impl(), repetitions);
         value -= weight * repetitions;
         if (!value)
-            return result.toString().impl();
+            return result.releaseStringImpl();
     }
     return { };
 }
@@ -596,7 +596,7 @@ bool CSSRegisteredCounterStyle::applyPadSymbols(RefPtr<StringImpl>& text, int va
     for (int i = 0; i < numberOfSymbolsToAdd; ++i)
         result.append(pad().m_padSymbol.text);
     result.append(text);
-    text = result.toString().impl();
+    text = result.releaseStringImpl();
     return true;
 }
 

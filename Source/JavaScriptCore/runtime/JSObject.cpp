@@ -521,7 +521,7 @@ RefPtr<StringImpl> JSObject::calculatedClassName(JSObject* object)
                 if (JSFunction* constructorFunction = dynamicDowncast<JSFunction>(ctorObject))
                     constructorFunctionName = constructorFunction->calculatedDisplayName(vm).impl();
                 else if (InternalFunction* constructorFunction = dynamicDowncast<InternalFunction>(ctorObject))
-                    constructorFunctionName = constructorFunction->calculatedDisplayName(vm).impl();
+                    constructorFunctionName = constructorFunction->calculatedDisplayName(vm).releaseImpl();
             }
         }
     }
@@ -545,7 +545,7 @@ RefPtr<StringImpl> JSObject::calculatedClassName(JSObject* object)
                             if (JSFunction* constructorFunction = dynamicDowncast<JSFunction>(ctorObject))
                                 constructorFunctionName = constructorFunction->calculatedDisplayName(vm).impl();
                             else if (InternalFunction* constructorFunction = dynamicDowncast<InternalFunction>(ctorObject))
-                                constructorFunctionName = constructorFunction->calculatedDisplayName(vm).impl();
+                                constructorFunctionName = constructorFunction->calculatedDisplayName(vm).releaseImpl();
                         }
                     }
                 }

@@ -423,7 +423,7 @@ void WebInspectorUIProxy::toggleElementSelection()
 bool WebInspectorUIProxy::isMainOrTestInspectorPage(const URL& url)
 {
     // Use URL so we can compare the paths and protocols.
-    URL mainPageURL { WebInspectorUIProxy::inspectorPageURL().impl() };
+    URL mainPageURL { WebInspectorUIProxy::inspectorPageURL().releaseImpl() };
     if (url.protocol() == mainPageURL.protocol() && equal(decodeURLEscapeSequences(url.path()), decodeURLEscapeSequences(mainPageURL.path())))
         return true;
 
@@ -542,7 +542,7 @@ void WebInspectorUIProxy::openLocalInspectorFrontend()
     if (!inspectorPage)
         return;
 
-    inspectorPage->loadRequest(URL { (m_underTest ? WebInspectorUIProxy::inspectorTestPageURL() : WebInspectorUIProxy::inspectorPageURL()).impl() });
+    inspectorPage->loadRequest(URL { (m_underTest ? WebInspectorUIProxy::inspectorTestPageURL() : WebInspectorUIProxy::inspectorPageURL()).releaseImpl() });
 }
 
 void WebInspectorUIProxy::open()

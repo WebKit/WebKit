@@ -1012,7 +1012,7 @@ RefPtr<StringImpl> makeRFC2822DateString(unsigned dayOfWeek, unsigned day, unsig
     appendTwoDigitNumber(stringBuilder, absoluteUTCOffset / 60);
     appendTwoDigitNumber(stringBuilder, absoluteUTCOffset % 60);
 
-    return stringBuilder.toString().impl();
+    return stringBuilder.releaseStringImpl();
 }
 
 static std::optional<Vector<char16_t, 32>> validateTimeZone(StringView timeZone)

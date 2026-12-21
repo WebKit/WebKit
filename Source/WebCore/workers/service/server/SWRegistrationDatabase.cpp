@@ -438,13 +438,13 @@ Vector<ServiceWorkerContextData> SWRegistrationDatabase::collectRegistrationsFro
             continue;
         }
 
-        auto originURL = URL { statement.columnText(1).impl() };
+        auto originURL = URL { statement.columnText(1).releaseImpl() };
         auto scopePath = statement.columnText(2);
         auto scopeURL = URL { originURL, scopePath.impl() };
         auto topOrigin = SecurityOriginData::fromDatabaseIdentifier(statement.columnText(3));
         auto lastUpdateCheckTime = WallTime::fromRawSeconds(statement.columnDouble(4));
         auto updateViaCache = convertStringToUpdateViaCache(statement.columnText(5));
-        auto scriptURL = URL { statement.columnText(6).impl() };
+        auto scriptURL = URL { statement.columnText(6).releaseImpl() };
         auto workerType = convertStringToWorkerType(statement.columnText(7));
 
         std::optional<ContentSecurityPolicyResponseHeaders> contentSecurityPolicy;
@@ -591,7 +591,7 @@ std::optional<HashSet<ClientOrigin>> SWRegistrationDatabase::importOriginsImpl()
         auto topOrigin = SecurityOriginData::fromDatabaseIdentifier(statement->columnText(0));
         if (!topOrigin)
             continue;
-        auto clientOrigin = SecurityOriginData::fromURL(URL { statement->columnText(1).impl() });
+        auto clientOrigin = SecurityOriginData::fromURL(URL { statement->columnText(1).releaseImpl() });
         origins.add(ClientOrigin { WTF::move(*topOrigin), WTF::move(clientOrigin) });
     }
 

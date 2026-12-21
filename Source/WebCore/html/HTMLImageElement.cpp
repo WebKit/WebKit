@@ -906,7 +906,7 @@ void HTMLImageElement::addCandidateSubresourceURLs(OrderedHashSet<URL>& urls) co
 {
     auto src = attributeWithoutSynchronization(srcAttr);
     if (!src.isEmpty()) {
-        URL url { resolveURLStringIfNeeded(src).impl() };
+        URL url { resolveURLStringIfNeeded(src).releaseImpl() };
         if (!url.isNull())
             urls.add(url);
     }

@@ -237,7 +237,7 @@ RefPtr<StringImpl> RunLoop::listActiveTimersForLogging() const
     }
     builder.append(timers.last());
     builder.append(" }"_s);
-    return builder.toString().impl();
+    return builder.releaseStringImpl();
 }
 
 void callOnRunLoop(RunLoop& runLoop, Function<void()>&& function)

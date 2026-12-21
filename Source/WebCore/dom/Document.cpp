@@ -4941,7 +4941,7 @@ URL Document::navigationSourceURL() const
     if (!documentLoader)
         return { };
 
-    URL referrer { documentLoader->originalRequest().httpReferrer().impl() };
+    URL referrer { documentLoader->originalRequest().httpReferrer().releaseImpl() };
 
     // These loads record the frame's current document as their requester, including across a process swap, but that
     // document didn't navigate to this one, so only the referrer can identify the source:
@@ -5046,7 +5046,7 @@ DocumentURLMutationPolicy Document::documentURLMutationPolicy()
         return policy;
 
     // Only apply navigational protections following a cross-origin navigation.
-    auto preNavigationURL = URL { documentLoader->originalRequest().httpReferrer().impl() };
+    auto preNavigationURL = URL { documentLoader->originalRequest().httpReferrer().releaseImpl() };
     if (preNavigationURL.isEmpty() || RegistrableDomain { preNavigationURL }.matches(securityOrigin().data()))
         return policy;
 
@@ -8012,7 +8012,7 @@ String Document::referrerForBindings()
 {
     bool shouldHideFromBindings = [&] {
         RefPtr loader = this->loader();
-        if (!loader || RegistrableDomain { URL { protect(frame()->loader())->referrer().impl() } }.matches(securityOrigin().data()))
+        if (!loader || RegistrableDomain { URL { protect(frame()->loader())->referrer().releaseImpl() } }.matches(securityOrigin().data()))
             return false;
 
         auto policies = loader->navigationalAdvancedPrivacyProtections();
@@ -11847,7 +11847,7 @@ void Document::wasLoadedWithDataTransferFromPrevalentResource()
 
 void Document::downgradeReferrerToRegistrableDomain()
 {
-    URL referrerURL { referrer().impl() };
+    URL referrerURL { referrer().releaseImpl() };
     if (referrerURL.isEmpty())
         return;
 
