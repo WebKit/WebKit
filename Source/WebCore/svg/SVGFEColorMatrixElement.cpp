@@ -62,7 +62,7 @@ void SVGFEColorMatrixElement::attributeChanged(const QualifiedName& name, const 
         Ref { m_in1 }->setBaseValInternal(newValue);
         break;
     case AttributeNames::valuesAttr:
-        protect(protect(m_values)->baseVal())->parse(newValue);
+        protect(m_values)->parseBaseVal(newValue);
         break;
     default:
         break;
