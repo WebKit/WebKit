@@ -2434,6 +2434,52 @@ static void testWebKitInputMethodContextBackForwardCacheWithoutFocus(InputMethod
     g_assert_false(test->isInputMethodEnabled());
 }
 
+static void testWebKitInputMethodContextFocusProcessSwap(InputMethodTest* test, gconstpointer)
+{
+    test->loadURI(kServer->getURIForPath("/one"));
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // The server's pages are on 127.0.0.1, so a page on localhost is of another site and loads in another web process.
+    test->clearInputMethodCounters();
+    GUniquePtr<char> otherSiteURI(g_strdup_printf("http://localhost:%u/two", kServer->port()));
+    test->loadURI(otherSiteURI.get());
+    test->waitUntilLoadFinished();
+    test->assertJavaScriptBecomesTrue("document.activeElement === document.body");
+    g_assert_false(test->isInputMethodEnabled());
+    g_assert_cmpuint(test->focusOutCount(), ==, 1);
+    g_assert_cmpuint(test->focusInCount(), ==, 0);
+
+    // Back swaps to the suspended web process of the first page, which has to send its state again.
+    g_assert_true(webkit_web_view_can_go_back(test->webView()));
+    test->goBack();
+    test->waitUntilLoadFinished();
+    test->assertJavaScriptBecomesTrue("window.shownFromCache");
+    test->assertJavaScriptBecomesTrue("document.activeElement.id === 'editable'");
+    test->waitUntilInputMethodEnabled();
+    g_assert_cmpuint(test->focusInCount(), ==, 1);
+    g_assert_cmpuint(test->hints() & WEBKIT_INPUT_HINT_INHIBIT_OSK, ==, WEBKIT_INPUT_HINT_INHIBIT_OSK);
+}
+
+static void testWebKitInputMethodContextFocusWebProcessTerminated(InputMethodTest* test, gconstpointer)
+{
+    test->loadURI(kServer->getURIForPath("/one"));
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    test->clearInputMethodCounters();
+    test->m_expectedWebProcessCrash = true;
+    webkit_web_view_terminate_web_process(test->webView());
+    g_assert_false(test->isInputMethodEnabled());
+    g_assert_cmpuint(test->focusOutCount(), ==, 1);
+
+    test->loadURI(kServer->getURIForPath("/one"));
+    test->waitUntilLoadFinished();
+    test->assertJavaScriptBecomesTrue("document.activeElement === document.body");
+    g_assert_false(test->isInputMethodEnabled());
+    g_assert_cmpuint(test->focusInCount(), ==, 0);
+}
+
 static void testWebKitInputMethodContextFocusInteraction(InputMethodTest* test, gconstpointer)
 {
     test->loadHtml("<input id='editable' type='text' spellcheck='false'>", nullptr);
@@ -3015,6 +3061,8 @@ void beforeAll()
 #endif
     InputMethodTest::add("WebKitInputMethodContext", "focus-back-forward-cache", testWebKitInputMethodContextFocusBackForwardCache);
     InputMethodTest::add("WebKitInputMethodContext", "back-forward-cache-without-focus", testWebKitInputMethodContextBackForwardCacheWithoutFocus);
+    InputMethodTest::add("WebKitInputMethodContext", "focus-process-swap", testWebKitInputMethodContextFocusProcessSwap);
+    InputMethodTest::add("WebKitInputMethodContext", "focus-web-process-terminated", testWebKitInputMethodContextFocusWebProcessTerminated);
     InputMethodTest::add("WebKitInputMethodContext", "click-after-script-focus", testWebKitInputMethodContextClickAfterScriptFocus);
     InputMethodTest::add("WebKitInputMethodContext", "focus-interaction", testWebKitInputMethodContextFocusInteraction);
     InputMethodTest::add("WebKitInputMethodContext", "content-type", testWebKitInputMethodContextContentType);
