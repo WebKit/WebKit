@@ -162,7 +162,9 @@ set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
     ${WEBKIT_SWIFT_MEMORY_SAFETY_ERROR_FLAGS}
 )
 
+# Mirrors CommonBase.xcconfig's OTHER_SWIFT_FLAGS, so the importer's visibility matches the C++ compiles'.
 set(WEBKIT_SWIFT_CLANG_IMPORTER_FLAGS
+    "-Xcc -fvisibility-inlines-hidden"
     "-Xcc -fvisibility=hidden"
 )
 
