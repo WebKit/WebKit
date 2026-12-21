@@ -50,7 +50,6 @@ enum class ReasonCollectionMode : bool {
 enum class GridAvoidanceReason : uint8_t {
     GridHasUnsupportedWritingMode,
     GridHasRTLDirection, // http://webkit.org/b/317334
-    GridNeedsBaseline,
     GridHasOutOfFlowChild,
     GridHasNonVisibleOverflow,
     GridItemIsReplacedElement,
@@ -308,13 +307,7 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridFormattingContextIntegrationDisabled, reasons, reasonCollectionMode);
 
     CheckedRef renderGridStyle = renderGrid.style();
-    CheckedPtr gridParentStyle = renderGrid.parent() ? &renderGrid.parent()->style() : nullptr;
-    if (renderGridStyle->display() == Style::DisplayType::InlineGrid
-        || isBaselinePosition(renderGridStyle->justifySelf().resolve(gridParentStyle).position())
-        || isBaselinePosition(renderGridStyle->alignSelf().resolve(gridParentStyle).position()))
-        ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridNeedsBaseline, reasons, reasonCollectionMode);
-
-    if (renderGridStyle->display() != Style::DisplayType::BlockGrid)
+    if (renderGridStyle->display() != Style::DisplayType::BlockGrid && renderGridStyle->display() != Style::DisplayType::InlineGrid)
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::NotAGrid, reasons, reasonCollectionMode);
 
     if (!renderGridStyle->writingMode().isHorizontal() || renderGridStyle->writingMode().isBlockFlipped())
@@ -583,9 +576,6 @@ static void printReason(GridAvoidanceReason reason, TextStream& stream)
         break;
     case GridAvoidanceReason::GridHasRTLDirection:
         stream << "grid has RTL direction";
-        break;
-    case GridAvoidanceReason::GridNeedsBaseline:
-        stream << "inline grid needs baseline";
         break;
     case GridAvoidanceReason::GridHasOutOfFlowChild:
         stream << "grid has out-of-flow child";
