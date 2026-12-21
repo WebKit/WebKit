@@ -597,8 +597,16 @@ class Sharder(object):
         return self._shard_by_directory(test_inputs, num_workers)
 
     def sort_by_duration(self, shards, test_times):
+        # Keep WPT and HTTP tests together since switching kinds makes WebKitTestRunner create a new view.
+        def server_order(shard):
+            test = shard.test_inputs[0].test
+            return (not test.needs_wpt_server, not test.needs_http_server)
+
+        def total_timeout(shard):
+            return sum(float(test_input.timeout) for test_input in shard.test_inputs)
+
         if not test_times:
-            return shards
+            return sorted(shards, key=lambda shard: (server_order(shard), -total_timeout(shard)))
         times_by_directory = {}
         for test_name, test_time in test_times.items():
             times_by_directory.setdefault(self._split(test_name)[0], []).append(test_time)
@@ -610,7 +618,10 @@ class Sharder(object):
                 return test_times[test_input.test_name]
             return mean_time_by_directory.get(self._split(test_input.test_name)[0], mean_time)
 
-        return sorted(shards, key=lambda shard: sum(estimate(test_input) for test_input in shard.test_inputs), reverse=True)
+        def total_estimate(shard):
+            return sum(estimate(test_input) for test_input in shard.test_inputs)
+
+        return sorted(shards, key=lambda shard: (server_order(shard), -total_estimate(shard)))
 
     def _shard_every_file(self, test_inputs):
         """Returns a list of shards, each shard containing a single test file.

@@ -411,7 +411,7 @@ class SharderTests(unittest.TestCase):
     ]
 
     def get_test_input(self, test_file):
-        return TestInput(Test(test_file), needs_servers=(test_file.startswith('http')))
+        return TestInput(Test(test_file, is_http_test=test_file.startswith('http')), timeout=150000 if test_file.startswith('fast') else 30000, needs_servers=(test_file.startswith('http')))
 
     def get_shards(self, num_workers, fully_parallel, test_list=None):
         port = TestPort(MockSystemHost())
@@ -428,19 +428,27 @@ class SharderTests(unittest.TestCase):
             'http/tests/security/view-source-no-refresh.html': 0.1,
         }
         self.assertEqual([shard.name for shard in self.sharder.sort_by_duration(shards, test_times)], [
-            'dom/html/level2/html',
             'http/tests/websocket/tests',
             'http/tests/xmlhttprequest',
+            'http/tests/security',
+            'dom/html/level2/html',
             'ietestcenter/Javascript',
             'fast/css',
             'animations',
-            'http/tests/security',
         ])
 
     def test_sort_by_duration_without_test_times(self):
         shards = self.get_shards(num_workers=2, fully_parallel=False)
         for test_times in (None, {}):
-            self.assertEqual(self.sharder.sort_by_duration(shards, test_times), shards)
+            self.assertEqual([shard.name for shard in self.sharder.sort_by_duration(shards, test_times)], [
+                'http/tests/websocket/tests',
+                'http/tests/security',
+                'http/tests/xmlhttprequest',
+                'fast/css',
+                'dom/html/level2/html',
+                'animations',
+                'ietestcenter/Javascript',
+            ])
 
     def assert_shards(self, actual_shards, expected_shard_names):
         self.assertEqual(len(actual_shards), len(expected_shard_names))
