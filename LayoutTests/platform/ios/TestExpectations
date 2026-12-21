@@ -278,6 +278,9 @@ imported/w3c/web-platform-tests/payment-request/payment-request-disallowed-when-
 # WPT requires devicePixelRatio to be 1, but iOS runs at 2.
 webkit.org/b/209326 imported/w3c/web-platform-tests/infrastructure/reftest/devicePixelRatio.html [ ImageOnlyFailure ]
 
+# test_driver.send_keys() throws in the UI script on iOS, so no keys are sent.
+webkit.org/b/316782 imported/w3c/web-platform-tests/infrastructure/testdriver/send_keys.html [ Failure ]
+
 imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/form-controls/text-transform.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/phrasing-content-0/br-wbr-content/content-property.tentative.html [ ImageOnlyFailure ]
 
