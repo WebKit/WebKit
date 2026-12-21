@@ -2836,3 +2836,4 @@ webkit.org/b/337088 [ GoldenGate Debug ] imported/w3c/web-platform-tests/webrtc-
 webkit.org/b/337090 imported/w3c/web-platform-tests/content-security-policy/inheritance/history-multi-frame-navigation.html [ Pass Failure ]
 webkit.org/b/337091 http/tests/site-isolation/inspector/network/dynamic-iframe-during-resource-tree-merge.html [ Pass Failure ]
 webkit.org/b/337093 imported/w3c/web-platform-tests/scroll-animations/animation-trigger/animation-trigger-play-forwards-backwards.tentative.html [ Pass Failure ]
+webkit.org/b/337132 http/wpt/css/css-page/cross-site-iframe-print-media-print.sub.html [ Pass ImageOnlyFailure ]
