@@ -432,6 +432,8 @@ WI.TimelineRecordingContentView = class TimelineRecordingContentView extends WI.
             // Force the overview to render data from the entire recording.
             // This is necessary if the recording was started when the inspector was not
             // visible because the views were never updated with currentTime/endTime.
+            this._currentTime = endTime;
+            this._timelineOverview.currentTime = endTime;
             this._updateTimes(startTime, endTime, endTime);
             return;
         }
