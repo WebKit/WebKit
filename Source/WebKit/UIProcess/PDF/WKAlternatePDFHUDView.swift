@@ -26,7 +26,11 @@
 import AppKit
 public import Foundation
 import WebKit_Internal
+#if USE_APPLE_INTERNAL_SDK
 @_weakLinked @_spi(Private) import SwiftUI
+#else
+@_weakLinked import SwiftUI
+#endif
 private import Observation
 private import wtf.Core.cocoa.RuntimeApplicationChecksCocoa
 

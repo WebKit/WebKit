@@ -154,9 +154,11 @@ set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
     "-Werror NoUseUnstructuredThrowingTask"
     "-Werror OptionObsoletedByModuleSelectors"
     "-Werror ResultBuilderMethods"
+    "-Werror SPIImportIgnored"
     "-Werror StringInterpolationConformance"
     "-Werror UnavailableSendableConformance"
     "-Werror UnnecessaryEffectMarker"
+    "-Werror UnsupportedScopedImport"
     "-Werror UselessAvailabilityCheck"
     "-Werror UselessConditionalStatement"
     ${WEBKIT_SWIFT_MEMORY_SAFETY_ERROR_FLAGS}

@@ -26,10 +26,11 @@
 import os
 #if USE_APPLE_INTERNAL_SDK
 @_weakLinked @_spi(Private) @_spi(RealityKit) import RealityKit
+@_weakLinked @_spi(Private) @_spi(ForUIKitOnly) import SwiftUI
 #else
 import RealityKit_SPI
+@_weakLinked import SwiftUI
 #endif
-@_weakLinked @_spi(Private) @_spi(ForUIKitOnly) import SwiftUI
 import WebKit_Internal
 
 extension WKSeparatedImageView {

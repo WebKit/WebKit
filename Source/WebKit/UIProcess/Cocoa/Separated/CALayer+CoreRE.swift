@@ -26,7 +26,11 @@
 #if canImport(CoreRE)
 @_weakLinked import CoreRE
 #endif
+#if USE_APPLE_INTERNAL_SDK && canImport(CoreRE)
 @_weakLinked @_spi(Private) @_spi(RealityKit) import RealityKit
+#else
+@_weakLinked import RealityKit
+#endif
 
 extension CALayer {
     @MainActor

@@ -24,7 +24,11 @@
 #if HAVE_CORE_ANIMATION_SEPARATED_LAYERS
 
 import os
+#if USE_APPLE_INTERNAL_SDK
 @_spi(Private) import Vision
+#else
+import Vision
+#endif
 import WebKit_Internal
 
 extension WKSeparatedImageView {

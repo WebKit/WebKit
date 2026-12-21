@@ -23,9 +23,8 @@
 
 #if HAVE_CREDENTIAL_UPDATE_API
 
+import AuthenticationServices
 import Foundation
-
-@_spi(Private) import AuthenticationServices
 
 @objc
 @implementation
