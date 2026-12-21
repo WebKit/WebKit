@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<title>CSS Values: {}-wrapped attr() first argument</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#component-function-commas">
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#attr-notation">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/computed-testcommon.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<div id="target" data-foo="rgb(1, 2, 3)"></div>
+<script>
+  // The first argument is a <declaration-value>, which is substituted and then parsed as
+  // <attr-name> <attr-type>?, so it may be wrapped in {}.
+  test_computed_value('color', 'attr({data-foo type(<color>)}, red)', 'rgb(1, 2, 3)');
+  test_computed_value('color', 'attr({ data-foo type(<color>) })', 'rgb(1, 2, 3)');
+  test_computed_value('color', 'attr({data-missing type(<color>)}, rgb(4, 5, 6))', 'rgb(4, 5, 6)');
+
+  test_invalid_value('color', 'attr({data-foo} type(<color>), red)');
+  test_invalid_value('color', 'attr({}, red)');
+</script>

@@ -1,0 +1,7 @@
+
+PASS Property color value 'attr({data-foo type(<color>)}, red)'
+PASS Property color value 'attr({ data-foo type(<color>) })'
+PASS Property color value 'attr({data-missing type(<color>)}, rgb(4, 5, 6))'
+PASS e.style['color'] = "attr({data-foo} type(<color>), red)" should not set the property value
+PASS e.style['color'] = "attr({}, red)" should not set the property value
+
