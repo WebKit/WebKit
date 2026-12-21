@@ -100,7 +100,7 @@ public:
 
     constexpr bool isEmpty() const { return m_size.isEmpty(); }
     constexpr bool isZero() const { return m_size.isZero(); }
-    NODELETE bool isExpressibleAsIntRect() const;
+    NODELETE WEBCORE_EXPORT bool isExpressibleAsIntRect() const;
 
     constexpr FloatPoint center() const { return location() + size() / 2; }
 

@@ -1,0 +1,44 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/ipc.js"></script>
+<title>ShowCorrectionPanel IPC with a non-finite or out-of-int-range bounding box must not crash the UI process.</title>
+</head>
+<body>
+<p>This test passes if it does not crash.</p>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+if (window.IPC) {
+    import("../coreipc.js").then(async ({ CoreIPC }) => {
+        // A bounding box the UI process must reject: AppKit raises an unhandled exception when the
+        // correction panel's window frame falls outside the range a window frame can express.
+        CoreIPC.UI.WebPageProxy.ShowCorrectionPanel(IPC.webPageProxyID, {
+            panelType: 1,
+            boundingBoxOfReplacedString: {
+                location: { x: Infinity, y: -965678630417057.2 },
+                size: { width: 4.307128549813604e-9, height: 1.8247053215467074e-10 }
+            },
+            replacedString: "a",
+            replacementString: "b",
+            alternativeReplacementStrings: ["c"]
+        });
+
+        // Let the UI process dispatch the message(s) above before finishing.
+        await asyncFlush("UI");
+
+        if (window.testRunner)
+            testRunner.notifyDone();
+    }).catch(e => {
+        document.body.textContent = "FAIL: " + e;
+        if (window.testRunner)
+            testRunner.notifyDone();
+    });
+} else if (window.testRunner)
+    testRunner.notifyDone();
+</script>
+</body>
+</html>

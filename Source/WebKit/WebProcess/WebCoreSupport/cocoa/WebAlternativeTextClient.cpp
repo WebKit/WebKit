@@ -49,6 +49,9 @@ WebAlternativeTextClient::~WebAlternativeTextClient()
 #if USE(AUTOCORRECTION_PANEL)
 void WebAlternativeTextClient::showCorrectionAlternative(AlternativeTextType type, const FloatRect& boundingBoxOfReplacedString, const String& replacedString, const String& replacementString, const Vector<String>& alternativeReplacementStrings)
 {
+    if (!boundingBoxOfReplacedString.isExpressibleAsIntRect())
+        return;
+
     m_page->send(Messages::WebPageProxy::ShowCorrectionPanel(type, boundingBoxOfReplacedString, replacedString, replacementString, alternativeReplacementStrings));
 }
 
@@ -77,6 +80,9 @@ void WebAlternativeTextClient::removeDictationAlternatives(WebCore::DictationCon
 
 void WebAlternativeTextClient::showDictationAlternativeUI(const WebCore::FloatRect& boundingBoxOfDictatedText, WebCore::DictationContext dictationContext)
 {
+    if (!boundingBoxOfDictatedText.isExpressibleAsIntRect())
+        return;
+
     m_page->send(Messages::WebPageProxy::ShowDictationAlternativeUI(boundingBoxOfDictatedText, dictationContext));
 }
 

@@ -363,6 +363,7 @@ private:
     void positionInformationDidChange(const InteractionInformationAtPosition&, std::optional<WebCore::FrameIdentifier>) override;
 
     bool isViewVisible(NSView *, NSWindow *) const final;
+    bool boundingBoxIntersectsView(const WebCore::FloatRect&) const;
     bool isPageClientImpl() const final { return true; }
 
     WeakObjCPtr<NSView> m_view;
