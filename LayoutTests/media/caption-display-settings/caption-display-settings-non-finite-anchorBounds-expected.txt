@@ -1,0 +1,8 @@
+
+Anchor bounds from a NaN event location:
+rejected with InvalidStateError
+-
+Anchor bounds from an out-of-range event location:
+rejected with InvalidStateError
+END OF TEST
+

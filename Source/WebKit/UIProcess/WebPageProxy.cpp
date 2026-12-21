@@ -302,6 +302,7 @@
 #include <WebCore/ReferrerPolicy.h>
 #include <WebCore/RemoteUserInputEventData.h>
 #include <WebCore/RenderEmbeddedObject.h>
+#include <WebCore/ResolvedCaptionDisplaySettingsOptions.h>
 #include <WebCore/ResourceLoadStatistics.h>
 #include <WebCore/ResourceTiming.h>
 #include <WebCore/RunJavaScriptParameters.h>
@@ -328,6 +329,7 @@
 #include <WebCore/WindowFeatures.h>
 #include <WebCore/WrappedCryptoKey.h>
 #include <WebCore/WritingDirection.h>
+#include <cmath>
 #include <optional>
 #include <ranges>
 #include <stdio.h>
@@ -1808,8 +1810,26 @@ void WebPageProxy::setBrowsingContextGroup(BrowsingContextGroup& browsingContext
 }
 
 #if ENABLE(VIDEO)
+static bool isUsableCaptionDisplaySettingsAnchorBounds(const WebCore::FloatRect& anchorBounds)
+{
+    if (anchorBounds.width() < 0 || anchorBounds.height() < 0)
+        return false;
+
+    constexpr float maximumAnchorCoordinate = 1 << 28;
+    for (auto coordinate : { anchorBounds.x(), anchorBounds.y(), anchorBounds.width(), anchorBounds.height() }) {
+        if (!std::isfinite(coordinate) || std::abs(coordinate) > maximumAnchorCoordinate)
+            return false;
+    }
+    return true;
+}
+
 void WebPageProxy::showCaptionDisplaySettings(WebCore::HTMLMediaElementIdentifier identifier, const WebCore::ResolvedCaptionDisplaySettingsOptions& options, CompletionHandler<void(std::expected<void, WebCore::ExceptionData>&&)>&& completionHandler)
 {
+    if (options.anchorBounds && !isUsableCaptionDisplaySettingsAnchorBounds(*options.anchorBounds)) {
+        completionHandler(makeUnexpected<WebCore::ExceptionData>({ ExceptionCode::InvalidStateError, "Caption Display Settings cannot be anchored to these bounds."_s }));
+        return;
+    }
+
     if (RefPtr pageClient = this->pageClient()) {
         pageClient->showCaptionDisplaySettings(identifier, options, WTF::move(completionHandler));
         return;
