@@ -897,7 +897,7 @@ std::optional<GlyphData> FontCascade::getEmphasisMarkGlyphData(const AtomString&
     return protect(m_fonts)->getEmphasisMarkGlyphData(mark, m_fontDescription, protect(fontSelector()));
 }
 
-int FontCascade::emphasisMarkAscent(const AtomString& mark) const
+float FontCascade::emphasisMarkAscent(const AtomString& mark) const
 {
     std::optional<GlyphData> markGlyphData = getEmphasisMarkGlyphData(mark);
     if (!markGlyphData)
@@ -908,10 +908,10 @@ int FontCascade::emphasisMarkAscent(const AtomString& mark) const
     if (!markFontData)
         return 0;
 
-    return markFontData->fontMetrics().intAscent();
+    return markFontData->fontMetrics().ascent();
 }
 
-int FontCascade::emphasisMarkDescent(const AtomString& mark) const
+float FontCascade::emphasisMarkDescent(const AtomString& mark) const
 {
     std::optional<GlyphData> markGlyphData = getEmphasisMarkGlyphData(mark);
     if (!markGlyphData)
@@ -922,7 +922,7 @@ int FontCascade::emphasisMarkDescent(const AtomString& mark) const
     if (!markFontData)
         return 0;
 
-    return markFontData->fontMetrics().intDescent();
+    return markFontData->fontMetrics().descent();
 }
 
 const Font* FontCascade::fontForEmphasisMark(const AtomString& mark) const

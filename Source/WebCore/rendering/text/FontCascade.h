@@ -135,8 +135,8 @@ public:
     bool hasValidAverageCharWidth() const;
     bool fastAverageCharWidthIfAvailable(float &width) const; // returns true on success
 
-    int emphasisMarkAscent(const AtomString&) const;
-    int emphasisMarkDescent(const AtomString&) const;
+    float emphasisMarkAscent(const AtomString&) const;
+    float emphasisMarkDescent(const AtomString&) const;
     float floatEmphasisMarkHeight(const AtomString&) const;
     std::optional<GlyphData> getEmphasisMarkGlyphData(const AtomString&) const;
 
