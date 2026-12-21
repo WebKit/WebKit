@@ -28,6 +28,7 @@
 #include "CSSKeywordValue.h"
 #include "CSSPropertyNames.h"
 #include "CSSValue.h"
+#include "CSSValueTypeSwitch.h"
 #include "CompositeOperation.h"
 #include "ComputedStyleDependencies.h"
 #include "Element.h"
@@ -342,31 +343,36 @@ void BlendingKeyframes::updatePropertiesMetadata(const StyleProperties& properti
         if (!m_containsSubstitutionFunctions && cssValue->hasSubstitutionFunctions())
             m_containsSubstitutionFunctions = true;
 
-        if (RefPtr keywordValue = dynamicDowncast<CSSKeywordValue>(cssValue)) {
-            auto propertyID = propertyReference.id();
-            auto valueId = keywordValue->valueID();
+        switchOnType(*cssValue,
+            [&](const CSSKeywordValue& keywordValue) {
+                auto propertyID = propertyReference.id();
+                auto valueId = keywordValue.valueID();
 
-            // FIXME: All these should search inside complex values or be set during style resolution
-            if (valueId == CSSValueID::Inherit)
-                m_propertiesSetToInherit.add(propertyID);
-            else if (valueId == CSSValueID::Currentcolor)
-                m_propertiesSetToCurrentColor.add(propertyID);
-            else if (!m_usesRelativeFontWeight && propertyID == CSSPropertyID::FontWeight && (valueId == CSSValueID::Bolder || valueId == CSSValueID::Lighter))
-                m_usesRelativeFontWeight = true;
-        } else if (RefPtr primitiveValue = dynamicDowncast<CSSPrimitiveValue>(cssValue)) {
-            auto propertyID = propertyReference.id();
+                // FIXME: All these should search inside complex values or be set during style resolution
+                if (valueId == CSSValueID::Inherit)
+                    m_propertiesSetToInherit.add(propertyID);
+                else if (valueId == CSSValueID::Currentcolor)
+                    m_propertiesSetToCurrentColor.add(propertyID);
+                else if (!m_usesRelativeFontWeight && propertyID == CSSPropertyID::FontWeight && (valueId == CSSValueID::Bolder || valueId == CSSValueID::Lighter))
+                    m_usesRelativeFontWeight = true;
+            },
+            [&](const CSSPrimitiveValue&) {
+                auto propertyID = propertyReference.id();
 
-            if (Style::AnchorPositionEvaluator::propertyAllowsAnchorFunction(propertyID) || Style::AnchorPositionEvaluator::propertyAllowsAnchorSizeFunction(propertyID)) {
-                auto dependencies = cssValue->computedStyleDependencies();
-                if (dependencies.anchorFunctions)
-                    m_usesAnchorFunctions = true;
-            }
-        } else if (RefPtr customPropertyValue = dynamicDowncast<CSSCustomPropertyValue>(cssValue)) {
-            if (customPropertyValue->tryCSSWideKeyword() == CSSWideKeyword::Inherit)
-                m_propertiesSetToInherit.add(customPropertyValue->name());
-            else if (customPropertyValue->isCurrentColor())
-                m_propertiesSetToCurrentColor.add(customPropertyValue->name());
-        }
+                if (Style::AnchorPositionEvaluator::propertyAllowsAnchorFunction(propertyID) || Style::AnchorPositionEvaluator::propertyAllowsAnchorSizeFunction(propertyID)) {
+                    auto dependencies = cssValue->computedStyleDependencies();
+                    if (dependencies.anchorFunctions)
+                        m_usesAnchorFunctions = true;
+                }
+            },
+            [&](const CSSCustomPropertyValue& customPropertyValue) {
+                if (customPropertyValue.tryCSSWideKeyword() == CSSWideKeyword::Inherit)
+                    m_propertiesSetToInherit.add(customPropertyValue.name());
+                else if (customPropertyValue.isCurrentColor())
+                    m_propertiesSetToCurrentColor.add(customPropertyValue.name());
+            },
+            [](const CSSValue&) { }
+        );
     }
 }
 

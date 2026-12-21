@@ -32,6 +32,7 @@
 #include "CSSSymbolsFunctionValue.h"
 #include "CSSValueKeywords.h"
 #include "CSSValuePool.h"
+#include "CSSValueTypeSwitch.h"
 #include "StyleBuilderChecking.h"
 
 namespace WebCore::Style {
@@ -99,22 +100,25 @@ bool ListStyleType::isSquare() const
 
 auto CSSValueConversion<ListStyleType>::operator()(BuilderState& state, const CSSValue& value) -> ListStyleType
 {
-    if (RefPtr keywordValue = dynamicDowncast<CSSKeywordValue>(value)) {
-        switch (auto valueID = keywordValue->valueID(); valueID) {
-        case CSSValueID::None:
-            return CSS::Keyword::None { };
-        default:
-            return CounterStyle { CustomIdent { nameStringForSerialization(valueID) } };
+    return switchOnType(value,
+        [&](const CSSKeywordValue& keywordValue) -> ListStyleType {
+            switch (auto valueID = keywordValue.valueID(); valueID) {
+            case CSSValueID::None:
+                return CSS::Keyword::None { };
+            default:
+                return CounterStyle { CustomIdent { nameStringForSerialization(valueID) } };
+            }
+        },
+        [&](const CSSStringValue& stringValue) -> ListStyleType {
+            return toStyleFromCSSValue<String>(state, stringValue);
+        },
+        [&](const CSSSymbolsFunctionValue& symbolsFunctionValue) -> ListStyleType {
+            return { toStyle(symbolsFunctionValue.symbolsFunction(), state) };
+        },
+        [&](const CSSValue&) -> ListStyleType {
+            return CounterStyle { toStyleFromCSSValue<CustomIdent>(state, value) };
         }
-    }
-
-    if (RefPtr stringValue = dynamicDowncast<CSSStringValue>(value))
-        return toStyleFromCSSValue<String>(state, *stringValue);
-
-    if (RefPtr symbolsFunctionValue = dynamicDowncast<CSSSymbolsFunctionValue>(value))
-        return { toStyle(symbolsFunctionValue->symbolsFunction(), state) };
-
-    return CounterStyle { toStyleFromCSSValue<CustomIdent>(state, value) };
+    );
 }
 
 auto CSSValueCreation<ListStyleType>::operator()(CSSValuePool& pool, const Style::ComputedStyle& style, const ListStyleType& value) -> Ref<CSSValue>

@@ -106,6 +106,7 @@
 #include "CSSUnicodeRangeValue.h"
 #include "CSSValueList.h"
 #include "CSSValuePair.h"
+#include "CSSValueTypeSwitch.h"
 #include "CSSViewValue.h"
 #include "CSSWebkitBoxReflectValue.h"
 #include "ComputedStyleDependencies.h"
@@ -129,185 +130,12 @@ static_assert(sizeof(CSSValue) == sizeof(SameSizeAsCSSValue), "CSS value should 
 
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(CSSValue);
 
-template<typename Visitor> constexpr decltype(auto) CSSValue::visitDerived(NOESCAPE const Visitor& visitor)
-{
-    using enum CSSValue::ClassType;
-    switch (m_classType) {
-    case AppleColorFilter:
-        return std::invoke(visitor, uncheckedDowncast<CSSAppleColorFilterValue>(*this));
-    case BackgroundRepeat:
-        return std::invoke(visitor, uncheckedDowncast<CSSBackgroundRepeatValue>(*this));
-    case BasicShape:
-        return std::invoke(visitor, uncheckedDowncast<CSSBasicShapeValue>(*this));
-    case BorderImageOutset:
-        return std::invoke(visitor, uncheckedDowncast<CSSBorderImageOutsetValue>(*this));
-    case BorderImageRepeat:
-        return std::invoke(visitor, uncheckedDowncast<CSSBorderImageRepeatValue>(*this));
-    case BorderImageSlice:
-        return std::invoke(visitor, uncheckedDowncast<CSSBorderImageSliceValue>(*this));
-    case BorderImageSource:
-        return std::invoke(visitor, uncheckedDowncast<CSSBorderImageSourceValue>(*this));
-    case BorderImageWidth:
-        return std::invoke(visitor, uncheckedDowncast<CSSBorderImageWidthValue>(*this));
-    case BoxShadowProperty:
-        return std::invoke(visitor, uncheckedDowncast<CSSBoxShadowPropertyValue>(*this));
-    case Canvas:
-        return std::invoke(visitor, uncheckedDowncast<CSSCanvasValue>(*this));
-    case CalcSize:
-        return std::invoke(visitor, uncheckedDowncast<CSSCalcSizeValue>(*this));
-    case Clip:
-        return std::invoke(visitor, uncheckedDowncast<CSSClipValue>(*this));
-    case Color:
-        return std::invoke(visitor, uncheckedDowncast<CSSColorValue>(*this));
-#if ENABLE(DARK_MODE_CSS)
-    case ColorScheme:
-        return std::invoke(visitor, uncheckedDowncast<CSSColorSchemeValue>(*this));
-#endif
-    case Content:
-        return std::invoke(visitor, uncheckedDowncast<CSSContentValue>(*this));
-    case Crossfade:
-        return std::invoke(visitor, uncheckedDowncast<CSSCrossfadeValue>(*this));
-    case CursorImage:
-        return std::invoke(visitor, uncheckedDowncast<CSSCursorImageValue>(*this));
-    case CustomIdent:
-        return std::invoke(visitor, uncheckedDowncast<CSSCustomIdentValue>(*this));
-    case CustomProperty:
-        return std::invoke(visitor, uncheckedDowncast<CSSCustomPropertyValue>(*this));
-    case DynamicRangeLimit:
-        return std::invoke(visitor, uncheckedDowncast<CSSDynamicRangeLimitValue>(*this));
-    case EasingFunction:
-        return std::invoke(visitor, uncheckedDowncast<CSSEasingFunctionValue>(*this));
-    case FilterImage:
-        return std::invoke(visitor, uncheckedDowncast<CSSFilterImageValue>(*this));
-    case Filter:
-        return std::invoke(visitor, uncheckedDowncast<CSSFilterValue>(*this));
-    case FlexWrap:
-        return std::invoke(visitor, uncheckedDowncast<CSSFlexWrapValue>(*this));
-    case Font:
-        return std::invoke(visitor, uncheckedDowncast<CSSFontValue>(*this));
-    case FontFaceSrcLocal:
-        return std::invoke(visitor, uncheckedDowncast<CSSFontFaceSrcLocalValue>(*this));
-    case FontFaceSrcResource:
-        return std::invoke(visitor, uncheckedDowncast<CSSFontFaceSrcResourceValue>(*this));
-    case FontFamilyName:
-        return std::invoke(visitor, uncheckedDowncast<CSSFontFamilyNameValue>(*this));
-    case FontFeature:
-        return std::invoke(visitor, uncheckedDowncast<CSSFontFeatureValue>(*this));
-    case FontPalette:
-        return std::invoke(visitor, uncheckedDowncast<CSSFontPaletteValue>(*this));
-    case FontStyleWithAngle:
-        return std::invoke(visitor, uncheckedDowncast<CSSFontStyleWithAngleValue>(*this));
-    case FontStyleRange:
-        return std::invoke(visitor, uncheckedDowncast<CSSFontStyleRangeValue>(*this));
-    case FontVariation:
-        return std::invoke(visitor, uncheckedDowncast<CSSFontVariationValue>(*this));
-    case Function:
-        return std::invoke(visitor, uncheckedDowncast<CSSFunctionValue>(*this));
-    case Gradient:
-        return std::invoke(visitor, uncheckedDowncast<CSSGradientValue>(*this));
-    case MeshGradient:
-        return std::invoke(visitor, uncheckedDowncast<CSSMeshGradientValue>(*this));
-    case FreeformGradient:
-        return std::invoke(visitor, uncheckedDowncast<CSSFreeformGradientValue>(*this));
-    case GridAutoFlow:
-        return std::invoke(visitor, uncheckedDowncast<CSSGridAutoFlowValue>(*this));
-    case GridLineValue:
-        return std::invoke(visitor, uncheckedDowncast<CSSGridLineValue>(*this));
-    case GridTemplateAreas:
-        return std::invoke(visitor, uncheckedDowncast<CSSGridTemplateAreasValue>(*this));
-    case GridTemplateList:
-        return std::invoke(visitor, uncheckedDowncast<CSSGridTemplateListValue>(*this));
-    case GridTrackSizes:
-        return std::invoke(visitor, uncheckedDowncast<CSSGridTrackSizesValue>(*this));
-    case Keyword:
-        return std::invoke(visitor, uncheckedDowncast<CSSKeywordValue>(*this));
-    case Image:
-        return std::invoke(visitor, uncheckedDowncast<CSSImageValue>(*this));
-    case ImageSetOption:
-        return std::invoke(visitor, uncheckedDowncast<CSSImageSetOptionValue>(*this));
-    case ImageSet:
-        return std::invoke(visitor, uncheckedDowncast<CSSImageSetValue>(*this));
-    case MaskBorderOutset:
-        return std::invoke(visitor, uncheckedDowncast<CSSMaskBorderOutsetValue>(*this));
-    case MaskBorderRepeat:
-        return std::invoke(visitor, uncheckedDowncast<CSSMaskBorderRepeatValue>(*this));
-    case MaskBorderSlice:
-        return std::invoke(visitor, uncheckedDowncast<CSSMaskBorderSliceValue>(*this));
-    case MaskBorderSource:
-        return std::invoke(visitor, uncheckedDowncast<CSSMaskBorderSourceValue>(*this));
-    case MaskBorderWidth:
-        return std::invoke(visitor, uncheckedDowncast<CSSMaskBorderWidthValue>(*this));
-    case ColorImage:
-        return std::invoke(visitor, uncheckedDowncast<CSSColorImageValue>(*this));
-    case LightDarkImage:
-        return std::invoke(visitor, uncheckedDowncast<CSSLightDarkImageValue>(*this));
-    case NamedImage:
-        return std::invoke(visitor, uncheckedDowncast<CSSNamedImageValue>(*this));
-    case OffsetRotate:
-        return std::invoke(visitor, uncheckedDowncast<CSSOffsetRotateValue>(*this));
-    case PaintImage:
-        return std::invoke(visitor, uncheckedDowncast<CSSPaintImageValue>(*this));
-    case Param:
-        return std::invoke(visitor, uncheckedDowncast<CSSParamValue>(*this));
-    case Path:
-        return std::invoke(visitor, uncheckedDowncast<CSSPathValue>(*this));
-    case ShorthandSubstitution:
-        return std::invoke(visitor, uncheckedDowncast<CSSShorthandSubstitutionValue>(*this));
-#if ENABLE(SPATIAL_PORTAL)
-    case PinnedAnchorName:
-        return std::invoke(visitor, uncheckedDowncast<CSSPinnedAnchorNameValue>(*this));
-    case PortalStage:
-        return std::invoke(visitor, uncheckedDowncast<CSSPortalStageValue>(*this));
-#endif
-    case Position:
-        return std::invoke(visitor, uncheckedDowncast<CSSPositionValue>(*this));
-    case PositionX:
-        return std::invoke(visitor, uncheckedDowncast<CSSPositionXValue>(*this));
-    case PositionY:
-        return std::invoke(visitor, uncheckedDowncast<CSSPositionYValue>(*this));
-    case Primitive:
-        return std::invoke(visitor, uncheckedDowncast<CSSPrimitiveValue>(*this));
-    case Quotes:
-        return std::invoke(visitor, uncheckedDowncast<CSSQuotesValue>(*this));
-    case Ratio:
-        return std::invoke(visitor, uncheckedDowncast<CSSRatioValue>(*this));
-    case Ray:
-        return std::invoke(visitor, uncheckedDowncast<CSSRayValue>(*this));
-    case Scroll:
-        return std::invoke(visitor, uncheckedDowncast<CSSScrollValue>(*this));
-    case String:
-        return std::invoke(visitor, uncheckedDowncast<CSSStringValue>(*this));
-    case TextShadowProperty:
-        return std::invoke(visitor, uncheckedDowncast<CSSTextShadowPropertyValue>(*this));
-    case TransformList:
-        return std::invoke(visitor, uncheckedDowncast<CSSTransformListValue>(*this));
-    case URL:
-        return std::invoke(visitor, uncheckedDowncast<CSSURLValue>(*this));
-    case UnicodeRange:
-        return std::invoke(visitor, uncheckedDowncast<CSSUnicodeRangeValue>(*this));
-    case ValueList:
-        return std::invoke(visitor, uncheckedDowncast<CSSValueList>(*this));
-    case ValuePair:
-        return std::invoke(visitor, uncheckedDowncast<CSSValuePair>(*this));
-    case Substitution:
-        return std::invoke(visitor, uncheckedDowncast<CSSSubstitutionValue>(*this));
-    case SymbolsFunction:
-        return std::invoke(visitor, uncheckedDowncast<CSSSymbolsFunctionValue>(*this));
-    case View:
-        return std::invoke(visitor, uncheckedDowncast<CSSViewValue>(*this));
-    case WebkitBoxReflect:
-        return std::invoke(visitor, uncheckedDowncast<CSSWebkitBoxReflectValue>(*this));
-    }
+#define WEBCORE_CHECK_CSS_VALUE_CLASS(Class, Type) \
+    static_assert(std::derived_from<Class, CSSValueContainingVector> == cssValueClassTypes<CSSValueContainingVector>.contains(CSSValue::ClassType::Type), #Class " is wrong in cssValueClassTypes<CSSValueContainingVector>");
+WEBCORE_FOR_EACH_CSS_VALUE_CLASS(WEBCORE_CHECK_CSS_VALUE_CLASS)
+#undef WEBCORE_CHECK_CSS_VALUE_CLASS
 
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
-template<typename Visitor> constexpr decltype(auto) CSSValue::visitDerived(NOESCAPE const Visitor& visitor) const
-{
-    return const_cast<CSSValue&>(*this).visitDerived([&](const auto& value) {
-        return std::invoke(visitor, value);
-    });
-}
+static_assert(cssValueClassTypes<CSSValue>.size() == static_cast<size_t>(CSSValue::ClassType::HighestEnumValue) + 1, "Each CSSValue::ClassType must be listed in WEBCORE_FOR_EACH_CSS_VALUE_CLASS");
 
 inline bool CSSValue::customTraverseSubresources(NOESCAPE const Function<bool(const CachedResource&)>&)
 {
@@ -316,21 +144,21 @@ inline bool CSSValue::customTraverseSubresources(NOESCAPE const Function<bool(co
 
 bool CSSValue::traverseSubresources(NOESCAPE const Function<bool(const CachedResource&)>& handler) const
 {
-    return visitDerived([&](auto& value) {
+    return switchOnType(*this, [&](auto& value) {
         return value.customTraverseSubresources(handler);
     });
 }
 
 IterationStatus CSSValue::visitChildren(NOESCAPE const Function<IterationStatus(CSSValue&)>& func) const
 {
-    return visitDerived([&](auto& value) {
+    return switchOnType(*this, [&](auto& value) {
         return value.customVisitChildren(func);
     });
 }
 
 bool CSSValue::mayDependOnBaseURL() const
 {
-    return visitDerived([&](auto& value) {
+    return switchOnType(*this, [&](auto& value) {
         return value.customMayDependOnBaseURL();
     });
 }
@@ -344,23 +172,27 @@ ComputedStyleDependencies CSSValue::computedStyleDependencies() const
 
 void CSSValue::collectComputedStyleDependencies(ComputedStyleDependencies& dependencies) const
 {
-    // FIXME: Unclear why it's OK that we do not cover CSSValuePair, CSSBorderImageSliceValue, CSSBorderImageWidthValue, and others here. Probably should use visitDerived unless they don't allow the primitive values that can have dependencies. May want to base this on a traverseValues or forEachValue function instead.
+    // FIXME: Unclear why it's OK that we do not cover CSSValuePair, CSSBorderImageSliceValue, CSSBorderImageWidthValue, and others here. Probably should use a generic lambda unless they don't allow the primitive values that can have dependencies. May want to base this on a traverseValues or forEachValue function instead.
     // FIXME: Consider a non-recursive algorithm for walking this tree of dependencies.
-    if (auto* asList = dynamicDowncast<CSSValueContainingVector>(*this)) {
-        for (auto& listValue : *asList)
-            listValue.collectComputedStyleDependencies(dependencies);
-        return;
-    }
-    if (auto* asPrimitiveValue = dynamicDowncast<CSSPrimitiveValue>(*this))
-        asPrimitiveValue->collectComputedStyleDependencies(dependencies);
-    if (auto* asCalcSizeValue = dynamicDowncast<CSSCalcSizeValue>(*this))
-        asCalcSizeValue->collectComputedStyleDependencies(dependencies);
+    switchOnType(*this,
+        [&](const CSSValueContainingVector& list) {
+            for (Ref listValue : list)
+                listValue->collectComputedStyleDependencies(dependencies);
+        },
+        [&](const CSSPrimitiveValue& primitiveValue) {
+            primitiveValue.collectComputedStyleDependencies(dependencies);
+        },
+        [&](const CSSCalcSizeValue& calcSizeValue) {
+            calcSizeValue.collectComputedStyleDependencies(dependencies);
+        },
+        [](const CSSValue&) { }
+    );
 }
 
 bool CSSValue::equals(const CSSValue& other) const
 {
     if (classType() == other.classType()) {
-        return visitDerived([&]<typename ValueType> (ValueType& typedThis) {
+        return switchOnType(*this, [&]<typename ValueType>(ValueType& typedThis) {
             static_assert(!std::is_same_v<decltype(&ValueType::equals), decltype(&CSSValue::equals)>);
             return typedThis.equals(uncheckedDowncast<ValueType>(other));
         });
@@ -379,7 +211,7 @@ bool CSSValue::addHash(Hasher& hasher) const
 
     add(hasher, classType());
 
-    return visitDerived([&](auto& typedThis) {
+    return switchOnType(*this, [&](auto& typedThis) {
         return typedThis.addDerivedHash(hasher);
     });
 }
@@ -393,7 +225,7 @@ bool CSSValue::addDerivedHash(Hasher& hasher) const
 
 String CSSValue::cssText(const CSS::SerializationContext& context) const
 {
-    return visitDerived([&](auto& value) {
+    return switchOnType(*this, [&](auto& value) {
         return value.customCSSText(context);
     });
 }
@@ -414,7 +246,7 @@ ASCIILiteral CSSValue::separatorCSSText(ValueSeparator separator)
 
 void CSSValue::operator delete(CSSValue* value, std::destroying_delete_t)
 {
-    value->visitDerived([]<typename ValueType>(ValueType& value) {
+    switchOnType(*value, []<typename ValueType>(ValueType& value) {
         std::destroy_at(&value);
         ValueType::freeAfterDestruction(&value);
     });
@@ -422,7 +254,7 @@ void CSSValue::operator delete(CSSValue* value, std::destroying_delete_t)
 
 Ref<DeprecatedCSSOMValue> CSSValue::createDeprecatedCSSOMWrapper(CSSStyleDeclaration& owner) const
 {
-    return visitDerived([&](auto& value) -> Ref<DeprecatedCSSOMValue> {
+    return switchOnType(*this, [&](auto& value) -> Ref<DeprecatedCSSOMValue> {
         return value.customCreateDeprecatedCSSOMWrapper(owner);
     });
 }

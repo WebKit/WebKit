@@ -41,6 +41,7 @@
 #include "CSSStyleRule.h"
 #include "CSSValueList.h"
 #include "CSSValuePool.h"
+#include "CSSValueTypeSwitch.h"
 #include "ColorSerialization.h"
 #include "EditingInlines.h"
 #include "Editor.h"
@@ -185,25 +186,34 @@ static RefPtr<CSSValue> extractPropertyValue(Style::Extractor& computedStyle, CS
 template<typename T> CSSValueID identifierForStyleProperty(T& style, CSSPropertyID propertyID)
 {
     RefPtr<CSSValue> value = extractPropertyValue(style, propertyID);
-    if (RefPtr fontStyleValue = dynamicDowncast<CSSFontStyleWithAngleValue>(value.get())) {
-        ASSERT(propertyID == CSSPropertyID::FontStyle);
-        auto resolvedAngle = Style::fontStyleAngleFromCSSFontStyleWithAngleValueDeprecated(*fontStyleValue);
-        if (!resolvedAngle)
-            return CSSValueID::Normal;
-        return *resolvedAngle >= italicThreshold() ? CSSValueID::Italic : CSSValueID::Normal;
-    }
-    if (RefPtr primitiveValue = dynamicDowncast<CSSPrimitiveValue>(value)) {
-        if (propertyID == CSSPropertyID::FontWeight && primitiveValue->isNumber() && Style::deprecatedToStyleFromCSSValue<Style::FontWeight::Number>(*primitiveValue)->value >= boldThreshold())
-            return CSSValueID::Bold;
-    } else if (RefPtr keywordValue = dynamicDowncast<CSSKeywordValue>(value)) {
-        auto identifier = keywordValue->valueID();
-        if (identifier == CSSValueID::Oblique) {
+    if (!value)
+        return CSSValueID::Invalid;
+
+    return switchOnType(*value,
+        [&](const CSSFontStyleWithAngleValue& fontStyleValue) {
             ASSERT(propertyID == CSSPropertyID::FontStyle);
-            return CSSValueID::Italic;
+            auto resolvedAngle = Style::fontStyleAngleFromCSSFontStyleWithAngleValueDeprecated(fontStyleValue);
+            if (!resolvedAngle)
+                return CSSValueID::Normal;
+            return *resolvedAngle >= italicThreshold() ? CSSValueID::Italic : CSSValueID::Normal;
+        },
+        [&](const CSSPrimitiveValue& primitiveValue) {
+            if (propertyID == CSSPropertyID::FontWeight && primitiveValue.isNumber() && Style::deprecatedToStyleFromCSSValue<Style::FontWeight::Number>(primitiveValue)->value >= boldThreshold())
+                return CSSValueID::Bold;
+            return CSSValueID::Invalid;
+        },
+        [&](const CSSKeywordValue& keywordValue) {
+            auto identifier = keywordValue.valueID();
+            if (identifier == CSSValueID::Oblique) {
+                ASSERT(propertyID == CSSPropertyID::FontStyle);
+                return CSSValueID::Italic;
+            }
+            return identifier;
+        },
+        [](const CSSValue&) {
+            return CSSValueID::Invalid;
         }
-        return identifier;
-    }
-    return CSSValueID::Invalid;
+    );
 }
 
 template<typename T> Ref<MutableStyleProperties> getPropertiesNotIn(StyleProperties& styleWithRedundantProperties, T& baseStyle);

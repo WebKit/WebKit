@@ -28,6 +28,7 @@
 
 #include "CSSKeywordValue.h"
 #include "CSSScrollValue.h"
+#include "CSSValueTypeSwitch.h"
 #include "CSSViewValue.h"
 #include "StyleBuilderChecking.h"
 #include "StyleValueTypes+CSSValueConversion.h"
@@ -38,27 +39,30 @@ namespace WebCore::Style {
 
 auto CSSValueConversion<SingleAnimationTimeline>::operator()(BuilderState& state, const CSSValue& value) -> SingleAnimationTimeline
 {
-    if (RefPtr keywordValue = dynamicDowncast<CSSKeywordValue>(value)) {
-        switch (keywordValue->valueID()) {
-        case CSSValueID::Auto:
-            return CSS::Keyword::Auto { };
-        case CSSValueID::None:
+    return switchOnType(value,
+        [&](const CSSKeywordValue& keywordValue) -> SingleAnimationTimeline {
+            switch (keywordValue.valueID()) {
+            case CSSValueID::Auto:
+                return CSS::Keyword::Auto { };
+            case CSSValueID::None:
+                return CSS::Keyword::None { };
+            default:
+                break;
+            }
+
+            state.setCurrentPropertyInvalidAtComputedValueTime();
             return CSS::Keyword::None { };
-        default:
-            break;
+        },
+        [&](const CSSScrollValue& scrollValue) -> SingleAnimationTimeline {
+            return toStyleFromCSSValue<ScrollFunction>(state, scrollValue);
+        },
+        [&](const CSSViewValue& viewValue) -> SingleAnimationTimeline {
+            return toStyleFromCSSValue<ViewFunction>(state, viewValue);
+        },
+        [&](const CSSValue&) -> SingleAnimationTimeline {
+            return toStyleFromCSSValue<ScopedName>(state, value);
         }
-
-        state.setCurrentPropertyInvalidAtComputedValueTime();
-        return CSS::Keyword::None { };
-    }
-
-    if (RefPtr scrollValue = dynamicDowncast<CSSScrollValue>(value))
-        return toStyleFromCSSValue<ScrollFunction>(state, *scrollValue);
-
-    if (RefPtr viewValue = dynamicDowncast<CSSViewValue>(value))
-        return toStyleFromCSSValue<ViewFunction>(state, *viewValue);
-
-    return toStyleFromCSSValue<ScopedName>(state, value);
+    );
 }
 
 } // namespace WebCore::Style

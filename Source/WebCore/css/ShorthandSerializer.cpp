@@ -51,6 +51,7 @@
 #include "CSSValueKeywords.h"
 #include "CSSValueList.h"
 #include "CSSValuePair.h"
+#include "CSSValueTypeSwitch.h"
 #include "FontSelectionValueInlines.h"
 #include "StyleExtractor.h"
 #include "StylePropertiesInlines.h"
@@ -1758,26 +1759,33 @@ String ShorthandSerializer::serializeSingleAnimationRange(const CSSValue& value,
         return value.isLength() || value.isPercentage() || value.isCalculatedPercentageWithLength();
     };
 
-    if (RefPtr pair = dynamicDowncast<CSSValuePair>(value)) {
-        bool isSameNameAsStart = isValueID(pair->first(), startValueID);
-        bool isStartValue = type == Style::SingleAnimationRangeType::Start;
-        bool isDefaultValue = isDefault(dynamicDowncast<CSSPrimitiveValue>(pair->second()), type);
-        if (isDefaultValue && (isStartValue || !isSameNameAsStart))
-            return nameLiteral(valueID(pair->first()));
-        return pair->cssText(m_serializationContext);
-    }
-    if (RefPtr primitiveValue = dynamicDowncast<CSSPrimitiveValue>(value)) {
-        if (isRangeOffset(*primitiveValue))
-            return primitiveValue->cssText(m_serializationContext);
-    } else if (RefPtr keywordValue = dynamicDowncast<CSSKeywordValue>(value)) {
-        // An end is only omitted if it is what an omitted end parses to: the <timeline-range-name> of the start
-        // with its default offset if the start has one, the initial value of the end otherwise.
-        auto impliedEndValueID = CSSPropertyParserHelpers::isTimelineRangeName(startValueID) ? startValueID : initialEndValueID;
-        bool isStartValue = type == Style::SingleAnimationRangeType::Start;
-        if (isStartValue || keywordValue->valueID() != impliedEndValueID)
-            return nameLiteral(keywordValue->valueID());
-    }
-    return emptyString();
+    return switchOnType(value,
+        [&](const CSSValuePair& pair) -> String {
+            bool isSameNameAsStart = isValueID(pair.first(), startValueID);
+            bool isStartValue = type == Style::SingleAnimationRangeType::Start;
+            bool isDefaultValue = isDefault(dynamicDowncast<CSSPrimitiveValue>(pair.second()), type);
+            if (isDefaultValue && (isStartValue || !isSameNameAsStart))
+                return nameLiteral(valueID(pair.first()));
+            return pair.cssText(m_serializationContext);
+        },
+        [&](const CSSPrimitiveValue& primitiveValue) -> String {
+            if (isRangeOffset(primitiveValue))
+                return primitiveValue.cssText(m_serializationContext);
+            return emptyString();
+        },
+        [&](const CSSKeywordValue& keywordValue) -> String {
+            // An end is only omitted if it is what an omitted end parses to: the <timeline-range-name> of the start
+            // with its default offset if the start has one, the initial value of the end otherwise.
+            auto impliedEndValueID = CSSPropertyParserHelpers::isTimelineRangeName(startValueID) ? startValueID : initialEndValueID;
+            bool isStartValue = type == Style::SingleAnimationRangeType::Start;
+            if (isStartValue || keywordValue.valueID() != impliedEndValueID)
+                return nameLiteral(keywordValue.valueID());
+            return emptyString();
+        },
+        [](const CSSValue&) -> String {
+            return emptyString();
+        }
+    );
 }
 
 String ShorthandSerializer::serializeAnimationRangeItem(const CSSValue& start, const CSSValue& end, CSSPropertyID endProperty) const

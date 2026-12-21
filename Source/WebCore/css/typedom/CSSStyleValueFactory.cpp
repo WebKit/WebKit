@@ -67,6 +67,7 @@
 #include "CSSUnparsedValue.h"
 #include "CSSValueList.h"
 #include "CSSValuePool.h"
+#include "CSSValueTypeSwitch.h"
 #include "CSSVariableData.h"
 #include "Document.h"
 #include "ExceptionOr.h"
@@ -290,220 +291,247 @@ static ExceptionOr<Ref<CSSStyleValue>> reifyValue(const CSS::CustomIdent& custom
 
 ExceptionOr<Ref<CSSStyleValue>> CSSStyleValueFactory::reifyValue(Document& document, const CSSValue& cssValue, AssociatedProperty&& associatedProperty)
 {
-    if (RefPtr primitiveValue = dynamicDowncast<CSSPrimitiveValue>(cssValue))
-        return WebCore::reifyValue(*primitiveValue);
-    else if (RefPtr keywordValue = dynamicDowncast<CSSKeywordValue>(cssValue))
-        return WebCore::reifyValue(keywordValue->keyword());
-    else if (RefPtr customIdentValue = dynamicDowncast<CSSCustomIdentValue>(cssValue))
-        return WebCore::reifyValue(customIdentValue->customIdent());
-    else if (RefPtr imageValue = dynamicDowncast<CSSImageValue>(cssValue))
-        return Ref<CSSStyleValue> { CSSStyleImageValue::create(const_cast<CSSImageValue&>(*imageValue), document) };
-    else if (RefPtr referenceValue = dynamicDowncast<CSSSubstitutionValue>(cssValue))
-        return Ref<CSSStyleValue> { CSSUnparsedValue::create(referenceValue->data().tokenRange()) };
-    else if (RefPtr substitutionValue = dynamicDowncast<CSSShorthandSubstitutionValue>(cssValue))
-        return Ref<CSSStyleValue> { CSSUnparsedValue::create(substitutionValue->shorthandValue().data().tokenRange()) };
-    else if (RefPtr customPropertyValue = dynamicDowncast<CSSCustomPropertyValue>(cssValue)) {
-        // FIXME: remove CSSStyleValue::create(WTF::move(cssValue)), add reification control flow
-        return WTF::switchOn(customPropertyValue->value(),
-            [&](const Ref<CSSSubstitutionValue>& value) {
-                return reifyValue(document, value, WTF::move(associatedProperty));
-            },
-            [&](const Ref<CSSVariableData>& value) {
-                return reifyValue(document, CSSSubstitutionValue::create(value.copyRef()), WTF::move(associatedProperty));
-            },
-            [&](const CSSWideKeyword&) {
-                return ExceptionOr<Ref<CSSStyleValue>> { CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty)) };
-            }
-        );
-    } else if (RefPtr transformList = dynamicDowncast<CSSTransformListValue>(cssValue)) {
-        auto transformValue = CSSTransformValue::create(transformList.releaseNonNull(), document);
-        if (transformValue.hasException())
-            return transformValue.releaseException();
-        return Ref<CSSStyleValue> { transformValue.releaseReturnValue() };
-    } else if (RefPtr property = dynamicDowncast<CSSContentValue>(cssValue)) {
-        return WTF::switchOn(property->content(),
-            [&](CSS::SpecificKeyword auto const& keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSQuotesValue>(cssValue)) {
-        return WTF::switchOn(property->quotes(),
-            [&](CSS::SpecificKeyword auto const& keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSFilterValue>(cssValue)) {
-        return WTF::switchOn(property->filter(),
-            [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSAppleColorFilterValue>(cssValue)) {
-        return WTF::switchOn(property->filter(),
-            [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSBoxShadowPropertyValue>(cssValue)) {
-        return WTF::switchOn(property->shadow(),
-            [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSTextShadowPropertyValue>(cssValue)) {
-        return WTF::switchOn(property->shadow(),
-            [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSEasingFunctionValue>(cssValue)) {
-        return WTF::switchOn(property->easingFunction(),
-            [&](CSS::SpecificKeyword auto const& keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSGridLineValue>(cssValue)) {
-        return WTF::switchOn(property->line(),
-            [&](CSS::Keyword::Auto keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const CSS::CustomIdent& customIdent) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(customIdent);
-            },
-            [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSGridTemplateListValue>(cssValue)) {
-        return WTF::switchOn(property->list(),
-            [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const CSS::GridTrackList& trackList) -> ExceptionOr<Ref<CSSStyleValue>> {
-                if (trackList.size() == 1) {
-                    return WTF::switchOn(trackList[0],
-                        [&](const CSS::GridLineNames&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                            return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-                        },
-                        [&](const CSS::GridTrackSize& trackSize) -> ExceptionOr<Ref<CSSStyleValue>> {
-                            return WTF::switchOn(trackSize,
-                                [&](const CSS::GridTrackBreadth& breadth) -> ExceptionOr<Ref<CSSStyleValue>> {
-                                    return WTF::switchOn(breadth,
-                                        [&](const auto& value) -> ExceptionOr<Ref<CSSStyleValue>> {
-                                            return WebCore::reifyValue(value);
-                                        }
-                                    );
-                                },
-                                [&](const CSS::GridMinMaxFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-                                },
-                                [&](const CSS::GridFitContentFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-                                }
-                            );
-                        },
-                        [&](const CSS::GridTrackRepeatFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                            return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-                        }
-                    );
+    return switchOnType(cssValue,
+        [&](const CSSPrimitiveValue& primitiveValue) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WebCore::reifyValue(primitiveValue);
+        },
+        [&](const CSSKeywordValue& keywordValue) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WebCore::reifyValue(keywordValue.keyword());
+        },
+        [&](const CSSCustomIdentValue& customIdentValue) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WebCore::reifyValue(customIdentValue.customIdent());
+        },
+        [&](const CSSImageValue& imageValue) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return Ref<CSSStyleValue> { CSSStyleImageValue::create(const_cast<CSSImageValue&>(imageValue), document) };
+        },
+        [&](const CSSSubstitutionValue& referenceValue) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return Ref<CSSStyleValue> { CSSUnparsedValue::create(referenceValue.data().tokenRange()) };
+        },
+        [&](const CSSShorthandSubstitutionValue& substitutionValue) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return Ref<CSSStyleValue> { CSSUnparsedValue::create(substitutionValue.shorthandValue().data().tokenRange()) };
+        },
+        [&](const CSSCustomPropertyValue& customPropertyValue) -> ExceptionOr<Ref<CSSStyleValue>> {
+            // FIXME: remove CSSStyleValue::create(WTF::move(cssValue)), add reification control flow
+            return WTF::switchOn(customPropertyValue.value(),
+                [&](const Ref<CSSSubstitutionValue>& value) {
+                    return reifyValue(document, value, WTF::move(associatedProperty));
+                },
+                [&](const Ref<CSSVariableData>& value) {
+                    return reifyValue(document, CSSSubstitutionValue::create(value.copyRef()), WTF::move(associatedProperty));
+                },
+                [&](const CSSWideKeyword&) {
+                    return ExceptionOr<Ref<CSSStyleValue>> { CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty)) };
                 }
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            },
-            [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSGridTrackSizesValue>(cssValue)) {
-        if (property->list().size() == 1) {
-            return WTF::switchOn(property->list()[0],
-                [&](const CSS::GridTrackBreadth& breadth) -> ExceptionOr<Ref<CSSStyleValue>> {
-                    return WTF::switchOn(breadth,
-                        [&](const auto& value) -> ExceptionOr<Ref<CSSStyleValue>> {
-                            return WebCore::reifyValue(value);
-                        }
-                    );
+            );
+        },
+        [&](const CSSTransformListValue& transformList) -> ExceptionOr<Ref<CSSStyleValue>> {
+            auto transformValue = CSSTransformValue::create(transformList, document);
+            if (transformValue.hasException())
+                return transformValue.releaseException();
+            return Ref<CSSStyleValue> { transformValue.releaseReturnValue() };
+        },
+        [&](const CSSContentValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.content(),
+                [&](CSS::SpecificKeyword auto const& keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
                 },
-                [&](const CSS::GridMinMaxFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-                },
-                [&](const CSS::GridFitContentFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
                     return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
                 }
             );
+        },
+        [&](const CSSQuotesValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.quotes(),
+                [&](CSS::SpecificKeyword auto const& keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSFilterValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.filter(),
+                [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSAppleColorFilterValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.filter(),
+                [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSBoxShadowPropertyValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.shadow(),
+                [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSTextShadowPropertyValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.shadow(),
+                [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSEasingFunctionValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.easingFunction(),
+                [&](CSS::SpecificKeyword auto const& keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSGridLineValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.line(),
+                [&](CSS::Keyword::Auto keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const CSS::CustomIdent& customIdent) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(customIdent);
+                },
+                [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSGridTemplateListValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.list(),
+                [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const CSS::GridTrackList& trackList) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    if (trackList.size() == 1) {
+                        return WTF::switchOn(trackList[0],
+                            [&](const CSS::GridLineNames&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                            },
+                            [&](const CSS::GridTrackSize& trackSize) -> ExceptionOr<Ref<CSSStyleValue>> {
+                                return WTF::switchOn(trackSize,
+                                    [&](const CSS::GridTrackBreadth& breadth) -> ExceptionOr<Ref<CSSStyleValue>> {
+                                        return WTF::switchOn(breadth,
+                                            [&](const auto& value) -> ExceptionOr<Ref<CSSStyleValue>> {
+                                                return WebCore::reifyValue(value);
+                                            }
+                                        );
+                                    },
+                                    [&](const CSS::GridMinMaxFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                                        return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                                    },
+                                    [&](const CSS::GridFitContentFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                                        return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                                    }
+                                );
+                            },
+                            [&](const CSS::GridTrackRepeatFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                            }
+                        );
+                    }
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                },
+                [&](const auto&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSGridTrackSizesValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            if (property.list().size() == 1) {
+                return WTF::switchOn(property.list()[0],
+                    [&](const CSS::GridTrackBreadth& breadth) -> ExceptionOr<Ref<CSSStyleValue>> {
+                        return WTF::switchOn(breadth,
+                            [&](const auto& value) -> ExceptionOr<Ref<CSSStyleValue>> {
+                                return WebCore::reifyValue(value);
+                            }
+                        );
+                    },
+                    [&](const CSS::GridMinMaxFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                        return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                    },
+                    [&](const CSS::GridFitContentFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                        return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                    }
+                );
+            }
+            return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+        },
+        [&](const CSSBorderImageSourceValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.source(),
+                [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const CSS::ImageWrapper& imageWrapper) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return reifyValue(document, protect(imageWrapper.value), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSMaskBorderSourceValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.source(),
+                [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const CSS::ImageWrapper& imageWrapper) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return reifyValue(document, protect(imageWrapper.value), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSClipValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.clip(),
+                [&](CSS::Keyword::Auto keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const CSS::ClipRect&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSFontPaletteValue& property) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return WTF::switchOn(property.fontPalette(),
+                [&]<CSSValueID Id>(const Constant<Id>& keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(keyword);
+                },
+                [&](const CSS::CustomIdent& customIdent) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return WebCore::reifyValue(customIdent);
+                },
+                [&](const CSS::FontPaletteMixFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
+                    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+                }
+            );
+        },
+        [&](const CSSValueList& valueList) -> ExceptionOr<Ref<CSSStyleValue>> {
+            // Reifying the first value in value list.
+            // FIXME: Verify this is the expected behavior.
+            // Refer to LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/the-stylepropertymap/inline/get.html
+            if (!valueList.length())
+                return Exception { ExceptionCode::TypeError, "The CSSValueList should not be empty."_s };
+
+            if ((valueList.length() == 1 && mayConvertCSSValueListToSingleValue(associatedProperty)) || mayTreatAsListValuedProperty(associatedProperty))
+                return reifyValue(document, protect(valueList[0]), WTF::move(associatedProperty));
+
+            return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+        },
+        [&](const CSSValue&) -> ExceptionOr<Ref<CSSStyleValue>> {
+            return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
         }
-        return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-    } else if (RefPtr property = dynamicDowncast<CSSBorderImageSourceValue>(cssValue)) {
-        return WTF::switchOn(property->source(),
-            [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const CSS::ImageWrapper& imageWrapper) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return reifyValue(document, protect(imageWrapper.value), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSMaskBorderSourceValue>(cssValue)) {
-        return WTF::switchOn(property->source(),
-            [&](CSS::Keyword::None keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const CSS::ImageWrapper& imageWrapper) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return reifyValue(document, protect(imageWrapper.value), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSClipValue>(cssValue)) {
-        return WTF::switchOn(property->clip(),
-            [&](CSS::Keyword::Auto keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const CSS::ClipRect&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr property = dynamicDowncast<CSSFontPaletteValue>(cssValue)) {
-        return WTF::switchOn(property->fontPalette(),
-            [&]<CSSValueID Id>(const Constant<Id>& keyword) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(keyword);
-            },
-            [&](const CSS::CustomIdent& customIdent) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return WebCore::reifyValue(customIdent);
-            },
-            [&](const CSS::FontPaletteMixFunction&) -> ExceptionOr<Ref<CSSStyleValue>> {
-                return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
-            }
-        );
-    } else if (RefPtr valueList = dynamicDowncast<CSSValueList>(cssValue)) {
-        // Reifying the first value in value list.
-        // FIXME: Verify this is the expected behavior.
-        // Refer to LayoutTests/imported/w3c/web-platform-tests/css/css-typed-om/the-stylepropertymap/inline/get.html
-        if (!valueList->length())
-            return Exception { ExceptionCode::TypeError, "The CSSValueList should not be empty."_s };
-
-        if ((valueList->length() == 1 && mayConvertCSSValueListToSingleValue(associatedProperty)) || mayTreatAsListValuedProperty(associatedProperty))
-            return reifyValue(document, protect((*valueList)[0]), WTF::move(associatedProperty));
-    }
-
-    return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
+    );
 }
 
 ExceptionOr<Vector<Ref<CSSStyleValue>>> CSSStyleValueFactory::vectorFromStyleValuesOrStringsForCustomProperty(Document& document, const AtomString& customPropertyName, FixedVector<Variant<Ref<CSSStyleValue>, String>>&& values)

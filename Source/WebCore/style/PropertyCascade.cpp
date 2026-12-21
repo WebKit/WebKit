@@ -32,6 +32,7 @@
 #include "CSSShorthandSubstitutionValue.h"
 #include "CSSSubstitutionValue.h"
 #include "CSSValuePool.h"
+#include "CSSValueTypeSwitch.h"
 #include "ComputedStyleDependencies.h"
 #include "PaintWorkletGlobalScope.h"
 #include "PropertyAllowlist.h"
@@ -281,19 +282,24 @@ static bool explicitlyInheritsFromParent(const CSSValue& value)
 {
     if (isValueID(value, CSSValueID::Inherit))
         return true;
-    if (RefPtr shorthandValue = dynamicDowncast<CSSShorthandSubstitutionValue>(value))
-        return shorthandValue->shorthandValue().containsInheritFunction();
-    if (RefPtr substitutionValue = dynamicDowncast<CSSSubstitutionValue>(value))
-        return substitutionValue->containsInheritFunction();
-    if (RefPtr customPropertyValue = dynamicDowncast<CSSCustomPropertyValue>(value)) {
-        return WTF::switchOn(customPropertyValue->value(),
-            [](const Ref<CSSSubstitutionValue>& substitution) { return substitution->containsInheritFunction(); },
-            [](const Ref<CSSVariableData>&) { return false; },
-            [](CSSWideKeyword keyword) {
-                return keyword == CSSWideKeyword::Inherit;
-            });
-    }
-    return false;
+    return switchOnType(value,
+        [](const CSSShorthandSubstitutionValue& shorthandValue) {
+            return shorthandValue.shorthandValue().containsInheritFunction();
+        },
+        [](const CSSSubstitutionValue& substitutionValue) {
+            return substitutionValue.containsInheritFunction();
+        },
+        [](const CSSCustomPropertyValue& customPropertyValue) {
+            return WTF::switchOn(customPropertyValue.value(),
+                [](const Ref<CSSSubstitutionValue>& substitution) { return substitution->containsInheritFunction(); },
+                [](const Ref<CSSVariableData>&) { return false; },
+                [](CSSWideKeyword keyword) { return keyword == CSSWideKeyword::Inherit; }
+            );
+        },
+        [](const CSSValue&) {
+            return false;
+        }
+    );
 }
 
 bool PropertyCascade::addMatch(const MatchedProperties& matchedProperties, Origin origin, IsImportant important)

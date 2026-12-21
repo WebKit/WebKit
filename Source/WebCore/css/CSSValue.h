@@ -194,9 +194,6 @@ public:
 
     static ASCIILiteral separatorCSSText(ValueSeparator);
 
-protected:
-    static const size_t ClassTypeBits = 7;
-
     enum class ClassType : uint8_t {
         Primitive,
 
@@ -290,9 +287,14 @@ protected:
         ImageSet,
         TransformList,
         // Do not append classes here unless they derive from CSSValueContainingVector.
+
+        HighestEnumValue = TransformList,
     };
 
     constexpr ClassType classType() const { return m_classType; }
+
+protected:
+    static const size_t ClassTypeBits = 7;
 
     explicit CSSValue(ClassType classType)
         : m_classType(classType)
@@ -310,9 +312,6 @@ protected:
     ASCIILiteral separatorCSSText() const { return separatorCSSText(separator()); };
 
 private:
-    template<typename Visitor> constexpr decltype(auto) visitDerived(NOESCAPE const Visitor&);
-    template<typename Visitor> constexpr decltype(auto) visitDerived(NOESCAPE const Visitor&) const;
-
     NODELETE static inline bool customTraverseSubresources(NOESCAPE const Function<bool(const CachedResource&)>&);
     NODELETE bool addDerivedHash(Hasher&) const;
 
@@ -363,6 +362,13 @@ inline bool compareCSSValue(const Ref<ValueType>& first, const Ref<ValueType>& s
 void add(Hasher&, const CSSValue&);
 
 } // namespace WebCore
+
+namespace WTF {
+
+// Defined in CSSValueTypeSwitch.h
+template<std::derived_from<WebCore::CSSValue> T> struct TypeSwitchTagTraits<T>;
+
+} // namespace WTF
 
 #define SPECIALIZE_TYPE_TRAITS_CSS_VALUE(ToValueTypeName, predicate) \
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::ToValueTypeName) \

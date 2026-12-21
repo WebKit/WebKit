@@ -3720,6 +3720,7 @@
 		9316DE00240C64F9009340AA /* BoundaryPoint.h in Headers */ = {isa = PBXBuildFile; fileRef = 9316DDFE240C64F8009340AA /* BoundaryPoint.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9317019D2967DB5500D28A72 /* StorageEstimate.h in Headers */ = {isa = PBXBuildFile; fileRef = 9317019C2967DB5500D28A72 /* StorageEstimate.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9317D02428DF6DC000FF7AF8 /* CSSValuePair.h in Headers */ = {isa = PBXBuildFile; fileRef = 9317D02328DF6DAE00FF7AF8 /* CSSValuePair.h */; };
+		A9D3408C6E1B47F2B5C07E13 /* CSSValueTypeSwitch.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C1E7A42336D4B0E9F6A21D7 /* CSSValueTypeSwitch.h */; };
 		931BCC611124DFCB00BE70DD /* MediaCanStartListener.h in Headers */ = {isa = PBXBuildFile; fileRef = 931BCC601124DFCB00BE70DD /* MediaCanStartListener.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		931CBD0D161A44E900E4C874 /* ScrollingStateNode.h in Headers */ = {isa = PBXBuildFile; fileRef = 931CBD07161A44E900E4C874 /* ScrollingStateNode.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		931CBD0F161A44E900E4C874 /* ScrollingStateScrollingNode.h in Headers */ = {isa = PBXBuildFile; fileRef = 931CBD09161A44E900E4C874 /* ScrollingStateScrollingNode.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -16364,6 +16365,7 @@
 		9317019C2967DB5500D28A72 /* StorageEstimate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StorageEstimate.h; sourceTree = "<group>"; };
 		9317D02228DF6DAE00FF7AF8 /* CSSValuePair.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CSSValuePair.cpp; sourceTree = "<group>"; };
 		9317D02328DF6DAE00FF7AF8 /* CSSValuePair.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSValuePair.h; sourceTree = "<group>"; };
+		5C1E7A42336D4B0E9F6A21D7 /* CSSValueTypeSwitch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSValueTypeSwitch.h; sourceTree = "<group>"; };
 		931AE3B81FB80EAE00F5EFB2 /* JSValueInWrappedObject.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSValueInWrappedObject.h; sourceTree = "<group>"; };
 		931BCC601124DFCB00BE70DD /* MediaCanStartListener.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MediaCanStartListener.h; sourceTree = "<group>"; };
 		931CBD06161A44E900E4C874 /* ScrollingStateNode.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ScrollingStateNode.cpp; sourceTree = "<group>"; };
@@ -42756,6 +42758,7 @@
 				9317D02328DF6DAE00FF7AF8 /* CSSValuePair.h */,
 				E49BDA0A131FD3E5003C56F0 /* CSSValuePool.cpp */,
 				E49BD9F9131FD2ED003C56F0 /* CSSValuePool.h */,
+				5C1E7A42336D4B0E9F6A21D7 /* CSSValueTypeSwitch.h */,
 				9444CBDE1D8861580073A074 /* CSSVariableData.cpp */,
 				9444CBDD1D8861580073A074 /* CSSVariableData.h */,
 				A79CF86D2C59D09800F67C7A /* CSSViewTransitionRule.cpp */,
@@ -45943,6 +45946,7 @@
 				9317D02428DF6DC000FF7AF8 /* CSSValuePair.h in Headers */,
 				E49BD9FA131FD2ED003C56F0 /* CSSValuePool.h in Headers */,
 				BCA407FD2C9FBAC9006B037F /* CSSValueTypes.h in Headers */,
+				A9D3408C6E1B47F2B5C07E13 /* CSSValueTypeSwitch.h in Headers */,
 				9444CBE81D8861C20073A074 /* CSSVariableData.h in Headers */,
 				A79CF86F2C59D09F00F67C7A /* CSSViewTransitionRule.h in Headers */,
 				71ED24B62B1E345300B3EFAB /* CSSViewValue.h in Headers */,
