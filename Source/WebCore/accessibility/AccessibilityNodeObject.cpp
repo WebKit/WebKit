@@ -1861,6 +1861,10 @@ void AccessibilityNodeObject::alterRangeValue(StepAction stepAction)
     if (!element || element->isDisabledFormControl())
         return;
 
+    // A reversed range (maximum < minimum) has no valid value to move to.
+    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element); input && input->isRangeControl() && input->maximum() < input->minimum())
+        return;
+
 #if PLATFORM(COCOA)
     if (role() == AccessibilityRole::SpinButton) {
         // First try a keyboard event to see if that affects the value of the spinbutton, since authors are supposed to handle up/down keys.

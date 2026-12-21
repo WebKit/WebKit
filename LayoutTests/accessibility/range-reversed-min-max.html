@@ -1,0 +1,40 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/js-test.js"></script>
+<script src="../resources/accessibility-helper.js"></script>
+</head>
+<body>
+
+<input type="range" min="200" value="250" id="reversedRange"/>
+
+<script>
+    description("A reversed range (max < min) exposes a coherent value range to accessibility and does not change value on increment/decrement.");
+
+    var range;
+    if (window.accessibilityController) {
+        window.jsTestIsAsync = true;
+
+        setTimeout(async function() {
+            range = await waitForElementById("reversedRange");
+
+            // WAI-ARIA requires valuemax >= valuemin and the value to be within the range.
+            shouldBe("range.minValue", "200");
+            shouldBe("range.maxValue", "200");
+            shouldBe("range.intValue", "200");
+
+            range.increment();
+            await expectAsyncExpression("range.intValue", 200);
+
+            range.decrement();
+            await expectAsyncExpression("range.intValue", 200);
+
+            // The DOM value is left suffering from the overflow.
+            shouldBeEqualToString("document.getElementById('reversedRange').value", "250");
+
+            finishJSTest();
+        }, 0);
+    }
+</script>
+</body>
+</html>
