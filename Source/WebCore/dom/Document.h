@@ -2197,6 +2197,7 @@ public:
     NODELETE FragmentDirective& fragmentDirectiveForBindings();
 
     void prepareCanvasesForDisplayOrFlushIfNeeded();
+    bool hasCanvasesNeedingPreparationForDisplay() const;
     void addCanvasNeedingPreparationForDisplayOrFlush(CanvasRenderingContext&);
     void removeCanvasNeedingPreparationForDisplayOrFlush(CanvasRenderingContext&);
 

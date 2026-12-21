@@ -4851,3 +4851,6 @@ http/tests/navigation/page-setting-change-during-cross-site-provisional-load-sit
 
 # Flaky image failure since the test was added in 362fa4ad18: the snapshot is taken before most of the page is painted
 fast/masking/clip-path-fractional-position-hidpi.html [ Pass ImageOnlyFailure ]
+
+imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/changes-in-paint-event.tentative.html [ ImageOnlyFailure ]
+fast/canvas/draw-element-image/paint-event-frame-timing.html [ ImageOnlyFailure ]

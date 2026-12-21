@@ -104,6 +104,19 @@ void RemoteLayerBackingStoreCollection::willBuildTransaction()
     m_backingStoresNeedingDisplay.clear();
 }
 
+void RemoteLayerBackingStoreCollection::redisplayDelegatedBackingStores(RemoteLayerTreeTransaction& transaction)
+{
+    for (Ref layer : transaction.changedLayers()) {
+        if (!(layer->properties().changedProperties & LayerChange::BackingStoreChanged))
+            continue;
+        // Paint event handlers may have removed the layer's owner after the transaction was built.
+        if (!layer->owner())
+            continue;
+        if (CheckedPtr store = layer->backingStore())
+            store->performDelegatedLayerDisplay();
+    }
+}
+
 void RemoteLayerBackingStoreCollection::willCommitLayerTree(RemoteLayerTreeTransaction& transaction)
 {
     ASSERT(m_inLayerFlush);

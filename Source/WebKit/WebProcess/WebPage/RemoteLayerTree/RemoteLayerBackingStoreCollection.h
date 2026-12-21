@@ -77,6 +77,7 @@ public:
 
     void willFlushLayers();
     void willBuildTransaction();
+    void redisplayDelegatedBackingStores(RemoteLayerTreeTransaction&);
     void willCommitLayerTree(RemoteLayerTreeTransaction&);
     Vector<std::unique_ptr<ThreadSafeImageBufferSetFlusher>> didFlushLayers(RemoteLayerTreeTransaction&);
 

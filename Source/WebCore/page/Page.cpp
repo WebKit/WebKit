@@ -2910,9 +2910,7 @@ void Page::doAfterUpdateRendering()
 
     m_renderingUpdateRemainingSteps.last().remove(RenderingUpdateStep::PrepareCanvasesForDisplayOrFlush);
 
-    forEachRenderableDocument([] (Document& document) {
-        document.prepareCanvasesForDisplayOrFlushIfNeeded();
-    });
+    prepareCanvasesForDisplayOrFlushIfNeeded();
 
     // Canvas paint events are dispatched after the Paint step, in serviceCanvasPaintEvents().
     m_renderingUpdateRemainingSteps.last().remove(RenderingUpdateStep::CanvasPaintEvent);
@@ -2984,6 +2982,22 @@ void Page::serviceCanvasPaintEvents()
     forEachRenderableDocument([](Document& document) {
         document.serviceCanvasPaintEvents();
     });
+}
+
+void Page::prepareCanvasesForDisplayOrFlushIfNeeded()
+{
+    forEachRenderableDocument([](Document& document) {
+        document.prepareCanvasesForDisplayOrFlushIfNeeded();
+    });
+}
+
+bool Page::hasCanvasesNeedingPreparationForDisplay() const
+{
+    bool result = false;
+    forEachRenderableDocument([&](Document& document) {
+        result |= document.hasCanvasesNeedingPreparationForDisplay();
+    });
+    return result;
 }
 
 void Page::renderingUpdateCompleted()
