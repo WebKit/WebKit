@@ -186,7 +186,7 @@ bool Box::isFloatingPositioned() const
     // FIXME: Rendering code caches values like this. (style="position: absolute; float: left")
     if (isOutOfFlowPositioned())
         return false;
-    if (isLineBreakBox())
+    if (isInlineBox())
         return false;
     return m_style.floating() != Float::None;
 }

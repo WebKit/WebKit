@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>SVG text content elements with CSS float must not crash inline layout</title>
+<style>
+.floated {
+    float: left;
+}
+.floated-end {
+    float: inline-end;
+}
+.with-before::before {
+    content: "x";
+    float: left;
+}
+</style>
+</head>
+<body>
+<svg width="200" height="200">
+    <defs><path id="p" d="M 0 50 L 150 50"></path></defs>
+    <text y="20">a<tspan class="floated">tspan</tspan><tspan id="dynamic">dyn</tspan></text>
+    <text y="40"><a class="floated-end">link</a></text>
+    <text y="60"><textPath href="#p" class="floated">path</textPath></text>
+    <text y="80"><tspan class="with-before">before</tspan></text>
+</svg>
+<script>
+document.body.offsetHeight;
+document.getElementById("dynamic").classList.add("floated");
+document.body.offsetHeight;
+</script>
+</body>
+</html>
