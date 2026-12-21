@@ -638,6 +638,7 @@ public:
 
 #if ENABLE(SPEECH_SYNTHESIS)
     SpeechSynthesisData& speechSynthesisData() LIFETIME_BOUND;
+    bool isCurrentSpeechSynthesisUtterance(const WebCore::PlatformSpeechSynthesisUtterance&);
 #endif
 
     // WebPopupMenuProxy::Client

@@ -78,24 +78,26 @@ WebCore::SpeechSynthesisClientObserver* WebSpeechSynthesisClient::corePageObserv
 
 void WebSpeechSynthesisClient::resetState()
 {
+    m_speakingUtterance = nullptr;
     if (RefPtr page = m_page.get())
         page->send(Messages::WebPageProxy::SpeechSynthesisResetState());
 }
 
 void WebSpeechSynthesisClient::speak(RefPtr<WebCore::PlatformSpeechSynthesisUtterance> utterance)
 {
-    CompletionHandler<void()> startedCompletionHandler = [weakThis = WeakPtr { *this }]() mutable {
+    CompletionHandler<void()> startedCompletionHandler = [weakThis = WeakPtr { *this }, utterance] mutable {
         RefPtr protectedThis = weakThis.get();
-        if (!protectedThis)
+        if (!protectedThis || protectedThis->m_speakingUtterance != utterance)
             return;
         if (RefPtr observer = protectedThis->corePageObserver())
             observer->didStartSpeaking();
     };
 
-    CompletionHandler<void()> finishedCompletionHandler = [weakThis = WeakPtr { *this }]() mutable {
+    CompletionHandler<void()> finishedCompletionHandler = [weakThis = WeakPtr { *this }, utterance] mutable {
         RefPtr protectedThis = weakThis.get();
-        if (!protectedThis)
+        if (!protectedThis || protectedThis->m_speakingUtterance != utterance)
             return;
+        protectedThis->m_speakingUtterance = nullptr;
         if (RefPtr observer = protectedThis->corePageObserver())
             observer->didFinishSpeaking();
     };
@@ -111,12 +113,14 @@ void WebSpeechSynthesisClient::speak(RefPtr<WebCore::PlatformSpeechSynthesisUtte
     if (!page)
         return;
 
+    m_speakingUtterance = utterance;
     page->sendWithAsyncReply(Messages::WebPageProxy::SpeechSynthesisSetFinishedCallback(), WTF::move(finishedCompletionHandler));
     page->sendWithAsyncReply(Messages::WebPageProxy::SpeechSynthesisSpeak(utterance->text(), utterance->lang(), utterance->volume(), utterance->rate(), utterance->pitch(), utterance->startTime(), voiceURI, name, lang, localService, isDefault), WTF::move(startedCompletionHandler));
 }
 
 void WebSpeechSynthesisClient::cancel()
 {
+    m_speakingUtterance = nullptr;
     if (RefPtr page = m_page.get())
         page->send(Messages::WebPageProxy::SpeechSynthesisCancel());
 }

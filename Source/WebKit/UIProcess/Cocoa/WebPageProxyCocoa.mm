@@ -911,32 +911,47 @@ void WebPageProxy::Internals::paymentCoordinatorRemoveMessageReceiver(WebPayment
 
 #if ENABLE(SPEECH_SYNTHESIS)
 
-void WebPageProxy::Internals::didStartSpeaking(WebCore::PlatformSpeechSynthesisUtterance&)
+void WebPageProxy::Internals::didStartSpeaking(WebCore::PlatformSpeechSynthesisUtterance& utterance)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     if (speechSynthesisData().speakingStartedCompletionHandler)
         speechSynthesisData().speakingStartedCompletionHandler();
 }
 
-void WebPageProxy::Internals::didFinishSpeaking(WebCore::PlatformSpeechSynthesisUtterance&)
+void WebPageProxy::Internals::didFinishSpeaking(WebCore::PlatformSpeechSynthesisUtterance& utterance)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     if (speechSynthesisData().speakingFinishedCompletionHandler)
         speechSynthesisData().speakingFinishedCompletionHandler();
 }
 
-void WebPageProxy::Internals::didPauseSpeaking(WebCore::PlatformSpeechSynthesisUtterance&)
+void WebPageProxy::Internals::didPauseSpeaking(WebCore::PlatformSpeechSynthesisUtterance& utterance)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     if (speechSynthesisData().speakingPausedCompletionHandler)
         speechSynthesisData().speakingPausedCompletionHandler();
 }
 
-void WebPageProxy::Internals::didResumeSpeaking(WebCore::PlatformSpeechSynthesisUtterance&)
+void WebPageProxy::Internals::didResumeSpeaking(WebCore::PlatformSpeechSynthesisUtterance& utterance)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     if (speechSynthesisData().speakingResumedCompletionHandler)
         speechSynthesisData().speakingResumedCompletionHandler();
 }
 
-void WebPageProxy::Internals::speakingErrorOccurred(WebCore::PlatformSpeechSynthesisUtterance&)
+void WebPageProxy::Internals::speakingErrorOccurred(WebCore::PlatformSpeechSynthesisUtterance& utterance)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     RefPtr process = speechSynthesisData().processSpeaking;
     if (!process)
         return;
@@ -949,8 +964,11 @@ void WebPageProxy::Internals::speakingErrorOccurred(WebCore::PlatformSpeechSynth
     process->send(Messages::WebPage::SpeakingErrorOccurred(), webPageID);
 }
 
-void WebPageProxy::Internals::boundaryEventOccurred(WebCore::PlatformSpeechSynthesisUtterance&, WebCore::SpeechBoundary speechBoundary, unsigned charIndex, unsigned charLength)
+void WebPageProxy::Internals::boundaryEventOccurred(WebCore::PlatformSpeechSynthesisUtterance& utterance, WebCore::SpeechBoundary speechBoundary, unsigned charIndex, unsigned charLength)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     RefPtr process = speechSynthesisData().processSpeaking;
     if (!process)
         return;

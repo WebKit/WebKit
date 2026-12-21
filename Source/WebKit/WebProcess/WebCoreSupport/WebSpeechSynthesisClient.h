@@ -68,6 +68,7 @@ private:
     WeakPtr<WebPage> m_page;
     WeakPtr<WebCore::SpeechSynthesisClientObserver> m_observer;
     Vector<Ref<WebCore::PlatformSpeechSynthesisVoice>> m_voices;
+    RefPtr<WebCore::PlatformSpeechSynthesisUtterance> m_speakingUtterance;
 };
 
 } // namespace WebKit

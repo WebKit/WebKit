@@ -22934,6 +22934,11 @@ void WebPageProxy::resetSpeechSynthesizer()
     protect(synthesisData.synthesizer)->resetState();
 }
 
+bool WebPageProxy::Internals::isCurrentSpeechSynthesisUtterance(const WebCore::PlatformSpeechSynthesisUtterance& utterance)
+{
+    return &utterance == speechSynthesisData().utterance.get();
+}
+
 SpeechSynthesisData& WebPageProxy::Internals::speechSynthesisData()
 {
     if (!optionalSpeechSynthesisData)
@@ -22973,7 +22978,13 @@ void WebPageProxy::speechSynthesisSpeak(IPC::Connection& connection, const Strin
 
 void WebPageProxy::speechSynthesisCancel()
 {
-    protect(internals().speechSynthesisData().synthesizer)->cancel();
+    auto& synthesisData = internals().speechSynthesisData();
+    synthesisData.utterance = nullptr;
+    protect(synthesisData.synthesizer)->cancel();
+    if (auto handler = std::exchange(synthesisData.speakingStartedCompletionHandler, nullptr))
+        handler();
+    if (auto handler = std::exchange(synthesisData.speakingFinishedCompletionHandler, nullptr))
+        handler();
 }
 
 void WebPageProxy::speechSynthesisResetState()

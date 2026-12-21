@@ -35,38 +35,56 @@
 
 namespace WebKit {
 
-void WebPageProxy::Internals::didStartSpeaking(WebCore::PlatformSpeechSynthesisUtterance&)
+void WebPageProxy::Internals::didStartSpeaking(WebCore::PlatformSpeechSynthesisUtterance& utterance)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     if (auto& handler = speechSynthesisData().speakingStartedCompletionHandler)
         handler();
 }
 
-void WebPageProxy::Internals::didFinishSpeaking(WebCore::PlatformSpeechSynthesisUtterance&)
+void WebPageProxy::Internals::didFinishSpeaking(WebCore::PlatformSpeechSynthesisUtterance& utterance)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     if (auto& handler = speechSynthesisData().speakingFinishedCompletionHandler)
         handler();
 }
 
-void WebPageProxy::Internals::didPauseSpeaking(WebCore::PlatformSpeechSynthesisUtterance&)
+void WebPageProxy::Internals::didPauseSpeaking(WebCore::PlatformSpeechSynthesisUtterance& utterance)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     if (auto& handler = speechSynthesisData().speakingPausedCompletionHandler)
         handler();
 }
 
-void WebPageProxy::Internals::didResumeSpeaking(WebCore::PlatformSpeechSynthesisUtterance&)
+void WebPageProxy::Internals::didResumeSpeaking(WebCore::PlatformSpeechSynthesisUtterance& utterance)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     if (auto& handler = speechSynthesisData().speakingResumedCompletionHandler)
         handler();
 }
 
-void WebPageProxy::Internals::speakingErrorOccurred(WebCore::PlatformSpeechSynthesisUtterance&)
+void WebPageProxy::Internals::speakingErrorOccurred(WebCore::PlatformSpeechSynthesisUtterance& utterance)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     Ref protectedPage = page.get();
     protect(protectedPage->legacyMainFrameProcess())->send(Messages::WebPage::SpeakingErrorOccurred(), protectedPage->webPageIDInMainFrameProcess());
 }
 
-void WebPageProxy::Internals::boundaryEventOccurred(WebCore::PlatformSpeechSynthesisUtterance&, WebCore::SpeechBoundary speechBoundary, unsigned charIndex, unsigned charLength)
+void WebPageProxy::Internals::boundaryEventOccurred(WebCore::PlatformSpeechSynthesisUtterance& utterance, WebCore::SpeechBoundary speechBoundary, unsigned charIndex, unsigned charLength)
 {
+    if (!isCurrentSpeechSynthesisUtterance(utterance))
+        return;
+
     Ref protectedPage = page.get();
     protect(protectedPage->legacyMainFrameProcess())->send(Messages::WebPage::BoundaryEventOccurred(speechBoundary == WebCore::SpeechBoundary::SpeechWordBoundary, charIndex, charLength), protectedPage->webPageIDInMainFrameProcess());
 }
