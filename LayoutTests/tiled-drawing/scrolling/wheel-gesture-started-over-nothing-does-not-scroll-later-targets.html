@@ -57,7 +57,7 @@ async function didScroll(scroller, x, y, { duringGesture, duringMomentum, afterM
     for (let i = 0; i < 5; ++i)
         eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -10, "none", "continue");
     eventSender.mouseScrollByWithWheelAndMomentumPhases(0, 0, "none", "end");
-    afterMomentumEnds?.();
+    await afterMomentumEnds?.();
     await UIHelper.waitForScrollCompletion();
 
     scroller.removeEventListener("scroll", listener);
@@ -88,14 +88,14 @@ async function run()
 
     const movedOnto = document.getElementById("moved-onto");
     debug("The pointer moves onto a scroller during the gesture");
-    scrolled = await didScroll(movedOnto, 350, 400, { duringGesture: () => eventSender.mouseMoveTo(350, 150) });
+    scrolled = await didScroll(movedOnto, 350, 400, { duringGesture: () => eventSender.asyncMouseMoveTo(350, 150) });
     shouldBeFalse("scrolled");
 
     debug("The pointer moves onto a scroller and momentum continues after the momentum end event");
     scrolled = await didScroll(movedOnto, 350, 400, {
-        afterMomentumEnds: () => {
+        afterMomentumEnds: async () => {
             // WebKit keeps sending its own momentum events after the system's momentum ends if its own lasts longer.
-            eventSender.mouseMoveTo(350, 150);
+            await eventSender.asyncMouseMoveTo(350, 150);
             for (let i = 0; i < 5; ++i)
                 eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -10, "none", "continue");
             eventSender.mouseScrollByWithWheelAndMomentumPhases(0, 0, "none", "end");
