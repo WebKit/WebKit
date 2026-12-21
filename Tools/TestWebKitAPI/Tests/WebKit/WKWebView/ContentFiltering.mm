@@ -41,7 +41,6 @@
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/WebKit.h>
 #import <WebKit/WebKitErrorsPrivate.h>
-#import <WebKit/_WKDownloadDelegate.h>
 #import <WebKit/_WKFeature.h>
 #import <WebKit/_WKRemoteObjectInterface.h>
 #import <WebKit/_WKRemoteObjectRegistry.h>
@@ -228,6 +227,8 @@ TEST(ContentFiltering, URLAfterServerRedirect)
 }
 
 @interface BecomeDownloadDelegate : NSObject <WKNavigationDelegate>
+@property (nonatomic, readonly) bool downloadDidStart;
+- (void)waitForDownloadDidStart;
 - (void)waitForNavigationToEnd;
 @end
 
@@ -238,6 +239,17 @@ TEST(ContentFiltering, URLAfterServerRedirect)
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler
 {
     decisionHandler(WKNavigationResponsePolicyDownload);
+}
+
+- (void)webView:(WKWebView *)webView navigationResponse:(WKNavigationResponse *)navigationResponse didBecomeDownload:(WKDownload *)download
+{
+    _downloadDidStart = true;
+}
+
+- (void)waitForDownloadDidStart
+{
+    EXPECT_FALSE(_downloadDidStart);
+    TestWebKitAPI::Util::run(&_downloadDidStart);
 }
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error
@@ -258,34 +270,12 @@ TEST(ContentFiltering, URLAfterServerRedirect)
 
 @end
 
-@interface ContentFilteringDownloadDelegate : NSObject <_WKDownloadDelegate>
-@property (nonatomic, readonly) bool downloadDidStart;
-- (void)waitForDownloadDidStart;
-@end
-
-@implementation ContentFilteringDownloadDelegate
-
-- (void)_downloadDidStart:(_WKDownload *)download
-{
-    _downloadDidStart = true;
-}
-
-- (void)waitForDownloadDidStart
-{
-    EXPECT_FALSE(_downloadDidStart);
-    TestWebKitAPI::Util::run(&_downloadDidStart);
-}
-
-@end
-
 static void downloadTest(Decision decision, DecisionPoint decisionPoint)
 {
     @autoreleasepool {
         [TestProtocol registerWithScheme:@"https"];
 
         auto configuration = configurationWithContentFilterSettings(decision, decisionPoint);
-        RetainPtr downloadDelegate = adoptNS([[ContentFilteringDownloadDelegate alloc] init]);
-        [[configuration processPool] _setDownloadDelegate:downloadDelegate.get()];
         RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
         RetainPtr navigationDelegate = adoptNS([[BecomeDownloadDelegate alloc] init]);
         [webView setNavigationDelegate:navigationDelegate.get()];
@@ -293,11 +283,11 @@ static void downloadTest(Decision decision, DecisionPoint decisionPoint)
 
         const bool downloadShouldStart = decision == Decision::Allow || decisionPoint > DecisionPoint::AfterResponse;
         if (downloadShouldStart)
-            [downloadDelegate waitForDownloadDidStart];
+            [navigationDelegate waitForDownloadDidStart];
         else
             [navigationDelegate waitForNavigationToEnd];
 
-        EXPECT_EQ(downloadShouldStart, [downloadDelegate downloadDidStart]);
+        EXPECT_EQ(downloadShouldStart, [navigationDelegate downloadDidStart]);
 
         [TestProtocol unregister];
     }
