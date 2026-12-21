@@ -601,9 +601,9 @@ static inline String labelText(std::span<const Ref<HTMLLabelElement>> labels)
     return builder.toString();
 }
 
-static inline std::optional<FloatRect> visibleAssociatedLabelBounds(HTMLElement& element, TraversalContext& context, const Element* transparentAncestor = nullptr)
+static RefPtr<HTMLLabelElement> firstVisibleLabel(std::span<const Ref<HTMLLabelElement>> labels, const Element* transparentAncestor = nullptr)
 {
-    for (Ref label : context.labelsForControl(element)) {
+    for (Ref label : labels) {
         if (transparentAncestor && label->isDescendantOf(*transparentAncestor))
             continue;
 
@@ -617,12 +617,34 @@ static inline std::optional<FloatRect> visibleAssociatedLabelBounds(HTMLElement&
         if (renderer->style().opacity() < minOpacityToConsiderVisible)
             continue;
 
-        auto bounds = mainFrameViewBounds(label);
-        if (!bounds.isEmpty())
-            return bounds;
+        if (!mainFrameViewBounds(label).isEmpty())
+            return label.ptr();
     }
 
-    return std::nullopt;
+    return nullptr;
+}
+
+static inline RefPtr<HTMLLabelElement> visibleAssociatedLabel(HTMLElement& element, TraversalContext& context, const Element* transparentAncestor = nullptr)
+{
+    return firstVisibleLabel(context.labelsForControl(element), transparentAncestor);
+}
+
+static bool isHiddenCheckboxOrRadioButton(const HTMLInputElement& input)
+{
+    if (!input.isCheckbox() && !input.isRadioButton())
+        return false;
+
+    CheckedPtr renderer = input.renderer();
+    return renderer && renderer->usedStyle().visibility() == UsedVisibility::Hidden;
+}
+
+static RefPtr<HTMLLabelElement> visibleLabelStandingInForHiddenControl(Element& element)
+{
+    RefPtr input = dynamicDowncast<HTMLInputElement>(element);
+    if (!input || !isHiddenCheckboxOrRadioButton(*input))
+        return nullptr;
+
+    return firstVisibleLabel(associatedLabels(*input).span());
 }
 
 static bool hasVisuallyDistinctStyling(const Style::ComputedStyle&);
@@ -813,7 +835,7 @@ static inline RefPtr<Node> visualProxyForTransparentControl(const HTMLInputEleme
 
 static bool shouldExtractTransparentControl(HTMLInputElement& input, const Element& transparentRoot, TraversalContext& context)
 {
-    if (visibleAssociatedLabelBounds(input, context, &transparentRoot))
+    if (visibleAssociatedLabel(input, context, &transparentRoot))
         return true;
 
     RefPtr proxy = visualProxyForTransparentControl(input, transparentRoot);
@@ -1007,8 +1029,11 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
             return { SkipExtraction::SelfAndSubtree };
     }
 
-    if (renderer->usedStyle().visibility() == UsedVisibility::Hidden)
-        return { SkipExtraction::Self };
+    if (renderer->usedStyle().visibility() == UsedVisibility::Hidden) {
+        RefPtr input = dynamicDowncast<HTMLInputElement>(node);
+        if (!input || !isHiddenCheckboxOrRadioButton(*input) || !visibleAssociatedLabel(*input, context))
+            return { SkipExtraction::Self };
+    }
 
     if (RefPtr textNode = dynamicDowncast<Text>(node)) {
         if (shouldTreatAsPasswordField(textNode->shadowHost()))
@@ -1804,15 +1829,14 @@ static inline void extractRecursive(Node& node, Item& parentItem, TraversalConte
             editable = WTF::move(result);
         },
         [&](ItemData&& result) {
-            auto bounds = mainFrameViewBounds(node);
-            if (bounds.isEmpty()) {
-                if (RefPtr input = dynamicDowncast<HTMLInputElement>(node)) {
-                    if (auto labelBounds = visibleAssociatedLabelBounds(*input, context))
-                        bounds = *labelBounds;
-                }
+            Ref nodeForBounds = node;
+            if (RefPtr input = dynamicDowncast<HTMLInputElement>(node); input && (isHiddenCheckboxOrRadioButton(*input) || mainFrameViewBounds(*input).isEmpty())) {
+                if (RefPtr label = visibleAssociatedLabel(*input, context))
+                    nodeForBounds = label.releaseNonNull();
             }
+            auto bounds = mainFrameViewBounds(nodeForBounds);
 
-            if (!context.originalRequest.includeClippedContent && isClippedOutByAncestors(node, bounds))
+            if (!context.originalRequest.includeClippedContent && isClippedOutByAncestors(nodeForBounds, bounds))
                 return;
 
             if (!context.isCollectingSubtreeOutsideRect() && !context.shouldIncludeNodeWithRect(bounds)) {
@@ -2951,6 +2975,9 @@ static std::expected<ResolvedMouseTarget, String> resolveMouseTarget(Node& targe
 
     if (element->document().renderTreeState() != Document::RenderTreeState::Built)
         return makeUnexpected("Target belongs to a detached document; uid may be stale"_s);
+
+    if (RefPtr label = visibleLabelStandingInForHiddenControl(*element))
+        element = WTF::move(label);
 
     {
         CheckedPtr renderer = element->renderer();

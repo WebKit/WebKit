@@ -291,6 +291,7 @@ extension WKWebView {
         configuration.filterOptions = []
         configuration.includeClippedContent = false
         configuration.shortenURLs = true
+        configuration.eventListenerCategories = .click
         let revision = _textExtractionRevision
         guard let result = await _extractDebugText(with: configuration) else {
             return nil

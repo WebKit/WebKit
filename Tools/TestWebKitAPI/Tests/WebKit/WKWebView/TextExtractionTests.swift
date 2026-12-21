@@ -2087,6 +2087,114 @@ struct TextExtractionTests {
     }
 
     @Test
+    func extractHiddenCheckboxWithIconOnlyLabel() async throws {
+        try await webView.load(
+            html: """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                <style>
+                .menu-container { position: relative; }
+                input.menu-toggle { visibility: hidden; position: absolute; top: 0; left: 0; }
+                .label-toggle { display: inline-block; width: 48px; height: 48px; margin-left: 300px; cursor: pointer; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M2 6h20M2 12h20M2 18h20' stroke='black'/%3E%3C/svg%3E") no-repeat 50%; }
+                </style>
+                </head>
+                <body>
+                    <nav aria-label="Site Menu">
+                        <div class="menu-container">
+                            <input type="checkbox" id="menu-toggle" class="menu-toggle">
+                            <label for="menu-toggle" class="label-toggle"></label>
+                        </div>
+                    </nav>
+                </body>
+                </html>
+                """
+        )
+
+        let configuration = extractionConfigurationWithFilteringDisabled()
+        configuration.outputFormat = .textTree
+
+        let debugText = try await webView.debugText(configuration)
+        let checkboxID = try #require(extractNodeIdentifier(debugText, "checkbox"))
+
+        func isChecked() async throws -> Bool {
+            try await webView.callJavaScript(returning: Bool.self) { "return document.getElementById('menu-toggle').checked" }
+        }
+
+        let interaction = _WKTextExtractionInteraction(action: .click)
+        interaction.nodeIdentifier = checkboxID
+
+        let firstResult = try #require(await webView._performInteraction(interaction))
+        #expect(firstResult.error == nil)
+        #expect(try await isChecked())
+
+        let secondResult = try #require(await webView._performInteraction(interaction))
+        #expect(secondResult.error == nil)
+        #expect(try await isChecked() == false)
+    }
+
+    @Test
+    func hiddenCheckboxUsesBoundsOfVisibleLabel() async throws {
+        try await webView.load(
+            html: """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                <style>
+                body { margin: 0; }
+                .container { position: relative; }
+                input { visibility: hidden; position: absolute; top: 1000px; left: 0; }
+                label { display: inline-block; width: 48px; height: 48px; background-color: black; }
+                </style>
+                </head>
+                <body>
+                    <div class="container">
+                        <input type="checkbox" id="toggle">
+                        <label for="toggle"></label>
+                    </div>
+                    <div style="height: 2000px"></div>
+                </body>
+                </html>
+                """
+        )
+
+        let configuration = extractionConfigurationWithFilteringDisabled()
+        configuration.outputFormat = .textTree
+        configuration.targetRect = CGRect(x: 0, y: 0, width: 800, height: 600)
+
+        let debugText = try await webView.debugText(configuration)
+        #expect(extractNodeIdentifier(debugText, "checkbox") != nil)
+    }
+
+    @Test
+    func skipHiddenCheckboxWithoutVisibleLabel() async throws {
+        try await webView.load(
+            html: """
+                <!DOCTYPE html>
+                <html>
+                <body>
+                    <input type="checkbox" aria-label="Unlabeled hidden checkbox" style="visibility: hidden">
+                    <input type="checkbox" id="hidden-label-checkbox" aria-label="Checkbox with hidden label" style="visibility: hidden">
+                    <label for="hidden-label-checkbox" style="visibility: hidden">Hidden label</label>
+                    <input type="text" id="hidden-field" aria-label="Hidden text field" style="visibility: hidden">
+                    <label for="hidden-field">Visible field label</label>
+                </body>
+                </html>
+                """
+        )
+
+        let configuration = extractionConfigurationWithFilteringDisabled()
+        configuration.outputFormat = .textTree
+
+        let debugText = try await webView.debugText(configuration)
+        #expect(debugText.contains("Visible field label"))
+        #expect(debugText.contains("Unlabeled hidden checkbox") == false)
+        #expect(debugText.contains("Checkbox with hidden label") == false)
+        #expect(debugText.contains("checkbox") == false)
+        #expect(debugText.contains("Hidden text field") == false)
+    }
+
+    @Test
     func minimalHTMLOutput() async throws {
         try await webView.load(
             html: """
@@ -4192,6 +4300,41 @@ struct TextExtractionCustomTextRepresentationTests {
         let after = try #require(await webView.customTextRepresentationForTesting())
 
         #expect(before.revision != after.revision)
+    }
+
+    @Test
+    func wrappersWithOnlyNonClickListenersHaveNoNodeIdentifiers() async throws {
+        try await webView.load(
+            html: """
+                <div id="hover"><div id="touch"><div id="keyboard"><p>Wrapped text</p></div></div></div>
+                <script>
+                    hover.addEventListener('mouseover', () => { });
+                    touch.addEventListener('touchstart', () => { });
+                    keyboard.addEventListener('keydown', () => { });
+                </script>
+                """
+        )
+
+        let representation = try #require(await webView.customTextRepresentationForTesting())
+
+        #expect(representation.text.contains("Wrapped text"))
+        let identifierOnlyLines = representation.text.split(separator: "\n")
+            .filter { $0.trimmingCharacters(in: .whitespaces).wholeMatch(of: /uid=\d+/) != nil }
+        #expect(identifierOnlyLines.isEmpty)
+    }
+
+    @Test
+    func elementWithOnlyAClickListenerHasANodeIdentifier() async throws {
+        try await webView.load(
+            html: """
+                <div id="details">Open details</div>
+                <script>details.addEventListener('click', () => { });</script>
+                """
+        )
+
+        let representation = try #require(await webView.customTextRepresentationForTesting())
+
+        #expect(extractNodeIdentifier(representation.text, "Open details") != nil)
     }
 }
 
