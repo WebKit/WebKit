@@ -1033,12 +1033,11 @@ struct WKWebExtensionAPITabsTests {
     }
 
     @Test
-    func getCurrentFromBackgroundPage() async throws {
+    func getCurrentIsUndefinedFromBackgroundPage() async throws {
         let backgroundScript = """
-            const [currentTab] = await browser.tabs.query({ active: true, currentWindow: true })
             const tab = await browser.tabs.getCurrent()
 
-            browser.test.assertDeepEq(tab, currentTab, 'The current tab should be')
+            browser.test.assertEq(tab, undefined, 'tabs.getCurrent() should not return a tab for a background page')
 
             browser.test.notifyPass()
             """

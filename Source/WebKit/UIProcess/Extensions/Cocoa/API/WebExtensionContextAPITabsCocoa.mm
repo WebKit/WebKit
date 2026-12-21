@@ -314,6 +314,12 @@ void WebExtensionContext::tabsGet(WebPageProxyIdentifier webPageProxyIdentifier,
 
 void WebExtensionContext::tabsGetCurrent(WebPageProxyIdentifier webPageProxyIdentifier, CompletionHandler<void(std::expected<std::optional<WebExtensionTabParameters>, WebExtensionError>&&)>&& completionHandler)
 {
+    // These pages are not tabs. They reach their associated tab with tabs.TAB_ID_ASSOCIATED.
+    if (isPageActingOnTab(webPageProxyIdentifier)) {
+        completionHandler({ std::nullopt });
+        return;
+    }
+
     RefPtr tab = getCurrentTab(webPageProxyIdentifier);
     if (!tab) {
         // No error is reported when there is no tab found.

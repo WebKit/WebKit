@@ -883,6 +883,39 @@ TEST_F(WKWebExtensionAPISidebar, SidebarActionOpenSucceedsWithUserGesture)
     EXPECT_EQ(presentSidebarCallCount, 1);
 }
 
+TEST_F(WKWebExtensionAPISidebar, TabsGetCurrentIsUndefinedFromSidebar)
+{
+    auto *backgroundScript = @[
+        @"await browser.test.runWithUserGesture(() => {",
+        @"  return browser.test.assertSafeResolve(() => browser.sidebarAction.open())",
+        @"})",
+    ];
+
+    auto *sidebarScript = @[
+        @"const currentTab = await browser.tabs.getCurrent()",
+        @"browser.test.assertEq(currentTab, undefined, 'tabs.getCurrent() should not return a tab for a sidebar')",
+
+        @"const associatedTab = await browser.tabs.get(browser.tabs.TAB_ID_ASSOCIATED)",
+        @"browser.test.assertEq(typeof associatedTab, 'object', 'The associated tab should be an object')",
+        @"browser.test.assertTrue(associatedTab.active, 'The associated tab should be active')",
+
+        @"browser.test.notifyPass()",
+    ];
+
+    auto *resources = @{
+        @"background.js": Util::constructScript(backgroundScript),
+        @"sidebar.html": @"<script type='module' src='sidebar.js'></script>",
+        @"sidebar.js": Util::constructScript(sidebarScript),
+    };
+
+    auto manager = getManagerFor(resources, sidebarActionManifest);
+    manager.get().internalDelegate.presentSidebar = ^(_WKWebExtensionSidebar *sidebar) {
+        EXPECT_NOT_NULL(sidebar.webView);
+    };
+
+    [manager loadAndRun];
+}
+
 TEST_F(WKWebExtensionAPISidebar, SidebarActionCloseSucceedsWithUserGesture)
 {
     auto *script = @[

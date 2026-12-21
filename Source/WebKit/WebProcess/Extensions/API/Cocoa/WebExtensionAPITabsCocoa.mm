@@ -686,6 +686,12 @@ void WebExtensionAPITabs::getCurrent(WebPageProxyIdentifier webPageProxyIdentifi
             return;
         }
 
+        // Chromium and Firefox resolve with undefined, not null, when the caller is not in a tab.
+        if (!result.value()) {
+            callback->call();
+            return;
+        }
+
         callback->call(toJSValueRef(callback->globalContext(), toWebAPI(result.value())));
     }, extensionContext().identifier());
 }
