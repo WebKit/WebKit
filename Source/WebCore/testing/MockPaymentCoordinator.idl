@@ -79,5 +79,7 @@
 
     [Conditional=APPLE_PAY_DELEGATED_REQUEST] readonly attribute boolean? isDelegatedRequest;
 
+    [Conditional=APPLE_PAY_REFERENCE_SESSION] readonly attribute DOMString? referenceMerchantSession;
+
     boolean installmentConfigurationReturnsNil();
 };
