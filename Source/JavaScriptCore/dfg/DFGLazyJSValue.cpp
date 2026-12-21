@@ -201,7 +201,7 @@ TriState LazyJSValue::strictEqual(const LazyJSValue& other) const
     return TriState::False;
 }
 
-uintptr_t LazyJSValue::switchLookupValue(SwitchKind kind) const
+intptr_t LazyJSValue::switchLookupValue(SwitchKind kind) const
 {
     // NB. Not every kind of JSValue will be able to give you a switch lookup
     // value, and this method will assert, or do bad things, if you use it
@@ -215,7 +215,7 @@ uintptr_t LazyJSValue::switchLookupValue(SwitchKind kind) const
             return 0;
         case SwitchCell:
             if (value()->value())
-                return std::bit_cast<uintptr_t>(value()->value().asCell());
+                return std::bit_cast<intptr_t>(value()->value().asCell());
             return 0;
         default:
             RELEASE_ASSERT_NOT_REACHED();
