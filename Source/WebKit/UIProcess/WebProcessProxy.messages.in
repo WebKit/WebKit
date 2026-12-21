@@ -81,6 +81,7 @@ messages -> WebProcessProxy WantsDispatchMessage {
 #if PLATFORM(GTK) || PLATFORM(WPE)
     SendMessageToWebContext(struct WebKit::UserMessage userMessage)
     SendMessageToWebContextWithReply(struct WebKit::UserMessage userMessage) -> (struct WebKit::UserMessage replyMessage)
+    StoreGLShaderCacheEntries(Vector<std::pair<Vector<uint8_t>, Vector<uint8_t>>> entries)
 #endif
 
     [EnabledBy=SpeechRecognitionEnabled] CreateSpeechRecognitionServer(WebCore::PageIdentifier identifier)

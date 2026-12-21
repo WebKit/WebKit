@@ -22,6 +22,7 @@
 
 #include "FourCC.h"
 #include "GLContext.h"
+#include "GLShaderCache.h"
 #include "Logging.h"
 #include <array>
 #include <wtf/Locker.h>
@@ -110,6 +111,7 @@ GLDisplay::GLDisplay(EGLDisplay eglDisplay)
     m_extensions.KHR_fence_sync = findExtension("EGL_KHR_fence_sync"_s);
     m_extensions.KHR_wait_sync = findExtension("EGL_KHR_wait_sync"_s);
     m_extensions.ANDROID_native_fence_sync = findExtension("EGL_ANDROID_native_fence_sync"_s);
+    m_extensions.ANDROID_blob_cache = findExtension("EGL_ANDROID_blob_cache"_s);
     m_extensions.EXT_image_dma_buf_import = findExtension("EGL_EXT_image_dma_buf_import"_s);
     m_extensions.EXT_image_dma_buf_import_modifiers = findExtension("EGL_EXT_image_dma_buf_import_modifiers"_s);
     m_extensions.MESA_image_dma_buf_export = findExtension("EGL_MESA_image_dma_buf_export"_s);
@@ -118,6 +120,14 @@ GLDisplay::GLDisplay(EGLDisplay eglDisplay)
     m_extensions.ANDROID_get_native_client_buffer = findExtension("EGL_ANDROID_get_native_client_buffer"_s);
     m_extensions.ANDROID_image_native_buffer = findExtension("EGL_ANDROID_image_native_buffer"_s);
 #endif
+}
+
+void GLDisplay::didCreateContext()
+{
+    if (!m_extensions.ANDROID_blob_cache || !GLShaderCache::singleton().isEnabled() || m_didInitializeShaderCache.exchange(true))
+        return;
+
+    GLShaderCache::singleton().initializeForDisplay(m_display);
 }
 
 void GLDisplay::terminate()

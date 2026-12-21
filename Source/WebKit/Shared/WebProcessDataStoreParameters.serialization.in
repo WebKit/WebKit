@@ -41,4 +41,7 @@
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
     bool isOptInCookiePartitioningEnabled;
 #endif
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    std::optional<WebCore::SharedMemoryHandle> glShaderCacheFileHandle;
+#endif
 };

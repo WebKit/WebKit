@@ -33,6 +33,10 @@
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 
+#if PLATFORM(GTK) || PLATFORM(WPE)
+#include <WebCore/SharedMemory.h>
+#endif
+
 namespace WebKit {
 
 struct WebProcessDataStoreParameters {
@@ -58,6 +62,9 @@ struct WebProcessDataStoreParameters {
     bool trackingPreventionEnabled { false };
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
     bool isOptInCookiePartitioningEnabled { false };
+#endif
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    std::optional<WebCore::SharedMemory::Handle> glShaderCacheFileHandle;
 #endif
 };
 
