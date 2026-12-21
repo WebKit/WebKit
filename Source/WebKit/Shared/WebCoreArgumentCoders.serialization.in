@@ -5456,6 +5456,12 @@ header: <WebCore/WritingToolsTypes.h>
 header: <WebCore/WritingToolsTypes.h>
 enum class WebCore::WritingTools::IsForProofreadingReview : bool;
 
+header: <WebCore/WritingToolsTypes.h>
+[CustomHeader] enum class WebCore::WritingTools::ContextScope : uint8_t {
+    SelectionParagraphs,
+    EntireEditableContent
+};
+
 using WebCore::WritingTools::SessionID = WTF::UUID;
 
 header: <WebCore/WritingToolsTypes.h>

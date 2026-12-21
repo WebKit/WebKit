@@ -1966,6 +1966,7 @@ def headers_for_type(type, for_implementation_file=False):
         'WebCore::WritingTools::Context': ['<WebCore/WritingToolsTypes.h>'],
         'WebCore::WritingTools::ContextID': ['<WebCore/WritingToolsTypes.h>'],
         'WebCore::WritingTools::Action': ['<WebCore/WritingToolsTypes.h>'],
+        'WebCore::WritingTools::ContextScope': ['<WebCore/WritingToolsTypes.h>'],
         'WebCore::WritingTools::TextSuggestion': ['<WebCore/WritingToolsTypes.h>'],
         'WebCore::WritingTools::Behavior': ['<WebCore/WritingToolsTypes.h>'],
         'WebCore::WritingTools::Session': ['<WebCore/WritingToolsTypes.h>'],

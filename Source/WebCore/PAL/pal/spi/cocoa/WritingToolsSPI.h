@@ -74,6 +74,15 @@ typedef NS_ENUM(NSInteger, WTRequestedTool) {
 
 // MARK: WTContext
 
+#ifndef WT_CONTEXT_SCOPE_DEFINED
+#define WT_CONTEXT_SCOPE_DEFINED
+typedef NS_ENUM(NSInteger, WTContextScope) {
+    WTContextScopeUserSelection = 0,
+    WTContextScopeFullDocument = 1,
+    WTContextScopeVisibleArea = 2,
+};
+#endif
+
 @protocol WTTextViewDelegate_Proposed_v1;
 @protocol WTTextViewDelegate;
 
@@ -245,6 +254,9 @@ typedef NS_ENUM(NSInteger, WTAction) {
 @property (readonly, nonatomic) BOOL includesTextListMarkers;
 
 #endif
+
+@optional
+- (void)requestContextsForScope:(WTContextScope)scope completion:(void (^)(NSArray<WTContext *> *))completion;
 
 @end
 

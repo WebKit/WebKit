@@ -12017,6 +12017,13 @@ inline static NSString *extendSelectionCommand(UITextLayoutDirection direction)
     [_webView.get() willBeginWritingToolsSession:session requestContexts:completion];
 }
 
+#if defined(WT_CONTEXT_SCOPE_DEFINED)
+- (void)requestContextsForScope:(WTContextScope)scope completion:(void (^)(NSArray<WTContext *> *))completion
+{
+    [_webView.get() requestContextsForScope:scope completion:completion];
+}
+#endif
+
 - (void)willBeginWritingToolsSession:(WTSession *)session forProofreadingReview:(BOOL)proofreadingReview requestContexts:(void (^)(NSArray<WTContext *> *))completion
 {
     // FIXME - Staging: rdar://170159369
