@@ -56,16 +56,18 @@
         popup.postMessage("embedCrossSiteIframe", thirdPartyOrigin);
         testPassed(await message);
 
+        const hasCookie = cookies => cookies.includes("document.cookie == firstPartyCookie=value") && cookies.includes('"firstPartyCookie":"value"');
+
         let cookies;
         for (let attempt = 0; attempt < 20; ++attempt) {
             cookies = await cookiesInThirdPartyFrame();
-            if (cookies.includes("firstPartyCookie=value"))
+            if (hasCookie(cookies))
                 break;
             await new Promise(resolve => setTimeout(resolve, 100));
         }
 
         debug("After the user gesture in the popup's cross-site iframe:");
-        if (cookies.includes("firstPartyCookie=value"))
+        if (hasCookie(cookies))
             testPassed(cookies);
         else
             testFailed(cookies);
