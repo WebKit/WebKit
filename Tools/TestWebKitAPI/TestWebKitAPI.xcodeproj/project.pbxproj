@@ -629,6 +629,7 @@
 				WebKit/WKWebView/ImageServicesMenuTests.swift,
 				WebKit/WKWebView/IndexedDBFileName.swift,
 				WebKit/WKWebView/IndexedDBPersistenceTests.swift,
+				WebKit/WKWebView/IndexedDBSuspendImminentlyTests.swift,
 				WebKit/WKWebView/IndexedDBTempFileSize.swift,
 				WebKit/WKWebView/LayoutModeTests.swift,
 				WebKit/WKWebView/NavigationResponseProcessSwapTests.swift,
