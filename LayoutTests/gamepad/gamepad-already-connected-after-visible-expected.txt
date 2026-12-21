@@ -1,0 +1,5 @@
+Gamepad connected.
+Gamepad disconnected.
+Gamepad visible after reconnecting: true
+Gamepad disconnected again. getGamepads()[0]: null
+

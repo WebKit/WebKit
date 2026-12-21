@@ -1,0 +1,55 @@
+<head>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+
+function log(msg)
+{
+    document.getElementById("logger").innerHTML += msg + "<br>";
+}
+
+function waitForEvent(type)
+{
+    return new Promise(resolve => addEventListener(type, resolve, { once: true }));
+}
+
+async function waitForGamepadAtIndex(index)
+{
+    for (let i = 0; i < 100; ++i) {
+        if (navigator.getGamepads()[index])
+            return true;
+        await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    return false;
+}
+
+async function runTest()
+{
+    testRunner.setMockGamepadDetails(0, "Test Joystick", "", 2, 2, false);
+    let connected = waitForEvent("gamepadconnected");
+    testRunner.connectMockGamepad(0);
+    await connected;
+    log("Gamepad connected.");
+
+    let disconnected = waitForEvent("gamepaddisconnected");
+    testRunner.disconnectMockGamepad(0);
+    await disconnected;
+    log("Gamepad disconnected.");
+
+    const gamepadWasConnected = true;
+    testRunner.setMockGamepadDetails(0, "Test Joystick", "", 2, 2, false, gamepadWasConnected);
+    testRunner.connectMockGamepad(0);
+    log("Gamepad visible after reconnecting: " + await waitForGamepadAtIndex(0));
+
+    disconnected = waitForEvent("gamepaddisconnected");
+    testRunner.disconnectMockGamepad(0);
+    await disconnected;
+    log("Gamepad disconnected again. getGamepads()[0]: " + navigator.getGamepads()[0]);
+
+    testRunner.notifyDone();
+}
+</script>
+</head>
+<body onload="runTest();">
+<div id="logger"></div>
+</body>
