@@ -2603,6 +2603,7 @@ TEST(ProcessSwap, SessionStorage)
 
         RetainPtr webViewConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
         [webViewConfiguration setProcessPool:processPool.get()];
+        [webViewConfiguration setWebsiteDataStore:[WKWebsiteDataStore nonPersistentDataStore]];
         RetainPtr handler = adoptNS([[PSONScheme alloc] init]);
         [handler addMappingFromURLString:@"pson://www.webkit.org/main.html" toData:sessionStorageTestBytes];
         [webViewConfiguration setURLSchemeHandler:handler.get() forURLScheme:@"PSON"];
