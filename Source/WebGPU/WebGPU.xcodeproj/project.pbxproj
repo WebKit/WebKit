@@ -278,6 +278,100 @@
 		6469478598FF93E1DB6A49B4 /* CAPIConversions.h in Headers */ = {isa = PBXBuildFile; fileRef = 1200F6945D158EA8B6CDD818 /* CAPIConversions.h */; };
 		291E077B5B26E574F2F1EBBB /* CAPIFutures.h in Headers */ = {isa = PBXBuildFile; fileRef = 2D17738E2B1EB88E735833C6 /* CAPIFutures.h */; };
 		1BAE0AF932075C6734283F13 /* WebGPUCppConversions.h in Headers */ = {isa = PBXBuildFile; fileRef = 83EC38181D0F6A5B9E6D5F46 /* WebGPUCppConversions.h */; };
+		E78E495AB6E670EFE9273421 /* AliasAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A73723B963148ECB618BC6 /* AliasAnalysis.swift */; };
+		E720E7CC81254F5D11166F38 /* AttributeValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E75380BA9757AD18E795B4C6 /* AttributeValidator.swift */; };
+		E7BFDAA79F9447F630173C14 /* BoundsCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7FE1D0A0DA22A63A97230CA /* BoundsCheck.swift */; };
+		E7E4C802186815FB5351B67A /* CallGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7C62C2E199CDE1B4B23952F /* CallGraph.swift */; };
+		E7642983870EAA142FB82A87 /* CompilationMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B6DE114C05C3EDC203C8D5 /* CompilationMessage.swift */; };
+		E7D1082C44A81B8B6BEE019C /* ConstantFunctions+Numeric.swift in Sources */ = {isa = PBXBuildFile; fileRef = E796F726E68040CB819AEE1E /* ConstantFunctions+Numeric.swift */; };
+		E75DC5D25796193FE6915B45 /* ConstantFunctions+Operators.swift in Sources */ = {isa = PBXBuildFile; fileRef = E79551EDB789EBE7B51F4E5A /* ConstantFunctions+Operators.swift */; };
+		E78304AD24E017416F742544 /* ConstantFunctions+Packing.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7408FEDC0D6A9D229416331 /* ConstantFunctions+Packing.swift */; };
+		E7A6EDD2C49C0C8D01579B73 /* ConstantFunctions+Validation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E753B95DF19C7D147153A7E1 /* ConstantFunctions+Validation.swift */; };
+		E715B294056C313F08FD1D09 /* ConstantFunctions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E75984B8F5903327EB9A4E9A /* ConstantFunctions.swift */; };
+		E771464B8F328FA316C13AB3 /* ConstantValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = E75A79748528D639C4A9C515 /* ConstantValue.swift */; };
+		E7117D3A40DBFA164DF422D3 /* Constraints.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D30E2A2EF3572E7E8364D7 /* Constraints.swift */; };
+		E7F191D6F1AF01BCCCC55287 /* ContextProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D3E609690178118E6D8479 /* ContextProvider.swift */; };
+		E7CD006B544D7BA48E09477C /* EntryPointRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D9A5025EBC725DA2410C14 /* EntryPointRewriter.swift */; };
+		E70B507D7F34082D6365AB19 /* Evaluate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7DDC064F733FF40AFA8BFAB /* Evaluate.swift */; };
+		E7695D55B329AB8A465FACE3 /* EvaluationOrderRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E75E11498409E34C7792360A /* EvaluationOrderRewriter.swift */; };
+		E708CDCBD153DDEB6124E3E9 /* GlobalSorting.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7674D00AAE9835C6088CC3C /* GlobalSorting.swift */; };
+		E7612E8913621045C75A26E2 /* GlobalVariableRewriter+Callees.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D59F09530907AB23751ED5 /* GlobalVariableRewriter+Callees.swift */; };
+		E7E41763A50C25CD56CC297F /* GlobalVariableRewriter+DefaultLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7EAD0B94C610788ECC014AE /* GlobalVariableRewriter+DefaultLayout.swift */; };
+		E743BF06D2BA974E587E062D /* GlobalVariableRewriter+ExplicitLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7F4B984EADF61E727063563 /* GlobalVariableRewriter+ExplicitLayout.swift */; };
+		E7011495B7F04FDB905C6962 /* GlobalVariableRewriter+Globals.swift in Sources */ = {isa = PBXBuildFile; fileRef = E71557B6D67BE060D1EAD397 /* GlobalVariableRewriter+Globals.swift */; };
+		E7FEBBAB48BC4B0550D4DEE4 /* GlobalVariableRewriter+Initialization.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7365EC6B531BADF617E92B1 /* GlobalVariableRewriter+Initialization.swift */; };
+		E76C068047260B15F8D1D70C /* GlobalVariableRewriter+LayoutValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E764555AEB19EA737F54E920 /* GlobalVariableRewriter+LayoutValidation.swift */; };
+		E7F5718E57677B4203FEF159 /* GlobalVariableRewriter+Packing.swift in Sources */ = {isa = PBXBuildFile; fileRef = E788CA234974836B51F65E7A /* GlobalVariableRewriter+Packing.swift */; };
+		E7CF868D7361240891989B46 /* GlobalVariableRewriter+Reads.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7E095FE9CA898651E15310B /* GlobalVariableRewriter+Reads.swift */; };
+		E783B2384ECA2EDA7F1A90C9 /* GlobalVariableRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7C92BF085D25242A9661287 /* GlobalVariableRewriter.swift */; };
+		E703A4F7A6F87276CE2DCCA8 /* IOValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E797CC6E52481E19233922BA /* IOValidator.swift */; };
+		E73F917E0BF16BE2735A4041 /* Lexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E727E4729697D770D90FF3A8 /* Lexer.swift */; };
+		E7A574B661474A8D7B6F6AAE /* MangleNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7975372FECA8B56C6174E6F /* MangleNames.swift */; };
+		E7AA24F293FD6B4A35E99A3C /* MinBindingSizeWriteBack.swift in Sources */ = {isa = PBXBuildFile; fileRef = E79D2877E62D299AE1BA430F /* MinBindingSizeWriteBack.swift */; };
+		E7B7BFF0231195192A53A975 /* ModuleState.swift in Sources */ = {isa = PBXBuildFile; fileRef = E793E937C97911B16E567F1E /* ModuleState.swift */; };
+		E7CB9DB57A268CA4FBED0C1D /* Overload.swift in Sources */ = {isa = PBXBuildFile; fileRef = E702B602E640A2C72F4A0A0B /* Overload.swift */; };
+		E79ABB967F7A8FD572ACEBA6 /* Parser+Declarations.swift in Sources */ = {isa = PBXBuildFile; fileRef = E71281E616EEFF54A1434039 /* Parser+Declarations.swift */; };
+		E7C3DA7BDB4DDCBF01BCECE9 /* Parser+Expressions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7577A7CFF402FFB3293D1D4 /* Parser+Expressions.swift */; };
+		E75D5444A77B0176545B840D /* Parser+Statements.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7859E2B521D58F53DD2B726 /* Parser+Statements.swift */; };
+		E77AE071E83AD7E3E0662162 /* Parser.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7756C8FCEEC8E4F834B3058 /* Parser.swift */; };
+		E796BCAAB01948A44D81660D /* PipelineConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7949046896D00CCA888F473 /* PipelineConstants.swift */; };
+		E77C26C045F18FA79178EC4D /* PointerRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7817C9550E82DE8A3D596DE /* PointerRewriter.swift */; };
+		E746574253B192EE62D6373C /* Reflection.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7968E8CF927B1D91FB37EF4 /* Reflection.swift */; };
+		E7DBE672C7B51544B503D345 /* SourceSpan.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7FEAC37696BBAA62A09E032 /* SourceSpan.swift */; };
+		E71E67D453755532B7EC924E /* Token.swift in Sources */ = {isa = PBXBuildFile; fileRef = E79EF90E0C71D61C939C2693 /* Token.swift */; };
+		E7FFADA3C4029415FFE9EA4E /* TypeCheck+Calls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E74271DCE45CA281337A999D /* TypeCheck+Calls.swift */; };
+		E7586578F2D682842A8A55DB /* TypeCheck+Declarations.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7C6691BB19D02BCFEBBE267 /* TypeCheck+Declarations.swift */; };
+		E77EB48DE73FA69075891CDE /* TypeCheck+Expressions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70CB51ED8DA69E497F989B4 /* TypeCheck+Expressions.swift */; };
+		E79C87594F441979A35C4FA4 /* TypeCheck+Statements.swift in Sources */ = {isa = PBXBuildFile; fileRef = E79F4622612507907CB98AEA /* TypeCheck+Statements.swift */; };
+		E7EC50127E1A56ABC9DCADB5 /* TypeCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = E777DC6ECD6C90192368F57D /* TypeCheck.swift */; };
+		E798F565CE93AC8F8B4BE0D3 /* TypeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A9594EBA6476B1F9B083F7 /* TypeStore.swift */; };
+		E79C760E9DC074EE4D88935B /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = E78FEEF5CA146A478E911FE6 /* Types.swift */; };
+		E724CAFD607B03AF64E83D8B /* UniformityAnalysis+Expressions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7F0EBD760F32E9A79388CF9 /* UniformityAnalysis+Expressions.swift */; };
+		E7A5D866028C735B74C8E73B /* UniformityAnalysis+Statements.swift in Sources */ = {isa = PBXBuildFile; fileRef = E75471AFCDC2BE5CC2F63318 /* UniformityAnalysis+Statements.swift */; };
+		E70E9C5F3B61C9911C39B16C /* UniformityAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A9FB90791CBDA917633A7E /* UniformityAnalysis.swift */; };
+		E72EE12F335EF2E9B136F975 /* VisibilityValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E752A9EEE94F45D7EDC88E15 /* VisibilityValidator.swift */; };
+		E7B801BBC49697CD1B02D553 /* WGSL.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7CF5F443740D33211691D3F /* WGSL.swift */; };
+		E7FEE6A3CAF0D3D21269AF8C /* WGSLEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = E726B35425989C091A409B7F /* WGSLEnums.swift */; };
+		E7CAB00232B3FB60D1D0F1F1 /* WGSLFatal.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70F7225B0E6FFA820DA175D /* WGSLFatal.swift */; };
+		E7BEA753C22BE71AE176AA4F /* WGSLShaderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7DF272850240F0001C05273 /* WGSLShaderModule.swift */; };
+		E7D31C4A2257D3C09054109F /* ASTAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7DD116C8683465F3B0F1F8F /* ASTAttributes.swift */; };
+		E7B79F46B88FD00C82A75913 /* ASTDeclarations.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7C50A0C8C843251221FBE72 /* ASTDeclarations.swift */; };
+		E703377FC1AF829F61B6FD7F /* ASTExpressions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E72DD5081B4ABDB52D7C0599 /* ASTExpressions.swift */; };
+		E7F63629CAE3219FD1EA10CE /* ASTIdentifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = E78DA94A8DFD46549AA74F31 /* ASTIdentifier.swift */; };
+		E710920EBE6A95B066673E76 /* ASTNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7BBC5679F2EFFAF9B5EA5C1 /* ASTNode.swift */; };
+		E76D38F2835D217991069F77 /* ASTScopedVisitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7968946B9042BD51A94E271 /* ASTScopedVisitor.swift */; };
+		E79F3E7E77811D4CD26C816F /* ASTStatements.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B8A96B86C85FF9C6699D32 /* ASTStatements.swift */; };
+		E722E7FECF7085C91B54F0A0 /* ASTStringDumper.swift in Sources */ = {isa = PBXBuildFile; fileRef = E782AAE0EBBC0C54642E94FA /* ASTStringDumper.swift */; };
+		E7FCF4B6A1364B41B217BC0A /* ASTVisitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E779F49E38FB6ECA2AFD7DBA /* ASTVisitor.swift */; };
+		E78ED65288DC7C25EEB9B2F2 /* IRStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D21E263A50C065F71ED92D /* IRStorage.swift */; };
+		E7B71C6B811E1ABA5ACA0B78 /* BinaryEmission.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D6F3E4C69F75BBF261AE15 /* BinaryEmission.swift */; };
+		E7160DBA5F915CA845501B36 /* MSLWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7307B623052CFDE4721E8DE /* MSLWriter.swift */; };
+		E72A61D736AA5E4A77A72FA8 /* MTLWorkarounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7CE655603942F7C177EBDB4 /* MTLWorkarounds.swift */; };
+		E7A74F20872D8B208DD0ACB8 /* MetalCodeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7987AF716A45160D7895353 /* MetalCodeGenerator.swift */; };
+		E7103ECFE3168307D57DAC80 /* MetalFunctionWriter+Builtins.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7263FD1B68308F124CECA4D /* MetalFunctionWriter+Builtins.swift */; };
+		E79ECDD50D6174806654317B /* MetalFunctionWriter+Declarations.swift in Sources */ = {isa = PBXBuildFile; fileRef = E78030D69DF1A8B858F83F9B /* MetalFunctionWriter+Declarations.swift */; };
+		E776C153D88FFC01590469E3 /* MetalFunctionWriter+Expressions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7095E335E9AFA2FEDE1FC9A /* MetalFunctionWriter+Expressions.swift */; };
+		E74969A993A1F855B7719ACA /* MetalFunctionWriter+Helpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E762B35F01DBB80D45DA18C6 /* MetalFunctionWriter+Helpers.swift */; };
+		E7DD45F84BDA4E5708FB4901 /* MetalFunctionWriter+Statements.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7E65F6D73D06BF4C98FE8A4 /* MetalFunctionWriter+Statements.swift */; };
+		E719CB918C8E48C998FC5560 /* MetalFunctionWriter+Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7E3C00EE5BA76F9F90D081A /* MetalFunctionWriter+Types.swift */; };
+		E7A5E66DCE945CE8B61027F2 /* MetalFunctionWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7CFFF82E4FE87818B24F290 /* MetalFunctionWriter.swift */; };
+		E7DD01486165440642D9F4DB /* ByteSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7E62695DF4AE2B2140B4988 /* ByteSink.swift */; };
+		E78F0C0C3BE9B2F2941108A0 /* ByteSize.swift in Sources */ = {isa = PBXBuildFile; fileRef = E770AECFDF9150598DCCEA5F /* ByteSize.swift */; };
+		E7024CB70EAA4F4753FF5507 /* CodeUnits.swift in Sources */ = {isa = PBXBuildFile; fileRef = E78F73F90D5FFF11ABB0185C /* CodeUnits.swift */; };
+		E761EA1320EE2BD6E3292308 /* ConstEvalArithmetic.swift in Sources */ = {isa = PBXBuildFile; fileRef = E73E2B2E47AB635A8A8F9229 /* ConstEvalArithmetic.swift */; };
+		E7B623B866D605F20CAA2C41 /* Containers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E792075EA405BA43999689A0 /* Containers.swift */; };
+		E7FA7B0BA7551E3C6B692639 /* Half.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7BB0E2C60B54150275154DF /* Half.swift */; };
+		E7159ED898DE831EF9DA8895 /* LibM.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A24115B48863A8D5349949 /* LibM.swift */; };
+		E76F4388711DFF258508E2D3 /* MessageText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7C8EE7F6819FAE5BF274A07 /* MessageText.swift */; };
+		E764630EF968B40F09CDEE78 /* NumberParsing.swift in Sources */ = {isa = PBXBuildFile; fileRef = E77F2689204CDA800BFB89A6 /* NumberParsing.swift */; };
+		E75C37FA44BE8E1F465600FE /* RecursionBudget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E72113357AEB46EA2C5063B1 /* RecursionBudget.swift */; };
+		E76D81AE9821AB8444CC34C3 /* WTFHashTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7547DA81F8C573D55DFDB85 /* WTFHashTable.swift */; };
+		E75926137C15868D089D3C47 /* WTFNumberFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7C693FCF052E7A590603306 /* WTFNumberFormat.swift */; };
+		E76FA79413DF45A7EB75CA6D /* TypeDeclarations.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7BE208A3EAE49CE3A53C620 /* TypeDeclarations.swift */; };
+		E7D4F11FBC122DF2EEA7DF88 /* WGSLBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7CB0A5C63093BAF5173A8AF /* WGSLBridge.swift */; };
+		E7D980837365D556B04B14AB /* WGSLModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = E724C440980A87915BE45509 /* WGSLModule.mm */; };
+		E76A55DEEBF90F18555EB088 /* WGSLInterop.h in Headers */ = {isa = PBXBuildFile; fileRef = E7D57286CB60B91C8623D359 /* WGSLInterop.h */; };
+		E7A16119B0021C82FEB47589 /* WGSLModule.h in Headers */ = {isa = PBXBuildFile; fileRef = E761F915F92E180F1DAE953E /* WGSLModule.h */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
@@ -335,6 +429,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 1CA5B4F02A6F28C400E5F297;
 			remoteInfo = wgslfuzz;
+		};
+		E7C22D0A3AE0C077E6A4B27F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1CEBD7DA2716AFBA00A5254D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E71322BD8E5A3ACDF3D63148;
+			remoteInfo = WGSLSwift;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -664,6 +765,103 @@
 		1200F6945D158EA8B6CDD818 /* CAPIConversions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CAPIConversions.h; sourceTree = "<group>"; };
 		2D17738E2B1EB88E735833C6 /* CAPIFutures.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CAPIFutures.h; sourceTree = "<group>"; };
 		83EC38181D0F6A5B9E6D5F46 /* WebGPUCppConversions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebGPUCppConversions.h; sourceTree = "<group>"; };
+		E7DD116C8683465F3B0F1F8F /* ASTAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ASTAttributes.swift"; sourceTree = "<group>"; };
+		E7C50A0C8C843251221FBE72 /* ASTDeclarations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ASTDeclarations.swift"; sourceTree = "<group>"; };
+		E72DD5081B4ABDB52D7C0599 /* ASTExpressions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ASTExpressions.swift"; sourceTree = "<group>"; };
+		E78DA94A8DFD46549AA74F31 /* ASTIdentifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ASTIdentifier.swift"; sourceTree = "<group>"; };
+		E7BBC5679F2EFFAF9B5EA5C1 /* ASTNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ASTNode.swift"; sourceTree = "<group>"; };
+		E7968946B9042BD51A94E271 /* ASTScopedVisitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ASTScopedVisitor.swift"; sourceTree = "<group>"; };
+		E7B8A96B86C85FF9C6699D32 /* ASTStatements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ASTStatements.swift"; sourceTree = "<group>"; };
+		E782AAE0EBBC0C54642E94FA /* ASTStringDumper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ASTStringDumper.swift"; sourceTree = "<group>"; };
+		E779F49E38FB6ECA2AFD7DBA /* ASTVisitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ASTVisitor.swift"; sourceTree = "<group>"; };
+		E7A73723B963148ECB618BC6 /* AliasAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AliasAnalysis.swift"; sourceTree = "<group>"; };
+		E75380BA9757AD18E795B4C6 /* AttributeValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AttributeValidator.swift"; sourceTree = "<group>"; };
+		E7D6F3E4C69F75BBF261AE15 /* BinaryEmission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BinaryEmission.swift"; sourceTree = "<group>"; };
+		E7FE1D0A0DA22A63A97230CA /* BoundsCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoundsCheck.swift"; sourceTree = "<group>"; };
+		E7E62695DF4AE2B2140B4988 /* ByteSink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ByteSink.swift"; sourceTree = "<group>"; };
+		E770AECFDF9150598DCCEA5F /* ByteSize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ByteSize.swift"; sourceTree = "<group>"; };
+		E7C62C2E199CDE1B4B23952F /* CallGraph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CallGraph.swift"; sourceTree = "<group>"; };
+		E78F73F90D5FFF11ABB0185C /* CodeUnits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CodeUnits.swift"; sourceTree = "<group>"; };
+		E7B6DE114C05C3EDC203C8D5 /* CompilationMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CompilationMessage.swift"; sourceTree = "<group>"; };
+		E73E2B2E47AB635A8A8F9229 /* ConstEvalArithmetic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConstEvalArithmetic.swift"; sourceTree = "<group>"; };
+		E796F726E68040CB819AEE1E /* ConstantFunctions+Numeric.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConstantFunctions+Numeric.swift"; sourceTree = "<group>"; };
+		E79551EDB789EBE7B51F4E5A /* ConstantFunctions+Operators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConstantFunctions+Operators.swift"; sourceTree = "<group>"; };
+		E7408FEDC0D6A9D229416331 /* ConstantFunctions+Packing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConstantFunctions+Packing.swift"; sourceTree = "<group>"; };
+		E753B95DF19C7D147153A7E1 /* ConstantFunctions+Validation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConstantFunctions+Validation.swift"; sourceTree = "<group>"; };
+		E75984B8F5903327EB9A4E9A /* ConstantFunctions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConstantFunctions.swift"; sourceTree = "<group>"; };
+		E75A79748528D639C4A9C515 /* ConstantValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConstantValue.swift"; sourceTree = "<group>"; };
+		E7D30E2A2EF3572E7E8364D7 /* Constraints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Constraints.swift"; sourceTree = "<group>"; };
+		E792075EA405BA43999689A0 /* Containers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Containers.swift"; sourceTree = "<group>"; };
+		E7D3E609690178118E6D8479 /* ContextProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ContextProvider.swift"; sourceTree = "<group>"; };
+		E7D9A5025EBC725DA2410C14 /* EntryPointRewriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EntryPointRewriter.swift"; sourceTree = "<group>"; };
+		E7DDC064F733FF40AFA8BFAB /* Evaluate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Evaluate.swift"; sourceTree = "<group>"; };
+		E75E11498409E34C7792360A /* EvaluationOrderRewriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EvaluationOrderRewriter.swift"; sourceTree = "<group>"; };
+		E7674D00AAE9835C6088CC3C /* GlobalSorting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlobalSorting.swift"; sourceTree = "<group>"; };
+		E7D59F09530907AB23751ED5 /* GlobalVariableRewriter+Callees.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlobalVariableRewriter+Callees.swift"; sourceTree = "<group>"; };
+		E7EAD0B94C610788ECC014AE /* GlobalVariableRewriter+DefaultLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlobalVariableRewriter+DefaultLayout.swift"; sourceTree = "<group>"; };
+		E7F4B984EADF61E727063563 /* GlobalVariableRewriter+ExplicitLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlobalVariableRewriter+ExplicitLayout.swift"; sourceTree = "<group>"; };
+		E71557B6D67BE060D1EAD397 /* GlobalVariableRewriter+Globals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlobalVariableRewriter+Globals.swift"; sourceTree = "<group>"; };
+		E7365EC6B531BADF617E92B1 /* GlobalVariableRewriter+Initialization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlobalVariableRewriter+Initialization.swift"; sourceTree = "<group>"; };
+		E764555AEB19EA737F54E920 /* GlobalVariableRewriter+LayoutValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlobalVariableRewriter+LayoutValidation.swift"; sourceTree = "<group>"; };
+		E788CA234974836B51F65E7A /* GlobalVariableRewriter+Packing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlobalVariableRewriter+Packing.swift"; sourceTree = "<group>"; };
+		E7E095FE9CA898651E15310B /* GlobalVariableRewriter+Reads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlobalVariableRewriter+Reads.swift"; sourceTree = "<group>"; };
+		E7C92BF085D25242A9661287 /* GlobalVariableRewriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlobalVariableRewriter.swift"; sourceTree = "<group>"; };
+		E7BB0E2C60B54150275154DF /* Half.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Half.swift"; sourceTree = "<group>"; };
+		E797CC6E52481E19233922BA /* IOValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "IOValidator.swift"; sourceTree = "<group>"; };
+		E7D21E263A50C065F71ED92D /* IRStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "IRStorage.swift"; sourceTree = "<group>"; };
+		E727E4729697D770D90FF3A8 /* Lexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Lexer.swift"; sourceTree = "<group>"; };
+		E7A24115B48863A8D5349949 /* LibM.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibM.swift"; sourceTree = "<group>"; };
+		E7307B623052CFDE4721E8DE /* MSLWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MSLWriter.swift"; sourceTree = "<group>"; };
+		E7CE655603942F7C177EBDB4 /* MTLWorkarounds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MTLWorkarounds.swift"; sourceTree = "<group>"; };
+		E7975372FECA8B56C6174E6F /* MangleNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MangleNames.swift"; sourceTree = "<group>"; };
+		E7C8EE7F6819FAE5BF274A07 /* MessageText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MessageText.swift"; sourceTree = "<group>"; };
+		E7987AF716A45160D7895353 /* MetalCodeGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetalCodeGenerator.swift"; sourceTree = "<group>"; };
+		E7263FD1B68308F124CECA4D /* MetalFunctionWriter+Builtins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetalFunctionWriter+Builtins.swift"; sourceTree = "<group>"; };
+		E78030D69DF1A8B858F83F9B /* MetalFunctionWriter+Declarations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetalFunctionWriter+Declarations.swift"; sourceTree = "<group>"; };
+		E7095E335E9AFA2FEDE1FC9A /* MetalFunctionWriter+Expressions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetalFunctionWriter+Expressions.swift"; sourceTree = "<group>"; };
+		E762B35F01DBB80D45DA18C6 /* MetalFunctionWriter+Helpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetalFunctionWriter+Helpers.swift"; sourceTree = "<group>"; };
+		E7E65F6D73D06BF4C98FE8A4 /* MetalFunctionWriter+Statements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetalFunctionWriter+Statements.swift"; sourceTree = "<group>"; };
+		E7E3C00EE5BA76F9F90D081A /* MetalFunctionWriter+Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetalFunctionWriter+Types.swift"; sourceTree = "<group>"; };
+		E7CFFF82E4FE87818B24F290 /* MetalFunctionWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetalFunctionWriter.swift"; sourceTree = "<group>"; };
+		E79D2877E62D299AE1BA430F /* MinBindingSizeWriteBack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MinBindingSizeWriteBack.swift"; sourceTree = "<group>"; };
+		E793E937C97911B16E567F1E /* ModuleState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ModuleState.swift"; sourceTree = "<group>"; };
+		E77F2689204CDA800BFB89A6 /* NumberParsing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NumberParsing.swift"; sourceTree = "<group>"; };
+		E702B602E640A2C72F4A0A0B /* Overload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Overload.swift"; sourceTree = "<group>"; };
+		E71281E616EEFF54A1434039 /* Parser+Declarations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Parser+Declarations.swift"; sourceTree = "<group>"; };
+		E7577A7CFF402FFB3293D1D4 /* Parser+Expressions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Parser+Expressions.swift"; sourceTree = "<group>"; };
+		E7859E2B521D58F53DD2B726 /* Parser+Statements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Parser+Statements.swift"; sourceTree = "<group>"; };
+		E7756C8FCEEC8E4F834B3058 /* Parser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Parser.swift"; sourceTree = "<group>"; };
+		E7949046896D00CCA888F473 /* PipelineConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PipelineConstants.swift"; sourceTree = "<group>"; };
+		E7817C9550E82DE8A3D596DE /* PointerRewriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PointerRewriter.swift"; sourceTree = "<group>"; };
+		E72113357AEB46EA2C5063B1 /* RecursionBudget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecursionBudget.swift"; sourceTree = "<group>"; };
+		E7968E8CF927B1D91FB37EF4 /* Reflection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Reflection.swift"; sourceTree = "<group>"; };
+		E7FEAC37696BBAA62A09E032 /* SourceSpan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SourceSpan.swift"; sourceTree = "<group>"; };
+		E79EF90E0C71D61C939C2693 /* Token.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Token.swift"; sourceTree = "<group>"; };
+		E74271DCE45CA281337A999D /* TypeCheck+Calls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TypeCheck+Calls.swift"; sourceTree = "<group>"; };
+		E7C6691BB19D02BCFEBBE267 /* TypeCheck+Declarations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TypeCheck+Declarations.swift"; sourceTree = "<group>"; };
+		E70CB51ED8DA69E497F989B4 /* TypeCheck+Expressions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TypeCheck+Expressions.swift"; sourceTree = "<group>"; };
+		E79F4622612507907CB98AEA /* TypeCheck+Statements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TypeCheck+Statements.swift"; sourceTree = "<group>"; };
+		E777DC6ECD6C90192368F57D /* TypeCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TypeCheck.swift"; sourceTree = "<group>"; };
+		E7BE208A3EAE49CE3A53C620 /* TypeDeclarations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TypeDeclarations.swift"; sourceTree = "<group>"; };
+		E7A9594EBA6476B1F9B083F7 /* TypeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TypeStore.swift"; sourceTree = "<group>"; };
+		E78FEEF5CA146A478E911FE6 /* Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Types.swift"; sourceTree = "<group>"; };
+		E7F0EBD760F32E9A79388CF9 /* UniformityAnalysis+Expressions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UniformityAnalysis+Expressions.swift"; sourceTree = "<group>"; };
+		E75471AFCDC2BE5CC2F63318 /* UniformityAnalysis+Statements.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UniformityAnalysis+Statements.swift"; sourceTree = "<group>"; };
+		E7A9FB90791CBDA917633A7E /* UniformityAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UniformityAnalysis.swift"; sourceTree = "<group>"; };
+		E752A9EEE94F45D7EDC88E15 /* VisibilityValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VisibilityValidator.swift"; sourceTree = "<group>"; };
+		E7CF5F443740D33211691D3F /* WGSL.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WGSL.swift"; sourceTree = "<group>"; };
+		E7CB0A5C63093BAF5173A8AF /* WGSLBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WGSLBridge.swift"; sourceTree = "<group>"; };
+		E726B35425989C091A409B7F /* WGSLEnums.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WGSLEnums.swift"; sourceTree = "<group>"; };
+		E70F7225B0E6FFA820DA175D /* WGSLFatal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WGSLFatal.swift"; sourceTree = "<group>"; };
+		E7D57286CB60B91C8623D359 /* WGSLInterop.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "WGSLInterop.h"; sourceTree = "<group>"; };
+		E761F915F92E180F1DAE953E /* WGSLModule.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "WGSLModule.h"; sourceTree = "<group>"; };
+		E724C440980A87915BE45509 /* WGSLModule.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = "WGSLModule.mm"; sourceTree = "<group>"; };
+		E7DF272850240F0001C05273 /* WGSLShaderModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WGSLShaderModule.swift"; sourceTree = "<group>"; };
+		E79F7CA5B90E6793A902D656 /* WGSLSwift.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "WGSLSwift.xcconfig"; sourceTree = "<group>"; };
+		E7547DA81F8C573D55DFDB85 /* WTFHashTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFHashTable.swift"; sourceTree = "<group>"; };
+		E7C693FCF052E7A590603306 /* WTFNumberFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFNumberFormat.swift"; sourceTree = "<group>"; };
+		E75746713B3F22AD63808FCB /* libwgslswift.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libwgslswift.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		E755297F480D791AAB0323B9 /* swift.rb */ = {isa = PBXFileReference; lastKnownFileType = text.script.ruby; path = "swift.rb"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -708,6 +906,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E75A29E1C8DEBEA3F6ACC8C8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -729,6 +934,7 @@
 		1CEBD7E42716AFBA00A5254D /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				E75746713B3F22AD63808FCB /* libwgslswift.a */,
 				97FA1A7F29C085740052D650 /* wgslc */,
 				1CEBD7F22716B2CC00A5254D /* libwgsl.a */,
 				1CEBD7E32716AFBA00A5254D /* WebGPU.framework */,
@@ -851,6 +1057,10 @@
 				1CC0C8C9273A7D8900D0B481 /* WebGPU.modulemap */,
 				07607E0D2EFC966700A2F311 /* WebGPU_Private.modulemap */,
 				A1C0DE0100000000CAFE0002 /* WebGPUCAPIHandles.h */,
+				E7CB0A5C63093BAF5173A8AF /* WGSLBridge.swift */,
+				E7D57286CB60B91C8623D359 /* WGSLInterop.h */,
+				E761F915F92E180F1DAE953E /* WGSLModule.h */,
+				E724C440980A87915BE45509 /* WGSLModule.mm */,
 				DDE7487F2F7B4331008013AB /* WorkAround173516139.h */,
 				0D943C0D2C6571BC00D33BA5 /* XRBinding.h */,
 				0D943C0E2C6571BC00D33BA5 /* XRBinding.mm */,
@@ -870,71 +1080,128 @@
 				33EA185C27BC193D00A1DD52 /* AST */,
 				97296763299BFB72001C8BD4 /* generator */,
 				979240B1297018290050EA2C /* Metal */,
+				E7D022FE6C9262A3E5DE8191 /* Support */,
 				97CB27BF2F43C25F0024DD32 /* AliasAnalysis.cpp */,
 				97CB27BE2F43C25F0024DD32 /* AliasAnalysis.h */,
+				E7A73723B963148ECB618BC6 /* AliasAnalysis.swift */,
 				3AD0D2362988D3F90080D728 /* API.h */,
 				97A448A02AE3544800A4E147 /* AttributeValidator.cpp */,
 				97A4489F2AE3544800A4E147 /* AttributeValidator.h */,
+				E75380BA9757AD18E795B4C6 /* AttributeValidator.swift */,
 				977F5AC32B7A9EC000D05129 /* BoundsCheck.cpp */,
 				977F5AC22B7A9EC000D05129 /* BoundsCheck.h */,
+				E7FE1D0A0DA22A63A97230CA /* BoundsCheck.swift */,
 				9789C318297EA105009E9006 /* CallGraph.cpp */,
 				9789C319297EA105009E9006 /* CallGraph.h */,
+				E7C62C2E199CDE1B4B23952F /* CallGraph.swift */,
 				33EA186727BC1B1400A1DD52 /* CompilationMessage.cpp */,
 				33EA186527BC1AD500A1DD52 /* CompilationMessage.h */,
+				E7B6DE114C05C3EDC203C8D5 /* CompilationMessage.swift */,
 				977F5ABF2B73057700D05129 /* CompilationScope.cpp */,
 				977F5ABE2B73057700D05129 /* CompilationScope.h */,
 				1CEBD8042716BFAB00A5254D /* config.h */,
+				E796F726E68040CB819AEE1E /* ConstantFunctions+Numeric.swift */,
+				E79551EDB789EBE7B51F4E5A /* ConstantFunctions+Operators.swift */,
+				E7408FEDC0D6A9D229416331 /* ConstantFunctions+Packing.swift */,
+				E753B95DF19C7D147153A7E1 /* ConstantFunctions+Validation.swift */,
 				97E21C962A2512F7009CEB0E /* ConstantFunctions.h */,
+				E75984B8F5903327EB9A4E9A /* ConstantFunctions.swift */,
 				97E21C942A2512F7009CEB0E /* ConstantValue.cpp */,
 				97E21C952A2512F7009CEB0E /* ConstantValue.h */,
+				E75A79748528D639C4A9C515 /* ConstantValue.swift */,
 				97C36CFD29F1730000CFB379 /* Constraints.cpp */,
 				97C36CFC29F1730000CFB379 /* Constraints.h */,
+				E7D30E2A2EF3572E7E8364D7 /* Constraints.swift */,
 				978A9129298AB60200B37E5E /* ContextProvider.h */,
+				E7D3E609690178118E6D8479 /* ContextProvider.swift */,
 				978A912B298AB8EE00B37E5E /* ContextProviderInlines.h */,
 				979240C729769AC00050EA2C /* EntryPointRewriter.cpp */,
 				979240C629769AC00050EA2C /* EntryPointRewriter.h */,
+				E7D9A5025EBC725DA2410C14 /* EntryPointRewriter.swift */,
+				E7DDC064F733FF40AFA8BFAB /* Evaluate.swift */,
 				E00000012026000000000002 /* EvaluationOrderRewriter.cpp */,
 				E00000012026000000000001 /* EvaluationOrderRewriter.h */,
+				E75E11498409E34C7792360A /* EvaluationOrderRewriter.swift */,
 				979EDBAF2A826B2800B4B7D0 /* GlobalSorting.cpp */,
 				979EDBB02A826B2800B4B7D0 /* GlobalSorting.h */,
+				E7674D00AAE9835C6088CC3C /* GlobalSorting.swift */,
+				E7D59F09530907AB23751ED5 /* GlobalVariableRewriter+Callees.swift */,
+				E7EAD0B94C610788ECC014AE /* GlobalVariableRewriter+DefaultLayout.swift */,
+				E7F4B984EADF61E727063563 /* GlobalVariableRewriter+ExplicitLayout.swift */,
+				E71557B6D67BE060D1EAD397 /* GlobalVariableRewriter+Globals.swift */,
+				E7365EC6B531BADF617E92B1 /* GlobalVariableRewriter+Initialization.swift */,
+				E764555AEB19EA737F54E920 /* GlobalVariableRewriter+LayoutValidation.swift */,
+				E788CA234974836B51F65E7A /* GlobalVariableRewriter+Packing.swift */,
+				E7E095FE9CA898651E15310B /* GlobalVariableRewriter+Reads.swift */,
 				97F547B6298055D90011D79A /* GlobalVariableRewriter.cpp */,
 				97F547B7298055D90011D79A /* GlobalVariableRewriter.h */,
+				E7C92BF085D25242A9661287 /* GlobalVariableRewriter.swift */,
 				97CB27D12F730F670024DD32 /* IOValidator.cpp */,
 				97CB27D02F730F670024DD32 /* IOValidator.h */,
+				E797CC6E52481E19233922BA /* IOValidator.swift */,
 				338BB2D527B6B68700E066AB /* Lexer.cpp */,
 				338BB2D327B6B66C00E066AB /* Lexer.h */,
+				E727E4729697D770D90FF3A8 /* Lexer.swift */,
 				978A9123298A4E8400B37E5E /* MangleNames.cpp */,
 				978A9124298A4E8400B37E5E /* MangleNames.h */,
+				E7975372FECA8B56C6174E6F /* MangleNames.swift */,
+				E79D2877E62D299AE1BA430F /* MinBindingSizeWriteBack.swift */,
+				E793E937C97911B16E567F1E /* ModuleState.swift */,
 				9776BE712992A236002D6D93 /* Overload.cpp */,
 				9776BE722992A236002D6D93 /* Overload.h */,
+				E702B602E640A2C72F4A0A0B /* Overload.swift */,
+				E71281E616EEFF54A1434039 /* Parser+Declarations.swift */,
+				E7577A7CFF402FFB3293D1D4 /* Parser+Expressions.swift */,
+				E7859E2B521D58F53DD2B726 /* Parser+Statements.swift */,
 				339B7B1A27D800090072BF9A /* Parser.cpp */,
 				339B7B1727D7FFA40072BF9A /* Parser.h */,
+				E7756C8FCEEC8E4F834B3058 /* Parser.swift */,
 				66DC575428627E0B0014CABD /* ParserPrivate.h */,
 				979240BC29753B2A0050EA2C /* PhaseTimer.h */,
+				E7949046896D00CCA888F473 /* PipelineConstants.swift */,
 				97099AC92ACB2213003B41F8 /* PointerRewriter.cpp */,
 				97099AC82ACB2213003B41F8 /* PointerRewriter.h */,
+				E7817C9550E82DE8A3D596DE /* PointerRewriter.swift */,
+				E7968E8CF927B1D91FB37EF4 /* Reflection.swift */,
 				338BB2D127B6B63F00E066AB /* SourceSpan.h */,
+				E7FEAC37696BBAA62A09E032 /* SourceSpan.swift */,
 				338BB2CF27B6B61B00E066AB /* Token.cpp */,
 				338BB2CD27B6B60200E066AB /* Token.h */,
+				E79EF90E0C71D61C939C2693 /* Token.swift */,
+				E74271DCE45CA281337A999D /* TypeCheck+Calls.swift */,
+				E7C6691BB19D02BCFEBBE267 /* TypeCheck+Declarations.swift */,
+				E70CB51ED8DA69E497F989B4 /* TypeCheck+Expressions.swift */,
+				E79F4622612507907CB98AEA /* TypeCheck+Statements.swift */,
 				978A912E298AD3DA00B37E5E /* TypeCheck.cpp */,
 				978A912D298AD3DA00B37E5E /* TypeCheck.h */,
+				E777DC6ECD6C90192368F57D /* TypeCheck.swift */,
 				97296765299C09B0001C8BD4 /* TypeDeclarations.rb */,
 				978A9132298BBFD300B37E5E /* Types.cpp */,
 				978A9131298BBFD300B37E5E /* Types.h */,
+				E78FEEF5CA146A478E911FE6 /* Types.swift */,
 				978A9136298D40F100B37E5E /* TypeStore.cpp */,
 				978A9135298D40F100B37E5E /* TypeStore.h */,
+				E7A9594EBA6476B1F9B083F7 /* TypeStore.swift */,
+				E7F0EBD760F32E9A79388CF9 /* UniformityAnalysis+Expressions.swift */,
+				E75471AFCDC2BE5CC2F63318 /* UniformityAnalysis+Statements.swift */,
 				97CB27CB2F579A6F0024DD32 /* UniformityAnalysis.cpp */,
 				97CB27CA2F579A6F0024DD32 /* UniformityAnalysis.h */,
+				E7A9FB90791CBDA917633A7E /* UniformityAnalysis.swift */,
 				97DE28462C348D8A00F4DEC3 /* VisibilityValidator.cpp */,
 				97DE28452C348D8A00F4DEC3 /* VisibilityValidator.h */,
+				E752A9EEE94F45D7EDC88E15 /* VisibilityValidator.swift */,
 				1CEBD8022716BF8200A5254D /* WGSL.cpp */,
 				1CEBD7F72716B34400A5254D /* WGSL.h */,
+				E7CF5F443740D33211691D3F /* WGSL.swift */,
 				97FA1A8729C085A60052D650 /* wgslc.cpp */,
 				97099AC42AC49AAB003B41F8 /* WGSLEnums.cpp */,
 				97099AC52AC49AAB003B41F8 /* WGSLEnums.h */,
+				E726B35425989C091A409B7F /* WGSLEnums.swift */,
+				E70F7225B0E6FFA820DA175D /* WGSLFatal.swift */,
 				1CA5B4F32A6F28C400E5F297 /* wgslfuzz.cpp */,
 				97B4CFCA2CAAF3CD00C87163 /* WGSLShaderModule.cpp */,
 				9776BE7529957E12002D6D93 /* WGSLShaderModule.h */,
+				E7DF272850240F0001C05273 /* WGSLShaderModule.swift */,
 			);
 			path = WGSL;
 			sourceTree = "<group>";
@@ -949,6 +1216,7 @@
 				1CEBD7FD2716B64F00A5254D /* WGSL.xcconfig */,
 				97FA1AA229C0BB700052D650 /* wgslc.xcconfig */,
 				1CA5B4F92A6F28E500E5F297 /* wgslfuzz.xcconfig */,
+				E79F7CA5B90E6793A902D656 /* WGSLSwift.xcconfig */,
 			);
 			path = Configurations;
 			sourceTree = "<group>";
@@ -994,6 +1262,7 @@
 				97099AC02AA60D58003B41F8 /* ASTArrayTypeExpression.h */,
 				33EA187F27BC24E200A1DD52 /* ASTAssignmentStatement.h */,
 				33EA186927BC1BE600A1DD52 /* ASTAttribute.h */,
+				E7DD116C8683465F3B0F1F8F /* ASTAttributes.swift */,
 				3AD0D23C2988F3AA0080D728 /* ASTBinaryExpression.cpp */,
 				3AD0D23D2988F3AA0080D728 /* ASTBinaryExpression.h */,
 				3A12AEA728FCE94C00C1B975 /* ASTBindingAttribute.h */,
@@ -1012,6 +1281,7 @@
 				3A12AE9E28FCE94B00C1B975 /* ASTConstAttribute.h */,
 				3A12AEA228FCE94C00C1B975 /* ASTContinueStatement.h */,
 				3AD0D2302988D3C10080D728 /* ASTDeclaration.h */,
+				E7C50A0C8C843251221FBE72 /* ASTDeclarations.swift */,
 				97E21C8A2A1F5DCC009CEB0E /* ASTDecrementIncrementStatement.cpp */,
 				3A12AEA428FCE94C00C1B975 /* ASTDecrementIncrementStatement.h */,
 				97D398E52B06A85B00D8C4AA /* ASTDiagnostic.h */,
@@ -1021,6 +1291,7 @@
 				3A12AEA828FCE94C00C1B975 /* ASTDiscardStatement.h */,
 				97099ABE2AA60D58003B41F8 /* ASTElaboratedTypeExpression.h */,
 				33EA186B27BC1CBC00A1DD52 /* ASTExpression.h */,
+				E72DD5081B4ABDB52D7C0599 /* ASTExpressions.swift */,
 				33EA188327BC268600A1DD52 /* ASTFieldAccessExpression.h */,
 				97D398E22B05106000D8C4AA /* ASTFloat16Literal.h */,
 				3A12AED228FCFC5500C1B975 /* ASTFloat32Literal.h */,
@@ -1030,6 +1301,7 @@
 				3A12AE9728FCE94B00C1B975 /* ASTGroupAttribute.h */,
 				3A12AE9B28FCE94B00C1B975 /* ASTIdAttribute.h */,
 				3A12AEA028FCE94B00C1B975 /* ASTIdentifier.h */,
+				E78DA94A8DFD46549AA74F31 /* ASTIdentifier.swift */,
 				33EA188127BC25D000A1DD52 /* ASTIdentifierExpression.h */,
 				3AD0D2312988D3C10080D728 /* ASTIdentityExpression.h */,
 				3A12AE9528FCE94B00C1B975 /* ASTIfStatement.h */,
@@ -1040,19 +1312,23 @@
 				3A12AE9A28FCE94B00C1B975 /* ASTLoopStatement.h */,
 				97A448A32AE3546700A4E147 /* ASTMustUseAttribute.h */,
 				33EA185D27BC194F00A1DD52 /* ASTNode.h */,
+				E7BBC5679F2EFFAF9B5EA5C1 /* ASTNode.swift */,
 				3A12AEA628FCE94C00C1B975 /* ASTParameter.h */,
 				3A12AE9328FCE94A00C1B975 /* ASTPhonyStatement.h */,
 				3A9D029F298390A000888A75 /* ASTPointerDereference.h */,
 				97099ABF2AA60D58003B41F8 /* ASTReferenceTypeExpression.h */,
 				33EA187D27BC249000A1DD52 /* ASTReturnStatement.h */,
 				97E709502B6ACCB50080E489 /* ASTScopedVisitor.h */,
+				E7968946B9042BD51A94E271 /* ASTScopedVisitor.swift */,
 				97E709542B6AD0030080E489 /* ASTScopedVisitorInlines.h */,
 				3A12AECE28FCFC5500C1B975 /* ASTSigned32Literal.h */,
 				3A12AEA128FCE94B00C1B975 /* ASTSizeAttribute.h */,
 				3A12AE9928FCE94B00C1B975 /* ASTStageAttribute.h */,
 				33EA187827BC22AA00A1DD52 /* ASTStatement.h */,
+				E7B8A96B86C85FF9C6699D32 /* ASTStatements.swift */,
 				3A9D02A1298390CF00888A75 /* ASTStringDumper.cpp */,
 				3A9D02A3298390CF00888A75 /* ASTStringDumper.h */,
+				E782AAE0EBBC0C54642E94FA /* ASTStringDumper.swift */,
 				33EA187327BC204900A1DD52 /* ASTStructure.h */,
 				3A12AEC428FCEEC400C1B975 /* ASTStructureMember.h */,
 				3A1A1EFE28FD35E800C5934A /* ASTSwitchStatement.h */,
@@ -1065,8 +1341,10 @@
 				3AE27DB428C1BA480043A8E0 /* ASTVariableStatement.h */,
 				3A1337E528FBD56300F29B73 /* ASTVisitor.cpp */,
 				3A1337E628FBD56400F29B73 /* ASTVisitor.h */,
+				E779F49E38FB6ECA2AFD7DBA /* ASTVisitor.swift */,
 				3A12AEC528FCEEC400C1B975 /* ASTWhileStatement.h */,
 				3A12AE9828FCE94B00C1B975 /* ASTWorkgroupSizeAttribute.h */,
+				E7D21E263A50C065F71ED92D /* IRStorage.swift */,
 			);
 			path = AST;
 			sourceTree = "<group>";
@@ -1075,6 +1353,7 @@
 			isa = PBXGroup;
 			children = (
 				97296764299BFB72001C8BD4 /* main.rb */,
+				E755297F480D791AAB0323B9 /* swift.rb */,
 			);
 			path = generator;
 			sourceTree = "<group>";
@@ -1082,10 +1361,21 @@
 		979240B1297018290050EA2C /* Metal */ = {
 			isa = PBXGroup;
 			children = (
+				E7D6F3E4C69F75BBF261AE15 /* BinaryEmission.swift */,
 				979240B4297018290050EA2C /* MetalCodeGenerator.cpp */,
 				979240B2297018290050EA2C /* MetalCodeGenerator.h */,
+				E7987AF716A45160D7895353 /* MetalCodeGenerator.swift */,
+				E7263FD1B68308F124CECA4D /* MetalFunctionWriter+Builtins.swift */,
+				E78030D69DF1A8B858F83F9B /* MetalFunctionWriter+Declarations.swift */,
+				E7095E335E9AFA2FEDE1FC9A /* MetalFunctionWriter+Expressions.swift */,
+				E762B35F01DBB80D45DA18C6 /* MetalFunctionWriter+Helpers.swift */,
+				E7E65F6D73D06BF4C98FE8A4 /* MetalFunctionWriter+Statements.swift */,
+				E7E3C00EE5BA76F9F90D081A /* MetalFunctionWriter+Types.swift */,
 				979240B5297018290050EA2C /* MetalFunctionWriter.cpp */,
 				979240B3297018290050EA2C /* MetalFunctionWriter.h */,
+				E7CFFF82E4FE87818B24F290 /* MetalFunctionWriter.swift */,
+				E7307B623052CFDE4721E8DE /* MSLWriter.swift */,
+				E7CE655603942F7C177EBDB4 /* MTLWorkarounds.swift */,
 			);
 			path = Metal;
 			sourceTree = "<group>";
@@ -1094,6 +1384,7 @@
 			isa = PBXGroup;
 			children = (
 				DD5697FC2DC1311D00050321 /* rdar150228472.swift */,
+				E7BE208A3EAE49CE3A53C620 /* TypeDeclarations.swift */,
 			);
 			name = "Derived Sources";
 			path = DerivedSources/WebGPU;
@@ -1105,6 +1396,25 @@
 				DD8EE22F2CE6B4B3004DD6F8 /* module.modulemap */,
 			);
 			path = Internal;
+			sourceTree = "<group>";
+		};
+		E7D022FE6C9262A3E5DE8191 /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				E7E62695DF4AE2B2140B4988 /* ByteSink.swift */,
+				E770AECFDF9150598DCCEA5F /* ByteSize.swift */,
+				E78F73F90D5FFF11ABB0185C /* CodeUnits.swift */,
+				E73E2B2E47AB635A8A8F9229 /* ConstEvalArithmetic.swift */,
+				E792075EA405BA43999689A0 /* Containers.swift */,
+				E7BB0E2C60B54150275154DF /* Half.swift */,
+				E7A24115B48863A8D5349949 /* LibM.swift */,
+				E7C8EE7F6819FAE5BF274A07 /* MessageText.swift */,
+				E77F2689204CDA800BFB89A6 /* NumberParsing.swift */,
+				E72113357AEB46EA2C5063B1 /* RecursionBudget.swift */,
+				E7547DA81F8C573D55DFDB85 /* WTFHashTable.swift */,
+				E7C693FCF052E7A590603306 /* WTFNumberFormat.swift */,
+			);
+			path = Support;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -1157,6 +1467,8 @@
 				A1C0DE0100000000CAFE0001 /* WebGPUCAPIHandles.h in Headers */,
 				596E957DAF12D022D09D9ED4 /* WebGPUCpp.h in Headers */,
 				1BAE0AF932075C6734283F13 /* WebGPUCppConversions.h in Headers */,
+				E76A55DEEBF90F18555EB088 /* WGSLInterop.h in Headers */,
+				E7A16119B0021C82FEB47589 /* WGSLModule.h in Headers */,
 				DDE748802F7B4337008013AB /* WorkAround173516139.h in Headers */,
 				0D943C0F2C6571BC00D33BA5 /* XRBinding.h in Headers */,
 				0DD5FD352C66947B004AF552 /* XRProjectionLayer.h in Headers */,
@@ -1318,6 +1630,7 @@
 				DDE748762F7B28F4008013AB /* PBXBuildRule */,
 			);
 			dependencies = (
+				E72EA1E42D774610110CF4F1 /* PBXTargetDependency */,
 				31EAB9DF2CD039A100E92E40 /* PBXTargetDependency */,
 				1CEBD8282716CACC00A5254D /* PBXTargetDependency */,
 			);
@@ -1362,6 +1675,23 @@
 			productReference = 97FA1A7F29C085740052D650 /* wgslc */;
 			productType = "com.apple.product-type.tool";
 		};
+		E71322BD8E5A3ACDF3D63148 /* WGSLSwift */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E77F710DC7B342AEF1342902 /* Build configuration list for PBXNativeTarget "WGSLSwift" */;
+			buildPhases = (
+				E7FE9DE8281A8479E7E0A2F9 /* Generate TypeDeclarations.swift */,
+				E7FC98557163D11E7E89EFB9 /* Sources */,
+				E75A29E1C8DEBEA3F6ACC8C8 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WGSLSwift;
+			productName = WGSLSwift;
+			productReference = E75746713B3F22AD63808FCB /* libwgslswift.a */;
+			productType = "com.apple.product-type.library.static";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -1400,6 +1730,7 @@
 			targets = (
 				1CEBD7E22716AFBA00A5254D /* WebGPU */,
 				1CEBD7F12716B2CC00A5254D /* WGSL */,
+				E71322BD8E5A3ACDF3D63148 /* WGSLSwift */,
 				97FA1A7E29C085740052D650 /* wgslc */,
 				1CA5B4F02A6F28C400E5F297 /* wgslfuzz */,
 			);
@@ -1487,6 +1818,27 @@
 			shellPath = /bin/sh;
 			shellScript = "if [ -f \"${SCRIPT_INPUT_FILE_0}\" ]\nthen \"${SCRIPT_INPUT_FILE_0}\" \"${BUILT_PRODUCTS_DIR}/${EXECUTABLE_PATH}\" -framework JavaScriptCore\nfi && touch \"${DERIVED_FILES_DIR}/audit-spi.d\"\n";
 		};
+		E7FE9DE8281A8479E7E0A2F9 /* Generate TypeDeclarations.swift */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/WGSL/generator/swift.rb",
+				"$(SRCROOT)/WGSL/TypeDeclarations.rb",
+			);
+			name = "Generate TypeDeclarations.swift";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WebGPU/TypeDeclarations.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/usr/bin/env ruby \"${SCRIPT_INPUT_FILE_0}\" --swift \"${SCRIPT_INPUT_FILE_1}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -1560,6 +1912,8 @@
 				14C834402EBA7CBB003B591A /* StdLibExtras.swift in Sources */,
 				1C5ACACF273A426E0095F8D5 /* Texture.mm in Sources */,
 				1C5ACAEB273A560D0095F8D5 /* TextureView.mm in Sources */,
+				E7D4F11FBC122DF2EEA7DF88 /* WGSLBridge.swift in Sources */,
+				E7D980837365D556B04B14AB /* WGSLModule.mm in Sources */,
 				0D943C102C6571BC00D33BA5 /* XRBinding.mm in Sources */,
 				0DD5FD362C66947B004AF552 /* XRProjectionLayer.mm in Sources */,
 				0D943C232C65E46400D33BA5 /* XRSubImage.mm in Sources */,
@@ -1618,6 +1972,103 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E7FC98557163D11E7E89EFB9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E78E495AB6E670EFE9273421 /* AliasAnalysis.swift in Sources */,
+				E7D31C4A2257D3C09054109F /* ASTAttributes.swift in Sources */,
+				E7B79F46B88FD00C82A75913 /* ASTDeclarations.swift in Sources */,
+				E703377FC1AF829F61B6FD7F /* ASTExpressions.swift in Sources */,
+				E7F63629CAE3219FD1EA10CE /* ASTIdentifier.swift in Sources */,
+				E710920EBE6A95B066673E76 /* ASTNode.swift in Sources */,
+				E76D38F2835D217991069F77 /* ASTScopedVisitor.swift in Sources */,
+				E79F3E7E77811D4CD26C816F /* ASTStatements.swift in Sources */,
+				E722E7FECF7085C91B54F0A0 /* ASTStringDumper.swift in Sources */,
+				E7FCF4B6A1364B41B217BC0A /* ASTVisitor.swift in Sources */,
+				E720E7CC81254F5D11166F38 /* AttributeValidator.swift in Sources */,
+				E7B71C6B811E1ABA5ACA0B78 /* BinaryEmission.swift in Sources */,
+				E7BFDAA79F9447F630173C14 /* BoundsCheck.swift in Sources */,
+				E7DD01486165440642D9F4DB /* ByteSink.swift in Sources */,
+				E78F0C0C3BE9B2F2941108A0 /* ByteSize.swift in Sources */,
+				E7E4C802186815FB5351B67A /* CallGraph.swift in Sources */,
+				E7024CB70EAA4F4753FF5507 /* CodeUnits.swift in Sources */,
+				E7642983870EAA142FB82A87 /* CompilationMessage.swift in Sources */,
+				E7D1082C44A81B8B6BEE019C /* ConstantFunctions+Numeric.swift in Sources */,
+				E75DC5D25796193FE6915B45 /* ConstantFunctions+Operators.swift in Sources */,
+				E78304AD24E017416F742544 /* ConstantFunctions+Packing.swift in Sources */,
+				E7A6EDD2C49C0C8D01579B73 /* ConstantFunctions+Validation.swift in Sources */,
+				E715B294056C313F08FD1D09 /* ConstantFunctions.swift in Sources */,
+				E771464B8F328FA316C13AB3 /* ConstantValue.swift in Sources */,
+				E761EA1320EE2BD6E3292308 /* ConstEvalArithmetic.swift in Sources */,
+				E7117D3A40DBFA164DF422D3 /* Constraints.swift in Sources */,
+				E7B623B866D605F20CAA2C41 /* Containers.swift in Sources */,
+				E7F191D6F1AF01BCCCC55287 /* ContextProvider.swift in Sources */,
+				E7CD006B544D7BA48E09477C /* EntryPointRewriter.swift in Sources */,
+				E70B507D7F34082D6365AB19 /* Evaluate.swift in Sources */,
+				E7695D55B329AB8A465FACE3 /* EvaluationOrderRewriter.swift in Sources */,
+				E708CDCBD153DDEB6124E3E9 /* GlobalSorting.swift in Sources */,
+				E7612E8913621045C75A26E2 /* GlobalVariableRewriter+Callees.swift in Sources */,
+				E7E41763A50C25CD56CC297F /* GlobalVariableRewriter+DefaultLayout.swift in Sources */,
+				E743BF06D2BA974E587E062D /* GlobalVariableRewriter+ExplicitLayout.swift in Sources */,
+				E7011495B7F04FDB905C6962 /* GlobalVariableRewriter+Globals.swift in Sources */,
+				E7FEBBAB48BC4B0550D4DEE4 /* GlobalVariableRewriter+Initialization.swift in Sources */,
+				E76C068047260B15F8D1D70C /* GlobalVariableRewriter+LayoutValidation.swift in Sources */,
+				E7F5718E57677B4203FEF159 /* GlobalVariableRewriter+Packing.swift in Sources */,
+				E7CF868D7361240891989B46 /* GlobalVariableRewriter+Reads.swift in Sources */,
+				E783B2384ECA2EDA7F1A90C9 /* GlobalVariableRewriter.swift in Sources */,
+				E7FA7B0BA7551E3C6B692639 /* Half.swift in Sources */,
+				E703A4F7A6F87276CE2DCCA8 /* IOValidator.swift in Sources */,
+				E78ED65288DC7C25EEB9B2F2 /* IRStorage.swift in Sources */,
+				E73F917E0BF16BE2735A4041 /* Lexer.swift in Sources */,
+				E7159ED898DE831EF9DA8895 /* LibM.swift in Sources */,
+				E7A574B661474A8D7B6F6AAE /* MangleNames.swift in Sources */,
+				E76F4388711DFF258508E2D3 /* MessageText.swift in Sources */,
+				E7A74F20872D8B208DD0ACB8 /* MetalCodeGenerator.swift in Sources */,
+				E7103ECFE3168307D57DAC80 /* MetalFunctionWriter+Builtins.swift in Sources */,
+				E79ECDD50D6174806654317B /* MetalFunctionWriter+Declarations.swift in Sources */,
+				E776C153D88FFC01590469E3 /* MetalFunctionWriter+Expressions.swift in Sources */,
+				E74969A993A1F855B7719ACA /* MetalFunctionWriter+Helpers.swift in Sources */,
+				E7DD45F84BDA4E5708FB4901 /* MetalFunctionWriter+Statements.swift in Sources */,
+				E719CB918C8E48C998FC5560 /* MetalFunctionWriter+Types.swift in Sources */,
+				E7A5E66DCE945CE8B61027F2 /* MetalFunctionWriter.swift in Sources */,
+				E7AA24F293FD6B4A35E99A3C /* MinBindingSizeWriteBack.swift in Sources */,
+				E7B7BFF0231195192A53A975 /* ModuleState.swift in Sources */,
+				E7160DBA5F915CA845501B36 /* MSLWriter.swift in Sources */,
+				E72A61D736AA5E4A77A72FA8 /* MTLWorkarounds.swift in Sources */,
+				E764630EF968B40F09CDEE78 /* NumberParsing.swift in Sources */,
+				E7CB9DB57A268CA4FBED0C1D /* Overload.swift in Sources */,
+				E79ABB967F7A8FD572ACEBA6 /* Parser+Declarations.swift in Sources */,
+				E7C3DA7BDB4DDCBF01BCECE9 /* Parser+Expressions.swift in Sources */,
+				E75D5444A77B0176545B840D /* Parser+Statements.swift in Sources */,
+				E77AE071E83AD7E3E0662162 /* Parser.swift in Sources */,
+				E796BCAAB01948A44D81660D /* PipelineConstants.swift in Sources */,
+				E77C26C045F18FA79178EC4D /* PointerRewriter.swift in Sources */,
+				E75C37FA44BE8E1F465600FE /* RecursionBudget.swift in Sources */,
+				E746574253B192EE62D6373C /* Reflection.swift in Sources */,
+				E7DBE672C7B51544B503D345 /* SourceSpan.swift in Sources */,
+				E71E67D453755532B7EC924E /* Token.swift in Sources */,
+				E7FFADA3C4029415FFE9EA4E /* TypeCheck+Calls.swift in Sources */,
+				E7586578F2D682842A8A55DB /* TypeCheck+Declarations.swift in Sources */,
+				E77EB48DE73FA69075891CDE /* TypeCheck+Expressions.swift in Sources */,
+				E79C87594F441979A35C4FA4 /* TypeCheck+Statements.swift in Sources */,
+				E7EC50127E1A56ABC9DCADB5 /* TypeCheck.swift in Sources */,
+				E76FA79413DF45A7EB75CA6D /* TypeDeclarations.swift in Sources */,
+				E79C760E9DC074EE4D88935B /* Types.swift in Sources */,
+				E798F565CE93AC8F8B4BE0D3 /* TypeStore.swift in Sources */,
+				E724CAFD607B03AF64E83D8B /* UniformityAnalysis+Expressions.swift in Sources */,
+				E7A5D866028C735B74C8E73B /* UniformityAnalysis+Statements.swift in Sources */,
+				E70E9C5F3B61C9911C39B16C /* UniformityAnalysis.swift in Sources */,
+				E72EE12F335EF2E9B136F975 /* VisibilityValidator.swift in Sources */,
+				E7B801BBC49697CD1B02D553 /* WGSL.swift in Sources */,
+				E7FEE6A3CAF0D3D21269AF8C /* WGSLEnums.swift in Sources */,
+				E7CAB00232B3FB60D1D0F1F1 /* WGSLFatal.swift in Sources */,
+				E7BEA753C22BE71AE176AA4F /* WGSLShaderModule.swift in Sources */,
+				E76D81AE9821AB8444CC34C3 /* WTFHashTable.swift in Sources */,
+				E75926137C15868D089D3C47 /* WTFNumberFormat.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1635,6 +2086,11 @@
 			isa = PBXTargetDependency;
 			target = 1CA5B4F02A6F28C400E5F297 /* wgslfuzz */;
 			targetProxy = 31EAB9DE2CD039A100E92E40 /* PBXContainerItemProxy */;
+		};
+		E72EA1E42D774610110CF4F1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E71322BD8E5A3ACDF3D63148 /* WGSLSwift */;
+			targetProxy = E7C22D0A3AE0C077E6A4B27F /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1744,6 +2200,27 @@
 			};
 			name = Production;
 		};
+		E71A95F81808D4554EB003BC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E79F7CA5B90E6793A902D656 /* WGSLSwift.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		E7ECE7FF342B235956B19666 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E79F7CA5B90E6793A902D656 /* WGSLSwift.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		E77AB066B2234045932CDA24 /* Production */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E79F7CA5B90E6793A902D656 /* WGSLSwift.xcconfig */;
+			buildSettings = {
+			};
+			name = Production;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1793,6 +2270,16 @@
 				97FA1A8329C085740052D650 /* Debug */,
 				97FA1A8429C085740052D650 /* Release */,
 				97FA1A8529C085740052D650 /* Production */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Production;
+		};
+		E77F710DC7B342AEF1342902 /* Build configuration list for PBXNativeTarget "WGSLSwift" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E71A95F81808D4554EB003BC /* Debug */,
+				E7ECE7FF342B235956B19666 /* Release */,
+				E77AB066B2234045932CDA24 /* Production */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Production;

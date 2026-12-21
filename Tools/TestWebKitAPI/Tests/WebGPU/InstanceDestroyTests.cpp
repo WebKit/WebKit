@@ -119,7 +119,7 @@ static String renderShader()
         "@fragment fn fs() -> @location(0) vec4f { return vec4f(f32("_s, uniqueValue(), "), 0, 0, 1); }\n"_s);
 }
 
-class WebGPUInstanceDestroy : public testing::Test {
+class WebGPUInstanceDestroy : public testing::TestWithParam<WebGPU::WGSLCompiler> {
 public:
     void SetUp() override
     {
@@ -127,6 +127,7 @@ public:
             .scheduleWork = [scheduledWork = m_scheduledWork](Function<void()>&& work) {
                 scheduledWork->append(WTF::move(work));
             },
+            .wgslCompiler = GetParam(),
         });
         ASSERT_TRUE(m_instance);
 
@@ -189,7 +190,7 @@ protected:
 
 static constexpr unsigned compileCount = 8;
 
-TEST_F(WebGPUInstanceDestroy, WaitsForPendingComputePipelineCompiles)
+TEST_P(WebGPUInstanceDestroy, WaitsForPendingComputePipelineCompiles)
 {
     unsigned completed = 0;
     for (unsigned i = 0; i < compileCount; ++i) {
@@ -206,7 +207,7 @@ TEST_F(WebGPUInstanceDestroy, WaitsForPendingComputePipelineCompiles)
     EXPECT_EQ(completed, compileCount);
 }
 
-TEST_F(WebGPUInstanceDestroy, WaitsForPendingRenderPipelineCompiles)
+TEST_P(WebGPUInstanceDestroy, WaitsForPendingRenderPipelineCompiles)
 {
     unsigned completed = 0;
     std::array<std::optional<WebGPU::ColorTargetState>, 1> targets { WebGPU::ColorTargetState { .format = WebGPU::TextureFormat::Rgba8unorm } };
@@ -226,7 +227,7 @@ TEST_F(WebGPUInstanceDestroy, WaitsForPendingRenderPipelineCompiles)
     EXPECT_EQ(completed, compileCount);
 }
 
-TEST_F(WebGPUInstanceDestroy, WaitsForPendingCompilesOfADestroyedDevice)
+TEST_P(WebGPUInstanceDestroy, WaitsForPendingCompilesOfADestroyedDevice)
 {
     // The GPU process destroys the devices before the instance.
     bool computeCompleted = false;
@@ -254,7 +255,7 @@ TEST_F(WebGPUInstanceDestroy, WaitsForPendingCompilesOfADestroyedDevice)
     EXPECT_TRUE(renderCompleted);
 }
 
-TEST_F(WebGPUInstanceDestroy, WaitsForSubmittedWork)
+TEST_P(WebGPUInstanceDestroy, WaitsForSubmittedWork)
 {
     RefPtr encoder = m_device->createCommandEncoder({ });
     ASSERT_TRUE(encoder);
@@ -275,7 +276,7 @@ TEST_F(WebGPUInstanceDestroy, WaitsForSubmittedWork)
     EXPECT_TRUE(done);
 }
 
-TEST_F(WebGPUInstanceDestroy, WaitsForPendingCompilesAndSubmittedWork)
+TEST_P(WebGPUInstanceDestroy, WaitsForPendingCompilesAndSubmittedWork)
 {
     unsigned completed = 0;
     RefPtr computeModule = m_device->createShaderModule({ .code = computeShader() });
@@ -314,7 +315,7 @@ TEST_F(WebGPUInstanceDestroy, WaitsForPendingCompilesAndSubmittedWork)
     EXPECT_TRUE(done);
 }
 
-TEST_F(WebGPUInstanceDestroy, ReturnsWhenTheCompilesHaveAlreadyCompleted)
+TEST_P(WebGPUInstanceDestroy, ReturnsWhenTheCompilesHaveAlreadyCompleted)
 {
     unsigned completed = 0;
     for (unsigned i = 0; i < compileCount; ++i) {
@@ -333,7 +334,7 @@ TEST_F(WebGPUInstanceDestroy, ReturnsWhenTheCompilesHaveAlreadyCompleted)
     EXPECT_EQ(completed, compileCount);
 }
 
-TEST_F(WebGPUInstanceDestroy, WaitsForTheCompilesStartedSinceTheLastDestroy)
+TEST_P(WebGPUInstanceDestroy, WaitsForTheCompilesStartedSinceTheLastDestroy)
 {
     m_instance->destroy();
     m_instance->destroy();
@@ -349,13 +350,13 @@ TEST_F(WebGPUInstanceDestroy, WaitsForTheCompilesStartedSinceTheLastDestroy)
     EXPECT_TRUE(completed);
 }
 
-TEST_F(WebGPUInstanceDestroy, ReturnsWhenNothingIsPending)
+TEST_P(WebGPUInstanceDestroy, ReturnsWhenNothingIsPending)
 {
     m_instance->destroy();
     EXPECT_EQ(m_scheduledWork->runScheduledWork(), 0u);
 }
 
-TEST_F(WebGPUInstanceDestroy, ReleasesTheInstanceOnTheThreadThatDestroysIt)
+TEST_P(WebGPUInstanceDestroy, ReleasesTheInstanceOnTheThreadThatDestroysIt)
 {
     unsigned completed = 0;
     for (unsigned i = 0; i < compileCount; ++i) {
@@ -405,6 +406,10 @@ TEST_F(WebGPUInstanceDestroy, ReleasesTheInstanceOnTheThreadThatDestroysIt)
     EXPECT_EQ(completed, compileCount + 1);
     EXPECT_TRUE(done);
 }
+
+INSTANTIATE_TEST_SUITE_P(WebGPU, WebGPUInstanceDestroy, testing::Values(WebGPU::WGSLCompiler::Swift, WebGPU::WGSLCompiler::Cxx), [](const testing::TestParamInfo<WebGPU::WGSLCompiler>& info) {
+    return info.param == WebGPU::WGSLCompiler::Swift ? "Swift" : "Cxx";
+});
 
 } // namespace TestWebKitAPI
 

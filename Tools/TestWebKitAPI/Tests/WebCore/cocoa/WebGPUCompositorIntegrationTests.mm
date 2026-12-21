@@ -72,7 +72,7 @@ public:
     {
         m_gpu = createWebGPUIntegration([](Function<void()>&& workItem) {
             callOnMainRunLoop(WTF::move(workItem));
-        }, nullptr);
+        }, nullptr, ::WebGPU::WGSLCompiler::Swift);
         ASSERT_TRUE(m_gpu);
 
         RefPtr<::WebGPU::Adapter> adapter;

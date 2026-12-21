@@ -373,6 +373,14 @@
 			files = (
 			);
 		};
+		E73DA37B281BDEBA1039A9A6 /* Copy Goldens */ = {
+			isa = PBXCopyFilesBuildPhase;
+			dstPath = goldens;
+			dstSubfolder = Resources;
+			files = (
+			);
+			name = "Copy Goldens";
+		};
 		A176D23F2D6D079900C63915 /* Embed Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
@@ -1648,14 +1656,71 @@
 				WebGPU/FutureTests.cpp,
 				WebGPU/InstanceDestroyTests.cpp,
 				WebGPU/UncapturedErrorCallbackTests.cpp,
+				WGSL/AliasAnalysisTests.swift,
 				WGSL/ASTStringDumperTests.cpp,
+				WGSL/ASTStringDumperTests.swift,
+				WGSL/AttributeValidatorTests.swift,
+				WGSL/BinaryEmissionTests.swift,
+				WGSL/BoundsCheckTests.swift,
+				WGSL/BuildConfigurationTests.swift,
+				WGSL/ByteSizeTests.swift,
+				WGSL/CallGraphTests.swift,
+				WGSL/CodeUnitTests.swift,
+				WGSL/ConstantFunctionsTests.swift,
+				WGSL/ConstantTableTests.swift,
+				WGSL/ConstantValueTests.swift,
+				WGSL/ConstEvalArithmeticTests.swift,
 				WGSL/ConstLiteralTests.cpp,
+				WGSL/ConstLiteralTests.swift,
+				WGSL/ContainersTests.swift,
+				WGSL/EntryPointRewriterTests.swift,
+				WGSL/EvaluateTests.swift,
+				WGSL/EvaluationOrderRewriterTests.swift,
+				WGSL/GlobalSortingTests.swift,
+				WGSL/GlobalVariableRewriterInitializationTests.swift,
+				WGSL/GlobalVariableRewriterTests.swift,
+				WGSL/HalfTests.swift,
+				WGSL/IOValidatorTests.swift,
+				WGSL/IRStorageTests.swift,
 				WGSL/LexerTests.cpp,
+				WGSL/LexerTests.swift,
+				WGSL/MangleNamesTests.swift,
 				WGSL/MetalCompilationTests.mm,
+				WGSL/MetalCompilationTests.swift,
+				WGSL/MetalFunctionWriterStatementsTests.swift,
+				WGSL/MetalFunctionWriterTests.swift,
+				WGSL/MetalFunctionWriterTypesTests.swift,
 				WGSL/MetalGenerationTests.cpp,
+				WGSL/MetalGenerationTests.swift,
+				WGSL/MinBindingSizeWriteBackTests.swift,
+				WGSL/MSLWriterTests.swift,
+				WGSL/NumberFormatTests.swift,
+				WGSL/NumberParsingTests.swift,
+				WGSL/OverloadTests.swift,
 				WGSL/ParserTests.cpp,
+				WGSL/ParserTests.swift,
+				WGSL/ParserTokenStreamTests.swift,
+				WGSL/PipelineConstantsTests.swift,
+				WGSL/PointerRewriterTests.swift,
+				WGSL/RecursionBudgetTests.swift,
+				WGSL/ReflectionTests.swift,
+				WGSL/ReplaceSiteTests.swift,
+				WGSL/RollbackTests.swift,
+				WGSL/ScopedVisitorTests.swift,
+				WGSL/SymbolTableTests.swift,
 				WGSL/TestWGSLAPI.cpp,
+				WGSL/TestWGSLAPI.swift,
+				WGSL/TraversalOrderTests.swift,
 				WGSL/TypeCheckingTests.mm,
+				WGSL/TypeCheckingTests.swift,
+				WGSL/TypeQueryTests.swift,
+				WGSL/TypeStoreTests.swift,
+				WGSL/UniformityAnalysisTests.swift,
+				WGSL/WGSLDump.swift,
+				WGSL/WGSLEnumsTests.swift,
+				WGSL/WGSLGoldenTests.swift,
+				WGSL/WorkaroundGoldenTests.swift,
+				WGSL/WTFHashTests.swift,
 			);
 			target = 3A15783C28D1505B00142DB1 /* TestWGSL */;
 		};
@@ -1772,6 +1837,15 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
+		E70648130BE213F24EADFEE4 /* Exceptions for "Tests" folder in "Copy Goldens" phase from "TestWGSL" target */ = {
+			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
+			buildPhase = E73DA37B281BDEBA1039A9A6 /* Copy Goldens */;
+			membershipExceptions = (
+				WGSL/goldens/corpus.golden,
+				WGSL/goldens/inline.golden,
+				WGSL/goldens/shaders.golden,
+			);
+		};
 		07C913E02F820CCA003A09D8 /* Exceptions for "Tests" folder in "Copy Files" phase from "TestWGSL" target */ = {
 			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
 			buildPhase = 97FB42742E1D629F00C63F41 /* CopyFiles */;
@@ -1819,6 +1893,7 @@
 				"WGSL/shaders/limits-switch-case.wgsl",
 				"WGSL/shaders/limits-workgroup-vars.wgsl",
 				"WGSL/shaders/location-uint-max.wgsl",
+				"WGSL/shaders/loop-forward-progress.wgsl",
 				WGSL/shaders/loop.wgsl,
 				"WGSL/shaders/minus-minus-ambiguity.wgsl",
 				"WGSL/shaders/name-mangling.wgsl",
@@ -1834,6 +1909,7 @@
 				"WGSL/shaders/runtime-sized-array-resource.wgsl",
 				WGSL/shaders/scope.wgsl,
 				WGSL/shaders/shadowing.wgsl,
+				"WGSL/shaders/shared-pointer-packed-vec3-unpack.wgsl",
 				WGSL/shaders/struct.wgsl,
 				WGSL/shaders/switch.wgsl,
 				WGSL/shaders/swizzle.wgsl,
@@ -1905,6 +1981,7 @@
 				07C913DE2F820CCA003A09D8 /* Exceptions for "Tests" folder in "TestWebKitAPIBundle" target */,
 				07C913DF2F820CCA003A09D8 /* Exceptions for "Tests" folder in "TestWGSL" target */,
 				07C913E02F820CCA003A09D8 /* Exceptions for "Tests" folder in "Copy Files" phase from "TestWGSL" target */,
+				E70648130BE213F24EADFEE4 /* Exceptions for "Tests" folder in "Copy Goldens" phase from "TestWGSL" target */,
 				07AA229F303BD11300B7274D /* Exceptions for "Tests" folder in "TestWTF" target */,
 				07C913E12F820CCA003A09D8 /* Exceptions for "Tests" folder in "InjectedBundleTestWebKitAPI" target */,
 				07C913E22F820CCA003A09D8 /* Exceptions for "Tests" folder in "WebProcessPlugIn" target */,
@@ -2260,6 +2337,7 @@
 				3A15783F28D1505B00142DB1 /* Sources */,
 				3A15784628D1505B00142DB1 /* Frameworks */,
 				97FB42742E1D629F00C63F41 /* CopyFiles */,
+				E73DA37B281BDEBA1039A9A6 /* Copy Goldens */,
 			);
 			buildRules = (
 			);

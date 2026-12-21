@@ -886,10 +886,16 @@ struct Error {
     String message;
 };
 
+enum class WGSLCompiler : bool {
+    Cxx,
+    Swift,
+};
+
 struct InstanceDescriptor {
     // Runs a work item on the thread that the instance calls back on. Empty: the work items run on
     // the thread that schedules them.
     Function<void(Function<void()>&&)> scheduleWork;
+    WGSLCompiler wgslCompiler { WGSLCompiler::Swift };
 #if PLATFORM(COCOA)
     // The task that owns the resources the instance allocates.
     std::optional<MachSendRight> webProcessResourceOwner;

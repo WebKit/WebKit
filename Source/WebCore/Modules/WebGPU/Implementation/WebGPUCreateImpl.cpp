@@ -42,13 +42,14 @@ WTF_WEAK_LINK_FORCE_IMPORT(createInstance);
 
 namespace WebCore {
 
-RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&& scheduleWorkFunction, const ProcessIdentity* webProcessIdentity)
+RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&& scheduleWorkFunction, const ProcessIdentity* webProcessIdentity, ::WebGPU::WGSLCompiler wgslCompiler)
 {
 #if !HAVE(TASK_IDENTITY_TOKEN)
     UNUSED_PARAM(webProcessIdentity);
 #endif
     ::WebGPU::InstanceDescriptor descriptor {
         .scheduleWork = WTF::move(scheduleWorkFunction),
+        .wgslCompiler = wgslCompiler,
 #if HAVE(TASK_IDENTITY_TOKEN)
         .webProcessResourceOwner = webProcessIdentity ? std::optional { webProcessIdentity->taskId() } : std::nullopt,
 #elif PLATFORM(COCOA)
