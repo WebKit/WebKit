@@ -116,7 +116,6 @@ Platform/cocoa/MediaPlaybackTargetSerialized.cpp
 Platform/cocoa/PaymentAuthorizationPresenter.mm @nonARC
 Platform/cocoa/PaymentAuthorizationViewController.mm @nonARC
 Platform/cocoa/WKPaymentAuthorizationDelegate.mm @nonARC
-Platform/cocoa/WebExtensionAdditionsHook.mm @no-unify // Includes WebKitAdditions sources.
 Platform/cocoa/WebKitAdditions.mm @nonARC @no-unify // #includes opaque WebKitAdditions sources.
 Platform/cocoa/WebPrivacyHelpers.mm @nonARC
 
@@ -543,6 +542,7 @@ UIProcess/Extensions/Cocoa/API/WebExtensionContextAPIWebNavigationCocoa.mm
 UIProcess/Extensions/Cocoa/API/WebExtensionContextAPIWindowsCocoa.mm
 UIProcess/Extensions/Cocoa/API/WebExtensionControllerAPITestCocoa.mm
 UIProcess/Extensions/Cocoa/WebExtensionActionCocoa.mm
+UIProcess/Extensions/Cocoa/WebExtensionAdditionsUIProcess.mm @no-unify // #includes opaque web extension sources, which use ARC.
 UIProcess/Extensions/Cocoa/WebExtensionBookmarkCocoa.mm
 UIProcess/Extensions/Cocoa/WebExtensionCocoa.mm
 UIProcess/Extensions/Cocoa/WebExtensionCommandCocoa.mm
@@ -829,6 +829,7 @@ WebProcess/Extensions/Bindings/Cocoa/JSWebExtensionWrapperCocoa.mm
 
 WebProcess/Extensions/Cocoa/_WKWebExtensionWebNavigationURLFilter.mm
 WebProcess/Extensions/Cocoa/_WKWebExtensionWebRequestFilter.mm
+WebProcess/Extensions/Cocoa/WebExtensionAdditionsWebProcess.mm @no-unify // #includes opaque web extension sources, which use ARC.
 
 WebProcess/GPU/graphics/cocoa/ImageBufferRemoteIOSurfaceBackend.cpp
 WebProcess/GPU/graphics/cocoa/RemoteGraphicsContextGLProxyCocoa.mm @nonARC

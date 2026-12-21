@@ -2118,7 +2118,8 @@
 		A1798B4C222F1BD4000764BD /* WebPaymentCoordinatorProxyCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = A1798B4B222F1BD4000764BD /* WebPaymentCoordinatorProxyCocoa.h */; };
 		A1798B512230A10E000764BD /* PaymentAuthorizationController.h in Headers */ = {isa = PBXBuildFile; fileRef = A1798B4F2230A0FE000764BD /* PaymentAuthorizationController.h */; };
 		A181A79821ACC74B0059A316 /* WebKitAdditions.mm in Sources */ = {isa = PBXBuildFile; fileRef = A181A79721ACAC610059A316 /* WebKitAdditions.mm */; };
-		1CB0A0010000000000000002 /* WebExtensionAdditionsHook.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1CB0A0010000000000000001 /* WebExtensionAdditionsHook.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		9B9298E6A9C448F290ED9311 /* WebExtensionAdditionsUIProcess.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5AF783A4B5C94C0499D618CE /* WebExtensionAdditionsUIProcess.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		DB22EF3C2B3344969FCCC2DB /* WebExtensionAdditionsWebProcess.mm in Sources */ = {isa = PBXBuildFile; fileRef = E0531CA6D44942B0B1B5AF58 /* WebExtensionAdditionsWebProcess.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
 		A183494224EF467800BDC9A8 /* SharedBufferReference.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CC5DB9121488E16006CB8A8 /* SharedBufferReference.h */; };
 		A188D2E52B6B0F4E00E65A08 /* WKVisibilityPropagationView.h in Headers */ = {isa = PBXBuildFile; fileRef = A188D2E22B6B0F4E00E65A08 /* WKVisibilityPropagationView.h */; };
 		B1F610928143F3AE424EE13F /* WKVisualSearchPreviewPresenter.h in Headers */ = {isa = PBXBuildFile; fileRef = 27A4CA794ED418D1FD2171FD /* WKVisualSearchPreviewPresenter.h */; };
@@ -8011,7 +8012,8 @@
 		A1798B502230A0FE000764BD /* PaymentAuthorizationController.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = PaymentAuthorizationController.mm; sourceTree = "<group>"; };
 		A1798B5722332203000764BD /* NetworkConnectionToWebProcessIOS.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = NetworkConnectionToWebProcessIOS.mm; sourceTree = "<group>"; };
 		A181A79721ACAC610059A316 /* WebKitAdditions.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebKitAdditions.mm; sourceTree = "<group>"; };
-		1CB0A0010000000000000001 /* WebExtensionAdditionsHook.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebExtensionAdditionsHook.mm; sourceTree = "<group>"; };
+		5AF783A4B5C94C0499D618CE /* WebExtensionAdditionsUIProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebExtensionAdditionsUIProcess.mm; sourceTree = "<group>"; };
+		E0531CA6D44942B0B1B5AF58 /* WebExtensionAdditionsWebProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebExtensionAdditionsWebProcess.mm; sourceTree = "<group>"; };
 		A188D2E22B6B0F4E00E65A08 /* WKVisibilityPropagationView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKVisibilityPropagationView.h; sourceTree = "<group>"; };
 		A188D2E32B6B0F4E00E65A08 /* WKVisibilityPropagationView.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKVisibilityPropagationView.mm; sourceTree = "<group>"; };
 		27A4CA794ED418D1FD2171FD /* WKVisualSearchPreviewPresenter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKVisualSearchPreviewPresenter.h; sourceTree = "<group>"; };
@@ -11508,6 +11510,7 @@
 				337822412947F679002106BB /* _WKWebExtensionWebNavigationURLFilter.mm */,
 				337042072B58A8390077FF78 /* _WKWebExtensionWebRequestFilter.h */,
 				337042082B58A8390077FF78 /* _WKWebExtensionWebRequestFilter.mm */,
+				E0531CA6D44942B0B1B5AF58 /* WebExtensionAdditionsWebProcess.mm */,
 			);
 			path = Cocoa;
 			sourceTree = "<group>";
@@ -11646,6 +11649,7 @@
 				3326F2632B06A1F4001A535F /* _WKWebExtensionDeclarativeNetRequestTranslator.h */,
 				3326F2642B06A1F4001A535F /* _WKWebExtensionDeclarativeNetRequestTranslator.mm */,
 				1CF0C94F2AC380E900EC82F2 /* WebExtensionActionCocoa.mm */,
+				5AF783A4B5C94C0499D618CE /* WebExtensionAdditionsUIProcess.mm */,
 				24B55E94A21CEC7A8369F7B7 /* WebExtensionBookmarkCocoa.mm */,
 				1C627477288A1DDE00CED3A2 /* WebExtensionCocoa.mm */,
 				1C8ECFD92AFC12CC007BAA62 /* WebExtensionCommandCocoa.mm */,
@@ -14497,7 +14501,6 @@
 				A1798B4A222F133A000764BD /* PaymentAuthorizationPresenter.mm */,
 				A1798B3F222D98B6000764BD /* PaymentAuthorizationViewController.h */,
 				A1798B40222D98B6000764BD /* PaymentAuthorizationViewController.mm */,
-				1CB0A0010000000000000001 /* WebExtensionAdditionsHook.mm */,
 				A181A79721ACAC610059A316 /* WebKitAdditions.mm */,
 				F4648E90296E81F500744170 /* WebPrivacyHelpers.h */,
 				F4648E91296E81F500744170 /* WebPrivacyHelpers.mm */,
@@ -23063,7 +23066,8 @@
 				99A514682D5ACF1800937177 /* WebDriverBidiFrontendDispatchers.cpp in Sources */,
 				99A5146A2D5ACF1800937177 /* WebDriverBidiProcessor.cpp in Sources */,
 				99A514692D5ACF1800937177 /* WebDriverBidiProtocolObjects.cpp in Sources */,
-				1CB0A0010000000000000002 /* WebExtensionAdditionsHook.mm in Sources */,
+				9B9298E6A9C448F290ED9311 /* WebExtensionAdditionsUIProcess.mm in Sources */,
+				DB22EF3C2B3344969FCCC2DB /* WebExtensionAdditionsWebProcess.mm in Sources */,
 				1C974FE72AFAD17D009DE8FC /* WebExtensionCommand.cpp in Sources */,
 				1CC1A36C2B0D9A0900373759 /* WebExtensionMenuItem.cpp in Sources */,
 				C18F3A152563334300797E66 /* WebInspectorPreferenceObserver.mm in Sources */,

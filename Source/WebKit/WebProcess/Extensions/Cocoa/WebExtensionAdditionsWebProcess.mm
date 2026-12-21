@@ -25,6 +25,6 @@
 
 #import "config.h"
 
-#if USE(APPLE_INTERNAL_SDK) && __has_include(<WebKitAdditions/WebExtensionAdditions.mm>)
-#import <WebKitAdditions/WebExtensionAdditions.mm>
+#if USE(APPLE_INTERNAL_SDK)
+#import <WebKitAdditions/WebExtensionAdditionsWebProcess.mm>
 #endif
