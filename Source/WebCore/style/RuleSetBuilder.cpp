@@ -47,6 +47,7 @@
 #include "StyleResolver.h"
 #include "StyleRuleFunction.h"
 #include "StyleRuleImport.h"
+#include "StyleRuleTypeSwitch.h"
 #include "StyleSheetContents.h"
 #include <ranges>
 #include <wtf/CryptographicallyRandomNumber.h>
@@ -519,73 +520,69 @@ void RuleSetBuilder::addMutatingRulesToResolver()
         if (collectedRule.layerIdentifier)
             m_ruleSet->m_resolverMutatingRulesInLayers.append(collectedRule);
 
-        auto& rule = collectedRule.rule;
-        if (RefPtr styleRuleFontFace = dynamicDowncast<StyleRuleFontFace>(rule.get())) {
-            protect(document->fontSelector())->addFontFaceRule(*styleRuleFontFace, false);
-            resolver->invalidateMatchedDeclarationsCache();
-            continue;
-        }
-        if (RefPtr styleRuleFontPaletteValues = dynamicDowncast<StyleRuleFontPaletteValues>(rule.get())) {
-            protect(document->fontSelector())->addFontPaletteValuesRule(*styleRuleFontPaletteValues);
-            resolver->invalidateMatchedDeclarationsCache();
-            continue;
-        }
-        if (RefPtr styleRuleFontFeatureValues = dynamicDowncast<StyleRuleFontFeatureValues>(rule.get())) {
-            protect(document->fontSelector())->addFontFeatureValuesRule(*styleRuleFontFeatureValues);
-            resolver->invalidateMatchedDeclarationsCache();
-            continue;
-        }
-        if (RefPtr styleRuleKeyframes = dynamicDowncast<StyleRuleKeyframes>(rule.get())) {
-            resolver->addKeyframeStyle(*styleRuleKeyframes);
-            continue;
-        }
-        if (RefPtr styleRuleCounterStyle = dynamicDowncast<StyleRuleCounterStyle>(rule.get())) {
-            if (resolver->scopeType() == Resolver::ScopeType::ShadowTree)
-                continue;
-            auto& registry = document->styleScope().counterStyleRegistry();
-            registry.addCounterStyle(styleRuleCounterStyle->descriptors());
-            continue;
-        }
-        if (RefPtr styleRuleProperty = dynamicDowncast<StyleRuleProperty>(rule.get())) {
-            // "A @property is invalid if it occurs in a stylesheet inside of a shadow tree, and must be ignored."
-            // https://drafts.css-houdini.org/css-properties-values-api/#at-property-rule
-            if (resolver->scopeType() == Resolver::ScopeType::ShadowTree)
-                continue;
-            auto& registry = document->styleScope().customPropertyRegistry();
-            registry.registerFromStylesheet(styleRuleProperty->descriptor());
-            continue;
-        }
-        if (RefPtr styleRuleViewTransition = dynamicDowncast<StyleRuleViewTransition>(rule.get()))
-            m_ruleSet->setViewTransitionRule(*styleRuleViewTransition);
-
-        if (RefPtr positionTryRule = dynamicDowncast<StyleRulePositionTry>(rule.get())) {
-            // "If multiple @position-try rules are declared with the same name, the last one in document order wins."
-            // https://drafts.csswg.org/css-anchor-position-1/#fallback-rule
-            m_ruleSet->m_positionTryRules.set(positionTryRule->name(), *positionTryRule);
-        }
-
+        switchOnType(collectedRule.rule.get(),
+            [&](StyleRuleFontFace& styleRuleFontFace) {
+                protect(document->fontSelector())->addFontFaceRule(styleRuleFontFace, false);
+                resolver->invalidateMatchedDeclarationsCache();
+            },
+            [&](StyleRuleFontPaletteValues& styleRuleFontPaletteValues) {
+                protect(document->fontSelector())->addFontPaletteValuesRule(styleRuleFontPaletteValues);
+                resolver->invalidateMatchedDeclarationsCache();
+            },
+            [&](StyleRuleFontFeatureValues& styleRuleFontFeatureValues) {
+                protect(document->fontSelector())->addFontFeatureValuesRule(styleRuleFontFeatureValues);
+                resolver->invalidateMatchedDeclarationsCache();
+            },
+            [&](StyleRuleKeyframes& styleRuleKeyframes) {
+                resolver->addKeyframeStyle(styleRuleKeyframes);
+            },
+            [&](StyleRuleCounterStyle& styleRuleCounterStyle) {
+                if (resolver->scopeType() == Resolver::ScopeType::ShadowTree)
+                    return;
+                auto& registry = document->styleScope().counterStyleRegistry();
+                registry.addCounterStyle(styleRuleCounterStyle.descriptors());
+            },
+            [&](StyleRuleProperty& styleRuleProperty) {
+                // "A @property is invalid if it occurs in a stylesheet inside of a shadow tree, and must be ignored."
+                // https://drafts.css-houdini.org/css-properties-values-api/#at-property-rule
+                if (resolver->scopeType() == Resolver::ScopeType::ShadowTree)
+                    return;
+                auto& registry = document->styleScope().customPropertyRegistry();
+                registry.registerFromStylesheet(styleRuleProperty.descriptor());
+            },
+            [&](StyleRuleViewTransition& styleRuleViewTransition) {
+                m_ruleSet->setViewTransitionRule(styleRuleViewTransition);
+            },
+            [&](StyleRulePositionTry& positionTryRule) {
+                // "If multiple @position-try rules are declared with the same name, the last one in document order wins."
+                // https://drafts.csswg.org/css-anchor-position-1/#fallback-rule
+                m_ruleSet->m_positionTryRules.set(positionTryRule.name(), positionTryRule);
+            },
 #if ENABLE(SPATIAL_PORTAL)
-        if (RefPtr environmentMapRule = dynamicDowncast<StyleRuleEnvironmentMap>(rule.get()); environmentMapRule && environmentMapRule->isUsable())
-            m_ruleSet->m_environmentMapRules.set(environmentMapRule->name(), *environmentMapRule);
+            [&](StyleRuleEnvironmentMap& environmentMapRule) {
+                if (environmentMapRule.isUsable())
+                    m_ruleSet->m_environmentMapRules.set(environmentMapRule.name(), environmentMapRule);
+            },
 #endif
+            [&](StyleRuleFunction& functionRule) {
+                auto declarationsList = m_functionDeclarationsMap.get(functionRule);
 
-        if (RefPtr functionRule = dynamicDowncast<StyleRuleFunction>(rule.get())) {
-            auto declarationsList = m_functionDeclarationsMap.get(*functionRule);
+                // Keep each block's wrapping @container chain rather than merging it away. @container in a
+                // function body depends on the calling element, so it is evaluated when the function is called.
+                auto declarationBlocks = WTF::map<1>(declarationsList, [&](auto& block) {
+                    return CustomFunction::DeclarationsBlock {
+                        block.declarations->properties(),
+                        m_ruleSet->containerQueryChainFor(block.containerQueryIdentifier)
+                    };
+                });
 
-            // Keep each block's wrapping @container chain rather than merging it away. @container in a
-            // function body depends on the calling element, so it is evaluated when the function is called.
-            auto declarationBlocks = WTF::map<1>(declarationsList, [&](auto& block) {
-                return CustomFunction::DeclarationsBlock {
-                    block.declarations->properties(),
-                    m_ruleSet->containerQueryChainFor(block.containerQueryIdentifier)
-                };
-            });
-
-            CheckedRef registry = resolver->ensureCustomFunctionRegistry();
-            registry->registerFunction(*functionRule, WTF::move(declarationBlocks));
-            // The cache keys on matched properties, not on the function registry. Mirrors @property.
-            resolver->invalidateMatchedDeclarationsCache();
-        }
+                CheckedRef registry = resolver->ensureCustomFunctionRegistry();
+                registry->registerFunction(functionRule, WTF::move(declarationBlocks));
+                // The cache keys on matched properties, not on the function registry. Mirrors @property.
+                resolver->invalidateMatchedDeclarationsCache();
+            },
+            [](StyleRuleBase&) { }
+        );
     }
 }
 

@@ -478,6 +478,7 @@
 		0F94B6492208FE3B00157014 /* ScrollingTreeStickyNodeCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F94B6432208F70200157014 /* ScrollingTreeStickyNodeCocoa.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0F94B6522209150600157014 /* ScrollingStatePositionedNode.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F94B651220914FF00157014 /* ScrollingStatePositionedNode.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0F94F37E23661626003AA5C7 /* StyleRuleType.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F94F37C23661131003AA5C7 /* StyleRuleType.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		B81E5D7A2F4346C9A06D3E95 /* StyleRuleTypeSwitch.h in Headers */ = {isa = PBXBuildFile; fileRef = 6D2F8B514C7A4E0FA3B91C62 /* StyleRuleTypeSwitch.h */; };
 		0F98C8F8286AA8FE00C7F4B2 /* ProcessCapabilities.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F98C8F6286AA8FA00C7F4B2 /* ProcessCapabilities.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0F99059A26F6BE850054FBE0 /* ScrollingMomentumCalculator.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F99059926F6BE7F0054FBE0 /* ScrollingMomentumCalculator.h */; };
 		0F99059D26F6BE9A0054FBE0 /* ScrollingMomentumCalculatorMac.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F99059B26F6BE940054FBE0 /* ScrollingMomentumCalculatorMac.h */; };
@@ -8644,6 +8645,7 @@
 		0F94B64F220914FE00157014 /* ScrollingStatePositionedNode.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ScrollingStatePositionedNode.cpp; sourceTree = "<group>"; };
 		0F94B651220914FF00157014 /* ScrollingStatePositionedNode.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScrollingStatePositionedNode.h; sourceTree = "<group>"; };
 		0F94F37C23661131003AA5C7 /* StyleRuleType.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleRuleType.h; sourceTree = "<group>"; };
+		6D2F8B514C7A4E0FA3B91C62 /* StyleRuleTypeSwitch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleRuleTypeSwitch.h; sourceTree = "<group>"; };
 		0F9510F024F4769C001F52DC /* ScrollLatchingController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScrollLatchingController.h; sourceTree = "<group>"; };
 		0F9510F224F4769C001F52DC /* ScrollLatchingController.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ScrollLatchingController.cpp; sourceTree = "<group>"; };
 		0F953D3C2E8230FE005AD41D /* LargestContentfulPaintData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LargestContentfulPaintData.h; sourceTree = "<group>"; };
@@ -42852,6 +42854,7 @@
 				E4946EAC156E64DD00D3297F /* StyleRuleImport.cpp */,
 				E4946EAD156E64DD00D3297F /* StyleRuleImport.h */,
 				0F94F37C23661131003AA5C7 /* StyleRuleType.h */,
+				6D2F8B514C7A4E0FA3B91C62 /* StyleRuleTypeSwitch.h */,
 				A8EA80050A19516E00A8EF5F /* StyleSheet.cpp */,
 				A8EA80040A19516E00A8EF5F /* StyleSheet.h */,
 				850656DC0AAB44D9002D15C0 /* StyleSheet.idl */,
@@ -50169,6 +50172,7 @@
 				E406204C2E5F2EC0009144F4 /* StyleRuleFunction.h in Headers */,
 				E4946EAF156E64DD00D3297F /* StyleRuleImport.h in Headers */,
 				0F94F37E23661626003AA5C7 /* StyleRuleType.h in Headers */,
+				B81E5D7A2F4346C9A06D3E95 /* StyleRuleTypeSwitch.h in Headers */,
 				BC95FBE32F19DA5800AC941B /* StyleSaturateFunction.h in Headers */,
 				BC3CC1F22DE3ECF30032971C /* StyleScale.h in Headers */,
 				BC4F32B42E89C4DA00F6AEC1 /* StyleScaleTransformFunction.h in Headers */,

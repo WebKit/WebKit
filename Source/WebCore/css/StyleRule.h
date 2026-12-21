@@ -105,10 +105,6 @@ protected:
     void invalidateResolvedSelectorListRecursively();
 
 private:
-    template<typename Visitor> constexpr decltype(auto) visitDerived(NOESCAPE const Visitor&);
-    template<typename Visitor> constexpr decltype(auto) visitDerived(NOESCAPE const Visitor&) const;
-    template<typename... F> requires (sizeof...(F) > 1) constexpr decltype(auto) visitDerived(NOESCAPE F&&...);
-
     Ref<CSSRule> createCSSOMWrapper(CSSStyleSheet* parentSheet, CSSRule* parentRule) const;
 
     unsigned m_type : 5; // StyleRuleType
@@ -528,6 +524,13 @@ inline CompiledSelector& StyleRule::compiledSelectorForListIndex(unsigned index)
 WTF::TextStream& operator<<(WTF::TextStream&, const StyleRuleBase&);
 
 } // namespace WebCore
+
+namespace WTF {
+
+// Defined in StyleRuleTypeSwitch.h
+template<std::derived_from<WebCore::StyleRuleBase> T> struct TypeSwitchTagTraits<T>;
+
+} // namespace WTF
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::StyleRule)
     static bool isType(const WebCore::StyleRuleBase& rule) { return rule.isStyleRule(); }

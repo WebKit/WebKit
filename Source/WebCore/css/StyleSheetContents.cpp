@@ -21,10 +21,15 @@
 #include "config.h"
 #include "StyleSheetContents.h"
 
+#include "CSSCounterStyleRule.h"
 #include "CSSEnvironmentMapRule.h"
 #include "CSSImportRule.h"
+#include "CSSKeyframeRule.h"
+#include "CSSKeyframesRule.h"
 #include "CSSParser.h"
+#include "CSSPositionTryRule.h"
 #include "CSSStyleSheet.h"
+#include "CSSViewTransitionRule.h"
 #include "CachePolicy.h"
 #include "CachedCSSStyleSheet.h"
 #include "CommonAtomStrings.h"
@@ -43,7 +48,9 @@
 #include "StyleProperties.h"
 #include "StylePropertiesInlines.h"
 #include "StyleRule.h"
+#include "StyleRuleFunction.h"
 #include "StyleRuleImport.h"
+#include "StyleRuleTypeSwitch.h"
 #include "UserContentProvider.h"
 #include <wtf/Deque.h>
 #include <wtf/NeverDestroyed.h>
@@ -559,48 +566,45 @@ bool StyleSheetContents::hasNestingRules() const
 
 bool StyleSheetContents::traverseSubresources(NOESCAPE const Function<bool(const CachedResource&)>& handler) const
 {
-    return traverseRules([&] (const StyleRuleBase& rule) {
-        switch (rule.type()) {
-        case StyleRuleType::Style:
-            return protect(protect(uncheckedDowncast<StyleRule>(rule))->properties())->traverseSubresources(handler);
-        case StyleRuleType::StyleWithNesting:
-            return protect(protect(uncheckedDowncast<StyleRuleWithNesting>(rule))->properties())->traverseSubresources(handler);
-        case StyleRuleType::NestedDeclarations:
-            return protect(protect(uncheckedDowncast<StyleRuleNestedDeclarations>(rule))->properties())->traverseSubresources(handler);
-        case StyleRuleType::FontFace:
-            return protect(protect(uncheckedDowncast<StyleRuleFontFace>(rule))->properties())->traverseSubresources(handler);
-        case StyleRuleType::Import:
-            if (RefPtr cachedResource = uncheckedDowncast<StyleRuleImport>(rule).cachedCSSStyleSheet())
-                return handler(*cachedResource);
-            return false;
-        case StyleRuleType::CounterStyle:
-            return m_parserContext.counterStyleAtRuleImageSymbolsEnabled;
-        case StyleRuleType::Media:
-        case StyleRuleType::Page:
-        case StyleRuleType::Keyframes:
-        case StyleRuleType::Namespace:
-        case StyleRuleType::Charset:
-        case StyleRuleType::Keyframe:
-        case StyleRuleType::Supports:
-        case StyleRuleType::LayerBlock:
-        case StyleRuleType::LayerStatement:
-        case StyleRuleType::Container:
-        case StyleRuleType::FontFeatureValues:
-        case StyleRuleType::FontFeatureValuesBlock:
-        case StyleRuleType::FontPaletteValues:
-        case StyleRuleType::Margin:
-        case StyleRuleType::Property:
-        case StyleRuleType::Scope:
-        case StyleRuleType::StartingStyle:
-        case StyleRuleType::ViewTransition:
-        case StyleRuleType::PositionTry:
-        case StyleRuleType::Function:
-        case StyleRuleType::FunctionDeclarations:
-        case StyleRuleType::EnvironmentMap:
-            return false;
-        };
-        ASSERT_NOT_REACHED();
-        return false;
+    return traverseRules([&](const StyleRuleBase& rule) {
+        return switchOnType(rule,
+            [&](const StyleRule& rule) {
+                return protect(rule.properties())->traverseSubresources(handler);
+            },
+            [&](const StyleRuleFontFace& rule) {
+                return protect(rule.properties())->traverseSubresources(handler);
+            },
+            [&](const StyleRuleImport& rule) {
+                if (RefPtr cachedResource = rule.cachedCSSStyleSheet())
+                    return handler(*cachedResource);
+                return false;
+            },
+            [&](const StyleRuleCounterStyle&) {
+                return m_parserContext.counterStyleAtRuleImageSymbolsEnabled;
+            },
+#if ENABLE(SPATIAL_PORTAL)
+            [](const StyleRuleEnvironmentMap&) { return false; },
+#endif
+            [](const StyleRuleCharset&) { return false; },
+            [](const StyleRuleMedia&) { return false; },
+            [](const StyleRulePage&) { return false; },
+            [](const StyleRuleKeyframes&) { return false; },
+            [](const StyleRuleKeyframe&) { return false; },
+            [](const StyleRuleNamespace&) { return false; },
+            [](const StyleRuleSupports&) { return false; },
+            [](const StyleRuleFontFeatureValues&) { return false; },
+            [](const StyleRuleViewTransition&) { return false; },
+            [](const StyleRuleLayer&) { return false; },
+            [](const StyleRuleContainer&) { return false; },
+            [](const StyleRuleFontPaletteValues&) { return false; },
+            [](const StyleRuleFontFeatureValuesBlock&) { return false; },
+            [](const StyleRuleProperty&) { return false; },
+            [](const StyleRuleScope&) { return false; },
+            [](const StyleRuleStartingStyle&) { return false; },
+            [](const StyleRulePositionTry&) { return false; },
+            [](const StyleRuleFunction&) { return false; },
+            [](const StyleRuleFunctionDeclarations&) { return false; }
+        );
     });
 }
 
@@ -644,49 +648,40 @@ bool StyleSheetContents::isLoadingSubresources() const
 bool StyleSheetContents::mayDependOnBaseURL() const
 {
     return traverseRules([&](const StyleRuleBase& rule) -> bool {
-        switch (rule.type()) {
-        case StyleRuleType::Style:
-            return protect(protect(uncheckedDowncast<StyleRule>(rule))->properties())->mayDependOnBaseURL();
-        case StyleRuleType::StyleWithNesting:
-            return protect(protect(uncheckedDowncast<StyleRuleWithNesting>(rule))->properties())->mayDependOnBaseURL();
-        case StyleRuleType::NestedDeclarations:
-            return protect(protect(uncheckedDowncast<StyleRule>(rule))->properties())->mayDependOnBaseURL();
-        case StyleRuleType::FontFace:
-            return protect(protect(uncheckedDowncast<StyleRuleFontFace>(rule))->properties())->mayDependOnBaseURL();
+        return switchOnType(rule,
+            [](const StyleRule& rule) {
+                return protect(rule.properties())->mayDependOnBaseURL();
+            },
+            [](const StyleRuleFontFace& rule) {
+                return protect(rule.properties())->mayDependOnBaseURL();
+            },
 #if ENABLE(SPATIAL_PORTAL)
-        case StyleRuleType::EnvironmentMap:
-            return protect(protect(uncheckedDowncast<StyleRuleEnvironmentMap>(rule))->properties())->mayDependOnBaseURL();
-#else
-        case StyleRuleType::EnvironmentMap:
-            return false;
+            [](const StyleRuleEnvironmentMap& rule) {
+                return protect(rule.properties())->mayDependOnBaseURL();
+            },
 #endif
-        case StyleRuleType::Import:
-        case StyleRuleType::CounterStyle:
-        case StyleRuleType::Media:
-        case StyleRuleType::Page:
-        case StyleRuleType::Keyframes:
-        case StyleRuleType::Namespace:
-        case StyleRuleType::Charset:
-        case StyleRuleType::Keyframe:
-        case StyleRuleType::Supports:
-        case StyleRuleType::LayerBlock:
-        case StyleRuleType::LayerStatement:
-        case StyleRuleType::Container:
-        case StyleRuleType::FontFeatureValues:
-        case StyleRuleType::FontFeatureValuesBlock:
-        case StyleRuleType::FontPaletteValues:
-        case StyleRuleType::Margin:
-        case StyleRuleType::Property:
-        case StyleRuleType::Scope:
-        case StyleRuleType::StartingStyle:
-        case StyleRuleType::ViewTransition:
-        case StyleRuleType::PositionTry:
-        case StyleRuleType::Function:
-        case StyleRuleType::FunctionDeclarations:
-            return false;
-        };
-        ASSERT_NOT_REACHED();
-        return false;
+            [](const StyleRuleImport&) { return false; },
+            [](const StyleRuleCounterStyle&) { return false; },
+            [](const StyleRuleCharset&) { return false; },
+            [](const StyleRuleMedia&) { return false; },
+            [](const StyleRulePage&) { return false; },
+            [](const StyleRuleKeyframes&) { return false; },
+            [](const StyleRuleKeyframe&) { return false; },
+            [](const StyleRuleNamespace&) { return false; },
+            [](const StyleRuleSupports&) { return false; },
+            [](const StyleRuleFontFeatureValues&) { return false; },
+            [](const StyleRuleViewTransition&) { return false; },
+            [](const StyleRuleLayer&) { return false; },
+            [](const StyleRuleContainer&) { return false; },
+            [](const StyleRuleFontPaletteValues&) { return false; },
+            [](const StyleRuleFontFeatureValuesBlock&) { return false; },
+            [](const StyleRuleProperty&) { return false; },
+            [](const StyleRuleScope&) { return false; },
+            [](const StyleRuleStartingStyle&) { return false; },
+            [](const StyleRulePositionTry&) { return false; },
+            [](const StyleRuleFunction&) { return false; },
+            [](const StyleRuleFunctionDeclarations&) { return false; }
+        );
     });
 }
 

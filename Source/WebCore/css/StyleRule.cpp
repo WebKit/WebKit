@@ -55,6 +55,7 @@
 #include "StylePropertiesInlines.h"
 #include "StyleRuleFunction.h"
 #include "StyleRuleImport.h"
+#include "StyleRuleTypeSwitch.h"
 #include "StyleSheetContents.h"
 
 namespace WebCore {
@@ -71,6 +72,21 @@ DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRuleBase);
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRule);
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRuleWithNesting);
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(StyleRuleNestedDeclarations);
+
+#define WEBCORE_CHECK_STYLE_RULE_CLASS(Class, BaseClass, Type) \
+    static_assert(std::derived_from<Class, BaseClass>, #Class " does not derive from " #BaseClass);
+WEBCORE_FOR_EACH_STYLE_RULE_CLASS(WEBCORE_CHECK_STYLE_RULE_CLASS)
+#undef WEBCORE_CHECK_STYLE_RULE_CLASS
+
+static constexpr StyleRuleTypeSet typesWithoutClass {
+    static_cast<StyleRuleType>(0),
+    static_cast<StyleRuleType>(13),
+    StyleRuleType::Margin,
+#if !ENABLE(SPATIAL_PORTAL)
+    StyleRuleType::EnvironmentMap,
+#endif
+};
+static_assert((styleRuleTypes<StyleRuleBase> | typesWithoutClass).size() == static_cast<size_t>(StyleRuleType::HighestEnumValue) + 1, "Each StyleRuleType must be listed in WEBCORE_FOR_EACH_STYLE_RULE_CLASS");
 
 Ref<CSSRule> StyleRuleBase::createCSSOMWrapper(CSSStyleSheet& parentSheet) const
 {
@@ -92,88 +108,9 @@ Ref<CSSRule> StyleRuleBase::createCSSOMWrapper() const
     return createCSSOMWrapper(nullptr, nullptr);
 }
 
-template<typename Visitor> constexpr decltype(auto) StyleRuleBase::visitDerived(NOESCAPE const Visitor& visitor)
-{
-    switch (type()) {
-    case StyleRuleType::Style:
-        return std::invoke(visitor, uncheckedDowncast<StyleRule>(*this));
-    case StyleRuleType::StyleWithNesting:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleWithNesting>(*this));
-    case StyleRuleType::NestedDeclarations:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleNestedDeclarations>(*this));
-    case StyleRuleType::Page:
-        return std::invoke(visitor, uncheckedDowncast<StyleRulePage>(*this));
-    case StyleRuleType::FontFace:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleFontFace>(*this));
-    case StyleRuleType::FontFeatureValues:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleFontFeatureValues>(*this));
-    case StyleRuleType::FontFeatureValuesBlock:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleFontFeatureValuesBlock>(*this));
-    case StyleRuleType::FontPaletteValues:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleFontPaletteValues>(*this));
-    case StyleRuleType::Media:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleMedia>(*this));
-    case StyleRuleType::Supports:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleSupports>(*this));
-    case StyleRuleType::Import:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleImport>(*this));
-    case StyleRuleType::Keyframes:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleKeyframes>(*this));
-    case StyleRuleType::Namespace:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleNamespace>(*this));
-    case StyleRuleType::Keyframe:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleKeyframe>(*this));
-    case StyleRuleType::Charset:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleCharset>(*this));
-    case StyleRuleType::CounterStyle:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleCounterStyle>(*this));
-    case StyleRuleType::LayerBlock:
-    case StyleRuleType::LayerStatement:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleLayer>(*this));
-    case StyleRuleType::Container:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleContainer>(*this));
-    case StyleRuleType::Property:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleProperty>(*this));
-    case StyleRuleType::Scope:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleScope>(*this));
-    case StyleRuleType::StartingStyle:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleStartingStyle>(*this));
-    case StyleRuleType::ViewTransition:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleViewTransition>(*this));
-    case StyleRuleType::PositionTry:
-        return std::invoke(visitor, uncheckedDowncast<StyleRulePositionTry>(*this));
-    case StyleRuleType::Function:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleFunction>(*this));
-    case StyleRuleType::FunctionDeclarations:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleFunctionDeclarations>(*this));
-#if ENABLE(SPATIAL_PORTAL)
-    case StyleRuleType::EnvironmentMap:
-        return std::invoke(visitor, uncheckedDowncast<StyleRuleEnvironmentMap>(*this));
-#else
-    case StyleRuleType::EnvironmentMap:
-        break;
-#endif
-    case StyleRuleType::Margin:
-        break;
-    }
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
-template<typename Visitor> constexpr decltype(auto) StyleRuleBase::visitDerived(NOESCAPE const Visitor& visitor) const
-{
-    return const_cast<StyleRuleBase&>(*this).visitDerived([&](const auto& value) {
-        return std::invoke(visitor, value);
-    });
-}
-
-template<typename... F> requires (sizeof...(F) > 1) constexpr decltype(auto) StyleRuleBase::visitDerived(NOESCAPE F&&... f)
-{
-    return visitDerived(WTF::makeVisitor(std::forward<F>(f)...));
-}
-
 void StyleRuleBase::operator delete(StyleRuleBase* rule, std::destroying_delete_t)
 {
-    rule->visitDerived([]<typename RuleType> (RuleType& rule) {
+    switchOnType(*rule, []<typename RuleType>(RuleType& rule) {
         std::destroy_at(&rule);
         RuleType::freeAfterDestruction(&rule);
     });
@@ -181,7 +118,7 @@ void StyleRuleBase::operator delete(StyleRuleBase* rule, std::destroying_delete_
 
 Ref<StyleRuleBase> StyleRuleBase::copy() const
 {
-    return visitDerived([]<typename RuleType> (RuleType& rule) -> Ref<StyleRuleBase> {
+    return switchOnType(*this, []<typename RuleType>(RuleType& rule) -> Ref<StyleRuleBase> {
         // Check at compile time for a mistake where this function would call itself, leading to infinite recursion.
         // We can do this with the types of pointers to member functions because they includes the type of the class.
         static_assert(!std::is_same_v<decltype(&RuleType::copy), decltype(&StyleRuleBase::copy)>);
@@ -192,15 +129,15 @@ Ref<StyleRuleBase> StyleRuleBase::copy() const
 Ref<CSSRule> StyleRuleBase::createCSSOMWrapper(CSSStyleSheet* parentSheet, CSSRule* parentRule) const
 {
     // FIXME: const_cast is required here because a wrapper for a style rule can be used to *modify* the style rule's selector; use of const in the style system is thus inaccurate.
-    auto wrapper = const_cast<StyleRuleBase&>(*this).visitDerived(
-        [&](StyleRule& rule) -> Ref<CSSRule> {
-            return CSSStyleRule::create(rule, parentSheet);
-        },
+    auto wrapper = switchOnType(const_cast<StyleRuleBase&>(*this),
         [&](StyleRuleWithNesting& rule) -> Ref<CSSRule> {
             return CSSStyleRule::create(rule, parentSheet);
         },
         [&](StyleRuleNestedDeclarations& rule) -> Ref<CSSRule> {
             return CSSNestedDeclarations::create(rule, parentSheet);
+        },
+        [&](StyleRule& rule) -> Ref<CSSRule> {
+            return CSSStyleRule::create(rule, parentSheet);
         },
         [&](StyleRulePage& rule) -> Ref<CSSRule> {
             return CSSPageRule::create(rule, parentSheet);
@@ -702,34 +639,32 @@ Ref<StyleRuleNamespace> StyleRuleNamespace::create(const AtomString& prefix, con
 
 void StyleRuleBase::invalidateResolvedSelectorListRecursively()
 {
-    visitDerived(WTF::makeVisitor(
+    switchOnType(*this,
         [](StyleRuleWithNesting& rule) {
             rule.adoptSelectorList({ });
             for (Ref child : rule.nestedRules())
                 child->invalidateResolvedSelectorListRecursively();
         },
-        [&](StyleRuleNestedDeclarations& rule) {
+        [](StyleRuleNestedDeclarations& rule) {
             rule.adoptSelectorList({ });
         },
-        [&](StyleRuleScope& rule) {
+        [](StyleRuleScope& rule) {
             rule.setScopeStart({ });
             rule.setScopeEnd({ });
             for (Ref child : rule.childRules())
                 child->invalidateResolvedSelectorListRecursively();
         },
-        [&](const auto& rule) {
-            using ItemType = std::decay_t<decltype(rule)>;
-            if constexpr (std::is_base_of_v<StyleRuleGroup, ItemType>) {
-                for (Ref child : rule.childRules())
-                    child->invalidateResolvedSelectorListRecursively();
-            }
-        }
-        ));
+        [](StyleRuleGroup& rule) {
+            for (Ref child : rule.childRules())
+                child->invalidateResolvedSelectorListRecursively();
+        },
+        [](StyleRuleBase&) { }
+    );
 }
 
 String StyleRuleBase::debugDescription() const
 {
-    return visitDerived([]<typename RuleType> (const RuleType& rule) -> String {
+    return switchOnType(*this, []<typename RuleType>(const RuleType& rule) -> String {
         // FIXME: implement debugDescription() for all classes which inherit StyleRuleBase.
         if constexpr (std::is_same_v<decltype(&RuleType::debugDescription), decltype(&StyleRuleBase::debugDescription)>)
             return "StyleRuleBase"_s;
