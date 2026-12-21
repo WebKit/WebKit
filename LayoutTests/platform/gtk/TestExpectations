@@ -385,7 +385,7 @@ webkit.org/b/333426 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscr
 #////////////////////////////////////////////////////////////////////////////////////////
 
 webkit.org/b/306687 fast/dynamic/window-scrollbars-test.html [ Failure ImageOnlyFailure Pass ]
-webkit.org/b/306688 [ Release ] fast/events/monotonic-event-time.html [ Failure Pass ]
+webkit.org/b/306688 fast/events/monotonic-event-time.html [ Failure Pass ]
 
 webkit.org/b/114735 svg/filters/filter-hidden-content.svg [ Failure Pass ]
 
@@ -536,6 +536,7 @@ webkit.org/b/309376 compositing/animation/animation-backing.html [ Failure Pass 
 
 webkit.org/b/330947 webaudio/suspend-context-while-backgrounded.html [ Failure Pass ]
 webkit.org/b/330948 [ Debug ] editing/execCommand/delete-non-editable-range-crash.html [ Pass Timeout ]
+webkit.org/b/320650 [ Release ] editing/execCommand/insert-unordered-list-after-DOMNodeRemoved.html [ Timeout Pass ]
 
 webkit.org/b/333789 webaudio/MediaElementAudioSource/sniff-reload-race.html [ Crash Pass ]
 
@@ -894,7 +895,6 @@ webkit.org/b/234782 imported/w3c/web-platform-tests/css/css-writing-modes/text-s
 webkit.org/b/273396 css3/masking/clip-path-border-radius-border-box-000.html [ ImageOnlyFailure ]
 webkit.org/b/273396 css3/masking/clip-path-border-radius-stroke-box-000.html [ ImageOnlyFailure ]
 webkit.org/b/273396 css3/masking/clip-path-border-radius-view-box-000.html [ ImageOnlyFailure ]
-webkit.org/b/273396 fast/canvas/canvas-filter-drawing.html [ ImageOnlyFailure ]
 webkit.org/b/273396 imported/w3c/web-platform-tests/css/css-borders/css-border-radius-001.html [ ImageOnlyFailure ]
 webkit.org/b/273396 imported/w3c/web-platform-tests/css/css-fonts/font-size-adjust-012.html [ ImageOnlyFailure ]
 webkit.org/b/273396 imported/w3c/web-platform-tests/css/css-fonts/font-size-adjust-013.html [ ImageOnlyFailure ]
@@ -1075,7 +1075,7 @@ webkit.org/b/309265 fast/reflections/abs-position-in-reflection.html [ Pass Fail
 webkit.org/b/309266 [ Release ] css3/scroll-snap/scroll-snap-drag-scrollbar-thumb.html [ Pass Failure ]
 
 [ Release ] http/tests/security/video-cross-origin-accessfailure.html [ Pass Failure Timeout ]
-[ Release ] imported/w3c/web-platform-tests/permissions/permissions-garbage-collect.https.html [ Pass Failure ]
+imported/w3c/web-platform-tests/permissions/permissions-garbage-collect.https.html [ Pass Failure ]
 [ Release ] fast/dom/Window/window-resize-update-scrollbars.html [ Failure Pass ]
 
 platform/gtk/fast/frames/scrolling-iframe-out-of-viewport.html [ Pass Failure ]
@@ -1343,3 +1343,6 @@ imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/pr
 webkit.org/b/336027 [ Debug ] svg/custom/pattern-nested-reference.html [ Pass Timeout ]
 webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/changes-in-paint-event.tentative.html [ ImageOnlyFailure Pass ]
 webkit.org/b/308630 fast/css/sticky/sticky-left-percentage.html [ ImageOnlyFailure Pass Timeout ]
+
+webkit.org/b/337062 imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-composited-scrolling-paint-001.html [ ImageOnlyFailure Pass ]
+webkit.org/b/337065 fast/repaint/border-shape-change-inner-repaint.html [ ImageOnlyFailure Pass ]

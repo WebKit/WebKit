@@ -130,7 +130,6 @@ imported/w3c/web-platform-tests/css/css-writing-modes/text-combine-upright-rtl-0
 imported/w3c/web-platform-tests/html/rendering/replaced-elements/the-select-element/select-button-min-height-001.html [ Pass ]
 imported/w3c/web-platform-tests/html/rendering/widgets/input-checkbox-zero-size.html [ Pass ]
 imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-add-label-quirks.html [ Pass ]
-imported/w3c/web-platform-tests/svg/animations/stop-animation-01.html [ Pass ]
 imported/w3c/web-platform-tests/svg/embedded/image-large-bitmap.svg [ Pass ]
 imported/w3c/web-platform-tests/svg/pservers/reftests/fill-fallback-currentcolor-1.svg [ Pass ]
 imported/w3c/web-platform-tests/svg/pservers/reftests/fill-fallback-none-1.svg [ Pass ]
@@ -469,6 +468,7 @@ imported/w3c/web-platform-tests/css/mediaqueries/display-mode.html [ Pass ]
 
 imported/w3c/web-platform-tests/html/canvas/element/compositing/2d.composite.grid.no_filter.no_shadow.fillRect.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/compositing/2d.composite.grid.no_filter.no_shadow.pattern.html [ Pass ]
+imported/w3c/web-platform-tests/html/canvas/element/layers/2d.layer.global-states.ctx-filter.rotation.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/layers/2d.layer.global-states.no-cxt-filter.rotation.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/compositing/colr-glyph-composition.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/drawing-images-to-the-canvas/image-orientation/drawImage-from-bitmap-swap-width-height.tentative.html [ Pass ]
@@ -480,9 +480,12 @@ imported/w3c/web-platform-tests/html/canvas/offscreen/compositing/2d.composite.g
 imported/w3c/web-platform-tests/html/canvas/offscreen/compositing/2d.composite.grid.no_filter.no_shadow.fillRect.w.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/compositing/2d.composite.grid.no_filter.no_shadow.pattern.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/compositing/2d.composite.grid.no_filter.no_shadow.pattern.w.html [ Pass ]
+imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.global-states.ctx-filter.no-transform.w.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.global-states.ctx-filter.rotation.w.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.global-states.no-cxt-filter.rotation.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.global-states.no-cxt-filter.rotation.w.html [ Pass ]
+imported/w3c/web-platform-tests/html/canvas/offscreen/manual/image-smoothing/image.smoothing.html [ Pass ]
+imported/w3c/web-platform-tests/html/canvas/offscreen/manual/image-smoothing/image.smoothing.worker.html [ Pass ]
 
 imported/w3c/web-platform-tests/html/editing/editing-0/spelling-and-grammar-checking/spelling-markers-008.html [ Pass ]
 
@@ -2335,6 +2338,8 @@ http/tests/security/xss-ALLOWED-xsl-external-entity-xslt-docloader.html [ DumpJS
 webkit.org/b/298703 http/tests/security/webaudio-render-remote-audio-allowed-crossorigin-redirect.html [ Timeout Pass ]
 webkit.org/b/298703 [ Release ] http/tests/security/webaudio-render-remote-audio-blocked-no-crossorigin.html [ Timeout Pass ]
 
+webkit.org/b/336989 http/tests/security/embedded-self-reference-after-url-modified.html [ Failure ]
+
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of Security-related bugs
 #////////////////////////////////////////////////////////////////////////////////////////
@@ -2534,6 +2539,8 @@ webkit.org/b/304402 fast/repaint/translate-animation-repaint.html [ Failure ]
 
 webkit.org/b/308098 fast/repaint/hdpi-box-border-on-transition-paint.html [ ImageOnlyFailure Pass ]
 
+webkit.org/b/337064 css3/filters/filter-repaint-software-filter-composited-descendant.html [ ImageOnlyFailure Pass ]
+
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of Repaint-related bugs
 #////////////////////////////////////////////////////////////////////////////////////////
@@ -2562,6 +2569,7 @@ webkit.org/b/264584 imported/w3c/web-platform-tests/fetch/metadata/generated/css
 
 # SVG Animations Failures on WPT Import
 imported/w3c/web-platform-tests/svg/animations/reinserting-svg-into-document.html [ Pass Failure ]
+webkit.org/b/337057 imported/w3c/web-platform-tests/svg/animations/stop-animation-01.html [ ImageOnlyFailure Pass ]
 
 imported/w3c/web-platform-tests/css/filter-effects/fecolormatrix-display-p3.html [ Skip ] # timeout
 imported/w3c/web-platform-tests/css/filter-effects/fecomponenttransfer-display-p3.html [ Skip ] # timeout

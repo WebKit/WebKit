@@ -175,6 +175,7 @@ webkit.org/b/327436 imported/w3c/web-platform-tests/selection/move-by-word-korea
 webkit.org/b/327436 imported/w3c/web-platform-tests/selection/contenteditable/modifying-selection-with-primary-mouse-button.tentative.html [ Failure ]
 webkit.org/b/327436 imported/w3c/web-platform-tests/selection/contenteditable/modifying-selection-with-non-primary-mouse-button.tentative.html?secondary [ Failure ]
 webkit.org/b/327436 imported/w3c/web-platform-tests/selection/contenteditable/modifying-selection-with-non-primary-mouse-button.tentative.html?middle [ Failure ]
+webkit.org/b/327436 imported/w3c/web-platform-tests/selection/bidi/caret-around-contenteditable-false.tentative.html [ Failure ]
 webkit.org/b/327436 imported/w3c/web-platform-tests/pointerevents/compat/pointerevent_mouse-pointer-updown-events.html [ Failure ]
 webkit.org/b/327436 imported/w3c/web-platform-tests/input-events/input-events-typing.html [ Failure ]
 webkit.org/b/327436 imported/w3c/web-platform-tests/input-events/input-events-get-target-ranges-non-collapsed-selection.tentative.html?TypingA [ Failure ]
@@ -222,6 +223,12 @@ webkit.org/b/327436 imported/w3c/web-platform-tests/html/semantics/disabled-elem
 webkit.org/b/327436 imported/w3c/web-platform-tests/html/rendering/the-details-element/details-focus-steps.html [ Failure ]
 webkit.org/b/327436 imported/w3c/web-platform-tests/html/interaction/focus/tab-table-caption.html?caption-side=top [ Failure ]
 webkit.org/b/327436 imported/w3c/web-platform-tests/html/interaction/focus/tab-table-caption.html?caption-side=bottom [ Failure ]
+webkit.org/b/327436 imported/w3c/web-platform-tests/editing/whitespaces/forwarddelete-chars-following-collapsible-white-space.html [ Failure ]
+webkit.org/b/327436 imported/w3c/web-platform-tests/editing/whitespaces/delete-word-around-span.html?white-space=pre-wrap [ Failure ]
+webkit.org/b/327436 imported/w3c/web-platform-tests/editing/whitespaces/delete-word-around-span.html?white-space=pre-line [ Failure ]
+webkit.org/b/327436 imported/w3c/web-platform-tests/editing/whitespaces/delete-word-around-span.html?white-space=pre [ Failure ]
+webkit.org/b/327436 imported/w3c/web-platform-tests/editing/whitespaces/delete-word-around-span.html?white-space=normal [ Failure ]
+webkit.org/b/327436 imported/w3c/web-platform-tests/editing/whitespaces/chrome-compat/insert-or-paste-image.tentative.html?paste-image [ Failure ]
 webkit.org/b/327436 imported/w3c/web-platform-tests/editing/other/typing-space-in-editable-summary.tentative.html [ Failure ]
 webkit.org/b/327436 imported/w3c/web-platform-tests/editing/other/typing-space-in-editable-button.tentative.html [ Failure ]
 webkit.org/b/327436 imported/w3c/web-platform-tests/editing/other/restyle-textcontrol-during-beforeinput.html [ Failure ]
@@ -364,6 +371,8 @@ webkit.org/b/332963 imported/w3c/web-platform-tests/pointerevents/pointerlock/po
 webkit.org/b/332963 imported/w3c/web-platform-tests/pointerlock/movementX_Y_basic.html [ Failure ]
 webkit.org/b/332963 pointer-lock/mouse-event-delivery.html [ Failure ]
 webkit.org/b/332963 pointer-lock/pointermove-movement-delta.html [ Timeout ]
+
+webkit.org/b/337066 imported/w3c/web-platform-tests/selection/bidi/textarea-bidi-line-start.tentative.html [ Crash ]
 
 fast/hidpi/hidpi-form-controls-drawing-size.html [ Pass ImageOnlyFailure ]
 

@@ -74,9 +74,13 @@ imported/w3c/web-platform-tests/css/filter-effects/svg-unknown-input-002.html [ 
 
 imported/w3c/web-platform-tests/html/browsers/windows/browsing-context-names/choose-_blank-003.html [ Pass ]
 
+imported/w3c/web-platform-tests/html/canvas/element/layers/2d.layer.clip-inside-and-outside.ctx-filter.html [ Pass ]
+imported/w3c/web-platform-tests/html/canvas/element/layers/2d.layer.clip-outside.ctx-filter.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/filters/canvas-filter-shadow-and-properties-blur.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/filters/canvas-filter-shadow-and-properties.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/filters/canvas-filter-shadow.html [ Pass ]
+imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.clip-inside-and-outside.ctx-filter.html [ Pass ]
+imported/w3c/web-platform-tests/html/canvas/offscreen/layers/2d.layer.clip-outside.ctx-filter.html [ Pass ]
 
 imported/w3c/web-platform-tests/html/dom/elements/global-attributes/dir_auto-N-EN.html [ Pass ]
 imported/w3c/web-platform-tests/html/dom/elements/global-attributes/dir-shadow-41.html [ Pass ]
@@ -145,8 +149,7 @@ webkit.org/b/235885 fast/mediastream/video-mediastream-restricted-invisible-auto
 webkit.org/b/235885 fast/mediastream/video-mediastream-restricted-invisible-autoplay-user-click.html [ Pass Timeout ]
 
 # Media Queries
-webkit.org/b/226521 [ Release ] imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/source-media-outside-doc.html [ Pass Failure ]
-webkit.org/b/226521 [ Debug ] imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/source-media-outside-doc.html [ Pass ]
+webkit.org/b/226521 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/source-media-outside-doc.html [ Pass Failure ]
 
 webkit.org/b/298588 fast/media/mq-any-hover-matchMedia.html [ Skip ]
 webkit.org/b/298588 fast/media/mq-any-hover-styling.html [ Skip ]
@@ -553,6 +556,8 @@ webkit.org/b/235885 webrtc/multi-video.html [ Failure Pass ]
 webkit.org/b/257624 fast/mediastream/MediaStream-video-element-enter-background.html [ Failure Pass ]
 webkit.org/b/257624 [ Release ] imported/w3c/web-platform-tests/media-source/mediasource-redundant-seek.html [ Failure Pass ]
 webkit.org/b/312138 imported/w3c/web-platform-tests/media-source/mediasource-append-buffer.html [ Failure Pass ]
+webkit.org/b/337059 imported/w3c/web-platform-tests/media-source/mediasource-endofstream.html [ Pass Timeout ]
+webkit.org/b/337060 imported/w3c/web-platform-tests/media-source/mediasource-remove.html [ Pass Timeout ]
 
 # Sometimes times out, it's easier to reproduce with WPE Platform API.
 fullscreen/full-screen-enter-while-exiting-multiple-elements.html [ Pass Timeout ]
@@ -1227,3 +1232,7 @@ webkit.org/b/336692 imported/w3c/web-platform-tests/html/semantics/popovers/popo
 webkit.org/b/336692 [ arm64 ] fast/text/font-face-crash-2.html [ Failure Pass ]
 
 webkit.org/b/330502 [ Release ] media/video-source-error.html [ Failure Pass ]
+
+webkit.org/b/329969 [ Release x86_64 ] ipc/back-forward-list-item-for-id-cross-page.html [ Failure Pass ]
+
+webkit.org/b/337063 http/tests/security/offscreen-canvas-placeholder-reset-does-not-leak-tainted-buffer.html [ Failure Pass ]
