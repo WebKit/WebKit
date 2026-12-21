@@ -257,6 +257,7 @@ public:
     void setViewportForPage(WebPageProxy&, std::optional<int> width, std::optional<int> height, std::optional<double> devicePixelRatio, Inspector::CommandCallback<void>&&);
 #endif
     void willClosePage(const WebPageProxy&);
+    NODELETE bool isTrackingWebExtensionPage(const WebPageProxy&) const;
     void handleRunOpenPanel(const WebPageProxy&, const WebFrameProxy&, const API::OpenPanelParameters&, WebOpenPanelResultListenerProxy&);
     void willShowJavaScriptDialog(WebPageProxy&, const String& message, std::optional<String>&& defaultValue);
     void didEnterFullScreenForPage(const WebPageProxy&);
@@ -691,6 +692,9 @@ private:
 
     HashMap<WebPageProxyIdentifier, String> m_webPageHandleMap;
     HashMap<String, WebPageProxyIdentifier> m_handleWebPageMap;
+#if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
+    HashSet<WebPageProxyIdentifier> m_webExtensionPageIdentifiers;
+#endif
     HashMap<WebPageProxyIdentifier, String> m_webPageClientWindowHandleMap;
     // The pages reported in browsingContext.contextCreated, with the context of each one's original opener, or a null String.
     HashMap<WebPageProxyIdentifier, String> m_originalOpenerHandlesOfReportedPages;

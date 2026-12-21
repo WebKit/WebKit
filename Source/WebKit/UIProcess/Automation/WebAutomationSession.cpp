@@ -1909,7 +1909,7 @@ bool WebAutomationSession::isLoadingInitialDocumentOfOpenedPage(const WebFramePr
 void WebAutomationSession::documentLoadedForFrame(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID, WallTime timestamp)
 {
 #if ENABLE(WEBDRIVER_BIDI)
-    if (!isLoadingInitialDocumentOfOpenedPage(frame, navigationID) && !isInitialAboutBlankNavigation(frame, navigationID)) {
+    if (RefPtr page = frame.page(); page && page->isControlledByAutomation() && !isLoadingInitialDocumentOfOpenedPage(frame, navigationID) && !isInitialAboutBlankNavigation(frame, navigationID)) {
         m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::DomContentLoaded, bidiSubscriptionScopeForFrame(frame), [&] {
             auto documentNavigationID = navigationID ? navigationID : navigationIDForDocumentInFrame(frame);
             m_bidiProcessor->browsingContextDomainNotifier().domContentLoaded(effectiveHandleForWebFrameProxy(frame), navigationIDToProtocolString(documentNavigationID), std::trunc(timestamp.secondsSinceEpoch().milliseconds()), frame.url().string(), bidiUserContextForFrame(frame));
@@ -1923,7 +1923,8 @@ void WebAutomationSession::documentLoadedForFrame(const WebFrameProxy& frame, st
         respondToPendingNavigationCallbacksWithSuccess(takePendingPageNavigationCallbacks(m_pendingEagerNavigationInBrowsingContextCallbacksPerPage, page, finishedNavigation.get(), UnboundWaits::Complete));
 
 #if ENABLE(WEBDRIVER_MOUSE_INTERACTIONS)
-        resetMouseState();
+        if (page->isControlledByAutomation())
+            resetMouseState();
 #endif
     } else {
         respondToPendingNavigationCallbacksWithSuccess(m_pendingEagerNavigationInBrowsingContextCallbacksPerFrame.take(frame.frameID()));
@@ -2480,6 +2481,16 @@ void WebAutomationSession::clearNetworkInterceptionForAllPages()
     }
 }
 
+bool WebAutomationSession::isTrackingWebExtensionPage(const WebPageProxy& page) const
+{
+#if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
+    return m_webExtensionPageIdentifiers.contains(page.identifier());
+#else
+    UNUSED_PARAM(page);
+    return false;
+#endif
+}
+
 void WebAutomationSession::willClosePage(const WebPageProxy& page)
 {
 #if ENABLE(REMOTE_INSPECTOR)
@@ -2521,8 +2532,17 @@ void WebAutomationSession::willClosePage(const WebPageProxy& page)
         RefPtr frame = WebFrameProxy::webFrame(pending.frameID);
         return frame && frame->page() == &page;
     }, makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME(WindowNotFound)));
-    contextDestroyedForPage(page);
-    m_bidiProcessor->inputAgent().willClosePage(handle);
+
+    if (page.isControlledByAutomation()) {
+        contextDestroyedForPage(page);
+        m_bidiProcessor->inputAgent().willClosePage(handle);
+    }
+#endif
+
+    m_handleWebPageMap.remove(handle);
+    m_webPageHandleMap.remove(page.identifier());
+#if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
+    m_webExtensionPageIdentifiers.remove(page.identifier());
 #endif
 
     // The web process does not report the frames of a closing page destroyed either, so their handles go here.
@@ -2556,8 +2576,10 @@ void WebAutomationSession::willClosePage(const WebPageProxy& page)
 #endif
 
 #if ENABLE(WEBDRIVER_BIDI)
-    m_bidiProcessor->browserAgent().willClosePage(page);
-    m_bidiProcessor->networkAgent().willClosePage(page);
+    if (page.isControlledByAutomation()) {
+        m_bidiProcessor->browserAgent().willClosePage(page);
+        m_bidiProcessor->networkAgent().willClosePage(page);
+    }
 #endif
 }
 
@@ -3610,6 +3632,8 @@ void WebAutomationSession::getWebExtensionPages(const String& identifier, Comman
             auto type = webExtensionPageType(*purpose);
             if (!type)
                 return;
+
+            protectedThis->m_webExtensionPageIdentifiers.add(page.identifier());
 
             pages->addItem(Inspector::Protocol::Automation::WebExtensionPage::create()
                 .setHandle(protectedThis->handleForWebPageProxy(page))

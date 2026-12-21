@@ -978,6 +978,7 @@ public:
     void setResourceCachingDisabledByAutomation(bool);
 
     RefPtr<WebAutomationSession> activeAutomationSession() const;
+    RefPtr<WebAutomationSession> automationSessionToNotify() const;
 
     WebPageInspectorController& inspectorController() LIFETIME_BOUND { return m_inspectorController.get(); }
 
