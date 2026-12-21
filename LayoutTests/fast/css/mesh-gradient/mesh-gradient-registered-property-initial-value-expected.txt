@@ -1,0 +1,4 @@
+
+PASS syntax:'<image>', initialValue:'mesh-gradient(red top left, green top right; blue bottom left, yellow bottom right)' is valid
+PASS syntax:'<image>', initialValue:'mesh-gradient(light-dark(red, blue) top left, green top right; blue bottom left, yellow bottom right)' is invalid
+

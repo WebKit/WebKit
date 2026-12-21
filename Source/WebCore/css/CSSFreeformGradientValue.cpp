@@ -27,6 +27,7 @@
 #include "CSSFreeformGradientValue.h"
 
 #include "CSSPrimitiveNumericTypes+CSSValueVisitation.h"
+#include "CSSPrimitiveNumericTypes+ComputedStyleDependencies.h"
 #include "CSSPrimitiveNumericTypes+Serialization.h"
 #include "StyleBuilderState.h"
 #include "StyleFreeformGradientImage.h"
@@ -47,6 +48,11 @@ String CSSFreeformGradientValue::customCSSText(const CSS::SerializationContext& 
 bool CSSFreeformGradientValue::equals(const CSSFreeformGradientValue& other) const
 {
     return m_gradient == other.m_gradient;
+}
+
+void CSSFreeformGradientValue::collectComputedStyleDependencies(ComputedStyleDependencies& dependencies) const
+{
+    CSS::collectComputedStyleDependencies(dependencies, m_gradient);
 }
 
 IterationStatus CSSFreeformGradientValue::customVisitChildren(NOESCAPE const Function<IterationStatus(CSSValue&)>& func) const

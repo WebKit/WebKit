@@ -43,6 +43,7 @@ public:
 
     String customCSSText(const CSS::SerializationContext&) const;
     bool equals(const CSSGradientValue&) const;
+    void collectComputedStyleDependencies(ComputedStyleDependencies&) const;
     RefPtr<Style::Image> createStyleImage(const Style::BuilderState&) const;
 
     IterationStatus customVisitChildren(NOESCAPE const Function<IterationStatus(CSSValue&)>&) const;

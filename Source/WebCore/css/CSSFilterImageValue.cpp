@@ -29,7 +29,9 @@
 #include "CSSFilterImageValue.h"
 
 #include "CSSPrimitiveNumericTypes+CSSValueVisitation.h"
+#include "CSSPrimitiveNumericTypes+ComputedStyleDependencies.h"
 #include "CSSPrimitiveNumericTypes+Serialization.h"
+#include "ComputedStyleDependencies.h"
 #include "StyleBuilderState.h"
 #include "StyleFilterImage.h"
 #include <wtf/text/MakeString.h>
@@ -53,6 +55,12 @@ bool CSSFilterImageValue::equals(const CSSFilterImageValue& other) const
 bool CSSFilterImageValue::equalInputImages(const CSSFilterImageValue& other) const
 {
     return compareCSSValue(m_image, other.m_image);
+}
+
+void CSSFilterImageValue::collectComputedStyleDependencies(ComputedStyleDependencies& dependencies) const
+{
+    m_image->collectComputedStyleDependencies(dependencies);
+    CSS::collectComputedStyleDependencies(dependencies, m_filter);
 }
 
 String CSSFilterImageValue::customCSSText(const CSS::SerializationContext& context) const

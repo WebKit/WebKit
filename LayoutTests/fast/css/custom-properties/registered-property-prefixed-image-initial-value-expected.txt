@@ -1,0 +1,16 @@
+
+PASS syntax:'<image>', initialValue:'-webkit-linear-gradient(red, green)' is valid
+PASS syntax:'<image>', initialValue:'-webkit-repeating-linear-gradient(red, green 10px)' is valid
+PASS syntax:'<image>', initialValue:'-webkit-radial-gradient(red, green)' is valid
+PASS syntax:'<image>', initialValue:'-webkit-repeating-radial-gradient(red, green 10px)' is valid
+PASS syntax:'<image>', initialValue:'-webkit-gradient(linear, left top, left bottom, from(red), to(green))' is valid
+PASS syntax:'<image>', initialValue:'-webkit-cross-fade(url(a.png), url(c.png), 50%)' is valid
+PASS syntax:'<image>', initialValue:'-webkit-filter(url(a.png), blur(1px))' is valid
+PASS syntax:'<image>', initialValue:'-webkit-linear-gradient(light-dark(red, blue), green)' is invalid
+PASS syntax:'<image>', initialValue:'-webkit-repeating-linear-gradient(light-dark(red, blue), green 10px)' is invalid
+PASS syntax:'<image>', initialValue:'-webkit-radial-gradient(light-dark(red, blue), green)' is invalid
+PASS syntax:'<image>', initialValue:'-webkit-repeating-radial-gradient(light-dark(red, blue), green 10px)' is invalid
+PASS syntax:'<image>', initialValue:'-webkit-gradient(linear, left top, left bottom, from(light-dark(red, blue)), to(green))' is invalid
+PASS syntax:'<image>', initialValue:'-webkit-cross-fade(light-dark(url(a.png), url(b.png)), url(c.png), 50%)' is invalid
+PASS syntax:'<image>', initialValue:'-webkit-filter(light-dark(url(a.png), url(b.png)), blur(1px))' is invalid
+

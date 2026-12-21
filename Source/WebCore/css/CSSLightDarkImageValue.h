@@ -41,6 +41,7 @@ public:
 
     String customCSSText(const CSS::SerializationContext&) const;
     bool equals(const CSSLightDarkImageValue&) const;
+    void collectComputedStyleDependencies(ComputedStyleDependencies&) const;
 
     RefPtr<Style::Image> createStyleImage(const Style::BuilderState&) const;
 
