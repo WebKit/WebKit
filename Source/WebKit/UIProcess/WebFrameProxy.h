@@ -326,6 +326,8 @@ public:
     NODELETE WebFrameProxy* traverseNext(const WebFrameProxy* stayWithin) const;
     TraversalResult traversePrevious(CanWrap);
 
+    void stopProvisionalLoadsOfDescendantsForBackForwardCache();
+
     void setIsPendingInitialHistoryItem(bool isPending) { m_isPendingInitialHistoryItem = isPending; }
     bool isPendingInitialHistoryItem() const { return m_isPendingInitialHistoryItem; }
 

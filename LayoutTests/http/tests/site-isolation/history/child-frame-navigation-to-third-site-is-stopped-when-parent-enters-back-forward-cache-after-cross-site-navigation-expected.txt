@@ -1,0 +1,15 @@
+This test checks that a cross-site child frame's pending navigation to a third site, which loads in a process that hosts none of the page's frames, is stopped when the parent document enters the back/forward cache after a cross-site navigation, so that going back restores the old document.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS The page was restored from the back/forward cache.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+
+--------
+Frame: '<!--frame1-->'
+--------
+PASS: the child frame loaded.

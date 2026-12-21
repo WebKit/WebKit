@@ -1618,6 +1618,7 @@ bool WebPageProxy::suspendCurrentPageIfPossible(API::Navigation& navigation, con
 #if PLATFORM(COCOA)
     clearFindOverlayDataOfSubframes(*mainFrame);
 #endif
+    mainFrame->stopProvisionalLoadsOfDescendantsForBackForwardCache();
 
     // The page stays in its current process until swapToProvisionalPage().
     Ref placeholderBrowsingContextGroup = protect(m_browsingContextGroup)->createWithSameWebsiteDataStore(m_browsingContextGroup->crossOriginMode(), m_browsingContextGroup->lockdownMode(), m_browsingContextGroup->enhancedSecurity());
@@ -1737,6 +1738,7 @@ std::optional<BackForwardItemIdentifiers> WebPageProxy::cacheOutgoingDocumentInP
             iframeProcesses.append(WTF::move(frameProcess));
     }
 
+    mainFrame.stopProvisionalLoadsOfDescendantsForBackForwardCache();
     entry->setCachedChildren(mainFrame.takeChildFrames());
     entry->setMainFrameURLAndOrigin(URL { mainFrame.url() }, mainFrame.documentSecurityOriginData());
     suspendIframeProcessesForBackForwardCache(*fromItem, WTF::move(iframeProcesses), [](bool) { });
@@ -25128,6 +25130,8 @@ void WebPageProxy::didCacheBackForwardItem(BackForwardItemIdentifier itemID, Com
 #if PLATFORM(COCOA)
     clearFindOverlayDataOfSubframes(*mainFrame);
 #endif
+
+    mainFrame->stopProvisionalLoadsOfDescendantsForBackForwardCache();
 
     // WebCore detaches the cached page's subframes from the main frame's FrameTree, so do the same here.
     // They are stored in the cache entry, reattached in didCommitLoadForFrame when the page is restored,

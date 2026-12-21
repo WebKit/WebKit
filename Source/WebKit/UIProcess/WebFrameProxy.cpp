@@ -1139,6 +1139,14 @@ auto WebFrameProxy::traversePrevious(CanWrap canWrap) -> TraversalResult
     return { };
 }
 
+void WebFrameProxy::stopProvisionalLoadsOfDescendantsForBackForwardCache()
+{
+    for (RefPtr frame = traverseNext().frame; frame; frame = frame->traverseNext().frame) {
+        if (RefPtr provisionalFrame = frame->provisionalFrame())
+            protect(provisionalFrame->process())->send(Messages::WebFrame::StopProvisionalFrameForBackForwardCache(), frame->frameID());
+    }
+}
+
 RefPtr<WebFrameProxy> WebFrameProxy::deepLastChild()
 {
     WebFrameProxy* result = this;
