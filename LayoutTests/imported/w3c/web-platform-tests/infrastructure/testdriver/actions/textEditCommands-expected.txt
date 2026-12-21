@@ -1,6 +1,4 @@
 
 
-Harness Error (TIMEOUT), message = null
-
-TIMEOUT TestDriver actions: text edit commands Test timed out
+FAIL TestDriver actions: text edit commands assert_unreached: Actions sequence failed Error: testdriver-vendor.js for WebKit does not yet support mixing key and pointer sources Reached unreachable code
 
