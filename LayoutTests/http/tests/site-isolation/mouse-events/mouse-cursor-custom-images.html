@@ -93,6 +93,9 @@
             debug('Cursor Info: ' + await moveToCursor(445, 345));
             debug('');
 
+            // Move the mouse out of the scroller before scrolling it. Otherwise, scrolling schedules a fake
+            // mouse move at the old mouse position, whose cursor update can race with the next real mouse move.
+            await moveToCursor(200, 60);
             document.getElementById('frame').contentWindow.postMessage('scroll', '*');
         }
 
@@ -123,6 +126,8 @@
                 debug('Cursor Info: ' + await moveToCursor(445, 585));
                 debug('');
 
+                // See comment above about moving the mouse out of the scroller before scrolling.
+                await moveToCursor(300, 390);
                 document.getElementById('frame').contentWindow.postMessage('scroll-nested', '*');
             }
 
