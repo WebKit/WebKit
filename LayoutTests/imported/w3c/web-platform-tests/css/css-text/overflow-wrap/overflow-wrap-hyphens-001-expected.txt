@@ -1,0 +1,18 @@
+chemosynthetic
+predatory
+chemosynthetic
+predatory
+chemosynthetic
+predatory
+chemosynthetic
+predatory
+
+PASS overflow-wrap: anywhere, font-size: 10px, "chemosynthetic" does not overflow its box
+PASS overflow-wrap: anywhere, font-size: 10px, "predatory" does not overflow its box
+PASS overflow-wrap: anywhere, font-size: 20px, "chemosynthetic" does not overflow its box
+PASS overflow-wrap: anywhere, font-size: 20px, "predatory" does not overflow its box
+PASS overflow-wrap: break-word, font-size: 10px, "chemosynthetic" does not overflow its box
+PASS overflow-wrap: break-word, font-size: 10px, "predatory" does not overflow its box
+PASS overflow-wrap: break-word, font-size: 20px, "chemosynthetic" does not overflow its box
+PASS overflow-wrap: break-word, font-size: 20px, "predatory" does not overflow its box
+

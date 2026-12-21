@@ -713,7 +713,9 @@ std::optional<InlineContentBreaker::PartialRun> InlineContentBreaker::tryBreakin
                     if (auto position = hyphenPositionBefore(inlineTextItem.content(), style, leftSideLength))
                         return position;
                 }
-                return !lineStatus.hasContent && *firstTextRunIndex(runs) == candidateTextRun.index ? firstHyphenPosition(inlineTextItem.content(), style) : std::nullopt;
+                // overflow-wrap: "An otherwise unbreakable sequence of characters may be broken at an arbitrary point if there are no otherwise-acceptable break points in the line."
+                auto canOverflowAtFirstHyphenationOpportunity = !breakRules.contains(WordBreakRule::AtArbitraryPosition) && !lineStatus.hasContent && *firstTextRunIndex(runs) == candidateTextRun.index;
+                return canOverflowAtFirstHyphenationOpportunity ? firstHyphenPosition(inlineTextItem.content(), style) : std::nullopt;
             };
 
             if (auto position = hyphenLocation()) {
