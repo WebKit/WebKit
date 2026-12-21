@@ -49,6 +49,7 @@
 #include "RenderListItem.h"
 #include "RenderMultiColumnFlow.h"
 #include "RenderMultiColumnSet.h"
+#include "RenderMultiColumnSpannerPlaceholder.h"
 #include "RenderObjectInlines.h"
 #include "RenderStyleConstants.h"
 #include "RenderText.h"
@@ -643,6 +644,13 @@ bool RenderTreeUpdater::textRendererIsNeeded(const Text& textNode)
         return true;
 
     CheckedPtr previousRenderer = renderingParent.previousChildRenderer;
+    // A column spanner lives among the column sets. Its placeholder is where it is in the multi-column flow.
+    if (CheckedPtr multiColumnFlow = dynamicDowncast<RenderMultiColumnFlow>(parentRenderer.enclosingFragmentedFlow())) {
+        if (CheckedPtr previousBox = dynamicDowncast<RenderBox>(previousRenderer)) {
+            if (CheckedPtr placeholder = multiColumnFlow->findColumnSpannerPlaceholder(*previousBox))
+                previousRenderer = placeholder.get();
+        }
+    }
     if (previousRenderer && previousRenderer->isBR()) // <span><br/> <br/></span>
         return false;
 
