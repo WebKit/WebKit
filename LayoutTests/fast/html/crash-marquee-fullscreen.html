@@ -3,14 +3,17 @@
  function run(){
      marqueeElement.stop();
      (async () => {
+         let fullscreenChanged;
          internals.withUserGesture(() => {
-             toFS.addEventListener("fullscreenchange", (event) => { testRunner.notifyDone(); });
+             fullscreenChanged = new Promise((resolve) => toFS.addEventListener("fullscreenchange", resolve, { once: true }));
              toFS.requestFullscreen();
          });
          await (()=>{
              return window.caches?.has("");
          })();
          divElement2.replaceWith(divElement);
+         await fullscreenChanged;
+         testRunner.notifyDone();
      })();
  }
  if (window.testRunner) {
