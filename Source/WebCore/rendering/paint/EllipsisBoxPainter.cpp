@@ -98,11 +98,13 @@ void EllipsisBoxPainter::paint()
     auto visualRect = m_lineBox.ellipsisVisualRect();
     auto deviceScaleFactor = m_lineBox.formattingContextRoot().documentState().deviceScaleFactor;
     // Use lineStyle to align with possible baseline adjustment by :first-line/:first-letter.
-    auto ascent = LayoutUnit(lineStyle->metricsOfPrimaryFont().ascent());
+    auto ascent = lineStyle->metricsOfPrimaryFont().ascent();
     auto writingMode = rootStyle->writingMode();
     if (writingMode.isHorizontal()) {
         auto textOrigin = visualRect.location();
-        textOrigin.move(m_paintOffset.x(), m_paintOffset.y() + ascent);
+        textOrigin.moveBy(m_paintOffset);
+        // Use the same order as TextBoxPainter, since the order of float additions affects the result.
+        textOrigin.move(0, ascent);
         textOrigin.setY(roundToDevicePixel(LayoutUnit { textOrigin.y() }, deviceScaleFactor));
         GlyphPainter::drawBidiText(context, rootStyle->fontCascade(), m_lineBox.ellipsisText(), textOrigin);
     } else {
