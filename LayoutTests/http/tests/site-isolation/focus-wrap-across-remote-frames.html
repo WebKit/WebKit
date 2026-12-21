@@ -23,6 +23,13 @@ function waitForActiveElementTagName(expected) {
         check();
     });
 }
+
+const innerTargetFocused = new Promise(resolve => {
+    window.addEventListener('message', event => {
+        if (event.data === 'innerTargetFocused')
+            resolve();
+    });
+});
 </script>
 
 <body>
@@ -46,6 +53,7 @@ async function runTest() {
     await UIHelper.keyDown("\t");
     await waitForActiveElementTagName('IFRAME');
     shouldBe("document.activeElement.tagName", "'IFRAME'");
+    await innerTargetFocused;
     testPassed("Tab moved focus into iframe");
 
     // Tab again — focus should relinquish to chrome (leave the web view).

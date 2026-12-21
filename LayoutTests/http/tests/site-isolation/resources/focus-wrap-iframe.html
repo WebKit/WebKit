@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="innerTarget" tabindex="0">Inner frame focus target</div>
+<script>
+document.getElementById('innerTarget').addEventListener('focus', () => parent.postMessage('innerTargetFocused', '*'));
+</script>
+</body>
+</html>
