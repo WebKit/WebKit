@@ -106,8 +106,13 @@ void FontBase::platformInit()
     SkFontMetrics metrics;
     font.getMetrics(&metrics);
 
-    auto ascent = SkScalarRoundToScalar(-metrics.fAscent);
-    auto descent = SkScalarRoundToScalar(metrics.fDescent);
+    float ascent = -metrics.fAscent;
+    float descent = metrics.fDescent;
+    // Rounding would make the ascent and descent of a tiny font zero.
+    if (font.getSize() >= FontPlatformData::tinyFontSize) {
+        ascent = SkScalarRoundToScalar(ascent);
+        descent = SkScalarRoundToScalar(descent);
+    }
     m_fontMetrics.setAscent(ascent);
     m_fontMetrics.setDescent(descent);
 

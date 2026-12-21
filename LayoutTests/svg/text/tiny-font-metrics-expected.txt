@@ -1,0 +1,7 @@
+XXXXX
+XXXXX
+XXXXX
+ PASS: font size 0.01
+PASS: font size 0.015
+PASS: font size 0.02
+

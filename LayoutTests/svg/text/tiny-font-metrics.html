@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+text { font-family: Ahem; }
+</style>
+</head>
+<body>
+<!-- One user unit is 8px, so all fonts are smaller than 0.2px on screen, or 0.5px with a device scale factor of 3. -->
+<svg width="80" height="80" viewBox="0 0 10 10">
+    <text x="1" y="1" font-size="0.01">XXXXX</text>
+    <text x="1" y="2" font-size="0.015">XXXXX</text>
+    <text x="1" y="3" font-size="0.02">XXXXX</text>
+</svg>
+<pre id="log"></pre>
+<script>
+// Tests that the metrics of fonts below one pixel are not rounded to whole pixels.
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+for (const text of document.querySelectorAll("text")) {
+    const size = parseFloat(text.getAttribute("font-size"));
+    // getBBox() is not precise enough for text this small.
+    const width = text.getComputedTextLength();
+    const height = text.getExtentOfChar(0).height;
+    const isClose = (actual, expected) => Math.abs(actual - expected) <= expected * 0.05;
+    const pass = isClose(width, 5 * size) && isClose(height, size);
+    log.textContent += pass ? `PASS: font size ${size}\n` : `FAIL: font size ${size}, text is ${width}x${height}\n`;
+}
+</script>
+</body>
+</html>

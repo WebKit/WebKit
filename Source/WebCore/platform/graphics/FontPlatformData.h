@@ -402,6 +402,8 @@ public:
     cairo_scaled_font_t* scaledFont() const { return m_scaledFont.get(); }
 #elif USE(SKIA)
     const SkFont& skFont() const LIFETIME_BOUND { return m_font; }
+    // Below this size, metrics are not rounded to whole pixels.
+    static constexpr float tinyFontSize = 1;
     SkiaHarfBuzzFont* skiaHarfBuzzFont() const { return m_hbFont.get(); }
     hb_font_t* hbFont() const;
     const Vector<hb_feature_t>& features() const LIFETIME_BOUND { return m_features; }

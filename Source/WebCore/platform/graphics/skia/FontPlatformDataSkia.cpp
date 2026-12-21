@@ -141,12 +141,14 @@ void FontPlatformData::platformDataInit()
     m_font.setSkewX(m_metadata.isSyntheticOblique ? -SK_Scalar1 / 4 : 0);
 
     bool useSubpixelPositioning = FontRenderOptions::singleton().useSubpixelPositioning();
+    // Rounding to whole pixels would make the glyphs of a tiny font empty.
+    bool isTiny = m_font.getSize() < tinyFontSize;
 
     m_font.setEdging(FontRenderOptions::singleton().antialias());
-    if (m_font.getEdging() == SkFont::Edging::kAlias) {
+    if (m_font.getEdging() == SkFont::Edging::kAlias && !isTiny) {
         // Force full hinting when antialiasing is disabled like Cairo does.
         m_font.setHinting(SkFontHinting::kFull);
-    } else if (useSubpixelPositioning) {
+    } else if (useSubpixelPositioning || isTiny) {
         // Disable hinting when subpixel positioning is enabled.
         m_font.setHinting(SkFontHinting::kNone);
     } else
@@ -154,7 +156,7 @@ void FontPlatformData::platformDataInit()
 
     // Force subpixel positioning when not running tests and full hinting was not requested.
     bool forceSubpixel = !FontRenderOptions::singleton().isHintingDisabledForTesting() && m_font.getHinting() != SkFontHinting::kFull;
-    m_font.setSubpixel(forceSubpixel || useSubpixelPositioning);
+    m_font.setSubpixel(forceSubpixel || useSubpixelPositioning || isTiny);
 
     m_font.setLinearMetrics(m_font.getHinting() == SkFontHinting::kNone && m_font.isSubpixel());
 
