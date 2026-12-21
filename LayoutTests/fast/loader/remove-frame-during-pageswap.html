@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<title>Removing a frame, or canceling or replacing its load, while its pageswap event is dispatched</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<body>
+<script>
+async function loadFrame(t)
+{
+    const frame = document.createElement("iframe");
+    t.add_cleanup(() => frame.remove());
+    const revealed = new Promise(resolve => {
+        const listener = event => {
+            if (event.source === frame.contentWindow && event.data === "pagereveal")
+                resolve();
+        };
+        window.addEventListener("message", listener);
+        t.add_cleanup(() => window.removeEventListener("message", listener));
+    });
+    frame.src = "resources/pageswap-frame.html?first";
+    document.body.append(frame);
+    await revealed;
+    return frame;
+}
+
+function navigateAndWaitForPageswap(frame, handler)
+{
+    return new Promise(resolve => {
+        frame.contentWindow.addEventListener("pageswap", () => {
+            handler();
+            resolve();
+        }, { once: true });
+        frame.src = "resources/pageswap-frame.html?second";
+    });
+}
+
+async function loadAnotherFrame(t)
+{
+    await new Promise(resolve => t.step_timeout(resolve, 0));
+    await loadFrame(t);
+}
+
+promise_test(async t => {
+    const frame = await loadFrame(t);
+    await navigateAndWaitForPageswap(frame, () => frame.remove());
+    await loadAnotherFrame(t);
+    assert_false(frame.isConnected);
+    assert_equals(frame.contentWindow, null);
+}, "Frame removed by a pageswap listener");
+
+promise_test(async t => {
+    const frame = await loadFrame(t);
+    await navigateAndWaitForPageswap(frame, () => queueMicrotask(() => frame.remove()));
+    await loadAnotherFrame(t);
+    assert_false(frame.isConnected);
+    assert_equals(frame.contentWindow, null);
+}, "Frame removed by a microtask queued by a pageswap listener");
+
+function delayLoadEvent(frame)
+{
+    frame.contentDocument.createElement("audio").src = "does-not-exist.mp4";
+}
+
+promise_test(async t => {
+    const frame = await loadFrame(t);
+    await navigateAndWaitForPageswap(frame, () => {
+        delayLoadEvent(frame);
+        frame.remove();
+    });
+    await loadAnotherFrame(t);
+    assert_equals(frame.contentWindow, null);
+}, "Frame removed by a pageswap listener while its load event is delayed");
+
+promise_test(async t => {
+    const frame = await loadFrame(t);
+    await navigateAndWaitForPageswap(frame, () => {
+        delayLoadEvent(frame);
+        frame.contentWindow.stop();
+    });
+    await loadAnotherFrame(t);
+    assert_equals(frame.contentWindow.location.search, "?first");
+}, "Load stopped by a pageswap listener");
+
+promise_test(async t => {
+    const frame = await loadFrame(t);
+    const replaced = new Promise(resolve => {
+        frame.addEventListener("load", () => {
+            if (frame.contentWindow.location.search === "?third")
+                resolve();
+        });
+    });
+    await navigateAndWaitForPageswap(frame, () => {
+        delayLoadEvent(frame);
+        const link = frame.contentDocument.createElement("a");
+        link.href = "pageswap-frame.html?third";
+        frame.contentDocument.documentElement.append(link);
+        link.click();
+    });
+    await replaced;
+}, "Load replaced by a pageswap listener");
+</script>
+</body>
