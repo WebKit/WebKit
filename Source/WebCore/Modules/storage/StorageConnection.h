@@ -48,7 +48,6 @@ public:
         FileSystemHandleGlobalIdentifier globalIdentifier;
         FileSystemHandleIdentifier identifier;
         RefPtr<FileSystemStorageConnection> connection;
-        DirectoryInfo isolatedCopy() && { return { globalIdentifier, identifier, WTF::move(connection) }; }
     };
     using GetDirectoryCallback = CompletionHandler<void(ExceptionOr<DirectoryInfo>&&)>;
     virtual void fileSystemGetDirectory(ClientOrigin&&, GetDirectoryCallback&&) = 0;
@@ -58,3 +57,5 @@ public:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::StorageConnection::DirectoryInfo> = true;

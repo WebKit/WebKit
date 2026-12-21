@@ -742,18 +742,7 @@ struct LibWebRTCMediaEndpointTransceiverState {
     String mid;
     Vector<String> receiverStreamIds;
     std::optional<RTCRtpTransceiverDirection> firedDirection;
-
-    LibWebRTCMediaEndpointTransceiverState isolatedCopy() &&;
 };
-
-inline LibWebRTCMediaEndpointTransceiverState LibWebRTCMediaEndpointTransceiverState::isolatedCopy() &&
-{
-    return {
-        WTF::move(mid),
-        crossThreadCopy(WTF::move(receiverStreamIds)),
-        firedDirection
-    };
-}
 
 static LibWebRTCMediaEndpointTransceiverState toLibWebRTCMediaEndpointTransceiverState(const webrtc::RtpTransceiverInterface& transceiver)
 {
@@ -804,7 +793,7 @@ void LibWebRTCMediaEndpoint::setLocalSessionDescriptionSucceeded()
     if (isStopped())
         return;
 
-    callOnMainThread([protectedThis = Ref { *this }, descriptions = crossThreadCopy(descriptionsFromPeerConnection(m_backend.get(), GatherSignalingState::Yes)), rtcTransceiverStates = crossThreadCopy(transceiverStatesFromPeerConnection(*m_backend)), sctpState = SctpTransportState(m_backend->GetSctpTransport())]() mutable {
+    callOnMainThread([protectedThis = Ref { *this }, descriptions = crossThreadCopy(descriptionsFromPeerConnection(m_backend.get(), GatherSignalingState::Yes)), rtcTransceiverStates = transceiverStatesFromPeerConnection(*m_backend), sctpState = SctpTransportState(m_backend->GetSctpTransport())] mutable {
         if (protectedThis->isStopped())
             return;
 
@@ -826,7 +815,7 @@ void LibWebRTCMediaEndpoint::setRemoteSessionDescriptionSucceeded()
     if (isStopped())
         return;
 
-    callOnMainThread([protectedThis = Ref { *this }, descriptions = crossThreadCopy(descriptionsFromPeerConnection(m_backend.get(), GatherSignalingState::Yes)), rtcTransceiverStates = crossThreadCopy(transceiverStatesFromPeerConnection(*m_backend)), sctpState = SctpTransportState(m_backend->GetSctpTransport())]() mutable {
+    callOnMainThread([protectedThis = Ref { *this }, descriptions = crossThreadCopy(descriptionsFromPeerConnection(m_backend.get(), GatherSignalingState::Yes)), rtcTransceiverStates = transceiverStatesFromPeerConnection(*m_backend), sctpState = SctpTransportState(m_backend->GetSctpTransport())] mutable {
         if (protectedThis->isStopped())
             return;
 

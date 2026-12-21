@@ -87,7 +87,7 @@ WorkerParameters WorkerParameters::isolatedCopy() const
         advancedPrivacyProtections,
         noiseInjectionHashSalt,
         agentClusterID,
-        networkLoadPolicy.isolatedCopy(),
+        networkLoadPolicy,
         isSecureContext,
         hasUnpartitionedStorageAccess,
         canBeCrossOriginIsolated,

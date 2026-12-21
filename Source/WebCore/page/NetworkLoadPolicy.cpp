@@ -44,11 +44,6 @@ bool NetworkLoadPolicy::allowsLoadFromURL(const URL& url, MainFrameMainResource 
     return allowedNetworkHosts->contains<StringViewHashTranslator>(url.host());
 }
 
-NetworkLoadPolicy NetworkLoadPolicy::isolatedCopy() const
-{
-    return { loadsSubresources, crossThreadCopy(allowedNetworkHosts) };
-}
-
 const NetworkLoadPolicy& NetworkLoadPolicy::unrestricted()
 {
     static NeverDestroyed<NetworkLoadPolicy> policy;

@@ -40,10 +40,11 @@ struct NetworkLoadPolicy {
     std::optional<MemoryCompactLookupOnlyRobinHoodHashSet<String>> allowedNetworkHosts;
 
     WEBCORE_EXPORT bool allowsLoadFromURL(const URL&, MainFrameMainResource) const;
-    WEBCORE_EXPORT NetworkLoadPolicy isolatedCopy() const;
 
     // The policy of a context with no Page, which restricts nothing.
     NODELETE WEBCORE_EXPORT static const NetworkLoadPolicy& unrestricted();
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::NetworkLoadPolicy> = true;

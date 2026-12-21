@@ -27,6 +27,7 @@
 #pragma once
 
 #include <initializer_list>
+#include <wtf/Forward.h>
 
 namespace JSC {
 
@@ -90,10 +91,10 @@ public:
         );
     }
 
-    RuntimeFlags isolatedCopy() const { return RuntimeFlags(m_flags); }
-
 private:
     unsigned m_flags;
 };
 
 } // namespace JSC
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<JSC::RuntimeFlags> = true;

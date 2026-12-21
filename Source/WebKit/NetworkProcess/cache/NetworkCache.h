@@ -186,27 +186,6 @@ public:
         Markable<SpeculativeLoadDecision> speculativeLoadDecision;
         Markable<UseDecision> useDecision;
 
-        RetrieveInfo isolatedCopy() && { return {
-            crossThreadCopy(WTF::move(url)),
-            startTime,
-            completionTime,
-            priority,
-            storageTimings,
-            retrieveDecision,
-            speculativeLoadDecision,
-            useDecision
-        }; }
-
-        RetrieveInfo isolatedCopy() const & { return {
-            crossThreadCopy(url),
-            startTime,
-            completionTime,
-            priority,
-            storageTimings,
-            retrieveDecision,
-            speculativeLoadDecision,
-            useDecision
-        }; }
     };
     using RetrieveCompletionHandler = Function<void(std::unique_ptr<Entry>, const RetrieveInfo&)>;
     void retrieve(const WebCore::ResourceRequest&, WebCore::StoredCredentialsPolicy, std::optional<GlobalFrameID>, std::optional<NavigatingToAppBoundDomain>, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, RetrieveCompletionHandler&&);
@@ -323,3 +302,5 @@ private:
 
 } // namespace NetworkCache
 } // namespace WebKit
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::NetworkCache::Cache::RetrieveInfo> = true;
