@@ -3687,6 +3687,8 @@ String WebExtensionContext::declarativeNetRequestContentRuleListFilePath()
 
 void WebExtensionContext::removeDeclarativeNetRequestRules()
 {
+    m_declarativeNetRequestContentRuleList = nullptr;
+
     if (!isLoaded())
         return;
 
@@ -3751,6 +3753,8 @@ void WebExtensionContext::compileDeclarativeNetRequestRules(NSDictionary *rulesD
 
                 if (foundRuleList) {
                     if ([previouslyLoadedHash isEqualToString:hashOfWebKitRules.get()]) {
+                        m_declarativeNetRequestContentRuleList = foundRuleList;
+
                         for (Ref userContentController : userContentControllers())
                             userContentController->addContentRuleList(*foundRuleList, m_baseURL);
 
@@ -3774,6 +3778,8 @@ void WebExtensionContext::compileDeclarativeNetRequestRules(NSDictionary *rulesD
 
                     [m_state setObject:hashOfWebKitRules.get() forKey:lastLoadedDeclarativeNetRequestHashStateKey];
                     writeStateToStorage();
+
+                    m_declarativeNetRequestContentRuleList = ruleList;
 
                     for (Ref userContentController : userContentControllers())
                         userContentController->addContentRuleList(*ruleList, m_baseURL);
