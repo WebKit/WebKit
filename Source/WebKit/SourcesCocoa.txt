@@ -495,6 +495,7 @@ UIProcess/Cocoa/UserMediaPermissionRequestProxyCocoa.mm @nonARC
 UIProcess/Cocoa/VideoPresentationManagerProxy.mm @nonARC
 UIProcess/Cocoa/ViewSnapshotStoreCocoa.mm @nonARC
 UIProcess/Cocoa/WebGeolocationManagerProxyCocoa.cpp
+UIProcess/Cocoa/WebKitAdditionsUIProcess.mm @nonARC @no-unify // #includes opaque UI process sources.
 UIProcess/Cocoa/WebPagePreferencesLockdownModeObserver.mm @nonARC
 UIProcess/Cocoa/WebPageProxyCocoa.mm @nonARC @cost:12
 UIProcess/Cocoa/WebPasteboardProxyCocoa.mm @nonARC @cost:5
