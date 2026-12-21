@@ -1,0 +1,8 @@
+
+PASS negative with a single symbol serializes as one symbol
+PASS negative with two symbols serializes as two symbols
+PASS unset negative serializes as the empty string
+PASS cssText with a single negative symbol serializes as one symbol
+PASS negative with an empty first symbol keeps both symbols
+PASS negative set via CSSOM to a single symbol serializes as one symbol
+
