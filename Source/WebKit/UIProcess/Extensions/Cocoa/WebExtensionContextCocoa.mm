@@ -101,8 +101,10 @@
 #import <wtf/CallbackAggregator.h>
 #import <wtf/EnumTraits.h>
 #import <wtf/FileSystem.h>
+#import <wtf/RunLoop.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/URLParser.h>
+#import <wtf/WeakObjCPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
@@ -2959,10 +2961,16 @@ void WebExtensionContext::loadBackgroundWebView()
         return;
     }
 
-    [m_backgroundWebView _loadServiceWorker:backgroundContentURL().createNSURL().get() usingModules:protect(extension())->backgroundContentUsesModules() completionHandler:makeBlockPtr([this, protectedThis = Ref { *this }](BOOL success) {
+    [m_backgroundWebView _loadServiceWorker:backgroundContentURL().createNSURL().get() usingModules:protect(extension())->backgroundContentUsesModules() completionHandler:makeBlockPtr([this, protectedThis = Ref { *this }, weakBackgroundWebView = WeakObjCPtr<WKWebView>(m_backgroundWebView.get())](BOOL success) {
         if (!success) {
-            m_backgroundContentLoadError = createError(Error::BackgroundContentFailedToLoad);
-            recordErrorIfNeeded(backgroundContentLoadError());
+            // Close the web view after its load callback returns, and only if it is still the current one.
+            RunLoop::mainSingleton().dispatch([this, protectedThis, weakBackgroundWebView] {
+                RetainPtr backgroundWebView = weakBackgroundWebView.get();
+                if (!backgroundWebView || backgroundWebView != m_backgroundWebView)
+                    return;
+
+                didFailToLoadBackgroundContent(nullptr);
+            });
             return;
         }
 
@@ -3186,6 +3194,20 @@ void WebExtensionContext::performTasksAfterBackgroundContentLoads()
     scheduleBackgroundContentToUnload();
 }
 
+void WebExtensionContext::didFailToLoadBackgroundContent(RefPtr<API::Error>&& underlyingError)
+{
+    m_backgroundContentLoadError = createError(Error::BackgroundContentFailedToLoad, nullString(), WTF::move(underlyingError));
+    recordErrorIfNeeded(backgroundContentLoadError());
+
+    // Drop the failed web view so the next wake up loads the background content again.
+    unloadBackgroundWebView();
+
+    // Release whatever waits on the background content, such as loadBackgroundContent(), instead of leaving it pending.
+    auto actions = std::exchange(m_actionsToPerformAfterBackgroundContentLoads, { });
+    for (auto& action : borrow(actions))
+        action();
+}
+
 #ifndef NDEBUG
 // This is only defined in debug builds since it has a performance impact with little benefit to release builds.
 void WebExtensionContext::reportWebViewConfigurationErrorIfNeeded(const WebExtensionTab& tab) const
@@ -3252,10 +3274,7 @@ void WebExtensionContext::didFailNavigation(WKWebView *webView, RefPtr<API::Erro
     if (webView != m_backgroundWebView)
         return;
 
-    m_backgroundContentLoadError = createError(Error::BackgroundContentFailedToLoad, nullString(), error);
-    recordErrorIfNeeded(backgroundContentLoadError());
-
-    unloadBackgroundWebView();
+    didFailToLoadBackgroundContent(WTF::move(error));
 }
 
 void WebExtensionContext::webViewWebContentProcessDidTerminate(WKWebView *webView)
