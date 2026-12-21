@@ -27,7 +27,6 @@
 #include "FrameProcess.h"
 
 #include "BrowsingContextGroup.h"
-#include "LoadedWebArchive.h"
 #include "WebPageProxy.h"
 #include "WebPreferences.h"
 #include "WebProcessProxy.h"
@@ -36,13 +35,12 @@
 
 namespace WebKit {
 
-FrameProcess::FrameProcess(WebProcessProxy& process, BrowsingContextGroup& group, const std::optional<WebCore::Site>& site, const WebCore::Site& mainFrameSite,
-    const WebPreferences& preferences, LoadedWebArchive loadedWebArchive, BrowsingContextGroupUpdate browsingContextGroupUpdate)
+FrameProcess::FrameProcess(WebProcessProxy& process, BrowsingContextGroup& group, const std::optional<WebCore::Site>& site, const WebCore::Site& mainFrameSite, const WebPreferences& preferences, BrowsingContextGroupUpdate browsingContextGroupUpdate)
     : m_process(process)
     , m_browsingContextGroup(group)
     , m_site(site)
     , m_mainFrameSite(mainFrameSite)
-    , m_isArchiveProcess(loadedWebArchive == LoadedWebArchive::Yes)
+    , m_isArchiveProcess(group.isForWebArchive())
 {
     m_process->incrementFrameProcessCount();
     // These load frames from other sites into the same process without a FrameProcess for each.
