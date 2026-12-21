@@ -191,6 +191,202 @@ PASS Convert 4x4 bt709 magenta I420 frame to BGRX / display-p3
 PASS Convert 4x4 bt709 black I420 frame to BGRX / display-p3
 PASS Convert 4x4 bt709 white I420 frame to BGRX / display-p3
 PASS Convert 4x4 bt709 pink I420 frame to BGRX / display-p3
+PASS Convert 4x4 null yellow NV12 frame to RGBA / srgb
+PASS Convert 4x4 null red NV12 frame to RGBA / srgb
+PASS Convert 4x4 null blue NV12 frame to RGBA / srgb
+PASS Convert 4x4 null green NV12 frame to RGBA / srgb
+PASS Convert 4x4 null magenta NV12 frame to RGBA / srgb
+PASS Convert 4x4 null black NV12 frame to RGBA / srgb
+PASS Convert 4x4 null white NV12 frame to RGBA / srgb
+PASS Convert 4x4 null pink NV12 frame to RGBA / srgb
+PASS Convert 4x4 smpte170m yellow NV12 frame to RGBA / srgb
+PASS Convert 4x4 smpte170m red NV12 frame to RGBA / srgb
+PASS Convert 4x4 smpte170m blue NV12 frame to RGBA / srgb
+PASS Convert 4x4 smpte170m green NV12 frame to RGBA / srgb
+PASS Convert 4x4 smpte170m magenta NV12 frame to RGBA / srgb
+PASS Convert 4x4 smpte170m black NV12 frame to RGBA / srgb
+PASS Convert 4x4 smpte170m white NV12 frame to RGBA / srgb
+PASS Convert 4x4 smpte170m pink NV12 frame to RGBA / srgb
+PASS Convert 4x4 bt709 yellow NV12 frame to RGBA / srgb
+PASS Convert 4x4 bt709 red NV12 frame to RGBA / srgb
+PASS Convert 4x4 bt709 blue NV12 frame to RGBA / srgb
+PASS Convert 4x4 bt709 green NV12 frame to RGBA / srgb
+PASS Convert 4x4 bt709 magenta NV12 frame to RGBA / srgb
+PASS Convert 4x4 bt709 black NV12 frame to RGBA / srgb
+PASS Convert 4x4 bt709 white NV12 frame to RGBA / srgb
+PASS Convert 4x4 bt709 pink NV12 frame to RGBA / srgb
+PASS Convert 4x4 null yellow NV12 frame to RGBX / srgb
+PASS Convert 4x4 null red NV12 frame to RGBX / srgb
+PASS Convert 4x4 null blue NV12 frame to RGBX / srgb
+PASS Convert 4x4 null green NV12 frame to RGBX / srgb
+PASS Convert 4x4 null magenta NV12 frame to RGBX / srgb
+PASS Convert 4x4 null black NV12 frame to RGBX / srgb
+PASS Convert 4x4 null white NV12 frame to RGBX / srgb
+PASS Convert 4x4 null pink NV12 frame to RGBX / srgb
+PASS Convert 4x4 smpte170m yellow NV12 frame to RGBX / srgb
+PASS Convert 4x4 smpte170m red NV12 frame to RGBX / srgb
+PASS Convert 4x4 smpte170m blue NV12 frame to RGBX / srgb
+PASS Convert 4x4 smpte170m green NV12 frame to RGBX / srgb
+PASS Convert 4x4 smpte170m magenta NV12 frame to RGBX / srgb
+PASS Convert 4x4 smpte170m black NV12 frame to RGBX / srgb
+PASS Convert 4x4 smpte170m white NV12 frame to RGBX / srgb
+PASS Convert 4x4 smpte170m pink NV12 frame to RGBX / srgb
+PASS Convert 4x4 bt709 yellow NV12 frame to RGBX / srgb
+PASS Convert 4x4 bt709 red NV12 frame to RGBX / srgb
+PASS Convert 4x4 bt709 blue NV12 frame to RGBX / srgb
+PASS Convert 4x4 bt709 green NV12 frame to RGBX / srgb
+PASS Convert 4x4 bt709 magenta NV12 frame to RGBX / srgb
+PASS Convert 4x4 bt709 black NV12 frame to RGBX / srgb
+PASS Convert 4x4 bt709 white NV12 frame to RGBX / srgb
+PASS Convert 4x4 bt709 pink NV12 frame to RGBX / srgb
+PASS Convert 4x4 null yellow NV12 frame to BGRA / srgb
+PASS Convert 4x4 null red NV12 frame to BGRA / srgb
+PASS Convert 4x4 null blue NV12 frame to BGRA / srgb
+PASS Convert 4x4 null green NV12 frame to BGRA / srgb
+PASS Convert 4x4 null magenta NV12 frame to BGRA / srgb
+PASS Convert 4x4 null black NV12 frame to BGRA / srgb
+PASS Convert 4x4 null white NV12 frame to BGRA / srgb
+PASS Convert 4x4 null pink NV12 frame to BGRA / srgb
+PASS Convert 4x4 smpte170m yellow NV12 frame to BGRA / srgb
+PASS Convert 4x4 smpte170m red NV12 frame to BGRA / srgb
+PASS Convert 4x4 smpte170m blue NV12 frame to BGRA / srgb
+PASS Convert 4x4 smpte170m green NV12 frame to BGRA / srgb
+PASS Convert 4x4 smpte170m magenta NV12 frame to BGRA / srgb
+PASS Convert 4x4 smpte170m black NV12 frame to BGRA / srgb
+PASS Convert 4x4 smpte170m white NV12 frame to BGRA / srgb
+PASS Convert 4x4 smpte170m pink NV12 frame to BGRA / srgb
+PASS Convert 4x4 bt709 yellow NV12 frame to BGRA / srgb
+PASS Convert 4x4 bt709 red NV12 frame to BGRA / srgb
+PASS Convert 4x4 bt709 blue NV12 frame to BGRA / srgb
+PASS Convert 4x4 bt709 green NV12 frame to BGRA / srgb
+PASS Convert 4x4 bt709 magenta NV12 frame to BGRA / srgb
+PASS Convert 4x4 bt709 black NV12 frame to BGRA / srgb
+PASS Convert 4x4 bt709 white NV12 frame to BGRA / srgb
+PASS Convert 4x4 bt709 pink NV12 frame to BGRA / srgb
+PASS Convert 4x4 null yellow NV12 frame to BGRX / srgb
+PASS Convert 4x4 null red NV12 frame to BGRX / srgb
+PASS Convert 4x4 null blue NV12 frame to BGRX / srgb
+PASS Convert 4x4 null green NV12 frame to BGRX / srgb
+PASS Convert 4x4 null magenta NV12 frame to BGRX / srgb
+PASS Convert 4x4 null black NV12 frame to BGRX / srgb
+PASS Convert 4x4 null white NV12 frame to BGRX / srgb
+PASS Convert 4x4 null pink NV12 frame to BGRX / srgb
+PASS Convert 4x4 smpte170m yellow NV12 frame to BGRX / srgb
+PASS Convert 4x4 smpte170m red NV12 frame to BGRX / srgb
+PASS Convert 4x4 smpte170m blue NV12 frame to BGRX / srgb
+PASS Convert 4x4 smpte170m green NV12 frame to BGRX / srgb
+PASS Convert 4x4 smpte170m magenta NV12 frame to BGRX / srgb
+PASS Convert 4x4 smpte170m black NV12 frame to BGRX / srgb
+PASS Convert 4x4 smpte170m white NV12 frame to BGRX / srgb
+PASS Convert 4x4 smpte170m pink NV12 frame to BGRX / srgb
+PASS Convert 4x4 bt709 yellow NV12 frame to BGRX / srgb
+PASS Convert 4x4 bt709 red NV12 frame to BGRX / srgb
+PASS Convert 4x4 bt709 blue NV12 frame to BGRX / srgb
+PASS Convert 4x4 bt709 green NV12 frame to BGRX / srgb
+PASS Convert 4x4 bt709 magenta NV12 frame to BGRX / srgb
+PASS Convert 4x4 bt709 black NV12 frame to BGRX / srgb
+PASS Convert 4x4 bt709 white NV12 frame to BGRX / srgb
+PASS Convert 4x4 bt709 pink NV12 frame to BGRX / srgb
+PASS Convert 4x4 null yellow NV12 frame to RGBA / display-p3
+PASS Convert 4x4 null red NV12 frame to RGBA / display-p3
+PASS Convert 4x4 null blue NV12 frame to RGBA / display-p3
+PASS Convert 4x4 null green NV12 frame to RGBA / display-p3
+PASS Convert 4x4 null magenta NV12 frame to RGBA / display-p3
+PASS Convert 4x4 null black NV12 frame to RGBA / display-p3
+PASS Convert 4x4 null white NV12 frame to RGBA / display-p3
+PASS Convert 4x4 null pink NV12 frame to RGBA / display-p3
+PASS Convert 4x4 smpte170m yellow NV12 frame to RGBA / display-p3
+PASS Convert 4x4 smpte170m red NV12 frame to RGBA / display-p3
+PASS Convert 4x4 smpte170m blue NV12 frame to RGBA / display-p3
+PASS Convert 4x4 smpte170m green NV12 frame to RGBA / display-p3
+PASS Convert 4x4 smpte170m magenta NV12 frame to RGBA / display-p3
+PASS Convert 4x4 smpte170m black NV12 frame to RGBA / display-p3
+PASS Convert 4x4 smpte170m white NV12 frame to RGBA / display-p3
+PASS Convert 4x4 smpte170m pink NV12 frame to RGBA / display-p3
+PASS Convert 4x4 bt709 yellow NV12 frame to RGBA / display-p3
+PASS Convert 4x4 bt709 red NV12 frame to RGBA / display-p3
+PASS Convert 4x4 bt709 blue NV12 frame to RGBA / display-p3
+PASS Convert 4x4 bt709 green NV12 frame to RGBA / display-p3
+PASS Convert 4x4 bt709 magenta NV12 frame to RGBA / display-p3
+PASS Convert 4x4 bt709 black NV12 frame to RGBA / display-p3
+PASS Convert 4x4 bt709 white NV12 frame to RGBA / display-p3
+PASS Convert 4x4 bt709 pink NV12 frame to RGBA / display-p3
+PASS Convert 4x4 null yellow NV12 frame to RGBX / display-p3
+PASS Convert 4x4 null red NV12 frame to RGBX / display-p3
+PASS Convert 4x4 null blue NV12 frame to RGBX / display-p3
+PASS Convert 4x4 null green NV12 frame to RGBX / display-p3
+PASS Convert 4x4 null magenta NV12 frame to RGBX / display-p3
+PASS Convert 4x4 null black NV12 frame to RGBX / display-p3
+PASS Convert 4x4 null white NV12 frame to RGBX / display-p3
+PASS Convert 4x4 null pink NV12 frame to RGBX / display-p3
+PASS Convert 4x4 smpte170m yellow NV12 frame to RGBX / display-p3
+PASS Convert 4x4 smpte170m red NV12 frame to RGBX / display-p3
+PASS Convert 4x4 smpte170m blue NV12 frame to RGBX / display-p3
+PASS Convert 4x4 smpte170m green NV12 frame to RGBX / display-p3
+PASS Convert 4x4 smpte170m magenta NV12 frame to RGBX / display-p3
+PASS Convert 4x4 smpte170m black NV12 frame to RGBX / display-p3
+PASS Convert 4x4 smpte170m white NV12 frame to RGBX / display-p3
+PASS Convert 4x4 smpte170m pink NV12 frame to RGBX / display-p3
+PASS Convert 4x4 bt709 yellow NV12 frame to RGBX / display-p3
+PASS Convert 4x4 bt709 red NV12 frame to RGBX / display-p3
+PASS Convert 4x4 bt709 blue NV12 frame to RGBX / display-p3
+PASS Convert 4x4 bt709 green NV12 frame to RGBX / display-p3
+PASS Convert 4x4 bt709 magenta NV12 frame to RGBX / display-p3
+PASS Convert 4x4 bt709 black NV12 frame to RGBX / display-p3
+PASS Convert 4x4 bt709 white NV12 frame to RGBX / display-p3
+PASS Convert 4x4 bt709 pink NV12 frame to RGBX / display-p3
+PASS Convert 4x4 null yellow NV12 frame to BGRA / display-p3
+PASS Convert 4x4 null red NV12 frame to BGRA / display-p3
+PASS Convert 4x4 null blue NV12 frame to BGRA / display-p3
+PASS Convert 4x4 null green NV12 frame to BGRA / display-p3
+PASS Convert 4x4 null magenta NV12 frame to BGRA / display-p3
+PASS Convert 4x4 null black NV12 frame to BGRA / display-p3
+PASS Convert 4x4 null white NV12 frame to BGRA / display-p3
+PASS Convert 4x4 null pink NV12 frame to BGRA / display-p3
+PASS Convert 4x4 smpte170m yellow NV12 frame to BGRA / display-p3
+PASS Convert 4x4 smpte170m red NV12 frame to BGRA / display-p3
+PASS Convert 4x4 smpte170m blue NV12 frame to BGRA / display-p3
+PASS Convert 4x4 smpte170m green NV12 frame to BGRA / display-p3
+PASS Convert 4x4 smpte170m magenta NV12 frame to BGRA / display-p3
+PASS Convert 4x4 smpte170m black NV12 frame to BGRA / display-p3
+PASS Convert 4x4 smpte170m white NV12 frame to BGRA / display-p3
+PASS Convert 4x4 smpte170m pink NV12 frame to BGRA / display-p3
+PASS Convert 4x4 bt709 yellow NV12 frame to BGRA / display-p3
+PASS Convert 4x4 bt709 red NV12 frame to BGRA / display-p3
+PASS Convert 4x4 bt709 blue NV12 frame to BGRA / display-p3
+PASS Convert 4x4 bt709 green NV12 frame to BGRA / display-p3
+PASS Convert 4x4 bt709 magenta NV12 frame to BGRA / display-p3
+PASS Convert 4x4 bt709 black NV12 frame to BGRA / display-p3
+PASS Convert 4x4 bt709 white NV12 frame to BGRA / display-p3
+PASS Convert 4x4 bt709 pink NV12 frame to BGRA / display-p3
+PASS Convert 4x4 null yellow NV12 frame to BGRX / display-p3
+PASS Convert 4x4 null red NV12 frame to BGRX / display-p3
+PASS Convert 4x4 null blue NV12 frame to BGRX / display-p3
+PASS Convert 4x4 null green NV12 frame to BGRX / display-p3
+PASS Convert 4x4 null magenta NV12 frame to BGRX / display-p3
+PASS Convert 4x4 null black NV12 frame to BGRX / display-p3
+PASS Convert 4x4 null white NV12 frame to BGRX / display-p3
+PASS Convert 4x4 null pink NV12 frame to BGRX / display-p3
+PASS Convert 4x4 smpte170m yellow NV12 frame to BGRX / display-p3
+PASS Convert 4x4 smpte170m red NV12 frame to BGRX / display-p3
+PASS Convert 4x4 smpte170m blue NV12 frame to BGRX / display-p3
+PASS Convert 4x4 smpte170m green NV12 frame to BGRX / display-p3
+PASS Convert 4x4 smpte170m magenta NV12 frame to BGRX / display-p3
+PASS Convert 4x4 smpte170m black NV12 frame to BGRX / display-p3
+PASS Convert 4x4 smpte170m white NV12 frame to BGRX / display-p3
+PASS Convert 4x4 smpte170m pink NV12 frame to BGRX / display-p3
+PASS Convert 4x4 bt709 yellow NV12 frame to BGRX / display-p3
+PASS Convert 4x4 bt709 red NV12 frame to BGRX / display-p3
+PASS Convert 4x4 bt709 blue NV12 frame to BGRX / display-p3
+PASS Convert 4x4 bt709 green NV12 frame to BGRX / display-p3
+PASS Convert 4x4 bt709 magenta NV12 frame to BGRX / display-p3
+PASS Convert 4x4 bt709 black NV12 frame to BGRX / display-p3
+PASS Convert 4x4 bt709 white NV12 frame to BGRX / display-p3
+PASS Convert 4x4 bt709 pink NV12 frame to BGRX / display-p3
+PASS Convert 16x8 bt709 NV12 frame to RGBA / srgb like the I420 frame with the same samples
+PASS Convert 16x8 bt709 NV12 frame to RGBX / srgb like the I420 frame with the same samples
+PASS Convert 16x8 bt709 NV12 frame to BGRA / srgb like the I420 frame with the same samples
+PASS Convert 16x8 bt709 NV12 frame to BGRX / srgb like the I420 frame with the same samples
 PASS Convert 4x4 null yellow RGBX frame to RGBA / srgb
 PASS Convert 4x4 null red RGBX frame to RGBA / srgb
 PASS Convert 4x4 null blue RGBX frame to RGBA / srgb
@@ -353,4 +549,16 @@ PASS Unsupported format I422A
 PASS Unsupported format I444
 PASS Unsupported format I444A
 PASS Unsupported format NV12
+PASS copyTo() of a 16x16 RGBA frame cropped to {x:4, y:4, 8x8}, to RGBA
+PASS copyTo() of a 16x16 RGBA frame cropped to {x:4, y:4, 8x8}, to BGRA
+PASS copyTo() of a 16x16 RGBA frame cropped to {x:3, y:5, 9x7}, to RGBA
+PASS copyTo() of a 16x16 RGBA frame cropped to {x:3, y:5, 9x7}, to BGRA
+PASS copyTo() of a cropped RGBA frame, converted from a bt709 transfer to srgb
+PASS copyTo() of a cropped I420 frame, to RGBA
+PASS copyTo() of a cropped I420 frame, to BGRA
+PASS copyTo() of a cropped I420A frame, to RGBA
+PASS copyTo() of a cropped I420A frame, to BGRA
+FAIL copyTo() of a 3x3 I420 frame, to RGBA assert_approx_equals: the default rect: pixel (0,2) R: actual: 0 expected: 255 expected 255 +/- 3 but got 0
+PASS copyTo() of a cropped canvas frame, to RGBA
+PASS copyTo() of a cropped canvas frame, to BGRA
 
