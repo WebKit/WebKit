@@ -31,7 +31,6 @@
 #include <WebCore/FontSizeAdjust.h>
 #include <WebCore/FontTaggedSettings.h>
 #include <WebCore/TextFlags.h>
-#include <WebCore/TextSpacing.h>
 #include <WebCore/WebKitFontFamilyNames.h>
 #include <unicode/uscript.h>
 #include <wtf/MathExtras.h>
@@ -59,8 +58,6 @@ public:
     bool operator==(const FontDescription&) const = default;
 
     float usedSize() const { return m_usedSize; }
-    float usedZoomFactor() const { return m_usedZoomFactor; }
-    float unzoomedUsedSize() const { return m_usedSize / m_usedZoomFactor; }
     // Adjusted size regarding @font-face size-adjust but not regarding font-size-adjust. The latter adjustment is done with updateSizeWithFontSizeAdjust() after the font's creation.
     NODELETE float adjustedSizeForFontFace(float) const;
     std::optional<FontSelectionValue> fontStyleSlope() const { return m_fontSelectionRequest.slope; }
@@ -68,11 +65,8 @@ public:
     FontSelectionValue weight() const { return m_fontSelectionRequest.weight; }
     const FontSelectionRequest& fontSelectionRequest() const LIFETIME_BOUND { return m_fontSelectionRequest; }
     TextRenderingMode textRenderingMode() const { return static_cast<TextRenderingMode>(m_textRendering); }
-    TextSpacingTrim textSpacingTrim() const { return m_textSpacingTrim; }
-    TextAutospace textAutospace() const { return m_textAutospace; }
     UScriptCode script() const { return static_cast<UScriptCode>(m_script); }
     const AtomString& usedLocale() const LIFETIME_BOUND { return m_usedLocale; } // This is what you should be using for things like text shaping and font fallback
-    const AtomString& computedLocale() const LIFETIME_BOUND { return m_computedLocale; } // This is what you should be using for web-exposed things like -webkit-locale
 
     FontOrientation orientation() const { return static_cast<FontOrientation>(m_orientation); }
     NonCJKGlyphOrientation nonCJKGlyphOrientation() const { return static_cast<NonCJKGlyphOrientation>(m_nonCJKGlyphOrientation); }
@@ -119,9 +113,7 @@ public:
     const FontPalette& fontPalette() const LIFETIME_BOUND { return m_fontPalette; }
     FontSizeAdjust fontSizeAdjust() const { return m_sizeAdjust; }
 
-    void setUsedSize(float s, float zoom = 1.0f) { m_usedSize = clampToFloat(s); m_usedZoomFactor = zoom; }
-    void setTextSpacingTrim(TextSpacingTrim v) { m_textSpacingTrim = v; }
-    void setTextAutospace(TextAutospace v) { m_textAutospace = v; }
+    void setUsedSize(float s) { m_usedSize = clampToFloat(s); }
     void setFontStyleAxis(FontStyleAxis axis) { m_fontSelectionRequest.slopeAxis = axis; updatePenalizeObliqueFontSelection(); }
     void setFontStyleSlope(std::optional<FontSelectionValue> slope) { m_fontSelectionRequest.slope = slope; }
     void setIsItalic(bool isItalic) { setFontStyleSlope(isItalic ? std::optional<FontSelectionValue> { italicValue() } : std::optional<FontSelectionValue> { }); }
@@ -131,7 +123,8 @@ public:
     void setOrientation(FontOrientation orientation) { m_orientation = std::to_underlying(orientation); }
     void setNonCJKGlyphOrientation(NonCJKGlyphOrientation orientation) { m_nonCJKGlyphOrientation = std::to_underlying(orientation); }
     void setWidthVariant(FontWidthVariant widthVariant) { m_widthVariant = std::to_underlying(widthVariant); } // Make sure new callers of this sync with FontPlatformData::isForTextCombine()!
-    void setComputedLocale(const AtomString&);
+    void setScript(UScriptCode script) { m_script = script; }
+    void setUsedLocale(const AtomString& locale) { m_usedLocale = locale; }
     void setFeatureSettings(FontFeatureSettings&& settings) { m_featureSettings = WTF::move(settings); }
     void setVariationSettings(FontVariationSettings&& settings) { m_variationSettings = WTF::move(settings); }
     void setFontSynthesisWeight(FontSynthesisLonghandValue value) { m_fontSynthesisWeight =  std::to_underlying(value); }
@@ -180,13 +173,9 @@ private:
     FontPalette m_fontPalette;
     FontSizeAdjust m_sizeAdjust;
     AtomString m_usedLocale;
-    AtomString m_computedLocale;
 
     FontSelectionRequest m_fontSelectionRequest;
-    TextSpacingTrim m_textSpacingTrim;
-    TextAutospace m_textAutospace;
     float m_usedSize { 0 }; // Size adjusted for the minimum font size and the zoom factor.
-    float m_usedZoomFactor { 1.0 };
 
     PREFERRED_TYPE(FontOrientation) unsigned m_orientation : 1; // Whether the font is rendering on a horizontal line or a vertical line.
     PREFERRED_TYPE(NonCJKGlyphOrientation) unsigned m_nonCJKGlyphOrientation : 1; // Only used by vertical text. Determines the default orientation for non-ideograph glyphs.

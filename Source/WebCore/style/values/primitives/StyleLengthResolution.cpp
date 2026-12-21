@@ -51,7 +51,7 @@ namespace WebCore::Style {
 // MARK: - Font Metric Zoom
 
 // Raw font metrics include the usedZoomFactor and must be normalized.
-NODELETE static double unzoomFontMetric(double metric, const FontDescription& fontDescription)
+NODELETE static double unzoomFontMetric(double metric, const FontCascadeDescription& fontDescription)
 {
     if (auto usedZoomFactor = fontDescription.usedZoomFactor(); usedZoomFactor > 0)
         return metric / usedZoomFactor;

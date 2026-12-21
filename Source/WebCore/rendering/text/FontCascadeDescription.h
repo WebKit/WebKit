@@ -26,6 +26,7 @@
 
 #include <WebCore/CSSValueKeywords.h>
 #include <WebCore/FontDescription.h>
+#include <WebCore/TextSpacing.h>
 #include <wtf/Platform.h>
 #include <wtf/RefCountedFixedVector.h>
 
@@ -63,6 +64,8 @@ public:
     unsigned effectiveFamilyCount() const;
     FontFamilySpecification effectiveFamilyAt(unsigned) const;
 
+    float usedZoomFactor() const { return m_usedZoomFactor; }
+    float unzoomedUsedSize() const { return usedSize() / m_usedZoomFactor; }
     float computedSize() const { return m_computedSize; }
     bool isAbsoluteSize() const { return m_isAbsoluteSize; }
     FontSelectionValue lighterWeight() const { return lighterWeight(weight()); }
@@ -73,6 +76,9 @@ public:
     // only use fixed default size when there is only one font family, and that family is "monospace"
     bool useFixedDefaultSize() const { return familyCount() == 1 && firstFamily().name == monospaceFamily; }
 
+    const AtomString& computedLocale() const LIFETIME_BOUND { return m_computedLocale; } // This is what you should be using for web-exposed things like -webkit-locale
+    TextSpacingTrim textSpacingTrim() const { return m_textSpacingTrim; }
+    TextAutospace textAutospace() const { return m_textAutospace; }
     Kerning kerning() const { return static_cast<Kerning>(m_kerning); }
     unsigned keywordSize() const { return m_keywordSize; }
     CSSValueID keywordSizeAsIdentifier() const
@@ -97,8 +103,12 @@ public:
     void setFamilies(const Vector<FontFamily>& families) { m_families = RefCountedFixedVector<FontFamily>::createFromVector(families); }
     void setFamilies(RefCountedFixedVector<FontFamily>& families) { m_families = families; }
     void setFamilies(Ref<RefCountedFixedVector<FontFamily>>&& families) { m_families = WTF::move(families); }
+    void setUsedSize(float s, float zoom = 1.0f) { FontDescription::setUsedSize(s); m_usedZoomFactor = zoom; }
     void setComputedSize(float s) { m_computedSize = clampToFloat(s); }
     void setIsAbsoluteSize(bool s) { m_isAbsoluteSize = s; }
+    void setComputedLocale(const AtomString&);
+    void setTextSpacingTrim(TextSpacingTrim v) { m_textSpacingTrim = v; }
+    void setTextAutospace(TextAutospace v) { m_textAutospace = v; }
     void setKerning(Kerning kerning) { m_kerning = static_cast<unsigned>(kerning); }
     void setKeywordSize(unsigned size)
     {
@@ -129,6 +139,10 @@ public:
 
 private:
     Ref<RefCountedFixedVector<FontFamily>> m_families;
+    AtomString m_computedLocale;
+    TextSpacingTrim m_textSpacingTrim;
+    TextAutospace m_textAutospace;
+    float m_usedZoomFactor { 1.0 };
 
     // Computed CSS value. Independent of rendering issues such as integer rounding, minimum font sizes, and zooming. Used for "em" and "rem" units and CSS inheritance.
     float m_computedSize { 0 };
@@ -148,6 +162,10 @@ inline bool FontCascadeDescription::operator==(const FontCascadeDescription& oth
 {
     return static_cast<const FontDescription&>(*this) == static_cast<const FontDescription&>(other)
         && arePointingToEqualData(m_families, other.m_families)
+        && m_computedLocale == other.m_computedLocale
+        && m_textSpacingTrim == other.m_textSpacingTrim
+        && m_textAutospace == other.m_textAutospace
+        && m_usedZoomFactor == other.m_usedZoomFactor
         && m_computedSize == other.m_computedSize
         && m_isAbsoluteSize == other.m_isAbsoluteSize
         && m_kerning == other.m_kerning

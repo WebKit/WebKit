@@ -32,6 +32,8 @@
 
 #include "Font.h"
 #include "FontDescriptionKey.h"
+#include "LocaleToScriptMapping.h"
+#include <wtf/Language.h>
 #include <wtf/text/StringHash.h>
 #include <wtf/text/TextStream.h>
 
@@ -44,15 +46,15 @@ struct SameSizeAsFontCascadeDescription {
     FontSizeAdjust sizeAdjust;
     FontVariantAlternates alternates;
     AtomString string;
-    AtomString string2;
     int16_t fontSelectionRequest[3];
     float size;
-    float zoom;
-    TextSpacingTrim textSpacingTrim;
-    TextAutospace textAutospace;
     unsigned bitfields1;
     unsigned bitfields2 : 22;
     void* array;
+    AtomString string2;
+    TextSpacingTrim textSpacingTrim;
+    TextAutospace textAutospace;
+    float zoom;
     float size2;
     unsigned bitfields3 : 10;
 };
@@ -88,6 +90,15 @@ FontSelectionValue FontCascadeDescription::bolderWeight(FontSelectionValue weigh
     if (weight < FontSelectionValue(900))
         return FontSelectionValue(900);
     return weight;
+}
+
+void FontCascadeDescription::setComputedLocale(const AtomString& computedLocale)
+{
+    m_computedLocale = computedLocale;
+
+    auto script = localeToScriptCode(m_computedLocale);
+    setScript(script);
+    setUsedLocale(script == USCRIPT_HAN ? AtomString { userPreferredChineseLocale().get() } : m_computedLocale);
 }
 
 bool FontCascadeDescription::familiesEqualForTextAutoSizing(const FontCascadeDescription& other) const

@@ -31,9 +31,6 @@
 #include "config.h"
 #include "FontDescription.h"
 
-#include "LocaleToScriptMapping.h"
-#include <wtf/Language.h>
-
 namespace WebCore {
 
 FontDescription::FontDescription()
@@ -67,13 +64,6 @@ FontDescription::FontDescription()
     , m_shouldAllowUserInstalledFonts(std::to_underlying(AllowUserInstalledFonts::No))
     , m_shouldDisableLigaturesForSpacing(false)
 {
-}
-
-void FontDescription::setComputedLocale(const AtomString& computedLocale)
-{
-    m_computedLocale = computedLocale;
-    m_script = localeToScriptCode(m_computedLocale);
-    m_usedLocale = m_script == USCRIPT_HAN ? AtomString { userPreferredChineseLocale().get() } : m_computedLocale;
 }
 
 #if !PLATFORM(COCOA)
