@@ -509,6 +509,7 @@ class Driver(object):
             # are not affected by the user settings of any library.
             environment['HOME'] = self._port.host.filesystem.join(str(self._driver_tempdir), 'home')
             self._target_host.filesystem.maybe_make_directory(environment['HOME'])
+            self._port.prepare_test_driver_cache_directory(environment)
 
         if self._profiler:
             environment = self._profiler.adjusted_environment(environment)
