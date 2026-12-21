@@ -3009,8 +3009,6 @@
 // WebGPU can't copy into depth24plus-stencil8 textures, and the WebGPU backend uploads into them
 // with copies.
 42266907 WGPU : WebGL2CompatibilityTest.RenderingFeedbackLoopWithDepthStencil/* = SKIP
-// The WebGPU backend reads vertex attributes with divisors above 1 as a divisor of 1.
-42266907 WGPU : WebGL2CompatibilityTest.DrawWithInstancedAndNonInstancedAttributes/* = SKIP
 // WebGPU applies primitive restart only to strip topologies.
 0 WGPU : WebGL2CompatibilityTest.PrimitiveRestartAlwaysEnabled/* = SKIP
 // The WebGPU backend loses the contents of the other levels of a texture when a level is redefined.
@@ -3215,7 +3213,6 @@
 336559 WGPU : DrawBuffersTestES3.DrawWithDisabledIncompatibleAttachment/* = SKIP
 336559 WGPU : DrawElementsTest.DrawElementsUintByteBytePrimitiveRestart/* = SKIP
 336559 WGPU : DrawElementsTest.FlatTrianglesLargePrimitiveRestartAtBegin/* = SKIP
-336559 WGPU : DrawElementsTest.MaxElementIndex/* = SKIP
 336559 WGPU : EGLBackwardsCompatibleContextTest.*/* = SKIP
 336559 WGPU : EGLContextSharingTestNoFixture.InactiveThreadDoesntPreventCleanup/* = SKIP
 336559 WGPU : EGLContextSharingTestNoFixture.SwapBuffersShared/* = SKIP
@@ -3405,7 +3402,6 @@
 336559 WGPU : InstancingTestES3.D3D11StreamingInstancedData2/* = SKIP
 336559 WGPU : InstancingTestES3.LargeDivisor/* = SKIP
 336559 WGPU : IntegerOverflowClampTest.*/* = SKIP
-336559 WGPU : LineLoopTestES3.LineLoopDrawArraysInstanced/* = SKIP
 336559 WGPU : LineLoopTestES3.LineLoopWithNothingBoundToDrawBufferZero/* = SKIP
 336559 WGPU : MSAA/DrawBuffersAnyFormatTestES3.*/*_GL_DEPTH32F_STENCIL8_* = SKIP
 336559 WGPU : MultithreadingTest.CreateMultiSharedContextAndDraw/* = SKIP
