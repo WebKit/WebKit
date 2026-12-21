@@ -2833,3 +2833,4 @@ webkit.org/b/337091 http/tests/site-isolation/inspector/network/dynamic-iframe-d
 webkit.org/b/337093 imported/w3c/web-platform-tests/scroll-animations/animation-trigger/animation-trigger-play-forwards-backwards.tentative.html [ Pass Failure ]
 webkit.org/b/337132 http/wpt/css/css-page/cross-site-iframe-print-media-print.sub.html [ Pass ImageOnlyFailure ]
 webkit.org/b/337136 http/tests/site-isolation/scrolling/wheel-scroll-listbox-in-cross-site-iframe.html [ Pass Failure ]
+webkit.org/b/336924 [ Tahoe+ arm64 ] fast/forms/form-control-refresh/spinbutton-window-inactive-state-light-mode.html [ Pass ImageOnlyFailure ]
