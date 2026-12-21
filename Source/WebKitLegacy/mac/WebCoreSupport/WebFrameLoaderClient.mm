@@ -118,7 +118,6 @@
 #import <WebCore/ResourceError.h>
 #import <WebCore/ResourceRequest.h>
 #import <WebCore/ScriptController.h>
-#import <WebCore/SelfReferenceLimit.h>
 #import <WebCore/SharedBuffer.h>
 #import <WebCore/SubresourceLoader.h>
 #import <WebCore/WebCoreJITOperations.h>
@@ -900,21 +899,8 @@ static BOOL shouldTryAppLink(WebView *webView, const WebCore::NavigationAction& 
 #endif
 }
 
-static bool isProhibitedSelfReference(WebCore::LocalFrame& frame, const URL& url)
-{
-    RefPtr document = frame.document();
-    // Use creationURL() for ancestors because url() can be changed via History.replaceState() so it's not reliable.
-    return WebCore::isProhibitedSelfReference(url, document ? document->url() : URL { }, WebCore::ancestorFrames<WebCore::LocalFrame>(frame), [](const WebCore::LocalFrame& ancestor) -> URL {
-        RefPtr ancestorDocument = ancestor.document();
-        return ancestorDocument ? ancestorDocument->creationURL() : URL { };
-    });
-}
-
 void WebFrameLoaderClient::dispatchDecidePolicyForNewWindowAction(const WebCore::NavigationAction& action, const WebCore::ResourceRequest& request, WebCore::FormState* formState, const String& frameName, std::optional<WebCore::HitTestResult>&&, WebCore::FramePolicyFunction&& function)
 {
-    if (RefPtr frame = core(m_webFrame.get()); frame && isProhibitedSelfReference(*frame, request.url()))
-        return function(WebCore::PolicyAction::Ignore);
-
     RetainPtr webView = getWebView(m_webFrame.get());
     BOOL tryAppLink = shouldTryAppLink(webView.get(), action, nullptr);
 

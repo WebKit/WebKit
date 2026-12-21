@@ -41,8 +41,8 @@ bool isProhibitedSelfReference(const URL& url, const URL& currentFrameURL, Ances
 
     // We allow one level of self-reference because some websites depend on that, but we don't allow more than one.
     bool foundOneSelfReference = false;
-    for (auto&& ancestor : ancestors) {
-        if (!WTF::equalIgnoringFragmentIdentifier(urlForAncestor(ancestor), url))
+    for (Ref ancestor : ancestors) {
+        if (!WTF::equalIgnoringFragmentIdentifier(urlForAncestor(ancestor.get()), url))
             continue;
         if (foundOneSelfReference)
             return true;

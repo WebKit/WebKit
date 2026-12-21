@@ -568,7 +568,7 @@ bool HTMLPlugInElement::canLoadURL(const URL& completeURL) const
     }
 #endif
 
-    return true;
+    return !isProhibitedSelfReference(completeURL);
 }
 
 // We don't use m_url, or m_serviceType as they may not be the final values

@@ -88,7 +88,7 @@ bool HTMLFrameElementBase::canLoadURL(const URL& completeURL) const
             return false;
     }
 
-    return true;
+    return !isProhibitedSelfReference(completeURL);
 }
 
 void HTMLFrameElementBase::openURL(LockHistory lockHistory, LockBackForwardList lockBackForwardList)

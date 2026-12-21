@@ -72,6 +72,7 @@ public:
 protected:
     HTMLFrameOwnerElement(const QualifiedName& tagName, Document&, OptionSet<TypeFlag> = { });
     void setSandboxFlags(SandboxFlags);
+    bool isProhibitedSelfReference(const URL&) const;
     bool isKeyboardFocusable(const FocusEventData&) const override;
 
 private:

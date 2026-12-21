@@ -13017,8 +13017,8 @@ static bool isProhibitedSelfReferenceAcrossProcesses(const WebFrameProxy& frame,
     Vector<Ref<WebFrameProxy>> ancestors;
     for (RefPtr ancestor = frame.parentFrame(); ancestor; ancestor = ancestor->parentFrame())
         ancestors.append(*ancestor);
-    return WebCore::isProhibitedSelfReference(url, frame.url(), ancestors, [](const Ref<WebFrameProxy>& ancestor) -> const URL& {
-        return ancestor->url();
+    return WebCore::isProhibitedSelfReference(url, frame.url(), ancestors, [](const WebFrameProxy& ancestor) -> const URL& {
+        return ancestor.url();
     });
 }
 

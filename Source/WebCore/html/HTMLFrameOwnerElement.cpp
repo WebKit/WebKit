@@ -35,6 +35,7 @@
 #include "SVGDocument.h"
 #include "SVGElementTypeHelpers.h"
 #include "ScriptController.h"
+#include "SelfReferenceLimit.h"
 #include "ShadowRoot.h"
 #include <wtf/Ref.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -144,6 +145,26 @@ Document* HTMLFrameOwnerElement::getSVGDocument() const
 void HTMLFrameOwnerElement::contentFrameCompositingChanged()
 {
     invalidateRendererState();
+}
+
+bool HTMLFrameOwnerElement::isProhibitedSelfReference(const URL& completeURL) const
+{
+    // The UI process also checks this across processes when deciding the navigation policy, but by then the
+    // subframe has already been created. Check the ancestors in this process here so that no frame is created.
+    URL currentFrameURL;
+    if (RefPtr contentFrame = this->contentFrame()) {
+        RefPtr localContentFrame = dynamicDowncast<LocalFrame>(*contentFrame);
+        if (!localContentFrame)
+            return false;
+        if (RefPtr contentDocument = localContentFrame->document())
+            currentFrameURL = contentDocument->url();
+    }
+
+    // Use creationURL() because url() can be changed via History.replaceState() so it's not reliable.
+    return WebCore::isProhibitedSelfReference(completeURL, currentFrameURL, inclusiveAncestorFrames<LocalFrame>(document().frame()), [](const LocalFrame& ancestor) -> URL {
+        RefPtr ancestorDocument = ancestor.document();
+        return ancestorDocument ? ancestorDocument->creationURL() : URL { };
+    });
 }
 
 bool SubframeLoadingDisabler::canLoadFrame(HTMLFrameOwnerElement& owner)
