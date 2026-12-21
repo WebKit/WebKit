@@ -846,6 +846,33 @@ struct WTFStringConversionTests {
             try Swift.String(strict: string)
         }
     }
+
+    @Test
+    func initializesFromStringLiteral() {
+        let string: WTF.String = "caf\u{E9}"
+
+        #expect(Swift.String(string) == "caf\u{E9}")
+    }
+
+    @Test
+    func initializesFromNilLiteral() {
+        let string: WTF.String = nil
+
+        #expect(string.isNull())
+    }
+
+    #if compiler(>=6.5) && (HAVE_SWIFT_STDLIB_6_2 || !WTF_PLATFORM_COCOA)
+    @Test(arguments: ["", "hello", "caf\u{E9}", "\u{1F389} party", "a\0b"])
+    func createsStringImplFromSwiftString(_ string: Swift.String) {
+        let impl = WTF.StringImpl(string)
+        // Read before a closure captures impl, which adds a reference.
+        let refCount = impl.refCount()
+
+        #expect(impl.isStatic() || refCount == 1)
+        #expect(Int(impl.length()) == string.utf16.count)
+        #expect(Swift.String(WTF.String(impl)) == string)
+    }
+    #endif
 }
 
 #endif // compiler(>=6.4)

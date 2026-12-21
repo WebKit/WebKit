@@ -331,6 +331,13 @@ RefPtr<StringImpl> StringImpl::createReplacingInvalidSequences(std::span<const c
     return createFromUTF8<ConversionMode::Lenient>(codeUnits);
 }
 
+StringImpl* StringImpl::createForSwift(std::span<const char8_t> codeUnits)
+{
+    RefPtr impl = create(codeUnits);
+    RELEASE_ASSERT(impl);
+    return impl.leakRef();
+}
+
 RefPtr<StringImpl> StringImpl::fromUTF8ReplacingInvalidSequences(std::span<const char8_t> string)
 {
     return createReplacingInvalidSequences(string);

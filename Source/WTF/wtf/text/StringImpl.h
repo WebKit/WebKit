@@ -336,6 +336,8 @@ public:
     // Construct a string with UTF-8 data, null if it contains invalid UTF-8 sequences.
     WTF_EXPORT_PRIVATE static RefPtr<StringImpl> create(std::span<const char8_t>);
     static RefPtr<StringImpl> createReplacingInvalidSequences(std::span<const char8_t>);
+    // Swift's init(__validUTF8:), whose argument must be non-null, valid UTF-8. Returns a retained reference.
+    WTF_EXPORT_PRIVATE static StringImpl* createForSwift(std::span<const char8_t>) SWIFT_NAME(init(__validUTF8:)) SWIFT_RETURNS_RETAINED;
 
 #if USE(CF)
     // Null CFStringRef results in a null RefPtr.

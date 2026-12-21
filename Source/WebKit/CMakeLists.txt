@@ -1594,7 +1594,6 @@ if (SWIFT_REQUIRED)
         ${WEBKIT_DIR}/Shared/IPCTesterReceiver.swift
         ${WEBKIT_DIR}/Shared/RunJavaScriptResult.swift
         ${WEBKIT_DIR}/Shared/WTFExpected+Extras.swift
-        ${WEBKIT_DIR}/UIProcess/StdlibExtras.swift
         ${WebKit_DERIVED_SOURCES_DIR}/IPCTesterReceiverMessageReceiver.swift
     )
 endif ()

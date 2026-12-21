@@ -46,6 +46,38 @@ extension WTF.String {
     }
 }
 
+extension WTF.String: ExpressibleByStringLiteral {
+    // Protocol requirement; no documentation needed.
+    // swift-format-ignore: AllPublicDeclarationsHaveDocumentation
+    public init(stringLiteral: Swift.String) {
+        self.init(stringLiteral)
+    }
+}
+
+extension WTF.String: ExpressibleByNilLiteral {
+    // Protocol requirement; no documentation needed.
+    // swift-format-ignore: AllPublicDeclarationsHaveDocumentation
+    public init(nilLiteral: ()) {
+        self.init()
+    }
+}
+
+// Swift 6.4 and earlier crash compiling a convenience initializer of a foreign reference type.
+#if compiler(>=6.5) && (HAVE_SWIFT_STDLIB_6_2 || !WTF_PLATFORM_COCOA)
+extension WTF.StringImpl {
+    /// Creates a string implementation from the UTF-8 contents of a Swift string.
+    ///
+    /// - Parameter string: The Swift string to copy.
+    public convenience init(_ string: Swift.String) {
+        // FIXME: (rdar://195670563) Make createForSwift() take NOESCAPE_FOR_SWIFT, then call self.init(__validUTF8: string.utf8.span).
+        // Safety: the span stays alive past the call, and createForSwift() copies the bytes.
+        let span = string.utf8.span
+        unsafe self.init(__validUTF8: .init(span))
+        extendLifetime(span)
+    }
+}
+#endif
+
 extension Swift.String {
     /// Creates a Swift string from the contents of a WTF string, replacing each unpaired surrogate with U+FFFD, or
     /// returns `nil` if the WTF string is null.

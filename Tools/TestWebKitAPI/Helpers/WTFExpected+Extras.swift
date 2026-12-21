@@ -23,6 +23,8 @@
 
 // FIXME: (rdar://164119356) Move this file into WTF.
 
+import wtf
+
 #if compiler(>=6.4)
 
 /// Represents an `unexpected` value of an `std::expected<T, E>`.

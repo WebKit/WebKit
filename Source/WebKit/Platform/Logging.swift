@@ -211,16 +211,16 @@ struct PortableLogger {
         case .disabled:
             return
         case .log:
-            WTF.logPreformatted(channel, WTF.StringImpl.create(from: message().output))
+            WTF.logPreformatted(channel, WTF.String(message().output).impl())
         #if !RELEASE_LOG_DISABLED
         case .releaseLog:
             WTF.releaseLogPreformatted(
                 channel,
                 type,
-                WTF.StringImpl.create(from: file),
+                WTF.String(file).impl(),
                 line,
-                WTF.StringImpl.create(from: function),
-                WTF.StringImpl.create(from: message().output)
+                WTF.String(function).impl(),
+                WTF.String(message().output).impl()
             )
         #endif
         }
