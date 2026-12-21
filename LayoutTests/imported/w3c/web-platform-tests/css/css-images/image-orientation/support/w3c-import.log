@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/support/F-exif-chunk-early.png
@@ -30,6 +28,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/support/exif-orientation-4-lol.jpg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/support/exif-orientation-5-lu-pre-rotated.jpg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/support/exif-orientation-5-lu.jpg
+/LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/support/exif-orientation-6-ru-no-exif.jpg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/support/exif-orientation-6-ru-pre-rotated.jpg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/support/exif-orientation-6-ru.jpg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-images/image-orientation/support/exif-orientation-7-rl-pre-rotated.jpg

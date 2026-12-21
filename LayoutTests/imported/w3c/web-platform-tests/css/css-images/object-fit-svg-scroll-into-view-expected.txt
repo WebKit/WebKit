@@ -1,0 +1,4 @@
+
+
+FAIL scrollIntoView scrolls to the position of the element in the fitted SVG document assert_approx_equals: scroll position expected 1050 +/- 1 but got 1075
+
