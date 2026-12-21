@@ -32,11 +32,38 @@ private import TestWebKitAPILibrary.Helpers.cocoa.TestWKWebView
 import Testing
 import WebKit
 private import WebKit_Private.WKFrameInfoPrivate
+#if ENABLE_APP_HIGHLIGHTS
+private import WebKit_Private.WKWebViewConfigurationPrivate
+#endif
 private import WebKit_Private.WKWebViewPrivate
 private import WebKit_Private.WKWebViewPrivateForTestingMac
+#if ENABLE_APP_HIGHLIGHTS
+private import WebKit_Private._WKAppHighlight
+private import WebKit_Private._WKAppHighlightDelegate
+#endif
 
 import struct Foundation.URL
 import struct Swift.String
+
+#if ENABLE_APP_HIGHLIGHTS
+// Records the app highlights that WebKit asks its delegate to store.
+@MainActor
+private final class AppHighlightRecorder: NSObject, @preconcurrency _WKAppHighlightDelegate {
+    private(set) var storedHighlights: [_WKAppHighlight] = []
+
+    // swift-format-ignore: NoLeadingUnderscores
+    func _webView(
+        _ webView: WKWebView?,
+        store highlight: _WKAppHighlight?,
+        inNewGroup: Bool,
+        requestOriginatedInApp: Bool
+    ) {
+        if let highlight {
+            storedHighlights.append(highlight)
+        }
+    }
+}
+#endif // ENABLE_APP_HIGHLIGHTS
 
 // Records the context menus that WebKit pops up and the strings it speaks, instead of showing or speaking them.
 @MainActor
@@ -54,8 +81,8 @@ private final class ContextMenuRecorder {
     }
 }
 
-// The tests swizzle NSMenu and NSApplication methods and toggle process-wide TextChecker state, so they must not run
-// concurrently with each other within this suite.
+// The tests swizzle NSMenu and NSApplication methods, use the worker's general pasteboard, and toggle process-wide
+// TextChecker state, so they must not run concurrently with each other within this suite.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct SiteIsolationContextMenuTests {
@@ -267,16 +294,143 @@ struct SiteIsolationContextMenuTests {
         }
     }
 
-    // Runs `body` with the context menus that WebKit pops up and the strings it speaks recorded, instead of shown or
-    // spoken.
-    private func withContextMenusAndSpeechRecorded(_ body: @MainActor (ContextMenuRecorder) async throws -> Void) async throws {
+    // Choosing Copy from the context menu of an unfocused cross-site iframe copies the iframe's text without moving
+    // focus away from the main frame.
+    @Test
+    func contextMenuCopyInUnfocusedCrossOriginFrame() async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/example") {
+                "<iframe src='https://webkit.org/iframe'></iframe><input id='input'>"
+            }
+
+            Route("/iframe") {
+                """
+                <body style='margin: 0; font-size: 100px'>hello
+                <script>addEventListener('mousedown', event => event.preventDefault())</script>
+                </body>
+                """
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            try await withContextMenusRecorded { recorder in
+                let (webView, navigationDelegate) = siteIsolatedWebViewAndDelegate(
+                    configuration: .init(httpsProxyFor: serverConfiguration),
+                    frame: Self.webViewFrame
+                )
+                defer { extendLifetime(navigationDelegate) }
+
+                try await loadPageWithCrossSiteIframe(in: webView, navigationDelegate: navigationDelegate)
+                try await webView.callJavaScript { "document.getElementById('input').focus()" }
+
+                NSPasteboard.general.clearContents()
+                defer { NSPasteboard.general.clearContents() }
+
+                try await rightClickIframe(in: webView, recorder: recorder)
+                try chooseContextMenuItem(titled: "Copy", in: webView)
+
+                try await waitForCondition("the iframe's text to be copied to the pasteboard") {
+                    NSPasteboard.general.string(forType: .string) == "hello"
+                }
+                expectEqual(try await webView.callJavaScript(returning: String.self) { "return document.activeElement.id" }, "input")
+            }
+        }
+    }
+
+    // Choosing Paste from the context menu of a cross-site iframe grants pasteboard access to the iframe's process and
+    // inserts the pasted text there.
+    @Test
+    func contextMenuPasteInCrossOriginFrame() async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/example") {
+                "<iframe src='https://webkit.org/iframe'></iframe>"
+            }
+
+            Route("/iframe") {
+                "<div id='editor' contenteditable style='width: 200px; height: 100px'></div>"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            try await withContextMenusRecorded { recorder in
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString("hello", forType: .string)
+                defer { NSPasteboard.general.clearContents() }
+
+                let (webView, navigationDelegate) = siteIsolatedWebViewAndDelegate(
+                    configuration: .init(httpsProxyFor: serverConfiguration),
+                    frame: Self.webViewFrame
+                )
+                defer { extendLifetime(navigationDelegate) }
+
+                try await loadPageWithCrossSiteIframe(in: webView, navigationDelegate: navigationDelegate)
+                await webView.nextPresentationUpdate()
+                let childFrame = try requireNonNil(await webView.firstChildFrame)
+
+                webView.sendClick(at: Self.pointInIframe)
+                try await rightClickIframe(in: webView, recorder: recorder)
+                try chooseContextMenuItem(titled: "Paste", in: webView)
+
+                try await waitForCondition("the pasted text to appear in the iframe's editor") {
+                    try await webView.callJavaScript(returning: String.self, in: childFrame, userGesture: false) {
+                        "return document.getElementById('editor').textContent"
+                    } == "hello"
+                }
+            }
+        }
+    }
+
+    #if ENABLE_APP_HIGHLIGHTS
+    // Choosing New Quick Note from the context menu of an unfocused cross-site iframe highlights the selected text in
+    // the iframe's process rather than in the focused main frame.
+    @Test
+    func contextMenuQuickNoteInCrossOriginIframe() async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/example") {
+                "<body style='margin: 0'>\(Self.iframeElement)main frame text <input id='input'></body>"
+            }
+
+            Route("/iframe") {
+                "<body style='margin: 0; font-size: 60px' onmousedown='event.preventDefault()'>subframe</body>"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            try await withContextMenusRecorded { recorder in
+                let configuration = WKWebViewConfiguration(httpsProxyFor: serverConfiguration)
+                configuration._appHighlightsEnabled = true
+                let (webView, navigationDelegate) = siteIsolatedWebViewAndDelegate(
+                    configuration: configuration,
+                    frame: Self.webViewFrame
+                )
+                defer { extendLifetime(navigationDelegate) }
+                let appHighlightRecorder = AppHighlightRecorder()
+                defer { extendLifetime(appHighlightRecorder) }
+                webView._appHighlightDelegate = appHighlightRecorder
+
+                try await loadPageWithCrossSiteIframe(in: webView, navigationDelegate: navigationDelegate)
+                try await webView.callJavaScript { "document.getElementById('input').focus()" }
+
+                try await rightClickIframe(in: webView, recorder: recorder)
+                try chooseContextMenuItem(titled: "New Quick Note", in: webView)
+
+                try await waitForCondition("the iframe's text to be stored as an app highlight") {
+                    !appHighlightRecorder.storedHighlights.isEmpty
+                }
+                expectEqual(appHighlightRecorder.storedHighlights.count, 1)
+                let highlight = try requireNonNil(appHighlightRecorder.storedHighlights.first)
+                expectEqual(highlight.text, "subframe")
+            }
+        }
+    }
+    #endif // ENABLE_APP_HIGHLIGHTS
+
+    // Runs `body` with the context menus that WebKit pops up recorded, instead of shown.
+    private func withContextMenusRecorded(_ body: @MainActor (ContextMenuRecorder) async throws -> Void) async throws {
         let recorder = ContextMenuRecorder()
 
         let popUpContextMenu: @MainActor @convention(block) (AnyObject, NSMenu?, NSEvent?, NSView?) -> Void = { _, _, _, _ in
             recorder.recordPoppedUpMenu()
-        }
-        let speakString: @MainActor @convention(block) (AnyObject, NSString?) -> Void = { _, string in
-            recorder.recordSpokenString((string as String?) ?? "")
         }
 
         try await withSwizzledObjectiveCInstanceMethod(
@@ -284,6 +438,18 @@ struct SiteIsolationContextMenuTests {
             name: NSSelectorFromString("_popUpContextMenu:withEvent:forView:"),
             with: popUpContextMenu
         ) {
+            try await body(recorder)
+        }
+    }
+
+    // Runs `body` with the context menus that WebKit pops up and the strings it speaks recorded, instead of shown or
+    // spoken.
+    private func withContextMenusAndSpeechRecorded(_ body: @MainActor (ContextMenuRecorder) async throws -> Void) async throws {
+        try await withContextMenusRecorded { recorder in
+            let speakString: @MainActor @convention(block) (AnyObject, NSString?) -> Void = { _, string in
+                recorder.recordSpokenString((string as String?) ?? "")
+            }
+
             try await withSwizzledObjectiveCInstanceMethod(
                 replacing: NSApplication.self,
                 name: NSSelectorFromString("speakString:"),
