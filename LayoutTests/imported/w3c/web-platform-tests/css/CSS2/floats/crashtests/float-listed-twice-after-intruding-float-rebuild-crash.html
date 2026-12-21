@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS2 Floats: rebuilding intruding floats must not re-add a block's own overhanging float</title>
+<link rel="help" href="https://drafts.csswg.org/css2/#floats">
+<style>
+.container { text-box-trim: trim-both; }
+#floatBox { float: left; text-emphasis-style: 'w'; }
+</style>
+<body onload="runTest()">
+<div class="container">
+<span></span>
+<div id="floatBox">N</div>
+<table id="table">T</table>
+</div>
+<script>
+document.body.offsetHeight;
+function runTest() {
+    const floatBox = document.getElementById("floatBox");
+    floatBox.before(document.createElement("frameset"));
+    document.getElementById("table").appendChild(floatBox);
+    document.body.offsetHeight;
+}
+</script>
+</body>

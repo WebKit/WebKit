@@ -3358,7 +3358,7 @@ void RenderBlockFlow::addIntrudingFloats(RenderBlockFlow* previousBlock, RenderB
     for (auto& floatItem : previousBlock->m_placedFloats->list()) {
         if (floatItem.marginBoxBottom().value() > logicalTopOffset) {
             CheckedRef floatBox = downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration());
-            if (!containsFloat(floatBox)) {
+            if (!containsFloat(floatBox) && !floatBox->isDescendantOf(this)) {
                 // Applying the child's margin makes no sense in the case where the child was passed in.
                 // since this margin was added already through the modification of the |logicalLeftOffset| variable
                 // above. |logicalLeftOffset| will equal the margin in this case, so it's already been taken
