@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Containment Test: the overflow of a layout containment box that is not a scroll container is not scrollable overflow</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#containment-layout">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility">
+<meta name="assert" content="If the overflow of a layout containment box is visible or clip, its overflowing content is ink overflow, so the box's own scrolling area is its padding box.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.box {
+  width: 100px;
+  height: 100px;
+}
+.content {
+  width: 200px;
+  height: 200px;
+}
+</style>
+<div id="container"></div>
+<script>
+function createBox(style) {
+  const box = document.createElement("div");
+  box.className = "box";
+  box.style.cssText = style;
+  box.appendChild(document.createElement("div")).className = "content";
+  document.getElementById("container").append(box);
+  return box;
+}
+
+test(() => {
+  const box = createBox("");
+  assert_equals(box.scrollWidth, 200, "scrollWidth");
+  assert_equals(box.scrollHeight, 200, "scrollHeight");
+}, "Without layout containment, the overflowing content is scrollable overflow");
+
+for (const style of ["contain: layout", "contain: layout; overflow: clip", "contain: layout; overflow-x: clip", "contain: layout; overflow-y: clip"]) {
+  test(() => {
+    const box = createBox(style);
+    assert_equals(box.scrollWidth, box.clientWidth, "scrollWidth");
+    assert_equals(box.scrollHeight, box.clientHeight, "scrollHeight");
+  }, `${style}: the overflowing content is not scrollable overflow`);
+}
+
+test(() => {
+  const box = createBox("");
+  box.offsetHeight;
+  box.style.contentVisibility = "hidden";
+  assert_equals(box.scrollWidth, box.clientWidth, "scrollWidth");
+  assert_equals(box.scrollHeight, box.clientHeight, "scrollHeight");
+}, "content-visibility: hidden after the content was laid out: the content is not scrollable overflow");
+</script>

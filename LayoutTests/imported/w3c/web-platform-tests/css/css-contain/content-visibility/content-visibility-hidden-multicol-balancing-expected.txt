@@ -1,0 +1,5 @@
+
+PASS content-visibility: hidden boxes whose contents were never laid out
+PASS content-visibility: hidden boxes whose contents were laid out before they were hidden
+PASS content-visibility: hidden boxes after a geometry query lays out their contents
+

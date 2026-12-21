@@ -2425,8 +2425,12 @@ static HeightTypeForTextAutosizing heightTypeForTextAutosizing(const RenderObjec
         if (CheckedPtr block = dynamicDowncast<RenderBlock>(renderer)) {
             // For fixed height styles, if the overflow size of the element spills out of the specified
             // height, assume we can apply text auto-sizing.
-            if (block->effectiveOverflowY() == Overflow::Visible && fixedHeight->resolveZoom(style->usedZoomForLength()) < block->layoutOverflowRect().maxY())
-                return HeightTypeForTextAutosizing::FixedWithOverflow;
+            if (block->effectiveOverflowY() == Overflow::Visible) {
+                // Layout containment: "If the computed value of the 'overflow' property is either visible or clip or a combination thereof, any overflow must be treated as ink overflow."
+                auto overflowRect = block->shouldApplyLayoutContainment() ? block->visualOverflowRect() : block->layoutOverflowRect();
+                if (fixedHeight->resolveZoom(style->usedZoomForLength()) < overflowRect.maxY())
+                    return HeightTypeForTextAutosizing::FixedWithOverflow;
+            }
         }
         return HeightTypeForTextAutosizing::Fixed;
     }

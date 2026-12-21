@@ -2152,6 +2152,10 @@ static bool layoutOverflowRectContainsAllDescendants(const RenderBox& renderBox)
         }
     }
 
+    // Layout containment: if the box is not a scroll container ('overflow' is visible or clip), "any overflow must be treated as ink overflow."
+    if (renderBox.shouldApplyLayoutContainment() && !renderBox.hasPotentiallyScrollableOverflow())
+        return false;
+
     if (renderBox.canContainAbsolutelyPositionedObjects()) {
         // Our layout overflow will include all descendant positioned elements.
         return true;

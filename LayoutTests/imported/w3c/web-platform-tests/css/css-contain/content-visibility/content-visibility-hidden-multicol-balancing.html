@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Containment Test: content-visibility: hidden contents don't take space in balanced columns</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#containment-size">
+<meta name="assert" content="A content-visibility: hidden box in a balanced multi-column container takes up only its own size, even when its contents were laid out before it was hidden, or are laid out to answer a geometry query.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.columns {
+  columns: 4;
+  column-gap: 0;
+  width: 400px;
+}
+.item {
+  height: 20px;
+}
+.sizeContained {
+  contain: size;
+}
+.hidden {
+  content-visibility: hidden;
+}
+.hiddenContent {
+  height: 100px;
+}
+</style>
+<div id="container"></div>
+<script>
+const expectedItemColumns = [0, 0, 1, 1, 2, 2, 3, 3];
+const expectedColumnHeight = 40;
+
+function createColumns(boxClassName) {
+  const columns = document.createElement("div");
+  columns.className = "columns";
+  for (let index = 0; index < 8; ++index) {
+    columns.appendChild(document.createElement("div")).className = "item";
+    const box = columns.appendChild(document.createElement("div"));
+    box.className = boxClassName;
+    box.appendChild(document.createElement("div")).className = "hiddenContent";
+  }
+  document.getElementById("container").append(columns);
+  return columns;
+}
+
+function itemColumns(columns) {
+  const columnsLeft = columns.getBoundingClientRect().left;
+  return [...columns.querySelectorAll(".item")].map(item => Math.round((item.getBoundingClientRect().left - columnsLeft) / 100));
+}
+
+test(() => {
+  const columns = createColumns("hidden");
+  assert_array_equals(itemColumns(columns), expectedItemColumns);
+  assert_equals(columns.offsetHeight, expectedColumnHeight);
+}, "content-visibility: hidden boxes whose contents were never laid out");
+
+test(() => {
+  const columns = createColumns("sizeContained");
+  columns.offsetHeight;
+  for (const box of columns.querySelectorAll(":scope > .sizeContained"))
+    box.className = "hidden";
+  assert_array_equals(itemColumns(columns), expectedItemColumns);
+  assert_equals(columns.offsetHeight, expectedColumnHeight);
+}, "content-visibility: hidden boxes whose contents were laid out before they were hidden");
+
+test(() => {
+  const columns = createColumns("hidden");
+  columns.offsetHeight;
+  columns.querySelector(".hiddenContent").getBoundingClientRect();
+  assert_array_equals(itemColumns(columns), expectedItemColumns);
+  assert_equals(columns.offsetHeight, expectedColumnHeight);
+}, "content-visibility: hidden boxes after a geometry query lays out their contents");
+</script>

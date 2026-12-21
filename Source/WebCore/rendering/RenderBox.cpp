@@ -4572,8 +4572,14 @@ void RenderBox::addLayoutOverflow(const LayoutRect& rect)
             return;
 
         ensureOverflow().addLayoutOverflow(clippedRect);
-    } else
-        ensureOverflow().addLayoutOverflow(rect);
+        return;
+    }
+
+    // Layout containment: "If the computed value of the 'overflow' property is either visible or clip or a combination thereof, any overflow must be treated as ink overflow."
+    if (shouldApplyLayoutContainment())
+        return;
+
+    ensureOverflow().addLayoutOverflow(rect);
 }
 
 void RenderBox::addVisualOverflow(const LayoutRect& rect)
