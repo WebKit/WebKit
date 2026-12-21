@@ -691,9 +691,9 @@ void ComplexTextController::collectComplexTextRunsForCharacters(const TextShaper
         isSystemFallback = true;
 
         U16_GET(characters, 0, 0, characters.size(), baseCharacter);
-        effectiveFont = m_fontCascade.fallbackRangesAt(fonts, 0).fontForCharacter(baseCharacter);
+        effectiveFont = protect(m_fontCascade.fallbackRangesAt(fonts, 0))->fontForCharacter(baseCharacter);
         if (!effectiveFont)
-            effectiveFont = &m_fontCascade.fallbackRangesAt(fonts, 0).fontForFirstRange();
+            effectiveFont = &protect(m_fontCascade.fallbackRangesAt(fonts, 0))->fontForFirstRange();
     }
 
     class ShapingClient final : public TextShaper::Client {
@@ -723,10 +723,10 @@ void ComplexTextController::collectComplexTextRunsForCharacters(const TextShaper
                 // Begin trying to see if runFont matches any of the fonts in the fallback list.
                 runFont = nullptr;
                 for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
-                    auto& fontRanges = fontCascade.fallbackRangesAt(m_fonts, fallbackIndex);
-                    if (fontRanges.isNull())
+                    CheckedRef fontRanges = fontCascade.fallbackRangesAt(m_fonts, fallbackIndex);
+                    if (fontRanges->isNull())
                         break;
-                    runFont = fontRanges.fontForCharacter(m_baseCharacter);
+                    runFont = fontRanges->fontForCharacter(m_baseCharacter);
                     if (!runFont)
                         continue;
                     if (substitutedFont->isSameFont(runFont->platformData()))

@@ -127,17 +127,17 @@ FontCascadeFonts::FontCascadeFonts(const FontPlatformData& platformData)
     , m_generation(FontCache::forCurrentThread().generation())
     , m_isForPlatformFont(true)
 {
-    appendRealizedFallbackRanges(FontRanges(protect(FontCache::forCurrentThread())->fontForPlatformData(platformData)));
+    appendRealizedFallbackRanges(makeUniqueRef<FontRanges>(protect(FontCache::forCurrentThread())->fontForPlatformData(platformData)));
 }
 
 FontCascadeFonts::~FontCascadeFonts() = default;
 
 void FontCascadeFonts::determinePitch(const FontCascadeDescription& description, FontSelector* fontSelector)
 {
-    auto& primaryRanges = realizeFallbackRangesAt(description, fontSelector, 0);
-    unsigned numRanges = primaryRanges.size();
+    CheckedRef primaryRanges = realizeFallbackRangesAt(description, fontSelector, 0);
+    unsigned numRanges = primaryRanges->size();
     if (numRanges == 1)
-        m_pitch = primaryRanges.fontForFirstRange().pitch();
+        m_pitch = primaryRanges->fontForFirstRange().pitch();
     else
         m_pitch = PitchType::Variable;
 }
@@ -149,10 +149,10 @@ void FontCascadeFonts::determineCanTakeFixedPitchFastContentMeasuring(const Font
         m_canTakeFixedPitchFastContentMeasuring = TriState::False;
         return;
     }
-    auto& primaryRanges = realizeFallbackRangesAt(description, fontSelector, 0);
-    unsigned numRanges = primaryRanges.size();
+    CheckedRef primaryRanges = realizeFallbackRangesAt(description, fontSelector, 0);
+    unsigned numRanges = primaryRanges->size();
     if (numRanges == 1)
-        m_canTakeFixedPitchFastContentMeasuring = triState(primaryRanges.fontForFirstRange().canTakeFixedPitchFastContentMeasuring());
+        m_canTakeFixedPitchFastContentMeasuring = triState(primaryRanges->fontForFirstRange().canTakeFixedPitchFastContentMeasuring());
     else
         m_canTakeFixedPitchFastContentMeasuring = TriState::False;
 }
@@ -164,11 +164,11 @@ std::optional<float> FontCascadeFonts::ideogramWidth(const FontCascadeDescriptio
 
     // System fallback fonts aren't searched, so that ic falls back to 1em when no font in the font-family list has U+6C34.
     for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
-        auto& fontRanges = realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
-        if (fontRanges.isNull())
+        CheckedRef fontRanges = realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
+        if (fontRanges->isNull())
             break;
 
-        auto glyphData = fontRanges.glyphDataForCharacter(cjkWater, ExternalResourceDownloadPolicy::Allow);
+        auto glyphData = fontRanges->glyphDataForCharacter(cjkWater, ExternalResourceDownloadPolicy::Allow);
         if (!glyphData.isValid() || !glyphData.glyph)
             continue;
 
@@ -192,29 +192,31 @@ bool FontCascadeFonts::isLoadingCustomFonts() const
     return false;
 }
 
-static FontRanges realizeNextFallback(const FontCascadeDescription& description, unsigned& index, FontSelector* fontSelector)
+static UniqueRef<FontRanges> realizeNextFallback(const FontCascadeDescription& description, unsigned& index, FontSelector* fontSelector)
 {
     ASSERT(index < description.effectiveFamilyCount());
 
     CheckedRef fontCache = FontCache::forCurrentThread();
     while (index < description.effectiveFamilyCount()) {
-        auto visitor = WTF::makeVisitor([&, fontSelector = RefPtr { fontSelector }](const FontFamily& fontFamily) -> FontRanges {
+        auto visitor = WTF::makeVisitor([&, fontSelector = RefPtr { fontSelector }](const FontFamily& fontFamily) -> UniqueRef<FontRanges> {
             if (fontFamily.name.isNull())
-                return FontRanges();
+                return makeUniqueRef<FontRanges>();
             if (fontSelector) {
-                auto ranges = fontSelector->fontRangesForFamily(description, fontFamily);
-                if (!ranges.isNull())
+                UniqueRef ranges = fontSelector->fontRangesForFamily(description, fontFamily);
+                if (!ranges->isNull())
                     return ranges;
             }
             if (auto font = fontCache->fontForFamily(description, fontFamily.name))
-                return FontRanges(WTF::move(font));
-            return FontRanges();
-        }, [&](const FontFamilyPlatformSpecification& fontFamilySpecification) -> FontRanges {
-            return { fontFamilySpecification.fontRanges(description), IsGenericFontFamily::Yes };
+                return makeUniqueRef<FontRanges>(WTF::move(font));
+            return makeUniqueRef<FontRanges>();
+        }, [&](const FontFamilyPlatformSpecification& fontFamilySpecification) -> UniqueRef<FontRanges> {
+            UniqueRef ranges = fontFamilySpecification.fontRanges(description);
+            ranges->setIsGenericFontFamily(IsGenericFontFamily::Yes);
+            return ranges;
         });
         const auto& currentFamily = description.effectiveFamilyAt(index++);
-        auto ranges = WTF::visit(visitor, currentFamily);
-        if (!ranges.isNull())
+        UniqueRef ranges = WTF::visit(visitor, currentFamily);
+        if (!ranges->isNull())
             return ranges;
     }
     // We didn't find a font. Try to find a similar font using our own specific knowledge about our platform.
@@ -222,14 +224,14 @@ static FontRanges realizeNextFallback(const FontCascadeDescription& description,
     // Geeza Pro font.
     for (auto& family : description.families()) {
         if (auto font = fontCache->similarFont(description, family.name))
-            return FontRanges(WTF::move(font));
+            return makeUniqueRef<FontRanges>(WTF::move(font));
     }
-    return { };
+    return makeUniqueRef<FontRanges>();
 }
 
-const FontRanges& FontCascadeFonts::appendRealizedFallbackRanges(FontRanges&& fontRanges)
+const FontRanges& FontCascadeFonts::appendRealizedFallbackRanges(UniqueRef<FontRanges>&& fontRanges)
 {
-    m_realizedFallbackRanges.append(makeUniqueRef<FontRanges>(WTF::move(fontRanges)));
+    m_realizedFallbackRanges.append(WTF::move(fontRanges));
     return m_realizedFallbackRanges.last();
 }
 
@@ -243,28 +245,25 @@ const FontRanges& FontCascadeFonts::realizeFallbackRangesAt(const FontCascadeDes
     ASSERT(FontCache::forCurrentThread().generation() == m_generation);
 
     // Build the result in a local to avoid half-initialized entries in m_realizedFallbackRanges.
-    FontRanges fontRanges;
-
     if (!index) {
-        fontRanges = realizeNextFallback(description, m_lastRealizedFallbackIndex, fontSelector);
-        if (fontRanges.isNull() && fontSelector)
+        UniqueRef fontRanges = realizeNextFallback(description, m_lastRealizedFallbackIndex, fontSelector);
+        if (fontRanges->isNull() && fontSelector)
             fontRanges = fontSelector->fontRangesForFamily(description, FontFamily { standardFamily.get(), FontFamilyKind::Generic });
-        if (fontRanges.isNull())
-            fontRanges = FontRanges(protect(FontCache::forCurrentThread())->lastResortFallbackFont(description));
+        if (fontRanges->isNull())
+            fontRanges = makeUniqueRef<FontRanges>(protect(FontCache::forCurrentThread())->lastResortFallbackFont(description));
         return appendRealizedFallbackRanges(WTF::move(fontRanges));
     }
 
-    if (m_lastRealizedFallbackIndex < description.effectiveFamilyCount())
-        fontRanges = realizeNextFallback(description, m_lastRealizedFallbackIndex, fontSelector);
+    UniqueRef fontRanges = m_lastRealizedFallbackIndex < description.effectiveFamilyCount() ? realizeNextFallback(description, m_lastRealizedFallbackIndex, fontSelector) : makeUniqueRef<FontRanges>();
 
-    if (fontRanges.isNull() && fontSelector) {
+    if (fontRanges->isNull() && fontSelector) {
         ASSERT(m_lastRealizedFallbackIndex >= description.effectiveFamilyCount());
 
         unsigned fontSelectorFallbackIndex = m_lastRealizedFallbackIndex - description.effectiveFamilyCount();
         if (fontSelectorFallbackIndex == fontSelector->fallbackFontCount())
-            return appendRealizedFallbackRanges({ });
+            return appendRealizedFallbackRanges(WTF::move(fontRanges));
         ++m_lastRealizedFallbackIndex;
-        fontRanges = FontRanges(fontSelector->fallbackFontAt(description, fontSelectorFallbackIndex));
+        fontRanges = makeUniqueRef<FontRanges>(fontSelector->fallbackFontAt(description, fontSelectorFallbackIndex));
     }
 
     return appendRealizedFallbackRanges(WTF::move(fontRanges));
@@ -389,12 +388,12 @@ static GlyphData glyphDataForNonCJKCharacterWithGlyphOrientation(char32_t charac
 static RefPtr<const Font> findBestFallbackFont(FontCascadeFonts& fontCascadeFonts, const FontCascadeDescription& description, FontSelector* fontSelector, char32_t character)
 {
     for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
-        auto& fontRanges = fontCascadeFonts.realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
-        if (fontRanges.isNull())
+        CheckedRef fontRanges = fontCascadeFonts.realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
+        if (fontRanges->isNull())
             break;
-        RefPtr currentFont = fontRanges.glyphDataForCharacter(character, ExternalResourceDownloadPolicy::Forbid).font.get();
+        RefPtr currentFont = fontRanges->glyphDataForCharacter(character, ExternalResourceDownloadPolicy::Forbid).font;
         if (!currentFont)
-            currentFont = fontRanges.fontForFirstRange();
+            currentFont = fontRanges->fontForFirstRange();
 
         if (!currentFont->isInterstitial())
             return currentFont;
@@ -408,7 +407,7 @@ GlyphData FontCascadeFonts::glyphDataForSystemFallback(char32_t character, const
     RefPtr font = findBestFallbackFont(*this, description, fontSelector, character);
 
     if (!font)
-        font = realizeFallbackRangesAt(description, fontSelector, 0).fontForFirstRange();
+        font = protect(realizeFallbackRangesAt(description, fontSelector, 0))->fontForFirstRange();
 
     StringBuilder stringBuilder;
     stringBuilder.append(character);
@@ -468,15 +467,15 @@ GlyphData FontCascadeFonts::glyphDataForVariant(char32_t character, const FontCa
     GlyphData loadingResult;
     opportunisticallyStartFontDataURLLoading(description, fontSelector);
     for (; ; ++fallbackIndex) {
-        auto& fontRanges = realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
-        if (fontRanges.isNull())
+        CheckedRef fontRanges = realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
+        if (fontRanges->isNull())
             break;
 
-        GlyphData data = fontRanges.glyphDataForCharacter(character, policy);
+        GlyphData data = fontRanges->glyphDataForCharacter(character, policy);
         if (!data.isValid())
             continue;
 
-        if (fontRanges.isGenericFontFamily()) {
+        if (fontRanges->isGenericFontFamily()) {
             if (resolvedEmojiPolicy == ResolvedEmojiPolicy::RequireText && data.colorGlyphType == ColorGlyphType::Color)
                 continue;
             if (resolvedEmojiPolicy == ResolvedEmojiPolicy::RequireEmoji && data.colorGlyphType == ColorGlyphType::Outline)
@@ -586,7 +585,7 @@ GlyphData FontCascadeFonts::glyphDataForCharacter(char32_t c, const FontCascadeD
         if (cacheEntry == cachedPages.end()) {
             // We need to build the cache page. This can trigger font loading /
             // cache changes, so build the entry on the stack, then insert.
-            GlyphPageCacheEntry newEntry { glyphPageFromFontRanges(pageNumber, realizeFallbackRangesAt(description, fontSelector, 0)) };
+            GlyphPageCacheEntry newEntry { glyphPageFromFontRanges(pageNumber, protect(realizeFallbackRangesAt(description, fontSelector, 0))) };
             cacheEntry = cachedPages.add(pageNumber, WTF::move(newEntry)).iterator;
         }
         return cacheEntry->value.glyphDataForCharacter(c);
@@ -821,12 +820,12 @@ RefPtr<const Font> FontCascadeFonts::fontForCombiningCharacterSequence(StringVie
 
     bool triedBaseCharacterFont = false;
     for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
-        auto& fontRanges = realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
-        if (fontRanges.isNull())
+        CheckedRef fontRanges = realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
+        if (fontRanges->isNull())
             break;
-        if (fontRanges.isGenericFontFamily() && isPrivateUseAreaCharacter(baseCharacter))
+        if (fontRanges->isGenericFontFamily() && isPrivateUseAreaCharacter(baseCharacter))
             continue;
-        RefPtr font = fontRanges.fontForCharacter(baseCharacter);
+        RefPtr font = fontRanges->fontForCharacter(baseCharacter);
         if (!font)
             continue;
         if (baseCharacter >= 0x0600 && baseCharacter <= 0x06ff && font->shouldNotBeUsedForArabic())
@@ -879,7 +878,7 @@ RefPtr<const Font> FontCascadeFonts::fontForCombiningCharacterSequence(StringVie
     // Try a system fallback for the whole cluster if needed.
     if (clusterContainsOtherNonDefaultIgnorableCodePoints) {
         auto preferColoredFont = emojiPolicy == ResolvedEmojiPolicy::RequireEmoji ? FontCache::PreferColoredFont::Yes : FontCache::PreferColoredFont::No;
-        if (RefPtr systemFallback = FontCache::forCurrentThread().systemFallbackForCharacterCluster(description, realizeFallbackRangesAt(description, fontSelector, 0).fontForFirstRange(), IsForPlatformFont::No, preferColoredFont, stringView)) {
+        if (RefPtr systemFallback = FontCache::forCurrentThread().systemFallbackForCharacterCluster(description, protect(realizeFallbackRangesAt(description, fontSelector, 0))->fontForFirstRange(), IsForPlatformFont::No, preferColoredFont, stringView)) {
             if (systemFallback->canRenderCombiningCharacterSequence(stringView))
                 return systemFallback;
         }

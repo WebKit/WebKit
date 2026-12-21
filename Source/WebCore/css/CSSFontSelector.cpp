@@ -432,7 +432,7 @@ static const MathFontList& mathFontList()
     return list;
 }
 
-FontRanges CSSFontSelector::fontRangesForFamily(const FontCascadeDescription& fontDescription, const FontFamily& fontFamily)
+UniqueRef<FontRanges> CSSFontSelector::fontRangesForFamily(const FontCascadeDescription& fontDescription, const FontFamily& fontFamily)
 {
     // If this ASSERT() fires, it usually means you forgot a document.updateStyleIfNeeded() somewhere.
     ASSERT(!m_buildIsUnderway);
@@ -463,16 +463,20 @@ FontRanges CSSFontSelector::fontRangesForFamily(const FontCascadeDescription& fo
         const auto& settings = protect(scriptExecutionContext())->settingsValues();
         const String& preferredMathFamily = settings.fontGenericFamilies.mathFontFamily(fontDescription.script());
         if (!preferredMathFamily.isEmpty() && familyName != preferredMathFamily) {
-            auto ranges = fontRangesForFamily(fontDescription, FontFamily { AtomString(preferredMathFamily), FontFamilyKind::Specified });
-            if (!ranges.isNull())
-                return { WTF::move(ranges), IsGenericFontFamily::Yes };
+            UniqueRef ranges = fontRangesForFamily(fontDescription, FontFamily { AtomString(preferredMathFamily), FontFamilyKind::Specified });
+            if (!ranges->isNull()) {
+                ranges->setIsGenericFontFamily(IsGenericFontFamily::Yes);
+                return ranges;
+            }
         }
 
         // Otherwise, iterate through the font list to find a valid fallback.
         for (auto& family : mathFontList()) {
-            auto ranges = fontRangesForFamily(fontDescription, FontFamily { family, FontFamilyKind::Specified });
-            if (!ranges.isNull())
-                return { WTF::move(ranges), IsGenericFontFamily::Yes };
+            UniqueRef ranges = fontRangesForFamily(fontDescription, FontFamily { family, FontFamilyKind::Specified });
+            if (!ranges->isNull()) {
+                ranges->setIsGenericFontFamily(IsGenericFontFamily::Yes);
+                return ranges;
+            }
         }
     }
 
@@ -482,7 +486,9 @@ FontRanges CSSFontSelector::fontRangesForFamily(const FontCascadeDescription& fo
     if (RefPtr face = m_cssFontFaceSet->fontFace(fontDescriptionForLookup->fontSelectionRequest(), fontDescriptionForLookup->variantCaps(), familyForLookup)) {
         if (document && document->settings().webAPIStatisticsEnabled())
             ResourceLoadObserver::singleton().logFontLoad(*document, familyForLookup.string(), true);
-        return { face->fontRanges(*fontDescriptionForLookup, fontPaletteValues, alternatesFeatures), isGenericFontFamily };
+        UniqueRef ranges = face->fontRanges(*fontDescriptionForLookup, fontPaletteValues, alternatesFeatures);
+        ranges->setIsGenericFontFamily(isGenericFontFamily);
+        return ranges;
     }
 
     if (!resolveGenericFamilyFirst)
@@ -491,7 +497,9 @@ FontRanges CSSFontSelector::fontRangesForFamily(const FontCascadeDescription& fo
     auto font = protect(FontCache::forCurrentThread())->fontForFamily(*fontDescriptionForLookup, familyForLookup, { WTF::move(alternatesFeatures), { }, fontPaletteValues, 1.0 });
     if (document && document->settings().webAPIStatisticsEnabled())
         ResourceLoadObserver::singleton().logFontLoad(*document, familyForLookup.string(), !!font);
-    return { FontRanges { WTF::move(font) }, isGenericFontFamily };
+    UniqueRef ranges = makeUniqueRef<FontRanges>(WTF::move(font));
+    ranges->setIsGenericFontFamily(isGenericFontFamily);
+    return ranges;
 }
 
 void CSSFontSelector::clearFonts()

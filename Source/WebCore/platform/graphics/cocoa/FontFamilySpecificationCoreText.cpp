@@ -45,7 +45,7 @@ FontFamilySpecificationCoreText::FontFamilySpecificationCoreText(RetainPtr<CTFon
 
 FontFamilySpecificationCoreText::~FontFamilySpecificationCoreText() = default;
 
-FontRanges FontFamilySpecificationCoreText::fontRanges(const FontDescription& fontDescription) const
+UniqueRef<FontRanges> FontFamilySpecificationCoreText::fontRanges(const FontDescription& fontDescription) const
 {
     auto size = fontDescription.usedSize();
     auto& originalPlatformData = FontFamilySpecificationCoreTextCache::forCurrentThread().ensure(FontFamilySpecificationKey(m_fontDescriptor.get(), fontDescription), [&]() {
@@ -62,7 +62,7 @@ FontRanges FontFamilySpecificationCoreText::fontRanges(const FontDescription& fo
         return platformData;
     });
 
-    return FontRanges(protect(FontCache::forCurrentThread())->fontForPlatformData(originalPlatformData));
+    return makeUniqueRef<FontRanges>(protect(FontCache::forCurrentThread())->fontForPlatformData(originalPlatformData));
 }
 
 }

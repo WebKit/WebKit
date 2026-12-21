@@ -48,12 +48,6 @@ const Font* FontRanges::Range::fontIfRealized() const
     return protect(m_fontAccessor)->fontIfRealized();
 }
 
-FontRanges::FontRanges(FontRanges&& other, IsGenericFontFamily isGenericFontFamily)
-    : m_ranges { WTF::move(other.m_ranges) }
-    , m_isGenericFontFamily { isGenericFontFamily }
-{
-}
-
 class TrivialFontAccessor final : public FontAccessor {
 public:
     static Ref<TrivialFontAccessor> create(Ref<Font>&& font)
