@@ -27,11 +27,10 @@
 #include "FontFeatureResolution.h"
 
 #include "FontDescription.h"
-#include "FontFeatureValues.h"
 
 namespace WebCore {
 
-static void applyFontVariantFeatures(FeaturesMap& features, const FontVariantSettings& variantSettings, const FontFeatureValues* fontFeatureValues)
+static void applyFontVariantFeatures(FeaturesMap& features, const FontVariantSettings& variantSettings)
 {
     switch (variantSettings.commonLigatures) {
     case FontVariantLigatures::Normal:
@@ -162,63 +161,9 @@ static void applyFontVariantFeatures(FeaturesMap& features, const FontVariantSet
         break;
     }
 
-    if (!variantSettings.alternates.isNormal()) {
-        const auto& values = variantSettings.alternates.values();
-        if (values.historicalForms)
-            features.set(fontFeatureTag("hist"), 1);
-
-        if (fontFeatureValues) {
-            auto lookupTags = [] (const auto& name, const auto& tags) -> std::span<const unsigned> {
-                if (name.isNull())
-                    return { };
-
-                auto found = tags.find(name);
-                if (found == tags.end())
-                    return { };
-
-                return found->value.span();
-            };
-
-            auto addFeatureTagWithValue = [&features, &lookupTags] (const auto& name, const auto& tags, const FontTag& codename) {
-                for (unsigned value : lookupTags(name, tags)) {
-                    if (value < 1 || value > 99)
-                        continue;
-
-                    features.set(codename, value);
-                }
-            };
-
-            // https://www.w3.org/TR/css-fonts-4/#multi-value-features
-            auto makeTag = [] (unsigned value, std::array<char, 2> codename) {
-                    char rightDigit = '0' + (value % 10);
-                    char leftDigit = '0' + (value / 10);
-                    return FontTag { codename[0], codename[1], leftDigit, rightDigit };
-            };
-
-            // For styleset and character-variant, the tag name itself is the actual conveyor of information.
-            auto addFeatureTags = [&](const auto& names, const auto& tags, std::array<char, 2> codename) {
-                for (const auto& name : names) {
-                    for (unsigned value : lookupTags(name, tags)) {
-                        if (value < 1 || value > 99)
-                            continue;
-
-                        features.set(makeTag(value, codename), 1);
-                    }
-                }
-            };
-
-            addFeatureTags(values.styleset, fontFeatureValues->styleset(), { 's', 's' });
-            addFeatureTags(values.characterVariant, fontFeatureValues->characterVariant(), { 'c', 'v' });
-            addFeatureTagWithValue(values.stylistic, fontFeatureValues->stylistic(), fontFeatureTag("salt"));
-
-            // "swash" feature sets 2 flags.
-            addFeatureTagWithValue(values.swash, fontFeatureValues->swash(), fontFeatureTag("swsh"));
-            addFeatureTagWithValue(values.swash, fontFeatureValues->swash(), fontFeatureTag("cswh"));
-
-            addFeatureTagWithValue(values.ornaments, fontFeatureValues->ornaments(), fontFeatureTag("ornm"));
-            addFeatureTagWithValue(values.annotation, fontFeatureValues->annotation(), fontFeatureTag("nalt"));
-        }
-    }
+    // The other values of font-variant-alternates are names, which depend on the font family. CSSFontSelector looks them up.
+    if (!variantSettings.alternates.isNormal() && variantSettings.alternates.values().historicalForms)
+        features.set(fontFeatureTag("hist"), 1);
 
     switch (variantSettings.eastAsianVariant) {
     case FontVariantEastAsianVariant::Normal:
@@ -298,9 +243,9 @@ static void applyTextRenderingAndLetterSpacingFeatures(FeaturesMap& features, co
 #endif
 }
 
-void applyFontFeatures(FeaturesMap& features, const FontDescription& description, const FontFeatureValues* fontFeatureValues)
+void applyFontFeatures(FeaturesMap& features, const FontDescription& description)
 {
-    applyFontVariantFeatures(features, description.variantSettings(), fontFeatureValues);
+    applyFontVariantFeatures(features, description.variantSettings());
     applyTextRenderingAndLetterSpacingFeatures(features, description);
 
     for (auto& feature : description.featureSettings())

@@ -1086,6 +1086,7 @@ css/DOMMatrix.cpp
 css/DOMMatrixReadOnly.cpp @cost:4
 css/FontFace.cpp @cost:5
 css/FontFaceSet.cpp @cost:3
+css/FontFeatureValues.cpp
 css/ImmutableStyleProperties.cpp
 css/MediaList.cpp
 css/MediaQueryList.cpp
@@ -2738,7 +2739,6 @@ platform/graphics/FontDescription.cpp
 platform/graphics/FontDescriptionKey.cpp
 platform/graphics/FontFamilySpecificationNull.cpp
 platform/graphics/FontFeatureResolution.cpp
-platform/graphics/FontFeatureValues.cpp
 platform/graphics/FontGenericFamilies.cpp
 platform/graphics/FontPlatformData.cpp
 platform/graphics/FontPalette.cpp

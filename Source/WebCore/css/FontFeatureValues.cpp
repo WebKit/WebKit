@@ -26,30 +26,16 @@
 #include "config.h"
 #include "FontFeatureValues.h"
 
+#include "TextFlags.h"
 #include <wtf/text/TextStream.h>
 
 namespace WebCore {
-
-void add(Hasher& hasher, const FontFeatureValues& fontFeatureValues)
-{
-    auto hashTags = [&hasher](const auto& tags) {
-        add(hasher, tags.isEmpty());
-        for (const auto& tag : tags)
-            add(hasher, tag.key, tag.value);
-    };
-    hashTags(fontFeatureValues.m_styleset);
-    hashTags(fontFeatureValues.m_stylistic);
-    hashTags(fontFeatureValues.m_characterVariant);
-    hashTags(fontFeatureValues.m_swash);
-    hashTags(fontFeatureValues.m_ornaments);
-    hashTags(fontFeatureValues.m_annotation);
-}
 
 void FontFeatureValues::updateOrInsert(const FontFeatureValues& other)
 {
     if (this == &other)
         return;
-    
+
     auto updateOrInsertTags = [](auto& into, const auto& tags) {
         for (const auto& tag : tags)
             into.set(tag.key, tag.value);
@@ -88,7 +74,67 @@ void FontFeatureValues::updateOrInsertForType(FontFeatureValuesType type, const 
         updateOrInsertTags(m_annotation, tags);
         break;
     }
-    
+
+}
+
+FontFeatureSettings FontFeatureValues::featuresForAlternates(const FontVariantAlternates& alternates) const
+{
+    FontFeatureSettings features;
+    if (alternates.isNormal())
+        return features;
+
+    auto lookupTags = [](const auto& name, const auto& tags) -> std::span<const unsigned> {
+        if (name.isNull())
+            return { };
+
+        auto found = tags.find(name);
+        if (found == tags.end())
+            return { };
+
+        return found->value.span();
+    };
+
+    auto addFeatureTagWithValue = [&](const auto& name, const auto& tags, const FontTag& codename) {
+        for (unsigned value : lookupTags(name, tags)) {
+            if (value < 1 || value > 99)
+                continue;
+
+            features.insert(FontFeature { codename, static_cast<int>(value) });
+        }
+    };
+
+    // https://www.w3.org/TR/css-fonts-4/#multi-value-features
+    auto makeTag = [](unsigned value, std::array<char, 2> codename) {
+        char rightDigit = '0' + (value % 10);
+        char leftDigit = '0' + (value / 10);
+        return FontTag { codename[0], codename[1], leftDigit, rightDigit };
+    };
+
+    // For styleset and character-variant, the tag name itself is the actual conveyor of information.
+    auto addFeatureTags = [&](const auto& names, const auto& tags, std::array<char, 2> codename) {
+        for (const auto& name : names) {
+            for (unsigned value : lookupTags(name, tags)) {
+                if (value < 1 || value > 99)
+                    continue;
+
+                features.insert(FontFeature { makeTag(value, codename), 1 });
+            }
+        }
+    };
+
+    const auto& values = alternates.values();
+    addFeatureTags(values.styleset, m_styleset, { 's', 's' });
+    addFeatureTags(values.characterVariant, m_characterVariant, { 'c', 'v' });
+    addFeatureTagWithValue(values.stylistic, m_stylistic, fontFeatureTag("salt"));
+
+    // "swash" feature sets 2 flags.
+    addFeatureTagWithValue(values.swash, m_swash, fontFeatureTag("swsh"));
+    addFeatureTagWithValue(values.swash, m_swash, fontFeatureTag("cswh"));
+
+    addFeatureTagWithValue(values.ornaments, m_ornaments, fontFeatureTag("ornm"));
+    addFeatureTagWithValue(values.annotation, m_annotation, fontFeatureTag("nalt"));
+
+    return features;
 }
 
 WTF::TextStream& operator<<(WTF::TextStream& ts, const FontFeatureValues& fontFeatureValues)
@@ -108,7 +154,7 @@ WTF::TextStream& operator<<(WTF::TextStream& ts, const FontFeatureValues& fontFe
     printTags("swash", fontFeatureValues.m_swash);
     printTags("ornaments", fontFeatureValues.m_ornaments);
     printTags("annotation", fontFeatureValues.m_annotation);
-    return ts;  
+    return ts;
 }
 
 } // namespace WebCore

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>The features of font-variant-alternates override @font-face and are overridden by font-feature-settings</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="match" href="font-feature-values-precedence-ref.html">
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#feature-variation-precedence">
+<style>
+@font-face {
+    font-family: plain;
+    src: url(support/fonts/FontWithFancyFeatures.otf);
+}
+@font-face {
+    font-family: descriptor-off;
+    src: url(support/fonts/FontWithFancyFeatures.otf);
+    font-feature-settings: "ss02" off;
+}
+@font-face {
+    font-family: descriptor-on;
+    src: url(support/fonts/FontWithFancyFeatures.otf);
+    font-feature-settings: "ss02" on;
+}
+@font-feature-values plain, descriptor-off {
+    @styleset { name: 2; }
+}
+@font-feature-values descriptor-on {
+    @styleset { name: 3; }
+}
+p {
+    font-size: 2em;
+}
+</style>
+<p style="font-family: plain; font-variant-alternates: styleset(name)">Xnophijklmqrstuvwxyz</p>
+<p style="font-family: descriptor-off; font-variant-alternates: styleset(name)">Xnophijklmqrstuvwxyz</p>
+<p style="font-family: descriptor-on; font-variant-alternates: styleset(name)">Xnophijklmqrstuvwxyz</p>
+<p style="font-family: plain; font-variant-alternates: styleset(name); font-feature-settings: 'ss02' off">Xnophijklmqrstuvwxyz</p>
+<p style="font-family: descriptor-off; font-feature-settings: 'ss02' on">Xnophijklmqrstuvwxyz</p>

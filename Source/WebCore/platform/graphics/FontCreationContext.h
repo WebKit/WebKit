@@ -25,7 +25,6 @@
 
 #pragma once
 
-#include <WebCore/FontFeatureValues.h>
 #include <WebCore/FontMetricsOverrides.h>
 #include <WebCore/FontPaletteValues.h>
 #include <WebCore/FontSelectionAlgorithm.h>
@@ -36,14 +35,14 @@ namespace WebCore {
 
 class FontCreationContextRareData : public RefCounted<FontCreationContextRareData> {
 public:
-    static Ref<FontCreationContextRareData> create(const FontFeatureSettings& fontFaceFeatures, const FontPaletteValues& fontPaletteValues, RefPtr<FontFeatureValues> fontFeatureValues, float sizeAdjust, const FontMetricsOverrides& metricsOverrides)
+    static Ref<FontCreationContextRareData> create(FontFeatureSettings&& features, const FontPaletteValues& fontPaletteValues, float sizeAdjust, const FontMetricsOverrides& metricsOverrides)
     {
-        return adoptRef(*new FontCreationContextRareData(fontFaceFeatures, fontPaletteValues, fontFeatureValues, sizeAdjust, metricsOverrides));
+        return adoptRef(*new FontCreationContextRareData(WTF::move(features), fontPaletteValues, sizeAdjust, metricsOverrides));
     }
 
-    const FontFeatureSettings& fontFaceFeatures() const LIFETIME_BOUND
+    const FontFeatureSettings& features() const LIFETIME_BOUND
     {
-        return m_fontFaceFeatures;
+        return m_features;
     }
 
     float sizeAdjust() const
@@ -61,33 +60,25 @@ public:
         return m_fontPaletteValues;
     }
 
-    RefPtr<FontFeatureValues> fontFeatureValues() const
-    {
-        return m_fontFeatureValues;
-    }
-
     bool operator==(const FontCreationContextRareData& other) const
     {
-        return m_fontFaceFeatures == other.m_fontFaceFeatures
+        return m_features == other.m_features
             && m_fontPaletteValues == other.m_fontPaletteValues
-            && m_fontFeatureValues.get() == other.m_fontFeatureValues.get()
             && m_sizeAdjust == other.m_sizeAdjust
             && m_metricsOverrides == other.m_metricsOverrides;
     }
 
 private:
-    FontCreationContextRareData(const FontFeatureSettings& fontFaceFeatures, const FontPaletteValues& fontPaletteValues, RefPtr<FontFeatureValues> fontFeatureValues, float sizeAdjust, const FontMetricsOverrides& metricsOverrides)
-        : m_fontFaceFeatures(fontFaceFeatures)
+    FontCreationContextRareData(FontFeatureSettings&& features, const FontPaletteValues& fontPaletteValues, float sizeAdjust, const FontMetricsOverrides& metricsOverrides)
+        : m_features(WTF::move(features))
         , m_fontPaletteValues(fontPaletteValues)
-        , m_fontFeatureValues(fontFeatureValues)
         , m_sizeAdjust(sizeAdjust)
         , m_metricsOverrides(metricsOverrides)
     {
     }
 
-    FontFeatureSettings m_fontFaceFeatures;
+    FontFeatureSettings m_features;
     FontPaletteValues m_fontPaletteValues;
-    const RefPtr<FontFeatureValues> m_fontFeatureValues;
     float m_sizeAdjust;
     FontMetricsOverrides m_metricsOverrides;
 };
@@ -96,16 +87,16 @@ class FontCreationContext {
 public:
     FontCreationContext() = default;
 
-    FontCreationContext(const FontFeatureSettings& fontFaceFeatures, const FontSelectionSpecifiedCapabilities& fontFaceCapabilities, const FontPaletteValues& fontPaletteValues, RefPtr<FontFeatureValues> fontFeatureValues, float sizeAdjust, const FontMetricsOverrides& metricsOverrides = { })
+    FontCreationContext(FontFeatureSettings&& features, const FontSelectionSpecifiedCapabilities& fontFaceCapabilities, const FontPaletteValues& fontPaletteValues, float sizeAdjust, const FontMetricsOverrides& metricsOverrides = { })
         : m_fontFaceCapabilities(fontFaceCapabilities)
     {
-        if (!fontFaceFeatures.isEmpty() || fontPaletteValues || (fontFeatureValues && !fontFeatureValues->isEmpty()) || sizeAdjust != 1.0 || !metricsOverrides.isNormal())
-            m_rareData = FontCreationContextRareData::create(fontFaceFeatures, fontPaletteValues, fontFeatureValues, sizeAdjust, metricsOverrides);
+        if (!features.isEmpty() || fontPaletteValues || sizeAdjust != 1.0 || !metricsOverrides.isNormal())
+            m_rareData = FontCreationContextRareData::create(WTF::move(features), fontPaletteValues, sizeAdjust, metricsOverrides);
     }
 
-    const FontFeatureSettings* fontFaceFeatures() const
+    const FontFeatureSettings* features() const
     {
-        return m_rareData ? &m_rareData->fontFaceFeatures() : nullptr;
+        return m_rareData ? &m_rareData->features() : nullptr;
     }
 
     float sizeAdjust() const
@@ -128,11 +119,6 @@ public:
         return m_rareData ? &m_rareData->fontPaletteValues() : nullptr;
     }
 
-    RefPtr<FontFeatureValues> fontFeatureValues() const
-    {
-        return m_rareData ? m_rareData->fontFeatureValues() : nullptr;
-    }
-
     bool operator==(const FontCreationContext& other) const
     {
         return m_fontFaceCapabilities == other.m_fontFaceCapabilities
@@ -146,13 +132,11 @@ private:
 
 inline void add(Hasher& hasher, const FontCreationContext& fontCreationContext)
 {
-    if (fontCreationContext.fontFaceFeatures())
-        add(hasher, *fontCreationContext.fontFaceFeatures());
+    if (fontCreationContext.features())
+        add(hasher, *fontCreationContext.features());
     add(hasher, fontCreationContext.fontFaceCapabilities());
     if (fontCreationContext.fontPaletteValues())
         add(hasher, *fontCreationContext.fontPaletteValues());
-    if (fontCreationContext.fontFeatureValues())
-        add(hasher, *fontCreationContext.fontFeatureValues());
     if (fontCreationContext.sizeAdjust())
         add(hasher, fontCreationContext.sizeAdjust());
     if (!fontCreationContext.metricsOverrides().isNormal())

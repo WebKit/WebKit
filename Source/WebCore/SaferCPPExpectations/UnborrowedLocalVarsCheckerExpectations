@@ -48,6 +48,7 @@ css/CSSStyleSheet.cpp
 css/CSSStyleSheetObservableArray.cpp
 css/CSSVariableData.cpp
 css/CSSViewTransitionRule.cpp
+css/FontFeatureValues.cpp
 css/MediaQueryMatcher.cpp
 css/MutableStyleProperties.cpp
 css/SelectorChecker.cpp
@@ -245,8 +246,6 @@ platform/graphics/FloatPointGraph.cpp
 platform/graphics/FloatPolygon.cpp
 platform/graphics/FloatSegment.h
 platform/graphics/FontCache.cpp
-platform/graphics/FontFeatureResolution.cpp
-platform/graphics/FontFeatureValues.cpp
 platform/graphics/FontInlines.h
 platform/graphics/FontPalette.cpp
 platform/graphics/FontPaletteMix.cpp

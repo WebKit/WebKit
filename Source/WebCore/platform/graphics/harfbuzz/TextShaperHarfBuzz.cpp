@@ -185,9 +185,7 @@ static Vector<hb_feature_t, 4> fontFeatures(const FontDescription& description, 
         featuresToBeApplied.set(fontFeatureTag("vrt2"), 1);
     }
 
-    // FIXME: pass a proper FontFeatureValues object.
-    // https://bugs.webkit.org/show_bug.cgi?id=246121
-    applyFontFeatures(featuresToBeApplied, description, nullptr);
+    applyFontFeatures(featuresToBeApplied, description);
 
     Vector<hb_feature_t, 4> features(ReserveCapacityTag { }, featuresToBeApplied.size());
     for (auto& iter : featuresToBeApplied) {

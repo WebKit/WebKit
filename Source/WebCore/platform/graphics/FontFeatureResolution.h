@@ -30,10 +30,9 @@
 namespace WebCore {
 
 class FontDescription;
-class FontFeatureValues;
 
 // https://drafts.csswg.org/css-fonts-4/#feature-variation-precedence
 // Applies the features from steps 10, 11 and 13 on top of those in the map.
-void applyFontFeatures(FeaturesMap&, const FontDescription&, const FontFeatureValues*);
+void applyFontFeatures(FeaturesMap&, const FontDescription&);
 
 } // namespace WebCore

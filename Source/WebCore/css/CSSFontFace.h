@@ -53,7 +53,6 @@ class Document;
 class Font;
 class FontDescription;
 class FontFace;
-class FontFeatureValues;
 class FontPaletteValues;
 class MutableStyleProperties;
 class ScriptExecutionContext;
@@ -138,7 +137,7 @@ public:
 
     void load();
 
-    RefPtr<Font> font(const FontDescription&, bool syntheticBold, bool syntheticItalic, ExternalResourceDownloadPolicy, const FontPaletteValues&, RefPtr<FontFeatureValues>);
+    RefPtr<Font> font(const FontDescription&, bool syntheticBold, bool syntheticItalic, ExternalResourceDownloadPolicy, const FontPaletteValues&, const FontFeatureSettings&);
 
     static void appendSources(CSSFontFace&, CSSValueList&, ScriptExecutionContext*, bool isInitiatingElementInUserAgentShadowTree);
 

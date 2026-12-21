@@ -249,9 +249,9 @@ Vector<hb_feature_t> FontCache::computeFeatures(const FontDescription& fontDescr
 
     // FIXME: optical sizing.
 
-    if (fontCreationContext.fontFaceFeatures()) {
-        for (auto& fontFaceFeature : *fontCreationContext.fontFaceFeatures())
-            featuresToBeApplied.set(fontFaceFeature.tag(), fontFaceFeature.value());
+    if (fontCreationContext.features()) {
+        for (auto& feature : *fontCreationContext.features())
+            featuresToBeApplied.set(feature.tag(), feature.value());
     }
 
     switch (fontDescription.widthVariant()) {
@@ -268,7 +268,7 @@ Vector<hb_feature_t> FontCache::computeFeatures(const FontDescription& fontDescr
         break;
     }
 
-    applyFontFeatures(featuresToBeApplied, fontDescription, fontCreationContext.fontFeatureValues().get());
+    applyFontFeatures(featuresToBeApplied, fontDescription);
 
     if (featuresToBeApplied.isEmpty())
         return { };

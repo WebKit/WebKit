@@ -367,15 +367,19 @@ FontPaletteValues CSSFontSelector::lookupFontPaletteValues(const AtomString& fam
     return FontPaletteValues { WTF::move(customPalettes) };
 }
 
-RefPtr<FontFeatureValues> CSSFontSelector::lookupFontFeatureValues(const AtomString& familyName) const
+FontFeatureSettings CSSFontSelector::lookupAlternatesFeatures(const AtomString& familyName, const FontDescription& fontDescription) const
 {
+    auto& alternates = fontDescription.variantAlternates();
+    if (alternates.isNormal())
+        return { };
+
     // https://www.w3.org/TR/css-fonts-3/#font-family-casing
     auto lowercased = familyName.string().convertToLowercaseWithoutLocale();
     auto iterator = m_featureValues.find(lowercased);
     if (iterator == m_featureValues.end())
-        return nullptr;
+        return { };
 
-    return iterator->value.ptr();
+    return protect(iterator->value)->featuresForAlternates(alternates);
 }
 
 // Fonts with appropriate Unicode coverage and OpenType features are required for good math
@@ -451,7 +455,7 @@ FontRanges CSSFontSelector::fontRangesForFamily(const FontDescription& fontDescr
     };
 
     auto fontPaletteValues = lookupFontPaletteValues(familyName, fontDescription);
-    auto fontFeatureValues = lookupFontFeatureValues(familyName);
+    auto alternatesFeatures = lookupAlternatesFeatures(familyName, fontDescription);
 
     // Handle the generic math font family a bit differently.
     if (fontFamily.isGeneric() && familyName == mathFamily.get()) {
@@ -478,13 +482,13 @@ FontRanges CSSFontSelector::fontRangesForFamily(const FontDescription& fontDescr
     if (RefPtr face = m_cssFontFaceSet->fontFace(fontDescriptionForLookup->fontSelectionRequest(), fontDescriptionForLookup->variantCaps(), familyForLookup)) {
         if (document && document->settings().webAPIStatisticsEnabled())
             ResourceLoadObserver::singleton().logFontLoad(*document, familyForLookup.string(), true);
-        return { face->fontRanges(*fontDescriptionForLookup, fontPaletteValues, fontFeatureValues), isGenericFontFamily };
+        return { face->fontRanges(*fontDescriptionForLookup, fontPaletteValues, alternatesFeatures), isGenericFontFamily };
     }
 
     if (!resolveGenericFamilyFirst)
         resolveAndAssignGenericFamily();
 
-    auto font = protect(FontCache::forCurrentThread())->fontForFamily(*fontDescriptionForLookup, familyForLookup, { { }, { }, fontPaletteValues, fontFeatureValues, 1.0 });
+    auto font = protect(FontCache::forCurrentThread())->fontForFamily(*fontDescriptionForLookup, familyForLookup, { WTF::move(alternatesFeatures), { }, fontPaletteValues, 1.0 });
     if (document && document->settings().webAPIStatisticsEnabled())
         ResourceLoadObserver::singleton().logFontLoad(*document, familyForLookup.string(), !!font);
     return { FontRanges { WTF::move(font) }, isGenericFontFamily };

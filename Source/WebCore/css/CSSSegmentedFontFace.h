@@ -54,7 +54,7 @@ public:
 
     void appendFontFace(Ref<CSSFontFace>&&);
 
-    FontRanges fontRanges(const FontDescription&, const FontPaletteValues&, RefPtr<FontFeatureValues>);
+    FontRanges fontRanges(const FontDescription&, const FontPaletteValues&, const FontFeatureSettings& alternatesFeatures);
 
     Vector<Ref<CSSFontFace>, 1>& constituentFaces() LIFETIME_BOUND { return m_fontFaces; }
 
@@ -62,8 +62,7 @@ private:
     CSSSegmentedFontFace();
     void fontLoaded(CSSFontFace&) final;
 
-    // FIXME: Add support for font-feature-values in the key for this cache.
-    HashMap<std::tuple<FontDescriptionKey, FontPaletteValues>, FontRanges> m_cache;
+    HashMap<std::tuple<FontDescriptionKey, FontPaletteValues, FontFeatureSettings>, FontRanges> m_cache;
     Vector<Ref<CSSFontFace>, 1> m_fontFaces;
 };
 

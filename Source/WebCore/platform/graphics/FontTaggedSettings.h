@@ -116,9 +116,8 @@ class FontTaggedSettings {
 private:
     friend struct IPC::ArgumentCoder<FontTaggedSettings>;
 public:
-    using Setting = FontTaggedSetting<T>;
-
     void insert(FontTaggedSetting<T>&&);
+    void insert(const FontTaggedSettings&);
 
     bool operator==(const FontTaggedSettings&) const = default;
 
@@ -129,8 +128,6 @@ public:
 
     auto begin() const LIFETIME_BOUND { return m_list.begin(); }
     auto end() const LIFETIME_BOUND { return m_list.end(); }
-
-    unsigned hash() const;
 
 private:
     Vector<FontTaggedSetting<T>> m_list;
@@ -150,6 +147,13 @@ void FontTaggedSettings<T>::insert(FontTaggedSetting<T>&& feature)
         break;
     }
     m_list.insert(i, WTF::move(feature));
+}
+
+template<typename T>
+void FontTaggedSettings<T>::insert(const FontTaggedSettings& other)
+{
+    for (auto& setting : other)
+        insert(FontTaggedSetting<T> { setting });
 }
 
 using FeaturesMap = HashMap<FontTag, int, FourCharacterTagHash, FourCharacterTagHashTraits>;

@@ -25,12 +25,14 @@
 
 #pragma once
 
-#include <wtf/Hasher.h>
+#include <WebCore/FontTaggedSettings.h>
 #include <wtf/OrderedHashMap.h>
 #include <wtf/text/StringHash.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
+
+class FontVariantAlternates;
 
 using FontFeatureValuesTag = std::pair<String, Vector<unsigned>>;
 
@@ -51,26 +53,6 @@ public:
     static Ref<FontFeatureValues> create() { return adoptRef(*new FontFeatureValues()); }
     virtual ~FontFeatureValues() = default;
 
-    bool isEmpty() const
-    {
-        return m_styleset.isEmpty() 
-            && m_stylistic.isEmpty() 
-            && m_characterVariant.isEmpty() 
-            && m_swash.isEmpty()
-            && m_ornaments.isEmpty()
-            && m_annotation.isEmpty();
-    }
-    
-    bool operator==(const FontFeatureValues& other) const
-    {
-        return equalIgnoringOrder(m_styleset, other.styleset())
-            && equalIgnoringOrder(m_stylistic, other.stylistic())
-            && equalIgnoringOrder(m_characterVariant, other.characterVariant())
-            && equalIgnoringOrder(m_swash, other.swash())
-            && equalIgnoringOrder(m_ornaments, other.ornaments())
-            && equalIgnoringOrder(m_annotation, other.annotation());
-    }
-    
     const Tags& styleset() const LIFETIME_BOUND
     {
         return m_styleset;
@@ -131,10 +113,11 @@ public:
         return m_annotation;
     }
 
-    friend void add(Hasher&, const FontFeatureValues&);
     friend WTF::TextStream& operator<<(WTF::TextStream&, const FontFeatureValues&);
     void updateOrInsert(const FontFeatureValues&);
     void updateOrInsertForType(FontFeatureValuesType, const Vector<FontFeatureValuesTag>&);
+
+    FontFeatureSettings featuresForAlternates(const FontVariantAlternates&) const;
 
 private:
     FontFeatureValues() = default;

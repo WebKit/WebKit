@@ -279,14 +279,14 @@ void UnrealizedCoreTextFont::modifyFromContext(CFMutableDictionaryRef attributes
 
     // FIXME: Implement the font-variation-settings descriptor inside @font-face
 
-    if (fontCreationContext.fontFaceFeatures()) {
-        for (auto& fontFaceFeature : *fontCreationContext.fontFaceFeatures())
-            featuresToBeApplied.set(fontFaceFeature.tag(), fontFaceFeature.value());
+    if (fontCreationContext.features()) {
+        for (auto& feature : *fontCreationContext.features())
+            featuresToBeApplied.set(feature.tag(), feature.value());
     }
 
     addAttributesForOpticalSizing(attributes, variationsToBeApplied, opticalSizingType, size);
 
-    applyFontFeatures(featuresToBeApplied, fontDescription, fontCreationContext.fontFeatureValues().get());
+    applyFontFeatures(featuresToBeApplied, fontDescription);
 
     for (auto& newVariation : variations)
         variationsToBeApplied.set(newVariation.tag(), newVariation.value());

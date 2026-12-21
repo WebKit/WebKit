@@ -438,10 +438,10 @@ std::unique_ptr<FontPlatformData> FontCache::createFontPlatformData(const FontDe
     bool fixedWidth, syntheticBold, syntheticOblique;
     getFontPropertiesFromPattern(resultPattern.get(), fontDescription, options, fixedWidth, syntheticBold, syntheticOblique);
 
-    if (fontCreationContext.fontFaceFeatures() && !fontCreationContext.fontFaceFeatures()->isEmpty()) {
-        for (auto& fontFaceFeature : *fontCreationContext.fontFaceFeatures()) {
-            if (fontFaceFeature.enabled()) {
-                const auto& tag = fontFaceFeature.tag();
+    if (fontCreationContext.features() && !fontCreationContext.features()->isEmpty()) {
+        for (auto& feature : *fontCreationContext.features()) {
+            if (feature.enabled()) {
+                const auto& tag = feature.tag();
                 const char buffer[] = { tag[0], tag[1], tag[2], tag[3], '\0' };
                 FcPatternAddString(resultPattern.get(), FC_FONT_FEATURES, reinterpret_cast<const FcChar8*>(buffer));
             }

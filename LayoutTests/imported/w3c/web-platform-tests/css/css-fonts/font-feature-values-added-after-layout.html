@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>Adding an @font-feature-values rule updates text that already uses the font</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="match" href="font-feature-values-added-after-layout-ref.html">
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#font-feature-values">
+<style>
+@font-face {
+    font-family: fancy;
+    src: url(support/fonts/FontWithFancyFeatures.otf);
+}
+p {
+    font-family: fancy;
+    font-size: 2em;
+    font-variant-alternates: styleset(name);
+}
+</style>
+<p>Xnophijklmqrstuvwxyz</p>
+<script>
+(async () => {
+    await document.fonts.load("2em fancy");
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const style = document.createElement("style");
+    style.textContent = "@font-feature-values fancy { @styleset { name: 2; } }";
+    document.head.append(style);
+    document.documentElement.classList.remove("reftest-wait");
+})();
+</script>
+</html>

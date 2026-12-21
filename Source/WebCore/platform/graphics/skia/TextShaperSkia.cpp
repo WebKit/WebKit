@@ -27,7 +27,6 @@
 
 #include "Font.h"
 #include "FontDescription.h"
-#include "FontFeatureValues.h"
 #include "FontTaggedSettings.h"
 #include "HbUniquePtr.h"
 #include "SurrogatePairAwareTextIterator.h"

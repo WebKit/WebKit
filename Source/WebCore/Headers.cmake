@@ -1004,6 +1004,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     css/CSSWideKeyword.h
     css/ComputedStyleDependencies.h
     css/DOMCSSPaintWorklet.h
+    css/FontFeatureValues.h
     css/FontLoadTimingOverride.h
     css/ImmutableStyleProperties.h
     css/IsImportant.h
@@ -2456,7 +2457,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/FontDescriptionKey.h
     platform/graphics/FontFamilySpecificationNull.h
     platform/graphics/FontFeatureResolution.h
-    platform/graphics/FontFeatureValues.h
     platform/graphics/FontGenericFamilies.h
     platform/graphics/FontMetrics.h
     platform/graphics/FontMetricsOverrides.h
