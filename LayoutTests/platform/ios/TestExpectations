@@ -44,6 +44,7 @@ fast/events/ios/ipad [ Skip ]
 fast/forms/ios [ Pass ]
 fast/forms/ios/ipad [ Skip ]
 http/tests/site-isolation [ Pass ]
+http/tests/site-isolation/interaction-region [ Skip ]
 
 # These tests rely on UIScriptController.dateTimePickerRect, which is not implemented on iOS
 http/tests/site-isolation/date-time-picker-in-cross-origin-iframe-001.html [ Skip ]

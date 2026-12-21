@@ -631,16 +631,21 @@ std::optional<RenderedInteractionRegion> interactionRegionForRenderedRegion(cons
     bool hasListener = renderer->style().eventListenerRegionTypes().contains(EventListenerRegionType::MouseClick);
     bool hasPointer = hasInteractiveCursorType(*matchedElement) || shouldAllowNonInteractiveCursorForElement(*matchedElement);
 
-    RefPtr localMainFrame = dynamicDowncast<LocalFrame>(regionRenderer.document().frame()->mainFrame());
-    if (!localMainFrame)
+    RefPtr frame = regionRenderer.document().frame();
+    if (!frame)
         return std::nullopt;
-    RefPtr pageView = localMainFrame->view();
-    if (!pageView) {
-        ASSERT_NOT_REACHED();
+    RefPtr mainFrameView = protect(frame->mainFrame())->virtualView();
+    if (!mainFrameView)
         return std::nullopt;
-    }
 
-    auto viewportSize = FloatSize(pageView->baseLayoutViewportSize());
+    auto viewportSize = [&] -> FloatSize {
+        if (RefPtr localMainFrameView = dynamicDowncast<LocalFrameView>(*mainFrameView))
+            return localMainFrameView->baseLayoutViewportSize();
+        return mainFrameView->layoutViewportRect().size();
+    }();
+    if (viewportSize.isEmpty())
+        return std::nullopt;
+
     auto viewportArea = viewportSize.area();
     auto maximumInteractionArea = viewportArea / 3;
     bool isTooBigForInteraction = bounds.area() > maximumInteractionArea;
