@@ -473,9 +473,10 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     auto rowTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.rowsCount, leadingImplicitTracks.rowsCount, gridDefinition.explicitGridTrackSizes.rowTrackSizes, gridDefinition.gridAutoRows, collapsedRowTracks, gridDefinition.zoom);
     auto baselineSharingGroups = BaselineAlignmentResolver::resolve(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList, layoutConstraints);
     GridLayoutState layoutState { layoutConstraints, usedJustifyContent, usedAlignContent, usedColumnGap, usedRowGap, WTF::move(collapsedColumnTracks), WTF::move(collapsedRowTracks), WTF::move(baselineSharingGroups) };
+    GridItemMeasurements gridItemMeasurements(placedGridItems.size());
 
     // 2. Find the size of the grid container.
-    auto usedTrackSizes = GridSizer { *this, layoutState }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+    auto usedTrackSizes = GridSizer { *this, layoutState, gridItemMeasurements }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
     auto usedBlockContentSize = [&] {
         auto& blockAxisConstraint = layoutConstraints.blockAxis;
         if (blockAxisConstraint.scenario() == AxisConstraint::FreeSpaceScenario::Definite)
@@ -502,7 +503,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
             AxisConstraint::definite(usedBlockContentSize, blockAxisConstraint.containerMinimumSize(), blockAxisConstraint.containerMaximumSize())
         };
         GridLayoutState layoutStateForGridSizing { layoutConstraintsForGridSizing, usedJustifyContent, usedAlignContent, usedColumnGap, usedRowGap, layoutState.collapsedColumnTracksList, layoutState.collapsedRowTracksList, layoutState.baselineSharingGroups };
-        usedTrackSizes = GridSizer { *this, layoutStateForGridSizing }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, resolvedRowTrackSizingFunctionsList);
+        usedTrackSizes = GridSizer { *this, layoutStateForGridSizing, gridItemMeasurements }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, resolvedRowTrackSizingFunctionsList);
         rowTrackSizingFunctionsList = WTF::move(resolvedRowTrackSizingFunctionsList);
     }
 
@@ -512,7 +513,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     // 4. Lay out the grid items into their respective containing blocks. Each grid area’s
     // width and height are considered definite for this purpose.
     auto gridAreaSizes = computeGridAreaSizes(placedGridItems, usedTrackPositions);
-    auto [ usedInlineSizes, usedBlockSizes ] = GridItemSizer { *this }.sizeGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+    auto [ usedInlineSizes, usedBlockSizes ] = GridItemSizer { *this, gridItemMeasurements }.sizeGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
     auto [ inlineAxisPositions, blockAxisPositions, usedInlineMargins, usedBlockMargins ] = GridItemAligner { *this, layoutState }.alignGridItems(placedGridItems, usedInlineSizes, usedBlockSizes, gridAreaSizes, usedTrackPositions);
     auto gridItemRects = computeGridItemRects(placedGridItems, inlineAxisPositions, blockAxisPositions, usedInlineSizes, usedBlockSizes, usedInlineMargins, usedBlockMargins);
 
@@ -666,6 +667,7 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
         { AxisConstraint::minContent(), AxisConstraint::minContent() });
 
     auto intrinsicWidthSizingPath = classifyIntrinsicWidthSizingPath(logicalGridItems);
+    GridItemMeasurements gridItemMeasurements(intrinsicWidthSizingPath == IntrinsicWidthSizingPath::NeedsFullSizing ? placedGridItems.size() : 0);
     auto columnSizesForConstraint = [&](AxisConstraint intrinsicConstraint) -> TrackSizes {
         GridLayoutConstraints layoutConstraints {
             .inlineAxis = intrinsicConstraint,
@@ -676,9 +678,9 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
         // When no grid item's inline contribution depends on its own block size, the column sizes are
         // final after step 1 of the grid sizing algorithm, so run that step alone.
         if (intrinsicWidthSizingPath == IntrinsicWidthSizingPath::ColumnsOnly)
-            return GridSizer { *this, layoutState }.sizeColumnsOnlyFastPath(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+            return GridSizer { *this, layoutState, gridItemMeasurements }.sizeColumnsOnlyFastPath(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
 
-        auto usedTrackSizes = GridSizer { *this, layoutState }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+        auto usedTrackSizes = GridSizer { *this, layoutState, gridItemMeasurements }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
         return WTF::move(usedTrackSizes.columnSizes);
     };
 

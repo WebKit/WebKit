@@ -39,6 +39,8 @@ class ElementBox;
 class InlineLayoutState;
 class LayoutState;
 
+struct GridItemMeasurement;
+
 class IntegrationUtils {
 public:
     IntegrationUtils(const LayoutState&);
@@ -46,16 +48,16 @@ public:
     void layoutWithFormattingContextForBox(const ElementBox&, std::optional<LayoutUnit> overridingBorderBoxLogicalWidth = { }, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight = { }) const;
     std::pair<LayoutUnit, LayoutUnit> borderAndPaddingForGridItem(const ElementBox&, std::optional<LayoutUnit> gridAreaInlineSize) const;
     void layoutGridItem(const ElementBox&, std::optional<LayoutUnit> overridingBorderBoxLogicalWidth, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight, LayoutUnit gridAreaInlineSize, std::optional<LayoutUnit> gridAreaBlockSize) const;
-    LayoutUnit layoutGridItemAtGridAreaInlineSize(const ElementBox&, LayoutUnit gridAreaInlineSize) const;
+    LayoutUnit layoutGridItemAtGridAreaInlineSize(const ElementBox&, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>&) const;
     LayoutUnit maxContentWidth(const ElementBox&) const;
     LayoutUnit maxContentBorderBoxWidthForGridItem(const ElementBox&, std::optional<LayoutUnit> gridAreaInlineSize) const;
     LayoutUnit minContentWidth(const ElementBox&) const;
     LayoutUnit minContentHeight(const ElementBox&) const;
     LayoutUnit minContentBorderBoxWidthForGridItem(const ElementBox&, std::optional<LayoutUnit> gridAreaInlineSize, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight) const;
-    LayoutUnit minContentHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize) const;
-    LayoutUnit maxContentHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize) const;
-    LayoutUnit minContentContributionHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize) const;
-    LayoutUnit maxContentContributionHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize) const;
+    LayoutUnit minContentHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>&) const;
+    LayoutUnit maxContentHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>&) const;
+    LayoutUnit minContentContributionHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>&) const;
+    LayoutUnit maxContentContributionHeightForGridItem(const ElementBox&, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>&) const;
     LayoutUnit minContentContributionWidthForGridItem(const ElementBox&, std::optional<LayoutUnit> definiteGridAreaBlockSize, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight) const;
     LayoutUnit maxContentContributionWidthForGridItem(const ElementBox&, std::optional<LayoutUnit> definiteGridAreaBlockSize, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight) const;
     LayoutUnit minContentLogicalWidthContribution(const ElementBox&) const;

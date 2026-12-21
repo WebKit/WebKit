@@ -439,6 +439,19 @@ std::optional<LayoutUnit> blockAxisBaselineForGridItem(const ElementBox& gridIte
     return integrationUtils.lastLineBaselineForGridItem(gridItemBox);
 }
 
+std::optional<LayoutUnit> blockAxisBaselineForGridItem(const WritingMode& gridItemWritingMode, const WritingMode& gridWritingMode,
+    Style::BaselineAlignmentPreferenceKind baselineAlignmentPreference, const MeasuredGridItemBaselines& baselines)
+{
+    // An item orthogonal to the grid has no baseline set in the grid's block axis.
+    // https://drafts.csswg.org/css-align-3/#baseline-export
+    if (gridItemWritingMode.isOrthogonal(gridWritingMode))
+        return { };
+
+    if (baselineAlignmentPreference == Style::BaselineAlignmentPreferenceKind::First)
+        return baselines.firstBaseline;
+    return baselines.lastBaseline;
+}
+
 NODELETE static bool spansAutoMinTrackSizingFunction(WTF::Range<size_t> spannedTrackIndexes, const TrackSizingFunctionsList& trackSizingFunctions)
 {
     for (auto trackIndex : std::views::iota(spannedTrackIndexes.begin(), spannedTrackIndexes.end())) {
@@ -578,29 +591,33 @@ NODELETE static BorderBoxSize maximumSize(const PlacedGridItem& gridItem, Logica
 // https://drafts.csswg.org/css-sizing-3/#min-content
 static BorderBoxSize minContentSize(const PlacedGridItem& gridItem, LogicalBoxAxis axis, std::optional<LayoutUnit> gridAreaInlineSize, const IntegrationUtils& integrationUtils)
 {
-    if (axis == LogicalBoxAxis::Inline)
-        return BorderBoxSize::fromIntegrationFunction(integrationUtils.minContentBorderBoxWidthForGridItem(gridItem.layoutBox(), gridAreaInlineSize, { }));
+    ASSERT_UNUSED(axis, axis == LogicalBoxAxis::Inline);
+    return BorderBoxSize::fromIntegrationFunction(integrationUtils.minContentBorderBoxWidthForGridItem(gridItem.layoutBox(), gridAreaInlineSize, { }));
+}
 
-    // The rows are sized after the columns, so the grid area's inline size is definite.
-    ASSERT(gridAreaInlineSize);
+// https://drafts.csswg.org/css-sizing-3/#min-content
+static BorderBoxSize blockMinContentSize(const PlacedGridItem& gridItem, LayoutUnit gridAreaInlineSize, const IntegrationUtils& integrationUtils, std::optional<GridItemMeasurement>& measurement)
+{
     // https://drafts.csswg.org/css-sizing-3/#valdef-width-min-content
     // "Use the min-content size in the relevant axis; for a box’s block size, unless otherwise specified, this is
     // equivalent to its automatic size."
-    return BorderBoxSize::fromIntegrationFunction(integrationUtils.minContentHeightForGridItem(gridItem.layoutBox(), *gridAreaInlineSize));
+    return BorderBoxSize::fromIntegrationFunction(integrationUtils.minContentHeightForGridItem(gridItem.layoutBox(), gridAreaInlineSize, measurement));
 }
 
 // https://drafts.csswg.org/css-sizing-3/#max-content
 static BorderBoxSize maxContentSize(const PlacedGridItem& gridItem, LogicalBoxAxis axis, std::optional<LayoutUnit> gridAreaInlineSize, const IntegrationUtils& integrationUtils)
 {
-    if (axis == LogicalBoxAxis::Inline)
-        return BorderBoxSize::fromIntegrationFunction(integrationUtils.maxContentBorderBoxWidthForGridItem(gridItem.layoutBox(), gridAreaInlineSize));
+    ASSERT_UNUSED(axis, axis == LogicalBoxAxis::Inline);
+    return BorderBoxSize::fromIntegrationFunction(integrationUtils.maxContentBorderBoxWidthForGridItem(gridItem.layoutBox(), gridAreaInlineSize));
+}
 
-    // The rows are sized after the columns, so the grid area's inline size is definite.
-    ASSERT(gridAreaInlineSize);
+// https://drafts.csswg.org/css-sizing-3/#max-content
+static BorderBoxSize blockMaxContentSize(const PlacedGridItem& gridItem, LayoutUnit gridAreaInlineSize, const IntegrationUtils& integrationUtils, std::optional<GridItemMeasurement>& measurement)
+{
     // https://drafts.csswg.org/css-sizing-3/#valdef-width-max-content
     // "Use the max-content size in the relevant axis; for a box’s block size, unless otherwise specified, this is
     // equivalent to its automatic size."
-    return BorderBoxSize::fromIntegrationFunction(integrationUtils.maxContentHeightForGridItem(gridItem.layoutBox(), *gridAreaInlineSize));
+    return BorderBoxSize::fromIntegrationFunction(integrationUtils.maxContentHeightForGridItem(gridItem.layoutBox(), gridAreaInlineSize, measurement));
 }
 
 static bool hasInlineSizeTransferredFromStretchedBlockSize(const PlacedGridItem& gridItem)
@@ -761,11 +778,11 @@ static std::optional<BorderBoxSize> blockTransferredSizeSuggestion(const PlacedG
 // https://drafts.csswg.org/css-grid-1/#min-size-auto
 // The content size suggestion is the min-content size in the relevant axis, clamped, if it has a preferred aspect ratio,
 // by any definite opposite-axis minimum and maximum sizes converted through the aspect ratio.
-static BorderBoxSize blockContentSizeSuggestion(const PlacedGridItem& gridItem, LayoutUnit gridAreaInlineSize, const GridFormattingContext& formattingContext)
+static BorderBoxSize blockContentSizeSuggestion(const PlacedGridItem& gridItem, LayoutUnit gridAreaInlineSize, const GridFormattingContext& formattingContext, std::optional<GridItemMeasurement>& measurement)
 {
     auto& layoutBox = gridItem.layoutBox();
     auto& integrationUtils = formattingContext.integrationUtils();
-    auto contentSizeSuggestion = minContentSize(gridItem, LogicalBoxAxis::Block, gridAreaInlineSize, integrationUtils);
+    auto contentSizeSuggestion = blockMinContentSize(gridItem, gridAreaInlineSize, integrationUtils, measurement);
 
     auto aspectRatio = preferredAspectRatio(layoutBox);
     if (!aspectRatio)
@@ -914,10 +931,12 @@ static BorderBoxSize automaticMinimumInlineSizeFromAspectRatio(const PlacedGridI
 
 // https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum
 // "is its min-content size capped by its maximum size."
-static BorderBoxSize automaticMinimumBlockSizeFromAspectRatio(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding, const GridAreaSize& gridAreaSize, const IntegrationUtils& integrationUtils)
+static BorderBoxSize automaticMinimumBlockSizeFromAspectRatio(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding, const GridAreaSize& gridAreaSize, const IntegrationUtils& integrationUtils, std::optional<GridItemMeasurement>& measurement)
 {
     ASSERT(usesAutomaticMinimumSizeFromAspectRatio(gridItem, LogicalBoxAxis::Block, gridAreaSize));
-    return std::min(minContentSize(gridItem, LogicalBoxAxis::Block, gridAreaSize.inlineSize, integrationUtils), maximumSize(gridItem, LogicalBoxAxis::Block, borderAndPadding));
+    // The rows are sized after the columns, so the grid area's inline size is definite.
+    ASSERT(gridAreaSize.inlineSize);
+    return std::min(blockMinContentSize(gridItem, *gridAreaSize.inlineSize, integrationUtils, measurement), maximumSize(gridItem, LogicalBoxAxis::Block, borderAndPadding));
 }
 
 // https://drafts.csswg.org/css-grid-1/#min-size-auto
@@ -978,7 +997,7 @@ BorderBoxSize automaticMinimumInlineSize(const PlacedGridItem& gridItem, LayoutU
 // https://drafts.csswg.org/css-grid-1/#min-size-auto
 BorderBoxSize automaticMinimumBlockSize(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding, const TrackSizingFunctionsList& trackSizingFunctions,
     std::optional<LayoutUnit> gridAreaBlockSize, std::optional<LayoutUnit> gridAreaMaximumBlockSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize,
-    std::optional<LayoutUnit> gridAreaMaximumInlineSize)
+    std::optional<LayoutUnit> gridAreaMaximumInlineSize, std::optional<GridItemMeasurement>& measurement)
 {
     auto& blockAxisSizes = gridItem.blockAxisSizes();
     ASSERT(blockAxisSizes.minimumSize.isAuto());
@@ -986,7 +1005,7 @@ BorderBoxSize automaticMinimumBlockSize(const PlacedGridItem& gridItem, LayoutUn
     if (!usesContentBasedMinimumSize(gridItem, LogicalBoxAxis::Block, trackSizingFunctions)) {
         auto gridAreaSize = GridAreaSize { gridAreaInlineSize, gridAreaBlockSize };
         if (usesAutomaticMinimumSizeFromAspectRatio(gridItem, LogicalBoxAxis::Block, gridAreaSize))
-            return automaticMinimumBlockSizeFromAspectRatio(gridItem, borderAndPadding, gridAreaSize, formattingContext.integrationUtils());
+            return automaticMinimumBlockSizeFromAspectRatio(gridItem, borderAndPadding, gridAreaSize, formattingContext.integrationUtils(), measurement);
 
         // Otherwise, the automatic minimum size is zero, as usual.
         return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), 0_lu, borderAndPadding);
@@ -1017,7 +1036,7 @@ BorderBoxSize automaticMinimumBlockSize(const PlacedGridItem& gridItem, LayoutUn
                 return *transferredSizeSuggestion;
         }
         // else its content size suggestion
-        return clampedToGridAreaMaximumSize(blockContentSizeSuggestion(gridItem, gridAreaInlineSize, formattingContext));
+        return clampedToGridAreaMaximumSize(blockContentSizeSuggestion(gridItem, gridAreaInlineSize, formattingContext, measurement));
     };
 
     auto sizeSuggestion = contentBasedMinimumSize();
@@ -1030,7 +1049,7 @@ BorderBoxSize automaticMinimumBlockSize(const PlacedGridItem& gridItem, LayoutUn
     return sizeSuggestion;
 }
 
-LayoutUnit blockPreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize)
+LayoutUnit blockPreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>& measurement)
 {
     auto& blockAxisSizes = placedGridItem.blockAxisSizes();
     ASSERT(blockAxisSizes.maximumSize.isFixed() || blockAxisSizes.maximumSize.isNone());
@@ -1062,8 +1081,8 @@ LayoutUnit blockPreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit b
             auto stretchFitBorderBoxHeight = stretchFitSize(borderAndPadding, gridAreaBlockSize, usedMarginsForStretchFit);
 
             auto& integrationUtils = formattingContext.integrationUtils();
-            auto minContentBorderBoxHeight = minContentSize(placedGridItem, LogicalBoxAxis::Block, gridAreaInlineSize, integrationUtils);
-            auto maxContentBorderBoxHeight = maxContentSize(placedGridItem, LogicalBoxAxis::Block, gridAreaInlineSize, integrationUtils);
+            auto minContentBorderBoxHeight = blockMinContentSize(placedGridItem, gridAreaInlineSize, integrationUtils, measurement);
+            auto maxContentBorderBoxHeight = blockMaxContentSize(placedGridItem, gridAreaInlineSize, integrationUtils, measurement);
             return fitContentSize(minContentBorderBoxHeight, maxContentBorderBoxHeight, stretchFitBorderBoxHeight);
         }
 
@@ -1096,7 +1115,7 @@ LayoutUnit inlineMinimumSize(const PlacedGridItem& gridItem, const TrackSizingFu
 }
 
 LayoutUnit blockMinimumSize(const PlacedGridItem& gridItem, const TrackSizingFunctionsList& trackSizingFunctions,
-    LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize)
+    LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>& measurement)
 {
     // https://drafts.csswg.org/css-grid-1/#layout-algorithm
     // "Lay out the grid items into their respective containing blocks. Each grid area’s width and height are considered
@@ -1106,7 +1125,7 @@ LayoutUnit blockMinimumSize(const PlacedGridItem& gridItem, const TrackSizingFun
 
     // The grid area is resolved by now, so it is what the automatic minimum size is clamped
     // to, rather than the sum of the max track sizing functions used during track sizing.
-    return automaticMinimumBlockSize(gridItem, borderAndPadding, trackSizingFunctions, gridAreaBlockSize, gridAreaBlockSize, formattingContext, gridAreaInlineSize, gridAreaInlineSize).value;
+    return automaticMinimumBlockSize(gridItem, borderAndPadding, trackSizingFunctions, gridAreaBlockSize, gridAreaBlockSize, formattingContext, gridAreaInlineSize, gridAreaInlineSize, measurement).value;
 }
 
 // https://drafts.csswg.org/css-grid-1/#grid-item-sizing
@@ -1123,10 +1142,10 @@ LayoutUnit inlineUsedSize(const PlacedGridItem& gridItem, const TrackSizingFunct
 // https://drafts.csswg.org/css-grid-1/#grid-item-sizing
 // https://drafts.csswg.org/css-grid-1/#layout-algorithm
 // Lay out the grid items into their respective containing blocks. Each grid area's width and height are considered definite for this purpose.
-LayoutUnit blockUsedSize(const PlacedGridItem& gridItem, const TrackSizingFunctionsList& trackSizingFunctions, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize)
+LayoutUnit blockUsedSize(const PlacedGridItem& gridItem, const TrackSizingFunctionsList& trackSizingFunctions, LayoutUnit borderAndPadding, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext, LayoutUnit gridAreaInlineSize, std::optional<GridItemMeasurement>& measurement)
 {
-    auto preferredSize = blockPreferredSize(gridItem, borderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize);
-    auto minimumSize = blockMinimumSize(gridItem, trackSizingFunctions, borderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize);
+    auto preferredSize = blockPreferredSize(gridItem, borderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize, measurement);
+    auto minimumSize = blockMinimumSize(gridItem, trackSizingFunctions, borderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize, measurement);
     auto maximumSize = GridLayoutUtils::maximumSize(gridItem, LogicalBoxAxis::Block, borderAndPadding).value;
     return std::max(minimumSize, std::min(maximumSize, preferredSize));
 }
@@ -1244,7 +1263,7 @@ static LayoutUnit inlineMaximumSizeForAspectRatio(const PlacedGridItem& gridItem
 // The preferred inline and block sizes, before applying min/max. The resolved preferred size in the
 // ratio-determining axis gets transferred through the ratio to the other axis.
 static std::pair<LayoutUnit, LayoutUnit> preferredSizesForAspectRatio(const PlacedGridItem& gridItem, double aspectRatio, LogicalBoxAxis ratioDeterminingAxis,
-    LayoutUnit inlineBorderAndPadding, LayoutUnit blockBorderAndPadding, LayoutUnit gridAreaInlineSize, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext)
+    LayoutUnit inlineBorderAndPadding, LayoutUnit blockBorderAndPadding, LayoutUnit gridAreaInlineSize, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext, std::optional<GridItemMeasurement>& measurement)
 {
     if (ratioDeterminingAxis == LogicalBoxAxis::Inline) {
         auto inlinePreferred = inlinePreferredSize(gridItem, inlineBorderAndPadding, gridAreaInlineSize, formattingContext.integrationUtils());
@@ -1254,7 +1273,7 @@ static std::pair<LayoutUnit, LayoutUnit> preferredSizesForAspectRatio(const Plac
 
     // This only runs during grid item sizing, when the grid area is definite.
     ASSERT(hasAutomaticSizeAssumingDefiniteGridArea(gridItem, LogicalBoxAxis::Inline));
-    auto blockPreferred = blockPreferredSize(gridItem, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize);
+    auto blockPreferred = blockPreferredSize(gridItem, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize, measurement);
     auto inlinePreferred = inlineSizeFromAspectRatio(gridItem, aspectRatio, blockPreferred, inlineBorderAndPadding, blockBorderAndPadding).value;
     return { inlinePreferred, blockPreferred };
 }
@@ -1262,17 +1281,17 @@ static std::pair<LayoutUnit, LayoutUnit> preferredSizesForAspectRatio(const Plac
 // https://drafts.csswg.org/css-grid-1/#grid-item-sizing
 // https://drafts.csswg.org/css-sizing-4/#aspect-ratio-automatic
 std::pair<LayoutUnit, LayoutUnit> usedSizesForAspectRatioItem(const PlacedGridItem& gridItem, const TrackSizingFunctionsList& columnTrackSizingFunctions, const TrackSizingFunctionsList& rowTrackSizingFunctions,
-    LayoutUnit inlineBorderAndPadding, LayoutUnit blockBorderAndPadding, LayoutUnit gridAreaInlineSize, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext)
+    LayoutUnit inlineBorderAndPadding, LayoutUnit blockBorderAndPadding, LayoutUnit gridAreaInlineSize, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext, std::optional<GridItemMeasurement>& measurement)
 {
     ASSERT(sizeDependsOnAspectRatio(gridItem));
     auto aspectRatio = gridItem.layoutBox().style().logicalAspectRatio();
 
     auto [inlinePreferred, blockPreferred] = preferredSizesForAspectRatio(gridItem, aspectRatio, ratioDeterminingAxis(gridItem, { gridAreaInlineSize, gridAreaBlockSize }), inlineBorderAndPadding, blockBorderAndPadding,
-        gridAreaInlineSize, gridAreaBlockSize, formattingContext);
+        gridAreaInlineSize, gridAreaBlockSize, formattingContext, measurement);
 
     auto inlineMinimum = inlineMinimumSize(gridItem, columnTrackSizingFunctions, inlineBorderAndPadding, gridAreaInlineSize, formattingContext.integrationUtils(), gridAreaBlockSize);
     auto inlineMaximum = maximumSize(gridItem, LogicalBoxAxis::Inline, inlineBorderAndPadding).value;
-    auto blockMinimum = blockMinimumSize(gridItem, rowTrackSizingFunctions, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize);
+    auto blockMinimum = blockMinimumSize(gridItem, rowTrackSizingFunctions, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize, measurement);
     auto blockMaximum = maximumSize(gridItem, LogicalBoxAxis::Block, blockBorderAndPadding).value;
 
     auto usedInlineMinimum = inlineMinimumSizeForAspectRatio(gridItem, aspectRatio, inlineMinimum, inlineMaximum, blockMinimum, inlineBorderAndPadding, blockBorderAndPadding);
@@ -1325,16 +1344,16 @@ MarginBoxSize inlineAxisMaxContentContribution(const PlacedGridItem& gridItem, s
     return MarginBoxSize { borderBoxSize, usedMargins.marginStart + usedMargins.marginEnd };
 }
 
-MarginBoxSize blockAxisMinContentContribution(const PlacedGridItem& gridItem, LayoutUnit gridAreaInlineSize, const GridFormattingContext& formattingContext)
+MarginBoxSize blockAxisMinContentContribution(const PlacedGridItem& gridItem, LayoutUnit gridAreaInlineSize, const GridFormattingContext& formattingContext, std::optional<GridItemMeasurement>& measurement)
 {
-    auto borderBoxSize = BorderBoxSize::fromIntegrationFunction(formattingContext.integrationUtils().minContentContributionHeightForGridItem(gridItem.layoutBox(), gridAreaInlineSize));
+    auto borderBoxSize = BorderBoxSize::fromIntegrationFunction(formattingContext.integrationUtils().minContentContributionHeightForGridItem(gridItem.layoutBox(), gridAreaInlineSize, measurement));
     auto usedMargins = usedMarginsForTrackSizing(gridItem, gridItem.blockAxisSizes(), gridAreaInlineSize);
     return MarginBoxSize { borderBoxSize, usedMargins.marginStart + usedMargins.marginEnd };
 }
 
-MarginBoxSize blockAxisMaxContentContribution(const PlacedGridItem& gridItem, LayoutUnit gridAreaInlineSize, const GridFormattingContext& formattingContext)
+MarginBoxSize blockAxisMaxContentContribution(const PlacedGridItem& gridItem, LayoutUnit gridAreaInlineSize, const GridFormattingContext& formattingContext, std::optional<GridItemMeasurement>& measurement)
 {
-    auto borderBoxSize = BorderBoxSize::fromIntegrationFunction(formattingContext.integrationUtils().maxContentContributionHeightForGridItem(gridItem.layoutBox(), gridAreaInlineSize));
+    auto borderBoxSize = BorderBoxSize::fromIntegrationFunction(formattingContext.integrationUtils().maxContentContributionHeightForGridItem(gridItem.layoutBox(), gridAreaInlineSize, measurement));
     auto usedMargins = usedMarginsForTrackSizing(gridItem, gridItem.blockAxisSizes(), gridAreaInlineSize);
     return MarginBoxSize { borderBoxSize, usedMargins.marginStart + usedMargins.marginEnd };
 }

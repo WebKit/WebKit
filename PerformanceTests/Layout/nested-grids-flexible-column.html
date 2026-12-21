@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+<style>
+.grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+</style>
+<script>
+// Each run rebuilds 8 nested one-column grids around one paragraph, so every
+// level is laid out from scratch (bug 336448).
+var nestingDepth = 8;
+
+function nestedGridsMarkup() {
+    var markup = "<p>Hello</p>";
+    for (var i = 0; i < nestingDepth; i++)
+        markup = '<div class="grid">' + markup + "</div>";
+    return markup;
+}
+
+function startTest() {
+    var container = document.getElementById("container");
+    var markup = nestedGridsMarkup();
+
+    PerfTestRunner.measureTime({
+        description: "Measures the time to lay out 8 nested one-column grids.",
+        run: function() {
+            container.innerHTML = markup;
+            document.body.offsetHeight;
+            container.innerHTML = "";
+        }
+    });
+}
+</script>
+</head>
+<body onload="startTest()">
+<div id="container"></div>
+</body>
+</html>
