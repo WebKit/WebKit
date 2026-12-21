@@ -22,6 +22,7 @@ http/tests/websocket/tests/hybi/websocket-blocked-sending-cookie-as-third-party-
 webkit.org/b/334166 imported/w3c/web-platform-tests/css/css-position/position-fixed-scroll-nested-fixed.html [ ImageOnlyFailure ]
 webkit.org/b/334166 compositing/scrolling/async-overflow-scrolling/absolute-outside-scroller-becomes-very-wide.html [ ImageOnlyFailure ]
 webkit.org/b/334166 compositing/scrolling/async-overflow-scrolling/absolute-outside-scroller-gains-preserve-3d.html [ ImageOnlyFailure ]
+webkit.org/b/334166 compositing/scrolling/async-overflow-scrolling/absolute-outside-scroller-preserve-3d.html [ ImageOnlyFailure ]
 ###
 ### NOTICE: Unless you know that the issue for which you're setting expectations specifically only
 ### occurs on Sequoia, you should probably use the platform/mac-wk2/TestExpectations file, NOT this one.

@@ -2018,9 +2018,11 @@ GraphicsLayerCA::VisibleAndCoverageRects GraphicsLayerCA::computeVisibleAndCover
 #endif
 
     auto coverageRect = clipRectForSelf;
-    auto quad = state.mappedSecondaryQuad(&mapWasClamped);
-    if (quad && !mapWasClamped && !applyWasClamped)
-        coverageRect = (*quad).boundingBox();
+    if (!isPortalSourceLayer()) {
+        auto quad = state.mappedSecondaryQuad(&mapWasClamped);
+        if (quad && !mapWasClamped && !applyWasClamped)
+            coverageRect = (*quad).boundingBox();
+    }
 
     if (!boundsOrigin.isZero()) {
         state.move(LayoutSize { toFloatSize(-boundsOrigin) }, accumulation);
