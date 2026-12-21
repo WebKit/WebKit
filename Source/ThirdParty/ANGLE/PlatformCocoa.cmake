@@ -68,11 +68,12 @@ if (_angle_metal_toolchain_result EQUAL 0)
         VERBATIM
     )
 
-    list(APPEND ANGLE_SOURCES ${_angle_metal_shaders_header})
+    add_custom_target(ANGLEMetalShaders DEPENDS ${_angle_metal_shaders_header})
 
     set_source_files_properties(src/libANGLE/renderer/metal/DisplayMtl.mm PROPERTIES
         COMPILE_DEFINITIONS ANGLE_METAL_HAS_PREBUILT_INTERNAL_SHADERS
         INCLUDE_DIRECTORIES ${_angle_metal_shaders_dir}
+        OBJECT_DEPENDS ${_angle_metal_shaders_header}
     )
 else ()
     message(WARNING "The Metal toolchain is not installed, so ANGLE compiles its internal Metal shaders at runtime. "
