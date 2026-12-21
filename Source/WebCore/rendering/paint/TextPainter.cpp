@@ -78,7 +78,9 @@ ShadowApplier::ShadowApplier(const Style::ComputedStyle& style, GraphicsContext&
         context.clip(shadowRect);
 
         m_didSaveContext = true;
-        m_extraOffset = FloatSize(0, 2 * shadowRect.height() + std::max(0.0f, shadowOffset.height()) + shadowRadius);
+        // The text is drawn moved by this offset and snapped to device pixels, and the shadow is moved back by the
+        // same offset. Use whole device pixels, so that the shadow does not end up between two pixels.
+        m_extraOffset = FloatSize(0, ceilToDevicePixel(2 * shadowRect.height() + std::max(0.0f, shadowOffset.height()) + shadowRadius, context.scaleFactor().height()));
         shadowOffset -= m_extraOffset;
     }
 
