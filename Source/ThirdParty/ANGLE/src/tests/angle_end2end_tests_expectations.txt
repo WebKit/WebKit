@@ -2844,9 +2844,6 @@
 // The test reads a pixel away from the center of a point of gl_PointSize 100, and WebGPU draws
 // points of one pixel.
 42266907 WGPU : IndexedBufferCopyTest.IndexRangeBug/* = SKIP
-// The vertex buffers of the pipelines step per vertex, so the per-instance attributes read the data
-// of each vertex, which WebGPU rejects when the buffer has the data of fewer vertices.
-42266907 WGPU : BufferDataTestES3.DrawWithPerInstanceVertexBufferWithoutDataStore/* = SKIP
 // The WGSL translator doesn't add @interpolate(flat) to integer varyings.
 0 WGPU : UniformBufferTest.PrunedUniformBlockArrayDoesNotOverwriteReservedSlots/* = SKIP
 // The WebGPU backend does not implement pbuffers: its config has a maximum pbuffer size of 0.
@@ -3012,7 +3009,7 @@
 // WebGPU can't copy into depth24plus-stencil8 textures, and the WebGPU backend uploads into them
 // with copies.
 42266907 WGPU : WebGL2CompatibilityTest.RenderingFeedbackLoopWithDepthStencil/* = SKIP
-// The WebGPU backend reads per-instance vertex attributes once per vertex.
+// The WebGPU backend reads vertex attributes with divisors above 1 as a divisor of 1.
 42266907 WGPU : WebGL2CompatibilityTest.DrawWithInstancedAndNonInstancedAttributes/* = SKIP
 // WebGPU applies primitive restart only to strip topologies.
 0 WGPU : WebGL2CompatibilityTest.PrimitiveRestartAlwaysEnabled/* = SKIP
