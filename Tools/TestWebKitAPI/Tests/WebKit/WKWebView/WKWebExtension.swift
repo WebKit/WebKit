@@ -218,6 +218,63 @@ struct WKWebExtensionTests {
     }
 
     @Test
+    func defaultLocaleWithHyphenMatchesUnderscoreFolder() throws {
+        let testManifestDictionary: [String: Any] = [
+            "manifest_version": 3, "name": "Test", "version": "1.0", "description": "Test", "default_locale": "pt-BR",
+        ]
+        let testExtension = try requireNonNil(
+            WKWebExtension(manifestDictionary: testManifestDictionary, resources: ["_locales/pt_BR/messages.json": "{}"])
+        )
+        expectTrue(testExtension.errors.isEmpty)
+
+        let defaultLocale = testExtension.defaultLocale as NSLocale?
+        expectNotNil(defaultLocale)
+        expectEqual(defaultLocale?.languageCode, "pt")
+        expectEqual(defaultLocale?.countryCode, "BR")
+    }
+
+    @Test
+    func defaultLocaleWithUnderscoreMatchesHyphenFolder() throws {
+        let testManifestDictionary: [String: Any] = [
+            "manifest_version": 3, "name": "Test", "version": "1.0", "description": "Test", "default_locale": "pt_BR",
+        ]
+        let testExtension = try requireNonNil(
+            WKWebExtension(manifestDictionary: testManifestDictionary, resources: ["_locales/pt-BR/messages.json": "{}"])
+        )
+        expectTrue(testExtension.errors.isEmpty)
+
+        let defaultLocale = testExtension.defaultLocale as NSLocale?
+        expectNotNil(defaultLocale)
+        expectEqual(defaultLocale?.languageCode, "pt")
+        expectEqual(defaultLocale?.countryCode, "BR")
+    }
+
+    @Test
+    func defaultLocaleWithDifferentCaseMatchesFolder() throws {
+        let testManifestDictionary: [String: Any] = [
+            "manifest_version": 3, "name": "Test", "version": "1.0", "description": "Test", "default_locale": "zh-hant",
+        ]
+        let testExtension = try requireNonNil(
+            WKWebExtension(manifestDictionary: testManifestDictionary, resources: ["_locales/zh_Hant/messages.json": "{}"])
+        )
+        expectTrue(testExtension.errors.isEmpty)
+        expectNotNil(testExtension.defaultLocale)
+    }
+
+    @Test
+    func defaultLocaleWithDifferentRegionIsStillMissing() throws {
+        let testManifestDictionary: [String: Any] = [
+            "manifest_version": 3, "name": "Test", "version": "1.0", "description": "Test", "default_locale": "pt-PT",
+        ]
+        let testExtension = try requireNonNil(
+            WKWebExtension(manifestDictionary: testManifestDictionary, resources: ["_locales/pt_BR/messages.json": "{}"])
+        )
+        expectNil(testExtension.defaultLocale)
+        expectEqual(testExtension.errors.count, 1)
+        expectNotNil(matchingError(testExtension.errors, code: .invalidManifestEntry))
+    }
+
+    @Test
     func displayStringParsingWithLocalization() throws {
         var testManifestDictionary: [String: Any] = [
             "manifest_version": 2,
