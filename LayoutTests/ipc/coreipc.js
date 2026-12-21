@@ -1056,6 +1056,29 @@ export class ArgumentParser {
         }
     }
 
+    static parseExpected(buffer, position, innerType) {
+        const innerTypes = ArgumentSerializer.splitTemplateType(innerType);
+        if (innerTypes.length != 2) {
+            throw new ParserError('Expected template must have exactly two types (ValueType, ErrorType)');
+        }
+        const [valueType, errorType] = innerTypes;
+        ArgumentParser.checkOutOfBounds(buffer, position, 1);
+        const hasValue = !!buffer.getUint8(position);
+        position += 1;
+        if (hasValue) {
+            if (valueType === 'void') {
+                return [position, {expectedValue: null}];
+            }
+            const argumentDefinition = {name: 'expectedValue', type: valueType};
+            const [newPosition, expectedValue] = ArgumentParser.parseArgument(buffer, position, argumentDefinition);
+            return [newPosition, {expectedValue: expectedValue}];
+        } else {
+            const argumentDefinition = {name: 'errorValue', type: errorType};
+            const [newPosition, errorValue] = ArgumentParser.parseArgument(buffer, position, argumentDefinition);
+            return [newPosition, {errorValue: errorValue}];
+        }
+    }
+
     static parseVariant(buffer, position, innerType) {
         ArgumentParser.checkOutOfBounds(buffer, position, 1);
         const variantTypes = ArgumentSerializer.splitTemplateType(innerType);
@@ -1134,6 +1157,11 @@ export class ArgumentParser {
                 case 'Markable': {
                     const [newPosition, value] = ArgumentParser.parseMarkable(buffer, position, innerType);
                     return [newPosition, {parsedType: argumentDefinition.type, parsedValue: value}]
+                }
+                case 'Expected':
+                case 'std::expected': {
+                    const [newPosition, value] = ArgumentParser.parseExpected(buffer, position, innerType);
+                    return [newPosition, {parsedType: argumentDefinition.type, parsedValue: value}];
                 }
                 case 'Ref':
                 case 'UniqueRef':

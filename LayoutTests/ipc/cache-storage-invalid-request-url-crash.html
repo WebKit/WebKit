@@ -1,0 +1,245 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<title>Cache storage record messages carrying an invalid request URL must not crash the network process</title>
+<p>This test passes if WebKit does not crash.</p>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+</script>
+<script type="module">
+if (!window.IPC) {
+    testRunner?.notifyDone();
+} else {
+
+const { CoreIPC } = await import('./coreipc.js');
+const storage = CoreIPC.Networking.NetworkStorageManager;
+const connection = 0;
+
+const nullURL = { stringCopy: null };
+const emptyURL = { stringCopy: '' };
+const unparseableURL = { stringCopy: 'not a url' };
+const validURL = { stringCopy: 'https://example.com/' };
+const errorInternal = 4;
+
+const opaqueOrigin = {
+    data: {
+        variantType: 'WebCore::OpaqueOriginIdentifierProcessQualified',
+        variant: { object: 262150, processIdentifier: 262148 },
+    },
+};
+const clientOrigin = { topOrigin: opaqueOrigin, clientOrigin: opaqueOrigin };
+
+const requestWithPlatformNullURL = {
+    getRequestDataToSerialize: {
+        variantType: 'WebCore::ResourceRequestPlatformData',
+        variant: {
+            m_urlRequest: { },
+            m_isAppInitiated: { },
+            m_requester: { optionalValue: 0 },
+            m_privacyProxyFailClosedForUnreachableNonMainHosts: false,
+            m_useAdvancedPrivacyProtections: false,
+            m_didFilterLinkDecoration: false,
+            m_isPrivateTokenUsageByThirdPartyAllowed: false,
+            m_wasSchemeOptimisticallyUpgraded: false,
+            m_latchedThirdPartyCookieBlockingDecision: 0,
+        },
+    },
+    shouldBlockThirdPartyStorage: false,
+    hiddenFromInspector: false,
+};
+
+const requestWithURL = (url) => ({
+    getRequestDataToSerialize: {
+        variantType: 'WebCore::ResourceRequest::RequestData',
+        variant: {
+            m_url: url,
+            m_firstPartyForCookies: nullURL,
+            m_timeoutInterval: 0,
+            m_httpMethod: 'GET',
+            m_httpHeaderFields: { commonHeaders: [], uncommonHeaders: [] },
+            m_responseContentDispositionEncodingFallbackArray: [],
+            m_cachePolicy: 0,
+            m_sameSiteDisposition: 0,
+            m_internalPriority: 0,
+            m_requester: 0,
+            m_allowCookies: false,
+            m_isTopSite: false,
+            m_isAppInitiated: false,
+            m_privacyProxyFailClosedForUnreachableNonMainHosts: false,
+            m_useAdvancedPrivacyProtections: false,
+            m_didFilterLinkDecoration: false,
+            m_isPrivateTokenUsageByThirdPartyAllowed: false,
+            m_wasSchemeOptimisticallyUpgraded: false,
+            m_targetAddressSpace: 0,
+            m_latchedThirdPartyCookieBlockingDecision: 0,
+        },
+    },
+    shouldBlockThirdPartyStorage: false,
+    hiddenFromInspector: false,
+});
+
+const crossThreadRecord = (request) => ({
+    identifier: 0,
+    updateResponseCounter: 0,
+    requestHeadersGuard: 0,
+    request,
+    options: {
+        destination: 0,
+        mode: 0,
+        credentials: 0,
+        cache: 0,
+        redirect: 0,
+        referrerPolicy: 0,
+        keepAlive: false,
+        integrity: '',
+        clientIdentifier: { },
+        resultingClientIdentifier: { },
+    },
+    referrer: '',
+    responseHeadersGuard: 0,
+    response: {
+        url: validURL,
+        mimeType: 'text/plain',
+        expectedContentLength: 0,
+        textEncodingName: '',
+        httpStatusCode: 200,
+        httpStatusText: 'OK',
+        httpVersion: 'HTTP/1.1',
+        httpHeaderFields: { commonHeaders: [], uncommonHeaders: [] },
+        networkLoadMetrics: { },
+        source: { alias: 0 },
+        type: { alias: 0 },
+        tainting: { alias: 0 },
+        isRedirected: false,
+        usedLegacyTLS: 0,
+        wasPrivateRelayed: 0,
+        proxyName: '',
+        isRangeRequested: false,
+        certificateInfo: { },
+        ipAddressSpace: 0,
+        requestIncludesCredentials: 0,
+        resolvedCNAMEChain: [],
+    },
+    responseBody: { variantType: 'std::nullptr_t', variant: null },
+    responseBodySize: 0,
+});
+
+const formatReply = (reply) => JSON.stringify(reply, (key, value) => typeof value === 'bigint' ? `${value}` : value);
+
+const findIdentifier = (value) => {
+    if (!value || typeof value !== 'object')
+        return null;
+    if ('object' in value && 'processIdentifier' in value)
+        return { object: value.object, processIdentifier: value.processIdentifier };
+    for (const child of Object.values(value)) {
+        const found = findIdentifier(child);
+        if (found)
+            return found;
+    }
+    return null;
+};
+
+const findExpectedResult = (value) => {
+    if (!value || typeof value !== 'object')
+        return null;
+    if ('expectedValue' in value || 'errorValue' in value)
+        return value;
+    for (const child of Object.values(value)) {
+        const found = findExpectedResult(child);
+        if (found)
+            return found;
+    }
+    return null;
+};
+
+const assertInternalError = (label, reply) => {
+    const result = findExpectedResult(reply);
+    if (!result || result.errorValue !== errorInternal)
+        throw new Error(`${label} expected Error::Internal, got: ${formatReply(reply)}`);
+};
+
+const assertEmptyRecords = (label, reply) => {
+    const result = findExpectedResult(reply);
+    if (!result || !Array.isArray(result.expectedValue) || result.expectedValue.length !== 0)
+        throw new Error(`${label} expected empty records, got: ${formatReply(reply)}`);
+};
+
+const openCache = (cacheName) => new Promise((resolve, reject) => {
+    storage.CacheStorageOpenCache(connection, { origin: clientOrigin, cacheName }, (reply) => {
+        const identifier = findIdentifier(reply);
+        if (!identifier)
+            return reject(new Error(`CacheStorageOpenCache did not return a cache identifier: ${formatReply(reply)}`));
+        resolve(identifier);
+    });
+});
+
+const removeRecords = (cacheIdentifier, request) => new Promise((resolve) => {
+    storage.CacheStorageRemoveRecords(connection, {
+        cacheIdentifier,
+        request,
+        options: { ignoreSearch: true, ignoreMethod: true, ignoreVary: false },
+    }, resolve);
+});
+
+const putRecords = (cacheIdentifier, records) => new Promise((resolve) => {
+    storage.CacheStoragePutRecords(connection, {
+        cacheIdentifier,
+        records,
+    }, resolve);
+});
+
+const retrieveRecords = (cacheIdentifier, url) => new Promise((resolve) => {
+    storage.CacheStorageRetrieveRecords(connection, {
+        cacheIdentifier,
+        options: {
+            request: requestWithURL(url),
+            crossOriginEmbedderPolicy: { value: 0, reportOnlyValue: 0, reportingEndpoint: '', reportOnlyReportingEndpoint: '' },
+            documentIsolationPolicy: { value: 0, reportOnlyValue: 0, reportingEndpoint: '', reportOnlyReportingEndpoint: '' },
+            sourceOrigin: {
+                m_data: opaqueOrigin,
+                m_domain: '',
+                m_filePath: '',
+                m_universalAccess: false,
+                m_domainWasSetInDOM: false,
+                m_canLoadLocalResources: false,
+                m_enforcesFilePathSeparation: false,
+                m_needsStorageAccessFromFileURLsQuirk: false,
+                m_isPotentiallyTrustworthy: { optionalValue: false },
+                m_isLocal: false,
+            },
+            clientAddressSpace: 0,
+            ignoreSearch: true,
+            ignoreMethod: true,
+            ignoreVary: false,
+            shouldProvideResponse: false,
+        },
+    }, resolve);
+});
+
+try {
+    const cache = await openCache('cache');
+    const hasPlatformURLRequest = IPC.serializedTypeInfo['WebCore::ResourceRequestPlatformData']?.some(field => field.name === 'm_urlRequest');
+
+    if (hasPlatformURLRequest)
+        assertInternalError('removeRecords(platformNull)', await removeRecords(cache, requestWithPlatformNullURL));
+    assertInternalError('removeRecords(null)', await removeRecords(cache, requestWithURL(nullURL)));
+    assertInternalError('removeRecords(empty)', await removeRecords(cache, requestWithURL(emptyURL)));
+    assertInternalError('removeRecords(unparseable)', await removeRecords(cache, requestWithURL(unparseableURL)));
+
+    if (hasPlatformURLRequest)
+        assertInternalError('putRecords(platformNull)', await putRecords(cache, [crossThreadRecord(requestWithPlatformNullURL)]));
+    assertInternalError('putRecords(null)', await putRecords(cache, [crossThreadRecord(requestWithURL(nullURL))]));
+    assertInternalError('putRecords(empty)', await putRecords(cache, [crossThreadRecord(requestWithURL(emptyURL))]));
+    assertInternalError('putRecords(unparseable)', await putRecords(cache, [crossThreadRecord(requestWithURL(unparseableURL))]));
+    assertInternalError('putRecords(valid + unparseable)', await putRecords(cache, [crossThreadRecord(requestWithURL(validURL)), crossThreadRecord(requestWithURL(unparseableURL))]));
+
+    assertInternalError('retrieveRecords(empty)', await retrieveRecords(cache, emptyURL));
+    assertInternalError('retrieveRecords(unparseable)', await retrieveRecords(cache, unparseableURL));
+    assertEmptyRecords('retrieveRecords(null)', await retrieveRecords(cache, nullURL));
+} catch (error) {
+    console.log(`${error}`);
+}
+
+testRunner?.notifyDone();
+
+}
+</script>

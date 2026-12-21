@@ -46,7 +46,6 @@ namespace WebKit {
 String CacheStorageCache::computeKeyURL(const URL& url)
 {
     RELEASE_ASSERT(url.isValid());
-    RELEASE_ASSERT(!url.isEmpty());
     String keyURLString = left(url.string(), url.pathEnd());
     RELEASE_ASSERT(!keyURLString.isNull());
     return keyURLString;
@@ -190,6 +189,9 @@ Vector<CacheStorageRecordInformation> CacheStorageCache::findRecords(const WebCo
         }
     } else {
         if (!options.ignoreMethod && options.request.httpMethod() != "GET"_s)
+            return { };
+
+        if (!url.isValid())
             return { };
 
         Borrow records { m_records };

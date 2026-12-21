@@ -2514,6 +2514,9 @@ void NetworkStorageManager::cacheStorageRetrieveRecords(IPC::Connection& connect
     auto origin = cache->origin();
     STORAGE_MESSAGE_CHECK_COMPLETION(origin && isSiteAllowedForConnection(connection.uniqueID(), WebCore::RegistrableDomain { origin->topOrigin }), connection, callback({ makeUnexpected(WebCore::DOMCacheEngine::Error::Internal), { } }));
 
+    auto& url = options.request.url();
+    MESSAGE_CHECK_COMPLETION(url.isNull() || url.isValid(), connection, callback({ makeUnexpected(WebCore::DOMCacheEngine::Error::Internal), { } }));
+
     cache->retrieveRecords(WTF::move(options), WTF::move(callback));
 }
 
@@ -2525,6 +2528,8 @@ void NetworkStorageManager::cacheStorageRemoveRecords(IPC::Connection& connectio
 
     auto origin = cache->origin();
     STORAGE_MESSAGE_CHECK_COMPLETION(origin && isSiteAllowedForConnection(connection.uniqueID(), WebCore::RegistrableDomain { origin->topOrigin }), connection, callback(makeUnexpected(WebCore::DOMCacheEngine::Error::Internal)));
+
+    MESSAGE_CHECK_COMPLETION(request.url().isValid(), connection, callback(makeUnexpected(WebCore::DOMCacheEngine::Error::Internal)));
 
     cache->removeRecords(WTF::move(request), WTF::move(options), WTF::move(callback));
 }
@@ -2538,8 +2543,10 @@ void NetworkStorageManager::cacheStoragePutRecords(IPC::Connection& connection, 
     auto origin = cache->origin();
     STORAGE_MESSAGE_CHECK_COMPLETION(origin && isSiteAllowedForConnection(connection.uniqueID(), WebCore::RegistrableDomain { origin->topOrigin }), connection, callback(makeUnexpected(WebCore::DOMCacheEngine::Error::Internal)));
 
-    for (auto& record : borrow(records))
+    for (auto& record : borrow(records)) {
+        MESSAGE_CHECK_COMPLETION(record.request.url().isValid(), connection, callback(makeUnexpected(WebCore::DOMCacheEngine::Error::Internal)));
         MESSAGE_CHECK_COMPLETION(record.responseBodySize >= CacheStorageDiskStore::computeRealBodySizeForStorage(record.responseBody), connection, callback(makeUnexpected(WebCore::DOMCacheEngine::Error::Internal)));
+    }
 
     cache->putRecords(WTF::move(records), WTF::move(callback));
 }
