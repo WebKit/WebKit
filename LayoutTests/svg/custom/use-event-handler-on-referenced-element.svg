@@ -1,3 +1,4 @@
+<!-- webkit-test-runner [ SVGUseIgnoresReferencedEventListenersEnabled=false ] -->
 <svg version="1.1" baseProfile="basic" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" onload="runRepaintTest()">
   <script xlink:href="../../fast/repaint/resources/repaint.js"/>
   <defs>

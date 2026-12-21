@@ -394,7 +394,7 @@ bool SVGElement::addEventListener(const AtomString& eventType, Ref<EventListener
     if (!Node::addEventListener(eventType, listener.copyRef(), options))
         return false;
 
-    if (containingShadowRoot())
+    if (containingShadowRoot() || document().settings().svgUseIgnoresReferencedEventListenersEnabled())
         return true;
 
     // Add event listener to all shadow tree DOM element instances
@@ -411,7 +411,7 @@ bool SVGElement::addEventListener(const AtomString& eventType, Ref<EventListener
 
 bool SVGElement::removeEventListener(const AtomString& eventType, EventListener& listener, const EventListenerOptions& options)
 {
-    if (containingShadowRoot())
+    if (containingShadowRoot() || document().settings().svgUseIgnoresReferencedEventListenersEnabled())
         return Node::removeEventListener(eventType, listener, options);
 
     // EventTarget::removeEventListener creates a Ref around the given EventListener
@@ -567,8 +567,13 @@ void SVGElement::attributeChanged(const QualifiedName& name, const AtomString& o
             setTabIndexExplicitly(std::nullopt);
         break;
     default:
-        if (auto& eventName = HTMLElement::eventNameForEventHandlerAttribute(name); !eventName.isNull())
+        if (auto& eventName = HTMLElement::eventNameForEventHandlerAttribute(name); !eventName.isNull()) {
             setAttributeEventListener(eventName, name, newValue);
+            // Replacing an existing handler does not go through addEventListener() or
+            // removeEventListener(), so the instances would keep the old one.
+            for (Ref instance : copyToVectorOf<Ref<SVGElement>>(instances()))
+                instance->setAttributeEventListener(eventName, name, newValue);
+        }
         break;
     }
 

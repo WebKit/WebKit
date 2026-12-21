@@ -5806,6 +5806,14 @@ SVGSpatialMediaFragmentsEnabled:
   humanReadableDescription: "Enable #xywh= spatial media fragments on SVG documents"
   defaultValue: false
 
+SVGUseIgnoresReferencedEventListenersEnabled:
+  type: bool
+  status: testable
+  category: dom
+  humanReadableName: "SVG use ignores event listeners of referenced elements"
+  humanReadableDescription: "Event handlers and listeners on elements referenced by an SVG use element do not run for their copies in the use shadow tree"
+  defaultValue: false
+
 SWVPDecodersAlwaysEnabled:
   type: bool
   status: internal
