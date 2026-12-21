@@ -121,7 +121,7 @@ RetainPtr<CVPixelBufferRef> createMetalCompatibleCVPixelBufferFromImage(Platform
     unsigned height = CGImageGetHeight(platformImage);
     RetainPtr colorSpace = CGImageGetColorSpace(platformImage);
 
-    RetainPtr targetPixelBuffer = createScratchMetalCompatibleCVPixelBuffer(width, height, kCVPixelFormatType_32BGRA);
+    RetainPtr targetPixelBuffer = createScratchMetalCompatibleCVPixelBuffer(width, height, kCVPixelFormatType_32BGRA, colorSpace);
     return createCVPixelBufferFromImage(platformImage, WTF::move(targetPixelBuffer));
 }
 

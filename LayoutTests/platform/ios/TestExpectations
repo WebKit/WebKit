@@ -5005,6 +5005,7 @@ compositing/hdr [ Pass ]
 fast/canvas/hdr [ Pass ]
 
 # These tests do not draw the HDR images correctly on iPhone 12 simulator
+compositing/hdr/hdr-gain-map-base-color-space.html [ ImageOnlyFailure ]
 fast/canvas/hdr/float16-canvas-drawimage-image-accelerated-display-p3.html [ Failure ]
 fast/canvas/hdr/float16-canvas-drawimage-image-accelerated-no-gpu-process.html [ Failure ]
 fast/canvas/hdr/float16-canvas-drawimage-image-accelerated.html [ Failure ]
