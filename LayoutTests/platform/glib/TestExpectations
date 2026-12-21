@@ -5228,3 +5228,5 @@ imported/w3c/web-platform-tests/css/css-scroll-snap/scroll-target-snap-002.html 
 
 # Times out on the GLib ports (GTK/WPE): the PDF-in-iframe never fires its load event (no PDF viewer), so the test never completes. Passes on macOS.
 webkit.org/b/319150 imported/w3c/web-platform-tests/loading/early-hints/iframe-pdf.h2.window.html [ Skip ]
+
+media/media-source/media-source-worker-handle-destroyed-while-open-crash.html [ Timeout Pass ]

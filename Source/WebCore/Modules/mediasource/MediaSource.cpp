@@ -222,6 +222,7 @@ MediaSource::~MediaSource()
 #endif
 
     m_detachable = false;
+    m_isBeingDestroyed = true;
 
 #if ENABLE(MEDIA_SOURCE_IN_WORKERS)
     if (!isMainThread()) {
@@ -1318,6 +1319,9 @@ ExceptionOr<Ref<SourceBufferPrivate>> MediaSource::createSourceBufferPrivate(con
 
 void MediaSource::scheduleEvent(const AtomString& eventName)
 {
+    if (m_isBeingDestroyed)
+        return;
+
     DEBUG_LOG(LOGIDENTIFIER, "scheduling '", eventName, "'");
 
     queueTaskToDispatchEvent(*this, TaskSource::MediaElement, Event::create(eventName, Event::CanBubble::No, Event::IsCancelable::No));
