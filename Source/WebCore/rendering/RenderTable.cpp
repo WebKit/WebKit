@@ -962,7 +962,7 @@ LayoutUnit RenderTable::borderSpacingInRowDirection() const
 
     unsigned collapsedColumnCount = 0;
     for (unsigned i = 0; i < effectiveColumnCount; ++i) {
-        if (CheckedPtr col = colElement(i); col && col->style().visibility() == Visibility::Collapse)
+        if (CheckedPtr col = colElement(effColToCol(i)); col && col->style().visibility() == Visibility::Collapse)
             ++collapsedColumnCount;
     }
 
