@@ -115,6 +115,24 @@ def matches_bundle(item, bundle_filter):
         return True
     return getattr(item, 'bundle', None) == bundle_filter
 
+
+WEBKIT_SHARED_BUNDLES = {p.replace('/', '') for p in BUNDLE_PREFIXES if p.split('/')[0] in ('Shared', 'Platform')} | {COMMON_BUNDLE}
+
+
+def webkit_shared_export(item):
+    """The export macro for a serialized type or enum whose serializer is built with Shared/ and Platform/: the
+    WebKitPlatform serializers, and the Shared, Platform and Common bundles."""
+    if isinstance(item, SerializedEnum):
+        is_webkit_platform = item.is_webkit_platform()
+    else:
+        # Nested types' coders are declared only in their bundle's file, so no other file can call them.
+        if item.nested:
+            return ''
+        is_webkit_platform = item.webkit_platform
+    if is_webkit_platform or item.bundle in WEBKIT_SHARED_BUNDLES:
+        return 'WEBKIT_SHARED_EXPORT '
+    return ''
+
 # Supported type attributes:
 #
 # AdditionalEncoder - generate serializers for StreamConnectionEncoder in addition to IPC::Encoder.
@@ -668,11 +686,11 @@ def one_argument_coder_declaration_cf(type):
     if type.condition is not None:
         result.append(f'#if {type.condition}')
     name_with_template = type.namespace_and_name()
-    result.append(f'template<> struct ArgumentCoder<{name_with_template}> {{')
+    result.append(f'template<> struct {webkit_shared_export(type)}ArgumentCoder<{name_with_template}> {{')
     for encoder in type.encoders:
         result.append(f'    static void encode({encoder}&, {name_with_template});')
     result.append('};')
-    result.append(f'template<> struct ArgumentCoder<RetainPtr<{name_with_template}>> {{')
+    result.append(f'template<> struct {webkit_shared_export(type)}ArgumentCoder<RetainPtr<{name_with_template}>> {{')
     for encoder in type.encoders:
         result.append(f'    static void encode({encoder}&, const RetainPtr<{name_with_template}>&);')
     result.append(f'    static std::optional<RetainPtr<{name_with_template}>> decode(Decoder&);')
@@ -692,7 +710,7 @@ def one_argument_coder_declaration(type, template_argument):
     name_with_template = type.namespace_and_name()
     if template_argument is not None:
         name_with_template = f'{name_with_template}<{template_argument.namespace}::{template_argument.name}>'
-    result.append(f'template<> struct ArgumentCoder<{name_with_template}> {{')
+    result.append(f'template<> struct {webkit_shared_export(type)}ArgumentCoder<{name_with_template}> {{')
     for encoder in type.encoders:
         if type.rvalue:
             result.append(f'    static void encode({encoder}&, {name_with_template}&&);')
@@ -844,6 +862,7 @@ def generate_header(serialized_types, serialized_enums, additional_forward_decla
     result.append(_license_header)
     result.append('#pragma once')
     result.append('')
+    result.append('#include "WebKitSharedExportMacros.h"')
     for header in ['<wtf/ArgumentCoder.h>', '<wtf/OptionSet.h>', '<wtf/Ref.h>', '<wtf/RetainPtr.h>']:
         result.append(f'#include {header}')
 
@@ -879,7 +898,7 @@ def generate_header(serialized_types, serialized_enums, additional_forward_decla
             continue
         if enum.condition is not None:
             result.append(f'#if {enum.condition}')
-        result.append(f'template<> bool {enum.function_name()}<{enum.namespace_and_name()}>({enum.parameter()});')
+        result.append(f'template<> {webkit_shared_export(enum)}bool {enum.function_name()}<{enum.namespace_and_name()}>({enum.parameter()});')
         if enum.condition is not None:
             result.append('#endif')
     result.append('')
@@ -1458,7 +1477,8 @@ def generate_impl(serialized_types, serialized_enums, headers, generating_webkit
         if enum.condition is not None:
             result.append(f'#if {enum.condition}')
         result.extend(swift_enum_value_assertions(enum))
-        result.append(f'template<> bool {enum.function_name()}<{enum.namespace_and_name()}>({enum.parameter()} value)')
+        # The header doesn't declare bool or nested enums' validators, but WTF's ArgumentCoder for enums calls them from anywhere.
+        result.append(f'template<> {webkit_shared_export(enum)}bool {enum.function_name()}<{enum.namespace_and_name()}>({enum.parameter()} value)')
         result.append('{')
         if enum.is_option_set():
             result.append('    // Empty switch to catch missing values.')

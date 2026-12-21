@@ -2105,7 +2105,7 @@ IGNORE_WARNINGS_END
 }
 
 #if ENABLE(BOOL_ENUM)
-template<> bool isValidEnum<EnumNamespace::BoolEnumType>(uint8_t value)
+template<> WEBKIT_SHARED_EXPORT bool isValidEnum<EnumNamespace::BoolEnumType>(uint8_t value)
 {
     switch (value) {
     case 0:
@@ -2116,7 +2116,7 @@ template<> bool isValidEnum<EnumNamespace::BoolEnumType>(uint8_t value)
 }
 #endif
 
-template<> bool isValidEnum<EnumWithoutNamespace>(uint8_t value)
+template<> WEBKIT_SHARED_EXPORT bool isValidEnum<EnumWithoutNamespace>(uint8_t value)
 {
     switch (static_cast<EnumWithoutNamespace>(value)) {
     case EnumWithoutNamespace::Value1:
@@ -2128,7 +2128,7 @@ template<> bool isValidEnum<EnumWithoutNamespace>(uint8_t value)
 }
 
 #if ENABLE(UINT16_ENUM)
-template<> bool isValidEnum<EnumNamespace::EnumType>(uint16_t value)
+template<> WEBKIT_SHARED_EXPORT bool isValidEnum<EnumNamespace::EnumType>(uint16_t value)
 {
     switch (static_cast<EnumNamespace::EnumType>(value)) {
     case EnumNamespace::EnumType::FirstValue:
@@ -2141,7 +2141,7 @@ template<> bool isValidEnum<EnumNamespace::EnumType>(uint16_t value)
 }
 #endif
 
-template<> bool isValidOptionSet<EnumNamespace2::OptionSetEnumType>(OptionSet<EnumNamespace2::OptionSetEnumType> value)
+template<> WEBKIT_SHARED_EXPORT bool isValidOptionSet<EnumNamespace2::OptionSetEnumType>(OptionSet<EnumNamespace2::OptionSetEnumType> value)
 {
     // Empty switch to catch missing values.
     switch (static_cast<EnumNamespace2::OptionSetEnumType>(value.toRaw())) {
@@ -2169,7 +2169,7 @@ template<> bool isValidOptionSet<EnumNamespace2::OptionSetEnumType>(OptionSet<En
     return (value.toRaw() | allValidBitsValue) == allValidBitsValue;
 }
 
-template<> bool isValidOptionSet<OptionSetEnumFirstCondition>(OptionSet<OptionSetEnumFirstCondition> value)
+template<> WEBKIT_SHARED_EXPORT bool isValidOptionSet<OptionSetEnumFirstCondition>(OptionSet<OptionSetEnumFirstCondition> value)
 {
     // Empty switch to catch missing values.
     switch (static_cast<OptionSetEnumFirstCondition>(value.toRaw())) {
@@ -2191,7 +2191,7 @@ template<> bool isValidOptionSet<OptionSetEnumFirstCondition>(OptionSet<OptionSe
     return (value.toRaw() | allValidBitsValue) == allValidBitsValue;
 }
 
-template<> bool isValidOptionSet<OptionSetEnumLastCondition>(OptionSet<OptionSetEnumLastCondition> value)
+template<> WEBKIT_SHARED_EXPORT bool isValidOptionSet<OptionSetEnumLastCondition>(OptionSet<OptionSetEnumLastCondition> value)
 {
     // Empty switch to catch missing values.
     switch (static_cast<OptionSetEnumLastCondition>(value.toRaw())) {
@@ -2213,7 +2213,7 @@ template<> bool isValidOptionSet<OptionSetEnumLastCondition>(OptionSet<OptionSet
     return (value.toRaw() | allValidBitsValue) == allValidBitsValue;
 }
 
-template<> bool isValidOptionSet<OptionSetEnumAllCondition>(OptionSet<OptionSetEnumAllCondition> value)
+template<> WEBKIT_SHARED_EXPORT bool isValidOptionSet<OptionSetEnumAllCondition>(OptionSet<OptionSetEnumAllCondition> value)
 {
     // Empty switch to catch missing values.
     switch (static_cast<OptionSetEnumAllCondition>(value.toRaw())) {
@@ -2244,7 +2244,7 @@ template<> bool isValidOptionSet<OptionSetEnumAllCondition>(OptionSet<OptionSetE
 }
 
 #if (ENABLE(OUTER_CONDITION)) && (ENABLE(INNER_CONDITION))
-template<> bool isValidEnum<EnumNamespace::InnerEnumType>(uint8_t value)
+template<> WEBKIT_SHARED_EXPORT bool isValidEnum<EnumNamespace::InnerEnumType>(uint8_t value)
 {
     switch (static_cast<EnumNamespace::InnerEnumType>(value)) {
     case EnumNamespace::InnerEnumType::InnerValue:
@@ -2261,7 +2261,7 @@ template<> bool isValidEnum<EnumNamespace::InnerEnumType>(uint8_t value)
 #endif
 
 #if (ENABLE(OUTER_CONDITION)) && (!(ENABLE(INNER_CONDITION)))
-template<> bool isValidEnum<EnumNamespace::InnerBoolType>(uint8_t value)
+template<> WEBKIT_SHARED_EXPORT bool isValidEnum<EnumNamespace::InnerBoolType>(uint8_t value)
 {
     switch (value) {
     case 0:
@@ -2277,7 +2277,7 @@ static_assert(!static_cast<uint8_t>(Namespace::SwiftEnum::FirstValue), "IPCTypes
 static_assert(static_cast<uint8_t>(Namespace::SwiftEnum::HTTPSOnly) == 1, "IPCTypes.SwiftEnum in GeneratedSerializers.swift numbers values in .serialization.in order");
 static_assert(static_cast<uint8_t>(Namespace::SwiftEnum::URL) == 2, "IPCTypes.SwiftEnum in GeneratedSerializers.swift numbers values in .serialization.in order");
 static_assert(static_cast<uint8_t>(Namespace::SwiftEnum::Default) == 3, "IPCTypes.SwiftEnum in GeneratedSerializers.swift numbers values in .serialization.in order");
-template<> bool isValidEnum<Namespace::SwiftEnum>(uint8_t value)
+template<> WEBKIT_SHARED_EXPORT bool isValidEnum<Namespace::SwiftEnum>(uint8_t value)
 {
     switch (static_cast<Namespace::SwiftEnum>(value)) {
     case Namespace::SwiftEnum::FirstValue:
@@ -2292,7 +2292,7 @@ template<> bool isValidEnum<Namespace::SwiftEnum>(uint8_t value)
 static_assert(sizeof(std::underlying_type_t<Namespace::SwiftBoolEnum>) == sizeof(bool), "IPCTypes.SwiftBoolEnum in GeneratedSerializers.swift has the size of the underlying type in .serialization.in");
 static_assert(!static_cast<bool>(Namespace::SwiftBoolEnum::No), "IPCTypes.SwiftBoolEnum in GeneratedSerializers.swift numbers values in .serialization.in order");
 static_assert(static_cast<bool>(Namespace::SwiftBoolEnum::Yes) == 1, "IPCTypes.SwiftBoolEnum in GeneratedSerializers.swift numbers values in .serialization.in order");
-template<> bool isValidEnum<Namespace::SwiftBoolEnum>(bool value)
+template<> WEBKIT_SHARED_EXPORT bool isValidEnum<Namespace::SwiftBoolEnum>(bool value)
 {
     switch (static_cast<uint8_t>(value)) {
     case 0:
@@ -2305,7 +2305,7 @@ template<> bool isValidEnum<Namespace::SwiftBoolEnum>(bool value)
 static_assert(sizeof(std::underlying_type_t<Namespace::SwiftOptionSet>) == sizeof(uint16_t), "IPCTypes.SwiftOptionSet in GeneratedSerializers.swift has the size of the underlying type in .serialization.in");
 static_assert(static_cast<uint16_t>(Namespace::SwiftOptionSet::FirstOption) == (1ull << 0), "IPCTypes.SwiftOptionSet in GeneratedSerializers.swift numbers values in .serialization.in order");
 static_assert(static_cast<uint16_t>(Namespace::SwiftOptionSet::SecondOption) == (1ull << 1), "IPCTypes.SwiftOptionSet in GeneratedSerializers.swift numbers values in .serialization.in order");
-template<> bool isValidOptionSet<Namespace::SwiftOptionSet>(OptionSet<Namespace::SwiftOptionSet> value)
+template<> WEBKIT_SHARED_EXPORT bool isValidOptionSet<Namespace::SwiftOptionSet>(OptionSet<Namespace::SwiftOptionSet> value)
 {
     // Empty switch to catch missing values.
     switch (static_cast<Namespace::SwiftOptionSet>(value.toRaw())) {

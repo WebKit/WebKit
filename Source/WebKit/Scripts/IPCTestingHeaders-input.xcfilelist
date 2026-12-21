@@ -69,6 +69,7 @@ $(SRCROOT)/Platform/IPC/Timeout.h
 $(SRCROOT)/Platform/IPC/TransferString.h
 $(SRCROOT)/Shared/Cocoa/WKKeyedCoder.h
 $(SRCROOT)/Shared/WebFoundTextRange.h
+$(SRCROOT)/Platform/WebKitSharedExportMacros.h
 $(SRCROOT)/Shared/WebPushDaemonConnectionConfiguration.h
 $(SRCROOT)/Platform/IPC/WorkQueueMessageReceiver.h
 $(SRCROOT)/Shared/Cocoa/XPCEndpoint.h

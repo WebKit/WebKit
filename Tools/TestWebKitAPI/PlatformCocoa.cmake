@@ -547,6 +547,7 @@ list(APPEND TestWebKit_PRIVATE_INCLUDE_DIRECTORIES
     ${CMAKE_SOURCE_DIR}/Source/ThirdParty/libwebrtc/Source/webrtc
     ${CMAKE_SOURCE_DIR}/Source/ThirdParty/libwebrtc/Source/third_party/abseil-cpp
     ${WEBKIT_DIR}/Platform/spi/Cocoa
+    ${WEBKIT_DIR}/Platform
     ${WEBKIT_DIR}/Platform/IPC
     ${WEBKIT_DIR}/Platform/IPC/cocoa
     ${WEBKIT_DIR}/Shared

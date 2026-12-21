@@ -564,5 +564,63 @@ class WebKit::C {
 ''')
 
 
+class WebKitSharedExportTest(unittest.TestCase):
+    def parse(self, source, bundle):
+        serialized_types, serialized_enums, headers, _, _, objc_wrapped_types = generate_serializers.parse_serialized_types(source.splitlines())
+        serialized_types = generate_serializers.resolve_inheritance(serialized_types)
+        for item in serialized_types + serialized_enums:
+            item.bundle = bundle
+        return serialized_types, serialized_enums, headers, objc_wrapped_types
+
+    def generate(self, bundle):
+        serialized_types, serialized_enums, headers, objc_wrapped_types = self.parse('''
+struct WebKit::S {
+    int value;
+}
+[Nested] struct WebKit::N {
+    int value;
+}
+enum class WebKit::E : uint8_t {
+    A
+}
+enum class WebKit::B : bool
+[Nested] enum class WebKit::M : uint8_t {
+    A
+}
+''', bundle)
+        header = generate_serializers.generate_header(serialized_types, serialized_enums, [])
+        impl = generate_serializers.generate_impl(serialized_types, serialized_enums, headers, False, objc_wrapped_types, bundle)
+        return header.splitlines() + impl.splitlines()
+
+    def test_bundles_built_with_shared_and_platform(self):
+        for bundle in ['Shared', 'SharedExtensions', 'Platform', 'Common']:
+            with self.subTest(bundle=bundle):
+                lines = self.generate(bundle)
+                self.assertIn('template<> struct WEBKIT_SHARED_EXPORT ArgumentCoder<WebKit::S> {', lines)
+                self.assertIn('template<> WEBKIT_SHARED_EXPORT bool isValidEnum<WebKit::E>(uint8_t);', lines)
+                for name in ['E', 'B', 'M']:
+                    self.assertIn(f'template<> WEBKIT_SHARED_EXPORT bool isValidEnum<WebKit::{name}>(uint8_t value)', lines)
+                self.assertIn('template<> struct ArgumentCoder<WebKit::N> {', lines)
+
+    def test_other_bundles(self):
+        for bundle in ['UIProcess', 'WebProcess', 'GPUProcess', 'NetworkProcess', 'ModelProcess']:
+            with self.subTest(bundle=bundle):
+                lines = self.generate(bundle)
+                self.assertIn('template<> struct ArgumentCoder<WebKit::S> {', lines)
+                self.assertEqual([line for line in lines if 'WEBKIT_SHARED_EXPORT' in line], [])
+
+    def test_webkit_platform(self):
+        serialized_types, serialized_enums, _, _ = self.parse('''
+[WebKitPlatform] struct WebKit::S {
+    int value;
+}
+[WebKitPlatform] enum class WebKit::E : uint8_t {
+    A
+}
+''', 'UIProcess')
+        self.assertEqual(generate_serializers.webkit_shared_export(serialized_types[0]), 'WEBKIT_SHARED_EXPORT ')
+        self.assertEqual(generate_serializers.webkit_shared_export(serialized_enums[0]), 'WEBKIT_SHARED_EXPORT ')
+
+
 if __name__ == '__main__':
     unittest.main()
