@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("Timeline.RecordsInTimeRange");
+
+    function createTarget(fields) {
+        return Object.setPrototypeOf(fields, WI.Target.prototype);
+    }
+
+    const targetA = createTarget({identifier: "page-1", processIdentifier: "A", type: WI.TargetType.Page});
+    const targetB = createTarget({identifier: "frame-2", processIdentifier: "B", type: WI.TargetType.Frame});
+
+    let names = new Map;
+
+    function createRecord(name, target, startTime, endTime, parent) {
+        let record = new WI.ScriptTimelineRecord(target, WI.ScriptTimelineRecord.EventType.ScriptEvaluated, startTime, endTime);
+        if (parent) {
+            record.parent = parent;
+            parent.children.push(record);
+        }
+        names.set(record, name);
+        return record;
+    }
+
+    function createTimeline(records, type = WI.TimelineRecord.Type.Script) {
+        let timeline = WI.Timeline.create(type);
+        for (let record of records)
+            timeline.addRecord(record);
+        return timeline;
+    }
+
+    function expectRecords(actual, expected, message) {
+        InspectorTest.expectShallowEqual(actual.map((record) => names.get(record)), expected.map((record) => names.get(record)), message);
+    }
+
+    suite.addTestCase({
+        name: "Timeline.RecordsInTimeRange.Empty",
+        description: "Check that an empty timeline has no records in a range.",
+        async test() {
+            let timeline = createTimeline([]);
+            expectRecords(timeline.recordsInTimeRange(0, 10), [], "An empty timeline should have no records in the range.");
+            expectRecords(timeline.recordsInTimeRange(0, 10, {includeRecordBeforeStart: true, includeRecordAfterEnd: true}), [], "An empty timeline should have no record before or after the range.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.RecordsInTimeRange.OneThread",
+        description: "Check the range edges for records that do not overlap.",
+        async test() {
+            let r1 = createRecord("r1", targetA, 1, 2);
+            let r2 = createRecord("r2", targetA, 3, 4);
+            let r3 = createRecord("r3", targetA, 5, 6);
+            let timeline = createTimeline([r1, r2, r3]);
+
+            expectRecords(timeline.recordsInTimeRange(2, 5), [r1, r2, r3], "The range should include a record that ends at its start and a record that starts at its end.");
+            expectRecords(timeline.recordsInTimeRange(4.5, 4.8), [], "A range between two records should have no records.");
+            expectRecords(timeline.recordsInTimeRange(4.5, 4.8, {includeRecordBeforeStart: true}), [r2], "The record before the range should be included.");
+            expectRecords(timeline.recordsInTimeRange(4.5, 4.8, {includeRecordAfterEnd: true}), [r3], "The record after the range should be included.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.RecordsInTimeRange.Nested",
+        description: "Check that an outer record that runs at the start of the range is included, with its children.",
+        async test() {
+            let outer = createRecord("outer", targetA, 1, 10);
+            let child1 = createRecord("child1", targetA, 2, 3, outer);
+            let child2 = createRecord("child2", targetA, 4, 5, outer);
+            let grandchild = createRecord("grandchild", targetA, 4.2, 4.4, child2);
+            let next = createRecord("next", targetA, 11, 12);
+            let timeline = createTimeline([outer, child1, child2, grandchild, next]);
+            expectRecords(timeline.records, [outer, child1, child2, grandchild, next], "The records should be sorted by start time.");
+
+            expectRecords(timeline.recordsInTimeRange(6, 12), [outer, child1, child2, grandchild, next], "The outer record should be included while it runs at the start of the range.");
+            expectRecords(timeline.recordsInTimeRange(6, 12, {includeRecordBeforeStart: true}), [outer, child1, child2, grandchild, next], "The outer record should be included when the record before the range is two levels inside it.");
+            expectRecords(timeline.recordsInTimeRange(4.3, 12, {includeRecordBeforeStart: true}), [outer, child1, child2, grandchild, next], "The parent of the record before the range should be included.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.RecordsInTimeRange.OverlappingProcesses",
+        description: "Check that a long record of one process is included while the other process' records end before the range.",
+        async test() {
+            let beforeB = createRecord("beforeB", targetB, 0, 0.5);
+            let longA = createRecord("longA", targetA, 1, 10);
+            let shortB1 = createRecord("shortB1", targetB, 2, 3);
+            let shortB2 = createRecord("shortB2", targetB, 4, 5);
+            let afterB = createRecord("afterB", targetB, 11, 12);
+
+            // Each record is added when it ends.
+            let timeline = createTimeline([beforeB, shortB1, shortB2, longA, afterB]);
+            expectRecords(timeline.records, [beforeB, longA, shortB1, shortB2, afterB], "The records should be sorted by start time.");
+
+            expectRecords(timeline.recordsInTimeRange(6, 12), [longA, afterB], "The long record should be included, and the other process' records that ended before the range should not.");
+            expectRecords(timeline.recordsInTimeRange(6, 12, {includeRecordBeforeStart: true}), [beforeB, longA, afterB], "The record before the long record should be included.");
+            expectRecords(timeline.recordsInTimeRange(10, 12), [longA, afterB], "The long record should be included when it ends at the start of the range.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.RecordsInTimeRange.LongRecordAddedLate",
+        description: "Check that a long record that is added after many shorter records is sorted and included.",
+        async test() {
+            let shortRecords = [];
+            for (let i = 0; i < 25; ++i)
+                shortRecords.push(createRecord("short" + i, targetB, 0.2 + (i * 0.39), 0.25 + (i * 0.39)));
+            let longA = createRecord("longA", targetA, 0, 10);
+            let timeline = createTimeline([...shortRecords, longA]);
+            InspectorTest.expectEqual(timeline.records.length, 26, "The timeline should have every record.");
+            InspectorTest.expectEqual(timeline.records[0], longA, "The long record should be first, since it starts first.");
+
+            expectRecords(timeline.recordsInTimeRange(5, 6), [longA, shortRecords[13], shortRecords[14]], "The long record should be included with the records that start in the range.");
+            expectRecords(timeline.recordsInTimeRange(5, 6, {includeRecordBeforeStart: true}), [longA, shortRecords[13], shortRecords[14]], "The long record should be included when the record before is requested.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.RecordsInTimeRange.SameStartTime",
+        description: "Check that a child with the same start time as its parent stays after it.",
+        async test() {
+            let before = createRecord("before", targetA, 0, 0.5);
+            let parent = createRecord("parent", targetA, 1, 5);
+            let child = createRecord("child", targetA, 1, 2, parent);
+            let timeline = createTimeline([before, parent, child]);
+            expectRecords(timeline.records, [before, parent, child], "The child should stay after its parent.");
+
+            expectRecords(timeline.recordsInTimeRange(3, 6, {includeRecordBeforeStart: true}), [before, parent, child], "The parent should be included with its child and the record before.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.RecordsInTimeRange.ParentNotInTimeline",
+        description: "Check that the record before the range is kept when its parent is not in the timeline.",
+        async test() {
+            let first = createRecord("first", targetA, 0, 0.5);
+            let parentNotAdded = createRecord("parentNotAdded", targetA, 0.8, 2.5);
+            let child = createRecord("child", targetA, 1, 2, parentNotAdded);
+            let next = createRecord("next", targetA, 5, 6);
+            let timeline = createTimeline([first, child, next]);
+            InspectorTest.expectFalse(timeline.records.includes(parentNotAdded), "The parent should not be in the timeline.");
+
+            expectRecords(timeline.recordsInTimeRange(3, 6, {includeRecordBeforeStart: true}), [child, next], "The child should be the record before the range.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.RecordsInTimeRange.RecordThatEndsLater",
+        description: "Check that a record that updates dynamically is included once it ends after the start of the range.",
+        async test() {
+            let consoleTime = new WI.UserTimingTimelineRecord(WI.UserTimingTimelineRecord.EventType.ConsoleTime, "time", 0);
+            names.set(consoleTime, "consoleTime");
+            let measures = [];
+            for (let i = 1; i <= 9; ++i) {
+                let measure = new WI.UserTimingTimelineRecord(WI.UserTimingTimelineRecord.EventType.PerformanceMeasure, "measure" + i, i, null, null, {endTime: i + 0.5});
+                names.set(measure, "measure" + i);
+                measures.push(measure);
+            }
+            let timeline = createTimeline([consoleTime, ...measures], WI.TimelineRecord.Type.UserTiming);
+            InspectorTest.expectThat(consoleTime.updatesDynamically, "The console.time record should update dynamically before it ends.");
+
+            expectRecords(timeline.recordsInTimeRange(5, 6), [consoleTime, measures[4], measures[5]], "The console.time record should be included while it runs.");
+
+            consoleTime.finish(10);
+            expectRecords(timeline.recordsInTimeRange(5, 6), [consoleTime, measures[4], measures[5]], "The console.time record should be included once it ends after the start of the range.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.RecordsInTimeRange.DynamicRecordAddedLate",
+        description: "Check that a record that updates dynamically is sorted when it starts before the last record.",
+        async test() {
+            let measure = new WI.UserTimingTimelineRecord(WI.UserTimingTimelineRecord.EventType.PerformanceMeasure, "measure", 2, null, null, {endTime: 3});
+            names.set(measure, "measure");
+            let consoleTime = new WI.UserTimingTimelineRecord(WI.UserTimingTimelineRecord.EventType.ConsoleTime, "time", 1);
+            names.set(consoleTime, "consoleTime");
+            let timeline = createTimeline([measure, consoleTime], WI.TimelineRecord.Type.UserTiming);
+            expectRecords(timeline.records, [consoleTime, measure], "The records should be sorted by start time.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Timeline.RecordsInTimeRange.RenderingFrames",
+        description: "Check that rendering frames keep their arrival order, since they are looked up by their frame index.",
+        async test() {
+            let frames = [[5, 6], [7, 8], [6, 7], [1, 2]].map(([startTime, endTime], i) => {
+                let frame = new WI.RenderingFrameTimelineRecord(startTime, endTime);
+                names.set(frame, "frame" + i);
+                return frame;
+            });
+            let timeline = createTimeline(frames, WI.TimelineRecord.Type.RenderingFrame);
+            expectRecords(timeline.records, frames, "A frame that starts before the last one should stay at the end.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that WI.Timeline.prototype.recordsInTimeRange returns the records that run in the range when records overlap, nest, or arrive late.</p>
+</body>
+</html>

@@ -78,11 +78,18 @@ WI.Timeline = class Timeline extends WI.Object
     get type() { return this._type; }
     get startTime() { return this._startTime; }
     get endTime() { return this._endTime; }
-    get records() { return this._records; }
+
+    get records()
+    {
+        this._sortRecordsIfNeeded();
+        return this._records;
+    }
 
     reset(suppressEvents)
     {
         this._records = [];
+        this._recordsNeedSort = false;
+        this._maxEndTimes = [];
         this._startTime = NaN;
         this._endTime = NaN;
 
@@ -116,6 +123,8 @@ WI.Timeline = class Timeline extends WI.Object
 
     closestRecordTo(timestamp)
     {
+        this._sortRecordsIfNeeded();
+
         let lowerIndex = this._records.lowerBound(timestamp, (time, record) => time - record.endTime);
 
         let recordBefore = this._records[lowerIndex - 1];
@@ -134,16 +143,19 @@ WI.Timeline = class Timeline extends WI.Object
 
     recordsInTimeRange(startTime, endTime, {includeRecordBeforeStart, includeRecordAfterEnd} = {})
     {
-        let lowerIndex = this._records.lowerBound(startTime, (time, record) => time - record.endTime);
+        this._sortRecordsIfNeeded();
+        this._updateMaxEndTimes();
+
+        let lowerIndex = this._maxEndTimes.lowerBound(startTime);
         if (includeRecordBeforeStart && lowerIndex > 0) {
             lowerIndex--;
 
             // If the record right before is a child of the same type of record, then use the parent as the before index.
             let recordBefore = this._records[lowerIndex];
             if (recordBefore.parent && recordBefore.parent.type === recordBefore.type) {
-                lowerIndex--;
-                while (this._records[lowerIndex] !== recordBefore.parent)
-                    lowerIndex--;
+                let parentIndex = this._records.lastIndexOf(recordBefore.parent, lowerIndex);
+                if (parentIndex !== -1)
+                    lowerIndex = parentIndex;
             }
         }
 
@@ -151,7 +163,22 @@ WI.Timeline = class Timeline extends WI.Object
         if (includeRecordAfterEnd && upperIndex < this._records.length)
             ++upperIndex;
 
-        return this._records.slice(lowerIndex, upperIndex);
+        // Records of another process can end before the range while a longer record still runs. Leave them out, but
+        // keep the record before and the children of the records kept.
+        let recordsBeforeStart = [];
+        let keptRecords = new Set;
+        let startIndex = lowerIndex;
+        for (; startIndex < upperIndex && this._records[startIndex].startTime < startTime; ++startIndex) {
+            let record = this._records[startIndex];
+            if (record.endTime < startTime && !keptRecords.has(record.parent) && !(includeRecordBeforeStart && startIndex === lowerIndex))
+                continue;
+
+            recordsBeforeStart.push(record);
+            keptRecords.add(record);
+        }
+        if (recordsBeforeStart.length === startIndex - lowerIndex)
+            return this._records.slice(lowerIndex, upperIndex);
+        return recordsBeforeStart.concat(this._records.slice(startIndex, upperIndex));
     }
 
     mainThreadRecordsInTimeRange(startTime, endTime, options, recording)
@@ -201,14 +228,52 @@ WI.Timeline = class Timeline extends WI.Object
 
     _recordUpdated(event)
     {
+        // A record that updates dynamically can end later.
+        let index = this._records.lastIndexOf(event.target);
+        if (index !== -1)
+            this._maxEndTimes.length = Math.min(this._maxEndTimes.length, index);
+
         this._updateTimesIfNeeded(event.target);
+    }
+
+    _sortRecordsIfNeeded()
+    {
+        if (!this._recordsNeedSort)
+            return;
+
+        this._recordsNeedSort = false;
+        this._records.sort((a, b) => a.startTime - b.startTime);
+        this._maxEndTimes = [];
+    }
+
+    _updateMaxEndTimes()
+    {
+        // Records of different processes overlap without being nested, so end times are not sorted.
+        let maxEndTime = this._maxEndTimes.lastValue ?? -Infinity;
+        for (let i = this._maxEndTimes.length; i < this._records.length; ++i) {
+            let endTime = this._records[i].endTime;
+            // A record that has not ended yet runs through every later range.
+            if (isNaN(endTime))
+                endTime = Infinity;
+            if (endTime > maxEndTime)
+                maxEndTime = endTime;
+            this._maxEndTimes.push(maxEndTime);
+        }
     }
 
     _tryInsertingRecordInSortedOrder(record)
     {
+        // Rendering frames are looked up by `frameIndex`, so they keep their arrival order.
+        if (record.type === WI.TimelineRecord.Type.RenderingFrame) {
+            this._records.push(record);
+            return;
+        }
+
         // Fast case add to the end.
         let lastValue = this._records.lastValue;
-        if (!lastValue || lastValue.startTime < record.startTime || record.updatesDynamically) {
+        if (!lastValue || lastValue.startTime <= record.startTime || record.updatesDynamically) {
+            if (lastValue && record.startTime < lastValue.startTime)
+                this._recordsNeedSort = true;
             this._records.push(record);
             return;
         }
@@ -217,14 +282,16 @@ WI.Timeline = class Timeline extends WI.Object
         let start = this._records.length - 2;
         let end = Math.max(this._records.length - 20, 0);
         for (let i = start; i >= end; --i) {
-            if (this._records[i].startTime < record.startTime) {
+            if (this._records[i].startTime <= record.startTime) {
                 this._records.insertAtIndex(record, i + 1);
+                this._maxEndTimes.length = Math.min(this._maxEndTimes.length, i + 1);
                 return;
             }
         }
 
-        // Give up and add to the end.
+        // A long record can arrive after many shorter ones, such as a long task while another process keeps running.
         this._records.push(record);
+        this._recordsNeedSort = true;
     }
 };
 

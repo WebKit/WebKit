@@ -37,3 +37,8 @@ PASS: Without per-process data, every record but the Worker's should be a main t
 PASS: Without a recording, every record but the Worker's should be a main thread record.
 PASS: Without per-process data, every layout record should be a main thread record.
 
+-- Running test case: Timeline.MainThreadProcessRecords.LongRecordOfOneProcess
+PASS: The long record should run at the start of the range.
+PASS: The main process should keep its long record.
+PASS: Every process should count its records in the range, and not the records that ended before it.
+
