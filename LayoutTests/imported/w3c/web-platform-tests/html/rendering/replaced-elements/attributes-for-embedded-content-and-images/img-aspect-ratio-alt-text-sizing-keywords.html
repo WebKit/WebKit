@@ -1,0 +1,31 @@
+<!doctype html>
+<title>The width and height attributes do not change min-width and max-width sizing keywords on an inline image that renders alt text</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#images-3">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<meta name="assert" content="aspect-ratio does not apply to inline boxes, so the auto w / h ratio from the width and height attributes leaves min-width and max-width sizing keywords resolving as they do with CSS width and height.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="container"></div>
+<script>
+setup({ explicit_done: true });
+
+const sizings = ["min-width: min-content", "min-width: max-content", "min-width: fit-content", "max-width: min-content", "max-width: max-content", "max-width: fit-content"];
+for (const sizing of sizings) {
+  container.insertAdjacentHTML("beforeend", `<div><img class="attributes" src="error.png" alt="alt text" width="10" height="10" style="${sizing}"></div>`);
+  container.insertAdjacentHTML("beforeend", `<div><img class="css" src="error.png" alt="alt text" style="width: 10px; height: 10px; ${sizing}"></div>`);
+}
+
+onload = () => {
+  const attributes = document.querySelectorAll(".attributes");
+  const css = document.querySelectorAll(".css");
+  sizings.forEach((sizing, index) => {
+    test(() => {
+      const actual = attributes[index].getBoundingClientRect();
+      const expected = css[index].getBoundingClientRect();
+      assert_equals(actual.width, expected.width, "width");
+      assert_equals(actual.height, expected.height, "height");
+    }, `${sizing} sizes an image that renders alt text the same with the width and height attributes as with CSS width and height`);
+  });
+  done();
+};
+</script>

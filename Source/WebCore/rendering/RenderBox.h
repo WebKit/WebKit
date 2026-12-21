@@ -641,7 +641,7 @@ protected:
     bool skipContainingBlockForPercentHeightCalculation(const RenderBox& containingBlock, bool isPerpendicularWritingMode) const;
 
     NODELETE void incrementVisuallyNonEmptyPixelCountIfNeeded(const IntSize&);
-    NODELETE bool shouldIgnoreAspectRatio() const;
+    bool shouldIgnoreAspectRatio() const;
     // -webkit-fill-available always resolves through the containing-block chain (walking up to the
     // viewport if needed), so it is considered resolvable regardless of whether the immediate CB has
     // a definite block size. Only the spec stretch keyword is gated on `isBlockSizeResolvableForStretch`.

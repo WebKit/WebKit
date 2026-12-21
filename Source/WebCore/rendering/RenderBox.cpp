@@ -4894,7 +4894,7 @@ LayoutPoint RenderBox::topLeftLocationFromBlockStartRelative() const
 
 bool RenderBox::shouldIgnoreAspectRatio() const
 {
-    return !style().aspectRatio().hasRatio() || isTablePart();
+    return !style().aspectRatio().hasRatio() || isTablePart() || !preferredAspectRatio();
 }
 
 static inline bool shouldComputeLogicalWidthFromAspectRatioAndInsets(const RenderBox& renderer)

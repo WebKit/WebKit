@@ -1,0 +1,20 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+PASS min-width: min-content sizes an image that renders alt text the same with the width and height attributes as with CSS width and height
+PASS min-width: max-content sizes an image that renders alt text the same with the width and height attributes as with CSS width and height
+PASS min-width: fit-content sizes an image that renders alt text the same with the width and height attributes as with CSS width and height
+PASS max-width: min-content sizes an image that renders alt text the same with the width and height attributes as with CSS width and height
+PASS max-width: max-content sizes an image that renders alt text the same with the width and height attributes as with CSS width and height
+PASS max-width: fit-content sizes an image that renders alt text the same with the width and height attributes as with CSS width and height
+
