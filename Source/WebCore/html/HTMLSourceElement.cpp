@@ -30,7 +30,6 @@
 #include "ElementInlines.h"
 #include "Event.h"
 #include "EventNames.h"
-#include "HTMLImageElement.h"
 #include "HTMLNames.h"
 #include "HTMLPictureElement.h"
 #include "HTMLSrcsetParser.h"
@@ -88,16 +87,8 @@ Node::NeedsPostConnectionSteps HTMLSourceElement::insertionSteps(InsertionType i
             modelElement->sourcesChanged();
         else
 #endif
-        if (RefPtr pictureElement = dynamicDowncast<HTMLPictureElement>(*parent)) {
-            // The new source element only is a relevant mutation if it precedes any img element.
-            m_shouldCallSourcesChanged = true;
-            for (const Node* node = previousSibling(); node; node = node->previousSibling()) {
-                if (is<HTMLImageElement>(*node))
-                    m_shouldCallSourcesChanged = false;
-            }
-            if (m_shouldCallSourcesChanged)
-                pictureElement->sourcesChanged();
-        }
+        if (RefPtr pictureElement = dynamicDowncast<HTMLPictureElement>(*parent))
+            pictureElement->sourceChanged(*this);
     }
     return NeedsPostConnectionSteps::No;
 }
@@ -109,17 +100,11 @@ void HTMLSourceElement::removingSteps(RemovalType removalType, ContainerNode& ol
 #if ENABLE(VIDEO)
         if (RefPtr medialElement = dynamicDowncast<HTMLMediaElement>(oldParentOfRemovedTree))
             medialElement->sourceWasRemoved(*this);
-        else
 #endif
 #if ENABLE(MODEL_ELEMENT)
         if (RefPtr model = dynamicDowncast<HTMLModelElement>(oldParentOfRemovedTree))
             model->sourcesChanged();
-        else
 #endif
-        if (m_shouldCallSourcesChanged) {
-            downcast<HTMLPictureElement>(oldParentOfRemovedTree).sourcesChanged();
-            m_shouldCallSourcesChanged = false;
-        }
     }
 }
 
@@ -145,25 +130,8 @@ void HTMLSourceElement::movingSteps(MovingType movingType, ContainerNode& oldPar
         newModelElement->sourcesChanged();
 #endif
 
-    RefPtr oldParentPicture = dynamicDowncast<HTMLPictureElement>(oldParent);
-    RefPtr parentPicture = dynamicDowncast<HTMLPictureElement>(newParent);
-
-    m_shouldCallSourcesChanged = false;
-    if (parentPicture) {
-        m_shouldCallSourcesChanged = true;
-        for (const Node* node = previousSibling(); node; node = node->previousSibling()) {
-            if (is<HTMLImageElement>(*node)) {
-                m_shouldCallSourcesChanged = false;
-                break;
-            }
-        }
-    }
-
-    if (oldParentPicture)
-        oldParentPicture->sourcesChanged();
-
-    if (parentPicture && parentPicture != oldParentPicture && m_shouldCallSourcesChanged)
-        parentPicture->sourcesChanged();
+    if (RefPtr parentPicture = dynamicDowncast<HTMLPictureElement>(newParent))
+        parentPicture->sourceChanged(*this);
 }
 
 void HTMLSourceElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
@@ -210,8 +178,8 @@ void HTMLSourceElement::attributeChanged(const QualifiedName& name, const AtomSt
     switch (name.nodeName()) {
     case AttributeNames::typeAttr: {
         RefPtr parent = parentElement();
-        if (m_shouldCallSourcesChanged && parent)
-            downcast<HTMLPictureElement>(*parent).sourcesChanged();
+        if (RefPtr parentPicture = dynamicDowncast<HTMLPictureElement>(parent))
+            parentPicture->sourceChanged(*this);
 #if ENABLE(MODEL_ELEMENT)
         if (RefPtr parentModelElement = dynamicDowncast<HTMLModelElement>(parent.get()))
             parentModelElement->sourcesChanged();
@@ -224,8 +192,8 @@ void HTMLSourceElement::attributeChanged(const QualifiedName& name, const AtomSt
         if (name == mediaAttr)
             m_cachedParsedMediaAttribute = std::nullopt;
         RefPtr parent = parentElement();
-        if (m_shouldCallSourcesChanged && parent)
-            downcast<HTMLPictureElement>(*parent).sourcesChanged();
+        if (RefPtr parentPicture = dynamicDowncast<HTMLPictureElement>(parent))
+            parentPicture->sourceChanged(*this);
 #if ENABLE(MODEL_ELEMENT)
         if (name == mediaAttr) {
             if (RefPtr parentModelElement = dynamicDowncast<HTMLModelElement>(parent.get()))

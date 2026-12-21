@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<title>Source attribute changes are relevant mutations for every img that follows the source</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/images.html#relevant-mutations">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="container"></div>
+<script>
+const container = document.getElementById("container");
+
+async function setup(t, markup) {
+  container.innerHTML = `<picture>${markup}</picture>`;
+  t.add_cleanup(() => container.replaceChildren());
+  await Promise.resolve();
+  const picture = container.firstElementChild;
+  return {
+    picture,
+    source: picture.querySelector("source"),
+    imgs: Array.from(picture.querySelectorAll("img")),
+  };
+}
+
+promise_test(async t => {
+  const { source, imgs: [img1, img2] } = await setup(t,
+    `<img src="data:,img1"><source><img src="data:,img2">`);
+  assert_equals(img1.currentSrc, "data:,img1", "img1 initial");
+  assert_equals(img2.currentSrc, "data:,img2", "img2 initial");
+
+  source.srcset = "data:,s1";
+  await Promise.resolve();
+  assert_equals(img1.currentSrc, "data:,img1", "img1 is unaffected by a source that follows it");
+  assert_equals(img2.currentSrc, "data:,s1", "img2 selects the source that precedes it");
+}, "Setting srcset on a source between two img elements updates the second img");
+
+promise_test(async t => {
+  const { source, imgs: [img1, img2] } = await setup(t,
+    `<img src="data:,img1"><source srcset="data:,s1"><img src="data:,img2">`);
+  assert_equals(img2.currentSrc, "data:,s1", "img2 initial");
+
+  source.removeAttribute("srcset");
+  await Promise.resolve();
+  assert_equals(img1.currentSrc, "data:,img1", "img1 is unaffected by a source that follows it");
+  assert_equals(img2.currentSrc, "data:,img2", "img2 falls back to its src");
+}, "Removing srcset from a source between two img elements updates the second img");
+
+promise_test(async t => {
+  const { source, imgs: [img1, img2] } = await setup(t,
+    `<img src="data:,img1"><source media="not all" srcset="data:,s1"><img src="data:,img2">`);
+  assert_equals(img2.currentSrc, "data:,img2", "img2 initial");
+
+  source.media = "all";
+  await Promise.resolve();
+  assert_equals(img1.currentSrc, "data:,img1", "img1 is unaffected by a source that follows it");
+  assert_equals(img2.currentSrc, "data:,s1", "img2 selects the source that precedes it");
+}, "Changing media on a source between two img elements updates the second img");
+
+promise_test(async t => {
+  const { source, imgs: [img1, img2] } = await setup(t,
+    `<img src="data:,img1"><source type="image/x-unsupported" srcset="data:,s1"><img src="data:,img2">`);
+  assert_equals(img2.currentSrc, "data:,img2", "img2 initial");
+
+  source.removeAttribute("type");
+  await Promise.resolve();
+  assert_equals(img1.currentSrc, "data:,img1", "img1 is unaffected by a source that follows it");
+  assert_equals(img2.currentSrc, "data:,s1", "img2 selects the source that precedes it");
+}, "Removing type from a source between two img elements updates the second img");
+
+promise_test(async t => {
+  const { source, imgs: [img0, img1] } = await setup(t,
+    `<img src="data:,img0"><source><img src="data:,img1">`);
+  assert_equals(img1.currentSrc, "data:,img1", "img1 initial");
+
+  img0.remove();
+  source.srcset = "data:,s1";
+  await Promise.resolve();
+  assert_equals(img1.currentSrc, "data:,s1", "img1 selects the source that precedes it");
+}, "Setting srcset on a source after the preceding img is removed updates the following img");
+
+promise_test(async t => {
+  const { picture, source, imgs: [imgA, imgB] } = await setup(t,
+    `<img src="data:,imgA"><source><img src="data:,imgB">`);
+  assert_equals(imgA.currentSrc, "data:,imgA", "imgA initial");
+  assert_equals(imgB.currentSrc, "data:,imgB", "imgB initial");
+
+  picture.moveBefore(imgA, null);
+  await Promise.resolve();
+  source.srcset = "data:,s1";
+  await Promise.resolve();
+  assert_equals(imgA.currentSrc, "data:,s1", "imgA selects the source that now precedes it");
+  assert_equals(imgB.currentSrc, "data:,s1", "imgB selects the source that precedes it");
+}, "Setting srcset on a source after the preceding img is moved after it updates every img");
+
+promise_test(async t => {
+  const { picture, imgs: [img1, img2] } = await setup(t,
+    `<img src="data:,img1"><img src="data:,img2">`);
+  assert_equals(img2.currentSrc, "data:,img2", "img2 initial");
+
+  const source = document.createElement("source");
+  source.srcset = "data:,s1";
+  picture.insertBefore(source, img2);
+  await Promise.resolve();
+  assert_equals(img1.currentSrc, "data:,img1", "img1 is unaffected by a source that follows it");
+  assert_equals(img2.currentSrc, "data:,s1", "img2 selects the inserted source");
+}, "Inserting a source between two img elements updates the second img");
+
+promise_test(async t => {
+  const { source, imgs: [img1, img2] } = await setup(t,
+    `<img src="data:,img1"><source srcset="data:,s1"><img src="data:,img2">`);
+  assert_equals(img2.currentSrc, "data:,s1", "img2 initial");
+
+  source.remove();
+  await Promise.resolve();
+  assert_equals(img1.currentSrc, "data:,img1", "img1 is unaffected by a source that followed it");
+  assert_equals(img2.currentSrc, "data:,img2", "img2 falls back to its src");
+}, "Removing a source from between two img elements updates the second img");
+
+promise_test(async t => {
+  const { picture, source, imgs: [imgA, imgB] } = await setup(t,
+    `<source srcset="data:,s1"><img src="data:,imgA"><img src="data:,imgB">`);
+  assert_equals(imgA.currentSrc, "data:,s1", "imgA initial");
+  assert_equals(imgB.currentSrc, "data:,s1", "imgB initial");
+
+  picture.moveBefore(source, imgB);
+  await Promise.resolve();
+  assert_equals(imgA.currentSrc, "data:,imgA", "imgA falls back to its src");
+  assert_equals(imgB.currentSrc, "data:,s1", "imgB still selects the source");
+
+  picture.moveBefore(source, imgA);
+  await Promise.resolve();
+  assert_equals(imgA.currentSrc, "data:,s1", "imgA selects the source again");
+  assert_equals(imgB.currentSrc, "data:,s1", "imgB still selects the source");
+}, "Moving a source within the picture updates the img elements it moves past");
+</script>
