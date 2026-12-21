@@ -2216,9 +2216,9 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
     auto treatAsReplaced = [&] {
         // FIXME: Account for block-flow in flexible boxes.
         // https://bugs.webkit.org/show_bug.cgi?id=46418
-        auto& parent = *this->parent();
-        bool inVerticalBox = parent.isRenderDeprecatedFlexibleBox() && (parent.style().boxOrient() == BoxOrient::Vertical);
-        bool stretching = (parent.style().boxAlign() == BoxAlignment::Stretch);
+        CheckedRef parent = *this->parent();
+        bool inVerticalBox = parent->isRenderDeprecatedFlexibleBox() && (parent->style().boxOrient() == BoxOrient::Vertical);
+        bool stretching = (parent->style().boxAlign() == BoxAlignment::Stretch);
         auto isReplaced = is<RenderReplaced>(*this) && (!inVerticalBox || !stretching);
         if (!isReplaced)
             return false;
@@ -2244,8 +2244,8 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
         return;
     }
 
-    const RenderBoxModelObject& containingBlock = *this->containingBlock();
-    bool hasPerpendicularContainingBlock = containingBlock.isHorizontalWritingMode() != isHorizontalWritingMode();
+    CheckedRef<const RenderBoxModelObject> containingBlock = *this->containingBlock();
+    bool hasPerpendicularContainingBlock = containingBlock->isHorizontalWritingMode() != isHorizontalWritingMode();
 
     // Width calculations
     auto logicalWidth = [&] {
@@ -2284,7 +2284,7 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
         auto containerLogicalWidthForAutoMargins = containerLogicalWidth;
         if (CheckedPtr block = dynamicDowncast<RenderBlock>(containingBlock); block && avoidsFloats() && block->containsFloats())
             containerLogicalWidthForAutoMargins = block->availableLogicalWidthForLine(logicalTop(), availableLogicalHeight(AvailableLogicalHeightType::IncludeMarginBorderPadding));
-        bool hasInvertedDirection = containingBlock.writingMode().isInlineOpposing(writingMode());
+        bool hasInvertedDirection = containingBlock->writingMode().isInlineOpposing(writingMode());
         computeInlineDirectionMargins(containingBlock, containerLogicalWidth, containerLogicalWidthForAutoMargins, computedValues.extent,
             hasInvertedDirection ? computedValues.margins.end : computedValues.margins.start,
             hasInvertedDirection ? computedValues.margins.start : computedValues.margins.end);
@@ -2298,7 +2298,7 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
             return true;
 #if ENABLE(MATHML)
         // RenderMathMLBlocks take the size of their content so we must not adjust the margin to fill the container size.
-        if (containingBlock.isRenderMathMLBlock())
+        if (containingBlock->isRenderMathMLBlock())
             return true;
 #endif
         if (hasPerpendicularContainingBlock)
@@ -2311,7 +2311,8 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
         // rather than by adjusting a margin, leaving the used margins at their specified values.
         // https://drafts.csswg.org/css-align-3/#justify-block
         if (is<RenderBlockFlow>(containingBlock) && !isAnonymous()) {
-            if (!style().justifySelf().resolve(&containingBlock.style()).isNormalStretchOrLegacy())
+            // style() returns members of this renderer and of containingBlock, which is protected above.
+            SUPPRESS_UNCHECKED_ARG if (!style().justifySelf().resolve(&containingBlock->style()).isNormalStretchOrLegacy())
                 return true;
         }
 
@@ -2319,7 +2320,7 @@ void RenderBox::computeLogicalWidth(LogicalExtentComputedValues& computedValues)
     };
     if (!shouldIgnoreOverconstrainedMargin()) {
         auto availableSpaceForMargin = containerLogicalWidth - computedValues.extent;
-        bool hasInvertedDirection = containingBlock.writingMode().isInlineOpposing(writingMode());
+        bool hasInvertedDirection = containingBlock->writingMode().isInlineOpposing(writingMode());
         if (hasInvertedDirection)
             computedValues.margins.start = availableSpaceForMargin - computedValues.margins.end;
         else
@@ -2889,7 +2890,7 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
         return computedValues;
     }
 
-    auto& parent = *this->parent();
+    CheckedRef parent = *this->parent();
 
     // Context here refers to the general term and not necessarily a formatting context
     // since, for example, we might compute the logical height from the aspect ratio.
@@ -2998,9 +2999,9 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
     computedValues.extent = usedLogicalHeight();
 
     auto computeMargins = [&] {
-        auto& containingBlock = *this->containingBlock();
-        bool hasPerpendicularContainingBlock = containingBlock.isHorizontalWritingMode() != isHorizontalWritingMode();
-        bool shouldFlipBeforeAfter = hasPerpendicularContainingBlock ? shouldFlipBeforeAfterMargins(containingBlock.writingMode(), writingMode()) : containingBlock.writingMode().isBlockOpposing(writingMode());
+        CheckedRef containingBlock = *this->containingBlock();
+        bool hasPerpendicularContainingBlock = containingBlock->isHorizontalWritingMode() != isHorizontalWritingMode();
+        bool shouldFlipBeforeAfter = hasPerpendicularContainingBlock ? shouldFlipBeforeAfterMargins(containingBlock->writingMode(), writingMode()) : containingBlock->writingMode().isBlockOpposing(writingMode());
         auto marginBefore = shouldFlipBeforeAfter ? computedValues.margins.after : computedValues.margins.before;
         auto marginAfter = shouldFlipBeforeAfter ? computedValues.margins.before : computedValues.margins.after;
 
@@ -3021,7 +3022,7 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
         if (isDocumentElementRenderer())
             return true;
         auto* documentElementRenderer = document().documentElement()->renderer();
-        return isBody() && &parent == documentElementRenderer && documentElementRenderer->style().logicalHeight().isPercentOrCalculated();
+        return isBody() && parent.ptr() == documentElementRenderer && documentElementRenderer->style().logicalHeight().isPercentOrCalculated();
     };
     if (stretchesToViewport() || paginatedContentNeedsBaseHeight()) {
         auto margins = collapsedMarginBefore() + collapsedMarginAfter();

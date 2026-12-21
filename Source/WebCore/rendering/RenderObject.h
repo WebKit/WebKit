@@ -764,7 +764,7 @@ public:
     RenderElement* container(const RenderLayerModelObject* repaintContainer, bool& repaintContainerSkipped) const;
     bool isAncestorContainerOfRenderer(const RenderObject&) const;
 
-    RenderElement* markContainingBlocksForLayout(RenderElement* layoutRoot = nullptr);
+    CheckedPtr<RenderElement> markContainingBlocksForLayout(RenderElement* layoutRoot = nullptr);
     inline void setNeedsLayout(MarkingBehavior = MarkingBehavior::ContainingBlockChain);
     enum class HadSkippedLayout { No, Yes };
     void clearNeedsLayout(HadSkippedLayout = HadSkippedLayout::No);

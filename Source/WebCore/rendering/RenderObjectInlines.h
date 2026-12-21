@@ -93,7 +93,7 @@ inline void RenderObject::setNeedsLayout(MarkingBehavior markParents)
         notifyInspectorOfLayoutInvalidate();
     m_stateBitfields.setFlag(StateFlag::NeedsLayout);
     if (markParents == MarkingBehavior::ContainingBlockChain)
-        scheduleLayout(CheckedPtr { markContainingBlocksForLayout() });
+        scheduleLayout(markContainingBlocksForLayout());
     if (hasLayer())
         setLayerNeedsFullRepaint();
 }

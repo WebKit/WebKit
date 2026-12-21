@@ -669,14 +669,14 @@ public:
 
     // Gets the nearest enclosing positioned ancestor layer (also includes
     // the <html> layer and the root layer).
-    RenderLayer* enclosingAncestorForPosition(Style::PositionType) const;
+    CheckedPtr<RenderLayer> enclosingAncestorForPosition(Style::PositionType) const;
     
     RenderLayer* enclosingLayerInContainingBlockOrder() const;
     WEBCORE_EXPORT RenderLayer* enclosingContainingBlockLayer(CrossFrameBoundaries) const;
     NODELETE RenderLayer* enclosingFrameRenderLayer() const;
 
     // The layer relative to which clipping rects for this layer are computed.
-    RenderLayer* clippingRootForPainting() const;
+    CheckedPtr<RenderLayer> clippingRootForPainting() const;
 
     NODELETE RenderLayer* enclosingOverflowClipLayer(IncludeSelfOrNot) const;
     // Like enclosingOverflowClipLayer(), but skips single-axis scroll containers that don't scroll in the given axis.
@@ -1322,7 +1322,7 @@ private:
     void collectAXCustomColorBackdropsForFragments(PaintPhase, const LayerFragments&, GraphicsContext&, const LayerPaintingInfo&, OptionSet<PaintBehavior>);
 #endif
 
-    RenderLayer* transparentPaintingAncestor(const LayerPaintingInfo&);
+    CheckedPtr<RenderLayer> transparentPaintingAncestor(const LayerPaintingInfo&);
     void beginTransparencyLayers(GraphicsContext&, const LayerPaintingInfo&, const LayoutRect& dirtyRect);
     NODELETE bool blendModeAppliesToSVGRootContentsOnly() const;
 

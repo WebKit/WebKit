@@ -2566,9 +2566,9 @@ bool RenderLayer::ancestorLayerIsInContainingBlockChain(const RenderLayer& ances
     return false;
 }
 
-RenderLayer* RenderLayer::enclosingAncestorForPosition(Style::PositionType position) const
+CheckedPtr<RenderLayer> RenderLayer::enclosingAncestorForPosition(Style::PositionType position) const
 {
-    auto* curr = parent();
+    CheckedPtr curr = parent();
     while (curr && !isContainerForPositioned(*curr, position, establishesTopLayer()))
         curr = curr->parent();
 
@@ -2820,7 +2820,7 @@ bool RenderLayer::hasAncestorWithFilterOutsets() const
     return false;
 }
 
-RenderLayer* RenderLayer::clippingRootForPainting() const
+CheckedPtr<RenderLayer> RenderLayer::clippingRootForPainting() const
 {
     if (isComposited()) {
         return const_cast<RenderLayer*>(this);
@@ -2829,18 +2829,18 @@ RenderLayer* RenderLayer::clippingRootForPainting() const
     if (paintsIntoProvidedBacking())
         return backingProviderLayer();
 
-    const RenderLayer* current = this;
+    CheckedPtr current = const_cast<RenderLayer*>(this);
     while (current) {
         if (current->isRenderViewLayer())
-            return const_cast<RenderLayer*>(current);
+            return current;
 
         current = current->paintOrderParent();
         ASSERT(current);
         if (current->transform() || compositedWithOwnBackingStore(*current))
-            return const_cast<RenderLayer*>(current);
+            return current;
 
         if (renderer().settings().css3DTransformBackfaceVisibilityInteroperabilityEnabled() && current->participatesInPreserve3D() && current->renderer().style().backfaceVisibility() == BackfaceVisibility::Hidden)
-            return const_cast<RenderLayer*>(current);
+            return current;
 
         if (current->paintsIntoProvidedBacking())
             return current->backingProviderLayer();
@@ -2865,11 +2865,11 @@ bool RenderLayer::cannotBlitToWindow() const
     return protect(parent())->cannotBlitToWindow();
 }
 
-RenderLayer* RenderLayer::transparentPaintingAncestor(const LayerPaintingInfo& info)
+CheckedPtr<RenderLayer> RenderLayer::transparentPaintingAncestor(const LayerPaintingInfo& info)
 {
     if (this == info.rootLayer || isComposited() || paintsIntoProvidedBacking() || isCanvasDrawable())
         return nullptr;
-    for (auto* ancestor = parent(); ancestor; ancestor = ancestor->parent()) {
+    for (CheckedPtr ancestor = parent(); ancestor; ancestor = ancestor->parent()) {
         if (ancestor->isStackingContext()) {
             if (ancestor->isComposited() || ancestor->paintsIntoProvidedBacking())
                 return nullptr;
@@ -6271,7 +6271,9 @@ LayoutRect RenderLayer::calculateLayerBounds(const RenderLayer* ancestorLayer, c
             return infiniteRect;
 
         // FIXME: border-radius not accounted for.
-        CheckedPtr<const RenderLayer> clippingRootLayer = flags & UseLocalClipRectExcludingCompositingIfPossible ? this : clippingRootForPainting();
+        CheckedPtr<const RenderLayer> clippingRootLayer = this;
+        if (!(flags & UseLocalClipRectExcludingCompositingIfPossible))
+            clippingRootLayer = clippingRootForPainting();
         LayoutSize offsetFromRoot = offsetFromAncestor(clippingRootLayer.get());
         LayoutRect clipRect = clipRectRelativeToAncestor(clippingRootLayer.get(), offsetFromRoot, infiniteRect);
         if (clipRect.isInfinite())

@@ -705,7 +705,7 @@ void StyleChangeInvalidation::invalidateContainingBlockForPositionChange(const S
             // current containing block chain for preferred widths recalculation.
             box->setNeedsLayoutAndInvalidateContentLogicalWidths();
         } else
-            box->scheduleLayout(protect(box->markContainingBlocksForLayout()));
+            box->scheduleLayout(box->markContainingBlocksForLayout());
 
         auto parentNeedsLayout = [&] {
             if (oldStyle.position() != Style::PositionType::Static && newStyle.hasOutOfFlowPosition())
@@ -1427,7 +1427,7 @@ void StyleChangeInvalidation::invalidateAsOutOfFlowOrFloatingBoxAfterChange(cons
     // setNeedsLayout() doesn't mark the containing blocks when the box already needed layout, for example because it was
     // marked before going out of flow, and a position change can change them.
     if (oldStyle.position() != newStyle->position())
-        box->scheduleLayout(protect(box->markContainingBlocksForLayout()));
+        box->scheduleLayout(box->markContainingBlocksForLayout());
 
     // shape-outside only applies to floats.
     updateShapeOutside(&oldStyle);

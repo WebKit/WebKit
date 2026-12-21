@@ -1197,7 +1197,7 @@ void RenderElement::setContainingBlockNeedsLayoutForOverflowChange()
         return;
     InspectorInstrumentation::willInvalidateLayout(*containingBlock);
     containingBlock->setNeedsSimplifiedNormalFlowLayoutBit(true);
-    scheduleLayout(protect(containingBlock->markContainingBlocksForLayout()));
+    scheduleLayout(containingBlock->markContainingBlocksForLayout());
 }
 
 void RenderElement::setNeedsLayoutForOverflowChange()
@@ -1214,7 +1214,7 @@ void RenderElement::setNeedsLayoutForOverflowChange()
         return;
     InspectorInstrumentation::willInvalidateLayout(*this);
     setNeedsSimplifiedNormalFlowLayoutBit(true);
-    scheduleLayout(protect(markContainingBlocksForLayout()));
+    scheduleLayout(markContainingBlocksForLayout());
     if (hasLayer())
         setLayerNeedsFullRepaint();
 }

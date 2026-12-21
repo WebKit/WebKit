@@ -219,13 +219,13 @@ RenderMultiColumnFlow* RenderBlockFlow::multiColumnFlowSlowCase() const
     return rareBlockFlowData()->m_multiColumnFlow.get();
 }
 
-RenderBlockFlow* RenderBlockFlow::previousSiblingWithOverhangingFloats(bool& parentHasFloats) const
+CheckedPtr<RenderBlockFlow> RenderBlockFlow::previousSiblingWithOverhangingFloats(bool& parentHasFloats) const
 {
     // Attempt to locate a previous sibling with overhanging floats. We skip any elements that are
     // out of flow (like floating/positioned elements), and we also skip over any objects that may have shifted
     // to avoid floats.
     parentHasFloats = false;
-    for (RenderObject* sibling = previousSibling(); sibling; sibling = sibling->previousSibling()) {
+    for (CheckedPtr sibling = previousSibling(); sibling; sibling = sibling->previousSibling()) {
         if (auto* siblingBlock = dynamicDowncast<RenderBlockFlow>(*sibling)) {
             if (!siblingBlock->avoidsFloats())
                 return siblingBlock;
@@ -1118,41 +1118,41 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
     maxFloatLogicalBottom = 0;
 
     CheckedRef layoutContext = this->layoutContext();
-    RenderBox* next = firstChildBox();
+    CheckedPtr next = firstChildBox();
 
     while (next) {
-        RenderBox& child = *next;
-        next = child.nextSiblingBox();
+        CheckedRef child = next.releaseNonNull();
+        next = child->nextSiblingBox();
 
-        if (child.isExcludedFromNormalLayout())
+        if (child->isExcludedFromNormalLayout())
             continue; // Skip this child, since it will be positioned by the specialized subclass (fieldsets and ruby runs).
 
         if (layoutContext->isSkippedContentForLayout(child) && !(isRenderMultiColumnFlow() || multiColumnFlow())) {
-            ASSERT(child.isColumnSpanner());
+            ASSERT(child->isColumnSpanner());
 
-            child.clearNeedsLayout();
-            child.clearNeedsLayoutForSkippedContent();
+            child->clearNeedsLayout();
+            child->clearNeedsLayoutForSkippedContent();
             continue;
         }
 
         updateBlockChildDirtyBitsBeforeLayout(relayoutChildren, child);
 
-        if (child.isOutOfFlowPositioned()) {
+        if (child->isOutOfFlowPositioned()) {
             if (relayoutChildren == RelayoutChildren::Yes && PositionedLayoutConstraints::alignmentDependsOnStaticPositionRectangleSize(child))
-                child.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-            protect(child.containingBlock())->addOutOfFlowBox(child);
+                child->setChildNeedsLayout(MarkingBehavior::OnlyThis);
+            protect(child->containingBlock())->addOutOfFlowBox(child);
             adjustOutOfFlowBlock(child, marginInfo);
             continue;
         }
-        if (child.isFloating()) {
+        if (child->isFloating()) {
             auto markSiblingsIfIntrudingForLayout = [&] {
                 // Let's find out if this float box is (was) intruding to sibling boxes and mark them for layout accordingly. 
-                if (!child.selfNeedsLayout() || !child.everHadLayout()) {
+                if (!child->selfNeedsLayout() || !child->everHadLayout()) {
                     // At this point the float list is purged, we can't check whether
                     // this is a new or an existing float in this block container.
                     return;
                 }
-                for (CheckedPtr nextSibling = child.nextSibling(); nextSibling; nextSibling = nextSibling->nextSibling()) {
+                for (CheckedPtr nextSibling = child->nextSibling(); nextSibling; nextSibling = nextSibling->nextSibling()) {
                     CheckedPtr block = dynamicDowncast<RenderBlockFlow>(*nextSibling);
                     if (!block)
                         continue;
@@ -1163,11 +1163,11 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
                 }
             };
             LineClampUpdater::setIsForcedHidden(child, LineClampUpdater::isAfterClampPoint(child));
-            if (child.isForceHiddenByLineClamp()) {
+            if (child->isForceHiddenByLineClamp()) {
                 LineClampUpdater::skipLayoutForForcedHidden(child);
                 continue;
             }
-            child.setIsClippedByLineClamp(LineClampUpdater::isInsideLineClampContainer(child));
+            child->setIsClippedByLineClamp(LineClampUpdater::isInsideLineClampContainer(child));
             markSiblingsIfIntrudingForLayout();
             insertFloatingBoxAndMarkForLayout(child, marginInfo);
             continue;
@@ -1177,7 +1177,7 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
         layoutBlockChild(child, marginInfo, previousFloatLogicalBottom, maxFloatLogicalBottom);
 
         // What follows this child is after the clamp point.
-        if (auto* layoutState = view().frameView().layoutContext().layoutState(); layoutState && layoutState->lineClamp() && layoutState->lineClamp()->clampAfterBox == &child)
+        if (auto* layoutState = view().frameView().layoutContext().layoutState(); layoutState && layoutState->lineClamp() && layoutState->lineClamp()->clampAfterBox == child.ptr())
             layoutState->setLineClamp(RenderLayoutState::LineClamp { 0, layoutState->lineClamp()->shouldDiscardOverflow, { }, false, false, layoutState->lineClamp()->shouldTrimEndAtClampPoint });
     }
     
@@ -2706,7 +2706,7 @@ bool RenderBlockFlow::containsFloats() const
 
 bool RenderBlockFlow::containsFloat(const RenderBox& renderer) const
 {
-    return m_placedFloats && m_placedFloats->contains(renderer.layoutBox());
+    return m_placedFloats && m_placedFloats->contains(protect(renderer.layoutBox()));
 }
 
 bool RenderBlockFlow::subtreeContainsFloat(const RenderBox& renderer) const

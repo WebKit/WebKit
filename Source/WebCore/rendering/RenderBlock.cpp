@@ -246,7 +246,7 @@ bool RenderBlock::childrenPreventSelfCollapsing() const
 {
     // Whether or not we collapse is dependent on whether all our normal flow children
     // are also self-collapsing.
-    for (RenderBox* child = firstChildBox(); child; child = child->nextSiblingBox()) {
+    for (CheckedPtr child = firstChildBox(); child; child = child->nextSiblingBox()) {
         if (child->isFloatingOrOutOfFlowPositioned())
             continue;
         if (!child->isSelfCollapsingBlock())
@@ -488,7 +488,7 @@ void RenderBlock::restoreLayoutBitsAfterInterleavedLayout()
         CheckedRef container = renderBlock;
         container->restoreNeedsLayoutState(*needsLayoutState);
         // The ancestors were laid out during the interleaved layout.
-        container->scheduleLayout(protect(container->markContainingBlocksForLayout()));
+        container->scheduleLayout(container->markContainingBlocksForLayout());
     }
 }
 
@@ -1479,7 +1479,7 @@ void RenderBlock::clearPercentHeightDescendantsFrom(RenderBox& parent)
     if (!percentHeightContainerMap)
         return;
 
-    for (RenderObject* child = parent.firstChild(); child; child = child->nextInPreOrder(&parent)) {
+    for (CheckedPtr child = parent.firstChild(); child; child = child->nextInPreOrder(&parent)) {
         if (CheckedPtr box = dynamicDowncast<RenderBox>(*child))
             removeFromTrackedRendererMaps(*box);
     }
@@ -1487,7 +1487,7 @@ void RenderBlock::clearPercentHeightDescendantsFrom(RenderBox& parent)
 
 bool RenderBlock::isContainingBlockAncestorFor(RenderObject& renderer) const
 {
-    for (const auto* ancestor = renderer.containingBlock(); ancestor; ancestor = ancestor->containingBlock()) {
+    for (CheckedPtr ancestor = renderer.containingBlock(); ancestor; ancestor = ancestor->containingBlock()) {
         if (ancestor == this)
             return true;
     }

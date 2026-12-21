@@ -597,13 +597,14 @@ void RenderObject::scheduleLayout(RenderElement* layoutRoot)
         protect(layoutRoot->view().frameView().layoutContext())->scheduleSubtreeLayout(*layoutRoot);
 }
 
-RenderElement* RenderObject::markContainingBlocksForLayout(RenderElement* layoutRoot)
+CheckedPtr<RenderElement> RenderObject::markContainingBlocksForLayout(RenderElement* layoutRoot)
 {
     ASSERT(!isSetNeedsLayoutForbidden());
     if (is<RenderView>(*this))
         return downcast<RenderElement>(this);
 
-    auto* ancestor = container();
+    // Marking containing blocks only sets layout bits and cannot destroy renderers.
+    SUPPRESS_UNCHECKED_LOCAL auto* ancestor = container();
 
     bool simplifiedNormalFlowLayout = needsSimplifiedNormalFlowLayout() && !selfNeedsLayout() && !normalChildNeedsLayout();
     bool hasOutOfFlowPosition = isOutOfFlowPositioned();
@@ -614,7 +615,8 @@ RenderElement* RenderObject::markContainingBlocksForLayout(RenderElement* layout
 
         // Don't mark the outermost object of an unrooted subtree. That object will be
         // marked when the subtree is added to the document.
-        auto* container = ancestor->container();
+        // Marking containing blocks only sets layout bits and cannot destroy renderers.
+        SUPPRESS_UNCHECKED_LOCAL auto* container = ancestor->container();
         if (!container && !ancestor->isRenderView()) {
             // Internal render tree shuffle.
             return { };
@@ -652,7 +654,8 @@ RenderElement* RenderObject::markContainingBlocksForLayout(RenderElement* layout
         } else if (isLayoutBoundary(*ancestor))
             return ancestor;
 
-        if (auto* renderGrid = dynamicDowncast<RenderGrid>(container); renderGrid && renderGrid->isExtrinsicallySized())
+        // Marking containing blocks only sets layout bits and cannot destroy renderers.
+        if (SUPPRESS_UNCHECKED_LOCAL auto* renderGrid = dynamicDowncast<RenderGrid>(container); renderGrid && renderGrid->isExtrinsicallySized())
             simplifiedNormalFlowLayout = true;
 
         hasOutOfFlowPosition = ancestor->isOutOfFlowPositioned();
