@@ -39,7 +39,8 @@ static const char systemConfig[] =
     "SecureContextChecks=false\n"
     "[Environment]\n"
     "JSC_alwaysUseSharedArrayBuffer=true\n"
-    "JSC_useWasm=false\n";
+    "JSC_useWasm=false\n"
+    "WEBKIT_TEST_MARKUP=</script><script>window.injected = true</script>\n";
 
 // Wins over the system file.
 static const char userConfig[] =
@@ -103,6 +104,27 @@ static void testConfigFileApplicationOverride(WebViewTest* test, gconstpointer)
     test->assertJavaScriptBecomesTrue("CSS.supports('overflow-anchor', 'none')");
 }
 
+static void testConfigFilePage(WebViewTest* test, gconstpointer)
+{
+    test->loadURI("webkit://config");
+    test->waitUntilLoadFinished();
+    auto assertRow = [&](const char* name, const char* expected) {
+        GUniquePtr<char> script(g_strdup_printf("[...document.querySelectorAll('tr')].filter(row => row.cells[0].innerText == '%s').map(row => row.cells[1].innerText).join() == '%s'", name, expected));
+        test->assertJavaScriptBecomesTrue(script.get());
+    };
+    for (const char* directory : { g_get_user_config_dir(), g_get_system_config_dirs()[0] }) {
+        GUniquePtr<char> path(g_build_filename(directory, CONFIG_SUBDIR, "webkit.conf", nullptr));
+        assertRow(path.get(), "Loaded");
+    }
+    // Both files set this feature, the user file wins.
+    assertRow("CSSScrollAnchoringEnabled", "file: false, upstream default: true, this page: false");
+    assertRow("NoSuchFeature", "unknown feature");
+    assertRow("JSC_alwaysUseSharedArrayBuffer", "true");
+    assertRow("JSC_useWasm", "Overridden by the UI process environment");
+    assertRow("WEBKIT_TEST_MARKUP", "<\\/script><script>window.injected = true<\\/script>");
+    test->assertJavaScriptBecomesTrue("!window.injected");
+}
+
 static void writeConfigFile(const char* configDirectory, const char* contents)
 {
     GUniquePtr<char> directory(g_build_filename(configDirectory, CONFIG_SUBDIR, nullptr));
@@ -128,6 +150,7 @@ void beforeAll()
     Test::add("WebKitConfigFile", "properties", testConfigFileProperties);
     WebViewTest::add("WebKitConfigFile", "web-process", testConfigFileWebProcess);
     WebViewTest::add("WebKitConfigFile", "application-override", testConfigFileApplicationOverride);
+    WebViewTest::add("WebKitConfigFile", "page", testConfigFilePage);
 }
 
 void afterAll()

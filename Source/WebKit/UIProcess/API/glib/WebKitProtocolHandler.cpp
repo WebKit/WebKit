@@ -22,6 +22,7 @@
 
 #include "APIPageConfiguration.h"
 #include "BuildRevision.h"
+#include "ConfigFile.h"
 #include "DRMMainDevice.h"
 #include "DisplayVBlankMonitor.h"
 #include "RenderProcessInfo.h"
@@ -108,6 +109,10 @@ void WebKitProtocolHandler::handleRequest(WebKitURISchemeRequest* request)
         protect(page.legacyMainFrameProcess())->sendWithAsyncReply(Messages::WebPage::GetRenderProcessInfo(), [this, request = GRefPtr<WebKitURISchemeRequest>(request)](RenderProcessInfo&& info) {
             handleGPU(request.get(), WTF::move(info));
         }, page.webPageIDInMainFrameProcess());
+        return;
+    }
+    if (requestURL.host() == "config"_s) {
+        handleConfig(request);
         return;
     }
 
@@ -542,12 +547,19 @@ static unsigned refreshParameter(const URL& url)
     return 0;
 }
 
-void WebKitProtocolHandler::handleGPU(WebKitURISchemeRequest* request, RenderProcessInfo&& info)
+static void appendTableRow(StringBuilder& tablesBuilder, const String& key, const String& value)
+{
+    auto escape = [](const String& text) {
+        return gMarkupEscapeText(makeUTF8CString(text));
+    };
+    tablesBuilder.append("<tbody><tr><td><div class=\"titlename\">"_s, escape(key).span(), "</div></td><td>"_s, escape(value).span(), "</td></tr></tbody>"_s);
+}
+
+static void finishPage(WebKitURISchemeRequest* request, ASCIILiteral title, StringBuilder& tablesBuilder, const JSON::Object& jsonObject)
 {
     URL requestURL = URL(String::fromLatin1(webkit_uri_scheme_request_get_uri(request)).releaseImpl());
-
     StringBuilder htmlBuilder;
-    htmlBuilder.append("<html><head><title>GPU information</title>"
+    htmlBuilder.append("<html><head><title>"_s, title, "</title>"
         "<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />"_s);
     if (auto refresh = refreshParameter(requestURL))
         htmlBuilder.append("<meta http-equiv=\"refresh\" content=\""_s, refresh, "\" />"_s);
@@ -571,6 +583,37 @@ void WebKitProtocolHandler::handleGPU(WebKitURISchemeRequest* request, RenderPro
         "  .titlename { font-weight: bold; }"
         "</style>"_s);
 
+    auto infoAsString = jsonObject.toJSONString();
+    // JSON does not escape '<', so a value could end the script.
+    htmlBuilder.append("<script>function copyAsJSON() { "
+        "var textArea = document.createElement('textarea');"
+        "textArea.value = JSON.stringify("_s, makeStringByReplacingAll(infoAsString, '<', "\\u003c"_s), ", null, 4);"_s,
+        "document.body.appendChild(textArea);"
+        "textArea.focus();"
+        "textArea.select();"
+        "document.execCommand('copy');"
+        "document.body.removeChild(textArea);"
+        "}</script></head><body>"_s);
+
+#if PLATFORM(GTK)
+    // WPE doesn't seem to pass clipboard data yet.
+    htmlBuilder.append("<button onclick=\"copyAsJSON()\">Copy to clipboard</button>"_s);
+#endif
+    htmlBuilder.append("<button onclick=\"window.location.href='webkit://"_s, requestURL.host(), "/stdout'\">Print in stdout</button>"_s);
+
+    htmlBuilder.append(tablesBuilder.toString(), "</body></html>"_s);
+
+    GMallocString html { makeUTF8CString(htmlBuilder.toString()) };
+    auto streamLength = html.lengthInBytes();
+    GRefPtr stream = gMemoryInputStreamNewFromData(WTF::move(html));
+    webkit_uri_scheme_request_finish(request, stream.get(), streamLength, "text/html");
+
+    if (requestURL.path() == "/stdout"_s)
+        SAFE_WTFLOGALWAYS("%s\n%s", title, prettyPrintJSON(infoAsString));
+}
+
+void WebKitProtocolHandler::handleGPU(WebKitURISchemeRequest* request, RenderProcessInfo&& info)
+{
     StringBuilder tablesBuilder;
 
     auto startTable = [&](auto header) {
@@ -578,7 +621,7 @@ void WebKitProtocolHandler::handleGPU(WebKitURISchemeRequest* request, RenderPro
     };
 
     auto addTableRow = [&](auto& jsonObject, auto key, auto&& value, RefPtr<JSON::Value>&& jsonValue = nullptr) {
-        tablesBuilder.append("<tbody><tr><td><div class=\"titlename\">"_s, key, "</div></td><td>"_s, value, "</td></tr></tbody>"_s);
+        appendTableRow(tablesBuilder, key, value);
         if (jsonValue)
             jsonObject->setValue(key, jsonValue.releaseNonNull());
         else
@@ -808,33 +851,46 @@ void WebKitProtocolHandler::handleGPU(WebKitURISchemeRequest* request, RenderPro
         jsonObject->setObject("Hardware Acceleration Information (Render process)"_s, WTF::move(hardwareAccelerationObject));
     }
 
-    auto infoAsString = jsonObject->toJSONString();
-    htmlBuilder.append("<script>function copyAsJSON() { "
-        "var textArea = document.createElement('textarea');"
-        "textArea.value = JSON.stringify("_s, infoAsString, ", null, 4);"_s,
-        "document.body.appendChild(textArea);"
-        "textArea.focus();"
-        "textArea.select();"
-        "document.execCommand('copy');"
-        "document.body.removeChild(textArea);"
-        "}</script></head><body>"_s);
+    finishPage(request, "GPU information"_s, tablesBuilder, jsonObject.get());
+}
 
-#if PLATFORM(GTK)
-    // WPE doesn't seem to pass clipboard data yet.
-    htmlBuilder.append("<button onclick=\"copyAsJSON()\">Copy to clipboard</button>"_s);
-#endif
-    htmlBuilder.append("<button onclick=\"window.location.href='webkit://gpu/stdout'\">Print in stdout</button>"_s);
+void WebKitProtocolHandler::handleConfig(WebKitURISchemeRequest* request)
+{
+    StringBuilder tablesBuilder;
+    auto jsonObject = JSON::Object::create();
+    auto addTable = [&](ASCIILiteral header, const Vector<std::pair<String, String>>& rows) {
+        tablesBuilder.append("<h1>"_s, header, "</h1><table>"_s);
+        auto tableObject = JSON::Object::create();
+        for (auto& [key, value] : rows) {
+            appendTableRow(tablesBuilder, key, value);
+            tableObject->setString(key.impl(), value.impl());
+        }
+        if (rows.isEmpty())
+            tablesBuilder.append("<tbody><tr><td colspan=\"2\">None</td></tr></tbody>"_s);
+        tablesBuilder.append("</table>"_s);
+        jsonObject->setObject(header, WTF::move(tableObject));
+    };
 
-    htmlBuilder.append(tablesBuilder.toString(), "</body></html>"_s);
+    auto& configFile = ConfigFile::singleton();
+    addTable("Files"_s, configFile.files().map([](auto& file) {
+        return std::pair { file.path, file.status };
+    }));
 
-    GMallocString html { makeUTF8CString(htmlBuilder.toString()) };
-    auto streamLength = html.lengthInBytes();
-    GRefPtr stream = gMemoryInputStreamNewFromData(WTF::move(html));
-    webkit_uri_scheme_request_finish(request, stream.get(), streamLength, "text/html");
+    auto& store = webkitURISchemeRequestGetWebPage(request).preferences().store();
+    auto boolString = [](bool value) {
+        return value ? "true"_s : "false"_s;
+    };
+    auto features = copyToVector(configFile.features().keys());
+    std::ranges::sort(features, codePointCompareLessThan);
+    addTable("Features"_s, features.map([&](auto& key) {
+        auto upstreamDefault = std::get<bool>(WebPreferencesStore::defaults().get(key));
+        return std::pair { key, makeString("file: "_s, boolString(configFile.features().get(key)), ", upstream default: "_s, boolString(upstreamDefault), ", this page: "_s, boolString(store.getBoolValueForKey(key))) };
+    }));
 
-    if (requestURL.path() == "/stdout"_s)
-        SAFE_WTFLOGALWAYS("GPU information\n%s", prettyPrintJSON(infoAsString));
+    addTable("Ignored features"_s, configFile.ignoredFeatures());
+    addTable("Environment"_s, configFile.variables());
+
+    finishPage(request, "WebKit configuration"_s, tablesBuilder, jsonObject.get());
 }
 
 } // namespace WebKit
-
