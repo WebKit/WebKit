@@ -829,11 +829,14 @@ TEST(WebTransport, AllowedNetworkHosts)
 TEST(WebTransport, ServerCertificateHashes)
 {
     auto runTest = [] (uint64_t certLifetime, bool matchHash = true) {
+        // FIXME: rdar://195715455 Stop using the deprecated kSecAttrKeySizeInBits.
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
         NSDictionary* options = @{
             (id)kSecAttrKeyType: (id)kSecAttrKeyTypeECSECPrimeRandom,
             (id)kSecAttrKeyClass: (id)kSecAttrKeyClassPrivate,
             (id)kSecAttrKeySizeInBits: @256,
         };
+ALLOW_DEPRECATED_DECLARATIONS_END
         RetainPtr<SecKeyRef> privateKey;
         RetainPtr<CFErrorRef> keyError;
         {

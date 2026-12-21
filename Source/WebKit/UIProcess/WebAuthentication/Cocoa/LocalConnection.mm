@@ -183,6 +183,8 @@ void LocalConnection::verifyUser(SecAccessControlRef accessControl, LAContext *c
 
 static NSDictionary *alternateAttributes(LAContext *context, SecAccessControlRef accessControlRef, const String& secAttrLabel, NSData *secAttrApplicationTag)
 {
+    // FIXME: rdar://195715455 Stop using the deprecated kSecAttrKeySizeInBits.
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     return @{
         (id)kSecAttrSynchronizable: @YES,
         (id)kSecAttrKeyType: (id)kSecAttrKeyTypeECSECPrimeRandom,
@@ -194,6 +196,7 @@ static NSDictionary *alternateAttributes(LAContext *context, SecAccessControlRef
             (id)kSecAttrApplicationTag: secAttrApplicationTag,
         }
     };
+ALLOW_DEPRECATED_DECLARATIONS_END
 }
 
 RetainPtr<SecKeyRef> LocalConnection::createCredentialPrivateKey(LAContext *context, SecAccessControlRef accessControlRef, const String& secAttrLabel, NSData *secAttrApplicationTag) const
@@ -212,12 +215,15 @@ RetainPtr<SecKeyRef> LocalConnection::createCredentialPrivateKey(LAContext *cont
         privateKeyAttributes = WTF::move(mutableCopy);
     }
 
+    // FIXME: rdar://195715455 Stop using the deprecated kSecAttrKeySizeInBits.
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     RetainPtr attributes = @{
         (id)kSecAttrTokenID: (id)kSecAttrTokenIDSecureEnclave,
         (id)kSecAttrKeyType: (id)kSecAttrKeyTypeECSECPrimeRandom,
         (id)kSecAttrKeySizeInBits: @256,
         (id)kSecPrivateKeyAttrs: privateKeyAttributes.get(),
     };
+ALLOW_DEPRECATED_DECLARATIONS_END
 
     if (shouldUseAlternateAttributes())
         attributes = alternateAttributes(context, accessControlRef, secAttrLabel, secAttrApplicationTag);

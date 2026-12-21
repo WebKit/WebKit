@@ -867,11 +867,14 @@ static RetainPtr<SecKeyRef> createPrivateKey()
 {
     RetainPtr keyData = adoptNS([[NSData alloc] initWithBase64EncodedString:privateKeyDataBase64.createNSString().get() options:0]);
 
+    // FIXME: rdar://195715455 Stop using the deprecated kSecAttrKeySizeInBits.
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     NSDictionary *keyAttrs = @{
         (id)kSecAttrKeyType: (id)kSecAttrKeyTypeRSA,
         (id)kSecAttrKeySizeInBits: @4096,
         (id)kSecAttrKeyClass: (id)kSecAttrKeyClassPrivate
     };
+ALLOW_DEPRECATED_DECLARATIONS_END
 
     RetainPtr privateKey = adoptCF(SecKeyCreateWithData((CFDataRef)keyData.get(), (CFDictionaryRef)keyAttrs, NULL));
     EXPECT_NOT_NULL(privateKey);

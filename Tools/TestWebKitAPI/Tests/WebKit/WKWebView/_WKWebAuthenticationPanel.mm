@@ -362,11 +362,14 @@ static void checkFrameInfo(WKFrameInfo *frame, bool isMainFrame, NSString *url, 
 
 bool addKeyToKeychain(const String& privateKeyBase64, const String& rpId, const String& userHandleBase64, bool synchronizable = false, const String& credentialIdBase64 = "SMSXHngF7hEOsElA73C3RY+8bR4="_s)
 {
+    // FIXME: rdar://195715455 Stop using the deprecated kSecAttrKeySizeInBits.
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     NSDictionary* options = @{
         (id)kSecAttrKeyType: (id)kSecAttrKeyTypeECSECPrimeRandom,
         (id)kSecAttrKeyClass: (id)kSecAttrKeyClassPrivate,
         (id)kSecAttrKeySizeInBits: @256,
     };
+ALLOW_DEPRECATED_DECLARATIONS_END
     RetainPtr<SecKeyRef> key;
     RetainPtr<CFErrorRef> keyError;
     {

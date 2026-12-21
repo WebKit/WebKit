@@ -51,11 +51,14 @@ uint8_t flagsForConfig(const VirtualAuthenticatorConfiguration& config)
 
 RetainPtr<SecKeyRef> createPrivateKey()
 {
+    // FIXME: rdar://195715455 Stop using the deprecated kSecAttrKeySizeInBits.
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     NSDictionary* options = @{
         (id)kSecAttrKeyType: (id)kSecAttrKeyTypeECSECPrimeRandom,
         (id)kSecAttrKeyClass: (id)kSecAttrKeyClassPrivate,
         (id)kSecAttrKeySizeInBits: @256,
     };
+ALLOW_DEPRECATED_DECLARATIONS_END
     RetainPtr<SecKeyRef> key;
     RetainPtr<CFErrorRef> error;
     {
@@ -115,11 +118,14 @@ String base64PrivateKey(RetainPtr<SecKeyRef> privateKey)
 
 RetainPtr<SecKeyRef> privateKeyFromBase64(const String& base64PrivateKey)
 {
+    // FIXME: rdar://195715455 Stop using the deprecated kSecAttrKeySizeInBits.
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
     NSDictionary* options = @{
         (id)kSecAttrKeyType: (id)kSecAttrKeyTypeECSECPrimeRandom,
         (id)kSecAttrKeyClass: (id)kSecAttrKeyClassPrivate,
         (id)kSecAttrKeySizeInBits: @256,
     };
+ALLOW_DEPRECATED_DECLARATIONS_END
     RetainPtr<NSData> privateKey = adoptNS([[NSData alloc] initWithBase64EncodedString:base64PrivateKey.createNSString().get() options:0]);
     RetainPtr<SecKeyRef> key;
     RetainPtr<CFErrorRef> error;
