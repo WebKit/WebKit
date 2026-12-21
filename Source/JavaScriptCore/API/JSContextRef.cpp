@@ -230,8 +230,8 @@ JSStringRef JSGlobalContextCopyName(JSGlobalContextRef ctx)
     VM& vm = globalObject->vm();
     JSLockHolder locker(vm);
 
-    String name = globalObject->name();
-    if (name.isNull())
+    RefPtr<StringImpl> name = globalObject->name().impl();
+    if (!name)
         return nullptr;
 
     return OpaqueJSString::tryCreate(name).leakRef();
@@ -248,7 +248,7 @@ void JSGlobalContextSetName(JSGlobalContextRef ctx, JSStringRef name)
     VM& vm = globalObject->vm();
     JSLockHolder locker(vm);
 
-    globalObject->setName(name ? name->string() : String());
+    globalObject->setName(name ? name->string() : nullptr);
 }
 
 bool JSGlobalContextIsInspectable(JSGlobalContextRef ctx)
@@ -310,7 +310,7 @@ void JSGlobalContextSetEvalEnabled(JSGlobalContextRef ctx, bool enabled, JSStrin
     VM& vm = globalObject->vm();
     JSLockHolder locker(vm);
 
-    globalObject->setEvalEnabled(enabled, message ? message->string() : String());
+    globalObject->setEvalEnabled(enabled, message ? message->string() : nullptr);
 }
 
 class BacktraceFunctor {
@@ -371,7 +371,7 @@ JSStringRef JSContextCreateBacktrace(JSContextRef ctx, unsigned maxStackSize)
     BacktraceFunctor functor(builder, maxStackSize);
     StackVisitor::visit(frame, vm, functor);
 
-    return OpaqueJSString::tryCreate(builder.toString()).leakRef();
+    return OpaqueJSString::tryCreate(builder.releaseStringImpl()).leakRef();
 }
 
 bool JSGlobalContextGetRemoteInspectionEnabled(JSGlobalContextRef ctx)
@@ -512,10 +512,10 @@ JSStringRef JSContextGroupTakeSamplesFromSamplingProfiler(JSContextGroupRef grou
         return nullptr;
 
     auto jsonData = json->toJSONString();
-    if (jsonData.isNull()) [[unlikely]]
+    if (!jsonData) [[unlikely]]
         return nullptr;
 
-    return OpaqueJSString::tryCreate(WTF::move(jsonData)).leakRef();
+    return OpaqueJSString::tryCreate(jsonData.releaseImpl()).leakRef();
 #else
     return nullptr;
 #endif

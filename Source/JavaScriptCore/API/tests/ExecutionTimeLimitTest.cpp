@@ -232,7 +232,7 @@ int testExecutionTimeLimit()
                     "}"
                 "}"
                 "foo();"_s
-            ));
+            ).releaseImpl());
             exception = nullptr;
             shouldTerminateCallbackWasCalled = false;
             auto startTime = CPUTime::forCurrentThread();
@@ -272,7 +272,7 @@ int testExecutionTimeLimit()
                     "}"
                 "return recurse(i + 1); }"
                 "recurse(0);"_s
-            ));
+            ).releaseImpl());
             exception = nullptr;
             shouldTerminateCallbackWasCalled = false;
             auto startTime = CPUTime::forCurrentThread();
@@ -314,7 +314,7 @@ int testExecutionTimeLimit()
                     "} catch(e) { }"
                 "}"
                 "foo();"_s
-            ));
+            ).releaseImpl());
             exception = nullptr;
             shouldTerminateCallbackWasCalled = false;
 
@@ -355,7 +355,7 @@ int testExecutionTimeLimit()
                     "}"
                 "}"
                 "foo();"_s
-            ));
+            ).releaseImpl());
             exception = nullptr;
             shouldTerminateCallbackWasCalled = false;
 
@@ -396,7 +396,7 @@ int testExecutionTimeLimit()
                     "}"
                 "}"
                 "foo();"_s
-            ));
+            ).releaseImpl());
             exception = nullptr;
             cancelTerminateCallbackWasCalled = false;
 
@@ -437,7 +437,7 @@ int testExecutionTimeLimit()
                     "}"
                 "}"
                 "foo();"_s
-            ));
+            ).releaseImpl());
             exception = nullptr;
             extendTerminateCallbackCalled = 0;
 
@@ -482,7 +482,7 @@ int testExecutionTimeLimit()
                     "}"
                 "}"
                 "foo();"_s
-            ));
+            ).releaseImpl());
             exception = nullptr;
             dispatchTerminateCallbackCalled = false;
 

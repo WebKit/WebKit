@@ -91,7 +91,7 @@ JSFunction* WebAssemblyBuiltin::jsWrapper(JSGlobalObject* globalObject) const
     return JSFunction::create(globalObject->vm(), globalObject, 0, m_name, m_jsHostFunction, ImplementationVisibility::Public, JSC::NoIntrinsic);
 }
 
-const WebAssemblyBuiltin* WebAssemblyBuiltinSet::findBuiltin(const String& name) const
+const WebAssemblyBuiltin* WebAssemblyBuiltinSet::findBuiltin(StringImpl* name) const
 {
     auto it = m_builtinsByName.find(name);
     return it != m_builtinsByName.end() ? it->value : nullptr;
@@ -112,7 +112,7 @@ void WebAssemblyBuiltinSet::finalizeCreation()
     m_nameSection->functionNames.resize(builtinCount);
     for (size_t i = 0; i < builtinCount; i++) {
         auto& builtin = m_builtins[i];
-        String builtinName = String(builtin.name());
+        RefPtr<StringImpl> builtinName = StringImpl::create(builtin.name());
 
         // Enter the builtin into the lookup table
         m_builtinsByName.add(builtinName, &builtin);
@@ -138,10 +138,10 @@ WebAssemblyBuiltinRegistry::WebAssemblyBuiltinRegistry()
 }
 
 // The registry is immutable once constructed so we don't worry about concurrency.
-const WebAssemblyBuiltinSet* WebAssemblyBuiltinRegistry::findByQualifiedName(const String& name) const
+const WebAssemblyBuiltinSet* WebAssemblyBuiltinRegistry::findByQualifiedName(StringImpl* name) const
 {
     size_t index = m_builtinSets.findIf([&](auto& builtinSet) {
-        return name == builtinSet.qualifiedName();
+        return equal(name, builtinSet.qualifiedName());
     });
     return index != notFound ? &m_builtinSets[index] : nullptr;
 }

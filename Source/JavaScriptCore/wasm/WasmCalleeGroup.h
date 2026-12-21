@@ -131,7 +131,7 @@ public:
     }
     bool runnable() const { return compilationFinished() && !m_errorMessage; }
 
-    String errorMessage() const
+    RefPtr<StringImpl> errorMessage() const
     {
         ASSERT(!runnable());
         return m_errorMessage;
@@ -369,7 +369,7 @@ private:
     FixedVector<MacroAssemblerCodeRef<WasmEntryPtrTag>> m_wasmToWasmExitStubs;
     RefPtr<EntryPlan> m_plan WTF_GUARDED_BY_LOCK(m_lock);
     std::atomic<bool> m_compilationFinished { false };
-    String m_errorMessage;
+    RefPtr<StringImpl> m_errorMessage;
 public:
     Lock m_lock;
 };

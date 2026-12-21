@@ -345,7 +345,7 @@ void TestRunner::queueLoad(JSStringRef url, JSStringRef target)
     NSURL *nsurl = [NSURL URLWithString:urlNS relativeToURL:[[[mainFrame dataSource] response] URL]];
     NSString *nsurlString = [nsurl absoluteString];
 
-    RefPtr absoluteURL = createJSString(String { nsurlString });
+    RefPtr absoluteURL = createJSString(String { nsurlString }.releaseImpl());
     DRT::WorkQueue::singleton().queue(new LoadItem(absoluteURL.get(), target));
 }
 

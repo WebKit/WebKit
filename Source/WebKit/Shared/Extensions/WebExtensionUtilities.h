@@ -81,7 +81,7 @@ enum class NullOrEmptyString : bool {
 
 inline RefPtr<OpaqueJSString> toJSString(const String& string)
 {
-    return createJSString(string);
+    return createJSString(string.impl());
 }
 
 String toString(JSStringRef);

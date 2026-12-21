@@ -359,13 +359,13 @@ bool AccessibilityUIElementClientMac::isValid() const
 RefPtr<OpaqueJSString> AccessibilityUIElementClientMac::getStringAttribute(const char* attributeName) const
 {
     WKRetainPtr value = isValid() ? axCopyAttributeValueAsString(m_elementToken, attributeName) : nullptr;
-    return OpaqueJSString::tryCreate(value ? toWTFString(value.get()) : emptyString());
+    return OpaqueJSString::tryCreate((value ? toWTFString(value.get()) : emptyString()).impl());
 }
 
 RefPtr<OpaqueJSString> AccessibilityUIElementClientMac::role()
 {
     WKRetainPtr value = isValid() ? axCopyAttributeValueAsString(m_elementToken, "AXRole") : nullptr;
-    return OpaqueJSString::tryCreate(makeString("AXRole: "_s, value ? toWTFString(value.get()) : emptyString()));
+    return OpaqueJSString::tryCreate((makeString("AXRole: "_s, value ? toWTFString(value.get()) : emptyString())).releaseImpl());
 }
 
 RefPtr<OpaqueJSString> AccessibilityUIElementClientMac::title()
@@ -590,8 +590,8 @@ RefPtr<OpaqueJSString> AccessibilityUIElementClientMac::stringForTextMarkerRange
 
     WKRetainPtr value = axCopyParameterizedAttributeValue(m_elementToken, "AXStringForTextMarkerRange", rangeValue.get());
     if (!value || WKGetTypeID(value.get()) != WKStringGetTypeID())
-        return OpaqueJSString::tryCreate(emptyString());
-    return OpaqueJSString::tryCreate(toWTFString(static_cast<WKStringRef>(value.get())));
+        return OpaqueJSString::tryCreate(emptyString().impl());
+    return OpaqueJSString::tryCreate(toWTFString(static_cast<WKStringRef>(value.get())).releaseImpl());
 }
 
 void AccessibilityUIElementClientMac::showMenu()

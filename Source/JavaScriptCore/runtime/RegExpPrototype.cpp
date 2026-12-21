@@ -210,15 +210,15 @@ static JSValue regExpMatchSlow(JSGlobalObject* globalObject, JSObject* thisObjec
     // 4. Let flags be ? ToString(? Get(regexp, "flags")).
     JSValue flagsValue = thisObject->get(globalObject, Identifiers::flagsAtom());
     RETURN_IF_EXCEPTION(scope, { });
-    String flags = flagsValue.toWTFString(globalObject);
+    RefPtr<StringImpl> flags = flagsValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     // 5. If flags does not contain "g", return ? RegExpExec(regexp, string).
-    if (!flags.contains('g'))
+    if (!contains(flags, 'g'))
         RELEASE_AND_RETURN(scope, regExpExec(globalObject, thisObject, string));
 
     // 6. If flags contains "u" or flags contains "v", let fullUnicode be true; else let fullUnicode be false.
-    bool fullUnicode = flags.contains('u') || flags.contains('v');
+    bool fullUnicode = contains(flags, 'u') || contains(flags, 'v');
 
     // 7. Perform ? Set(regexp, "lastIndex", +0𝔽, true).
     PutPropertySlot lastIndexSlot(thisObject, true);
@@ -333,7 +333,7 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncCompile, (JSGlobalObject* globalObject, 
             return throwVMTypeError(globalObject, scope, "Cannot supply flags when constructing one RegExp from another."_s);
         regExp = regExpObject->regExp();
     } else {
-        String pattern = arg0.isUndefined() ? emptyString() : arg0.toWTFString(globalObject);
+        RefPtr<StringImpl> pattern = arg0.isUndefined() ? RefPtr { StringImpl::empty() } : arg0.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
         auto flags = arg1.isUndefined() ? std::make_optional(OptionSet<Yarr::Flags> { }) : Yarr::parseFlags(arg1.toWTFString(globalObject));
@@ -415,12 +415,12 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncToString, (JSGlobalObject* globalObject,
 
     JSValue sourceValue = thisObject->get(globalObject, Identifiers::sourceAtom());
     RETURN_IF_EXCEPTION(scope, { });
-    String source = sourceValue.toWTFString(globalObject);
+    RefPtr<StringImpl> source = sourceValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     JSValue flagsValue = thisObject->get(globalObject, Identifiers::flagsAtom());
     RETURN_IF_EXCEPTION(scope, { });
-    String flags = flagsValue.toWTFString(globalObject);
+    RefPtr<StringImpl> flags = flagsValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     RELEASE_AND_RETURN(scope, JSValue::encode(jsMakeNontrivialString(globalObject, '/', source, '/', flags)));
@@ -587,7 +587,7 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoGetterSource, (JSGlobalObject* globalObject,
         return throwVMTypeError(globalObject, scope, "The RegExp.prototype.source getter can only be called on a RegExp object"_s);
     }
 
-    return JSValue::encode(jsString(vm, regexp->regExp()->escapedPattern().impl()));
+    return JSValue::encode(jsString(vm, regexp->regExp()->escapedPattern().get()));
 }
 
 JSValue regExpSearchFast(JSGlobalObject* globalObject, RegExpObject* regExpObject, JSString* string)
@@ -1180,17 +1180,17 @@ JSValue regExpSplitSlow(JSGlobalObject* globalObject, JSObject* thisObject, JSSt
     // 5. Let flags be ? ToString(? Get(regexp, "flags")).
     JSValue flagsValue = thisObject->get(globalObject, Identifiers::flagsAtom());
     RETURN_IF_EXCEPTION(scope, { });
-    String flags = flagsValue.toWTFString(globalObject);
+    RefPtr<StringImpl> flags = flagsValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     // 6. If flags contains "u" or flags contains "v", let unicodeMatching be true.
     // 7. Else, let unicodeMatching be false.
-    bool unicodeMatching = flags.contains('u') || flags.contains('v');
+    bool unicodeMatching = contains(flags, 'u') || contains(flags, 'v');
 
     // 8. If flags contains "y", let newFlags be flags.
     // 9. Else, let newFlags be the string-concatenation of flags and "y".
-    String newFlags = flags.contains('y') ? flags : tryMakeString(flags, 'y');
-    if (newFlags.isNull()) [[unlikely]] {
+    RefPtr<StringImpl> newFlags = contains(flags, 'y') ? flags : tryMakeString(flags, 'y').releaseImpl();
+    if (!newFlags) [[unlikely]] {
         throwOutOfMemoryError(globalObject, scope);
         return { };
     }
@@ -1198,7 +1198,7 @@ JSValue regExpSplitSlow(JSGlobalObject* globalObject, JSObject* thisObject, JSSt
     // 10. Let splitter be ? Construct(speciesCtor, « regexp, newFlags »).
     auto constructorArgs = WTF::toArray<EncodedJSValue>({
         JSValue::encode(thisValue),
-        JSValue::encode(jsString(vm, newFlags.impl())),
+        JSValue::encode(jsString(vm, newFlags.get())),
     });
     auto constructData = JSC::getConstructDataInline(speciesConstructor);
     JSObject* splitter = construct(globalObject, speciesConstructor, constructData, ArgList { constructorArgs.data(), constructorArgs.size() });
@@ -1357,24 +1357,24 @@ JSValue regExpSplitSlow(JSGlobalObject* globalObject, JSObject* thisObject, JSSt
 }
 
 // https://tc39.es/ecma262/#sec-getsubstitution
-static inline String getSubstitution(JSGlobalObject* globalObject, const String& matched, const String& str, unsigned position, const Vector<String, 16>& captures, JSObject* namedCaptures, const String& replacement)
+static inline RefPtr<StringImpl> getSubstitution(JSGlobalObject* globalObject, StringImpl* matched, StringImpl* str, unsigned position, const Vector<RefPtr<StringImpl>, 16>& captures, JSObject* namedCaptures, StringImpl* replacement)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    size_t start = replacement.find('$');
+    size_t start = find(replacement, '$');
     if (start == notFound)
         return replacement;
 
-    size_t matchLength = matched.length();
-    size_t stringLength = str.length();
+    size_t matchLength = length(matched);
+    size_t stringLength = length(str);
     size_t tailPos = position + matchLength;
     size_t nCaptures = captures.size();
-    size_t replacementLength = replacement.length();
+    size_t replacementLength = length(replacement);
     StringBuilder result(OverflowPolicy::RecordOverflow); // overflow should gracefully throw an exception, not crash
     size_t lastStart = 0;
 
-    for (; start != notFound; lastStart = start, start = replacement.find('$', lastStart)) {
+    for (; start != notFound; lastStart = start, start = find(replacement, '$', lastStart)) {
         if (start > lastStart)
             result.append(StringView(replacement).substring(lastStart, start - lastStart));
 
@@ -1385,7 +1385,7 @@ static inline String getSubstitution(JSGlobalObject* globalObject, const String&
             break;
         }
 
-        char16_t ch = replacement[start];
+        char16_t ch = codeUnitAt(replacement, start);
         switch (ch) {
         case '$':
             result.append('$');
@@ -1408,14 +1408,14 @@ static inline String getSubstitution(JSGlobalObject* globalObject, const String&
         case '<': {
             if (namedCaptures) {
                 unsigned groupNameStartIndex = start + 1;
-                size_t groupNameEndIndex = replacement.find('>', groupNameStartIndex);
+                size_t groupNameEndIndex = find(replacement, '>', groupNameStartIndex);
                 if (groupNameEndIndex != notFound) {
-                    String groupName = replacement.substring(groupNameStartIndex, groupNameEndIndex - groupNameStartIndex);
-                    JSValue capture = namedCaptures->get(globalObject, Identifier::fromString(vm, groupName));
-                    RETURN_IF_EXCEPTION(scope, String());
+                    RefPtr<StringImpl> groupName = substring(replacement, groupNameStartIndex, groupNameEndIndex - groupNameStartIndex);
+                    JSValue capture = namedCaptures->get(globalObject, Identifier::fromString(vm, String { groupName.get() }));
+                    RETURN_IF_EXCEPTION(scope, nullptr);
                     if (!capture.isUndefined()) {
-                        String captureString = capture.toWTFString(globalObject);
-                        RETURN_IF_EXCEPTION(scope, String());
+                        RefPtr<StringImpl> captureString = capture.toWTFString(globalObject);
+                        RETURN_IF_EXCEPTION(scope, nullptr);
                         result.append(captureString);
                     }
                     start = groupNameEndIndex + 1;
@@ -1438,7 +1438,7 @@ static inline String getSubstitution(JSGlobalObject* globalObject, const String&
                 }
 
                 if (start < replacementLength) {
-                    char16_t nextCh = replacement[start];
+                    char16_t nextCh = codeUnitAt(replacement, start);
                     if (isASCIIDigit(nextCh)) {
                         unsigned nn = 10 * n + nextCh - '0';
                         if (nn <= nCaptures) {
@@ -1453,8 +1453,8 @@ static inline String getSubstitution(JSGlobalObject* globalObject, const String&
                     break;
                 }
 
-                const String& capture = captures[n - 1];
-                if (!capture.isNull())
+                const RefPtr<StringImpl>& capture = captures[n - 1];
+                if (capture)
                     result.append(capture);
             } else
                 result.append('$');
@@ -1470,7 +1470,7 @@ static inline String getSubstitution(JSGlobalObject* globalObject, const String&
         return { };
     }
 
-    return WTF::move(result).toString();
+    return result.releaseStringImpl();
 }
 
 JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject, JSString* string, JSValue replaceValue)
@@ -1478,10 +1478,10 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    String str { string->value(globalObject)->get() };
+    RefPtr<StringImpl> str = string->value(globalObject)->get();
     RETURN_IF_EXCEPTION(scope, { });
 
-    unsigned stringLength = str.length();
+    unsigned stringLength = length(str);
 
     // 4. Let lengthS be the number of code unit elements in S.
     // 5. Let functionalReplace be IsCallable(replaceValue).
@@ -1490,7 +1490,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
 
     // 6. If functionalReplace is false, then
     //    a. Set replaceValue to ? ToString(replaceValue).
-    String replacementString;
+    RefPtr<StringImpl> replacementString;
     if (!functionalReplace) {
         replacementString = replaceValue.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
@@ -1499,18 +1499,18 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
     // 7. Let flags be ? ToString(? Get(rx, "flags")).
     JSValue flagsValue = thisObject->get(globalObject, Identifiers::flagsAtom());
     RETURN_IF_EXCEPTION(scope, { });
-    String flags = flagsValue.toWTFString(globalObject);
+    RefPtr<StringImpl> flags = flagsValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     // 8. If flags contains "g", let global be true. Else, let global be false.
-    bool global = flags.contains('g');
+    bool global = contains(flags, 'g');
 
     // 9. If global is true, then
     //    a. If flags contains "u" or "v", let fullUnicode be true. Else, let fullUnicode be false.
     //    b. Perform ? Set(rx, "lastIndex", +0F, true).
     bool fullUnicode = false;
     if (global) {
-        fullUnicode = flags.contains('u') || flags.contains('v');
+        fullUnicode = contains(flags, 'u') || contains(flags, 'v');
         PutPropertySlot slot(thisObject, true);
         thisObject->methodTable()->put(thisObject, globalObject, Identifiers::lastIndexAtom(), jsNumber(0), slot);
         RETURN_IF_EXCEPTION(scope, { });
@@ -1549,7 +1549,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
         JSObject* resultObject = asObject(result);
         JSValue matchValue = resultObject->get(globalObject, static_cast<unsigned>(0));
         RETURN_IF_EXCEPTION(scope, { });
-        String matchStr = matchValue.toWTFString(globalObject);
+        RefPtr<StringImpl> matchStr = matchValue.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
 
         //         2. If matchStr is the empty String, then
@@ -1557,7 +1557,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
         //            b. If flags contains "u" or flags contains "v", let fullUnicode be true; otherwise let fullUnicode be false.
         //            c. Let nextIndex be AdvanceStringIndex(S, thisIndex, fullUnicode).
         //            d. Perform ? Set(rx, "lastIndex", F(nextIndex), true).
-        if (matchStr.isEmpty()) {
+        if (isEmpty(matchStr)) {
             JSValue lastIndexValue = thisObject->get(globalObject, Identifiers::lastIndexAtom());
             RETURN_IF_EXCEPTION(scope, { });
             uint64_t thisIndex = lastIndexValue.toLength(globalObject);
@@ -1591,9 +1591,9 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
         // c. Let matched be ? ToString(? Get(result, "0")).
         JSValue matchedValue = result->get(globalObject, static_cast<unsigned>(0));
         RETURN_IF_EXCEPTION(scope, { });
-        String matched = matchedValue.toWTFString(globalObject);
+        RefPtr<StringImpl> matched = matchedValue.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
-        unsigned matchLength = matched.length();
+        unsigned matchLength = length(matched);
 
         // d. Let matchLength be the number of code units in matched.
         // e. Let position be ? ToIntegerOrInfinity(? Get(result, "index")).
@@ -1606,7 +1606,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
         unsigned position = static_cast<unsigned>(std::clamp<double>(positionDouble, 0, stringLength));
 
         // g. Let captures be a new empty List.
-        Vector<String, 16> captures;
+        Vector<RefPtr<StringImpl>, 16> captures;
         if (!captures.tryReserveCapacity(nCaptures)) [[unlikely]] {
             throwOutOfMemoryError(globalObject, scope);
             return { };
@@ -1622,28 +1622,28 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
             // ii. If capN is not undefined, then
             //     1. Set capN to ? ToString(capN).
             if (!capN.isUndefined()) {
-                String capString = capN.toWTFString(globalObject);
+                RefPtr<StringImpl> capString = capN.toWTFString(globalObject);
                 RETURN_IF_EXCEPTION(scope, { });
                 captures.constructAndAppend(WTF::move(capString));
             } else
-                captures.constructAndAppend(String());
+                captures.constructAndAppend(nullptr);
         }
 
         // j. Let namedCaptures be ? Get(result, "groups").
         JSValue namedCapturesValue = result->get(globalObject, Identifiers::groupsAtom());
         RETURN_IF_EXCEPTION(scope, { });
 
-        String replacement;
+        RefPtr<StringImpl> replacement;
 
         // j. If functionalReplace is true, then
         if (functionalReplace) {
             // i. Let replacerArgs be the list-concatenation of « matched », captures, and « F(position), S ».
             MarkedArgumentBuffer replacerArgs;
-            replacerArgs.append(jsString(vm, matched.impl()));
+            replacerArgs.append(jsString(vm, matched.get()));
             for (unsigned n = 0; n < captures.size(); ++n) {
-                const String& capture = captures[n];
-                if (!capture.isNull())
-                    replacerArgs.append(jsString(vm, capture.impl()));
+                const RefPtr<StringImpl>& capture = captures[n];
+                if (capture)
+                    replacerArgs.append(jsString(vm, capture.get()));
                 else
                     replacerArgs.append(jsUndefined());
             }
@@ -1703,7 +1703,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
             throwOutOfMemoryError(globalObject, scope);
             return { };
         }
-        return jsString(vm, WTF::move(accumulatedResult).toString().releaseImpl());
+        return jsString(vm, accumulatedResult.releaseStringImpl());
     }
 
     // 17. Return the string-concatenation of accumulatedResult and the substring of S from nextSourcePosition.
@@ -1712,7 +1712,7 @@ JSValue regExpReplaceGeneric(JSGlobalObject* globalObject, JSObject* thisObject,
         throwOutOfMemoryError(globalObject, scope);
         return { };
     }
-    return jsString(vm, WTF::move(accumulatedResult).toString().releaseImpl());
+    return jsString(vm, accumulatedResult.releaseStringImpl());
 }
 
 // 22.2.6.11 RegExp.prototype [ %Symbol.replace% ] ( string, replaceValue )
@@ -1795,12 +1795,12 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncMatchAll, (JSGlobalObject* globalObject,
 
     JSValue flagsValue = thisObject->get(globalObject, Identifiers::flagsAtom());
     RETURN_IF_EXCEPTION(scope, { });
-    String flags = flagsValue.toWTFString(globalObject);
+    RefPtr<StringImpl> flags = flagsValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     auto constructorArgs = WTF::toArray<EncodedJSValue>({
         JSValue::encode(thisValue),
-        JSValue::encode(jsString(vm, flags.impl())),
+        JSValue::encode(jsString(vm, flags.get())),
     });
 
     auto constructData = JSC::getConstructDataInline(constructor);
@@ -1816,8 +1816,8 @@ JSC_DEFINE_HOST_FUNCTION(regExpProtoFuncMatchAll, (JSGlobalObject* globalObject,
     matcher->methodTable()->put(matcher, globalObject, Identifiers::lastIndexAtom(), jsNumber(lastIndex), slot);
     RETURN_IF_EXCEPTION(scope, { });
 
-    bool global = flags.contains('g');
-    bool fullUnicode = flags.contains('u') || flags.contains('v');
+    bool global = contains(flags, 'g');
+    bool fullUnicode = contains(flags, 'u') || contains(flags, 'v');
     auto* regExpStringIterator = JSRegExpStringIterator::createWithInitialValues(vm, globalObject->regExpStringIteratorStructure());
 
     regExpStringIterator->setRegExp(vm, matcher);

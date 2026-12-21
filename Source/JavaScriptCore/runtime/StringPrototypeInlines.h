@@ -792,7 +792,7 @@ static ALWAYS_INLINE JSString* removeAllUsingRegExpSearch(VM& vm, JSGlobalObject
         RELEASE_AND_RETURN(scope, removeLeadingOrTrailingSpaces(vm, globalObject, string, source, regExp));
 
     if (regExp->hasValidAtom()) {
-        const RefPtr<StringImpl>& pattern = regExp->atom().impl();
+        RefPtr pattern = regExp->atom();
         ASSERT(!isEmpty(pattern));
         size_t lastIndex = 0;
         if (is8Bit(pattern)) {

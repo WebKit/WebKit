@@ -61,7 +61,7 @@ inline bool isMainFrameURLExternal(WKURLRef mainFrameURL)
 
 inline WTF::String sanitizeExternalURL(WKStringRef urlString)
 {
-    auto result = toWTFString(urlString);
+    RefPtr<StringImpl> result = toWTFString(urlString).releaseImpl();
     replace(result, JSC::Yarr::RegularExpression("\\?key=[-0123456789abcdefABCDEF]+"_s), "?key=GENERATED_KEY"_s);
     replace(result, JSC::Yarr::RegularExpression("&key=[-0123456789abcdefABCDEF]+"_s), "&key=GENERATED_KEY"_s);
     replace(result, JSC::Yarr::RegularExpression("%3Fkey%3D[-0123456789abcdefABCDEF]+"_s), "%3Fkey%3DGENERATED_KEY"_s);

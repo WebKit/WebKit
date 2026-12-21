@@ -51,12 +51,12 @@ namespace JSC::Wasm {
 
 namespace FailureHelper {
 template<typename T>
-inline String makeString(const T& failure) { return WTF::toString(failure); }
+inline RefPtr<StringImpl> makeString(const T& failure) { return WTF::toString(failure); }
 }
 
 class ParserBase {
 public:
-    typedef String ErrorType;
+    typedef RefPtr<StringImpl> ErrorType;
     typedef std::unexpected<ErrorType> UnexpectedResult;
     typedef std::expected<void, ErrorType> PartialResult;
 
@@ -105,7 +105,7 @@ protected:
     [[nodiscard]] NEVER_INLINE UnexpectedResult fail(std::span<const uint8_t> pc, Args... args) const
     {
         using namespace FailureHelper; // See ADL comment in namespace above.
-        return UnexpectedResult(makeString("WebAssembly.Module doesn't parse at byte "_s, offsetFromPC(pc), ": "_s, makeString(args)...));
+        return UnexpectedResult(makeString("WebAssembly.Module doesn't parse at byte "_s, offsetFromPC(pc), ": "_s, makeString(args)...).releaseImpl());
     }
 
 #define WASM_PARSER_FAIL_IF(condition, ...) do { \

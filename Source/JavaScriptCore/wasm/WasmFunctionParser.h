@@ -793,7 +793,7 @@ private:
     }
 
     template <typename Arg>
-    [[nodiscard]] String validationFailHelper(const Arg& arg) const
+    [[nodiscard]] RefPtr<StringImpl> validationFailHelper(const Arg& arg) const
     {
         if constexpr (std::is_same<Arg, Type>())
             return typeToStringModuleRelative(arg);
@@ -801,7 +801,7 @@ private:
             return FailureHelper::makeString(arg);
     }
 
-    String typeToStringModuleRelative(const Type& type) const
+    RefPtr<StringImpl> typeToStringModuleRelative(const Type& type) const
     {
         if (isRefType(type)) {
             StringPrintStream out;

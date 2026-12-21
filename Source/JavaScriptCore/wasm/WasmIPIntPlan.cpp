@@ -106,7 +106,7 @@ void IPIntPlan::compileFunction(FunctionCodeIndex functionIndex)
 
     if (!entrypointResult) [[unlikely]] {
         Locker locker { m_lock };
-        failFunctionCompilation(functionIndex, WTF::move(entrypointResult.error()));
+        failFunctionCompilation(functionIndex, entrypointResult.error().releaseImpl());
         return;
     }
 
@@ -148,7 +148,7 @@ void IPIntPlan::didCompileFunctionInStreaming()
         moveToState(EntryPlan::State::Compiled);
 }
 
-void IPIntPlan::didFailInStreaming(String&& message)
+void IPIntPlan::didFailInStreaming(RefPtr<StringImpl>&& message)
 {
     Locker locker { m_lock };
     if (!m_errorMessage)

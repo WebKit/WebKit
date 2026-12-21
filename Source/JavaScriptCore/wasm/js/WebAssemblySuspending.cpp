@@ -70,14 +70,14 @@ constexpr SlicingStrategy slicingStrategy = SlicingStrategy::Slab; // currently 
 template<typename T>
 struct SlicerDriver {
 
-    static SlicingOutcome slice(VM& vm, CallFrame* callFrame, String& errorMessage, Vector<std::unique_ptr<EvacuatedStackSlice>>& slices, CallFrame*& teleportFrame)
+    static SlicingOutcome slice(VM& vm, CallFrame* callFrame, RefPtr<StringImpl>& errorMessage, Vector<std::unique_ptr<EvacuatedStackSlice>>& slices, CallFrame*& teleportFrame)
     {
         T slicer;
         StackSlicerFunctor<T> functor(vm, slicer);
         StackVisitor::visit(callFrame, vm, functor);
 
         if (!slicer.succeeded()) {
-            errorMessage = slicer.errorMessage();
+            errorMessage = slicer.errorMessage().impl();
             return slicer.didOverrun() ? SlicingOutcome::Overrun : SlicingOutcome::Error;
         }
         slices = slicer.reverseAndTakeSlices();
@@ -144,7 +144,7 @@ void* runWebAssemblySuspendingFunction(JSGlobalObject* globalObject, CallFrame* 
         RETURN_IF_EXCEPTION(scope, { });
     }
 
-    String errorMessage;
+    RefPtr<StringImpl> errorMessage;
     Vector<std::unique_ptr<EvacuatedStackSlice>> slices;
     CallFrame* returnOutOfFrame = nullptr;
     SlicingOutcome outcome = SlicingOutcome::None;
@@ -176,7 +176,7 @@ void* runWebAssemblySuspendingFunction(JSGlobalObject* globalObject, CallFrame* 
     }
     if (outcome == SlicingOutcome::Error) {
         auto errorString = makeString("JSPI stack scan failed: "_s, errorMessage);
-        throwException(globalObject, scope, createJSWebAssemblySuspendError(globalObject, vm, errorString));
+        throwException(globalObject, scope, createJSWebAssemblySuspendError(globalObject, vm, errorString.impl()));
         return { };
     }
     ASSERT(outcome == SlicingOutcome::Success);

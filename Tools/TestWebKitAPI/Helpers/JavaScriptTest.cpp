@@ -62,7 +62,7 @@ static void javaScriptCallback(WKTypeRef result, WKErrorRef error, void* ctx)
     else if (WKDoubleGetTypeID() == WKGetTypeID(result)) {
         double value = WKDoubleGetValue((WKDoubleRef)result);
         String s = makeString(value);
-        context->actualString = createJSString(s);
+        context->actualString = createJSString(s.releaseImpl());
     } else
         WTFLogAlways("Unexpected type %d", WKGetTypeID(result));
 

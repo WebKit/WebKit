@@ -1444,7 +1444,7 @@ JSValue stringMatchAllSlow(JSGlobalObject* globalObject, JSString* thisString, J
     } else
         pattern = emptyString();
 
-    auto* regExpObject = regExpCreate(globalObject, JSValue(), pattern, OptionSet<Yarr::Flags> { Yarr::Flags::Global });
+    auto* regExpObject = regExpCreate(globalObject, JSValue(), pattern.impl(), OptionSet<Yarr::Flags> { Yarr::Flags::Global });
     RETURN_IF_EXCEPTION(scope, { });
 
     if (regExpObject->isSymbolMatchAllFastAndNonObservable(globalObject)) [[likely]] {

@@ -853,7 +853,7 @@ JSCValue* jsc_context_evaluate(JSCContext* context, const char* code, gssize len
 
 static JSValueRef evaluateScriptInContext(JSGlobalContextRef jsContext, String&& script, const char* uri, unsigned lineNumber, JSValueRef* exception)
 {
-    RefPtr scriptJS = OpaqueJSString::tryCreate(WTF::move(script));
+    RefPtr scriptJS = OpaqueJSString::tryCreate(script.releaseImpl());
     RefPtr sourceURI = uri ? adoptRef(JSStringCreateWithUTF8CString(uri)) : nullptr;
     return JSEvaluateScript(jsContext, scriptJS.get(), nullptr, sourceURI.get(), lineNumber, exception);
 }

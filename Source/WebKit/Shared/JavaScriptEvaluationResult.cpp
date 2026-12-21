@@ -80,7 +80,7 @@ JSValueRef JavaScriptEvaluationResult::JSInserter::toJS(JSGlobalContextRef conte
     }, [&] (double value) -> JSValueRef {
         return JSValueMakeNumber(context, value);
     }, [&] (String&& value) -> JSValueRef {
-        auto string = OpaqueJSString::tryCreate(WTF::move(value));
+        auto string = OpaqueJSString::tryCreate(value.releaseImpl());
         return JSValueMakeString(context, string.get());
     }, [&] (Seconds value) -> JSValueRef {
         JSValueRef exception { nullptr };

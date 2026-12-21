@@ -70,7 +70,7 @@ public:
     {
     }
 
-    APIString(const String& string)
+    APIString(StringImpl* string)
         : APIString(makeUTF8CString(string).legacyCStringPointer())
     {
     }
@@ -322,22 +322,22 @@ void TestAPI::staticIdentifiers()
     auto& builtinNames = JSC::BuiltinNames::singleton();
 
 #define CHECK_WELL_KNOWN_SYMBOL(name) \
-    check(builtinNames.lookUpWellKnownSymbol(String(#name ""_s)) == JSC::Identifiers::name##Symbol().impl(), "@@" #name " finds Identifiers::" #name "Symbol()"); \
+    check(builtinNames.lookUpWellKnownSymbol(#name ""_si) == JSC::Identifiers::name##Symbol().impl(), "@@" #name " finds Identifiers::" #name "Symbol()"); \
     check(JSC::Identifiers::name##Atom().impl()->isStatic(), #name " is a static atom");
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_WELL_KNOWN_SYMBOL(CHECK_WELL_KNOWN_SYMBOL)
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_EXPLICIT_RESOURCE_MANAGEMENT_WELL_KNOWN_SYMBOL(CHECK_WELL_KNOWN_SYMBOL)
 #undef CHECK_WELL_KNOWN_SYMBOL
 
 #define CHECK_PRIVATE_NAME(name) \
-    check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), String(#name ""_s)) == JSC::Identifiers::name##PrivateName().impl(), "@" #name " finds Identifiers::" #name "PrivateName()"); \
+    check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), #name ""_si) == JSC::Identifiers::name##PrivateName().impl(), "@" #name " finds Identifiers::" #name "PrivateName()"); \
     check(JSC::Identifiers::name##Atom() == builtinNames.name##PublicName() && JSC::Identifiers::name##Atom().impl()->isStatic(), #name " public name is a static atom");
     JSC_COMMON_PRIVATE_IDENTIFIERS_EACH_PROPERTY_NAME(CHECK_PRIVATE_NAME)
     JSC_FOREACH_BUILTIN_FUNCTION_NAME(CHECK_PRIVATE_NAME)
 #undef CHECK_PRIVATE_NAME
 
-    check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), String("$vm"_s)) == JSC::Identifiers::dollarVMPrivateName().impl(), "@$vm finds Identifiers::dollarVMPrivateName()");
-    check(&JSC::Identifiers::lengthAtom().string() == &WTF::AtomStrings::lengthAtom(), "Identifiers::lengthAtom() views WTF::AtomStrings::lengthAtom()");
-    check(AtomString("length"_s).impl() == JSC::Identifiers::lengthAtom().impl(), "\"length\" atomizes to the static atom");
+    check(JSC::BuiltinNames::lookUpPrivateName(builtinNames.privateNameSet(), "$vm"_si) == JSC::Identifiers::dollarVMPrivateName().impl(), "@$vm finds Identifiers::dollarVMPrivateName()");
+    check(static_cast<const void*>(&JSC::Identifiers::lengthAtom().string()) == static_cast<const void*>(&WTF::AtomStrings::lengthAtom()), "Identifiers::lengthAtom() views WTF::AtomStrings::lengthAtom()");
+    check("length"_atom.get() == JSC::Identifiers::lengthAtom().impl(), "\"length\" atomizes to the static atom");
     check(JSC::Identifiers::emptyIdentifier().isEmpty() && !JSC::Identifiers::emptyIdentifier().isNull(), "emptyIdentifier() is empty");
     check(JSC::Identifiers::nullIdentifier().isNull(), "nullIdentifier() is null");
 }
@@ -672,13 +672,13 @@ void TestAPI::markedJSValueArrayAndGC()
         JSC::JSLockHolder locker(globalObject->vm());
         JSC::MarkedVector<JSValueRef> values(count);
         for (unsigned index = 0; index < count; ++index) {
-            JSValueRef string = JSValueMakeString(context, APIString(makeString("Prefix"_s, index)));
+            JSValueRef string = JSValueMakeString(context, APIString(makeString("Prefix"_s, index).impl()));
             values.append(string);
         }
         JSSynchronousGarbageCollectForDebugging(context);
         bool ok = true;
         for (unsigned index = 0; index < count; ++index) {
-            JSValueRef string = JSValueMakeString(context, APIString(makeString("Prefix"_s, index)));
+            JSValueRef string = JSValueMakeString(context, APIString(makeString("Prefix"_s, index).impl()));
             if (!JSValueIsStrictEqual(context, values[index], string))
                 ok = false;
         }
@@ -896,7 +896,7 @@ void TestAPI::checkThrownException(JSValueRef* exception, const ASCIILiteral& ex
     check(exception, description, " throws an exception");
     JSC::JSGlobalObject* globalObject = toJS(context);
     JSC::JSValue exceptionValue = toJS(globalObject, *exception);
-    check(exceptionValue.toWTFString(globalObject) == expectedMessage, description, " has correct exception message");
+    check(equal(exceptionValue.toWTFString(globalObject), expectedMessage), description, " has correct exception message");
 }
 
 void TestAPI::testBigInt()
@@ -1318,7 +1318,7 @@ void TestAPI::testBigInt()
                 JSValueRef bigint = JSBigIntCreateWithUInt64(context, 0x2a, exception);
                 checkIsBigIntType(bigint);
                 JSStringRef string = JSValueToStringCopy(context, bigint, exception);
-                check(string->string() == "42"_s, description, " has correct string");
+                check(equal(string->string(), "42"_s), description, " has correct string");
                 JSStringRelease(string);
                 return bigint;
             }, description);
@@ -1338,11 +1338,11 @@ void TestAPI::testBigInt()
 }
 
 
-static String sourceFromPayload(const JSC::SourceProfiler::Payload& payload)
+static RefPtr<StringImpl> sourceFromPayload(const JSC::SourceProfiler::Payload& payload)
 {
     if (payload.sourceCharSize == JSC::SourceProfiler::CharacterSize::Char8Bit)
-        return unsafeMakeSpan(static_cast<const Latin1Character*>(payload.sourceStr), payload.sourceLength);
-    return unsafeMakeSpan(static_cast<const char16_t*>(payload.sourceStr), payload.sourceLength);
+        return StringImpl::createOrNull(unsafeMakeSpan(static_cast<const Latin1Character*>(payload.sourceStr), payload.sourceLength));
+    return StringImpl::createOrNull(unsafeMakeSpan(static_cast<const char16_t*>(payload.sourceStr), payload.sourceLength));
 }
 
 static void legacyProfilerHookForTesting(JSC::SourceProfiler::Type, const JSC::SourceProfiler::Payload*)
@@ -1359,7 +1359,7 @@ void TestAPI::sourceProfiler()
 
     struct ProfiledSource {
         Type type;
-        String source;
+        RefPtr<StringImpl> source;
         unsigned order;
         // v1.1
         JSC::JSGlobalObject* globalObject;
@@ -1425,7 +1425,7 @@ void TestAPI::sourceProfiler()
         const ProfiledSource* match = nullptr;
         unsigned matchCount = 0;
         for (const auto& entry : profiledSources.get()) {
-            if (entry.type == type && entry.source.contains(blurb)) {
+            if (entry.type == type && contains(entry.source, blurb)) {
                 match = &entry;
                 ++matchCount;
             }
@@ -1438,7 +1438,7 @@ void TestAPI::sourceProfiler()
         JSC::JSGlobalObject* expectedGlobalObject = context;
         check(match->globalObject == expectedGlobalObject, "SourceProfiler should report the global object for ", description, " source (version ", version.major, ".", version.minor, ")");
         if (check(match->hasSourceCode, "SourceProfiler should report the SourceCode for ", description, " source (version ", version.major, ".", version.minor, ")"))
-            check(match->sourceCodeText == match->source, "the SourceCode for ", description, " source should match the reported source (version ", version.major, ".", version.minor, ")");
+            check(equal(match->sourceCodeText.impl(), match->source.get()), "the SourceCode for ", description, " source should match the reported source (version ", version.major, ".", version.minor, ")");
     };
 
     // The hook fires for all source JSC compiles, not just the sources under test. In order, the profiles are:

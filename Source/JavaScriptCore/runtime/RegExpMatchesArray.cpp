@@ -205,11 +205,10 @@ JSArray* createRegExpMatchesArrayWithGroupsOrIndices(VM& vm, JSGlobalObject* glo
         bool hasDuplicateNamedCaptureGroups = regExp->hasDuplicateNamedCaptureGroups();
         PropertyOffset groupOffset = 0;
         for (unsigned i = 1; i <= numSubpatterns; ++i) {
-            const AtomString& groupName = regExp->getCaptureGroupNameForSubpatternId(i);
-            if (!groupName.isEmpty()) {
+            if (regExp->hasCaptureGroupNameForSubpatternId(i)) {
                 unsigned captureIndex = i;
                 if (hasDuplicateNamedCaptureGroups) [[unlikely]]
-                    captureIndex = regExp->subpatternIdForGroupName(groupName, subpatternResults);
+                    captureIndex = regExp->subpatternIdForGroupName(regExp->getCaptureGroupNameForSubpatternId(i), subpatternResults);
 
                 JSValue value;
                 if (captureIndex > 0)
@@ -226,7 +225,7 @@ JSArray* createRegExpMatchesArrayWithGroupsOrIndices(VM& vm, JSGlobalObject* glo
                         indicesGroups->putDirectOffset(vm, groupOffset, indicesValue);
                     groupOffset++;
                 } else {
-                    Identifier ident = Identifier::fromString(vm, groupName);
+                    Identifier ident = Identifier::fromString(vm, regExp->getCaptureGroupNameForSubpatternId(i));
                     groups->putDirect(vm, ident, value);
                     if (createIndices)
                         indicesGroups->putDirect(vm, ident, indicesValue);

@@ -209,7 +209,7 @@ JSObjectRef UIScriptControllerGtk::contentsOfUserInterfaceItem(JSStringRef inter
     GRefPtr<GVariant> contentDictionary = WKViewContentsOfUserInterfaceItem(webView, makeUTF8CString(toWTFString(interfaceItem)).legacyCStringPointer());
     auto jsonObject = toJSONObject(contentDictionary.get());
 
-    return JSValueToObject(m_context->jsContext(), contentDictionary ? JSValueMakeFromJSONString(m_context->jsContext(), ::createJSString(jsonObject->toJSONString()).get()) : JSValueMakeUndefined(m_context->jsContext()), nullptr);
+    return JSValueToObject(m_context->jsContext(), contentDictionary ? JSValueMakeFromJSONString(m_context->jsContext(), ::createJSString(jsonObject->toJSONString().releaseImpl()).get()) : JSValueMakeUndefined(m_context->jsContext()), nullptr);
 }
 
 void UIScriptControllerGtk::setWebViewEditable(bool editable)

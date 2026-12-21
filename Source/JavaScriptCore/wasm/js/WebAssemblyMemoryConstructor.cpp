@@ -58,12 +58,12 @@ JSWebAssemblyMemory* WebAssemblyMemoryConstructor::createMemoryFromDescriptor(JS
         JSValue addressTypeValue = memoryDescriptor->get(globalObject, address);
         RETURN_IF_EXCEPTION(throwScope, { });
         if (!addressTypeValue.isUndefined()) {
-            String addressTypeString = addressTypeValue.toWTFString(globalObject);
+            RefPtr<StringImpl> addressTypeString = addressTypeValue.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(throwScope, { });
 
-            if (addressTypeString == "i64")
+            if (equal(addressTypeString, "i64"))
                 addressType = Wasm::AddressType { Wasm::AddressType::I64 };
-            else if (addressTypeString != "i32") {
+            else if (!equal(addressTypeString, "i32")) {
                 throwTypeError(globalObject, throwScope, "WebAssembly.Memory 'address' must be a string of value 'i32' or 'i64'"_s);
                 return { };
             }

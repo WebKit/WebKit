@@ -143,5 +143,5 @@ JSStringRef WKStringCopyJSString(WKStringRef stringRef)
 {
     JSC::initialize();
     WebCore::populateJITOperations();
-    return OpaqueJSString::tryCreate(protect(WebKit::toImpl(stringRef))->string()).leakRef();
+    return OpaqueJSString::tryCreate(protect(WebKit::toImpl(stringRef))->string().impl()).leakRef();
 }

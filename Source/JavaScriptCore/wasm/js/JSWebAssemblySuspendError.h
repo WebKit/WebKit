@@ -31,7 +31,8 @@
 
 namespace JSC {
 
-JSObject* createJSWebAssemblySuspendError(JSGlobalObject*, VM&, const String&);
+JSObject* createJSWebAssemblySuspendError(JSGlobalObject*, VM&, StringImpl*);
+inline JSObject* createJSWebAssemblySuspendError(JSGlobalObject* globalObject, VM& vm, ASCIILiteral message) { return createJSWebAssemblySuspendError(globalObject, vm, StringImpl::createOrNull(message).get()); }
 
 } // namespace JSC
 

@@ -1163,7 +1163,7 @@ WASM_IPINT_EXTERN_CPP_DECL(lazy_initialize, CallFrame* callFrame)
 
     auto parseResult = parseAndInitializeIPIntCallee(callee.get(), instance->moduleInformation(), Wasm::ExceptionProposalMode::LazyCall);
     if (!parseResult) [[unlikely]] {
-        auto* error = uncheckedDowncast<ErrorInstance>(createJSWebAssemblyCompileError(globalObject, vm, parseResult.error()));
+        auto* error = uncheckedDowncast<ErrorInstance>(createJSWebAssemblyCompileError(globalObject, vm, parseResult.error().impl()));
         error->setCatchableFromWasm(false);
         throwException(globalObject, throwScope, error);
         WASM_RETURN_TWO(nullptr, nullptr);

@@ -48,7 +48,7 @@ JSC_DEFINE_HOST_FUNCTION(constructJSWebAssemblyInstance, (JSGlobalObject* global
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     auto [taintedness, url] = sourceTaintednessFromStack(vm, callFrame);
-    RefPtr<SourceProvider> provider = StringSourceProvider::create("[wasm code]"_s, SourceOrigin(url), String(), taintedness, TextPosition(), SourceProviderSourceType::Program);
+    RefPtr<SourceProvider> provider = StringSourceProvider::create("[wasm code]"_si, SourceOrigin(url), nullString(), taintedness, TextPosition(), SourceProviderSourceType::Program);
 
     // If moduleObject is not a WebAssembly.Module instance, a TypeError is thrown.
     JSWebAssemblyModule* module = dynamicDowncast<JSWebAssemblyModule>(callFrame->argument(0));

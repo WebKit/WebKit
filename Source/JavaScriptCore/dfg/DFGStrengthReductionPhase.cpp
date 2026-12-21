@@ -851,7 +851,7 @@ private:
             if (m_node->structure().get() != m_graph.globalObjectFor(m_node->origin.semantic)->regExpStructure())
                 break;
 
-            auto* regExp = vm().regExpCache()->lookup(vm(), pattern, flags.value());
+            auto* regExp = vm().regExpCache()->lookup(vm(), pattern.impl(), flags.value());
             if (!regExp)
                 break;
 
