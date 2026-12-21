@@ -34,7 +34,9 @@
 #include "FontCascade.h"
 #include "GlyphPage.h"
 #include "TextShapingResultAndDisplayList.h"
+#include <unicode/uchar.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/text/CharacterProperties.h>
 
 namespace WebCore {
 
@@ -599,6 +601,288 @@ GlyphData FontCascadeFonts::glyphDataForCharacter(char32_t c, const FontCascadeD
     }
 
     return glyphData;
+}
+
+GlyphData FontCascadeFonts::glyphDataForCharacter(char32_t c, bool mirror, const FontCascadeDescription& description, FontSelector* fontSelector, FontVariant variant, std::optional<ResolvedEmojiPolicy> resolvedEmojiPolicy)
+{
+    if (variant == FontVariant::Auto) {
+        if (auto capital = capitalForSynthesizedSmallCaps(c, description, fontSelector)) {
+            c = *capital;
+            variant = FontVariant::SmallCaps;
+        } else
+            variant = FontVariant::Normal;
+    }
+
+    if (mirror)
+        c = u_charMirror(c);
+
+    auto emojiPolicy = resolvedEmojiPolicy.value_or(resolveEmojiPolicy(description.variantEmoji(), c));
+
+    return glyphDataForCharacter(c, description, fontSelector, variant, emojiPolicy);
+}
+
+std::optional<char32_t> FontCascadeFonts::capitalForSynthesizedSmallCaps(char32_t character, const FontCascadeDescription& description, FontSelector* fontSelector)
+{
+    if (description.variantCaps() != FontVariantCaps::Small)
+        return std::nullopt;
+
+    char32_t capital = u_toupper(character);
+    if (capital == character)
+        return std::nullopt;
+
+    // A small-caps face already has small capitals: it draws the character itself, not its capital.
+    RefPtr font = glyphDataForCharacter(character, false, description, fontSelector, FontVariant::Normal).font;
+    if (font && font->isSmallCapsFace())
+        return std::nullopt;
+
+    return capital;
+}
+
+// FIXME: This function may not work if the emphasis mark uses a complex script, but none of the
+// standard emphasis marks do so.
+std::optional<GlyphData> FontCascadeFonts::getEmphasisMarkGlyphData(const AtomString& mark, const FontCascadeDescription& description, FontSelector* fontSelector)
+{
+    if (mark.isEmpty())
+        return std::nullopt;
+
+    char32_t character;
+    if (!mark.is8Bit()) {
+        size_t i = 0;
+        auto span = mark.span16();
+        U16_NEXT(span, i, span.size(), character);
+        ASSERT(U16_IS_SINGLE(character)); // The CSS parser replaces unpaired surrogates with the object replacement character.
+    } else
+        character = mark[0];
+
+    std::optional<GlyphData> glyphData(glyphDataForCharacter(character, false, description, fontSelector, FontVariant::EmphasisMark));
+    return glyphData.value().isValid() ? glyphData : std::nullopt;
+}
+
+const Font* FontCascadeFonts::fontForEmphasisMark(const AtomString& mark, const FontCascadeDescription& description, FontSelector* fontSelector)
+{
+    auto markGlyphData = getEmphasisMarkGlyphData(mark, description, fontSelector);
+    if (!markGlyphData)
+        return { };
+
+    ASSERT(markGlyphData->font);
+    return markGlyphData->font.get();
+}
+
+ResolvedEmojiPolicy FontCascadeFonts::resolveEmojiPolicy(FontVariantEmoji fontVariantEmoji, char32_t character)
+{
+    switch (fontVariantEmoji) {
+    case FontVariantEmoji::Normal:
+        // https://www.unicode.org/reports/tr51/#Presentation_Style
+        // There had been no clear line for implementers between three categories of Unicode characters:
+        // 1. emoji-default: those expected to have an emoji presentation by default, but can also have a text presentation
+        // 2. text-default: those expected to have a text presentation by default, but could also have an emoji presentation
+        // 3. text-only: those that should only have a text presentation
+        // These categories can be distinguished using properties listed in Annex A: Emoji Properties and Data Files.
+        // The first category are characters with Emoji=Yes and Emoji_Presentation=Yes.
+        // The second category are characters with Emoji=Yes and Emoji_Presentation=No.
+        // The third category are characters with Emoji=No.
+        if (isEmojiWithPresentationByDefault(character))
+            return ResolvedEmojiPolicy::RequireEmoji;
+#if ENABLE(EMOJI_POLICY_CHECKS_EMOJI_PROPERTIES)
+        if (isEmojiModifierBase(character) || isEmojiFitzpatrickModifier(character))
+            return ResolvedEmojiPolicy::RequireEmoji;
+#endif
+        return ResolvedEmojiPolicy::NoPreference;
+    case FontVariantEmoji::Unicode:
+        if (isEmojiWithPresentationByDefault(character))
+            return ResolvedEmojiPolicy::RequireEmoji;
+#if ENABLE(EMOJI_POLICY_CHECKS_EMOJI_PROPERTIES)
+        if (u_hasBinaryProperty(character, UCHAR_EMOJI))
+            return ResolvedEmojiPolicy::RequireText;
+#endif
+        return ResolvedEmojiPolicy::NoPreference;
+    case FontVariantEmoji::Text:
+        return ResolvedEmojiPolicy::RequireText;
+    case FontVariantEmoji::Emoji:
+#if ENABLE(EMOJI_POLICY_CHECKS_EMOJI_PROPERTIES)
+        if (!u_hasBinaryProperty(character, UCHAR_EMOJI))
+            return ResolvedEmojiPolicy::NoPreference;
+#endif
+        return ResolvedEmojiPolicy::RequireEmoji;
+    }
+
+    ASSERT_NOT_REACHED();
+    return ResolvedEmojiPolicy::NoPreference;
+}
+
+#if ENABLE(VERTICAL_ORIENTATION_FONT_MATCHING)
+static RefPtr<const Font> fontForOrientation(const Font& font, char32_t character, Glyph glyph, NonCJKGlyphOrientation nonCJKGlyphOrientation)
+{
+    if (font.platformData().orientation() != FontOrientation::Vertical)
+        return &font;
+    if (isCJKIdeographOrSymbol(character)) {
+        if (!font.hasVerticalGlyphs())
+            return &font.brokenIdeographFont();
+    } else if (nonCJKGlyphOrientation == NonCJKGlyphOrientation::Mixed) {
+        Ref verticalRightFont = font.verticalRightOrientationFont();
+        Glyph verticalRightGlyph = verticalRightFont->glyphForCharacter(character);
+        if (verticalRightGlyph == glyph)
+            return verticalRightFont.ptr();
+    } else {
+        Ref uprightFont = font.uprightOrientationFont();
+        Glyph uprightGlyph = uprightFont->glyphForCharacter(character);
+        if (uprightGlyph != glyph)
+            return uprightFont.ptr();
+    }
+    return &font;
+}
+#endif
+
+RefPtr<const Font> FontCascadeFonts::fontForCombiningCharacterSequence(StringView stringView, const FontCascadeDescription& description, FontSelector* fontSelector, std::optional<char32_t>& matchedPrecomposedCharacter)
+{
+    matchedPrecomposedCharacter = std::nullopt;
+    auto codePoints = stringView.codePoints();
+    auto codePointsIterator = codePoints.begin();
+
+    ASSERT(!stringView.isEmpty());
+    char32_t baseCharacter = *codePointsIterator;
+    ++codePointsIterator;
+    bool isOnlySingleCodePoint = codePointsIterator == codePoints.end();
+
+    auto [emojiPolicy, shouldForceEmojiFont] = [&] -> std::pair<ResolvedEmojiPolicy, bool> {
+#if ENABLE(EMOJI_POLICY_FONT_MATCHING)
+        if (!isOnlySingleCodePoint) {
+            if (*codePointsIterator == emojiVariationSelector)
+                return { ResolvedEmojiPolicy::RequireEmoji, true };
+
+            if (*codePointsIterator == textVariationSelector)
+                return { ResolvedEmojiPolicy::RequireText, false };
+        }
+
+        auto emojiPolicy = resolveEmojiPolicy(description.variantEmoji(), baseCharacter);
+        return { emojiPolicy, emojiPolicy == ResolvedEmojiPolicy::RequireEmoji && description.variantEmoji() == FontVariantEmoji::Emoji };
+#else
+        return { resolveEmojiPolicy(description.variantEmoji(), baseCharacter), false };
+#endif
+    }();
+
+    char32_t baseCharacterForBaseFont = baseCharacter;
+    if (shouldForceEmojiFont) {
+        // System fallback doesn't support character sequences, so here we override
+        // the base character with the cat emoji to try to force an emoji font.
+        baseCharacterForBaseFont = emojiCat;
+    }
+
+    GlyphData baseCharacterGlyphData = glyphDataForCharacter(baseCharacterForBaseFont, false, description, fontSelector, FontVariant::Normal, emojiPolicy);
+    if (!baseCharacterGlyphData.glyph)
+        return nullptr;
+
+    auto fontMatchesEmojiPolicy = [&](const Font& font) {
+#if ENABLE(EMOJI_POLICY_FONT_MATCHING)
+        switch (emojiPolicy) {
+        case ResolvedEmojiPolicy::RequireEmoji:
+            return font.platformData().isColorBitmapFont();
+        case ResolvedEmojiPolicy::RequireText:
+            return !font.platformData().isColorBitmapFont();
+        case ResolvedEmojiPolicy::NoPreference:
+            break;
+        }
+#else
+        UNUSED_PARAM(font);
+#endif
+        return true;
+    };
+
+    if (isOnlySingleCodePoint && !shouldForceEmojiFont) {
+        if (RefPtr font = baseCharacterGlyphData.font; font && fontMatchesEmojiPolicy(*font))
+            return font;
+    }
+
+    // Computed once, and only when a font fails the first rule, because most clusters never need it.
+    std::optional<std::optional<char32_t>> cachedPrecomposedCharacter;
+    auto clusterPrecomposedCharacter = [&] {
+        if (!cachedPrecomposedCharacter)
+            cachedPrecomposedCharacter = stringView.precomposedCharacter();
+        return *cachedPrecomposedCharacter;
+    };
+
+    // https://drafts.csswg.org/css-fonts-4/#cluster-matching: "If a sequence of multiple codepoints is canonically equivalent to a single character and the font supports that character, select this font for the sequence".
+    auto fontForPrecomposedCharacter = [&](const FontRanges& fontRanges, char32_t character) -> RefPtr<const Font> {
+        RefPtr font = fontRanges.fontForCharacter(character);
+        if (!font || !fontMatchesEmojiPolicy(*font))
+            return nullptr;
+#if ENABLE(VERTICAL_ORIENTATION_FONT_MATCHING)
+        if (font->platformData().orientation() == FontOrientation::Vertical)
+            font = fontForOrientation(*font, character, glyphDataForCharacter(character, false, description, fontSelector, FontVariant::Normal).glyph, description.nonCJKGlyphOrientation());
+#endif
+        if (!font->supportsCodePoint(character))
+            return nullptr;
+        return font;
+    };
+
+    bool triedBaseCharacterFont = false;
+    for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
+        auto& fontRanges = realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
+        if (fontRanges.isNull())
+            break;
+        if (fontRanges.isGenericFontFamily() && isPrivateUseAreaCharacter(baseCharacter))
+            continue;
+        RefPtr font = fontRanges.fontForCharacter(baseCharacter);
+        if (!font)
+            continue;
+        if (baseCharacter >= 0x0600 && baseCharacter <= 0x06ff && font->shouldNotBeUsedForArabic())
+            continue;
+        if (!fontMatchesEmojiPolicy(*font))
+            continue;
+#if ENABLE(VERTICAL_ORIENTATION_FONT_MATCHING)
+        font = fontForOrientation(*font, baseCharacter, baseCharacterGlyphData.glyph, description.nonCJKGlyphOrientation());
+#endif
+
+        if (font == baseCharacterGlyphData.font.get())
+            triedBaseCharacterFont = true;
+
+        if (font->canRenderCombiningCharacterSequence(stringView))
+            return font;
+
+        if (auto character = clusterPrecomposedCharacter()) {
+            if (RefPtr precomposedCharacterFont = fontForPrecomposedCharacter(fontRanges, *character)) {
+                matchedPrecomposedCharacter = character;
+                return precomposedCharacterFont;
+            }
+        }
+    }
+
+    if (RefPtr font = baseCharacterGlyphData.font; font && !triedBaseCharacterFont) {
+        if (font->canRenderCombiningCharacterSequence(stringView))
+            return font;
+        if (auto character = clusterPrecomposedCharacter(); character && font->supportsCodePoint(*character)) {
+            matchedPrecomposedCharacter = character;
+            return font;
+        }
+    }
+
+#if ENABLE(SYSTEM_FONT_FALLBACK_DURING_SHAPING)
+    return Font::createSystemFallbackFontPlaceholder();
+#else
+    bool clusterContainsOtherNonDefaultIgnorableCodePoints = [&] {
+        if (isOnlySingleCodePoint)
+            return false;
+
+        do {
+            if (!isDefaultIgnorableCodePoint(*codePointsIterator))
+                return true;
+            ++codePointsIterator;
+        } while (codePointsIterator != codePoints.end());
+
+        return false;
+    }();
+
+    // Try a system fallback for the whole cluster if needed.
+    if (clusterContainsOtherNonDefaultIgnorableCodePoints) {
+        auto preferColoredFont = emojiPolicy == ResolvedEmojiPolicy::RequireEmoji ? FontCache::PreferColoredFont::Yes : FontCache::PreferColoredFont::No;
+        if (RefPtr systemFallback = FontCache::forCurrentThread().systemFallbackForCharacterCluster(description, realizeFallbackRangesAt(description, fontSelector, 0).fontForFirstRange(), IsForPlatformFont::No, preferColoredFont, stringView)) {
+            if (systemFallback->canRenderCombiningCharacterSequence(stringView))
+                return systemFallback;
+        }
+    }
+
+    return baseCharacterGlyphData.font.get();
+#endif
 }
 
 void FontCascadeFonts::pruneSystemFallbacks()

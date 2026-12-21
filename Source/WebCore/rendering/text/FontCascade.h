@@ -203,8 +203,6 @@ public:
     FontCascadeFonts* fonts() const LIFETIME_BOUND { return m_fonts.get(); }
     bool isLoadingCustomFonts() const;
 
-    static ResolvedEmojiPolicy resolveEmojiPolicy(FontVariantEmoji, char32_t);
-
     void updateUseBackslashAsYenSymbol() { m_useBackslashAsYenSymbol = computeUseBackslashAsYenSymbol(); }
     void updateEnableKerning() { m_enableKerning = computeEnableKerning(); }
     void updateRequiresShaping() { m_requiresShaping = computeRequiresShaping(); }
