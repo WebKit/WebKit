@@ -652,10 +652,11 @@ angle::Result VertexArrayWgpu::syncClientArrays(
                     &stagingUploads, &currentStagingDataPosition));
                 break;
             case IndexDataNeedsStreaming::TriangleFanStreaming:
-                streamIndicesTriangleFan(
-                    contextWgpu, sourceDrawElementsTypeOrInvalid, destDrawElementsTypeOrInvalid,
-                    count, adjustedCount, stagingData, destIndexBufferSize, srcIndexData,
-                    stagingBuffer.slice(), &stagingUploads, &currentStagingDataPosition);
+                streamIndicesTriangleFan(contextWgpu, sourceDrawElementsTypeOrInvalid,
+                                         destDrawElementsTypeOrInvalid, count, adjustedCount,
+                                         primitiveRestartEnabled, stagingData, destIndexBufferSize,
+                                         srcIndexData, stagingBuffer.slice(), &stagingUploads,
+                                         &currentStagingDataPosition);
                 break;
             case IndexDataNeedsStreaming::NonEmulatedStreaming:
                 ANGLE_TRY(streamIndicesDefault(
@@ -890,12 +891,10 @@ uint64_t VertexArrayWgpu::calculateAdjustedIndexCount(
     }
     else if (mode == gl::PrimitiveMode::TriangleFan)
     {
-        // TODO(crbug.com/401499251): implement helper to calculate the primitive restart count for
-        // triangle fans emulation.
         if (primitiveRestartEnabled)
         {
-            UNIMPLEMENTED();
-            return 0;
+            return GetTriangleFanWithRestartIndexCount(sourceDrawElementsTypeOrInvalid, count,
+                                                       srcIndexData);
         }
         return GetTriangleFanIndexCount(count);
     }
@@ -1085,6 +1084,7 @@ void VertexArrayWgpu::streamIndicesTriangleFan(ContextWgpu *contextWgpu,
                                                gl::DrawElementsType destDrawElementsTypeOrInvalid,
                                                GLsizei count,
                                                uint32_t adjustedCount,
+                                               bool primitiveRestartEnabled,
                                                angle::Span<uint8_t> stagingData,
                                                size_t destIndexBufferSize,
                                                const uint8_t *srcIndexData,
@@ -1119,7 +1119,8 @@ void VertexArrayWgpu::streamIndicesTriangleFan(ContextWgpu *contextWgpu,
     {
         ASSERT(indexData.size() >= destIndexUnitSize * adjustedCount);
         writtenCount = rx::StreamEmulatedTriangleFanIndices(sourceDrawElementsTypeOrInvalid, count,
-                                                            srcIndexData, indexData.data());
+                                                            srcIndexData, indexData.data(),
+                                                            primitiveRestartEnabled);
     }
     // The staging buffer has space for adjustedCount indices.
     ASSERT(writtenCount == adjustedCount);

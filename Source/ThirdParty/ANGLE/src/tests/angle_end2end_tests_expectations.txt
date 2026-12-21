@@ -3979,12 +3979,6 @@
 0 WGPU : GLSLConstantFoldingTest.ParseFloatTen/* = SKIP
 0 WGPU : GLSLConstantFoldingTest.ParseFloatTenScientific/* = SKIP
 0 WGPU : GLSLConstantFoldingTest.ParseFloatUppercaseE/* = SKIP
-// dbb8d2a8eb: primitive restart draws the wrong colors.
-0 WGPU : TriangleFanDrawTestES3.DrawTriangleFanPrimitiveRestartAtBegin/* = SKIP
-0 WGPU : TriangleFanDrawTestES3.DrawTriangleFanPrimitiveRestartAtEnd/* = SKIP
-0 WGPU : TriangleFanDrawTestES3.DrawTriangleFanPrimitiveRestartAtMiddle/* = SKIP
-0 WGPU : TriangleFanDrawTestES3.DrawTriangleFanPrimitiveRestartManyFans/* = SKIP
-0 WGPU : TriangleFanDrawTestES3.DrawTriangleFanPrimitiveRestartNonIndexedDraw/* = SKIP
 // 2992acf328: redefined textures read back the wrong colors.
 0 WGPU : Texture2DArrayTestES3.RedefineDepthOnly/* = SKIP
 0 WGPU : Texture2DTestES3.RedefineRGBToCompressed/* = SKIP
