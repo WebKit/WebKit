@@ -256,12 +256,12 @@ bool SVGRenderSupport::paintInfoIntersectsRepaintRect(const FloatRect& localRepa
 
 LegacyRenderSVGRoot* SVGRenderSupport::findTreeRootObject(RenderElement& start)
 {
-    return lineageOfType<LegacyRenderSVGRoot>(start).first();
+    return selfOrAncestorOfType<LegacyRenderSVGRoot>(start);
 }
 
 const LegacyRenderSVGRoot* SVGRenderSupport::findTreeRootObject(const RenderElement& start)
 {
-    return lineageOfType<LegacyRenderSVGRoot>(start).first();
+    return selfOrAncestorOfType<LegacyRenderSVGRoot>(start);
 }
 
 static inline void invalidateResourcesOfChildren(RenderElement& renderer)

@@ -2714,8 +2714,8 @@ bool RenderBlockFlow::subtreeContainsFloat(const RenderBox& renderer) const
     if (containsFloat(renderer))
         return true;
 
-    for (auto& blockFlow : descendantsOfType<RenderBlockFlow>(*this)) {
-        if (blockFlow.containsFloat(renderer))
+    for (CheckedPtr blockFlow = RenderTraversal::firstWithin<RenderBlockFlow>(*this); blockFlow; blockFlow = RenderTraversal::next<RenderBlockFlow>(*blockFlow, this)) {
+        if (blockFlow->containsFloat(renderer))
             return true;
     }
 
@@ -2727,8 +2727,8 @@ bool RenderBlockFlow::subtreeContainsFloats() const
     if (containsFloats())
         return true;
 
-    for (auto& blockFlow : descendantsOfType<RenderBlockFlow>(*this)) {
-        if (blockFlow.containsFloats())
+    for (CheckedPtr blockFlow = RenderTraversal::firstWithin<RenderBlockFlow>(*this); blockFlow; blockFlow = RenderTraversal::next<RenderBlockFlow>(*blockFlow, this)) {
+        if (blockFlow->containsFloats())
             return true;
     }
 

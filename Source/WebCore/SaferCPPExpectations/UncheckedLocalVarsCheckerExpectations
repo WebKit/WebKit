@@ -1,7 +1,4 @@
-rendering/RenderBlock.cpp
 rendering/RenderBlockFlow.cpp
-rendering/RenderBox.cpp
 rendering/RenderBoxModelObject.cpp
-rendering/RenderIterator.h
 rendering/RenderLayer.cpp
 rendering/RenderObject.cpp

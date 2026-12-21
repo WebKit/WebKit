@@ -889,7 +889,7 @@ bool Editor::hasBidiSelection() const
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
 
-    if (CheckedPtr renderBlockFlow = ancestorsOfType<RenderBlockFlow>(*startNode->renderer()).first())
+    if (CheckedPtr renderBlockFlow = ancestorOfType<RenderBlockFlow>(*startNode->renderer()))
         return !renderBlockFlow->style().writingMode().deprecatedIsLeftToRightDirection() || renderBlockFlow->containsNonZeroBidiLevel();
     return false;
 }

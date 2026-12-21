@@ -701,7 +701,7 @@ static float onScreenFontSize(const RenderText& renderer)
 
     float scalingFactor = [&] {
         if (renderer.document().settings().layerBasedSVGEngineEnabled()) {
-            if (CheckedPtr layerRenderer = lineageOfType<RenderLayerModelObject>(renderer).first())
+            if (CheckedPtr layerRenderer = selfOrAncestorOfType<RenderLayerModelObject>(renderer))
                 return SVGTransformComputation(*layerRenderer).calculateScreenFontSizeScalingFactor();
         }
         return SVGRenderingContext::calculateScreenFontSizeScalingFactor(renderer);

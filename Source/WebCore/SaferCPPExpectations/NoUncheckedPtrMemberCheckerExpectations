@@ -1,7 +1,4 @@
-rendering/RenderAncestorIterator.h
-rendering/RenderDescendantIterator.h
 rendering/RenderGeometryMap.h
-rendering/RenderIterator.h
 rendering/RenderLayer.h
 rendering/RenderLayerBacking.cpp
 rendering/RenderLayerCompositor.cpp

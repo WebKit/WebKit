@@ -4285,7 +4285,7 @@ void RenderLayerBacking::determinePaintsContent(RenderLayer::PaintedContentReque
     if (is<RenderSVGModelObject>(owningLayer->renderer())) {
         // FIXME: [LBSE] Eventually cache if we're part of a RenderSVGHiddenContainer subtree to avoid tree walks.
         // FIXME: [LBSE] Eventually refine the logic to end up with a narrower set of conditions (webkit.org/b/243417).
-        if (owningLayer->hasVisibleContent() && !lineageOfType<RenderSVGHiddenContainer>(owningLayer->renderer()).first())
+        if (owningLayer->hasVisibleContent() && !selfOrAncestorOfType<RenderSVGHiddenContainer>(owningLayer->renderer()))
             request.setHasPaintedContent();
 
         if (request.isSatisfied())

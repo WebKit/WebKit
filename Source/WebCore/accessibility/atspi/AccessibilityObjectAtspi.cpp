@@ -1071,7 +1071,7 @@ RelationMap AccessibilityObjectAtspi::relationMap() const
         if (RefPtr label = m_coreObject->titleUIElement())
             ariaLabelledByElements.append(*label);
     } else if (m_coreObject->role() == AccessibilityRole::Legend) {
-        if (auto* renderFieldset = ancestorsOfType<RenderBlock>(*m_coreObject->renderer()).first()) {
+        if (auto* renderFieldset = ancestorOfType<RenderBlock>(*m_coreObject->renderer())) {
             if (renderFieldset->isFieldset())
                 ariaLabelledByElements.append(*downcast<AccessibilityObject>(m_coreObject)->axObjectCache()->getOrCreate(renderFieldset));
         }

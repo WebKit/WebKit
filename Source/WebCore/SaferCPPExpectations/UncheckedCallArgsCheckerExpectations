@@ -1,6 +1,4 @@
 [ macOS ] rendering/RenderBox.cpp
-rendering/RenderDescendantIterator.h
-rendering/RenderIterator.h
 rendering/RenderLayer.cpp
 rendering/RenderLayerBacking.cpp
 rendering/RenderObject.cpp

@@ -32,18 +32,20 @@ namespace WebCore {
 
 class RenderText;
 
+struct RenderIteratorEnd { };
+
 template <typename T>
 class RenderIterator {
 public:
-    RenderIterator(const RenderElement* root);
     RenderIterator(const RenderElement* root, T* current);
 
     T& operator*();
     T* operator->();
 
-    operator bool() const { return m_current; }
+    operator bool() const { return !!m_current; }
 
     bool operator==(const RenderIterator&) const;
+    bool operator==(RenderIteratorEnd) const { return !m_current; }
 
     RenderIterator& traverseNext();
     RenderIterator& traverseNextSibling();
@@ -52,22 +54,23 @@ public:
     RenderIterator& traverseAncestor();
 
 private:
-    const RenderElement* m_root;
-    T* m_current;
+    // FIXME: Use a smart pointer once it no longer regresses performance.
+    SUPPRESS_UNCHECKED_MEMBER const RenderElement* m_root;
+    CheckedPtr<T> m_current;
 };
 
 template <typename T>
 class RenderConstIterator {
 public:
-    RenderConstIterator(const RenderElement* root);
     RenderConstIterator(const RenderElement* root, const T* current);
 
     const T& operator*() const;
     const T* operator->() const;
 
-    operator bool() const { return m_current; }
+    operator bool() const { return !!m_current; }
 
     bool operator==(const RenderConstIterator& other) const;
+    bool operator==(RenderIteratorEnd) const { return !m_current; }
 
     RenderConstIterator& traverseNext();
     RenderConstIterator& traverseNextSibling();
@@ -76,48 +79,51 @@ public:
     RenderConstIterator& traverseAncestor();
 
 private:
-    const RenderElement* m_root;
-    const T* m_current;
+    // FIXME: Use a smart pointer once it no longer regresses performance.
+    SUPPRESS_UNCHECKED_MEMBER const RenderElement* m_root;
+    CheckedPtr<const T> m_current;
 };
 
 template <typename T>
 class RenderPostOrderIterator {
 public:
-    RenderPostOrderIterator(const RenderElement* root);
     RenderPostOrderIterator(const RenderElement* root, T* current);
 
     T& operator*();
     T* operator->();
 
-    operator bool() const { return m_current; }
+    operator bool() const { return !!m_current; }
 
     bool operator==(const RenderPostOrderIterator&) const;
+    bool operator==(RenderIteratorEnd) const { return !m_current; }
 
     RenderPostOrderIterator& traverseNext();
 
 private:
-    const RenderElement* m_root;
-    T* m_current;
+    // FIXME: Use a smart pointer once it no longer regresses performance.
+    SUPPRESS_UNCHECKED_MEMBER const RenderElement* m_root;
+    CheckedPtr<T> m_current;
 };
 
 template <typename T>
 class RenderPostOrderConstIterator {
 public:
-    RenderPostOrderConstIterator(const RenderElement* root);
     RenderPostOrderConstIterator(const RenderElement* root, const T* current);
 
     const T& operator*() const;
     const T* operator->() const;
 
-    operator bool() const { return m_current; }
+    operator bool() const { return !!m_current; }
 
     bool operator==(const RenderPostOrderConstIterator& other) const;
+    bool operator==(RenderIteratorEnd) const { return !m_current; }
 
     RenderPostOrderConstIterator& traverseNext();
 
 private:
-    const RenderElement* m_root;
-    const T* m_current;
+    // FIXME: Use a smart pointer once it no longer regresses performance.
+    SUPPRESS_UNCHECKED_MEMBER const RenderElement* m_root;
+    CheckedPtr<const T> m_current;
 };
 
 // Traversal helpers
@@ -184,13 +190,15 @@ namespace RenderObjectPostOrderTraversal {
 
 inline RenderObject* next(RenderObject& current, const RenderObject* stayWithin)
 {
-    if (auto* sibling = current.nextSibling()) {
+    // Traversal only follows tree pointers and cannot destroy renderers.
+    if (SUPPRESS_UNCHECKED_LOCAL auto* sibling = current.nextSibling()) {
         if (auto* firstLeafChild = sibling->firstLeafChild())
             return firstLeafChild;
         return sibling;
     }
 
-    auto* parent = current.parent();
+    // Traversal only follows tree pointers and cannot destroy renderers.
+    SUPPRESS_UNCHECKED_LOCAL auto* parent = current.parent();
     if (parent == stayWithin)
         return nullptr;
     return parent;
@@ -272,7 +280,8 @@ inline T* firstWithin(U& current)
     if constexpr (std::is_same_v<T, RenderObject>)
         return RenderObjectTraversal::firstChild(current);
     else {
-        auto* descendant = RenderObjectTraversal::firstChild(current);
+        // Traversal only follows tree pointers and cannot destroy renderers.
+        SUPPRESS_UNCHECKED_LOCAL auto* descendant = RenderObjectTraversal::firstChild(current);
         while (descendant && !is<T>(*descendant))
             descendant = RenderObjectTraversal::next(*descendant, &current);
         return uncheckedDowncast<T>(descendant);
@@ -285,7 +294,8 @@ inline T* next(U& current, const RenderObject* stayWithin)
     if constexpr (std::is_same_v<T, RenderObject>)
         return RenderObjectTraversal::next(current, stayWithin);
     else {
-        auto* descendant = RenderObjectTraversal::next(current, stayWithin);
+        // Traversal only follows tree pointers and cannot destroy renderers.
+        SUPPRESS_UNCHECKED_LOCAL auto* descendant = RenderObjectTraversal::next(current, stayWithin);
         while (descendant && !is<T>(*descendant))
             descendant = RenderObjectTraversal::next(*descendant, stayWithin);
         return uncheckedDowncast<T>(descendant);
@@ -327,13 +337,6 @@ inline T* next(RenderObject& current, const RenderObject* stayWithin)
 // RenderIterator
 
 template <typename T>
-inline RenderIterator<T>::RenderIterator(const RenderElement* root)
-    : m_root(root)
-    , m_current(nullptr)
-{
-}
-
-template <typename T>
 inline RenderIterator<T>::RenderIterator(const RenderElement* root, T* current)
     : m_root(root)
     , m_current(current)
@@ -352,7 +355,8 @@ template <typename T>
 inline RenderIterator<T>& RenderIterator<T>::traverseNext()
 {
     ASSERT(m_current);
-    m_current = RenderTraversal::next<T>(*m_current, m_root);
+    // m_current keeps the renderer alive, and the traversal does not modify this iterator.
+    SUPPRESS_UNCHECKED_ARG m_current = RenderTraversal::next<T>(*m_current, m_root);
     return *this;
 }
 
@@ -405,13 +409,6 @@ inline bool RenderIterator<T>::operator==(const RenderIterator& other) const
 // RenderConstIterator
 
 template <typename T>
-inline RenderConstIterator<T>::RenderConstIterator(const RenderElement* root)
-    : m_root(root)
-    , m_current(nullptr)
-{
-}
-
-template <typename T>
 inline RenderConstIterator<T>::RenderConstIterator(const RenderElement* root, const T* current)
     : m_root(root)
     , m_current(current)
@@ -446,7 +443,7 @@ template <typename T>
 inline RenderConstIterator<T>& RenderConstIterator<T>::traversePreviousSibling()
 {
     ASSERT(m_current);
-    m_current = RenderTraversal::previousSibling<T>(m_current);
+    m_current = RenderTraversal::previousSibling<T>(*m_current);
     return *this;
 }
 
@@ -484,13 +481,6 @@ inline bool RenderConstIterator<T>::operator==(const RenderConstIterator& other)
 // RenderPostOrderIterator
 
 template <typename T>
-inline RenderPostOrderIterator<T>::RenderPostOrderIterator(const RenderElement* root)
-    : m_root(root)
-    , m_current(nullptr)
-{
-}
-
-template <typename T>
 inline RenderPostOrderIterator<T>::RenderPostOrderIterator(const RenderElement* root, T* current)
     : m_root(root)
     , m_current(current)
@@ -501,7 +491,8 @@ template <typename T>
 inline RenderPostOrderIterator<T>& RenderPostOrderIterator<T>::traverseNext()
 {
     ASSERT(m_current);
-    m_current = RenderPostOrderTraversal::next<T>(*m_current, m_root);
+    // m_current keeps the renderer alive, and the traversal does not modify this iterator.
+    SUPPRESS_UNCHECKED_ARG m_current = RenderPostOrderTraversal::next<T>(*m_current, m_root);
     return *this;
 }
 
@@ -527,13 +518,6 @@ inline bool RenderPostOrderIterator<T>::operator==(const RenderPostOrderIterator
 }
 
 // RenderConstIterator
-
-template <typename T>
-inline RenderPostOrderConstIterator<T>::RenderPostOrderConstIterator(const RenderElement* root)
-    : m_root(root)
-    , m_current(nullptr)
-{
-}
 
 template <typename T>
 inline RenderPostOrderConstIterator<T>::RenderPostOrderConstIterator(const RenderElement* root, const T* current)

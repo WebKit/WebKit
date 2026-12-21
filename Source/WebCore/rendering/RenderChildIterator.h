@@ -32,7 +32,6 @@ namespace WebCore {
 template <typename T>
 class RenderChildIterator : public RenderIterator<T> {
 public:
-    RenderChildIterator(const RenderElement& parent);
     RenderChildIterator(const RenderElement& parent, T* current);
     RenderChildIterator& operator++();
 };
@@ -40,7 +39,6 @@ public:
 template <typename T>
 class RenderChildConstIterator : public RenderConstIterator<T> {
 public:
-    RenderChildConstIterator(const RenderElement& parent);
     RenderChildConstIterator(const RenderElement& parent, const T* current);
     RenderChildConstIterator& operator++();
 };
@@ -50,7 +48,7 @@ class RenderChildIteratorAdapter {
 public:
     RenderChildIteratorAdapter(RenderElement& parent);
     RenderChildIterator<T> begin();
-    RenderChildIterator<T> end();
+    RenderIteratorEnd end();
     T* first();
     T* last();
 
@@ -63,7 +61,7 @@ class RenderChildConstIteratorAdapter {
 public:
     RenderChildConstIteratorAdapter(const RenderElement& parent);
     RenderChildConstIterator<T> begin() const;
-    RenderChildConstIterator<T> end() const;
+    RenderIteratorEnd end() const;
     const T* first() const;
     const T* last() const;
 
@@ -75,12 +73,6 @@ template <typename T> RenderChildIteratorAdapter<T> childrenOfType(RenderElement
 template <typename T> RenderChildConstIteratorAdapter<T> childrenOfType(const RenderElement&);
 
 // RenderChildIterator
-
-template <typename T>
-inline RenderChildIterator<T>::RenderChildIterator(const RenderElement& parent)
-    : RenderIterator<T>(&parent)
-{
-}
 
 template <typename T>
 inline RenderChildIterator<T>::RenderChildIterator(const RenderElement& parent, T* current)
@@ -96,12 +88,6 @@ inline RenderChildIterator<T>& RenderChildIterator<T>::operator++()
 }
 
 // RenderChildConstIterator
-
-template <typename T>
-inline RenderChildConstIterator<T>::RenderChildConstIterator(const RenderElement& parent)
-    : RenderConstIterator<T>(&parent)
-{
-}
 
 template <typename T>
 inline RenderChildConstIterator<T>::RenderChildConstIterator(const RenderElement& parent, const T* current)
@@ -131,9 +117,9 @@ inline RenderChildIterator<T> RenderChildIteratorAdapter<T>::begin()
 }
 
 template <typename T>
-inline RenderChildIterator<T> RenderChildIteratorAdapter<T>::end()
+inline RenderIteratorEnd RenderChildIteratorAdapter<T>::end()
 {
-    return RenderChildIterator<T>(m_parent.get());
+    return { };
 }
 
 template <typename T>
@@ -163,9 +149,9 @@ inline RenderChildConstIterator<T> RenderChildConstIteratorAdapter<T>::begin() c
 }
 
 template <typename T>
-inline RenderChildConstIterator<T> RenderChildConstIteratorAdapter<T>::end() const
+inline RenderIteratorEnd RenderChildConstIteratorAdapter<T>::end() const
 {
-    return RenderChildConstIterator<T>(m_parent.get());
+    return { };
 }
 
 template <typename T>

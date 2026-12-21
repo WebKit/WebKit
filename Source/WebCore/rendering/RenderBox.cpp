@@ -217,13 +217,13 @@ bool RenderBox::hasFragmentRangeInFragmentedFlow() const
     return false;
 }
 
-static RenderBlockFlow* outermostBlockContainingFloat(RenderBox& box)
+static CheckedPtr<RenderBlockFlow> outermostBlockContainingFloat(RenderBox& box)
 {
     ASSERT(box.isFloating());
-    RenderBlockFlow* parentBlock = nullptr;
-    for (auto& ancestor : ancestorsOfType<RenderBlockFlow>(box)) {
-        if (!parentBlock || ancestor.containsFloat(box))
-            parentBlock = &ancestor;
+    CheckedPtr<RenderBlockFlow> parentBlock;
+    for (CheckedPtr ancestor = RenderTraversal::findAncestorOfType<RenderBlockFlow>(box); ancestor; ancestor = RenderTraversal::findAncestorOfType<RenderBlockFlow>(*ancestor)) {
+        if (!parentBlock || ancestor->containsFloat(box))
+            parentBlock = ancestor;
     }
     return parentBlock;
 }

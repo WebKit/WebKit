@@ -456,21 +456,21 @@ RenderObject* RenderObject::lastLeafChild() const
 
 RenderLayer* RenderObject::enclosingLayer() const
 {
-    for (auto& renderer : lineageOfType<RenderLayerModelObject>(*this)) {
-        if (renderer.hasLayer())
-            return renderer.layer();
+    for (auto* renderer = this; renderer; renderer = renderer->parent()) {
+        if (renderer->hasLayer())
+            return downcast<RenderLayerModelObject>(*renderer).layer();
     }
     return nullptr;
 }
 
 RenderBox& RenderObject::enclosingBox() const
 {
-    return *lineageOfType<RenderBox>(const_cast<RenderObject&>(*this)).first();
+    return *selfOrAncestorOfType<RenderBox>(const_cast<RenderObject&>(*this));
 }
 
 RenderBoxModelObject& RenderObject::enclosingBoxModelObject() const
 {
-    return *lineageOfType<RenderBoxModelObject>(const_cast<RenderObject&>(*this)).first();
+    return *selfOrAncestorOfType<RenderBoxModelObject>(const_cast<RenderObject&>(*this));
 }
 
 static CheckedPtr<RenderBox> enclosingScrollableContainer(const RenderObject& renderer, std::optional<BoxAxis> axis)

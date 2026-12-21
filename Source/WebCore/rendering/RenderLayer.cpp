@@ -2166,9 +2166,9 @@ void RenderLayer::updateAncestorDependentState()
     bool canvasDrawable = false;
 
     if (renderer().document().mayHaveRenderedSVGForeignObjects()) {
-        if (ancestorsOfType<LegacyRenderSVGForeignObject>(renderer()).first())
+        if (ancestorOfType<LegacyRenderSVGForeignObject>(renderer()))
             insideSVGForeignObject = true;
-        else if (m_svgData && ancestorsOfType<RenderSVGForeignObject>(renderer()).first())
+        else if (m_svgData && ancestorOfType<RenderSVGForeignObject>(renderer()))
             insideSVGForeignObject = true;
     }
 
@@ -6703,7 +6703,7 @@ static void determineNonLayerDescendantsPaintedContent(const RenderElement& rend
     // Constrain the depth and breadth of the search for performance.
     static constexpr unsigned maxRendererTraversalCount = 200;
 
-    for (const auto& child : childrenOfType<RenderObject>(renderer)) {
+    for (CheckedPtr child = renderer.firstChild(); child; child = child->nextSibling()) {
         if (++renderersTraversed > maxRendererTraversalCount) {
             if (!request.isPaintedContentSatisfied())
                 request.makePaintedContentUndetermined();

@@ -710,9 +710,9 @@ void RenderBlock::simplifiedNormalFlowLayout()
 {
     ASSERT(!childrenInline());
 
-    for (auto& box : childrenOfType<RenderBox>(*this)) {
-        if (!box.isOutOfFlowPositioned())
-            box.layoutIfNeeded();
+    for (CheckedPtr box = RenderTraversal::firstChild<RenderBox>(*this); box; box = RenderTraversal::nextSibling<RenderBox>(*box)) {
+        if (!box->isOutOfFlowPositioned())
+            box->layoutIfNeeded();
     }
 }
 

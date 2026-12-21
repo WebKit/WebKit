@@ -2226,7 +2226,7 @@ bool RenderElement::checkForRepaintDuringLayout() const
     if (isSVGLayerAwareRenderer() && pageSettings().layerBasedSVGEngineEnabled) {
         if (isRenderSVGContainer() && isAnonymous())
             return false;
-        if (ancestorsOfType<RenderSVGHiddenContainer>(*this).first())
+        if (ancestorOfType<RenderSVGHiddenContainer>(*this))
             return false;
     }
 
@@ -2374,7 +2374,7 @@ void RenderElement::repaintClientsOfEnclosingSVGResourceContainer()
     if (!pageSettings().layerBasedSVGEngineEnabled)
         return;
 
-    if (CheckedPtr enclosingResourceContainer = lineageOfType<RenderSVGResourceContainer>(*this).first()) {
+    if (CheckedPtr enclosingResourceContainer = selfOrAncestorOfType<RenderSVGResourceContainer>(*this)) {
         enclosingResourceContainer->invalidateCache();
         enclosingResourceContainer->repaintAllClients();
     }
