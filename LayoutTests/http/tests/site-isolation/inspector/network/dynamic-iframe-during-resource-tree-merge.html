@@ -39,6 +39,29 @@ function test() {
         });
     }
 
+    // Wait for Page.frameNavigated rather than childFrameCollection membership: Page.frameAttached and
+    // Network.requestWillBeSent add a provisional frame to mainFrame.childFrameCollection before the
+    // navigation commits in the UIProcess.
+    function awaitFrameDidNavigate(url, timeout = awaitLaunchTimeout) {
+        return new Promise((resolve) => {
+            let networkManager = WI.networkManager;
+            let original = networkManager.frameDidNavigate;
+            let timer = setTimeout(() => {
+                networkManager.frameDidNavigate = original;
+                resolve(null);
+            }, timeout);
+            networkManager.frameDidNavigate = function(framePayload) {
+                let result = original.apply(this, arguments);
+                if (framePayload.url === url) {
+                    clearTimeout(timer);
+                    networkManager.frameDidNavigate = original;
+                    resolve(networkManager.frameForIdentifier(framePayload.id));
+                }
+                return result;
+            };
+        });
+    }
+
     // Mirrors what NetworkManager does when the first frame target attaches, at a point where the iframe's first load
     // is deterministically held before commit.
     function mergeAggregatedResourceTree() {
@@ -143,10 +166,18 @@ function test() {
         name: "SiteIsolation.Network.DynamicIFrameDuringResourceTreeMerge.ProcessSwapClearsStaleCache",
         description: "Swapping a committed cross-origin iframe to another process should clear its stale cached document info in Page.getResourceTree.",
         async test() {
+            // Commit a cross-origin navigation while the inspector is attached so ProxyingPageAgent caches the old
+            // process's document info before the process swap below.
+            const crossOriginURL = "http://localhost:8000/site-isolation/inspector/network/resources/third-site-frame.html?cached-cross-origin";
+            let crossOriginNavigated = awaitFrameDidNavigate(crossOriginURL);
+            InspectorTest.evaluateInPage(`navigateStaticIFrame(${JSON.stringify(crossOriginURL)})`);
+            InspectorTest.assert(await crossOriginNavigated, "Cross-origin iframe should commit before swapping processes.");
+
             const newURL = "http://127.0.0.1:8000/site-isolation/inspector/network/resources/third-site-frame.html?swapped";
+            let swappedNavigated = awaitFrameDidNavigate(newURL);
             InspectorTest.evaluateInPage(`navigateStaticIFrame(${JSON.stringify(newURL)})`);
 
-            let frame = await awaitChildFrame((child) => child.mainResource.url === newURL, awaitLaunchTimeout);
+            let frame = await swappedNavigated;
             InspectorTest.expectThat(!!frame, "Swapped iframe should commit in the new process.");
 
             let frameTree = await new Promise((resolve) => {
@@ -154,7 +185,7 @@ function test() {
             });
             let childURLs = (frameTree?.childFrames || []).map((child) => child.frame.url);
             InspectorTest.expectThat(childURLs.includes(newURL), "Resource tree should report the new document URL after process swap.");
-            InspectorTest.expectFalse(childURLs.some((url) => url.includes("?static")), "Resource tree should not retain the previous process's URL after swap.");
+            InspectorTest.expectFalse(childURLs.some((url) => url.includes("?static") || url.includes("?cached-cross-origin")), "Resource tree should not retain the previous process's URL after swap.");
         }
     });
 
