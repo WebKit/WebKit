@@ -449,6 +449,10 @@ WI.TimelineOverview = class TimelineOverview extends WI.View
 
         console.assert(!overviewGraph.hidden, "Record selected in hidden overview graph", record);
 
+        // The graph's deselection event is ignored, so forget the record here.
+        if (!record && this._selectedTimelineRecord?.type === timeline.type)
+            this._selectedTimelineRecord = null;
+
         overviewGraph.selectedRecord = record;
     }
 
