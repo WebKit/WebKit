@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<title>CSS Custom Functions: setting the result of a function body with the important priority</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#cssom">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/14212">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  // "RESOLVED: in function bodies, function and mixin arguments, and all private blocks !important is invalid and
+  // causes declaration to be invalid"
+  function functionBodyStyle(text) {
+    const sheet = new CSSStyleSheet();
+    sheet.insertRule(text);
+    let rule = sheet.cssRules[0];
+    while (!rule.style)
+      rule = rule.cssRules[0];
+    return rule.style;
+  }
+
+  const bodies = [
+    ['a function body', '@function --f() { --x: 1px; }'],
+    ['a conditional function body', '@function --f() { @supports (width: 1px) { --x: 1px; } }'],
+  ];
+
+  for (const [body, text] of bodies) {
+    test(() => {
+      const style = functionBodyStyle(text);
+      style.setProperty('result', '2px', 'important');
+      assert_equals(style.getPropertyValue('result'), '');
+      assert_equals(style.cssText, '--x: 1px;');
+    }, `setProperty() ignores the result with the important priority in ${body}`);
+
+    test(() => {
+      const style = functionBodyStyle(text);
+      style.setProperty('result', '2px');
+      style.setProperty('result', '3px', 'important');
+      assert_equals(style.getPropertyValue('result'), '2px');
+      assert_equals(style.getPropertyPriority('result'), '');
+    }, `setProperty() with the important priority doesn't change the result in ${body}`);
+  }
+</script>

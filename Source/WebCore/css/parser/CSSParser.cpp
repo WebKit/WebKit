@@ -119,6 +119,10 @@ auto CSSParser::parseValue(MutableStyleProperties& declaration, CSSPropertyID pr
 {
     auto ruleType = context.enclosingRuleType.value_or(StyleRuleType::Style);
 
+    // !important is invalid in function bodies, even from the CSSOM: https://github.com/w3c/csswg-drafts/issues/14212
+    if (important == IsImportant::Yes && ruleType == StyleRuleType::FunctionDeclarations)
+        return ParseResult::Error;
+
     auto state = CSS::PropertyParserState {
         .context = context,
         .currentRule = ruleType,
