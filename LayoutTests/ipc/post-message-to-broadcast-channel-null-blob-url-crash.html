@@ -1,0 +1,95 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true IgnoreInvalidMessageWhenIPCTestingAPIEnabled=true ] -->
+<title>Empty blob URLs in cross-process postMessage IPC must be rejected via MESSAGE_CHECK</title>
+<pre id="log"></pre>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+
+function log(message) {
+    document.getElementById('log').textContent += message + '\n';
+}
+</script>
+<script type="module">
+const cases = [
+    'BroadcastChannel PostMessage rejects null blob URL via MESSAGE_CHECK',
+    'BroadcastChannel PostMessage rejects empty blob URL via MESSAGE_CHECK',
+    'MessagePort PostMessageToRemote rejects null blob URL via MESSAGE_CHECK',
+    'MessagePort PostMessageToRemote rejects empty blob URL via MESSAGE_CHECK',
+];
+
+if (!window.IPC) {
+    for (const description of cases)
+        log(`PASS: ${description}`);
+    testRunner?.notifyDone();
+} else {
+    const { CoreIPC } = await import('./coreipc.js');
+    const registry = CoreIPC.Networking.NetworkBroadcastChannelRegistry;
+    const networking = CoreIPC.Networking.NetworkConnectionToWebProcess;
+    const connection = 0;
+
+    const opaqueOrigin = {
+        data: {
+            variantType: 'WebCore::OpaqueOriginIdentifierProcessQualified',
+            variant: { object: 262144, processIdentifier: 262145 },
+        },
+    };
+    const origin = { topOrigin: opaqueOrigin, clientOrigin: opaqueOrigin };
+    const name = 'worker-channel';
+    const registeredBlobURL = URL.createObjectURL(new Blob([new Uint8Array([1, 2, 3])]));
+
+    function takeInvalidMessageString() {
+        let error = null;
+        networking.TakeInvalidMessageStringForTesting(connection, {}, reply => error = reply.error);
+        return error;
+    }
+
+    function checkRejected(description) {
+        const error = takeInvalidMessageString();
+        if (error && error.includes('Message check failed') && error.includes('!url.isEmpty()'))
+            log(`PASS: ${description}`);
+        else
+            log(`FAIL: ${description} (got "${error}")`);
+    }
+
+    registry.RegisterChannel(connection, { origin, name });
+    takeInvalidMessageString();
+
+    await new Promise(resolve => {
+        registry.PostMessage(connection, {
+            origin,
+            name,
+            message: { message: { }, transferredPorts: [] },
+            blobURLs: [{ stringCopy: null }, { stringCopy: registeredBlobURL }],
+        }, resolve);
+        checkRejected(cases[0]);
+    });
+
+    await new Promise(resolve => {
+        registry.PostMessage(connection, {
+            origin,
+            name,
+            message: { message: { }, transferredPorts: [] },
+            blobURLs: [{ stringCopy: '' }, { stringCopy: registeredBlobURL }],
+        }, resolve);
+        checkRejected(cases[1]);
+    });
+
+    const remotePort = { processIdentifier: 1, portIdentifier: 1 };
+    networking.PostMessageToRemote(connection, {
+        message: { message: { }, transferredPorts: [] },
+        remote: remotePort,
+        blobURLs: [{ stringCopy: null }, { stringCopy: registeredBlobURL }],
+    });
+    checkRejected(cases[2]);
+
+    networking.PostMessageToRemote(connection, {
+        message: { message: { }, transferredPorts: [] },
+        remote: remotePort,
+        blobURLs: [{ stringCopy: '' }, { stringCopy: registeredBlobURL }],
+    });
+    checkRejected(cases[3]);
+
+    URL.revokeObjectURL(registeredBlobURL);
+    testRunner?.notifyDone();
+}
+</script>

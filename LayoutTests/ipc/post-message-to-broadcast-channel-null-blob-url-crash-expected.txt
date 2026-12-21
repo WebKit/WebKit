@@ -1,0 +1,5 @@
+PASS: BroadcastChannel PostMessage rejects null blob URL via MESSAGE_CHECK
+PASS: BroadcastChannel PostMessage rejects empty blob URL via MESSAGE_CHECK
+PASS: MessagePort PostMessageToRemote rejects null blob URL via MESSAGE_CHECK
+PASS: MessagePort PostMessageToRemote rejects empty blob URL via MESSAGE_CHECK
+

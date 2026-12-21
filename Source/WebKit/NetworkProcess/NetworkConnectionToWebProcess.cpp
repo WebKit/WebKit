@@ -1690,6 +1690,10 @@ void NetworkConnectionToWebProcess::unregisterBlobURLHandle(const URL& url, IPC:
 
 bool NetworkConnectionToWebProcess::ownsBlobURL(const URL& url) const
 {
+    ASSERT(!url.isEmpty());
+    if (url.isEmpty())
+        return false;
+
     return m_blobURLs.contains({ url, std::nullopt }) || m_blobURLHandles.contains({ url, std::nullopt });
 }
 
@@ -2355,6 +2359,9 @@ void NetworkConnectionToWebProcess::didDeliverMessagePortMessages(MessageBatchId
 
 void NetworkConnectionToWebProcess::postMessageToRemote(MessageWithMessagePorts&& message, const MessagePortIdentifier& port, Vector<URL>&& blobURLs)
 {
+    for (auto& url : borrow(blobURLs))
+        MESSAGE_CHECK(!url.isEmpty());
+
     CheckedRef registry = NetworkProcess::singleton().messagePortChannelRegistry();
     RefPtr channel = registry->existingChannelContainingPort(port);
     if (!channel) {
