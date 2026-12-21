@@ -240,7 +240,7 @@ void NetworkProcessProxy::sendCreationParametersToNewProcess()
         parameters.allowedFilePaths.add(it->key.coreProcessIdentifier(), copyToVector(it->value));
 
 #if PLATFORM(COCOA)
-    parameters.isParentProcessFullWebBrowserOrRunningTest = isFullWebBrowserOrRunningTest();
+    parameters.isParentProcessFullWebBrowserOrRunningTest = isFullWebBrowserOrRunningTest(applicationBundleIdentifierForProcessLaunch());
 #endif
 
 #if PLATFORM(IOS_FAMILY)

@@ -500,6 +500,31 @@ TEST(PrivateClickMeasurement, DatabaseLocation)
     EXPECT_EQ(webViewToKeepNetworkProcessAlive.get().configuration.websiteDataStore._networkProcessIdentifier, originalNetworkProcessPid);
 }
 
+TEST(PrivateClickMeasurement, NetworkProcessLaunchedDuringBundleIdentifierOverrideDoesNotKeepIt)
+{
+    RetainPtr configuration = configurationWithoutUsingDaemon();
+    RetainPtr dataStore = [configuration websiteDataStore];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    [webView synchronouslyLoadHTMLString:@"start network process"];
+    [dataStore _terminateNetworkProcess];
+
+    [WKWebView _clearApplicationBundleIdentifierTestingOverride];
+    [WKWebView _setApplicationBundleIdentifier:@"org.webkit.NotATestApp"];
+    // Hold the override until the relaunched network process finishes launching.
+    pid_t networkProcessIdentifier = 0;
+    while (!(networkProcessIdentifier = [dataStore _networkProcessIdentifier]))
+        Util::spinRunLoop();
+    [WKWebView _clearApplicationBundleIdentifierTestingOverride];
+
+    [webView synchronouslyLoadHTMLString:@"use the relaunched network process"];
+    __block bool done = false;
+    [webView _setPrivateClickMeasurementAppBundleIDForTesting:@"test.bundle.id" completionHandler:^{
+        done = true;
+    }];
+    Util::run(&done);
+    EXPECT_EQ([dataStore _networkProcessIdentifier], networkProcessIdentifier);
+}
+
 #if PLATFORM(MAC) || PLATFORM(IOS) || PLATFORM(VISION)
 
 static RetainPtr<NSURL> testPCMDaemonLocation()

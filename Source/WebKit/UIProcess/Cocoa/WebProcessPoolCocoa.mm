@@ -542,7 +542,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     if (auto handle = SandboxExtension::createHandleWithoutResolvingPath(parameters.uiProcessBundleResourcePath, SandboxExtension::Type::ReadOnly))
         parameters.uiProcessBundleResourcePathExtensionHandle = WTF::move(*handle);
 
-    parameters.uiProcessBundleIdentifier = applicationBundleIdentifier();
+    parameters.uiProcessBundleIdentifier = applicationBundleIdentifierForProcessLaunch();
 
     parameters.latencyQOS = webProcessLatencyQOS();
     parameters.throughputQOS = webProcessThroughputQOS();
@@ -703,7 +703,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 void WebProcessPool::platformInitializeNetworkProcess(NetworkProcessCreationParameters& parameters)
 {
-    parameters.uiProcessBundleIdentifier = applicationBundleIdentifier();
+    parameters.uiProcessBundleIdentifier = applicationBundleIdentifierForProcessLaunch();
 
     RetainPtr defaults = [NSUserDefaults standardUserDefaults];
 

@@ -389,6 +389,14 @@ RefPtr<StringImpl> applicationBundleIdentifier()
     return !identifier ? StringImpl::create([[NSBundle mainBundle] bundleIdentifier]) : identifier;
 }
 
+RefPtr<StringImpl> applicationBundleIdentifierForProcessLaunch()
+{
+    if (RefPtr identifier = bundleIdentifier())
+        return identifier;
+    ASSERT_WITH_MESSAGE(!isInAuxiliaryProcess(), "applicationBundleIdentifierForProcessLaunch() must not be called before setApplicationBundleIdentifier() in auxiliary processes");
+    return StringImpl::create([[NSBundle mainBundle] bundleIdentifier]);
+}
+
 void setApplicationBundleIdentifier(StringImpl* identifier)
 {
     RELEASE_ASSERT(RunLoop::isMain());

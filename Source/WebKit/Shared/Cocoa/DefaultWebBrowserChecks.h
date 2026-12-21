@@ -45,6 +45,7 @@ bool doesAppHaveTrackingPreventionEnabled();
 bool doesParentProcessHaveTrackingPreventionEnabled(AuxiliaryProcess&, bool hasRequestedCrossWebsiteTrackingPermission);
 bool shouldEvaluateJavaScriptWithoutTransientActivation();
 bool isFullWebBrowserOrRunningTest();
+bool isFullWebBrowserOrRunningTest(const String& bundleIdentifier);
 bool isSystemApplication();
 bool isParentProcessAFullWebBrowser(AuxiliaryProcess&);
 

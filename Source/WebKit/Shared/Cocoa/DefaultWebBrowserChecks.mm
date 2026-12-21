@@ -45,8 +45,6 @@
 
 namespace WebKit {
 
-static bool isFullWebBrowserOrRunningTest(const String&);
-
 static bool treatAsNonBrowser(const String& bundleID)
 {
     return bundleID == "inAppBrowserPrivacyTestIdentifier"_s;
