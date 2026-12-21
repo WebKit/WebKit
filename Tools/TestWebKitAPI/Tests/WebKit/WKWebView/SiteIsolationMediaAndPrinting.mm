@@ -25,7 +25,6 @@
 
 #import "config.h"
 #import "FrameTreeChecks.h"
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/TestNotificationProvider.h"
 #import "Helpers/Utilities.h"
@@ -98,6 +97,7 @@
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/HashSet.h>
+#import <wtf/RetainPtr.h>
 #import <wtf/RunLoop.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -127,8 +127,6 @@
 #endif
 #if ENABLE(IMAGE_ANALYSIS)
 #import "Helpers/cocoa/ImageAnalysisTestingUtilities.h"
-#import <pal/spi/cocoa/VisionKitCoreSPI.h>
-#import <pal/cocoa/VisionKitCoreSoftLink.h>
 #endif
 
 @interface WKWebView ()

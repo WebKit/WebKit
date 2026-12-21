@@ -25,7 +25,6 @@
 
 #import "config.h"
 #import "FrameTreeChecks.h"
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/TestNotificationProvider.h"
 #import "Helpers/Utilities.h"
@@ -98,6 +97,7 @@
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/HashSet.h>
+#import <wtf/RetainPtr.h>
 #import <wtf/RunLoop.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -122,8 +122,6 @@
 #endif
 #if ENABLE(IMAGE_ANALYSIS)
 #import "Helpers/cocoa/ImageAnalysisTestingUtilities.h"
-#import <pal/spi/cocoa/VisionKitCoreSPI.h>
-#import <pal/cocoa/VisionKitCoreSoftLink.h>
 #endif
 
 @interface WKWebView ()
@@ -1110,12 +1108,11 @@ static void checkFindStringMatchCount(TestWKWebView *webView, TestNavigationDele
     // Without a counting option this only reports that the string was found.
     EXPECT_EQ(1ul, [findDelegate matchesCount]);
 
-    isDone = false;
     // The main frame's only match is the one the find above selected, and StartInSelection searches
     // past it, so WrapAround is what finds it again. Without it that process reports no match and
     // the total is 2.
     [webView _findString:@"Hello World" options:_WKFindOptionsCaseInsensitive | _WKFindOptionsWrapAround | _WKFindOptionsDetermineMatchIndex maxCount:100];
-    Util::run(&isDone);
+    [findDelegate waitForFindResult];
     EXPECT_EQ(3ul, [findDelegate matchesCount]);
 }
 
@@ -1212,9 +1209,8 @@ TEST(SiteIsolation, FindStringMatchIndexAcrossFrames)
     [navigationDelegate waitForDidFinishNavigation];
 
     auto findNextWord = [&] {
-        isDone = false;
         [webView _findString:@"word" options:_WKFindOptionsWrapAround | _WKFindOptionsDetermineMatchIndex maxCount:100];
-        Util::run(&isDone);
+        [findDelegate waitForFindResult];
     };
 
     findNextWord();
@@ -1246,15 +1242,13 @@ TEST(SiteIsolation, CountStringMatchesOverflowSaturates)
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://domain1.com/mainframe"]]];
     [navigationDelegate waitForDidFinishNavigation];
 
-    isDone = false;
     [webView _countStringMatches:@"word" options:0 maxCount:2];
-    Util::run(&isDone);
+    [findDelegate waitForFindResult];
 
     EXPECT_EQ(static_cast<uint32_t>(kWKMoreThanMaximumMatchCount), [findDelegate matchesCount]);
 
-    isDone = false;
     [webView _countStringMatches:@"word" options:0 maxCount:3];
-    Util::run(&isDone);
+    [findDelegate waitForFindResult];
 
     EXPECT_EQ(static_cast<uint32_t>(kWKMoreThanMaximumMatchCount), [findDelegate matchesCount]);
 }
