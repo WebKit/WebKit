@@ -123,7 +123,6 @@ static const MessageNameSet& messageNamesToIgnoreWhileSuspended()
         messageNames.add(IPC::MessageName::WebPageProxy_DidStartProgress);
         messageNames.add(IPC::MessageName::WebPageProxy_DidStartProvisionalLoadForFrame);
         messageNames.add(IPC::MessageName::WebPageProxy_EditorStateChanged);
-        messageNames.add(IPC::MessageName::WebPageProxy_PageExtendedBackgroundColorDidChange);
         messageNames.add(IPC::MessageName::WebPageProxy_SetRenderTreeSize);
         messageNames.add(IPC::MessageName::WebPageProxy_SetNetworkRequestsInProgress);
         return messageNames;

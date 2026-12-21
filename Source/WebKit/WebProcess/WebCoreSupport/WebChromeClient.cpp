@@ -1949,18 +1949,6 @@ void WebChromeClient::themeColorChanged() const
         page->themeColorChanged();
 }
 
-void WebChromeClient::pageExtendedBackgroundColorDidChange() const
-{
-    if (auto* page = m_page.get())
-        page->pageExtendedBackgroundColorDidChange();
-}
-
-void WebChromeClient::sampledPageTopColorChanged() const
-{
-    if (auto* page = m_page.get())
-        page->sampledPageTopColorChanged();
-}
-
 #if __has_include(<WebKitAdditions/WebChromeClientAdditions.cpp>)
 #include <WebKitAdditions/WebChromeClientAdditions.cpp>
 #endif

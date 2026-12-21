@@ -1935,12 +1935,6 @@ public:
     void flushPendingThemeColorChange();
 #endif
 
-    void pageExtendedBackgroundColorDidChange() { m_pendingPageExtendedBackgroundColorChange = true; }
-    void flushPendingPageExtendedBackgroundColorChange();
-
-    void sampledPageTopColorChanged() { m_pendingSampledPageTopColorChange = true; }
-    void flushPendingSampledPageTopColorChange();
-
 #if __has_include(<WebKitAdditions/WebPageAdditions.h>)
 #include <WebKitAdditions/WebPageAdditions.h>
 #endif
@@ -3405,8 +3399,6 @@ private:
     RefPtr<WebCore::Element> m_recentlyBlurredElement;
     bool m_hasPendingInputContextUpdateAfterBlurringAndRefocusingElement { false };
     bool m_pendingThemeColorChange { false };
-    bool m_pendingPageExtendedBackgroundColorChange { false };
-    bool m_pendingSampledPageTopColorChange { false };
 
     enum class PendingEditorStateUpdateStatus : uint8_t {
         NotScheduled,

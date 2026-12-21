@@ -9420,26 +9420,6 @@ void WebPage::flushPendingThemeColorChange()
 }
 #endif
 
-void WebPage::flushPendingPageExtendedBackgroundColorChange()
-{
-    if (!m_pendingPageExtendedBackgroundColorChange)
-        return;
-
-    m_pendingPageExtendedBackgroundColorChange = false;
-
-    send(Messages::WebPageProxy::PageExtendedBackgroundColorDidChange(protect(corePage())->pageExtendedBackgroundColor()));
-}
-
-void WebPage::flushPendingSampledPageTopColorChange()
-{
-    if (!m_pendingSampledPageTopColorChange)
-        return;
-
-    m_pendingSampledPageTopColorChange = false;
-
-    send(Messages::WebPageProxy::SampledPageTopColorChanged(protect(corePage())->sampledPageTopColor()));
-}
-
 #if __has_include(<WebKitAdditions/WebPageAdditionsImpl.cpp>)
 #include <WebKitAdditions/WebPageAdditionsImpl.cpp>
 #endif

@@ -421,8 +421,6 @@ private:
     WebCore::Color underlayColor() const final;
 
     void themeColorChanged() const final;
-    void pageExtendedBackgroundColorDidChange() const final;
-    void sampledPageTopColorChanged() const final;
 #if __has_include(<WebKitAdditions/WebChromeClientAdditions.h>)
 #include <WebKitAdditions/WebChromeClientAdditions.h>
 #endif

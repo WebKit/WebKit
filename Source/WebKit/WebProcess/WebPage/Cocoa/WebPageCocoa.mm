@@ -2728,8 +2728,6 @@ void WebPage::willCommitLayerTree(RemoteLayerTreeTransaction& layerTransaction, 
 #endif
 
     m_pendingThemeColorChange = false;
-    m_pendingPageExtendedBackgroundColorChange = false;
-    m_pendingSampledPageTopColorChange = false;
 }
 
 void WebPage::setFindMatchRectsAreRequested(FindOverlayOwnerType ownerType, bool matchRectsAreRequested)
