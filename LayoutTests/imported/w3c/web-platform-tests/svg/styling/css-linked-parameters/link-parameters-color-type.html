@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: param(color) and param(accent-color) values are of type &lt;color&gt;</title>
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#valdef-param-color">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#valdef-param-accent-color">
+<link rel="match" href="link-parameters-color-type-ref.html">
+<meta name="assert" content="The color and accent-color parameters are parsed as &lt;color&gt; and resolved against
+    the embedding element before being passed to the image. A value that is not a valid &lt;color&gt; is ignored.">
+<style>
+  body { margin: 0; }
+  img { display: block; width: 50px; height: 50px; }
+  #currentcolor { color: #0a5c2e; link-parameters: param(color: currentcolor); }
+  #color-mix { color: rgb(0, 200, 0); link-parameters: param(color: color-mix(in srgb, currentcolor 50%, rgb(0, 0, 0))); }
+  #light-dark { color-scheme: dark; link-parameters: param(color: light-dark(#a01010, #6b2d8b)); }
+  #invalid-ignored { link-parameters: param(color: #1d4f8c), param(color: 10px); }
+  #empty-ignored { link-parameters: param(color: #0a5c2e), param(color: ); }
+  #invalid-only { link-parameters: param(color: 10px); }
+  #accent-currentcolor { color: #1d4f8c; link-parameters: param(accent-color: currentcolor); }
+  #accent-invalid-ignored { link-parameters: param(accent-color: #0a5c2e), param(accent-color: 10px); }
+</style>
+<img id="currentcolor" src="resources/solid-env-color.svg">
+<img id="color-mix" src="resources/solid-env-color.svg">
+<img id="light-dark" src="resources/solid-env-color.svg">
+<img id="invalid-ignored" src="resources/solid-env-color.svg">
+<img id="empty-ignored" src="resources/solid-env-color.svg">
+<img id="invalid-only" src="resources/solid-env-color.svg">
+<img id="accent-currentcolor" src="resources/solid-env-accent-color.svg">
+<img id="accent-invalid-ignored" src="resources/solid-env-accent-color.svg">
