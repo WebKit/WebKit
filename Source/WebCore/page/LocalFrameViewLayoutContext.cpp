@@ -39,6 +39,7 @@
 #include "LayoutIntegrationLineLayout.h"
 #include "LayoutState.h"
 #include "LayoutTreeBuilder.h"
+#include "LineClampUpdater.h"
 #include "LocalFrameView.h"
 #include "Logging.h"
 #include "Quirks.h"
@@ -285,7 +286,10 @@ void LocalFrameViewLayoutContext::performLayout(bool canDeferUpdateLayerPosition
 #ifndef NDEBUG
         RenderTreeNeedsLayoutChecker checker(*renderView());
 #endif
-        protect(layoutRoot)->layout();
+        if (CheckedPtr box = dynamicDowncast<RenderBox>(layoutRoot); box && box->isForceHiddenByLineClamp())
+            LineClampUpdater::skipLayoutForForcedHidden(*box);
+        else
+            protect(layoutRoot)->layout();
         {
             CheckedPtr renderView = this->renderView();
             auto state = renderView ? renderView->textAutosizingState() : RenderView::TextAutosizingState::Normal;

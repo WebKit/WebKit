@@ -710,9 +710,14 @@ void RenderBlock::simplifiedNormalFlowLayout()
 {
     ASSERT(!childrenInline());
 
-    for (auto& box : childrenOfType<RenderBox>(*this)) {
-        if (!box.isOutOfFlowPositioned())
-            box.layoutIfNeeded();
+    for (CheckedRef box : childrenOfType<RenderBox>(*this)) {
+        if (box->isOutOfFlowPositioned())
+            continue;
+        if (box->needsLayout() && box->isForceHiddenByLineClamp()) {
+            LineClampUpdater::skipLayoutForForcedHidden(box);
+            continue;
+        }
+        box->layoutIfNeeded();
     }
 }
 
@@ -733,6 +738,11 @@ bool RenderBlock::simplifiedLayout()
 {
     if (!canPerformSimplifiedLayout())
         return false;
+
+    if (isForceHiddenByLineClamp()) {
+        LineClampUpdater::skipLayoutForForcedHidden(*this);
+        return true;
+    }
 
     // Out-of-flow movements issue their own repaints.
     auto checkForRepaint = !needsSimplifiedNormalFlowLayout() ? std::optional { LayoutRepainter::CheckForRepaint::No } : std::nullopt;

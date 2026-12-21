@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: subtree layout rooted at a table hidden by line-clamp</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#line-clamp-containers">
+<style>
+.clamp { line-clamp: 2; }
+.cell { filter: blur(0px); }
+table { overflow: hidden; width: 100px; height: 100px; }
+</style>
+<body class="clamp" onload="document.getElementById('dialog').requestClose(); document.body.offsetHeight;">
+<div>line 1</div>
+<div>line 2</div>
+<div>line 3</div>
+<table>
+  <tr>
+    <th class="cell"><dialog id="dialog" open></dialog></th>
+  </tr>
+</table>
+</body>
