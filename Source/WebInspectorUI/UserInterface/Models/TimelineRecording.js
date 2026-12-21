@@ -122,7 +122,7 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
                 let processes = [];
                 for (let processJSON of processSamples) {
                     if (processJSON[recordsKey])
-                        processes.push({processKey: processJSON.processKey, records: processJSON[recordsKey]});
+                        processes.push({processKey: processJSON.processKey, host: processJSON.host, isPage: processJSON.isPage, records: processJSON[recordsKey]});
                 }
                 await timeline.importProcessRecords(processes);
             }
@@ -600,8 +600,12 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
                 continue;
 
             let recordsKey = WI.TimelineRecording.ProcessSamplesKeyForType[timeline.type];
-            for (let {processKey, records} of timeline.exportProcessRecords()) {
+            for (let {processKey, host, isPage, records} of timeline.exportProcessRecords()) {
                 let processJSON = exportedProcesses.getOrInsertComputed(processKey, () => ({processKey}));
+                if (host)
+                    processJSON.host ??= host;
+                if (isPage)
+                    processJSON.isPage = true;
                 processJSON[recordsKey] = records;
             }
         }
