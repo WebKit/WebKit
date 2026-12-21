@@ -150,6 +150,7 @@ private:
     std::optional<uint32_t> m_foundStringMatchIndex;
     Vector<WebCore::SimpleRange> m_findMatches;
     std::optional<FindMatch> m_lastFoundRange;
+    std::optional<WebCore::SimpleRange> m_selectionAfterFind;
     bool m_lastFoundRangeDidWrap { false };
     const std::unique_ptr<FindIndicator> m_findIndicator;
     String m_previousFindString;
