@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+    body {
+        margin: 0;
+    }
+    .box {
+        position: absolute;
+        width: 60px;
+        height: 60px;
+        background-color: black;
+    }
+    .offscreen {
+        top: -1000px;
+    }
+</style>
+</head>
+<body>
+    <div class="box offscreen" style="left: 40px; box-shadow: 0 1040px 6.5px black"></div>
+    <div class="box offscreen" style="left: 200px; box-shadow: 0 1040px 8.5px black"></div>
+
+    <div class="box" style="left: 40px; top: 200px; box-shadow: 0 80px 6.5px black"></div>
+    <div class="box" style="left: 200px; top: 200px; box-shadow: 0 80px 8.5px black"></div>
+</body>
+</html>
