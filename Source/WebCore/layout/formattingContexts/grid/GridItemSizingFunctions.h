@@ -89,7 +89,7 @@ struct GridItemSizingFunctions {
     {
     }
 
-    static GridItemSizingFunctions inlineAxis(const IntegrationUtils&);
+    static GridItemSizingFunctions inlineAxis(const IntegrationUtils&, GridItemMeasurements&);
     static GridItemSizingFunctions blockAxis(const GridFormattingContext&, GridItemMeasurements&);
 
     ContentContributionFunction minContentContribution;

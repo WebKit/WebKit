@@ -36,12 +36,14 @@ namespace Layout {
 class InlineLayoutState;
 class ElementBox;
 class LayoutState;
+struct GridItemContentLogicalWidths;
+struct GridItemMeasurement;
 }
 
 namespace LayoutIntegration {
 
 void layoutWithFormattingContextForBox(const Layout::ElementBox&, std::optional<LayoutUnit> overridingBorderBoxLogicalWidth, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight, Layout::LayoutState&);
-void layoutGridItemWithFormattingContext(const Layout::ElementBox&, std::optional<LayoutUnit> overridingBorderBoxLogicalWidth, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight, LayoutUnit gridAreaInlineSize, std::optional<LayoutUnit> gridAreaBlockSize, Layout::LayoutState&);
+void layoutGridItemWithFormattingContext(const Layout::ElementBox&, std::optional<LayoutUnit> overridingBorderBoxLogicalWidth, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight, LayoutUnit gridAreaInlineSize, std::optional<LayoutUnit> gridAreaBlockSize, const std::optional<Layout::GridItemMeasurement>&, Layout::LayoutState&);
 
 enum class LogicalWidthType : uint8_t  {
     MaxContentContribution,
@@ -50,6 +52,9 @@ enum class LogicalWidthType : uint8_t  {
     MinContent
 };
 LayoutUnit formattingContextRootLogicalWidthForType(const Layout::ElementBox&, LogicalWidthType);
+
+// The MinContent and MaxContent width types share a single computeIntrinsicLogicalWidths().
+Layout::GridItemContentLogicalWidths formattingContextRootContentLogicalWidths(const Layout::ElementBox&);
 
 enum class LogicalHeightType : uint8_t  {
     MinContent,

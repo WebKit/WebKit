@@ -685,7 +685,9 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
         { AxisConstraint::minContent(), AxisConstraint::minContent() });
 
     auto intrinsicWidthSizingPath = classifyIntrinsicWidthSizingPath(logicalGridItems);
-    GridItemMeasurements gridItemMeasurements(intrinsicWidthSizingPath == IntrinsicWidthSizingPath::NeedsFullSizing ? placedGridItems.size() : 0);
+    // The columns-only fast path sizes no rows, so it takes no block-axis measurements, but it does
+    // cache the items' content logical widths while sizing the columns.
+    GridItemMeasurements gridItemMeasurements(placedGridItems.size());
     auto columnSizesForConstraint = [&](AxisConstraint intrinsicConstraint) -> TrackSizes {
         GridLayoutConstraints layoutConstraints {
             .inlineAxis = intrinsicConstraint,

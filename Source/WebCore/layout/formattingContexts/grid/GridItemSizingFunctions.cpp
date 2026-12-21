@@ -64,7 +64,7 @@ GridItemSizingFunctions::BaselinesItem::BaselinesItem(const TrackSizingItem& tra
 {
 }
 
-GridItemSizingFunctions GridItemSizingFunctions::inlineAxis(const IntegrationUtils& integrationUtils)
+GridItemSizingFunctions GridItemSizingFunctions::inlineAxis(const IntegrationUtils& integrationUtils, GridItemMeasurements& gridItemMeasurements)
 {
     return {
         [&integrationUtils](const ContentContributionItem& contentContributionItem) {
@@ -73,7 +73,7 @@ GridItemSizingFunctions GridItemSizingFunctions::inlineAxis(const IntegrationUti
         [&integrationUtils](const ContentContributionItem& contentContributionItem) {
             return GridLayoutUtils::inlineAxisMaxContentContribution(contentContributionItem.gridItem, contentContributionItem.oppositeAxisConstraint, integrationUtils);
         },
-        [&integrationUtils](const UsedMinimumSizeItem& usedMinimumSizeItem, const TrackSizingFunctionsList& trackSizingFunctions, LayoutUnit gapSize, const AxisConstraint& axisConstraint) {
+        [&integrationUtils, &gridItemMeasurements](const UsedMinimumSizeItem& usedMinimumSizeItem, const TrackSizingFunctionsList& trackSizingFunctions, LayoutUnit gapSize, const AxisConstraint& axisConstraint) {
             auto& gridItem = usedMinimumSizeItem.gridItem;
             auto borderAndPadding = usedMinimumSizeItem.borderAndPadding;
             auto gridAreaBlockSize = usedMinimumSizeItem.oppositeAxisConstraint;
@@ -86,7 +86,7 @@ GridItemSizingFunctions GridItemSizingFunctions::inlineAxis(const IntegrationUti
                 if (auto minimumSize = GridLayoutUtils::minimumSize(gridItem, LogicalBoxAxis::Inline, borderAndPadding, 0_lu))
                     return *minimumSize;
                 auto gridAreaMaximumInlineSize = GridLayoutUtils::gridAreaMaximumSize(gridItem.columnStartLine(), gridItem.columnEndLine(), trackSizingFunctions, gapSize, axisConstraint);
-                return GridLayoutUtils::automaticMinimumInlineSize(gridItem, borderAndPadding, trackSizingFunctions, { }, gridAreaMaximumInlineSize, integrationUtils, gridAreaBlockSize, gridAreaMaximumBlockSize);
+                return GridLayoutUtils::automaticMinimumInlineSize(gridItem, borderAndPadding, trackSizingFunctions, { }, gridAreaMaximumInlineSize, integrationUtils, gridAreaBlockSize, gridAreaMaximumBlockSize, borrow(gridItemMeasurements)[usedMinimumSizeItem.gridItemIndex].contentLogicalWidths);
             }();
 
             // "its minimum contribution is the outer size that would result from assuming the item's
@@ -107,12 +107,12 @@ GridItemSizingFunctions GridItemSizingFunctions::blockAxis(const GridFormattingC
         [&formattingContext, &gridItemMeasurements](const ContentContributionItem& contentContributionItem) {
             auto gridAreaInlineSize = contentContributionItem.oppositeAxisConstraint;
             ASSERT(gridAreaInlineSize);
-            return GridLayoutUtils::blockAxisMinContentContribution(contentContributionItem.gridItem, *gridAreaInlineSize, formattingContext, borrow(gridItemMeasurements)[contentContributionItem.gridItemIndex]);
+            return GridLayoutUtils::blockAxisMinContentContribution(contentContributionItem.gridItem, *gridAreaInlineSize, formattingContext, borrow(gridItemMeasurements)[contentContributionItem.gridItemIndex].measurement);
         },
         [&formattingContext, &gridItemMeasurements](const ContentContributionItem& contentContributionItem) {
             auto gridAreaInlineSize = contentContributionItem.oppositeAxisConstraint;
             ASSERT(gridAreaInlineSize);
-            return GridLayoutUtils::blockAxisMaxContentContribution(contentContributionItem.gridItem, *gridAreaInlineSize, formattingContext, borrow(gridItemMeasurements)[contentContributionItem.gridItemIndex]);
+            return GridLayoutUtils::blockAxisMaxContentContribution(contentContributionItem.gridItem, *gridAreaInlineSize, formattingContext, borrow(gridItemMeasurements)[contentContributionItem.gridItemIndex].measurement);
         },
         [&formattingContext, &gridItemMeasurements](const UsedMinimumSizeItem& usedMinimumSizeItem, const TrackSizingFunctionsList& trackSizingFunctions, LayoutUnit gapSize, const AxisConstraint& axisConstraint) {
             auto& gridItem = usedMinimumSizeItem.gridItem;
@@ -128,7 +128,7 @@ GridItemSizingFunctions GridItemSizingFunctions::blockAxis(const GridFormattingC
                 if (auto minimumSize = GridLayoutUtils::minimumSize(gridItem, LogicalBoxAxis::Block, borderAndPadding, 0_lu))
                     return *minimumSize;
                 auto gridAreaMaximumBlockSize = GridLayoutUtils::gridAreaMaximumSize(gridItem.rowStartLine(), gridItem.rowEndLine(), trackSizingFunctions, gapSize, axisConstraint);
-                return GridLayoutUtils::automaticMinimumBlockSize(gridItem, borderAndPadding, trackSizingFunctions, { }, gridAreaMaximumBlockSize, formattingContext, *gridAreaInlineSize, gridAreaMaximumInlineSize, borrow(gridItemMeasurements)[usedMinimumSizeItem.gridItemIndex]);
+                return GridLayoutUtils::automaticMinimumBlockSize(gridItem, borderAndPadding, trackSizingFunctions, { }, gridAreaMaximumBlockSize, formattingContext, *gridAreaInlineSize, gridAreaMaximumInlineSize, borrow(gridItemMeasurements)[usedMinimumSizeItem.gridItemIndex].measurement);
             }();
 
             // "its minimum contribution is the outer size that would result from assuming the item's
@@ -144,7 +144,7 @@ GridItemSizingFunctions GridItemSizingFunctions::blockAxis(const GridFormattingC
             auto& integrationUtils = formattingContext.integrationUtils();
             auto& gridItem = baselinesItem.gridItem;
             Borrow measurements = gridItemMeasurements;
-            auto& measurement = measurements[baselinesItem.gridItemIndex];
+            auto& measurement = measurements[baselinesItem.gridItemIndex].measurement;
             auto borderBoxSize = BorderBoxSize::fromIntegrationFunction(integrationUtils.layoutGridItemAtGridAreaInlineSize(gridItem.layoutBox(), *gridAreaInlineSize, measurement));
             ASSERT(measurement && measurement->baselines);
             auto firstBaseline = GridItemBaseline::blockAxis(GridLayoutUtils::blockAxisBaselineForGridItem(gridItem.writingMode(), formattingContext.writingMode(), Style::BaselineAlignmentPreferenceKind::First, *measurement->baselines));

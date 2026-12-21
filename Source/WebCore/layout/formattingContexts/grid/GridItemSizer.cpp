@@ -54,23 +54,25 @@ std::pair<UsedInlineSizes, UsedBlockSizes> GridItemSizer::sizeGridItems(const Pl
 
     auto& formattingContext = this->formattingContext();
     auto& integrationUtils = formattingContext.integrationUtils();
+    Borrow measurements = m_gridItemMeasurements;
     for (auto [gridItemIndex, gridItem] : WTF::indexedRange(placedGridItems)) {
         auto gridAreaInlineSize = gridAreaSizes.inlineSizes[gridItemIndex];
         auto gridAreaBlockSize = gridAreaSizes.blockSizes[gridItemIndex];
+        auto& perPassMeasurements = measurements[gridItemIndex];
 
         auto [inlineBorderAndPadding, blockBorderAndPadding] = integrationUtils.borderAndPaddingForGridItem(gridItem.layoutBox(), gridAreaInlineSize);
 
         // A preferred aspect ratio makes the size in one axis depend on the size in the other.
         if (GridLayoutUtils::sizeDependsOnAspectRatio(gridItem)) {
             auto [inlineUsedSize, blockUsedSize] = GridLayoutUtils::usedSizesForAspectRatioItem(gridItem, columnTrackSizingFunctions, rowTrackSizingFunctions, inlineBorderAndPadding, blockBorderAndPadding,
-                gridAreaInlineSize, gridAreaBlockSize, formattingContext, borrow(m_gridItemMeasurements)[gridItemIndex]);
+                gridAreaInlineSize, gridAreaBlockSize, formattingContext, perPassMeasurements.measurement, perPassMeasurements.contentLogicalWidths);
             usedInlineSizes.append(inlineUsedSize);
             usedBlockSizes.append(blockUsedSize);
-            integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, blockUsedSize, gridAreaInlineSize, gridAreaBlockSize);
+            integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, blockUsedSize, gridAreaInlineSize, gridAreaBlockSize, perPassMeasurements.measurement);
             continue;
         }
 
-        auto inlineUsedSize = GridLayoutUtils::inlineUsedSize(gridItem, columnTrackSizingFunctions, inlineBorderAndPadding, gridAreaInlineSize, integrationUtils, gridAreaBlockSize);
+        auto inlineUsedSize = GridLayoutUtils::inlineUsedSize(gridItem, columnTrackSizingFunctions, inlineBorderAndPadding, gridAreaInlineSize, integrationUtils, gridAreaBlockSize, perPassMeasurements.contentLogicalWidths);
         usedInlineSizes.append(inlineUsedSize);
 
         // When the grid item has a fit-content block height RenderGrid just calls layout on it, so
@@ -78,11 +80,11 @@ std::pair<UsedInlineSizes, UsedBlockSizes> GridItemSizer::sizeGridItems(const Pl
         // max-content sizes as well which is what blockUsedSize does.
         bool hasFitContentBlockSize = GridLayoutUtils::hasFitContentBlockSize(gridItem);
         if (!hasFitContentBlockSize) {
-            auto usedBlockSize = GridLayoutUtils::blockUsedSize(gridItem, rowTrackSizingFunctions, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize, borrow(m_gridItemMeasurements)[gridItemIndex]);
-            integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, usedBlockSize, gridAreaInlineSize, gridAreaBlockSize);
+            auto usedBlockSize = GridLayoutUtils::blockUsedSize(gridItem, rowTrackSizingFunctions, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize, perPassMeasurements.measurement);
+            integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, usedBlockSize, gridAreaInlineSize, gridAreaBlockSize, perPassMeasurements.measurement);
             usedBlockSizes.append(usedBlockSize);
         } else {
-            integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, { }, gridAreaInlineSize, gridAreaBlockSize);
+            integrationUtils.layoutGridItem(gridItem.layoutBox(), inlineUsedSize, { }, gridAreaInlineSize, gridAreaBlockSize, perPassMeasurements.measurement);
             // The item's padding in its box geometry is resolved against the grid container rather than
             // the grid area, so only take the content box size from it.
             usedBlockSizes.append(formattingContext.geometryForGridItem(gridItem.layoutBox()).contentBoxHeight() + blockBorderAndPadding);
