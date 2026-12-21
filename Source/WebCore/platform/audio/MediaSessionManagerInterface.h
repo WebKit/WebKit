@@ -187,6 +187,7 @@ public:
     uint64_t remoteControlsSelectionIdentifier() const;
     void didSearchPageForActiveMediaElement();
     unsigned pageSearchCountForTesting() const;
+    unsigned nowPlayingInfoUpdateCountForTesting() const;
 
     virtual void resetSessionState() { };
 
@@ -198,6 +199,8 @@ public:
 
 protected:
     explicit MediaSessionManagerInterface(std::optional<PageIdentifier>);
+
+    void countNowPlayingInfoUpdateForTesting();
 
     virtual WeakListHashSet<PlatformMediaSessionInterface>& sessions() const = 0;
     virtual Vector<WeakPtr<PlatformMediaSessionInterface>> copySessionsToVector() const = 0;
@@ -223,6 +226,7 @@ protected:
     virtual void updateSessionState() { }
 
     virtual void performSessionStatusUpdate();
+    void performPendingSessionStatusUpdate();
 
     std::optional<PageIdentifier> pageIdentifier() const { return m_pageIdentifier; }
 
@@ -275,6 +279,7 @@ private:
     bool m_hasScheduledSessionStateUpdate { false };
     bool m_sessionStatusUpdateIsPending { false };
     unsigned m_sessionStatusUpdateCountForTesting { 0 };
+    unsigned m_nowPlayingInfoUpdateCountForTesting { 0 };
     mutable bool m_isApplicationInBackground { false };
 #if USE(AUDIO_SESSION)
     bool m_becameActive { false };
@@ -285,6 +290,8 @@ inline unsigned MediaSessionManagerInterface::sessionStatusUpdateCountForTesting
 inline uint64_t MediaSessionManagerInterface::remoteControlsSelectionIdentifier() const { return m_remoteControlsSelectionIdentifier; }
 inline void MediaSessionManagerInterface::didSearchPageForActiveMediaElement() { ++m_pageSearchCountForTesting; }
 inline unsigned MediaSessionManagerInterface::pageSearchCountForTesting() const { return m_pageSearchCountForTesting; }
+inline void MediaSessionManagerInterface::countNowPlayingInfoUpdateForTesting() { ++m_nowPlayingInfoUpdateCountForTesting; }
+inline unsigned MediaSessionManagerInterface::nowPlayingInfoUpdateCountForTesting() const { return m_nowPlayingInfoUpdateCountForTesting; }
 
 #if !RELEASE_LOG_DISABLED
 inline const Logger& MediaSessionManagerInterface::logger() const { return m_logger; }
