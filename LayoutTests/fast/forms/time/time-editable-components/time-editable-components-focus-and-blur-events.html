@@ -40,12 +40,10 @@ function resetFocusAndBlurCount() {
     focusEventsFired = 0;
 }
 
-function mouseClickOn(x, y) {
+async function mouseClickOn(x, y) {
     if (!window.eventSender)
         return;
-    eventSender.mouseMoveTo(x + input.offsetLeft, y + input.offsetTop);
-    eventSender.mouseDown();
-    eventSender.mouseUp();
+    await UIHelper.activateAt(x + input.offsetLeft, y + input.offsetTop);
 }
 
 input.addEventListener("blur", onBlurEvent);
@@ -60,19 +58,19 @@ jsTestIsAsync = true;
 debug("Focus/blur using mouse\n");
 
 // Click on hour field.
-mouseClickOn(20, center);
+await mouseClickOn(20, center);
 assertFocusAndBlurCount(1, 0);
 // Click on minute field.
-mouseClickOn(60, center);
+await mouseClickOn(60, center);
 assertFocusAndBlurCount(1, 0);
 // Click on AM/PM field.
-mouseClickOn(120, center);
+await mouseClickOn(120, center);
 assertFocusAndBlurCount(1, 0);
 // Click on control, but not a specific field.
-mouseClickOn(250, center);
+await mouseClickOn(250, center);
 assertFocusAndBlurCount(1, 0);
 // Click outside control.
-mouseClickOn(input.offsetWidth + 5, input.offsetHeight + 5);
+await mouseClickOn(input.offsetWidth + 5, input.offsetHeight + 5);
 assertFocusAndBlurCount(1, 1);
 resetFocusAndBlurCount();
 
@@ -119,11 +117,11 @@ UIHelper.keyDown("\t", ["shiftKey"]);
 assertFocusAndBlurCount(0, 0);
 shouldBeEqualToString("document.activeElement.id", "before");
 // Clicking on any part of the control should not focus/blur events.
-mouseClickOn(20, center);
-mouseClickOn(60, center);
-mouseClickOn(120, center);
-mouseClickOn(250, center);
-mouseClickOn(input.offsetWidth + 5, input.offsetHeight + 5);
+await mouseClickOn(20, center);
+await mouseClickOn(60, center);
+await mouseClickOn(120, center);
+await mouseClickOn(250, center);
+await mouseClickOn(input.offsetWidth + 5, input.offsetHeight + 5);
 assertFocusAndBlurCount(0, 0);
 resetFocusAndBlurCount();
 
@@ -142,11 +140,11 @@ UIHelper.keyDown("\t");
 shouldBeEqualToString("document.activeElement.id", "after");
 assertFocusAndBlurCount(1, 1);
 // Clicking on any part of the control should fire the appropriate events.
-mouseClickOn(20, center);
-mouseClickOn(60, center);
-mouseClickOn(120, center);
-mouseClickOn(250, center);
-mouseClickOn(input.offsetWidth + 5, input.offsetHeight + 5);
+await mouseClickOn(20, center);
+await mouseClickOn(60, center);
+await mouseClickOn(120, center);
+await mouseClickOn(250, center);
+await mouseClickOn(input.offsetWidth + 5, input.offsetHeight + 5);
 assertFocusAndBlurCount(1, 1);
 resetFocusAndBlurCount();
 
