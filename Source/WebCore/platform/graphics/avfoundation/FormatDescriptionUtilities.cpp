@@ -34,6 +34,7 @@
 #include "Logging.h"
 #include "PlatformVideoColorSpace.h"
 #include "SharedBuffer.h"
+#include "VP9Utilities.h"
 #include <wtf/cf/TypeCastsCF.h>
 #include <wtf/cf/VectorCF.h>
 
@@ -79,6 +80,26 @@ FloatSize presentationSizeFromFormatDescription(CMFormatDescriptionRef formatDes
     return FloatSize(PAL::CMVideoFormatDescriptionGetPresentationDimensions(formatDescription, true, true));
 }
 
+static std::optional<PlatformVideoColorSpace> colorSpaceFromVPCodecConfiguration(CMFormatDescriptionRef formatDescription)
+{
+    auto codecType = PAL::CMFormatDescriptionGetMediaSubType(formatDescription);
+    if (codecType != kCMVideoCodecType_VP9 && codecType != 'vp08')
+        return std::nullopt;
+
+    RetainPtr extensionAtoms = dynamic_cf_cast<CFDictionaryRef>(PAL::CMFormatDescriptionGetExtension(formatDescription, PAL::kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms));
+    if (!extensionAtoms)
+        return std::nullopt;
+
+    RetainPtr vpcC = dynamic_cf_cast<CFDataRef>(CFDictionaryGetValue(extensionAtoms.get(), CFSTR("vpcC")));
+    if (!vpcC)
+        return std::nullopt;
+
+    auto record = createVPCodecConfigurationRecordFromVPCC(span(vpcC.get()));
+    if (!record)
+        return std::nullopt;
+    return colorSpaceFromVPCodecConfigurationRecord(*record);
+}
+
 std::optional<PlatformVideoColorSpace> colorSpaceFromFormatDescription(CMFormatDescriptionRef formatDescription)
 {
     if (!formatDescription)
@@ -88,8 +109,19 @@ std::optional<PlatformVideoColorSpace> colorSpaceFromFormatDescription(CMFormatD
     RetainPtr primaries = dynamic_cf_cast<CFStringRef>(PAL::CMFormatDescriptionGetExtension(formatDescription, kCVImageBufferColorPrimariesKey));
     RetainPtr transfer = dynamic_cf_cast<CFStringRef>(PAL::CMFormatDescriptionGetExtension(formatDescription, kCVImageBufferTransferFunctionKey));
     RetainPtr matrix = dynamic_cf_cast<CFStringRef>(PAL::CMFormatDescriptionGetExtension(formatDescription, kCVImageBufferYCbCrMatrixKey));
+    RetainPtr fullRange = dynamic_cf_cast<CFBooleanRef>(PAL::CMFormatDescriptionGetExtension(formatDescription, PAL::kCMFormatDescriptionExtension_FullRangeVideo));
 
-    if (!primaries || !transfer || !matrix) {
+    // The vpcC supplies the colour only when none of primaries, transfer and matrix is present, and the range when it's absent.
+    bool hasColorExtensions = primaries || transfer || matrix;
+    std::optional<PlatformVideoColorSpace> configurationColorSpace;
+    if (!hasColorExtensions || !fullRange)
+        configurationColorSpace = colorSpaceFromVPCodecConfiguration(formatDescription);
+
+    if (!hasColorExtensions && configurationColorSpace) {
+        colorSpace.primaries = configurationColorSpace->primaries;
+        colorSpace.transfer = configurationColorSpace->transfer;
+        colorSpace.matrix = configurationColorSpace->matrix;
+    } else if (!primaries || !transfer || !matrix) {
         auto size = presentationSizeFromFormatDescription(formatDescription);
         auto codecType = PAL::CMFormatDescriptionGetMediaSubType(formatDescription);
 
@@ -162,8 +194,10 @@ std::optional<PlatformVideoColorSpace> colorSpaceFromFormatDescription(CMFormatD
             colorSpace.matrix = PlatformVideoMatrixCoefficients::Smpte240m;
     }
 
-    if (RetainPtr fullRange = dynamic_cf_cast<CFBooleanRef>(PAL::CMFormatDescriptionGetExtension(formatDescription, PAL::kCMFormatDescriptionExtension_FullRangeVideo)))
-        colorSpace.fullRange = CFBooleanGetValue(fullRange.get());
+    if (fullRange)
+        colorSpace.fullRange = CFBooleanGetValue(fullRange);
+    else if (configurationColorSpace)
+        colorSpace.fullRange = configurationColorSpace->fullRange;
 
     // Progressive content carries the same location in both fields. There is no default to fall
     // back on: an absent key means the decoder picks its own siting.

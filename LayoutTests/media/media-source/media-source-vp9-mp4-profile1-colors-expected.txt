@@ -1,0 +1,4 @@
+
+PASS VP9 profile 1 4:2:2 8-bit (vp09.01.10.08.02.01.01.01.00) in MP4 renders the correct colors with MSE
+PASS VP9 profile 1 4:4:4 8-bit (vp09.01.10.08.03.01.01.01.00) in MP4 renders the correct colors with MSE
+

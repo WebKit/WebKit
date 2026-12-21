@@ -1877,6 +1877,7 @@ media/media-source/media-source-evict-ignorable-gap.html [ Skip ]
 
 # This tests behavior specific to the AVFoundation MSE player
 media/media-source/media-source-video-flush-after-late-audio-track.html [ Skip ]
+media/media-source/media-source-vp9-mp4-profile1-colors.html [ Skip ]
 
 webkit.org/b/211995 fast/images/animated-image-mp4.html [ Timeout ]
 

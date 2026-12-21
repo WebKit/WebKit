@@ -566,4 +566,7 @@ webkit.org/b/335529 http/tests/geolocation/approximate-grant-ui-process-coarsens
 # Requires the GPU process to host the video layer.
 media/media-source/media-source-real-video-layer-size-after-leaving-viewport.html [ Skip ]
 
+# MSE doesn't support VP9 profile 1 in MP4 without the GPU process.
+media/media-source/media-source-vp9-mp4-profile1-colors.html [ Skip ]
+
 webkit.org/b/158420 http/tests/navigation/redirect-to-fragment2.html [ Failure ]

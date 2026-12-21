@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>VP9 profile 1 in fragmented MP4 renders the correct colors with MSE</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// Clips: ffmpeg -i http/wpt/media/resources/test-vp9-NAME-128x128.webm -c:v copy -an -movflags frag_keyframe+empty_moov+default_base_moof test-vp9-NAME-128x128-fragmented.mp4
+// Their colour is only in the 'vpcC' box (BT.709 matrix, limited range, primaries and transfer unspecified).
+const clips = [
+    { description: "4:2:2 8-bit", codec: "vp09.01.10.08.02.01.01.01.00", file: "../content/test-vp9-yuv422p-128x128-fragmented.mp4" },
+    { description: "4:4:4 8-bit", codec: "vp09.01.10.08.03.01.01.01.00", file: "../content/test-vp9-yuv444p-128x128-fragmented.mp4" },
+];
+
+const quadrants = [
+    { name: "top-left", x: 0.25, y: 0.25, color: [255, 0, 0] },
+    { name: "top-right", x: 0.75, y: 0.25, color: [0, 0, 255] },
+    { name: "bottom-left", x: 0.25, y: 0.75, color: [0, 255, 0] },
+    { name: "bottom-right", x: 0.75, y: 0.75, color: [255, 255, 0] },
+];
+
+for (const { description, codec, file } of clips) {
+    promise_test(async test => {
+        const contentType = `video/mp4; codecs="${codec}"`;
+        assert_true(MediaSource.isTypeSupported(contentType), "isTypeSupported");
+
+        const video = document.createElement("video");
+        document.body.appendChild(video);
+        test.add_cleanup(() => video.remove());
+
+        const mediaSource = new MediaSource();
+        const sourceOpen = new Promise(resolve => mediaSource.addEventListener("sourceopen", resolve, { once: true }));
+        video.src = URL.createObjectURL(mediaSource);
+        await sourceOpen;
+
+        const sourceBuffer = mediaSource.addSourceBuffer(contentType);
+        sourceBuffer.appendBuffer(await (await fetch(file)).arrayBuffer());
+        await new Promise((resolve, reject) => {
+            sourceBuffer.addEventListener("updateend", resolve, { once: true });
+            sourceBuffer.addEventListener("error", reject, { once: true });
+        });
+        mediaSource.endOfStream();
+
+        video.currentTime = 0.04;
+        await new Promise(resolve => video.addEventListener("seeked", resolve, { once: true }));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 128;
+        const context = canvas.getContext("2d");
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        for (const { name, x, y, color } of quadrants) {
+            const pixel = context.getImageData(Math.floor(canvas.width * x), Math.floor(canvas.height * y), 1, 1).data;
+            assert_array_approx_equals(Array.from(pixel.slice(0, 3)), color, 20, name);
+        }
+    }, `VP9 profile 1 ${description} (${codec}) in MP4 renders the correct colors with MSE`);
+}
+</script>
+</body>
+</html>

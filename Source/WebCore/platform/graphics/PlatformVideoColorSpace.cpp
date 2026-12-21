@@ -212,6 +212,7 @@ WTF::TextStream& operator<<(WTF::TextStream& ts, PlatformVideoColorSpace colorSp
     return ts;
 }
 
+// FIXME: Per https://github.com/w3c/webcodecs/pull/998, decoded frames should expose the WebCodecs config colour space as is when any member is set, not merged with the bitstream's.
 void overrideVideoColorSpaceAsNeeded(PlatformVideoColorSpace& colorSpace, const std::optional<PlatformVideoColorSpace>& colorSpaceOverride)
 {
     if (!colorSpaceOverride)
