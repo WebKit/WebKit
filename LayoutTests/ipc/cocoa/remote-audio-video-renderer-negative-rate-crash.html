@@ -1,0 +1,54 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<html>
+<body>
+<div id=logDiv></div>
+<script>
+window.testRunner?.dumpAsText();
+window.testRunner?.waitUntilDone();
+
+const rendererID = 262144;
+
+function done(message)
+{
+    logDiv.innerHTML = message;
+    window.testRunner?.notifyDone();
+}
+
+function setRate(CoreIPC, rate)
+{
+    CoreIPC.GPU.RemoteAudioVideoRendererProxyManager.SetRate(0, { identifier: rendererID, rate: rate });
+}
+
+async function doTest()
+{
+    if (!window.IPC)
+        return;
+
+    const { CoreIPC } = await import("../coreipc.js");
+
+    CoreIPC.GPU.RemoteAudioVideoRendererProxyManager.CreateManager(0, {
+        identifier: rendererID,
+        mediaElementIdentifier: 262145,
+        playerIdentifier: 262146
+    }, () => { });
+    CoreIPC.GPU.RemoteAudioVideoRendererProxyManager.Play(0, { identifier: rendererID, hostTime: { } });
+    CoreIPC.GPU.RemoteAudioVideoRendererProxyManager.Flush(0, { identifier: rendererID });
+
+    setRate(CoreIPC, -1.9553451020274982e-33);
+    setRate(CoreIPC, -1);
+    setRate(CoreIPC, -Infinity);
+    setRate(CoreIPC, NaN);
+    setRate(CoreIPC, Infinity);
+    setRate(CoreIPC, 1e300);
+
+    setRate(CoreIPC, 1);
+
+    CoreIPC.GPU.RemoteAudioVideoRendererProxyManager.Destroy(0, { identifier: rendererID });
+
+    return new Promise(resolve => setTimeout(resolve, 250));
+}
+
+doTest().then(() => done("PASS"), e => done("FAIL: " + e));
+</script>
+</body>
+</html>
