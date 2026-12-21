@@ -49,6 +49,7 @@
 #include "ScriptDisallowedScope.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
+#include "StyleComputedStyle+GettersInlines.h"
 #include "UserAgentParts.h"
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <wtf/FileHandle.h>
@@ -248,6 +249,9 @@ void FileInputType::createShadowSubtree()
         button->setAttributeWithoutSynchronization(typeAttr, InputTypeNames::button());
         button->setUserAgentPart(UserAgentParts::fileSelectorButton());
         button->setValue(element->multiple() ? fileButtonChooseMultipleFilesLabel() : fileButtonChooseFileLabel());
+
+        if (CheckedPtr style = element->computedStyle(); style && style->usedAppearance() == StyleAppearance::Base)
+            button->setInlineStyleProperty(CSSPropertyID::Appearance, "base"_s, IsImportant::Yes);
     }
     Ref shadowRoot = *element->userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };

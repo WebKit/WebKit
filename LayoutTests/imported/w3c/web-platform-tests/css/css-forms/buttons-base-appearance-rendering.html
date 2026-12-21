@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+
+<title>CSS base appearance: button style (rendering test)</title>
+<meta name="fuzzy" content="maxDifference=0-2; totalPixels=0-8">
+
+<link rel=author href="mailto:kiet.ho@apple.com">
+<link rel=help href="https://drafts.csswg.org/css-forms-1/#basic-appearance-stylesheet">
+<link rel="match" href="buttons-base-appearance-rendering-ref.html">
+
+<style>
+  input, button {
+    appearance: base;
+  }
+
+  form {
+    color: #261200;
+    font-size: 20px;
+  }
+</style>
+
+<form>
+  <p>appearance: base</p>
+
+  <label>Button (empty label)</label>
+  <button></button>
+  <br />
+
+  <label>Button</label>
+  <button>Button</button>
+  <br />
+
+  <label>Button input</label>
+  <input type="button"  value="Button"/>
+  <br />
+
+  <label>Reset input</label>
+  <input type="reset" />
+  <br />
+
+  <label>Submit input</label>
+  <input type="submit" />
+  <br />
+</form>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+
+<style>
+  input, button {
+    appearance: base;
+  }
+
+  form {
+    color: #261200;
+    font-size: 20px;
+  }
+
+  .button {
+    color: inherit;
+    font: inherit;
+    box-sizing: border-box;
+    background-color: transparent;
+  }
+
+  .button {
+    border: 1px solid currentColor;
+    background-color: transparent;
+    color: inherit;
+
+    padding-block: 0.25em;
+    padding-inline: 0.5em;
+
+    border-radius: 4px;
+
+    min-block-size: 24px;
+    min-inline-size: 24px;
+
+    display: inline-flex;
+    gap: 0.5em;
+
+    user-select: none;
+
+    text-transform: initial;
+    text-align: initial;
+    text-indent: initial;
+  }
+</style>
+
+<form>
+  <p>appearance: base</p>
+
+  <label for="b">Button (empty label)</label>
+  <div class="button"></div>
+  <br />
+
+  <label for="b">Button</label>
+  <div class="button">Button</div>
+  <br />
+
+  <label for="bi">Button input</label>
+  <div class="button">Button</div>
+  <br />
+
+  <label for="r">Reset input</label>
+  <div class="button">Reset</div>
+  <br />
+
+  <label for="s">Submit input</label>
+  <div class="button">Submit</div>
+  <br />
+</form>
