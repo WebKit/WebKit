@@ -130,7 +130,11 @@ CommandEncoder::CommandEncoder(id<MTLCommandBuffer> commandBuffer, Device& devic
             if (!apiBuffer)
                 continue;
             for (auto& draw : borrow(reusedIndirectIndexedDraws)) {
-                if (draw.indexGeneration == apiBuffer->indexContentsGeneration())
+                bool indexContentsUnchanged = draw.indexGeneration == apiBuffer->indexContentsGeneration();
+                // A still-recorded write bumped the generation already, so equality does not rule it out.
+                if (indexContentsUnchanged && apiBuffer->hasPendingRecordedIndexWrite())
+                    indexContentsUnchanged = false;
+                if (indexContentsUnchanged)
                     continue;
                 apiBuffer->takeSlowBundleIndirectDrawValidationPath(commandBuffer, draw);
             }

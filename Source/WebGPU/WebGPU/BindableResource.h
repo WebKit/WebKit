@@ -126,11 +126,18 @@ struct IndirectDrawData {
     MTLIndexType indexType { MTLIndexTypeUInt16 };
     NSUInteger indexBufferOffset { 0 };
     MTLPrimitiveType primitiveType { MTLPrimitiveTypeTriangle };
-    bool isIndexed { false };
     // Skip re-encoding while the source buffers' generations are unchanged.
-    bool encodedAtLeastOnce { false };
     uint64_t lastIndirectGeneration { 0 };
     uint64_t lastIndexGeneration { 0 };
+    // Recording an encode only queues it, so the stamp above is published at completion. Until then
+    // this provisional one stands in, reusable only from the encoder that recorded the encode.
+    uint64_t pendingEncodeCommandEncoderId { 0 };
+    uint64_t pendingIndirectGeneration { 0 };
+    uint64_t pendingIndexGeneration { 0 };
+    // Kept last so the bools share one tail hole rather than each splitting the 8-byte members.
+    bool isIndexed { false };
+    bool encodedAtLeastOnce { false };
+    bool hasPendingEncode { false };
 };
 
 using IndirectDrawForSlotContainer = HashMap<uint64_t, IndirectDrawData>;
