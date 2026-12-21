@@ -190,10 +190,9 @@ void adjustFloatPositionsForPagination(Layout::PlacedFloats& placedFloats, Layou
     for (size_t index = 0; index < floats->size(); ++index) {
         // A float moves with the line that placed it. The ones an earlier layout placed on the lines before the first line a partial layout
         // lays out stay where that layout put them.
-        auto line = floats[index].placedByLine();
-        if (!line || *line < layoutStartLineIndex)
+        if (!floats[index].isPlacedByLineAtOrAfter(layoutStartLineIndex))
             continue;
-        auto offset = adjustments[*line].offset;
+        auto offset = adjustments[*floats[index].placedByLine()].offset;
         if (!offset)
             continue;
         layoutState.ensureGeometryForBox(protect(floats[index].layoutBox())).moveVertically(offset);
@@ -207,7 +206,7 @@ void removeFloatsPlacedByLines(Layout::PlacedFloats& placedFloats, size_t firstL
     // The floats of the lines before it stay.
     auto floatsToPlaceAgain = Vector<CheckedRef<const Layout::Box>> { };
     for (auto& floatItem : placedFloats.list()) {
-        if (auto line = floatItem.placedByLine(); line && *line >= firstLineIndex)
+        if (floatItem.isPlacedByLineAtOrAfter(firstLineIndex))
             floatsToPlaceAgain.append(protect(floatItem.layoutBox()));
     }
     for (auto& floatBox : floatsToPlaceAgain)

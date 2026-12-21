@@ -78,6 +78,7 @@ public:
 
         const LayoutShape* shape() const LIFETIME_BOUND { return m_shape.get(); }
         std::optional<size_t> placedByLine() const { return m_placedByLine; }
+        bool isPlacedByLineAtOrAfter(size_t lineIndex) const { return m_placedByLine && *m_placedByLine >= lineIndex; }
 
         const Box& layoutBox() const;
 

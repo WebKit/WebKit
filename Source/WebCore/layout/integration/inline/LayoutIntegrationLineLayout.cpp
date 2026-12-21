@@ -817,7 +817,7 @@ void LineLayout::updateRenderTreePositions(const Layout::BlockFormattingState& p
     HashSet<CheckedRef<const Layout::Box>> floatsOnPaginatedLines;
     if (!lineAdjustments.isEmpty()) {
         for (auto& floatItem : placedFloats.list()) {
-            if (floatItem.placedByLine() && *floatItem.placedByLine() >= layoutStartLineIndex)
+            if (floatItem.isPlacedByLineAtOrAfter(layoutStartLineIndex))
                 floatsOnPaginatedLines.add(floatItem.layoutBox());
         }
     }
