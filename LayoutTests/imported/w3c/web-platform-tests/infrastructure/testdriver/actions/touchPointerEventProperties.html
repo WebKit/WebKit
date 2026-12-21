@@ -66,6 +66,6 @@ async_test(t => {
       assert_equals(pointerMoveEvent.tiltX, 0);
       assert_equals(pointerMoveEvent.tiltY, 0);
       assert_equals(pointerMoveEvent.twist, 0);
-  })).catch(e => t.step_func(() => assert_unreached("Actions sequence failed " + e)));
+  })).catch(e => t.step(() => assert_unreached("Actions sequence failed " + e)));
 });
 </script>
