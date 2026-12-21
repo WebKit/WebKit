@@ -662,4 +662,22 @@ TEST(WTF_RobinHoodHashSet, RemoveIfLarge)
     EXPECT_EQ(8u, set.capacity());
 }
 
+TEST(WTF_RobinHoodHashSetDeathTest, DereferenceFindMissCrashes)
+{
+    auto shouldCrash = [] {
+        FastRobinHoodHashSet<String> set { "a"_s };
+        [[maybe_unused]] String value = *set.find("b"_s);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_RobinHoodHashSetDeathTest, DereferenceEndCrashes)
+{
+    auto shouldCrash = [] {
+        FastRobinHoodHashSet<String> set { "a"_s };
+        [[maybe_unused]] String value = *set.end();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
 } // namespace TestWebKitAPI

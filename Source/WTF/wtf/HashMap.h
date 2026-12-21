@@ -445,7 +445,9 @@ auto HashMap<KeyArg, MappedArg, HashArg, KeyTraitsArg, MappedTraitsArg, TableTra
     AddResult result = inlineAdd(std::forward<K>(key), std::forward<V>(value));
     if (!result.isNewEntry) {
         // The inlineAdd call above found an existing hash table entry; we need to set the mapped value.
-        result.iterator->value = std::forward<V>(value);
+        // Dereference before converting value, which may not be inlined, so the end check can be dropped.
+        auto& entry = *result.iterator;
+        entry.value = std::forward<V>(value);
     }
     return result;
 }

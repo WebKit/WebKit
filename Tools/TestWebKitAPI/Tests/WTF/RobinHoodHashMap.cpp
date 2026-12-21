@@ -1365,4 +1365,70 @@ TEST(WTF_RobinHoodHashMapBorrowDeathTest, AddWhileBorrowedCrashes)
     ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
+TEST(WTF_RobinHoodHashMapDeathTest, DereferenceFindMissCrashes)
+{
+    auto shouldCrash = [] {
+        MemoryCompactRobinHoodHashMap<String, int> map { { "a"_s, 10 } };
+        [[maybe_unused]] int value = map.find("b"_s)->value;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_RobinHoodHashMapDeathTest, DereferenceFindOnEmptyMapCrashes)
+{
+    auto shouldCrash = [] {
+        MemoryCompactRobinHoodHashMap<String, int> map;
+        [[maybe_unused]] int value = map.find("a"_s)->value;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_RobinHoodHashMapDeathTest, DereferenceEndCrashes)
+{
+    auto shouldCrash = [] {
+        IntHashMap map { { 1, 10 } };
+        [[maybe_unused]] int key = (*map.end()).key;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_RobinHoodHashMapDeathTest, DereferenceConstFindMissCrashes)
+{
+    auto shouldCrash = [] {
+        const IntHashMap map { { 1, 10 } };
+        [[maybe_unused]] int value = map.find(2)->value;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_RobinHoodHashMapDeathTest, DereferenceKeysEndCrashes)
+{
+    auto shouldCrash = [] {
+        IntHashMap map { { 1, 10 } };
+        [[maybe_unused]] int key = *map.keys().end();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_RobinHoodHashMap, DereferenceValidIterators)
+{
+    IntHashMap map;
+    map.add(1, 10).iterator->value = 11;
+    map.set(2, 20);
+    EXPECT_EQ(map.find(1)->value, 11);
+    EXPECT_EQ(map.find(2)->value, 20);
+    EXPECT_EQ(map.ensure(3, [] { return 30; }).iterator->value, 30);
+
+    int sum = 0;
+    for (auto& entry : map)
+        sum += entry.value;
+    EXPECT_EQ(sum, 61);
+
+    auto it = map.find(2);
+    map.remove(it);
+    EXPECT_FALSE(map.contains(2));
+    map.remove(map.find(42));
+    EXPECT_EQ(map.size(), 2u);
+}
+
 } // namespace TestWebKitAPI
