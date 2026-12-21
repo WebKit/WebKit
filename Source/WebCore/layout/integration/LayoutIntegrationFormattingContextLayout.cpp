@@ -27,6 +27,7 @@
 #include "LayoutIntegrationFormattingContextLayout.h"
 
 #include "BlockLayoutState.h"
+#include "GridTypeAliases.h"
 #include "InlineLayoutState.h"
 #include "LayoutContainingBlockChainIterator.h"
 #include "LayoutIntegrationBoxGeometryUpdater.h"
@@ -98,10 +99,79 @@ static void updateGridItemBoxGeometry(const Layout::ElementBox& box, LayoutUnit 
     updater.updateGridItemBoxGeometryAfterIntegrationLayout(box, gridAreaInlineSize);
 }
 
-void layoutGridItemWithFormattingContext(const Layout::ElementBox& box, std::optional<LayoutUnit> overridingBorderBoxLogicalWidth, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight, LayoutUnit gridAreaInlineSize, std::optional<LayoutUnit> gridAreaBlockSize, Layout::LayoutState& layoutState)
+// A measurement layout differs from the final layout only in its inputs: it sets no overriding
+// sizes and leaves the grid area block size unset, making the item's block size indefinite. The
+// measurement's result is reusable as the final layout's result when nothing in the item's subtree
+// can observe that difference in definiteness.
+static bool finalLayoutMayDifferFromMeasurement(const RenderBox& gridItem)
+{
+    CheckedPtr block = dynamicDowncast<RenderBlock>(gridItem);
+    if (!block)
+        return true;
+    // Percentage and calc() block sizes (height, min-height, max-height) of descendants resolve
+    // against the item's block size only when it is definite.
+    if (block->hasPercentHeightDescendants())
+        return true;
+    for (CheckedPtr descendant = block->firstChild(); descendant; descendant = descendant->nextInPreOrder(block.get())) {
+        // A descendant laid out after the measurement is not part of the measurement's result.
+        if (descendant->needsLayout())
+            return true;
+        // A positioned descendant's percentage block-axis insets resolve against its containing
+        // block's block size only when it is definite.
+        if ((descendant->isRelativelyPositioned() || descendant->isStickilyPositioned()) && (descendant->style().top().isPercentOrCalculated() || descendant->style().bottom().isPercentOrCalculated()))
+            return true;
+        // An orthogonal descendant's inline axis is the item's block axis.
+        if (descendant->writingMode().isOrthogonal(descendant->parent()->writingMode()))
+            return true;
+        // A multi-column container balances or fills its columns up to its definite block size.
+        if (descendant->isRenderMultiColumnFlow())
+            return true;
+    }
+    // A grid container resolves its flexible and percentage row tracks against its own block size
+    // only when it is definite. A fixed block size is already definite.
+    if (gridItem.isRenderGrid() && !gridItem.style().logicalHeight().isFixed()) {
+        auto hasFlexibleOrPercentageTrackSize = [](auto& trackSizes) {
+            return trackSizes.containsIf([](auto& trackSize) {
+                if (trackSize.isFitContent())
+                    return trackSize.fitContentTrackLength().isPercentOrCalculated();
+                return trackSize.minTrackBreadth().isFlex() || trackSize.maxTrackBreadth().isFlex()
+                    || trackSize.minTrackBreadth().isPercentOrCalculated() || trackSize.maxTrackBreadth().isPercentOrCalculated();
+            });
+        };
+        auto& gridTemplateRows = gridItem.style().gridTemplateRows();
+        if (gridTemplateRows.subgrid || hasFlexibleOrPercentageTrackSize(gridTemplateRows.sizes) || hasFlexibleOrPercentageTrackSize(gridTemplateRows.autoRepeatSizes))
+            return true;
+        if (hasFlexibleOrPercentageTrackSize(gridItem.style().gridAutoRows()))
+            return true;
+    }
+    return false;
+}
+
+void layoutGridItemWithFormattingContext(const Layout::ElementBox& box, std::optional<LayoutUnit> overridingBorderBoxLogicalWidth, std::optional<LayoutUnit> overridingBorderBoxLogicalHeight, LayoutUnit gridAreaInlineSize, std::optional<LayoutUnit> gridAreaBlockSize, const std::optional<Layout::GridItemMeasurement>& measurement, Layout::LayoutState& layoutState)
 {
     ASSERT(box.isGridItem());
     CheckedRef renderer = downcast<RenderBox>(*box.rendererForIntegration());
+
+    // Reuse the measurement's layout when the final layout would produce exactly what it already
+    // produced: the final border-box size matches the measurement, and the renderer has not been
+    // laid out with different inputs since (GridItemMeasurements is per pass, and only a
+    // measurement lays the item out during a pass, so a matching measurement is the renderer's
+    // current layout).
+    auto canReuseMeasurementLayout = [&] {
+        if (renderer->needsLayout())
+            return false;
+        if (!measurement || measurement->gridAreaInlineSize != gridAreaInlineSize)
+            return false;
+        if (!overridingBorderBoxLogicalWidth || *overridingBorderBoxLogicalWidth != measurement->borderBoxWidth)
+            return false;
+        if (overridingBorderBoxLogicalHeight && *overridingBorderBoxLogicalHeight != measurement->borderBoxHeight)
+            return false;
+        return !finalLayoutMayDifferFromMeasurement(renderer.get());
+    };
+    if (canReuseMeasurementLayout()) {
+        updateGridItemBoxGeometry(box, gridAreaInlineSize, layoutState);
+        return;
+    }
 
     // A grid item's containing block is its grid area. Keep the grid area's size set on the renderer so
     // descendants resolve percentage/calc sizes and offsets against it during layout (including when the item
@@ -274,6 +344,17 @@ LayoutUnit formattingContextRootLogicalWidthForType(const Layout::ElementBox& bo
         ASSERT_NOT_REACHED();
         return { };
     }
+}
+
+Layout::GridItemContentLogicalWidths formattingContextRootContentLogicalWidths(const Layout::ElementBox& box)
+{
+    // The MinContent and MaxContent cases of formattingContextRootLogicalWidthForType, returning
+    // both widths from the single computeIntrinsicLogicalWidths() they share.
+    ASSERT(box.establishesFormattingContext() || box.isBlockLevelBox() || box.isAtomicInlineBox());
+    CheckedRef renderer = downcast<RenderBox>(*box.rendererForIntegration());
+    auto intrinsicWidthComputationScope = IntrinsicLogicalWidthComputationScope { protect(renderer->view().frameView().layoutContext()), renderer.get() };
+    auto [minContentWidth, maxContentWidth] = renderer->computeIntrinsicLogicalWidths();
+    return { minContentWidth, maxContentWidth };
 }
 
 LayoutUnit formattingContextRootLogicalHeightForType(const Layout::ElementBox& box, LogicalHeightType logicalHeightType)

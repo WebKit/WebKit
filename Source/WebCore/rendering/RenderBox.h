@@ -449,6 +449,7 @@ public:
     bool logicalHeightBehavesAsAuto() const;
     bool shouldComputeLogicalHeightFromAspectRatio() const;
     bool shouldComputeLogicalWidthFromAspectRatio() const;
+    bool shouldComputeAutomaticMinimumLogicalHeightFromAspectRatio() const;
     NODELETE bool hasFullyConstrainedLogicalHeight() const;
     NODELETE bool shouldIgnoreLogicalMinMaxHeightSizes() const;
 
@@ -654,7 +655,7 @@ protected:
     std::pair<LayoutUnit, LayoutUnit> computeMinMaxLogicalHeightFromAspectRatio() const;
     enum class ConstrainDimension { Width, Height };
     enum class MinimumSizeIsAutomaticContentBased : bool { No, Yes };
-    void constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& minSize, LayoutUnit& maxSize, LayoutUnit computedSize, MinimumSizeIsAutomaticContentBased, ConstrainDimension) const;
+    void constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& minSize, LayoutUnit& maxSize, MinimumSizeIsAutomaticContentBased, ConstrainDimension) const;
 
     static LayoutUnit blockSizeFromAspectRatio(LayoutUnit borderPaddingInlineSum, LayoutUnit borderPaddingBlockSum, double aspectRatioValue, BoxSizing, LayoutUnit inlineSize, const Style::AspectRatio&, bool isRenderReplaced);
 

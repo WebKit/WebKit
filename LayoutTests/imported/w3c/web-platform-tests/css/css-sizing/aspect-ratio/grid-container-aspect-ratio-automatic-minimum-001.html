@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>CSS aspect-ratio: grid container's block size honors the aspect-ratio automatic minimum</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum">
+<link rel="match" href="../../reference/ref-filled-green-100px-square.xht" />
+<meta name="assert" content="The automatic minimum size in the ratio-dependent axis of a grid container with a preferred aspect ratio is its min-content size, so a 100px tall item makes the container 100px tall rather than the 50px from the aspect ratio." />
+<style>
+  #reference-overlapped-red {
+    position: absolute;
+    background-color: red;
+    width: 100px;
+    height: 100px;
+    z-index: -1;
+  }
+  #container {
+    display: grid;
+    grid-template-columns: 100px;
+    width: 100px;
+    aspect-ratio: 2 / 1;
+    background: green;
+    /* height: auto */
+    /* min-height: auto */
+  }
+  #item {
+    width: 100px;
+    height: 100px;
+  }
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div id="reference-overlapped-red"></div>
+<div id="container">
+  <div id="item"></div>
+</div>

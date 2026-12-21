@@ -181,7 +181,7 @@ static bool hasPercentageTrackSize(const auto& trackSizes)
     });
 }
 
-NODELETE static AutoRepeatConstraint autoRepeatConstraint(const AxisConstraint& axisConstraint)
+NODELETE static GridContainerAxisSizes gridContainerAxisSizes(const AxisConstraint& axisConstraint)
 {
     auto containerMinimumSize = axisConstraint.containerMinimumSize();
     auto containerMaximumSize = axisConstraint.containerMaximumSize();
@@ -191,9 +191,9 @@ NODELETE static AutoRepeatConstraint autoRepeatConstraint(const AxisConstraint& 
     return { { }, containerMinimumSize, containerMaximumSize };
 }
 
-static ExplicitGridTrackSizes explicitGridTrackSizesForIntrinsicWidths(const Style::ComputedStyle& gridStyle, const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint, LayoutUnit usedColumnGap, LayoutUnit usedRowGap)
+static ExplicitGridTrackSizes explicitGridTrackSizesForIntrinsicWidths(const Style::ComputedStyle& gridStyle, const GridContainerAxisSizes& inlineAxisContainerSizes, const GridContainerAxisSizes& blockAxisContainerSizes, LayoutUnit usedColumnGap, LayoutUnit usedRowGap)
 {
-    auto explicitGridTrackSizes = ExplicitGridResolver::resolve(gridStyle, inlineAxisAutoRepeatConstraint, blockAxisAutoRepeatConstraint, usedColumnGap, usedRowGap);
+    auto explicitGridTrackSizes = ExplicitGridResolver::resolve(gridStyle, inlineAxisContainerSizes, blockAxisContainerSizes, usedColumnGap, usedRowGap);
     return {
         trackSizesWithPercentagesConvertedToAuto(explicitGridTrackSizes.columnTrackSizes),
         trackSizesWithPercentagesConvertedToAuto(explicitGridTrackSizes.rowTrackSizes),
@@ -422,7 +422,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     CheckedRef gridStyle = root().style();
     auto usedColumnGap = usedGapValue(gridStyle->columnGap(), gridStyle);
     auto usedRowGap = usedGapValue(gridStyle->rowGap(), gridStyle);
-    auto explicitGridTrackSizes = ExplicitGridResolver::resolve(gridStyle, autoRepeatConstraint(layoutConstraints.inlineAxis), autoRepeatConstraint(layoutConstraints.blockAxis), usedColumnGap, usedRowGap);
+    auto explicitGridTrackSizes = ExplicitGridResolver::resolve(gridStyle, gridContainerAxisSizes(layoutConstraints.inlineAxis), gridContainerAxisSizes(layoutConstraints.blockAxis), usedColumnGap, usedRowGap);
     auto leadingImplicitTracks = computeLeadingImplicitTracks(logicalGridItems, explicitGridTrackSizes);
 
     GridAutoFlowOptions autoFlowOptions {
@@ -440,15 +440,19 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     auto inlineAxisDependsOnTracks = layoutConstraints.inlineAxis.scenario() != AxisConstraint::FreeSpaceScenario::Definite;
     auto blockAxisDependsOnTracks = layoutConstraints.blockAxis.scenario() != AxisConstraint::FreeSpaceScenario::Definite;
 
+    // https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum
+    ASSERT(layoutConstraints.applyAspectRatioAutomaticMinimum == ApplyAspectRatioAutomaticMinimum::No || !blockAxisDependsOnTracks);
+    bool applyAspectRatioAutomaticMinimum = layoutConstraints.applyAspectRatioAutomaticMinimum == ApplyAspectRatioAutomaticMinimum::Yes;
+
     if (inlineAxisDependsOnTracks)
         explicitGridTrackSizes.columnTrackSizes = trackSizesWithPercentagesConvertedToAuto(explicitGridTrackSizes.columnTrackSizes);
     // The rows as specified are kept for the second grid sizing pass, which resolves their percentages.
     Vector<Style::GridTrackSize> specifiedRowTrackSizes;
-    if (blockAxisDependsOnTracks)
+    if (blockAxisDependsOnTracks || applyAspectRatioAutomaticMinimum)
         specifiedRowTrackSizes = std::exchange(explicitGridTrackSizes.rowTrackSizes, trackSizesWithPercentagesConvertedToAuto(explicitGridTrackSizes.rowTrackSizes));
 
     auto gridAutoColumns = inlineAxisDependsOnTracks ? gridAutoTrackSizesWithPercentagesConvertedToAuto(gridStyle->gridAutoColumns()) : gridStyle->gridAutoColumns();
-    auto gridAutoRows = blockAxisDependsOnTracks ? gridAutoTrackSizesWithPercentagesConvertedToAuto(gridStyle->gridAutoRows()) : gridStyle->gridAutoRows();
+    auto gridAutoRows = blockAxisDependsOnTracks || applyAspectRatioAutomaticMinimum ? gridAutoTrackSizesWithPercentagesConvertedToAuto(gridStyle->gridAutoRows()) : gridStyle->gridAutoRows();
 
     GridDefinition gridDefinition { WTF::move(explicitGridTrackSizes), gridAutoColumns, gridAutoRows, autoFlowOptions, gridStyle->usedZoomForLength() };
 
@@ -473,16 +477,31 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     auto rowTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.rowsCount, leadingImplicitTracks.rowsCount, gridDefinition.explicitGridTrackSizes.rowTrackSizes, gridDefinition.gridAutoRows, collapsedRowTracks, gridDefinition.zoom);
     auto baselineSharingGroups = BaselineAlignmentResolver::resolve(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList, layoutConstraints);
     GridLayoutState layoutState { layoutConstraints, usedJustifyContent, usedAlignContent, usedColumnGap, usedRowGap, WTF::move(collapsedColumnTracks), WTF::move(collapsedRowTracks), WTF::move(baselineSharingGroups) };
+    GridItemMeasurements gridItemMeasurements(placedGridItems.size());
 
     // 2. Find the size of the grid container.
-    auto usedTrackSizes = GridSizer { *this, layoutState }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+    auto usedTrackSizes = [&] {
+        if (applyAspectRatioAutomaticMinimum) {
+            GridLayoutConstraints minContentLayoutConstraints { layoutConstraints.inlineAxis, AxisConstraint::minContent() };
+            GridLayoutState minContentLayoutState { minContentLayoutConstraints, usedJustifyContent, usedAlignContent, usedColumnGap, usedRowGap, layoutState.collapsedColumnTracksList, layoutState.collapsedRowTracksList, layoutState.baselineSharingGroups };
+            return GridSizer { *this, minContentLayoutState, gridItemMeasurements }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+        }
+        return GridSizer { *this, layoutState, gridItemMeasurements }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+    }();
     auto usedBlockContentSize = [&] {
         auto& blockAxisConstraint = layoutConstraints.blockAxis;
-        if (blockAxisConstraint.scenario() == AxisConstraint::FreeSpaceScenario::Definite)
+        if (blockAxisConstraint.scenario() == AxisConstraint::FreeSpaceScenario::Definite && !applyAspectRatioAutomaticMinimum)
             return blockAxisConstraint.availableSpace();
 
         auto& rowSizes = usedTrackSizes.rowSizes;
         auto blockContentSize = std::reduce(rowSizes.begin(), rowSizes.end()) + GridLayoutUtils::totalGuttersSize(rowSizes.size(), layoutState.collapsedRowTracksList, layoutState.usedRowGap);
+        if (applyAspectRatioAutomaticMinimum) {
+            // The automatic minimum is the min-content size capped by the maximum size, and the block
+            // size is the aspect-ratio size floored by it.
+            if (auto containerMaximumSize = blockAxisConstraint.containerMaximumSize())
+                blockContentSize = std::min(blockContentSize, *containerMaximumSize);
+            return std::max(blockAxisConstraint.availableSpace(), blockContentSize);
+        }
         return usedAutoBlockContentSize(blockContentSize, blockAxisConstraint);
     }();
 
@@ -494,7 +513,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     bool hasFlexibleRows = blockAxisDependsOnTracks && rowTrackSizingFunctionsList.containsIf([](auto& trackSizingFunctions) {
         return trackSizingFunctions.max.isFlex();
     });
-    if (rowsHadPercentages || hasFlexibleRows) {
+    if (rowsHadPercentages || hasFlexibleRows || applyAspectRatioAutomaticMinimum) {
         auto resolvedRowTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.rowsCount, leadingImplicitTracks.rowsCount, specifiedRowTrackSizes, gridStyle->gridAutoRows(), layoutState.collapsedRowTracksList, gridDefinition.zoom);
         auto& blockAxisConstraint = layoutConstraints.blockAxis;
         GridLayoutConstraints layoutConstraintsForGridSizing {
@@ -502,7 +521,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
             AxisConstraint::definite(usedBlockContentSize, blockAxisConstraint.containerMinimumSize(), blockAxisConstraint.containerMaximumSize())
         };
         GridLayoutState layoutStateForGridSizing { layoutConstraintsForGridSizing, usedJustifyContent, usedAlignContent, usedColumnGap, usedRowGap, layoutState.collapsedColumnTracksList, layoutState.collapsedRowTracksList, layoutState.baselineSharingGroups };
-        usedTrackSizes = GridSizer { *this, layoutStateForGridSizing }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, resolvedRowTrackSizingFunctionsList);
+        usedTrackSizes = GridSizer { *this, layoutStateForGridSizing, gridItemMeasurements }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, resolvedRowTrackSizingFunctionsList);
         rowTrackSizingFunctionsList = WTF::move(resolvedRowTrackSizingFunctionsList);
     }
 
@@ -512,7 +531,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     // 4. Lay out the grid items into their respective containing blocks. Each grid area’s
     // width and height are considered definite for this purpose.
     auto gridAreaSizes = computeGridAreaSizes(placedGridItems, usedTrackPositions);
-    auto [ usedInlineSizes, usedBlockSizes ] = GridItemSizer { *this }.sizeGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+    auto [ usedInlineSizes, usedBlockSizes ] = GridItemSizer { *this, gridItemMeasurements }.sizeGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
     auto [ inlineAxisPositions, blockAxisPositions, usedInlineMargins, usedBlockMargins ] = GridItemAligner { *this, layoutState }.alignGridItems(placedGridItems, usedInlineSizes, usedBlockSizes, gridAreaSizes, usedTrackPositions);
     auto gridItemRects = computeGridItemRects(placedGridItems, inlineAxisPositions, blockAxisPositions, usedInlineSizes, usedBlockSizes, usedInlineMargins, usedBlockMargins);
 
@@ -618,7 +637,7 @@ IntrinsicWidthSizingPath GridFormattingContext::classifyIntrinsicWidthSizingPath
 // The max-content size (min-content size) of a grid container is the sum of
 // the grid container's track sizes (including gutters) in the appropriate axis,
 // when the grid is sized under a max-content constraint (min-content constraint).
-GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint)
+GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWidths(const GridContainerAxisSizes& inlineAxisContainerSizes, const GridContainerAxisSizes& blockAxisContainerSizes)
 {
     CheckedRef gridStyle = root().style();
     GridAutoFlowOptions autoFlowOptions {
@@ -633,7 +652,7 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
     auto usedColumnGap = usedGapValue(gridStyle->columnGap(), gridStyle);
     auto usedRowGap = usedGapValue(gridStyle->rowGap(), gridStyle);
     GridDefinition gridDefinition {
-        explicitGridTrackSizesForIntrinsicWidths(gridStyle, inlineAxisAutoRepeatConstraint, blockAxisAutoRepeatConstraint, usedColumnGap, usedRowGap),
+        explicitGridTrackSizesForIntrinsicWidths(gridStyle, inlineAxisContainerSizes, blockAxisContainerSizes, usedColumnGap, usedRowGap),
         gridAutoTrackSizesWithPercentagesConvertedToAuto(gridStyle->gridAutoColumns()),
         gridAutoTrackSizesWithPercentagesConvertedToAuto(gridStyle->gridAutoRows()),
         autoFlowOptions,
@@ -666,6 +685,9 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
         { AxisConstraint::minContent(), AxisConstraint::minContent() });
 
     auto intrinsicWidthSizingPath = classifyIntrinsicWidthSizingPath(logicalGridItems);
+    // The columns-only fast path sizes no rows, so it takes no block-axis measurements, but it does
+    // cache the items' content logical widths while sizing the columns.
+    GridItemMeasurements gridItemMeasurements(placedGridItems.size());
     auto columnSizesForConstraint = [&](AxisConstraint intrinsicConstraint) -> TrackSizes {
         GridLayoutConstraints layoutConstraints {
             .inlineAxis = intrinsicConstraint,
@@ -676,9 +698,9 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
         // When no grid item's inline contribution depends on its own block size, the column sizes are
         // final after step 1 of the grid sizing algorithm, so run that step alone.
         if (intrinsicWidthSizingPath == IntrinsicWidthSizingPath::ColumnsOnly)
-            return GridSizer { *this, layoutState }.sizeColumnsOnlyFastPath(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+            return GridSizer { *this, layoutState, gridItemMeasurements }.sizeColumnsOnlyFastPath(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
 
-        auto usedTrackSizes = GridSizer { *this, layoutState }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
+        auto usedTrackSizes = GridSizer { *this, layoutState, gridItemMeasurements }.sizeGrid(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
         return WTF::move(usedTrackSizes.columnSizes);
     };
 

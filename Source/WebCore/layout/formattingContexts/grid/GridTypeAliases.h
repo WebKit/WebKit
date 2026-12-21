@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include "LayoutUnit.h"
+#include <optional>
 #include <wtf/BitVector.h>
 
 namespace WTF {
@@ -33,8 +35,6 @@ class Range;
 }
 
 namespace WebCore {
-
-class LayoutUnit;
 
 namespace Layout {
 
@@ -52,12 +52,39 @@ struct TrackSizingFunctions;
 struct TrackSizingItem;
 struct UnsizedTrack;
 
+struct MeasuredGridItemBaselines {
+    std::optional<LayoutUnit> firstBaseline;
+    std::optional<LayoutUnit> lastBaseline;
+};
+
+struct GridItemMeasurement {
+    LayoutUnit gridAreaInlineSize;
+    LayoutUnit borderBoxWidth;
+    LayoutUnit borderBoxHeight;
+    std::optional<MeasuredGridItemBaselines> baselines;
+};
+
+// The content-box min-content and max-content widths of a grid item from a single
+// computeIntrinsicLogicalWidths(), reusable for the rest of the pass when they cannot depend on
+// the grid area the item is queried against (see IntegrationUtils).
+struct GridItemContentLogicalWidths {
+    LayoutUnit minContentWidth;
+    LayoutUnit maxContentWidth;
+};
+
+// The sizes of one grid item that are expensive to recompute within a pass: its measurement at a
+// grid area inline size, and its content logical widths.
+struct PerPassGridItemMeasurements {
+    std::optional<GridItemMeasurement> measurement;
+    std::optional<GridItemContentLogicalWidths> contentLogicalWidths;
+};
 
 using AxisBaselineSharingGroups = Vector<BaselineSharingGroup>;
 using BorderBoxPositions = Vector<LayoutUnit>;
 using FlexTracks = Vector<FlexTrack>;
 using GridAreas = Vector<std::pair<UnplacedGridItem, GridAreaLines>>;
 using GridItemIndexes = Vector<size_t>;
+using GridItemMeasurements = Vector<PerPassGridItemMeasurements>;
 using GridItemRects = Vector<GridItemRect>;
 // One auto-flow track of the implicit grid: the bit is set where a grid item covers the cell.
 using AutoFlowTrack = BitVector;

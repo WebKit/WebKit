@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<title>CSS aspect-ratio: grid container's automatic minimum with border-box sizing and padding</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum">
+<link rel="match" href="../../reference/ref-filled-green-100px-square.xht" />
+<meta name="assert" content="With box-sizing: border-box the aspect ratio gives a 100x50 border box (30px content box after 10px padding), and the automatic minimum grows the grid to an 80px content size, i.e. a 100x100 border box." />
+<style>
+  #reference-overlapped-red {
+    position: absolute;
+    background-color: red;
+    width: 100px;
+    height: 100px;
+    z-index: -1;
+  }
+  #container {
+    display: grid;
+    grid-template-columns: 80px;
+    box-sizing: border-box;
+    padding: 10px;
+    width: 100px;
+    aspect-ratio: 2 / 1;
+    background: green;
+    /* height: auto */
+    /* min-height: auto */
+  }
+  #item {
+    width: 80px;
+    height: 80px;
+  }
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div id="reference-overlapped-red"></div>
+<div id="container">
+  <div id="item"></div>
+</div>

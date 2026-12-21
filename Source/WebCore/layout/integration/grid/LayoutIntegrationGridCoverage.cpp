@@ -50,12 +50,10 @@ enum class ReasonCollectionMode : bool {
 enum class GridAvoidanceReason : uint8_t {
     GridHasUnsupportedWritingMode,
     GridHasRTLDirection, // http://webkit.org/b/317334
-    GridNeedsBaseline,
     GridHasOutOfFlowChild,
     GridHasNonVisibleOverflow,
     GridItemIsReplacedElement,
     GridItemIsSubgrid,
-    GridIsEmpty,
     GridHasGridTemplateAreas,
     GridHasNonFixedGaps,
     GridIsOutOfFlow,
@@ -77,7 +75,6 @@ enum class GridAvoidanceReason : uint8_t {
     GridItemHasUnsupportedBlockAxisAlignment,
     GridItemHasNonVisibleOverflow,
     GridItemNeedsSecondColumnSizingPass,
-    RelativeGridItemHasPercentageInset,
 
     GridItemColumnStartHasLineName,
     GridItemHasUnsupportedColumnEnd,
@@ -309,13 +306,7 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridFormattingContextIntegrationDisabled, reasons, reasonCollectionMode);
 
     CheckedRef renderGridStyle = renderGrid.style();
-    CheckedPtr gridParentStyle = renderGrid.parent() ? &renderGrid.parent()->style() : nullptr;
-    if (renderGridStyle->display() == Style::DisplayType::InlineGrid
-        || isBaselinePosition(renderGridStyle->justifySelf().resolve(gridParentStyle).position())
-        || isBaselinePosition(renderGridStyle->alignSelf().resolve(gridParentStyle).position()))
-        ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridNeedsBaseline, reasons, reasonCollectionMode);
-
-    if (renderGridStyle->display() != Style::DisplayType::BlockGrid)
+    if (renderGridStyle->display() != Style::DisplayType::BlockGrid && renderGridStyle->display() != Style::DisplayType::InlineGrid)
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::NotAGrid, reasons, reasonCollectionMode);
 
     if (!renderGridStyle->writingMode().isHorizontal() || renderGridStyle->writingMode().isBlockFlipped())
@@ -326,9 +317,6 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
 
     if (!renderGridStyle->isOverflowVisible())
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridHasNonVisibleOverflow, reasons, reasonCollectionMode);
-
-    if (!renderGrid.firstInFlowChild())
-        ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridIsEmpty, reasons, reasonCollectionMode);
 
     // Check for non-fixed gaps. GFC currently only supports fixed-length gaps.
     if (!renderGridStyle->rowGap().isNormal()) {
@@ -348,8 +336,7 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridHasGridTemplateAreas, reasons, reasonCollectionMode);
 
     auto& gridTemplateColumns = renderGridStyle->gridTemplateColumns();
-    auto& gridTemplateColumnsTrackList = gridTemplateColumns.list;
-    if (gridTemplateColumnsTrackList.isEmpty() || hasUnsupportedGridTrackListEntry(gridTemplateColumnsTrackList))
+    if (hasUnsupportedGridTrackListEntry(gridTemplateColumns.list))
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridHasUnsupportedGridTemplateColumns, reasons, reasonCollectionMode);
 
     auto& gridTemplateRows = renderGridStyle->gridTemplateRows();
@@ -504,18 +491,6 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
         if (gridItem->isOutOfFlowPositioned())
             ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridHasOutOfFlowChild, reasons, reasonCollectionMode);
 
-        // A relatively (or sticky) positioned grid item resolves percentage inset offsets against
-        // its containing block, which for a grid item is its grid area. GFC does not yet set the
-        // grid-area size on the item, so such percentages would incorrectly resolve against the
-        // grid container's content box. Keep these items on the legacy path.
-        if (gridItemStyle->position() == Style::PositionType::Relative || gridItemStyle->position() == Style::PositionType::Sticky) {
-            auto hasPercentageInsetOffset = gridItemStyle->insetBox().anyOf([](const Style::InsetEdge& insetEdge) {
-                return insetEdge.isPercentOrCalculated();
-            });
-            if (hasPercentageInsetOffset)
-                ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::RelativeGridItemHasPercentageInset, reasons, reasonCollectionMode);
-        }
-
         if (gridItemStyle->aspectRatio().hasRatio())
             ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridItemHasAspectRatio, reasons, reasonCollectionMode);
 
@@ -589,9 +564,6 @@ static void printReason(GridAvoidanceReason reason, TextStream& stream)
     case GridAvoidanceReason::GridHasRTLDirection:
         stream << "grid has RTL direction";
         break;
-    case GridAvoidanceReason::GridNeedsBaseline:
-        stream << "inline grid needs baseline";
-        break;
     case GridAvoidanceReason::GridHasOutOfFlowChild:
         stream << "grid has out-of-flow child";
         break;
@@ -603,9 +575,6 @@ static void printReason(GridAvoidanceReason reason, TextStream& stream)
         break;
     case GridAvoidanceReason::GridItemIsSubgrid:
         stream << "grid item is a subgrid";
-        break;
-    case GridAvoidanceReason::GridIsEmpty:
-        stream << "grid is empty";
         break;
     case GridAvoidanceReason::GridHasGridTemplateAreas:
         stream << "grid has grid-template-areas";
@@ -663,9 +632,6 @@ static void printReason(GridAvoidanceReason reason, TextStream& stream)
         break;
     case GridAvoidanceReason::GridItemNeedsSecondColumnSizingPass:
         stream << "grid item needs second column sizing support";
-        break;
-    case GridAvoidanceReason::RelativeGridItemHasPercentageInset:
-        stream << "relative grid item has percentage inset";
         break;
     case GridAvoidanceReason::GridItemColumnStartHasLineName:
         stream << "grid item column start has line name";

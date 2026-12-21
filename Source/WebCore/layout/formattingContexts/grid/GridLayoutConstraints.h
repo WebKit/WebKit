@@ -29,17 +29,18 @@
 
 namespace WebCore::Layout {
 
+enum class ApplyAspectRatioAutomaticMinimum : bool { No, Yes };
+
 struct GridLayoutConstraints {
     AxisConstraint inlineAxis;
     AxisConstraint blockAxis;
+    ApplyAspectRatioAutomaticMinimum applyAspectRatioAutomaticMinimum { ApplyAspectRatioAutomaticMinimum::No };
 };
 
-// https://drafts.csswg.org/css-grid-1/#auto-repeat
-// The grid container sizes in one axis that the number of auto-repeat repetitions is resolved against.
-struct AutoRepeatConstraint {
-    std::optional<LayoutUnit> preferredSize;
-    std::optional<LayoutUnit> minimumSize;
-    std::optional<LayoutUnit> maximumSize;
+struct GridContainerAxisSizes {
+    std::optional<LayoutUnit> definiteSize;
+    std::optional<LayoutUnit> definiteMinimumSize;
+    std::optional<LayoutUnit> definiteMaximumSize;
 };
 
 } // namespace WebCore::Layout

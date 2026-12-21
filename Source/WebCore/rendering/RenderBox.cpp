@@ -551,7 +551,7 @@ void RenderBox::applyTransform(TransformationMatrix& t, const Style::ComputedSty
     Style::TransformResolver::applyTransform(t, style, TransformOperationData(boundingBox, this), options);
 }
 
-void RenderBox::constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& computedMinSize, LayoutUnit& computedMaxSize, LayoutUnit computedSize, MinimumSizeIsAutomaticContentBased minimumSizeType, ConstrainDimension dimension) const
+void RenderBox::constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& computedMinSize, LayoutUnit& computedMaxSize, MinimumSizeIsAutomaticContentBased minimumSizeType, ConstrainDimension dimension) const
 {
     // TODO: Here we use isSpecified() to present the definite value. This is not quite correct, for the definite value should also include
     // a size of the initial containing block and the “stretch-fit” sizing of non-replaced blocks if they have definite values.
@@ -560,12 +560,8 @@ void RenderBox::constrainLogicalMinMaxSizesByAspectRatio(LayoutUnit& computedMin
     ASSERT(styleToUse->aspectRatio().hasRatio() || preferredAspectRatio().value_or(0.0));
     auto logicalSize = dimension == ConstrainDimension::Width ? styleToUse->logicalWidth() : styleToUse->logicalHeight();
     // https://www.w3.org/TR/css-sizing-4/#aspect-ratio-minimum
-    if (minimumSizeType == MinimumSizeIsAutomaticContentBased::Yes) {
-        // Only use Automatic Content-based Minimum Sizes in the ratio-dependent axis.
-        if (logicalSize.isSpecified())
-            computedMinSize = std::min(computedMinSize, computedSize);
+    if (minimumSizeType == MinimumSizeIsAutomaticContentBased::Yes)
         computedMinSize = std::min(computedMinSize, computedMaxSize);
-    }
 
     if (logicalSize.isSpecified())
         return;
@@ -632,10 +628,32 @@ LayoutUnit RenderBox::constrainLogicalWidthByMinMax(LayoutUnit logicalWidth, Lay
     auto computedMinWidth = computeLogicalWidthUsing(logicalMinWidth, availableWidth, containingBlock);
 
     if (styleToUse.aspectRatio().hasRatio())
-        constrainLogicalMinMaxSizesByAspectRatio(computedMinWidth, computedMaxWidth, logicalWidth, minimumSizeType, ConstrainDimension::Width);
+        constrainLogicalMinMaxSizesByAspectRatio(computedMinWidth, computedMaxWidth, minimumSizeType, ConstrainDimension::Width);
 
     logicalWidth = std::min(logicalWidth, computedMaxWidth);
     return std::max(logicalWidth, computedMinWidth);
+}
+
+bool RenderBox::shouldComputeAutomaticMinimumLogicalHeightFromAspectRatio() const
+{
+    // "The automatic minimum size in the ratio-dependent axis of a box with a preferred aspect ratio
+    //  that is neither a replaced element nor a scroll container is its min-content size capped by
+    //  its maximum size." https://www.w3.org/TR/css-sizing-4/#aspect-ratio-minimum
+    CheckedRef styleToUse = style();
+    if (!styleToUse->logicalMinHeight().isAuto())
+        return false;
+    if (!shouldComputeLogicalHeightFromAspectRatio())
+        return false;
+    if (is<RenderReplaced>(*this))
+        return false;
+    if (isScrollableOverflow(effectiveOverflowBlockDirection()))
+        return false;
+    // Stretch only overrides the automatic minimum when the container has a definite cross size.
+    // For grid items, align-self: normal: "If the grid item has no preferred aspect ratio, [...] the grid item is sized as for align-self: stretch. Otherwise, the grid item is sized consistent with the size calculation rules for block-level elements for the corresponding axis." https://drafts.csswg.org/css-grid-1/#grid-item-sizing
+    auto stretchingMode = isGridItem() ? StretchingMode::Explicit : StretchingMode::Normal;
+    if (hasStretchedLogicalHeight(stretchingMode) && protect(containingBlock())->hasDefiniteLogicalHeight())
+        return false;
+    return true;
 }
 
 LayoutUnit RenderBox::constrainLogicalHeightByMinMax(LayoutUnit logicalHeight, std::optional<LayoutUnit> intrinsicContentHeight, IsComputingIntrinsicSize isComputingIntrinsicSize) const
@@ -653,28 +671,9 @@ LayoutUnit RenderBox::constrainLogicalHeightByMinMax(LayoutUnit logicalHeight, s
 
     auto logicalMinHeight = styleToUse.logicalMinHeight();
     auto minimumSizeType = MinimumSizeIsAutomaticContentBased::No;
-    auto shouldComputeAutomaticMinimumFromAspectRatio = [&] {
-        // "The automatic minimum size in the ratio-dependent axis of a box with a preferred aspect ratio
-        //  that is neither a replaced element nor a scroll container is its min-content size capped by
-        //  its maximum size." https://www.w3.org/TR/css-sizing-4/#aspect-ratio-minimum
-        if (!logicalMinHeight.isAuto())
-            return false;
-        if (!shouldComputeLogicalHeightFromAspectRatio())
-            return false;
-        if (is<RenderReplaced>(*this))
-            return false;
-        if (!intrinsicContentHeight)
-            return false;
-        if (isScrollableOverflow(effectiveOverflowBlockDirection()))
-            return false;
-        // Stretch only overrides the automatic minimum when the container has a definite cross size.
-        // For grid items, align-self: normal: "If the grid item has no preferred aspect ratio, [...] the grid item is sized as for align-self: stretch. Otherwise, the grid item is sized consistent with the size calculation rules for block-level elements for the corresponding axis." https://drafts.csswg.org/css-grid-1/#grid-item-sizing
-        auto stretchingMode = isGridItem() ? StretchingMode::Explicit : StretchingMode::Normal;
-        if (hasStretchedLogicalHeight(stretchingMode) && protect(containingBlock())->hasDefiniteLogicalHeight())
-            return false;
-        return true;
-    };
-    if (shouldComputeAutomaticMinimumFromAspectRatio()) {
+    // The intrinsic content height is the min-content size the automatic minimum resolves to, so the
+    // minimum only applies when there is content to measure.
+    if (intrinsicContentHeight && shouldComputeAutomaticMinimumLogicalHeightFromAspectRatio()) {
         auto heightFromAspectRatio = blockSizeFromAspectRatio(borderAndPaddingLogicalWidth(), borderAndPaddingLogicalHeight(), style().logicalAspectRatio(), style().boxSizingForAspectRatio(), logicalWidth(), style().aspectRatio(), isRenderReplaced()) - borderAndPaddingLogicalHeight();
         if (firstChild())
             heightFromAspectRatio = std::max(heightFromAspectRatio, *intrinsicContentHeight);
@@ -699,7 +698,7 @@ LayoutUnit RenderBox::constrainLogicalHeightByMinMax(LayoutUnit logicalHeight, s
     auto maxHeight = computedLogicalMaxHeight.value_or(LayoutUnit::max());
     auto minHeight = computedLogicalMinHeight.value_or(0_lu);
     if (styleToUse.aspectRatio().hasRatio())
-        constrainLogicalMinMaxSizesByAspectRatio(minHeight, maxHeight, logicalHeight, minimumSizeType, ConstrainDimension::Height);
+        constrainLogicalMinMaxSizesByAspectRatio(minHeight, maxHeight, minimumSizeType, ConstrainDimension::Height);
     logicalHeight = std::min(logicalHeight, maxHeight);
     return std::max(logicalHeight, minHeight);
 }

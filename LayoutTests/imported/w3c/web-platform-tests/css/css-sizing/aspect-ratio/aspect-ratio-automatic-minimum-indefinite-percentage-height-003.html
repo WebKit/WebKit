@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<title>CSS aspect-ratio: automatic minimum with an unresolvable percentage height is capped by max-height</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum">
+<link rel="match" href="../../reference/ref-filled-green-100px-square.xht" />
+<meta name="assert" content="The automatic minimum size is the min-content size capped by the maximum size, so with an unresolvable percentage height a 200px tall child only grows the container to its 100px max-height." />
+<style>
+  #reference-overlapped-red {
+    position: absolute;
+    background-color: red;
+    width: 100px;
+    height: 100px;
+    z-index: -1;
+  }
+  #container {
+    width: 100px;
+    aspect-ratio: 2 / 1;
+    height: 100%;
+    max-height: 100px;
+    background: green;
+  }
+  #child {
+    height: 200px;
+  }
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div id="reference-overlapped-red"></div>
+<div>
+  <div id="container">
+    <div id="child"></div>
+  </div>
+</div>
