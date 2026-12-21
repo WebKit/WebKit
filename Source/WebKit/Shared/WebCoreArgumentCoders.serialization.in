@@ -5633,8 +5633,15 @@ class WebCore::ModelPlayerAnimationState {
     std::optional<MonotonicTime> lastCachedClockTimestamp()
 }
 
-#if ENABLE(MODEL_PROCESS)
+#if ENABLE(MODEL_CONTEXT)
 enum class WebCore::ModelContextDisablePortal : bool
+
+webkit_platform_headers: <WebCore/ModelContext.h>
+
+[WebKitPlatform] enum class WebCore::ModelRenderingStrategy : uint8_t {
+    Composited,
+    Hosted
+};
 
 [RefCounted] class WebCore::ModelContext {
     WebCore::PlatformLayerIdentifier modelLayerIdentifier()
@@ -5643,6 +5650,7 @@ enum class WebCore::ModelContextDisablePortal : bool
     WebCore::LayoutPoint modelLayoutOrigin()
     WebCore::ModelContextDisablePortal disablePortal()
     std::optional<WebCore::Color> backgroundColor()
+    WebCore::ModelRenderingStrategy renderingStrategy()
 };
 #endif
 

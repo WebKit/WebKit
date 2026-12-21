@@ -51,7 +51,7 @@
 #import <WebCore/AcceleratedEffectValues.h>
 #endif
 
-#if ENABLE(MODEL_PROCESS)
+#if ENABLE(MODEL_CONTEXT)
 #import <WebCore/ModelContext.h>
 #endif
 
@@ -77,7 +77,7 @@ Ref<PlatformCALayerRemote> PlatformCALayerRemote::create(PlatformLayer *platform
     return PlatformCALayerRemoteCustom::create(platformLayer, owner, context);
 }
 
-#if ENABLE(MODEL_PROCESS)
+#if ENABLE(MODEL_CONTEXT)
 Ref<PlatformCALayerRemote> PlatformCALayerRemote::create(Ref<WebCore::ModelContext> modelContext, WebCore::PlatformCALayerClient* owner, RemoteLayerTreeContext& context)
 {
     return PlatformCALayerRemoteCustom::create(modelContext, owner, context);
@@ -168,7 +168,21 @@ void PlatformCALayerRemote::populateCreationProperties(RemoteLayerTreeTransactio
 {
     properties.layerID = layerID();
     properties.type = type;
+#if ENABLE(MODEL_CONTEXT)
+    if (RefPtr modelContext = m_modelContextForContents)
+        properties.additionalData = modelContext.releaseNonNull();
+#endif
 }
+
+#if ENABLE(MODEL_CONTEXT)
+void PlatformCALayerRemote::setModelContext(RefPtr<WebCore::ModelContext>&& modelContext)
+{
+    ASSERT(layerType() == PlatformCALayer::LayerType::LayerTypeContentsProvidedLayer);
+    m_modelContextForContents = WTF::move(modelContext);
+    if (RefPtr context = m_context)
+        context->layerCreationPropertiesDidChange(*this);
+}
+#endif
 
 void PlatformCALayerRemote::updateClonedLayerProperties(PlatformCALayerRemote& clone, bool copyContents) const
 {

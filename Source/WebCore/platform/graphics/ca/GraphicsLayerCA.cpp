@@ -362,7 +362,7 @@ Ref<PlatformCALayer> GraphicsLayerCA::createPlatformCALayer(PlatformLayer* platf
     return PlatformCALayerCocoa::create(platformLayer, owner);
 }
 
-#if ENABLE(MODEL_CONTEXT) && !ENABLE(GPU_PROCESS_MODEL)
+#if ENABLE(MODEL_CONTEXT)
 Ref<PlatformCALayer> GraphicsLayerCA::createPlatformCALayer(Ref<ModelContext>, PlatformCALayerClient* owner)
 {
     ASSERT_NOT_REACHED_WITH_MESSAGE("GraphicsLayerCARemote::createPlatformCALayer should always be called instead of this, but this symbol is needed to compile WebKitLegacy.");
@@ -1594,7 +1594,7 @@ void GraphicsLayerCA::setContentsToPlatformLayerHost(LayerHostingContextIdentifi
     noteLayerPropertyChanged(ContentsPlatformLayerChanged);
 }
 
-#if ENABLE(MODEL_CONTEXT) && !ENABLE(GPU_PROCESS_MODEL)
+#if ENABLE(MODEL_CONTEXT)
 void GraphicsLayerCA::setContentsToModelContext(Ref<ModelContext> modelContext, ContentsLayerPurpose purpose)
 {
     if (m_contentsLayer && m_contentsLayer->hostingContextIdentifier() == modelContext->modelContentsLayerHostingContextIdentifier())
@@ -1679,6 +1679,25 @@ void GraphicsLayerCA::setContentsDisplayDelegate(RefPtr<GraphicsLayerContentsDis
     noteSublayersChanged();
     noteLayerPropertyChanged(ContentsPlatformLayerChanged);
 }
+
+#if ENABLE(MODEL_CONTEXT)
+void GraphicsLayerCA::setContentsDisplayDelegateForModel(RefPtr<GraphicsLayerContentsDisplayDelegate>&& delegate, Ref<ModelContext>&& modelContext)
+{
+    if (RefPtr contentsLayer = m_contentsLayer; contentsLayer && delegate && delegate == m_contentsDisplayDelegate) {
+        RefPtr currentModelContext = contentsLayer->modelContext();
+        if (currentModelContext
+            && currentModelContext->renderingStrategy() == modelContext->renderingStrategy()
+            && currentModelContext->modelContentsLayerHostingContextIdentifier() == modelContext->modelContentsLayerHostingContextIdentifier()
+            && currentModelContext->disablePortal() == modelContext->disablePortal())
+            return;
+    }
+
+    setContentsDisplayDelegate(nullptr, ContentsLayerPurpose::Canvas);
+    setContentsDisplayDelegate(WTF::move(delegate), ContentsLayerPurpose::Canvas);
+    if (RefPtr contentsLayer = m_contentsDisplayDelegate ? m_contentsLayer : nullptr)
+        contentsLayer->setModelContext(WTF::move(modelContext));
+}
+#endif
 
 PlatformLayerIdentifier GraphicsLayerCA::setContentsToAsyncDisplayDelegate(RefPtr<GraphicsLayerContentsDisplayDelegate> delegate, ContentsLayerPurpose purpose)
 {

@@ -54,6 +54,9 @@ class GraphicsLayer;
 class PlatformCALayer;
 class PlatformCAAnimation;
 class TiledBacking;
+#if ENABLE(MODEL_CONTEXT)
+class ModelContext;
+#endif
 
 struct AppleVisualEffectData;
 struct PlatformCALayerDelegatedContents;
@@ -136,6 +139,10 @@ public:
 
     PlatformLayerIdentifier layerID() const { return m_layerID; }
     virtual std::optional<WebCore::LayerHostingContextIdentifier> hostingContextIdentifier() const { return std::nullopt; }
+#if ENABLE(MODEL_CONTEXT)
+    virtual ModelContext* modelContext() const;
+    virtual void setModelContext(RefPtr<ModelContext>&&);
+#endif
 
     enum class Type : uint8_t {
         Cocoa,

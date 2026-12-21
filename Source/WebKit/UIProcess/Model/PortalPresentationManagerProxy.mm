@@ -26,9 +26,16 @@
 #import "config.h"
 #import "PortalPresentationManagerProxy.h"
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)
 
-#if HAVE(CORE_RE)
+#import "WKPortalPresentation.h"
+
+#if !PLATFORM(VISION)
+#import "WKCompositedPortalPresentation.h"
+#import <wtf/TZoneMallocInlines.h>
+#endif
+
+#if PLATFORM(VISION) && HAVE(CORE_RE)
 
 #import "UIKitSPI.h"
 #import "WKPageHostedPortalView.h"
@@ -419,7 +426,7 @@ PortalPresentationManagerProxy::PortalPresentation& PortalPresentationManagerPro
 
 }
 
-#else // !HAVE(CORE_RE)
+#else // !(PLATFORM(VISION) && HAVE(CORE_RE))
 
 namespace WebKit {
 
@@ -446,6 +453,80 @@ void PortalPresentationManagerProxy::doneWithCurrentDragSession()
 {
 }
 
+// FIXME: https://bugs.webkit.org/show_bug.cgi?id=326770
+#if !PLATFORM(VISION)
+
+void PortalPresentationManagerProxy::pageScaleDidChange(CGFloat pageScale)
+{
+    for (auto& modelPresentation : m_portalPresentations.values()) {
+        RetainPtr presentation = modelPresentation->presentation;
+        if ([presentation respondsToSelector:@selector(setPageScale:)])
+            [presentation setPageScale:pageScale];
+    }
+}
+
+void PortalPresentationManagerProxy::invalidateModel(const WebCore::PlatformLayerIdentifier& layerIdentifier)
+{
+    auto modelPresentation = m_portalPresentations.takeOptional(layerIdentifier);
+    if (!modelPresentation)
+        return;
+
+    RetainPtr presentation = (*modelPresentation)->presentation;
+    removeRenderingStrategyObserver(presentation.get());
+    [presentation invalidate];
+}
+
+void PortalPresentationManagerProxy::invalidateAllModels()
+{
+    auto portalPresentations = std::exchange(m_portalPresentations, { });
+    for (auto& modelPresentation : portalPresentations.values()) {
+        RetainPtr presentation = modelPresentation->presentation;
+        removeRenderingStrategyObserver(presentation.get());
+        [presentation invalidate];
+    }
+}
+
+static RetainPtr<WKPortalPresentation> makePortalPresentation(WebCore::ModelContext& modelContext, WKPortalPlatformInterface *platformContent)
+{
+    switch (modelContext.renderingStrategy()) {
+    case WebCore::ModelRenderingStrategy::Composited:
+        return adoptNS([[WKCompositedPortalPresentation alloc] initWithPlatformContent:platformContent modelContext:modelContext]);
+    case WebCore::ModelRenderingStrategy::Hosted:
+        return nil;
+    }
+    ASSERT_NOT_REACHED();
+    return nil;
+}
+
+bool PortalPresentationManagerProxy::setUpModelPresentation(Ref<WebCore::ModelContext> modelContext, WKPortalPlatformInterface *platformContent)
+{
+    auto layerIdentifier = modelContext->modelLayerIdentifier();
+    invalidateModel(layerIdentifier);
+
+    RetainPtr presentation = makePortalPresentation(modelContext.get(), platformContent);
+    if (!presentation)
+        return false;
+
+    if ([presentation respondsToSelector:@selector(applyBackgroundColor:)])
+        [presentation applyBackgroundColor:modelContext->backgroundColor()];
+
+    addRenderingStrategyObserver(presentation.get());
+    m_portalPresentations.add(layerIdentifier, makeUniqueRef<PortalPresentation>(PortalPresentation {
+        .modelContext = WTF::move(modelContext),
+        .presentation = presentation,
+    }));
+    return true;
+}
+
+Vector<RetainPtr<WKPortalPresentation>> PortalPresentationManagerProxy::presentationsForTesting() const
+{
+    return WTF::map(m_portalPresentations.values(), [](auto& modelPresentation) {
+        return modelPresentation->presentation;
+    });
+}
+
+#else
+
 void PortalPresentationManagerProxy::pageScaleDidChange(CGFloat)
 {
 }
@@ -457,6 +538,8 @@ void PortalPresentationManagerProxy::invalidateModel(const WebCore::PlatformLaye
 void PortalPresentationManagerProxy::invalidateAllModels()
 {
 }
+
+#endif // !PLATFORM(VISION)
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
 
@@ -500,6 +583,35 @@ String PortalPresentationManagerProxy::volumetricSceneAsTextForTesting(WebCore::
 
 }
 
-#endif // HAVE(CORE_RE)
+#endif // PLATFORM(VISION) && HAVE(CORE_RE)
 
-#endif // PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+namespace WebKit {
+
+void PortalPresentationManagerProxy::setRenderingStrategy(WebCore::ModelRenderingStrategy strategy)
+{
+    if (m_renderingStrategy == strategy)
+        return;
+
+    m_renderingStrategy = strategy;
+
+    auto observers = m_renderingStrategyObservers;
+    for (auto& presentation : observers) {
+        if ([presentation respondsToSelector:@selector(renderingStrategyDidChange:)])
+            [presentation renderingStrategyDidChange:strategy];
+    }
+}
+
+void PortalPresentationManagerProxy::addRenderingStrategyObserver(WKPortalPresentation *presentation)
+{
+    if (!m_renderingStrategyObservers.contains(presentation))
+        m_renderingStrategyObservers.append(presentation);
+}
+
+void PortalPresentationManagerProxy::removeRenderingStrategyObserver(WKPortalPresentation *presentation)
+{
+    m_renderingStrategyObservers.removeFirst(presentation);
+}
+
+} // namespace WebKit
+
+#endif // PLATFORM(COCOA) && ENABLE(MODEL_CONTEXT)

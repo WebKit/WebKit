@@ -436,7 +436,8 @@ void ModelProcessModelPlayer::configureGraphicsLayer(WebCore::GraphicsLayer& gra
             configuration.contentSize,
             configuration.contentOrigin,
             configuration.hasPortal ? WebCore::ModelContextDisablePortal::No : WebCore::ModelContextDisablePortal::Yes,
-            configuration.backgroundColor
+            configuration.backgroundColor,
+            WebCore::ModelRenderingStrategy::Hosted
         ),
         WebCore::GraphicsLayer::ContentsLayerPurpose::HostedModel
     );

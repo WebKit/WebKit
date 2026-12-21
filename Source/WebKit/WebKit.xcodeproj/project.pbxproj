@@ -6540,6 +6540,10 @@
 		52C25B432D0C12F700A26AB8 /* PortalPresentationManagerProxy.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = PortalPresentationManagerProxy.mm; sourceTree = "<group>"; };
 		52C25B442D0C1B9100A26AB8 /* WKPageHostedPortalView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKPageHostedPortalView.h; sourceTree = "<group>"; };
 		52C25B452D0C1B9100A26AB8 /* WKPageHostedPortalView.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKPageHostedPortalView.mm; sourceTree = "<group>"; };
+		E1A100032F00000000C0FFEE /* WKPortalPlatformInterface.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKPortalPlatformInterface.h; sourceTree = "<group>"; };
+		E1A100022F00000000C0FFEE /* WKPortalPresentation.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKPortalPresentation.h; sourceTree = "<group>"; };
+		E1A100042F00000000C0FFEE /* WKCompositedPortalPresentation.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKCompositedPortalPresentation.h; sourceTree = "<group>"; };
+		E1A100052F00000000C0FFEE /* WKCompositedPortalPresentation.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WKCompositedPortalPresentation.mm; sourceTree = "<group>"; };
 		52C3C26428651F860005BE6E /* WKBrowsingContextHandlePrivate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKBrowsingContextHandlePrivate.h; sourceTree = "<group>"; };
 		52CDC5BD2731DA0C00A3E3EB /* VirtualAuthenticatorConfiguration.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = VirtualAuthenticatorConfiguration.h; sourceTree = "<group>"; };
 		52CDC5BE2731DA0C00A3E3EB /* VirtualService.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = VirtualService.mm; sourceTree = "<group>"; };
@@ -11319,6 +11323,8 @@
 				F4E8912F2AB7C344005AEBC3 /* WKClickHighlightView.mm */,
 				F43019662DC97AAE006522E0 /* WKColorExtensionView.h */,
 				F43019672DC97AAE006522E0 /* WKColorExtensionView.mm */,
+				E1A100042F00000000C0FFEE /* WKCompositedPortalPresentation.h */,
+				E1A100052F00000000C0FFEE /* WKCompositedPortalPresentation.mm */,
 				E596DD68251E71D300C275A7 /* WKContactPicker.h */,
 				E596DD69251E71D400C275A7 /* WKContactPicker.mm */,
 				F44815622387820000982657 /* WKDeferringGestureRecognizer.h */,
@@ -11328,6 +11334,8 @@
 				E1AEA22D14687BDB00804569 /* WKFullKeyboardAccessWatcher.h */,
 				E1AEA22E14687BDB00804569 /* WKFullKeyboardAccessWatcher.mm */,
 				07CB79972CE943E400199C49 /* WKNavigationDelegateAdapter.swift */,
+				E1A100032F00000000C0FFEE /* WKPortalPlatformInterface.h */,
+				E1A100022F00000000C0FFEE /* WKPortalPresentation.h */,
 				4C8E2A1F3D5F60718293A4D5 /* WKPortalVolumetricGestureController.h */,
 				4C8E2A203D5F60718293A4D6 /* WKPortalVolumetricGestureController.swift */,
 				1AD01BCB1905D54900C9C45F /* WKReloadFrameErrorRecoveryAttempter.h */,

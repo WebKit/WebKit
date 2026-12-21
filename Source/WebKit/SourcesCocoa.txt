@@ -507,6 +507,7 @@ UIProcess/Cocoa/WebURLSchemeHandlerCocoa.mm @nonARC
 UIProcess/Cocoa/WKClickHighlightController.mm @nonARC
 UIProcess/Cocoa/WKClickHighlightView.mm @nonARC
 UIProcess/Cocoa/WKColorExtensionView.mm @nonARC
+UIProcess/Cocoa/WKCompositedPortalPresentation.mm @nonARC
 UIProcess/Cocoa/WKContactPicker.mm @nonARC
 UIProcess/Cocoa/WKEditCommand.mm @nonARC
 UIProcess/Cocoa/WKFullKeyboardAccessWatcher.mm @nonARC
