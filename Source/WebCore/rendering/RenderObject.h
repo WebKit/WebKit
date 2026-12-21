@@ -1088,7 +1088,7 @@ public:
 
     // This class is to avoid making RenderObject refcounted.
     class StyleImageClient final : public Style::ImageClient, public RefCounted<StyleImageClient> {
-        WTF_MAKE_TZONE_ALLOCATED(StyleImageClient);
+        WTF_MAKE_COMPACT_TZONE_ALLOCATED(StyleImageClient);
     public:
         NODELETE static Ref<StyleImageClient> create(RenderObject&);
 

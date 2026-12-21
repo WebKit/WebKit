@@ -27,7 +27,9 @@
 #include "RenderTreeUpdaterElementState.h"
 
 #include "ElementInlines.h"
+#include "FrameSelection.h"
 #include "HTMLAreaElement.h"
+#include "HTMLFormControlElement.h"
 #include "HTMLHRElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLInputElement.h"
@@ -44,6 +46,7 @@
 #include "HTMLTextAreaElement.h"
 #include "HTMLTextFormControlElement.h"
 #include "ImageMap.h"
+#include "LocalFrame.h"
 #include "LocalizedStrings.h"
 #include "NodeTraversal.h"
 #include "RenderFrame.h"
@@ -62,6 +65,8 @@
 #include "RenderTextControlMultiLine.h"
 #include "RenderTextControlSingleLine.h"
 #include "RenderWidget.h"
+#include "SliderThumbElement.h"
+#include "SpinButtonElement.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "TextControlInnerElements.h"
 
@@ -86,6 +91,8 @@ namespace WebCore {
 
 void RenderTreeUpdater::ElementState::update(const Element& element, RenderElement& renderer)
 {
+    updateControlStates(element, renderer);
+
     switchOnType(renderer,
         [&](RenderTableCell& tableCell) { updateTableCell(element, tableCell); },
         [&](RenderTableCol& tableCol) { updateTableCol(element, tableCol); },
@@ -113,6 +120,76 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         [](RenderWidget& widget) { updateWidget(widget); },
         [](RenderElement&) { }
     );
+}
+
+static bool isFocusedControl(const Element& element)
+{
+    RefPtr<const Element> focusElement = &element;
+    if (RefPtr sliderThumb = dynamicDowncast<SliderThumbElement>(element))
+        focusElement = sliderThumb->hostInput();
+    if (!focusElement)
+        return false;
+
+    Ref document = focusElement->document();
+    RefPtr frame = document->frame();
+    return focusElement == document->focusedElement() && frame && frame->selection().isFocusedAndActive();
+}
+
+static EnumSet<RenderElement::ControlState> controlStates(const Element& element)
+{
+    using State = RenderElement::ControlState;
+    EnumSet<State> states;
+
+    RefPtr spinButton = dynamicDowncast<SpinButtonElement>(element);
+    if (element.hovered() && (!spinButton || spinButton->upDownState() != SpinButtonElement::Indeterminate))
+        states.add(State::Hovered);
+    if (element.active())
+        states.add(State::Pressed);
+    if (spinButton && spinButton->upDownState() == SpinButtonElement::Up)
+        states.add(State::SpinUp);
+    if (isFocusedControl(element))
+        states.add(State::Focused);
+    if (!element.isDisabledFormControl())
+        states.add(State::Enabled);
+    if (is<HTMLFormControlElement>(element) && !element.matchesReadWritePseudoClass())
+        states.add(State::ReadOnly);
+
+    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
+        if (input->matchesCheckedPseudoClass())
+            states.add(State::Checked);
+        // Radio buttons match :indeterminate when no button in the group is checked. Only checkboxes draw it.
+        if (input->isCheckbox() && input->matchesIndeterminatePseudoClass())
+            states.add(State::Indeterminate);
+        if (input->isPresentingAttachedView())
+            states.add(State::Presenting);
+        if (input->hasDataList()) {
+            states.add(State::ListButton);
+            if (RefPtr dataListButton = input->dataListButtonElement(); dataListButton && dataListButton->active())
+                states.add(State::ListButtonPressed);
+        }
+    }
+    return states;
+}
+
+void RenderTreeUpdater::ElementState::updateControlStates(const Element& element, RenderElement& renderer)
+{
+    renderer.setControlStates(controlStates(element));
+
+    // Some control states come from another element. Only the element whose state changed is
+    // invalidated, so update the dependent renderer here instead of at every change site.
+    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
+        // The slider thumb shows the focus of the input.
+        if (RefPtr sliderThumb = input->sliderThumbElement()) {
+            if (CheckedPtr sliderThumbRenderer = sliderThumb->renderer())
+                sliderThumbRenderer->setControlStates(controlStates(*sliderThumb));
+        }
+        return;
+    }
+    // The input shows whether its datalist button is pressed.
+    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element.shadowHost()); input && input->dataListButtonElement() == &element) {
+        if (CheckedPtr inputRenderer = input->renderer())
+            inputRenderer->setControlStates(controlStates(*input));
+    }
 }
 
 void RenderTreeUpdater::ElementState::linkShadowPartRenderer(const Element& element, RenderElement& renderer)

@@ -440,6 +440,11 @@ void RenderTreeUpdater::updateRendererStyle(RenderElement& renderer, UniqueRef<S
 {
     auto oldStyle = renderer.setStyle(WTF::move(newStyle), minimalStyleDifference);
     m_builder.normalizeTreeAfterStyleChange(renderer, oldStyle);
+    // The DOM invalidates control states only while the renderer has an appearance.
+    if (!oldStyle->hasUsedAppearance() && renderer.style().hasUsedAppearance()) {
+        if (RefPtr element = renderer.element())
+            ElementState::updateControlStates(*element, renderer);
+    }
     // Drop the references to the old style data so the renderer's style data doesn't get shared.
     oldStyle->cloneFrom(Style::ComputedStyle::defaultStyleSingleton());
     m_spareStyle = oldStyle.moveToUniquePtr();

@@ -59,6 +59,7 @@ struct ImageMapFocusRing;
 class RenderTreeUpdater::ElementState {
 public:
     static void update(const Element&, RenderElement&);
+    static void updateControlStates(const Element&, RenderElement&);
     static void linkShadowPartRenderer(const Element&, RenderElement&);
     static std::optional<ImageMapFocusRing> imageMapFocusRing(const HTMLImageElement&, const ImageMap*);
     // An element, usually earlier in the tree, whose renderer state is built from the style of the given element.

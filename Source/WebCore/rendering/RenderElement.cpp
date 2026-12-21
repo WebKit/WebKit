@@ -138,7 +138,7 @@ struct SameSizeAsRenderElement : public RenderObject, private Layout::ElementBox
     SingleThreadPackedWeakPtr<RenderObject> firstChild;
     SingleThreadPackedWeakPtr<RenderObject> lastChild;
     unsigned bitfields : 32;
-    void* styleImageClient;
+    CompactRefPtrTuple<RenderObject::StyleImageClient, uint16_t> styleImageClientAndControlStates;
 };
 
 float opacity(const RenderElement& renderer)
@@ -172,9 +172,29 @@ RenderElement::RenderElement(Type type, Document& document, UniqueRef<Style::Com
 
 RenderObject::StyleImageClient& RenderElement::styleImageClient() const
 {
-    if (!m_styleImageClient)
-        lazyInitialize(m_styleImageClient, StyleImageClient::create(const_cast<RenderElement&>(*this)));
-    return *m_styleImageClient;
+    if (!m_styleImageClientAndControlStates.pointer())
+        m_styleImageClientAndControlStates.setPointer(StyleImageClient::create(const_cast<RenderElement&>(*this)));
+    return *m_styleImageClientAndControlStates.pointer();
+}
+
+void RenderElement::setControlStates(EnumSet<ControlState> states)
+{
+    auto oldStates = controlStates();
+    if (oldStates == states)
+        return;
+    m_styleImageClientAndControlStates.setType(states.toRaw());
+
+    if (!parent() || !style().hasUsedAppearance())
+        return;
+
+    auto changedStates = oldStates ^ states;
+    if (!theme().supportsHover())
+        changedStates.remove(ControlState::Hovered);
+    // The theme draws focus only with outline-style: auto.
+    if (style().outlineStyle() != OutlineStyle::Auto)
+        changedStates.remove(ControlState::Focused);
+    if (!changedStates.isEmpty())
+        repaint();
 }
 
 RenderElement::~RenderElement()

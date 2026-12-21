@@ -1220,80 +1220,52 @@ bool RenderTheme::isWindowActive(const RenderElement& renderer) const
 
 bool RenderTheme::isChecked(const RenderElement& renderer) const
 {
-    auto* element = dynamicDowncast<HTMLInputElement>(renderer.element());
-    return element && element->matchesCheckedPseudoClass();
+    return renderer.controlStates().contains(RenderElement::ControlState::Checked);
 }
 
 bool RenderTheme::isIndeterminate(const RenderElement& renderer) const
 {
-    // This does not currently support multiple elements and therefore radio buttons are excluded.
-    // FIXME: However, what about <progress>?
-    RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.element());
-    return input && input->isCheckbox() && input->matchesIndeterminatePseudoClass();
+    return renderer.controlStates().contains(RenderElement::ControlState::Indeterminate);
 }
 
 bool RenderTheme::isEnabled(const RenderElement& renderer) const
 {
-    RefPtr element = renderer.element();
-    return element && !element->isDisabledFormControl();
+    return renderer.controlStates().contains(RenderElement::ControlState::Enabled);
 }
 
 bool RenderTheme::isFocused(const RenderElement& renderer) const
 {
-    RefPtr element = renderer.element();
-    if (!element)
-        return false;
-
-    // FIXME: This should be part of RenderTheme::extractControlStyleForRenderer().
-    RefPtr delegate = element;
-    if (RefPtr sliderThumb = dynamicDowncast<SliderThumbElement>(element))
-        delegate = sliderThumb->hostInput();
-
-    Ref document = delegate->document();
-    RefPtr frame = document->frame();
-    return delegate == document->focusedElement() && frame && frame->selection().isFocusedAndActive();
+    return renderer.controlStates().contains(RenderElement::ControlState::Focused);
 }
 
 bool RenderTheme::isPressed(const RenderElement& renderer) const
 {
-    RefPtr element = renderer.element();
-    return element && element->active();
+    return renderer.controlStates().contains(RenderElement::ControlState::Pressed);
 }
 
 bool RenderTheme::isSpinUpButtonPartPressed(const RenderElement& renderer) const
 {
-    if (auto* spinButton = dynamicDowncast<SpinButtonElement>(renderer.element()))
-        return spinButton->active() && spinButton->upDownState() == SpinButtonElement::Up;
-    return false;
+    return renderer.controlStates().containsAll({ RenderElement::ControlState::Pressed, RenderElement::ControlState::SpinUp });
 }
 
 bool RenderTheme::isReadOnlyControl(const RenderElement& renderer) const
 {
-    if (RefPtr element = renderer.element())
-        return is<HTMLFormControlElement>(*element) && !element->matchesReadWritePseudoClass();
-    return false;
+    return renderer.controlStates().contains(RenderElement::ControlState::ReadOnly);
 }
 
 bool RenderTheme::isHovered(const RenderElement& renderer) const
 {
-    if (auto* spinButton = dynamicDowncast<SpinButtonElement>(renderer.element()))
-        return spinButton->hovered() && spinButton->upDownState() != SpinButtonElement::Indeterminate;
-    if (auto* element = renderer.element())
-        return element->hovered();
-    return false;
+    return renderer.controlStates().contains(RenderElement::ControlState::Hovered);
 }
 
 bool RenderTheme::isSpinUpButtonPartHovered(const RenderElement& renderer) const
 {
-    if (auto* spinButton = dynamicDowncast<SpinButtonElement>(renderer.element()))
-        return spinButton->upDownState() == SpinButtonElement::Up;
-    return false;
+    return renderer.controlStates().contains(RenderElement::ControlState::SpinUp);
 }
 
 bool RenderTheme::isPresenting(const RenderElement& renderer) const
 {
-    auto* input = dynamicDowncast<HTMLInputElement>(renderer.element());
-    return input && input->isPresentingAttachedView();
+    return renderer.controlStates().contains(RenderElement::ControlState::Presenting);
 }
 
 bool RenderTheme::isDefault(const RenderElement& renderer) const
@@ -1307,18 +1279,12 @@ bool RenderTheme::isDefault(const RenderElement& renderer) const
 
 bool RenderTheme::hasListButton(const RenderElement& renderer) const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.generatingElement());
-    return input && input->hasDataList();
+    return renderer.controlStates().contains(RenderElement::ControlState::ListButton);
 }
 
 bool RenderTheme::hasListButtonPressed(const RenderElement& renderer) const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.generatingElement());
-    if (!input)
-        return false;
-
-    RefPtr dataListButton = input->dataListButtonElement();
-    return dataListButton && dataListButton->active();
+    return renderer.controlStates().contains(RenderElement::ControlState::ListButtonPressed);
 }
 
 std::optional<FontCascadeDescription> RenderTheme::controlFont(StyleAppearance, const FontCascade&, float) const

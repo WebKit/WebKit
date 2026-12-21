@@ -31,6 +31,8 @@
 #include <WebCore/StyleDifference.h>
 #include <WebCore/VisibleInViewportState.h>
 #include <wtf/CheckedRef.h>
+#include <wtf/CompactRefPtrTuple.h>
+#include <wtf/EnumSet.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/Packed.h>
 
@@ -104,7 +106,7 @@ public:
     static RenderPtr<RenderElement> createFor(Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<ConstructBlockLevelRendererFor> = { });
 
     RenderObject::StyleImageClient& styleImageClient() const;
-    RenderObject::StyleImageClient* existingStyleImageClient() const { return m_styleImageClient.get(); }
+    RenderObject::StyleImageClient* existingStyleImageClient() const { return m_styleImageClientAndControlStates.pointer(); }
 
     // The tag of the element that generated the renderer. ElementName::Unknown for anonymous renderers.
     ElementName elementName() const { return static_cast<ElementName>(m_elementName); }
@@ -322,6 +324,24 @@ public:
     bool isFirstLetter() const { return m_isFirstLetter; }
     void setIsFirstLetter() { m_isFirstLetter = true; }
 
+    // Element state that the theme draws form controls with.
+    enum class ControlState : uint8_t {
+        Hovered,
+        Pressed,
+        Focused,
+        Enabled,
+        ReadOnly,
+        Checked,
+        Indeterminate,
+        Presenting,
+        ListButton,
+        ListButtonPressed,
+        SpinUp,
+        HighestEnumValue = SpinUp
+    };
+    EnumSet<ControlState> controlStates() const { return EnumSet<ControlState>::fromRaw(m_styleImageClientAndControlStates.type()); }
+    void setControlStates(EnumSet<ControlState>);
+
     RenderObject* attachRendererInternal(RenderPtr<RenderObject> child, RenderObject* beforeChild);
     RenderPtr<RenderObject> detachRendererInternal(RenderObject&);
 
@@ -511,8 +531,7 @@ private:
     unsigned m_lineClampState : 2 { static_cast<unsigned>(LineClampState::None) };
     PREFERRED_TYPE(ElementName) unsigned m_elementName : 10 { 0 };
 
-    const RefPtr<RenderObject::StyleImageClient> m_styleImageClient;
-    // 8 bits free.
+    mutable CompactRefPtrTuple<RenderObject::StyleImageClient, uint16_t> m_styleImageClientAndControlStates;
 };
 
 NODELETE WEBCORE_EXPORT float opacity(const RenderElement&);

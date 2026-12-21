@@ -494,6 +494,7 @@ void BaseDateAndTimeInputType::setPopupIsVisible(bool visible)
         return;
     Style::PseudoClassChangeInvalidation styleInvalidation(*protect(element()), CSSSelector::PseudoClass::Open, visible);
     m_popupIsVisible = visible;
+    protect(element())->invalidateRendererState();
 }
 
 void BaseDateAndTimeInputType::showDateTimeChooser(const DateTimeChooserParameters& parameters)
