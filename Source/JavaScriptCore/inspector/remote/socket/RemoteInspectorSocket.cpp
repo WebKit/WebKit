@@ -121,8 +121,8 @@ TargetListing RemoteInspector::listingForInspectionTarget(const RemoteInspection
 
     TargetListing targetListing = JSON::Object::create();
 
-    targetListing->setString("name"_s, target.name().releaseImpl());
-    targetListing->setString("url"_s, target.url().releaseImpl());
+    targetListing->setString("name"_s, target.name());
+    targetListing->setString("url"_s, target.url());
     targetListing->setInteger("targetID"_s, target.targetIdentifier());
     targetListing->setBoolean("hasLocalDebugger"_s, target.hasLocalDebugger());
     if (target.type() == RemoteInspectionTarget::Type::WebPage || target.type() == RemoteInspectionTarget::Type::LegacyWebPage)
@@ -141,7 +141,7 @@ TargetListing RemoteInspector::listingForAutomationTarget(const RemoteAutomation
 {
     TargetListing targetListing = JSON::Object::create();
     targetListing->setString("type"_s, "automation"_s);
-    targetListing->setString("name"_s, target.name().releaseImpl());
+    targetListing->setString("name"_s, target.name());
     targetListing->setInteger("targetID"_s, target.targetIdentifier());
     targetListing->setBoolean("isPaired"_s, target.isPaired());
     return targetListing;

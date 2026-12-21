@@ -242,7 +242,7 @@ void RemoteConnectionToTarget::sendMessageToTarget(NSString *message)
             target = m_target.get();
         }
         if (target)
-            target->dispatchMessageFromRemote(strongMessage.get());
+            target->dispatchMessageFromRemote(String { strongMessage.get() }.releaseImpl());
     });
 }
 

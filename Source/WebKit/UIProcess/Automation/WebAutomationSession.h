@@ -185,8 +185,8 @@ public:
         NODELETE void sessionDestroyed();
 
     // Inspector::RemoteAutomationTarget API
-    String name() const;
-    void dispatchMessageFromRemote(String&& message);
+    RefPtr<StringImpl> name() const;
+    void dispatchMessageFromRemote(RefPtr<StringImpl>&& message);
     void connect(Inspector::FrontendChannel&, bool isAutomaticConnection = false, bool immediatelyPause = false);
     void disconnect(Inspector::FrontendChannel&);
 

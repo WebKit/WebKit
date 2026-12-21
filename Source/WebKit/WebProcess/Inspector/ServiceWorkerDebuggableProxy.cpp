@@ -77,11 +77,11 @@ void ServiceWorkerDebuggableProxy::disconnect(FrontendChannel& channel)
         webProcessProxy->send(Messages::WebSWContextManagerConnection::DisconnectFromInspector(m_identifier), 0);
 }
 
-void ServiceWorkerDebuggableProxy::dispatchMessageFromRemote(String&& message)
+void ServiceWorkerDebuggableProxy::dispatchMessageFromRemote(RefPtr<StringImpl>&& message)
 {
     RELEASE_LOG(Inspector, "ServiceWorkerDebuggableProxy::dispatchMessageFromRemote: serviceWorkerIdentifier=%" PRIu64, m_identifier.toUInt64());
     if (RefPtr webProcessProxy = m_webProcessProxy.get())
-        webProcessProxy->send(Messages::WebSWContextManagerConnection::DispatchMessageFromInspector(m_identifier, WTF::move(message)), 0);
+        webProcessProxy->send(Messages::WebSWContextManagerConnection::DispatchMessageFromInspector(m_identifier, String { WTF::move(message) }), 0);
 }
 
 #if ENABLE(REMOTE_INSPECTOR_SERVICE_WORKER_AUTO_INSPECTION)

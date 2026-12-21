@@ -166,17 +166,17 @@ void WebAutomationSession::Debuggable::sessionDestroyed()
     m_session = nullptr;
 }
 
-String WebAutomationSession::Debuggable::name() const
+RefPtr<StringImpl> WebAutomationSession::Debuggable::name() const
 {
     String name;
     callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, &name] {
         if (RefPtr session = m_session.get())
             name = session->name();
     });
-    return name;
+    return name.releaseImpl();
 }
 
-void WebAutomationSession::Debuggable::dispatchMessageFromRemote(String&& message)
+void WebAutomationSession::Debuggable::dispatchMessageFromRemote(RefPtr<StringImpl>&& message)
 {
     callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, message = WTF::move(message)] mutable {
         if (RefPtr session = m_session.get())

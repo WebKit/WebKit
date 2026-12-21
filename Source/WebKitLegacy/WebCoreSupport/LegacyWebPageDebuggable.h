@@ -44,16 +44,16 @@ public:
 
     Inspector::RemoteControllableTarget::Type type() const final { return Inspector::RemoteControllableTarget::Type::LegacyWebPage; }
 
-    String name() const final;
-    String url() const final;
+    RefPtr<StringImpl> name() const final;
+    RefPtr<StringImpl> url() const final;
     bool hasLocalDebugger() const final;
 
     void connect(Inspector::FrontendChannel&, bool isAutomaticConnection = false, bool immediatelyPause = false) final;
     void disconnect(Inspector::FrontendChannel&) final;
-    void dispatchMessageFromRemote(String&& message) final;
+    void dispatchMessageFromRemote(RefPtr<StringImpl>&& message) final;
     void setIndicating(bool) final;
 
-    const String& nameOverride() const LIFETIME_BOUND final { return m_nameOverride; }
+    StringImpl* nameOverride() const LIFETIME_BOUND final { return m_nameOverride.impl(); }
     void setNameOverride(const String&);
 
     NODELETE void detachFromPage();

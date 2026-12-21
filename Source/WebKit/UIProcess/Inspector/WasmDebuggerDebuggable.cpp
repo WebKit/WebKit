@@ -77,19 +77,19 @@ std::optional<ProcessID> WasmDebuggerDebuggable::webContentProcessPID() const
     return pid;
 }
 
-String WasmDebuggerDebuggable::name() const
+RefPtr<StringImpl> WasmDebuggerDebuggable::name() const
 {
     RefPtr process = m_process.get();
     if (!process)
-        return "WebAssembly Debugger"_s;
+        return "WebAssembly Debugger"_si;
 
     // When process exists, PID must be valid (see webContentProcessPID() and lifetime_proof.md)
     auto pid = process->processID();
     RELEASE_ASSERT(pid);
-    return makeString("WebAssembly Debugger (WebContent PID "_s, pid, ")"_s);
+    return makeString("WebAssembly Debugger (WebContent PID "_s, pid, ")"_s).releaseImpl();
 }
 
-String WasmDebuggerDebuggable::url() const
+RefPtr<StringImpl> WasmDebuggerDebuggable::url() const
 {
     RefPtr process = m_process.get();
     if (!process)
@@ -115,7 +115,7 @@ String WasmDebuggerDebuggable::url() const
     }
 
     if (!result.isEmpty())
-        return result.toString();
+        return result.releaseStringImpl();
 
     return name();
 }
@@ -153,7 +153,7 @@ void WasmDebuggerDebuggable::disconnect(FrontendChannel& channel)
     });
 }
 
-void WasmDebuggerDebuggable::dispatchMessageFromRemote(String&& message)
+void WasmDebuggerDebuggable::dispatchMessageFromRemote(RefPtr<StringImpl>&& message)
 {
     callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, message = WTF::move(message)] mutable {
         RefPtr process = m_process.get();

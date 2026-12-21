@@ -46,16 +46,16 @@ public:
 
     Inspector::RemoteControllableTarget::Type type() const final { return Inspector::RemoteControllableTarget::Type::ServiceWorker; }
 
-    String name() const final { return "ServiceWorker"_s; }
-    String url() const final { return m_scopeURL; }
+    RefPtr<StringImpl> name() const final { return "ServiceWorker"_si; }
+    RefPtr<StringImpl> url() const final { return m_scopeURL.impl(); }
     bool hasLocalDebugger() const final { return false; }
 
-    const String& nameOverride() const LIFETIME_BOUND final { return m_nameOverride; }
+    StringImpl* nameOverride() const LIFETIME_BOUND final { return m_nameOverride.impl(); }
     void setNameOverride(const String& name) { m_nameOverride = name; }
 
     void connect(Inspector::FrontendChannel&, bool isAutomaticConnection = false, bool immediatelyPause = false) final;
     void disconnect(Inspector::FrontendChannel&) final;
-    void dispatchMessageFromRemote(String&& message) final;
+    void dispatchMessageFromRemote(RefPtr<StringImpl>&& message) final;
 #if ENABLE(REMOTE_INSPECTOR_SERVICE_WORKER_AUTO_INSPECTION)
     bool automaticInspectionAllowed() const final { return true; }
     bool automaticInspectionAllowedInSameProcess() const final { return true; }

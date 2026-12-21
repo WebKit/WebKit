@@ -84,7 +84,7 @@ void RemoteConnectionToTarget::sendMessageToTarget(String&& message)
         target = m_target.get();
     }
     if (target)
-        target->dispatchMessageFromRemote(WTF::move(message));
+        target->dispatchMessageFromRemote(message.releaseImpl());
 }
 
 void RemoteConnectionToTarget::close()
