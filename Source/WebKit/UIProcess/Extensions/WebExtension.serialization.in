@@ -23,6 +23,19 @@
 #if ENABLE(WK_WEB_EXTENSIONS)
 
 header: "WebExtension.h"
+[OptionSet] enum class WebKit::WebExtensionClickModifier : uint8_t {
+    Shift,
+    Option,
+    Command,
+    Control
+};
+
+enum class WebKit::WebExtensionClickButton : uint8_t {
+    Primary,
+    Secondary,
+    Middle
+};
+
 [Nested] enum class WebKit::WebExtension::ModifierFlags : uint32_t {
     Shift,
     Control,

@@ -31,7 +31,7 @@
 ]
 messages -> WebExtensionContextProxy {
     // Action
-    DispatchActionClickedEvent(std::optional<WebKit::WebExtensionTabParameters> tabParameters)
+    DispatchActionClickedEvent(std::optional<WebKit::WebExtensionTabParameters> tabParameters, OptionSet<WebKit::WebExtensionClickModifier> modifiers, WebKit::WebExtensionClickButton button)
 
     // Alarms
     DispatchAlarmsEvent(struct WebKit::WebExtensionAlarmParameters alarmInfo)

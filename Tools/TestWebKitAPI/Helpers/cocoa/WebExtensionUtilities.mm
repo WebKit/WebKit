@@ -34,6 +34,7 @@
 #import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestWebExtensionsDelegate.h"
 #import "Helpers/cocoa/WebExtensionUtilities.h"
+#import "InstanceMethodSwizzler.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebExtensionTabConfiguration.h>
 #import <WebKit/WKWebExtensionWindowConfiguration.h>
@@ -43,6 +44,15 @@
 #import <WebKit/_WKFeature.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
+
+#if PLATFORM(MAC)
+static NSEvent *overriddenCurrentEvent;
+
+static NSEvent *currentEventOverride(id, SEL)
+{
+    return overriddenCurrentEvent;
+}
+#endif
 
 @interface TestWebExtensionManager () <WKWebExtensionControllerDelegatePrivate>
 - (id)_takeTestMessage:(NSString *)message;
@@ -404,6 +414,18 @@ NSExceptionName testExceptionRaisedBySettingValue(id object, NSString *key, id v
 
     [self runWithCompletionHandler:completionHandler];
 }
+
+#if PLATFORM(MAC)
+- (void)performActionForTab:(id<WKWebExtensionTab>)tab withCurrentEvent:(NSEvent *)event
+{
+    overriddenCurrentEvent = event;
+    InstanceMethodSwizzler swizzler(NSApplication.class, @selector(currentEvent), reinterpret_cast<IMP>(currentEventOverride));
+
+    [_context performActionForTab:tab];
+
+    overriddenCurrentEvent = nil;
+}
+#endif
 
 - (void)waitForContextErrorWithCompletionHandler:(void (^)(NSError *))completionHandler
 {

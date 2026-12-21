@@ -186,6 +186,73 @@ struct WKWebExtensionAPIActionTests {
     }
 
     @Test
+    func clickedEventPassesClickData() async throws {
+        let backgroundScript = """
+            browser.action.setPopup({ popup: '' })
+
+            browser.action.onClicked.addListener((tab, info) => {
+              browser.test.assertEq(typeof tab, 'object', 'The tab should be an object')
+              browser.test.assertEq(typeof info, 'object', 'The click data should be an object')
+              browser.test.assertTrue(Array.isArray(info?.modifiers), 'The modifiers should be an array')
+              browser.test.assertDeepEq(info?.modifiers, [], 'No modifiers should be pressed')
+              browser.test.assertEq(info?.button, 0, 'The button should be the primary button')
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Test Action')
+            """
+
+        let manager = try loadWebExtension(manifest: actionPopupManifest, resources: ["background.js": backgroundScript])
+        let context = try #require(manager.context)
+
+        try await manager.waitForTestMessage("Test Action")
+
+        context.performAction(for: manager.defaultTab)
+
+        try await manager.run()
+    }
+
+    #if WTF_PLATFORM_MAC
+    @Test
+    func clickedEventPassesModifiersAndButtonOfMouseClick() async throws {
+        let backgroundScript = """
+            browser.action.setPopup({ popup: '' })
+
+            browser.action.onClicked.addListener((tab, info) => {
+              browser.test.assertDeepEq(info?.modifiers, [ 'Shift', 'Ctrl', 'MacCtrl' ], 'The modifiers should match the click')
+              browser.test.assertEq(info?.button, 2, 'The button should be the secondary button')
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Test Action')
+            """
+
+        let manager = try loadWebExtension(manifest: actionPopupManifest, resources: ["background.js": backgroundScript])
+        try await manager.waitForTestMessage("Test Action")
+
+        let clickEvent = try #require(
+            NSEvent.mouseEvent(
+                with: .rightMouseDown,
+                location: .zero,
+                modifierFlags: [.shift, .control],
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: 1
+            )
+        )
+
+        manager.performAction(for: manager.defaultTab, currentEvent: clickEvent)
+
+        try await manager.run()
+    }
+    #endif
+
+    @Test
     func popupCanCreateJSHandle() async throws {
         let popupScript = """
             const canCreateJSHandle = typeof window.webkit?.createJSHandle === 'function'
