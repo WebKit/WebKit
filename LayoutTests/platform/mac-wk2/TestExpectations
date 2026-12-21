@@ -2830,3 +2830,4 @@ webkit.org/b/336990 http/tests/inspector/network/fetch-response-body-304.html [ 
 webkit.org/b/336995 [ Debug x86_64 ] http/tests/site-isolation/post-message-forged-provisional-url-change.html [ Timeout ]
 webkit.org/b/336997 [ Debug ] imported/w3c/web-platform-tests/webrtc-svc/RTCRtpParameters-scalability-av1.html [ Pass Failure ]
 webkit.org/b/337044 http/tests/site-isolation/fullscreen-exit-from-parent-exits-cross-site-iframe.html [ Pass Failure ]
+webkit.org/b/337070 [ GoldenGate Release ] editing/selection/click-in-margins-inside-editable-div.html [ Pass Failure ]
