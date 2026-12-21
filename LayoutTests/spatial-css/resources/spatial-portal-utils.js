@@ -285,3 +285,17 @@ const parsesAsTypedOM = (name, value) => {
     };
     return accepts(() => CSSStyleValue.parse(name, value)) || accepts(() => CSSStyleValue.parseAll(name, value));
 };
+
+const presentationMode = element => internals.volumetricScenePresentationMode(element);
+
+const requestVolumetricScene = element => {
+    let promise;
+    internals.withUserGesture(() => { promise = element.requestVolumetricScene(); });
+    return promise;
+};
+
+const presentVolumetrically = async (test, portal) => {
+    test.add_cleanup(() => portal.exitVolumetricScene());
+    await requestVolumetricScene(portal);
+    await waitFor(() => presentationMode(portal) === "volumetric", "the portal to be presented volumetrically");
+};

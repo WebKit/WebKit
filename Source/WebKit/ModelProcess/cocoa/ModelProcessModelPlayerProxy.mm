@@ -520,9 +520,9 @@ static void computeScaledExtentsAndCenter(simd_float2 boundsOfLayerInMeters, sim
     }
 }
 
-static RESRT computeSRT(CALayer *layer, simd_float3 originalBoundingBoxExtents, simd_float3 originalBoundingBoxCenter, float boundingRadius, bool isPortal, CGFloat pointsPerMeter, WebCore::StageModeOperation operation, simd_quatf currentModelRotation, bool useRealWorldTransform)
+static RESRT computeSRT(CGSize layerSize, simd_float3 originalBoundingBoxExtents, simd_float3 originalBoundingBoxCenter, float boundingRadius, bool isPortal, CGFloat pointsPerMeter, WebCore::StageModeOperation operation, simd_quatf currentModelRotation, bool useRealWorldTransform)
 {
-    auto boundsOfLayerInMeters = makeMeterSizeFromPointSize(layer.bounds.size, pointsPerMeter);
+    auto boundsOfLayerInMeters = makeMeterSizeFromPointSize(layerSize, pointsPerMeter);
     simd_float3 boundingBoxExtents = originalBoundingBoxExtents;
     simd_float3 boundingBoxCenter = originalBoundingBoxCenter;
     computeScaledExtentsAndCenter(boundsOfLayerInMeters, boundingBoxExtents, boundingBoxCenter);
@@ -743,7 +743,7 @@ void ModelProcessModelPlayerProxy::computeTransform(bool setDefaultRotation)
         return;
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
-    if (m_presentationMode == WebCore::ModelPresentationMode::Volumetric)
+    if (usesVolumetricFit())
         return;
 #endif
 
@@ -761,7 +761,12 @@ void ModelProcessModelPlayerProxy::computeTransform(bool setDefaultRotation)
     }
 #endif
 
-    RESRT newSRT = computeSRT(m_layer.get(), bounds->extents, bounds->center, bounds->boundingRadius, m_hasPortal, effectivePointsPerMeter(m_layer.get()), effectiveStageModeOperation(), currentModelRotation, isImmersive());
+    CGSize layerSize = [m_layer bounds].size;
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    if (isPortalPresentedVolumetrically())
+        layerSize = WebCore::FloatSize { m_layoutSize };
+#endif
+    RESRT newSRT = computeSRT(layerSize, bounds->extents, bounds->center, bounds->boundingRadius, m_hasPortal, effectivePointsPerMeter(m_layer.get()), effectiveStageModeOperation(), currentModelRotation, isImmersive());
     m_transformSRT = newSRT;
 
     notifyModelPlayerOfTransformChange();
@@ -923,6 +928,11 @@ void ModelProcessModelPlayerProxy::updateTransform()
 {
     if (!m_layer)
         return;
+
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    if (m_presentationMode == WebCore::ModelPresentationMode::Volumetric && !stageModeInteractionInProgress())
+        updateVolumetricHitSphere();
+#endif
 
 #if HAVE(CORE_RE)
     if (!m_containerEntityWrapper)
@@ -1093,7 +1103,8 @@ void ModelProcessModelPlayerProxy::didFinishLoading(WebCore::REModelLoader& load
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     if (m_presentationMode == WebCore::ModelPresentationMode::Volumetric) {
         setGroundingShadowsEnabled(true);
-        applyVolumetricPresentationTransform();
+        if (usesVolumetricFit())
+            applyVolumetricPresentationTransform();
     }
     updateLightingForPresentationMode();
 #endif
@@ -1388,8 +1399,15 @@ void ModelProcessModelPlayerProxy::sizeDidChange(WebCore::LayoutSize layoutSize)
     updateAnchoredPortalChildTransforms();
 #endif
 
-    if (!isPresentedInline())
+    if (!isPresentedInline()) {
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+        if (isPortalPresentedVolumetrically() && !m_trackedModels.isEmpty()) {
+            m_transformNeedsUpdateAfterNextLayout = true;
+            updateTransformAfterLayout();
+        }
+#endif
         return;
+    }
 
     auto width = layoutSize.width().toDouble();
     auto height = layoutSize.height().toDouble();
@@ -2302,7 +2320,12 @@ void ModelProcessModelPlayerProxy::updatePortalSceneLayerGeometry()
     float width = m_layoutSize.width().toFloat();
     float height = m_layoutSize.height().toFloat();
     [m_portalSceneLayerContainer setBounds:CGRectMake(0, 0, width, height)];
-    [m_portalSceneLayerContainer setPosition:CGPointZero];
+    CGPoint containerPosition = CGPointZero;
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    if (isPortalPresentedVolumetrically())
+        containerPosition = CGPointMake(-width / 2, -height / 2);
+#endif
+    [m_portalSceneLayerContainer setPosition:containerPosition];
 
     WebCore::TransformationMatrix sceneTransform { simd_matrix4x4(m_transformSRT.rotation) };
     sceneTransform.multiply(m_portalTransform.transformAfterAuto);
@@ -2610,7 +2633,7 @@ WebCore::StageModeOperation ModelProcessModelPlayerProxy::effectiveStageModeOper
 void ModelProcessModelPlayerProxy::updateForCurrentStageMode()
 {
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
-    if (m_presentationMode == WebCore::ModelPresentationMode::Volumetric) {
+    if (usesVolumetricFit()) {
 #if HAVE(CORE_RE)
         applyStageModeOperationToDriver();
 #endif
@@ -2981,6 +3004,9 @@ void ModelProcessModelPlayerProxy::setPresentationMode(WebCore::ModelPresentatio
 #endif
 
     applyPresentationTransform();
+#if ENABLE(SPATIAL_PORTAL)
+    updatePortalSceneLayerGeometry();
+#endif
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     updateLightingForPresentationMode();
 #endif
@@ -2991,7 +3017,7 @@ void ModelProcessModelPlayerProxy::setPresentationMode(WebCore::ModelPresentatio
 void ModelProcessModelPlayerProxy::applyPresentationTransform()
 {
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
-    if (m_presentationMode == WebCore::ModelPresentationMode::Volumetric) {
+    if (usesVolumetricFit()) {
         applyVolumetricPresentationTransform();
         return;
     }
@@ -3068,14 +3094,36 @@ void ModelProcessModelPlayerProxy::applyVolumetricPresentationTransform()
     if (m_stageModeInteractionDriver)
         [m_stageModeInteractionDriver setContainerTransformInPortal];
 #endif
+}
 
-    simd_float3 center = fitSRT->translation + simd_act(fitSRT->rotation, fitSRT->scale * bounds->center);
-    std::pair hitSphere { WebCore::FloatPoint3D { center.x, center.y, center.z }, fitSRT->scale.x * bounds->boundingRadius };
+void ModelProcessModelPlayerProxy::updateVolumetricHitSphere()
+{
+    auto bounds = computeMergedBounds();
+    if (!bounds)
+        return;
+
+    bool isOrbitable = !isPortalPresentedVolumetrically() || effectiveStageModeOperation() == WebCore::StageModeOperation::Orbit;
+    simd_float3 center = m_transformSRT.translation + simd_act(m_transformSRT.rotation, m_transformSRT.scale * bounds->center);
+    std::pair hitSphere { WebCore::FloatPoint3D { center.x, center.y, center.z }, isOrbitable ? m_transformSRT.scale.x * bounds->boundingRadius : 0.f };
     if (hitSphere == m_lastSentVolumetricHitSphere)
         return;
 
     m_lastSentVolumetricHitSphere = hitSphere;
     send(Messages::ModelProcessModelPlayer::DidUpdateVolumetricHitSphere(hitSphere.first, hitSphere.second));
+}
+
+bool ModelProcessModelPlayerProxy::isPortalPresentedVolumetrically() const
+{
+#if ENABLE(SPATIAL_PORTAL)
+    return m_presentationMode == WebCore::ModelPresentationMode::Volumetric && m_isSpatialPortal;
+#else
+    return false;
+#endif
+}
+
+bool ModelProcessModelPlayerProxy::usesVolumetricFit() const
+{
+    return m_presentationMode == WebCore::ModelPresentationMode::Volumetric && !isPortalPresentedVolumetrically();
 }
 
 void ModelProcessModelPlayerProxy::setGroundingShadowsEnabled(bool enabled)
@@ -3122,7 +3170,10 @@ void ModelProcessModelPlayerProxy::updateVolumetricPresentationSize(const WebCor
 {
     m_volumeSizeInMeters = volumeSizeInMeters;
 
-    if (m_presentationMode == WebCore::ModelPresentationMode::Volumetric)
+    if (isPortalPresentedVolumetrically()) {
+        m_lastSentVolumetricHitSphere = std::nullopt;
+        updateVolumetricHitSphere();
+    } else if (m_presentationMode == WebCore::ModelPresentationMode::Volumetric)
         applyVolumetricPresentationTransform();
 }
 

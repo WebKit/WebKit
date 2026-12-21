@@ -333,6 +333,7 @@ public:
     virtual void exitVolumetricSceneForElement(Element&) { }
     // The element reloaded its content, which mints a new hosting context; rebind the existing scene to it.
     virtual void reconnectVolumetricSceneForElement(Element&) { }
+    virtual void volumetricSceneAsTextForTesting(Element&, CompletionHandler<void(String&&)>&& completionHandler) { completionHandler({ }); }
 #endif
 
     virtual PlatformPageClient platformPageClient() const = 0;

@@ -282,7 +282,7 @@ headers: "LayerProperties.h" "PlatformCALayerRemote.h"
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
 [CustomHeader] struct WebKit::PortalInteractionLayers {
-    WebCore::PlatformLayerIdentifier portalContentsLayerID;
+    Variant<WebCore::PlatformLayerIdentifier, WebCore::NodeIdentifier> host;
     Vector<WebCore::PortalInteractionLayer> layers;
 };
 #endif

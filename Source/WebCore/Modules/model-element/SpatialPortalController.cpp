@@ -1297,9 +1297,15 @@ void SpatialPortalController::updatePortalInteractionLayers()
     if (!graphicsLayer)
         return;
 
+    Markable<NodeIdentifier> volumetricSceneNodeID;
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    if (RefPtr element = m_portalElement; element && ElementVolumetricScene::inVolumetricScene(*element))
+        volumetricSceneNodeID = element->nodeIdentifier();
+#endif
+
     RefPtr player = m_modelPlayer;
     if (!player || m_promotedChildren.isEmpty()) {
-        graphicsLayer->setPortalInteractionLayers({ });
+        graphicsLayer->setPortalInteractionLayers({ }, volumetricSceneNodeID);
         return;
     }
 
@@ -1347,7 +1353,7 @@ void SpatialPortalController::updatePortalInteractionLayers()
         });
     }
 
-    graphicsLayer->setPortalInteractionLayers(layers);
+    graphicsLayer->setPortalInteractionLayers(layers, volumetricSceneNodeID);
 }
 #endif
 

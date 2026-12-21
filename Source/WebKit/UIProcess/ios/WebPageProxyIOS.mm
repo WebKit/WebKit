@@ -2146,6 +2146,23 @@ void WebPageProxy::updateVolumetricSceneHitSphere(WebCore::NodeIdentifier nodeID
         portalPresentationManager->updateVolumetricSceneHitSphere(nodeID, center, radius);
 }
 
+void WebPageProxy::updateVolumetricSceneContentSize(WebCore::NodeIdentifier nodeID, const WebCore::FloatSize& contentSize)
+{
+    if (RefPtr portalPresentationManager = portalPresentationManagerProxy())
+        portalPresentationManager->updateVolumetricSceneContentSize(nodeID, contentSize);
+}
+
+void WebPageProxy::volumetricSceneAsTextForTesting(WebCore::NodeIdentifier nodeID, CompletionHandler<void(String&&)>&& completionHandler)
+{
+    RefPtr portalPresentationManager = portalPresentationManagerProxy();
+    completionHandler(portalPresentationManager ? portalPresentationManager->volumetricSceneAsTextForTesting(nodeID) : String { });
+}
+
+void WebPageProxy::setVolumetricSceneInteractionRegionContexts(WebCore::NodeIdentifier nodeID, const Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>& contexts)
+{
+    protect(m_legacyMainFrameProcess)->send(Messages::WebPage::SetVolumetricSceneInteractionRegionContexts(nodeID, contexts), webPageIDInMainFrameProcess());
+}
+
 void WebPageProxy::volumetricSceneDidClose(WebCore::NodeIdentifier nodeID)
 {
     protect(m_legacyMainFrameProcess)->send(Messages::WebPage::VolumetricSceneDidClose(nodeID), webPageIDInMainFrameProcess());

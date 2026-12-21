@@ -765,7 +765,8 @@ void RemoteLayerTreePropertyApplier::applyPropertiesToUIView(UIView *view, const
 
 #if ENABLE(MODEL_PROCESS) && HAVE(CORE_RE) && ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
     if (properties.changedProperties & LayerChange::PortalInteractionLayersChanged && properties.portalInteractionLayers) {
-        RefPtr portalNode = relatedLayers.get(properties.portalInteractionLayers->portalContentsLayerID);
+        auto* portalContentsLayerID = std::get_if<WebCore::PlatformLayerIdentifier>(&properties.portalInteractionLayers->host);
+        RefPtr portalNode = portalContentsLayerID ? relatedLayers.get(*portalContentsLayerID) : nullptr;
         if (RetainPtr pageHostedPortalView = portalNode ? dynamic_objc_cast<WKPageHostedPortalView>(portalNode->uiView()) : nil)
             [pageHostedPortalView setInteractionLayers:properties.portalInteractionLayers->layers];
     }

@@ -254,7 +254,7 @@ public:
 #endif
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-    void setPortalInteractionLayers(const Vector<WebCore::PortalInteractionLayer>&, WebCore::PlatformLayerIdentifier portalContentsLayerID) override;
+    void setPortalInteractionLayers(const Vector<WebCore::PortalInteractionLayer>&, WebCore::PortalInteractionLayersHost) override;
 #endif
 
 #if HAVE(CORE_MATERIAL)

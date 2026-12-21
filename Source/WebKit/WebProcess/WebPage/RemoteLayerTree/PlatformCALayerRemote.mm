@@ -1215,9 +1215,9 @@ void PlatformCALayerRemote::setIsDescendentOfSeparatedPortal(bool value)
 #endif
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-void PlatformCALayerRemote::setPortalInteractionLayers(const Vector<WebCore::PortalInteractionLayer>& layers, WebCore::PlatformLayerIdentifier portalContentsLayerID)
+void PlatformCALayerRemote::setPortalInteractionLayers(const Vector<WebCore::PortalInteractionLayer>& layers, WebCore::PortalInteractionLayersHost host)
 {
-    PortalInteractionLayers portalInteractionLayers { portalContentsLayerID, layers };
+    PortalInteractionLayers portalInteractionLayers { host, layers };
     if (m_properties.portalInteractionLayers == portalInteractionLayers)
         return;
 

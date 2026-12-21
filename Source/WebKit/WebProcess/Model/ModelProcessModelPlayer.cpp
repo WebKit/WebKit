@@ -215,16 +215,46 @@ void ModelProcessModelPlayer::portalInteractionRegionContextsDidChange(WebPage& 
 void ModelProcessModelPlayer::sendPortalInteractionRegionContexts()
 {
     RefPtr page = m_page;
-    if (!page || !m_modelLayerIdentifier)
+    if (!page)
         return;
 
-    auto contexts = page->portalInteractionRegionContexts(*m_modelLayerIdentifier);
-    if (contexts.isEmpty() && !m_hasSentPortalInteractionRegionContexts)
+    auto contexts = [&] -> std::optional<Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>> {
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+        if (auto volumetricSceneContexts = page->volumetricSceneInteractionRegionContexts(*this))
+            return volumetricSceneContexts;
+#endif
+        if (!m_modelLayerIdentifier)
+            return std::nullopt;
+        return page->portalInteractionRegionContexts(*m_modelLayerIdentifier);
+    }();
+    if (!contexts)
         return;
 
-    m_hasSentPortalInteractionRegionContexts = !contexts.isEmpty();
-    send(Messages::ModelProcessModelPlayerProxy::SetPortalInteractionRegionContexts(WTF::move(contexts)));
+    if (contexts->isEmpty() && !m_hasSentPortalInteractionRegionContexts)
+        return;
+
+    m_hasSentPortalInteractionRegionContexts = !contexts->isEmpty();
+    send(Messages::ModelProcessModelPlayerProxy::SetPortalInteractionRegionContexts(WTF::move(*contexts)));
 }
+
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+void ModelProcessModelPlayer::volumetricSceneDidChange(WebPage& page)
+{
+    if (m_page.get() != &page)
+        return;
+
+    sendPortalInteractionRegionContexts();
+    page.updateVolumetricSceneContentSize(*this, m_lastLayoutSize);
+}
+
+void ModelProcessModelPlayer::volumetricSceneInteractionRegionContextsDidChange(WebPage& page)
+{
+    if (m_page.get() != &page)
+        return;
+
+    sendPortalInteractionRegionContexts();
+}
+#endif
 
 void ModelProcessModelPlayer::didUpdateDisplayedPortalChildren(Vector<WebCore::NodeIdentifier>&& rootNodeIDs)
 {
@@ -309,6 +339,9 @@ void ModelProcessModelPlayer::load(WebCore::NodeIdentifier nodeID, WebCore::Mode
             client->logWarning(*this, makeString("Unsupported model MIME type \""_s, model.mimeType(), "\" in <model> element. The model may fail to render."_s));
     }
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    m_lastLayoutSize = size;
+#endif
     send(Messages::ModelProcessModelPlayerProxy::LoadModel(nodeID, model, size, isForImmersive));
 }
 
@@ -348,6 +381,9 @@ void ModelProcessModelPlayer::reload(WebCore::NodeIdentifier nodeID, WebCore::Mo
     setHasPortal(transformStateToRestore->hasPortal());
     setStageMode(transformStateToRestore->stageMode());
     ensureAnimationState(nodeID).playbackState = WebCore::ModelPlayerAnimationState(animationState);
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    m_lastLayoutSize = size;
+#endif
     send(Messages::ModelProcessModelPlayerProxy::ReloadModel(nodeID, model, size, transformStateToRestore->entityTransform(), animationState));
 }
 
@@ -361,6 +397,12 @@ void ModelProcessModelPlayer::sizeDidChange(WebCore::LayoutSize size)
 {
     RELEASE_LOG_INFO(ModelElement, "%p - ModelProcessModelPlayer size did change to w=%f h=%f id=%" PRIu64, this, size.width().toFloat(), size.height().toFloat(), m_id.toUInt64());
     send(Messages::ModelProcessModelPlayerProxy::SizeDidChange(size));
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    m_lastLayoutSize = size;
+    if (RefPtr page = m_page)
+        page->updateVolumetricSceneContentSize(*this, m_lastLayoutSize);
+#endif
 }
 
 void ModelProcessModelPlayer::configureGraphicsLayer(WebCore::GraphicsLayer& graphicsLayer, WebCore::ModelPlayerGraphicsLayerConfiguration&& configuration)

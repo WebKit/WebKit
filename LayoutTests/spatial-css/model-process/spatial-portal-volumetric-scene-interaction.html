@@ -1,0 +1,105 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ModelProcessEnabled=true MockVolumetricSceneEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../../model-element/resources/model-utils.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .child {
+        display: block;
+        position: absolute;
+        left: 100px;
+        top: 80px;
+        width: 120px;
+        height: 60px;
+        background-color: rgb(70, 70, 140);
+        transform-style: preserve-3d;
+        transform: translateZ(-100px);
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+const parseVolumetricScene = text => {
+    const property = name => new RegExp(`\\(${name} ([^)]+)\\)`).exec(text)?.[1];
+    const contentSize = /width=(\S+) height=(\S+)/.exec(property("front face content size") ?? "");
+    const hitSphereRadius = property("hit sphere radius");
+    const interactionLayers = property("interaction layers");
+    return {
+        contentSize: contentSize ? { width: Number(contentSize[1]), height: Number(contentSize[2]) } : null,
+        hitSphereRadius: hitSphereRadius === undefined ? null : Number(hitSphereRadius),
+        interactionLayers: interactionLayers === undefined ? null : Number(interactionLayers),
+    };
+};
+
+const waitForVolumetricScene = async (portal, predicate, description) => {
+    let scene;
+    await waitFor(async () => predicate(scene = parseVolumetricScene(await internals.volumetricSceneAsText(portal))), description);
+    return scene;
+};
+
+const createPortalWithLink = async (test, portalOptions) => {
+    const portal = createPortal(test, portalOptions);
+    const model = appendModel(portal, "2x2x2-center.usdz");
+    portal.insertAdjacentHTML("beforeend", `<a href="#" class="child"></a>`);
+    await model.ready;
+    await waitForHostedPromotedChildren(portal, 1);
+    return portal;
+};
+
+promise_test(async test => {
+    const portal = await createPortalWithLink(test);
+    await presentVolumetrically(test, portal);
+
+    const scene = await waitForVolumetricScene(portal, scene => scene.contentSize && scene.hitSphereRadius !== null, "the volume to get the portal size and its hit sphere");
+    assert_equals(scene.contentSize.width, 400, "the volume gets the width of the portal");
+    assert_equals(scene.contentSize.height, 300, "the volume gets the height of the portal");
+    assert_equals(scene.hitSphereRadius, 0, "the volume has no orbit input surface to steal the targeting of the DOM content");
+}, "A portal without portal-action presented in a volumetric scene sends its size and no orbit hit sphere");
+
+promise_test(async test => {
+    const portal = await createPortalWithLink(test, { portalAction: "orbit" });
+    await presentVolumetrically(test, portal);
+
+    await waitForVolumetricScene(portal, scene => scene.hitSphereRadius > 0, "the volume to get an orbit hit sphere");
+}, "A portal with portal-action: orbit presented in a volumetric scene sends an orbit hit sphere");
+
+promise_test(async test => {
+    const portal = await createPortalWithLink(test);
+    await presentVolumetrically(test, portal);
+
+    await waitForVolumetricScene(portal, scene => scene.interactionLayers === 1, "the volume to get the interaction layer of the link");
+
+    portal.querySelector(".child").removeAttribute("href");
+
+    await waitForVolumetricScene(portal, scene => scene.interactionLayers === 0, "the interaction layer to go away with the region");
+}, "The interaction layers of a portal presented in a volumetric scene go to the volume and follow its promoted children");
+
+promise_test(async test => {
+    const portal = await createPortalWithLink(test);
+    await presentVolumetrically(test, portal);
+    await waitForVolumetricScene(portal, scene => scene.interactionLayers === 1, "the volume to get the interaction layer of the link");
+
+    portal.exitVolumetricScene();
+    await waitFor(() => presentationMode(portal) === "inline", "the portal to be back inline");
+
+    await promise_rejects_dom(test, "InvalidStateError", internals.volumetricSceneAsText(portal), "the volume is gone");
+    await waitFor(async () => (await uiProcessLayerTree(portal)).some(layer => layer.name === "WebKit:PortalInteractionLayer"), "the interaction layer to be back in the page");
+}, "The interaction layers of a portal go back to the page when it leaves the volumetric scene");
+</script>
+</body>
+</html>

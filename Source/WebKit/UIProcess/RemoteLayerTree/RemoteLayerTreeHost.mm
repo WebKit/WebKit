@@ -319,6 +319,18 @@ bool RemoteLayerTreeHost::updateLayerTree(const IPC::Connection& connection, con
 
         RemoteLayerTreePropertyApplier::applyProperties(*node, this, properties, m_nodes);
 
+#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS) && ENABLE(CONNECTED_VOLUMETRIC_SCENE) && ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+        if (properties.changedProperties.contains(LayerChange::PortalInteractionLayersChanged) && properties.portalInteractionLayers) {
+            auto& portalInteractionLayers = *properties.portalInteractionLayers;
+            auto* volumetricSceneNodeID = std::get_if<WebCore::NodeIdentifier>(&portalInteractionLayers.host);
+            RefPtr page = volumetricSceneNodeID ? drawingArea().page() : nullptr;
+            if (page && page->legacyMainFrameProcess().coreProcessIdentifier() == processIdentifier) {
+                if (RefPtr portalPresentationManager = page->portalPresentationManagerProxy())
+                    portalPresentationManager->updateVolumetricSceneInteractionLayers(*volumetricSceneNodeID, portalInteractionLayers.layers);
+            }
+        }
+#endif
+
         if (properties.changedProperties.contains(LayerChange::PortalLayerSourceChanged))
             portalsToUpdate.append({ layerID, properties.portalSourceLayerID });
 

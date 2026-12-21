@@ -267,7 +267,7 @@ public:
 #if ENABLE(SPATIAL_PORTAL)
     WEBCORE_EXPORT void setIsHostedInSpatialPortalScene(bool) override;
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-    WEBCORE_EXPORT void setPortalInteractionLayers(const Vector<PortalInteractionLayer>&) override;
+    WEBCORE_EXPORT void setPortalInteractionLayers(const Vector<PortalInteractionLayer>&, Markable<NodeIdentifier> volumetricSceneNodeID) override;
 #endif
 #endif
 
@@ -778,6 +778,7 @@ private:
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
     Vector<PortalInteractionLayer> m_portalInteractionLayers;
+    Markable<NodeIdentifier> m_portalVolumetricSceneNodeID;
 #endif
 
 #ifdef VISIBLE_TILE_WASH

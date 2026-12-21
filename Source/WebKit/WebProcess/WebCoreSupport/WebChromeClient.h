@@ -162,6 +162,7 @@ private:
     void enterVolumetricSceneForElement(WebCore::Element&, CompletionHandler<void(bool)>&&) final;
     void exitVolumetricSceneForElement(WebCore::Element&) final;
     void reconnectVolumetricSceneForElement(WebCore::Element&) final;
+    void volumetricSceneAsTextForTesting(WebCore::Element&, CompletionHandler<void(String&&)>&&) final;
 #endif
 
     PlatformPageClient platformPageClient() const final;

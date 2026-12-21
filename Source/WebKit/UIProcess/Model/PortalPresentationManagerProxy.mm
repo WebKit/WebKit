@@ -44,6 +44,7 @@
 #import "WKPortalVolumetricSceneController.h"
 #import "WebPreferences.h"
 #import <WebCore/TransformationMatrix.h>
+#import <wtf/text/TextStream.h>
 #endif
 
 namespace WebKit {
@@ -199,6 +200,13 @@ void PortalPresentationManagerProxy::showVolumetricScene(WebCore::NodeIdentifier
             protectedThis->hideVolumetricScene(nodeID);
     }).get()]);
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    [sceneController setInteractionRegionContextsDidChangeHandler:makeBlockPtr([weakPage = m_page, nodeID](const Vector<std::pair<WebCore::NodeIdentifier, LayerHostingContextID>>& contexts) {
+        if (RefPtr page = weakPage)
+            page->setVolumetricSceneInteractionRegionContexts(nodeID, contexts);
+    }).get()];
+#endif
+
     // Recorded before presenting, because the asynchronous completion below looks itself up by node.
     m_volumetricScenes.add(nodeID, makeUniqueRef<VolumetricScenePresentation>(VolumetricScenePresentation {
         .contentContext = contentContext.contentLayerHostingContext,
@@ -316,11 +324,61 @@ void PortalPresentationManagerProxy::hideAllVolumetricScenes()
 
 void PortalPresentationManagerProxy::updateVolumetricSceneHitSphere(WebCore::NodeIdentifier nodeID, const WebCore::FloatPoint3D& center, float radius)
 {
+    if (!std::isfinite(center.x()) || !std::isfinite(center.y()) || !std::isfinite(center.z()) || !std::isfinite(radius) || radius < 0)
+        return;
+
     auto it = m_volumetricScenes.find(nodeID);
     if (it == m_volumetricScenes.end())
         return;
 
+    it->value->hitSphereRadius = radius;
     [it->value->sceneController setHitSphereCenter:center radius:radius];
+}
+
+void PortalPresentationManagerProxy::updateVolumetricSceneContentSize(WebCore::NodeIdentifier nodeID, const WebCore::FloatSize& contentSize)
+{
+    if (!std::isfinite(contentSize.width()) || !std::isfinite(contentSize.height()) || contentSize.isEmpty())
+        return;
+
+    auto it = m_volumetricScenes.find(nodeID);
+    if (it == m_volumetricScenes.end())
+        return;
+
+    it->value->frontFaceContentSize = contentSize;
+    [it->value->sceneController setFrontFaceContentSize:contentSize];
+}
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+void PortalPresentationManagerProxy::updateVolumetricSceneInteractionLayers(WebCore::NodeIdentifier nodeID, const Vector<WebCore::PortalInteractionLayer>& interactionLayers)
+{
+    auto it = m_volumetricScenes.find(nodeID);
+    if (it == m_volumetricScenes.end())
+        return;
+
+    it->value->interactionLayerCount = interactionLayers.size();
+    [it->value->sceneController setInteractionLayers:interactionLayers];
+}
+#endif
+
+String PortalPresentationManagerProxy::volumetricSceneAsTextForTesting(WebCore::NodeIdentifier nodeID) const
+{
+    auto it = m_volumetricScenes.find(nodeID);
+    if (it == m_volumetricScenes.end())
+        return { };
+
+    TextStream stream(TextStream::LineMode::MultipleLine);
+    {
+        TextStream::GroupScope scope(stream);
+        stream << "volumetric scene"_s;
+        if (auto& contentSize = it->value->frontFaceContentSize)
+            stream.dumpProperty("front face content size"_s, *contentSize);
+        if (auto& hitSphereRadius = it->value->hitSphereRadius)
+            stream.dumpProperty("hit sphere radius"_s, *hitSphereRadius);
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+        stream.dumpProperty("interaction layers"_s, it->value->interactionLayerCount);
+#endif
+    }
+    return stream.release();
 }
 
 #endif // ENABLE(CONNECTED_VOLUMETRIC_SCENE)
@@ -421,6 +479,21 @@ void PortalPresentationManagerProxy::hideAllVolumetricScenes()
 
 void PortalPresentationManagerProxy::updateVolumetricSceneHitSphere(WebCore::NodeIdentifier, const WebCore::FloatPoint3D&, float)
 {
+}
+
+void PortalPresentationManagerProxy::updateVolumetricSceneContentSize(WebCore::NodeIdentifier, const WebCore::FloatSize&)
+{
+}
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+void PortalPresentationManagerProxy::updateVolumetricSceneInteractionLayers(WebCore::NodeIdentifier, const Vector<WebCore::PortalInteractionLayer>&)
+{
+}
+#endif
+
+String PortalPresentationManagerProxy::volumetricSceneAsTextForTesting(WebCore::NodeIdentifier) const
+{
+    return { };
 }
 
 #endif

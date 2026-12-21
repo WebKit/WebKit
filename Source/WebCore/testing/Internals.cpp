@@ -10011,6 +10011,23 @@ String Internals::volumetricScenePresentationMode(Element& element)
 {
     return ElementVolumetricScene::presentationModeForTesting(element);
 }
+
+void Internals::volumetricSceneAsText(Element& element, DOMPromiseDeferred<IDLDOMString>&& promise)
+{
+    RefPtr page = protect(element.document())->page();
+    if (!page) {
+        promise.reject(Exception { ExceptionCode::InvalidStateError, "The element has no page"_s });
+        return;
+    }
+
+    page->chrome().client().volumetricSceneAsTextForTesting(element, [promise = WTF::move(promise)](String&& sceneDescription) mutable {
+        if (sceneDescription.isNull()) {
+            promise.reject(Exception { ExceptionCode::InvalidStateError, "The element is not presented in a volumetric scene"_s });
+            return;
+        }
+        promise.resolve(WTF::move(sceneDescription));
+    });
+}
 #endif
 
 #if ENABLE(ADAPTIVE_DARK_MODE)

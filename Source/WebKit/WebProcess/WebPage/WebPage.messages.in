@@ -458,6 +458,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     [EnabledBy=SpatialPortalEnabled] VolumetricSceneDidClose(WebCore::NodeIdentifier nodeID)
     [EnabledBy=SpatialPortalEnabled] UpdateVolumetricSceneSize(WebCore::NodeIdentifier nodeID, WebCore::FloatSize volumeSizeInMeters)
+    [EnabledBy=SpatialPortalEnabled] SetVolumetricSceneInteractionRegionContexts(WebCore::NodeIdentifier nodeID, Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>> contexts)
 #endif
 
 #if PLATFORM(IOS_FAMILY) && ENABLE(DRAG_SUPPORT)

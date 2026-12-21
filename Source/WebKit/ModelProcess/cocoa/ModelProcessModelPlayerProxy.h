@@ -267,6 +267,9 @@ private:
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     static std::optional<RESRT> computeVolumetricFitSRT(WebCore::FloatSize volumeSizeInMeters, const MergedBounds&, simd_quatf currentModelRotation);
     void applyVolumetricPresentationTransform();
+    void updateVolumetricHitSphere();
+    bool isPortalPresentedVolumetrically() const;
+    bool usesVolumetricFit() const;
     void setGroundingShadowsEnabled(bool);
 #endif
 #if ENABLE(SPATIAL_PORTAL)

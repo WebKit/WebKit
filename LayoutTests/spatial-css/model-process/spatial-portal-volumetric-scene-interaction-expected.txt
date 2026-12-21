@@ -1,0 +1,6 @@
+
+PASS A portal without portal-action presented in a volumetric scene sends its size and no orbit hit sphere
+PASS A portal with portal-action: orbit presented in a volumetric scene sends an orbit hit sphere
+PASS The interaction layers of a portal presented in a volumetric scene go to the volume and follow its promoted children
+PASS The interaction layers of a portal go back to the page when it leaves the volumetric scene
+

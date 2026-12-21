@@ -254,7 +254,7 @@ bool PlatformCALayer::tonemappingEnabled() const
 #endif
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-void PlatformCALayer::setPortalInteractionLayers(const Vector<PortalInteractionLayer>&, PlatformLayerIdentifier)
+void PlatformCALayer::setPortalInteractionLayers(const Vector<PortalInteractionLayer>&, PortalInteractionLayersHost)
 {
 }
 #endif

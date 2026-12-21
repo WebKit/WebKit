@@ -1857,6 +1857,7 @@ public:
 
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     String volumetricScenePresentationMode(Element&);
+    void volumetricSceneAsText(Element&, DOMPromiseDeferred<IDLDOMString>&&);
 #endif
 
     ExceptionOr<void> copyImageAtLocation(int x, int y);

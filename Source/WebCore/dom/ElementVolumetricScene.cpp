@@ -115,6 +115,10 @@ void ElementVolumetricScene::setInVolumetricScene(Element& element, bool inVolum
         return;
 
     element.setVolumetricSceneEstablished(inVolumetricScene);
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    if (CheckedPtr controller = element.spatialPortalController())
+        controller->updatePortalInteractionLayers();
+#endif
     element.queueTaskToDispatchEvent(TaskSource::ModelElement, Event::create(eventNames().volumetricchangeEvent, Event::CanBubble::Yes, Event::IsCancelable::No, Event::IsComposed::Yes));
 }
 

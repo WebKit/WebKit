@@ -1025,12 +1025,13 @@ void GraphicsLayerCA::setIsHostedInSpatialPortalScene(bool hosted)
 }
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-void GraphicsLayerCA::setPortalInteractionLayers(const Vector<PortalInteractionLayer>& layers)
+void GraphicsLayerCA::setPortalInteractionLayers(const Vector<PortalInteractionLayer>& layers, Markable<NodeIdentifier> volumetricSceneNodeID)
 {
-    if (layers == m_portalInteractionLayers)
+    if (layers == m_portalInteractionLayers && volumetricSceneNodeID == m_portalVolumetricSceneNodeID)
         return;
 
     m_portalInteractionLayers = layers;
+    m_portalVolumetricSceneNodeID = volumetricSceneNodeID;
     noteLayerPropertyChanged(PortalInteractionLayersChanged);
 }
 
@@ -1052,7 +1053,9 @@ static bool isInHostedSpatialPortalScene(const GraphicsLayer& layer)
 
 void GraphicsLayerCA::updatePortalInteractionLayers()
 {
-    if (m_contentsLayerPurpose == ContentsLayerPurpose::HostedModel && m_contentsLayer)
+    if (m_portalVolumetricSceneNodeID)
+        protect(m_layer)->setPortalInteractionLayers(m_portalInteractionLayers, *m_portalVolumetricSceneNodeID);
+    else if (m_contentsLayerPurpose == ContentsLayerPurpose::HostedModel && m_contentsLayer)
         protect(m_layer)->setPortalInteractionLayers(m_portalInteractionLayers, m_contentsLayer->layerID());
 }
 #endif
@@ -1603,7 +1606,7 @@ void GraphicsLayerCA::setContentsToModelContext(Ref<ModelContext> modelContext, 
     noteSublayersChanged();
     noteLayerPropertyChanged(ContentsPlatformLayerChanged);
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-    if (!m_portalInteractionLayers.isEmpty())
+    if (!m_portalInteractionLayers.isEmpty() || m_portalVolumetricSceneNodeID)
         noteLayerPropertyChanged(PortalInteractionLayersChanged);
 #endif
 }
@@ -1618,6 +1621,10 @@ void GraphicsLayerCA::removeModelContents()
     m_contentsLayer = nullptr;
     noteSublayersChanged();
     noteLayerPropertyChanged(ContentsPlatformLayerChanged);
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    if (!m_portalInteractionLayers.isEmpty() || m_portalVolumetricSceneNodeID)
+        noteLayerPropertyChanged(PortalInteractionLayersChanged);
+#endif
 }
 #endif
 

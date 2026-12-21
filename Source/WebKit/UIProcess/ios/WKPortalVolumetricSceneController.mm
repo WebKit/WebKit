@@ -42,6 +42,11 @@
 #import <wtf/WeakObjCPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+#import "WKPageHostedPortalView.h"
+#import <WebCore/PortalTransform.h>
+#endif
+
 // A scene that never activates would otherwise leave the presentation completion pending forever.
 static constexpr Seconds sceneActivationTimeout = 10_s;
 
@@ -155,12 +160,19 @@ static std::optional<VolumetricSceneToken> volumetricSceneTokenFromActivities(NS
     RetainPtr<_UIRemoteView> _hostedContentView;
     RetainPtr<WKPortalVolumetricGestureController> _inputGestureController;
     RetainPtr<UIViewController> _inputHostingController;
+    BlockPtr<void(CGPoint)> _inputSurfaceDragBegan;
+    BlockPtr<void(CGPoint)> _inputSurfaceDragChanged;
+    BlockPtr<void()> _inputSurfaceDragEnded;
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    RetainPtr<WKPortalInteractionLayersView> _interactionLayersView;
+#endif
     BlockPtr<void(BOOL)> _pendingCompletion;
     BlockPtr<void()> _closeHandler;
     BlockPtr<void(WebCore::FloatSize)> _volumeSizeChangedHandler;
     WebCore::FloatSize _volumeSizeInMeters;
     simd_float3 _hitSphereCenter;
     float _hitSphereRadius;
+    std::optional<WebCore::FloatSize> _frontFaceContentSize;
     std::optional<VolumetricSceneToken> _sceneToken;
 }
 
@@ -170,6 +182,10 @@ static std::optional<VolumetricSceneToken> volumetricSceneTokenFromActivities(NS
         return nil;
 
     _closeHandler = makeBlockPtr(closeHandler);
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    _interactionLayersView = adoptNS([[WKPortalInteractionLayersView alloc] init]);
+#endif
 
     return self;
 }
@@ -226,18 +242,56 @@ static std::optional<VolumetricSceneToken> volumetricSceneTokenFromActivities(NS
 
     [_hostedContentView setCenter:CGPointMake(CGRectGetMidX([container bounds]), CGRectGetMidY([container bounds]))];
 
-    [_hostedContentView layer].zPosition = [_volumetricScene effectiveGeometry]._size.depth / 2;
+    CGFloat depth = [_volumetricScene effectiveGeometry]._size.depth;
+    CGFloat scale = [self _frontFaceScale];
+    [_hostedContentView setTransform3D:CATransform3DMakeScale(scale, scale, scale)];
+    [_hostedContentView layer].zPosition = _frontFaceContentSize ? depth : depth / 2;
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    [self _applyInteractionLayersPlacement];
+#endif
+
+    [self _updateInputSurface];
+}
+
+- (CGFloat)_frontFaceScale
+{
+    RetainPtr container = [self _containerView];
+    if (!_frontFaceContentSize || !container)
+        return 1;
+
+    CGSize faceSize = [container bounds].size;
+    CGFloat scale = std::min(faceSize.width / _frontFaceContentSize->width(), faceSize.height / _frontFaceContentSize->height());
+    return std::isfinite(scale) && scale > 0 ? scale : 1;
+}
+
+- (float)_hostedContentDepthOffsetInMeters
+{
+    if (!_frontFaceContentSize)
+        return 0;
+
+    return static_cast<float>([_volumetricScene effectiveGeometry]._size.depth / 2 / [self _pointsPerMeter]);
+}
+
+- (void)setFrontFaceContentSize:(const WebCore::FloatSize&)contentSize
+{
+    if (!std::isfinite(contentSize.width()) || !std::isfinite(contentSize.height()) || contentSize.isEmpty())
+        return;
+
+    _frontFaceContentSize = contentSize;
+
+    [self _applyContentPlacement];
 }
 
 - (void)setHitSphereCenter:(const WebCore::FloatPoint3D&)center radius:(float)radius
 {
-    if (!std::isfinite(center.x()) || !std::isfinite(center.y()) || !std::isfinite(center.z()) || !std::isfinite(radius) || radius <= 0)
+    if (!std::isfinite(center.x()) || !std::isfinite(center.y()) || !std::isfinite(center.z()) || !std::isfinite(radius) || radius < 0)
         return;
 
     _hitSphereCenter = simd_make_float3(center.x(), center.y(), center.z());
     _hitSphereRadius = radius;
 
-    [self _applyInputSurfaceHitSphere];
+    [self _updateInputSurface];
 }
 
 - (void)_applyInputSurfaceHitSphere
@@ -245,7 +299,10 @@ static std::optional<VolumetricSceneToken> volumetricSceneTokenFromActivities(NS
     if (!_inputGestureController || _hitSphereRadius <= 0)
         return;
 
-    [_inputGestureController setHitSphereCenter:_hitSphereCenter radius:_hitSphereRadius];
+    float scale = static_cast<float>([self _frontFaceScale]);
+    simd_float3 center = scale * _hitSphereCenter;
+    center.z += [self _hostedContentDepthOffsetInMeters];
+    [_inputGestureController setHitSphereCenter:center radius:scale * _hitSphereRadius];
 }
 
 - (void)updateLayoutForVolumeSize
@@ -295,25 +352,43 @@ static std::optional<VolumetricSceneToken> volumetricSceneTokenFromActivities(NS
 
 - (void)installInputSurfaceWithBegan:(void (^)(CGPoint))began changed:(void (^)(CGPoint))changed ended:(void (^)(void))ended
 {
-    UIView *container = [self _containerView];
+    _inputSurfaceDragBegan = makeBlockPtr(began);
+    _inputSurfaceDragChanged = makeBlockPtr(changed);
+    _inputSurfaceDragEnded = makeBlockPtr(ended);
+
+    [self _updateInputSurface];
+}
+
+- (void)_updateInputSurface
+{
+    if (!_inputSurfaceDragBegan || _hitSphereRadius <= 0) {
+        [self _removeInputSurface];
+        return;
+    }
+
+    [self _ensureInputSurface];
+    [self _applyInputSurfaceHitSphere];
+}
+
+- (void)_ensureInputSurface
+{
+    RetainPtr container = [self _containerView];
     if (!container || _inputGestureController)
         return;
 
     _inputGestureController = adoptNS([[WKPortalVolumetricGestureController alloc] init]);
-    [_inputGestureController setOnDragBegan:began];
-    [_inputGestureController setOnDragChanged:changed];
-    [_inputGestureController setOnDragEnded:ended];
+    [_inputGestureController setOnDragBegan:_inputSurfaceDragBegan.get()];
+    [_inputGestureController setOnDragChanged:_inputSurfaceDragChanged.get()];
+    [_inputGestureController setOnDragEnded:_inputSurfaceDragEnded.get()];
 
     _inputHostingController = [_inputGestureController makeHostingController];
 
     RetainPtr rootViewController = [_volumetricWindow rootViewController];
     [rootViewController addChildViewController:_inputHostingController.get()];
-    [[_inputHostingController view] setFrame:container.bounds];
+    [[_inputHostingController view] setFrame:[container bounds]];
     [[_inputHostingController view] setAutoresizingMask:(UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight)];
     [container addSubview:[_inputHostingController view]];
     [_inputHostingController didMoveToParentViewController:rootViewController.get()];
-
-    [self _applyInputSurfaceHitSphere];
 }
 
 - (void)_removeInputSurface
@@ -327,6 +402,55 @@ static std::optional<VolumetricSceneToken> volumetricSceneTokenFromActivities(NS
 
     _inputGestureController = nil;
 }
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+
+- (void)setInteractionLayers:(const Vector<WebCore::PortalInteractionLayer>&)interactionLayers
+{
+    if (!interactionLayers.isEmpty())
+        [self _attachInteractionLayersView];
+
+    [_interactionLayersView setInteractionLayers:interactionLayers];
+
+    if (![_interactionLayersView hasInteractionLayers])
+        [_interactionLayersView removeFromSuperview];
+}
+
+- (void)setInteractionRegionContextsDidChangeHandler:(void (^)(const Vector<std::pair<WebCore::NodeIdentifier, WebKit::LayerHostingContextID>>&))handler
+{
+    [_interactionLayersView setInteractionRegionContextsDidChangeHandler:handler];
+}
+
+- (void)_applyInteractionLayersPlacement
+{
+    if ([_interactionLayersView hasInteractionLayers])
+        [self _attachInteractionLayersView];
+}
+
+- (void)_attachInteractionLayersView
+{
+    RetainPtr container = [self _containerView];
+    if (!container || !_hostedContentView || !_frontFaceContentSize) {
+        [_interactionLayersView removeFromSuperview];
+        return;
+    }
+
+    if ([_hostedContentView superview] != container.get()) {
+        [_interactionLayersView removeFromSuperview];
+        return;
+    }
+
+    RetainPtr subviews = [container subviews];
+    if ([subviews indexOfObject:_interactionLayersView.get()] != [subviews indexOfObject:_hostedContentView.get()] + 1)
+        [container insertSubview:_interactionLayersView.get() aboveSubview:_hostedContentView.get()];
+
+    [_interactionLayersView setBounds:CGRectMake(0, 0, _frontFaceContentSize->width(), _frontFaceContentSize->height())];
+    [_interactionLayersView setCenter:[_hostedContentView center]];
+    [_interactionLayersView setTransform3D:[_hostedContentView transform3D]];
+    [_interactionLayersView layer].zPosition = [_hostedContentView layer].zPosition;
+}
+
+#endif
 
 // Supplying a configuration binds our delegate class to the new scene, which is both how the scene reaches
 // -scene:willConnectToSession:options: and how we get to answer -windowScene:shouldCloseForReason:.
@@ -423,7 +547,15 @@ static std::optional<VolumetricSceneToken> volumetricSceneTokenFromActivities(NS
 
     _volumeSizeChangedHandler = nil;
 
+    _inputSurfaceDragBegan = nil;
+    _inputSurfaceDragChanged = nil;
+    _inputSurfaceDragEnded = nil;
     [self _removeInputSurface];
+
+#if ENABLE(SPATIAL_PORTAL) && ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
+    [_interactionLayersView removeFromSuperview];
+    _interactionLayersView = nil;
+#endif
 
     [_hostedContentView removeFromSuperview];
     _hostedContentView = nil;

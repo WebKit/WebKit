@@ -71,6 +71,10 @@ public:
 
 #if ENABLE(SPATIAL_PORTAL)
     void portalInteractionRegionContextsDidChange(WebPage&, WebCore::PlatformLayerIdentifier);
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    void volumetricSceneDidChange(WebPage&);
+    void volumetricSceneInteractionRegionContextsDidChange(WebPage&);
+#endif
 #endif
 
     std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess() const { return WebProcess::singleton().sharedPreferencesForWebProcess(); }
@@ -226,6 +230,9 @@ private:
 #if ENABLE(SPATIAL_PORTAL)
     std::optional<WebCore::PlatformLayerIdentifier> m_modelLayerIdentifier;
     bool m_hasSentPortalInteractionRegionContexts { false };
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    WebCore::FloatSize m_lastLayoutSize;
+#endif
 #endif
 
     std::optional<WebCore::TransformationMatrix> m_entityTransform;
