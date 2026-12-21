@@ -33,7 +33,6 @@
 #include "FontCache.h"
 #include "FontCascadeDescription.h"
 #include "FontSelector.h"
-#include "TextShapingResultAndDisplayList.h"
 #include "ThreadGlobalData.h"
 #include <wtf/Borrow.h>
 #include <wtf/RefPtr.h>
@@ -125,8 +124,9 @@ void FontCascadeCache::clearMeasurementCaches()
 void FontCascadeCache::clearShapedTextCaches()
 {
     for (auto& value : borrow(m_entries).values()) {
-        value->fonts.get().shapedTextCache().clear();
-        value->fonts.get().characterAdvancesCache().clear();
+        Ref fonts = value->fonts;
+        fonts->clearShapedTextCache();
+        fonts->characterAdvancesCache().clear();
     }
 }
 

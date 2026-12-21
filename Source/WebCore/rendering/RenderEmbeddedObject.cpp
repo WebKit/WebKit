@@ -31,6 +31,7 @@
 #include "EventNames.h"
 #include "FontCascadeInlines.h"
 #include "FontSelector.h"
+#include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "HTMLPlugInElement.h"
 #include "HitTestResult.h"
@@ -282,7 +283,7 @@ void RenderEmbeddedObject::paintReplaced(PaintInfo& paintInfo, const LayoutPoint
     float labelX = roundf(replacementTextRect.location().x() + replacementTextRoundedRectLeftTextMargin);
     float labelY = roundf(replacementTextRect.location().y() + (replacementTextRect.size().height() - fontMetrics.intHeight()) / 2 + fontMetrics.intAscent() + replacementTextRoundedRectTopTextMargin);
     context.setFillColor(replacementTextColor);
-    font.drawBidiText(context, run, FloatPoint(labelX, labelY));
+    GlyphPainter::drawBidiText(context, font, run, FloatPoint(labelX, labelY));
 
     if (shouldUnavailablePluginMessageBeButton(protect(page()), m_pluginUnavailabilityReason)) {
         arrowRect.inflate(-replacementArrowCirclePadding);

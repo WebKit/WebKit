@@ -45,6 +45,7 @@
 #include "EventRegion.h"
 #include "FontCascade.h"
 #include "FontSelector.h"
+#include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "GraphicsLayer.h"
 #include "GraphicsLayerFactory.h"
@@ -5182,7 +5183,7 @@ static RefPtr<const Pattern> patternForDescription(PatternDescription descriptio
 
         constexpr float textGap = 4;
         constexpr float yOffset = 12;
-        font.drawText(imageContext, textRun, { textGap, yOffset }, 0);
+        GlyphPainter::drawText(imageContext, font, textRun, { textGap, yOffset }, 0);
     }
 
     AffineTransform patternOffsetTransform;

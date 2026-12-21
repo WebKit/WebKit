@@ -51,6 +51,7 @@
 #include "FontCascadeDescription.h"
 #include "FontCascadeInlines.h"
 #include "FontSelector.h"
+#include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "GridArea.h"
 #include "InspectorBackendClient.h"
@@ -1368,7 +1369,7 @@ auto InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::Rul
 
                 GraphicsContextStateSaver verticalLabelStateSaver(context);
                 context.translate(zoom(x) + 0.5f, scrollY);
-                font.drawText(context, TextRun { String::number(x) }, { 2, drawTopEdge ? rulerLabelSize : rulerLabelSize - rulerSize + font.metricsOfPrimaryFont().intHeight() - 1.0f });
+                GlyphPainter::drawText(context, font, TextRun { String::number(x) }, { 2, drawTopEdge ? rulerLabelSize : rulerLabelSize - rulerSize + font.metricsOfPrimaryFont().intHeight() - 1.0f });
             }
         }
 
@@ -1406,7 +1407,7 @@ auto InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::Rul
                 GraphicsContextStateSaver horizontalLabelStateSaver(context);
                 context.translate(scrollX, zoom(y) + 0.5f);
                 context.rotate(drawLeftEdge ? -piOverTwoFloat : piOverTwoFloat);
-                font.drawText(context, TextRun { String::number(y) }, { 2, drawLeftEdge ? rulerLabelSize : rulerLabelSize - rulerSize });
+                GlyphPainter::drawText(context, font, TextRun { String::number(y) }, { 2, drawLeftEdge ? rulerLabelSize : rulerLabelSize - rulerSize });
             }
         }
     }
@@ -1467,7 +1468,7 @@ auto InspectorOverlay::drawRulers(GraphicsContext& context, const Highlight::Rul
         context.fillRoundedRect(FloatRoundedRect(viewportTextRect, CornerRadii(radius)), rulerBackgroundColor);
 
         context.setFillColor(Color::black);
-        font.drawText(context, viewportTextRun, { margin +  padding, margin + padding + fontHeight - font.metricsOfPrimaryFont().intDescent() });
+        GlyphPainter::drawText(context, font, viewportTextRun, { margin +  padding, margin + padding + fontHeight - font.metricsOfPrimaryFont().intDescent() });
     }
 
     return rulers;

@@ -27,6 +27,7 @@
 #include "GlyphDisplayListCache.h"
 
 #include "DisplayListItems.h"
+#include "GlyphPainter.h"
 #include "InlineDisplayBox.h"
 #include "PaintInfo.h"
 #include "RenderLayer.h"
@@ -131,7 +132,7 @@ RefPtr<const DisplayList::DisplayList> GlyphDisplayListCache::get(const InlineDi
         }
     }
 
-    if (RefPtr displayList = font.displayListForTextRun(context, textRun)) {
+    if (RefPtr displayList = GlyphPainter::displayListForTextRun(context, font, textRun)) {
         Ref entry = GlyphDisplayListCacheEntry::create(displayList.releaseNonNull(), textRun, font, context);
         Ref result = entry->displayList();
         if (canShareDisplayList(result)) {

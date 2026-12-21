@@ -35,6 +35,7 @@
 #include <WebCore/FontCascade.h>
 #include <WebCore/FontCascadeDescription.h>
 #include <WebCore/FontCascadeInlines.h>
+#include <WebCore/GlyphPainter.h>
 #include <WebCore/GraphicsContext.h>
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/NativeImage.h>
@@ -885,7 +886,7 @@ TEST(DisplayListRecorderTest, DeconstructedEmojiGlyphsShareNativeImages)
     unsigned drawNativeImageCount = 0;
     for (unsigned i = 0; i < 2; ++i) {
         Ref recorder = WebCore::DisplayList::RecorderImpl::create({ }, { 0, 0, testContextWidth, testContextHeight }, { }, WebCore::ColorSpace::SRGB(), WebCore::DisplayList::Recorder::DrawGlyphsMode::Deconstruct);
-        font.drawText(recorder, WebCore::TextRun { String::fromUTF8("\u2B1B\u2B1C\u2B1B\u2B1C") }, { 0, 20 });
+        WebCore::GlyphPainter::drawText(recorder, font, WebCore::TextRun { String::fromUTF8("\u2B1B\u2B1C\u2B1B\u2B1C") }, { 0, 20 });
         Ref displayList = recorder->takeDisplayList();
         for (auto& item : displayList->items()) {
             if (auto* drawNativeImage = std::get_if<WebCore::DisplayList::DrawNativeImage>(&item)) {

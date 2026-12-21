@@ -163,7 +163,7 @@ TEST(FontCascadeTest, characterRangeCodePath_Surrogates)
 // A GlyphBuffer cached there holds only weak Font references, so a Font referenced only by a
 // cached shaped run can be destroyed by FontCache::purgeInactiveFontData (it has one ref); if the
 // cache is not flushed on purge, a later paint may dereference an expired weak pointer in
-// FontCascade::drawGlyphBuffer and crash. rdar://173222307
+// GlyphPainter::drawGlyphBuffer() and crash. rdar://173222307
 TEST(FontCascadeTest, PurgeInactiveFontDataClearsShapedTextCache)
 {
     FontCascadeDescription description;

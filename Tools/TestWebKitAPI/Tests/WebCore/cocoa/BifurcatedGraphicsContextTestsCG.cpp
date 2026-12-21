@@ -34,6 +34,7 @@
 #include <WebCore/DisplayListRecorderImpl.h>
 #include <WebCore/FontCascade.h>
 #include <WebCore/FontSelector.h>
+#include <WebCore/GlyphPainter.h>
 #include <WebCore/GraphicsContextCG.h>
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/NativeImage.h>
@@ -97,7 +98,7 @@ TEST(BifurcatedGraphicsContextTests, Text)
 
     String string = "Hello!"_s;
     TextRun run(string);
-    font.drawText(ctx, run, { });
+    GlyphPainter::drawText(ctx, font, run, { });
 
     auto runTest = [&] (const DisplayList& displayList) {
         EXPECT_FALSE(displayList.items().empty());

@@ -27,6 +27,7 @@
 #include "SVGTextBoxPainter.h"
 
 #include "FontCascadeInlines.h"
+#include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "GraphicsContextStateSaver.h"
 #include "LegacyRenderSVGResourceSolidColor.h"
@@ -597,7 +598,7 @@ void SVGTextBoxPainter::paintTextWithShadows(const Style::ComputedStyle& style, 
             } else
                 adjustPaintServerForTextScale(*usedContext, scalingFactor);
 
-            scaledFont.drawText(*usedContext, textRun, textOrigin + shadowApplier.extraOffset(), startPosition, endPosition);
+            GlyphPainter::drawText(*usedContext, scaledFont, textRun, textOrigin + shadowApplier.extraOffset(), startPosition, endPosition);
 
             if (!shadowApplier.didSaveContext())
                 usedContext->restore();

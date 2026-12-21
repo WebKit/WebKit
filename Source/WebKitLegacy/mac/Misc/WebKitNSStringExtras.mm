@@ -30,6 +30,7 @@
 
 #import <WebCore/ColorMac.h>
 #import <WebCore/FontCascade.h>
+#import <WebCore/GlyphPainter.h>
 #import <WebCore/GraphicsContextCG.h>
 #import <WebCore/LoaderNSURLExtras.h>
 #import <WebCore/TextRun.h>
@@ -90,7 +91,7 @@ static bool canUseFastRenderer(std::span<const UniChar> buffer)
             CGContextScaleCTM(cgContext.get(), 1, -1);
 
         graphicsContext.setFillColor(WebCore::colorFromCocoaColor(textColor));
-        webCoreFont.drawText(graphicsContext, run, WebCore::FloatPoint(point.x, flipped ? point.y : -point.y));
+        WebCore::GlyphPainter::drawText(graphicsContext, webCoreFont, run, WebCore::FloatPoint(point.x, flipped ? point.y : -point.y));
 
         if (!flipped)
             CGContextScaleCTM(cgContext.get(), 1, -1);

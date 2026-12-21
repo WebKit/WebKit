@@ -30,6 +30,7 @@
 #include "WebPage.h"
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/FontSelector.h>
+#include <WebCore/GlyphPainter.h>
 #include <WebCore/PlatformRenderTheme.h>
 #include <WebCore/PopupMenuClient.h>
 #include <WebCore/ScrollbarTheme.h>
@@ -150,8 +151,8 @@ void WebPopupMenu::setUpPlatformData(const WebCore::IntRect& pageCoordinates, Pl
             float textY = itemRect.y() + itemFontCascade.metricsOfPrimaryFont().intAscent() + (itemRect.height() - itemFontCascade.metricsOfPrimaryFont().intHeight()) / 2;
 
             FloatPoint textPoint = { textX, textY };
-            itemFontCascade.drawBidiText(*notSelectedBackingStoreContext, textRun, textPoint);
-            itemFontCascade.drawBidiText(*selectedBackingStoreContext, textRun, textPoint);
+            GlyphPainter::drawBidiText(*notSelectedBackingStoreContext, itemFontCascade, textRun, textPoint);
+            GlyphPainter::drawBidiText(*selectedBackingStoreContext, itemFontCascade, textRun, textPoint);
         }
     }
 }

@@ -3069,6 +3069,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     rendering/text/FontCascadeInlines.h
     rendering/text/FontSelector.h
     rendering/text/FontSelectorClient.h
+    rendering/text/GlyphPainter.h
     rendering/text/StringTruncator.h
     rendering/text/TextExpansion.h
     rendering/text/TextMeasurementCache.h

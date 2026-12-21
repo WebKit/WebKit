@@ -612,7 +612,7 @@ void FontCascadeFonts::pruneSystemFallbacks()
         });
     }
     m_systemFallbackFontSet.clear();
-    m_shapedTextCache.clear();
+    clearShapedTextCache();
     m_characterAdvancesCache.clear();
 }
 
@@ -631,21 +631,27 @@ void FontCascadeFonts::forEachRealizedFont(NOESCAPE const Function<void(const Fo
     }
 }
 
-TextShapingResultAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedText(const TextRun& run, const FontCascade& fontCascade, unsigned from, std::optional<unsigned> to, ForTextEmphasis forTextEmphasis)
+void FontCascadeFonts::clearShapedTextCache()
 {
-    auto isCacheable = [&] {
-        if (!isMainThread())
-            return false;
-        unsigned destination = to.value_or(run.length());
-        if (from || destination != run.length() || forTextEmphasis == ForTextEmphasis::Yes)
-            return false;
-        // Expansion distributes extra space across glyphs in the presence of expansion
-        if (run.expansion())
-            return false;
-        return true;
-    };
+    m_shapedTextCache.clear();
+}
 
-    if (!isCacheable())
+const TextShapingResult* FontCascadeFonts::getOrCreateCachedShapedText(const TextRun& run, const FontCascade& fontCascade, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis)
+{
+    if (from || to != run.length() || forTextEmphasis == ForTextEmphasis::Yes)
+        return nullptr;
+
+    auto* cached = getOrCreateCachedShapedTextAndDisplayList(run, fontCascade);
+    return cached ? &cached->textShapingResult : nullptr;
+}
+
+TextShapingResultAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedTextAndDisplayList(const TextRun& run, const FontCascade& fontCascade)
+{
+    if (!isMainThread())
+        return nullptr;
+
+    // Expansion distributes extra space across glyphs in the presence of expansion
+    if (run.expansion())
         return nullptr;
 
     // FIXME: TextMeasurementCache callers use the pattern of "adding" an empty entry as a way to perform a search with the same constraints that ::add enforces (no letter-spacing, no word-spacing, etc). We should properly encapsulate these requirements in both the ::add method and a dedicated ::find method.

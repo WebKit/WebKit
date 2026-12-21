@@ -33,6 +33,7 @@
 #include "CommonVM.h"
 #include "FontCascade.h"
 #include "FontSelector.h"
+#include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "Page.h"
 #include "ResourceUsageThread.h"
@@ -98,32 +99,32 @@ private:
 
         FloatPoint position = { 10, 20 };
         auto string =  makeString("CPU: "_s, cpuUsageString(gData.cpu));
-        m_textFont.drawText(context, TextRun(string), position);
+        GlyphPainter::drawText(context, m_textFont, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         string = makeString("Memory: "_s, formatByteNumber(gData.totalDirtySize));
-        m_textFont.drawText(context, TextRun(string), position);
+        GlyphPainter::drawText(context, m_textFont, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         string = makeString("External: "_s, formatByteNumber(gData.totalExternalSize));
-        m_textFont.drawText(context, TextRun(string), position);
+        GlyphPainter::drawText(context, m_textFont, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         string = makeString("GC Heap: "_s, formatByteNumber(gData.categories[MemoryCategory::GCHeap].dirtySize));
-        m_textFont.drawText(context, TextRun(string), position);
+        GlyphPainter::drawText(context, m_textFont, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         string = makeString("GC owned: "_s, formatByteNumber(gData.categories[MemoryCategory::GCOwned].dirtySize));
-        m_textFont.drawText(context, TextRun(string), position);
+        GlyphPainter::drawText(context, m_textFont, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         MonotonicTime now = MonotonicTime::now();
         string = makeString("Eden GC: "_s, gcTimerString(gData.timeOfNextEdenCollection, now));
-        m_textFont.drawText(context, TextRun(string), position);
+        GlyphPainter::drawText(context, m_textFont, TextRun(string), position);
         position.move(0, gFontSize + 2);
 
         string = makeString("Full GC: "_s, gcTimerString(gData.timeOfNextFullCollection, now));
-        m_textFont.drawText(context, TextRun(string), position);
+        GlyphPainter::drawText(context, m_textFont, TextRun(string), position);
         position.move(0, gFontSize + 2);
     }
 

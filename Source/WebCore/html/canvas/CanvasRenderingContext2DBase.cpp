@@ -72,6 +72,7 @@
 #include "FontCascadeInlines.h"
 #include "GeometryUtilities.h"
 #include "GlyphBuffer.h"
+#include "GlyphPainter.h"
 #include "Gradient.h"
 #include "GraphicsClient.h"
 #include "HTMLCanvasElement.h"
@@ -828,9 +829,9 @@ float CanvasRenderingContext2DBase::FontProxy::width(const TextRun& textRun, Gly
     return m_font.width(textRun, overflow);
 }
 
-void CanvasRenderingContext2DBase::FontProxy::drawBidiText(GraphicsContext& context, const TextRun& run, const FloatPoint& point, FontCascade::CustomFontNotReadyAction action) const
+void CanvasRenderingContext2DBase::FontProxy::drawBidiText(GraphicsContext& context, const TextRun& run, const FloatPoint& point, FontCascadeCustomFontNotReadyAction action) const
 {
-    m_font.drawBidiText(context, run, point, action);
+    GlyphPainter::drawBidiText(context, m_font, run, point, action);
 }
 
 void CanvasRenderingContext2DBase::realizeSaves()
@@ -3626,7 +3627,7 @@ void CanvasRenderingContext2DBase::drawTextUnchecked(const TextRun& textRun, dou
 
         RefPtr fonts = fontCascade.fonts();
         ASSERT(fonts);
-        return fonts->getOrCreateCachedShapedText(textRun, fontCascade, 0, std::nullopt, ForTextEmphasis::No);
+        return fonts->getOrCreateCachedShapedTextAndDisplayList(textRun, fontCascade);
     }();
 
     float fontWidth = cachedShapedText ? cachedShapedText->textShapingResult.width : fontCascade.width(textRun);
@@ -3656,7 +3657,7 @@ void CanvasRenderingContext2DBase::drawTextUnchecked(const TextRun& textRun, dou
     bool cachedDisplayListNeedsStateSave = false;
     // Any shadow could add display list items to draw glyphs a 2nd time with different context attributes.
     if (cachedShapedText && !cachedShapedText->displayList && !cachedShapedText->textShapingResult.glyphBuffer.isEmpty() && !c->dropShadow()) {
-        cachedShapedText->displayList = fontCascade.displayListForGlyphBuffer(*c, cachedShapedText->textShapingResult.glyphBuffer, FontCascade::CustomFontNotReadyAction::UseFallbackIfFontNotReady);
+        cachedShapedText->displayList = GlyphPainter::displayListForGlyphBuffer(*c, fontCascade, cachedShapedText->textShapingResult.glyphBuffer, FontCascadeCustomFontNotReadyAction::UseFallbackIfFontNotReady);
 
         if (cachedShapedText->displayList) {
             for (auto& item : cachedShapedText->displayList->items()) {
@@ -3685,11 +3686,11 @@ void CanvasRenderingContext2DBase::drawTextUnchecked(const TextRun& textRun, dou
                     }
                 } else {
                     FloatPoint startPoint = point + WebCore::size(glyphBuffer.initialAdvance());
-                    fontCascade.drawGlyphBuffer(context, glyphBuffer, startPoint, FontCascade::CustomFontNotReadyAction::UseFallbackIfFontNotReady);
+                    GlyphPainter::drawGlyphBuffer(context, fontCascade, glyphBuffer, startPoint, FontCascadeCustomFontNotReadyAction::UseFallbackIfFontNotReady);
                 }
             }
         } else
-            fontProxy->drawBidiText(context, textRun, point, FontCascade::CustomFontNotReadyAction::UseFallbackIfFontNotReady);
+            fontProxy->drawBidiText(context, textRun, point, FontCascadeCustomFontNotReadyAction::UseFallbackIfFontNotReady);
     };
 
 #if USE(CG)

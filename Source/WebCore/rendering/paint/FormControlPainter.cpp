@@ -35,6 +35,7 @@
 #include "FileList.h"
 #include "FontCascadeInlines.h"
 #include "FrameSelection.h"
+#include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "HTMLInputElement.h"
 #include "HTMLSelectElement.h"
@@ -206,7 +207,7 @@ void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox
     }
 
     // Draw the item text
-    itemFont.drawBidiText(paintInfo.context(), textRun, roundedIntPoint(isHorizontalWritingMode ? r.location() : r.maxXMinYCorner()));
+    GlyphPainter::drawBidiText(paintInfo.context(), itemFont, textRun, roundedIntPoint(isHorizontalWritingMode ? r.location() : r.maxXMinYCorner()));
 }
 
 void FormControlPainter::paintListBoxItemBackground(const RenderListBox& listBox, PaintInfo& paintInfo, const LayoutPoint& paintOffset, int listIndex)
@@ -347,7 +348,7 @@ void FormControlPainter::paintFileUploadControl(const DisplayIterator::BlockBox&
                 paintInfo.context().translate(-textOrigin);
             }
 
-            font.drawBidiText(paintInfo.context(), textRun, textOrigin);
+            GlyphPainter::drawBidiText(paintInfo.context(), font, textRun, textOrigin);
         }
 
         if (control->inputElement().icon()) {

@@ -56,6 +56,7 @@ class GraphicsContext;
 class IntRect;
 class MixedFontGlyphPage;
 
+struct TextShapingResult;
 struct TextShapingResultAndDisplayList;
 
 struct GlyphOverflow {
@@ -154,8 +155,10 @@ public:
     >;
     ShapedTextCache& shapedTextCache() LIFETIME_BOUND { return m_shapedTextCache; }
     const ShapedTextCache& shapedTextCache() const LIFETIME_BOUND { return m_shapedTextCache; }
+    void clearShapedTextCache();
 
-    TextShapingResultAndDisplayList* getOrCreateCachedShapedText(const TextRun&, const FontCascade&, unsigned from, std::optional<unsigned> to, ForTextEmphasis);
+    const TextShapingResult* getOrCreateCachedShapedText(const TextRun&, const FontCascade&, unsigned from, unsigned to, ForTextEmphasis);
+    TextShapingResultAndDisplayList* getOrCreateCachedShapedTextAndDisplayList(const TextRun&, const FontCascade&);
 
     using CharacterAdvancesCache = TextMeasurementCache<
         CharacterAdvancesCacheEntry,

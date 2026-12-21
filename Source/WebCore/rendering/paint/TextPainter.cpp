@@ -28,6 +28,7 @@
 #include "FilterOperations.h"
 #include "FontCascade.h"
 #include "FontCascadeInlines.h"
+#include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "InlineDisplayBox.h"
 #include "InlineIteratorTextBox.h"
@@ -129,9 +130,9 @@ void TextPainter::paintTextOrEmphasisMarks(const FontCascade& font, const TextRu
 
     RefPtr glyphDisplayList = WTF::move(m_glyphDisplayList);
     if (!emphasisMark.isEmpty())
-        font.drawEmphasisMarks(m_context, textRun, emphasisMark, textOrigin + FloatSize(0, emphasisMarkOffset), startOffset, endOffset);
+        GlyphPainter::drawEmphasisMarks(m_context, font, textRun, emphasisMark, textOrigin + FloatSize(0, emphasisMarkOffset), startOffset, endOffset);
     else if (startOffset || endOffset < textRun.length() || !glyphDisplayList)
-        font.drawText(m_context, textRun, textOrigin, startOffset, endOffset);
+        GlyphPainter::drawText(m_context, font, textRun, textOrigin, startOffset, endOffset);
     else {
         bool needsStateSave = false;
         for (auto& item : glyphDisplayList->items()) {

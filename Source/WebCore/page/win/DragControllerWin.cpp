@@ -37,6 +37,7 @@
 
 #if USE(CAIRO)
 #include "FontCascade.h"
+#include "GlyphPainter.h"
 #include "GraphicsContextCairo.h"
 #include "HWndDC.h"
 #include "StringTruncator.h"
@@ -138,9 +139,9 @@ static void drawTextAtPoint(GraphicsContext& context, const String& text, const 
 
     context.setFillColor(color);
     if (isOneLeftToRightRun(run))
-        font.drawText(context, run, point);
+        GlyphPainter::drawText(context, font, run, point);
     else
-        font.drawBidiText(context, run, point);
+        GlyphPainter::drawBidiText(context, font, run, point);
 
     if (underlinedIndex >= 0) {
         RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(underlinedIndex < static_cast<int>(text.length()));

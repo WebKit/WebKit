@@ -35,6 +35,7 @@
 #include "FontCascadeDescription.h"
 #include "FontCascadeInlines.h"
 #include "FontSelector.h"
+#include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "Path.h"
 #include "TextRun.h"
@@ -379,7 +380,7 @@ Path InspectorOverlayLabel::draw(GraphicsContext& context, float maximumLineWidt
         }
 
         context.setFillColor(computedContentRun.textColor);
-        font.drawText(context, computedContentRun.textRun, textPosition + FloatPoint(xOffset, yOffset));
+        GlyphPainter::drawText(context, font, computedContentRun.textRun, textPosition + FloatPoint(xOffset, yOffset));
 
         xOffset += computedContentRun.computedWidth;
     }

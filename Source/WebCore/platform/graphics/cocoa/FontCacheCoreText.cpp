@@ -796,7 +796,7 @@ RefPtr<Font> FontCache::systemFallbackForCharacterCluster(const FontDescription&
     if (!result)
         return lastResortFallbackFont(description);
 
-    // FontCascade::drawGlyphBuffer() requires that there are no duplicate Font objects which refer to the same thing. This is enforced in
+    // GlyphPainter::drawGlyphBuffer() requires that there are no duplicate Font objects which refer to the same thing. This is enforced in
     // FontCache::fontForPlatformData(), where our equality check is based on hashing the FontPlatformData, whose hash includes the raw CoreText
     // font pointer.
     RetainPtr substituteFont = m_fallbackFonts.add(result).iterator->get();
