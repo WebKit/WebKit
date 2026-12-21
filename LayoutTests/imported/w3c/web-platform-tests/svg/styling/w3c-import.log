@@ -169,3 +169,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/use-element-web-animations-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/use-element-web-animations.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/styling/vector-effect-invalid.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/white-space-presentation-attribute-cascade.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/white-space-presentation-attribute-dynamic.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/white-space-presentation-attribute-inheritance.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/white-space-presentation-attribute-text-layout.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/white-space-presentation-attribute-values.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/styling/white-space-presentation-attribute-xml-space.html

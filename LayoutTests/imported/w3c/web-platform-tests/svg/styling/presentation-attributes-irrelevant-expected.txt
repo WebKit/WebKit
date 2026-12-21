@@ -55,7 +55,7 @@ PASS transform-origin presentation attribute supported on an irrelevant element
 PASS unicode-bidi presentation attribute supported on an irrelevant element
 PASS vector-effect presentation attribute supported on an irrelevant element
 PASS visibility presentation attribute supported on an irrelevant element
-FAIL white-space presentation attribute supported on an irrelevant element assert_true: Presentation attribute white-space="pre" should be supported on rect element expected true got false
+PASS white-space presentation attribute supported on an irrelevant element
 PASS word-spacing presentation attribute supported on an irrelevant element
 PASS writing-mode presentation attribute supported on an irrelevant element
 

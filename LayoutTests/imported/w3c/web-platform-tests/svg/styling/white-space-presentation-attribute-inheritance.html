@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG white-space presentation attribute: inheritance and tspan</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes">
+<link rel="help" href="https://drafts.csswg.org/css-text-4/#white-space-property">
+<meta name="assert" content="The value set by the white-space presentation attribute is inherited like the CSS property, and the attribute also applies on tspan.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><g white-space="pre"><rect id="rect-in-g" width="20" height="20"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text x="4" y="24" font-family="monospace" font-size="20" white-space="pre">a <tspan id="tspan-inherits">b</tspan></text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text x="4" y="24" font-family="monospace" font-size="20">a <tspan id="tspan-attribute" white-space="pre">b</tspan></text></svg>
+<script>
+function checkComputed(id, expected, description) {
+  test(() => {
+    assert_equals(getComputedStyle(document.getElementById(id)).whiteSpace, expected);
+  }, description);
+}
+
+checkComputed("rect-in-g", "pre", 'rect inherits white-space from a g with white-space="pre"');
+checkComputed("tspan-inherits", "pre", 'tspan inherits white-space from a text with white-space="pre"');
+checkComputed("tspan-attribute", "pre", 'white-space="pre" on tspan computes to pre');
+</script>

@@ -63,7 +63,7 @@ FAIL transform presentation attribute supported on a relevant element assert_tru
 PASS unicode-bidi presentation attribute supported on a relevant element
 PASS vector-effect presentation attribute supported on a relevant element
 PASS visibility presentation attribute supported on a relevant element
-FAIL white-space presentation attribute supported on a relevant element assert_true: Presentation attribute white-space="pre" should be supported on text element expected true got false
+PASS white-space presentation attribute supported on a relevant element
 PASS width presentation attribute supported on a relevant element
 PASS word-spacing presentation attribute supported on a relevant element
 PASS writing-mode presentation attribute supported on a relevant element

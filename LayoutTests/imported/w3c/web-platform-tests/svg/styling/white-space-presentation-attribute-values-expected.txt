@@ -1,0 +1,24 @@
+
+a b
+
+a b
+ a b
+
+a b
+
+a b
+
+a b
+
+PASS white-space="pre" on rect computes to pre
+PASS white-space="pre" on text computes to pre
+PASS white-space="pre-wrap" on text computes to pre-wrap
+PASS white-space="pre-line" on text computes to pre-line
+PASS white-space="nowrap" on text computes to nowrap
+PASS white-space="normal" on text computes to normal
+PASS white-space="pre" on linearGradient computes to pre
+PASS invalid white-space value on rect is ignored
+PASS white-space="PRE" on text computes to pre
+PASS white-space="pre" on rect sets white-space-collapse to preserve
+PASS white-space="pre" on rect sets text-wrap-mode to nowrap
+

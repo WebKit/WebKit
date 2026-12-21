@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG white-space presentation attribute: cascade order</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/styling.html#UAStyleSheet">
+<meta name="assert" content="The white-space presentation attribute is author level with specificity 0: the style attribute and author rules override it, and it overrides the xml:space rule of the user agent style sheet whatever the attribute order.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="style-attribute" x="4" y="24" font-family="monospace" font-size="20" white-space="pre" style="white-space: normal">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><style>.r12 { white-space: pre-line }</style><text id="author-rule" x="4" y="24" font-family="monospace" font-size="20" class="r12" white-space="pre">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="xml-space-first" x="4" y="24" font-family="monospace" font-size="20" xml:space="preserve" white-space="normal">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="white-space-first" x="4" y="24" font-family="monospace" font-size="20" white-space="normal" xml:space="preserve">a b</text></svg>
+<script>
+function checkComputed(id, expected, description) {
+  test(() => {
+    assert_equals(getComputedStyle(document.getElementById(id)).whiteSpace, expected);
+  }, description);
+}
+
+checkComputed("style-attribute", "normal", "style attribute overrides the white-space presentation attribute");
+checkComputed("author-rule", "pre-line", "author style rule overrides the white-space presentation attribute");
+checkComputed("xml-space-first", "normal", 'white-space presentation attribute overrides xml:space="preserve" written before it');
+checkComputed("white-space-first", "normal", 'white-space presentation attribute overrides xml:space="preserve" written after it');
+</script>
