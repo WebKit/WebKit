@@ -1281,7 +1281,7 @@ static RetainPtr<NSArray<NSDictionary<NSString *, NSString *> *>> devicesForTest
 - (void)_isLayerTreeFrozenForFrame:(_WKFrameHandle *)frameHandle completionHandler:(void (^)(BOOL frozen))completionHandler
 {
     RefPtr pageForTesting = _page->pageForTesting();
-    auto frameID = frameHandle->_frameHandle->frameID();
+    auto frameID = frameHandle._frameHandle.frameID();
     if (!pageForTesting || !frameID)
         return completionHandler(NO);
 
@@ -1347,14 +1347,14 @@ static RetainPtr<NSArray<NSDictionary<NSString *, NSString *> *>> devicesForTest
     printInfo.pageSetupScaleFactor = 1;
     printInfo.availablePaperWidth = 612;
     printInfo.availablePaperHeight = 792;
-    _page->computePagesForPrinting(*handle->_frameHandle->frameID(), printInfo, [completionHandler = makeBlockPtr(completionHandler)] (const Vector<WebCore::IntRect>&, double, const WebCore::FloatBoxExtent&) {
+    _page->computePagesForPrinting(*handle._frameHandle.frameID(), printInfo, [completionHandler = makeBlockPtr(completionHandler)](const Vector<WebCore::IntRect>&, double, const WebCore::FloatBoxExtent&) {
         completionHandler();
     });
 }
 
 - (NSData *)_drawPagesToPDFSynchronouslyForTesting:(_WKFrameHandle *)handle pageCount:(NSUInteger)pageCount
 {
-    RefPtr frame = WebKit::WebFrameProxy::webFrame(*handle->_frameHandle->frameID());
+    RefPtr frame = WebKit::WebFrameProxy::webFrame(*handle._frameHandle.frameID());
     if (!frame)
         return nil;
 
@@ -1969,7 +1969,7 @@ static RetainPtr<NSArray<NSDictionary<NSString *, NSString *> *>> devicesForTest
     RefPtr<WebKit::WebProcessProxy> process;
 
     if (frameHandle) {
-        auto frameID = frameHandle->_frameHandle.get() ? frameHandle->_frameHandle->frameID() : std::nullopt;
+        auto frameID = frameHandle._frameHandle.frameID();
         if (!frameID)
             return @"standard";
 

@@ -606,7 +606,7 @@ static void dumpUIView(TextStream& ts, UIView *view, bool traverse)
 - (void)_screenIsBeingCapturedForFrame:(_WKFrameHandle *)frameHandle completionHandler:(void (^)(BOOL))completionHandler
 {
     RefPtr pageForTesting = _page->pageForTesting();
-    auto frameID = frameHandle->_frameHandle->frameID();
+    auto frameID = frameHandle._frameHandle.frameID();
     if (!pageForTesting || !frameID)
         return completionHandler(NO);
 

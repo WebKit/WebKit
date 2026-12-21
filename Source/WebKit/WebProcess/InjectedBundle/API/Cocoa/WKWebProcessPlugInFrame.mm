@@ -62,7 +62,7 @@
 
 + (instancetype)lookUpFrameFromHandle:(_WKFrameHandle *)handle
 {
-    auto frameID = handle->_frameHandle->frameID();
+    auto frameID = handle._frameHandle.frameID();
     SUPPRESS_UNCOUNTED_ARG return wrapper(frameID ? WebKit::WebProcess::singleton().webFrame(*frameID) : nullptr);
 }
 

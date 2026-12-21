@@ -27,7 +27,6 @@
 
 #import "APIFrameHandle.h"
 #import "WKObject.h"
-#import <wtf/AlignedStorage.h>
 
 namespace WebKit {
 
@@ -37,8 +36,8 @@ template<> struct WrapperTraits<API::FrameHandle> {
 
 }
 
-@interface _WKFrameHandle () <WKObject> {
-@package
-    AlignedStorage<API::FrameHandle> _frameHandle;
-}
+@interface _WKFrameHandle () <WKObject>
+
+@property (nonatomic, readonly) API::FrameHandle& _frameHandle;
+
 @end

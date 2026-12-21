@@ -201,8 +201,8 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKResourceLoadInfo);
 
     WebKit::ResourceLoadInfo info {
         ObjectIdentifier<WebKit::NetworkResourceLoadIdentifierType>(resourceLoadID.get().unsignedLongLongValue),
-        frame->_frameHandle->frameID(),
-        parentFrame ? parentFrame->_frameHandle->frameID() : std::nullopt,
+        [frame _frameHandle].frameID(),
+        parentFrame ? [parentFrame _frameHandle].frameID() : std::nullopt,
         documentID ? WTF::UUID::fromNSUUID(documentID.get()) : std::nullopt,
         originalURL.get(),
         originalHTTPMethod.get(),

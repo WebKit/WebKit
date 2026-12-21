@@ -29,9 +29,12 @@
 #import "WKObject.h"
 #import <WebCore/ResourceRequest.h>
 #import <WebCore/SecurityOrigin.h>
+#import <wtf/AlignedStorage.h>
 #import <wtf/RefPtr.h>
 
-@implementation WKSecurityOrigin
+@implementation WKSecurityOrigin {
+    AlignedStorage<API::SecurityOrigin> _securityOrigin;
+}
 
 WK_OBJECT_DISABLE_DISABLE_KVC_IVAR_ACCESS;
 
@@ -78,6 +81,11 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKSecurityOrigin);
     auto otherOrigin = WebCore::SecurityOrigin::create(URL { url });
 
     return thisOrigin->isSameSiteAs(otherOrigin.get());
+}
+
+- (API::SecurityOrigin&)_securityOrigin
+{
+    return *_securityOrigin;
 }
 
 #pragma mark WKObject protocol implementation

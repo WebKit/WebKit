@@ -25,7 +25,6 @@
 
 #import "APISecurityOrigin.h"
 #import <WebKit/WKSecurityOrigin.h>
-#import <wtf/AlignedStorage.h>
 
 namespace WebKit {
 
@@ -35,8 +34,8 @@ template<> struct WrapperTraits<API::SecurityOrigin> {
 
 }
 
-@interface WKSecurityOrigin () <WKObject> {
-@package
-    AlignedStorage<API::SecurityOrigin> _securityOrigin;
-}
+@interface WKSecurityOrigin () <WKObject>
+
+@property (nonatomic, readonly) API::SecurityOrigin& _securityOrigin;
+
 @end

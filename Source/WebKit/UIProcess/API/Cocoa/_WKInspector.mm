@@ -183,7 +183,7 @@ private:
 {
     if (!handle)
         return;
-    auto frameID = handle->_frameHandle->frameID();
+    auto frameID = handle._frameHandle.frameID();
     if (!frameID)
         return;
     protect(*_inspector)->showMainResourceForFrame(*frameID);

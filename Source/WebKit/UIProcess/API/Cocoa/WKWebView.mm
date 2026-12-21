@@ -1569,8 +1569,8 @@ NODELETE static WKMediaPlaybackState toWKMediaPlaybackState(WebKit::MediaPlaybac
     auto handler = adoptNS([completionHandler copy]);
 
     std::optional<WebCore::FrameIdentifier> frameID;
-    if (frame && frame._handle && frame._handle->_frameHandle->frameID())
-        frameID = frame._handle->_frameHandle->frameID();
+    if (frame && frame._handle && frame._handle._frameHandle.frameID())
+        frameID = frame._handle._frameHandle.frameID();
 
     // Skip walking the arguments when the target frame is already gone.
     if (frameID && !WebKit::WebFrameProxy::webFrame(frameID)) {
@@ -4624,7 +4624,7 @@ FOR_EACH_PRIVATE_WKCONTENTVIEW_ACTION(FORWARD_ACTION_TO_WKCONTENTVIEW)
 
 - (void)_frameInfoFromHandle:(_WKFrameHandle *)handle completionHandler:(void (^)(WKFrameInfo *))completionHandler
 {
-    auto frameID = handle->_frameHandle->frameID();
+    auto frameID = handle._frameHandle.frameID();
     if (!frameID)
         return completionHandler(nil);
     RefPtr frame = WebKit::WebFrameProxy::webFrame(*frameID);
@@ -5811,7 +5811,7 @@ static void convertAndAddHighlight(Vector<Ref<WebCore::SharedMemory>>& buffers, 
 - (void)_getPDFFirstPageSizeInFrame:(_WKFrameHandle *)frame completionHandler:(void(^)(CGSize))completionHandler
 {
     THROW_IF_SUSPENDED;
-    auto frameID = frame->_frameHandle->frameID();
+    auto frameID = frame._frameHandle.frameID();
     if (!frameID)
         return completionHandler({ });
     _page->getPDFFirstPageSize(*frameID, [completionHandler = makeBlockPtr(completionHandler)](WebCore::FloatSize size) {
@@ -6320,8 +6320,8 @@ NODELETE static inline OptionSet<WebCore::LayoutMilestone> layoutMilestones(_WKR
     THROW_IF_SUSPENDED;
 
     std::optional<WebCore::FrameIdentifier> frameID;
-    if (frame && frame._handle && frame._handle->_frameHandle->frameID())
-        frameID = frame._handle->_frameHandle->frameID();
+    if (frame && frame._handle && frame._handle._frameHandle.frameID())
+        frameID = frame._handle._frameHandle.frameID();
 
     if (!frameID) {
         NSDictionary *userInfo = @{ NSLocalizedDescriptionKey : @"Frame no longer exists." };
@@ -6349,8 +6349,8 @@ NODELETE static inline OptionSet<WebCore::LayoutMilestone> layoutMilestones(_WKR
     THROW_IF_SUSPENDED;
 
     std::optional<WebCore::FrameIdentifier> rootFrameID;
-    if (rootFrame && rootFrame._handle && rootFrame._handle->_frameHandle->frameID())
-        rootFrameID = rootFrame._handle->_frameHandle->frameID();
+    if (rootFrame && rootFrame._handle && rootFrame._handle._frameHandle.frameID())
+        rootFrameID = rootFrame._handle._frameHandle.frameID();
 
     if (!rootFrameID) {
         NSDictionary *userInfo = @{ NSLocalizedDescriptionKey : @"Root frame no longer exists." };
@@ -6374,7 +6374,7 @@ NODELETE static inline OptionSet<WebCore::LayoutMilestone> layoutMilestones(_WKR
         if (!handle)
             continue;
 
-        if (auto frameID = handle->_frameHandle->frameID())
+        if (auto frameID = [handle _frameHandle].frameID())
             targetFrameIDs.add(*frameID);
     }
 
@@ -7212,7 +7212,7 @@ NODELETE static inline OptionSet<WebKit::FindOptions> toFindOptions(_WKFindOptio
     if (!name)
         return;
 
-    WebKit::WebProcessProxy::permissionChanged(*name, origin->_securityOrigin->securityOrigin());
+    WebKit::WebProcessProxy::permissionChanged(*name, origin._securityOrigin.securityOrigin());
 }
 
 - (NSURL *)_requiredWebExtensionBaseURL

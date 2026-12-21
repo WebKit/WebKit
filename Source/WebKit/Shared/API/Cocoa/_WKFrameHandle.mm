@@ -28,9 +28,12 @@
 
 #import "WKObject.h"
 #import <WebCore/FrameIdentifier.h>
+#import <wtf/AlignedStorage.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
-@implementation _WKFrameHandle
+@implementation _WKFrameHandle {
+    AlignedStorage<API::FrameHandle> _frameHandle;
+}
 
 WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKFrameHandle);
 
@@ -61,6 +64,11 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(_WKFrameHandle);
 - (uint64_t)frameID
 {
     return _frameHandle->frameID() ? _frameHandle->frameID()->toUInt64() : 0;
+}
+
+- (API::FrameHandle&)_frameHandle
+{
+    return *_frameHandle;
 }
 
 #pragma mark NSCopying protocol implementation

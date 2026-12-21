@@ -1310,7 +1310,7 @@ static UIEdgeInsets edgeInsetsBetween(CGRect outerRect, CGRect innerRect)
     ASSERT(isMainRunLoop());
 
     if (_WKFrameHandle *handle = printFormatter.frameToPrint)
-        return handle->_frameHandle->frameID();
+        return handle._frameHandle.frameID();
 
     if (auto mainFrame = _page->mainFrame())
         return mainFrame->frameID();
