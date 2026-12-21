@@ -56,7 +56,9 @@ struct _WPEDRMDevice {
 };
 G_DEFINE_BOXED_TYPE(WPEDRMDevice, wpe_drm_device, wpe_drm_device_ref, wpe_drm_device_unref)
 
-// If deviceFilename is nullpr, it returns the first device having a render node if found or the first device.
+// If deviceFilename is nullptr, it returns the first device having a primary and a render node if found, then the
+// first device having only a render node, which is the case in containers that only get the render node of the GPU,
+// and then the first device having only a primary node.
 GRefPtr<WPEDRMDevice> wpeDRMDeviceCreateForDevice(const char* deviceFilename)
 {
 #if USE(LIBDRM)
@@ -68,22 +70,29 @@ GRefPtr<WPEDRMDevice> wpeDRMDeviceCreateForDevice(const char* deviceFilename)
 
     unsigned primaryNodesCount = 0;
     GRefPtr<WPEDRMDevice> drmDevice;
+    GRefPtr<WPEDRMDevice> renderOnlyDevice;
     for (int i = 0; i < numDevices; ++i) {
         drmDevicePtr device = devices[i];
         bool hasPrimaryNode = device->available_nodes & (1 << DRM_NODE_PRIMARY);
-        if (!hasPrimaryNode)
-            continue;
-
         bool hasRenderNode = device->available_nodes & (1 << DRM_NODE_RENDER);
-        const char* primaryNode = device->nodes[DRM_NODE_PRIMARY];
         WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+        const char* primaryNode = hasPrimaryNode ? device->nodes[DRM_NODE_PRIMARY] : nullptr;
         const char* renderNode = hasRenderNode ? device->nodes[DRM_NODE_RENDER] : nullptr;
         WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+        if (!primaryNode && !renderNode)
+            continue;
+
         if (deviceFilename) {
             if (!g_strcmp0(deviceFilename, primaryNode) || !g_strcmp0(deviceFilename, renderNode)) {
                 drmDevice = adoptGRef(wpe_drm_device_new(primaryNode, renderNode));
                 break;
             }
+            continue;
+        }
+
+        if (!primaryNode) {
+            if (!renderOnlyDevice)
+                renderOnlyDevice = adoptGRef(wpe_drm_device_new(nullptr, renderNode));
             continue;
         }
 
@@ -100,8 +109,14 @@ GRefPtr<WPEDRMDevice> wpeDRMDeviceCreateForDevice(const char* deviceFilename)
     }
     drmFreeDevices(devices.data(), numDevices);
 
-    if (!deviceFilename && drmDevice && primaryNodesCount > 1)
-        g_warning("Infered DRM device (%s) using libdrm but multiple were found, you can override this with WPE_DRM_DEVICE", wpe_drm_device_get_primary_node(drmDevice.get()));
+    // A device having only a primary node, like simpledrm, can't render, so a device having only a render node is better.
+    if (renderOnlyDevice && (!drmDevice || !wpe_drm_device_get_render_node(drmDevice.get())))
+        drmDevice = WTF::move(renderOnlyDevice);
+
+    if (!deviceFilename && drmDevice && primaryNodesCount > 1) {
+        const char* node = wpe_drm_device_get_primary_node(drmDevice.get());
+        g_warning("Infered DRM device (%s) using libdrm but multiple were found, you can override this with WPE_DRM_DEVICE", node ? node : wpe_drm_device_get_render_node(drmDevice.get()));
+    }
 
     return drmDevice;
 #else
@@ -112,16 +127,18 @@ GRefPtr<WPEDRMDevice> wpeDRMDeviceCreateForDevice(const char* deviceFilename)
 
 /**
  * wpe_drm_device_new:
- * @primary_node: the filename of the primary node
+ * @primary_node: (nullable): the filename of the primary node, or %NULL
  * @render_node: (nullable): the filename of the render node, or %NULL
  *
  * Create a new #WPEDRMDevice for the given @primary_node and @render_node.
+ * At least one of @primary_node and @render_node must be given: a device
+ * without a primary node can be used for rendering, but not for display.
  *
  * Returns: (transfer full): a new #WPEDRMDevice
  */
 WPEDRMDevice* wpe_drm_device_new(const char* primaryNode, const char *renderNode)
 {
-    g_return_val_if_fail(primaryNode, nullptr);
+    g_return_val_if_fail(primaryNode || renderNode, nullptr);
 
     auto* device = static_cast<WPEDRMDevice*>(fastMalloc(sizeof(WPEDRMDevice)));
     new (device) WPEDRMDevice(primaryNode, renderNode);
@@ -172,7 +189,7 @@ void wpe_drm_device_unref(WPEDRMDevice* device)
  *
  * Get the filename of primary node of @device.
  *
- * Returns: (transfer none): the filename of primary node.
+ * Returns: (transfer none) (nullable): the filename of primary node or %NULL
  */
 const char* wpe_drm_device_get_primary_node(WPEDRMDevice* device)
 {

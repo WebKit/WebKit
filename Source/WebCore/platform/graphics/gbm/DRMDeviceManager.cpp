@@ -65,6 +65,9 @@ RefPtr<GBMDevice> DRMDeviceManager::mainGBMDevice(NodeType nodeType) const
         // Fallback to primary node.
     }
 
+    if (m_mainDevice.device.primaryNode.isNull())
+        return nullptr;
+
     if (!m_mainDevice.gbmPrimaryNode)
         m_mainDevice.gbmPrimaryNode = GBMDevice::create(m_mainDevice.device.primaryNode);
     return *m_mainDevice.gbmPrimaryNode;
@@ -73,10 +76,16 @@ RefPtr<GBMDevice> DRMDeviceManager::mainGBMDevice(NodeType nodeType) const
 RefPtr<GBMDevice> DRMDeviceManager::gbmDevice(const DRMDevice& device, NodeType nodeType) const
 {
     RELEASE_ASSERT(m_mainDevice.isInitialized);
-    if (device.primaryNode == m_mainDevice.device.primaryNode)
+    if (device.primaryNode.isNull() ? device.renderNode == m_mainDevice.device.renderNode : device.primaryNode == m_mainDevice.device.primaryNode)
         return mainGBMDevice(nodeType);
 
-    return GBMDevice::create(nodeType == NodeType::Render && !device.renderNode.isNull() ? device.renderNode : device.primaryNode);
+    if (nodeType == NodeType::Render && !device.renderNode.isNull())
+        return GBMDevice::create(device.renderNode);
+
+    if (device.primaryNode.isNull())
+        return nullptr;
+
+    return GBMDevice::create(device.primaryNode);
 }
 
 } // namespace WebCore
