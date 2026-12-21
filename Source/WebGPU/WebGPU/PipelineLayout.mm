@@ -386,7 +386,7 @@ NSString* PipelineLayout::errorValidatingBindGroupCompatibility(const PipelineLa
         if (!setBindGroupLayout)
             return [NSString stringWithFormat:@"can not find bind group in set bind groups for bindGroup index %zu", bindGroupIndex];
 
-        auto& pipelineBindGroupLayout = bindGroupLayouts[bindGroupIndex];
+        Ref pipelineBindGroupLayout = bindGroupLayouts[bindGroupIndex];
         if (NSString* error = pipelineBindGroupLayout->errorValidatingBindGroupCompatibility(*setBindGroupLayout))
             return error;
     }

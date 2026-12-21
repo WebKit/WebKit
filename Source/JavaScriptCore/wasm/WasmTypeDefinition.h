@@ -597,7 +597,7 @@ public:
     {
         for (const TypeSlot& slot : m_signature) {
             if (slot.rttAnchor)
-                cb(slot.rttAnchor.get());
+                cb(protect(slot.rttAnchor).get());
         }
     }
 
@@ -663,7 +663,7 @@ public:
     {
         for (const StructFieldEntry& entry : m_fields) {
             if (entry.rttAnchor)
-                cb(entry.rttAnchor.get());
+                cb(protect(entry.rttAnchor).get());
         }
     }
 

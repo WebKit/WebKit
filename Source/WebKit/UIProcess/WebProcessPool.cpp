@@ -410,14 +410,12 @@ WebProcessPool::~WebProcessPool()
 
     // Only remaining processes should be pre-warmed ones as other keep the process pool alive.
     while (!m_processes.isEmpty()) {
-        // FIXME: `process` gets destroyed manually during the call to `shutDown`, so we can't statically verify lifetime safety here. This needs a new design.
-        SUPPRESS_UNBORROWED_LOCAL auto& process = m_processes.first();
-
-        ASSERT(process->isPrewarmed());
+        ASSERT(m_processes.first()->isPrewarmed());
         // We need to be the only one holding a reference to the pre-warmed process so that it gets destroyed.
         // WebProcessProxies currently always expect to have a WebProcessPool.
-        ASSERT(process->hasOneRef());
+        ASSERT(m_processes.first()->hasOneRef());
 
+        Ref process = m_processes.first();
         process->shutDown();
     }
 }

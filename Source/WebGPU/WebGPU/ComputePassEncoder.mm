@@ -248,7 +248,7 @@ void ComputePassEncoder::executePreDispatchCommands(const Buffer* indirectBuffer
         m_isDeferringEncoding = true;
         m_deferredState = makeUnique<DeferredState>();
         for (auto& kvp : m_bindGroups)
-            m_deferredState->appendBindGroupResources(kvp.value);
+            m_deferredState->appendBindGroupResources(protect(kvp.value));
     }
 
     if (m_isDeferringEncoding) {

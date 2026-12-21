@@ -50,14 +50,14 @@ void AutomaticThreadCondition::notifyOne(const AbstractLocker& locker)
 {
     for (auto& thread : m_threads) {
         if (thread->isWaiting(locker)) {
-            thread->notify(locker);
+            protect(thread)->notify(locker);
             return;
         }
     }
 
     for (auto& thread : m_threads) {
         if (!thread->hasUnderlyingThread(locker)) {
-            thread->start(locker);
+            protect(thread)->start(locker);
             return;
         }
     }
@@ -71,9 +71,9 @@ void AutomaticThreadCondition::notifyAll(const AbstractLocker& locker)
 
     for (auto& thread : m_threads) {
         if (thread->isWaiting(locker))
-            thread->notify(locker);
+            protect(thread)->notify(locker);
         else if (!thread->hasUnderlyingThread(locker))
-            thread->start(locker);
+            protect(thread)->start(locker);
     }
 }
 

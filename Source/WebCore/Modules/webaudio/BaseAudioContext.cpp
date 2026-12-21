@@ -916,7 +916,7 @@ void BaseAudioContext::handleDirtyAudioSummingJunctions()
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isGraphOwner());
 
-    for (auto& junction : m_dirtySummingJunctions)
+    for (CheckedPtr junction : m_dirtySummingJunctions)
         junction->updateRenderingState();
 
     m_dirtySummingJunctions.clear();
@@ -926,7 +926,7 @@ void BaseAudioContext::handleDirtyAudioNodeOutputs()
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isGraphOwner());
 
-    for (auto& output : m_dirtyAudioNodeOutputs)
+    for (CheckedPtr output : m_dirtyAudioNodeOutputs)
         output->updateRenderingState();
 
     m_dirtyAudioNodeOutputs.clear();
@@ -985,7 +985,7 @@ void BaseAudioContext::processAutomaticPullNodes(size_t framesToProcess)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isAudioThread());
 
-    for (auto& node : borrow(m_renderingAutomaticPullNodes))
+    for (CheckedPtr node : borrow(m_renderingAutomaticPullNodes))
         node->processIfNecessary(framesToProcess);
 }
 

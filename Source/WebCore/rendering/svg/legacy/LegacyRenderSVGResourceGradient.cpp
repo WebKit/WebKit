@@ -103,8 +103,8 @@ GradientData* LegacyRenderSVGResourceGradient::gradientDataForRenderer(RenderEle
     if (!gradientTransform().isInvertible())
         return nullptr;
 
-    if (gradientData->invalidate(inputs)) {
-        gradientData->setGradient(buildGradient(style));
+    if (protect(gradientData)->invalidate(inputs)) {
+        protect(gradientData)->setGradient(buildGradient(style));
         ASSERT(gradientData->userspaceTransform().isIdentity());
 
         auto userspaceTransform = gradientData->userspaceTransform();
@@ -352,7 +352,7 @@ void LegacyRenderSVGResourceGradient::postApplyResource(RenderElement& renderer,
         Borrow gradientMap { m_gradientMap };
         auto gradientData = gradientMap->find(renderer);
         if (gradientData != gradientMap->end())
-            m_gradientApplier->postApplyResource(renderer, context, gradientData->value, gradientUnits(), gradientTransform(), resourceMode, path, shape);
+            m_gradientApplier->postApplyResource(renderer, context, protect(gradientData->value), gradientUnits(), gradientTransform(), resourceMode, path, shape);
     }
 
     m_gradientApplier = nullptr;

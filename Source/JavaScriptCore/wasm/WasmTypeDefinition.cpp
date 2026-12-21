@@ -876,26 +876,15 @@ void TypeInformation::tryCleanup()
     // Bacon-Rajan synchronous cycle collection. Snapshot -> trial-decrement
     // internal edges -> restore via BFS from roots -> sweep zeros.
 
-    auto forEachCandidateGroup = [&](auto&& cb) {
-        for (const auto& entry : info.m_canonicalRecursionGroups)
-            cb(entry.group.get());
-    };
-    auto forEachCandidateRTT = [&](auto&& cb) {
-        forEachCandidateGroup([&](auto& group) {
-            for (const auto& rtt : group.rtts())
-                cb(rtt.get());
-        });
-        for (const auto& entry : info.m_canonicalSingletonGroups)
-            cb(entry.rtt.get());
-    };
-
-    // Phase 1: snapshot refCount() into scratch.
-    forEachCandidateGroup([](const RTTGroup& group) {
-        group.setVirtualRefCount(group.refCount());
-    });
-    forEachCandidateRTT([](const RTT& rtt) {
-        rtt.setVirtualRefCount(rtt.refCount());
-    });
+    // Phase 1: snapshot refCount() into scratch. Nothing in this phase may take a reference, since the snapshot would
+    // count it. Later phases only use the scratch counts.
+    for (const auto& entry : info.m_canonicalRecursionGroups) {
+        entry.group->setVirtualRefCount(entry.group->refCount());
+        for (const auto& rtt : entry.group->rtts())
+            rtt->setVirtualRefCount(rtt->refCount());
+    }
+    for (const auto& entry : info.m_canonicalSingletonGroups)
+        entry.rtt->setVirtualRefCount(entry.rtt->refCount());
 
     auto decRTT = [](const RTT* tgt) {
         if (!tgt)
@@ -928,12 +917,12 @@ void TypeInformation::tryCleanup()
         decGroup(&group);
         for (const auto& rtt : group.rtts()) {
             decRTT(rtt.ptr());
-            decEdgesFromRTT(rtt.get());
+            decEdgesFromRTT(protect(rtt));
         }
     }
     for (const auto& entry : info.m_canonicalSingletonGroups) {
         decRTT(entry.rtt.ptr());
-        decEdgesFromRTT(entry.rtt.get());
+        decEdgesFromRTT(protect(entry.rtt));
     }
 
     // Phase 3: transitive-closure restore from any object still > 0.
@@ -942,14 +931,20 @@ void TypeInformation::tryCleanup()
 
     // After trial-decrement, if group / RTT are still non-zero count,
     // this indicates that they are actually referenced outside of this registry.
-    forEachCandidateRTT([&](const RTT& rtt) {
-        if (rtt.virtualRefCount() > 0)
-            rttWorklist.append(&rtt);
-    });
-    forEachCandidateGroup([&](const RTTGroup& group) {
-        if (group.virtualRefCount() > 0)
-            groupWorklist.append(&group);
-    });
+    for (const auto& entry : info.m_canonicalRecursionGroups) {
+        for (const auto& rtt : entry.group->rtts()) {
+            if (rtt->virtualRefCount() > 0)
+                rttWorklist.append(rtt.ptr());
+        }
+    }
+    for (const auto& entry : info.m_canonicalSingletonGroups) {
+        if (entry.rtt->virtualRefCount() > 0)
+            rttWorklist.append(entry.rtt.ptr());
+    }
+    for (const auto& entry : info.m_canonicalRecursionGroups) {
+        if (entry.group->virtualRefCount() > 0)
+            groupWorklist.append(entry.group.ptr());
+    }
 
     // Then restore virtualRefCount non-zero which are reachable from the above really live RTTs and groups.
     auto incRTT = [&](const RTT* tgt) {
@@ -972,7 +967,7 @@ void TypeInformation::tryCleanup()
     while (!rttWorklist.isEmpty() || !groupWorklist.isEmpty()) {
         while (!groupWorklist.isEmpty()) {
             const RTTGroup* group = groupWorklist.takeLast();
-            for (const auto& rtt : group->rtts())
+            for (Ref rtt : group->rtts())
                 incRTT(rtt.ptr());
         }
         while (!rttWorklist.isEmpty()) {
@@ -995,7 +990,7 @@ void TypeInformation::tryCleanup()
         // destructor cascade can drive each member's refcount to 0 once the
         // table entry drops.
         for (const auto& member : group.rtts())
-            breakCyclesForReclamation(member.get());
+            breakCyclesForReclamation(protect(member).get());
         return true;
     });
 

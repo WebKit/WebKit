@@ -197,7 +197,7 @@ void SimulatedXRDevice::frameTimerFired()
 
     for (auto& input : borrow(m_inputConnections)) {
         if (input->isConnected())
-            data.inputSources.append(input->getFrameData());
+            data.inputSources.append(protect(input)->getFrameData());
     }
 
 #if ENABLE(WEBXR_HIT_TEST)

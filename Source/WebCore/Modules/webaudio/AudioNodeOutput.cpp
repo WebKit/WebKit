@@ -171,7 +171,7 @@ void AudioNodeOutput::forEachInputNode(NOESCAPE const Function<void(AudioNode&)>
 {
     for (auto& node : borrow(m_inputs).values()) {
         if (node)
-            callback(*node);
+            callback(*CheckedPtr { node.get() });
     }
 }
 

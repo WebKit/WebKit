@@ -1912,7 +1912,7 @@ inline Ref<CSSValue> extractBorderRadiusShorthand(ExtractorState& state, CSSProp
         if (size != b.size())
             return false;
         for (unsigned i = 0; i < size; ++i) {
-            if (!protect(a[i])->equals(b[i]))
+            if (!protect(a[i])->equals(protect(b[i])))
                 return false;
         }
         return true;

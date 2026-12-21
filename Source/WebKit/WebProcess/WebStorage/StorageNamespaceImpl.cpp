@@ -80,7 +80,7 @@ void StorageNamespaceImpl::destroyStorageAreaMap(StorageAreaMap& map)
 
 Ref<StorageArea> StorageNamespaceImpl::storageArea(const SecurityOrigin& securityOrigin)
 {
-    auto& map = m_storageAreaMaps.ensure(securityOrigin.data(), [&] {
+    Ref map = m_storageAreaMaps.ensure(securityOrigin.data(), [&] {
         return StorageAreaMap::create(*this, securityOrigin);
     }).iterator->value;
     return StorageAreaImpl::create(map);

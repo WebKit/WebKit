@@ -62,10 +62,8 @@ inline void StaticPropertyAnalyzer::newObject(RegisterID* dst, JSInstructionStre
 {
     auto analysis = StaticPropertyAnalysis::create(WTF::move(instructionRef));
     AnalysisMap::AddResult addResult = m_analyses.add(dst->index(), analysis.copyRef());
-    if (!addResult.isNewEntry) {
-        kill(addResult.iterator->value.get());
-        addResult.iterator->value = WTF::move(analysis);
-    }
+    if (!addResult.isNewEntry)
+        kill(std::exchange(addResult.iterator->value, WTF::move(analysis)).get());
 }
 
 inline void StaticPropertyAnalyzer::putById(RegisterID* dst, unsigned propertyIndex)
@@ -85,10 +83,8 @@ inline void StaticPropertyAnalyzer::mov(RegisterID* dst, RegisterID* src)
     }
 
     AnalysisMap::AddResult addResult = m_analyses.add(dst->index(), analysis);
-    if (!addResult.isNewEntry) {
-        kill(addResult.iterator->value.get());
-        addResult.iterator->value = WTF::move(analysis);
-    }
+    if (!addResult.isNewEntry)
+        kill(std::exchange(addResult.iterator->value, WTF::move(analysis)).get());
 }
 
 inline void StaticPropertyAnalyzer::kill(StaticPropertyAnalysis* analysis)
@@ -147,8 +143,7 @@ inline void StaticPropertyAnalyzer::kill(RegisterID* dst)
     if (!it->value->propertyIndexCount())
         return;
 
-    kill(it->value.get());
-    m_analyses.remove(it);
+    kill(m_analyses.take(it).get());
 }
 
 inline void StaticPropertyAnalyzer::kill()

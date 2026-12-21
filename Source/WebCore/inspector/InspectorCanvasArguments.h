@@ -636,7 +636,7 @@ template<typename IDLType, size_t inlineCapacity> struct InspectorCanvasArgument
             return { { context.valueIndexForData(toJSON(argument)->toJSONString()), RecordingSwizzleType::JSON } };
 
         auto array = JSON::ArrayOf<JSON::Value>::create();
-        for (const auto& value : argument) {
+        for (auto value : argument) {
             auto processed = InspectorCanvasArgumentProcessor<IDLType>{}(context, value);
             if (!processed)
                 return std::nullopt;
