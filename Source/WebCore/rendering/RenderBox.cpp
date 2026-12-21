@@ -5367,6 +5367,10 @@ bool RenderBox::hasAutoHeightOrContainingBlockWithAutoHeight(UpdatePercentageHei
 
 bool RenderBox::overflowChangesMayAffectLayout() const
 {
+    // The last column set grows to hold the flow's scrollable overflow, such as an absolutely positioned box in the flow.
+    if (isRenderMultiColumnFlow())
+        return true;
+
     if (style().overflowY() != Overflow::Auto && style().overflowX() != Overflow::Auto)
         return false;
 
