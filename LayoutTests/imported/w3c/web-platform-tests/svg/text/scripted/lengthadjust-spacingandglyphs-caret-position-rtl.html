@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG Test: caret positions in right-to-left text with lengthAdjust="spacingAndGlyphs"</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/text.html#TextElementLengthAdjustAttribute">
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-document-caretpositionfrompoint">
+<meta name="assert" content="Caret positions follow the glyphs when lengthAdjust='spacingAndGlyphs' stretches or squeezes right-to-left text.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+text {
+    font: 20px Ahem;
+    direction: rtl;
+    unicode-bidi: bidi-override;
+    text-rendering: optimizeSpeed;
+}
+</style>
+<svg width="400" height="100">
+    <text id="stretched" x="200" y="30" textLength="160" lengthAdjust="spacingAndGlyphs">abcd</text>
+    <text id="squeezed" x="200" y="70" textLength="40" lengthAdjust="spacingAndGlyphs">abcd</text>
+</svg>
+<script>
+for (const element of document.querySelectorAll("text")) {
+    test(() => {
+        for (let i = 0; i < 4; ++i) {
+            const extent = element.getExtentOfChar(i);
+            const caretOffset = fraction => {
+                const point = new DOMPoint(extent.x + extent.width * fraction, extent.y + extent.height / 2).matrixTransform(element.getScreenCTM());
+                return document.caretPositionFromPoint(point.x, point.y).offset;
+            };
+            assert_equals(caretOffset(0.25), i + 1, `left half of character ${i}`);
+            assert_equals(caretOffset(0.75), i, `right half of character ${i}`);
+        }
+    }, element.id);
+}
+</script>

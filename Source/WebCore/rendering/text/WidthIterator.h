@@ -86,6 +86,7 @@ private:
     void startNewFontRangeIfNeeded(AdvanceInternalState&, SmallCapsState&, const FontCascadeDescription&);
     NODELETE void applyInitialAdvance(GlyphBuffer&, GlyphBufferAdvance initialAdvance, unsigned lastGlyphCount);
 
+    NODELETE void applyHorizontalGlyphStretch(GlyphBuffer&, unsigned glyphBufferStartIndex);
     void applyExtraSpacingAfterShaping(GlyphBuffer&, unsigned characterStartIndex, unsigned glyphBufferStartIndex, unsigned characterDestinationIndex, float startingRunWidth);
     TextSpacing::CharacterClass applyTextAutospaceIfNeededAndGetCharacterClass(GlyphBuffer&, const TextAutospace&, unsigned characterIndex, GlyphIndexRange, TextSpacing::CharacterClass previousCharacterClass);
     void applyCSSVisibilityRules(GlyphBuffer&, unsigned glyphBufferStartIndex);

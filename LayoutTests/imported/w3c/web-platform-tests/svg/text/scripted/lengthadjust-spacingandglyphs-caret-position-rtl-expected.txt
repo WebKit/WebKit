@@ -1,0 +1,6 @@
+abcd
+abcd
+
+PASS stretched
+PASS squeezed
+

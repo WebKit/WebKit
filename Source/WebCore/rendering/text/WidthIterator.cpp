@@ -539,21 +539,22 @@ static CharacterToGlyphMapping buildCharacterToGlyphMapping(const GlyphBuffer& g
     return mapping;
 }
 
-NODELETE static void applyHorizontalGlyphStretch(GlyphBuffer& glyphBuffer, unsigned glyphBufferStartIndex, const TextRun& run)
+void WidthIterator::applyHorizontalGlyphStretch(GlyphBuffer& glyphBuffer, unsigned glyphBufferStartIndex)
 {
-    if (run.horizontalGlyphStretch() == 1)
+    if (m_run.horizontalGlyphStretch() == 1)
         return;
 
     for (unsigned glyphIndex = glyphBufferStartIndex; glyphIndex < glyphBuffer.size(); ++glyphIndex) {
         // All characters' advances get stretched, except apparently tab characters...
         // This doesn't make much sense, because even tab characters get letter-spacing...
-        auto stringOffset = glyphBuffer.checkedStringOffsetAt(glyphIndex, run.length());
-        if (stringOffset && run[stringOffset.value()] == tabCharacter)
+        auto stringOffset = glyphBuffer.checkedStringOffsetAt(glyphIndex, m_run.length());
+        if (stringOffset && m_run[stringOffset.value()] == tabCharacter)
             continue;
 
         auto currentAdvance = width(glyphBuffer.advanceAt(glyphIndex));
-        auto newAdvance = currentAdvance * run.horizontalGlyphStretch();
+        auto newAdvance = currentAdvance * m_run.horizontalGlyphStretch();
         glyphBuffer.expandAdvance(glyphIndex, newAdvance - currentAdvance);
+        m_runWidthSoFar += newAdvance - currentAdvance;
     }
 }
 
@@ -574,7 +575,7 @@ TextSpacing::CharacterClass WidthIterator::applyTextAutospaceIfNeededAndGetChara
 void WidthIterator::applyExtraSpacingAfterShaping(GlyphBuffer& glyphBuffer, unsigned characterStartIndex, unsigned glyphBufferStartIndex, unsigned characterDestinationIndex, float startingRunWidth)
 {
     auto [characterIndexToGlyphIndexRange, advanceWidths] = buildCharacterToGlyphMapping(glyphBuffer, glyphBufferStartIndex, m_run.length());
-    applyHorizontalGlyphStretch(glyphBuffer, glyphBufferStartIndex, m_run);
+    applyHorizontalGlyphStretch(glyphBuffer, glyphBufferStartIndex);
 
     auto previousCharacterClass = m_run.textSpacingState().lastCharacterClassFromPreviousRun;
     float position = m_run.xPos() + startingRunWidth;
