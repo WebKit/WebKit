@@ -193,6 +193,8 @@
 		94200C512CADBD7200484401 /* CommandEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94200C502CADBD6B00484401 /* CommandEncoder.swift */; };
 		94200C522CADBE5200484401 /* CommandsMixin.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C582FF827E04131009B40F0 /* CommandsMixin.h */; };
 		9478714A2C98CECB003DB695 /* Buffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 947871492C98CEC6003DB695 /* Buffer.swift */; };
+		A20000012F00000200000001 /* Sampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000200000002 /* Sampler.swift */; };
+		A20000012F00000300000001 /* QuerySet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000300000002 /* QuerySet.swift */; };
 		A20000012F00000700000001 /* Adapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000700000002 /* Adapter.swift */; };
 		A20000012F00000A00000001 /* HardwareCapabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000A00000002 /* HardwareCapabilities.swift */; };
 		A20000012F00000E00000001 /* Instance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000E00000002 /* Instance.swift */; };
@@ -585,6 +587,8 @@
 		941C1EE42CA328EE004D4220 /* Queue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Queue.swift; sourceTree = "<group>"; };
 		94200C502CADBD6B00484401 /* CommandEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandEncoder.swift; sourceTree = "<group>"; };
 		947871492C98CEC6003DB695 /* Buffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buffer.swift; sourceTree = "<group>"; };
+		A20000012F00000200000002 /* Sampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sampler.swift; sourceTree = "<group>"; };
+		A20000012F00000300000002 /* QuerySet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuerySet.swift; sourceTree = "<group>"; };
 		A20000012F00000700000002 /* Adapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Adapter.swift; sourceTree = "<group>"; };
 		A20000012F00000A00000002 /* HardwareCapabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareCapabilities.swift; sourceTree = "<group>"; };
 		A20000012F00000E00000002 /* Instance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instance.swift; sourceTree = "<group>"; };
@@ -840,6 +844,7 @@
 				1CBD2E952977DAC900BBF52C /* PresentationContextIOSurface.mm */,
 				1C5ACAAC273A426D0095F8D5 /* QuerySet.h */,
 				1C5ACA9F273A426D0095F8D5 /* QuerySet.mm */,
+				A20000012F00000300000002 /* QuerySet.swift */,
 				1C5ACA9C273A426D0095F8D5 /* Queue.h */,
 				1C5ACAAD273A426D0095F8D5 /* Queue.mm */,
 				941C1EE42CA328EE004D4220 /* Queue.swift */,
@@ -853,6 +858,7 @@
 				1C5ACA98273A426D0095F8D5 /* RenderPipeline.mm */,
 				1C5ACADC273A4EFC0095F8D5 /* Sampler.h */,
 				1C5ACAE8273A55FD0095F8D5 /* Sampler.mm */,
+				A20000012F00000200000002 /* Sampler.swift */,
 				1CEBD80D2716C3D800A5254D /* ShaderModule.h */,
 				1C5ACAB0273A426D0095F8D5 /* ShaderModule.mm */,
 				0DE2BFAC2C150DF700D04AEB /* ShaderStage.h */,
@@ -1568,6 +1574,7 @@
 				6D3D311C148A05F444361152 /* PresentationContextCoreAnimation.mm in Sources */,
 				1CBD2E992977DAC900BBF52C /* PresentationContextIOSurface.mm in Sources */,
 				1C5ACABD273A426D0095F8D5 /* QuerySet.mm in Sources */,
+				A20000012F00000300000001 /* QuerySet.swift in Sources */,
 				1C5ACACB273A426E0095F8D5 /* Queue.mm in Sources */,
 				941C1EE52CA328F7004D4220 /* Queue.swift in Sources */,
 				DD5697FE2DC1316A00050321 /* rdar150228472.swift in Sources */,
@@ -1576,6 +1583,7 @@
 				1C5ACAC2273A426D0095F8D5 /* RenderPassEncoder.mm in Sources */,
 				1C5ACAB6273A426D0095F8D5 /* RenderPipeline.mm in Sources */,
 				1C5ACAE9273A55FD0095F8D5 /* Sampler.mm in Sources */,
+				A20000012F00000200000001 /* Sampler.swift in Sources */,
 				1C5ACACE273A426E0095F8D5 /* ShaderModule.mm in Sources */,
 				14C834402EBA7CBB003B591A /* StdLibExtras.swift in Sources */,
 				1C5ACACF273A426E0095F8D5 /* Texture.mm in Sources */,

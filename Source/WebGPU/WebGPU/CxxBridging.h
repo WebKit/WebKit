@@ -38,6 +38,7 @@
 #include "QuerySet.h"
 #include "Queue.h"
 #include "RenderPassEncoder.h"
+#include "Sampler.h"
 #include "Texture.h"
 #include "TextureView.h"
 #include <span>
@@ -54,6 +55,8 @@ namespace CxxBridging {
 using RefComputePassEncoder = Ref<WebGPU::Metal::ComputePassEncoder>;
 using RefRenderPassEncoder = Ref<WebGPU::Metal::RenderPassEncoder>;
 using RefCommandBuffer = Ref<WebGPU::Metal::CommandBuffer>;
+using RefSampler = Ref<WebGPU::Metal::Sampler>;
+using RefQuerySet = Ref<WebGPU::Metal::QuerySet>;
 
 inline bool isValidToUseWithTextureViewCommandEncoder(const WebGPU::Metal::TextureView& texture, const WebGPU::Metal::CommandEncoder& commandEncoder)
 {

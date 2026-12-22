@@ -89,6 +89,8 @@ if (SWIFT_REQUIRED)
             Device.mm
             HardwareCapabilities.mm
             Instance.mm
+            QuerySet.mm
+            Sampler.mm
 
             CAPI/CAPIFutures.mm
         )
@@ -163,6 +165,8 @@ if (SWIFT_REQUIRED)
             ${CMAKE_CURRENT_SOURCE_DIR}/Device.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/HardwareCapabilities.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/Instance.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/QuerySet.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/Sampler.swift
         )
     endif ()
 
