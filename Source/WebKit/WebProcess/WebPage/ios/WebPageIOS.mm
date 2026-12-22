@@ -3655,14 +3655,15 @@ void WebPage::drawPrintingToSnapshotiOS(RemoteSnapshotIdentifier snapshotIdentif
 void WebPage::drawToPDFiOS(FrameIdentifier frameID, const PrintInfo& printInfo, uint64_t pageCount, CompletionHandler<void(RefPtr<SharedBuffer>&&)>&& reply)
 {
     if (printInfo.snapshotFirstPage) {
-        RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
-        if (!webFrame) {
+        // A first-page snapshot always captures the main frame, so it should be drawn in the main frame's process.
+        RefPtr localMainFrame = protect(m_page)->localMainFrame();
+        if (!localMainFrame) {
+            RELEASE_LOG_ERROR(Printing, "Unable to snapshot the first page because the main frame is not in this process");
             reply({ });
             return;
         }
 
-        RefPtr snapshotFrame = webFrame->coreLocalFrame();
-        RefPtr frameView = snapshotFrame ? snapshotFrame->view() : nullptr;
+        RefPtr frameView = localMainFrame->view();
         if (!frameView) {
             reply({ });
             return;
@@ -3679,7 +3680,7 @@ void WebPage::drawToPDFiOS(FrameIdentifier frameID, const PrintInfo& printInfo, 
         auto originalLayoutViewportOverrideRect = frameView->layoutViewportOverrideRect();
         frameView->setLayoutViewportOverrideRect(LayoutRect(snapshotRect));
 
-        pdfSnapshotAtSize(*snapshotFrame, buffer->context(), snapshotRect, { });
+        pdfSnapshotAtSize(*localMainFrame, buffer->context(), snapshotRect, { });
 
         frameView->setLayoutViewportOverrideRect(originalLayoutViewportOverrideRect);
         reply(buffer->takeData());
@@ -3715,6 +3716,25 @@ void WebPage::drawPrintingPagesToSnapshotiOS(RemoteSnapshotIdentifier snapshotId
         return;
     }
 
+    if (printInfo.snapshotFirstPage) {
+        RefPtr frameView = coreFrame->view();
+        if (!frameView) {
+            completionHandler(false);
+            return;
+        }
+
+        auto snapshotRect = FloatRect { 0, 0, printInfo.availablePaperWidth, printInfo.availablePaperHeight };
+        recordRemoteSnapshot(snapshotIdentifier, frameID, RemoteSnapshotRole::Root, RenderingMode::PDFDocument, snapshotRect, { 1, 1 }, snapshotRect.size(), MainRunLoopSuccessCallbackAggregator::create(WTF::move(completionHandler)), [&](GraphicsContext& context) {
+            auto originalLayoutViewportOverrideRect = frameView->layoutViewportOverrideRect();
+            frameView->setLayoutViewportOverrideRect(LayoutRect(snapshotRect));
+
+            pdfSnapshotAtSize(*coreFrame, context, IntRect { snapshotRect }, { });
+
+            frameView->setLayoutViewportOverrideRect(originalLayoutViewportOverrideRect);
+        });
+        return;
+    }
+
     if (!m_printContext) {
         completionHandler(false);
         return;
@@ -3723,21 +3743,9 @@ void WebPage::drawPrintingPagesToSnapshotiOS(RemoteSnapshotIdentifier snapshotId
     PrintContextAccessScope scope { *this };
     ASSERT(coreFrame->document()->printing());
 
-    auto mediaBox = FloatRect { 0, 0, printInfo.availablePaperWidth, printInfo.availablePaperHeight };
-    if (!printInfo.snapshotFirstPage)
-        mediaBox = printedPageMediaBox(printInfo);
-
+    auto mediaBox = printedPageMediaBox(printInfo);
     recordRemoteSnapshot(snapshotIdentifier, frameID, RemoteSnapshotRole::Root, RenderingMode::PDFDocument, mediaBox, { 1, 1 }, mediaBox.size(), MainRunLoopSuccessCallbackAggregator::create(WTF::move(completionHandler)), [&](GraphicsContext& context) {
-        if (printInfo.snapshotFirstPage) {
-            Ref frameView = *coreFrame->view();
-            auto originalLayoutViewportOverrideRect = frameView->layoutViewportOverrideRect();
-            frameView->setLayoutViewportOverrideRect(LayoutRect(mediaBox));
-
-            pdfSnapshotAtSize(*coreFrame, context, IntRect { mediaBox }, { });
-
-            frameView->setLayoutViewportOverrideRect(originalLayoutViewportOverrideRect);
-        } else
-            drawPrintContextPagesToGraphicsContext(context, mediaBox, 0, pageCount);
+        drawPrintContextPagesToGraphicsContext(context, mediaBox, 0, pageCount);
     });
 }
 

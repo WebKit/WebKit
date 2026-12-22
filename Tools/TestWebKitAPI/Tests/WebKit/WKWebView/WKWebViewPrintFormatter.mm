@@ -771,44 +771,7 @@ TEST(WKWebView, PrintFormatterOnBackgroundThreadWaitsForPrintProcess)
     EXPECT_EQ(counts.second, drawnAfterPrintProcessFailed);
 }
 
-TEST(WKWebView, PrintFormatterSnapshotsFirstPageOfSameSiteIframe)
-{
-    using namespace TestWebKitAPI;
-    HTTPServer server({
-        { "/mainframe"_s, { "<body>Mainframe<iframe src='https://a.com/subframe'></iframe></body>"_s } },
-        { "/subframe"_s, { "<body>Subframe</body>"_s } },
-    }, HTTPServer::Protocol::HttpsProxy);
-
-    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server.httpsProxyConfiguration(), CGRectMake(0, 0, 400, 600));
-    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
-    [navigationDelegate waitForDidFinishNavigationAndLoadInSubframe];
-    [webView waitForNextPresentationUpdate];
-
-    RetainPtr printFormatter = [webView _webViewPrintFormatter];
-    [printFormatter setSnapshotFirstPage:YES];
-    [printFormatter setFrameToPrint:[webView firstChildFrame]._handle];
-
-    CGRect paperRect = { CGPointZero, letterPaperSize };
-    RetainPtr printPageRenderer = adoptNS([[UIPrintPageRenderer alloc] init]);
-    [printPageRenderer addPrintFormatter:printFormatter.get() startingAtPageAtIndex:0];
-    [printPageRenderer setPaperRect:paperRect];
-    [printPageRenderer setPrintableRect:CGRectInset(paperRect, unprintableEdge, unprintableEdge)];
-    ASSERT_EQ([printPageRenderer numberOfPages], 1);
-
-    RetainPtr data = adoptNS([[NSMutableData alloc] init]);
-    UIGraphicsBeginPDFContextToData(data.get(), paperRect, nil);
-    UIGraphicsBeginPDFPage();
-    [printPageRenderer drawPageAtIndex:0 inRect:UIGraphicsGetPDFContextBounds()];
-    UIGraphicsEndPDFContext();
-
-    RetainPtr document = adoptNS([[TestPDFDocument alloc] initFromData:data.get()]);
-    ASSERT_EQ([document pageCount], 1);
-    RetainPtr text = [[document pageAtIndex:0] text];
-    EXPECT_TRUE([text containsString:@"Subframe"]);
-    EXPECT_FALSE([text containsString:@"Mainframe"]);
-}
-
-TEST(WKWebView, PrintFormatterSnapshotsFirstPageOfCrossSiteIframe)
+TEST(WKWebView, PrintFormatterSnapshotFirstPageIgnoresCrossSiteFrameToPrint)
 {
     using namespace TestWebKitAPI;
     HTTPServer server({
@@ -839,10 +802,10 @@ TEST(WKWebView, PrintFormatterSnapshotsFirstPageOfCrossSiteIframe)
     UIGraphicsEndPDFContext();
 
     RetainPtr document = adoptNS([[TestPDFDocument alloc] initFromData:data.get()]);
-    ASSERT_EQ([document pageCount], 1);
+    ASSERT_EQ([document pageCount], 1u);
     RetainPtr text = [[document pageAtIndex:0] text];
+    EXPECT_TRUE([text containsString:@"Mainframe"]);
     EXPECT_TRUE([text containsString:@"Subframe"]);
-    EXPECT_FALSE([text containsString:@"Mainframe"]);
 }
 #endif // HAVE(PDFKIT)
 
