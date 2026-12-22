@@ -26,6 +26,7 @@
 #pragma once
 
 #include "LayerHostingContext.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/FloatRect.h>
 #include <WebCore/FloatSize.h>
 #include <WebCore/PlatformLayer.h>
@@ -38,7 +39,7 @@ namespace WebKit {
 
 class LayerHostingContext;
 
-class LayerHostingContextManager {
+class WEBKIT_SHARED_EXPORT LayerHostingContextManager {
     WTF_MAKE_TZONE_ALLOCATED(LayerHostingContextManager);
     WTF_MAKE_NONCOPYABLE(LayerHostingContextManager);
 public:

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Platform.h>
 
 #include <wtf/HashTable.h>
@@ -238,40 +239,40 @@ public:
     id CLANG_POINTER_CONVERSION wrapper() const { return (__bridge id)m_wrapper; }
 #endif
 
-    void ref() const;
-    void deref() const;
+    WEBKIT_SHARED_EXPORT void ref() const;
+    WEBKIT_SHARED_EXPORT void deref() const;
 #endif // DELEGATE_REF_COUNTING_TO_COCOA
 
-    static void* wrap(API::Object*);
-    static API::Object* unwrap(void*);
+    WEBKIT_SHARED_EXPORT static void* wrap(API::Object*);
+    WEBKIT_SHARED_EXPORT static API::Object* unwrap(void*);
 
 #if PLATFORM(COCOA) && defined(__OBJC__)
-    RetainPtr<NSObject<NSSecureCoding>> toNSObject();
+    WEBKIT_SHARED_EXPORT RetainPtr<NSObject<NSSecureCoding>> toNSObject();
     static RefPtr<API::Object> fromNSObject(id);
 
     static API::Object& fromWKObjectExtraSpace(id <WKObject>);
 #endif
 
 protected:
-    Object();
+    WEBKIT_SHARED_EXPORT Object();
 
 #if DELEGATE_REF_COUNTING_TO_COCOA
     // Each wrapper class is allocated by the directory that implements it.
     enum class WrapperOwner : uint8_t { Shared, UIProcess, WebProcess };
     static constexpr WrapperOwner wrapperOwner(Type);
 
-    static void* newObject(size_t, Type);
+    WEBKIT_SHARED_EXPORT static void* newObject(size_t, Type);
     static void* newUIProcessObject(size_t, Type);
     static void* newWebProcessObject(size_t, Type);
 
 private:
 #ifdef __OBJC__
-    static CFTypeRef allocateWrapper(Class);
-    static CFTypeRef allocateWKObject(Class, size_t);
+    WEBKIT_SHARED_EXPORT static CFTypeRef allocateWrapper(Class);
+    WEBKIT_SHARED_EXPORT static CFTypeRef allocateWKObject(Class, size_t);
 #endif
-    static void* registerWrapperUnderConstruction(CFTypeRef);
+    WEBKIT_SHARED_EXPORT static void* registerWrapperUnderConstruction(CFTypeRef);
 
-    static HashMap<Object*, CFTypeRef>& apiObjectsUnderConstruction();
+    WEBKIT_SHARED_EXPORT static HashMap<Object*, CFTypeRef>& apiObjectsUnderConstruction();
 
     // Derived classes must override operator new and call the allocator that wrapperOwner() picks.
     void* operator new(size_t) = delete;

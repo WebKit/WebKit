@@ -27,6 +27,7 @@
 
 #include "ProcessCrossOriginIsolation.h"
 #include "ViewSnapshotStore.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/BackForwardFrameItemIdentifier.h>
 #include <WebCore/BackForwardItemIdentifier.h>
 #include <WebCore/FloatRect.h>
@@ -77,7 +78,7 @@ struct InheritedSite {
     ProcessCrossOriginIsolation crossOriginIsolation { ProcessCrossOriginIsolation::None };
 };
 
-class FrameState : public RefCounted<FrameState> {
+class WEBKIT_SHARED_EXPORT FrameState : public RefCounted<FrameState> {
 public:
     template<typename... Args>
     static Ref<FrameState> create(Args&&... args)
@@ -198,7 +199,7 @@ struct SessionState {
     URL provisionalURL;
     bool isAppInitiated { true };
 
-    bool isEqualForTesting(const SessionState&) const;
+    WEBKIT_SHARED_EXPORT bool isEqualForTesting(const SessionState&) const;
 };
 
 

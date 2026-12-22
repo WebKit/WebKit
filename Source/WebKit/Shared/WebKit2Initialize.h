@@ -25,8 +25,10 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
+
 namespace WebKit {
 
-void InitializeWebKit2();
+WEBKIT_SHARED_EXPORT void InitializeWebKit2();
 
 };

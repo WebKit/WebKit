@@ -26,22 +26,23 @@
 #pragma once
 
 #include "APIObject.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/RefPtr.h>
 
 namespace WebKit {
 
 class UserData {
 public:
-    UserData();
-    explicit UserData(RefPtr<API::Object>&&);
-    ~UserData();
+    WEBKIT_SHARED_EXPORT UserData();
+    WEBKIT_SHARED_EXPORT explicit UserData(RefPtr<API::Object>&&);
+    WEBKIT_SHARED_EXPORT ~UserData();
 
     struct Transformer {
         virtual ~Transformer() { }
         virtual bool shouldTransformObject(const API::Object&) const = 0;
         virtual RefPtr<API::Object> transformObject(API::Object&) const = 0;
     };
-    static RefPtr<API::Object> transform(API::Object*, const Transformer&);
+    WEBKIT_SHARED_EXPORT static RefPtr<API::Object> transform(API::Object*, const Transformer&);
 
     API::Object* object() const LIFETIME_BOUND { return m_object.get(); }
     RefPtr<API::Object> objectForSerialization() const { return m_object; }

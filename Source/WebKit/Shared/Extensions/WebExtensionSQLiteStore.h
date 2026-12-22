@@ -27,6 +27,7 @@
 #pragma once
 
 #include "WebExtensionSQLiteDatabase.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/CompletionHandler.h>
 #include <wtf/Forward.h>
 #include <wtf/Function.h>
@@ -42,7 +43,7 @@ typedef int SchemaVersion;
 typedef int DatabaseResult;
 using WTF::UUID;
 
-class WebExtensionSQLiteStore : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<WebExtensionSQLiteStore> {
+class WEBKIT_SHARED_EXPORT WebExtensionSQLiteStore : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<WebExtensionSQLiteStore> {
     WTF_MAKE_TZONE_ALLOCATED(WebExtensionSQLiteStore);
     WTF_MAKE_NONCOPYABLE(WebExtensionSQLiteStore)
 

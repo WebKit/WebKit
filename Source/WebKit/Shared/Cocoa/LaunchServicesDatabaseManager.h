@@ -25,6 +25,7 @@
 
 #pragma once
 
+#import "WebKitSharedExportMacros.h"
 #import "XPCEndpointClient.h"
 #import <wtf/NeverDestroyed.h>
 #import <wtf/threads/BinarySemaphore.h>
@@ -33,9 +34,9 @@ namespace WebKit {
 
 class LaunchServicesDatabaseManager : public WebKit::XPCEndpointClient {
 public:
-    NODELETE static LaunchServicesDatabaseManager& singleton();
+    NODELETE WEBKIT_SHARED_EXPORT static LaunchServicesDatabaseManager& singleton();
 
-    void waitForDatabaseUpdate();
+    WEBKIT_SHARED_EXPORT void waitForDatabaseUpdate();
 
     bool hasReceivedLaunchServicesDatabase() const { return m_hasReceivedLaunchServicesDatabase; }
 

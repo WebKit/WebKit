@@ -27,6 +27,7 @@
 
 #include "IPCSemaphore.h"
 #include "StreamServerConnection.h"
+#include "WebKitSharedExportMacros.h"
 #include <atomic>
 #include <wtf/Deque.h>
 #include <wtf/FunctionDispatcher.h>
@@ -43,18 +44,18 @@ public:
         return adoptRef(*new StreamConnectionWorkQueue(name));
     }
 
-    StreamConnectionWorkQueue(ASCIILiteral);
+    WEBKIT_SHARED_EXPORT StreamConnectionWorkQueue(ASCIILiteral);
     ~StreamConnectionWorkQueue();
     void addStreamConnection(StreamServerConnection&);
     void removeStreamConnection(StreamServerConnection&);
     // Runs all the work dispatched before the work queue stops, including the work dispatched while it is
     // stopping, then the cleanup function. The work dispatched once the cleanup function runs is dropped.
-    void stopAndWaitForCompletion(NOESCAPE WTF::Function<void()>&& cleanupFunction = nullptr);
-    void wakeUp();
+    WEBKIT_SHARED_EXPORT void stopAndWaitForCompletion(NOESCAPE WTF::Function<void()>&& cleanupFunction = nullptr);
+    WEBKIT_SHARED_EXPORT void wakeUp();
     Semaphore& wakeUpSemaphore() LIFETIME_BOUND { return m_wakeUpSemaphore; }
 
     // SerialFunctionDispatcher
-    void dispatch(WTF::Function<void()>&&) final;
+    WEBKIT_SHARED_EXPORT void dispatch(WTF::Function<void()>&&) final;
     bool isCurrent() const final;
 
 private:

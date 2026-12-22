@@ -27,6 +27,7 @@
 
 #include "MessageReceiver.h"
 #include "SharedPreferencesForWebProcess.h"
+#include "WebKitSharedExportMacros.h"
 #include "WebPageProxyIdentifier.h"
 #include <WebCore/NotificationDirection.h>
 #include <wtf/AbstractRefCounted.h>
@@ -57,8 +58,8 @@ public:
     virtual std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess(const IPC::Connection&) const = 0;
 
     // IPC::MessageReceiver
-    void didReceiveMessage(IPC::Connection&, IPC::Decoder&);
-    void didReceiveSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&);
+    WEBKIT_SHARED_EXPORT void didReceiveMessage(IPC::Connection&, IPC::Decoder&);
+    WEBKIT_SHARED_EXPORT void didReceiveSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&);
 };
 
 } // namespace WebKit

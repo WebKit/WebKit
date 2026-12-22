@@ -31,6 +31,7 @@
 #include "MessageSender.h"
 #include "PaymentAuthorizationPresenter.h"
 #include "SharedPreferencesForWebProcess.h"
+#include "WebKitSharedExportMacros.h"
 #include "WebPageProxyIdentifier.h"
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/PaymentHeaders.h>
@@ -123,15 +124,15 @@ public:
 #endif
     };
 
-    static Ref<WebPaymentCoordinatorProxy> create(Client&);
+    WEBKIT_SHARED_EXPORT static Ref<WebPaymentCoordinatorProxy> create(Client&);
 
     friend class NetworkConnectionToWebProcess;
-    ~WebPaymentCoordinatorProxy();
+    WEBKIT_SHARED_EXPORT ~WebPaymentCoordinatorProxy();
 
     void ref() const final { RefCounted::ref(); }
     void deref() const final { RefCounted::deref(); }
 
-    NODELETE void webProcessExited();
+    NODELETE WEBKIT_SHARED_EXPORT void webProcessExited();
     std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess() const
     {
         CheckedPtr client = m_client.get();

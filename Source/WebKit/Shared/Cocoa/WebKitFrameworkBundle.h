@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/RetainPtr.h>
 
 OBJC_CLASS NSBundle;
@@ -32,7 +33,7 @@ OBJC_CLASS NSBundle;
 namespace WebKit {
 
 // Finds WebKit's bundle without naming a UI process class such as WKWebView.
-RetainPtr<NSBundle> webKitFrameworkBundle();
+WEBKIT_SHARED_EXPORT RetainPtr<NSBundle> webKitFrameworkBundle();
 
 // The path of WebKit's image. Unlike webKitFrameworkBundle(), it does no NSBundle work, which process launch avoids.
 const char* webKitFrameworkImagePath();

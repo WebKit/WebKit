@@ -28,6 +28,7 @@
 #if ENABLE(CONTENT_EXTENSIONS)
 
 #include "WebCompiledContentRuleListData.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/CompiledContentExtension.h>
 #include <WebCore/ContentExtensionCompiler.h>
 
@@ -35,7 +36,7 @@ namespace WebKit {
 
 class WebCompiledContentRuleList final : public WebCore::ContentExtensions::CompiledContentExtension {
 public:
-    static RefPtr<WebCompiledContentRuleList> create(WebCompiledContentRuleListData&&);
+    WEBKIT_SHARED_EXPORT static RefPtr<WebCompiledContentRuleList> create(WebCompiledContentRuleListData&&);
     virtual ~WebCompiledContentRuleList();
 
     const WebCompiledContentRuleListData& data() const LIFETIME_BOUND { return m_data; }

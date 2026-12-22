@@ -25,11 +25,13 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
+
 namespace WebKit {
 
-void addPathsBlockedForSandboxExtension(Vector<String>&& paths);
-void addSubPathsBlockedForSandboxExtension(Vector<String>&& paths);
+WEBKIT_SHARED_EXPORT void addPathsBlockedForSandboxExtension(Vector<String>&& paths);
+WEBKIT_SHARED_EXPORT void addSubPathsBlockedForSandboxExtension(Vector<String>&& paths);
 
-bool pathIsBlockedForSandboxExtensions(const String& path);
+WEBKIT_SHARED_EXPORT bool pathIsBlockedForSandboxExtensions(const String& path);
 
 }

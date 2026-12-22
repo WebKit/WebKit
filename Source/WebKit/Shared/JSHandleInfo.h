@@ -28,6 +28,7 @@
 #include <wtf/Platform.h>
 
 #include "FrameInfoData.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ProcessQualified.h>
 
 namespace WebCore {
@@ -41,10 +42,10 @@ struct ContentWorldIdentifierType;
 using ContentWorldIdentifier = WebCore::ProcessQualified<ObjectIdentifier<ContentWorldIdentifierType>>;
 
 struct JSHandleInfo {
-    WTF_MAKE_STRUCT_TZONE_ALLOCATED(JSHandleInfo);
-    JSHandleInfo(WebCore::JSHandleIdentifier, ContentWorldIdentifier, FrameInfoData&&, Markable<WebCore::FrameIdentifier>);
+    WTF_MAKE_STRUCT_TZONE_ALLOCATED_EXPORT(JSHandleInfo, WEBKIT_SHARED_EXPORT);
+    WEBKIT_SHARED_EXPORT JSHandleInfo(WebCore::JSHandleIdentifier, ContentWorldIdentifier, FrameInfoData&&, Markable<WebCore::FrameIdentifier>);
 
-    NODELETE bool operator==(const JSHandleInfo&) const;
+    NODELETE WEBKIT_SHARED_EXPORT bool operator==(const JSHandleInfo&) const;
 
     WebCore::JSHandleIdentifier identifier;
     ContentWorldIdentifier worldIdentifier;

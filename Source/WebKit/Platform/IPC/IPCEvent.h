@@ -28,12 +28,13 @@
 #include "Decoder.h"
 #include "Encoder.h"
 #include "IPCSemaphore.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace IPC {
 
 struct EventSignalPair;
-std::optional<EventSignalPair> createEventSignalPair();
+WEBKIT_SHARED_EXPORT std::optional<EventSignalPair> createEventSignalPair();
 
 // A waitable Event object (and corresponding Signal object), where the
 // Signal object can be serialized across IPC.
@@ -49,7 +50,7 @@ public:
     Signal& operator=(Signal&& other) = default;
 
 #if PLATFORM(COCOA)
-    void signal();
+    WEBKIT_SHARED_EXPORT void signal();
 
     MachSendRight takeSendRight() { return WTF::move(m_sendRight); }
 #else
@@ -88,7 +89,7 @@ class Event {
     WTF_MAKE_NONCOPYABLE(Event);
 public:
 #if PLATFORM(COCOA)
-    ~Event();
+    WEBKIT_SHARED_EXPORT ~Event();
     Event(Event&& other)
         : m_receiveRight(std::exchange(other.m_receiveRight, MACH_PORT_NULL))
         , m_peerDied(std::exchange(other.m_peerDied, true))
@@ -105,7 +106,7 @@ public:
     }
 
     bool wait();
-    bool waitFor(Timeout);
+    WEBKIT_SHARED_EXPORT bool waitFor(Timeout);
 #else
     Event(Event&& other) = default;
     Event& operator=(Event&& other) = default;

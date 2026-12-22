@@ -28,6 +28,7 @@
 #if ENABLE(WIRELESS_PLAYBACK_TARGET)
 
 #include "CoreIPCAVOutputContext.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/MediaPlaybackTarget.h>
 #include <wtf/Forward.h>
 #include <wtf/UUID.h>
@@ -41,14 +42,14 @@ namespace WebKit {
 
 class MediaPlaybackTargetContextSerialized {
 public:
-    explicit MediaPlaybackTargetContextSerialized(const WebCore::MediaPlaybackTarget&);
+    WEBKIT_SHARED_EXPORT explicit MediaPlaybackTargetContextSerialized(const WebCore::MediaPlaybackTarget&);
 
     String deviceName() const { return m_deviceName; }
     String routeName() const { return m_routeName; }
     bool hasActiveRoute() const { return m_hasActiveRoute; }
     bool supportsRemoteVideoPlayback() const { return m_supportsRemoteVideoPlayback; }
 
-    Ref<WebCore::MediaPlaybackTarget> playbackTarget() const;
+    WEBKIT_SHARED_EXPORT Ref<WebCore::MediaPlaybackTarget> playbackTarget() const;
 
     // Used by IPC serializer.
     WebCore::MediaPlaybackTargetType targetType() const { return m_targetType; }

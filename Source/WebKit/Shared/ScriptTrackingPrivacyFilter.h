@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ScriptTrackingPrivacyCategory.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/OptionSet.h>
@@ -63,11 +64,11 @@ class ScriptTrackingPrivacyFilter {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(ScriptTrackingPrivacyFilter);
     WTF_MAKE_NONCOPYABLE(ScriptTrackingPrivacyFilter);
 public:
-    ScriptTrackingPrivacyFilter(ScriptTrackingPrivacyRules&&);
+    WEBKIT_SHARED_EXPORT ScriptTrackingPrivacyFilter(ScriptTrackingPrivacyRules&&);
 
-    bool matches(const URL&, const WebCore::SecurityOrigin& topOrigin);
-    bool matches(const String& host, const WebCore::SecurityOrigin& topOrigin);
-    bool shouldAllowAccess(const URL&, const WebCore::SecurityOrigin& topOrigin, WebCore::ScriptTrackingPrivacyCategory);
+    WEBKIT_SHARED_EXPORT bool matches(const URL&, const WebCore::SecurityOrigin& topOrigin);
+    WEBKIT_SHARED_EXPORT bool matches(const String& host, const WebCore::SecurityOrigin& topOrigin);
+    WEBKIT_SHARED_EXPORT bool shouldAllowAccess(const URL&, const WebCore::SecurityOrigin& topOrigin, WebCore::ScriptTrackingPrivacyCategory);
 
 private:
     struct LookupResult {

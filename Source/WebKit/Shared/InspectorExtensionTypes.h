@@ -26,6 +26,7 @@
 #pragma once
 
 #include "RunJavaScriptResult.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Forward.h>
 
 #if ENABLE(INSPECTOR_EXTENSIONS)
@@ -51,7 +52,7 @@ enum class ExtensionError : uint8_t {
     NotImplemented,
 };
 
-WTF::String extensionErrorToString(ExtensionError);
+WEBKIT_SHARED_EXPORT WTF::String extensionErrorToString(ExtensionError);
 
 } // namespace Inspector
 

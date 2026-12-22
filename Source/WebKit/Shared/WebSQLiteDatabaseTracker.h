@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/SQLiteDatabaseTrackerClient.h>
 #include <wtf/Forward.h>
 #include <wtf/Lock.h>
@@ -41,9 +42,9 @@ class WebSQLiteDatabaseTracker final : public WebCore::SQLiteDatabaseTrackerClie
 public:
     // IsHoldingLockedFilesHandler may get called on a non-main thread, but while holding a Lock.
     using IsHoldingLockedFilesHandler = Function<void(bool)>;
-    static Ref<WebSQLiteDatabaseTracker> create(IsHoldingLockedFilesHandler&&);
+    WEBKIT_SHARED_EXPORT static Ref<WebSQLiteDatabaseTracker> create(IsHoldingLockedFilesHandler&&);
 
-    ~WebSQLiteDatabaseTracker();
+    WEBKIT_SHARED_EXPORT ~WebSQLiteDatabaseTracker();
 
     void setIsSuspended(bool);
 

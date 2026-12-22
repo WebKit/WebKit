@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <array>
 #include <optional>
 #include <wtf/BitSet.h>
@@ -37,7 +38,7 @@ namespace WebKit::SecurityFlags {
 
 // Generated from Source/WTF/Scripts/Preferences/SecurityFlags.yaml. Stores the *disabled* flags, so zero means every fix is enforced.
 // Reads are atomic per flag, so a check may run on any thread. Never send this to the WebContent process.
-struct Storage {
+struct WEBKIT_SHARED_EXPORT Storage {
     // A flag's bit is its sorted position and is not stable across versions; the wire form carries names, not bits.
     static constexpr size_t flagCount = <%= @securityFlags.size %>;
 

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Forward.h>
 
 namespace WTF {
@@ -33,7 +34,7 @@ class URL;
 
 namespace WebKit {
 
-bool hasURLsRequiringEnhancedSecurityCheck();
-void isEnhancedSecurityEnabledForURL(const WTF::URL&, CompletionHandler<void(bool)>&&);
+WEBKIT_SHARED_EXPORT bool hasURLsRequiringEnhancedSecurityCheck();
+WEBKIT_SHARED_EXPORT void isEnhancedSecurityEnabledForURL(const WTF::URL&, CompletionHandler<void(bool)>&&);
 
 } // namespace WebKit

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Forward.h>
 
 namespace WebCore {
@@ -43,7 +44,7 @@ enum class WebEventModifier : uint8_t {
     AltGraphKey = 1 << 5,
 };
 
-NODELETE OptionSet<WebEventModifier> modifiersFromPlatformEventModifiers(OptionSet<WebCore::PlatformEventModifier>);
-OptionSet<WebEventModifier> modifiersForNavigationAction(const WebCore::NavigationAction&);
+NODELETE WEBKIT_SHARED_EXPORT OptionSet<WebEventModifier> modifiersFromPlatformEventModifiers(OptionSet<WebCore::PlatformEventModifier>);
+WEBKIT_SHARED_EXPORT OptionSet<WebEventModifier> modifiersForNavigationAction(const WebCore::NavigationAction&);
 
 } // namespace WebKit

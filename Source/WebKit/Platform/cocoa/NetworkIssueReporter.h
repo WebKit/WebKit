@@ -27,6 +27,7 @@
 
 #if ENABLE(NETWORK_ISSUE_REPORTING)
 
+#import "WebKitSharedExportMacros.h"
 #import <wtf/Forward.h>
 #import <wtf/HashSet.h>
 #import <wtf/Noncopyable.h>
@@ -38,7 +39,7 @@ OBJC_CLASS NSURLSessionTaskMetrics;
 
 namespace WebKit {
 
-class NetworkIssueReporter {
+class WEBKIT_SHARED_EXPORT NetworkIssueReporter {
     WTF_MAKE_TZONE_ALLOCATED(NetworkIssueReporter);
     WTF_MAKE_NONCOPYABLE(NetworkIssueReporter);
 public:

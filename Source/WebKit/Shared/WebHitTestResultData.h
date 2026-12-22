@@ -21,6 +21,7 @@
 
 #include "APIObject.h"
 #include "FrameInfoData.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/DictionaryPopupInfo.h>
 #include <WebCore/FloatPoint.h>
 #include <WebCore/IntRect.h>
@@ -109,7 +110,7 @@ struct WebHitTestResultData {
 
     RefPtr<WebCore::TextIndicator> linkTextIndicator;
 
-    WebHitTestResultData();
+    WEBKIT_SHARED_EXPORT WebHitTestResultData();
     WebHitTestResultData(WebHitTestResultData&&) = default;
     WebHitTestResultData(const WebHitTestResultData&) = default;
     WebHitTestResultData& operator=(WebHitTestResultData&&) = default;
@@ -119,7 +120,7 @@ struct WebHitTestResultData {
         const WebHitTestResultPlatformData&,
 #endif
         const WebCore::DictionaryPopupInfo&, const RefPtr<WebCore::TextIndicator>&);
-    ~WebHitTestResultData();
+    WEBKIT_SHARED_EXPORT ~WebHitTestResultData();
 
     std::optional<WebCore::SharedMemory::Handle> getImageSharedMemoryHandle() const;
 };

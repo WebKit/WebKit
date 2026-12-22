@@ -27,6 +27,7 @@
 
 #include "ExtractedNodeInfo.h"
 #include "TextExtractionURLCache.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/CompletionHandler.h>
 #include <wtf/NativePromise.h>
 #include <wtf/OptionSet.h>
@@ -126,12 +127,12 @@ struct TextExtractionResult {
     Vector<TextExtractionLineContent> lineContents;
 };
 
-void convertToText(WebCore::TextExtraction::Item&&, TextExtractionOptions&&, CompletionHandler<void(TextExtractionResult&&)>&&);
+WEBKIT_SHARED_EXPORT void convertToText(WebCore::TextExtraction::Item&&, TextExtractionOptions&&, CompletionHandler<void(TextExtractionResult&&)>&&);
 
-std::optional<ExtractedNodeInfo> parseExtractedNodeInfo(StringView);
+WEBKIT_SHARED_EXPORT std::optional<ExtractedNodeInfo> parseExtractedNodeInfo(StringView);
 
-String foldTextForReplacement(const String& source);
+WEBKIT_SHARED_EXPORT String foldTextForReplacement(const String& source);
 
-String applyReplacements(const String& text, const Vector<std::pair<String, String>>& replacementStrings);
+WEBKIT_SHARED_EXPORT String applyReplacements(const String& text, const Vector<std::pair<String, String>>& replacementStrings);
 
 } // namespace WebKit

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "WebEventModifier.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/PlatformKeyboardEvent.h>
 #include <WebCore/PlatformMouseEvent.h>
 #include <WebCore/PlatformWheelEvent.h>
@@ -59,9 +60,9 @@ class WebTouchPoint;
 class WebGestureEvent;
 #endif
 
-WebCore::PlatformMouseEvent platform(const WebMouseEvent&);
-NODELETE WebCore::PlatformWheelEvent platform(const WebWheelEvent&);
-WebCore::PlatformKeyboardEvent platform(const WebKeyboardEvent&);
+WEBKIT_SHARED_EXPORT WebCore::PlatformMouseEvent platform(const WebMouseEvent&);
+NODELETE WEBKIT_SHARED_EXPORT WebCore::PlatformWheelEvent platform(const WebWheelEvent&);
+WEBKIT_SHARED_EXPORT WebCore::PlatformKeyboardEvent platform(const WebKeyboardEvent&);
 
 #if ENABLE(TOUCH_EVENTS)
 WebCore::PlatformTouchEvent platform(const WebTouchEvent&);
@@ -71,11 +72,11 @@ WebCore::PlatformTouchPoint platform(const WebTouchPoint&);
 #endif
 
 #if ENABLE(MAC_GESTURE_EVENTS)
-WebCore::PlatformGestureEvent platform(const WebGestureEvent&);
+WEBKIT_SHARED_EXPORT WebCore::PlatformGestureEvent platform(const WebGestureEvent&);
 #endif
 
-NODELETE WebCore::MouseEventInputSource platform(WebEventInputSource);
-NODELETE WebEventInputSource kit(WebCore::MouseEventInputSource);
+NODELETE WEBKIT_SHARED_EXPORT WebCore::MouseEventInputSource platform(WebEventInputSource);
+NODELETE WEBKIT_SHARED_EXPORT WebEventInputSource kit(WebCore::MouseEventInputSource);
 
 std::expected<WebCore::MouseButton, WebCore::MouseButtonState> platform(WebMouseEventButton);
 NODELETE WebMouseEventButton kit(std::expected<WebCore::MouseButton, WebCore::MouseButtonState>);
@@ -83,8 +84,8 @@ NODELETE WebMouseEventButton kit(std::expected<WebCore::MouseButton, WebCore::Mo
 NODELETE WebCore::PlatformEvent::Type platform(WebEventType);
 NODELETE WebEventType kit(WebCore::PlatformEvent::Type);
 
-OptionSet<WebCore::PlatformEvent::Modifier> platform(OptionSet<WebEventModifier>);
-NODELETE OptionSet<WebKit::WebEventModifier> kit(OptionSet<WebCore::PlatformEvent::Modifier>);
+WEBKIT_SHARED_EXPORT OptionSet<WebCore::PlatformEvent::Modifier> platform(OptionSet<WebEventModifier>);
+NODELETE WEBKIT_SHARED_EXPORT OptionSet<WebKit::WebEventModifier> kit(OptionSet<WebCore::PlatformEvent::Modifier>);
 
 #if PLATFORM(GTK) || PLATFORM(WPE) || USE(LIBWPE)
 MonotonicTime monotonicTimeForEventTimeInMilliseconds(uint64_t);

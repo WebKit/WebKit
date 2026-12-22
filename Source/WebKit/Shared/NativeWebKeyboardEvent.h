@@ -29,6 +29,7 @@
 #pragma once
 
 #include "WebKeyboardEvent.h"
+#include "WebKitSharedExportMacros.h"
 
 #if USE(APPKIT)
 #include <wtf/RetainPtr.h>
@@ -70,7 +71,7 @@ class NativeWebKeyboardEvent : public WebKeyboardEvent {
 public:
 #if USE(APPKIT)
     // FIXME: Share iOS's HandledByInputMethod enum here instead of passing a boolean.
-    static Ref<NativeWebKeyboardEvent> create(NSEvent *, bool handledByInputMethod, bool replacesSoftSpace, const Vector<WebCore::KeypressCommand>&);
+    WEBKIT_SHARED_EXPORT static Ref<NativeWebKeyboardEvent> create(NSEvent *, bool handledByInputMethod, bool replacesSoftSpace, const Vector<WebCore::KeypressCommand>&);
 #elif PLATFORM(GTK)
     static Ref<NativeWebKeyboardEvent> create(const NativeWebKeyboardEvent&);
     static Ref<NativeWebKeyboardEvent> create(GdkEvent*, const String&, bool isAutoRepeat, Vector<String>&& commands);

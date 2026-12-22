@@ -27,6 +27,7 @@
 
 #if ENABLE(WEB_AUTHN)
 
+#import "WebKitSharedExportMacros.h"
 #import <WebCore/DigitalCredentialsRequestData.h>
 #import <WebCore/DigitalCredentialsResponseData.h>
 #import <WebCore/ExceptionData.h>
@@ -40,9 +41,9 @@ OBJC_CLASS WKIdentityDocumentPresentmentResponse;
 
 namespace WebKit {
 
-RetainPtr<WKIdentityDocumentPresentmentRequest> createPresentmentRequest(const WebCore::DigitalCredentialsRequestData&);
-RetainPtr<NSArray> createPresentmentRawRequests(const WebCore::DigitalCredentialsRawRequests&);
-std::expected<WebCore::DigitalCredentialsResponseData, WebCore::ExceptionData> responseDataFromPresentment(WKIdentityDocumentPresentmentResponse *, NSError *);
+WEBKIT_SHARED_EXPORT RetainPtr<WKIdentityDocumentPresentmentRequest> createPresentmentRequest(const WebCore::DigitalCredentialsRequestData&);
+WEBKIT_SHARED_EXPORT RetainPtr<NSArray> createPresentmentRawRequests(const WebCore::DigitalCredentialsRawRequests&);
+WEBKIT_SHARED_EXPORT std::expected<WebCore::DigitalCredentialsResponseData, WebCore::ExceptionData> responseDataFromPresentment(WKIdentityDocumentPresentmentResponse *, NSError *);
 WebCore::ExceptionData exceptionDataFromPresentmentError(NSError *);
 
 } // namespace WebKit

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/text/WTFString.h>
 
 namespace Inspector {
@@ -40,7 +41,7 @@ struct DebuggableInfoData {
     String targetProductVersion;
     bool targetIsSimulator { false };
 
-    static DebuggableInfoData empty();
+    WEBKIT_SHARED_EXPORT static DebuggableInfoData empty();
 };
 
 } // namespace WebKit

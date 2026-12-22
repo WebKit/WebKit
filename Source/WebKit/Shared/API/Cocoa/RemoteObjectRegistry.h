@@ -26,6 +26,7 @@
 #pragma once
 
 #include "MessageReceiver.h"
+#include "WebKitSharedExportMacros.h"
 #include "WebPageProxyIdentifier.h"
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakObjCPtr.h>
@@ -47,17 +48,17 @@ class UserData;
 class RemoteObjectRegistry : public IPC::MessageReceiver {
     WTF_MAKE_TZONE_ALLOCATED(RemoteObjectRegistry);
 public:
-    virtual ~RemoteObjectRegistry();
+    WEBKIT_SHARED_EXPORT virtual ~RemoteObjectRegistry();
 
-    virtual void sendInvocation(const RemoteObjectInvocation&);
+    WEBKIT_SHARED_EXPORT virtual void sendInvocation(const RemoteObjectInvocation&);
     void sendReplyBlock(uint64_t replyID, const UserData& blockInvocation);
     void sendUnusedReply(uint64_t replyID);
 
     // IPC::MessageReceiver
-    void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
+    WEBKIT_SHARED_EXPORT void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
 
 protected:
-    explicit RemoteObjectRegistry(_WKRemoteObjectRegistry *);
+    WEBKIT_SHARED_EXPORT explicit RemoteObjectRegistry(_WKRemoteObjectRegistry *);
 private:
     virtual void send(Messages::RemoteObjectRegistry::InvokeMethod&&) = 0;
     virtual void send(Messages::RemoteObjectRegistry::CallReplyBlock&&) = 0;

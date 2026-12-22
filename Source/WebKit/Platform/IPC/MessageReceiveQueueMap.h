@@ -27,6 +27,7 @@
 
 #include "MessageReceiveQueue.h"
 #include "ReceiverMatcher.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/HashMap.h>
 #include <wtf/Variant.h>
 
@@ -44,7 +45,7 @@ public:
     MessageReceiveQueue* get(const Decoder&) const;
 private:
     using StoreType = Variant<MessageReceiveQueue*, std::unique_ptr<MessageReceiveQueue>>;
-    void addImpl(StoreType&&, const ReceiverMatcher&);
+    WEBKIT_SHARED_EXPORT void addImpl(StoreType&&, const ReceiverMatcher&);
     using QueueMap = HashMap<std::pair<uint8_t, uint64_t>, StoreType>;
     // Key is ReceiverName. FIXME: make it possible to use ReceiverName.
     using AnyIDQueueMap = HashMap<uint8_t, StoreType>;

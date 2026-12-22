@@ -25,11 +25,12 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/KeyedCoding.h>
 
 namespace WebKit {
 
-std::unique_ptr<WebCore::KeyedDecoder> createForFile(const String& path);
-void writeToDisk(std::unique_ptr<WebCore::KeyedEncoder>&&, String&& path);
+WEBKIT_SHARED_EXPORT std::unique_ptr<WebCore::KeyedDecoder> createForFile(const String& path);
+WEBKIT_SHARED_EXPORT void writeToDisk(std::unique_ptr<WebCore::KeyedEncoder>&&, String&& path);
 
 } // namespace WebKit

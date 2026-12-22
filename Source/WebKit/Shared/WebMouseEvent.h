@@ -30,6 +30,7 @@
 // we can use them as the event type.
 
 #include "WebEvent.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/IntPoint.h>
 #include <WebCore/PlatformMouseEvent.h>
 #include <WebCore/PointerEventTypeNames.h>
@@ -52,15 +53,15 @@ enum class WebMouseEventButton : int8_t {
     Forward,
     None = -2,
 };
-NODELETE WebMouseEventButton mouseButton(const WebCore::NavigationAction&);
+NODELETE WEBKIT_SHARED_EXPORT WebMouseEventButton mouseButton(const WebCore::NavigationAction&);
 
 enum class WebMouseEventSyntheticClickType : uint8_t {
     NoTap,
     OneFingerTap,
     TwoFingerTap
 };
-NODELETE WebMouseEventSyntheticClickType syntheticClickType(const WebCore::NavigationAction&);
-NODELETE WebCore::SyntheticClickType coreSyntheticClickType(WebMouseEventSyntheticClickType);
+NODELETE WEBKIT_SHARED_EXPORT WebMouseEventSyntheticClickType syntheticClickType(const WebCore::NavigationAction&);
+NODELETE WEBKIT_SHARED_EXPORT WebCore::SyntheticClickType coreSyntheticClickType(WebMouseEventSyntheticClickType);
 
 class WebMouseEvent;
 
@@ -102,12 +103,12 @@ struct WebMouseEventInit {
 class WebMouseEvent : public WebEvent {
     WTF_MAKE_TZONE_ALLOCATED(WebMouseEvent);
 public:
-    static Ref<WebMouseEvent> create(WebEventData&&, WebMouseEventData&&);
-    static Ref<WebMouseEvent> create(WebMouseEventInit&&);
+    WEBKIT_SHARED_EXPORT static Ref<WebMouseEvent> create(WebEventData&&, WebMouseEventData&&);
+    WEBKIT_SHARED_EXPORT static Ref<WebMouseEvent> create(WebMouseEventInit&&);
 
     // Callers that mutate an event they did not create must copy first, since events are now shared
     // rather than copied by value. Shallow: nothing mutates the coalesced or predicted events.
-    Ref<WebMouseEvent> copy() const;
+    WEBKIT_SHARED_EXPORT Ref<WebMouseEvent> copy() const;
 
     WebMouseEventButton button() const { return m_data.button; }
     unsigned short buttons() const { return m_data.buttons; }
@@ -148,7 +149,7 @@ public:
 
     const WebMouseEventData& mouseData() const LIFETIME_BOUND { return m_data; }
 
-    NODELETE static bool isMouseEventType(WebEventType);
+    NODELETE WEBKIT_SHARED_EXPORT static bool isMouseEventType(WebEventType);
 
 protected:
     WebMouseEvent(WebEventData&&, WebMouseEventData&&);

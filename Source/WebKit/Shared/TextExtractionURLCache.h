@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/HashCountedSet.h>
 #include <wtf/HashMap.h>
 #include <wtf/RefCounted.h>
@@ -42,9 +43,9 @@ public:
     }
 
     String add(const String& shortenedString, const URL& originalURL, ExtractedURLType);
-    void clear();
+    WEBKIT_SHARED_EXPORT void clear();
 
-    URL urlForShortenedString(const String&) const;
+    WEBKIT_SHARED_EXPORT URL urlForShortenedString(const String&) const;
 
 private:
     TextExtractionURLCache() = default;

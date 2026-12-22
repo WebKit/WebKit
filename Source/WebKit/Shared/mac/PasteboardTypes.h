@@ -26,11 +26,13 @@
 #ifndef PasteboardTypes_h
 #define PasteboardTypes_h
 
+#include "WebKitSharedExportMacros.h"
+
 #if PLATFORM(MAC)
 
 namespace WebKit {
 
-class PasteboardTypes {
+class WEBKIT_SHARED_EXPORT PasteboardTypes {
 public:
     static NSString * const WebArchivePboardType;
     static NSString * const WebURLsWithTitlesPboardType;

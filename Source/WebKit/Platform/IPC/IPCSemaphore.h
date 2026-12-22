@@ -26,6 +26,7 @@
 #pragma once
 
 #include "Timeout.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Atomics.h>
 #include <wtf/Lock.h>
 #include <wtf/Noncopyable.h>
@@ -55,7 +56,7 @@ std::optional<EventSignalPair> createEventSignalPair();
 // process.
 // It is generally preferred to start using IPC::Event/Signal instead
 // to avoid this.
-class Semaphore {
+class WEBKIT_SHARED_EXPORT Semaphore {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(Semaphore);
     WTF_MAKE_NONCOPYABLE(Semaphore);
 public:

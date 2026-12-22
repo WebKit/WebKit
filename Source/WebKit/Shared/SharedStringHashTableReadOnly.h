@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/SharedStringHash.h>
 #include <wtf/RefPtr.h>
 
@@ -36,13 +37,13 @@ namespace WebKit {
 
 class SharedStringHashTableReadOnly {
 public:
-    SharedStringHashTableReadOnly();
-    ~SharedStringHashTableReadOnly();
+    WEBKIT_SHARED_EXPORT SharedStringHashTableReadOnly();
+    WEBKIT_SHARED_EXPORT ~SharedStringHashTableReadOnly();
 
-    NODELETE bool contains(WebCore::SharedStringHash) const;
+    NODELETE WEBKIT_SHARED_EXPORT bool contains(WebCore::SharedStringHash) const;
 
     WebCore::SharedMemory* sharedMemory() const LIFETIME_BOUND { return m_sharedMemory.get(); }
-    void setSharedMemory(RefPtr<WebCore::SharedMemory>&&);
+    WEBKIT_SHARED_EXPORT void setSharedMemory(RefPtr<WebCore::SharedMemory>&&);
 
 protected:
     NODELETE WebCore::SharedStringHash* findSlot(WebCore::SharedStringHash) const;

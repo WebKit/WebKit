@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <optional>
 #include <wtf/darwin/WebKitReasonCode.h>
 #include <wtf/darwin/XPCExtras.h>
@@ -34,7 +35,7 @@ namespace IPC { enum class MessageName : uint16_t; }
 namespace WebKit {
 
 #if !USE(EXTENSIONKIT_PROCESS_TERMINATION)
-void terminateWithReason(xpc_connection_t, WebKitReasonCode, const char* reason, std::optional<IPC::MessageName> invalidMessageName = std::nullopt);
+WEBKIT_SHARED_EXPORT void terminateWithReason(xpc_connection_t, WebKitReasonCode, const char* reason, std::optional<IPC::MessageName> invalidMessageName = std::nullopt);
 #endif
 
 }

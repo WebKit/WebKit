@@ -27,12 +27,13 @@
 
 #include "WebExtensionSQLiteRow.h"
 #include "WebExtensionSQLiteStore.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
 
 namespace WebKit {
 
-class WebExtensionRegisteredScriptsSQLiteStore final : public WebExtensionSQLiteStore {
+class WEBKIT_SHARED_EXPORT WebExtensionRegisteredScriptsSQLiteStore final : public WebExtensionSQLiteStore {
     WTF_MAKE_TZONE_ALLOCATED(WebExtensionRegisteredScriptsSQLiteStore);
 
 public:

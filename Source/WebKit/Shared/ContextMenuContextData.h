@@ -31,6 +31,7 @@
 #include "IdentifierTypes.h"
 #include "WebContextMenuItemData.h"
 #include "WebHitTestResultData.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ContextMenuContext.h>
 #include <WebCore/ElementContext.h>
 
@@ -47,7 +48,7 @@ namespace WebKit {
 
 enum class WebEventInputSource : uint8_t;
 
-class ContextMenuContextData {
+class WEBKIT_SHARED_EXPORT ContextMenuContextData {
 public:
     using Type = WebCore::ContextMenuContext::Type;
 

@@ -30,6 +30,7 @@
 #include "BufferIdentifierSet.h"
 #include "ImageBufferBackendHandle.h"
 #include "ImageBufferSetIdentifier.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/FloatRect.h>
 #include <WebCore/Region.h>
 #include <WebCore/RenderingResourceIdentifier.h>
@@ -48,7 +49,7 @@ enum class SwapBuffersDisplayRequirement : uint8_t {
 
 using PaintRectList = Vector<WebCore::FloatRect, 5>;
 
-PaintRectList computePaintingRects(const WebCore::Region& dirtyRegion, float resolutionScale);
+WEBKIT_SHARED_EXPORT PaintRectList computePaintingRects(const WebCore::Region& dirtyRegion, float resolutionScale);
 
 struct ImageBufferSetPrepareBufferForDisplayInputData {
     ImageBufferSetIdentifier remoteBufferSet;

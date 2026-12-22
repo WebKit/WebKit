@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/PlatformLocale.h>
 #include <wtf/Forward.h>
 #include <wtf/JSONValues.h>
@@ -36,7 +37,7 @@ class RegularExpression;
 
 namespace WebKit {
 
-class WebExtensionLocalization : public RefCounted<WebExtensionLocalization> {
+class WEBKIT_SHARED_EXPORT WebExtensionLocalization : public RefCounted<WebExtensionLocalization> {
     WTF_MAKE_NONCOPYABLE(WebExtensionLocalization)
 
 public:

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "ImageBufferBackendHandleSharing.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ImageBuffer.h>
 #include <wtf/TZoneMalloc.h>
 
@@ -57,14 +58,14 @@ class ImageBufferShareableBitmapBackend final : public ImageBufferShareableBitma
     WTF_MAKE_NONCOPYABLE(ImageBufferShareableBitmapBackend);
 
 public:
-    static WebCore::IntSize calculateSafeBackendSize(const WebCore::ImageBufferParameters&);
+    WEBKIT_SHARED_EXPORT static WebCore::IntSize calculateSafeBackendSize(const WebCore::ImageBufferParameters&);
     static unsigned calculateBytesPerRow(const WebCore::IntSize& backendSize, WebCore::PixelFormat, const WebCore::ColorSpace&);
 
-    static std::unique_ptr<ImageBufferShareableBitmapBackend> create(const WebCore::ImageBufferParameters&, const WebCore::ImageBufferCreationContext&);
-    static std::unique_ptr<ImageBufferShareableBitmapBackend> create(const WebCore::ImageBufferParameters&, WebCore::ShareableBitmap::Handle);
+    WEBKIT_SHARED_EXPORT static std::unique_ptr<ImageBufferShareableBitmapBackend> create(const WebCore::ImageBufferParameters&, const WebCore::ImageBufferCreationContext&);
+    WEBKIT_SHARED_EXPORT static std::unique_ptr<ImageBufferShareableBitmapBackend> create(const WebCore::ImageBufferParameters&, WebCore::ShareableBitmap::Handle);
 
     ImageBufferShareableBitmapBackend(const WebCore::ImageBufferParameters&, Ref<WebCore::ShareableBitmap>&&, std::unique_ptr<WebCore::GraphicsContext>&&);
-    virtual ~ImageBufferShareableBitmapBackend();
+    WEBKIT_SHARED_EXPORT virtual ~ImageBufferShareableBitmapBackend();
 
     size_t memoryCost() const final { return WebCore::ImageBufferBackend::calculateMemoryCost(size(), calculateBytesPerRow(size(), pixelFormat(), colorSpace())); }
     bool canMapBackingStore() const final;

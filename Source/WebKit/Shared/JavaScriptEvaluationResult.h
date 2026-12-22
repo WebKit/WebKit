@@ -27,6 +27,7 @@
 
 #include "JSHandleInfo.h"
 #include "Protected.h"
+#include "WebKitSharedExportMacros.h"
 #include <JavaScriptCore/APICast.h>
 #include <WebCore/SerializedNode.h>
 #include <optional>
@@ -53,7 +54,7 @@ struct JSHandleInfo;
 struct JSObjectIDType;
 using JSObjectID = ObjectIdentifier<JSObjectIDType>;
 
-class JavaScriptEvaluationResult {
+class WEBKIT_SHARED_EXPORT JavaScriptEvaluationResult {
 public:
     enum class EmptyType : bool { Undefined, Null };
     using ObjectMap = HashMap<JSObjectID, JSObjectID>;

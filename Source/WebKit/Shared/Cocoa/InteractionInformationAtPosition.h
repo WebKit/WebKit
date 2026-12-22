@@ -31,6 +31,7 @@
 
 #include "CursorContext.h"
 #include "InteractionInformationRequest.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ElementAnimationContext.h>
 #include <WebCore/ElementContext.h>
 #include <WebCore/IntPoint.h>
@@ -245,7 +246,7 @@ struct InteractionInformationAtPosition {
     // Copy compatible optional bits forward (for example, if we have a InteractionInformationAtPosition
     // with snapshots in it, and perform another request for the same point without requesting the snapshots,
     // we can fetch the cheap information and copy the snapshots into the new response).
-    void mergeCompatibleOptionalInformation(const InteractionInformationAtPosition& oldInformation);
+    WEBKIT_SHARED_EXPORT void mergeCompatibleOptionalInformation(const InteractionInformationAtPosition& oldInformation);
 
     bool isSelectable() const { return selectability == Selectability::Selectable; }
 

@@ -28,6 +28,7 @@
 #if ENABLE(MAC_GESTURE_EVENTS)
 
 #include "WebGestureEvent.h"
+#include "WebKitSharedExportMacros.h"
 
 OBJC_CLASS NSEvent;
 OBJC_CLASS NSView;
@@ -52,8 +53,8 @@ public:
     };
 
     // Null when the gesture phase does not map to a WebEventType.
-    static RefPtr<NativeWebGestureEvent> create(NSEvent *, NSView *);
-    static RefPtr<NativeWebGestureEvent> create(const Init&, NSView *);
+    WEBKIT_SHARED_EXPORT static RefPtr<NativeWebGestureEvent> create(NSEvent *, NSView *);
+    WEBKIT_SHARED_EXPORT static RefPtr<NativeWebGestureEvent> create(const Init&, NSView *);
 
     bool allowsNativeZoom() const { return m_allowsNativeZoom; }
     Kind kind() const { return m_kind; }

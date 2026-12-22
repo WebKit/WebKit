@@ -28,6 +28,7 @@
 #include "APIData.h"
 #include "APIError.h"
 #include "WebExtensionSQLiteStatement.h"
+#include "WebKitSharedExportMacros.h"
 #include <sqlite3.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
@@ -48,12 +49,12 @@ public:
         return adoptRef(*new WebExtensionSQLiteRow(std::forward<Args>(args)...));
     }
 
-    String getString(int index);
+    WEBKIT_SHARED_EXPORT String getString(int index);
     int getInt(int index);
-    int64_t getInt64(int index);
+    WEBKIT_SHARED_EXPORT int64_t getInt64(int index);
     double getDouble(int index);
     bool getBool(int index);
-    RefPtr<API::Data> getData(int index);
+    WEBKIT_SHARED_EXPORT RefPtr<API::Data> getData(int index);
 
 private:
     explicit WebExtensionSQLiteRow(Ref<WebExtensionSQLiteStatement>&&);
@@ -75,7 +76,7 @@ public:
         return adoptRef(*new WebExtensionSQLiteRowEnumerator(std::forward<Args>(args)...));
     }
 
-    RefPtr<WebExtensionSQLiteRow> next();
+    WEBKIT_SHARED_EXPORT RefPtr<WebExtensionSQLiteRow> next();
     Ref<WebExtensionSQLiteStatement> statement() { return m_statement; };
 
 private:

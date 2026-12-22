@@ -205,6 +205,8 @@ void StreamClientConnection::removeWorkQueueMessageReceiver(ReceiverName name, u
 
 #if ENABLE(CORE_IPC_SIGNPOSTS)
 
+std::atomic<StreamClientConnection::SignpostState> StreamClientConnection::s_signpostState { SignpostState::NotChecked };
+
 void StreamClientConnection::forceEnableSignposts()
 {
     s_signpostState.store(SignpostState::Enabled, std::memory_order_relaxed);

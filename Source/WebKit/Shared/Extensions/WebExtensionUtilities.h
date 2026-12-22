@@ -29,6 +29,7 @@
 
 #include "Protected.h"
 #include "WebExtensionError.h"
+#include "WebKitSharedExportMacros.h"
 #if PLATFORM(COCOA)
 #include <JavaScriptCore/JavaScriptCore.h>
 #else
@@ -49,21 +50,21 @@
 
 namespace WebKit {
 
-Ref<JSON::Array> filterObjects(const JSON::Array&, NOESCAPE const WTF::Function<bool(const JSON::Value&)>&);
+WEBKIT_SHARED_EXPORT Ref<JSON::Array> filterObjects(const JSON::Array&, NOESCAPE const WTF::Function<bool(const JSON::Value&)>&);
 
-Vector<String> makeStringVector(const JSON::Array&);
+WEBKIT_SHARED_EXPORT Vector<String> makeStringVector(const JSON::Array&);
 
-Vector<double> availableScreenScales();
+WEBKIT_SHARED_EXPORT Vector<double> availableScreenScales();
 double largestDisplayScale();
 
 RefPtr<JSON::Object> jsonWithLowercaseKeys(RefPtr<JSON::Object>);
-RefPtr<JSON::Object> mergeJSON(RefPtr<JSON::Object>, RefPtr<JSON::Object>);
+WEBKIT_SHARED_EXPORT RefPtr<JSON::Object> mergeJSON(RefPtr<JSON::Object>, RefPtr<JSON::Object>);
 
 /// Returns a concatenated error string that combines the provided information into a single, descriptive message.
-String toErrorString(const String& callingAPIName, const String& sourceKey, const String& underlyingErrorString);
+WEBKIT_SHARED_EXPORT String toErrorString(const String& callingAPIName, const String& sourceKey, const String& underlyingErrorString);
 
 /// Parses the "serialization" option of a messaging call. An empty value keeps the default.
-bool parseMessageSerializationOption(const String& value, const String& sourceKey, bool& usesStructuredClone, String& outExceptionString);
+WEBKIT_SHARED_EXPORT bool parseMessageSerializationOption(const String& value, const String& sourceKey, bool& usesStructuredClone, String& outExceptionString);
 
 /// Returns an error for Expected results in CompletionHandler.
 inline std::unexpected<WebExtensionError> toWebExtensionError(const String& callingAPIName, const String& sourceKey, const String& underlyingErrorString)
@@ -72,7 +73,7 @@ inline std::unexpected<WebExtensionError> toWebExtensionError(const String& call
 }
 
 /// Returns an error object that combines the provided information into a single, descriptive message.
-JSObjectRef toJSError(JSContextRef, const String& callingAPIName, const String& sourceKey, const String& underlyingErrorString);
+WEBKIT_SHARED_EXPORT JSObjectRef toJSError(JSContextRef, const String& callingAPIName, const String& sourceKey, const String& underlyingErrorString);
 
 enum class NullOrEmptyString : bool {
     NullStringAsNull,
@@ -84,25 +85,25 @@ inline RefPtr<OpaqueJSString> toJSString(const String& string)
     return createJSString(string.impl());
 }
 
-String toString(JSStringRef);
+WEBKIT_SHARED_EXPORT String toString(JSStringRef);
 
-JSValueRef toJSValueRef(JSContextRef, const String&, NullOrEmptyString = NullOrEmptyString::NullStringAsEmptyString);
+WEBKIT_SHARED_EXPORT JSValueRef toJSValueRef(JSContextRef, const String&, NullOrEmptyString = NullOrEmptyString::NullStringAsEmptyString);
 
 JSObjectRef toJSError(JSContextRef, const String&);
 
-String serializeJSObject(JSContextRef, JSValueRef, JSValueRef* exception);
-String toJSONString(JSContextRef, JSValueRef);
+WEBKIT_SHARED_EXPORT String serializeJSObject(JSContextRef, JSValueRef, JSValueRef* exception);
+WEBKIT_SHARED_EXPORT String toJSONString(JSContextRef, JSValueRef);
 
-bool isFunction(JSContextRef, JSValueRef);
-bool isDictionary(JSContextRef, JSValueRef);
-bool isRegularExpression(JSContextRef, JSValueRef);
-bool isThenable(JSContextRef, JSValueRef);
+WEBKIT_SHARED_EXPORT bool isFunction(JSContextRef, JSValueRef);
+WEBKIT_SHARED_EXPORT bool isDictionary(JSContextRef, JSValueRef);
+WEBKIT_SHARED_EXPORT bool isRegularExpression(JSContextRef, JSValueRef);
+WEBKIT_SHARED_EXPORT bool isThenable(JSContextRef, JSValueRef);
 
 /// Serializes large data to JSON chunks to avoid StringBuilder overflow.
-void serializeToMultipleJSONStrings(Ref<JSON::Object>, NOESCAPE const Function<void(String&&)>&);
+WEBKIT_SHARED_EXPORT void serializeToMultipleJSONStrings(Ref<JSON::Object>, NOESCAPE const Function<void(String&&)>&);
 
 /// Returns the maximum number of bytes that can be set or retrieved in a single storage call. Returns a lower limit for tests to avoid a timeout.
-size_t storageMaximumBytesPerCall(bool inTestingMode);
+WEBKIT_SHARED_EXPORT size_t storageMaximumBytesPerCall(bool inTestingMode);
 
 enum class UseNullValue : bool { No, Yes };
 
@@ -133,30 +134,30 @@ JSObjectRef toWebAPI(JSContextRef context, const Vector<T>& data)
     return array;
 }
 
-bool validateObject(RefPtr<JSON::Value> dictionary, const String& sourceKey, Vector<JSON::Value::Type> validationType, Vector<JSON::Value::Type> arrayValidationType, String& outExceptionString);
+WEBKIT_SHARED_EXPORT bool validateObject(RefPtr<JSON::Value> dictionary, const String& sourceKey, Vector<JSON::Value::Type> validationType, Vector<JSON::Value::Type> arrayValidationType, String& outExceptionString);
 
-bool validateDictionary(RefPtr<JSON::Value> dictionary, const String& sourceKey, const Vector<String>& requiredKeys, HashMap<String, JSON::Value::Type> keyTypes, String& outExceptionString);
+WEBKIT_SHARED_EXPORT bool validateDictionary(RefPtr<JSON::Value> dictionary, const String& sourceKey, const Vector<String>& requiredKeys, HashMap<String, JSON::Value::Type> keyTypes, String& outExceptionString);
 
 /// Returns a rejected Promise object that combines the provided information into a single, descriptive error message.
-JSObjectRef toJSRejectedPromise(JSContextRef, const String& callingAPIName, const String& sourceKey, const String& underlyingErrorString);
+WEBKIT_SHARED_EXPORT JSObjectRef toJSRejectedPromise(JSContextRef, const String& callingAPIName, const String& sourceKey, const String& underlyingErrorString);
 
-void callAfterRandomDelay(Function<void()>&&);
+WEBKIT_SHARED_EXPORT void callAfterRandomDelay(Function<void()>&&);
 
-size_t storageMaximumBytesPerCall(bool inTestingMode);
+WEBKIT_SHARED_EXPORT size_t storageMaximumBytesPerCall(bool inTestingMode);
 
 /// Returns the storage size of a string.
 size_t storageSizeOf(const String&);
 
 /// Returns the storage size of all of the key value pairs in a dictionary.
-size_t storageSizeOf(RefPtr<JSON::Object>);
+WEBKIT_SHARED_EXPORT size_t storageSizeOf(RefPtr<JSON::Object>);
 
 /// Returns true if the size of any item in the dictionary exceeds the given quota.
-bool anyItemsExceedQuota(RefPtr<JSON::Object>, size_t quota, String& outKeyWithError);
+WEBKIT_SHARED_EXPORT bool anyItemsExceedQuota(RefPtr<JSON::Object>, size_t quota, String& outKeyWithError);
 
 #ifdef __OBJC__
 
-JSContext *toJSContext(JSContextRef);
-JSValue *toJSValue(JSContextRef, JSValueRef);
+WEBKIT_SHARED_EXPORT JSContext *toJSContext(JSContextRef);
+WEBKIT_SHARED_EXPORT JSValue *toJSValue(JSContextRef, JSValueRef);
 
 /// Verifies that a dictionary:
 ///  - Contains a required set of string keys, as listed in `requiredKeys`, all other types specified in `keyTypes` are optional keys.
@@ -167,7 +168,7 @@ JSValue *toJSValue(JSContextRef, JSValueRef);
 ///     - An `NSOrderedSet` containing one or more classes or arrays, specifying the value in the dictionary should be of any classes in the set or their subclasses.
 ///  - The `callingAPIName` and `sourceKey` parameters are used to reference the object within a larger context. When an error occurs, this key helps identify the source of the problem in the `outExceptionString`.
 /// If the dictionary is valid, returns `YES`. Otherwise returns `NO` and sets `outExceptionString` to a message describing what validation failed.
-bool validateDictionary(NSDictionary<NSString *, id> *, NSString *sourceKey, NSArray<NSString *> *requiredKeys, NSDictionary<NSString *, id> *keyTypes, NSString **outExceptionString);
+WEBKIT_SHARED_EXPORT bool validateDictionary(NSDictionary<NSString *, id> *, NSString *sourceKey, NSArray<NSString *> *requiredKeys, NSDictionary<NSString *, id> *keyTypes, NSString **outExceptionString);
 
 /// Verifies a single object against a certain type criteria:
 ///  - Checks that the object matches the type defined in `valueTypes`. The `valueTypes` can be:
@@ -176,9 +177,9 @@ bool validateDictionary(NSDictionary<NSString *, id> *, NSString *sourceKey, NSA
 ///     - An `NSOrderedSet` containing one or more classes or arrays, specifying that the object should be of any class in the set or their subclasses.
 ///  - The `callingAPIName` and `sourceKey` parameters are used to reference the object within a larger context. When an error occurs, this key helps identify the source of the problem in the `outExceptionString`.
 /// If the object is valid, returns `YES`. Otherwise returns `NO` and sets `outExceptionString` to a message describing what validation failed.
-bool validateObject(NSObject *, NSString *sourceKey, id valueTypes, NSString **outExceptionString);
+WEBKIT_SHARED_EXPORT bool validateObject(NSObject *, NSString *sourceKey, id valueTypes, NSString **outExceptionString);
 
-NSString *toWebAPI(NSLocale *);
+WEBKIT_SHARED_EXPORT NSString *toWebAPI(NSLocale *);
 
 template<typename T>
 id toWebAPI(const std::optional<T>& result, UseNullValue useNull = UseNullValue::Yes)

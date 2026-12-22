@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/HashFunctions.h>
 #include <wtf/HashMap.h>
 #include <wtf/WeakPtr.h>
@@ -38,7 +39,7 @@ class Decoder;
 class MessageReceiver;
 enum class ReceiverName : uint8_t;
 
-class MessageReceiverMap {
+class WEBKIT_SHARED_EXPORT MessageReceiverMap {
 public:
     MessageReceiverMap();
     ~MessageReceiverMap();

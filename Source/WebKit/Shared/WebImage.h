@@ -28,6 +28,7 @@
 #include "APIObject.h"
 #include "ImageBufferBackendHandle.h"
 #include "ImageOptions.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ShareableBitmap.h>
 #include <wtf/Ref.h>
 
@@ -44,7 +45,7 @@ namespace WebKit {
 
 // WebImage - An image type suitable for vending to an API.
 
-class WebImage final : public API::ObjectImpl<API::Object::Type::Image> {
+class WEBKIT_SHARED_EXPORT WebImage final : public API::ObjectImpl<API::Object::Type::Image> {
 public:
     using ParametersAndHandle = std::pair<WebCore::ImageBufferParameters, WebCore::ShareableBitmap::Handle>;
 

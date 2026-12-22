@@ -30,6 +30,7 @@
 #include "MessageReceiverMap.h"
 #include "MessageSender.h"
 #include "SandboxExtension.h"
+#include "WebKitSharedExportMacros.h"
 #include <JavaScriptCore/LLVMProfiling.h>
 #include <WebCore/LLVMProfiling.h>
 #include <WebCore/ProcessIdentifier.h>
@@ -68,7 +69,7 @@ class SandboxInitializationParameters;
 struct AuxiliaryProcessInitializationParameters;
 struct AuxiliaryProcessCreationParameters;
 
-class AuxiliaryProcess : public IPC::Connection::Client, public IPC::MessageSender {
+class WEBKIT_SHARED_EXPORT AuxiliaryProcess : public IPC::Connection::Client, public IPC::MessageSender {
     WTF_MAKE_NONCOPYABLE(AuxiliaryProcess);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(AuxiliaryProcess);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(AuxiliaryProcess);

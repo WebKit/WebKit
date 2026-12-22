@@ -26,6 +26,7 @@
 #pragma once
 
 #include "DaemonCoders.h"
+#include "WebKitSharedExportMacros.h"
 
 namespace WebKit::Daemon {
 
@@ -33,7 +34,7 @@ class WTF_VIEW_TYPE Decoder {
 public:
     Decoder(std::span<const uint8_t> buffer)
         : m_buffer(buffer) { }
-    ~Decoder();
+    WEBKIT_SHARED_EXPORT ~Decoder();
 
     template<typename T>
     Decoder& operator>>(std::optional<T>& t)
@@ -59,11 +60,11 @@ public:
         return bufferIsLargeEnoughToContainBytes(numElements * sizeof(T));
     }
 
-    [[nodiscard]] bool decodeFixedLengthData(std::span<uint8_t> data);
+    [[nodiscard]] WEBKIT_SHARED_EXPORT bool decodeFixedLengthData(std::span<uint8_t> data);
     NODELETE std::span<const uint8_t> decodeFixedLengthReference(size_t);
 
 private:
-    NODELETE [[nodiscard]] bool bufferIsLargeEnoughToContainBytes(size_t) const;
+    NODELETE [[nodiscard]] WEBKIT_SHARED_EXPORT bool bufferIsLargeEnoughToContainBytes(size_t) const;
 
     std::span<const uint8_t> m_buffer;
     size_t m_bufferPosition { 0 };

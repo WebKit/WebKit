@@ -25,6 +25,7 @@
 
 #pragma once
 
+#import "WebKitSharedExportMacros.h"
 #import <sys/types.h>
 #import <wtf/Forward.h>
 #import <wtf/spi/darwin/XPCSPI.h>
@@ -32,8 +33,8 @@
 namespace WebKit {
 
 bool connectedProcessIsSandboxed(xpc_connection_t);
-bool currentProcessIsSandboxed();
-bool processHasContainer();
+WEBKIT_SHARED_EXPORT bool currentProcessIsSandboxed();
+WEBKIT_SHARED_EXPORT bool processHasContainer();
 
 // Returns an empty string if the process is not in a container.
 String pathForProcessContainer();

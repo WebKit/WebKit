@@ -26,6 +26,7 @@
 #ifndef BlobDataFileReferenceWithSandboxExtension_h
 #define BlobDataFileReferenceWithSandboxExtension_h
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/BlobDataFileReference.h>
 
 namespace WebKit {
@@ -40,7 +41,7 @@ public:
     }
 
 private:
-    BlobDataFileReferenceWithSandboxExtension(const String& path, const String& replacementPath, RefPtr<SandboxExtension>&&);
+    WEBKIT_SHARED_EXPORT BlobDataFileReferenceWithSandboxExtension(const String& path, const String& replacementPath, RefPtr<SandboxExtension>&&);
     virtual ~BlobDataFileReferenceWithSandboxExtension();
 
     void prepareForFileAccess() override;

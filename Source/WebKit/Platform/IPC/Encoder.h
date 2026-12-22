@@ -27,6 +27,7 @@
 
 #include "Attachment.h"
 #include "MessageNames.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/PlatformExportMacros.h>
 #include <WebCore/SharedBuffer.h>
 #include <wtf/Forward.h>
@@ -46,7 +47,7 @@ enum class ShouldDispatchWhenWaitingForSyncReply : uint8_t;
 
 template<typename> struct ArgumentCoder;
 
-class Encoder final {
+class WEBKIT_SHARED_EXPORT Encoder final {
     WTF_MAKE_TZONE_ALLOCATED(Encoder);
 public:
     Encoder(MessageName, uint64_t destinationID);

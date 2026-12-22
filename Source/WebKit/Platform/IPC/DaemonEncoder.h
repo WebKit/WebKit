@@ -26,6 +26,7 @@
 #pragma once
 
 #include "DaemonCoders.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Vector.h>
 
 namespace WebKit::Daemon {
@@ -49,7 +50,7 @@ public:
 
     Vector<uint8_t> takeBuffer() { return std::exchange(m_buffer, { }); }
 
-    void encodeFixedLengthData(std::span<const uint8_t>);
+    WEBKIT_SHARED_EXPORT void encodeFixedLengthData(std::span<const uint8_t>);
 
 private:
     Vector<uint8_t> m_buffer;

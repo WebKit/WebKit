@@ -28,6 +28,7 @@
 #include <wtf/Platform.h>
 
 #include "WebFrameMetrics.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/CertificateInfo.h>
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
@@ -48,6 +49,6 @@ struct FrameInfoData {
     WebFrameMetrics frameMetrics { };
 };
 
-FrameInfoData legacyEmptyFrameInfo();
+WEBKIT_SHARED_EXPORT FrameInfoData legacyEmptyFrameInfo();
 
 }

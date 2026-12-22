@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ColorTypes.h>
 #include <WebCore/GraphicsTypes.h>
 #include <wtf/Forward.h>
@@ -40,9 +41,9 @@ namespace WebKit {
 
 constexpr WebCore::SRGBA<uint8_t> findOverlayBackgroundColor { 26, 26, 26, 64 };
 
-WebCore::IntRect findOverlayMatchSearchRect(WebCore::IntRect paintRect);
-WebCore::FloatRect findOverlayMatchDecorationRect(WebCore::FloatRect matchRect);
-void paintFindOverlay(WebCore::GraphicsContext&, const WebCore::FloatRect& paintRect, const Vector<WebCore::FloatRect>& matchRects, WebCore::CompositeOperator backgroundCompositeOperator = WebCore::CompositeOperator::SourceOver);
-void paintFindOverlayTextIndicator(WebCore::GraphicsContext&, const WebCore::FloatRect& textBoundingRect, const Vector<WebCore::FloatRect>& textRectsInBoundingRectCoordinates, const WebCore::NativeImage& contentImage);
+WEBKIT_SHARED_EXPORT WebCore::IntRect findOverlayMatchSearchRect(WebCore::IntRect paintRect);
+WEBKIT_SHARED_EXPORT WebCore::FloatRect findOverlayMatchDecorationRect(WebCore::FloatRect matchRect);
+WEBKIT_SHARED_EXPORT void paintFindOverlay(WebCore::GraphicsContext&, const WebCore::FloatRect& paintRect, const Vector<WebCore::FloatRect>& matchRects, WebCore::CompositeOperator backgroundCompositeOperator = WebCore::CompositeOperator::SourceOver);
+WEBKIT_SHARED_EXPORT void paintFindOverlayTextIndicator(WebCore::GraphicsContext&, const WebCore::FloatRect& textBoundingRect, const Vector<WebCore::FloatRect>& textRectsInBoundingRectCoordinates, const WebCore::NativeImage& contentImage);
 
 } // namespace WebKit

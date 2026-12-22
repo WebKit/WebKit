@@ -27,12 +27,13 @@
 
 #if ENABLE(WK_WEB_EXTENSIONS)
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/text/WTFString.h>
 
 namespace WebKit {
 
 /* Constants for specifying permission in a WebExtensionContext. */
-class WebExtensionPermission {
+class WEBKIT_SHARED_EXPORT WebExtensionPermission {
 public:
     static String activeTab();
     static String alarms();

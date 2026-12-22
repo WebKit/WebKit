@@ -27,6 +27,7 @@
 
 #if ENABLE(WEB_AUTHN)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/DigitalCredentialsProtocols.h>
 #include <WebCore/MobileDocumentRequest.h>
 #include <WebCore/UnvalidatedDigitalCredentialRequest.h>
@@ -47,7 +48,7 @@ struct ValidatedMobileDocumentRequest;
 namespace WebKit {
 namespace DigitalCredentials {
 
-Vector<std::optional<WebCore::ValidatedDigitalCredentialRequest>> validateRequests(const WebCore::SecurityOriginData& topOrigin, const Vector<WebCore::UnvalidatedDigitalCredentialRequest>&, NOESCAPE const Function<void(JSC::MessageLevel, const String&)>& reportFailure = { });
+WEBKIT_SHARED_EXPORT Vector<std::optional<WebCore::ValidatedDigitalCredentialRequest>> validateRequests(const WebCore::SecurityOriginData& topOrigin, const Vector<WebCore::UnvalidatedDigitalCredentialRequest>&, NOESCAPE const Function<void(JSC::MessageLevel, const String&)>& reportFailure = { });
 
 } // namespace DigitalCredentials
 } // namespace WebKit

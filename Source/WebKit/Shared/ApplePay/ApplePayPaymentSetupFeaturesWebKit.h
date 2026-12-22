@@ -30,6 +30,7 @@
 OBJC_CLASS NSArray;
 OBJC_CLASS PKPaymentSetupFeature;
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ApplePaySetupFeatureWebCore.h>
 #include <wtf/ArgumentCoder.h>
 #include <wtf/Forward.h>
@@ -44,13 +45,13 @@ namespace WebKit {
 
 class PaymentSetupFeatures {
 public:
-    PaymentSetupFeatures(Vector<Ref<WebCore::ApplePaySetupFeature>>&&);
+    WEBKIT_SHARED_EXPORT PaymentSetupFeatures(Vector<Ref<WebCore::ApplePaySetupFeature>>&&);
     PaymentSetupFeatures(Vector<RetainPtr<PKPaymentSetupFeature>>&&);
-    PaymentSetupFeatures(RetainPtr<NSArray>&& = nullptr);
+    WEBKIT_SHARED_EXPORT PaymentSetupFeatures(RetainPtr<NSArray>&& = nullptr);
 
     NSArray *platformFeatures() const { return m_platformFeatures.get(); }
     Vector<RetainPtr<PKPaymentSetupFeature>> serializableFeatures() const;
-    operator Vector<Ref<WebCore::ApplePaySetupFeature>>() const;
+    WEBKIT_SHARED_EXPORT operator Vector<Ref<WebCore::ApplePaySetupFeature>>() const;
 
 private:
     friend struct IPC::ArgumentCoder<PaymentSetupFeatures>;

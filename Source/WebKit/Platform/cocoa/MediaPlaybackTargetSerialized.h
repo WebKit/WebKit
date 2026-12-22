@@ -28,13 +28,14 @@
 #if ENABLE(WIRELESS_PLAYBACK_TARGET)
 
 #include "MediaPlaybackTargetContextSerialized.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/MediaPlaybackTarget.h>
 
 namespace WebKit {
 
 class MediaPlaybackTargetSerialized final : public WebCore::MediaPlaybackTarget {
 public:
-    static Ref<MediaPlaybackTargetSerialized> create(MediaPlaybackTargetContextSerialized&&);
+    WEBKIT_SHARED_EXPORT static Ref<MediaPlaybackTargetSerialized> create(MediaPlaybackTargetContextSerialized&&);
 
     ~MediaPlaybackTargetSerialized();
 

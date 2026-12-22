@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/WritingMode.h>
 #include <wtf/text/WTFString.h>
 
@@ -37,8 +38,8 @@ struct WebPopupItem {
     };
 
     WebPopupItem();
-    WebPopupItem(Type);
-    WebPopupItem(Type, const String& text, const String& language, WebCore::TextDirection, bool hasTextDirectionOverride, const String& toolTip, const String& accessibilityText, bool isEnabled, bool isLabel, bool isSelected);
+    WEBKIT_SHARED_EXPORT WebPopupItem(Type);
+    WEBKIT_SHARED_EXPORT WebPopupItem(Type, const String& text, const String& language, WebCore::TextDirection, bool hasTextDirectionOverride, const String& toolTip, const String& accessibilityText, bool isEnabled, bool isLabel, bool isSelected);
 
     Type m_type;
     String m_text;

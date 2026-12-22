@@ -28,13 +28,14 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/SharedBuffer.h>
 #include <WebCore/SharedMemory.h>
 #include <optional>
 
 namespace IPC {
 
-class SharedBufferReference {
+class WEBKIT_SHARED_EXPORT SharedBufferReference {
 public:
     SharedBufferReference() = default;
 

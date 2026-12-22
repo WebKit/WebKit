@@ -28,6 +28,7 @@
 
 #if ENABLE(DATA_DETECTION)
 
+#import "WebKitSharedExportMacros.h"
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
 
@@ -37,7 +38,7 @@ namespace WebKit {
 
 struct DataDetectionResult {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(DataDetectionResult);
-    void setResults(NSArray *detectionResults);
+    WEBKIT_SHARED_EXPORT void setResults(NSArray *detectionResults);
     Vector<RetainPtr<DDScannerResult>> results;
 };
 

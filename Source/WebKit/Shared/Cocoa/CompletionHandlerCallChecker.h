@@ -24,6 +24,7 @@
  */
 
 #import "WKFoundation.h"
+#import "WebKitSharedExportMacros.h"
 
 #import <wtf/Forward.h>
 #import <wtf/ThreadSafeRefCounted.h>
@@ -32,12 +33,12 @@ namespace WebKit {
 
 class CompletionHandlerCallChecker : public WTF::ThreadSafeRefCounted<CompletionHandlerCallChecker> {
 public:
-    static Ref<CompletionHandlerCallChecker> create(id delegate, SEL delegateMethodSelector);
+    WEBKIT_SHARED_EXPORT static Ref<CompletionHandlerCallChecker> create(id delegate, SEL delegateMethodSelector);
 
-    ~CompletionHandlerCallChecker();
+    WEBKIT_SHARED_EXPORT ~CompletionHandlerCallChecker();
 
-    NODELETE void didCallCompletionHandler();
-    bool completionHandlerHasBeenCalled() const;
+    NODELETE WEBKIT_SHARED_EXPORT void didCallCompletionHandler();
+    WEBKIT_SHARED_EXPORT bool completionHandlerHasBeenCalled() const;
 
 private:
     CompletionHandlerCallChecker(Class delegateClass, SEL delegateMethodSelector);

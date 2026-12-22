@@ -27,6 +27,7 @@
 
 #include "Decoder.h"
 #include "Encoder.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/CheckedRef.h>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/HashSet.h>
@@ -39,7 +40,7 @@ namespace WebKit {
 
 // FIXME: WebPreferencesStore should be RefCounted. See usage in WebProcessPool.cpp.
 
-struct WebPreferencesStore {
+struct WEBKIT_SHARED_EXPORT WebPreferencesStore {
     using Value = Variant<String, bool, uint32_t, double>;
     using ValueMap = MemoryCompactRobinHoodHashMap<String, Value>;
 

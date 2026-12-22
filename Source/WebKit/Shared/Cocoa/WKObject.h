@@ -29,6 +29,7 @@
 
 #import "Logging.h"
 #import "WKFoundation.h"
+#import "WebKitSharedExportMacros.h"
 
 #import <type_traits>
 #import <wtf/Forward.h>
@@ -103,7 +104,7 @@ using WebKit::wrapper;
 
 @end
 
-@interface WKObject : NSProxy <WKObject>
+WEBKIT_SHARED_EXPORT @interface WKObject : NSProxy <WKObject>
 
 - (NSObject *)_web_createTarget NS_RETURNS_RETAINED;
 

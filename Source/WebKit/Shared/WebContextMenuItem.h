@@ -30,6 +30,7 @@
 
 #include "APIObject.h"
 #include "WebContextMenuItemData.h"
+#include "WebKitSharedExportMacros.h"
 
 namespace API {
 class Array;
@@ -59,7 +60,7 @@ public:
     const WebContextMenuItemData& data() LIFETIME_BOUND { return m_webContextMenuItemData; }
 
 private:
-    WebContextMenuItem(const WebContextMenuItemData&);
+    WEBKIT_SHARED_EXPORT WebContextMenuItem(const WebContextMenuItemData&);
 
     WebContextMenuItemData m_webContextMenuItemData;
 };

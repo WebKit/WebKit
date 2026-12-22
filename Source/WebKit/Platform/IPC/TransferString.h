@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/SharedMemory.h>
 #include <limits>
 #include <wtf/text/WTFString.h>
@@ -37,7 +38,7 @@ namespace IPC {
 // A small string is held without copy and transferred inline.
 // A large string is held as single shared memory object.
 // Receive side, release()d Strings refer to the possible shared memory object.
-class TransferString {
+class WEBKIT_SHARED_EXPORT TransferString {
 public:
     struct SharedSpan8 {
         WebCore::SharedMemoryHandle dataHandle;

@@ -29,12 +29,13 @@
 
 #include "CorePredictionSPI.h"
 #include "ResourceLoadStatisticsClassifier.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Platform.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebKit {
 
-class ResourceLoadStatisticsClassifierCocoa : public ResourceLoadStatisticsClassifier {
+class WEBKIT_SHARED_EXPORT ResourceLoadStatisticsClassifierCocoa : public ResourceLoadStatisticsClassifier {
 private:
     bool classify(unsigned, unsigned, unsigned) override;
     String storagePath();

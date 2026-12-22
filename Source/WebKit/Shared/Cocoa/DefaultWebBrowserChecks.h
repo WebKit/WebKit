@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/spi/darwin/XPCSPI.h>
 #include <wtf/text/WTFString.h>
 
@@ -39,14 +40,14 @@ class AuxiliaryProcess;
 bool hasRequestedCrossWebsiteTrackingPermission();
 bool hasProhibitedUsageStrings();
 std::span<const WebCore::RegistrableDomain> appBoundDomainsForTesting(const String&);
-bool isRunningTest(const String& bundleID);
-void determineTrackingPreventionState();
-bool doesAppHaveTrackingPreventionEnabled();
+WEBKIT_SHARED_EXPORT bool isRunningTest(const String& bundleID);
+WEBKIT_SHARED_EXPORT void determineTrackingPreventionState();
+WEBKIT_SHARED_EXPORT bool doesAppHaveTrackingPreventionEnabled();
 bool doesParentProcessHaveTrackingPreventionEnabled(AuxiliaryProcess&, bool hasRequestedCrossWebsiteTrackingPermission);
-bool shouldEvaluateJavaScriptWithoutTransientActivation();
-bool isFullWebBrowserOrRunningTest();
-bool isFullWebBrowserOrRunningTest(const String& bundleIdentifier);
-bool isSystemApplication();
-bool isParentProcessAFullWebBrowser(AuxiliaryProcess&);
+WEBKIT_SHARED_EXPORT bool shouldEvaluateJavaScriptWithoutTransientActivation();
+WEBKIT_SHARED_EXPORT bool isFullWebBrowserOrRunningTest();
+WEBKIT_SHARED_EXPORT bool isFullWebBrowserOrRunningTest(const String& bundleIdentifier);
+WEBKIT_SHARED_EXPORT bool isSystemApplication();
+WEBKIT_SHARED_EXPORT bool isParentProcessAFullWebBrowser(AuxiliaryProcess&);
 
 } // namespace WebKit

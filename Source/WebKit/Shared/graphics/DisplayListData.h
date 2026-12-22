@@ -27,6 +27,7 @@
 
 #if ENABLE(GPU_PROCESS)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/DisplayList.h>
 #include <WebCore/DisplayListItems.h>
 #include <WebCore/FontCustomPlatformData.h>
@@ -145,9 +146,9 @@ using DisplayListDataItem = Variant
 class DisplayListData {
 public:
     // Placeholders are drawn into the result, so whatever they draw has to be ready.
-    static std::optional<DisplayListData> create(const WebCore::DisplayList::DisplayList&);
+    WEBKIT_SHARED_EXPORT static std::optional<DisplayListData> create(const WebCore::DisplayList::DisplayList&);
 
-    DisplayListData(Vector<WebCore::FontCustomPlatformSerializedData>&& customFonts, Vector<DisplayListDataFont>&&, Vector<DisplayListDataNativeImage>&&, Vector<DisplayListDataImageBuffer>&&, Vector<DisplayListDataPDFDocument>&&, Vector<Vector<DisplayListDataItem>>&& bottomUpDisplayLists);
+    WEBKIT_SHARED_EXPORT DisplayListData(Vector<WebCore::FontCustomPlatformSerializedData>&& customFonts, Vector<DisplayListDataFont>&&, Vector<DisplayListDataNativeImage>&&, Vector<DisplayListDataImageBuffer>&&, Vector<DisplayListDataPDFDocument>&&, Vector<Vector<DisplayListDataItem>>&& bottomUpDisplayLists);
 
     const Vector<WebCore::FontCustomPlatformSerializedData>& customFonts() const LIFETIME_BOUND { return m_customFonts; }
     const Vector<DisplayListDataFont>& fonts() const LIFETIME_BOUND { return m_fonts; }
@@ -156,11 +157,11 @@ public:
     const Vector<DisplayListDataPDFDocument>& pdfDocuments() const LIFETIME_BOUND { return m_pdfDocuments; }
     const Vector<Vector<DisplayListDataItem>>& bottomUpDisplayLists() const LIFETIME_BOUND { return m_bottomUpDisplayLists; }
 
-    void setOwnershipOfMemory(const WebCore::ProcessIdentity&) const;
+    WEBKIT_SHARED_EXPORT void setOwnershipOfMemory(const WebCore::ProcessIdentity&) const;
 
     // The GPU process must not parse PDF data, so only the print process passes a factory whose documents draw.
     using PDFDocumentFactory = Function<Ref<WebCore::SharedPDFDocument>(Ref<WebCore::SharedBuffer>&&)>;
-    RefPtr<const WebCore::DisplayList::DisplayList> createDisplayList(bool shouldUseLockdownFontParser, NOESCAPE const PDFDocumentFactory&) &&;
+    WEBKIT_SHARED_EXPORT RefPtr<const WebCore::DisplayList::DisplayList> createDisplayList(bool shouldUseLockdownFontParser, NOESCAPE const PDFDocumentFactory&) &&;
 
 private:
     friend struct IPC::ArgumentCoder<DisplayListData>;

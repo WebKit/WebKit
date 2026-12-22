@@ -26,6 +26,7 @@
 #pragma once
 
 #include "ArgumentCoders.h"
+#include "WebKitSharedExportMacros.h"
 #include <optional>
 #include <wtf/Borrow.h>
 #include <wtf/Forward.h>
@@ -102,7 +103,7 @@ template<typename ValueType, typename ErrorType> struct Coder<std::expected<Valu
 template<typename... Elements> struct Coder<std::tuple<Elements...>> : public IPC::ArgumentCoder<std::tuple<Elements...>> { };
 
 #define DECLARE_CODER(class) \
-template<> struct Coder<class> { \
+template<> struct WEBKIT_SHARED_EXPORT Coder<class> { \
     static void encode(Encoder&, const class&); \
     static std::optional<class> decode(Decoder&); \
 }

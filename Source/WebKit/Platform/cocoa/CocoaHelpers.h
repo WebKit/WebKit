@@ -26,6 +26,7 @@
 #if ENABLE(WK_WEB_EXTENSIONS)
 
 #import "CocoaObjectForKeyHelpers.h"
+#import "WebKitSharedExportMacros.h"
 #import <WebCore/Icon.h>
 #import <wtf/HashSet.h>
 #import <wtf/OptionSet.h>
@@ -56,12 +57,12 @@ class Data;
 namespace WebKit {
 
 template<typename T> T *filterObjects(T *container, bool NS_NOESCAPE (^block)(id key, id value));
-template<> NSArray *filterObjects<NSArray>(NSArray *, bool NS_NOESCAPE (^block)(id key, id value));
+template<> WEBKIT_SHARED_EXPORT NSArray *filterObjects<NSArray>(NSArray *, bool NS_NOESCAPE (^block)(id key, id value));
 template<> NSDictionary *filterObjects<NSDictionary>(NSDictionary *, bool NS_NOESCAPE (^block)(id key, id value));
 template<> NSSet *filterObjects<NSSet>(NSSet *, bool NS_NOESCAPE (^block)(id key, id value));
 
 template<typename T> T *mapObjects(T *container, id NS_NOESCAPE (^block)(id key, id value));
-template<> NSArray *mapObjects<NSArray>(NSArray *, id NS_NOESCAPE (^block)(id key, id value));
+template<> WEBKIT_SHARED_EXPORT NSArray *mapObjects<NSArray>(NSArray *, id NS_NOESCAPE (^block)(id key, id value));
 template<> NSDictionary *mapObjects<NSDictionary>(NSDictionary *, id NS_NOESCAPE (^block)(id key, id value));
 template<> NSSet *mapObjects<NSSet>(NSSet *, id NS_NOESCAPE (^block)(id key, id value));
 
@@ -105,37 +106,37 @@ enum class JSONOptions {
 
 using JSONOptionSet = OptionSet<JSONOptions>;
 
-bool isValidJSONObject(id, JSONOptionSet = { });
+WEBKIT_SHARED_EXPORT bool isValidJSONObject(id, JSONOptionSet = { });
 
-id parseJSON(NSString *, JSONOptionSet = { }, NSError ** = nullptr);
-id parseJSON(NSData *, JSONOptionSet = { }, NSError ** = nullptr);
-id parseJSON(API::Data&, JSONOptionSet = { }, NSError ** = nullptr);
+WEBKIT_SHARED_EXPORT id parseJSON(NSString *, JSONOptionSet = { }, NSError ** = nullptr);
+WEBKIT_SHARED_EXPORT id parseJSON(NSData *, JSONOptionSet = { }, NSError ** = nullptr);
+WEBKIT_SHARED_EXPORT id parseJSON(API::Data&, JSONOptionSet = { }, NSError ** = nullptr);
 
-NSString *encodeJSONString(id, JSONOptionSet = { }, NSError ** = nullptr);
-NSData *encodeJSONData(id, JSONOptionSet = { }, NSError ** = nullptr);
+WEBKIT_SHARED_EXPORT NSString *encodeJSONString(id, JSONOptionSet = { }, NSError ** = nullptr);
+WEBKIT_SHARED_EXPORT NSData *encodeJSONData(id, JSONOptionSet = { }, NSError ** = nullptr);
 
 NSDictionary *dictionaryWithLowercaseKeys(NSDictionary *);
 NSDictionary *dictionaryWithKeys(NSDictionary *, NSArray *keys);
 NSDictionary *mergeDictionaries(NSDictionary *, NSDictionary *);
 NSDictionary *mergeDictionariesAndSetValues(NSDictionary *, NSDictionary *);
 
-NSString *privacyPreservingDescription(NSError *);
+WEBKIT_SHARED_EXPORT NSString *privacyPreservingDescription(NSError *);
 
 NSURL *ensureDirectoryExists(NSURL *directory);
 
-NSString *escapeCharactersInString(NSString *, NSString *charactersToEscape);
+WEBKIT_SHARED_EXPORT NSString *escapeCharactersInString(NSString *, NSString *charactersToEscape);
 
-NSDate *toAPI(const WallTime&);
-WallTime toImpl(NSDate *);
+WEBKIT_SHARED_EXPORT NSDate *toAPI(const WallTime&);
+WEBKIT_SHARED_EXPORT WallTime toImpl(NSDate *);
 
-NSSet *toAPI(const HashSet<URL>&);
+WEBKIT_SHARED_EXPORT NSSet *toAPI(const HashSet<URL>&);
 
-NSSet *toAPI(const HashSet<String>&);
-NSArray *toAPIArray(const HashSet<String>&);
-HashSet<String> toImpl(NSSet *);
+WEBKIT_SHARED_EXPORT NSSet *toAPI(const HashSet<String>&);
+WEBKIT_SHARED_EXPORT NSArray *toAPIArray(const HashSet<String>&);
+WEBKIT_SHARED_EXPORT HashSet<String> toImpl(NSSet *);
 
 using DataMap = HashMap<String, Variant<String, Ref<API::Data>>>;
-DataMap toDataMap(NSDictionary *);
+WEBKIT_SHARED_EXPORT DataMap toDataMap(NSDictionary *);
 
 } // namespace WebKit
 

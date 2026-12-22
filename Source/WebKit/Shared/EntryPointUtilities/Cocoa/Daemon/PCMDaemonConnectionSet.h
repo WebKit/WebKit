@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/HashMap.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/darwin/XPCObjectPtr.h>
@@ -40,7 +41,7 @@ class Connection;
 }
 namespace PCM {
 
-class DaemonConnectionSet {
+class WEBKIT_SHARED_EXPORT DaemonConnectionSet {
 public:
     NODELETE static DaemonConnectionSet& singleton();
     

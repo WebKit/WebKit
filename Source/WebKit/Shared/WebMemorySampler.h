@@ -52,6 +52,7 @@
 #if ENABLE(MEMORY_SAMPLER)
 
 #include "SandboxExtension.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/Timer.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/FileHandle.h>
@@ -75,10 +76,10 @@ class WebMemorySampler final : public CanMakeCheckedPtr<WebMemorySampler> {
     WTF_MAKE_TZONE_ALLOCATED(WebMemorySampler);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebMemorySampler);
 public:
-    NODELETE static WebMemorySampler* singleton();
-    void start(const double interval = 0);
-    void start(SandboxExtension::Handle&&, const String&, const double interval = 0);
-    void stop();
+    NODELETE WEBKIT_SHARED_EXPORT static WebMemorySampler* singleton();
+    WEBKIT_SHARED_EXPORT void start(const double interval = 0);
+    WEBKIT_SHARED_EXPORT void start(SandboxExtension::Handle&&, const String&, const double interval = 0);
+    WEBKIT_SHARED_EXPORT void stop();
     bool isRunning() const { return m_isRunning; }
     
     // Do nothing since this is a singleton.

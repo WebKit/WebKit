@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include "WebMouseEvent.h"
 #include <WebCore/PointerID.h>
 
@@ -68,7 +69,7 @@ class NativeWebMouseEvent : public WebMouseEvent {
     WTF_MAKE_TZONE_ALLOCATED(NativeWebMouseEvent);
 public:
 #if USE(APPKIT)
-    static Ref<NativeWebMouseEvent> create(NSEvent *, NSEvent *lastPressureEvent, NSView *, WebEventInputSource, WebCore::PlatformMouseEvent::CanInitiateDrag = WebCore::PlatformMouseEvent::CanInitiateDrag::Yes);
+    WEBKIT_SHARED_EXPORT static Ref<NativeWebMouseEvent> create(NSEvent *, NSEvent *lastPressureEvent, NSView *, WebEventInputSource, WebCore::PlatformMouseEvent::CanInitiateDrag = WebCore::PlatformMouseEvent::CanInitiateDrag::Yes);
 #elif PLATFORM(GTK)
     static Ref<NativeWebMouseEvent> create(const NativeWebMouseEvent&);
     static Ref<NativeWebMouseEvent> create(GdkEvent*, int, std::optional<WebCore::FloatSize>);

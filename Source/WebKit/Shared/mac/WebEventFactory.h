@@ -26,6 +26,7 @@
 #pragma once
 
 #import "WebKeyboardEvent.h"
+#import "WebKitSharedExportMacros.h"
 #import "WebMouseEvent.h"
 #import "WebWheelEvent.h"
 
@@ -46,7 +47,7 @@ namespace WebKit {
 
 enum class WebEventPhase : uint8_t;
 
-class WebEventFactory {
+class WEBKIT_SHARED_EXPORT WebEventFactory {
 public:
 #if USE(APPKIT)
     static WebMouseEventInit createWebMouseEvent(NSEvent *, NSEvent *lastPressureEvent, NSView *windowView, WebEventInputSource, WebCore::PlatformMouseEvent::CanInitiateDrag = WebCore::PlatformMouseEvent::CanInitiateDrag::Yes);

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "APIObject.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/HashMap.h>
 #include <wtf/text/StringHash.h>
 #include <wtf/text/WTFString.h>
@@ -38,9 +39,9 @@ class Dictionary final : public ObjectImpl<Object::Type::Dictionary> {
 public:
     using MapType = HashMap<WTF::String, RefPtr<Object>>;
 
-    static Ref<Dictionary> create();
+    WEBKIT_SHARED_EXPORT static Ref<Dictionary> create();
     static Ref<Dictionary> createWithCapacity(size_t);
-    static Ref<Dictionary> create(MapType&&);
+    WEBKIT_SHARED_EXPORT static Ref<Dictionary> create(MapType&&);
 
     virtual ~Dictionary();
 
@@ -67,9 +68,9 @@ public:
         return it->value.get();
     }
 
-    Ref<Array> keys() const;
+    WEBKIT_SHARED_EXPORT Ref<Array> keys() const;
 
-    bool add(const WTF::String& key, RefPtr<Object>&&);
+    WEBKIT_SHARED_EXPORT bool add(const WTF::String& key, RefPtr<Object>&&);
     bool set(const WTF::String& key, RefPtr<Object>&&);
     void remove(const WTF::String& key);
 

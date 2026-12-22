@@ -27,6 +27,7 @@
 
 #if USE(MEDIATOOLBOX)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/CAAudioStreamDescription.h>
 #include <WebCore/CARingBuffer.h>
 #include <WebCore/SharedMemory.h>
@@ -64,7 +65,7 @@ public:
     {
         return map(format.bytesPerFrame(), format.numberOfChannelStreams(), WTF::move(handle));
     }
-    static std::unique_ptr<ConsumerSharedCARingBuffer> map(uint32_t bytesPerFrame, uint32_t numChannelStreams, Handle&&);
+    WEBKIT_SHARED_EXPORT static std::unique_ptr<ConsumerSharedCARingBuffer> map(uint32_t bytesPerFrame, uint32_t numChannelStreams, Handle&&);
 protected:
     using SharedCARingBufferBase::SharedCARingBufferBase;
 };
@@ -76,7 +77,7 @@ public:
         std::unique_ptr<ProducerSharedCARingBuffer> producer;
         ConsumerSharedCARingBuffer::Handle consumer;
     };
-    static std::optional<Pair> allocate(const WebCore::CAAudioStreamDescription& format, size_t frameCount);
+    WEBKIT_SHARED_EXPORT static std::optional<Pair> allocate(const WebCore::CAAudioStreamDescription& format, size_t frameCount);
 protected:
     using SharedCARingBufferBase::SharedCARingBufferBase;
 };

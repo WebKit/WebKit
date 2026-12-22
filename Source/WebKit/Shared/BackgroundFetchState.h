@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/BackgroundFetchFailureReason.h>
 #include <WebCore/BackgroundFetchOptions.h>
 #include <WebCore/BackgroundFetchResult.h>
@@ -55,7 +56,7 @@ struct BackgroundFetchState {
     bool isPaused { false };
     
 #if PLATFORM(COCOA)
-    NSDictionary *toDictionary() const;
+    WEBKIT_SHARED_EXPORT NSDictionary *toDictionary() const;
 #endif
 };
 

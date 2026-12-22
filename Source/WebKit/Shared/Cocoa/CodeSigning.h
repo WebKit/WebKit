@@ -25,16 +25,17 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Forward.h>
 #include <wtf/spi/darwin/XPCSPI.h>
 
 namespace WebKit {
 
 // These functions return a null string if the process is unsigned.
-String codeSigningIdentifierForCurrentProcess();
+WEBKIT_SHARED_EXPORT String codeSigningIdentifierForCurrentProcess();
 String codeSigningIdentifier(xpc_connection_t);
-String codeSigningIdentifier(audit_token_t);
-bool currentProcessIsPlatformBinary();
-std::pair<String, bool> codeSigningIdentifierAndPlatformBinaryStatus(xpc_connection_t);
+WEBKIT_SHARED_EXPORT String codeSigningIdentifier(audit_token_t);
+WEBKIT_SHARED_EXPORT bool currentProcessIsPlatformBinary();
+WEBKIT_SHARED_EXPORT std::pair<String, bool> codeSigningIdentifierAndPlatformBinaryStatus(xpc_connection_t);
 
 } // namespace WebKit

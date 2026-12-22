@@ -26,11 +26,12 @@
 #pragma once
 
 #import "AuthenticationChallengeDisposition.h"
+#import "WebKitSharedExportMacros.h"
 #import <Foundation/NSURLSession.h>
 
 namespace WebKit {
 
-AuthenticationChallengeDisposition toAuthenticationChallengeDisposition(NSURLSessionAuthChallengeDisposition);
-NSURLSessionAuthChallengeDisposition fromAuthenticationChallengeDisposition(AuthenticationChallengeDisposition);
+WEBKIT_SHARED_EXPORT AuthenticationChallengeDisposition toAuthenticationChallengeDisposition(NSURLSessionAuthChallengeDisposition);
+WEBKIT_SHARED_EXPORT NSURLSessionAuthChallengeDisposition fromAuthenticationChallengeDisposition(AuthenticationChallengeDisposition);
 
 } // namespace WebKit

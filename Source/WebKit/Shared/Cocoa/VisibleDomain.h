@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Forward.h>
 #include <wtf/RetainPtr.h>
 
@@ -36,7 +37,7 @@ class SecurityOriginData;
 
 namespace WebKit {
 
-RetainPtr<NSString> visibleDomain(const String& host);
-RetainPtr<NSString> applicationVisibleNameFromOrigin(const WebCore::SecurityOriginData&);
+WEBKIT_SHARED_EXPORT RetainPtr<NSString> visibleDomain(const String& host);
+WEBKIT_SHARED_EXPORT RetainPtr<NSString> applicationVisibleNameFromOrigin(const WebCore::SecurityOriginData&);
 
 } // namespace WebKit

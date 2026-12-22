@@ -26,6 +26,7 @@
 #pragma once
 
 #import "ScriptTrackingPrivacyFilter.h"
+#import "WebKitSharedExportMacros.h"
 #import <wtf/CompletionHandler.h>
 #import <wtf/ContinuousApproximateTime.h>
 #import <wtf/Function.h>
@@ -59,10 +60,10 @@ namespace WebKit {
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
 
-void configureForAdvancedPrivacyProtections(NSURLSession *);
+WEBKIT_SHARED_EXPORT void configureForAdvancedPrivacyProtections(NSURLSession *);
 bool isKnownTrackerAddressOrDomain(StringView host);
-WebCore::IsKnownCrossSiteTracker isRequestToKnownCrossSiteTracker(const WebCore::ResourceRequest&);
-Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView json);
+WEBKIT_SHARED_EXPORT WebCore::IsKnownCrossSiteTracker isRequestToKnownCrossSiteTracker(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT Vector<WebCore::DocumentURLMutationData> parseDocumentURLMutationData(StringView json);
 
 class ListDataObserver : public RefCountedAndCanMakeWeakPtr<ListDataObserver> {
 public:
@@ -86,8 +87,8 @@ class ListDataControllerBase : public RefCountedAndCanMakeWeakPtr<ListDataContro
 public:
     virtual ~ListDataControllerBase() = default;
 
-    Ref<ListDataObserver> observeUpdates(Function<void()>&&);
-    void initializeIfNeeded();
+    WEBKIT_SHARED_EXPORT Ref<ListDataObserver> observeUpdates(Function<void()>&&);
+    WEBKIT_SHARED_EXPORT void initializeIfNeeded();
 
 protected:
     virtual bool hasCachedListData() const = 0;
@@ -134,7 +135,7 @@ protected:
     BackingDataType m_cachedListData;
 };
 
-class LinkDecorationFilteringController : public ListDataController<LinkDecorationFilteringController, Vector<WebCore::LinkDecorationFilteringData>> {
+class WEBKIT_SHARED_EXPORT LinkDecorationFilteringController : public ListDataController<LinkDecorationFilteringController, Vector<WebCore::LinkDecorationFilteringData>> {
 public:
     void updateList(CompletionHandler<void()>&&) final;
 
@@ -143,7 +144,7 @@ private:
     unsigned resourceTypeValue() const final;
 };
 
-class DocumentURLMutationController : public ListDataController<DocumentURLMutationController, Vector<WebCore::DocumentURLMutationData>> {
+class WEBKIT_SHARED_EXPORT DocumentURLMutationController : public ListDataController<DocumentURLMutationController, Vector<WebCore::DocumentURLMutationData>> {
 public:
     void updateList(CompletionHandler<void()>&&) final;
 
@@ -152,7 +153,7 @@ private:
     unsigned resourceTypeValue() const final;
 };
 
-class AllowedLinkDecorationFilteringController : public ListDataController<AllowedLinkDecorationFilteringController, Vector<WebCore::LinkDecorationFilteringData>> {
+class WEBKIT_SHARED_EXPORT AllowedLinkDecorationFilteringController : public ListDataController<AllowedLinkDecorationFilteringController, Vector<WebCore::LinkDecorationFilteringData>> {
 public:
     void updateList(CompletionHandler<void()>&&) final;
 
@@ -161,20 +162,20 @@ private:
     unsigned resourceTypeValue() const final;
 };
 
-class StorageAccessPromptQuirkController : public ListDataController<StorageAccessPromptQuirkController, Vector<WebCore::OrganizationStorageAccessPromptQuirk>> {
+class WEBKIT_SHARED_EXPORT StorageAccessPromptQuirkController : public ListDataController<StorageAccessPromptQuirkController, Vector<WebCore::OrganizationStorageAccessPromptQuirk>> {
 private:
     void updateList(CompletionHandler<void()>&&) final;
     void didUpdateCachedListData() final;
     unsigned resourceTypeValue() const final;
 };
 
-class StorageAccessUserAgentStringQuirkController : public ListDataController<StorageAccessUserAgentStringQuirkController, HashMap<WebCore::RegistrableDomain, String>> {
+class WEBKIT_SHARED_EXPORT StorageAccessUserAgentStringQuirkController : public ListDataController<StorageAccessUserAgentStringQuirkController, HashMap<WebCore::RegistrableDomain, String>> {
 private:
     void updateList(CompletionHandler<void()>&&) final;
     unsigned resourceTypeValue() const final;
 };
 
-class ScriptTrackingPrivacyController : public ListDataController<ScriptTrackingPrivacyController, ScriptTrackingPrivacyRules> {
+class WEBKIT_SHARED_EXPORT ScriptTrackingPrivacyController : public ListDataController<ScriptTrackingPrivacyController, ScriptTrackingPrivacyRules> {
 private:
     void updateList(CompletionHandler<void()>&&) final;
     void didUpdateCachedListData() final;
@@ -183,10 +184,10 @@ private:
 
 class HighValueFraudTargetDomainsController {
 public:
-    static HighValueFraudTargetDomainsController& singleton();
+    WEBKIT_SHARED_EXPORT static HighValueFraudTargetDomainsController& singleton();
 
-    bool contains(const WebCore::RegistrableDomain&) const;
-    void setDomainsForTesting(HashSet<WebCore::RegistrableDomain>&&);
+    WEBKIT_SHARED_EXPORT bool contains(const WebCore::RegistrableDomain&) const;
+    WEBKIT_SHARED_EXPORT void setDomainsForTesting(HashSet<WebCore::RegistrableDomain>&&);
 
 private:
     friend class NeverDestroyed<HighValueFraudTargetDomainsController, MainRunLoopAccessTraits>;
@@ -208,7 +209,7 @@ private:
     bool m_hasInjectedDomainsForTesting { false };
 };
 
-class ConsistentPrivacyQuirkController : public ListDataController<ConsistentPrivacyQuirkController, ScriptTrackingPrivacyRules> {
+class WEBKIT_SHARED_EXPORT ConsistentPrivacyQuirkController : public ListDataController<ConsistentPrivacyQuirkController, ScriptTrackingPrivacyRules> {
 private:
     void updateList(CompletionHandler<void()>&&) final;
     void didUpdateCachedListData() final;

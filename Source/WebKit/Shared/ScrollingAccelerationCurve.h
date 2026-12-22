@@ -27,6 +27,7 @@
 
 #if ENABLE(MOMENTUM_EVENT_DISPATCHER)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/FloatSize.h>
 #include <wtf/text/WTFString.h>
 
@@ -43,7 +44,7 @@ class ScrollingAccelerationCurve {
 public:
     constexpr ScrollingAccelerationCurve(float gainLinear, float gainParabolic, float gainCubic, float gainQuartic, float tangentSpeedLinear, float tangentSpeedParabolicRoot, float resolution, float frameRate);
 
-    static std::optional<ScrollingAccelerationCurve> fromNativeWheelEvent(const NativeWebWheelEvent&);
+    WEBKIT_SHARED_EXPORT static std::optional<ScrollingAccelerationCurve> fromNativeWheelEvent(const NativeWebWheelEvent&);
 
     static ScrollingAccelerationCurve interpolate(const ScrollingAccelerationCurve& from, const ScrollingAccelerationCurve& to, float amount);
 
@@ -56,7 +57,7 @@ public:
     float resolution() const { return m_parameters.resolution; }
     float frameRate() const { return m_parameters.frameRate; }
 
-    float accelerationFactor(float);
+    WEBKIT_SHARED_EXPORT float accelerationFactor(float);
 
     friend bool operator==(const ScrollingAccelerationCurve& a, const ScrollingAccelerationCurve& b)
     {

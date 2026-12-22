@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/FindOptions.h>
 
 namespace WebKit {
@@ -60,6 +61,6 @@ inline bool willFindAllMatches(OptionSet<FindOptions> options)
     return options.containsAny({ FindOptions::ShowOverlay, FindOptions::ShowHighlight, FindOptions::DetermineMatchIndex });
 }
 
-NODELETE WebCore::FindOptions core(OptionSet<FindOptions>);
+NODELETE WEBKIT_SHARED_EXPORT WebCore::FindOptions core(OptionSet<FindOptions>);
 
 } // namespace WebKit

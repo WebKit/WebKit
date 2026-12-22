@@ -27,6 +27,7 @@
 
 #if ENABLE(UI_SIDE_COMPOSITING)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/FrameIdentifier.h>
 #include <wtf/Markable.h>
 #include <wtf/text/WTFString.h>
@@ -37,7 +38,7 @@ class ScrollingStateTree;
 
 namespace WebKit {
 
-class RemoteScrollingCoordinatorTransaction {
+class WEBKIT_SHARED_EXPORT RemoteScrollingCoordinatorTransaction {
 public:
     enum class FromDeserialization : bool { No, Yes };
     RemoteScrollingCoordinatorTransaction();

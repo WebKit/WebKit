@@ -30,6 +30,7 @@
 #if PLATFORM(COCOA)
 
 #include "WebEvent.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/IntPoint.h>
 #include <WebCore/SelectionGeometry.h>
 #include <WebCore/ShareableBitmap.h>
@@ -71,8 +72,8 @@ struct InteractionInformationRequest {
     {
     }
 
-    NODELETE bool isValidForRequest(const InteractionInformationRequest&, int radius = 0) const;
-    NODELETE bool isApproximatelyValidForRequest(const InteractionInformationRequest&, int radius) const;
+    NODELETE WEBKIT_SHARED_EXPORT bool isValidForRequest(const InteractionInformationRequest&, int radius = 0) const;
+    NODELETE WEBKIT_SHARED_EXPORT bool isApproximatelyValidForRequest(const InteractionInformationRequest&, int radius) const;
 };
 
 }

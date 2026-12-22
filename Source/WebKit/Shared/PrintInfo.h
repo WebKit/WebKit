@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/BoxExtents.h>
 
 #if USE(APPKIT)
@@ -59,7 +60,7 @@ struct PrintInfo {
     explicit PrintInfo(GtkPrintJob*, PrintMode = PrintMode::Async);
 #endif
 #else
-    explicit PrintInfo(NSPrintInfo *);
+    WEBKIT_SHARED_EXPORT explicit PrintInfo(NSPrintInfo *);
 #endif
     PrintInfo(float pageSetupScaleFactor, float availablePaperWidth, float availablePaperHeight, WebCore::FloatBoxExtent margin
 #if PLATFORM(IOS_FAMILY)

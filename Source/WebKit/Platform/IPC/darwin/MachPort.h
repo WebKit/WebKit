@@ -25,10 +25,11 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <mach/mach_port.h>
 
 namespace IPC {
 
-kern_return_t allocateImmovableConnectionPort(mach_port_name_t*);
+WEBKIT_SHARED_EXPORT kern_return_t allocateImmovableConnectionPort(mach_port_name_t*);
 
 } // namespace IPC

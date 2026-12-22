@@ -28,6 +28,7 @@
 #include "APIData.h"
 #include "APIError.h"
 #include "WebExtensionSQLiteDatabase.h"
+#include "WebKitSharedExportMacros.h"
 #include <sqlite3.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
@@ -40,7 +41,7 @@ namespace WebKit {
 class WebExtensionSQLiteRow;
 class WebExtensionSQLiteRowEnumerator;
 
-class WebExtensionSQLiteStatement : public RefCounted<WebExtensionSQLiteStatement> {
+class WEBKIT_SHARED_EXPORT WebExtensionSQLiteStatement : public RefCounted<WebExtensionSQLiteStatement> {
     WTF_MAKE_NONCOPYABLE(WebExtensionSQLiteStatement);
     WTF_MAKE_TZONE_ALLOCATED(WebExtensionSQLiteStatement);
 

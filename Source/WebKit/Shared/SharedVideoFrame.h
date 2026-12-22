@@ -29,6 +29,7 @@
 
 #include "IPCSemaphore.h"
 #include "RemoteVideoFrameIdentifier.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/IntSize.h>
 #include <WebCore/PlatformVideoColorSpace.h>
 #include <WebCore/ProcessIdentity.h>
@@ -83,13 +84,13 @@ struct SharedVideoFrame {
 };
 
 class SharedVideoFrameWriter {
-    WTF_MAKE_TZONE_ALLOCATED(SharedVideoFrameWriter);
+    WTF_MAKE_TZONE_ALLOCATED_EXPORT(SharedVideoFrameWriter, WEBKIT_SHARED_EXPORT);
 public:
-    SharedVideoFrameWriter();
-    ~SharedVideoFrameWriter();
-    SharedVideoFrameWriter& operator=(SharedVideoFrameWriter&&);
+    WEBKIT_SHARED_EXPORT SharedVideoFrameWriter();
+    WEBKIT_SHARED_EXPORT ~SharedVideoFrameWriter();
+    WEBKIT_SHARED_EXPORT SharedVideoFrameWriter& operator=(SharedVideoFrameWriter&&);
 
-    std::optional<SharedVideoFrame::Buffer> writeBuffer(CVPixelBufferRef, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&, bool canSendIOSurface = true);
+    WEBKIT_SHARED_EXPORT std::optional<SharedVideoFrame::Buffer> writeBuffer(CVPixelBufferRef, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&, bool canSendIOSurface = true);
 
     // Defined in WebProcess/: only the Web process calls these, and they use its RemoteVideoFrameProxy.
     // The IPC::Connection is the GPU process connection that the result is sent on, directly or through a stream
@@ -100,7 +101,7 @@ public:
 #endif
     std::optional<SharedVideoFrame::Buffer> writeBuffer(const WebCore::VideoFrame&, const IPC::Connection&, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&);
 
-    void disable();
+    WEBKIT_SHARED_EXPORT void disable();
     bool isDisabled() { return WTF::atomicLoad<MemoryOrder::Relaxed>(&m_isDisabled); }
 
 private:
@@ -108,13 +109,13 @@ private:
 
     bool wait(NOESCAPE const Function<void(IPC::Semaphore&)>&);
     bool allocateStorage(size_t, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&);
-    bool prepareWriting(const WebCore::SharedVideoFrameInfo&, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&);
+    WEBKIT_SHARED_EXPORT bool prepareWriting(const WebCore::SharedVideoFrameInfo&, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&);
 
 #if USE(LIBWEBRTC)
     // Defined in WebProcess/ with its callers.
     std::optional<SharedVideoFrame::Buffer> writeBuffer(webrtc::VideoFrameBuffer&, bool isFullRange, NOESCAPE const Function<void(IPC::Semaphore&)>&, NOESCAPE const Function<void(WebCore::SharedMemory::Handle&&)>&);
 #endif
-    void signalInCaseOfError();
+    WEBKIT_SHARED_EXPORT void signalInCaseOfError();
 
     UniqueRef<IPC::Semaphore> m_semaphore;
     RefPtr<WebCore::SharedMemory> m_storage;
@@ -128,7 +129,7 @@ private:
     bool m_shouldSignalInCaseOfError { false };
 };
 
-class SharedVideoFrameReader {
+class WEBKIT_SHARED_EXPORT SharedVideoFrameReader {
     WTF_MAKE_TZONE_ALLOCATED(SharedVideoFrameReader);
 public:
     ~SharedVideoFrameReader();

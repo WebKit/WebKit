@@ -26,6 +26,7 @@
 #ifndef MenuUtilities_h
 #define MenuUtilities_h
 
+#import "WebKitSharedExportMacros.h"
 #import <WebCore/ContextMenuItem.h>
 #import <WebCore/IntRect.h>
 #import <wtf/text/WTFString.h>
@@ -35,13 +36,13 @@ namespace WebKit {
 #if PLATFORM(MAC)
 
 #if ENABLE(TELEPHONE_NUMBER_DETECTION)
-NSMenuItem *menuItemForTelephoneNumber(const String& telephoneNumber);
-RetainPtr<NSMenu> menuForTelephoneNumber(const String& telephoneNumber, NSView *webView, const WebCore::IntRect&);
-RetainPtr<NSString> menuItemTitleForTelephoneNumberGroup();
+WEBKIT_SHARED_EXPORT NSMenuItem *menuItemForTelephoneNumber(const String& telephoneNumber);
+WEBKIT_SHARED_EXPORT RetainPtr<NSMenu> menuForTelephoneNumber(const String& telephoneNumber, NSView *webView, const WebCore::IntRect&);
+WEBKIT_SHARED_EXPORT RetainPtr<NSString> menuItemTitleForTelephoneNumberGroup();
 #endif
 
 #if ENABLE(CONTEXT_MENU_IMAGES_ON_MAC)
-void addImageToMenuItem(NSMenuItem*, const WebCore::ContextMenuAction, bool);
+WEBKIT_SHARED_EXPORT void addImageToMenuItem(NSMenuItem*, const WebCore::ContextMenuAction, bool);
 #endif
 
 #endif

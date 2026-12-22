@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -347,11 +348,11 @@ const MessageTable& modelProcessMessageTable();
 #endif
 
 // Installs the table this process looks messages up in. A lookup before the first install crashes.
-void setMessageTable(const MessageTable&);
+WEBKIT_SHARED_EXPORT void setMessageTable(const MessageTable&);
 
 namespace Detail {
-extern std::atomic<const MessageTable*> installedMessageTable;
-[[noreturn]] void messageTableNotInstalled();
+WEBKIT_SHARED_EXPORT extern std::atomic<const MessageTable*> installedMessageTable;
+[[noreturn]] WEBKIT_SHARED_EXPORT void messageTableNotInstalled();
 
 inline const MessageDescription& messageDescription(MessageName messageName)
 {

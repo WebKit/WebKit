@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/FrameIdentifier.h>
 #include <wtf/ObjectIdentifier.h>
 
@@ -70,13 +71,13 @@ inline bool isValid(std::optional<WebExtensionFrameIdentifier> identifier)
     return identifier && !isNone(identifier.value());
 }
 
-NODELETE WebExtensionFrameIdentifier toWebExtensionFrameIdentifier(std::optional<WebCore::FrameIdentifier>);
+NODELETE WEBKIT_SHARED_EXPORT WebExtensionFrameIdentifier toWebExtensionFrameIdentifier(std::optional<WebCore::FrameIdentifier>);
 
 #ifdef __OBJC__
-WebExtensionFrameIdentifier toWebExtensionFrameIdentifier(WKFrameInfo *);
+WEBKIT_SHARED_EXPORT WebExtensionFrameIdentifier toWebExtensionFrameIdentifier(WKFrameInfo *);
 #endif
 
-std::optional<WebExtensionFrameIdentifier> toWebExtensionFrameIdentifier(double identifier);
+WEBKIT_SHARED_EXPORT std::optional<WebExtensionFrameIdentifier> toWebExtensionFrameIdentifier(double identifier);
 
 inline double toWebAPI(const WebExtensionFrameIdentifier& identifier)
 {

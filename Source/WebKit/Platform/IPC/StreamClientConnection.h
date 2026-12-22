@@ -32,6 +32,7 @@
 #include "MessageNames.h"
 #include "StreamClientConnectionBuffer.h"
 #include "StreamServerConnection.h"
+#include "WebKitSharedExportMacros.h"
 #include <atomic>
 #include <wtf/CheckedPtr.h>
 #include <wtf/MonotonicTime.h>
@@ -57,7 +58,7 @@ namespace IPC {
 // The whole IPC::Connection message order is not preserved.
 //
 // The StreamClientConnection trusts the StreamServerConnection.
-class StreamClientConnection final : public ThreadSafeRefCounted<StreamClientConnection>, public CanMakeThreadSafeCheckedPtr<StreamClientConnection>, private MessageReceiveQueue {
+class WEBKIT_SHARED_EXPORT StreamClientConnection final : public ThreadSafeRefCounted<StreamClientConnection>, public CanMakeThreadSafeCheckedPtr<StreamClientConnection>, private MessageReceiveQueue {
     WTF_MAKE_TZONE_ALLOCATED(StreamClientConnection);
     WTF_MAKE_NONCOPYABLE(StreamClientConnection);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(StreamClientConnection);
@@ -167,7 +168,7 @@ private:
 
 #if ENABLE(CORE_IPC_SIGNPOSTS)
     enum class SignpostState : uint8_t { NotChecked, Disabled, Enabled };
-    static inline std::atomic<SignpostState> s_signpostState { SignpostState::NotChecked };
+    static std::atomic<SignpostState> s_signpostState;
 
     static void signpostsEnabledSlow();
     static uintptr_t generateSignpostIdentifier();

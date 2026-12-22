@@ -28,6 +28,7 @@
 
 #include "EditingRange.h"
 #include "WebEvent.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/CompositionUnderline.h>
 
 #if USE(APPKIT)
@@ -127,7 +128,7 @@ public:
 
     const WebKeyboardEventData& keyboardData() const LIFETIME_BOUND { return m_data; }
 
-    NODELETE static bool isKeyboardEventType(WebEventType);
+    NODELETE WEBKIT_SHARED_EXPORT static bool isKeyboardEventType(WebEventType);
 
 #if PLATFORM(WPE)
     static String keyValueStringForWPEKeyval(unsigned);

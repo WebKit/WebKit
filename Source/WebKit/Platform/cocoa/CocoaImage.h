@@ -23,6 +23,7 @@
 * THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#import "WebKitSharedExportMacros.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <wtf/Compiler.h>
 #import <wtf/RetainPtr.h>
@@ -44,6 +45,6 @@ std::pair<RetainPtr<NSData>, RetainPtr<CFStringRef>> transcodeWithPreferredMIMET
 
 // Decodes a bitmap image from untrusted bytes, restricting ImageIO to the same set of image types
 // supported for web content (WebCore::isSupportedImageType()). Returns nil for any other type.
-RetainPtr<CocoaImage> createCocoaImageRestrictedToSupportedTypes(NSData *, double displayScale = 1);
+WEBKIT_SHARED_EXPORT RetainPtr<CocoaImage> createCocoaImageRestrictedToSupportedTypes(NSData *, double displayScale = 1);
 
 } // namespace WebKit

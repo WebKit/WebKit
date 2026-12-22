@@ -31,6 +31,7 @@
 
 #include "WebEventModifier.h"
 #include "WebEventType.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/MonotonicTime.h>
 #include <wtf/OptionSet.h>
 #include <wtf/TZoneMalloc.h>
@@ -82,7 +83,7 @@ public:
 
     MonotonicTime timestamp() const { return m_data.timestamp; }
 
-    NODELETE bool isActivationTriggeringEvent() const;
+    NODELETE WEBKIT_SHARED_EXPORT bool isActivationTriggeringEvent() const;
     WTF::UUID authorizationToken() const { return m_data.authorizationToken; }
 
 #if PLATFORM(GTK) || PLATFORM(WPE)

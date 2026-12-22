@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ProcessQualified.h>
 #include <wtf/HashSet.h>
 #include <wtf/OptionSet.h>
@@ -48,7 +49,7 @@ enum class RemoteScrollingUIStateChanges : uint8_t {
     RubberbandingNodes  = 1 << 2,
 };
 
-class RemoteScrollingUIState {
+class WEBKIT_SHARED_EXPORT RemoteScrollingUIState {
     WTF_MAKE_TZONE_ALLOCATED(RemoteScrollingUIState);
 public:
     using Changes = RemoteScrollingUIStateChanges;

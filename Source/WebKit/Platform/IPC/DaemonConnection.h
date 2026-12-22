@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/CompletionHandler.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/Vector.h>
@@ -55,8 +56,8 @@ public:
 
 #if PLATFORM(COCOA)
     xpc_connection_t get() const { return m_connection.get(); }
-    void send(xpc_object_t) const;
-    void sendWithReply(xpc_object_t, CompletionHandler<void(xpc_object_t)>&&) const;
+    WEBKIT_SHARED_EXPORT void send(xpc_object_t) const;
+    WEBKIT_SHARED_EXPORT void sendWithReply(xpc_object_t, CompletionHandler<void(xpc_object_t)>&&) const;
 #endif
 
 protected:

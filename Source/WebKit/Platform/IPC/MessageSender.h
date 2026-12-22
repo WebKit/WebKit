@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <optional>
 #include <wtf/Forward.h>
 
@@ -41,7 +42,7 @@ struct ConnectionAsyncReplyHandler;
 template<typename> class ConnectionSendSyncResult;
 using AsyncReplyID = AtomicObjectIdentifier<AsyncReplyIDType>;
 
-class MessageSender {
+class WEBKIT_SHARED_EXPORT MessageSender {
 public:
     virtual ~MessageSender();
 

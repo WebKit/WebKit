@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/FontBase.h>
 #include <wtf/ThreadSafeRefCounted.h>
 
@@ -35,7 +36,7 @@ namespace WebKit {
 // not store glyph tables, so it can't be used for shaping or measuring glyphs.
 class SharedFont : public WebCore::FontBase, public ThreadSafeRefCounted<SharedFont> {
 public:
-    static Ref<SharedFont> create(const WebCore::FontPlatformData&, Origin, IsInterstitial, Visibility, IsOrientationFallback, IsSmallCapsFace, std::optional<WebCore::RenderingResourceIdentifier>);
+    WEBKIT_SHARED_EXPORT static Ref<SharedFont> create(const WebCore::FontPlatformData&, Origin, IsInterstitial, Visibility, IsOrientationFallback, IsSmallCapsFace, std::optional<WebCore::RenderingResourceIdentifier>);
 
     void ref() const final { ThreadSafeRefCounted::ref(); }
     void deref() const final { ThreadSafeRefCounted::deref(); }

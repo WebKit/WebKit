@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
+
 namespace WebCore {
 enum class AutoplayPolicy : uint8_t;
 }
@@ -38,6 +40,6 @@ enum class WebsiteAutoplayPolicy : uint8_t {
     Deny
 };
 
-NODELETE WebCore::AutoplayPolicy core(WebsiteAutoplayPolicy);
+NODELETE WEBKIT_SHARED_EXPORT WebCore::AutoplayPolicy core(WebsiteAutoplayPolicy);
 
 }

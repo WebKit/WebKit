@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/LogChannels.h>
 #include <wtf/text/WTFString.h>
 
@@ -32,11 +33,11 @@ namespace WebKit {
 
 #if !LOG_DISABLED || !RELEASE_LOG_DISABLED
 
-WTF::LogChannels& logChannels();
+WEBKIT_SHARED_EXPORT WTF::LogChannels& logChannels();
 String logLevelString();
 
 #endif // !LOG_DISABLED || !RELEASE_LOG_DISABLED
 
-WTFLogChannel* getLogChannel(const String& name);
+WEBKIT_SHARED_EXPORT WTFLogChannel* getLogChannel(const String& name);
 
 } // namespace WebKit

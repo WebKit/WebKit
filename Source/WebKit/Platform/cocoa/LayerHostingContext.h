@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/HostingContext.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
@@ -68,7 +69,7 @@ struct LayerHostingContextOptions {
 #endif
 };
 
-class LayerHostingContext {
+class WEBKIT_SHARED_EXPORT LayerHostingContext {
     WTF_MAKE_TZONE_ALLOCATED(LayerHostingContext);
     WTF_MAKE_NONCOPYABLE(LayerHostingContext);
 public:

@@ -26,18 +26,19 @@
 #import "config.h"
 
 #import "AccessibilitySupportSPI.h"
+#import "WebKitSharedExportMacros.h"
 #import <wtf/SoftLinking.h>
 
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL) || (HAVE(UPDATE_WEB_ACCESSIBILITY_SETTINGS) && ENABLE(CFPREFS_DIRECT_MODE))
 
-SOFT_LINK_LIBRARY_FOR_SOURCE(WebKit, libAccessibility)
+SOFT_LINK_LIBRARY_FOR_SOURCE_WITH_EXPORT(WebKit, libAccessibility, WEBKIT_SHARED_EXPORT)
 
 #if HAVE(UPDATE_WEB_ACCESSIBILITY_SETTINGS) && ENABLE(CFPREFS_DIRECT_MODE)
-SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE(WebKit, libAccessibility, _AXSUpdateWebAccessibilitySettings, void, (), ())
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE_WITH_EXPORT(WebKit, libAccessibility, _AXSUpdateWebAccessibilitySettings, void, (), (), WEBKIT_SHARED_EXPORT)
 #endif
 
 #if PLATFORM(MAC)
-SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE(WebKit, libAccessibility, _AXSCopyPreferredContentSizeCategoryName, CFStringRef, (), ())
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE_WITH_EXPORT(WebKit, libAccessibility, _AXSCopyPreferredContentSizeCategoryName, CFStringRef, (), (), WEBKIT_SHARED_EXPORT)
 #endif
 
 #endif // ENABLE(ACCESSIBILITY_ANIMATION_CONTROL) || (HAVE(UPDATE_WEB_ACCESSIBILITY_SETTINGS) && ENABLE(CFPREFS_DIRECT_MODE))

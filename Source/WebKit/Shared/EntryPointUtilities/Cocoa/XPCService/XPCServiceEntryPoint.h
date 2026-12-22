@@ -29,6 +29,7 @@
 
 #import "AuxiliaryProcess.h"
 #import "WebKit2Initialize.h"
+#import "WebKitSharedExportMacros.h"
 #import <JavaScriptCore/ExecutableAllocator.h>
 #import <wtf/CompletionHandler.h>
 #import <wtf/OSObjectPtr.h>
@@ -54,7 +55,7 @@ extern "C" OS_NOTHROW void voucher_replace_default_voucher(void);
 
 namespace WebKit {
 
-class XPCServiceInitializerDelegate {
+class WEBKIT_SHARED_EXPORT XPCServiceInitializerDelegate {
 public:
     XPCServiceInitializerDelegate(OSObjectPtr<xpc_connection_t>, xpc_object_t initializerMessage);
 
@@ -92,8 +93,8 @@ enum class EnableLockdownMode: bool { No, Yes };
 enum class EnableEnhancedSecurity: bool { No, Yes };
 enum class EnableEnhancedSecurityBaselineJIT: bool { No, Yes };
 
-void setJSCOptions(xpc_object_t initializerMessage, EnableLockdownMode, EnableEnhancedSecurity, EnableEnhancedSecurityBaselineJIT, bool isWebContentProcess);
-void disableJSC(NOESCAPE WTF::CompletionHandler<void(void)>&& beforeFinalizeHandler);
+WEBKIT_SHARED_EXPORT void setJSCOptions(xpc_object_t initializerMessage, EnableLockdownMode, EnableEnhancedSecurity, EnableEnhancedSecurityBaselineJIT, bool isWebContentProcess);
+WEBKIT_SHARED_EXPORT void disableJSC(NOESCAPE WTF::CompletionHandler<void(void)>&& beforeFinalizeHandler);
 
 template<typename XPCServiceType, typename XPCServiceInitializerDelegateType, bool isWebContentProcess = false>
 void XPCServiceInitializer(OSObjectPtr<xpc_connection_t> connection, xpc_object_t initializerMessage)
@@ -169,7 +170,7 @@ void XPCServiceInitializer(OSObjectPtr<xpc_connection_t> connection, xpc_object_
     initializeAuxiliaryProcess<XPCServiceType>(WTF::move(parameters));
 }
 
-int XPCServiceMain(int, const char**);
+WEBKIT_SHARED_EXPORT int XPCServiceMain(int, const char**);
 void XPCServiceEventHandler(xpc_connection_t peer);
 void XPCServiceExit();
 

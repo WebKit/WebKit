@@ -28,6 +28,7 @@
 
 #include "WebEvent.h"
 #include "WebEventPhase.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/FloatSize.h>
 #include <WebCore/IntPoint.h>
 
@@ -89,12 +90,12 @@ public:
     using Phase = WebEventPhase;
     using MomentumEndType = WebWheelEventMomentumEndType;
 
-    static Ref<WebWheelEvent> create(WebEventData&&, WebWheelEventData&&);
-    static Ref<WebWheelEvent> create(WebWheelEventInit&&);
+    WEBKIT_SHARED_EXPORT static Ref<WebWheelEvent> create(WebEventData&&, WebWheelEventData&&);
+    WEBKIT_SHARED_EXPORT static Ref<WebWheelEvent> create(WebWheelEventInit&&);
 
     // Callers that mutate an event they did not create must copy first, since events are now shared
     // rather than copied by value.
-    Ref<WebWheelEvent> copy() const;
+    WEBKIT_SHARED_EXPORT Ref<WebWheelEvent> copy() const;
 
     const WebCore::IntPoint position() const { return m_data.position; }
     void setPosition(WebCore::IntPoint position) { m_data.position = position; }
@@ -133,7 +134,7 @@ public:
 
     const WebWheelEventData& wheelData() const LIFETIME_BOUND { return m_data; }
 
-    NODELETE static bool isWheelEventType(WebEventType);
+    NODELETE WEBKIT_SHARED_EXPORT static bool isWheelEventType(WebEventType);
 
 protected:
     WebWheelEvent(WebEventData&&, WebWheelEventData&&);

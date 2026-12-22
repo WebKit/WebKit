@@ -26,6 +26,7 @@
 #pragma once
 
 #include "APIObject.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ResourceError.h>
 
 namespace API {
@@ -50,7 +51,7 @@ public:
     enum General {
         Internal = 300
     };
-    static const WTF::String& webKitErrorDomain();
+    WEBKIT_SHARED_EXPORT static const WTF::String& webKitErrorDomain();
 
     enum Network {
         Cancelled = 302,
@@ -58,7 +59,7 @@ public:
         HTTPSUpgradeRedirectLoop = WebCore::errorCodeHTTPSUpgradeRedirectLoop,
         HTTPNavigationWithHTTPSOnlyError = 305,
     };
-    static const WTF::String& webKitNetworkErrorDomain();
+    WEBKIT_SHARED_EXPORT static const WTF::String& webKitNetworkErrorDomain();
 
     enum Policy {
         CannotShowMIMEType = 100,

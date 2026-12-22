@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include "WebWheelEvent.h"
 
 #if USE(APPKIT)
@@ -61,8 +62,8 @@ class NativeWebWheelEvent : public WebWheelEvent {
     WTF_MAKE_TZONE_ALLOCATED(NativeWebWheelEvent);
 public:
 #if USE(APPKIT)
-    static Ref<NativeWebWheelEvent> create(NSEvent *, NSView *);
-    static Ref<NativeWebWheelEvent> create(const WebWheelEvent&);
+    WEBKIT_SHARED_EXPORT static Ref<NativeWebWheelEvent> create(NSEvent *, NSView *);
+    WEBKIT_SHARED_EXPORT static Ref<NativeWebWheelEvent> create(const WebWheelEvent&);
 #elif PLATFORM(GTK)
     static Ref<NativeWebWheelEvent> create(const NativeWebWheelEvent&);
     static Ref<NativeWebWheelEvent> create(GdkEvent*, const WebCore::IntPoint& position, const WebCore::IntPoint& globalPosition, const WebCore::FloatSize& delta, const WebCore::FloatSize& wheelTicks, WebWheelEvent::Phase, WebWheelEvent::Phase momentumPhase, bool hasPreciseDeltas = false);

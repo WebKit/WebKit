@@ -26,6 +26,7 @@
 #pragma once
 
 #include "APIObject.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ResourceRequest.h>
 #include <wtf/Forward.h>
 
@@ -40,11 +41,11 @@ public:
 
     const WebCore::ResourceRequest& resourceRequest() const LIFETIME_BOUND { return m_request; }
 
-    static double defaultTimeoutInterval(); // May return 0 when using platform default.
+    WEBKIT_SHARED_EXPORT static double defaultTimeoutInterval(); // May return 0 when using platform default.
     static void setDefaultTimeoutInterval(double);
 
 private:
-    explicit URLRequest(const WebCore::ResourceRequest&);
+    WEBKIT_SHARED_EXPORT explicit URLRequest(const WebCore::ResourceRequest&);
 
     WebCore::ResourceRequest m_request;
 };

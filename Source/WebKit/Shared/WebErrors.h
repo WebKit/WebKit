@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Forward.h>
 
 namespace WebCore {
@@ -35,25 +36,25 @@ class ResourceResponse;
 
 namespace WebKit {
 
-WebCore::ResourceError cancelledError(const WebCore::ResourceRequest&);
-WebCore::ResourceError blockedError(const WebCore::ResourceRequest&);
-bool isBlockedError(const WebCore::ResourceError&);
-WebCore::ResourceError blockedByContentBlockerError(const WebCore::ResourceRequest&);
-WebCore::ResourceError cannotShowURLError(const WebCore::ResourceRequest&);
-WebCore::ResourceError wasBlockedByRestrictionsError(const WebCore::ResourceRequest&);
-WebCore::ResourceError interruptedForPolicyChangeError(const WebCore::ResourceRequest&);
-WebCore::ResourceError ftpDisabledError(const WebCore::ResourceRequest&);
-WebCore::ResourceError failedCustomProtocolSyncLoad(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError cancelledError(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError blockedError(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT bool isBlockedError(const WebCore::ResourceError&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError blockedByContentBlockerError(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError cannotShowURLError(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError wasBlockedByRestrictionsError(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError interruptedForPolicyChangeError(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError ftpDisabledError(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError failedCustomProtocolSyncLoad(const WebCore::ResourceRequest&);
 #if ENABLE(CONTENT_FILTERING)
-WebCore::ResourceError blockedByContentFilterError(const WebCore::ResourceRequest&);
-bool isBlockedByContentFilterError(const WebCore::ResourceError&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError blockedByContentFilterError(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT bool isBlockedByContentFilterError(const WebCore::ResourceError&);
 #endif
-WebCore::ResourceError cannotShowMIMETypeError(const WebCore::ResourceResponse&);
-WebCore::ResourceError fileDoesNotExistError(const WebCore::ResourceResponse&);
-WebCore::ResourceError httpsUpgradeRedirectLoopError(const WebCore::ResourceRequest&);
-WebCore::ResourceError httpNavigationWithHTTPSOnlyError(const WebCore::ResourceRequest&);
-bool isHttpNavigationWithHTTPSOnlyError(const WebCore::ResourceError&);
-WebCore::ResourceError pluginWillHandleLoadError(const WebCore::ResourceResponse&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError cannotShowMIMETypeError(const WebCore::ResourceResponse&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError fileDoesNotExistError(const WebCore::ResourceResponse&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError httpsUpgradeRedirectLoopError(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError httpNavigationWithHTTPSOnlyError(const WebCore::ResourceRequest&);
+WEBKIT_SHARED_EXPORT bool isHttpNavigationWithHTTPSOnlyError(const WebCore::ResourceError&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError pluginWillHandleLoadError(const WebCore::ResourceResponse&);
 
 #if USE(SOUP)
 WebCore::ResourceError downloadNetworkError(const URL&, const WTF::String&);
@@ -61,8 +62,8 @@ WebCore::ResourceError downloadCancelledByUserError(const WebCore::ResourceRespo
 WebCore::ResourceError downloadDestinationError(const WebCore::ResourceResponse&, const WTF::String&);
 #endif
 
-WebCore::ResourceError decodeError(const URL&);
-WebCore::ResourceError imageDataExceedsMaximumSizeError(const URL&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError decodeError(const URL&);
+WEBKIT_SHARED_EXPORT WebCore::ResourceError imageDataExceedsMaximumSizeError(const URL&);
 
 #if PLATFORM(GTK)
 WebCore::ResourceError invalidPageRangeToPrint(const URL&);

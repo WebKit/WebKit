@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Vector.h>
 #include <wtf/darwin/XPCObjectPtr.h>
 #include <wtf/spi/darwin/XPCSPI.h>
@@ -35,8 +36,8 @@ class Encoder;
 
 namespace WebKit {
 
-void startListeningForMachServiceConnections(const char* serviceName, ASCIILiteral entitlement, void(*connectionAdded)(xpc_connection_t), void(*connectionRemoved)(xpc_connection_t), void(*eventHandler)(xpc_object_t));
-OSObjectPtr<xpc_object_t> vectorToXPCData(Vector<uint8_t>&&);
-OSObjectPtr<xpc_object_t> encoderToXPCData(UniqueRef<IPC::Encoder>&&);
+WEBKIT_SHARED_EXPORT void startListeningForMachServiceConnections(const char* serviceName, ASCIILiteral entitlement, void(*connectionAdded)(xpc_connection_t), void(*connectionRemoved)(xpc_connection_t), void(*eventHandler)(xpc_object_t));
+WEBKIT_SHARED_EXPORT OSObjectPtr<xpc_object_t> vectorToXPCData(Vector<uint8_t>&&);
+WEBKIT_SHARED_EXPORT OSObjectPtr<xpc_object_t> encoderToXPCData(UniqueRef<IPC::Encoder>&&);
 
 } // namespace WebKit

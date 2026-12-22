@@ -26,12 +26,19 @@
 #ifndef HangDetectionDisabler_h
 #define HangDetectionDisabler_h
 
+#include "WebKitSharedExportMacros.h"
+
 namespace WebKit {
 
 class HangDetectionDisabler {
 public:
+#if PLATFORM(MAC)
+    WEBKIT_SHARED_EXPORT HangDetectionDisabler();
+    WEBKIT_SHARED_EXPORT ~HangDetectionDisabler();
+#else
     HangDetectionDisabler();
     ~HangDetectionDisabler();
+#endif
 
 private:
 #if PLATFORM(MAC)

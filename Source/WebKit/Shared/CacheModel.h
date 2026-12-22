@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <stdint.h>
 #include <wtf/Seconds.h>
 
@@ -36,7 +37,7 @@ enum class CacheModel : uint8_t {
     PrimaryWebBrowser
 };
 
-void calculateMemoryCacheSizes(CacheModel, unsigned& cacheTotalCapacity, unsigned& cacheMinDeadCapacity, unsigned& cacheMaxDeadCapacity, Seconds& deadDecodedDataDeletionInterval, unsigned& backForwardCacheCapacity);
-uint64_t calculateURLCacheDiskCapacity(CacheModel, uint64_t diskFreeSize);
+WEBKIT_SHARED_EXPORT void calculateMemoryCacheSizes(CacheModel, unsigned& cacheTotalCapacity, unsigned& cacheMinDeadCapacity, unsigned& cacheMaxDeadCapacity, Seconds& deadDecodedDataDeletionInterval, unsigned& backForwardCacheCapacity);
+WEBKIT_SHARED_EXPORT uint64_t calculateURLCacheDiskCapacity(CacheModel, uint64_t diskFreeSize);
 
 } // namespace WebKit

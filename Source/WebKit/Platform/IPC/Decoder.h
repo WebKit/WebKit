@@ -30,6 +30,7 @@
 #include "MessageNames.h"
 #include "ReceiverMatcher.h"
 #include "SyncRequestID.h"
+#include "WebKitSharedExportMacros.h"
 #include <memory>
 #include <span>
 #include <wtf/ArgumentCoder.h>
@@ -64,7 +65,7 @@ template<typename T, typename = IsObjCObject<T>> Class getClass()
 }
 #endif
 
-class Decoder : public CanBorrow {
+class WEBKIT_SHARED_EXPORT Decoder : public CanBorrow {
     WTF_MAKE_TZONE_ALLOCATED(Decoder);
 public:
     static std::unique_ptr<Decoder> create(std::span<const uint8_t> buffer, Vector<Attachment>&&);

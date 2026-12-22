@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
+
 #if HAVE(PER_APP_ACCESSIBILITY_PREFERENCES)
 #include "AccessibilitySupportSPI.h"
 #endif
@@ -110,11 +112,11 @@ WebKit::WebKitAXValueState darkenSystemColors();
 WebKit::WebKitAXValueState invertColorsEnabled();
 #endif // HAVE(PER_APP_ACCESSIBILITY_PREFERENCES)
 
-bool imageAnimationEnabled();
+WEBKIT_SHARED_EXPORT bool imageAnimationEnabled();
 bool videoAutoplayPreviewsEnabled();
-bool enhanceTextLegibilityOverall();
+WEBKIT_SHARED_EXPORT bool enhanceTextLegibilityOverall();
 
 #if ENABLE(ACCESSIBILITY_NON_BLINKING_CURSOR)
-bool prefersNonBlinkingCursor();
+WEBKIT_SHARED_EXPORT bool prefersNonBlinkingCursor();
 #endif
 } // namespace AXPreferenceHelpers

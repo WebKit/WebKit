@@ -27,6 +27,7 @@
 
 #if ENABLE(CONTEXT_MENUS)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ContextMenuItem.h>
 #include <wtf/text/WTFString.h>
 
@@ -40,7 +41,7 @@ class WebContextMenuItemData {
 public:
     WebContextMenuItemData();
     WebContextMenuItemData(const WebCore::ContextMenuItem&);
-    WebContextMenuItemData(WebCore::ContextMenuItemType, WebCore::ContextMenuAction, String&& title, bool enabled, bool checked, unsigned indentationLevel = 0, Vector<WebContextMenuItemData>&& submenu = { });
+    WEBKIT_SHARED_EXPORT WebContextMenuItemData(WebCore::ContextMenuItemType, WebCore::ContextMenuAction, String&& title, bool enabled, bool checked, unsigned indentationLevel = 0, Vector<WebContextMenuItemData>&& submenu = { });
 
     WebCore::ContextMenuItemType type() const { return m_type; }
     WebCore::ContextMenuAction action() const { return m_action; }
@@ -53,8 +54,8 @@ public:
     
     WebCore::ContextMenuItem core() const;
     
-    NODELETE API::Object* userData() const;
-    void setUserData(API::Object*);
+    NODELETE WEBKIT_SHARED_EXPORT API::Object* userData() const;
+    WEBKIT_SHARED_EXPORT void setUserData(API::Object*);
 
 private:
     WebCore::ContextMenuItemType m_type;
@@ -67,7 +68,7 @@ private:
     RefPtr<API::Object> m_userData;
 };
 
-Vector<WebContextMenuItemData> kitItems(const Vector<WebCore::ContextMenuItem>&);
+WEBKIT_SHARED_EXPORT Vector<WebContextMenuItemData> kitItems(const Vector<WebCore::ContextMenuItem>&);
 Vector<WebCore::ContextMenuItem> coreItems(const Vector<WebContextMenuItemData>&);
 
 } // namespace WebKit

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "APIObject.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Borrow.h>
 #include <wtf/Function.h>
 #include <wtf/StdLibExtras.h>
@@ -80,7 +81,7 @@ public:
     }
 
 #if PLATFORM(COCOA)
-    static Ref<Data> createWithoutCopying(NSData *);
+    WEBKIT_SHARED_EXPORT static Ref<Data> createWithoutCopying(NSData *);
 #endif
 
 #if USE(GLIB)

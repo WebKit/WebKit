@@ -27,6 +27,7 @@
 
 #if ENABLE(IMAGE_ANALYSIS) || HAVE(VISION)
 
+#import "WebKitSharedExportMacros.h"
 #import <WebCore/FloatRect.h>
 #import <pal/spi/cocoa/VisionKitCoreSPI.h>
 #import <wtf/CompletionHandler.h>
@@ -45,16 +46,16 @@ namespace WebKit {
 
 #if ENABLE(IMAGE_ANALYSIS)
 
-bool isLiveTextAvailableAndEnabled();
-bool languageIdentifierSupportsLiveText(NSString *);
+WEBKIT_SHARED_EXPORT bool isLiveTextAvailableAndEnabled();
+WEBKIT_SHARED_EXPORT bool languageIdentifierSupportsLiveText(NSString *);
 
-WebCore::TextRecognitionResult makeTextRecognitionResult(VKCImageAnalysis *);
+WEBKIT_SHARED_EXPORT WebCore::TextRecognitionResult makeTextRecognitionResult(VKCImageAnalysis *);
 
-RetainPtr<VKCImageAnalyzer> createImageAnalyzer();
-RetainPtr<VKCImageAnalyzerRequest> createImageAnalyzerRequest(CGImageRef, VKAnalysisTypes);
+WEBKIT_SHARED_EXPORT RetainPtr<VKCImageAnalyzer> createImageAnalyzer();
+WEBKIT_SHARED_EXPORT RetainPtr<VKCImageAnalyzerRequest> createImageAnalyzerRequest(CGImageRef, VKAnalysisTypes);
 
-void requestVisualTranslation(VKCImageAnalyzer *, NSURL *, const String& source, const String& target, CGImageRef, CompletionHandler<void(WebCore::TextRecognitionResult&&)>&&);
-void requestBackgroundRemoval(CGImageRef, CompletionHandler<void(CGImageRef)>&&);
+WEBKIT_SHARED_EXPORT void requestVisualTranslation(VKCImageAnalyzer *, NSURL *, const String& source, const String& target, CGImageRef, CompletionHandler<void(WebCore::TextRecognitionResult&&)>&&);
+WEBKIT_SHARED_EXPORT void requestBackgroundRemoval(CGImageRef, CompletionHandler<void(CGImageRef)>&&);
 
 constexpr VKAnalysisTypes analysisTypesForElementFullscreenVideo()
 {
@@ -73,28 +74,28 @@ constexpr VKAnalysisTypes analysisTypesForFullscreenVideo()
     return analysisTypesForElementFullscreenVideo() | VKAnalysisTypeVisualSearch;
 }
 
-std::pair<RetainPtr<NSData>, RetainPtr<CFStringRef>> imageDataForRemoveBackground(CGImageRef, const String& sourceMIMEType);
+WEBKIT_SHARED_EXPORT std::pair<RetainPtr<NSData>, RetainPtr<CFStringRef>> imageDataForRemoveBackground(CGImageRef, const String& sourceMIMEType);
 
 #if PLATFORM(IOS_FAMILY)
 using PlatformImageAnalysisObject = VKCImageAnalysisInteraction;
 #else
 using PlatformImageAnalysisObject = VKCImageAnalysisOverlayView;
 #endif
-void prepareImageAnalysisForOverlayView(PlatformImageAnalysisObject *);
+WEBKIT_SHARED_EXPORT void prepareImageAnalysisForOverlayView(PlatformImageAnalysisObject *);
 
 #endif // ENABLE(IMAGE_ANALYSIS)
 
 #if HAVE(VISION)
-void requestPayloadForQRCode(CGImageRef, CompletionHandler<void(NSString *)>&&);
+WEBKIT_SHARED_EXPORT void requestPayloadForQRCode(CGImageRef, CompletionHandler<void(NSString *)>&&);
 
 enum class TextRecognitionLevel : bool { Accurate, Fast };
-void recognizeText(CGImageRef, std::optional<TextRecognitionLevel>, CompletionHandler<void(NSString *, NSError *)>&&);
+WEBKIT_SHARED_EXPORT void recognizeText(CGImageRef, std::optional<TextRecognitionLevel>, CompletionHandler<void(NSString *, NSError *)>&&);
 
 struct RecognizedTextLine {
     String text;
     WebCore::FloatRect rect;
 };
-void recognizeTextLines(CGImageRef, std::optional<TextRecognitionLevel>, CompletionHandler<void(Vector<RecognizedTextLine>&&, NSError *)>&&);
+WEBKIT_SHARED_EXPORT void recognizeTextLines(CGImageRef, std::optional<TextRecognitionLevel>, CompletionHandler<void(Vector<RecognizedTextLine>&&, NSError *)>&&);
 #endif
 
 } // namespace WebKit

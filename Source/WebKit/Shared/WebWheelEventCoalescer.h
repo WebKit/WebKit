@@ -26,12 +26,13 @@
 #pragma once
 
 #include "NativeWebWheelEvent.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Deque.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebKit {
 
-class WebWheelEventCoalescer {
+class WEBKIT_SHARED_EXPORT WebWheelEventCoalescer {
     WTF_MAKE_TZONE_ALLOCATED(WebWheelEventCoalescer);
 public:
     // If this returns true, use nextEventToDispatch() to get the event to dispatch.

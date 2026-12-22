@@ -28,6 +28,7 @@
 #include "BufferAndBackendInfo.h"
 #include "ImageBufferBackendHandle.h"
 #include "ImageBufferSetIdentifier.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/IntRect.h>
 #include <WebCore/PlaceholderFrameIdentifier.h>
 #include <wtf/Noncopyable.h>
@@ -48,7 +49,7 @@ class RemoteLayerBackingStoreProperties {
 public:
     RemoteLayerBackingStoreProperties() = default;
     RemoteLayerBackingStoreProperties(RemoteLayerBackingStoreProperties&&) = default;
-    RemoteLayerBackingStoreProperties(ImageBufferBackendHandle&&, WebCore::PlaceholderFrameIdentifier, bool opaque);
+    WEBKIT_SHARED_EXPORT RemoteLayerBackingStoreProperties(ImageBufferBackendHandle&&, WebCore::PlaceholderFrameIdentifier, bool opaque);
 
     const std::optional<ImageBufferBackendHandle>& bufferHandle() const LIFETIME_BOUND { return m_bufferHandle; };
     std::optional<ImageBufferBackendHandle>& bufferHandle() LIFETIME_BOUND { return m_bufferHandle; }
@@ -56,7 +57,7 @@ public:
     void dump(WTF::TextStream&) const;
 
     std::optional<ImageBufferSetIdentifier> bufferSetIdentifier() { return m_bufferSet; }
-    void setBackendHandle(BufferSetBackendHandle&);
+    WEBKIT_SHARED_EXPORT void setBackendHandle(BufferSetBackendHandle&);
 
     std::optional<WebCore::PlaceholderFrameIdentifier> contentsFrameIdentifier() const { return m_contentsFrameIdentifier; };
 

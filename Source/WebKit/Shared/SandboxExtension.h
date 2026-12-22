@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/ArgumentCoder.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
@@ -59,7 +60,7 @@ class SandboxExtensionImpl {
 public:
     static std::unique_ptr<SandboxExtensionImpl> create(const UTF8CString& path, SandboxExtensionType, std::optional<audit_token_t> = std::nullopt, OptionSet<SandboxExtensionFlags> = SandboxExtensionFlags::Default);
     SandboxExtensionImpl(UTF8CString&&);
-    ~SandboxExtensionImpl();
+    WEBKIT_SHARED_EXPORT ~SandboxExtensionImpl();
 
     [[nodiscard]] bool consume();
     bool invalidate();
@@ -78,7 +79,7 @@ private:
 };
 #endif
 
-class SandboxExtensionHandle {
+class WEBKIT_SHARED_EXPORT SandboxExtensionHandle {
 public:
     SandboxExtensionHandle();
     SandboxExtensionHandle(const SandboxExtensionHandle&);
@@ -105,7 +106,7 @@ private:
 #endif
 };
 
-class SandboxExtension : public RefCounted<SandboxExtension> {
+class WEBKIT_SHARED_EXPORT SandboxExtension : public RefCounted<SandboxExtension> {
 public:
     using Handle = SandboxExtensionHandle;
     using Type = SandboxExtensionType;
@@ -153,8 +154,8 @@ private:
 };
 
 String stringByResolvingSymlinksInPath(StringView path);
-String resolvePathForSandboxExtension(StringView path);
-String resolveAndCreateReadWriteDirectoryForSandboxExtension(StringView path);
+WEBKIT_SHARED_EXPORT String resolvePathForSandboxExtension(StringView path);
+WEBKIT_SHARED_EXPORT String resolveAndCreateReadWriteDirectoryForSandboxExtension(StringView path);
 
 #if !ENABLE(SANDBOX_EXTENSIONS)
 

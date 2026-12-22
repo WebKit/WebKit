@@ -26,6 +26,7 @@
 #pragma once
 
 #include "IdentifierTypes.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/Color.h>
 #include <WebCore/ElementContext.h>
 #include <WebCore/FontAttributes.h>
@@ -144,7 +145,7 @@ struct EditorState {
         bool canPaste { false };
     };
 
-    NODELETE bool isEditableOrRanged() const;
+    NODELETE WEBKIT_SHARED_EXPORT bool isEditableOrRanged() const;
     bool hasPostLayoutData() const { return !!postLayoutData; }
 
     // Visual data is only updated in sync with rendering updates.
@@ -184,7 +185,7 @@ struct EditorState {
     std::optional<PostLayoutData> postLayoutData;
     std::optional<VisualData> visualData;
 
-    void clipOwnedRectExtentsToNumericLimits();
+    WEBKIT_SHARED_EXPORT void clipOwnedRectExtentsToNumericLimits();
 
 private:
     friend TextStream& operator<<(TextStream&, const EditorState&);

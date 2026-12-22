@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include "WebPageProxyIdentifier.h"
 #include <WebCore/CookieChangeObserver.h>
 #include <WebCore/CookieJar.h>
@@ -102,7 +103,7 @@ enum class ExemptAllowlistedCookies : bool { No, Yes };
 class NetworkStorageSession
     : public WebCore::CookieStorageSession
     , public CanMakeWeakPtr<NetworkStorageSession> {
-    WTF_MAKE_TZONE_ALLOCATED(NetworkStorageSession);
+    WTF_MAKE_TZONE_ALLOCATED_EXPORT(NetworkStorageSession, WEBKIT_SHARED_EXPORT);
     WTF_MAKE_NONCOPYABLE(NetworkStorageSession);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(NetworkStorageSession);
 public:
@@ -150,7 +151,7 @@ public:
     void setCookie(const WebCore::Cookie&);
 #endif
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
-    void setCookie(const URL& firstParty, const WebCore::Cookie&, WebCore::ShouldPartitionCookie);
+    WEBKIT_SHARED_EXPORT void setCookie(const URL& firstParty, const WebCore::Cookie&, WebCore::ShouldPartitionCookie);
 #endif
     void setCookie(const WebCore::Cookie&, const URL&, const URL& mainDocumentURL);
     void setCookies(const Vector<WebCore::Cookie>&, const URL&, const URL& mainDocumentURL);
@@ -176,7 +177,7 @@ public:
     std::pair<String, bool> cookiesForDOM(const URL& firstParty, const WebCore::SameSiteInfo&, const URL&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::IncludeSecureCookies, WebCore::ApplyTrackingPrevention, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
     std::optional<Vector<WebCore::Cookie>> cookiesForDOMAsVector(const URL& firstParty, const WebCore::SameSiteInfo&, const URL&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::IncludeSecureCookies, WebCore::ApplyTrackingPrevention, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker, WebCore::CookieStoreGetOptions&&) const;
     std::pair<String, bool> cookieRequestHeaderFieldValue(const URL& firstParty, const WebCore::SameSiteInfo&, const URL&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::IncludeSecureCookies, WebCore::ApplyTrackingPrevention, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
-    bool cookiesEnabled(const URL& firstParty, const URL&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
+    WEBKIT_SHARED_EXPORT bool cookiesEnabled(const URL& firstParty, const URL&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
 
     Vector<WebCore::Cookie> domCookiesForHost(const URL&);
 
@@ -184,46 +185,46 @@ public:
     bool startListeningForCookieChangeNotifications(WebCore::CookieChangeObserver&, const URL&, const URL& firstParty, WebCore::FrameIdentifier, WebPageProxyIdentifier, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker);
     void stopListeningForCookieChangeNotifications(WebCore::CookieChangeObserver&, const HashSet<String>& hosts);
 #endif
-    void addCookiesEnabledStateObserver(WebCore::CookiesEnabledStateObserver&);
-    void removeCookiesEnabledStateObserver(WebCore::CookiesEnabledStateObserver&);
+    WEBKIT_SHARED_EXPORT void addCookiesEnabledStateObserver(WebCore::CookiesEnabledStateObserver&);
+    WEBKIT_SHARED_EXPORT void removeCookiesEnabledStateObserver(WebCore::CookiesEnabledStateObserver&);
     void cookieEnabledStateMayHaveChanged();
 
-    NODELETE void setTrackingPreventionEnabled(bool);
-    NODELETE bool trackingPreventionEnabled() const;
-    NODELETE void setTrackingPreventionDebugLoggingEnabled(bool);
+    NODELETE WEBKIT_SHARED_EXPORT void setTrackingPreventionEnabled(bool);
+    NODELETE WEBKIT_SHARED_EXPORT bool trackingPreventionEnabled() const;
+    NODELETE WEBKIT_SHARED_EXPORT void setTrackingPreventionDebugLoggingEnabled(bool);
     bool trackingPreventionDebugLoggingEnabled() const { return m_isTrackingPreventionDebugLoggingEnabled; }
-    WebCore::ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecisionForRequest(const WebCore::ResourceRequest&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker, bool isInitiatedByWorker = false, bool navigationLosesFrameSpecificStorageAccess = false) const;
-    WebCore::ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecisionForRequest(const URL& firstPartyForCookies, const URL& resource, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker, bool isInitiatedByWorker = false, bool navigationLosesFrameSpecificStorageAccess = false) const;
+    WEBKIT_SHARED_EXPORT WebCore::ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecisionForRequest(const WebCore::ResourceRequest&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker, bool isInitiatedByWorker = false, bool navigationLosesFrameSpecificStorageAccess = false) const;
+    WEBKIT_SHARED_EXPORT WebCore::ThirdPartyCookieBlockingDecision thirdPartyCookieBlockingDecisionForRequest(const URL& firstPartyForCookies, const URL& resource, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker, bool isInitiatedByWorker = false, bool navigationLosesFrameSpecificStorageAccess = false) const;
     bool shouldBlockCookies(const WebCore::ResourceRequest&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
-    bool shouldBlockCookies(const URL& firstPartyForCookies, const URL& resource, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
-    bool shouldBlockThirdPartyCookies(const WebCore::RegistrableDomain&) const;
-    bool shouldBlockThirdPartyCookiesButKeepFirstPartyCookiesFor(const WebCore::RegistrableDomain&) const;
-    NODELETE static bool shouldBlockCookies(WebCore::ThirdPartyCookieBlockingDecision);
+    WEBKIT_SHARED_EXPORT bool shouldBlockCookies(const URL& firstPartyForCookies, const URL& resource, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, WebCore::ShouldRelaxThirdPartyCookieBlocking, WebCore::IsKnownCrossSiteTracker) const;
+    WEBKIT_SHARED_EXPORT bool shouldBlockThirdPartyCookies(const WebCore::RegistrableDomain&) const;
+    WEBKIT_SHARED_EXPORT bool shouldBlockThirdPartyCookiesButKeepFirstPartyCookiesFor(const WebCore::RegistrableDomain&) const;
+    NODELETE WEBKIT_SHARED_EXPORT static bool shouldBlockCookies(WebCore::ThirdPartyCookieBlockingDecision);
     void setAllCookiesToSameSiteStrict(const WebCore::RegistrableDomain&, CompletionHandler<void()>&&);
-    static String cookiePartitionIdentifier(const WebCore::ResourceRequest&);
+    WEBKIT_SHARED_EXPORT static String cookiePartitionIdentifier(const WebCore::ResourceRequest&);
     bool hasHadUserInteractionAsFirstParty(const WebCore::RegistrableDomain&) const;
-    void setPrevalentDomainsToBlockAndDeleteCookiesFor(const Vector<WebCore::RegistrableDomain>&);
-    void setPrevalentDomainsToBlockButKeepCookiesFor(const Vector<WebCore::RegistrableDomain>&);
-    void setDomainsWithUserInteractionAsFirstParty(const Vector<WebCore::RegistrableDomain>&);
-    void setDomainsWithCrossPageStorageAccess(const HashMap<TopFrameDomain, Vector<SubResourceDomain>>&);
-    void grantCrossPageStorageAccess(const TopFrameDomain&, const SubResourceDomain&);
+    WEBKIT_SHARED_EXPORT void setPrevalentDomainsToBlockAndDeleteCookiesFor(const Vector<WebCore::RegistrableDomain>&);
+    WEBKIT_SHARED_EXPORT void setPrevalentDomainsToBlockButKeepCookiesFor(const Vector<WebCore::RegistrableDomain>&);
+    WEBKIT_SHARED_EXPORT void setDomainsWithUserInteractionAsFirstParty(const Vector<WebCore::RegistrableDomain>&);
+    WEBKIT_SHARED_EXPORT void setDomainsWithCrossPageStorageAccess(const HashMap<TopFrameDomain, Vector<SubResourceDomain>>&);
+    WEBKIT_SHARED_EXPORT void grantCrossPageStorageAccess(const TopFrameDomain&, const SubResourceDomain&);
     enum class ShouldCapAllClientSideCookies : bool { No, Yes };
-    NODELETE void setAgeCapForClientSideCookies(std::optional<Seconds>, ShouldCapAllClientSideCookies);
+    NODELETE WEBKIT_SHARED_EXPORT void setAgeCapForClientSideCookies(std::optional<Seconds>, ShouldCapAllClientSideCookies);
     void setExemptAllowlistedCookiesFromITP(bool exempt) { m_exemptAllowlistedCookiesFromITP = exempt; }
     bool exemptAllowlistedCookiesFromITP() const { return m_exemptAllowlistedCookiesFromITP; }
-    bool hasStorageAccess(const WebCore::RegistrableDomain& resourceDomain, const WebCore::RegistrableDomain& firstPartyDomain, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>) const;
-    Vector<String> getAllStorageAccessEntries() const;
-    void grantStorageAccess(const WebCore::RegistrableDomain& resourceDomain, const WebCore::RegistrableDomain& firstPartyDomain, std::optional<WebCore::FrameIdentifier>, WebPageProxyIdentifier);
-    void removeStorageAccessForFrame(WebCore::FrameIdentifier, WebPageProxyIdentifier);
-    void didCommitMainFrameNavigation(WebPageProxyIdentifier, const WebCore::RegistrableDomain& committedDomain, const WebCore::RegistrableDomain& previouslyCommittedDomain, WebCore::RestoredFromBackForwardCache);
-    void clearPageSpecificDataForResourceLoadStatistics(WebPageProxyIdentifier);
-    void removeAllStorageAccess();
-    NODELETE void setCacheMaxAgeCapForPrevalentResources(Seconds);
-    NODELETE void resetCacheMaxAgeCapForPrevalentResources();
-    std::optional<Seconds> maxAgeCacheCap(const WebCore::ResourceRequest&, WebCore::IsKnownCrossSiteTracker);
-    void didCommitCrossSiteLoadWithDataTransferFromPrevalentResource(const WebCore::RegistrableDomain& toDomain, WebPageProxyIdentifier);
-    void resetCrossSiteLoadsWithLinkDecorationForTesting();
-    NODELETE void setThirdPartyCookieBlockingMode(WebCore::ThirdPartyCookieBlockingMode);
+    WEBKIT_SHARED_EXPORT bool hasStorageAccess(const WebCore::RegistrableDomain& resourceDomain, const WebCore::RegistrableDomain& firstPartyDomain, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>) const;
+    WEBKIT_SHARED_EXPORT Vector<String> getAllStorageAccessEntries() const;
+    WEBKIT_SHARED_EXPORT void grantStorageAccess(const WebCore::RegistrableDomain& resourceDomain, const WebCore::RegistrableDomain& firstPartyDomain, std::optional<WebCore::FrameIdentifier>, WebPageProxyIdentifier);
+    WEBKIT_SHARED_EXPORT void removeStorageAccessForFrame(WebCore::FrameIdentifier, WebPageProxyIdentifier);
+    WEBKIT_SHARED_EXPORT void didCommitMainFrameNavigation(WebPageProxyIdentifier, const WebCore::RegistrableDomain& committedDomain, const WebCore::RegistrableDomain& previouslyCommittedDomain, WebCore::RestoredFromBackForwardCache);
+    WEBKIT_SHARED_EXPORT void clearPageSpecificDataForResourceLoadStatistics(WebPageProxyIdentifier);
+    WEBKIT_SHARED_EXPORT void removeAllStorageAccess();
+    NODELETE WEBKIT_SHARED_EXPORT void setCacheMaxAgeCapForPrevalentResources(Seconds);
+    NODELETE WEBKIT_SHARED_EXPORT void resetCacheMaxAgeCapForPrevalentResources();
+    WEBKIT_SHARED_EXPORT std::optional<Seconds> maxAgeCacheCap(const WebCore::ResourceRequest&, WebCore::IsKnownCrossSiteTracker);
+    WEBKIT_SHARED_EXPORT void didCommitCrossSiteLoadWithDataTransferFromPrevalentResource(const WebCore::RegistrableDomain& toDomain, WebPageProxyIdentifier);
+    WEBKIT_SHARED_EXPORT void resetCrossSiteLoadsWithLinkDecorationForTesting();
+    NODELETE WEBKIT_SHARED_EXPORT void setThirdPartyCookieBlockingMode(WebCore::ThirdPartyCookieBlockingMode);
     void setOptInCookiePartitioningEnabled(bool);
 
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
@@ -236,18 +237,18 @@ public:
 #endif
 
 #if ENABLE(MANAGED_DOMAINS)
-    void setManagedDomains(HashSet<WebCore::RegistrableDomain>&&);
-    void resetManagedDomains();
+    WEBKIT_SHARED_EXPORT void setManagedDomains(HashSet<WebCore::RegistrableDomain>&&);
+    WEBKIT_SHARED_EXPORT void resetManagedDomains();
 #endif
 
     uint64_t cookiesVersion() const { return m_cookiesVersion; }
-    void setCookiesVersion(uint64_t);
+    WEBKIT_SHARED_EXPORT void setCookiesVersion(uint64_t);
     struct CookieVersionChangeCallback {
         enum class Reason : uint8_t { VersionChange, SessionClose };
         uint64_t version;
         CompletionHandler<void(Reason)> callback;
     };
-    void addCookiesVersionChangeCallback(CookieVersionChangeCallback&&);
+    WEBKIT_SHARED_EXPORT void addCookiesVersionChangeCallback(CookieVersionChangeCallback&&);
 
 private:
     void removePageLevelStorageAccessForTopFrameDomain(WebPageProxyIdentifier, const WebCore::RegistrableDomain& topFrameDomain);
@@ -265,7 +266,7 @@ private:
     void registerCookieChangeListenersIfNecessary();
     void unregisterCookieChangeListenersIfNecessary();
 #endif
-    void clearCookiesVersionChangeCallbacks();
+    WEBKIT_SHARED_EXPORT void clearCookiesVersionChangeCallbacks();
 
 #if USE(SOUP)
     static void cookiesDidChange(NetworkStorageSession*, SoupCookie* oldCookie, SoupCookie* newCookie, SoupCookieJar*);
@@ -295,7 +296,7 @@ private:
 
     bool m_isTrackingPreventionEnabled = false;
     bool m_isTrackingPreventionDebugLoggingEnabled = false;
-    NODELETE std::optional<Seconds> clientSideCookieCap(const TopFrameDomain&, WebCore::RequiresScriptTrackingPrivacy, std::optional<WebPageProxyIdentifier>) const;
+    NODELETE WEBKIT_SHARED_EXPORT std::optional<Seconds> clientSideCookieCap(const TopFrameDomain&, WebCore::RequiresScriptTrackingPrivacy, std::optional<WebPageProxyIdentifier>) const;
     bool shouldExemptDomainPairFromThirdPartyCookieBlocking(const TopFrameDomain&, const SubResourceDomain&) const;
     HashSet<WebCore::RegistrableDomain> m_registrableDomainsToBlockAndDeleteCookiesFor;
     HashSet<WebCore::RegistrableDomain> m_registrableDomainsToBlockButKeepCookiesFor;

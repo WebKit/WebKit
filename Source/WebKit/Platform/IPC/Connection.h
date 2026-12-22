@@ -37,6 +37,7 @@
 #include "ReceiverMatcher.h"
 #include "SyncRequestID.h"
 #include "Timeout.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <atomic>
 #include <new>
@@ -151,7 +152,7 @@ enum class Error : uint8_t {
     StreamConnectionEncodingError,
 };
 
-extern ASCIILiteral errorAsString(Error);
+WEBKIT_SHARED_EXPORT extern ASCIILiteral errorAsString(Error);
 
 #define CONNECTION_STRINGIFY(line) #line
 #define CONNECTION_STRINGIFY_MACRO(line) CONNECTION_STRINGIFY(line)
@@ -289,7 +290,7 @@ struct ConnectionAsyncReplyHandler {
     bool replyCanDispatchOutOfOrder { false };
 };
 
-class Connection : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<Connection, WTF::DestructionThread::MainRunLoop> {
+class WEBKIT_SHARED_EXPORT Connection : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<Connection, WTF::DestructionThread::MainRunLoop> {
 public:
     using SyncRequestID = IPC::SyncRequestID;
     using AsyncReplyID = IPC::AsyncReplyID;
@@ -1354,7 +1355,7 @@ public:
     }
 
 private:
-    static std::atomic<unsigned> unboundedSynchronousIPCCount;
+    WEBKIT_SHARED_EXPORT static std::atomic<unsigned> unboundedSynchronousIPCCount;
 };
 
 inline void markCurrentlyDispatchedMessageAsInvalid(Connection& connection, ASCIILiteral error)

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "ArgumentCoders.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/RetainPtr.h>
 
 namespace IPC {
@@ -47,7 +48,7 @@ public:
 
     SecItemRequestData() = default;
     SecItemRequestData(Type, CFDictionaryRef query);
-    SecItemRequestData(Type, CFDictionaryRef query, CFDictionaryRef attributesToMatch);
+    WEBKIT_SHARED_EXPORT SecItemRequestData(Type, CFDictionaryRef query, CFDictionaryRef attributesToMatch);
     SecItemRequestData(Type, RetainPtr<CFDictionaryRef>&& query, RetainPtr<CFDictionaryRef>&& attributesToMatch);
 
     Type type() const { return m_type; }

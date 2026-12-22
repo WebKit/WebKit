@@ -26,6 +26,7 @@
 #pragma once
 
 #include "SharedStringHashTable.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/SharedMemory.h>
 #include <WebCore/SharedStringHash.h>
 #include <wtf/CheckedPtr.h>
@@ -33,7 +34,7 @@
 
 namespace WebKit {
 
-class SharedStringHashStore : public CanMakeCheckedPtr<SharedStringHashStore> {
+class WEBKIT_SHARED_EXPORT SharedStringHashStore : public CanMakeCheckedPtr<SharedStringHashStore> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(SharedStringHashStore);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SharedStringHashStore);
 public:

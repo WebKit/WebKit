@@ -27,6 +27,7 @@
 
 #if ENABLE(APPLE_PAY)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ApplePaySetupConfiguration.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/URL.h>
@@ -37,7 +38,7 @@ namespace WebKit {
 
 class PaymentSetupConfiguration {
 public:
-    PaymentSetupConfiguration(const WebCore::ApplePaySetupConfiguration&, const URL&);
+    WEBKIT_SHARED_EXPORT PaymentSetupConfiguration(const WebCore::ApplePaySetupConfiguration&, const URL&);
 
     RetainPtr<PKPaymentSetupConfiguration> platformConfiguration() const;
 

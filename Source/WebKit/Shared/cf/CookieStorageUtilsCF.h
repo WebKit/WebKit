@@ -25,13 +25,14 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <pal/spi/cf/CFNetworkSPI.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/Vector.h>
 
 namespace WebKit {
 
-RetainPtr<CFHTTPCookieStorageRef> cookieStorageFromIdentifyingData(const Vector<uint8_t>&);
-Vector<uint8_t> identifyingDataFromCookieStorage(CFHTTPCookieStorageRef);
+WEBKIT_SHARED_EXPORT RetainPtr<CFHTTPCookieStorageRef> cookieStorageFromIdentifyingData(const Vector<uint8_t>&);
+WEBKIT_SHARED_EXPORT Vector<uint8_t> identifyingDataFromCookieStorage(CFHTTPCookieStorageRef);
 
 } // namespace WebKit

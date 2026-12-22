@@ -31,6 +31,7 @@
 #include "TransferString.h"
 #include "UserScriptIdentifier.h"
 #include "UserStyleSheetIdentifier.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/UserScript.h>
 #include <WebCore/UserStyleSheet.h>
 
@@ -83,9 +84,9 @@ struct WebScriptMessageHandlerData {
 };
 
 struct WebJSBufferData {
-    WebJSBufferData(const Ref<WebCore::SharedMemory>&, ContentWorldData&&, const String&);
+    WEBKIT_SHARED_EXPORT WebJSBufferData(const Ref<WebCore::SharedMemory>&, ContentWorldData&&, const String&);
     WebJSBufferData(std::optional<WebCore::SharedMemoryHandle>&&, ContentWorldData&&, String&&);
-    ~WebJSBufferData();
+    WEBKIT_SHARED_EXPORT ~WebJSBufferData();
     std::optional<WebCore::SharedMemoryHandle> sharedMemoryHandle() const;
 
     RefPtr<WebCore::SharedMemory> data;

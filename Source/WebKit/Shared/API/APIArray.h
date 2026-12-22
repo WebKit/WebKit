@@ -27,6 +27,7 @@
 #pragma once
 
 #include "APIObject.h"
+#include "WebKitSharedExportMacros.h"
 #include <ranges>
 #include <wtf/Forward.h>
 #include <wtf/SwiftBridging.h>
@@ -34,7 +35,7 @@
 
 namespace API {
 
-class Array final : public ObjectImpl<Object::Type::Array> {
+class WEBKIT_SHARED_EXPORT Array final : public ObjectImpl<Object::Type::Array> {
 public:
     static Ref<Array> create();
     static Ref<Array> createWithCapacity(size_t);
