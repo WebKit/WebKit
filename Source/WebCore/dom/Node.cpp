@@ -771,7 +771,28 @@ ExceptionOr<void> Node::normalize()
             continue;
         }
 
-        // Merge text nodes.
+        // Check the merged length up front, so we don't build ever-larger strings only to throw.
+        unsigned mergedLength = text->length();
+        bool mergedDataIs8Bit = text->data().is8Bit();
+        for (RefPtr sibling = text->nextSibling(); sibling && sibling->nodeType() == NodeType::Text; sibling = sibling->nextSibling()) {
+            Ref siblingText = uncheckedDowncast<Text>(*sibling);
+            if (siblingText->length() > StringImpl::MaxLength - mergedLength) {
+                return Exception { ExceptionCode::InvalidModificationError,
+                    "Normalized Node String representation exceeds implementation maximum length."_s };
+            }
+            mergedLength += siblingText->length();
+            mergedDataIs8Bit &= siblingText->data().is8Bit();
+        }
+
+        // Merge text nodes one at a time, as the DOM spec requires (https://dom.spec.whatwg.org/#dom-node-normalize).
+        // The appends share one buffer with room for the whole run, so each character is copied once.
+        StringBuilder mergedData;
+        if (mergedLength > text->length()) {
+            // Start the buffer at its final width, so a 16-bit append doesn't reallocate it.
+            if (!mergedDataIs8Bit)
+                mergedData.append(StringView { text->data() }.upconvertedCharacters().span());
+            mergedData.reserveCapacity(mergedLength);
+        }
         while (RefPtr nextSibling = node->nextSibling()) {
             if (nextSibling->nodeType() != NodeType::Text)
                 break;
@@ -794,9 +815,7 @@ ExceptionOr<void> Node::normalize()
             // Update start/end for any affected Ranges before appendData since modifying contents might trigger mutation events that modify ordering.
             document->textNodesMerged(nextText, offset);
 
-            // FIXME: DOM spec requires contents to be replaced all at once (see https://dom.spec.whatwg.org/#dom-node-normalize).
-            // Appending once per sibling may trigger mutation events too many times.
-            text->appendData(nextText->data());            
+            text->appendData(nextText->data(), mergedData);
             nextText->remove();
         }
 
