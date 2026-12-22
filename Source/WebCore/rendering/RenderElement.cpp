@@ -54,6 +54,7 @@
 #include "LayoutElementBox.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LayoutIntegrationLineLayout.h"
+#include "LineClampUpdater.h"
 #include "LocalFrame.h"
 #include "LocalFrameViewLayoutContext.h"
 #include "Logging.h"
@@ -2688,6 +2689,10 @@ void RenderElement::layoutIfNeeded()
     // FIXME: Replace this with ASSERT after fixing FC layout code not calling into child layout.
     if (protect(layoutContext())->isSkippedContentForLayout(*this)) {
         clearNeedsLayoutForSkippedContent();
+        return;
+    }
+    if (CheckedPtr box = dynamicDowncast<RenderBox>(*this); box && box->isForceHiddenByLineClamp()) {
+        LineClampUpdater::skipLayoutForForcedHidden(*box);
         return;
     }
     layout();

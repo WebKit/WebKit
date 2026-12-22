@@ -1263,7 +1263,7 @@ void RenderBlockFlow::simplifiedNormalFlowLayout()
     for (InlineWalker walker(*this); !walker.atEnd(); walker.advance()) {
         CheckedPtr renderer = walker.current();
         if (CheckedPtr box = dynamicDowncast<RenderBox>(renderer); box && box->needsLayout() && !box->isOutOfFlowPositioned())
-            box->layout();
+            box->layoutIfNeeded();
         else if (isAnyOf<RenderText, RenderLineBreak>(renderer) || renderer->isInlineBox())
             renderer->clearNeedsLayout();
     }

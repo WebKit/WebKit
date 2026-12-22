@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: removing an absolutely positioned box from a table after the clamp point that is the root of a subtree layout</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#line-clamp">
+
+<div style="line-clamp: 1">
+  <div>Line 1</div>
+  <table style="overflow: hidden; width: 100px; height: 100px"><tr><td style="position: relative"><div id="target" style="position: absolute"></div></td></tr></table>
+</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("target").remove();
+document.body.offsetHeight;
+</script>

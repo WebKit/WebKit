@@ -443,6 +443,7 @@ static void clearNeedsLayout(RenderObject& renderer, const RenderBox& invisibleB
 {
     // Descendants first: a block expects the out-of-flow boxes it is the containing block for to be clean by the time it is.
     if (CheckedPtr element = dynamicDowncast<RenderElement>(renderer)) {
+        element->setIsForceHiddenByLineClamp(true);
         for (CheckedRef child : childrenOfType<RenderObject>(*element)) {
             if (isInsideInvisibleBox(child, invisibleBox)) {
                 clearNeedsLayout(child, invisibleBox);

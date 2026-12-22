@@ -512,6 +512,9 @@ static inline bool isLayoutBoundary(const RenderElement& renderer)
     if (renderer.isRenderView())
         return true;
 
+    if (renderer.isForceHiddenByLineClamp())
+        return false;
+
     if (auto* textControl = dynamicDowncast<RenderTextControl>(renderer)) {
         if (!textControl->isFlexItem() && !textControl->isGridItem() && renderer.style().fieldSizing() != FieldSizing::Content) {
             // Flexing type of layout systems may compute different size than what input's preferred width is which won't happen unless they run their layout as well.
