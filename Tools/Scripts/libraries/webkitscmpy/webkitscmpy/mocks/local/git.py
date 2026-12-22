@@ -843,7 +843,7 @@ nothing to commit, working tree clean
                     stderr='fatal: not a git repository (or any parent up to mount point)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n',
                 ),
             ), mocks.Subprocess.Route(
-                'sudo', 'sh', re.compile(r'.+/install.sh'),
+                'sudo', 'sh', re.compile(r'.+[/\\]install\.sh'),
                 generator=lambda *args, **kwargs: self._install_git_lfs(),
             ), mocks.Subprocess.Route(
                 self.executable, 'lfs', '--version',
