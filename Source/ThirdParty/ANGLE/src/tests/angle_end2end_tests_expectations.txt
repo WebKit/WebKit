@@ -3222,11 +3222,6 @@
 336559 WGPU : EGLDisplaySelectionTestMultiDisplay.ReInitializePowerPreferenceHighToLow/* = SKIP
 336559 WGPU : EGLDisplaySelectionTestMultiDisplay.ReInitializePowerPreferenceLowToHigh/* = SKIP
 336559 WGPU : EGLDisplayTest.QueryRendererStrings/* = SKIP
-336559 WGPU : EGLRobustnessTestES3.ContextNoResetOnInvalidLocalShaderVariableAccess_ShareGroupAfterProgramCreation/* = SKIP
-336559 WGPU : EGLRobustnessTestES3.ContextNoResetOnInvalidLocalShaderVariableAccess_ShareGroupBeforeProgramCreation/* = SKIP
-336559 WGPU : EGLRobustnessTestES3.ContextResetOnInvalidLocalShaderVariableAccess_ShareGroupAfterProgramCreation/* = SKIP
-336559 WGPU : EGLRobustnessTestES3.ContextResetOnInvalidLocalShaderVariableAccess_ShareGroupBeforeProgramCreation/* = SKIP
-336559 WGPU : EGLRobustnessTestES3.NonRobustContextOnInvalidLocalShaderVariableAccessShouldNotCrash/* = SKIP
 336559 WGPU : EGLSurfaceTest.DestroyNotCurrentPbufferSurface/* = SKIP
 336559 WGPU : EGLSurfaceTest.DestroyNotCurrentWindowSurface/* = SKIP
 336559 WGPU : EGLSurfaceTest.GetMultisamplefvAfterClear/* = SKIP
@@ -3543,7 +3538,6 @@
 336559 WGPU : VertexAttributeResizeTest.ResizeAndSwitch/* = SKIP
 336559 WGPU : VertexAttributeResizeTest.ResizeAndSwitchWithNoDefaultAttribsActive/* = SKIP
 336559 WGPU : VertexAttributeResizeTest.ResizeStreamedAttribAndSwitchProgram/* = SKIP
-336559 WGPU : VertexAttributeShiftInstancedArrayDataWithOffsetTest.*/ES3_WebGPU* = SKIP
 336559 WGPU : VertexAttributeTestES3.ClientAttribAfterDynamicBufferGrowthAndRebindDuringTransformFeedback/* = SKIP
 336559 WGPU : VertexAttributeTestES3.LargeVertexBufferWithConversionSimple/* = SKIP
 336559 WGPU : VertexAttributeTestES3.NaNCurrentValueInitialDraw/* = SKIP
