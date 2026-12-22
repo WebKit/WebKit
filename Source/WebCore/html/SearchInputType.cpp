@@ -337,6 +337,8 @@ void SearchInputType::attributeChanged(const QualifiedName& name)
             if (RefPtr input = element())
                 updateResultButtonPseudoType(*resultsButton, input->maxResults());
         }
+        if (RefPtr input = element())
+            input->invalidateRendererState();
     }
     BaseTextInputType::attributeChanged(name);
 }

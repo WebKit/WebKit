@@ -1604,6 +1604,8 @@ void HTMLInputElement::setAutofilled(bool autoFilled)
 
     Style::PseudoClassChangeInvalidation styleInvalidation(*this, CSSSelector::PseudoClass::Autofill, autoFilled);
     m_isAutoFilled = autoFilled;
+    if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
+        invalidateRendererState();
 }
 
 void HTMLInputElement::setAutofilledAndViewable(bool autoFilledAndViewable)
@@ -1616,6 +1618,8 @@ void HTMLInputElement::setAutofilledAndViewable(bool autoFilledAndViewable)
 
     Style::PseudoClassChangeInvalidation styleInvalidation(*this, CSSSelector::PseudoClass::WebKitAutofillStrongPasswordViewable, autoFilledAndViewable);
     m_isAutoFilledAndViewable = autoFilledAndViewable;
+    if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
+        invalidateRendererState();
 }
 
 void HTMLInputElement::setAutofilledAndObscured(bool autoFilledAndObscured)
@@ -1628,6 +1632,8 @@ void HTMLInputElement::setAutofilledAndObscured(bool autoFilledAndObscured)
 
     Style::PseudoClassChangeInvalidation styleInvalidation(*this, CSSSelector::PseudoClass::WebKitAutofillAndObscured, autoFilledAndObscured);
     m_isAutoFilledAndObscured = autoFilledAndObscured;
+    if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
+        invalidateRendererState();
 
     if (CheckedPtr cache = protect(document())->existingAXObjectCache())
         cache->onTextSecurityChanged(*this);

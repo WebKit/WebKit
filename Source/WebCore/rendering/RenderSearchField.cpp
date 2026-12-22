@@ -63,6 +63,16 @@ void RenderSearchField::setCancelButtonRenderer(RenderBox& renderer)
     m_cancelButtonRenderer = renderer;
 }
 
+void RenderSearchField::setHasResultsDropdown(bool hasResultsDropdown)
+{
+    if (m_hasResultsDropdown == hasResultsDropdown)
+        return;
+    m_hasResultsDropdown = hasResultsDropdown;
+
+    if (parent())
+        repaint();
+}
+
 LayoutUnit RenderSearchField::computeControlLogicalHeight(LayoutUnit lineHeight, LayoutUnit nonContentHeight) const
 {
     if (CheckedPtr resultsRenderer = resultsButtonRenderer()) {

@@ -40,6 +40,9 @@ public:
     void setResultsButtonRenderer(RenderBox&);
     void setCancelButtonRenderer(RenderBox&);
 
+    bool hasResultsDropdown() const { return m_hasResultsDropdown; }
+    void setHasResultsDropdown(bool);
+
 #if PLATFORM(WIN)
     int clientInsetRight() const;
     int clientInsetLeft() const;
@@ -53,6 +56,7 @@ private:
 
     SingleThreadWeakPtr<RenderBox> m_resultsButtonRenderer;
     SingleThreadWeakPtr<RenderBox> m_cancelButtonRenderer;
+    bool m_hasResultsDropdown { false };
 };
 
 } // namespace WebCore

@@ -1921,8 +1921,8 @@ static RoundedShape shapeForSearchField(const RenderElement& box, const FloatRec
 
     auto supportsResults = false;
 #if PLATFORM(MAC)
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(box.element()))
-        supportsResults = input->maxResults() > 0;
+    if (CheckedPtr searchField = dynamicDowncast<RenderSearchField>(box))
+        supportsResults = searchField->hasResultsDropdown();
 #endif
 
     const auto pixelsPerEm = Style::emToPxZoomed<float>(1, style);
@@ -3066,7 +3066,6 @@ static bool paintTextAreaOrTextField(const RenderElement& box, const PaintInfo& 
 
     CheckedRef style = box.style();
     const auto usedZoom = style->usedZoom();
-    RefPtr input = dynamicDowncast<HTMLInputElement>(box.element());
 
 #if PLATFORM(MAC)
     CheckedPtr textField = dynamicDowncast<RenderTextControlSingleLine>(box);
@@ -3087,7 +3086,7 @@ static bool paintTextAreaOrTextField(const RenderElement& box, const PaintInfo& 
 
     // Only honor the renderer's background-color for autofill (forced via an !important UA rule); otherwise
     // animation/transition backgrounds would bleed into the native control (author backgrounds devolve it first).
-    bool isAutofilled = input && (input->autofilled() || input->autofilledAndViewable() || input->autofilledAndObscured());
+    bool isAutofilled = box.controlStates().contains(RenderElement::ControlState::Autofilled);
     bool shouldUseStyleBackgroundColor = isAutofilled || !linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::DevolvableWidgets);
     auto backgroundColor = shouldUseStyleBackgroundColor
         ? style->visitedDependentUsedBackgroundColor({ }, StyleColorOptionsPurpose::Rendering)
@@ -3668,9 +3667,8 @@ bool RenderThemeCocoa::paintListButtonForVectorBasedControls(const RenderElement
     if (!renderBox)
         return true;
 
-    if (auto* shadowHost = box.element()->shadowHost()) {
-        auto* hostStyle = shadowHost->existingComputedStyle();
-        if (hostStyle->usedAppearance() == StyleAppearance::None)
+    if (CheckedPtr textField = ancestorsOfType<RenderTextControlSingleLine>(box).first()) {
+        if (textField->style().usedAppearance() == StyleAppearance::None)
             return false;
     }
 
@@ -4399,7 +4397,6 @@ bool RenderThemeCocoa::paintSearchFieldDecorationPartForVectorBasedControls(cons
     auto styleColorOptions = box.styleColorOptions(StyleColorOptionsPurpose::Rendering);
     auto isDarkMode = styleColorOptions.contains(StyleColorOptions::UseDarkAppearance);
 
-    RefPtr input = dynamicDowncast<HTMLInputElement>(box.element()->shadowHost());
     CheckedPtr searchField = ancestorsOfType<RenderSearchField>(box).first();
     auto isEnabled = searchField && this->isEnabled(*searchField);
 
@@ -4411,7 +4408,7 @@ bool RenderThemeCocoa::paintSearchFieldDecorationPartForVectorBasedControls(cons
     // we use if "Increase contrast" was off. To avoid decreasing contrast in this case,
     // only behave as if "Increase contrast" is enabled when not in dark mode.
     auto userPrefersContrast = Theme::singleton().userPreferredContrast() == InterfaceContrastPreference::MoreContrast && !isDarkMode;
-    auto hasSearchResults = input && input->maxResults() > 0;
+    auto hasSearchResults = searchField && searchField->hasResultsDropdown();
 
     auto color = userPrefersContrast ? highContrastOutlineColor(styleColorOptions) : (isDarkMode ? colorForDarkMode : colorForLightMode);
 #else

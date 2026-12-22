@@ -105,6 +105,10 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         [&](RenderMeter& meter) { updateMeter(element, meter); },
         [&](RenderSlider& slider) { updateSlider(element, slider); },
         [&](RenderImage& image) { updateImage(element, image); },
+        [&](RenderSearchField& searchField) {
+            updateTextField(element, searchField);
+            searchField.setHasResultsDropdown(downcast<HTMLInputElement>(element).maxResults() > 0);
+        },
         [&](RenderTextControlSingleLine& textField) { updateTextField(element, textField); },
         [&](RenderTextControlInnerBlock& innerText) { updateTextControlInnerText(element, innerText); },
         [&](RenderTextControlMultiLine& textArea) { updateTextArea(element, textArea); },
@@ -168,6 +172,8 @@ static EnumSet<RenderElement::ControlState> controlStates(const Element& element
             states.add(State::Indeterminate);
         if (input->isPresentingAttachedView())
             states.add(State::Presenting);
+        if (input->autofilled() || input->autofilledAndViewable() || input->autofilledAndObscured())
+            states.add(State::Autofilled);
         if (input->hasDataList()) {
             states.add(State::ListButton);
             if (RefPtr dataListButton = input->dataListButtonElement(); dataListButton && dataListButton->active())

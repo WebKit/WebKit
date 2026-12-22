@@ -337,7 +337,8 @@ public:
         ListButton,
         ListButtonPressed,
         SpinUp,
-        HighestEnumValue = SpinUp
+        Autofilled,
+        HighestEnumValue = Autofilled
     };
     EnumSet<ControlState> controlStates() const { return EnumSet<ControlState>::fromRaw(m_styleImageClientAndControlStates.type()); }
     void setControlStates(EnumSet<ControlState>);
