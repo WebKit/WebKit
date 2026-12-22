@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-flexbox/#flex-basis-property">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox/#min-size-auto">
+<meta name="assert" content="A flex item with an intrinsic flex-basis and min-width: auto shrinks to the flex container, but not below its min-content size.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<style>
+.flexbox {
+  display: flex;
+  width: 75px;
+  margin-bottom: 10px;
+}
+
+.flex-item {
+  background: green;
+}
+
+.box {
+  float: left;
+  width: 50px;
+  height: 50px;
+  background: blue;
+}
+</style>
+<body onload="checkLayout('.flex-item')">
+<div id="log"></div>
+
+<div class="flexbox">
+  <div class="flex-item" style="flex-basis: max-content;" data-expected-width="75">
+    <div class="box"></div><div class="box"></div>
+  </div>
+</div>
+
+<div class="flexbox">
+  <div class="flex-item" style="flex-basis: content;" data-expected-width="75">
+    <div class="box"></div><div class="box"></div>
+  </div>
+</div>
+
+<div class="flexbox">
+  <div class="flex-item" style="flex: 1 1 max-content;" data-expected-width="75">
+    <div class="box"></div><div class="box"></div>
+  </div>
+</div>
+
+<div class="flexbox">
+  <div class="flex-item" style="flex-basis: fit-content;" data-expected-width="75">
+    <div class="box"></div><div class="box"></div>
+  </div>
+</div>
+
+<div class="flexbox" style="width: 25px;">
+  <div class="flex-item" style="flex-basis: max-content;" data-expected-width="50">
+    <div class="box"></div><div class="box"></div>
+  </div>
+</div>
+
+<div class="flexbox" style="width: 25px;">
+  <div class="flex-item" style="flex-basis: content;" data-expected-width="50">
+    <div class="box"></div><div class="box"></div>
+  </div>
+</div>
+</body>
