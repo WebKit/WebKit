@@ -34,6 +34,7 @@
 #include "Performance.h"
 #include "RequestAnimationFrameCallback.h"
 #include "WorkerGlobalScope.h"
+#include <wtf/Borrow.h>
 #include <wtf/Ref.h>
 
 namespace WebCore {
@@ -100,7 +101,7 @@ WorkerAnimationController::CallbackId WorkerAnimationController::requestAnimatio
 void WorkerAnimationController::cancelAnimationFrame(CallbackId callbackId)
 {
     for (size_t i = 0; i < m_animationCallbacks.size(); ++i) {
-        auto& callback = m_animationCallbacks[i];
+        Ref callback = m_animationCallbacks[i];
         if (callback->m_id == callbackId) {
             callback->m_firedOrCancelled = true;
             m_animationCallbacks.removeAt(i);
@@ -136,7 +137,7 @@ void WorkerAnimationController::serviceRequestAnimationFrameCallbacks(DOMHighRes
     // on are considered only for the "next" frame, not this one.
     CallbackList callbacks(m_animationCallbacks);
 
-    for (auto& callback : callbacks) {
+    for (auto& callback : borrow(callbacks)) {
         if (callback->m_firedOrCancelled)
             continue;
         callback->m_firedOrCancelled = true;

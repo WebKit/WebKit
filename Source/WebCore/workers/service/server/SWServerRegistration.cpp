@@ -33,6 +33,7 @@
 #include "SWServerWorker.h"
 #include "ServiceWorkerTypes.h"
 #include "ServiceWorkerUpdateViaCache.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/Vector.h>
 
@@ -435,13 +436,13 @@ std::optional<ExceptionData> SWServerRegistration::setNavigationPreloadHeaderVal
 
 void SWServerRegistration::addCookieChangeSubscriptions(Vector<CookieChangeSubscription>&& subscriptions)
 {
-    for (auto& subscription : subscriptions)
+    for (auto& subscription : borrow(subscriptions))
         m_cookieChangeSubscriptions.add(WTF::move(subscription));
 }
 
 void SWServerRegistration::removeCookieChangeSubscriptions(Vector<CookieChangeSubscription>&& subscriptions)
 {
-    for (auto& subscription : subscriptions)
+    for (auto& subscription : borrow(subscriptions))
         m_cookieChangeSubscriptions.remove(subscription);
 }
 

@@ -33,6 +33,7 @@
 #include "URLPattern.h"
 #include "URLPatternInit.h"
 #include "URLPatternOptions.h"
+#include <wtf/Borrow.h>
 #include <wtf/CrossThreadCopier.h>
 
 namespace WebCore {
@@ -86,7 +87,7 @@ static inline std::optional<ExceptionData> validateServiceWorkerRouteCondition(S
         }
     }
 
-    for (auto& orCondition : condition.orConditions) {
+    for (auto& orCondition : borrow(condition.orConditions)) {
         if (auto exception = validateServiceWorkerRouteCondition(orCondition))
             return *exception;
     }

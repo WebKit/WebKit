@@ -42,6 +42,7 @@
 #include "ServiceWorkerRegistrationKey.h"
 #include "WebCorePersistentCoders.h"
 #include "WorkerType.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/persistence/PersistentCoders.h>
 #include <wtf/persistence/PersistentDecoder.h>
@@ -218,7 +219,7 @@ SQLiteStatementAutoResetScope SWRegistrationDatabase::cachedStatement(StatementT
     auto index = std::to_underlying(type);
     if (!m_cachedStatements[index]) {
         if (auto statement = CheckedRef { *m_database }->prepareStatement(statementString(type)))
-            m_cachedStatements[index] = WTF::move(statement);
+            borrow(m_cachedStatements)[index] = WTF::move(statement);
     }
 
     return SQLiteStatementAutoResetScope { m_cachedStatements[index].get() };
@@ -241,8 +242,8 @@ void SWRegistrationDatabase::close()
 {
     assertIsCurrent(m_ownerQueue);
 
-    for (size_t i = 0; i < static_cast<size_t>(StatementType::Invalid); ++i)
-        m_cachedStatements[i] = nullptr;
+    for (auto& statement : borrow(m_cachedStatements))
+        statement = nullptr;
     m_database = nullptr;
     m_scriptStorage = nullptr;
 }
@@ -620,7 +621,7 @@ std::optional<Vector<ServiceWorkerScripts>> SWRegistrationDatabase::updateRegist
     SQLiteTransaction transaction(*protect(m_database.get()));
     transaction.begin();
 
-    for (auto& registration : registrationsToDelete) {
+    for (auto& registration : borrow(registrationsToDelete)) {
         auto sqlStatement = cachedStatement(StatementType::DeleteRecord);
         if (!sqlStatement) {
             RELEASE_LOG_ERROR(Storage, "SWRegistrationDatabase::updateRegistrations failed to delete record (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
@@ -634,7 +635,7 @@ std::optional<Vector<ServiceWorkerScripts>> SWRegistrationDatabase::updateRegist
         scriptStorage().clear(registration);
     }
 
-    for (auto&& data : registrationsToUpdate) {
+    for (auto&& data : borrow(registrationsToUpdate)) {
         auto sqlStatement = cachedStatement(StatementType::InsertRecord);
         if (!sqlStatement) {
             RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::updateRegistrations failed to prepare statement for inserting record (%d) - %s", m_database->lastError(), m_database->lastErrorMsg());
@@ -688,11 +689,11 @@ std::optional<Vector<ServiceWorkerScripts>> SWRegistrationDatabase::updateRegist
     transaction.commit();
     RELEASE_LOG(ServiceWorker, "SWRegistrationDatabase::updateRegistrations added/updated %zu registrations and removed %zu registrations", registrationsToUpdate.size(), registrationsToDelete.size());
 
-    for (auto& registrationKey : registrationsToDelete)
+    for (auto& registrationKey : borrow(registrationsToDelete))
         scriptStorage().clear(registrationKey);
 
     Vector<ServiceWorkerScripts> result;
-    for (auto& data : registrationsToUpdate) {
+    for (auto& data : borrow(registrationsToUpdate)) {
         auto mainScript = scriptStorage().store(data.registration.key, data.scriptURL, data.script);
         if (!mainScript)
             continue;
@@ -746,7 +747,7 @@ std::optional<ServiceWorkerScripts> SWRegistrationDatabase::retrieveWorkerScript
     }
 
     MemoryCompactRobinHoodHashMap<URL, ScriptBuffer> importedScripts;
-    for (auto& scriptURL : importedScriptURLs) {
+    for (auto& scriptURL : borrow(importedScriptURLs)) {
         auto script = scriptStorage().retrieve(registrationKey, scriptURL);
         if (!script) {
             RELEASE_LOG_ERROR(ServiceWorker, "SWRegistrationDatabase::retrieveWorkerScripts failed to retrieve imported script from disk for service worker %" PRIu64, identifier.toUInt64());

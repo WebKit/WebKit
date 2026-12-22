@@ -51,6 +51,7 @@
 #include "WebCoreOpaqueRoot.h"
 #include "WorkerGlobalScope.h"
 #include <JavaScriptCore/HeapCellInlines.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/Vector.h>
 #include <wtf/text/TextStream.h>
@@ -374,7 +375,7 @@ void ServiceWorkerRegistration::addCookieChangeSubscriptions(Vector<CookieStoreG
     }
 
     Vector<CookieChangeSubscription> cookieChangeSubscriptions(ReserveCapacityTag { }, subscriptions.size());
-    for (auto& subscription : subscriptions) {
+    for (auto& subscription : borrow(subscriptions)) {
         // FIXME: Fall back to scope url since spec does not specify an alternative and WPT layout tests expect this behavior (https://github.com/WICG/cookie-store/issues/236).
         String url;
         if (subscription.url.isNull())
@@ -402,7 +403,7 @@ void ServiceWorkerRegistration::removeCookieChangeSubscriptions(Vector<CookieSto
     }
 
     Vector<CookieChangeSubscription> cookieChangeSubscriptions(ReserveCapacityTag { }, subscriptions.size());
-    for (auto& subscription : subscriptions) {
+    for (auto& subscription : borrow(subscriptions)) {
         // FIXME: Fall back to scope url since spec does not specify an alternative and WPT layout tests expect this behavior (https://github.com/WICG/cookie-store/issues/236).
         String url;
         if (subscription.url.isNull())

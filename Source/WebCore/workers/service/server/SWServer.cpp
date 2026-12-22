@@ -50,6 +50,7 @@
 #include "Site.h"
 #include "WorkerFetchResult.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/CallbackAggregator.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/EnumTraits.h>
@@ -98,7 +99,7 @@ void SWServer::close()
     auto serviceWorkerRunRequests = std::exchange(m_serviceWorkerRunRequests, { });
     for (auto& runRequestsPerWorker : serviceWorkerRunRequests.values()) {
         for (auto& callbacks : runRequestsPerWorker.values()) {
-            for (auto& callback : callbacks)
+            for (auto& callback : borrow(callbacks))
                 callback(nullptr);
         }
     }
@@ -124,12 +125,12 @@ void SWServer::close()
         if (worker->isRunning())
             runningWorkers.append(worker);
     }
-    for (auto& runningWorker : runningWorkers)
+    for (auto& runningWorker : borrow(runningWorkers))
         runningWorker->terminate();
 
     auto loadingScriptCallbacks = std::exchange(m_loadingScriptCallbacks, { });
     for (auto& callbacks : loadingScriptCallbacks.values()) {
-        for (auto& callback : callbacks)
+        for (auto& callback : borrow(callbacks))
             callback(false);
     }
 
@@ -217,7 +218,7 @@ void SWServer::originImportComplete(const SecurityOriginData& topOrigin, Monoton
 #else
     UNUSED_PARAM(startTime);
 #endif
-    for (auto& callback : callbacks)
+    for (auto& callback : borrow(callbacks))
         callback();
 }
 
@@ -225,7 +226,7 @@ void SWServer::fireAllOriginImportCallbacks()
 {
     auto pendingCallbacks = std::exchange(m_pendingOriginImportCallbacks, { });
     for (auto& callbacks : pendingCallbacks.values()) {
-        for (auto& callback : callbacks)
+        for (auto& callback : borrow(callbacks))
             callback();
     }
 }
@@ -286,7 +287,7 @@ void SWServer::importRegistrationsForOrigin(const SecurityOriginData& topOrigin,
                 protectedThis->originImportComplete(topOrigin, startTime);
         });
 
-        for (auto&& data : WTF::move(result.value()))
+        for (auto&& data : borrow(result.value()))
             protectedThis->addRegistrationFromStore(WTF::move(data), [callbackAggregator] { });
     });
 }
@@ -344,7 +345,7 @@ void SWServer::loadWorkerScripts(const SWServerWorker& worker, CompletionHandler
             auto callbacks = protectedThis->m_loadingScriptCallbacks.take(workerIdentifier);
             bool success = !!result;
             auto scope = makeScopeExit([&] {
-                for (auto& callback : callbacks)
+                for (auto& callback : borrow(callbacks))
                     callback(success);
             });
 
@@ -551,7 +552,7 @@ void SWServer::clearInternal(const SecurityOriginData& topOrigin, Function<bool(
         }
 
         // Calling SWServerRegistration::clear() takes care of updating m_registrations, m_originStore and m_registrationStore.
-        for (auto& registration : registrationsToRemove)
+        for (auto& registration : borrow(registrationsToRemove))
             registration->clear(); // Will destroy the registration.
 
         RefPtr store = protectedThis->m_registrationStore;
@@ -905,7 +906,7 @@ void SWServer::refreshImportedScripts(const ServiceWorkerJobData& jobData, SWSer
     bool shouldRefreshCache = registration.updateViaCache() == ServiceWorkerUpdateViaCache::None || (registration.getNewestWorker() && registration.isStale());
     auto handler = RefreshImportedScriptsHandler::create(urls.size(), WTF::move(callback));
     CheckedRef delegate = *m_delegate;
-    for (auto& url : urls) {
+    for (auto& url : borrow(urls)) {
         delegate->softUpdate(ServiceWorkerJobData { jobData }, shouldRefreshCache, createScriptRequest(url, jobData, registration, IsMainScript::No), [handler, url, size = urls.size()](WorkerFetchResult&& result) {
             handler->add(url, WTF::move(result));
         });
@@ -1025,7 +1026,7 @@ void SWServer::matchAll(SWServerWorker& worker, const ServiceWorkerClientQueryOp
 template<typename ClientDataType, typename ClientsByIDType>
 void forEachClientForOriginImpl(const Vector<ScriptExecutionContextIdentifier>& identifiers, ClientsByIDType& clientsById, NOESCAPE const Function<void(ClientDataType&)>& apply)
 {
-    for (auto& clientIdentifier : identifiers) {
+    for (auto& clientIdentifier : borrow(identifiers)) {
         if (auto clientIterator = clientsById.find(clientIdentifier); clientIterator != clientsById.end())
             apply(clientIterator->value);
         else
@@ -1181,7 +1182,7 @@ void SWServer::contextConnectionCreated(SWServerToContextConnection& contextConn
 
     auto coep = contextConnection.crossOriginEmbedderPolicyValue();
     auto pendingContextDatas = m_pendingContextDatas.take({ contextConnection.registrableDomain(), coep });
-    for (auto& data : pendingContextDatas) {
+    for (auto& data : borrow(pendingContextDatas)) {
         delegate->addAllowedFirstPartyForCookies(contextConnection.webProcessIdentifier(), requestingProcessIdentifier, data.registration.key.firstPartyForCookies());
         installContextData(data);
     }
@@ -1190,7 +1191,7 @@ void SWServer::contextConnectionCreated(SWServerToContextConnection& contextConn
     auto serviceWorkerRunRequests = m_serviceWorkerRunRequests.take(key);
     for (auto& item : serviceWorkerRunRequests) {
         bool success = runServiceWorker(item.key);
-        for (auto& callback : item.value)
+        for (auto& callback : borrow(item.value))
             callback(success ? &contextConnection : nullptr);
     }
 }
@@ -1398,7 +1399,7 @@ void SWServer::markAllWorkersForRegistrableDomainAsTerminated(const RegistrableD
         if (worker->topRegistrableDomain() == registrableDomain)
             terminatedWorkers.append(worker);
     }
-    for (auto& terminatedWorker : terminatedWorkers)
+    for (auto& terminatedWorker : borrow(terminatedWorkers))
         workerContextTerminated(terminatedWorker);
 }
 
@@ -1656,7 +1657,7 @@ void SWServer::unregisterServiceWorkerClientInternal(const ClientOrigin& clientO
                     if (worker->isRunning() && worker->origin() == clientOrigin && !worker->shouldContinue())
                         workersToTerminate.append(worker);
                 }
-                for (auto& worker : workersToTerminate)
+                for (auto& worker : borrow(workersToTerminate))
                     worker->terminate();
 
                 if (protectedThis->removeContextConnectionIfPossible(clientRegistrableDomain) == ShouldDelayRemoval::Yes) {
@@ -1854,7 +1855,7 @@ void SWServer::performGetOriginsWithRegistrationsCallbacks()
 
     if (auto callbacks = std::exchange(m_getAllOriginsCallbacks, { }); !callbacks.isEmpty()) {
         auto clientOrigins = allClientOrigins();
-        for (auto& callback : callbacks)
+        for (auto& callback : borrow(callbacks))
             callback(HashSet<ClientOrigin> { clientOrigins });
     }
 }
@@ -1907,7 +1908,7 @@ void SWServer::removeContextConnection(SWServerToContextConnection& connection, 
         if (worker->topRegistrableDomain() == site.domain() && contextConnectionCrossOriginEmbedderPolicyValue(worker->crossOriginEmbedderPolicy().value) == coep)
             terminatedWorkers.append(worker);
     }
-    for (auto& worker : terminatedWorkers)
+    for (auto& worker : borrow(terminatedWorkers))
         workerContextTerminated(worker);
     if (shouldCreateReplacementConnection == ShouldCreateReplacementConnection::Yes && needsContextConnectionForRegistrableDomain(site.domain()))
         createContextConnection(site, serviceWorkerPageIdentifier, coep);
@@ -1925,7 +1926,7 @@ void SWServer::terminateIdleServiceWorkers(SWServerToContextConnection& connecti
         if (worker->topRegistrableDomain() == domain && contextConnectionCrossOriginEmbedderPolicyValue(worker->crossOriginEmbedderPolicy().value) == coep && worker->isIdle(m_isProcessTerminationDelayEnabled ? defaultTerminationDelay : defaultFunctionalEventDuration))
             idleWorkers.append(worker);
     }
-    for (auto& worker : idleWorkers) {
+    for (auto& worker : borrow(idleWorkers)) {
         RELEASE_LOG(ServiceWorker, "SWServer::terminateIdleServiceWorkers terminating worker %" PRIu64, worker->identifier().toUInt64());
         worker->terminate();
     }
@@ -2414,7 +2415,7 @@ void SWServer::reportNetworkUsageToAllWorkerClients(ServiceWorkerIdentifier iden
         if (RefPtr connection = contextConnectionForRegistrableDomain(worker->topRegistrableDomain(), worker->crossOriginEmbedderPolicy().value)) {
             ServiceWorkerClientQueryOptions options = { true, ServiceWorkerClientType::Window };
             matchAll(*worker, options, [connection = connection.releaseNonNull(), bytesTransferredOverNetworkDelta](auto&& clientDataList) {
-                for (auto& data : clientDataList)
+                for (auto& data : borrow(clientDataList))
                     connection->reportNetworkUsageToWorkerClient(data.identifier, bytesTransferredOverNetworkDelta);
             });
         }

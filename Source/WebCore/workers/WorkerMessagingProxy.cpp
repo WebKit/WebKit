@@ -61,6 +61,7 @@
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <JavaScriptCore/ScriptCallStack.h>
 #include <JavaScriptCore/TopExceptionScope.h>
+#include <wtf/Borrow.h>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -430,7 +431,7 @@ void WorkerMessagingProxy::workerThreadCreated(DedicatedWorkerThread& workerThre
     }
 
     auto queuedEarlyTasks = std::exchange(m_queuedEarlyTasks, { });
-    for (auto& task : queuedEarlyTasks)
+    for (auto& task : borrow(queuedEarlyTasks))
         workerThread.runLoop().postTask(WTF::move(*task));
 }
 

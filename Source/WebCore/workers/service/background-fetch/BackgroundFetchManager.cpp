@@ -39,6 +39,7 @@
 #include "SWClientConnection.h"
 #include "ServiceWorkerProvider.h"
 #include "ServiceWorkerRegistration.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -69,7 +70,7 @@ static ExceptionOr<Vector<Ref<FetchRequest>>> buildBackgroundFetchRequests(Scrip
         [&context](Vector<BackgroundFetchManager::RequestInfo>&& requestInfos) -> ExceptionOr<Vector<Ref<FetchRequest>>> {
             std::optional<Exception> exception;
             Vector<Ref<FetchRequest>> requests(ReserveCapacityTag { }, requestInfos.size());
-            for (auto& requestInfo : requestInfos) {
+            for (auto& requestInfo : borrow(requestInfos)) {
                 auto result = FetchRequest::create(context, WTF::move(requestInfo), { });
                 if (result.hasException())
                     return result.releaseException();

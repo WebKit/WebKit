@@ -32,6 +32,7 @@
 #include "NotificationPayload.h"
 #include "ServiceWorkerContainer.h"
 #include "ServiceWorkerGlobalScope.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/WTFProcess.h>
 
@@ -312,7 +313,7 @@ void SWContextManager::setInspectable(bool inspectable)
         Locker locker { m_workerMapLock };
         workers = copyToVector(m_workerMap.values());
     }
-    for (auto& serviceWorker : workers)
+    for (auto& serviceWorker : borrow(workers))
         serviceWorker->setInspectable(inspectable);
 }
 

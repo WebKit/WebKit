@@ -436,16 +436,3 @@ svg/animation/SVGSMILElement.cpp
 svg/graphics/filters/SVGFilterRenderer.cpp
 svg/properties/SVGAnimationAdditiveListFunctionImpl.h
 svg/properties/SVGPropertyList.h
-workers/WorkerAnimationController.cpp
-workers/WorkerGlobalScope.cpp
-workers/WorkerMessagingProxy.cpp
-workers/service/InstallEvent.cpp
-workers/service/ServiceWorkerRegistration.cpp
-workers/service/ServiceWorkerRoute.cpp
-workers/service/background-fetch/BackgroundFetch.cpp
-workers/service/background-fetch/BackgroundFetchManager.cpp
-workers/service/context/SWContextManager.cpp
-workers/service/server/SWRegistrationDatabase.cpp
-workers/service/server/SWServer.cpp
-workers/service/server/SWServerRegistration.cpp
-workers/service/server/SWServerWorker.cpp

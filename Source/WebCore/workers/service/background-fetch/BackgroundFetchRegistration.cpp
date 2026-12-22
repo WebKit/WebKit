@@ -43,6 +43,7 @@
 #include "SWClientConnection.h"
 #include "ServiceWorkerContainer.h"
 #include "ServiceWorkerRegistrationBackgroundFetchAPI.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -189,7 +190,7 @@ void BackgroundFetchRegistration::match(ScriptExecutionContext& context, Request
             return;
         }
 
-        promise.resolve(createRecord(*context, WTF::move(results[0])));
+        promise.resolve(createRecord(*context, WTF::move(borrow(results)[0])));
     });
 }
 

@@ -86,6 +86,7 @@
 #include <JavaScriptCore/ScriptArguments.h>
 #include <JavaScriptCore/ScriptCallStack.h>
 #include <JavaScriptCore/VMManager.h>
+#include <wtf/Borrow.h>
 #include <wtf/Lock.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/WorkQueue.h>
@@ -433,7 +434,7 @@ ExceptionOr<void> WorkerGlobalScope::importScripts(const FixedVector<Variant<Ref
         return Exception { ExceptionCode::TypeError, "importScripts cannot be used if worker type is \"module\""_s };
 
     Vector<URLKeepingBlobAlive> completedURLs(ReserveCapacityTag { }, urls.size());
-    for (auto& entry : urlStrings) {
+    for (auto& entry : borrow(urlStrings)) {
         URL url = parseURL(entry);
         if (!url.isValid())
             return Exception { ExceptionCode::SyntaxError };
@@ -450,7 +451,7 @@ ExceptionOr<void> WorkerGlobalScope::importScripts(const FixedVector<Variant<Ref
             cachePolicy = FetchOptions::Cache::NoCache;
     }
 
-    for (auto& url : completedURLs) {
+    for (auto& url : borrow(completedURLs)) {
         // FIXME: Convert this to check the isolated world's Content Security Policy once webkit.org/b/104520 is solved.
         bool shouldBypassMainWorldContentSecurityPolicy = this->shouldBypassMainWorldContentSecurityPolicy();
         // FIXME: Provide a source location for the blocked script URL load request.

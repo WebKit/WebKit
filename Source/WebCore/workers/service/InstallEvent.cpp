@@ -34,6 +34,7 @@
 #include "ServiceWorkerRoute.h"
 #include "WorkerSWClientConnection.h"
 #include <JavaScriptCore/JSGlobalObjectInlines.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -78,7 +79,7 @@ static ExceptionOr<ServiceWorkerRouteCondition> toServiceWorkerRouteCondition(Ro
 
     Vector<ServiceWorkerRouteCondition> orConditions;
     if (condition.orConditions) {
-        for (auto& orCondition : *condition.orConditions) {
+        for (auto& orCondition : borrow(*condition.orConditions)) {
             auto orConditionOrException = toServiceWorkerRouteCondition(WTF::move(orCondition));
             if (orConditionOrException.hasException())
                 return orConditionOrException.releaseException();
@@ -145,7 +146,7 @@ static std::optional<Exception> verifyRouterCondition(RouterCondition& condition
     if (condition.orConditions && !condition.orConditions->isEmpty()) {
         if (hasCondition)
             return Exception { ExceptionCode::TypeError, "Or condition should not be present"_s };
-        for (auto& orCondition : *condition.orConditions) {
+        for (auto& orCondition : borrow(*condition.orConditions)) {
             if (auto exception = verifyRouterCondition(orCondition, scope))
                 return *exception;
         }
@@ -182,7 +183,7 @@ void InstallEvent::addRoutes(JSC::JSGlobalObject& globalObject, Variant<RouterRu
     });
 
     Vector<ServiceWorkerRoute> routes;
-    for (auto& rule : rulesVector) {
+    for (auto& rule : borrow(rulesVector)) {
         auto routeOrException = convertServiceWorkerRule(WTF::move(rule), *serviceWorkerGlobalScope);
         if (routeOrException.hasException()) {
             promise->reject(routeOrException.releaseException());

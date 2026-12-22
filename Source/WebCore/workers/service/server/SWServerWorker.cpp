@@ -32,6 +32,7 @@
 #include "SWServerToContextConnection.h"
 #include "ServiceWorkerRoute.h"
 #include <cstdint>
+#include <wtf/Borrow.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/NeverDestroyed.h>
 
@@ -166,7 +167,7 @@ void SWServerWorker::terminationCompleted()
 void SWServerWorker::callTerminationCallbacks()
 {
     auto callbacks = WTF::move(m_terminationCallbacks);
-    for (auto& callback : callbacks)
+    for (auto& callback : borrow(callbacks))
         callback();
 }
 
@@ -386,7 +387,7 @@ void SWServerWorker::setState(ServiceWorkerState state)
 void SWServerWorker::callWhenActivatedHandler(bool success)
 {
     auto whenActivatedHandlers = WTF::move(m_whenActivatedHandlers);
-    for (auto& handler : whenActivatedHandlers)
+    for (auto& handler : borrow(whenActivatedHandlers))
         handler(success);
 }
 
@@ -493,7 +494,7 @@ Vector<URL> SWServerWorker::importedScriptURLs() const
 
 bool SWServerWorker::matchingImportedScripts(const Vector<std::pair<URL, ScriptBuffer>>& scripts) const
 {
-    for (auto& script : scripts) {
+    for (auto& script : borrow(scripts)) {
         auto iterator = m_scriptResourceMap.find(script.first);
         if (iterator == m_scriptResourceMap.end() || iterator->value.script != script.second)
             return false;
@@ -532,7 +533,7 @@ NODELETE static bool checkRouterRegistrationLimit(const Vector<ServiceWorkerRout
 
 std::optional<ExceptionData> SWServerWorker::addRoutes(Vector<ServiceWorkerRoute>&& routes)
 {
-    for (auto& route : routes) {
+    for (auto& route : borrow(routes)) {
         if (auto exception = validateServiceWorkerRoute(route))
             return exception;
     }
@@ -548,7 +549,7 @@ std::optional<ExceptionData> SWServerWorker::addRoutes(Vector<ServiceWorkerRoute
 // https://w3c.github.io/ServiceWorker/#get-router-source
 std::optional<RouterSource> SWServerWorker::getRouterSource(const FetchOptions& options, const ResourceRequest& request) const
 {
-    for (auto& route : m_routes) {
+    for (auto& route : borrow(m_routes)) {
         if (matchRouterCondition(route.condition, options, request, isRunning()))
             return route.source;
     }
