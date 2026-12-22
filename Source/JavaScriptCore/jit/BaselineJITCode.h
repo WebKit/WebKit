@@ -145,6 +145,7 @@ public:
     static constexpr ptrdiff_t offsetOfJITExecuteCounter() { return OBJECT_OFFSETOF(BaselineJITData, m_executeCounter) + OBJECT_OFFSETOF(BaselineExecutionCounter, m_counter); }
     static constexpr ptrdiff_t offsetOfJITExecutionActiveThreshold() { return OBJECT_OFFSETOF(BaselineJITData, m_executeCounter) + OBJECT_OFFSETOF(BaselineExecutionCounter, m_activeThreshold); }
     static constexpr ptrdiff_t offsetOfJITExecutionTotalCount() { return OBJECT_OFFSETOF(BaselineJITData, m_executeCounter) + OBJECT_OFFSETOF(BaselineExecutionCounter, m_totalCount); }
+    static constexpr ptrdiff_t offsetOfLoopTierUpCostMask() { return OBJECT_OFFSETOF(BaselineJITData, m_loopTierUpCostMask); }
 
     HandlerPropertyInlineCache& propertyCache(unsigned index)
     {
@@ -163,6 +164,9 @@ public:
     JSGlobalObject* m_globalObject { nullptr }; // This is not marked since owner CodeBlock will mark JSGlobalObject.
     intptr_t m_stackOffset { 0 };
     BaselineExecutionCounter m_executeCounter;
+    // A loop iteration is charged 1 + ((its cost-based charge - 1) & mask), so zero charges every iteration 1.
+    int32_t m_loopTierUpCostMask { 0 };
+    bool m_mayChargeLoopTierUpByCost { true };
 };
 
 } // namespace JSC

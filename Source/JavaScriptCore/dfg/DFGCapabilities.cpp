@@ -73,44 +73,52 @@ bool mightCompileFunctionForConstruct(CodeBlock* codeBlock)
         && codeBlock->ownerExecutable()->isOkToOptimize();
 }
 
-bool mightInlineFunctionForCall(JITType jitType, CodeBlock* codeBlock)
+unsigned bytecodeCostForInlining(JITType jitType, CodeBlock* codeBlock)
 {
-    if (codeBlock->ownerExecutable()->inlineAttribute() != InlineAttribute::Always) {
-        if (jitType == JITType::DFGJIT) {
-            if (codeBlock->bytecodeCost() > Options::maximumFunctionForCallInlineCandidateBytecodeCostForDFG())
-                return false;
-        } else {
-            if (codeBlock->bytecodeCostForFTLInlining() > Options::maximumFunctionForCallInlineCandidateBytecodeCostForFTL())
-                return false;
-        }
-    }
+    if (jitType == JITType::DFGJIT)
+        return codeBlock->bytecodeCost();
+    return codeBlock->bytecodeCostForFTLInlining();
+}
+
+unsigned maximumBytecodeCostForCallInlineCandidate(JITType jitType)
+{
+    if (jitType == JITType::DFGJIT)
+        return Options::maximumFunctionForCallInlineCandidateBytecodeCostForDFG();
+    return Options::maximumFunctionForCallInlineCandidateBytecodeCostForFTL();
+}
+
+unsigned maximumBytecodeCostForClosureCallInlineCandidate(JITType jitType)
+{
+    if (jitType == JITType::DFGJIT)
+        return Options::maximumFunctionForClosureCallInlineCandidateBytecodeCostForDFG();
+    return Options::maximumFunctionForClosureCallInlineCandidateBytecodeCostForFTL();
+}
+
+unsigned maximumBytecodeCostForConstructInlineCandidate(JITType jitType)
+{
+    if (jitType == JITType::DFGJIT)
+        return Options::maximumFunctionForConstructInlineCandidateBytecodeCostForDFG();
+    return Options::maximumFunctionForConstructInlineCandidateBytecodeCostForFTL();
+}
+
+static bool mightInlineFunctionWithinCost(CodeBlock* codeBlock, unsigned bytecodeCost, unsigned maximumBytecodeCost)
+{
+    if (codeBlock->ownerExecutable()->inlineAttribute() != InlineAttribute::Always && bytecodeCost > maximumBytecodeCost)
+        return false;
     return isSupportedForInlining(codeBlock);
 }
-bool mightInlineFunctionForClosureCall(JITType jitType, CodeBlock* codeBlock)
+
+bool mightInlineFunctionForCall(JITType jitType, CodeBlock* codeBlock, unsigned bytecodeCost)
 {
-    if (codeBlock->ownerExecutable()->inlineAttribute() != InlineAttribute::Always) {
-        if (jitType == JITType::DFGJIT) {
-            if (codeBlock->bytecodeCost() > Options::maximumFunctionForClosureCallInlineCandidateBytecodeCostForDFG())
-                return false;
-        } else {
-            if (codeBlock->bytecodeCostForFTLInlining() > Options::maximumFunctionForClosureCallInlineCandidateBytecodeCostForFTL())
-                return false;
-        }
-    }
-    return isSupportedForInlining(codeBlock);
+    return mightInlineFunctionWithinCost(codeBlock, bytecodeCost, maximumBytecodeCostForCallInlineCandidate(jitType));
 }
-bool mightInlineFunctionForConstruct(JITType jitType, CodeBlock* codeBlock)
+bool mightInlineFunctionForClosureCall(JITType jitType, CodeBlock* codeBlock, unsigned bytecodeCost)
 {
-    if (codeBlock->ownerExecutable()->inlineAttribute() != InlineAttribute::Always) {
-        if (jitType == JITType::DFGJIT) {
-            if (codeBlock->bytecodeCost() > Options::maximumFunctionForConstructInlineCandidateBytecodeCostForDFG())
-                return false;
-        } else {
-            if (codeBlock->bytecodeCostForFTLInlining() > Options::maximumFunctionForConstructInlineCandidateBytecodeCostForFTL())
-                return false;
-        }
-    }
-    return isSupportedForInlining(codeBlock);
+    return mightInlineFunctionWithinCost(codeBlock, bytecodeCost, maximumBytecodeCostForClosureCallInlineCandidate(jitType));
+}
+bool mightInlineFunctionForConstruct(JITType jitType, CodeBlock* codeBlock, unsigned bytecodeCost)
+{
+    return mightInlineFunctionWithinCost(codeBlock, bytecodeCost, maximumBytecodeCostForConstructInlineCandidate(jitType));
 }
 bool canUseOSRExitFuzzing(CodeBlock* codeBlock)
 {

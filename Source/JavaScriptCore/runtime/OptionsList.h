@@ -376,13 +376,20 @@ bool hasCapacityToUseLargeGigacage();
     v(Int32, thresholdForOptimizeAfterWarmUp, 1000, Normal, nullptr) \
     v(Int32, thresholdForOptimizeAfterLongWarmUp, 1000, Normal, nullptr) \
     v(Int32, thresholdForOptimizeSoon, 1000, Normal, nullptr) \
-    v(Int32, executionCounterIncrementForLoop, 1, Normal, nullptr) \
     v(Int32, executionCounterIncrementForEntry, 15, Normal, nullptr) \
+    v(Double, baselineLoopTierUpCostReference, 4, Normal, "A Baseline JIT loop iteration is charged (expected bytecodes per iteration / reference) ^ exponent."_s) \
+    v(Double, baselineLoopTierUpCostExponent, 1, Normal, nullptr) \
+    v(Int32, baselineMaximumLoopTierUpCount, 64, Normal, "The most the Baseline JIT's tier-up counter is charged for one loop iteration."_s) \
+    v(Double, baselineLoopTierUpCostWarmUpFraction, 0.5, Normal, "A Baseline JIT loop iteration is charged 1 until the tier-up counter has reached this fraction of its threshold, and by its expected bytecodes afterwards."_s) \
+    v(Bool, useLoopTierUpCostForReusedCode, false, Normal, "Charge loop iterations by their expected bytecodes in code blocks whose unlinked code already ran in Baseline JIT code for another code block, such as a script loaded again in another global object. Otherwise those code blocks charge each iteration 1."_s) \
+    v(Bool, dumpBytecodeExecutionCostEstimates, false, Normal, "Dumps the expected bytecodes per loop iteration that tier-up counters are charged by."_s) \
     \
     v(Int32, thresholdForFTLOptimizeAfterWarmUp, 64000, Normal, nullptr) \
     v(Int32, thresholdForFTLOptimizeSoon, 1000, Normal, nullptr) \
-    v(Int32, ftlTierUpCounterIncrementForLoop, 1, Normal, nullptr) \
     v(Int32, ftlTierUpCounterIncrementForReturn, 15, Normal, nullptr) \
+    v(Double, ftlLoopTierUpCostReference, 4, Normal, "A DFG loop iteration is charged (expected bytecodes per iteration / reference) ^ exponent."_s) \
+    v(Double, ftlLoopTierUpCostExponent, 0.5, Normal, nullptr) \
+    v(Int32, ftlMaximumLoopTierUpCount, 64, Normal, "The most the DFG's tier-up counter is charged for one loop iteration."_s) \
     v(Unsigned, ftlOSREntryFailureCountForReoptimization, 15, Normal, nullptr) \
     v(Unsigned, ftlOSREntryRetryThreshold, 100, Normal, nullptr) \
     \

@@ -213,6 +213,7 @@ bytecode/ArrayAllocationProfile.cpp
 bytecode/ArrayProfile.cpp
 bytecode/BytecodeBasicBlock.cpp
 bytecode/BytecodeDumper.cpp
+bytecode/BytecodeExecutionCostEstimate.cpp
 bytecode/BytecodeGeneratorification.cpp
 bytecode/BytecodeIndex.cpp
 bytecode/BytecodeIntrinsicRegistry.cpp

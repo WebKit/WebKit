@@ -3802,6 +3802,17 @@ public:
         return m_opInfo.as<unsigned>();
     }
 
+    bool hasTierUpIncrement()
+    {
+        return op() == CheckTierUpInLoop || op() == CheckTierUpAndOSREnter;
+    }
+
+    int32_t tierUpIncrement()
+    {
+        ASSERT(hasTierUpIncrement());
+        return static_cast<int32_t>(m_opInfo.as<uint32_t>());
+    }
+
     bool hasArgumentIndex()
     {
         return op() == GetArgument;

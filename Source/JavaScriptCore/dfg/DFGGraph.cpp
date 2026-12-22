@@ -250,6 +250,8 @@ void Graph::dump(PrintStream& out, const char* prefixStr, Node* node, DumpContex
         out.print(comma, "numberOfArgumentsToSkip = "_s, node->numberOfArgumentsToSkip());
     if (node->hasNumberOfBoundArguments())
         out.print(comma, "numberOfBoundArguments = "_s, node->numberOfBoundArguments());
+    if (node->hasTierUpIncrement())
+        out.print(comma, "tierUpIncrement = "_s, node->tierUpIncrement());
     if (node->hasArrayMode())
         out.print(comma, node->arrayMode());
     if (node->hasArrayModes())

@@ -40,18 +40,26 @@ bool mightCompileEval(CodeBlock*);
 bool mightCompileProgram(CodeBlock*);
 bool mightCompileFunctionForCall(CodeBlock*);
 bool mightCompileFunctionForConstruct(CodeBlock*);
-bool mightInlineFunctionForCall(JITType, CodeBlock*);
-bool mightInlineFunctionForClosureCall(JITType, CodeBlock*);
-bool mightInlineFunctionForConstruct(JITType, CodeBlock*);
+unsigned bytecodeCostForInlining(JITType, CodeBlock*);
+unsigned maximumBytecodeCostForCallInlineCandidate(JITType);
+unsigned maximumBytecodeCostForClosureCallInlineCandidate(JITType);
+unsigned maximumBytecodeCostForConstructInlineCandidate(JITType);
+bool mightInlineFunctionForCall(JITType, CodeBlock*, unsigned bytecodeCost);
+bool mightInlineFunctionForClosureCall(JITType, CodeBlock*, unsigned bytecodeCost);
+bool mightInlineFunctionForConstruct(JITType, CodeBlock*, unsigned bytecodeCost);
 NODELETE bool canUseOSRExitFuzzing(CodeBlock*);
 #else // ENABLE(DFG_JIT)
 inline bool mightCompileEval(CodeBlock*) { return false; }
 inline bool mightCompileProgram(CodeBlock*) { return false; }
 inline bool mightCompileFunctionForCall(CodeBlock*) { return false; }
 inline bool mightCompileFunctionForConstruct(CodeBlock*) { return false; }
-inline bool mightInlineFunctionForCall(JITType, CodeBlock*) { return false; }
-inline bool mightInlineFunctionForClosureCall(JITType, CodeBlock*) { return false; }
-inline bool mightInlineFunctionForConstruct(JITType, CodeBlock*) { return false; }
+inline unsigned bytecodeCostForInlining(JITType, CodeBlock*) { return UINT_MAX; }
+inline unsigned maximumBytecodeCostForCallInlineCandidate(JITType) { return 0; }
+inline unsigned maximumBytecodeCostForClosureCallInlineCandidate(JITType) { return 0; }
+inline unsigned maximumBytecodeCostForConstructInlineCandidate(JITType) { return 0; }
+inline bool mightInlineFunctionForCall(JITType, CodeBlock*, unsigned) { return false; }
+inline bool mightInlineFunctionForClosureCall(JITType, CodeBlock*, unsigned) { return false; }
+inline bool mightInlineFunctionForConstruct(JITType, CodeBlock*, unsigned) { return false; }
 inline bool canUseOSRExitFuzzing(CodeBlock*) { return false; }
 #endif // ENABLE(DFG_JIT)
 
@@ -87,7 +95,7 @@ inline CapabilityLevel functionForCallCapabilityLevel(JITType jitType, CodeBlock
 {
     return functionCapabilityLevel(
         mightCompileFunctionForCall(codeBlock),
-        mightInlineFunctionForCall(jitType, codeBlock),
+        mightInlineFunctionForCall(jitType, codeBlock, bytecodeCostForInlining(jitType, codeBlock)),
         CanCompileAndInline);
 }
 
@@ -95,40 +103,40 @@ inline CapabilityLevel functionForConstructCapabilityLevel(JITType jitType, Code
 {
     return functionCapabilityLevel(
         mightCompileFunctionForConstruct(codeBlock),
-        mightInlineFunctionForConstruct(jitType, codeBlock),
+        mightInlineFunctionForConstruct(jitType, codeBlock, bytecodeCostForInlining(jitType, codeBlock)),
         CanCompileAndInline);
 }
 
-inline CapabilityLevel inlineFunctionForCallCapabilityLevel(JITType jitType, CodeBlock* codeBlock)
+inline CapabilityLevel inlineFunctionForCallCapabilityLevel(JITType jitType, CodeBlock* codeBlock, unsigned bytecodeCost)
 {
-    if (!mightInlineFunctionForCall(jitType, codeBlock))
+    if (!mightInlineFunctionForCall(jitType, codeBlock, bytecodeCost))
         return CannotCompile;
     
     return CanCompileAndInline;
 }
 
-inline CapabilityLevel inlineFunctionForClosureCallCapabilityLevel(JITType jitType, CodeBlock* codeBlock)
+inline CapabilityLevel inlineFunctionForClosureCallCapabilityLevel(JITType jitType, CodeBlock* codeBlock, unsigned bytecodeCost)
 {
-    if (!mightInlineFunctionForClosureCall(jitType, codeBlock))
+    if (!mightInlineFunctionForClosureCall(jitType, codeBlock, bytecodeCost))
         return CannotCompile;
     
     return CanCompileAndInline;
 }
 
-inline CapabilityLevel inlineFunctionForConstructCapabilityLevel(JITType jitType, CodeBlock* codeBlock)
+inline CapabilityLevel inlineFunctionForConstructCapabilityLevel(JITType jitType, CodeBlock* codeBlock, unsigned bytecodeCost)
 {
-    if (!mightInlineFunctionForConstruct(jitType, codeBlock))
+    if (!mightInlineFunctionForConstruct(jitType, codeBlock, bytecodeCost))
         return CannotCompile;
     
     return CanCompileAndInline;
 }
 
-inline bool mightInlineFunctionFor(JITType jitType, CodeBlock* codeBlock, CodeSpecializationKind kind)
+inline bool mightInlineFunctionFor(JITType jitType, CodeBlock* codeBlock, CodeSpecializationKind kind, unsigned bytecodeCost)
 {
     if (kind == CodeSpecializationKind::CodeForCall)
-        return mightInlineFunctionForCall(jitType, codeBlock);
+        return mightInlineFunctionForCall(jitType, codeBlock, bytecodeCost);
     ASSERT(kind == CodeSpecializationKind::CodeForConstruct);
-    return mightInlineFunctionForConstruct(jitType, codeBlock);
+    return mightInlineFunctionForConstruct(jitType, codeBlock, bytecodeCost);
 }
 
 inline bool mightCompileFunctionFor(CodeBlock* codeBlock, CodeSpecializationKind kind)
@@ -139,17 +147,27 @@ inline bool mightCompileFunctionFor(CodeBlock* codeBlock, CodeSpecializationKind
     return mightCompileFunctionForConstruct(codeBlock);
 }
 
-inline CapabilityLevel inlineFunctionForCapabilityLevel(JITType jitType, CodeBlock* codeBlock, CodeSpecializationKind kind, bool isClosureCall)
+inline unsigned maximumBytecodeCostForInlineCandidate(JITType jitType, CodeSpecializationKind kind, bool isClosureCall)
+{
+    if (isClosureCall)
+        return maximumBytecodeCostForClosureCallInlineCandidate(jitType);
+    if (kind == CodeSpecializationKind::CodeForCall)
+        return maximumBytecodeCostForCallInlineCandidate(jitType);
+    ASSERT(kind == CodeSpecializationKind::CodeForConstruct);
+    return maximumBytecodeCostForConstructInlineCandidate(jitType);
+}
+
+inline CapabilityLevel inlineFunctionForCapabilityLevel(JITType jitType, CodeBlock* codeBlock, CodeSpecializationKind kind, bool isClosureCall, unsigned bytecodeCost)
 {
     if (isClosureCall) {
         if (kind != CodeSpecializationKind::CodeForCall)
             return CannotCompile;
-        return inlineFunctionForClosureCallCapabilityLevel(jitType, codeBlock);
+        return inlineFunctionForClosureCallCapabilityLevel(jitType, codeBlock, bytecodeCost);
     }
     if (kind == CodeSpecializationKind::CodeForCall)
-        return inlineFunctionForCallCapabilityLevel(jitType, codeBlock);
+        return inlineFunctionForCallCapabilityLevel(jitType, codeBlock, bytecodeCost);
     ASSERT(kind == CodeSpecializationKind::CodeForConstruct);
-    return inlineFunctionForConstructCapabilityLevel(jitType, codeBlock);
+    return inlineFunctionForConstructCapabilityLevel(jitType, codeBlock, bytecodeCost);
 }
 
 inline bool isSmallEnoughToInlineCodeInto(CodeBlock* codeBlock)

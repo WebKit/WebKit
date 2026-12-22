@@ -709,6 +709,7 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     bytecode/ArrayProfile.h
     bytecode/BytecodeBasicBlock.h
     bytecode/BytecodeConventions.h
+    bytecode/BytecodeExecutionCostEstimate.h
     bytecode/BytecodeIndex.h
     bytecode/BytecodeIntrinsicRegistry.h
     bytecode/CallEdge.h
