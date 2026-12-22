@@ -151,7 +151,7 @@ OTHER_SWIFT_FLAGS = $(inherited) @$(BUILT_PRODUCTS_DIR)/DerivedSources/WebGPU/pl
 
 EXCLUDED_SOURCE_FILE_NAMES = $(EXCLUDED_SOURCE_FILE_NAMES_$(ENABLE_WEBGPU_SWIFT));
 EXCLUDED_SOURCE_FILE_NAMES_ENABLE_WEBGPU_SWIFT = ;
-EXCLUDED_SOURCE_FILE_NAMES_ = Adapter.swift BindGroup.swift BindGroupLayout.swift CAPIFutures.swift ComputePipeline.swift Device.swift ExternalTexture.swift HardwareCapabilities.swift Instance.swift Pipeline.swift PipelineLayout.swift PresentationContext.swift QuerySet.swift RenderPipeline.swift Sampler.swift ShaderModule.swift Texture.swift TextureView.swift XR.swift;
+EXCLUDED_SOURCE_FILE_NAMES_ = Adapter.swift BindGroup.swift BindGroupLayout.swift CAPIFutures.swift CommandBuffer.swift CommandsMixin.swift ComputePassEncoder.swift ComputePipeline.swift Device.swift ExternalTexture.swift HardwareCapabilities.swift Instance.swift Pipeline.swift PipelineLayout.swift PresentationContext.swift QuerySet.swift RenderBundle.swift RenderBundleEncoder.swift RenderPassEncoder.swift RenderPipeline.swift Sampler.swift ShaderModule.swift Texture.swift TextureView.swift XR.swift;
 
 BUILD_LIBRARY_FOR_DISTRIBUTION = YES; // This is required for all frameworks in the OS.
 RUN_SWIFT_ABI_CHECKER_TOOL = NO;

@@ -32,6 +32,7 @@
 #import "Buffer.h"
 #import "CommandEncoder.h"
 #import "ExternalTexture.h"
+#import "HardwareCapabilities.h"
 #import "Instance.h"
 #import "IsValidToUseWith.h"
 #import "Pipeline.h"
@@ -40,6 +41,12 @@
 #import "RenderPipeline.h"
 #import "TextureOrTextureView.h"
 #import "TextureView.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 #import <wtf/Borrow.h>
 #import <wtf/IndexedRange.h>
 #import <wtf/StdLibExtras.h>
@@ -2348,6 +2355,23 @@ void RenderPassEncoder::setImmediates(uint32_t rangeOffset, std::span<const uint
 {
     RETURN_IF_FINISHED();
 
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        if (NSString* error = WebGPU::renderPassEncoderValidateSetImmediates(this, rangeOffset, data.size())) {
+            makeInvalid(error);
+            return;
+        }
+        if (data.size()) {
+            memcpySpan(std::span { m_immediateData }.subspan(rangeOffset, data.size()), data);
+            for (size_t slot = rangeOffset / 4, endSlot = (static_cast<uint64_t>(rangeOffset) + data.size()) / 4; slot < endSlot; ++slot)
+                m_setImmediateSlots |= (1ull << slot);
+            m_vertexImmediatesDirty = true;
+            m_fragmentImmediatesDirty = true;
+        }
+        return;
+    }
+#endif
+
     auto endOffset = checkedSum<uint64_t>(rangeOffset, data.size());
     if ((rangeOffset % 4) || (data.size() % 4) || endOffset.hasOverflowed() || endOffset.value() > m_device->limits().maxImmediateSize) {
         makeInvalid(@"setImmediates: invalid rangeOffset or contentSize");
@@ -2521,6 +2545,19 @@ void RenderPassEncoder::setScissorRect(uint32_t x, uint32_t y, uint32_t width, u
 {
     RETURN_IF_FINISHED();
 
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        MTLScissorRect rect;
+        if (!WebGPU::renderPassEncoderSetScissorRect(this, x, y, width, height, rect)) {
+            makeInvalid();
+            return;
+        }
+        m_scissorRect = rect;
+        m_scissorRectNeedsApplying = true;
+        return;
+    }
+#endif
+
     if (sumOverflows<uint32_t>(x, width) || x + width > m_renderTargetWidth || sumOverflows<uint32_t>(y, height) || y + height > m_renderTargetHeight) {
         makeInvalid();
         return;
@@ -2528,14 +2565,16 @@ void RenderPassEncoder::setScissorRect(uint32_t x, uint32_t y, uint32_t width, u
 
     if (id<MTLRasterizationRateMap> map = m_rasterizationRateMap) {
         MTLSize physSize = [map physicalSizeForLayer:0];
-        MTLCoordinate2D scissorStart = [map mapPhysicalToScreenCoordinates:MTLCoordinate2DMake(x, y) forLayer:0];
+        MTLCoordinate2D scissorStart = [map mapPhysicalToScreenCoordinates:MTLCoordinate2DMake(std::min<float>(physSize.width, x), std::min<float>(physSize.height, y)) forLayer:0];
         MTLCoordinate2D scissorEnd = [map mapPhysicalToScreenCoordinates:MTLCoordinate2DMake(std::min<float>(physSize.width, x + width), std::min<float>(physSize.height, y + height)) forLayer:0];
         MTLSize screenSize = [map screenSize];
+        NSUInteger rectX = std::min<NSUInteger>(screenSize.width, static_cast<NSUInteger>(std::max(0.f, roundf(scissorStart.x))));
+        NSUInteger rectY = std::min<NSUInteger>(screenSize.height, static_cast<NSUInteger>(std::max(0.f, roundf(scissorStart.y))));
         m_scissorRect = MTLScissorRect {
-            static_cast<NSUInteger>(roundf(scissorStart.x)),
-            static_cast<NSUInteger>(roundf(scissorStart.y)),
-            std::min(screenSize.width, static_cast<NSUInteger>(roundf(scissorEnd.x - scissorStart.x))),
-            std::min(screenSize.height, static_cast<NSUInteger>(roundf(scissorEnd.y - scissorStart.y))),
+            rectX,
+            rectY,
+            std::min<NSUInteger>(screenSize.width - rectX, static_cast<NSUInteger>(std::max(0.f, roundf(scissorEnd.x - scissorStart.x)))),
+            std::min<NSUInteger>(screenSize.height - rectY, static_cast<NSUInteger>(std::max(0.f, roundf(scissorEnd.y - scissorStart.y)))),
         };
         m_scissorRectNeedsApplying = true;
 
@@ -2600,6 +2639,18 @@ void RenderPassEncoder::setVertexBuffer(uint32_t slot, const Buffer* optionalBuf
 void RenderPassEncoder::setViewport(float x, float y, float width, float height, float minDepth, float maxDepth)
 {
     RETURN_IF_FINISHED();
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        MTLViewport viewport;
+        if (NSString* error = WebGPU::renderPassEncoderSetViewport(this, x, y, width, height, minDepth, maxDepth, viewport)) {
+            makeInvalid(error);
+            return;
+        }
+        m_viewport = viewport;
+        m_viewportNeedsApplying = true;
+        return;
+    }
+#endif
     // https://gpuweb.github.io/gpuweb/#dom-gpurenderpassencoder-setviewport
     // The viewport is bounded by the device's maximum viewport size, not by the attachment: a viewport
     // larger than the render target is legal, and the origin may be negative. Only rasterization is
@@ -2640,6 +2691,12 @@ void RenderPassEncoder::setViewport(float x, float y, float width, float height,
 
 void RenderPassEncoder::setLabel(String&& label)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        WebGPU::renderPassEncoderSetLabel(this, label.createNSString().get());
+        return;
+    }
+#endif
     m_renderCommandEncoder.label = label.createNSString().get();
 }
 

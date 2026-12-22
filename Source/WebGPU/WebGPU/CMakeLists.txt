@@ -88,6 +88,9 @@ if (SWIFT_REQUIRED)
             Adapter.mm
             BindGroup.mm
             BindGroupLayout.mm
+            CommandBuffer.mm
+            CommandsMixin.mm
+            ComputePassEncoder.mm
             ComputePipeline.mm
             Device.mm
             ExternalTexture.mm
@@ -99,6 +102,9 @@ if (SWIFT_REQUIRED)
             PresentationContextCoreAnimation.mm
             PresentationContextIOSurface.mm
             QuerySet.mm
+            RenderBundle.mm
+            RenderBundleEncoder.mm
+            RenderPassEncoder.mm
             RenderPipeline.mm
             Sampler.mm
             ShaderModule.mm
@@ -179,6 +185,9 @@ if (SWIFT_REQUIRED)
             ${CMAKE_CURRENT_SOURCE_DIR}/BindGroup.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/BindGroupLayout.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/CAPIFutures.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/CommandBuffer.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/CommandsMixin.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/ComputePassEncoder.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/ComputePipeline.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/Device.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/ExternalTexture.swift
@@ -188,6 +197,9 @@ if (SWIFT_REQUIRED)
             ${CMAKE_CURRENT_SOURCE_DIR}/PipelineLayout.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/PresentationContext.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/QuerySet.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/RenderBundle.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/RenderBundleEncoder.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/RenderPassEncoder.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/RenderPipeline.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/Sampler.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/ShaderModule.swift

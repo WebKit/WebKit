@@ -42,6 +42,8 @@
 #include "PipelineLayout.h"
 #include "QuerySet.h"
 #include "Queue.h"
+#include "RenderBundle.h"
+#include "RenderBundleEncoder.h"
 #include "RenderPassEncoder.h"
 #include "RenderPipeline.h"
 #include "Sampler.h"
@@ -123,6 +125,15 @@ inline bool stringEqualsRawBytes(const String& s, std::span<const uint8_t> bytes
     return std::ranges::equal(asBytes(s.span16()), bytes);
 }
 
+struct RenderPassColorAttachmentInfo {
+    bool present { false };
+    uint8_t formatRawValue { 0 };
+    uint32_t sampleCount { 0 };
+} SWIFT_SELF_CONTAINED;
+
+using RenderPassColorAttachmentVector = Vector<RenderPassColorAttachmentInfo>;
+inline size_t colorAttachmentCount(const RenderPassColorAttachmentVector& v) { return v.size(); }
+inline RenderPassColorAttachmentInfo colorAttachmentAt(const RenderPassColorAttachmentVector& v, size_t i) { return v[i]; }
 
 inline bool isValidToUseWithTextureViewCommandEncoder(const WebGPU::Metal::TextureView& texture, const WebGPU::Metal::CommandEncoder& commandEncoder)
 {
