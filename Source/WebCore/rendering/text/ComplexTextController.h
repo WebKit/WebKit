@@ -25,6 +25,7 @@
 #pragma once
 
 #include <WebCore/FloatPoint.h>
+#include <WebCore/GlyphBoundsAccumulator.h>
 #include <WebCore/GlyphBuffer.h>
 #include <WebCore/TextExpansion.h>
 #include <WebCore/TextRun.h>
@@ -78,10 +79,7 @@ public:
 
     FloatSize totalAdvance() const { return m_totalAdvance; }
 
-    float minGlyphBoundingBoxX() const { return m_minGlyphBoundingBoxX; }
-    float maxGlyphBoundingBoxX() const { return m_maxGlyphBoundingBoxX; }
-    float minGlyphBoundingBoxY() const { return m_minGlyphBoundingBoxY; }
-    float maxGlyphBoundingBoxY() const { return m_maxGlyphBoundingBoxY; }
+    void expandGlyphOverflow(GlyphOverflow&) const;
 
     class ComplexTextRun : public RefCounted<ComplexTextRun> {
     public:
@@ -196,10 +194,7 @@ private:
     unsigned m_characterInCurrentGlyph { 0 };
     TextExpansion m_expansion;
 
-    float m_minGlyphBoundingBoxX { std::numeric_limits<float>::max() };
-    float m_maxGlyphBoundingBoxX { std::numeric_limits<float>::lowest() };
-    float m_minGlyphBoundingBoxY { std::numeric_limits<float>::max() };
-    float m_maxGlyphBoundingBoxY { std::numeric_limits<float>::min() };
+    GlyphBoundsAccumulator m_glyphBounds;
 
     bool m_isLTROnly { true };
     bool m_mayUseNaturalWritingDirection { false };

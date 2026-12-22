@@ -44,7 +44,7 @@ WidthIterator::WidthIterator(const FontCascade& fontCascade, const TextRun& run,
     : m_fontCascade(fontCascade)
     , m_run(run)
     , m_expansion(run, TextExpansion::Order::Logical)
-    , m_glyphBounds { accountForGlyphBounds }
+    , m_glyphBounds(accountForGlyphBounds ? std::make_optional(MeasuredGlyphBounds { }) : std::nullopt)
     , m_direction(m_run.direction())
     , m_enableKerning(fontCascade.enableKerning())
     , m_requiresShaping(fontCascade.requiresShaping())
@@ -330,16 +330,21 @@ static RefPtr<Font> applyTextSpacingTrimIfNeeded(GlyphData& glyphData, char32_t 
     return nullptr;
 }
 
-void WidthIterator::GlyphBounds::computeIfNeeded(Glyph glyph, const Font& font, unsigned charIndex, float glyphWidth)
+void WidthIterator::includeGlyphInBounds(Glyph glyph, const Font& font, unsigned characterIndex, float glyphWidth)
 {
-    if (!shouldCompute)
+    if (!m_glyphBounds)
         return;
     auto bounds = font.boundsForGlyph(glyph);
-    if (!charIndex)
-        firstGlyphLeftOverflowX = std::max<float>(0.f, -bounds.x());
-    maxY = std::max(maxY, bounds.maxY());
-    minY = std::min(minY, bounds.y());
-    lastGlyphRightOverflowX = std::max<float>(0.f, bounds.maxX() - glyphWidth);
+    if (!characterIndex)
+        m_glyphBounds->firstGlyphLeftOverflow = -bounds.x();
+    m_glyphBounds->lastGlyphRightOverflow = bounds.maxX() - glyphWidth;
+    m_glyphBounds->bounds.includeVertically(bounds);
+}
+
+void WidthIterator::expandGlyphOverflow(GlyphOverflow& overflow) const
+{
+    ASSERT(m_glyphBounds);
+    m_glyphBounds->bounds.expandOverflow(overflow, m_fontCascade.metricsOfPrimaryFont(), m_glyphBounds->firstGlyphLeftOverflow, m_glyphBounds->lastGlyphRightOverflow);
 }
 
 template <typename TextIterator>
@@ -411,7 +416,7 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
         if (TextRenderingPolicies::treatAsSpace(characterToWrite))
             advanceInternalState.charactersTreatedAsSpace.constructAndAppend(advanceInternalState.currentCharacterIndex, characterToWrite == space, characterToWrite == tabCharacter ? width : currentRangeFont->spaceWidth());
 
-        m_glyphBounds.computeIfNeeded(glyph, currentRangeFont, advanceInternalState.currentCharacterIndex, width);
+        includeGlyphInBounds(glyph, currentRangeFont, advanceInternalState.currentCharacterIndex, width);
 
         if (m_forTextEmphasis && !FontCascade::canReceiveTextEmphasis(characterToWrite))
             glyph = deletedGlyph;

@@ -285,12 +285,8 @@ float FontCascade::width(CodePath codePathToUse, const TextRun& run, GlyphOverfl
 {
     if (shouldUseComplexTextController(codePathToUse)) {
         ComplexTextController controller(*this, run, true);
-        if (glyphOverflow) {
-            glyphOverflow->top = std::max<double>(glyphOverflow->top, -controller.minGlyphBoundingBoxY() - (glyphOverflow->computeBounds ? 0 : metricsOfPrimaryFont().ascent()));
-            glyphOverflow->bottom = std::max<double>(glyphOverflow->bottom, controller.maxGlyphBoundingBoxY() - (glyphOverflow->computeBounds ? 0 : metricsOfPrimaryFont().descent()));
-            glyphOverflow->left = std::max<double>(0, -controller.minGlyphBoundingBoxX());
-            glyphOverflow->right = std::max<double>(0, controller.maxGlyphBoundingBoxX() - controller.totalAdvance().width());
-        }
+        if (glyphOverflow)
+            controller.expandGlyphOverflow(*glyphOverflow);
         return controller.totalAdvance().width();
     }
 
@@ -298,12 +294,8 @@ float FontCascade::width(CodePath codePathToUse, const TextRun& run, GlyphOverfl
     GlyphBuffer glyphBuffer;
     it.advance(run.length(), glyphBuffer);
     it.finalize(glyphBuffer);
-    if (glyphOverflow) {
-        glyphOverflow->top = std::max<double>(glyphOverflow->top, -it.minGlyphBoundingBoxY() - (glyphOverflow->computeBounds ? 0 : metricsOfPrimaryFont().ascent()));
-        glyphOverflow->bottom = std::max<double>(glyphOverflow->bottom, it.maxGlyphBoundingBoxY() - (glyphOverflow->computeBounds ? 0 : metricsOfPrimaryFont().descent()));
-        glyphOverflow->left = it.firstGlyphOverflowX();
-        glyphOverflow->right = it.lastGlyphOverflowX();
-    }
+    if (glyphOverflow)
+        it.expandGlyphOverflow(*glyphOverflow);
     return it.runWidthSoFar();
 }
 

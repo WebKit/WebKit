@@ -82,8 +82,7 @@ std::pair<float, float> ComplexTextController::enclosingGlyphBoundsForTextRun(co
     auto textController = ComplexTextController { textRun, fontCascade };
     textController.collectComplexTextRuns();
 
-    auto enclosingAscent = std::optional<float> { };
-    auto enclosingDescent = std::optional<float> { };
+    GlyphBoundsAccumulator enclosingBounds;
 
     for (size_t runIndex = 0; runIndex < textController.m_complexTextRuns.size(); ++runIndex) {
         Ref complexTextRun = *textController.m_complexTextRuns[runIndex];
@@ -98,11 +97,12 @@ std::pair<float, float> ComplexTextController::enclosingGlyphBoundsForTextRun(co
             // Same as in adjustGlyphsAndAdvances(): glyph origins have y pointing up.
             if (!origins.empty())
                 bounds.move(0, -origins[glyphIndex].y());
-            enclosingAscent = std::min(enclosingAscent.value_or(bounds.y()), bounds.y());
-            enclosingDescent = std::max(enclosingDescent.value_or(bounds.maxY()), bounds.maxY());
+            enclosingBounds.includeVertically(bounds);
         }
     }
-    return { enclosingAscent.value_or(0.f), enclosingDescent.value_or(0.f) };
+    if (enclosingBounds.isEmpty())
+        return { };
+    return { enclosingBounds.minY(), enclosingBounds.maxY() };
 }
 
 Vector<float> ComplexTextController::glyphAdvancesForTextRun(const FontCascade& fontCascade, const TextRun& textRun)
@@ -639,6 +639,11 @@ void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, G
     }
 }
 
+void ComplexTextController::expandGlyphOverflow(GlyphOverflow& overflow) const
+{
+    m_glyphBounds.expandOverflow(overflow, m_fontCascade.metricsOfPrimaryFont(), -m_glyphBounds.minX(), m_glyphBounds.maxX() - m_totalAdvance.width());
+}
+
 void ComplexTextController::adjustGlyphsAndAdvances()
 {
     size_t runCount = m_complexTextRuns.size();
@@ -841,10 +846,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             if (!origins.empty())
                 glyphBounds.move(0, -origins[glyphIndex].y());
             glyphBounds.move(glyphOrigin.x(), glyphOrigin.y());
-            m_minGlyphBoundingBoxX = std::min(m_minGlyphBoundingBoxX, glyphBounds.x());
-            m_maxGlyphBoundingBoxX = std::max(m_maxGlyphBoundingBoxX, glyphBounds.maxX());
-            m_minGlyphBoundingBoxY = std::min(m_minGlyphBoundingBoxY, glyphBounds.y());
-            m_maxGlyphBoundingBoxY = std::max(m_maxGlyphBoundingBoxY, glyphBounds.maxY());
+            m_glyphBounds.include(glyphBounds);
             glyphOrigin.move(advance);
 
             previousCharacterIndex = characterIndex;
