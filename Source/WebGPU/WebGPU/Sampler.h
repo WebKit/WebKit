@@ -81,7 +81,7 @@ private:
     Sampler(Device&);
 
     const std::optional<UniqueSamplerIdentifier> m_samplerIdentifier;
-    String m_label;
+    RefPtr<StringImpl> m_label;
     WebGPU::AddressMode m_addressModeU { WebGPU::AddressMode::ClampToEdge };
     WebGPU::AddressMode m_addressModeV { WebGPU::AddressMode::ClampToEdge };
     WebGPU::AddressMode m_addressModeW { WebGPU::AddressMode::ClampToEdge };

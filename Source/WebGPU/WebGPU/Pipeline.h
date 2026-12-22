@@ -44,8 +44,8 @@ using BufferBindingSizesForPipeline = HashMap<uint32_t, BufferBindingSizesForBin
 
 struct PreparedLibrary {
     id<MTLLibrary> library { nil };
-    String msl;
-    String label;
+    RefPtr<StringImpl> msl;
+    RefPtr<StringImpl> label;
     WGSL::DeviceState deviceState;
     WGSL::Reflection::EntryPointInformation entryPointInformation; // FIXME(PERFORMANCE): This is big. Don't copy this around.
     HashMap<RefPtr<StringImpl>, WGSL::ConstantValue> wgslConstantValues;
@@ -53,16 +53,16 @@ struct PreparedLibrary {
 
 enum class ApplySampleMask : bool { No, Yes };
 
-std::optional<PreparedLibrary> prepareLibrary(const ShaderModule&, PipelineLayout*, const String& entryPointName, NSString *label, std::span<const WebGPU::ConstantEntry> constants, BufferBindingSizesForPipeline&, NSError **, ApplySampleMask = ApplySampleMask::No);
+std::optional<PreparedLibrary> prepareLibrary(const ShaderModule&, PipelineLayout*, StringImpl* entryPointName, NSString *label, std::span<const WebGPU::ConstantEntry> constants, BufferBindingSizesForPipeline&, NSError **, ApplySampleMask = ApplySampleMask::No);
 
 struct LibraryCompileRequest {
     id<MTLLibrary> cachedLibrary { nil };
-    String mslKey;
-    String labelKey;
+    RefPtr<StringImpl> mslKey;
+    RefPtr<StringImpl> labelKey;
     WGSL::DeviceState deviceState;
 
-    RetainPtr<NSString> mslString() const { return mslKey.createNSString(); }
-    RetainPtr<NSString> labelString() const { return labelKey.isEmpty() ? nil : labelKey.createNSString(); }
+    RetainPtr<NSString> mslString() const { return createNSString(mslKey); }
+    RetainPtr<NSString> labelString() const { return isEmpty(labelKey) ? nil : createNSString(labelKey); }
 };
 
 LibraryCompileRequest libraryCompileRequest(const PreparedLibrary&);
@@ -86,12 +86,12 @@ struct CachedRenderPipelineState {
 id<MTLLibrary> lookupCachedLibrary(id<MTLDevice>, const LibraryCompileRequest&);
 void cacheCompiledLibrary(id<MTLDevice>, const LibraryCompileRequest&, id<MTLLibrary>);
 id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary>, StringImpl* mangledName, uint32_t bindGroupCount, uint32_t validationState);
-void cacheComputePipelineState(id<MTLLibrary>, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState, id<MTLComputePipelineState>);
-std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&);
-void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&, id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState>);
+void cacheComputePipelineState(id<MTLLibrary>, StringImpl* mangledName, uint32_t bindGroupCount, uint32_t validationState, id<MTLComputePipelineState>);
+std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, StringImpl* vertexMangledName, StringImpl* fragmentMangledName, const RenderPSODescriptorSignature&);
+void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, StringImpl* vertexMangledName, StringImpl* fragmentMangledName, const RenderPSODescriptorSignature&, id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState>);
 void compileOrCoalesceLibraryAsync(id<MTLDevice>, const LibraryCompileRequest&, Function<void(id<MTLLibrary>, NSError *)>&&);
-void compileOrCoalesceComputePSOAsync(id<MTLDevice>, id<MTLLibrary>, const String& mangledName, NSString *label, uint32_t bindGroupCount, uint32_t validationState, Function<void(id<MTLComputePipelineState>, NSString *errorMessage, bool isCompileFailure)>&&);
-void compileOrCoalesceRenderPSOAsync(id<MTLDevice>, id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&, MTLRenderPipelineDescriptor *, NSString *label, Function<void(id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState>, NSString *functionError)>&&);
+void compileOrCoalesceComputePSOAsync(id<MTLDevice>, id<MTLLibrary>, StringImpl* mangledName, NSString *label, uint32_t bindGroupCount, uint32_t validationState, Function<void(id<MTLComputePipelineState>, NSString *errorMessage, bool isCompileFailure)>&&);
+void compileOrCoalesceRenderPSOAsync(id<MTLDevice>, id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, StringImpl* vertexMangledName, StringImpl* fragmentMangledName, const RenderPSODescriptorSignature&, MTLRenderPipelineDescriptor *, NSString *label, Function<void(id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState>, NSString *functionError)>&&);
 void purgeMetalPipelineCaches();
 
 id<MTLLibrary> compileLibrary(id<MTLDevice>, const LibraryCompileRequest&, NSError **);
@@ -108,8 +108,8 @@ id<MTLFunction> createFunction(id<MTLLibrary>, NSString *functionName, NSString 
 NSString* errorValidatingBindGroup(const BindGroup&, const BufferBindingSizesForBindGroup*, const Vector<uint32_t>*);
 
 #if !defined(NDEBUG) || (defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED)
-void dumpMetalReproCaseComputePSO(String&& shaderSource, String&& functionName);
-bool dumpMetalReproCaseRenderPSO(String&& vertexShaderSource, String&& vertexFunctionName, String&& fragmentShaderSource, String&& fragmentFunctionName, MTLRenderPipelineDescriptor*, ShaderModule::VertexStageIn& shaderLocations, const Device&);
+void dumpMetalReproCaseComputePSO(RefPtr<StringImpl>&& shaderSource, RefPtr<StringImpl>&& functionName);
+bool dumpMetalReproCaseRenderPSO(RefPtr<StringImpl>&& vertexShaderSource, RefPtr<StringImpl>&& vertexFunctionName, RefPtr<StringImpl>&& fragmentShaderSource, RefPtr<StringImpl>&& fragmentFunctionName, MTLRenderPipelineDescriptor*, ShaderModule::VertexStageIn& shaderLocations, const Device&);
 void clearMetalPSORepro();
 #endif
 
