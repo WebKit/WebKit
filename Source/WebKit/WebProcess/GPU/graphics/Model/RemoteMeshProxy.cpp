@@ -410,9 +410,9 @@ void RemoteMeshProxy::setEntityTransform(const WebModel::Float4x4& transform)
 void RemoteMeshProxy::setEntityTransformInternal(const WebModel::Float4x4& transform)
 {
 #if ENABLE(GPU_PROCESS_MODEL)
-#if ENABLE(SPATIAL_PORTAL)
+    if (m_sentEntityTransform && *m_sentEntityTransform == transform)
+        return;
     m_sentEntityTransform = transform;
-#endif
     auto sendResult = send(Messages::RemoteMesh::UpdateTransform(transform));
     UNUSED_PARAM(sendResult);
 #else
@@ -519,6 +519,9 @@ std::optional<WebModel::Float4x4> RemoteMeshProxy::entityTransform() const
 void RemoteMeshProxy::setFOV(float fovY)
 {
 #if ENABLE(GPU_PROCESS_MODEL)
+    if (m_sentFOV && *m_sentFOV == fovY)
+        return;
+    m_sentFOV = fovY;
     auto sendResult = send(Messages::RemoteMesh::SetFOV(fovY));
     UNUSED_PARAM(sendResult);
 #else

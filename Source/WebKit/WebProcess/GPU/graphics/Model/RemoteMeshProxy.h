@@ -177,13 +177,14 @@ private:
 #endif
     float m_viewportWidth { 0.f };
     float m_viewportHeight { 0.f };
+    std::optional<float> m_sentFOV;
+    std::optional<WebModel::Float4x4> m_sentEntityTransform;
     WebCore::StageModeOperation m_stageMode { WebCore::StageModeOperation::None };
     bool m_entityTransformSetByScript { false };
 #endif
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(GPU_PROCESS_MODEL)
     std::optional<WebCore::UsedPortalTransform> m_portalTransform;
     std::optional<WebModel::Float4x4> m_fittedPortalTransform;
-    std::optional<WebModel::Float4x4> m_sentEntityTransform;
     Vector<PortalChildQuad> m_portalChildQuads;
     using PortalQuadKey = std::pair<WebCore::NodeIdentifier, uint8_t>;
     HashMap<PortalQuadKey, WebCore::NodeIdentifier> m_portalQuadNodeIDs;
