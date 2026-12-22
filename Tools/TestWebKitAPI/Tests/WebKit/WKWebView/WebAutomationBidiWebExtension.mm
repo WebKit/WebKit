@@ -136,6 +136,11 @@
     }];
 }
 
+- (WKWebExtensionContext *)_automationSession:(_WKAutomationSession *)automationSession webExtensionContextForIdentifier:(NSString *)identifier
+{
+    return _contexts[identifier];
+}
+
 - (void)_automationSession:(_WKAutomationSession *)automationSession unloadWebExtensionWithIdentifier:(NSString *)identifier completionHandler:(void (^)(BOOL))completionHandler
 {
     [_unloadRequestedIdentifiers addObject:identifier];
@@ -189,8 +194,13 @@ public:
         [m_processPool _setAutomationSession:m_session.get()];
 
         m_bidiMessages = adoptNS([NSMutableArray new]);
+        m_automationReplies = adoptNS([NSMutableArray new]);
         [m_session _setMessageToFrontendHandlerForTesting:^(NSString *message) {
             NSDictionary *automationMessage = bidiWebExtensionJSONObject(message);
+            if (automationMessage[@"id"] && !automationMessage[@"method"]) {
+                [m_automationReplies addObject:automationMessage];
+                return;
+            }
             if (![automationMessage[@"method"] isEqualToString:@"Automation.bidiMessageSent"])
                 return;
             [m_bidiMessages addObject:bidiWebExtensionJSONObject(automationMessage[@"params"][@"message"])];
@@ -222,6 +232,22 @@ public:
             return !!response;
         });
         return response;
+    }
+
+    NSDictionary *sendAutomationCommand(NSString *method, NSDictionary *parameters)
+    {
+        NSNumber *commandID = @(++m_lastCommandID);
+        [m_session _dispatchMessageFromRemoteForTesting:bidiWebExtensionJSONString(@{ @"id": commandID, @"method": method, @"params": parameters })];
+
+        NSDictionary *reply = nil;
+        Util::waitFor([&] {
+            for (NSDictionary *message in m_automationReplies.get()) {
+                if ([message[@"id"] isEqual:commandID])
+                    reply = message;
+            }
+            return !!reply;
+        });
+        return reply;
     }
 
     NSString *createTemporaryExtensionDirectory(NSDictionary *manifest)
@@ -266,6 +292,7 @@ public:
     RetainPtr<TestBidiWebExtensionAutomationDelegate> m_delegate;
     RetainPtr<WKProcessPool> m_processPool;
     RetainPtr<NSMutableArray<NSDictionary *>> m_bidiMessages;
+    RetainPtr<NSMutableArray<NSDictionary *>> m_automationReplies;
     RetainPtr<NSMutableArray<NSString *>> m_temporaryPaths;
     unsigned m_lastCommandID { 0 };
 };
@@ -529,6 +556,51 @@ TEST_F(WebAutomationBidiWebExtension, SessionWillEndUnloadsInstalledExtensions)
 
     EXPECT_EQ(0u, m_delegate.get().extensionController.extensionContexts.count);
     EXPECT_TRUE([m_delegate.get().unloadedIdentifiers containsObject:extensionID]);
+}
+
+TEST_F(WebAutomationBidiWebExtension, BrowsingContextCommandsRejectExtensionPageHandles)
+{
+    NSString *extensionDirectory = createTemporaryExtensionDirectory(@{
+        @"manifest_version": @3,
+        @"name": @"Test BiDi Extension",
+        @"description": @"Test BiDi Extension",
+        @"version": @"1.0",
+        @"background": @{ @"scripts": @[ @"background.js" ], @"persistent": @NO },
+    });
+    [@"" writeToFile:[extensionDirectory stringByAppendingPathComponent:@"background.js"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+
+    NSDictionary *installResponse = sendBidiCommand(@"webExtension.install", @{
+        @"extensionData": @{
+            @"type": @"path",
+            @"path": extensionDirectory,
+        },
+    });
+    ASSERT_NOT_NULL(installResponse);
+    EXPECT_WK_STREQ("success", (NSString *)installResponse[@"type"]);
+    NSString *extensionID = installResponse[@"result"][@"extension"];
+
+    NSDictionary *pagesReply = sendAutomationCommand(@"Automation.getWebExtensionPages", @{ @"identifier": extensionID });
+    ASSERT_NOT_NULL(pagesReply);
+    NSArray *pages = pagesReply[@"result"][@"pages"];
+    ASSERT_EQ(1u, pages.count);
+    NSString *handle = pages.firstObject[@"handle"];
+    EXPECT_GT(handle.length, 0u);
+
+    NSDictionary *commands = @{
+        @"browsingContext.activate": @{ @"context": handle },
+        @"browsingContext.close": @{ @"context": handle },
+        @"browsingContext.getTree": @{ @"root": handle },
+        @"browsingContext.navigate": @{ @"context": handle, @"url": @"about:blank" },
+        @"browsingContext.reload": @{ @"context": handle },
+        @"script.evaluate": @{ @"expression": @"1", @"target": @{ @"context": handle }, @"awaitPromise": @NO },
+        @"script.getRealms": @{ @"context": handle },
+    };
+    for (NSString *method in commands) {
+        NSDictionary *response = sendBidiCommand(method, commands[method]);
+        ASSERT_NOT_NULL(response);
+        EXPECT_WK_STREQ("error", (NSString *)response[@"type"]);
+        EXPECT_WK_STREQ("no such frame", (NSString *)response[@"error"]);
+    }
 }
 
 TEST_F(WebAutomationBidiWebExtension, SessionWillEndDoesNotUnloadWhenDelegateClearedBeforeDetach)

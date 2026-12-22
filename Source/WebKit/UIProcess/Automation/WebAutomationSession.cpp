@@ -427,6 +427,14 @@ RefPtr<WebPageProxy> WebAutomationSession::webPageProxyForHandle(const String& h
     return WebProcessProxy::webPage(*pageID);
 }
 
+RefPtr<WebPageProxy> WebAutomationSession::controlledWebPageProxyForHandle(const String& handle)
+{
+    RefPtr page = webPageProxyForHandle(handle);
+    if (!page || !page->isControlledByAutomation())
+        return nullptr;
+    return page;
+}
+
 String WebAutomationSession::handleForWebPageProxy(const WebPageProxy& webPageProxy)
 {
     if (auto existingHandle = m_webPageHandleMap.getOptional(webPageProxy.identifier()))
@@ -633,8 +641,11 @@ std::expected<PageAndFrameHandle, AutomationCommandError> WebAutomationSession::
     if (handle.isEmpty())
         return makeUnexpected(AUTOMATION_COMMAND_ERROR_WITH_NAME_AND_MESSAGE(InvalidParameter, "Browsing context handles cannot be empty"_s));
 
-    if (m_handleWebPageMap.contains(handle))
+    if (m_handleWebPageMap.contains(handle)) {
+        if (RefPtr page = webPageProxyForHandle(handle); page && !page->isControlledByAutomation())
+            return makeUnexpected(AUTOMATION_COMMAND_ERROR_WITH_NAME(FrameNotFound));
         return { { handle, emptyString() } };
+    }
 
     bool notFound = false;
     auto frameID = webFrameIDForHandle(handle, notFound);
@@ -642,7 +653,7 @@ std::expected<PageAndFrameHandle, AutomationCommandError> WebAutomationSession::
         if (RefPtr frame = WebFrameProxy::webFrame(frameID)) {
             // Main frames are expected to be handled by "page-" handles
             ASSERT(!frame->isMainFrame());
-            if (RefPtr page = frame->page()) {
+            if (RefPtr page = frame->page(); page && page->isControlledByAutomation()) {
                 auto topLevelHandle = handleForWebPageProxy(*page);
                 if (!topLevelHandle.isEmpty())
                     return { { topLevelHandle, handle } };

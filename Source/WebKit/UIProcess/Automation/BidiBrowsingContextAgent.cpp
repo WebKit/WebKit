@@ -143,7 +143,7 @@ void BidiBrowsingContextAgent::activate(const BrowsingContext& browsingContext, 
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
-    RefPtr webPageProxy = session->webPageProxyForHandle(browsingContext);
+    RefPtr webPageProxy = session->controlledWebPageProxyForHandle(browsingContext);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!webPageProxy, WindowNotFound);
 
     // FIXME: detect non-top level browsing contexts, returning `invalid argument`.
@@ -459,7 +459,7 @@ void BidiBrowsingContextAgent::getTree(const BrowsingContext& optionalRoot, std:
     }
 
     // A child frame as the root: the tree is that frame's subtree within its page.
-    if (!optionalRoot.isEmpty() && !session->webPageProxyForHandle(optionalRoot)) {
+    if (!optionalRoot.isEmpty() && !session->controlledWebPageProxyForHandle(optionalRoot)) {
         auto handles = session->extractBrowsingContextHandles(optionalRoot);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!handles, FrameNotFound);
         auto [pageHandle, frameHandle] = handles.value();
@@ -859,7 +859,7 @@ void BidiBrowsingContextAgent::setViewport(const BrowsingContext& optionalContex
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(*optionalDevicePixelRatio <= 0, InvalidParameter);
 
     if (hasContext) {
-        RefPtr page = session->webPageProxyForHandle(optionalContext);
+        RefPtr page = session->controlledWebPageProxyForHandle(optionalContext);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, FrameNotFound);
 
         RefPtr mainFrame = page->mainFrame();

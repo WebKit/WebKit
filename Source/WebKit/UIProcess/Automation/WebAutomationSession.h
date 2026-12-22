@@ -423,6 +423,7 @@ public:
 
     Vector<Ref<WebPageProxy>> pagesControlledByAutomation() const;
     RefPtr<WebPageProxy> webPageProxyForHandle(const String&);
+    RefPtr<WebPageProxy> controlledWebPageProxyForHandle(const String&);
     std::optional<WebCore::FrameIdentifier> webFrameIDForHandle(const String&, bool& frameNotFound);
     static bool isInFrameTreeOfItsPage(const WebFrameProxy&);
     String effectiveHandleForWebFrameProxy(const WebFrameProxy&);
