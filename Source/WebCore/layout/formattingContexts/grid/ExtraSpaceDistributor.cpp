@@ -32,6 +32,15 @@
 
 namespace WebCore::Layout {
 
+// https://drafts.csswg.org/css-grid-1/#extra-space
+// The state of steps 2.2–2.4 for a single item: the space left to distribute, and the
+// item-incurred increases so far.
+struct ItemSpaceDistributionState {
+    LayoutUnit remainingSpace;
+    // Keyed by track index.
+    Vector<LayoutUnit> itemIncurredIncreases;
+};
+
 // Used for space distribution.
 static Vector<size_t> indexesForUnfrozenAffectedTracks(const Vector<size_t>& spannedAffectedTracks,
     const UnsizedTracks& unsizedTracks, const Vector<LayoutUnit>& itemIncurredIncreases, ExtraSpaceDistributionTarget target, SpaceDistributionStep step)
@@ -47,11 +56,11 @@ static Vector<size_t> indexesForUnfrozenAffectedTracks(const Vector<size_t>& spa
 
 // Distributes space equally among trackIndexes in successive rounds, freezing tracks (per
 // spaceDistributedToTrack, below) as needed, until space is exhausted or no tracks remain unfrozen.
-static void distributeSpaceEquallyAmongTracks(LayoutUnit& space, const Vector<size_t>& trackIndexes,
-    const UnsizedTracks& unsizedTracks, Vector<LayoutUnit>& itemIncurredIncreases, ExtraSpaceDistributionTarget target, SpaceDistributionStep step)
+static ItemSpaceDistributionState distributeSpaceEquallyAmongTracks(ItemSpaceDistributionState&& itemSpaceDistributionState, const Vector<size_t>& trackIndexes,
+    const UnsizedTracks& unsizedTracks, ExtraSpaceDistributionTarget target, SpaceDistributionStep step)
 {
-    auto unfrozenTrackIndexes = indexesForUnfrozenAffectedTracks(trackIndexes, unsizedTracks, itemIncurredIncreases, target, step);
-    while (!unfrozenTrackIndexes.isEmpty() && space > 0) {
+    auto unfrozenTrackIndexes = indexesForUnfrozenAffectedTracks(trackIndexes, unsizedTracks, itemSpaceDistributionState.itemIncurredIncreases, target, step);
+    while (!unfrozenTrackIndexes.isEmpty() && itemSpaceDistributionState.remainingSpace > 0) {
         auto tracksRemainingForDistributionCount = unfrozenTrackIndexes.size();
 
         // https://drafts.csswg.org/css-grid-1/#extra-space
@@ -60,29 +69,30 @@ static void distributeSpaceEquallyAmongTracks(LayoutUnit& space, const Vector<si
         // tracks, freezing a track's item-incurred increase as its affected size + item-incurred increase
         // reaches its limit (and continuing to grow the unfrozen tracks as needed)."
         auto spaceDistributedToTrack = [&](size_t trackIndex) {
-            auto spaceDistributed = space / tracksRemainingForDistributionCount;
+            auto spaceDistributed = itemSpaceDistributionState.remainingSpace / tracksRemainingForDistributionCount;
             auto& track = unsizedTracks[trackIndex];
-            auto spaceRemainingUntilLimit = track.freezeLimit(target, step) - (track.affectedSize(target) + itemIncurredIncreases[trackIndex]);
+            auto spaceRemainingUntilLimit = track.freezeLimit(target, step) - (track.affectedSize(target) + itemSpaceDistributionState.itemIncurredIncreases[trackIndex]);
             return std::min(spaceDistributed, spaceRemainingUntilLimit);
         };
 
         for (auto trackIndex : unfrozenTrackIndexes) {
             auto spaceDistributed = spaceDistributedToTrack(trackIndex);
-            itemIncurredIncreases[trackIndex] += spaceDistributed;
-            space -= spaceDistributed;
+            itemSpaceDistributionState.itemIncurredIncreases[trackIndex] += spaceDistributed;
+            itemSpaceDistributionState.remainingSpace -= spaceDistributed;
             --tracksRemainingForDistributionCount;
         }
 
-        unfrozenTrackIndexes = indexesForUnfrozenAffectedTracks(trackIndexes, unsizedTracks, itemIncurredIncreases, target, step);
+        unfrozenTrackIndexes = indexesForUnfrozenAffectedTracks(trackIndexes, unsizedTracks, itemSpaceDistributionState.itemIncurredIncreases, target, step);
     }
+    return itemSpaceDistributionState;
 }
 
 // https://drafts.csswg.org/css-grid-1/#algo-spanning-flex-items
-static void distributeSpaceAmongFlexibleTracks(LayoutUnit& spaceToDistribute, const TrackIndexes& spannedAffectedTracks,
-    const UnsizedTracks& unsizedTracks, Vector<LayoutUnit>& itemIncurredIncreases)
+static ItemSpaceDistributionState distributeSpaceAmongFlexibleTracks(ItemSpaceDistributionState&& itemSpaceDistributionState, const TrackIndexes& spannedAffectedTracks,
+    const UnsizedTracks& unsizedTracks)
 {
     if (spannedAffectedTracks.isEmpty())
-        return;
+        return itemSpaceDistributionState;
 
     auto flexFactor = [&](size_t trackIndex) {
         // Only flexible tracks are affected in this phase, per isTrackAffectedForSpaceDistributionInPhase.
@@ -105,8 +115,8 @@ static void distributeSpaceAmongFlexibleTracks(LayoutUnit& spaceToDistribute, co
         lastTrackRoundingError = share - spaceDistributed.toDouble();
         ASSERT(lastTrackRoundingError >= 0);
 
-        itemIncurredIncreases[trackIndex] += spaceDistributed;
-        spaceToDistribute -= spaceDistributed;
+        itemSpaceDistributionState.itemIncurredIncreases[trackIndex] += spaceDistributed;
+        itemSpaceDistributionState.remainingSpace -= spaceDistributed;
     };
 
     // "if the sum of the flexible sizing functions of all flexible tracks spanned by the item is
@@ -116,20 +126,21 @@ static void distributeSpaceAmongFlexibleTracks(LayoutUnit& spaceToDistribute, co
     // sizing functions..."
     // A span of 0fr tracks has no ratios to distribute by, so all of its space is distributed equally below.
     if (flexFactorSum) {
-        auto spaceDistributedByRatio = std::min(flexFactorSum, 1.0) * spaceToDistribute.toDouble();
+        auto spaceDistributedByRatio = std::min(flexFactorSum, 1.0) * itemSpaceDistributionState.remainingSpace.toDouble();
         for (auto trackIndex : spannedAffectedTracks)
             distributeToTrack(trackIndex, spaceDistributedByRatio * flexFactor(trackIndex) / flexFactorSum);
     }
 
     // "...and the rest equally"
     if (flexFactorSum < 1) {
-        auto equalShare = spaceToDistribute.toDouble() / spannedAffectedTracks.size();
+        auto equalShare = itemSpaceDistributionState.remainingSpace.toDouble() / spannedAffectedTracks.size();
         for (auto trackIndex : spannedAffectedTracks)
             distributeToTrack(trackIndex, equalShare);
     }
     // All space should be distributed to flexible tracks as they do not have growth limits, though
     // flooring each share in double can leave a LayoutUnit undistributed or over-distributed.
-    ASSERT(spaceToDistribute.abs() <= LayoutUnit::epsilon());
+    ASSERT(itemSpaceDistributionState.remainingSpace.abs() <= LayoutUnit::epsilon());
+    return itemSpaceDistributionState;
 }
 
 // https://drafts.csswg.org/css-grid-1/#extra-space
@@ -250,26 +261,26 @@ TrackIndexes ExtraSpaceDistributor::distributeExtraSpace(ExtraSpaceDistributionT
         for (size_t trackIndex = itemSpan.begin(); trackIndex < itemSpan.end(); ++trackIndex)
             spannedSizes += unsizedTracks[trackIndex].affectedSize(spaceDistributionTarget);
         auto spannedGutters = GridLayoutUtils::totalGuttersSize(itemSpan.distance(), { }, gapSize);
-        auto spaceToDistribute = std::max(0_lu, sizeContributions[contributionIndex] - spannedSizes - spannedGutters);
-        if (!spaceToDistribute)
+        auto initialSpaceToDistribute = std::max(0_lu, sizeContributions[contributionIndex] - spannedSizes - spannedGutters);
+        if (!initialSpaceToDistribute)
             continue;
 
         // 2.2. Distribute space up to limits:
-        Vector<LayoutUnit> itemIncurredIncreases(unsizedTracks.size());
+        ItemSpaceDistributionState itemSpaceDistributionState { initialSpaceToDistribute, Vector<LayoutUnit>(unsizedTracks.size()) };
         if (phase == ResolveIntrinsicTrackSizesPhase::FlexibleTracks)
-            distributeSpaceAmongFlexibleTracks(spaceToDistribute, spannedAffectedTracks, unsizedTracks, itemIncurredIncreases);
+            itemSpaceDistributionState = distributeSpaceAmongFlexibleTracks(WTF::move(itemSpaceDistributionState), spannedAffectedTracks, unsizedTracks);
         else
-            distributeSpaceEquallyAmongTracks(spaceToDistribute, spannedAffectedTracks, unsizedTracks, itemIncurredIncreases, spaceDistributionTarget, SpaceDistributionStep::UpToLimits);
+            itemSpaceDistributionState = distributeSpaceEquallyAmongTracks(WTF::move(itemSpaceDistributionState), spannedAffectedTracks, unsizedTracks, spaceDistributionTarget, SpaceDistributionStep::UpToLimits);
 
         // https://drafts.csswg.org/css-grid-1/#extra-space
         // 2.3. "Distribute space to non-affected tracks: If extra space remains at this point, and
         // the item spans both affected tracks and non-affected tracks, distribute space as for the
         // previous step, but into the non-affected tracks instead."
-        if (spaceToDistribute > 0 && !spannedAffectedTracks.isEmpty() && !spannedNonAffectedTracks.isEmpty()) {
-            distributeSpaceEquallyAmongTracks(spaceToDistribute, spannedNonAffectedTracks, unsizedTracks, itemIncurredIncreases, spaceDistributionTarget, SpaceDistributionStep::ToNonAffectedTracks);
+        if (itemSpaceDistributionState.remainingSpace > 0 && !spannedAffectedTracks.isEmpty() && !spannedNonAffectedTracks.isEmpty()) {
+            itemSpaceDistributionState = distributeSpaceEquallyAmongTracks(WTF::move(itemSpaceDistributionState), spannedNonAffectedTracks, unsizedTracks, spaceDistributionTarget, SpaceDistributionStep::ToNonAffectedTracks);
             // Several items can span the same non-affected track, so only record it once.
             for (auto trackIndex : spannedNonAffectedTracks) {
-                if (itemIncurredIncreases[trackIndex])
+                if (itemSpaceDistributionState.itemIncurredIncreases[trackIndex])
                     nonAffectedTracksIndexes.appendIfNotContains(trackIndex);
             }
         }
@@ -277,22 +288,22 @@ TrackIndexes ExtraSpaceDistributor::distributeExtraSpace(ExtraSpaceDistributionT
         // https://drafts.csswg.org/css-grid-1/#extra-space
         // 2.4. "Distribute space beyond limits: If extra space remains at this point, unfreeze and
         // continue to distribute space to the item-incurred increase of…"
-        if (spaceToDistribute > 0) {
+        if (itemSpaceDistributionState.remainingSpace > 0) {
             auto prioritizedTracks = Layout::prioritizedTracks(spannedAffectedTracks, unsizedTracks, affectedTrackSizingFunction);
-            distributeSpaceEquallyAmongTracks(spaceToDistribute, prioritizedTracks, unsizedTracks, itemIncurredIncreases, spaceDistributionTarget, SpaceDistributionStep::BeyondLimitsToPrioritizedTracks);
+            itemSpaceDistributionState = distributeSpaceEquallyAmongTracks(WTF::move(itemSpaceDistributionState), prioritizedTracks, unsizedTracks, spaceDistributionTarget, SpaceDistributionStep::BeyondLimitsToPrioritizedTracks);
 
             // "(which can change which tracks continue to receive space in this step)"
             // FIXME: Stop prioritizing a fit-content() track that reaches its argument.
             // "...if there are no such tracks, then all affected tracks."
             if (fallsBackToAllAffectedTracks(affectedTrackSizingFunction) && prioritizedTracks.isEmpty())
-                distributeSpaceEquallyAmongTracks(spaceToDistribute, spannedAffectedTracks, unsizedTracks, itemIncurredIncreases, spaceDistributionTarget, SpaceDistributionStep::BeyondLimitsToAllAffectedTracks);
+                itemSpaceDistributionState = distributeSpaceEquallyAmongTracks(WTF::move(itemSpaceDistributionState), spannedAffectedTracks, unsizedTracks, spaceDistributionTarget, SpaceDistributionStep::BeyondLimitsToAllAffectedTracks);
         }
 
         // 2.5. For each affected track, if its item-incurred increase is larger than its planned
         // increase, set the planned increase to that value. This covers every spanned track, since
         // non-affected tracks can also have received space in 2.3.
         for (size_t trackIndex = itemSpan.begin(); trackIndex < itemSpan.end(); ++trackIndex)
-            plannedIncreases[trackIndex] = std::max(plannedIncreases[trackIndex], itemIncurredIncreases[trackIndex]);
+            plannedIncreases[trackIndex] = std::max(plannedIncreases[trackIndex], itemSpaceDistributionState.itemIncurredIncreases[trackIndex]);
     }
 
     // 3. "Update the tracks' affected sizes by adding in the planned increase [...] (If the affected
