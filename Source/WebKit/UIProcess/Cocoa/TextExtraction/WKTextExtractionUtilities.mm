@@ -67,6 +67,9 @@ NODELETE inline static WKTextExtractionContainer containerType(TextExtraction::C
         return WKTextExtractionContainerSuperscript;
     case TextExtraction::ContainerType::Strikethrough:
         return WKTextExtractionContainerStrikethrough;
+    case TextExtraction::ContainerType::Table:
+    case TextExtraction::ContainerType::TableCaption:
+    case TextExtraction::ContainerType::TableRow:
     case TextExtraction::ContainerType::Generic:
         return WKTextExtractionContainerGeneric;
     }
@@ -258,6 +261,15 @@ inline static RetainPtr<WKTextExtractionItem> createItemWithChildren(const TextE
                 ariaAttributes:ariaAttributes.get()
                 accessibilityRole:accessibilityRole.get()
                 nodeIdentifier:nodeIdentifier.get()]);
+        }, [&](const TextExtraction::TableCellData&) -> RetainPtr<WKTextExtractionItem> {
+            return adoptNS([[WKTextExtractionContainerItem alloc]
+                initWithContainer:WKTextExtractionContainerGeneric
+                rectInWebView:rectInWebView
+                children:children
+                eventListeners:eventListeners
+                ariaAttributes:ariaAttributes
+                accessibilityRole:accessibilityRole
+                nodeIdentifier:nodeIdentifier]);
         }, [&](TextExtraction::ContainerType type) -> RetainPtr<WKTextExtractionItem> {
             return adoptNS([[WKTextExtractionContainerItem alloc]
                 initWithContainer:containerType(type)

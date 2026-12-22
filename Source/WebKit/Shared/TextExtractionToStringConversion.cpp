@@ -381,6 +381,14 @@ struct TextExtractionLine {
     bool cachedChildTextIsRedundant { false };
 };
 
+struct TableLinePosition {
+    unsigned tableIndex { 0 };
+    std::optional<unsigned> rowIndex;
+    unsigned columnIndex { 0 };
+    unsigned columnSpan { 1 };
+    bool isHeader { false };
+};
+
 struct TextExtractionAggregatedLine {
     String textForClient;
     TextExtractionLine metadata;
@@ -614,6 +622,129 @@ public:
         m_completion({ takeResults(), m_filteredOutAnyText, std::exchange(m_shortenedURLStrings, { }), std::exchange(m_textToContainerMap, { }), std::exchange(m_lineContents, { }) });
     }
 
+    void replaceTableLinesWithTables()
+    {
+        struct CellText {
+            unsigned columnIndex { 0 };
+            unsigned columnSpan { 1 };
+            bool isHeader { false };
+            Vector<String> parts;
+        };
+
+        struct TableText {
+            size_t firstLineIndex { 0 };
+            Vector<size_t> lineIndices;
+            Vector<String> captionParts;
+            Vector<Vector<CellText>> rows;
+        };
+
+        Vector<std::optional<TableText>> tables(m_nextTableIndex);
+        Borrow borrowedTables = tables;
+        Borrow borrowedLines = m_lines;
+        Borrow borrowedTableLinePositions = m_tableLinePositions;
+        for (size_t lineIndex = 0; lineIndex < m_lines.size() && lineIndex < m_tableLinePositions.size(); ++lineIndex) {
+            auto& position = borrowedTableLinePositions[lineIndex];
+            if (!position)
+                continue;
+
+            auto& table = borrowedTables[position->tableIndex];
+            if (!table)
+                table = TableText { .firstLineIndex = lineIndex, .lineIndices = { }, .captionParts = { }, .rows = { } };
+
+            table->lineIndices.append(lineIndex);
+            auto text = borrowedLines[lineIndex].textForClient.trim(isASCIIWhitespace);
+            if (!position->rowIndex) {
+                if (!text.isEmpty())
+                    table->captionParts.append(WTF::move(text));
+                continue;
+            }
+
+            auto rowIndex = *position->rowIndex;
+            if (table->rows.size() <= rowIndex)
+                table->rows.grow(rowIndex + 1);
+
+            Borrow rows = table->rows;
+            auto& row = rows[rowIndex];
+            if (row.isEmpty() || row.last().columnIndex != position->columnIndex)
+                row.append({ .columnIndex = position->columnIndex, .columnSpan = position->columnSpan, .isHeader = position->isHeader, .parts = { } });
+            if (!text.isEmpty())
+                row.last().parts.append(WTF::move(text));
+        }
+
+        for (size_t tableIndex = 0; tableIndex < tables.size(); ++tableIndex) {
+            auto& table = borrowedTables[tableIndex];
+            if (!table)
+                continue;
+
+            Borrow rows = table->rows;
+            unsigned columnCount = 0;
+            for (auto& row : rows) {
+                for (auto& cell : borrow(row))
+                    columnCount = std::max(columnCount, cell.columnIndex + cell.columnSpan);
+            }
+
+            static constexpr size_t maximumCellCountForTableLayout = 100000;
+            if (rows->size() * columnCount > maximumCellCountForTableLayout)
+                continue;
+
+            for (auto lineIndex : borrow(table->lineIndices))
+                borrowedLines[lineIndex].textForClient = { };
+
+            auto repeatedStrings = [&](const String& string) {
+                Vector<String> strings;
+                strings.fill(string, columnCount);
+                return strings;
+            };
+
+            auto cellStrings = [&](const Vector<CellText>& row) {
+                auto strings = repeatedStrings(emptyString());
+                for (auto& cell : borrow(row)) {
+                    if (cell.columnIndex >= columnCount)
+                        continue;
+                    auto text = makeStringByJoining(borrow(cell.parts)->span(), " "_s);
+                    if (useMarkdownOutput())
+                        text = makeStringByReplacingAll(text, '|', "\\|"_s);
+                    borrow(strings)[cell.columnIndex] = makeStringByReplacingAll(text, '\n', " "_s);
+                }
+                return strings;
+            };
+
+            Vector<String> tableLines;
+            if (!table->captionParts.isEmpty()) {
+                tableLines.append(makeStringByJoining(borrow(table->captionParts)->span(), " "_s));
+                if (useMarkdownOutput())
+                    tableLines.append(emptyString());
+            }
+
+            if (columnCount) {
+                if (useMarkdownOutput()) {
+                    auto markdownRow = [](const Vector<String>& cells) {
+                        return makeString("| "_s, makeStringByJoining(borrow(cells)->span(), " | "_s), " |"_s);
+                    };
+                    auto& firstRow = rows->first();
+                    bool firstRowIsHeader = !firstRow.isEmpty() && std::ranges::all_of(firstRow, [](auto& cell) {
+                        return cell.isHeader;
+                    });
+                    tableLines.append(markdownRow(firstRowIsHeader ? cellStrings(firstRow) : repeatedStrings(emptyString())));
+                    tableLines.append(markdownRow(repeatedStrings("---"_s)));
+                    for (size_t rowIndex = firstRowIsHeader ? 1 : 0; rowIndex < rows->size(); ++rowIndex)
+                        tableLines.append(markdownRow(cellStrings(rows[rowIndex])));
+                } else {
+                    for (auto& row : rows)
+                        tableLines.append(makeStringByJoining(cellStrings(row).span(), "\t"_s));
+                }
+            }
+
+            auto& line = borrowedLines[table->firstLineIndex];
+            auto blockNumber = std::numeric_limits<unsigned>::max() - static_cast<unsigned>(tableIndex);
+            line.textForClient = makeStringByJoining(borrow(tableLines)->span(), "\n"_s);
+            line.textForCache = { };
+            line.metadata.enclosingBlockNumber = blockNumber;
+            line.metadata.visualBlockContainerNumber = blockNumber;
+            line.metadata.superscriptLevel = 0;
+        }
+    }
+
     String takeResults()
     {
         if (useJSONOutput()) {
@@ -625,6 +756,9 @@ public:
 
             return rootObject->toJSONString();
         }
+
+        if (useMarkdownOutput() || usePlainTextOutput())
+            replaceTableLinesWithTables();
 
         m_lines.removeAllMatching([](auto& line) {
             return line.textForClient.isEmpty();
@@ -749,8 +883,16 @@ public:
     {
         auto index = m_nextLineIndex++;
         m_lines.resize(m_nextLineIndex);
+        m_tableLinePositions.resize(m_nextLineIndex);
+        if (!m_tableLinePositionStack.isEmpty())
+            m_tableLinePositions[index] = m_tableLinePositionStack.last();
         return index;
     }
+
+    unsigned beginTable() { return m_nextTableIndex++; }
+    void pushTableLinePosition(TableLinePosition&& position) { m_tableLinePositionStack.append(WTF::move(position)); }
+    void popTableLinePosition() { m_tableLinePositionStack.removeLast(); }
+    bool isInsideTable() const { return !m_tableLinePositionStack.isEmpty(); }
 
     NODELETE bool useTagNameForTextFormControls() const
     {
@@ -1053,6 +1195,9 @@ private:
     unsigned m_superscriptLevel { 0 };
     unsigned m_strikethroughLevel { 0 };
     unsigned m_nextLineIndex { 0 };
+    unsigned m_nextTableIndex { 0 };
+    Vector<std::optional<TableLinePosition>> m_tableLinePositions;
+    Vector<TableLinePosition> m_tableLinePositionStack;
     CompletionHandler<void(TextExtractionResult&&)> m_completion;
     TextExtractionVersionBehaviors m_versionBehaviors;
     bool m_filteredOutAnyText { false };
@@ -1121,6 +1266,12 @@ static String containerTypeString(TextExtraction::ContainerType containerType)
         return "superscript"_s;
     case TextExtraction::ContainerType::Strikethrough:
         return "strikethrough"_s;
+    case TextExtraction::ContainerType::Table:
+        return "table"_s;
+    case TextExtraction::ContainerType::TableCaption:
+        return "caption"_s;
+    case TextExtraction::ContainerType::TableRow:
+        return "row"_s;
     case TextExtraction::ContainerType::Generic:
         return { };
     }
@@ -1149,7 +1300,8 @@ static String jsonTypeStringForItem(const TextExtraction::Item& item, const Text
         [](const TextExtraction::FormData&) -> String { return "form"_s; },
         [](const TextExtraction::LinkItemData&) -> String { return "link"_s; },
         [](const TextExtraction::IFrameData&) -> String { return "iframe"_s; },
-        [](const TextExtraction::MediaItemData& mediaData) -> String { return mediaData.type == TextExtraction::MediaType::Video ? "video"_s : "audio"_s; }
+        [](const TextExtraction::MediaItemData& mediaData) -> String { return mediaData.type == TextExtraction::MediaType::Video ? "video"_s : "audio"_s; },
+        [](const TextExtraction::TableCellData&) -> String { return "cell"_s; }
     );
 }
 
@@ -1540,6 +1692,14 @@ static void populateJSONForItem(JSON::Object& jsonObject, const TextExtraction::
             if (mediaData.hasControls)
                 jsonObject.setBoolean("controls"_s, true);
         },
+        [&](const TextExtraction::TableCellData& cellData) {
+            if (cellData.isHeader)
+                jsonObject.setBoolean("header"_s, true);
+            if (cellData.columnSpan > 1)
+                jsonObject.setInteger("colspan"_s, cellData.columnSpan);
+            if (cellData.rowSpan > 1)
+                jsonObject.setInteger("rowspan"_s, cellData.rowSpan);
+        },
         [](auto) { }
     );
 
@@ -1927,6 +2087,29 @@ static void addPartsForItem(const TextExtraction::Item& item, std::optional<Node
 
                 if (isGenericContainer && shouldEmitClickableToken(item))
                     appendBoth("clickable"_s);
+            }
+            aggregator.addResult(line, WTF::move(parts), WTF::move(cachedParts));
+        },
+        [&](const TextExtraction::TableCellData& cellData) {
+            if (aggregator.useHTMLOutput()) {
+                auto attributes = partsForItem(item, aggregator, includeRectForParentItem).textForClient;
+                if (cellData.columnSpan > 1)
+                    attributes.append(makeString("colspan='"_s, cellData.columnSpan, '\''));
+                if (cellData.rowSpan > 1)
+                    attributes.append(makeString("rowspan='"_s, cellData.rowSpan, '\''));
+                auto tagName = item.nodeName.convertToASCIILowercase();
+                auto closingTagForEmptyCell = item.children.isEmpty() ? makeString("</"_s, tagName, '>') : emptyString();
+                if (attributes.isEmpty())
+                    parts.append(makeString('<', tagName, '>', closingTagForEmptyCell));
+                else
+                    parts.append(makeString('<', tagName, ' ', makeStringByJoining(borrow(attributes)->span(), " "_s), '>', closingTagForEmptyCell));
+            } else if (!aggregator.useMarkdownOutput()) {
+                appendBoth(cellData.isHeader ? "header"_s : "cell"_s);
+                if (cellData.columnSpan > 1)
+                    appendBoth(makeString("colspan="_s, cellData.columnSpan));
+                if (cellData.rowSpan > 1)
+                    appendBoth(makeString("rowspan="_s, cellData.rowSpan));
+                appendItemParts();
             }
             aggregator.addResult(line, WTF::move(parts), WTF::move(cachedParts));
         },
@@ -2549,6 +2732,9 @@ static bool isIdentityFreeContainer(const TextExtraction::Item& item, const std:
     case TextExtraction::ContainerType::Subscript:
     case TextExtraction::ContainerType::Superscript:
     case TextExtraction::ContainerType::Strikethrough:
+    case TextExtraction::ContainerType::Table:
+    case TextExtraction::ContainerType::TableCaption:
+    case TextExtraction::ContainerType::TableRow:
         return false;
     }
 
@@ -2572,6 +2758,8 @@ static bool isRedundantWrapperAroundLink(const TextExtraction::Item& item, const
     return emitsNoAttributes(item);
 }
 
+static void addTableRepresentation(const TextExtraction::Item& table, std::optional<NodeIdentifier>&& enclosingNode, unsigned depth, TextExtractionAggregator&);
+
 static void addTextRepresentationRecursive(const TextExtraction::Item& item, std::optional<NodeIdentifier>&& enclosingNode, unsigned depth, TextExtractionAggregator& aggregator, HasAdjacentLinkAfter hasAdjacentLinkAfter = HasAdjacentLinkAfter::No)
 {
     auto identifier = item.nodeIdentifier;
@@ -2580,6 +2768,11 @@ static void addTextRepresentationRecursive(const TextExtraction::Item& item, std
 
     if (std::holds_alternative<TextExtraction::TextItemData>(item.data))
         aggregator.collectTextMapping(std::get<TextExtraction::TextItemData>(item.data).content, item.frameIdentifier, identifier, item.nodeIdentifier ? ExtractedNodeInfo::IsInteractive::Yes : ExtractedNodeInfo::IsInteractive::No);
+
+    if (item.dataAs<TextExtraction::ContainerType>() == TextExtraction::ContainerType::Table && (aggregator.useMarkdownOutput() || aggregator.usePlainTextOutput()) && !aggregator.isInsideTable()) {
+        addTableRepresentation(item, WTF::move(identifier), depth, aggregator);
+        return;
+    }
 
     Borrow borrowedChildren = item.children;
     if (aggregator.usePlainTextOutput()) {
@@ -2778,6 +2971,36 @@ static void addTextRepresentationRecursive(const TextExtraction::Item& item, std
 
     if (aggregator.useHTMLOutput() && !item.children.isEmpty())
         aggregator.addResult({ aggregator.advanceToNextLine(), depth }, { makeString("</"_s, closingTagName, '>') });
+}
+
+static void addTableRepresentation(const TextExtraction::Item& table, std::optional<NodeIdentifier>&& enclosingNode, unsigned depth, TextExtractionAggregator& aggregator)
+{
+    auto tableIndex = aggregator.beginTable();
+    unsigned rowIndex = 0;
+    for (auto& child : borrow(table.children)) {
+        if (child.dataAs<TextExtraction::ContainerType>() != TextExtraction::ContainerType::TableRow) {
+            aggregator.pushTableLinePosition({ .tableIndex = tableIndex, .rowIndex = std::nullopt });
+            addTextRepresentationRecursive(child, std::optional { enclosingNode }, depth + 1, aggregator);
+            aggregator.popTableLinePosition();
+            continue;
+        }
+
+        unsigned columnIndex = 0;
+        for (auto& cell : borrow(child.children)) {
+            auto cellData = cell.dataAs<TextExtraction::TableCellData>();
+            unsigned columnSpan = cellData ? std::max(cellData->columnSpan, 1u) : 1;
+            aggregator.pushTableLinePosition({ .tableIndex = tableIndex, .rowIndex = rowIndex, .columnIndex = columnIndex, .columnSpan = columnSpan, .isHeader = cellData && cellData->isHeader });
+            aggregator.advanceToNextLine();
+            if (cellData) {
+                for (auto& cellChild : borrow(cell.children))
+                    addTextRepresentationRecursive(cellChild, std::optional { enclosingNode }, depth + 2, aggregator);
+            } else
+                addTextRepresentationRecursive(cell, std::optional { enclosingNode }, depth + 2, aggregator);
+            aggregator.popTableLinePosition();
+            columnIndex += columnSpan;
+        }
+        ++rowIndex;
+    }
 }
 
 void convertToText(TextExtraction::Item&& item, TextExtractionOptions&& options, CompletionHandler<void(TextExtractionResult&&)>&& completion)

@@ -1,0 +1,57 @@
+<!-- webkit-test-runner [ useFlexibleViewport=true textExtractionEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+body { white-space: pre-wrap; }
+td, th { border: 1px solid black; padding: 4px; }
+</style>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+<div id="content">
+<p>Data table:</p>
+<table>
+<caption>Revenue by region</caption>
+<thead><tr><th>Region</th><th>Q1</th><th>Q2</th></tr></thead>
+<tbody>
+<tr><th scope="row">North</th><td>$1.2M</td><td><a href="https://example.com/north">$1.4M</a></td></tr>
+<tr><th scope="row">South | West</th><td></td><td>$0.9M</td></tr>
+<tr><td colspan="3">Totals are unaudited.</td></tr>
+</tbody>
+</table>
+<p>Layout table:</p>
+<table>
+<tr><td>Left column</td><td>Right column</td></tr>
+</table>
+<p>Presentational table:</p>
+<table role="presentation">
+<tr><th>Not a header</th><td>Cell</td></tr>
+</table>
+<p>Nested table:</p>
+<table>
+<tr><th>Outer</th><th>Details</th></tr>
+<tr><td>Item</td><td><table><tr><th>Inner</th></tr><tr><td>Nested value</td></tr></table></td></tr>
+</table>
+</div>
+<script>
+addEventListener("load", async () => {
+    if (!window.testRunner)
+        return;
+
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+
+    let output = "";
+    for (const outputFormat of ["texttree", "markdown", "html", "json"]) {
+        const text = await UIHelper.requestDebugText({ normalize: true, outputFormat });
+        output += `-- ${outputFormat}\n${text}\n\n`;
+    }
+    document.getElementById("content").remove();
+    document.body.textContent = output;
+    testRunner.notifyDone();
+});
+</script>
+</body>
+</html>

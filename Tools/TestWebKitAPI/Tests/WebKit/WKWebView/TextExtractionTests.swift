@@ -527,6 +527,53 @@ struct TextExtractionTests {
     #endif // WTF_PLATFORM_MAC
 
     @Test
+    func dataTablesInPlainTextAndMarkdown() async throws {
+        try await webView.load(
+            html: """
+                <table>
+                <caption>Revenue by region</caption>
+                <tr><th>Region</th><th>Q1</th><th>Q2</th></tr>
+                <tr><th>North</th><td>$1.2M</td><td>$1.4M</td></tr>
+                <tr><th>South</th><td></td><td>$0.9M</td></tr>
+                </table>
+                """
+        )
+
+        let configuration = extractionConfigurationWithFilteringDisabled()
+        configuration.includeRects = false
+        configuration.outputFormat = .plainText
+        let plainText = try await webView.debugText(configuration)
+        #expect(plainText.contains("Revenue by region\nRegion\tQ1\tQ2\nNorth\t$1.2M\t$1.4M\nSouth\t\t$0.9M"))
+
+        configuration.outputFormat = .markdown
+        let markdown = try await webView.debugText(configuration)
+        let expectation = """
+            Revenue by region\n\n| Region | Q1 | Q2 |\n| --- | --- | --- |\n| North | $1.2M | $1.4M |\n| South |  | $0.9M |
+            """
+        #expect(markdown.contains(expectation))
+    }
+
+    @Test
+    func veryLargeTablesAreNotLaidOutAsGrids() async throws {
+        let wideRow = String(repeating: "<td colspan='1000'>Wide</td>", count: 200)
+        let narrowRows = String(repeating: "<tr><td>Narrow</td></tr>", count: 50)
+        try await webView.load(html: "<table><tr><th>Header</th></tr><tr>\(wideRow)</tr>\(narrowRows)</table>")
+
+        let configuration = extractionConfigurationWithFilteringDisabled()
+        configuration.includeRects = false
+        for outputFormat in [_WKTextExtractionOutputFormat.plainText, .markdown] {
+            configuration.outputFormat = outputFormat
+            let text = try await webView.debugText(configuration)
+            #expect(text.count < 10_000)
+            #expect(!text.contains("| --- |"))
+            #expect(!text.contains("\t"))
+            #expect(text.contains("Header"))
+            #expect(text.contains("Wide"))
+            #expect(text.contains("Narrow"))
+        }
+    }
+
+    @Test
     func interactionDebugDescription() async throws {
         try await webView.load(testPageNamed: "debug-text-extraction")
 

@@ -1,0 +1,121 @@
+-- texttree
+root
+    'Data table:'
+    table
+        caption 'Revenue by region'
+        row
+            header 'Region'
+            header 'Q1'
+            header 'Q2'
+        row
+            header 'North'
+            cell '$1.2M'
+            cell
+                link '$1.4M'
+        row
+            header 'South | West'
+            cell
+            cell '$0.9M'
+        row
+            cell colspan=3 'Totals are unaudited.'
+    'Layout table:'
+    'Left column'
+    'Right column'
+    'Presentational table:'
+    'Not a header'
+    'Cell'
+    'Nested table:'
+    table
+        row
+            header 'Outer'
+            header 'Details'
+        row
+            cell 'Item'
+            cell
+                table
+                    row
+                        header 'Inner'
+                    row
+                        cell 'Nested value'
+
+-- markdown
+Data table:
+
+Revenue by region
+
+| Region | Q1 | Q2 |
+| --- | --- | --- |
+| North | $1.2M | $1.4M |
+| South \| West |  | $0.9M |
+| Totals are unaudited. |  |  |
+
+Layout table:
+Left column
+Right column
+Presentational table:
+Not a header
+Cell
+Nested table:
+
+| Outer | Details |
+| --- | --- |
+| Item | Inner Nested value |
+
+-- html
+<body>
+    Data table:
+    <table>
+        <caption>Revenue by region</caption>
+        <tr>
+            <th>Region</th>
+            <th>Q1</th>
+            <th>Q2</th>
+        </tr>
+        <tr>
+            <th>North</th>
+            <td>$1.2M</td>
+            <td>
+                <a>$1.4M</a>
+            </td>
+        </tr>
+        <tr>
+            <th>South | West</th>
+            <td></td>
+            <td>$0.9M</td>
+        </tr>
+        <tr>
+            <td colspan='3'>Totals are unaudited.</td>
+        </tr>
+    </table>
+    Layout table:
+    Left column
+    Right column
+    Presentational table:
+    Not a header
+    Cell
+    Nested table:
+    <table>
+        <tr>
+            <th>Outer</th>
+            <th>Details</th>
+        </tr>
+        <tr>
+            <td>Item</td>
+            <td>
+                <table>
+                    <tr>
+                        <th>Inner</th>
+                    </tr>
+                    <tr>
+                        <td>Nested value</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+
+-- json
+{"type":"root","children":[{"type":"text","content":"Data table:"},{"type":"table","nodeName":"table","children":[{"type":"caption","nodeName":"caption","children":[{"type":"text","content":"Revenue by region"}]},{"type":"row","nodeName":"tr","children":[{"type":"cell","nodeName":"th","header":true,"children":[{"type":"text","content":"Region"}]},{"type":"cell","nodeName":"th","header":true,"children":[{"type":"text","content":"Q1"}]},{"type":"cell","nodeName":"th","header":true,"children":[{"type":"text","content":"Q2"}]}]},{"type":"row","nodeName":"tr","children":[{"type":"cell","nodeName":"th","header":true,"children":[{"type":"text","content":"North"}]},{"type":"cell","nodeName":"td","children":[{"type":"text","content":"$1.2M"}]},{"type":"cell","nodeName":"td","children":[{"type":"link","nodeName":"a","children":[{"type":"text","content":"$1.4M"}]}]}]},{"type":"row","nodeName":"tr","children":[{"type":"cell","nodeName":"th","header":true,"children":[{"type":"text","content":"South | West"}]},{"type":"cell","nodeName":"td"},{"type":"cell","nodeName":"td","children":[{"type":"text","content":"$0.9M"}]}]},{"type":"row","nodeName":"tr","children":[{"type":"cell","nodeName":"td","colspan":3,"children":[{"type":"text","content":"Totals are unaudited."}]}]}]},{"type":"text","content":"Layout table:"},{"type":"text","content":"Left column"},{"type":"text","content":"Right column"},{"type":"text","content":"Presentational table:"},{"type":"text","content":"Not a header"},{"type":"text","content":"Cell"},{"type":"text","content":"Nested table:"},{"type":"table","nodeName":"table","children":[{"type":"row","nodeName":"tr","children":[{"type":"cell","nodeName":"th","header":true,"children":[{"type":"text","content":"Outer"}]},{"type":"cell","nodeName":"th","header":true,"children":[{"type":"text","content":"Details"}]}]},{"type":"row","nodeName":"tr","children":[{"type":"cell","nodeName":"td","children":[{"type":"text","content":"Item"}]},{"type":"cell","nodeName":"td","children":[{"type":"table","nodeName":"table","children":[{"type":"row","nodeName":"tr","children":[{"type":"cell","nodeName":"th","header":true,"children":[{"type":"text","content":"Inner"}]}]},{"type":"row","nodeName":"tr","children":[{"type":"cell","nodeName":"td","children":[{"type":"text","content":"Nested value"}]}]}]}]}]}]}],"version":2}
+
+

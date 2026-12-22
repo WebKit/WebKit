@@ -66,6 +66,11 @@
 #include "HTMLNames.h"
 #include "HTMLOptionElement.h"
 #include "HTMLSelectElement.h"
+#include "HTMLTableCaptionElement.h"
+#include "HTMLTableCellElement.h"
+#include "HTMLTableElement.h"
+#include "HTMLTableRowElement.h"
+#include "HTMLTableSectionElement.h"
 #include "HTMLVideoElement.h"
 #include "HandleUserInputEventResult.h"
 #include "HighlightRegistry.h"
@@ -343,6 +348,7 @@ struct TraversalContext {
     bool includeAccessibilityAttributes { false };
     unsigned visibleTextLength { 0 };
     HashSet<Ref<ContainerNode>> treeScopeRootsWithIndexedLabels { };
+    HashMap<Ref<const HTMLTableElement>, bool> dataTableCache { };
     HashMap<Ref<HTMLElement>, Vector<Ref<HTMLLabelElement>>> labelsByControl { };
 
     NODELETE inline bool shouldIncludeNodeWithRect(const FloatRect& rect) const
@@ -1001,6 +1007,69 @@ enum class FallbackPolicy : bool { Skip, Extract };
 
 static bool looksVisuallyClickable(const RenderObject&);
 
+static bool computeIsDataTable(const HTMLTableElement& table)
+{
+    auto role = table.attributeWithoutSynchronization(HTMLNames::roleAttr);
+    if (equalLettersIgnoringASCIICase(role, "presentation"_s) || equalLettersIgnoringASCIICase(role, "none"_s))
+        return false;
+
+    if (equalLettersIgnoringASCIICase(role, "table"_s) || equalLettersIgnoringASCIICase(role, "grid"_s) || equalLettersIgnoringASCIICase(role, "treegrid"_s))
+        return true;
+
+    if (table.caption() || table.tHead())
+        return true;
+
+    for (Ref cell : descendantsOfType<HTMLTableCellElement>(table)) {
+        if (cell->hasTagName(HTMLNames::thTag) && cell->findParentTable() == &table)
+            return true;
+    }
+
+    return false;
+}
+
+static bool isDataTable(const HTMLTableElement& table, TraversalContext& context)
+{
+    return context.dataTableCache.ensure(Ref { table }, [&] {
+        return computeIsDataTable(table);
+    }).iterator->value;
+}
+
+static std::optional<ItemData> tableItemData(Element& element, TraversalContext& context)
+{
+    if (RefPtr table = dynamicDowncast<HTMLTableElement>(element)) {
+        if (isDataTable(*table, context))
+            return { ContainerType::Table };
+        return std::nullopt;
+    }
+
+    if (RefPtr caption = dynamicDowncast<HTMLTableCaptionElement>(element)) {
+        if (RefPtr table = dynamicDowncast<HTMLTableElement>(caption->parentElement()); table && isDataTable(*table, context))
+            return { ContainerType::TableCaption };
+        return std::nullopt;
+    }
+
+    RefPtr tablePart = dynamicDowncast<HTMLTablePartElement>(element);
+    if (!tablePart)
+        return std::nullopt;
+
+    RefPtr table = tablePart->findParentTable();
+    if (!table || !isDataTable(*table, context))
+        return std::nullopt;
+
+    if (RefPtr cell = dynamicDowncast<HTMLTableCellElement>(*tablePart)) {
+        return { TableCellData {
+            .columnSpan = cell->colSpan(),
+            .rowSpan = cell->rowSpan(),
+            .isHeader = cell->hasTagName(HTMLNames::thTag),
+        } };
+    }
+
+    if (is<HTMLTableRowElement>(*tablePart))
+        return { ContainerType::TableRow };
+
+    return std::nullopt;
+}
+
 static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(Node& node, FallbackPolicy policy, TraversalContext& context)
 {
     CheckedPtr renderer = node.renderer();
@@ -1284,6 +1353,14 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
         }
     }
 
+    if (is<HTMLTableSectionElement>(*element)) {
+        if (RefPtr table = downcast<HTMLTableSectionElement>(*element).findParentTable(); table && isDataTable(*table, context))
+            return { SkipExtraction::Self };
+    }
+
+    if (auto tableData = tableItemData(*element, context))
+        return { WTF::move(*tableData) };
+
     if (element->hasTagName(HTMLNames::olTag) || element->hasTagName(HTMLNames::ulTag))
         return { ItemData { ContainerType::List } };
 
@@ -1352,6 +1429,9 @@ static inline bool shouldIncludeNodeIdentifier(NodeIdentifierInclusion inclusion
             case ContainerType::Subscript:
             case ContainerType::Superscript:
             case ContainerType::Strikethrough:
+            case ContainerType::Table:
+            case ContainerType::TableCaption:
+            case ContainerType::TableRow:
             case ContainerType::Generic:
                 return eventListeners || AccessibilityObject::isARIAControl(role);
             case ContainerType::Button:
@@ -1380,6 +1460,9 @@ static inline bool shouldIncludeNodeIdentifier(NodeIdentifierInclusion inclusion
             if (scrollableData.isRoot)
                 return false;
             return inclusion == Interactive;
+        },
+        [inclusion, eventListeners, role](const TableCellData&) {
+            return inclusion == Interactive && (eventListeners || AccessibilityObject::isARIAControl(role));
         },
         [inclusion](auto&) {
             return inclusion == Interactive;

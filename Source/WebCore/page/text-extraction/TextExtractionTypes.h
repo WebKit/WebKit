@@ -233,10 +233,19 @@ enum class ContainerType : uint8_t {
     Subscript,
     Superscript,
     Strikethrough,
+    Table,
+    TableCaption,
+    TableRow,
     Generic,
 };
 
-using ItemData = Variant<ContainerType, TextItemData, ScrollableItemData, ImageItemData, SelectData, ContentEditableData, TextFormControlData, FormData, LinkItemData, IFrameData, MediaItemData>;
+struct TableCellData {
+    unsigned columnSpan { 1 };
+    unsigned rowSpan { 1 };
+    bool isHeader { false };
+};
+
+using ItemData = Variant<ContainerType, TextItemData, ScrollableItemData, ImageItemData, SelectData, ContentEditableData, TextFormControlData, FormData, LinkItemData, IFrameData, MediaItemData, TableCellData>;
 
 struct Item {
     ItemData data;
