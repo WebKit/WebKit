@@ -570,3 +570,6 @@ media/media-source/media-source-real-video-layer-size-after-leaving-viewport.htm
 media/media-source/media-source-vp9-mp4-profile1-colors.html [ Skip ]
 
 webkit.org/b/158420 http/tests/navigation/redirect-to-fragment2.html [ Failure ]
+
+# The network process document record only exists in WebKit2.
+http/tests/network-document-record [ Skip ]

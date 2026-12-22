@@ -1,0 +1,39 @@
+<!DOCTYPE html><!-- webkit-test-runner [ allowTestOnlyIPC=true UsesBackForwardCache=true ] -->
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("A document's network record survives while the document is in the back/forward cache, and is removed when the cache evicts it. An evicted document has no frame, so this covers the removal from CachedFrame::destroy.");
+jsTestIsAsync = true;
+
+function waitFor(condition)
+{
+    return new Promise(resolve => {
+        const check = () => condition() ? resolve() : setTimeout(check, 10);
+        check();
+    });
+}
+
+window.onload = async () => {
+    popup = window.open("resources/document-with-policies.py?first");
+    await waitFor(() => popup.document.URL.includes("first") && popup.document.readyState === "complete");
+    cachedDocument = popup.document;
+    wasPersisted = false;
+    cachedDocument.defaultView.addEventListener("pagehide", event => { wasPersisted = event.persisted; });
+
+    recordBeforeNavigation = await internals.networkDocumentRecord(cachedDocument);
+    shouldBeNonNull("recordBeforeNavigation");
+
+    popup.location.href = "resources/document-with-policies.py?second";
+    await waitFor(() => popup.document !== cachedDocument && popup.document.readyState === "complete");
+    shouldBeTrue("wasPersisted");
+
+    recordWhileCached = await internals.networkDocumentRecord(cachedDocument);
+    shouldBe("recordWhileCached", "recordBeforeNavigation");
+
+    internals.clearBackForwardCache();
+    recordAfterEviction = await internals.networkDocumentRecord(cachedDocument);
+    shouldBeNull("recordAfterEviction");
+
+    popup.close();
+    finishJSTest();
+};
+</script>

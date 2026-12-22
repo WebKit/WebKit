@@ -91,6 +91,7 @@
 #include <WebCore/HTTPCookieAcceptPolicy.h>
 #include <WebCore/LogInitialization.h>
 #include <WebCore/LoginStatus.h>
+#include <WebCore/NetworkClientSettings.h>
 #include <WebCore/Quirks.h>
 #include <WebCore/ResourceError.h>
 #include <WebCore/ResourceLoadObserver.h>
@@ -947,6 +948,39 @@ void NetworkConnectionToWebProcess::browsingContextRemoved(WebPageProxyIdentifie
 void NetworkConnectionToWebProcess::recordLocalNetworkAccessFrame(FrameIdentifier frameID, LocalNetworkAccessFrameRecord&& record)
 {
     m_localNetworkAccessFrameRecords.set(frameID, WTF::move(record));
+}
+
+void NetworkConnectionToWebProcess::addPendingClientSettings(WTF::UUID resultingClientIdentifier, NetworkClientSettings&& settings)
+{
+    m_pendingClientSettings.set({ resultingClientIdentifier, m_webProcessIdentifier }, makeUniqueRef<NetworkClientSettings>(WTF::move(settings)));
+}
+
+void NetworkConnectionToWebProcess::removePendingClientSettings(WTF::UUID resultingClientIdentifier)
+{
+    m_pendingClientSettings.remove({ resultingClientIdentifier, m_webProcessIdentifier });
+}
+
+void NetworkConnectionToWebProcess::documentCommitted(WTF::UUID resultingClientIdentifier, WTF::UUID documentIdentifier)
+{
+    auto settings = m_pendingClientSettings.take({ resultingClientIdentifier, m_webProcessIdentifier });
+    if (!settings)
+        return;
+    m_clientSettings.add({ documentIdentifier, m_webProcessIdentifier }, makeUniqueRefFromNonNullUniquePtr(WTF::move(settings)));
+}
+
+void NetworkConnectionToWebProcess::documentDestroyed(WTF::UUID identifier)
+{
+    ScriptExecutionContextIdentifier key { identifier, m_webProcessIdentifier };
+    m_pendingClientSettings.remove(key);
+    m_clientSettings.remove(key);
+}
+
+void NetworkConnectionToWebProcess::clientSettingsForTesting(WTF::UUID documentIdentifier, CompletionHandler<void(std::optional<SecurityOriginData>&&, PolicyContainer&&)>&& completionHandler)
+{
+    auto iterator = m_clientSettings.find({ documentIdentifier, m_webProcessIdentifier });
+    if (iterator == m_clientSettings.end())
+        return completionHandler(std::nullopt, { });
+    completionHandler(SecurityOriginData { iterator->value->origin }, PolicyContainer { iterator->value->policyContainer });
 }
 
 auto NetworkConnectionToWebProcess::localNetworkAccessFrameRecord(FrameIdentifier frameID, std::optional<FrameIdentifier> parentFrameID) const -> std::optional<LocalNetworkAccessFrameRecord>

@@ -3754,7 +3754,7 @@ void Document::destroyRenderTree(DocumentIsGoingAway documentIsGoingAway)
         view->didDestroyRenderTree();
 }
 
-void Document::willBeRemovedFromFrame()
+void Document::willBeRemovedFromFrame(LocalFrame* backForwardCacheFrame)
 {
     if (m_hasPreparedForDestruction)
         return;
@@ -3769,6 +3769,9 @@ void Document::willBeRemovedFromFrame()
     if (RefPtr rtcNetworkManager = m_rtcNetworkManager)
         rtcNetworkManager->unregisterMDNSNames();
 #endif
+
+    if (RefPtr frame = this->frame() ? this->frame() : backForwardCacheFrame)
+        protect(frame->loader().client())->documentDestroyed(identifier());
 
     setActiveServiceWorker(nullptr);
     setServiceWorkerConnection(nullptr);

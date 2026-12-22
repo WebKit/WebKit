@@ -1421,6 +1421,8 @@ enum LayerType {
 
     DOMString documentIdentifier(Document document);
     boolean isDocumentAlive(DOMString documentIdentifier);
+    DOMString documentPolicyRecord(Document document);
+    Promise<DOMString?> networkDocumentRecord(Document document);
 
     unsigned long long messagePortIdentifier(MessagePort port);
     boolean isMessagePortAlive(unsigned long long messagePortIdentifier);

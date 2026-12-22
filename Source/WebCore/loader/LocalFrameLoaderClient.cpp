@@ -30,7 +30,9 @@
 #include "FrameLoader.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
+#include "PolicyContainer.h"
 #include "ResourceTiming.h"
+#include "SecurityOriginData.h"
 
 namespace WebCore {
 
@@ -62,6 +64,19 @@ void LocalFrameLoaderClient::addNetworkUsageToParentFrameResourceMonitor(size_t)
 
 void LocalFrameLoaderClient::applyMonitorUnloadToOwnerFrame(IFrameUnloadReason)
 {
+}
+
+void LocalFrameLoaderClient::documentCommitted(ScriptExecutionContextIdentifier, ScriptExecutionContextIdentifier)
+{
+}
+
+void LocalFrameLoaderClient::documentDestroyed(ScriptExecutionContextIdentifier)
+{
+}
+
+void LocalFrameLoaderClient::networkClientSettingsForTesting(ScriptExecutionContextIdentifier, CompletionHandler<void(std::optional<SecurityOriginData>&&, PolicyContainer&&)>&& completionHandler)
+{
+    completionHandler(std::nullopt, { });
 }
 
 // The three notifications below are entry points for the multi-process BFCache

@@ -82,6 +82,7 @@
 #include <WebCore/LinkRelAttribute.h>
 #include <WebCore/LocalNetworkAccess.h>
 #include <WebCore/MIMETypeRegistry.h>
+#include <WebCore/NetworkClientSettings.h>
 #include <WebCore/NetworkLoadMetrics.h>
 #include <WebCore/OriginAccessPatterns.h>
 #include <WebCore/PendingStreamState.h>
@@ -744,6 +745,9 @@ void NetworkResourceLoader::convertToDownload(DownloadID downloadID, const Resou
 {
     LOADER_RELEASE_LOG("convertToDownload: (downloadID=%" PRIu64 ", hasNetworkLoad=%d, pendingResponseCompletionHandlers=%zu)", downloadID.toUInt64(), !!m_networkLoad, m_responseCompletionHandlers.size());
 
+    if (auto resultingClientIdentifier = m_parameters.options.resultingClientIdentifier)
+        protect(connectionToWebProcess())->removePendingClientSettings(*resultingClientIdentifier);
+
     if (RefPtr task = std::exchange(m_serviceWorkerFetchTask, { })) {
         if (task->convertToDownload(protect(protect(NetworkProcess::singleton())->downloadManager()), downloadID, request, response))
             return;
@@ -820,6 +824,8 @@ std::optional<NetworkLoadMetrics> NetworkResourceLoader::computeResponseMetrics(
 
 void NetworkResourceLoader::transferToNewWebProcess(NetworkConnectionToWebProcess& newConnection, const NetworkResourceLoadParameters& parameters)
 {
+    if (auto resultingClientIdentifier = m_parameters.options.resultingClientIdentifier)
+        protect(connectionToWebProcess())->removePendingClientSettings(*resultingClientIdentifier);
     m_connection = newConnection;
     m_parameters.identifier = parameters.identifier;
     m_parameters.webPageProxyID = parameters.webPageProxyID;
@@ -827,6 +833,7 @@ void NetworkResourceLoader::transferToNewWebProcess(NetworkConnectionToWebProces
     m_parameters.webFrameID = parameters.webFrameID;
     m_parameters.options.clientIdentifier = parameters.options.clientIdentifier;
     recordLocalNetworkAccessFrame(newConnection, m_response);
+    addPendingClientSettings(newConnection, m_response);
 
     if (parameters.options.resultingClientIdentifier && m_parameters.options.resultingClientIdentifier)
         send(Messages::WebResourceLoader::UpdateResultingClientIdentifier { *parameters.options.resultingClientIdentifier, *m_parameters.options.resultingClientIdentifier });
@@ -998,6 +1005,37 @@ void NetworkResourceLoader::recordLocalNetworkAccessFrame(NetworkConnectionToWeb
     if (!isMainResource() || !connection.localNetworkAccessEnabled() || !(response.url().protocolIsInHTTPFamily() || response.url().protocolIsFile()))
         return;
     connection.recordLocalNetworkAccessFrame(m_parameters.webFrameID, { response.ipAddressSpace(), SecurityOriginData::fromURL(response.url()) });
+}
+
+void NetworkResourceLoader::addPendingClientSettings(NetworkConnectionToWebProcess& connection, const ResourceResponse& response)
+{
+    auto resultingClientIdentifier = m_parameters.options.resultingClientIdentifier;
+    if (!isMainResource() || !resultingClientIdentifier || !response.url().protocolIsInHTTPFamily())
+        return;
+
+    if (response.httpStatusCode() == httpStatus204NoContent || response.httpStatusCode() == httpStatus205ResetContent)
+        return;
+
+    ContentSecurityPolicyResponseHeaders contentSecurityPolicyResponseHeaders { response };
+    bool ancestorsAreTrustworthy = std::ranges::all_of(m_parameters.frameAncestorOrigins, [](auto& ancestorOrigin) {
+        return ancestorOrigin->isPotentiallyTrustworthy();
+    });
+    auto isSecureContext = ancestorsAreTrustworthy && SecurityOrigin::create(response.url())->isPotentiallyTrustworthy() ? IsSecureContext::Yes : IsSecureContext::No;
+    auto credentiallessSupport = connection.credentiallessSupport();
+    auto& preferences = connection.sharedPreferencesForWebProcessValue();
+    auto ipAddressSpace = response.ipAddressSpace();
+
+    connection.addPendingClientSettings(*resultingClientIdentifier, {
+        .origin = SecurityOriginData::fromURL(response.url()),
+        .policyContainer = {
+            .contentSecurityPolicyResponseHeaders = WTF::move(contentSecurityPolicyResponseHeaders),
+            .crossOriginEmbedderPolicy = obtainCrossOriginEmbedderPolicy(response, isSecureContext, credentiallessSupport, nullptr),
+            .crossOriginOpenerPolicy = isMainFrameLoad() && m_parameters.isCrossOriginOpenerPolicyEnabled ? obtainCrossOriginOpenerPolicy(response, credentiallessSupport) : CrossOriginOpenerPolicy { },
+            .documentIsolationPolicy = preferences.documentIsolationPolicyEnabled && preferences.siteIsolationEnabled ? obtainDocumentIsolationPolicy(response, isSecureContext, credentiallessSupport) : DocumentIsolationPolicy { },
+            .referrerPolicy = parseReferrerPolicy(response.httpHeaderField(HTTPHeaderName::ReferrerPolicy), ReferrerPolicySource::HTTPHeader).value_or(ReferrerPolicy::Default),
+            .ipAddressSpace = ipAddressSpace == IPAddressSpace::Unknown ? IPAddressSpace::Public : ipAddressSpace,
+        },
+    });
 }
 
 void NetworkResourceLoader::checkLocalNetworkAccess(const ResourceRequest& request, const URL& currentURL, IPAddressSpace connectionAddressSpace, CompletionHandler<void(std::optional<ResourceError>)>&& completionHandler)
@@ -1588,6 +1626,9 @@ void NetworkResourceLoader::continueDidReceiveResponseAfterLocalNetworkAccessChe
         // 22. Delete `Content-Encoding` from response's header list.
         m_response.removeHTTPHeaderField(HTTPHeaderName::ContentEncoding);
     }
+
+    if (!m_didSendResponse)
+        addPendingClientSettings(protect(connectionToWebProcess()), m_response);
 
     processClearSiteDataHeader(m_response, [this, protectedThis = Ref { *this }, privateRelayed, resourceLoadInfo = WTF::move(resourceLoadInfo), completionHandler = WTF::move(completionHandler)] () mutable {
         if (protect(connectionToWebProcess())->compressionDictionaryEnabled())
@@ -2661,6 +2702,8 @@ void NetworkResourceLoader::continueDidRetrieveCacheEntryAfterLocalNetworkAccess
         didFailLoading(*error);
         return;
     }
+
+    addPendingClientSettings(protect(connectionToWebProcess()), response);
 
     response = sanitizeResponseIfPossible(WTF::move(response), ResourceResponse::SanitizationType::CrossOriginSafe);
     if (isSynchronous()) {

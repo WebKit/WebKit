@@ -885,7 +885,7 @@ public:
     void destroyRenderTree(DocumentIsGoingAway);
     void destroyRenderTree();
     void updateRenderTreeForOwnerElementBox();
-    WEBCORE_EXPORT void willBeRemovedFromFrame();
+    WEBCORE_EXPORT void willBeRemovedFromFrame(LocalFrame* backForwardCacheFrame = nullptr);
 
     // Override ScriptExecutionContext methods to do additional work
     WEBCORE_EXPORT bool shouldBypassMainWorldContentSecurityPolicy() const final;

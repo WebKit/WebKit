@@ -362,7 +362,7 @@ void CachedFrame::destroy()
     document->removeAllEventListeners();
 
     document->setBackForwardCacheState(Document::NotInBackForwardCache);
-    document->willBeRemovedFromFrame();
+    document->willBeRemovedFromFrame(localFrame.get());
 
     clear();
 }

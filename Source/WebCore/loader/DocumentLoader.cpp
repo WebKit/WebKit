@@ -229,10 +229,7 @@ DocumentLoader::~DocumentLoader()
     m_cachedResourceLoader->clearDocumentLoader();
     clearMainResource();
 
-    if (m_resultingClientId) {
-        ASSERT(scriptExecutionContextIdentifierToLoaderMap().contains(*m_resultingClientId));
-        scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
-    }
+    abandonResultingClientId();
 
     if (auto createdCallback = std::exchange(m_whenDocumentIsCreatedCallback, { }))
         createdCallback(nullptr);
@@ -1428,6 +1425,7 @@ void DocumentLoader::commitData(const SharedBuffer& data)
                 unregisterReservedServiceWorkerClient();
         }
         if (m_resultingClientId) {
+            protect(frameLoader()->client())->documentCommitted(*m_resultingClientId, document->identifier());
             scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
             m_resultingClientId = std::nullopt;
             m_hasReservedServiceWorkerClient = false;
@@ -1538,11 +1536,7 @@ void DocumentLoader::setupForMultipartReplace()
     m_gotFirstByte = false;
 
     unregisterReservedServiceWorkerClient();
-    if (m_resultingClientId) {
-        scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
-        m_resultingClientId = std::nullopt;
-        m_hasReservedServiceWorkerClient = false;
-    }
+    abandonResultingClientId();
 
     stopLoadingSubresources();
     stopLoadingPlugIns();
@@ -1651,6 +1645,9 @@ void DocumentLoader::detachFromFrame(LoadWillContinueInAnotherProcess loadWillCo
 
     if (auto navigationID = std::exchange(m_navigationID, { }))
         frame->loader().client().documentLoaderDetached(*navigationID, loadWillContinueInAnotherProcess);
+
+    if (m_resultingClientId)
+        protect(frame->loader().client())->documentDestroyed(*m_resultingClientId);
 
     InspectorInstrumentation::loaderDetachedFromFrame(*frame, *this);
 
@@ -2345,6 +2342,19 @@ void DocumentLoader::startLoadingMainResource()
     });
 }
 
+void DocumentLoader::abandonResultingClientId()
+{
+    if (!m_resultingClientId)
+        return;
+
+    ASSERT(scriptExecutionContextIdentifierToLoaderMap().contains(*m_resultingClientId));
+    scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
+    if (RefPtr frame = m_frame)
+        protect(frame->loader().client())->documentDestroyed(*m_resultingClientId);
+    m_resultingClientId = std::nullopt;
+    m_hasReservedServiceWorkerClient = false;
+}
+
 void DocumentLoader::unregisterReservedServiceWorkerClient()
 {
     if (!m_resultingClientId || !m_hasReservedServiceWorkerClient)
@@ -2375,10 +2385,8 @@ void DocumentLoader::loadMainResource(ResourceRequest&& request)
     };
 
     RefPtr frame = m_frame.get();
-    if (m_resultingClientId) {
-        scriptExecutionContextIdentifierToLoaderMap().remove(*m_resultingClientId);
-        unregisterReservedServiceWorkerClient();
-    }
+    unregisterReservedServiceWorkerClient();
+    abandonResultingClientId();
 
     m_resultingClientId = ScriptExecutionContextIdentifier::generate();
     ASSERT(!scriptExecutionContextIdentifierToLoaderMap().contains(*m_resultingClientId));
