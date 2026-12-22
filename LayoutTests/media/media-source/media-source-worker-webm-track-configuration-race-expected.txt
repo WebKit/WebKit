@@ -1,0 +1,7 @@
+
+EXPECTED (completedIterations == '6') OK
+EXPECTED (mirrorTracksAdded >= '1') OK
+EXPECTED (malformedCodecs == '0') OK
+PASS: did not crash
+END OF TEST
+

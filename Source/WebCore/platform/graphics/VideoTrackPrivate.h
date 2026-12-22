@@ -79,17 +79,24 @@ public:
         // Release the previous callback outside of m_lock; an in-flight setSelected() may still hold it.
     }
 
-    const PlatformVideoTrackConfiguration& configuration() const LIFETIME_BOUND { return m_configuration; }
+    PlatformVideoTrackConfiguration configuration() const
+    {
+        Locker locker { m_lock };
+        return m_configuration;
+    }
     void setConfiguration(PlatformVideoTrackConfiguration&& configuration)
     {
-        if (configuration == m_configuration)
-            return;
-        m_configuration = WTF::move(configuration);
-        notifyClients([configuration = m_configuration](auto& client) {
+        {
+            Locker locker { m_lock };
+            if (configuration == m_configuration)
+                return;
+            m_configuration = configuration;
+        }
+        notifyClients([configuration = WTF::move(configuration)](auto& client) {
             downcast<VideoTrackPrivateClient>(client).configurationChanged(configuration);
         });
     }
-    
+
     bool operator==(const VideoTrackPrivate& track) const
     {
         return TrackPrivateBase::operator==(track)
@@ -106,7 +113,7 @@ protected:
 
 private:
     bool m_selected { false };
-    PlatformVideoTrackConfiguration m_configuration;
+    PlatformVideoTrackConfiguration m_configuration WTF_GUARDED_BY_LOCK(m_lock);
 
     using SharedSelectedChangedCallback = Shared<SelectedChangedCallback>;
     RefPtr<SharedSelectedChangedCallback> m_selectedChangedCallback WTF_GUARDED_BY_LOCK(m_lock);
