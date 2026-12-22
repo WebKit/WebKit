@@ -33,6 +33,7 @@
 #include "ElementInlines.h"
 #include "HTMLBRElement.h"
 #include "HTMLFormElement.h"
+#include "HTMLHeadingElement.h"
 #include "HTMLNames.h"
 #include "InsertLineBreakCommand.h"
 #include "NodeName.h"
@@ -96,11 +97,7 @@ void InsertParagraphSeparatorCommand::applyStyleAfterInsertion(Node* originalEnc
 {
     // Not only do we break out of header tags, but we also do not preserve the typing style,
     // in order to match other browsers.
-    if (originalEnclosingBlock->hasTagName(h1Tag) ||
-        originalEnclosingBlock->hasTagName(h2Tag) ||
-        originalEnclosingBlock->hasTagName(h3Tag) ||
-        originalEnclosingBlock->hasTagName(h4Tag) ||
-        originalEnclosingBlock->hasTagName(h5Tag))
+    if (is<HTMLHeadingElement>(*originalEnclosingBlock))
         return;
 
     RefPtr style = m_style;
@@ -121,11 +118,7 @@ bool InsertParagraphSeparatorCommand::shouldUseDefaultParagraphElement(Node* enc
     if (!isEndOfBlock(endingSelection().visibleStart()))
         return false;
 
-    return enclosingBlock->hasTagName(h1Tag) ||
-           enclosingBlock->hasTagName(h2Tag) ||
-           enclosingBlock->hasTagName(h3Tag) ||
-           enclosingBlock->hasTagName(h4Tag) ||
-           enclosingBlock->hasTagName(h5Tag);
+    return is<HTMLHeadingElement>(*enclosingBlock);
 }
 
 void InsertParagraphSeparatorCommand::getAncestorsInsideBlock(const Node* insertionNode, Element* outerBlock, Vector<Ref<Element>>& ancestors)

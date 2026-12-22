@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>insertParagraph at the end of every heading level</title>
+<link rel="help" href="https://w3c.github.io/editing/docs/execCommand/#the-insertparagraph-command">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div contenteditable></div>
+<script>
+"use strict";
+
+const editor = document.querySelector("div[contenteditable]");
+
+function runAtEndOf(heading, innerHTML)
+{
+  editor.innerHTML = `<${heading}>${innerHTML}</${heading}>`;
+  editor.focus();
+  let textNode = editor.querySelector(heading);
+  while (textNode.lastChild)
+    textNode = textNode.lastChild;
+  getSelection().collapse(textNode, textNode.length);
+  document.execCommand("insertParagraph");
+  document.execCommand("insertText", false, "bar");
+}
+
+for (const heading of ["h1", "h2", "h3", "h4", "h5", "h6"]) {
+  test(() => {
+    runAtEndOf(heading, "foo");
+    assert_equals(editor.innerHTML, `<${heading}>foo</${heading}><div>bar</div>`);
+  }, `insertParagraph at the end of <${heading}> should create a default paragraph separator`);
+}
+
+editor.innerHTML = "";
+</script>
