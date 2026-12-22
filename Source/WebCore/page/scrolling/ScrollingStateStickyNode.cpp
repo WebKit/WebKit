@@ -233,6 +233,18 @@ void ScrollingStateStickyNode::dumpProperties(TextStream& ts, OptionSet<Scrollin
     ts.dumpProperty("sticky offset at last layout"_s, m_constraints.stickyOffsetAtLastLayout());
 
     ts.dumpProperty("layer position at last layout"_s, m_constraints.layerPositionAtLastLayout());
+
+    if (auto& nodes = m_constraints.perAxisScrollingNodes()) {
+        auto description = [&](const std::optional<ScrollingNodeID>& nodeID) -> String {
+            if (!nodeID)
+                return "none"_s;
+            if (behavior & ScrollingStateTreeAsTextBehavior::IncludeNodeIDs)
+                return nodeID->toString();
+            return "async"_s;
+        };
+        ts.dumpProperty("horizontal scrolling node"_s, description(nodes->horizontal));
+        ts.dumpProperty("vertical scrolling node"_s, description(nodes->vertical));
+    }
 }
 
 } // namespace WebCore

@@ -645,6 +645,8 @@ private:
 
     // FIXME: make the coordinated/async terminology consistent.
     bool isAsyncScrollableStickyLayer(const RenderLayer&, const RenderLayer** enclosingAcceleratedOverflowLayer = nullptr) const;
+    bool isAsyncScrollableStickyScrollContainer(const RenderLayer* scrollContainerLayer) const;
+    std::optional<ScrollingNodeID> asyncScrollingNodeForStickyScrollContainer(const RenderLayer* scrollContainerLayer) const;
 
     bool shouldCompositeOverflowControls() const;
 
