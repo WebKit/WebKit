@@ -609,6 +609,23 @@ void LineLayout::setOutsideMarkerPositions(const Layout::BlockFormattingState& p
     }
 }
 
+static void removeFloatsPlacedByLines(Layout::PlacedFloats& placedFloats, const Layout::ElementBox& rootLayoutBox, size_t firstLineIndex)
+{
+    // The list may already have these floats, from an earlier inline layout in the same block layout or copied back from the parent's list.
+    // The lines laid out now place theirs again, and the floats of the lines before them stay.
+    auto floatsToPlaceAgain = Vector<CheckedRef<const Layout::Box>> { };
+    for (auto& floatItem : placedFloats.list()) {
+        if (auto line = floatItem.placedByLine(); line && *line < firstLineIndex)
+            continue;
+        if (CheckedRef floatBox = floatItem.layoutBox(); &Layout::containingBlock(floatBox) == &rootLayoutBox) {
+            ASSERT(floatItem.placedByLine() || !firstLineIndex);
+            floatsToPlaceAgain.append(floatBox);
+        }
+    }
+    for (auto& floatBox : floatsToPlaceAgain)
+        placedFloats.remove(floatBox);
+}
+
 std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& marginInfo, ForceFullLayout forcedFullLayout)
 {
     ensureInlineContentCache();
@@ -686,7 +703,7 @@ std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& margin
     if (m_lineDamage) {
         // Pagination may require another layout pass.
         if (auto restartPosition = m_lineDamage->layoutStartPosition())
-            removeFloatsPlacedByLines(placedFloats, restartPosition->lineIndex);
+            removeFloatsPlacedByLines(placedFloats, protect(rootLayoutBox()), restartPosition->lineIndex);
         layout(marginInfo);
 
         ASSERT(!m_lineDamage);
@@ -1850,8 +1867,8 @@ void LineLayout::releaseCachesAndResetDamage()
 
 void LineLayout::clearInlineContent()
 {
-    if (!m_inlineContent)
-        return;
+    if (CheckedRef flow = this->flow(); flow->containsFloats())
+        removeFloatsPlacedByLines(flow->placedFloats(), protect(rootLayoutBox()), 0);
     m_inlineContent = nullptr;
 }
 

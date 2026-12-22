@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Inline: removing a float before the last formatted line with text-box-trim</title>
+<link rel="help" href="https://drafts.csswg.org/css-inline-3/#text-box-trim">
+
+<div style="text-box-trim: trim-both">
+  <span></span>
+  <div id="float" style="float: left; width: 50px; height: 50px"></div>
+  <div>Text</div>
+</div>
+<script>
+document.body.offsetHeight;
+const float = document.getElementById("float");
+float.before(document.createElement("div"));
+float.remove();
+document.body.offsetHeight;
+</script>
