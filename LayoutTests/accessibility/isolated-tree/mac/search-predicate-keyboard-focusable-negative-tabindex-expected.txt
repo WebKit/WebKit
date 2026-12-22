@@ -1,0 +1,25 @@
+This tests that on macOS the keyboard focusable search, which VoiceOver uses to move between interactive elements, includes elements with a negative tabindex.
+
+PASS: result.domIdentifier === 'button1'
+PASS: result.domIdentifier === 'button2'
+PASS: result.domIdentifier === 'button3'
+PASS: result.domIdentifier === 'button4'
+PASS: result.domIdentifier === 'text1'
+PASS: result.domIdentifier === 'text2'
+PASS: result.domIdentifier === 'button5'
+PASS: result.domIdentifier === 'text2'
+PASS: result.domIdentifier === 'text1'
+PASS: result.domIdentifier === 'button4'
+PASS: result.domIdentifier === 'button3'
+PASS: result.domIdentifier === 'button2'
+PASS: result.domIdentifier === 'button1'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Start
+
+Button 1 Button 2
+Button 3
+Button 4
+  Button 5

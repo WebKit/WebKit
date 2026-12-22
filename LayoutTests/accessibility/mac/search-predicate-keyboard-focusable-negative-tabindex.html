@@ -1,0 +1,40 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p id="start">Start</p>
+<button id="button1">Button 1</button>
+<button id="button2" tabindex="-1">Button 2</button>
+<div role="button" id="button3" tabindex="0">Button 3</div>
+<div role="button" id="button4" tabindex="-2">Button 4</div>
+<input type="text" id="text1" tabindex="-1" aria-label="Text 1">
+<input type="text" id="text2" aria-label="Text 2">
+<button id="button5">Button 5</button>
+
+<script>
+var output = "This tests that on macOS the keyboard focusable search, which VoiceOver uses to move between interactive elements, includes elements with a negative tabindex.\n\n";
+
+if (window.accessibilityController) {
+    var root = accessibilityController.rootElement;
+    var expected = ["button1", "button2", "button3", "button4", "text1", "text2", "button5"];
+    var result = accessibilityController.accessibleElementById("start");
+    for (var i = 0; i < expected.length; ++i) {
+        result = root.uiElementForSearchPredicate(result, true, "AXKeyboardFocusableSearchKey", "", false);
+        output += expect("result.domIdentifier", `'${expected[i]}'`);
+    }
+
+    result = accessibilityController.accessibleElementById("button5");
+    for (var i = expected.length - 2; i >= 0; --i) {
+        result = root.uiElementForSearchPredicate(result, false, "AXKeyboardFocusableSearchKey", "", false);
+        output += expect("result.domIdentifier", `'${expected[i]}'`);
+    }
+
+    debug(output);
+}
+</script>
+</body>
+</html>

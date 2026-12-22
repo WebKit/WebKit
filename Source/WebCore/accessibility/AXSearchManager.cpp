@@ -119,8 +119,16 @@ bool AXSearchManager::matchForSearchKeyAtIndex(Ref<AXCoreObject> axObject, const
         return axObject->hasHighlighting();
     case AccessibilitySearchKey::FormFieldWithError:
         return axObject->isControl() && axObject->invalidStatusIncludingInferred() != "false"_s;
-    case AccessibilitySearchKey::KeyboardFocusable:
+    case AccessibilitySearchKey::KeyboardFocusable: {
+#if PLATFORM(IOS_FAMILY)
+        // Full Keyboard Access moves with Tab using this key, so leave out elements that aren't in the sequential focus order.
+        if (RefPtr object = dynamicDowncast<AccessibilityObject>(axObject)) {
+            if (RefPtr element = object->element(); element && element->tabIndexSetExplicitly().value_or(0) < 0)
+                return false;
+        }
+#endif
         return axObject->isKeyboardFocusable();
+    }
     case AccessibilitySearchKey::ItalicFont:
         return axObject->hasItalicFont();
     case AccessibilitySearchKey::Landmark:

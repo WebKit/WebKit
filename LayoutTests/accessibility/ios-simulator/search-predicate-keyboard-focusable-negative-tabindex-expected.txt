@@ -1,0 +1,21 @@
+This tests that the keyboard focusable search, which Full Keyboard Access uses for Tab, skips elements with a negative tabindex.
+
+PASS: result.domIdentifier === 'button1'
+PASS: result.domIdentifier === 'button3'
+PASS: result.domIdentifier === 'text2'
+PASS: result.domIdentifier === 'button5'
+PASS: result.domIdentifier === 'text2'
+PASS: result.domIdentifier === 'button3'
+PASS: result.domIdentifier === 'button1'
+PASS: accessibilityController.accessibleElementById('button2').isIgnored === false
+PASS: accessibilityController.accessibleElementById('text1').isIgnored === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Start
+
+Button 1 Button 2
+Button 3
+Button 4
+  Button 5
