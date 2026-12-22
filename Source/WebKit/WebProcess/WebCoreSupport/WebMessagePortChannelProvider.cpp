@@ -162,6 +162,7 @@ void WebMessagePortChannelProvider::takeAllMessagesForPort(const MessagePortIden
 
 void WebMessagePortChannelProvider::postMessageToRemote(MessageWithMessagePorts&& message, const MessagePortIdentifier& remoteTarget)
 {
+    ASSERT(!MessagePort::takesOnlyDirectMessages(remoteTarget));
     bool isInProcessPort = false;
     {
         Borrow inProcessPortMessages { m_inProcessPortMessages };

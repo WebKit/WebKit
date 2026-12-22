@@ -47,6 +47,8 @@ namespace WebCore {
 
 class JSDOMGlobalObject;
 class LocalFrame;
+class MessagePortDirectDelivery;
+enum class MessagePortRemovalReason : bool;
 class SerializedScriptValue;
 class WebCoreOpaqueRoot;
 
@@ -83,6 +85,10 @@ public:
     NODELETE WEBCORE_EXPORT static bool isMessagePortAliveForTesting(const MessagePortIdentifier&);
     WEBCORE_EXPORT static void notifyMessageAvailable(const MessagePortIdentifier&);
     WEBCORE_EXPORT static void notifyAllConnectionsClosed();
+#if ASSERT_ENABLED
+    // Such a port must not get messages through MessagePortChannelProvider.
+    WEBCORE_EXPORT static bool takesOnlyDirectMessages(const MessagePortIdentifier&);
+#endif
 
     WEBCORE_EXPORT void messageAvailable();
     bool isStarted() const { return m_state == State::Started; }
@@ -123,6 +129,10 @@ private:
     using EventTarget::addEventListener;
     bool removeEventListener(const AtomString& eventType, EventListener&, const EventListenerOptions&) final;
     void drainOneLocalMessage();
+    void unregister();
+    void queueMessageEvents(Vector<MessageWithMessagePorts>&&);
+
+    void removeDirectDelivery(MessagePortRemovalReason);
 
     // ActiveDOMObject.
     void contextDestroyed() final;
@@ -138,6 +148,7 @@ private:
     bool m_hasMessageOrMessageErrorEventListener { false };
     // Set when the provider lost its record of this port's channel while the port was entangled locally.
     bool m_isUnknownToProvider { false };
+    bool m_isRegistered { true };
 
     MessagePortIdentifier m_identifier;
     MessagePortIdentifier m_remoteIdentifier;
@@ -146,6 +157,7 @@ private:
     Deque<MessageWithMessagePorts> m_localQueue;
     ThreadSafeWeakPtr<MessagePort> m_localPartner;
     unsigned m_newLocalMessages { 0 };
+    RefPtr<MessagePortDirectDelivery> m_directDelivery;
 };
 
 NODELETE WebCoreOpaqueRoot root(MessagePort*);
