@@ -1053,7 +1053,7 @@ private:
 
 public:
     // Enable fused branch compare for all platforms
-    static constexpr bool shouldFuseBranchCompare = true;
+    static constexpr bool shouldFuseBranch = true;
     static constexpr bool allowsInPlaceStackUpdate = false;
 
     static constexpr bool tierSupportsSIMD() { return true; }
@@ -2028,16 +2028,16 @@ public:
         BranchNotFolded
     };
 
-    NODELETE [[nodiscard]] BranchFoldResult tryFoldFusedBranchCompare(OpType, ExpressionType);
+    [[nodiscard]] NODELETE BranchFoldResult tryFoldFusedBranch(OpType, ExpressionType);
     enum class FusedBranchSense : bool { IfFalse, IfTrue };
-    [[nodiscard]] Jump emitFusedBranchCompareBranch(OpType, ExpressionType, Location, FusedBranchSense = FusedBranchSense::IfFalse);
-    [[nodiscard]] BranchFoldResult tryFoldFusedBranchCompare(OpType, ExpressionType, ExpressionType);
-    [[nodiscard]] Jump emitFusedBranchCompareBranch(OpType, ExpressionType, Location, ExpressionType, Location, FusedBranchSense = FusedBranchSense::IfFalse);
+    [[nodiscard]] Jump emitFusedBranch(OpType, ExpressionType, Location, FusedBranchSense = FusedBranchSense::IfFalse);
+    [[nodiscard]] BranchFoldResult tryFoldFusedBranch(OpType, ExpressionType, ExpressionType);
+    [[nodiscard]] Jump emitFusedBranch(OpType, ExpressionType, Location, ExpressionType, Location, FusedBranchSense = FusedBranchSense::IfFalse);
 
-    [[nodiscard]] PartialResult addFusedBranchCompare(OpType, ControlType& target, ExpressionType, std::span<TypedExpression>);
-    [[nodiscard]] PartialResult addFusedBranchCompare(OpType, ControlType& target, ExpressionType, ExpressionType, std::span<TypedExpression>);
-    [[nodiscard]] PartialResult addFusedIfCompare(OpType, ExpressionType, BlockSignature&&, std::span<TypedExpression> args, ControlType&);
-    [[nodiscard]] PartialResult addFusedIfCompare(OpType, ExpressionType, ExpressionType, BlockSignature&&, std::span<TypedExpression> args, ControlType&);
+    [[nodiscard]] PartialResult addFusedBranch(OpType, ControlType& target, ExpressionType, std::span<TypedExpression>);
+    [[nodiscard]] PartialResult addFusedBranch(OpType, ControlType& target, ExpressionType, ExpressionType, std::span<TypedExpression>);
+    [[nodiscard]] PartialResult addFusedIf(OpType, ExpressionType, BlockSignature&&, std::span<TypedExpression> args, ControlType&);
+    [[nodiscard]] PartialResult addFusedIf(OpType, ExpressionType, ExpressionType, BlockSignature&&, std::span<TypedExpression> args, ControlType&);
 
     // Flush a value to its canonical slot.
     void flushValue(Value value);
