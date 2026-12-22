@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face {
+    font-family: "COLRv1ClipTest";
+    src: url("../resources/colrv1-clip-test.ttf") format("truetype");
+}
+</style>
+</head>
+<body>
+<canvas id="canvas" width="400" height="360"></canvas>
+<pre id="output"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const lines = [];
+
+function log(msg) {
+    lines.push(msg);
+}
+
+function finish() {
+    const output = document.getElementById("output");
+    // frameTextForTesting appends a newline after the last line. A newline already
+    // at the end of the text is dumped as an extra blank line.
+    output.textContent = lines.join("\n");
+    document.body.replaceChildren(output);
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+function checkPixel(ctx, label, x, y, expected) {
+    const [r, g, b, a] = ctx.getImageData(x, y, 1, 1).data;
+    const pass = Math.abs(r - expected[0]) <= 2
+        && Math.abs(g - expected[1]) <= 2
+        && Math.abs(b - expected[2]) <= 2
+        && Math.abs(a - expected[3]) <= 2;
+    log((pass ? "PASS " : "FAIL ") + label + (pass ? "" : " (got " + [r, g, b, a].join(",") + ", expected " + expected.join(",") + ")"));
+}
+
+document.fonts.load('100px "COLRv1ClipTest"').then(() => {
+    log("Tests COLRv1 PaintGlyph clipping, PaintComposite(SRC_OVER), currentColor (paletteIndex 0xFFFF), mixed plain + COLRv1 runs, and HiDPI scaling on 2D canvas.");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    // 1x mixed run: 'A' (COLRv1 blue L), 'C' (plain green square), 'B' (COLRv1 currentColor green L)
+    // With ascent=800, unitsPerEm=1000, font-size=100px, baseline at y=100:
+    //   'A': x=[0..100], y=[20..100], L-bars at x=[0..30] and y=[70..100], empty cutout at x=[30..100], y=[20..70]
+    //   'C': x=[110..190], y=[30..100]
+    //   'B': x=[200..300], y=[20..100], L-bars at x=[200..230] and y=[70..100], empty cutout at x=[230..300], y=[20..70]
+    ctx.font = '100px "COLRv1ClipTest"';
+    ctx.fillStyle = "rgb(0, 128, 0)";
+    ctx.fillText("ACB", 0, 100);
+
+    checkPixel(ctx, "1x A left bar is blue", 15, 50, [0, 0, 255, 255]);
+    checkPixel(ctx, "1x A bottom bar is blue", 70, 85, [0, 0, 255, 255]);
+    checkPixel(ctx, "1x A upper-right cutout is transparent (PaintGlyph clip preserved)", 70, 40, [0, 0, 0, 0]);
+    checkPixel(ctx, "1x C plain outline glyph is green", 150, 65, [0, 128, 0, 255]);
+    checkPixel(ctx, "1x B left bar uses currentColor green", 215, 50, [0, 128, 0, 255]);
+    checkPixel(ctx, "1x B upper-right cutout is transparent", 270, 40, [0, 0, 0, 0]);
+
+    // 2x HiDPI scaled draw of 'A' at logical (0, 160) -> device x=[0..200], y=[160..320] (baseline at device y=320)
+    ctx.save();
+    ctx.scale(2, 2);
+    ctx.fillText("A", 0, 160);
+    ctx.restore();
+
+    checkPixel(ctx, "2x A left bar is blue", 30, 220, [0, 0, 255, 255]);
+    checkPixel(ctx, "2x A upper-right cutout is transparent", 140, 200, [0, 0, 0, 0]);
+
+    finish();
+}).catch((error) => {
+    log("FAIL font load: " + error);
+    finish();
+});
+</script>
+</body>
+</html>

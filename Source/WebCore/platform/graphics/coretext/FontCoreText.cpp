@@ -37,6 +37,7 @@
 #include "LocaleCocoa.h"
 #include "Logging.h"
 #include "OpenTypeCG.h"
+#include "OpenTypeCPAL.h"
 #include "PathCG.h"
 #include "SharedBuffer.h"
 #include "TextMatrixCoreText.h"
@@ -52,6 +53,7 @@
 #include <wtf/RetainPtr.h>
 #include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/Vector.h>
 #include <wtf/cf/VectorCF.h>
 
 #include <pal/cf/CoreTextSoftLink.h>
@@ -894,6 +896,281 @@ const PAL::OTSVGTable& FontBase::otSVGTable() const
     return m_otSVGTable.value();
 }
 
+template<typename T>
+static std::optional<T> readBigEndian(std::span<const uint8_t> bytes)
+{
+    if (bytes.size() < sizeof(T))
+        return std::nullopt;
+    T value = 0;
+    for (size_t i = 0; i < sizeof(T); ++i)
+        value = (value << 8) | bytes[i];
+    return value;
+}
+
+static std::optional<unsigned> readBigEndian24(std::span<const uint8_t> bytes)
+{
+    if (bytes.size() < 3)
+        return std::nullopt;
+    return (bytes[0] << 16) | (bytes[1] << 8) | bytes[2];
+}
+
+static std::optional<std::span<const uint8_t>> childPaint(std::span<const uint8_t> paint, unsigned childOffset)
+{
+    if (!(childOffset && childOffset < paint.size()))
+        return std::nullopt;
+    return paint.subspan(childOffset);
+}
+
+bool colrPaintUsesForegroundColor(std::span<const uint8_t> root)
+{
+    // 64 stops a cycle from walking forever. The inline capacity matches that cap.
+    Vector<size_t, 64> paints;
+    paints.append(0);
+    size_t visited = 0;
+    while (!paints.isEmpty()) {
+        if (++visited > 64)
+            return true;
+
+        auto offset = paints.takeLast();
+        if (offset >= root.size())
+            return true;
+        auto paint = root.subspan(offset);
+        if (paint.empty())
+            return true;
+
+        // PaintSolid and PaintVarSolid store the CPAL index after the format byte.
+        // 0xFFFF is the foreground color. Formats that are not walked below are
+        // treated as foreground so an unread 0xFFFF is not dropped.
+        uint8_t format = paint[0];
+        if (format == 2 || format == 3) {
+            auto paletteIndex = readBigEndian<uint16_t>(paint.subspan(1));
+            if (!paletteIndex)
+                return true;
+            if (*paletteIndex == 0xFFFF)
+                return true;
+            continue;
+        }
+
+        // PaintGlyph (10) and the transform formats (12-31) store the child
+        // paint as an Offset24 immediately after the format byte.
+        if (format == 10 || (format >= 12 && format <= 31)) {
+            auto childOffset = readBigEndian24(paint.subspan(1));
+            if (!childOffset)
+                return true;
+            if (!childPaint(paint, *childOffset))
+                return true;
+            paints.append(offset + *childOffset);
+            continue;
+        }
+
+        // PaintComposite: format, source Offset24, mode, backdrop Offset24.
+        if (format == 32) {
+            auto sourceOffset = readBigEndian24(paint.subspan(1));
+            auto backdropOffset = readBigEndian24(paint.subspan(5));
+            if (!sourceOffset || !backdropOffset)
+                return true;
+            if (!childPaint(paint, *sourceOffset) || !childPaint(paint, *backdropOffset))
+                return true;
+            paints.append(offset + *sourceOffset);
+            paints.append(offset + *backdropOffset);
+            continue;
+        }
+
+        return true;
+    }
+    return false;
+}
+
+static std::optional<uint16_t> opaquePaletteIndexAt(std::span<const uint8_t> root, size_t offset, unsigned depth)
+{
+    if (!depth || offset >= root.size())
+        return std::nullopt;
+    auto paint = root.subspan(offset);
+    if (paint.empty())
+        return std::nullopt;
+
+    uint8_t format = paint[0];
+    if (format == 2 || format == 3) {
+        auto paletteIndex = readBigEndian<uint16_t>(paint.subspan(1));
+        auto alpha = readBigEndian<uint16_t>(paint.subspan(3));
+        // 0x4000 is opaque in F2DOT14. 0xFFFF is the foreground color, not a palette entry.
+        if (!paletteIndex || !alpha || *paletteIndex == 0xFFFF || *alpha != 0x4000)
+            return std::nullopt;
+        return *paletteIndex;
+    }
+
+    if (format == 10 || (format >= 12 && format <= 31)) {
+        auto childOffset = readBigEndian24(paint.subspan(1));
+        if (!childOffset || !childPaint(paint, *childOffset))
+            return std::nullopt;
+        return opaquePaletteIndexAt(root, offset + *childOffset, depth - 1);
+    }
+
+    // PaintComposite. Mode 1 is Src and mode 3 is SrcOver; an opaque source hides the backdrop.
+    if (format == 32) {
+        if (paint.size() < 5)
+            return std::nullopt;
+        uint8_t mode = paint[4];
+        if (mode != 1 && mode != 3)
+            return std::nullopt;
+        auto sourceOffset = readBigEndian24(paint.subspan(1));
+        if (!sourceOffset || !childPaint(paint, *sourceOffset))
+            return std::nullopt;
+        return opaquePaletteIndexAt(root, offset + *sourceOffset, depth - 1);
+    }
+
+    return std::nullopt;
+}
+
+std::optional<uint16_t> colrOpaquePaletteIndex(std::span<const uint8_t> root)
+{
+    return opaquePaletteIndexAt(root, 0, 64);
+}
+
+struct COLRGlyphInfo {
+    BitVector baseGlyphs;
+    BitVector foregroundGlyphs;
+    HashMap<Glyph, uint32_t> staticFallbackColors;
+};
+
+static std::optional<COLRGlyphInfo> readCOLRGlyphInfo(CTFontRef ctFont)
+{
+    RetainPtr tableData = adoptCF(CTFontCopyTable(ctFont, kCTFontTableCOLR, kCTFontTableOptionNoOptions));
+    if (!tableData)
+        return std::nullopt;
+
+    auto bytes = span(tableData.get());
+    auto version = readBigEndian<uint16_t>(bytes);
+    if (!version || !*version || bytes.size() < 34)
+        return std::nullopt;
+
+    auto baseGlyphListOffsetValue = readBigEndian<uint32_t>(bytes.subspan(14));
+    if (!baseGlyphListOffsetValue)
+        return std::nullopt;
+    size_t baseGlyphListOffset = *baseGlyphListOffsetValue;
+    if (baseGlyphListOffset > bytes.size())
+        return std::nullopt;
+
+    auto baseGlyphList = bytes.subspan(baseGlyphListOffset);
+    auto glyphCountValue = readBigEndian<uint32_t>(baseGlyphList);
+    if (!glyphCountValue || !*glyphCountValue)
+        return std::nullopt;
+    size_t glyphCount = *glyphCountValue;
+    auto records = baseGlyphList.subspan(4);
+    if (glyphCount > records.size() / 6)
+        return std::nullopt;
+
+    Vector<Color> palette;
+    if (RetainPtr cpalData = adoptCF(CTFontCopyTable(ctFont, kCTFontTableCPAL, kCTFontTableOptionNoOptions))) {
+        auto cpalBytes = span(cpalData.get());
+        if (auto cpal = OpenTypeCPAL::parse(cpalBytes))
+            palette = cpal->defaultColors();
+    }
+
+    COLRGlyphInfo info;
+    for (size_t i = 0; i < glyphCount; ++i) {
+        auto record = records.subspan(i * 6, 6);
+        auto glyph = readBigEndian<uint16_t>(record);
+        auto paintOffsetValue = readBigEndian<uint32_t>(record.subspan(2));
+        if (!glyph || !paintOffsetValue)
+            continue;
+        info.baseGlyphs.set(*glyph);
+        size_t paintOffset = *paintOffsetValue;
+        auto paint = childPaint(baseGlyphList, paintOffset);
+        if (!paint || colrPaintUsesForegroundColor(*paint))
+            info.foregroundGlyphs.set(*glyph);
+        else if (auto paletteIndex = colrOpaquePaletteIndex(*paint); paletteIndex && *paletteIndex < palette.size()) {
+            auto components = asColorComponents(palette[*paletteIndex].toColorTypeLossy<SRGBA<uint8_t>>().resolved());
+            info.staticFallbackColors.set(*glyph, (static_cast<uint32_t>(components[0]) << 24) | (static_cast<uint32_t>(components[1]) << 16) | (static_cast<uint32_t>(components[2]) << 8) | static_cast<uint32_t>(components[3]));
+        }
+    }
+    return info;
+}
+
+void FontBase::ensureCOLRGlyphs() const
+{
+    if (m_didReadCOLRGlyphs)
+        return;
+    m_didReadCOLRGlyphs = true;
+    RetainPtr<CTFontRef> ctFont = this->ctFont();
+    if (ctFont) {
+        if (auto info = readCOLRGlyphInfo(ctFont.get())) {
+            m_colrBaseGlyphs = WTF::move(info->baseGlyphs);
+            m_colrGlyphsUsingForegroundColor = WTF::move(info->foregroundGlyphs);
+            m_colrStaticFallbackColors = WTF::move(info->staticFallbackColors);
+        }
+    }
+}
+
+std::optional<Color> FontBase::colrStaticFallbackFillColor(Glyph glyph) const
+{
+    ensureCOLRGlyphs();
+    auto iterator = m_colrStaticFallbackColors.find(glyph);
+    if (iterator == m_colrStaticFallbackColors.end())
+        return std::nullopt;
+    uint32_t packed = iterator->value;
+    return { SRGBA<uint8_t> {
+        static_cast<uint8_t>(packed >> 24),
+        static_cast<uint8_t>(packed >> 16),
+        static_cast<uint8_t>(packed >> 8),
+        static_cast<uint8_t>(packed)
+    } };
+}
+
+bool FontBase::hasCOLRv1Table() const
+{
+    if (!m_hasCOLRv1Table) {
+        RetainPtr tableData = adoptCF(CTFontCopyTable(protect(ctFont()).get(), kCTFontTableCOLR, kCTFontTableOptionNoOptions));
+        if (tableData && CFDataGetLength(tableData.get()) >= 2) {
+            auto bytes = span(tableData.get());
+            m_hasCOLRv1Table = bytes[0] || bytes[1];
+        } else
+            m_hasCOLRv1Table = false;
+    }
+    return *m_hasCOLRv1Table;
+}
+
+bool FontBase::glyphIsCOLRv1ColorGlyph(Glyph glyph) const
+{
+    if (!hasCOLRv1Table())
+        return false;
+
+    ensureCOLRGlyphs();
+    if (m_colrBaseGlyphs && m_colrBaseGlyphs->get(glyph))
+        return true;
+
+    return WTF::switchOn(m_emojiType,
+        [](const NoEmojiGlyphs&) {
+            // Defensively treat all glyphs as color glyphs if CoreText reported no coverage despite a COLRv1 table.
+            return true;
+        },
+        [](const AllEmojiGlyphs&) { return true; },
+        [glyph](const SomeEmojiGlyphs& someEmoji) {
+            return someEmoji.colorGlyphs.get(glyph);
+        });
+}
+
+bool FontBase::colrGlyphUsesForegroundColor(Glyph glyph) const
+{
+    ensureCOLRGlyphs();
+    if (!m_colrGlyphsUsingForegroundColor)
+        return false;
+    return m_colrGlyphsUsingForegroundColor->get(glyph);
+}
+
+bool FontBase::imageBufferGlyphNeedsContextFillColor(Glyph glyph) const
+{
+    if (auto svgTable = otSVGTable().table) {
+        if (PAL::softLinkOTSVGOTSVGTableGetDocumentIndexForGlyph(svgTable, glyph) != kCFNotFound)
+            return true;
+    }
+
+    if (glyphIsCOLRv1ColorGlyph(glyph))
+        return colrGlyphUsesForegroundColor(glyph);
+
+    return true;
+}
+
 Font::ComplexColorFormatGlyphs Font::ComplexColorFormatGlyphs::createWithNoRelevantTables()
 {
     return { false, 0 };
@@ -929,6 +1206,9 @@ bool FontBase::hasComplexColorFormatTables() const
     if (otSVGTable().table)
         return true;
 
+    if (hasCOLRv1Table())
+        return true;
+
 #if HAVE(CORE_TEXT_SBIX_IMAGE_SIZE_FUNCTIONS)
     if (auto sbixTableData = adoptCF(CTFontCopyTable(protect(ctFont()).get(), kCTFontTableSbix, kCTFontTableOptionNoOptions)))
         return true;
@@ -954,6 +1234,9 @@ Font::ComplexColorFormatGlyphs& FontBase::glyphsWithComplexColorFormat() const
 
 bool FontBase::glyphHasComplexColorFormat(Glyph glyphID) const
 {
+    if (glyphIsCOLRv1ColorGlyph(glyphID))
+        return true;
+
 #if HAVE(CORE_TEXT_GLYPHHASCOMPLEXCOLOR_FUNCTION)
     if (PAL::canLoad_CoreText_CTFontHasComplexColorFormatForGlyph())
         return PAL::softLink_CoreText_CTFontHasComplexColorFormatForGlyph(protect(ctFont()).get(), glyphID);
@@ -973,15 +1256,18 @@ bool FontBase::glyphHasComplexColorFormat(Glyph glyphID) const
     return false;
 }
 
-std::optional<BitVector> FontBase::findOTSVGGlyphs(std::span<const GlyphBufferGlyph> glyphs) const
+std::optional<BitVector> FontBase::findGlyphsRequiringImageBuffer(std::span<const GlyphBufferGlyph> glyphs) const
 {
-    auto table = otSVGTable().table;
-    if (!table)
+    auto svgTable = otSVGTable().table;
+    bool hasCOLRv1 = hasCOLRv1Table();
+    if (!svgTable && !hasCOLRv1)
         return { };
 
     std::optional<BitVector> result;
     for (size_t i = 0; i < glyphs.size(); ++i) {
-        if (PAL::softLinkOTSVGOTSVGTableGetDocumentIndexForGlyph(table, glyphs[i]) != kCFNotFound) {
+        bool requiresImageBuffer = (svgTable && PAL::softLinkOTSVGOTSVGTableGetDocumentIndexForGlyph(svgTable, glyphs[i]) != kCFNotFound)
+            || (hasCOLRv1 && glyphIsCOLRv1ColorGlyph(glyphs[i]));
+        if (requiresImageBuffer) {
             if (!result)
                 result = BitVector(glyphs.size());
             result.value().quickSet(i);

@@ -1,0 +1,9 @@
+Tests COLRv1 PaintGlyph clipping, PaintComposite(SRC_OVER), currentColor (paletteIndex 0xFFFF), mixed plain + COLRv1 runs, and HiDPI scaling on 2D canvas.
+PASS 1x A left bar is blue
+PASS 1x A bottom bar is blue
+PASS 1x A upper-right cutout is transparent (PaintGlyph clip preserved)
+PASS 1x C plain outline glyph is green
+PASS 1x B left bar uses currentColor green
+PASS 1x B upper-right cutout is transparent
+PASS 2x A left bar is blue
+PASS 2x A upper-right cutout is transparent

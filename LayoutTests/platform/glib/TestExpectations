@@ -1717,6 +1717,8 @@ imported/w3c/web-platform-tests/dom/events/scrolling/wheel-event-no-scroll-after
 #////////////////////////////////////////////////////////////////////////////////////////
 
 # Missing support for COLR/CPAL fonts.
+# Exact canvas pixel values are Core Text-specific.
+webkit.org/b/337117 fast/text/canvas-color-fonts/colrv1-mixed-run-and-canvas.html [ Skip ]
 webkit.org/b/218372 fast/text/canvas-color-fonts/stroke-color-shadow-COLR.html [ ImageOnlyFailure ]
 webkit.org/b/218372 fast/text/canvas-color-fonts/stroke-color-shadow-ctm-COLR.html [ ImageOnlyFailure ]
 webkit.org/b/218372 http/tests/canvas/color-fonts/ctm-sbix-2.html [ ImageOnlyFailure ]
