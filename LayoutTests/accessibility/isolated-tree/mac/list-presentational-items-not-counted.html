@@ -1,0 +1,56 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<ul id="list" role="list">
+    <li role="presentation">Cities (3)</li>
+    <li id="cork"><a href="#cork">Cork</a></li>
+    <li id="dublin"><a href="#dublin">Dublin</a></li>
+    <li id="london"><a href="#london">London</a></li>
+    <li role="none">Countries (2)</li>
+    <li id="ireland"><a href="#ireland">Ireland</a></li>
+    <li id="england"><a href="#england">England</a></li>
+</ul>
+
+<div id="generic-child-list" role="list">
+    <div id="generic">Generic</div>
+    <div id="role-item-1" role="listitem">First</div>
+    <div id="role-item-2" role="listitem">Second</div>
+</div>
+
+<div id="orphan" role="listitem">Orphan</div>
+
+<ul id="plain-list">
+    <li id="one">One</li>
+    <li id="two">Two</li>
+</ul>
+</div>
+
+<script>
+var output = "This test ensures that presentational list items don't count toward the position and set size of the list items.\n\n";
+
+function dumpPosition(id) {
+    const item = accessibilityController.accessibleElementById(id);
+    if (!item.isAttributeSupported("AXARIAPosInSet") || !item.isAttributeSupported("AXARIASetSize"))
+        return `${id}: no position\n`;
+    return `${id}: ${item.numberAttributeValue("AXARIAPosInSet")} of ${item.numberAttributeValue("AXARIASetSize")}\n`;
+}
+
+if (window.accessibilityController) {
+    for (const id of ["cork", "dublin", "london", "ireland", "england", "one", "two", "role-item-1", "role-item-2", "orphan"])
+        output += dumpPosition(id);
+    for (const id of ["list", "plain-list", "generic-child-list"]) {
+        const list = accessibilityController.accessibleElementById(id);
+        output += `${id}: ${list.isAttributeSupported("AXARIASetSize") ? list.numberAttributeValue("AXARIASetSize") : "no set size"}\n`;
+    }
+    document.getElementById("content").style.display = "none";
+    debug(output);
+}
+</script>
+</body>
+</html>

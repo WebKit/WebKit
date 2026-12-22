@@ -1,0 +1,20 @@
+This test ensures that presentational list items don't count toward the position and set size of the list items.
+
+cork: 1 of 5
+dublin: 2 of 5
+london: 3 of 5
+ireland: 4 of 5
+england: 5 of 5
+one: no position
+two: no position
+role-item-1: no position
+role-item-2: no position
+orphan: no position
+list: 5
+plain-list: no set size
+generic-child-list: no set size
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

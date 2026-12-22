@@ -343,8 +343,8 @@ private:
     bool supportsCurrent() const final { return boolAttributeValue(AXProperty::SupportsCurrent); }
     bool supportsKeyShortcuts() const final { return boolAttributeValue(AXProperty::SupportsKeyShortcuts); }
     String keyShortcuts() const final { return stringAttributeValue(AXProperty::KeyShortcuts); }
-    bool supportsSetSize() const final { return boolAttributeValue(AXProperty::SupportsSetSize); }
-    bool supportsPosInSet() const final { return boolAttributeValue(AXProperty::SupportsPosInSet); }
+    bool supportsSetSize() const final;
+    bool supportsPosInSet() const final;
     int setSize() const final;
     int posInSet() const final;
     bool supportsDropping() const final { return boolAttributeValue(AXProperty::SupportsDropping); }
