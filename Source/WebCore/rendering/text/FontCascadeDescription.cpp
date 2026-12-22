@@ -46,7 +46,7 @@ struct SameSizeAsFontCascadeDescription {
     FontSizeAdjust sizeAdjust;
     FontVariantAlternates alternates;
     AtomString string;
-    int16_t fontSelectionRequest[3];
+    FontSelectionRequest fontSelectionRequest;
     float size;
     unsigned bitfields1;
     unsigned bitfields2 : 22;
