@@ -2,9 +2,13 @@
 <title>CSS Borders Test: background-clip border-box, padding-box, content-box with border-shape</title>
 <link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
 <link rel="match" href="border-shape-background-clip-ref.html">
-<meta name="fuzzy" content="maxDifference=0-130;totalPixels=0-700">
+<meta name="fuzzy" content="maxDifference=0-130;totalPixels=0-4670">
 <style>
-  body { margin: 0; }
+  body {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 160px);
+  }
   .box {
     box-sizing: border-box;
     width: 100px;

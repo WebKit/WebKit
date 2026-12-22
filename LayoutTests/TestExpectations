@@ -6683,9 +6683,7 @@ webkit.org/b/277912 imported/w3c/web-platform-tests/css/css-backgrounds/backgrou
 webkit.org/b/277912 imported/w3c/web-platform-tests/css/css-backgrounds/background-clip/clip-border-area-border-shape.html [ ImageOnlyFailure ]
 
 webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-backdrop-filter.html [ ImageOnlyFailure ]
-webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-background-clip.html [ ImageOnlyFailure ]
 webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-border-style.html [ ImageOnlyFailure ]
-webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-filter-drop-shadow.html [ ImageOnlyFailure ]
 webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline-dashed.html [ ImageOnlyFailure ]
 webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline-dotted.html [ ImageOnlyFailure ]
 webkit.org/b/336854 imported/w3c/web-platform-tests/css/css-borders/border-shape/border-shape-outline-double-path.html [ ImageOnlyFailure ]
