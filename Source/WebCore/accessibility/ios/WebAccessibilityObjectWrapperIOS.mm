@@ -1047,7 +1047,7 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     if (!is<SVGElement>(backingObject->node()) || [[self accessibilityLabel] length])
         return NO;
 
-    return !!Accessibility::findAncestor(*backingObject, false, [](const auto& ancestor) {
+    return !!Accessibility::findAncestor(*backingObject, false, [](const auto& ancestor) -> bool {
         if (ancestor.role() != AccessibilityRole::Group && ancestor.role() != AccessibilityRole::TreeItem)
             return false;
         return [protect(ancestor.wrapper()) isSVGGroupElement];
