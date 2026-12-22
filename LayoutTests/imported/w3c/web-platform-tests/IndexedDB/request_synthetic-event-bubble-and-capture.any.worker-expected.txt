@@ -1,0 +1,7 @@
+
+PASS A synthetic bubbling event dispatched at a request should propagate through its transaction and connection
+PASS A synthetic non-bubbling event dispatched at a request should be captured by its transaction and connection
+PASS A synthetic bubbling event dispatched at a request should propagate through its transaction and connection after the transaction completes
+PASS A synthetic bubbling event dispatched at a transaction should propagate through its connection
+PASS A synthetic bubbling event dispatched at an open request after it succeeds should not propagate to the connection
+

@@ -96,7 +96,8 @@ public:
 
     NODELETE IDBTransaction* transaction() const;
     NODELETE IDBTransaction* transactionForBindings() const;
-    IDBTransaction* eventParent(const Event&) const;
+    // FIXME: The specification gives an open request no parent, but Chrome and Firefox use its upgrade transaction: https://github.com/w3c/IndexedDB/issues/522
+    IDBTransaction* eventParent(const Event&) const { return transactionForBindings(); }
     
     enum class ReadyState { Pending, Done };
     ReadyState readyState() const { return m_readyState; }
@@ -183,7 +184,6 @@ protected:
     // Consider adding protected helper functions and making these private.
     RefPtr<IDBTransaction> m_transaction;
     RefPtr<DOMException> m_domError;
-    WeakPtr<Event> m_openDatabaseSuccessEvent;
 
 private:
     IDBCursor* resultCursor();
