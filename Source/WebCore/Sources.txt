@@ -3309,6 +3309,7 @@ rendering/text/FontCascadeFonts.cpp
 rendering/text/FontSelector.cpp
 rendering/text/GlyphInkIntersections.cpp
 rendering/text/GlyphPainter.cpp
+rendering/text/SmallCapsSynthesis.cpp
 rendering/text/StringTruncator.cpp
 rendering/text/TextExpansion.cpp
 rendering/text/TextRun.cpp

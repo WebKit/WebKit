@@ -32,6 +32,7 @@
 #include "FontCascadeInlines.h"
 #include "FontInlines.h"
 #include "GlyphBuffer.h"
+#include "SmallCapsSynthesis.h"
 #include "TextRun.h"
 #include "TextShaper.h"
 #include <algorithm>
@@ -296,156 +297,72 @@ void ComplexTextController::collectComplexTextRuns()
         return characters;
     }();
 
-    auto fontVariantCaps = m_fontCascade.fontDescription().variantCaps();
-    bool dontSynthesizeSmallCaps = !m_fontCascade.fontDescription().hasAutoFontSynthesisSmallCaps();
-    bool engageAllSmallCapsProcessing = fontVariantCaps == FontVariantCaps::AllSmall || fontVariantCaps == FontVariantCaps::AllPetite;
-    bool engageSmallCapsProcessing = engageAllSmallCapsProcessing || fontVariantCaps == FontVariantCaps::Small || fontVariantCaps == FontVariantCaps::Petite;
+    SmallCapsSynthesis smallCapsSynthesis(m_fontCascade.fontDescription());
+    if (smallCapsSynthesis.isAllowed())
+        m_smallCapsBuffer.resize(m_end);
     auto shouldProcessTextSpacingTrim = !m_fontCascade.fontDescription().textSpacingTrim().isSpaceAll();
 
-    if (engageAllSmallCapsProcessing || engageSmallCapsProcessing)
-        m_smallCapsBuffer.resize(m_end);
-
-    unsigned currentIndex = 0;
-    unsigned indexOfFontTransition = 0;
-
-    RefPtr<const Font> font;
-    RefPtr<const Font> nextFont;
-    RefPtr<const Font> synthesizedFont;
-    RefPtr<const Font> smallSynthesizedFont;
-    RefPtr<const Font> halfWidthFont;
-
-    CachedTextBreakIterator graphemeClusterIterator(m_run.text(), { }, TextBreakIterator::CharacterMode { }, m_fontCascade.fontDescription().usedLocale().impl());
-
-    char32_t baseCharacter;
-    advanceByCombiningCharacterSequence(graphemeClusterIterator, currentIndex, baseCharacter);
-
-    // The clusters of the current font run that font selection matched by their precomposed character.
-    Vector<PrecomposedCluster> precomposedClusters;
-    std::optional<char32_t> clusterPrecomposedCharacter;
-
-    // We don't perform font fallback on the capitalized characters when small caps is synthesized.
-    // We may want to change this code to do so in the future; if we do, then the logic in initiateFontLoadingByAccessingGlyphDataIfApplicable()
-    // would need to be updated accordingly too.
-    nextFont = m_fontCascade.fontForCombiningCharacterSequence(baseOfString.first(currentIndex), clusterPrecomposedCharacter);
-
-    if (shouldProcessTextSpacingTrim && nextFont && !nextFont->isSystemFontFallbackPlaceholder()) {
-        TextSpacing::CharactersData charactersData = { .currentCharacter = baseCharacter, .currentCharacterClass = TextSpacing::characterClass(baseCharacter) };
-        halfWidthFont = TextSpacing::getHalfWidthFontIfNeeded(*nextFont, m_fontCascade.fontDescription().textSpacingTrim(), charactersData);
-        nextFont = halfWidthFont ? halfWidthFont : nextFont;
-    }
-
-    bool isSmallCaps = false;
-    bool nextIsSmallCaps = false;
-
-    // A small caps cluster is shaped capitalized, so it needs the capitalized cluster's precomposed character.
-    // When the font lacks one, the cluster is not shaped as small caps, and keeps the character font selection matched.
-    auto adjustPrecomposedCharacterForSmallCaps = [&](unsigned clusterStart, unsigned clusterEnd) {
-        if (!clusterPrecomposedCharacter || !nextIsSmallCaps)
+    struct Item {
+        RefPtr<const Font> font;
+        bool isSmallCaps { false };
+        unsigned start { 0 };
+        Vector<PrecomposedCluster> precomposedClusters;
+    };
+    Item item;
+    auto shapeItem = [&](unsigned end) {
+        if (item.start == end)
             return;
-        auto capitalizedCharacter = StringView { m_smallCapsBuffer.subspan(clusterStart, clusterEnd - clusterStart) }.precomposedCharacter();
-        if (capitalizedCharacter && smallSynthesizedFont->supportsCodePoint(*capitalizedCharacter))
-            clusterPrecomposedCharacter = capitalizedCharacter;
-        else
-            nextIsSmallCaps = false;
+        auto characters = item.isSmallCaps ? std::span<const char16_t> { m_smallCapsBuffer.span() } : baseOfString;
+        collectComplexTextRunsForCharacters(shaper, characters.subspan(item.start, end - item.start), item.start, item.font.get(), item.precomposedClusters);
     };
 
-    auto capitalizedBase = capitalized(baseCharacter);
-    if (shouldSynthesizeSmallCaps(dontSynthesizeSmallCaps, nextFont.get(), baseCharacter, capitalizedBase, fontVariantCaps, engageAllSmallCapsProcessing)) {
-        synthesizedFont = nextFont->noSynthesizableFeaturesFont();
-        smallSynthesizedFont = synthesizedFont->smallCapsFont(m_fontCascade.fontDescription());
-        char32_t characterToWrite = capitalizedBase ? capitalizedBase.value() : baseOfString[0];
-        unsigned characterIndex = 0;
-        U16_APPEND_UNSAFE(m_smallCapsBuffer, characterIndex, characterToWrite);
-        for (unsigned i = characterIndex; i < currentIndex; ++i)
-            m_smallCapsBuffer[i] = baseOfString[i];
-        nextIsSmallCaps = true;
-    }
+    CachedTextBreakIterator graphemeClusterIterator(m_run.text(), { }, TextBreakIterator::CharacterMode { }, m_fontCascade.fontDescription().usedLocale().impl());
+    for (unsigned clusterEnd = 0; clusterEnd < m_end;) {
+        unsigned clusterStart = clusterEnd;
+        char32_t baseCharacter;
+        advanceByCombiningCharacterSequence(graphemeClusterIterator, clusterEnd, baseCharacter);
+        unsigned clusterLength = clusterEnd - clusterStart;
 
-    adjustPrecomposedCharacterForSmallCaps(0, currentIndex);
-    if (clusterPrecomposedCharacter)
-        precomposedClusters.append({ 0, currentIndex, *clusterPrecomposedCharacter });
+        // Whether to synthesize small caps depends on the font, so it has to be chosen using the original characters.
+        std::optional<char32_t> precomposedCharacter;
+        RefPtr font = m_fontCascade.fontForCombiningCharacterSequence(baseOfString.subspan(clusterStart, clusterLength), precomposedCharacter);
 
-    while (currentIndex < m_end) {
-        font = nextFont.get();
-        isSmallCaps = nextIsSmallCaps;
-        auto previousIndex = currentIndex;
-        halfWidthFont = nullptr;
-
-        advanceByCombiningCharacterSequence(graphemeClusterIterator, currentIndex, baseCharacter);
-
-        if (synthesizedFont) {
-            if (auto capitalizedBase = capitalized(baseCharacter)) {
-                unsigned characterIndex = previousIndex;
-                U16_APPEND_UNSAFE(m_smallCapsBuffer, characterIndex, capitalizedBase.value());
-                for (unsigned i = characterIndex; i < currentIndex; ++i)
-                    m_smallCapsBuffer[i] = baseOfString[i];
-                nextIsSmallCaps = true;
-            } else {
-                if (engageAllSmallCapsProcessing) {
-                    for (unsigned i = previousIndex; i < currentIndex; ++i)
-                        m_smallCapsBuffer[i] = baseOfString[i];
-                }
-                nextIsSmallCaps = engageAllSmallCapsProcessing;
-            }
-        }
-
-        nextFont = m_fontCascade.fontForCombiningCharacterSequence(baseOfString.subspan(previousIndex, currentIndex - previousIndex), clusterPrecomposedCharacter);
-
-        if (shouldProcessTextSpacingTrim && nextFont && !nextFont->isSystemFontFallbackPlaceholder()) {
+        if (shouldProcessTextSpacingTrim && font && !font->isSystemFontFallbackPlaceholder()) {
             TextSpacing::CharactersData charactersData = { .currentCharacter = baseCharacter, .currentCharacterClass = TextSpacing::characterClass(baseCharacter) };
-            halfWidthFont = TextSpacing::getHalfWidthFontIfNeeded(*nextFont, m_fontCascade.fontDescription().textSpacingTrim(), charactersData);
-            nextFont = halfWidthFont ? halfWidthFont : nextFont;
+            if (RefPtr halfWidthFont = TextSpacing::getHalfWidthFontIfNeeded(*font, m_fontCascade.fontDescription().textSpacingTrim(), charactersData))
+                font = WTF::move(halfWidthFont);
         }
 
-        capitalizedBase = capitalized(baseCharacter);
-        if (!synthesizedFont && shouldSynthesizeSmallCaps(dontSynthesizeSmallCaps, nextFont.get(), baseCharacter, capitalizedBase, fontVariantCaps, engageAllSmallCapsProcessing)) {
-            // Rather than synthesize each character individually, we should synthesize the entire "run" if any character requires synthesis.
-            synthesizedFont = nextFont->noSynthesizableFeaturesFont();
-            smallSynthesizedFont = synthesizedFont->smallCapsFont(m_fontCascade.fontDescription());
-            nextIsSmallCaps = true;
-            currentIndex = indexOfFontTransition;
-            precomposedClusters.clear();
-            continue;
-        }
-
-        adjustPrecomposedCharacterForSmallCaps(previousIndex, currentIndex);
-
-        if (nextFont != font || nextIsSmallCaps != isSmallCaps) {
-            unsigned itemLength = previousIndex - indexOfFontTransition;
-            if (itemLength) {
-                unsigned itemStart = indexOfFontTransition;
-                if (synthesizedFont) {
-                    if (isSmallCaps)
-                        collectComplexTextRunsForCharacters(shaper, m_smallCapsBuffer.subspan(itemStart, itemLength), itemStart, smallSynthesizedFont.get(), precomposedClusters);
-                    else
-                        collectComplexTextRunsForCharacters(shaper, baseOfString.subspan(itemStart, itemLength), itemStart, synthesizedFont.get(), precomposedClusters);
-                } else
-                    collectComplexTextRunsForCharacters(shaper, baseOfString.subspan(itemStart, itemLength), itemStart, font.get(), precomposedClusters);
-                if (nextFont != font) {
-                    synthesizedFont = nullptr;
-                    smallSynthesizedFont = nullptr;
-                    nextIsSmallCaps = false;
-                }
+        smallCapsSynthesis.setCurrentCharacter(font, baseCharacter);
+        if (smallCapsSynthesis.isCurrentCharacterSmall()) {
+            auto cluster = m_smallCapsBuffer.mutableSpan().subspan(clusterStart, clusterLength);
+            memcpySpan(cluster, baseOfString.subspan(clusterStart, clusterLength));
+            if (auto capital = SmallCapsSynthesis::capitalIgnoringLanguageAndContext(baseCharacter)) {
+                unsigned index = 0;
+                U16_APPEND_UNSAFE(cluster, index, *capital);
             }
-            indexOfFontTransition = previousIndex;
+
+            // The font was only chosen because it has the precomposed character, so without a precomposed capital it may not be able to draw the cluster capitalized.
+            if (precomposedCharacter) {
+                auto capitalizedCharacter = StringView { cluster }.precomposedCharacter();
+                if (capitalizedCharacter && smallCapsSynthesis.fontForCurrentCharacter().supportsCodePoint(*capitalizedCharacter))
+                    precomposedCharacter = capitalizedCharacter;
+                else
+                    smallCapsSynthesis.makeCurrentCharacterFullSize();
+            }
         }
+        if (smallCapsSynthesis.isSynthesizing())
+            font = &smallCapsSynthesis.fontForCurrentCharacter();
 
-        if (clusterPrecomposedCharacter)
-            precomposedClusters.append({ previousIndex, currentIndex, *clusterPrecomposedCharacter });
+        bool isSmallCaps = smallCapsSynthesis.isCurrentCharacterSmall();
+        if (!clusterStart || font != item.font || isSmallCaps != item.isSmallCaps) {
+            shapeItem(clusterStart);
+            item = { WTF::move(font), isSmallCaps, clusterStart, { } };
+        }
+        if (precomposedCharacter)
+            item.precomposedClusters.append({ clusterStart, clusterEnd, *precomposedCharacter });
     }
-
-    ASSERT(m_end >= indexOfFontTransition);
-    unsigned itemLength = m_end - indexOfFontTransition;
-    if (itemLength) {
-        unsigned itemStart = indexOfFontTransition;
-        if (synthesizedFont) {
-            if (nextIsSmallCaps)
-                collectComplexTextRunsForCharacters(shaper, m_smallCapsBuffer.subspan(itemStart, itemLength), itemStart, smallSynthesizedFont.get(), precomposedClusters);
-            else
-                collectComplexTextRunsForCharacters(shaper, baseOfString.subspan(itemStart, itemLength), itemStart, synthesizedFont.get(), precomposedClusters);
-        } else
-            collectComplexTextRunsForCharacters(shaper, baseOfString.subspan(itemStart, itemLength), itemStart, nextFont.get(), precomposedClusters);
-    }
+    shapeItem(m_end);
 
     if (!m_run.ltr())
         m_complexTextRuns.reverse();

@@ -29,6 +29,7 @@
 #include "FontInlines.h"
 #include "GlyphBuffer.h"
 #include "Latin1TextIterator.h"
+#include "SmallCapsSynthesis.h"
 #include "SurrogatePairAwareTextIterator.h"
 #include "TextSpacing.h"
 #include <algorithm>
@@ -133,14 +134,6 @@ void WidthIterator::applyInitialAdvance(GlyphBuffer& glyphBuffer, GlyphBufferAdv
     }
 }
 
-static void resetGlyphBuffer(GlyphBuffer& glyphBuffer, GlyphBufferStringOffset index)
-{
-    ASSERT(std::cmp_greater_equal(index, 0));
-    auto unsignedIndex = static_cast<unsigned>(index);
-    ASSERT(unsignedIndex < glyphBuffer.size());
-    glyphBuffer.shrink(unsignedIndex);
-}
-
 static void addToGlyphBuffer(GlyphBuffer& glyphBuffer, Glyph glyph, const Font& font, float width, GlyphBufferStringOffset currentCharacterIndex, char32_t character)
 {
     glyphBuffer.add(glyph, font, width, currentCharacterIndex);
@@ -153,86 +146,19 @@ static void addToGlyphBuffer(GlyphBuffer& glyphBuffer, Glyph glyph, const Font& 
         glyphBuffer.add(0, font, 0, currentCharacterIndex + 1);
 }
 
-struct SmallCapsState {
-    RefPtr<const Font> font;
-    RefPtr<const Font> synthesizedFont;
-    RefPtr<const Font> smallSynthesizedFont;
-    bool isSmallCaps { false };
-    bool isLastSmallCaps { false };
-    bool shouldSynthesizeCharacter { false };
-
-    const FontVariantCaps fontVariantCaps { FontVariantCaps::Normal };
-    const bool dontSynthesizeSmallCaps { false };
-    const bool engageAllSmallCapsProcessing { false };
-
-    SmallCapsState(const FontCascadeDescription& fontDescription)
-        : fontVariantCaps { fontDescription.variantCaps() }
-        , dontSynthesizeSmallCaps { !fontDescription.hasAutoFontSynthesisSmallCaps() }
-        , engageAllSmallCapsProcessing { fontVariantCaps == FontVariantCaps::AllSmall || fontVariantCaps == FontVariantCaps::AllPetite }
-    {
-    }
-
-    void setSmallCapsData(const Font* font, const FontDescription& fontDescription)
-    {
-        ASSERT(font);
-        this->font = font;
-        synthesizedFont = font->noSynthesizableFeaturesFont();
-        smallSynthesizedFont = Ref { *synthesizedFont }->smallCapsFont(fontDescription);
-        isLastSmallCaps = isSmallCaps;
-        isSmallCaps = true;
-    }
-
-    void clear()
-    {
-        synthesizedFont = nullptr;
-        smallSynthesizedFont = nullptr;
-        isSmallCaps = false;
-    }
-
-    NODELETE void setIsSmallCaps(bool isSmallCaps)
-    {
-        isLastSmallCaps = this->isSmallCaps;
-        this->isSmallCaps = isSmallCaps;
-    }
-
-    NODELETE bool skipSmallCapsProcessing() const
-    {
-        return fontVariantCaps == FontVariantCaps::Normal;
-    }
-};
-
 struct AdvanceInternalState {
-    RefPtr<const Font> font;
-    RefPtr<const Font> lastFont;
-    // rangeFont and font are not necessarily the same, since small-caps might change the range fot for a synthesized font, or a small-caps-synthesized font.
-    RefPtr<const Font> rangeFont;
-    RefPtr<const Font> nextRangeFont;
+    RefPtr<const Font> rangeFont; // The font the range is drawn with, after any small caps synthesis.
     GlyphBuffer& glyphBuffer;
     unsigned lastGlyphCount { 0 };
     CharactersTreatedAsSpace charactersTreatedAsSpace;
     unsigned currentCharacterIndex { 0 };
-    unsigned indexOfFontTransition { 0 };
 
     AdvanceInternalState(GlyphBuffer& glyphBuffer, const Font& primaryFont, unsigned currentCharacterIndex)
-        : font { &primaryFont }
-        , lastFont { &primaryFont }
-        , rangeFont { &primaryFont }
-        , nextRangeFont { &primaryFont }
+        : rangeFont { &primaryFont }
         , glyphBuffer { glyphBuffer }
         , lastGlyphCount { glyphBuffer.size() }
         , currentCharacterIndex { currentCharacterIndex }
-        , indexOfFontTransition { currentCharacterIndex }
     {
-    }
-
-    NODELETE bool fontChanged() const
-    {
-        return font != lastFont;
-    }
-
-    void updateFont(const Font* newFont)
-    {
-        lastFont = std::exchange(font, newFont);
     }
 };
 
@@ -260,62 +186,7 @@ void WidthIterator::commitIgnorable(char32_t characterToWrite, AdvanceInternalSt
 {
     commitCurrentFontRange(advanceInternalState);
     addToGlyphBuffer(advanceInternalState.glyphBuffer, deletedGlyph, primaryFont, 0, advanceInternalState.currentCharacterIndex, characterToWrite);
-    advanceInternalState.updateFont(&primaryFont);
-}
-
-NODELETE static const Font* fontForRange(const Font* font, const SmallCapsState& smallCapsData, bool isSmallCaps)
-{
-    if (!smallCapsData.synthesizedFont)
-        return font;
-    return isSmallCaps ? smallCapsData.smallSynthesizedFont.get() : smallCapsData.synthesizedFont.get();
-}
-
-void WidthIterator::startNewFontRangeIfNeeded(AdvanceInternalState& advanceInternalState, SmallCapsState& smallCapsState, const FontCascadeDescription& fontDescription)
-{
-    // New range is needed if there is a font change or "small caps" status change.
-    if (advanceInternalState.fontChanged() || smallCapsState.isSmallCaps != smallCapsState.isLastSmallCaps) {
-        commitCurrentFontRange(advanceInternalState);
-
-        if (!smallCapsState.skipSmallCapsProcessing()) {
-            if (advanceInternalState.fontChanged())
-                smallCapsState.clear();
-            if (smallCapsState.shouldSynthesizeCharacter)
-                smallCapsState.setSmallCapsData(protect(advanceInternalState.font).get(), fontDescription);
-        }
-
-        advanceInternalState.nextRangeFont = fontForRange(advanceInternalState.font.get(), smallCapsState, smallCapsState.isSmallCaps);
-        advanceInternalState.indexOfFontTransition = advanceInternalState.currentCharacterIndex;
-    }
-}
-
-template <typename TextIterator>
-static bool resetFontRangeIfNeeded(AdvanceInternalState& advanceInternalState, SmallCapsState& smallCapsState, const FontCascadeDescription& fontDescription, TextIterator& textIterator)
-{
-    if (smallCapsState.skipSmallCapsProcessing())
-        return false;
-
-    if (!smallCapsState.synthesizedFont && smallCapsState.shouldSynthesizeCharacter) {
-        // Rather than synthesize each character individually, we should synthesize the entire "run" if any character requires synthesis.
-        smallCapsState.setSmallCapsData(protect(advanceInternalState.font).get(), fontDescription);
-        textIterator.reset(advanceInternalState.indexOfFontTransition);
-        resetGlyphBuffer(advanceInternalState.glyphBuffer, advanceInternalState.lastGlyphCount);
-        return true;
-    }
-    return false;
-}
-
-NODELETE static void updateCharacterAndSmallCapsIfNeeded(SmallCapsState& smallCapsState, std::optional<char32_t> capitalizedCharacter, char32_t& characterToWrite)
-{
-    if (smallCapsState.skipSmallCapsProcessing())
-        return;
-
-    if (smallCapsState.synthesizedFont || smallCapsState.shouldSynthesizeCharacter) {
-        if (capitalizedCharacter) {
-            smallCapsState.setIsSmallCaps(true);
-            characterToWrite = capitalizedCharacter.value();
-        } else
-            smallCapsState.setIsSmallCaps(smallCapsState.engageAllSmallCapsProcessing);
-    }
+    advanceInternalState.rangeFont = &primaryFont;
 }
 
 static RefPtr<Font> applyTextSpacingTrimIfNeeded(GlyphData& glyphData, char32_t character, TextSpacingTrim textSpacingTrim)
@@ -354,7 +225,7 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
     auto& fontDescription = m_fontCascade.fontDescription();
     Ref primaryFont = m_fontCascade.primaryFont();
     AdvanceInternalState advanceInternalState(glyphBuffer, primaryFont, textIterator.currentIndex());
-    SmallCapsState smallCapsState(fontDescription);
+    SmallCapsSynthesis smallCapsSynthesis(fontDescription);
 
     char32_t character = 0;
     float width = 0;
@@ -370,7 +241,6 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
             m_lastCharacterIndex = advanceInternalState.currentCharacterIndex;
         bool isDefaultIgnorable = isDefaultIgnorableCodePoint(character);
 
-        auto capitalizedCharacter = capitalized(character);
         char32_t characterToWrite = character;
 
         auto advanceToNextCharacter = [&] {
@@ -386,21 +256,24 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
 
         RefPtr halfWidthFont = applyTextSpacingTrimIfNeeded(glyphData, character, fontDescription.textSpacingTrim());
 
-        advanceInternalState.updateFont(glyphData.font ? protect(glyphData.font).get() : primaryFont.ptr());
-        smallCapsState.shouldSynthesizeCharacter = shouldSynthesizeSmallCaps(smallCapsState.dontSynthesizeSmallCaps, advanceInternalState.font.get(), character, capitalizedCharacter, smallCapsState.fontVariantCaps, smallCapsState.engageAllSmallCapsProcessing);
-        updateCharacterAndSmallCapsIfNeeded(smallCapsState, capitalizedCharacter, characterToWrite);
+        RefPtr font = glyphData.font ? glyphData.font.get() : primaryFont.ptr();
+        smallCapsSynthesis.setCurrentCharacter(font, character);
+        if (smallCapsSynthesis.isSynthesizing())
+            font = &smallCapsSynthesis.fontForCurrentCharacter();
+        if (smallCapsSynthesis.isCurrentCharacterSmall())
+            characterToWrite = SmallCapsSynthesis::capitalIgnoringLanguageAndContext(character).value_or(character);
 
-        advanceInternalState.rangeFont = fontForRange(advanceInternalState.lastFont.get(), smallCapsState, smallCapsState.isLastSmallCaps);
-        startNewFontRangeIfNeeded(advanceInternalState, smallCapsState, fontDescription);
-        if (resetFontRangeIfNeeded(advanceInternalState, smallCapsState, fontDescription, textIterator))
-            continue;
+        if (font != advanceInternalState.rangeFont) {
+            commitCurrentFontRange(advanceInternalState);
+            advanceInternalState.rangeFont = WTF::move(font);
+        }
 
         if (rtl())
             characterToWrite = TextRenderingPolicies::mirrorCharacterIfNeeded(characterToWrite);
 
         Glyph glyph = glyphData.glyph;
-        if (glyphData.font.get() != advanceInternalState.nextRangeFont || character != characterToWrite)
-            glyph = Ref { *advanceInternalState.nextRangeFont }->glyphForCharacter(characterToWrite);
+        if (glyphData.font.get() != advanceInternalState.rangeFont || character != characterToWrite)
+            glyph = Ref { *advanceInternalState.rangeFont }->glyphForCharacter(characterToWrite);
 
         bool isIgnorable = !glyph && isDefaultIgnorable;
         if (isIgnorable) {
@@ -409,7 +282,7 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
             continue;
         }
 
-        Ref currentRangeFont = *advanceInternalState.nextRangeFont;
+        Ref currentRangeFont = *advanceInternalState.rangeFont;
 
         width = currentRangeFont->widthForGlyph(glyph);
 
@@ -427,7 +300,6 @@ inline void WidthIterator::advanceInternal(TextIterator& textIterator, GlyphBuff
 
         m_runWidthSoFar += width;
     }
-    advanceInternalState.rangeFont = advanceInternalState.nextRangeFont;
     commitCurrentFontRange(advanceInternalState);
 }
 

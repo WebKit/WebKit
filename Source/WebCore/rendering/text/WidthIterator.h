@@ -43,7 +43,6 @@ struct GlyphData;
 struct GlyphIndexRange;
 struct OriginalAdvancesForCharacterTreatedAsSpace;
 struct AdvanceInternalState;
-struct SmallCapsState;
 
 namespace TextSpacing {
 enum class CharacterClass : uint8_t;
@@ -83,7 +82,6 @@ private:
     ApplyFontTransformsResult applyFontTransforms(GlyphBuffer&, unsigned lastGlyphCount, const Font&, CharactersTreatedAsSpace&);
     void commitCurrentFontRange(AdvanceInternalState&);
     void commitIgnorable(char32_t characterToWrite, AdvanceInternalState&, const Font& primaryFont);
-    void startNewFontRangeIfNeeded(AdvanceInternalState&, SmallCapsState&, const FontCascadeDescription&);
     NODELETE void applyInitialAdvance(GlyphBuffer&, GlyphBufferAdvance initialAdvance, unsigned lastGlyphCount);
 
     NODELETE void applyHorizontalGlyphStretch(GlyphBuffer&, unsigned glyphBufferStartIndex);

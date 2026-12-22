@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>CSS Reference: small caps start with the first letter in each font</title>
+<style>
+@font-face {
+    font-family: "OnlyA";
+    src: url("/fonts/Ahem.ttf");
+    unicode-range: U+61;
+}
+@font-face {
+    font-family: "HasSmallCaps";
+    src: url("support/fonts/LinLibertine_Re-4.7.5.woff");
+}
+@font-face {
+    font-family: "NoSmallCaps";
+    src: url("/fonts/Lato-Medium.ttf");
+}
+div {
+    font-size: 50px;
+    font-variant-caps: small-caps;
+}
+</style>
+<p>Test passes if, in each line, the letters after the black box are all small capitals.</p>
+<div style="font-family: OnlyA, HasSmallCaps"><span>a</span><span>bcd</span></div>
+<div style="font-family: OnlyA, NoSmallCaps"><span>a</span><span>bcd</span></div>
+<div style="font-family: OnlyA, HasSmallCaps"><span>a</span><span>bcde&#x301;</span></div>
+<div style="font-family: OnlyA, NoSmallCaps"><span>a</span><span>bcde&#x301;</span></div>
+<div style="font-family: OnlyA, NoSmallCaps"><span>a</span><span>b&#x301;</span></div>
