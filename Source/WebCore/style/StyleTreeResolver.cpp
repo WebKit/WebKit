@@ -259,8 +259,29 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
     return resolvedStyle;
 }
 
+inline void TreeResolver::removePositionOptionsForSubtree(const Element& subtreeRoot)
+{
+    m_positionOptions.removeIf([&subtreeRoot](const auto& kv) {
+        auto styleable = kv.key.styleable();
+        return !styleable || styleable->element->isComposedTreeDescendantOf(subtreeRoot);
+    });
+}
+
 void TreeResolver::resetStyleForNonRenderedDescendants(Element& subtreeRoot)
 {
+    // Invalidation marks composed tree ancestors, except slots, so without childNeedsStyleRecalc there's nothing to reset.
+    if (!subtreeRoot.childNeedsStyleRecalc() && !is<HTMLSlotElement>(subtreeRoot)) {
+        ASSERT([&] {
+            for (auto& descendant : composedTreeDescendants(subtreeRoot)) {
+                if (is<Element>(descendant) && descendant.needsStyleRecalc())
+                    return false;
+            }
+            return true;
+        }());
+        removePositionOptionsForSubtree(subtreeRoot);
+        return;
+    }
+
     auto descendants = composedTreeDescendants(subtreeRoot);
     for (auto it = descendants.begin(); it != descendants.end();) {
         if (RefPtr element = dynamicDowncast<Element>(*it)) {
@@ -272,17 +293,14 @@ void TreeResolver::resetStyleForNonRenderedDescendants(Element& subtreeRoot)
             }
         }
 
-        if (it->childNeedsStyleRecalc()) {
+        if (it->childNeedsStyleRecalc() || is<HTMLSlotElement>(*it)) {
             it->clearChildNeedsStyleRecalc();
             it.traverseNext();
         } else
             it.traverseNextSkippingChildren();
     }
 
-    m_positionOptions.removeIf([&subtreeRoot] (const auto& kv) {
-        auto styleable = kv.key.styleable();
-        return !styleable || styleable->element->isComposedTreeDescendantOf(subtreeRoot);
-    });
+    removePositionOptionsForSubtree(subtreeRoot);
 
     subtreeRoot.clearChildNeedsStyleRecalc();
 }
@@ -1515,6 +1533,12 @@ void TreeResolver::resolveComposedTree()
         };
 
         if (isTooDeepToRender()) {
+            // Don't leave a dirty element under ancestors whose childNeedsStyleRecalc gets cleared.
+            if (element->needsStyleRecalc()) {
+                element->resetComputedStyle();
+                element->resetStyleRelations();
+                element->setHasValidStyle();
+            }
             resetStyleForNonRenderedDescendants(element.get());
             it.traverseNextSkippingChildren();
             continue;
@@ -1571,7 +1595,7 @@ void TreeResolver::resolveComposedTree()
             clearNeedsStyleResolution(element.get());
         }
 
-        if (!style)
+        if (!style || (style->display() == DisplayType::None && !element->rendererIsNeeded(*style)))
             resetStyleForNonRenderedDescendants(element.get());
 
         auto queryContainerAction = updateStateForQueryContainer(element.get(), style, descendantsToResolve);
