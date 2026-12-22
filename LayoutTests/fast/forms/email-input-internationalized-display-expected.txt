@@ -1,0 +1,37 @@
+Tests that email inputs display internationalized domains in Unicode, while their value contains the ASCII form. See https://github.com/whatwg/html/pull/13481.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+A value from the content attribute should be displayed in Unicode:
+PASS input.value is "Zoë@xn--bcher-kva.example"
+PASS visibleText(input) is "Zoë@bücher.example"
+
+A value set from script should be displayed in Unicode:
+PASS input.value is "a@xn--bcher-kva.example"
+PASS visibleText(input) is "a@bücher.example"
+PASS input.value is "用户@xn--fsqu00a.xn--0zwm56d"
+PASS visibleText(input) is "用户@例子.测试"
+
+What the user typed should remain displayed, whether ASCII or not:
+PASS visibleText(input) is "a@xn--bcher-kva.example"
+PASS input.value is "a@xn--bcher-kva.example"
+PASS visibleText(input) is "a@BÜCHER.example"
+
+Setting the value from script afterwards should display it in Unicode:
+PASS visibleText(input) is "a@bücher.example"
+
+Domains that the URL display policy does not allow should be displayed in ASCII:
+PASS visibleText(input) is "a@xn--pple-43d.com"
+PASS visibleText(input) is "a@пример.рф"
+
+Each address should be displayed in Unicode with multiple:
+PASS input.value is "a@xn--bcher-kva.example,b@xn--tda.de,c@xn--a"
+PASS visibleText(input) is "a@bücher.example,b@ü.de,c@xn--a"
+
+An invalid address should be displayed as is:
+PASS visibleText(input) is "a@xn--a"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

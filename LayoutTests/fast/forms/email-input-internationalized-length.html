@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<p id="description"></p>
+<div id="console"></div>
+<script>
+description('Tests how maxlength and minlength apply to email addresses with an internationalized domain, whose value contains the ASCII form of the domain. See https://github.com/whatwg/html/pull/13481.');
+
+function createEmailInput()
+{
+    var input = document.createElement('input');
+    input.type = 'email';
+    document.body.appendChild(input);
+    input.focus();
+    return input;
+}
+
+function typeText(text)
+{
+    for (var character of text)
+        document.execCommand('insertText', false, character);
+}
+
+function pasteText(text)
+{
+    document.execCommand('insertText', false, text);
+}
+
+function visibleText(input)
+{
+    input.select();
+    var text = getSelection().toString();
+    getSelection().collapseToEnd();
+    return text;
+}
+
+var input;
+
+debug('Typing a@bücher.example with maxlength=23 should fit, as its value is 23 characters:');
+input = createEmailInput();
+input.maxLength = 23;
+typeText('a@bücher.example');
+shouldBeEqualToString('visibleText(input)', 'a@bücher.example');
+shouldBeEqualToString('input.value', 'a@xn--bcher-kva.example');
+shouldBeFalse('input.validity.tooLong');
+
+debug('');
+debug('Typing more should have no effect, although only 16 characters are visible:');
+typeText('x');
+shouldBeEqualToString('visibleText(input)', 'a@bücher.example');
+shouldBeEqualToString('input.value', 'a@xn--bcher-kva.example');
+
+debug('');
+debug('With maxlength=24, typing ü at the end should have no effect, as the ASCII form of the last label would be too long:');
+input = createEmailInput();
+input.maxLength = 24;
+typeText('a@bücher.example');
+typeText('ü');
+shouldBeEqualToString('visibleText(input)', 'a@bücher.example');
+shouldBeEqualToString('input.value', 'a@xn--bcher-kva.example');
+
+debug('');
+debug('Typing ü before the domain should add one character to the value:');
+input.select();
+getSelection().collapseToStart();
+typeText('ü');
+shouldBeEqualToString('visibleText(input)', 'üa@bücher.example');
+shouldBeEqualToString('input.value', 'üa@xn--bcher-kva.example');
+shouldBeFalse('input.validity.tooLong');
+
+debug('');
+debug('Typing a@bücher.example with maxlength=22 should stop before the last character:');
+input = createEmailInput();
+input.maxLength = 22;
+typeText('a@bücher.example');
+shouldBeEqualToString('visibleText(input)', 'a@bücher.exampl');
+shouldBeEqualToString('input.value', 'a@xn--bcher-kva.exampl');
+shouldBeFalse('input.validity.tooLong');
+
+debug('');
+debug('Pasting a@bücher.example with maxlength=22 should insert all but the last character:');
+input = createEmailInput();
+input.maxLength = 22;
+pasteText('a@bücher.example');
+shouldBeEqualToString('visibleText(input)', 'a@bücher.exampl');
+shouldBeEqualToString('input.value', 'a@xn--bcher-kva.exampl');
+shouldBeFalse('input.validity.tooLong');
+
+debug('');
+debug('Typing a@ü.de,b@ü.de with multiple and maxlength=24 should stop before the last character:');
+input = createEmailInput();
+input.multiple = true;
+input.maxLength = 24;
+typeText('a@ü.de,b@ü.de');
+shouldBeEqualToString('visibleText(input)', 'a@ü.de,b@ü.d');
+shouldBeEqualToString('input.value', 'a@xn--tda.de,b@xn--tda.d');
+shouldBeFalse('input.validity.tooLong');
+
+debug('');
+debug('Typing a@bü.de with minlength=10 should not be too short, as its value is 14 characters:');
+input = createEmailInput();
+input.minLength = 10;
+typeText('a@bü.de');
+shouldBeEqualToString('visibleText(input)', 'a@bü.de');
+shouldBeEqualToString('input.value', 'a@xn--b-eha.de');
+shouldBeFalse('input.validity.tooShort');
+
+debug('');
+debug('Setting the value from script should display its domain in Unicode:');
+input.value = input.value;
+shouldBeEqualToString('visibleText(input)', 'a@bü.de');
+</script>
+</body>
+</html>

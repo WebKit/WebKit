@@ -344,11 +344,16 @@ ALWAYS_INLINE bool URLParser::isForbiddenHostCodePoint(CharacterType character)
     return WTF::isForbiddenHostCodePoint(character);
 }
 
+ALWAYS_INLINE static bool isForbiddenDomainCodePoint(char32_t character)
+{
+    return character <= 0x7F && characterClassTable[character] & ForbiddenDomain;
+}
+
 template<typename CharacterType>
 ALWAYS_INLINE bool URLParser::isForbiddenDomainCodePoint(CharacterType character)
 {
     ASSERT(m_urlIsSpecial);
-    return character <= 0x7F && characterClassTable[character] & ForbiddenDomain;
+    return WTF::isForbiddenDomainCodePoint(character);
 }
 
 ALWAYS_INLINE static constexpr bool shouldPercentEncodeQueryByte(uint8_t byte, bool urlIsSpecial)
@@ -2643,58 +2648,87 @@ void URLParser::addNonSpecialDotSlash()
     m_url.m_queryEnd += 2;
 }
 
-template<typename CharacterType> std::optional<URLParser::Latin1Buffer> URLParser::domainToASCII(StringImpl& domain, const CodePointIterator<CharacterType>& iteratorForSyntaxViolationPosition)
-{
-    Latin1Buffer ascii;
-    if (domain.containsOnlyASCII()) {
-        size_t length = domain.length();
-        if (domain.is8Bit()) {
-            auto characters = domain.span8();
-            ascii.appendUsingFunctor(length, [&](size_t i) {
-                if (isASCIIUpper(characters[i])) [[unlikely]]
-                    syntaxViolation(iteratorForSyntaxViolationPosition);
-                return toASCIILower(characters[i]);
-            });
-        } else {
-            auto characters = domain.span16();
-            ascii.appendUsingFunctor(length, [&](size_t i) {
-                if (isASCIIUpper(characters[i])) [[unlikely]]
-                    syntaxViolation(iteratorForSyntaxViolationPosition);
-                return toASCIILower(characters[i]);
-            });
-        }
-        return ascii;
-    }
+static constexpr uint32_t internationalDomainNameTranscoderOptions = UIDNA_CHECK_BIDI | UIDNA_CHECK_CONTEXTJ | UIDNA_NONTRANSITIONAL_TO_UNICODE | UIDNA_NONTRANSITIONAL_TO_ASCII;
 
+static UIDNA* createInternationalDomainNameTranscoder(uint32_t options)
+{
+    UErrorCode error = U_ZERO_ERROR;
+    auto* encoder = uidna_openUTS46(options, &error);
+    if (U_FAILURE(error)) [[unlikely]]
+        CRASH_WITH_INFO(error);
+    RELEASE_ASSERT(encoder);
+    return encoder;
+}
+
+static const UIDNA& strictInternationalDomainNameTranscoder()
+{
+    static UIDNA* encoder = createInternationalDomainNameTranscoder(internationalDomainNameTranscoderOptions | UIDNA_USE_STD3_RULES);
+    return *encoder;
+}
+
+template<typename Buffer>
+static void appendASCIILowercase(Buffer& buffer, StringView string)
+{
+    auto append = [&](auto characters) {
+        buffer.appendUsingFunctor(characters.size(), [&](size_t i) {
+            return toASCIILower(characters[i]);
+        });
+    };
+    if (string.is8Bit())
+        append(string.span8());
+    else
+        append(string.span16());
+}
+
+// https://url.spec.whatwg.org/#domain-parser-toascii
+bool URLParser::domainParserToASCII(StringView domain, BeStrict beStrict, Latin1Buffer& ascii)
+{
     std::array<char16_t, hostnameBufferLength> hostnameBuffer;
     UErrorCode error = U_ZERO_ERROR;
     UIDNAInfo processingDetails = UIDNA_INFO_INITIALIZER;
-    size_t numCharactersConverted = uidna_nameToASCII(&internationalDomainNameTranscoder(), StringView(domain).upconvertedCharacters(), domain.length(), hostnameBuffer.data(), hostnameBufferLength, &processingDetails, &error);
+    auto& transcoder = beStrict == BeStrict::Yes ? strictInternationalDomainNameTranscoder() : internationalDomainNameTranscoder();
+    int32_t numCharactersConverted = uidna_nameToASCII(&transcoder, domain.upconvertedCharacters(), domain.length(), hostnameBuffer.data(), hostnameBufferLength, &processingDetails, &error);
+    int allowedErrors = beStrict == BeStrict::Yes ? 0 : allowedNameToASCIIErrors;
+    if (U_FAILURE(error) || (processingDetails.errors & ~allowedErrors) || numCharactersConverted <= 0)
+        return false;
 
-    if (U_SUCCESS(error) && !(processingDetails.errors & ~allowedNameToASCIIErrors) && numCharactersConverted) {
+    auto result = std::span<const char16_t> { hostnameBuffer }.first(numCharactersConverted);
+    // ICU does not report an error for an empty root label, but VerifyDnsLength does not allow it.
+    if (beStrict == BeStrict::Yes && result.back() == '.')
+        return false;
 #if ASSERT_ENABLED
-        for (size_t i = 0; i < numCharactersConverted; ++i) {
-            ASSERT(isASCII(hostnameBuffer[i]));
-            ASSERT(!isASCIIUpper(hostnameBuffer[i]));
-        }
-#else
-        UNUSED_PARAM(numCharactersConverted);
-#endif // ASSERT_ENABLED
-        ascii.append(std::span { hostnameBuffer }.first(numCharactersConverted));
-        if (domain != StringView(ascii.span()))
-            syntaxViolation(iteratorForSyntaxViolationPosition);
-        return ascii;
+    for (auto character : result) {
+        ASSERT(isASCII(character));
+        ASSERT(!isASCIIUpper(character));
     }
-    return std::nullopt;
+#endif
+    ascii.append(result);
+    return true;
 }
 
-bool URLParser::hasForbiddenHostCodePoint(const URLParser::Latin1Buffer& asciiDomain)
+// The domain parser: https://url.spec.whatwg.org/#concept-domain-to-ascii
+bool URLParser::parseDomain(StringView domain, BeStrict beStrict, Latin1Buffer& ascii)
 {
-    for (auto character : asciiDomain) {
-        if (isForbiddenDomainCodePoint(character))
-            return true;
-    }
-    return false;
+    ASSERT(ascii.isEmpty());
+    if (beStrict == BeStrict::Yes)
+        return domainParserToASCII(domain, BeStrict::Yes, ascii);
+
+    if (domain.containsOnlyASCII())
+        appendASCIILowercase(ascii, domain);
+    else if (!domainParserToASCII(domain, BeStrict::No, ascii))
+        return false;
+
+    return !ascii.isEmpty() && !ascii.containsIf([](auto character) {
+        return WTF::isForbiddenDomainCodePoint(character);
+    });
+}
+
+std::optional<String> URLParser::parseDomain(StringView domain, BeStrict beStrict)
+{
+    Latin1Buffer ascii;
+    if (!parseDomain(domain, beStrict, ascii))
+        return std::nullopt;
+    return String { ascii.span() };
 }
 
 template<typename CharacterType>
@@ -2753,7 +2787,7 @@ bool URLParser::parsePort(CodePointIterator<CharacterType>& iterator)
     return true;
 }
 
-static bool dnsNameEndsInNumber(StringView name)
+bool URLParser::endsInANumber(StringView name)
 {
     // https://url.spec.whatwg.org/#ends-in-a-number-checker
     auto containsOctalDecimalOrHexNumber = [] (StringView segment) {
@@ -2865,7 +2899,7 @@ auto URLParser::parseHostAndPort(CodePointIterator<CharacterType> iterator) -> H
         }
         m_url.m_hostEnd = currentPosition(iterator);
         auto hostStart = m_url.hostStart();
-        if (dnsNameEndsInNumber(parsedDataView(hostStart, m_url.m_hostEnd - hostStart))) [[unlikely]]
+        if (endsInANumber(parsedDataView(hostStart, m_url.m_hostEnd - hostStart))) [[unlikely]]
             return HostParsingResult::InvalidHost;
         if (!hostIterator.atEnd())
             return parsePort(hostIterator) ? HostParsingResult::DNSNameWithPort : HostParsingResult::InvalidHost;
@@ -2900,10 +2934,11 @@ auto URLParser::parseHostAndPort(CodePointIterator<CharacterType> iterator) -> H
         return HostParsingResult::InvalidHost;
     if (domain != StringView(percentDecoded.span()))
         syntaxViolation(hostBegin);
-    auto asciiDomain = domainToASCII(*domain.get(), hostBegin);
-    if (!asciiDomain || hasForbiddenHostCodePoint(asciiDomain.value()))
+    Latin1Buffer asciiDomainValue;
+    if (!parseDomain(*domain, BeStrict::No, asciiDomainValue))
         return HostParsingResult::InvalidHost;
-    Latin1Buffer& asciiDomainValue = asciiDomain.value();
+    if (StringView(*domain) != StringView(asciiDomainValue.span()))
+        syntaxViolation(hostBegin);
 
     auto address = parseIPv4Host<CharacterType, Latin1Character>(hostBegin, asciiDomainValue.span());
     if (address) {
@@ -2921,7 +2956,7 @@ auto URLParser::parseHostAndPort(CodePointIterator<CharacterType> iterator) -> H
     appendToASCIIBuffer(asciiDomainValue.span());
     m_url.m_hostEnd = currentPosition(iterator);
     auto hostStart = m_url.hostStart();
-    if (dnsNameEndsInNumber(parsedDataView(hostStart, m_url.m_hostEnd - hostStart))) [[unlikely]]
+    if (endsInANumber(parsedDataView(hostStart, m_url.m_hostEnd - hostStart))) [[unlikely]]
         return HostParsingResult::InvalidHost;
     if (!iterator.atEnd())
         return parsePort(iterator) ? HostParsingResult::DNSNameWithPort : HostParsingResult::InvalidHost;
@@ -3009,14 +3044,7 @@ RefPtr<StringImpl> URLParser::serialize(const URLEncodedForm& tuples)
 
 const UIDNA& URLParser::internationalDomainNameTranscoder()
 {
-    static UIDNA* encoder = [] {
-        UErrorCode error = U_ZERO_ERROR;
-        auto* encoder = uidna_openUTS46(UIDNA_CHECK_BIDI | UIDNA_CHECK_CONTEXTJ | UIDNA_NONTRANSITIONAL_TO_UNICODE | UIDNA_NONTRANSITIONAL_TO_ASCII, &error);
-        if (U_FAILURE(error)) [[unlikely]]
-            CRASH_WITH_INFO(error);
-        RELEASE_ASSERT(encoder);
-        return encoder;
-    }();
+    static UIDNA* encoder = createInternationalDomainNameTranscoder(internationalDomainNameTranscoderOptions);
     return *encoder;
 }
 
