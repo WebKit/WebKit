@@ -21,7 +21,6 @@
 #include "config.h"
 #include "WebViewTest.h"
 
-#include <WebKitWebViewInternal.h>
 #include <wtf/URL.h>
 #include <wtf/glib/GLibExtras.h>
 
@@ -397,11 +396,20 @@ JSCValue* WebViewTest::runAsyncJavaScriptFunctionInWorldAndWaitUntilFinished(con
     return m_javascriptResult.get();
 }
 
-JSCValue* WebViewTest::runJavaScriptWithoutForcedUserGesturesAndWaitUntilFinished(const char* javascript, GError** error)
+JSCValue* WebViewTest::runJavaScriptWithoutUserGestureAndWaitUntilFinished(const char* javascript, GError** error)
 {
     m_javascriptResult = nullptr;
     m_javascriptError = error;
-    webkitWebViewRunJavascriptWithoutForcedUserGestures(m_webView.get(), javascript, nullptr, reinterpret_cast<GAsyncReadyCallback>(runJavaScriptReadyCallback), this);
+    webkit_web_view_evaluate_javascript_without_user_gesture(m_webView.get(), javascript, -1, nullptr, nullptr, nullptr, reinterpret_cast<GAsyncReadyCallback>(runJavaScriptReadyCallback), this);
+    g_main_loop_run(m_mainLoop);
+    return m_javascriptResult.get();
+}
+
+JSCValue* WebViewTest::runAsyncJavaScriptFunctionWithoutUserGestureAndWaitUntilFinished(const char* body, GVariant* arguments, const char* world, GError** error)
+{
+    m_javascriptResult = nullptr;
+    m_javascriptError = error;
+    webkit_web_view_call_async_javascript_function_without_user_gesture(m_webView.get(), body, -1, arguments, world, nullptr, nullptr, reinterpret_cast<GAsyncReadyCallback>(runAsyncJavaScriptFunctionInWorldReadyCallback), this);
     g_main_loop_run(m_mainLoop);
     return m_javascriptResult.get();
 }

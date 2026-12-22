@@ -141,7 +141,7 @@ public:
 
     bool runJSAndWaitForAutoPlayed(const char* script)
     {
-        runJavaScriptWithoutForcedUserGesturesAndWaitUntilFinished(script, nullptr);
+        runJavaScriptWithoutUserGestureAndWaitUntilFinished(script, nullptr);
 
         // Spin until autoplay status is reported, the run JS API can
         // complete its main loop before the promises in autoplay-check fire.

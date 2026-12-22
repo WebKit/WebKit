@@ -671,6 +671,16 @@ webkit_web_view_evaluate_javascript                  (WebKitWebView             
                                                       GAsyncReadyCallback        callback,
                                                       gpointer                   user_data);
 
+WEBKIT_API void
+webkit_web_view_evaluate_javascript_without_user_gesture(WebKitWebView             *web_view,
+                                                         const char                *script,
+                                                         gssize                     length,
+                                                         const char                *world_name,
+                                                         const char                *source_uri,
+                                                         GCancellable              *cancellable,
+                                                         GAsyncReadyCallback        callback,
+                                                         gpointer                   user_data);
+
 WEBKIT_API JSCValue *
 webkit_web_view_evaluate_javascript_finish           (WebKitWebView             *web_view,
                                                       GAsyncResult              *result,
@@ -686,6 +696,17 @@ webkit_web_view_call_async_javascript_function       (WebKitWebView             
                                                       GCancellable              *cancellable,
                                                       GAsyncReadyCallback        callback,
                                                       gpointer                   user_data);
+
+WEBKIT_API void
+webkit_web_view_call_async_javascript_function_without_user_gesture(WebKitWebView             *web_view,
+                                                                    const char                *body,
+                                                                    gssize                     length,
+                                                                    GVariant                  *arguments,
+                                                                    const char                *world_name,
+                                                                    const char                *source_uri,
+                                                                    GCancellable              *cancellable,
+                                                                    GAsyncReadyCallback        callback,
+                                                                    gpointer                   user_data);
 
 WEBKIT_API JSCValue *
 webkit_web_view_call_async_javascript_function_finish(WebKitWebView             *web_view,
@@ -1077,6 +1098,96 @@ webkit_web_view_leave_immersive_mode                 (WebKitWebView             
  * Since: 2.38
  *
  * Deprecated: 2.40: Use webkit_web_view_call_async_javascript_function() instead.
+ */
+#endif
+
+#if USE(GI_FINISH_FUNC_ANNOTATION)
+/**
+ * webkit_web_view_evaluate_javascript_without_user_gesture: (finish-func evaluate_javascript_finish)
+ * @web_view: a #WebKitWebView
+ * @script: the script to evaluate
+ * @length: length of @script, or -1 if @script is a nul-terminated string
+ * @world_name: (nullable): the name of a #WebKitScriptWorld or %NULL to use the default
+ * @source_uri: (nullable): the source URI
+ * @cancellable: (nullable): a #GCancellable or %NULL to ignore
+ * @callback: (scope async): a #GAsyncReadyCallback to call when the script finished
+ * @user_data: the data to pass to callback function
+ *
+ * Asynchronously evaluate @script as webkit_web_view_evaluate_javascript() does, but without a user gesture.
+ *
+ * webkit_web_view_evaluate_javascript() runs @script as if the user had interacted with the page: while it runs, the
+ * script may do what only a user gesture allows, such as opening a window, and afterwards the page counts as one the
+ * user has interacted with, so it may ask for confirmation before the user leaves it. This function runs @script as
+ * the page's own scripts run, so that a script the application runs on its own, such as a check after every load,
+ * grants the page neither.
+ *
+ * Call webkit_web_view_evaluate_javascript_finish() to get the result of the operation.
+ *
+ * Since: 2.56
+ */
+
+/**
+ * webkit_web_view_call_async_javascript_function_without_user_gesture: (finish-func call_async_javascript_function_finish)
+ * @web_view: a #WebKitWebView
+ * @body: the function body
+ * @length: length of @body, or -1 if @body is a nul-terminated string
+ * @arguments: (nullable): a #GVariant with format `a{sv}` storing the function arguments, or %NULL
+ * @world_name: (nullable): the name of a #WebKitScriptWorld or %NULL to use the default
+ * @source_uri: (nullable): the source URI
+ * @cancellable: (nullable): a #GCancellable or %NULL to ignore
+ * @callback: (scope async): a #GAsyncReadyCallback to call when the script finished
+ * @user_data: the data to pass to callback function
+ *
+ * Asynchronously call @body as webkit_web_view_call_async_javascript_function() does, but without a user gesture,
+ * as webkit_web_view_evaluate_javascript_without_user_gesture() explains.
+ *
+ * Call webkit_web_view_call_async_javascript_function_finish() to get the result of the operation.
+ *
+ * Since: 2.56
+ */
+#else
+/**
+ * webkit_web_view_evaluate_javascript_without_user_gesture:
+ * @web_view: a #WebKitWebView
+ * @script: the script to evaluate
+ * @length: length of @script, or -1 if @script is a nul-terminated string
+ * @world_name: (nullable): the name of a #WebKitScriptWorld or %NULL to use the default
+ * @source_uri: (nullable): the source URI
+ * @cancellable: (nullable): a #GCancellable or %NULL to ignore
+ * @callback: (scope async): a #GAsyncReadyCallback to call when the script finished
+ * @user_data: the data to pass to callback function
+ *
+ * Asynchronously evaluate @script as webkit_web_view_evaluate_javascript() does, but without a user gesture.
+ *
+ * webkit_web_view_evaluate_javascript() runs @script as if the user had interacted with the page: while it runs, the
+ * script may do what only a user gesture allows, such as opening a window, and afterwards the page counts as one the
+ * user has interacted with, so it may ask for confirmation before the user leaves it. This function runs @script as
+ * the page's own scripts run, so that a script the application runs on its own, such as a check after every load,
+ * grants the page neither.
+ *
+ * Call webkit_web_view_evaluate_javascript_finish() to get the result of the operation.
+ *
+ * Since: 2.56
+ */
+
+/**
+ * webkit_web_view_call_async_javascript_function_without_user_gesture:
+ * @web_view: a #WebKitWebView
+ * @body: the function body
+ * @length: length of @body, or -1 if @body is a nul-terminated string
+ * @arguments: (nullable): a #GVariant with format `a{sv}` storing the function arguments, or %NULL
+ * @world_name: (nullable): the name of a #WebKitScriptWorld or %NULL to use the default
+ * @source_uri: (nullable): the source URI
+ * @cancellable: (nullable): a #GCancellable or %NULL to ignore
+ * @callback: (scope async): a #GAsyncReadyCallback to call when the script finished
+ * @user_data: the data to pass to callback function
+ *
+ * Asynchronously call @body as webkit_web_view_call_async_javascript_function() does, but without a user gesture,
+ * as webkit_web_view_evaluate_javascript_without_user_gesture() explains.
+ *
+ * Call webkit_web_view_call_async_javascript_function_finish() to get the result of the operation.
+ *
+ * Since: 2.56
  */
 #endif
 

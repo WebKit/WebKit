@@ -761,10 +761,8 @@ static void testWebViewJavaScriptDialogs(UIClientTest* test, gconstpointer)
     static const char* jsAlertFormat = "alert('%s')";
     static const char* jsConfirmFormat = "do { confirmed = confirm('%s'); } while (!confirmed); alert('confirmed');";
     static const char* jsPromptFormat = "alert(prompt('%s', 'default'));";
-#if PLATFORM(GTK)
     static const char* htmlOnBeforeUnloadFormat =
         "<html><body onbeforeunload=\"return beforeUnloadHandler();\"><input id=\"testInput\" type=\"text\"></input><script>function beforeUnloadHandler() { return \"%s\"; }</script></body></html>";
-#endif
 
     for (unsigned i = 0; i <= 1; ++i) {
         test->m_delayedScriptDialogs = !!i;
@@ -796,10 +794,27 @@ static void testWebViewJavaScriptDialogs(UIClientTest* test, gconstpointer)
 
     test->m_delayedScriptDialogs = false;
 
-    // FIXME: implement simulateUserInteraction in WPE.
-#if PLATFORM(GTK)
+    // A page asks before it is left only once the user interacted with it, which a script run with a user gesture
+    // counts as, and a script run without one does not.
     test->m_scriptDialogType = WEBKIT_SCRIPT_DIALOG_BEFORE_UNLOAD_CONFIRM;
     GUniquePtr<char> beforeUnloadDialogHTML(g_strdup_printf(htmlOnBeforeUnloadFormat, kBeforeUnloadConfirmDialogMessage));
+    test->loadHtml(beforeUnloadDialogHTML.get(), nullptr);
+    test->waitUntilLoadFinished();
+    test->runJavaScriptWithoutUserGestureAndWaitUntilFinished("document.getElementById('testInput').focus()", nullptr);
+    test->m_scriptDialogConfirmed = false;
+    test->loadHtml("<html></html>", nullptr);
+    test->waitUntilLoadFinished();
+    g_assert_false(test->m_scriptDialogConfirmed);
+
+    test->loadHtml(beforeUnloadDialogHTML.get(), nullptr);
+    test->waitUntilLoadFinished();
+    test->runJavaScriptAndWaitUntilFinished("document.getElementById('testInput').focus()", nullptr);
+    test->loadHtml("<html></html>", nullptr);
+    test->waitUntilLoadFinished();
+    g_assert_true(test->m_scriptDialogConfirmed);
+
+    // FIXME: implement simulateUserInteraction in WPE.
+#if PLATFORM(GTK)
     test->loadHtml(beforeUnloadDialogHTML.get(), nullptr);
     test->waitUntilLoadFinished();
 

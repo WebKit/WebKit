@@ -100,7 +100,8 @@ public:
     JSCValue* runJavaScriptFromGResourceAndWaitUntilFinished(const char* resource, GError**);
     JSCValue* runJavaScriptInWorldAndWaitUntilFinished(const char* javascript, const char* world, const char* sourceURI, GError**);
     JSCValue* runAsyncJavaScriptFunctionInWorldAndWaitUntilFinished(const char* body, GVariant* arguments, const char* world, GError**);
-    JSCValue* runJavaScriptWithoutForcedUserGesturesAndWaitUntilFinished(const char* javascript, GError**);
+    JSCValue* runJavaScriptWithoutUserGestureAndWaitUntilFinished(const char* javascript, GError**);
+    JSCValue* runAsyncJavaScriptFunctionWithoutUserGestureAndWaitUntilFinished(const char* body, GVariant* arguments, const char* world, GError**);
     void runJavaScriptAndWait(const char* javascript);
 
     // Javascript result helpers.
