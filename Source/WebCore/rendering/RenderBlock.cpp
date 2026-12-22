@@ -88,6 +88,7 @@
 #include "StyleDocumentScope.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StylePrimitiveNumericTypes+EvaluationMinimum.h"
+#include "StyleTabSize.h"
 #include "TextUtil.h"
 #include <wtf/HexNumber.h>
 #include <wtf/NeverDestroyed.h>
@@ -2435,7 +2436,9 @@ static TextRun constructTextRunFromString(String&& string, const Style::Computed
 
     // This replacement doesn't affect string indices. We're replacing a single Unicode code unit with another Unicode code unit.
     auto updatedString = RenderBlock::updateSecurityDiscCharacters(style, WTF::move(string));
-    return TextRun { WTF::move(updatedString), { .direction = textDirection, .directionalOverride = directionalOverride } };
+    TextRun run { WTF::move(updatedString), { .direction = textDirection, .directionalOverride = directionalOverride } };
+    run.setTabSize(!style.collapseWhiteSpace(), Style::toPlatform(style.tabSize(), style.usedZoomForLength()));
+    return run;
 }
 
 TextRun RenderBlock::constructTextRun(StringView stringView, const Style::ComputedStyle& style, TextRunFlags flags)

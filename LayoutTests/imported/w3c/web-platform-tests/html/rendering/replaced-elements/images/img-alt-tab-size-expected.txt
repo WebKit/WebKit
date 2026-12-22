@@ -1,0 +1,10 @@
+
+
+a	b
+a	b
+
+
+
+PASS tab-size applies to alt text when white space is preserved
+PASS tab-size does not apply to alt text when white space collapses
+

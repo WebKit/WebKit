@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Preserved tabs in alt text respect tab-size</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#images-3">
+<link rel="help" href="https://drafts.csswg.org/css-text/#tab-size-property">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.pre { white-space: pre; }
+.normal { white-space: normal; }
+.tab4 { tab-size: 4; }
+.tab8 { tab-size: 8; }
+</style>
+<div><img class="pre tab4" alt="a&#9;b"></div>
+<div><img class="pre tab8" alt="a&#9;b"></div>
+<div><span class="pre tab4">a&#9;b</span></div>
+<div><span class="pre tab8">a&#9;b</span></div>
+<div><img class="normal tab4" alt="a&#9;b"></div>
+<div><img class="normal tab8" alt="a&#9;b"></div>
+<script>
+const width = selector => document.querySelector(selector).getBoundingClientRect().width;
+
+test(() => {
+    const expected = width("span.tab8") - width("span.tab4");
+    assert_greater_than(expected, 1);
+    assert_approx_equals(width("img.pre.tab8") - width("img.pre.tab4"), expected, 1);
+}, "tab-size applies to alt text when white space is preserved");
+
+test(() => {
+    assert_equals(width("img.normal.tab8"), width("img.normal.tab4"));
+}, "tab-size does not apply to alt text when white space collapses");
+</script>
