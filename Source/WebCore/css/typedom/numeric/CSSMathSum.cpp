@@ -109,10 +109,13 @@ auto CSSMathSum::toSumValue() const -> std::optional<SumValue>
             auto index = values.findIf([&](auto& value) {
                 return value.units == subvalue.units;
             });
-            if (index == notFound)
-                values.append(WTF::move(subvalue));
-            else
+            if (index != notFound) {
                 values[index].value += subvalue.value;
+                continue;
+            }
+            if (values.size() >= maximumSumValueSize)
+                return std::nullopt;
+            values.append(WTF::move(subvalue));
         }
     }
 
