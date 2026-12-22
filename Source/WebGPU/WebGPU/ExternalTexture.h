@@ -35,7 +35,6 @@
 #import <WebGPU/WebGPUCpp.h>
 #import <simd/vector_types.h>
 #import <wtf/Ref.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/WeakHashSet.h>
 #import <wtf/WeakPtr.h>
@@ -73,8 +72,6 @@ public:
     void destroy() final;
     void undestroy() final;
     void setCommandEncoder(CommandEncoder&) const;
-    void invalidateCommandEncoders() const;
-    void trackInCommandEncoder(CommandEncoder&) const;
     NODELETE bool isDestroyed() const;
 
     void setLabel(String&&) final { }
@@ -84,7 +81,6 @@ public:
     size_t openCommandEncoderCount() const;
     void updateExternalTextures(id<MTLTexture>, id<MTLTexture>);
     Device& device() const { return m_device; }
-    void setPixelBuffer(CVPixelBufferRef pixelBuffer) { m_pixelBuffer = pixelBuffer; }
 
 private:
     ExternalTexture(CVPixelBufferRef, WebGPU::PredefinedColorSpace, float linearHDRHeadroom, simd::uint2 visibleSize, Device&);
@@ -98,18 +94,6 @@ private:
     bool m_destroyed { false };
     id<MTLTexture> m_texture0 { nil };
     id<MTLTexture> m_texture1 { nil };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refExternalTexture, derefExternalTexture) SWIFT_PRIVATE_FILEID("WebGPU/ExternalTexture.swift");
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refExternalTexture(WebGPU::Metal::ExternalTexture* obj)
-{
-    obj->ref();
-}
-
-inline void derefExternalTexture(WebGPU::Metal::ExternalTexture* obj)
-{
-    obj->deref();
-}
-#endif

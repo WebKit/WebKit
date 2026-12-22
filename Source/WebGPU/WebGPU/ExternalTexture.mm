@@ -28,14 +28,7 @@
 
 #import "APIConversions.h"
 #import "Device.h"
-#import "HardwareCapabilities.h"
 #import "TextureView.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
 #import <wtf/CheckedArithmetic.h>
 #import <wtf/MathExtras.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -54,21 +47,6 @@ RefPtr<WebGPU::ExternalTexture> Device::importExternalTexture(const WebGPU::Exte
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ExternalTexture);
 
-static void setPixelBufferOwnershipIdentity(CVPixelBufferRef pixelBuffer, Device& device)
-{
-#if HAVE(IOSURFACE_SET_OWNERSHIP_IDENTITY) && HAVE(TASK_IDENTITY_TOKEN)
-    if (RetainPtr ioSurface = CVPixelBufferGetIOSurface(pixelBuffer)) {
-        if (auto optionalWebProcessID = device.webProcessID()) {
-            if (auto webProcessID = optionalWebProcessID->sendRight())
-                IOSurfaceSetOwnershipIdentity(ioSurface.get(), webProcessID, kIOSurfaceMemoryLedgerTagGraphics, 0);
-        }
-    }
-#else
-    UNUSED_PARAM(pixelBuffer);
-    UNUSED_PARAM(device);
-#endif
-}
-
 ExternalTexture::ExternalTexture(CVPixelBufferRef pixelBuffer, WebGPU::PredefinedColorSpace colorSpace, float linearHDRHeadroom, simd::uint2 visibleSize, Device& device)
     : m_pixelBuffer(pixelBuffer)
     , m_colorSpace(colorSpace)
@@ -76,7 +54,7 @@ ExternalTexture::ExternalTexture(CVPixelBufferRef pixelBuffer, WebGPU::Predefine
     , m_visibleSize(visibleSize)
     , m_device(device)
 {
-    setPixelBufferOwnershipIdentity(pixelBuffer, device);
+    update(pixelBuffer);
 }
 
 ExternalTexture::ExternalTexture(Device& device)
@@ -93,12 +71,6 @@ ExternalTexture::~ExternalTexture() = default;
 
 void ExternalTexture::destroy()
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::externalTextureDestroy(this);
-        return;
-    }
-#endif
     m_pixelBuffer = nil;
     m_destroyed = true;
     m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
@@ -106,12 +78,6 @@ void ExternalTexture::destroy()
 
 void ExternalTexture::undestroy()
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::externalTextureUndestroy(this);
-        return;
-    }
-#endif
     if (!m_destroyed)
         return;
 
@@ -119,24 +85,8 @@ void ExternalTexture::undestroy()
     m_destroyed = false;
 }
 
-void ExternalTexture::invalidateCommandEncoders() const
-{
-    m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
-}
-
-void ExternalTexture::trackInCommandEncoder(CommandEncoder& commandEncoder) const
-{
-    commandEncoder.trackEncoderForExternalTexture(*this, m_commandEncoders);
-}
-
 void ExternalTexture::setCommandEncoder(CommandEncoder& commandEncoder) const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::externalTextureSetCommandEncoder(const_cast<ExternalTexture*>(this), &commandEncoder);
-        return;
-    }
-#endif
     commandEncoder.trackEncoderForExternalTexture(*this, m_commandEncoders);
     commandEncoder.addTexture(m_texture0);
     commandEncoder.addTexture(m_texture1);
@@ -146,12 +96,6 @@ void ExternalTexture::setCommandEncoder(CommandEncoder& commandEncoder) const
 
 void ExternalTexture::updateExternalTextures(id<MTLTexture> texture0, id<MTLTexture> texture1)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::externalTextureUpdateExternalTextures(this, texture0, texture1);
-        return;
-    }
-#endif
     m_texture0 = texture0;
     m_texture1 = texture1;
 }
@@ -163,11 +107,12 @@ bool ExternalTexture::isDestroyed() const
 
 void ExternalTexture::update(CVPixelBufferRef pixelBuffer)
 {
-    setPixelBufferOwnershipIdentity(pixelBuffer, protect(m_device));
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::externalTextureApplyUpdatedPixelBuffer(this, pixelBuffer);
-        return;
+#if HAVE(IOSURFACE_SET_OWNERSHIP_IDENTITY) && HAVE(TASK_IDENTITY_TOKEN)
+    if (RetainPtr ioSurface = CVPixelBufferGetIOSurface(pixelBuffer)) {
+        if (auto optionalWebProcessID = protect(m_device)->webProcessID()) {
+            if (auto webProcessID = optionalWebProcessID->sendRight())
+                IOSurfaceSetOwnershipIdentity(ioSurface.get(), webProcessID, kIOSurfaceMemoryLedgerTagGraphics, 0);
+        }
     }
 #endif
     m_pixelBuffer = pixelBuffer;

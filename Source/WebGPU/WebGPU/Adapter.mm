@@ -28,14 +28,7 @@
 
 #import "APIConversions.h"
 #import "Device.h"
-#import "HardwareCapabilities.h"
 #import "Instance.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
 #import <algorithm>
 #import <ranges>
 #import <wtf/StdLibExtras.h>
@@ -102,12 +95,6 @@ WebGPU::AdapterInfo Adapter::info()
         .isFallbackAdapter = false,
         .hasUnifiedMemory = static_cast<bool>(m_device.hasUnifiedMemory),
     };
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::adapterComputeSubgroupSizeRange(this, info.subgroupMinSize, info.subgroupMaxSize);
-        return info;
-    }
-#endif
     if (hasFeature(WebGPU::FeatureName::Subgroups)) {
         // Metal exposes a single SIMD-group (subgroup) width per device, so
         // min and max are equal. It's a fixed 32 on Apple Silicon; on other
@@ -125,41 +112,11 @@ WebGPU::AdapterInfo Adapter::info()
 
 bool Adapter::hasFeature(WebGPU::FeatureName feature)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::adapterHasFeature(this, feature);
-#endif
     return m_capabilities.features.contains(feature);
 }
 
 void Adapter::requestDevice(const WebGPU::DeviceDescriptor& descriptor, CompletionHandler<void(std::expected<Ref<WebGPU::Device>, String>&&)>&& callback)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        Limits effectiveLimits { };
-        bool shouldMakeInvalid = false;
-        if (NSString* error = WebGPU::adapterValidateRequestDevice(this, descriptor.requiredLimits.has_value(), descriptor.requiredLimits.value_or(Limits { }), effectiveLimits, shouldMakeInvalid)) {
-            callback(makeUnexpected(String { error }));
-            if (shouldMakeInvalid)
-                makeInvalid();
-            return;
-        }
-        Vector<WebGPU::FeatureName> features { descriptor.requiredFeatures };
-        if (includesUnsupportedFeatures(features, m_capabilities.features)) {
-            callback(makeUnexpected("Device does not support requested features"_s));
-            return;
-        }
-        HardwareCapabilities capabilities {
-            effectiveLimits,
-            WTF::move(features),
-            m_capabilities.baseCapabilities,
-        };
-        auto label = descriptor.label;
-        m_deviceRequested = true;
-        callback(Device::create(this->m_device, WTF::move(label), WTF::move(capabilities), *this));
-        return;
-    }
-#endif
     if (m_deviceRequested) {
         callback(makeUnexpected("Adapter can only request one device"_s));
         makeInvalid();

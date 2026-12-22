@@ -26,13 +26,7 @@
 #import "config.h"
 #import "HardwareCapabilities.h"
 
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WGSL.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
+#import "WGSLSwiftBridge.h"
 
 #import <algorithm>
 #import <atomic>
@@ -62,10 +56,6 @@ NODELETE static constexpr auto multipleOf4(auto input)
 }
 static uint64_t maxBufferSize(id<MTLDevice> device)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (device && isWebGPUSwiftEnabled())
-        return WebGPU::hardwareCapabilitiesMaxBufferSize(device);
-#endif
     constexpr auto maxBuffersToAllow = 3;
 #if PLATFORM(MAC) || PLATFORM(MACCATALYST)
     auto result = std::max<uint64_t>(std::min<uint64_t>(device.maxBufferLength, GB), std::min<uint64_t>(INT_MAX, device.maxBufferLength / maxBuffersToAllow));
@@ -94,10 +84,6 @@ static bool isIntel(id<MTLDevice> device)
 
 bool supportsFamily(id<MTLDevice> device, MTLGPUFamily family)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (device && isWebGPUSwiftEnabled())
-        return WebGPU::hardwareCapabilitiesSupportsFamily(device, family);
-#endif
 #if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
     // iOS-family simulators on Apple Silicon advertise Apple2 support, but their Metal capabilities
     // are closer to Apple7.
@@ -218,17 +204,9 @@ bool isShaderValidationEnabled(id<MTLDevice> device)
     if (!device)
         return false;
 
-    bool result = false;
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        result = WebGPU::hardwareCapabilitiesIsShaderValidationEnabled(device);
-    else
-#endif
-    {
-        // Workaround for rdar://141660277
-        NSString* deviceName = NSStringFromClass([device class]);
-        result = [deviceName containsString:@"Debug"] || [deviceName containsString:@"LegacySV"] || [deviceName containsString:@"CaptureMTLDevice"];
-    }
+    // Workaround for rdar://141660277
+    NSString* deviceName = NSStringFromClass([device class]);
+    bool result = [deviceName containsString:@"Debug"] || [deviceName containsString:@"LegacySV"] || [deviceName containsString:@"CaptureMTLDevice"];
     if (result) {
         static std::once_flag onceFlag;
         std::call_once(onceFlag, [] {
@@ -324,7 +302,6 @@ static void applyWebGPUSwiftEnabled(bool enabled)
     bool effective = enabled && swiftCompilerSupportsWebGPU();
     {
         Locker locker { s_webGPUSwiftLock };
-        WGSL::setSwiftEnabled(effective);
         s_webGPUSwiftEnabledOverride.store(effective ? 1 : 0, std::memory_order_release);
     }
     logWebGPUBackendIfChanged(effective);
@@ -347,7 +324,6 @@ static bool initializeDefaultWebGPUSwiftEnabled()
             requested = *defaultOverride;
 
         effective = requested && swiftCompilerSupportsWebGPU();
-        WGSL::setSwiftEnabled(effective);
         s_webGPUSwiftEnabledOverride.store(effective ? 1 : 0, std::memory_order_release);
         didInitialize = true;
     }
@@ -365,7 +341,6 @@ void setWebGPUSwiftEnabled(bool enabled)
     UNUSED_PARAM(enabled);
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
-        WGSL::setSwiftEnabled(true);
     });
 #else
     if (auto debugOverride = readUserDefaultBool(@"WebKitDebugWebGPUSwiftEnabled")) {
@@ -387,7 +362,6 @@ bool isWebGPUSwiftEnabled()
 #elif defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
-        WGSL::setSwiftEnabled(true);
     });
     return true;
 #else
@@ -646,10 +620,6 @@ static T mergeAlignment(T previous, T next)
 
 static Limits mergeLimits(const Limits& previous, const Limits& next)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::hardwareCapabilitiesMergeLimits(previous, next);
-#endif
     return {
         .maxTextureDimension1D = mergeMaximum(previous.maxTextureDimension1D, next.maxTextureDimension1D),
         .maxTextureDimension2D = mergeMaximum(previous.maxTextureDimension2D, next.maxTextureDimension2D),

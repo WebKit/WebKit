@@ -9,7 +9,6 @@ set(WebGPU_PUBLIC_FRAMEWORK_HEADERS
 
 set(WebGPU_PRIVATE_FRAMEWORK_HEADERS
     ${WebGPU_CPP_API_HEADERS}
-    CxxBridgingPublic.h
     WebGPU.h
     WebGPUCAPIHandles.h
 )
@@ -75,52 +74,6 @@ set(PRODUCT_NAME "WebGPU")
 set(PRODUCT_BUNDLE_IDENTIFIER "com.apple.WebGPU")
 WEBKIT_PROCESS_INFO_PLIST("${CMAKE_CURRENT_SOURCE_DIR}/../Info.plist" "${CMAKE_CURRENT_BINARY_DIR}/WebGPU-Info.plist" TARGET WebGPU)
 
-if (SWIFT_REQUIRED)
-    # These #import the generated Swift interop header, so they build in a
-    # subtarget that can be ordered after it. Keep them out of the bundles.
-    set(WebGPU_SWIFT_INTEROP_SOURCES
-        Buffer.mm
-        CommandEncoder.mm
-        Queue.mm
-    )
-    if (ENABLE_WEBGPU_SWIFT)
-        list(APPEND WebGPU_SWIFT_INTEROP_SOURCES
-            Adapter.mm
-            BindGroup.mm
-            BindGroupLayout.mm
-            CommandBuffer.mm
-            CommandsMixin.mm
-            ComputePassEncoder.mm
-            ComputePipeline.mm
-            Device.mm
-            ExternalTexture.mm
-            HardwareCapabilities.mm
-            Instance.mm
-            Pipeline.mm
-            PipelineLayout.mm
-            PresentationContext.mm
-            PresentationContextCoreAnimation.mm
-            PresentationContextIOSurface.mm
-            QuerySet.mm
-            RenderBundle.mm
-            RenderBundleEncoder.mm
-            RenderPassEncoder.mm
-            RenderPipeline.mm
-            Sampler.mm
-            ShaderModule.mm
-            Texture.mm
-            TextureView.mm
-            XRProjectionLayer.mm
-            XRSubImage.mm
-
-            CAPI/CAPIFutures.mm
-        )
-    endif ()
-    foreach (_f IN LISTS WebGPU_SWIFT_INTEROP_SOURCES)
-        list(APPEND WebGPU_UNIFIED_SOURCE_EXCLUDES "(^|/)${_f}( |$)")
-    endforeach ()
-endif ()
-
 WEBKIT_COMPUTE_SOURCES(WebGPU)
 
 list(APPEND WebGPU_SOURCES ${WebGPU_ARC_SOURCES})
@@ -157,7 +110,7 @@ set(WebGPU_DEPENDENCIES
     wgsl-types
 )
 
-if (SWIFT_REQUIRED)
+if (SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
     set(_webgpu_swiftmodule_dir "${_webgpu_modules_dir}/WebGPU.swiftmodule")
     set(WebGPU_POST_BUILD_COMMAND
         ${CMAKE_COMMAND} -E make_directory "${_webgpu_swiftmodule_dir}")
@@ -172,55 +125,30 @@ endif ()
 WEBKIT_FRAMEWORK(WebGPU)
 WEBKIT_ADD_PREFIX_HEADER(WebGPU WebGPUPrefix.h PREFIX_LANGUAGES OBJCXX)
 
-if (SWIFT_REQUIRED)
+if (SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
     target_sources(WebGPU PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/Buffer.swift
-        ${CMAKE_CURRENT_SOURCE_DIR}/CommandEncoder.swift
-        ${CMAKE_CURRENT_SOURCE_DIR}/Queue.swift
-        ${CMAKE_CURRENT_SOURCE_DIR}/StdLibExtras.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUBindGroup.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUBuffer.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUCAPI.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUDeviceAndQueue.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUEncodersAndPresentation.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUEnums.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUInstanceAndAdapter.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUMetalHelpers.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUSamplerAndQuerySet.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUShaderAndPipelines.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/SwiftWebGPUTexture.swift
     )
-    if (ENABLE_WEBGPU_SWIFT)
-        target_sources(WebGPU PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/Adapter.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/BindGroup.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/BindGroupLayout.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/CAPIFutures.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/CommandBuffer.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/CommandsMixin.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/ComputePassEncoder.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/ComputePipeline.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/Device.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/ExternalTexture.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/HardwareCapabilities.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/Instance.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/Pipeline.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/PipelineLayout.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/PresentationContext.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/QuerySet.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/RenderBundle.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/RenderBundleEncoder.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/RenderPassEncoder.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/RenderPipeline.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/Sampler.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/ShaderModule.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/Texture.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/TextureView.swift
-            ${CMAKE_CURRENT_SOURCE_DIR}/XR.swift
-        )
-        target_link_options(WebGPU PRIVATE
-            "LINKER:-unexported_symbol,_wgslSwift*"
-            "LINKER:-unexported_symbol,_$s*4wgsl*"
-        )
-    endif ()
+    target_link_options(WebGPU PRIVATE
+        "LINKER:-unexported_symbol,_wgslSwift*"
+        "LINKER:-unexported_symbol,_wgpuSwift*"
+        "LINKER:-unexported_symbol,_$s*4wgsl*"
+    )
 
     webkit_target_add_swift_options(WebGPU
-        -I${CMAKE_CURRENT_SOURCE_DIR}/Internal
-        # WTF's Swift module, which shadows the wtf Clang module.
-        "-I$<TARGET_PROPERTY:WTF,BINARY_DIR>"
+        "-I$<TARGET_PROPERTY:WGSLCore,BINARY_DIR>"
         "-library-level spi"
     )
-
-    set(WebGPU_SWIFT_EMIT_CLANG_HEADER_MIN_ACCESS internal)
 
     WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(WebGPU WebGPU
         "${WebGPU_HEADERS_DIR}"
@@ -231,14 +159,4 @@ if (SWIFT_REQUIRED)
     elseif (WEBKIT_SDK_IS_IOS_FAMILY AND NOT WEBKIT_SDK_IS_MACCATALYST)
         WEBKIT_ORDER_SWIFT_COMPILE_AFTER(WebGPU SwiftPrewarmIOS)
     endif ()
-
-    WEBKIT_DEFINE_SUBTARGET(WebGPU_SwiftInterop WebGPU ${WebGPU_SWIFT_INTEROP_SOURCES})
-    target_precompile_headers(WebGPU_SwiftInterop REUSE_FROM WebGPU)
-    # FIXME: This objects.rsp plumbing is duplicated in WebCore, WebKit and
-    # WEBKIT_DEFINE_SUBTARGET_WITH_PREFIX; factor it into a shared helper.
-    set(_interop_objs "$<FILTER:$<TARGET_OBJECTS:WebGPU_SwiftInterop>,EXCLUDE,\\.(g|p)ch$>")
-    set(_interop_rsp "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/WebGPU_SwiftInterop.dir/objects.rsp")
-    file(GENERATE OUTPUT "${_interop_rsp}" CONTENT "$<JOIN:${_interop_objs},\n>")
-    target_link_options(WebGPU PRIVATE "@${_interop_rsp}")
-    set_property(TARGET WebGPU APPEND PROPERTY LINK_DEPENDS "${_interop_objs};${_interop_rsp}")
 endif ()

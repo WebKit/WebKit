@@ -32,16 +32,10 @@
 #import "ASTStructure.h"
 #import "ASTStructureMember.h"
 #import "Device.h"
-#import "HardwareCapabilities.h"
 #import "Pipeline.h"
 #import "PipelineLayout.h"
 #import "Types.h"
 #import "WGSLShaderModule.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#endif
 
 #import <WebGPU/WebGPU.h>
 #import <atomic>
@@ -64,10 +58,6 @@ namespace WebGPU::Metal {
 
 static MTLCompileOptions *compileOptions(const WGSL::DeviceState& deviceState)
 {
-#if ENABLE(WEBGPU_SWIFT) && ENABLE(WEBGPU_BY_DEFAULT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::shaderModuleCompileOptions(deviceState.appleGPUFamily, deviceState.usesInvariant);
-#endif
     static bool requireSafeMath = false;
 #if ENABLE(WEBGPU_BY_DEFAULT)
     static auto mathMode = MTLMathModeRelaxed;

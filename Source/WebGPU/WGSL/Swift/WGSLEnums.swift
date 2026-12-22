@@ -21,31 +21,52 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-struct SourcePosition: Equatable, Hashable, Sendable {
-    var line: UInt32
-    var lineOffset: UInt32
-    var offset: UInt32
+/// Source location within a WGSL shader string.
+public struct SourcePosition: Equatable, Hashable, Sendable {
+    /// 1-based line number.
+    public var line: UInt32
+    /// 0-based column offset within the line.
+    public var lineOffset: UInt32
+    /// 0-based code-unit offset from the start of the shader.
+    public var offset: UInt32
 
-    static let zero = SourcePosition(line: 0, lineOffset: 0, offset: 0)
-    static let start = SourcePosition(line: 1, lineOffset: 0, offset: 0)
+    /// Zeroed position sentinel.
+    public static let zero = SourcePosition(line: 0, lineOffset: 0, offset: 0)
+    /// Starting position of a shader file.
+    public static let start = SourcePosition(line: 1, lineOffset: 0, offset: 0)
+
+    /// Creates a source position.
+    public init(line: UInt32, lineOffset: UInt32, offset: UInt32) {
+        self.line = line
+        self.lineOffset = lineOffset
+        self.offset = offset
+    }
 }
 
-struct SourceSpan: Equatable, Hashable, Sendable {
-    var line: UInt32
-    var lineOffset: UInt32
-    var offset: UInt32
-    var length: UInt32
+/// Source range within a WGSL shader string.
+public struct SourceSpan: Equatable, Hashable, Sendable {
+    /// 1-based line number of the start of the span.
+    public var line: UInt32
+    /// 0-based column offset within the starting line.
+    public var lineOffset: UInt32
+    /// 0-based code-unit offset from the start of the shader.
+    public var offset: UInt32
+    /// Length of the span in code units.
+    public var length: UInt32
 
-    static let empty = SourceSpan(line: 0, lineOffset: 0, offset: 0, length: 0)
+    /// Empty source span sentinel.
+    public static let empty = SourceSpan(line: 0, lineOffset: 0, offset: 0, length: 0)
 
-    init(line: UInt32, lineOffset: UInt32, offset: UInt32, length: UInt32) {
+    /// Creates a source span from explicit line, column, offset, and length.
+    public init(line: UInt32, lineOffset: UInt32, offset: UInt32, length: UInt32) {
         self.line = line
         self.lineOffset = lineOffset
         self.offset = offset
         self.length = length
     }
 
-    init(start: SourcePosition, end: SourcePosition) {
+    /// Creates a source span from start and end positions.
+    public init(start: SourcePosition, end: SourcePosition) {
         self.line = start.line
         self.lineOffset = start.lineOffset
         self.offset = start.offset
@@ -53,26 +74,35 @@ struct SourceSpan: Equatable, Hashable, Sendable {
     }
 }
 
-struct CompilationMessage: Error, Equatable, Sendable {
-    var message: String
-    var span: SourceSpan
+/// Compiler diagnostic error or warning message with source span.
+public struct CompilationMessage: Error, Equatable, Sendable {
+    /// Human-readable diagnostic text.
+    public var message: String
+    /// Source span associated with the diagnostic.
+    public var span: SourceSpan
 
-    init(_ message: String, _ span: SourceSpan) {
+    /// Creates a compilation message.
+    public init(_ message: String, _ span: SourceSpan) {
         self.message = message
         self.span = span
     }
 }
 
-struct FailedCheck: Sendable {
-    var errors: [CompilationMessage]
-    var warnings: [CompilationMessage]
+/// Diagnostic collection returned when WGSL static checking fails.
+public struct FailedCheck: Sendable {
+    /// Compilation errors encountered.
+    public var errors: [CompilationMessage]
+    /// Compilation warnings encountered before failure.
+    public var warnings: [CompilationMessage]
 
-    init(errors: [CompilationMessage] = [], warnings: [CompilationMessage] = []) {
+    /// Creates a failed check result from lists of errors and warnings.
+    public init(errors: [CompilationMessage] = [], warnings: [CompilationMessage] = []) {
         self.errors = errors
         self.warnings = warnings
     }
 
-    init(error: CompilationMessage, warnings: [CompilationMessage] = []) {
+    /// Creates a failed check result from a single error and optional warnings.
+    public init(error: CompilationMessage, warnings: [CompilationMessage] = []) {
         self.errors = [error]
         self.warnings = warnings
     }
@@ -147,7 +177,8 @@ enum AccessMode: UInt8, CaseIterable, Hashable, Sendable {
     }
 }
 
-enum TexelFormat: UInt8, CaseIterable, Hashable, Sendable {
+/// WGSL storage texture texel format.
+public enum TexelFormat: UInt8, CaseIterable, Hashable, Sendable {
     case bgra8unorm = 0
     case r16float
     case r16sint
@@ -248,7 +279,8 @@ enum TexelFormat: UInt8, CaseIterable, Hashable, Sendable {
     }
 }
 
-enum InterpolationType: UInt8, Hashable, Sendable {
+/// WGSL `@interpolate` type qualifier.
+public enum InterpolationType: UInt8, Hashable, Sendable {
     case flat = 0
     case linear = 1
     case perspective = 2
@@ -271,7 +303,8 @@ enum InterpolationType: UInt8, Hashable, Sendable {
     }
 }
 
-enum InterpolationSampling: UInt8, Hashable, Sendable {
+/// WGSL `@interpolate` sampling qualifier.
+public enum InterpolationSampling: UInt8, Hashable, Sendable {
     case center = 0
     case centroid = 1
     case either = 2
@@ -300,17 +333,28 @@ enum InterpolationSampling: UInt8, Hashable, Sendable {
     }
 }
 
-struct Interpolation: Equatable, Hashable, Sendable {
-    var type: InterpolationType
-    var sampling: InterpolationSampling
+/// WGSL `@interpolate(type, sampling)` attribute value.
+public struct Interpolation: Equatable, Hashable, Sendable {
+    /// Interpolation type.
+    public var type: InterpolationType
+    /// Interpolation sampling mode.
+    public var sampling: InterpolationSampling
+
+    /// Creates an interpolation attribute value.
+    public init(type: InterpolationType, sampling: InterpolationSampling) {
+        self.type = type
+        self.sampling = sampling
+    }
 }
 
-enum ShaderStage: UInt8, Hashable, Sendable {
+/// WGSL pipeline shader stage.
+public enum ShaderStage: UInt8, Hashable, Sendable {
     case vertex = 1 // 1 << 0
     case fragment = 2 // 1 << 1
     case compute = 4 // 1 << 2
 
-    var name: String {
+    /// Lowercase WGSL stage attribute name.
+    public var name: String {
         switch self {
         case .vertex: "vertex"
         case .fragment: "fragment"
@@ -319,15 +363,27 @@ enum ShaderStage: UInt8, Hashable, Sendable {
     }
 }
 
-struct ShaderStageSet: OptionSet, Hashable, Sendable {
-    let rawValue: UInt8
+/// Bitset of WGSL shader stages.
+public struct ShaderStageSet: OptionSet, Hashable, Sendable {
+    /// Underlying stage bitmask.
+    public let rawValue: UInt8
 
-    static let vertex = ShaderStageSet(rawValue: ShaderStage.vertex.rawValue)
-    static let fragment = ShaderStageSet(rawValue: ShaderStage.fragment.rawValue)
-    static let compute = ShaderStageSet(rawValue: ShaderStage.compute.rawValue)
-    static let all: ShaderStageSet = [.vertex, .fragment, .compute]
+    /// Creates a shader stage bitset from a raw bitmask.
+    public init(rawValue: UInt8) {
+        self.rawValue = rawValue
+    }
 
-    func contains(_ stage: ShaderStage) -> Bool {
+    /// Vertex shader stage bit.
+    public static let vertex = ShaderStageSet(rawValue: ShaderStage.vertex.rawValue)
+    /// Fragment shader stage bit.
+    public static let fragment = ShaderStageSet(rawValue: ShaderStage.fragment.rawValue)
+    /// Compute shader stage bit.
+    public static let compute = ShaderStageSet(rawValue: ShaderStage.compute.rawValue)
+    /// All shader stages.
+    public static let all: ShaderStageSet = [.vertex, .fragment, .compute]
+
+    /// Returns whether the set includes `stage`.
+    public func contains(_ stage: ShaderStage) -> Bool {
         (rawValue & stage.rawValue) != 0
     }
 }
@@ -446,14 +502,16 @@ enum DepthMode: UInt8, Hashable, Sendable {
     case greater = 2
 }
 
-enum Extension: UInt8, CaseIterable, Hashable, Sendable {
+/// WGSL `enable` extension identifier.
+public enum Extension: UInt8, CaseIterable, Hashable, Sendable {
     case clipDistances = 1 // 1 << 0
     case f16 = 2 // 1 << 1
     case primitiveIndex = 4 // 1 << 2
     case subgroups = 8 // 1 << 3
     case dualSourceBlending = 16 // 1 << 4
 
-    var name: String {
+    /// WGSL extension spelling.
+    public var name: String {
         switch self {
         case .clipDistances: "clip_distances"
         case .dualSourceBlending: "dual_source_blending"
@@ -463,7 +521,8 @@ enum Extension: UInt8, CaseIterable, Hashable, Sendable {
         }
     }
 
-    var webGPUFeatureName: String {
+    /// Corresponding WebGPU feature name.
+    public var webGPUFeatureName: String {
         switch self {
         case .clipDistances: "clip-distances"
         case .dualSourceBlending: "dual-source-blending"
@@ -473,7 +532,8 @@ enum Extension: UInt8, CaseIterable, Hashable, Sendable {
         }
     }
 
-    static func parse(_ s: String) -> Extension? {
+    /// Parses a WGSL extension name.
+    public static func parse(_ s: String) -> Extension? {
         switch s {
         case "clip_distances": .clipDistances
         case "dual_source_blending": .dualSourceBlending
@@ -485,24 +545,39 @@ enum Extension: UInt8, CaseIterable, Hashable, Sendable {
     }
 }
 
-struct ExtensionSet: OptionSet, Hashable, Sendable {
-    var rawValue: UInt8
+/// Bitset of enabled or supported WGSL extensions.
+public struct ExtensionSet: OptionSet, Hashable, Sendable {
+    /// Underlying extension bitmask.
+    public var rawValue: UInt8
 
-    static let clipDistances = ExtensionSet(rawValue: Extension.clipDistances.rawValue)
-    static let f16 = ExtensionSet(rawValue: Extension.f16.rawValue)
-    static let primitiveIndex = ExtensionSet(rawValue: Extension.primitiveIndex.rawValue)
-    static let subgroups = ExtensionSet(rawValue: Extension.subgroups.rawValue)
-    static let dualSourceBlending = ExtensionSet(rawValue: Extension.dualSourceBlending.rawValue)
+    /// Creates an extension set from a raw bitmask.
+    public init(rawValue: UInt8) {
+        self.rawValue = rawValue
+    }
 
-    func contains(_ ext: Extension) -> Bool {
+    /// `clip_distances` extension bit.
+    public static let clipDistances = ExtensionSet(rawValue: Extension.clipDistances.rawValue)
+    /// `f16` extension bit.
+    public static let f16 = ExtensionSet(rawValue: Extension.f16.rawValue)
+    /// `primitive_index` extension bit.
+    public static let primitiveIndex = ExtensionSet(rawValue: Extension.primitiveIndex.rawValue)
+    /// `subgroups` extension bit.
+    public static let subgroups = ExtensionSet(rawValue: Extension.subgroups.rawValue)
+    /// `dual_source_blending` extension bit.
+    public static let dualSourceBlending = ExtensionSet(rawValue: Extension.dualSourceBlending.rawValue)
+
+    /// Returns whether `ext` is present in this set.
+    public func contains(_ ext: Extension) -> Bool {
         (rawValue & ext.rawValue) != 0
     }
 
-    mutating func insert(_ ext: Extension) {
+    /// Inserts `ext` into this set.
+    public mutating func insert(_ ext: Extension) {
         rawValue |= ext.rawValue
     }
 
-    var extensions: [Extension] {
+    /// Ordered list of extensions contained in this set.
+    public var extensions: [Extension] {
         // Order matching ENUM_Extension in WGSLEnums.h: ClipDistances, DualSourceBlending, F16, PrimitiveIndex, Subgroups
         let ordered: [Extension] = [.clipDistances, .dualSourceBlending, .f16, .primitiveIndex, .subgroups]
         return ordered.filter { contains($0) }
@@ -610,15 +685,40 @@ struct Behaviors: OptionSet, Hashable, Sendable {
 
 // MARK: - API / Pipeline Layout / Reflection Types
 
-struct WGSLConfiguration: Hashable, Sendable {
-    var maxBuffersPlusVertexBuffersForVertexStage: UInt32 = 8
-    var maxBuffersForFragmentStage: UInt32 = 8
-    var maxBuffersForComputeStage: UInt32 = 8
-    var maximumCombinedWorkgroupVariablesSize: UInt32 = 16384
-    var supportedFeatures: Set<String> = []
-    var supportedExtensions: ExtensionSet? = nil
+/// Device limits and feature configuration for WGSL static checking.
+public struct WGSLConfiguration: Hashable, Sendable {
+    /// Maximum buffer + vertex buffer slots for the vertex stage.
+    public var maxBuffersPlusVertexBuffersForVertexStage: UInt32
+    /// Maximum buffer slots for the fragment stage.
+    public var maxBuffersForFragmentStage: UInt32
+    /// Maximum buffer slots for the compute stage.
+    public var maxBuffersForComputeStage: UInt32
+    /// Maximum combined workgroup storage size in bytes.
+    public var maximumCombinedWorkgroupVariablesSize: UInt32
+    /// Optional legacy feature-name set.
+    public var supportedFeatures: Set<String>
+    /// Optional precomputed extension bitset.
+    public var supportedExtensions: ExtensionSet?
 
-    func buffersForStage(_ stage: ShaderStage) -> UInt32 {
+    /// Creates a WGSL compiler configuration.
+    public init(
+        maxBuffersPlusVertexBuffersForVertexStage: UInt32 = 8,
+        maxBuffersForFragmentStage: UInt32 = 8,
+        maxBuffersForComputeStage: UInt32 = 8,
+        maximumCombinedWorkgroupVariablesSize: UInt32 = 16384,
+        supportedFeatures: Set<String> = [],
+        supportedExtensions: ExtensionSet? = nil
+    ) {
+        self.maxBuffersPlusVertexBuffersForVertexStage = maxBuffersPlusVertexBuffersForVertexStage
+        self.maxBuffersForFragmentStage = maxBuffersForFragmentStage
+        self.maxBuffersForComputeStage = maxBuffersForComputeStage
+        self.maximumCombinedWorkgroupVariablesSize = maximumCombinedWorkgroupVariablesSize
+        self.supportedFeatures = supportedFeatures
+        self.supportedExtensions = supportedExtensions
+    }
+
+    /// Returns the buffer limit for `stage`.
+    public func buffersForStage(_ stage: ShaderStage) -> UInt32 {
         switch stage {
         case .compute: maxBuffersForComputeStage
         case .vertex: maxBuffersPlusVertexBuffersForVertexStage
@@ -627,36 +727,75 @@ struct WGSLConfiguration: Hashable, Sendable {
     }
 }
 
-struct WGSLDeviceState: Hashable, Sendable {
-    var appleGPUFamily: UInt32 = 4
-    var shaderValidationEnabled: Bool = false
-    var usesInvariant: Bool = false
-    var applySampleMask: Bool = false
+/// Target Metal device state controlling code generation.
+public struct WGSLDeviceState: Hashable, Sendable {
+    /// Apple GPU family number.
+    public var appleGPUFamily: UInt32
+    /// Whether Metal shader validation is active.
+    public var shaderValidationEnabled: Bool
+    /// Whether invariant position output is required.
+    public var usesInvariant: Bool
+    /// Whether fragment sample-mask application is required.
+    public var applySampleMask: Bool
+
+    /// Creates a Metal device codegen state.
+    public init(
+        appleGPUFamily: UInt32 = 4,
+        shaderValidationEnabled: Bool = false,
+        usesInvariant: Bool = false,
+        applySampleMask: Bool = false
+    ) {
+        self.appleGPUFamily = appleGPUFamily
+        self.shaderValidationEnabled = shaderValidationEnabled
+        self.usesInvariant = usesInvariant
+        self.applySampleMask = applySampleMask
+    }
 }
 
-enum WGSLBufferBindingType: UInt8, Hashable, Sendable {
+/// WGSL buffer binding access kind.
+public enum WGSLBufferBindingType: UInt8, Hashable, Sendable {
     case uniform = 0
     case storage = 1
     case readOnlyStorage = 2
 }
 
-struct WGSLBufferBindingLayout: Hashable, Sendable {
-    var type: WGSLBufferBindingType
-    var hasDynamicOffset: Bool
-    var minBindingSize: UInt64
+/// Buffer binding layout descriptor.
+public struct WGSLBufferBindingLayout: Hashable, Sendable {
+    /// Buffer binding access type.
+    public var type: WGSLBufferBindingType
+    /// Whether this binding uses a dynamic offset.
+    public var hasDynamicOffset: Bool
+    /// Minimum buffer binding size in bytes.
+    public var minBindingSize: UInt64
+
+    /// Creates a buffer binding layout.
+    public init(type: WGSLBufferBindingType, hasDynamicOffset: Bool, minBindingSize: UInt64) {
+        self.type = type
+        self.hasDynamicOffset = hasDynamicOffset
+        self.minBindingSize = minBindingSize
+    }
 }
 
-enum WGSLSamplerBindingType: UInt8, Hashable, Sendable {
+/// WGSL sampler binding kind.
+public enum WGSLSamplerBindingType: UInt8, Hashable, Sendable {
     case filtering = 0
     case nonFiltering = 1
     case comparison = 2
 }
 
-struct WGSLSamplerBindingLayout: Hashable, Sendable {
-    var type: WGSLSamplerBindingType
+/// Sampler binding layout descriptor.
+public struct WGSLSamplerBindingLayout: Hashable, Sendable {
+    /// Sampler binding type.
+    public var type: WGSLSamplerBindingType
+
+    /// Creates a sampler binding layout.
+    public init(type: WGSLSamplerBindingType) {
+        self.type = type
+    }
 }
 
-enum WGSLTextureSampleType: UInt8, Hashable, Sendable {
+/// WGSL sampled texture element kind.
+public enum WGSLTextureSampleType: UInt8, Hashable, Sendable {
     case float = 0
     case unfilterableFloat = 1
     case depth = 2
@@ -674,7 +813,8 @@ enum WGSLTextureSampleType: UInt8, Hashable, Sendable {
     }
 }
 
-enum WGSLTextureViewDimension: UInt8, Hashable, Sendable {
+/// WGSL texture view dimensionality.
+public enum WGSLTextureViewDimension: UInt8, Hashable, Sendable {
     case oneDimensional = 0
     case twoDimensional = 1
     case twoDimensionalArray = 2
@@ -694,25 +834,49 @@ enum WGSLTextureViewDimension: UInt8, Hashable, Sendable {
     }
 }
 
-struct WGSLTextureBindingLayout: Hashable, Sendable {
-    var sampleType: WGSLTextureSampleType
-    var viewDimension: WGSLTextureViewDimension
-    var multisampled: Bool
+/// Sampled texture binding layout descriptor.
+public struct WGSLTextureBindingLayout: Hashable, Sendable {
+    /// Texture sample type.
+    public var sampleType: WGSLTextureSampleType
+    /// Texture view dimension.
+    public var viewDimension: WGSLTextureViewDimension
+    /// Whether the texture is multisampled.
+    public var multisampled: Bool
+
+    /// Creates a texture binding layout.
+    public init(sampleType: WGSLTextureSampleType, viewDimension: WGSLTextureViewDimension, multisampled: Bool) {
+        self.sampleType = sampleType
+        self.viewDimension = viewDimension
+        self.multisampled = multisampled
+    }
 }
 
-enum WGSLStorageTextureAccess: UInt8, Hashable, Sendable {
+/// WGSL storage texture access mode.
+public enum WGSLStorageTextureAccess: UInt8, Hashable, Sendable {
     case writeOnly = 0
     case readOnly = 1
     case readWrite = 2
 }
 
-struct WGSLStorageTextureBindingLayout: Hashable, Sendable {
-    var access: WGSLStorageTextureAccess
-    var format: TexelFormat
-    var viewDimension: WGSLTextureViewDimension
+/// Storage texture binding layout descriptor.
+public struct WGSLStorageTextureBindingLayout: Hashable, Sendable {
+    /// Storage texture access mode.
+    public var access: WGSLStorageTextureAccess
+    /// Storage texture texel format.
+    public var format: TexelFormat
+    /// Texture view dimension.
+    public var viewDimension: WGSLTextureViewDimension
+
+    /// Creates a storage texture binding layout.
+    public init(access: WGSLStorageTextureAccess, format: TexelFormat, viewDimension: WGSLTextureViewDimension) {
+        self.access = access
+        self.format = format
+        self.viewDimension = viewDimension
+    }
 }
 
-enum WGSLBindingMember: Hashable, Sendable {
+/// Resource kind for a single bind group layout entry.
+public enum WGSLBindingMember: Hashable, Sendable {
     case buffer(WGSLBufferBindingLayout)
     case sampler(WGSLSamplerBindingLayout)
     case texture(WGSLTextureBindingLayout)
@@ -720,26 +884,83 @@ enum WGSLBindingMember: Hashable, Sendable {
     case externalTexture
 }
 
-struct WGSLBindGroupLayoutEntry: Hashable, Sendable {
-    var binding: UInt32
-    var webBinding: UInt32
-    var visibility: ShaderStageSet
-    var bindingMember: WGSLBindingMember
-    var name: String = ""
-    var vertexArgumentBufferIndex: UInt32? = nil
-    var vertexArgumentBufferSizeIndex: UInt32? = nil
-    var vertexBufferDynamicOffset: UInt32? = nil
-    var fragmentArgumentBufferIndex: UInt32? = nil
-    var fragmentArgumentBufferSizeIndex: UInt32? = nil
-    var fragmentBufferDynamicOffset: UInt32? = nil
-    var computeArgumentBufferIndex: UInt32? = nil
-    var computeArgumentBufferSizeIndex: UInt32? = nil
-    var computeBufferDynamicOffset: UInt32? = nil
+/// Single binding entry within a WGSL bind group layout.
+public struct WGSLBindGroupLayoutEntry: Hashable, Sendable {
+    /// Shader `@binding(n)` index.
+    public var binding: UInt32
+    /// Original WebGPU binding index.
+    public var webBinding: UInt32
+    /// Stages in which this binding is visible.
+    public var visibility: ShaderStageSet
+    /// Bound resource kind and layout.
+    public var bindingMember: WGSLBindingMember
+    /// Optional generated Metal argument-buffer field name.
+    public var name: String
+    /// Vertex stage argument-buffer slot index.
+    public var vertexArgumentBufferIndex: UInt32?
+    /// Vertex stage runtime-sized array length slot index.
+    public var vertexArgumentBufferSizeIndex: UInt32?
+    /// Vertex stage dynamic-offset index.
+    public var vertexBufferDynamicOffset: UInt32?
+    /// Fragment stage argument-buffer slot index.
+    public var fragmentArgumentBufferIndex: UInt32?
+    /// Fragment stage runtime-sized array length slot index.
+    public var fragmentArgumentBufferSizeIndex: UInt32?
+    /// Fragment stage dynamic-offset index.
+    public var fragmentBufferDynamicOffset: UInt32?
+    /// Compute stage argument-buffer slot index.
+    public var computeArgumentBufferIndex: UInt32?
+    /// Compute stage runtime-sized array length slot index.
+    public var computeArgumentBufferSizeIndex: UInt32?
+    /// Compute stage dynamic-offset index.
+    public var computeBufferDynamicOffset: UInt32?
+
+    /// Creates a bind group layout entry.
+    public init(
+        binding: UInt32,
+        webBinding: UInt32 = 0,
+        visibility: ShaderStageSet,
+        bindingMember: WGSLBindingMember,
+        name: String = "",
+        vertexArgumentBufferIndex: UInt32? = nil,
+        vertexArgumentBufferSizeIndex: UInt32? = nil,
+        vertexBufferDynamicOffset: UInt32? = nil,
+        fragmentArgumentBufferIndex: UInt32? = nil,
+        fragmentArgumentBufferSizeIndex: UInt32? = nil,
+        fragmentBufferDynamicOffset: UInt32? = nil,
+        computeArgumentBufferIndex: UInt32? = nil,
+        computeArgumentBufferSizeIndex: UInt32? = nil,
+        computeBufferDynamicOffset: UInt32? = nil
+    ) {
+        self.binding = binding
+        self.webBinding = webBinding
+        self.visibility = visibility
+        self.bindingMember = bindingMember
+        self.name = name
+        self.vertexArgumentBufferIndex = vertexArgumentBufferIndex
+        self.vertexArgumentBufferSizeIndex = vertexArgumentBufferSizeIndex
+        self.vertexBufferDynamicOffset = vertexBufferDynamicOffset
+        self.fragmentArgumentBufferIndex = fragmentArgumentBufferIndex
+        self.fragmentArgumentBufferSizeIndex = fragmentArgumentBufferSizeIndex
+        self.fragmentBufferDynamicOffset = fragmentBufferDynamicOffset
+        self.computeArgumentBufferIndex = computeArgumentBufferIndex
+        self.computeArgumentBufferSizeIndex = computeArgumentBufferSizeIndex
+        self.computeBufferDynamicOffset = computeBufferDynamicOffset
+    }
 }
 
-struct WGSLBindGroupLayout: Hashable, Sendable {
-    var group: UInt32
-    var entries: [WGSLBindGroupLayoutEntry]
+/// Bind group layout descriptor passed to or derived by `WGSLCompiledModule.prepare`.
+public struct WGSLBindGroupLayout: Hashable, Sendable {
+    /// `@group(n)` index.
+    public var group: UInt32
+    /// Entries belonging to this bind group.
+    public var entries: [WGSLBindGroupLayoutEntry]
+
+    /// Creates a bind group layout.
+    public init(group: UInt32, entries: [WGSLBindGroupLayoutEntry]) {
+        self.group = group
+        self.entries = entries
+    }
 }
 
 final class WGSLPipelineLayout {
@@ -752,7 +973,8 @@ final class WGSLPipelineLayout {
     }
 }
 
-enum SpecializationConstantType: UInt8, Hashable, Sendable {
+/// Scalar type of a WGSL pipeline-override constant.
+public enum SpecializationConstantType: UInt8, Hashable, Sendable {
     case boolean = 0
     case float = 1
     case int = 2
@@ -760,12 +982,22 @@ enum SpecializationConstantType: UInt8, Hashable, Sendable {
     case half = 4
 }
 
-struct SpecializationConstantInfo {
-    var mangledName: String
-    var type: SpecializationConstantType
+/// Metadata for a single WGSL pipeline-override constant.
+public struct SpecializationConstantInfo: Hashable, Sendable {
+    /// Mangled Metal constant identifier.
+    public var mangledName: String
+    /// Scalar type of the constant.
+    public var type: SpecializationConstantType
+
+    /// Creates a specialization constant metadata entry.
+    public init(mangledName: String, type: SpecializationConstantType) {
+        self.mangledName = mangledName
+        self.type = type
+    }
 }
 
-enum TypedEntryPointInfo {
+/// Stage-specific reflection metadata for a prepared entry point.
+public enum TypedEntryPointInfo: Hashable, Sendable {
     case vertex(invariantIsPresent: Bool)
     case fragment
     case compute(widthExprId: UInt32, heightExprId: UInt32, depthExprId: UInt32)

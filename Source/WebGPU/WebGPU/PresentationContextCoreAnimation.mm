@@ -28,14 +28,7 @@
 
 #import "APIConversions.h"
 #import "Device.h"
-#import "HardwareCapabilities.h"
 #import "Texture.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
 #import <wtf/TZoneMallocInlines.h>
 
 namespace WebGPU::Metal {
@@ -55,35 +48,6 @@ void PresentationContextCoreAnimation::configure(const WebGPU::CanvasConfigurati
     m_currentFrame = std::nullopt;
 
     Ref device = metal(configuration.device.get());
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        if (!WebGPU::presentationContextCoreAnimationCanPresentFormat(configuration.format, device->baseCapabilities().canPresentRGB10A2PixelFormats)) {
-            if (configuration.reportValidationErrors)
-                device->generateAValidationError("Requested texture format cannot be presented"_s);
-            return;
-        }
-        if (m_layer) {
-            WebGPU::presentationContextCoreAnimationConfigureLayer(
-                m_layer,
-                configuration.format,
-                configuration.usage == WebGPU::TextureUsage::RenderAttachment,
-                configuration.width,
-                configuration.height,
-                configuration.compositingAlphaMode == WebGPU::CanvasAlphaMode::Opaque,
-                device->device()
-            );
-        }
-        m_configuration = Configuration {
-            .device = WTF::move(device),
-            .format = configuration.format,
-            .usage = configuration.usage,
-            .viewFormats = Vector<WebGPU::TextureFormat> { configuration.viewFormats },
-            .width = configuration.width,
-            .height = configuration.height,
-        };
-        return;
-    }
-#endif
     // The formats that a CAMetalLayer can present.
     switch (configuration.format) {
     case WebGPU::TextureFormat::Bgra8unorm:

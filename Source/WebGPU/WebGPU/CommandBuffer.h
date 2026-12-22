@@ -32,11 +32,9 @@
 #import <Metal/Metal.h>
 #import <WebGPU/WebGPUCpp.h>
 #import <atomic>
-#import <wtf/Borrow.h>
 #import <wtf/FastMalloc.h>
 #import <wtf/Ref.h>
 #import <wtf/RetainPtr.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/ThreadSafeWeakPtr.h>
 #import <wtf/Vector.h>
@@ -91,34 +89,6 @@ public:
 
     double gpuExecutionDurationSeconds() const { return m_gpuExecutionDurationSeconds.load(std::memory_order_relaxed); }
 
-    bool runPreCommitHandlers(CommandEncoder& encoder)
-    {
-        bool result = true;
-        for (auto& function : borrow(m_preCommitHandlers))
-            result = function(*this, encoder) && result;
-        m_preCommitHandlers.clear();
-        return result;
-    }
-    void runPostCommitHandlers()
-    {
-        for (auto& function : borrow(m_postCommitHandlers))
-            function(m_cachedCommandBuffer);
-        m_postCommitHandlers.clear();
-    }
-    void clearPreCommitHandlers();
-    void clearCommitHandlers()
-    {
-        m_preCommitHandlers.clear();
-        m_postCommitHandlers.clear();
-    }
-    bool waitForCompletionSemaphore()
-    {
-        constexpr auto commandBufferSubmissionTimeout = 500_ms;
-        return m_commandBufferComplete.waitFor(commandBufferSubmissionTimeout);
-    }
-    CommandEncoder* rawCommandEncoder() const { return m_commandEncoder.get(); }
-    void clearCommandEncoder();
-
 private:
     CommandBuffer(id<MTLCommandBuffer>, Device&, id<MTLSharedEvent>, uint64_t sharedEventSignalValue, Vector<Function<bool(CommandBuffer&, CommandEncoder&)>>&&, CommandEncoder&);
     CommandBuffer(Device&);
@@ -140,18 +110,6 @@ private:
     BinarySemaphore m_commandBufferComplete;
     RefPtr<CommandEncoder> m_commandEncoder;
     std::atomic<double> m_gpuExecutionDurationSeconds { 0 };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refCommandBuffer, derefCommandBuffer) SWIFT_PRIVATE_FILEID("WebGPU/CommandBuffer.swift");
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refCommandBuffer(const WebGPU::Metal::CommandBuffer* obj)
-{
-    obj->ref();
-}
-
-inline void derefCommandBuffer(const WebGPU::Metal::CommandBuffer* obj)
-{
-    obj->deref();
-}
-#endif

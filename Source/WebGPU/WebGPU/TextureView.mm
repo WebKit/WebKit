@@ -28,13 +28,6 @@
 
 #import "APIConversions.h"
 #import "CommandEncoder.h"
-#import "HardwareCapabilities.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
 #import <wtf/TZoneMallocInlines.h>
 
 namespace WebGPU::Metal {
@@ -69,12 +62,6 @@ TextureView::~TextureView() = default;
 
 void TextureView::setLabel(String&& label)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::textureViewSetLabel(this, label.createNSString().get());
-        return;
-    }
-#endif
     m_texture.label = label.createNSString().get();
     m_sampledTexture.label = m_texture.label;
 }
@@ -86,51 +73,27 @@ id<MTLTexture> TextureView::parentTexture() const
 
 bool TextureView::previouslyCleared() const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureViewPreviouslyCleared(const_cast<TextureView*>(this));
-#endif
     return m_parentTexture->previouslyCleared(m_texture.parentRelativeLevel, parentRelativeSlice());
 }
 
 void TextureView::setPreviouslyCleared(uint32_t mipLevel, uint32_t slice)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::textureViewSetPreviouslyCleared(this, mipLevel, slice);
-        return;
-    }
-#endif
     m_parentTexture->setPreviouslyCleared(m_texture.parentRelativeLevel + mipLevel, parentRelativeSlice() + slice);
 }
 
 void TextureView::setProvisionallyCleared(const CommandEncoder& commandEncoder, uint32_t mipLevel, uint32_t slice)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::textureViewSetProvisionallyCleared(this, const_cast<CommandEncoder*>(&commandEncoder), mipLevel, slice);
-        return;
-    }
-#endif
     m_parentTexture->setProvisionallyCleared(m_texture.parentRelativeLevel + mipLevel, parentRelativeSlice() + slice, commandEncoder);
 }
 
 uint32_t TextureView::parentRelativeMipLevel() const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureViewParentRelativeMipLevel(const_cast<TextureView*>(this));
-#endif
     RELEASE_ASSERT(baseMipLevel() == m_texture.parentRelativeLevel);
     return m_texture.parentRelativeLevel;
 }
 
 uint32_t TextureView::parentRelativeSlice() const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureViewParentRelativeSlice(const_cast<TextureView*>(this));
-#endif
 #if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
     // MTLSimTexture does not populate parentRelativeSlice on texture views (it always returns 0).
     return isDestroyed() ? 0 : m_baseArrayLayer;
@@ -234,24 +197,8 @@ bool TextureView::isValid() const
     return static_cast<bool>(m_texture);
 }
 
-void TextureView::invalidateCommandEncoders() const
-{
-    m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
-}
-
-bool TextureView::trackInCommandEncoder(CommandEncoder& commandEncoder) const
-{
-    return commandEncoder.trackEncoderForTextureView(*this, m_commandEncoders);
-}
-
 void TextureView::destroy()
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::textureViewDestroy(this);
-        return;
-    }
-#endif
     m_texture = protect(m_device)->placeholderTexture(format());
     m_sampledTexture = nil;
     if (!m_parentTexture->isCanvasBacking())
@@ -262,12 +209,6 @@ void TextureView::destroy()
 
 void TextureView::setCommandEncoder(CommandEncoder& commandEncoder) const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::textureViewSetCommandEncoder(const_cast<TextureView*>(this), &commandEncoder);
-        return;
-    }
-#endif
     if (commandEncoder.trackEncoderForTextureView(*this, m_commandEncoders) || m_parentTexture->sharedEvent() || m_parentTexture->isCanvasBacking())
         m_parentTexture->setCommandEncoder(commandEncoder);
     if (isDestroyed() && !m_parentTexture->isCanvasBacking())

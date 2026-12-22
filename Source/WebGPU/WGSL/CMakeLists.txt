@@ -90,6 +90,7 @@ set(wgslc_HEADERS
     WGSLEnums.h
     WGSLShaderModule.h
     WGSLSwiftBridge.h
+    WGSLSwiftCAPI.h
     config.h
 
     AST/AST.h
@@ -171,13 +172,6 @@ set(wgslc_HEADERS
     Metal/MetalFunctionWriter.h
     )
 
-if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
-    set(WGSLCore_SWIFT_INTEROP_SOURCES
-        WGSLSwiftBridge.cpp
-    )
-    list(APPEND WGSLCore_UNIFIED_SOURCE_EXCLUDES "(^|/)WGSLSwiftBridge\\.cpp( |$)")
-endif ()
-
 # WGSLCore static library -- shared between wgslc and TestWGSL.
 WEBKIT_COMPUTE_SOURCES(WGSLCore)
 add_library(WGSLCore STATIC ${WGSLCore_SOURCES})
@@ -229,21 +223,14 @@ if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Types.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/UniformityAnalysis.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/VisibilityValidator.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/WGSLCompiler.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/WGSLEnums.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/WGSLSwiftBridge.swift
         ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.swift
     )
     target_link_libraries(WGSLCore PUBLIC ${FOUNDATION_FRAMEWORK})
-    webkit_target_add_swift_options(WGSLCore
-        "-I${CMAKE_CURRENT_SOURCE_DIR}/Swift"
-        "-I$<TARGET_PROPERTY:WTF,BINARY_DIR>"
-        "-Xcc -I${WTF_FRAMEWORK_HEADERS_DIR}"
-        "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"
-        "-Xcc -I${CMAKE_BINARY_DIR}"
-    )
-    set(WGSLCore_SWIFT_EMIT_CLANG_HEADER_MIN_ACCESS internal)
     WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(WGSLCore wgsl
-        "${CMAKE_CURRENT_SOURCE_DIR}/Swift"
+        "${CMAKE_CURRENT_BINARY_DIR}"
         "WGSLSwift-Generated.h")
     add_dependencies(WGSLCore_SwiftGeneratedDeps wgsl-types)
     if (WEBKIT_PLATFORM_MAC)
@@ -251,9 +238,6 @@ if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
     elseif (WEBKIT_SDK_IS_IOS_FAMILY AND NOT WEBKIT_SDK_IS_MACCATALYST)
         WEBKIT_ORDER_SWIFT_COMPILE_AFTER(WGSLCore SwiftPrewarmIOS)
     endif ()
-    WEBKIT_DEFINE_SUBTARGET(WGSLCore_SwiftInterop WGSLCore ${WGSLCore_SWIFT_INTEROP_SOURCES})
-    target_precompile_headers(WGSLCore_SwiftInterop REUSE_FROM WGSLCore)
-    target_link_libraries(WGSLCore INTERFACE $<TARGET_OBJECTS:WGSLCore_SwiftInterop>)
 endif ()
 
 # wgslc executable

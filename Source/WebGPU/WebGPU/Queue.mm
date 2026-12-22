@@ -30,15 +30,12 @@
 #import "Buffer.h"
 #import "CommandBuffer.h"
 #import "CommandEncoder.h"
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
 #import "Device.h"
 #import "IsValidToUseWith.h"
 #import "MetalFunctionWriter.h"
 #import "MetalSPI.h"
 #import "Texture.h"
 #import "TextureView.h"
-#import "WebGPUSwift-Generated.h"
 #import <mutex>
 #import <simd/simd.h>
 #import <wtf/Borrow.h>
@@ -1044,9 +1041,25 @@ std::pair<id<MTLBuffer>, uint64_t> Queue::newTemporaryBufferWithBytes(std::span<
 
 void Queue::writeBuffer(id<MTLBuffer> buffer, uint64_t bufferOffset, std::span<uint8_t> data)
 {
-    if (!buffer || data.empty())
+    stageBufferWrite(buffer, bufferOffset, data);
+}
+
+void Queue::stageBufferWrite(id<MTLBuffer> buffer, uint64_t bufferOffset, std::span<uint8_t> data)
+{
+    auto device = m_device.get();
+    if (!device || !buffer || data.empty())
         return;
-    queueWriteBuffer(this, buffer, bufferOffset, data);
+
+    bool noCopy = data.size() >= largeBufferSize;
+    auto bufferWithOffset = newTemporaryBufferWithBytes(data, noCopy);
+    id<MTLBuffer> temporaryBuffer = bufferWithOffset.first;
+    uint64_t temporaryBufferOffset = bufferWithOffset.second;
+    if (!temporaryBuffer) {
+        ASSERT_NOT_REACHED();
+        return;
+    }
+
+    encodeStagedCopy(temporaryBuffer, temporaryBufferOffset, buffer, bufferOffset, data.size(), noCopy);
 }
 
 // Encodes an already-staged copy, choosing the channel it rides. Takes the staging buffer and byte

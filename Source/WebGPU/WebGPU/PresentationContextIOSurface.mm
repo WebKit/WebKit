@@ -27,15 +27,8 @@
 #import "PresentationContextIOSurface.h"
 
 #import "APIConversions.h"
-#import "HardwareCapabilities.h"
 #import "Texture.h"
 #import "TextureView.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
 #import <CoreVideo/CVPixelBuffer.h>
 #import <wtf/Borrow.h>
 #import <wtf/MonotonicTime.h>
@@ -239,14 +232,6 @@ id<MTLComputePipelineState> PresentationContextIOSurface::resizeComputePipelineS
     if (m_resizeComputePipelineState)
         return m_resizeComputePipelineState;
 
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        if (id<MTLDevice> device = m_device->device())
-            m_resizeComputePipelineState = WebGPU::presentationContextIOSurfaceMakeResizePSO(device);
-        return m_resizeComputePipelineState;
-    }
-#endif
-
     NSError *error = nil;
     MTLCompileOptions* options = [MTLCompileOptions new];
     ALLOW_DEPRECATED_DECLARATIONS_BEGIN
@@ -297,13 +282,6 @@ void PresentationContextIOSurface::copyTextureToTexture(id<MTLTexture> destinati
 
     id<MTLComputeCommandEncoder> computeEncoder = [commandBuffer computeCommandEncoderWithDescriptor:computeDescriptor];
     deviceQueue->setEncoderForBuffer(commandBuffer, computeEncoder);
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled() && computeEncoder) {
-        WebGPU::presentationContextIOSurfaceDispatch2DCompute(computeEncoder, pso, source, destination);
-        deviceQueue->endEncoding(computeEncoder, commandBuffer);
-        return;
-    }
-#endif
     [computeEncoder setComputePipelineState:pso];
 
     [computeEncoder setTexture:source atIndex:0];
@@ -322,14 +300,6 @@ id<MTLComputePipelineState> PresentationContextIOSurface::convertToSRGBComputePi
 {
     if (m_convertToSRGBComputePipelineState)
         return m_convertToSRGBComputePipelineState;
-
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        if (id<MTLDevice> device = m_device->device())
-            m_convertToSRGBComputePipelineState = WebGPU::presentationContextIOSurfaceMakeConvertToSRGBPSO(device);
-        return m_convertToSRGBComputePipelineState;
-    }
-#endif
 
     NSError *error = nil;
     MTLCompileOptions* options = [MTLCompileOptions new];
@@ -432,22 +402,6 @@ void PresentationContextIOSurface::convertTextureToSRGB(id<MTLTexture> destinati
 
     id<MTLComputeCommandEncoder> computeEncoder = [commandBuffer computeCommandEncoderWithDescriptor:computeDescriptor];
     deviceQueue->setEncoderForBuffer(commandBuffer, computeEncoder);
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled() && computeEncoder) {
-        WebGPU::presentationContextIOSurfaceDispatchConvertToSRGB(
-            computeEncoder,
-            pso,
-            source,
-            destination,
-            static_cast<bool>(parameters.isPremultiplied),
-            static_cast<bool>(parameters.isOpaque),
-            static_cast<bool>(parameters.isLinear),
-            static_cast<bool>(parameters.isDisplayP3)
-        );
-        deviceQueue->endEncoding(computeEncoder, commandBuffer);
-        return;
-    }
-#endif
     [computeEncoder setComputePipelineState:pso];
     [computeEncoder setTexture:source atIndex:0];
     [computeEncoder setTexture:destination atIndex:1];
@@ -478,18 +432,10 @@ void PresentationContextIOSurface::configure(const WebGPU::CanvasConfiguration& 
     bool reportValidationErrors = configuration.reportValidationErrors;
     m_device = device.copyRef();
     auto allowedFormat = ^(WebGPU::TextureFormat format) {
-#if ENABLE(WEBGPU_SWIFT)
-        if (isWebGPUSwiftEnabled())
-            return WebGPU::presentationContextIOSurfaceIsAllowedFormat(format);
-#endif
         return format == WebGPU::TextureFormat::Bgra8unorm || format == WebGPU::TextureFormat::Rgba8unorm || format == WebGPU::TextureFormat::Rgba16float;
     };
 
     auto allowedViewFormat = ^(WebGPU::TextureFormat format) {
-#if ENABLE(WEBGPU_SWIFT)
-        if (isWebGPUSwiftEnabled())
-            return WebGPU::presentationContextIOSurfaceIsAllowedViewFormat(format);
-#endif
         return allowedFormat(Texture::removeSRGBSuffix(format));
     };
 
@@ -628,13 +574,6 @@ void PresentationContextIOSurface::configure(const WebGPU::CanvasConfiguration& 
     }
 
     if (needsLuminanceClampFunction) {
-#if ENABLE(WEBGPU_SWIFT)
-        if (isWebGPUSwiftEnabled()) {
-            if (id<MTLDevice> device = m_device->device())
-                m_computePipelineState = WebGPU::presentationContextIOSurfaceMakeLuminanceClampPSO(device);
-            return;
-        }
-#endif
         NSError *error = nil;
         MTLCompileOptions* options = [MTLCompileOptions new];
         ALLOW_DEPRECATED_DECLARATIONS_BEGIN
@@ -730,25 +669,17 @@ void PresentationContextIOSurface::present(uint32_t currentIndex)
 
         id<MTLComputeCommandEncoder> computeEncoder = [commandBuffer computeCommandEncoderWithDescriptor:computeDescriptor];
         deviceQueue->setEncoderForBuffer(commandBuffer, computeEncoder);
+        [computeEncoder setComputePipelineState:m_computePipelineState];
         id<MTLTexture> inputTexture = texture->texture();
-        id<MTLTexture> outputTexture = m_renderBuffers[currentIndex].texture->texture();
-#if ENABLE(WEBGPU_SWIFT)
-        if (isWebGPUSwiftEnabled() && computeEncoder && inputTexture && outputTexture)
-            WebGPU::presentationContextIOSurfaceDispatch2DCompute(computeEncoder, m_computePipelineState, inputTexture, outputTexture);
-        else
-#endif
-        {
-            [computeEncoder setComputePipelineState:m_computePipelineState];
-            [computeEncoder setTexture:inputTexture atIndex:0];
-            [computeEncoder setTexture:outputTexture atIndex:1];
-            auto threadgroupSize = MTLSizeMake(16, 16, 1);
+        [computeEncoder setTexture:inputTexture atIndex:0];
+        [computeEncoder setTexture:m_renderBuffers[currentIndex].texture->texture() atIndex:1];
+        auto threadgroupSize = MTLSizeMake(16, 16, 1);
 
-            MTLSize threadgroupCount;
-            threadgroupCount.width  = (inputTexture.width  + threadgroupSize.width -  1) / threadgroupSize.width;
-            threadgroupCount.height = (inputTexture.height + threadgroupSize.height - 1) / threadgroupSize.height;
-            threadgroupCount.depth = 1;
-            [computeEncoder dispatchThreadgroups:threadgroupCount threadsPerThreadgroup:threadgroupSize];
-        }
+        MTLSize threadgroupCount;
+        threadgroupCount.width  = (inputTexture.width  + threadgroupSize.width -  1) / threadgroupSize.width;
+        threadgroupCount.height = (inputTexture.height + threadgroupSize.height - 1) / threadgroupSize.height;
+        threadgroupCount.depth = 1;
+        [computeEncoder dispatchThreadgroups:threadgroupCount threadsPerThreadgroup:threadgroupSize];
         deviceQueue->endEncoding(computeEncoder, commandBuffer);
         deviceQueue->commitMTLCommandBuffer(commandBuffer);
     }

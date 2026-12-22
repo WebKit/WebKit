@@ -1,7 +1,0 @@
-module wgsl [system] {
-}
-
-module WGSLSwiftInterop [system] {
-    header "WGSLSwiftInterop.h"
-    export *
-}

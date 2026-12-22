@@ -29,12 +29,9 @@
 #import "APIConversions.h"
 #import "BindGroup.h"
 #import "CommandBuffer.h"
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
 #import "Device.h"
 #import "RenderBundle.h"
 #import "RenderBundleEncoder.h"
-#import "WebGPUSwift-Generated.h"
 
 #import <WebGPU/WebGPU.h>
 #import <wtf/AvailableMemory.h>
@@ -421,10 +418,6 @@ bool Buffer::validateGetMappedRange(size_t offset, size_t rangeSize) const
 
 bool Buffer::validateMappedRangeBounds(size_t offset, size_t rangeSize) const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::bufferValidateMappedRangeBounds(const_cast<Buffer*>(this), offset, rangeSize);
-#endif
     if (m_state == State::Destroyed)
         return false;
 
@@ -479,7 +472,18 @@ std::span<uint8_t> Buffer::getMappedRangeSpan(uint64_t apiOffset, std::optional<
         return std::span<uint8_t> { };
     auto [offset, rangeSize] = *offsetAndSize;
 
-    return bufferGetMappedRange(this, offset, rangeSize);
+    if (!isValid())
+        return std::span<uint8_t> { };
+
+    if (!validateGetMappedRange(offset, rangeSize))
+        return std::span<uint8_t> { };
+
+    m_mappedRanges.add({ offset, offset + rangeSize });
+    m_mappedRanges.compact();
+
+    if (!m_buffer.contents)
+        return { };
+    return getBufferContents().subspan(offset, rangeSize);
 }
 
 std::span<uint8_t> Buffer::persistentMappedRange(uint64_t offset, std::optional<uint64_t> size)
@@ -503,15 +507,13 @@ void Buffer::copyFrom(std::span<const uint8_t> data, size_t offset)
     m_mappedRanges.add({ offset, offset + data.size() });
     m_mappedRanges.compact();
 #endif
-    bufferCopyFrom(this, data, offset);
+    if (!m_buffer.contents || offset > m_buffer.length || data.size() > m_buffer.length - offset)
+        return;
+    memcpySpan(getBufferContents().subspan(offset, data.size()), data);
 }
 
 NSString *Buffer::errorValidatingMapAsync(OptionSet<WebGPU::MapMode> mode, size_t offset, size_t rangeSize) const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::bufferErrorValidatingMapAsync(const_cast<Buffer*>(this), mode.toRaw(), offset, rangeSize);
-#endif
 #define ERROR_STRING(x) (@"GPUBuffer.mapAsync: " x)
     if (!isValid())
         return ERROR_STRING(@"Buffer is not valid");
@@ -619,12 +621,6 @@ void Buffer::unmap()
 
 void Buffer::setLabel(String&& label)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::bufferSetLabel(this, label.createNSString().get());
-        return;
-    }
-#endif
     m_buffer.label = label.createNSString().get();
 }
 
@@ -635,10 +631,6 @@ uint64_t Buffer::initialSize() const
 
 WebGPU::BufferMapState Buffer::mapState() const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::bufferMapState(const_cast<Buffer*>(this));
-#endif
     // https://gpuweb.github.io/gpuweb/#dom-gpubuffer-mapstate
     switch (m_state) {
     case State::Mapped:
@@ -739,10 +731,6 @@ static bool verifyClampedIndirectIndexBufferData(id<MTLBuffer> buffer, uint64_t 
 
 id<MTLBuffer> Buffer::snapshotRangeBeforeClear(Queue& queue, NSUInteger offset, NSUInteger size)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::bufferSnapshotRangeBeforeClear(this, &queue, offset, size);
-#endif
     if (offset >= m_buffer.length)
         return nil;
 
@@ -804,11 +792,6 @@ void Buffer::takeSlowIndexValidationPath(CommandBuffer& commandBuffer, uint32_t 
     if (vertexCount == RenderBundleEncoder::invalidVertexInstanceCount)
         vertexCount -= primitiveOffset;
     bool verified = false;
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        verified = m_buffer && WebGPU::bufferVerifyIndexData(m_buffer, firstIndex, indexCount, vertexCount, primitiveOffset, indexType == MTLIndexTypeUInt16);
-    else
-#endif
     if (indexType == MTLIndexTypeUInt16)
         verified = verifyIndexBufferData<uint16_t>(m_buffer, firstIndex, indexCount, vertexCount, primitiveOffset);
     else
@@ -908,10 +891,6 @@ bool Buffer::hasPendingRecordedIndexWrite() const
 
 bool Buffer::needsIndexValidation(uint32_t maxUnsignedIndex, uint16_t maxUshortIndex)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::bufferNeedsIndexValidation(this, maxUnsignedIndex, maxUshortIndex);
-#endif
     // Nothing has been validated since the last invalidation, so there is no cached verdict whose
     // assumptions a write could break.
     if (m_drawIndexedCache.isEmpty())

@@ -42,7 +42,6 @@
 #import <wtf/Lock.h>
 #import <wtf/MachSendRight.h>
 #import <wtf/Ref.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/ThreadSafeWeakPtr.h>
 #import <wtf/ThreadSafetyAnalysis.h>
@@ -145,7 +144,7 @@ private:
     // The asynchronous compiles started since destroy() last waited for them.
     uint64_t m_startedAsyncCompileCount { 0 };
     bool m_isValid { true };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refInstance, derefInstance) SWIFT_PRIVATE_FILEID("WebGPU/Instance.swift");
+};
 
 // The instance that the Metal completion handler of an asynchronous compile holds. Instance::destroy()
 // waits for every compile to signal that its handler no longer holds the instance, so the handler
@@ -178,15 +177,3 @@ private:
 };
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refInstance(WebGPU::Metal::Instance* obj)
-{
-    obj->ref();
-}
-
-inline void derefInstance(WebGPU::Metal::Instance* obj)
-{
-    obj->deref();
-}
-#endif

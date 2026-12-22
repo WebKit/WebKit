@@ -8,8 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		07662ED72EEB9E6B006C3698 /* Adapter.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5ACAB2273A426D0095F8D5 /* Adapter.h */; };
-		079861942EF13A1100659042 /* CxxBridgingPublic.h in Headers */ = {isa = PBXBuildFile; fileRef = 079861932EF13A1100659042 /* CxxBridgingPublic.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		07D2916D2EC9C4D200A32120 /* CxxBridging.h in Headers */ = {isa = PBXBuildFile; fileRef = 07D2916C2EC9C4D200A32120 /* CxxBridging.h */; };
 		07D2916E2EC9C7A400A32120 /* ComputePassEncoder.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5ACAAA273A426D0095F8D5 /* ComputePassEncoder.h */; };
 		07D2916F2EC9CE9F00A32120 /* IsValidToUseWith.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C33755D27FA23B8002F1644 /* IsValidToUseWith.h */; };
 		07D291702EC9CEC400A32120 /* APIConversions.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C58301727E16823009B40F0 /* APIConversions.h */; };
@@ -47,7 +45,6 @@
 		0DD5FD352C66947B004AF552 /* XRProjectionLayer.h in Headers */ = {isa = PBXBuildFile; fileRef = 0DD5FD332C66947B004AF552 /* XRProjectionLayer.h */; };
 		0DD5FD362C66947B004AF552 /* XRProjectionLayer.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0DD5FD342C66947B004AF552 /* XRProjectionLayer.mm */; };
 		0DE2BFAD2C150DF700D04AEB /* ShaderStage.h in Headers */ = {isa = PBXBuildFile; fileRef = 0DE2BFAC2C150DF700D04AEB /* ShaderStage.h */; };
-		14C834402EBA7CBB003B591A /* StdLibExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14C8343F2EBA7CBB003B591A /* StdLibExtras.swift */; };
 		1C0F41EE280940650005886D /* HardwareCapabilities.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1C0F41EC280940650005886D /* HardwareCapabilities.mm */; };
 		1C2CEDEE271E8A7300EDC16F /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1C2CEDED271E8A7300EDC16F /* Metal.framework */; };
 		1C582FF927E04131009B40F0 /* CommandsMixin.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1C582FF727E04131009B40F0 /* CommandsMixin.mm */; };
@@ -184,40 +181,12 @@
 		3AE27DB528C1BA480043A8E0 /* ASTVariableStatement.h in Headers */ = {isa = PBXBuildFile; fileRef = 3AE27DB428C1BA480043A8E0 /* ASTVariableStatement.h */; };
 		664C92FD286A66090008D143 /* IOSurface.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 664C92FC286A66090008D143 /* IOSurface.framework */; };
 		66DC575528627E0B0014CABD /* ParserPrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = 66DC575428627E0B0014CABD /* ParserPrivate.h */; };
-		941C1EE52CA328F7004D4220 /* Queue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 941C1EE42CA328EE004D4220 /* Queue.swift */; };
 		941C1EE62CA33255004D4220 /* Queue.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5ACA9C273A426D0095F8D5 /* Queue.h */; };
 		941C1EE72CA46829004D4220 /* Instance.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5ACAA0273A426D0095F8D5 /* Instance.h */; };
 		941C2CF32CBDB0E700B5DB48 /* QuerySet.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5ACAAC273A426D0095F8D5 /* QuerySet.h */; };
 		941C64B72CAB4A0700A63214 /* Device.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5ACA9B273A426D0095F8D5 /* Device.h */; };
 		94200C4F2CADBCAD00484401 /* CommandEncoder.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5ACA9E273A426D0095F8D5 /* CommandEncoder.h */; };
-		94200C512CADBD7200484401 /* CommandEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94200C502CADBD6B00484401 /* CommandEncoder.swift */; };
 		94200C522CADBE5200484401 /* CommandsMixin.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C582FF827E04131009B40F0 /* CommandsMixin.h */; };
-		9478714A2C98CECB003DB695 /* Buffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 947871492C98CEC6003DB695 /* Buffer.swift */; };
-		A20000012F00000100000001 /* CommandsMixin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000100000002 /* CommandsMixin.swift */; };
-		A20000012F00000200000001 /* Sampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000200000002 /* Sampler.swift */; };
-		A20000012F00000300000001 /* QuerySet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000300000002 /* QuerySet.swift */; };
-		A20000012F00000400000001 /* TextureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000400000002 /* TextureView.swift */; };
-		A20000012F00000500000001 /* ExternalTexture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000500000002 /* ExternalTexture.swift */; };
-		A20000012F00000600000001 /* CommandBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000600000002 /* CommandBuffer.swift */; };
-		A20000012F00000700000001 /* Adapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000700000002 /* Adapter.swift */; };
-		A20000012F00000800000001 /* RenderBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000800000002 /* RenderBundle.swift */; };
-		A20000012F00000900000001 /* PipelineLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000900000002 /* PipelineLayout.swift */; };
-		A20000012F00000A00000001 /* HardwareCapabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000A00000002 /* HardwareCapabilities.swift */; };
-		A20000012F00000B00000001 /* ComputePipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000B00000002 /* ComputePipeline.swift */; };
-		A20000012F00000C00000001 /* ComputePassEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000C00000002 /* ComputePassEncoder.swift */; };
-		A20000012F00000D00000001 /* BindGroupLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000D00000002 /* BindGroupLayout.swift */; };
-		A20000012F00000E00000001 /* Instance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000E00000002 /* Instance.swift */; };
-		A20000012F00000F00000001 /* Texture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000F00000002 /* Texture.swift */; };
-		A20000012F00001000000001 /* RenderPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001000000002 /* RenderPipeline.swift */; };
-		A20000012F00001100000001 /* RenderPassEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001100000002 /* RenderPassEncoder.swift */; };
-		A20000012F00001200000001 /* Device.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001200000002 /* Device.swift */; };
-		A20000012F00001300000001 /* ShaderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001300000002 /* ShaderModule.swift */; };
-		A20000012F00001400000001 /* BindGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001400000002 /* BindGroup.swift */; };
-		A20000012F00001500000001 /* RenderBundleEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001500000002 /* RenderBundleEncoder.swift */; };
-		A20000012F00001600000001 /* Pipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001600000002 /* Pipeline.swift */; };
-		A20000012F00001700000001 /* PresentationContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001700000002 /* PresentationContext.swift */; };
-		A20000012F00001800000001 /* XR.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001800000002 /* XR.swift */; };
-		A20000012F00001900000001 /* CAPIFutures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001900000002 /* CAPIFutures.swift */; };
 		94E02AFC2CF03B580052068F /* Buffer.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5ACAA5273A426D0095F8D5 /* Buffer.h */; };
 		97099AC12AA60D58003B41F8 /* ASTElaboratedTypeExpression.h in Headers */ = {isa = PBXBuildFile; fileRef = 97099ABE2AA60D58003B41F8 /* ASTElaboratedTypeExpression.h */; };
 		97099AC22AA60D58003B41F8 /* ASTReferenceTypeExpression.h in Headers */ = {isa = PBXBuildFile; fileRef = 97099ABF2AA60D58003B41F8 /* ASTReferenceTypeExpression.h */; };
@@ -303,7 +272,9 @@
 		291E077B5B26E574F2F1EBBB /* CAPIFutures.h in Headers */ = {isa = PBXBuildFile; fileRef = 2D17738E2B1EB88E735833C6 /* CAPIFutures.h */; };
 		1BAE0AF932075C6734283F13 /* WebGPUCppConversions.h in Headers */ = {isa = PBXBuildFile; fileRef = 83EC38181D0F6A5B9E6D5F46 /* WebGPUCppConversions.h */; };
 		F10000012026000000000001 /* WGSLSwiftBridge.h in Headers */ = {isa = PBXBuildFile; fileRef = F10000022026000000000001 /* WGSLSwiftBridge.h */; };
+		A7E3C91B4D208F61C5049B2A /* WGSLSwiftCAPI.h in Headers */ = {isa = PBXBuildFile; fileRef = B4D8E12F7A930C56E2194F8B /* WGSLSwiftCAPI.h */; };
 		F10000012026000000000002 /* WGSLSwiftBridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000002 /* WGSLSwiftBridge.cpp */; };
+		F10000012026000000000021 /* WGSLCompiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000021 /* WGSLCompiler.swift */; };
 		F10000012026000000000003 /* WGSLSwiftBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000003 /* WGSLSwiftBridge.swift */; };
 		F10000012026000000000004 /* WGSLEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000004 /* WGSLEnums.swift */; };
 		F10000012026000000000005 /* Token.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000005 /* Token.swift */; };
@@ -333,6 +304,20 @@
 		F1000001202600000000001D /* GlobalVariableRewriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000001D /* GlobalVariableRewriter.swift */; };
 		F1000001202600000000001E /* MetalCodeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000001E /* MetalCodeGenerator.swift */; };
 		F1000001202600000000001F /* TypeOverloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000001F /* TypeOverloads.swift */; };
+		F30000012026000000000001 /* WebGPUSwiftAdapter.h in Headers */ = {isa = PBXBuildFile; fileRef = F30000022026000000000001 /* WebGPUSwiftAdapter.h */; };
+		9C41E72B8A305D1F6E82B419 /* WebGPUSwiftCAPI.h in Headers */ = {isa = PBXBuildFile; fileRef = 3D9A610C5E27B84F19C3A562 /* WebGPUSwiftCAPI.h */; };
+		F30000012026000000000002 /* WebGPUSwiftAdapter.mm in Sources */ = {isa = PBXBuildFile; fileRef = F30000022026000000000002 /* WebGPUSwiftAdapter.mm */; };
+		F3000001202600000000000A /* SwiftWebGPUBindGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000A /* SwiftWebGPUBindGroup.swift */; };
+		F3000001202600000000000B /* SwiftWebGPUBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000B /* SwiftWebGPUBuffer.swift */; };
+		7E28B94C1D60A3F58B41C79E /* SwiftWebGPUCAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B70D3E9A2581C6F9E14D80B /* SwiftWebGPUCAPI.swift */; };
+		F3000001202600000000000C /* SwiftWebGPUDeviceAndQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000C /* SwiftWebGPUDeviceAndQueue.swift */; };
+		F3000001202600000000000D /* SwiftWebGPUEncodersAndPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000D /* SwiftWebGPUEncodersAndPresentation.swift */; };
+		F3000001202600000000000E /* SwiftWebGPUEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000E /* SwiftWebGPUEnums.swift */; };
+		F3000001202600000000000F /* SwiftWebGPUInstanceAndAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3000002202600000000000F /* SwiftWebGPUInstanceAndAdapter.swift */; };
+		F30000012026000000000010 /* SwiftWebGPUMetalHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000022026000000000010 /* SwiftWebGPUMetalHelpers.swift */; };
+		F30000012026000000000011 /* SwiftWebGPUSamplerAndQuerySet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000022026000000000011 /* SwiftWebGPUSamplerAndQuerySet.swift */; };
+		F30000012026000000000012 /* SwiftWebGPUShaderAndPipelines.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000022026000000000012 /* SwiftWebGPUShaderAndPipelines.swift */; };
+		F30000012026000000000013 /* SwiftWebGPUTexture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000022026000000000013 /* SwiftWebGPUTexture.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
@@ -418,8 +403,6 @@
 
 /* Begin PBXFileReference section */
 		07607E0D2EFC966700A2F311 /* WebGPU_Private.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = WebGPU_Private.modulemap; sourceTree = "<group>"; };
-		079861932EF13A1100659042 /* CxxBridgingPublic.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CxxBridgingPublic.h; sourceTree = "<group>"; };
-		07D2916C2EC9C4D200A32120 /* CxxBridging.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CxxBridging.h; sourceTree = "<group>"; };
 		0D164A392E8EE14700864EA1 /* TextureOrTextureView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TextureOrTextureView.h; sourceTree = "<group>"; };
 		0D212A642BC26336001160BF /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		0D30F93629F1F94A0055D9F1 /* ExternalTexture.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = ExternalTexture.mm; sourceTree = "<group>"; };
@@ -436,7 +419,6 @@
 		0DD5FD332C66947B004AF552 /* XRProjectionLayer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = XRProjectionLayer.h; sourceTree = "<group>"; };
 		0DD5FD342C66947B004AF552 /* XRProjectionLayer.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = XRProjectionLayer.mm; sourceTree = "<group>"; };
 		0DE2BFAC2C150DF700D04AEB /* ShaderStage.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ShaderStage.h; sourceTree = "<group>"; };
-		14C8343F2EBA7CBB003B591A /* StdLibExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StdLibExtras.swift; sourceTree = "<group>"; };
 		1C0F41EC280940650005886D /* HardwareCapabilities.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = HardwareCapabilities.mm; sourceTree = "<group>"; };
 		1C0F41ED280940650005886D /* HardwareCapabilities.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = HardwareCapabilities.h; sourceTree = "<group>"; };
 		1C2CEDED271E8A7300EDC16F /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
@@ -623,34 +605,6 @@
 		3AE27DB428C1BA480043A8E0 /* ASTVariableStatement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ASTVariableStatement.h; sourceTree = "<group>"; };
 		664C92FC286A66090008D143 /* IOSurface.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOSurface.framework; path = System/Library/Frameworks/IOSurface.framework; sourceTree = SDKROOT; };
 		66DC575428627E0B0014CABD /* ParserPrivate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ParserPrivate.h; sourceTree = "<group>"; };
-		941C1EE42CA328EE004D4220 /* Queue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Queue.swift; sourceTree = "<group>"; };
-		94200C502CADBD6B00484401 /* CommandEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandEncoder.swift; sourceTree = "<group>"; };
-		947871492C98CEC6003DB695 /* Buffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buffer.swift; sourceTree = "<group>"; };
-		A20000012F00000100000002 /* CommandsMixin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandsMixin.swift; sourceTree = "<group>"; };
-		A20000012F00000200000002 /* Sampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sampler.swift; sourceTree = "<group>"; };
-		A20000012F00000300000002 /* QuerySet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuerySet.swift; sourceTree = "<group>"; };
-		A20000012F00000400000002 /* TextureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextureView.swift; sourceTree = "<group>"; };
-		A20000012F00000500000002 /* ExternalTexture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalTexture.swift; sourceTree = "<group>"; };
-		A20000012F00000600000002 /* CommandBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandBuffer.swift; sourceTree = "<group>"; };
-		A20000012F00000700000002 /* Adapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Adapter.swift; sourceTree = "<group>"; };
-		A20000012F00000800000002 /* RenderBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderBundle.swift; sourceTree = "<group>"; };
-		A20000012F00000900000002 /* PipelineLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PipelineLayout.swift; sourceTree = "<group>"; };
-		A20000012F00000A00000002 /* HardwareCapabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareCapabilities.swift; sourceTree = "<group>"; };
-		A20000012F00000B00000002 /* ComputePipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComputePipeline.swift; sourceTree = "<group>"; };
-		A20000012F00000C00000002 /* ComputePassEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComputePassEncoder.swift; sourceTree = "<group>"; };
-		A20000012F00000D00000002 /* BindGroupLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BindGroupLayout.swift; sourceTree = "<group>"; };
-		A20000012F00000E00000002 /* Instance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instance.swift; sourceTree = "<group>"; };
-		A20000012F00000F00000002 /* Texture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Texture.swift; sourceTree = "<group>"; };
-		A20000012F00001000000002 /* RenderPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderPipeline.swift; sourceTree = "<group>"; };
-		A20000012F00001100000002 /* RenderPassEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderPassEncoder.swift; sourceTree = "<group>"; };
-		A20000012F00001200000002 /* Device.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Device.swift; sourceTree = "<group>"; };
-		A20000012F00001300000002 /* ShaderModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShaderModule.swift; sourceTree = "<group>"; };
-		A20000012F00001400000002 /* BindGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BindGroup.swift; sourceTree = "<group>"; };
-		A20000012F00001500000002 /* RenderBundleEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderBundleEncoder.swift; sourceTree = "<group>"; };
-		A20000012F00001600000002 /* Pipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pipeline.swift; sourceTree = "<group>"; };
-		A20000012F00001700000002 /* PresentationContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationContext.swift; sourceTree = "<group>"; };
-		A20000012F00001800000002 /* XR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XR.swift; sourceTree = "<group>"; };
-		A20000012F00001900000002 /* CAPIFutures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CAPIFutures.swift; sourceTree = "<group>"; };
 		97099ABE2AA60D58003B41F8 /* ASTElaboratedTypeExpression.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ASTElaboratedTypeExpression.h; sourceTree = "<group>"; };
 		97099ABF2AA60D58003B41F8 /* ASTReferenceTypeExpression.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ASTReferenceTypeExpression.h; sourceTree = "<group>"; };
 		97099AC02AA60D58003B41F8 /* ASTArrayTypeExpression.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ASTArrayTypeExpression.h; sourceTree = "<group>"; };
@@ -729,14 +683,15 @@
 		97FA1AA229C0BB700052D650 /* wgslc.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = wgslc.xcconfig; sourceTree = "<group>"; };
 		DD5697FC2DC1311D00050321 /* rdar150228472.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = rdar150228472.swift; sourceTree = "<group>"; };
 		DD7181312E21D3C800A096B7 /* AllowedSPI.toml */ = {isa = PBXFileReference; lastKnownFileType = text; path = AllowedSPI.toml; sourceTree = "<group>"; };
-		DD8EE22F2CE6B4B3004DD6F8 /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
 		DDE7487F2F7B4331008013AB /* WorkAround173516139.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WorkAround173516139.h; sourceTree = "<group>"; };
 		B6D2ACF0E901738C24D0DDFE /* WebGPUCpp.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebGPUCpp.h; sourceTree = "<group>"; };
 		1200F6945D158EA8B6CDD818 /* CAPIConversions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CAPIConversions.h; sourceTree = "<group>"; };
 		2D17738E2B1EB88E735833C6 /* CAPIFutures.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CAPIFutures.h; sourceTree = "<group>"; };
 		83EC38181D0F6A5B9E6D5F46 /* WebGPUCppConversions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebGPUCppConversions.h; sourceTree = "<group>"; };
 		F10000022026000000000001 /* WGSLSwiftBridge.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WGSLSwiftBridge.h; sourceTree = "<group>"; };
+		B4D8E12F7A930C56E2194F8B /* WGSLSwiftCAPI.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WGSLSwiftCAPI.h; sourceTree = "<group>"; };
 		F10000022026000000000002 /* WGSLSwiftBridge.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WGSLSwiftBridge.cpp; sourceTree = "<group>"; };
+		F10000022026000000000021 /* WGSLCompiler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WGSLCompiler.swift; sourceTree = "<group>"; };
 		F10000022026000000000003 /* WGSLSwiftBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WGSLSwiftBridge.swift; sourceTree = "<group>"; };
 		F10000022026000000000004 /* WGSLEnums.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WGSLEnums.swift; sourceTree = "<group>"; };
 		F10000022026000000000005 /* Token.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Token.swift; sourceTree = "<group>"; };
@@ -766,6 +721,20 @@
 		F1000002202600000000001D /* GlobalVariableRewriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalVariableRewriter.swift; sourceTree = "<group>"; };
 		F1000002202600000000001E /* MetalCodeGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalCodeGenerator.swift; sourceTree = "<group>"; };
 		F1000002202600000000001F /* TypeOverloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TypeOverloads.swift; path = DerivedSources/WGSL/TypeOverloads.swift; sourceTree = BUILT_PRODUCTS_DIR; };
+		F30000022026000000000001 /* WebGPUSwiftAdapter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebGPUSwiftAdapter.h; sourceTree = "<group>"; };
+		3D9A610C5E27B84F19C3A562 /* WebGPUSwiftCAPI.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebGPUSwiftCAPI.h; sourceTree = "<group>"; };
+		F30000022026000000000002 /* WebGPUSwiftAdapter.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebGPUSwiftAdapter.mm; sourceTree = "<group>"; };
+		F3000002202600000000000A /* SwiftWebGPUBindGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUBindGroup.swift; sourceTree = "<group>"; };
+		F3000002202600000000000B /* SwiftWebGPUBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUBuffer.swift; sourceTree = "<group>"; };
+		4B70D3E9A2581C6F9E14D80B /* SwiftWebGPUCAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUCAPI.swift; sourceTree = "<group>"; };
+		F3000002202600000000000C /* SwiftWebGPUDeviceAndQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUDeviceAndQueue.swift; sourceTree = "<group>"; };
+		F3000002202600000000000D /* SwiftWebGPUEncodersAndPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUEncodersAndPresentation.swift; sourceTree = "<group>"; };
+		F3000002202600000000000E /* SwiftWebGPUEnums.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUEnums.swift; sourceTree = "<group>"; };
+		F3000002202600000000000F /* SwiftWebGPUInstanceAndAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUInstanceAndAdapter.swift; sourceTree = "<group>"; };
+		F30000022026000000000010 /* SwiftWebGPUMetalHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUMetalHelpers.swift; sourceTree = "<group>"; };
+		F30000022026000000000011 /* SwiftWebGPUSamplerAndQuerySet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUSamplerAndQuerySet.swift; sourceTree = "<group>"; };
+		F30000022026000000000012 /* SwiftWebGPUShaderAndPipelines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUShaderAndPipelines.swift; sourceTree = "<group>"; };
+		F30000022026000000000013 /* SwiftWebGPUTexture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftWebGPUTexture.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -879,106 +848,79 @@
 			children = (
 				B9A775AA49D3F279A447BE3C /* CAPI */,
 				DD8EE22E2CE6B490004DD6F8 /* Internal */,
+				F30000032026000000000001 /* Swift */,
 				1C5ACAB2273A426D0095F8D5 /* Adapter.h */,
 				1C5ACAA9273A426D0095F8D5 /* Adapter.mm */,
-				A20000012F00000700000002 /* Adapter.swift */,
 				1C58301727E16823009B40F0 /* APIConversions.h */,
 				0D4D2E80294A89CF0000A1AB /* BindableResource.h */,
 				1C5ACAD5273A4D700095F8D5 /* BindGroup.h */,
 				1C5ACADE273A55AF0095F8D5 /* BindGroup.mm */,
-				A20000012F00001400000002 /* BindGroup.swift */,
 				1C5ACAD8273A4DC10095F8D5 /* BindGroupLayout.h */,
 				1C5ACAE0273A55C10095F8D5 /* BindGroupLayout.mm */,
-				A20000012F00000D00000002 /* BindGroupLayout.swift */,
 				1C5ACAA5273A426D0095F8D5 /* Buffer.h */,
 				1C5ACA9D273A426D0095F8D5 /* Buffer.mm */,
-				947871492C98CEC6003DB695 /* Buffer.swift */,
-				A20000012F00001900000002 /* CAPIFutures.swift */,
 				1C5ACAD9273A4DE90095F8D5 /* CommandBuffer.h */,
 				1C5ACAE2273A55CD0095F8D5 /* CommandBuffer.mm */,
-				A20000012F00000600000002 /* CommandBuffer.swift */,
 				1C5ACA9E273A426D0095F8D5 /* CommandEncoder.h */,
 				1C5ACAAB273A426D0095F8D5 /* CommandEncoder.mm */,
-				94200C502CADBD6B00484401 /* CommandEncoder.swift */,
 				1C582FF827E04131009B40F0 /* CommandsMixin.h */,
 				1C582FF727E04131009B40F0 /* CommandsMixin.mm */,
-				A20000012F00000100000002 /* CommandsMixin.swift */,
 				1C5ACAAA273A426D0095F8D5 /* ComputePassEncoder.h */,
 				1C5ACAA8273A426D0095F8D5 /* ComputePassEncoder.mm */,
-				A20000012F00000C00000002 /* ComputePassEncoder.swift */,
 				1C5ACAA7273A426D0095F8D5 /* ComputePipeline.h */,
 				1C5ACAA2273A426D0095F8D5 /* ComputePipeline.mm */,
-				A20000012F00000B00000002 /* ComputePipeline.swift */,
 				1CEBD80A2716C36C00A5254D /* config.h */,
-				07D2916C2EC9C4D200A32120 /* CxxBridging.h */,
-				079861932EF13A1100659042 /* CxxBridgingPublic.h */,
 				1C5ACA9B273A426D0095F8D5 /* Device.h */,
 				1C5ACAA3273A426D0095F8D5 /* Device.mm */,
-				A20000012F00001200000002 /* Device.swift */,
 				1CEBD80B2716C37900A5254D /* ExportMacros.h */,
 				0D30F93829F1FAC50055D9F1 /* ExternalTexture.h */,
 				0D30F93629F1F94A0055D9F1 /* ExternalTexture.mm */,
-				A20000012F00000500000002 /* ExternalTexture.swift */,
 				1C0F41ED280940650005886D /* HardwareCapabilities.h */,
 				1C0F41EC280940650005886D /* HardwareCapabilities.mm */,
-				A20000012F00000A00000002 /* HardwareCapabilities.swift */,
 				1C5ACAA0273A426D0095F8D5 /* Instance.h */,
 				1C5ACA92273A41C20095F8D5 /* Instance.mm */,
-				A20000012F00000E00000002 /* Instance.swift */,
 				1C33755D27FA23B8002F1644 /* IsValidToUseWith.h */,
 				0D509DCC29CAB6EC00546D84 /* MetalSPI.h */,
 				973F784529C8A78200166C66 /* Pipeline.h */,
 				973F784629C8A78200166C66 /* Pipeline.mm */,
-				A20000012F00001600000002 /* Pipeline.swift */,
 				1C5ACADA273A4E710095F8D5 /* PipelineLayout.h */,
 				1C5ACAE4273A55DD0095F8D5 /* PipelineLayout.mm */,
-				A20000012F00000900000002 /* PipelineLayout.swift */,
 				1C9F7CDE29762F51006B5BE9 /* PresentationContext.h */,
 				1C9F7CDD29762F51006B5BE9 /* PresentationContext.mm */,
-				A20000012F00001700000002 /* PresentationContext.swift */,
 				1E2E1926E3067FF865B423AE /* PresentationContextCoreAnimation.h */,
 				CAE2F03DFDACC7D53EBE42B1 /* PresentationContextCoreAnimation.mm */,
 				1CBD2E942977DAC900BBF52C /* PresentationContextIOSurface.h */,
 				1CBD2E952977DAC900BBF52C /* PresentationContextIOSurface.mm */,
 				1C5ACAAC273A426D0095F8D5 /* QuerySet.h */,
 				1C5ACA9F273A426D0095F8D5 /* QuerySet.mm */,
-				A20000012F00000300000002 /* QuerySet.swift */,
 				1C5ACA9C273A426D0095F8D5 /* Queue.h */,
 				1C5ACAAD273A426D0095F8D5 /* Queue.mm */,
-				941C1EE42CA328EE004D4220 /* Queue.swift */,
 				1C5ACADB273A4EB80095F8D5 /* RenderBundle.h */,
 				1C5ACAE6273A55EF0095F8D5 /* RenderBundle.mm */,
-				A20000012F00000800000002 /* RenderBundle.swift */,
 				1C5ACAA6273A426D0095F8D5 /* RenderBundleEncoder.h */,
 				1C5ACAAE273A426D0095F8D5 /* RenderBundleEncoder.mm */,
-				A20000012F00001500000002 /* RenderBundleEncoder.swift */,
 				1C5ACA9A273A426D0095F8D5 /* RenderPassEncoder.h */,
 				1C5ACAA4273A426D0095F8D5 /* RenderPassEncoder.mm */,
-				A20000012F00001100000002 /* RenderPassEncoder.swift */,
 				1C5ACAAF273A426D0095F8D5 /* RenderPipeline.h */,
 				1C5ACA98273A426D0095F8D5 /* RenderPipeline.mm */,
-				A20000012F00001000000002 /* RenderPipeline.swift */,
 				1C5ACADC273A4EFC0095F8D5 /* Sampler.h */,
 				1C5ACAE8273A55FD0095F8D5 /* Sampler.mm */,
-				A20000012F00000200000002 /* Sampler.swift */,
 				1CEBD80D2716C3D800A5254D /* ShaderModule.h */,
 				1C5ACAB0273A426D0095F8D5 /* ShaderModule.mm */,
-				A20000012F00001300000002 /* ShaderModule.swift */,
 				0DE2BFAC2C150DF700D04AEB /* ShaderStage.h */,
-				14C8343F2EBA7CBB003B591A /* StdLibExtras.swift */,
 				1C5ACA99273A426D0095F8D5 /* Texture.h */,
 				1C5ACAB1273A426D0095F8D5 /* Texture.mm */,
-				A20000012F00000F00000002 /* Texture.swift */,
 				0D164A392E8EE14700864EA1 /* TextureOrTextureView.h */,
 				1C5ACADD273A4F3D0095F8D5 /* TextureView.h */,
 				1C5ACAEA273A560D0095F8D5 /* TextureView.mm */,
-				A20000012F00000400000002 /* TextureView.swift */,
 				1CEBD7E62716AFBA00A5254D /* WebGPU.h */,
 				1CC0C8C9273A7D8900D0B481 /* WebGPU.modulemap */,
 				07607E0D2EFC966700A2F311 /* WebGPU_Private.modulemap */,
 				A1C0DE0100000000CAFE0002 /* WebGPUCAPIHandles.h */,
+				F30000022026000000000001 /* WebGPUSwiftAdapter.h */,
+				F30000022026000000000002 /* WebGPUSwiftAdapter.mm */,
+				3D9A610C5E27B84F19C3A562 /* WebGPUSwiftCAPI.h */,
 				DDE7487F2F7B4331008013AB /* WorkAround173516139.h */,
-				A20000012F00001800000002 /* XR.swift */,
 				0D943C0D2C6571BC00D33BA5 /* XRBinding.h */,
 				0D943C0E2C6571BC00D33BA5 /* XRBinding.mm */,
 				0DD5FD332C66947B004AF552 /* XRProjectionLayer.h */,
@@ -1065,6 +1007,7 @@
 				9776BE7529957E12002D6D93 /* WGSLShaderModule.h */,
 				F10000022026000000000002 /* WGSLSwiftBridge.cpp */,
 				F10000022026000000000001 /* WGSLSwiftBridge.h */,
+				B4D8E12F7A930C56E2194F8B /* WGSLSwiftCAPI.h */,
 			);
 			path = WGSL;
 			sourceTree = "<group>";
@@ -1232,7 +1175,6 @@
 		DD8EE22E2CE6B490004DD6F8 /* Internal */ = {
 			isa = PBXGroup;
 			children = (
-				DD8EE22F2CE6B4B3004DD6F8 /* module.modulemap */,
 			);
 			path = Internal;
 			sourceTree = "<group>";
@@ -1266,8 +1208,27 @@
 				F1000002202600000000000A /* TypeStore.swift */,
 				F10000022026000000000019 /* UniformityAnalysis.swift */,
 				F10000022026000000000014 /* VisibilityValidator.swift */,
+				F10000022026000000000021 /* WGSLCompiler.swift */,
 				F10000022026000000000004 /* WGSLEnums.swift */,
 				F10000022026000000000003 /* WGSLSwiftBridge.swift */,
+			);
+			path = Swift;
+			sourceTree = "<group>";
+		};
+		F30000032026000000000001 /* Swift */ = {
+			isa = PBXGroup;
+			children = (
+				F3000002202600000000000A /* SwiftWebGPUBindGroup.swift */,
+				F3000002202600000000000B /* SwiftWebGPUBuffer.swift */,
+				4B70D3E9A2581C6F9E14D80B /* SwiftWebGPUCAPI.swift */,
+				F3000002202600000000000C /* SwiftWebGPUDeviceAndQueue.swift */,
+				F3000002202600000000000D /* SwiftWebGPUEncodersAndPresentation.swift */,
+				F3000002202600000000000E /* SwiftWebGPUEnums.swift */,
+				F3000002202600000000000F /* SwiftWebGPUInstanceAndAdapter.swift */,
+				F30000022026000000000010 /* SwiftWebGPUMetalHelpers.swift */,
+				F30000022026000000000011 /* SwiftWebGPUSamplerAndQuerySet.swift */,
+				F30000022026000000000012 /* SwiftWebGPUShaderAndPipelines.swift */,
+				F30000022026000000000013 /* SwiftWebGPUTexture.swift */,
 			);
 			path = Swift;
 			sourceTree = "<group>";
@@ -1293,8 +1254,6 @@
 				94200C522CADBE5200484401 /* CommandsMixin.h in Headers */,
 				07D2916E2EC9C7A400A32120 /* ComputePassEncoder.h in Headers */,
 				07D291752EC9CEDF00A32120 /* ComputePipeline.h in Headers */,
-				07D2916D2EC9C4D200A32120 /* CxxBridging.h in Headers */,
-				079861942EF13A1100659042 /* CxxBridgingPublic.h in Headers */,
 				941C64B72CAB4A0700A63214 /* Device.h in Headers */,
 				07D291762EC9CEED00A32120 /* ExportMacros.h in Headers */,
 				0D30F93929F1FAC50055D9F1 /* ExternalTexture.h in Headers */,
@@ -1322,6 +1281,8 @@
 				A1C0DE0100000000CAFE0001 /* WebGPUCAPIHandles.h in Headers */,
 				596E957DAF12D022D09D9ED4 /* WebGPUCpp.h in Headers */,
 				1BAE0AF932075C6734283F13 /* WebGPUCppConversions.h in Headers */,
+				F30000012026000000000001 /* WebGPUSwiftAdapter.h in Headers */,
+				9C41E72B8A305D1F6E82B419 /* WebGPUSwiftCAPI.h in Headers */,
 				DDE748802F7B4337008013AB /* WorkAround173516139.h in Headers */,
 				0D943C0F2C6571BC00D33BA5 /* XRBinding.h in Headers */,
 				0DD5FD352C66947B004AF552 /* XRProjectionLayer.h in Headers */,
@@ -1444,6 +1405,7 @@
 				97099AC72AC49AAB003B41F8 /* WGSLEnums.h in Headers */,
 				9776BE7629957E12002D6D93 /* WGSLShaderModule.h in Headers */,
 				F10000012026000000000001 /* WGSLSwiftBridge.h in Headers */,
+				A7E3C91B4D208F61C5049B2A /* WGSLSwiftCAPI.h in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1693,13 +1655,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				1C5ACAC7273A426D0095F8D5 /* Adapter.mm in Sources */,
-				A20000012F00000700000001 /* Adapter.swift in Sources */,
 				1C5ACADF273A55AF0095F8D5 /* BindGroup.mm in Sources */,
-				A20000012F00001400000001 /* BindGroup.swift in Sources */,
 				1C5ACAE1273A55C10095F8D5 /* BindGroupLayout.mm in Sources */,
-				A20000012F00000D00000001 /* BindGroupLayout.swift in Sources */,
 				1C5ACABB273A426D0095F8D5 /* Buffer.mm in Sources */,
-				9478714A2C98CECB003DB695 /* Buffer.swift in Sources */,
 				C014A6682DE7917B023E5DC1 /* CAPIAdapter.mm in Sources */,
 				D8EFF9AAD77CAA11F999115E /* CAPIBindGroup.mm in Sources */,
 				53AFC00F70D71F1911FB91BA /* CAPIBindGroupLayout.mm in Sources */,
@@ -1711,7 +1669,6 @@
 				2DDE43A3C109B04C0F05101F /* CAPIDevice.mm in Sources */,
 				201168F238C03D14AF8FB652 /* CAPIExternalTexture.mm in Sources */,
 				341D6E2866633AE469425E6A /* CAPIFutures.mm in Sources */,
-				A20000012F00001900000001 /* CAPIFutures.swift in Sources */,
 				A1C0DE0100000000CAFE0003 /* CAPIHandles.mm in Sources */,
 				33FFE2C8F320CDE3BD243A3F /* CAPIInstanceFunctions.mm in Sources */,
 				FD8B6A8978A0EBABFE63F91A /* CAPIPipelineLayout.mm in Sources */,
@@ -1727,54 +1684,42 @@
 				F66C3241EFF5518A4D4E68C0 /* CAPITexture.mm in Sources */,
 				D42C7300F0EF8812134ED42A /* CAPITextureView.mm in Sources */,
 				1C5ACAE3273A55CD0095F8D5 /* CommandBuffer.mm in Sources */,
-				A20000012F00000600000001 /* CommandBuffer.swift in Sources */,
 				1C5ACAC9273A426E0095F8D5 /* CommandEncoder.mm in Sources */,
-				94200C512CADBD7200484401 /* CommandEncoder.swift in Sources */,
 				1C582FF927E04131009B40F0 /* CommandsMixin.mm in Sources */,
-				A20000012F00000100000001 /* CommandsMixin.swift in Sources */,
 				1C5ACAC6273A426D0095F8D5 /* ComputePassEncoder.mm in Sources */,
-				A20000012F00000C00000001 /* ComputePassEncoder.swift in Sources */,
 				1C5ACAC0273A426D0095F8D5 /* ComputePipeline.mm in Sources */,
-				A20000012F00000B00000001 /* ComputePipeline.swift in Sources */,
 				1C5ACAC1273A426D0095F8D5 /* Device.mm in Sources */,
-				A20000012F00001200000001 /* Device.swift in Sources */,
 				0D30F93729F1F94A0055D9F1 /* ExternalTexture.mm in Sources */,
-				A20000012F00000500000001 /* ExternalTexture.swift in Sources */,
 				1C0F41EE280940650005886D /* HardwareCapabilities.mm in Sources */,
-				A20000012F00000A00000001 /* HardwareCapabilities.swift in Sources */,
 				1C5ACA94273A41C20095F8D5 /* Instance.mm in Sources */,
-				A20000012F00000E00000001 /* Instance.swift in Sources */,
 				973F784829C8A78200166C66 /* Pipeline.mm in Sources */,
-				A20000012F00001600000001 /* Pipeline.swift in Sources */,
 				1C5ACAE5273A55DD0095F8D5 /* PipelineLayout.mm in Sources */,
-				A20000012F00000900000001 /* PipelineLayout.swift in Sources */,
 				1C9F7CDF29762F51006B5BE9 /* PresentationContext.mm in Sources */,
-				A20000012F00001700000001 /* PresentationContext.swift in Sources */,
 				6D3D311C148A05F444361152 /* PresentationContextCoreAnimation.mm in Sources */,
 				1CBD2E992977DAC900BBF52C /* PresentationContextIOSurface.mm in Sources */,
 				1C5ACABD273A426D0095F8D5 /* QuerySet.mm in Sources */,
-				A20000012F00000300000001 /* QuerySet.swift in Sources */,
 				1C5ACACB273A426E0095F8D5 /* Queue.mm in Sources */,
-				941C1EE52CA328F7004D4220 /* Queue.swift in Sources */,
 				DD5697FE2DC1316A00050321 /* rdar150228472.swift in Sources */,
 				1C5ACAE7273A55EF0095F8D5 /* RenderBundle.mm in Sources */,
-				A20000012F00000800000001 /* RenderBundle.swift in Sources */,
 				1C5ACACC273A426E0095F8D5 /* RenderBundleEncoder.mm in Sources */,
-				A20000012F00001500000001 /* RenderBundleEncoder.swift in Sources */,
 				1C5ACAC2273A426D0095F8D5 /* RenderPassEncoder.mm in Sources */,
-				A20000012F00001100000001 /* RenderPassEncoder.swift in Sources */,
 				1C5ACAB6273A426D0095F8D5 /* RenderPipeline.mm in Sources */,
-				A20000012F00001000000001 /* RenderPipeline.swift in Sources */,
 				1C5ACAE9273A55FD0095F8D5 /* Sampler.mm in Sources */,
-				A20000012F00000200000001 /* Sampler.swift in Sources */,
 				1C5ACACE273A426E0095F8D5 /* ShaderModule.mm in Sources */,
-				A20000012F00001300000001 /* ShaderModule.swift in Sources */,
-				14C834402EBA7CBB003B591A /* StdLibExtras.swift in Sources */,
+				F3000001202600000000000A /* SwiftWebGPUBindGroup.swift in Sources */,
+				F3000001202600000000000B /* SwiftWebGPUBuffer.swift in Sources */,
+				7E28B94C1D60A3F58B41C79E /* SwiftWebGPUCAPI.swift in Sources */,
+				F3000001202600000000000C /* SwiftWebGPUDeviceAndQueue.swift in Sources */,
+				F3000001202600000000000D /* SwiftWebGPUEncodersAndPresentation.swift in Sources */,
+				F3000001202600000000000E /* SwiftWebGPUEnums.swift in Sources */,
+				F3000001202600000000000F /* SwiftWebGPUInstanceAndAdapter.swift in Sources */,
+				F30000012026000000000010 /* SwiftWebGPUMetalHelpers.swift in Sources */,
+				F30000012026000000000011 /* SwiftWebGPUSamplerAndQuerySet.swift in Sources */,
+				F30000012026000000000012 /* SwiftWebGPUShaderAndPipelines.swift in Sources */,
+				F30000012026000000000013 /* SwiftWebGPUTexture.swift in Sources */,
 				1C5ACACF273A426E0095F8D5 /* Texture.mm in Sources */,
-				A20000012F00000F00000001 /* Texture.swift in Sources */,
 				1C5ACAEB273A560D0095F8D5 /* TextureView.mm in Sources */,
-				A20000012F00000400000001 /* TextureView.swift in Sources */,
-				A20000012F00001800000001 /* XR.swift in Sources */,
+				F30000012026000000000002 /* WebGPUSwiftAdapter.mm in Sources */,
 				0D943C102C6571BC00D33BA5 /* XRBinding.mm in Sources */,
 				0DD5FD362C66947B004AF552 /* XRProjectionLayer.mm in Sources */,
 				0D943C232C65E46400D33BA5 /* XRSubImage.mm in Sources */,
@@ -1846,6 +1791,7 @@
 				97DE28482C348D8A00F4DEC3 /* VisibilityValidator.cpp in Sources */,
 				F10000012026000000000014 /* VisibilityValidator.swift in Sources */,
 				1CEBD8032716BF8200A5254D /* WGSL.cpp in Sources */,
+				F10000012026000000000021 /* WGSLCompiler.swift in Sources */,
 				97099AC62AC49AAB003B41F8 /* WGSLEnums.cpp in Sources */,
 				F10000012026000000000004 /* WGSLEnums.swift in Sources */,
 				97B4CFCB2CAAF3CD00C87163 /* WGSLShaderModule.cpp in Sources */,

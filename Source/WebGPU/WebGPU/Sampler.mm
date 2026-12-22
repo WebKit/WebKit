@@ -28,13 +28,6 @@
 
 #import "APIConversions.h"
 #import "Device.h"
-#import "HardwareCapabilities.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
 #import <cmath>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -278,11 +271,6 @@ static void uncacheSamplerState(const Sampler::UniqueSamplerIdentifier& samplerI
 
 RefPtr<WebGPU::Sampler> Device::createSampler(const WebGPU::SamplerDescriptor& descriptor)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::deviceCreateSampler(this, descriptor);
-#endif
-
     if (!isValid())
         return Sampler::createInvalid(*this);
 
@@ -324,18 +312,8 @@ Sampler::Sampler(Device& device)
 
 Sampler::~Sampler()
 {
-    if (id<MTLSamplerState> samplerState = m_cachedSamplerState) {
-        if (!m_samplerIdentifier)
-            return;
-        const auto& identifier = *m_samplerIdentifier;
-#if ENABLE(WEBGPU_SWIFT)
-        if (m_cachedInSwiftPool) {
-            WebGPU::samplerUncacheSamplerState(identifier[0], identifier[1], identifier[2], identifier[3], samplerState);
-            return;
-        }
-#endif
-        uncacheSamplerState(identifier, samplerState);
-    }
+    if (id<MTLSamplerState> samplerState = m_cachedSamplerState)
+        uncacheSamplerState(*m_samplerIdentifier, samplerState);
 }
 
 void Sampler::setLabel(String&& label)
@@ -360,20 +338,22 @@ id<MTLSamplerState> Sampler::tryCacheSamplerState() const
     if (!device)
         return nil;
 
-    auto descriptor = makeDescriptor();
-    const auto& identifier = *m_samplerIdentifier;
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        auto cachedSamplerState = WebGPU::samplerTryCacheSamplerState(identifier[0], identifier[1], identifier[2], identifier[3], device, descriptor);
-        m_cachedSamplerState = cachedSamplerState;
-        m_cachedInSwiftPool = cachedSamplerState != nil;
-        return m_cachedSamplerState;
-    }
-#endif
+    WebGPU::SamplerDescriptor descriptor {
+        .label = m_label,
+        .addressModeU = m_addressModeU,
+        .addressModeV = m_addressModeV,
+        .addressModeW = m_addressModeW,
+        .magFilter = m_magFilter,
+        .minFilter = m_minFilter,
+        .mipmapFilter = m_mipmapFilter,
+        .lodMinClamp = m_lodMinClamp,
+        .lodMaxClamp = m_lodMaxClamp,
+        .compare = m_compare,
+        .maxAnisotropy = m_maxAnisotropy,
+    };
 
-    auto cachedSamplerState = WebGPU::Metal::tryCacheSamplerState(identifier, device, descriptor);
+    auto cachedSamplerState = WebGPU::Metal::tryCacheSamplerState(*m_samplerIdentifier, device, descriptor);
     m_cachedSamplerState = cachedSamplerState;
-    m_cachedInSwiftPool = false;
     return m_cachedSamplerState;
 }
 

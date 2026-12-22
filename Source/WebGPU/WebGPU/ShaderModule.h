@@ -39,7 +39,6 @@
 #import <wtf/FastMalloc.h>
 #import <wtf/Ref.h>
 #import <wtf/RefPtr.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/text/StringHash.h>
 #import <wtf/text/WTFString.h>
@@ -214,18 +213,6 @@ private:
     const ShaderModuleState* shaderModuleState(const String&) const;
     ShaderModuleState& populateShaderModuleState(const String&);
     HashMap<String, ShaderModuleState> m_usageInformationPerEntryPoint;
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refShaderModule, derefShaderModule) SWIFT_PRIVATE_FILEID("WebGPU/ShaderModule.swift");
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refShaderModule(WebGPU::Metal::ShaderModule* obj)
-{
-    obj->ref();
-}
-
-inline void derefShaderModule(WebGPU::Metal::ShaderModule* obj)
-{
-    obj->deref();
-}
-#endif

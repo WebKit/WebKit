@@ -37,7 +37,6 @@
 #import <wtf/HashMap.h>
 #import <wtf/HashSet.h>
 #import <wtf/Ref.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/Vector.h>
 #import <wtf/WeakPtr.h>
@@ -251,18 +250,6 @@ private:
     float m_minDepth { 0.f };
     float m_maxDepth { 1.f };
     bool m_makeSubmitInvalid { false };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refRenderBundleEncoder, derefRenderBundleEncoder) SWIFT_PRIVATE_FILEID("WebGPU/RenderBundleEncoder.swift");
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refRenderBundleEncoder(const WebGPU::Metal::RenderBundleEncoder* obj)
-{
-    obj->ref();
-}
-
-inline void derefRenderBundleEncoder(const WebGPU::Metal::RenderBundleEncoder* obj)
-{
-    obj->deref();
-}
-#endif

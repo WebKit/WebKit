@@ -31,8 +31,8 @@ FRAMEWORK_SEARCH_PATHS[sdk=macosx*] = $(WK_QUOTED_OVERRIDE_FRAMEWORKS_DIR);
 
 SYSTEM_FRAMEWORK_SEARCH_PATHS = $(inherited) $(WK_PRIVATE_SDK_DIR)$(SYSTEM_LIBRARY_DIR)/PrivateFrameworks $(SDKROOT)$(SYSTEM_LIBRARY_DIR)/Frameworks;
 
-// WTF's Swift module is in the build products' or SDK's library Swift folder (see WTF.xcconfig).
-SWIFT_INCLUDE_PATHS = $(SRCROOT)/WebGPU/Internal $(BUILT_PRODUCTS_DIR)/swift $(WK_PRIVATE_SDK_DIR)$(WK_ALTERNATE_WEBKIT_SDK_PATH)$(WK_LIBRARY_INSTALL_PATH)/swift;
+// Include WGSL's Swift module so WebGPU's standalone Swift backend calls Swift WGSL directly.
+SWIFT_INCLUDE_PATHS = "$(OBJROOT)/WebGPU.build/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/WGSL.build/Objects-normal/$(CURRENT_ARCH)";
 
 INFOPLIST_FILE = Info.plist;
 
@@ -97,8 +97,8 @@ WK_NO_STATIC_INITIALIZERS_Production__ = $(WK_ERROR_WHEN_LINKING_WITH_STATIC_INI
 WK_NO_STATIC_INITIALIZERS_Production_NO_ = $(WK_ERROR_WHEN_LINKING_WITH_STATIC_INITIALIZERS);
 
 // Work around rdar://139232237 / rdar://165050676 by hiding all exported symbols from the "Cxx" module,
-// and hide internal WGSL Swift symbols linked statically from libwgsl.a.
-UNEXPORT_SWIFT_CXX_LDFLAGS = -Wl,-unexported_symbol,_$s*3Cxx* -Wl,-unexported_symbol,_$s*defaultArg* -Wl,-unexported_symbol,_wgslSwift* -Wl,-unexported_symbol,_$s*4wgsl*;
+// and hide internal WGSL/WebGPU Swift symbols linked statically from libwgsl.a / WebGPU Swift.
+UNEXPORT_SWIFT_CXX_LDFLAGS = -Wl,-unexported_symbol,_$s*3Cxx* -Wl,-unexported_symbol,_$s*defaultArg* -Wl,-unexported_symbol,_wgslSwift* -Wl,-unexported_symbol,_wgpuSwift* -Wl,-unexported_symbol,_$s*4wgsl*;
 
 ALLOW_SHARED_CACHE = $(ALLOW_SHARED_CACHE_$(WK_RELOCATABLE_FRAMEWORKS)_$(USE_STAGING_INSTALL_PATH)_$(WK_PLATFORM_NAME));
 ALLOW_SHARED_CACHE_YES_YES_macosx = NO;
@@ -143,16 +143,24 @@ ENABLE_WEBGPU_SWIFT_appletv_29 = ENABLE_WEBGPU_SWIFT;
 ENABLE_WEBGPU_SWIFT_watchos = ;
 ENABLE_WEBGPU_SWIFT_watchsimulator = ;
 
-SWIFT_OBJC_INTERFACE_HEADER_NAME = WebGPUSwift-Generated.h;
 SWIFT_INSTALL_OBJC_HEADER = NO;
-SWIFT_OBJC_INTEROP_MODE = objcxx;
+SWIFT_OBJC_INTEROP_MODE = objc;
 SWIFT_LIBRARY_LEVEL = spi;
 
-OTHER_SWIFT_FLAGS = $(inherited) @$(BUILT_PRODUCTS_DIR)/DerivedSources/WebGPU/platform-enabled-swift-args.$(arch).resp -Xcc -std=c++2b -Xcc -DUCHAR_TYPE=char16_t -enable-experimental-feature LifetimeDependence -Xfrontend -clang-header-expose-decls=has-expose-attr-or-stdlib -Xfrontend -emit-clang-header-min-access -Xfrontend internal;
+OTHER_SWIFT_FLAGS = $(inherited) @$(BUILT_PRODUCTS_DIR)/DerivedSources/WebGPU/platform-enabled-swift-args.$(arch).resp;
 
-EXCLUDED_SOURCE_FILE_NAMES = $(EXCLUDED_SOURCE_FILE_NAMES_$(ENABLE_WEBGPU_SWIFT));
-EXCLUDED_SOURCE_FILE_NAMES_ENABLE_WEBGPU_SWIFT = ;
-EXCLUDED_SOURCE_FILE_NAMES_ = Adapter.swift BindGroup.swift BindGroupLayout.swift CAPIFutures.swift CommandBuffer.swift CommandsMixin.swift ComputePassEncoder.swift ComputePipeline.swift Device.swift ExternalTexture.swift HardwareCapabilities.swift Instance.swift Pipeline.swift PipelineLayout.swift PresentationContext.swift QuerySet.swift RenderBundle.swift RenderBundleEncoder.swift RenderPassEncoder.swift RenderPipeline.swift Sampler.swift ShaderModule.swift Texture.swift TextureView.swift XR.swift;
+// During installapi/installhdrs, WGSL excludes its Swift sources (static library without
+// SUPPORTS_TEXT_BASED_API), so wgsl.swiftmodule is not built. Exclude SwiftWebGPU*.swift
+// while keeping rdar150228472.swift so WebGPU still emits its empty Swift-API.tbd (swift_abi: 7).
+WK_WEBGPU_IS_INSTALLAPI = $(WK_WEBGPU_IS_INSTALLAPI_$(ACTION));
+WK_WEBGPU_IS_INSTALLAPI_installapi = YES;
+WK_WEBGPU_IS_INSTALLAPI_installhdrs = YES;
+
+EXCLUDED_SOURCE_FILE_NAMES = $(EXCLUDED_SOURCE_FILE_NAMES_$(ENABLE_WEBGPU_SWIFT)_$(WK_WEBGPU_IS_INSTALLAPI));
+EXCLUDED_SOURCE_FILE_NAMES_ENABLE_WEBGPU_SWIFT_ = ;
+EXCLUDED_SOURCE_FILE_NAMES_ENABLE_WEBGPU_SWIFT_YES = SwiftWebGPU*.swift;
+EXCLUDED_SOURCE_FILE_NAMES__ = SwiftWebGPU*.swift;
+EXCLUDED_SOURCE_FILE_NAMES__YES = SwiftWebGPU*.swift;
 
 BUILD_LIBRARY_FOR_DISTRIBUTION = YES; // This is required for all frameworks in the OS.
 RUN_SWIFT_ABI_CHECKER_TOOL = NO;

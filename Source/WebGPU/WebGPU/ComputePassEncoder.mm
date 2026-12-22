@@ -32,17 +32,10 @@
 #import "Buffer.h"
 #import "CommandEncoder.h"
 #import "ComputePipeline.h"
-#import "HardwareCapabilities.h"
 #import "Instance.h"
 #import "IsValidToUseWith.h"
 #import "Pipeline.h"
 #import "QuerySet.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
 #import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/Variant.h>
@@ -430,22 +423,12 @@ void ComputePassEncoder::dispatch(uint32_t x, uint32_t y, uint32_t z)
 {
     RETURN_IF_FINISHED();
     executePreDispatchCommands();
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        if (NSString* error = WebGPU::computePassEncoderValidateDispatchWorkgroups(this, x, y, z)) {
-            makeInvalid(error);
-            return;
-        }
-    } else
-#endif
-    {
-        auto dimensionMax = m_device->limits().maxComputeWorkgroupsPerDimension;
-        auto maxLinearWorkgroups = m_pipeline ? m_pipeline->maxLinearIndexingWorkgroups() : std::numeric_limits<uint64_t>::max();
-        auto totalWorkgroups = checkedProduct<uint64_t>(x, y, z);
-        if (x > dimensionMax || y > dimensionMax || z > dimensionMax || totalWorkgroups.hasOverflowed() || totalWorkgroups.value() > maxLinearWorkgroups) {
-            makeInvalid([NSString stringWithFormat:@"dispatchWorkgroups(%u, %u, %u) exceeds maxComputeWorkgroupsPerDimension(%u) or linear indexing workgroup limit(%llu)", x, y, z, dimensionMax, static_cast<unsigned long long>(maxLinearWorkgroups)]);
-            return;
-        }
+    auto dimensionMax = m_device->limits().maxComputeWorkgroupsPerDimension;
+    auto maxLinearWorkgroups = m_pipeline ? m_pipeline->maxLinearIndexingWorkgroups() : std::numeric_limits<uint64_t>::max();
+    auto totalWorkgroups = checkedProduct<uint64_t>(x, y, z);
+    if (x > dimensionMax || y > dimensionMax || z > dimensionMax || totalWorkgroups.hasOverflowed() || totalWorkgroups.value() > maxLinearWorkgroups) {
+        makeInvalid([NSString stringWithFormat:@"dispatchWorkgroups(%u, %u, %u) exceeds maxComputeWorkgroupsPerDimension(%u) or linear indexing workgroup limit(%llu)", x, y, z, dimensionMax, static_cast<unsigned long long>(maxLinearWorkgroups)]);
+        return;
     }
 
     if (!(x * y * z))
@@ -503,20 +486,10 @@ void ComputePassEncoder::dispatchIndirect(const Buffer& indirectBuffer, uint64_t
         return;
     }
 
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        if (NSString* error = WebGPU::computePassEncoderValidateDispatchIndirect(this, const_cast<Buffer*>(&indirectBuffer), indirectOffset)) {
-            makeInvalid(error);
-            return;
-        }
-    } else
-#endif
-    {
-        auto indirectOffsetSum = checkedSum<uint64_t>(indirectOffset, 3 * sizeof(uint32_t));
-        if ((indirectOffset % 4) || !indirectBuffer.usage().contains(WebGPU::BufferUsage::Indirect) || indirectOffsetSum.hasOverflowed() || (indirectOffsetSum.value() > indirectBuffer.initialSize())) {
-            makeInvalid([NSString stringWithFormat:@"GPUComputePassEncoder.dispatchIndirect: (indirectOffset(%llu) mod 4) || !(indirectBuffer.usage(%llu) & BufferUsage::Indirect(%llu)) || indirectOffsetSum.hasOverflowed(%d) || (indirectOffsetSum(%llu) > indirectBuffer.initialSize(%llu))", indirectOffset, static_cast<unsigned long long>(indirectBuffer.usage().toRaw()), static_cast<unsigned long long>(WebGPU::BufferUsage::Indirect), indirectOffsetSum.hasOverflowed(), indirectOffsetSum.hasOverflowed() ? 0 : indirectOffsetSum.value(), indirectBuffer.initialSize()]);
-            return;
-        }
+    auto indirectOffsetSum = checkedSum<uint64_t>(indirectOffset, 3 * sizeof(uint32_t));
+    if ((indirectOffset % 4) || !indirectBuffer.usage().contains(WebGPU::BufferUsage::Indirect) || indirectOffsetSum.hasOverflowed() || (indirectOffsetSum.value() > indirectBuffer.initialSize())) {
+        makeInvalid([NSString stringWithFormat:@"GPUComputePassEncoder.dispatchIndirect: (indirectOffset(%llu) mod 4) || !(indirectBuffer.usage(%llu) & BufferUsage::Indirect(%llu)) || indirectOffsetSum.hasOverflowed(%d) || (indirectOffsetSum(%llu) > indirectBuffer.initialSize(%llu))", indirectOffset, static_cast<unsigned long long>(indirectBuffer.usage().toRaw()), static_cast<unsigned long long>(WebGPU::BufferUsage::Indirect), indirectOffsetSum.hasOverflowed(), indirectOffsetSum.hasOverflowed() ? 0 : indirectOffsetSum.value(), indirectBuffer.initialSize()]);
+        return;
     }
 
     indirectBuffer.setCommandEncoder(m_parentEncoder);
@@ -631,12 +604,6 @@ void ComputePassEncoder::endPass()
 
 void ComputePassEncoder::insertDebugMarker(String&& markerLabel)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::computePassEncoderInsertDebugMarker(this, markerLabel.createNSString().get());
-        return;
-    }
-#endif
     RETURN_IF_FINISHED();
     flushDeferredStateToMetalEncoder();
     if (!m_computeCommandEncoder)
@@ -680,12 +647,6 @@ void ComputePassEncoder::makeInvalid(NSString* errorString)
 
 void ComputePassEncoder::popDebugGroup()
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::computePassEncoderPopDebugGroup(this);
-        return;
-    }
-#endif
     RETURN_IF_FINISHED();
     flushDeferredStateToMetalEncoder();
     if (!m_computeCommandEncoder)
@@ -706,12 +667,6 @@ void ComputePassEncoder::popDebugGroup()
 
 void ComputePassEncoder::pushDebugGroup(String&& groupLabel)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::computePassEncoderPushDebugGroup(this, groupLabel.createNSString().get());
-        return;
-    }
-#endif
     RETURN_IF_FINISHED();
     flushDeferredStateToMetalEncoder();
     if (!m_computeCommandEncoder)
@@ -760,22 +715,6 @@ void ComputePassEncoder::setBindGroup(uint32_t groupIndex, const WebGPU::BindGro
 void ComputePassEncoder::setImmediates(uint32_t rangeOffset, std::span<const uint8_t> data)
 {
     RETURN_IF_FINISHED();
-
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        if (NSString* error = WebGPU::computePassEncoderValidateSetImmediates(this, rangeOffset, data.size())) {
-            makeInvalid(error);
-            return;
-        }
-        if (data.size()) {
-            memcpySpan(std::span { m_immediateData }.subspan(rangeOffset, data.size()), data);
-            for (size_t slot = rangeOffset / 4, endSlot = (static_cast<uint64_t>(rangeOffset) + data.size()) / 4; slot < endSlot; ++slot)
-                m_setImmediateSlots |= (1ull << slot);
-            m_immediatesDirty = true;
-        }
-        return;
-    }
-#endif
 
     auto endOffset = checkedSum<uint64_t>(rangeOffset, data.size());
     if ((rangeOffset % 4) || (data.size() % 4) || endOffset.hasOverflowed() || endOffset.value() > m_device->limits().maxImmediateSize) {
@@ -876,12 +815,6 @@ void ComputePassEncoder::setPipeline(const ComputePipeline& pipeline)
 
 void ComputePassEncoder::setLabel(String&& label)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::computePassEncoderSetLabel(this, label.createNSString().get());
-        return;
-    }
-#endif
     m_computeCommandEncoder.label = label.createNSString().get();
 }
 

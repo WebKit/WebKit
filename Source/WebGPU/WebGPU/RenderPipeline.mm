@@ -29,19 +29,12 @@
 #import "APIConversions.h"
 #import "BindGroupLayout.h"
 #import "Device.h"
-#import "HardwareCapabilities.h"
 #import "Instance.h"
 #import "IsValidToUseWith.h"
 #import "Pipeline.h"
 #import "RenderBundleEncoder.h"
 #import "TextureOrTextureView.h"
 #import "WGSLShaderModule.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
 #import <atomic>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
@@ -2212,10 +2205,6 @@ RenderPipeline::~RenderPipeline()
 
 Ref<WebGPU::BindGroupLayout> RenderPipeline::getBindGroupLayout(uint32_t groupIndex)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::renderPipelineGetBindGroupLayout(this, groupIndex);
-#endif
     auto pipelineLayout = m_pipelineLayout;
     auto device = m_device;
 
@@ -2258,10 +2247,6 @@ bool RenderPipeline::writesStencil() const
 
 bool RenderPipeline::validateDepthStencilState(bool depthReadOnly, bool stencilReadOnly) const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::renderPipelineValidateDepthStencilState(const_cast<RenderPipeline*>(this), depthReadOnly, stencilReadOnly);
-#endif
     if (depthReadOnly && writesDepth())
         return false;
 

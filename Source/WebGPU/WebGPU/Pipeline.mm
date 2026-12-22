@@ -27,17 +27,9 @@
 
 #import "APIConversions.h"
 #import "Device.h"
-#import "HardwareCapabilities.h"
 #import "Instance.h"
 #import "ShaderModule.h"
 #import "WGSLShaderModule.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
-#import <cmath>
 #import <dispatch/dispatch.h>
 #import <memory>
 #import <wtf/BlockPtr.h>
@@ -45,7 +37,6 @@
 #import <wtf/Condition.h>
 #import <wtf/Scope.h>
 #import <wtf/darwin/DispatchExtras.h>
-#import <wtf/text/ASCIIFastPath.h>
 
 #if !defined(NDEBUG) || (defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED)
 #include <csignal>
@@ -114,22 +105,6 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
         }
 
         const auto& specializationConstant = indexIterator->value;
-        bool validatedInSwift = false;
-#if ENABLE(WEBGPU_SWIFT)
-        if (isWebGPUSwiftEnabled()) {
-            uint8_t typeTag = 0;
-            switch (specializationConstant.type) {
-            case WGSL::Reflection::SpecializationConstantType::Boolean: typeTag = 0; break;
-            case WGSL::Reflection::SpecializationConstantType::Float: typeTag = 1; break;
-            case WGSL::Reflection::SpecializationConstantType::Int: typeTag = 2; break;
-            case WGSL::Reflection::SpecializationConstantType::Unsigned: typeTag = 3; break;
-            case WGSL::Reflection::SpecializationConstantType::Half: typeTag = 4; break;
-            }
-            if (!WebGPU::pipelineValidateSpecializationConstant(typeTag, entry.value))
-                return std::nullopt;
-            validatedInSwift = true;
-        }
-#endif
         switch (specializationConstant.type) {
         case WGSL::Reflection::SpecializationConstantType::Boolean: {
             bool value = entry.value;
@@ -137,21 +112,21 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Float: {
-            if (!validatedInSwift && (std::isnan(entry.value) || entry.value < std::numeric_limits<float>::lowest() || entry.value > std::numeric_limits<float>::max()))
+            if (entry.value < std::numeric_limits<float>::lowest() || entry.value > std::numeric_limits<float>::max())
                 return std::nullopt;
             float value = entry.value;
             wgslConstantValues.set(keyEntry.impl(), value);
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Int: {
-            if (!validatedInSwift && (std::isnan(entry.value) || entry.value < std::numeric_limits<int32_t>::min() || entry.value > std::numeric_limits<int32_t>::max()))
+            if (entry.value < std::numeric_limits<int32_t>::min() || entry.value > std::numeric_limits<int32_t>::max())
                 return std::nullopt;
             int value = entry.value;
             wgslConstantValues.set(keyEntry.impl(), value);
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Unsigned: {
-            if (!validatedInSwift && (std::isnan(entry.value) || entry.value < 0 || entry.value > std::numeric_limits<uint32_t>::max()))
+            if (entry.value < 0 || entry.value > std::numeric_limits<uint32_t>::max())
                 return std::nullopt;
             unsigned value = entry.value;
             wgslConstantValues.set(keyEntry.impl(), value);
@@ -160,7 +135,7 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
         case WGSL::Reflection::SpecializationConstantType::Half: {
             constexpr double halfMax = 0x1.ffcp15;
             constexpr double halfLowest = -halfMax;
-            if (!validatedInSwift && (std::isnan(entry.value) || entry.value < halfLowest || entry.value > halfMax))
+            if (entry.value < halfLowest || entry.value > halfMax)
                 return std::nullopt;
             WGSL::half value = entry.value;
             wgslConstantValues.set(keyEntry.impl(), value);
@@ -409,47 +384,27 @@ static MetalPipelineCaches& metalPipelineCaches()
     return caches.get();
 }
 
-static String normalizeMSLKey(const String& msl)
+static LibraryCacheKey makeLibraryCacheKey(id<MTLDevice> device, const LibraryCompileRequest& request)
 {
-    if (msl.isNull() || msl.is8Bit())
-        return msl;
-    auto span16 = msl.span16();
-    if (WTF::charactersAreAllLatin1(span16))
-        return String::make8Bit(span16);
-    return msl;
-}
-
-static uint8_t libraryCacheFlags(const WGSL::DeviceState& deviceState)
-{
-    return (deviceState.shaderValidationEnabled ? 1 : 0) | (deviceState.usesInvariant ? 2 : 0);
-}
-
-static LibraryCacheKey makeLibraryCacheKey(id<MTLDevice> device, const LibraryCompileRequest& request, const String& normalizedMSL)
-{
+    uint8_t flags = (request.deviceState.shaderValidationEnabled ? 1 : 0) | (request.deviceState.usesInvariant ? 2 : 0);
     return {
         .devicePtr = reinterpret_cast<uintptr_t>((__bridge void*)device),
         .appleGPUFamily = request.deviceState.appleGPUFamily,
-        .flags = libraryCacheFlags(request.deviceState),
-        .msl = normalizedMSL,
+        .flags = flags,
+        .msl = request.mslKey,
     };
 }
 
-#if ENABLE(WEBGPU_SWIFT)
-static uint8_t swiftLibraryCacheFlags(uint8_t flags, const String& normalizedMSL)
+static LibraryCacheKey makeLibraryLookupKey(id<MTLDevice> device, const LibraryCompileRequest& request)
 {
-    return normalizedMSL.is8Bit() ? flags : static_cast<uint8_t>(flags | 4);
+    uint8_t flags = (request.deviceState.shaderValidationEnabled ? 1 : 0) | (request.deviceState.usesInvariant ? 2 : 0);
+    return {
+        .devicePtr = reinterpret_cast<uintptr_t>((__bridge void*)device),
+        .appleGPUFamily = request.deviceState.appleGPUFamily,
+        .flags = flags,
+        .msl = request.mslKey,
+    };
 }
-
-static std::optional<CachedRenderPipelineState> decodeSwiftRenderPSO(NSArray *cached)
-{
-    if (!cached || cached.count < 2)
-        return std::nullopt;
-    id<MTLFunction> vFunc = cached[0];
-    id<MTLRenderPipelineState> pso = cached[1];
-    id<MTLFunction> fFunc = cached.count >= 3 ? cached[2] : nil;
-    return CachedRenderPipelineState { vFunc, fFunc, pso };
-}
-#endif
 
 id<MTLLibrary> lookupCachedLibrary(id<MTLDevice> device, const LibraryCompileRequest& request)
 {
@@ -458,28 +413,13 @@ id<MTLLibrary> lookupCachedLibrary(id<MTLDevice> device, const LibraryCompileReq
     if (!device || request.mslKey.isEmpty())
         return nil;
 
-    auto normalizedMSL = normalizeMSLKey(request.mslKey);
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = isWebGPUSwiftEnabled();
-    uint32_t mslHash = useSwift ? StringHash::hash(normalizedMSL) : 0;
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     LibraryCacheMap evicted;
     RetainPtr<id<MTLLibrary>> found;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift) {
-            uint8_t flags = swiftLibraryCacheFlags(libraryCacheFlags(request.deviceState), normalizedMSL);
-            found = WebGPU::pipelineLookupCachedLibrary(reinterpret_cast<uintptr_t>((__bridge void*)device), request.deviceState.appleGPUFamily, flags, mslHash, normalizedMSL);
-            swiftEvicted = WebGPU::pipelineTakeEvictedMetalObjects();
-        } else
-#endif
-        {
-            if (auto* entry = caches.libraries.find(makeLibraryCacheKey(device, request, normalizedMSL), evicted))
-                found = *entry;
-        }
+        if (auto* entry = caches.libraries.find(makeLibraryLookupKey(device, request), evicted))
+            found = *entry;
     }
     return found.get();
 }
@@ -489,28 +429,11 @@ void cacheCompiledLibrary(id<MTLDevice> device, const LibraryCompileRequest& req
     if (!device || !library || request.mslKey.isEmpty())
         return;
 
-    auto normalizedMSL = normalizeMSLKey(request.mslKey);
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = isWebGPUSwiftEnabled();
-    uint32_t mslHash = 0;
-    RetainPtr<NSObject> preparedMSL;
-    if (useSwift) {
-        mslHash = StringHash::hash(normalizedMSL);
-        preparedMSL = WebGPU::pipelinePrepareMSLKey(normalizedMSL);
-    }
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     LibraryCacheMap evicted;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift) {
-            uint8_t flags = swiftLibraryCacheFlags(libraryCacheFlags(request.deviceState), normalizedMSL);
-            swiftEvicted = WebGPU::pipelineCacheCompiledLibrary(reinterpret_cast<uintptr_t>((__bridge void*)device), request.deviceState.appleGPUFamily, flags, mslHash, preparedMSL.get(), library);
-        } else
-#endif
-            caches.libraries.set(makeLibraryCacheKey(device, request, normalizedMSL), RetainPtr<id<MTLLibrary>> { library }, evicted);
+        caches.libraries.set(makeLibraryCacheKey(device, request), RetainPtr<id<MTLLibrary>> { library }, evicted);
     }
 }
 
@@ -519,32 +442,19 @@ id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary> libr
     if (!library || isEmpty(mangledName))
         return nil;
 
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = isWebGPUSwiftEnabled();
-    RetainPtr<NSString> mangledNameNS = useSwift ? createNSString(mangledName) : nil;
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     ComputePSOCacheMap evicted;
     RetainPtr<id<MTLComputePipelineState>> found;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift) {
-            found = WebGPU::pipelineLookupCachedComputePSO(reinterpret_cast<uintptr_t>((__bridge void*)library), bindGroupCount, validationState, mangledNameNS.get());
-            swiftEvicted = WebGPU::pipelineTakeEvictedMetalObjects();
-        } else
-#endif
-        {
-            ComputePSOCacheKey lookupKey {
-                .libraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)library),
-                .bindGroupCount = bindGroupCount,
-                .validationState = validationState,
-                .mangledName = mangledName,
-            };
-            if (auto* entry = caches.computePSOs.find(lookupKey, evicted))
-                found = entry->pso;
-        }
+        ComputePSOCacheKey lookupKey {
+            .libraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)library),
+            .bindGroupCount = bindGroupCount,
+            .validationState = validationState,
+            .mangledName = mangledName,
+        };
+        if (auto* entry = caches.computePSOs.find(lookupKey, evicted))
+            found = entry->pso;
     }
     return found.get();
 }
@@ -554,29 +464,17 @@ void cacheComputePipelineState(id<MTLLibrary> library, const String& mangledName
     if (!library || !pso || mangledName.isEmpty())
         return;
 
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = isWebGPUSwiftEnabled();
-    RetainPtr<NSString> mangledNameNS = useSwift ? mangledName.createNSString() : nil;
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     ComputePSOCacheMap evicted;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift)
-            swiftEvicted = WebGPU::pipelineCacheComputePSO(reinterpret_cast<uintptr_t>((__bridge void*)library), bindGroupCount, validationState, mangledNameNS.get(), library, pso);
-        else
-#endif
-        {
-            ComputePSOCacheKey key {
-                .libraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)library),
-                .bindGroupCount = bindGroupCount,
-                .validationState = validationState,
-                .mangledName = mangledName,
-            };
-            caches.computePSOs.set(WTF::move(key), ComputePSOCacheEntry { library, pso }, evicted);
-        }
+        ComputePSOCacheKey key {
+            .libraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)library),
+            .bindGroupCount = bindGroupCount,
+            .validationState = validationState,
+            .mangledName = mangledName,
+        };
+        caches.computePSOs.set(WTF::move(key), ComputePSOCacheEntry { library, pso }, evicted);
     }
 }
 
@@ -585,45 +483,20 @@ std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLL
     if (!vertexLibrary || vertexMangledName.isEmpty())
         return std::nullopt;
 
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = isWebGPUSwiftEnabled();
-    RetainPtr<NSString> vertexNameNS = useSwift ? vertexMangledName.createNSString() : nil;
-    RetainPtr<NSString> fragmentNameNS = useSwift ? fragmentMangledName.createNSString() : nil;
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     RenderPSOCacheMap evicted;
     std::optional<CachedRenderPipelineState> found;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift) {
-            NSArray *cached = WebGPU::pipelineLookupCachedRenderPSO(
-                reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
-                reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
-                vertexNameNS.get(),
-                fragmentNameNS.get(),
-                signature.depthFormat,
-                signature.stencilFormat,
-                signature.rasterSampleCount,
-                signature.topologyAndFlags,
-                signature.words
-            );
-            found = decodeSwiftRenderPSO(cached);
-            swiftEvicted = WebGPU::pipelineTakeEvictedMetalObjects();
-        } else
-#endif
-        {
-            RenderPSOCacheKey lookupKey {
-                .vertexLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
-                .fragmentLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
-                .vertexMangledName = vertexMangledName,
-                .fragmentMangledName = fragmentMangledName,
-                .signature = signature,
-            };
-            if (auto* entry = caches.renderPSOs.find(lookupKey, evicted))
-                found = CachedRenderPipelineState { (*entry)->vertexFunction, (*entry)->fragmentFunction, (*entry)->pso };
-        }
+        RenderPSOCacheKey lookupKey {
+            .vertexLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
+            .fragmentLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
+            .vertexMangledName = vertexMangledName,
+            .fragmentMangledName = fragmentMangledName,
+            .signature = signature,
+        };
+        if (auto* entry = caches.renderPSOs.find(lookupKey, evicted))
+            found = CachedRenderPipelineState { (*entry)->vertexFunction, (*entry)->fragmentFunction, (*entry)->pso };
     }
     return found;
 }
@@ -633,81 +506,36 @@ void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragm
     if (!vertexLibrary || !vertexFunction || !pso || vertexMangledName.isEmpty())
         return;
 
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = isWebGPUSwiftEnabled();
-    RetainPtr<NSString> vertexNameNS = useSwift ? vertexMangledName.createNSString() : nil;
-    RetainPtr<NSString> fragmentNameNS = useSwift ? fragmentMangledName.createNSString() : nil;
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     RenderPSOCacheMap evicted;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift) {
-            swiftEvicted = WebGPU::pipelineCacheRenderPSO(
-                reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
-                reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
-                vertexNameNS.get(),
-                fragmentNameNS.get(),
-                signature.depthFormat,
-                signature.stencilFormat,
-                signature.rasterSampleCount,
-                signature.topologyAndFlags,
-                signature.words,
-                vertexLibrary,
-                fragmentLibrary,
-                vertexFunction,
-                fragmentFunction,
-                pso
-            );
-        } else
-#endif
-        {
-            RenderPSOCacheKey key {
-                .vertexLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
-                .fragmentLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
-                .vertexMangledName = vertexMangledName,
-                .fragmentMangledName = fragmentMangledName,
-                .signature = signature,
-            };
-            caches.renderPSOs.set(WTF::move(key), makeUnique<RenderPSOCacheEntry>(RenderPSOCacheEntry { vertexLibrary, fragmentLibrary, vertexFunction, fragmentFunction, pso }), evicted);
-        }
+        RenderPSOCacheKey key {
+            .vertexLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
+            .fragmentLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
+            .vertexMangledName = vertexMangledName,
+            .fragmentMangledName = fragmentMangledName,
+            .signature = signature,
+        };
+        caches.renderPSOs.set(WTF::move(key), makeUnique<RenderPSOCacheEntry>(RenderPSOCacheEntry { vertexLibrary, fragmentLibrary, vertexFunction, fragmentFunction, pso }), evicted);
     }
 }
 
 static void completeInFlightLibrary(const LibraryCacheKey& ownedKey, const std::shared_ptr<InFlightLibraryCompilation>& inFlight, id<MTLLibrary> library, NSError *error, bool dispatchAsyncWaiters)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = library && isWebGPUSwiftEnabled();
-    uint32_t mslHash = 0;
-    RetainPtr<NSObject> preparedMSL;
-    if (useSwift) {
-        mslHash = StringHash::hash(ownedKey.msl);
-        preparedMSL = WebGPU::pipelinePrepareMSLKey(ownedKey.msl);
-    }
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     LibraryCacheMap evicted;
     Vector<Function<void(id<MTLLibrary>, NSError *)>, 2> waiters;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
         if (library) {
-#if ENABLE(WEBGPU_SWIFT)
-            if (useSwift)
-                swiftEvicted = WebGPU::pipelineCacheCompiledLibrary(ownedKey.devicePtr, ownedKey.appleGPUFamily, swiftLibraryCacheFlags(ownedKey.flags, ownedKey.msl), mslHash, preparedMSL.get(), library);
-            else
-#endif
-            {
-                LibraryCacheKey cacheKey {
-                    .devicePtr = ownedKey.devicePtr,
-                    .appleGPUFamily = ownedKey.appleGPUFamily,
-                    .flags = ownedKey.flags,
-                    .msl = ownedKey.msl,
-                };
-                caches.libraries.set(WTF::move(cacheKey), RetainPtr<id<MTLLibrary>> { library }, evicted);
-            }
+            LibraryCacheKey cacheKey {
+                .devicePtr = ownedKey.devicePtr,
+                .appleGPUFamily = ownedKey.appleGPUFamily,
+                .flags = ownedKey.flags,
+                .msl = ownedKey.msl,
+            };
+            caches.libraries.set(WTF::move(cacheKey), RetainPtr<id<MTLLibrary>> { library }, evicted);
         }
         caches.inFlightLibraries.remove(ownedKey);
         waiters = std::exchange(inFlight->asyncWaiters, { });
@@ -747,49 +575,26 @@ void compileOrCoalesceLibraryAsync(id<MTLDevice> device, const LibraryCompileReq
         return;
     }
 
-    auto normalizedMSL = normalizeMSLKey(request.mslKey);
-    auto lookupKey = makeLibraryCacheKey(device, request, normalizedMSL);
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = isWebGPUSwiftEnabled();
-    uint32_t mslHash = useSwift ? StringHash::hash(normalizedMSL) : 0;
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     LibraryCacheMap evicted;
     RetainPtr<id<MTLLibrary>> hitLibrary;
     LibraryCacheKey ownedKey;
     std::shared_ptr<InFlightLibraryCompilation> inFlight;
-    bool coalesced = false;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift)
-            hitLibrary = WebGPU::pipelineLookupCachedLibrary(lookupKey.devicePtr, lookupKey.appleGPUFamily, swiftLibraryCacheFlags(lookupKey.flags, normalizedMSL), mslHash, normalizedMSL);
-        else
-#endif
-        {
-            if (auto* entry = caches.libraries.find(lookupKey, evicted))
-                hitLibrary = *entry;
+        auto lookupKey = makeLibraryLookupKey(device, request);
+        if (auto* entry = caches.libraries.find(lookupKey, evicted))
+            hitLibrary = *entry;
+        else if (auto it = caches.inFlightLibraries.find(lookupKey); it != caches.inFlightLibraries.end()) {
+            it->value->asyncWaiters.append(WTF::move(callback));
+            return;
+        } else {
+            ownedKey = makeLibraryCacheKey(device, request);
+            inFlight = std::make_shared<InFlightLibraryCompilation>();
+            inFlight->asyncWaiters.append(WTF::move(callback));
+            caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl }, inFlight);
         }
-        if (!hitLibrary) {
-            if (auto it = caches.inFlightLibraries.find(lookupKey); it != caches.inFlightLibraries.end()) {
-                it->value->asyncWaiters.append(WTF::move(callback));
-                coalesced = true;
-            } else {
-                ownedKey = lookupKey;
-                inFlight = std::make_shared<InFlightLibraryCompilation>();
-                inFlight->asyncWaiters.append(WTF::move(callback));
-                caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl }, inFlight);
-            }
-        }
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift)
-            swiftEvicted = WebGPU::pipelineTakeEvictedMetalObjects();
-#endif
     }
-
-    if (coalesced)
-        return;
 
     if (hitLibrary) {
         callback(hitLibrary.get(), nil);
@@ -808,53 +613,36 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
         return;
     }
 
-    ComputePSOCacheKey lookupKey {
-        .libraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)library),
-        .bindGroupCount = bindGroupCount,
-        .validationState = validationStateRaw,
-        .mangledName = mangledName,
-    };
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = isWebGPUSwiftEnabled();
-    RetainPtr<NSString> mangledNameNS = useSwift ? mangledName.createNSString() : nil;
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     ComputePSOCacheMap evicted;
     RetainPtr<id<MTLComputePipelineState>> hitPSO;
     ComputePSOCacheKey ownedKey;
     std::shared_ptr<InFlightComputePSOCompilation> inFlight;
-    bool coalesced = false;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift)
-            hitPSO = WebGPU::pipelineLookupCachedComputePSO(lookupKey.libraryPtr, bindGroupCount, validationStateRaw, mangledNameNS.get());
-        else
-#endif
-        {
-            if (auto* entry = caches.computePSOs.find(lookupKey, evicted))
-                hitPSO = entry->pso;
+        ComputePSOCacheKey lookupKey {
+            .libraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)library),
+            .bindGroupCount = bindGroupCount,
+            .validationState = validationStateRaw,
+            .mangledName = mangledName,
+        };
+        if (auto* entry = caches.computePSOs.find(lookupKey, evicted))
+            hitPSO = entry->pso;
+        else if (auto it = caches.inFlightComputePSOs.find(lookupKey); it != caches.inFlightComputePSOs.end()) {
+            it->value->waiters.append(WTF::move(callback));
+            return;
+        } else {
+            ownedKey = ComputePSOCacheKey {
+                .libraryPtr = lookupKey.libraryPtr,
+                .bindGroupCount = bindGroupCount,
+                .validationState = validationStateRaw,
+                .mangledName = mangledName,
+            };
+            inFlight = std::make_shared<InFlightComputePSOCompilation>();
+            inFlight->waiters.append(WTF::move(callback));
+            caches.inFlightComputePSOs.set(ComputePSOCacheKey { ownedKey.libraryPtr, ownedKey.bindGroupCount, ownedKey.validationState, ownedKey.mangledName }, inFlight);
         }
-        if (!hitPSO) {
-            if (auto it = caches.inFlightComputePSOs.find(lookupKey); it != caches.inFlightComputePSOs.end()) {
-                it->value->waiters.append(WTF::move(callback));
-                coalesced = true;
-            } else {
-                ownedKey = lookupKey;
-                inFlight = std::make_shared<InFlightComputePSOCompilation>();
-                inFlight->waiters.append(WTF::move(callback));
-                caches.inFlightComputePSOs.set(ComputePSOCacheKey { ownedKey.libraryPtr, ownedKey.bindGroupCount, ownedKey.validationState, ownedKey.mangledName }, inFlight);
-            }
-        }
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift)
-            swiftEvicted = WebGPU::pipelineTakeEvictedMetalObjects();
-#endif
     }
-
-    if (coalesced)
-        return;
 
     if (hitPSO) {
         callback(hitPSO.get(), nil, false);
@@ -868,31 +656,19 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
     @autoreleasepool {
         dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_USER_INITIATED, 0), makeBlockPtr([retainedDevice = WTF::move(retainedDevice), retainedLibrary = WTF::move(retainedLibrary), retainedLabel = WTF::move(retainedLabel), functionName = WTF::move(functionName), bindGroupCount, validationStateRaw, ownedKey = WTF::move(ownedKey), inFlight = WTF::move(inFlight)] mutable {
             auto completeAll = [](const ComputePSOCacheKey& key, const std::shared_ptr<InFlightComputePSOCompilation>& state, id<MTLLibrary> lib, id<MTLComputePipelineState> pso, NSString *errMsg, bool isCompileFailure) {
-#if ENABLE(WEBGPU_SWIFT)
-                bool completeUseSwift = pso && isWebGPUSwiftEnabled();
-                RetainPtr<NSString> keyMangledNameNS = completeUseSwift ? key.mangledName.createNSString() : nil;
-                RetainPtr<NSArray> localSwiftEvicted;
-#endif
                 ComputePSOCacheMap localEvicted;
                 Vector<Function<void(id<MTLComputePipelineState>, NSString *, bool)>, 2> waiters;
                 {
                     auto& caches = metalPipelineCaches();
                     Locker locker { caches.lock };
                     if (pso) {
-#if ENABLE(WEBGPU_SWIFT)
-                        if (completeUseSwift)
-                            localSwiftEvicted = WebGPU::pipelineCacheComputePSO(key.libraryPtr, key.bindGroupCount, key.validationState, keyMangledNameNS.get(), lib, pso);
-                        else
-#endif
-                        {
-                            ComputePSOCacheKey cacheKey {
-                                .libraryPtr = key.libraryPtr,
-                                .bindGroupCount = key.bindGroupCount,
-                                .validationState = key.validationState,
-                                .mangledName = key.mangledName,
-                            };
-                            caches.computePSOs.set(WTF::move(cacheKey), ComputePSOCacheEntry { lib, pso }, localEvicted);
-                        }
+                        ComputePSOCacheKey cacheKey {
+                            .libraryPtr = key.libraryPtr,
+                            .bindGroupCount = key.bindGroupCount,
+                            .validationState = key.validationState,
+                            .mangledName = key.mangledName,
+                        };
+                        caches.computePSOs.set(WTF::move(cacheKey), ComputePSOCacheEntry { lib, pso }, localEvicted);
                     }
                     caches.inFlightComputePSOs.remove(key);
                     waiters = std::exchange(state->waiters, { });
@@ -939,66 +715,38 @@ void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertex
         return;
     }
 
-    RenderPSOCacheKey lookupKey {
-        .vertexLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
-        .fragmentLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
-        .vertexMangledName = vertexMangledName,
-        .fragmentMangledName = fragmentMangledName,
-        .signature = signature,
-    };
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = isWebGPUSwiftEnabled();
-    RetainPtr<NSString> vertexNameNS = useSwift ? vertexMangledName.createNSString() : nil;
-    RetainPtr<NSString> fragmentNameNS = useSwift ? fragmentMangledName.createNSString() : nil;
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     RenderPSOCacheMap evicted;
     std::optional<CachedRenderPipelineState> hitRenderPSO;
     RenderPSOCacheKey ownedKey;
     std::shared_ptr<InFlightRenderPSOCompilation> inFlight;
-    bool coalesced = false;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift) {
-            NSArray *cached = WebGPU::pipelineLookupCachedRenderPSO(
-                lookupKey.vertexLibraryPtr,
-                lookupKey.fragmentLibraryPtr,
-                vertexNameNS.get(),
-                fragmentNameNS.get(),
-                signature.depthFormat,
-                signature.stencilFormat,
-                signature.rasterSampleCount,
-                signature.topologyAndFlags,
-                signature.words
-            );
-            hitRenderPSO = decodeSwiftRenderPSO(cached);
-        } else
-#endif
-        {
-            if (auto* entry = caches.renderPSOs.find(lookupKey, evicted))
-                hitRenderPSO = CachedRenderPipelineState { (*entry)->vertexFunction, (*entry)->fragmentFunction, (*entry)->pso };
+        RenderPSOCacheKey lookupKey {
+            .vertexLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
+            .fragmentLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
+            .vertexMangledName = vertexMangledName,
+            .fragmentMangledName = fragmentMangledName,
+            .signature = signature,
+        };
+        if (auto* entry = caches.renderPSOs.find(lookupKey, evicted))
+            hitRenderPSO = CachedRenderPipelineState { (*entry)->vertexFunction, (*entry)->fragmentFunction, (*entry)->pso };
+        else if (auto it = caches.inFlightRenderPSOs.find(lookupKey); it != caches.inFlightRenderPSOs.end()) {
+            it->value->waiters.append(WTF::move(callback));
+            return;
+        } else {
+            ownedKey = RenderPSOCacheKey {
+                .vertexLibraryPtr = lookupKey.vertexLibraryPtr,
+                .fragmentLibraryPtr = lookupKey.fragmentLibraryPtr,
+                .vertexMangledName = vertexMangledName,
+                .fragmentMangledName = fragmentMangledName,
+                .signature = signature,
+            };
+            inFlight = std::make_shared<InFlightRenderPSOCompilation>();
+            inFlight->waiters.append(WTF::move(callback));
+            caches.inFlightRenderPSOs.set(RenderPSOCacheKey { ownedKey.vertexLibraryPtr, ownedKey.fragmentLibraryPtr, ownedKey.vertexMangledName, ownedKey.fragmentMangledName, ownedKey.signature }, inFlight);
         }
-        if (!hitRenderPSO) {
-            if (auto it = caches.inFlightRenderPSOs.find(lookupKey); it != caches.inFlightRenderPSOs.end()) {
-                it->value->waiters.append(WTF::move(callback));
-                coalesced = true;
-            } else {
-                ownedKey = lookupKey;
-                inFlight = std::make_shared<InFlightRenderPSOCompilation>();
-                inFlight->waiters.append(WTF::move(callback));
-                caches.inFlightRenderPSOs.set(RenderPSOCacheKey { ownedKey.vertexLibraryPtr, ownedKey.fragmentLibraryPtr, ownedKey.vertexMangledName, ownedKey.fragmentMangledName, ownedKey.signature }, inFlight);
-            }
-        }
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift)
-            swiftEvicted = WebGPU::pipelineTakeEvictedMetalObjects();
-#endif
     }
-
-    if (coalesced)
-        return;
 
     if (hitRenderPSO) {
         callback(hitRenderPSO->vertexFunction.get(), hitRenderPSO->fragmentFunction.get(), hitRenderPSO->pso.get(), nil);
@@ -1016,48 +764,20 @@ void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertex
     @autoreleasepool {
         dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_USER_INITIATED, 0), makeBlockPtr([retainedDevice = WTF::move(retainedDevice), retainedVLib = WTF::move(retainedVLib), retainedFLib = WTF::move(retainedFLib), bgDescriptor = WTF::move(bgDescriptor), retainedLabel = WTF::move(retainedLabel), vertexFunctionName = WTF::move(vertexFunctionName), fragmentFunctionName = WTF::move(fragmentFunctionName), ownedKey = WTF::move(ownedKey), inFlight = WTF::move(inFlight)] mutable {
             auto completeAll = [](const RenderPSOCacheKey& key, const std::shared_ptr<InFlightRenderPSOCompilation>& state, id<MTLLibrary> vLib, id<MTLLibrary> fLib, id<MTLFunction> vFunc, id<MTLFunction> fFunc, id<MTLRenderPipelineState> pso, NSString *funcErr) {
-#if ENABLE(WEBGPU_SWIFT)
-                bool completeUseSwift = pso && vFunc && isWebGPUSwiftEnabled();
-                RetainPtr<NSString> keyVertexNameNS = completeUseSwift ? key.vertexMangledName.createNSString() : nil;
-                RetainPtr<NSString> keyFragmentNameNS = completeUseSwift ? key.fragmentMangledName.createNSString() : nil;
-                RetainPtr<NSArray> localSwiftEvicted;
-#endif
                 RenderPSOCacheMap localEvicted;
                 Vector<Function<void(id<MTLFunction>, id<MTLFunction>, id<MTLRenderPipelineState>, NSString *)>, 2> waiters;
                 {
                     auto& caches = metalPipelineCaches();
                     Locker locker { caches.lock };
                     if (pso && vFunc) {
-#if ENABLE(WEBGPU_SWIFT)
-                        if (completeUseSwift) {
-                            localSwiftEvicted = WebGPU::pipelineCacheRenderPSO(
-                                key.vertexLibraryPtr,
-                                key.fragmentLibraryPtr,
-                                keyVertexNameNS.get(),
-                                keyFragmentNameNS.get(),
-                                key.signature.depthFormat,
-                                key.signature.stencilFormat,
-                                key.signature.rasterSampleCount,
-                                key.signature.topologyAndFlags,
-                                key.signature.words,
-                                vLib,
-                                fLib,
-                                vFunc,
-                                fFunc,
-                                pso
-                            );
-                        } else
-#endif
-                        {
-                            RenderPSOCacheKey cacheKey {
-                                .vertexLibraryPtr = key.vertexLibraryPtr,
-                                .fragmentLibraryPtr = key.fragmentLibraryPtr,
-                                .vertexMangledName = key.vertexMangledName,
-                                .fragmentMangledName = key.fragmentMangledName,
-                                .signature = key.signature,
-                            };
-                            caches.renderPSOs.set(WTF::move(cacheKey), makeUnique<RenderPSOCacheEntry>(RenderPSOCacheEntry { vLib, fLib, vFunc, fFunc, pso }), localEvicted);
-                        }
+                        RenderPSOCacheKey cacheKey {
+                            .vertexLibraryPtr = key.vertexLibraryPtr,
+                            .fragmentLibraryPtr = key.fragmentLibraryPtr,
+                            .vertexMangledName = key.vertexMangledName,
+                            .fragmentMangledName = key.fragmentMangledName,
+                            .signature = key.signature,
+                        };
+                        caches.renderPSOs.set(WTF::move(cacheKey), makeUnique<RenderPSOCacheEntry>(RenderPSOCacheEntry { vLib, fLib, vFunc, fFunc, pso }), localEvicted);
                     }
                     caches.inFlightRenderPSOs.remove(key);
                     waiters = std::exchange(state->waiters, { });
@@ -1101,23 +821,16 @@ void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertex
 
 void purgeMetalPipelineCaches()
 {
-#if ENABLE(WEBGPU_SWIFT)
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     std::pair<RenderPSOCacheMap, RenderPSOCacheMap> evictedRenderPSOs;
     std::pair<ComputePSOCacheMap, ComputePSOCacheMap> evictedPSOs;
     std::pair<LibraryCacheMap, LibraryCacheMap> evictedLibraries;
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        swiftEvicted = WebGPU::pipelinePurgeMetalCaches();
-#endif
         evictedRenderPSOs = caches.renderPSOs.clear();
         evictedPSOs = caches.computePSOs.clear();
         evictedLibraries = caches.libraries.clear();
     }
-    WGSL::purgeCaches();
 }
 
 id<MTLLibrary> compileLibrary(id<MTLDevice> device, const LibraryCompileRequest& request, NSError **error)
@@ -1127,13 +840,6 @@ id<MTLLibrary> compileLibrary(id<MTLDevice> device, const LibraryCompileRequest&
     if (!device || request.mslKey.isEmpty())
         return nil;
 
-    auto normalizedMSL = normalizeMSLKey(request.mslKey);
-    auto lookupKey = makeLibraryCacheKey(device, request, normalizedMSL);
-#if ENABLE(WEBGPU_SWIFT)
-    bool useSwift = isWebGPUSwiftEnabled();
-    uint32_t mslHash = useSwift ? StringHash::hash(normalizedMSL) : 0;
-    RetainPtr<NSArray> swiftEvicted;
-#endif
     LibraryCacheMap evicted;
     RetainPtr<id<MTLLibrary>> hitLibrary;
     std::shared_ptr<InFlightLibraryCompilation> existingInFlight;
@@ -1142,28 +848,16 @@ id<MTLLibrary> compileLibrary(id<MTLDevice> device, const LibraryCompileRequest&
     {
         auto& caches = metalPipelineCaches();
         Locker locker { caches.lock };
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift)
-            hitLibrary = WebGPU::pipelineLookupCachedLibrary(lookupKey.devicePtr, lookupKey.appleGPUFamily, swiftLibraryCacheFlags(lookupKey.flags, normalizedMSL), mslHash, normalizedMSL);
-        else
-#endif
-        {
-            if (auto* entry = caches.libraries.find(lookupKey, evicted))
-                hitLibrary = *entry;
+        auto lookupKey = makeLibraryLookupKey(device, request);
+        if (auto* entry = caches.libraries.find(lookupKey, evicted))
+            hitLibrary = *entry;
+        else if (auto it = caches.inFlightLibraries.find(lookupKey); it != caches.inFlightLibraries.end())
+            existingInFlight = it->value;
+        else {
+            ownedKey = makeLibraryCacheKey(device, request);
+            ownedInFlight = std::make_shared<InFlightLibraryCompilation>();
+            caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl }, ownedInFlight);
         }
-        if (!hitLibrary) {
-            if (auto it = caches.inFlightLibraries.find(lookupKey); it != caches.inFlightLibraries.end())
-                existingInFlight = it->value;
-            else {
-                ownedKey = lookupKey;
-                ownedInFlight = std::make_shared<InFlightLibraryCompilation>();
-                caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl }, ownedInFlight);
-            }
-        }
-#if ENABLE(WEBGPU_SWIFT)
-        if (useSwift)
-            swiftEvicted = WebGPU::pipelineTakeEvictedMetalObjects();
-#endif
     }
 
     if (hitLibrary)
@@ -1260,10 +954,6 @@ ScopeExit<Function<void()>> scopedErrorReporting(Device& device, bool suppressEr
 
 bool Device::deferredCompilationEnabled()
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::pipelineDeferredCompilationEnabled();
-#endif
     static bool enabled = true;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
@@ -1329,10 +1019,6 @@ void Device::createComputePipelineState(MTLComputePipelineDescriptor *descriptor
 
 id<MTLFunction> createFunction(id<MTLLibrary> library, NSString *functionName, NSString *label)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled() && library && functionName)
-        return WebGPU::pipelineCreateFunction(library, functionName, label);
-#endif
     auto functionDescriptor = [MTLFunctionDescriptor new];
     functionDescriptor.name = functionName;
     NSError *error = nil;
@@ -1379,18 +1065,11 @@ NSString* errorValidatingBindGroup(const BindGroup& bindGroup, const BufferBindi
 
             if (bufferSize && buffer->get()) {
                 auto dynamicOffset = bindGroup.dynamicOffset(bindingIndex, dynamicOffsets);
-                auto mtlBufferLength = buffer->get()->currentSize();
-#if ENABLE(WEBGPU_SWIFT)
-                if (isWebGPUSwiftEnabled()) {
-                    if (NSString* error = WebGPU::pipelineValidateBufferBindingRange(resource.entryOffset, resource.entrySize, dynamicOffset, mtlBufferLength, bufferSize))
-                        return error;
-                    continue;
-                }
-#endif
                 auto checkedTotalOffset = checkedSum<uint64_t>(resource.entryOffset, dynamicOffset);
                 if (checkedTotalOffset.hasOverflowed())
                     return [NSString stringWithFormat:@"resourceOffset(%llu) + dynamicOffset(%u) overflows uint64_t", resource.entryOffset, dynamicOffset];
                 auto totalOffset = checkedTotalOffset.value();
+                auto mtlBufferLength = buffer->get()->currentSize();
                 if (totalOffset > mtlBufferLength || (mtlBufferLength - totalOffset) < bufferSize || bufferSize > resource.entrySize)
                     return [NSString stringWithFormat:@"buffer length(%llu) minus offset(%llu), (resourceOffset(%llu) + dynamicOffset(%u)), is less than required bufferSize(%llu)", mtlBufferLength, totalOffset, resource.entryOffset, dynamicOffset, bufferSize];
             }

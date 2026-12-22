@@ -42,7 +42,6 @@
 #import <wtf/Lock.h>
 #import <wtf/Ref.h>
 #import <wtf/RetainPtr.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/WeakPtr.h>
 #import <wtf/threads/BinarySemaphore.h>
@@ -207,18 +206,6 @@ private:
     bool m_usesVertexImmediates { false };
     bool m_usesFragmentImmediates { false };
     const bool m_writesStencil { false };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refRenderPipeline, derefRenderPipeline) SWIFT_PRIVATE_FILEID("WebGPU/RenderPipeline.swift");
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refRenderPipeline(WebGPU::Metal::RenderPipeline* obj)
-{
-    obj->ref();
-}
-
-inline void derefRenderPipeline(WebGPU::Metal::RenderPipeline* obj)
-{
-    obj->deref();
-}
-#endif

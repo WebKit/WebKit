@@ -30,13 +30,6 @@
 #import "Buffer.h"
 #import "CommandEncoder.h"
 #import "Device.h"
-#import "HardwareCapabilities.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
 #import <time.h>
 #import <wtf/StdLibExtras.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -49,10 +42,6 @@ __attribute__((no_destroy)) std::unique_ptr<Vector<RangeSet<Range<uint32_t>>>> Q
 
 RefPtr<WebGPU::QuerySet> Device::createQuerySet(const WebGPU::QuerySetDescriptor& descriptor)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::deviceCreateQuerySet(this, descriptor);
-#endif
     QuerySet::createContainersIfNeeded();
 
     auto count = descriptor.count;
@@ -126,29 +115,16 @@ bool QuerySet::isDestroyed() const
 
 void QuerySet::destroy()
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::querySetDestroy(this);
-        return;
-    }
-#endif
     m_destroyed = true;
     QuerySet::destroyQuerySet(*this);
     // https://gpuweb.github.io/gpuweb/#dom-gpuqueryset-destroy
     m_visibilityBuffer = nil;
     m_timestampBufferWithOffset.buffer = nil;
-    m_timestampBufferWithOffset.allocatedInSwiftPool = false;
     m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
 }
 
 void QuerySet::setLabel(String&& label)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::querySetSetLabel(this, label.createNSString().get());
-        return;
-    }
-#endif
     m_visibilityBuffer.label = label.createNSString().get();
     // MTLCounterSampleBuffer's label property is read-only.
 }
@@ -157,24 +133,8 @@ void QuerySet::setOverrideLocation(QuerySet&, uint32_t, uint32_t)
 {
 }
 
-void QuerySet::invalidateCommandEncoders() const
-{
-    m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
-}
-
-void QuerySet::trackInCommandEncoder(CommandEncoder& commandEncoder) const
-{
-    commandEncoder.trackEncoderForQuerySet(*this, m_commandEncoders);
-}
-
 void QuerySet::setCommandEncoder(CommandEncoder& commandEncoder) const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::querySetSetCommandEncoder(const_cast<QuerySet*>(this), &commandEncoder);
-        return;
-    }
-#endif
     commandEncoder.trackEncoderForQuerySet(*this, m_commandEncoders);
     commandEncoder.addBuffer(m_visibilityBuffer);
     commandEncoder.addBuffer(m_timestampBufferWithOffset.buffer);
@@ -189,39 +149,11 @@ QuerySet::CounterSampleBuffer QuerySet::counterSampleBufferWithOffset() const
 
 void QuerySet::writeCPUTimestamp(uint32_t queryIndex) const
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::querySetWriteCPUTimestamp(const_cast<QuerySet*>(this), queryIndex);
-        return;
-    }
-#endif
     if (!m_visibilityBuffer || queryIndex >= m_count || m_type != WebGPU::QueryType::Timestamp)
         return;
     auto timestamps = unsafeMakeSpan(static_cast<uint64_t*>(m_visibilityBuffer.contents), m_visibilityBuffer.length / sizeof(uint64_t));
     if (queryIndex < timestamps.size())
         timestamps[queryIndex] = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
-}
-
-void QuerySet::destroyCppCounterSampleBuffer(id<MTLCounterSampleBuffer> sampleBuffer, uint32_t offset, uint32_t count)
-{
-    if (!sampleBuffer)
-        return;
-
-    auto sampleCountInBytes = count * sizeof(uint64_t);
-    Locker locker { querySetLock };
-    if (!m_counterSampleBuffers || !m_counterSampleBufferFreeRanges)
-        return;
-
-    for (uint32_t i = 0; i < maxCounterSampleBuffers; ++i) {
-        if (sampleBuffer != (*m_counterSampleBuffers)[i])
-            continue;
-
-        uint32_t offsetInBytes = static_cast<uint32_t>(offset * sizeof(uint64_t));
-        auto endOffset = static_cast<uint32_t>(offsetInBytes + sampleCountInBytes);
-        RELEASE_ASSERT(offsetInBytes < 32 * KB);
-        (*m_counterSampleBufferFreeRanges)[i].add({ offsetInBytes, endOffset });
-        (*m_counterSampleBufferFreeRanges)[i].compact();
-    }
 }
 
 void QuerySet::destroyQuerySet(const QuerySet& querySet)
@@ -230,25 +162,22 @@ void QuerySet::destroyQuerySet(const QuerySet& querySet)
     if (!querySetWithOffset.buffer)
         return;
 
-#if ENABLE(WEBGPU_SWIFT)
-    if (querySetWithOffset.allocatedInSwiftPool) {
-        WebGPU::querySetDestroyCounterSampleBuffer(querySetWithOffset.buffer, querySetWithOffset.offset, querySet.count());
-        return;
+    auto sampleCountInBytes = querySet.count() * sizeof(uint64_t);
+    Locker locker { querySetLock };
+    for (uint32_t i = 0; i < maxCounterSampleBuffers; ++i) {
+        if (querySetWithOffset.buffer != (*m_counterSampleBuffers)[i])
+            continue;
+
+        uint32_t offsetInBytes = static_cast<uint32_t>(querySetWithOffset.offset * sizeof(uint64_t));
+        auto endOffset = static_cast<uint32_t>(offsetInBytes + sampleCountInBytes);
+        RELEASE_ASSERT(offsetInBytes < 32 * KB);
+        (*m_counterSampleBufferFreeRanges)[i].add({ offsetInBytes, endOffset });
+        (*m_counterSampleBufferFreeRanges)[i].compact();
     }
-#endif
-    destroyCppCounterSampleBuffer(querySetWithOffset.buffer, querySetWithOffset.offset, querySet.count());
 }
 
 QuerySet::CounterSampleBuffer QuerySet::counterSampleBufferWithOffsetForDevice(size_t sampleCount, const Device& device)
 {
-    constexpr size_t maxSampleCount = 4096;
-    if (sampleCount > maxSampleCount)
-        return CounterSampleBuffer { nil, 0, false };
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::querySetCounterSampleBufferWithOffsetForDevice(sampleCount, const_cast<Device*>(&device));
-#endif
-    createContainersIfNeeded();
     Locker locker { querySetLock };
     uint32_t sampleCountInBytes = static_cast<uint32_t>(sampleCount * sizeof(uint64_t));
     constexpr uint32_t maxSampleBufferSize = 32 * KB;
@@ -269,7 +198,7 @@ QuerySet::CounterSampleBuffer QuerySet::counterSampleBufferWithOffsetForDevice(s
             if (result) {
                 (*m_counterSampleBufferFreeRanges)[i] = newRangeSet;
                 RELEASE_ASSERT(*result / sizeof(uint64_t) < 4096);
-                return CounterSampleBuffer { (*m_counterSampleBuffers)[i], static_cast<uint32_t>(*result / sizeof(uint64_t)), false };
+                return CounterSampleBuffer { (*m_counterSampleBuffers)[i], static_cast<uint32_t>(*result / sizeof(uint64_t)) };
             }
 
             continue;
@@ -283,14 +212,14 @@ QuerySet::CounterSampleBuffer QuerySet::counterSampleBufferWithOffsetForDevice(s
         NSError* error;
         id<MTLCounterSampleBuffer> result = [device.device() newCounterSampleBufferWithDescriptor:sampleBufferDesc error:&error];
         if (error)
-            return CounterSampleBuffer { nil, 0, false };
+            return CounterSampleBuffer { nil, 0 };
 
         (*m_counterSampleBuffers)[i] = result;
         (*m_counterSampleBufferFreeRanges)[i].add({ sampleCountInBytes, maxSampleBufferSize });
-        return CounterSampleBuffer { result, 0, false };
+        return CounterSampleBuffer { result, 0 };
     }
 
-    return CounterSampleBuffer { nil, 0, false };
+    return CounterSampleBuffer { nil, 0 };
 }
 
 void QuerySet::createContainersIfNeeded()

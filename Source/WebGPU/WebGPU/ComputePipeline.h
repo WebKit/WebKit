@@ -43,7 +43,6 @@
 #import <wtf/Lock.h>
 #import <wtf/Ref.h>
 #import <wtf/RetainPtr.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/WeakPtr.h>
 #import <wtf/threads/BinarySemaphore.h>
@@ -144,18 +143,6 @@ private:
     const uint64_t m_maxLinearIndexingWorkgroups { std::numeric_limits<uint64_t>::max() };
     uint64_t m_requiredImmediateSlots { 0 };
     bool m_usesImmediates { false };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refComputePipeline, derefComputePipeline) SWIFT_PRIVATE_FILEID("WebGPU/ComputePipeline.swift");
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refComputePipeline(WebGPU::Metal::ComputePipeline* obj)
-{
-    obj->ref();
-}
-
-inline void derefComputePipeline(WebGPU::Metal::ComputePipeline* obj)
-{
-    obj->deref();
-}
-#endif

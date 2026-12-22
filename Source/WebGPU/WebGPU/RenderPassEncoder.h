@@ -39,7 +39,6 @@
 #import <wtf/HashTraits.h>
 #import <wtf/Ref.h>
 #import <wtf/RetainPtr.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/ThreadSafeRefCounted.h>
 #import <wtf/Vector.h>
@@ -295,18 +294,6 @@ private:
         Vector<Entry> entries;
     };
     RefPtr<IndirectDeviceLostChecks> m_indirectDeviceLostChecks;
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refRenderPassEncoder, derefRenderPassEncoder) SWIFT_PRIVATE_FILEID("WebGPU/RenderPassEncoder.swift");
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refRenderPassEncoder(WebGPU::Metal::RenderPassEncoder* obj)
-{
-    obj->ref();
-}
-
-inline void derefRenderPassEncoder(WebGPU::Metal::RenderPassEncoder* obj)
-{
-    obj->deref();
-}
-#endif

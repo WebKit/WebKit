@@ -34,7 +34,6 @@
 #import <wtf/Hasher.h>
 #import <wtf/Lock.h>
 #import <wtf/Ref.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/WeakObjCPtr.h>
 
@@ -59,10 +58,6 @@ public:
     {
         return adoptRef(*new Sampler(WTF::move(samplerIdentifier), descriptor, device));
     }
-    static Ref<Sampler> createWithHash(uint32_t h0, uint32_t h1, uint32_t h2, uint32_t h3, const WebGPU::SamplerDescriptor& descriptor, Device& device)
-    {
-        return create(UniqueSamplerIdentifier { h0, h1, h2, h3 }, descriptor, device);
-    }
     static Ref<Sampler> createInvalid(Device& device)
     {
         return adoptRef(*new Sampler(device));
@@ -75,28 +70,9 @@ public:
     NODELETE bool isValid() const final;
 
     id<MTLSamplerState> cachedSamplerState() const { return m_cachedSamplerState; }
-    void setCachedSamplerState(id<MTLSamplerState> samplerState) const { m_cachedSamplerState = samplerState; }
     id<MTLSamplerState> tryCacheSamplerState() const;
     bool isComparison() const { return !!m_compare; }
     bool isFiltering() const { return m_minFilter == WebGPU::FilterMode::Linear || m_magFilter == WebGPU::FilterMode::Linear || m_mipmapFilter == WebGPU::MipmapFilterMode::Linear; }
-    bool hasSamplerIdentifier() const { return m_samplerIdentifier.has_value(); }
-    uint32_t samplerIdentifierWord(size_t index) const { return m_samplerIdentifier ? (*m_samplerIdentifier)[index] : 0; }
-    WebGPU::SamplerDescriptor makeDescriptor() const
-    {
-        return WebGPU::SamplerDescriptor {
-            .label = m_label,
-            .addressModeU = m_addressModeU,
-            .addressModeV = m_addressModeV,
-            .addressModeW = m_addressModeW,
-            .magFilter = m_magFilter,
-            .minFilter = m_minFilter,
-            .mipmapFilter = m_mipmapFilter,
-            .lodMinClamp = m_lodMinClamp,
-            .lodMaxClamp = m_lodMaxClamp,
-            .compare = m_compare,
-            .maxAnisotropy = m_maxAnisotropy,
-        };
-    }
 
     Device& device() const { return m_device; }
 
@@ -120,19 +96,6 @@ private:
     const Ref<Device> m_device;
 
     mutable __weak id<MTLSamplerState> m_cachedSamplerState { nil };
-    mutable bool m_cachedInSwiftPool { false };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refSampler, derefSampler) SWIFT_PRIVATE_FILEID("WebGPU/Sampler.swift");
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refSampler(WebGPU::Metal::Sampler* obj)
-{
-    obj->ref();
-}
-
-inline void derefSampler(WebGPU::Metal::Sampler* obj)
-{
-    obj->deref();
-}
-#endif

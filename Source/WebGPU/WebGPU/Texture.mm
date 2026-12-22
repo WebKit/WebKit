@@ -30,15 +30,8 @@
 #import "BindGroup.h"
 #import "CommandEncoder.h"
 #import "Device.h"
-#import "HardwareCapabilities.h"
 #import "RenderBundle.h"
 #import "TextureView.h"
-#if ENABLE(WEBGPU_SWIFT)
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
-#import "WebGPUSwift-Generated.h"
-#import <WebGPU/WebGPU.h>
-#endif
 #import <bmalloc/Algorithm.h>
 #import <wtf/CheckedArithmetic.h>
 #import <wtf/MathExtras.h>
@@ -655,10 +648,6 @@ uint32_t Texture::texelBlockHeight(WebGPU::TextureFormat format)
 
 bool Texture::isColorRenderableFormat(WebGPU::TextureFormat format, const Device& device)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureIsColorRenderableFormat(format, const_cast<Device*>(&device));
-#endif
     // https://gpuweb.github.io/gpuweb/#renderable-format
     switch (format) {
     case WebGPU::TextureFormat::R8unorm:
@@ -884,10 +873,6 @@ bool Texture::isDepthStencilRenderableFormat(WebGPU::TextureFormat format, const
 
 bool Texture::isRenderableFormat(WebGPU::TextureFormat format, const Device& device)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureIsRenderableFormat(format, const_cast<Device*>(&device));
-#endif
     // https://gpuweb.github.io/gpuweb/#renderable-format
     switch (format) {
     case WebGPU::TextureFormat::R8unorm:
@@ -1229,10 +1214,6 @@ uint32_t Texture::renderTargetPixelByteAlignment(WebGPU::TextureFormat format)
 
 bool Texture::supportsMultisampling(WebGPU::TextureFormat format, const Device& device)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureSupportsMultisampling(format, const_cast<Device*>(&device));
-#endif
     switch (format) {
     // https://gpuweb.github.io/gpuweb/#texture-format-caps
     case WebGPU::TextureFormat::R8unorm:
@@ -1347,10 +1328,6 @@ bool Texture::supportsMultisampling(WebGPU::TextureFormat format, const Device& 
 
 bool Texture::supportsResolve(WebGPU::TextureFormat format, const Device& device)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureSupportsResolve(format, const_cast<Device*>(&device));
-#endif
     switch (format) {
     case WebGPU::TextureFormat::R8unorm:
     case WebGPU::TextureFormat::R16float:
@@ -1463,10 +1440,6 @@ bool Texture::supportsResolve(WebGPU::TextureFormat format, const Device& device
 
 bool Texture::supportsBlending(WebGPU::TextureFormat format, const Device& device)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureSupportsBlending(format, const_cast<Device*>(&device));
-#endif
     switch (format) {
     // https://gpuweb.github.io/gpuweb/#texture-format-caps
     case WebGPU::TextureFormat::R8unorm:
@@ -1603,10 +1576,6 @@ static uint32_t maximumMiplevelCount(WebGPU::TextureDimension dimension, const W
 
 bool Texture::hasStorageBindingCapability(WebGPU::TextureFormat format, const Device& device, std::optional<WebGPU::StorageTextureAccess> access)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureHasStorageBindingCapability(format, const_cast<Device*>(&device), access.has_value(), access.value_or(WebGPU::StorageTextureAccess::WriteOnly));
-#endif
     // https://gpuweb.github.io/gpuweb/#plain-color-formats
     switch (format) {
     // These formats always support read-only and write-only storage access;
@@ -3692,21 +3661,11 @@ void Texture::addResourceHolder(const RenderBundle& renderBundle) const
 
 void Texture::setLabel(String&& label)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        WebGPU::textureSetLabel(this, label.createNSString().get());
-        return;
-    }
-#endif
     m_texture.label = label.createNSString().get();
 }
 
 WebGPU::Extent3D Texture::logicalMiplevelSpecificTextureExtent(uint32_t mipLevel)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureLogicalMiplevelExtent(this, mipLevel);
-#endif
     // https://gpuweb.github.io/gpuweb/#abstract-opdef-logical-miplevel-specific-texture-extent
 
     switch (m_dimension) {
@@ -3776,12 +3735,6 @@ static WebGPU::Extent3D imageCopyTextureSubresourceSize(const WebGPU::TexelCopyT
 NSString* Texture::errorValidatingImageCopyTexture(const WebGPU::TexelCopyTextureInfo& imageCopyTexture, const WebGPU::Extent3D& copySize)
 {
     // https://gpuweb.github.io/gpuweb/#abstract-opdef-validating-gpuimagecopytexture
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        Ref texture = metal(imageCopyTexture.texture);
-        return WebGPU::textureErrorValidatingImageCopyTexture(texture.ptr(), imageCopyTexture.mipLevel, imageCopyTexture.origin.x, imageCopyTexture.origin.y, copySize);
-    }
-#endif
 
     uint32_t blockWidth = Texture::texelBlockWidth(metal(imageCopyTexture.texture).format());
 
@@ -4073,12 +4026,6 @@ bool Texture::isValidDepthStencilCopyDestination(WebGPU::TextureFormat format, W
 NSString* Texture::errorValidatingTextureCopyRange(const WebGPU::TexelCopyTextureInfo& imageCopyTexture, const WebGPU::Extent3D& copySize)
 {
     // https://gpuweb.github.io/gpuweb/#validating-texture-copy-range
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled()) {
-        Ref texture = metal(imageCopyTexture.texture);
-        return WebGPU::textureErrorValidatingTextureCopyRange(texture.ptr(), imageCopyTexture.mipLevel, imageCopyTexture.origin.x, imageCopyTexture.origin.y, imageCopyTexture.origin.z, copySize);
-    }
-#endif
 
     auto blockWidth = Texture::texelBlockWidth(metal(imageCopyTexture.texture).format());
 
@@ -4111,10 +4058,6 @@ NSString* Texture::errorValidatingTextureCopyRange(const WebGPU::TexelCopyTextur
 
 NSString* Texture::errorValidatingLinearTextureData(const WebGPU::TexelCopyBufferLayout& layout, uint64_t byteSize, WebGPU::TextureFormat format, const WebGPU::Extent3D& copyExtent)
 {
-#if ENABLE(WEBGPU_SWIFT)
-    if (isWebGPUSwiftEnabled())
-        return WebGPU::textureErrorValidatingLinearTextureData(layout.offset, layout.bytesPerRow.has_value(), layout.bytesPerRow.value_or(0), layout.rowsPerImage.has_value(), layout.rowsPerImage.value_or(0), byteSize, format, copyExtent);
-#endif
 #define ERROR_STRING(...) ([NSString stringWithFormat:@"GPUTexture.validateLinearTextureData: %@", __VA_ARGS__])
     // https://gpuweb.github.io/gpuweb/#abstract-opdef-validating-linear-texture-data
     uint32_t blockWidth = Texture::texelBlockWidth(format);
