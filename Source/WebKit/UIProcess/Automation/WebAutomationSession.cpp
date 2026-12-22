@@ -2624,16 +2624,18 @@ static bool fileCanBeAcceptedForUpload(const String& filename, const HashSet<Str
 
 void WebAutomationSession::handleRunOpenPanel(const WebPageProxy& page, const WebFrameProxy& frame, const API::OpenPanelParameters& parameters, WebOpenPanelResultListenerProxy& resultListener)
 {
+    auto filesToSelect = std::exchange(m_filesToSelectForFileUpload, { });
+
 #if ENABLE(WEBDRIVER_BIDI)
     // https://w3c.github.io/webdriver-bidi/#event-input-fileDialogOpened
     // Automation never shows a file chooser: it is cancelled, or answered with files staged by
     // setFilesToSelectForFileUpload, whatever the "file" user prompt handler says.
     // FIXME: <https://webkit.org/b/336090> The request should stay pending when that handler is "ignore" or there is none.
     //
-    // Staged files mean that a classic Element Send Keys command is uploading, which opens no dialog, so there is no event.
+    // The next chooser takes the staged files, whichever command opened it. It opens no dialog then, so there is no event.
     // The frame has to belong to the process that sent the request, so that a process can't report a dialog for a frame of another site.
     auto subscriptionScope = bidiSubscriptionScopeForFrame(frame);
-    if (RefPtr process = resultListener.process(); process && process == &frame.process() && m_filesToSelectForFileUpload.isEmpty() && m_bidiProcessor->eventIsEnabled(BidiEventNames::Input::FileDialogOpened, subscriptionScope)) {
+    if (RefPtr process = resultListener.process(); process && process == &frame.process() && filesToSelect.isEmpty() && m_bidiProcessor->eventIsEnabled(BidiEventNames::Input::FileDialogOpened, subscriptionScope)) {
         // Only the web process can make a shared ID for the element. Ask the process that is waiting for the answer
         // to the request, before that answer is sent below, so that it still knows which element is waiting for it.
         // FIXME: <https://webkit.org/b/336091> The event waits for this reply, so it is late when the web process
@@ -2666,13 +2668,13 @@ void WebAutomationSession::handleRunOpenPanel(const WebPageProxy& page, const We
 #endif
 
     String browsingContextHandle = handleForWebPageProxy(page);
-    if (!m_filesToSelectForFileUpload.size()) {
+    if (filesToSelect.isEmpty()) {
         resultListener.cancel();
         m_domainNotifier->fileChooserDismissed(browsingContextHandle, true, { });
         return;
     }
 
-    if (m_filesToSelectForFileUpload.size() > 1 && !parameters.allowMultipleFiles()) {
+    if (filesToSelect.size() > 1 && !parameters.allowMultipleFiles()) {
         resultListener.cancel();
         m_domainNotifier->fileChooserDismissed(browsingContextHandle, true, { });
         return;
@@ -2693,7 +2695,7 @@ void WebAutomationSession::handleRunOpenPanel(const WebPageProxy& page, const We
     }
 
     // Per §14.3.10.5 in the W3C spec, if at least one file cannot be accepted, the command should fail.
-    Borrow borrowedFilesToSelect = m_filesToSelectForFileUpload;
+    Borrow borrowedFilesToSelect = filesToSelect;
     for (const String& filename : borrowedFilesToSelect) {
         if (!fileCanBeAcceptedForUpload(filename, allowedMIMETypes, allowedFileExtensions)) {
             resultListener.cancel();
