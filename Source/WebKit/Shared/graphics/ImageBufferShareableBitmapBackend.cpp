@@ -61,6 +61,12 @@ unsigned ImageBufferShareableBitmapBackend::calculateBytesPerRow(const IntSize& 
     return ShareableBitmapConfiguration::calculateBytesPerRow(backendSize, pixelFormat, colorSpace);
 }
 
+static ShareableBitmapConfiguration shareableBitmapConfiguration(const WebCore::ImageBufferParameters& parameters, const IntSize& backendSize)
+{
+    auto pixelFormat = parameters.bufferFormat.pixelFormat;
+    return { backendSize, parameters.colorSpace, pixelFormat, Headroom::None, pixelFormatIsOpaque(pixelFormat) };
+}
+
 std::unique_ptr<ImageBufferShareableBitmapBackend> ImageBufferShareableBitmapBackend::create(const WebCore::ImageBufferParameters& parameters, const ImageBufferCreationContext& creationContext)
 {
 #if ENABLE(PIXEL_FORMAT_RGBA16F)
@@ -81,7 +87,7 @@ std::unique_ptr<ImageBufferShareableBitmapBackend> ImageBufferShareableBitmapBac
     if (backendSize.isEmpty())
         return nullptr;
 
-    auto bitmap = ShareableBitmap::create({ backendSize, parameters.colorSpace, parameters.bufferFormat.pixelFormat });
+    auto bitmap = ShareableBitmap::create(shareableBitmapConfiguration(parameters, backendSize));
     if (!bitmap)
         return nullptr;
     if (creationContext.resourceOwner)
@@ -110,7 +116,7 @@ std::unique_ptr<ImageBufferShareableBitmapBackend> ImageBufferShareableBitmapBac
     auto requestedSize = calculateSafeBackendSize(parameters);
     if (requestedSize.isEmpty())
         return nullptr;
-    ShareableBitmapConfiguration requestedConfiguration { requestedSize, parameters.colorSpace, parameters.bufferFormat.pixelFormat };
+    auto requestedConfiguration = shareableBitmapConfiguration(parameters, requestedSize);
     if (bitmap->size() != requestedConfiguration.size()
         || bitmap->pixelFormat() != requestedConfiguration.pixelFormat()
         || bitmap->colorSpace() != requestedConfiguration.colorSpace()
