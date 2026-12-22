@@ -519,6 +519,8 @@ WTF::String Extractor::propertyValueSerialization(CSSPropertyID propertyID, cons
             return false;
         }
     };
+    // FIXME: Build grid-template from the computed grid-template-rows and grid-template-columns, as Blink does. The
+    // resolved ones include implicit tracks, so implicit rows make grid-template serialize to the empty string.
     if (isShorthand(propertyID) && canUseShorthandSerializerForPropertyValue())
         return serializeShorthandValue(serializationContext, *this, propertyID);
 
