@@ -333,6 +333,9 @@ public:
     void resetCacheMaxAgeCapForPrevalentResources(CompletionHandler<void()>&&);
     const WebsiteDataStoreConfiguration::Directories& resolvedDirectories() const LIFETIME_BOUND;
     FileSystem::Salt mediaKeysStorageSalt() const;
+#if ENABLE(WEBGPU)
+    uint64_t webGPUPipelineCacheSalt() const;
+#endif
 #if ENABLE(SCREEN_TIME)
     void removeScreenTimeData(const HashSet<URL>& websitesToRemove);
     void removeScreenTimeDataWithInterval(WallTime);
@@ -631,6 +634,9 @@ private:
 
     HashSet<WebCore::ProcessIdentifier> activeWebProcesses() const;
     void removeDataInNetworkProcess(WebsiteDataStore::ProcessAccessType, OptionSet<WebsiteDataType>, WallTime, CompletionHandler<void()>&&);
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
+    void rotateOrPurgeWebGPUPipelineCache(OptionSet<WebsiteDataType>, CompletionHandler<void()>&&);
+#endif
 
     HashSet<WebCore::RegistrableDomain> platformAdditionalDomainsWithUserInteraction() const;
 
@@ -649,6 +655,9 @@ private:
     bool m_hasDispatchedResolveDirectories { false };
     std::optional<WebsiteDataStoreConfiguration::Directories> m_resolvedDirectories WTF_GUARDED_BY_LOCK(m_resolveDirectoriesLock);
     FileSystem::Salt m_mediaKeysStorageSalt WTF_GUARDED_BY_LOCK(m_resolveDirectoriesLock) { };
+#if ENABLE(WEBGPU)
+    FileSystem::Salt m_webGPUPipelineCacheSalt WTF_GUARDED_BY_LOCK(m_resolveDirectoriesLock) { };
+#endif
     const Ref<const WebsiteDataStoreConfiguration> m_configuration;
     const RefPtr<DeviceIdHashSaltStorage> m_deviceIdHashSaltStorage;
 #if ENABLE(ENCRYPTED_MEDIA)

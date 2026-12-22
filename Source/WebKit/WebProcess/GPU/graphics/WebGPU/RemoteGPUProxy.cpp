@@ -55,12 +55,12 @@ namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteGPUProxy);
 
-RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(ModelConvertToBackingContext& modelConvertToBackingContext, WebPage& page)
+RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(ModelConvertToBackingContext& modelConvertToBackingContext, WebPage& page, const WebCore::ClientOrigin& clientOrigin)
 {
-    return RemoteGPUProxy::create(modelConvertToBackingContext, protect(page.ensureRemoteRenderingBackendProxy()), RunLoop::mainSingleton());
+    return RemoteGPUProxy::create(modelConvertToBackingContext, protect(page.ensureRemoteRenderingBackendProxy()), RunLoop::mainSingleton(), clientOrigin);
 }
 
-RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(ModelConvertToBackingContext& modelConvertToBackingContext, RemoteRenderingBackendProxy& renderingBackend, SerialFunctionDispatcher& dispatcher)
+RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(ModelConvertToBackingContext& modelConvertToBackingContext, RemoteRenderingBackendProxy& renderingBackend, SerialFunctionDispatcher& dispatcher, const WebCore::ClientOrigin& clientOrigin)
 {
     constexpr size_t connectionBufferSizeLog2 = 21;
     auto connectionPair = IPC::StreamClientConnection::create(connectionBufferSizeLog2, WebProcess::singleton().gpuProcessTimeoutDuration());
@@ -75,7 +75,7 @@ RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(ModelConvertToBackingContext& mode
         return nullptr;
     auto [clientConnection, serverConnectionHandle] = WTF::move(*connectionPair);
     Ref instance = adoptRef(*new RemoteGPUProxy(modelConvertToBackingContext, renderingBackend, dispatcher));
-    instance->initializeIPC(WTF::move(clientConnection), *renderingBackendIPCConnection, WTF::move(serverConnectionHandle));
+    instance->initializeIPC(WTF::move(clientConnection), *renderingBackendIPCConnection, WTF::move(serverConnectionHandle), clientOrigin);
     // TODO: We must wait until initialized, because at the moment we cannot receive IPC messages
     // during wait while in synchronous stream send. Should be fixed as part of https://bugs.webkit.org/show_bug.cgi?id=217211.
     instance->waitUntilInitialized();
@@ -95,7 +95,7 @@ RemoteGPUProxy::~RemoteGPUProxy()
     disconnectGpuProcessIfNeeded();
 }
 
-void RemoteGPUProxy::initializeIPC(Ref<IPC::StreamClientConnection>&& streamConnection, IPC::Connection& renderingBackendIPCConnection, IPC::StreamServerConnection::Handle&& serverHandle)
+void RemoteGPUProxy::initializeIPC(Ref<IPC::StreamClientConnection>&& streamConnection, IPC::Connection& renderingBackendIPCConnection, IPC::StreamServerConnection::Handle&& serverHandle, const WebCore::ClientOrigin& clientOrigin)
 {
     lazyInitialize(m_streamConnection, WTF::move(streamConnection));
     m_streamConnection->open(*this, *this);
@@ -104,7 +104,7 @@ void RemoteGPUProxy::initializeIPC(Ref<IPC::StreamClientConnection>&& streamConn
         Ref gpuProcessConnection = WebProcess::singleton().ensureGPUProcessConnection();
         if (&gpuProcessConnection->connection() != &renderingBackendIPCConnection)
             return;
-        gpuProcessConnection->createGPU(m_backing, m_renderingBackend->renderingBackendIdentifier(), WTF::move(serverHandle));
+        gpuProcessConnection->createGPU(m_backing, m_renderingBackend->renderingBackendIdentifier(), WTF::move(serverHandle), clientOrigin);
         m_gpuProcessConnection = gpuProcessConnection.get();
         lazyInitialize(m_gpuProcessIPCConnection, Ref { gpuProcessConnection->connection() });
         lazyInitialize(m_sharedResourceCache, gpuProcessConnection->sharedResourceCache());

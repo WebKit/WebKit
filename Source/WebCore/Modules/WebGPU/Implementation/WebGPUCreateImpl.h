@@ -31,6 +31,7 @@
 #include <wtf/CompletionHandler.h>
 #include <wtf/Function.h>
 #include <wtf/RefPtr.h>
+#include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
@@ -38,7 +39,8 @@ class ProcessIdentity;
 
 // Runs a work item on the thread that the WebGPU objects call back on.
 using WebGPUScheduleWorkFunction = Function<void(Function<void()>&&)>;
-WEBCORE_EXPORT RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&&, const ProcessIdentity*);
+WEBCORE_EXPORT RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&&, const ProcessIdentity*, String&& pipelineCacheSalt = { }, uint64_t pipelineCacheSessionID = 0);
+WEBCORE_EXPORT void purgeWebGPUPipelineCachesForSession(uint64_t sessionID);
 
 } // namespace WebCore
 

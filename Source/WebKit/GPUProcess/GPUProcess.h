@@ -81,6 +81,7 @@ class CaptureDevice;
 class NowPlayingManager;
 class SecurityOriginData;
 
+struct ClientOrigin;
 struct MockMediaDevice;
 struct ScreenProperties;
 
@@ -135,6 +136,9 @@ public:
     NODELETE const String& mediaCacheDirectory(PAL::SessionID) const LIFETIME_BOUND;
 #if ENABLE(LEGACY_ENCRYPTED_MEDIA) || ENABLE(ENCRYPTED_MEDIA)
     NODELETE const String& mediaKeysStorageDirectory(PAL::SessionID) const LIFETIME_BOUND;
+#endif
+#if ENABLE(WEBGPU)
+    String webGPUPipelineCacheSalt(PAL::SessionID, const WebCore::ClientOrigin&) const;
 #endif
 
 #if ENABLE(GPU_PROCESS) && USE(AUDIO_SESSION)
@@ -278,6 +282,10 @@ private:
     void securityFlagsDidChange(SecurityFlags::Storage&&);
     void addSession(PAL::SessionID, GPUProcessSessionParameters&&);
     void removeSession(PAL::SessionID);
+#if ENABLE(WEBGPU)
+    void updateWebGPUPipelineCacheSalt(PAL::SessionID, uint64_t);
+    void purgeWebGPUPipelineCaches(PAL::SessionID);
+#endif
     void updateSandboxAccess(const Vector<SandboxExtension::Handle>&);
 
     NODELETE bool updatePreference(std::optional<bool>& oldPreference, std::optional<bool>& newPreference);
@@ -398,6 +406,9 @@ private:
         String mediaCacheDirectory;
 #if ENABLE(LEGACY_ENCRYPTED_MEDIA) || ENABLE(ENCRYPTED_MEDIA)
         String mediaKeysStorageDirectory;
+#endif
+#if ENABLE(WEBGPU)
+        uint64_t webGPUPipelineCacheSalt { 0 };
 #endif
     };
     HashMap<PAL::SessionID, GPUSession> m_sessions;

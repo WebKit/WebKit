@@ -30,6 +30,7 @@
 #import "Adapter.h"
 #import "CommandBuffer.h"
 #import "HardwareCapabilities.h"
+#import "Pipeline.h"
 #import "PresentationContext.h"
 #import <cstring>
 #import <dlfcn.h>
@@ -148,12 +149,14 @@ static NSArray<id<MTLDevice>>* getDevices()
 
 Ref<Instance> Instance::create(WebGPU::InstanceDescriptor&& descriptor)
 {
-    return adoptRef(*new Instance(WTF::move(descriptor.scheduleWork), descriptor.webProcessResourceOwner ? &*descriptor.webProcessResourceOwner : nullptr));
+    return adoptRef(*new Instance(WTF::move(descriptor.scheduleWork), descriptor.webProcessResourceOwner ? &*descriptor.webProcessResourceOwner : nullptr, WTF::move(descriptor.pipelineCacheSalt), descriptor.pipelineCacheSessionID));
 }
 
-Instance::Instance(Function<void(WorkItem&&)>&& scheduleWork, const MachSendRight* webProcessResourceOwner)
+Instance::Instance(Function<void(WorkItem&&)>&& scheduleWork, const MachSendRight* webProcessResourceOwner, String&& pipelineCacheSalt, uint64_t pipelineCacheSessionID)
     : m_webProcessID(webProcessResourceOwner ? std::optional<MachSendRight>(*webProcessResourceOwner) : std::nullopt)
     , m_bufferMemoryTracker(BufferMemoryTracker::forWebProcess(m_webProcessID))
+    , m_pipelineCacheSalt(WTF::move(pipelineCacheSalt))
+    , m_pipelineCacheSessionID(pipelineCacheSessionID)
     , m_scheduleWork(WTF::move(scheduleWork))
 {
 }
@@ -321,6 +324,11 @@ namespace WebGPU {
 RefPtr<Instance> createInstance(InstanceDescriptor&& descriptor)
 {
     return Metal::Instance::create(WTF::move(descriptor));
+}
+
+void purgePipelineCachesForSession(uint64_t sessionID)
+{
+    Metal::purgeMetalPipelineCachesForSession(sessionID);
 }
 
 } // namespace WebGPU

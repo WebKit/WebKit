@@ -89,9 +89,9 @@ class RemoteGPU final : public CanMakeWeakPtr<RemoteGPU>, public IPC::StreamServ
     WTF_MAKE_TZONE_ALLOCATED(RemoteGPU);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteGPU);
 public:
-    static Ref<RemoteGPU> create(RemoteGPUIdentifier identifier, GPUConnectionToWebProcess& gpuConnectionToWebProcess, RemoteRenderingBackend& renderingBackend, Ref<IPC::StreamServerConnection>&& serverConnection)
+    static Ref<RemoteGPU> create(RemoteGPUIdentifier identifier, GPUConnectionToWebProcess& gpuConnectionToWebProcess, RemoteRenderingBackend& renderingBackend, Ref<IPC::StreamServerConnection>&& serverConnection, String&& pipelineCacheSalt, uint64_t pipelineCacheSessionID)
     {
-        auto result = adoptRef(*new RemoteGPU(identifier, gpuConnectionToWebProcess, renderingBackend, WTF::move(serverConnection)));
+        Ref result = adoptRef(*new RemoteGPU(identifier, gpuConnectionToWebProcess, renderingBackend, WTF::move(serverConnection), WTF::move(pipelineCacheSalt), pipelineCacheSessionID));
         result->initialize();
         return result;
     }
@@ -125,7 +125,7 @@ public:
 private:
     friend class WebGPU::ObjectHeap;
 
-    RemoteGPU(RemoteGPUIdentifier, GPUConnectionToWebProcess&, RemoteRenderingBackend&, Ref<IPC::StreamServerConnection>&&);
+    RemoteGPU(RemoteGPUIdentifier, GPUConnectionToWebProcess&, RemoteRenderingBackend&, Ref<IPC::StreamServerConnection>&&, String&& pipelineCacheSalt, uint64_t pipelineCacheSessionID);
 
     RemoteGPU(const RemoteGPU&) = delete;
     RemoteGPU(RemoteGPU&&) = delete;
@@ -166,6 +166,8 @@ private:
     const Ref<ModelObjectHeap> m_modelObjectHeap WTF_GUARDED_BY_CAPABILITY(workQueue());
     const RemoteGPUIdentifier m_identifier;
     const Ref<RemoteRenderingBackend> m_renderingBackend;
+    const String m_pipelineCacheSalt;
+    const uint64_t m_pipelineCacheSessionID { 0 };
 };
 
 } // namespace WebKit

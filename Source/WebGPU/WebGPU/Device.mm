@@ -297,6 +297,20 @@ static Ref<BufferMemoryTracker> bufferMemoryTrackerForAdapter(const Adapter& ada
     return BufferMemoryTracker::create();
 }
 
+static String pipelineCacheSaltForAdapter(const Adapter& adapter)
+{
+    if (RefPtr instance = adapter.weakInstance())
+        return instance->pipelineCacheSalt();
+    return { };
+}
+
+static uint64_t pipelineCacheSessionIDForAdapter(const Adapter& adapter)
+{
+    if (RefPtr instance = adapter.weakInstance())
+        return instance->pipelineCacheSessionID();
+    return 0;
+}
+
 Device::Device(id<MTLDevice> device, id<MTLCommandQueue> defaultQueue, HardwareCapabilities&& capabilities, Adapter& adapter)
     : m_device(device)
     , m_defaultQueue(Queue::create(defaultQueue, adapter, *this))
@@ -305,6 +319,8 @@ Device::Device(id<MTLDevice> device, id<MTLCommandQueue> defaultQueue, HardwareC
     , m_adapter(adapter)
     , m_instance(adapter.weakInstance())
     , m_bufferMemoryTracker(bufferMemoryTrackerForAdapter(adapter))
+    , m_pipelineCacheSalt(pipelineCacheSaltForAdapter(adapter))
+    , m_pipelineCacheSessionID(pipelineCacheSessionIDForAdapter(adapter))
     , m_appleGPUFamily(computeAppleGPUFamily(device))
     , m_maxVerticesPerDrawCall(computeMaxCountForDevice(device))
 {

@@ -46,6 +46,10 @@ messages -> GPUProcess : AuxiliaryProcess {
 
     AddSession(PAL::SessionID sessionID, struct WebKit::GPUProcessSessionParameters parameters)
     RemoveSession(PAL::SessionID sessionID)
+#if ENABLE(WEBGPU)
+    UpdateWebGPUPipelineCacheSalt(PAL::SessionID sessionID, uint64_t salt)
+    PurgeWebGPUPipelineCaches(PAL::SessionID sessionID)
+#endif
 
 #if ENABLE(MEDIA_STREAM)
     SetMockCaptureDevicesEnabled(bool isEnabled)

@@ -51,6 +51,7 @@ struct MangledName {
     Kind kind;
     uint32_t index;
     String originalName;
+    String suffix { };
 
     String toString() const
     {
@@ -62,7 +63,9 @@ struct MangledName {
             "function"_s,
             "field"_s,
         });
-        return makeString(prefixes[std::to_underlying(kind)], String::number(index));
+        if (suffix.isEmpty())
+            return makeString(prefixes[std::to_underlying(kind)], String::number(index));
+        return makeString(prefixes[std::to_underlying(kind)], String::number(index), '_', suffix);
     }
 };
 
@@ -74,6 +77,10 @@ public:
     NameManglerVisitor(ShaderModule& shaderModule)
         : m_shaderModule(shaderModule)
     {
+        if (!m_shaderModule.configuration().entryPointNameSalt.isEmpty()) {
+            for (const auto& entryPoint : m_shaderModule.callGraph().entrypoints())
+                m_entryPoints.add(&entryPoint.function);
+        }
     }
 
     void run();
@@ -89,14 +96,15 @@ public:
 private:
     using NameMap = ContextProvider::ContextMap;
 
-    void introduceVariable(AST::Identifier&, MangledName::Kind);
+    void introduceVariable(AST::Identifier&, MangledName::Kind, const String& suffix = emptyString());
     void readVariable(AST::Identifier&) const;
 
-    NODELETE MangledName makeMangledName(const String&, MangledName::Kind);
+    NODELETE MangledName makeMangledName(const String&, MangledName::Kind, const String& suffix = emptyString());
 
     void visitVariableDeclaration(AST::Variable&, MangledName::Kind);
 
     ShaderModule& m_shaderModule;
+    HashSet<const AST::Function*> m_entryPoints;
     HashMap<AST::Structure*, NameMap> m_structFieldMapping;
     std::array<uint32_t, MangledName::numberOfKinds> m_indexPerType { 0 };
 };
@@ -109,7 +117,8 @@ void NameManglerVisitor::run()
 void NameManglerVisitor::visit(AST::Function& function)
 {
     String originalName = function.name();
-    introduceVariable(function.name(), MangledName::Function);
+    const String& suffix = m_entryPoints.contains(&function) ? m_shaderModule.configuration().entryPointNameSalt : emptyString();
+    introduceVariable(function.name(), MangledName::Function, suffix);
     Base::visit(function);
 }
 
@@ -176,19 +185,20 @@ void NameManglerVisitor::visit(AST::FieldAccessExpression& access)
     m_shaderModule.replace(&access.fieldName(), AST::Identifier::makeWithSpan(access.fieldName().span(), fieldIt->value.toString()));
 }
 
-void NameManglerVisitor::introduceVariable(AST::Identifier& name, MangledName::Kind kind)
+void NameManglerVisitor::introduceVariable(AST::Identifier& name, MangledName::Kind kind, const String& suffix)
 {
-    const auto* mangledName = ContextProvider::introduceVariable(name, makeMangledName(name, kind));
+    const auto* mangledName = ContextProvider::introduceVariable(name, makeMangledName(name, kind, suffix));
     ASSERT(mangledName);
     m_shaderModule.replace(&name, AST::Identifier::makeWithSpan(name.span(), mangledName->toString()));
 }
 
-MangledName NameManglerVisitor::makeMangledName(const String& name, MangledName::Kind kind)
+MangledName NameManglerVisitor::makeMangledName(const String& name, MangledName::Kind kind, const String& suffix)
 {
     return MangledName {
         kind,
         m_indexPerType[std::to_underlying(kind)]++,
-        name
+        name,
+        suffix
     };
 }
 

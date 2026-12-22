@@ -82,7 +82,7 @@ static RefPtr<WebGPUIntegration> createGPUForWebGPU(WorkerGlobalScope& context)
     auto* graphicsClient = context.graphicsClient();
     if (!graphicsClient)
         return nullptr;
-    return graphicsClient->createGPUForWebGPU();
+    return graphicsClient->createGPUForWebGPU(context.clientOrigin());
 }
 #endif
 

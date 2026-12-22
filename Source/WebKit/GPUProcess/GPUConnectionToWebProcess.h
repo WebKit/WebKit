@@ -105,6 +105,7 @@ namespace WebCore {
 class MediaPlayer;
 class SecurityOrigin;
 class SecurityOriginData;
+struct ClientOrigin;
 }
 
 namespace WebKit {
@@ -333,7 +334,7 @@ private:
 #endif
 
 #if ENABLE(WEBGPU)
-    void createGPU(RemoteGPUIdentifier, RemoteRenderingBackendIdentifier, IPC::StreamServerConnection::Handle&&);
+    void createGPU(RemoteGPUIdentifier, RemoteRenderingBackendIdentifier, IPC::StreamServerConnection::Handle&&, WebCore::ClientOrigin&&);
     void releaseGPU(RemoteGPUIdentifier);
 #endif
 

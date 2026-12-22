@@ -45,6 +45,7 @@ struct MeshDescriptor;
 
 namespace WebCore {
 class NativeImage;
+struct ClientOrigin;
 }
 
 namespace WebKit {
@@ -63,8 +64,8 @@ class RemoteGPUProxy final : public WebCore::WebGPUIntegration, private IPC::Con
     WTF_MAKE_TZONE_ALLOCATED(RemoteGPUProxy);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteGPUProxy);
 public:
-    static RefPtr<RemoteGPUProxy> create(ModelConvertToBackingContext&, WebPage&);
-    static RefPtr<RemoteGPUProxy> create(ModelConvertToBackingContext&, RemoteRenderingBackendProxy&, SerialFunctionDispatcher&);
+    static RefPtr<RemoteGPUProxy> create(ModelConvertToBackingContext&, WebPage&, const WebCore::ClientOrigin&);
+    static RefPtr<RemoteGPUProxy> create(ModelConvertToBackingContext&, RemoteRenderingBackendProxy&, SerialFunctionDispatcher&, const WebCore::ClientOrigin&);
 
     virtual ~RemoteGPUProxy();
 
@@ -105,7 +106,7 @@ private:
     friend class WebGPU::RemoteWebGPUInstanceProxy;
 
     RemoteGPUProxy(ModelConvertToBackingContext&, RemoteRenderingBackendProxy&, SerialFunctionDispatcher&);
-    void initializeIPC(Ref<IPC::StreamClientConnection>&&, IPC::Connection& renderingBackendIPCConnection, IPC::StreamServerConnection::Handle&&);
+    void initializeIPC(Ref<IPC::StreamClientConnection>&&, IPC::Connection& renderingBackendIPCConnection, IPC::StreamServerConnection::Handle&&, const WebCore::ClientOrigin&);
 
     RemoteGPUProxy(const RemoteGPUProxy&) = delete;
     RemoteGPUProxy(RemoteGPUProxy&&) = delete;

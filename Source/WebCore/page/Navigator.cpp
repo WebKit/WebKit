@@ -25,11 +25,13 @@
 
 #include "BadgeClient.h"
 #include "Chrome.h"
+#include "ClientOrigin.h"
 #include "CookieJar.h"
 #include "DOMMimeType.h"
 #include "DOMMimeTypeArray.h"
 #include "DOMPlugin.h"
 #include "DOMPluginArray.h"
+#include "DocumentInlines.h"
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
 #include "FrameInlines.h"
@@ -385,7 +387,10 @@ static RefPtr<WebGPUIntegration> createGPUForWebGPU(LocalFrame& frame)
     RefPtr page = frame.page();
     if (!page)
         return nullptr;
-    return page->chrome().createGPUForWebGPU();
+    RefPtr document = frame.document();
+    if (!document)
+        return nullptr;
+    return page->chrome().createGPUForWebGPU(document->clientOrigin());
 }
 #endif
 

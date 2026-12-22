@@ -321,7 +321,8 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
         .maxBuffersForFragmentStage = maxBuffersForFragmentStage(),
         .maxBuffersForComputeStage = maxBuffersForComputeStage(),
         .maximumCombinedWorkgroupVariablesSize = limits().maxComputeWorkgroupStorageSize,
-        .supportedExtensions = m_wgslSupportedExtensions
+        .supportedExtensions = m_wgslSupportedExtensions,
+        .entryPointNameSalt = m_pipelineCacheSalt
     };
 
     RefPtr inst = weakInstance();
@@ -340,7 +341,8 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
             .maxBuffersForFragmentStage = configuration.maxBuffersForFragmentStage,
             .maxBuffersForComputeStage = configuration.maxBuffersForComputeStage,
             .maximumCombinedWorkgroupVariablesSize = configuration.maximumCombinedWorkgroupVariablesSize,
-            .supportedExtensions = m_wgslSupportedExtensions
+            .supportedExtensions = m_wgslSupportedExtensions,
+            .entryPointNameSalt = m_pipelineCacheSalt
         };
 
         auto pendingValidationState = makeUnique<ShaderModule::PendingValidationState>(ShaderModule::PendingValidationState {

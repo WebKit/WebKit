@@ -63,7 +63,7 @@ public:
 #endif
 
 #if HAVE(WEBGPU_IMPLEMENTATION)
-    RefPtr<WebCore::WebGPUIntegration> createGPUForWebGPU() const override;
+    RefPtr<WebCore::WebGPUIntegration> createGPUForWebGPU(const WebCore::ClientOrigin&) const override;
 #endif
 
 protected:

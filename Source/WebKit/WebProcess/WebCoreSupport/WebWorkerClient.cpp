@@ -62,7 +62,7 @@ public:
     RefPtr<WebCore::GraphicsContextGL> createGraphicsContextGL(const WebCore::GraphicsContextGLAttributes&) const final;
 #endif
 #if HAVE(WEBGPU_IMPLEMENTATION)
-    RefPtr<WebCore::WebGPUIntegration> createGPUForWebGPU() const override;
+    RefPtr<WebCore::WebGPUIntegration> createGPUForWebGPU(const WebCore::ClientOrigin&) const override;
 #endif
 private:
     RemoteRenderingBackendProxy& ensureRenderingBackend() const;
@@ -145,13 +145,13 @@ RefPtr<GraphicsContextGL> GPUProcessWebWorkerClient::createGraphicsContextGL(con
 #endif
 
 #if HAVE(WEBGPU_IMPLEMENTATION)
-RefPtr<WebCore::WebGPUIntegration> GPUProcessWebWorkerClient::createGPUForWebGPU() const
+RefPtr<WebCore::WebGPUIntegration> GPUProcessWebWorkerClient::createGPUForWebGPU(const WebCore::ClientOrigin& origin) const
 {
     RefPtr dispatcher = this->dispatcher();
     if (!dispatcher)
         return nullptr;
     assertIsCurrent(*dispatcher);
-    return RemoteGPUProxy::create(ModelDowncastConvertToBackingContext::create(), protect(ensureRenderingBackend()), *dispatcher);
+    return RemoteGPUProxy::create(ModelDowncastConvertToBackingContext::create(), protect(ensureRenderingBackend()), *dispatcher, origin);
 }
 #endif
 
@@ -217,7 +217,7 @@ RefPtr<GraphicsContextGL> WebWorkerClient::createGraphicsContextGL(const Graphic
 #endif
 
 #if HAVE(WEBGPU_IMPLEMENTATION)
-RefPtr<WebCore::WebGPUIntegration> WebWorkerClient::createGPUForWebGPU() const
+RefPtr<WebCore::WebGPUIntegration> WebWorkerClient::createGPUForWebGPU(const WebCore::ClientOrigin&) const
 {
     return nullptr;
 }

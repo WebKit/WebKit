@@ -49,6 +49,7 @@
 #include "SandboxExtension.h"
 #include "WebPageProxyMessages.h"
 #include "WebProcessPoolMessages.h"
+#include <WebCore/ClientOrigin.h>
 #include <WebCore/DeprecatedGlobalSettings.h>
 #include <WebCore/FloatSize.h>
 #include <WebCore/FrameIdentifier.h>
@@ -56,8 +57,12 @@
 #include <WebCore/MediaPlayer.h>
 #include <WebCore/MemoryRelease.h>
 #include <WebCore/NowPlayingManager.h>
+#include <WebCore/RegistrableDomain.h>
+#include <pal/crypto/CryptoDigest.h>
 #include <wtf/Borrow.h>
 #include <wtf/CallbackAggregator.h>
+#include <wtf/CryptographicallyRandomNumber.h>
+#include <wtf/HexNumber.h>
 #include <wtf/Language.h>
 #include <wtf/LogInitialization.h>
 #include <wtf/MemoryPressureHandler.h>
@@ -68,6 +73,11 @@
 #include <wtf/Scope.h>
 #include <wtf/UniqueRef.h>
 #include <wtf/text/AtomString.h>
+#include <wtf/text/CString.h>
+
+#if ENABLE(WEBGPU) && HAVE(WEBGPU_IMPLEMENTATION)
+#include <WebCore/WebGPUCreateImpl.h>
+#endif
 
 #if USE(AUDIO_SESSION)
 #include "RemoteAudioSessionProxyManager.h"
@@ -1188,6 +1198,9 @@ void GPUProcess::addSession(PAL::SessionID sessionID, GPUProcessSessionParameter
 #if ENABLE(LEGACY_ENCRYPTED_MEDIA) || ENABLE(ENCRYPTED_MEDIA)
         , WTF::move(parameters.mediaKeysStorageDirectory)
 #endif
+#if ENABLE(WEBGPU)
+        , parameters.webGPUPipelineCacheSalt
+#endif
     });
 }
 
@@ -1195,7 +1208,86 @@ void GPUProcess::removeSession(PAL::SessionID sessionID)
 {
     if (!m_sessions.remove(sessionID))
         ASSERT_NOT_REACHED("Invalid SessionID");
+#if ENABLE(WEBGPU) && HAVE(WEBGPU_IMPLEMENTATION)
+    WebCore::purgeWebGPUPipelineCachesForSession(sessionID.toUInt64());
+#endif
 }
+
+#if ENABLE(WEBGPU)
+void GPUProcess::updateWebGPUPipelineCacheSalt(PAL::SessionID sessionID, uint64_t salt)
+{
+    if (auto it = m_sessions.find(sessionID); it != m_sessions.end())
+        it->value.webGPUPipelineCacheSalt = salt;
+#if HAVE(WEBGPU_IMPLEMENTATION)
+    WebCore::purgeWebGPUPipelineCachesForSession(sessionID.toUInt64());
+#endif
+}
+
+void GPUProcess::purgeWebGPUPipelineCaches(PAL::SessionID sessionID)
+{
+#if HAVE(WEBGPU_IMPLEMENTATION)
+    WebCore::purgeWebGPUPipelineCachesForSession(sessionID.toUInt64());
+#else
+    UNUSED_PARAM(sessionID);
+#endif
+}
+
+String GPUProcess::webGPUPipelineCacheSalt(PAL::SessionID sessionID, const WebCore::ClientOrigin& clientOrigin) const
+{
+    auto crypto = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
+
+    uint64_t sessionSalt = 0;
+    if (auto it = m_sessions.find(sessionID); it != m_sessions.end())
+        sessionSalt = it->value.webGPUPipelineCacheSalt;
+    else
+        sessionSalt = cryptographicallyRandomNumber<uint64_t>();
+    crypto->addBytes(asByteSpan(std::span { &sessionSalt, 1 }));
+
+    auto hashOrigin = [&](const WebCore::SecurityOriginData& origin, bool useRegistrableDomain) {
+        static constexpr std::array<uint8_t, 1> nullTag { 'N' };
+        static constexpr std::array<uint8_t, 1> opaqueTag { 'O' };
+        static constexpr std::array<uint8_t, 1> tupleTag { 'T' };
+        static constexpr std::array<uint8_t, 1> separator { 0 };
+
+        if (origin.isNull()) {
+            std::array<uint8_t, 16> randomNonce;
+            cryptographicallyRandomValues(randomNonce);
+            crypto->addBytes(nullTag);
+            crypto->addBytes(randomNonce);
+            return;
+        }
+        if (auto opaqueID = origin.opaqueOriginIdentifier()) {
+            crypto->addBytes(opaqueTag);
+            std::array<uint64_t, 2> values { opaqueID->processIdentifier().toUInt64(), opaqueID->object().toUInt64() };
+            crypto->addBytes(asByteSpan(std::span { values }));
+            return;
+        }
+        crypto->addBytes(tupleTag);
+        auto protocol = makeUTF8CString(origin.protocol());
+        crypto->addBytes(std::as_bytes(protocol.span()));
+        crypto->addBytes(separator);
+        if (useRegistrableDomain) {
+            auto domain = makeUTF8CString(WebCore::RegistrableDomain(origin).string());
+            crypto->addBytes(std::as_bytes(domain.span()));
+            crypto->addBytes(separator);
+        } else {
+            auto host = makeUTF8CString(origin.host());
+            crypto->addBytes(std::as_bytes(host.span()));
+            crypto->addBytes(separator);
+            uint8_t hasPort = origin.port().has_value() ? 1 : 0;
+            uint16_t port = origin.port().value_or(0);
+            crypto->addBytes(std::span { &hasPort, 1 });
+            crypto->addBytes(asByteSpan(std::span { &port, 1 }));
+        }
+    };
+
+    hashOrigin(clientOrigin.topOrigin, true);
+    hashOrigin(clientOrigin.clientOrigin, false);
+
+    auto digest = crypto->computeHash();
+    return String { WTF::toHexString(digest.span().first(8)) };
+}
+#endif
 
 const String& GPUProcess::mediaCacheDirectory(PAL::SessionID sessionID) const
 {

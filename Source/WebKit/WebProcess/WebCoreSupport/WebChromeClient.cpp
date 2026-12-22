@@ -81,6 +81,7 @@
 #include <WebCore/AXSearchManager.h>
 #include <WebCore/AppHighlight.h>
 #include <WebCore/BarcodeDetectorInterface.h>
+#include <WebCore/ClientOrigin.h>
 #include <WebCore/ColorChooser.h>
 #include <WebCore/ColorChooserClient.h>
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
@@ -92,6 +93,7 @@
 #include <WebCore/DataListSuggestionPicker.h>
 #include <WebCore/DatabaseTracker.h>
 #include <WebCore/DocumentFullscreen.h>
+#include <WebCore/DocumentInlines.h>
 #include <WebCore/DocumentLoader.h>
 #include <WebCore/DocumentPage.h>
 #include <WebCore/DocumentStorageAccess.h>
@@ -1319,7 +1321,10 @@ std::unique_ptr<WebCore::WorkerClient> WebChromeClient::createWorkerClient(Seria
 // in the GPU process.
 static RefPtr<GraphicsContextGL> createWebGPUGraphicsContextGL(const GraphicsContextGLAttributes& attributes, WebPage& page)
 {
-    RefPtr gpu = RemoteGPUProxy::create(ModelDowncastConvertToBackingContext::create(), page);
+    WebCore::ClientOrigin origin;
+    if (RefPtr document = page.corePage()->localTopDocument())
+        origin = document->clientOrigin();
+    RefPtr gpu = RemoteGPUProxy::create(ModelDowncastConvertToBackingContext::create(), page, origin);
     if (!gpu)
         return nullptr;
 
@@ -1381,14 +1386,15 @@ RefPtr<GraphicsContextGL> WebChromeClient::createGraphicsContextGL(const Graphic
 #endif
 
 #if HAVE(WEBGPU_IMPLEMENTATION)
-RefPtr<WebCore::WebGPUIntegration> WebChromeClient::createGPUForWebGPU() const
+RefPtr<WebCore::WebGPUIntegration> WebChromeClient::createGPUForWebGPU(const WebCore::ClientOrigin& origin) const
 {
 #if ENABLE(GPU_PROCESS)
     RefPtr page = m_page.get();
     if (!page)
         return nullptr;
-    return RemoteGPUProxy::create(ModelDowncastConvertToBackingContext::create(), page.releaseNonNull());
+    return RemoteGPUProxy::create(ModelDowncastConvertToBackingContext::create(), page.releaseNonNull(), origin);
 #else
+    UNUSED_PARAM(origin);
     return WebCore::createWebGPUIntegration([](Function<void()>&& workItem) {
         callOnMainRunLoop(WTF::move(workItem));
     }, nullptr);

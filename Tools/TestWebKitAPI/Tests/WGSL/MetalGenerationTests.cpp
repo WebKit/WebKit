@@ -34,9 +34,11 @@
 
 namespace TestWGSLAPI {
 
-inline std::expected<String, WGSL::FailedCheck> translate(const String& wgsl, const String& entryPointName, unsigned appleGPUFamily = 4, bool applySampleMask = false)
+inline std::expected<String, WGSL::FailedCheck> translate(const String& wgsl, const String& entryPointName, unsigned appleGPUFamily = 4, bool applySampleMask = false, const String& entryPointNameSalt = { })
 {
-    auto result = WGSL::staticCheck(wgsl, std::nullopt, { 8 });
+    WGSL::Configuration configuration { 8 };
+    configuration.entryPointNameSalt = entryPointNameSalt;
+    auto result = WGSL::staticCheck(wgsl, std::nullopt, configuration);
     if (auto* maybeError = std::get_if<WGSL::FailedCheck>(&result))
         return makeUnexpected(*maybeError);
 
@@ -293,6 +295,62 @@ fn main() -> FragOut {
     ASSERT_TRUE(explicitMSL.has_value());
     EXPECT_FALSE(explicitMSL->contains("__wgslSampleMask"_s));
     EXPECT_TRUE(explicitMSL->contains("& __DynamicOffsets[2]);"_s));
+}
+
+TEST(WGSLMetalGenerationTests, EntryPointNameSalt)
+{
+    auto wgsl = R"(
+@group(0) @binding(0) var<storage, read_write> out : u32;
+
+fn helper(x : u32) -> u32 {
+    let v = x + 1u;
+    return v;
+}
+
+@compute @workgroup_size(1)
+fn main() {
+    out = helper(41u);
+})"_s;
+
+    auto unsalted = translate(wgsl, "main"_s);
+    ASSERT_TRUE(unsalted.has_value());
+    EXPECT_TRUE(unsalted->contains("unsigned function0(unsigned parameter0)"_s));
+    EXPECT_TRUE(unsalted->contains("[[kernel]]"_s));
+    EXPECT_TRUE(unsalted->contains("void function1("_s));
+
+    auto saltA = "0123456789abcdef"_s;
+    auto saltB = "fedcba9876543210"_s;
+
+    auto saltedA1 = translate(wgsl, "main"_s, 4, false, saltA);
+    auto saltedA2 = translate(wgsl, "main"_s, 4, false, saltA);
+    auto saltedB = translate(wgsl, "main"_s, 4, false, saltB);
+
+    ASSERT_TRUE(saltedA1.has_value());
+    ASSERT_TRUE(saltedA2.has_value());
+    ASSERT_TRUE(saltedB.has_value());
+
+    // Identical salt yields byte-for-byte identical MSL (preserves same-partition cache hits).
+    EXPECT_EQ(*saltedA1, *saltedA2);
+    // Distinct salts yield distinct entry-point symbol names (isolates WebKit and Metal caches).
+    EXPECT_NE(*saltedA1, *saltedB);
+    EXPECT_TRUE(saltedA1->contains("void function1_0123456789abcdef("_s));
+    EXPECT_TRUE(saltedB->contains("void function1_fedcba9876543210("_s));
+    // Non-entry-point helper functions, parameters, and locals remain unsalted.
+    EXPECT_TRUE(saltedA1->contains("unsigned function0(unsigned parameter0)"_s));
+    EXPECT_TRUE(saltedA1->contains("local0"_s));
+    EXPECT_FALSE(saltedA1->contains("function0_0123456789abcdef"_s));
+
+    // PrepareResult::entryPoints reports the salted mangled name for Metal function lookup.
+    WGSL::Configuration configA { 8 };
+    configA.entryPointNameSalt = saltA;
+    auto checkResult = WGSL::staticCheck(wgsl, std::nullopt, configA);
+    ASSERT_TRUE(std::holds_alternative<WGSL::SuccessfulCheck>(checkResult));
+    auto prepareResult = WGSL::prepare(std::get<WGSL::SuccessfulCheck>(checkResult).ast, "main"_s, nullptr);
+    ASSERT_TRUE(std::holds_alternative<WGSL::PrepareResult>(prepareResult));
+    auto& entryPoints = std::get<WGSL::PrepareResult>(prepareResult).entryPoints;
+    auto it = entryPoints.find("main"_s);
+    ASSERT_NE(it, entryPoints.end());
+    EXPECT_EQ(it->value.mangledName, "function1_0123456789abcdef"_s);
 }
 
 }

@@ -341,6 +341,8 @@ public:
     void didFreeBuffer(uint64_t size) { Ref { m_bufferMemoryTracker }->didFree(size); }
     void addTexture(const Texture&);
     uint32_t appleGPUFamily() const { return m_appleGPUFamily; }
+    const String& pipelineCacheSalt() const { return m_pipelineCacheSalt; }
+    uint64_t pipelineCacheSessionID() const { return m_pipelineCacheSessionID; }
     void setRasterizationMapsForTexture(MTLResourceID, id<MTLRasterizationRateMap> left, id<MTLRasterizationRateMap> right);
     static id<MTLFunction> nopVertexFunction(id<MTLDevice>);
     id<MTLDepthStencilState> _Nullable clearDepthStencilState() const;
@@ -484,6 +486,8 @@ private:
     const Ref<Adapter> m_adapter;
     const ThreadSafeWeakPtr<Instance> m_instance;
     const Ref<BufferMemoryTracker> m_bufferMemoryTracker;
+    const String m_pipelineCacheSalt;
+    const uint64_t m_pipelineCacheSessionID { 0 };
 #if HAVE(COREVIDEO_METAL_SUPPORT)
     RetainPtr<CVMetalTextureCacheRef> m_coreVideoTextureCache;
     mutable RetainPtr<CFTypeRef> m_pixelTransferSession;

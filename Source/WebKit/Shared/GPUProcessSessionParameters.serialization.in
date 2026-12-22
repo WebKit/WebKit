@@ -30,6 +30,10 @@
     String mediaKeysStorageDirectory;
     WebKit::SandboxExtensionHandle mediaKeysStorageDirectorySandboxExtensionHandle;
 #endif
+
+#if ENABLE(WEBGPU)
+    uint64_t webGPUPipelineCacheSalt;
+#endif
 };
 
 #endif

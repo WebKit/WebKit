@@ -164,6 +164,10 @@
 #include <WebCore/SecurityOrigin.h>
 #endif
 
+#if ENABLE(WEBGPU)
+#include <WebCore/ClientOrigin.h>
+#endif
+
 #if USE(GRAPHICS_LAYER_WC)
 #include "RemoteWCLayerTreeHost.h"
 #include "WCContentBufferManager.h"
@@ -796,7 +800,7 @@ VideoReceiverEndpointManager& GPUConnectionToWebProcess::videoReceiverEndpointMa
 #endif
 
 #if ENABLE(WEBGPU)
-void GPUConnectionToWebProcess::createGPU(RemoteGPUIdentifier identifier, RemoteRenderingBackendIdentifier renderingBackendIdentifier, IPC::StreamServerConnection::Handle&& connectionHandle)
+void GPUConnectionToWebProcess::createGPU(RemoteGPUIdentifier identifier, RemoteRenderingBackendIdentifier renderingBackendIdentifier, IPC::StreamServerConnection::Handle&& connectionHandle, WebCore::ClientOrigin&& clientOrigin)
 {
     MESSAGE_CHECK(m_sharedPreferencesForWebProcess.webGPUEnabled);
 
@@ -811,8 +815,9 @@ void GPUConnectionToWebProcess::createGPU(RemoteGPUIdentifier identifier, Remote
     auto streamConnection = IPC::StreamServerConnection::tryCreate(WTF::move(connectionHandle), params);
     MESSAGE_CHECK(streamConnection);
 
+    auto pipelineCacheSalt = gpuProcess().webGPUPipelineCacheSalt(m_sessionID, clientOrigin);
     bool isNewEntry = m_remoteGPUMap.ensure(identifier, [&] {
-        return IPC::ScopedActiveMessageReceiveQueue { RemoteGPU::create(identifier, *this, *renderingBackend, streamConnection.releaseNonNull()) };
+        return IPC::ScopedActiveMessageReceiveQueue { RemoteGPU::create(identifier, *this, *renderingBackend, streamConnection.releaseNonNull(), WTF::move(pipelineCacheSalt), m_sessionID.toUInt64()) };
     }).isNewEntry;
     ASSERT_UNUSED(isNewEntry, isNewEntry);
 }

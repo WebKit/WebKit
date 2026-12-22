@@ -37,12 +37,13 @@
 
 namespace WebGPU {
 WTF_WEAK_LINK_FORCE_IMPORT(createInstance);
+WTF_WEAK_LINK_FORCE_IMPORT(purgePipelineCachesForSession);
 }
 #endif
 
 namespace WebCore {
 
-RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&& scheduleWorkFunction, const ProcessIdentity* webProcessIdentity)
+RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&& scheduleWorkFunction, const ProcessIdentity* webProcessIdentity, String&& pipelineCacheSalt, uint64_t pipelineCacheSessionID)
 {
 #if !HAVE(TASK_IDENTITY_TOKEN)
     UNUSED_PARAM(webProcessIdentity);
@@ -54,6 +55,8 @@ RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&& s
 #elif PLATFORM(COCOA)
         .webProcessResourceOwner = std::nullopt,
 #endif
+        .pipelineCacheSalt = WTF::move(pipelineCacheSalt),
+        .pipelineCacheSessionID = pipelineCacheSessionID,
     };
 
     if (!&::WebGPU::createInstance)
@@ -62,6 +65,13 @@ RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&& s
     if (!instance)
         return nullptr;
     return WebGPUIntegrationImpl::create(instance.releaseNonNull());
+}
+
+void purgeWebGPUPipelineCachesForSession(uint64_t sessionID)
+{
+    if (!&::WebGPU::purgePipelineCachesForSession)
+        return;
+    ::WebGPU::purgePipelineCachesForSession(sessionID);
 }
 
 } // namespace WebCore

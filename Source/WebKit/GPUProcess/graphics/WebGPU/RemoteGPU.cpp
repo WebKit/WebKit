@@ -68,7 +68,7 @@ namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteGPU);
 
-RemoteGPU::RemoteGPU(RemoteGPUIdentifier identifier, GPUConnectionToWebProcess& gpuConnectionToWebProcess, RemoteRenderingBackend& renderingBackend, Ref<IPC::StreamServerConnection>&& streamConnection)
+RemoteGPU::RemoteGPU(RemoteGPUIdentifier identifier, GPUConnectionToWebProcess& gpuConnectionToWebProcess, RemoteRenderingBackend& renderingBackend, Ref<IPC::StreamServerConnection>&& streamConnection, String&& pipelineCacheSalt, uint64_t pipelineCacheSessionID)
     : m_gpuConnectionToWebProcess(gpuConnectionToWebProcess)
     , m_sharedPreferencesForWebProcess(gpuConnectionToWebProcess.sharedPreferencesForWebProcessValue())
     , m_workQueue(IPC::StreamConnectionWorkQueue::create("WebGPU work queue"_s))
@@ -77,6 +77,8 @@ RemoteGPU::RemoteGPU(RemoteGPUIdentifier identifier, GPUConnectionToWebProcess& 
     , m_modelObjectHeap(ModelObjectHeap::create())
     , m_identifier(identifier)
     , m_renderingBackend(renderingBackend)
+    , m_pipelineCacheSalt(WTF::move(pipelineCacheSalt))
+    , m_pipelineCacheSessionID(pipelineCacheSessionID)
 {
     weakPtrFactory().prepareForUseOnlyOnNonMainThread();
 }
@@ -128,7 +130,7 @@ void RemoteGPU::workQueueInitialize()
     auto gpuProcessConnection = m_gpuConnectionToWebProcess.get();
     auto backing = WebCore::createWebGPUIntegration([protectedThis = protect(*this)](Function<void()>&& workItem) {
         protectedThis->m_workQueue->dispatch(WTF::move(workItem));
-    }, gpuProcessConnection ? &gpuProcessConnection->webProcessIdentity() : nullptr);
+    }, gpuProcessConnection ? &gpuProcessConnection->webProcessIdentity() : nullptr, String { m_pipelineCacheSalt }, m_pipelineCacheSessionID);
 #else
     RefPtr<WebCore::WebGPUIntegration> backing;
 #endif

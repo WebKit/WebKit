@@ -36,6 +36,7 @@ class ImageBuffer;
 class SerializedImageBuffer;
 class WebGPUIntegration;
 
+struct ClientOrigin;
 struct ImageBufferTransferHandle;
 
 struct GraphicsContextGLAttributes;
@@ -60,7 +61,7 @@ public:
     virtual RefPtr<GraphicsContextGL> createGraphicsContextGL(const GraphicsContextGLAttributes&) const = 0;
 #endif
 #if HAVE(WEBGPU_IMPLEMENTATION)
-    virtual RefPtr<WebCore::WebGPUIntegration> createGPUForWebGPU() const = 0;
+    virtual RefPtr<WebCore::WebGPUIntegration> createGPUForWebGPU(const ClientOrigin&) const = 0;
 #endif
 
 private:

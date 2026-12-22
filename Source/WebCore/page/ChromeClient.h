@@ -157,6 +157,7 @@ struct MobileDocumentRequest;
 class GraphicsContextGL;
 struct GraphicsContextGLAttributes;
 #endif
+struct ClientOrigin;
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 class ImmersiveElement;
@@ -510,7 +511,7 @@ public:
     WEBCORE_EXPORT virtual RefPtr<GraphicsContextGL> createGraphicsContextGL(const GraphicsContextGLAttributes&) const;
 #endif
 #if HAVE(WEBGPU_IMPLEMENTATION)
-    virtual RefPtr<WebGPUIntegration> createGPUForWebGPU() const { return nullptr; }
+    virtual RefPtr<WebGPUIntegration> createGPUForWebGPU(const ClientOrigin&) const { return nullptr; }
 #endif
     virtual RefPtr<ShapeDetection::BarcodeDetector> createBarcodeDetector(const ShapeDetection::BarcodeDetectorOptions&) const;
     virtual void getBarcodeDetectorSupportedFormats(CompletionHandler<void(Vector<ShapeDetection::BarcodeFormat>&&)>&&) const;

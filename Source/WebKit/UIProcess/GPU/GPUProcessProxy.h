@@ -154,6 +154,10 @@ public:
 #endif
 
     void removeSession(PAL::SessionID);
+#if ENABLE(WEBGPU)
+    void updateWebGPUPipelineCacheSalt(PAL::SessionID, uint64_t);
+    void purgeWebGPUPipelineCaches(PAL::SessionID);
+#endif
 
 #if PLATFORM(MAC)
     void setScreenProperties(const WebCore::ScreenProperties&);

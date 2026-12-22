@@ -120,6 +120,8 @@ public:
     NODELETE const std::optional<const MachSendRight>& webProcessID() const;
     id<MTLDevice> device() const;
     Ref<BufferMemoryTracker> bufferMemoryTracker() const { return m_bufferMemoryTracker; }
+    const String& pipelineCacheSalt() const { return m_pipelineCacheSalt; }
+    uint64_t pipelineCacheSessionID() const { return m_pipelineCacheSessionID; }
 
     // Every asynchronous compile signals the semaphore once its Metal completion handler no longer
     // holds the instance. See callOnWebGPUThread().
@@ -130,7 +132,7 @@ public:
     }
 
 private:
-    Instance(Function<void(WorkItem&&)>&& scheduleWork, const WTF::MachSendRight* webProcessResourceOwner);
+    Instance(Function<void(WorkItem&&)>&& scheduleWork, const WTF::MachSendRight* webProcessResourceOwner, String&& pipelineCacheSalt, uint64_t pipelineCacheSessionID);
     explicit Instance();
 
     using CommandBufferContainer = Vector<WeakObjCPtr<id<MTLCommandBuffer>>>;
@@ -138,6 +140,8 @@ private:
     Vector<std::pair<Ref<CommandBuffer>, WeakObjCPtr<id<MTLCommandBuffer>>>> m_retainedCommandBufferInstances;
     const std::optional<const MachSendRight> m_webProcessID;
     const Ref<BufferMemoryTracker> m_bufferMemoryTracker;
+    const String m_pipelineCacheSalt;
+    const uint64_t m_pipelineCacheSessionID { 0 };
     // Null when the work runs on the thread that schedules it.
     const Function<void(WorkItem&&)> m_scheduleWork;
     const Box<Semaphore> m_asyncCompileCompletions { Box<Semaphore>::create(0) };

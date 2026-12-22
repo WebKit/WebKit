@@ -40,6 +40,10 @@ struct GPUProcessSessionParameters {
     String mediaKeysStorageDirectory;
     SandboxExtension::Handle mediaKeysStorageDirectorySandboxExtensionHandle;
 #endif
+
+#if ENABLE(WEBGPU)
+    uint64_t webGPUPipelineCacheSalt { 0 };
+#endif
 };
 
 } // namespace WebKit

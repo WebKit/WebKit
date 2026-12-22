@@ -86,6 +86,7 @@ class WorkerClient;
 
 struct AppHighlight;
 struct AriaNotifyData;
+struct ClientOrigin;
 struct ContactInfo;
 struct ContactsRequestData;
 struct FocusOptions;
@@ -138,7 +139,7 @@ public:
     RefPtr<GraphicsContextGL> createGraphicsContextGL(const GraphicsContextGLAttributes&) const override;
 #endif
 #if HAVE(WEBGPU_IMPLEMENTATION)
-    RefPtr<WebGPUIntegration> createGPUForWebGPU() const override;
+    RefPtr<WebGPUIntegration> createGPUForWebGPU(const ClientOrigin&) const override;
 #endif
     RefPtr<ShapeDetection::BarcodeDetector> createBarcodeDetector(const ShapeDetection::BarcodeDetectorOptions&) const;
     void getBarcodeDetectorSupportedFormats(CompletionHandler<void(Vector<ShapeDetection::BarcodeFormat>&&)>&&) const;

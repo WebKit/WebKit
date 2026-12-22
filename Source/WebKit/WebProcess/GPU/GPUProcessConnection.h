@@ -54,6 +54,7 @@ namespace WebCore {
 class CAAudioStreamDescription;
 class FloatSize;
 class SharedBuffer;
+struct ClientOrigin;
 struct GraphicsContextGLAttributes;
 struct PageIdentifierType;
 using PageIdentifier = ObjectIdentifier<PageIdentifierType>;
@@ -133,7 +134,7 @@ public:
     void releaseGraphicsContextGL(RemoteGraphicsContextGLIdentifier);
 #endif
 #if ENABLE(WEBGPU)
-    void createGPU(RemoteGPUIdentifier, RemoteRenderingBackendIdentifier, IPC::StreamServerConnection::Handle&&);
+    void createGPU(RemoteGPUIdentifier, RemoteRenderingBackendIdentifier, IPC::StreamServerConnection::Handle&&, const WebCore::ClientOrigin&);
     void releaseGPU(RemoteGPUIdentifier);
 #endif
 

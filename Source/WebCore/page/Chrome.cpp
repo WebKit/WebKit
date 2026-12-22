@@ -561,9 +561,9 @@ RefPtr<GraphicsContextGL> Chrome::createGraphicsContextGL(const GraphicsContextG
 }
 #endif
 #if HAVE(WEBGPU_IMPLEMENTATION)
-RefPtr<WebGPUIntegration> Chrome::createGPUForWebGPU() const
+RefPtr<WebGPUIntegration> Chrome::createGPUForWebGPU(const ClientOrigin& origin) const
 {
-    return m_client->createGPUForWebGPU();
+    return m_client->createGPUForWebGPU(origin);
 }
 #endif
 

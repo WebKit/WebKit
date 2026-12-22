@@ -80,11 +80,13 @@
 #include <WebCore/TrackingPreventionTypes.h>
 #include <WebCore/WebLockRegistry.h>
 #include <algorithm>
+#include <bit>
 #include <wtf/Borrow.h>
 #include <wtf/CallbackAggregator.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/CrossThreadCopier.h>
+#include <wtf/CryptographicallyRandomNumber.h>
 #include <wtf/FileSystem.h>
 #include <wtf/ProcessPrivilege.h>
 #include <wtf/RunLoop.h>
@@ -411,7 +413,21 @@ static std::pair<String, FileSystem::Salt> migrateMediaKeysStorageIfNecessary(co
     return { versionDirectory, mediaKeysStorageSalt };
 }
 
-static void resolveDirectories(WebsiteDataStoreConfiguration::Directories& directories, FileSystem::Salt& mediaKeysStorageSalt)
+#if ENABLE(WEBGPU)
+static String webGPUPipelineCacheSaltPath(const WebsiteDataStoreConfiguration::Directories& directories)
+{
+    const String& directory = !directories.generalStorageDirectory.isEmpty() ? directories.generalStorageDirectory : directories.mediaCacheDirectory;
+    if (directory.isEmpty())
+        return emptyString();
+    return FileSystem::pathByAppendingComponent(directory, "webgpu_pipeline_cache_salt"_s);
+}
+#endif
+
+static void resolveDirectories(WebsiteDataStoreConfiguration::Directories& directories, FileSystem::Salt& mediaKeysStorageSalt
+#if ENABLE(WEBGPU)
+    , FileSystem::Salt& webGPUPipelineCacheSalt, bool isPersistent
+#endif
+)
 {
     if (!directories.mediaCacheDirectory.isEmpty())
         directories.mediaCacheDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(directories.mediaCacheDirectory);
@@ -482,6 +498,20 @@ static void resolveDirectories(WebsiteDataStoreConfiguration::Directories& direc
 
     if (!directories.isolatedSitesDirectory.isEmpty())
         directories.isolatedSitesDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(directories.isolatedSitesDirectory);
+
+#if ENABLE(WEBGPU)
+    if (isPersistent) {
+        auto saltPath = webGPUPipelineCacheSaltPath(directories);
+        if (!saltPath.isEmpty()) {
+            if (auto salt = FileSystem::readOrMakeSalt(saltPath.impl()))
+                webGPUPipelineCacheSalt = *salt;
+            else
+                cryptographicallyRandomValues(webGPUPipelineCacheSalt);
+        } else
+            cryptographicallyRandomValues(webGPUPipelineCacheSalt);
+    } else
+        cryptographicallyRandomValues(webGPUPipelineCacheSalt);
+#endif
 }
 
 const WebsiteDataStoreConfiguration::Directories& WebsiteDataStore::resolvedDirectories() const LIFETIME_BOUND
@@ -509,6 +539,16 @@ FileSystem::Salt WebsiteDataStore::mediaKeysStorageSalt() const
     return m_mediaKeysStorageSalt;
 }
 
+#if ENABLE(WEBGPU)
+uint64_t WebsiteDataStore::webGPUPipelineCacheSalt() const
+{
+    Locker resolveLocker { m_resolveDirectoriesLock };
+    RELEASE_ASSERT(m_resolvedDirectories);
+
+    return std::bit_cast<uint64_t>(m_webGPUPipelineCacheSalt);
+}
+#endif
+
 void WebsiteDataStore::resolveDirectoriesAsynchronously()
 {
     ASSERT(RunLoop::isMain());
@@ -517,9 +557,15 @@ void WebsiteDataStore::resolveDirectoriesAsynchronously()
     m_hasDispatchedResolveDirectories = true;
 
     Ref resolveDirectoriesQueue = WorkQueue::create("com.apple.WebKit.WebsiteDataStore.resolveDirectories"_s, WorkQueue::QOS::UserInteractive);
-    resolveDirectoriesQueue->dispatch([this, protectedThis = Ref { *this }, directories = m_configuration->directories(), shouldExcludeCacheDirectories = !!m_configuration->identifier()] mutable {
+    resolveDirectoriesQueue->dispatch([this, protectedThis = Ref { *this }, directories = m_configuration->directories(), shouldExcludeCacheDirectories = !!m_configuration->identifier(), isPersistent = this->isPersistent()] mutable {
         FileSystem::Salt mediaKeysStorageSalt { };
+#if ENABLE(WEBGPU)
+        FileSystem::Salt webGPUPipelineCacheSalt { };
+        resolveDirectories(directories, mediaKeysStorageSalt, webGPUPipelineCacheSalt, isPersistent);
+#else
+        UNUSED_PARAM(isPersistent);
         resolveDirectories(directories, mediaKeysStorageSalt);
+#endif
         // Default paths of WebsiteDataStore created with identifier are not under caches or tmp directory,
         // so we need to explicitly exclude them from backup.
         handleResolvedDirectoriesAsynchronously(directories, shouldExcludeCacheDirectories);
@@ -527,6 +573,9 @@ void WebsiteDataStore::resolveDirectoriesAsynchronously()
             Locker resolveLocker { m_resolveDirectoriesLock };
             m_resolvedDirectories = WTF::move(directories);
             m_mediaKeysStorageSalt = WTF::move(mediaKeysStorageSalt);
+#if ENABLE(WEBGPU)
+            m_webGPUPipelineCacheSalt = WTF::move(webGPUPipelineCacheSalt);
+#endif
             m_resolveDirectoriesCondition.notifyOne();
         }
         RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis)] { });
@@ -912,6 +961,42 @@ void WebsiteDataStore::removeDataInNetworkProcess(WebsiteDataStore::ProcessAcces
     networkProcess->deleteWebsiteData(m_sessionID, dataTypes, modifiedSince, activeWebProcesses(), WTF::move(completionHandler));
 }
 
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
+void WebsiteDataStore::rotateOrPurgeWebGPUPipelineCache(OptionSet<WebsiteDataType> dataTypes, CompletionHandler<void()>&& completionHandler)
+{
+    if (dataTypes.contains(WebsiteDataType::DiskCache)) {
+        FileSystem::Salt newSalt;
+        cryptographicallyRandomValues(newSalt);
+
+        auto saltPath = isPersistent() ? webGPUPipelineCacheSaltPath(resolvedDirectories()) : emptyString();
+        {
+            Locker resolveLocker { m_resolveDirectoriesLock };
+            m_webGPUPipelineCacheSalt = newSalt;
+        }
+
+        if (RefPtr gpuProcessProxy = GPUProcessProxy::singletonIfCreated())
+            gpuProcessProxy->updateWebGPUPipelineCacheSalt(m_sessionID, std::bit_cast<uint64_t>(newSalt));
+
+        if (!saltPath.isEmpty()) {
+            m_queue->dispatch([saltPath = WTF::move(saltPath), newSalt, completionHandler = WTF::move(completionHandler)] mutable {
+                FileSystem::makeAllDirectories(FileSystem::parentPath(saltPath.impl()));
+                FileSystem::overwriteEntireFile(saltPath.impl(), newSalt);
+                RunLoop::mainSingleton().dispatch(WTF::move(completionHandler));
+            });
+            return;
+        }
+        completionHandler();
+        return;
+    }
+
+    if (dataTypes.contains(WebsiteDataType::MemoryCache)) {
+        if (RefPtr gpuProcessProxy = GPUProcessProxy::singletonIfCreated())
+            gpuProcessProxy->purgeWebGPUPipelineCaches(m_sessionID);
+    }
+    completionHandler();
+}
+#endif
+
 void WebsiteDataStore::removeData(OptionSet<WebsiteDataType> dataTypes, WallTime modifiedSince, Function<void()>&& completionHandler)
 {
     RELEASE_LOG(Storage, "WebsiteDataStore::removeData started to delete data modified since %f for session %" PRIu64, modifiedSince.secondsSinceEpoch().value(), m_sessionID.toUInt64());
@@ -930,6 +1015,10 @@ void WebsiteDataStore::removeData(OptionSet<WebsiteDataType> dataTypes, WallTime
             WebCore::HTMLMediaElement::clearMediaCache(mediaCacheDirectory, modifiedSince);
         });
     }
+#endif
+
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
+    rotateOrPurgeWebGPUPipelineCache(dataTypes, [callbackAggregator] { });
 #endif
 
     auto webProcessAccessType = computeWebProcessAccessTypeForDataRemoval(dataTypes, !isPersistent());
@@ -1022,6 +1111,11 @@ void WebsiteDataStore::removeData(OptionSet<WebsiteDataType> dataTypes, const Ve
         });
 #endif
     }
+
+#if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
+    if (!dataRecords.isEmpty())
+        rotateOrPurgeWebGPUPipelineCache(dataTypes, [callbackAggregator] { });
+#endif
     
     auto networkProcessAccessType = computeNetworkProcessAccessTypeForDataRemoval(dataTypes, !isPersistent());
     if (networkProcessAccessType != ProcessAccessType::None) {

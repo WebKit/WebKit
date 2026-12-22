@@ -182,18 +182,20 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
     }, entryPointInformation, wgslConstantValues } };
 }
 
-LibraryCompileRequest libraryCompileRequest(const PreparedLibrary& preparedLibrary)
+LibraryCompileRequest libraryCompileRequest(const PreparedLibrary& preparedLibrary, uint64_t sessionID)
 {
     return {
         preparedLibrary.library,
         preparedLibrary.msl,
         preparedLibrary.label,
-        preparedLibrary.deviceState
+        preparedLibrary.deviceState,
+        sessionID
     };
 }
 
 struct LibraryCacheKey {
     uintptr_t devicePtr { 0 };
+    uint64_t sessionID { 0 };
     uint32_t appleGPUFamily { 0 };
     uint8_t flags { 0 };
     String msl { };
@@ -204,7 +206,9 @@ struct LibraryCacheKey {
 struct LibraryCacheKeyHash {
     static unsigned hash(const LibraryCacheKey& key)
     {
-        return WTF::pairIntHash(WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.devicePtr)), WTF::intHash((key.appleGPUFamily << 8) | key.flags)), StringHash::hash(key.msl));
+        unsigned h = WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.devicePtr)), WTF::intHash(key.sessionID));
+        h = WTF::pairIntHash(h, WTF::intHash((key.appleGPUFamily << 8) | key.flags));
+        return WTF::pairIntHash(h, StringHash::hash(key.msl));
     }
     static bool equal(const LibraryCacheKey& a, const LibraryCacheKey& b) { return a == b; }
     static constexpr bool safeToCompareToEmptyOrDeleted = false;
@@ -222,6 +226,7 @@ struct LibraryCacheKeyTraits : WTF::SimpleClassHashTraits<LibraryCacheKey> {
 
 struct ComputePSOCacheKey {
     uintptr_t libraryPtr { 0 };
+    uint64_t sessionID { 0 };
     uint32_t bindGroupCount { 0 };
     uint32_t validationState { 0 };
     String mangledName { };
@@ -232,7 +237,9 @@ struct ComputePSOCacheKey {
 struct ComputePSOCacheKeyHash {
     static unsigned hash(const ComputePSOCacheKey& key)
     {
-        return WTF::pairIntHash(WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.libraryPtr)), WTF::pairIntHash(WTF::intHash(key.bindGroupCount), WTF::intHash(key.validationState))), StringHash::hash(key.mangledName));
+        unsigned h = WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.libraryPtr)), WTF::intHash(key.sessionID));
+        h = WTF::pairIntHash(h, WTF::pairIntHash(WTF::intHash(key.bindGroupCount), WTF::intHash(key.validationState)));
+        return WTF::pairIntHash(h, StringHash::hash(key.mangledName));
     }
     static bool equal(const ComputePSOCacheKey& a, const ComputePSOCacheKey& b) { return a == b; }
     static constexpr bool safeToCompareToEmptyOrDeleted = false;
@@ -256,6 +263,7 @@ struct ComputePSOCacheEntry {
 struct RenderPSOCacheKey {
     uintptr_t vertexLibraryPtr { 0 };
     uintptr_t fragmentLibraryPtr { 0 };
+    uint64_t sessionID { 0 };
     String vertexMangledName { };
     String fragmentMangledName { };
     RenderPSODescriptorSignature signature { };
@@ -267,6 +275,7 @@ struct RenderPSOCacheKeyHash {
     static unsigned hash(const RenderPSOCacheKey& key)
     {
         unsigned h = WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.vertexLibraryPtr)), WTF::intHash(static_cast<uint64_t>(key.fragmentLibraryPtr)));
+        h = WTF::pairIntHash(h, WTF::intHash(key.sessionID));
         h = WTF::pairIntHash(h, StringHash::hash(key.vertexMangledName));
         if (!key.fragmentMangledName.isEmpty())
             h = WTF::pairIntHash(h, StringHash::hash(key.fragmentMangledName));
@@ -341,6 +350,21 @@ struct TwoGenCache {
     {
         return { std::exchange(hot, { }), std::exchange(cold, { }) };
     }
+
+    void removeSession(uint64_t sessionID, Vector<Value>& evictedOut)
+    {
+        auto evictFrom = [&](MapType& map) {
+            Vector<Key> keysToRemove;
+            for (const auto& entry : borrow(map)) {
+                if (entry.key.sessionID == sessionID)
+                    keysToRemove.append(entry.key);
+            }
+            for (const auto& key : borrow(keysToRemove))
+                evictedOut.append(map.take(key));
+        };
+        evictFrom(hot);
+        evictFrom(cold);
+    }
 };
 
 struct InFlightLibraryCompilation {
@@ -389,6 +413,7 @@ static LibraryCacheKey makeLibraryCacheKey(id<MTLDevice> device, const LibraryCo
     uint8_t flags = (request.deviceState.shaderValidationEnabled ? 1 : 0) | (request.deviceState.usesInvariant ? 2 : 0);
     return {
         .devicePtr = reinterpret_cast<uintptr_t>((__bridge void*)device),
+        .sessionID = request.sessionID,
         .appleGPUFamily = request.deviceState.appleGPUFamily,
         .flags = flags,
         .msl = request.mslKey,
@@ -400,6 +425,7 @@ static LibraryCacheKey makeLibraryLookupKey(id<MTLDevice> device, const LibraryC
     uint8_t flags = (request.deviceState.shaderValidationEnabled ? 1 : 0) | (request.deviceState.usesInvariant ? 2 : 0);
     return {
         .devicePtr = reinterpret_cast<uintptr_t>((__bridge void*)device),
+        .sessionID = request.sessionID,
         .appleGPUFamily = request.deviceState.appleGPUFamily,
         .flags = flags,
         .msl = request.mslKey,
@@ -437,7 +463,7 @@ void cacheCompiledLibrary(id<MTLDevice> device, const LibraryCompileRequest& req
     }
 }
 
-id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary> library, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState)
+id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary> library, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState, uint64_t sessionID)
 {
     if (!library || mangledName.isEmpty())
         return nil;
@@ -449,6 +475,7 @@ id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary> libr
         Locker locker { caches.lock };
         ComputePSOCacheKey lookupKey {
             .libraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)library),
+            .sessionID = sessionID,
             .bindGroupCount = bindGroupCount,
             .validationState = validationState,
             .mangledName = mangledName,
@@ -459,7 +486,7 @@ id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary> libr
     return found.get();
 }
 
-void cacheComputePipelineState(id<MTLLibrary> library, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState, id<MTLComputePipelineState> pso)
+void cacheComputePipelineState(id<MTLLibrary> library, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState, uint64_t sessionID, id<MTLComputePipelineState> pso)
 {
     if (!library || !pso || mangledName.isEmpty())
         return;
@@ -470,6 +497,7 @@ void cacheComputePipelineState(id<MTLLibrary> library, const String& mangledName
         Locker locker { caches.lock };
         ComputePSOCacheKey key {
             .libraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)library),
+            .sessionID = sessionID,
             .bindGroupCount = bindGroupCount,
             .validationState = validationState,
             .mangledName = mangledName,
@@ -478,7 +506,7 @@ void cacheComputePipelineState(id<MTLLibrary> library, const String& mangledName
     }
 }
 
-std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature& signature)
+std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature& signature, uint64_t sessionID)
 {
     if (!vertexLibrary || vertexMangledName.isEmpty())
         return std::nullopt;
@@ -491,6 +519,7 @@ std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLL
         RenderPSOCacheKey lookupKey {
             .vertexLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
             .fragmentLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
+            .sessionID = sessionID,
             .vertexMangledName = vertexMangledName,
             .fragmentMangledName = fragmentMangledName,
             .signature = signature,
@@ -501,7 +530,7 @@ std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLL
     return found;
 }
 
-void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature& signature, id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState> pso)
+void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature& signature, uint64_t sessionID, id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState> pso)
 {
     if (!vertexLibrary || !vertexFunction || !pso || vertexMangledName.isEmpty())
         return;
@@ -513,6 +542,7 @@ void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragm
         RenderPSOCacheKey key {
             .vertexLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
             .fragmentLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
+            .sessionID = sessionID,
             .vertexMangledName = vertexMangledName,
             .fragmentMangledName = fragmentMangledName,
             .signature = signature,
@@ -531,6 +561,7 @@ static void completeInFlightLibrary(const LibraryCacheKey& ownedKey, const std::
         if (library) {
             LibraryCacheKey cacheKey {
                 .devicePtr = ownedKey.devicePtr,
+                .sessionID = ownedKey.sessionID,
                 .appleGPUFamily = ownedKey.appleGPUFamily,
                 .flags = ownedKey.flags,
                 .msl = ownedKey.msl,
@@ -592,7 +623,7 @@ void compileOrCoalesceLibraryAsync(id<MTLDevice> device, const LibraryCompileReq
             ownedKey = makeLibraryCacheKey(device, request);
             inFlight = std::make_shared<InFlightLibraryCompilation>();
             inFlight->asyncWaiters.append(WTF::move(callback));
-            caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl }, inFlight);
+            caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.sessionID, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl }, inFlight);
         }
     }
 
@@ -606,7 +637,7 @@ void compileOrCoalesceLibraryAsync(id<MTLDevice> device, const LibraryCompileReq
     }, CompletionHandlerCallThread::AnyThread });
 }
 
-void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> library, const String& mangledName, NSString *label, uint32_t bindGroupCount, uint32_t validationStateRaw, Function<void(id<MTLComputePipelineState>, NSString *, bool)>&& callback)
+void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> library, const String& mangledName, NSString *label, uint32_t bindGroupCount, uint32_t validationStateRaw, uint64_t sessionID, Function<void(id<MTLComputePipelineState>, NSString *, bool)>&& callback)
 {
     if (!device || !library || mangledName.isEmpty()) {
         callback(nil, @"createComputePipeline failed", false);
@@ -622,6 +653,7 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
         Locker locker { caches.lock };
         ComputePSOCacheKey lookupKey {
             .libraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)library),
+            .sessionID = sessionID,
             .bindGroupCount = bindGroupCount,
             .validationState = validationStateRaw,
             .mangledName = mangledName,
@@ -634,13 +666,14 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
         } else {
             ownedKey = ComputePSOCacheKey {
                 .libraryPtr = lookupKey.libraryPtr,
+                .sessionID = sessionID,
                 .bindGroupCount = bindGroupCount,
                 .validationState = validationStateRaw,
                 .mangledName = mangledName,
             };
             inFlight = std::make_shared<InFlightComputePSOCompilation>();
             inFlight->waiters.append(WTF::move(callback));
-            caches.inFlightComputePSOs.set(ComputePSOCacheKey { ownedKey.libraryPtr, ownedKey.bindGroupCount, ownedKey.validationState, ownedKey.mangledName }, inFlight);
+            caches.inFlightComputePSOs.set(ComputePSOCacheKey { ownedKey.libraryPtr, ownedKey.sessionID, ownedKey.bindGroupCount, ownedKey.validationState, ownedKey.mangledName }, inFlight);
         }
     }
 
@@ -664,6 +697,7 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
                     if (pso) {
                         ComputePSOCacheKey cacheKey {
                             .libraryPtr = key.libraryPtr,
+                            .sessionID = key.sessionID,
                             .bindGroupCount = key.bindGroupCount,
                             .validationState = key.validationState,
                             .mangledName = key.mangledName,
@@ -708,7 +742,7 @@ void compileOrCoalesceComputePSOAsync(id<MTLDevice> device, id<MTLLibrary> libra
     }
 }
 
-void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature& signature, MTLRenderPipelineDescriptor *descriptor, NSString *label, Function<void(id<MTLFunction>, id<MTLFunction>, id<MTLRenderPipelineState>, NSString *)>&& callback)
+void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature& signature, uint64_t sessionID, MTLRenderPipelineDescriptor *descriptor, NSString *label, Function<void(id<MTLFunction>, id<MTLFunction>, id<MTLRenderPipelineState>, NSString *)>&& callback)
 {
     if (!device || !vertexLibrary || vertexMangledName.isEmpty()) {
         callback(nil, nil, nil, @"Vertex function could not be created");
@@ -725,6 +759,7 @@ void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertex
         RenderPSOCacheKey lookupKey {
             .vertexLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)vertexLibrary),
             .fragmentLibraryPtr = reinterpret_cast<uintptr_t>((__bridge void*)fragmentLibrary),
+            .sessionID = sessionID,
             .vertexMangledName = vertexMangledName,
             .fragmentMangledName = fragmentMangledName,
             .signature = signature,
@@ -738,13 +773,14 @@ void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertex
             ownedKey = RenderPSOCacheKey {
                 .vertexLibraryPtr = lookupKey.vertexLibraryPtr,
                 .fragmentLibraryPtr = lookupKey.fragmentLibraryPtr,
+                .sessionID = sessionID,
                 .vertexMangledName = vertexMangledName,
                 .fragmentMangledName = fragmentMangledName,
                 .signature = signature,
             };
             inFlight = std::make_shared<InFlightRenderPSOCompilation>();
             inFlight->waiters.append(WTF::move(callback));
-            caches.inFlightRenderPSOs.set(RenderPSOCacheKey { ownedKey.vertexLibraryPtr, ownedKey.fragmentLibraryPtr, ownedKey.vertexMangledName, ownedKey.fragmentMangledName, ownedKey.signature }, inFlight);
+            caches.inFlightRenderPSOs.set(RenderPSOCacheKey { ownedKey.vertexLibraryPtr, ownedKey.fragmentLibraryPtr, ownedKey.sessionID, ownedKey.vertexMangledName, ownedKey.fragmentMangledName, ownedKey.signature }, inFlight);
         }
     }
 
@@ -773,6 +809,7 @@ void compileOrCoalesceRenderPSOAsync(id<MTLDevice> device, id<MTLLibrary> vertex
                         RenderPSOCacheKey cacheKey {
                             .vertexLibraryPtr = key.vertexLibraryPtr,
                             .fragmentLibraryPtr = key.fragmentLibraryPtr,
+                            .sessionID = key.sessionID,
                             .vertexMangledName = key.vertexMangledName,
                             .fragmentMangledName = key.fragmentMangledName,
                             .signature = key.signature,
@@ -833,6 +870,23 @@ void purgeMetalPipelineCaches()
     }
 }
 
+void purgeMetalPipelineCachesForSession(uint64_t sessionID)
+{
+    if (!sessionID)
+        return;
+
+    Vector<std::unique_ptr<RenderPSOCacheEntry>> evictedRenderPSOs;
+    Vector<ComputePSOCacheEntry> evictedPSOs;
+    Vector<RetainPtr<id<MTLLibrary>>> evictedLibraries;
+    {
+        auto& caches = metalPipelineCaches();
+        Locker locker { caches.lock };
+        caches.renderPSOs.removeSession(sessionID, evictedRenderPSOs);
+        caches.computePSOs.removeSession(sessionID, evictedPSOs);
+        caches.libraries.removeSession(sessionID, evictedLibraries);
+    }
+}
+
 id<MTLLibrary> compileLibrary(id<MTLDevice> device, const LibraryCompileRequest& request, NSError **error)
 {
     if (request.cachedLibrary)
@@ -856,7 +910,7 @@ id<MTLLibrary> compileLibrary(id<MTLDevice> device, const LibraryCompileRequest&
         else {
             ownedKey = makeLibraryCacheKey(device, request);
             ownedInFlight = std::make_shared<InFlightLibraryCompilation>();
-            caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl }, ownedInFlight);
+            caches.inFlightLibraries.set(LibraryCacheKey { ownedKey.devicePtr, ownedKey.sessionID, ownedKey.appleGPUFamily, ownedKey.flags, ownedKey.msl }, ownedInFlight);
         }
     }
 

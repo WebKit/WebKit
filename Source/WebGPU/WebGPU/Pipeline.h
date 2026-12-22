@@ -60,12 +60,13 @@ struct LibraryCompileRequest {
     String mslKey;
     String labelKey;
     WGSL::DeviceState deviceState;
+    uint64_t sessionID { 0 };
 
     RetainPtr<NSString> mslString() const { return mslKey.createNSString(); }
     RetainPtr<NSString> labelString() const { return labelKey.isEmpty() ? nil : labelKey.createNSString(); }
 };
 
-LibraryCompileRequest libraryCompileRequest(const PreparedLibrary&);
+LibraryCompileRequest libraryCompileRequest(const PreparedLibrary&, uint64_t sessionID = 0);
 
 struct RenderPSODescriptorSignature {
     uint16_t depthFormat { 0 };
@@ -85,14 +86,15 @@ struct CachedRenderPipelineState {
 
 id<MTLLibrary> lookupCachedLibrary(id<MTLDevice>, const LibraryCompileRequest&);
 void cacheCompiledLibrary(id<MTLDevice>, const LibraryCompileRequest&, id<MTLLibrary>);
-id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary>, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState);
-void cacheComputePipelineState(id<MTLLibrary>, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState, id<MTLComputePipelineState>);
-std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&);
-void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&, id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState>);
+id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary>, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState, uint64_t sessionID);
+void cacheComputePipelineState(id<MTLLibrary>, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState, uint64_t sessionID, id<MTLComputePipelineState>);
+std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&, uint64_t sessionID);
+void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&, uint64_t sessionID, id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState>);
 void compileOrCoalesceLibraryAsync(id<MTLDevice>, const LibraryCompileRequest&, Function<void(id<MTLLibrary>, NSError *)>&&);
-void compileOrCoalesceComputePSOAsync(id<MTLDevice>, id<MTLLibrary>, const String& mangledName, NSString *label, uint32_t bindGroupCount, uint32_t validationState, Function<void(id<MTLComputePipelineState>, NSString *errorMessage, bool isCompileFailure)>&&);
-void compileOrCoalesceRenderPSOAsync(id<MTLDevice>, id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&, MTLRenderPipelineDescriptor *, NSString *label, Function<void(id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState>, NSString *functionError)>&&);
+void compileOrCoalesceComputePSOAsync(id<MTLDevice>, id<MTLLibrary>, const String& mangledName, NSString *label, uint32_t bindGroupCount, uint32_t validationState, uint64_t sessionID, Function<void(id<MTLComputePipelineState>, NSString *errorMessage, bool isCompileFailure)>&&);
+void compileOrCoalesceRenderPSOAsync(id<MTLDevice>, id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&, uint64_t sessionID, MTLRenderPipelineDescriptor *, NSString *label, Function<void(id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState>, NSString *functionError)>&&);
 void purgeMetalPipelineCaches();
+void purgeMetalPipelineCachesForSession(uint64_t sessionID);
 
 id<MTLLibrary> compileLibrary(id<MTLDevice>, const LibraryCompileRequest&, NSError **);
 

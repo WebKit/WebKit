@@ -894,6 +894,12 @@ struct InstanceDescriptor {
     // The task that owns the resources the instance allocates.
     std::optional<MachSendRight> webProcessResourceOwner;
 #endif
+    // Partition salt mixed into WGSL-to-MSL entry-point names so compiled Metal libraries and
+    // pipelines are isolated across sites, sessions, and restarts.
+    String pipelineCacheSalt;
+    // Opaque scope identifier (e.g. PAL::SessionID) used to partition and purge in-memory
+    // pipeline caches when a session ends or website data is removed.
+    uint64_t pipelineCacheSessionID { 0 };
 };
 
 #if PLATFORM(COCOA)
@@ -1946,6 +1952,7 @@ protected:
 
 // The root of the implementation.
 WEBGPU_EXPORT RefPtr<Instance> createInstance(InstanceDescriptor&&);
+WEBGPU_EXPORT void purgePipelineCachesForSession(uint64_t sessionID);
 
 } // namespace WebGPU
 

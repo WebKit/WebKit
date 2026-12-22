@@ -850,6 +850,10 @@ static inline GPUProcessSessionParameters gpuProcessSessionParameters(const Webs
     }
 #endif
 
+#if ENABLE(WEBGPU)
+    parameters.webGPUPipelineCacheSalt = store.webGPUPipelineCacheSalt();
+#endif
+
     return parameters;
 }
 
@@ -873,6 +877,24 @@ void GPUProcessProxy::removeSession(PAL::SessionID sessionID)
     if (m_sessionIDs.remove(sessionID))
         send(Messages::GPUProcess::RemoveSession { sessionID }, 0);
 }
+
+#if ENABLE(WEBGPU)
+void GPUProcessProxy::updateWebGPUPipelineCacheSalt(PAL::SessionID sessionID, uint64_t salt)
+{
+    if (!canSendMessage() || !m_sessionIDs.contains(sessionID))
+        return;
+
+    send(Messages::GPUProcess::UpdateWebGPUPipelineCacheSalt { sessionID, salt }, 0);
+}
+
+void GPUProcessProxy::purgeWebGPUPipelineCaches(PAL::SessionID sessionID)
+{
+    if (!canSendMessage() || !m_sessionIDs.contains(sessionID))
+        return;
+
+    send(Messages::GPUProcess::PurgeWebGPUPipelineCaches { sessionID }, 0);
+}
+#endif
 
 void GPUProcessProxy::sendPrepareToSuspend(IsSuspensionImminent isSuspensionImminent, double remainingRunTime, CompletionHandler<void()>&& completionHandler)
 {
