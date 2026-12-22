@@ -132,6 +132,8 @@ static bool isValidColumnSpanner(const RenderMultiColumnFlow& fragmentedFlow, co
             }
         }
         ASSERT(ancestor->style().columnSpan() != ColumnSpan::All || !isValidColumnSpanner(fragmentedFlow, *ancestor));
+        if (ancestor->preventsDescendantColumnSpanners(ancestor->style()))
+            return false;
         // Inline boxes split across columns.
         if (CheckedPtr box = dynamicDowncast<RenderBox>(*ancestor); box && box->isUnsplittableForPagination())
             return false;
