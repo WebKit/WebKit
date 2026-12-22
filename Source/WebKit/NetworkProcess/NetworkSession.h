@@ -33,6 +33,7 @@
 #include "NetworkStorageSession.h"
 #include "PrefetchCache.h"
 #include "PrivateClickMeasurementManagerInterface.h"
+#include "ResourceLoadInfo.h"
 #include "SandboxExtension.h"
 #include "ServiceWorkerSoftUpdateLoader.h"
 #include "WebPageProxyIdentifier.h"
@@ -41,9 +42,11 @@
 #include <WebCore/ClientOrigin.h>
 #include <WebCore/DNS.h>
 #include <WebCore/FetchIdentifier.h>
+#include <WebCore/NavigationIdentifier.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/PrivateClickMeasurement.h>
 #include <WebCore/RegistrableDomain.h>
+#include <WebCore/ResourceResponse.h>
 #include <WebCore/SWServerDelegate.h>
 #include <WebCore/StoredCredentialsPolicy.h>
 #include <pal/SessionID.h>
@@ -204,6 +207,14 @@ public:
 
     void addKeptAliveLoad(Ref<NetworkResourceLoader>&&);
     void removeKeptAliveLoad(NetworkResourceLoader&);
+
+    struct PendingNavigationRedirect {
+        ResourceLoadInfo resourceLoadInfo;
+        WebCore::ResourceResponse redirectResponse;
+    };
+    void setPendingNavigationRedirect(WebPageProxyIdentifier, WebCore::NavigationIdentifier, PendingNavigationRedirect&&);
+    std::optional<PendingNavigationRedirect> takePendingNavigationRedirect(WebPageProxyIdentifier, WebCore::NavigationIdentifier);
+    void clearPendingNavigationRedirect(WebPageProxyIdentifier, WebCore::NavigationIdentifier, NetworkResourceLoadIdentifier);
 
     void addLoaderAwaitingWebProcessTransfer(Ref<NetworkResourceLoader>&&);
     void setParkedLoaderDestinationAndResolvePendingClaims(NetworkResourceLoadIdentifier, WebCore::ProcessIdentifier destinationWebProcess);
@@ -441,6 +452,10 @@ protected:
         Vector<std::unique_ptr<PendingClaim>> m_pendingClaims;
     };
     HashMap<NetworkResourceLoadIdentifier, Ref<CachedNetworkResourceLoader>> m_loadersAwaitingWebProcessTransfer;
+
+    using PendingNavigationRedirectKey = std::pair<WebPageProxyIdentifier, WebCore::NavigationIdentifier>;
+    class CachedPendingNavigationRedirect;
+    HashMap<PendingNavigationRedirectKey, std::unique_ptr<CachedPendingNavigationRedirect>> m_pendingNavigationRedirects;
 
     const UniqueRef<PrefetchCache> m_prefetchCache;
 

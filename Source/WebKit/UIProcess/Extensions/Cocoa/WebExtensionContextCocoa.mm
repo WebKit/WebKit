@@ -1857,6 +1857,9 @@ bool WebExtensionContext::hasPermissionToSendWebRequestEvent(WebExtensionTab* ta
     if (resourceURL.isValid() && !hasPermission(resourceURL, tab))
         return false;
 
+    if (loadInfo.redirectedURL.isValid() && !hasPermission(loadInfo.redirectedURL, tab))
+        return false;
+
     const URL& resourceLoadURL = loadInfo.originalURL;
     if (resourceLoadURL.isValid() && !hasPermission(resourceLoadURL, tab))
         return false;
@@ -1916,7 +1919,12 @@ void WebExtensionContext::resourceLoadDidPerformHTTPRedirection(WebPageProxyIden
     });
 
     // After dispatching the redirect events, also dispatch the `didSendRequest` events for the redirection.
-    resourceLoadDidSendRequest(pageID, loadInfo, request);
+    auto redirectedLoad = loadInfo;
+    redirectedLoad.loadedFromCache = false;
+    redirectedLoad.remoteIPAddress = { };
+    redirectedLoad.redirectedURL = request.url();
+    redirectedLoad.redirectedHTTPMethod = request.httpMethod();
+    resourceLoadDidSendRequest(pageID, redirectedLoad, request);
 }
 
 void WebExtensionContext::resourceLoadDidReceiveChallenge(WebPageProxyIdentifier pageID, const ResourceLoadInfo& loadInfo, const WebCore::AuthenticationChallenge& challenge)

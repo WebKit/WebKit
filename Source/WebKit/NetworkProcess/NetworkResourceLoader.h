@@ -322,7 +322,10 @@ private:
 
     std::optional<Seconds> validateCacheEntryForMaxAgeCapValidation(const WebCore::ResourceRequest&, const WebCore::ResourceRequest& redirectRequest, const WebCore::ResourceResponse&);
 
-    ResourceLoadInfo resourceLoadInfo();
+    enum class IncludeRemoteIPAddress : bool { No, Yes };
+    ResourceLoadInfo resourceLoadInfo(const WebCore::ResourceResponse&, IncludeRemoteIPAddress = IncludeRemoteIPAddress::No);
+    void sendResourceLoadDidSendRequestIfNeeded(const WebCore::ResourceRequest&);
+    void continuePendingNavigationRedirectIfNeeded(const WebCore::ResourceRequest&);
 #if ENABLE(WK_WEB_EXTENSIONS)
     String directConnectionIPAddressForWebExtensions(const WebCore::ResourceResponse&) const;
 #endif
@@ -446,7 +449,15 @@ private:
     std::optional<ServiceWorkerTimingInfo> m_serviceWorkerTimingInfo;
 
     NetworkResourceLoadIdentifier m_resourceLoadID;
+    bool m_didSendRequestMessage { false };
+    std::optional<NetworkResourceLoadIdentifier> m_redirectedResourceLoadID;
+    URL m_originalURLForResourceLoadInfo;
+    String m_originalHTTPMethodForResourceLoadInfo;
     WebCore::ResourceResponse m_redirectResponse;
+#if ENABLE(WK_WEB_EXTENSIONS)
+    URL m_redirectedURL;
+    String m_redirectedHTTPMethod;
+#endif
     URL m_firstResponseURL; // First URL in response's URL list (https://fetch.spec.whatwg.org/#concept-response-url-list).
     std::optional<WebCore::CrossOriginOpenerPolicyEnforcementResult> m_currentCoopEnforcementResult;
 
