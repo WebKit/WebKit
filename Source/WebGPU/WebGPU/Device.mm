@@ -34,6 +34,7 @@
 #import "CommandBuffer.h"
 #import "CommandEncoder.h"
 #import "ComputePipeline.h"
+#import "HardwareCapabilities.h"
 #import "MetalSPI.h"
 #import "PipelineLayout.h"
 #import "PresentationContext.h"
@@ -45,6 +46,12 @@
 #import "ShaderModule.h"
 #import "Texture.h"
 #import "XRSubImage.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 #import <algorithm>
 #import <notify.h>
 #import <ranges>
@@ -515,6 +522,10 @@ id<MTLTexture> Device::placeholderTexture(WebGPU::TextureFormat format) const
 
 bool Device::hasFeature(WebGPU::FeatureName feature) const
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled())
+        return WebGPU::deviceHasFeature(const_cast<Device*>(this), feature);
+#endif
     return m_capabilities.features.contains(feature);
 }
 

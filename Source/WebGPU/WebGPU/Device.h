@@ -176,6 +176,8 @@ public:
     NODELETE bool isLost() const final { return m_isLost; }
     NODELETE const Limits& limits() const LIFETIME_BOUND final { return m_capabilities.limits; }
     const Limits limitsCopy() const { return m_capabilities.limits; }
+    bool capabilitiesContainFeature(WebGPU::FeatureName feature) const { return m_capabilities.features.contains(feature); }
+    id<MTLCounterSet> _Nullable timestampCounterSet() const { return m_capabilities.baseCapabilities.timestampCounterSet; }
     const HardwareCapabilities::BaseCapabilities& baseCapabilities() const LIFETIME_BOUND { return m_capabilities.baseCapabilities; }
 
     // Encoding an ICB into an argument buffer, and dereferencing that argument buffer from a shader
@@ -517,7 +519,7 @@ private:
     bool m_supressAllErrors { false };
     const uint32_t m_maxVerticesPerDrawCall { 0 };
     bool m_shaderValidationEnabled { true };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refDevice, derefDevice);
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refDevice, derefDevice) SWIFT_PRIVATE_FILEID("WebGPU/Device.swift");
 
 struct PendingPipelineErrorState {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(PendingPipelineErrorState);

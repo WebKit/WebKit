@@ -28,7 +28,7 @@
 # Build wgslc.
 # For simplicity, build it as a monolithic executable.
 
-# Target 'wgsl-types' generates TypeDeclarations.h and TypeOverloads.h in the build tree.
+# Target 'wgsl-types' generates TypeDeclarations.h, TypeOverloads.h, and TypeOverloads.swift in the build tree.
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.h ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.h
     COMMAND ${Ruby_EXECUTABLE}
@@ -42,7 +42,10 @@ add_custom_command(
     )
 add_custom_target(wgsl-types
     ALL
-    DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.h ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.h)
+    DEPENDS
+        ${CMAKE_CURRENT_BINARY_DIR}/TypeDeclarations.h
+        ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.h
+)
 
 list(APPEND WGSLCore_UNIFIED_SOURCE_LIST_FILES
     "Sources.txt"
@@ -176,6 +179,49 @@ target_include_directories(WGSLCore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/Metal)
 target_link_libraries(WGSLCore PUBLIC WebKit::JavaScriptCore)
 add_dependencies(WGSLCore wgsl-types)
+
+if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
+    find_library(FOUNDATION_FRAMEWORK Foundation)
+    set(WGSLCore_FRAMEWORKS
+        JavaScriptCore
+        WTF
+        bmalloc
+    )
+    set(WGSLCore_DEPENDENCIES
+        wgsl-types
+    )
+    target_sources(WGSLCore PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/AST.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/CallGraph.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/ConstantValue.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Constraints.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/GlobalSorting.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Lexer.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Parser.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Token.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/TypeStore.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Types.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/WGSLEnums.swift
+    )
+    target_link_libraries(WGSLCore PUBLIC ${FOUNDATION_FRAMEWORK})
+    webkit_target_add_swift_options(WGSLCore
+        "-I${CMAKE_CURRENT_SOURCE_DIR}/Swift"
+        "-I$<TARGET_PROPERTY:WTF,BINARY_DIR>"
+        "-Xcc -I${WTF_FRAMEWORK_HEADERS_DIR}"
+        "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"
+        "-Xcc -I${CMAKE_BINARY_DIR}"
+    )
+    set(WGSLCore_SWIFT_TYPECHECK_SOURCES "")
+    set(WGSLCore_SWIFT_EMIT_CLANG_HEADER_MIN_ACCESS internal)
+    WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(WGSLCore wgsl
+        "${CMAKE_CURRENT_SOURCE_DIR}/Swift"
+        "WGSLSwift-Generated.h")
+    if (WEBKIT_PLATFORM_MAC)
+        WEBKIT_ORDER_SWIFT_COMPILE_AFTER(WGSLCore SwiftPrewarmMac)
+    elseif (WEBKIT_SDK_IS_IOS_FAMILY AND NOT WEBKIT_SDK_IS_MACCATALYST)
+        WEBKIT_ORDER_SWIFT_COMPILE_AFTER(WGSLCore SwiftPrewarmIOS)
+    endif ()
+endif ()
 
 # wgslc executable
 set(wgslc_SOURCES wgslc.cpp)

@@ -28,8 +28,15 @@
 
 #import "APIConversions.h"
 #import "Device.h"
+#import "HardwareCapabilities.h"
 #import "PipelineLayout.h"
 #import "Texture.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 #import <ranges>
 #import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
@@ -542,6 +549,13 @@ uint32_t BindGroupLayout::dynamicBufferCount() const
 
 NSString* BindGroupLayout::errorValidatingDynamicOffsets(std::span<const uint32_t> dynamicOffsets, const BindGroup& group, uint32_t& maxOffset) const
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        CxxBridging::DynamicOffsetVector offsets;
+        offsets.append(dynamicOffsets);
+        return WebGPU::bindGroupLayoutErrorValidatingDynamicOffsets(const_cast<BindGroupLayout*>(this), offsets, const_cast<BindGroup*>(&group), maxOffset);
+    }
+#endif
     auto bufferCount = dynamicBufferCount();
     if (dynamicOffsets.size() != bufferCount)
         return [NSString stringWithFormat:@"dynamicOffsetCount(%zu) in setBindGroupCall does not equal the dynamicBufferCount(%u) in bind group layout", dynamicOffsets.size(), bufferCount];
@@ -757,6 +771,12 @@ BindGroupLayout::~BindGroupLayout()
 
 void BindGroupLayout::setLabel(String&& label)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled()) {
+        WebGPU::bindGroupLayoutSetLabel(this, label.createNSString().get());
+        return;
+    }
+#endif
     RetainPtr labelString = label.createNSString();
     m_vertexArgumentEncoder.label = labelString.get();
     m_fragmentArgumentEncoder.label = labelString.get();
@@ -765,6 +785,10 @@ void BindGroupLayout::setLabel(String&& label)
 
 NSUInteger BindGroupLayout::encodedLength(ShaderStage shaderStage) const
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled())
+        return WebGPU::bindGroupLayoutEncodedLength(const_cast<BindGroupLayout*>(this), shaderStage);
+#endif
     switch (shaderStage) {
     case ShaderStage::Vertex:
         return m_vertexArgumentEncoder.encodedLength;
