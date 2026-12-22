@@ -436,6 +436,10 @@ void HistoryController::goToItemForNavigationAPI(HistoryItem& targetItem, FrameL
         protectedThis->recursiveSetProvisionalItem(targetItem, currentItem.get(), ForNavigationAPI::Yes);
 
         for (auto& frameToNavigate : borrow(framesToNavigate)) {
+            // In case navigating an earlier frame ran script (e.g. a navigate or popstate handler)
+            // that detached this frame from the page.
+            if (!frameToNavigate.frame->page())
+                continue;
             Ref abortHandler = protect(protect(frameToNavigate.frame->window())->navigation())->registerAbortHandler();
             frameToNavigate.frame->loader().loadItem(frameToNavigate.toItem, frameToNavigate.fromItem.get(), frameLoadType, ShouldTreatAsContinuingLoad::No);
             // If the navigation was aborted (by the JS called preventDefault() on the navigate event), then

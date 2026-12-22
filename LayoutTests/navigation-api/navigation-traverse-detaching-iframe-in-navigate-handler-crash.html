@@ -1,0 +1,57 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=false ] -->
+<html>
+<body>
+<p>This test passes if it does not crash.</p>
+<pre id="result"></pre>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+
+function nextLoad(frame)
+{
+    return new Promise(resolve => frame.addEventListener("load", resolve, { once: true }));
+}
+
+(async () => {
+    // Give both iframes a real committed document, so the entry we go back to holds a real
+    // document for each (not the initial about:blank, which the traversal may legitimately skip).
+    const iframe1 = document.createElement("iframe");
+    iframe1.srcdoc = "frame1";
+    document.body.appendChild(iframe1);
+    await nextLoad(iframe1);
+
+    const iframe2 = document.createElement("iframe");
+    iframe2.srcdoc = "frame2";
+    document.body.appendChild(iframe2);
+    await nextLoad(iframe2);
+
+    // Add a same-document entry for the main frame, then replace each iframe's item in it, so going
+    // back navigates the main frame (same-document) and both iframes (cross-document) in one step.
+    history.pushState({ }, "");
+    iframe1.contentWindow.location.replace("data:text/html,frame1b");
+    await nextLoad(iframe1);
+    iframe2.contentWindow.location.replace("data:text/html,frame2b");
+    await nextLoad(iframe2);
+
+    // The main frame is navigated first, and its same-document traversal dispatches the navigate
+    // event synchronously, before the iframes are navigated.
+    let navigateHandlerRan = false;
+    navigation.addEventListener("navigate", () => {
+        navigateHandlerRan = true;
+        iframe1.remove();
+    });
+
+    // iframe2 comes after the detached iframe1, so it is only traversed if the loop keeps going.
+    const iframe2Traversed = nextLoad(iframe2).then(() => true);
+
+    await navigation.back().finished.catch(() => { });
+
+    const traversed = await Promise.race([iframe2Traversed, new Promise(resolve => setTimeout(() => resolve(false), 1000))]);
+    result.textContent = `navigate handler ran: ${navigateHandlerRan}\n`
+        + `iframe1 detached: ${!iframe1.isConnected}\n`
+        + `iframe2 traversed after detached iframe1: ${traversed}`;
+    testRunner?.notifyDone();
+})();
+</script>
+</body>
+</html>
