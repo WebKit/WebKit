@@ -4137,7 +4137,7 @@ static id handleTextMarkerRangeForLineAttribute(WebAccessibilityObjectWrapper* w
 
 static id handleStringForTextMarkerRangeAttribute(WebAccessibilityObjectWrapper*, AXCoreObject&, const ParameterizedAttributeContext& context)
 {
-    return AXTextMarkerRange { context.textMarkerRange }.toString().createNSString().autorelease();
+    return AXTextMarkerRange { context.textMarkerRange }.toString(IncludeListMarkerText::Yes, IncludeImageAltText::No, IncludeARIAHiddenText::No).createNSString().autorelease();
 }
 
 static id handleTextMarkerForPositionAttribute(WebAccessibilityObjectWrapper* wrapper, AXCoreObject& backingObject, const ParameterizedAttributeContext& context)

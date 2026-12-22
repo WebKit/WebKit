@@ -416,7 +416,7 @@ public:
     bool isCollapsed() const { return m_start.isEqual(m_end); }
     NODELETE bool isConfinedTo(std::optional<AXID>) const;
     bool isConfined() const;
-    String toString(IncludeListMarkerText = IncludeListMarkerText::Yes, IncludeImageAltText = IncludeImageAltText::No) const;
+    String toString(IncludeListMarkerText = IncludeListMarkerText::Yes, IncludeImageAltText = IncludeImageAltText::No, IncludeARIAHiddenText = IncludeARIAHiddenText::Yes) const;
 
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
     // The length of what toString returns, computed without building the string. AX-thread only.
@@ -441,7 +441,7 @@ private:
     // length never has to build the string. Each piece is a StringView into storage that outlives
     // the |append| call.
     template<typename AppendFunction>
-    void forEachTextPiece(IncludeListMarkerText, IncludeImageAltText, NOESCAPE const AppendFunction&) const;
+    void forEachTextPiece(IncludeListMarkerText, IncludeImageAltText, IncludeARIAHiddenText, NOESCAPE const AppendFunction&) const;
 #endif // ENABLE(ACCESSIBILITY_ISOLATED_TREE)
 
     AXTextMarker m_start;

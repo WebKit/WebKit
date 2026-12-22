@@ -1,0 +1,33 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<p id="middle">Hello <span aria-hidden="true">World</span> again</p>
+<p id="end">Hello <span aria-hidden="true">World</span></p>
+<p id="visible">Hello <span>World</span></p>
+</div>
+
+<script>
+var output = "This test ensures that the string for a text marker range leaves out aria-hidden text, while the range keeps its length.\n\n";
+
+function dumpLine(id) {
+    const paragraph = accessibilityController.accessibleElementById(id);
+    const start = paragraph.startTextMarkerForTextMarkerRange(paragraph.textMarkerRangeForElement(paragraph));
+    const line = paragraph.lineTextMarkerRangeForTextMarker(start);
+    return `${id}: "${paragraph.stringForTextMarkerRange(line)}", length ${paragraph.textMarkerRangeLength(line)}\n`;
+}
+
+if (window.accessibilityController) {
+    for (const id of ["middle", "end", "visible"])
+        output += dumpLine(id);
+    document.getElementById("content").style.display = "none";
+    debug(output);
+}
+</script>
+</body>
+</html>

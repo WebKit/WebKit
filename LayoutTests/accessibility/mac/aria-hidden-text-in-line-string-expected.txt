@@ -1,0 +1,10 @@
+This test ensures that the string for a text marker range leaves out aria-hidden text, while the range keeps its length.
+
+middle: "Hello  again", length 17
+end: "Hello ", length 11
+visible: "Hello World", length 11
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -572,7 +572,7 @@ String listMarkerTextOnSameLine(const AXTextMarker& marker)
 
 // Traverses from m_start to m_end, collecting all text along the way. See the declaration.
 template<typename AppendFunction>
-void AXTextMarkerRange::forEachTextPiece(IncludeListMarkerText includeListMarkerText, IncludeImageAltText includeImageAltText, NOESCAPE const AppendFunction& append) const
+void AXTextMarkerRange::forEachTextPiece(IncludeListMarkerText includeListMarkerText, IncludeImageAltText includeImageAltText, IncludeARIAHiddenText includeARIAHiddenText, NOESCAPE const AppendFunction& append) const
 {
     auto markers = toValidTextRunMarkers();
     if (!markers)
@@ -599,6 +599,8 @@ void AXTextMarkerRange::forEachTextPiece(IncludeListMarkerText includeListMarker
     // auxiliaryTextForObject both have it.
     auto emitRunText = [&] (AXIsolatedObject& object, StringView text) {
         if (object.isReplacedElementForTextEmission() && object.isIgnored())
+            return;
+        if (includeARIAHiddenText == IncludeARIAHiddenText::No && object.isAXHidden())
             return;
         emit(text);
     };
@@ -647,14 +649,21 @@ unsigned AXTextMarkerRange::length(IncludeListMarkerText includeListMarkerText) 
     AX_ASSERT(!isMainThread());
 
     unsigned length = 0;
-    forEachTextPiece(includeListMarkerText, IncludeImageAltText::No, [&] (StringView piece) {
+    forEachTextPiece(includeListMarkerText, IncludeImageAltText::No, IncludeARIAHiddenText::Yes, [&](StringView piece) {
         length += piece.length();
     });
     return length;
 }
 #endif // ENABLE(ACCESSIBILITY_ISOLATED_TREE)
 
-String AXTextMarkerRange::toString(IncludeListMarkerText includeListMarkerText, IncludeImageAltText includeImageAltText) const
+static bool isInARIAHiddenSubtree(Node& node)
+{
+    CheckedPtr cache = protect(node.document())->existingAXObjectCache();
+    RefPtr object = cache ? cache->getOrCreate(node) : nullptr;
+    return object && object->isAXHidden();
+}
+
+String AXTextMarkerRange::toString(IncludeListMarkerText includeListMarkerText, IncludeImageAltText includeImageAltText, IncludeARIAHiddenText includeARIAHiddenText) const
 {
 #if !ENABLE(ACCESSIBILITY_ISOLATED_TREE)
     UNUSED_PARAM(includeListMarkerText);
@@ -663,7 +672,7 @@ String AXTextMarkerRange::toString(IncludeListMarkerText includeListMarkerText, 
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
     if (!isMainThread()) {
         StringBuilder result;
-        forEachTextPiece(includeListMarkerText, includeImageAltText, [&] (StringView piece) {
+        forEachTextPiece(includeListMarkerText, includeImageAltText, includeARIAHiddenText, [&](StringView piece) {
             result.append(piece);
         });
         return result.toString();
@@ -687,6 +696,8 @@ String AXTextMarkerRange::toString(IncludeListMarkerText includeListMarkerText, 
         RefPtr node = it.node();
         // non-zero length means textual node, zero length means replaced node (AKA "attachments" in AX)
         if (it.text().length()) {
+            if (includeARIAHiddenText == IncludeARIAHiddenText::No && node && isInARIAHiddenSubtree(*node))
+                continue;
             // If this is in a list item, we need to add the text for the list marker
             // because an outside list marker box does not have a Node equivalent and thus does not appear
             // when iterating text.

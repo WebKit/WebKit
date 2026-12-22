@@ -27,7 +27,9 @@ if (window.accessibilityController) {
     marker = element.nextTextMarker(marker);
     range = element.lineTextMarkerRangeForTextMarker(marker);
     // The range for the line containing the button must include a '\n' since the <button> element is followed by <br>.
-    output += expect("element.stringForTextMarkerRange(range)", "`button\n`");
+    output += expect("element.textMarkerRangeLength(range)", "7");
+    // The string for the range leaves out the aria-hidden button text.
+    output += expect("JSON.stringify(element.stringForTextMarkerRange(range))", "JSON.stringify('\\n')");
 
     marker = element.startTextMarkerForTextMarkerRange(range);
     var startElement = element.accessibilityElementForTextMarker(marker);
