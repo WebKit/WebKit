@@ -87,7 +87,7 @@ void PopupMenuMac::populate()
             RetainPtr font = style.font().primaryFont().ctFont();
             if (!font) {
                 CGFloat size = style.font().primaryFont().platformData().size();
-                font = adoptCF(CTFontCreateUIFontForLanguage(isFontWeightBold(style.font().weight()) ? kCTFontUIFontEmphasizedSystem : kCTFontUIFontSystem, size, nullptr));
+                font = adoptCF(CTFontCreateUIFontForLanguage(isFontWeightBold(style.font().fontDescription().weight()) ? kCTFontUIFontEmphasizedSystem : kCTFontUIFontSystem, size, nullptr));
             }
             [attributes setObject:(__bridge NSFont *)(font.get()) forKey:NSFontAttributeName];
         }

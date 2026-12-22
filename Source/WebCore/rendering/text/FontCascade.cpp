@@ -56,7 +56,7 @@ using namespace WTF::Unicode;
 TextShapingContext::TextShapingContext(const FontCascade& fontCascade)
     : hasKerningOrLigatures(fontCascade.enableKerning() || fontCascade.requiresShaping())
     , hasWordSpacingOrLetterSpacing(fontCascade.wordSpacing() || fontCascade.letterSpacing())
-    , hasTextSpacing(!fontCascade.textAutospace().isNoAutospace())
+    , hasTextSpacing(!fontCascade.fontDescription().textAutospace().isNoAutospace())
 {
 }
 
@@ -437,7 +437,7 @@ bool FontCascade::hasValidAverageCharWidth() const
 {
     ASSERT(isMainThread());
 
-    const auto& family = firstFamily().name;
+    const auto& family = fontDescription().firstFamily().name;
     if (family.isEmpty())
         return false;
 

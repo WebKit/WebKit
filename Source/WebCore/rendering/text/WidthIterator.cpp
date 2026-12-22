@@ -577,7 +577,7 @@ void WidthIterator::applyExtraSpacingAfterShaping(GlyphBuffer& glyphBuffer, unsi
 
     auto previousCharacterClass = m_run.textSpacingState().lastCharacterClassFromPreviousRun;
     float position = m_run.xPos() + startingRunWidth;
-    auto textAutospace = m_fontCascade.textAutospace();
+    auto textAutospace = m_fontCascade.fontDescription().textAutospace();
     for (auto characterIndex = characterStartIndex; characterIndex < characterDestinationIndex; ++characterIndex) {
         auto& glyphIndexRange = characterIndexToGlyphIndexRange[characterIndex];
         if (!glyphIndexRange)
@@ -767,7 +767,7 @@ void WidthIterator::advance(unsigned offset, GlyphBuffer& glyphBuffer)
         m_leftoverJustificationWidth = 0;
     }
 
-    if (m_fontCascade.hasExtraSpacing(m_run, m_expansion.remaining()) || m_containsTabs || m_run.horizontalGlyphStretch() != 1 || !m_fontCascade.textAutospace().isNoAutospace())
+    if (m_fontCascade.hasExtraSpacing(m_run, m_expansion.remaining()) || m_containsTabs || m_run.horizontalGlyphStretch() != 1 || !m_fontCascade.fontDescription().textAutospace().isNoAutospace())
         applyExtraSpacingAfterShaping(glyphBuffer, characterStartIndex, glyphBufferStartIndex, offset, startingRunWidth);
 
     applyCSSVisibilityRules(glyphBuffer, glyphBufferStartIndex);

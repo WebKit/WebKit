@@ -82,16 +82,17 @@ private:
 
 static void applyFontCascade(HTMLElement& element, const FontCascade& font)
 {
+    auto& fontDescription = font.fontDescription();
     element.setInlineStyleProperty(CSSPropertyID::FontSize, font.size(), CSSUnitType::Px);
-    element.setInlineStyleProperty(CSSPropertyID::FontWeight, static_cast<double>(font.weight()), CSSUnitType::Number);
-    if (font.fontStyleSlope())
+    element.setInlineStyleProperty(CSSPropertyID::FontWeight, static_cast<double>(fontDescription.weight()), CSSUnitType::Number);
+    if (fontDescription.fontStyleSlope())
         element.setInlineStyleProperty(CSSPropertyID::FontStyle, CSSValueID::Italic);
 
     StringBuilder families;
-    for (unsigned i = 0; i < font.familyCount(); ++i) {
+    for (unsigned i = 0; i < fontDescription.familyCount(); ++i) {
         if (i)
             families.append(", "_s);
-        families.append(serializeFontFamily(font.familyAt(i).name));
+        families.append(serializeFontFamily(fontDescription.familyAt(i).name));
     }
     if (!families.isEmpty())
         element.setInlineStyleProperty(CSSPropertyID::FontFamily, families.toString());

@@ -178,7 +178,7 @@ template <typename TextIterator>
 static void fallbackFontsForRunWithIterator(SingleThreadWeakHashSet<const Font>& fallbackFonts, const FontCascade& fontCascade, const TextRun& run, TextIterator& textIterator)
 {
     auto isRTL = run.rtl();
-    auto isSmallCaps = fontCascade.isSmallCaps();
+    auto isSmallCaps = fontCascade.fontDescription().variantCaps() == FontVariantCaps::Small;
     Ref primaryFont = fontCascade.primaryFont();
 
     char32_t currentCharacter = 0;
@@ -237,7 +237,7 @@ static TextUtil::EnclosingAscentDescent enclosingGlyphBoundsForRunWithIterator(c
 {
     auto enclosingAscent = std::optional<InlineLayoutUnit> { };
     auto enclosingDescent = std::optional<InlineLayoutUnit> { };
-    auto isSmallCaps = fontCascade.isSmallCaps();
+    auto isSmallCaps = fontCascade.fontDescription().variantCaps() == FontVariantCaps::Small;
     Ref primaryFont = fontCascade.primaryFont();
 
     char32_t currentCharacter = 0;

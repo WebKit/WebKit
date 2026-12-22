@@ -101,7 +101,6 @@ public:
 
     Vector<LayoutRect> characterSelectionRectsForText(const TextRun&, const LayoutRect& selectionRect, unsigned from, std::optional<unsigned> to) const;
 
-    bool isSmallCaps() const { return m_fontDescription.variantCaps() == FontVariantCaps::Small; }
     std::optional<char32_t> capitalForSynthesizedSmallCaps(char32_t) const;
 
     float letterSpacing() const { return m_spacing.letter; }
@@ -109,22 +108,11 @@ public:
     void setLetterSpacing(float spacing) { m_spacing.letter = spacing; }
     void setWordSpacing(float spacing) { m_spacing.word = spacing; }
     bool hasExtraSpacing(const TextRun& run, float expansion) const { return (letterSpacing() || wordSpacing() || expansion) && !run.spacingDisabled(); }
-    TextSpacingTrim textSpacingTrim() const { return m_fontDescription.textSpacingTrim(); }
-    TextAutospace textAutospace() const { return m_fontDescription.textAutospace(); }
     inline bool isFixedPitch() const; // Defined in FontCascadeInlines.h
     inline bool canTakeFixedPitchFastContentMeasuring() const; // Defined in FontCascadeInlines.h
 
     bool enableKerning() const { return m_enableKerning; }
     bool requiresShaping() const { return m_requiresShaping; }
-
-    const FontFamily& firstFamily() const LIFETIME_BOUND { return m_fontDescription.firstFamily(); }
-    unsigned familyCount() const { return m_fontDescription.familyCount(); }
-    const FontFamily& familyAt(unsigned i) const LIFETIME_BOUND { return m_fontDescription.familyAt(i); }
-
-    // A std::nullopt return value indicates "font-style: normal".
-    std::optional<FontSelectionValue> fontStyleSlope() const { return m_fontDescription.fontStyleSlope(); }
-    FontSelectionValue weight() const { return m_fontDescription.weight(); }
-    FontWidthVariant widthVariant() const { return m_fontDescription.widthVariant(); }
 
     inline bool isPlatformFont() const; // Defined in FontCascadeInlines.h
 
