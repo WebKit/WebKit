@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+<style>
+#slider::-webkit-slider-thumb { color: rgb(255, 0, 0); }
+</style>
+</head>
+<body>
+<div id="pageElement"></div>
+<input id="slider" type="range">
+<input id="textField" placeholder="placeholder">
+<input id="renamedTextField" placeholder="placeholder">
+<div id="host"></div>
+<script>
+description("Tests that quirk style sheets style user agent parts, and only through rules written for those parts.");
+
+const pageElement = document.getElementById("pageElement");
+const slider = document.getElementById("slider");
+const sliderThumb = internals.shadowRoot(slider).querySelector("[useragentpart='-webkit-slider-thumb']");
+const sliderTrack = internals.shadowRoot(slider).querySelector("[useragentpart='-webkit-slider-runnable-track']");
+const textField = document.getElementById("textField");
+const renamedTextField = document.getElementById("renamedTextField");
+const host = document.getElementById("host");
+host.attachShadow({ mode: "open" }).innerHTML = `<input part="field" placeholder="placeholder">`;
+const textFieldInShadowTree = host.shadowRoot.querySelector("input");
+
+internals.setQuirkTableForTesting({ quirks: [{
+    matches: ["*://user-agent-part-quirk.test/*"],
+    behaviors: [{
+        id: "NeedsStyleSheetInjectedQuirk",
+        styleSheet: "div { color: rgb(0, 0, 255); } #slider::-webkit-slider-thumb, #textField::placeholder, #host::part(field)::placeholder, #renamed::placeholder { color: rgb(0, 128, 0); }"
+    }]
+}] });
+internals.setTopDocumentURLForQuirks("https://user-agent-part-quirk.test/");
+
+shouldBeEqualToString("getComputedStyle(pageElement).color", "rgb(0, 0, 255)");
+shouldBeEqualToString("getComputedStyle(sliderThumb).color", "rgb(0, 128, 0)");
+shouldBeEqualToString("getComputedStyle(textField, '::placeholder').color", "rgb(0, 128, 0)");
+shouldBeEqualToString("getComputedStyle(textFieldInShadowTree, '::placeholder').color", "rgb(0, 128, 0)");
+shouldBe("getComputedStyle(sliderTrack).color", "getComputedStyle(slider).color");
+
+renamedTextField.id = "renamed";
+shouldBeEqualToString("getComputedStyle(renamedTextField, '::placeholder').color", "rgb(0, 128, 0)");
+
+internals.setTopDocumentURLForQuirks("https://www.example.com/");
+shouldBeEqualToString("getComputedStyle(sliderThumb).color", "rgb(255, 0, 0)");
+</script>
+</body>
+</html>
