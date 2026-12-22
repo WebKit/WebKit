@@ -7048,7 +7048,11 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
 
     RefPtr<WebsiteDataStore> replacedDataStoreForWebArchiveLoad;
 #if ENABLE(WEB_ARCHIVE)
-    // If websiteDataStore is specified by website policies, we should not update it.
+    // A web archive gets a data store of its own, so one from website policies only applies to other loads.
+    if (frame.isMainFrame() && webArchiveSourceForNavigation(navigation) && &this->websiteDataStore() != websiteDataStore.ptr()) {
+        WEBPAGEPROXY_RELEASE_LOG(Loading, "receivedNavigationActionPolicyDecision: Ignoring the website data store from website policies for a web archive load");
+        websiteDataStore = this->websiteDataStore();
+    }
     if (&this->websiteDataStore() == websiteDataStore.ptr()) {
         auto result = dataStoreForWebArchiveLoad(frame, policyAction, navigationAction->navigationType(), navigation);
         if (!result) {
