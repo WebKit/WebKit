@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Shadow of transparent text with a fractional height</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-text-decor/#text-shadow-property">
+<link rel="match" href="text-shadow-fractional-text-height-ref.html">
+<meta name="assert" content="A shadow without blur looks like the text itself, also when the ascent and descent of the font are fractional.">
+<style>
+@font-face {
+    font-family: FractionalMetrics;
+    src: url("/fonts/Ahem.ttf");
+    ascent-override: 81%;
+    descent-override: 21%;
+}
+div {
+    font: 20px/40px FractionalMetrics;
+    color: transparent;
+}
+</style>
+<div style="text-shadow: 0 0 green">XXX X</div>
+<div style="text-shadow: 0 10px green">XXX X</div>

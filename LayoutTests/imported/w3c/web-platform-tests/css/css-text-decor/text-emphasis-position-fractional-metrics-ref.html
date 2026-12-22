@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test Reference</title>
+<style>
+@font-face {
+    font-family: FractionalMetrics;
+    src: url("/fonts/Ahem.ttf");
+    ascent-override: 93.75%;
+    descent-override: 20%;
+}
+div {
+    font: 20px/80px FractionalMetrics;
+    color: green;
+}
+span {
+    font-size: 10px;
+    line-height: 0;
+    margin: 0 5px 0 -15px;
+    position: relative;
+    color: blue;
+}
+</style>
+<!-- The font has an ascent of 18.75px and a descent of 4px, and the marks have half of that.
+     The margins center each 10px mark on the 20px X before it. -->
+<div>X<span style="top: -20.75px">&bull;</span> X</div>
+<div>X<span style="top: 13.375px">&bull;</span> X</div>

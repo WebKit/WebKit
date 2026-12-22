@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Position of emphasis marks when the ascent and descent of the font are fractional</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-text-decor/#text-emphasis-position-property">
+<link rel="match" href="text-emphasis-position-fractional-metrics-ref.html">
+<meta name="assert" content="Emphasis marks are next to the content area of the text, also when the ascent and descent of the font are fractional.">
+<style>
+@font-face {
+    font-family: FractionalMetrics;
+    src: url("/fonts/Ahem.ttf");
+    ascent-override: 93.75%;
+    descent-override: 20%;
+}
+div {
+    font: 20px/80px FractionalMetrics;
+    color: green;
+}
+span {
+    text-emphasis: "\2022" blue;
+}
+</style>
+<div><span style="text-emphasis-position: over right">X</span> X</div>
+<div><span style="text-emphasis-position: under right">X</span> X</div>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Position of the ellipsis when the ascent of the font is fractional</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-overflow/#text-overflow">
+<link rel="match" href="text-overflow-ellipsis-fractional-ascent-ref.html">
+<meta name="assert" content="The ellipsis is on the same baseline as the text next to it, also when the ascent of the font is fractional.">
+<style>
+@font-face {
+    font-family: FractionalMetrics;
+    src: url("/fonts/Ahem.ttf");
+    ascent-override: 81.55%;
+    descent-override: 16.5%;
+}
+div {
+    font: 20px FractionalMetrics;
+    color: green;
+    width: 60px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+</style>
+<div style="line-height: 40px">XXXXX</div>
+<div style="line-height: 40.25px">XXXXX</div>
+<div style="line-height: 40.5px">XXXXX</div>
+<div style="line-height: 40.75px">XXXXX</div>
