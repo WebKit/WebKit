@@ -30,6 +30,7 @@
 #define ASSERT_JIT_OFFSET(actual, expected) ASSERT_WITH_MESSAGE(actual == expected, "JIT Offset \"%s\" should be %d, not %d.\n", #expected, static_cast<int>(expected), static_cast<int>(actual));
 
 #include "BaselineJITCode.h"
+#include "BytecodeExecutionCostEstimate.h"
 #include "CodeBlock.h"
 #include "CommonSlowPaths.h"
 #include "JITDisassembler.h"
@@ -860,6 +861,9 @@ namespace JSC {
 
         void emitMaterializeMetadataAndConstantPoolRegisters();
 
+        const BytecodeExecutionCostEstimate& executionCostEstimate();
+        int32_t loopTierUpIncrement();
+
         void emitSaveCalleeSaves();
         void emitRestoreCalleeSaves();
 
@@ -967,6 +971,8 @@ namespace JSC {
 
         CodeBlock* const m_profiledCodeBlock { nullptr };
         UnlinkedCodeBlock* const m_unlinkedCodeBlock { nullptr };
+
+        std::optional<BytecodeExecutionCostEstimate> m_executionCostEstimate;
 
         MathICHolder m_mathICs;
 

@@ -1656,8 +1656,32 @@ void JIT::emit_op_loop_hint(const JSInstruction* instruction)
     }
 
     // Emit the JIT optimization check: 
-    if (canBeOptimized())
-        addSlowCase(branchAdd32(PositiveOrZero, TrustedImm32(Options::executionCounterIncrementForLoop()), Address(GPRInfo::jitDataRegister, BaselineJITData::offsetOfJITExecuteCounter())));
+    if (canBeOptimized()) {
+        int32_t increment = loopTierUpIncrement();
+        if (increment > 1) {
+            load32(Address(GPRInfo::jitDataRegister, BaselineJITData::offsetOfLoopTierUpCostMask()), regT0);
+            and32(TrustedImm32(increment - 1), regT0);
+            add32(TrustedImm32(1), regT0);
+            add32(Address(GPRInfo::jitDataRegister, BaselineJITData::offsetOfJITExecuteCounter()), regT0);
+            store32(regT0, Address(GPRInfo::jitDataRegister, BaselineJITData::offsetOfJITExecuteCounter()));
+            addSlowCase(branchTest32(PositiveOrZero, regT0));
+        } else
+            addSlowCase(branchAdd32(PositiveOrZero, TrustedImm32(1), Address(GPRInfo::jitDataRegister, BaselineJITData::offsetOfJITExecuteCounter())));
+    }
+}
+
+const BytecodeExecutionCostEstimate& JIT::executionCostEstimate()
+{
+    if (!m_executionCostEstimate) {
+        m_executionCostEstimate = BytecodeExecutionCostEstimate::compute(m_profiledCodeBlock);
+        dataLogLnIf(Options::dumpBytecodeExecutionCostEstimates(), "Baseline ", *m_profiledCodeBlock, " cost ", m_profiledCodeBlock->bytecodeCost(), ": ", *m_executionCostEstimate);
+    }
+    return *m_executionCostEstimate;
+}
+
+int32_t JIT::loopTierUpIncrement()
+{
+    return tierUpLoopIncrement(executionCostEstimate().loopIterationCost(m_bytecodeIndex.offset()), Options::baselineLoopTierUpCostReference(), Options::baselineLoopTierUpCostExponent(), Options::baselineMaximumLoopTierUpCount());
 }
 
 void JIT::emitSlow_op_loop_hint(const JSInstruction* currentInstruction, Vector<SlowCaseEntry>::iterator& iter)

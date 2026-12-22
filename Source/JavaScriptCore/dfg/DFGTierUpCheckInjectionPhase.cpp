@@ -28,6 +28,8 @@
 
 #if ENABLE(DFG_JIT)
 
+#include "BaselineJITCode.h"
+#include "BytecodeExecutionCostEstimate.h"
 #include "DFGCommon.h"
 #include "DFGGraph.h"
 #include "DFGInsertionSet.h"
@@ -96,7 +98,7 @@ public:
                 NodeType tierUpType = CheckTierUpAndOSREnter;
                 if (!canOSREnter)
                     tierUpType = CheckTierUpInLoop;
-                insertionSet.insertNode(nodeIndex + 1, SpecNone, tierUpType, origin);
+                insertionSet.insertNode(nodeIndex + 1, SpecNone, tierUpType, origin, OpInfo(static_cast<uint32_t>(loopTierUpIncrement(origin.semantic))));
 
                 auto bytecodeIndex = origin.semantic.bytecodeIndex();
                 if (canOSREnter)
@@ -154,6 +156,23 @@ private:
         bool canOSREnter;
     };
 
+    const BytecodeExecutionCostEstimate& executionCostEstimate(CodeBlock* codeBlock)
+    {
+        return m_executionCostEstimates.ensure(codeBlock, [&] {
+            return BytecodeExecutionCostEstimate::compute(codeBlock);
+        }).iterator->value;
+    }
+
+    // Loops inlined from other functions are charged by their own bytecode's estimate.
+    int32_t loopTierUpIncrement(const CodeOrigin& origin)
+    {
+        auto* baselineJITData = m_graph.m_profiledBlock->baselineJITData();
+        if (baselineJITData && !baselineJITData->m_mayChargeLoopTierUpByCost)
+            return 1;
+        double iterationCost = executionCostEstimate(m_graph.baselineCodeBlockFor(origin)).loopIterationCost(origin.bytecodeIndex().offset());
+        return tierUpLoopIncrement(iterationCost, Options::ftlLoopTierUpCostReference(), Options::ftlLoopTierUpCostExponent(), Options::ftlMaximumLoopTierUpCount());
+    }
+
     bool canOSREnterAtLoopHint(FTL::CapabilityLevel level, const BasicBlock* block, unsigned nodeIndex)
     {
         Node* node = block->at(nodeIndex);
@@ -192,6 +211,8 @@ private:
         }
         return naturalLoopsToLoopHint;
     }
+
+    HashMap<CodeBlock*, BytecodeExecutionCostEstimate> m_executionCostEstimates;
 #endif
 };
 

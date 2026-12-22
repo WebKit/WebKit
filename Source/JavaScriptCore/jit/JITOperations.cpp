@@ -2924,6 +2924,11 @@ JSC_DEFINE_JIT_OPERATION(operationOptimize, UGPRPair, (VM* vmPointer, uint32_t b
 
     if (!codeBlock->checkIfOptimizationThresholdReached()) {
         CODEBLOCK_LOG_EVENT(codeBlock, "delayOptimizeToDFG", ("counter = ", codeBlock->baselineExecuteCounter()));
+        if (auto* jitData = codeBlock->baselineJITData(); jitData && !jitData->m_loopTierUpCostMask && jitData->m_mayChargeLoopTierUpByCost) {
+            auto& counter = jitData->executeCounter();
+            if (counter.count() >= Options::baselineLoopTierUpCostWarmUpFraction() * counter.m_activeThreshold)
+                jitData->m_loopTierUpCostMask = -1;
+        }
         codeBlock->updateAllPredictions();
         dataLogLnIf(Options::verboseOSR(), "Choosing not to optimize ", *codeBlock, " yet, because the threshold hasn't been reached.");
         OPERATION_RETURN(scope, encodeResult(nullptr, nullptr));

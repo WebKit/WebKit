@@ -856,6 +856,11 @@ void CodeBlock::setupWithUnlinkedBaselineCode(Ref<BaselineJITCode> jitCode)
     {
         ASSERT(!m_jitData);
         auto baselineJITData = BaselineJITData::create(jitCode->m_unlinkedPropertyInlineCaches.size(), jitCode->m_constantPool.size(), this);
+        bool isReusedCode = unlinkedCodeBlock()->m_unlinkedBaselineCode.get() == jitCode.ptr() || unlinkedCodeBlock()->hasQuickDFGTierUpUpdated();
+        if (isReusedCode && !Options::useLoopTierUpCostForReusedCode())
+            baselineJITData->m_mayChargeLoopTierUpByCost = false;
+        else if (Options::baselineLoopTierUpCostWarmUpFraction() <= 0)
+            baselineJITData->m_loopTierUpCostMask = -1;
 
         for (unsigned index = 0; index < jitCode->m_unlinkedPropertyInlineCaches.size(); ++index) {
             BaselineUnlinkedPropertyInlineCache& unlinkedPropertyCache = jitCode->m_unlinkedPropertyInlineCaches[index];

@@ -35,6 +35,7 @@
 #include "BuiltinNames.h"
 #include "BytecodeGenerator.h"
 #include "BytecodeOperandsForCheckpoint.h"
+#include "BytecodeUseDef.h"
 #include "CacheableIdentifierInlines.h"
 #include "CallLinkStatus.h"
 #include "CallVariantInlines.h"
@@ -223,7 +224,8 @@ unsigned InliningPlan::priceCandidate(CallVariant callee, CodeSpecializationKind
             targetCodeBlock = newest;
     }
 
-    if (!canInline(inlineFunctionForCapabilityLevel(m_jitType, targetCodeBlock, kind, callee.isClosureCall())))
+    unsigned cost = bytecodeCostForInlining(m_jitType, targetCodeBlock);
+    if (!canInline(inlineFunctionForCapabilityLevel(m_jitType, targetCodeBlock, kind, callee.isClosureCall(), cost)))
         return UINT_MAX;
 
     if (!isSmallEnoughToInlineCodeInto(m_rootCodeBlock))
@@ -235,7 +237,7 @@ unsigned InliningPlan::priceCandidate(CallVariant callee, CodeSpecializationKind
             return UINT_MAX;
     }
 
-    return m_jitType == JITType::FTLJIT ? targetCodeBlock->bytecodeCostForFTLInlining() : targetCodeBlock->bytecodeCost();
+    return cost;
 }
 
 // Because call frequency data is available only for polymorphic sites and not monomorphic ones,
@@ -502,7 +504,7 @@ private:
     Node* getArgumentCount();
     template<typename ChecksFunctor>
     bool handleRecursiveTailCall(Node* callTargetNode, CallVariant, int registerOffset, int argumentCountIncludingThis, NOESCAPE const ChecksFunctor& emitFunctionCheckIfNeeded);
-    std::tuple<unsigned, InlineAttribute> inliningCost(CallVariant, int argumentCountIncludingThis, InlineCallFrame::Kind); // Return UINT_MAX if it's not an inlining candidate. By convention, intrinsics have a cost of 1.
+    std::tuple<unsigned, InlineAttribute> inliningCost(CallVariant, int argumentCountIncludingThis, InlineCallFrame::Kind, std::optional<int> registerOffset); // Return UINT_MAX if it's not an inlining candidate. By convention, intrinsics have a cost of 1.
     // Handle inlining. Return true if it succeeded, false if we need to plant a call.
     // The functor loads the arguments into the inlined frame; it is only invoked if we actually inline.
     template<typename EmitLoadArgumentsFunctor>
@@ -2198,7 +2200,136 @@ bool ByteCodeParser::handleRecursiveTailCall(Node* callTargetNode, CallVariant c
     return false;
 }
 
-std::tuple<unsigned, InlineAttribute> ByteCodeParser::inliningCost(CallVariant callee, int argumentCountIncludingThis, InlineCallFrame::Kind kind)
+// Inlining substitutes the call site's constant arguments into the callee, after which constant
+// folding deletes the branches they decide. This measures the bytecode that survives, so a caller
+// that selects one path of a large function with a constant is not charged for the others. Gives up
+// once the cost exceeds maximumCost, which keeps a rejected candidate from costing a full scan.
+static std::optional<unsigned> bytecodeCostReachableWithConstantArguments(CodeBlock* codeBlock, Vector<JSValue, 8>&& argumentValues, unsigned maximumCost)
+{
+    const JSInstructionStream& instructions = codeBlock->instructions();
+
+    auto knownArgument = [&](VirtualRegister reg) -> JSValue* {
+        if (!reg.isArgument() || static_cast<unsigned>(reg.toArgument()) >= argumentValues.size())
+            return nullptr;
+        JSValue& value = argumentValues[reg.toArgument()];
+        return value ? &value : nullptr;
+    };
+
+    auto valueOf = [&](VirtualRegister reg) -> JSValue {
+        if (reg.isConstant())
+            return codeBlock->getConstant(reg);
+        if (JSValue* value = knownArgument(reg))
+            return *value;
+        return { };
+    };
+
+    auto strictEqual = [&](VirtualRegister lhs, VirtualRegister rhs) {
+        JSValue left = valueOf(lhs);
+        JSValue right = valueOf(rhs);
+        if (!left || !right)
+            return TriState::Indeterminate;
+        return JSValue::pureStrictEqual(left, right);
+    };
+
+    auto toBoolean = [&](VirtualRegister reg) {
+        JSValue value = valueOf(reg);
+        if (!value)
+            return TriState::Indeterminate;
+        return value.pureToBoolean();
+    };
+
+    auto isUndefinedOrNull = [&](VirtualRegister reg) {
+        JSValue value = valueOf(reg);
+        if (!value || value.isCell())
+            return TriState::Indeterminate;
+        return triState(value.isUndefinedOrNull());
+    };
+
+    auto isBranchTaken = [&](const JSInstruction* instruction) {
+        switch (instruction->opcodeID()) {
+        case op_jtrue:
+            return toBoolean(instruction->as<OpJtrue>().m_condition);
+        case op_jfalse:
+            return invert(toBoolean(instruction->as<OpJfalse>().m_condition));
+        case op_jstricteq: {
+            auto bytecode = instruction->as<OpJstricteq>();
+            return strictEqual(bytecode.m_lhs, bytecode.m_rhs);
+        }
+        case op_jnstricteq: {
+            auto bytecode = instruction->as<OpJnstricteq>();
+            return invert(strictEqual(bytecode.m_lhs, bytecode.m_rhs));
+        }
+        case op_jundefined_or_null:
+            return isUndefinedOrNull(instruction->as<OpJundefinedOrNull>().m_value);
+        case op_jnundefined_or_null:
+            return invert(isUndefinedOrNull(instruction->as<OpJnundefinedOrNull>().m_value));
+        default:
+            return TriState::Indeterminate;
+        }
+    };
+
+    BitVector visited(instructions.size());
+    Vector<JSInstructionStream::Offset, 32> worklist;
+    auto enqueue = [&](JSInstructionStream::Offset offset) {
+        if (!visited.quickSet(offset))
+            worklist.append(offset);
+    };
+
+    // An argument the reachable code overwrites does not hold the call site's value everywhere, so
+    // forget it and walk again. Each restart forgets one argument, which bounds the restarts.
+    while (std::ranges::any_of(argumentValues, [](JSValue value) { return !!value; })) {
+        visited.clearAll();
+        worklist.shrink(0);
+        enqueue(0);
+        for (size_t i = 0; i < codeBlock->numberOfExceptionHandlers(); ++i)
+            enqueue(codeBlock->exceptionHandler(i).target);
+
+        unsigned reachableCost = 0;
+        bool overwritesKnownArgument = false;
+        while (!worklist.isEmpty() && !overwritesKnownArgument) {
+            auto instruction = instructions.at(worklist.takeLast());
+            OpcodeID opcodeID = instruction->opcodeID();
+
+            for (Checkpoint checkpoint = instruction->numberOfCheckpoints(); checkpoint--;) {
+                computeDefsForBytecodeIndex(codeBlock, instruction.ptr(), checkpoint, [&](VirtualRegister reg) {
+                    if (JSValue* value = knownArgument(reg)) {
+                        *value = JSValue();
+                        overwritesKnownArgument = true;
+                    }
+                });
+            }
+
+            reachableCost += opcodeLengths[opcodeID] + 1;
+            if (reachableCost > maximumCost)
+                return std::nullopt;
+
+            if (isTerminal(opcodeID) || isThrow(opcodeID))
+                continue;
+
+            JSInstructionStream::Offset nextOffset = instruction.offset() + instruction->size();
+            if (!isBranch(opcodeID)) {
+                enqueue(nextOffset);
+                continue;
+            }
+
+            TriState taken = isBranchTaken(instruction.ptr());
+            if (taken != TriState::False) {
+                Vector<JSInstructionStream::Offset, 1> targets;
+                findJumpTargetsForInstruction(codeBlock, instruction, targets);
+                for (auto target : targets)
+                    enqueue(target);
+            }
+            if (!isUnconditionalBranch(opcodeID) && taken != TriState::True)
+                enqueue(nextOffset);
+        }
+
+        if (!overwritesKnownArgument)
+            return reachableCost;
+    }
+    return std::nullopt;
+}
+
+std::tuple<unsigned, InlineAttribute> ByteCodeParser::inliningCost(CallVariant callee, int argumentCountIncludingThis, InlineCallFrame::Kind kind, std::optional<int> registerOffset)
 {
     CallMode callMode = InlineCallFrame::callModeFor(kind);
     CodeSpecializationKind specializationKind = specializationKindFor(callMode);
@@ -2249,11 +2380,31 @@ std::tuple<unsigned, InlineAttribute> ByteCodeParser::inliningCost(CallVariant c
         }
     }
 
-    CapabilityLevel capabilityLevel = inlineFunctionForCapabilityLevel(m_graph.m_plan.jitType(), targetCodeBlock, specializationKind, callee.isClosureCall());
+    JITType jitType = m_graph.m_plan.jitType();
+    unsigned cost = bytecodeCostForInlining(jitType, targetCodeBlock);
+    unsigned maximumCost = maximumBytecodeCostForInlineCandidate(jitType, specializationKind, callee.isClosureCall());
+    unsigned totalBytecodeCost = codeBlock->bytecodeCost();
+    if (cost > maximumCost && registerOffset && totalBytecodeCost && codeBlock->ownerExecutable()->inlineAttribute() != InlineAttribute::Always && isSupportedForInlining(targetCodeBlock)) {
+        // cost scales with the surviving share of the bytecode, so it fits once the reachable cost is at most this.
+        unsigned maximumReachableCost = static_cast<uint64_t>(maximumCost) * totalBytecodeCost / cost;
+        Vector<JSValue, 8> argumentValues(std::max<unsigned>(codeBlock->numParameters(), argumentCountIncludingThis));
+        for (int i = 1; i < argumentCountIncludingThis; ++i) {
+            Node* argument = get(virtualRegisterForArgumentIncludingThis(i, *registerOffset));
+            if (argument->isConstant())
+                argumentValues[i] = argument->asJSValue();
+        }
+        for (unsigned i = argumentCountIncludingThis; i < argumentValues.size(); ++i)
+            argumentValues[i] = jsUndefined();
+        if (auto reachableCost = bytecodeCostReachableWithConstantArguments(codeBlock, WTF::move(argumentValues), maximumReachableCost)) {
+            cost = static_cast<uint64_t>(cost) * *reachableCost / totalBytecodeCost;
+            VERBOSE_LOG("    Constant arguments leave ", *reachableCost, " of ", totalBytecodeCost, " bytecode cost reachable, cost: ", cost, "\n");
+        }
+    }
+    CapabilityLevel capabilityLevel = inlineFunctionForCapabilityLevel(jitType, targetCodeBlock, specializationKind, callee.isClosureCall(), cost);
     VERBOSE_LOG("    Call mode: ", callMode, "\n");
     VERBOSE_LOG("    Is closure call: ", callee.isClosureCall(), "\n");
     VERBOSE_LOG("    Capability level: ", capabilityLevel, "\n");
-    VERBOSE_LOG("    Might inline function: ", mightInlineFunctionFor(m_graph.m_plan.jitType(), targetCodeBlock, specializationKind), "\n");
+    VERBOSE_LOG("    Might inline function: ", mightInlineFunctionFor(jitType, targetCodeBlock, specializationKind, cost), "\n");
     VERBOSE_LOG("    Might compile function: ", mightCompileFunctionFor(targetCodeBlock, specializationKind), "\n");
     VERBOSE_LOG("    Is supported for inlining: ", isSupportedForInlining(targetCodeBlock), "\n");
     VERBOSE_LOG("    Is inlining candidate: ", targetCodeBlock->ownerExecutable()->isInliningCandidate(), "\n");
@@ -2302,7 +2453,6 @@ std::tuple<unsigned, InlineAttribute> ByteCodeParser::inliningCost(CallVariant c
     VERBOSE_LOG("    Inlining should be possible.\n");
     
     // It might be possible to inline.
-    unsigned cost = m_graph.m_plan.isFTL() ? targetCodeBlock->bytecodeCostForFTLInlining() : targetCodeBlock->bytecodeCost();
     return { cost, codeBlock->ownerExecutable()->inlineAttribute() };
 }
 
@@ -2609,7 +2759,7 @@ ByteCodeParser::CallOptimizationResult ByteCodeParser::handleCallVariant(Node* c
         }
     }
 
-    auto [myInliningCost, inlineAttribute] = inliningCost(callee, argumentCountIncludingThis, kind);
+    auto [myInliningCost, inlineAttribute] = inliningCost(callee, argumentCountIncludingThis, kind, registerOffset);
     if (!inliningBalance)
         return CallOptimizationResult::DidNothing;
 
@@ -2678,7 +2828,7 @@ bool ByteCodeParser::handleVarargsInlining(Node* callTargetNode, Operand result,
     unsigned maxArgumentCountIncludingThis = std::max(callLinkStatus.maxArgumentCountIncludingThisForVarargs(), mandatoryMinimum + 1);
 
     CodeSpecializationKind specializationKind = InlineCallFrame::specializationKindFor(kind);
-    auto [bytecodeCost, inlineAttribute] = inliningCost(callVariant, maxArgumentCountIncludingThis, kind);
+    auto [bytecodeCost, inlineAttribute] = inliningCost(callVariant, maxArgumentCountIncludingThis, kind, std::nullopt);
     if (inlineAttribute != InlineAttribute::Always && bytecodeCost > getInliningBalance(callLinkStatus, specializationKind)) {
         VERBOSE_LOG("Bailing inlining: inlining cost too high.\n");
         return false;
