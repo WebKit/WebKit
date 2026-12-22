@@ -413,7 +413,7 @@ void BlobRegistryImpl::writeBlobsToTemporaryFilesForIndexedDB(const Vector<Strin
                 filePaths.clear();
                 break;
             }
-            filePaths.append(isolatedCopy(WTF::move(tempFilePath)));
+            filePaths.append(WTF::move(tempFilePath));
         }
 
         callOnMainThread([completionHandler = WTF::move(completionHandler), filePaths = WTF::move(filePaths)] () mutable {

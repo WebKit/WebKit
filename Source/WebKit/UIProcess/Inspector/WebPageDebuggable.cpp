@@ -77,13 +77,13 @@ RefPtr<StringImpl> WebPageDebuggable::url() const
     callOnMainRunLoopAndWait([this, protectedThis = Ref { *this }, &url] {
         RefPtr page = m_page.get();
         if (!page || !page->mainFrame()) {
-            url = isolatedCopy(aboutBlankURL().string());
+            url = aboutBlankURL().string();
             return;
         }
 
-        url = isolatedCopy(page->mainFrame()->url().string());
+        url = page->mainFrame()->url().string();
         if (url.isEmpty())
-            url = isolatedCopy(aboutBlankURL().string());
+            url = aboutBlankURL().string();
     });
     return url.releaseImpl();
 }

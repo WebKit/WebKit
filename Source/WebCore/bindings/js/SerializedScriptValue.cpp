@@ -4709,7 +4709,7 @@ Ref<SerializedScriptValue> SerializedScriptValue::nullValue()
 Vector<String> SerializedScriptValue::blobURLs() const
 {
     return m_internals->blobHandles.map([](auto& handle) -> String {
-        return isolatedCopy(handle.url().string());
+        return handle.url().string();
     });
 }
 

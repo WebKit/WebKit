@@ -61,7 +61,7 @@ static RefPtr<StringImpl> platformLanguage()
 
     static RefPtr<StringImpl> computedDefaultLanguage;
     if (!isEmpty(computedDefaultLanguage))
-        return isolatedCopy(computedDefaultLanguage);
+        return computedDefaultLanguage;
 
     auto languageName = localeInfo(LOCALE_SISO639LANGNAME, "en"_si.get());
     auto countryName = localeInfo(LOCALE_SISO3166CTRYNAME, nullptr);

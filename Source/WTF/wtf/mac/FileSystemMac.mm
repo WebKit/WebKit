@@ -48,7 +48,7 @@ void FileSystem::setMetadataURL(StringImpl* path, StringImpl* metadataURLString,
         urlString = metadataURLString;
 
     // Call Metadata API on a background queue because it can take some time.
-    dispatch_async(globalDispatchQueueSingleton(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), [path = isolatedCopy(path), urlString = isolatedCopy(WTF::move(urlString)), referrer = isolatedCopy(referrer)] {
+    dispatch_async(globalDispatchQueueSingleton(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), [path = protect(path), urlString = WTF::move(urlString), referrer = protect(referrer)] {
         RetainPtr item = adoptCF(MDItemCreate(kCFAllocatorDefault, createCFString(path).get()));
         if (!item)
             return;
