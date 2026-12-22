@@ -558,13 +558,13 @@ void Node::convertToDeleteById(CacheableIdentifier identifier)
     m_opInfo2 = mode.value();
 }
 
-String Node::tryGetString(unsigned maxLength)
+RefPtr<StringImpl> Node::tryGetString(unsigned maxLength)
 {
     if (hasConstant())
         return constant()->tryGetString(maxLength);
     if (hasLazyJSValue())
         return lazyJSValue().tryGetString(maxLength);
-    return String();
+    return nullptr;
 }
 
 PromotedLocationDescriptor Node::promotedLocationDescriptor()

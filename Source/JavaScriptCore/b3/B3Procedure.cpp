@@ -556,7 +556,7 @@ void Procedure::appendIonGraphPass(ASCIILiteral passName)
                 for (auto* child : value->children())
                     inputs->pushInteger(child->index());
 
-                String type;
+                RefPtr<StringImpl> type;
                 {
                     StringPrintStream stream;
                     if (value->type().isTuple())
@@ -594,7 +594,7 @@ void Procedure::appendIonGraphPass(ASCIILiteral passName)
                 instruction->setArray("inputs"_s, WTF::move(inputs));
                 instruction->setArray("uses"_s, JSON::Array::create());
                 instruction->setArray("memInputs"_s, JSON::Array::create());
-                instruction->setString("type"_s, type.releaseImpl());
+                instruction->setString("type"_s, WTF::move(type));
 
                 instructions->pushObject(WTF::move(instruction));
             }

@@ -1065,6 +1065,7 @@ void testCheckAdd64Range();
 void testCheckAddFold(int, int);
 void testCheckAddFoldFail(int, int);
 void test42();
+void testProcedureNameDefaultsToEmpty();
 void testLoad42();
 void testLoadAcq42();
 void testLoadWithOffsetImpl(int32_t offset64, int32_t offset32);

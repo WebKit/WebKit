@@ -57,17 +57,17 @@ Ref<JSON::Value> Bytecodes::toJSON(Dumper& dumper) const
 {
     auto result = JSON::Object::create();
 
-    result->setDouble(dumper.keys().m_bytecodesID.impl(), m_id);
-    result->setString(dumper.keys().m_inferredName.impl(), String::fromUTF8(m_inferredName.span()).releaseImpl());
+    result->setDouble(dumper.keys().m_bytecodesID.get(), m_id);
+    result->setString(dumper.keys().m_inferredName.get(), String::fromUTF8(m_inferredName.span()).releaseImpl());
     String sourceCode = String::fromUTF8(m_sourceCode.span());
     if (Options::abbreviateSourceCodeForProfiler()) {
         unsigned size = Options::abbreviateSourceCodeForProfiler();
         if (sourceCode.length() > size)
             sourceCode = makeString(StringView(sourceCode).left(size - 1), horizontalEllipsis);
     }
-    result->setString(dumper.keys().m_sourceCode.impl(), sourceCode.releaseImpl());
-    result->setString(dumper.keys().m_hash.impl(), String::fromUTF8(toUTF8CString(m_hash).span()).releaseImpl());
-    result->setDouble(dumper.keys().m_instructionCount.impl(), m_instructionCount);
+    result->setString(dumper.keys().m_sourceCode.get(), sourceCode.releaseImpl());
+    result->setString(dumper.keys().m_hash.get(), String::fromUTF8(toUTF8CString(m_hash).span()).releaseImpl());
+    result->setDouble(dumper.keys().m_instructionCount.get(), m_instructionCount);
     addSequenceProperties(dumper, result.get());
 
     return result;

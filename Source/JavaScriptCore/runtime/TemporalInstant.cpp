@@ -111,7 +111,7 @@ std::optional<ISO8601::ExactTime> bigIntValueToExactTime(JSGlobalObject* globalO
     ISO8601::ExactTime exactTime { total * (bigint->sign() ? -1 : 1) };
 
     if (bigIntTooLong || !exactTime.isValid()) {
-        RefPtr<StringImpl> argAsString = bigint->toString(globalObject, 10).releaseImpl();
+        RefPtr<StringImpl> argAsString = bigint->toString(globalObject, 10);
         if (scope.exception()) {
             TRY_CLEAR_EXCEPTION(scope, std::nullopt);
             argAsString = "The given number of"_si;

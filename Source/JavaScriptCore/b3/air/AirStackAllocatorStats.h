@@ -41,7 +41,7 @@ namespace JSC::B3::Air {
 
 class AirStackAllocatorStats {
 public:
-    AirStackAllocatorStats(const String& label = { }) { setLabel(label); }
+    AirStackAllocatorStats(RefPtr<StringImpl>&& label = nullptr) { setLabel(WTF::move(label)); }
 
     ASCIILiteral name() const { return "StackAlloc"_s; }
 

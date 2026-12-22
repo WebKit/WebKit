@@ -951,19 +951,19 @@ private:
     NO_RETURN_DUE_TO_CRASH static void badKind(Kind, unsigned);
 
 #if ASSERT_ENABLED
-    String m_compilerConstructionSite { emptyString() };
+    RefPtr<StringImpl> m_compilerConstructionSite { StringImpl::empty() };
 
 public:
-    static String generateCompilerConstructionSite();
+    static RefPtr<StringImpl> generateCompilerConstructionSite();
 #endif
 
 public:
-    String compilerConstructionSite() const
+    StringImpl* compilerConstructionSite() const LIFETIME_BOUND
     {
 #if ASSERT_ENABLED
-        return m_compilerConstructionSite;
+        return m_compilerConstructionSite.get();
 #endif
-        return nullString();
+        return nullptr;
     }
 
     BasicBlock* owner { nullptr }; // computed by Procedure::resetValueOwners().

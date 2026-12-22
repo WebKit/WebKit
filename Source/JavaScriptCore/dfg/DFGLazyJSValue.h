@@ -100,7 +100,7 @@ public:
         return u.value;
     }
 
-    String tryGetString(unsigned maxLength = ginormousStringLength) const;
+    RefPtr<StringImpl> tryGetString(unsigned maxLength = ginormousStringLength) const;
 
     AtomStringImpl* stringImpl() const
     {

@@ -394,7 +394,7 @@ JSValue JSBigInt::stringToBigInt(JSGlobalObject* globalObject, StringView s)
     return parseInt(globalObject, s, ErrorParseMode::IgnoreExceptions);
 }
 
-String JSBigInt::toString(JSGlobalObject* globalObject, unsigned radix)
+RefPtr<StringImpl> JSBigInt::toString(JSGlobalObject* globalObject, unsigned radix)
 {
     if (this->isZero())
         return globalObject->vm().smallStrings.singleCharacterStringRep('0');
@@ -405,7 +405,7 @@ String JSBigInt::toString(JSGlobalObject* globalObject, unsigned radix)
     return toStringGeneric(globalObject->vm(), globalObject, this, radix);
 }
 
-String JSBigInt::tryGetString(VM& vm, JSBigInt* bigInt, unsigned radix)
+RefPtr<StringImpl> JSBigInt::tryGetString(VM& vm, JSBigInt* bigInt, unsigned radix)
 {
     if (bigInt->isZero())
         return vm.smallStrings.singleCharacterStringRep('0');
@@ -5242,7 +5242,7 @@ uint64_t JSBigInt::calculateMaximumCharactersRequired(unsigned length, unsigned 
     return maximumCharactersRequired;
 }
 
-String JSBigInt::toStringBasePowerOfTwo(VM& vm, JSGlobalObject* nullOrGlobalObjectForOOM, JSBigInt* x, unsigned radix)
+RefPtr<StringImpl> JSBigInt::toStringBasePowerOfTwo(VM& vm, JSGlobalObject* nullOrGlobalObjectForOOM, JSBigInt* x, unsigned radix)
 {
     ASSERT(hasOneBitSet(radix));
     ASSERT(radix >= 2 && radix <= 32);
@@ -5266,7 +5266,7 @@ String JSBigInt::toStringBasePowerOfTwo(VM& vm, JSGlobalObject* nullOrGlobalObje
             auto scope = DECLARE_THROW_SCOPE(vm);
             throwOutOfMemoryError(nullOrGlobalObjectForOOM, scope);
         }
-        return String();
+        return nullptr;
     }
 
     Vector<Latin1Character> resultString(charsRequired);
@@ -5389,7 +5389,7 @@ size_t JSBigInt::ToStringFormatter::format(size_t depth, std::span<const Digit> 
     return format(depth - 1, quotient, start, scratch);
 }
 
-String JSBigInt::toStringGeneric(VM& vm, JSGlobalObject* nullOrGlobalObjectForOOM, JSBigInt* x, unsigned radix)
+RefPtr<StringImpl> JSBigInt::toStringGeneric(VM& vm, JSGlobalObject* nullOrGlobalObjectForOOM, JSBigInt* x, unsigned radix)
 {
     // FIXME: [JSC] Revisit usage of Vector into JSBigInt::toString
     // https://bugs.webkit.org/show_bug.cgi?id=180671
@@ -5403,8 +5403,8 @@ String JSBigInt::toStringGeneric(VM& vm, JSGlobalObject* nullOrGlobalObjectForOO
 
     if (length == 1 && radix == 10) {
         if (sign)
-            return makeString('-', x->digit(0));
-        return makeString(x->digit(0));
+            return makeString('-', x->digit(0)).releaseImpl();
+        return makeString(x->digit(0)).releaseImpl();
     }
 
     uint8_t maxBitsPerChar = maxBitsPerCharTable[radix];
@@ -5415,7 +5415,7 @@ String JSBigInt::toStringGeneric(VM& vm, JSGlobalObject* nullOrGlobalObjectForOO
             auto scope = DECLARE_THROW_SCOPE(vm);
             throwOutOfMemoryError(nullOrGlobalObjectForOOM, scope);
         }
-        return String();
+        return nullptr;
     }
 
     if (length >= toStringDivideAndConquerThreshold) {

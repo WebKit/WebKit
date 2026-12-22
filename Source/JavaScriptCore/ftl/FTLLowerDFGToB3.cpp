@@ -11999,11 +11999,11 @@ IGNORE_CLANG_WARNINGS_END
         case 2: {
             const ConcatKeyAtomStringCache* cache = nullptr;
             LValue variable = nullptr;
-            if (auto string = m_node->child1()->tryGetString(); !string.isNull()) {
-                cache = m_graph.tryAddConcatKeyAtomStringCache(string, emptyString(), ConcatKeyAtomStringCache::Mode::Variable1);
+            if (auto string = m_node->child1()->tryGetString()) {
+                cache = m_graph.tryAddConcatKeyAtomStringCache(string, nullptr, ConcatKeyAtomStringCache::Mode::Variable1);
                 variable = strings[1];
-            } else if (auto string = m_node->child2()->tryGetString(); !string.isNull()) {
-                cache = m_graph.tryAddConcatKeyAtomStringCache(string, emptyString(), ConcatKeyAtomStringCache::Mode::Variable0);
+            } else if (auto string = m_node->child2()->tryGetString()) {
+                cache = m_graph.tryAddConcatKeyAtomStringCache(string, nullptr, ConcatKeyAtomStringCache::Mode::Variable0);
                 variable = strings[0];
             }
 
@@ -12045,16 +12045,16 @@ IGNORE_CLANG_WARNINGS_END
         case 3: {
             const ConcatKeyAtomStringCache* cache = nullptr;
             LValue variable = nullptr;
-            if (auto s0 = m_node->child1()->tryGetString(); !s0.isNull()) {
-                if (auto s1 = m_node->child2()->tryGetString(); !s1.isNull()) {
+            if (auto s0 = m_node->child1()->tryGetString()) {
+                if (auto s1 = m_node->child2()->tryGetString()) {
                     cache = m_graph.tryAddConcatKeyAtomStringCache(s0, s1, ConcatKeyAtomStringCache::Mode::Variable2);
                     variable = strings[2];
-                } else if (auto s2 = m_node->child3()->tryGetString(); !s2.isNull()) {
+                } else if (auto s2 = m_node->child3()->tryGetString()) {
                     cache = m_graph.tryAddConcatKeyAtomStringCache(s0, s2, ConcatKeyAtomStringCache::Mode::Variable1);
                     variable = strings[1];
                 }
-            } else if (auto s1 = m_node->child2()->tryGetString(); !s1.isNull()) {
-                if (auto s2 = m_node->child3()->tryGetString(); !s2.isNull()) {
+            } else if (auto s1 = m_node->child2()->tryGetString()) {
+                if (auto s2 = m_node->child3()->tryGetString()) {
                     cache = m_graph.tryAddConcatKeyAtomStringCache(s1, s2, ConcatKeyAtomStringCache::Mode::Variable0);
                     variable = strings[0];
                 }
@@ -21166,7 +21166,7 @@ IGNORE_CLANG_WARNINGS_END
             const BoyerMooreHorspoolTable<uint8_t>* tablePointer = nullptr;
             String searchString = m_node->child2()->tryGetString();
             if (!!searchString)
-                tablePointer = m_graph.tryAddStringSearchTable8(searchString);
+                tablePointer = m_graph.tryAddStringSearchTable8(searchString.impl());
 
             String replacement = m_node->child3()->tryGetString();
             if (!!replacement) {

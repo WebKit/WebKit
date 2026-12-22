@@ -422,6 +422,7 @@ void run(const TestConfig* config)
 
     RUN_NOW(testTerminalPatchpointThatNeedsToBeSpilled2());
     RUN(test42());
+    RUN(testProcedureNameDefaultsToEmpty());
     RUN(testLoad42());
     RUN(testLoadAcq42());
     RUN(testLoadOffsetImm9Max());

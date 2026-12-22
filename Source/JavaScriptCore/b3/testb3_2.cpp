@@ -41,6 +41,19 @@ void test42()
     CHECK_EQ(compileAndRun<int>(proc), 42);
 }
 
+void testProcedureNameDefaultsToEmpty()
+{
+    // Debug output prints the procedure name (Air allocator dumps and statistics), so an unnamed procedure must
+    // have an empty name rather than a null one.
+    Procedure proc;
+    CHECK(proc.name());
+    CHECK(!proc.name()->length());
+
+    StringPrintStream out;
+    out.print(proc.name());
+    CHECK(!length(out.toString()));
+}
+
 void testLoad42()
 {
     Procedure proc;

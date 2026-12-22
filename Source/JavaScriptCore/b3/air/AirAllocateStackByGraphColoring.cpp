@@ -359,7 +359,7 @@ public:
         : StackAllocatorBase(code)
         , m_interference()
         , m_coalescableMoves()
-        , m_stats(code.proc().name())
+        , m_stats(protect(code.proc().name()))
     {
         m_interference.setMaxIndex(m_code.stackSlots().size());
     }

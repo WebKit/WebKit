@@ -265,8 +265,8 @@ void JIT::privateCompileMainPass()
 
         std::optional<JITSizeStatistics::Marker> sizeMarker;
         if (m_bytecodeIndex >= startBytecodeIndex && Options::dumpBaselineJITSizeStatistics()) {
-            String id = makeString("Baseline_fast_"_s, opcodeNames[opcodeID]);
-            sizeMarker = m_vm->jitSizeStatistics->markStart(id, *this);
+            RefPtr<StringImpl> id = makeString("Baseline_fast_"_s, opcodeNames[opcodeID]).releaseImpl();
+            sizeMarker = m_vm->jitSizeStatistics->markStart(WTF::move(id), *this);
         }
 
         unsigned bytecodeOffset = m_bytecodeIndex.offset();
@@ -600,8 +600,8 @@ void JIT::privateCompileSlowCases()
 
         std::optional<JITSizeStatistics::Marker> sizeMarker;
         if (Options::dumpBaselineJITSizeStatistics()) [[unlikely]] {
-            String id = makeString("Baseline_slow_"_s, opcodeNames[opcodeID]);
-            sizeMarker = m_vm->jitSizeStatistics->markStart(id, *this);
+            RefPtr<StringImpl> id = makeString("Baseline_slow_"_s, opcodeNames[opcodeID]).releaseImpl();
+            sizeMarker = m_vm->jitSizeStatistics->markStart(WTF::move(id), *this);
         }
 
         if (Options::traceBaselineJITExecution()) [[unlikely]] {

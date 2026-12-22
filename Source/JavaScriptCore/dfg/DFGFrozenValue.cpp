@@ -39,12 +39,12 @@ FrozenValue* FrozenValue::emptySingleton()
     return &empty;
 }
 
-String FrozenValue::tryGetString()
+RefPtr<StringImpl> FrozenValue::tryGetString()
 {
     return LazyJSValue(this).tryGetString();
 }
 
-String FrozenValue::tryGetString(unsigned maxLength)
+RefPtr<StringImpl> FrozenValue::tryGetString(unsigned maxLength)
 {
     return LazyJSValue(this).tryGetString(maxLength);
 }

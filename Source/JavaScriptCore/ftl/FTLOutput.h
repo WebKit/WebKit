@@ -92,7 +92,7 @@ public:
 
     void applyBlockOrder();
 
-    void probeDebugPrint(const String& str, LValue value);
+    void probeDebugPrint(StringImpl*, LValue);
     NODELETE LBasicBlock appendTo(LBasicBlock, LBasicBlock nextBlock);
     void appendTo(LBasicBlock);
 

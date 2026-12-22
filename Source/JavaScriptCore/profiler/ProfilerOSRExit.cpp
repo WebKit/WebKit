@@ -46,11 +46,11 @@ OSRExit::~OSRExit() = default;
 Ref<JSON::Value> OSRExit::toJSON(Dumper& dumper) const
 {
     auto result = JSON::Object::create();
-    result->setDouble(dumper.keys().m_id.impl(), m_id);
-    result->setValue(dumper.keys().m_origin.impl(), m_origin.toJSON(dumper));
-    result->setString(dumper.keys().m_exitKind.impl(), enumName(m_exitKind));
-    result->setBoolean(dumper.keys().m_isWatchpoint.impl(), !!m_isWatchpoint);
-    result->setDouble(dumper.keys().m_count.impl(), m_counter);
+    result->setDouble(dumper.keys().m_id.get(), m_id);
+    result->setValue(dumper.keys().m_origin.get(), m_origin.toJSON(dumper));
+    result->setString(dumper.keys().m_exitKind.get(), enumName(m_exitKind));
+    result->setBoolean(dumper.keys().m_isWatchpoint.get(), !!m_isWatchpoint);
+    result->setDouble(dumper.keys().m_count.get(), m_counter);
     return result;
 }
 

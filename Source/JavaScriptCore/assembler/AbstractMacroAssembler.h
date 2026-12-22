@@ -1228,7 +1228,7 @@ protected:
         m_tempRegistersValidBits |= registerMask;
     }
 
-    void commentImpl(String&& str) { m_comments.append({ offsetMarkerLabel(), WTF::move(str) }); }
+    void commentImpl(RefPtr<StringImpl>&& str) { m_comments.append({ offsetMarkerLabel(), WTF::move(str) }); }
 
     friend class AllowMacroScratchRegisterUsage;
     friend class AllowMacroScratchRegisterUsageIf;
@@ -1237,7 +1237,7 @@ protected:
     unsigned m_boundLabelCount { 0 };
     bool m_allowScratchRegister { true };
 
-    Vector<std::pair<Label, String>> m_comments;
+    Vector<std::pair<Label, RefPtr<StringImpl>>> m_comments;
 
     Vector<Ref<SharedTask<void(LinkBuffer&)>>> m_linkTasks;
     Vector<Ref<SharedTask<void(LinkBuffer&)>>> m_lateLinkTasks;

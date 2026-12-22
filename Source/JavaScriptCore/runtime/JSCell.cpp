@@ -273,7 +273,7 @@ JSString* JSCell::toStringSlowCase(JSGlobalObject* globalObject) const
         // FIXME: we should rather have two cases here: one-character string vs jsNonTrivialString for everything else.
         auto string = bigInt->toString(globalObject, 10);
         RETURN_IF_EXCEPTION(scope, emptyString);
-        JSString* returnString = JSString::create(vm, string.releaseImpl().releaseNonNull());
+        JSString* returnString = JSString::create(vm, string.releaseNonNull());
         RETURN_IF_EXCEPTION(scope, emptyString);
         return returnString;
     }

@@ -1142,7 +1142,7 @@ static void appendInteger(JSGlobalObject* globalObject, StringBuilder& builder, 
     auto* bigint = JSBigInt::createFrom(globalObject, absValue);
     RETURN_IF_EXCEPTION(scope, void());
 
-    RefPtr<StringImpl> string = bigint->toString(globalObject, 10).releaseImpl();
+    RefPtr<StringImpl> string = bigint->toString(globalObject, 10);
     RETURN_IF_EXCEPTION(scope, void());
 
     builder.append(string);

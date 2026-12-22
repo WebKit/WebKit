@@ -705,7 +705,7 @@ void SpeculativeJIT::runSlowPathGenerators(PCToCodeOriginMapBuilder& pcToCodeOri
         std::optional<JITSizeStatistics::Marker> sizeMarker;
         if (Options::dumpDFGJITSizeStatistics()) [[unlikely]] {
             String id = makeString("DFG_slow_"_s, m_graph.opName(node->op()));
-            sizeMarker = vm().jitSizeStatistics->markStart(id, *this);
+            sizeMarker = vm().jitSizeStatistics->markStart(id.impl(), *this);
         }
         return sizeMarker;
     };
@@ -2226,7 +2226,7 @@ void SpeculativeJIT::compileCurrentBlock()
         std::optional<JITSizeStatistics::Marker> sizeMarker;
         if (Options::dumpDFGJITSizeStatistics()) [[unlikely]] {
             String id = makeString("DFG_fast_"_s, m_graph.opName(m_currentNode->op()));
-            sizeMarker = vm().jitSizeStatistics->markStart(id, *this);
+            sizeMarker = vm().jitSizeStatistics->markStart(id.impl(), *this);
         }
 
         compile(m_currentNode);
@@ -14223,7 +14223,7 @@ void SpeculativeJIT::compileStringReplaceString(Node* node)
         const BoyerMooreHorspoolTable<uint8_t>* tablePointer = nullptr;
         String searchString = node->child2()->tryGetString();
         if (!!searchString)
-            tablePointer = m_graph.tryAddStringSearchTable8(searchString);
+            tablePointer = m_graph.tryAddStringSearchTable8(searchString.impl());
 
         String replacementString = node->child3()->tryGetString();
         if (!!replacementString) {
@@ -18161,11 +18161,11 @@ void SpeculativeJIT::compileMakeAtomString(Node* node)
     case 2: {
         const ConcatKeyAtomStringCache* cache = nullptr;
         GPRReg variableGPR = InvalidGPRReg;
-        if (auto string = node->child1()->tryGetString(); !string.isNull()) {
-            cache = m_graph.tryAddConcatKeyAtomStringCache(string, emptyString(), ConcatKeyAtomStringCache::Mode::Variable1);
+        if (auto string = node->child1()->tryGetString()) {
+            cache = m_graph.tryAddConcatKeyAtomStringCache(string, nullptr, ConcatKeyAtomStringCache::Mode::Variable1);
             variableGPR = opGPRs[1];
-        } else if (auto string = node->child2()->tryGetString(); !string.isNull()) {
-            cache = m_graph.tryAddConcatKeyAtomStringCache(string, emptyString(), ConcatKeyAtomStringCache::Mode::Variable0);
+        } else if (auto string = node->child2()->tryGetString()) {
+            cache = m_graph.tryAddConcatKeyAtomStringCache(string, nullptr, ConcatKeyAtomStringCache::Mode::Variable0);
             variableGPR = opGPRs[0];
         }
 
@@ -18191,16 +18191,16 @@ void SpeculativeJIT::compileMakeAtomString(Node* node)
     case 3: {
         const ConcatKeyAtomStringCache* cache = nullptr;
         GPRReg variableGPR = InvalidGPRReg;
-        if (auto s0 = node->child1()->tryGetString(); !s0.isNull()) {
-            if (auto s1 = node->child2()->tryGetString(); !s1.isNull()) {
+        if (auto s0 = node->child1()->tryGetString()) {
+            if (auto s1 = node->child2()->tryGetString()) {
                 cache = m_graph.tryAddConcatKeyAtomStringCache(s0, s1, ConcatKeyAtomStringCache::Mode::Variable2);
                 variableGPR = opGPRs[2];
-            } else if (auto s2 = node->child3()->tryGetString(); !s2.isNull()) {
+            } else if (auto s2 = node->child3()->tryGetString()) {
                 cache = m_graph.tryAddConcatKeyAtomStringCache(s0, s2, ConcatKeyAtomStringCache::Mode::Variable1);
                 variableGPR = opGPRs[1];
             }
-        } else if (auto s1 = node->child2()->tryGetString(); !s1.isNull()) {
-            if (auto s2 = node->child3()->tryGetString(); !s2.isNull()) {
+        } else if (auto s1 = node->child2()->tryGetString()) {
+            if (auto s2 = node->child3()->tryGetString()) {
                 cache = m_graph.tryAddConcatKeyAtomStringCache(s1, s2, ConcatKeyAtomStringCache::Mode::Variable0);
                 variableGPR = opGPRs[0];
             }

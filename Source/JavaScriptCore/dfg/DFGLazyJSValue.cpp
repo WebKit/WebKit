@@ -95,14 +95,14 @@ StringImpl* LazyJSValue::tryGetStringImpl() const
     return nullptr;
 }
 
-String LazyJSValue::tryGetString(unsigned maxLength) const
+RefPtr<StringImpl> LazyJSValue::tryGetString(unsigned maxLength) const
 {
     if (auto* string = tryGetStringImpl()) {
         if (string->length() > maxLength)
-            return String();
-        return String { string };
+            return nullptr;
+        return string;
     }
-    return String();
+    return nullptr;
 }
 
 TriState LazyJSValue::strictEqual(const LazyJSValue& other) const

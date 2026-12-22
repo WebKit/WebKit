@@ -48,8 +48,8 @@ void Origin::dump(PrintStream& out) const
 Ref<JSON::Value> Origin::toJSON(Dumper& dumper) const
 {
     auto result = JSON::Object::create();
-    result->setDouble(dumper.keys().m_bytecodesID.impl(), m_bytecodes->id());
-    result->setDouble(dumper.keys().m_bytecodeIndex.impl(), m_bytecodeIndex.offset());
+    result->setDouble(dumper.keys().m_bytecodesID.get(), m_bytecodes->id());
+    result->setDouble(dumper.keys().m_bytecodeIndex.get(), m_bytecodeIndex.offset());
     return result;
 }
 

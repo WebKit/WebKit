@@ -1118,7 +1118,7 @@ public:
         return *m_opInfo.as<LazyJSValue*>();
     }
 
-    String tryGetString(unsigned maxLength = LazyJSValue::ginormousStringLength);
+    RefPtr<StringImpl> tryGetString(unsigned maxLength = LazyJSValue::ginormousStringLength);
 
     JSValue initializationValueForActivation() const
     {

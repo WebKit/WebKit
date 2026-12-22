@@ -2292,21 +2292,21 @@ void Graph::freeDFGIRAfterLowering()
     m_controlEquivalenceAnalysis = nullptr;
 }
 
-const BoyerMooreHorspoolTable<uint8_t>* Graph::tryAddStringSearchTable8(const String& string)
+const BoyerMooreHorspoolTable<uint8_t>* Graph::tryAddStringSearchTable8(StringImpl* string)
 {
     constexpr unsigned minPatternLength = 9;
-    if (string.length() > BoyerMooreHorspoolTable<uint8_t>::maxPatternLength)
+    if (length(string) > BoyerMooreHorspoolTable<uint8_t>::maxPatternLength)
         return nullptr;
-    if (string.length() < minPatternLength)
+    if (length(string) < minPatternLength)
         return nullptr;
     return m_stringSearchTable8.ensure(string, [&]() {
         return makeUnique<BoyerMooreHorspoolTable<uint8_t>>(string);
     }).iterator->value.get();
 }
 
-const ConcatKeyAtomStringCache* Graph::tryAddConcatKeyAtomStringCache(const String& s0, const String& s1, ConcatKeyAtomStringCache::Mode mode)
+const ConcatKeyAtomStringCache* Graph::tryAddConcatKeyAtomStringCache(StringImpl* s0, StringImpl* s1, ConcatKeyAtomStringCache::Mode mode)
 {
-    if ((s0.length() + s1.length()) > ConcatKeyAtomStringCache::maxStringLengthForCache)
+    if ((length(s0) + length(s1)) > ConcatKeyAtomStringCache::maxStringLengthForCache)
         return nullptr;
     m_concatKeyAtomStringCaches.append(makeUnique<ConcatKeyAtomStringCache>(m_codeBlock, mode));
     return m_concatKeyAtomStringCaches.last().get();

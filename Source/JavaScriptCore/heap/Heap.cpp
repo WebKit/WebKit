@@ -766,12 +766,12 @@ void Heap::destroyRetainedStringsInParallel()
                     for (size_t i = begin; i < end; ++i) {
                         auto& entry = strings[i];
                         if (!m_stringsFoundOnStack.contains(entry.first))
-                            entry.second = String();
+                            entry.second = nullptr;
                     }
                 }
             });
         strings.removeAllMatching([](const auto& entry) {
-            return entry.second.isNull();
+            return !entry.second;
         });
     }
     m_stringsFoundOnStack.clear();

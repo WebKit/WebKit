@@ -96,8 +96,8 @@ public:
     // The strength of the value itself. The structure is almost always weak.
     ValueStrength strength() const { return m_strength; }
 
-    String tryGetString();
-    String tryGetString(unsigned maxLength);
+    RefPtr<StringImpl> tryGetString();
+    RefPtr<StringImpl> tryGetString(unsigned maxLength);
     
     void dumpInContext(PrintStream& out, DumpContext* context) const;
     void dump(PrintStream& out) const;

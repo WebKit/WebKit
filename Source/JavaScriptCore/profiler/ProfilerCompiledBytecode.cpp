@@ -44,8 +44,8 @@ Ref<JSON::Value> CompiledBytecode::toJSON(Dumper& dumper) const
 {
     auto result = JSON::Object::create();
 
-    result->setValue(dumper.keys().m_origin.impl(), m_origin.toJSON(dumper));
-    result->setString(dumper.keys().m_description.impl(), String::fromUTF8(m_description.span()).releaseImpl());
+    result->setValue(dumper.keys().m_origin.get(), m_origin.toJSON(dumper));
+    result->setString(dumper.keys().m_description.get(), String::fromUTF8(m_description.span()).releaseImpl());
 
     return result;
 }
