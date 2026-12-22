@@ -33,12 +33,14 @@
 #include "GetterSetterAccessCase.h"
 #include "InlineCacheCompiler.h"
 #include "InstanceOfAccessCase.h"
+#include "IntrinsicGetterAccessCase.h"
 #include "JSModuleEnvironment.h"
 #include "JSModuleNamespaceObject.h"
 #include "ModuleNamespaceAccessCase.h"
 #include "PropertyInlineCache.h"
 #include "PropertyInlineCacheClearingWatchpoint.h"
 #include "SharedJITStubSet.h"
+#include "YarrFlags.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace JSC {
@@ -133,12 +135,16 @@ Ref<InlineCacheHandler> InlineCacheHandler::createPreCompiled(Ref<InlineCacheHan
     case AccessCase::IndexedNullKeyLoad:
     case AccessCase::IndexedTrueKeyLoad:
     case AccessCase::IndexedFalseKeyLoad: {
+        if (accessCase.polyProtoAccessChain())
+            break;
         result->u.s1.m_holder = nullptr;
         if (auto* holder = accessCase.tryGetAlternateBase())
             result->u.s1.m_holder = holder;
         break;
     }
-    case AccessCase::ProxyObjectLoad: {
+    case AccessCase::ProxyObjectLoad:
+    case AccessCase::ProxyObjectIn:
+    case AccessCase::ProxyObjectStore: {
         result->u.s1.m_holder = accessCase.identifier().cell();
         break;
     }
@@ -182,11 +188,50 @@ Ref<InlineCacheHandler> InlineCacheHandler::createPreCompiled(Ref<InlineCacheHan
         result->u.s3.m_moduleVariableSlot = &derived.moduleEnvironment()->variableAt(derived.scopeOffset());
         break;
     }
+    case AccessCase::IntrinsicGetter: {
+        Ref derived = accessCase.as<IntrinsicGetterAccessCase>();
+        result->u.s4.m_holder = accessCase.tryGetAlternateBase();
+        result->u.s4.m_intrinsicFunction = derived->intrinsicFunction();
+        switch (derived->intrinsic()) {
+        case TypedArrayBufferIntrinsic:
+            result->u.s4.m_globalObject = accessCase.structure()->realm();
+            break;
+        case UnderscoreProtoIntrinsic:
+            result->u.s4.m_intrinsicValue = accessCase.structure()->hasPolyProto()
+                ? JSValue::encode(JSValue())
+                : JSValue::encode(accessCase.structure()->storedPrototype());
+            break;
+#define JSC_CASE_REGEXP_FLAG(key, name, lowerCaseName, index) \
+        case RegExp##name##Intrinsic: \
+            result->u.s4.m_intrinsicData = static_cast<uint16_t>(Yarr::Flags::name); \
+            break;
+            JSC_REGEXP_FLAGS(JSC_CASE_REGEXP_FLAG)
+#undef JSC_CASE_REGEXP_FLAG
+        default:
+            result->u.s4.m_intrinsicData = 0;
+            break;
+        }
+        break;
+    }
     case AccessCase::CheckPrivateBrand: {
         break;
     }
     default:
         break;
+    }
+
+    if (auto* polyProtoAccessChain = accessCase.polyProtoAccessChain()) {
+        ASSERT(accessCase.m_type == AccessCase::Load
+            || accessCase.m_type == AccessCase::GetGetter
+            || accessCase.m_type == AccessCase::Miss
+            || accessCase.m_type == AccessCase::Getter
+            || accessCase.m_type == AccessCase::Transition
+            || accessCase.m_type == AccessCase::Setter
+            || accessCase.m_type == AccessCase::InHit
+            || accessCase.m_type == AccessCase::InMiss);
+        auto chain = polyProtoAccessChain->chain().span();
+        result->u.s2.m_polyProtoAccessChainEnd = std::to_address(chain.end());
+        result->u.s2.m_polyProtoAccessChainLength = chain.size();
     }
 
     return result;

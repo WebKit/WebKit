@@ -31,6 +31,7 @@
 
 #include <JavaScriptCore/FPRInfo.h>
 #include <JavaScriptCore/RegisterSet.h>
+#include <optional>
 
 namespace JSC {
 
@@ -50,9 +51,13 @@ public:
     
     template<typename BankInfo>
     NODELETE typename BankInfo::RegisterType allocateScratch();
+    template<typename BankInfo>
+    NODELETE std::optional<typename BankInfo::RegisterType> tryAllocateScratch();
     
     NODELETE GPRReg allocateScratchGPR();
     NODELETE FPRReg allocateScratchFPR();
+    NODELETE GPRReg tryAllocateScratchGPR();
+    NODELETE FPRReg tryAllocateScratchFPR();
     
     bool didReuseRegisters() const
     {

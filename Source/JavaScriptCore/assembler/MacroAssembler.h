@@ -116,6 +116,32 @@ public:
         return numberOfRegisters() + numberOfFPRegisters();
     }
 
+    static constexpr bool isCalleeSaved(RegisterID reg)
+    {
+        switch (reg) {
+#define CASE_GP_REGISTER(id, name, isReserved, calleeSaved) \
+        case RegisterNames::id: \
+            return calleeSaved;
+            FOR_EACH_GP_REGISTER(CASE_GP_REGISTER)
+#undef CASE_GP_REGISTER
+        default:
+            return false;
+        }
+    }
+
+    static constexpr bool isCalleeSaved(FPRegisterID reg)
+    {
+        switch (reg) {
+#define CASE_FP_REGISTER(id, name, isReserved, calleeSaved) \
+        case RegisterNames::id: \
+            return calleeSaved;
+            FOR_EACH_FP_REGISTER(CASE_FP_REGISTER)
+#undef CASE_FP_REGISTER
+        default:
+            return false;
+        }
+    }
+
     DEFINE_PTR_FUNC(moveConditionallyTest)
 
     using MacroAssemblerBase::pop;
