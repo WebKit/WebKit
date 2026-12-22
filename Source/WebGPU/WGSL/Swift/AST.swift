@@ -529,6 +529,7 @@ final class ASTCallExpressionData {
     var resolvedTarget: String = ""
     var isConstructor: Bool = false
     var visibility: ShaderStageSet = .all
+    var validationFunction: WGSLValidationFunction? = nil
 
     init(target: ASTExpression, arguments: [ASTExpression]) {
         self.target = target
@@ -581,6 +582,7 @@ final class ASTCallExpressionData {
         copy.resolvedTarget = resolvedTarget
         copy.isConstructor = isConstructor
         copy.visibility = visibility
+        copy.validationFunction = validationFunction
         return copy
     }
 }

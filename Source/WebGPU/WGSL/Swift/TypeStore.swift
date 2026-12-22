@@ -565,8 +565,12 @@ private let wgslThreadTablesDictionaryKey = "com.apple.WebGPU.WGSLThreadTables"
 final class WGSLThreadTables {
     private var inUse: Bool = false
     let builtinTypes: TypeStore
+    let overloads: ExactStringMap<OverloadedDeclaration>
+    let binaryOverloads: [OverloadedDeclaration?]
+    let unaryOverloads: [OverloadedDeclaration?]
     var scratchTokens = ContiguousArray<Token>()
     var scratchIdentifiers: [ExactString] = []
+    var scratchTypeConstArgs: [ConstantValue] = []
     var scratchGlobalSortNodes = ContiguousArray<GlobalSortNode>()
     var scratchGlobalSortSmallHashes = ContiguousArray<UInt64>()
     var scratchGlobalSortSmallNames = ContiguousArray<ExactString>()
@@ -580,6 +584,26 @@ final class WGSLThreadTables {
     private init() {
         let ts = TypeStore(constructSharedBuiltins: true)
         self.builtinTypes = ts
+        let ovDict = OverloadedOperationsTable.build(types: ts)
+        let ov = ExactStringMap(ovDict)
+        self.overloads = ov
+        let binOps: [ASTBinaryOperation] = [
+            .add, .subtract, .multiply, .divide, .modulo,
+            .and, .or, .xor, .leftShift, .rightShift,
+            .equal, .notEqual, .greaterThan, .greaterEqual,
+            .lessThan, .lessEqual, .shortCircuitAnd, .shortCircuitOr,
+        ]
+        var binArr = [OverloadedDeclaration?](repeating: nil, count: binOps.count)
+        for op in binOps {
+            binArr[Int(op.rawValue)] = ov[ExactString(op.operatorName)]
+        }
+        self.binaryOverloads = binArr
+        let unOps: [ASTUnaryOperation] = [.addressOf, .complement, .dereference, .negate, .not]
+        var unArr = [OverloadedDeclaration?](repeating: nil, count: unOps.count)
+        for op in unOps {
+            unArr[Int(op.rawValue)] = ov[ExactString(op.operatorName)]
+        }
+        self.unaryOverloads = unArr
         self.scratchTokens.reserveCapacity(128)
         self.scratchIdentifiers.reserveCapacity(64)
         self.scratchGlobalSortNodes.reserveCapacity(16)
@@ -619,6 +643,9 @@ final class WGSLThreadTables {
         }
         if !scratchIdentifiers.isEmpty {
             scratchIdentifiers.removeAll(keepingCapacity: scratchIdentifiers.capacity <= 4096)
+        }
+        if !scratchTypeConstArgs.isEmpty {
+            scratchTypeConstArgs.removeAll(keepingCapacity: true)
         }
         if !scratchGlobalSortNodes.isEmpty {
             scratchGlobalSortNodes.removeAll(keepingCapacity: scratchGlobalSortNodes.capacity <= 512)

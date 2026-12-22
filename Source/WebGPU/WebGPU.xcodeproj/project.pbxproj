@@ -229,7 +229,6 @@
 		9728B36E2BB5B31E00A8DA23 /* libicucore.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 1CEBD8302716CB3800A5254D /* libicucore.tbd */; };
 		9728B36F2BB5B32500A8DA23 /* libicucore.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 1CEBD8302716CB3800A5254D /* libicucore.tbd */; };
 		9728B3702BB5B53D00A8DA23 /* libicucore.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 1CEBD8302716CB3800A5254D /* libicucore.tbd */; };
-		97296766299C09BC001C8BD4 /* TypeDeclarations.rb in Sources */ = {isa = PBXBuildFile; fileRef = 97296765299C09B0001C8BD4 /* TypeDeclarations.rb */; };
 		973F784729C8A78200166C66 /* Pipeline.h in Headers */ = {isa = PBXBuildFile; fileRef = 973F784529C8A78200166C66 /* Pipeline.h */; };
 		973F784829C8A78200166C66 /* Pipeline.mm in Sources */ = {isa = PBXBuildFile; fileRef = 973F784629C8A78200166C66 /* Pipeline.mm */; };
 		9776BE732992A236002D6D93 /* Overload.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9776BE712992A236002D6D93 /* Overload.cpp */; };
@@ -312,27 +311,15 @@
 		F1000001202600000000000A /* TypeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000A /* TypeStore.swift */; };
 		F1000001202600000000000B /* Constraints.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000B /* Constraints.swift */; };
 		F1000001202600000000000C /* ConstantValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000C /* ConstantValue.swift */; };
+		F1000001202600000000000D /* ConstantFunctions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000D /* ConstantFunctions.swift */; };
+		F1000001202600000000000E /* Overload.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000E /* Overload.swift */; };
 		F1000001202600000000000F /* GlobalSorting.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000F /* GlobalSorting.swift */; };
 		F10000012026000000000011 /* CallGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000011 /* CallGraph.swift */; };
+		F1000001202600000000001A /* Evaluate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000001A /* Evaluate.swift */; };
+		F1000001202600000000001F /* TypeOverloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000001F /* TypeOverloads.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
-		9729675F299BF1BE001C8BD4 /* PBXBuildRule */ = {
-			isa = PBXBuildRule;
-			compilerSpec = com.apple.compilers.proxy.script;
-			filePatterns = "*.rb";
-			fileType = pattern.proxy;
-			inputFiles = (
-				"$(SRCROOT)/WGSL/generator/main.rb",
-			);
-			isEditable = 1;
-			outputFiles = (
-				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WGSL/TypeDeclarations.h",
-				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WGSL/TypeOverloads.h",
-			);
-			runOncePerArchitecture = 0;
-			script = "/usr/bin/env ruby \"${SCRIPT_INPUT_FILE_0}\" \"${INPUT_FILE_PATH}\" \"${SCRIPT_OUTPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_1}\"\n";
-		};
 		DDE748762F7B28F4008013AB /* PBXBuildRule */ = {
 			isa = PBXBuildRule;
 			compilerSpec = com.apple.compilers.proxy.script;
@@ -741,8 +728,12 @@
 		F1000002202600000000000A /* TypeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeStore.swift; sourceTree = "<group>"; };
 		F1000002202600000000000B /* Constraints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constraints.swift; sourceTree = "<group>"; };
 		F1000002202600000000000C /* ConstantValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConstantValue.swift; sourceTree = "<group>"; };
+		F1000002202600000000000D /* ConstantFunctions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConstantFunctions.swift; sourceTree = "<group>"; };
+		F1000002202600000000000E /* Overload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overload.swift; sourceTree = "<group>"; };
 		F1000002202600000000000F /* GlobalSorting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalSorting.swift; sourceTree = "<group>"; };
 		F10000022026000000000011 /* CallGraph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallGraph.swift; sourceTree = "<group>"; };
+		F1000002202600000000001A /* Evaluate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Evaluate.swift; sourceTree = "<group>"; };
+		F1000002202600000000001F /* TypeOverloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TypeOverloads.swift; path = DerivedSources/WGSL/TypeOverloads.swift; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1217,10 +1208,13 @@
 			children = (
 				F10000022026000000000007 /* AST.swift */,
 				F10000022026000000000011 /* CallGraph.swift */,
+				F1000002202600000000000D /* ConstantFunctions.swift */,
 				F1000002202600000000000C /* ConstantValue.swift */,
 				F1000002202600000000000B /* Constraints.swift */,
+				F1000002202600000000001A /* Evaluate.swift */,
 				F1000002202600000000000F /* GlobalSorting.swift */,
 				F10000022026000000000006 /* Lexer.swift */,
+				F1000002202600000000000E /* Overload.swift */,
 				F10000022026000000000008 /* Parser.swift */,
 				F10000022026000000000005 /* Token.swift */,
 				F10000022026000000000009 /* Types.swift */,
@@ -1454,12 +1448,12 @@
 			buildConfigurationList = 1CEBD7F32716B2CC00A5254D /* Build configuration list for PBXNativeTarget "WGSL" */;
 			buildPhases = (
 				DD05A35B27BF09B60096EFAB /* Product Dependencies */,
+				F10000042026000000000001 /* Generate WGSL Types */,
 				1CEBD7EE2716B2CC00A5254D /* Headers */,
 				1CEBD7EF2716B2CC00A5254D /* Sources */,
 				1CEBD7F02716B2CC00A5254D /* Frameworks */,
 			);
 			buildRules = (
-				9729675F299BF1BE001C8BD4 /* PBXBuildRule */,
 			);
 			dependencies = (
 			);
@@ -1611,6 +1605,29 @@
 			shellPath = /bin/sh;
 			shellScript = "if [ -f \"${SCRIPT_INPUT_FILE_0}\" ]\nthen \"${SCRIPT_INPUT_FILE_0}\" \"${BUILT_PRODUCTS_DIR}/${EXECUTABLE_PATH}\" -framework JavaScriptCore\nfi && touch \"${DERIVED_FILES_DIR}/audit-spi.d\"\n";
 		};
+		F10000042026000000000001 /* Generate WGSL Types */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/WGSL/generator/main.rb",
+				"$(SRCROOT)/WGSL/TypeDeclarations.rb",
+			);
+			name = "Generate WGSL Types";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WGSL/TypeDeclarations.h",
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WGSL/TypeOverloads.h",
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WGSL/TypeOverloads.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "mkdir -p \"${BUILT_PRODUCTS_DIR}/DerivedSources/WGSL\"\n/usr/bin/env ruby \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_INPUT_FILE_1}\" \"${SCRIPT_OUTPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_1}\" \"${SCRIPT_OUTPUT_FILE_2}\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -1734,11 +1751,13 @@
 				F10000012026000000000011 /* CallGraph.swift in Sources */,
 				339B7B1E27D816270072BF9A /* CompilationMessage.cpp in Sources */,
 				977F5AC12B73057700D05129 /* CompilationScope.cpp in Sources */,
+				F1000001202600000000000D /* ConstantFunctions.swift in Sources */,
 				97E21C972A2512F7009CEB0E /* ConstantValue.cpp in Sources */,
 				F1000001202600000000000C /* ConstantValue.swift in Sources */,
 				97C36CFF29F1730100CFB379 /* Constraints.cpp in Sources */,
 				F1000001202600000000000B /* Constraints.swift in Sources */,
 				979240C929769AC00050EA2C /* EntryPointRewriter.cpp in Sources */,
+				F1000001202600000000001A /* Evaluate.swift in Sources */,
 				E00000012026000000000004 /* EvaluationOrderRewriter.cpp in Sources */,
 				979EDBB12A826B2800B4B7D0 /* GlobalSorting.cpp in Sources */,
 				F1000001202600000000000F /* GlobalSorting.swift in Sources */,
@@ -1750,13 +1769,15 @@
 				979240B8297018290050EA2C /* MetalCodeGenerator.cpp in Sources */,
 				979240B9297018290050EA2C /* MetalFunctionWriter.cpp in Sources */,
 				9776BE732992A236002D6D93 /* Overload.cpp in Sources */,
+				F1000001202600000000000E /* Overload.swift in Sources */,
 				339B7B1B27D800090072BF9A /* Parser.cpp in Sources */,
 				F10000012026000000000008 /* Parser.swift in Sources */,
 				97099ACB2ACB2213003B41F8 /* PointerRewriter.cpp in Sources */,
 				338BB2D027B6B61B00E066AB /* Token.cpp in Sources */,
 				F10000012026000000000005 /* Token.swift in Sources */,
 				978A9130298AD3DA00B37E5E /* TypeCheck.cpp in Sources */,
-				97296766299C09BC001C8BD4 /* TypeDeclarations.rb in Sources */,
+				F10000012026000000000010 /* TypeCheck.swift in Sources */,
+				F1000001202600000000001F /* TypeOverloads.swift in Sources */,
 				978A9134298BBFD300B37E5E /* Types.cpp in Sources */,
 				F10000012026000000000009 /* Types.swift in Sources */,
 				978A9138298D40F100B37E5E /* TypeStore.cpp in Sources */,
