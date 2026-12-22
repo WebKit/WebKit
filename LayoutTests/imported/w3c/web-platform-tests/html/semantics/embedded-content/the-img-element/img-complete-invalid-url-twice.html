@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-complete">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<title>Setting two malformed src URLs in the same task</title>
+<script>
+"use strict";
+for (const [first, second] of [["http://malformed:url", "http://["], ["http://malformed:url", "http://malformed:url"]]) {
+  async_test(t => {
+    const img = new Image();
+    let errors = 0;
+    img.onload = t.unreached_func("load event");
+    img.onerror = t.step_func(() => {
+      assert_true(img.complete, "complete in onerror");
+      if (++errors == 1)
+        t.step_timeout(() => { assert_equals(errors, 1, "error event count"); t.done(); }, 200);
+    });
+    img.src = first;
+    img.src = second;
+    assert_false(img.complete, "complete right after setting src");
+  }, `"${first}" then "${second}"`);
+}
+</script>

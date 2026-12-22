@@ -1,0 +1,3 @@
+
+PASS decode() rejects before the error event fires
+

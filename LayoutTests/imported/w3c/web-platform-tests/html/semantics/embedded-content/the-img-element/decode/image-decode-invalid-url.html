@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>HTMLImageElement.prototype.decode() rejects for a malformed src URL</title>
+<link rel=help href="https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-decode">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<script>
+"use strict";
+
+promise_test(t => {
+  const img = new Image();
+  img.src = "http://malformed:url";
+  return promise_rejects_dom(t, "EncodingError", img.decode());
+}, "decode() called synchronously after setting a malformed src URL rejects");
+
+for (const nextSrc of ["", " "]) {
+  promise_test(t => {
+    const img = new Image();
+    img.loading = "lazy";
+    img.src = "http://malformed:url";
+    const promise = img.decode();
+    img.src = nextSrc;
+    return promise_rejects_dom(t, "EncodingError", promise);
+  }, `decode() on a lazy image with a malformed src URL rejects after src changes to "${nextSrc}"`);
+}
+</script>
