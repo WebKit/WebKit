@@ -19,6 +19,8 @@
 #include "config.h"
 #include "SharedBuffer.h"
 
+#include "GBytesDataSegment.h"
+
 #include <wtf/glib/GUniquePtr.h>
 #include <wtf/text/CString.h>
 
@@ -27,7 +29,7 @@
 namespace WebCore {
 
 SharedBuffer::SharedBuffer(GBytes* bytes)
-    : FragmentedSharedBuffer(DataSegment::create(GRefPtr<GBytes>(bytes)))
+    : FragmentedSharedBuffer(GBytesDataSegment::create(GRefPtr<GBytes>(bytes)))
 {
     ASSERT(bytes);
 }

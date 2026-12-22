@@ -79,3 +79,4 @@ platform/graphics/skia/SkiaUtilities.cpp @no-unify
 platform/graphics/skia/TextShaperSkia.cpp
 
 platform/skia/SharedBufferSkia.cpp
+platform/skia/SkDataSegment.cpp

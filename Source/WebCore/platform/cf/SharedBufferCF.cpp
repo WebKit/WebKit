@@ -28,29 +28,16 @@
 #include "config.h"
 #include "SharedBuffer.h"
 
-#include <wtf/OSAllocator.h>
+#include "CFDataSegment.h"
 #include <wtf/cf/TypeCastsCF.h>
 
 namespace WebCore {
 
 SharedBuffer::SharedBuffer(CFDataRef data)
-    : FragmentedSharedBuffer(DataSegment::create(data))
+    : FragmentedSharedBuffer(CFDataSegment::create(data))
 {
     ASSERT(data);
 }
-
-// Using Foundation allows for an even more efficient implementation of this function,
-// so only use this version for non-Foundation.
-#if !USE(FOUNDATION)
-RetainPtr<CFDataRef> SharedBuffer::createCFData() const
-{
-    if (size()) {
-        if (auto* data = std::get_if<RetainPtr<CFDataRef>>(&segments()[0].segment->m_immutableData))
-            return *data;
-    }
-    return adoptCF(CFDataCreate(nullptr, data(), size()));
-}
-#endif
 
 Ref<SharedBuffer> SharedBuffer::create(CFDataRef data)
 {
@@ -59,20 +46,10 @@ Ref<SharedBuffer> SharedBuffer::create(CFDataRef data)
     return adoptRef(*new SharedBuffer(data));
 }
 
-void FragmentedSharedBuffer::hintMemoryNotNeededSoon() const
-{
-    for (const auto& entry : m_segments) {
-        if (entry.segment->hasOneRef()) {
-            if (auto* data = std::get_if<RetainPtr<CFDataRef>>(&entry.segment->m_immutableData))
-                OSAllocator::hintMemoryNotNeededSoon(const_cast<UInt8*>(CFDataGetBytePtr(data->get())), CFDataGetLength(data->get()));
-        }
-    }
-}
-
 void SharedBufferBuilder::append(CFDataRef data)
 {
     if (data)
-        appendDataSegment(DataSegment::create(data));
+        appendDataSegment(CFDataSegment::create(data));
 }
 
 }

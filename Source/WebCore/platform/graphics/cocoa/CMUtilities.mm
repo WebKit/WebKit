@@ -1686,15 +1686,30 @@ Vector<uint8_t> convertParameterSetsCMSampleBufferToAnnexB(CMSampleBufferRef sam
     return annexBBuffer;
 }
 
+// The static analyzer can't see into CMBlockBufferGetDataPointer(), which can't destroy WebKit objects.
+SUPPRESS_NODELETE NODELETE static std::span<const uint8_t> blockBufferSpan(CMBlockBufferRef blockBuffer)
+{
+    return PAL::CMBlockBufferGetDataSpan(blockBuffer);
+}
+
+class CMBlockBufferDataSegment final : public DataSegment {
+public:
+    static Ref<CMBlockBufferDataSegment> create(RetainPtr<CMBlockBufferRef>&& blockBuffer) { return adoptRef(*new CMBlockBufferDataSegment(WTF::move(blockBuffer))); }
+
+    std::span<const uint8_t> span() const LIFETIME_BOUND final { return m_blockBuffer ? blockBufferSpan(m_blockBuffer.get()) : std::span<const uint8_t> { }; }
+
+private:
+    explicit CMBlockBufferDataSegment(RetainPtr<CMBlockBufferRef>&& blockBuffer)
+        : m_blockBuffer(WTF::move(blockBuffer))
+    {
+    }
+
+    const RetainPtr<CMBlockBufferRef> m_blockBuffer;
+};
+
 Ref<SharedBuffer> sharedBufferFromCMBlockBuffer(CMBlockBufferRef blockBuffer)
 {
-    return SharedBuffer::create(DataSegment::Provider {
-        [blockBuffer = ensureContiguousBlockBuffer(blockBuffer)]() -> std::span<const uint8_t> {
-            if (!blockBuffer)
-                return { };
-            return PAL::CMBlockBufferGetDataSpan(blockBuffer.get());
-        }
-    });
+    return SharedBuffer::create(CMBlockBufferDataSegment::create(ensureContiguousBlockBuffer(blockBuffer)));
 }
 
 #if ENABLE(ENCRYPTED_MEDIA) && HAVE(AVCONTENTKEYSESSION)

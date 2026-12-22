@@ -404,9 +404,24 @@ TEST_F(FragmentedSharedBufferTest, extractData)
     EXPECT_GT(original->begin()->segment->size(), 0u);
 }
 
+class UnownedDataSegment final : public DataSegment {
+public:
+    static Ref<UnownedDataSegment> create(std::span<const uint8_t> span) { return adoptRef(*new UnownedDataSegment(span)); }
+
+    std::span<const uint8_t> span() const LIFETIME_BOUND final { return m_span; }
+
+private:
+    explicit UnownedDataSegment(std::span<const uint8_t> span)
+        : m_span(span)
+    {
+    }
+
+    std::span<const uint8_t> m_span;
+};
+
 TEST_F(FragmentedSharedBufferTest, isSpanWithinBounds)
 {
-    // Use a Provider-backed SharedBuffer so the underlying data lives in our
+    // Use a segment that does not own its data, so the underlying data lives in our
     // controlled allocation, allowing safe pointer arithmetic to construct
     // out-of-bounds spans for testing.
     Vector<uint8_t> backing(FillWith { }, 200, 'x');
@@ -414,9 +429,7 @@ TEST_F(FragmentedSharedBufferTest, isSpanWithinBounds)
     constexpr size_t bufferOffset = 50;
     constexpr size_t bufferSize = 100;
     auto bufferDataSpan = std::span<const uint8_t>(base + bufferOffset, bufferSize);
-    auto buffer = SharedBuffer::create(DataSegment::Provider {
-        [bufferDataSpan]() { return bufferDataSpan; }
-    });
+    auto buffer = SharedBuffer::create(UnownedDataSegment::create(bufferDataSpan));
     auto bufferSpan = buffer->span();
     ASSERT_EQ(bufferSpan.data(), base + bufferOffset);
     ASSERT_EQ(bufferSpan.size(), bufferSize);

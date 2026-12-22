@@ -224,7 +224,6 @@ platform/audio/cocoa/CARingBuffer.cpp
 platform/audio/cocoa/FFTFrameCocoa.cpp
 [ iOS ] platform/audio/ios/AudioSessionIOS.mm
 [ macOS ] platform/audio/mac/SharedRoutingArbitrator.mm
-platform/cf/SharedBufferCF.cpp
 platform/cocoa/PasteboardCocoa.mm
 platform/cocoa/PlaybackSessionModelMediaElement.mm
 platform/cocoa/SharedBufferCocoa.mm

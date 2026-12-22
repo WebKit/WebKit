@@ -38,19 +38,11 @@
 #include <wtf/text/StringBuilder.h>
 #include <wtf/unicode/UTF8Conversion.h>
 
-#if USE(CF)
-#include <wtf/cf/VectorCF.h>
-#endif
-
-#if USE(GLIB)
-#include <wtf/glib/GSpanExtras.h>
-#endif
-
-#if USE(SKIA)
-#include "SkiaSpanExtras.h"
-#endif
-
 static constexpr size_t minimumPageSize = WebCore::FragmentedSharedBuffer::minimumSharedMemoryIPCSize;
+#if USE(GSTREAMER)
+#include "GstMappedOwnedBufferDataSegment.h"
+#endif
+
 #if USE(UNIX_DOMAIN_SOCKETS)
 static constexpr bool useUnixDomainSockets = true;
 #else
@@ -155,12 +147,12 @@ auto FragmentedSharedBuffer::takeIPCData(RefPtr<FragmentedSharedBuffer>& buffer)
     if (useUnixDomainSockets || !buffer || !is<SharedBuffer>(*buffer) || buffer->size() < minimumPageSize || !buffer->hasOneRef() || buffer->segmentsCount() != 1 || !buffer->m_segments[0].segment->hasOneRef())
         return { };
 
-    auto* sharedMemorySegment = std::get_if<DataSegment::SharedMemorySegment>(&buffer->m_segments[0].segment->m_immutableData);
-    if (!sharedMemorySegment || sharedMemorySegment->size != sharedMemorySegment->memory->size() || !sharedMemorySegment->memory->hasOneRef())
+    auto transferableMemory = protect(buffer->m_segments[0].segment)->transferableSharedMemory();
+    if (!transferableMemory)
         return { };
 
-    RefPtr<SharedMemory> memory = sharedMemorySegment->memory.ptr();
-    auto ledger = sharedMemorySegment->ledger;
+    RefPtr<SharedMemory> memory = WTF::move(transferableMemory->memory);
+    auto ledger = transferableMemory->ledger;
     buffer = nullptr;
     if (auto handle = SharedMemory::tryDonate(memory, ledger)) [[likely]]
         return IPCData { WTF::move(handle) };
@@ -183,8 +175,11 @@ Vector<uint8_t> FragmentedSharedBuffer::takeData()
         return { };
 
     Vector<uint8_t> combinedData;
-    if (segmentsCount() == 1 && std::holds_alternative<Vector<uint8_t>>(m_segments[0].segment->m_immutableData) && m_segments[0].segment->hasOneRef())
-        combinedData = std::exchange(std::get<Vector<uint8_t>>(const_cast<DataSegment&>(m_segments[0].segment.get()).m_immutableData), Vector<uint8_t>());
+    std::optional<Vector<uint8_t>> takenVector;
+    if (segmentsCount() == 1 && m_segments[0].segment->hasOneRef())
+        takenVector = protect(const_cast<DataSegment&>(m_segments[0].segment.get()))->takeVector();
+    if (takenVector)
+        combinedData = WTF::move(*takenVector);
     else
         combinedData = combineSegmentsData(m_segments, m_size);
 
@@ -279,15 +274,6 @@ void FragmentedSharedBuffer::forEachSegment(NOESCAPE const Function<void(std::sp
     auto segments = m_segments;
     for (auto& segment : segments)
         segment.segment->iterate(apply);
-}
-
-void DataSegment::iterate(NOESCAPE const Function<void(std::span<const uint8_t>)>& apply) const
-{
-#if USE(FOUNDATION)
-    if (auto* data = std::get_if<RetainPtr<CFDataRef>>(&m_immutableData))
-        return iterate(data->get(), apply);
-#endif
-    apply(span());
 }
 
 void FragmentedSharedBuffer::forEachSegmentAsSharedBuffer(NOESCAPE const Function<void(Ref<SharedBuffer>&&)>& apply) const
@@ -415,11 +401,13 @@ bool FragmentedSharedBuffer::internallyConsistent(size_t size, const DataSegment
 }
 #endif // ASSERT_ENABLED
 
-#if !USE(CF)
 void FragmentedSharedBuffer::hintMemoryNotNeededSoon() const
 {
+    for (const auto& entry : m_segments) {
+        if (entry.segment->hasOneRef())
+            protect(entry.segment)->hintMemoryNotNeededSoon();
+    }
 }
-#endif
 
 bool FragmentedSharedBuffer::operator==(const FragmentedSharedBuffer& other) const
 {
@@ -485,22 +473,17 @@ SharedBuffer::SharedBuffer(Ref<const DataSegment>&& segment)
 }
 
 SharedBuffer::SharedBuffer(FileSystem::MappedFileData&& fileData)
-    : FragmentedSharedBuffer(DataSegment::create(WTF::move(fileData)))
-{
-}
-
-SharedBuffer::SharedBuffer(DataSegment::Provider&& provider)
-    : FragmentedSharedBuffer(DataSegment::create(WTF::move(provider)))
+    : FragmentedSharedBuffer(MappedFileDataSegment::create(WTF::move(fileData)))
 {
 }
 
 SharedBuffer::SharedBuffer(std::span<const uint8_t> data)
-    : FragmentedSharedBuffer(DataSegment::create(data))
+    : FragmentedSharedBuffer(VectorDataSegment::create(data))
 {
 }
 
 SharedBuffer::SharedBuffer(Vector<uint8_t>&& data)
-    : FragmentedSharedBuffer(DataSegment::create(WTF::move(data)))
+    : FragmentedSharedBuffer(VectorDataSegment::create(WTF::move(data)))
 {
 }
 
@@ -511,7 +494,7 @@ Ref<SharedBuffer> SharedBuffer::create(GstMappedOwnedBuffer& mappedBuffer)
 }
 
 SharedBuffer::SharedBuffer(GstMappedOwnedBuffer& mappedBuffer)
-    : FragmentedSharedBuffer(DataSegment::create(&mappedBuffer))
+    : FragmentedSharedBuffer(GstMappedOwnedBufferDataSegment::create(&mappedBuffer))
 {
 }
 #endif
@@ -547,135 +530,83 @@ WTF::Persistence::Decoder SharedBuffer::decoder() const
     return { span() };
 }
 
-Ref<DataSegment> DataSegment::create(Vector<uint8_t>&& data)
+DataSegment::DataSegment() = default;
+
+auto DataSegment::transferableSharedMemory() const -> std::optional<TransferableSharedMemory>
+{
+    return std::nullopt;
+}
+
+Ref<VectorDataSegment> VectorDataSegment::create(Vector<uint8_t>&& data)
 {
     data.shrinkToFit();
-    return adoptRef(*new DataSegment(WTF::move(data)));
+    return adoptRef(*new VectorDataSegment(WTF::move(data)));
 }
 
-DataSegment::DataSegment(Vector<uint8_t>&& data)
-    : m_immutableData(WTF::move(data))
+VectorDataSegment::VectorDataSegment(Vector<uint8_t>&& data)
+    : m_data(WTF::move(data))
 {
 }
 
-#if USE(CF)
-Ref<DataSegment> DataSegment::create(RetainPtr<CFDataRef>&& data)
+Ref<MappedFileDataSegment> MappedFileDataSegment::create(FileSystem::MappedFileData&& data)
 {
-    return adoptRef(*new DataSegment(WTF::move(data)));
+    return adoptRef(*new MappedFileDataSegment(WTF::move(data)));
 }
 
-DataSegment::DataSegment(RetainPtr<CFDataRef>&& data)
-    : m_immutableData(WTF::move(data))
-{
-}
-#endif
-
-#if USE(GLIB)
-Ref<DataSegment> DataSegment::create(GRefPtr<GBytes>&& data)
-{
-    return adoptRef(*new DataSegment(WTF::move(data)));
-}
-
-DataSegment::DataSegment(GRefPtr<GBytes>&& data)
-    : m_immutableData(WTF::move(data))
-{
-}
-#endif
-
-#if USE(GSTREAMER)
-Ref<DataSegment> DataSegment::create(RefPtr<GstMappedOwnedBuffer>&& data)
-{
-    return adoptRef(*new DataSegment(WTF::move(data)));
-}
-
-DataSegment::DataSegment(RefPtr<GstMappedOwnedBuffer>&& data)
-    : m_immutableData(WTF::move(data))
-{
-}
-#endif
-
-#if USE(SKIA)
-Ref<DataSegment> DataSegment::create(sk_sp<SkData>&& data)
-{
-    return adoptRef(*new DataSegment(WTF::move(data)));
-}
-
-DataSegment::DataSegment(sk_sp<SkData>&& data)
-    : m_immutableData(WTF::move(data))
-{
-}
-#endif
-
-Ref<DataSegment> DataSegment::create(FileSystem::MappedFileData&& data)
-{
-    return adoptRef(*new DataSegment(WTF::move(data)));
-}
-
-DataSegment::DataSegment(FileSystem::MappedFileData&& data)
-    : m_immutableData(WTF::move(data))
+MappedFileDataSegment::MappedFileDataSegment(FileSystem::MappedFileData&& data)
+    : m_data(WTF::move(data))
 {
 }
 
-Ref<DataSegment> DataSegment::create(Provider&& provider)
+// The static analyzer can't see through the Gigacage caging in ArrayBufferContents::span(), which doesn't destroy
+// any WebKit object.
+SUPPRESS_NODELETE NODELETE static std::span<const uint8_t> arrayBufferContentsSpan(const JSC::ArrayBufferContents& contents)
 {
-    return adoptRef(*new DataSegment(WTF::move(provider)));
+    return contents.span();
 }
 
-DataSegment::DataSegment(Provider&& provider)
-    : m_immutableData(WTF::move(provider))
+Ref<ArrayBufferContentsDataSegment> ArrayBufferContentsDataSegment::create(std::unique_ptr<JSC::ArrayBufferContents>&& data)
 {
+    return adoptRef(*new ArrayBufferContentsDataSegment(WTF::move(data)));
 }
 
-Ref<DataSegment> DataSegment::create(std::unique_ptr<JSC::ArrayBufferContents>&& data)
-{
-    return adoptRef(*new DataSegment(WTF::move(data)));
-}
-
-DataSegment::DataSegment(std::unique_ptr<JSC::ArrayBufferContents>&& data)
-    : m_immutableData(WTF::move(data))
+ArrayBufferContentsDataSegment::ArrayBufferContentsDataSegment(std::unique_ptr<JSC::ArrayBufferContents>&& data)
+    : m_data(WTF::move(data))
 {
 }
 
-Ref<DataSegment> DataSegment::create(Ref<SharedMemory>&& memory, size_t size, std::optional<MemoryLedger> ledger)
+ArrayBufferContentsDataSegment::~ArrayBufferContentsDataSegment() = default;
+
+std::span<const uint8_t> ArrayBufferContentsDataSegment::span() const LIFETIME_BOUND
+{
+    return arrayBufferContentsSpan(*m_data);
+}
+
+Ref<SharedMemoryDataSegment> SharedMemoryDataSegment::create(Ref<SharedMemory>&& memory, size_t size, std::optional<MemoryLedger> ledger)
 {
     ASSERT(size <= memory->size());
-    return adoptRef(*new DataSegment(SharedMemorySegment { WTF::move(memory), size, ledger }));
+    return adoptRef(*new SharedMemoryDataSegment(WTF::move(memory), size, ledger));
 }
 
-DataSegment::DataSegment(SharedMemorySegment&& segment)
-    : m_immutableData(WTF::move(segment))
+SharedMemoryDataSegment::SharedMemoryDataSegment(Ref<SharedMemory>&& memory, size_t size, std::optional<MemoryLedger> ledger)
+    : m_memory(WTF::move(memory))
+    , m_size(size)
+    , m_ledger(ledger)
 {
 }
 
-DataSegment::~DataSegment() = default;
+SharedMemoryDataSegment::~SharedMemoryDataSegment() = default;
 
-std::span<const uint8_t> DataSegment::span() const LIFETIME_BOUND
+std::span<const uint8_t> SharedMemoryDataSegment::span() const LIFETIME_BOUND
 {
-    auto visitor = WTF::makeVisitor(
-        [](const Vector<uint8_t>& data) { return data.span(); },
-#if USE(CF)
-        [](const RetainPtr<CFDataRef>& data) { return WTF::span(data.get()); },
-#endif
-#if USE(GLIB)
-        [](const GRefPtr<GBytes>& data) -> std::span<const uint8_t> { return WTF::span(data); },
-#endif
-#if USE(GSTREAMER)
-        [](const RefPtr<GstMappedOwnedBuffer>& data) -> std::span<const uint8_t> { return data->span<uint8_t>(); },
-#endif
-#if USE(SKIA)
-        [](const sk_sp<SkData>& data) -> std::span<const uint8_t> { return WebCore::span(data); },
-#endif
-        [](const FileSystem::MappedFileData& data) { return data.span(); },
-        [](const Provider& provider) { return provider.span(); },
-        [](const std::unique_ptr<JSC::ArrayBufferContents>& data) { return data->span(); },
-        [](const SharedMemorySegment& segment) { return segment.memory->span().first(segment.size); }
-    );
-    return WTF::visit(visitor, m_immutableData);
+    return m_memory->span().first(m_size);
 }
 
-bool DataSegment::containsMappedFileData() const
+auto SharedMemoryDataSegment::transferableSharedMemory() const -> std::optional<TransferableSharedMemory>
 {
-    return std::holds_alternative<FileSystem::MappedFileData>(m_immutableData);
+    if (m_size != m_memory->size() || !m_memory->hasOneRef())
+        return std::nullopt;
+    return TransferableSharedMemory { m_memory, m_ledger };
 }
 
 RefPtr<ArrayBuffer> SharedBufferBuilder::tryCreateArrayBuffer() const
@@ -752,20 +683,20 @@ void SharedBufferBuilder::append(const FragmentedSharedBuffer& data)
 void SharedBufferBuilder::append(std::span<const uint8_t> data)
 {
     if (data.size())
-        appendDataSegment(DataSegment::create(data));
+        appendDataSegment(VectorDataSegment::create(data));
 }
 
 void SharedBufferBuilder::append(Vector<uint8_t>&& data)
 {
     if (data.size())
-        appendDataSegment(DataSegment::create(WTF::move(data)));
+        appendDataSegment(VectorDataSegment::create(WTF::move(data)));
 }
 
 void SharedBufferBuilder::appendSpans(const Vector<std::span<const uint8_t>>& spans)
 {
     m_state = State::Stale;
     m_segments.appendContainerWithMapping(spans, [&](auto& span) {
-        SharedBuffer::DataSegmentVectorEntry entry { m_size, DataSegment::create(span) };
+        SharedBuffer::DataSegmentVectorEntry entry { m_size, VectorDataSegment::create(span) };
         m_size += span.size();
         return entry;
     });
@@ -819,11 +750,28 @@ SharedBufferDataView::SharedBufferDataView(const SharedBufferDataView& other, si
 {
 }
 
+class DataSegmentSubrange final : public DataSegment {
+public:
+    static Ref<DataSegmentSubrange> create(Ref<const DataSegment>&& segment, size_t offset, size_t size) { return adoptRef(*new DataSegmentSubrange(WTF::move(segment), offset, size)); }
+
+    std::span<const uint8_t> span() const LIFETIME_BOUND final { return m_segment->span().subspan(m_offset, m_size); }
+
+private:
+    DataSegmentSubrange(Ref<const DataSegment>&& segment, size_t offset, size_t size)
+        : m_segment(WTF::move(segment))
+        , m_offset(offset)
+        , m_size(size)
+    {
+    }
+
+    const Ref<const DataSegment> m_segment;
+    size_t m_offset;
+    size_t m_size;
+};
+
 Ref<SharedBuffer> SharedBufferDataView::createSharedBuffer() const
 {
-    return SharedBuffer::create(DataSegment::Provider {
-        [segment = m_segment, data = span()]() { return data; }
-    });
+    return SharedBuffer::create(DataSegmentSubrange::create(m_segment.copyRef(), m_positionWithinSegment, size()));
 }
 
 RefPtr<SharedBuffer> utf8Buffer(const String& string)

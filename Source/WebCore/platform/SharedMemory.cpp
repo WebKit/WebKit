@@ -69,7 +69,7 @@ RefPtr<SharedMemory> SharedMemory::copyBuffer(const FragmentedSharedBuffer& buff
 
 Ref<SharedBuffer> SharedMemory::createSharedBuffer(size_t dataSize, std::optional<MemoryLedger> ledger) const
 {
-    Ref<const DataSegment> segment = DataSegment::create(Ref { const_cast<SharedMemory&>(*this) }, dataSize, ledger);
+    Ref<const DataSegment> segment = SharedMemoryDataSegment::create(Ref { const_cast<SharedMemory&>(*this) }, dataSize, ledger);
     return SharedBuffer::create(WTF::move(segment));
 }
 

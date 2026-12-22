@@ -40,11 +40,24 @@ ShareableResourceHandle::ShareableResourceHandle(SharedMemory::Handle&& handle, 
 {
 }
 
+class ShareableResourceDataSegment final : public DataSegment {
+public:
+    static Ref<ShareableResourceDataSegment> create(Ref<ShareableResource>&& resource) { return adoptRef(*new ShareableResourceDataSegment(WTF::move(resource))); }
+
+    std::span<const uint8_t> span() const LIFETIME_BOUND final { return m_resource->span(); }
+
+private:
+    explicit ShareableResourceDataSegment(Ref<ShareableResource>&& resource)
+        : m_resource(WTF::move(resource))
+    {
+    }
+
+    const Ref<ShareableResource> m_resource;
+};
+
 RefPtr<SharedBuffer> ShareableResource::wrapInSharedBuffer()
 {
-    return SharedBuffer::create(DataSegment::Provider {
-        [self = Ref { *this }]() { return self->span(); }
-    });
+    return SharedBuffer::create(ShareableResourceDataSegment::create(*this));
 }
 
 RefPtr<SharedBuffer> ShareableResourceHandle::tryWrapInSharedBuffer() &&

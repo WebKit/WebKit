@@ -26,10 +26,12 @@
 #include "config.h"
 #include "SharedBuffer.h"
 
+#include "SkDataSegment.h"
+
 namespace WebCore {
 
 SharedBuffer::SharedBuffer(sk_sp<SkData>&& data)
-    : FragmentedSharedBuffer(DataSegment::create(WTF::move(data)))
+    : FragmentedSharedBuffer(SkDataSegment::create(WTF::move(data)))
 {
 }
 

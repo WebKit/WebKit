@@ -42,6 +42,7 @@ platform/graphics/gstreamer/GStreamerSinksWorkarounds.cpp
 platform/graphics/gstreamer/GStreamerVideoFrameConverter.cpp
 platform/graphics/gstreamer/GStreamerVideoSinkCommon.cpp
 platform/graphics/gstreamer/GstAllocatorFastMalloc.cpp
+platform/graphics/gstreamer/GstMappedOwnedBufferDataSegment.cpp
 platform/graphics/gstreamer/ImageDecoderGStreamer.cpp
 platform/graphics/gstreamer/ImageGStreamerSkia.cpp
 platform/graphics/gstreamer/InbandTextTrackPrivateGStreamer.cpp

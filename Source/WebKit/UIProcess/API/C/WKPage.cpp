@@ -263,14 +263,14 @@ void WKPageLoadFileWithUserData(WKPageRef pageRef, WKURLRef fileURL, WKURLRef re
 void WKPageLoadData(WKPageRef pageRef, WKDataRef dataRef, WKStringRef MIMETypeRef, WKStringRef encodingRef, WKURLRef baseURLRef)
 {
     CRASH_IF_SUSPENDED;
-    // FIXME: Use WebCore::DataSegment::Provider to remove this unnecessary copy.
+    // FIXME: Use a WebCore::DataSegment subclass that refers to the data to remove this unnecessary copy.
     protect(toImpl(pageRef))->loadData(WebCore::SharedBuffer::create(toImpl(dataRef)->span()), toWTFString(MIMETypeRef), toWTFString(encodingRef), toWTFString(baseURLRef));
 }
 
 void WKPageLoadDataWithUserData(WKPageRef pageRef, WKDataRef dataRef, WKStringRef MIMETypeRef, WKStringRef encodingRef, WKURLRef baseURLRef, WKTypeRef userDataRef)
 {
     CRASH_IF_SUSPENDED;
-    // FIXME: Use WebCore::DataSegment::Provider to remove this unnecessary copy.
+    // FIXME: Use a WebCore::DataSegment subclass that refers to the data to remove this unnecessary copy.
     protect(toImpl(pageRef))->loadData(WebCore::SharedBuffer::create(toImpl(dataRef)->span()), toWTFString(MIMETypeRef), toWTFString(encodingRef), toWTFString(baseURLRef), protect(toImpl(userDataRef)).get());
 }
 
@@ -288,17 +288,30 @@ static std::span<const uint8_t> dataFrom(const String& string)
     return asBytes(string.span<Latin1Character>());
 }
 
+class StringDataSegment final : public WebCore::DataSegment {
+public:
+    static Ref<StringDataSegment> create(const String& string) { return adoptRef(*new StringDataSegment(string)); }
+
+    std::span<const uint8_t> span() const LIFETIME_BOUND final { return dataFrom(m_string); }
+
+private:
+    explicit StringDataSegment(const String& string)
+        : m_string(string)
+    {
+    }
+
+    const String m_string;
+};
+
 static Ref<WebCore::DataSegment> dataReferenceFrom(const String& string)
 {
-    return WebCore::DataSegment::create(WebCore::DataSegment::Provider { [span = dataFrom(string)]() {
-        return span;
-    } });
+    return StringDataSegment::create(string);
 }
 
 static void loadString(WKPageRef pageRef, WKStringRef stringRef, const String& mimeType, const String& baseURL, WKTypeRef userDataRef)
 {
     String string = toWTFString(stringRef);
-    // FIXME: Use WebCore::DataSegment::Provider to remove this unnecessary copy.
+    // FIXME: Use a WebCore::DataSegment subclass that refers to the data to remove this unnecessary copy.
     protect(toImpl(pageRef))->loadData(WebCore::SharedBuffer::create(dataFrom(string)), mimeType, encodingOf(string), baseURL, protect(toImpl(userDataRef)).get());
 }
 

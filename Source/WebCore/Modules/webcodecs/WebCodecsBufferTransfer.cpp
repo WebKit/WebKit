@@ -37,7 +37,7 @@ namespace WebCore {
 
 Ref<SharedBuffer> adoptArrayBufferContents(JSC::ArrayBufferContents&& content)
 {
-    Ref<const DataSegment> segment = DataSegment::create(makeUniqueWithoutFastMallocCheck<JSC::ArrayBufferContents>(WTF::move(content)));
+    Ref<const DataSegment> segment = ArrayBufferContentsDataSegment::create(makeUniqueWithoutFastMallocCheck<JSC::ArrayBufferContents>(WTF::move(content)));
     return SharedBuffer::create(WTF::move(segment));
 }
 

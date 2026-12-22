@@ -157,7 +157,7 @@ Ref<DataSegment> BlobRegistryImpl::createDataSegment(Vector<uint8_t>&& movedData
 {
     ASSERT(isMainThread());
 
-    auto data = DataSegment::create(WTF::move(movedData));
+    auto data = VectorDataSegment::create(WTF::move(movedData));
     if (m_fileDirectory.isEmpty())
         return data;
 
@@ -169,7 +169,7 @@ Ref<DataSegment> BlobRegistryImpl::createDataSegment(Vector<uint8_t>&& movedData
         if (!mappedFileData)
             return;
         ASSERT(mappedFileData.size() == data->size());
-        callOnMainThread([blobData = WTF::move(blobData), data = WTF::move(data), newData = DataSegment::create(WTF::move(mappedFileData))]() mutable {
+        callOnMainThread([blobData = WTF::move(blobData), data = WTF::move(data), newData = MappedFileDataSegment::create(WTF::move(mappedFileData))] mutable {
             blobData->replaceData(data.get(), WTF::move(newData));
         });
     });

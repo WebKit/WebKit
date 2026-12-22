@@ -58,6 +58,7 @@
 /* End PBXAggregateTarget section */
 
 /* Begin PBXBuildFile section */
+		4FAA67A47E12BF70669CFBBA /* CFDataSegment.h in Headers */ = {isa = PBXBuildFile; fileRef = 48FD4D3FBF34727C56146D43 /* CFDataSegment.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		34B6CCC60F13AA23BBCDC7D2 /* TaskPriority.h in Headers */ = {isa = PBXBuildFile; fileRef = 1001E771736AA4A1C98FEEC0 /* TaskPriority.h */; };
 		B37D5734449A2CF7D02E4B5A /* RasterDrawingOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 2346E0FF92D1BDEFA870881B /* RasterDrawingOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0E527AEF888254BE1ED24498 /* InspectorObjectIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = DDB320A5233FB9CC6D07408D /* InspectorObjectIdentifier.h */; };
@@ -7849,6 +7850,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		48FD4D3FBF34727C56146D43 /* CFDataSegment.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CFDataSegment.h; sourceTree = "<group>"; };
+		44E1016D93A43D98776437D2 /* CFDataSegment.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CFDataSegment.mm; sourceTree = "<group>"; };
 		007F5A3B4970492C6D055ADA /* WebGLTexImageSourceSizing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebGLTexImageSourceSizing.h; sourceTree = "<group>"; };
 		596EC66841C2F3BBC96D7EE3 /* ApplePayDelegateSessionUpdate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ApplePayDelegateSessionUpdate.h; sourceTree = "<group>"; };
 		5DA6A9774EA3DE873A2EEC58 /* CanvasPrintRecorder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CanvasPrintRecorder.h; sourceTree = "<group>"; };
@@ -35254,6 +35257,8 @@
 			children = (
 				E55450742D11C97500183457 /* AppleVisualEffect.cpp */,
 				E55450522D10D78700183457 /* AppleVisualEffect.h */,
+				48FD4D3FBF34727C56146D43 /* CFDataSegment.h */,
+				44E1016D93A43D98776437D2 /* CFDataSegment.mm */,
 				33883888308047B7007ECDC2 /* CocoaBezierPath.h */,
 				F402822E2D88C9A700F3680B /* CocoaView.h */,
 				0759DC782DB4490F000E276E /* CocoaWritingToolsTypes.h */,
@@ -45412,6 +45417,7 @@
 				CDE3AE1224B4916A00128E7E /* CDMUtilities.h in Headers */,
 				5FA904CA178E61F5004C8A2D /* CertificateInfo.h in Headers */,
 				91B8F0B521953D65000C2B00 /* CertificateSummary.h in Headers */,
+				4FAA67A47E12BF70669CFBBA /* CFDataSegment.h in Headers */,
 				722AF2E627E1D0A10078D997 /* CGContextStateSaver.h in Headers */,
 				1FC40FBA1655CCB90040F29E /* CGSubimageCacheWithTimer.h in Headers */,
 				072954F12C78F40300651E8F /* CGWindowUtilities.h in Headers */,
