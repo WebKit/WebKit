@@ -1,0 +1,20 @@
+Excess width goes to non-zero fixed-width columns; a zero-width fixed column stays at zero.
+
+With no non-zero fixed-width columns, excess width goes to percentage columns, proportionally to percentage.
+
+A zero-width fixed column next to a percentage column: the percentage column takes the excess.
+
+A zero percentage column next to a fixed-width column: the fixed-width column takes the excess.
+
+Only zero-sized columns: excess width is distributed equally.
+
+A zero percentage column element wins over the first-row cell's width.
+
+
+PASS table 1
+PASS table 2
+PASS table 3
+PASS table 4
+PASS table 5
+PASS table 6
+
