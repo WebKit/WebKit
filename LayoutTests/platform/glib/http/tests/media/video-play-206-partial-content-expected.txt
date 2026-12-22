@@ -1,0 +1,7 @@
+
+before seek: currentTime in range [0.5, 1.5] duration=2100 seekable=[0.0-2100.0]
+after seek: currentTime=1200.00 duration=2100 seekable=[0.0-2100.0]
+requests before seek: (no Range)
+requests after seek: bytes=13764514-
+PASS: seek issued Range bytes=13764514- (cl=0)
+
