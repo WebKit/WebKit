@@ -87,10 +87,18 @@ if (SWIFT_REQUIRED)
         list(APPEND WebGPU_SWIFT_INTEROP_SOURCES
             Adapter.mm
             Device.mm
+            ExternalTexture.mm
             HardwareCapabilities.mm
             Instance.mm
+            PresentationContext.mm
+            PresentationContextCoreAnimation.mm
+            PresentationContextIOSurface.mm
             QuerySet.mm
             Sampler.mm
+            Texture.mm
+            TextureView.mm
+            XRProjectionLayer.mm
+            XRSubImage.mm
 
             CAPI/CAPIFutures.mm
         )
@@ -163,10 +171,15 @@ if (SWIFT_REQUIRED)
             ${CMAKE_CURRENT_SOURCE_DIR}/Adapter.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/CAPIFutures.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/Device.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/ExternalTexture.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/HardwareCapabilities.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/Instance.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/PresentationContext.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/QuerySet.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/Sampler.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/Texture.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/TextureView.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/XR.swift
         )
     endif ()
 

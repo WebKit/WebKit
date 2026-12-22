@@ -195,10 +195,15 @@
 		9478714A2C98CECB003DB695 /* Buffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 947871492C98CEC6003DB695 /* Buffer.swift */; };
 		A20000012F00000200000001 /* Sampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000200000002 /* Sampler.swift */; };
 		A20000012F00000300000001 /* QuerySet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000300000002 /* QuerySet.swift */; };
+		A20000012F00000400000001 /* TextureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000400000002 /* TextureView.swift */; };
+		A20000012F00000500000001 /* ExternalTexture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000500000002 /* ExternalTexture.swift */; };
 		A20000012F00000700000001 /* Adapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000700000002 /* Adapter.swift */; };
 		A20000012F00000A00000001 /* HardwareCapabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000A00000002 /* HardwareCapabilities.swift */; };
 		A20000012F00000E00000001 /* Instance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000E00000002 /* Instance.swift */; };
+		A20000012F00000F00000001 /* Texture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000F00000002 /* Texture.swift */; };
 		A20000012F00001200000001 /* Device.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001200000002 /* Device.swift */; };
+		A20000012F00001700000001 /* PresentationContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001700000002 /* PresentationContext.swift */; };
+		A20000012F00001800000001 /* XR.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001800000002 /* XR.swift */; };
 		A20000012F00001900000001 /* CAPIFutures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001900000002 /* CAPIFutures.swift */; };
 		94E02AFC2CF03B580052068F /* Buffer.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C5ACAA5273A426D0095F8D5 /* Buffer.h */; };
 		97099AC12AA60D58003B41F8 /* ASTElaboratedTypeExpression.h in Headers */ = {isa = PBXBuildFile; fileRef = 97099ABE2AA60D58003B41F8 /* ASTElaboratedTypeExpression.h */; };
@@ -589,10 +594,15 @@
 		947871492C98CEC6003DB695 /* Buffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buffer.swift; sourceTree = "<group>"; };
 		A20000012F00000200000002 /* Sampler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sampler.swift; sourceTree = "<group>"; };
 		A20000012F00000300000002 /* QuerySet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuerySet.swift; sourceTree = "<group>"; };
+		A20000012F00000400000002 /* TextureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextureView.swift; sourceTree = "<group>"; };
+		A20000012F00000500000002 /* ExternalTexture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalTexture.swift; sourceTree = "<group>"; };
 		A20000012F00000700000002 /* Adapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Adapter.swift; sourceTree = "<group>"; };
 		A20000012F00000A00000002 /* HardwareCapabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareCapabilities.swift; sourceTree = "<group>"; };
 		A20000012F00000E00000002 /* Instance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instance.swift; sourceTree = "<group>"; };
+		A20000012F00000F00000002 /* Texture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Texture.swift; sourceTree = "<group>"; };
 		A20000012F00001200000002 /* Device.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Device.swift; sourceTree = "<group>"; };
+		A20000012F00001700000002 /* PresentationContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationContext.swift; sourceTree = "<group>"; };
+		A20000012F00001800000002 /* XR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XR.swift; sourceTree = "<group>"; };
 		A20000012F00001900000002 /* CAPIFutures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CAPIFutures.swift; sourceTree = "<group>"; };
 		97099ABE2AA60D58003B41F8 /* ASTElaboratedTypeExpression.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ASTElaboratedTypeExpression.h; sourceTree = "<group>"; };
 		97099ABF2AA60D58003B41F8 /* ASTReferenceTypeExpression.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ASTReferenceTypeExpression.h; sourceTree = "<group>"; };
@@ -824,6 +834,7 @@
 				1CEBD80B2716C37900A5254D /* ExportMacros.h */,
 				0D30F93829F1FAC50055D9F1 /* ExternalTexture.h */,
 				0D30F93629F1F94A0055D9F1 /* ExternalTexture.mm */,
+				A20000012F00000500000002 /* ExternalTexture.swift */,
 				1C0F41ED280940650005886D /* HardwareCapabilities.h */,
 				1C0F41EC280940650005886D /* HardwareCapabilities.mm */,
 				A20000012F00000A00000002 /* HardwareCapabilities.swift */,
@@ -838,6 +849,7 @@
 				1C5ACAE4273A55DD0095F8D5 /* PipelineLayout.mm */,
 				1C9F7CDE29762F51006B5BE9 /* PresentationContext.h */,
 				1C9F7CDD29762F51006B5BE9 /* PresentationContext.mm */,
+				A20000012F00001700000002 /* PresentationContext.swift */,
 				1E2E1926E3067FF865B423AE /* PresentationContextCoreAnimation.h */,
 				CAE2F03DFDACC7D53EBE42B1 /* PresentationContextCoreAnimation.mm */,
 				1CBD2E942977DAC900BBF52C /* PresentationContextIOSurface.h */,
@@ -865,14 +877,17 @@
 				14C8343F2EBA7CBB003B591A /* StdLibExtras.swift */,
 				1C5ACA99273A426D0095F8D5 /* Texture.h */,
 				1C5ACAB1273A426D0095F8D5 /* Texture.mm */,
+				A20000012F00000F00000002 /* Texture.swift */,
 				0D164A392E8EE14700864EA1 /* TextureOrTextureView.h */,
 				1C5ACADD273A4F3D0095F8D5 /* TextureView.h */,
 				1C5ACAEA273A560D0095F8D5 /* TextureView.mm */,
+				A20000012F00000400000002 /* TextureView.swift */,
 				1CEBD7E62716AFBA00A5254D /* WebGPU.h */,
 				1CC0C8C9273A7D8900D0B481 /* WebGPU.modulemap */,
 				07607E0D2EFC966700A2F311 /* WebGPU_Private.modulemap */,
 				A1C0DE0100000000CAFE0002 /* WebGPUCAPIHandles.h */,
 				DDE7487F2F7B4331008013AB /* WorkAround173516139.h */,
+				A20000012F00001800000002 /* XR.swift */,
 				0D943C0D2C6571BC00D33BA5 /* XRBinding.h */,
 				0D943C0E2C6571BC00D33BA5 /* XRBinding.mm */,
 				0DD5FD332C66947B004AF552 /* XRProjectionLayer.h */,
@@ -1564,6 +1579,7 @@
 				1C5ACAC1273A426D0095F8D5 /* Device.mm in Sources */,
 				A20000012F00001200000001 /* Device.swift in Sources */,
 				0D30F93729F1F94A0055D9F1 /* ExternalTexture.mm in Sources */,
+				A20000012F00000500000001 /* ExternalTexture.swift in Sources */,
 				1C0F41EE280940650005886D /* HardwareCapabilities.mm in Sources */,
 				A20000012F00000A00000001 /* HardwareCapabilities.swift in Sources */,
 				1C5ACA94273A41C20095F8D5 /* Instance.mm in Sources */,
@@ -1571,6 +1587,7 @@
 				973F784829C8A78200166C66 /* Pipeline.mm in Sources */,
 				1C5ACAE5273A55DD0095F8D5 /* PipelineLayout.mm in Sources */,
 				1C9F7CDF29762F51006B5BE9 /* PresentationContext.mm in Sources */,
+				A20000012F00001700000001 /* PresentationContext.swift in Sources */,
 				6D3D311C148A05F444361152 /* PresentationContextCoreAnimation.mm in Sources */,
 				1CBD2E992977DAC900BBF52C /* PresentationContextIOSurface.mm in Sources */,
 				1C5ACABD273A426D0095F8D5 /* QuerySet.mm in Sources */,
@@ -1587,7 +1604,10 @@
 				1C5ACACE273A426E0095F8D5 /* ShaderModule.mm in Sources */,
 				14C834402EBA7CBB003B591A /* StdLibExtras.swift in Sources */,
 				1C5ACACF273A426E0095F8D5 /* Texture.mm in Sources */,
+				A20000012F00000F00000001 /* Texture.swift in Sources */,
 				1C5ACAEB273A560D0095F8D5 /* TextureView.mm in Sources */,
+				A20000012F00000400000001 /* TextureView.swift in Sources */,
+				A20000012F00001800000001 /* XR.swift in Sources */,
 				0D943C102C6571BC00D33BA5 /* XRBinding.mm in Sources */,
 				0DD5FD362C66947B004AF552 /* XRProjectionLayer.mm in Sources */,
 				0D943C232C65E46400D33BA5 /* XRSubImage.mm in Sources */,

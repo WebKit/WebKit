@@ -33,6 +33,7 @@
 #include "Buffer.h"
 #include "CommandBuffer.h"
 #include "ComputePassEncoder.h"
+#include "ExternalTexture.h"
 #include "Instance.h"
 #include "IsValidToUseWith.h"
 #include "QuerySet.h"
@@ -41,6 +42,7 @@
 #include "Sampler.h"
 #include "Texture.h"
 #include "TextureView.h"
+#include <QuartzCore/CAMetalLayer.h>
 #include <span>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/MathExtras.h>
@@ -57,6 +59,7 @@ using RefRenderPassEncoder = Ref<WebGPU::Metal::RenderPassEncoder>;
 using RefCommandBuffer = Ref<WebGPU::Metal::CommandBuffer>;
 using RefSampler = Ref<WebGPU::Metal::Sampler>;
 using RefQuerySet = Ref<WebGPU::Metal::QuerySet>;
+using RefExternalTexture = Ref<WebGPU::Metal::ExternalTexture>;
 
 inline bool isValidToUseWithTextureViewCommandEncoder(const WebGPU::Metal::TextureView& texture, const WebGPU::Metal::CommandEncoder& commandEncoder)
 {
