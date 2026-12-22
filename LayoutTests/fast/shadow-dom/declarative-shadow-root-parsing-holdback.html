@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+const red = 'rgb(255, 0, 0)';
+const green = 'rgb(0, 128, 0)';
+const colorsWhileParsing = { };
+
+function colorOf(hostId, id) {
+    return getComputedStyle(document.getElementById(hostId).shadowRoot.getElementById(id)).color;
+}
+
+// Called from a script inside a declarative shadow root while the parser is still filling it.
+function recordColorsWhileParsing(hostId) {
+    const elements = document.getElementById(hostId).shadowRoot.querySelectorAll('[id]');
+    colorsWhileParsing[hostId] = Object.fromEntries([...elements].map(element => [element.id, getComputedStyle(element).color]));
+}
+</script>
+
+<div id="last-of-type">
+    <template shadowrootmode="open">
+        <style>div { color: red } div:last-of-type { color: green }</style>
+        <div id="a"></div>
+        <div id="b">
+            <script>recordColorsWhileParsing('last-of-type')</script>
+        </div>
+    </template>
+</div>
+
+<div id="last-child">
+    <template shadowrootmode="open">
+        <style>div { color: red } :last-child { color: green }</style>
+        <div id="a"></div>
+        <div id="b">
+            <script>recordColorsWhileParsing('last-child')</script>
+        </div>
+    </template>
+</div>
+
+<div id="nth-last-child">
+    <template shadowrootmode="open">
+        <style>div { color: red } :nth-last-child(2) { color: green }</style>
+        <div id="a"></div>
+        <div id="b"></div>
+        <div id="c">
+            <script>recordColorsWhileParsing('nth-last-child')</script>
+        </div>
+    </template>
+</div>
+
+<div id="only-of-type">
+    <template shadowrootmode="open">
+        <style>div { color: red } div:only-of-type { color: green }</style>
+        <div id="a">
+            <script>recordColorsWhileParsing('only-of-type')</script>
+        </div>
+    </template>
+</div>
+
+<div id="foster-parenting-first-child">
+    <template shadowrootmode="open">
+        <table id="t">
+            <style>table { color: red } table:first-child { color: green }</style>
+            <script>recordColorsWhileParsing('foster-parenting-first-child')</script>
+            <div id="f"></div>
+        </table>
+    </template>
+</div>
+
+<div id="foster-parenting-nth-child">
+    <template shadowrootmode="open">
+        <table id="t">
+            <style>table { color: red } table:nth-child(2) { color: green }</style>
+            <script>recordColorsWhileParsing('foster-parenting-nth-child')</script>
+            <div id="f"></div>
+        </table>
+    </template>
+</div>
+
+<div id="foster-parenting-next-sibling">
+    <template shadowrootmode="open">
+        <table id="t">
+            <style>table { color: red } div + table { color: green }</style>
+            <script>recordColorsWhileParsing('foster-parenting-next-sibling')</script>
+            <div id="f"></div>
+        </table>
+    </template>
+</div>
+
+<div id="adoption-agency">
+    <template shadowrootmode="open">
+        <style>div { color: red } span > :last-child { color: green }</style>
+        <a><span><div id="a"></div><div id="b"><script>recordColorsWhileParsing('adoption-agency')</script></a>
+    </template>
+</div>
+
+<script>
+function testParsing(hostId, whileParsing, afterParsing) {
+    test(() => {
+        for (const [id, color] of Object.entries(whileParsing))
+            assert_equals(colorsWhileParsing[hostId][id], color, `#${id} while parsing`);
+        for (const [id, color] of Object.entries(afterParsing))
+            assert_equals(colorOf(hostId, id), color, `#${id} after parsing`);
+    }, `${hostId}: style while the declarative shadow root is parsed and after`);
+}
+
+// Like elements, a declarative shadow root doesn't match :last-child and similar for its children while the parser
+// appends to it, and invalidates them once when its template is closed.
+testParsing('last-of-type', { a: red, b: red }, { a: red, b: green });
+testParsing('last-child', { a: red, b: red }, { a: red, b: green });
+testParsing('nth-last-child', { a: red, b: red, c: red }, { a: red, b: green, c: red });
+testParsing('only-of-type', { a: red }, { a: green });
+
+// The parser inserts the <div> misplaced in the table before the table (foster parenting). Unlike an append, this
+// changes :first-child, :nth-child() and sibling combinators, which aren't held back, so the table is invalidated.
+testParsing('foster-parenting-first-child', { t: green }, { t: red });
+testParsing('foster-parenting-nth-child', { t: red }, { t: green });
+testParsing('foster-parenting-next-sibling', { t: red }, { t: green });
+
+// The parser finishes the <span> and then moves #b out of it (adoption agency). Unlike a change to a parent that is
+// still parsing, this isn't caught up later, so #a is invalidated and matches :last-child.
+testParsing('adoption-agency', { a: red, b: red }, { a: green, b: red });
+</script>
+</body>
+</html>

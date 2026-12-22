@@ -174,4 +174,12 @@ void HTMLTemplateElement::didMoveToNewDocument(Document& oldDocument, Document& 
     m_content->setTreeScopeRecursively(protect(newDocument.ensureTemplateDocument()));
 }
 
+void HTMLTemplateElement::finishParsingChildren()
+{
+    if (RefPtr shadowRoot = m_declarativeShadowRoot)
+        shadowRoot->finishParsingChildren();
+
+    HTMLElement::finishParsingChildren();
+}
+
 } // namespace WebCore

@@ -71,11 +71,11 @@ NODELETE static bool isElementRemovalForStyle(const ContainerNode::ChildChange& 
     return childChange.type == ContainerNode::ChildChange::Type::ElementRemoved || childChange.type == ContainerNode::ChildChange::Type::ElementMovedFrom;
 }
 
-bool ChildChangeInvalidation::parentNeedsStyleInvalidation() const
+bool ChildChangeInvalidation::parentNeedsStyleInvalidation(ContainerNode& parent)
 {
-    if (auto* element = dynamicDowncast<Element>(*m_parent))
+    if (auto* element = dynamicDowncast<Element>(parent))
         return element->needsStyleInvalidation();
-    auto& shadowRoot = downcast<ShadowRoot>(*m_parent);
+    auto& shadowRoot = downcast<ShadowRoot>(parent);
     // Don't support first-child, nth-of-type, etc... in UA shadow roots as an optimization.
     if (shadowRoot.mode() == ShadowRootMode::UserAgent)
         return false;
@@ -406,18 +406,15 @@ static void invalidateForBackwardPositionalRules(ContainerNode& parent, Element*
 
 void ChildChangeInvalidation::invalidateAfterChange()
 {
-    // Children of a parsing element don't match :last-child and similar, and are invalidated when parsing finishes.
-    // Shadow roots don't have this hold-back, so the parser's insertions into them need invalidating as they happen.
-    // FIXME: Hold back declarative shadow roots too while the parser fills them. https://bugs.webkit.org/show_bug.cgi?id=335353
-    if (m_childChange.source == ContainerNode::ChildChange::Source::Parser && is<Element>(parent()))
+    if (m_childChange.source == ContainerNode::ChildChange::Source::Parser && !parent().isFinishedParsingChildren() && !m_childChange.nextSiblingElement)
         return;
 
     checkForSiblingStyleChanges();
 }
 
-void ChildChangeInvalidation::invalidateAfterFinishedParsingChildren(Element& parent)
+void ChildChangeInvalidation::invalidateAfterFinishedParsingChildren(ContainerNode& parent)
 {
-    if (!parent.needsStyleInvalidation())
+    if (!parentNeedsStyleInvalidation(parent))
         return;
 
     RefPtr lastChildElement = ElementTraversal::lastChild(parent);

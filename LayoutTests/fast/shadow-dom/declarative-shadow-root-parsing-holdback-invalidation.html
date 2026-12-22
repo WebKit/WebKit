@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+const styleChangesWhileParsing = { };
+
+function styleChangesOf(shadowRoot) {
+    return Object.fromEntries([...shadowRoot.querySelectorAll('[id]')].map(element => [element.id, internals.styleChangeType(element)]));
+}
+
+// Resolves style so that the children are clean before the next append.
+function updateStyle() {
+    document.body.offsetTop;
+}
+
+function recordStyleChangesWhileParsing(hostId) {
+    styleChangesWhileParsing[hostId] = styleChangesOf(document.getElementById(hostId).shadowRoot);
+}
+</script>
+
+<div id="last-child">
+    <template shadowrootmode="open">
+        <style>:last-child { color: green }</style>
+        <div id="a"></div>
+        <div id="b">
+            <script>updateStyle()</script>
+        </div>
+        <div>
+            <script>recordStyleChangesWhileParsing('last-child')</script>
+        </div>
+    </template>
+</div>
+
+<div id="nth-last-child">
+    <template shadowrootmode="open">
+        <style>div:nth-last-child(odd) { color: green }</style>
+        <div id="a"></div>
+        <div id="b"></div>
+        <div id="c">
+            <script>updateStyle()</script>
+        </div>
+        <div>
+            <script>recordStyleChangesWhileParsing('nth-last-child')</script>
+        </div>
+    </template>
+</div>
+
+<script>
+// Like elements, a declarative shadow root doesn't match :last-child and similar for its children while the parser
+// appends to it, so the appends don't invalidate the children that are already there.
+function testNoInvalidationWhileParsing(hostId, ids) {
+    test(() => {
+        assert_true(!!window.internals, 'This test requires window.internals');
+        for (const id of ids)
+            assert_equals(styleChangesWhileParsing[hostId][id], 'NoStyleChange', `#${id}`);
+    }, `${hostId}: the parser's appends to a declarative shadow root don't invalidate the previous children`);
+}
+
+testNoInvalidationWhileParsing('last-child', ['a', 'b']);
+testNoInvalidationWhileParsing('nth-last-child', ['a', 'b', 'c']);
+
+// Appends from script aren't held back, so the same appends invalidate the previous children.
+function testInvalidationByScript(name, shadowMarkup, ids) {
+    test(t => {
+        assert_true(!!window.internals, 'This test requires window.internals');
+        const host = document.body.appendChild(document.createElement('div'));
+        t.add_cleanup(() => host.remove());
+        const shadowRoot = host.attachShadow({ mode: 'open' });
+        shadowRoot.innerHTML = shadowMarkup;
+        updateStyle();
+        shadowRoot.append(document.createElement('div'));
+        const styleChanges = styleChangesOf(shadowRoot);
+        for (const id of ids)
+            assert_not_equals(styleChanges[id], 'NoStyleChange', `#${id}`);
+    }, `${name}: appending to a shadow root from script invalidates the previous children`);
+}
+
+testInvalidationByScript('last-child', '<style>:last-child { color: green }</style><div id="a"></div><div id="b"></div>', ['b']);
+testInvalidationByScript('nth-last-child', '<style>div:nth-last-child(odd) { color: green }</style><div id="a"></div><div id="b"></div><div id="c"></div>', ['a', 'b', 'c']);
+</script>
+</body>
+</html>

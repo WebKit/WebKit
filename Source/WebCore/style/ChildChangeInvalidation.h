@@ -38,7 +38,7 @@ public:
     ChildChangeInvalidation(ContainerNode&, const ContainerNode::ChildChange&);
     ~ChildChangeInvalidation();
 
-    static void invalidateAfterFinishedParsingChildren(Element&);
+    static void invalidateAfterFinishedParsingChildren(ContainerNode&);
 
 private:
     void invalidateForHasBeforeMutation();
@@ -58,7 +58,7 @@ private:
     template<typename Function> void traverseAddedElements(NOESCAPE const Function&);
 
     ContainerNode& parent() LIFETIME_BOUND { return *m_parent; }
-    bool parentNeedsStyleInvalidation() const;
+    static bool parentNeedsStyleInvalidation(ContainerNode&);
 
     const RefPtr<ContainerNode> m_parent;
     const ContainerNode::ChildChange& m_childChange;
@@ -72,7 +72,7 @@ private:
 inline ChildChangeInvalidation::ChildChangeInvalidation(ContainerNode& container, const ContainerNode::ChildChange& childChange)
     : m_parent(container.isElementOrShadowRoot() ? &container : nullptr)
     , m_childChange(childChange)
-    , m_isEnabled(m_parent && parentNeedsStyleInvalidation())
+    , m_isEnabled(m_parent && parentNeedsStyleInvalidation(*m_parent))
     , m_needsHasInvalidation(m_isEnabled && Scope::forNode(*m_parent).usesHasPseudoClass())
 {
     if (!m_isEnabled)

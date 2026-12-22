@@ -1,0 +1,6 @@
+
+PASS last-child: the parser's appends to a declarative shadow root don't invalidate the previous children
+PASS nth-last-child: the parser's appends to a declarative shadow root don't invalidate the previous children
+PASS last-child: appending to a shadow root from script invalidates the previous children
+PASS nth-last-child: appending to a shadow root from script invalidates the previous children
+

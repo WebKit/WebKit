@@ -160,6 +160,9 @@ public:
         return m_referenceTarget.isNull() ? nullptr : getElementById(m_referenceTarget);
     }
 
+    void beginParsingChildren() { clearIsParsingChildrenFinished(); }
+    void finishParsingChildren();
+
 private:
     ShadowRoot(Document&, ShadowRootMode, SlotAssignmentMode, ShadowRootDelegatesFocus, Clonable, ShadowRootSerializable, ShadowRootAvailableToElementInternals, RefPtr<CustomElementRegistry>&&, ShadowRootKeepsCustomElementRegistryNull, const AtomString& referenceTarget);
     ShadowRoot(Document&, std::unique_ptr<SlotAssignment>&&);

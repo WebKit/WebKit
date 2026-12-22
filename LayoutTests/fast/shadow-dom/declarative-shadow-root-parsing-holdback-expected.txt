@@ -1,0 +1,10 @@
+
+PASS last-of-type: style while the declarative shadow root is parsed and after
+PASS last-child: style while the declarative shadow root is parsed and after
+PASS nth-last-child: style while the declarative shadow root is parsed and after
+PASS only-of-type: style while the declarative shadow root is parsed and after
+PASS foster-parenting-first-child: style while the declarative shadow root is parsed and after
+PASS foster-parenting-nth-child: style while the declarative shadow root is parsed and after
+PASS foster-parenting-next-sibling: style while the declarative shadow root is parsed and after
+PASS adoption-agency: style while the declarative shadow root is parsed and after
+

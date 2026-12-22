@@ -30,6 +30,7 @@
 
 #include "AXObjectCache.h"
 #include "CSSStyleSheet.h"
+#include "ChildChangeInvalidation.h"
 #include "ChildListMutationScope.h"
 #include "ContainerNodeInlines.h"
 #include "CustomElementRegistry.h"
@@ -287,6 +288,13 @@ void ShadowRoot::removeAllEventListeners()
     DocumentFragment::removeAllEventListeners();
     for (RefPtr node = firstChild(); node; node = NodeTraversal::next(*node))
         node->removeAllEventListeners();
+}
+
+void ShadowRoot::finishParsingChildren()
+{
+    setIsParsingChildrenFinished();
+
+    Style::ChildChangeInvalidation::invalidateAfterFinishedParsingChildren(*this);
 }
 
 void ShadowRoot::renameSlotElement(HTMLSlotElement& slot, const AtomString& oldName, const AtomString& newName)
