@@ -1,0 +1,4 @@
+
+PASS beforeprint event target is the window
+PASS afterprint event target is the window
+

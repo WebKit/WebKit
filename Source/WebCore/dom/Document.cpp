@@ -9783,7 +9783,7 @@ void Document::reveal()
     if (inboundTransition)
         init.viewTransition = inboundTransition;
 
-    dispatchWindowEvent(PageRevealEvent::create(eventNames().pagerevealEvent, WTF::move(init)), this);
+    dispatchWindowEvent(PageRevealEvent::create(eventNames().pagerevealEvent, WTF::move(init)));
 
     if (inboundTransition) {
         // FIXME: Prepare to run script given document.
@@ -9825,7 +9825,7 @@ void Document::dispatchPageswapEvent(CanTriggerCrossDocumentViewTransition canTr
         swapInit.viewTransition = oldViewTransition;
     }
 
-    dispatchWindowEvent(PageSwapEvent::create(eventNames().pageswapEvent, WTF::move(swapInit)), this);
+    dispatchWindowEvent(PageSwapEvent::create(eventNames().pageswapEvent, WTF::move(swapInit)));
 
     // Proceeds from the transition's outbound post-capture steps instead, if there is one.
     if (proceedWithNavigation) {
@@ -12837,7 +12837,7 @@ void Document::dispatchBeforePrintEvent()
     m_isInPrintEventCycle = true;
 
     if (RefPtr window = this->window())
-        window->dispatchEvent(Event::create(eventNames().beforeprintEvent, Event::CanBubble::No, Event::IsCancelable::No), protect(window->document()).get());
+        window->dispatchEvent(Event::create(eventNames().beforeprintEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
 void Document::dispatchAfterPrintEvent()
@@ -12852,7 +12852,7 @@ void Document::dispatchAfterPrintEvent()
     if (!window)
         return;
     queueTask(TaskSource::DOMManipulation, [window = WTF::move(window)] {
-        window->dispatchEvent(Event::create(eventNames().afterprintEvent, Event::CanBubble::No, Event::IsCancelable::No), protect(window->document()).get());
+        window->dispatchEvent(Event::create(eventNames().afterprintEvent, Event::CanBubble::No, Event::IsCancelable::No));
     });
 }
 

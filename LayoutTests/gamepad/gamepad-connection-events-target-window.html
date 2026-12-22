@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<title>gamepadconnected and gamepaddisconnected events target the window</title>
+<link rel="help" href="https://w3c.github.io/gamepad/#event-gamepadconnected">
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script>
+function nextEventTarget(type) {
+    return new Promise(resolve => addEventListener(type, event => resolve(event.target), { once: true }));
+}
+
+promise_test(async () => {
+    testRunner.setMockGamepadDetails(0, "Test Joystick", "", 2, 2, false);
+
+    const connected = nextEventTarget("gamepadconnected");
+    testRunner.connectMockGamepad(0);
+    assert_equals(await connected, window, "gamepadconnected");
+
+    const disconnected = nextEventTarget("gamepaddisconnected");
+    testRunner.disconnectMockGamepad(0);
+    assert_equals(await disconnected, window, "gamepaddisconnected");
+}, "gamepad connection event targets are the window");
+</script>

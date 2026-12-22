@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<title>beforeprint and afterprint events target the window</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#printing">
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script>
+const targets = {};
+for (const type of ["beforeprint", "afterprint"]) {
+    targets[type] = new Promise(resolve => addEventListener(type, event => resolve(event.target), { once: true }));
+    promise_test(async () => assert_equals(await targets[type], window), `${type} event target is the window`);
+}
+
+addEventListener("load", () => print());
+</script>

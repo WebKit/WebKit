@@ -606,6 +606,7 @@ http/tests/storage/storage-map-leaking.html [ Pass ]
 http/tests/misc/will-send-request-with-client-provided-http-body.html [ Pass ]
 
 printing/printing-events.html [ Pass ]
+printing/printing-events-target-window.html [ Pass ]
 
 # Resource Load Statistics are only supported in WebKit2.
 http/tests/resourceLoadStatistics/prevalent-resource-with-user-interaction.html [ Pass ]
