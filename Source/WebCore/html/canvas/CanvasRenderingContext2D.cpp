@@ -102,12 +102,20 @@ std::optional<Style::Filter> CanvasRenderingContext2D::setFilterStringWithoutUpd
 
     document->updateStyleIfNeeded();
 
-    CheckedPtr style = canvas->computedStyle();
-    if (!style)
+    auto parserContext = CSSParserContext(strictToCSSParserMode(!usesCSSCompatibilityParseMode()));
+
+    if (CheckedPtr style = canvas->computedStyle())
+        return CSSPropertyParserHelpers::parseFilterValueListOrNoneRaw(filterString, parserContext, document, const_cast<Style::ComputedStyle&>(*style));
+
+    // A detached canvas has no style to inherit from, so resolve against the initial style.
+    auto initialStyle = Style::ComputedStyle::clone(document->initialStyle());
+    auto filter = CSSPropertyParserHelpers::parseFilterValueListOrNoneRaw(filterString, parserContext, document, initialStyle.get());
+
+    // Reference filters need an element to be resolved from.
+    if (filter && filter->hasReferenceFilter())
         return std::nullopt;
 
-    auto parserContext = CSSParserContext(strictToCSSParserMode(!usesCSSCompatibilityParseMode()));
-    return CSSPropertyParserHelpers::parseFilterValueListOrNoneRaw(filterString, parserContext, document, const_cast<Style::ComputedStyle&>(*style));
+    return filter;
 }
 
 RefPtr<Filter> CanvasRenderingContext2D::createFilter(const FloatRect& bounds) const
@@ -119,28 +127,33 @@ RefPtr<Filter> CanvasRenderingContext2D::createFilter(const FloatRect& bounds) c
     if (!context)
         return nullptr;
 
-    CheckedPtr renderer = canvas().renderer();
-    if (!renderer)
-        return nullptr;
-
     RefPtr page = canvas().document().page();
     if (!page)
+        return nullptr;
+
+    CheckedPtr renderer = canvas().renderer();
+    if (!renderer && state().filter.hasReferenceFilter())
         return nullptr;
 
     auto outsets = calculateFilterOutsets(bounds);
     auto filterRegion = bounds + toFloatBoxExtent(outsets);
 
     auto preferredFilterRenderingModes = page->preferredFilterRenderingModes(*context, state().filter.hasReferenceFilter() ? IsRenderingSVGFilter::Yes : IsRenderingSVGFilter::No);
-    auto filter = CSSFilterRenderer::create(*renderer, state().filter, FilterGeometry {
-            .referenceBox = bounds,
-            .filterRegion = filterRegion,
-            .userSpaceOffset = { },
-            .scale = { 1, 1 },
-        }, preferredFilterRenderingModes, { }, *context);
-    if (!filter)
-        return nullptr;
+    FilterGeometry geometry {
+        .referenceBox = bounds,
+        .filterRegion = filterRegion,
+        .userSpaceOffset = { },
+        .scale = { 1, 1 },
+    };
 
-    return filter;
+    // A canvas without a renderer (e.g. a detached canvas) uses the initial style.
+    if (!renderer) {
+        Ref document = canvas().document();
+        CheckedRef initialStyle = document->initialStyle();
+        return CSSFilterRenderer::create(initialStyle, state().filter, geometry, preferredFilterRenderingModes, { }, *context);
+    }
+
+    return CSSFilterRenderer::create(*renderer, state().filter, geometry, preferredFilterRenderingModes, { }, *context);
 }
 
 IntOutsets CanvasRenderingContext2D::calculateFilterOutsets(const FloatRect& bounds) const
@@ -149,8 +162,11 @@ IntOutsets CanvasRenderingContext2D::calculateFilterOutsets(const FloatRect& bou
         return { };
 
     CheckedPtr renderer = canvas().renderer();
-    if (!renderer)
-        return { };
+    if (!renderer) {
+        Ref document = canvas().document();
+        CheckedRef initialStyle = document->initialStyle();
+        return CSSFilterRenderer::calculateOutsets(initialStyle, state().filter, bounds);
+    }
 
     return CSSFilterRenderer::calculateOutsets(*renderer, state().filter, bounds);
 }
