@@ -22,7 +22,6 @@
 #include "config.h"
 #include "WidthIterator.h"
 
-#include "ComposedCharacterClusterTextIterator.h"
 #include "Font.h"
 #include "FontCascade.h"
 #include "FontCascadeInlines.h"
@@ -756,11 +755,7 @@ void WidthIterator::advance(unsigned offset, GlyphBuffer& glyphBuffer)
         Latin1TextIterator textIterator(m_run.subspan8(m_currentCharacterIndex), m_currentCharacterIndex, offset);
         advanceInternal(textIterator, glyphBuffer);
     } else {
-#if USE(CLUSTER_AWARE_WIDTH_ITERATOR)
-        ComposedCharacterClusterTextIterator textIterator(m_run.subspan16(m_currentCharacterIndex), m_currentCharacterIndex, offset);
-#else
         SurrogatePairAwareTextIterator textIterator(m_run.subspan16(m_currentCharacterIndex), m_currentCharacterIndex, offset);
-#endif
         advanceInternal(textIterator, glyphBuffer);
     }
 
