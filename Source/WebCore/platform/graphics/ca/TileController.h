@@ -250,7 +250,7 @@ private:
 
     IntRect boundsForSize(const FloatSize&) const;
 
-    PlatformCALayerClient* owningGraphicsLayer() const { return m_tileCacheLayer.get()->owner(); }
+    PlatformCALayerClient* rootLayerOwner() const { return m_tileCacheLayer.get()->owner(); }
 
     void clearObscuredInsetsAdjustments() final { m_obscuredInsetsDelta = std::nullopt; }
     void obscuredInsetsWillChange(FloatBoxExtent&& obscuredInsetsDelta) final { m_obscuredInsetsDelta = WTF::move(obscuredInsetsDelta); }
