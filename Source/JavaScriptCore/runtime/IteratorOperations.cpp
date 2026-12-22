@@ -100,14 +100,30 @@ JSValue iteratorNextExported(JSGlobalObject* globalObject, IterationRecord itera
 
 JSValue iteratorValue(JSGlobalObject* globalObject, JSValue iterResult)
 {
-    return iterResult.get(globalObject, Identifiers::valueAtom());
+    ASSERT(iterResult.isObject());
+
+    VM& vm = globalObject->vm();
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    JSObject* resultObject = asObject(iterResult);
+    if (resultObject->structure() == globalObject->iteratorResultObjectStructure()) [[likely]]
+        return resultObject->getDirect(iteratorResultObjectValuePropertyOffset);
+
+    RELEASE_AND_RETURN(scope, resultObject->get(globalObject, Identifiers::valueAtom()));
 }
 
 static bool iteratorCompleteImpl(JSGlobalObject* globalObject, JSValue iterResult)
 {
+    ASSERT(iterResult.isObject());
+
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
-    JSValue done = iterResult.get(globalObject, Identifiers::doneAtom());
+
+    JSObject* resultObject = asObject(iterResult);
+    if (resultObject->structure() == globalObject->iteratorResultObjectStructure()) [[likely]]
+        return resultObject->getDirect(iteratorResultObjectDonePropertyOffset).toBoolean(globalObject);
+
+    JSValue done = resultObject->get(globalObject, Identifiers::doneAtom());
     RETURN_IF_EXCEPTION(scope, true);
     RELEASE_AND_RETURN(scope, done.toBoolean(globalObject));
 }
