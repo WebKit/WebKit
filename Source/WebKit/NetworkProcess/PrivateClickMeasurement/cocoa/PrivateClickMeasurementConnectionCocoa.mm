@@ -26,6 +26,7 @@
 #import "config.h"
 #import "PrivateClickMeasurementConnection.h"
 
+#import "DaemonConnectionInlines.h"
 #import "DaemonEncoder.h"
 #import "NetworkProcess.h"
 #import "NetworkSession.h"
@@ -77,3 +78,9 @@ OSObjectPtr<xpc_object_t> Connection::dictionaryFromMessage(MessageType messageT
 }
 
 } // namespace WebKit::PCM
+
+namespace WebKit::Daemon {
+
+template class ConnectionToMachService<PCM::ConnectionTraits>;
+
+} // namespace WebKit::Daemon

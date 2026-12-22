@@ -1728,6 +1728,7 @@
 		5CE912142293C280005BEC78 /* WKMain.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CE9120B2293C1E0005BEC78 /* WKMain.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		5CF250AF2EE06491006A7172 /* IPCTesterReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CF250AE2EE06491006A7172 /* IPCTesterReceiver.swift */; };
 		5CF62B9628D4436A00C0EAE0 /* DaemonCoders.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CF62B9428D4436A00C0EAE0 /* DaemonCoders.h */; };
+		06954DD6C7CB87AED847B139 /* DaemonConnectionInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = A16258247289ECA2831F44D9 /* DaemonConnectionInlines.h */; };
 		5CFC9C812B71809600F8D289 /* CoreIPCCFDictionary.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5CFC9C7F2B717EFA00F8D289 /* CoreIPCCFDictionary.mm */; };
 		5EEC724C2DC1B30700D012DD /* BidiStorageAgent.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5EEC724B2DC1B30700D012DD /* BidiStorageAgent.cpp */; };
 		5EEC724E2DC1B31800D012DD /* BidiStorageAgent.h in Headers */ = {isa = PBXBuildFile; fileRef = 5EEC724D2DC1B31300D012DD /* BidiStorageAgent.h */; };
@@ -6854,8 +6855,8 @@
 		5C1578E5270E0DBC00ED5280 /* com.apple.WebKit.adattributiond.sb.in */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = com.apple.WebKit.adattributiond.sb.in; sourceTree = "<group>"; };
 		5C1579DA27165B2F00ED5280 /* webpushd */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = webpushd; sourceTree = BUILT_PRODUCTS_DIR; };
 		5C1579DD27165BE500ED5280 /* webpushd.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = webpushd.xcconfig; sourceTree = "<group>"; };
-		5C1579E227172A4900ED5280 /* DaemonConnection.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DaemonConnection.cpp; sourceTree = "<group>"; };
 		5C1579E327172A4900ED5280 /* DaemonConnection.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DaemonConnection.h; sourceTree = "<group>"; };
+		A16258247289ECA2831F44D9 /* DaemonConnectionInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DaemonConnectionInlines.h; sourceTree = "<group>"; };
 		5C1579E627172A5100ED5280 /* DaemonConnectionCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = DaemonConnectionCocoa.mm; sourceTree = "<group>"; };
 		5C1579E827172A8A00ED5280 /* DaemonEncoder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DaemonEncoder.cpp; sourceTree = "<group>"; };
 		5C1579E927172A8B00ED5280 /* DaemonDecoder.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DaemonDecoder.cpp; sourceTree = "<group>"; };
@@ -11360,8 +11361,8 @@
 				461A50612B6C489200BF6FA1 /* ConnectionHandle.serialization.in */,
 				5CF62B9528D4436A00C0EAE0 /* DaemonCoders.cpp */,
 				5CF62B9428D4436A00C0EAE0 /* DaemonCoders.h */,
-				5C1579E227172A4900ED5280 /* DaemonConnection.cpp */,
 				5C1579E327172A4900ED5280 /* DaemonConnection.h */,
+				A16258247289ECA2831F44D9 /* DaemonConnectionInlines.h */,
 				5C1579E927172A8B00ED5280 /* DaemonDecoder.cpp */,
 				5C1579EB27172A8B00ED5280 /* DaemonDecoder.h */,
 				5C1579E827172A8A00ED5280 /* DaemonEncoder.cpp */,
@@ -18811,6 +18812,7 @@
 				570DAACA230385FD00E8FC04 /* CtapNfcDriver.h in Headers */,
 				07AE8FC52F3BCAC400A4C0CA /* CursorContext.h in Headers */,
 				5CF62B9628D4436A00C0EAE0 /* DaemonCoders.h in Headers */,
+				06954DD6C7CB87AED847B139 /* DaemonConnectionInlines.h in Headers */,
 				5C1579EF27172A8B00ED5280 /* DaemonDecoder.h in Headers */,
 				5C1579EE27172A8B00ED5280 /* DaemonEncoder.h in Headers */,
 				C55F91711C59676E0029E92D /* DataDetectionResult.h in Headers */,

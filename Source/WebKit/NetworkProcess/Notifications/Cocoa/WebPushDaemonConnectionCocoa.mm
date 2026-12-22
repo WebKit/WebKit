@@ -28,6 +28,7 @@
 
 #if PLATFORM(COCOA) && ENABLE(WEB_PUSH_NOTIFICATIONS)
 
+#import "DaemonConnectionInlines.h"
 #import "DaemonUtilities.h"
 #import "Decoder.h"
 #import "HandleMessage.h"
@@ -91,5 +92,11 @@ bool Connection::performSendWithAsyncReplyWithoutUsingIPCConnection(UniqueRef<IP
 }
 
 } // namespace WebKit::WebPushD
+
+namespace WebKit::Daemon {
+
+template class ConnectionToMachService<WebPushD::ConnectionTraits>;
+
+} // namespace WebKit::Daemon
 
 #endif // PLATFORM(COCOA) && ENABLE(WEB_PUSH_NOTIFICATIONS)
