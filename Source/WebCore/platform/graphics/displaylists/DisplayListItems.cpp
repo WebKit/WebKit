@@ -330,7 +330,7 @@ void DrawGlyphs::dump(TextStream& ts, OptionSet<AsTextFlag>) const
 void DrawTextBlob::apply(GraphicsContext& context) const
 {
     if (m_textBlob)
-        static_cast<GraphicsContextSkia*>(&context)->drawSkiaText(m_textBlob, SkFloatToScalar(m_localAnchor.x()), SkFloatToScalar(m_localAnchor.y()), m_enableAntialiasing, m_isVertical);
+        downcast<GraphicsContextSkia>(context).drawSkiaText(m_textBlob, SkFloatToScalar(m_localAnchor.x()), SkFloatToScalar(m_localAnchor.y()), m_enableAntialiasing, m_isVertical);
 }
 
 void DrawTextBlob::dump(TextStream& ts, OptionSet<AsTextFlag>) const

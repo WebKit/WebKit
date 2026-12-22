@@ -26,6 +26,7 @@
 #pragma once
 
 #include "DisplayList.h"
+#include "DisplayListRecorder.h"
 #include "FloatSizeHash.h"
 #include "FontCascade.h"
 #include "Logging.h"
@@ -61,10 +62,12 @@ public:
         return m_textRun == other.m_textRun
             && m_scaleFactor == other.m_scaleFactor
             && m_fontCascadeGeneration == other.m_fontCascadeGeneration
-            && m_shouldSubpixelQuantizeFont == other.m_shouldSubpixelQuantizeFont;
+            && m_shouldSubpixelQuantizeFont == other.m_shouldSubpixelQuantizeFont
+            && m_drawGlyphsMode == other.m_drawGlyphsMode;
     }
 
     const DisplayList::DisplayList& displayList() const LIFETIME_BOUND { return m_displayList.get(); }
+    DisplayList::Recorder::DrawGlyphsMode drawGlyphsMode() const { return m_drawGlyphsMode; }
 
 private:
     GlyphDisplayListCacheEntry(Ref<const DisplayList::DisplayList>&& displayList, const TextRun& textRun, const FontCascade& font, GraphicsContext& context)
@@ -73,6 +76,7 @@ private:
         , m_scaleFactor(context.scaleFactor())
         , m_fontCascadeGeneration(font.generation())
         , m_shouldSubpixelQuantizeFont(context.shouldSubpixelQuantizeFonts())
+        , m_drawGlyphsMode(DisplayList::Recorder::drawGlyphsModeForGlyphDisplayList(context))
     {
     }
 
@@ -82,11 +86,12 @@ private:
     FloatSize m_scaleFactor;
     unsigned m_fontCascadeGeneration;
     bool m_shouldSubpixelQuantizeFont;
+    DisplayList::Recorder::DrawGlyphsMode m_drawGlyphsMode;
 };
 
 NODELETE inline void add(Hasher& hasher, const GlyphDisplayListCacheEntry& entry)
 {
-    add(hasher, entry.m_textRun, entry.m_scaleFactor.width(), entry.m_scaleFactor.height(), entry.m_fontCascadeGeneration, entry.m_shouldSubpixelQuantizeFont);
+    add(hasher, entry.m_textRun, entry.m_scaleFactor.width(), entry.m_scaleFactor.height(), entry.m_fontCascadeGeneration, entry.m_shouldSubpixelQuantizeFont, entry.m_drawGlyphsMode);
 }
 
 class GlyphDisplayListCache {

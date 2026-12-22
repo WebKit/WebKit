@@ -38,6 +38,7 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 #include <wtf/CompletionHandler.h>
 #include <wtf/HashMap.h>
+#include <wtf/TypeCasts.h>
 
 class SkSurface;
 
@@ -55,6 +56,7 @@ public:
 
     bool hasPlatformContext() const final;
     SkCanvas* platformContext() const final;
+    bool isGraphicsContextSkia() const final;
 
     const ColorSpace& colorSpace() const final;
 
@@ -204,6 +206,15 @@ private:
     const ColorSpace m_colorSpace;
 };
 
+inline bool GraphicsContextSkia::isGraphicsContextSkia() const
+{
+    return true;
+}
+
 } // namespace WebCore
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::GraphicsContextSkia)
+    static bool isType(const WebCore::GraphicsContext& context) { return context.isGraphicsContextSkia(); }
+SPECIALIZE_TYPE_TRAITS_END()
 
 #endif // USE(SKIA)

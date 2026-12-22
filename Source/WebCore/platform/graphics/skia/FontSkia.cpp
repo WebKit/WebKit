@@ -288,7 +288,7 @@ void FontBase::drawGlyphs(GraphicsContext& graphicsContext, std::span<const Glyp
     if (!blob)
         return;
 
-    static_cast<GraphicsContextSkia*>(&graphicsContext)->drawSkiaText(blob, SkFloatToScalar(position.x()), SkFloatToScalar(position.y()),
+    downcast<GraphicsContextSkia>(graphicsContext).drawSkiaText(blob, SkFloatToScalar(position.x()), SkFloatToScalar(position.y()),
         enableAntialiasing(smoothingMode), platformData().orientation() == FontOrientation::Vertical);
 }
 
