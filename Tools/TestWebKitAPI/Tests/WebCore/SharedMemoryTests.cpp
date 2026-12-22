@@ -723,9 +723,15 @@ TEST_P(SharedMemoryWrapMapWithZeroedEdgesTest, OnlySpanIsVisible)
     EXPECT_TRUE(equalSpans(mapped->span(), std::span<const uint8_t> { data }));
 
     // A mapping always covers whole pages, so a receiver can read the bytes before and after the span.
+<<<<<<< HEAD
     auto mappedAddress = reinterpret_cast<uintptr_t>(mapped->span().data());
     mach_vm_address_t entryStart = roundDownToMultipleOf(pageSize, mappedAddress);
     mach_vm_address_t entryEnd = roundUpToMultipleOf(pageSize, mappedAddress + data.size());
+=======
+    auto mappedAddress = reinterpret_cast<mach_vm_address_t>(mapped->span().data());
+    mach_vm_address_t entryStart = roundDownToMultipleOf(pageSize, static_cast<uintptr_t>(mappedAddress));
+    auto entryEnd = roundUpToMultipleOf(pageSize, mappedAddress + data.size());
+>>>>>>> 3a0f7e5292cf (Fix watchOS build failure in SharedMemory)
     for (auto address = entryStart; address < entryEnd;) {
         auto regionAddress = address;
         mach_vm_size_t regionSize = 0;

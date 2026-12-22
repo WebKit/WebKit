@@ -182,10 +182,10 @@ RefPtr<SharedMemory> SharedMemory::wrapMapWithZeroedEdges(std::span<const uint8_
 
     auto start = reinterpret_cast<uintptr_t>(data.data());
     auto end = start + data.size();
-    auto pageStart = roundDownToMultipleOf(vm_page_size, start);
+    mach_vm_address_t pageStart = roundDownToMultipleOf(vm_page_size, static_cast<uintptr_t>(start));
     auto pageEnd = roundUpToMultipleOf(vm_page_size, end);
     auto interiorStart = roundUpToMultipleOf(vm_page_size, start);
-    auto interiorEnd = roundDownToMultipleOf(vm_page_size, end);
+    mach_vm_address_t interiorEnd = roundDownToMultipleOf(vm_page_size, static_cast<uintptr_t>(end));
     if (interiorStart >= interiorEnd)
         return nullptr;
 
