@@ -198,7 +198,8 @@ TEST(FontCascadeTest, ComplexTextRetainsSystemFallbackFonts)
     String text { std::span<const char16_t> { characters } };
     TextRun run { text };
 
-    auto result = fontCascade.layoutText(CodePath::Complex, run, 0, run.length());
+    ASSERT_EQ(fontCascade.codePathForShaping(run), CodePath::Complex);
+    auto result = fontCascade.layoutText(run, 0, run.length());
 
     // Each fallback font must be retained beyond FontCache's own reference, so a purge cannot reclaim it.
     // The glyph buffer's references are weak, so they won't affect the test.
@@ -261,7 +262,7 @@ TEST(FontCascadeTest, SyntheticBoldMeasuresTheSameOnBothSimpleTextPaths)
 
     String text = "the quick brown fox"_str;
     TextRun run { text };
-    ASSERT_NE(fontCascade.codePath(run), CodePath::Complex);
+    ASSERT_NE(fontCascade.codePathForShaping(run), CodePath::Complex);
 
     // Both measuring functions memoize into the same cache, so it has to be cleared between them.
     fontCascade.fonts()->glyphGeometryCache().clear();

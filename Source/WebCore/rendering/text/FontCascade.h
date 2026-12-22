@@ -138,14 +138,14 @@ public:
     RefPtr<const Font> fontForCombiningCharacterSequence(StringView, std::optional<char32_t>& matchedPrecomposedCharacter) const;
 
     using CodePath = FontCascadeCodePath;
-    WEBCORE_EXPORT CodePath codePath(const TextRun&, std::optional<unsigned> from = std::nullopt, std::optional<unsigned> to = std::nullopt) const;
+    WEBCORE_EXPORT CodePath codePathForShaping(const TextRun&, std::optional<unsigned> from = std::nullopt, std::optional<unsigned> to = std::nullopt) const;
 
     static CodePath characterRangeCodePath(std::span<const Latin1Character>) { return CodePath::Simple; }
     WEBCORE_EXPORT static CodePath characterRangeCodePath(std::span<const char16_t>);
 
     unsigned generation() const { return m_generation; }
 
-    WEBCORE_EXPORT TextShapingResult layoutText(CodePath, const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
+    WEBCORE_EXPORT TextShapingResult layoutText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
 
 private:
 
@@ -155,7 +155,10 @@ private:
     void adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun&, LayoutRect& selectionRect, unsigned from, unsigned to) const;
     float width(CodePath, const TextRun&, GlyphOverflow* = nullptr) const;
     WEBCORE_EXPORT float widthForSimpleTextSlow(StringView text, TextDirection, DirectionalOverride, GlyphGeometryCacheEntry*) const;
-    ALWAYS_INLINE bool canHandleRunAsSimpleText(const TextRun&, unsigned from, unsigned to) const;
+    // The primary font or the range can still require the complex path.
+    WEBCORE_EXPORT CodePath minimumCodePathForCharacters(const TextRun&) const;
+    CodePath codePathForPrimaryFont(CodePath minimumCodePath) const;
+    bool primaryFontCanApplyTransforms() const;
 
     const Font* fontForEmphasisMark(const AtomString&) const;
 
@@ -192,8 +195,6 @@ public:
     void updateEnableKerning() { m_enableKerning = computeEnableKerning(); }
     void updateRequiresShaping() { m_requiresShaping = computeRequiresShaping(); }
 
-    bool primaryFontCanApplyTransforms() const;
-
 private:
 
     bool computeUseBackslashAsYenSymbol() const;
@@ -220,18 +221,6 @@ private:
         if (m_fontDescription.featureSettings().size())
             return true;
         return advancedTextRenderingMode();
-    }
-
-    bool shouldUseComplexTextController(CodePath codePathToUse) const
-    {
-        switch (codePathToUse) {
-        case CodePath::Complex:
-            return true;
-        case CodePath::Simple:
-        case CodePath::SimpleWithGlyphOverflow:
-            return !primaryFontCanApplyTransforms();
-        }
-        RELEASE_ASSERT_NOT_REACHED();
     }
 
     struct Spacing {

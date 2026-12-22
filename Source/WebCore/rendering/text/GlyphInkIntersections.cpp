@@ -247,7 +247,7 @@ Vector<FloatSegment> GlyphInkIntersections::segments(const FontCascade& font, co
     if (font.isLoadingCustomFonts())
         return result;
 
-    auto glyphBuffer = font.layoutText(font.codePath(run), run, 0, run.length()).glyphBuffer;
+    auto glyphBuffer = font.layoutText(run, 0, run.length()).glyphBuffer;
     if (!glyphBuffer.size())
         return result;
 

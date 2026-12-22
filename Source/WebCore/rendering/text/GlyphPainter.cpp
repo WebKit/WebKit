@@ -139,7 +139,7 @@ FloatSize GlyphPainter::drawText(GraphicsContext& context, const FontCascade& fo
         return { };
 
     unsigned destination = to.value_or(run.length());
-    auto glyphBuffer = font.layoutText(font.codePath(run, from, to), run, from, destination).glyphBuffer;
+    auto glyphBuffer = font.layoutText(run, from, destination).glyphBuffer;
     glyphBuffer.flatten();
 
     context.willDrawGlyphsForText(run.text(), glyphBuffer, from, destination, customFontNotReadyAction == FontCascadeCustomFontNotReadyAction::UseFallbackIfFontNotReady);
@@ -166,7 +166,7 @@ void GlyphPainter::drawEmphasisMarks(GraphicsContext& context, const FontCascade
 
     unsigned destination = to.value_or(run.length());
 
-    auto glyphBuffer = font.layoutText(font.codePath(run, from, to), run, from, destination, ForTextEmphasis::Yes).glyphBuffer;
+    auto glyphBuffer = font.layoutText(run, from, destination, ForTextEmphasis::Yes).glyphBuffer;
     glyphBuffer.flatten();
 
     if (glyphBuffer.isEmpty())
@@ -180,7 +180,7 @@ RefPtr<const DisplayList::DisplayList> GlyphPainter::displayListForTextRun(Graph
 {
     ASSERT(!context.paintingDisabled());
 
-    auto glyphBuffer = font.layoutText(font.codePath(run), run, 0, run.length()).glyphBuffer;
+    auto glyphBuffer = font.layoutText(run, 0, run.length()).glyphBuffer;
     glyphBuffer.flatten();
 
     return displayListForGlyphBuffer(context, font, glyphBuffer, customFontNotReadyAction);

@@ -189,14 +189,14 @@ void FontCascade::update(RefPtr<FontSelector>&& fontSelector) const
     updateFonts(protect(FontCascadeCache::forCurrentThread())->retrieveOrAddCachedFonts(m_fontDescription, protect(this->fontSelector())));
 }
 
-TextShapingResult FontCascade::layoutText(CodePath codePathToUse, const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
+TextShapingResult FontCascade::layoutText(const TextRun& run, unsigned from, unsigned to, ForTextEmphasis forTextEmphasis) const
 {
     if (RefPtr fonts = this->fonts()) {
         if (auto* cached = fonts->getOrCreateCachedShapedText(run, *this, from, to, forTextEmphasis))
             return *cached;
     }
 
-    if (shouldUseComplexTextController(codePathToUse))
+    if (codePathForShaping(run, from, to) == CodePath::Complex)
         return layoutComplexText(run, from, to, forTextEmphasis);
 
     return layoutSimpleText(run, from, to, forTextEmphasis);
@@ -214,7 +214,7 @@ float FontCascade::widthOfTextRange(const TextRun& run, unsigned from, unsigned 
     float offsetAfterRange = 0;
     float totalWidth = 0;
 
-    if (shouldUseComplexTextController(codePath(run))) {
+    if (codePathForShaping(run) == CodePath::Complex) {
         ComplexTextController complexIterator(*this, run);
         complexIterator.advance(from, nullptr, GlyphIterationStyle::IncludePartialGlyphs);
         offsetBeforeRange = complexIterator.runWidthSoFar();
@@ -252,10 +252,10 @@ float FontCascade::width(const TextRun& run, GlyphOverflow* glyphOverflow) const
     if (!run.length())
         return 0;
 
-    CodePath codePathToUse = codePath(run);
-    if (codePathToUse != CodePath::Complex) {
+    auto minimumCodePath = minimumCodePathForCharacters(run);
+    if (minimumCodePath != CodePath::Complex) {
         // The simple path can optimize the case where glyph overflow is not observable.
-        if (codePathToUse != CodePath::SimpleWithGlyphOverflow && (glyphOverflow && !glyphOverflow->computeBounds))
+        if (minimumCodePath != CodePath::SimpleWithGlyphOverflow && (glyphOverflow && !glyphOverflow->computeBounds))
             glyphOverflow = nullptr;
     }
 
@@ -271,7 +271,7 @@ float FontCascade::width(const TextRun& run, GlyphOverflow* glyphOverflow) const
         }
     }
 
-    float result = width(codePathToUse, run, glyphOverflow);
+    float result = width(codePathForPrimaryFont(minimumCodePath), run, glyphOverflow);
 
     if (cacheEntry) {
         cacheEntry->width = result;
@@ -283,7 +283,7 @@ float FontCascade::width(const TextRun& run, GlyphOverflow* glyphOverflow) const
 
 float FontCascade::width(CodePath codePathToUse, const TextRun& run, GlyphOverflow* glyphOverflow) const
 {
-    if (shouldUseComplexTextController(codePathToUse)) {
+    if (codePathToUse == CodePath::Complex) {
         ComplexTextController controller(*this, run, true);
         if (glyphOverflow)
             controller.expandGlyphOverflow(*glyphOverflow);
@@ -308,7 +308,7 @@ NEVER_INLINE float FontCascade::widthForSimpleTextSlow(StringView text, TextDire
             .directionalOverride = directionalOverride == DirectionalOverride::Yes,
             .characterScanForCodePath = false,
         } };
-        result = width(CodePath::Simple, run);
+        result = width(CodePath::Complex, run);
     } else {
         // Like WidthIterator, the simple path shapes by direction alone.
         GlyphBuffer glyphBuffer;
@@ -515,17 +515,10 @@ void FontCascade::adjustSelectionRectForText(bool canUseSimplifiedTextMeasuring,
 {
     unsigned destination = to.value_or(run.length());
 
-    // FIXME: Use the fast code path once it handles partial runs with kerning and ligatures. See http://webkit.org/b/100050
-    CodePath codePathToUse = codePath(run);
-    if (codePathToUse != CodePath::Complex) {
-        if (canUseSimplifiedTextMeasuring && canTakeFixedPitchFastContentMeasuring())
-            return adjustSelectionRectForSimpleTextWithFixedPitch(run, selectionRect, from, destination);
+    if (canUseSimplifiedTextMeasuring && canTakeFixedPitchFastContentMeasuring() && minimumCodePathForCharacters(run) != CodePath::Complex)
+        return adjustSelectionRectForSimpleTextWithFixedPitch(run, selectionRect, from, destination);
 
-        if (!canHandleRunAsSimpleText(run, from, destination))
-            codePathToUse = CodePath::Complex;
-    }
-
-    if (shouldUseComplexTextController(codePathToUse))
+    if (codePathForShaping(run, from, destination) == CodePath::Complex)
         return adjustSelectionRectForComplexText(run, selectionRect, from, destination);
 
     return adjustSelectionRectForSimpleText(run, selectionRect, from, destination);
@@ -533,19 +526,10 @@ void FontCascade::adjustSelectionRectForText(bool canUseSimplifiedTextMeasuring,
 
 int FontCascade::offsetForPosition(const TextRun& run, float x, bool includePartialGlyphs) const
 {
-    if (shouldUseComplexTextController(codePath(run, x)))
+    if (codePathForShaping(run, x) == CodePath::Complex)
         return offsetForPositionForComplexText(run, x, includePartialGlyphs);
 
     return offsetForPositionForSimpleText(run, x, includePartialGlyphs);
-}
-
-bool FontCascade::canHandleRunAsSimpleText(const TextRun& run, unsigned from, unsigned to) const
-{
-    if (!(enableKerning() || requiresShaping()) || (!from && to == run.length()))
-        return true;
-
-    // FIXME: Use the fast code path once it handles partial runs with kerning and ligatures. See http://webkit.org/b/100050
-    return !primaryFontCanApplyTransforms();
 }
 
 bool FontCascade::primaryFontCanApplyTransforms() const
@@ -568,13 +552,30 @@ Markable<FontCascade::CodePath> FontCascade::forcedCodePath()
     return s_forcedCodePath;
 }
 
-FontCascade::CodePath FontCascade::codePath(const TextRun& run, std::optional<unsigned> from, std::optional<unsigned> to) const
+FontCascade::CodePath FontCascade::codePathForShaping(const TextRun& run, std::optional<unsigned> from, std::optional<unsigned> to) const
 {
     if (s_forcedCodePath)
         return *s_forcedCodePath;
 
-    if (!canHandleRunAsSimpleText(run, from.value_or(0), to.value_or(run.length())))
+    // FIXME: Use the fast code path once it handles partial runs with kerning and ligatures. See http://webkit.org/b/100050
+    bool isPartialRun = from.value_or(0) || to.value_or(run.length()) != run.length();
+    if (isPartialRun && (enableKerning() || requiresShaping()))
         return CodePath::Complex;
+
+    return codePathForPrimaryFont(minimumCodePathForCharacters(run));
+}
+
+FontCascade::CodePath FontCascade::codePathForPrimaryFont(CodePath minimumCodePath) const
+{
+    if (s_forcedCodePath || minimumCodePath == CodePath::Complex || primaryFontCanApplyTransforms())
+        return minimumCodePath;
+    return CodePath::Complex;
+}
+
+FontCascade::CodePath FontCascade::minimumCodePathForCharacters(const TextRun& run) const
+{
+    if (s_forcedCodePath)
+        return *s_forcedCodePath;
 
     // FIXME: https://bugs.webkit.org/show_bug.cgi?id=150791: @font-face features should also cause this to be complex.
 

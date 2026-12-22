@@ -59,7 +59,7 @@ TEST(MonospaceFontsTest, EnsureMonospaceFontInvariants)
                 for (uint32_t character = 0; character <= UINT16_MAX; ++character) {
                     const char16_t ch = character;
                     StringView content(span(ch));
-                    if (fontCascade.codePath(TextRun(content)) == FontCascade::CodePath::Complex)
+                    if (fontCascade.codePathForShaping(TextRun(content)) == FontCascade::CodePath::Complex)
                         continue;
                     if (!WidthIterator::characterCanUseSimplifiedTextMeasuring(character))
                         continue;

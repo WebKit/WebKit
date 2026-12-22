@@ -154,7 +154,7 @@ static void appendRunMetrics(RenderSVGInlineText& text, unsigned runStart, unsig
             characterHasGlyph[offset] = cachedAdvances->codeUnitsWithGlyph.get(offset);
         }
     } else {
-        auto glyphBuffer = scaledFont.layoutText(scaledFont.codePath(run), run, 0, length).glyphBuffer;
+        auto glyphBuffer = scaledFont.layoutText(run, 0, length).glyphBuffer;
         if (auto offset = glyphBuffer.size() ? glyphBuffer.checkedStringOffsetAt(0, length) : std::nullopt)
             characterWidths[*offset] += width(glyphBuffer.initialAdvance());
         for (size_t i = 0; i < glyphBuffer.size(); ++i) {

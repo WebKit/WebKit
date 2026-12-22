@@ -1713,7 +1713,7 @@ AXTextRuns AccessibilityRenderObject::textRuns()
         // Populate GlyphBuffer with all of the glyphs for the text runs, enabling us to measure character widths.
         auto& fontCascade = textBox->fontCascade();
         GlyphBuffer glyphBuffer;
-        if (fontCascade.codePath(textRun) == FontCascade::CodePath::Complex) {
+        if (fontCascade.codePathForShaping(textRun) == FontCascade::CodePath::Complex) {
             ComplexTextController complexTextController(fontCascade, textRun, true);
             complexTextController.advance(text.length(), &glyphBuffer);
         } else {

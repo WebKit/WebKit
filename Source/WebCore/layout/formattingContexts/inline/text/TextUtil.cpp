@@ -892,10 +892,7 @@ bool TextUtil::canUseSimplifiedTextMeasuring(StringView textContent, const FontC
         return false;
 #endif
 
-    // Additional check on the font codepath.
-    auto run = TextRun { textContent };
-    run.setCharacterScanForCodePath(false);
-    if (fontCascade.codePath(run) != FontCascade::CodePath::Simple)
+    if (auto forcedCodePath = FontCascade::forcedCodePath(); forcedCodePath && *forcedCodePath != FontCascade::CodePath::Simple)
         return false;
 
     if (firstLineStyle && fontCascade != firstLineStyle->fontCascade())

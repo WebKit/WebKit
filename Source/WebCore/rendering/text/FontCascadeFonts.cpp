@@ -943,9 +943,7 @@ TextShapingResultAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedTextAn
     if (*cacheEntry)
         return cacheEntry->get();
 
-    auto codePath = fontCascade.codePath(run);
-    auto result =
-        (fontCascade.shouldUseComplexTextController(codePath))
+    auto result = fontCascade.codePathForShaping(run) == FontCascadeCodePath::Complex
         ? fontCascade.layoutComplexText(run, 0, run.length(), ForTextEmphasis::No)
         : fontCascade.layoutSimpleText(run, 0, run.length(), ForTextEmphasis::No);
     result.glyphBuffer.flatten();
