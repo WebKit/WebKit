@@ -139,6 +139,11 @@ static constexpr float kCSSPixelsPerMeter = WebCore::CSS::pixelsPerCm * 100.f;
 #if ENABLE(SPATIAL_PORTAL)
 enum class TranslationUnits : bool { Rendering, Reporting };
 
+static float effectivePortalZoom(const WebCore::UsedPortalTransform& portalTransform)
+{
+    return std::isfinite(portalTransform.zoom) && portalTransform.zoom > 0.f ? portalTransform.zoom : 1.f;
+}
+
 static simd_float4x4 applyContentTransform(const WebCore::UsedPortalTransform& portalTransform, const simd_float4x4& fittedTransform, TranslationUnits translationUnits)
 {
     if (!portalTransform.hasContentTransform())
@@ -150,7 +155,8 @@ static simd_float4x4 applyContentTransform(const WebCore::UsedPortalTransform& p
     simd_float4x4 enclosing = simd_mul(fittedTransform, beforeAuto);
     simd_float3x3 enclosingLinear = simd_matrix(simd_make_float3(enclosing.columns[0]), simd_make_float3(enclosing.columns[1]), simd_make_float3(enclosing.columns[2]));
 
-    float cssPixelsPerUnit = translationUnits == TranslationUnits::Rendering ? kCSSPixelsPerMeter : 1;
+    float portalZoom = effectivePortalZoom(portalTransform);
+    float cssPixelsPerUnit = translationUnits == TranslationUnits::Rendering ? kCSSPixelsPerMeter * portalZoom : portalZoom;
     simd_float3 translation = simd_mul(simd_inverse(enclosingLinear), simd_make_float3(afterAuto.columns[3]) / cssPixelsPerUnit);
     if (std::isfinite(translation.x) && std::isfinite(translation.y) && std::isfinite(translation.z))
         afterAuto.columns[3] = simd_make_float4(translation, afterAuto.columns[3].w);
@@ -638,13 +644,15 @@ void RemoteMeshProxy::computeTransform()
     auto [center, extents] = m_portalTransform ? portalContentCenterAndExtents(static_cast<simd_float4x4>(m_portalTransform->transformBeforeAuto)) : mergedCenterAndExtents();
     bool hasModelGeometry = simd_length(simd_make_float3(extents.x, extents.y, extents.z)) > FLT_EPSILON;
     bool fitsContent = !m_portalTransform || (m_portalTransform->fitsContent && hasModelGeometry);
+    float pixelsPerMeter = kCSSPixelsPerMeter * (m_portalTransform ? effectivePortalZoom(*m_portalTransform) : 1.f);
 #else
     auto [center, extents] = mergedCenterAndExtents();
     constexpr bool fitsContent = true;
+    constexpr float pixelsPerMeter = kCSSPixelsPerMeter;
 #endif
 
-    float viewportWidth = m_viewportWidth / kCSSPixelsPerMeter;
-    float viewportHeight = m_viewportHeight / kCSSPixelsPerMeter;
+    float viewportWidth = m_viewportWidth / pixelsPerMeter;
+    float viewportHeight = m_viewportHeight / pixelsPerMeter;
 
     float scale = 0;
     float depth = 0;
@@ -785,7 +793,8 @@ std::optional<WebModel::Float4x4> RemoteMeshProxy::portalChildQuadTransform(cons
         simd_make_float4(quadCenter.x(), quadCenter.y(), 0.f, 1.f));
 
     simd_float4x4 childTransform = static_cast<simd_float4x4>(quad.transform);
-    constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+    float pixelsPerMeter = kCSSPixelsPerMeter * effectivePortalZoom(*m_portalTransform);
+    float metersPerPixel = 1.f / pixelsPerMeter;
 
     if (quad.anchorStageTransform) {
         simd_float4x4 frameInWorld = anchoredPortalChildFrameInWorld(quad, entityTransform);
@@ -991,11 +1000,12 @@ std::optional<WebCore::TransformationMatrix> RemoteMeshProxy::anchoredPortalChil
     auto& quad = quads[index];
     simd_float4x4 frameInWorld = anchoredPortalChildFrameInWorld(quad, *m_sentEntityTransform);
 
-    constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+    float pixelsPerMeter = kCSSPixelsPerMeter * effectivePortalZoom(*m_portalTransform);
+    float metersPerPixel = 1.f / pixelsPerMeter;
     simd_float4x4 worldToPortal = simd_matrix(
-        simd_make_float4(kCSSPixelsPerMeter, 0.f, 0.f, 0.f),
-        simd_make_float4(0.f, -kCSSPixelsPerMeter, 0.f, 0.f),
-        simd_make_float4(0.f, 0.f, kCSSPixelsPerMeter, 0.f),
+        simd_make_float4(pixelsPerMeter, 0.f, 0.f, 0.f),
+        simd_make_float4(0.f, -pixelsPerMeter, 0.f, 0.f),
+        simd_make_float4(0.f, 0.f, pixelsPerMeter, 0.f),
         simd_make_float4(m_viewportWidth / 2.f, m_viewportHeight / 2.f, 0.f, 1.f));
     simd_float4x4 cssToMeters = simd_diagonal_matrix(simd_make_float4(metersPerPixel, -metersPerPixel, metersPerPixel, 1.f));
     simd_float4x4 centerChild = matrix_identity_float4x4;

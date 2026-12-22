@@ -2576,7 +2576,8 @@ void ModelProcessModelPlayerProxy::updateAnchoredPortalChildTransforms()
         simd_float3 entityScale = anchor ? anchor->originalEntityScale : simd_make_float3(1, 1, 1);
         if (simd_reduce_min(simd_abs(entityScale)) <= std::numeric_limits<float>::epsilon())
             entityScale = simd_make_float3(1, 1, 1);
-        float pixelScale = pointsPerMeter / kCSSPixelsPerMeter;
+        float portalZoom = std::isfinite(m_portalTransform.zoom) && m_portalTransform.zoom > 0.f ? m_portalTransform.zoom : 1.f;
+        float pixelScale = pointsPerMeter / (kCSSPixelsPerMeter * portalZoom);
         [child.groupEntity setTransform:WKEntityTransform({
             .scale = simd_make_float3(pixelScale, pixelScale, pixelScale) / entityScale,
             .rotation = child.correction,

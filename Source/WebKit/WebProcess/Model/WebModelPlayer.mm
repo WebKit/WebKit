@@ -1776,14 +1776,14 @@ void WebModelPlayer::setAnchor(WebCore::NodeIdentifier nodeID, std::optional<Web
     startUpdateLoopIfNeeded();
 }
 
-WebCore::TransformationMatrix WebModelPlayer::HostedModel::anchorPlacementTransform(const String& placementName) const
+WebCore::TransformationMatrix WebModelPlayer::HostedModel::anchorPlacementTransform(const String& placementName, AnchorPlacementMode mode) const
 {
     RetainPtr anchorLoader = loader;
     if (!anchorLoader || placementName.isEmpty())
         return { };
 
     static constexpr float cssPixelsPerMeter = WebCore::CSS::pixelsPerCm * 100;
-    simd_float4x4 placementMatrix = [anchorLoader anchorPlacementNamed:placementName.createNSString().get()];
+    simd_float4x4 placementMatrix = [anchorLoader anchorPlacementNamed:placementName.createNSString().get() cancelRootRotation:mode == AnchorPlacementMode::Model];
     placementMatrix.columns[3] = simd_make_float4(simd_make_float3(placementMatrix.columns[3]) * cssPixelsPerMeter, 1);
 
     WebCore::TransformationMatrix placement { placementMatrix };
@@ -1835,7 +1835,7 @@ WebCore::TransformationMatrix WebModelPlayer::hostedModelStageTransform(WebCore:
         CheckedPtr current = chain[index];
         if (index + 1 < chain.size()) {
             CheckedPtr anchor = chain[index + 1];
-            transform = transform * anchor->anchorPlacementTransform(current->anchorPlacementName);
+            transform = transform * anchor->anchorPlacementTransform(current->anchorPlacementName, HostedModel::AnchorPlacementMode::Model);
         }
         transform = transform * childTransformInAnchorFrame(current->childTransform.value_or(WebCore::TransformationMatrix { }), transform);
     }
@@ -1857,7 +1857,7 @@ std::optional<WebCore::TransformationMatrix> WebModelPlayer::promotedChildAnchor
     if (!host || !host->loader)
         return std::nullopt;
 
-    return hostedModelStageTransform(anchorNode) * host->anchorPlacementTransform(placement);
+    return hostedModelStageTransform(anchorNode) * host->anchorPlacementTransform(placement, HostedModel::AnchorPlacementMode::PromotedChild);
 }
 
 void WebModelPlayer::setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement)
