@@ -4220,6 +4220,9 @@ bool RenderBlockFlow::layoutSimpleBlockContentInInline(MarginInfo& marginInfo)
         return false;
     }
 
+    if (containsFloats())
+        return false;
+
     auto layoutBlockLevelBoxes = [&]() -> bool {
         for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance()) {
             ASSERT(!walker.current()->selfNeedsLayout());

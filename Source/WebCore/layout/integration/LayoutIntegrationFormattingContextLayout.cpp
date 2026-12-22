@@ -180,6 +180,17 @@ void layoutWithFormattingContextForBlockInInline(const Layout::ElementBox& block
 
     updateRenderTreeLineClampBeforeLayout(inlineLayoutState, renderTreeLayoutState);
 
+    auto markForLayoutIfFloatsMayHaveChanged = [&] {
+        if (parentBlockLayoutState.placedFloats().isEmpty() || (blockRenderer->avoidsFloats() && !blockRenderer->shrinkToAvoidFloats()))
+            return;
+        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(blockRenderer)) {
+            blockFlow->markAllDescendantsWithFloatsForLayout();
+            return;
+        }
+        blockRenderer->setChildNeedsLayout(MarkingBehavior::OnlyThis);
+    };
+    markForLayoutIfFloatsMayHaveChanged();
+
     auto positionAndMargin = RenderBlockFlow::BlockPositionAndMargin { };
     auto layoutBlockRenderer = [&] {
         if (inlineLayoutState.lineCount()) {

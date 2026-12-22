@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta name="assert" content="Block-in-inline: a block-level box inside an inline box is laid out again when a float placed before it no longer reaches it">
+<link rel="help" href="http://www.w3.org/TR/CSS21/visuren.html#anonymous-block-level">
+<link rel="help" href="http://www.w3.org/TR/CSS21/visuren.html#floats">
+<link rel="match" href="block-in-inline-float-stops-intruding-dynamic-ref.html">
+<style>
+.container { display: flow-root; width: 200px; margin-bottom: 10px; font-size: 0; }
+.float { float: left; width: 50px; height: 100px; background: green; }
+.float.shorter { height: 20px; }
+.spacer { display: inline-block; width: 10px; height: 60px; }
+.formatting-context-root { display: flow-root; height: 20px; background: green; }
+.square { display: inline-block; width: 20px; height: 20px; background: green; }
+</style>
+<!-- The float gets shorter. It is in the same inline content as the block. -->
+<div class="container"><div class="float"></div><span class="spacer"></span><span><div class="formatting-context-root"></div></span></div>
+<div class="container"><div class="float"></div><span class="spacer"></span><span><div><span class="square"></span></div></span></div>
+<!-- The float gets shorter. It is in a previous sibling of the block's block container. -->
+<div class="container"><div class="float"></div><div><span class="spacer"></span><span><div class="formatting-context-root"></div></span></div></div>
+<!-- The float moves up because the line before it gets shorter. -->
+<div class="container"><span class="spacer" id="shorterLine"></span><br><div class="float" style="height: 150px"></div><span class="spacer" id="tallerLine" style="height: 20px"></span><br><span class="spacer" style="height: 100px"></span><br><span><div class="formatting-context-root"></div></span></div>
+<script src="/common/reftest-wait.js"></script>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const float of document.querySelectorAll(".float:not([style])"))
+        float.classList.add("shorter");
+    shorterLine.style.height = "0px";
+    tallerLine.style.height = "80px";
+    takeScreenshot();
+}));
+</script>
+</html>
