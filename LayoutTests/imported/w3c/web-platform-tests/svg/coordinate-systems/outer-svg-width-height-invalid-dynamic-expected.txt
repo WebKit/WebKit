@@ -1,0 +1,10 @@
+
+PASS width="200" changed to "auto"
+PASS width="200" changed to "initial"
+PASS width="200" changed to "foo"
+PASS width="200" changed to "-10"
+PASS width="200" removed
+PASS width="200" changed to "auto", "initial", "inherit", then "foo"
+PASS height="80" changed to "foo"
+PASS width="200" with a viewBox changed to "foo"
+

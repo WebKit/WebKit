@@ -53,6 +53,7 @@ public:
     NODELETE bool isEmbeddedThroughFrameContainingSVGDocument() const;
 
     FloatSize computeIntrinsicSize() const;
+    void naturalSizeAttributeChanged();
     FloatSize preferredAspectRatioAsSize() const final;
     bool hasIntrinsicAspectRatio() const final;
 
@@ -95,6 +96,8 @@ public:
 #endif
 
 private:
+    LayoutSize intrinsicSizeWithDefaults() const;
+
     void paintContentsAndDecorations(PaintInfo&, const LayoutPoint&);
     void element() const = delete;
 

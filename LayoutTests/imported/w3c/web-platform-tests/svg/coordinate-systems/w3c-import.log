@@ -63,6 +63,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/coordinate-systems/outer-svg-transform-attribute-zoom-002-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/coordinate-systems/outer-svg-transform-attribute-zoom-002-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/coordinate-systems/outer-svg-transform-attribute-zoom-002.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/coordinate-systems/outer-svg-width-height-invalid-dynamic.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/coordinate-systems/outer-svg-width-height-invalid.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/coordinate-systems/svgtransformlist-replaceitem.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/coordinate-systems/transform-translate-single-parameter.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/coordinate-systems/view-invalid-viewBox-expected.html

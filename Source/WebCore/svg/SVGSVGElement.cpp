@@ -262,6 +262,11 @@ void SVGSVGElement::svgAttributeChanged(const QualifiedName& attrName)
         invalidatePresentationalHintStyle();
 
         if (attrName == SVGNames::widthAttr || attrName == SVGNames::heightAttr) {
+            if (CheckedPtr svgRoot = dynamicDowncast<LegacyRenderSVGRoot>(renderer()))
+                svgRoot->naturalSizeAttributeChanged();
+            else if (CheckedPtr svgRoot = dynamicDowncast<RenderSVGRoot>(renderer()))
+                svgRoot->naturalSizeAttributeChanged();
+
             // FIXME: try to get rid of this custom handling of embedded SVG invalidation, maybe through abstraction.
             if (CheckedPtr renderer = this->renderer()) {
                 if (isEmbeddedThroughFrameContainingSVGDocument(*renderer)) {
@@ -808,19 +813,26 @@ FloatSize SVGSVGElement::computeCurrentViewportSizeExcludingZoom() const
     return { intrinsicWidth(), intrinsicHeight() };
 }
 
+// https://github.com/w3c/csswg-drafts/issues/14117: width and height only set a natural size
+// when they are a number or a length in an absolute unit, written literally, and not negative.
+static bool setsNaturalSize(const SVGLengthValue& length)
+{
+    return length.isNumberOrAbsoluteLengthLiteral() && length.valueInSpecifiedUnits() >= 0;
+}
+
 bool SVGSVGElement::hasIntrinsicWidth() const
 {
-    return width().lengthType() != SVGLengthType::Percentage;
+    return setsNaturalSize(width());
 }
 
 bool SVGSVGElement::hasIntrinsicHeight() const
 {
-    return height().lengthType() != SVGLengthType::Percentage;
+    return setsNaturalSize(height());
 }
 
 float SVGSVGElement::intrinsicWidth() const
 {
-    if (width().lengthType() == SVGLengthType::Percentage)
+    if (!hasIntrinsicWidth())
         return 0;
 
     SVGLengthContext lengthContext(this);
@@ -829,7 +841,7 @@ float SVGSVGElement::intrinsicWidth() const
 
 float SVGSVGElement::intrinsicHeight() const
 {
-    if (height().lengthType() == SVGLengthType::Percentage)
+    if (!hasIntrinsicHeight())
         return 0;
 
     SVGLengthContext lengthContext(this);

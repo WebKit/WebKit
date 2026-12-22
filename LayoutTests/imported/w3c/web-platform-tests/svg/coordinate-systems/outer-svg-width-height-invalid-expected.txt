@@ -1,0 +1,16 @@
+
+PASS width="auto" sizes the svg as if width were absent
+PASS width="initial" sizes the svg as if width were absent
+PASS width="foo" sizes the svg as if width were absent
+PASS width="" sizes the svg as if width were absent
+PASS width="-10" sizes the svg as if width were absent
+PASS width="none" sizes the svg as if width were absent
+PASS width="10px 20px" sizes the svg as if width were absent
+PASS height="auto" sizes the svg as if height were absent
+PASS height="initial" sizes the svg as if height were absent
+PASS height="foo" sizes the svg as if height were absent
+PASS height="-10" sizes the svg as if height were absent
+PASS height="" sizes the svg as if height were absent
+PASS width="auto" with a viewBox sizes the svg as if width were absent
+PASS width="foo" with a viewBox sizes the svg as if width were absent
+
