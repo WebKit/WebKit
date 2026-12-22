@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<title>Page zoom applies once to a column width that comes from a &lt;col&gt;</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+  table { width: 400px; border-spacing: 0; }
+  td { padding: 0; height: 10px; }
+  .content { width: 10px; height: 10px; background: green; }
+</style>
+<table>
+  <col style="width: 50px">
+  <tr>
+    <td></td>
+    <td id="sibling"><div class="content"></div></td>
+  </tr>
+</table>
+<script>
+  test(() => {
+    assert_own_property(window, "internals", "test requires internals");
+    internals.setPageZoomFactor(2);
+    assert_equals(document.getElementById("sibling").offsetWidth, 350);
+  }, "The col width is zoomed once under page zoom");
+</script>

@@ -1,0 +1,3 @@
+
+PASS The col width is zoomed once under page zoom
+

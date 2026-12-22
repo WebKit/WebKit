@@ -1,0 +1,12 @@
+
+PASS table 1: Zoomed cell under an unzoomed col
+PASS table 2: Zoomed cell under a zoomed col
+PASS table 3: Cell zoomed below 1 under an unzoomed col
+PASS table 4: Zoomed cell with padding under an unzoomed col: the col width is the cell's border box
+PASS table 5: Cell inheriting zoom from its row under an unzoomed col
+PASS table 6: Zoomed cell under a col inheriting zoom from its colgroup
+PASS table 7: Zoomed cell with a max-width under an unzoomed col: the col width wins
+PASS table 8: Zoomed cell under a percentage col
+PASS table 9: Zoomed spanning cell under two unzoomed cols
+PASS table 10: Zoomed table: the col and the cell both inherit the zoom
+

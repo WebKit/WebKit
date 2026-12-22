@@ -118,7 +118,7 @@ void AutoTableLayout::recalcColumn(unsigned effCol)
                     WTF::switchOn(cellLogicalWidth,
                         [&](const Style::PreferredSize::Fixed& fixedCellLogicalWidth) {
                             if (fixedCellLogicalWidth.isPositiveOrZero() && !columnLayout.logicalWidth.isPercentOrCalculated()) {
-                                float logicalWidth = cell->adjustBorderBoxLogicalWidthForBoxSizing(cellLogicalWidth, LayoutUnit { fixedCellLogicalWidth.resolveZoom(cell->style().usedZoomForLength()) }, 0_lu);
+                                float logicalWidth = cell->adjustBorderBoxLogicalWidthForBoxSizing(cellLogicalWidth, LayoutUnit { fixedCellLogicalWidth.resolveZoom(cellUsedZoom) }, 0_lu);
                                 // Honor the cell's CSS max-width constraint.
                                 if (auto fixedMaxWidth = cell->style().logicalMaxWidth().tryFixed())
                                     logicalWidth = std::min(logicalWidth, cell->adjustBorderBoxLogicalWidthForBoxSizing(cell->style().logicalMaxWidth(), LayoutUnit { fixedMaxWidth->resolveZoom(cell->style().usedZoomForLength()) }, 0_lu).toFloat());
