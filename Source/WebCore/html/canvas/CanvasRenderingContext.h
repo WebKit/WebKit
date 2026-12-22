@@ -115,7 +115,7 @@ public:
 
 #if ENABLE(OFFSCREEN_CANVAS)
     virtual bool commitToPlaceholder(PlaceholderRenderingContextSource&, const std::optional<IntRect>&) { return false; }
-#if USE(COORDINATED_GRAPHICS)
+#if USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
     virtual bool hasDisplayBuffersForPlaceholder() const { return false; }
 #endif
 #endif

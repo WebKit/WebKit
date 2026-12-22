@@ -52,7 +52,10 @@ public:
     bool isValid() const { return !!m_layer; }
 
     std::unique_ptr<CoordinatedPlatformLayerBuffer> takePendingBuffer();
+
+#if USE(GSTREAMER) || USE(EXTERNAL_HOLEPUNCH)
     void setInitialDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&);
+#endif
     void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&);
 
 #if ENABLE(VIDEO) && USE(GSTREAMER_GL)

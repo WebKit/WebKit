@@ -34,7 +34,6 @@
 #if USE(COORDINATED_GRAPHICS)
 #include "CoordinatedImageBackingStore.h"
 #include "CoordinatedPlatformLayer.h"
-#include "CoordinatedPlatformLayerBuffer.h"
 #include "CoordinatedPlatformLayerBufferProxy.h"
 #include "FloatQuad.h"
 #include "GraphicsLayerAsyncContentsDisplayDelegateCoordinated.h"
@@ -47,6 +46,12 @@
 #include "TiledBacking.h"
 #include <wtf/Locker.h>
 #include <wtf/MemoryPressureHandler.h>
+
+#if USE(TEXTURE_MAPPER)
+#include "CoordinatedPlatformLayerBufferTextureMapper.h"
+#else
+#include "CoordinatedPlatformLayerBuffer.h"
+#endif
 
 namespace WebCore {
 

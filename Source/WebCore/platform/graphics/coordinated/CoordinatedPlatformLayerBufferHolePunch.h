@@ -25,7 +25,7 @@
 
 #pragma once
 
-#if USE(COORDINATED_GRAPHICS) && ENABLE(VIDEO)
+#if USE(COORDINATED_GRAPHICS) && (USE(GSTREAMER) || USE(EXTERNAL_HOLEPUNCH))
 #include "CoordinatedPlatformLayerBuffer.h"
 
 #if USE(GSTREAMER)
@@ -52,10 +52,6 @@ public:
 #endif
 
 private:
-#if USE(TEXTURE_MAPPER)
-    void paintToTextureMapper(TextureMapper&, const FloatRect&, const TransformationMatrix& modelViewMatrix = TransformationMatrix(), float opacity = 1.0) override;
-#endif
-
 #if USE(GSTREAMER)
     GRefPtr<GstElement> m_videoSink;
     const RefPtr<GStreamerQuirksManager> m_quirksManager;
@@ -66,4 +62,4 @@ private:
 
 SPECIALIZE_TYPE_TRAITS_COORDINATED_PLATFORM_LAYER_BUFFER_TYPE(CoordinatedPlatformLayerBufferHolePunch, Type::HolePunch)
 
-#endif // USE(COORDINATED_GRAPHICS) && ENABLE(VIDEO)
+#endif // USE(COORDINATED_GRAPHICS) && (USE(GSTREAMER) || USE(EXTERNAL_HOLEPUNCH))

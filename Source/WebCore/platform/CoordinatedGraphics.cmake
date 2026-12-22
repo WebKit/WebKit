@@ -50,6 +50,7 @@ if (USE_TEXTURE_MAPPER)
         platform/graphics/texmap/coordinated/CoordinatedBackingStoreTile.cpp
         platform/graphics/texmap/coordinated/CoordinatedImageBackingStoreTextureMapper.cpp
         platform/graphics/texmap/coordinated/CoordinatedPlatformLayerBufferNativeImage.cpp
+        platform/graphics/texmap/coordinated/CoordinatedPlatformLayerBufferProxyTextureMapper.cpp
         platform/graphics/texmap/coordinated/CoordinatedPlatformLayerBufferRGB.cpp
         platform/graphics/texmap/coordinated/CoordinatedPlatformLayerTextureMapper.cpp
     )
@@ -57,6 +58,7 @@ if (USE_TEXTURE_MAPPER)
     list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
         platform/graphics/texmap/coordinated/CoordinatedBackingStore.h
         platform/graphics/texmap/coordinated/CoordinatedBackingStoreTile.h
+        platform/graphics/texmap/coordinated/CoordinatedPlatformLayerBufferTextureMapper.h
     )
 endif ()
 

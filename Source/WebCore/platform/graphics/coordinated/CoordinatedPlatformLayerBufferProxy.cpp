@@ -26,7 +26,7 @@
 #include "config.h"
 #include "CoordinatedPlatformLayerBufferProxy.h"
 
-#if USE(COORDINATED_GRAPHICS)
+#if USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
 #include "CoordinatedPlatformLayer.h"
 #include "CoordinatedPlatformLayerBuffer.h"
 #include <wtf/threads/BinarySemaphore.h>
@@ -63,6 +63,7 @@ void CoordinatedPlatformLayerBufferProxy::invalidate()
 #endif
 }
 
+#if USE(GSTREAMER) || USE(EXTERNAL_HOLEPUNCH)
 void CoordinatedPlatformLayerBufferProxy::setInitialDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer)
 {
     assertIsMainThread();
@@ -71,6 +72,7 @@ void CoordinatedPlatformLayerBufferProxy::setInitialDisplayBuffer(std::unique_pt
 
     m_pendingBuffer = WTF::move(buffer);
 }
+#endif
 
 std::unique_ptr<CoordinatedPlatformLayerBuffer> CoordinatedPlatformLayerBufferProxy::takePendingBuffer()
 {
@@ -115,14 +117,12 @@ void CoordinatedPlatformLayerBufferProxy::dropCurrentBufferWhilePreservingTextur
 }
 #endif
 
-#if !USE(TEXTURE_MAPPER)
 sk_sp<GrContextThreadSafeProxy> CoordinatedPlatformLayerBufferProxy::threadSafeGrContext() const
 {
     RefPtr layer = m_layer;
     return layer ? layer->threadSafeGrContext() : nullptr;
 }
-#endif
 
 } // namespace WebCore
 
-#endif // USE(COORDINATED_GRAPHICS)
+#endif // USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)

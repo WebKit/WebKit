@@ -31,7 +31,11 @@
 #include "IOSurface.h"
 #include "PlatformCALayerDelegatedContents.h"
 #elif USE(COORDINATED_GRAPHICS)
+#if USE(TEXTURE_MAPPER)
+#include "CoordinatedPlatformLayerBufferTextureMapper.h"
+#else
 #include "CoordinatedPlatformLayerBuffer.h"
+#endif
 #endif
 
 namespace WebCore {
@@ -63,10 +67,12 @@ void GraphicsLayerContentsDisplayDelegate::clearTargetLayer(CoordinatedPlatformL
 {
 }
 
+#if !USE(TEXTURE_MAPPER)
 std::unique_ptr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegate::takeDisplayBuffer()
 {
     return nullptr;
 }
+#endif
 #endif
 
 #if USE(COORDINATED_GRAPHICS) && USE(SKIA)

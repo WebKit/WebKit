@@ -25,28 +25,18 @@
 
 #pragma once
 
-#if USE(COORDINATED_GRAPHICS)
+#if USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
 #include "IntSize.h"
 #include <wtf/OptionSet.h>
 
-#if USE(TEXTURE_MAPPER)
-#include "GLFence.h"
-#include "TextureMapperFlags.h"
-#include "TextureMapperPlatformLayer.h"
-#else
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <skia/core/SkImage.h>
 #include <skia/gpu/ganesh/GrTypes.h>
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
-#endif
 
 namespace WebCore {
 
-class CoordinatedPlatformLayerBuffer
-#if USE(TEXTURE_MAPPER)
-    : public TextureMapperPlatformLayer
-#endif
-{
+class CoordinatedPlatformLayerBuffer {
     WTF_MAKE_NONCOPYABLE(CoordinatedPlatformLayerBuffer);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(CoordinatedPlatformLayerBuffer);
 public:
@@ -54,15 +44,8 @@ public:
         HolePunch,
         Video,
         DMABuf,
-#if USE(TEXTURE_MAPPER)
-        RGB,
-        YUV,
-        ExternalOES,
-        NativeImage,
-#else
         SkiaImage,
         SkiaDeferredImage
-#endif
     };
 
     virtual ~CoordinatedPlatformLayerBuffer() = default;
@@ -70,15 +53,6 @@ public:
     Type type() const { return m_type; }
     const IntSize& size() const LIFETIME_BOUND { return m_size; }
 
-#if USE(TEXTURE_MAPPER)
-    OptionSet<TextureMapperFlags> flags() const { return m_flags; }
-
-    void waitForContentsIfNeeded()
-    {
-        if (auto fence = WTF::move(m_fence))
-            fence->serverWait();
-    }
-#else
     enum class AlphaMode : uint8_t {
         Opaque,
         Premultiplied,
@@ -101,18 +75,8 @@ public:
     Rotation rotation() const { return m_rotation; }
 
     virtual sk_sp<SkImage> skiaImage() { return nullptr; }
-#endif
 
 protected:
-#if USE(TEXTURE_MAPPER)
-    CoordinatedPlatformLayerBuffer(Type type, const IntSize& size, OptionSet<TextureMapperFlags> flags, std::unique_ptr<GLFence>&& fence)
-        : m_type(type)
-        , m_size(size)
-        , m_flags(flags)
-        , m_fence(WTF::move(fence))
-    {
-    }
-#else
     CoordinatedPlatformLayerBuffer(Type type, const IntSize& size, AlphaMode alphaMode = AlphaMode::Opaque, Rotation rotation = Rotation::None)
         : m_type(type)
         , m_size(size)
@@ -144,17 +108,11 @@ protected:
         }
         RELEASE_ASSERT_NOT_REACHED();
     }
-#endif
 
     Type m_type;
     IntSize m_size;
-#if USE(TEXTURE_MAPPER)
-    OptionSet<TextureMapperFlags> m_flags;
-    std::unique_ptr<GLFence> m_fence;
-#else
     AlphaMode m_alphaMode { AlphaMode::Opaque };
     Rotation m_rotation { Rotation::None };
-#endif
 };
 
 } // namespace WebCore
@@ -164,4 +122,4 @@ protected:
     static bool isType(const WebCore::CoordinatedPlatformLayerBuffer& buffer) { return buffer.type() == WebCore::CoordinatedPlatformLayerBuffer::TypeEnumValue; } \
     SPECIALIZE_TYPE_TRAITS_END()
 
-#endif // USE(COORDINATED_GRAPHICS)
+#endif // USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)

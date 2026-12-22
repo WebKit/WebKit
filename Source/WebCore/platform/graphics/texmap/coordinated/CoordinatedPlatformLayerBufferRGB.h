@@ -26,7 +26,7 @@
 #pragma once
 
 #if USE(COORDINATED_GRAPHICS) && USE(TEXTURE_MAPPER)
-#include "CoordinatedPlatformLayerBuffer.h"
+#include "CoordinatedPlatformLayerBufferTextureMapper.h"
 
 namespace WebCore {
 

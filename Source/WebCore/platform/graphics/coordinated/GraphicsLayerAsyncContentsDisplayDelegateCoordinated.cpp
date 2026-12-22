@@ -141,11 +141,13 @@ bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::tryCopyToLayer(ImageB
     return true;
 }
 
+#if !USE(TEXTURE_MAPPER)
 bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::tryDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier frame, const std::optional<IntRect>& dirtyRect)
 {
     setOffscreenCanvasBuffer(WTF::move(buffer), frame, dirtyRect);
     return true;
 }
+#endif
 
 void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::updateGraphicsLayer(GraphicsLayer& layer)
 {

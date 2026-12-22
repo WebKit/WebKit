@@ -52,7 +52,7 @@ public:
     void copyFrame(ImageBuffer&, bool opaque, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
 #if PLATFORM(COCOA)
     bool displaySurface(const MachSendRight&, ContentsFormat, bool opaque, PlaceholderFrameIdentifier);
-#elif USE(COORDINATED_GRAPHICS)
+#elif USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
     bool displayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, PlaceholderFrameIdentifier, const std::optional<IntRect>& dirtyRect);
     void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&);
 #endif

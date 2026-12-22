@@ -42,7 +42,9 @@ public:
 private:
     void setDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&) final;
     void display(CoordinatedPlatformLayer&, std::optional<Damage>&&) final;
+#if !USE(TEXTURE_MAPPER)
     std::unique_ptr<CoordinatedPlatformLayerBuffer> takeDisplayBuffer() final;
+#endif
 
 protected:
     GraphicsLayerContentsDisplayDelegateCoordinated();

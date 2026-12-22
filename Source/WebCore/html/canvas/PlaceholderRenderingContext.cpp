@@ -65,7 +65,7 @@ bool PlaceholderLayerContents::displaySurface(const MachSendRight& surface, Cont
     m_frame = frame;
     return true;
 }
-#elif USE(COORDINATED_GRAPHICS)
+#elif USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
 bool PlaceholderLayerContents::displayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&& buffer, PlaceholderFrameIdentifier frame, const std::optional<IntRect>& dirtyRect)
 {
     Locker locker { m_lock };
@@ -80,13 +80,9 @@ bool PlaceholderLayerContents::displayBuffer(std::unique_ptr<CoordinatedPlatform
 
 void PlaceholderLayerContents::prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate& delegate)
 {
-#if USE(SKIA)
     Locker locker { m_lock };
     if (m_delegate)
         delegate.setThreadSafeGrContext(m_delegate->threadSafeGrContext());
-#else
-    UNUSED_PARAM(delegate);
-#endif
 }
 #endif
 
@@ -194,7 +190,7 @@ bool PlaceholderRenderingContextSource::setPlaceholderSurface(const MachSendRigh
     setPlaceholderFrameWithoutBuffer(size, frame, originClean, opaque);
     return true;
 }
-#elif USE(COORDINATED_GRAPHICS)
+#elif USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
 void PlaceholderRenderingContextSource::prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate& delegate)
 {
     m_layerContents->prepareContentsDisplayDelegate(delegate);

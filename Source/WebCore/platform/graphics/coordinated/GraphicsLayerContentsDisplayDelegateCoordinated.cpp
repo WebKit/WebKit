@@ -28,7 +28,12 @@
 
 #if USE(COORDINATED_GRAPHICS)
 #include "CoordinatedPlatformLayer.h"
+
+#if USE(TEXTURE_MAPPER)
+#include "CoordinatedPlatformLayerBufferTextureMapper.h"
+#else
 #include "CoordinatedPlatformLayerBuffer.h"
+#endif
 
 namespace WebCore {
 
@@ -41,10 +46,12 @@ void GraphicsLayerContentsDisplayDelegateCoordinated::setDisplayBuffer(std::uniq
     m_displayBuffer = WTF::move(displayBuffer);
 }
 
+#if !USE(TEXTURE_MAPPER)
 std::unique_ptr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegateCoordinated::takeDisplayBuffer()
 {
     return WTF::move(m_displayBuffer);
 }
+#endif
 
 void GraphicsLayerContentsDisplayDelegateCoordinated::display(CoordinatedPlatformLayer& layer, std::optional<Damage>&& dirtyRegion)
 {

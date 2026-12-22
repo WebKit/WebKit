@@ -63,7 +63,7 @@ public:
     void setPlaceholderBuffer(ImageBuffer&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect);
 #if PLATFORM(COCOA)
     bool setPlaceholderSurface(const MachSendRight&, ContentsFormat, const IntSize&, bool originClean, bool opaque);
-#elif USE(COORDINATED_GRAPHICS)
+#elif USE(COORDINATED_GRAPHICS) && !USE(TEXTURE_MAPPER)
     void prepareContentsDisplayDelegate(GraphicsLayerContentsDisplayDelegate&);
     bool acceptsDisplayBuffer() const;
     bool setPlaceholderDisplayBuffer(std::unique_ptr<CoordinatedPlatformLayerBuffer>&&, const IntSize&, bool originClean, bool opaque, const std::optional<IntRect>& dirtyRect);
