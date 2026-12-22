@@ -313,7 +313,7 @@ void Pasteboard::read(PasteboardWebContentReader& reader, WebContentReadingPolic
     for (const auto& imageType : imageTypes) {
         if (types.contains(imageType)) {
             auto buffer = platformStrategies()->pasteboardStrategy()->readBufferFromClipboard(m_name, imageType);
-            if (!buffer->isEmpty() && reader.readImage(buffer.releaseNonNull(), imageType))
+            if (buffer && !buffer->isEmpty() && reader.readImage(buffer.releaseNonNull(), imageType))
                 return;
         }
     }

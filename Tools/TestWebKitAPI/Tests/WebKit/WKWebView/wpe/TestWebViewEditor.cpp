@@ -21,6 +21,7 @@
 #include "WebViewTest.h"
 
 #include <wpe/wpe-platform.h>
+#include <wtf/glib/GRefPtr.h>
 #include <wtf/glib/GUniquePtr.h>
 
 class EditorKeyBindingTest : public WebViewTest {
@@ -95,6 +96,31 @@ static void testEditorCopyKeyBindingEditable(EditorKeyBindingTest* test, gconstp
     ASSERT_CMP_CSTRING(copied, ==, "and no play");
 }
 
+// The clipboard lists its formats before anything reads them, so an image it
+// lists may turn out to have no data. The paste has to go on to the next format.
+static void testEditorPasteImageWithoutData(EditorKeyBindingTest* test, gconstpointer)
+{
+    test->loadContentsAndWait("<html><body contenteditable><script>document.body.focus();</script></body></html>");
+
+    // Only the text has data, although the formats list an image too.
+    auto* content = wpe_clipboard_content_new();
+    wpe_clipboard_content_set_text(content, "All work and no play");
+    GRefPtr<GPtrArray> formats = adoptGRef(g_ptr_array_new());
+    for (const char* format : { "image/png", "text/plain;charset=utf-8" })
+        g_ptr_array_add(formats.get(), const_cast<char*>(g_intern_string(format)));
+    // End pdata with a null that len does not count.
+    g_ptr_array_add(formats.get(), nullptr);
+    g_ptr_array_set_size(formats.get(), formats->len - 1);
+
+    auto* clipboard = test->clipboard();
+    WPE_CLIPBOARD_GET_CLASS(clipboard)->changed(clipboard, formats.get(), TRUE, content);
+    wpe_clipboard_content_unref(content);
+    g_assert_null(wpe_clipboard_read_bytes(clipboard, "image/png"));
+
+    test->keyStroke(KEY(v), { WebViewTest::Modifiers::Control });
+    test->assertJavaScriptBecomesTrue("document.body.innerText.trim() === 'All work and no play'");
+}
+
 static void testEditorSelectAllKeyBindingNonEditable(EditorKeyBindingTest* test, gconstpointer)
 {
     test->loadContentsAndWait(selectedSpanHTML);
@@ -122,6 +148,7 @@ void beforeAll()
     if (!Test::s_useWPELegacyAPI) {
         EditorKeyBindingTest::add("WebKitWebView", "editor-copy-key-binding-non-editable", testEditorCopyKeyBindingNonEditable);
         EditorKeyBindingTest::add("WebKitWebView", "editor-copy-key-binding-editable", testEditorCopyKeyBindingEditable);
+        EditorKeyBindingTest::add("WebKitWebView", "editor-paste-image-without-data", testEditorPasteImageWithoutData);
     }
     EditorKeyBindingTest::add("WebKitWebView", "editor-select-all-key-binding-non-editable", testEditorSelectAllKeyBindingNonEditable);
     EditorKeyBindingTest::add("WebKitWebView", "editor-arrow-keys-still-scroll", testEditorArrowKeysStillScroll);
