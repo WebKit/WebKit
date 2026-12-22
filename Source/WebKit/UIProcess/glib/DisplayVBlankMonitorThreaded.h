@@ -54,7 +54,7 @@ public:
 protected:
     explicit DisplayVBlankMonitorThreaded(unsigned);
 
-    virtual bool waitForVBlank() const = 0;
+    virtual bool waitForVBlank() = 0;
 
 private:
     enum class State { Stop, Active, Failed, Invalid };

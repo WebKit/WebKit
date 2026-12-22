@@ -66,7 +66,7 @@ DisplayVBlankMonitorTimer::DisplayVBlankMonitorTimer(unsigned refreshRate)
 {
 }
 
-bool DisplayVBlankMonitorTimer::waitForVBlank() const
+bool DisplayVBlankMonitorTimer::waitForVBlank()
 {
     auto period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(1.0 / m_refreshRate));
     auto now = std::chrono::steady_clock::now();

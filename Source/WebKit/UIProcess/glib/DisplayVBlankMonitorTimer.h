@@ -37,10 +37,10 @@ public:
 
 private:
     Type type() const override { return Type::Timer; }
-    bool waitForVBlank() const override;
+    bool waitForVBlank() override;
 
     // Only used from the monitor thread.
-    mutable std::chrono::steady_clock::time_point m_nextVBlank;
+    std::chrono::steady_clock::time_point m_nextVBlank;
 };
 
 } // namespace WebKit
