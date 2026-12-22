@@ -30,23 +30,32 @@
 #endif
 
 #include "Adapter.h"
+#include "BindGroup.h"
+#include "BindGroupLayout.h"
 #include "Buffer.h"
 #include "CommandBuffer.h"
 #include "ComputePassEncoder.h"
+#include "ComputePipeline.h"
 #include "ExternalTexture.h"
 #include "Instance.h"
 #include "IsValidToUseWith.h"
+#include "PipelineLayout.h"
 #include "QuerySet.h"
 #include "Queue.h"
 #include "RenderPassEncoder.h"
+#include "RenderPipeline.h"
 #include "Sampler.h"
+#include "ShaderModule.h"
 #include "Texture.h"
 #include "TextureView.h"
 #include <QuartzCore/CAMetalLayer.h>
+#include <algorithm>
 #include <span>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/MathExtras.h>
 #include <wtf/Ref.h>
+#include <wtf/StdLibExtras.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/text/WTFString.h>
 
 inline unsigned long roundUpToMultipleOfNonPowerOfTwoCheckedUInt32UnsignedLong(Checked<uint32_t> x, unsigned long y) { return WTF::roundUpToMultipleOfNonPowerOfTwo(x, y); }
@@ -60,6 +69,60 @@ using RefCommandBuffer = Ref<WebGPU::Metal::CommandBuffer>;
 using RefSampler = Ref<WebGPU::Metal::Sampler>;
 using RefQuerySet = Ref<WebGPU::Metal::QuerySet>;
 using RefExternalTexture = Ref<WebGPU::Metal::ExternalTexture>;
+using RefPipelineLayout = Ref<WebGPU::Metal::PipelineLayout>;
+using RefBindGroupLayout = Ref<WebGPU::Metal::BindGroupLayout>;
+using BindGroupLayoutRefVector = Vector<Ref<WebGPU::Metal::BindGroupLayout>>;
+
+inline size_t bindGroupLayoutRefCount(const BindGroupLayoutRefVector& layouts)
+{
+    return layouts.size();
+}
+
+inline WebGPU::Metal::BindGroupLayout& bindGroupLayoutRefAt(const BindGroupLayoutRefVector& layouts, size_t index)
+{
+    return layouts[index].get();
+}
+
+inline bool areDevicesEqual(const WebGPU::Metal::Device& a, const WebGPU::Metal::Device& b)
+{
+    return &a == &b;
+}
+
+using DynamicOffsetVector = Vector<uint32_t, 16>;
+inline size_t dynamicOffsetCount(const DynamicOffsetVector& v) { return v.size(); }
+inline uint32_t dynamicOffsetAt(const DynamicOffsetVector& v, size_t i) { return v[i]; }
+
+using UInt64Vector = Vector<uint64_t>;
+inline size_t uint64VectorCount(const UInt64Vector& v) { return v.size(); }
+inline uint64_t uint64VectorAt(const UInt64Vector& v, size_t i) { return v[i]; }
+
+inline size_t stringRawByteCount(const String& s)
+{
+    return s.is8Bit() ? s.length() : static_cast<size_t>(s.length()) * 2;
+}
+
+inline uint8_t stringRawByteAt(const String& s, size_t byteIndex)
+{
+    if (s.is8Bit())
+        return byteCast<uint8_t>(s.span8())[byteIndex];
+    return asBytes(s.span16())[byteIndex];
+}
+
+inline void copyStringRawBytes(const String& s, std::span<uint8_t> dst NOESCAPE_FOR_SWIFT)
+{
+    if (s.is8Bit())
+        memcpySpan(dst, byteCast<uint8_t>(s.span8()));
+    else
+        memcpySpan(dst, asBytes(s.span16()));
+}
+
+inline bool stringEqualsRawBytes(const String& s, std::span<const uint8_t> bytes NOESCAPE_FOR_SWIFT)
+{
+    if (s.is8Bit())
+        return std::ranges::equal(byteCast<uint8_t>(s.span8()), bytes);
+    return std::ranges::equal(asBytes(s.span16()), bytes);
+}
+
 
 inline bool isValidToUseWithTextureViewCommandEncoder(const WebGPU::Metal::TextureView& texture, const WebGPU::Metal::CommandEncoder& commandEncoder)
 {

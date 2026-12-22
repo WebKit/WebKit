@@ -198,10 +198,17 @@
 		A20000012F00000400000001 /* TextureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000400000002 /* TextureView.swift */; };
 		A20000012F00000500000001 /* ExternalTexture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000500000002 /* ExternalTexture.swift */; };
 		A20000012F00000700000001 /* Adapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000700000002 /* Adapter.swift */; };
+		A20000012F00000900000001 /* PipelineLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000900000002 /* PipelineLayout.swift */; };
 		A20000012F00000A00000001 /* HardwareCapabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000A00000002 /* HardwareCapabilities.swift */; };
+		A20000012F00000B00000001 /* ComputePipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000B00000002 /* ComputePipeline.swift */; };
+		A20000012F00000D00000001 /* BindGroupLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000D00000002 /* BindGroupLayout.swift */; };
 		A20000012F00000E00000001 /* Instance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000E00000002 /* Instance.swift */; };
 		A20000012F00000F00000001 /* Texture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00000F00000002 /* Texture.swift */; };
+		A20000012F00001000000001 /* RenderPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001000000002 /* RenderPipeline.swift */; };
 		A20000012F00001200000001 /* Device.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001200000002 /* Device.swift */; };
+		A20000012F00001300000001 /* ShaderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001300000002 /* ShaderModule.swift */; };
+		A20000012F00001400000001 /* BindGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001400000002 /* BindGroup.swift */; };
+		A20000012F00001600000001 /* Pipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001600000002 /* Pipeline.swift */; };
 		A20000012F00001700000001 /* PresentationContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001700000002 /* PresentationContext.swift */; };
 		A20000012F00001800000001 /* XR.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001800000002 /* XR.swift */; };
 		A20000012F00001900000001 /* CAPIFutures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000012F00001900000002 /* CAPIFutures.swift */; };
@@ -597,10 +604,17 @@
 		A20000012F00000400000002 /* TextureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextureView.swift; sourceTree = "<group>"; };
 		A20000012F00000500000002 /* ExternalTexture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalTexture.swift; sourceTree = "<group>"; };
 		A20000012F00000700000002 /* Adapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Adapter.swift; sourceTree = "<group>"; };
+		A20000012F00000900000002 /* PipelineLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PipelineLayout.swift; sourceTree = "<group>"; };
 		A20000012F00000A00000002 /* HardwareCapabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareCapabilities.swift; sourceTree = "<group>"; };
+		A20000012F00000B00000002 /* ComputePipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComputePipeline.swift; sourceTree = "<group>"; };
+		A20000012F00000D00000002 /* BindGroupLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BindGroupLayout.swift; sourceTree = "<group>"; };
 		A20000012F00000E00000002 /* Instance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Instance.swift; sourceTree = "<group>"; };
 		A20000012F00000F00000002 /* Texture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Texture.swift; sourceTree = "<group>"; };
+		A20000012F00001000000002 /* RenderPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderPipeline.swift; sourceTree = "<group>"; };
 		A20000012F00001200000002 /* Device.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Device.swift; sourceTree = "<group>"; };
+		A20000012F00001300000002 /* ShaderModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShaderModule.swift; sourceTree = "<group>"; };
+		A20000012F00001400000002 /* BindGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BindGroup.swift; sourceTree = "<group>"; };
+		A20000012F00001600000002 /* Pipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pipeline.swift; sourceTree = "<group>"; };
 		A20000012F00001700000002 /* PresentationContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationContext.swift; sourceTree = "<group>"; };
 		A20000012F00001800000002 /* XR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XR.swift; sourceTree = "<group>"; };
 		A20000012F00001900000002 /* CAPIFutures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CAPIFutures.swift; sourceTree = "<group>"; };
@@ -808,8 +822,10 @@
 				0D4D2E80294A89CF0000A1AB /* BindableResource.h */,
 				1C5ACAD5273A4D700095F8D5 /* BindGroup.h */,
 				1C5ACADE273A55AF0095F8D5 /* BindGroup.mm */,
+				A20000012F00001400000002 /* BindGroup.swift */,
 				1C5ACAD8273A4DC10095F8D5 /* BindGroupLayout.h */,
 				1C5ACAE0273A55C10095F8D5 /* BindGroupLayout.mm */,
+				A20000012F00000D00000002 /* BindGroupLayout.swift */,
 				1C5ACAA5273A426D0095F8D5 /* Buffer.h */,
 				1C5ACA9D273A426D0095F8D5 /* Buffer.mm */,
 				947871492C98CEC6003DB695 /* Buffer.swift */,
@@ -825,6 +841,7 @@
 				1C5ACAA8273A426D0095F8D5 /* ComputePassEncoder.mm */,
 				1C5ACAA7273A426D0095F8D5 /* ComputePipeline.h */,
 				1C5ACAA2273A426D0095F8D5 /* ComputePipeline.mm */,
+				A20000012F00000B00000002 /* ComputePipeline.swift */,
 				1CEBD80A2716C36C00A5254D /* config.h */,
 				07D2916C2EC9C4D200A32120 /* CxxBridging.h */,
 				079861932EF13A1100659042 /* CxxBridgingPublic.h */,
@@ -845,8 +862,10 @@
 				0D509DCC29CAB6EC00546D84 /* MetalSPI.h */,
 				973F784529C8A78200166C66 /* Pipeline.h */,
 				973F784629C8A78200166C66 /* Pipeline.mm */,
+				A20000012F00001600000002 /* Pipeline.swift */,
 				1C5ACADA273A4E710095F8D5 /* PipelineLayout.h */,
 				1C5ACAE4273A55DD0095F8D5 /* PipelineLayout.mm */,
+				A20000012F00000900000002 /* PipelineLayout.swift */,
 				1C9F7CDE29762F51006B5BE9 /* PresentationContext.h */,
 				1C9F7CDD29762F51006B5BE9 /* PresentationContext.mm */,
 				A20000012F00001700000002 /* PresentationContext.swift */,
@@ -868,11 +887,13 @@
 				1C5ACAA4273A426D0095F8D5 /* RenderPassEncoder.mm */,
 				1C5ACAAF273A426D0095F8D5 /* RenderPipeline.h */,
 				1C5ACA98273A426D0095F8D5 /* RenderPipeline.mm */,
+				A20000012F00001000000002 /* RenderPipeline.swift */,
 				1C5ACADC273A4EFC0095F8D5 /* Sampler.h */,
 				1C5ACAE8273A55FD0095F8D5 /* Sampler.mm */,
 				A20000012F00000200000002 /* Sampler.swift */,
 				1CEBD80D2716C3D800A5254D /* ShaderModule.h */,
 				1C5ACAB0273A426D0095F8D5 /* ShaderModule.mm */,
+				A20000012F00001300000002 /* ShaderModule.swift */,
 				0DE2BFAC2C150DF700D04AEB /* ShaderStage.h */,
 				14C8343F2EBA7CBB003B591A /* StdLibExtras.swift */,
 				1C5ACA99273A426D0095F8D5 /* Texture.h */,
@@ -1541,7 +1562,9 @@
 				1C5ACAC7273A426D0095F8D5 /* Adapter.mm in Sources */,
 				A20000012F00000700000001 /* Adapter.swift in Sources */,
 				1C5ACADF273A55AF0095F8D5 /* BindGroup.mm in Sources */,
+				A20000012F00001400000001 /* BindGroup.swift in Sources */,
 				1C5ACAE1273A55C10095F8D5 /* BindGroupLayout.mm in Sources */,
+				A20000012F00000D00000001 /* BindGroupLayout.swift in Sources */,
 				1C5ACABB273A426D0095F8D5 /* Buffer.mm in Sources */,
 				9478714A2C98CECB003DB695 /* Buffer.swift in Sources */,
 				C014A6682DE7917B023E5DC1 /* CAPIAdapter.mm in Sources */,
@@ -1576,6 +1599,7 @@
 				1C582FF927E04131009B40F0 /* CommandsMixin.mm in Sources */,
 				1C5ACAC6273A426D0095F8D5 /* ComputePassEncoder.mm in Sources */,
 				1C5ACAC0273A426D0095F8D5 /* ComputePipeline.mm in Sources */,
+				A20000012F00000B00000001 /* ComputePipeline.swift in Sources */,
 				1C5ACAC1273A426D0095F8D5 /* Device.mm in Sources */,
 				A20000012F00001200000001 /* Device.swift in Sources */,
 				0D30F93729F1F94A0055D9F1 /* ExternalTexture.mm in Sources */,
@@ -1585,7 +1609,9 @@
 				1C5ACA94273A41C20095F8D5 /* Instance.mm in Sources */,
 				A20000012F00000E00000001 /* Instance.swift in Sources */,
 				973F784829C8A78200166C66 /* Pipeline.mm in Sources */,
+				A20000012F00001600000001 /* Pipeline.swift in Sources */,
 				1C5ACAE5273A55DD0095F8D5 /* PipelineLayout.mm in Sources */,
+				A20000012F00000900000001 /* PipelineLayout.swift in Sources */,
 				1C9F7CDF29762F51006B5BE9 /* PresentationContext.mm in Sources */,
 				A20000012F00001700000001 /* PresentationContext.swift in Sources */,
 				6D3D311C148A05F444361152 /* PresentationContextCoreAnimation.mm in Sources */,
@@ -1599,9 +1625,11 @@
 				1C5ACACC273A426E0095F8D5 /* RenderBundleEncoder.mm in Sources */,
 				1C5ACAC2273A426D0095F8D5 /* RenderPassEncoder.mm in Sources */,
 				1C5ACAB6273A426D0095F8D5 /* RenderPipeline.mm in Sources */,
+				A20000012F00001000000001 /* RenderPipeline.swift in Sources */,
 				1C5ACAE9273A55FD0095F8D5 /* Sampler.mm in Sources */,
 				A20000012F00000200000001 /* Sampler.swift in Sources */,
 				1C5ACACE273A426E0095F8D5 /* ShaderModule.mm in Sources */,
+				A20000012F00001300000001 /* ShaderModule.swift in Sources */,
 				14C834402EBA7CBB003B591A /* StdLibExtras.swift in Sources */,
 				1C5ACACF273A426E0095F8D5 /* Texture.mm in Sources */,
 				A20000012F00000F00000001 /* Texture.swift in Sources */,

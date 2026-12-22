@@ -86,15 +86,22 @@ if (SWIFT_REQUIRED)
     if (ENABLE_WEBGPU_SWIFT)
         list(APPEND WebGPU_SWIFT_INTEROP_SOURCES
             Adapter.mm
+            BindGroup.mm
+            BindGroupLayout.mm
+            ComputePipeline.mm
             Device.mm
             ExternalTexture.mm
             HardwareCapabilities.mm
             Instance.mm
+            Pipeline.mm
+            PipelineLayout.mm
             PresentationContext.mm
             PresentationContextCoreAnimation.mm
             PresentationContextIOSurface.mm
             QuerySet.mm
+            RenderPipeline.mm
             Sampler.mm
+            ShaderModule.mm
             Texture.mm
             TextureView.mm
             XRProjectionLayer.mm
@@ -169,14 +176,21 @@ if (SWIFT_REQUIRED)
     if (ENABLE_WEBGPU_SWIFT)
         target_sources(WebGPU PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/Adapter.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/BindGroup.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/BindGroupLayout.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/CAPIFutures.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/ComputePipeline.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/Device.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/ExternalTexture.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/HardwareCapabilities.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/Instance.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/Pipeline.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/PipelineLayout.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/PresentationContext.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/QuerySet.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/RenderPipeline.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/Sampler.swift
+            ${CMAKE_CURRENT_SOURCE_DIR}/ShaderModule.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/Texture.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/TextureView.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/XR.swift
