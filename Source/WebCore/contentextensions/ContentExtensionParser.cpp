@@ -35,6 +35,7 @@
 #include "ContentExtensionsBackend.h"
 #include "ContentExtensionsDebugging.h"
 #include "ProcessWarming.h"
+#include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
@@ -69,7 +70,7 @@ static std::expected<Vector<String>, std::error_code> getDomainList(const JSON::
         return domains;
     
     Vector<String> regexes(ReserveCapacityTag { }, domains->size());
-    for (auto& domain : *domains) {
+    for (auto& domain : borrow(*domains)) {
         // Domains should be punycode encoded lower case.
         if (!containsOnlyASCIIWithNoUppercase(domain))
             return makeUnexpected(ContentExtensionError::JSONDomainNotLowerCaseASCII);

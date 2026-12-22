@@ -29,6 +29,7 @@
 #if ENABLE(CONTENT_EXTENSIONS)
 
 #include "MutableRangeList.h"
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 
@@ -80,6 +81,8 @@ public:
         getOrCreateCombinedNode(rootSignature);
 
         CombinedTransitionsMutableRangeList combinedTransitions;
+        Borrow nodesA { m_dfaA.nodes };
+        Borrow nodesB { m_dfaB.nodes };
         while (!m_unprocessedNodes.isEmpty()) {
             combinedTransitions.clear();
 
@@ -87,7 +90,7 @@ public:
 
             uint32_t indexA = extractIndexA(unprocessedNode);
             if (indexA != invalidNodeIndex) {
-                const DFANode& nodeA = m_dfaA.nodes[indexA];
+                const DFANode& nodeA = nodesA[indexA];
                 auto transitionsA = nodeA.transitions(m_dfaA);
                 TargetConverter<WhichDFA::A> converterA;
                 combinedTransitions.extend(transitionsA.begin(), transitionsA.end(), converterA);
@@ -95,7 +98,7 @@ public:
 
             uint32_t indexB = extractIndexB(unprocessedNode);
             if (indexB != invalidNodeIndex) {
-                const DFANode& nodeB = m_dfaB.nodes[indexB];
+                const DFANode& nodeB = nodesB[indexB];
                 auto transitionsB = nodeB.transitions(m_dfaB);
                 TargetConverter<WhichDFA::B> converterB;
                 combinedTransitions.extend(transitionsB.begin(), transitionsB.end(), converterB);
@@ -111,8 +114,7 @@ public:
             unsigned transitionsLength = transitionsEnd - transitionsStart;
 
             uint32_t sourceNodeId = m_nodeMapping.get(unprocessedNode);
-            DFANode& dfaSourceNode = m_output.nodes[sourceNodeId];
-            dfaSourceNode.setTransitions(transitionsStart, static_cast<uint8_t>(transitionsLength));
+            borrow(m_output.nodes)[sourceNodeId].setTransitions(transitionsStart, static_cast<uint8_t>(transitionsLength));
         }
         return m_output;
     }
@@ -151,18 +153,22 @@ private:
 
         HashSet<uint64_t> actions;
         if (indexA != invalidNodeIndex) {
-            const DFANode& node = m_dfaA.nodes[indexA];
+            Borrow actionsA { m_dfaA.actions };
+            Borrow nodesA { m_dfaA.nodes };
+            const DFANode& node = nodesA[indexA];
             uint32_t actionsStart = node.actionsStart();
             uint32_t actionsEnd = actionsStart + node.actionsLength();
             for (uint32_t i = actionsStart; i < actionsEnd; ++i)
-                actions.add(m_dfaA.actions[i]);
+                actions.add(actionsA[i]);
         }
         if (indexB != invalidNodeIndex) {
-            const DFANode& node = m_dfaB.nodes[indexB];
+            Borrow actionsB { m_dfaB.actions };
+            Borrow nodesB { m_dfaB.nodes };
+            const DFANode& node = nodesB[indexB];
             uint32_t actionsStart = node.actionsStart();
             uint32_t actionsEnd = actionsStart + node.actionsLength();
             for (uint32_t i = actionsStart; i < actionsEnd; ++i)
-                actions.add(m_dfaB.actions[i]);
+                actions.add(actionsB[i]);
         }
 
         uint32_t actionsStart = m_output.actions.size();
@@ -189,14 +195,14 @@ void DFACombiner::combineDFAs(unsigned minimumSize, NOESCAPE const Function<void
 
     for (unsigned i = m_dfas.size(); i--;) {
         if (m_dfas[i].graphSize() > minimumSize) {
-            handler(WTF::move(m_dfas[i]));
+            handler(WTF::move(borrow(m_dfas)[i]));
             m_dfas.removeAt(i);
         }
     }
 
     while (!m_dfas.isEmpty()) {
         if (m_dfas.size() == 1) {
-            handler(WTF::move(m_dfas.first()));
+            handler(m_dfas.takeLast());
             return;
         }
 

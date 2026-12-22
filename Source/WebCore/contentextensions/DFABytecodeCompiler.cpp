@@ -31,6 +31,7 @@
 #include "ContentExtensionRule.h"
 #include "DFA.h"
 #include "DFANode.h"
+#include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
 
 namespace WebCore::ContentExtensions {
@@ -246,7 +247,8 @@ void DFABytecodeCompiler::compileNode(uint32_t index, bool root)
 {
     unsigned startSize = m_bytecode.size();
     
-    const DFANode& node = m_dfa.nodes[index];
+    Borrow nodes { m_dfa.nodes };
+    const auto& node = nodes[index];
     if (node.isKilled()) {
         ASSERT(m_nodeStartOffsets[index] == std::numeric_limits<uint32_t>::max());
         return;
@@ -271,7 +273,8 @@ void DFABytecodeCompiler::compileNode(uint32_t index, bool root)
     
 unsigned DFABytecodeCompiler::compiledNodeMaxBytecodeSize(uint32_t index)
 {
-    const DFANode& node = m_dfa.nodes[index];
+    Borrow nodes { m_dfa.nodes };
+    const auto& node = nodes[index];
     if (node.isKilled())
         return 0;
     unsigned size = 0;
@@ -383,30 +386,24 @@ auto DFABytecodeCompiler::transitions(const DFANode& node) -> Transitions
     Vector<JumpTable>& jumpTables = transitions.jumpTables;
     unsigned rangePosition = 0;
     unsigned baseRangePosition = std::numeric_limits<unsigned>::max();
-    Range* baseRange = nullptr;
     while (rangePosition < ranges.size()) {
-        auto& range = ranges[rangePosition];
-        if (baseRange) {
+        auto range = ranges[rangePosition];
+        if (baseRangePosition != std::numeric_limits<unsigned>::max()) {
             if (range.min != range.max
-                || baseRange->caseSensitive != range.caseSensitive
+                || ranges[baseRangePosition].caseSensitive != range.caseSensitive
                 || ranges[rangePosition - 1].max + 1 != range.min) {
                 if (rangePosition - baseRangePosition > 1) {
                     jumpTables.append(extractJumpTable(ranges, baseRangePosition, rangePosition - 1));
                     rangePosition = baseRangePosition;
                 }
                 baseRangePosition = std::numeric_limits<unsigned>::max();
-                baseRange = nullptr;
             }
-        } else {
-            if (range.min == range.max) {
-                baseRangePosition = rangePosition;
-                baseRange = &range;
-            }
-        }
+        } else if (range.min == range.max)
+            baseRangePosition = rangePosition;
         ++rangePosition;
     }
 
-    if (baseRange && ranges.size() - baseRangePosition > 1)
+    if (baseRangePosition != std::numeric_limits<unsigned>::max() && ranges.size() - baseRangePosition > 1)
         jumpTables.append(extractJumpTable(ranges, baseRangePosition, ranges.size() - 1));
 
     return transitions;
@@ -486,13 +483,14 @@ unsigned DFABytecodeCompiler::nodeTransitionsMaxBytecodeSize(const DFANode& node
 
 void DFABytecodeCompiler::compileNodeTransitions(uint32_t nodeIndex)
 {
-    const DFANode& node = m_dfa.nodes[nodeIndex];
+    Borrow nodes { m_dfa.nodes };
+    const auto& node = nodes[nodeIndex];
     unsigned startSize = m_bytecode.size();
 
     Transitions nodeTransitions = transitions(node);
-    for (const auto& jumpTable : nodeTransitions.jumpTables)
+    for (const auto& jumpTable : borrow(nodeTransitions.jumpTables))
         compileJumpTable(nodeIndex, jumpTable);
-    for (const auto& range : nodeTransitions.ranges)
+    for (const auto& range : borrow(nodeTransitions.ranges))
         compileCheckForRange(nodeIndex, range);
     if (nodeTransitions.useFallbackTransition)
         emitJump(nodeIndex, nodeTransitions.fallbackTransitionTarget);
@@ -516,7 +514,7 @@ void DFABytecodeCompiler::compile()
     ASSERT(m_maxNodeStartOffsets.isEmpty());
     m_maxNodeStartOffsets.resize(m_dfa.nodes.size());
     unsigned rootActionsSize = 0;
-    for (uint64_t action : m_dfa.nodes[m_dfa.root].actions(m_dfa))
+    for (uint64_t action : borrow(m_dfa.nodes)[m_dfa.root].actions(m_dfa))
         rootActionsSize += appendActionBytecodeSize(action);
     m_maxNodeStartOffsets[m_dfa.root] = sizeof(DFAHeader) + rootActionsSize;
     unsigned nextIndex = sizeof(DFAHeader) + compiledNodeMaxBytecodeSize(m_dfa.root);

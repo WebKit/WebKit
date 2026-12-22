@@ -27,6 +27,7 @@
 
 #include <WebCore/ImmutableNFA.h>
 #include <WebCore/MutableRangeList.h>
+#include <wtf/Borrow.h>
 #include <wtf/HashSet.h>
 
 #if ENABLE(CONTENT_EXTENSIONS)
@@ -168,7 +169,8 @@ private:
     {
         ASSERT_WITH_MESSAGE(!m_finalized, "The API contract is that the builder can only be finalized once.");
         m_finalized = true;
-        ImmutableNFANode& immutableNFANode = m_immutableNFA->nodes[m_nodeId];
+        Borrow nodes { m_immutableNFA->nodes };
+        auto& immutableNFANode = nodes[m_nodeId];
         sinkActions(immutableNFANode);
         sinkEpsilonTransitions(immutableNFANode);
         sinkTransitions(immutableNFANode);

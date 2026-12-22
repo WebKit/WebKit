@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/MutableRange.h>
+#include <wtf/Borrow.h>
 
 #if ENABLE(CONTENT_EXTENSIONS)
 
@@ -108,17 +109,18 @@ public:
         auto otherRangeOffset = otherIterator.first(); // To get the right type :)
         otherRangeOffset = 0;
 
+        auto activeSelfRange = [&] -> TypedMutableRange& {
+            return m_ranges[selfRangeIndex];
+        };
         do {
-            TypedMutableRange* activeSelfRange = &m_ranges[selfRangeIndex];
-
             // First, we move forward until we find something interesting.
-            if (activeSelfRange->last < otherIterator.first() + otherRangeOffset) {
+            if (activeSelfRange().last < otherIterator.first() + otherRangeOffset) {
                 lastSelfRangeIndex = selfRangeIndex;
-                selfRangeIndex = activeSelfRange->nextRangeIndex;
+                selfRangeIndex = activeSelfRange().nextRangeIndex;
                 reachedSelfEnd = !selfRangeIndex;
                 continue;
             }
-            if (otherIterator.last() < activeSelfRange->first) {
+            if (otherIterator.last() < activeSelfRange().first) {
                 insertBetween(lastSelfRangeIndex, selfRangeIndex, otherIterator.first() + otherRangeOffset, otherIterator.last(), dataConverter.convert(otherIterator.data()));
 
                 ++otherIterator;
@@ -132,29 +134,27 @@ public:
             // But we don't know how they collide.
 
             // Do we have a part on the left? Create a new range for it.
-            if (activeSelfRange->first < otherIterator.first() + otherRangeOffset) {
-                DataType copiedData = activeSelfRange->data;
-                CharacterType newRangeFirstCharacter = activeSelfRange->first;
-                activeSelfRange->first = otherIterator.first() + otherRangeOffset;
+            if (activeSelfRange().first < otherIterator.first() + otherRangeOffset) {
+                DataType copiedData = activeSelfRange().data;
+                CharacterType newRangeFirstCharacter = activeSelfRange().first;
+                activeSelfRange().first = otherIterator.first() + otherRangeOffset;
                 insertBetween(lastSelfRangeIndex, selfRangeIndex, newRangeFirstCharacter, otherIterator.first() + otherRangeOffset - 1, WTF::move(copiedData));
-                activeSelfRange = &m_ranges[selfRangeIndex];
-            } else if (otherIterator.first() + otherRangeOffset < activeSelfRange->first) {
-                insertBetween(lastSelfRangeIndex, selfRangeIndex, otherIterator.first() + otherRangeOffset, activeSelfRange->first - 1, dataConverter.convert(otherIterator.data()));
+            } else if (otherIterator.first() + otherRangeOffset < activeSelfRange().first) {
+                insertBetween(lastSelfRangeIndex, selfRangeIndex, otherIterator.first() + otherRangeOffset, activeSelfRange().first - 1, dataConverter.convert(otherIterator.data()));
 
-                activeSelfRange = &m_ranges[selfRangeIndex];
-                ASSERT_WITH_MESSAGE(otherRangeOffset < activeSelfRange->first - otherIterator.first(), "The offset must move forward or we could get stuck on this operation.");
-                otherRangeOffset = activeSelfRange->first - otherIterator.first();
+                ASSERT_WITH_MESSAGE(otherRangeOffset < activeSelfRange().first - otherIterator.first(), "The offset must move forward or we could get stuck on this operation.");
+                otherRangeOffset = activeSelfRange().first - otherIterator.first();
             }
 
             // Here, we know both ranges start at the same point, we need to create the part that intersect
             // and merge the data.
 
-            if (activeSelfRange->last == otherIterator.last()) {
+            if (activeSelfRange().last == otherIterator.last()) {
                 // If they finish together, things are really easy: we just add B to A.
-                dataConverter.extend(activeSelfRange->data, otherIterator.data());
+                dataConverter.extend(activeSelfRange().data, otherIterator.data());
 
                 lastSelfRangeIndex = selfRangeIndex;
-                selfRangeIndex = activeSelfRange->nextRangeIndex;
+                selfRangeIndex = activeSelfRange().nextRangeIndex;
                 reachedSelfEnd = !selfRangeIndex;
 
                 ++otherIterator;
@@ -162,13 +162,13 @@ public:
                 continue;
             }
 
-            if (activeSelfRange->last > otherIterator.last()) {
+            if (activeSelfRange().last > otherIterator.last()) {
                 // If A is bigger than B, we add a merged version and move A to the right.
 
-                CharacterType combinedPartStart = activeSelfRange->first;
-                activeSelfRange->first = otherIterator.last() + 1;
+                CharacterType combinedPartStart = activeSelfRange().first;
+                activeSelfRange().first = otherIterator.last() + 1;
 
-                DataType combinedData = activeSelfRange->data;
+                DataType combinedData = activeSelfRange().data;
                 dataConverter.extend(combinedData, otherIterator.data());
                 insertBetween(lastSelfRangeIndex, selfRangeIndex, combinedPartStart, otherIterator.last(), WTF::move(combinedData));
 
@@ -178,12 +178,12 @@ public:
             }
 
             // If we reached here, B ends after A. We merge the intersection and move on.
-            ASSERT(otherIterator.last() > activeSelfRange->last);
-            dataConverter.extend(activeSelfRange->data, otherIterator.data());
+            ASSERT(otherIterator.last() > activeSelfRange().last);
+            dataConverter.extend(activeSelfRange().data, otherIterator.data());
 
-            otherRangeOffset = activeSelfRange->last - otherIterator.first() + 1;
+            otherRangeOffset = activeSelfRange().last - otherIterator.first() + 1;
             lastSelfRangeIndex = selfRangeIndex;
-            selfRangeIndex = activeSelfRange->nextRangeIndex;
+            selfRangeIndex = activeSelfRange().nextRangeIndex;
             reachedSelfEnd = !selfRangeIndex;
         } while (!reachedSelfEnd && otherIterator != otherEnd);
 
@@ -226,8 +226,9 @@ private:
         if (!rightRangeIndex) {
             // This is a special case. We always keep the first range as the first element in the vector.
             uint32_t movedRangeIndex = m_ranges.size();
-            m_ranges.append(WTF::move(m_ranges.first()));
-            m_ranges[0] = TypedMutableRange(WTF::move(data), movedRangeIndex, first, last);
+            auto firstRange = WTF::move(borrow(m_ranges)->first());
+            m_ranges.append(WTF::move(firstRange));
+            borrow(m_ranges)[0] = TypedMutableRange(WTF::move(data), movedRangeIndex, first, last);
             leftRangeIndex = 0;
             rightRangeIndex = movedRangeIndex;
             return;

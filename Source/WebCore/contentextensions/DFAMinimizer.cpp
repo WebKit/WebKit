@@ -31,6 +31,7 @@
 #include "DFA.h"
 #include "DFANode.h"
 #include "MutableRangeList.h"
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/Hasher.h>
 #include <wtf/Vector.h>
@@ -118,7 +119,8 @@ public:
     {
         // Swap the node with the first unmarked node.
         unsigned setIndex = m_elementToSetMap[elementIndex];
-        SetDescriptor& setDescriptor = m_sets[setIndex];
+        Borrow sets { m_sets };
+        auto& setDescriptor = sets[setIndex];
 
         unsigned elementPositionInPartition = m_elementPositionInPartitionedNodes[elementIndex];
         ASSERT(elementPositionInPartition >= setDescriptor.start);
@@ -149,10 +151,10 @@ public:
     void refineGeneration(NOESCAPE const Function& function)
     {
         for (unsigned setIndex : m_setsMarkedInCurrentGeneration) {
-            SetDescriptor& setDescriptor = m_sets[setIndex];
+            auto setDescriptor = m_sets[setIndex];
             if (setDescriptor.markedCount == setDescriptor.size) {
                 // Everything is marked, there is nothing to refine.
-                setDescriptor.markedCount = 0;
+                m_sets[setIndex].markedCount = 0;
                 continue;
             }
 
@@ -166,6 +168,7 @@ public:
                 newSet = { setDescriptor.start + setDescriptor.markedCount, setDescriptor.size - setDescriptor.markedCount, 0 };
             setDescriptor.size -= newSet.size;
             setDescriptor.markedCount = 0;
+            borrow(m_sets)[setIndex] = setDescriptor;
 
             unsigned newSetIndex = m_sets.size();
             m_sets.append(newSet);
@@ -182,7 +185,8 @@ public:
     template<typename Function>
     void iterateSet(unsigned setIndex, NOESCAPE const Function& function)
     {
-        SetDescriptor& setDescriptor = m_sets[setIndex];
+        Borrow sets { m_sets };
+        auto& setDescriptor = sets[setIndex];
         for (unsigned i = setDescriptor.start; i < setDescriptor.end(); ++i)
             function(m_partitionedElements[i]);
     }
@@ -240,7 +244,7 @@ public:
 
         SingularTransitionsMutableRangeList singularTransitions;
         CounterConverter counterConverter;
-        for (const DFANode& node : dfa.nodes) {
+        for (const DFANode& node : borrow(dfa.nodes)) {
             if (node.isKilled())
                 continue;
             auto transitions = node.transitions(dfa);
@@ -262,7 +266,7 @@ public:
             return transition.first;
         });
 
-        for (const DFANode& node : dfa.nodes) {
+        for (const DFANode& node : borrow(dfa.nodes)) {
             if (node.isKilled())
                 continue;
             auto transitions = node.transitions(dfa);
@@ -292,8 +296,9 @@ public:
 
         Vector<uint32_t> transitionPerRangeOffset(FillWith { }, m_transitionPartition.size(), 0);
 
-        for (unsigned i = 0; i < dfa.nodes.size(); ++i) {
-            const DFANode& node = dfa.nodes[i];
+        Borrow nodes { dfa.nodes };
+        for (unsigned i = 0; i < nodes->size(); ++i) {
+            const auto& node = nodes[i];
             if (node.isKilled())
                 continue;
 
@@ -446,8 +451,9 @@ void DFAMinimizer::minimize(DFA& dfa)
     // Instead of creating a single set for the final state, we partition by actions from
     // the start.
     HashMap<ActionKey, Vector<unsigned>, ActionKeyHash, WTF::CustomHashTraits<ActionKey>> finalStates;
-    for (unsigned i = 0; i < dfa.nodes.size(); ++i) {
-        const DFANode& node = dfa.nodes[i];
+    Borrow nodes { dfa.nodes };
+    for (unsigned i = 0; i < nodes->size(); ++i) {
+        const auto& node = nodes[i];
         if (node.hasActions()) {
             // FIXME: Sort the actions in the dfa to make nodes that have the same actions in different order equal.
             auto addResult = finalStates.add(ActionKey(&dfa, node.actionsStart(), node.actionsLength()), Vector<unsigned>());

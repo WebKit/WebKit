@@ -27,6 +27,7 @@
 #include "DFABytecodeInterpreter.h"
 
 #include "ContentExtensionsDebugging.h"
+#include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CString.h>
@@ -282,19 +283,20 @@ auto DFABytecodeInterpreter::interpret(const String& urlString, ResourceFlags fl
         if (cache.isEmpty())
             cache.grow(4);
         auto urlPrefix = urlView.left(checkpointURLIndex + 1);
+        Borrow borrowedCache { cache };
         for (size_t i = 0; i < cache.size(); ++i) {
-            auto& slot = cache[i];
+            auto& slot = borrowedCache[i];
             if (slot.flags == flags && !slot.perDFA.isEmpty() && StringView(slot.url).startsWith(urlPrefix)) {
                 if (i)
-                    std::swap(cache[0], slot);
+                    std::swap(borrowedCache[0], slot);
                 canResume = true;
                 break;
             }
         }
         if (!canResume) {
             for (size_t i = cache.size() - 1; i > 0; --i)
-                cache[i] = WTF::move(cache[i - 1]);
-            cache[0] = { urlString, flags, { } };
+                borrowedCache[i] = WTF::move(borrowedCache[i - 1]);
+            borrowedCache[0] = { urlString, flags, { } };
         }
     }
 
@@ -320,7 +322,8 @@ auto DFABytecodeInterpreter::interpret(const String& urlString, ResourceFlags fl
         dfaDelta.clear();
 
         if (canResume && dfaIndex < (*m_resumeCache)[0].perDFA.size()) {
-            const auto& checkpoint = (*m_resumeCache)[0].perDFA[dfaIndex];
+            Borrow perDFA { (*m_resumeCache)[0].perDFA };
+            const auto& checkpoint = perDFA[dfaIndex];
             actions.addAll(checkpoint.actions);
             if (checkpoint.programCounter == DFACheckpoint::terminatedBeforeCheckpoint)
                 goto nextDFA;

@@ -6,14 +6,7 @@ bindings/js/IDBBindingUtilities.cpp
 bindings/js/JSCustomElementInterface.cpp
 bindings/js/JSIDBRequestCustom.cpp
 bindings/js/SerializedScriptValue.cpp
-contentextensions/CombinedURLFilters.cpp
 contentextensions/ContentExtensionsBackend.cpp
-contentextensions/DFABytecodeCompiler.cpp
-contentextensions/DFABytecodeInterpreter.cpp
-contentextensions/DFACombiner.cpp
-contentextensions/MutableRangeList.h
-contentextensions/NFAToDFA.cpp
-contentextensions/Term.h
 css/CSSCounterStyleDescriptors.cpp
 css/CSSCustomPropertyValue.cpp
 css/CSSGroupingRule.cpp

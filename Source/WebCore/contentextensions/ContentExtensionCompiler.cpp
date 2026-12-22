@@ -40,6 +40,7 @@
 #include "NFA.h"
 #include "NFAToDFA.h"
 #include "URLFilterParser.h"
+#include <wtf/Borrow.h>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/DataLog.h>
 #include <wtf/text/StringBuilder.h>
@@ -86,7 +87,7 @@ static Vector<unsigned> serializeActions(const Vector<ContentExtensionRule>& rul
     RedirectActionMap redirectActionMap;
     ModifyHeadersActionMap modifyHeadersActionMap;
 
-    for (auto& rule : ruleList) {
+    for (auto& rule : borrow(ruleList)) {
         auto& actionData = rule.action().data();
         if (std::holds_alternative<IgnorePreviousRulesAction>(actionData) || std::holds_alternative<IgnoreFollowingRulesAction>(actionData)) {
             resolvePendingDisplayNoneActions(actions, actionLocations, cssDisplayNoneActionsMap);
@@ -192,7 +193,8 @@ static void addUniversalActionsToDFA(DFA& dfa, UniversalActionSet&& universalAct
     if (universalActions.isEmpty())
         return;
 
-    DFANode& root = dfa.nodes[dfa.root];
+    Borrow nodes { dfa.nodes };
+    auto& root = nodes[dfa.root];
     ASSERT(!root.actionsLength());
     unsigned actionsStart = dfa.actions.size();
     dfa.actions.reserveCapacity(dfa.actions.size() + universalActions.size());
@@ -314,14 +316,14 @@ std::error_code compileRuleList(ContentExtensionCompilationClient& client, Strin
     UniversalActionSet frameURLUniversalActions;
     URLFilterParser frameURLFilterParser(frameURLFilters);
 
-    for (unsigned ruleIndex = 0; ruleIndex < parsedRuleList.size(); ++ruleIndex) {
-        const ContentExtensionRule& contentExtensionRule = parsedRuleList[ruleIndex];
+    unsigned ruleIndex = 0;
+    for (auto& contentExtensionRule : borrow(parsedRuleList)) {
         const Trigger& trigger = contentExtensionRule.trigger();
         ASSERT(trigger.urlFilter.length());
 
         // High bits are used for flags. This should match how they are used in DFABytecodeCompiler::compileNode.
         ASSERT(!(~ActionFlagMask & (static_cast<uint64_t>(trigger.flags) << 32)));
-        uint64_t actionLocationAndFlags = (static_cast<uint64_t>(trigger.flags) << 32) | static_cast<uint64_t>(actionLocations[ruleIndex]);
+        uint64_t actionLocationAndFlags = (static_cast<uint64_t>(trigger.flags) << 32) | static_cast<uint64_t>(actionLocations[ruleIndex++]);
         URLFilterParser::ParseStatus status = URLFilterParser::Ok;
         status = urlFilterParser.addPattern(trigger.urlFilter, trigger.urlFilterIsCaseSensitive, actionLocationAndFlags);
         if (status == URLFilterParser::MatchesEverything) {
@@ -333,7 +335,7 @@ std::error_code compileRuleList(ContentExtensionCompilationClient& client, Strin
             return ContentExtensionError::JSONInvalidRegex;
         }
 
-        for (const String& condition : trigger.conditions) {
+        for (const String& condition : borrow(trigger.conditions)) {
             switch (static_cast<ActionCondition>(trigger.flags & ActionConditionMask)) {
             case ActionCondition::None:
                 ASSERT_NOT_REACHED();

@@ -27,6 +27,7 @@
 #include "SerializedNFA.h"
 
 #include "NFA.h"
+#include <wtf/Borrow.h>
 #include <wtf/FileHandle.h>
 #include <wtf/FileSystem.h>
 #include <wtf/text/ParsingUtilities.h>
@@ -38,7 +39,8 @@ namespace WebCore::ContentExtensions {
 template<typename T>
 bool writeAllToFile(FileSystem::FileHandle& file, const T& container)
 {
-    auto bytes = spanReinterpretCast<const uint8_t>(container.span());
+    Borrow borrowedContainer { container };
+    auto bytes = spanReinterpretCast<const uint8_t>(borrowedContainer->span());
     while (!bytes.empty()) {
         auto written = file.write(bytes);
         if (!written)

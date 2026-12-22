@@ -34,6 +34,7 @@
 #include "MutableRangeList.h"
 #include "NFA.h"
 #include "SerializedNFA.h"
+#include <wtf/Borrow.h>
 #include <wtf/DataLog.h>
 #include <wtf/HashSet.h>
 #include <wtf/IndexedRange.h>
@@ -78,8 +79,11 @@ static NFANodeClosures resolveEpsilonClosures(const SerializedNFA& nfa)
     unsigned nfaGraphSize = nfa.nodes().size();
     NFANodeClosures nfaNodeClosures(nfaGraphSize);
 
-    for (unsigned nodeId = 0; nodeId < nfaGraphSize; ++nodeId)
-        epsilonClosureExcludingSelf(nfa, nodeId, nfaNodeClosures[nodeId]);
+    {
+        Borrow borrowedNFANodeClosures { nfaNodeClosures };
+        for (unsigned nodeId = 0; nodeId < nfaGraphSize; ++nodeId)
+            epsilonClosureExcludingSelf(nfa, nodeId, borrowedNFANodeClosures[nodeId]);
+    }
 
     return nfaNodeClosures;
 }
@@ -87,7 +91,8 @@ static NFANodeClosures resolveEpsilonClosures(const SerializedNFA& nfa)
 static ALWAYS_INLINE void extendSetWithClosure(const NFANodeClosures& nfaNodeClosures, unsigned nodeId, NodeIdSet& set)
 {
     ASSERT(set.contains(nodeId));
-    const UniqueNodeList& nodeClosure = nfaNodeClosures[nodeId];
+    Borrow borrowedNFANodeClosures { nfaNodeClosures };
+    const UniqueNodeList& nodeClosure = borrowedNFANodeClosures[nodeId];
     if (!nodeClosure.isEmpty())
         set.addAll(nodeClosure);
 }
@@ -271,9 +276,10 @@ struct DataConverterWithEpsilonClosure {
     NFANodeIndexSet convert(const Iterable& iterable)
     {
         NFANodeIndexSet result;
+        Borrow closures { nfaNodeclosures };
         for (unsigned nodeId : iterable) {
             result.add(nodeId);
-            result.addAll(nfaNodeclosures[nodeId]);
+            result.addAll(closures[nodeId]);
         }
         return result;
     }
@@ -281,10 +287,11 @@ struct DataConverterWithEpsilonClosure {
     template<typename Iterable>
     void extend(NFANodeIndexSet& destination, const Iterable& iterable)
     {
+        Borrow closures { nfaNodeclosures };
         for (unsigned nodeId : iterable) {
             auto addResult = destination.add(nodeId);
             if (addResult.isNewEntry)
-                destination.addAll(nfaNodeclosures[nodeId]);
+                destination.addAll(closures[nodeId]);
         }
     }
 };
@@ -348,8 +355,7 @@ std::optional<DFA> NFAToDFA::convert(NFA&& nfa)
         unsigned transitionsLength = transitionsEnd - transitionsStart;
 
         unsigned dfaNodeId = uniqueNodeIdSetImpl->m_dfaNodeId;
-        DFANode& dfaSourceNode = dfa.nodes[dfaNodeId];
-        dfaSourceNode.setTransitions(transitionsStart, static_cast<uint8_t>(transitionsLength));
+        borrow(dfa.nodes)[dfaNodeId].setTransitions(transitionsStart, static_cast<uint8_t>(transitionsLength));
     } while (!unprocessedNodes.isEmpty());
 
     return dfa;

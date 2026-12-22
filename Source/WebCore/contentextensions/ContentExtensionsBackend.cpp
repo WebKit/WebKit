@@ -50,6 +50,7 @@
 #include "Settings.h"
 #include "UserContentController.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URL.h>
@@ -156,7 +157,7 @@ auto ContentExtensionsBackend::actionsFromContentRuleList(const ContentExtension
 
         // ...and iterate in reverse order to properly deal with IgnorePreviousRules.
         for (auto i = actionsStruct.actions.size(); i; i--) {
-            auto action = actionsStruct.actions[i - 1];
+            auto action = copy(actionsStruct.actions[i - 1]);
             if (std::holds_alternative<IgnorePreviousRulesAction>(action.data())) {
                 actionsStruct.sawIgnorePreviousRules = true;
                 actionsStruct.actions.removeAt(0, i);
@@ -275,10 +276,10 @@ ContentRuleListResults ContentExtensionsBackend::processContentRuleListsForLoad(
     if (page.httpsUpgradeEnabled())
         makeSecureIfNecessary(results, url, redirectFrom);
     results.results.reserveInitialCapacity(actions.size());
-    for (const auto& actionsFromContentRuleList : actions) {
+    for (const auto& actionsFromContentRuleList : borrow(actions)) {
         const String& contentRuleListIdentifier = actionsFromContentRuleList.contentRuleListIdentifier;
         ContentRuleListResults::Result result;
-        for (const auto& action : actionsFromContentRuleList.actions) {
+        for (const auto& action : borrow(actionsFromContentRuleList.actions)) {
             WTF::switchOn(action.data(), [&](const BlockLoadAction&) {
                 if (results.summary.redirected)
                     return;
@@ -316,7 +317,8 @@ ContentRuleListResults ContentExtensionsBackend::processContentRuleListsForLoad(
 
                 // Only the highest priority redirect applies, but same-priority redirects that only remove query parameters compose.
                 if (results.summary.redirected) {
-                    auto& [winningAction, winningBaseURL] = results.summary.redirectActions.first();
+                    Borrow redirectActions { results.summary.redirectActions };
+                    auto& [winningAction, winningBaseURL] = redirectActions->first();
                     if (redirectAction.priority != winningAction.priority || winningBaseURL != extensionBaseURL || !redirectAction.onlyRemovesQueryParameters() || !winningAction.onlyRemovesQueryParameters())
                         return;
                 }
@@ -406,8 +408,8 @@ ContentRuleListResults ContentExtensionsBackend::processContentRuleListsForPingL
 
     ContentRuleListResults results;
     makeSecureIfNecessary(results, url);
-    for (const auto& actionsFromContentRuleList : actions) {
-        for (const auto& action : actionsFromContentRuleList.actions) {
+    for (const auto& actionsFromContentRuleList : borrow(actions)) {
+        for (const auto& action : borrow(actionsFromContentRuleList.actions)) {
             WTF::visit(WTF::makeVisitor([&](const BlockLoadAction&) {
                 results.summary.blockedLoad = true;
             }, [&](const BlockCookiesAction&) {
@@ -469,7 +471,7 @@ void applyResultsToRequestIfCrossOriginRedirect(ContentRuleListResults&& results
         return;
 
     URL url = request.url();
-    for (auto& pair : results.summary.redirectActions)
+    for (auto& pair : borrow(results.summary.redirectActions))
         pair.first.modifyURL(url, pair.second);
 
     if (RegistrableDomain { request.url() } == RegistrableDomain { url })
@@ -491,11 +493,11 @@ void applyResultsToRequest(ContentRuleListResults&& results, Page* page, Resourc
     std::ranges::sort(results.summary.modifyHeadersActions, std::ranges::greater { }, &ModifyHeadersAction::priority);
 
     HashMap<String, ModifyHeadersAction::ModifyHeadersOperationType> headerNameToFirstOperationApplied;
-    for (auto& action : results.summary.modifyHeadersActions)
+    for (auto& action : borrow(results.summary.modifyHeadersActions))
         action.applyToRequest(request, headerNameToFirstOperationApplied);
 
     if (redirectURL.isEmpty()) {
-        for (auto& pair : results.summary.redirectActions)
+        for (auto& pair : borrow(results.summary.redirectActions))
             pair.first.applyToRequest(request, pair.second);
     } else
         request.setURL(URL { redirectURL });

@@ -32,6 +32,7 @@
 #include "ResourceRequest.h"
 #include <JavaScriptCore/JSStringRefCPP.h>
 #include <JavaScriptCore/JavaScript.h>
+#include <wtf/Borrow.h>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/URL.h>
@@ -53,7 +54,8 @@ static void appendUTF8(Vector<uint8_t>& vector, StringView string, size_t length
 {
     auto offset = vector.size();
     vector.grow(offset + length);
-    auto buffer = byteCast<char8_t>(vector.mutableSpan().subspan(offset));
+    Borrow borrowedVector { vector };
+    auto buffer = byteCast<char8_t>(borrowedVector->mutableSpan().subspan(offset));
     auto result = string.is8Bit() ? WTF::Unicode::convert(string.span8(), buffer) : WTF::Unicode::convertReplacingUnpairedSurrogates(string.span16(), buffer);
     RELEASE_ASSERT(result.code == WTF::Unicode::ConversionResultCode::Success && result.buffer.size() == length);
 }
@@ -124,10 +126,10 @@ void ModifyHeadersAction::serialize(Vector<uint8_t>& vector) const
     append(vector, priority);
     auto requestHeadersLengthIndex = vector.size();
     append(vector, 0);
-    for (auto& headerInfo : requestHeaders)
+    for (auto& headerInfo : borrow(requestHeaders))
         headerInfo.serialize(vector);
     writeLengthToVectorAtOffset(vector, requestHeadersLengthIndex);
-    for (auto& headerInfo : responseHeaders)
+    for (auto& headerInfo : borrow(responseHeaders))
         headerInfo.serialize(vector);
     writeLengthToVectorAtOffset(vector, beginIndex);
 }
@@ -161,7 +163,7 @@ size_t ModifyHeadersAction::serializedLength(std::span<const uint8_t> span)
 
 void ModifyHeadersAction::applyToRequest(ResourceRequest& request, HashMap<String, ModifyHeadersAction::ModifyHeadersOperationType>& headerNameToFirstOperationApplied)
 {
-    for (auto& info : requestHeaders)
+    for (auto& info : borrow(requestHeaders))
         info.applyToRequest(request, headerNameToFirstOperationApplied);
 }
 
@@ -722,12 +724,12 @@ void RedirectAction::URLTransformAction::QueryTransform::applyToURL(URL& url) co
         return;
 
     HashSet<String> keysToRemove;
-    for (auto& key : removeParams)
+    for (auto& key : borrow(removeParams))
         keysToRemove.add(key);
 
     Vector<KeyValuePair<String, String>> keysToAdd;
     HashMap<String, String> keysToReplace;
-    for (auto& [key, replaceOnly, value] : addOrReplaceParams) {
+    for (auto& [key, replaceOnly, value] : borrow(addOrReplaceParams)) {
         if (replaceOnly)
             keysToReplace.add(key, value);
         else
@@ -768,7 +770,7 @@ void RedirectAction::URLTransformAction::QueryTransform::applyToURL(URL& url) co
     }
 
     // Adding takes precedence over both removal and replacement.
-    for (auto& [keyToAdd, valueToAdd] : keysToAdd) {
+    for (auto& [keyToAdd, valueToAdd] : borrow(keysToAdd)) {
         if (!transformedQuery.isEmpty())
             transformedQuery.append('&');
         transformedQuery.append(keyToAdd, '=', valueToAdd);
@@ -785,10 +787,10 @@ void RedirectAction::URLTransformAction::QueryTransform::serialize(Vector<uint8_
     append(vector, 0);
     auto keyValueBeginIndex = vector.size();
     append(vector, 0);
-    for (auto& queryKeyValue : addOrReplaceParams)
+    for (auto& queryKeyValue : borrow(addOrReplaceParams))
         queryKeyValue.serialize(vector);
     writeLengthToVectorAtOffset(vector, keyValueBeginIndex);
-    for (auto& string : removeParams) {
+    for (auto& string : borrow(removeParams)) {
         auto length = utf8Length(string);
         append(vector, length);
         appendUTF8(vector, string, length);
