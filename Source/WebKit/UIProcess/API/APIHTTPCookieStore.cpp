@@ -116,7 +116,7 @@ void HTTPCookieStore::fetchCookies(Message&& message, CompletionHandler<void(Vec
     dataStore->getAppBoundDomains([message = std::forward<Message>(message), completionHandler = WTF::move(completionHandler), replyQueue = WTF::move(replyQueue), networkProcess = WTF::move(networkProcess)] (auto& domains) mutable {
         HashSet<WebCore::RegistrableDomain> appBoundDomains;
         if (!domains.isEmpty() && !isFullWebBrowserOrRunningTest())
-            appBoundDomains = crossThreadCopy(domains);
+            appBoundDomains = domains;
         networkProcess->sendWithAsyncReplyOnDispatcher(WTF::move(message), *replyQueue, [completionHandler = WTF::move(completionHandler), appBoundDomains = WTF::move(appBoundDomains), replyQueue = protect(*replyQueue)] (Vector<WebCore::Cookie>&& cookies) mutable {
             assertIsCurrent(replyQueue);
             completionHandler(filterCookiesByAppBoundDomains(WTF::move(cookies), appBoundDomains));

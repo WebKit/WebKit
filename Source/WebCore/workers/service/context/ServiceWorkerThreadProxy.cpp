@@ -313,7 +313,7 @@ void ServiceWorkerThreadProxy::fireMessageEvent(MessageWithMessagePorts&& messag
         protectedThis->thread().willPostTaskToFireMessageEvent();
     });
 
-    thread().runLoop().postTask([this, protectedThis = Ref { *this }, message = WTF::move(message), sourceData = crossThreadCopy(WTF::move(sourceData)), messageDispatched = WTF::move(messageDispatched)](auto&) mutable {
+    thread().runLoop().postTask([this, protectedThis = Ref { *this }, message = WTF::move(message), sourceData = WTF::move(sourceData), messageDispatched = WTF::move(messageDispatched)](auto&) mutable {
         thread().queueTaskToPostMessage(WTF::move(message), WTF::move(sourceData), WTF::move(messageDispatched));
     });
 }
@@ -368,9 +368,9 @@ void ServiceWorkerThreadProxy::firePushEvent(std::optional<Vector<uint8_t>>&& da
     if (proposedPayload)
         payloadCopy = *proposedPayload;
 
-    bool isPosted = postTaskForModeToWorkerOrWorkletGlobalScope([this, protectedThis = Ref { *this }, identifier, data = crossThreadCopy(WTF::move(data)), proposedPayload = crossThreadCopy(WTF::move(proposedPayload))](auto&) mutable {
+    bool isPosted = postTaskForModeToWorkerOrWorkletGlobalScope([this, protectedThis = Ref { *this }, identifier, data = WTF::move(data), proposedPayload = WTF::move(proposedPayload)](auto&) mutable {
         thread().queueTaskToFirePushEvent(WTF::move(data), WTF::move(proposedPayload), [this, protectedThis = Ref { *this }, identifier](bool result, std::optional<NotificationPayload> resultPayload) mutable {
-            callOnMainThread([this, protectedThis = Ref { *this }, identifier, result, resultPayload = crossThreadCopy(WTF::move(resultPayload))]() mutable {
+            callOnMainThread([this, protectedThis = Ref { *this }, identifier, result, resultPayload = WTF::move(resultPayload)] mutable {
                 if (auto callback = m_ongoingNotificationPayloadFunctionalEventTasks.take(identifier))
                     callback(result, WTF::move(resultPayload));
                 if (m_ongoingNotificationPayloadFunctionalEventTasks.isEmpty())
@@ -387,7 +387,7 @@ void ServiceWorkerThreadProxy::firePushSubscriptionChangeEvent(std::optional<Pus
     ASSERT(isMainThread());
 
     thread().willPostTaskToFirePushSubscriptionChangeEvent();
-    thread().runLoop().postTask([this, protectedThis = Ref { *this }, newSubscriptionData = crossThreadCopy(WTF::move(newSubscriptionData)), oldSubscriptionData = crossThreadCopy(WTF::move(oldSubscriptionData))](auto&) mutable {
+    thread().runLoop().postTask([this, protectedThis = Ref { *this }, newSubscriptionData = WTF::move(newSubscriptionData), oldSubscriptionData = WTF::move(oldSubscriptionData)](auto&) mutable {
         thread().queueTaskToFirePushSubscriptionChangeEvent(WTF::move(newSubscriptionData), WTF::move(oldSubscriptionData));
     });
 }
@@ -430,7 +430,7 @@ void ServiceWorkerThreadProxy::fireBackgroundFetchEvent(BackgroundFetchInformati
     auto identifier = ++m_functionalEventTasksCounter;
     ASSERT(!m_ongoingFunctionalEventTasks.contains(identifier));
     m_ongoingFunctionalEventTasks.add(identifier, WTF::move(callback));
-    bool isPosted = postTaskForModeToWorkerOrWorkletGlobalScope([this, protectedThis = Ref { *this }, identifier, info = crossThreadCopy(WTF::move(info))](auto&) mutable {
+    bool isPosted = postTaskForModeToWorkerOrWorkletGlobalScope([this, protectedThis = Ref { *this }, identifier, info = WTF::move(info)](auto&) mutable {
         thread().queueTaskToFireBackgroundFetchEvent(WTF::move(info), [this, protectedThis = Ref { *this }, identifier](bool result) mutable {
             callOnMainThread([this, protectedThis = Ref { *this }, identifier, result]() mutable {
                 if (auto callback = m_ongoingFunctionalEventTasks.take(identifier))
@@ -452,7 +452,7 @@ void ServiceWorkerThreadProxy::fireBackgroundFetchClickEvent(BackgroundFetchInfo
     auto identifier = ++m_functionalEventTasksCounter;
     ASSERT(!m_ongoingFunctionalEventTasks.contains(identifier));
     m_ongoingFunctionalEventTasks.add(identifier, WTF::move(callback));
-    bool isPosted = postTaskForModeToWorkerOrWorkletGlobalScope([this, protectedThis = Ref { *this }, identifier, info = crossThreadCopy(WTF::move(info))](auto&) mutable {
+    bool isPosted = postTaskForModeToWorkerOrWorkletGlobalScope([this, protectedThis = Ref { *this }, identifier, info = WTF::move(info)](auto&) mutable {
         thread().queueTaskToFireBackgroundFetchClickEvent(WTF::move(info), [this, protectedThis = Ref { *this }, identifier](bool result) mutable {
             callOnMainThread([this, protectedThis = Ref { *this }, identifier, result]() mutable {
                 if (auto callback = m_ongoingFunctionalEventTasks.take(identifier))

@@ -82,7 +82,7 @@ WorkerParameters WorkerParameters::isolatedCopy() const
         settingsValues.isolatedCopy(),
         workerThreadMode,
         sessionID,
-        crossThreadCopy(serviceWorkerData),
+        serviceWorkerData,
         clientIdentifier,
         advancedPrivacyProtections,
         noiseInjectionHashSalt,

@@ -477,7 +477,7 @@ private:
         Locker lock { m_lock };
         PROMISE_LOG(resolveSite, " resolving ", *this);
         if constexpr (WithCrossThreadCopy || WithAutomaticCrossThreadCopy)
-            settleImpl(crossThreadCopy(std::forward<ResolveValueType_>(resolveValue)), lock);
+            settleImpl(crossThreadCopyIfNeeded(std::forward<ResolveValueType_>(resolveValue)), lock);
         else
             settleImpl(std::forward<ResolveValueType_>(resolveValue), lock);
     }
@@ -497,7 +497,7 @@ private:
         Locker lock { m_lock };
         PROMISE_LOG(rejectSite, " rejecting ", *this);
         if constexpr (WithCrossThreadCopy || WithAutomaticCrossThreadCopy)
-            settleImpl(std::unexpected<RejectValueT>(crossThreadCopy(std::forward<RejectValueType_>(rejectValue))), lock);
+            settleImpl(std::unexpected<RejectValueT>(crossThreadCopyIfNeeded(std::forward<RejectValueType_>(rejectValue))), lock);
         else
             settleImpl(std::unexpected<RejectValueT>(std::forward<RejectValueType_>(rejectValue)), lock);
     }
@@ -516,7 +516,7 @@ private:
         Locker lock { m_lock };
         PROMISE_LOG(site, " settling ", *this);
         if constexpr (WithCrossThreadCopy || WithAutomaticCrossThreadCopy)
-            settleImpl(crossThreadCopy(std::forward<SettleValueType>(result)), lock);
+            settleImpl(crossThreadCopyIfNeeded(std::forward<SettleValueType>(result)), lock);
         else
             settleImpl(std::forward<SettleValueType>(result), lock);
     }

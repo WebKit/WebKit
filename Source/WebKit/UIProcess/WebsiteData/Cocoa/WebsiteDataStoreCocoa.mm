@@ -299,7 +299,7 @@ void WebsiteDataStore::fetchAllDataStoreIdentifiers(CompletionHandler<void(Vecto
         auto identifiers = WTF::compactMap(FileSystem::listDirectory(directory.impl()), [](auto&& identifierString) {
             return WTF::UUID::parse(identifierString);
         });
-        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), identifiers = crossThreadCopy(WTF::move(identifiers))]() mutable {
+        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), identifiers = WTF::move(identifiers)] mutable {
             completionHandler(WTF::move(identifiers));
         });
     });
@@ -1012,7 +1012,7 @@ void WebsiteDataStore::setBackupExclusionPeriodForTesting(Seconds period, Comple
 
 void WebsiteDataStore::saveRecentSearches(const String& name, const Vector<WebCore::RecentSearch>& searchItems)
 {
-    m_queue->dispatch([name, searchItems = crossThreadCopy(searchItems), directory = resolvedDirectories().searchFieldHistoryDirectory] {
+    m_queue->dispatch([name, searchItems, directory = resolvedDirectories().searchFieldHistoryDirectory] {
         WebCore::saveRecentSearchesToFile(name, searchItems, directory);
     });
 }
@@ -1021,7 +1021,7 @@ void WebsiteDataStore::loadRecentSearches(const String& name, CompletionHandler<
 {
     m_queue->dispatch([name, completionHandler = WTF::move(completionHandler), directory = resolvedDirectories().searchFieldHistoryDirectory] mutable {
         auto result = WebCore::loadRecentSearchesFromFile(name, directory);
-        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), result = crossThreadCopy(result)]() mutable {
+        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), result] mutable {
             completionHandler(WTF::move(result));
         });
     });

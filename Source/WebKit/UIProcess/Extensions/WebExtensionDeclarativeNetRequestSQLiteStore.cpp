@@ -90,7 +90,7 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::addRules(Ref<JSON::Array> rul
         serializedRules.append({ *ruleID, rule->toJSONString() });
     }
 
-    queue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, serializedRules = crossThreadCopy(serializedRules), completionHandler = WTF::move(completionHandler)]() mutable {
+    queue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, serializedRules, completionHandler = WTF::move(completionHandler)] mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis) {
             WorkQueue::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler)]() mutable {
@@ -101,7 +101,7 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::addRules(Ref<JSON::Array> rul
 
         String errorMessage;
         if (!protectedThis->openDatabaseIfNecessary(errorMessage, true)) {
-            WorkQueue::mainSingleton().dispatch([errorMessage = crossThreadCopy(errorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+            WorkQueue::mainSingleton().dispatch([errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
                 completionHandler(errorMessage);
             });
             return;
@@ -132,7 +132,7 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::addRules(Ref<JSON::Array> rul
                 errorMessage = makeString("Failed to add "_s, toString(protectedThis->m_storageType), " rules. Some rules do not have unique IDs ("_s, makeStringByJoining(ruleIdMapToString(rulesIDs).span(), ", "_s), ")"_s);
 
             if (!errorMessage.isEmpty()) {
-                WorkQueue::mainSingleton().dispatch([errorMessage = crossThreadCopy(errorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+                WorkQueue::mainSingleton().dispatch([errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
                     completionHandler(errorMessage);
                 });
                 return;
@@ -145,7 +145,7 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::addRules(Ref<JSON::Array> rul
                 break;
         }
 
-        WorkQueue::mainSingleton().dispatch([errorMessage = crossThreadCopy(errorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+        WorkQueue::mainSingleton().dispatch([errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(errorMessage);
         });
     });
@@ -158,7 +158,7 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::deleteRules(Vector<double> ru
         return;
     }
 
-    queue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, ruleIDs = crossThreadCopy(ruleIDs), completionHandler = WTF::move(completionHandler)]() mutable {
+    queue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, ruleIDs, completionHandler = WTF::move(completionHandler)] mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis) {
             WorkQueue::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler)]() mutable {
@@ -169,7 +169,7 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::deleteRules(Vector<double> ru
 
         String errorMessage;
         if (!protectedThis->openDatabaseIfNecessary(errorMessage, true)) {
-            WorkQueue::mainSingleton().dispatch([errorMessage = crossThreadCopy(errorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+            WorkQueue::mainSingleton().dispatch([errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
                 completionHandler(errorMessage);
             });
             return;
@@ -186,7 +186,7 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::deleteRules(Vector<double> ru
 
         String deleteDatabaseErrorMessage = protectedThis->deleteDatabaseIfEmpty();
 
-        WorkQueue::mainSingleton().dispatch([errorMessage = crossThreadCopy(errorMessage), deleteDatabaseErrorMessage = crossThreadCopy(deleteDatabaseErrorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+        WorkQueue::mainSingleton().dispatch([errorMessage, deleteDatabaseErrorMessage, completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(errorMessage.isEmpty() ? deleteDatabaseErrorMessage : errorMessage);
         });
     });
@@ -194,7 +194,7 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::deleteRules(Vector<double> ru
 
 void WebExtensionDeclarativeNetRequestSQLiteStore::getRulesWithRuleIDs(Vector<double> ruleIDs, CompletionHandler<void(RefPtr<JSON::Array> rules, const String& errorMessage)>&& completionHandler)
 {
-    queue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, ruleIDs = crossThreadCopy(ruleIDs), completionHandler = WTF::move(completionHandler)]() mutable {
+    queue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, ruleIDs, completionHandler = WTF::move(completionHandler)] mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis) {
             WorkQueue::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler)]() mutable {
@@ -205,7 +205,7 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::getRulesWithRuleIDs(Vector<do
 
         String errorMessage;
         RefPtr rules = protectedThis->getRulesWithRuleIDsInternal(ruleIDs, errorMessage);
-        WorkQueue::mainSingleton().dispatch([rules = WTF::move(rules), errorMessage = crossThreadCopy(errorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+        WorkQueue::mainSingleton().dispatch([rules = WTF::move(rules), errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(rules, errorMessage);
         });
     });

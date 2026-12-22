@@ -60,7 +60,7 @@ void ServiceWorkerClients::get(ScriptExecutionContext& context, const String& id
     callOnMainThread([promiseIdentifier = addPendingPromise(WTF::move(promise)), serviceWorkerIdentifier, id] {
         Ref connection = *SWContextManager::singleton().connection();
         connection->findClientByVisibleIdentifier(serviceWorkerIdentifier, id, [promiseIdentifier, serviceWorkerIdentifier]<typename ClientData> (ClientData&& clientData) {
-            SWContextManager::singleton().postTaskToServiceWorker(serviceWorkerIdentifier, [promiseIdentifier, data = crossThreadCopy(std::forward<ClientData>(clientData))] (auto& context) mutable {
+            SWContextManager::singleton().postTaskToServiceWorker(serviceWorkerIdentifier, [promiseIdentifier, data = std::forward<ClientData>(clientData)](auto& context) mutable {
                 if (auto promise = context.clients().takePendingPromise(promiseIdentifier))
                     didFinishGetRequest(context, *promise, WTF::move(data));
             });
@@ -87,7 +87,7 @@ void ServiceWorkerClients::matchAll(ScriptExecutionContext& context, const Clien
     callOnMainThread([promiseIdentifier = addPendingPromise(WTF::move(promise)), serviceWorkerIdentifier, options] () mutable {
         Ref connection = *SWContextManager::singleton().connection();
         connection->matchAll(serviceWorkerIdentifier, options, [promiseIdentifier, serviceWorkerIdentifier] (Vector<ServiceWorkerClientData>&& clientsData) mutable {
-            SWContextManager::singleton().postTaskToServiceWorker(serviceWorkerIdentifier, [promiseIdentifier, clientsData = crossThreadCopy(WTF::move(clientsData))] (auto& scope) mutable {
+            SWContextManager::singleton().postTaskToServiceWorker(serviceWorkerIdentifier, [promiseIdentifier, clientsData = WTF::move(clientsData)](auto& scope) mutable {
                 if (auto promise = scope.clients().takePendingPromise(promiseIdentifier))
                     matchAllCompleted(scope, *promise, WTF::move(clientsData));
             });

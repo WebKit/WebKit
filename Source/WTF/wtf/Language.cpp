@@ -171,7 +171,7 @@ RefPtr<StringImpl> userPreferredChineseLocale()
     auto& locale = cachedUserPreferredChineseLocale();
     if (!locale)
         locale = computeUserPreferredChineseLocale();
-    return crossThreadCopy(locale);
+    return locale;
 }
 
 #if !PLATFORM(COCOA)

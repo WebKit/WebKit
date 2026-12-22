@@ -68,7 +68,7 @@ ResourceMonitorThrottlerHolder::ResourceMonitorThrottlerHolder(const String& dat
 {
     ASSERT(isMainThread());
 
-    sharedWorkQueueSingleton()->dispatch([weakThis = ThreadSafeWeakPtr { *this }, path = crossThreadCopy(databaseDirectoryPath), count, duration, maxHosts] mutable {
+    sharedWorkQueueSingleton()->dispatch([weakThis = ThreadSafeWeakPtr { *this }, path = databaseDirectoryPath, count, duration, maxHosts] mutable {
         if (RefPtr protectedThis = weakThis.get())
             protectedThis->m_throttler = makeUnique<ResourceMonitorThrottler>(WTF::move(path), count, duration, maxHosts);
     });
@@ -90,7 +90,7 @@ void ResourceMonitorThrottlerHolder::tryAccess(const String& host, ContinuousApp
         return;
     }
 
-    sharedWorkQueueSingleton()->dispatch([weakThis = ThreadSafeWeakPtr { *this }, host = crossThreadCopy(host), time, completionHandler = WTF::move(completionHandler)] mutable {
+    sharedWorkQueueSingleton()->dispatch([weakThis = ThreadSafeWeakPtr { *this }, host, time, completionHandler = WTF::move(completionHandler)] mutable {
         RefPtr protectedThis = weakThis.get();
         bool wasGranted = protectedThis && protectedThis->m_throttler->tryAccess(host, time);
 

@@ -130,7 +130,7 @@ void PersistentStore::allAttributedPrivateClickMeasurement(CompletionHandler<voi
         Vector<WebCore::PrivateClickMeasurement> convertedAttributions;
         if (RefPtr database = m_database)
             convertedAttributions = database->allAttributedPrivateClickMeasurement();
-        postTaskReply([convertedAttributions = crossThreadCopy(WTF::move(convertedAttributions)), completionHandler = WTF::move(completionHandler)]() mutable {
+        postTaskReply([convertedAttributions = WTF::move(convertedAttributions), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(convertedAttributions));
         });
     });
@@ -191,7 +191,7 @@ void PersistentStore::fetchRegistrableDomains(CompletionHandler<void(Vector<WebC
         }
 
         auto domains = database->fetchRegistrableDomains();
-        postTaskReply([domains = crossThreadCopy(WTF::move(domains)), completionHandler = WTF::move(completionHandler)]() mutable {
+        postTaskReply([domains = WTF::move(domains), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(domains));
         });
     });

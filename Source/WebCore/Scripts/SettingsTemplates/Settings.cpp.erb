@@ -115,7 +115,7 @@ SettingsValues SettingsValues::isolatedCopy() const
 {
     return {
 <%- for @setting in @allSettingsSet.inspectorOverrideSettings do -%>
-        crossThreadCopy(<%= @setting.name %>BeforeInspectorOverride),
+        <%= @setting.name %>BeforeInspectorOverride,
 <%- end -%>
         crossThreadCopy(fontGenericFamilies),
 <%- for @condition in @allSettingsSet.conditions do -%>
@@ -124,7 +124,7 @@ SettingsValues SettingsValues::isolatedCopy() const
 #if <%= @condition.condition %>
 <%- end -%>
 <%- for @setting in @condition.nonBoolSettingsNeedingImplementation -%>
-        crossThreadCopy(<%= @setting.name %>),
+        <%= @setting.name %>,
 <%- end -%>
 <%- if @condition.condition -%>
 #endif
@@ -137,7 +137,7 @@ SettingsValues SettingsValues::isolatedCopy() const
 #if <%= @condition.condition %>
 <%- end -%>
 <%- for @setting in @condition.boolSettingsNeedingImplementation -%>
-        crossThreadCopy(<%= @setting.name %>),
+        <%= @setting.name %>,
 <%- end -%>
 <%- if @condition.condition -%>
 #endif

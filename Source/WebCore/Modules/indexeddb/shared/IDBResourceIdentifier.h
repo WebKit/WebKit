@@ -114,11 +114,6 @@ namespace WTF {
 
 template<> struct HashTraits<WebCore::IDBResourceIdentifier> : WebCore::IDBResourceIdentifierHashTraits { };
 
-inline WebCore::IDBConnectionIdentifier crossThreadCopy(WebCore::IDBConnectionIdentifier identifier)
-{
-    return identifier;
-}
-
 template<> inline constexpr bool isCrossThreadShareable<WebCore::IDBResourceIdentifier> = true;
 
 } // namespace WTF

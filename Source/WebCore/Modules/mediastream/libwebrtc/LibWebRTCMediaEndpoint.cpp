@@ -655,7 +655,7 @@ static std::optional<PeerConnectionBackend::DescriptionStates> descriptionsFromP
 void LibWebRTCMediaEndpoint::addIceCandidate(std::unique_ptr<webrtc::IceCandidate>&& candidate, PeerConnectionBackend::AddIceCandidateCallback&& callback)
 {
     m_backend->AddIceCandidate(WTF::move(candidate), [task = createSharedTask<PeerConnectionBackend::AddIceCandidateCallbackFunction>(WTF::move(callback)), backend = m_backend]<typename Error> (Error&& error) mutable {
-        callOnMainThread([task = WTF::move(task), descriptions = crossThreadCopy(descriptionsFromPeerConnection(backend.get())), error = std::forward<Error>(error)] () mutable {
+        callOnMainThread([task = WTF::move(task), descriptions = descriptionsFromPeerConnection(backend.get()), error = std::forward<Error>(error)] mutable {
             if (!error.ok()) {
                 task->run(toException(error));
                 return;
@@ -674,7 +674,7 @@ void LibWebRTCMediaEndpoint::OnIceCandidate(const webrtc::IceCandidate *rtcCandi
 
     auto sdpMLineIndex = safeCast<unsigned short>(rtcCandidate->sdp_mline_index());
 
-    callOnMainThread([protectedThis = Ref { *this }, descriptions = crossThreadCopy(descriptionsFromPeerConnection(m_backend.get())), mid = fromStdString(rtcCandidate->sdp_mid()), sdp = fromStdString(sdp), sdpMLineIndex, url = fromStdString(rtcCandidate->server_url())]() mutable {
+    callOnMainThread([protectedThis = Ref { *this }, descriptions = descriptionsFromPeerConnection(m_backend.get()), mid = fromStdString(rtcCandidate->sdp_mid()), sdp = fromStdString(sdp), sdpMLineIndex, url = fromStdString(rtcCandidate->server_url())] mutable {
         if (protectedThis->isStopped())
             return;
         protect(protectedThis->m_peerConnectionBackend)->newICECandidate(WTF::move(sdp), WTF::move(mid), sdpMLineIndex, WTF::move(url), WTF::move(descriptions));
@@ -793,7 +793,7 @@ void LibWebRTCMediaEndpoint::setLocalSessionDescriptionSucceeded()
     if (isStopped())
         return;
 
-    callOnMainThread([protectedThis = Ref { *this }, descriptions = crossThreadCopy(descriptionsFromPeerConnection(m_backend.get(), GatherSignalingState::Yes)), rtcTransceiverStates = transceiverStatesFromPeerConnection(*m_backend), sctpState = SctpTransportState(m_backend->GetSctpTransport())] mutable {
+    callOnMainThread([protectedThis = Ref { *this }, descriptions = descriptionsFromPeerConnection(m_backend.get(), GatherSignalingState::Yes), rtcTransceiverStates = transceiverStatesFromPeerConnection(*m_backend), sctpState = SctpTransportState(m_backend->GetSctpTransport())] mutable {
         if (protectedThis->isStopped())
             return;
 
@@ -815,7 +815,7 @@ void LibWebRTCMediaEndpoint::setRemoteSessionDescriptionSucceeded()
     if (isStopped())
         return;
 
-    callOnMainThread([protectedThis = Ref { *this }, descriptions = crossThreadCopy(descriptionsFromPeerConnection(m_backend.get(), GatherSignalingState::Yes)), rtcTransceiverStates = transceiverStatesFromPeerConnection(*m_backend), sctpState = SctpTransportState(m_backend->GetSctpTransport())] mutable {
+    callOnMainThread([protectedThis = Ref { *this }, descriptions = descriptionsFromPeerConnection(m_backend.get(), GatherSignalingState::Yes), rtcTransceiverStates = transceiverStatesFromPeerConnection(*m_backend), sctpState = SctpTransportState(m_backend->GetSctpTransport())] mutable {
         if (protectedThis->isStopped())
             return;
 

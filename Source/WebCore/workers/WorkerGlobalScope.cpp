@@ -541,7 +541,7 @@ std::optional<Vector<uint8_t>> WorkerGlobalScope::serializeAndWrapCryptoKey(Cryp
 
     BinarySemaphore semaphore;
     std::optional<Vector<uint8_t>> wrappedKey;
-    workerLoaderProxy->postTaskToLoader([&semaphore, &wrappedKey, keyData = crossThreadCopy(WTF::move(keyData))](auto& context) mutable  {
+    workerLoaderProxy->postTaskToLoader([&semaphore, &wrappedKey, keyData = WTF::move(keyData)](auto& context) mutable  {
         wrappedKey = context.serializeAndWrapCryptoKey(WTF::move(keyData));
         semaphore.signal();
     });

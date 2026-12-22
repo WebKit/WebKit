@@ -91,7 +91,7 @@ IsolatedSiteStore::IsolatedSiteStore(const String& databaseDirectoryPath, UserIn
         return;
     }
 
-    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, path = crossThreadCopy(databaseDirectoryPath)] mutable {
+    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, path = databaseDirectoryPath] mutable {
         assertIsCurrent(sharedWorkQueueSingleton());
 
         RefPtr protectedThis = weakThis.get();
@@ -267,7 +267,7 @@ void IsolatedSiteStore::saveSite(const WebCore::RegistrableDomain& domain, const
     if (!m_isPersistent)
         return;
 
-    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, domain = crossThreadCopy(domain), record = IsolatedSitePersistence::SiteRecord { entry.signals.toRaw(), entry.lastUpdated }] {
+    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, domain, record = IsolatedSitePersistence::SiteRecord { entry.signals.toRaw(), entry.lastUpdated }] {
         assertIsCurrent(sharedWorkQueueSingleton());
 
         RefPtr protectedThis = weakThis.get();
@@ -354,7 +354,7 @@ void IsolatedSiteStore::evictSitesIfNeeded()
     if (!m_isPersistent)
         return;
 
-    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, domains = crossThreadCopy(WTF::move(evictedDomains))] {
+    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, domains = WTF::move(evictedDomains)] {
         assertIsCurrent(sharedWorkQueueSingleton());
 
         if (RefPtr protectedThis = weakThis.get(); protectedThis && protectedThis->m_persistence)
@@ -449,7 +449,7 @@ void IsolatedSiteStore::removeSites(Vector<WebCore::RegistrableDomain>&& domains
         if (!protectedThis->m_isPersistent)
             return completionHandler();
 
-        sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { protectedThis.get() }, domains = crossThreadCopy(WTF::move(domains)), completionHandler = WTF::move(completionHandler)] mutable {
+        sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { protectedThis.get() }, domains = WTF::move(domains), completionHandler = WTF::move(completionHandler)] mutable {
             assertIsCurrent(sharedWorkQueueSingleton());
 
             if (RefPtr protectedThis = weakThis.get(); protectedThis && protectedThis->m_persistence)

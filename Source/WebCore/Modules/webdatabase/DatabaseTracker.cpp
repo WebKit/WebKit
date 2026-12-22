@@ -422,7 +422,7 @@ Vector<String> DatabaseTracker::databaseNamesNoLock(const SecurityOriginData& or
 Vector<String> DatabaseTracker::databaseNames(const SecurityOriginData& origin)
 {
     Locker lockDatabase { m_databaseGuard };
-    return crossThreadCopy(databaseNamesNoLock(origin));
+    return databaseNamesNoLock(origin);
 }
 
 DatabaseDetails DatabaseTracker::detailsForNameAndOrigin(const String& name, const SecurityOriginData& origin)

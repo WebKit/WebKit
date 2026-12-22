@@ -321,7 +321,7 @@ void SWContextManager::setInspectable(bool inspectable)
 void SWContextManager::updateRegistrationState(ServiceWorkerRegistrationIdentifier identifier, ServiceWorkerRegistrationState state, const std::optional<ServiceWorkerData>& serviceWorkerData)
 {
     forEachServiceWorker([identifier, state, &serviceWorkerData] {
-        return [identifier, state, serviceWorkerData = crossThreadCopy(serviceWorkerData)] (auto& context) mutable {
+        return [identifier, state, serviceWorkerData = std::optional<ServiceWorkerData> { serviceWorkerData }](auto& context) mutable {
             if (RefPtr container = context.serviceWorkerContainer())
                 container->updateRegistrationState(identifier, state, WTF::move(serviceWorkerData));
         };

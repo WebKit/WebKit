@@ -484,7 +484,7 @@ void VideoFullscreenControllerContext::canPlayFastReverseChanged(bool canPlayFas
 void VideoFullscreenControllerContext::audioMediaSelectionOptionsChanged(const Vector<MediaSelectionOption>& options, uint64_t selectedIndex)
 {
     if (WebThreadIsCurrent()) {
-        RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, options = crossThreadCopy(options), selectedIndex] {
+        RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, options, selectedIndex] {
             protectedThis->audioMediaSelectionOptionsChanged(options, selectedIndex);
         });
         return;
@@ -497,7 +497,7 @@ void VideoFullscreenControllerContext::audioMediaSelectionOptionsChanged(const V
 void VideoFullscreenControllerContext::legibleMediaSelectionOptionsChanged(const Vector<MediaSelectionOption>& options, uint64_t selectedIndex)
 {
     if (WebThreadIsCurrent()) {
-        RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, options = crossThreadCopy(options), selectedIndex] {
+        RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, options, selectedIndex] {
             protectedThis->legibleMediaSelectionOptionsChanged(options, selectedIndex);
         });
         return;

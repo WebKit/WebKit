@@ -12422,18 +12422,10 @@ NODELETE static MessageLevel messageLevelFromWTFLogLevel(WTFLogLevel level)
     return MessageLevel::Log;
 }
 
-static inline Vector<JSONLogValue> crossThreadCopy(Vector<JSONLogValue>&& source)
-{
-    auto values = WTF::move(source);
-    for (auto& value : values)
-        value.value = crossThreadCopy(WTF::move(value.value));
-    return values;
-}
-
 void Document::didLogMessage(const WTFLogChannel& channel, WTFLogLevel level, std::optional<WTFLogLocation> location, Vector<JSONLogValue>&& logMessages)
 {
     if (!isMainThread()) {
-        postTask([weakThis = WeakPtr<Document, WeakPtrImplWithEventTargetData> { *this }, channel, level, location, logMessages = crossThreadCopy(WTF::move(logMessages))](auto&) mutable {
+        postTask([weakThis = WeakPtr<Document, WeakPtrImplWithEventTargetData> { *this }, channel, level, location, logMessages = WTF::move(logMessages)](auto&) mutable {
             if (RefPtr document = weakThis.get())
                 document->didLogMessage(channel, level, location, WTF::move(logMessages));
         });

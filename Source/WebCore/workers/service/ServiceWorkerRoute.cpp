@@ -172,8 +172,8 @@ ServiceWorkerRouteCondition ServiceWorkerRouteCondition::isolatedCopy() &&
     if (notCondition)
         notConditionCopy = makeUnique<ServiceWorkerRouteCondition>(WTF::move(*notCondition));
     return {
-        crossThreadCopy(WTF::move(urlPattern)),
-        crossThreadCopy(WTF::move(requestMethod)),
+        WTF::move(urlPattern),
+        WTF::move(requestMethod),
         requestMode,
         requestDestination,
         runningStatus,
@@ -188,8 +188,8 @@ ServiceWorkerRouteCondition ServiceWorkerRouteCondition::isolatedCopy() const &
     if (notCondition)
         notConditionCopy = makeUnique<ServiceWorkerRouteCondition>(notCondition->isolatedCopy());
     return {
-        crossThreadCopy(urlPattern),
-        crossThreadCopy(requestMethod),
+        urlPattern,
+        requestMethod,
         requestMode,
         requestDestination,
         runningStatus,

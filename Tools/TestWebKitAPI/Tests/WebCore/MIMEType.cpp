@@ -295,7 +295,7 @@ TEST(MIMEType, Copy)
     auto copy = *mimeType;
     EXPECT_EQ(copy.serialize(), "text/html;charset=gbk;x=\"a b\""_s);
 
-    auto crossThreadCopiedType = crossThreadCopy(*mimeType);
+    auto crossThreadCopiedType = crossThreadCopyIfNeeded(*mimeType);
     EXPECT_EQ(crossThreadCopiedType.serialize(), "text/html;charset=gbk;x=\"a b\""_s);
 
     copy.setCharset("utf-8"_s);

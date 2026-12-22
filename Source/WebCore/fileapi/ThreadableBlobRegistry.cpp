@@ -138,7 +138,7 @@ void ThreadableBlobRegistry::registerBlobURL(SecurityOrigin* origin, PolicyConta
     if (origin)
         strongOrigin = origin->isolatedCopy();
 
-    callOnMainThread([url, srcURL, policyContainer = crossThreadCopy(WTF::move(policyContainer)), strongOrigin = WTF::move(strongOrigin), topOrigin = crossThreadCopy(topOrigin)] mutable {
+    callOnMainThread([url, srcURL, policyContainer = WTF::move(policyContainer), strongOrigin = WTF::move(strongOrigin), topOrigin] mutable {
         addToOriginMapIfNecessary(url, WTF::move(strongOrigin));
         blobRegistry()->registerBlobURL(url, srcURL, policyContainer, topOrigin);
     });
@@ -201,7 +201,7 @@ unsigned long long ThreadableBlobRegistry::blobSize(const URL& url)
 
 void ThreadableBlobRegistry::unregisterBlobURL(const URL& url, const std::optional<SecurityOriginData>& topOrigin)
 {
-    ensureOnMainThread([url, topOrigin = crossThreadCopy(topOrigin)] {
+    ensureOnMainThread([url, topOrigin] {
         unregisterBlobURLOriginIfNecessaryOnMainThread(url);
         blobRegistry()->unregisterBlobURL(url, topOrigin);
     });
@@ -214,7 +214,7 @@ void ThreadableBlobRegistry::unregisterBlobURL(const URLKeepingBlobAlive& url)
 
 void ThreadableBlobRegistry::registerBlobURLHandle(const URL& url, const std::optional<SecurityOriginData>& topOrigin)
 {
-    ensureOnMainThread([url, topOrigin = crossThreadCopy(topOrigin)] {
+    ensureOnMainThread([url, topOrigin] {
         if (isBlobURLContainingNullOrigin(url))
             blobURLReferencesMap().add(url.stringWithoutFragmentIdentifier());
 
@@ -224,7 +224,7 @@ void ThreadableBlobRegistry::registerBlobURLHandle(const URL& url, const std::op
 
 void ThreadableBlobRegistry::unregisterBlobURLHandle(const URL& url, const std::optional<SecurityOriginData>& topOrigin)
 {
-    ensureOnMainThread([url, topOrigin = crossThreadCopy(topOrigin)] {
+    ensureOnMainThread([url, topOrigin] {
         unregisterBlobURLOriginIfNecessaryOnMainThread(url);
         blobRegistry()->unregisterBlobURLHandle(url, topOrigin);
     });

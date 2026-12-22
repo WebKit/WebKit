@@ -147,13 +147,13 @@ Vector<String> transcodeImages(const Vector<String>& paths, const String& destin
 void transcodeImagesInBackgroundQueue(Vector<String>&& paths, String&& destinationUTI, String&& destinationExtension, CompletionHandler<void(Vector<String>&&)>&& completion)
 {
     ASSERT(isMainThread());
-    sharedImageTranscodingQueueSingleton().dispatch([paths = crossThreadCopy(WTF::move(paths)), destinationUTI = WTF::move(destinationUTI), destinationExtension = WTF::move(destinationExtension), completion = WTF::move(completion)] mutable {
+    sharedImageTranscodingQueueSingleton().dispatch([paths = WTF::move(paths), destinationUTI = WTF::move(destinationUTI), destinationExtension = WTF::move(destinationExtension), completion = WTF::move(completion)] mutable {
         assertIsCurrent(sharedImageTranscodingQueueSingleton());
 
         auto replacementPaths = transcodeImages(paths, destinationUTI, destinationExtension);
         ASSERT(paths.size() == replacementPaths.size());
 
-        RunLoop::mainSingleton().dispatch([replacementPaths = crossThreadCopy(WTF::move(replacementPaths)), completion = WTF::move(completion)]() mutable {
+        RunLoop::mainSingleton().dispatch([replacementPaths = WTF::move(replacementPaths), completion = WTF::move(completion)] mutable {
             completion(WTF::move(replacementPaths));
         });
     });

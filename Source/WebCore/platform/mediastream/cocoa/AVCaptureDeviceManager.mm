@@ -251,7 +251,7 @@ void AVCaptureDeviceManager::processRefreshedCaptureDevices(CompletionHandler<vo
 void AVCaptureDeviceManager::refreshCaptureDevices(CompletionHandler<void()>&& callback)
 {
     m_dispatchQueue->dispatch([callback = WTF::move(callback)]() mutable {
-        RunLoop::mainSingleton().dispatch([callback = WTF::move(callback), deviceList = crossThreadCopy(AVCaptureDeviceManager::singleton().retrieveCaptureDevices())]() mutable {
+        RunLoop::mainSingleton().dispatch([callback = WTF::move(callback), deviceList = AVCaptureDeviceManager::singleton().retrieveCaptureDevices()] mutable {
             AVCaptureDeviceManager::singleton().processRefreshedCaptureDevices(WTF::move(callback), WTF::move(deviceList));
         });
     });

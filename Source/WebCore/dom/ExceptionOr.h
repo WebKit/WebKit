@@ -211,14 +211,14 @@ template<typename T> struct CrossThreadCopierBase<false, false, WebCore::Excepti
     static Type copy(const Type& source)
     {
         if (source.hasException())
-            return crossThreadCopy(source.exception());
-        return crossThreadCopy(source.returnValue());
+            return WebCore::Exception { source.exception() };
+        return crossThreadCopyIfNeeded(source.returnValue());
     }
     static Type copy(Type&& source)
     {
         if (source.hasException())
-            return crossThreadCopy(source.releaseException());
-        return crossThreadCopy(source.releaseReturnValue());
+            return source.releaseException();
+        return crossThreadCopyIfNeeded(source.releaseReturnValue());
     }
 };
 
@@ -228,13 +228,13 @@ template<> struct CrossThreadCopierBase<false, false, WebCore::ExceptionOr<void>
     static Type copy(const Type& source)
     {
         if (source.hasException())
-            return crossThreadCopy(source.exception());
+            return WebCore::Exception { source.exception() };
         return { };
     }
     static Type copy(Type&& source)
     {
         if (source.hasException())
-            return crossThreadCopy(source.releaseException());
+            return source.releaseException();
         return { };
     }
 };

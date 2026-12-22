@@ -247,8 +247,8 @@ void ParentalControlsURLFilter::isURLAllowedImpl(IsMainFrameLoad isMainFrame, co
     workQueueSingleton().dispatch([this,
         protectedThis = Ref { *this },
         currentIsEnabled = isEnabled(),
-        mainDocumentURL = crossThreadCopy(effectiveMainDocumentURL),
-        url = crossThreadCopy(url),
+        mainDocumentURL = effectiveMainDocumentURL,
+        url,
         isMainFrame,
         completionHandler = WTF::move(completionHandler)]() mutable {
 
@@ -292,7 +292,7 @@ void ParentalControlsURLFilter::isURLAllowedImpl(IsMainFrameLoad isMainFrame, co
 
 void ParentalControlsURLFilter::allowURL(const URL& url, CompletionHandler<void(bool)>&& completionHandler)
 {
-    workQueueSingleton().dispatch([this, protectedThis = Ref { *this }, currentIsEnabled = isEnabled(), url = crossThreadCopy(url), completionHandler = WTF::move(completionHandler)] mutable {
+    workQueueSingleton().dispatch([this, protectedThis = Ref { *this }, currentIsEnabled = isEnabled(), url, completionHandler = WTF::move(completionHandler)] mutable {
         if (!currentIsEnabled) {
             callOnMainRunLoop([completionHandler = WTF::move(completionHandler)] mutable {
                 completionHandler(true);
@@ -319,8 +319,8 @@ void ParentalControlsURLFilter::requestPermissionForURL(const URL& url, const UR
 {
     workQueueSingleton().dispatch([this, protectedThis = Ref { *this },
         currentIsEnabled = isEnabled(),
-        url = crossThreadCopy(url),
-        referrerURL = crossThreadCopy(referrerURL),
+        url,
+        referrerURL,
 #if HAVE(UI_VIEW)
         presentingView = RetainPtr { presentingView },
 #endif

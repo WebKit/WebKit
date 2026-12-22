@@ -177,7 +177,7 @@ ExceptionOr<void> AudioWorkletGlobalScope::registerProcessor(String&& name, Ref<
     if (!messagingProxy)
         return Exception { ExceptionCode::InvalidStateError };
 
-    messagingProxy->postTaskToAudioWorklet([name = WTF::move(name), parameterDescriptors = crossThreadCopy(WTF::move(parameterDescriptors))](AudioWorklet& worklet) mutable {
+    messagingProxy->postTaskToAudioWorklet([name = WTF::move(name), parameterDescriptors = WTF::move(parameterDescriptors)](AudioWorklet& worklet) mutable {
         RELEASE_ASSERT(isMainThread());
         if (RefPtr audioContext = worklet.audioContext())
             audioContext->addAudioParamDescriptors(name, WTF::move(parameterDescriptors));

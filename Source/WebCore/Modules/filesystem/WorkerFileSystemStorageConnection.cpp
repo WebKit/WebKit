@@ -466,7 +466,7 @@ void WorkerFileSystemStorageConnection::move(FileSystemHandleIdentifier identifi
     auto callbackIdentifier = CallbackIdentifier::generate();
     m_voidCallbacks.add(callbackIdentifier, WTF::move(callback));
 
-    callOnMainThread([callbackIdentifier, workerThread = Ref { scope->thread() }, mainThreadConnection = m_mainThreadConnection, identifier, destinationIdentifier, name = crossThreadCopy(newName)]() mutable {
+    callOnMainThread([callbackIdentifier, workerThread = Ref { scope->thread() }, mainThreadConnection = m_mainThreadConnection, identifier, destinationIdentifier, name = newName] mutable {
         auto mainThreadCallback = [callbackIdentifier, workerThread = WTF::move(workerThread)](auto&& result) mutable {
             workerThread->runLoop().postTaskForMode([callbackIdentifier, result = crossThreadCopy(WTF::move(result))] (auto& scope) mutable {
                 if (RefPtr connection = downcast<WorkerGlobalScope>(scope).fileSystemStorageConnection())
@@ -511,14 +511,14 @@ void WorkerFileSystemStorageConnection::requestNewCapacityForSyncAccessHandle(Fi
 
 void WorkerFileSystemStorageConnection::addGlobalIdentifierReference(ClientOrigin&& origin, FileSystemHandleGlobalIdentifier globalIdentifier)
 {
-    callOnMainThread([mainThreadConnection = m_mainThreadConnection, origin = crossThreadCopy(WTF::move(origin)), globalIdentifier] mutable {
+    callOnMainThread([mainThreadConnection = m_mainThreadConnection, origin = WTF::move(origin), globalIdentifier] mutable {
         mainThreadConnection->addGlobalIdentifierReference(WTF::move(origin), globalIdentifier);
     });
 }
 
 void WorkerFileSystemStorageConnection::removeGlobalIdentifierReferences(ClientOrigin&& origin, Vector<FileSystemHandleGlobalIdentifier>&& globalIdentifiers)
 {
-    callOnMainThread([mainThreadConnection = m_mainThreadConnection, origin = crossThreadCopy(WTF::move(origin)), globalIdentifiers = WTF::move(globalIdentifiers)] mutable {
+    callOnMainThread([mainThreadConnection = m_mainThreadConnection, origin = WTF::move(origin), globalIdentifiers = WTF::move(globalIdentifiers)] mutable {
         mainThreadConnection->removeGlobalIdentifierReferences(WTF::move(origin), WTF::move(globalIdentifiers));
     });
 }
@@ -532,7 +532,7 @@ void WorkerFileSystemStorageConnection::resolveGlobalIdentifier(ClientOrigin&& o
     auto callbackIdentifier = CallbackIdentifier::generate();
     m_resolveGlobalIdentifierCallbacks.add(callbackIdentifier, WTF::move(callback));
 
-    callOnMainThread([callbackIdentifier, workerThread = Ref { scope->thread() }, mainThreadConnection = m_mainThreadConnection, origin = crossThreadCopy(WTF::move(origin)), globalIdentifier] mutable {
+    callOnMainThread([callbackIdentifier, workerThread = Ref { scope->thread() }, mainThreadConnection = m_mainThreadConnection, origin = WTF::move(origin), globalIdentifier] mutable {
         auto mainThreadCallback = [callbackIdentifier, workerThread = WTF::move(workerThread)](auto&& result) mutable {
             workerThread->runLoop().postTaskForMode([callbackIdentifier, result = crossThreadCopy(WTF::move(result))](auto& scope) mutable {
                 if (RefPtr connection = downcast<WorkerGlobalScope>(scope).fileSystemStorageConnection())

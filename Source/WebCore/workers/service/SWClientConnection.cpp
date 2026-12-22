@@ -165,7 +165,7 @@ void SWClientConnection::updateRegistrationState(ServiceWorkerRegistrationIdenti
     }
 
     forDedicatedAndSharedWorkers([identifier, state, &serviceWorkerData] {
-        return [identifier, state, serviceWorkerData = crossThreadCopy(serviceWorkerData)] (auto& context) mutable {
+        return [identifier, state, serviceWorkerData = std::optional<ServiceWorkerData> { serviceWorkerData }](auto& context) mutable {
             if (RefPtr container = context.serviceWorkerContainer())
                 container->updateRegistrationState(identifier, state, WTF::move(serviceWorkerData));
         };
@@ -261,7 +261,7 @@ void SWClientConnection::updateBackgroundFetchRegistration(const BackgroundFetch
 
     // FIXME: this code path for service worker should follow background fetch event code path.
     forAllWorkers([&information] {
-        return [information = crossThreadCopy(information)] (auto& context) {
+        return [information](auto& context) {
             BackgroundFetchRegistration::updateIfExisting(context, information);
         };
     });
@@ -287,13 +287,13 @@ void SWClientConnection::notifyClientsOfControllerChange(const HashSet<ScriptExe
             updateController(*document, newController);
             continue;
         }
-        bool wasDispatched = ScriptExecutionContext::postTaskTo(clientIdentifier, [newController = crossThreadCopy(newController)](auto& context) mutable {
+        bool wasDispatched = ScriptExecutionContext::postTaskTo(clientIdentifier, [newController](auto& context) mutable {
             updateController(context, newController);
         });
         if (wasDispatched)
             continue;
         if (RefPtr sharedWorker = SharedWorkerThreadProxy::byIdentifier(clientIdentifier)) {
-            sharedWorker->thread().runLoop().postTask([newController = crossThreadCopy(newController)] (auto& context) mutable {
+            sharedWorker->thread().runLoop().postTask([newController](auto& context) mutable {
                 updateController(context, newController);
             });
             continue;

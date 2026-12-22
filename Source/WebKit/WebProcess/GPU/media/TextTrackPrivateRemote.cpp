@@ -77,7 +77,7 @@ void TextTrackPrivateRemote::updateConfiguration(TextTrackPrivateRemoteConfigura
         auto changed = !m_label.isEmpty();
         m_label = configuration.label;
         if (changed) {
-            notifyClients([label = crossThreadCopy(m_label)](auto& client) {
+            notifyClients([label = m_label](auto& client) {
                 client.labelChanged(label);
             });
         }
@@ -87,7 +87,7 @@ void TextTrackPrivateRemote::updateConfiguration(TextTrackPrivateRemoteConfigura
         auto changed = !m_language.isEmpty();
         m_language = configuration.language;
         if (changed) {
-            notifyClients([language = crossThreadCopy(m_language)](auto& client) {
+            notifyClients([language = m_language](auto& client) {
                 client.languageChanged(language);
             });
         }

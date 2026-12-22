@@ -109,7 +109,7 @@ RetainPtr<UIInteraction> ExtensionProcess::createVisibilityPropagationInteractio
 
 ExtensionProcess ExtensionProcess::isolatedCopy() &&
 {
-    return ExtensionProcess { crossThreadCopy(WTF::move(m_process)) };
+    return ExtensionProcess { WTF::move(m_process) };
 }
 
 } // namespace WebKit

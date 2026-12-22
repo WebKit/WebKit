@@ -579,7 +579,7 @@ void TextChecker::requestExtendedCheckingOfString(Ref<TextCheckerCompletion>&& t
     NSRange range = NSMakeRange(0, textCheckerCompletion->textCheckingRequestData().text().length());
     [[NSSpellChecker sharedSpellChecker] requestGrammarCheckingOfString:textString.get() range:range language:nil options:@{ NSTextCheckingInsertionPointKey : @(insertionPoint), @"ProofreadingReview": @1 } completionHandler:makeBlockPtr([textCompletion = WTF::move(textCheckerCompletion)](NSInteger sequenceNumber, NSArray<NSTextCheckingResult *> *incomingResults) mutable {
         auto results = convertExtendedCheckingResults(incomingResults);
-        callOnMainRunLoop([textCompletion = WTF::move(textCompletion), results = crossThreadCopy(WTF::move(results))] {
+        callOnMainRunLoop([textCompletion = WTF::move(textCompletion), results = WTF::move(results)] {
             textCompletion->didFinishCheckingText(results);
         });
     }).get()];

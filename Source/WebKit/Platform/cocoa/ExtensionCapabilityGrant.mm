@@ -62,7 +62,7 @@ ExtensionCapabilityGrant::~ExtensionCapabilityGrant()
 ExtensionCapabilityGrant ExtensionCapabilityGrant::isolatedCopy() &&
 {
     return {
-        crossThreadCopy(WTF::move(m_environmentIdentifier)),
+        WTF::move(m_environmentIdentifier),
         WTF::move(m_platformGrant)
     };
 }

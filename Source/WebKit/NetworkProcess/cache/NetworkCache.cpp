@@ -455,7 +455,7 @@ void Cache::retrieve(const WebCore::ResourceRequest& request, WebCore::StoredCre
 
     info.speculativeLoadDecision = SpeculativeLoadDecision::NoDueToCannotUse;
     if (canUseSpeculativeRevalidation && speculativeLoadManager->canRetrieve(storageKey, request, *frameID)) {
-        speculativeLoadManager->retrieve(storageKey, [request, completionHandler = WTF::move(completionHandler), info = crossThreadCopy(WTF::move(info)), sessionID = m_sessionID](std::unique_ptr<Entry> entry) mutable {
+        speculativeLoadManager->retrieve(storageKey, [request, completionHandler = WTF::move(completionHandler), info = WTF::move(info), sessionID = m_sessionID](std::unique_ptr<Entry> entry) mutable {
             if (entry && verifyVaryingRequestHeaders(protect(NetworkProcess::singleton().storageSession(sessionID)), entry->varyingRequestHeaders(), request)) {
                 info.speculativeLoadDecision = SpeculativeLoadDecision::Yes;
                 completeRetrieve(WTF::move(completionHandler), WTF::move(entry), info);
@@ -467,7 +467,7 @@ void Cache::retrieve(const WebCore::ResourceRequest& request, WebCore::StoredCre
         return;
     }
 
-    m_storage->retrieve(storageKey, priority, [this, protectedThis = Ref { *this }, request, storedCredentialsPolicy, completionHandler = WTF::move(completionHandler), info = crossThreadCopy(WTF::move(info)), storageKey, sessionID = m_sessionID, frameID, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections](auto record, auto timings) mutable {
+    m_storage->retrieve(storageKey, priority, [this, protectedThis = Ref { *this }, request, storedCredentialsPolicy, completionHandler = WTF::move(completionHandler), info = WTF::move(info), storageKey, sessionID = m_sessionID, frameID, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections](auto record, auto timings) mutable {
         info.storageTimings = timings;
 
         if (record.isNull()) {

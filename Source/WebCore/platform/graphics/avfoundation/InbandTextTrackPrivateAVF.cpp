@@ -556,7 +556,7 @@ void InbandTextTrackPrivateAVF::processVTTSample(CMSampleBufferRef sampleBuffer,
             ISOWebVTTCue cueData = ISOWebVTTCue(presentationTime, PAL::toMediaTime(timingInfo.duration));
             cueData.read(view);
 
-            notifyMainThreadClient([cueData = crossThreadCopy(WTF::move(cueData))](auto& client) mutable {
+            notifyMainThreadClient([cueData = WTF::move(cueData)](auto& client) mutable {
                 downcast<InbandTextTrackPrivateClient>(client).parseWebVTTCueData(WTF::move(cueData));
             });
         }

@@ -403,12 +403,12 @@ void WebSWContextManagerConnection::firePushEvent(ServiceWorkerIdentifier identi
         data = Vector<uint8_t> { *ipcData };
 
     auto inQueueCallback = [queue = m_queue, callback = WTF::move(callback)](bool result, std::optional<NotificationPayload>&& resultPayload) mutable {
-        queue->dispatch([result, resultPayload = crossThreadCopy(WTF::move(resultPayload)), callback = WTF::move(callback)]() mutable {
+        queue->dispatch([result, resultPayload = WTF::move(resultPayload), callback = WTF::move(callback)] mutable {
             callback(result, WTF::move(resultPayload));
         });
     };
 
-    callOnMainRunLoop([identifier, data = WTF::move(data), proposedPayload = crossThreadCopy(WTF::move(proposedPayload)), callback = WTF::move(inQueueCallback)]() mutable {
+    callOnMainRunLoop([identifier, data = WTF::move(data), proposedPayload = WTF::move(proposedPayload), callback = WTF::move(inQueueCallback)] mutable {
         SWContextManager::singleton().firePushEvent(identifier, WTF::move(data), WTF::move(proposedPayload), WTF::move(callback));
     });
 }

@@ -635,7 +635,7 @@ void ContentRuleListStore::compileContentRuleListFile(WTF::String&& filePath, WT
             return completionHandler(nullptr, parsedRules.error());
     }
 
-    m_workQueue->dispatch([protectedThis = Ref { *this }, filePath = WTF::move(filePath), identifier = WTF::move(identifier), json = WTF::move(json), parsedRules = crossThreadCopy(WTF::move(parsedRules).value()), storePath = m_storePath, completionHandler = WTF::move(completionHandler), cssSelectorsAllowed] mutable {
+    m_workQueue->dispatch([protectedThis = Ref { *this }, filePath = WTF::move(filePath), identifier = WTF::move(identifier), json = WTF::move(json), parsedRules = WTF::move(parsedRules).value(), storePath = m_storePath, completionHandler = WTF::move(completionHandler), cssSelectorsAllowed] mutable {
         if (cssSelectorsAllowed == WebCore::ContentExtensions::CSSSelectorsAllowed::No) {
             auto parsedRulesOnBackgroundQueue = WebCore::ContentExtensions::parseRuleList(json, cssSelectorsAllowed);
             if (!parsedRulesOnBackgroundQueue.has_value()) {

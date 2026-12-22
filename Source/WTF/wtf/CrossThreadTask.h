@@ -70,7 +70,7 @@ void callFunctionForCrossThreadTask(F function, ArgsTuple&& args)
 template<typename... Parameters, typename... Arguments>
 CrossThreadTask createCrossThreadTask(void (*method)(Parameters...), const Arguments&... arguments)
 {
-    return CrossThreadTask([method, arguments = std::make_tuple(crossThreadCopy(arguments)...)]() mutable {
+    return CrossThreadTask([method, arguments = std::make_tuple(crossThreadCopyIfNeeded(arguments)...)] mutable {
         callFunctionForCrossThreadTask(method, WTF::move(arguments));
     });
 }
@@ -91,7 +91,7 @@ template<typename T, typename... Parameters, typename... Arguments>
 requires (WTF::HasRefPtrMemberFunctions<T>)
 CrossThreadTask createCrossThreadTask(T& callee, void (T::*method)(Parameters...), const Arguments&... arguments)
 {
-    return CrossThreadTask([callee = RefPtr { &callee }, method, arguments = std::make_tuple(crossThreadCopy(arguments)...)]() mutable {
+    return CrossThreadTask([callee = RefPtr { &callee }, method, arguments = std::make_tuple(crossThreadCopyIfNeeded(arguments)...)] mutable {
         callMemberFunctionForCrossThreadTask(callee.get(), method, WTF::move(arguments));
     });
 }
@@ -100,7 +100,7 @@ template<typename T, typename... Parameters, typename... Arguments>
 requires (!WTF::HasRefPtrMemberFunctions<T>)
 CrossThreadTask createCrossThreadTask(T& callee, void (T::*method)(Parameters...), const Arguments&... arguments)
 {
-    return CrossThreadTask([callee = &callee, method, arguments = std::make_tuple(crossThreadCopy(arguments)...)]() mutable {
+    return CrossThreadTask([callee = &callee, method, arguments = std::make_tuple(crossThreadCopyIfNeeded(arguments)...)] mutable {
         callMemberFunctionForCrossThreadTask(callee, method, WTF::move(arguments));
     });
 }

@@ -548,9 +548,21 @@ template<typename... Types> struct CrossThreadCopierBase<false, false, std::tupl
     }
 };
 
-template<typename T> auto crossThreadCopy(T&& source)
+// For generic code, whose values may or may not need to be copied to be sent to another thread.
+template<typename T> auto crossThreadCopyIfNeeded(T&& source)
 {
     return CrossThreadCopier<std::remove_cvref_t<T>>::copy(std::forward<T>(source));
+}
+
+// crossThreadCopy() must make a copy or change the type, for instance turning a raw string pointer into an
+// owning one. Values of types that can be sent to another thread as is should be copied or moved instead.
+template<typename T> concept NeedsCrossThreadCopy = CrossThreadCopier<std::remove_cvref_t<T>>::IsNeeded
+    || !std::is_same_v<typename CrossThreadCopier<std::remove_cvref_t<T>>::Type, std::remove_cvref_t<T>>;
+
+template<typename T> requires NeedsCrossThreadCopy<T>
+auto crossThreadCopy(T&& source)
+{
+    return crossThreadCopyIfNeeded(std::forward<T>(source));
 }
 
 } // namespace WTF
@@ -559,3 +571,4 @@ using WTF::CrossThreadCopierBaseHelper;
 using WTF::CrossThreadCopierBase;
 using WTF::CrossThreadCopier;
 using WTF::crossThreadCopy;
+using WTF::crossThreadCopyIfNeeded;

@@ -2550,7 +2550,7 @@ void NetworkProcess::deleteAndRestrictWebsiteDataForRegistrableDomains(PAL::Sess
     };
     
     auto callbackAggregator = adoptRef(*new CallbackAggregator([completionHandler = WTF::move(completionHandler)] (HashSet<RegistrableDomain>&& domainsWithData) mutable {
-        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), domainsWithData = crossThreadCopy(WTF::move(domainsWithData))] () mutable {
+        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), domainsWithData = WTF::move(domainsWithData)] mutable {
             completionHandler(WTF::move(domainsWithData));
         });
     }));
@@ -2713,7 +2713,7 @@ void NetworkProcess::registrableDomainsWithWebsiteData(PAL::SessionID sessionID,
     };
     
     auto callbackAggregator = adoptRef(*new CallbackAggregator([completionHandler = WTF::move(completionHandler)] (HashSet<RegistrableDomain>&& domainsWithData) mutable {
-        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), domainsWithData = crossThreadCopy(WTF::move(domainsWithData))] () mutable {
+        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), domainsWithData = WTF::move(domainsWithData)] mutable {
             completionHandler(WTF::move(domainsWithData));
         });
     }));

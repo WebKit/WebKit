@@ -952,23 +952,23 @@ TEST(WTF_StringImplFunctions, CrossThreadCopier)
     static_assert(!CrossThreadCopier<RefPtr<StringImpl>>::IsNeeded);
     static_assert(!CrossThreadCopier<Vector<RefPtr<StringImpl>>>::IsNeeded);
 
-    EXPECT_NULL(crossThreadCopy(RefPtr<StringImpl> { }));
-    EXPECT_NULL(crossThreadCopy(RefPtr<AtomStringImpl> { }));
+    EXPECT_NULL(crossThreadCopyIfNeeded(RefPtr<StringImpl> { }));
+    EXPECT_NULL(crossThreadCopyIfNeeded(RefPtr<AtomStringImpl> { }));
 
     // Strings are shared, not copied, and atoms stay atoms.
     RefPtr<StringImpl> string = StringImpl::create("shared"_span8);
-    EXPECT_EQ(string.get(), crossThreadCopy(string).get());
+    EXPECT_EQ(string.get(), crossThreadCopyIfNeeded(string).get());
     EXPECT_EQ(string.get(), crossThreadCopy(string.get()).get());
 
     RefPtr<AtomStringImpl> atom = AtomStringImpl::add("cross thread atom"_s);
-    RefPtr<AtomStringImpl> atomCopy = crossThreadCopy(atom);
+    RefPtr<AtomStringImpl> atomCopy = crossThreadCopyIfNeeded(atom);
     EXPECT_EQ(atom.get(), atomCopy.get());
 
     Ref<StringImpl> ref = StringImpl::create("ref"_span8);
-    EXPECT_EQ(ref.ptr(), crossThreadCopy(ref).ptr());
+    EXPECT_EQ(ref.ptr(), crossThreadCopyIfNeeded(ref).ptr());
 
     Vector<RefPtr<StringImpl>> vector { string };
-    auto vectorCopy = crossThreadCopy(vector);
+    auto vectorCopy = crossThreadCopyIfNeeded(vector);
     EXPECT_EQ(vector[0].get(), vectorCopy[0].get());
 }
 

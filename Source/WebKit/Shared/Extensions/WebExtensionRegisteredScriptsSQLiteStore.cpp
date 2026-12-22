@@ -95,7 +95,7 @@ void WebExtensionRegisteredScriptsSQLiteStore::deleteScriptsWithIDs(const Vector
         return;
     }
 
-    queue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, ids = crossThreadCopy(ids), completionHandler = WTF::move(completionHandler)]() mutable {
+    queue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, ids, completionHandler = WTF::move(completionHandler)] mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis) {
             WorkQueue::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler)]() mutable {
@@ -106,7 +106,7 @@ void WebExtensionRegisteredScriptsSQLiteStore::deleteScriptsWithIDs(const Vector
 
         String errorMessage;
         if (!protectedThis->openDatabaseIfNecessary(errorMessage, false)) {
-            WorkQueue::mainSingleton().dispatch([errorMessage = crossThreadCopy(errorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+            WorkQueue::mainSingleton().dispatch([errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
                 completionHandler(errorMessage);
             });
             return;
@@ -122,7 +122,7 @@ void WebExtensionRegisteredScriptsSQLiteStore::deleteScriptsWithIDs(const Vector
 
         String deleteDatabaseErrorMessage = protectedThis->deleteDatabaseIfEmpty();
 
-        WorkQueue::mainSingleton().dispatch([deleteDatabaseErrorMessage = crossThreadCopy(deleteDatabaseErrorMessage), errorMessage = crossThreadCopy(errorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+        WorkQueue::mainSingleton().dispatch([deleteDatabaseErrorMessage, errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
             // Errors from opening the database or deleting keys take precedence over an error deleting the database.
             completionHandler(!errorMessage.isEmpty() ? errorMessage : deleteDatabaseErrorMessage);
         });
@@ -143,7 +143,7 @@ void WebExtensionRegisteredScriptsSQLiteStore::addScripts(Vector<Ref<JSON::Objec
         return;
     }
 
-    queue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, persistentScripts = crossThreadCopy(persistentScripts), completionHandler = WTF::move(completionHandler)]() mutable {
+    queue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, persistentScripts, completionHandler = WTF::move(completionHandler)] mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis) {
             WorkQueue::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler)]() mutable {
@@ -154,7 +154,7 @@ void WebExtensionRegisteredScriptsSQLiteStore::addScripts(Vector<Ref<JSON::Objec
 
         String errorMessage;
         if (!protectedThis->openDatabaseIfNecessary(errorMessage, true)) {
-            WorkQueue::mainSingleton().dispatch([errorMessage = crossThreadCopy(errorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+            WorkQueue::mainSingleton().dispatch([errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
                 completionHandler(errorMessage);
             });
             return;
@@ -165,7 +165,7 @@ void WebExtensionRegisteredScriptsSQLiteStore::addScripts(Vector<Ref<JSON::Objec
         for (auto& [scriptID, scriptData] : borrow(persistentScripts))
             protectedThis->insertScript(scriptID, scriptData, *(protectedThis->database()), errorMessage);
 
-        WorkQueue::mainSingleton().dispatch([errorMessage = crossThreadCopy(errorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+        WorkQueue::mainSingleton().dispatch([errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(errorMessage);
         });
     });
@@ -184,7 +184,7 @@ void WebExtensionRegisteredScriptsSQLiteStore::getScripts(CompletionHandler<void
 
         String errorMessage;
         auto scripts = protectedThis->getScriptsWithErrorMessage(errorMessage);
-        WorkQueue::mainSingleton().dispatch([scripts = WTF::move(scripts), errorMessage = crossThreadCopy(errorMessage), completionHandler = WTF::move(completionHandler)]() mutable {
+        WorkQueue::mainSingleton().dispatch([scripts = WTF::move(scripts), errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(scripts, errorMessage);
         });
     });

@@ -911,7 +911,7 @@ void Storage::dispatchReadOperation(std::unique_ptr<ReadOperation> readOperation
         m_readOperationTimeoutTimer.startOneShot(readTimeout);
     }
 
-    ioQueue().dispatch([this, protectedThis = Ref { *this }, identifier, recordPath = crossThreadCopy(WTF::move(recordPath)), blobPath = crossThreadCopy(WTF::move(blobPath))]() mutable {
+    ioQueue().dispatch([this, protectedThis = Ref { *this }, identifier, recordPath = WTF::move(recordPath), blobPath = WTF::move(blobPath)] mutable {
         readRecordFromData(identifier, MonotonicTime::now(), FileSystem::readEntireFile(recordPath.impl()));
         readBlobIfNecessary(identifier, blobPath);
     });
@@ -924,7 +924,7 @@ void Storage::readRecordFromData(Storage::ReadOperationIdentifier identifier, Mo
         record = readRecord(WTF::move(*data));
 
     auto recordIOEndTime = MonotonicTime::now();
-    RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, identifier, recordIOStartTime, recordIOEndTime, record = crossThreadCopy(WTF::move(record))]() mutable {
+    RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, identifier, recordIOStartTime, recordIOEndTime, record = WTF::move(record)] mutable {
         bool canFinish;
         {
             Borrow activeReadOperations { m_activeReadOperations };
@@ -1062,7 +1062,7 @@ void Storage::dispatchWriteOperation(std::unique_ptr<WriteOperation> writeOperat
     // This was added already when starting the store but filter might have been wiped.
     addToRecordFilter(record.key);
 
-    backgroundIOQueue().dispatch([this, protectedThis = Ref { *this }, identifier, record = crossThreadCopy(WTF::move(record)), storeBlobInMemoryCache = writeOperation.storeBlobInMemoryCache()]() mutable {
+    backgroundIOQueue().dispatch([this, protectedThis = Ref { *this }, identifier, record = WTF::move(record), storeBlobInMemoryCache = writeOperation.storeBlobInMemoryCache()] mutable {
         auto recordDirectoryPath = recordDirectoryPathForKey(record.key);
         auto recordPath = recordPathForKey(record.key);
         FileSystem::makeAllDirectories(recordDirectoryPath.impl());
@@ -1166,7 +1166,7 @@ void Storage::traverseInternal(const String& partitionName, const String& type, 
     ASSERT(traverseHandler);
 
     auto traverseOperation = TraverseOperation::create(WTF::move(traverseHandler));
-    ioQueue().dispatch([this, protectedThis = Ref { *this }, traverseOperation = WTF::move(traverseOperation), flags, partitionName = crossThreadCopy(partitionName), type = crossThreadCopy(type)]() mutable {
+    ioQueue().dispatch([this, protectedThis = Ref { *this }, traverseOperation = WTF::move(traverseOperation), flags, partitionName, type] mutable {
         RecordFileTraverseFunction traverseFunction = [this, protectedThis, expectedType = type, flags, traverseOperation](const String& fileName, const String& hashString, const String& type, bool isBlob, const String& recordDirectoryPath) {
             ASSERT(type == expectedType || expectedType.isEmpty());
             if (isBlob)

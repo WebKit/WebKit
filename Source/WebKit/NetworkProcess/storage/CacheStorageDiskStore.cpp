@@ -425,7 +425,7 @@ void CacheStorageDiskStore::readAllRecordInfosInternal(ReadAllRecordInfosCallbac
                     recordInfos.append(WTF::move(storedRecordInfo->info));
             }
         }
-        m_callbackQueue->dispatch([protectedThis = WTF::move(protectedThis), recordInfos = crossThreadCopy(WTF::move(recordInfos)), callback = WTF::move(callback)]() mutable {
+        m_callbackQueue->dispatch([protectedThis = WTF::move(protectedThis), recordInfos = WTF::move(recordInfos), callback = WTF::move(callback)] mutable {
             callback(WTF::move(recordInfos));
         });
     });
@@ -438,7 +438,7 @@ void CacheStorageDiskStore::readAllRecordInfos(ReadAllRecordInfosCallback&& call
 
 void CacheStorageDiskStore::readRecordsInternal(const Vector<CacheStorageRecordInformation>& recordInfos, ReadRecordsCallback&& callback)
 {
-    m_ioQueue->dispatch([this, protectedThis = Ref { *this }, directory = crossThreadCopy(recordsDirectoryPath()), recordInfos = crossThreadCopy(recordInfos), callback = WTF::move(callback)]() mutable {
+    m_ioQueue->dispatch([this, protectedThis = Ref { *this }, directory = recordsDirectoryPath(), recordInfos, callback = WTF::move(callback)] mutable {
         Vector<std::optional<CacheStorageRecord>> records;
         for (auto& recordInfo : borrow(recordInfos)) {
             auto recordFile = recordFilePathWithDirectory(directory, recordInfo.key());
@@ -484,7 +484,7 @@ void CacheStorageDiskStore::deleteRecords(const Vector<CacheStorageRecordInforma
         return recordFilePath(recordInfo.key());
     });
 
-    m_ioQueue->dispatch([this, protectedThis = Ref { *this }, recordFiles = crossThreadCopy(WTF::move(recordFiles)), callback = WTF::move(callback)]() mutable {
+    m_ioQueue->dispatch([this, protectedThis = Ref { *this }, recordFiles = WTF::move(recordFiles), callback = WTF::move(callback)] mutable {
         bool result = true;
         for (auto recordFile : borrow(recordFiles)) {
             FileSystem::deleteFile(recordBlobFilePath(recordFile).impl());
@@ -581,7 +581,7 @@ void CacheStorageDiskStore::writeRecords(Vector<CacheStorageRecord>&& records, W
         recordBlobDatas.append(WTF::move(bodyData));
     }
 
-    m_ioQueue->dispatch([this, protectedThis = Ref { *this }, recordFiles = crossThreadCopy(WTF::move(recordFiles)), recordDatas = crossThreadCopy(WTF::move(recordDatas)), recordBlobDatas = crossThreadCopy(WTF::move(recordBlobDatas)), callback = WTF::move(callback)]() mutable {
+    m_ioQueue->dispatch([this, protectedThis = Ref { *this }, recordFiles = WTF::move(recordFiles), recordDatas = WTF::move(recordDatas), recordBlobDatas = WTF::move(recordBlobDatas), callback = WTF::move(callback)] mutable {
         bool result = true;
         // FIXME: we should probably stop writing and revert changes when result becomes false.
         for (size_t index = 0; index < recordFiles.size(); ++index) {

@@ -1018,7 +1018,7 @@ bool MediaSource::isTypeSupported(ScriptExecutionContext& context, const String&
         return *cached;
 
     MediaPlayer::SupportsType supported;
-    callOnMainThreadAndWait([&supported, parameters = crossThreadCopy(parameters)] {
+    callOnMainThreadAndWait([&supported, parameters] {
         supported = MediaPlayer::supportsType(parameters);
     });
 

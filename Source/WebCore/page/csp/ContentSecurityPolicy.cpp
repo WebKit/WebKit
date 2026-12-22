@@ -133,7 +133,7 @@ ContentSecurityPolicy::ContentSecurityPolicy(URL&& protectedURL, ScriptExecution
 
 ContentSecurityPolicy::~ContentSecurityPolicy() = default;
 
-void ContentSecurityPolicy::copyStateFrom(const ContentSecurityPolicy* other, ShouldMakeIsolatedCopy shouldMakeIsolatedCopy)
+void ContentSecurityPolicy::copyStateFrom(const ContentSecurityPolicy* other)
 {
     if (m_hasAPIPolicy)
         return;
@@ -142,7 +142,7 @@ void ContentSecurityPolicy::copyStateFrom(const ContentSecurityPolicy* other, Sh
     m_sandboxFlags = other->m_sandboxFlags;
     for (auto& policy : borrow(other->m_policies))
         didReceiveHeader(policy->header(), policy->headerType(), ContentSecurityPolicy::PolicyFrom::Inherited, String { });
-    m_referrer = shouldMakeIsolatedCopy == ShouldMakeIsolatedCopy::Yes ? other->m_referrer : other->m_referrer;
+    m_referrer = other->m_referrer;
     m_httpStatusCode = other->m_httpStatusCode;
 }
 
@@ -166,10 +166,10 @@ void ContentSecurityPolicy::createPolicyForPluginDocumentFrom(const ContentSecur
     m_httpStatusCode = other.m_httpStatusCode;
 }
 
-void ContentSecurityPolicy::copyUpgradeInsecureRequestStateFrom(const ContentSecurityPolicy& other, ShouldMakeIsolatedCopy shouldMakeIsolatedCopy)
+void ContentSecurityPolicy::copyUpgradeInsecureRequestStateFrom(const ContentSecurityPolicy& other)
 {
     m_upgradeInsecureRequests = other.m_upgradeInsecureRequests;
-    m_insecureNavigationRequestsToUpgrade = shouldMakeIsolatedCopy == ShouldMakeIsolatedCopy::Yes ? crossThreadCopy(other.m_insecureNavigationRequestsToUpgrade) : other.m_insecureNavigationRequestsToUpgrade;
+    m_insecureNavigationRequestsToUpgrade = other.m_insecureNavigationRequestsToUpgrade;
 }
 
 void ContentSecurityPolicy::didCreateWindowProxy(JSWindowProxy& windowProxy) const

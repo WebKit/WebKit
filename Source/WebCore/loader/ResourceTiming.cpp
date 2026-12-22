@@ -108,7 +108,7 @@ ResourceTiming ResourceTiming::isolatedCopy() const &
         String { m_initiatorType },
         ResourceLoadTiming { m_resourceLoadTiming },
         m_networkLoadMetrics.isolatedCopy(),
-        crossThreadCopy(m_serverTiming),
+        Vector<ServerTiming> { m_serverTiming },
         m_isLoadedFromServiceWorker,
         m_isSameOriginRequest
     };
@@ -121,7 +121,7 @@ ResourceTiming ResourceTiming::isolatedCopy() &&
         WTF::move(m_initiatorType),
         WTF::move(m_resourceLoadTiming),
         WTF::move(m_networkLoadMetrics).isolatedCopy(),
-        crossThreadCopy(WTF::move(m_serverTiming)),
+        WTF::move(m_serverTiming),
         m_isLoadedFromServiceWorker,
         m_isSameOriginRequest
     };

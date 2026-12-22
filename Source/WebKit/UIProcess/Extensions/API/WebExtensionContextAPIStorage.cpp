@@ -297,7 +297,7 @@ void WebExtensionContext::fireStorageChangedEventIfNeeded(HashMap<String, String
 
     // Dispatch this work to a background thread to avoid hangs on the main thread. See https://webkit.org/b/305347.
     Ref queue = extensionStorageQueue();
-    queue->dispatch([this, protectedThis = Ref { *this }, oldKeysAndValues = crossThreadCopy(WTF::move(oldKeysAndValues)), newKeysAndValues = crossThreadCopy(WTF::move(newKeysAndValues)), dataType]() mutable {
+    queue->dispatch([this, protectedThis = Ref { *this }, oldKeysAndValues = WTF::move(oldKeysAndValues), newKeysAndValues = WTF::move(newKeysAndValues), dataType] mutable {
         Ref changedData = JSON::Object::create();
 
         // Process new or changed keys
@@ -343,7 +343,7 @@ void WebExtensionContext::fireStorageChangedEventIfNeeded(HashMap<String, String
             serializedJSONStrings.append(WTF::move(jsonChunk));
         });
 
-        WorkQueue::mainSingleton().dispatch([this, protectedThis = Ref { *this }, serializedJSONStrings = crossThreadCopy(WTF::move(serializedJSONStrings)), dataType]() mutable {
+        WorkQueue::mainSingleton().dispatch([this, protectedThis = Ref { *this }, serializedJSONStrings = WTF::move(serializedJSONStrings), dataType] mutable {
             // The extension could have been unloaded while the change was processed on the storage queue.
             if (!isLoaded())
                 return;

@@ -37,7 +37,7 @@ Ref<FileSystemHandleStorageKeepAlive> FileSystemHandleStorageKeepAlive::create(C
 }
 
 FileSystemHandleStorageKeepAlive::FileSystemHandleStorageKeepAlive(ClientOrigin&& origin, Vector<FileSystemHandleGlobalIdentifier>&& globalIdentifiers, Ref<FileSystemStorageConnection>&& connection)
-    : m_origin(crossThreadCopy(WTF::move(origin)))
+    : m_origin(WTF::move(origin))
     , m_globalIdentifiers(WTF::move(globalIdentifiers))
     , m_connection(WTF::move(connection))
 {

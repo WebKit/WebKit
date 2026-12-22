@@ -75,7 +75,7 @@ struct CapabilityGrantForAuxiliaryProcess {
     CapabilityGrantForAuxiliaryProcess isolatedCopy() &&
     {
         return {
-            crossThreadCopy(WTF::move(auxiliaryProcess)),
+            WTF::move(auxiliaryProcess),
             crossThreadCopy(WTF::move(extensionProcess)),
             crossThreadCopy(WTF::move(grant))
         };

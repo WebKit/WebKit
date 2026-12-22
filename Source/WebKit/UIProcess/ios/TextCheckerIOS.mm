@@ -415,7 +415,7 @@ void TextChecker::requestExtendedCheckingOfString(Ref<TextCheckerCompletion>&& t
     NSRange range = NSMakeRange(0, textCheckerCompletion->textCheckingRequestData().text().length());
     auto completionHandler = makeBlockPtr([textCompletion = WTF::move(textCheckerCompletion)](NSArray<NSTextCheckingResult *> *incomingResults) mutable {
         auto results = convertExtendedCheckingResults(incomingResults);
-        callOnMainRunLoop([textCompletion = WTF::move(textCompletion), results = crossThreadCopy(WTF::move(results))] {
+        callOnMainRunLoop([textCompletion = WTF::move(textCompletion), results = WTF::move(results)] {
             textCompletion->didFinishCheckingText(results);
         });
     });

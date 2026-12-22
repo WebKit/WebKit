@@ -51,7 +51,7 @@ EnhancedSecuritySitesHolder::EnhancedSecuritySitesHolder(const String& databaseD
 {
     ASSERT(isMainRunLoop());
 
-    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, path = crossThreadCopy(databaseDirectoryPath)] mutable {
+    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, path = databaseDirectoryPath] mutable {
         assertIsCurrent(sharedWorkQueueSingleton());
 
         if (RefPtr protectedThis = weakThis.get())
@@ -82,7 +82,7 @@ void EnhancedSecuritySitesHolder::fetchEnhancedSecurityOnlyDomains(CompletionHan
         assertIsCurrent(sharedWorkQueueSingleton());
         auto enhancedSecuritySites = protectedThis->m_enhancedSecurityPersistence->enhancedSecurityOnlyDomains();
 
-        callOnMainRunLoop([enhancedSecuritySites = crossThreadCopy(WTF::move(enhancedSecuritySites)), completionHandler = WTF::move(completionHandler)] mutable {
+        callOnMainRunLoop([enhancedSecuritySites = WTF::move(enhancedSecuritySites), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(enhancedSecuritySites));
         });
     });
@@ -104,7 +104,7 @@ void EnhancedSecuritySitesHolder::fetchAllEnhancedSecuritySites(CompletionHandle
         assertIsCurrent(sharedWorkQueueSingleton());
         auto enhancedSecuritySites = protectedThis->m_enhancedSecurityPersistence->allEnhancedSecuritySites();
 
-        callOnMainRunLoop([enhancedSecuritySites = crossThreadCopy(WTF::move(enhancedSecuritySites)), completionHandler = WTF::move(completionHandler)] mutable {
+        callOnMainRunLoop([enhancedSecuritySites = WTF::move(enhancedSecuritySites), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(enhancedSecuritySites));
         });
     });
@@ -117,7 +117,7 @@ void EnhancedSecuritySitesHolder::trackEnhancedSecurityForDomain(WebCore::Regist
     if (domain.isEmpty())
         return;
 
-    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, domain = crossThreadCopy(WTF::move(domain)), reason]() mutable {
+    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, domain = WTF::move(domain), reason] mutable {
         assertIsCurrent(sharedWorkQueueSingleton());
 
         if (RefPtr protectedThis = weakThis.get())
@@ -132,7 +132,7 @@ void EnhancedSecuritySitesHolder::deleteSites(Vector<WebCore::RegistrableDomain>
     if (sites.isEmpty())
         return completionHandler();
 
-    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, sites = crossThreadCopy(WTF::move(sites)), completionHandler = WTF::move(completionHandler)]() mutable {
+    sharedWorkQueueSingleton().dispatch([weakThis = ThreadSafeWeakPtr { *this }, sites = WTF::move(sites), completionHandler = WTF::move(completionHandler)] mutable {
         assertIsCurrent(sharedWorkQueueSingleton());
 
         if (RefPtr protectedThis = weakThis.get())

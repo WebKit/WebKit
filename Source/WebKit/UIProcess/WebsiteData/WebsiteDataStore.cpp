@@ -517,7 +517,7 @@ void WebsiteDataStore::resolveDirectoriesAsynchronously()
     m_hasDispatchedResolveDirectories = true;
 
     Ref resolveDirectoriesQueue = WorkQueue::create("com.apple.WebKit.WebsiteDataStore.resolveDirectories"_s, WorkQueue::QOS::UserInteractive);
-    resolveDirectoriesQueue->dispatch([this, protectedThis = Ref { *this }, directories = crossThreadCopy(m_configuration->directories()), shouldExcludeCacheDirectories = !!m_configuration->identifier()]() mutable {
+    resolveDirectoriesQueue->dispatch([this, protectedThis = Ref { *this }, directories = m_configuration->directories(), shouldExcludeCacheDirectories = !!m_configuration->identifier()] mutable {
         FileSystem::Salt mediaKeysStorageSalt { };
         resolveDirectories(directories, mediaKeysStorageSalt);
         // Default paths of WebsiteDataStore created with identifier are not under caches or tmp directory,
@@ -525,7 +525,7 @@ void WebsiteDataStore::resolveDirectoriesAsynchronously()
         handleResolvedDirectoriesAsynchronously(directories, shouldExcludeCacheDirectories);
         {
             Locker resolveLocker { m_resolveDirectoriesLock };
-            m_resolvedDirectories = crossThreadCopy(WTF::move(directories));
+            m_resolvedDirectories = WTF::move(directories);
             m_mediaKeysStorageSalt = WTF::move(mediaKeysStorageSalt);
             m_resolveDirectoriesCondition.notifyOne();
         }
@@ -544,7 +544,7 @@ void WebsiteDataStore::handleResolvedDirectoriesAsynchronously(const WebsiteData
     }
 
     // Clear data of deprecated types.
-    m_queue->dispatch([webSQLDirectory = crossThreadCopy(directories.webSQLDatabaseDirectory), directoriesToExclude = WTF::move(allCacheDirectories)]() {
+    m_queue->dispatch([webSQLDirectory = directories.webSQLDatabaseDirectory, directoriesToExclude = WTF::move(allCacheDirectories)] {
         if (!webSQLDirectory.isEmpty()) {
             WebCore::DatabaseTracker::trackerWithDatabasePath(webSQLDirectory)->deleteAllDatabasesImmediately();
             FileSystem::deleteEmptyDirectory(webSQLDirectory.impl());
@@ -612,8 +612,8 @@ void WebsiteDataStore::fetchDataAndApply(OptionSet<WebsiteDataType> dataTypes, O
         {
             ASSERT(RunLoop::isMain());
 
-            auto records = WTF::map(WTF::move(m_websiteDataRecords), [this](auto&& entry) {
-                return m_queue.ptr() != &WorkQueue::mainSingleton() ? crossThreadCopy(WTF::move(entry.value)) : WTF::move(entry.value);
+            auto records = WTF::map(WTF::move(m_websiteDataRecords), [](auto&& entry) {
+                return WTF::move(entry.value);
             });
             m_queue->dispatch([apply = WTF::move(m_apply), records = WTF::move(records), sessionID = m_protectedDataStore->sessionID()] () mutable {
                 OptionSet<WebsiteDataType> allTypes;
@@ -629,7 +629,7 @@ void WebsiteDataStore::fetchDataAndApply(OptionSet<WebsiteDataType> dataTypes, O
         void addWebsiteData(WebsiteData&& websiteData)
         {
             if (!RunLoop::isMain()) {
-                RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, websiteData = crossThreadCopy(websiteData)]() mutable {
+                RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, websiteData] mutable {
                     protectedThis->addWebsiteData(WTF::move(websiteData));
                 });
                 return;
@@ -770,7 +770,7 @@ private:
 
     if (dataTypes.contains(WebsiteDataType::MediaKeys) && isPersistent()) {
         auto mediaKeysStorageDirectory = resolvedDirectories().mediaKeysStorageDirectory;
-        m_queue->dispatch([mediaKeysStorageDirectory = crossThreadCopy(WTF::move(mediaKeysStorageDirectory)), callbackAggregator] {
+        m_queue->dispatch([mediaKeysStorageDirectory = WTF::move(mediaKeysStorageDirectory), callbackAggregator] {
             WebsiteData websiteData;
             websiteData.entries = mediaKeysStorageOrigins(mediaKeysStorageDirectory).map([](auto& origin) {
                 return WebsiteData::Entry { origin, WebsiteDataType::MediaKeys, 0 };
@@ -826,7 +826,7 @@ private:
 
 void WebsiteDataStore::fetchDataForRegistrableDomains(OptionSet<WebsiteDataType> dataTypes, OptionSet<WebsiteDataFetchOption> fetchOptions, Vector<WebCore::RegistrableDomain>&& domains, CompletionHandler<void(Vector<WebsiteDataRecord>&&, HashSet<WebCore::RegistrableDomain>&&)>&& completionHandler)
 {
-    fetchDataAndApply(dataTypes, fetchOptions, protect(m_queue), [queue = m_queue, domains = crossThreadCopy(domains), completionHandler = WTF::move(completionHandler)](auto&& existingDataRecords) mutable {
+    fetchDataAndApply(dataTypes, fetchOptions, protect(m_queue), [queue = m_queue, domains, completionHandler = WTF::move(completionHandler)](auto&& existingDataRecords) mutable {
         assertIsCurrent(queue);
         
         Vector<WebsiteDataRecord> matchingDataRecords;
@@ -965,7 +965,7 @@ void WebsiteDataStore::removeData(OptionSet<WebsiteDataType> dataTypes, WallTime
 
     if (dataTypes.contains(WebsiteDataType::MediaKeys) && isPersistent()) {
         auto mediaKeysStorageDirectory = resolvedDirectories().mediaKeysStorageDirectory;
-        m_queue->dispatch([mediaKeysStorageDirectory = crossThreadCopy(WTF::move(mediaKeysStorageDirectory)), callbackAggregator, modifiedSince] {
+        m_queue->dispatch([mediaKeysStorageDirectory = WTF::move(mediaKeysStorageDirectory), callbackAggregator, modifiedSince] {
             removeMediaKeysStorage(mediaKeysStorageDirectory, modifiedSince);
         });
     }
@@ -1013,7 +1013,7 @@ void WebsiteDataStore::removeData(OptionSet<WebsiteDataType> dataTypes, const Ve
         HashSet<WebCore::SecurityOriginData> origins;
         for (const auto& dataRecord : borrowedDataRecords) {
             for (const auto& origin : dataRecord.origins)
-                origins.add(crossThreadCopy(origin));
+                origins.add(origin);
         }
 
 #if ENABLE(VIDEO)
@@ -1075,11 +1075,11 @@ void WebsiteDataStore::removeData(OptionSet<WebsiteDataType> dataTypes, const Ve
         HashSet<WebCore::SecurityOriginData> origins;
         for (const auto& dataRecord : borrowedDataRecords) {
             for (const auto& origin : dataRecord.origins)
-                origins.add(crossThreadCopy(origin));
+                origins.add(origin);
         }
 
         auto mediaKeysStorageDirectory = resolvedDirectories().mediaKeysStorageDirectory;
-        m_queue->dispatch([mediaKeysStorageDirectory = crossThreadCopy(WTF::move(mediaKeysStorageDirectory)), salt = mediaKeysStorageSalt(), callbackAggregator, origins = WTF::move(origins)] {
+        m_queue->dispatch([mediaKeysStorageDirectory = WTF::move(mediaKeysStorageDirectory), salt = mediaKeysStorageSalt(), callbackAggregator, origins = WTF::move(origins)] {
             removeMediaKeysStorage(mediaKeysStorageDirectory, origins, salt);
         });
     }

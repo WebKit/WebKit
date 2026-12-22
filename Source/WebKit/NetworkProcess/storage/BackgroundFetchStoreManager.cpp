@@ -134,7 +134,7 @@ void BackgroundFetchStoreManager::clearAllFetches(const Vector<String>& identifi
     auto filePaths = map(identifiers, [this](auto& identifier) -> String {
         return FileSystem::pathByAppendingComponents(m_path, std::initializer_list<StringView>({ identifier }));
     });
-    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePaths = crossThreadCopy(WTF::move(filePaths)), callback = WTF::move(callback)]() mutable {
+    m_ioQueue->dispatch([queue = Ref { m_taskQueue }, filePaths = WTF::move(filePaths), callback = WTF::move(callback)] mutable {
         for (auto& filePath : borrow(filePaths)) {
             FileSystem::deleteFile(filePath.impl());
 

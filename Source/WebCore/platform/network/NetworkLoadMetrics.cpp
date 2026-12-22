@@ -193,8 +193,8 @@ NetworkLoadMetrics NetworkLoadMetrics::isolatedCopy() const
 
     copy.workerRouterEvaluationStart = workerRouterEvaluationStart;
     copy.workerCacheLookupStart = workerCacheLookupStart;
-    copy.workerMatchedRouterSource = crossThreadCopy(workerMatchedRouterSource);
-    copy.workerFinalRouterSource = crossThreadCopy(workerFinalRouterSource);
+    copy.workerMatchedRouterSource = workerMatchedRouterSource;
+    copy.workerFinalRouterSource = workerFinalRouterSource;
 
     if (RefPtr metrics = additionalNetworkLoadMetricsForWebInspector)
         copy.additionalNetworkLoadMetricsForWebInspector = metrics->isolatedCopy();

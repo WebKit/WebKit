@@ -151,7 +151,7 @@ ServiceWorkerThread::ServiceWorkerThread(ServiceWorkerContextData&& contextData,
     , m_serviceWorkerIdentifier(contextData.serviceWorkerIdentifier)
     , m_jobDataIdentifier(contextData.jobDataIdentifier)
     , m_contextData(crossThreadCopy(WTF::move(contextData)))
-    , m_workerData(crossThreadCopy(WTF::move(workerData)))
+    , m_workerData(WTF::move(workerData))
     , m_workerObjectProxy(DummyServiceWorkerThreadProxy::singleton())
     , m_heartBeatTimeout(settingsValues.shouldUseServiceWorkerShortTimeout ? heartBeatTimeoutForTest : heartBeatTimeout)
     , m_heartBeatTimer { *this, &ServiceWorkerThread::heartBeatTimerFired }
@@ -455,7 +455,7 @@ void ServiceWorkerThread::queueTaskToFireNotificationEvent(NotificationData&& da
 
 void ServiceWorkerThread::queueTaskToFireBackgroundFetchEvent(BackgroundFetchInformation&& info, Function<void(bool)>&& callback)
 {
-    queueTaskToFireEvent([weakThis = ThreadSafeWeakPtr { *this }, info = crossThreadCopy(WTF::move(info)), callback = WTF::move(callback)](ServiceWorkerGlobalScope& serviceWorkerGlobalScope) mutable {
+    queueTaskToFireEvent([weakThis = ThreadSafeWeakPtr { *this }, info = WTF::move(info), callback = WTF::move(callback)](ServiceWorkerGlobalScope& serviceWorkerGlobalScope) mutable {
         RELEASE_LOG(ServiceWorker, "ServiceWorkerThread::queueTaskToFireBackgroundFetchEvent firing event for worker %" PRIu64, serviceWorkerGlobalScope.thread()->identifier().toUInt64());
 
         Ref manager = ServiceWorkerRegistrationBackgroundFetchAPI::backgroundFetch(protect(serviceWorkerGlobalScope.registration()));
@@ -493,7 +493,7 @@ void ServiceWorkerThread::queueTaskToFireBackgroundFetchEvent(BackgroundFetchInf
 
 void ServiceWorkerThread::queueTaskToFireBackgroundFetchClickEvent(BackgroundFetchInformation&& info, Function<void(bool)>&& callback)
 {
-    queueTaskToFireEvent([info = crossThreadCopy(WTF::move(info)), callback = WTF::move(callback)](ServiceWorkerGlobalScope& serviceWorkerGlobalScope) mutable {
+    queueTaskToFireEvent([info = WTF::move(info), callback = WTF::move(callback)](ServiceWorkerGlobalScope& serviceWorkerGlobalScope) mutable {
         RELEASE_LOG(ServiceWorker, "ServiceWorkerThread::queueTaskToFireBackgroundFetchClickEvent firing event for worker %" PRIu64, serviceWorkerGlobalScope.thread()->identifier().toUInt64());
 
         Ref manager = ServiceWorkerRegistrationBackgroundFetchAPI::backgroundFetch(protect(serviceWorkerGlobalScope.registration()));

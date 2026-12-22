@@ -73,7 +73,7 @@ void VideoTrackPrivateRemote::updateConfiguration(VideoTrackPrivateRemoteConfigu
         auto changed = !m_label.isEmpty();
         m_label = configuration.label;
         if (changed && hasClients()) {
-            notifyClients([label = crossThreadCopy(m_label)](auto& client) {
+            notifyClients([label = m_label](auto& client) {
                 client.labelChanged(label);
             });
         }
@@ -83,7 +83,7 @@ void VideoTrackPrivateRemote::updateConfiguration(VideoTrackPrivateRemoteConfigu
         auto changed = !m_language.isEmpty();
         m_language = configuration.language;
         if (changed && hasClients()) {
-            notifyClients([language = crossThreadCopy(m_language)](auto& client) {
+            notifyClients([language = m_language](auto& client) {
                 client.languageChanged(language);
             });
         }

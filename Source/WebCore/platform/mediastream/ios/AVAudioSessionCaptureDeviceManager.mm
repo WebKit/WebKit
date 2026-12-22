@@ -250,14 +250,14 @@ void AVAudioSessionCaptureDeviceManager::refreshAudioCaptureDevices()
     m_dispatchQueue->dispatchSync([&] {
         newAudioDevices = retrieveAudioSessionCaptureDevices();
     });
-    setAudioCaptureDevices(crossThreadCopy(WTF::move(newAudioDevices)));
+    setAudioCaptureDevices(WTF::move(newAudioDevices));
 }
 
 void AVAudioSessionCaptureDeviceManager::computeCaptureDevices(CompletionHandler<void()>&& completion)
 {
     m_dispatchQueue->dispatch([this, completion = WTF::move(completion)] () mutable {
         auto newAudioDevices = retrieveAudioSessionCaptureDevices();
-        callOnWebThreadOrDispatchAsyncOnMainThread(makeBlockPtr([this, completion = WTF::move(completion), newAudioDevices = crossThreadCopy(WTF::move(newAudioDevices))] () mutable {
+        callOnWebThreadOrDispatchAsyncOnMainThread(makeBlockPtr([this, completion = WTF::move(completion), newAudioDevices = WTF::move(newAudioDevices)] mutable {
             setAudioCaptureDevices(WTF::move(newAudioDevices));
             completion();
         }).get());
@@ -270,7 +270,7 @@ Vector<AVAudioSessionCaptureDevice> AVAudioSessionCaptureDeviceManager::retrieve
     if (currentInput) {
         if (currentInput != m_lastDefaultMicrophone.get()) {
             auto device = AVAudioSessionCaptureDevice::createInput(currentInput, currentInput);
-            callOnWebThreadOrDispatchAsyncOnMainThread(makeBlockPtr([device = crossThreadCopy(WTF::move(device))] () mutable {
+            callOnWebThreadOrDispatchAsyncOnMainThread(makeBlockPtr([device = WTF::move(device)] mutable {
                 CoreAudioCaptureUnit::forEach([&device](auto& unit) {
                     unit.handleNewCurrentMicrophoneDevice(device);
                 });

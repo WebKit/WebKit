@@ -36,7 +36,7 @@ ServiceWorkerContextData ServiceWorkerContextData::isolatedCopy() const &
         registration,
         serviceWorkerIdentifier,
         script.isolatedCopy(),
-        crossThreadCopy(certificateInfo),
+        certificateInfo,
         contentSecurityPolicy,
         crossOriginEmbedderPolicy,
         ipAddressSpace,
@@ -47,7 +47,7 @@ ServiceWorkerContextData ServiceWorkerContextData::isolatedCopy() const &
         lastNavigationWasAppInitiated,
         crossThreadCopy(scriptResourceMap),
         serviceWorkerPageIdentifier,
-        crossThreadCopy(navigationPreloadState),
+        navigationPreloadState,
         crossThreadCopy(routes),
         globalPrivacyControlEnabled
     };
@@ -60,7 +60,7 @@ ServiceWorkerContextData ServiceWorkerContextData::isolatedCopy() &&
         WTF::move(registration),
         serviceWorkerIdentifier,
         WTF::move(script).isolatedCopy(),
-        crossThreadCopy(WTF::move(certificateInfo)),
+        WTF::move(certificateInfo),
         WTF::move(contentSecurityPolicy),
         WTF::move(crossOriginEmbedderPolicy),
         ipAddressSpace,
@@ -71,7 +71,7 @@ ServiceWorkerContextData ServiceWorkerContextData::isolatedCopy() &&
         lastNavigationWasAppInitiated,
         crossThreadCopy(WTF::move(scriptResourceMap)),
         serviceWorkerPageIdentifier,
-        crossThreadCopy(WTF::move(navigationPreloadState)),
+        WTF::move(navigationPreloadState),
         crossThreadCopy(WTF::move(routes)),
         globalPrivacyControlEnabled
     };

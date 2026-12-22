@@ -231,7 +231,7 @@ TEST(WTF_Vector, IsolatedCopy)
     auto* data1 = vector1[0].impl();
     auto* data2 = vector1[1].impl();
 
-    auto vector2 = crossThreadCopy(vector1);
+    auto vector2 = crossThreadCopyIfNeeded(vector1);
 
     EXPECT_TRUE("s1"_s == vector2[0]);
     EXPECT_TRUE("s2"_s == vector2[1]);
@@ -240,7 +240,7 @@ TEST(WTF_Vector, IsolatedCopy)
     EXPECT_TRUE(data1 == vector2[0].impl());
     EXPECT_TRUE(data2 == vector2[1].impl());
 
-    auto vector3 = crossThreadCopy(WTF::move(vector1));
+    auto vector3 = crossThreadCopyIfNeeded(WTF::move(vector1));
     SUPPRESS_USE_AFTER_MOVE EXPECT_EQ(0U, vector1.size());
 
     EXPECT_TRUE("s1"_s == vector3[0]);

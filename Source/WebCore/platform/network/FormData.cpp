@@ -125,7 +125,7 @@ Ref<FormData> FormData::isolatedCopy() const
     // Is all of that correct and intentional?
     auto formData = create();
     formData->m_alwaysStream = m_alwaysStream;
-    formData->m_elements = crossThreadCopy(m_elements);
+    formData->m_elements = m_elements;
     // We copy m_pendingStreamState as it is thread-safe, but only one consumer of data per PendingStreamState is possible.
     formData->m_pendingStreamState = m_pendingStreamState;
     return formData;

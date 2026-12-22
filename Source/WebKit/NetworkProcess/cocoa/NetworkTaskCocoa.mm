@@ -153,9 +153,9 @@ void NetworkTaskCocoa::setCookieTransformForThirdPartyRequest(const WebCore::Res
     String cookiePartition = networkStorageSession->cookiePartitionIdentifier(request);
 
     protect(task()).get()._cookieTransformCallback = makeBlockPtr([
-        requestURL = crossThreadCopy(request.url())
+        requestURL = request.url()
         , weakTask = WeakObjCPtr<NSURLSessionTask>(protect(task()).get())
-        , cookiePartition = crossThreadCopy(cookiePartition)]
+        , cookiePartition]
         (NSArray<NSHTTPCookie*> *cookiesSetInResponse) -> NSArray<NSHTTPCookie*> * {
         auto task = weakTask.get();
         RetainPtr protectedCookiesSetInResponse = cookiesSetInResponse;
@@ -203,13 +203,13 @@ void NetworkTaskCocoa::setCookieTransformForFirstPartyRequest(const WebCore::Res
     CheckedPtr networkSession = m_networkSession.get();
 
     protect(task()).get()._cookieTransformCallback = makeBlockPtr([
-        requestURL = crossThreadCopy(request.url())
-        , firstPartyURL = crossThreadCopy(firstPartyURL)
-        , exemptCNAMETargetPatterns = crossThreadCopy(cnameCloakingExemptTargetPatterns(firstPartyURL))
-        , firstPartyHostCNAME = crossThreadCopy(networkSession->firstPartyHostCNAMEDomain(firstPartyHostName))
-        , firstPartyAddress = crossThreadCopy(networkSession->firstPartyHostIPAddress(firstPartyHostName))
-        , thirdPartyCNAMEDomainForTesting = crossThreadCopy(m_networkSession->thirdPartyCNAMEDomainForTesting())
-        , ageCapForCNAMECloakedCookies = crossThreadCopy(m_ageCapForCNAMECloakedCookies)
+        requestURL = request.url()
+        , firstPartyURL
+        , exemptCNAMETargetPatterns = cnameCloakingExemptTargetPatterns(firstPartyURL)
+        , firstPartyHostCNAME = networkSession->firstPartyHostCNAMEDomain(firstPartyHostName)
+        , firstPartyAddress = networkSession->firstPartyHostIPAddress(firstPartyHostName)
+        , thirdPartyCNAMEDomainForTesting = m_networkSession->thirdPartyCNAMEDomainForTesting()
+        , ageCapForCNAMECloakedCookies = m_ageCapForCNAMECloakedCookies
         , weakTask = WeakObjCPtr<NSURLSessionTask>(protect(task()).get())
         , debugLoggingEnabled = networkSession->networkStorageSession()->trackingPreventionDebugLoggingEnabled()]
         (NSArray<NSHTTPCookie*> *cookiesSetInResponse) -> NSArray<NSHTTPCookie*> * {

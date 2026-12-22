@@ -121,10 +121,10 @@ ResourceResponseData ResourceResponseData::isolatedCopy() const
     result.wasPrivateRelayed = wasPrivateRelayed;
     result.proxyName = proxyName;
     result.isRangeRequested = isRangeRequested;
-    result.certificateInfo = crossThreadCopy(certificateInfo);
+    result.certificateInfo = certificateInfo;
     result.ipAddressSpace = ipAddressSpace;
     result.requestIncludesCredentials = requestIncludesCredentials;
-    result.resolvedCNAMEChain = crossThreadCopy(resolvedCNAMEChain);
+    result.resolvedCNAMEChain = resolvedCNAMEChain;
     return result;
 }
 
@@ -150,10 +150,10 @@ ResourceResponseData ResourceResponseBase::crossThreadData() const
     data.wasPrivateRelayed = m_wasPrivateRelayed;
     data.proxyName = m_proxyName;
     data.isRangeRequested = m_isRangeRequested;
-    data.certificateInfo = crossThreadCopy(m_certificateInfo);
+    data.certificateInfo = m_certificateInfo;
     data.ipAddressSpace = m_ipAddressSpace;
     data.requestIncludesCredentials = m_requestIncludesCredentials;
-    data.resolvedCNAMEChain = crossThreadCopy(m_resolvedCNAMEChain);
+    data.resolvedCNAMEChain = m_resolvedCNAMEChain;
 
     return data;
 }

@@ -275,7 +275,7 @@ void PushDatabase::create(const String& path, CreationHandler&& completionHandle
     ASSERT(RunLoop::isMain());
 
     auto queue = WorkQueue::create("PushDatabase I/O Thread"_s);
-    queue->dispatch([queue, path = crossThreadCopy(path), completionHandler = WTF::move(completionHandler)]() mutable {
+    queue->dispatch([queue, path, completionHandler = WTF::move(completionHandler)] mutable {
         auto database = openAndMigrateDatabase(path);
         WorkQueue::mainSingleton().dispatch([queue = WTF::move(queue), database = WTF::move(database), completionHandler = WTF::move(completionHandler)]() mutable {
             if (!database) {
@@ -349,7 +349,7 @@ template <class T, class U>
 static void completeOnMainQueue(CompletionHandler<void(T)>&& completionHandler, U&& result)
 {
     ASSERT(!RunLoop::isMain());
-    WorkQueue::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), result = crossThreadCopy(std::forward<U>(result))]() mutable {
+    WorkQueue::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), result = crossThreadCopyIfNeeded(std::forward<U>(result))] mutable {
         completionHandler(WTF::move(result));
     });
 }
@@ -424,7 +424,7 @@ void PushDatabase::getPublicToken(CompletionHandler<void(Vector<uint8_t>&&)>&& c
 
 void PushDatabase::insertRecord(const PushRecord& record, CompletionHandler<void(std::optional<PushRecord>&&)>&& completionHandler)
 {
-    dispatchOnWorkQueue([storage = m_storage, record = crossThreadCopy(record), completionHandler = WTF::move(completionHandler)]() mutable {
+    dispatchOnWorkQueue([storage = m_storage, record = PushRecord { record }, completionHandler = WTF::move(completionHandler)] mutable {
         SQLiteTransaction transaction(storage->database());
         transaction.begin();
 
@@ -548,7 +548,7 @@ static PushRecord makePushRecordFromRow(SQLiteStatementAutoResetScope& sql, int 
 
 void PushDatabase::getRecordByTopic(const String& topic, CompletionHandler<void(std::optional<PushRecord>&&)>&& completionHandler)
 {
-    dispatchOnWorkQueue([storage = m_storage, topic = crossThreadCopy(topic), completionHandler = WTF::move(completionHandler)]() mutable {
+    dispatchOnWorkQueue([storage = m_storage, topic, completionHandler = WTF::move(completionHandler)] mutable {
         // Force SQLite to consult the Subscriptions(scope) index first via CROSS JOIN.
         auto sql = storage->bindStatement(
             "SELECT " kPushRecordColumns
@@ -565,7 +565,7 @@ void PushDatabase::getRecordByTopic(const String& topic, CompletionHandler<void(
 
 void PushDatabase::getRecordBySubscriptionSetAndScope(const PushSubscriptionSetIdentifier& subscriptionSetIdentifier, const String& scope, CompletionHandler<void(std::optional<PushRecord>&&)>&& completionHandler)
 {
-    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier = crossThreadCopy(subscriptionSetIdentifier), scope = crossThreadCopy(scope), completionHandler = WTF::move(completionHandler)]() mutable {
+    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier, scope, completionHandler = WTF::move(completionHandler)] mutable {
         // Force SQLite to consult the Subscriptions(scope) index first via CROSS JOIN.
         auto sql = storage->bindStatement(
             "SELECT " kPushRecordColumns
@@ -664,7 +664,7 @@ void PushDatabase::getAllPushSubscriptionOrigins(CompletionHandler<void(Vector<S
 
 void PushDatabase::incrementSilentPushCount(const PushSubscriptionSetIdentifier& subscriptionSetIdentifier, const String& securityOrigin, CompletionHandler<void(unsigned)>&& completionHandler)
 {
-    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier = crossThreadCopy(subscriptionSetIdentifier), securityOrigin = crossThreadCopy(securityOrigin), completionHandler = WTF::move(completionHandler)]() mutable {
+    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier, securityOrigin, completionHandler = WTF::move(completionHandler)] mutable {
         int silentPushCount = 0;
         SQLiteTransaction transaction(storage->database());
         transaction.begin();
@@ -702,7 +702,7 @@ void PushDatabase::incrementSilentPushCount(const PushSubscriptionSetIdentifier&
 
 void PushDatabase::removeRecordsBySubscriptionSet(const PushSubscriptionSetIdentifier& subscriptionSetIdentifier, CompletionHandler<void(Vector<RemovedPushRecord>&&)>&& completionHandler)
 {
-    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier = crossThreadCopy(subscriptionSetIdentifier), completionHandler = WTF::move(completionHandler)]() mutable {
+    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier, completionHandler = WTF::move(completionHandler)] mutable {
         auto scope = makeScopeExit([&completionHandler] {
             completeOnMainQueue(WTF::move(completionHandler), Vector<RemovedPushRecord> { });
         });
@@ -761,7 +761,7 @@ void PushDatabase::removeRecordsBySubscriptionSet(const PushSubscriptionSetIdent
 
 void PushDatabase::removeRecordsBySubscriptionSetAndSecurityOrigin(const PushSubscriptionSetIdentifier& subscriptionSetIdentifier, const String& securityOrigin, CompletionHandler<void(Vector<RemovedPushRecord>&&)>&& completionHandler)
 {
-    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier = crossThreadCopy(subscriptionSetIdentifier), securityOrigin = crossThreadCopy(securityOrigin), completionHandler = WTF::move(completionHandler)]() mutable {
+    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier, securityOrigin, completionHandler = WTF::move(completionHandler)] mutable {
         auto scope = makeScopeExit([&completionHandler] {
             completeOnMainQueue(WTF::move(completionHandler), Vector<RemovedPushRecord> { });
         });
@@ -814,7 +814,7 @@ void PushDatabase::removeRecordsBySubscriptionSetAndSecurityOrigin(const PushSub
 
 void PushDatabase::removeRecordsByBundleIdentifierAndDataStore(const String& bundleIdentifier, const std::optional<WTF::UUID>& dataStoreIdentifier, CompletionHandler<void(Vector<RemovedPushRecord>&&)>&& completionHandler)
 {
-    dispatchOnWorkQueue([storage = m_storage, bundleIdentifier = crossThreadCopy(bundleIdentifier), dataStoreIdentifier, completionHandler = WTF::move(completionHandler)]() mutable {
+    dispatchOnWorkQueue([storage = m_storage, bundleIdentifier, dataStoreIdentifier, completionHandler = WTF::move(completionHandler)] mutable {
         auto scope = makeScopeExit([&completionHandler] {
             completeOnMainQueue(WTF::move(completionHandler), Vector<RemovedPushRecord> { });
         });
@@ -875,7 +875,7 @@ void PushDatabase::removeRecordsByBundleIdentifierAndDataStore(const String& bun
 
 void PushDatabase::setPushesEnabled(const PushSubscriptionSetIdentifier& subscriptionSetIdentifier, bool enabled, CompletionHandler<void(bool recordsChanged)>&& completionHandler)
 {
-    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier = crossThreadCopy(subscriptionSetIdentifier), enabled, completionHandler = WTF::move(completionHandler)]() mutable {
+    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier, enabled, completionHandler = WTF::move(completionHandler)] mutable {
         auto scope = makeScopeExit([&completionHandler] {
             completeOnMainQueue(WTF::move(completionHandler), false);
         });
@@ -920,7 +920,7 @@ void PushDatabase::setPushesEnabled(const PushSubscriptionSetIdentifier& subscri
 
 void PushDatabase::setPushesEnabledForOrigin(const PushSubscriptionSetIdentifier& subscriptionSetIdentifier, const String& securityOrigin, bool enabled, CompletionHandler<void(bool recordsChanged)>&& completionHandler)
 {
-    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier = crossThreadCopy(subscriptionSetIdentifier), securityOrigin = crossThreadCopy(securityOrigin), enabled, completionHandler = WTF::move(completionHandler)]() mutable {
+    dispatchOnWorkQueue([storage = m_storage, subscriptionSetIdentifier, securityOrigin, enabled, completionHandler = WTF::move(completionHandler)] mutable {
         auto scope = makeScopeExit([&completionHandler] {
             completeOnMainQueue(WTF::move(completionHandler), false);
         });

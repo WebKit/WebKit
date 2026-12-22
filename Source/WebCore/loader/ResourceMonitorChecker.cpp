@@ -72,7 +72,7 @@ void ResourceMonitorChecker::checkEligibility(ContentExtensions::ResourceLoadInf
 {
     ASSERT(isMainThread());
 
-    m_workQueue->dispatch([this, info = crossThreadCopy(WTF::move(info)), completionHandler = WTF::move(completionHandler)] mutable {
+    m_workQueue->dispatch([this, info = WTF::move(info), completionHandler = WTF::move(completionHandler)] mutable {
         if (!m_ruleList && m_ruleListIsPreparing) {
             m_pendingQueries.append(std::make_pair(WTF::move(info), WTF::move(completionHandler)));
             return;

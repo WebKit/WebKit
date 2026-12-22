@@ -84,7 +84,7 @@ void PublicSuffixStore::addPublicSuffix(const PublicSuffix& publicSuffix)
 
     Locker locker { m_publicSuffixCacheLock };
     ASSERT(m_publicSuffixCache);
-    m_publicSuffixCache->add(crossThreadCopy(publicSuffix));
+    m_publicSuffixCache->add(publicSuffix);
 }
 
 } // namespace WebCore

@@ -244,7 +244,7 @@ void WebResourceLoadStatisticsStore::loadWebsitesWithUserInteraction(CompletionH
             isolatedDomains = HashMap<RegistrableDomain, WallTime> { };
             isolatedDomains->reserveInitialCapacity(domains->size());
             for (auto& [domain, time] : borrow(*domains))
-                isolatedDomains->set(crossThreadCopy(domain), time);
+                isolatedDomains->set(domain, time);
         }
 
         store.postTaskReply([domains = WTF::move(isolatedDomains), completionHandler = WTF::move(completionHandler)] mutable {
@@ -810,7 +810,7 @@ void WebResourceLoadStatisticsStore::setPersistedDomains(const HashSet<Registrab
     if (isEphemeral() || domains.isEmpty())
         return;
 
-    postTask([domains = crossThreadCopy(domains)](auto& store) mutable {
+    postTask([domains = HashSet<RegistrableDomain> { domains }](auto& store) mutable {
         if (RefPtr statisticsStore = store.m_statisticsStore)
             statisticsStore->setPersistedDomains(WTF::move(domains));
     });
@@ -846,7 +846,7 @@ void WebResourceLoadStatisticsStore::setAppBoundDomains(HashSet<RegistrableDomai
         return;
     }
 
-    auto domainsCopy = crossThreadCopy(domains);
+    auto domainsCopy = domains;
 
     if (CheckedPtr networkSession = m_networkSession.get()) {
         if (CheckedPtr storageSession = networkSession->networkStorageSession()) {
@@ -875,7 +875,7 @@ void WebResourceLoadStatisticsStore::setManagedDomains(HashSet<RegistrableDomain
         return;
     }
 
-    auto domainsCopy = crossThreadCopy(domains);
+    auto domainsCopy = domains;
 
     if (CheckedPtr networkSession = m_networkSession.get()) {
         if (CheckedPtr storageSession = networkSession->networkStorageSession()) {
@@ -1596,7 +1596,7 @@ void WebResourceLoadStatisticsStore::registrableDomains(CompletionHandler<void(V
 
     postTask([completionHandler = WTF::move(completionHandler)](auto& store) mutable {
         auto domains = store.m_statisticsStore ? RefPtr { store.m_statisticsStore }->allDomains() : Vector<RegistrableDomain>();
-        postTaskReply([domains = crossThreadCopy(WTF::move(domains)), completionHandler = WTF::move(completionHandler)]() mutable {
+        postTaskReply([domains = WTF::move(domains), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(domains));
         });
     });
@@ -1615,7 +1615,7 @@ void WebResourceLoadStatisticsStore::registrableDomainsWithLastAccessedTime(Comp
         std::optional<HashMap<RegistrableDomain, WallTime>> result;
         if (RefPtr statisticsStore = store.m_statisticsStore)
             result = statisticsStore->allDomainsWithLastAccessedTime();
-        postTaskReply([result = crossThreadCopy(WTF::move(result)), completionHandler = WTF::move(completionHandler)]() mutable {
+        postTaskReply([result = WTF::move(result), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(result));
         });
     });
@@ -1634,7 +1634,7 @@ void WebResourceLoadStatisticsStore::registrableDomainsExemptFromWebsiteDataDele
         HashSet<RegistrableDomain> result;
         if (RefPtr statisticsStore = store.m_statisticsStore)
             result = statisticsStore->domainsExemptFromWebsiteDataDeletion();
-        postTaskReply([result = crossThreadCopy(WTF::move(result)), completionHandler = WTF::move(completionHandler)]() mutable {
+        postTaskReply([result = WTF::move(result), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(result));
         });
     });

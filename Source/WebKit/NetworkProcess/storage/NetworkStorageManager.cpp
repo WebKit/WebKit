@@ -232,7 +232,7 @@ NetworkStorageManager::NetworkStorageManager(NetworkProcess& process, PAL::Sessi
     m_pathNormalizedMainThread = FileSystem::lexicallyNormal(path.impl());
     m_customIDBStoragePathNormalizedMainThread = FileSystem::lexicallyNormal(customIDBStoragePath.impl());
 
-    workQueue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, path, customLocalStoragePath = crossThreadCopy(customLocalStoragePath), customIDBStoragePath = crossThreadCopy(customIDBStoragePath), customCacheStoragePath = crossThreadCopy(customCacheStoragePath), customServiceWorkerStoragePath = crossThreadCopy(customServiceWorkerStoragePath), defaultOriginQuota, originQuotaRatio, totalQuotaRatio, standardVolumeCapacity, volumeCapacityOverride, level, storageSiteValidationEnabled, timeBasedEvictionMode, timeBasedEvictionThreshold, lastModificationTimeUpdateIntervalOverride, timeBasedEvictionIntervalOverride] mutable {
+    workQueue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, path, customLocalStoragePath, customIDBStoragePath, customCacheStoragePath, customServiceWorkerStoragePath, defaultOriginQuota, originQuotaRatio, totalQuotaRatio, standardVolumeCapacity, volumeCapacityOverride, level, storageSiteValidationEnabled, timeBasedEvictionMode, timeBasedEvictionThreshold, lastModificationTimeUpdateIntervalOverride, timeBasedEvictionIntervalOverride] mutable {
         RefPtr protectedThis = weakThis;
         if (!protectedThis)
             return;
@@ -332,7 +332,7 @@ void NetworkStorageManager::startReceivingMessageFromConnection(IPC::Connection&
 {
     RELEASE_ASSERT(RunLoop::isMain());
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, connection = connection.uniqueID(), allowedSites = crossThreadCopy(WTF::move(allowedSites)), preferences]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, connection = connection.uniqueID(), allowedSites = WTF::move(allowedSites), preferences] mutable {
         assertIsCurrent(workQueue());
 
         updateAllowedSitesForConnectionInternal(connection, WTF::move(allowedSites));
@@ -514,7 +514,7 @@ void NetworkStorageManager::prepareForEviction()
             if (!protectedThis || protectedThis->m_closed)
                 return;
 
-            protectedThis->workQueue().dispatch([weakThis = WTF::move(weakThis), result = crossThreadCopy(WTF::move(result))]() mutable {
+            protectedThis->workQueue().dispatch([weakThis = WTF::move(weakThis), result = WTF::move(result)] mutable {
                 if (auto protectedThis = weakThis.get()) {
                     protectedThis->donePrepareForEviction(WTF::move(result));
                     RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis)] { });
@@ -689,7 +689,7 @@ void NetworkStorageManager::prepareForTimeBasedEviction(TimeBasedEvictionMode mo
             if (!protectedThis || protectedThis->m_closed)
                 return;
 
-            protectedThis->workQueue().dispatch([weakThis = WTF::move(weakThis), mode, threshold, diskCacheAccessTimes = crossThreadCopy(WTF::move(evictionOrigins->diskCacheAccessTimes)), pushSubscriptionOrigins = crossThreadCopy(WTF::move(evictionOrigins->pushSubscriptionOrigins))]() mutable {
+            protectedThis->workQueue().dispatch([weakThis = WTF::move(weakThis), mode, threshold, diskCacheAccessTimes = WTF::move(evictionOrigins->diskCacheAccessTimes), pushSubscriptionOrigins = WTF::move(evictionOrigins->pushSubscriptionOrigins)] mutable {
                 if (RefPtr protectedThis = weakThis)
                     protectedThis->donePrepareForTimeBasedEviction(mode, threshold, WTF::move(diskCacheAccessTimes), WTF::move(pushSubscriptionOrigins));
             });
@@ -912,7 +912,7 @@ void NetworkStorageManager::didFetchRegistrableDomainsForPersist(HashSet<WebCore
     if (m_closed)
         return;
 
-    workQueue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, domains = crossThreadCopy(WTF::move(domains))]() mutable {
+    workQueue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, domains = WTF::move(domains)] mutable {
         auto protectedThis = weakThis.get();
         if (!protectedThis)
             return;
@@ -1045,7 +1045,7 @@ void NetworkStorageManager::fetchSessionStorageForWebPage(WebPageProxyIdentifier
                 sessionStorageMap.add(origin, WTF::move(storageMap));
         }
 
-        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), sessionStorageMap = crossThreadCopy(WTF::move(sessionStorageMap))] mutable {
+        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), sessionStorageMap = WTF::move(sessionStorageMap)] mutable {
             completionHandler(WTF::move(sessionStorageMap));
         });
     });
@@ -1056,7 +1056,7 @@ void NetworkStorageManager::restoreSessionStorageForWebPage(WebPageProxyIdentifi
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, pageIdentifier, sessionStorageMap = crossThreadCopy(WTF::move(sessionStorageMap)), completionHandler = WTF::move(completionHandler)]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, pageIdentifier, sessionStorageMap = WTF::move(sessionStorageMap), completionHandler = WTF::move(completionHandler)] mutable {
         assertIsCurrent(workQueue());
 
         bool succeeded = true;
@@ -1082,7 +1082,7 @@ void NetworkStorageManager::didIncreaseQuota(WebCore::ClientOrigin&& origin, Quo
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, origin = crossThreadCopy(WTF::move(origin)), identifier, newQuota]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, origin = WTF::move(origin), identifier, newQuota] mutable {
         assertIsCurrent(workQueue());
         if (CheckedPtr manager = m_originStorageManagers.get(origin))
             protect(manager->quotaManager())->didIncreaseQuota(identifier, newQuota);
@@ -1214,12 +1214,12 @@ void NetworkStorageManager::getFile(IPC::Connection& connection, WebCore::FileSy
     if (!FileSystem::fileExists(handle->path().impl()))
         return completionHandler(makeUnexpected(FileSystemStorageError::FileNotFound));
 
-    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, connection = Ref { connection }, path = crossThreadCopy(handle->path()), completionHandler = WTF::move(completionHandler)] mutable {
+    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, connection = Ref { connection }, path = handle->path(), completionHandler = WTF::move(completionHandler)] mutable {
         if (RefPtr process = protectedThis->m_process.get()) {
             if (RefPtr webConnection = process->webProcessConnection(connection.get()))
                 webConnection->allowAccessToFile(path);
         }
-        protectedThis->workQueue().dispatch([path = crossThreadCopy(WTF::move(path)), completionHandler = WTF::move(completionHandler)] mutable {
+        protectedThis->workQueue().dispatch([path = WTF::move(path), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(path));
         });
     });
@@ -1457,7 +1457,7 @@ void NetworkStorageManager::fetchData(OptionSet<WebsiteDataType> types, ShouldCo
 
     workQueue().dispatch([this, protectedThis = Ref { *this }, types, shouldComputeSize, completionHandler = WTF::move(completionHandler)]() mutable {
         auto entries = fetchDataFromDisk(types, shouldComputeSize);
-        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler), entries = crossThreadCopy(WTF::move(entries))]() mutable {
+        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler), entries = WTF::move(entries)] mutable {
             completionHandler(WTF::move(entries));
         });
     });
@@ -1502,7 +1502,7 @@ void NetworkStorageManager::deleteData(OptionSet<WebsiteDataType> types, const V
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, types, origins = crossThreadCopy(origins), completionHandler = WTF::move(completionHandler)]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, types, origins, completionHandler = WTF::move(completionHandler)] mutable {
         HashSet<WebCore::SecurityOriginData> originSet;
         originSet.reserveInitialCapacity(origins.size());
         for (auto origin : borrow(origins))
@@ -1553,7 +1553,7 @@ void NetworkStorageManager::deleteDataForRegistrableDomains(OptionSet<WebsiteDat
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, types, domains = crossThreadCopy(domains), completionHandler = WTF::move(completionHandler)]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, types, domains, completionHandler = WTF::move(completionHandler)] mutable {
         auto deletedOrigins = deleteDataOnDisk(types, -WallTime::infinity(), [&domains](auto& origin) {
             auto domain = WebCore::RegistrableDomain::uncheckedCreateFromHost(origin.clientOrigin.host());
             return domains.contains(domain);
@@ -1565,7 +1565,7 @@ void NetworkStorageManager::deleteDataForRegistrableDomains(OptionSet<WebsiteDat
             deletedDomains.add(domain);
         }
 
-        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler), domains = crossThreadCopy(WTF::move(deletedDomains))]() mutable {
+        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler), domains = WTF::move(deletedDomains)] mutable {
             completionHandler(WTF::move(domains));
         });
     });
@@ -1576,7 +1576,7 @@ void NetworkStorageManager::moveData(OptionSet<WebsiteDataType> types, WebCore::
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, types, source = crossThreadCopy(WTF::move(source)), target = crossThreadCopy(WTF::move(target)), completionHandler = WTF::move(completionHandler)]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, types, source = WTF::move(source), target = WTF::move(target), completionHandler = WTF::move(completionHandler)] mutable {
         auto sourceOrigin = WebCore::ClientOrigin { source, source };
         auto targetOrigin = WebCore::ClientOrigin { target, target };
 
@@ -1612,8 +1612,8 @@ void NetworkStorageManager::getOriginDirectory(WebCore::ClientOrigin&& origin, W
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, type, origin = crossThreadCopy(WTF::move(origin)), completionHandler = WTF::move(completionHandler)]() mutable {
-        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), directory = crossThreadCopy(originStorageManager(origin)->resolvedPath(type))]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, type, origin = WTF::move(origin), completionHandler = WTF::move(completionHandler)] mutable {
+        RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), directory = originStorageManager(origin)->resolvedPath(type)] mutable {
             completionHandler(WTF::move(directory));
         });
         removeOriginStorageManagerIfPossible(origin);
@@ -1722,7 +1722,7 @@ void NetworkStorageManager::fetchLocalStorage(CompletionHandler<void(std::option
                 localStorageMap.add(origin, WTF::move(storageMap));
         }
 
-        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler), localStorageMap = crossThreadCopy(WTF::move(localStorageMap))] mutable {
+        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), completionHandler = WTF::move(completionHandler), localStorageMap = WTF::move(localStorageMap)] mutable {
             completionHandler(WTF::move(localStorageMap));
         });
     });
@@ -1733,7 +1733,7 @@ void NetworkStorageManager::restoreLocalStorage(HashMap<WebCore::ClientOrigin, H
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, localStorageMap = crossThreadCopy(WTF::move(localStorageMap)), completionHandler = WTF::move(completionHandler)]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, localStorageMap = WTF::move(localStorageMap), completionHandler = WTF::move(completionHandler)] mutable {
         assertIsCurrent(workQueue());
 
         bool succeeded = true;
@@ -1758,7 +1758,7 @@ void NetworkStorageManager::registerTemporaryBlobFilePaths(IPC::Connection& conn
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, connectionID = connection.uniqueID(), filePaths = crossThreadCopy(filePaths)]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, connectionID = connection.uniqueID(), filePaths = Vector<String> { filePaths }] mutable {
         assertIsCurrent(workQueue());
         auto& temporaryBlobPaths = m_temporaryBlobPathsByConnection.ensure(connectionID, [] {
             return HashSet<String> { };
@@ -1774,7 +1774,7 @@ void NetworkStorageManager::allowAccessToBlobFilesForProcess(WebCore::ProcessIde
     if (filePaths.isEmpty())
         return completionHandler();
 
-    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, processIdentifier, filePaths = crossThreadCopy(WTF::move(filePaths)), completionHandler = WTF::move(completionHandler)] mutable {
+    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, processIdentifier, filePaths = WTF::move(filePaths), completionHandler = WTF::move(completionHandler)] mutable {
         RefPtr process = protectedThis->m_process.get();
         if (!process)
             return protectedThis->workQueue().dispatch(WTF::move(completionHandler));
@@ -1789,7 +1789,7 @@ void NetworkStorageManager::requestSpace(const WebCore::ClientOrigin& origin, ui
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, origin = crossThreadCopy(origin), size, completionHandler = WTF::move(completionHandler)]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, origin, size, completionHandler = WTF::move(completionHandler)] mutable {
         protect(originStorageManager(origin)->quotaManager())->requestSpace(size, [completionHandler = WTF::move(completionHandler)](auto decision) mutable {
             RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), decision]() mutable {
                 completionHandler(decision == OriginQuotaManager::Decision::Grant);
@@ -1902,7 +1902,7 @@ void NetworkStorageManager::updateAllowedSitesForConnection(IPC::Connection::Uni
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, connection, allowedSites = crossThreadCopy(WTF::move(allowedSites))]() mutable {
+    workQueue().dispatch([weakThis = ThreadSafeWeakPtr { *this }, connection, allowedSites = WTF::move(allowedSites)] mutable {
         if (RefPtr protectedThis = weakThis.get())
             protectedThis->updateAllowedSitesForConnectionInternal(connection, WTF::move(allowedSites));
     });
@@ -2603,7 +2603,7 @@ void NetworkStorageManager::dispatchTaskToBackgroundFetchManager(const WebCore::
         callback(nullptr);
         return;
     }
-    workQueue().dispatch([this, protectedThis = Ref { *this }, queue = Ref { m_queue }, origin = crossThreadCopy(origin), callback = WTF::move(callback)]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, queue = Ref { m_queue }, origin, callback = WTF::move(callback)] mutable {
         Ref backgroundFetchManager = originStorageManager(origin)->backgroundFetchManager(WTF::move(queue));
         callback(backgroundFetchManager.ptr());
     });
@@ -2672,7 +2672,7 @@ void NetworkStorageManager::importServiceWorkerRegistrationsForOrigin(const WebC
 
     RELEASE_LOG(Storage, "%p - NetworkStorageManager::importServiceWorkerRegistrationsForOrigin: Starting import", this);
     auto startTime = MonotonicTime::now();
-    workQueue().dispatchWithQOS([this, protectedThis = Ref { *this }, topOrigin = crossThreadCopy(topOrigin), startTime, completionHandler = WTF::move(completionHandler)]() mutable {
+    workQueue().dispatchWithQOS([this, protectedThis = Ref { *this }, topOrigin, startTime, completionHandler = WTF::move(completionHandler)] mutable {
         assertIsCurrent(workQueue());
 
         std::optional<Vector<WebCore::ServiceWorkerContextData>> result;
@@ -2732,7 +2732,7 @@ void NetworkStorageManager::importServiceWorkerOriginList(CompletionHandler<void
             result = WTF::move(origins);
         }
 
-        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), startTime, result = crossThreadCopy(WTF::move(result)), completionHandler = WTF::move(completionHandler)]() mutable {
+        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), startTime, result = WTF::move(result), completionHandler = WTF::move(completionHandler)] mutable {
 #if !RELEASE_LOG_DISABLED
             auto elapsed = MonotonicTime::now() - startTime;
             RELEASE_LOG(Storage, "%p - NetworkStorageManager::importServiceWorkerOriginList: Imported %u origins in %.0f ms", protectedThis.ptr(), result ? result->size() : 0, elapsed.milliseconds());
@@ -2751,7 +2751,7 @@ void NetworkStorageManager::updateServiceWorkerRegistrations(Vector<WebCore::Ser
     if (m_closed)
         return completionHandler(std::nullopt);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }, registrationsToUpdate = crossThreadCopy(WTF::move(registrationsToUpdate)), registrationsToDelete = crossThreadCopy(WTF::move(registrationsToDelete)), completionHandler = WTF::move(completionHandler)]() mutable {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, registrationsToUpdate = crossThreadCopy(WTF::move(registrationsToUpdate)), registrationsToDelete = WTF::move(registrationsToDelete), completionHandler = WTF::move(completionHandler)] mutable {
         assertIsCurrent(workQueue());
 
         std::optional<Vector<WebCore::ServiceWorkerScripts>> result;
@@ -2773,7 +2773,7 @@ void NetworkStorageManager::retrieveServiceWorkerScripts(WebCore::ServiceWorkerI
     if (m_closed)
         return completionHandler(std::nullopt);
 
-    workQueue().dispatchWithQOS([this, protectedThis = Ref { *this }, identifier, registrationKey = crossThreadCopy(registrationKey), mainScriptURL = crossThreadCopy(mainScriptURL), importedScriptURLs = crossThreadCopy(WTF::move(importedScriptURLs)), completionHandler = WTF::move(completionHandler)]() mutable {
+    workQueue().dispatchWithQOS([this, protectedThis = Ref { *this }, identifier, registrationKey, mainScriptURL, importedScriptURLs = WTF::move(importedScriptURLs), completionHandler = WTF::move(completionHandler)] mutable {
         assertIsCurrent(workQueue());
 
         std::optional<WebCore::ServiceWorkerScripts> result;

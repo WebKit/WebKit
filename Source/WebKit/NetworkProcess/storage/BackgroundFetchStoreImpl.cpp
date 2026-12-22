@@ -103,7 +103,7 @@ void BackgroundFetchStoreImpl::initializeFetches(const WebCore::ClientOrigin& or
             for (auto& fetch : borrow(fetches)) {
                 engine->addFetchFromStore(Ref { *fetch.first }->span(), [&](auto& key, auto& identifier) {
                     if (identifier.isEmpty()) {
-                        manager->dispatchTaskToBackgroundFetchManager(origin, [identifier = crossThreadCopy(WTF::move(fetch.second))](auto* backgroundFetchManager) {
+                        manager->dispatchTaskToBackgroundFetchManager(origin, [identifier = WTF::move(fetch.second)](auto* backgroundFetchManager) {
                             if (backgroundFetchManager)
                                 backgroundFetchManager->clearFetch(identifier, [] { });
                         });
@@ -181,7 +181,7 @@ void BackgroundFetchStoreImpl::clearFetchInternal(const WebCore::ClientOrigin& o
     if (!manager)
         return internalCallback();
 
-    manager->dispatchTaskToBackgroundFetchManager(origin, [fetchStorageIdentifier = crossThreadCopy(fetchStorageIdentifier), internalCallback = WTF::move(internalCallback)](auto* backgroundFetchManager) mutable {
+    manager->dispatchTaskToBackgroundFetchManager(origin, [fetchStorageIdentifier, internalCallback = WTF::move(internalCallback)](auto* backgroundFetchManager) mutable {
         if (!backgroundFetchManager) {
             callOnMainRunLoop(WTF::move(internalCallback));
             return;
@@ -236,7 +236,7 @@ void BackgroundFetchStoreImpl::clearAllFetchesInternal(const WebCore::ClientOrig
     if (!manager)
         return internalCallback();
 
-    manager->dispatchTaskToBackgroundFetchManager(origin, [fetchStorageIdentifiers = crossThreadCopy(fetchStorageIdentifiers), internalCallback = WTF::move(internalCallback)](auto* backgroundFetchManager) mutable {
+    manager->dispatchTaskToBackgroundFetchManager(origin, [fetchStorageIdentifiers, internalCallback = WTF::move(internalCallback)](auto* backgroundFetchManager) mutable {
         if (!backgroundFetchManager) {
             callOnMainRunLoop(WTF::move(internalCallback));
             return;
@@ -287,7 +287,7 @@ void BackgroundFetchStoreImpl::storeFetchInternal(const WebCore::ClientOrigin& o
     if (!manager)
         return internalCallback(StoreResult::InternalError);
 
-    manager->dispatchTaskToBackgroundFetchManager(origin, [fetchStorageIdentifier = crossThreadCopy(fetchStorageIdentifier), downloadTotal, uploadTotal, responseBodyIndexToClear, fetch = WTF::move(fetch), internalCallback = WTF::move(internalCallback)](auto* backgroundFetchManager) mutable {
+    manager->dispatchTaskToBackgroundFetchManager(origin, [fetchStorageIdentifier, downloadTotal, uploadTotal, responseBodyIndexToClear, fetch = WTF::move(fetch), internalCallback = WTF::move(internalCallback)](auto* backgroundFetchManager) mutable {
         if (!backgroundFetchManager) {
             callOnMainRunLoop([internalCallback = WTF::move(internalCallback)]() mutable {
                 internalCallback(StoreResult::InternalError);
@@ -334,7 +334,7 @@ void BackgroundFetchStoreImpl::storeFetchResponseBodyChunkInternal(const WebCore
     if (!manager)
         return internalCallback(StoreResult::InternalError);
 
-    manager->dispatchTaskToBackgroundFetchManager(origin, [fetchStorageIdentifier = crossThreadCopy(fetchStorageIdentifier), index, data = Ref { data }, internalCallback = WTF::move(internalCallback)](auto* backgroundFetchManager) mutable {
+    manager->dispatchTaskToBackgroundFetchManager(origin, [fetchStorageIdentifier, index, data = Ref { data }, internalCallback = WTF::move(internalCallback)](auto* backgroundFetchManager) mutable {
         if (!backgroundFetchManager) {
             callOnMainRunLoop([internalCallback = WTF::move(internalCallback)]() mutable {
                 internalCallback(StoreResult::InternalError);
@@ -367,7 +367,7 @@ void BackgroundFetchStoreImpl::retrieveResponseBody(const ServiceWorkerRegistrat
         return;
     }
 
-    manager->dispatchTaskToBackgroundFetchManager(origin, [fetchStorageIdentifier = crossThreadCopy(fetchStorageIdentifier), index, callback = WTF::move(callback)](auto* backgroundFetchManager) mutable {
+    manager->dispatchTaskToBackgroundFetchManager(origin, [fetchStorageIdentifier, index, callback = WTF::move(callback)](auto* backgroundFetchManager) mutable {
         if (!backgroundFetchManager) {
             callOnMainRunLoop([callback = WTF::move(callback)]() mutable {
                 callback(RefPtr<SharedBuffer> { });

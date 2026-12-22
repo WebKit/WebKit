@@ -151,7 +151,7 @@ void WorkerStorageConnection::fileSystemGetDirectory(ClientOrigin&& origin, Stor
 
         RefPtr mainThreadConnection = downcast<Document>(context).storageConnection();
         auto mainThreadCallback = [callbackIdentifier, contextIdentifier](auto&& result) mutable {
-            ScriptExecutionContext::postTaskTo(contextIdentifier, [callbackIdentifier, result = crossThreadCopy(WTF::move(result))] (auto& scope) mutable {
+            ScriptExecutionContext::postTaskTo(contextIdentifier, [callbackIdentifier, result = WTF::move(result)](auto& scope) mutable {
                 protect(downcast<WorkerGlobalScope>(scope).storageConnection())->didGetDirectory(callbackIdentifier, WTF::move(result));
             });
         };
