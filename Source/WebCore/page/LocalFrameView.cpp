@@ -2209,11 +2209,13 @@ OptionSet<FrameOwnerElementAppearance> LocalFrameView::appearanceOfOwnerElementO
 
     OptionSet<FrameOwnerElementAppearance> result;
     if (childOwnerRenderer->useDarkAppearance())
-        result |= FrameOwnerElementAppearance::IsDark;
+        result |= FrameOwnerElementAppearance::Dark;
 #if ENABLE(DARK_MODE_CSS)
-    // FIXME: does <meta name="color-scheme"> counts as explicitly set too?
-    if (childOwnerRenderer->style().hasExplicitlySetColorScheme())
-        result |= FrameOwnerElementAppearance::ExplicitlySet;
+    if (RefPtr document = protect(frame())->document()) {
+        CheckedRef childOwnerRendererStyle = childOwnerRenderer->style();
+        if (document->resolvedColorScheme(childOwnerRendererStyle.ptr()).contains(ColorScheme::Light))
+            result |= FrameOwnerElementAppearance::ExplicitLight;
+    }
 #endif
 
     return result;
