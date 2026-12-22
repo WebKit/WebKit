@@ -29,6 +29,7 @@
 namespace WebCore {
 
 class FrameLoader;
+class MIMEType;
 class StyleSheetContents;
 class TextResourceDecoder;
 
@@ -54,7 +55,7 @@ public:
     ReferrerPolicy referrerPolicy() const;
 
 private:
-    String responseMIMEType() const;
+    std::optional<MIMEType> responseMIMEType() const;
     std::optional<Error> canUseSheet(MIMETypeCheckHint) const;
     bool mayTryReplaceEncodedData() const final { return true; }
 
