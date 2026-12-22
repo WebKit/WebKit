@@ -632,7 +632,7 @@ Ref<SWClientConnection::AddRoutePromise> WorkerSWClientConnection::addRoutes(Ser
 {
     AddRoutePromise::Producer producer;
     Ref promise = producer.promise();
-    callOnMainThread([producer = WTF::move(producer), identifier, routes = crossThreadCopy(WTF::move(routes))]() mutable {
+    callOnMainThread([producer = WTF::move(producer), identifier, routes = WTF::move(routes)] mutable {
         Ref connection = ServiceWorkerProvider::singleton().serviceWorkerConnection();
         connection->addRoutes(identifier, WTF::move(routes))->chainTo(WTF::move(producer));
     });

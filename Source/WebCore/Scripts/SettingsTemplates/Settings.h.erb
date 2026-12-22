@@ -37,7 +37,6 @@ class Page;
 
 struct SettingsValues {
     void initialize();
-    SettingsValues isolatedCopy() const;
 
 <%- for @setting in @allSettingsSet.inspectorOverrideSettings do -%>
     std::optional<<%= @setting.type %>> <%= @setting.name %>BeforeInspectorOverride;
@@ -118,5 +117,6 @@ private:
     SettingsValues m_values;
 };
 
-}
+} // namespace WebCore
 
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::SettingsValues> = true;

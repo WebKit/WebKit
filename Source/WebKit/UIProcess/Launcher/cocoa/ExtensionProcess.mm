@@ -31,7 +31,6 @@
 #import "ExtensionCapability.h"
 #import "ExtensionKitSPI.h"
 #import <BrowserEngineKit/BrowserEngineKit.h>
-#import <wtf/CrossThreadCopier.h>
 
 namespace WebKit {
 
@@ -106,11 +105,6 @@ RetainPtr<UIInteraction> ExtensionProcess::createVisibilityPropagationInteractio
     return interaction;
 }
 #endif
-
-ExtensionProcess ExtensionProcess::isolatedCopy() &&
-{
-    return ExtensionProcess { WTF::move(m_process) };
-}
 
 } // namespace WebKit
 

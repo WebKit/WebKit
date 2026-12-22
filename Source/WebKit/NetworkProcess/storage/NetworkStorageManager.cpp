@@ -2760,7 +2760,7 @@ void NetworkStorageManager::updateServiceWorkerRegistrations(Vector<WebCore::Ser
         else
             result = updateServiceWorkerRegistrationsByOrigin(WTF::move(registrationsToUpdate), WTF::move(registrationsToDelete));
 
-        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), result = crossThreadCopy(WTF::move(result)), completionHandler = WTF::move(completionHandler)]() mutable {
+        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), result = WTF::move(result), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(result));
         });
     });
@@ -2782,7 +2782,7 @@ void NetworkStorageManager::retrieveServiceWorkerScripts(WebCore::ServiceWorkerI
         else
             result = originStorageManager(registrationKey.clientOrigin())->serviceWorkerStorageManager().retrieveWorkerScripts(identifier, registrationKey, mainScriptURL, importedScriptURLs);
 
-        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), result = crossThreadCopy(WTF::move(result)), completionHandler = WTF::move(completionHandler)]() mutable {
+        RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), result = WTF::move(result), completionHandler = WTF::move(completionHandler)] mutable {
             completionHandler(WTF::move(result));
         });
     }, WorkQueue::QOS::UserInitiated);

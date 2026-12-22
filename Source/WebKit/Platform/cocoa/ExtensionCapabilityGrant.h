@@ -45,7 +45,6 @@ public:
     ~ExtensionCapabilityGrant();
 
     ExtensionCapabilityGrant& operator=(ExtensionCapabilityGrant&&) = default;
-    ExtensionCapabilityGrant isolatedCopy() &&;
 
     const String& environmentIdentifier() const LIFETIME_BOUND { return m_environmentIdentifier; }
     bool isEmpty() const;
@@ -63,5 +62,7 @@ private:
 };
 
 } // namespace WebKit
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::ExtensionCapabilityGrant> = true;
 
 #endif // ENABLE(EXTENSION_CAPABILITIES)

@@ -34,7 +34,6 @@
 #include "URLPatternInit.h"
 #include "URLPatternOptions.h"
 #include <wtf/Borrow.h>
-#include <wtf/CrossThreadCopier.h>
 
 namespace WebCore {
 
@@ -166,38 +165,6 @@ bool matchRouterCondition(const ServiceWorkerRouteCondition& condition, const Fe
     return true;
 }
 
-ServiceWorkerRouteCondition ServiceWorkerRouteCondition::isolatedCopy() &&
-{
-    std::unique_ptr<ServiceWorkerRouteCondition> notConditionCopy;
-    if (notCondition)
-        notConditionCopy = makeUnique<ServiceWorkerRouteCondition>(WTF::move(*notCondition));
-    return {
-        WTF::move(urlPattern),
-        WTF::move(requestMethod),
-        requestMode,
-        requestDestination,
-        runningStatus,
-        crossThreadCopy(WTF::move(orConditions)),
-        WTF::move(notConditionCopy)
-    };
-}
-
-ServiceWorkerRouteCondition ServiceWorkerRouteCondition::isolatedCopy() const &
-{
-    std::unique_ptr<ServiceWorkerRouteCondition> notConditionCopy;
-    if (notCondition)
-        notConditionCopy = makeUnique<ServiceWorkerRouteCondition>(notCondition->isolatedCopy());
-    return {
-        urlPattern,
-        requestMethod,
-        requestMode,
-        requestDestination,
-        runningStatus,
-        crossThreadCopy(orConditions),
-        WTF::move(notConditionCopy)
-    };
-}
-
 ServiceWorkerRouteCondition ServiceWorkerRouteCondition::copy() const
 {
     std::unique_ptr<ServiceWorkerRouteCondition> notConditionCopy;
@@ -212,22 +179,6 @@ ServiceWorkerRouteCondition ServiceWorkerRouteCondition::copy() const
         runningStatus,
         orConditions.map([](auto& condition) { return condition.copy(); }),
         WTF::move(notConditionCopy)
-    };
-}
-
-ServiceWorkerRoute ServiceWorkerRoute::isolatedCopy() &&
-{
-    return {
-        WTF::move(condition).isolatedCopy(),
-        WTF::move(source)
-    };
-}
-
-ServiceWorkerRoute ServiceWorkerRoute::isolatedCopy() const &
-{
-    return {
-        condition.isolatedCopy(),
-        source
     };
 }
 

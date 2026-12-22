@@ -56,9 +56,8 @@ struct WorkletParameters {
     NetworkLoadPolicy networkLoadPolicy;
     TransferredMessagePort globalScopePort;
     ScriptExecutionContextIdentifier documentIdentifier;
-
-    WorkletParameters isolatedCopy() const & { return { windowURL, jsRuntimeFlags, sampleRate, currentFrame, identifier, sessionID, settingsValues.isolatedCopy(), referrerPolicy, isAudioContextRealTime, advancedPrivacyProtections, noiseInjectionHashSalt, agentClusterID, canBeCrossOriginIsolated, contentSecurityPolicyResponseHeaders, networkLoadPolicy, globalScopePort, documentIdentifier }; }
-    WorkletParameters isolatedCopy() && { return { WTF::move(windowURL), jsRuntimeFlags, sampleRate, currentFrame, WTF::move(identifier), sessionID, WTF::move(settingsValues).isolatedCopy(), referrerPolicy, isAudioContextRealTime, advancedPrivacyProtections, WTF::move(noiseInjectionHashSalt), WTF::move(agentClusterID), canBeCrossOriginIsolated, WTF::move(contentSecurityPolicyResponseHeaders), networkLoadPolicy, WTF::move(globalScopePort), documentIdentifier }; }
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::WorkletParameters> = true;

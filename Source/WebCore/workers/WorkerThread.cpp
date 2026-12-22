@@ -60,41 +60,6 @@ void WorkerThread::setGlobalScopeCreatedCallbackForTesting(GlobalScopeCreatedCal
     globalScopeCreatedCallbackForTesting = callback;
 }
 
-WorkerParameters WorkerParameters::isolatedCopy() const
-{
-    return {
-        scriptURL,
-        ownerURL,
-        name,
-        inspectorIdentifier,
-        inspectorBootstrapScript,
-        userAgent,
-        navigatorPlatform,
-        isOnline,
-        contentSecurityPolicyResponseHeaders,
-        shouldBypassMainWorldContentSecurityPolicy,
-        crossOriginEmbedderPolicy,
-        ipAddressSpace,
-        timeOrigin,
-        referrerPolicy,
-        workerType,
-        credentials,
-        settingsValues.isolatedCopy(),
-        workerThreadMode,
-        sessionID,
-        serviceWorkerData,
-        clientIdentifier,
-        advancedPrivacyProtections,
-        noiseInjectionHashSalt,
-        agentClusterID,
-        networkLoadPolicy,
-        isSecureContext,
-        hasUnpartitionedStorageAccess,
-        canBeCrossOriginIsolated,
-        documentIsolationPolicy
-    };
-}
-
 struct WorkerThreadStartupData {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(WorkerThreadStartupData);
     WTF_MAKE_NONCOPYABLE(WorkerThreadStartupData);
@@ -109,9 +74,9 @@ public:
 };
 
 WorkerThreadStartupData::WorkerThreadStartupData(const WorkerParameters& other, const ScriptBuffer& sourceCode, WorkerThreadStartMode startMode, const SecurityOrigin& topOrigin)
-    : params(other.isolatedCopy())
+    : params(other)
     , origin(SecurityOrigin::create(other.scriptURL)->isolatedCopy())
-    , sourceCode(sourceCode.isolatedCopy())
+    , sourceCode(sourceCode)
     , startMode(startMode)
     , topOrigin(topOrigin.isolatedCopy())
 {

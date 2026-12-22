@@ -27,7 +27,6 @@
 #include "FontGenericFamilies.h"
 
 #include <wtf/Borrow.h>
-#include <wtf/CrossThreadCopier.h>
 #include <wtf/Language.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -70,37 +69,6 @@ static const String& genericFontFamilyForScript(const ScriptFontFamilyMap& fontM
 FontGenericFamilies::FontGenericFamilies()
     : m_families(Families::create())
 {
-}
-
-FontGenericFamilies FontGenericFamilies::isolatedCopy() const &
-{
-    FontGenericFamilies copy;
-    Ref copyFamilies = copy.m_families.access();
-    copyFamilies->standardFontFamilyMap = m_families->standardFontFamilyMap;
-    copyFamilies->serifFontFamilyMap = m_families->serifFontFamilyMap;
-    copyFamilies->fixedFontFamilyMap = m_families->fixedFontFamilyMap;
-    copyFamilies->sansSerifFontFamilyMap = m_families->sansSerifFontFamilyMap;
-    copyFamilies->cursiveFontFamilyMap = m_families->cursiveFontFamilyMap;
-    copyFamilies->fantasyFontFamilyMap = m_families->fantasyFontFamilyMap;
-    copyFamilies->pictographFontFamilyMap = m_families->pictographFontFamilyMap;
-    copyFamilies->mathFontFamilyMap = m_families->mathFontFamilyMap;
-    return copy;
-}
-
-FontGenericFamilies FontGenericFamilies::isolatedCopy() &&
-{
-    Ref families = m_families.access();
-    FontGenericFamilies copy;
-    Ref copyFamilies = copy.m_families.access();
-    copyFamilies->standardFontFamilyMap = WTF::move(families->standardFontFamilyMap);
-    copyFamilies->serifFontFamilyMap = WTF::move(families->serifFontFamilyMap);
-    copyFamilies->fixedFontFamilyMap = WTF::move(families->fixedFontFamilyMap);
-    copyFamilies->sansSerifFontFamilyMap = WTF::move(families->sansSerifFontFamilyMap);
-    copyFamilies->cursiveFontFamilyMap = WTF::move(families->cursiveFontFamilyMap);
-    copyFamilies->fantasyFontFamilyMap = WTF::move(families->fantasyFontFamilyMap);
-    copyFamilies->pictographFontFamilyMap = WTF::move(families->pictographFontFamilyMap);
-    copyFamilies->mathFontFamilyMap = WTF::move(families->mathFontFamilyMap);
-    return copy;
 }
 
 const String& FontGenericFamilies::standardFontFamily(UScriptCode script) const

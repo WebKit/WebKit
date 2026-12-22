@@ -111,42 +111,6 @@ void SettingsValues::initialize()
 <%- end -%>
 }
 
-SettingsValues SettingsValues::isolatedCopy() const
-{
-    return {
-<%- for @setting in @allSettingsSet.inspectorOverrideSettings do -%>
-        <%= @setting.name %>BeforeInspectorOverride,
-<%- end -%>
-        crossThreadCopy(fontGenericFamilies),
-<%- for @condition in @allSettingsSet.conditions do -%>
-<%- if @condition.nonBoolSettingsNeedingImplementation.length != 0 -%>
-<%- if @condition.condition -%>
-#if <%= @condition.condition %>
-<%- end -%>
-<%- for @setting in @condition.nonBoolSettingsNeedingImplementation -%>
-        <%= @setting.name %>,
-<%- end -%>
-<%- if @condition.condition -%>
-#endif
-<%- end -%>
-<%- end -%>
-<%- end -%>
-<%- for @condition in @allSettingsSet.conditions do -%>
-<%- if @condition.boolSettingsNeedingImplementation.length != 0 -%>
-<%- if @condition.condition -%>
-#if <%= @condition.condition %>
-<%- end -%>
-<%- for @setting in @condition.boolSettingsNeedingImplementation -%>
-        <%= @setting.name %>,
-<%- end -%>
-<%- if @condition.condition -%>
-#endif
-<%- end -%>
-<%- end -%>
-<%- end -%>
-    };
-}
-
 Settings::~Settings() = default;
 
 void Settings::disableUnstableFeaturesForModernWebKit()

@@ -44,7 +44,6 @@ public:
     RefPtr<const FragmentedSharedBuffer> bufferForSerialization() const { return m_buffer.buffer(); }
     size_t size() const { return m_buffer.size(); }
 
-    ScriptBuffer isolatedCopy() const { return ScriptBuffer(m_buffer ? RefPtr<FragmentedSharedBuffer>(m_buffer.copyBuffer()) : nullptr); }
     explicit operator bool() const { return !!m_buffer; }
     bool isEmpty() const { return m_buffer.isEmpty(); }
 
@@ -59,3 +58,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ScriptBuffer> = true;

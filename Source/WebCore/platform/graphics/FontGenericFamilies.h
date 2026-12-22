@@ -29,8 +29,8 @@
 #include <unicode/uscript.h>
 #include <wtf/DataRef.h>
 #include <wtf/HashMap.h>
-#include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/text/AtomString.h>
 #include <wtf/text/AtomStringHash.h>
 
@@ -42,9 +42,6 @@ class FontGenericFamilies {
     WTF_MAKE_TZONE_ALLOCATED(FontGenericFamilies);
 public:
     FontGenericFamilies();
-
-    FontGenericFamilies isolatedCopy() const &;
-    FontGenericFamilies isolatedCopy() &&;
 
     const String& standardFontFamily(UScriptCode = USCRIPT_COMMON) const;
     const String& fixedFontFamily(UScriptCode = USCRIPT_COMMON) const;
@@ -69,7 +66,7 @@ public:
     bool operator==(const FontGenericFamilies&) const = default;
 
 private:
-    struct Families : RefCounted<Families> {
+    struct Families : ThreadSafeRefCounted<Families> {
         WTF_MAKE_TZONE_ALLOCATED(Families);
     public:
         static Ref<Families> create() { return adoptRef(*new Families); }
@@ -106,4 +103,6 @@ private:
     DataRef<Families> m_families;
 };
 
-}
+} // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::FontGenericFamilies> = true;

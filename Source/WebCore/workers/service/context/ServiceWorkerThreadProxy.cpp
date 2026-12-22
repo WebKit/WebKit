@@ -348,7 +348,7 @@ void ServiceWorkerThreadProxy::didSaveScriptsToDisk(ScriptBuffer&& script, HashM
 {
     ASSERT(!isMainThread());
 
-    thread().runLoop().postTask([script = crossThreadCopy(WTF::move(script)), importedScripts = crossThreadCopy(WTF::move(importedScripts))](auto& context) mutable {
+    thread().runLoop().postTask([script = WTF::move(script), importedScripts = WTF::move(importedScripts)](auto& context) mutable {
         downcast<ServiceWorkerGlobalScope>(context).didSaveScriptsToDisk(WTF::move(script), WTF::move(importedScripts));
     });
 }

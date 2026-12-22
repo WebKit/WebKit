@@ -31,7 +31,6 @@
 #import "ExtensionKitSPI.h"
 #import "Logging.h"
 #import <BrowserEngineKit/BrowserEngineKit.h>
-#import <wtf/CrossThreadCopier.h>
 
 namespace WebKit {
 
@@ -57,14 +56,6 @@ ExtensionCapabilityGrant::ExtensionCapabilityGrant(String&& environmentIdentifie
 ExtensionCapabilityGrant::~ExtensionCapabilityGrant()
 {
     setPlatformGrant({ });
-}
-
-ExtensionCapabilityGrant ExtensionCapabilityGrant::isolatedCopy() &&
-{
-    return {
-        WTF::move(m_environmentIdentifier),
-        WTF::move(m_platformGrant)
-    };
 }
 
 bool ExtensionCapabilityGrant::isEmpty() const

@@ -84,17 +84,11 @@ using ServiceWorkerOrClientData = Variant<ServiceWorkerData, ServiceWorkerClient
 using ServiceWorkerOrClientIdentifier = Variant<ScriptExecutionContextIdentifier, ServiceWorkerIdentifier>;
 
 struct ServiceWorkerScripts {
-    ServiceWorkerScripts isolatedCopy() const
-    {
-        MemoryCompactRobinHoodHashMap<WTF::URL, ScriptBuffer> isolatedImportedScripts;
-        for (auto& [url, script] : importedScripts)
-            isolatedImportedScripts.add(url, script.isolatedCopy());
-        return { identifier, mainScript.isolatedCopy(), WTF::move(isolatedImportedScripts) };
-    }
-
     ServiceWorkerIdentifier identifier;
     ScriptBuffer mainScript;
     MemoryCompactRobinHoodHashMap<WTF::URL, ScriptBuffer> importedScripts;
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::ServiceWorkerScripts> = true;

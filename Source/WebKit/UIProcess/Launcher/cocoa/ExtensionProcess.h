@@ -62,8 +62,6 @@ public:
     RetainPtr<UIInteraction> createVisibilityPropagationInteraction() const;
 #endif
 
-    ExtensionProcess isolatedCopy() &&;
-
 private:
     explicit ExtensionProcess(ExtensionProcessVariant&&);
 
@@ -71,5 +69,7 @@ private:
 };
 
 } // namespace WebKit
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebKit::ExtensionProcess> = true;
 
 #endif // USE(EXTENSIONKIT)

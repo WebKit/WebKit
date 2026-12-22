@@ -104,8 +104,6 @@ public:
     bool hasUnpartitionedStorageAccess { false };
     CanBeCrossOriginIsolated canBeCrossOriginIsolated { CanBeCrossOriginIsolated::No };
     DocumentIsolationPolicy documentIsolationPolicy { };
-
-    WorkerParameters isolatedCopy() const;
 };
 
 class WorkerThread : public WorkerOrWorkletThread {
@@ -174,3 +172,5 @@ private:
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::WorkerThread)
     static bool isType(const WebCore::WorkerOrWorkletThread& thread) { return thread.isWorkerThread(); }
 SPECIALIZE_TYPE_TRAITS_END()
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::WorkerParameters> = true;
