@@ -1,0 +1,54 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=true MultiProcessBackForwardCacheEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="/js-test-resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Verifies that an opener process updates a cross-site popup's child frames when the popup enters and restores from the back/forward cache.");
+jsTestIsAsync = true;
+
+const page1URL = "http://localhost:8000/site-isolation/history/resources/popup-with-iframe-bfcache-page1.html";
+
+let popup;
+
+function waitForMessage(expected)
+{
+    return new Promise((resolve) => {
+        window.addEventListener("message", function handler(event) {
+            if (event.data === expected) {
+                window.removeEventListener("message", handler);
+                resolve();
+            }
+        });
+    });
+}
+
+(async () => {
+    let page1Loaded = waitForMessage("page1-loaded");
+    popup = window.open(page1URL);
+    await page1Loaded;
+    await shouldBecomeEqual("popup.length", "1");
+
+    let page2Loaded = waitForMessage("page2-loaded");
+    popup.postMessage("navigate-to-page2", "*");
+    await page2Loaded;
+    await shouldBecomeEqual("popup.length", "0");
+
+    let page1Restored = waitForMessage("page1-restored");
+    popup.postMessage("go-back", "*");
+    await page1Restored;
+    await shouldBecomeEqual("popup.length", "1");
+
+    let page2Restored = waitForMessage("page2-restored");
+    popup.postMessage("go-forward", "*");
+    await page2Restored;
+    await shouldBecomeEqual("popup.length", "0");
+
+    popup.close();
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

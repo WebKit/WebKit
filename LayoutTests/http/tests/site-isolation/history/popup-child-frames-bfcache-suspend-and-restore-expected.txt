@@ -1,0 +1,13 @@
+Verifies that an opener process updates a cross-site popup's child frames when the popup enters and restores from the back/forward cache.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS popup.length became 1
+PASS popup.length became 0
+PASS popup.length became 1
+PASS popup.length became 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

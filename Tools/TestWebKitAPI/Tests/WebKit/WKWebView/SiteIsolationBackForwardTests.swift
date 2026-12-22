@@ -190,6 +190,181 @@ struct SiteIsolationBackForwardTests {
         }
     }
 
+    @Test
+    func openerUpdatesNestedAndCrossSitePopupChildFramesAcrossBackForwardCache() async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/opener") {
+                "opener"
+            }
+
+            Route("/first") {
+                """
+                <iframe src='https://webkit.org/nested'></iframe>
+                <iframe src='https://apple.com/child'></iframe>
+                """
+            }
+
+            Route("/nested") {
+                "<iframe src='https://apple.com/leaf'></iframe>"
+            }
+
+            Route("/child") {
+                "<iframe src='https://webkit.org/leaf'></iframe>"
+            }
+
+            Route("/leaf") {
+                "leaf"
+            }
+
+            Route("/second") {
+                "second"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let configuration = WKWebViewConfiguration(httpsProxyFor: serverConfiguration)
+            configuration.preferences.isFraudulentWebsiteWarningEnabled = false
+            configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+            configuration.setFeature("SiteIsolationSharedProcessEnabled", enabled: false)
+            let (opener, openerNavigationDelegate) = siteIsolatedWebViewAndDelegate(configuration: configuration)
+            defer { extendLifetime(openerNavigationDelegate) }
+
+            let openedWebViews = OpenedWebViewRecorder()
+            defer { extendLifetime(openedWebViews) }
+            opener.uiDelegate = openedWebViews
+
+            opener.load(URLRequest(url: try #require(URL(string: "https://example.com/opener"))))
+            try await openerNavigationDelegate.waitForDidFinishNavigation()
+
+            try await opener.callJavaScript { "window.popup = window.open('https://webkit.org/first')" }
+            let (popup, popupNavigationDelegate) = try await openedWebViews.nextOpenedWebView()
+            defer { extendLifetime(popupNavigationDelegate) }
+            try await popup.callJavaScript { "window.marker = 'cached'" }
+
+            let expectedPopupTrees: FrameTreesInProcesses = [
+                .local(
+                    "https://webkit.org",
+                    children: [
+                        .local("https://webkit.org", children: [.remote]),
+                        .remote(children: [.local("https://webkit.org")]),
+                    ]
+                ),
+                .remote(
+                    children: [
+                        .remote(children: [.local("https://apple.com")]),
+                        .local("https://apple.com", children: [.remote]),
+                    ]
+                ),
+                .remote(
+                    children: [
+                        .remote(children: [.remote]),
+                        .remote(children: [.remote]),
+                    ]
+                ),
+            ]
+            #expect(await popup.frameTreesInProcesses() == expectedPopupTrees)
+            #expect(
+                try await opener.callJavaScript(returning: [Int].self) {
+                    "return [popup.length, popup[0].length, popup[1].length]"
+                } == [2, 1, 1]
+            )
+
+            popup.load(URLRequest(url: try #require(URL(string: "https://webkit.org/second"))))
+            try await popupNavigationDelegate.waitForDidFinishNavigation()
+            #expect(
+                await popup.frameTreesInProcesses() == [
+                    .local("https://webkit.org"),
+                    .remote,
+                    .remote,
+                ]
+            )
+            #expect(try await opener.callJavaScript(returning: Int.self) { "return popup.length" } == 0)
+
+            popup.goBack()
+            try await popupNavigationDelegate.waitForDidFinishNavigation()
+            #expect(try await Self.windowMarker(in: popup) == "cached")
+            #expect(await popup.frameTreesInProcesses() == expectedPopupTrees)
+            #expect(
+                try await opener.callJavaScript(returning: [Int].self) {
+                    "return [popup.length, popup[0].length, popup[1].length]"
+                } == [2, 1, 1]
+            )
+        }
+    }
+
+    @Test
+    func unsuspendedRemotePageUpdatesChildFramesAcrossSuspendedPageCache() async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/first") {
+                "<iframe src='https://webkit.org/frame'></iframe>"
+            }
+
+            Route("/second") {
+                "<iframe src='https://apple.com/frame'></iframe>"
+            }
+
+            Route("/frame") {
+                "frame"
+            }
+
+            Route("/next") {
+                "next"
+            }
+        }
+
+        try await server.run { serverConfiguration in
+            let configuration = WKWebViewConfiguration(httpsProxyFor: serverConfiguration)
+            configuration.preferences.isFraudulentWebsiteWarningEnabled = false
+            configuration.setFeature("SiteIsolationSharedProcessEnabled", enabled: false)
+            let (webView, navigationDelegate) = siteIsolatedWebViewAndDelegate(configuration: configuration)
+            defer { extendLifetime(navigationDelegate) }
+
+            try await Self.loadAndMark("https://example.com/first", in: webView, navigationDelegate)
+            try await Self.loadAndMark("https://example.com/second", in: webView, navigationDelegate)
+            try await Self.loadAndMark("https://w3.org/next", in: webView, navigationDelegate)
+
+            webView.go(to: try #require(webView.backForwardList.item(at: -2)))
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView.url?.absoluteString == "https://example.com/first")
+            #expect(try await Self.windowMarker(in: webView) == "cached")
+            #expect(
+                await webView.frameTreesInProcesses() == [
+                    .local("https://example.com", children: [.remote]),
+                    .remote(children: [.local("https://webkit.org")]),
+                    .remote(children: [.remote]),
+                ]
+            )
+
+            webView.goForward()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView.url?.absoluteString == "https://example.com/second")
+            #expect(try await Self.windowMarker(in: webView) == "cached")
+            #expect(
+                await webView.frameTreesInProcesses() == [
+                    .local("https://example.com", children: [.remote]),
+                    .remote(children: [.local("https://apple.com")]),
+                    .remote(children: [.remote]),
+                ]
+            )
+
+            webView.goForward()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView.url?.absoluteString == "https://w3.org/next")
+
+            webView.goBack()
+            try await navigationDelegate.waitForDidFinishNavigation()
+            #expect(webView.url?.absoluteString == "https://example.com/second")
+            #expect(try await Self.windowMarker(in: webView) == "cached")
+            #expect(
+                await webView.frameTreesInProcesses() == [
+                    .local("https://example.com", children: [.remote]),
+                    .remote(children: [.local("https://apple.com")]),
+                    .remote(children: [.remote]),
+                ]
+            )
+        }
+    }
+
     @discardableResult
     private static func loadAndMark(
         _ url: String,

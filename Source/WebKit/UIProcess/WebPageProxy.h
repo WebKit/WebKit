@@ -4175,6 +4175,8 @@ private:
     void prepareToRestoreCachedChildFrames(API::Navigation&, WebBackForwardListItem&, WebBackForwardCacheEntry&, WebProcessProxy& mainFrameProcess, BrowsingContextGroup&);
 
     Vector<Ref<WebProcessProxy>> activeRemoteFrameProcesses() const;
+    void removeCachedChildFramesInUnsuspendedRemotePages(WebFrameProxy& mainFrame, WebProcessProxy& cachedMainFrameProcess);
+    void createRestoredChildFramesInUnsuspendedRemotePages(WebFrameProxy& mainFrame);
     void discardBackForwardCacheEntry(WebCore::BackForwardItemIdentifier);
     void suspendIframeProcessesForBackForwardCache(WebBackForwardListItem&, Vector<Ref<WebProcessProxy>>&&, CompletionHandler<void(bool)>&&);
 
