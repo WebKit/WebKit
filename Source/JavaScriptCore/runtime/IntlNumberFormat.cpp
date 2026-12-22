@@ -38,6 +38,7 @@
 #include "JSCInlines.h"
 #include "ObjectConstructor.h"
 #include "ParseInt.h"
+#include <wtf/Borrow.h>
 #include <wtf/Range.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/unicode/icu/ICUHelpers.h>
@@ -106,18 +107,18 @@ void IntlNumberFormat::visitChildrenImpl(JSCell* cell, Visitor& visitor)
 
 DEFINE_VISIT_CHILDREN(IntlNumberFormat);
 
-Vector<String> IntlNumberFormat::localeData(const String& locale, RelevantExtensionKey key)
+Vector<RefPtr<StringImpl>> IntlNumberFormat::localeData(StringImpl* locale, RelevantExtensionKey key)
 {
     // 9.1 Internal slots of Service Constructors & 11.2.3 Internal slots (ECMA-402 2.0)
     ASSERT_UNUSED(key, key == RelevantExtensionKey::Nu);
     return numberingSystemsForLocale(locale);
 }
 
-NODELETE static inline unsigned computeCurrencySortKey(const String& currency)
+NODELETE static inline unsigned computeCurrencySortKey(StringImpl* currency)
 {
-    ASSERT(currency.length() == 3);
-    ASSERT(currency.containsOnly<isASCIIUpper>());
-    return (currency[0] << 16) + (currency[1] << 8) + currency[2];
+    ASSERT(length(currency) == 3);
+    ASSERT(containsOnly<isASCIIUpper>(currency));
+    return (codeUnitAt(currency, 0) << 16) + (codeUnitAt(currency, 1) << 8) + codeUnitAt(currency, 2);
 }
 
 NODELETE static inline unsigned computeCurrencySortKey(const std::array<const char, 3>& currency)
@@ -131,7 +132,7 @@ NODELETE static unsigned extractCurrencySortKey(std::pair<std::array<const char,
     return computeCurrencySortKey(currencyMinorUnit->first);
 }
 
-static unsigned computeCurrencyDigits(const String& currency)
+static unsigned computeCurrencyDigits(StringImpl* currency)
 {
     // 11.1.1 The abstract operation CurrencyDigits (currency)
     // "If the ISO 4217 currency and funds code list contains currency as an alphabetic code,
@@ -307,9 +308,9 @@ void IntlNumberFormat::initializeNumberFormat(JSGlobalObject* globalObject, JSVa
     LocaleMatcher localeMatcher = intlOption<LocaleMatcher>(globalObject, options, Identifiers::localeMatcherAtom(), { { "lookup"_s, LocaleMatcher::Lookup }, { "best fit"_s, LocaleMatcher::BestFit } }, "localeMatcher must be either \"lookup\" or \"best fit\""_s, LocaleMatcher::BestFit);
     RETURN_IF_EXCEPTION(scope, void());
 
-    String numberingSystem = intlStringOption(globalObject, options, Identifiers::numberingSystemAtom(), { }, { }, { });
+    RefPtr<StringImpl> numberingSystem = intlStringOption(globalObject, options, Identifiers::numberingSystemAtom(), { }, { }, { });
     RETURN_IF_EXCEPTION(scope, void());
-    if (!numberingSystem.isNull()) {
+    if (numberingSystem) {
         if (!isUnicodeLocaleIdentifierType(numberingSystem)) {
             throwRangeError(globalObject, scope, "numberingSystem is not a well-formed numbering system value"_s);
             return;
@@ -321,7 +322,7 @@ void IntlNumberFormat::initializeNumberFormat(JSGlobalObject* globalObject, JSVa
     auto resolved = resolveLocale(globalObject, availableLocales, requestedLocales, localeMatcher, localeOptions, { RelevantExtensionKey::Nu }, localeData);
 
     m_locale = resolved.locale;
-    if (m_locale.isEmpty()) {
+    if (isEmpty(m_locale)) {
         throwTypeError(globalObject, scope, "failed to initialize NumberFormat due to invalid locale"_s);
         return;
     }
@@ -332,9 +333,9 @@ void IntlNumberFormat::initializeNumberFormat(JSGlobalObject* globalObject, JSVa
     m_style = intlOption<Style>(globalObject, options, Identifiers::styleAtom(), { { "decimal"_s, Style::Decimal }, { "percent"_s, Style::Percent }, { "currency"_s, Style::Currency }, { "unit"_s, Style::Unit } }, "style must be either \"decimal\", \"percent\", \"currency\", or \"unit\""_s, Style::Decimal);
     RETURN_IF_EXCEPTION(scope, void());
 
-    String currency = intlStringOption(globalObject, options, Identifiers::currencyAtom(), { }, { }, { });
+    RefPtr<StringImpl> currency = intlStringOption(globalObject, options, Identifiers::currencyAtom(), { }, { }, { });
     RETURN_IF_EXCEPTION(scope, void());
-    if (!currency.isNull()) {
+    if (currency) {
         if (!isWellFormedCurrencyCode(currency)) {
             throwException(globalObject, scope, createRangeError(globalObject, "currency is not a well-formed currency code"_s));
             return;
@@ -343,12 +344,12 @@ void IntlNumberFormat::initializeNumberFormat(JSGlobalObject* globalObject, JSVa
 
     unsigned currencyDigits = 0;
     if (m_style == Style::Currency) {
-        if (currency.isNull()) {
+        if (!currency) {
             throwTypeError(globalObject, scope, "currency must be a string"_s);
             return;
         }
 
-        currency = currency.convertToASCIIUppercase();
+        currency = convertToASCIIUppercase(currency);
         m_currency = currency;
         currencyDigits = computeCurrencyDigits(currency);
     }
@@ -362,10 +363,10 @@ void IntlNumberFormat::initializeNumberFormat(JSGlobalObject* globalObject, JSVa
     m_currencySign = intlOption<CurrencySign>(globalObject, options, Identifiers::currencySignAtom(), { { "standard"_s, CurrencySign::Standard }, { "accounting"_s, CurrencySign::Accounting } }, "currencySign must be either \"standard\" or \"accounting\""_s, CurrencySign::Standard);
     RETURN_IF_EXCEPTION(scope, void());
 
-    String unit = intlStringOption(globalObject, options, Identifiers::unitAtom(), { }, { }, { });
+    RefPtr<StringImpl> unit = intlStringOption(globalObject, options, Identifiers::unitAtom(), { }, { }, { });
     RETURN_IF_EXCEPTION(scope, void());
     std::optional<WellFormedUnit> wellFormedUnit;
-    if (!unit.isNull()) {
+    if (unit) {
         wellFormedUnit = wellFormedUnitIdentifier(unit);
         if (!wellFormedUnit) {
             throwRangeError(globalObject, scope, "unit is not a well-formed unit identifier"_s);
@@ -409,7 +410,7 @@ void IntlNumberFormat::initializeNumberFormat(JSGlobalObject* globalObject, JSVa
     m_signDisplay = intlOption<SignDisplay>(globalObject, options, Identifiers::signDisplayAtom(), { { "auto"_s, SignDisplay::Auto }, { "never"_s, SignDisplay::Never }, { "always"_s, SignDisplay::Always }, { "exceptZero"_s, SignDisplay::ExceptZero }, { "negative"_s, SignDisplay::Negative } }, "signDisplay must be either \"auto\", \"never\", \"always\", \"exceptZero\", or \"negative\""_s, SignDisplay::Auto);
     RETURN_IF_EXCEPTION(scope, void());
 
-    auto dataLocaleWithExtensions = m_numberingSystem.isNull() ? makeASCIICString(m_dataLocale) : makeASCIICString(makeString(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
+    auto dataLocaleWithExtensions = !m_numberingSystem ? makeASCIICString(m_dataLocale) : makeASCIICString(makeString(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
     dataLogLnIf(IntlNumberFormatInternal::verbose, "dataLocaleWithExtensions:(", dataLocaleWithExtensions , ")");
 
     // Options are obtained. Configure formatter here.
@@ -534,7 +535,7 @@ void IntlNumberFormat::initializeNumberFormat(JSGlobalObject* globalObject, JSVa
         break;
     }
 
-    String skeleton = skeletonBuilder.toString();
+    RefPtr<StringImpl> skeleton = skeletonBuilder.releaseStringImpl();
     dataLogLnIf(IntlNumberFormatInternal::verbose, skeleton);
     StringView skeletonView(skeleton);
     auto upconverted = skeletonView.upconvertedCharacters();
@@ -1223,23 +1224,23 @@ JSValue IntlNumberFormat::useGroupingValue(VM& vm, UseGrouping useGrouping)
 JSObject* IntlNumberFormat::resolvedOptions(JSGlobalObject* globalObject) const
 {
     VM& vm = globalObject->vm();
-    if (m_numberingSystem.isNull())
-        m_numberingSystem = defaultNumberingSystemForLocale(m_dataLocale);
+    if (!m_numberingSystem)
+        m_numberingSystem = defaultNumberingSystemForLocale(protect(m_dataLocale));
     JSObject* options = constructEmptyObject(globalObject);
-    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, m_locale.impl()));
-    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsString(vm, m_numberingSystem.impl()));
+    options->putDirect(vm, Identifiers::localeAtom(), jsString(vm, protect(m_locale)));
+    options->putDirect(vm, Identifiers::numberingSystemAtom(), jsString(vm, protect(m_numberingSystem)));
     options->putDirect(vm, Identifiers::styleAtom(), jsNontrivialString(vm, styleString(m_style)));
     switch (m_style) {
     case Style::Decimal:
     case Style::Percent:
         break;
     case Style::Currency:
-        options->putDirect(vm, Identifiers::currencyAtom(), jsNontrivialString(vm, m_currency.impl()));
+        options->putDirect(vm, Identifiers::currencyAtom(), jsNontrivialString(vm, protect(m_currency)));
         options->putDirect(vm, Identifiers::currencyDisplayAtom(), jsNontrivialString(vm, currencyDisplayString(m_currencyDisplay)));
         options->putDirect(vm, Identifiers::currencySignAtom(), jsNontrivialString(vm, currencySignString(m_currencySign)));
         break;
     case Style::Unit:
-        options->putDirect(vm, Identifiers::unitAtom(), jsNontrivialString(vm, m_unit.impl()));
+        options->putDirect(vm, Identifiers::unitAtom(), jsNontrivialString(vm, protect(m_unit)));
         options->putDirect(vm, Identifiers::unitDisplayAtom(), jsNontrivialString(vm, unitDisplayString(m_unitDisplay)));
         break;
     }
@@ -1278,12 +1279,12 @@ void IntlNumberFormat::setBoundFormat(VM& vm, JSBoundFunction* format)
     m_boundFormat.set(vm, this, format);
 }
 
-void IntlNumberFormat::formatToPartsInternal(JSGlobalObject* globalObject, Style style, bool sign, IntlMathematicalValue::NumberType numberType, const String& formatted, IntlFieldIterator& iterator, JSArray* parts, JSString* sourceType, JSString* unit)
+void IntlNumberFormat::formatToPartsInternal(JSGlobalObject* globalObject, Style style, bool sign, IntlMathematicalValue::NumberType numberType, StringImpl* formatted, IntlFieldIterator& iterator, JSArray* parts, JSString* sourceType, JSString* unit)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    auto stringLength = formatted.length();
+    auto stringLength = length(formatted);
 
     Vector<IntlNumberFormatField> fields;
 
@@ -1309,7 +1310,7 @@ void IntlNumberFormat::formatToPartsInternal(JSGlobalObject* globalObject, Style
     for (auto& field : flatten) {
         auto fieldType = field.m_field;
         auto partType = fieldType == literalField ? literalString : jsNontrivialString(vm, partTypeString(UNumberFormatFields(fieldType), style, sign, numberType));
-        auto partValue = jsSubstring(vm, formatted.impl(), field.m_range.begin(), field.m_range.distance());
+        auto partValue = jsSubstring(vm, formatted, field.m_range.begin(), field.m_range.distance());
         JSObject* part;
         if (unit && sourceType)
             part = createIntlPartObjectWithUnitAndSource(globalObject, partType, partValue, unit, sourceType);
@@ -1353,7 +1354,7 @@ JSValue IntlNumberFormat::formatToParts(JSGlobalObject* globalObject, double val
         return throwTypeError(globalObject, scope, "Failed to format a number."_s);
     IntlFieldIterator iterator(*fieldItr.get());
 
-    auto resultString = String(WTF::move(result));
+    RefPtr<StringImpl> resultString = StringImpl::create(borrow(result)->span());
 
     JSArray* parts = JSArray::tryCreate(vm, globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithContiguous), 0);
     if (!parts)
@@ -1398,7 +1399,7 @@ JSValue IntlNumberFormat::formatToParts(JSGlobalObject* globalObject, IntlMathem
 
     IntlFieldIterator iterator(*fieldItr.get());
 
-    auto resultString = String(WTF::move(result));
+    RefPtr<StringImpl> resultString = StringImpl::create(borrow(result)->span());
 
     JSArray* parts = JSArray::tryCreate(vm, globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithContiguous), 0);
     if (!parts)

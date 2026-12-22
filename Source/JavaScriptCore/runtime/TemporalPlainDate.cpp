@@ -53,7 +53,7 @@ TemporalPlainDate* TemporalPlainDate::create(VM& vm, Structure* structure, ISO86
     return object;
 }
 
-TemporalPlainDate* TemporalPlainDate::create(VM& vm, Structure* structure, ISO8601::PlainDate&& plainDate, String&& calendarId)
+TemporalPlainDate* TemporalPlainDate::create(VM& vm, Structure* structure, ISO8601::PlainDate&& plainDate, RefPtr<StringImpl>&& calendarId)
 {
     auto* object = new (NotNull, allocateCell<TemporalPlainDate>(vm)) TemporalPlainDate(vm, structure, WTF::move(plainDate), WTF::move(calendarId));
     object->finishCreation(vm);
@@ -80,19 +80,19 @@ TemporalPlainDate::TemporalPlainDate(VM& vm, Structure* structure, ISO8601::Plai
 {
 }
 
-TemporalPlainDate::TemporalPlainDate(VM& vm, Structure* structure, ISO8601::PlainDate&& plainDate, String&& calendarId)
+TemporalPlainDate::TemporalPlainDate(VM& vm, Structure* structure, ISO8601::PlainDate&& plainDate, RefPtr<StringImpl>&& calendarId)
     : Base(vm, structure)
     , m_plainDate(WTF::move(plainDate))
     , m_calendarID(TemporalCore::calendarIDFromString(calendarId))
 {
 }
 
-String TemporalPlainDate::toString() const
+RefPtr<StringImpl> TemporalPlainDate::toString() const
 {
     auto base = ISO8601::temporalDateToString(m_plainDate);
     if (TemporalCore::calendarIsISO(m_calendarID))
         return base;
-    return makeString(base, "[u-ca="_s, TemporalCore::calendarIDToString(m_calendarID), ']');
+    return makeString(base, "[u-ca="_s, TemporalCore::calendarIDToString(m_calendarID), ']').releaseImpl();
 }
 
 // IsValidISODate + CreateISODateRecord
@@ -176,7 +176,7 @@ TemporalPlainDate* createTemporalDate(JSGlobalObject* globalObject, ISO8601::Pla
     return TemporalPlainDate::create(vm, globalObject->plainDateStructure(), WTF::move(plainDate));
 }
 
-TemporalPlainDate* createTemporalDate(JSGlobalObject* globalObject, ISO8601::PlainDate&& plainDate, String&& calendarId)
+TemporalPlainDate* createTemporalDate(JSGlobalObject* globalObject, ISO8601::PlainDate&& plainDate, RefPtr<StringImpl>&& calendarId)
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -226,7 +226,8 @@ static TemporalPlainDate* fromImpl(JSGlobalObject* globalObject, JSValue itemVal
             auto [date, time] = zdt->getLocalDateTime(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
             if (!TemporalCore::calendarIsISO(zdt->calendarID()))
-                return TemporalPlainDate::create(vm, globalObject->plainDateStructure(), WTF::move(date), String(zdt->calendarId()));
+                return TemporalPlainDate::create(vm, globalObject->plainDateStructure(), WTF::move(date), zdt->calendarID());
+
             return TemporalPlainDate::create(vm, globalObject->plainDateStructure(), WTF::move(date));
         }
 
@@ -252,9 +253,9 @@ static TemporalPlainDate* fromImpl(JSGlobalObject* globalObject, JSValue itemVal
         auto result = TemporalCore::dateFromFields(calendarId, fields, overflow);
         if (!result) [[unlikely]] {
             if (result.error().kind == TemporalErrorKind::TypeError)
-                throwTypeError(globalObject, scope, result.error().message.impl());
+                throwTypeError(globalObject, scope, result.error().message.get());
             else
-                throwRangeError(globalObject, scope, result.error().message.impl());
+                throwRangeError(globalObject, scope, result.error().message.get());
             return { };
         }
 
@@ -327,7 +328,8 @@ TemporalPlainDate* TemporalPlainDate::from(JSGlobalObject* globalObject, JSValue
             toTemporalOverflow(globalObject, optionsValue);
             RETURN_IF_EXCEPTION(scope, { });
             if (!TemporalCore::calendarIsISO(zdt->calendarID()))
-                return TemporalPlainDate::create(vm, globalObject->plainDateStructure(), WTF::move(date), String(zdt->calendarId()));
+                return TemporalPlainDate::create(vm, globalObject->plainDateStructure(), WTF::move(date), zdt->calendarID());
+
             return TemporalPlainDate::create(vm, globalObject->plainDateStructure(), WTF::move(date));
         }
 

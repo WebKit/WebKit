@@ -165,11 +165,11 @@ NODELETE static StringView singularUnit(StringView unit)
 }
 
 // For use in error messages where a string value is potentially unbounded
-WTF::String ellipsizeAt(unsigned maxLength, StringView string)
+RefPtr<StringImpl> ellipsizeAt(unsigned maxLength, StringView string)
 {
     if (string.length() <= maxLength)
-        return string.toString();
-    return makeString(string.left(maxLength - 1), horizontalEllipsis);
+        return string.toString().releaseImpl();
+    return makeString(string.left(maxLength - 1), horizontalEllipsis).releaseImpl();
 }
 
 PropertyName temporalUnitPluralPropertyName(TemporalUnit unit)
@@ -235,7 +235,7 @@ Variant<TemporalAuto, std::optional<TemporalUnit>> temporalUnitValued(JSGlobalOb
     // Steps 1-3: Build allowedStrings (all singular + plural unit names + "auto") and call GetOption.
     // NOTE: intlStringOption with empty allowed list accepts any string; validation against
     // the unit table is deferred to temporalUnitType() below, preserving the same observable behavior.
-    String unit = intlStringOption(globalObject, options, key, { }, { }, { });
+    RefPtr<StringImpl> unit = intlStringOption(globalObject, options, key, { }, { }, { });
     RETURN_IF_EXCEPTION(scope, std::nullopt);
 
     // Step 4: If value is undefined:
@@ -249,7 +249,7 @@ Variant<TemporalAuto, std::optional<TemporalUnit>> temporalUnitValued(JSGlobalOb
     }
 
     // Step 5: If value is "auto", return ~auto~.
-    if (unit == "auto"_s)
+    if (equal(unit, "auto"_s))
         return TemporalAuto::Auto;
 
     // Step 6: Return the Temporal unit for the string (singular or plural).
@@ -299,7 +299,7 @@ void validateTemporalRoundingIncrement(JSGlobalObject* globalObject, double incr
     if (!result) {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message.impl());
+        throwRangeError(globalObject, scope, result.error().message.get());
     }
 }
 
@@ -419,7 +419,7 @@ std::optional<unsigned> temporalFractionalSecondDigits(JSGlobalObject* globalObj
         return static_cast<unsigned>(doubleValue);
     }
 
-    String stringValue = value.toWTFString(globalObject);
+    RefPtr<StringImpl> stringValue = value.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, std::nullopt);
 
     if (stringValue != "auto"_s) [[unlikely]]
@@ -580,11 +580,11 @@ TemporalOverflow toTemporalOverflow(JSGlobalObject* globalObject, JSValue val)
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal-gettemporalshowcalendarnameoption
-String temporalShowCalendarName(JSGlobalObject* globalObject, JSObject* options)
+RefPtr<StringImpl> temporalShowCalendarName(JSGlobalObject* globalObject, JSObject* options)
 {
-    return intlOption<String>(globalObject, options, Identifiers::calendarNameAtom(),
-        { { "auto"_s, "auto"_s }, { "always"_s, "always"_s }, { "never"_s, "never"_s }, { "critical"_s, "critical"_s } },
-        "calendarName must be \"auto\", \"always\", \"never\", or \"critical\""_s, "auto"_s);
+    return intlOption<RefPtr<StringImpl>>(globalObject, options, Identifiers::calendarNameAtom(),
+        { { "auto"_s, "auto"_si }, { "always"_s, "always"_si }, { "never"_s, "never"_si }, { "critical"_s, "critical"_si } },
+        "calendarName must be \"auto\", \"always\", \"never\", or \"critical\""_s, "auto"_si);
 }
 
 // ToTemporalCalendarIdentifier ( temporalCalendarLike )
@@ -760,7 +760,7 @@ std::optional<TimeZone> toTemporalTimeZoneIdentifier(JSGlobalObject* globalObjec
 
 void throwTemporalError(JSGlobalObject* globalObject, ThrowScope& scope, const TemporalError& error)
 {
-    throwError(globalObject, scope, error.kind == TemporalErrorKind::RangeError ? ErrorType::RangeError : ErrorType::TypeError, error.message.impl());
+    throwError(globalObject, scope, error.kind == TemporalErrorKind::RangeError ? ErrorType::RangeError : ErrorType::TypeError, protect(error.message));
 }
 
 } // namespace JSC

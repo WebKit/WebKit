@@ -207,7 +207,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncStartOfDay, (JSGlobal
     auto sodResult = TemporalCore::getStartOfDay(zdt->timeZone(), date);
     RETURN_IF_EXCEPTION(scope, { });
     if (!sodResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, sodResult.error().message.impl());
+        throwRangeError(globalObject, scope, sodResult.error().message.get());
         return { };
     }
 
@@ -241,7 +241,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncWithPlainTime, (JSGlo
         auto sodResult = TemporalCore::getStartOfDay(zdt->timeZone(), date);
         RETURN_IF_EXCEPTION(scope, { });
         if (!sodResult) [[unlikely]] {
-            throwRangeError(globalObject, scope, sodResult.error().message.impl());
+            throwRangeError(globalObject, scope, sodResult.error().message.get());
             return { };
         }
         resultEpochNs = *sodResult;
@@ -253,7 +253,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncWithPlainTime, (JSGlo
         //                epochNs = ? GetEpochNanosecondsFor(timeZone, resultISODateTime, ~compatible~).
         auto epochNs = TemporalCore::getEpochNanosecondsFor(zdt->timeZone(), date, pt->plainTime(), TemporalDisambiguation::Compatible);
         if (!epochNs) [[unlikely]] {
-            throwRangeError(globalObject, scope, epochNs.error().message.impl());
+            throwRangeError(globalObject, scope, epochNs.error().message.get());
             return { };
         }
         resultEpochNs = *epochNs;
@@ -273,7 +273,7 @@ static EncodedJSValue addDurationToZonedDateTime(JSGlobalObject* globalObject, T
     // Steps 5-8: AddZonedDateTime(epochNs, timeZone, calendar, duration, overflow).
     auto addResult = TemporalCore::addZonedDateTime(zdt->exactTime(), zdt->timeZone(), duration, overflow, zdt->calendarID());
     if (!addResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, addResult.error().message.impl());
+        throwRangeError(globalObject, scope, addResult.error().message.get());
         return { };
     }
     // Step 9: Return ! CreateTemporalZonedDateTime(epochNanoseconds, timeZone, calendar).
@@ -493,7 +493,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncRound, (JSGlobalObjec
         auto startOfDayResult = TemporalCore::getStartOfDay(zdt->timeZone(), date);
         RETURN_IF_EXCEPTION(scope, { });
         if (!startOfDayResult) [[unlikely]] {
-            throwRangeError(globalObject, scope, startOfDayResult.error().message.impl());
+            throwRangeError(globalObject, scope, startOfDayResult.error().message.get());
             return { };
         }
         // Step 19.d: Assert: thisNs ≥ startNs.
@@ -501,7 +501,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncRound, (JSGlobalObjec
         auto nextDayStartResult = TemporalCore::getStartOfDay(zdt->timeZone(), nextDate);
         RETURN_IF_EXCEPTION(scope, { });
         if (!nextDayStartResult) [[unlikely]] {
-            throwRangeError(globalObject, scope, nextDayStartResult.error().message.impl());
+            throwRangeError(globalObject, scope, nextDayStartResult.error().message.get());
             return { };
         }
         Int128 startNs = startOfDayResult->epochNanoseconds();
@@ -530,7 +530,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncRound, (JSGlobalObjec
         Int128 incrementNs = unitLen * static_cast<Int128>(static_cast<int64_t>(roundingIncrement));
         auto curOffsetResult = TemporalCore::getOffsetNanosecondsFor(zdt->timeZone(), zdt->exactTime());
         if (!curOffsetResult) [[unlikely]] {
-            throwRangeError(globalObject, scope, curOffsetResult.error().message.impl());
+            throwRangeError(globalObject, scope, curOffsetResult.error().message.get());
             return { };
         }
         auto [roundedDate, roundedTime] = TemporalCore::roundISODateTime(date, time, incrementNs, smallestUnit, roundingMode);
@@ -568,7 +568,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncGetTimeZoneTransition
     // Step 4: If directionParam is undefined, throw TypeError.
     // Steps 5-6: String shorthand → synthetic object with "direction"; else GetOptionsObject.
     JSValue dirArg = callFrame->argument(0);
-    String dirStr;
+    RefPtr<StringImpl> dirStr;
     if (dirArg.isString()) {
         dirStr = asString(dirArg)->value(globalObject)->get();
         RETURN_IF_EXCEPTION(scope, { });
@@ -588,9 +588,9 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncGetTimeZoneTransition
     }
     // Step 7: Let direction be ? GetDirectionOption(directionParam).
     TransitionDirection direction;
-    if (dirStr == "next"_s)
+    if (equal(dirStr, "next"_s))
         direction = TransitionDirection::Next;
-    else if (dirStr == "previous"_s)
+    else if (equal(dirStr, "previous"_s))
         direction = TransitionDirection::Previous;
     else
         return throwVMRangeError(globalObject, scope, "direction must be \"next\" or \"previous\""_s);
@@ -599,7 +599,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncGetTimeZoneTransition
     // Steps 9-10: GetNamedTimeZoneNextTransition / GetNamedTimeZonePreviousTransition.
     auto transResult = TemporalCore::getTimeZoneTransition(zdt->timeZone(), zdt->exactTime(), direction);
     if (!transResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, transResult.error().message.impl());
+        throwRangeError(globalObject, scope, transResult.error().message.get());
         return { };
     }
 
@@ -852,7 +852,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToPlainDateTime, (JSG
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal-temporalzoneddatetimetostring
-static String temporalZonedDateTimeToString(JSGlobalObject* globalObject, const TemporalZonedDateTime* zdt,
+static RefPtr<StringImpl> temporalZonedDateTimeToString(JSGlobalObject* globalObject, const TemporalZonedDateTime* zdt,
     const PrecisionData& precision, RoundingMode roundingMode,
     StringView showOffset, // ~auto~ | ~never~
     StringView showTimeZone, // ~auto~ | ~never~ | ~critical~
@@ -876,7 +876,7 @@ static String temporalZonedDateTimeToString(JSGlobalObject* globalObject, const 
     // Step 7: Let offsetNanoseconds be GetOffsetNanosecondsFor(timeZone, epochNs).
     auto offsetOpt = TemporalCore::getOffsetNanosecondsFor(zdt->timeZone(), roundedExact);
     if (!offsetOpt) [[unlikely]] {
-        throwRangeError(globalObject, scope, offsetOpt.error().message.impl());
+        throwRangeError(globalObject, scope, offsetOpt.error().message.get());
         return { };
     }
 
@@ -916,12 +916,12 @@ static String temporalZonedDateTimeToString(JSGlobalObject* globalObject, const 
         if (showCalendar == "critical"_s)
             sb.append('!');
         sb.append("u-ca="_s);
-        sb.append(zdt->calendarId());
+        sb.append(TemporalCore::calendarIDToString(zdt->calendarID()));
         sb.append(']');
     }
 
     // Step 15: Return string-concatenation(dateTimeString, offsetString, timeZoneString, calendarString).
-    return sb.toString();
+    return sb.releaseStringImpl();
 }
 
 // temporal_rs: ZonedDateTime::to_ixdtf_string_with_provider (default precision)
@@ -939,9 +939,9 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToJSON, (JSGlobalObje
 
     // Step 3: Return TemporalZonedDateTimeToString(zonedDateTime, ~auto~, ~auto~, ~auto~, ~auto~).
     PrecisionData precision { { Precision::Auto, 0 }, TemporalUnit::Nanosecond, 1 };
-    String result = temporalZonedDateTimeToString(globalObject, zdt, precision, RoundingMode::Trunc, /* showOffset */ "auto"_s, /* showTimeZone */ "auto"_s, /* showCalendar */ "auto"_s, zdt->calendarID());
+    RefPtr<StringImpl> result = temporalZonedDateTimeToString(globalObject, zdt, precision, RoundingMode::Trunc, /* showOffset */ "auto"_s, /* showTimeZone */ "auto"_s, /* showCalendar */ "auto"_s, zdt->calendarID());
     RETURN_IF_EXCEPTION(scope, { });
-    return JSValue::encode(jsString(vm, result.releaseImpl()));
+    return JSValue::encode(jsString(vm, WTF::move(result)));
 }
 
 // temporal_rs: ZonedDateTime::to_ixdtf_string_with_provider
@@ -962,7 +962,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToString, (JSGlobalOb
 
     // Step 4: NOTE: The following steps read options in alphabetical order.
     // Step 5: Let showCalendar be ? GetTemporalShowCalendarNameOption(resolvedOptions).
-    String calendarOpt = options ? temporalShowCalendarName(globalObject, options) : "auto"_s;
+    RefPtr<StringImpl> calendarOpt = options ? temporalShowCalendarName(globalObject, options) : "auto"_si;
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 6: fractionalSecondDigits (read before smallestUnit per spec alphabetical order).
@@ -970,7 +970,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToString, (JSGlobalOb
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 7: Let showOffset be ? GetTemporalShowOffsetOption(resolvedOptions).
-    String offsetOpt = "auto"_s;
+    RefPtr<StringImpl> offsetOpt = "auto"_si;
     if (options) {
         offsetOpt = intlStringOption(globalObject, options, Identifiers::offsetAtom(),
             { "auto"_s, "never"_s }, "offset must be \"auto\" or \"never\""_s, "auto"_s);
@@ -986,7 +986,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToString, (JSGlobalOb
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 10: Let showTimeZone be ? GetTemporalShowTimeZoneNameOption(resolvedOptions).
-    String tzNameOpt = "auto"_s;
+    RefPtr<StringImpl> tzNameOpt = "auto"_si;
     if (options) {
         tzNameOpt = intlStringOption(globalObject, options, Identifiers::timeZoneNameAtom(),
             { "auto"_s, "never"_s, "critical"_s }, "timeZoneName must be \"auto\", \"never\", or \"critical\""_s, "auto"_s);
@@ -1007,10 +1007,10 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToString, (JSGlobalOb
     auto precision = toSecondsStringPrecisionRecord(smallestUnit, digits);
 
     // Step 14: Return TemporalZonedDateTimeToString(zonedDateTime, precision, showCalendar, showTimeZone, showOffset, ...).
-    String result = temporalZonedDateTimeToString(globalObject, zdt, precision, roundingMode,
+    RefPtr<StringImpl> result = temporalZonedDateTimeToString(globalObject, zdt, precision, roundingMode,
         offsetOpt, tzNameOpt, calendarOpt, zdt->calendarID());
     RETURN_IF_EXCEPTION(scope, { });
-    return JSValue::encode(jsString(vm, result.releaseImpl()));
+    return JSValue::encode(jsString(vm, WTF::move(result)));
 }
 
 // https://tc39.es/proposal-temporal/#sup-temporal.zoneddatetime.prototype.tolocalestring
@@ -1035,7 +1035,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToLocaleString, (JSGl
 
     // Step 4: If calendar ≠ "iso8601" and CalendarEquals(calendar, dateTimeFormat.[[Calendar]]) is false, throw RangeError.
     if (!TemporalCore::calendarIsISO(zdt->calendarID())
-        && !IntlDateTimeFormat::calendarMatchesICU(zdt->calendarId(), formatter->ensureCalendar()))
+        && !IntlDateTimeFormat::calendarMatchesICU(TemporalCore::calendarIDToString(zdt->calendarID()), protect(formatter->ensureCalendar())))
         return throwVMRangeError(globalObject, scope, "ZonedDateTime calendar does not match locale calendar"_s);
 
     // Steps 5-6: instant = ! CreateTemporalInstant(epochNanoseconds); Return ? FormatDateTime(dateTimeFormat, instant).
@@ -1085,7 +1085,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterTimeZoneId, (JSGlob
     if (!zdt) [[unlikely]]
         return throwVMTypeError(globalObject, scope, "Temporal.ZonedDateTime.prototype.timeZoneId called on value that's not a ZonedDateTime"_s);
 
-    return JSValue::encode(jsString(vm, zdt->timeZoneId().impl()));
+    return JSValue::encode(jsString(vm, zdt->timeZoneId()));
 }
 
 // https://tc39.es/proposal-temporal/#sec-get-temporal.zoneddatetime.prototype.calendarid
@@ -1098,7 +1098,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterCalendarId, (JSGlob
     if (!zdt) [[unlikely]]
         return throwVMTypeError(globalObject, scope, "Temporal.ZonedDateTime.prototype.calendarId called on value that's not a ZonedDateTime"_s);
 
-    return JSValue::encode(jsString(vm, zdt->calendarId().impl()));
+    return JSValue::encode(jsString(vm, zdt->calendarId()));
 }
 
 // https://tc39.es/proposal-temporal/#sec-get-temporal.zoneddatetime.prototype.offsetnanoseconds
@@ -1135,7 +1135,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterOffset, (JSGlobalOb
     RETURN_IF_EXCEPTION(scope, { });
     ASSERT(offsetOpt);
     // Step 4: Return FormatUTCOffsetNanoseconds(offsetNanoseconds).
-    return JSValue::encode(jsString(vm, ISO8601::formatTimeZoneOffsetString(*offsetOpt).impl()));
+    return JSValue::encode(jsString(vm, ISO8601::formatTimeZoneOffsetString(*offsetOpt)));
 }
 
 // https://tc39.es/proposal-temporal/#sec-get-temporal.zoneddatetime.prototype.year
@@ -1156,7 +1156,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterYear, (JSGlobalObje
     if (!TemporalCore::calendarIsISO(zdt->calendarID())) {
         auto result = TemporalCore::calendarYear(zdt->calendarID(), date);
         if (!result) [[unlikely]]
-            return throwVMRangeError(globalObject, scope, result.error().message.impl());
+            return throwVMRangeError(globalObject, scope, result.error().message.get());
         return JSValue::encode(jsNumber(*result));
     }
     return JSValue::encode(jsNumber(date.year()));
@@ -1180,7 +1180,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterMonth, (JSGlobalObj
     if (!TemporalCore::calendarIsISO(zdt->calendarID())) {
         auto result = TemporalCore::calendarMonth(zdt->calendarID(), date);
         if (!result) [[unlikely]]
-            return throwVMRangeError(globalObject, scope, result.error().message.impl());
+            return throwVMRangeError(globalObject, scope, result.error().message.get());
         return JSValue::encode(jsNumber(*result));
     }
     return JSValue::encode(jsNumber(date.month()));
@@ -1204,10 +1204,10 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterMonthCode, (JSGloba
     if (!TemporalCore::calendarIsISO(zdt->calendarID())) {
         auto result = TemporalCore::calendarMonthCode(zdt->calendarID(), date);
         if (!result) [[unlikely]]
-            return throwVMRangeError(globalObject, scope, result.error().message.impl());
-        return JSValue::encode(jsNontrivialString(vm, result->impl()));
+            return throwVMRangeError(globalObject, scope, result.error().message.get());
+        return JSValue::encode(jsNontrivialString(vm, WTF::move(*result)));
     }
-    return JSValue::encode(jsNontrivialString(vm, ISO8601::monthCode(date.month()).impl()));
+    return JSValue::encode(jsNontrivialString(vm, ISO8601::monthCode(date.month())));
 }
 
 // https://tc39.es/proposal-temporal/#sec-get-temporal.zoneddatetime.prototype.day
@@ -1228,7 +1228,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterDay, (JSGlobalObjec
     if (!TemporalCore::calendarIsISO(zdt->calendarID())) {
         auto result = TemporalCore::calendarDay(zdt->calendarID(), date);
         if (!result) [[unlikely]]
-            return throwVMRangeError(globalObject, scope, result.error().message.impl());
+            return throwVMRangeError(globalObject, scope, result.error().message.get());
         return JSValue::encode(jsNumber(*result));
     }
     return JSValue::encode(jsNumber(date.day()));
@@ -1369,7 +1369,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterDayOfYear, (JSGloba
     // Step 4: Return 𝔽(CalendarISOToDate(calendar, isoDateTime.[[ISODate]]).[[DayOfYear]]).
     auto result = TemporalCore::calendarDayOfYear(zdt->calendarID(), date);
     if (!result) [[unlikely]]
-        return throwVMRangeError(globalObject, scope, result.error().message.impl());
+        return throwVMRangeError(globalObject, scope, result.error().message.get());
     return JSValue::encode(jsNumber(*result));
 }
 
@@ -1437,7 +1437,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterHoursInDay, (JSGlob
     auto startOfDayResult = TemporalCore::getStartOfDay(zdt->timeZone(), date);
     RETURN_IF_EXCEPTION(scope, { });
     if (!startOfDayResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, startOfDayResult.error().message.impl());
+        throwRangeError(globalObject, scope, startOfDayResult.error().message.get());
         return { };
     }
 
@@ -1445,7 +1445,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterHoursInDay, (JSGlob
     auto startOfNextDayResult = TemporalCore::getStartOfDay(zdt->timeZone(), tomorrow);
     RETURN_IF_EXCEPTION(scope, { });
     if (!startOfNextDayResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, startOfNextDayResult.error().message.impl());
+        throwRangeError(globalObject, scope, startOfNextDayResult.error().message.get());
         return { };
     }
 
@@ -1491,7 +1491,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterDaysInMonth, (JSGlo
     if (!TemporalCore::calendarIsISO(zdt->calendarID())) {
         auto result = TemporalCore::calendarDaysInMonth(zdt->calendarID(), date);
         if (!result) [[unlikely]]
-            return throwVMRangeError(globalObject, scope, result.error().message.impl());
+            return throwVMRangeError(globalObject, scope, result.error().message.get());
         return JSValue::encode(jsNumber(*result));
     }
     return JSValue::encode(jsNumber(ISO8601::daysInMonth(date.year(), date.month())));
@@ -1515,7 +1515,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterDaysInYear, (JSGlob
     if (!TemporalCore::calendarIsISO(zdt->calendarID())) {
         auto result = TemporalCore::calendarDaysInYear(zdt->calendarID(), date);
         if (!result) [[unlikely]]
-            return throwVMRangeError(globalObject, scope, result.error().message.impl());
+            return throwVMRangeError(globalObject, scope, result.error().message.get());
         return JSValue::encode(jsNumber(*result));
     }
     return JSValue::encode(jsNumber(isLeapYear(date.year()) ? 366 : 365));
@@ -1538,7 +1538,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterMonthsInYear, (JSGl
         // Step 4: Return ? CalendarMonthsInYear(calendar, isoDateTime.[[ISODate]]).
         auto result = TemporalCore::calendarMonthsInYear(zdt->calendarID(), date);
         if (!result) [[unlikely]]
-            return throwVMRangeError(globalObject, scope, result.error().message.impl());
+            return throwVMRangeError(globalObject, scope, result.error().message.get());
         return JSValue::encode(jsNumber(*result));
     }
     // ISO calendar: always 12 months per year (spec Step 4's CalendarMonthsInYear returns 12 for iso8601).
@@ -1563,7 +1563,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterInLeapYear, (JSGlob
     if (!TemporalCore::calendarIsISO(zdt->calendarID())) {
         auto result = TemporalCore::calendarInLeapYear(zdt->calendarID(), date);
         if (!result) [[unlikely]]
-            return throwVMRangeError(globalObject, scope, result.error().message.impl());
+            return throwVMRangeError(globalObject, scope, result.error().message.get());
         return JSValue::encode(jsBoolean(*result));
     }
     return JSValue::encode(jsBoolean(isLeapYear(date.year())));
@@ -1585,10 +1585,10 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterEra, (JSGlobalObjec
     // Step 4: Return ? CalendarEra(calendar, isoDateTime.[[ISODate]]).
     auto result = TemporalCore::calendarEra(zdt->calendarID(), date);
     if (!result) [[unlikely]]
-        return throwVMRangeError(globalObject, scope, result.error().message.impl());
+        return throwVMRangeError(globalObject, scope, result.error().message.get());
     if (!*result)
         return JSValue::encode(jsUndefined());
-    return JSValue::encode(jsString(vm, (**result).impl()));
+    return JSValue::encode(jsString(vm, WTF::move(*result)));
 }
 
 // https://tc39.es/proposal-temporal/#sec-get-temporal.zoneddatetime.prototype.erayear
@@ -1608,7 +1608,7 @@ JSC_DEFINE_CUSTOM_GETTER(temporalZonedDateTimePrototypeGetterEraYear, (JSGlobalO
     // Step 4: result = CalendarISOToDate(calendar, isoDate).[[EraYear]].
     auto result = TemporalCore::calendarEraYear(zdt->calendarID(), date);
     if (!result) [[unlikely]]
-        return throwVMRangeError(globalObject, scope, result.error().message.impl());
+        return throwVMRangeError(globalObject, scope, result.error().message.get());
     // Step 5: If result is undefined, return undefined.
     if (!*result)
         return JSValue::encode(jsUndefined());

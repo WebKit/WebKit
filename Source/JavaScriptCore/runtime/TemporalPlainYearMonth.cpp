@@ -102,12 +102,12 @@ TemporalPlainYearMonth* createTemporalYearMonth(JSGlobalObject* globalObject, IS
     return createTemporalYearMonthImpl<TemporalConstructTarget::NewTarget>(globalObject, WTF::move(plainDate), calendarID, newTarget);
 }
 
-String TemporalPlainYearMonth::toString() const
+RefPtr<StringImpl> TemporalPlainYearMonth::toString() const
 {
     return ISO8601::temporalYearMonthToString(m_plainYearMonth, "auto"_s, m_calendarID);
 }
 
-String TemporalPlainYearMonth::toString(JSGlobalObject* globalObject, JSValue optionsValue) const
+RefPtr<StringImpl> TemporalPlainYearMonth::toString(JSGlobalObject* globalObject, JSValue optionsValue) const
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -118,7 +118,7 @@ String TemporalPlainYearMonth::toString(JSGlobalObject* globalObject, JSValue op
     if (!options) [[likely]]
         return toString();
 
-    String calendarName = temporalShowCalendarName(globalObject, options);
+    RefPtr<StringImpl> calendarName = temporalShowCalendarName(globalObject, options);
     RETURN_IF_EXCEPTION(scope, { });
 
     return ISO8601::temporalYearMonthToString(m_plainYearMonth, calendarName, m_calendarID);
@@ -135,9 +135,9 @@ TemporalPlainYearMonth* TemporalPlainYearMonth::from(JSGlobalObject* globalObjec
 
     // Steps 2-3 reordered: String check first, Object check second. A value can't be both a String and
     // an Object, so the reorder is unobservable.
-    String string = item.getString(globalObject);
+    RefPtr<StringImpl> string = item.getString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    if (!string.isNull()) {
+    if (string) {
         // Step 4: result = ? ParseISODateTime(item, « TemporalYearMonthString »).
         auto dateTime = ISO8601::parseISODateTime(string, ISO8601::TemporalProduction::YearMonth);
         if (!dateTime) [[unlikely]] {
@@ -174,7 +174,7 @@ TemporalPlainYearMonth* TemporalPlainYearMonth::from(JSGlobalObject* globalObjec
 
         auto resolved = TemporalCore::plainYearMonthFromISODate(calendarId, plainDate);
         if (!resolved) [[unlikely]] {
-            throwRangeError(globalObject, scope, resolved.error().message.impl());
+            throwRangeError(globalObject, scope, resolved.error().message.get());
             return { };
         }
         RELEASE_AND_RETURN(scope, createTemporalYearMonth(globalObject, WTF::move(resolved->isoDate), resolved->calendarId));
@@ -227,9 +227,9 @@ TemporalPlainYearMonth* TemporalPlainYearMonth::from(JSGlobalObject* globalObjec
         auto resolved = TemporalCore::yearMonthFromFields(calendarId, fields, overflow);
         if (!resolved) [[unlikely]] {
             if (resolved.error().kind == TemporalErrorKind::TypeError)
-                throwTypeError(globalObject, scope, resolved.error().message.impl());
+                throwTypeError(globalObject, scope, resolved.error().message.get());
             else
-                throwRangeError(globalObject, scope, resolved.error().message.impl());
+                throwRangeError(globalObject, scope, resolved.error().message.get());
             return { };
         }
 

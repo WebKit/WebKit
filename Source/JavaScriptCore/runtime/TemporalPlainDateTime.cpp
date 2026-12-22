@@ -220,7 +220,7 @@ TemporalPlainDateTime* TemporalPlainDateTime::from(JSGlobalObject* globalObject,
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal.plaindatetime.prototype.tostring
-String TemporalPlainDateTime::toString(JSGlobalObject* globalObject, JSValue optionsValue) const
+RefPtr<StringImpl> TemporalPlainDateTime::toString(JSGlobalObject* globalObject, JSValue optionsValue) const
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -235,13 +235,13 @@ String TemporalPlainDateTime::toString(JSGlobalObject* globalObject, JSValue opt
         // Fast path: no options ⇒ Precision::Auto ⇒ RoundISODateTime is a no-op; Steps 12-14 collapse to ISODateTimeToString.
         auto base = toString();
         if (calendarID() != iso8601CalendarID())
-            return makeString(base, "[u-ca="_s, calendarIDAsString(), ']');
+            return makeString(base, "[u-ca="_s, TemporalCore::calendarIDToString(m_calendarID), ']').releaseImpl();
         return base;
     }
 
     // Step 4: NOTE: The following steps read options in alphabetical order.
     // Step 5: Let showCalendar be ? GetTemporalShowCalendarNameOption(resolvedOptions).
-    String calOpt = temporalShowCalendarName(globalObject, options);
+    RefPtr<StringImpl> calOpt = temporalShowCalendarName(globalObject, options);
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 6: Let digits be ? GetTemporalFractionalSecondDigitsOption(resolvedOptions).
@@ -273,15 +273,15 @@ String TemporalPlainDateTime::toString(JSGlobalObject* globalObject, JSValue opt
     // Fast path: Precision::Auto ⇒ increment=1ns ⇒ rounding is a no-op.
     if (std::get<0>(data.precision) == Precision::Auto) {
         auto base = toString();
-        auto calId = calendarIDAsString();
-        if (calOpt == "never"_s)
+        auto calId = TemporalCore::calendarIDToString(m_calendarID);
+        if (equal(calOpt, "never"_s))
             return base;
-        if (calOpt == "always"_s)
-            return makeString(base, "[u-ca="_s, calId, ']');
-        if (calOpt == "critical"_s)
-            return makeString(base, "[!u-ca="_s, calId, ']');
+        if (equal(calOpt, "always"_s))
+            return makeString(base, "[u-ca="_s, calId, ']').releaseImpl();
+        if (equal(calOpt, "critical"_s))
+            return makeString(base, "[!u-ca="_s, calId, ']').releaseImpl();
         if (calendarID() != iso8601CalendarID())
-            return makeString(base, "[u-ca="_s, calId, ']');
+            return makeString(base, "[u-ca="_s, calId, ']').releaseImpl();
         return base;
     }
 
@@ -300,15 +300,15 @@ String TemporalPlainDateTime::toString(JSGlobalObject* globalObject, JSValue opt
 
     // Step 14: Return ISODateTimeToString(result, plainDateTime.[[Calendar]], precision.[[Precision]], showCalendar).
     auto base = ISO8601::temporalDateTimeToString(roundedDate, roundedTime, data.precision);
-    auto calId = calendarIDAsString();
-    if (calOpt == "never"_s)
+    auto calId = TemporalCore::calendarIDToString(m_calendarID);
+    if (equal(calOpt, "never"_s))
         return base;
-    if (calOpt == "always"_s)
-        return makeString(base, "[u-ca="_s, calId, ']');
-    if (calOpt == "critical"_s)
-        return makeString(base, "[!u-ca="_s, calId, ']');
+    if (equal(calOpt, "always"_s))
+        return makeString(base, "[u-ca="_s, calId, ']').releaseImpl();
+    if (equal(calOpt, "critical"_s))
+        return makeString(base, "[!u-ca="_s, calId, ']').releaseImpl();
     if (calendarID() != iso8601CalendarID())
-        return makeString(base, "[u-ca="_s, calId, ']');
+        return makeString(base, "[u-ca="_s, calId, ']').releaseImpl();
     return base;
 }
 

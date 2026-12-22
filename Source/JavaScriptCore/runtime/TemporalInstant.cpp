@@ -111,10 +111,10 @@ std::optional<ISO8601::ExactTime> bigIntValueToExactTime(JSGlobalObject* globalO
     ISO8601::ExactTime exactTime { total * (bigint->sign() ? -1 : 1) };
 
     if (bigIntTooLong || !exactTime.isValid()) {
-        String argAsString = bigint->toString(globalObject, 10);
+        RefPtr<StringImpl> argAsString = bigint->toString(globalObject, 10).releaseImpl();
         if (scope.exception()) {
             TRY_CLEAR_EXCEPTION(scope, std::nullopt);
-            argAsString = "The given number of"_s;
+            argAsString = "The given number of"_si;
         }
         throwRangeError(globalObject, scope, makeString(ellipsizeAt(100, argAsString), " epoch nanoseconds is outside of the supported range for "_s, typeName).impl());
         return std::nullopt;

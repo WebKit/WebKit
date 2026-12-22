@@ -54,23 +54,23 @@ public:
 
     DECLARE_VISIT_CHILDREN;
 
-    void initializeLocale(JSGlobalObject*, const String& tag, JSValue optionsValue);
+    void initializeLocale(JSGlobalObject*, StringImpl& tag, JSValue optionsValue);
     void initializeLocale(JSGlobalObject*, JSValue tagValue, JSValue optionsValue);
-    const String& maximal() LIFETIME_BOUND;
-    const String& minimal() LIFETIME_BOUND;
-    const String& toString() LIFETIME_BOUND;
-    const String& baseName() LIFETIME_BOUND;
-    const String& language() LIFETIME_BOUND;
-    const String& script() LIFETIME_BOUND;
-    const String& region() LIFETIME_BOUND;
-    const String& variants() LIFETIME_BOUND;
+    StringImpl* maximal() LIFETIME_BOUND;
+    StringImpl* minimal() LIFETIME_BOUND;
+    StringImpl* toString() LIFETIME_BOUND;
+    StringImpl* baseName() LIFETIME_BOUND;
+    StringImpl* language() LIFETIME_BOUND;
+    StringImpl* script() LIFETIME_BOUND;
+    StringImpl* region() LIFETIME_BOUND;
+    StringImpl* variants() LIFETIME_BOUND;
 
-    const String& calendar();
-    const String& caseFirst();
-    const String& collation();
-    const String& firstDayOfWeek();
-    const String& hourCycle();
-    const String& numberingSystem();
+    StringImpl* calendar() LIFETIME_BOUND;
+    StringImpl* caseFirst() LIFETIME_BOUND;
+    StringImpl* collation() LIFETIME_BOUND;
+    StringImpl* firstDayOfWeek() LIFETIME_BOUND;
+    StringImpl* hourCycle() LIFETIME_BOUND;
+    StringImpl* numberingSystem() LIFETIME_BOUND;
     TriState numeric();
 
     JSArray* calendars(JSGlobalObject*);
@@ -85,25 +85,26 @@ private:
     IntlLocale(VM&, Structure*);
     DECLARE_DEFAULT_FINISH_CREATION;
 
-    String keywordValue(ASCIILiteral, bool isBoolean = false) const;
+    RefPtr<StringImpl> keywordValue(ASCIILiteral, bool isBoolean = false) const;
 
     ASCIICString m_localeID;
 
-    String m_maximal;
-    String m_minimal;
-    String m_fullString;
-    String m_baseName;
-    String m_language;
-    String m_script;
-    String m_region;
-    String m_variants;
-    String m_nonUnicodeExtensions;
-    std::optional<String> m_calendar;
-    std::optional<String> m_caseFirst;
-    std::optional<String> m_collation;
-    std::optional<String> m_firstDayOfWeek;
-    std::optional<String> m_hourCycle;
-    std::optional<String> m_numberingSystem;
+    RefPtr<StringImpl> m_maximal;
+    RefPtr<StringImpl> m_minimal;
+    RefPtr<StringImpl> m_fullString;
+    RefPtr<StringImpl> m_baseName;
+    RefPtr<StringImpl> m_language;
+    RefPtr<StringImpl> m_script;
+    RefPtr<StringImpl> m_region;
+    RefPtr<StringImpl> m_variants;
+    RefPtr<StringImpl> m_nonUnicodeExtensions;
+    // std::nullopt until computed; nullptr if the locale has no such keyword.
+    std::optional<RefPtr<StringImpl>> m_calendar;
+    std::optional<RefPtr<StringImpl>> m_caseFirst;
+    std::optional<RefPtr<StringImpl>> m_collation;
+    std::optional<RefPtr<StringImpl>> m_firstDayOfWeek;
+    std::optional<RefPtr<StringImpl>> m_hourCycle;
+    std::optional<RefPtr<StringImpl>> m_numberingSystem;
     TriState m_numeric { TriState::Indeterminate };
 };
 

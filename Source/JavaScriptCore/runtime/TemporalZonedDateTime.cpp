@@ -110,9 +110,9 @@ std::optional<int64_t> TemporalZonedDateTime::getOffsetNanoseconds(JSGlobalObjec
     auto result = TemporalCore::getOffsetNanosecondsFor(m_timeZone, exactTime());
     if (!result) [[unlikely]] {
         if (result.error().kind == TemporalErrorKind::RangeError)
-            throwRangeError(globalObject, scope, result.error().message.impl());
+            throwRangeError(globalObject, scope, result.error().message.get());
         else
-            throwTypeError(globalObject, scope, result.error().message.impl());
+            throwTypeError(globalObject, scope, result.error().message.get());
         return std::nullopt;
     }
     return *result;
@@ -127,9 +127,9 @@ ISO8601::PlainDateTime TemporalZonedDateTime::getLocalDateTime(JSGlobalObject* g
     auto result = TemporalCore::getISODateTimeFor(m_timeZone, exactTime());
     if (!result) [[unlikely]] {
         if (result.error().kind == TemporalErrorKind::RangeError)
-            throwRangeError(globalObject, scope, result.error().message.impl());
+            throwRangeError(globalObject, scope, result.error().message.get());
         else
-            throwTypeError(globalObject, scope, result.error().message.impl());
+            throwTypeError(globalObject, scope, result.error().message.get());
         return { };
     }
     return *result;
@@ -403,7 +403,7 @@ TemporalZonedDateTime* TemporalZonedDateTime::from(JSGlobalObject* globalObject,
         args->offsetBehaviour, args->offsetOpt, args->inlineOffsetNs,
         args->matchBehaviour, args->timeZone, args->disambiguation);
     if (!exactTimeResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, exactTimeResult.error().message.impl());
+        throwRangeError(globalObject, scope, exactTimeResult.error().message.get());
         return nullptr;
     }
 
@@ -426,7 +426,7 @@ std::optional<ISO8601::ExactTime> TemporalZonedDateTime::getEpochNanosecondsFor(
     // Step 2: Return ? DisambiguatePossibleEpochNanoseconds(possibleEpochNs, ..., disambiguation).
     auto result = TemporalCore::getEpochNanosecondsFor(timeZone, date, time, disambiguation);
     if (!result) [[unlikely]] {
-        throwRangeError(globalObject, scope, result.error().message.impl());
+        throwRangeError(globalObject, scope, result.error().message.get());
         return std::nullopt;
     }
     return *result;

@@ -194,7 +194,7 @@ ISO8601::Duration TemporalDuration::toTemporalDurationRecord(JSGlobalObject* glo
     }
 
     // Step 2.b: Return ? ParseTemporalDurationString(item).
-    String string = itemValue.toWTFString(globalObject);
+    RefPtr<StringImpl> string = itemValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
 
     auto parsed = ISO8601::parseDuration(string);
@@ -231,7 +231,7 @@ static Int128 add24HourDaysToTimeDuration(JSGlobalObject* globalObject, Int128 d
     if (!result) {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message.impl());
+        throwRangeError(globalObject, scope, result.error().message.get());
         return { };
     }
     return *result;
@@ -282,7 +282,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
 
     // Steps 3-4: offsetBehaviour = ~option~; matchBehaviour = ~match-exactly~.
     RelativeToParts parts;
-    String string; // Set by step 6 only; used for its error messages.
+    RefPtr<StringImpl> string; // Set by step 6 only; used for its error messages.
 
     // Step 5: If value is an Object, then
     if (relativeToValue.isObject()) {
@@ -385,7 +385,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
     if (!parts.timeZone) {
         // CreateTemporalDate Step 1. Step 5.f already made the identical check via CalendarDateFromFields Step 3, so only a step 6 string can reach the throw.
         if (!ISO8601::isDateTimeWithinLimits(parts.isoDate.year(), parts.isoDate.month(), parts.isoDate.day(), 12, 0, 0, 0, 0, 0)) [[unlikely]] {
-            ASSERT(!string.isNull());
+            ASSERT(string);
             throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(200, string), "' is outside the representable range for a relativeTo parameter"_s).impl());
             return { };
         }
@@ -401,7 +401,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
         useStartOfDay, parts.offsetBehaviour, TemporalOffsetDisambiguation::Reject, offsetNs,
         parts.matchBehaviour, *parts.timeZone, TemporalDisambiguation::Compatible);
     if (!epochNsResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, epochNsResult.error().message.impl());
+        throwRangeError(globalObject, scope, epochNsResult.error().message.get());
         return { };
     }
 
@@ -453,12 +453,12 @@ JSValue TemporalDuration::compare(JSGlobalObject* globalObject, JSValue valueOne
         auto startExact = zdt->exactTime();
         auto endTime1 = TemporalCore::addZonedDateTime(startExact, zdt->timeZone(), one, TemporalOverflow::Constrain, zdt->calendarID());
         if (!endTime1) [[unlikely]] {
-            throwRangeError(globalObject, scope, endTime1.error().message.impl());
+            throwRangeError(globalObject, scope, endTime1.error().message.get());
             return { };
         }
         auto endTime2 = TemporalCore::addZonedDateTime(startExact, zdt->timeZone(), two, TemporalOverflow::Constrain, zdt->calendarID());
         if (!endTime2) [[unlikely]] {
-            throwRangeError(globalObject, scope, endTime2.error().message.impl());
+            throwRangeError(globalObject, scope, endTime2.error().message.get());
             return { };
         }
         Int128 ns1 = endTime1->epochNanoseconds();
@@ -529,7 +529,7 @@ ISO8601::InternalDuration TemporalDuration::toInternalDurationRecordWith24HourDa
     if (!result) {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message.impl());
+        throwRangeError(globalObject, scope, result.error().message.get());
         return { };
     }
     return *result;
@@ -542,7 +542,7 @@ ISO8601::Duration TemporalDuration::toDateDurationRecordWithoutTime(JSGlobalObje
     if (!result) {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
-        throwRangeError(globalObject, scope, result.error().message.impl());
+        throwRangeError(globalObject, scope, result.error().message.get());
         return { };
     }
     return *result;
@@ -676,7 +676,7 @@ static std::optional<ZonedRelativeEndpoints> computeZonedRelativeEndpoints(JSGlo
     auto& tz = zdt->timeZone();
     auto endExactResult = TemporalCore::addZonedDateTime(startExact, tz, duration, TemporalOverflow::Constrain, zdt->calendarID());
     if (!endExactResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, endExactResult.error().message.impl());
+        throwRangeError(globalObject, scope, endExactResult.error().message.get());
         return std::nullopt;
     }
     auto endExact = *endExactResult;
@@ -704,7 +704,7 @@ static std::optional<double> differenceZonedDateTimeWithTotal(JSGlobalObject* gl
     // Step 3: dateTime = GetISODateTimeFor(tz, nsA).
     auto isoDTResult = TemporalCore::getISODateTimeFor(tz, endpoints.startExact);
     if (!isoDTResult) [[unlikely]] {
-        throwRangeError(globalObject, scope, isoDTResult.error().message.impl());
+        throwRangeError(globalObject, scope, isoDTResult.error().message.get());
         return std::nullopt;
     }
     auto [startDate, startTime] = *isoDTResult;
@@ -982,7 +982,7 @@ double TemporalDuration::total(JSGlobalObject* globalObject, JSValue optionsValu
     // Steps 1-2: branding done by caller.
     // Steps 3-7: totalOf may be a String (treated as { unit }) or an options object.
     JSObject* options = nullptr;
-    String unitString;
+    RefPtr<StringImpl> unitString;
     if (optionsValue.isString()) {
         unitString = optionsValue.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, 0);
@@ -1055,7 +1055,7 @@ double TemporalDuration::total(JSGlobalObject* globalObject, JSValue optionsValu
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal.duration.prototype.tostring
-String TemporalDuration::toString(JSGlobalObject* globalObject, JSValue optionsValue) const
+RefPtr<StringImpl> TemporalDuration::toString(JSGlobalObject* globalObject, JSValue optionsValue) const
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -1142,7 +1142,7 @@ static void appendInteger(JSGlobalObject* globalObject, StringBuilder& builder, 
     auto* bigint = JSBigInt::createFrom(globalObject, absValue);
     RETURN_IF_EXCEPTION(scope, void());
 
-    String string = bigint->toString(globalObject, 10);
+    RefPtr<StringImpl> string = bigint->toString(globalObject, 10).releaseImpl();
     RETURN_IF_EXCEPTION(scope, void());
 
     builder.append(string);
@@ -1150,7 +1150,7 @@ static void appendInteger(JSGlobalObject* globalObject, StringBuilder& builder, 
 
 // TemporalDurationToString ( years, months, weeks, days, hours, minutes, seconds, milliseconds, microseconds, nanoseconds, precision )
 // https://tc39.es/proposal-temporal/#sec-temporal-temporaldurationtostring
-String TemporalDuration::toString(JSGlobalObject* globalObject, const ISO8601::Duration& duration, std::tuple<Precision, unsigned> precision)
+RefPtr<StringImpl> TemporalDuration::toString(JSGlobalObject* globalObject, const ISO8601::Duration& duration, std::tuple<Precision, unsigned> precision)
 {
     ASSERT(std::get<0>(precision) == Precision::Auto || std::get<1>(precision) < 10);
 
@@ -1187,7 +1187,7 @@ String TemporalDuration::toString(JSGlobalObject* globalObject, const ISO8601::D
     auto secondsDuration = TemporalCore::timeDurationFromComponents(0, 0, duration.seconds(), duration.milliseconds(), static_cast<double>(duration.microseconds()), static_cast<double>(duration.nanoseconds()));
 
     if (!duration.hours() && !duration.minutes() && !secondsDuration && sign && std::get<0>(precision) == Precision::Auto)
-        return builder.toString();
+        return builder.releaseStringImpl();
 
     builder.append('T');
     if (duration.hours()) {
@@ -1212,7 +1212,7 @@ String TemporalDuration::toString(JSGlobalObject* globalObject, const ISO8601::D
         builder.append('S');
     }
 
-    return builder.toString();
+    return builder.releaseStringImpl();
 }
 
 } // namespace JSC

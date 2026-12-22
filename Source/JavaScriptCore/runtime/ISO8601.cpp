@@ -1522,7 +1522,7 @@ uint8_t daysInMonth(uint8_t month)
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal-formattimezoneoffsetstring
-String formatTimeZoneOffsetString(int64_t offset)
+RefPtr<StringImpl> formatTimeZoneOffsetString(int64_t offset)
 {
     bool negative = false;
     if (offset < 0) {
@@ -1550,19 +1550,19 @@ String formatTimeZoneOffsetString(int64_t offset)
             fraction.shrink(validLength.value());
         else
             fraction.clear();
-        return makeString(negative ? '-' : '+', pad('0', 2, hours), ':', pad('0', 2, minutes), ':', pad('0', 2, seconds), '.', pad('0', paddingLength, emptyString()), fraction);
+        return makeString(negative ? '-' : '+', pad('0', 2, hours), ':', pad('0', 2, minutes), ':', pad('0', 2, seconds), '.', pad('0', paddingLength, emptyString()), fraction).releaseImpl();
     }
     if (seconds)
-        return makeString(negative ? '-' : '+', pad('0', 2, hours), ':', pad('0', 2, minutes), ':', pad('0', 2, seconds));
-    return makeString(negative ? '-' : '+', pad('0', 2, hours), ':', pad('0', 2, minutes));
+        return makeString(negative ? '-' : '+', pad('0', 2, hours), ':', pad('0', 2, minutes), ':', pad('0', 2, seconds)).releaseImpl();
+    return makeString(negative ? '-' : '+', pad('0', 2, hours), ':', pad('0', 2, minutes)).releaseImpl();
 }
 
-String temporalTimeToString(PlainTime plainTime, std::tuple<Precision, unsigned> precision)
+RefPtr<StringImpl> temporalTimeToString(PlainTime plainTime, std::tuple<Precision, unsigned> precision)
 {
     auto [precisionType, precisionValue] = precision;
     ASSERT(precisionType == Precision::Auto || precisionValue < 10);
     if (precisionType == Precision::Minute)
-        return makeString(pad('0', 2, plainTime.hour()), ':', pad('0', 2, plainTime.minute()));
+        return makeString(pad('0', 2, plainTime.hour()), ':', pad('0', 2, plainTime.minute())).releaseImpl();
 
     int64_t milliseconds = plainTime.millisecond();
     int64_t microseconds = plainTime.microsecond();
@@ -1570,7 +1570,7 @@ String temporalTimeToString(PlainTime plainTime, std::tuple<Precision, unsigned>
     int64_t fractionNanoseconds = milliseconds * nsPerMillisecond + microseconds * nsPerMicrosecond + nanoseconds;
     if (precisionType == Precision::Auto) {
         if (!fractionNanoseconds)
-            return makeString(pad('0', 2, plainTime.hour()), ':', pad('0', 2, plainTime.minute()), ':', pad('0', 2, plainTime.second()));
+            return makeString(pad('0', 2, plainTime.hour()), ':', pad('0', 2, plainTime.minute()), ':', pad('0', 2, plainTime.second())).releaseImpl();
         auto fraction = numberToStringUnsigned<Vector<Latin1Character, 9>>(static_cast<uint64_t>(fractionNanoseconds));
         unsigned paddingLength = 9 - fraction.size();
         unsigned index = fraction.size();
@@ -1585,24 +1585,24 @@ String temporalTimeToString(PlainTime plainTime, std::tuple<Precision, unsigned>
             fraction.shrink(validLength.value());
         else
             fraction.clear();
-        return makeString(pad('0', 2, plainTime.hour()), ':', pad('0', 2, plainTime.minute()), ':', pad('0', 2, plainTime.second()), '.', pad('0', paddingLength, emptyString()), fraction);
+        return makeString(pad('0', 2, plainTime.hour()), ':', pad('0', 2, plainTime.minute()), ':', pad('0', 2, plainTime.second()), '.', pad('0', paddingLength, emptyString()), fraction).releaseImpl();
     }
     if (!precisionValue)
-        return makeString(pad('0', 2, plainTime.hour()), ':', pad('0', 2, plainTime.minute()), ':', pad('0', 2, plainTime.second()));
+        return makeString(pad('0', 2, plainTime.hour()), ':', pad('0', 2, plainTime.minute()), ':', pad('0', 2, plainTime.second())).releaseImpl();
     auto fraction = numberToStringUnsigned<Vector<Latin1Character, 9>>(static_cast<uint64_t>(fractionNanoseconds));
     unsigned paddingLength = 9 - fraction.size();
     paddingLength = std::min(paddingLength, precisionValue);
     precisionValue -= paddingLength;
     fraction.resize(precisionValue);
-    return makeString(pad('0', 2, plainTime.hour()), ':', pad('0', 2, plainTime.minute()), ':', pad('0', 2, plainTime.second()), '.', pad('0', paddingLength, emptyString()), fraction);
+    return makeString(pad('0', 2, plainTime.hour()), ':', pad('0', 2, plainTime.minute()), ':', pad('0', 2, plainTime.second()), '.', pad('0', paddingLength, emptyString()), fraction).releaseImpl();
 }
 
-static String temporalDateToString(int32_t year, int32_t month)
+static RefPtr<StringImpl> temporalDateToString(int32_t year, int32_t month)
 {
     // If we're printing a date, it should be within range
     ASSERT(isYearWithinLimits(year));
 
-    String prefix;
+    ASCIILiteral prefix = ""_s;
     auto yearDigits = 4;
     if (year < 0 || year > 9999) {
         prefix = year < 0 ? "-"_s : "+"_s;
@@ -1610,27 +1610,27 @@ static String temporalDateToString(int32_t year, int32_t month)
         year = std::abs(year);
     }
 
-    return makeString(prefix, pad('0', yearDigits, year), '-', pad('0', 2, month));
+    return makeString(prefix, pad('0', yearDigits, year), '-', pad('0', 2, month)).releaseImpl();
 }
 
-static String temporalDateToString(int32_t year, int32_t month, int32_t day)
+static RefPtr<StringImpl> temporalDateToString(int32_t year, int32_t month, int32_t day)
 {
     auto first = temporalDateToString(year, month);
-    return makeString(first, '-', pad('0', 2, day));
+    return makeString(first, '-', pad('0', 2, day)).releaseImpl();
 }
 
-String temporalDateTimeToString(PlainDate plainDate, PlainTime plainTime, std::tuple<Precision, unsigned> precision)
+RefPtr<StringImpl> temporalDateTimeToString(PlainDate plainDate, PlainTime plainTime, std::tuple<Precision, unsigned> precision)
 {
-    return makeString(temporalDateToString(plainDate), 'T', temporalTimeToString(plainTime, precision));
+    return makeString(temporalDateToString(plainDate), 'T', temporalTimeToString(plainTime, precision)).releaseImpl();
 }
 
-String temporalDateToString(PlainDate plainDate)
+RefPtr<StringImpl> temporalDateToString(PlainDate plainDate)
 {
     return temporalDateToString(plainDate.year(), plainDate.month(), plainDate.day());
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal-temporalyearmonthtostring
-String temporalYearMonthToString(PlainYearMonth plainYearMonth, StringView calendarName, unsigned calendarId)
+RefPtr<StringImpl> temporalYearMonthToString(PlainYearMonth plainYearMonth, StringView calendarName, unsigned calendarId)
 {
     auto calId = TemporalCore::calendarIDToString(calendarId);
     bool isNonISO = calendarId != iso8601CalendarID();
@@ -1640,36 +1640,36 @@ String temporalYearMonthToString(PlainYearMonth plainYearMonth, StringView calen
         return temporalDateToString(plainYearMonth.year(), plainYearMonth.month());
     }
     if (calendarName == "always"_s)
-        return makeString(temporalDateToString(plainYearMonth.isoPlainDate()), "[u-ca="_s, calId, ']');
+        return makeString(temporalDateToString(plainYearMonth.isoPlainDate()), "[u-ca="_s, calId, ']').releaseImpl();
     if (calendarName == "critical"_s)
-        return makeString(temporalDateToString(plainYearMonth.isoPlainDate()), "[!u-ca="_s, calId, ']');
+        return makeString(temporalDateToString(plainYearMonth.isoPlainDate()), "[!u-ca="_s, calId, ']').releaseImpl();
     if (isNonISO)
-        return makeString(temporalDateToString(plainYearMonth.isoPlainDate()), "[u-ca="_s, calId, ']');
+        return makeString(temporalDateToString(plainYearMonth.isoPlainDate()), "[u-ca="_s, calId, ']').releaseImpl();
     return temporalDateToString(plainYearMonth.year(), plainYearMonth.month());
 }
 
 // https://tc39.es/proposal-temporal/#sec-temporal-temporalmonthdaytostring
-String temporalMonthDayToString(PlainMonthDay plainMonthDay, StringView calendarName, unsigned calendarId)
+RefPtr<StringImpl> temporalMonthDayToString(PlainMonthDay plainMonthDay, StringView calendarName, unsigned calendarId)
 {
     auto calId = TemporalCore::calendarIDToString(calendarId);
     bool isNonISO = calendarId != iso8601CalendarID();
     if (calendarName == "never"_s) {
         if (isNonISO)
             return temporalDateToString(plainMonthDay.isoPlainDate());
-        return makeString(pad('0', 2, plainMonthDay.month()), '-', pad('0', 2, plainMonthDay.day()));
+        return makeString(pad('0', 2, plainMonthDay.month()), '-', pad('0', 2, plainMonthDay.day())).releaseImpl();
     }
     if (calendarName == "always"_s)
-        return makeString(temporalDateToString(plainMonthDay.isoPlainDate()), "[u-ca="_s, calId, ']');
+        return makeString(temporalDateToString(plainMonthDay.isoPlainDate()), "[u-ca="_s, calId, ']').releaseImpl();
     if (calendarName == "critical"_s)
-        return makeString(temporalDateToString(plainMonthDay.isoPlainDate()), "[!u-ca="_s, calId, ']');
+        return makeString(temporalDateToString(plainMonthDay.isoPlainDate()), "[!u-ca="_s, calId, ']').releaseImpl();
     if (isNonISO)
-        return makeString(temporalDateToString(plainMonthDay.isoPlainDate()), "[u-ca="_s, calId, ']');
-    return makeString(pad('0', 2, plainMonthDay.month()), '-', pad('0', 2, plainMonthDay.day()));
+        return makeString(temporalDateToString(plainMonthDay.isoPlainDate()), "[u-ca="_s, calId, ']').releaseImpl();
+    return makeString(pad('0', 2, plainMonthDay.month()), '-', pad('0', 2, plainMonthDay.day())).releaseImpl();
 }
 
-String monthCode(uint32_t month)
+RefPtr<StringImpl> monthCode(uint32_t month)
 {
-    return makeString('M', pad('0', 2, month));
+    return makeString('M', pad('0', 2, month)).releaseImpl();
 }
 
 // Parses the MonthCode grammar from https://tc39.es/proposal-temporal/#sec-temporal-parsemonthcode:

@@ -132,14 +132,14 @@ TemporalResult<void> nonISOResolveFields(CalendarID calendarId, CalendarFieldsIn
     bool needsDay = type == ResolveType::Date || type == ResolveType::MonthDay;
 
     bool hasEras = calendarHasEras(calendarId);
-    bool hasEraYearPair = fields.era.has_value() && fields.eraYear.has_value();
+    bool hasEraYearPair = fields.era && fields.eraYear.has_value();
 
     // Step 10: needsYear + year unset → require era+eraYear on an era-supporting calendar.
     if (needsYear && !fields.year) {
         if (!hasEras || !fields.era || !fields.eraYear) [[unlikely]]
             return makeUnexpected(typeError("year property must be present"_s));
     }
-    if (hasEras && fields.era.has_value() != fields.eraYear.has_value()) [[unlikely]]
+    if (hasEras && !!fields.era != fields.eraYear.has_value()) [[unlikely]]
         return makeUnexpected(typeError("era and eraYear must both be present or both absent"_s));
     // Step 12: needsDay + day unset.
     if (needsDay && !fields.day) [[unlikely]]
@@ -163,9 +163,9 @@ TemporalResult<void> nonISOResolveFields(CalendarID calendarId, CalendarFieldsIn
     //          then reconcile with fields.year and store the arithmetic year.
     if (hasEras && fields.era && fields.eraYear) {
         if (auto canonical = canonicalizeEraInCalendar(calendarId, StringView(*fields.era)))
-            fields.era = String(*canonical);
+            fields.era = StringImpl::create(*canonical);
         if (auto remapped = remapNonPositiveEraYear(calendarId, StringView(*fields.era), *fields.eraYear)) {
-            fields.era = String(remapped->first);
+            fields.era = StringImpl::create(remapped->first);
             fields.eraYear = remapped->second;
         }
         auto arithmeticYear = calendarDateArithmeticYearForEraYear(calendarId, StringView(*fields.era), *fields.eraYear);
@@ -176,7 +176,7 @@ TemporalResult<void> nonISOResolveFields(CalendarID calendarId, CalendarFieldsIn
         fields.year = *arithmeticYear;
     }
     // Steps 15-17: erase era + eraYear.
-    fields.era = std::nullopt;
+    fields.era = nullptr;
     fields.eraYear = std::nullopt;
 
     // Step 18: monthCode validation + resolve fields.[[Month]] from monthCode ordinal.
@@ -383,7 +383,7 @@ static TemporalResult<ISO8601::PlainDate> nonISOMonthDayToISOReferenceDate(Calen
         auto callerYearFields = isoToCalendarFields(calendarId, *inCallerYear);
         if (!callerYearFields)
             return makeUnexpected(callerYearFields.error());
-        if (callerYearFields->monthCode.isEmpty())
+        if (isEmpty(callerYearFields->monthCode))
             return makeUnexpected(rangeError(icuReadCalendarFailed));
         auto parsed = ISO8601::parseMonthCode(callerYearFields->monthCode);
         if (!parsed)
@@ -478,7 +478,7 @@ TemporalResult<CalendarFieldsIn> isoDateToFields(CalendarID calendarId, const IS
         return makeUnexpected(calendarDate.error());
 
     // Step 3: Set fields.[[MonthCode]] to calendarDate.[[MonthCode]].
-    if (!calendarDate->monthCode.isEmpty())
+    if (!isEmpty(calendarDate->monthCode))
         fields.monthCode = ISO8601::parseMonthCode(calendarDate->monthCode);
     // Step 4: If type is either ~month-day~ or ~date~, set fields.[[Day]] to calendarDate.[[Day]].
     if (type == ResolveType::MonthDay || type == ResolveType::Date)

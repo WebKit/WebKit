@@ -127,7 +127,7 @@ JSC_DEFINE_HOST_FUNCTION(intlLocalePrototypeFuncMaximize, (JSGlobalObject* globa
 
     IntlLocale* newLocale = IntlLocale::create(vm, globalObject->localeStructure());
     scope.release();
-    newLocale->initializeLocale(globalObject, locale->maximal(), jsUndefined());
+    newLocale->initializeLocale(globalObject, protect(*locale->maximal()), jsUndefined());
     return JSValue::encode(newLocale);
 }
 
@@ -143,7 +143,7 @@ JSC_DEFINE_HOST_FUNCTION(intlLocalePrototypeFuncMinimize, (JSGlobalObject* globa
 
     IntlLocale* newLocale = IntlLocale::create(vm, globalObject->localeStructure());
     scope.release();
-    newLocale->initializeLocale(globalObject, locale->minimal(), jsUndefined());
+    newLocale->initializeLocale(globalObject, protect(*locale->minimal()), jsUndefined());
     return JSValue::encode(newLocale);
 }
 
