@@ -2133,6 +2133,40 @@ void AXCoreObject::appendRadioButtonGroupMembers(AccessibilityChildrenVector& li
     linkedUIElements.appendVector(WTF::move(radioSiblings));
 }
 
+static std::optional<AXCoreObject::SetPosition> positionAmongListBoxOptions(const AXCoreObject& option)
+{
+    if (!option.hasElementName(ElementName::HTML_option))
+        return std::nullopt;
+
+    RefPtr listBox = option.parentObjectUnignored();
+    if (!listBox || !listBox->isListBox())
+        return std::nullopt;
+
+    // The labels of optgroups are items of the list box too, so only count the options when there are any.
+    AXCoreObject::SetPosition result;
+    bool hasGroupLabels = false;
+    auto items = listBox->unignoredChildren();
+    for (const auto& item : borrow(items)) {
+        if (!item->hasElementName(ElementName::HTML_option)) {
+            hasGroupLabels = true;
+            continue;
+        }
+        ++result.size;
+        if (item.ptr() == &option)
+            result.position = result.size;
+    }
+    if (!hasGroupLabels || !result.position)
+        return std::nullopt;
+    return result;
+}
+
+std::optional<AXCoreObject::SetPosition> AXCoreObject::implicitSetPosition() const
+{
+    if (isListBoxOption())
+        return positionAmongListBoxOptions(*this);
+    return std::nullopt;
+}
+
 AXCoreObject* AXCoreObject::roleSpecificUnignoredParent() const
 {
     // Some roles have a parent determined by structure rather than the nearest unignored ancestor:

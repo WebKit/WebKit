@@ -861,6 +861,12 @@ public:
     virtual bool supportsPosInSet() const = 0;
     virtual int setSize() const = 0;
     virtual int posInSet() const = 0;
+    struct SetPosition {
+        int position { 0 };
+        int size { 0 };
+    };
+    // The position used when the author doesn't specify aria-posinset and aria-setsize.
+    std::optional<SetPosition> implicitSetPosition() const;
 
     // ARIA drag and drop
     virtual bool supportsDropping() const = 0;

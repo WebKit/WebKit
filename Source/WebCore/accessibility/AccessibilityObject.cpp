@@ -82,6 +82,7 @@
 #include "HTMLInputElement.h"
 #include "HTMLModelElement.h"
 #include "HTMLNames.h"
+#include "HTMLOptGroupElement.h"
 #include "HTMLOptionElement.h"
 #include "HTMLParserIdioms.h"
 #include "HTMLSelectElement.h"
@@ -4001,16 +4002,21 @@ AccessibilityPopupValue AccessibilityObject::popupValue() const
 
 bool AccessibilityObject::supportsSetSize() const
 {
-    return hasAttribute(aria_setsizeAttr);
+    return hasAttribute(aria_setsizeAttr) || implicitSetPosition();
 }
 
 bool AccessibilityObject::supportsPosInSet() const
 {
-    return hasAttribute(aria_posinsetAttr);
+    return hasAttribute(aria_posinsetAttr) || implicitSetPosition();
 }
 
 int AccessibilityObject::setSize() const
 {
+    if (!hasAttribute(aria_setsizeAttr)) {
+        if (auto position = implicitSetPosition())
+            return position->size;
+    }
+
     // https://github.com/w3c/aria/pull/2341
     // When aria-setsize isn't a positive integer (greater than or equal to 1), its value should be indeterminate, i.e., -1.
     int setSize = integralAttribute(aria_setsizeAttr);
@@ -4019,6 +4025,11 @@ int AccessibilityObject::setSize() const
 
 int AccessibilityObject::posInSet() const
 {
+    if (!hasAttribute(aria_posinsetAttr)) {
+        if (auto position = implicitSetPosition())
+            return position->position;
+    }
+
     // https://github.com/w3c/aria/pull/2341
     // When aria-posinset isn't a positive integer (greater than or equal to 1), its value should be 1.
     return std::max(1, integralAttribute(aria_posinsetAttr));
@@ -4049,7 +4060,14 @@ String AccessibilityObject::extendedDescription() const
     if (!describedBy.isEmpty())
         return describedBy;
 
-    return getAttribute(HTMLNames::aria_descriptionAttr);
+    const auto& description = getAttribute(HTMLNames::aria_descriptionAttr);
+    if (!description.isEmpty() || role() != AccessibilityRole::ListBoxOption)
+        return description;
+
+    // The options of a list box are a flat list, so expose the label of the group an option belongs to.
+    RefPtr option = dynamicDowncast<HTMLOptionElement>(node());
+    RefPtr group = option ? dynamicDowncast<HTMLOptGroupElement>(option->parentNode()) : nullptr;
+    return group ? group->groupLabelText() : String();
 }
 
 bool AccessibilityObject::supportsPressed() const

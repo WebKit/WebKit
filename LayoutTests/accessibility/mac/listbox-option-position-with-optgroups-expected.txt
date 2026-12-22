@@ -1,0 +1,14 @@
+This test ensures that the options of a list box with optgroups expose their position among the options and the label of their group.
+
+apple: 1 of 5, custom content: description: Fruits
+banana: 2 of 5, custom content: description: Fruits
+carrot: 3 of 5, custom content: description: Vegetables
+celery: 4 of 5, custom content: description: Crunchy
+other: 5 of 5, custom content: none
+one: no position, custom content: none
+two: no position, custom content: none
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -1026,6 +1026,24 @@ std::optional<T> AXIsolatedObject::optionalAttributeValue(AXProperty property) c
     );
 }
 
+int AXIsolatedObject::setSize() const
+{
+    if (auto setSize = optionalAttributeValue<int>(AXProperty::SetSize))
+        return *setSize;
+    if (auto position = implicitSetPosition())
+        return position->size;
+    return 0;
+}
+
+int AXIsolatedObject::posInSet() const
+{
+    if (auto posInSet = optionalAttributeValue<int>(AXProperty::PosInSet))
+        return *posInSet;
+    if (auto position = implicitSetPosition())
+        return position->position;
+    return 0;
+}
+
 uint64_t AXIsolatedObject::uint64AttributeValue(AXProperty property) const
 {
     size_t index = indexOfProperty(property);

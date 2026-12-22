@@ -864,7 +864,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             properties.append({ AXProperty::NameAttribute, axObject.nameAttribute() });
             break;
         case AXProperty::PosInSet:
-            properties.append({ AXProperty::PosInSet, axObject.posInSet() });
+            properties.append({ AXProperty::PosInSet, axObject.hasAttribute(aria_posinsetAttr) ? axObject.posInSet() : 0 });
             break;
         case AXProperty::RemoteFramePlatformElement:
             properties.append({ AXProperty::RemoteFramePlatformElement, axObject.remoteFramePlatformElement() });
@@ -914,7 +914,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             properties.append({ AXProperty::SelectedTextRange, axObject.selectedTextRange() });
             break;
         case AXProperty::SetSize:
-            properties.append({ AXProperty::SetSize, axObject.setSize() });
+            properties.append({ AXProperty::SetSize, axObject.hasAttribute(aria_setsizeAttr) ? axObject.setSize() : 0 });
             break;
         case AXProperty::SortDirection:
             properties.append({ AXProperty::SortDirection, static_cast<int>(axObject.sortDirection()) });
@@ -2638,12 +2638,14 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
 
         if (object.supportsSetSize()) {
             setProperty(AXProperty::SupportsSetSize, true);
-            setProperty(AXProperty::SetSize, object.setSize());
+            if (object.hasAttribute(aria_setsizeAttr))
+                setProperty(AXProperty::SetSize, object.setSize());
         }
 
         if (object.supportsPosInSet()) {
             setProperty(AXProperty::SupportsPosInSet, true);
-            setProperty(AXProperty::PosInSet, object.posInSet());
+            if (object.hasAttribute(aria_posinsetAttr))
+                setProperty(AXProperty::PosInSet, object.posInSet());
         }
 
         if (object.supportsDatetimeAttribute())

@@ -1,0 +1,44 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<select id="grouped" size="8">
+    <optgroup label="Fruits">
+        <option id="apple">Apple</option>
+        <option id="banana">Banana</option>
+    </optgroup>
+    <optgroup label="Vegetables">
+        <option id="carrot">Carrot</option>
+        <option id="celery" aria-description="Crunchy">Celery</option>
+    </optgroup>
+    <option id="other">Other</option>
+</select>
+
+<select id="flat" size="3">
+    <option id="one">One</option>
+    <option id="two">Two</option>
+</select>
+
+<script>
+var output = "This test ensures that the options of a list box with optgroups expose their position among the options and the label of their group.\n\n";
+
+function dumpOption(id) {
+    const option = accessibilityController.accessibleElementById(id);
+    let position = "no position";
+    if (option.isAttributeSupported("AXARIAPosInSet") && option.isAttributeSupported("AXARIASetSize"))
+        position = `${option.numberAttributeValue("AXARIAPosInSet")} of ${option.numberAttributeValue("AXARIASetSize")}`;
+    return `${id}: ${position}, custom content: ${option.customContent || "none"}\n`;
+}
+
+if (window.accessibilityController) {
+    for (const id of ["apple", "banana", "carrot", "celery", "other", "one", "two"])
+        output += dumpOption(id);
+    debug(output);
+}
+</script>
+</body>
+</html>

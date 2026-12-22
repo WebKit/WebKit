@@ -345,8 +345,8 @@ private:
     String keyShortcuts() const final { return stringAttributeValue(AXProperty::KeyShortcuts); }
     bool supportsSetSize() const final { return boolAttributeValue(AXProperty::SupportsSetSize); }
     bool supportsPosInSet() const final { return boolAttributeValue(AXProperty::SupportsPosInSet); }
-    int setSize() const final { return intAttributeValue(AXProperty::SetSize); }
-    int posInSet() const final { return intAttributeValue(AXProperty::PosInSet); }
+    int setSize() const final;
+    int posInSet() const final;
     bool supportsDropping() const final { return boolAttributeValue(AXProperty::SupportsDropping); }
     bool supportsDragging() const final { return boolAttributeValue(AXProperty::SupportsDragging); }
     bool isGrabbed() final { return boolAttributeValue(AXProperty::IsGrabbed); }
