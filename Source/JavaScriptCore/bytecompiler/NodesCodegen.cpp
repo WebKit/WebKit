@@ -612,9 +612,9 @@ ArgumentListNode* ArrayNode::toArgumentList(ParserArena& parserArena, int startP
     ArgumentListNode* tail = nullptr;
     auto append = [&](ExpressionNode* value) {
         if (tail)
-            tail = new (parserArena) ArgumentListNode(location, tail, value);
+            tail = parserArena.makeNode<ArgumentListNode>(location, tail, value);
         else
-            head = tail = new (parserArena) ArgumentListNode(location, value);
+            head = tail = parserArena.makeNode<ArgumentListNode>(location, value);
     };
     if (m_constantElements) {
         m_constantElements->forEach([&](JSValue value, SourceCodeRepresentation representation) {

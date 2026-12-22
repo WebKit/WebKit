@@ -25,17 +25,6 @@
 
 namespace JSC {
 
-    inline void* ParserArenaFreeable::operator new(size_t size, ParserArena& parserArena)
-    {
-        return parserArena.allocateFreeable(size);
-    }
-
-    template<typename T>
-    inline void* ParserArenaDeletable::operator new(size_t size, ParserArena& parserArena)
-    {
-        return parserArena.allocateDeletable<T>(size);
-    }
-
     inline ParserArenaRoot::ParserArenaRoot(ParserArena& parserArena)
     {
         m_arena.swap(parserArena);
@@ -261,12 +250,12 @@ namespace JSC {
     {
         switch (representation) {
         case SourceCodeRepresentation::Integer:
-            return new (parserArena) IntegerNode(location, value.asNumber());
+            return parserArena.makeNode<IntegerNode>(location, value.asNumber());
         case SourceCodeRepresentation::Double:
-            return new (parserArena) DoubleNode(location, value.asNumber());
+            return parserArena.makeNode<DoubleNode>(location, value.asNumber());
         default:
             ASSERT(value.isNull());
-            return new (parserArena) NullNode(location);
+            return parserArena.makeNode<NullNode>(location);
         }
     }
 

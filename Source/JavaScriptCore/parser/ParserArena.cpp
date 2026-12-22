@@ -72,7 +72,7 @@ ParserArena::~ParserArena()
     deallocateObjects();
 }
 
-void ParserArena::allocateFreeablePool()
+SUPPRESS_NODELETE void ParserArena::allocateFreeablePool()
 {
     if (m_freeablePoolEnd)
         m_freeablePools.append(freeablePool());
