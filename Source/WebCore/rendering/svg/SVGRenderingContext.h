@@ -27,6 +27,7 @@
 
 #include "ImageBuffer.h"
 #include "PaintInfo.h"
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -97,7 +98,12 @@ private:
     RenderElement* m_renderer { nullptr };
     PaintInfo* m_paintInfo { nullptr };
     GraphicsContext* m_savedContext  { nullptr };
-    LegacyRenderSVGResourceFilter* m_filter  { nullptr };
+    // Weak because the filter's renderer lives in a different document (e.g. an external SVG filter
+    // referenced by an <image>), which can be laid out and torn down by the nested layout that runs
+    // while this context is painting. postApplyResource() must be skipped if it has been destroyed.
+    SingleThreadWeakPtr<LegacyRenderSVGResourceFilter> m_filter;
+    // Keeps the filter's source image alive while m_paintInfo's context points into it.
+    RefPtr<ImageBuffer> m_filterSourceImage;
     LayoutRect m_savedPaintRect;
     int m_renderingFlags { 0 };
     // True with path-based clipping is known to contrain the clipped area to within the renderer; used to optimize away a context clip.
