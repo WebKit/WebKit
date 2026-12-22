@@ -1,0 +1,4 @@
+
+PASS No default anchor
+PASS Default anchor in another scroll container
+
