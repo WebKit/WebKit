@@ -1219,13 +1219,6 @@ DigitalCredentialsExtras.swift : $(DIGITAL_CREDENTIALS_EXTRAS)
 
 all : DigitalCredentialsExtras.swift
 
-PHONE_NUMBER_POSSESSION_EXTRAS = $(call find-webkitadditions-file,PhoneNumberPossessionExtras.swift.in)
-
-PhoneNumberPossessionExtras.swift : $(PHONE_NUMBER_POSSESSION_EXTRAS)
-	$(if $(PHONE_NUMBER_POSSESSION_EXTRAS),cp -f $< $@,: > $@)
-
-all : PhoneNumberPossessionExtras.swift
-
 PANORAMA_ENVIRONMENT = $(call find-webkitadditions-file,WKPanoramaEnvironment.swift.in)
 PANORAMA_ENVIRONMENT_VIEW = $(call find-webkitadditions-file,WKPanoramaEnvironmentView.swift.in)
 

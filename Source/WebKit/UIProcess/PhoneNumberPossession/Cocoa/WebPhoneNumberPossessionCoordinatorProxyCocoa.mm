@@ -37,13 +37,97 @@
 #import <wtf/BlockPtr.h>
 #import <wtf/RunLoop.h>
 
-#import "WebKitSwiftSoftLink.h"
+#import "AuthenticationServicesCoreSoftLink.h"
+
+@interface WKPhoneNumberPossessionPlatformResponseAdapter : NSObject <WKPhoneNumberPossessionPlatformResponse>
+- (instancetype)initWithResponse:(id<ASCPhoneNumberPossessionResponse>)response;
+@end
+
+@implementation WKPhoneNumberPossessionPlatformResponseAdapter {
+    RetainPtr<id<ASCPhoneNumberPossessionResponse>> _response;
+}
+
+- (instancetype)initWithResponse:(id<ASCPhoneNumberPossessionResponse>)response
+{
+    if (!(self = [super init]))
+        return nil;
+    _response = response;
+    return self;
+}
+
+- (NSData *)encryptedResult
+{
+    return [_response encryptedResult];
+}
+
+- (NSString *)carrierDomain
+{
+    return [_response carrierDomain];
+}
+
+- (uint16_t)carrierConfigurationID
+{
+    return [_response carrierConfigurationID];
+}
+
+- (NSData *)encryptedDecryptionKey
+{
+    return [_response encapsulatedHPKE];
+}
+
+- (NSData *)clientDataJSON
+{
+    return [_response clientDataJSON];
+}
+
+@end
+
+@interface WKPhoneNumberPossessionPlatformManager : NSObject <WKPhoneNumberPossessionPlatformManaging>
+@end
+
+@implementation WKPhoneNumberPossessionPlatformManager {
+    RetainPtr<ASCPhoneNumberPossessionManager> _manager;
+}
+
+- (instancetype)init
+{
+    if (!(self = [super init]))
+        return nil;
+
+    _manager = adoptNS([WebKit::allocASCPhoneNumberPossessionManagerInstance() init]);
+    if (![_manager respondsToSelector:@selector(canRequestPhoneNumberPossessionIdentifierWithCompletionHandler:)]
+        || ![_manager respondsToSelector:@selector(requestPhoneNumberPossessionIdentifierWithRelyingParty:challenge:responseType:phoneNumberSuffix:presentationAnchor:completionHandler:)])
+        return nil;
+
+    return self;
+}
+
+- (void)canRequestWithCompletionHandler:(void (^)(BOOL))completionHandler
+{
+    [_manager canRequestPhoneNumberPossessionIdentifierWithCompletionHandler:completionHandler];
+}
+
+- (void)requestWithRelyingPartyIdentifier:(NSString *)relyingPartyIdentifier challenge:(NSData *)challenge includesPhoneNumber:(BOOL)includesPhoneNumber phoneNumberSuffixHint:(NSString *)phoneNumberSuffixHint presentationAnchor:(WKPhoneNumberPossessionPresentationAnchor)presentationAnchor completionHandler:(void (^)(id<WKPhoneNumberPossessionPlatformResponse>, NSError *))completionHandler
+{
+    auto responseType = includesPhoneNumber ? ASCPhoneNumberPossessionResponseTypePossessionIdentifierAndPhoneNumber : ASCPhoneNumberPossessionResponseTypePossessionIdentifier;
+    auto completionBlock = makeBlockPtr(completionHandler);
+    [_manager requestPhoneNumberPossessionIdentifierWithRelyingParty:relyingPartyIdentifier challenge:challenge responseType:responseType phoneNumberSuffix:phoneNumberSuffixHint presentationAnchor:presentationAnchor completionHandler:makeBlockPtr([completionBlock = WTF::move(completionBlock)](id<ASCPhoneNumberPossessionResponse> response, NSError *error) {
+        if (!response) {
+            completionBlock(nil, error);
+            return;
+        }
+        RetainPtr adapter = adoptNS([[WKPhoneNumberPossessionPlatformResponseAdapter alloc] initWithResponse:response]);
+        completionBlock(adapter.get(), nil);
+    }).get()];
+}
+
+@end
 
 namespace WebKit {
 
 id<WKPhoneNumberPossessionPlatformManaging> phoneNumberPossessionPlatformManager()
 {
-    return adoptNS([[getWKPhoneNumberPossessionPlatformManagerClassSingleton() alloc] init]).autorelease();
+    return adoptNS([[WKPhoneNumberPossessionPlatformManager alloc] init]).autorelease();
 }
 
 NODELETE static bool& cachedPhoneNumberPossessionPlatformEnabled()
@@ -64,10 +148,10 @@ void fetchPhoneNumberPossessionPlatformEnabledIfNeeded()
     if (std::exchange(didFetch, true))
         return;
 
-    if (![getWKPhoneNumberPossessionPlatformManagerClassSingleton() respondsToSelector:@selector(isEnabledWithCompletionHandler:)])
+    if (![getASCPhoneNumberPossessionManagerClassSingleton() respondsToSelector:@selector(getIsDeveloperPreviewEnabledWithCompletionHandler:)])
         return;
 
-    [getWKPhoneNumberPossessionPlatformManagerClassSingleton() isEnabledWithCompletionHandler:makeBlockPtr([](BOOL enabled) {
+    [getASCPhoneNumberPossessionManagerClassSingleton() getIsDeveloperPreviewEnabledWithCompletionHandler:makeBlockPtr([](BOOL enabled) {
         if (!enabled)
             return;
 

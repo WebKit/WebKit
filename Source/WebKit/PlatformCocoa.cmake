@@ -852,7 +852,6 @@ WEBKIT_LIBRARY_DECLARE(WebKitSwift)
 set(WebKitSwift_SOURCES
     ${_wks_dir}/WebKitSwift.swift
     ${_wks_dir}/AVKit/WKSExperienceController.swift
-    ${_wks_dir}/CredentialUpdaterShim.swift
     ${_wks_dir}/GroupActivities/WKGroupSession.swift
     ${_wks_dir}/IdentityDocumentServices/ISO18013MobileDocumentRequest+Extras.swift
     ${_wks_dir}/IdentityDocumentServices/WKIdentityDocumentPresentmentController.swift
@@ -918,12 +917,6 @@ if (USE_APPLE_INTERNAL_SDK)
         list(APPEND _additions_swift_sources DigitalCredentialsExtras)
     endif ()
 
-    set(_phone_number_possession_extras_available OFF)
-    if (EXISTS "${CMAKE_SOURCE_DIR}/../Internal/WebKit/WebKitAdditions/Additions/PhoneNumberPossessionExtras.swift.in")
-        set(_phone_number_possession_extras_available ON)
-        list(APPEND _additions_swift_sources PhoneNumberPossessionExtras)
-    endif ()
-
     foreach (_panorama_swift_source WKPanoramaEnvironment WKPanoramaEnvironmentView)
         if (EXISTS "${CMAKE_SOURCE_DIR}/../Internal/WebKit/WebKitAdditions/Additions/${_panorama_swift_source}.swift.in")
             list(APPEND _additions_swift_sources ${_panorama_swift_source})
@@ -952,9 +945,6 @@ if (USE_APPLE_INTERNAL_SDK)
     )
     if (_digital_credentials_extras_available)
         target_sources(WebKitSwift PRIVATE ${WebKit_DERIVED_SOURCES_DIR}/DigitalCredentialsExtras.swift)
-    endif ()
-    if (_phone_number_possession_extras_available)
-        target_sources(WebKitSwift PRIVATE ${WebKit_DERIVED_SOURCES_DIR}/PhoneNumberPossessionExtras.swift)
     endif ()
 endif ()
 

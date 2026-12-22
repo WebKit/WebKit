@@ -18,10 +18,6 @@ import AVKit
 import AVKit_Private
 #endif
 
-#if HAVE_CREDENTIAL_UPDATE_API
-import AuthenticationServices
-#endif
-
 #if ENABLE_MEDIA_SESSION_COORDINATOR && HAVE_GROUP_ACTIVITIES
 import AVFoundation
 import Combine

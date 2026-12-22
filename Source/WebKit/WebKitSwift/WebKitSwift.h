@@ -23,8 +23,6 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#import "CredentialUpdaterShim.h"
-
 #import "ModelTypes.h"
 #import "WKGroupSession.h"
 #import "WKIdentityDocumentPresentmentController.h"
@@ -39,7 +37,6 @@
 #import "WKIntelligenceSmartReplyTextEffectCoordinator.h"
 #import "WKIntelligenceTextEffectCoordinator.h"
 #import "WKMarketplaceKit.h"
-#import "WKPhoneNumberPossessionPlatformManaging.h"
 #import "WKPreviewWindowController.h"
 #import "WKRKEntity.h"
 #import "WKSExperienceController.h"

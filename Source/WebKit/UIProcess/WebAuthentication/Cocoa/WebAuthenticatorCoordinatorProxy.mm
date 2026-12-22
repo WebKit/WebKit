@@ -76,16 +76,9 @@
 #import "AuthenticationServicesCoreSoftLink.h"
 #if HAVE(WEB_AUTHN_AS_MODERN)
 #import "AuthenticationServicesSoftLink.h"
-#import "WebKitSwiftSoftLink.h"
 
 @interface ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest (WebKitCredentialParameters)
 @property (nonatomic, copy) NSArray<ASAuthorizationPublicKeyCredentialParameters *> *credentialParameters;
-@end
-
-@interface CredentialUpdaterShim : NSObject
-+ (void)signalUnknownCredentialWithRelyingPartyIdentifier:(NSString *)relyingPartyIdentifier credentialID:(NSData *)credentialID completionHandler:(void (^)(NSError *))completionHandler;
-+ (void)signalAllAcceptedCredentialsWithRelyingPartyIdentifier:(NSString *)relyingPartyIdentifier userHandle:(NSData *)userHandle acceptedCredentialIDs:(NSArray<NSData *> *)acceptedCredentialIDs completionHandler:(void (^)(NSError *))completionHandler;
-+ (void)signalCurrentUserDetailsWithRelyingPartyIdentifier:(NSString *)relyingPartyIdentifier userHandle:(NSData *)credentialID newName:(NSString *)newName completionHandler:(void (^)(NSError *))completionHandler;
 @end
 
 @interface _WKASDelegate : NSObject {
@@ -1559,7 +1552,12 @@ void WebAuthenticatorCoordinatorProxy::signalUnknownCredential(IPC::Connection& 
     }
 
 #if USE(APPLE_INTERNAL_SDK)
-    [getCredentialUpdaterShimClassSingleton() signalUnknownCredentialWithRelyingPartyIdentifier:options.rpId.createNSString().get() credentialID:WTF::toNSData(borrow(*decodedCredentialId)->span()).get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](NSError *error) mutable {
+    RetainPtr credentialDataManager = adoptNS([allocASCCredentialDataManagerInstance() init]);
+    if (![credentialDataManager respondsToSelector:@selector(reportUnknownPublicKeyCredentialForRelyingPartyIdentifier:credentialID:completionHandler:)]) {
+        completionHandler(ExceptionData { ExceptionCode::UnknownError, "Unsupported."_s });
+        return;
+    }
+    [credentialDataManager reportUnknownPublicKeyCredentialForRelyingPartyIdentifier:options.rpId.createNSString().get() credentialID:WTF::toNSData(borrow(*decodedCredentialId)->span()).get() completionHandler:makeBlockPtr([credentialDataManager, completionHandler = WTF::move(completionHandler)](NSError *error) mutable {
         ensureOnMainRunLoop([error = protect(error), completionHandler = WTF::move(completionHandler)] mutable {
             if (error) {
                 RELEASE_LOG_ERROR(WebAuthn, "Error signaling unknown credential: %@.", error.get().localizedDescription);
@@ -1598,7 +1596,12 @@ void WebAuthenticatorCoordinatorProxy::signalAllAcceptedCredentials(IPC::Connect
     }
 
 #if USE(APPLE_INTERNAL_SDK)
-    [getCredentialUpdaterShimClassSingleton() signalAllAcceptedCredentialsWithRelyingPartyIdentifier:options.rpId.createNSString().get() userHandle:WTF::toNSData(borrow(*userHandle)->span()).get() acceptedCredentialIDs:credentialIds.get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](NSError *error) mutable {
+    RetainPtr credentialDataManager = adoptNS([allocASCCredentialDataManagerInstance() init]);
+    if (![credentialDataManager respondsToSelector:@selector(reportAllAcceptedPublicKeyCredentialsForRelyingPartyIdentifier:userHandle:acceptedCredentialIDs:completionHandler:)]) {
+        completionHandler(ExceptionData { ExceptionCode::UnknownError, "Unsupported."_s });
+        return;
+    }
+    [credentialDataManager reportAllAcceptedPublicKeyCredentialsForRelyingPartyIdentifier:options.rpId.createNSString().get() userHandle:WTF::toNSData(borrow(*userHandle)->span()).get() acceptedCredentialIDs:credentialIds.get() completionHandler:makeBlockPtr([credentialDataManager, completionHandler = WTF::move(completionHandler)](NSError *error) mutable {
         ensureOnMainRunLoop([completionHandler = WTF::move(completionHandler), error = retainPtr(error)]() mutable {
             if (error) {
                 RELEASE_LOG_ERROR(WebAuthn, "Error signaling all accepted credentials: %@.", error.get().localizedDescription);
@@ -1627,7 +1630,12 @@ void WebAuthenticatorCoordinatorProxy::signalCurrentUserDetails(IPC::Connection&
     }
 
 #if USE(APPLE_INTERNAL_SDK)
-    [getCredentialUpdaterShimClassSingleton() signalCurrentUserDetailsWithRelyingPartyIdentifier:options.rpId.createNSString().get() userHandle:WTF::toNSData(borrow(*userHandle)->span()).get() newName:options.name.createNSString().get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](NSError *error) mutable {
+    RetainPtr credentialDataManager = adoptNS([allocASCCredentialDataManagerInstance() init]);
+    if (![credentialDataManager respondsToSelector:@selector(reportPublicKeyCredentialUpdateForRelyingPartyIdentifier:userHandle:newName:completionHandler:)]) {
+        completionHandler(ExceptionData { ExceptionCode::UnknownError, "Unsupported."_s });
+        return;
+    }
+    [credentialDataManager reportPublicKeyCredentialUpdateForRelyingPartyIdentifier:options.rpId.createNSString().get() userHandle:WTF::toNSData(borrow(*userHandle)->span()).get() newName:options.name.createNSString().get() completionHandler:makeBlockPtr([credentialDataManager, completionHandler = WTF::move(completionHandler)](NSError *error) mutable {
         ensureOnMainRunLoop([completionHandler = WTF::move(completionHandler), error = retainPtr(error)]() mutable {
             if (error) {
                 RELEASE_LOG_ERROR(WebAuthn, "Error signaling current user details: %@.", error.get().localizedDescription);

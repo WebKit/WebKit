@@ -39,6 +39,35 @@ DECLARE_SYSTEM_HEADER
 + (NSData *)alternateLargeBlobIfNecessaryForRelyingParty:(NSString *)relyingParty clientDataHash:(NSData *)clientDataHash;
 @end
 
+NS_HEADER_AUDIT_BEGIN(nullability, sendability)
+
+@interface ASCCredentialDataManager : NSObject
+- (void)reportPublicKeyCredentialUpdateForRelyingPartyIdentifier:(NSString *)relyingPartyIdentifier userHandle:(NSData *)userHandle newName:(NSString *)newName completionHandler:(void (^)(NSError * _Nullable error))completionHandler;
+- (void)reportUnknownPublicKeyCredentialForRelyingPartyIdentifier:(NSString *)relyingPartyIdentifier credentialID:(NSData *)credentialID completionHandler:(void (^)(NSError * _Nullable error))completionHandler;
+- (void)reportAllAcceptedPublicKeyCredentialsForRelyingPartyIdentifier:(NSString *)relyingPartyIdentifier userHandle:(NSData *)userHandle acceptedCredentialIDs:(NSArray<NSData *> *)acceptedCredentialIDs completionHandler:(void (^)(NSError * _Nullable error))completionHandler;
+@end
+
+typedef NS_ENUM(NSUInteger, ASCPhoneNumberPossessionResponseType) {
+    ASCPhoneNumberPossessionResponseTypePossessionIdentifier = 1,
+    ASCPhoneNumberPossessionResponseTypePossessionIdentifierAndPhoneNumber = 2,
+};
+
+@protocol ASCPhoneNumberPossessionResponse <NSObject>
+@property (nonatomic, readonly) NSData *clientDataJSON;
+@property (nonatomic, readonly) NSString *carrierDomain;
+@property (nonatomic, readonly) uint16_t carrierConfigurationID;
+@property (nonatomic, readonly) NSData *encapsulatedHPKE;
+@property (nonatomic, readonly) NSData *encryptedResult;
+@end
+
+@interface ASCPhoneNumberPossessionManager : NSObject
+- (void)canRequestPhoneNumberPossessionIdentifierWithCompletionHandler:(void (^)(BOOL))completionHandler;
+- (void)requestPhoneNumberPossessionIdentifierWithRelyingParty:(NSString *)relyingParty challenge:(NSData *)challenge responseType:(ASCPhoneNumberPossessionResponseType)responseType phoneNumberSuffix:(nullable NSString *)phoneNumberSuffix presentationAnchor:(id)presentationAnchor completionHandler:(void (^)(id<ASCPhoneNumberPossessionResponse> _Nullable result, NSError * _Nullable error))completionHandler;
++ (void)getIsDeveloperPreviewEnabledWithCompletionHandler:(void (^)(BOOL))completionHandler;
+@end
+
+NS_HEADER_AUDIT_END(nullability, sendability)
+
 // FIXME: Most of the forward declarations below should be behind a non-Apple-internal SDK compile-time flag.
 // When building with an Apple-internal SDK, we should instead import the private headers directly from the
 // AuthenticationServicesCore framework.
