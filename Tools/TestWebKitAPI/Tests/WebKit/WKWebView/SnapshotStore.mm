@@ -26,7 +26,7 @@
 #import "config.h"
 #import <WebKit/WKFoundation.h>
 
-#if PLATFORM(MAC)
+#if PLATFORM(MAC) || PLATFORM(IOS_FAMILY)
 
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
@@ -41,6 +41,8 @@
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/_WKFeature.h>
 #import <wtf/RetainPtr.h>
+
+#if PLATFORM(MAC)
 
 static bool didForceRepaint;
 
@@ -275,3 +277,103 @@ TEST(SnapshotStore, ClearSiteDataHeaderCrossOrigin)
 }
 
 #endif // PLATFORM(MAC)
+
+#if PLATFORM(IOS_FAMILY)
+
+namespace TestWebKitAPI {
+
+TEST(SnapshotStore, BackForwardSwipeWithVolatileSnapshots)
+{
+    [WKWebView _setLastCompletedNavigationSwipeTimeForTesting:nil];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 480)]);
+    [webView setAllowsBackForwardNavigationGestures:YES];
+
+    [webView synchronouslyLoadTestPageNamed:@"simple"];
+    [webView waitForNextPresentationUpdate];
+
+    RetainPtr firstItem = [[webView backForwardList] currentItem];
+    [webView synchronouslyLoadTestPageNamed:@"lots-of-text"];
+    [webView waitForNextPresentationUpdate];
+
+    // Recording a navigation snapshot on iOS with no recent completed swipe must produce a volatile
+    // IOSurface (poll to accommodate devices that perform async YUV422 conversion).
+    Util::waitForConditionWithLogging([firstItem = firstItem.get()] -> bool {
+        return [firstItem _isSnapshotVolatileForTesting];
+    }, 5, @"Timed out waiting for recorded snapshot to become volatile");
+    EXPECT_TRUE([firstItem _isSnapshotVolatileForTesting]);
+
+    // While displayed during a back swipe, the snapshot must become non-volatile.
+    EXPECT_TRUE([webView _beginBackSwipeForTesting]);
+    EXPECT_FALSE([firstItem _isSnapshotVolatileForTesting]);
+
+    // Resetting/cancelling the swipe mid-gesture must release the display reference and restore volatility.
+    [webView _resetNavigationGestureStateForTesting];
+    EXPECT_TRUE([firstItem _isSnapshotVolatileForTesting]);
+
+    // Completing a swipe records the swipe timestamp and keeps snapshots non-volatile for 7 days.
+    EXPECT_TRUE([webView _beginBackSwipeForTesting]);
+    EXPECT_FALSE([firstItem _isSnapshotVolatileForTesting]);
+    EXPECT_TRUE([webView _completeBackSwipeForTesting]);
+    Util::waitForConditionWithLogging([webView = webView.get()] -> bool {
+        return [webView _didCallEndSwipeGestureForTesting];
+    }, 3, @"Timed out waiting for endSwipeGesture");
+    [webView _resetNavigationGestureStateForTesting];
+    EXPECT_FALSE([firstItem _isSnapshotVolatileForTesting]);
+
+    NSNumber *persistedTimestamp = [[NSUserDefaults standardUserDefaults] objectForKey:@"WebKitLastCompletedNavigationSwipeTime"];
+    EXPECT_NOT_NULL(persistedTimestamp);
+
+    // Subsequent recorded snapshots remain non-volatile within the 7-day window.
+    [webView synchronouslyLoadTestPageNamed:@"lots-of-text"];
+    [webView waitForNextPresentationUpdate];
+    EXPECT_FALSE([firstItem _isSnapshotVolatileForTesting]);
+
+    // Persisting to NSUserDefaults is debounced for 1 hour.
+    double tenMinutesAgo = [[NSDate dateWithTimeIntervalSinceNow:-600] timeIntervalSince1970];
+    [WKWebView _setLastCompletedNavigationSwipeTimeForTesting:[NSDate dateWithTimeIntervalSince1970:tenMinutesAgo]];
+    EXPECT_TRUE([webView _beginBackSwipeForTesting]);
+    EXPECT_TRUE([webView _completeBackSwipeForTesting]);
+    Util::waitForConditionWithLogging([webView = webView.get()] -> bool {
+        return [webView _didCallEndSwipeGestureForTesting];
+    }, 3, @"Timed out waiting for debounced endSwipeGesture");
+    [webView _resetNavigationGestureStateForTesting];
+    EXPECT_DOUBLE_EQ([[NSUserDefaults standardUserDefaults] doubleForKey:@"WebKitLastCompletedNavigationSwipeTime"], tenMinutesAgo);
+
+    // Once the last completed swipe is older than 7 days, snapshots are marked volatile again.
+    [WKWebView _setLastCompletedNavigationSwipeTimeForTesting:[NSDate dateWithTimeIntervalSinceNow:-(8 * 24 * 3600)]];
+    RetainPtr itemBeforeExpiredNav = [[webView backForwardList] currentItem];
+    [webView synchronouslyLoadTestPageNamed:@"simple2"];
+    [webView waitForNextPresentationUpdate];
+    Util::waitForConditionWithLogging([itemBeforeExpiredNav = itemBeforeExpiredNav.get()] -> bool {
+        return [itemBeforeExpiredNav _isSnapshotVolatileForTesting];
+    }, 5, @"Timed out waiting for snapshot to become volatile after 7-day window elapsed");
+    EXPECT_TRUE([itemBeforeExpiredNav _isSnapshotVolatileForTesting]);
+
+    // Ephemeral (Private Browsing) swipes must not persist a timestamp to NSUserDefaults.
+    [WKWebView _setLastCompletedNavigationSwipeTimeForTesting:nil];
+    RetainPtr ephemeralConfig = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [ephemeralConfig setWebsiteDataStore:[WKWebsiteDataStore nonPersistentDataStore]];
+    RetainPtr ephemeralWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 480) configuration:ephemeralConfig.get()]);
+    [ephemeralWebView setAllowsBackForwardNavigationGestures:YES];
+    [ephemeralWebView synchronouslyLoadTestPageNamed:@"simple"];
+    [ephemeralWebView waitForNextPresentationUpdate];
+    [ephemeralWebView synchronouslyLoadTestPageNamed:@"lots-of-text"];
+    [ephemeralWebView waitForNextPresentationUpdate];
+    EXPECT_TRUE([ephemeralWebView _beginBackSwipeForTesting]);
+    EXPECT_TRUE([ephemeralWebView _completeBackSwipeForTesting]);
+    Util::waitForConditionWithLogging([ephemeralWebView = ephemeralWebView.get()] -> bool {
+        return [ephemeralWebView _didCallEndSwipeGestureForTesting];
+    }, 3, @"Timed out waiting for ephemeral endSwipeGesture");
+    EXPECT_NULL([[NSUserDefaults standardUserDefaults] objectForKey:@"WebKitLastCompletedNavigationSwipeTime"]);
+
+    [WKWebView _setLastCompletedNavigationSwipeTimeForTesting:nil];
+    ephemeralWebView = nil;
+    webView = nil;
+}
+
+} // namespace TestWebKitAPI
+
+#endif // PLATFORM(IOS_FAMILY)
+
+#endif // PLATFORM(MAC) || PLATFORM(IOS_FAMILY)

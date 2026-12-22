@@ -205,6 +205,8 @@ void ViewGestureController::beginSwipeGesture(_UINavigationInteractiveTransition
     if (m_activeGestureType != ViewGestureType::None)
         return;
 
+    ASSERT(!m_currentSwipeSnapshot);
+
     RefPtr page = m_webPageProxy.get();
     if (!page)
         return;
@@ -282,8 +284,11 @@ void ViewGestureController::beginSwipeGesture(_UINavigationInteractiveTransition
         }();
 
         if (canUseSnapshot) {
-            [m_snapshotView layer].contents = protect(snapshot->asLayerContents()).get();
-            m_isShowingSwipeSnapshotImage = true;
+            if (RetainPtr contents = snapshot->beginDisplaying()) {
+                [m_snapshotView layer].contents = contents.get();
+                m_currentSwipeSnapshot = snapshot;
+                m_isShowingSwipeSnapshotImage = true;
+            }
         }
 
         WebCore::Color coreColor = snapshot->backgroundColor();
@@ -411,6 +416,9 @@ void ViewGestureController::endSwipeGesture(WebBackForwardListItem* targetItem, 
         return;
     }
 
+    bool shouldPersistSwipeTime = !page->sessionID().isEphemeral() && !protect(m_webPageProxyForBackForwardListForCurrentSwipe)->sessionID().isEphemeral();
+    ViewSnapshotStore::singleton().didCompleteNavigationSwipe(shouldPersistSwipeTime);
+
     protect(m_webPageProxyForBackForwardListForCurrentSwipe)->navigationGestureDidEnd(true, *targetItem);
     if (page.get() != m_webPageProxyForBackForwardListForCurrentSwipe)
         page->navigationGestureDidEnd();
@@ -496,6 +504,8 @@ void ViewGestureController::resetState()
 {
     [m_snapshotView removeFromSuperview];
     m_snapshotView = nullptr;
+    if (RefPtr currentSwipeSnapshot = std::exchange(m_currentSwipeSnapshot, nullptr))
+        currentSwipeSnapshot->endDisplaying();
     m_isShowingSwipeSnapshotImage = false;
     
     m_snapshotRemovalTargetRenderTreeSize = 0;

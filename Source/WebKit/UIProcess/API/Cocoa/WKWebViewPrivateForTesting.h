@@ -200,6 +200,7 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA))
 - (BOOL)_beginBackSwipeForTesting;
 - (BOOL)_completeBackSwipeForTesting;
 - (void)_resetNavigationGestureStateForTesting;
++ (void)_setLastCompletedNavigationSwipeTimeForTesting:(nullable NSDate *)date;
 @property (nonatomic, readonly) BOOL _didCallEndSwipeGestureForTesting;
 
 - (void)_setShareSheetCompletesImmediatelyWithResolutionForTesting:(BOOL)resolved;

@@ -5560,11 +5560,14 @@ static std::optional<WebCore::ViewportArguments> viewportArgumentsFromDictionary
     }];
 }
 
+// FIXME: Consider removing this SPI, as there do not appear to be any remaining clients.
 - (id)_snapshotLayerContentsForBackForwardListItem:(WKBackForwardListItem *)item
 {
     if (_page->backForwardList().currentItem() == &item._item)
         _page->recordNavigationSnapshot(*_page->backForwardList().currentItem());
 
+    // Note: returns raw layer contents without a matching endDisplaying() lifecycle,
+    // leaving the snapshot non-volatile until evicted or re-recorded.
     if (RefPtr viewSnapshot = item._item.snapshot())
         return viewSnapshot->asLayerContents();
 
