@@ -61,12 +61,12 @@ TEST(MonospaceFontsTest, EnsureMonospaceFontInvariants)
                     StringView content(span(ch));
                     if (fontCascade.codePath(TextRun(content)) == FontCascade::CodePath::Complex)
                         continue;
-                    constexpr bool whitespaceIsCollapsed = false;
-                    if (!WidthIterator::characterCanUseSimplifiedTextMeasuring(character, whitespaceIsCollapsed))
+                    if (!WidthIterator::characterCanUseSimplifiedTextMeasuring(character))
                         continue;
                     auto glyphData = fontCascade.glyphDataForCharacter(character, false);
                     if (!glyphData.isValid() || glyphData.font != &fontCascade.primaryFont())
                         continue;
+                    constexpr bool whitespaceIsCollapsed = false;
                     fontCascade.fonts()->glyphGeometryCache().clear();
                     float width = fontCascade.widthForSimpleTextWithFixedPitch(content, whitespaceIsCollapsed);
                     fontCascade.fonts()->glyphGeometryCache().clear();

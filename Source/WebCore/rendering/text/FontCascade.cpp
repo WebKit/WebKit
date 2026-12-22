@@ -353,7 +353,7 @@ float FontCascade::widthForSimpleTextWithFixedPitch(StringView text, bool whites
     auto width = 0.f;
     for (unsigned index = 0; index < text.length(); ++index) {
         auto character = text[index];
-        ASSERT(character != tabCharacter); // canUseSimplifiedTextMeasuring will return false for tab character with !whitespaceIsCollapsed.
+        ASSERT(character != tabCharacter); // canUseSimplifiedTextMeasuring will return false for tab character.
         if (character == newlineCharacter || character == lineSeparator || character == paragraphSeparator) {
             // Zero width.
         } else if (character >= space)
@@ -398,13 +398,8 @@ std::optional<char32_t> FontCascade::capitalForSynthesizedSmallCaps(char32_t cha
     return protect(m_fonts)->capitalForSynthesizedSmallCaps(character, m_fontDescription, protect(fontSelector()));
 }
 
-bool FontCascade::canUseSimplifiedTextMeasuring(char32_t character, FontVariant fontVariant, bool whitespaceIsCollapsed, const Font& primaryFont) const
+bool FontCascade::canUseSimplifiedTextMeasuring(char32_t character, FontVariant fontVariant, const Font& primaryFont) const
 {
-    if (character == tabCharacter && !whitespaceIsCollapsed)
-        return false;
-
-    // We cache whitespaceIsCollapsed = true result. false case is handled above.
-    whitespaceIsCollapsed = true;
     bool isCacheable = fontVariant == FontVariant::Auto && isLatin1(character);
     size_t baseIndex = static_cast<size_t>(character) * bitsPerCharacterInCanUseSimplifiedTextMeasuringForAutoVariantCache;
     if (isCacheable) {
@@ -414,7 +409,7 @@ bool FontCascade::canUseSimplifiedTextMeasuring(char32_t character, FontVariant 
             return m_canUseSimplifiedTextMeasuringForAutoVariantCache.get(baseIndex + 1);
     }
 
-    bool result = WidthIterator::characterCanUseSimplifiedTextMeasuring(character, whitespaceIsCollapsed);
+    bool result = WidthIterator::characterCanUseSimplifiedTextMeasuring(character);
     if (result) {
         constexpr bool mirror = false;
         auto glyphData = glyphDataForCharacter(character, mirror, fontVariant);

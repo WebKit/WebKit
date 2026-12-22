@@ -132,7 +132,7 @@ public:
     static bool hasHangableStopOrCommaEnd(const InlineTextItem&, const Style::ComputedStyle&);
     static float hangableStopOrCommaEndWidth(const InlineTextItem&, const Style::ComputedStyle&);
 
-    static bool canUseSimplifiedTextMeasuring(StringView, const FontCascade&, bool whitespaceIsCollapsed, const Style::ComputedStyle* firstLineStyle);
+    static bool canUseSimplifiedTextMeasuring(StringView, const FontCascade&, const Style::ComputedStyle* firstLineStyle);
     static bool hasPositionDependentContentWidth(StringView);
 
     NODELETE static char32_t lastBaseCharacterFromText(StringView);

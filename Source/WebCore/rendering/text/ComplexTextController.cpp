@@ -25,6 +25,7 @@
 #include "config.h"
 #include "ComplexTextController.h"
 
+#include "ControlCharacterDisplay.h"
 #include "FloatSize.h"
 #include "FontCache.h"
 #include "FontCascade.h"
@@ -711,6 +712,11 @@ void ComplexTextController::adjustGlyphsAndAdvances()
                 // make tabCharacter glyph invisible after advancing.
                 glyph = deletedGlyph;
                 boundsForGlyphs[glyphIndex] = font->boundsForGlyph(glyph);
+            } else if (isVisibleControlCharacter(character)) {
+                // Let's assume that .notdef is visible.
+                glyph = 0;
+                boundsForGlyphs[glyphIndex] = font->boundsForGlyph(glyph);
+                advance.setWidth(font->widthForGlyph(glyph));
             } else if (character == zeroWidthNonJoiner) {
                 // zeroWidthNonJoiner is rendered as deletedGlyph for compatibility with other engines: https://bugs.webkit.org/show_bug.cgi?id=285959
                 advance.setWidth(0);
@@ -720,18 +726,6 @@ void ComplexTextController::adjustGlyphsAndAdvances()
                 advance.setWidth(0);
                 glyph = font->spaceGlyph();
                 boundsForGlyphs[glyphIndex] = font->boundsForGlyph(glyph);
-            }
-
-            // https://www.w3.org/TR/css-text-3/#white-space-processing
-            // "Control characters (Unicode category Cc)—other than tabs (U+0009), line feeds (U+000A), carriage returns (U+000D) and sequences that form a segment break—must be rendered as a visible glyph"
-            // Also, we're omitting Null (U+0000) from this set because Chrome and Firefox do so and it's needed for compat. See https://github.com/w3c/csswg-drafts/pull/6983.
-            // treatAsSpace() already covers the tab and line feed called out above; space and no-break space are
-            // not control characters, so excluding them here costs nothing.
-            if (!treatAsSpace && character != carriageReturn && character != nullCharacter && isControlCharacter(character)) {
-                // Let's assume that .notdef is visible.
-                glyph = 0;
-                boundsForGlyphs[glyphIndex] = font->boundsForGlyph(glyph);
-                advance.setWidth(font->widthForGlyph(glyph));
             }
 
             // Like WidthIterator::applyHorizontalGlyphStretch(), stretch the shaped advance before any spacing is added.
@@ -874,7 +868,7 @@ ComplexTextController::ComplexTextRun::ComplexTextRun(const Font& font, std::spa
         U16_NEXT(m_characters, r, stringLength(), character);
         // https://drafts.csswg.org/css-text-3/#white-space-processing
         // "Unsupported Default_ignorable characters must be ignored for text rendering."
-        if (!TextRenderingPolicies::isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(character))
+        if (!isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(character))
             stringIndices.append(currentIndex);
     }
     m_glyphCount = stringIndices.size();

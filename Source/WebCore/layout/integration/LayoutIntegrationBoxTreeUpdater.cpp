@@ -94,7 +94,7 @@ void tearDown(RenderBlock& rootRenderer)
 static bool canUseSimplifiedMeasuring(const RenderText& renderer, StringView content)
 {
     CheckedRef style = renderer.style();
-    return Layout::TextUtil::canUseSimplifiedTextMeasuring(content, style->fontCascade(), style->collapseWhiteSpace(), protect(&renderer.firstLineStyle()));
+    return Layout::TextUtil::canUseSimplifiedTextMeasuring(content, style->fontCascade(), protect(&renderer.firstLineStyle()));
 }
 
 static bool synthesizesGlyph(const RenderText& textRenderer)

@@ -22,6 +22,7 @@
 #include "config.h"
 #include "WidthIterator.h"
 
+#include "ControlCharacterDisplay.h"
 #include "Font.h"
 #include "FontCascade.h"
 #include "FontCascadeInlines.h"
@@ -608,60 +609,24 @@ void WidthIterator::applyExtraSpacingAfterShaping(GlyphBuffer& glyphBuffer, unsi
     }
 }
 
-bool WidthIterator::characterCanUseSimplifiedTextMeasuring(char32_t codePoint, bool whitespaceIsCollapsed)
+bool WidthIterator::characterCanUseSimplifiedTextMeasuring(char32_t codePoint)
 {
-    // This function needs to be kept in sync with applyCSSVisibilityRules().
-
-    switch (codePoint) {
-    case newlineCharacter:
-    case carriageReturn:
+    switch (controlCharacterDisplay(codePoint)) {
+    case ControlCharacterDisplay::SpaceGlyph:
         return true;
-    case tabCharacter:
-        if (!whitespaceIsCollapsed)
-            return false;
-        break;
-    case noBreakSpace:
-    case softHyphen:
-    case leftToRightMark:
-    case rightToLeftMark:
-    case leftToRightEmbed:
-    case rightToLeftEmbed:
-    case leftToRightOverride:
-    case rightToLeftOverride:
-    case leftToRightIsolate:
-    case rightToLeftIsolate:
-    case popDirectionalFormatting:
-    case popDirectionalIsolate:
-    case firstStrongIsolate:
-    case objectReplacementCharacter:
-    case zeroWidthNoBreakSpace:
-    case zeroWidthNonJoiner:
-    case zeroWidthJoiner:
-    case wordJoiner:
-    case zeroWidthSpace:
-    case functionApplication:
-    case invisibleTimes:
-    case invisibleSeparator:
-    case inhibitSymmetricSwapping:
-    case activateSymmetricSwapping:
-    case inhibitArabicFormShaping:
-    case activateArabicFormShaping:
-    case nationalDigitShapes:
-    case nominalDigitShapes:
-    case mediumShade:
+    case ControlCharacterDisplay::Invisible:
+    case ControlCharacterDisplay::Deleted:
+    case ControlCharacterDisplay::MissingGlyph:
         return false;
+    case ControlCharacterDisplay::Normal:
+        break;
     }
 
-    if (codePoint >= HiraganaLetterSmallA || isControlCharacter(codePoint))
-        return false;
-
-    return true;
+    return codePoint != noBreakSpace && codePoint != mediumShade && codePoint < HiraganaLetterSmallA;
 }
 
 void WidthIterator::applyCSSVisibilityRules(GlyphBuffer& glyphBuffer, unsigned glyphBufferStartIndex)
 {
-    // This function needs to be kept in sync with characterCanUseSimplifiedTextMeasuring().
-
     float yPosition = height(glyphBuffer.initialAdvance());
 
     auto clobberGlyph = [&](auto index, auto newGlyph) {
@@ -694,33 +659,28 @@ void WidthIterator::applyCSSVisibilityRules(GlyphBuffer& glyphBuffer, unsigned g
             continue;
         auto characterResponsibleForThisGlyph = m_run[stringOffset.value()];
 
-        switch (characterResponsibleForThisGlyph) {
-        case newlineCharacter:
-        case carriageReturn:
+        switch (controlCharacterDisplay(characterResponsibleForThisGlyph)) {
+        case ControlCharacterDisplay::Normal:
+            break;
+        case ControlCharacterDisplay::SpaceGlyph:
             ASSERT(glyphBuffer.fonts(i)[0]);
             // FIXME: It isn't quite right to use the space glyph here, because the space character may be supposed to render with a totally unrelated font (because of fallback).
             // Instead, we should probably somehow have the caller pass in a Font/glyph pair to use in this situation.
             if (auto spaceGlyph = glyphBuffer.fontAt(i).spaceGlyph())
                 clobberGlyph(i, spaceGlyph);
-            continue;
-        case tabCharacter:
+            break;
+        case ControlCharacterDisplay::Invisible:
             makeGlyphInvisible(i);
-            continue;
-        }
-
-        // https://www.w3.org/TR/css-text-3/#white-space-processing
-        // "Unsupported Default_ignorable characters must be ignored for text rendering."
-        if (TextRenderingPolicies::isCharacterWhoseGlyphsShouldBeDeletedForTextRendering(characterResponsibleForThisGlyph)) {
+            break;
+        case ControlCharacterDisplay::Deleted:
             deleteGlyph(i);
-            continue;
+            break;
+        case ControlCharacterDisplay::MissingGlyph: {
+            GlyphBufferGlyph missingGlyph = 0;
+            clobberGlyph(i, missingGlyph);
+            clobberAdvance(i, protect(glyphBuffer.fontAt(i))->widthForGlyph(missingGlyph));
+            break;
         }
-        // "Control characters (Unicode category Cc)—other than tabs (U+0009), line feeds (U+000A), carriage returns (U+000D) and sequences that form a segment break—must be rendered as a visible glyph"
-        if (isControlCharacter(characterResponsibleForThisGlyph)) {
-            // Let's assume that .notdef is visible.
-            GlyphBufferGlyph visibleGlyph = 0;
-            clobberGlyph(i, visibleGlyph);
-            clobberAdvance(i, protect(glyphBuffer.fontAt(i))->widthForGlyph(visibleGlyph));
-            continue;
         }
     }
 }
