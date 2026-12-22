@@ -12807,6 +12807,15 @@ void Document::prepareCanvasesForDisplayOrFlushIfNeeded()
     }
 }
 
+bool Document::hasCanvasesNeedingPreparationForDisplay() const
+{
+    for (Ref context : m_canvasContextsToPrepare) {
+        if (context->needsPreparationForDisplay())
+            return true;
+    }
+    return false;
+}
+
 void Document::addCanvasNeedingPreparationForDisplayOrFlush(CanvasRenderingContext& context)
 {
     if (context.hasDeferredOperations() || context.needsPreparationForDisplay()) {

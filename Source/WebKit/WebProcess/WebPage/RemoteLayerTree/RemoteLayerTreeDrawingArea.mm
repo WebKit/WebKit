@@ -469,6 +469,15 @@ void RemoteLayerTreeDrawingArea::updateRendering()
 
     webPage->serviceCanvasPaintEvents();
 
+    // Canvases drawn in paint event handlers are prepared now so their contents land in this commit.
+    Ref page = *webPage->corePage();
+    bool needsRedisplay = page->hasCanvasesNeedingPreparationForDisplay();
+    page->prepareCanvasesForDisplayOrFlushIfNeeded();
+    if (needsRedisplay) {
+        for (auto& transaction : borrow(transactions))
+            backingStoreCollection->redisplayDelegatedBackingStores(CheckedRef { transaction.first.get() });
+    }
+
     for (auto& transaction : borrow(transactions))
         backingStoreCollection->willCommitLayerTree(CheckedRef { transaction.first.get() });
 

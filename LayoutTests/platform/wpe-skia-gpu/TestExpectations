@@ -62,6 +62,7 @@ imported/w3c/web-platform-tests/css/motion/offset-path-shape-circle-001.html [ P
 imported/w3c/web-platform-tests/css/motion/offset-path-shape-circle-008.html [ Pass ]
 imported/w3c/web-platform-tests/css/selectors/focus-within-004.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/changes-in-paint-event.tentative.html [ Pass ]
+fast/canvas/draw-element-image/paint-event-frame-timing.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/css-clip-path-on-div.tentative.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/fullscreen-canvas.tentative.html [ Pass ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/drawing-images-to-the-canvas/image-orientation/drawImage-from-blob.tentative.html [ Pass ]

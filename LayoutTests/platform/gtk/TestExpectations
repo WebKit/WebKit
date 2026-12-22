@@ -1342,6 +1342,7 @@ imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/pr
 
 webkit.org/b/336027 [ Debug ] svg/custom/pattern-nested-reference.html [ Pass Timeout ]
 webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/changes-in-paint-event.tentative.html [ ImageOnlyFailure Pass ]
+fast/canvas/draw-element-image/paint-event-frame-timing.html [ ImageOnlyFailure Pass ]
 webkit.org/b/308630 fast/css/sticky/sticky-left-percentage.html [ ImageOnlyFailure Pass Timeout ]
 
 webkit.org/b/337062 imported/w3c/web-platform-tests/css/css-anchor-position/anchor-scroll-composited-scrolling-paint-001.html [ ImageOnlyFailure Pass ]

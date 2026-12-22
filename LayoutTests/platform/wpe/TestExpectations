@@ -1236,3 +1236,6 @@ webkit.org/b/330502 [ Release ] media/video-source-error.html [ Failure Pass ]
 webkit.org/b/329969 [ Release x86_64 ] ipc/back-forward-list-item-for-id-cross-page.html [ Failure Pass ]
 
 webkit.org/b/337063 http/tests/security/offscreen-canvas-placeholder-reset-does-not-leak-tainted-buffer.html [ Failure Pass ]
+
+imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/changes-in-paint-event.tentative.html [ ImageOnlyFailure ]
+fast/canvas/draw-element-image/paint-event-frame-timing.html [ ImageOnlyFailure ]

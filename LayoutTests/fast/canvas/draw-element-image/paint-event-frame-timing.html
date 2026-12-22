@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<body>
+<canvas id="canvas" width="128" height="128" style="position: absolute; top: 0; left: 0; width: 128px; height: 128px;" content="drawable">
+    <div id="box" drawable style="width: 128px; height: 128px; background-color: rgb(0, 128, 0);"></div>
+</canvas>
+<script>
+    const ctx = canvas.getContext('2d');
+
+    const green = 'rgb(0, 128, 0)';
+    const blue = 'rgb(0, 0, 255)';
+    let boxColor = green;
+    let failure = null;
+    let frame = 0;
+
+    function getPixelColor(x, y) {
+        const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
+        return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function fail(message) {
+        failure ??= message;
+    }
+
+    function rafUpdate() {
+        frame++;
+        ctx.fillStyle = 'red';
+        ctx.fillRect(0, 0, 128, 128);
+        if (frame <= 10) {
+            boxColor = frame % 2 ? blue : green;
+            box.style.backgroundColor = boxColor;
+        }
+        if (frame == 10) {
+            if (failure)
+                document.body.textContent = `FAIL: ${failure}`;
+            document.documentElement.classList.remove('reftest-wait');
+        }
+        requestAnimationFrame(rafUpdate);
+    }
+
+    canvas.onpaint = () => {
+        // Should draw frame N's snapshot.
+        ctx.drawElementImage(box, 0, 0);
+        const color = getPixelColor(64, 64);
+        if (color !== boxColor)
+            fail(`frame ${frame}: drawElementImage() drew ${color}, expected ${boxColor}`);
+
+        // Should show in frame N.
+        ctx.fillStyle = 'green';
+        ctx.fillRect(0, 0, 128, 128);
+
+        // Should only show in frame N+1, where it is undone first.
+        canvas.style.width = canvas.style.height = '256px';
+        requestAnimationFrame(() => canvas.style.width = canvas.style.height = '128px');
+        canvas.requestPaint();
+    };
+
+    requestAnimationFrame(rafUpdate);
+</script>
+</body>
+</html>

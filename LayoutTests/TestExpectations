@@ -8727,7 +8727,6 @@ webkit.org/b/329524 fast/canvas/draw-element-image/2d-drawElementImage-rotated-t
 webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/backdrop-filter-nested.tentative.html [ ImageOnlyFailure ]
 webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/backdrop-filter-rounded-bounds.tentative.html [ ImageOnlyFailure ]
 webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/basic-rect-zoom.tentative.html [ ImageOnlyFailure ]
-webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/changes-in-paint-event.tentative.html [ ImageOnlyFailure ]
 webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/changing-size-in-paint-event.tentative.html [ ImageOnlyFailure ]
 webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/child-overflow.tentative.html [ ImageOnlyFailure ]
 webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/compositing-op-basic.tentative.html [ ImageOnlyFailure ]
