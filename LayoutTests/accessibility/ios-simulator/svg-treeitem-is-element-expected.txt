@@ -1,0 +1,21 @@
+This test ensures that on iOS a named SVG g with role=treeitem is a single accessibility element, instead of exposing its unnamed shapes.
+
+TreeItem | AXLabel: Root
+TreeItem | AXLabel: Child A
+TreeItem | AXLabel: Item one
+TreeItem | AXLabel: Item two
+StaticText | AXLabel: HTML item
+
+PASS: accessibilityController.accessibleElementById('root').isIgnored === false
+PASS: accessibilityController.accessibleElementById('child-a').isIgnored === false
+PASS: accessibilityController.accessibleElementById('item-one').isIgnored === false
+PASS: accessibilityController.accessibleElementById('item-two').isIgnored === false
+PASS: accessibilityController.accessibleElementById('root').description === 'AXLabel: Root'
+PASS: accessibilityController.accessibleElementById('item-two').description === 'AXLabel: Item two'
+PASS: accessibilityController.accessibleElementById('html-item').isIgnored === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+HTML item

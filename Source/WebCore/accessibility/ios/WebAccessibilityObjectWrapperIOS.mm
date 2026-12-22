@@ -1041,6 +1041,19 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     return NO;
 }
 
+- (BOOL)isUnnamedShapeInSVGGroupElement
+{
+    RefPtr<AXCoreObject> backingObject = self.axBackingObject;
+    if (!is<SVGElement>(backingObject->node()) || [[self accessibilityLabel] length])
+        return NO;
+
+    return !!Accessibility::findAncestor(*backingObject, false, [](const auto& ancestor) {
+        if (ancestor.role() != AccessibilityRole::Group && ancestor.role() != AccessibilityRole::TreeItem)
+            return false;
+        return [protect(ancestor.wrapper()) isSVGGroupElement];
+    });
+}
+
 - (BOOL)determineIsAccessibilityElement
 {
     RefPtr<AXCoreObject> backingObject = self.axBackingObject;
@@ -1075,7 +1088,6 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     case AccessibilityRole::ColorWell:
     case AccessibilityRole::RadioButton:
     case AccessibilityRole::Slider:
-    case AccessibilityRole::Image:
     case AccessibilityRole::ProgressIndicator:
     case AccessibilityRole::Meter:
     case AccessibilityRole::MenuItem:
@@ -1093,6 +1105,8 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     case AccessibilityRole::SearchField:
     case AccessibilityRole::SpinButton:
         return true;
+    case AccessibilityRole::Image:
+        return ![self isUnnamedShapeInSVGGroupElement];
     case AccessibilityRole::ComboBox:
         // A combobox that wraps its own text field or button (the ARIA 1.0 and 1.1 patterns) is a container, so those are reachable.
         return !Accessibility::findUnignoredDescendant(*backingObject, false, [](const auto& descendant) {
@@ -1137,6 +1151,7 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
             return true;
         [[fallthrough]];
     case AccessibilityRole::Group:
+    case AccessibilityRole::TreeItem:
         if ([self isSVGGroupElement])
             return true;
         [[fallthrough]];
@@ -1230,7 +1245,6 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
     case AccessibilityRole::TextGroup:
     case AccessibilityRole::Time:
     case AccessibilityRole::Tree:
-    case AccessibilityRole::TreeItem:
     case AccessibilityRole::TreeGrid:
     case AccessibilityRole::Toolbar:
     case AccessibilityRole::UserInterfaceTooltip:

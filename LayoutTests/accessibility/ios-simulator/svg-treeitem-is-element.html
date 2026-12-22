@@ -1,0 +1,47 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<svg role="tree" aria-label="Title tree" width="200" height="120">
+<g id="root" role="treeitem" aria-level="1" aria-expanded="true" aria-selected="false" tabindex="0"><circle cx="100" cy="20" r="15"/><title>Root</title></g>
+<g id="child-a" role="treeitem" aria-level="2" aria-selected="false"><circle cx="50" cy="90" r="15"/><title>Child A</title></g>
+</svg>
+
+<svg role="tree" aria-label="Labeled tree" width="200" height="60">
+<g id="item-one" role="treeitem" aria-label="Item one" aria-selected="false"><circle cx="30" cy="30" r="20"/></g>
+<g id="item-two" role="treeitem" aria-label="Item two" aria-selected="false"><circle cx="90" cy="30" r="20"/></g>
+</svg>
+
+<div role="tree" aria-label="HTML tree"><div id="html-item" role="treeitem" aria-selected="false">HTML item</div></div>
+
+<script>
+var output = "This test ensures that on iOS a named SVG g with role=treeitem is a single accessibility element, instead of exposing its unnamed shapes.\n\n";
+
+if (window.accessibilityController) {
+    var container = accessibilityController.rootElement.childAtIndex(0);
+    var searchResult = null;
+    for (var i = 0; i < 30; ++i) {
+        searchResult = container.uiElementForSearchPredicate(searchResult, true, "AXAnyTypeSearchKey", "", false);
+        if (!searchResult)
+            break;
+        if (searchResult.isIgnored)
+            continue;
+        output += `${searchResult.role} | ${searchResult.description}\n`;
+    }
+    output += "\n";
+
+    for (const id of ["root", "child-a", "item-one", "item-two"])
+        output += expect(`accessibilityController.accessibleElementById('${id}').isIgnored`, "false");
+    output += expect("accessibilityController.accessibleElementById('root').description", "'AXLabel: Root'");
+    output += expect("accessibilityController.accessibleElementById('item-two').description", "'AXLabel: Item two'");
+    output += expect("accessibilityController.accessibleElementById('html-item').isIgnored", "true");
+
+    debug(output);
+}
+</script>
+</body>
+</html>
