@@ -146,7 +146,6 @@ set(bmalloc_C_SOURCES
     libpas/src/libpas/pas_large_map.c
     libpas/src/libpas/pas_large_sharing_pool.c
     libpas/src/libpas/pas_large_utility_free_heap.c
-    libpas/src/libpas/pas_lenient_compact_unsigned_ptr.c
     libpas/src/libpas/pas_local_allocator.c
     libpas/src/libpas/pas_local_allocator_scavenger_data.c
     libpas/src/libpas/pas_local_view_cache.c
@@ -311,7 +310,6 @@ set(bmalloc_PUBLIC_HEADERS
     libpas/src/libpas/pas_bitvector.h
     libpas/src/libpas/pas_bootstrap_free_heap.h
     libpas/src/libpas/pas_bootstrap_heap_page_provider.h
-    libpas/src/libpas/pas_cares_about_size_mode.h
     libpas/src/libpas/pas_cartesian_tree.h
     libpas/src/libpas/pas_coalign.h
     libpas/src/libpas/pas_commit_mode.h
@@ -432,13 +430,10 @@ set(bmalloc_PUBLIC_HEADERS
     libpas/src/libpas/pas_large_sharing_pool.h
     libpas/src/libpas/pas_large_virtual_range.h
     libpas/src/libpas/pas_large_virtual_range_min_heap.h
-    libpas/src/libpas/pas_lenient_compact_ptr.h
-    libpas/src/libpas/pas_lenient_compact_unsigned_ptr.h
     libpas/src/libpas/pas_local_allocator_config_kind.h
     libpas/src/libpas/pas_local_allocator.h
     libpas/src/libpas/pas_local_allocator_inlines.h
     libpas/src/libpas/pas_local_allocator_kind.h
-    libpas/src/libpas/pas_local_allocator_refill_mode.h
     libpas/src/libpas/pas_local_allocator_result.h
     libpas/src/libpas/pas_local_allocator_scavenger_data.h
     libpas/src/libpas/pas_local_view_cache.h
@@ -492,7 +487,6 @@ set(bmalloc_PUBLIC_HEADERS
     libpas/src/libpas/pas_random.h
     libpas/src/libpas/pas_range.h
     libpas/src/libpas/pas_range_locked_mode.h
-    libpas/src/libpas/pas_range_min_heap.h
     libpas/src/libpas/pas_reallocate_free_mode.h
     libpas/src/libpas/pas_reallocate_heap_teleport_rule.h
     libpas/src/libpas/pas_red_black_tree.h
@@ -588,19 +582,14 @@ set(bmalloc_PRIVATE_HEADERS
     libpas/src/libpas/marked_block_heap_config.h
     libpas/src/libpas/marked_block_heap_inlines.h
     libpas/src/libpas/pas_all_heap_configs.h
-    libpas/src/libpas/pas_biasing_directory_kind.h
     libpas/src/libpas/pas_bitfit_directory_inlines.h
     libpas/src/libpas/pas_bitfit_view_inlines.h
-    libpas/src/libpas/pas_compact_atomic_biasing_directory_ptr.h
-    libpas/src/libpas/pas_compact_atomic_bitfit_biasing_directory_ptr.h
     libpas/src/libpas/pas_compact_atomic_segregated_exclusive_view_ptr.h
     libpas/src/libpas/pas_compact_atomic_segregated_heap_page_sharing_pools_ptr.h
     libpas/src/libpas/pas_compact_atomic_unsigned_ptr.h
-    libpas/src/libpas/pas_compact_biasing_directory_ptr.h
     libpas/src/libpas/pas_compact_bitfit_view_ptr.h
     libpas/src/libpas/pas_compact_large_utility_free_heap.h
     libpas/src/libpas/pas_compact_page_granule_use_count_ptr.h
-    libpas/src/libpas/pas_compact_segregated_biasing_directory_ptr.h
     libpas/src/libpas/pas_compact_segregated_view.h
     libpas/src/libpas/pas_compact_unsigned_ptr.h
     libpas/src/libpas/pas_generic_large_free_heap.h
@@ -611,17 +600,9 @@ set(bmalloc_PRIVATE_HEADERS
     libpas/src/libpas/pas_has_object.h
     libpas/src/libpas/pas_large_free_inlines.h
     libpas/src/libpas/pas_large_utility_free_heap.h
-    libpas/src/libpas/pas_lenient_compact_ptr_inlines.h
-    libpas/src/libpas/pas_line_word_config.h
-    libpas/src/libpas/pas_list_direction.h
     libpas/src/libpas/pas_object_kind.h
     libpas/src/libpas/pas_page_base_config_inlines.h
-    libpas/src/libpas/pas_promote_intrinsic_heap.h
-    libpas/src/libpas/pas_range16.h
     libpas/src/libpas/pas_range_begin_min_heap.h
-    libpas/src/libpas/pas_segregated_page_emptiness_kind.h
-    libpas/src/libpas/pas_slow_path_mode.h
-    libpas/src/libpas/pas_slow_path_mode_prefix.h
     libpas/src/libpas/pas_snprintf.h
     libpas/src/libpas/pas_try_shrink.h
     libpas/src/libpas/thingy_heap.h
