@@ -582,6 +582,9 @@ void SVGUseElement::expandSymbolElementsInShadowTree() const
 
 void SVGUseElement::transferEventListenersToShadowTree() const
 {
+    if (document().settings().svgUseIgnoresReferencedEventListenersEnabled())
+        return;
+
     // FIXME: Don't directly add event listeners on each descendant. Copy event listeners on the use element instead.
     for (Ref descendant : descendantsOfType<SVGElement>(*userAgentShadowRoot())) {
         if (EventTargetData* data = descendant->correspondingElement()->eventTargetData())

@@ -1,0 +1,5 @@
+
+PASS Replacing an event handler attribute reaches the use instance
+PASS Removing an event handler attribute reaches the use instance
+PASS Replacing onload before the load event reaches the use instance
+

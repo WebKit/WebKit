@@ -119,6 +119,14 @@ JSObject* JSLazyEventListener::initializeJSFunction(ScriptExecutionContext& exec
         return nullptr;
 
     RefPtr element = dynamicDowncast<Element>(m_originalNode.get());
+
+    // A copy in a use element shadow tree keeps its event handler attributes, but they are not compiled,
+    // so that script never receives an element from the closed shadow tree (https://github.com/w3c/svgwg/issues/1211).
+    if (document->settings().svgUseIgnoresReferencedEventListenersEnabled()) {
+        if (RefPtr svgElement = dynamicDowncast<SVGElement>(element); svgElement && svgElement->correspondingUseElement())
+            return nullptr;
+    }
+
     if (!protect(document->contentSecurityPolicy())->allowInlineEventHandlers(m_sourceURL.string(), m_sourcePosition.m_line, m_code, element.get()))
         return nullptr;
 
