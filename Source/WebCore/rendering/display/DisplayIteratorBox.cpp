@@ -295,19 +295,28 @@ TypedBoxIterator<TableBox> boxFor(const RenderTable& box)
     return boxFor(static_cast<const RenderBox&>(box));
 }
 
+// The parts of a table are children of the table, section or row that places them, in tree order.
+BoxIterator BoxIterator::inTreeOrder(const RenderBox& parent, const RenderBox& box)
+{
+    BoxIterator iterator;
+    iterator.m_box.m_parent = &parent;
+    iterator.m_box.m_renderer = &box;
+    return iterator;
+}
+
 TypedBoxIterator<TableSectionBox> boxFor(const RenderTableSection& box)
 {
-    return boxFor(static_cast<const RenderBox&>(box));
+    return BoxIterator::inTreeOrder(*box.table(), box);
 }
 
 TypedBoxIterator<TableRowBox> boxFor(const RenderTableRow& box)
 {
-    return boxFor(static_cast<const RenderBox&>(box));
+    return BoxIterator::inTreeOrder(*box.section(), box);
 }
 
 TypedBoxIterator<TableCellBox> boxFor(const RenderTableCell& box)
 {
-    return boxFor(static_cast<const RenderBox&>(box));
+    return BoxIterator::inTreeOrder(*box.row(), box);
 }
 
 BoxIterator inlineBoxFor(const LayoutIntegration::InlineContent& inlineContent, const InlineDisplay::Box& inlineBox)
