@@ -37,6 +37,7 @@
 #include "SystemFontDatabase.h"
 #include "ThreadGlobalData.h"
 #include "WebKitFontFamilyNames.h"
+#include <wtf/Borrow.h>
 #include <wtf/Function.h>
 #include <wtf/HashMap.h>
 #include <wtf/MemoryPressureHandler.h>
@@ -305,7 +306,7 @@ void FontCache::purgeInactiveFontData(unsigned purgeCount)
         // Fonts may ref other fonts so we loop until there are no changes.
         if (fontsToDelete.isEmpty())
             break;
-        for (auto& font : fontsToDelete) {
+        for (auto& font : borrow(fontsToDelete)) {
             bool success = m_fontDataCaches->data.remove(font->platformData());
             ASSERT_UNUSED(success, success);
 #if ENABLE(OPENTYPE_VERTICAL)
@@ -322,7 +323,7 @@ void FontCache::purgeInactiveFontData(unsigned purgeCount)
 
     LOG(Fonts, " removing %zu keys", keysToRemove.size());
 
-    for (auto& key : keysToRemove)
+    for (auto& key : borrow(keysToRemove))
         m_fontDataCaches->platformData.remove(key);
 
     platformPurgeInactiveFontData();

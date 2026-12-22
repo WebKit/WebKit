@@ -30,6 +30,7 @@
 #include "ColorInterpolation.h"
 #include "FontPaletteValues.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/Hasher.h>
 #include <wtf/ZippedRange.h>
 #include <wtf/text/TextStream.h>
@@ -71,9 +72,9 @@ static Vector<Color> colorsForPalette(const OpenTypeCPAL& colorPalettes, const F
             auto* customPalette = fontPaletteValues ? fontPaletteValues->customPalette(ident) : nullptr;
             auto colors = colorsForBasePalette(colorPalettes, customPalette ? customPalette->basePalette : std::nullopt);
             if (customPalette) {
-                for (auto& [index, color] : customPalette->overrideColors) {
+                for (auto& [index, color] : borrow(customPalette->overrideColors)) {
                     if (index < colors.size())
-                        colors[index] = color;
+                        borrow(colors)[index] = color;
                 }
             }
             return colors;
@@ -101,7 +102,7 @@ Vector<Color> mixedPaletteColors(const FontPaletteMixFunction& mix, const OpenTy
         };
         std::optional<Percentage> percentage;
     };
-    auto [percentages, leftover] = CSS::normalizedMixPercentages<CSS::ForceNormalization::Yes>(mix.components | std::views::transform([](const auto& component) {
+    auto [percentages, leftover] = CSS::normalizedMixPercentages<CSS::ForceNormalization::Yes>(borrow(mix.components).get() | std::views::transform([](const auto& component) {
         return InputMixPercentage { .percentage = component.percentage ? std::optional { InputMixPercentage::Percentage { *component.percentage } } : std::nullopt };
     }));
 
@@ -116,7 +117,7 @@ Vector<Color> mixedPaletteColors(const FontPaletteMixFunction& mix, const OpenTy
         );
     };
 
-    auto result = colorsForComponent(mix.components[0]);
+    auto result = colorsForComponent(borrow(mix.components)[0]);
     auto accumulatedPercentage = percentages[0];
 
     for (auto [component, percentage] : zippedRange(mix.components.subspan(1), percentages.subspan(1))) {
@@ -127,14 +128,16 @@ Vector<Color> mixedPaletteColors(const FontPaletteMixFunction& mix, const OpenTy
         auto combinedPercentage = accumulatedPercentage + percentage;
         auto progressPercentage = combinedPercentage > 0 ? percentage / combinedPercentage : 0.5;
 
-        for (size_t entry = 0; entry < result.size(); ++entry)
-            result[entry] = interpolateColors(mix.colorInterpolationMethod, result[entry], 1.0 - progressPercentage, colors[entry], progressPercentage);
+        Borrow borrowedResult { result };
+        Borrow borrowedColors { colors };
+        for (size_t entry = 0; entry < borrowedResult->size(); ++entry)
+            borrowedResult[entry] = interpolateColors(mix.colorInterpolationMethod, borrowedResult[entry], 1.0 - progressPercentage, borrowedColors[entry], progressPercentage);
 
         accumulatedPercentage = combinedPercentage;
     }
 
     if (leftover != 0) {
-        for (auto& color : result)
+        for (auto& color : borrow(result))
             color = color.colorWithUnresolvedAlphaMultipliedBy(1.0 - (leftover / 100.0));
     }
 

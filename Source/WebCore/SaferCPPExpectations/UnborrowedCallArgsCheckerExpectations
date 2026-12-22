@@ -16,7 +16,6 @@ contentextensions/NFAToDFA.cpp
 contentextensions/Term.h
 css/CSSCounterStyleDescriptors.cpp
 css/CSSCustomPropertyValue.cpp
-css/CSSFontFace.cpp
 css/CSSGroupingRule.cpp
 css/CSSImageSetValue.cpp
 css/CSSKeyframeRule.cpp
@@ -135,9 +134,6 @@ platform/encryptedmedia/CDMProxy.h
 [ macOS ] platform/gamepad/mac/StadiaHIDGamepad.cpp
 platform/graphics/BezierUtilities.cpp
 platform/graphics/FloatPointGraph.cpp
-platform/graphics/Font.cpp
-platform/graphics/FontPaletteMix.cpp
-platform/graphics/FontSelectionAlgorithm.cpp
 platform/graphics/GraphicsContextGL.cpp
 platform/graphics/GraphicsLayer.cpp
 platform/graphics/MeshGradient.cpp

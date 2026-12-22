@@ -26,6 +26,8 @@
 #include "config.h"
 #include "FontSelectionAlgorithm.h"
 
+#include <wtf/Borrow.h>
+
 namespace WebCore {
 
 FontSelectionAlgorithm::FontSelectionAlgorithm(FontSelectionRequest request, Vector<Capabilities>&& capabilities, std::optional<Capabilities> bounds)
@@ -182,9 +184,9 @@ const Vector<bool>& FontSelectionAlgorithm::ensureEliminatedCapabilities()
 {
     if (!m_eliminatedCapabilities) {
         Vector<bool, 256> eliminated(FillWith { }, m_capabilities.size(), false);
-        filterCapability(eliminated.mutableSpan(), &FontSelectionAlgorithm::widthDistance, &Capabilities::width);
-        filterCapability(eliminated.mutableSpan(), &FontSelectionAlgorithm::styleDistance, &Capabilities::slope);
-        filterCapability(eliminated.mutableSpan(), &FontSelectionAlgorithm::weightDistance, &Capabilities::weight);
+        filterCapability(borrow(eliminated)->mutableSpan(), &FontSelectionAlgorithm::widthDistance, &Capabilities::width);
+        filterCapability(borrow(eliminated)->mutableSpan(), &FontSelectionAlgorithm::styleDistance, &Capabilities::slope);
+        filterCapability(borrow(eliminated)->mutableSpan(), &FontSelectionAlgorithm::weightDistance, &Capabilities::weight);
         m_eliminatedCapabilities = WTF::move(eliminated);
     }
     return *m_eliminatedCapabilities;

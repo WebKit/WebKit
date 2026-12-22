@@ -27,6 +27,7 @@
 #include "FontPalette.h"
 
 #include "FontPaletteMix.h"
+#include <wtf/Borrow.h>
 #include <wtf/Hasher.h>
 #include <wtf/OrderedHashSet.h>
 #include <wtf/text/AtomStringHash.h>
@@ -118,7 +119,7 @@ static void collectReferencedIdentifiers(const FontPalette& fontPalette, Ordered
             identifiers.add(ident);
         },
         [&](const FontPaletteMixFunction& mix) {
-            for (auto& component : mix.components)
+            for (auto& component : borrow(mix.components))
                 collectReferencedIdentifiers(component.palette, identifiers);
         }
     );

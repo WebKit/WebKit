@@ -40,6 +40,7 @@
 #include "GlyphBuffer.h"
 #include "GlyphPage.h"
 
+#include <wtf/Borrow.h>
 #include <wtf/MathExtras.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -395,7 +396,7 @@ static RefPtr<GlyphPage> createAndFillGlyphPage(unsigned pageNumber, const Font&
     // for only 128 out of 256 characters.
     Ref glyphPage = GlyphPage::create(font);
 
-    bool haveGlyphs = fillGlyphPage(glyphPage, buffer.span().first(bufferLength), font);
+    bool haveGlyphs = fillGlyphPage(glyphPage, borrow(buffer)->span().first(bufferLength), font);
     if (!haveGlyphs)
         return nullptr;
 

@@ -27,6 +27,7 @@
 #include "FontFeatureValues.h"
 
 #include "TextFlags.h"
+#include <wtf/Borrow.h>
 #include <wtf/text/TextStream.h>
 
 namespace WebCore {
@@ -51,7 +52,7 @@ void FontFeatureValues::updateOrInsert(const FontFeatureValues& other)
 void FontFeatureValues::updateOrInsertForType(FontFeatureValuesType type, const Vector<FontFeatureValuesTag>& tags)
 {
     auto updateOrInsertTags = [](auto& into, const Vector<FontFeatureValuesTag>& tags) {
-        for (const FontFeatureValuesTag& tag : tags)
+        for (const FontFeatureValuesTag& tag : borrow(tags))
             into.set(tag.first, tag.second);
     };
     switch (type) {
@@ -112,7 +113,7 @@ FontFeatureSettings FontFeatureValues::featuresForAlternates(const FontVariantAl
 
     // For styleset and character-variant, the tag name itself is the actual conveyor of information.
     auto addFeatureTags = [&](const auto& names, const auto& tags, std::array<char, 2> codename) {
-        for (const auto& name : names) {
+        for (const auto& name : borrow(names)) {
             for (unsigned value : lookupTags(name, tags)) {
                 if (value < 1 || value > 99)
                     continue;

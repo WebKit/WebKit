@@ -53,6 +53,7 @@
 #include "StyleProperties.h"
 #include "StyleResolver.h"
 #include "StyleRule.h"
+#include <wtf/Borrow.h>
 #include <wtf/OrderedHashSet.h>
 #include <wtf/Ref.h>
 #include <wtf/SetForScope.h>
@@ -155,7 +156,7 @@ void CSSFontSelector::buildCompleted()
             m_cssFontFaceSet->remove(face);
     }
 
-    for (auto& item : m_stagingArea)
+    for (auto& item : borrow(m_stagingArea))
         addFontFaceRule(protect(item.styleRuleFontFace), item.isInitiatingElementInUserAgentShadowTree);
     m_cssConnectionsEncounteredDuringBuild.clear();
     m_stagingArea.clear();
@@ -247,7 +248,7 @@ void CSSFontSelector::addFontPaletteValuesRule(const StyleRuleFontPaletteValues&
     if (fontFamilies.isEmpty())
         return;
 
-    for (auto& fontFamily : fontFamilies)
+    for (auto& fontFamily : borrow(fontFamilies))
         m_paletteMap.set(std::make_pair(fontFamily, name), fontPaletteValuesRule.customPalette());
 
     ++m_version;

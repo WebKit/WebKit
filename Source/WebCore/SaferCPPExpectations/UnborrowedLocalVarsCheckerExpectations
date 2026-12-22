@@ -33,9 +33,6 @@ contentextensions/SerializedNFA.cpp
 contentextensions/Term.h
 css/CSSContainerRule.cpp
 css/CSSCounterStyleDescriptors.cpp
-css/CSSFontFace.cpp
-css/CSSFontFaceSet.cpp
-css/CSSFontSelector.cpp
 css/CSSGroupingRule.cpp
 css/CSSKeyframesRule.cpp
 css/CSSLayerBlockRule.cpp
@@ -48,7 +45,6 @@ css/CSSStyleSheet.cpp
 css/CSSStyleSheetObservableArray.cpp
 css/CSSVariableData.cpp
 css/CSSViewTransitionRule.cpp
-css/FontFeatureValues.cpp
 css/MediaQueryMatcher.cpp
 css/MutableStyleProperties.cpp
 css/SelectorChecker.cpp
@@ -245,11 +241,6 @@ platform/graphics/CornerShapeUtilities.cpp
 platform/graphics/FloatPointGraph.cpp
 platform/graphics/FloatPolygon.cpp
 platform/graphics/FloatSegment.h
-platform/graphics/FontCache.cpp
-platform/graphics/FontInlines.h
-platform/graphics/FontPalette.cpp
-platform/graphics/FontPaletteMix.cpp
-platform/graphics/FontRanges.cpp
 platform/graphics/GraphicsLayer.cpp
 platform/graphics/GraphicsLayerKeyframeValueList.cpp
 platform/graphics/H264Utilities.cpp

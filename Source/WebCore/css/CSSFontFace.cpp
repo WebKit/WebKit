@@ -59,6 +59,7 @@
 #include "StylePropertiesInlines.h"
 #include "StyleResolveForFont.h"
 #include "StyleRule.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -722,7 +723,7 @@ void CSSFontFace::opportunisticallyStartFontDataURLLoading(DownloadableBinaryFon
 {
     // We don't want to go crazy here and blow the cache. Usually these data URLs are the first item in the src: list, so let's just check that one.
     if (!m_sources.isEmpty())
-        protect(*m_sources[0])->opportunisticallyStartFontDataURLLoading(trustedType);
+        protect(*borrow(m_sources)[0])->opportunisticallyStartFontDataURLLoading(trustedType);
 }
 
 size_t CSSFontFace::pump(ExternalResourceDownloadPolicy policy)
@@ -730,9 +731,10 @@ size_t CSSFontFace::pump(ExternalResourceDownloadPolicy policy)
     if (status() == Status::Failure)
         return 0;
 
+    Borrow sources { m_sources };
     size_t i;
-    for (i = 0; i < m_sources.size(); ++i) {
-        auto& source = m_sources[i];
+    for (i = 0; i < sources->size(); ++i) {
+        auto& source = sources[i];
 
         if (source->status() == CSSFontFaceSource::Status::Pending) {
             ASSERT(m_status == Status::Pending || m_status == Status::Loading || m_status == Status::TimedOut);
@@ -819,8 +821,9 @@ RefPtr<Font> CSSFontFace::font(const FontDescription& fontDescription, bool synt
     if (computeFailureState())
         return nullptr;
 
-    for (size_t i = startIndex; i < m_sources.size(); ++i) {
-        auto& source = m_sources[i];
+    Borrow sources { m_sources };
+    for (size_t i = startIndex; i < sources->size(); ++i) {
+        auto& source = sources[i];
         if (source->status() == CSSFontFaceSource::Status::Pending && (policy == ExternalResourceDownloadPolicy::Allow || !source->requiresExternalResource()))
             source->load(m_trustedType, protect(document()).get());
 

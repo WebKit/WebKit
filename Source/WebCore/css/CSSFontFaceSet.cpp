@@ -298,7 +298,7 @@ void CSSFontFaceSet::purge()
             toRemove.append(face.copyRef());
     }
 
-    for (auto& item : toRemove)
+    for (auto& item : borrow(toRemove))
         remove(item.get());
 }
 
@@ -416,7 +416,7 @@ ExceptionOr<Vector<Ref<CSSFontFace>>> CSSFontFaceSet::matchingFacesExcludingPrei
 
     HashSet<AtomString> uniqueFamilies;
     Vector<AtomString> familyOrder;
-    for (auto& familyRaw : font->family) {
+    for (auto& familyRaw : borrow(font->family)) {
         auto familyAtom = WTF::switchOn(familyRaw,
             [&](CSSValueID familyKeyword) -> AtomString {
                 if (familyKeyword == CSSValueID::WebkitBody)
@@ -437,7 +437,7 @@ ExceptionOr<Vector<Ref<CSSFontFace>>> CSSFontFaceSet::matchingFacesExcludingPrei
     auto variantCaps = font->variantCaps == CSSValueID::SmallCaps ? FontVariantCaps::Small : FontVariantCaps::Normal;
     for (auto codePoint : codePointsFromString(string)) {
         bool found = false;
-        for (auto& family : familyOrder) {
+        for (auto& family : borrow(familyOrder)) {
             RefPtr faces = fontFace(request, variantCaps, family);
             if (!faces)
                 continue;
@@ -506,7 +506,7 @@ CSSSegmentedFontFace* CSSFontFaceSet::fontFace(FontSelectionRequest request, Fon
 
         auto localIterator = m_locallyInstalledFacesLookupTable.find(family);
         if (localIterator != m_locallyInstalledFacesLookupTable.end()) {
-            for (auto& candidate : localIterator->value) {
+            for (auto& candidate : borrow(localIterator->value)) {
                 if (candidate->status() == CSSFontFace::Status::Failure)
                     continue;
                 candidateFontFaces.append(candidate);
@@ -557,7 +557,7 @@ CSSSegmentedFontFace* CSSFontFaceSet::fontFace(FontSelectionRequest request, Fon
             return false;
         });
         RefPtr<CSSFontFace> previousCandidate;
-        for (auto& candidate : candidateFontFaces) {
+        for (auto& candidate : borrow(candidateFontFaces)) {
             if (&candidate.get() == previousCandidate.get())
                 continue;
             previousCandidate = &candidate.get();

@@ -29,6 +29,7 @@
 #include "Font.h"
 #include "GlyphPage.h"
 #include <wtf/Assertions.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/CharacterProperties.h>
 #include <wtf/text/WTFString.h>
@@ -98,7 +99,7 @@ GlyphData FontRanges::glyphDataForCharacter(char32_t character, ExternalResource
     if (isGenericFontFamily() && isPrivateUseAreaCharacter(character))
         return GlyphData();
 
-    for (auto& range : m_ranges) {
+    for (auto& range : borrow(m_ranges)) {
         if (range.from() <= character && character <= range.to()) {
             if (RefPtr font = range.font(policy)) {
                 if (font->isInterstitial()) {
@@ -144,7 +145,7 @@ const Font& FontRanges::fontForFirstRange() const
 
 bool FontRanges::isLoading() const
 {
-    for (auto& range : m_ranges) {
+    for (auto& range : borrow(m_ranges)) {
         if (protect(range.fontAccessor())->isLoading())
             return true;
     }
