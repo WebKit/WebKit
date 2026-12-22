@@ -42,6 +42,7 @@ TestWebKitAPI.WebAuthenticationPanel.NoPanelNfcSucceed
 TestWebKitAPI.WebAuthenticationPanel.PanelRacy1
 TestWebKitAPI.WebAuthenticationPanel.PanelRacy2
 TestWebKitAPI.WebKit.RestoreSessionStorageFromPersistentDataStore
+TestWebKitAPI.WebTransport
 TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 
 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SyncMessageDecodeFailureIsCancelled/ClientIsA

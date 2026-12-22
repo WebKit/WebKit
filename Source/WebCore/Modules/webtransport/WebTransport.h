@@ -130,6 +130,7 @@ private:
     void streamSendError(WebTransportStreamIdentifier, uint64_t) final;
     void didFail(std::optional<uint32_t>&&, String&&) final;
     void didDrain() final;
+    void didUpdateMaxDatagramSize(uint32_t) final;
 
     ListHashSet<Ref<WritableStream>> m_sendStreams;
     ListHashSet<Ref<ReadableStream>> m_receiveStreams;
