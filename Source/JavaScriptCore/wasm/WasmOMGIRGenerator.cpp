@@ -769,8 +769,6 @@ public:
     [[nodiscard]] PartialResult addCurrentMemory(ExpressionType& result, uint8_t memoryIndex);
     [[nodiscard]] PartialResult addMemoryFill(ExpressionType dstAddress, ExpressionType targetValue, ExpressionType count, uint8_t memoryIndex);
     [[nodiscard]] PartialResult addMemoryCopy(ExpressionType dstAddress, ExpressionType srcAddress, ExpressionType count, uint8_t dstMemoryIndex, uint8_t srcMemoryIndex);
-    void emitMemoryFill(Value* dstAddress, Value* targetValue, Value* count, uint8_t memoryIndex);
-    void emitMemoryCopy(Value* dstAddress, Value* srcAddress, Value* count, uint8_t dstMemoryIndex, uint8_t srcMemoryIndex);
     [[nodiscard]] PartialResult addMemoryInit(unsigned, ExpressionType dstAddress, ExpressionType srcAddress, ExpressionType length, uint8_t memoryIndex);
     [[nodiscard]] PartialResult addDataDrop(unsigned);
 
@@ -835,8 +833,14 @@ public:
     [[nodiscard]] ControlData addTopLevel(BlockSignature&&);
     [[nodiscard]] PartialResult addBlock(BlockSignature&&, std::span<TypedExpression> args, ControlType& newBlock);
     [[nodiscard]] PartialResult addLoop(BlockSignature&&, std::span<TypedExpression> args, ControlType& block, uint32_t loopIndex);
-    std::optional<ByteLoopIdiom> matchByteLoopIdiom(const BlockSignature&);
-    void emitByteLoopIdiom(const ByteLoopIdiom&, ControlType& loop, BasicBlock* body);
+    std::optional<ByteLoopIdiom> matchLoopIdiom(const BlockSignature&, const ControlData& enclosingBlock);
+    void emitLoopIdiom(const ByteLoopIdiom&, ControlType& loop, BasicBlock* body, BasicBlock* enclosingTarget);
+    void emitCopyOrFillIdiom(const ByteLoopIdiom::CopyOrFill&, ControlType& loop, BasicBlock* body);
+    void emitCopyToEndIdiom(const ByteLoopIdiom::CopyToEnd&, ControlType& loop, BasicBlock* body);
+    void emitShiftUntilBitIdiom(const ByteLoopIdiom::ShiftUntilBit&, ControlType& loop, BasicBlock* body);
+    void emitCompareIdiom(const ByteLoopIdiom::Compare&, ControlType& loop, BasicBlock* body, BasicBlock* enclosingTarget);
+    Value* emitI64Ctz(Value*);
+    Value* loadCachedMemory0Size();
     [[nodiscard]] PartialResult addIf(ExpressionType condition, BlockSignature&&, std::span<TypedExpression> args, ControlType& result);
     [[nodiscard]] PartialResult addElse(ControlData&, std::span<const TypedExpression>);
     [[nodiscard]] PartialResult addElseToUnreachable(ControlData&);
@@ -957,6 +961,29 @@ private:
     B3::Kind memoryKind(B3::Opcode memoryOp, uint8_t memoryIndex);
     Value* emitLoadOp(LoadOpType, Value* pointer, uint64_t offset, uint8_t memoryIndex);
     void emitStoreOp(StoreOpType, Value* pointer, Value*, uint64_t offset, uint8_t memoryIndex);
+
+    Value* appendBinary(B3::Opcode opcode, Value* left, Value* right)
+    {
+        return m_currentBlock->appendNew<Value>(m_proc, opcode, origin(), left, right);
+    }
+
+    void emitMemory0Fill(Value* destinationOffset, Value* pattern, Value* count)
+    {
+        auto* destinationAddress = m_currentBlock->appendNew<WasmAddressValue>(m_proc, origin(), destinationOffset, GPRInfo::wasmBaseMemoryPointer);
+        auto* fill = m_currentBlock->appendNew<BulkMemoryValue>(m_proc, MemoryFill8, origin(), destinationAddress, pattern, count);
+        m_heaps.decorateBulkMemoryWrite(&m_heaps.WebAssemblyMemory, fill);
+    }
+
+    void emitMemory0Copy(Value* destinationOffset, Value* sourceOffset, Value* count)
+    {
+        auto* destinationAddress = m_currentBlock->appendNew<WasmAddressValue>(m_proc, origin(), destinationOffset, GPRInfo::wasmBaseMemoryPointer);
+        auto* sourceAddress = m_currentBlock->appendNew<WasmAddressValue>(m_proc, origin(), sourceOffset, GPRInfo::wasmBaseMemoryPointer);
+        auto* move = m_currentBlock->appendNew<BulkMemoryValue>(m_proc, MemoryMove, origin(), destinationAddress, sourceAddress, count);
+        m_heaps.decorateBulkMemoryRead(&m_heaps.WebAssemblyMemory, move);
+        m_heaps.decorateBulkMemoryWrite(&m_heaps.WebAssemblyMemory, move);
+    }
+
+    void emitGuardedForwardCopy(Value* precondition, Value* destination, Value* source, Value* count, BasicBlock* body);
 
     Value* sanitizeAtomicResult(ExtAtomicOpType, Type, Value* result);
     Value* emitAtomicLoadOp(ExtAtomicOpType, Type, Value* pointer, uint64_t offset, uint8_t memoryIndex);
@@ -2275,15 +2302,11 @@ auto OMGIRGenerator::addCurrentMemory(ExpressionType& result, uint8_t memoryInde
 auto OMGIRGenerator::addMemoryFill(ExpressionType dstAddress, ExpressionType target, ExpressionType count, uint8_t memoryIndex) -> PartialResult
 {
     bool is64Bit = m_info.memory(memoryIndex).isMemory64();
-    emitMemoryFill(addressOperand(is64Bit, dstAddress), get(target), addressOperand(is64Bit, count), memoryIndex);
-    return { };
-}
-
-void OMGIRGenerator::emitMemoryFill(Value* dstAddressValue, Value* targetValue, Value* countValue, uint8_t memoryIndex)
-{
+    Value* dstAddressValue = addressOperand(is64Bit, dstAddress);
+    Value* targetValue = get(target);
+    Value* countValue = addressOperand(is64Bit, count);
     if (!memoryIndex) {
-        auto* memorySize = m_currentBlock->appendNew<MemoryValue>(m_proc, Load, pointerType(), origin(), instanceValue(), safeCast<int32_t>(JSWebAssemblyInstance::offsetOfCachedMemory0Size()));
-        m_heaps.decorateMemory(&m_heaps.JSWebAssemblyInstance_cachedMemory0Size, memorySize);
+        Value* memorySize = loadCachedMemory0Size();
 
         auto* sum = m_currentBlock->appendNew<Value>(m_proc, Add, origin(), dstAddressValue, countValue);
         auto* sumOverflowed = m_currentBlock->appendNew<Value>(m_proc, Below, origin(), sum, dstAddressValue);
@@ -2293,11 +2316,7 @@ void OMGIRGenerator::emitMemoryFill(Value* dstAddressValue, Value* targetValue, 
             this->emitExceptionCheck(jit, origin, ExceptionType::OutOfBoundsMemoryAccess);
         });
 
-        m_currentBlock->appendNew<BulkMemoryValue>(
-            m_proc, MemoryFill8, origin(),
-            m_currentBlock->appendNew<WasmAddressValue>(m_proc, origin(), dstAddressValue, GPRInfo::wasmBaseMemoryPointer),
-            targetValue,
-            countValue);
+        emitMemory0Fill(dstAddressValue, targetValue, countValue);
     } else {
         Value* resultValue = callWasmOperation(m_currentBlock, toB3Type(Types::I32), operationWasmMemoryFill,
             instanceValue(), dstAddressValue, targetValue, countValue, constant(Int32, memoryIndex));
@@ -2311,6 +2330,7 @@ void OMGIRGenerator::emitMemoryFill(Value* dstAddressValue, Value* targetValue, 
             });
         }
     }
+    return { };
 }
 
 auto OMGIRGenerator::addMemoryInit(unsigned dataSegmentIndex, ExpressionType dstAddress, ExpressionType srcAddress, ExpressionType length, uint8_t memoryIndex) -> PartialResult
@@ -2339,15 +2359,8 @@ auto OMGIRGenerator::addMemoryCopy(ExpressionType dstAddress, ExpressionType src
     auto* dstAddressValue = addressOperand(m_info.memory(dstMemoryIndex).isMemory64(), dstAddress);
     auto* srcAddressValue = addressOperand(m_info.memory(srcMemoryIndex).isMemory64(), srcAddress);
     auto* countValue = addressOperand(m_info.memory(srcMemoryIndex).isMemory64() && m_info.memory(dstMemoryIndex).isMemory64(), count);
-    emitMemoryCopy(dstAddressValue, srcAddressValue, countValue, dstMemoryIndex, srcMemoryIndex);
-    return { };
-}
-
-void OMGIRGenerator::emitMemoryCopy(Value* dstAddressValue, Value* srcAddressValue, Value* countValue, uint8_t dstMemoryIndex, uint8_t srcMemoryIndex)
-{
     if (!dstMemoryIndex && !srcMemoryIndex) {
-        auto* memorySize = m_currentBlock->appendNew<MemoryValue>(m_proc, Load, pointerType(), origin(), instanceValue(), safeCast<int32_t>(JSWebAssemblyInstance::offsetOfCachedMemory0Size()));
-        m_heaps.decorateMemory(&m_heaps.JSWebAssemblyInstance_cachedMemory0Size, memorySize);
+        Value* memorySize = loadCachedMemory0Size();
         {
             auto* dstSum = m_currentBlock->appendNew<Value>(m_proc, Add, origin(), dstAddressValue, countValue);
             auto* dstSumOverflowed = m_currentBlock->appendNew<Value>(m_proc, Below, origin(), dstSum, dstAddressValue);
@@ -2367,11 +2380,7 @@ void OMGIRGenerator::emitMemoryCopy(Value* dstAddressValue, Value* srcAddressVal
             });
         }
 
-        m_currentBlock->appendNew<BulkMemoryValue>(
-            m_proc, MemoryMove, origin(),
-            m_currentBlock->appendNew<WasmAddressValue>(m_proc, origin(), dstAddressValue, GPRInfo::wasmBaseMemoryPointer),
-            m_currentBlock->appendNew<WasmAddressValue>(m_proc, origin(), srcAddressValue, GPRInfo::wasmBaseMemoryPointer),
-            countValue);
+        emitMemory0Copy(dstAddressValue, srcAddressValue, countValue);
     } else {
         Value* resultValue = callWasmOperation(m_currentBlock, toB3Type(Types::I32), operationWasmMemoryCopy,
             instanceValue(),
@@ -2386,6 +2395,7 @@ void OMGIRGenerator::emitMemoryCopy(Value* dstAddressValue, Value* srcAddressVal
             });
         }
     }
+    return { };
 }
 
 auto OMGIRGenerator::addDataDrop(unsigned dataSegmentIndex) -> PartialResult
@@ -4800,38 +4810,263 @@ void OMGIRGenerator::connectValuesAtEntrypoint(unsigned& indexInBuffer, Value* p
     }
 };
 
-std::optional<ByteLoopIdiom> OMGIRGenerator::matchByteLoopIdiom(const BlockSignature& signature)
+Value* OMGIRGenerator::emitI64Ctz(Value* arg)
+{
+    PatchpointValue* patchpoint = m_currentBlock->appendNew<PatchpointValue>(m_proc, Int64, origin());
+    patchpoint->append(arg, ValueRep::SomeRegister);
+    patchpoint->setGenerator([](CCallHelpers& jit, const StackmapGenerationParams& params) {
+        jit.countTrailingZeros64(params[1].gpr(), params[0].gpr());
+    });
+    patchpoint->effects = Effects::none();
+    return patchpoint;
+}
+
+Value* OMGIRGenerator::loadCachedMemory0Size()
+{
+    auto* memorySize = m_currentBlock->appendNew<MemoryValue>(m_proc, Load, pointerType(), origin(), instanceValue(), safeCast<int32_t>(JSWebAssemblyInstance::offsetOfCachedMemory0Size()));
+    m_heaps.decorateMemory(&m_heaps.JSWebAssemblyInstance_cachedMemory0Size, memorySize);
+    return memorySize;
+}
+
+std::optional<ByteLoopIdiom> OMGIRGenerator::matchLoopIdiom(const BlockSignature& signature, const ControlData& enclosingBlock)
 {
     // An empty signature keeps the loop's continuation free of phis, so the bulk path can jump
     // straight to it.
     if (signature.argumentCount() || signature.returnCount())
         return std::nullopt;
-    if (!m_info.memoryCount() || m_info.memory(0).isMemory64())
-        return std::nullopt;
 
     auto idiom = ByteLoopIdiom::match(m_parser->source(), m_parser->offset());
     if (!idiom)
         return std::nullopt;
+    if (idiom->usesMemory() && (!m_info.memoryCount() || m_info.memory(0).isMemory64()))
+        return std::nullopt;
 
-    // The matcher reads local indices straight out of the bytecode, ahead of the validation that
-    // would reject them.
-    for (uint32_t local : { idiom->destinationLocal, idiom->operandLocal, idiom->countLocal }) {
-        if (local >= m_locals.size() || !m_parser->typeOfLocal(local).isI32())
-            return std::nullopt;
-    }
+    // The matcher reads local indices straight out of the bytecode, ahead of validation.
+    bool validLocals = idiom->allLocals([&](uint32_t local) {
+        return local < m_locals.size() && m_parser->typeOfLocal(local).isI32();
+    });
+    if (!validLocals)
+        return std::nullopt;
+
+    // When all bytes match, Compare branches past the block directly enclosing the loop.
+    if (idiom->isCompare() && (!ControlType::isBlock(enclosingBlock) || enclosingBlock.branchTargetArity()))
+        return std::nullopt;
+
     return idiom;
 }
 
-// Emits the equivalent bulk memory operation for a recognized byte-at-a-time loop, guarded so that
-// the loop itself still runs whenever the bulk form would not be faithful to it. This is emitted
-// into a block that every edge into the loop passes through, so the guard costs one test per entry
-// rather than one per iteration; a loop whose guard fails then runs at exactly its original speed.
-//
-// Only the overlap term can change as the loop runs, and only in the direction that a copy which
-// deliberately replicates bytes forwards eventually stops overlapping. Testing for that would mean
-// paying for the test on every one of the iterations that replicate, so entry is the only place
-// worth asking.
-void OMGIRGenerator::emitByteLoopIdiom(const ByteLoopIdiom& idiom, ControlType& loop, BasicBlock* body)
+void OMGIRGenerator::emitCompareIdiom(const ByteLoopIdiom::Compare& idiom, ControlType& loop, BasicBlock* body, BasicBlock* enclosingTarget)
+{
+    Value* first = get(m_locals[idiom.firstLocal]);
+    Value* second = get(m_locals[idiom.secondLocal]);
+    Value* count = get(m_locals[idiom.countLocal]);
+
+    auto branch = [&](Value* condition, BasicBlock* taken, BasicBlock* notTaken, FrequencyClass notTakenFrequency = FrequencyClass::Normal) {
+        m_currentBlock->setSuccessors(FrequentedBlock(taken), FrequentedBlock(notTaken, notTakenFrequency));
+        m_currentBlock->appendNew<Value>(m_proc, B3::Branch, origin(), condition);
+    };
+    auto jump = [&](BasicBlock* target) {
+        m_currentBlock->setSuccessors(target);
+        m_currentBlock->appendNew<Value>(m_proc, B3::Jump, origin());
+    };
+
+    Value* memorySize = loadCachedMemory0Size();
+    Value* wideFirst = pointerOfInt32(first);
+    Value* wideSecond = pointerOfInt32(second);
+    Value* wideCount = pointerOfInt32(count);
+    Value* isLong = appendBinary(AboveEqual, wideCount, constant(Int64, sizeof(uint64_t)));
+    // Lengths below 8 read a full 8-byte word and mask off the trailing bytes.
+    Value* maxTailReadExtent = m_currentBlock->appendNew<Value>(m_proc, B3::Select, origin(), isLong, wideCount, constant(pointerType(), sizeof(uint64_t)));
+
+    Value* guard = appendBinary(BitAnd, appendBinary(NotEqual, count, constant(Int32, 0)),
+        appendBinary(BitAnd,
+            appendBinary(BelowEqual, appendBinary(Add, wideFirst, maxTailReadExtent), memorySize),
+            appendBinary(BelowEqual, appendBinary(Add, wideSecond, maxTailReadExtent), memorySize)));
+
+    BasicBlock* scan = m_proc.addBlock();
+    branch(guard, scan, body, FrequencyClass::Rare);
+
+    BasicBlock* wordLoopPreheader = m_proc.addBlock();
+    BasicBlock* wordLoop = m_proc.addBlock();
+    BasicBlock* nextWord = m_proc.addBlock();
+    BasicBlock* afterWordLoop = m_proc.addBlock();
+    BasicBlock* tailWord = m_proc.addBlock();
+    BasicBlock* shortWord = m_proc.addBlock();
+    BasicBlock* mismatch = m_proc.addBlock();
+    BasicBlock* allMatched = m_proc.addBlock();
+
+    Variable* index = m_proc.addVariable(Int64);
+    Variable* firstWord = m_proc.addVariable(Int64);
+    Variable* secondWord = m_proc.addVariable(Int64);
+
+    m_currentBlock = scan;
+    Value* firstBase = m_currentBlock->appendNew<WasmAddressValue>(m_proc, origin(), wideFirst, GPRInfo::wasmBaseMemoryPointer);
+    Value* secondBase = m_currentBlock->appendNew<WasmAddressValue>(m_proc, origin(), wideSecond, GPRInfo::wasmBaseMemoryPointer);
+    branch(isLong, wordLoopPreheader, shortWord);
+
+    auto loadWords = [&](Value* offset) {
+        auto load = [&](Value* base) {
+            Value* address = offset ? appendBinary(Add, base, offset) : base;
+            auto* word = m_currentBlock->appendNew<MemoryValue>(m_proc, Load, Int64, origin(), address);
+            m_heaps.decorateMemory(&m_heaps.WebAssemblyMemory, word);
+            return word;
+        };
+        Value* firstValue = load(firstBase);
+        Value* secondValue = load(secondBase);
+        set(firstWord, firstValue);
+        set(secondWord, secondValue);
+        return std::pair { firstValue, secondValue };
+    };
+
+    m_currentBlock = wordLoopPreheader;
+    Value* limit = appendBinary(Sub, wideCount, constant(Int64, sizeof(uint64_t)));
+    set(index, constant(Int64, 0));
+    jump(wordLoop);
+
+    m_currentBlock = wordLoop;
+    {
+        Value* offset = get(index);
+        auto [firstValue, secondValue] = loadWords(offset);
+        branch(appendBinary(NotEqual, firstValue, secondValue), mismatch, nextWord);
+
+        m_currentBlock = nextWord;
+        Value* nextOffset = appendBinary(Add, offset, constant(Int64, sizeof(uint64_t)));
+        set(index, nextOffset);
+        branch(appendBinary(BelowEqual, nextOffset, limit), wordLoop, afterWordLoop);
+
+        m_currentBlock = afterWordLoop;
+        branch(appendBinary(Equal, nextOffset, wideCount), allMatched, tailWord);
+    }
+
+    m_currentBlock = tailWord;
+    {
+        set(index, limit);
+        auto [firstValue, secondValue] = loadWords(limit);
+        branch(appendBinary(NotEqual, firstValue, secondValue), mismatch, allMatched);
+    }
+
+    m_currentBlock = shortWord;
+    {
+        set(index, constant(Int64, 0));
+        auto [firstValue, secondValue] = loadWords(nullptr);
+        Value* remainingBits = appendBinary(Shl, count, constant(Int32, 3));
+        Value* mask = appendBinary(Sub, appendBinary(Shl, constant(Int64, 1), remainingBits), constant(Int64, 1));
+        Value* maskedDifference = appendBinary(BitAnd, appendBinary(BitXor, firstValue, secondValue), mask);
+        branch(maskedDifference, mismatch, allMatched);
+    }
+
+    m_currentBlock = mismatch;
+    {
+        // Even from shortWord, maskedDifference != 0 guarantees the lowest set bit of
+        // firstWord ^ secondWord lies within the masked range.
+        Value* mismatchDifference = appendBinary(BitXor, get(firstWord), get(secondWord));
+        Value* bitIndex = int32OfPointer(emitI64Ctz(mismatchDifference));
+        Value* byteShift = appendBinary(BitAnd, bitIndex, constant(Int32, 0x38));
+        Value* matched = appendBinary(Add, int32OfPointer(get(index)), appendBinary(ZShr, bitIndex, constant(Int32, 3)));
+        auto byteOf = [&](Variable* word) {
+            return appendBinary(BitAnd, int32OfPointer(appendBinary(ZShr, get(word), byteShift)), constant(Int32, 0xff));
+        };
+        set(m_locals[idiom.firstByteLocal], byteOf(firstWord));
+        set(m_locals[idiom.secondByteLocal], byteOf(secondWord));
+        set(m_locals[idiom.firstLocal], appendBinary(Add, first, matched));
+        set(m_locals[idiom.secondLocal], appendBinary(Add, second, matched));
+        set(m_locals[idiom.countLocal], appendBinary(Sub, count, matched));
+        jump(loop.continuation);
+    }
+
+    m_currentBlock = allMatched;
+    {
+        // firstWord holds the final 8 bytes on every path here (byte 7 when isLong, byte count - 1 when short).
+        Value* lastByteShift = m_currentBlock->appendNew<Value>(m_proc, B3::Select, origin(), isLong, constant(Int32, 56), appendBinary(Shl, appendBinary(Sub, count, constant(Int32, 1)), constant(Int32, 3)));
+        Value* lastByte = appendBinary(BitAnd, int32OfPointer(appendBinary(ZShr, get(firstWord), lastByteShift)), constant(Int32, 0xff));
+        set(m_locals[idiom.firstByteLocal], lastByte);
+        set(m_locals[idiom.secondByteLocal], lastByte);
+        set(m_locals[idiom.firstLocal], appendBinary(Add, first, count));
+        set(m_locals[idiom.secondLocal], appendBinary(Add, second, count));
+        set(m_locals[idiom.countLocal], constant(Int32, 0));
+        jump(enclosingTarget);
+    }
+}
+
+// With K = 2^k, the loop runs max(1, clz(x) - (clz(K) - 1)) times; x == 0 never reaches K and stays in the loop.
+void OMGIRGenerator::emitShiftUntilBitIdiom(const ByteLoopIdiom::ShiftUntilBit& idiom, ControlType& loop, BasicBlock* body)
+{
+    Value* shifted = get(m_locals[idiom.valueLocal]);
+    Value* counter = get(m_locals[idiom.counterLocal]);
+
+    BasicBlock* closedForm = m_proc.addBlock();
+    m_currentBlock->setSuccessors(FrequentedBlock(closedForm), FrequentedBlock(body, FrequencyClass::Rare));
+    m_currentBlock->appendNew<Value>(m_proc, B3::Branch, origin(), shifted);
+
+    m_currentBlock = closedForm;
+    Value* leadingZeros = m_currentBlock->appendNew<Value>(m_proc, B3::Clz, origin(), shifted);
+    unsigned boundClzMinusOne = clz(idiom.bound) - 1;
+    Value* raw = boundClzMinusOne ? appendBinary(Sub, leadingZeros, constant(Int32, boundClzMinusOne)) : leadingZeros;
+    Value* iterations = m_currentBlock->appendNew<Value>(m_proc, B3::Select, origin(), appendBinary(GreaterThan, raw, constant(Int32, 1)), raw, constant(Int32, 1));
+    Value* result = appendBinary(Shl, shifted, iterations);
+    set(m_locals[idiom.valueLocal], result);
+    set(m_locals[idiom.tempLocal], result);
+    set(m_locals[idiom.counterLocal], appendBinary(Sub, counter, iterations));
+    set(m_locals[idiom.conditionLocal], constant(Int32, 0));
+    m_currentBlock->setSuccessors(loop.continuation);
+    m_currentBlock->appendNew<Value>(m_proc, B3::Jump, origin());
+}
+
+void OMGIRGenerator::emitGuardedForwardCopy(Value* precondition, Value* destination, Value* source, Value* count, BasicBlock* body)
+{
+    Value* memorySize = loadCachedMemory0Size();
+    // Widen to 64 bits so adding a length to an address cannot wrap.
+    Value* wideDestination = pointerOfInt32(destination);
+    Value* wideSource = pointerOfInt32(source);
+    Value* wideCount = pointerOfInt32(count);
+
+    // Copying upwards matches memmove when destination <= source or the ranges do not overlap.
+    Value* guard = appendBinary(BitAnd, precondition,
+        appendBinary(BelowEqual, appendBinary(Add, wideDestination, wideCount), memorySize));
+    guard = appendBinary(BitAnd, guard,
+        appendBinary(BelowEqual, appendBinary(Add, wideSource, wideCount), memorySize));
+    guard = appendBinary(BitAnd, guard,
+        appendBinary(BitOr,
+            appendBinary(BelowEqual, wideDestination, wideSource),
+            appendBinary(AboveEqual, wideDestination, appendBinary(Add, wideSource, wideCount))));
+
+    BasicBlock* bulkPath = m_proc.addBlock();
+    m_currentBlock->setSuccessors(FrequentedBlock(bulkPath), FrequentedBlock(body, FrequencyClass::Rare));
+    m_currentBlock->appendNew<Value>(m_proc, B3::Branch, origin(), guard);
+
+    m_currentBlock = bulkPath;
+    emitMemory0Copy(wideDestination, wideSource, wideCount);
+}
+
+void OMGIRGenerator::emitCopyToEndIdiom(const ByteLoopIdiom::CopyToEnd& idiom, ControlType& loop, BasicBlock* body)
+{
+    Value* destination = get(m_locals[idiom.destinationLocal]);
+    Value* source = get(m_locals[idiom.sourceLocal]);
+    Value* end = get(m_locals[idiom.endLocal]);
+
+    // Short copies stay in the loop so calling memmove does not slow down small memcpy paths.
+    constexpr int32_t minimumBulkCopySize = 256;
+    Value* compared = idiom.comparesSource ? source : destination;
+    Value* byteCount = appendBinary(Sub, end, compared);
+
+    BasicBlock* longCopy = m_proc.addBlock();
+    m_currentBlock->setSuccessors(FrequentedBlock(longCopy, FrequencyClass::Rare), FrequentedBlock(body));
+    m_currentBlock->appendNew<Value>(m_proc, B3::Branch, origin(), appendBinary(AboveEqual, byteCount, constant(Int32, minimumBulkCopySize)));
+
+    m_currentBlock = longCopy;
+    Value* validRange = appendBinary(Above, end, compared);
+    if (idiom.elementSize > 1)
+        validRange = appendBinary(BitAnd, validRange, appendBinary(Equal, appendBinary(BitAnd, byteCount, constant(Int32, idiom.elementSize - 1)), constant(Int32, 0)));
+
+    emitGuardedForwardCopy(validRange, destination, source, byteCount, body);
+
+    set(m_locals[idiom.destinationLocal], appendBinary(Add, destination, byteCount));
+    set(m_locals[idiom.sourceLocal], appendBinary(Add, source, byteCount));
+    m_currentBlock->setSuccessors(loop.continuation);
+    m_currentBlock->appendNew<Value>(m_proc, B3::Jump, origin());
+}
+
+void OMGIRGenerator::emitCopyOrFillIdiom(const ByteLoopIdiom::CopyOrFill& idiom, ControlType& loop, BasicBlock* body)
 {
     bool isFill = idiom.isFill();
     bool isBackward = idiom.isBackward();
@@ -4840,80 +5075,73 @@ void OMGIRGenerator::emitByteLoopIdiom(const ByteLoopIdiom& idiom, ControlType& 
     Value* operand = get(m_locals[idiom.operandLocal]);
     Value* count = get(m_locals[idiom.countLocal]);
 
-    auto* memorySize = m_currentBlock->appendNew<MemoryValue>(m_proc, Load, pointerType(), origin(), instanceValue(), safeCast<int32_t>(JSWebAssemblyInstance::offsetOfCachedMemory0Size()));
-    m_heaps.decorateMemory(&m_heaps.JSWebAssemblyInstance_cachedMemory0Size, memorySize);
+    Value* nonEmpty = appendBinary(NotEqual, count, constant(Int32, 0));
 
-    // Widen to 64 bits so that adding a length to an address cannot wrap.
-    Value* wideDestination = pointerOfInt32(destination);
-    Value* wideCount = pointerOfInt32(count);
-    Value* wideSource = isFill ? nullptr : pointerOfInt32(operand);
-
-    auto binary = [&](B3::Opcode opcode, Value* left, Value* right) {
-        return m_currentBlock->appendNew<Value>(m_proc, opcode, origin(), left, right);
-    };
-    auto all = [&](Value* condition, auto... rest) {
-        ((condition = binary(BitAnd, condition, rest)), ...);
-        return condition;
-    };
-
-    Value* nonEmpty = binary(NotEqual, count, constant(Int32, 0));
-    Value* guard = nullptr;
-    if (isBackward) {
-        // count != 0
-        // && destination >= count && source >= count
-        // && destination <= memorySize && source <= memorySize
-        // && (destination >= source || (destination + count) <= source)
-        //
-        // Copying downwards matches a memmove when the destination is above the source, and either
-        // direction works when the regions do not overlap at all.
-        guard = all(nonEmpty,
-            binary(AboveEqual, wideDestination, wideCount),
-            binary(AboveEqual, wideSource, wideCount),
-            binary(BelowEqual, wideDestination, memorySize),
-            binary(BelowEqual, wideSource, memorySize),
-            binary(BitOr,
-                binary(AboveEqual, wideDestination, wideSource),
-                binary(BelowEqual, binary(Add, wideDestination, wideCount), wideSource)));
-    } else if (isFill) {
-        // count != 0 && (destination + count) <= memorySize
-        guard = all(nonEmpty,
-            binary(BelowEqual, binary(Add, wideDestination, wideCount), memorySize));
-    } else {
-        // count != 0
-        // && (destination + count) <= memorySize && (source + count) <= memorySize
-        // && (destination <= source || destination >= (source + count))
-        //
-        // Copying upwards matches a memmove when the destination is below the source, and either
-        // direction works when the regions do not overlap at all.
-        guard = all(nonEmpty,
-            binary(BelowEqual, binary(Add, wideDestination, wideCount), memorySize),
-            binary(BelowEqual, binary(Add, wideSource, wideCount), memorySize),
-            binary(BitOr,
-                binary(BelowEqual, wideDestination, wideSource),
-                binary(AboveEqual, wideDestination, binary(Add, wideSource, wideCount))));
-    }
-
-    BasicBlock* bulkPath = m_proc.addBlock();
-    m_currentBlock->setSuccessors(FrequentedBlock(bulkPath), FrequentedBlock(body, FrequencyClass::Rare));
-    m_currentBlock->appendNew<Value>(m_proc, B3::Branch, origin(), guard);
-
-    m_currentBlock = bulkPath;
-    auto* startOfDestination = isBackward ? binary(Sub, destination, count) : destination;
-    if (isFill)
-        emitMemoryFill(pointerOfInt32(startOfDestination), operand, wideCount, 0);
+    if (!isFill && !isBackward)
+        emitGuardedForwardCopy(nonEmpty, destination, operand, count, body);
     else {
-        auto* startOfSource = isBackward ? binary(Sub, operand, count) : operand;
-        emitMemoryCopy(pointerOfInt32(startOfDestination), pointerOfInt32(startOfSource), wideCount, 0, 0);
+        auto all = [&](Value* condition, auto... rest) {
+            ((condition = appendBinary(BitAnd, condition, rest)), ...);
+            return condition;
+        };
+
+        Value* memorySize = loadCachedMemory0Size();
+        // Widen to 64 bits so adding a length to an address cannot wrap.
+        Value* wideDestination = pointerOfInt32(destination);
+        Value* wideCount = pointerOfInt32(count);
+        Value* wideSource = isFill ? nullptr : pointerOfInt32(operand);
+
+        Value* guard = nullptr;
+        if (isBackward) {
+            // Copying downwards matches memmove when destination >= source or the ranges do not overlap.
+            guard = all(nonEmpty,
+                appendBinary(AboveEqual, wideDestination, wideCount),
+                appendBinary(AboveEqual, wideSource, wideCount),
+                appendBinary(BelowEqual, wideDestination, memorySize),
+                appendBinary(BelowEqual, wideSource, memorySize),
+                appendBinary(BitOr,
+                    appendBinary(AboveEqual, wideDestination, wideSource),
+                    appendBinary(BelowEqual, appendBinary(Add, wideDestination, wideCount), wideSource)));
+        } else {
+            guard = all(nonEmpty,
+                appendBinary(BelowEqual, appendBinary(Add, wideDestination, wideCount), memorySize));
+        }
+
+        BasicBlock* bulkPath = m_proc.addBlock();
+        m_currentBlock->setSuccessors(FrequentedBlock(bulkPath), FrequentedBlock(body, FrequencyClass::Rare));
+        m_currentBlock->appendNew<Value>(m_proc, B3::Branch, origin(), guard);
+
+        m_currentBlock = bulkPath;
+        if (isFill)
+            emitMemory0Fill(wideDestination, operand, wideCount);
+        else
+            emitMemory0Copy(appendBinary(Sub, wideDestination, wideCount), appendBinary(Sub, wideSource, wideCount), wideCount);
     }
 
-    // Leave the locals holding exactly what the loop would have left in them.
     B3::Opcode advance = isBackward ? Sub : Add;
-    set(m_locals[idiom.destinationLocal], binary(advance, destination, count));
+    set(m_locals[idiom.destinationLocal], appendBinary(advance, destination, count));
     if (!isFill)
-        set(m_locals[idiom.operandLocal], binary(advance, operand, count));
+        set(m_locals[idiom.operandLocal], appendBinary(advance, operand, count));
     set(m_locals[idiom.countLocal], constant(Int32, 0));
     m_currentBlock->setSuccessors(loop.continuation);
     m_currentBlock->appendNew<Value>(m_proc, B3::Jump, origin());
+}
+
+void OMGIRGenerator::emitLoopIdiom(const ByteLoopIdiom& idiom, ControlType& loop, BasicBlock* body, BasicBlock* enclosingTarget)
+{
+    WTF::switchOn(idiom.payload,
+        [&](const ByteLoopIdiom::CopyOrFill& copyOrFill) {
+            emitCopyOrFillIdiom(copyOrFill, loop, body);
+        },
+        [&](const ByteLoopIdiom::CopyToEnd& copyToEnd) {
+            emitCopyToEndIdiom(copyToEnd, loop, body);
+        },
+        [&](const ByteLoopIdiom::ShiftUntilBit& shiftUntilBit) {
+            emitShiftUntilBitIdiom(shiftUntilBit, loop, body);
+        },
+        [&](const ByteLoopIdiom::Compare& compare) {
+            emitCompareIdiom(compare, loop, body, enclosingTarget);
+        });
 }
 
 auto OMGIRGenerator::addLoop(BlockSignature&& signature, std::span<TypedExpression> args, ControlType& block, uint32_t loopIndex) -> PartialResult
@@ -4924,11 +5152,12 @@ auto OMGIRGenerator::addLoop(BlockSignature&& signature, std::span<TypedExpressi
     BasicBlock* body = m_proc.addBlock();
     BasicBlock* continuation = m_proc.addBlock();
 
-    auto idiom = matchByteLoopIdiom(signature);
+    ASSERT(!m_parser->controlStack().isEmpty());
+    auto& enclosingBlock = m_parser->controlStack().last().controlData;
+    auto idiom = matchLoopIdiom(signature, enclosingBlock);
 
     // Every edge into the loop goes through this block, so a recognized idiom can test its guard
-    // once per entry there instead of once per iteration. Without an idiom it stays empty and the
-    // jump through it folds away.
+    // once per entry instead of once per iteration.
     BasicBlock* entry = idiom ? m_proc.addBlock() : body;
 
     block = ControlData(m_proc, origin(), WTF::move(signature), BlockType::Loop, continuation, body);
@@ -4989,7 +5218,7 @@ auto OMGIRGenerator::addLoop(BlockSignature&& signature, std::span<TypedExpressi
 
     if (idiom) {
         m_currentBlock = entry;
-        emitByteLoopIdiom(*idiom, block, body);
+        emitLoopIdiom(*idiom, block, body, idiom->isCompare() ? enclosingBlock.targetBlockForBranch() : nullptr);
     }
 
     m_currentBlock = body;
@@ -7306,14 +7535,7 @@ auto OMGIRGenerator::addI32Ctz(ExpressionType argVar, ExpressionType& result) ->
 
 auto OMGIRGenerator::addI64Ctz(ExpressionType argVar, ExpressionType& result) -> PartialResult
 {
-    Value* arg = get(argVar);
-    PatchpointValue* patchpoint = m_currentBlock->appendNew<PatchpointValue>(m_proc, Int64, origin());
-    patchpoint->append(arg, ValueRep::SomeRegister);
-    patchpoint->setGenerator([=] (CCallHelpers& jit, const StackmapGenerationParams& params) {
-        jit.countTrailingZeros64(params[1].gpr(), params[0].gpr());
-    });
-    patchpoint->effects = Effects::none();
-    result = push(patchpoint);
+    result = push(emitI64Ctz(get(argVar)));
     return { };
 }
 
