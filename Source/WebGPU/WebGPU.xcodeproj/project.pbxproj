@@ -303,6 +303,15 @@
 		6469478598FF93E1DB6A49B4 /* CAPIConversions.h in Headers */ = {isa = PBXBuildFile; fileRef = 1200F6945D158EA8B6CDD818 /* CAPIConversions.h */; };
 		291E077B5B26E574F2F1EBBB /* CAPIFutures.h in Headers */ = {isa = PBXBuildFile; fileRef = 2D17738E2B1EB88E735833C6 /* CAPIFutures.h */; };
 		1BAE0AF932075C6734283F13 /* WebGPUCppConversions.h in Headers */ = {isa = PBXBuildFile; fileRef = 83EC38181D0F6A5B9E6D5F46 /* WebGPUCppConversions.h */; };
+		F10000012026000000000004 /* WGSLEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000004 /* WGSLEnums.swift */; };
+		F10000012026000000000005 /* Token.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000005 /* Token.swift */; };
+		F10000012026000000000006 /* Lexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000006 /* Lexer.swift */; };
+		F10000012026000000000007 /* AST.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000007 /* AST.swift */; };
+		F10000012026000000000009 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000009 /* Types.swift */; };
+		F1000001202600000000000A /* TypeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000A /* TypeStore.swift */; };
+		F1000001202600000000000B /* Constraints.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000B /* Constraints.swift */; };
+		F1000001202600000000000C /* ConstantValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000C /* ConstantValue.swift */; };
+		F10000012026000000000011 /* CallGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000011 /* CallGraph.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXBuildRule section */
@@ -360,6 +369,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 1CA5B4F02A6F28C400E5F297;
 			remoteInfo = wgslfuzz;
+		};
+		F10000062026000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1CEBD7DA2716AFBA00A5254D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1CEBD7F12716B2CC00A5254D;
+			remoteInfo = WGSL;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -714,6 +730,15 @@
 		1200F6945D158EA8B6CDD818 /* CAPIConversions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CAPIConversions.h; sourceTree = "<group>"; };
 		2D17738E2B1EB88E735833C6 /* CAPIFutures.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CAPIFutures.h; sourceTree = "<group>"; };
 		83EC38181D0F6A5B9E6D5F46 /* WebGPUCppConversions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebGPUCppConversions.h; sourceTree = "<group>"; };
+		F10000022026000000000004 /* WGSLEnums.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WGSLEnums.swift; sourceTree = "<group>"; };
+		F10000022026000000000005 /* Token.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Token.swift; sourceTree = "<group>"; };
+		F10000022026000000000006 /* Lexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lexer.swift; sourceTree = "<group>"; };
+		F10000022026000000000007 /* AST.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AST.swift; sourceTree = "<group>"; };
+		F10000022026000000000009 /* Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Types.swift; sourceTree = "<group>"; };
+		F1000002202600000000000A /* TypeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeStore.swift; sourceTree = "<group>"; };
+		F1000002202600000000000B /* Constraints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constraints.swift; sourceTree = "<group>"; };
+		F1000002202600000000000C /* ConstantValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConstantValue.swift; sourceTree = "<group>"; };
+		F10000022026000000000011 /* CallGraph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallGraph.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -945,6 +970,7 @@
 				33EA185C27BC193D00A1DD52 /* AST */,
 				97296763299BFB72001C8BD4 /* generator */,
 				979240B1297018290050EA2C /* Metal */,
+				F10000032026000000000001 /* Swift */,
 				97CB27BF2F43C25F0024DD32 /* AliasAnalysis.cpp */,
 				97CB27BE2F43C25F0024DD32 /* AliasAnalysis.h */,
 				3AD0D2362988D3F90080D728 /* API.h */,
@@ -1180,6 +1206,22 @@
 				DD8EE22F2CE6B4B3004DD6F8 /* module.modulemap */,
 			);
 			path = Internal;
+			sourceTree = "<group>";
+		};
+		F10000032026000000000001 /* Swift */ = {
+			isa = PBXGroup;
+			children = (
+				F10000022026000000000007 /* AST.swift */,
+				F10000022026000000000011 /* CallGraph.swift */,
+				F1000002202600000000000C /* ConstantValue.swift */,
+				F1000002202600000000000B /* Constraints.swift */,
+				F10000022026000000000006 /* Lexer.swift */,
+				F10000022026000000000005 /* Token.swift */,
+				F10000022026000000000009 /* Types.swift */,
+				F1000002202600000000000A /* TypeStore.swift */,
+				F10000022026000000000004 /* WGSLEnums.swift */,
+			);
+			path = Swift;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -1431,6 +1473,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				F10000052026000000000001 /* PBXTargetDependency */,
 			);
 			name = wgslc;
 			productName = wgslc;
@@ -1672,6 +1715,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				97CB27C12F43C25F0024DD32 /* AliasAnalysis.cpp in Sources */,
+				F10000012026000000000007 /* AST.swift in Sources */,
 				3AD0D23E2988F3AB0080D728 /* ASTBinaryExpression.cpp in Sources */,
 				97835C9529F7D85A00939EBA /* ASTBuilder.cpp in Sources */,
 				97E21C8B2A1F5DCC009CEB0E /* ASTDecrementIncrementStatement.cpp in Sources */,
@@ -1681,16 +1725,20 @@
 				97A448A22AE3544800A4E147 /* AttributeValidator.cpp in Sources */,
 				977F5AC52B7A9EC000D05129 /* BoundsCheck.cpp in Sources */,
 				9789C31A297EA105009E9006 /* CallGraph.cpp in Sources */,
+				F10000012026000000000011 /* CallGraph.swift in Sources */,
 				339B7B1E27D816270072BF9A /* CompilationMessage.cpp in Sources */,
 				977F5AC12B73057700D05129 /* CompilationScope.cpp in Sources */,
 				97E21C972A2512F7009CEB0E /* ConstantValue.cpp in Sources */,
+				F1000001202600000000000C /* ConstantValue.swift in Sources */,
 				97C36CFF29F1730100CFB379 /* Constraints.cpp in Sources */,
+				F1000001202600000000000B /* Constraints.swift in Sources */,
 				979240C929769AC00050EA2C /* EntryPointRewriter.cpp in Sources */,
 				E00000012026000000000004 /* EvaluationOrderRewriter.cpp in Sources */,
 				979EDBB12A826B2800B4B7D0 /* GlobalSorting.cpp in Sources */,
 				97F547B8298055D90011D79A /* GlobalVariableRewriter.cpp in Sources */,
 				97CB27D22F730F670024DD32 /* IOValidator.cpp in Sources */,
 				338BB2D627B6B68700E066AB /* Lexer.cpp in Sources */,
+				F10000012026000000000006 /* Lexer.swift in Sources */,
 				978A9125298A4E8400B37E5E /* MangleNames.cpp in Sources */,
 				979240B8297018290050EA2C /* MetalCodeGenerator.cpp in Sources */,
 				979240B9297018290050EA2C /* MetalFunctionWriter.cpp in Sources */,
@@ -1698,14 +1746,18 @@
 				339B7B1B27D800090072BF9A /* Parser.cpp in Sources */,
 				97099ACB2ACB2213003B41F8 /* PointerRewriter.cpp in Sources */,
 				338BB2D027B6B61B00E066AB /* Token.cpp in Sources */,
+				F10000012026000000000005 /* Token.swift in Sources */,
 				978A9130298AD3DA00B37E5E /* TypeCheck.cpp in Sources */,
 				97296766299C09BC001C8BD4 /* TypeDeclarations.rb in Sources */,
 				978A9134298BBFD300B37E5E /* Types.cpp in Sources */,
+				F10000012026000000000009 /* Types.swift in Sources */,
 				978A9138298D40F100B37E5E /* TypeStore.cpp in Sources */,
+				F1000001202600000000000A /* TypeStore.swift in Sources */,
 				97CB27CC2F579A6F0024DD32 /* UniformityAnalysis.cpp in Sources */,
 				97DE28482C348D8A00F4DEC3 /* VisibilityValidator.cpp in Sources */,
 				1CEBD8032716BF8200A5254D /* WGSL.cpp in Sources */,
 				97099AC62AC49AAB003B41F8 /* WGSLEnums.cpp in Sources */,
+				F10000012026000000000004 /* WGSLEnums.swift in Sources */,
 				97B4CFCB2CAAF3CD00C87163 /* WGSLShaderModule.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1735,6 +1787,11 @@
 			isa = PBXTargetDependency;
 			target = 1CA5B4F02A6F28C400E5F297 /* wgslfuzz */;
 			targetProxy = 31EAB9DE2CD039A100E92E40 /* PBXContainerItemProxy */;
+		};
+		F10000052026000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1CEBD7F12716B2CC00A5254D /* WGSL */;
+			targetProxy = F10000062026000000000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
