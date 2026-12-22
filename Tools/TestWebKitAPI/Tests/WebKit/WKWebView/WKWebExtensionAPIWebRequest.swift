@@ -2484,6 +2484,418 @@ struct WKWebExtensionAPIWebRequestTests {
     }
 
     @Test
+    func diskCachedScriptEvents() async throws {
+        let page = "<script src='/cache.js'></script><script src='/large-cache.js'></script>"
+        let largeScript = String(repeating: " ", count: 32 * 1024) + "window.largeLoaded = true; fetch('/done')"
+        var server = try HTTPServer(protocol: .http) {
+            Route("/first", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) { page }
+
+            Route("/second", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) { page }
+
+            Route("/cache.js", headerFields: ["Content-Type": "application/javascript", "Cache-Control": "max-age=3600"]) {
+                "window.smallLoaded = true"
+            }
+
+            Route("/large-cache.js", headerFields: ["Content-Type": "application/javascript", "Cache-Control": "max-age=3600"]) {
+                largeScript
+            }
+
+            Route("/done", headerFields: ["Cache-Control": "no-store"]) { "Done" }
+        }
+
+        let backgroundScript = """
+            const events = ['onBeforeRequest', 'onHeadersReceived', 'onResponseStarted', 'onCompleted']
+            let received = { '/cache.js': [], '/large-cache.js': [] }
+            let requestIds = {}
+            let secondLoad = false
+
+            browser.webRequest.onErrorOccurred.addListener((details) => {
+              browser.test.notifyFail('Unexpected error: ' + details.error + ' ' + details.url)
+            }, { urls: ['<all_urls>'] })
+
+            for (const event of events) {
+              const extraInfo = event === 'onHeadersReceived' ? [['responseHeaders']] : []
+              browser.webRequest[event].addListener((details) => {
+                const path = new URL(details.url).pathname
+                if (path in received) {
+                  received[path].push(event)
+
+                  if (event === 'onBeforeRequest')
+                    requestIds[path] = details.requestId
+
+                  browser.test.assertEq(details.requestId, requestIds[path], path + ' should keep one requestId')
+                  browser.test.assertEq(details.type, 'script', path + ' should report type script')
+
+                  if (event !== 'onBeforeRequest') {
+                    browser.test.assertEq(details.statusCode, 200, path + ' should report statusCode 200')
+                    browser.test.assertEq(details.fromCache, secondLoad, path + ' fromCache should match load phase')
+                  }
+
+                  if (event === 'onHeadersReceived')
+                    browser.test.assertTrue(details.responseHeaders?.some((header) => header.name.toLowerCase() === 'content-type' && header.value === 'application/javascript'), path + ' should report Content-Type header')
+                }
+
+                if (event !== 'onCompleted' || path !== '/done')
+                  return
+
+                for (const scriptPath of Object.keys(received))
+                  browser.test.assertEq(received[scriptPath].join(','), events.join(','), scriptPath + ' should fire all four events in order')
+
+                browser.test.assertFalse(details.fromCache, '/done should not be served from cache')
+
+                if (secondLoad) {
+                  browser.test.notifyPass()
+                  return
+                }
+
+                secondLoad = true
+                received = { '/cache.js': [], '/large-cache.js': [] }
+                requestIds = {}
+                browser.test.sendMessage('Load second page')
+              }, { urls: ['<all_urls>'] }, ...extraInfo)
+            }
+
+            browser.test.sendMessage('Ready')
+            """
+
+        try await server.run { configuration in
+            let controllerConfiguration = WKWebExtensionController.Configuration.nonPersistent()
+            controllerConfiguration.defaultWebsiteDataStore = .default()
+
+            let manager = try loadWebExtension(
+                manifest: webRequestManifest,
+                resources: ["background.js": backgroundScript],
+                configuration: controllerConfiguration
+            )
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Ready")
+
+            let firstView = try requireNonNil(manager.defaultTab?.webView)
+            firstView.load(URLRequest(url: configuration.localhostAddress.appending(path: "first")))
+
+            try await manager.waitForTestMessage("Load second page")
+
+            let secondTab = try requireNonNil(manager.defaultWindow?.openNewTab(at: 1))
+            let secondView = try requireNonNil(secondTab.webView)
+            secondView.load(URLRequest(url: configuration.localhostAddress.appending(path: "second")))
+
+            try await manager.run()
+
+            expectEqual(configuration.totalRequests, 6)
+        }
+    }
+
+    @Test
+    func revalidatedDiskCacheScriptEvents() async throws {
+        let page = "<script src='/revalidate.js'></script>"
+        var server = try HTTPServer(protocol: .http) {
+            Route("/first", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) { page }
+
+            Route("/second", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) { page }
+
+            Route(
+                "/revalidate.js",
+                headerFields: ["Content-Type": "application/javascript", "Cache-Control": "no-cache", "ETag": "\"v1\""]
+            ) {
+                "fetch('/done')"
+            }
+
+            Route("/done", headerFields: ["Cache-Control": "no-store"]) { "Done" }
+        }
+
+        let backgroundScript = """
+            const events = ['onBeforeRequest', 'onHeadersReceived', 'onResponseStarted', 'onCompleted']
+            let received = []
+            let requestId
+            let secondLoad = false
+            let sawIfNoneMatch = false
+
+            browser.webRequest.onErrorOccurred.addListener((details) => {
+              browser.test.notifyFail('Unexpected error: ' + details.error + ' ' + details.url)
+            }, { urls: ['<all_urls>'] })
+
+            browser.webRequest.onSendHeaders.addListener((details) => {
+              if (!details.url.endsWith('/revalidate.js'))
+                return
+
+              if (secondLoad && details.requestHeaders?.some((header) => header.name.toLowerCase() === 'if-none-match' && header.value === '"v1"'))
+                sawIfNoneMatch = true
+            }, { urls: ['<all_urls>'] }, ['requestHeaders'])
+
+            for (const event of events) {
+              const extraInfo = event === 'onHeadersReceived' ? [['responseHeaders']] : []
+              browser.webRequest[event].addListener((details) => {
+                if (details.url.endsWith('/revalidate.js')) {
+                  received.push(event)
+
+                  if (event === 'onBeforeRequest')
+                    requestId = details.requestId
+
+                  browser.test.assertEq(details.requestId, requestId, 'revalidated script should keep one requestId')
+
+                  if (event !== 'onBeforeRequest') {
+                    browser.test.assertEq(details.statusCode, 200, 'revalidated script should report statusCode 200')
+                    browser.test.assertEq(details.fromCache, secondLoad, 'revalidated script fromCache should match load phase')
+                  }
+
+                  if (event === 'onHeadersReceived')
+                    browser.test.assertTrue(details.responseHeaders?.some((header) => header.name.toLowerCase() === 'content-type' && header.value === 'application/javascript'), 'revalidated script should report Content-Type header')
+                }
+
+                if (event !== 'onCompleted' || !details.url.endsWith('/done'))
+                  return
+
+                browser.test.assertEq(received.join(','), events.join(','), '/revalidate.js should fire all four events in order')
+
+                if (secondLoad) {
+                  browser.test.assertTrue(sawIfNoneMatch, 'revalidation request should send If-None-Match header')
+                  browser.test.notifyPass()
+                  return
+                }
+
+                secondLoad = true
+                received = []
+                browser.test.sendMessage('Load second page')
+              }, { urls: ['<all_urls>'] }, ...extraInfo)
+            }
+
+            browser.test.sendMessage('Ready')
+            """
+
+        try await server.run { configuration in
+            let controllerConfiguration = WKWebExtensionController.Configuration.nonPersistent()
+            controllerConfiguration.defaultWebsiteDataStore = .default()
+
+            let manager = try loadWebExtension(
+                manifest: webRequestManifest,
+                resources: ["background.js": backgroundScript],
+                configuration: controllerConfiguration
+            )
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Ready")
+
+            let firstView = try requireNonNil(manager.defaultTab?.webView)
+            firstView.load(URLRequest(url: configuration.localhostAddress.appending(path: "first")))
+
+            try await manager.waitForTestMessage("Load second page")
+
+            configuration.replaceResponses {
+                Route("/revalidate.js", statusCode: 304, headerFields: ["Cache-Control": "no-cache", "ETag": "\"v1\""])
+            }
+
+            let secondTab = try requireNonNil(manager.defaultWindow?.openNewTab(at: 1))
+            let secondView = try requireNonNil(secondTab.webView)
+            secondView.load(URLRequest(url: configuration.localhostAddress.appending(path: "second")))
+
+            try await manager.run()
+
+            expectEqual(configuration.totalRequests, 6)
+        }
+    }
+
+    @Test
+    func diskCachedMainDocumentEvents() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/doc", headerFields: ["Content-Type": "text/html", "Cache-Control": "max-age=3600"]) {
+                "Cached document"
+            }
+        }
+
+        let backgroundScript = """
+            const events = ['onBeforeRequest', 'onHeadersReceived', 'onResponseStarted', 'onCompleted']
+            let received = []
+            let requestId
+            let secondLoad = false
+
+            browser.webRequest.onErrorOccurred.addListener((details) => {
+              browser.test.notifyFail('Unexpected error: ' + details.error + ' ' + details.url)
+            }, { urls: ['<all_urls>'] })
+
+            for (const event of events) {
+              const extraInfo = event === 'onHeadersReceived' ? [['responseHeaders']] : []
+              browser.webRequest[event].addListener((details) => {
+                if (!details.url.endsWith('/doc'))
+                  return
+
+                received.push(event)
+
+                if (event === 'onBeforeRequest')
+                  requestId = details.requestId
+
+                browser.test.assertEq(details.requestId, requestId, 'cached document should keep one requestId')
+                browser.test.assertEq(details.type, 'main_frame', 'cached document should report type main_frame')
+
+                if (event !== 'onBeforeRequest') {
+                  browser.test.assertEq(details.statusCode, 200, 'cached document should report statusCode 200')
+                  browser.test.assertEq(details.fromCache, secondLoad, 'cached document fromCache should match load phase')
+                }
+
+                if (event === 'onHeadersReceived')
+                  browser.test.assertTrue(details.responseHeaders?.some((header) => header.name.toLowerCase() === 'content-type' && header.value === 'text/html'), 'cached document should report Content-Type header')
+
+                if (event !== 'onCompleted')
+                  return
+
+                browser.test.assertEq(received.join(','), events.join(','), '/doc should fire all four events in order')
+
+                if (secondLoad) {
+                  browser.test.notifyPass()
+                  return
+                }
+
+                secondLoad = true
+                received = []
+                browser.test.sendMessage('Load second tab')
+              }, { urls: ['<all_urls>'], types: ['main_frame'] }, ...extraInfo)
+            }
+
+            browser.test.sendMessage('Ready')
+            """
+
+        try await server.run { configuration in
+            let controllerConfiguration = WKWebExtensionController.Configuration.nonPersistent()
+            controllerConfiguration.defaultWebsiteDataStore = .default()
+
+            let manager = try loadWebExtension(
+                manifest: webRequestManifest,
+                resources: ["background.js": backgroundScript],
+                configuration: controllerConfiguration
+            )
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Ready")
+
+            let docURL = configuration.localhostAddress.appending(path: "doc")
+            let firstView = try requireNonNil(manager.defaultTab?.webView)
+            firstView.load(URLRequest(url: docURL))
+
+            try await manager.waitForTestMessage("Load second tab")
+
+            let secondTab = try requireNonNil(manager.defaultWindow?.openNewTab(at: 1))
+            let secondView = try requireNonNil(secondTab.webView)
+            secondView.load(URLRequest(url: docURL))
+
+            try await manager.run()
+
+            expectEqual(configuration.totalRequests, 1)
+        }
+    }
+
+    @Test
+    func diskCachedSynchronousXHREvents() async throws {
+        let page = """
+            <script>
+            const xhr = new XMLHttpRequest()
+            xhr.open('GET', '/sync.txt', false)
+            xhr.send()
+            fetch('/done')
+            </script>
+            """
+        var server = try HTTPServer(protocol: .http) {
+            Route("/first", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) { page }
+
+            Route("/second", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) { page }
+
+            Route("/sync.txt", headerFields: ["Content-Type": "text/plain", "Cache-Control": "max-age=3600"]) {
+                "Sync body"
+            }
+
+            Route("/done", headerFields: ["Cache-Control": "no-store"]) { "Done" }
+        }
+
+        let backgroundScript = """
+            const events = ['onBeforeRequest', 'onHeadersReceived', 'onResponseStarted', 'onCompleted']
+            let received = []
+            let requestId
+            let secondLoad = false
+
+            browser.webRequest.onErrorOccurred.addListener((details) => {
+              browser.test.notifyFail('Unexpected error: ' + details.error + ' ' + details.url)
+            }, { urls: ['<all_urls>'] })
+
+            for (const event of events) {
+              const extraInfo = event === 'onHeadersReceived' ? [['responseHeaders']] : []
+              browser.webRequest[event].addListener((details) => {
+                if (details.url.endsWith('/sync.txt')) {
+                  received.push(event)
+
+                  if (event === 'onBeforeRequest')
+                    requestId = details.requestId
+
+                  browser.test.assertEq(details.requestId, requestId, 'synchronous XHR should keep one requestId')
+                  browser.test.assertEq(details.type, 'xmlhttprequest', 'synchronous XHR should report type xmlhttprequest')
+
+                  if (event !== 'onBeforeRequest') {
+                    browser.test.assertEq(details.statusCode, 200, 'synchronous XHR should report statusCode 200')
+                    browser.test.assertEq(details.fromCache, secondLoad, 'synchronous XHR fromCache should match load phase')
+                  }
+
+                  if (event === 'onHeadersReceived')
+                    browser.test.assertTrue(details.responseHeaders?.some((header) => header.name.toLowerCase() === 'content-type' && header.value === 'text/plain'), 'synchronous XHR should report Content-Type header')
+                }
+
+                if (event !== 'onCompleted' || !details.url.endsWith('/done'))
+                  return
+
+                browser.test.assertEq(received.join(','), events.join(','), '/sync.txt should fire all four events in order')
+
+                if (secondLoad) {
+                  browser.test.notifyPass()
+                  return
+                }
+
+                secondLoad = true
+                received = []
+                browser.test.sendMessage('Load second page')
+              }, { urls: ['<all_urls>'] }, ...extraInfo)
+            }
+
+            browser.test.sendMessage('Ready')
+            """
+
+        try await server.run { configuration in
+            let controllerConfiguration = WKWebExtensionController.Configuration.nonPersistent()
+            controllerConfiguration.defaultWebsiteDataStore = .default()
+
+            let manager = try loadWebExtension(
+                manifest: webRequestManifest,
+                resources: ["background.js": backgroundScript],
+                configuration: controllerConfiguration
+            )
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Ready")
+
+            let firstView = try requireNonNil(manager.defaultTab?.webView)
+            firstView.load(URLRequest(url: configuration.localhostAddress.appending(path: "first")))
+
+            try await manager.waitForTestMessage("Load second page")
+
+            let secondTab = try requireNonNil(manager.defaultWindow?.openNewTab(at: 1))
+            let secondView = try requireNonNil(secondTab.webView)
+            secondView.load(URLRequest(url: configuration.localhostAddress.appending(path: "second")))
+
+            try await manager.run()
+
+            expectEqual(configuration.totalRequests, 5)
+        }
+    }
+
+    @Test
     func cachedResponseOmitsIPAddress() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", headerFields: ["Content-Type": "text/html", "Cache-Control": "max-age=3600"]) {
