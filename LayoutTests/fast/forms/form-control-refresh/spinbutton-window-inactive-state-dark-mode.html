@@ -2,14 +2,28 @@
 <html>
     <head>
         <meta name="color-scheme" content="dark" />
+        <script src="../../../resources/ui-helper.js"></script>
     </head>
     <body>
         <input type="number">
     </body>
     <script>
         if (window.testRunner) {
+            window.testRunner.waitUntilDone();
             window.testRunner.dontForceRepaint();
-            window.testRunner.setWindowIsKey(false);
         }
+
+        addEventListener("load", async () => {
+            if (!window.testRunner || !window.internals)
+                return;
+
+            await UIHelper.ensurePresentationUpdate();
+
+            testRunner.setWindowIsKey(false);
+            await UIHelper.waitForCondition(() => !internals.isPageActive());
+            await UIHelper.ensurePresentationUpdate();
+
+            testRunner.notifyDone();
+        });
     </script>
 </html>
