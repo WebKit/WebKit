@@ -28,8 +28,15 @@
 
 #import "Buffer.h"
 #import "Device.h"
+#import "HardwareCapabilities.h"
 #import "PipelineLayout.h"
 #import "RenderPipeline.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 
 namespace WebGPU::Metal {
 
@@ -51,6 +58,11 @@ bool CommandsMixin::prepareTheEncoderState() const
 
 NSString* CommandsMixin::encoderStateName() const
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled())
+        return WebGPU::commandsMixinEncoderStateName(m_state);
+#endif
+
     switch (m_state) {
     case EncoderState::Open:
         return @"Open";
