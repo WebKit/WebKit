@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+
+<meta charset="utf-8">
+<title>CSS ::color-swatch Pseudo-Element Test</title>
+
+<link rel="help" href="https://drafts.csswg.org/css-forms/#color-swatch-pseudo">
+<link rel="author" title="Kiet Ho" href="mailto:kiet.ho@apple.com">
+<meta name="assert" content="This test checks the validity of the ::color-swatch pseudo element selector.">
+
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+
+<script>
+test_valid_selector("::color-swatch");
+test_valid_selector("*::color-swatch", "::color-swatch");
+test_valid_selector("foo.bar[baz]::color-swatch");
+test_valid_selector("input::color-swatch");
+test_valid_selector("input[type=\"color\"]::color-swatch");
+test_invalid_selector("::color-swatch *");
+
+test_valid_selector("input:active::color-swatch");
+test_valid_selector("input:hover::color-swatch");
+test_valid_selector("input:enabled::color-swatch");
+test_valid_selector("input:enabled:active::color-swatch");
+test_valid_selector("input:enabled:hover::color-swatch");
+test_valid_selector("input:disabled::color-swatch");
+
+// Combinations
+test_invalid_selector("::color-swatch::color-swatch");
+
+test_invalid_selector("::before::color-swatch");
+test_invalid_selector("::after::color-swatch");
+test_invalid_selector("::marker::color-swatch");
+test_invalid_selector("::placeholder::color-swatch");
+
+test_invalid_selector("::color-swatch::before");
+test_invalid_selector("::color-swatch::after");
+test_invalid_selector("::color-swatch::marker");
+test_invalid_selector("::color-swatch::placeholder");
+
+test_invalid_selector("::slotted(*)::color-swatch::slotted(*)");
+test_valid_selector("::slotted(*)::color-swatch");
+
+test_valid_selector("::part(foo)::color-swatch");
+</script>
