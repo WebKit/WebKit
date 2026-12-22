@@ -1,0 +1,67 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<script src="value-change-helpers.js"></script>
+</head>
+<body>
+
+<div id="editable" contenteditable="true">ab</div>
+
+<script>
+description("This tests that when a page cancels a key press in a contenteditable and rewrites its text by appending the key, the appended text is posted as a typing edit.");
+
+var actualEditTypes = [];
+var actualChangeValues = [];
+
+function notificationCallback(element, notification, userInfo) {
+    if (notification != "AXValueChanged" || !userInfo || element.domIdentifier != "editable")
+        return;
+    var changes = userInfo["AXTextChangeValues"];
+    if (!changes || changes.length != 1)
+        return;
+    actualEditTypes.push(stringForEditType(changes[0]["AXTextEditType"]));
+    actualChangeValues.push(changes[0]["AXTextChangeValue"]);
+}
+
+if (window.accessibilityController) {
+    jsTestIsAsync = true;
+    accessibilityController.enableEnhancedAccessibility(true);
+
+    var editable = document.getElementById("editable");
+    editable.addEventListener("keydown", (event) => {
+        event.preventDefault();
+        if (event.key == "x")
+            editable.innerText = "replaced";
+        else
+            editable.innerText = editable.innerText + event.key;
+    });
+
+    accessibilityController.addNotificationListener(notificationCallback);
+    editable.focus();
+
+    setTimeout(async function() {
+        eventSender.keyDown("c");
+        await waitFor(() => actualChangeValues.length == 1);
+        eventSender.keyDown("d");
+        await waitFor(() => actualChangeValues.length == 2);
+        eventSender.keyDown("x");
+        // Give a notification for the rewrite that doesn't append text a chance to arrive, if one were posted.
+        await new Promise(resolve => setTimeout(resolve, 100));
+
+        shouldBe("actualChangeValues.length", "2");
+        shouldBeEqualToString("actualEditTypes[0]", "Typing");
+        shouldBeEqualToString("actualChangeValues[0]", "c");
+        shouldBeEqualToString("actualEditTypes[1]", "Typing");
+        shouldBeEqualToString("actualChangeValues[1]", "d");
+        shouldBeEqualToString("editable.innerText", "replaced");
+
+        accessibilityController.removeNotificationListener();
+        editable.style.display = "none";
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

@@ -1728,6 +1728,7 @@ void AXObjectCache::remove(Node& node)
     // We cannot use RefPtr here as node's m_deletionHasBegun is true.
     if (CheckedPtr nodeElement = dynamicDowncast<Element>(node)) {
         m_deferredTextFormControlValue.remove(*nodeElement);
+        m_deferredEditableTextReplacements.remove(*nodeElement);
         m_deferredAttributeChange.removeAllMatching([&node] (const auto& entry) {
             return entry.element == &node;
         });
@@ -6596,6 +6597,7 @@ void AXObjectCache::prepareForDocumentDestruction(const Document& document)
     filterWeakHashSetForRemoval(m_deferredModalChangedList, document, nodesToRemove);
     filterWeakHashSetForRemoval(m_deferredMenuListChange, document, nodesToRemove);
     filterWeakHashMapForRemoval(m_deferredTextFormControlValue, document, nodesToRemove);
+    filterWeakHashMapForRemoval(m_deferredEditableTextReplacements, document, nodesToRemove);
     m_deferredFocusedNodeChange = std::nullopt;
     m_deferredRemoteFrameFocus = std::nullopt;
 
@@ -6846,6 +6848,15 @@ void AXObjectCache::performDeferredCacheUpdate(ForceLayout forceLayout)
         postTextReplacementNotificationForTextControl(textFormControlElement.get(), deferredFormControlContext.value, textFormControlElement->innerTextValue());
     }
     m_deferredTextFormControlValue.clear();
+
+    AXLOGDeferredCollection("EditableTextReplacements"_s, m_deferredEditableTextReplacements);
+    for (auto [element, previousText] : m_deferredEditableTextReplacements) {
+        Ref protectedElement = element;
+        String text = protectedElement->textContent();
+        if (text.length() > previousText.length() && text.startsWith(previousText))
+            postTextStateChangeNotification(protectedElement.ptr(), AXTextEditType::Typing, text.substring(previousText.length()), VisiblePosition { lastPositionInNode(protectedElement.get()) });
+    }
+    m_deferredEditableTextReplacements.clear();
 
     AXLOGDeferredCollection("AttributeChange"_s, m_deferredAttributeChange);
     for (const auto& attributeChange : borrow(m_deferredAttributeChange).get()) {
@@ -7584,6 +7595,18 @@ void AXObjectCache::deferSelectedChildrenChanged(Element& selectElement)
         return;
 
     m_deferredSelectedChildredChangedList.add(selectElement);
+    if (!m_performCacheUpdateTimer.isActive())
+        m_performCacheUpdateTimer.startOneShot(0_s);
+}
+
+void AXObjectCache::deferTypingNotificationForEditableTextReplacement(Element& element, const String& previousText)
+{
+    if (!nodeRendererIsValid(element))
+        return;
+
+    m_deferredEditableTextReplacements.ensure(element, [&] {
+        return previousText;
+    });
     if (!m_performCacheUpdateTimer.isActive())
         m_performCacheUpdateTimer.startOneShot(0_s);
 }

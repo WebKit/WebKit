@@ -106,6 +106,7 @@
 #include "ToggleEvent.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include "UserAgentStyleSheets.h"
+#include "UserGestureIndicator.h"
 #include "XMLNames.h"
 #include "markup.h"
 #include <wtf/NeverDestroyed.h>
@@ -539,6 +540,13 @@ const AtomString& HTMLElement::dir() const
 ExceptionOr<void> HTMLElement::setInnerText(String&& text)
 {
     // FIXME: This doesn't take whitespace collapsing into account at all.
+
+#if PLATFORM(COCOA) || USE(ATSPI)
+    if (UserGestureIndicator::processingUserGesture() && hasEditableStyle() && !isTextControlInnerTextElement()) {
+        if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+            cache->deferTypingNotificationForEditableTextReplacement(*this, textContent());
+    }
+#endif
 
     if (!text.contains([](char16_t c) { return c == '\n' || c == '\r'; })) {
         stringReplaceAll(WTF::move(text));

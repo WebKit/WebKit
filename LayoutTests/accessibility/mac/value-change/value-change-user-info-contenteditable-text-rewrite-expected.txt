@@ -1,0 +1,15 @@
+This tests that when a page cancels a key press in a contenteditable and rewrites its text by appending the key, the appended text is posted as a typing edit.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS actualChangeValues.length is 2
+PASS actualEditTypes[0] is "Typing"
+PASS actualChangeValues[0] is "c"
+PASS actualEditTypes[1] is "Typing"
+PASS actualChangeValues[1] is "d"
+PASS editable.innerText is "replaced"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
