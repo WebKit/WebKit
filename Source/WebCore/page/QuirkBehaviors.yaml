@@ -814,12 +814,6 @@ ShouldAllowNativeTapsOnMediaElementsQuirk:
   accessor: shouldAllowNativeTapsOnMediaElements
   export: true
 
-NeedsKinjaLoginStorageAccessQuirk:
-  conditions: [ElementSelector, SecondaryURL]
-  conditionsRequired: true
-  parameters: [Script]
-  implementation: custom
-
 NeedsStorageAccessOnLoginButtonClickQuirk:
   conditions: [ElementSelector]
   implementation: custom

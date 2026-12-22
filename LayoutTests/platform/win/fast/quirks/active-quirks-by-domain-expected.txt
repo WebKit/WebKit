@@ -370,11 +370,9 @@ https://mailchimp.com/
 https://www.marcus.com/
     ShouldExposeShowModalDialog
 https://jalopnik.com/
-    NeedsKinjaLoginStorageAccessQuirk
-        elementSelector: .js_switch-to-burner-login, .js_header-userbutton, .sc-1il3uru-3, .cIhKfd, .iyvn34-0, .bYIjtl, svg[aria-label="UserFilled icon"], svg[aria-label="UserFilled icon"] > path
+    (none)
 https://kotaku.com/
-    NeedsKinjaLoginStorageAccessQuirk
-        elementSelector: .js_switch-to-burner-login, .js_header-userbutton, .sc-1il3uru-3, .cIhKfd, .iyvn34-0, .bYIjtl, svg[aria-label="UserFilled icon"], svg[aria-label="UserFilled icon"] > path
+    (none)
 https://medium.com/
     ShouldDispatchSyntheticMouseEventsWhenModifyingSelectionQuirk
 https://www.microsoft.com/

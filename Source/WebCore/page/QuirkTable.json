@@ -1100,18 +1100,6 @@
             ]
         },
         {
-            "bugs": ["rdar://60601895"],
-            "matches": ["*://*.jalopnik.com/*", "*://*.kotaku.com/*", "*://*.theroot.com/*", "*://*.theinventory.com/*"],
-            "behaviors": [
-                {
-                    "id": "NeedsKinjaLoginStorageAccessQuirk",
-                    "secondaryURL": ["*://kinja.com/*"],
-                    "script": "function triggerLoginForm() { let elements = document.getElementsByClassName('js_header-userbutton'); if (elements && elements[0]) { elements[0].click(); clearInterval(interval); } } let interval = setInterval(triggerLoginForm, 200);",
-                    "elementSelector": ".js_switch-to-burner-login, .js_header-userbutton, .sc-1il3uru-3, .cIhKfd, .iyvn34-0, .bYIjtl, svg[aria-label=\"UserFilled icon\"], svg[aria-label=\"UserFilled icon\"] > path"
-                }
-            ]
-        },
-        {
             "bugs": ["rdar://50457837"],
             "matches": ["*://*.medium.com/*"],
             "behaviors": [{ "id": "ShouldDispatchSyntheticMouseEventsWhenModifyingSelectionQuirk" }]

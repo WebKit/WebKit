@@ -1111,22 +1111,11 @@ TEST_F(QuirksTest, PublicSuffixPatternsMatchMultiLabelHosts)
     EXPECT_FALSE(matches("*://*.consent.google.*/*"_s, "https://notconsent.google.de/"_s));
 }
 
-TEST_F(QuirksTest, UserInteractionQuirkDomainsAreKinjaAndYouTube)
+TEST_F(QuirksTest, UserInteractionQuirkDomainsAreYouTube)
 {
     auto domains = WebCore::Quirks::domainsWhoseUserInteractionEnablesAQuirk();
-    EXPECT_EQ(domains.size(), 2u);
-    EXPECT_TRUE(domains.contains(WebCore::RegistrableDomain { URL { "https://kinja.com/"_s } }));
+    EXPECT_EQ(domains.size(), 1u);
     EXPECT_TRUE(domains.contains(WebCore::RegistrableDomain { URL { "https://youtube.com/"_s } }));
-}
-
-TEST_F(QuirksTest, KinjaLoginQuirkCarriesTheLoginSiteAndTheScriptThatOpensTheLoginForm)
-{
-    auto quirks = resolveQuirksForTopURL("https://jalopnik.com/"_s);
-    auto behaviors = quirks.behaviorsMatching(WebCore::QuirkBehaviorID::NeedsKinjaLoginStorageAccessQuirk);
-    ASSERT_EQ(behaviors.size(), 1u);
-    EXPECT_TRUE(behaviors[0].script.contains("js_header-userbutton"_s));
-    EXPECT_TRUE(behaviors[0].secondaryURLConditionMatches(WebCore::URLMatchContext { URL { "https://kinja.com/"_s } }));
-    EXPECT_FALSE(behaviors[0].secondaryURLConditionMatches(WebCore::URLMatchContext { URL { "https://www.example.com/"_s } }));
 }
 
 #if PLATFORM(IOS_FAMILY)
@@ -1561,12 +1550,6 @@ TEST_F(QuirksTest, StorageAccessQuirksCarrySignInSelectors)
 
     EXPECT_FALSE(resolveQuirksForTopURL("https://microsoft.com/"_s).isBehaviorEnabled(signInID));
     EXPECT_FALSE(resolveQuirksForTopURL("https://playstation.com/"_s).isBehaviorEnabled(signInID));
-
-    constexpr auto kinjaID = WebCore::QuirkBehaviorID::NeedsKinjaLoginStorageAccessQuirk;
-    for (auto urlString : { "https://jalopnik.com/"_s, "https://kotaku.com/"_s, "https://theroot.com/"_s, "https://www.theinventory.com/"_s })
-        EXPECT_EQ(selectorsFor(urlString, kinjaID), Vector<String> { String { onKinjaLoginAvatar } });
-
-    EXPECT_FALSE(resolveQuirksForTopURL("https://www.example.com/"_s).isBehaviorEnabled(kinjaID));
 }
 
 TEST_F(QuirksTest, StorageAccessIframeQuirks)
@@ -1651,31 +1634,6 @@ TEST_F(QuirksTest, GoogleDocsPromotionSelectorStopsAtTheGrandparent)
     EXPECT_FALSE(matchesSelector(onGoogleDocsMLPromotion, page.getElementById("unrelated"_s).get()));
 }
 #endif
-
-TEST_F(QuirksTest, KinjaAvatarSelectorCoversTheSVGAndItsDirectPath)
-{
-    auto page = TestPageHarness::create();
-    page.loadHTML("<!DOCTYPE html>"
-        "<div id='burner' class='js_switch-to-burner-login'></div>"
-        "<div id='plain'></div>"_s);
-
-    Ref avatars = page.document().createElementForBindings("div"_s).releaseReturnValue();
-    EXPECT_FALSE(avatars->setInnerHTML(String {
-        "<svg id='avatar' aria-label='UserFilled icon'><path id='glyph'></path><g><path id='deepGlyph'></path></g></svg>"
-        "<svg id='lowercase' aria-label='userfilled icon'></svg>"_s }).hasException());
-
-    auto avatarElement = [&](ASCIILiteral id) {
-        return avatars->querySelector(makeString('#', id)).releaseReturnValue();
-    };
-
-    EXPECT_TRUE(matchesSelector(onKinjaLoginAvatar, page.getElementById("burner"_s).get()));
-    EXPECT_TRUE(matchesSelector(onKinjaLoginAvatar, avatarElement("avatar"_s)));
-    EXPECT_TRUE(matchesSelector(onKinjaLoginAvatar, avatarElement("glyph"_s)));
-
-    EXPECT_FALSE(matchesSelector(onKinjaLoginAvatar, avatarElement("deepGlyph"_s)));
-    EXPECT_FALSE(matchesSelector(onKinjaLoginAvatar, avatarElement("lowercase"_s)));
-    EXPECT_FALSE(matchesSelector(onKinjaLoginAvatar, page.getElementById("plain"_s).get()));
-}
 
 TEST_F(QuirksTest, NeedsIPadMiniUserAgent)
 {

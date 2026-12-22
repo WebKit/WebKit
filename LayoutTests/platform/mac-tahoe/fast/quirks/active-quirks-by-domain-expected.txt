@@ -473,15 +473,9 @@ https://mailchimp.com/
 https://www.marcus.com/
     ShouldExposeShowModalDialog
 https://jalopnik.com/
-    NeedsKinjaLoginStorageAccessQuirk
-        script: function triggerLoginForm() { let elements = document.getElementsByClassName('js_header-userbutton'); if (elements && elements[0]) { elements[0].click(); clearInterval(interval); } } let interval = setInterval(triggerLoginForm, 200);
-        elementSelector: .js_switch-to-burner-login, .js_header-userbutton, .sc-1il3uru-3, .cIhKfd, .iyvn34-0, .bYIjtl, svg[aria-label="UserFilled icon"], svg[aria-label="UserFilled icon"] > path
-        secondaryURL: [*://kinja.com/*]
+    (none)
 https://kotaku.com/
-    NeedsKinjaLoginStorageAccessQuirk
-        script: function triggerLoginForm() { let elements = document.getElementsByClassName('js_header-userbutton'); if (elements && elements[0]) { elements[0].click(); clearInterval(interval); } } let interval = setInterval(triggerLoginForm, 200);
-        elementSelector: .js_switch-to-burner-login, .js_header-userbutton, .sc-1il3uru-3, .cIhKfd, .iyvn34-0, .bYIjtl, svg[aria-label="UserFilled icon"], svg[aria-label="UserFilled icon"] > path
-        secondaryURL: [*://kinja.com/*]
+    (none)
 https://medium.com/
     ShouldDispatchSyntheticMouseEventsWhenModifyingSelectionQuirk
 https://www.microsoft.com/

@@ -45,7 +45,6 @@ inline constexpr auto onSwatchColorPicker = "[id^=swatchColorPicker]"_s;
 inline constexpr auto onButtonInListItem = "[role=listitem i] > [role=button i]"_s;
 inline constexpr auto onTreeItem = "[role=treeitem i], [role=treeitem i] *"_s;
 inline constexpr auto onVideoJSTech = "video.vjs-tech, audio.vjs-tech"_s;
-inline constexpr auto onKinjaLoginAvatar = ".js_switch-to-burner-login, .js_header-userbutton, .sc-1il3uru-3, .cIhKfd, .iyvn34-0, .bYIjtl, svg[aria-label=\"UserFilled icon\"], svg[aria-label=\"UserFilled icon\"] > path"_s;
 inline constexpr auto onMicrosoftSignInButton = ".glyph_signIn_circle, .mectrl_headertext, .mectrl_header"_s;
 inline constexpr auto onPlayStationSignInButton = ".web-toolbar__signin-button, .web-toolbar__signin-button-label, .sb-signin-button"_s;
 inline constexpr auto onYouTubeWatchLaterIcon = ".ytp-watch-later-icon"_s;
