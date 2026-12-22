@@ -108,7 +108,7 @@ ResourceResponse::ResourceResponse(CurlResponse& response)
     }
 
     setMimeType(extractMIMETypeFromMediaType(httpHeaderField(HTTPHeaderName::ContentType)));
-    setTextEncodingName(extractCharsetFromMediaType(httpHeaderField(HTTPHeaderName::ContentType)).toString());
+    setTextEncodingNameFromContentTypeHeader();
     setCertificateInfo(WTF::move(response.certificateInfo));
     setSource(ResourceResponse::Source::Network);
 }
