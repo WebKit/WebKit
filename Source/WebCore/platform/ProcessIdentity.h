@@ -50,13 +50,17 @@ public:
     WEBCORE_EXPORT ProcessIdentity(const ProcessIdentity&) = default;
 
     // Returns true for a process identity or false on empty identity.
-    NODELETE WEBCORE_EXPORT operator bool() const;
+    NODELETE WEBCORE_EXPORT explicit operator bool() const;
 
     WEBCORE_EXPORT ProcessIdentity& operator=(const ProcessIdentity&);
 
 #if HAVE(TASK_IDENTITY_TOKEN)
+    friend bool operator==(const ProcessIdentity& a, const ProcessIdentity& b) { return a.taskIdToken() == b.taskIdToken(); }
+
     task_id_token_t taskIdToken() const { return m_taskIdToken.sendRight(); }
     const MachSendRight& taskId() const LIFETIME_BOUND { return m_taskIdToken; }
+#else
+    friend bool operator==(const ProcessIdentity&, const ProcessIdentity&) { return false; }
 #endif
 
 private:
