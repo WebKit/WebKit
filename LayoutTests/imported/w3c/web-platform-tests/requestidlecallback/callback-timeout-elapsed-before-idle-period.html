@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>requestIdleCallback: a callback run in an idle period has didTimeout false, even if its timeout elapsed</title>
+<link rel="help" href="https://w3c.github.io/requestidlecallback/#invoke-idle-callbacks-algorithm">
+<link rel="help" href="https://w3c.github.io/requestidlecallback/#invoke-idle-callback-timeout-algorithm">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+// The "invoke idle callbacks" algorithm always passes an IdleDeadline whose
+// timeout is false. Only the "invoke idle callback timeout" algorithm, which
+// runs as its own task and removes the callback from both lists, passes
+// didTimeout true.
+//
+// "first" has no timeout and "second" has a 1ms timeout. The event loop is then
+// kept busy for much longer than that. This test assumes the user agent queues
+// the timeout task for "second" soon after the timeout elapses, without a long
+// optional extra wait, so the task is queued before the event loop next has no
+// runnable tasks, which is the earliest point at which an idle period can
+// start. Two outcomes are accepted:
+//  - "second" runs first, from its timeout task, with didTimeout true.
+//  - "first" runs first in an idle period, and "second" runs after it in the
+//    same idle period, with didTimeout false.
+// Running "first" in an idle period and then "second" with didTimeout true
+// means "second" ran in an idle period but was reported as timed out.
+async_test(t => {
+  const calls = [];
+
+  function record(name) {
+    return t.step_func(deadline => {
+      calls.push({ name, didTimeout: deadline.didTimeout });
+      if (calls.length < 2)
+        return;
+
+      if (calls[0].name === "second") {
+        assert_true(calls[0].didTimeout, "callback run from its timeout task has didTimeout true");
+      } else {
+        assert_array_equals(calls.map(call => call.name), ["first", "second"]);
+        assert_false(calls[1].didTimeout, "callback run after another idle callback in the same idle period has didTimeout false");
+      }
+      t.done();
+    });
+  }
+
+  t.step_timeout(() => {
+    requestIdleCallback(record("first"));
+    requestIdleCallback(record("second"), { timeout: 1 });
+
+    const start = performance.now();
+    while (performance.now() - start < 100) { }
+  });
+}, "Idle callback run in an idle period after its timeout elapsed has didTimeout false");
+</script>
