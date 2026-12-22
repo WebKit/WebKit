@@ -2181,6 +2181,7 @@ sub IsPrivateHeader
     'JSEvent.h' => 1,
     'JSEventTarget.h' => 1,
     'JSFile.h' => 1,
+    'JSFileList.h' => 1,
     'JSHTMLCollection.h' => 1,
     'JSHTMLElement.h' => 1,
     'JSHTMLOptionsCollection.h' => 1,

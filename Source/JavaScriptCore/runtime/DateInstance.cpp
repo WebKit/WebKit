@@ -24,6 +24,8 @@
 
 #include "JSCInlines.h"
 #include "JSDateMath.h"
+#include <wtf/text/IntegerToStringConversion.h>
+#include <wtf/text/MakeString.h>
 
 namespace JSC {
 
@@ -68,6 +70,55 @@ PlainGregorianDateTime DateInstance::calculateGregorianDateTimeUTC(DateCache& ca
 
     m_cachedGregorianDateTimeUTC = cache.msToGregorianDateTime(milli, TimeType::UTCTime, useSharedCacheFor(m_cachedGregorianDateTimeUTC));
     return m_cachedGregorianDateTimeUTC;
+}
+
+String DateInstance::toISOString(DateCache& cache) const
+{
+    if (!std::isfinite(m_internalNumber))
+        return { };
+
+    auto gregorianDateTime = gregorianDateTimeUTC(cache);
+    if (!gregorianDateTime)
+        return "Invalid Date"_s;
+
+    // https://tc39.es/ecma262/#sec-date-time-string-format
+
+    // If the year is outside the bounds of 0 and 9999 inclusive we want to use the extended year format (ES 15.9.1.15.1).
+    int ms = static_cast<int>(fmod(m_internalNumber, msPerSecond));
+    if (ms < 0)
+        ms += msPerSecond;
+
+    int year = gregorianDateTime.year();
+    int month = gregorianDateTime.month() + 1;
+    int day = gregorianDateTime.monthDay();
+    int hour = gregorianDateTime.hour();
+    int minute = gregorianDateTime.minute();
+    int second = gregorianDateTime.second();
+
+    if (year < 0 || year > 9999) [[unlikely]]
+        return makeString(year < 0 ? '-' : '+', pad('0', 6, std::abs(year)), '-', pad('0', 2, month), '-', pad('0', 2, day), 'T', pad('0', 2, hour), ':', pad('0', 2, minute), ':', pad('0', 2, second), '.', pad('0', 3, ms), 'Z');
+
+    // Directly build a string in the form of "YYYY-MM-DDTHH:mm:ss.sssZ".
+    constexpr size_t length = 24;
+    std::span<Latin1Character> buffer;
+    auto impl = StringImpl::createUninitialized(length, buffer);
+    auto result = buffer.first<length>();
+    WTF::writeFourDecimalDigits(result.subspan<0, 4>(), year);
+    result[4] = '-';
+    WTF::writeDecimalDigitPair(result.subspan<5, 2>(), month);
+    result[7] = '-';
+    WTF::writeDecimalDigitPair(result.subspan<8, 2>(), day);
+    result[10] = 'T';
+    WTF::writeDecimalDigitPair(result.subspan<11, 2>(), hour);
+    result[13] = ':';
+    WTF::writeDecimalDigitPair(result.subspan<14, 2>(), minute);
+    result[16] = ':';
+    WTF::writeDecimalDigitPair(result.subspan<17, 2>(), second);
+    result[19] = '.';
+    result[20] = '0' + ms / 100;
+    WTF::writeDecimalDigitPair(result.subspan<21, 2>(), ms % 100);
+    result[23] = 'Z';
+    return String { WTF::move(impl) };
 }
 
 } // namespace JSC
