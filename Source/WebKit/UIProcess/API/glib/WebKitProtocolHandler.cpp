@@ -694,11 +694,10 @@ void WebKitProtocolHandler::handleGPU(WebKitURISchemeRequest* request, RenderPro
 #if USE(GBM)
     if (policy != "never"_s) {
         auto drmDevice = drmMainDevice();
-        if (!drmDevice.isNull()) {
+        if (!drmDevice.primaryNode.isNull())
             addTableRow(displayObject, "DRM Primary Node"_s, String::fromUTF8(drmDevice.primaryNode.span()));
-            if (!drmDevice.renderNode.isNull())
-                addTableRow(displayObject, "DRM Render Node"_s, String::fromUTF8(drmDevice.renderNode.span()));
-        }
+        if (!drmDevice.renderNode.isNull())
+            addTableRow(displayObject, "DRM Render Node"_s, String::fromUTF8(drmDevice.renderNode.span()));
     }
 #endif
 

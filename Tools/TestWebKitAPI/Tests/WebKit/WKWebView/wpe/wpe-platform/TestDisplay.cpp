@@ -104,6 +104,16 @@ static void testDisplayDRMNodes(WPEMockPlatformTest* test, gconstpointer)
     g_assert_cmpstr(wpe_drm_device_get_render_node(device), ==, "/dev/dri/mockD128");
 }
 
+static void testDisplayDRMDeviceRenderNodeOnly(WPEMockPlatformTest*, gconstpointer)
+{
+    // A device can have only a render node, for example in a container that only gets the render node of the GPU.
+    auto* device = wpe_drm_device_new(nullptr, "/dev/dri/mockD128");
+    g_assert_nonnull(device);
+    g_assert_null(wpe_drm_device_get_primary_node(device));
+    g_assert_cmpstr(wpe_drm_device_get_render_node(device), ==, "/dev/dri/mockD128");
+    wpe_drm_device_unref(device);
+}
+
 static void testDisplayBufferFormats(WPEMockPlatformTest* test, gconstpointer)
 {
     g_assert_null(wpe_display_get_preferred_buffer_formats(test->display()));
@@ -316,6 +326,7 @@ void beforeAll()
     WPEMockPlatformTest::add("Display", "primary", testDisplayPrimary);
     WPEMockPlatformTest::add("Display", "keymap", testDisplayKeymap);
     WPEMockPlatformTest::add("Display", "drm-nodes", testDisplayDRMNodes);
+    WPEMockPlatformTest::add("Display", "drm-device-render-node-only", testDisplayDRMDeviceRenderNodeOnly);
     WPEMockPlatformTest::add("Display", "buffer-formats", testDisplayBufferFormats);
     WPEMockPlatformTest::add("Display", "explicit-sync", testDisplayExplicitSync);
     WPEMockPlatformTest::add("Display", "screens", testDisplayScreens);

@@ -33,7 +33,7 @@ namespace WebCore {
 struct DRMDevice {
     bool isNull() const
     {
-        return primaryNode.isNull();
+        return primaryNode.isNull() && renderNode.isNull();
     }
 
     bool operator==(const DRMDevice&) const = default;
