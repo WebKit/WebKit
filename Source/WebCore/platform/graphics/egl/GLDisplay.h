@@ -79,6 +79,8 @@ public:
         FourCC fourcc { 0 };
 #if USE(GBM)
         Vector<uint64_t, 1> modifiers;
+        // The modifiers that can only be used with external textures, so it's not possible to render into them.
+        Vector<uint64_t, 1> externalOnlyModifiers;
 #endif
     };
     const Vector<BufferFormat>& bufferFormats();
