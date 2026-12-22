@@ -2300,6 +2300,12 @@ void NetworkConnectionToWebProcess::messagePortClosed(const MessagePortIdentifie
     registry->didCloseMessagePort(port, MessagePortStatus::Closed);
 }
 
+void NetworkConnectionToWebProcess::transferredMessagePortsDropped(Vector<WebCore::TransferredMessagePort>&& ports)
+{
+    // Only closes the ports this process disentangled and has not handed over.
+    protect(NetworkProcess::singleton().messagePortChannelRegistry())->didDropMessageFromProcess(WTF::move(ports), m_webProcessIdentifier);
+}
+
 MessageBatchIdentifier NetworkConnectionToWebProcess::nextMessageBatchIdentifier(CompletionHandler<void()>&& deliveryCallback)
 {
     auto identifier = MessageBatchIdentifier::generate();

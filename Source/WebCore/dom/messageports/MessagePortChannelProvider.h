@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/ProcessIdentifier.h>
+#include <WebCore/TransferredMessagePort.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Vector.h>
@@ -49,6 +50,8 @@ public:
     virtual void entangleLocalPortInThisProcessToRemote(const MessagePortIdentifier& local, const MessagePortIdentifier& remote) = 0;
     virtual void messagePortDisentangled(const MessagePortIdentifier& local) = 0;
     virtual void messagePortClosed(const MessagePortIdentifier& local) = 0;
+    // For ports disentangled for a transfer that will never complete.
+    virtual void transferredMessagePortsDropped(Vector<TransferredMessagePort>&&) = 0;
     
     virtual void takeAllMessagesForPort(const MessagePortIdentifier&, CompletionHandler<void(Vector<MessageWithMessagePorts>&&, CompletionHandler<void()>&&)>&&) = 0;
 
