@@ -1,4 +1,4 @@
-# Copyright (C) 2022-2025 Apple Inc. All rights reserved.
+# Copyright (C) 2022-2026 Apple Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -25,6 +25,7 @@ import json
 import logging
 import re
 import requests
+import time
 
 from ews.common.buildbot import Buildbot
 from ews.models.build import Build
@@ -223,31 +224,50 @@ class GitHubEWS(GitHub):
                              ['mac', 'mac-cmake-debug', 'api-mac', 'api-mac-cmake-debug', 'mac-wk2', 'mac-cmake-debug-wk2', 'mac-wk2-stress', 'mac-intel-wk2', 'mac-safer-cpp', 'mac-site-isolation', 'mac-webdriver', 'mac-swift', 'mac-swift-wk2'],
                              ['wpe', 'wpe-wk2', 'api-wpe', 'jsc-wpe', 'gtk3-gcc', 'gtk', 'gtk-wk2', 'api-gtk', 'playstation'],
                              ['win', 'win-tests']]
-    approved_user_list_for_apple_internal_builds = []
+    APPROVED_USER_LIST_TTL_SECONDS = 60 * 60
+    approved_user_list_for_apple_internal_builds = frozenset()
+    _approved_user_list_updated_at = None
 
     @classmethod
     def update_approved_user_list_for_apple_internal_builds(cls):
+        now = time.monotonic()
+        if cls._approved_user_list_updated_at is not None and (now - cls._approved_user_list_updated_at) < cls.APPROVED_USER_LIST_TTL_SECONDS:
+            return
+
         PER_PAGE_LIMIT = 100
         NUM_PAGE_LIMIT = 10
-        URL_FOR_TRUSTED_GITHUB_LIST = f'https://api.github.com/orgs/apple/teams/webkit/members'
-        members = []
+        URL_FOR_TRUSTED_GITHUB_LIST = 'https://api.github.com/orgs/apple/teams/webkit/members'
+        members = set()
         for page in range(1, NUM_PAGE_LIMIT + 1):
             url = f'{URL_FOR_TRUSTED_GITHUB_LIST}?per_page={PER_PAGE_LIMIT}&page={page}'
             content = cls.fetch_data_from_url_with_authentication_github(url)
             if not content:
-                _log.error(f'ERROR: Unable to fetch list of trusted users, this might impact Internal EWS.')
-                break
-            response_content = content.json() or []
+                _log.error(f'ERROR: Unable to fetch list of trusted users, this might impact Internal EWS. Keeping previous list of {len(cls.approved_user_list_for_apple_internal_builds)} members.')
+                return
+            try:
+                response_content = content.json()
+            except ValueError:
+                response_content = None
             if not isinstance(response_content, list):
-                _log.info(f"Malformed response when listing users with '{url}'\n")
-                return members
-            members.extend(user['login'] for user in response_content)
+                _log.error(f"Malformed response when listing users with '{url}'. Keeping previous list of {len(cls.approved_user_list_for_apple_internal_builds)} members.\n")
+                return
+            for user in response_content:
+                if not isinstance(user, dict) or not isinstance(user.get('login'), str):
+                    _log.error(f"Malformed user entry when listing users with '{url}'. Keeping previous list of {len(cls.approved_user_list_for_apple_internal_builds)} members.\n")
+                    return
+                members.add(user['login'].lower())
             if len(response_content) < PER_PAGE_LIMIT:
                 break
 
-        _log.info(f'{len(members)} Members: \n{members}')
-        if members:
-            GitHubEWS.approved_user_list_for_apple_internal_builds = members
+        if not members:
+            _log.error(f'ERROR: Fetched an empty list of trusted users. Keeping previous list of {len(cls.approved_user_list_for_apple_internal_builds)} members.')
+            return
+
+        trusted_members = frozenset(members)
+        if trusted_members != cls.approved_user_list_for_apple_internal_builds:
+            _log.info(f'{len(trusted_members)} Members: \n{sorted(trusted_members)}')
+        cls.approved_user_list_for_apple_internal_builds = trusted_members
+        cls._approved_user_list_updated_at = time.monotonic()
 
     @classmethod
     def generate_updated_pr_description(self, description, ews_comment):
@@ -291,7 +311,7 @@ class GitHubEWS(GitHub):
         return string.replace('\n', ' ').replace('"', ' ').replace('|', '\\|')
 
     def should_include_apple_internal_builds(self, pr_author, pr_project, change):
-        if pr_author not in self.approved_user_list_for_apple_internal_builds or pr_project not in GITHUB_PROJECTS:
+        if not pr_author or pr_author.lower() not in self.approved_user_list_for_apple_internal_builds or pr_project not in GITHUB_PROJECTS:
             return False
         return not self.targets_feature_branch(change)
 

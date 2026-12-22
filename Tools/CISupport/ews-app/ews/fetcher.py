@@ -40,8 +40,9 @@ class FetchLoop():
         thread.start()
 
     def run(self):
-        if util.load_password('ENABLE_APPLE_INTERNAL_BUILDS') is not None:
-            GitHubEWS.update_approved_user_list_for_apple_internal_builds()
+        enable_apple_internal_builds = util.load_password('ENABLE_APPLE_INTERNAL_BUILDS') is not None
         while True:
+            if enable_apple_internal_builds:
+                GitHubEWS.update_approved_user_list_for_apple_internal_builds()
             Buildbot.update_queue_mappings()
             time.sleep(self.interval)
