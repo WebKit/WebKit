@@ -1,0 +1,5 @@
+
+PASS inner scrollable in both axes: anchors have different nearest x scroll containers; only y scroll is compensated
+PASS inner scrollable in y only: anchors share outer for x; both axes are compensated
+FAIL inner scrollable in x only: anchors have different nearest x scroll containers; only y scroll is compensated assert_equals: x scroll is not compensated expected 100 but got 50
+
