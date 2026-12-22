@@ -1037,10 +1037,10 @@ static ALWAYS_INLINE void putByValBeyondArrayBounds(JSGlobalObject* globalObject
 }
 
 template<bool isStrict, bool isDirect>
-static ALWAYS_INLINE void putByValBeyondArrayBoundsSaneChain(JSGlobalObject* globalObject, VM& vm, JSObject* object, int32_t index, JSValue value)
+static ALWAYS_INLINE void putByValBeyondArrayBoundsSaneChain(JSGlobalObject* globalObject, VM& vm, JSObject* object, int32_t index, JSValue value, unsigned& lengthHint)
 {
     JSArray* array = uncheckedDowncast<JSArray>(object);
-    bool stored = array->tryAppendBeyondVectorLengthWithoutStructureChange(vm, index, [&](Butterfly* butterfly, unsigned i) {
+    bool stored = array->tryAppendBeyondVectorLengthWithoutStructureChange(vm, index, lengthHint, [&](Butterfly* butterfly, unsigned i) {
         butterfly->contiguous().at(array, i).set(vm, array, value);
     });
     if (stored)
@@ -1049,10 +1049,10 @@ static ALWAYS_INLINE void putByValBeyondArrayBoundsSaneChain(JSGlobalObject* glo
 }
 
 template<bool isStrict, bool isDirect>
-static ALWAYS_INLINE void putDoubleByValBeyondArrayBoundsSaneChain(JSGlobalObject* globalObject, VM& vm, JSObject* object, int32_t index, double value)
+static ALWAYS_INLINE void putDoubleByValBeyondArrayBoundsSaneChain(JSGlobalObject* globalObject, VM& vm, JSObject* object, int32_t index, double value, unsigned& lengthHint)
 {
     JSArray* array = uncheckedDowncast<JSArray>(object);
-    bool stored = array->tryAppendBeyondVectorLengthWithoutStructureChange(vm, index, [&](Butterfly* butterfly, unsigned i) {
+    bool stored = array->tryAppendBeyondVectorLengthWithoutStructureChange(vm, index, lengthHint, [&](Butterfly* butterfly, unsigned i) {
         butterfly->contiguousDouble().at(array, i) = value;
     });
     if (stored)
@@ -1082,25 +1082,25 @@ JSC_DEFINE_JIT_OPERATION(operationPutByValBeyondArrayBoundsSloppy, void, (JSGlob
     OPERATION_RETURN(scope);
 }
 
-JSC_DEFINE_JIT_OPERATION(operationPutByValBeyondArrayBoundsSaneChainStrict, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, EncodedJSValue encodedValue))
+JSC_DEFINE_JIT_OPERATION(operationPutByValBeyondArrayBoundsSaneChainStrict, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, EncodedJSValue encodedValue, unsigned* lengthHint))
 {
     VM& vm = globalObject->vm();
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    putByValBeyondArrayBoundsSaneChain<true, false>(globalObject, vm, object, index, JSValue::decode(encodedValue));
+    putByValBeyondArrayBoundsSaneChain<true, false>(globalObject, vm, object, index, JSValue::decode(encodedValue), *lengthHint);
     OPERATION_RETURN(scope);
 }
 
-JSC_DEFINE_JIT_OPERATION(operationPutByValBeyondArrayBoundsSaneChainSloppy, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, EncodedJSValue encodedValue))
+JSC_DEFINE_JIT_OPERATION(operationPutByValBeyondArrayBoundsSaneChainSloppy, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, EncodedJSValue encodedValue, unsigned* lengthHint))
 {
     VM& vm = globalObject->vm();
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    putByValBeyondArrayBoundsSaneChain<false, false>(globalObject, vm, object, index, JSValue::decode(encodedValue));
+    putByValBeyondArrayBoundsSaneChain<false, false>(globalObject, vm, object, index, JSValue::decode(encodedValue), *lengthHint);
     OPERATION_RETURN(scope);
 }
 
@@ -1126,25 +1126,25 @@ JSC_DEFINE_JIT_OPERATION(operationPutDoubleByValBeyondArrayBoundsSloppy, void, (
     OPERATION_RETURN(scope);
 }
 
-JSC_DEFINE_JIT_OPERATION(operationPutDoubleByValBeyondArrayBoundsSaneChainStrict, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, double value))
+JSC_DEFINE_JIT_OPERATION(operationPutDoubleByValBeyondArrayBoundsSaneChainStrict, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, double value, unsigned* lengthHint))
 {
     VM& vm = globalObject->vm();
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    putDoubleByValBeyondArrayBoundsSaneChain<true, false>(globalObject, vm, object, index, value);
+    putDoubleByValBeyondArrayBoundsSaneChain<true, false>(globalObject, vm, object, index, value, *lengthHint);
     OPERATION_RETURN(scope);
 }
 
-JSC_DEFINE_JIT_OPERATION(operationPutDoubleByValBeyondArrayBoundsSaneChainSloppy, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, double value))
+JSC_DEFINE_JIT_OPERATION(operationPutDoubleByValBeyondArrayBoundsSaneChainSloppy, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, double value, unsigned* lengthHint))
 {
     VM& vm = globalObject->vm();
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    putDoubleByValBeyondArrayBoundsSaneChain<false, false>(globalObject, vm, object, index, value);
+    putDoubleByValBeyondArrayBoundsSaneChain<false, false>(globalObject, vm, object, index, value, *lengthHint);
     OPERATION_RETURN(scope);
 }
 
@@ -1170,25 +1170,25 @@ JSC_DEFINE_JIT_OPERATION(operationPutDoubleByValDirectBeyondArrayBoundsSloppy, v
     OPERATION_RETURN(scope);
 }
 
-JSC_DEFINE_JIT_OPERATION(operationPutDoubleByValDirectBeyondArrayBoundsSaneChainStrict, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, double value))
+JSC_DEFINE_JIT_OPERATION(operationPutDoubleByValDirectBeyondArrayBoundsSaneChainStrict, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, double value, unsigned* lengthHint))
 {
     VM& vm = globalObject->vm();
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    putDoubleByValBeyondArrayBoundsSaneChain<true, true>(globalObject, vm, object, index, value);
+    putDoubleByValBeyondArrayBoundsSaneChain<true, true>(globalObject, vm, object, index, value, *lengthHint);
     OPERATION_RETURN(scope);
 }
 
-JSC_DEFINE_JIT_OPERATION(operationPutDoubleByValDirectBeyondArrayBoundsSaneChainSloppy, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, double value))
+JSC_DEFINE_JIT_OPERATION(operationPutDoubleByValDirectBeyondArrayBoundsSaneChainSloppy, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, double value, unsigned* lengthHint))
 {
     VM& vm = globalObject->vm();
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    putDoubleByValBeyondArrayBoundsSaneChain<false, true>(globalObject, vm, object, index, value);
+    putDoubleByValBeyondArrayBoundsSaneChain<false, true>(globalObject, vm, object, index, value, *lengthHint);
     OPERATION_RETURN(scope);
 }
 
@@ -1260,25 +1260,25 @@ JSC_DEFINE_JIT_OPERATION(operationPutByValDirectBeyondArrayBoundsSloppy, void, (
     OPERATION_RETURN(scope);
 }
 
-JSC_DEFINE_JIT_OPERATION(operationPutByValDirectBeyondArrayBoundsSaneChainStrict, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, EncodedJSValue encodedValue))
+JSC_DEFINE_JIT_OPERATION(operationPutByValDirectBeyondArrayBoundsSaneChainStrict, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, EncodedJSValue encodedValue, unsigned* lengthHint))
 {
     VM& vm = globalObject->vm();
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    putByValBeyondArrayBoundsSaneChain<true, true>(globalObject, vm, object, index, JSValue::decode(encodedValue));
+    putByValBeyondArrayBoundsSaneChain<true, true>(globalObject, vm, object, index, JSValue::decode(encodedValue), *lengthHint);
     OPERATION_RETURN(scope);
 }
 
-JSC_DEFINE_JIT_OPERATION(operationPutByValDirectBeyondArrayBoundsSaneChainSloppy, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, EncodedJSValue encodedValue))
+JSC_DEFINE_JIT_OPERATION(operationPutByValDirectBeyondArrayBoundsSaneChainSloppy, void, (JSGlobalObject* globalObject, JSObject* object, int32_t index, EncodedJSValue encodedValue, unsigned* lengthHint))
 {
     VM& vm = globalObject->vm();
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    putByValBeyondArrayBoundsSaneChain<false, true>(globalObject, vm, object, index, JSValue::decode(encodedValue));
+    putByValBeyondArrayBoundsSaneChain<false, true>(globalObject, vm, object, index, JSValue::decode(encodedValue), *lengthHint);
     OPERATION_RETURN(scope);
 }
 

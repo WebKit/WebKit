@@ -7391,9 +7391,16 @@ IGNORE_CLANG_WARNINGS_END
                     break;
                 }
 
-                contiguousPutByValOutOfBounds(
-                    selectPutByValBeyondArrayBoundsOperation(arrayMode.isOutOfBoundsSaneChain(), m_node->ecmaMode().isStrict(), m_node->op() == PutByValDirect),
-                    base, storage, index, value, continuation);
+                if (arrayMode.isOutOfBoundsSaneChain()) {
+                    contiguousPutByValOutOfBounds(
+                        selectPutByValBeyondArrayBoundsSaneChainOperation(m_node->ecmaMode().isStrict(), m_node->op() == PutByValDirect),
+                        base, storage, index, value, continuation,
+                        m_out.constIntPtr(m_graph.appendLengthHintFor(m_origin.semantic)));
+                } else {
+                    contiguousPutByValOutOfBounds(
+                        selectPutByValBeyondArrayBoundsOperation(m_node->ecmaMode().isStrict(), m_node->op() == PutByValDirect),
+                        base, storage, index, value, continuation);
+                }
 
                 m_out.store64(value, elementPointer);
                 break;
@@ -7413,9 +7420,16 @@ IGNORE_CLANG_WARNINGS_END
                     break;
                 }
 
-                contiguousPutByValOutOfBounds(
-                    selectPutDoubleByValBeyondArrayBoundsOperation(arrayMode.isOutOfBoundsSaneChain(), m_node->ecmaMode().isStrict(), m_node->op() == PutByValDirect),
-                    base, storage, index, value, continuation);
+                if (arrayMode.isOutOfBoundsSaneChain()) {
+                    contiguousPutByValOutOfBounds(
+                        selectPutDoubleByValBeyondArrayBoundsSaneChainOperation(m_node->ecmaMode().isStrict(), m_node->op() == PutByValDirect),
+                        base, storage, index, value, continuation,
+                        m_out.constIntPtr(m_graph.appendLengthHintFor(m_origin.semantic)));
+                } else {
+                    contiguousPutByValOutOfBounds(
+                        selectPutDoubleByValBeyondArrayBoundsOperation(m_node->ecmaMode().isStrict(), m_node->op() == PutByValDirect),
+                        base, storage, index, value, continuation);
+                }
 
                 m_out.storeDouble(value, elementPointer);
                 break;
@@ -25058,10 +25072,10 @@ IGNORE_CLANG_WARNINGS_END
         return m_out.phi(Int32, results);
     }
 
-    template<typename FunctionType>
+    template<typename FunctionType, typename... ExtraArgs>
     void contiguousPutByValOutOfBounds(
         FunctionType slowPathFunction, LValue base, LValue storage, LValue index, LValue value,
-        LBasicBlock continuation)
+        LBasicBlock continuation, ExtraArgs... extraArgs)
     {
         JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
         if (!m_node->arrayMode().isInBounds()) {
@@ -25093,7 +25107,7 @@ IGNORE_CLANG_WARNINGS_END
 
                 vmCall(
                     Void, slowPathFunction,
-                    weakPointer(globalObject), base, index, value);
+                    weakPointer(globalObject), base, index, value, extraArgs...);
 
                 m_out.jump(continuation);
 

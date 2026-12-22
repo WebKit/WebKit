@@ -57,6 +57,7 @@ void link(State& state)
         state.jitCode->common.m_stringSearchTable8 = WTF::move(tables);
     }
     state.jitCode->common.m_concatKeyAtomStringCaches = WTF::move(graph.m_concatKeyAtomStringCaches);
+    state.jitCode->common.m_appendLengthHints = WTF::move(graph.m_appendLengthHints);
 
     graph.registerFrozenValues();
 

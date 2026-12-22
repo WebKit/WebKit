@@ -139,6 +139,7 @@ public:
     FixedVector<JumpReplacement> m_jumpReplacements;
     FixedVector<std::unique_ptr<BoyerMooreHorspoolTable<uint8_t>>> m_stringSearchTable8;
     FixedVector<std::unique_ptr<ConcatKeyAtomStringCache>> m_concatKeyAtomStringCaches;
+    Bag<unsigned> m_appendLengthHints;
     // FIXME: These seem like they should be FixedVectors.
     Bag<RepatchingPropertyInlineCache> m_repatchingPropertyInlineCaches;
     Bag<OptimizingCallLinkInfo> m_callLinkInfos;

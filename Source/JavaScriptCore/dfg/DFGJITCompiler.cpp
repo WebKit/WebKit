@@ -188,6 +188,7 @@ void JITCompiler::link(LinkBuffer& linkBuffer)
         m_jitCode->common.m_stringSearchTable8 = WTF::move(tables);
     }
     m_jitCode->common.m_concatKeyAtomStringCaches = WTF::move(m_graph.m_concatKeyAtomStringCaches);
+    m_jitCode->common.m_appendLengthHints = WTF::move(m_graph.m_appendLengthHints);
 
     m_graph.registerFrozenValues();
 
