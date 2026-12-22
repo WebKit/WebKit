@@ -1,0 +1,8 @@
+
+PASS Following a link to the current URL replaces
+PASS Setting location.href to the current URL replaces
+PASS location.assign() with the current URL replaces
+PASS A GET form submitted to the current URL replaces
+PASS Setting location.href to another URL adds an entry
+PASS A GET form submitted to another URL adds an entry
+

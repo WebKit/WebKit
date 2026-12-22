@@ -1,0 +1,104 @@
+<!doctype html>
+<title>A navigation to the current URL replaces the current history entry</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#form-submission-algorithm">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// Each case opens a window, navigates it after its load event, and checks that its session history
+// (history.length), navigation.entries(), the navigate event and the new document's activation agree.
+// Top-level windows, because a frame's navigations share the joint session history with its parent.
+
+function waitForNewDocument(t, popup, oldDocument)
+{
+    return new Promise(resolve => {
+        const check = () => {
+            let document = null;
+            try {
+                document = popup.document;
+            } catch (e) { }
+            if (document && document !== oldDocument && document.URL != "about:blank" && document.readyState == "complete")
+                t.step_timeout(resolve, 0);
+            else
+                t.step_timeout(check, 10);
+        };
+        check();
+    });
+}
+
+async function openWindow(t, url)
+{
+    const popup = window.open(url, "_blank");
+    t.add_cleanup(() => popup.close());
+    // After the load event, so that the navigation isn't converted to a replace for that reason.
+    await waitForNewDocument(t, popup, null);
+    return popup;
+}
+
+function navigationCase(name, url, navigate, expectedType)
+{
+    promise_test(async t => {
+        const popup = await openWindow(t, url);
+        assert_equals(popup.history.length, 1, "history.length before");
+        assert_equals(popup.navigation.entries().length, 1, "navigation.entries().length before");
+
+        let navigateEventType = null;
+        popup.navigation.onnavigate = event => navigateEventType = event.navigationType;
+        const oldDocument = popup.document;
+        navigate(popup);
+        await waitForNewDocument(t, popup, oldDocument);
+
+        const expectedLength = expectedType == "push" ? 2 : 1;
+        assert_equals(navigateEventType, expectedType, "navigate event's navigationType");
+        assert_equals(popup.navigation.activation.navigationType, expectedType, "activation's navigationType");
+        assert_equals(popup.history.length, expectedLength, "history.length");
+        assert_equals(popup.navigation.entries().length, expectedLength, "navigation.entries().length");
+    }, name);
+}
+
+function submitForm(popup, action, fieldName)
+{
+    const form = popup.document.createElement("form");
+    form.method = "get";
+    form.action = action;
+    if (fieldName) {
+        const field = popup.document.createElement("input");
+        field.name = fieldName;
+        form.append(field);
+    }
+    popup.document.documentElement.append(form);
+    form.submit();
+}
+
+const blank = "/common/blank.html";
+
+navigationCase("Following a link to the current URL replaces", blank, popup => {
+    const link = popup.document.createElement("a");
+    link.href = popup.location.href;
+    popup.document.documentElement.append(link);
+    link.click();
+}, "replace");
+
+navigationCase("Setting location.href to the current URL replaces", blank, popup => {
+    popup.location.href = popup.location.href;
+}, "replace");
+
+navigationCase("location.assign() with the current URL replaces", blank, popup => {
+    popup.location.assign(popup.location.href);
+}, "replace");
+
+// A GET form without fields submits to its action plus "?", so the window starts at that URL.
+navigationCase("A GET form submitted to the current URL replaces", blank + "?", popup => {
+    submitForm(popup, blank);
+}, "replace");
+
+navigationCase("Setting location.href to another URL adds an entry", blank, popup => {
+    popup.location.href = blank + "?other";
+}, "push");
+
+navigationCase("A GET form submitted to another URL adds an entry", blank + "?", popup => {
+    submitForm(popup, blank, "other");
+}, "push");
+</script>
+</body>
