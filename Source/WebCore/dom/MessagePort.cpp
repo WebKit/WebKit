@@ -224,10 +224,11 @@ ExceptionOr<void> MessagePort::postMessage(JSC::JSGlobalObject& globalObject, JS
     if (isDetached() || isDoomed) {
         if (!isDetached())
             protect(scriptExecutionContext())->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, "MessagePort was posted to itself, causing the communication channel to be lost."_s);
-        ensureOnMainThread([transferredPorts = WTF::move(transferredPorts)] {
-            for (auto& port : transferredPorts)
-                MessagePortChannelProvider::singleton().messagePortClosed(port.first);
-        });
+        if (!transferredPorts.isEmpty()) {
+            ensureOnMainThread([transferredPorts = WTF::move(transferredPorts)] mutable {
+                MessagePortChannelProvider::singleton().transferredMessagePortsDropped(WTF::move(transferredPorts));
+            });
+        }
         return { };
     }
     ASSERT(scriptExecutionContext());

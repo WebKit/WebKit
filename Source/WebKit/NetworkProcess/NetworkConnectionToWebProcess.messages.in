@@ -129,6 +129,7 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
     EntangleLocalPortInThisProcessToRemote(struct WebCore::MessagePortIdentifier local, struct WebCore::MessagePortIdentifier remote)
     MessagePortDisentangled(struct WebCore::MessagePortIdentifier local)
     MessagePortClosed(struct WebCore::MessagePortIdentifier local)
+    TransferredMessagePortsDropped(Vector<WebCore::TransferredMessagePort> ports)
     TakeAllMessagesForPort(struct WebCore::MessagePortIdentifier port) -> (Vector<WebCore::MessageWithMessagePorts> messages, std::optional<WebKit::MessageBatchIdentifier> messageBatchIdentifier)
     QueryLocalNetworkAccessPermission(std::optional<WebKit::WebPageProxyIdentifier> webPageProxyID, struct IPC::Untrusted<WebCore::ClientOrigin> origin, enum:uint8_t WebCore::IPAddressSpace addressSpace) -> (enum:uint8_t std::optional<WebCore::PermissionState> state)
     PostMessageToRemote(struct WebCore::MessageWithMessagePorts message, struct WebCore::MessagePortIdentifier remote, Vector<URL> blobURLs)

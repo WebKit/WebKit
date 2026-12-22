@@ -120,6 +120,14 @@ void WebMessagePortChannelProvider::messagePortClosed(const MessagePortIdentifie
     protect(networkProcessConnection())->send(Messages::NetworkConnectionToWebProcess::MessagePortClosed { port }, 0);
 }
 
+void WebMessagePortChannelProvider::transferredMessagePortsDropped(Vector<TransferredMessagePort>&& ports)
+{
+    // Disentangling made these ports unknown, so messagePortClosed() would not tell the Networking process about them.
+    for (auto& port : ports)
+        m_inProcessPortMessages.remove(port.first);
+    protect(networkProcessConnection())->send(Messages::NetworkConnectionToWebProcess::TransferredMessagePortsDropped { ports }, 0);
+}
+
 void WebMessagePortChannelProvider::takeAllMessagesForPort(const MessagePortIdentifier& port, CompletionHandler<void(Vector<MessageWithMessagePorts>&&, CompletionHandler<void()>&&)>&& completionHandler)
 {
     // This attempt to takeAllMessagesForPort might asynchronously have come from a worker thread while
