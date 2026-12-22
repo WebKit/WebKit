@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Reifying math functions with no CSSMathValue representation</title>
+<link rel="help" href="https://drafts.css-houdini.org/css-typed-om-1/#reify-a-math-expression">
+<link rel="help" href="https://drafts.css-houdini.org/css-typed-om-1/#reify-stylevalue">
+<meta name="assert" content="Math functions that cannot be represented as a CSSNumericValue reify as a plain CSSStyleValue.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<div id="log"></div>
+<script>
+'use strict';
+
+const values = [
+  'round(1em, 3px)',
+  'round(up, 1em, 3px)',
+  'mod(10em, 3px)',
+  'rem(10em, 3px)',
+  'abs(1em - 20px)',
+  'calc(sign(1em - 10px) * 1px)',
+  'calc(1px + round(1em, 3px))',
+  'max(1px, round(1em, 3px))',
+];
+
+for (const value of values) {
+  test(() => {
+    assert_true(CSS.supports('width', value), `width: ${value} must be supported`);
+    const result = CSSStyleValue.parse('width', value);
+    assert_class_string(result, 'CSSStyleValue');
+  }, `CSSStyleValue.parse('width', '${value}') returns a CSSStyleValue`);
+
+  test(t => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+    t.add_cleanup(() => div.remove());
+    div.style.width = value;
+    const result = div.attributeStyleMap.get('width');
+    assert_class_string(result, 'CSSStyleValue');
+
+    const other = document.createElement('div');
+    document.body.appendChild(other);
+    t.add_cleanup(() => other.remove());
+    other.attributeStyleMap.set('width', result);
+    assert_equals(other.style.width, div.style.width);
+  }, `attributeStyleMap.get('width') for '${value}' returns a CSSStyleValue that round-trips`);
+}
+</script>

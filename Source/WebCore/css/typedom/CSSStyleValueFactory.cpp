@@ -291,7 +291,8 @@ static ExceptionOr<Ref<CSSStyleValue>> reifyValue(const CSS::CustomIdent& custom
 
 ExceptionOr<Ref<CSSStyleValue>> CSSStyleValueFactory::reifyValue(Document& document, const CSSValue& cssValue, AssociatedProperty&& associatedProperty)
 {
-    return switchOnType(cssValue,
+    auto fallbackProperty = associatedProperty;
+    auto result = switchOnType(cssValue,
         [&](const CSSPrimitiveValue& primitiveValue) -> ExceptionOr<Ref<CSSStyleValue>> {
             return WebCore::reifyValue(primitiveValue);
         },
@@ -532,6 +533,11 @@ ExceptionOr<Ref<CSSStyleValue>> CSSStyleValueFactory::reifyValue(Document& docum
             return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(associatedProperty));
         }
     );
+
+    // Math functions with no CSSNumericValue representation reify as a plain CSSStyleValue.
+    if (result.hasException() && result.exception().code() == ExceptionCode::UnknownError)
+        return CSSStyleValue::create(Ref(const_cast<CSSValue&>(cssValue)), WTF::move(fallbackProperty));
+    return result;
 }
 
 ExceptionOr<Vector<Ref<CSSStyleValue>>> CSSStyleValueFactory::vectorFromStyleValuesOrStringsForCustomProperty(Document& document, const AtomString& customPropertyName, FixedVector<Variant<Ref<CSSStyleValue>, String>>&& values)
