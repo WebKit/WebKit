@@ -398,6 +398,42 @@ class TestRunner(object):
                     results[test_case] = result
         return results
 
+    def _retry_failures(self, failures_by_status):
+        failing_tests = {}
+        for test in self._tests:
+            test_cases = [test_case for tests in failures_by_status.values() for test_case in tests.get(test, [])]
+            if test_cases and UNKNOWN_CRASH_STR not in test_cases:
+                failing_tests[test] = test_cases
+        if not failing_tests:
+            return {}
+
+        sys.stdout.write("\nRetrying %d unexpected failures\n" % sum(len(test_cases) for test_cases in failing_tests.values()))
+        for test, test_cases in failing_tests.items():
+            sys.stdout.write("    %s\n" % test.replace(self._test_programs_base_dir(), '', 1))
+            for status, tests in failures_by_status.items():
+                for test_case in tests.get(test, []):
+                    expected = self._expectations.get_expectation(os.path.basename(test), test_case)
+                    sys.stdout.write("        %s: %s, expected %s\n" % (test_case, status, ' or '.join(expected)))
+        sys.stdout.write("\n")
+        sys.stdout.flush()
+        flaky_tests = {}
+        for test, test_cases in failing_tests.items():
+            if self.is_google_test(test):
+                subtests = test_cases
+            else:
+                subtests = self._getsubtests_to_run_for_test(test)
+                if UNKNOWN_CRASH_STR in subtests:
+                    subtests = []
+            results = self._run_test(test, subtests, self._test_cases_to_skip(test))
+            expectations = {test_case: self._expectations.get_expectation(os.path.basename(test), test_case) for test_case in test_cases}
+            for status, tests in failures_by_status.items():
+                for test_case in [test_case for test_case in tests.get(test, []) if results.get(test_case) in expectations[test_case]]:
+                    tests[test].remove(test_case)
+                    flaky_tests.setdefault(test, []).append((test_case, status, expectations[test_case], results[test_case]))
+                if test in tests and not tests[test]:
+                    del tests[test]
+        return flaky_tests
+
     def _has_gpu_available(self):
         return os.access("/dev/dri/card0", os.R_OK | os.W_OK) and os.access("/dev/dri/renderD128", os.R_OK | os.W_OK)
 
@@ -615,6 +651,7 @@ class TestRunner(object):
         timed_out_tests = {}
         passed_tests = {}
         tests_to_upload = {}
+        flaky_tests = {}
         number_of_skipped_tests = 0
 
         status_to_test_result = {
@@ -657,6 +694,13 @@ class TestRunner(object):
                     # No subtests were emitted, either the test binary didn't exist, or we don't know how to run it, or it crashed.
                     sys.stderr.write("ERROR: %s failed to run, as it didn't emit any subtests.\n" % test)
                     crashed_tests[test] = [UNKNOWN_CRASH_STR]
+
+            if self._options.retry_failures and self._options.repeat_each == 1:
+                flaky_tests = self._retry_failures({
+                    Upload.Expectations.FAIL: failed_tests,
+                    Upload.Expectations.TIMEOUT: timed_out_tests,
+                    Upload.Expectations.CRASH: crashed_tests,
+                })
         finally:
             self._tear_down_testing_environment()
 
@@ -679,6 +723,13 @@ class TestRunner(object):
         report(crashed_tests, "crashes", self._test_programs_base_dir())
         report(timed_out_tests, "timeouts", self._test_programs_base_dir())
         report(passed_tests, "passes", self._test_programs_base_dir())
+        if flaky_tests:
+            sys.stdout.write("\nUnexpected flakiness (%d)\n" % number_of_tests(flaky_tests))
+            for test, test_cases in flaky_tests.items():
+                sys.stdout.write("    %s\n" % (test.replace(self._test_programs_base_dir(), '', 1)))
+                for test_case, status, _, retry_result in test_cases:
+                    sys.stdout.write("        %s: %s, then %s on retry\n" % (test_case, status, retry_result))
+            sys.stdout.flush()
 
         results = self._results_for_upload(tests_to_upload)
 
@@ -687,7 +738,9 @@ class TestRunner(object):
             result_dictionary['Failed'] = self._generate_test_list_for_json_output(failed_tests)
             result_dictionary['Crashed'] = self._generate_test_list_for_json_output(crashed_tests)
             result_dictionary['Timedout'] = self._generate_test_list_for_json_output(timed_out_tests)
-            result_dictionary['results'] = {name: result for name, result in results.items() if result.get('actual')}
+            flaky_results = self._results_for_upload({test: [test_case[:3] for test_case in test_cases] for test, test_cases in flaky_tests.items()})
+            result_dictionary['results'] = {name: result for name, result in results.items() if result.get('actual') and name not in flaky_results}
+            result_dictionary['flaky_results'] = flaky_results
             self._port.host.filesystem.write_text_file(self._options.json_output, json.dumps(result_dictionary, indent=4))
 
         if self._options.report_urls:
@@ -717,7 +770,8 @@ class TestRunner(object):
         number_of_failed_tests = number_of_tests(failed_tests) + number_of_tests(timed_out_tests) + number_of_tests(crashed_tests)
         number_of_successful_tests = number_of_executed_tests - number_of_failed_tests
 
-        sys.stdout.write("\nRan %d tests of %d with %d successful\n" % (number_of_executed_tests, number_of_total_tests, number_of_successful_tests))
+        sys.stdout.write("\nRan %d tests of %d with %d successful" % (number_of_executed_tests, number_of_total_tests, number_of_successful_tests))
+        sys.stdout.write(" (%d flaky)\n" % number_of_tests(flaky_tests) if flaky_tests else "\n")
         sys.stdout.flush()
 
         return number_of_failed_tests
@@ -775,6 +829,8 @@ def create_option_parser():
                              help='Save test results as JSON to file')
     option_parser.add_option('--repeat-each', action='store', type='int', dest='repeat_each', default=1,
                              help='Number of times to run the requested tests in a row, failing on any unexpected result')
+    option_parser.add_option('--retry-failures', action='store_true', default=False,
+                             help='Run the unexpected failures again once, and report the ones with an expected result as flaky instead of failing. Ignored with --repeat-each')
     option_parser.add_option('--changed-since', action='store', default=None, metavar='REF',
                              help='Run the tests changed since the merge base of REF and HEAD, or list them with -l')
     return option_parser
