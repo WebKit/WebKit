@@ -50,6 +50,7 @@ WI.LayoutTimelineDataGridNode = class LayoutTimelineDataGridNode extends WI.Time
         this._cachedData.totalTime = this.record.duration;
         this._cachedData.initiator = this.record.initiatorCallFrame;
         this._cachedData.source = this.record.initiatorCallFrame; // Timeline Overview
+        this._cachedData.url = this.frameURLsForURLColumn()[0] || ""; // Rendering Frames
         return this._cachedData;
     }
 

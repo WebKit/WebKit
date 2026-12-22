@@ -38,17 +38,25 @@
 #include <JavaScriptCore/InjectedScriptManager.h>
 #include <JavaScriptCore/InspectorBackendDispatchers.h>
 #include <JavaScriptCore/InspectorFrontendDispatchers.h>
+#include <optional>
+#include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
 #include <wtf/JSONValues.h>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
 class Event;
+class Page;
 class PerformanceMeasure;
 class WebDebuggerAgent;
+
+#if PLATFORM(COCOA)
+class RunLoopObserver;
+#endif
 
 enum class TimelineRecordType {
     EventDispatch,
@@ -89,7 +97,7 @@ enum class TimelineRecordType {
     Screenshot,
 };
 
-class InspectorTimelineAgent : public InspectorAgentBase, public Inspector::TimelineBackendDispatcherHandler, public JSC::Debugger::Observer {
+class InspectorTimelineAgent : public InspectorAgentBase, public Inspector::TimelineBackendDispatcherHandler, public JSC::Debugger::Observer, public CanMakeWeakPtr<InspectorTimelineAgent> {
     WTF_MAKE_NONCOPYABLE(InspectorTimelineAgent);
     WTF_MAKE_TZONE_ALLOCATED(InspectorTimelineAgent);
 public:
@@ -138,6 +146,13 @@ public:
     void startFromConsole(const String& title);
     void stopFromConsole(const String& title);
 
+    // Rendering frames. A rendering frame covers a turn of the whole process's run loop, so for each Page one agent
+    // at a time, the owner, reports it. The Page's hooks reach the owner through renderingFrameOwner().
+    static CheckedPtr<InspectorTimelineAgent> renderingFrameOwner(Page&);
+    void willCompositeForRenderingFrame();
+    void didCompositeForRenderingFrame();
+    void didCompleteRenderingFrame();
+
 protected:
     virtual bool enabled() const;
     virtual void internalEnable();
@@ -148,9 +163,29 @@ protected:
     virtual void internalStop();
 
     virtual bool shouldToggleInstrument(Inspector::Protocol::Timeline::Instrument) const { return true; }
-    virtual bool shouldSendRenderingFramesWithoutChildren() const { return false; }
     void autoCaptureStarted() const;
     void startAutoCapture();
+
+    // Rendering frames.
+    // Whether this kind of agent observes the run loop to report rendering frames. Agents without a Page don't.
+    virtual bool reportsRenderingFrames() const { return false; }
+    // The Page whose rendering frames this agent may report, or null if it can't report any.
+    virtual Page* renderingFramePage() const { return nullptr; }
+    // Among the agents that track a Page, the one that opens the next rendering frame when none is open.
+    virtual bool isPreferredRenderingFrameOwner() const { return false; }
+    virtual bool isPausedForRenderingFrames();
+    // An agent that keeps its open rendering frame on the record stack nests its records under it in the backend.
+    // Otherwise the frame is sent without children, and the frontend groups the records of the frame's process.
+    virtual bool keepsRenderingFrameOnRecordStack() const { return true; }
+    // False once the inspected frame has left the Page's frame tree, so it can no longer report rendering frames.
+    virtual bool isInFrameTree() const { return true; }
+    // The agent that continues this agent's open rendering frame after this agent's frame left the Page's frame tree.
+    virtual CheckedPtr<InspectorTimelineAgent> renderingFrameSuccessor(Page&) const { return nullptr; }
+    virtual Inspector::Protocol::DOM::NodeId nodeIdForCompositeDocument() const { return 0; }
+
+    bool hasOpenRenderingFrame() const;
+    // Gives the open rendering frame to the given agent (which then owns it), or sends it now if there is none.
+    void handOverRenderingFrame(InspectorTimelineAgent* successor);
 
     // The debugger agent whose breakpoints are turned off during a programmatic capture.
     virtual WebDebuggerAgent* debuggerAgentForProgrammaticCapture() const;
@@ -183,6 +218,18 @@ protected:
     void didCompleteCurrentRecord(TimelineRecordType);
 
 private:
+    void startRenderingFrames();
+    void stopRenderingFrames();
+    bool tryOpenRenderingFrame(Ref<JSON::Object>&& data);
+    bool handOverRenderingFrameIfOutOfFrameTree();
+    void closeRenderingFrame();
+    void claimRenderingFrameOwnership(Page&);
+    void releaseRenderingFrameOwnership();
+#if USE(GLIB_EVENT_LOOP)
+    void willDispatchForRenderingFrame(const String& name);
+    void didDispatchForRenderingFrame();
+#endif
+
     void startProgrammaticCapture();
     void stopProgrammaticCapture();
     void restoreBreakpointsAfterProgrammaticCapture();
@@ -222,6 +269,21 @@ private:
 
     bool m_trackingFromFrontend { false };
     bool m_programmaticCaptureRestoreBreakpointActiveValue { false };
+    bool m_isStartingProgrammaticCapture { false };
+
+#if PLATFORM(COCOA)
+    std::unique_ptr<RunLoopObserver> m_frameStartObserver;
+#elif USE(GLIB_EVENT_LOOP)
+    RefPtr<RunLoop::EventObserver> m_runLoopObserver;
+    // How many nested run loop dispatches the open rendering frame spans. It closes when the outermost one ends.
+    unsigned m_renderingFrameDispatchDepth { 0 };
+#endif
+    // Whether a rendering frame is open, for agents that keep it on the record stack.
+    bool m_hasRenderingFrameOnRecordStack { false };
+    // The open rendering frame, for agents that don't keep it on the record stack.
+    std::optional<TimelineRecordEntry> m_openRenderingFrame;
+    WeakPtr<Page> m_renderingFramePage;
+    bool m_startedComposite { false };
 
     enum class AutoCapturePhase : uint8_t { None, BeforeLoad, FirstNavigation, AfterFirstNavigation };
     AutoCapturePhase m_autoCapturePhase { AutoCapturePhase::None };

@@ -49,6 +49,8 @@ WI.Timeline = class Timeline extends WI.Object
             return new WI.MemoryTimeline(type);
         case WI.TimelineRecord.Type.Media:
             return new WI.MediaTimeline(type);
+        case WI.TimelineRecord.Type.RenderingFrame:
+            return new WI.RenderingFrameTimeline(type);
         }
         return new WI.Timeline(type);
     }
@@ -97,12 +99,7 @@ WI.Timeline = class Timeline extends WI.Object
         if (record.updatesDynamically)
             record.addEventListener(WI.TimelineRecord.Event.Updated, this._recordUpdated, this);
 
-        // Because records can be nested, it is possible that outer records with an early start time
-        // may be completed and added to the Timeline after inner records with a later start time
-        // were already added. In most cases this is a small drift, so make an effort to still keep
-        // the list sorted. Do it now, when inserting, so if the timeline is visible it has the
-        // best chance of being as accurate as possible during a recording.
-        this._tryInsertingRecordInSortedOrder(record);
+        this.insertRecord(record);
 
         this._updateTimesIfNeeded(record);
 
@@ -170,6 +167,18 @@ WI.Timeline = class Timeline extends WI.Object
                 return processKey === options.processKey;
             return processRecords.has(processKey);
         });
+    }
+
+    // Protected
+
+    insertRecord(record)
+    {
+        // Because records can be nested, it is possible that outer records with an early start time
+        // may be completed and added to the Timeline after inner records with a later start time
+        // were already added. In most cases this is a small drift, so make an effort to still keep
+        // the list sorted. Do it now, when inserting, so if the timeline is visible it has the
+        // best chance of being as accurate as possible during a recording.
+        this._tryInsertingRecordInSortedOrder(record);
     }
 
     // Private

@@ -76,6 +76,8 @@ localizedStrings["%s (directory) @ Local Override Type"] = "%s (directory)";
 /* Label modifier indicating that the local override maps to a file on disk. */
 localizedStrings["%s (file) @ Local Override Type"] = "%s (file)";
 localizedStrings["%s (hidden)"] = "%s (hidden)";
+/* Text of a rendering frame's URL cell: the name of one of the frames that did work in it, followed by the number of other frames that did */
+localizedStrings["%s +%d @ Rendering Frames URL Column"] = "%s +%d";
 localizedStrings["%s Callback"] = "%s Callback";
 localizedStrings["%s Event Dispatched"] = "%s Event Dispatched";
 localizedStrings["%s Prototype"] = "%s Prototype";
@@ -1945,6 +1947,8 @@ localizedStrings["Type"] = "Type";
 localizedStrings["Type Issue"] = "Type Issue";
 localizedStrings["Type information for variable: %s"] = "Type information for variable: %s";
 localizedStrings["URL"] = "URL";
+/* Title of the column listing the URLs of the frames that did work in each rendering frame */
+localizedStrings["URL @ Rendering Frames Column"] = "URL";
 localizedStrings["URL Breakpoint\u2026"] = "URL Breakpoint\u2026";
 localizedStrings["URL Pattern"] = "URL Pattern";
 localizedStrings["Unable to determine path to property from root"] = "Unable to determine path to property from root";

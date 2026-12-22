@@ -127,8 +127,6 @@ public:
 
     WEBCORE_EXPORT void setIndicating(bool);
 
-    WEBCORE_EXPORT void willComposite(LocalFrame&);
-    WEBCORE_EXPORT void didComposite(LocalFrame&);
 
     // Testing support.
     bool isUnderTest() const { return m_isUnderTest; }

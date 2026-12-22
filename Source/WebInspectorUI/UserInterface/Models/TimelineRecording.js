@@ -311,8 +311,6 @@ WI.TimelineRecording = class TimelineRecording extends WI.Object
         for (var timeline of this._timelines.values())
             timeline.reset(suppressEvents);
 
-        WI.RenderingFrameTimelineRecord.resetFrameIndex();
-
         if (!suppressEvents) {
             this.dispatchEventToListeners(WI.TimelineRecording.Event.Reset);
             this.dispatchEventToListeners(WI.TimelineRecording.Event.TimesUpdated);

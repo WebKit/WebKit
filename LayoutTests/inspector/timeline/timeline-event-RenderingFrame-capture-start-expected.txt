@@ -1,0 +1,19 @@
+Tests that a timeline capture that starts while paused in the debugger, or from console.profile() while a script runs, doesn't open a rendering frame that contains the records of the paused or running script.
+
+
+== Running test suite: Timeline.RenderingFrame.CaptureStart
+-- Running test case: Timeline.RenderingFrame.CaptureStart.WhilePaused
+PASS: Capturing started while paused, then the page resumed.
+PASS: Capturing stopped.
+PASS: There should be layout records.
+PASS: There should be rendering frames.
+PASS: Rendering frames should not nest.
+PASS: The first layout, made right after resuming, should not be in a rendering frame.
+
+-- Running test case: Timeline.RenderingFrame.CaptureStart.ConsoleProfile
+PASS: console.profile() started capturing, and console.profileEnd() stopped it.
+PASS: There should be layout records.
+PASS: There should be rendering frames.
+PASS: Rendering frames should not nest.
+PASS: The first layout, made by the script that started the capture, should not be in a rendering frame.
+

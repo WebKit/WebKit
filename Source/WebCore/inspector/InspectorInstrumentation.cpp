@@ -896,16 +896,39 @@ void InspectorInstrumentation::didLayoutImpl(InstrumentingAgents& instrumentingA
         pageProxy->didLayout();
 }
 
-void InspectorInstrumentation::willCompositeImpl(InstrumentingAgents& instrumentingAgents)
+// The Composite record and the end of a rendering frame go to the agent that owns the Page's open rendering frame,
+// which under Site Isolation is a frame target's agent in every process.
+static CheckedPtr<InspectorTimelineAgent> timelineAgentForComposite(Page& page, InstrumentingAgents& pageInstrumentingAgents)
 {
-    if (CheckedPtr pageTimelineAgent = instrumentingAgents.trackingPageTimelineAgent())
-        pageTimelineAgent->willComposite();
+#if PLATFORM(COCOA) || USE(GLIB_EVENT_LOOP)
+    UNUSED_PARAM(pageInstrumentingAgents);
+    return InspectorTimelineAgent::renderingFrameOwner(page);
+#else
+    // Other ports don't observe the run loop, so there are no rendering frames, and the page's agent records
+    // Composite outside of any frame.
+    UNUSED_PARAM(page);
+    return pageInstrumentingAgents.trackingPageTimelineAgent();
+#endif
 }
 
-void InspectorInstrumentation::didCompositeImpl(InstrumentingAgents& instrumentingAgents, const LocalFrame& frame)
+void InspectorInstrumentation::willCompositeImpl(Page& page)
 {
-    if (CheckedPtr pageTimelineAgent = instrumentingAgents.trackingPageTimelineAgent())
-        pageTimelineAgent->didComposite(frame);
+    Ref pageInstrumentingAgents = instrumentingAgents(page);
+    if (CheckedPtr agent = timelineAgentForComposite(page, pageInstrumentingAgents))
+        agent->willCompositeForRenderingFrame();
+}
+
+void InspectorInstrumentation::didCompositeImpl(Page& page)
+{
+    Ref pageInstrumentingAgents = instrumentingAgents(page);
+    if (CheckedPtr agent = timelineAgentForComposite(page, pageInstrumentingAgents))
+        agent->didCompositeForRenderingFrame();
+
+    // Only the process of the main frame takes screenshots.
+    if (!page.localMainFrame())
+        return;
+    if (CheckedPtr pageTimelineAgent = pageInstrumentingAgents->trackingPageTimelineAgent())
+        pageTimelineAgent->didCompositeForScreenshot();
 }
 
 // Taking a screenshot paints the main frame. Under Site Isolation those paints reach the main frame's agent,
@@ -1186,6 +1209,9 @@ void InspectorInstrumentation::frameDetachedFromParentImpl(InstrumentingAgents& 
     // UIProcess ProxyingPageAgent, so frames hosted in non-main processes are reported too.
     if (CheckedPtr pageProxy = instrumentingAgents.enabledPageProxy())
         pageProxy->frameDetached(frame);
+
+    if (CheckedPtr frameTimelineAgent = instrumentingAgents.trackingFrameTimelineAgent())
+        frameTimelineAgent->frameWillLeaveFrameTree();
 }
 
 void InspectorInstrumentation::didNavigateWithinPageImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)
@@ -1347,10 +1373,10 @@ void InspectorInstrumentation::frameStartedLoadingImpl(InstrumentingAgents& inst
     }
 }
 
-void InspectorInstrumentation::didCompleteRenderingFrameImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)
+void InspectorInstrumentation::didCompleteRenderingFrameImpl(Page& page)
 {
-    if (CheckedPtr pageTimelineAgent = instrumentingAgents.enabledPageTimelineAgent())
-        pageTimelineAgent->didCompleteRenderingFrame(frame);
+    if (CheckedPtr owner = InspectorTimelineAgent::renderingFrameOwner(page))
+        owner->didCompleteRenderingFrame();
 }
 
 void InspectorInstrumentation::frameStoppedLoadingImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)

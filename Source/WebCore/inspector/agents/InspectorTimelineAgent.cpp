@@ -39,6 +39,7 @@
 #include "InspectorMemoryAgent.h"
 #include "InstrumentingAgents.h"
 #include "JSExecState.h"
+#include "Page.h"
 #include "PerformanceMeasure.h"
 #include "TimelineRecordFactory.h"
 #include "WebConsoleAgent.h"
@@ -53,16 +54,52 @@
 #include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/ScriptArguments.h>
 #include <utility>
+#include <wtf/MainThread.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/SetForScope.h>
 #include <wtf/Stopwatch.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/WeakHashMap.h>
 #include <wtf/text/MakeString.h>
+
+#if PLATFORM(IOS_FAMILY)
+#include "WebCoreThreadInternal.h"
+#include <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
+#endif
+
+#if PLATFORM(COCOA)
+#include "RunLoopObserver.h"
+#endif
 
 namespace WebCore {
 
 using namespace Inspector;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(InspectorTimelineAgent);
+
+#if PLATFORM(COCOA)
+static CFRunLoopRef currentRunLoop()
+{
+#if PLATFORM(IOS_FAMILY)
+    // A race condition during WebView deallocation can lead to a crash if the layer sync run loop
+    // observer is added to the main run loop <rdar://problem/9798550>. However, for responsiveness,
+    // we still allow this, see <rdar://problem/7403328>. Since the race condition and subsequent
+    // crash are especially troublesome for Apple Books, we never allow the observer to be added to the
+    // main run loop in Apple Books.
+    if (WTF::CocoaApplication::isAppleBooks())
+        return WebThreadRunLoop();
+#endif
+    return CFRunLoopGetCurrent();
+}
+#endif
+
+// The agent that owns the open rendering frame of each Page.
+static WeakHashMap<Page, WeakPtr<InspectorTimelineAgent>>& renderingFrameOwners()
+{
+    ASSERT(isMainThread());
+    static NeverDestroyed<WeakHashMap<Page, WeakPtr<InspectorTimelineAgent>>> owners;
+    return owners;
+}
 
 InspectorTimelineAgent::InspectorTimelineAgent(WebAgentContext& context)
     : InspectorAgentBase("Timeline"_s, context)
@@ -201,6 +238,9 @@ void InspectorTimelineAgent::internalStart(std::optional<int>&& maxCallStackDept
     protect(environment())->debugger()->addObserver(*this);
 
     m_frontendDispatcher->recordingStarted(timestamp());
+
+    // After the Timeline slot is set, since opening a rendering frame requires tracking().
+    startRenderingFrames();
 }
 
 void InspectorTimelineAgent::internalStop()
@@ -217,6 +257,8 @@ void InspectorTimelineAgent::internalStop()
 
     m_recordStack.clear();
     m_userTimingObjectGroup = { };
+
+    stopRenderingFrames();
 
     m_frontendDispatcher->recordingStopped(timestamp());
 }
@@ -420,6 +462,304 @@ void InspectorTimelineAgent::performanceMeasure(PerformanceMeasure& entry, Monot
     appendRecord(WTF::move(data), TimelineRecordType::PerformanceMeasure, true, startTimestamp);
 }
 
+CheckedPtr<InspectorTimelineAgent> InspectorTimelineAgent::renderingFrameOwner(Page& page)
+{
+    CheckedPtr owner = renderingFrameOwners().get(page);
+    if (!owner || !owner->hasOpenRenderingFrame())
+        return nullptr;
+
+    if (owner->handOverRenderingFrameIfOutOfFrameTree()) {
+        owner = renderingFrameOwners().get(page);
+        if (!owner || !owner->hasOpenRenderingFrame())
+            return nullptr;
+    }
+
+    return owner;
+}
+
+// Some ways out of the frame tree don't fire the detach hook (a removal by a parent in another process, or a subframe
+// swapped for a RemoteFrame), and the UI process drops the messages of the destroyed frame target. So an owner found
+// outside of the tree, by an owner lookup or when it stops, gives its frame to the next preferred agent.
+bool InspectorTimelineAgent::handOverRenderingFrameIfOutOfFrameTree()
+{
+    if (!m_openRenderingFrame || isInFrameTree())
+        return false;
+
+    RefPtr page = m_renderingFramePage;
+    CheckedPtr successor = page ? renderingFrameSuccessor(*page) : nullptr;
+    handOverRenderingFrame(successor.get());
+    return true;
+}
+
+bool InspectorTimelineAgent::isPausedForRenderingFrames()
+{
+    return protect(environment())->debugger()->isPaused();
+}
+
+bool InspectorTimelineAgent::hasOpenRenderingFrame() const
+{
+    if (keepsRenderingFrameOnRecordStack())
+        return m_hasRenderingFrameOnRecordStack;
+    return m_openRenderingFrame.has_value();
+}
+
+void InspectorTimelineAgent::claimRenderingFrameOwnership(Page& page)
+{
+    renderingFrameOwners().set(page, WeakPtr { *this });
+    m_renderingFramePage = page;
+}
+
+void InspectorTimelineAgent::releaseRenderingFrameOwnership()
+{
+    m_startedComposite = false;
+
+    // Use the Page that was claimed, since the inspected frame may have no Page anymore.
+    RefPtr page = std::exchange(m_renderingFramePage, nullptr);
+    if (!page)
+        return;
+
+    auto& owners = renderingFrameOwners();
+    if (owners.get(*page) == this)
+        owners.remove(*page);
+}
+
+void InspectorTimelineAgent::startRenderingFrames()
+{
+    ASSERT(tracking());
+
+    // Worker agents have no Page, and their thread's run loop may not even run.
+    if (!reportsRenderingFrames())
+        return;
+
+    // FIXME: Abstract away platform-specific code once https://bugs.webkit.org/show_bug.cgi?id=142748 is fixed.
+
+#if PLATFORM(COCOA)
+    m_frameStartObserver = makeUnique<RunLoopObserver>(RunLoopObserver::WellKnownOrder::InspectorFrameBegin, [weakThis = WeakPtr { *this }] {
+        if (CheckedPtr checkedThis = weakThis)
+            checkedThis->tryOpenRenderingFrame(JSON::Object::create());
+    });
+    m_frameStartObserver->schedule(protect(currentRunLoop()), { RunLoopObserver::Activity::Entry, RunLoopObserver::Activity::AfterWaiting });
+
+    // Open a rendering frame for the current turn of the run loop, but not while paused, where the resumed script
+    // would complete it, nor on the record stack under the script that called console.profile().
+    if (!m_isStartingProgrammaticCapture || !keepsRenderingFrameOnRecordStack())
+        tryOpenRenderingFrame(JSON::Object::create());
+#elif USE(GLIB_EVENT_LOOP)
+    m_runLoopObserver = RunLoop::EventObserver::create([weakThis = WeakPtr { *this }](RunLoop::Event event, const String& name) {
+        CheckedPtr checkedThis = weakThis;
+        if (!checkedThis)
+            return;
+
+        switch (event) {
+        case RunLoop::Event::WillDispatch:
+            checkedThis->willDispatchForRenderingFrame(name);
+            break;
+        case RunLoop::Event::DidDispatch:
+            checkedThis->didDispatchForRenderingFrame();
+            break;
+        }
+    });
+    RunLoop::currentSingleton().observeEvent(*m_runLoopObserver);
+#endif
+}
+
+void InspectorTimelineAgent::stopRenderingFrames()
+{
+    // Called after the record stack is flushed, so that the flushed records arrive before their frame, and before
+    // recordingStopped, after which the frontend drops events.
+    if (!handOverRenderingFrameIfOutOfFrameTree()) {
+        if (auto entry = std::exchange(m_openRenderingFrame, std::nullopt))
+            didCompleteRecordEntry(*entry);
+    }
+
+    releaseRenderingFrameOwnership();
+    m_hasRenderingFrameOnRecordStack = false;
+
+#if PLATFORM(COCOA)
+    m_frameStartObserver = nullptr;
+#elif USE(GLIB_EVENT_LOOP)
+    m_runLoopObserver = nullptr;
+    m_renderingFrameDispatchDepth = 0;
+#endif
+}
+
+bool InspectorTimelineAgent::tryOpenRenderingFrame(Ref<JSON::Object>&& data)
+{
+    if (!tracking() || hasOpenRenderingFrame() || isPausedForRenderingFrames())
+        return false;
+
+    RefPtr page = renderingFramePage();
+    if (!page || !isPreferredRenderingFrameOwner())
+        return false;
+
+    // An owner outside of the frame tree hands its frame over during this lookup, possibly to this agent.
+    if (renderingFrameOwner(*page))
+        return false;
+
+    if (keepsRenderingFrameOnRecordStack()) {
+        pushCurrentRecord(WTF::move(data), TimelineRecordType::RenderingFrame, false);
+        m_hasRenderingFrameOnRecordStack = true;
+    } else
+        m_openRenderingFrame = createRecordEntry(WTF::move(data), TimelineRecordType::RenderingFrame, false);
+
+    claimRenderingFrameOwnership(*page);
+    return true;
+}
+
+void InspectorTimelineAgent::closeRenderingFrame()
+{
+    ASSERT(hasOpenRenderingFrame());
+
+    if (m_startedComposite) {
+        didCompositeForRenderingFrame();
+
+        // A record above the Composite is still open, and the frame can't end before its Composite.
+        if (m_startedComposite)
+            return;
+    }
+
+    if (!keepsRenderingFrameOnRecordStack()) {
+        auto entry = std::exchange(m_openRenderingFrame, std::nullopt);
+        releaseRenderingFrameOwnership();
+        didCompleteRecordEntry(*entry);
+        return;
+    }
+
+    bool frameIsOnRecordStack = m_recordStack.containsIf([](auto& entry) {
+        return entry.type == TimelineRecordType::RenderingFrame;
+    });
+
+    // A record above the frame would end up outside of it, and a new frame would overlap it, so try again later.
+    if (frameIsOnRecordStack && lastRecordEntry()->type != TimelineRecordType::RenderingFrame)
+        return;
+
+    if (frameIsOnRecordStack)
+        didCompleteCurrentRecord(TimelineRecordType::RenderingFrame);
+
+    m_hasRenderingFrameOnRecordStack = false;
+    releaseRenderingFrameOwnership();
+}
+
+void InspectorTimelineAgent::handOverRenderingFrame(InspectorTimelineAgent* successor)
+{
+    ASSERT(!keepsRenderingFrameOnRecordStack());
+    if (!m_openRenderingFrame)
+        return;
+
+    // A Composite is on this agent's record stack, so it can't move with the frame.
+    if (m_startedComposite)
+        didCompositeForRenderingFrame();
+
+    RefPtr page = m_renderingFramePage;
+    auto entry = std::exchange(m_openRenderingFrame, std::nullopt);
+#if USE(GLIB_EVENT_LOOP)
+    auto dispatchDepth = std::exchange(m_renderingFrameDispatchDepth, 0);
+#endif
+    releaseRenderingFrameOwnership();
+
+    if (successor && page) {
+        ASSERT(!successor->keepsRenderingFrameOnRecordStack());
+        ASSERT(!successor->hasOpenRenderingFrame());
+        successor->m_openRenderingFrame = WTF::move(entry);
+#if USE(GLIB_EVENT_LOOP)
+        successor->m_renderingFrameDispatchDepth = dispatchDepth;
+#endif
+        successor->claimRenderingFrameOwnership(*page);
+        return;
+    }
+
+    didCompleteRecordEntry(*entry);
+}
+
+void InspectorTimelineAgent::willCompositeForRenderingFrame()
+{
+    if (m_startedComposite)
+        return;
+
+#if PLATFORM(COCOA) || USE(GLIB_EVENT_LOOP)
+    if (!hasOpenRenderingFrame())
+        return;
+#endif
+
+    pushCurrentRecord(JSON::Object::create(), TimelineRecordType::Composite, true);
+    m_startedComposite = true;
+}
+
+void InspectorTimelineAgent::didCompositeForRenderingFrame()
+{
+    if (!m_startedComposite)
+        return;
+
+    auto isComposite = [](const TimelineRecordEntry* entry) {
+        return entry && entry->type == TimelineRecordType::Composite;
+    };
+
+    if (!isComposite(lastRecordEntry())) {
+        // A record above the Composite is still open. Keep the Composite started, so that a later call completes it.
+        m_startedComposite = m_recordStack.containsIf([](auto& entry) {
+            return entry.type == TimelineRecordType::Composite;
+        });
+        return;
+    }
+
+    // Get the node ID before taking a pointer into the record stack: it calls into the DOM agent.
+    auto nodeId = nodeIdForCompositeDocument();
+
+    auto* entry = lastRecordEntry();
+    if (!isComposite(entry))
+        return;
+
+    m_startedComposite = false;
+
+    if (nodeId)
+        TimelineRecordFactory::appendNodeId(protect(entry->data).get(), nodeId);
+
+    didCompleteCurrentRecord(TimelineRecordType::Composite);
+}
+
+void InspectorTimelineAgent::didCompleteRenderingFrame()
+{
+#if PLATFORM(COCOA)
+    // An agent that has no open frame must change nothing, or it would never open a frame again.
+    if (!hasOpenRenderingFrame() || isPausedForRenderingFrames())
+        return;
+
+    closeRenderingFrame();
+#endif
+}
+
+#if USE(GLIB_EVENT_LOOP)
+void InspectorTimelineAgent::willDispatchForRenderingFrame(const String& name)
+{
+    if (!tracking() || isPausedForRenderingFrames())
+        return;
+
+    // A nested dispatch belongs to the frame of the outermost one.
+    if (hasOpenRenderingFrame()) {
+        ++m_renderingFrameDispatchDepth;
+        return;
+    }
+
+    tryOpenRenderingFrame(TimelineRecordFactory::createRenderingFrameData(name));
+
+    // Also for a frame taken over from an owner outside of the frame tree, whose depth may already count this dispatch.
+    if (hasOpenRenderingFrame())
+        m_renderingFrameDispatchDepth = 1;
+}
+
+void InspectorTimelineAgent::didDispatchForRenderingFrame()
+{
+    if (!tracking() || isPausedForRenderingFrames())
+        return;
+
+    if (!m_renderingFrameDispatchDepth || --m_renderingFrameDispatchDepth)
+        return;
+
+    if (hasOpenRenderingFrame())
+        closeRenderingFrame();
+}
+#endif
+
 void InspectorTimelineAgent::startProgrammaticCapture()
 {
     ASSERT(!tracking());
@@ -431,6 +771,8 @@ void InspectorTimelineAgent::startProgrammaticCapture()
             std::ignore = webDebuggerAgent->setBreakpointsActive(false);
     } else
         m_programmaticCaptureRestoreBreakpointActiveValue = false;
+
+    SetForScope isStartingProgrammaticCapture(m_isStartingProgrammaticCapture, true);
 
     toggleScriptProfilerInstrument(InstrumentState::Start); // Ensure JavaScript samping data.
     toggleTimelineInstrument(InstrumentState::Start); // Ensure Console Profile event records.
@@ -814,7 +1156,7 @@ void InspectorTimelineAgent::didCompleteCurrentRecord(TimelineRecordType type)
         ASSERT_UNUSED(type, entry.type == type);
 
         // Don't send RenderingFrame records that have no children to reduce noise.
-        if (entry.type == TimelineRecordType::RenderingFrame && !entry.children->length() && !shouldSendRenderingFramesWithoutChildren())
+        if (entry.type == TimelineRecordType::RenderingFrame && !entry.children->length())
             return;
 
         didCompleteRecordEntry(entry);

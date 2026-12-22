@@ -1,4 +1,4 @@
-Test that under Site Isolation, the page's rendering frames contain the script and layout records that frame targets in the page's process report, and none from frame targets in other processes.
+Test that under Site Isolation, each process has its own rendering frames, which the first frame target in tree order of that process reports, and which contain the records of the frame targets in that process and list their URLs.
 
 
 
@@ -9,30 +9,69 @@ PASS: The same-origin iframe should be in the page's process.
 PASS: The cross-origin iframe should be in another process than the page.
 
 -- Running test case: SiteIsolation.Timeline.RenderingFramesWithIframes.AnimationFrames
+PASS: A Script record of the cross-origin iframe should be shown while capturing.
 PASS: Capturing stopped.
-PASS: The page target should send rendering frames without children.
+PASS: The main frame target should send rendering frames.
+PASS: The cross-origin iframe target should send rendering frames.
+PASS: The page target should not send rendering frames.
+PASS: The main frame target, which comes first in the page's process, should send more rendering frames than the same-origin iframe target.
+PASS: Rendering frames from frame targets should have no children.
+PASS: The rendering frames sent for each process, including those without work, should not overlap.
 PASS: There should be rendering frames.
 PASS: Every rendering frame should contain work.
-PASS: Rendering frame indices should start at zero and increase consecutively.
+PASS: Rendering frame indices should be their positions.
 PASS: Every child of a rendering frame should have that frame as its parent.
 PASS: No rendering frame should have a negative Other duration.
-PASS: Every rendering frame should contain records of only one process.
+PASS: Every rendering frame should contain records of its own process only.
+PASS: The rendering frames of each process should not overlap, and should arrive in start order.
 PASS: The main frame should have a Script record for each animation callback.
-PASS: The main frame's animation callbacks should belong to rendering frames.
+PASS: The main frame's animation callbacks should belong to rendering frames of its process.
 PASS: Each of the main frame's animation callbacks should start within its rendering frame.
 PASS: Rendering frames with the main frame's animation callbacks should account for both script and layout work.
 PASS: The main frame should have forced layout records.
-PASS: The main frame's forced layouts should belong to rendering frames.
+PASS: The main frame's forced layouts should belong to rendering frames of its process.
 PASS: The same-origin iframe should have a Script record for each animation callback.
-PASS: The same-origin iframe's animation callbacks should belong to rendering frames.
+PASS: The same-origin iframe's animation callbacks should belong to rendering frames of its process.
 PASS: Each of the same-origin iframe's animation callbacks should start within its rendering frame.
 PASS: Rendering frames with the same-origin iframe's animation callbacks should account for both script and layout work.
 PASS: The same-origin iframe should have forced layout records.
-PASS: The same-origin iframe's forced layouts should belong to rendering frames.
+PASS: The same-origin iframe's forced layouts should belong to rendering frames of its process.
 PASS: The cross-origin iframe should have a Script record for each animation callback.
-PASS: Some of the cross-origin iframe's animation callbacks should start during a rendering frame of the page's process.
-PASS: The cross-origin iframe's animation callbacks should not belong to rendering frames of the page's process.
-PASS: The cross-origin iframe's forced layouts should not belong to rendering frames of the page's process.
+PASS: The cross-origin iframe's animation callbacks should belong to rendering frames of its process.
+PASS: Each of the cross-origin iframe's animation callbacks should start within its rendering frame.
+PASS: Rendering frames with the cross-origin iframe's animation callbacks should account for both script and layout work.
+PASS: The cross-origin iframe should have forced layout records.
+PASS: The cross-origin iframe's forced layouts should belong to rendering frames of its process.
+PASS: The page target should not send Composite records.
+PASS: Rendering frames of the page's process should contain Composite records from frame targets.
+PASS: Rendering frames of the cross-origin iframe's process should contain Composite records from frame targets.
+PASS: Some rendering frame of the page's process should list the URLs of both the main frame and the same-origin iframe.
+PASS: Every rendering frame of the cross-origin iframe's process should list only the iframe's URL.
+PASS: Every child of a rendering frame should be labeled with the URL of its own frame.
+PASS: Exporting and importing a rendering frame should keep its URLs.
+PASS: Importing a rendering frame should ignore URLs that aren't strings.
+PASS: A rendering frame without URLs should not export them.
+
+-- Running test case: SiteIsolation.Timeline.RenderingFramesWithIframes.SameProcessNavigation
+PASS: Capturing stopped.
+PASS: Every child of a rendering frame should be labeled with the URL of its frame.
+PASS: Every URL of a rendering frame should be a URL, not a generic label.
+PASS: Some rendering frame should list the URL that the iframe navigated to.
+
+-- Running test case: SiteIsolation.Timeline.RenderingFramesWithIframes.LateRecord
+PASS: A record that ended within the rendering frame should join it when the frame arrives.
+PASS: A record that arrives after its rendering frame should join that frame.
+PASS: The rendering frame's children should be in start order.
+PASS: The timeline should report that the rendering frame got a child.
+PASS: The late record should be labeled with the URL of its frame.
+PASS: The late record should only count until the end of the rendering frame.
+PASS: The late record should not join the next rendering frame.
+PASS: A record that arrives after a rendering frame without work should join that frame.
+PASS: A rendering frame without work should be shown once a late record joins it.
+
+-- Running test case: SiteIsolation.Timeline.RenderingFramesWithIframes.ArrivalOrder
+PASS: Each rendering frame's index should be its position, and should not change when later frames arrive.
+PASS: Selecting a range of indices should select only the frames in that range, even if other frames overlap them in time.
 
 -- Running test case: SiteIsolation.Timeline.RenderingFramesWithIframes.OverlappingChildren
 PASS: The Script duration should count the overlapping time twice.

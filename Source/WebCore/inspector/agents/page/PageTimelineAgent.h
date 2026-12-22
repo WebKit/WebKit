@@ -39,14 +39,12 @@ class Document;
 class Element;
 class FloatQuad;
 class LayoutRect;
-class LocalFrame;
 class Node;
 class Page;
 class RenderElement;
 class RenderObject;
-class RunLoopObserver;
 
-class PageTimelineAgent final : public InspectorTimelineAgent, public CanMakeWeakPtr<PageTimelineAgent>, public CanMakeCheckedPtr<PageTimelineAgent> {
+class PageTimelineAgent final : public InspectorTimelineAgent, public CanMakeCheckedPtr<PageTimelineAgent> {
     WTF_MAKE_NONCOPYABLE(PageTimelineAgent);
     WTF_MAKE_TZONE_ALLOCATED(PageTimelineAgent);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PageTimelineAgent);
@@ -66,8 +64,7 @@ public:
     void didScheduleLayout(const RenderElement&);
     void willLayout();
     void didLayout(const RenderElement&, const Vector<FloatQuad>&);
-    void willComposite();
-    void didComposite(const LocalFrame&);
+    void didCompositeForScreenshot();
     void willPaint();
     void didPaint(RenderObject&, const LayoutRect&);
     void willRecalculateStyle();
@@ -77,7 +74,6 @@ public:
     void didEnqueueLargestContentfulPaint(Element*, unsigned area);
     // Returns whether this started an auto-capture.
     bool mainFrameStartedLoading();
-    void didCompleteRenderingFrame(const LocalFrame&);
 
     bool isCapturingScreenshot() const;
 
@@ -90,7 +86,10 @@ private:
     void internalStart(std::optional<int>&& maxCallStackDepth) override;
     void internalStop() override;
 
-    bool shouldSendRenderingFramesWithoutChildren() const override;
+    bool reportsRenderingFrames() const override { return true; }
+    Page* renderingFramePage() const override;
+    bool isPreferredRenderingFrameOwner() const override;
+    Inspector::Protocol::DOM::NodeId nodeIdForCompositeDocument() const override;
 
     void captureScreenshot();
     void takeScreenshotInClient(double snapshotStartTime);
@@ -103,13 +102,6 @@ private:
 
     bool m_autoCaptureEnabled { false };
 
-#if PLATFORM(COCOA)
-    std::unique_ptr<WebCore::RunLoopObserver> m_frameStartObserver;
-    int m_runLoopNestingLevel { 0 };
-#elif USE(GLIB_EVENT_LOOP)
-    RefPtr<RunLoop::EventObserver> m_runLoopObserver;
-#endif
-    bool m_startedComposite { false };
     bool m_isCapturingScreenshot { false };
     bool m_isWaitingForClientScreenshot { false };
     std::optional<double> m_pendingClientScreenshotTime;
