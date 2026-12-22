@@ -41,16 +41,17 @@ namespace WebCore {
 
 static void entryAddMembersToOpaqueRoots(const WebGLFramebuffer::AttachmentEntry& entry, const AbstractLocker&, JSC::AbstractSlotVisitor& visitor)
 {
-    // This runs on GC thread, so use const RefPtr<>& to make ensure no RefPtrs are created.
+    // Why required: this runs on a GC thread, so it can't take a ref, because the object's refcounting isn't thread-safe.
+    // Why safe: the caller holds the object graph lock, which guards writes, so the RefPtrs can't be destroyed or reassigned.
     switchOn(entry,
         [&](const RefPtr<WebGLRenderbuffer>& renderbuffer) {
             addWebCoreOpaqueRoot(visitor, renderbuffer.get());
         },
         [&](const WebGLFramebuffer::TextureAttachment& textureAttachment) {
-            addWebCoreOpaqueRoot(visitor, textureAttachment.texture.get());
+            SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, textureAttachment.texture.get());
         },
         [&](const WebGLFramebuffer::TextureLayerAttachment& layerAttachment) {
-            addWebCoreOpaqueRoot(visitor, layerAttachment.texture.get());
+            SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, layerAttachment.texture.get());
         }
     );
 }

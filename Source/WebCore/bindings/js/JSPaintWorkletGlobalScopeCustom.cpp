@@ -36,8 +36,11 @@ template<typename Visitor>
 void JSPaintWorkletGlobalScope::visitAdditionalChildrenInGCThread(Visitor& visitor)
 {
     Locker locker { wrapped().paintDefinitionLock() };
+    // Why required: this runs on a GC thread, so it can't take a ref, because the object's refcounting isn't thread-safe.
+    // Why safe: paintDefinitionLock() is held and guards changes to paintDefinitionMap(), and a PaintDefinition's fields are
+    // const, so neither the unique_ptr nor the Ref can be reassigned or destroyed.
     for (auto& registered : wrapped().paintDefinitionMap().values()) {
-        registered->paintCallback->visitJSFunctionInGCThread(visitor);
+        SUPPRESS_UNCOUNTED_ARG registered->paintCallback->visitJSFunctionInGCThread(visitor);
         visitor.appendUnbarriered(registered->paintConstructor);
     }
 }

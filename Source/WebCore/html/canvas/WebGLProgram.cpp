@@ -274,8 +274,10 @@ bool WebGLProgram::detachShader(const AbstractLocker&, WebGLShader& shader)
 
 void WebGLProgram::addMembersToOpaqueRoots(const AbstractLocker&, JSC::AbstractSlotVisitor& visitor)
 {
-    addWebCoreOpaqueRoot(visitor, m_vertexShader.get());
-    addWebCoreOpaqueRoot(visitor, m_fragmentShader.get());
+    // Why required: this runs on a GC thread, so it can't take a ref, because the object's refcounting isn't thread-safe.
+    // Why safe: the caller holds the object graph lock, which guards writes, so the RefPtrs can't be destroyed or reassigned.
+    SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, m_vertexShader.get());
+    SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, m_fragmentShader.get());
 }
 
 }

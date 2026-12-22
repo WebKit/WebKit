@@ -94,8 +94,10 @@ void JSSegmentedVariableObject::analyzeHeap(JSCell* cell, HeapAnalyzer& analyzer
             continue;
 
         JSValue toValue = thisObject->variableAt(offset).get();
+        // Why required: this can run on a GC marking thread, so it can't take a ref, because the object's refcounting isn't thread-safe.
+        // Why safe: the symbol table's lock is held and guards writes, so the RefPtr can't be destroyed or reassigned.
         if (toValue && toValue.isCell())
-            analyzer.analyzeVariableNameEdge(thisObject, toValue.asCell(), it->key.get());
+            SUPPRESS_UNCOUNTED_ARG analyzer.analyzeVariableNameEdge(thisObject, toValue.asCell(), it->key.get());
     }
 }
 

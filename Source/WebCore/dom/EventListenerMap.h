@@ -137,9 +137,11 @@ template<typename Visitor>
 void EventListenerMap::visitJSEventListenersInGCThread(Visitor& visitor)
 {
     Locker locker { m_lock };
+    // Why required: this runs on a GC thread, so it can't take a ref, because the object's refcounting isn't thread-safe.
+    // Why safe: m_lock is held and guards writes, so the RefPtr can't be destroyed or reassigned.
     for (auto& entry : m_entries) {
         for (auto& eventListener : entry.second)
-            eventListener->callback().visitJSFunctionInGCThread(visitor);
+            SUPPRESS_UNCOUNTED_ARG eventListener->callback().visitJSFunctionInGCThread(visitor);
     }
 }
 

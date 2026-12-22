@@ -221,7 +221,9 @@ template<typename Visitor>
 void Event::visitInGCThread(Visitor& visitor)
 {
     Locker targetLocker { m_targetLock };
-    addWebCoreOpaqueRoot(visitor, dynamicDowncast<Node>(m_target.get()));
+    // Why required: this runs on a GC thread, so it can't take a ref, because the object's refcounting isn't thread-safe.
+    // Why safe: m_targetLock is held and guards writes, so the RefPtr can't be destroyed or reassigned.
+    SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG addWebCoreOpaqueRoot(visitor, dynamicDowncast<Node>(m_target));
 }
 
 template void Event::visitInGCThread(JSC::AbstractSlotVisitor&);

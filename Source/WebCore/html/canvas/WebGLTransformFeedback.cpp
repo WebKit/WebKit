@@ -104,10 +104,12 @@ bool WebGLTransformFeedback::hasEnoughBuffers(GCGLuint numRequired) const
 
 void WebGLTransformFeedback::addMembersToOpaqueRoots(const AbstractLocker& locker, JSC::AbstractSlotVisitor& visitor)
 {
+    // Why required: this runs on a GC thread, so it can't take a ref, because the object's refcounting isn't thread-safe.
+    // Why safe: the caller holds the object graph lock, which guards writes, so the buffer bindings and m_program can't be destroyed or reassigned.
     for (auto& buffer : m_boundIndexedTransformFeedbackBuffers)
         SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, buffer.get());
 
-    addWebCoreOpaqueRoot(visitor, m_program.get());
+    SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, m_program.get());
     if (m_program)
         SUPPRESS_UNCOUNTED_ARG m_program->addMembersToOpaqueRoots(locker, visitor);
 }
