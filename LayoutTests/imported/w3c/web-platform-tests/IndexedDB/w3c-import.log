@@ -198,6 +198,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/nested-cloning-small.any.js
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/objectstore_keyorder.any.js
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/open-request-queue.any.js
+/LayoutTests/imported/w3c/web-platform-tests/IndexedDB/open-request_synthetic-event-bubble-and-capture.tentative.any.js
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/parallel-cursors-upgrade.any.js
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/reading-autoincrement-indexes-cursors.any.js
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/reading-autoincrement-indexes.any.js
@@ -210,6 +211,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/request-event-ordering-large-values.any.js
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/request-event-ordering-small-values.any.js
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/request_bubble-and-capture.any.js
+/LayoutTests/imported/w3c/web-platform-tests/IndexedDB/request_synthetic-event-bubble-and-capture.any.js
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/serialize-sharedarraybuffer-throws.https.html
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/serialize-sharedarraybuffer-throws.https.html.headers
 /LayoutTests/imported/w3c/web-platform-tests/IndexedDB/storage-buckets.https.any.js

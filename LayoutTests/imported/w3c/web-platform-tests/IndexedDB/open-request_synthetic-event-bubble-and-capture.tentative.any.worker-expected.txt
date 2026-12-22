@@ -1,0 +1,4 @@
+
+PASS A synthetic bubbling event dispatched at an open request during its upgrade should propagate through the upgrade transaction and connection
+PASS A synthetic non-bubbling event dispatched at an open request during its upgrade should be captured by the upgrade transaction and connection
+

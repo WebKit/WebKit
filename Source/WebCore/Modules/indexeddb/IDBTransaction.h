@@ -147,7 +147,6 @@ public:
 
     bool isFinishedOrFinishing() const;
     bool isFinished() const { return m_state == IndexedDB::TransactionState::Finished; }
-    bool didDispatchAbortOrCommit() const { return m_didDispatchAbortOrCommit; }
 
     NODELETE IDBClient::IDBConnectionProxy& connectionProxy();
     void connectionClosedFromServer(const IDBError&);
@@ -270,7 +269,6 @@ private:
     RefPtr<IDBRequest> m_currentlyCompletingRequest;
 
     bool m_isStopped { false };
-    bool m_didDispatchAbortOrCommit { false };
 
     uint64_t m_lastWriteOperationID { 0 };
     std::optional<IDBResourceIdentifier> m_lastTransactionOperationBeforeCommit;

@@ -642,7 +642,6 @@ void IDBTransaction::dispatchEvent(Event& event)
         return;
     
     ASSERT(event.type() == eventNames().completeEvent || event.type() == eventNames().abortEvent);
-    m_didDispatchAbortOrCommit = true;
 
     if (isVersionChange()) {
         RefPtr openDBRequest = m_openDBRequest;
