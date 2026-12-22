@@ -148,6 +148,10 @@ set(PROTOCOL_GENERATOR_SCRIPTS_DIR "${JAVASCRIPTCORE_DIR}/inspector/scripts")
 
 list(APPEND WebKit_UNIFIED_SOURCE_LIST_FILES
     "Sources.txt"
+
+    "GPUProcess/Sources.txt"
+
+    "Shared/Sources.txt"
 )
 
 if (WebKit_USE_PLATFORM_SUBTARGET)

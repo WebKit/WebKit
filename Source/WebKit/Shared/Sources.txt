@@ -1,0 +1,132 @@
+// Copyright (C) 2026 Apple Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+// BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+// THE POSSIBILITY OF SUCH DAMAGE.
+
+// Shared/ and Platform/ sources not in WebKitPlatform's lists, and the receivers of Shared/'s .messages.in files.
+// Xcode bundles them on their own.
+
+Platform/IPC/DaemonCoders.cpp
+Platform/IPC/FormDataReference.cpp
+Shared/AuxiliaryProcess.cpp
+Shared/BlobDataFileReferenceWithSandboxExtension.cpp
+Shared/CacheModel.cpp
+Shared/ContextMenuContextData.cpp
+Shared/DebuggableInfoData.cpp
+Shared/EditingRange.cpp
+Shared/EditorState.cpp
+Shared/FindOverlayPainter.cpp
+Shared/FrameInfoData.cpp
+Shared/InspectorExtensionTypes.cpp
+Shared/IPCConnectionTester.cpp
+Shared/IPCStreamTester.cpp
+Shared/IPCTester.cpp
+Shared/IPCTesterReceiver.cpp
+Shared/JavaScriptEvaluationResult.cpp
+Shared/JSHandleInfo.cpp
+Shared/KeyEventInterpretationContext.cpp
+Shared/NetworkStorageSession.cpp
+Shared/PersistencyUtils.cpp
+Shared/PrintInfo.cpp
+Shared/ProcessTerminationReason.cpp
+Shared/RTCNetwork.cpp
+Shared/RTCPacketOptions.cpp
+Shared/ScriptTrackingPrivacyFilter.cpp
+Shared/ScrollingAccelerationCurve.cpp
+Shared/SessionState.cpp
+Shared/SharedStringHashStore.cpp
+Shared/SharedStringHashTableReadOnly.cpp
+Shared/SharedStringHashTable.cpp
+Shared/TextExtractionToStringConversion.cpp
+Shared/TextExtractionURLCache.cpp
+Shared/UserData.cpp
+Shared/WebCompiledContentRuleList.cpp
+Shared/WebCompiledContentRuleListData.cpp
+Shared/WebContextMenuItem.cpp
+Shared/WebContextMenuItemData.cpp
+Shared/WebErrors.cpp
+Shared/WebEvent.cpp
+Shared/WebEventConversion.cpp
+Shared/WebEventModifier.cpp
+Shared/WebFindOptions.cpp
+Shared/WebFoundTextRange.cpp
+Shared/WebHitTestResultData.cpp
+Shared/WebImage.cpp
+Shared/WebKeyboardEvent.cpp
+Shared/WebKit2Initialize.cpp
+Shared/WebMemorySampler.cpp
+Shared/WebMouseEvent.cpp
+Shared/WebPageGroupData.cpp
+Shared/WebPlatformTouchPoint.cpp
+Shared/WebPopupItem.cpp
+Shared/WebPreferencesDefaultValues.cpp
+Shared/WebPreferencesStore.cpp
+Shared/WebPushMessage.cpp
+Shared/WebTouchEvent.cpp
+Shared/WebUserContentControllerDataTypes.cpp
+Shared/WebWheelEventCoalescer.cpp
+Shared/WebWheelEvent.cpp
+Shared/WebsiteAutoplayPolicy.cpp
+Shared/WebsitePoliciesData.cpp
+Shared/API/APIArray.cpp
+Shared/API/APIData.cpp
+Shared/API/APIDictionary.cpp
+Shared/API/APIError.cpp
+Shared/API/APIObject.cpp
+Shared/API/APIURLRequest.cpp
+Shared/API/c/WKArray.cpp
+Shared/API/c/WKContextMenuItem.cpp
+Shared/API/c/WKData.cpp
+Shared/API/c/WKDictionary.cpp
+Shared/API/c/WKErrorRef.cpp
+Shared/API/c/WKGeometry.cpp
+Shared/API/c/WKImage.cpp
+Shared/API/c/WKMutableArray.cpp
+Shared/API/c/WKMutableDictionary.cpp
+Shared/API/c/WKNumber.cpp
+Shared/API/c/WKPluginInformation.cpp
+Shared/API/c/WKSecurityOriginRef.cpp
+Shared/API/c/WKSerializedScriptValue.cpp
+Shared/API/c/WKString.cpp
+Shared/API/c/WKType.cpp
+Shared/API/c/WKURL.cpp
+Shared/API/c/WKURLRequest.cpp
+Shared/API/c/WKURLResponse.cpp
+Shared/API/c/WKUserContentURLPattern.cpp
+Shared/Extensions/WebExtensionFrameIdentifier.cpp
+Shared/Extensions/WebExtensionSQLiteDatabase.cpp
+Shared/Extensions/WebExtensionSQLiteStatement.cpp
+Shared/Extensions/WebExtensionSQLiteRow.cpp
+Shared/Extensions/WebExtensionSQLiteStore.cpp
+Shared/Extensions/WebExtensionLocalization.cpp
+Shared/Extensions/WebExtensionPermission.cpp
+Shared/Extensions/WebExtensionUtilities.cpp
+Shared/Extensions/WebExtensionRegisteredScriptsSQLiteStore.cpp
+Shared/Gamepad/GamepadData.cpp
+Shared/graphics/DisplayListData.cpp
+Shared/graphics/ImageBufferShareableBitmapBackend.cpp
+Shared/graphics/PrepareBackingStoreBuffersData.cpp
+Shared/graphics/SharedFont.cpp
+Shared/WebsiteData/WebsiteData.cpp
+IPCConnectionTesterMessageReceiver.cpp
+IPCStreamTesterMessageReceiver.cpp
+IPCTesterMessageReceiver.cpp
+IPCTesterReceiverMessageReceiver.cpp

@@ -96,6 +96,10 @@ endif ()
 
 list(APPEND WebKit_UNIFIED_SOURCE_LIST_FILES
     "SourcesCocoa.txt"
+
+    "GPUProcess/SourcesCocoa.txt"
+
+    "Shared/SourcesCocoa.txt"
 )
 # FIXME: Test building on iOS and then enable on iOS.
 if (WEBKIT_SDK_IS_MACOS)

@@ -1,0 +1,166 @@
+// Copyright (C) 2026 Apple Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+// BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+// THE POSSIBILITY OF SUCH DAMAGE.
+
+// Shared/ and Platform/ sources not in WebKitPlatform's lists, and the receivers of Shared/'s .messages.in files.
+// Xcode bundles them on their own.
+
+Platform/classifier/cocoa/TextExtractionFilter.mm @nonARC
+Platform/classifier/cocoa/TextExtractionTokenizer.mm @nonARC
+Platform/classifier/cocoa/ResourceLoadStatisticsClassifierCocoa.cpp
+Platform/classifier/ResourceLoadStatisticsClassifier.cpp
+Platform/cocoa/AssertionCapability.mm @nonARC @no-unify-when(bundle<=8)
+Platform/cocoa/ExtensionCapabilityGrant.mm @nonARC
+Platform/cocoa/MediaCapability.mm @nonARC
+Platform/cocoa/MediaPlaybackTargetContextSerialized.mm @nonARC
+Platform/cocoa/MediaPlaybackTargetSerialized.cpp
+Platform/cocoa/PaymentAuthorizationPresenter.mm @nonARC
+Platform/cocoa/PaymentAuthorizationViewController.mm @nonARC
+Platform/cocoa/WKPaymentAuthorizationDelegate.mm @nonARC
+Platform/cocoa/WebKitAdditions.mm @nonARC @no-unify // #includes opaque WebKitAdditions sources.
+Platform/cocoa/WebPrivacyHelpers.mm @nonARC
+Platform/ios/PaymentAuthorizationController.mm @nonARC
+Platform/ios/PlaybackSessionInterfaceAVKit.mm @nonARC @no-unify
+Platform/ios/PlaybackSessionInterfaceLMK.mm @nonARC @no-unify
+Platform/ios/VideoPresentationInterfaceAVKit.mm @nonARC @no-unify
+Platform/ios/VideoPresentationInterfaceLMK.mm @nonARC
+Platform/ios/VideoReceiverEndpointMessage.mm @nonARC
+Platform/ios/WKAVContentSource.mm @nonARC @no-unify
+Platform/mac/MenuUtilities.mm @nonARC
+Platform/mac/StringUtilities.mm @nonARC
+Shared/API/c/cf/WKErrorCF.cpp
+Shared/API/c/cf/WKStringCF.mm @nonARC
+Shared/API/c/cf/WKURLCF.mm @nonARC
+Shared/API/c/cg/WKImageCG.cpp
+Shared/API/c/cocoa/WKCertificateInfoMac.mm @nonARC
+Shared/API/c/cocoa/WKObjCTypeWrapperRef.mm @nonARC
+Shared/API/c/cocoa/WKURLRequestNS.mm @nonARC
+Shared/API/c/cocoa/WKURLResponseNS.mm @nonARC
+Shared/API/c/cocoa/WKWebArchiveRef.cpp
+Shared/API/c/cocoa/WKWebArchiveResource.cpp
+Shared/API/Cocoa/_WKErrorRecoveryAttempting.mm @nonARC
+Shared/API/Cocoa/_WKFrameHandle.mm @nonARC
+Shared/API/Cocoa/_WKNSFileManagerExtras.mm @nonARC
+Shared/API/Cocoa/_WKRemoteObjectInterface.mm @nonARC
+Shared/API/Cocoa/_WKRemoteObjectRegistry.mm @nonARC
+Shared/API/Cocoa/RemoteObjectInvocation.mm @nonARC
+Shared/API/Cocoa/RemoteObjectRegistry.mm @nonARC
+Shared/API/Cocoa/WKBrowsingContextHandle.mm @nonARC
+Shared/API/Cocoa/WKRemoteObject.mm @nonARC
+Shared/API/Cocoa/WKRemoteObjectCoder.mm @nonARC
+Shared/API/Cocoa/WKSecurityOrigin.mm @nonARC
+Shared/ApplePay/ApplePayPaymentSetupFeatures.mm @nonARC
+Shared/ApplePay/WebPaymentCoordinatorProxy.cpp
+Shared/ApplePay/cocoa/AutomaticReloadPaymentRequestCocoa.mm @nonARC
+Shared/ApplePay/cocoa/DeferredPaymentRequestCocoa.mm @nonARC
+Shared/ApplePay/cocoa/DisbursementRequestCocoa.mm @nonARC
+Shared/ApplePay/cocoa/PaymentSetupConfigurationCocoa.mm @nonARC
+Shared/ApplePay/cocoa/PaymentTokenContextCocoa.mm @nonARC
+Shared/ApplePay/cocoa/RecurringPaymentRequestCocoa.mm @nonARC
+Shared/ApplePay/cocoa/WebPaymentCoordinatorProxyCocoa.mm @nonARC
+Shared/ApplePay/ios/WebPaymentCoordinatorProxyIOS.mm @nonARC
+Shared/ApplePay/mac/WebPaymentCoordinatorProxyMac.mm @nonARC
+Shared/APIWebArchive.mm @nonARC
+Shared/APIWebArchiveResource.mm @nonARC
+Shared/DocumentEditingContext.mm @nonARC
+Shared/SharedVideoFrame.cpp
+Shared/VisibleContentRectUpdateInfo.cpp
+Shared/WebSQLiteDatabaseTracker.cpp
+Shared/cf/CookieStorageUtilsCF.mm @nonARC
+Shared/Authentication/cocoa/AuthenticationChallengeDispositionCocoa.mm @nonARC
+Shared/EntryPointUtilities/Cocoa/Daemon/PCMDaemonConnectionSet.mm @nonARC
+Shared/Extensions/WebExtensionRegisteredScriptsSQLiteStoreCocoa.mm
+Shared/Extensions/WebExtensionUtilities.mm
+Shared/Extensions/Cocoa/WebExtensionFrameIdentifierCocoa.mm @nonARC
+Shared/Cocoa/APIDataCocoa.mm @nonARC
+Shared/Cocoa/APIObject.mm @nonARC
+Shared/Cocoa/AccessibilityPreferences.mm @nonARC
+Shared/Cocoa/AuxiliaryProcessCocoa.mm @nonARC
+Shared/Cocoa/CodeSigning.mm @nonARC
+Shared/Cocoa/CompletionHandlerCallChecker.mm @nonARC
+Shared/Cocoa/DefaultWebBrowserChecks.mm @nonARC
+Shared/Cocoa/DigitalCredentialsPresentment.mm @nonARC
+Shared/Cocoa/DigitalCredentialsRequestValidatorBridge.mm @nonARC
+Shared/Cocoa/EnhancedSecurityLinkUtilities.mm @nonARC
+Shared/Cocoa/InteractionInformationAtPosition.mm @nonARC
+Shared/Cocoa/InteractionInformationRequest.cpp
+Shared/Cocoa/LibAccessibilitySoftLink.mm @nonARC
+Shared/Cocoa/LoadParametersCocoa.mm @nonARC
+Shared/Cocoa/PathsBlockedForSandboxExtensions.mm @nonARC
+Shared/Cocoa/RevealItem.mm @nonARC
+Shared/Cocoa/SandboxExtensionCocoa.mm @nonARC
+Shared/Cocoa/SandboxInitialiationParametersCocoa.mm @nonARC
+Shared/Cocoa/SandboxUtilities.mm @nonARC
+Shared/Cocoa/SecItemRequestData.cpp
+Shared/Cocoa/SharedCARingBuffer.cpp
+Shared/Cocoa/TCCSoftLink.mm @nonARC @no-unify // SOFT_LINK_*_FOR_SOURCE defines non-inline symbols.
+Shared/Cocoa/VisibleDomain.mm @nonARC
+Shared/Cocoa/WebErrorsCocoa.mm @nonARC
+Shared/Cocoa/WebKit2InitializeCocoa.mm @nonARC
+Shared/Cocoa/WebKitFrameworkBundle.mm @nonARC
+Shared/Cocoa/WebKitSwiftSoftLink.mm @nonARC @no-unify // SOFT_LINK_*_FOR_SOURCE defines non-inline symbols.
+Shared/Cocoa/WebMemorySamplerCocoa.mm @nonARC
+Shared/Cocoa/WKNSArray.mm @nonARC
+Shared/Cocoa/WKNSData.mm @nonARC
+Shared/Cocoa/WKNSDictionary.mm @nonARC
+Shared/Cocoa/WKNSError.mm @nonARC
+Shared/Cocoa/WKNSNumber.mm @nonARC
+Shared/Cocoa/WKNSString.mm @nonARC
+Shared/Cocoa/WKNSURL.mm @nonARC
+Shared/Cocoa/WKNSURLExtras.mm @nonARC
+Shared/Cocoa/WKNSURLRequest.mm @nonARC
+Shared/Cocoa/WKObject.mm @nonARC
+Shared/Cocoa/WebIconUtilities.mm @nonARC
+Shared/Cocoa/WebPreferencesDefaultValuesCocoa.mm @nonARC
+Shared/Daemon/DaemonUtilities.mm @nonARC
+Shared/EntryPointUtilities/Cocoa/XPCService/XPCEndpointMessages.mm @nonARC
+Shared/EntryPointUtilities/Cocoa/XPCService/XPCServiceEntryPoint.mm @nonARC
+Shared/EntryPointUtilities/Cocoa/XPCService/XPCServiceMain.mm @nonARC
+Shared/ios/AuxiliaryProcessIOS.mm @nonARC
+Shared/ios/HardwareKeyboardState.cpp
+Shared/ios/NativeWebKeyboardEventIOS.mm @nonARC
+Shared/ios/NativeWebMouseEventIOS.mm @nonARC
+Shared/ios/NativeWebTouchEventIOS.mm @nonARC
+Shared/ios/WebIOSEventFactory.mm @nonARC
+Shared/ios/WebPreferencesDefaultValuesIOS.mm @nonARC
+Shared/mac/AuxiliaryProcessMac.mm @nonARC
+Shared/mac/HangDetectionDisablerMac.mm @nonARC
+Shared/mac/NativeWebGestureEventMac.mm @nonARC
+Shared/mac/NativeWebKeyboardEventMac.mm @nonARC
+Shared/mac/NativeWebMouseEventMac.mm @nonARC
+Shared/mac/NativeWebWheelEventMac.mm @nonARC
+Shared/mac/PasteboardTypes.mm @nonARC
+Shared/mac/PrintInfoMac.mm @nonARC
+Shared/mac/ScrollingAccelerationCurveMac.mm @nonARC
+Shared/mac/WebEventFactory.mm @nonARC
+Shared/mac/WebGestureEvent.cpp
+Shared/RemoteLayerTree/DynamicContentScalingBifurcatedImageBuffer.mm @nonARC
+Shared/RemoteLayerTree/DynamicContentScalingImageBufferBackend.mm @nonARC
+Shared/RemoteLayerTree/RemoteLayerBackingStoreProperties.mm @nonARC
+Shared/RemoteLayerTree/RemoteLayerTreeCommitBundle.mm @nonARC
+Shared/RemoteLayerTree/RemoteLayerTreeTransaction.mm @nonARC
+Shared/RemoteLayerTree/RemoteScrollingCoordinatorTransaction.cpp
+Shared/RemoteLayerTree/RemoteScrollingUIState.cpp
+AuxiliaryProcessMessageReceiver.cpp
+NotificationManagerMessageHandlerMessageReceiver.cpp @cost:3
+RemoteObjectRegistryMessageReceiver.cpp
+WebPaymentCoordinatorProxyMessageReceiver.cpp @cost:3

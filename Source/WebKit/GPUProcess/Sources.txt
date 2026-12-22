@@ -1,0 +1,141 @@
+// Copyright (C) 2026 Apple Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+// BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+// THE POSSIBILITY OF SUCH DAMAGE.
+
+// GPUProcess/ sources and the receivers of its .messages.in files. Xcode bundles them on their own.
+
+GPUProcess/GPUProcess.cpp @cost:7
+GPUProcess/GPUConnectionToModelProcess.cpp
+GPUProcess/GPUConnectionToWebProcess.cpp @cost:8
+GPUProcess/RemoteSharedResourceCache.cpp
+GPUProcess/ShapeDetection/RemoteBarcodeDetector.cpp
+GPUProcess/ShapeDetection/RemoteFaceDetector.cpp
+GPUProcess/ShapeDetection/RemoteTextDetector.cpp
+GPUProcess/ShapeDetection/ShapeDetectionObjectHeap.cpp
+GPUProcess/graphics/DisplayListDataTester.cpp
+GPUProcess/graphics/ImageBufferShareableAllocator.cpp
+GPUProcess/graphics/RemoteDisplayListRecorder.cpp
+GPUProcess/graphics/RemoteGraphicsContext.cpp @cost:3
+GPUProcess/graphics/RemoteGraphicsContextGL.cpp @cost:3
+GPUProcess/graphics/RemoteGraphicsContextGLFunctionsGenerated.cpp @cost:3
+GPUProcess/graphics/RemoteImageBuffer.cpp
+GPUProcess/graphics/RemoteImageBufferGraphicsContext.cpp
+GPUProcess/graphics/RemoteImageBufferSet.cpp
+GPUProcess/graphics/RemoteRenderingBackend.cpp @cost:6
+GPUProcess/graphics/RemoteResourceCache.cpp
+GPUProcess/graphics/RemoteSnapshot.cpp
+GPUProcess/graphics/RemoteSnapshotRecorder.cpp
+GPUProcess/graphics/ScopedRenderingResourcesRequest.cpp
+GPUProcess/graphics/ScopedWebGLRenderingResourcesRequest.cpp
+GPUProcess/graphics/ShareablePixelBuffer.cpp
+GPUProcess/graphics/Model/ModelObjectHeap.cpp
+GPUProcess/graphics/Model/RemoteMesh.cpp
+GPUProcess/graphics/WebGPU/RemoteAdapter.cpp
+GPUProcess/graphics/WebGPU/RemoteBindGroup.cpp
+GPUProcess/graphics/WebGPU/RemoteBindGroupLayout.cpp
+GPUProcess/graphics/WebGPU/RemoteBuffer.cpp
+GPUProcess/graphics/WebGPU/RemoteCommandBuffer.cpp
+GPUProcess/graphics/WebGPU/RemoteCommandEncoder.cpp
+GPUProcess/graphics/WebGPU/RemoteCompositorIntegration.cpp
+GPUProcess/graphics/WebGPU/RemoteComputePassEncoder.cpp
+GPUProcess/graphics/WebGPU/RemoteComputePipeline.cpp
+GPUProcess/graphics/WebGPU/RemoteDevice.cpp @cost:3
+GPUProcess/graphics/WebGPU/RemoteExternalTexture.cpp
+GPUProcess/graphics/WebGPU/RemoteGPU.cpp @cost:3
+GPUProcess/graphics/WebGPU/RemotePipelineLayout.cpp
+GPUProcess/graphics/WebGPU/RemotePresentationContext.cpp
+GPUProcess/graphics/WebGPU/RemoteQuerySet.cpp
+GPUProcess/graphics/WebGPU/RemoteQueue.cpp
+GPUProcess/graphics/WebGPU/RemoteRenderBundle.cpp
+GPUProcess/graphics/WebGPU/RemoteRenderBundleEncoder.cpp
+GPUProcess/graphics/WebGPU/RemoteRenderPassEncoder.cpp
+GPUProcess/graphics/WebGPU/RemoteRenderPipeline.cpp
+GPUProcess/graphics/WebGPU/RemoteSampler.cpp
+GPUProcess/graphics/WebGPU/RemoteShaderModule.cpp
+GPUProcess/graphics/WebGPU/RemoteTexture.cpp
+GPUProcess/graphics/WebGPU/RemoteTextureView.cpp
+GPUProcess/graphics/WebGPU/RemoteXRBinding.cpp
+GPUProcess/graphics/WebGPU/RemoteXRProjectionLayer.cpp
+GPUProcess/graphics/WebGPU/RemoteXRSubImage.cpp
+GPUProcess/graphics/WebGPU/RemoteXRView.cpp
+GPUProcess/graphics/WebGPU/WebGPUDescriptorDeserializers.cpp
+GPUProcess/graphics/WebGPU/WebGPUObjectHeap.cpp @cost:3
+GPUProcess/media/RemoteAudioHardwareListenerProxy.cpp
+GPUProcess/media/RemoteAudioSessionProxy.cpp
+GPUProcess/media/RemoteAudioSessionProxyManager.cpp
+GPUProcess/media/RemoteAudioTrackProxy.cpp @cost:3
+GPUProcess/media/RemoteAudioVideoRendererProxyManager.cpp @cost:3
+GPUProcess/media/RemoteCDMFactoryProxy.cpp
+GPUProcess/media/RemoteCDMInstanceProxy.cpp
+GPUProcess/media/RemoteCDMInstanceSessionProxy.cpp
+GPUProcess/media/RemoteCDMProxy.cpp
+GPUProcess/media/RemoteLegacyCDMFactoryProxy.cpp
+GPUProcess/media/RemoteLegacyCDMProxy.cpp @cost:3
+GPUProcess/media/RemoteLegacyCDMSessionProxy.cpp
+GPUProcess/media/RemoteMediaEngineConfigurationFactoryProxy.cpp
+GPUProcess/media/RemoteMediaPlayerManagerProxy.cpp @cost:4
+GPUProcess/media/RemoteMediaPlayerProxy.cpp @cost:4
+GPUProcess/media/RemoteMediaResource.cpp @cost:3
+GPUProcess/media/RemoteMediaResourceLoader.cpp @cost:3
+GPUProcess/media/RemoteVideoFrameObjectHeap.cpp
+GPUProcess/media/RemoteRemoteCommandListenerProxy.cpp
+GPUProcess/media/RemoteTextTrackProxy.cpp @cost:3
+GPUProcess/media/RemoteVideoTrackProxy.cpp @cost:3
+GPUProcess/webrtc/RemoteSampleBufferDisplayLayerManager.cpp
+RemoteAudioMediaStreamTrackRendererInternalUnitManagerMessageReceiver.cpp
+RemoteSnapshotRecorderMessageReceiver.cpp @cost:5
+RemoteGraphicsContextMessageReceiver.cpp @cost:9
+RemoteGraphicsContextGLMessageReceiver.cpp @cost:13
+RemoteAdapterMessageReceiver.cpp @cost:5
+RemoteAudioVideoRendererProxyManagerMessageReceiver.cpp
+RemoteBarcodeDetectorMessageReceiver.cpp @cost:5
+RemoteBindGroupMessageReceiver.cpp @cost:5
+RemoteBindGroupLayoutMessageReceiver.cpp @cost:5
+RemoteBufferMessageReceiver.cpp @cost:5
+RemoteCommandBufferMessageReceiver.cpp @cost:5
+RemoteCommandEncoderMessageReceiver.cpp @cost:6
+RemoteCompositorIntegrationMessageReceiver.cpp @cost:5
+RemoteComputePassEncoderMessageReceiver.cpp @cost:5
+RemoteComputePipelineMessageReceiver.cpp @cost:5
+RemoteMeshMessageReceiver.cpp
+RemoteDeviceMessageReceiver.cpp @cost:6
+RemoteExternalTextureMessageReceiver.cpp @cost:5
+RemoteFaceDetectorMessageReceiver.cpp @cost:5
+RemoteGPUMessageReceiver.cpp @cost:5
+RemoteVideoFrameObjectHeapMessageReceiver.cpp
+RemotePipelineLayoutMessageReceiver.cpp @cost:5
+RemotePresentationContextMessageReceiver.cpp @cost:5
+RemoteQuerySetMessageReceiver.cpp @cost:5
+RemoteQueueMessageReceiver.cpp @cost:5
+RemoteRenderBundleMessageReceiver.cpp @cost:5
+RemoteRenderBundleEncoderMessageReceiver.cpp @cost:5
+RemoteRenderPassEncoderMessageReceiver.cpp @cost:5
+RemoteRenderPipelineMessageReceiver.cpp
+RemoteSamplerMessageReceiver.cpp
+RemoteShaderModuleMessageReceiver.cpp
+RemoteTextDetectorMessageReceiver.cpp @cost:5
+RemoteTextureMessageReceiver.cpp
+RemoteTextureViewMessageReceiver.cpp
+RemoteXRBindingMessageReceiver.cpp
+RemoteXRProjectionLayerMessageReceiver.cpp
+RemoteXRSubImageMessageReceiver.cpp
+RemoteXRViewMessageReceiver.cpp

@@ -1,0 +1,75 @@
+// Copyright (C) 2026 Apple Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+// BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+// THE POSSIBILITY OF SUCH DAMAGE.
+
+// GPUProcess/ sources and the receivers of its .messages.in files. Xcode bundles them on their own.
+
+GPUProcess/EntryPoint/Cocoa/XPCService/GPUServiceEntryPoint.mm @nonARC
+GPUProcess/cocoa/GPUConnectionToWebProcessCocoa.mm @nonARC
+GPUProcess/cocoa/GPUProcessCocoa.mm @nonARC
+GPUProcess/graphics/ImageBufferShareableMappedIOSurfaceBackend.cpp
+GPUProcess/graphics/ImageBufferShareableMappedIOSurfaceBitmapBackend.cpp
+GPUProcess/graphics/Model/MeshImpl.cpp
+GPUProcess/graphics/Model/WebKitMesh.mm
+GPUProcess/graphics/RemoteGraphicsContextGLCocoa.cpp
+GPUProcess/graphics/RemoteSnapshotPDFDrawingTask.cpp
+GPUProcess/graphics/ScopedRenderingResourcesRequestCocoa.mm @nonARC @no-unify-when(bundle<=8)
+GPUProcess/ios/GPUProcessIOS.mm @nonARC
+GPUProcess/mac/GPUProcessMac.mm @nonARC
+GPUProcess/mac/LocalAudioSessionRoutingArbitrator.cpp
+GPUProcess/media/RemoteAudioSourceProviderProxy.cpp
+GPUProcess/media/RemoteImageDecoderAVFProxy.cpp
+GPUProcess/media/cocoa/VideoReceiverEndpointManager.mm @nonARC
+GPUProcess/media/cocoa/RemoteMediaPlayerProxyCocoa.mm @nonARC
+GPUProcess/media/ios/RemoteMediaSessionHelperProxy.cpp
+GPUProcess/webrtc/CapturePreviewManager.mm @nonARC
+GPUProcess/webrtc/LibWebRTCCodecsProxy.mm @nonARC @no-unify // Includes libwebrtc headers with macro pollution.
+GPUProcess/webrtc/RemoteAudioMediaStreamTrackRendererInternalUnitManager.cpp
+GPUProcess/webrtc/RemoteSampleBufferDisplayLayer.mm @nonARC
+GPUProcess/webrtc/UserMediaCaptureManagerProxy.cpp @cost:3
+GPUConnectionToModelProcessMessageReceiver.cpp
+GPUConnectionToWebProcessMessageReceiver.cpp @cost:6
+GPUProcessMessageReceiver.cpp @cost:7
+LibWebRTCCodecsProxyMessageReceiver.cpp
+RemoteAudioDestinationManagerMessageReceiver.cpp
+RemoteAudioSessionProxyMessageReceiver.cpp
+RemoteCDMFactoryProxyMessageReceiver.cpp @cost:3
+RemoteCDMInstanceProxyMessageReceiver.cpp @cost:3
+RemoteCDMInstanceSessionProxyMessageReceiver.cpp
+RemoteCDMProxyMessageReceiver.cpp
+RemoteImageBufferMessageReceiver.cpp @cost:5
+RemoteImageBufferSetMessageReceiver.cpp @cost:5
+RemoteImageDecoderAVFProxyMessageReceiver.cpp
+RemoteLegacyCDMFactoryProxyMessageReceiver.cpp
+RemoteLegacyCDMProxyMessageReceiver.cpp
+RemoteLegacyCDMSessionProxyMessageReceiver.cpp
+RemoteMediaEngineConfigurationFactoryProxyMessageReceiver.cpp
+RemoteMediaPlayerManagerProxyMessageReceiver.cpp
+RemoteMediaPlayerProxyMessageReceiver.cpp
+RemoteMediaResourceLoaderMessageReceiver.cpp
+RemoteMediaSessionHelperProxyMessageReceiver.cpp
+RemoteRemoteCommandListenerProxyMessageReceiver.cpp
+RemoteRenderingBackendMessageReceiver.cpp @cost:7
+RemoteSampleBufferDisplayLayerManagerMessageReceiver.cpp
+RemoteSampleBufferDisplayLayerMessageReceiver.cpp
+RemoteSharedResourceCacheMessageReceiver.cpp @cost:5
+UserMediaCaptureManagerProxyMessageReceiver.cpp @cost:3

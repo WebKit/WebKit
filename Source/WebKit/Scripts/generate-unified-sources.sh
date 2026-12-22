@@ -11,19 +11,22 @@ if [ -z "${BUILD_SCRIPTS_DIR}" ]; then
 fi
 
 if [ $# -eq 0 ]; then
-    echo "Using unified source list files: Sources.txt, SourcesCocoa.txt, Platform/Sources.txt, Platform/SourcesCocoa.txt"
+    echo "Using unified source list files: Sources.txt, SourcesCocoa.txt, Shared/Sources.txt, Shared/SourcesCocoa.txt, GPUProcess/Sources.txt, GPUProcess/SourcesCocoa.txt, Platform/Sources.txt, Platform/SourcesCocoa.txt"
 fi
 
-UnifiedSourceCppFileCount=180
-UnifiedSourceCFileCount=0
-UnifiedSourceMmFileCount=16
-UnifiedSourceNonARCMmFileCount=85
+# generate_bundles PREFIX CPP_COUNT ARC_MM_COUNT NON_ARC_MM_COUNT LIST...
+# Each image's bundles have their own prefix, so its target compiles a fixed set of files. The counts are what the
+# generator's errors call UnifiedSourceCppFileCount, UnifiedSourceMmFileCount and UnifiedSourceNonARCMmFileCount.
+generate_bundles() {
+    prefix="$1"
+    cpp="$2"
+    arc="$3"
+    non_arc="$4"
+    shift 4
+    /usr/bin/env python3 "${BUILD_SCRIPTS_DIR}/generate-unified-source-bundles.py" --derived-sources-path "${BUILT_PRODUCTS_DIR}/DerivedSources/WebKit" --source-tree-path "${SRCROOT}" --max-cpp-bundle-count ${cpp} --max-c-bundle-count 0 --max-obj-c-bundle-count ${arc} --max-non-arc-obj-c-bundle-count ${non_arc} --bundle-filename-prefix "${prefix}" "$@" "${ARGS[@]}" > /dev/null
+}
 
-/usr/bin/env python3 "${BUILD_SCRIPTS_DIR}/generate-unified-source-bundles.py" --derived-sources-path "${BUILT_PRODUCTS_DIR}/DerivedSources/WebKit" --source-tree-path "${SRCROOT}" --max-cpp-bundle-count ${UnifiedSourceCppFileCount} --max-c-bundle-count ${UnifiedSourceCFileCount} --max-obj-c-bundle-count ${UnifiedSourceMmFileCount} --max-non-arc-obj-c-bundle-count ${UnifiedSourceNonARCMmFileCount} Sources.txt SourcesCocoa.txt "${ARGS[@]}" > /dev/null
-
-UnifiedSourceCppFileCount=5
-UnifiedSourceCFileCount=0
-UnifiedSourceMmFileCount=2
-UnifiedSourceNonARCMmFileCount=3
-
-/usr/bin/env python3 "${BUILD_SCRIPTS_DIR}/generate-unified-source-bundles.py" --derived-sources-path "${BUILT_PRODUCTS_DIR}/DerivedSources/WebKit" --source-tree-path "${SRCROOT}" --max-cpp-bundle-count ${UnifiedSourceCppFileCount} --max-c-bundle-count ${UnifiedSourceCFileCount} --max-obj-c-bundle-count ${UnifiedSourceMmFileCount} --max-non-arc-obj-c-bundle-count ${UnifiedSourceNonARCMmFileCount} --bundle-filename-prefix Platform Platform/Sources.txt Platform/SourcesCocoa.txt "${ARGS[@]}" > /dev/null
+generate_bundles "" 117 14 69 Sources.txt SourcesCocoa.txt
+generate_bundles "Shared" 19 3 16 Shared/Sources.txt Shared/SourcesCocoa.txt
+generate_bundles "GPUProcess" 23 3 4 GPUProcess/Sources.txt GPUProcess/SourcesCocoa.txt
+generate_bundles "Platform" 5 2 3 Platform/Sources.txt Platform/SourcesCocoa.txt
