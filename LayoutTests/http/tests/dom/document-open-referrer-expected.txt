@@ -1,0 +1,4 @@
+
+PASS A script requested by a document written with document.open() is sent the document's new URL as the referrer
+PASS A subframe of a document written with document.open() is sent the document's new URL as the referrer
+
