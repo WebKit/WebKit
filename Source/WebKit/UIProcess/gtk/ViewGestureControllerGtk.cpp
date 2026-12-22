@@ -84,9 +84,28 @@ void ViewGestureController::platformTeardown()
     cancelSwipe();
 }
 
-bool ViewGestureController::PendingSwipeTracker::scrollEventCanStartSwipe(PlatformGtkScrollData*)
+static bool isTouchEvent(PlatformGtkScrollData* event)
 {
-    return true;
+    return event->source == GDK_SOURCE_TOUCHSCREEN;
+}
+
+bool ViewGestureController::PendingSwipeTracker::scrollEventCanStartSwipe(PlatformGtkScrollData* event)
+{
+    if (!isTouchEvent(event))
+        return true;
+
+    // Touch drags elsewhere pan the page, and the finger has to move away from the edge it started at.
+    // GTK deltas point opposite to the finger movement.
+    switch (protect(m_viewGestureController)->touchSwipeEdge()) {
+    case TouchSwipeEdge::None:
+        return false;
+    case TouchSwipeEdge::Left:
+        return event->delta.width() <= 0;
+    case TouchSwipeEdge::Right:
+        return event->delta.width() >= 0;
+    }
+
+    RELEASE_ASSERT_NOT_REACHED();
 }
 
 bool ViewGestureController::PendingSwipeTracker::scrollEventCanEndSwipe(PlatformGtkScrollData* event)
@@ -97,11 +116,6 @@ bool ViewGestureController::PendingSwipeTracker::scrollEventCanEndSwipe(Platform
 bool ViewGestureController::PendingSwipeTracker::scrollEventCanInfluenceSwipe(PlatformGtkScrollData* event)
 {
     return event->source == GDK_SOURCE_TOUCHPAD || event->source == GDK_SOURCE_TOUCHSCREEN;
-}
-
-static bool isTouchEvent(PlatformGtkScrollData* event)
-{
-    return event->source == GDK_SOURCE_TOUCHSCREEN;
 }
 
 FloatSize ViewGestureController::PendingSwipeTracker::scrollEventGetScrollingDeltas(PlatformGtkScrollData* event)

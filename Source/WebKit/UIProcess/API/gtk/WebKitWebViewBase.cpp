@@ -2287,11 +2287,29 @@ static void webkitWebViewBaseTouchRelease(WebKitWebViewBase* webViewBase, int nP
     webkitWebViewBaseSynthesizeTap(webViewBase, button, buttons, x, y, modifiers, nPress);
 }
 
+// Width of the strips along the left and right edges where a touch drag can become a back or
+// forward swipe, similar to the system gesture insets on Android.
+static constexpr int touchSwipeEdgeWidth = 24;
+
 static void webkitWebViewBaseTouchDragBegin(WebKitWebViewBase* webViewBase, gdouble startX, gdouble startY, GtkGesture* gesture)
 {
     WebKitWebViewBasePrivate* priv = webViewBase->priv;
     priv->dragOffset.set(0, 0);
     priv->isBeingDragged = false;
+
+    if (auto* controller = webkitWebViewBaseViewGestureController(webViewBase)) {
+#if USE(GTK4)
+        int width = gtk_widget_get_width(GTK_WIDGET(webViewBase));
+#else
+        int width = gtk_widget_get_allocated_width(GTK_WIDGET(webViewBase));
+#endif
+        auto edge = ViewGestureController::TouchSwipeEdge::None;
+        if (startX < touchSwipeEdgeWidth)
+            edge = ViewGestureController::TouchSwipeEdge::Left;
+        else if (startX >= width - touchSwipeEdgeWidth)
+            edge = ViewGestureController::TouchSwipeEdge::Right;
+        controller->setTouchSwipeEdge(edge);
+    }
 
     auto* sequence = gtk_gesture_single_get_current_sequence(GTK_GESTURE_SINGLE(gesture));
     auto* event = gtk_gesture_get_last_event(gesture, sequence);
