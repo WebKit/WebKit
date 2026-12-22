@@ -210,6 +210,13 @@ NODELETE static bool isPreservedWhiteSpace(const InlineItem& documentWhiteSpaceI
     return !textItem || InlineTextItem::shouldPreserveSpacesAndTabs(*textItem);
 }
 
+NODELETE static bool isContentful(const InlineItem& item)
+{
+    if (auto* textItem = dynamicDowncast<InlineTextItem>(item))
+        return textItem->length();
+    return item.isAtomicInlineBox() || item.isLineBreak() || item.isBlock();
+}
+
 enum class TrimDirection : bool { Forward, Backward };
 
 static void collectWhiteSpaceToDiscardAfterEdges(const InlineItemList& inlineItemList, TrimDirection direction, BitVector& itemsToDiscard)
@@ -260,28 +267,14 @@ static void collectWhiteSpaceToDiscardAfterEdges(const InlineItemList& inlineIte
             isTrimmingOutsideWhiteSpace |= whiteSpaceTrim.contains(discardOutside);
             continue;
         }
-        if (item.isFloat() || item.isOutOfFlow()) {
-            // Floats and out-of-flow boxes are not in-flow content; like white space collapsing they are
-            // transparent to this adjacency and neither start nor terminate a discardable white space run.
+        if (!isContentful(item))
             continue;
-        }
         // Any other item is content and ends both adjacencies. An inline-block is a block container
         // 'white-space-trim' applies to: it is content too, but it can still trim the non-preserved white
         // space past its own edge.
         discardInnerBoxesWithoutContent = 0;
         isTrimmingOutsideWhiteSpace = isNonReplacedInlineBlock(item.layoutBox()) && item.layoutBox().style().whiteSpaceTrim().contains(discardOutside);
     }
-}
-
-NODELETE static bool isIgnoredAtBlockContainerEdges(const InlineItem& item)
-{
-    // Items with no characters in them (inline box boundaries, floats, out-of-flow boxes and empty text) are
-    // neither white space nor the first or last non-white-space character, so they are ignored when finding the
-    // white space at the edges of a block container. A <wbr> counts as content for now (webkit.org/b/331492).
-    if (item.isInlineBoxStart() || item.isInlineBoxEnd() || item.isFloat() || item.isOutOfFlow())
-        return true;
-    auto* textItem = dynamicDowncast<InlineTextItem>(item);
-    return textItem && !textItem->length();
 }
 
 static bool hasSegmentBreak(const InlineItem& documentWhiteSpaceItem)
@@ -321,7 +314,7 @@ static void collectWhiteSpaceToDiscardAtBlockContainerEdges(const InlineItemList
                 lastSegmentBreakBeforeContent = firstContentIndex;
             continue;
         }
-        if (!isIgnoredAtBlockContainerEdges(item))
+        if (isContentful(item))
             break;
     }
 
@@ -343,7 +336,7 @@ static void collectWhiteSpaceToDiscardAtBlockContainerEdges(const InlineItemList
                 firstSegmentBreakAfterContent = index;
             continue;
         }
-        if (!isIgnoredAtBlockContainerEdges(item))
+        if (isContentful(item))
             break;
     }
     if (firstSegmentBreakAfterContent)

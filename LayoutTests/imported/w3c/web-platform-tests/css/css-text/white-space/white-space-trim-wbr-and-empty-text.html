@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>white-space-trim: a &lt;wbr&gt; or an empty text run does not end the white space to discard</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-4/#white-space-trim">
+<link rel="match" href="reference/white-space-trim-wbr-and-empty-text-ref.html">
+<meta name="assert" content="A <wbr> and generated content with no characters are neither white space nor non-white-space characters, so the white space on both sides of them is discarded by discard-before, discard-after and discard-inner.">
+<style>
+  .db { white-space-trim: discard-before; }
+  .da { white-space-trim: discard-after; }
+  .di { white-space-trim: discard-inner; }
+  .blockInner { white-space: pre-line; white-space-trim: discard-inner; }
+  .noQuotes::before { content: open-quote; quotes: none; }
+</style>
+</head>
+<body>
+<p>This test passes if it renders identically to the reference.</p>
+<!-- 1. discard-before with a <wbr> in the white space before the box -> "ab" --><div>a <wbr> <span class="db">b</span></div>
+<!-- 2. discard-after with a <wbr> in the white space after the box -> "cd" --><div><span class="da">c</span> <wbr> d</div>
+<!-- 3. discard-inner with a <wbr> in the leading and trailing inner white space -> "efg" --><div>e<span class="di"> <wbr> f <wbr> </span>g</div>
+<!-- 4. discard-before with empty generated content in the white space before the box -> "hi" --><div>h <span class="noQuotes"></span> <span class="db">i</span></div>
+<!-- 5. discard-after with empty generated content in the white space after the box -> "jk" --><div><span class="da">j</span> <span class="noQuotes"></span> k</div>
+<!-- 6. discard-inner with empty generated content in the leading and trailing inner white space -> "lmn" --><div>l<span class="di"> <span class="noQuotes"></span> m <span class="noQuotes"></span> </span>n</div>
+<!-- 7. discard-inner on a block container with a <wbr> between the leading and between the trailing segment breaks -> "op" on one line --><div class="blockInner">
+<wbr>
+op
+<wbr>
+</div>
+</body>
+</html>
