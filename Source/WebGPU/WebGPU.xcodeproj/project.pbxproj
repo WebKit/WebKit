@@ -314,7 +314,13 @@
 		F1000001202600000000000D /* ConstantFunctions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000D /* ConstantFunctions.swift */; };
 		F1000001202600000000000E /* Overload.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000E /* Overload.swift */; };
 		F1000001202600000000000F /* GlobalSorting.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000F /* GlobalSorting.swift */; };
+		F10000012026000000000010 /* TypeCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000010 /* TypeCheck.swift */; };
 		F10000012026000000000011 /* CallGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000011 /* CallGraph.swift */; };
+		F10000012026000000000012 /* AttributeValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000012 /* AttributeValidator.swift */; };
+		F10000012026000000000013 /* IOValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000013 /* IOValidator.swift */; };
+		F10000012026000000000014 /* VisibilityValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000014 /* VisibilityValidator.swift */; };
+		F10000012026000000000018 /* AliasAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000018 /* AliasAnalysis.swift */; };
+		F10000012026000000000019 /* UniformityAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000019 /* UniformityAnalysis.swift */; };
 		F1000001202600000000001A /* Evaluate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000001A /* Evaluate.swift */; };
 		F1000001202600000000001F /* TypeOverloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000001F /* TypeOverloads.swift */; };
 /* End PBXBuildFile section */
@@ -731,7 +737,13 @@
 		F1000002202600000000000D /* ConstantFunctions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConstantFunctions.swift; sourceTree = "<group>"; };
 		F1000002202600000000000E /* Overload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overload.swift; sourceTree = "<group>"; };
 		F1000002202600000000000F /* GlobalSorting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalSorting.swift; sourceTree = "<group>"; };
+		F10000022026000000000010 /* TypeCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeCheck.swift; sourceTree = "<group>"; };
 		F10000022026000000000011 /* CallGraph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallGraph.swift; sourceTree = "<group>"; };
+		F10000022026000000000012 /* AttributeValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttributeValidator.swift; sourceTree = "<group>"; };
+		F10000022026000000000013 /* IOValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOValidator.swift; sourceTree = "<group>"; };
+		F10000022026000000000014 /* VisibilityValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisibilityValidator.swift; sourceTree = "<group>"; };
+		F10000022026000000000018 /* AliasAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AliasAnalysis.swift; sourceTree = "<group>"; };
+		F10000022026000000000019 /* UniformityAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UniformityAnalysis.swift; sourceTree = "<group>"; };
 		F1000002202600000000001A /* Evaluate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Evaluate.swift; sourceTree = "<group>"; };
 		F1000002202600000000001F /* TypeOverloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TypeOverloads.swift; path = DerivedSources/WGSL/TypeOverloads.swift; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -1206,19 +1218,25 @@
 		F10000032026000000000001 /* Swift */ = {
 			isa = PBXGroup;
 			children = (
+				F10000022026000000000018 /* AliasAnalysis.swift */,
 				F10000022026000000000007 /* AST.swift */,
+				F10000022026000000000012 /* AttributeValidator.swift */,
 				F10000022026000000000011 /* CallGraph.swift */,
 				F1000002202600000000000D /* ConstantFunctions.swift */,
 				F1000002202600000000000C /* ConstantValue.swift */,
 				F1000002202600000000000B /* Constraints.swift */,
 				F1000002202600000000001A /* Evaluate.swift */,
 				F1000002202600000000000F /* GlobalSorting.swift */,
+				F10000022026000000000013 /* IOValidator.swift */,
 				F10000022026000000000006 /* Lexer.swift */,
 				F1000002202600000000000E /* Overload.swift */,
 				F10000022026000000000008 /* Parser.swift */,
 				F10000022026000000000005 /* Token.swift */,
+				F10000022026000000000010 /* TypeCheck.swift */,
 				F10000022026000000000009 /* Types.swift */,
 				F1000002202600000000000A /* TypeStore.swift */,
+				F10000022026000000000019 /* UniformityAnalysis.swift */,
+				F10000022026000000000014 /* VisibilityValidator.swift */,
 				F10000022026000000000004 /* WGSLEnums.swift */,
 			);
 			path = Swift;
@@ -1738,6 +1756,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				97CB27C12F43C25F0024DD32 /* AliasAnalysis.cpp in Sources */,
+				F10000012026000000000018 /* AliasAnalysis.swift in Sources */,
 				F10000012026000000000007 /* AST.swift in Sources */,
 				3AD0D23E2988F3AB0080D728 /* ASTBinaryExpression.cpp in Sources */,
 				97835C9529F7D85A00939EBA /* ASTBuilder.cpp in Sources */,
@@ -1746,6 +1765,7 @@
 				3AD0D23B2988ED8F0080D728 /* ASTUnaryExpression.cpp in Sources */,
 				3A1337E728FBD56400F29B73 /* ASTVisitor.cpp in Sources */,
 				97A448A22AE3544800A4E147 /* AttributeValidator.cpp in Sources */,
+				F10000012026000000000012 /* AttributeValidator.swift in Sources */,
 				977F5AC52B7A9EC000D05129 /* BoundsCheck.cpp in Sources */,
 				9789C31A297EA105009E9006 /* CallGraph.cpp in Sources */,
 				F10000012026000000000011 /* CallGraph.swift in Sources */,
@@ -1763,6 +1783,7 @@
 				F1000001202600000000000F /* GlobalSorting.swift in Sources */,
 				97F547B8298055D90011D79A /* GlobalVariableRewriter.cpp in Sources */,
 				97CB27D22F730F670024DD32 /* IOValidator.cpp in Sources */,
+				F10000012026000000000013 /* IOValidator.swift in Sources */,
 				338BB2D627B6B68700E066AB /* Lexer.cpp in Sources */,
 				F10000012026000000000006 /* Lexer.swift in Sources */,
 				978A9125298A4E8400B37E5E /* MangleNames.cpp in Sources */,
@@ -1783,7 +1804,9 @@
 				978A9138298D40F100B37E5E /* TypeStore.cpp in Sources */,
 				F1000001202600000000000A /* TypeStore.swift in Sources */,
 				97CB27CC2F579A6F0024DD32 /* UniformityAnalysis.cpp in Sources */,
+				F10000012026000000000019 /* UniformityAnalysis.swift in Sources */,
 				97DE28482C348D8A00F4DEC3 /* VisibilityValidator.cpp in Sources */,
+				F10000012026000000000014 /* VisibilityValidator.swift in Sources */,
 				1CEBD8032716BF8200A5254D /* WGSL.cpp in Sources */,
 				97099AC62AC49AAB003B41F8 /* WGSLEnums.cpp in Sources */,
 				F10000012026000000000004 /* WGSLEnums.swift in Sources */,

@@ -1585,7 +1585,7 @@ final class ASTCloneContext {
         }
         let cloned: WGSLType =
             switch type.kind {
-            case .primitive, .textureDepth, .atomic:
+            case .primitive, .textureDepth, .atomic, .typeConstructor:
                 type
             case .textureStorage(let kind, let format, let access):
                 typeStore.textureStorageType(kind: kind, format: format, access: access)

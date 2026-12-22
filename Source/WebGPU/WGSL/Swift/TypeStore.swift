@@ -520,6 +520,11 @@ final class TypeStore {
         return atomicU32Type
     }
 
+    func typeConstructorType(name: Swift.String, construct: @escaping TypeConstructorFn) -> WGSLType {
+        precondition(!readOnly)
+        return WGSLType(.typeConstructor(name: name, construct: construct))
+    }
+
     func frexpResultType(fract: WGSLType, exp: WGSLType) -> WGSLType {
         let key = TypeCacheKey.primitiveStruct(.frexpResult, ObjectIdentifier(fract))
         if let shared = builtins.cache[key] {
@@ -568,9 +573,17 @@ final class WGSLThreadTables {
     let overloads: ExactStringMap<OverloadedDeclaration>
     let binaryOverloads: [OverloadedDeclaration?]
     let unaryOverloads: [OverloadedDeclaration?]
+    let builtinBindings: ExactStringMap<TypeCheckerBinding>
     var scratchTokens = ContiguousArray<Token>()
     var scratchIdentifiers: [ExactString] = []
+    var scratchTypeBindings = ExactStringMap<TypeCheckerScopedBinding>(minimumCapacity: 32)
+    var scratchTypeUndoStack: [(ExactString, TypeCheckerScopedBinding?)] = []
     var scratchTypeConstArgs: [ConstantValue] = []
+    var scratchUniformityNodes = ContiguousArray<UniformityNode>()
+    var scratchUniformityStack = ContiguousArray<Int32>()
+    var scratchUniformityGlobalIsNonUniform: [ExactString: Bool] = [:]
+    var scratchUniformityLocalVarDecls: Set<ExactString> = []
+    var scratchUniformityFunctions: [ExactString: UniformityFunctionSummary] = [:]
     var scratchGlobalSortNodes = ContiguousArray<GlobalSortNode>()
     var scratchGlobalSortSmallHashes = ContiguousArray<UInt64>()
     var scratchGlobalSortSmallNames = ContiguousArray<ExactString>()
@@ -580,6 +593,9 @@ final class WGSLThreadTables {
     var scratchGlobalSortNodeByName = ExactStringMap<Int>()
     var scratchGlobalSortShadowedCounts = ExactStringMap<Int>()
     var scratchGlobalSortShadowedUndo: [ExactString] = []
+    var scratchIOGlobalIndexMap: [ExactString: Int] = [:]
+    var scratchIOShadowedCounts: [ExactString: Int] = [:]
+    var scratchIOShadowedUndo: [ExactString] = []
 
     private init() {
         let ts = TypeStore(constructSharedBuiltins: true)
@@ -604,8 +620,10 @@ final class WGSLThreadTables {
             unArr[Int(op.rawValue)] = ov[ExactString(op.operatorName)]
         }
         self.unaryOverloads = unArr
+        self.builtinBindings = ExactStringMap(TypeChecker.buildBuiltinBindings(types: ts))
         self.scratchTokens.reserveCapacity(128)
         self.scratchIdentifiers.reserveCapacity(64)
+        self.scratchTypeUndoStack.reserveCapacity(32)
         self.scratchGlobalSortNodes.reserveCapacity(16)
         self.scratchGlobalSortSmallHashes.reserveCapacity(16)
         self.scratchGlobalSortSmallNames.reserveCapacity(16)
@@ -644,8 +662,29 @@ final class WGSLThreadTables {
         if !scratchIdentifiers.isEmpty {
             scratchIdentifiers.removeAll(keepingCapacity: scratchIdentifiers.capacity <= 4096)
         }
+        if !scratchTypeBindings.isEmpty {
+            scratchTypeBindings.removeAll(keepingCapacity: scratchTypeBindings.capacity <= 1024)
+        }
+        if !scratchTypeUndoStack.isEmpty {
+            scratchTypeUndoStack.removeAll(keepingCapacity: scratchTypeUndoStack.capacity <= 512)
+        }
         if !scratchTypeConstArgs.isEmpty {
             scratchTypeConstArgs.removeAll(keepingCapacity: true)
+        }
+        if !scratchUniformityNodes.isEmpty {
+            scratchUniformityNodes.removeAll(keepingCapacity: scratchUniformityNodes.capacity <= 2048)
+        }
+        if !scratchUniformityStack.isEmpty {
+            scratchUniformityStack.removeAll(keepingCapacity: scratchUniformityStack.capacity <= 1024)
+        }
+        if !scratchUniformityGlobalIsNonUniform.isEmpty {
+            scratchUniformityGlobalIsNonUniform.removeAll(keepingCapacity: scratchUniformityGlobalIsNonUniform.capacity <= 512)
+        }
+        if !scratchUniformityLocalVarDecls.isEmpty {
+            scratchUniformityLocalVarDecls.removeAll(keepingCapacity: scratchUniformityLocalVarDecls.capacity <= 512)
+        }
+        if !scratchUniformityFunctions.isEmpty {
+            scratchUniformityFunctions.removeAll(keepingCapacity: scratchUniformityFunctions.capacity <= 256)
         }
         if !scratchGlobalSortNodes.isEmpty {
             scratchGlobalSortNodes.removeAll(keepingCapacity: scratchGlobalSortNodes.capacity <= 512)
@@ -673,6 +712,15 @@ final class WGSLThreadTables {
         }
         if !scratchGlobalSortShadowedUndo.isEmpty {
             scratchGlobalSortShadowedUndo.removeAll(keepingCapacity: scratchGlobalSortShadowedUndo.capacity <= 512)
+        }
+        if !scratchIOGlobalIndexMap.isEmpty {
+            scratchIOGlobalIndexMap.removeAll(keepingCapacity: scratchIOGlobalIndexMap.capacity <= 512)
+        }
+        if !scratchIOShadowedCounts.isEmpty {
+            scratchIOShadowedCounts.removeAll(keepingCapacity: scratchIOShadowedCounts.capacity <= 512)
+        }
+        if !scratchIOShadowedUndo.isEmpty {
+            scratchIOShadowedUndo.removeAll(keepingCapacity: scratchIOShadowedUndo.capacity <= 512)
         }
     }
 

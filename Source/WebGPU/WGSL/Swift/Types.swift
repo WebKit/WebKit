@@ -202,6 +202,8 @@ enum BufferSize: Equatable {
     }
 }
 
+typealias TypeConstructorFn = (TypeChecker, ASTExpression, ASTIdentifier, [ASTExpression]) throws -> WGSLType
+
 enum WGSLTypeKind {
     case primitive(PrimitiveKind)
     case vector(element: WGSLType, size: UInt8)
@@ -217,6 +219,7 @@ enum WGSLTypeKind {
     case pointer(addressSpace: AddressSpace, accessMode: AccessMode, element: WGSLType)
     case atomic(element: WGSLType)
     case buffer(BufferSize)
+    case typeConstructor(name: String, construct: TypeConstructorFn)
 }
 
 private struct WGSLTypeTraits: OptionSet, Sendable {
@@ -343,7 +346,7 @@ final class WGSLType: CustomStringConvertible {
             computedTraits = [.isStorable, .isHostShareable]
             if !size.isUnsized { computedTraits.insert(.hasFixedFootprint) }
             if size.isOverrideSized { computedTraits.insert(.containsOverrideBuffer) }
-        case .function, .texture, .pointer:
+        case .function, .texture, .pointer, .typeConstructor:
             break
         }
 
@@ -396,6 +399,8 @@ final class WGSLType: CustomStringConvertible {
             case .override(let expr):
                 return "buffer<\(dumpExpression(expr))>"
             }
+        case .typeConstructor(let name, _):
+            return name
         }
     }
 
@@ -476,7 +481,7 @@ final class WGSLType: CustomStringConvertible {
             case .unsized:
                 return 0
             }
-        case .function, .texture, .textureStorage, .textureDepth, .reference, .pointer:
+        case .function, .texture, .textureStorage, .textureDepth, .reference, .pointer, .typeConstructor:
             return nil
         }
     }

@@ -196,18 +196,24 @@ if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
     )
     target_sources(WGSLCore PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/AST.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/AliasAnalysis.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/AttributeValidator.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/CallGraph.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/ConstantFunctions.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/ConstantValue.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Constraints.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Evaluate.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/GlobalSorting.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/IOValidator.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Lexer.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Overload.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Parser.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Token.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/TypeCheck.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/TypeStore.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Types.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/UniformityAnalysis.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/VisibilityValidator.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/WGSLEnums.swift
         ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.swift
     )
