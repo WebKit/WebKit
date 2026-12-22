@@ -28,6 +28,7 @@
 
 #include "Helpers/Test.h"
 #include "MoveOnly.h"
+#include <wtf/Borrow.h>
 #include <wtf/text/StringHash.h>
 #include <wtf/text/WTFString.h>
 
@@ -906,6 +907,140 @@ TEST(WTF_OrderedHashSet, EqualIgnoringOrderEmpty)
 
     a.add("key"_s);
     EXPECT_FALSE(equalIgnoringOrder(a, b));
+}
+
+TEST(WTF_OrderedHashSetBorrow, ReadWhileBorrowedThenMutateAfter)
+{
+    OrderedHashSet<int> set { 1, 2 };
+    {
+        auto borrowed = borrow(set);
+        EXPECT_TRUE(borrowed->contains(1));
+        int sum = 0;
+        for (int value : borrow(set))
+            sum += value;
+        EXPECT_EQ(sum, 3);
+    }
+    set.add(3);
+    set.remove(1);
+    EXPECT_EQ(set.size(), 2u);
+    EXPECT_EQ(set.first(), 2);
+}
+
+TEST(WTF_OrderedHashSetBorrow, NestedBorrows)
+{
+    OrderedHashSet<int> set { 1 };
+    {
+        auto outer = borrow(set);
+        {
+            auto inner = borrow(set);
+            EXPECT_EQ(inner->size(), 1u);
+        }
+        EXPECT_EQ(outer->size(), 1u);
+    }
+    set.clear();
+    EXPECT_TRUE(set.isEmpty());
+}
+
+TEST(WTF_OrderedHashSetBorrowDeathTest, AddWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        OrderedHashSet<int> set { 1 };
+        auto borrowed = borrow(set);
+        set.add(2);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_OrderedHashSetBorrowDeathTest, AddToEmptySetWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        OrderedHashSet<int> set;
+        auto borrowed = borrow(set);
+        set.add(1);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_OrderedHashSetBorrowDeathTest, RemoveWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        OrderedHashSet<int> set { 1 };
+        auto borrowed = borrow(set);
+        set.remove(1);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_OrderedHashSetBorrowDeathTest, RemoveIfWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        OrderedHashSet<int> set { 1, 2 };
+        auto borrowed = borrow(set);
+        set.removeIf([](int value) { return value == 1; });
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_OrderedHashSetBorrowDeathTest, TakeWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        OrderedHashSet<int> set { 1 };
+        auto borrowed = borrow(set);
+        set.take(1);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_OrderedHashSetBorrowDeathTest, ClearWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        OrderedHashSet<int> set { 1 };
+        auto borrowed = borrow(set);
+        set.clear();
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_OrderedHashSetBorrowDeathTest, SwapWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        OrderedHashSet<int> set { 1 };
+        OrderedHashSet<int> other { 2 };
+        auto borrowed = borrow(set);
+        other.swap(set);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_OrderedHashSetBorrowDeathTest, MoveFromWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        OrderedHashSet<int> set { 1 };
+        auto borrowed = borrow(set);
+        OrderedHashSet<int> other = WTF::move(set);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_OrderedHashSetBorrowDeathTest, AssignWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        OrderedHashSet<int> set { 1 };
+        OrderedHashSet<int> other { 2 };
+        auto borrowed = borrow(set);
+        set = other;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_OrderedHashSetBorrowDeathTest, DestroyWhileBorrowedCrashes)
+{
+    auto shouldCrash = [] {
+        auto* set = new OrderedHashSet<int> { 1 };
+        auto borrowed = borrow(*set);
+        delete set;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 } // namespace TestWebKitAPI

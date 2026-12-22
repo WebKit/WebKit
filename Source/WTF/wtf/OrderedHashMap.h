@@ -416,6 +416,7 @@ public:
 
     bool remove(const KeyType& key)
     {
+        crashIfBorrowed();
         auto it = find(key);
         if (it == end())
             return false;
@@ -425,6 +426,7 @@ public:
 
     bool remove(iterator it)
     {
+        crashIfBorrowed();
         if (it == end())
             return false;
         m_impl.remove(it.m_impl);
@@ -445,6 +447,7 @@ public:
 
     MappedTakeType take(iterator it)
     {
+        crashIfBorrowed();
         if (it == end())
             return MappedTraits::take(MappedTraits::emptyValue());
         auto value = MappedTraits::take(WTF::move(it->value));
@@ -454,6 +457,7 @@ public:
 
     std::optional<MappedType> takeOptional(const KeyType& key)
     {
+        crashIfBorrowed();
         auto it = find(key);
         if (it == end())
             return std::nullopt;
@@ -537,6 +541,11 @@ private:
         });
         return { iterator(tableResult.iterator), tableResult.isNewEntry };
     }
+
+    // Private for now to hide from the SaferCPP checker until we've finished adoption.
+    template<typename> friend class Borrow;
+    bool setIsBorrowed(bool isBorrowed) const { return m_impl.setIsBorrowed(isBorrowed); }
+    void crashIfBorrowed() const { m_impl.crashIfBorrowed(); }
 
     HashTableType m_impl;
 };
