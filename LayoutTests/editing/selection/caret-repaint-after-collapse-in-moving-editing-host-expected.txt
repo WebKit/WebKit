@@ -1,0 +1,6 @@
+word
+
+
+
+PASS Selection.collapse() repaints the previous caret when the editing host moves but the caret's absolute position does not
+
