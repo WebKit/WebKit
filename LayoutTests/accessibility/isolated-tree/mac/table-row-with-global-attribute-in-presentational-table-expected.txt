@@ -1,0 +1,11 @@
+This test ensures that a table row with a global ARIA attribute inside a table with role=none is exposed as generic, since it has no valid row context.
+
+described-row: AXRole: AXGroup AXSubrole:  computedRole=generic
+focusable-row: AXRole: AXGroup AXSubrole:  computedRole=generic
+labeled-row: AXRole: AXGroup AXSubrole:  computedRole=generic
+row-in-table: AXRole: AXRow AXSubrole:  computedRole=row
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

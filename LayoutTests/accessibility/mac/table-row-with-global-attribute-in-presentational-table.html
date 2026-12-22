@@ -1,0 +1,37 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<p id="description-text">Row description</p>
+<table role="none">
+    <tr id="described-row" aria-describedby="description-text"><td>One</td></tr>
+    <tr id="focusable-row" tabindex="0"><td>Two</td></tr>
+    <tr id="labeled-row" aria-label="Three"><td>Three</td></tr>
+</table>
+
+<table>
+    <caption>Data table</caption>
+    <thead><tr><th>Name</th><th>Value</th></tr></thead>
+    <tbody><tr id="row-in-table" aria-describedby="description-text"><td>Cell</td><td>Cell</td></tr></tbody>
+</table>
+</div>
+
+<script>
+var output = "This test ensures that a table row with a global ARIA attribute inside a table with role=none is exposed as generic, since it has no valid row context.\n\n";
+
+if (window.accessibilityController) {
+    for (const id of ["described-row", "focusable-row", "labeled-row", "row-in-table"]) {
+        const row = accessibilityController.accessibleElementById(id);
+        output += `${id}: ${row ? `${row.role} ${row.subrole} computedRole=${row.computedRoleString}` : "not exposed"}\n`;
+    }
+    document.getElementById("content").style.display = "none";
+    debug(output);
+}
+</script>
+</body>
+</html>

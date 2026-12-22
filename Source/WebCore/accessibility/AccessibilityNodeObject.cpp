@@ -731,8 +731,12 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
         return AccessibilityRole::Group;
 
     // If the element does not have role, but it has ARIA attributes, or accepts tab focus, accessibility should fallback to exposing it as a group.
-    if (supportsARIAAttributes() || canSetFocusAttribute() || element->isFocusable())
+    if (supportsARIAAttributes() || canSetFocusAttribute() || element->isFocusable()) {
+        // A row that isn't part of an exposed table, e.g. one in a table with role="none", has no row context, so it's generic.
+        if (elementName == ElementName::HTML_tr)
+            return AccessibilityRole::Generic;
         return AccessibilityRole::Group;
+    }
 
     return AccessibilityRole::Unknown;
 }
