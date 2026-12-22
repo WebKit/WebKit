@@ -195,7 +195,9 @@ if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/CallGraph.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/ConstantValue.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Constraints.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/GlobalSorting.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Lexer.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Parser.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Token.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/TypeStore.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Types.swift

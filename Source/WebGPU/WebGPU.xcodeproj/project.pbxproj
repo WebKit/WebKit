@@ -307,10 +307,12 @@
 		F10000012026000000000005 /* Token.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000005 /* Token.swift */; };
 		F10000012026000000000006 /* Lexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000006 /* Lexer.swift */; };
 		F10000012026000000000007 /* AST.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000007 /* AST.swift */; };
+		F10000012026000000000008 /* Parser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000008 /* Parser.swift */; };
 		F10000012026000000000009 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000009 /* Types.swift */; };
 		F1000001202600000000000A /* TypeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000A /* TypeStore.swift */; };
 		F1000001202600000000000B /* Constraints.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000B /* Constraints.swift */; };
 		F1000001202600000000000C /* ConstantValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000C /* ConstantValue.swift */; };
+		F1000001202600000000000F /* GlobalSorting.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000002202600000000000F /* GlobalSorting.swift */; };
 		F10000012026000000000011 /* CallGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000011 /* CallGraph.swift */; };
 /* End PBXBuildFile section */
 
@@ -734,10 +736,12 @@
 		F10000022026000000000005 /* Token.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Token.swift; sourceTree = "<group>"; };
 		F10000022026000000000006 /* Lexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lexer.swift; sourceTree = "<group>"; };
 		F10000022026000000000007 /* AST.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AST.swift; sourceTree = "<group>"; };
+		F10000022026000000000008 /* Parser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Parser.swift; sourceTree = "<group>"; };
 		F10000022026000000000009 /* Types.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Types.swift; sourceTree = "<group>"; };
 		F1000002202600000000000A /* TypeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeStore.swift; sourceTree = "<group>"; };
 		F1000002202600000000000B /* Constraints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constraints.swift; sourceTree = "<group>"; };
 		F1000002202600000000000C /* ConstantValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConstantValue.swift; sourceTree = "<group>"; };
+		F1000002202600000000000F /* GlobalSorting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalSorting.swift; sourceTree = "<group>"; };
 		F10000022026000000000011 /* CallGraph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallGraph.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -1215,7 +1219,9 @@
 				F10000022026000000000011 /* CallGraph.swift */,
 				F1000002202600000000000C /* ConstantValue.swift */,
 				F1000002202600000000000B /* Constraints.swift */,
+				F1000002202600000000000F /* GlobalSorting.swift */,
 				F10000022026000000000006 /* Lexer.swift */,
+				F10000022026000000000008 /* Parser.swift */,
 				F10000022026000000000005 /* Token.swift */,
 				F10000022026000000000009 /* Types.swift */,
 				F1000002202600000000000A /* TypeStore.swift */,
@@ -1735,6 +1741,7 @@
 				979240C929769AC00050EA2C /* EntryPointRewriter.cpp in Sources */,
 				E00000012026000000000004 /* EvaluationOrderRewriter.cpp in Sources */,
 				979EDBB12A826B2800B4B7D0 /* GlobalSorting.cpp in Sources */,
+				F1000001202600000000000F /* GlobalSorting.swift in Sources */,
 				97F547B8298055D90011D79A /* GlobalVariableRewriter.cpp in Sources */,
 				97CB27D22F730F670024DD32 /* IOValidator.cpp in Sources */,
 				338BB2D627B6B68700E066AB /* Lexer.cpp in Sources */,
@@ -1744,6 +1751,7 @@
 				979240B9297018290050EA2C /* MetalFunctionWriter.cpp in Sources */,
 				9776BE732992A236002D6D93 /* Overload.cpp in Sources */,
 				339B7B1B27D800090072BF9A /* Parser.cpp in Sources */,
+				F10000012026000000000008 /* Parser.swift in Sources */,
 				97099ACB2ACB2213003B41F8 /* PointerRewriter.cpp in Sources */,
 				338BB2D027B6B61B00E066AB /* Token.cpp in Sources */,
 				F10000012026000000000005 /* Token.swift in Sources */,

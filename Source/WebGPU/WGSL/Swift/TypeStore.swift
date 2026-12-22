@@ -567,12 +567,27 @@ final class WGSLThreadTables {
     let builtinTypes: TypeStore
     var scratchTokens = ContiguousArray<Token>()
     var scratchIdentifiers: [ExactString] = []
+    var scratchGlobalSortNodes = ContiguousArray<GlobalSortNode>()
+    var scratchGlobalSortSmallHashes = ContiguousArray<UInt64>()
+    var scratchGlobalSortSmallNames = ContiguousArray<ExactString>()
+    var scratchGlobalSortSmallIndices = ContiguousArray<Int>()
+    var scratchGlobalSortSmallShadowDepth = ContiguousArray<Int32>()
+    var scratchGlobalSortSmallShadowUndo = ContiguousArray<UInt8>()
+    var scratchGlobalSortNodeByName = ExactStringMap<Int>()
+    var scratchGlobalSortShadowedCounts = ExactStringMap<Int>()
+    var scratchGlobalSortShadowedUndo: [ExactString] = []
 
     private init() {
         let ts = TypeStore(constructSharedBuiltins: true)
         self.builtinTypes = ts
         self.scratchTokens.reserveCapacity(128)
         self.scratchIdentifiers.reserveCapacity(64)
+        self.scratchGlobalSortNodes.reserveCapacity(16)
+        self.scratchGlobalSortSmallHashes.reserveCapacity(16)
+        self.scratchGlobalSortSmallNames.reserveCapacity(16)
+        self.scratchGlobalSortSmallIndices.reserveCapacity(16)
+        self.scratchGlobalSortSmallShadowDepth.reserveCapacity(16)
+        self.scratchGlobalSortSmallShadowUndo.reserveCapacity(16)
     }
 
     private static let metadataWarmup: Bool = {
@@ -604,6 +619,33 @@ final class WGSLThreadTables {
         }
         if !scratchIdentifiers.isEmpty {
             scratchIdentifiers.removeAll(keepingCapacity: scratchIdentifiers.capacity <= 4096)
+        }
+        if !scratchGlobalSortNodes.isEmpty {
+            scratchGlobalSortNodes.removeAll(keepingCapacity: scratchGlobalSortNodes.capacity <= 512)
+        }
+        if !scratchGlobalSortSmallHashes.isEmpty {
+            scratchGlobalSortSmallHashes.removeAll(keepingCapacity: true)
+        }
+        if !scratchGlobalSortSmallNames.isEmpty {
+            scratchGlobalSortSmallNames.removeAll(keepingCapacity: true)
+        }
+        if !scratchGlobalSortSmallIndices.isEmpty {
+            scratchGlobalSortSmallIndices.removeAll(keepingCapacity: true)
+        }
+        if !scratchGlobalSortSmallShadowDepth.isEmpty {
+            scratchGlobalSortSmallShadowDepth.removeAll(keepingCapacity: true)
+        }
+        if !scratchGlobalSortSmallShadowUndo.isEmpty {
+            scratchGlobalSortSmallShadowUndo.removeAll(keepingCapacity: scratchGlobalSortSmallShadowUndo.capacity <= 512)
+        }
+        if !scratchGlobalSortNodeByName.isEmpty {
+            scratchGlobalSortNodeByName.removeAll(keepingCapacity: scratchGlobalSortNodeByName.capacity <= 1024)
+        }
+        if !scratchGlobalSortShadowedCounts.isEmpty {
+            scratchGlobalSortShadowedCounts.removeAll(keepingCapacity: scratchGlobalSortShadowedCounts.capacity <= 1024)
+        }
+        if !scratchGlobalSortShadowedUndo.isEmpty {
+            scratchGlobalSortShadowedUndo.removeAll(keepingCapacity: scratchGlobalSortShadowedUndo.capacity <= 512)
         }
     }
 
