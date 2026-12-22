@@ -183,11 +183,14 @@ public:
         // Word spacing and letter spacing can change the width of a word.
         if (shapingContext.hasWordSpacingOrLetterSpacing)
             return nullptr;
+        // The run's spacing is not part of the key.
+        if (run.expansion() || run.horizontalGlyphStretch() != 1)
+            return nullptr;
         // If a tab occurs inside a word, the width of the word varies based on its position on the line.
         if (run.allowTabs() && run.text().contains(tabCharacter))
             return nullptr;
         // width calculation with text-spacing depends on context of adjacent characters.
-        if (shapingContext.hasTextSpacing && invalidateCacheForTextSpacing(run))
+        if (shapingContext.hasTextSpacing && (run.textSpacingState().lastCharacterClassFromPreviousRun == TextSpacing::CharacterClass::Ideograph || invalidateCacheForTextSpacing(run)))
             return nullptr;
 
         return add(run.text(), WTF::move(entry), run.direction(), run.directionalOverride() ? DirectionalOverride::Yes : DirectionalOverride::No);

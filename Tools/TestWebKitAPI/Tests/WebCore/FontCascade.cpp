@@ -213,6 +213,28 @@ TEST(FontCascadeTest, ComplexTextRetainsSystemFallbackFonts)
     ASSERT_TRUE(hasUsedFallbackFont);
 }
 
+TEST(FontCascadeTest, CachedWidthsDependOnRunSpacing)
+{
+    FontCascadeDescription description;
+    description.setOneFamily("Times"_s);
+    description.setUsedSize(20);
+    description.setTextAutospace(TextAutospace { TextAutospace::Type::Normal });
+    FontCascade fontCascade(WTF::move(description));
+    fontCascade.update();
+
+    String text = "a b"_s;
+    auto plainWidth = fontCascade.width(TextRun { text });
+    TextRun afterIdeograph { text };
+    afterIdeograph.setTextSpacingState({ TextSpacing::CharacterClass::Ideograph });
+    TextRun expanded { text, { .spacing = { .expansion = 10 } } };
+    // The cache only samples some of the widths.
+    for (unsigned i = 0; i < 100; ++i) {
+        EXPECT_GT(fontCascade.width(afterIdeograph), plainWidth + 1);
+        EXPECT_NEAR(fontCascade.width(expanded), plainWidth + 10, 0.001);
+        EXPECT_NEAR(fontCascade.width(TextRun { text }), plainWidth, 0.001);
+    }
+}
+
 #if PLATFORM(COCOA)
 // Synthetic bold smears ink at paint time and must not change how wide text measures. The simplified
 // measuring fast path reads Font::widthForGlyph() directly, while the general simple path goes through

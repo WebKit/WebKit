@@ -934,10 +934,6 @@ TextShapingResultAndDisplayList* FontCascadeFonts::getOrCreateCachedShapedTextAn
     if (!isMainThread())
         return nullptr;
 
-    // Expansion distributes extra space across glyphs in the presence of expansion
-    if (run.expansion())
-        return nullptr;
-
     // FIXME: TextMeasurementCache callers use the pattern of "adding" an empty entry as a way to perform a search with the same constraints that ::add enforces (no letter-spacing, no word-spacing, etc). We should properly encapsulate these requirements in both the ::add method and a dedicated ::find method.
     auto* cacheEntry = m_shapedTextCache.add(run, nullptr, TextShapingContext { fontCascade });
 
