@@ -370,7 +370,7 @@ ParserError BytecodeGenerator::generate(unsigned& size)
     if (shouldVerifyScopeRegisterDepth()) [[unlikely]]
         verifyScopeRegisterDepth();
 
-    if (m_needsGeneratorification) {
+    if (m_needsGeneratorification && m_yieldPoints) {
         // Generatorification runs a liveness analysis that builds BytecodeIndexes from stream offsets
         if (instructions().size() > BytecodeIndex::maxOffset) [[unlikely]]
             return ParserError(ParserError::OutOfMemory);
