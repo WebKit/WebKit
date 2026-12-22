@@ -104,7 +104,6 @@ imported/w3c/web-platform-tests/css/css-flexbox/balance/balance-zero-size.html [
 imported/w3c/web-platform-tests/css/css-fonts/font-default-04.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-fonts/font-palette-23b.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-fonts/size-adjust-unicode-range-system-fallback.html [ Pass ]
-imported/w3c/web-platform-tests/css/css-grid/grid-items/replaced-element-015.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/column-justify-items-center-001.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/grid-lanes-align-content-004.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-grid/grid-lanes/alignment/grid-lanes-justify-content-003.html [ Pass ]

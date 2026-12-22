@@ -67,7 +67,6 @@ imported/mozilla/svg/filters/feColorMatrix-1.svg                                
 imported/mozilla/svg/filters/feColorMatrix-2.svg                                                              [ Pass ]
 imported/mozilla/svg/text-layout-05.svg                                                                       [ Pass ]
 imported/w3c/web-platform-tests/css/compositing/root-element-background-image-transparency-003.html           [ Pass ]
-imported/w3c/web-platform-tests/css/css-grid/grid-items/replaced-element-015.html                             [ Pass ]
 imported/w3c/web-platform-tests/css/css-masking/mask-image/mask-image-cors-001.sub.html                       [ Pass ]
 imported/w3c/web-platform-tests/css/css-transforms/fractional-scale-gradient-bg-obscure-red-bg.html           [ Pass ]
 imported/w3c/web-platform-tests/css/css-transforms/rotateY-180deg-with-overflow-scroll.html                   [ Pass ]
