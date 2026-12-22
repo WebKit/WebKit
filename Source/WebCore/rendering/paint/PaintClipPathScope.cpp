@@ -184,7 +184,7 @@ void ClipPathScope::applyLegacySVGResourceClip(GraphicsContext& context, RenderL
 
     saveContextStateIfNeeded();
     context.translate(offset);
-    svgClipper.applyClippingToContext(context, renderer, { { }, referenceBox.size() }, snappedClippingBounds, renderer.style().usedZoom());
+    svgClipper.applyClippingToContext(context, renderer, { { }, snappedReferenceBox.size() }, snappedClippingBounds, renderer.style().usedZoom());
     context.translate(-offset);
 
     // FIXME: Support event regions.
