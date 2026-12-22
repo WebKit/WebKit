@@ -232,9 +232,11 @@ void Node::convertToIdentityOn(Node* child)
         switch (input) {
         case NodeResultDouble:
             child1().setUseKind(DoubleRepUse);
+            setValueRepBoxesIntegralDoubleAsInt32(child->nodeOperationBoxesIntegralResultAsInt32());
             return;
         case NodeResultInt52:
             child1().setUseKind(Int52RepUse);
+            setValueRepBoxesIntegralDoubleAsInt32(false);
             return;
         default:
             RELEASE_ASSERT_NOT_REACHED();

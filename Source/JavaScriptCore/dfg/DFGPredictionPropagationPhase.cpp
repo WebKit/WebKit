@@ -461,7 +461,7 @@ private:
             });
 
             if (!unknownPrediction) {
-                if (m_graph.variadicArithShouldSpeculateInt32(node, m_pass))
+                if (m_graph.variadicArithShouldSpeculateInt32(node, m_pass) || m_graph.minMaxShouldSpeculateInt32BetweenDoubleBound(node, m_pass))
                     changed |= mergePrediction(SpecInt32Only);
                 else
                     changed |= mergePrediction(speculatedDoubleTypeForPrediction(prediction));
@@ -835,7 +835,7 @@ private:
                     shouldVoteDouble = false;
             });
 
-            DoubleBallot ballot = shouldVoteDouble && !m_graph.variadicArithShouldSpeculateInt32(node, m_pass) ? VoteDouble : VoteValue;
+            DoubleBallot ballot = shouldVoteDouble && !m_graph.variadicArithShouldSpeculateInt32(node, m_pass) && !m_graph.minMaxShouldSpeculateInt32BetweenDoubleBound(node, m_pass) ? VoteDouble : VoteValue;
             m_graph.doToChildren(node, [&](Edge& child) {
                 m_graph.voteNode(child, ballot, weight);
             });

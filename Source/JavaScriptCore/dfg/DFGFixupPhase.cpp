@@ -724,9 +724,21 @@ private:
                 });
                 break;
             }
+            bool shouldSpeculateInt32 = m_graph.minMaxShouldSpeculateInt32BetweenDoubleBound(node, FixupPass);
             m_graph.doToChildren(node, [&](Edge& child) {
                 fixDoubleOrBooleanEdge(child);
             });
+            if (shouldSpeculateInt32) {
+                Node* doubleResult = m_insertionSet.insertNode(m_indexInBlock, SpecBytecodeDouble, *node);
+                doubleResult->setResult(NodeResultDouble);
+                doubleResult->clearFlags(NodeMustGenerate);
+                NodeFlags bytecodeUseFlags = node->flags() & NodeBytecodeBackPropMask;
+                node->setOpAndDefaultFlags(DoubleAsInt32);
+                node->mergeFlags(bytecodeUseFlags);
+                node->children.initialize(Edge(doubleResult, DoubleRepUse), Edge(), Edge());
+                node->setArithMode(Arith::CheckOverflowAndNegativeZero);
+                break;
+            }
             node->setResult(NodeResultDouble);
             node->clearFlags(NodeMustGenerate);
             break;
@@ -5373,6 +5385,8 @@ private:
         UNUSED_PARAM(edge);
         if (!m_graph.m_plan.isFTL()) {
             if (!m_graph.hasExitSite(node->origin.semantic, BadType)) {
+                if (edge->hasDoubleResult() && edge->nodeOperationBoxesIntegralResultAsInt32())
+                    return false;
                 if (!edge->shouldSpeculateInt32() && edge->shouldSpeculateNumber()) {
                     fixEdge<DoubleRepUse>(edge);
                     return true;
@@ -5884,9 +5898,11 @@ private:
             
                         ASSERT(indexForChecks != UINT_MAX);
                         if (edge->hasDoubleResult()) {
+                            bool boxesIntegralDoubleAsInt32 = edge->nodeOperationBoxesIntegralResultAsInt32();
+                            SpeculatedType prediction = boxesIntegralDoubleAsInt32 ? (SpecInt32Only | SpecBytecodeDouble) : SpecBytecodeDouble;
                             result = m_insertionSet.insertNode(
-                                indexForChecks, SpecBytecodeDouble, ValueRep, originForChecks,
-                                Edge(edge.node(), DoubleRepUse));
+                                indexForChecks, prediction, ValueRep, originForChecks,
+                                OpInfo(boxesIntegralDoubleAsInt32), Edge(edge.node(), DoubleRepUse));
                         } else {
                             result = m_insertionSet.insertNode(
                                 indexForChecks, SpecInt32Only | SpecAnyIntAsDouble, ValueRep,

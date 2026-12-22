@@ -1514,6 +1514,16 @@ MacroAssemblerCodeRef<JITThunkPtrTag> toLengthThunkGenerator(VM& vm)
 }
 
 #if CPU(ARM64)
+// Boxes an integral result as an Int32, as the host functions' jsNumber() does.
+static void returnMinMaxResult(SpecializedThunkJIT& jit)
+{
+    CCallHelpers::JumpList notInt32;
+    jit.branchConvertDoubleToInt32(FPRInfo::fpRegT0, GPRInfo::regT0, notInt32, FPRInfo::fpRegT1);
+    jit.returnInt32(GPRInfo::regT0);
+    notInt32.link(&jit);
+    jit.returnDouble(FPRInfo::fpRegT0);
+}
+
 MacroAssemblerCodeRef<JITThunkPtrTag> maxThunkGenerator(VM& vm)
 {
     SpecializedThunkJIT jit(vm, 2);
@@ -1546,7 +1556,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> maxThunkGenerator(VM& vm)
         jit.convertInt32ToDouble(GPRInfo::regT0, FPRInfo::fpRegT0);
         jit.unboxDouble(GPRInfo::regT2, GPRInfo::regT4, FPRInfo::fpRegT1);
         jit.doubleMax(FPRInfo::fpRegT0, FPRInfo::fpRegT1, FPRInfo::fpRegT0);
-        jit.returnDouble(FPRInfo::fpRegT0);
+        returnMinMaxResult(jit);
     }
     {
         notInt32LHS.link(&jit);
@@ -1555,12 +1565,12 @@ MacroAssemblerCodeRef<JITThunkPtrTag> maxThunkGenerator(VM& vm)
 
         jit.convertInt32ToDouble(GPRInfo::regT2, FPRInfo::fpRegT1);
         jit.doubleMax(FPRInfo::fpRegT0, FPRInfo::fpRegT1, FPRInfo::fpRegT0);
-        jit.returnDouble(FPRInfo::fpRegT0);
+        returnMinMaxResult(jit);
 
         notInt32RHS.link(&jit);
         jit.unboxDouble(GPRInfo::regT2, GPRInfo::regT4, FPRInfo::fpRegT1);
         jit.doubleMax(FPRInfo::fpRegT0, FPRInfo::fpRegT1, FPRInfo::fpRegT0);
-        jit.returnDouble(FPRInfo::fpRegT0);
+        returnMinMaxResult(jit);
     }
     return jit.finalize(vm.jitStubs->ctiNativeTailCall(vm), "max");
 }
@@ -1597,7 +1607,7 @@ MacroAssemblerCodeRef<JITThunkPtrTag> minThunkGenerator(VM& vm)
         jit.convertInt32ToDouble(GPRInfo::regT0, FPRInfo::fpRegT0);
         jit.unboxDouble(GPRInfo::regT2, GPRInfo::regT4, FPRInfo::fpRegT1);
         jit.doubleMin(FPRInfo::fpRegT0, FPRInfo::fpRegT1, FPRInfo::fpRegT0);
-        jit.returnDouble(FPRInfo::fpRegT0);
+        returnMinMaxResult(jit);
     }
     {
         notInt32LHS.link(&jit);
@@ -1606,12 +1616,12 @@ MacroAssemblerCodeRef<JITThunkPtrTag> minThunkGenerator(VM& vm)
 
         jit.convertInt32ToDouble(GPRInfo::regT2, FPRInfo::fpRegT1);
         jit.doubleMin(FPRInfo::fpRegT0, FPRInfo::fpRegT1, FPRInfo::fpRegT0);
-        jit.returnDouble(FPRInfo::fpRegT0);
+        returnMinMaxResult(jit);
 
         notInt32RHS.link(&jit);
         jit.unboxDouble(GPRInfo::regT2, GPRInfo::regT4, FPRInfo::fpRegT1);
         jit.doubleMin(FPRInfo::fpRegT0, FPRInfo::fpRegT1, FPRInfo::fpRegT0);
-        jit.returnDouble(FPRInfo::fpRegT0);
+        returnMinMaxResult(jit);
     }
     return jit.finalize(vm.jitStubs->ctiNativeTailCall(vm), "min");
 }

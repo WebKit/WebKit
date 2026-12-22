@@ -260,6 +260,8 @@ void Graph::dump(PrintStream& out, const char* prefixStr, Node* node, DumpContex
         out.print(comma, node->arithMode());
     if (node->hasArithRoundingMode())
         out.print(comma, "Rounding:"_s, node->arithRoundingMode());
+    if (node->op() == ValueRep && node->valueRepBoxesIntegralDoubleAsInt32())
+        out.print(comma, "BoxesIntegralDoubleAsInt32"_s);
     if (node->hasScopeOffset())
         out.print(comma, node->scopeOffset());
     if (node->hasDirectArgumentsOffset())

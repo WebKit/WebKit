@@ -3112,8 +3112,10 @@ escapeChildren:
                     if (node->phi()->hasJSResult()) {
                         Node* result = nullptr;
                         if (edge->hasDoubleResult()) {
+                            bool boxesIntegralDoubleAsInt32 = edge->nodeOperationBoxesIntegralResultAsInt32();
+                            SpeculatedType prediction = boxesIntegralDoubleAsInt32 ? (SpecInt32Only | SpecBytecodeDouble) : SpecBytecodeDouble;
                             // We'd like to use DoubleRepRealUse but we'll insert a bottom value for every local. Since the value could be conditionally set we default to the hole value so storing it becomes non-observable.
-                            result = m_insertionSet.insertNode(indexInBlock, SpecBytecodeDouble, ValueRep, node->origin, Edge(edge.node(), DoubleRepUse));
+                            result = m_insertionSet.insertNode(indexInBlock, prediction, ValueRep, node->origin, OpInfo(boxesIntegralDoubleAsInt32), Edge(edge.node(), DoubleRepUse));
                         } else if (edge->hasInt52Result())
                             result = m_insertionSet.insertNode(indexInBlock, SpecInt32Only | SpecAnyIntAsDouble, ValueRep, node->origin, Edge(edge.node(), Int52RepUse));
 

@@ -966,6 +966,24 @@ public:
         m_opInfo = static_cast<uint32_t>(true);
     }
 
+    bool nodeOperationBoxesIntegralResultAsInt32()
+    {
+        ASSERT(hasDoubleResult());
+        return m_op == ArithMin || m_op == ArithMax;
+    }
+
+    bool valueRepBoxesIntegralDoubleAsInt32() const
+    {
+        ASSERT(op() == ValueRep);
+        return m_opInfo.as<bool>();
+    }
+
+    void setValueRepBoxesIntegralDoubleAsInt32(bool value)
+    {
+        ASSERT(op() == ValueRep);
+        m_opInfo = static_cast<uint32_t>(value);
+    }
+
     NODELETE void convertToNewArrayBuffer(FrozenValue* immutableButterfly);
     NODELETE void convertToNewArrayWithSize();
     NODELETE void convertToNewArrayWithButterfly(Edge size, Node* butterfly);

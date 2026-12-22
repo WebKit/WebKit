@@ -3064,6 +3064,24 @@ void SpeculativeJIT::compileValueRep(Node* node)
         
         FPRReg valueFPR = value.fpr();
         GPRReg resultGPR = result.gpr();
+
+        if (Graph::valueRepBoxesIntegralDoubleAsInt32(node) && m_state.forNode(node->child1()).couldBeType(SpecAnyIntAsDouble)) {
+            FPRTemporary temp(this);
+            FPRReg tempFPR = temp.fpr();
+            JumpList notInt32;
+            branchConvertDoubleToInt32(valueFPR, resultGPR, notInt32, tempFPR);
+            boxInt32(resultGPR, resultGPR);
+            Jump done = jump();
+            notInt32.link(this);
+            if (m_state.forNode(node->child1()).couldBeType(SpecDoubleImpureNaN)) {
+                purifyNaN(valueFPR, tempFPR);
+                boxDouble(tempFPR, resultGPR);
+            } else
+                boxDouble(valueFPR, resultGPR);
+            done.link(this);
+            jsValueResult(resultGPR, node);
+            return;
+        }
         
         // It's very tempting to in-place filter the value to indicate that it's not impure NaN
         // anymore. Unfortunately, this would be unsound. If it's a GetLocal or if the value was

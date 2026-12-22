@@ -190,7 +190,7 @@ private:
                     if constexpr (useKind != DoubleRepUse && useKind != Int52RepUse)
                         break;
 
-                    if (node->child1().useKind() == useKind)
+                    if (node->child1().useKind() == useKind && !Graph::valueRepBoxesIntegralDoubleAsInt32(node))
                         candidates.add(node);
                     break;
                 }
@@ -525,7 +525,7 @@ private:
                                 break;
                             }
 
-                            if (node->child1().useKind() != useKind) {
+                            if (node->child1().useKind() != useKind || Graph::valueRepBoxesIntegralDoubleAsInt32(node)) {
                                 ok = false;
                                 dumpEscape("Phi Incoming ValueRep not DoubleRepUse / Int52RepUse: ", node);
                             }

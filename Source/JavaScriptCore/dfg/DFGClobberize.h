@@ -287,7 +287,6 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
     case CheckInBoundsInt52:
     case DoubleRep:
     case PurifyNaN:
-    case ValueRep:
     case Int52Rep:
     case BooleanToNumber:
     case FiatInt52:
@@ -299,6 +298,10 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
     case BottomValue:
     case SymbolToString:
         def(PureValue(node));
+        return;
+
+    case ValueRep:
+        def(PureValue(node, static_cast<uintptr_t>(node->valueRepBoxesIntegralDoubleAsInt32())));
         return;
 
     // These nodes are realm-dependent when MasqueradesAsUndefined is involved.

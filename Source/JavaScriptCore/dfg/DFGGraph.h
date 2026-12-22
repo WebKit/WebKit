@@ -677,6 +677,36 @@ public:
         return result && node->canSpeculateInt32(source);
     }
 
+    // Math.max(bound, x) is x for every Int32 x when the bound is at most INT32_MIN (Math.min: at least
+    // INT32_MAX), as in a clamp to the safe integer range. Such a bound is often a default parameter value
+    // that only constant folding reveals, so the Int32 result is speculated and checked by the conversion
+    // of the double result.
+    bool minMaxShouldSpeculateInt32BetweenDoubleBound(Node* node, PredictionPass pass)
+    {
+        ASSERT(node->op() == ArithMin || node->op() == ArithMax);
+        if (node->numChildren() != 2)
+            return false;
+        auto mayBeIrrelevantClampingBound = [](Node* child) {
+            SpeculatedType prediction = child->prediction();
+            return (prediction & SpecNonIntAsDouble) && isSubtypeSpeculation(prediction, SpecNonIntAsDouble | SpecOther);
+        };
+        Node* first = varArgChild(node, 0).node();
+        Node* second = varArgChild(node, 1).node();
+        if (!(first->shouldSpeculateInt32() && mayBeIrrelevantClampingBound(second)) && !(second->shouldSpeculateInt32() && mayBeIrrelevantClampingBound(first)))
+            return false;
+        if (hasExitSite(node, Overflow) || hasExitSite(node, NegativeZero))
+            return false;
+        return node->canSpeculateInt32(pass == PrimaryPass ? DFGRareCase : AllRareCases);
+    }
+
+    // The Math.min and Math.max host functions and thunks box an integral result as an Int32, and the
+    // profiles of the code using the result expect that.
+    static bool valueRepBoxesIntegralDoubleAsInt32(Node* valueRep)
+    {
+        ASSERT(valueRep->op() == ValueRep);
+        return valueRep->child1().useKind() == DoubleRepUse && valueRep->valueRepBoxesIntegralDoubleAsInt32();
+    }
+
     bool canOptimizeStringObjectAccess(const CodeOrigin&);
 
     bool getPrototypeProperty(JSObject* prototype, Structure* prototypeStructure, UniquedStringImpl* uid, JSValue& returnJSValue);
