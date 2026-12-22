@@ -512,6 +512,9 @@ static inline void merge(Item& destinationItem, Item&& sourceItem)
     auto originalContentLength = destination.content.length();
     destination.content = makeString(destination.content, WTF::move(source.content));
 
+    if (source.visibility == TextVisibility::Uncertain)
+        destination.visibility = TextVisibility::Uncertain;
+
     if (source.selectedRange) {
         CharacterRange newSelectedRange;
         if (destination.selectedRange)

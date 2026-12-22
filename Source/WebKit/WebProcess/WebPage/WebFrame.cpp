@@ -2233,7 +2233,8 @@ void WebFrame::takeSnapshotOfExtractedText(TextExtraction::ExtractedText&& extra
         PaintAllContent,
         TightlyFitContent,
         UseBoundingRectAndPaintAllContentForComplexRanges,
-        DoNotClipToVisibleRect
+        DoNotClipToVisibleRect,
+        ComputeEstimatedBackgroundColor
     };
 
     completion(TextIndicator::createWithRange(*range, options, TextIndicatorPresentationTransition::None));
