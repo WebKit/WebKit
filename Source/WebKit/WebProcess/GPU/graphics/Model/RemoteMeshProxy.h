@@ -55,14 +55,13 @@ struct UpdateMaterialDescriptor;
 
 namespace WebKit {
 
-class ModelConvertToBackingContext;
 
 class RemoteMeshProxy final : public Mesh {
     WTF_MAKE_TZONE_ALLOCATED(RemoteMeshProxy);
 public:
-    static Ref<RemoteMeshProxy> create(Ref<RemoteGPUProxy>&& root, ModelConvertToBackingContext& convertToBackingContext, WebModelIdentifier identifier, const WebCore::IntSize& renderBufferSize, bool standardDynamicRange)
+    static Ref<RemoteMeshProxy> create(Ref<RemoteGPUProxy>&& root, WebModelIdentifier identifier, const WebCore::IntSize& renderBufferSize, bool standardDynamicRange)
     {
-        return adoptRef(*new RemoteMeshProxy(WTF::move(root), convertToBackingContext, identifier, renderBufferSize, standardDynamicRange));
+        return adoptRef(*new RemoteMeshProxy(WTF::move(root), identifier, renderBufferSize, standardDynamicRange));
     }
 
     virtual ~RemoteMeshProxy();
@@ -71,8 +70,6 @@ public:
     static bool supportsTransform(const WebCore::TransformationMatrix&);
 
 private:
-    friend class ModelDowncastConvertToBackingContext;
-
 #if PLATFORM(COCOA)
     struct ModelBounds {
         simd_float4 minCorner { simd_make_float4(FLT_MAX, FLT_MAX, FLT_MAX, 1.f) };
@@ -82,7 +79,7 @@ private:
     };
 #endif
 
-    RemoteMeshProxy(Ref<RemoteGPUProxy>&&, ModelConvertToBackingContext&, WebModelIdentifier, const WebCore::IntSize& renderBufferSize, bool standardDynamicRange);
+    RemoteMeshProxy(Ref<RemoteGPUProxy>&&, WebModelIdentifier, const WebCore::IntSize& renderBufferSize, bool standardDynamicRange);
 
     RemoteMeshProxy(const RemoteMeshProxy&) = delete;
     RemoteMeshProxy(RemoteMeshProxy&&) = delete;
@@ -160,7 +157,6 @@ private:
     void updateContentsHeadroom(float) final;
 
     const WebModelIdentifier m_backing;
-    const Ref<ModelConvertToBackingContext> m_convertToBackingContext;
     const Ref<RemoteGPUProxy> m_root;
 #if PLATFORM(COCOA)
     HashMap<WebCore::NodeIdentifier, ModelBounds> m_modelBounds;

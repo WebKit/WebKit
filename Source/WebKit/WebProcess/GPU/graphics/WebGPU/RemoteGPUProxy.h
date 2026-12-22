@@ -49,7 +49,6 @@ class NativeImage;
 
 namespace WebKit {
 class Mesh;
-class ModelConvertToBackingContext;
 class RemoteRenderingBackendProxy;
 class RemoteSharedResourceCacheProxy;
 class WebPage;
@@ -63,8 +62,8 @@ class RemoteGPUProxy final : public WebCore::WebGPUIntegration, private IPC::Con
     WTF_MAKE_TZONE_ALLOCATED(RemoteGPUProxy);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteGPUProxy);
 public:
-    static RefPtr<RemoteGPUProxy> create(ModelConvertToBackingContext&, WebPage&);
-    static RefPtr<RemoteGPUProxy> create(ModelConvertToBackingContext&, RemoteRenderingBackendProxy&, SerialFunctionDispatcher&);
+    static RefPtr<RemoteGPUProxy> create(WebPage&);
+    static RefPtr<RemoteGPUProxy> create(RemoteRenderingBackendProxy&, SerialFunctionDispatcher&);
 
     virtual ~RemoteGPUProxy();
 
@@ -104,7 +103,7 @@ public:
 private:
     friend class WebGPU::RemoteWebGPUInstanceProxy;
 
-    RemoteGPUProxy(ModelConvertToBackingContext&, RemoteRenderingBackendProxy&, SerialFunctionDispatcher&);
+    RemoteGPUProxy(RemoteRenderingBackendProxy&, SerialFunctionDispatcher&);
     void initializeIPC(Ref<IPC::StreamClientConnection>&&, IPC::Connection& renderingBackendIPCConnection, IPC::StreamServerConnection::Handle&&);
 
     RemoteGPUProxy(const RemoteGPUProxy&) = delete;
@@ -158,7 +157,6 @@ private:
     void dispatch(Function<void()>&&) final;
     bool isCurrent() const final;
 
-    const Ref<ModelConvertToBackingContext> m_modelConvertToBackingContext;
     ThreadSafeWeakPtr<SerialFunctionDispatcher> m_dispatcher;
     ThreadSafeWeakPtr<GPUProcessConnection> m_gpuProcessConnection;
     const RefPtr<IPC::StreamClientConnection> m_streamConnection;

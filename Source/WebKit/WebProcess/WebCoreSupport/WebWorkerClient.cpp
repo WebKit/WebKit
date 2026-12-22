@@ -28,7 +28,6 @@
 
 #include "ImageBufferShareableBitmapBackend.h"
 #include "Logging.h"
-#include "ModelDowncastConvertToBackingContext.h"
 #include "RemoteGPUProxy.h"
 #include "RemoteImageBufferProxy.h"
 #include "RemoteRenderingBackendProxy.h"
@@ -151,7 +150,7 @@ RefPtr<WebCore::WebGPUIntegration> GPUProcessWebWorkerClient::createGPUForWebGPU
     if (!dispatcher)
         return nullptr;
     assertIsCurrent(*dispatcher);
-    return RemoteGPUProxy::create(ModelDowncastConvertToBackingContext::create(), protect(ensureRenderingBackend()), *dispatcher);
+    return RemoteGPUProxy::create(protect(ensureRenderingBackend()), *dispatcher);
 }
 #endif
 

@@ -57,8 +57,6 @@ public:
 #endif
 
 private:
-    friend class ModelDowncastConvertToBackingContext;
-
     MeshImpl(Ref<WebMesh>&&, Vector<UniqueRef<WebCore::IOSurface>>&&, const WebCore::IntSize& renderBufferSize, bool standardDynamicRange);
 
     MeshImpl(const MeshImpl&) = delete;

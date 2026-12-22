@@ -30,7 +30,6 @@
 
 #include "GPUConnectionToWebProcessMessages.h"
 #include "GPUProcessConnection.h"
-#include "ModelConvertToBackingContext.h"
 #include "RemoteCompositorIntegrationProxy.h"
 #include "RemoteDeviceProxy.h"
 #include "RemoteGPU.h"
@@ -55,12 +54,12 @@ namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteGPUProxy);
 
-RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(ModelConvertToBackingContext& modelConvertToBackingContext, WebPage& page)
+RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(WebPage& page)
 {
-    return RemoteGPUProxy::create(modelConvertToBackingContext, protect(page.ensureRemoteRenderingBackendProxy()), RunLoop::mainSingleton());
+    return RemoteGPUProxy::create(protect(page.ensureRemoteRenderingBackendProxy()), RunLoop::mainSingleton());
 }
 
-RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(ModelConvertToBackingContext& modelConvertToBackingContext, RemoteRenderingBackendProxy& renderingBackend, SerialFunctionDispatcher& dispatcher)
+RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(RemoteRenderingBackendProxy& renderingBackend, SerialFunctionDispatcher& dispatcher)
 {
     constexpr size_t connectionBufferSizeLog2 = 21;
     auto connectionPair = IPC::StreamClientConnection::create(connectionBufferSizeLog2, WebProcess::singleton().gpuProcessTimeoutDuration());
@@ -74,7 +73,7 @@ RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(ModelConvertToBackingContext& mode
     if (!renderingBackendIPCConnection)
         return nullptr;
     auto [clientConnection, serverConnectionHandle] = WTF::move(*connectionPair);
-    Ref instance = adoptRef(*new RemoteGPUProxy(modelConvertToBackingContext, renderingBackend, dispatcher));
+    Ref instance = adoptRef(*new RemoteGPUProxy(renderingBackend, dispatcher));
     instance->initializeIPC(WTF::move(clientConnection), *renderingBackendIPCConnection, WTF::move(serverConnectionHandle));
     // TODO: We must wait until initialized, because at the moment we cannot receive IPC messages
     // during wait while in synchronous stream send. Should be fixed as part of https://bugs.webkit.org/show_bug.cgi?id=217211.
@@ -83,9 +82,8 @@ RefPtr<RemoteGPUProxy> RemoteGPUProxy::create(ModelConvertToBackingContext& mode
 }
 
 
-RemoteGPUProxy::RemoteGPUProxy(ModelConvertToBackingContext& modelConvertToBackingContext, RemoteRenderingBackendProxy& renderingBackend, SerialFunctionDispatcher& dispatcher)
-    : m_modelConvertToBackingContext(modelConvertToBackingContext)
-    , m_dispatcher(dispatcher)
+RemoteGPUProxy::RemoteGPUProxy(RemoteRenderingBackendProxy& renderingBackend, SerialFunctionDispatcher& dispatcher)
+    : m_dispatcher(dispatcher)
     , m_renderingBackend(renderingBackend)
 {
 }
@@ -247,7 +245,7 @@ RefPtr<WebKit::Mesh> RemoteGPUProxy::createModelBacking(unsigned width, unsigned
 
     UNUSED_PARAM(sendResult);
 
-    auto result = RemoteMeshProxy::create(root(), m_modelConvertToBackingContext, identifier, WebCore::IntSize(static_cast<int>(width), static_cast<int>(height)), standardDynamicRange);
+    auto result = RemoteMeshProxy::create(root(), identifier, WebCore::IntSize(static_cast<int>(width), static_cast<int>(height)), standardDynamicRange);
     result->setLabel("Placeholder model label"_s);
     return result;
 #else

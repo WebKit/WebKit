@@ -29,7 +29,6 @@
 
 #if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
-#include "ModelConvertToBackingContext.h"
 #include "RemoteMeshMessages.h"
 #include <WebCore/CSSUnits.h>
 #include <WebCore/StageModeOperations.h>
@@ -257,9 +256,8 @@ static WebModel::UpdateMeshDescriptor portalChildQuadMeshUpdate(WebCore::NodeIde
 #endif
 #endif
 
-RemoteMeshProxy::RemoteMeshProxy(Ref<RemoteGPUProxy>&& root, ModelConvertToBackingContext& convertToBackingContext, WebModelIdentifier identifier, const WebCore::IntSize& renderBufferSize, bool standardDynamicRange)
+RemoteMeshProxy::RemoteMeshProxy(Ref<RemoteGPUProxy>&& root, WebModelIdentifier identifier, const WebCore::IntSize& renderBufferSize, bool standardDynamicRange)
     : m_backing(identifier)
-    , m_convertToBackingContext(convertToBackingContext)
     , m_root(WTF::move(root))
 #if ENABLE(GPU_PROCESS_MODEL)
     , m_renderBufferSize(renderBufferSize)
