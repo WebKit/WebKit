@@ -44,6 +44,7 @@ CGFloat adjustedFontSize(CGFloat textWidth, UIFont *, CGFloat initialFontSize, c
 - (BOOL)selectFormAccessoryHasCheckedItemAtRow:(long)rowIndex;
 @property (nonatomic, readonly) NSString *selectFormPopoverTitle;
 @property (nonatomic, readonly) NSArray<NSString *> *menuItemTitles;
+@property (nonatomic, readonly) NSArray<NSString *> *menuItemAccessibilityLabels;
 @end
 
 @protocol WKSelectTesting
@@ -52,6 +53,7 @@ CGFloat adjustedFontSize(CGFloat textWidth, UIFont *, CGFloat initialFontSize, c
 - (BOOL)selectFormAccessoryHasCheckedItemAtRow:(long)rowIndex;
 
 - (NSArray<NSString *> *)menuItemTitles;
+- (NSArray<NSString *> *)menuItemAccessibilityLabels;
 @end
 
 #endif // PLATFORM(IOS_FAMILY)

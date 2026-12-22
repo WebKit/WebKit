@@ -660,6 +660,9 @@ static constexpr auto removeLineLimitForChildrenMenuOption = static_cast<UIMenuO
     if (option.isSelected)
         optionAction.get().state = UIMenuElementStateOn;
 
+    if (!option.accessibilityLabel.isEmpty())
+        optionAction.get().accessibilityLabel = option.accessibilityLabel.createNSString().get();
+
     return optionAction.autorelease();
 }
 
@@ -867,6 +870,28 @@ static constexpr auto removeLineLimitForChildrenMenuOption = static_cast<UIMenuO
         }
     }
     return itemTitles;
+#else
+    return nil;
+#endif
+}
+
+- (NSArray<NSString *> *)menuItemAccessibilityLabels
+{
+#if USE(UICONTEXTMENU)
+    NSMutableArray<NSString *> *itemLabels = [NSMutableArray array];
+    auto appendLabel = [&](UIMenuElement *element) {
+        RetainPtr<NSString> label = element.accessibilityLabel ?: element.title;
+        [itemLabels addObject:label.get()];
+    };
+    for (UIMenuElement *menuElement in [_selectMenu children]) {
+        if (RetainPtr menu = dynamic_objc_cast<UIMenu>(menuElement)) {
+            for (UIMenuElement *groupedMenuElement in [menu children])
+                appendLabel(groupedMenuElement);
+            continue;
+        }
+        appendLabel(menuElement);
+    }
+    return itemLabels;
 #else
     return nil;
 #endif

@@ -126,6 +126,13 @@ CGFloat adjustedFontSize(CGFloat textWidth, UIFont *font, CGFloat initialFontSiz
     return nil;
 }
 
+- (NSArray<NSString *> *)menuItemAccessibilityLabels
+{
+    if ([self.control respondsToSelector:@selector(menuItemAccessibilityLabels)])
+        return [id<WKSelectTesting>(self.control) menuItemAccessibilityLabels];
+    return nil;
+}
+
 @end
 
 #endif  // PLATFORM(IOS_FAMILY)

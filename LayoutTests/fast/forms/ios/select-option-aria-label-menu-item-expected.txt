@@ -1,0 +1,12 @@
+This test verifies that the menu items of an opened select menu use the aria-label of their option as their accessibility label, and keep the option text as their title.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS areArraysEqual(titles, ["F", "C", "K", "R"]) is true
+PASS areArraysEqual(accessibilityLabels, ["Fahrenheit", "Celsius", "K", "Rankine"]) is true
+PASS select.value is "C"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

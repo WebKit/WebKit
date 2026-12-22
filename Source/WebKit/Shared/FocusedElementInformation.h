@@ -97,12 +97,13 @@ inline bool isSingleLineInputType(InputType type)
 struct OptionItem {
     OptionItem() = default;
 
-    OptionItem(const String& text, bool isGroup, bool selected, bool disabled, int parentID)
+    OptionItem(const String& text, bool isGroup, bool selected, bool disabled, int parentID, const String& accessibilityLabel = { })
         : text(text)
         , isGroup(isGroup)
         , isSelected(selected)
         , disabled(disabled)
         , parentGroupID(parentID)
+        , accessibilityLabel(accessibilityLabel)
     {
     }
 
@@ -111,6 +112,7 @@ struct OptionItem {
     bool isSelected { false };
     bool disabled { false };
     int parentGroupID { 0 };
+    String accessibilityLabel;
 };
 
 struct FocusedElementInformation {

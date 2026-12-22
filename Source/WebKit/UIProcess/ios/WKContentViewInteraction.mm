@@ -12597,6 +12597,12 @@ static inline WKTextAnimationType toWKTextAnimationType(WebCore::TextAnimationTy
         return @{ userInterfaceItem: @[] };
     }
 
+    if ([userInterfaceItem isEqualToString:@"selectMenuAccessibilityLabels"]) {
+        if (auto *menuItemAccessibilityLabels = [self.selectControl menuItemAccessibilityLabels])
+            return @{ userInterfaceItem: menuItemAccessibilityLabels };
+        return @{ userInterfaceItem: @[] };
+    }
+
     return nil;
 }
 

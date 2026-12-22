@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+</head>
+<body>
+<select id="select" aria-label="Unit">
+    <option aria-label="Fahrenheit">F</option>
+    <option aria-label="  Celsius  ">C</option>
+    <option>K</option>
+    <optgroup label="Other">
+        <option aria-label="Rankine">R</option>
+    </optgroup>
+</select>
+<script>
+jsTestIsAsync = true;
+
+addEventListener("load", async () => {
+    description("This test verifies that the menu items of an opened select menu use the aria-label of their option as their accessibility label, and keep the option text as their title.");
+
+    await UIHelper.activateElement(select);
+
+    titles = await UIHelper.selectMenuItems();
+    shouldBeTrue('areArraysEqual(titles, ["F", "C", "K", "R"])');
+
+    accessibilityLabels = await UIHelper.selectMenuItemAccessibilityLabels();
+    shouldBeTrue('areArraysEqual(accessibilityLabels, ["Fahrenheit", "Celsius", "K", "Rankine"])');
+
+    await UIHelper.selectFormAccessoryPickerRow(1);
+    await UIHelper.waitForContextMenuToHide();
+    shouldBeEqualToString("select.value", "C");
+
+    finishJSTest();
+});
+</script>
+</body>
+</html>

@@ -51,6 +51,7 @@ enum class WebKit::InputType : uint8_t {
     bool isSelected;
     bool disabled;
     int parentGroupID;
+    String accessibilityLabel;
 }
 
 [CustomHeader] struct WebKit::FocusedElementInformation {

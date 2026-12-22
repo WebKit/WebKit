@@ -2537,7 +2537,8 @@ std::optional<FocusedElementInformation> WebPage::focusedElementInformationWitho
                     information.selectOptions.append(OptionItem(emptyString(), true, false, false, parentGroupID));
                 }
 
-                information.selectOptions.append(OptionItem(optionElement->label(), false, optionElement->selected(), optionElement->hasAttributeWithoutSynchronization(WebCore::HTMLNames::disabledAttr), parentGroupID));
+                auto accessibilityLabel = optionElement->attributeWithoutSynchronization(WebCore::HTMLNames::aria_labelAttr).string().trim(isASCIIWhitespace<char16_t>);
+                information.selectOptions.append(OptionItem(optionElement->label(), false, optionElement->selected(), optionElement->hasAttributeWithoutSynchronization(WebCore::HTMLNames::disabledAttr), parentGroupID, accessibilityLabel));
             } else if (RefPtr optGroupElement = dynamicDowncast<HTMLOptGroupElement>(item.get())) {
                 if (selectPickerUsesMenu)
                     parentGroup = optGroupElement;

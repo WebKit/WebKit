@@ -1359,6 +1359,22 @@ window.UIHelper = class UIHelper {
         });
     }
 
+    static selectMenuItemAccessibilityLabels()
+    {
+        return new Promise(resolve => {
+            testRunner.runUIScript(`
+            (function() {
+                if (!uiController.isShowingContextMenu) {
+                    uiController.didShowContextMenuCallback = function() {
+                        uiController.uiScriptComplete(JSON.stringify(uiController.contentsOfUserInterfaceItem('selectMenuAccessibilityLabels')));
+                    };
+                } else {
+                    uiController.uiScriptComplete(JSON.stringify(uiController.contentsOfUserInterfaceItem('selectMenuAccessibilityLabels')));
+                }
+            })();`, result => resolve(JSON.parse(result).selectMenuAccessibilityLabels));
+        });
+    }
+
     static contextMenuItems()
     {
         return new Promise(resolve => {
