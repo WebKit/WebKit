@@ -1,0 +1,68 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../model-element/resources/model-utils.js"></script>
+<script src="resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .face {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 200px;
+        height: 100px;
+        background-color: rgb(220, 70, 50);
+        transform: translateZ(1px) scale3d(4, 4, 4);
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    const host = appendModel(portal, "2x2x2-center.usdz");
+    host.id = "host";
+    host.style.anchorName = "--host";
+    portal.insertAdjacentHTML("beforeend", `<div id="face" class="face" style="position-anchor: --host; position-context: anchor"></div>`);
+
+    await host.ready;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const face = portal.querySelector("#face");
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(face) === host, "the face resolves to the host");
+
+    await waitFor(() => {
+        const rect = face.getBoundingClientRect();
+        return rect.width > 0 && rect.width < 200;
+    }, "position-context: anchor inherits the anchor's fitted scale instead of rendering at 800px page width");
+
+    const fullRect = face.getBoundingClientRect();
+
+    host.style.scale = "0.5 0.5 0.5";
+    await waitFor(() => {
+        const rect = face.getBoundingClientRect();
+        return Math.abs(rect.width / fullRect.width - 0.5) < 0.05;
+    }, "halving the host's CSS scale halves the anchored child's rendered width");
+
+    const halfRect = face.getBoundingClientRect();
+    assert_approx_equals(halfRect.height / fullRect.height, 0.5, 0.05, "halving the host's CSS scale halves the anchored child's rendered height");
+
+    face.style.positionContext = "container";
+    await waitFor(() => face.getBoundingClientRect().width > 700, "switching to position-context: container restores page scale");
+}, "position-context: anchor scales a promoted HTML child with its anchor while position-context: container keeps page scale");
+</script>
+</body>
+</html>

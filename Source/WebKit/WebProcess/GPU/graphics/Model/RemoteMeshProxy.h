@@ -144,6 +144,7 @@ private:
     void setSelectedPortalChild(std::optional<WebCore::NodeIdentifier>) final;
     void updateSelectionOcclusionMaskBuffers(unsigned, unsigned, CompletionHandler<void(Vector<MachSendRight>&&)>&&) final;
     std::optional<WebModel::Float4x4> resolvedPortalTransform() const final;
+    std::optional<WebCore::TransformationMatrix> anchoredPortalChildTransform(WebCore::NodeIdentifier) const final;
 #endif
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(GPU_PROCESS_MODEL)
     std::pair<simd_float4, simd_float4> portalContentCenterAndExtents(const simd_float4x4& transformBeforeAuto) const;

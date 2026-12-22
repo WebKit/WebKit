@@ -760,6 +760,13 @@ void RemoteMeshProxy::updateSelectionOcclusionMaskBuffers(unsigned width, unsign
 }
 
 #if ENABLE(GPU_PROCESS_MODEL)
+static simd_float4x4 anchoredPortalChildFrameInWorld(const PortalChildQuad& quad, const simd_float4x4& entityTransform)
+{
+    simd_float4x4 anchorInStage = static_cast<simd_float4x4>(*quad.anchorStageTransform);
+    anchorInStage.columns[3] = simd_make_float4(simd_make_float3(anchorInStage.columns[3]) / kCSSPixelsPerMeter, 1.f);
+    return simd_mul(entityTransform, anchorInStage);
+}
+
 std::optional<WebModel::Float4x4> RemoteMeshProxy::portalChildQuadTransform(const PortalChildQuad& quad) const
 {
     if (!m_portalTransform || !m_sentEntityTransform || quad.quadRectInChildSpace.isEmpty() || m_viewportWidth <= 0 || m_viewportHeight <= 0)
@@ -778,11 +785,19 @@ std::optional<WebModel::Float4x4> RemoteMeshProxy::portalChildQuadTransform(cons
         simd_make_float4(quadCenter.x(), quadCenter.y(), 0.f, 1.f));
 
     simd_float4x4 childTransform = static_cast<simd_float4x4>(quad.transform);
+    constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+
+    if (quad.anchorStageTransform) {
+        simd_float4x4 frameInWorld = anchoredPortalChildFrameInWorld(quad, entityTransform);
+        simd_float4x4 cssToMeters = simd_diagonal_matrix(simd_make_float4(metersPerPixel, -metersPerPixel, metersPerPixel, 1.f));
+        simd_float4x4 centerChild = matrix_identity_float4x4;
+        centerChild.columns[3] = simd_make_float4(-quad.childSize.width() / 2.f, -quad.childSize.height() / 2.f, 0.f, 1.f);
+        simd_float4x4 quadToWorld = simd_mul(frameInWorld, simd_mul(cssToMeters, simd_mul(centerChild, simd_mul(childTransform, quadToChild))));
+        return WebModel::Float4x4 { simd_mul(simd_inverse(entityTransform), quadToWorld) };
+    }
 
     simd_float4x4 childToPortalContent = matrix_identity_float4x4;
     childToPortalContent.columns[3] = simd_make_float4(quad.childOriginInPortal.x(), quad.childOriginInPortal.y(), 0.f, 1.f);
-
-    constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
 
     simd_float4x4 portalContentToWorld = simd_matrix(
         simd_make_float4(metersPerPixel, 0.f, 0.f, 0.f),
@@ -956,6 +971,39 @@ std::optional<WebModel::Float4x4> RemoteMeshProxy::resolvedPortalTransform() con
 
     return matrix;
 #else
+    return std::nullopt;
+#endif
+}
+
+std::optional<WebCore::TransformationMatrix> RemoteMeshProxy::anchoredPortalChildTransform(WebCore::NodeIdentifier rootNodeID) const
+{
+#if ENABLE(GPU_PROCESS_MODEL)
+    if (!m_portalTransform || !m_sentEntityTransform || m_viewportWidth <= 0 || m_viewportHeight <= 0)
+        return std::nullopt;
+
+    Borrow quads = m_portalChildQuads;
+    auto index = quads->findIf([&](auto& quad) {
+        return quad.rootNodeID == rootNodeID && quad.anchorStageTransform;
+    });
+    if (index == notFound)
+        return std::nullopt;
+
+    auto& quad = quads[index];
+    simd_float4x4 frameInWorld = anchoredPortalChildFrameInWorld(quad, *m_sentEntityTransform);
+
+    constexpr float metersPerPixel = 1.f / kCSSPixelsPerMeter;
+    simd_float4x4 worldToPortal = simd_matrix(
+        simd_make_float4(kCSSPixelsPerMeter, 0.f, 0.f, 0.f),
+        simd_make_float4(0.f, -kCSSPixelsPerMeter, 0.f, 0.f),
+        simd_make_float4(0.f, 0.f, kCSSPixelsPerMeter, 0.f),
+        simd_make_float4(m_viewportWidth / 2.f, m_viewportHeight / 2.f, 0.f, 1.f));
+    simd_float4x4 cssToMeters = simd_diagonal_matrix(simd_make_float4(metersPerPixel, -metersPerPixel, metersPerPixel, 1.f));
+    simd_float4x4 centerChild = matrix_identity_float4x4;
+    centerChild.columns[3] = simd_make_float4(-quad.childSize.width() / 2.f, -quad.childSize.height() / 2.f, 0.f, 1.f);
+
+    return WebCore::TransformationMatrix { simd_mul(worldToPortal, simd_mul(frameInWorld, simd_mul(cssToMeters, centerChild))) };
+#else
+    UNUSED_PARAM(rootNodeID);
     return std::nullopt;
 #endif
 }

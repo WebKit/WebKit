@@ -100,7 +100,7 @@ private:
         bool isPlaying() const { return pauseState == PauseState::Playing; }
 
 #if ENABLE(SPATIAL_PORTAL)
-        WebCore::TransformationMatrix anchorPlacementTransform(const HostedModel& anchor) const;
+        WebCore::TransformationMatrix anchorPlacementTransform(const String& placementName) const;
 #endif
 
         RetainPtr<WKBridgeModelLoader> loader;
@@ -128,6 +128,15 @@ private:
         RefPtr<WebCore::Model> cachedModelSource;
 #endif
     };
+
+#if ENABLE(SPATIAL_PORTAL)
+    struct PromotedChildAnchor {
+        WebCore::NodeIdentifier anchorNode { WTF::HashTraits<WebCore::NodeIdentifier>::emptyValue() };
+        String placement;
+
+        bool operator==(const PromotedChildAnchor&) const = default;
+    };
+#endif
 
     HostedModel& ensureHostedModel(WebCore::NodeIdentifier) LIFETIME_BOUND;
     HostedModel* hostedModel(WebCore::NodeIdentifier);
@@ -252,9 +261,13 @@ private:
     static std::optional<PortalLayerBacking> portalLayerBacking(WebCore::GraphicsLayer*);
     void notifyPortalTransformUpdated();
     void setAnchor(WebCore::NodeIdentifier, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement) final;
+    void setPromotedChildAnchor(WebCore::NodeIdentifier rootNodeID, std::optional<WebCore::NodeIdentifier> anchorNode, const String& placement) final;
+    std::optional<WebCore::TransformationMatrix> anchoredPromotedChildTransform(WebCore::NodeIdentifier rootNodeID) const final;
     bool isAnchoredTo(const HostedModel&, WebCore::NodeIdentifier ancestorNode) const;
+    WebCore::TransformationMatrix hostedModelStageTransform(WebCore::NodeIdentifier) const;
     void pushPortalChildTransform(WebCore::NodeIdentifier);
     void pushAnchoredPortalChildTransforms(WebCore::NodeIdentifier anchorNode);
+    std::optional<WebCore::TransformationMatrix> promotedChildAnchorStageTransform(WebCore::NodeIdentifier anchorNode, const String& placement) const;
 #else
     bool hasPromotedDOMContent() const { return false; }
 #endif
@@ -299,6 +312,7 @@ private:
     WebCore::PortalActionKind m_portalAction { WebCore::PortalActionKind::None };
     Vector<WebCore::PortalPromotedChild> m_portalPromotedChildren;
     Vector<PortalChildQuad> m_portalChildQuads;
+    HashMap<WebCore::NodeIdentifier, PromotedChildAnchor> m_promotedChildAnchors;
     Vector<WebCore::NodeIdentifier> m_displayedPortalChildren;
     Vector<WebCore::NodeIdentifier> m_inFlightPortalChildren;
     WeakPtr<WebCore::GraphicsLayer> m_portalSelectionLayer;

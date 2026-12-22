@@ -2572,13 +2572,13 @@ void ModelProcessModelPlayerProxy::updateAnchoredPortalChildTransforms()
         if (!child.isAttached || !glass)
             continue;
 
-        RetainPtr placementInGlass = adoptNS([allocWKRKEntityInstance() initWithCoreEntity:[child.placementEntity coreEntity]]);
-        [placementInGlass setReferenceEntity:glass.get()];
-        simd_float3 placementScale = [placementInGlass transform].scale;
-        if (simd_reduce_min(simd_abs(placementScale)) <= std::numeric_limits<float>::epsilon())
-            placementScale = simd_make_float3(1, 1, 1);
+        auto* anchor = child.anchorNode ? trackedModel(*child.anchorNode) : nullptr;
+        simd_float3 entityScale = anchor ? anchor->originalEntityScale : simd_make_float3(1, 1, 1);
+        if (simd_reduce_min(simd_abs(entityScale)) <= std::numeric_limits<float>::epsilon())
+            entityScale = simd_make_float3(1, 1, 1);
+        float pixelScale = pointsPerMeter / kCSSPixelsPerMeter;
         [child.groupEntity setTransform:WKEntityTransform({
-            .scale = simd_make_float3(1, 1, 1) / placementScale,
+            .scale = simd_make_float3(pixelScale, pixelScale, pixelScale) / entityScale,
             .rotation = child.correction,
             .translation = simd_make_float3(0, 0, 0)
         })];
