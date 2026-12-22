@@ -1799,6 +1799,7 @@ void FrameLoader::loadURL(FrameLoadRequest&& frameLoadRequest, const String& ref
     action.setIsFromNavigationAPI(frameLoadRequest.isFromNavigationAPI());
     action.setNewFrameOpenerPolicy(frameLoadRequest.newFrameOpenerPolicy());
     auto historyHandling = frameLoadRequest.navigationHistoryBehavior();
+    auto requestedHistoryHandling = historyHandling;
     RefPtr document = m_frame->document();
     if (!isReload(newLoadType)) {
         if (historyHandling == NavigationHistoryBehavior::Auto) {
@@ -1881,16 +1882,20 @@ void FrameLoader::loadURL(FrameLoadRequest&& frameLoadRequest, const String& ref
         });
     }
 
+    // navigation.navigate() with history "push" adds an entry even for the current address.
+    bool isNavigationAPIPush = frameLoadRequest.isFromNavigationAPI() && requestedHistoryHandling == NavigationHistoryBehavior::Push
+        && historyHandling == NavigationHistoryBehavior::Push;
+
     // Must grab this now, since this load may stop the previous load and clear this flag.
     bool isRedirect = m_quickRedirectComing;
-    loadWithNavigationAction(WTF::move(request), WTF::move(action), newLoadType, WTF::move(formSubmission), allowNavigationToInvalidURL, frameLoadRequest.shouldTreatAsContinuingLoad(), ShouldRestoreFromBackForwardCache::No, std::nullopt, [this, protectedThis = Ref { *this }, isRedirect, sameURL, newLoadType, completionHandler = completionHandlerCaller.release()] mutable {
+    loadWithNavigationAction(WTF::move(request), WTF::move(action), newLoadType, WTF::move(formSubmission), allowNavigationToInvalidURL, frameLoadRequest.shouldTreatAsContinuingLoad(), ShouldRestoreFromBackForwardCache::No, std::nullopt, [this, protectedThis = Ref { *this }, isRedirect, sameURL, isNavigationAPIPush, newLoadType, completionHandler = completionHandlerCaller.release()] mutable {
         if (isRedirect) {
             m_quickRedirectComing = false;
             if (auto* provisionalDocumentLoader = m_provisionalDocumentLoader.get())
                 provisionalDocumentLoader->setIsClientRedirect(true);
             else if (auto* policyDocumentLoader = m_policyDocumentLoader.get())
                 policyDocumentLoader->setIsClientRedirect(true);
-        } else if (sameURL && !isReload(newLoadType)) {
+        } else if (sameURL && !isReload(newLoadType) && !isNavigationAPIPush) {
             // Example of this case are sites that reload the same URL with a different cookie
             // driving the generated content, or a master frame with links that drive a target
             // frame, where the user has clicked on the same link repeatedly.
