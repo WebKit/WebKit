@@ -670,48 +670,23 @@ TEST_P(GLSLOutputGLSLVerifyIRUseTest, Basic)
 class GLSLOutputTest_EnsureLoopForwardProgress : public GLSLOutputTest
 {
   protected:
-    // The implementation of EnsureLoopForwardProgress is different for Metal.  It uses a helper
-    // named loopForwardProgress.  Elsewhere, it's implemented with a counter and a break.  The
-    // counter counts up to 2147483647.
+    // EnsureLoopForwardProgress breaks out of the loop when a counter reaches 2147483647.  Match
+    // the comparison, which appears once per loop: the shaders may contain 2147483647 themselves,
+    // and MSL writes the initial value of the counter, INT_MIN, as (-2147483647 - 1).
+    static constexpr char kCounterCheck[] = ">= 2147483647";
     void verifyNoLoopForwardProgress()
     {
-        if (IsMetal())
-        {
-            verifyIsNotInTranslation(GL_FRAGMENT_SHADER, "loopForwardProgress");
-        }
-        else
-        {
-            verifyIsNotInTranslation(GL_FRAGMENT_SHADER, "2147483647");
-        }
+        verifyIsNotInTranslation(GL_FRAGMENT_SHADER, kCounterCheck);
     }
-    void verifyLoopForwardProgress()
-    {
-        if (IsMetal())
-        {
-            verifyIsInTranslation(GL_FRAGMENT_SHADER, "loopForwardProgress");
-        }
-        else
-        {
-            verifyIsInTranslation(GL_FRAGMENT_SHADER, "2147483647");
-        }
-    }
+    void verifyLoopForwardProgress() { verifyIsInTranslation(GL_FRAGMENT_SHADER, kCounterCheck); }
     void verifyLoopForwardProgressCount(uint32_t expect)
     {
-        if (IsMetal())
-        {
-            // One occurrence for defining |loopForwardProgress()|, and a number of calls in the
-            // loop.
-            verifyCountInTranslation(GL_FRAGMENT_SHADER, "loopForwardProgress", expect + 1);
-        }
-        else
-        {
-            verifyCountInTranslation(GL_FRAGMENT_SHADER, "2147483647", expect);
-        }
+        verifyCountInTranslation(GL_FRAGMENT_SHADER, kCounterCheck, expect);
     }
 };
 
-// Test that loopForwardProgress() is not inserted when the for loop is obviously not an infinite
-// loop.
+// Test that the forward progress counter is not added when the for loop is obviously not an
+// infinite loop.
 TEST_P(GLSLOutputTest_EnsureLoopForwardProgress, FiniteBasicFor)
 {
     constexpr char kFS[] = R"(#version 300 es
@@ -722,8 +697,8 @@ void main() {
     verifyNoLoopForwardProgress();
 }
 
-// Test that loopForwardProgress() is not inserted when the for loop is obviously not an infinite
-// loop, where the condition involves read-only variables.
+// Test that the forward progress counter is not added when the for loop is obviously not an
+// infinite loop, where the condition involves read-only variables.
 TEST_P(GLSLOutputTest_EnsureLoopForwardProgress, FiniteForWithReadOnlyComparator)
 {
     // Uniform comparator is read-only and like a constant.
@@ -782,7 +757,7 @@ void main() {
     }
 }
 
-// Test that loopForwardProgress() is inserted when the for loop is an infinite loop.
+// Test that the forward progress counter is added when the for loop is an infinite loop.
 TEST_P(GLSLOutputTest_EnsureLoopForwardProgress, InfiniteFor)
 {
     // Loop counter resets in the loop body
@@ -834,7 +809,7 @@ void main(void) {
     }
 }
 
-// Test that loopForwardProgress() is inserted when nested for loops are infinite loops.
+// Test that the forward progress counter is added when nested for loops are infinite loops.
 TEST_P(GLSLOutputTest_EnsureLoopForwardProgress, InfiniteNestedFor)
 {
     constexpr char kFS[] = R"(#version 300 es
@@ -852,7 +827,7 @@ void main() {
     verifyLoopForwardProgressCount(2);
 }
 
-// Test that loopForwardProgress() is inserted when the loop variable is global.
+// Test that the forward progress counter is added when the loop variable is global.
 TEST_P(GLSLOutputTest_EnsureLoopForwardProgress, InfiniteForWithGlobal)
 {
     constexpr char kFS[] = R"(#version 300 es
@@ -875,7 +850,7 @@ void main() {
     verifyLoopForwardProgressCount(2);
 }
 
-// Test that loopForwardProgress() is not inserted when the for loop is not an infinite loop,
+// Test that the forward progress counter is not added when the for loop is not an infinite loop,
 // testing various tricky loops.
 TEST_P(GLSLOutputTest_EnsureLoopForwardProgress, FiniteFors)
 {
@@ -919,7 +894,7 @@ void main() {
     }
 }
 
-// Test that loopForwardProgress() is inserted when the for loop is an infinite loop,
+// Test that the forward progress counter is added when the for loop is an infinite loop,
 // testing various tricky loops.
 TEST_P(GLSLOutputTest_EnsureLoopForwardProgress, InfiniteFors)
 {
@@ -992,7 +967,7 @@ void main() {
     }
 }
 
-// Test that loopForwardProgress() is inserted in while loops, the translator currently doesn't
+// Test that the forward progress counter is added in while loops, the translator currently doesn't
 // bother trying to figure out if they can be proven finite.
 TEST_P(GLSLOutputTest_EnsureLoopForwardProgress, While)
 {
@@ -1016,8 +991,8 @@ void main() {
     }
 }
 
-// Test that loopForwardProgress() is inserted in do-while loops, the translator currently doesn't
-// bother trying to figure out if they can be proven finite.
+// Test that the forward progress counter is added in do-while loops, the translator currently
+// doesn't bother trying to figure out if they can be proven finite.
 TEST_P(GLSLOutputTest_EnsureLoopForwardProgress, DoWhile)
 {
     const char kShaderPrefix[] = R"(#version 300 es

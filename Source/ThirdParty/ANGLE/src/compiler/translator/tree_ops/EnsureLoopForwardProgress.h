@@ -3,8 +3,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 //
-// EnsureLoopForwardProgress is an AST traverser that ensures that loops are either finite or
-// invoke side-effects.
+// EnsureLoopForwardProgress is an AST traverser that ensures that loops are finite, by breaking
+// out of the loops that it can't prove finite when a counter of the function reaches a limit.
 //
 
 #ifndef COMPILER_TRANSLATOR_TREEOPS_ENSURELOOPFORWARDPROGRESS_H_
@@ -18,17 +18,7 @@ namespace sh
 class TCompiler;
 class TIntermNode;
 
-enum class EnsureLoopForwardProgressMode
-{
-    // Call a function with a volatile variable in the loop
-    Volatile,
-    // Use a counter that is practically infinite and break in the loop
-    Counter,
-};
-
-[[nodiscard]] bool EnsureLoopForwardProgress(TCompiler *compiler,
-                                             TIntermNode *root,
-                                             EnsureLoopForwardProgressMode mode);
+[[nodiscard]] bool EnsureLoopForwardProgress(TCompiler *compiler, TIntermNode *root);
 }  // namespace sh
 
 #endif  // COMPILER_TRANSLATOR_TREEOPS_ENSURELOOPFORWARDPROGRESS_H_

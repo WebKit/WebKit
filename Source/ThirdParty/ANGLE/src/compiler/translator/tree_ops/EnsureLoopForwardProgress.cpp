@@ -3,8 +3,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 //
-// EnsureLoopForwardProgress is an AST traverser that ensures that loops are either finite or
-// invoke side-effects.
+// EnsureLoopForwardProgress is an AST traverser that ensures that loops are finite, by breaking
+// out of the loops that it can't prove finite when a counter of the function reaches a limit.
 //
 
 #include "compiler/translator/tree_ops/EnsureLoopForwardProgress.h"
@@ -248,24 +248,41 @@ LoopInfoStack *LoopInfoStack::findLoopForVariable(const TVariable *variable)
 class EnsureLoopForwardProgressTraverser final : public TLValueTrackingTraverser
 {
   public:
-    EnsureLoopForwardProgressTraverser(TSymbolTable *symbolTable,
-                                       EnsureLoopForwardProgressMode mode);
+    EnsureLoopForwardProgressTraverser(TSymbolTable *symbolTable);
+    bool visitFunctionDefinition(Visit visit, TIntermFunctionDefinition *node) override;
     void visitSymbol(TIntermSymbol *node) override;
     void traverseLoop(TIntermLoop *node) override;
 
   private:
-    void ensureProgressWithVolatile(TIntermLoop *node);
     void ensureProgressWithCounter(TIntermLoop *node);
 
     LoopInfoStack *mLoopInfoStack = nullptr;
-    EnsureLoopForwardProgressMode mMode;
+    // The counter of the function being traversed, declared when the first loop that needs it is
+    // found.
+    const TVariable *mProgressCounter               = nullptr;
+    TIntermDeclaration *mProgressCounterDeclaration = nullptr;
 };
 
-EnsureLoopForwardProgressTraverser::EnsureLoopForwardProgressTraverser(
-    TSymbolTable *symbolTable,
-    EnsureLoopForwardProgressMode mode)
-    : TLValueTrackingTraverser(true, false, false, symbolTable), mMode(mode)
+EnsureLoopForwardProgressTraverser::EnsureLoopForwardProgressTraverser(TSymbolTable *symbolTable)
+    : TLValueTrackingTraverser(true, false, true, symbolTable)
 {}
+
+bool EnsureLoopForwardProgressTraverser::visitFunctionDefinition(Visit visit,
+                                                                 TIntermFunctionDefinition *node)
+{
+    if (visit == PreVisit)
+    {
+        ASSERT(mProgressCounter == nullptr);
+        return true;
+    }
+    if (mProgressCounter != nullptr)
+    {
+        node->getBody()->insertStatement(0, mProgressCounterDeclaration);
+        mProgressCounter            = nullptr;
+        mProgressCounterDeclaration = nullptr;
+    }
+    return true;
+}
 
 void EnsureLoopForwardProgressTraverser::traverseLoop(TIntermLoop *node)
 {
@@ -290,71 +307,53 @@ void EnsureLoopForwardProgressTraverser::traverseLoop(TIntermLoop *node)
 
     if (!loopInfo.isFinite())
     {
-        switch (mMode)
-        {
-            case EnsureLoopForwardProgressMode::Volatile:
-                ensureProgressWithVolatile(node);
-                break;
-            case EnsureLoopForwardProgressMode::Counter:
-                ensureProgressWithCounter(node);
-                break;
-        }
+        ensureProgressWithCounter(node);
     }
     mLoopInfoStack = mLoopInfoStack->getParent();
 }
 
-void EnsureLoopForwardProgressTraverser::ensureProgressWithVolatile(TIntermLoop *node)
-{
-    // Turn the loop into the following:
-    //
-    //     <loop> {
-    //         loopForwardProgress();
-    //         {
-    //             <original body>
-    //         }
-    //     }
-    TIntermBlock *newBody = new TIntermBlock();
-    newBody->appendStatement(CreateBuiltInFunctionCallNode("loopForwardProgress", {}, *mSymbolTable,
-                                                           kESSLInternalBackendBuiltIns));
-    newBody->appendStatement(node->getBody());
-    node->setBody(newBody);
-}
-
 void EnsureLoopForwardProgressTraverser::ensureProgressWithCounter(TIntermLoop *node)
 {
-    // Turn the loop into the following:
+    // Turn the function and the loop into the following:
     //
-    //     highp int progressCounter = INT_MIN;
-    //     <loop> {
-    //         ++progressCounter;
-    //         if (progressCounter == INT_MAX)
-    //         {
-    //             break;
+    //     <function> {
+    //         highp int progressCounter = INT_MIN;
+    //         ...
+    //         <loop> {
+    //             if (progressCounter >= INT_MAX)
+    //             {
+    //                 break;
+    //             }
+    //             ++progressCounter;
+    //             {
+    //                 <original body>
+    //             }
     //         }
-    //         {
-    //             <original body>
-    //         }
+    //         ...
     //     }
     //
-    // A 32-bit counter is sufficient, as 4 billions iterations would most likely times out on the
-    // GPU before it's reached.
-    TIntermDeclaration *declaration = nullptr;
-    const TVariable *progressCounter =
-        DeclareTempVariable(mSymbolTable, CreateIndexNode(std::numeric_limits<int32_t>::min()),
-                            EvqTemporary, &declaration);
-    TIntermSymbol *progressCounterSymbol = new TIntermSymbol(progressCounter);
-
-    insertStatementInParentBlock(declaration);
+    // All loops of the function share the counter, so the loops of the function run about 4
+    // billion iterations in total, which would most likely time out on the GPU before the limit
+    // is reached.  The loop always terminates, so the compiler can't assume that it terminates by
+    // some other means and remove the break.  The counter is incremented after the check, so it
+    // never overflows.
+    if (mProgressCounter == nullptr)
+    {
+        mProgressCounter =
+            DeclareTempVariable(mSymbolTable, CreateIndexNode(std::numeric_limits<int32_t>::min()),
+                                EvqTemporary, &mProgressCounterDeclaration);
+    }
 
     TIntermBlock *ifBody = new TIntermBlock();
     ifBody->appendStatement(new TIntermBranch(EOpBreak, nullptr));
     TIntermBinary *ifCondition =
-        new TIntermBinary(EOpEqual, progressCounterSymbol->deepCopy(),
+        new TIntermBinary(EOpGreaterThanEqual, new TIntermSymbol(mProgressCounter),
                           CreateIndexNode(std::numeric_limits<int32_t>::max()));
 
     TIntermBlock *newBody = new TIntermBlock();
-    newBody->appendStatement(new TIntermUnary(EOpPreIncrement, progressCounterSymbol, nullptr));
     newBody->appendStatement(new TIntermIfElse(ifCondition, ifBody, nullptr));
+    newBody->appendStatement(
+        new TIntermUnary(EOpPreIncrement, new TIntermSymbol(mProgressCounter), nullptr));
     newBody->appendStatement(node->getBody());
     node->setBody(newBody);
 }
@@ -374,11 +373,9 @@ void EnsureLoopForwardProgressTraverser::visitSymbol(TIntermSymbol *node)
 
 }  // namespace
 
-bool EnsureLoopForwardProgress(TCompiler *compiler,
-                               TIntermNode *root,
-                               EnsureLoopForwardProgressMode mode)
+bool EnsureLoopForwardProgress(TCompiler *compiler, TIntermNode *root)
 {
-    EnsureLoopForwardProgressTraverser traverser(&compiler->getSymbolTable(), mode);
+    EnsureLoopForwardProgressTraverser traverser(&compiler->getSymbolTable());
     root->traverse(&traverser);
     return traverser.updateTree(compiler, root);
 }

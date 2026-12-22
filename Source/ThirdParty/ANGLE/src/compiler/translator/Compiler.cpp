@@ -1021,10 +1021,7 @@ bool TCompiler::checkAndSimplifyAST(TIntermBlock *root,
     // Needs to run before SimplifyLoopConditions to be able to detect |for| loops correctly.
     if (compileOptions.ensureLoopForwardProgress)
     {
-        EnsureLoopForwardProgressMode mode = mOutputType == SH_MSL_METAL_OUTPUT
-                                                 ? EnsureLoopForwardProgressMode::Volatile
-                                                 : EnsureLoopForwardProgressMode::Counter;
-        if (!EnsureLoopForwardProgress(this, root, mode))
+        if (!EnsureLoopForwardProgress(this, root))
         {
             return false;
         }
