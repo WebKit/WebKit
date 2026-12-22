@@ -140,8 +140,6 @@ public:
 private:
     Ref<RefCountedFixedVector<FontFamily>> m_families;
     AtomString m_computedLocale;
-    TextSpacingTrim m_textSpacingTrim;
-    TextAutospace m_textAutospace;
     float m_usedZoomFactor { 1.0 };
 
     // Computed CSS value. Independent of rendering issues such as integer rounding, minimum font sizes, and zooming. Used for "em" and "rem" units and CSS inheritance.
@@ -156,6 +154,9 @@ private:
     unsigned m_fontSmoothing : 2; // FontSmoothingMode
     // True if a web page specifies a non-generic font family as the first font family.
     unsigned m_hasAuthorSpecifiedNonGenericPrimaryFont : 1;
+
+    TextSpacingTrim m_textSpacingTrim;
+    TextAutospace m_textAutospace;
 };
 
 inline bool FontCascadeDescription::operator==(const FontCascadeDescription& other) const
@@ -163,15 +164,15 @@ inline bool FontCascadeDescription::operator==(const FontCascadeDescription& oth
     return static_cast<const FontDescription&>(*this) == static_cast<const FontDescription&>(other)
         && arePointingToEqualData(m_families, other.m_families)
         && m_computedLocale == other.m_computedLocale
-        && m_textSpacingTrim == other.m_textSpacingTrim
-        && m_textAutospace == other.m_textAutospace
         && m_usedZoomFactor == other.m_usedZoomFactor
         && m_computedSize == other.m_computedSize
         && m_isAbsoluteSize == other.m_isAbsoluteSize
         && m_kerning == other.m_kerning
         && m_keywordSize == other.m_keywordSize
         && m_fontSmoothing == other.m_fontSmoothing
-        && m_hasAuthorSpecifiedNonGenericPrimaryFont == other.m_hasAuthorSpecifiedNonGenericPrimaryFont;
+        && m_hasAuthorSpecifiedNonGenericPrimaryFont == other.m_hasAuthorSpecifiedNonGenericPrimaryFont
+        && m_textSpacingTrim == other.m_textSpacingTrim
+        && m_textAutospace == other.m_textAutospace;
 }
 
 WTF::TextStream& operator<<(WTF::TextStream&, const FontFamily&);

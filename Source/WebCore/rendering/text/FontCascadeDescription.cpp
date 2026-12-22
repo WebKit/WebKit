@@ -52,11 +52,11 @@ struct SameSizeAsFontCascadeDescription {
     unsigned bitfields2 : 22;
     void* array;
     AtomString string2;
-    TextSpacingTrim textSpacingTrim;
-    TextAutospace textAutospace;
     float zoom;
     float size2;
     unsigned bitfields3 : 10;
+    TextSpacingTrim textSpacingTrim;
+    TextAutospace textAutospace;
 };
 static_assert(sizeof(FontCascadeDescription) == sizeof(SameSizeAsFontCascadeDescription), "FontCascadeDescription should stay small");
 
