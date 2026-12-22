@@ -45,7 +45,12 @@ public:
     unsigned end() const;
     unsigned length() const;
 
+    // Truncated text (see text-overflow) is rendered as its visible part.
+    bool isPartiallyVisible() const { return displayBox().text().isPartiallyVisible(); }
     TextBoxSelectableRange selectableRange() const;
+    std::optional<TextBoxSelectableRange> hiddenRange() const;
+    // The part of the box where the text is rendered: all of it, or the part where the visible part of truncated text is.
+    FloatRect visibleLogicalRectIgnoringInlineDirection() const;
 
     NODELETE const FontCascade& fontCascade() const;
 
@@ -107,6 +112,9 @@ inline TextBoxSelectableRange TextBox::selectableRange() const
 {
     auto& box = displayBox();
     auto& textContent = box.text();
+    // Truncated text is rendered (and selected) as its visible part, without the hyphen, which is at the end of the content.
+    if (textContent.isPartiallyVisible())
+        return { start() + static_cast<unsigned>(textContent.visibleContentStart()), static_cast<unsigned>(textContent.visibleContentLength()) };
     auto extraTrailingLength = [&] -> unsigned {
         if (textContent.hasHyphen())
             return protect(box.style())->hyphenString().length();
@@ -116,10 +124,19 @@ inline TextBoxSelectableRange TextBox::selectableRange() const
         start(),
         length(),
         extraTrailingLength(),
-        box.isLineBreak(),
-        textContent.partiallyVisibleContentLength(),
-        (line().isLeftToRightInlineDirection() ? TextDirection::LTR : TextDirection::RTL) != direction()
+        box.isLineBreak()
     };
+}
+
+inline std::optional<TextBoxSelectableRange> TextBox::hiddenRange() const
+{
+    auto& textContent = displayBox().text();
+    if (!textContent.isPartiallyVisible())
+        return { };
+    auto hiddenLength = length() - static_cast<unsigned>(textContent.visibleContentLength());
+    if (textContent.visibleContentStart())
+        return TextBoxSelectableRange { start(), hiddenLength };
+    return TextBoxSelectableRange { end() - hiddenLength, hiddenLength };
 }
 
 }

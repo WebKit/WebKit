@@ -56,8 +56,12 @@ struct Box {
         bool isAtShapingBoundaryEnd() const { return m_shapingBoundary == ShapingBoundary::End; }
         bool isInsideShapingBoundary() const { return m_shapingBoundary == ShapingBoundary::Inside; }
         bool hasHyphen() const { return m_hasHyphen; }
-        std::optional<size_t> partiallyVisibleContentLength() const;
-        void setPartiallyVisibleContentLength(size_t truncatedLength);
+        // Truncated text (see text-overflow) renders only its visible part, which is either the logically leading or the trailing part of the content.
+        bool isPartiallyVisible() const { return m_isPartiallyVisible; }
+        size_t visibleContentStart() const { return m_isTrailingContentVisible ? length() - visibleContentLength() : 0; }
+        size_t visibleContentLength() const { return m_isPartiallyVisible ? m_adjustedContentToRender.length() : length(); }
+        float visibleContentWidth() const { ASSERT(m_isPartiallyVisible); return m_visibleContentWidth; }
+        void setPartiallyVisibleContent(size_t start, size_t length, float width);
 
     private:
         friend struct Box;
@@ -68,9 +72,10 @@ struct Box {
         unsigned m_start { 0 };
         unsigned m_length { 0 };
         ShapingBoundary m_shapingBoundary { ShapingBoundary::NotApplicable };
-        unsigned m_partiallyVisibleContentLength : 30 { };
-        bool m_hasPartiallyVisibleContentLength : 1 { false };
-        bool m_hasHyphen : 1 { false };
+        bool m_hasHyphen { false };
+        bool m_isPartiallyVisible { false };
+        bool m_isTrailingContentVisible { false };
+        float m_visibleContentWidth { 0 };
     };
 #pragma pack(pop)
 
@@ -338,17 +343,15 @@ inline void Box::removeFromGlyphDisplayListCache()
     }
 }
 
-inline std::optional<size_t> Box::Text::partiallyVisibleContentLength() const
+inline void Box::Text::setPartiallyVisibleContent(size_t start, size_t length, float width)
 {
-    if (!m_hasPartiallyVisibleContentLength)
-        return { };
-    return m_partiallyVisibleContentLength;
-}
-
-inline void Box::Text::setPartiallyVisibleContentLength(size_t truncatedLength)
-{
-    m_partiallyVisibleContentLength = truncatedLength;
-    m_hasPartiallyVisibleContentLength = true;
+    ASSERT(length && length <= this->length());
+    ASSERT(!start || start + length == this->length());
+    // The visible part is what is rendered, without the hyphen, which is at the end of the content.
+    m_adjustedContentToRender = originalContent().substring(start, length).toString();
+    m_isPartiallyVisible = true;
+    m_isTrailingContentVisible = start > 0;
+    m_visibleContentWidth = width;
 }
 
 inline bool operator==(const Box::Text& a, const Box::Text& b)

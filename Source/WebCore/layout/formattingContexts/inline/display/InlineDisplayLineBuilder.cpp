@@ -194,13 +194,14 @@ InlineDisplay::Line InlineDisplayLineBuilder::build(const LineLayoutResult& line
 }
 
 struct VisibleText {
+    size_t start { 0 };
     size_t length { 0 }; // 0 when the text is fully truncated.
-    float width { 0 };
+    float width { 0 }; // The visible part is measured on its own.
 };
 
 // Truncates text (of the given length and width) so that it fits the available width, hiding what overflows at the end edge of the line.
 // That is the logical end of text in the direction of the line, and the logical start of text in the other direction (the visible part is
-// the logically leading or trailing length of the text, respectively).
+// the logically leading or trailing part of the text, respectively).
 // breakWord(availableWidth) returns the logically leading part of the text that fits availableWidth (see TextUtil::breakWord),
 // width(from, to) measures a part of the text, characterLength(position) is the length of the user perceived character at position
 // and lastCharacterLength() is the length of the last user perceived character.
@@ -215,20 +216,20 @@ static VisibleText truncateText(size_t length, float contentWidth, float availab
         // we take a different approach and truncate content the other way around (i.e. ellipsis follows inline direction truncating the beginning of the content).
         // <div dir=rtl>some long content</div>
         // [...ng content]
-        if (!availableWidth) {
-            auto lastLength = lastCharacterLength();
-            return { lastLength, width(length - lastLength, length) };
-        }
+        auto trailingPart = [&](size_t visibleLength) -> VisibleText {
+            return { length - visibleLength, visibleLength, width(length - visibleLength, length) };
+        };
+        if (!availableWidth)
+            return trailingPart(lastCharacterLength());
         auto availableWidthForTruncatedContent = contentWidth - availableWidth;
         auto truncatedSide = breakWord(availableWidthForTruncatedContent);
 
         ASSERT(truncatedSide.length < length);
         auto visibleLength = length - truncatedSide.length;
-        auto visibleWidth = contentWidth - truncatedSide.logicalWidth;
         // TextUtil::breakWord never returns overflowing content (left side) which means the right side is normally wider (by one character) than what we need.
         auto visibleContentOverflows = truncatedSide.logicalWidth < availableWidthForTruncatedContent;
         if (!visibleContentOverflows)
-            return { visibleLength, visibleWidth };
+            return trailingPart(visibleLength);
 
         auto firstVisibleCharacterLength = characterLength(length - visibleLength);
         auto wouldFullyTruncate = firstVisibleCharacterLength >= visibleLength;
@@ -238,16 +239,16 @@ static VisibleText truncateText(size_t length, float contentWidth, float availab
         // Drop the first visible character unless it is the only one.
         if (!wouldFullyTruncate)
             visibleLength -= firstVisibleCharacterLength;
-        return { visibleLength, width(length - visibleLength, length) };
+        return trailingPart(visibleLength);
     }
 
     auto visibleSide = breakWord(availableWidth);
     if (visibleSide.length)
-        return { visibleSide.length, visibleSide.logicalWidth };
+        return { 0, visibleSide.length, visibleSide.logicalWidth };
     if (canFullyTruncate)
         return { };
     auto firstLength = characterLength(0);
-    return { firstLength, width(0, firstLength) };
+    return { 0, firstLength, width(0, firstLength) };
 }
 
 static float truncate(InlineDisplay::Box& displayBox, float contentWidth, float availableWidthForContent, bool canFullyTruncate, bool isLeftToRightInlineDirection)
@@ -276,7 +277,9 @@ static float truncate(InlineDisplay::Box& displayBox, float contentWidth, float 
             displayBox.setIsFullyTruncated();
             return { };
         }
-        textContent.setPartiallyVisibleContentLength(visibleText.length);
+        textContent.setPartiallyVisibleContent(visibleText.start, visibleText.length, visibleText.width);
+        // The visible part is measured without expansion.
+        displayBox.setExpansion({ });
         return visibleText.width;
     }
 
@@ -584,7 +587,7 @@ static StringView visiblePartOfTextRun(StringView text, float textWidth, bool ha
         [&] {
             return TextUtil::lastUserPerceivedCharacterLength(text);
         });
-    return hasLineDirection ? text.left(visibleText.length) : text.right(visibleText.length);
+    return text.substring(visibleText.start, visibleText.length);
 }
 
 static void truncateBlockEllipsisForTextOverflow(InlineDisplay::Line::Ellipsis& blockEllipsis, float hangingWidth, bool isFirstContentOnLine, const InlineDisplay::Line& displayLine, const Style::ComputedStyle& styleForTruncation, const FontCascade& fontCascade)

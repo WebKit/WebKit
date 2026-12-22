@@ -394,17 +394,18 @@ static LayoutRect selectionRectForTextBox(const InlineIterator::TextBox& textBox
 
     auto lineBox = textBox.lineBox();
     auto lineRect = lineExtent == LineExtent::Selection ? LineSelection::logicalRect(lineBox) : lineBox.contentAreaLogicalRectAdjustedForAdjacentLineBoxes();
-    auto selectionRect = LayoutRect { 0, lineRect.y(), textBox.logicalWidth(), lineRect.height() };
+    auto textRect = textBox.visibleLogicalRectIgnoringInlineDirection();
+    auto selectionRect = LayoutRect { 0, lineRect.y(), textRect.width(), lineRect.height() };
 
     auto textRun = textBox.textRun();
     if (clampedStart || clampedEnd != textRun.length())
         textBox.fontCascade().adjustSelectionRectForText(textBox.renderer().canUseSimplifiedTextMeasuring(), textRun, selectionRect, clampedStart, clampedEnd);
 
     if (!textBox.writingMode().isLogicalLeftLineLeft())
-        selectionRect.setX(textBox.logicalWidth() - selectionRect.maxX());
-    selectionRect.move(textBox.logicalLeftIgnoringInlineDirection(), 0);
+        selectionRect.setX(textRect.width() - selectionRect.maxX());
+    selectionRect.move(textRect.x(), 0);
 
-    return snappedSelectionRect(selectionRect, textBox.logicalRightIgnoringInlineDirection(), textBox.writingMode());
+    return snappedSelectionRect(selectionRect, textRect.maxX(), textBox.writingMode());
 }
 
 static unsigned offsetForPositionInRun(const InlineIterator::TextBox& textBox, float x)
@@ -663,16 +664,9 @@ static std::optional<IntRect> ellipsisRectForTextBox(const InlineIterator::TextB
     if (!lineBox.hasEllipsis())
         return { };
 
-    auto selectableRange = textBox.selectableRange();
-    if (!selectableRange.truncation)
-        return { };
-
-    auto ellipsisStartPosition = std::max<unsigned>(start - selectableRange.start, 0);
-    auto ellipsisEndPosition = std::min<unsigned>(end - selectableRange.start, selectableRange.length);
-    // The ellipsis should be considered to be selected if the end of
-    // the selection is past the beginning of the truncation and the
-    // beginning of the selection is before or at the beginning of the truncation.
-    if (ellipsisEndPosition < *selectableRange.truncation && ellipsisStartPosition > *selectableRange.truncation)
+    // The ellipsis stands for the hidden part of truncated text.
+    auto hiddenRange = textBox.hiddenRange();
+    if (!hiddenRange || start > hiddenRange->start + hiddenRange->length || end < hiddenRange->start)
         return { };
 
     return IntRect { lineBox.ellipsisVisualRect(InlineIterator::LineBox::AdjustedForSelection::Yes) };
@@ -746,9 +740,10 @@ static Vector<LayoutRect> characterRects(const InlineIterator::TextBox& run, uns
     }
 
     auto lineRect = run.lineBox().contentAreaLogicalRectAdjustedForAdjacentLineBoxes();
-    auto selectionRect = LayoutRect { run.logicalLeftIgnoringInlineDirection(), lineRect.y(), run.logicalWidth(), lineRect.height() };
+    auto textRect = run.visibleLogicalRectIgnoringInlineDirection();
+    auto selectionRect = LayoutRect { textRect.x(), lineRect.y(), textRect.width(), lineRect.height() };
     return run.fontCascade().characterSelectionRectsForText(run.textRun(), selectionRect, clampedStart, clampedEnd).map([&](auto& characterRect) {
-        return snappedSelectionRect(characterRect, run.logicalRightIgnoringInlineDirection(), run.writingMode());
+        return snappedSelectionRect(characterRect, textRect.maxX(), run.writingMode());
     });
 }
 

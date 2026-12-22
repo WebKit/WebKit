@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: text-overflow: ellipsis truncating text inside a ligature</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#text-overflow">
+<link rel="match" href="text-overflow-ellipsis-ligature-001-ref.html">
+<meta name="assert" content="When text is truncated inside a ligature, the remaining characters are rendered without the hidden ones and the ellipsis follows them.">
+<style>
+@font-face {
+  font-family: ligature-font;
+  src: url('/fonts/GentiumPlus-R.woff');
+}
+div {
+  font: 40px/1 ligature-font;
+  font-kerning: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>
+<!-- "office" has an "ffi" ligature. Only "of" fits before the ellipsis. -->
+<div style="width: 66px">office</div>
+<!-- Only "off" fits before the ellipsis. -->
+<div style="width: 77px">office</div>

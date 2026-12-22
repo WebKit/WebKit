@@ -75,6 +75,20 @@ TextRun TextBox::textRun(TextRunMode mode) const
     return textRun;
 }
 
+FloatRect TextBox::visibleLogicalRectIgnoringInlineDirection() const
+{
+    auto rect = logicalRectIgnoringInlineDirection();
+    auto& textContent = displayBox().text();
+    if (!textContent.isPartiallyVisible())
+        return rect;
+    // The visible part of truncated text is at the line-start edge of the box (see InlineDisplayLineBuilder's truncateOverflowingDisplayBoxes()).
+    auto visibleWidth = textContent.visibleContentWidth();
+    if (!line().isLeftToRightInlineDirection())
+        rect.shiftXEdgeTo(rect.maxX() - visibleWidth);
+    rect.setWidth(visibleWidth);
+    return rect;
+}
+
 TextBoxIterator TextBox::nextTextBox() const
 {
     return std::ranges::next(TextBoxIterator { *this });

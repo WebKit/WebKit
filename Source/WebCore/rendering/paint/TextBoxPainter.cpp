@@ -189,7 +189,7 @@ TextBoxPainter::TextBoxPainter(const LayoutIntegration::InlineContent& inlineCon
     , m_renderer(m_textBox.renderer())
     , m_document(m_renderer->document())
     , m_style(style)
-    , m_logicalRect(m_textBox.isHorizontal() ? m_textBox.blockStartRelativePhysicalRect() : m_textBox.blockStartRelativePhysicalRect().transposedRect())
+    , m_logicalRect(m_textBox.visibleLogicalRectIgnoringInlineDirection())
     , m_paintTextRun(m_textBox.textRun())
     , m_paintInfo(paintInfo)
     , m_selectableRange(m_textBox.selectableRange())
@@ -493,7 +493,7 @@ void TextBoxPainter::paintForegroundAndDecorations()
     }
 
     if (hasDecoration && m_paintInfo.phase != PaintPhase::Selection) {
-        unsigned length = m_selectableRange.truncation.value_or(m_paintTextRun.length());
+        unsigned length = m_paintTextRun.length();
         unsigned selectionStart = 0;
         unsigned selectionEnd = 0;
         if (m_haveSelection)
@@ -1531,8 +1531,8 @@ void TextBoxPainter::paintCompositionUnderline(const CompositionUnderline& under
     float start = 0; // start of line to draw, relative to tx
     float width = m_logicalRect.width(); // how much line to draw
     bool useWholeWidth = true;
-    unsigned paintStart = textBox().start();
-    unsigned paintEnd = textBox().end();
+    unsigned paintStart = m_selectableRange.start;
+    unsigned paintEnd = m_selectableRange.start + m_selectableRange.length;
     if (paintStart <= underline.startOffset) {
         paintStart = underline.startOffset;
         useWholeWidth = false;
@@ -1541,16 +1541,12 @@ void TextBoxPainter::paintCompositionUnderline(const CompositionUnderline& under
         paintEnd = std::min(paintEnd, (unsigned)underline.endOffset);
         useWholeWidth = false;
     }
-    if (m_selectableRange.truncation) {
-        paintEnd = std::min(paintEnd, textBox().start() + *m_selectableRange.truncation);
-        useWholeWidth = false;
-    }
     if (paintEnd <= paintStart)
         return;
     if (!useWholeWidth) {
         float widthBeforeRange;
         float widthAfterRange;
-        width = fontCascade().widthOfTextRange(m_paintTextRun, paintStart - textBox().start(), paintEnd - textBox().start(), widthBeforeRange, widthAfterRange);
+        width = fontCascade().widthOfTextRange(m_paintTextRun, paintStart - m_selectableRange.start, paintEnd - m_selectableRange.start, widthBeforeRange, widthAfterRange);
         start = m_paintTextRun.ltr() ? widthBeforeRange : widthAfterRange;
     }
 
@@ -1745,7 +1741,8 @@ FloatRect TextBoxPainter::computePaintRect(const LayoutPoint& paintOffset)
             localPaintOffset.move(m_logicalRect.height(), m_logicalRect.width());
     }
 
-    auto visualRect = textBox().blockStartRelativePhysicalRect();
+    // Truncated text paints only its visible part (see InlineIterator::TextBox::visibleLogicalRectIgnoringInlineDirection()).
+    auto visualRect = textBox().isHorizontal() ? m_logicalRect : m_logicalRect.transposedRect();
     textBox().formattingContextRoot().blockStartRelativeToPhysical(visualRect);
 
     auto boxOrigin = visualRect.location();
@@ -1771,7 +1768,7 @@ FloatRect calculateDocumentMarkerBounds(const InlineIterator::TextBoxIterator& t
         return selectionRect;
     }
 
-    return FloatRect(0, y, textBox->logicalWidth(), height);
+    return FloatRect(0, y, textBox->visibleLogicalRectIgnoringInlineDirection().width(), height);
 }
 
 bool TextBoxPainter::computeHaveSelection() const

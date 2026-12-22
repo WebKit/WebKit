@@ -141,15 +141,20 @@ RenderObject::HighlightState LineBox::ellipsisSelectionState() const
         return RenderObject::HighlightState::None;
 
     auto text = downcast<TextBox>(*lastLeafBox);
-    if (text.selectionState() == RenderObject::HighlightState::None)
+    // The ellipsis stands for the hidden part of truncated text, so it is selected when the selection reaches the hidden part.
+    auto hiddenRange = text.hiddenRange();
+    if (!hiddenRange)
         return RenderObject::HighlightState::None;
 
-    auto selectionRange = text.selectableRange();
-    if (!selectionRange.truncation)
+    auto& selection = formattingContextRoot().view().selection();
+    CheckedRef renderer = text.renderer();
+    auto textRange = TextBoxSelectableRange { text.start(), text.length() };
+    if (selection.highlightStateForTextBox(renderer, textRange) == RenderObject::HighlightState::None)
         return RenderObject::HighlightState::None;
 
-    auto [selectionStart, selectionEnd] = formattingContextRoot().view().selection().rangeForTextBox(protect(text.renderer()), selectionRange);
-    return selectionStart <= *selectionRange.truncation && selectionEnd >= *selectionRange.truncation ? RenderObject::HighlightState::Inside : RenderObject::HighlightState::None;
+    auto [selectionStart, selectionEnd] = selection.rangeForTextBox(renderer, textRange);
+    auto hiddenStart = hiddenRange->start - text.start();
+    return selectionStart <= hiddenStart + hiddenRange->length && selectionEnd >= hiddenStart ? RenderObject::HighlightState::Inside : RenderObject::HighlightState::None;
 }
 
 LeafBoxIterator LineBox::blockLevelBox() const
