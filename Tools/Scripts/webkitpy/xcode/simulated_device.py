@@ -36,7 +36,7 @@ from webkitpy.common.system.systemhost import SystemHost
 from webkitpy.port.config import apple_additions
 from webkitpy.port.device import Device
 from webkitpy.xcode.device_type import DeviceType
-from webkitpy.xcode.simulator_daemons import disabled_launchd_jobs, quiet_logging_preferences
+from webkitpy.xcode.simulator_daemons import disabled_launchd_jobs, keyboard_preferences, quiet_logging_preferences
 
 try:
     from plistlib import load as readPlist
@@ -86,9 +86,10 @@ class SimulatedDeviceManager(object):
     # DeviceHub ignores -PasteboardAutomaticSync and reads pasteboardSyncEnabled, on by default, from a dictionary named by
     # each device's UDID. Only a property list boolean counts.
     SIMULATOR_UI_APPS = (
-        ('../Applications/DeviceHub.app', [], {'pasteboardSyncEnabled': False}, 'DeviceHub'),  # Xcode 27 and later
-        ('Applications/Simulator.app', ['-PasteboardAutomaticSync', '0'], {}, 'Simulator'),  # Xcode 26 and earlier
+        ('../Applications/DeviceHub.app', [], {'pasteboardSyncEnabled': False}, 'DeviceHub', False),  # Xcode 27 and later
+        ('Applications/Simulator.app', ['-PasteboardAutomaticSync', '0', '-EnableKeyboardSync', 'NO'], {}, 'Simulator', True),  # Xcode 26 and earlier
     )
+    SIMULATOR_UI_EXIT_TIMEOUT = 10
 
     launchd_state_path = '/private/var/tmp/com.apple.CoreSimulator.SimDevice.{}'
     _device_identifier_to_name = {}
@@ -324,6 +325,7 @@ class SimulatedDeviceManager(object):
             if device.platform_device.name == name and device.platform_device.device_type == device_type:
                 device.platform_device.managed_by_script = True
                 device.platform_device.write_quiet_logging_preferences()
+                device.platform_device.write_keyboard_preferences()
                 return device
         return None
 
@@ -470,30 +472,50 @@ class SimulatedDeviceManager(object):
     def _find_simulator_ui_app(cls, host):
         """Locates the application belonging to the active Xcode which can display booted simulators.
 
-        Returns a (path, launch arguments, settings for each device, process name) tuple, or None if the active Xcode
-        ships no such application or the active developer directory cannot be determined."""
+        Returns a (path, launch arguments, settings for each device, process name, whether to restart a running instance) tuple,
+        or None if the active Xcode ships no such application or the active developer directory cannot be determined."""
         try:
             developer_dir = host.executive.run_command(['xcode-select', '--print-path']).rstrip()
         except (OSError, ScriptError) as error:
             _log.warning(u'Could not determine the active developer directory, continuing without a simulator UI: {}'.format(error))
             return None
 
-        for relative_path, arguments, device_settings, process_name in cls.SIMULATOR_UI_APPS:
+        for relative_path, arguments, device_settings, process_name, restart_if_running in cls.SIMULATOR_UI_APPS:
             path = host.filesystem.normpath(host.filesystem.join(developer_dir, relative_path))
             if host.filesystem.isdir(path):
-                return path, arguments, device_settings, process_name
+                return path, arguments, device_settings, process_name, restart_if_running
 
         _log.warning(u'No simulator UI application found in {}, continuing without one'.format(developer_dir))
         return None
+
+    @staticmethod
+    def _is_process_running(host, process_name):
+        return host.executive.run_command(['killall', '-0', process_name], return_exit_code=True) == 0
+
+    @classmethod
+    def _stop_simulator_ui_to_relaunch(cls, host):
+        found = cls._find_simulator_ui_app(host)
+        if not found:
+            return
+        _, _, _, process_name, restart_if_running = found
+        if not restart_if_running or not cls._is_process_running(host, process_name):
+            return
+
+        # Kill rather than quit, since quitting Simulator.app shuts down every booted device.
+        _log.debug(u'Stopping {} so it is relaunched with its launch arguments'.format(process_name))
+        host.executive.run_command(['killall', '-9', process_name], return_exit_code=True)
+        deadline = time.time() + cls.SIMULATOR_UI_EXIT_TIMEOUT
+        while cls._is_process_running(host, process_name) and time.time() < deadline:
+            time.sleep(0.1)
 
     @classmethod
     def _launch_simulator_ui(cls, host, udids):
         found = cls._find_simulator_ui_app(host)
         if not found:
             return
-        path, arguments, device_settings, process_name = found
+        path, arguments, device_settings, process_name, _ = found
 
-        if host.executive.run_command(['killall', '-0', process_name], return_exit_code=True) == 0:
+        if cls._is_process_running(host, process_name):
             _log.debug(u'{} is already running'.format(process_name))
             return
 
@@ -535,6 +557,10 @@ class SimulatedDeviceManager(object):
         udids = udids or []
         if type(udids) is str:
             udids = udids.split(',')
+
+        # A Simulator.app that is running while a device boots resets the device's keyboard, so stop it before booting.
+        if simulator_ui:
+            cls._stop_simulator_ui_to_relaunch(host)
 
         # Check for running simulators.
         deferred_booted_devices = []
@@ -713,6 +739,20 @@ class SimulatedDevice(object):
             _log.debug(u'Wrote the logging configuration for {}'.format(self.udid))
         except OSError as error:
             _log.warning(u'Could not write the logging configuration for {}: {}'.format(self.udid, error))
+
+    def write_keyboard_preferences(self):
+        """Makes WebKitTestRunner's keyboard the current one from the device's first boot, keeping the other keys `simctl create` wrote."""
+        directory = self.filesystem.join(self.filesystem.expanduser(SimulatedDeviceManager.simulator_device_path), self.udid, 'data', 'Library', 'Preferences')
+        try:
+            self.filesystem.maybe_make_directory(directory)
+            for name, preferences in keyboard_preferences().items():
+                path = self.filesystem.join(directory, name)
+                contents = plistlib.loads(self.filesystem.read_binary_file(path)) if self.filesystem.exists(path) else {}
+                contents.update(preferences)
+                self.filesystem.write_binary_file(path, plistlib.dumps(contents))
+            _log.debug(u'Wrote the keyboard preferences for {}'.format(self.udid))
+        except (OSError, plistlib.InvalidFileException) as error:
+            _log.warning(u'Could not write the keyboard preferences for {}: {}'.format(self.udid, error))
 
     def state(self, force_update=False):
         # Don't allow state to get stale

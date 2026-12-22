@@ -652,6 +652,7 @@ void TestController::restoreDefaultKeyboardInputModeIfNeeded()
     // or upon attaching a hardware keyboard, which makes UIKit pick an input mode that matches the hardware keyboard), or by the
     // simulator host setting the keyboard language. The latter can happen in the middle of a test, so this is also called right
     // before synthesizing key events.
+    // Keep this identifier in sync with KEYBOARD_INPUT_MODE in webkitpy, which makes it current on the simulators it creates.
     static NeverDestroyed<RetainPtr<UIKeyboardInputMode>> defaultKeyboardInputMode = [UIKeyboardInputMode keyboardInputModeWithIdentifier:@"en_US@sw=QWERTY;hw=US"];
     RetainPtr<UIKeyboardInputModeController> inputModeController = [UIKeyboardInputModeController sharedInputModeController];
     RetainPtr<NSString> currentIdentifier = [inputModeController currentInputMode].identifier;
