@@ -2367,6 +2367,7 @@ NODELETE static bool shouldCacheElementName(ElementName name)
     case ElementName::HTML_h4:
     case ElementName::HTML_h5:
     case ElementName::HTML_h6:
+    case ElementName::HTML_img:
     case ElementName::HTML_ins:
     case ElementName::HTML_th:
     case ElementName::HTML_time:

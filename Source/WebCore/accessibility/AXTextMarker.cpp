@@ -2112,6 +2112,10 @@ RefPtr<AXIsolatedObject> findObjectWithRuns(AXIsolatedObject& start, AXDirection
     // rendering its value) would emit text TextIterator never emits, so document text walks stop at
     // that boundary. Traversals within a shadow tree are unaffected.
     auto canDescendFrom = [&] (const AXCoreObject& object, const AXCoreObject& child) {
+        // An element with role="img" has presentational children, so it's a single stop in the text, represented by
+        // its object replacement character. The text inside native images (e.g. from an image overlay) is still emitted.
+        if (object.isImage() && object.isReplacedElementForTextEmission() && !object.hasElementName(ElementName::HTML_img))
+            return false;
         if (enterUserAgentShadowContent == EnterUserAgentShadowContent::Yes)
             return true;
         return !child.isInUserAgentShadowTree() || object.isInUserAgentShadowTree();

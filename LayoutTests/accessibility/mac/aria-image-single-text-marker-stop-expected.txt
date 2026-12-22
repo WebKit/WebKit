@@ -1,0 +1,14 @@
+This test ensures that an element with role=img is a single stop when moving through text by character, even when it contains text.
+
+editable: "Hi ￼Alice Bob end" (length 17)
+editable by character: [H][i][ ][￼A][l][i][c][e][ B][o][b][ ][e][n][d]
+images: "x ￼
+SV
+ y ￼ z" (length 13)
+images by character: [x][ ][￼
+][S][V][ ][y][ ][￼][ ][z]
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

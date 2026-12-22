@@ -1,0 +1,44 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<div id="editable" contenteditable="true">Hi <span contenteditable="false" role="img" aria-label="Alice Smith">Alice</span> <span contenteditable="false">Bob</span> end</div>
+<p id="images">x <svg role="img" aria-label="Shape" width="20" height="20"><text x="0" y="15">SV</text></svg> y <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Picture" width="5" height="5"> z</p>
+</div>
+
+<script>
+var output = "This test ensures that an element with role=img is a single stop when moving through text by character, even when it contains text.\n\n";
+
+function characters(id) {
+    const element = accessibilityController.accessibleElementById(id);
+    const range = element.textMarkerRangeForElement(element);
+    const end = element.endTextMarkerForTextMarkerRange(range);
+    let marker = element.startTextMarkerForTextMarkerRange(range);
+    let result = "";
+    for (let i = 0; i < 40; i++) {
+        const next = element.nextTextMarker(marker);
+        if (!next)
+            break;
+        result += "[" + element.stringForTextMarkerRange(element.textMarkerRangeForMarkers(marker, next)).replace(/￼/g, "<obj>") + "]";
+        if (!element.textMarkerRangeLength(element.textMarkerRangeForMarkers(next, end)))
+            break;
+        marker = next;
+    }
+    const whole = element.stringForTextMarkerRange(range).replace(/￼/g, "<obj>");
+    return `${id}: "${whole}" (length ${element.textMarkerRangeLength(range)})\n${id} by character: ${result}\n`;
+}
+
+if (window.accessibilityController) {
+    output += characters("editable");
+    output += characters("images");
+    document.getElementById("content").style.display = "none";
+    debug(output);
+}
+</script>
+</body>
+</html>
