@@ -292,13 +292,31 @@ Ref<FrameState> WebBackForwardListFrameItem::copyFrameStateWithChildrenForProces
         // No process hosts it any more, so only a process hosting the site that saved the state gets it back.
         if (!frame)
             return m_parent && m_frameState->hostingSite && processHostsSite(process, protect(page.browsingContextGroup()), *m_frameState->hostingSite);
-        return frame->page() == &page && (&frame->process() == &process || &frame->provisionalLoadProcess() == &process);
+        if (frame->page() != &page || (&frame->process() != &process && &frame->provisionalLoadProcess() != &process))
+            return false;
+        // The frame may have navigated to another site since. Only give that site's process the identifiers, so a
+        // compromised process can't read this item's form data or history state.
+        return !m_parent || !protect(page.preferences())->siteIsolationEnabled() || canSendFrameStateToProcess(page, process);
     }();
 
     Ref frameState = processHostsFrame ? copyFrameState() : m_frameState->copyIdentifiersOnly();
     for (Ref child : borrow(m_children))
         frameState->children.append(child->copyFrameStateWithChildrenForProcess(page, process));
     return frameState;
+}
+
+bool WebBackForwardListFrameItem::canSendFrameStateToProcess(WebPageProxy& page, WebProcessProxy& process) const
+{
+    if (auto& hostingSite = m_frameState->hostingSite)
+        return processHostsSite(process, protect(page.browsingContextGroup()), *hostingSite);
+
+    Site urlSite { URL { m_frameState->urlString.impl() } };
+    if (urlSite.isEmpty())
+        return true;
+
+    // Session state doesn't store the hosting site, so take the site of the
+    // URL of an item restored from a session.
+    return m_frameState->wasRestoredFromSession && processHostsSite(process, protect(page.browsingContextGroup()), urlSite);
 }
 
 bool WebBackForwardListFrameItem::sharesAncestor(WebBackForwardListFrameItem& frameItem) const

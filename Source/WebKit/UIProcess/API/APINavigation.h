@@ -273,8 +273,8 @@ public:
     void setIsEnhancedSecurityLinkForCurrentSite(bool isEnhancedSecurityLink) { m_isEnhancedSecurityLinkForCurrentSite = isEnhancedSecurityLink; }
     bool isEnhancedSecurityLinkForCurrentSite() const { return m_isEnhancedSecurityLinkForCurrentSite; }
 
-    WebKit::FrameState* backForwardFrameState() const LIFETIME_BOUND { return m_backForwardFrameState.get(); }
-    void setBackForwardFrameState(RefPtr<WebKit::FrameState>&& frameState) { m_backForwardFrameState = WTF::move(frameState); }
+    WebKit::FrameState* backForwardFrameState(WebCore::FrameIdentifier frameID) const LIFETIME_BOUND { return m_backForwardFrameStates.get(frameID); }
+    void setBackForwardFrameState(WebCore::FrameIdentifier frameID, Ref<WebKit::FrameState>&& frameState) { m_backForwardFrameStates.set(frameID, WTF::move(frameState)); }
 
     std::optional<WebCore::ProcessIdentifier> backForwardCacheMainFrameProcessIdentifier() const { return m_backForwardCacheMainFrameProcessIdentifier; }
     void setBackForwardCacheMainFrameProcessIdentifier(WebCore::ProcessIdentifier identifier) { m_backForwardCacheMainFrameProcessIdentifier = identifier; }
@@ -347,7 +347,7 @@ private:
     RefPtr<WebKit::BrowsingWarning> m_safeBrowsingWarning;
     ListHashSet<size_t> m_ongoingSafeBrowsingChecks;
     Vector<Function<void()>> m_safeBrowsingCheckCompletionCallbacks;
-    RefPtr<WebKit::FrameState> m_backForwardFrameState;
+    HashMap<WebCore::FrameIdentifier, Ref<WebKit::FrameState>> m_backForwardFrameStates;
     std::optional<WebCore::ProcessIdentifier> m_backForwardCacheMainFrameProcessIdentifier;
 };
 

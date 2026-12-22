@@ -56,6 +56,7 @@ public:
     Ref<FrameState> copyFrameStateWithChildren();
     Ref<FrameState> copyFrameStateForReplacingDocument(const URL&);
     Ref<FrameState> copyFrameStateWithChildrenForProcess(WebPageProxy&, WebProcessProxy&);
+    bool canSendFrameStateToProcess(WebPageProxy&, WebProcessProxy&) const;
 
     NODELETE std::optional<WebCore::FrameIdentifier> frameID() const;
     WebCore::BackForwardFrameItemIdentifier identifier() const { return m_identifier; }

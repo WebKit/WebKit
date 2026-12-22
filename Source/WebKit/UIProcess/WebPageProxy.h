@@ -3485,7 +3485,7 @@ private:
 
     bool dispatchPerFrameTraversals(WebBackForwardListFrameItem& fromFrame, WebBackForwardListFrameItem& toFrame, WebCore::NavigationIdentifier, WebCore::FrameLoadType, WebCore::ShouldRestoreFromBackForwardCache, const WebCore::PublicSuffix&, WTF::CallbackAggregator&);
     bool dispatchChildFrameTraversals(WebBackForwardListFrameItem& fromFrame, WebBackForwardListFrameItem& toFrame, WebCore::NavigationIdentifier, WebCore::FrameLoadType, WebCore::ShouldRestoreFromBackForwardCache, const WebCore::PublicSuffix&, WTF::CallbackAggregator&);
-    bool sendGoToBackForwardItemForFrame(WebBackForwardListFrameItem& targetFrame, WebCore::NavigationIdentifier, WebCore::FrameLoadType, WebCore::ShouldRestoreFromBackForwardCache, const WebCore::PublicSuffix&, WTF::CallbackAggregator&, CompletionHandler<void(bool)>&& = [](bool) { });
+    bool sendGoToBackForwardItemForFrame(WebBackForwardListFrameItem& targetFrame, WebCore::NavigationIdentifier, WebCore::FrameLoadType, WebCore::ShouldRestoreFromBackForwardCache, const WebCore::PublicSuffix&, WTF::CallbackAggregator&, std::optional<WebCore::FrameIdentifier> frameIDForRestoredItem = std::nullopt, CompletionHandler<void(bool)>&& = [](bool) { });
     Ref<WebBackForwardListFrameItem> frameItemForLegacyTraversalRouting(WebBackForwardListItem& targetItem, ASCIILiteral logTag);
     void restoreBackForwardListCurrentItemAfterCanceledTraversal(API::Navigation&);
 
@@ -4271,9 +4271,9 @@ private:
     void cancelPendingAlternateHTMLLoad();
     bool isAlternateHTMLNavigationForFailingProvisionalLoad(std::optional<WebCore::NavigationIdentifier>, const WebProcessProxy&) const;
 
-    Ref<WebProcessProxy> processForTheFrameItem(WebBackForwardListFrameItem&) const;
+    Ref<WebProcessProxy> processForTheFrameItem(WebBackForwardListFrameItem&, std::optional<WebCore::FrameIdentifier> frameIDForRestoredItem = std::nullopt) const;
     Ref<FrameState> copyFrameStateForBackForwardNavigation(WebBackForwardListFrameItem&, WebProcessProxy&) const;
-    RefPtr<WebProcessProxy> frameProcessForNonCachedBackForwardNavigation(WebBackForwardListFrameItem&) const;
+    RefPtr<WebProcessProxy> frameProcessForNonCachedBackForwardNavigation(WebBackForwardListFrameItem&, std::optional<WebCore::FrameIdentifier> frameIDForRestoredItem = std::nullopt) const;
 
     void setClientNavigationActivity(API::Navigation&);
 

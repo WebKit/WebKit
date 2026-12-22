@@ -4045,4 +4045,259 @@ TEST(SiteIsolation, SameDocumentNavigationKeepsNestedIframeInAboutBlankIframe)
     testSameDocumentNavigationKeepsNestedIframeInAboutBlankIframe(true);
 }
 
+TEST(SiteIsolation, GoBackAfterPersistedSessionRestoreDoesNotNavigateIframeThatDidNotLoadRestoredItem)
+{
+    unsigned mainRequestCount = 0;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (1) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            if (HTTPServer::parsePath(request) == "/main"_s) {
+                auto mainHTML = mainRequestCount++ ? "<body><script>"
+                    "let iframe = document.createElement('iframe');"
+                    "iframe.src = 'https://apple.com/a';"
+                    "document.body.appendChild(iframe);"
+                    "iframe.src = 'https://apple.com/b';"
+                    "</script></body>"_s : "<iframe src='https://webkit.org/a'></iframe>"_s;
+                co_await connection.awaitableSend(HTTPResponse(mainHTML).serialize());
+                continue;
+            }
+            co_await connection.awaitableSend(HTTPResponse("<script>alert(location.href)</script>"_s).serialize());
+        }
+    }, HTTPServer::Protocol::HttpsProxy);
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [configuration setProcessPool:processPoolWithBackForwardCacheDisabled().get()];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ("https://webkit.org/a", [webView _test_waitForAlert]);
+    [webView evaluateJavaScript:@"location.href = 'https://webkit.org/b'" inFrame:[webView firstChildFrame] completionHandler:nil];
+    EXPECT_WK_STREQ("https://webkit.org/b", [webView _test_waitForAlert]);
+
+    RetainPtr persistedSessionState = adoptNS([[_WKSessionState alloc] initWithData:[[webView _sessionState] data]]);
+    auto [newWebView, newNavigationDelegate] = siteIsolatedViewAndDelegate(configuration);
+    [newWebView _restoreSessionState:persistedSessionState.get() andNavigate:YES];
+    EXPECT_WK_STREQ("https://apple.com/b", [newWebView _test_waitForAlert]);
+
+    [newWebView goBack];
+    Util::runFor(0.5_s);
+    EXPECT_WK_STREQ("https://apple.com/b", [newWebView objectByEvaluatingJavaScript:@"location.href" inFrame:[newWebView firstChildFrame]]);
+}
+
+TEST(SiteIsolation, GoBackInEachOfTwoCrossSiteIframesAfterPersistedSessionRestore)
+{
+    HTTPServer server({
+        // The second iframe is added once the first has loaded, so that their alerts don't race.
+        { "/main"_s, { "<iframe src='https://webkit.org/s1' onload=\"if (!window.added) { window.added = true; let iframe = document.createElement('iframe'); iframe.src = 'https://apple.com/t1'; document.body.appendChild(iframe); }\"></iframe>"_s } },
+        { "/s1"_s, { "<script>alert(location.href)</script>"_s } },
+        { "/s2"_s, { "<script>alert(location.href)</script>"_s } },
+        { "/t1"_s, { "<script>alert(location.href)</script>"_s } },
+        { "/t2"_s, { "<script>alert(location.href)</script>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+    // An iframe navigation before the main page finishes loading replaces the current item, so wait for the main page.
+    __block bool finishedLoadingMainPage = false;
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finishedLoadingMainPage = true;
+    };
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ("https://webkit.org/s1", [webView _test_waitForAlert]);
+    EXPECT_WK_STREQ("https://apple.com/t1", [webView _test_waitForAlert]);
+    Util::run(&finishedLoadingMainPage);
+    navigationDelegate.get().didFinishNavigation = nil;
+
+    [webView evaluateJavaScript:@"location.href = 'https://webkit.org/s2'" inFrame:[webView mainFrame].childFrames[0].info completionHandler:nil];
+    EXPECT_WK_STREQ("https://webkit.org/s2", [webView _test_waitForAlert]);
+    [webView evaluateJavaScript:@"location.href = 'https://apple.com/t2'" inFrame:[webView mainFrame].childFrames[1].info completionHandler:nil];
+    EXPECT_WK_STREQ("https://apple.com/t2", [webView _test_waitForAlert]);
+
+    RetainPtr persistedSessionState = adoptNS([[_WKSessionState alloc] initWithData:[[webView _sessionState] data]]);
+    auto [newWebView, newNavigationDelegate] = siteIsolatedViewAndDelegate(server);
+    [newWebView _restoreSessionState:persistedSessionState.get() andNavigate:YES];
+    EXPECT_WK_STREQ("https://webkit.org/s2", [newWebView _test_waitForAlert]);
+    EXPECT_WK_STREQ("https://apple.com/t2", [newWebView _test_waitForAlert]);
+
+    [newWebView goBack];
+    EXPECT_WK_STREQ("https://apple.com/t1", [newWebView _test_waitForAlert]);
+    EXPECT_WK_STREQ("https://apple.com/t1", [newWebView objectByEvaluatingJavaScript:@"location.href" inFrame:[newWebView mainFrame].childFrames[1].info]);
+    [newWebView goBack];
+    EXPECT_WK_STREQ("https://webkit.org/s1", [newWebView _test_waitForAlert]);
+    EXPECT_WK_STREQ("https://webkit.org/s1", [newWebView objectByEvaluatingJavaScript:@"location.href" inFrame:[newWebView mainFrame].childFrames[0].info]);
+    [newWebView goForward];
+    EXPECT_WK_STREQ("https://webkit.org/s2", [newWebView _test_waitForAlert]);
+    [newWebView goForward];
+    EXPECT_WK_STREQ("https://apple.com/t2", [newWebView _test_waitForAlert]);
+}
+
+#if ENABLE(IPC_TESTING_API)
+
+// Records "secret" or "item" for each GoToBackForwardItem message that the process receives.
+static NSString *recordGoToBackForwardItemMessagesScript(NSString *secret)
+{
+    return [NSString stringWithFormat:@"window.receivedItems = [];"
+        "IPC.addIncomingMessageListener('UI', message => {"
+        "    if (message.name != IPC.messages.WebPage_GoToBackForwardItem.name)"
+        "        return;"
+        "    const bytes = new Uint8Array(message.buffer);"
+        "    const texts = [new TextDecoder('latin1').decode(bytes), new TextDecoder('utf-16le').decode(bytes), new TextDecoder('utf-16le').decode(bytes.subarray(1))];"
+        "    window.receivedItems.push(texts.some(text => text.includes('%@')) ? 'secret' : 'item');"
+        "});", secret];
+}
+
+static RetainPtr<WKWebViewConfiguration> configurationForRecordingGoToBackForwardItemMessages(HTTPServer& server)
+{
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    setFeatureEnabled(configuration.get(), @"IPCTestingAPIEnabled", true);
+    // Without this, the webkit.org and example.org iframes would share one process.
+    setFeatureEnabled(configuration.get(), @"SiteIsolationSharedProcessEnabled", false);
+    return configuration;
+}
+
+TEST(SiteIsolation, GoBackInCrossSiteIframeDoesNotSendFrameStateToProcessOfOtherSite)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/secret'></iframe>"_s } },
+        { "/secret"_s, { "<script>history.replaceState('webkit-secret', ''); alert(location.href)</script>"_s } },
+        { "/other"_s, { "<script>alert(location.href)</script>"_s } },
+        { "/listener"_s, { "<script>alert(location.href)</script>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configurationForRecordingGoToBackForwardItemMessages(server));
+
+    // An iframe navigation before the main page finishes loading replaces the current item, so wait for the main page.
+    __block bool finishedLoadingMainPage = false;
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finishedLoadingMainPage = true;
+    };
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ("https://webkit.org/secret", [webView _test_waitForAlert]);
+    Util::run(&finishedLoadingMainPage);
+    navigationDelegate.get().didFinishNavigation = nil;
+
+    // The listener iframe shares the process of example.org with the first iframe once that has navigated there.
+    [webView evaluateJavaScript:@"{ let iframe = document.createElement('iframe'); iframe.src = 'https://example.org/listener'; document.body.appendChild(iframe); }" completionHandler:nil];
+    EXPECT_WK_STREQ("https://example.org/listener", [webView _test_waitForAlert]);
+    RetainPtr<WKFrameInfo> listenerFrame = [webView mainFrame].childFrames[1].info;
+    [webView objectByEvaluatingJavaScript:recordGoToBackForwardItemMessagesScript(@"webkit-secret") inFrame:listenerFrame.get()];
+
+    [webView evaluateJavaScript:@"location.href = 'https://example.org/other'" inFrame:[webView firstChildFrame] completionHandler:nil];
+    EXPECT_WK_STREQ("https://example.org/other", [webView _test_waitForAlert]);
+
+    [webView goBack];
+    EXPECT_WK_STREQ("https://webkit.org/secret", [webView _test_waitForAlert]);
+    EXPECT_WK_STREQ("item", [webView objectByEvaluatingJavaScript:@"window.receivedItems.join()" inFrame:listenerFrame.get()]);
+}
+
+TEST(SiteIsolation, GoBackInCrossSiteIframeAfterPersistedSessionRestoreDoesNotSendFrameStateToProcessOfOtherSite)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/secret'></iframe>"_s } },
+        { "/secret"_s, { "<script>history.replaceState('webkit-secret', ''); alert(location.href)</script>"_s } },
+        { "/other"_s, { "<script>alert(location.href)</script>"_s } },
+        { "/listener"_s, { "<script>alert(location.href)</script>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    RetainPtr configuration = configurationForRecordingGoToBackForwardItemMessages(server);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration);
+    __block bool finishedLoadingMainPage = false;
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finishedLoadingMainPage = true;
+    };
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ("https://webkit.org/secret", [webView _test_waitForAlert]);
+    Util::run(&finishedLoadingMainPage);
+    navigationDelegate.get().didFinishNavigation = nil;
+    [webView evaluateJavaScript:@"location.href = 'https://example.org/other'" inFrame:[webView firstChildFrame] completionHandler:nil];
+    EXPECT_WK_STREQ("https://example.org/other", [webView _test_waitForAlert]);
+
+    RetainPtr persistedSessionState = adoptNS([[_WKSessionState alloc] initWithData:[[webView _sessionState] data]]);
+    auto [newWebView, newNavigationDelegate] = siteIsolatedViewAndDelegate(configuration);
+    [newWebView _restoreSessionState:persistedSessionState.get() andNavigate:YES];
+    EXPECT_WK_STREQ("https://example.org/other", [newWebView _test_waitForAlert]);
+
+    [newWebView evaluateJavaScript:@"{ let iframe = document.createElement('iframe'); iframe.src = 'https://example.org/listener'; document.body.appendChild(iframe); }" completionHandler:nil];
+    EXPECT_WK_STREQ("https://example.org/listener", [newWebView _test_waitForAlert]);
+    RetainPtr<WKFrameInfo> listenerFrame = [newWebView mainFrame].childFrames[1].info;
+    [newWebView objectByEvaluatingJavaScript:recordGoToBackForwardItemMessagesScript(@"webkit-secret") inFrame:listenerFrame.get()];
+
+    [newWebView goBack];
+    EXPECT_WK_STREQ("https://webkit.org/secret", [newWebView _test_waitForAlert]);
+    EXPECT_WK_STREQ("item", [newWebView objectByEvaluatingJavaScript:@"window.receivedItems.join()" inFrame:listenerFrame.get()]);
+}
+
+// Returns "secret" if the reply to the back/forward item request that the frame's process sends contains the given secret.
+static NSString *requestBackForwardItemScript(NSString *messageName, NSString *messageArguments, NSString *secret)
+{
+    return [NSString stringWithFormat:@"(() => {"
+        "    const frameID = { type: 'FrameID', value: [BigInt(IPC.frameID)] };"
+        "    const reply = IPC.sendSyncMessage('UI', IPC.pageID, IPC.messages.%@.name, 1000, %@);"
+        "    const bytes = new Uint8Array(reply.buffer);"
+        "    const texts = [new TextDecoder('latin1').decode(bytes), new TextDecoder('utf-16le').decode(bytes), new TextDecoder('utf-16le').decode(bytes.subarray(1))];"
+        "    return texts.some(text => text.includes('%@')) ? 'secret' : 'no secret';"
+        "})()", messageName, messageArguments, secret];
+}
+
+// The iframe's earlier item stays the iframe's after the iframe has navigated to another site, whose process asks for it.
+TEST(SiteIsolation, BackForwardItemRequestFromCrossSiteIframeDoesNotGetFrameStateOfOtherSite)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/secret'></iframe>"_s } },
+        { "/secret"_s, { "<script>history.replaceState('webkit-secret', ''); alert(location.href)</script>"_s } },
+        { "/other"_s, { "<script>history.replaceState('example-state', ''); alert(location.href)</script>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configurationForRecordingGoToBackForwardItemMessages(server));
+
+    // An iframe navigation before the main page finishes loading replaces the current item, so wait for the main page.
+    __block bool finishedLoadingMainPage = false;
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finishedLoadingMainPage = true;
+    };
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ("https://webkit.org/secret", [webView _test_waitForAlert]);
+    Util::run(&finishedLoadingMainPage);
+    navigationDelegate.get().didFinishNavigation = nil;
+    [webView evaluateJavaScript:@"location.href = 'https://example.org/other'" inFrame:[webView firstChildFrame] completionHandler:nil];
+    EXPECT_WK_STREQ("https://example.org/other", [webView _test_waitForAlert]);
+
+    RetainPtr<WKFrameInfo> iframe = [webView firstChildFrame];
+    NSString *itemAtIndex = @"WebBackForwardList_BackForwardItemAtIndexForWebContent";
+    NSString *allItems = @"WebBackForwardList_BackForwardAllItems";
+    EXPECT_WK_STREQ("no secret", [webView objectByEvaluatingJavaScript:requestBackForwardItemScript(itemAtIndex, @"[{ type: 'int32_t', value: -1 }, frameID]", @"webkit-secret") inFrame:iframe.get()]);
+    EXPECT_WK_STREQ("no secret", [webView objectByEvaluatingJavaScript:requestBackForwardItemScript(allItems, @"[frameID]", @"webkit-secret") inFrame:iframe.get()]);
+    EXPECT_WK_STREQ("secret", [webView objectByEvaluatingJavaScript:requestBackForwardItemScript(itemAtIndex, @"[{ type: 'int32_t', value: 0 }, frameID]", @"example-state") inFrame:iframe.get()]);
+    EXPECT_WK_STREQ("secret", [webView objectByEvaluatingJavaScript:requestBackForwardItemScript(allItems, @"[frameID]", @"example-state") inFrame:iframe.get()]);
+}
+
+// The data: document that the webkit.org iframe navigated itself to was in the process of webkit.org.
+TEST(SiteIsolation, BackForwardItemRequestFromCrossSiteIframeDoesNotGetFrameStateOfDataURLDocumentOfOtherSite)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://webkit.org/start'></iframe>"_s } },
+        { "/start"_s, { "<script>alert(location.href)</script>"_s } },
+        { "/other"_s, { "<script>alert(location.href)</script>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configurationForRecordingGoToBackForwardItemMessages(server));
+
+    // An iframe navigation before the main page finishes loading replaces the current item, so wait for the main page.
+    __block bool finishedLoadingMainPage = false;
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finishedLoadingMainPage = true;
+    };
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/main"]]];
+    EXPECT_WK_STREQ("https://webkit.org/start", [webView _test_waitForAlert]);
+    Util::run(&finishedLoadingMainPage);
+    navigationDelegate.get().didFinishNavigation = nil;
+    pid_t webKitProcess = [webView firstChildFrame]._processIdentifier;
+
+    [webView evaluateJavaScript:@"location.href = \"data:text/html,<script>history.replaceState('webkit-secret', ''); alert('data')</script>\"" inFrame:[webView firstChildFrame] completionHandler:nil];
+    EXPECT_WK_STREQ("data", [webView _test_waitForAlert]);
+    EXPECT_EQ([webView firstChildFrame]._processIdentifier, webKitProcess);
+    [webView evaluateJavaScript:@"location.href = 'https://example.org/other'" inFrame:[webView firstChildFrame] completionHandler:nil];
+    EXPECT_WK_STREQ("https://example.org/other", [webView _test_waitForAlert]);
+
+    RetainPtr<WKFrameInfo> iframe = [webView firstChildFrame];
+    EXPECT_NE(iframe.get()._processIdentifier, webKitProcess);
+    EXPECT_WK_STREQ("no secret", [webView objectByEvaluatingJavaScript:requestBackForwardItemScript(@"WebBackForwardList_BackForwardItemAtIndexForWebContent", @"[{ type: 'int32_t', value: -1 }, frameID]", @"webkit-secret") inFrame:iframe.get()]);
+    EXPECT_WK_STREQ("no secret", [webView objectByEvaluatingJavaScript:requestBackForwardItemScript(@"WebBackForwardList_BackForwardAllItems", @"[frameID]", @"webkit-secret") inFrame:iframe.get()]);
+}
+
+#endif // ENABLE(IPC_TESTING_API)
+
 } // namespace TestWebKitAPI
