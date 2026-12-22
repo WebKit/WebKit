@@ -3760,30 +3760,35 @@ void RenderLayer::paintLayerContentsAndReflection(GraphicsContext& context, cons
     paintLayerContents(context, paintingInfo, localPaintFlags);
 }
 
-bool RenderLayer::setupFontSubpixelQuantization(GraphicsContext& context, bool& didQuantizeFonts)
+bool RenderLayer::setupFontSubpixelQuantization(GraphicsContext& context, const LayerPaintingInfo& paintingInfo, bool& didQuantizeFonts)
 {
     if (context.paintingDisabled())
+        return false;
+
+    // An enclosing layer has already turned it off.
+    if (!context.shouldSubpixelQuantizeFonts())
         return false;
 
     CheckedPtr box = dynamicDowncast<RenderBox>(renderer());
     if (!box)
         return false;
 
-    bool documentScrollsOnMainThread = [&]() {
+    auto isDisabledForDocument = [&] {
         CheckedRef frameView = renderer().view().frameView();
+        bool isZooming = !page().chrome().client().hasStablePageScaleFactor();
+        if (isZooming)
+            return true;
 #if ENABLE(ASYNC_SCROLLING)
         if (RefPtr scrollingCoordinator = protect(page())->scrollingCoordinator())
             return scrollingCoordinator->shouldUpdateScrollLayerPositionSynchronously(frameView);
 #endif
-        if (frameView->isScrollableOrRubberbandable())
-            return true;
-
-        return false;
-    }();
+        return frameView->isScrollableOrRubberbandable();
+    };
+    if (!paintingInfo.fontSubpixelQuantizationDisabledForDocument)
+        paintingInfo.fontSubpixelQuantizationDisabledForDocument = isDisabledForDocument();
 
     bool contentScrollsByPainting = box->hasScrollableOverflow() && !usesCompositedScrolling();
-    bool isZooming = !page().chrome().client().hasStablePageScaleFactor();
-    if (documentScrollsOnMainThread || contentScrollsByPainting || isZooming) {
+    if (*paintingInfo.fontSubpixelQuantizationDisabledForDocument || contentScrollsByPainting) {
         didQuantizeFonts = context.shouldSubpixelQuantizeFonts();
         context.setShouldSubpixelQuantizeFonts(false);
         return true;
@@ -4016,7 +4021,7 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
     // FIXME: We shouldn't have to disable subpixel quantization for overflow clips or subframes once we scroll those
     // things on the scrolling thread.
     bool didQuantizeFonts = true;
-    bool needToAdjustSubpixelQuantization = setupFontSubpixelQuantization(context, didQuantizeFonts);
+    bool needToAdjustSubpixelQuantization = setupFontSubpixelQuantization(context, paintingInfo, didQuantizeFonts);
 
     // Apply clip-path to context.
     LayoutSize columnAwareOffsetFromRoot = offsetFromRoot;

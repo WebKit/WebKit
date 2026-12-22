@@ -1044,6 +1044,8 @@ public:
         bool requireSecurityOriginAccessForWidgets { false };
         CheckedPtr<RegionContext> regionContext;
         SUPPRESS_FORWARD_DECL_MEMBER Paint::SelectionFillTracker* selectionFillTracker { nullptr };
+        // The layers painted with the same info are in the same document, so the first one that needs this computes it for all.
+        mutable std::optional<bool> fontSubpixelQuantizationDisabledForDocument;
     };
 
 private:
@@ -1274,7 +1276,7 @@ private:
         return false;
     }
 
-    bool setupFontSubpixelQuantization(GraphicsContext&, bool& didQuantizeFonts);
+    bool setupFontSubpixelQuantization(GraphicsContext&, const LayerPaintingInfo&, bool& didQuantizeFonts);
 
     void setupClipPath(std::optional<Paint::ClipPathScope>&, GraphicsContext&, const LayerPaintingInfo&, OptionSet<PaintLayerFlag>&, const LayoutSize& offsetFromRoot);
     void clearLayerClipPath();
