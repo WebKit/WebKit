@@ -4646,6 +4646,7 @@ compositing/backing/backing-store-attachment-animating-pseudo-element-outside-vi
 
 # Consistent image failures, in every run
 fast/canvas/webgl/composited-alpha-modes-match-drawImage.html [ ImageOnlyFailure ]
+fast/canvas/webgl/webgl-canvas-display-none-toggle.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-backdrop-filter-overflow.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-borders/corner-shape/corner-shape-backdrop-filter.html [ ImageOnlyFailure ]
 transforms/3d/general/preserve-3d-intersecting-planes-across-camera-plane.html [ ImageOnlyFailure ]

@@ -52,9 +52,9 @@ void GraphicsLayerContentsDisplayDelegateCoordinated::setDisplayBuffer(RefPtr<Co
     m_displayBuffer = WTF::move(displayBuffer);
 }
 
-RefPtr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegateCoordinated::takeDisplayBuffer()
+RefPtr<CoordinatedPlatformLayerBuffer> GraphicsLayerContentsDisplayDelegateCoordinated::displayBuffer()
 {
-    return WTF::move(m_displayBuffer);
+    return m_displayBuffer;
 }
 #endif
 
@@ -63,11 +63,24 @@ void GraphicsLayerContentsDisplayDelegateCoordinated::display(CoordinatedPlatfor
     assertIsMainThread();
 #if USE(TEXTURE_MAPPER)
     assertIsHeld(layer.lock());
-#endif
-
     if (m_displayBuffer)
         layer.setContentsBuffer(WTF::move(m_displayBuffer), WTF::move(dirtyRegion));
+#else
+    if (m_displayBuffer)
+        layer.setContentsBuffer(Ref { *m_displayBuffer }, WTF::move(dirtyRegion));
+#endif
 }
+
+#if USE(SKIA)
+void GraphicsLayerContentsDisplayDelegateCoordinated::setThreadSafeGrContext(const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
+{
+    // FIXME: we could rebind the buffer for the new context.
+    if (m_threadSafeGrContext != threadSafeGrContext)
+        m_displayBuffer = nullptr;
+
+    GraphicsLayerContentsDisplayDelegate::setThreadSafeGrContext(threadSafeGrContext);
+}
+#endif
 
 } // namespace WebCore
 

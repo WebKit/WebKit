@@ -1,0 +1,47 @@
+<!-- webkit-test-runner [ UsesBackForwardCache=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="fuzzy" content="maxDifference=0-128; totalPixels=0-600">
+<style>
+canvas { display: block; margin-bottom: 10px; }
+</style>
+<script src="../../resources/ui-helper.js"></script>
+<script>
+if (window.testRunner)
+    testRunner.waitUntilDone();
+
+function draw(canvas, preserveDrawingBuffer) {
+    const gl = canvas.getContext("webgl", { preserveDrawingBuffer });
+    gl.clearColor(0, 0, 1, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(50, 25, 100, 50);
+    gl.clearColor(1, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+window.addEventListener("pageshow", (event) => {
+    if (!event.persisted)
+        return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (window.testRunner)
+            testRunner.notifyDone();
+    }));
+});
+
+window.addEventListener("load", async () => {
+    draw(document.getElementById("preserved"), true);
+    draw(document.getElementById("default"), false);
+
+    // The canvases must be composited before the page enters the back/forward cache, or the test cannot catch the bug.
+    await UIHelper.renderingUpdate();
+    window.location.href = "resources/page-cache-helper.html";
+});
+</script>
+</head>
+<body>
+<canvas id="preserved" width="200" height="100"></canvas>
+<canvas id="default" width="200" height="100"></canvas>
+</body>
+</html>

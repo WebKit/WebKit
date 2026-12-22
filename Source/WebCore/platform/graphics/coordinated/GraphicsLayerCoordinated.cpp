@@ -467,7 +467,8 @@ RefPtr<GraphicsLayerAsyncContentsDisplayDelegate> GraphicsLayerCoordinated::crea
         static_cast<GraphicsLayerAsyncContentsDisplayDelegateCoordinated*>(existing)->updateGraphicsLayer(*this);
         return existing;
     }
-    auto delegate = GraphicsLayerAsyncContentsDisplayDelegateCoordinated::create(*this);
+
+    Ref<GraphicsLayerAsyncContentsDisplayDelegate> delegate = GraphicsLayerAsyncContentsDisplayDelegateCoordinated::create(*this);
 #if USE(SKIA)
     delegate->setThreadSafeGrContext(m_platformLayer->threadSafeGrContext());
 #endif

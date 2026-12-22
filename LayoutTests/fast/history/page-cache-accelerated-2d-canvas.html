@@ -1,0 +1,40 @@
+<!-- webkit-test-runner [ UsesBackForwardCache=true CanvasUsesAcceleratedDrawing=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="fuzzy" content="maxDifference=0-128; totalPixels=0-300">
+<style>
+canvas { display: block; }
+</style>
+<script src="../../resources/ui-helper.js"></script>
+<script>
+if (window.testRunner)
+    testRunner.waitUntilDone();
+
+window.addEventListener("pageshow", (event) => {
+    if (!event.persisted)
+        return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (window.testRunner)
+            testRunner.notifyDone();
+    }));
+});
+
+window.addEventListener("load", async () => {
+    const canvas = document.getElementById("canvas");
+    const context = canvas.getContext("2d");
+    context.fillStyle = "rgb(0, 128, 0)";
+    context.fillRect(0, 0, 200, 100);
+    context.fillStyle = "rgb(255, 0, 0)";
+    context.fillRect(50, 25, 100, 50);
+
+    // The canvas must be composited before the page enters the back/forward cache, or the test cannot catch the bug.
+    await UIHelper.renderingUpdate();
+    window.location.href = "resources/page-cache-helper.html";
+});
+</script>
+</head>
+<body>
+<canvas id="canvas" width="200" height="100"></canvas>
+</body>
+</html>

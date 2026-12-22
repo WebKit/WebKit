@@ -104,12 +104,13 @@ void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::setOffscreenCanvasBuf
 {
     // Hold the lock while handing the buffer over, so it cannot reach a layer after clearTargetLayer().
     Locker locker { m_displayBufferLock };
+    m_displayBuffer = WTF::move(displayBuffer);
+
     if (RefPtr targetLayer = m_targetLayer) {
-        targetLayer->setOffscreenCanvasContentsBuffer(WTF::move(displayBuffer), frame, dirtyRect);
+        targetLayer->setOffscreenCanvasContentsBuffer(Ref { *m_displayBuffer }, frame, dirtyRect);
         m_targetLayerHasBuffer = true;
         return;
     }
-    m_displayBuffer = WTF::move(displayBuffer);
 }
 
 void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::display(CoordinatedPlatformLayer& layer, std::optional<Damage>&& dirtyRegion)
@@ -127,7 +128,7 @@ void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::setTargetLayer(Coordi
     m_targetLayer = &layer;
     m_targetLayerHasBuffer = !!m_displayBuffer;
     if (m_displayBuffer)
-        layer.setOffscreenCanvasContentsBuffer(m_displayBuffer.releaseNonNull(), { }, std::nullopt);
+        layer.setOffscreenCanvasContentsBuffer(Ref { *m_displayBuffer }, { }, std::nullopt);
 }
 
 void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::clearTargetLayer(CoordinatedPlatformLayer& layer)
@@ -157,6 +158,19 @@ bool GraphicsLayerAsyncContentsDisplayDelegateCoordinated::tryDisplayBuffer(Ref<
 {
     setOffscreenCanvasBuffer(WTF::move(buffer), frame, dirtyRect);
     return true;
+}
+#endif
+
+#if USE(SKIA)
+void GraphicsLayerAsyncContentsDisplayDelegateCoordinated::setThreadSafeGrContext(const sk_sp<GrContextThreadSafeProxy>& threadSafeGrContext)
+{
+    // FIXME: we could rebind the buffer for the new context.
+    if (m_threadSafeGrContext != threadSafeGrContext) {
+        Locker locker { m_displayBufferLock };
+        m_displayBuffer = nullptr;
+    }
+
+    GraphicsLayerAsyncContentsDisplayDelegate::setThreadSafeGrContext(threadSafeGrContext);
 }
 #endif
 

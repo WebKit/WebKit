@@ -2661,8 +2661,6 @@ webkit.org/b/316179 webaudio/decode-audio-data-ogg-vorbis.html [ Failure ]
 
 webkit.org/b/200026 fast/canvas/webgl/composited-alpha-modes-match-drawImage.html [ ImageOnlyFailure ]
 
-webkit.org/b/216071 fast/canvas/webgl/move-canvas-in-document-while-clean.html [ ImageOnlyFailure ]
-
 webkit.org/b/210239 fast/canvas/webgl/out-of-bounds-simulated-vertexAttrib0-drawArrays.html [ Slow ]
 
 webkit.org/b/251195 webgl/1.0.x/conformance/extensions/ext-color-buffer-half-float.html [ Failure Pass ]
@@ -5367,8 +5365,6 @@ webkit.org/b/307098 imported/w3c/web-platform-tests/html/canvas/offscreen/text/c
 webkit.org/b/308479 imported/w3c/web-platform-tests/html/canvas/element/manual/drawing-text-to-the-canvas/canvas.2d.disconnected-font-size-math.html [ ImageOnlyFailure Pass ]
 
 webkit.org/b/336686 webrtc/video-i420a-frame-to-peer-connection.html [ Failure ]
-
-webkit.org/b/336770 [ x86_64 ] fast/canvas/offscreen-toggle-display.html [ ImageOnlyFailure Pass ]
 
 webkit.org/b/336692 imported/w3c/web-platform-tests/intersection-observer/target-in-different-window.html [ Failure Pass ]
 webkit.org/b/336692 imported/w3c/web-platform-tests/webrtc/protocol/h264-profile-levels.https.html?rest [ Failure Pass ]
