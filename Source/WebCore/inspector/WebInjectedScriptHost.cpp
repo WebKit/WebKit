@@ -39,6 +39,7 @@
 #include "Worker.h"
 #include <JavaScriptCore/JSGlobalObjectInlines.h>
 #include <JavaScriptCore/ObjectConstructor.h>
+#include <wtf/Borrow.h>
 
 #if ENABLE(PAYMENT_REQUEST)
 #include "JSPaymentRequest.h"
@@ -121,8 +122,9 @@ static JSObject* objectForPaymentDetailsModifier(VM& vm, JSGlobalObject* exec, c
         object->putDirect(vm, JSC::Identifiers::totalAtom(), objectForPaymentItem(vm, exec, *modifier.total));
     if (!modifier.additionalDisplayItems.isEmpty()) {
         auto* additionalDisplayItems = constructEmptyArray(exec, nullptr);
-        for (unsigned i = 0; i < modifier.additionalDisplayItems.size(); ++i)
-            additionalDisplayItems->putDirectIndex(exec, i, objectForPaymentItem(vm, exec, modifier.additionalDisplayItems[i]));
+        Borrow items { modifier.additionalDisplayItems };
+        for (unsigned i = 0; i < items->size(); ++i)
+            additionalDisplayItems->putDirectIndex(exec, i, objectForPaymentItem(vm, exec, items[i]));
         object->putDirect(vm, JSC::Identifiers::additionalDisplayItemsAtom(), additionalDisplayItems);
     }
     return object;
@@ -135,20 +137,23 @@ static JSObject* objectForPaymentDetails(VM& vm, JSGlobalObject* exec, const Pay
     object->putDirect(vm, JSC::Identifiers::totalAtom(), objectForPaymentItem(vm, exec, paymentDetails.total));
     if (paymentDetails.displayItems) {
         auto* displayItems = constructEmptyArray(exec, nullptr);
-        for (unsigned i = 0; i < paymentDetails.displayItems->size(); ++i)
-            displayItems->putDirectIndex(exec, i, objectForPaymentItem(vm, exec, paymentDetails.displayItems->at(i)));
+        Borrow items { *paymentDetails.displayItems };
+        for (unsigned i = 0; i < items->size(); ++i)
+            displayItems->putDirectIndex(exec, i, objectForPaymentItem(vm, exec, items[i]));
         object->putDirect(vm, JSC::Identifiers::displayItemsAtom(), displayItems);
     }
     if (paymentDetails.shippingOptions) {
         auto* shippingOptions = constructEmptyArray(exec, nullptr);
-        for (unsigned i = 0; i < paymentDetails.shippingOptions->size(); ++i)
-            shippingOptions->putDirectIndex(exec, i, objectForPaymentShippingOption(vm, exec, paymentDetails.shippingOptions->at(i)));
+        Borrow options { *paymentDetails.shippingOptions };
+        for (unsigned i = 0; i < options->size(); ++i)
+            shippingOptions->putDirectIndex(exec, i, objectForPaymentShippingOption(vm, exec, options[i]));
         object->putDirect(vm, JSC::Identifiers::shippingOptionsAtom(), shippingOptions);
     }
     if (paymentDetails.modifiers) {
         auto* modifiers = constructEmptyArray(exec, nullptr);
-        for (unsigned i = 0; i < paymentDetails.modifiers->size(); ++i)
-            modifiers->putDirectIndex(exec, i, objectForPaymentDetailsModifier(vm, exec, paymentDetails.modifiers->at(i)));
+        Borrow detailsModifiers { *paymentDetails.modifiers };
+        for (unsigned i = 0; i < detailsModifiers->size(); ++i)
+            modifiers->putDirectIndex(exec, i, objectForPaymentDetailsModifier(vm, exec, detailsModifiers[i]));
         object->putDirect(vm, JSC::Identifiers::modifiersAtom(), modifiers);
     }
     return object;
@@ -182,7 +187,7 @@ static JSObject* objectForEventTargetListeners(VM& vm, JSGlobalObject* exec, Eve
         unsigned listenersForEventIndex = 0;
         auto* listenersForEvent = constructEmptyArray(exec, nullptr);
 
-        for (auto& eventListener : eventTarget->eventListeners(eventType)) {
+        for (auto& eventListener : borrow(eventTarget->eventListeners(eventType))) {
             if (!is<JSEventListener>(eventListener->callback()))
                 continue;
 

@@ -1059,7 +1059,7 @@ void FrameCSSAgent::collectAllStyleSheets(Vector<InspectorStyleSheet*>& result)
 void FrameCSSAgent::collectAllDocumentStyleSheets(Document& document, Vector<CSSStyleSheet*>& result)
 {
     auto cssStyleSheets = document.styleScope().activeStyleSheetsForInspector();
-    for (auto& cssStyleSheet : cssStyleSheets)
+    for (auto& cssStyleSheet : borrow(cssStyleSheets))
         collectStyleSheets(cssStyleSheet.ptr(), result);
 }
 
@@ -1083,7 +1083,7 @@ void FrameCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vector<C
 
     HashSet<CSSStyleSheet*> removedStyleSheets(previouslyKnownActiveStyleSheets);
     Vector<CSSStyleSheet*> addedStyleSheets;
-    for (auto& activeStyleSheet : activeStyleSheets) {
+    for (auto& activeStyleSheet : borrow(activeStyleSheets)) {
         if (removedStyleSheets.contains(activeStyleSheet))
             removedStyleSheets.remove(activeStyleSheet);
         else

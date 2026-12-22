@@ -82,6 +82,7 @@
 #include "StyleResolver.h"
 #include "StyleZoomPrimitivesInlines.h"
 #include "WritingMode.h"
+#include <wtf/Borrow.h>
 #include <wtf/MathExtras.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -167,7 +168,7 @@ static void buildRendererHighlight(RenderObject* renderer, const InspectorOverla
     if (isSVGRenderer) {
         highlight.type = InspectorOverlay::Highlight::Type::Rects;
         renderer->absoluteQuads(highlight.quads);
-        for (auto& quad : highlight.quads)
+        for (auto& quad : borrow(highlight.quads))
             contentsQuadToCoordinateSystem(mainView, *containingView, quad, coordinateSystem);
     } else if (is<RenderBox>(*renderer) || renderer->isInlineBox()) {
         LayoutRect contentBox;
@@ -444,20 +445,20 @@ static void mapToMainFrameView(InspectorOverlay::Highlight& highlight, const Loc
     };
 
     const auto mapQuads = [&](Vector<FloatQuad>& quads) {
-        for (auto& quad : quads)
+        for (auto& quad : borrow(quads))
             mapQuad(quad);
     };
 
     const auto mapLabels = [&](Vector<InspectorOverlayLabel>& labels) {
-        for (auto& label : labels)
+        for (auto& label : borrow(labels))
             label.setLocation(mapPoint(label.location()));
     };
 
     const auto mapGridOverlay = [&](InspectorOverlay::Highlight::GridHighlightOverlay& gridOverlay) {
-        for (auto& gridLine : gridOverlay.gridLines)
+        for (auto& gridLine : borrow(gridOverlay.gridLines))
             gridLine = { mapPoint(gridLine.start()), mapPoint(gridLine.end()) };
         mapQuads(gridOverlay.gaps);
-        for (auto& area : gridOverlay.areas)
+        for (auto& area : borrow(gridOverlay.areas))
             mapQuad(area.quad);
         mapLabels(gridOverlay.labels);
     };
@@ -472,10 +473,10 @@ static void mapToMainFrameView(InspectorOverlay::Highlight& highlight, const Loc
         mapLabels(flexOverlay.labels);
     };
 
-    for (auto& quad : highlight.quads)
+    for (auto& quad : borrow(highlight.quads))
         quad = quadView.convertToRootViewAcrossIsolatedFrames(quad);
 
-    for (auto& nodeInfo : highlight.nodeInfos) {
+    for (auto& nodeInfo : borrow(highlight.nodeInfos)) {
         mapQuads(nodeInfo.quads);
 
         if (auto& shapeOutside { nodeInfo.shapeOutside }) {
@@ -492,10 +493,10 @@ static void mapToMainFrameView(InspectorOverlay::Highlight& highlight, const Loc
             mapFlexOverlay(*nodeInfo.flexHighlightOverlay);
     }
 
-    for (auto& gridOverlay : highlight.gridHighlightOverlays)
+    for (auto& gridOverlay : borrow(highlight.gridHighlightOverlays))
         mapGridOverlay(gridOverlay);
 
-    for (auto& flexOverlay : highlight.flexHighlightOverlays)
+    for (auto& flexOverlay : borrow(highlight.flexHighlightOverlays))
         mapFlexOverlay(flexOverlay);
 }
 
@@ -618,7 +619,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
         }
     }
 
-    for (const InspectorOverlay::Grid& gridOverlay : m_activeGridOverlays) {
+    for (const InspectorOverlay::Grid& gridOverlay : copy(m_activeGridOverlays)) {
         if (m_nodeGridOverlayConfig && gridOverlay.gridNode) {
             if (highlightNodeList && isInNodeList(protect(*gridOverlay.gridNode), *highlightNodeList))
                 continue;
@@ -630,7 +631,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
             drawGridOverlay(context, *gridHighlightOverlay);
     }
 
-    for (const InspectorOverlay::Flex& flexOverlay : m_activeFlexOverlays) {
+    for (const InspectorOverlay::Flex& flexOverlay : copy(m_activeFlexOverlays)) {
         if (m_nodeFlexOverlayConfig && flexOverlay.flexNode) {
             if (highlightNodeList && isInNodeList(protect(*flexOverlay.flexNode), *highlightNodeList))
                 continue;
@@ -742,7 +743,7 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
         buildQuadHighlight(*m_highlightQuad, m_quadHighlightConfig, highlight);
     }
 
-    for (const InspectorOverlay::Grid& gridOverlay : m_activeGridOverlays) {
+    for (const InspectorOverlay::Grid& gridOverlay : copy(m_activeGridOverlays)) {
         if (m_nodeGridOverlayConfig && gridOverlay.gridNode) {
             if (highlightNodeList && isInNodeList(protect(*gridOverlay.gridNode), *highlightNodeList))
                 continue;
@@ -754,7 +755,7 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
             highlight.gridHighlightOverlays.append(*gridHighlightOverlay);
     }
 
-    for (const InspectorOverlay::Flex& flexOverlay : m_activeFlexOverlays) {
+    for (const InspectorOverlay::Flex& flexOverlay : copy(m_activeFlexOverlays)) {
         if (m_nodeFlexOverlayConfig && flexOverlay.flexNode) {
             if (highlightNodeList && isInNodeList(protect(*flexOverlay.flexNode), *highlightNodeList))
                 continue;
@@ -1120,7 +1121,7 @@ InspectorOverlay::RulerExclusion InspectorOverlay::drawQuadHighlight(GraphicsCon
     buildQuadHighlight(quad, m_quadHighlightConfig, highlight);
 
     if (highlight.quads.size() >= 1) {
-        drawOutlinedQuad(context, highlight.quads[0], highlight.contentColor, highlight.contentOutlineColor, rulerExclusion.bounds);
+        drawOutlinedQuad(context, borrow(highlight.quads)[0], highlight.contentColor, highlight.contentOutlineColor, rulerExclusion.bounds);
 
         if (shouldDrawRulers())
             drawBounds(context, rulerExclusion.bounds);
@@ -1596,7 +1597,7 @@ static Vector<InspectorOverlayLabel::Content> elementTitleContents(Node& node)
             labelContents.append({ makeString("Role: "_s, elementRole), Color::black, { InspectorOverlayLabel::Content::Decoration::Type::Bordered, elementTitleRoleBubbleColor } });
 
         auto isFirstBubble = elementRole.isEmpty();
-        for (auto& layoutContextBubbleString : layoutContextBubbleStrings) {
+        for (auto& layoutContextBubbleString : borrow(layoutContextBubbleStrings)) {
             if (!isFirstBubble)
                 labelContents.append({ "  "_s, Color::black });
             labelContents.append({ layoutContextBubbleString, Color::black, { InspectorOverlayLabel::Content::Decoration::Type::Bordered, elementTitleLayoutBubbleColor } });
@@ -1712,7 +1713,7 @@ auto InspectorOverlay::drawFrameHighlights(GraphicsContext& context, const Vecto
 {
     FrameHighlightsGeometry geometry;
     std::optional<RulerExclusion> rulerExclusion;
-    for (auto& highlight : highlights)
+    for (auto& highlight : borrow(highlights))
         geometry.frames.append(drawFrameHighlight(context, highlight.get(), pageGeometry, frameHighlightShowsRulers(highlight.get(), showRulers), rulerExclusion));
 
     if (rulerExclusion)
@@ -1738,7 +1739,7 @@ auto InspectorOverlay::drawFrameHighlight(GraphicsContext& context, const Highli
 
     if (highlight.type == Highlight::Type::Rects && !highlight.quads.isEmpty()) {
         Highlight::Bounds bounds;
-        drawOutlinedQuad(context, highlight.quads[0], highlight.contentColor, highlight.contentOutlineColor, bounds);
+        drawOutlinedQuad(context, borrow(highlight.quads)[0], highlight.contentColor, highlight.contentOutlineColor, bounds);
 
         if (rulerExclusion) {
             drawBounds(context, std::span { &bounds, 1 }, rulerViewportForPageGeometry(pageGeometry));
@@ -1746,7 +1747,7 @@ auto InspectorOverlay::drawFrameHighlight(GraphicsContext& context, const Highli
         }
     }
 
-    for (auto& nodeInfo : highlight.nodeInfos) {
+    for (auto& nodeInfo : borrow(highlight.nodeInfos)) {
         Highlight::Bounds bounds;
         drawFragmentHighlight(context, nodeInfo.quads, highlight, bounds);
 
@@ -1783,10 +1784,10 @@ auto InspectorOverlay::drawFrameHighlight(GraphicsContext& context, const Highli
         geometry.nodes.append({ bounds, titleBounds, guidesBounds });
     }
 
-    for (auto& gridHighlightOverlay : highlight.gridHighlightOverlays)
+    for (auto& gridHighlightOverlay : borrow(highlight.gridHighlightOverlays))
         drawGridOverlay(context, gridHighlightOverlay);
 
-    for (auto& flexHighlightOverlay : highlight.flexHighlightOverlays)
+    for (auto& flexHighlightOverlay : borrow(highlight.flexHighlightOverlays))
         drawFlexOverlay(context, flexHighlightOverlay);
 
     return geometry;
@@ -1956,7 +1957,7 @@ static Vector<String> authoredGridTrackSizes(Node* node, Style::GridTrackSizingD
     if (!cssValue) {
         auto styleRules = protect(element->styleResolver())->styleRulesForElement(element);
         styleRules.reverse();
-        for (auto& styleRule : styleRules) {
+        for (auto& styleRule : borrow(styleRules)) {
             cssValue = protect(styleRule.rule->properties())->getPropertyCSSValue(directionCSSPropertyID);
             if (cssValue)
                 break;
@@ -2475,7 +2476,7 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
 
         for (unsigned trackIndex = 0; trackIndex < gridAxisTrackCount; ++trackIndex) {
             Vector<ItemInfo*> itemsInTrack;
-            for (auto& itemInfo : allItems) {
+            for (auto& itemInfo : borrow(allItems)) {
                 if (trackIndex >= itemInfo.trackStart && trackIndex < itemInfo.trackEnd)
                     itemsInTrack.append(&itemInfo);
             }
@@ -2484,18 +2485,18 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
                 continue;
 
             if (renderGrid->hasStackingAxisRows()) {
-                std::sort(itemsInTrack.begin(), itemsInTrack.end(), [](ItemInfo* a, ItemInfo* b) {
+                std::ranges::sort(borrow(itemsInTrack).get(), [](ItemInfo* a, ItemInfo* b) {
                     return a->bounds.y() < b->bounds.y();
                 });
             } else {
-                std::sort(itemsInTrack.begin(), itemsInTrack.end(), [](ItemInfo* a, ItemInfo* b) {
+                std::ranges::sort(borrow(itemsInTrack).get(), [](ItemInfo* a, ItemInfo* b) {
                     return a->bounds.x() < b->bounds.x();
                 });
             }
 
             for (size_t i = 1; i < itemsInTrack.size(); ++i) {
-                auto& previousItem = *itemsInTrack[i - 1];
-                auto& currentItem = *itemsInTrack[i];
+                auto& previousItem = *copy(itemsInTrack[i - 1]);
+                auto& currentItem = *copy(itemsInTrack[i]);
 
                 FloatQuad gapQuad;
                 if (renderGrid->hasStackingAxisRows()) {
@@ -2630,10 +2631,10 @@ void InspectorOverlay::drawFlexOverlay(GraphicsContext& context, const Inspector
     context.setStrokeColor(flexHighlightOverlay.color);
     context.strokePath(quadToPath(flexHighlightOverlay.containerBounds));
 
-    for (const auto& bounds : flexHighlightOverlay.itemBounds)
+    for (const auto& bounds : borrow(flexHighlightOverlay.itemBounds))
         context.strokePath(quadToPath(bounds));
 
-    for (const auto& mainAxisGap : flexHighlightOverlay.mainAxisGaps) {
+    for (const auto& mainAxisGap : borrow(flexHighlightOverlay.mainAxisGaps)) {
         context.strokePath(quadToPath(mainAxisGap));
         drawLayoutHatching(context, mainAxisGap);
     }
@@ -2647,14 +2648,14 @@ void InspectorOverlay::drawFlexOverlay(GraphicsContext& context, const Inspector
             drawLayoutStippling(context, mainAxisSpaceBetweenItemAndGap, mainAxisSpaceDensity);
     }
 
-    for (const auto& crossAxisGap : flexHighlightOverlay.crossAxisGaps) {
+    for (const auto& crossAxisGap : borrow(flexHighlightOverlay.crossAxisGaps)) {
         context.strokePath(quadToPath(crossAxisGap));
         drawLayoutHatching(context, crossAxisGap, Flip::Yes);
     }
 
     context.setAlpha(0.7);
     constexpr auto spaceBetweenItemsAndCrossAxisSpaceStipplingDensity = 6;
-    for (const auto& crossAxisSpaceBetweenItemAndGap : flexHighlightOverlay.spaceBetweenItemsAndCrossAxisSpace)
+    for (const auto& crossAxisSpaceBetweenItemAndGap : borrow(flexHighlightOverlay.spaceBetweenItemsAndCrossAxisSpace))
         drawLayoutStippling(context, crossAxisSpaceBetweenItemAndGap, spaceBetweenItemsAndCrossAxisSpaceStipplingDensity);
 
     for (auto label : flexHighlightOverlay.labels)
@@ -2797,7 +2798,7 @@ std::optional<InspectorOverlay::Highlight::FlexHighlightOverlay> InspectorOverla
         if (!flexItem->isOutOfFlowPositioned() && !flexItem->isExcludedFromNormalLayout())
             renderChildrenInFlexOrder.append(flexItem.ptr());
     }
-    std::stable_sort(renderChildrenInFlexOrder.begin(), renderChildrenInFlexOrder.end(), [](auto& a, auto& b) {
+    std::ranges::stable_sort(borrow(renderChildrenInFlexOrder).get(), [](auto& a, auto& b) {
         return a->style().order().value < b->style().order().value;
     });
 
@@ -2851,7 +2852,7 @@ std::optional<InspectorOverlay::Highlight::FlexHighlightOverlay> InspectorOverla
             continue;
 
         float previousChildMainAxisTrailingEdge = correctedMainAxisLeadingEdge(containerRect);
-        for (const auto& childRect : currentLineChildrenRects) {
+        for (const auto& childRect : borrow(currentLineChildrenRects)) {
             auto childMainAxisLeadingEdge = correctedMainAxisLeadingEdge(childRect);
             auto childMainAxisTrailingEdge = correctedMainAxisTrailingEdge(childRect);
             auto childCrossAxisLeadingEdge = correctedCrossAxisLeadingEdge(childRect);

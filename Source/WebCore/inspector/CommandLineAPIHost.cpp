@@ -62,6 +62,7 @@
 #include <JavaScriptCore/JSGlobalObject.h>
 #include <JavaScriptCore/JSLock.h>
 #include <JavaScriptCore/ObjectConstructor.h>
+#include <wtf/Borrow.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/JSONValues.h>
@@ -264,7 +265,7 @@ CommandLineAPIHost::EventListenersRecord CommandLineAPIHost::getEventListeners(J
     for (auto& eventType : target.eventTypes()) {
         Vector<CommandLineAPIHost::ListenerEntry> entries;
 
-        for (auto& eventListener : target.eventListeners(eventType)) {
+        for (auto& eventListener : borrow(target.eventListeners(eventType))) {
             if (!is<JSEventListener>(eventListener->callback()))
                 continue;
 

@@ -39,6 +39,7 @@
 #include "GraphicsContext.h"
 #include "Path.h"
 #include "TextRun.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 
@@ -349,7 +350,7 @@ Path InspectorOverlayLabel::draw(GraphicsContext& context, float maximumLineWidt
 
     float xOffset = 0;
     float yOffset = 0;
-    for (auto& computedContentRun : computedContentRuns) {
+    for (auto& computedContentRun : borrow(computedContentRuns)) {
         if (computedContentRun.startsNewLine) {
             xOffset = 0;
             yOffset += lineHeight + labelAdditionalLineSpacing;

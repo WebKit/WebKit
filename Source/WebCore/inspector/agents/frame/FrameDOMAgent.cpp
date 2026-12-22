@@ -88,6 +88,7 @@
 #include <JavaScriptCore/TopExceptionScope.h>
 #include <pal/crypto/CryptoDigest.h>
 #include <pal/text/TextEncoding.h>
+#include <wtf/Borrow.h>
 #include <wtf/Stopwatch.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/Base64.h>
@@ -163,7 +164,7 @@ static String frameComputeContentSecurityPolicySHA256Hash(const Element& element
     const PAL::TextEncoding& encodingToUse = documentEncoding.isValid() ? documentEncoding : PAL::UTF8Encoding();
     auto content = encodingToUse.encode(TextNodeTraversal::contentsAsString(element), PAL::UnencodableHandling::Entities);
     auto cryptoDigest = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
-    cryptoDigest->addBytes(content.span());
+    cryptoDigest->addBytes(borrow(content)->span());
     auto digest = cryptoDigest->computeHash();
     return makeString("sha256-"_s, base64Encoded(digest));
 }
@@ -794,7 +795,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::requestAssigned
 
     auto assignedNodeIds = JSON::ArrayOf<int>::create();
     if (const auto* weakAssignedNodes = slotElement->assignedNodes()) {
-        for (const auto& weakAssignedNode : *weakAssignedNodes) {
+        for (const auto& weakAssignedNode : borrow(*weakAssignedNodes)) {
             if (RefPtr assignedNode = weakAssignedNode.get()) {
                 auto assignedNodeId = pushNodePathToFrontend(errorString, assignedNode.get());
                 if (!assignedNodeId)
@@ -1290,11 +1291,12 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::EventListen
     };
 
     Vector<EventListenerInfo> eventInformation;
+    Borrow borrowedAncestors { ancestors };
     for (size_t i = ancestors.size(); i; --i) {
-        auto& ancestor = ancestors[i - 1];
+        auto& ancestor = borrowedAncestors[i - 1];
         for (auto& eventType : ancestor->eventTypes()) {
             EventListenerVector filteredListeners;
-            for (auto& listener : ancestor->eventListeners(eventType)) {
+            for (auto& listener : borrow(ancestor->eventListeners(eventType))) {
                 if (listener->callback().type() == EventListener::JSEventListenerType)
                     filteredListeners.append(listener);
             }
@@ -1335,7 +1337,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::EventListen
 
     // Get Capturing Listeners (in this order)
     size_t eventInformationLength = eventInformation.size();
-    for (auto& info : eventInformation) {
+    for (auto& info : borrow(eventInformation)) {
         for (auto& listener : info.eventListeners) {
             if (listener->useCapture())
                 addListener(listener, info);
@@ -1343,8 +1345,9 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::EventListen
     }
 
     // Get Bubbling Listeners (reverse order)
+    Borrow borrowedEventInformation { eventInformation };
     for (size_t i = eventInformationLength; i; --i) {
-        const EventListenerInfo& info = eventInformation[i - 1];
+        const EventListenerInfo& info = borrowedEventInformation[i - 1];
         for (auto& listener : info.eventListeners) {
             if (!listener->useCapture())
                 addListener(listener, info);
@@ -2359,7 +2362,7 @@ void FrameDOMAgent::processAccessibilityChildren(AXCoreObject& axObject, JSON::A
     if (!children.size())
         return;
 
-    for (const auto& childObject : children) {
+    for (const auto& childObject : borrow(children)) {
         if (RefPtr childNode = childObject->node())
             childNodeIds.addItem(pushNodePathToFrontend(childNode.get()));
         else
@@ -2451,7 +2454,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
             auto controlledElements = axObject->elementsFromAttribute(HTMLNames::aria_controlsAttr);
             if (controlledElements.size()) {
                 controlledNodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-                for (auto& controlledElement : controlledElements) {
+                for (auto& controlledElement : borrow(controlledElements)) {
                     if (auto controlledElementId = pushNodePathToFrontend(controlledElement.ptr()))
                         controlledNodeIds->addItem(controlledElementId);
                 }
@@ -2491,7 +2494,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
             auto flowedElements = axObject->elementsFromAttribute(HTMLNames::aria_flowtoAttr);
             if (flowedElements.size()) {
                 flowedNodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-                for (auto& flowedElement : flowedElements) {
+                for (auto& flowedElement : borrow(flowedElements)) {
                     if (auto flowedElementId = pushNodePathToFrontend(flowedElement.ptr()))
                         flowedNodeIds->addItem(flowedElementId);
                 }
@@ -2560,7 +2563,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
                 auto ownedElements = axObject->elementsFromAttribute(HTMLNames::aria_ownsAttr);
                 if (ownedElements.size()) {
                     ownedNodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-                    for (auto& ownedElement : ownedElements) {
+                    for (auto& ownedElement : borrow(ownedElements)) {
                         if (auto ownedElementId = pushNodePathToFrontend(ownedElement.ptr()))
                             ownedNodeIds->addItem(ownedElementId);
                     }
@@ -2587,7 +2590,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
             auto selectedChildren = axObject->selectedChildren();
             if (selectedChildren.size()) {
                 selectedChildNodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-                for (auto& selectedChildObject : selectedChildren) {
+                for (auto& selectedChildObject : borrow(selectedChildren)) {
                     if (RefPtr selectedChildNode = selectedChildObject->node()) {
                         if (auto selectedChildNodeId = pushNodePathToFrontend(selectedChildNode.get()))
                             selectedChildNodeIds->addItem(selectedChildNodeId);

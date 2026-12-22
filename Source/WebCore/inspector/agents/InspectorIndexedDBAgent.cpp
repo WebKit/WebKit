@@ -65,6 +65,7 @@
 #include <JavaScriptCore/InjectedScriptManager.h>
 #include <JavaScriptCore/InspectorFrontendDispatchers.h>
 #include <JavaScriptCore/InspectorFrontendRouter.h>
+#include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -160,7 +161,7 @@ static Ref<Inspector::Protocol::IndexedDB::KeyPath> keyPathFromIDBKeyPath(const 
         return keyPath;
     }, [](const Vector<String>& vector) {
         auto array = JSON::ArrayOf<String>::create();
-        for (auto& string : vector)
+        for (auto& string : borrow(vector))
             array->addItem(string.impl());
         auto keyPath = Inspector::Protocol::IndexedDB::KeyPath::create().setType(Inspector::Protocol::IndexedDB::KeyPath::Type::Array).release();
         keyPath->setArray(WTF::move(array));
@@ -210,7 +211,7 @@ public:
         auto& databaseInfo = database.info();
         auto objectStores = JSON::ArrayOf<Inspector::Protocol::IndexedDB::ObjectStore>::create();
         auto objectStoreNames = databaseInfo.objectStoreNames();
-        for (auto& name : objectStoreNames) {
+        for (auto& name : borrow(objectStoreNames)) {
             auto* objectStoreInfo = databaseInfo.infoForExistingObjectStore(name);
             if (!objectStoreInfo)
                 continue;
@@ -595,7 +596,7 @@ void InspectorIndexedDBAgent::requestDatabaseNames(const String& securityOrigin,
             return;
 
         Ref<JSON::ArrayOf<String>> databaseNameArray = JSON::ArrayOf<String>::create();
-        for (auto& databaseName : databaseNames)
+        for (auto& databaseName : borrow(databaseNames))
             databaseNameArray->addItem(databaseName.impl());
 
         callback->sendSuccess(WTF::move(databaseNameArray));

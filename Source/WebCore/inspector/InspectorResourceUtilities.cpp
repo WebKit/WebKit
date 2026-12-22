@@ -67,6 +67,7 @@
 #include <JavaScriptCore/ScriptCallStackFactory.h>
 #include <limits>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/MainThread.h>
 #include <wtf/RefPtr.h>
 #include <wtf/StdLibExtras.h>
@@ -231,7 +232,7 @@ void collectRawCookiesForFrame(LocalFrame& frame, ListHashSet<Cookie>& cookies, 
         if (!protect(document->page()->cookieJar())->getRawCookies(*document, url, rawCookiesForURLInDocument))
             continue;
 
-        for (auto& rawCookieForURLInDocument : rawCookiesForURLInDocument)
+        for (auto& rawCookieForURLInDocument : borrow(rawCookiesForURLInDocument))
             cookies.add(rawCookieForURLInDocument);
     }
 }
@@ -673,13 +674,13 @@ Ref<Inspector::Protocol::Security::Security> buildObjectForSecurity(const Certif
             certificatePayload->setValidUntil(validUntil.seconds());
 
         auto dnsNamesPayload = JSON::ArrayOf<String>::create();
-        for (auto& dnsName : certificateSummaryInfo.value().dnsNames)
+        for (auto& dnsName : borrow(certificateSummaryInfo.value().dnsNames))
             dnsNamesPayload->addItem(dnsName.impl());
         if (dnsNamesPayload->length())
             certificatePayload->setDnsNames(WTF::move(dnsNamesPayload));
 
         auto ipAddressesPayload = JSON::ArrayOf<String>::create();
-        for (auto& ipAddress : certificateSummaryInfo.value().ipAddresses)
+        for (auto& ipAddress : borrow(certificateSummaryInfo.value().ipAddresses))
             ipAddressesPayload->addItem(ipAddress.impl());
         if (ipAddressesPayload->length())
             certificatePayload->setIpAddresses(WTF::move(ipAddressesPayload));
@@ -778,9 +779,9 @@ static Ref<Inspector::Protocol::Console::StackTrace> buildStackTraceObject(const
     ASSERT(!levels.isEmpty());
 
     RefPtr<Inspector::Protocol::Console::StackTrace> parentStackTraceObject;
-    for (auto& level : levels | std::views::reverse) {
+    for (auto& level : borrow(levels).get() | std::views::reverse) {
         auto callFrames = JSON::ArrayOf<Inspector::Protocol::Console::CallFrame>::create();
-        for (auto& frame : level.callFrames) {
+        for (auto& frame : borrow(level.callFrames)) {
             callFrames->addItem(Inspector::Protocol::Console::CallFrame::create()
                 .setFunctionName(frame.functionName)
                 .setUrl(frame.sourceURL)
@@ -840,7 +841,7 @@ RequestExtras copyRequestExtras(const ResourceRequest& request, const ResourceLo
         // FIXME: <https://webkit.org/b/326621> Cap the size of postData.
         // flatten() omits files, so a non-empty body can yield no bytes. Keep postData non-null for it.
         auto bytes = body->flatten();
-        requestExtras.postData = bytes.isEmpty() ? emptyString() : String::fromUTF8WithLatin1Fallback(bytes.span());
+        requestExtras.postData = bytes.isEmpty() ? emptyString() : String::fromUTF8WithLatin1Fallback(borrow(bytes)->span());
     }
 
     if (resourceLoader) {

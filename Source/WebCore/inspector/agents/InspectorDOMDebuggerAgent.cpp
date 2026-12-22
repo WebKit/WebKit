@@ -56,6 +56,7 @@
 #include <JavaScriptCore/InjectedScriptManager.h>
 #include <JavaScriptCore/InspectorFrontendDispatchers.h>
 #include <JavaScriptCore/RegularExpression.h>
+#include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -357,7 +358,7 @@ void InspectorDOMDebuggerAgent::willHandleEvent(ScriptExecutionContext& scriptEx
 
     auto breakpoint = m_pauseOnAllListenersBreakpoint;
     if (!breakpoint) {
-        for (auto& eventBreakpoint : m_listenerBreakpoints) {
+        for (auto& eventBreakpoint : borrow(m_listenerBreakpoints)) {
             if (eventBreakpoint.matches(event.type())) {
                 ASSERT(eventBreakpoint.specialBreakpoint);
                 breakpoint = eventBreakpoint.specialBreakpoint.copyRef();
@@ -418,7 +419,7 @@ void InspectorDOMDebuggerAgent::didHandleEvent(ScriptExecutionContext& scriptExe
 
     auto breakpoint = m_pauseOnAllListenersBreakpoint;
     if (!breakpoint) {
-        for (auto& eventBreakpoint : m_listenerBreakpoints) {
+        for (auto& eventBreakpoint : borrow(m_listenerBreakpoints)) {
             if (eventBreakpoint.matches(event.type())) {
                 ASSERT(eventBreakpoint.specialBreakpoint);
                 breakpoint = eventBreakpoint.specialBreakpoint.copyRef();
@@ -555,7 +556,7 @@ void InspectorDOMDebuggerAgent::breakOnURLIfNeeded(Inspector::InspectorDebuggerA
     auto breakpointURL = emptyString();
     auto breakpoint = m_pauseOnAllURLsBreakpoint.copyRef();
     if (!breakpoint) {
-        for (auto& urlBreakpoint : m_urlBreakpoints) {
+        for (auto& urlBreakpoint : borrow(m_urlBreakpoints)) {
             if (ContentSearchUtilities::searcherMatchesText(urlBreakpoint.searcher, url.impl())) {
                 breakpoint = urlBreakpoint.specialBreakpoint.copyRef();
                 breakpointURL = urlBreakpoint.url;

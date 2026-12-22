@@ -79,6 +79,7 @@
 #include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/ScriptCallStackFactory.h>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/Function.h>
 #include <wtf/RefPtr.h>
@@ -762,7 +763,7 @@ Ref<Inspector::Protocol::Canvas::Canvas> InspectorCanvas::buildObjectForCanvas(b
 
     if (auto sizes = this->sizes(); !sizes.isEmpty()) {
         auto sizesPayload = JSON::ArrayOf<Inspector::Protocol::GenericTypes::Size>::create();
-        for (auto& size : sizes) {
+        for (auto& size : borrow(sizes)) {
             sizesPayload->addItem(Inspector::Protocol::GenericTypes::Size::create()
                 .setWidth(size.width())
                 .setHeight(size.height())
@@ -773,7 +774,7 @@ Ref<Inspector::Protocol::Canvas::Canvas> InspectorCanvas::buildObjectForCanvas(b
 
     if (auto cssCanvasNames = this->cssCanvasNames(); !cssCanvasNames.isEmpty()) {
         auto cssCanvasNamesPayload = JSON::ArrayOf<String>::create();
-        for (auto& cssCanvasName : cssCanvasNames)
+        for (auto& cssCanvasName : borrow(cssCanvasNames))
             cssCanvasNamesPayload->addItem(cssCanvasName.impl());
         canvas->setCssCanvasNames(WTF::move(cssCanvasNamesPayload));
     }

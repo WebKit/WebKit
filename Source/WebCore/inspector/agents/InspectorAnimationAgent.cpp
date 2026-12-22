@@ -64,6 +64,7 @@
 #include <JavaScriptCore/InspectorEnvironment.h>
 #include <JavaScriptCore/ScriptCallStackFactory.h>
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/Seconds.h>
 #include <wtf/Stopwatch.h>
@@ -190,7 +191,7 @@ static Ref<JSON::ArrayOf<Inspector::Protocol::Animation::Keyframe>> buildObjectF
             keyframesPayload->addItem(WTF::move(keyframePayload));
         }
     } else {
-        for (const auto& parsedKeyframe : parsedKeyframes) {
+        for (const auto& parsedKeyframe : borrow(parsedKeyframes)) {
             auto keyframePayload = Inspector::Protocol::Animation::Keyframe::create()
                 .setOffset(parsedKeyframe.computedOffset)
                 .release();
@@ -623,7 +624,7 @@ void InspectorAnimationAgent::frameNavigated(LocalFrame& frame)
         if (RefPtr document = dynamicDowncast<Document>(animation->scriptExecutionContext()); document && document->frame() == &frame)
             animationIdsToRemove.append(animationId);
     }
-    for (const auto& animationId : animationIdsToRemove)
+    for (const auto& animationId : borrow(animationIdsToRemove))
         unbindAnimation(animationId);
 }
 
@@ -693,7 +694,7 @@ void InspectorAnimationAgent::animationDestroyedTimerFired()
     if (!m_removedAnimationIds.size())
         return;
 
-    for (auto& identifier : m_removedAnimationIds)
+    for (auto& identifier : borrow(m_removedAnimationIds))
         m_frontendDispatcher->animationDestroyed(identifier);
 
     m_removedAnimationIds.clear();

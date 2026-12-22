@@ -74,6 +74,7 @@
 #include <JavaScriptCore/InspectorProtocolObjects.h>
 #include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/TypedArrays.h>
+#include <wtf/Borrow.h>
 #include <wtf/CurrentThread.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
@@ -194,7 +195,7 @@ void InspectorCanvasAgent::internalEnable()
                 devices.append(*device);
         }
     }
-    for (auto& device : devices) {
+    for (auto& device : borrow(devices)) {
         if (device)
             bindCanvas(protect(*device), false);
     }
@@ -228,7 +229,7 @@ void InspectorCanvasAgent::internalEnable()
                 computePipelines.append({ *pipeline, *device });
         }
     }
-    for (auto& [pipeline, device] : computePipelines) {
+    for (auto& [pipeline, device] : borrow(computePipelines)) {
         if (pipeline && device)
             didCreateWebGPUComputePipeline(protect(*device), protect(*pipeline));
     }
@@ -246,7 +247,7 @@ void InspectorCanvasAgent::internalEnable()
                 renderPipelines.append({ *pipeline, *device });
         }
     }
-    for (auto& [pipeline, device] : renderPipelines) {
+    for (auto& [pipeline, device] : borrow(renderPipelines)) {
         if (pipeline && device)
             didCreateWebGPURenderPipeline(protect(*device), protect(*pipeline));
     }
@@ -943,7 +944,7 @@ void InspectorCanvasAgent::scheduleRecordingCanvasFrame(InspectorCanvas& inspect
                 CheckedRef canvasAgent = *weakThis;
 
                 auto identifiers = copyToVector(canvasAgent->m_recordingCanvasIdentifiers);
-                for (auto& identifier : identifiers) {
+                for (auto& identifier : borrow(identifiers)) {
                     RefPtr inspectorCanvas = canvasAgent->m_identifierToInspectorCanvas.get(identifier);
                     if (!inspectorCanvas)
                         continue;
@@ -1000,7 +1001,7 @@ void InspectorCanvasAgent::canvasDestroyedTimerFired()
     if (!m_removedCanvasIdentifiers.size())
         return;
 
-    for (auto& identifier : m_removedCanvasIdentifiers)
+    for (auto& identifier : borrow(m_removedCanvasIdentifiers))
         m_frontendDispatcher->canvasRemoved(identifier);
 
     m_removedCanvasIdentifiers.clear();
@@ -1011,7 +1012,7 @@ void InspectorCanvasAgent::programDestroyedTimerFired()
     if (!m_removedProgramIdentifiers.size())
         return;
 
-    for (auto& identifier : m_removedProgramIdentifiers)
+    for (auto& identifier : borrow(m_removedProgramIdentifiers))
         m_frontendDispatcher->programDeleted(identifier);
 
     m_removedProgramIdentifiers.clear();
@@ -1052,7 +1053,7 @@ Ref<InspectorCanvas> InspectorCanvasAgent::bindCanvas(CanvasRenderingContext& co
     if (is<WebGLRenderingContextBase>(context)) {
         auto& contextWebGL = downcast<WebGLRenderingContextBase>(context);
         if (std::optional<Vector<String>> extensions = contextWebGL.getSupportedExtensions()) {
-            for (const String& extension : *extensions) {
+            for (const String& extension : borrow(*extensions)) {
                 if (contextWebGL.extensionIsEnabled(extension))
                     m_frontendDispatcher->extensionEnabled(inspectorCanvas->identifier(), extension);
             }
@@ -1086,7 +1087,7 @@ void InspectorCanvasAgent::dispatchCanvasSizeChanged(InspectorCanvas& inspectorC
     auto sizes = inspectorCanvas.sizes();
     if (!sizes.isEmpty()) {
         sizesPayload = JSON::ArrayOf<Inspector::Protocol::GenericTypes::Size>::create();
-        for (auto& size : sizes) {
+        for (auto& size : borrow(sizes)) {
             sizesPayload->addItem(Inspector::Protocol::GenericTypes::Size::create()
                 .setWidth(size.width())
                 .setHeight(size.height())

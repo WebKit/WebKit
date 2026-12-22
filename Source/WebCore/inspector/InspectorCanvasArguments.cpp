@@ -45,6 +45,7 @@
 #include "WebGLUniformLocation.h"
 #include "WebGLVertexArrayObject.h"
 #include "WebGLVertexArrayObjectOES.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(WEBGPU)
 #include "GPUBindGroupDescriptor.h"
@@ -104,7 +105,7 @@ static Ref<JSON::Object> process(InspectorCanvas& inspectorCanvas, const GPUBind
     object->setArray("layout"_s, process(inspectorCanvas, descriptor.layout));
 
     auto entries = JSON::Array::create();
-    for (auto& entry : descriptor.entries) {
+    for (auto& entry : borrow(descriptor.entries)) {
         auto entryObject = JSON::Object::create();
         entryObject->setDouble("binding"_s, entry.binding);
         WTF::switchOn(entry.resource, [&](const auto& resource) {
@@ -203,7 +204,7 @@ static Ref<JSON::Object> process(InspectorCanvas& inspectorCanvas, const GPUPipe
 {
     Ref object = descriptor.toJSON();
     auto bindGroupLayouts = JSON::Array::create();
-    for (auto& bindGroupLayout : descriptor.bindGroupLayouts) {
+    for (auto& bindGroupLayout : borrow(descriptor.bindGroupLayouts)) {
         if (bindGroupLayout)
             bindGroupLayouts->pushArray(process(inspectorCanvas, Ref { *bindGroupLayout }));
         else
@@ -248,7 +249,7 @@ static Ref<JSON::Object> process(InspectorCanvas& inspectorCanvas, const GPURend
     Ref object = descriptor.toJSON();
 
     auto colorAttachments = JSON::Array::create();
-    for (auto& colorAttachment : descriptor.colorAttachments) {
+    for (auto& colorAttachment : borrow(descriptor.colorAttachments)) {
         if (colorAttachment)
             colorAttachments->pushObject(process(inspectorCanvas, *colorAttachment));
         else
@@ -277,7 +278,7 @@ static Ref<JSON::Object> process(InspectorCanvas& inspectorCanvas, const GPUShad
 {
     Ref object = descriptor.toJSON();
     auto hints = JSON::Object::create();
-    for (auto& hint : descriptor.hints)
+    for (auto& hint : borrow(descriptor.hints))
         hints->setObject(hint.key.impl(), process(inspectorCanvas, hint.value));
     object->setObject("hints"_s, WTF::move(hints));
     return object;

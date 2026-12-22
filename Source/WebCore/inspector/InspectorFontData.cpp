@@ -44,6 +44,7 @@
 #include "TextRun.h"
 #include <algorithm>
 #include <unicode/utf16.h>
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/Ref.h>
@@ -119,7 +120,7 @@ static Ref<Inspector::Protocol::CSS::Font> buildObjectForFont(const InspectorFon
         result->setUrl(metadata.url);
 
     auto variationAxes = JSON::ArrayOf<Inspector::Protocol::CSS::FontVariationAxis>::create();
-    for (const auto& variationAxis : metadata.variationAxes) {
+    for (const auto& variationAxis : borrow(metadata.variationAxes)) {
         auto axis = Inspector::Protocol::CSS::FontVariationAxis::create()
             .setTag(variationAxis.tag())
             .setMinimumValue(variationAxis.minimumValue())
@@ -154,7 +155,7 @@ static RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::CharacterRange>> buildChar
     Vector<char32_t> sortedCharacters(ReserveCapacityTag { }, characters.size());
     for (auto character : characters)
         sortedCharacters.append(character);
-    std::sort(sortedCharacters.begin(), sortedCharacters.end());
+    std::ranges::sort(borrow(sortedCharacters).get());
     if (sortedCharacters.isEmpty())
         return nullptr;
 
@@ -189,7 +190,7 @@ static RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::Font>> buildRenderedFonts(
         return nullptr;
 
     auto result = JSON::ArrayOf<Inspector::Protocol::CSS::Font>::create();
-    for (const auto& renderedFont : renderedFonts) {
+    for (const auto& renderedFont : borrow(renderedFonts)) {
         auto protocolFont = buildObjectForFont(renderedFont->metadata());
 
         if (auto characterRanges = buildCharacterRanges(renderedFont->characters()))
@@ -239,7 +240,7 @@ private:
             if (auto offset = glyphBuffer.checkedStringOffsetAt(i, text.length()); offset && unsignedCast(*offset) < to)
                 glyphIndexes.append(i);
         }
-        std::sort(glyphIndexes.begin(), glyphIndexes.end(), [&](unsigned a, unsigned b) {
+        std::ranges::sort(borrow(glyphIndexes).get(), [&](unsigned a, unsigned b) {
             return glyphBuffer.uncheckedStringOffsetAt(a) < glyphBuffer.uncheckedStringOffsetAt(b);
         });
 
@@ -282,7 +283,7 @@ private:
                 if (U_IS_SURROGATE(character))
                     character = replacementCharacter;
 
-                for (const auto& font : renderedFonts)
+                for (const auto& font : borrow(renderedFonts))
                     ensureRenderedFont(font)->addCharacter(character);
 
                 if (isMissing)

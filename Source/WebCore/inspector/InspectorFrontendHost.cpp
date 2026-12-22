@@ -81,6 +81,7 @@
 #include <JavaScriptCore/Strong.h>
 #include <JavaScriptCore/StrongInlines.h>
 #include <pal/system/Sound.h>
+#include <wtf/Borrow.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/JSONValues.h>
 #include <wtf/StdLibExtras.h>
@@ -130,7 +131,7 @@ private:
     
     void populateContextMenu(ContextMenu* menu) override
     {
-        for (auto& item : m_items)
+        for (auto& item : borrow(m_items))
             menu->appendItem(item);
     }
     
@@ -571,7 +572,7 @@ void InspectorFrontendHost::sendMessageToBackend(const String& message)
 
 static void populateContextMenu(Vector<InspectorFrontendHost::ContextMenuItem>&& items, ContextMenu& menu)
 {
-    for (auto& item : items) {
+    for (auto& item : borrow(items)) {
         if (item.type == "separator"_s) {
             menu.appendItem({ ContextMenuItemType::Separator, ContextMenuItemTagNoAction, { } });
             continue;
@@ -718,7 +719,8 @@ bool InspectorFrontendHost::showCertificate(const String& serializedCertificate)
     if (!data)
         return false;
 
-    WTF::Persistence::Decoder decoder(data->span());
+    Borrow borrowedData { *data };
+    WTF::Persistence::Decoder decoder(borrowedData->span());
     std::optional<CertificateInfo> certificateInfo;
     decoder >> certificateInfo;
     if (!certificateInfo)

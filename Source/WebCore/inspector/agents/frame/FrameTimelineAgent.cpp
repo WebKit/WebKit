@@ -41,6 +41,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderView.h"
 #include "TimelineRecordFactory.h"
+#include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -155,7 +156,7 @@ void FrameTimelineAgent::didLayout(const RenderElement& layoutRoot, const Vector
     ASSERT(entry->type == TimelineRecordType::Layout);
 
     if (!layoutAreas.isEmpty())
-        TimelineRecordFactory::appendLayoutRoot(protect(entry->data).get(), layoutAreas[0]);
+        TimelineRecordFactory::appendLayoutRoot(protect(entry->data).get(), borrow(layoutAreas)[0]);
 
     if (nodeId)
         TimelineRecordFactory::appendNodeId(protect(entry->data).get(), nodeId);

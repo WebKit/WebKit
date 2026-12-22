@@ -54,6 +54,7 @@
 #include <JavaScriptCore/TypedArrays.h>
 #include <limits>
 #include <type_traits>
+#include <wtf/Borrow.h>
 #include <wtf/Ref.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/Vector.h>
@@ -611,7 +612,7 @@ template<typename... IDLTypes> struct InspectorCanvasArgumentProcessor<IDLUnion<
 Ref<JSON::ArrayOf<JSON::Value>> mapToArray(const auto& range, NOESCAPE const auto& functor)
 {
     auto array = JSON::ArrayOf<JSON::Value>::create();
-    for (auto& item : range)
+    for (auto& item : borrow(range))
         array->addItem(functor(item));
     return array;
 }
@@ -636,7 +637,7 @@ template<typename IDLType, size_t inlineCapacity> struct InspectorCanvasArgument
             return { { context.valueIndexForData(toJSON(argument)->toJSONString()), RecordingSwizzleType::JSON } };
 
         auto array = JSON::ArrayOf<JSON::Value>::create();
-        for (auto value : argument) {
+        for (auto value : borrow(argument)) {
             auto processed = InspectorCanvasArgumentProcessor<IDLType>{}(context, value);
             if (!processed)
                 return std::nullopt;

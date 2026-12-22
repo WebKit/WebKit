@@ -53,6 +53,7 @@
 #include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/ScriptArguments.h>
 #include <utility>
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/Stopwatch.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -122,7 +123,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::stop()
     if (tracking()) {
         // End open console profiles with the capture, so that their `console.profileEnd()` does not stop a capture
         // that is not running, and the next `console.profile()` starts a new one.
-        for (auto& record : m_pendingConsoleProfileRecords)
+        for (auto& record : borrow(m_pendingConsoleProfileRecords))
             didCompleteRecordEntry(record);
 
         internalStop();
@@ -258,7 +259,7 @@ void InspectorTimelineAgent::startFromConsole(const String& title)
 {
     // Allow duplicate unnamed profiles. Disallow duplicate named profiles.
     if (!title.isEmpty()) {
-        for (const TimelineRecordEntry& record : m_pendingConsoleProfileRecords) {
+        for (const auto& record : borrow(m_pendingConsoleProfileRecords)) {
             String recordTitle = protect(record.data)->getString("title"_s);
             if (recordTitle == title) {
                 if (CheckedPtr consoleAgent = Ref { m_instrumentingAgents.get() } -> webConsoleAgent()) {
@@ -282,18 +283,20 @@ void InspectorTimelineAgent::stopFromConsole(const String& title)
     // Stop profiles in reverse order. If the title is empty, then stop the last profile.
     // Otherwise, match the title of the profile to stop.
     for (int i = m_pendingConsoleProfileRecords.size() - 1; i >= 0; --i) {
-        const TimelineRecordEntry& record = m_pendingConsoleProfileRecords[i];
-
-        String recordTitle = protect(record.data)->getString("title"_s);
-        if (title.isEmpty() || recordTitle == title) {
+        {
+            Borrow pendingConsoleProfileRecords { m_pendingConsoleProfileRecords };
+            const auto& record = pendingConsoleProfileRecords[i];
+            String recordTitle = protect(record.data)->getString("title"_s);
+            if (!title.isEmpty() && recordTitle != title)
+                continue;
             didCompleteRecordEntry(record);
-            m_pendingConsoleProfileRecords.removeAt(i);
-
-            if (!m_trackingFromFrontend && m_pendingConsoleProfileRecords.isEmpty())
-                stopProgrammaticCapture();
-
-            return;
         }
+        m_pendingConsoleProfileRecords.removeAt(i);
+
+        if (!m_trackingFromFrontend && m_pendingConsoleProfileRecords.isEmpty())
+            stopProgrammaticCapture();
+
+        return;
     }
 
     if (CheckedPtr consoleAgent = Ref { m_instrumentingAgents.get() }->webConsoleAgent()) {
@@ -323,9 +326,12 @@ void InspectorTimelineAgent::didDispatchEvent(bool defaultPrevented)
     if (m_recordStack.isEmpty())
         return;
 
-    auto& entry = m_recordStack.last();
-    ASSERT(entry.type == TimelineRecordType::EventDispatch);
-    protect(entry.data)->setBoolean("defaultPrevented"_s, defaultPrevented);
+    {
+        Borrow recordStack { m_recordStack };
+        auto& entry = recordStack->last();
+        ASSERT(entry.type == TimelineRecordType::EventDispatch);
+        protect(entry.data)->setBoolean("defaultPrevented"_s, defaultPrevented);
+    }
 
     didCompleteCurrentRecord(TimelineRecordType::EventDispatch);
 }
@@ -773,13 +779,14 @@ void InspectorTimelineAgent::addRecordToTimeline(Ref<JSON::Object>&& recordMoveI
     Ref record = WTF::move(recordMoveIn);
     record->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(toProtocol(type)).impl());
 
-    const TimelineRecordEntry* previousEntry = m_recordStack.isEmpty() ? nullptr : &m_recordStack.last();
+    Borrow recordStack { m_recordStack };
+    const auto* previousEntry = recordStack->isEmpty() ? nullptr : &recordStack->last();
     if (previousEntry && !shouldNestUnder(type, previousEntry->type)) {
         // Flatten unrelated records into their rendering frame.
         auto frameIndex = m_recordStack.reverseFindIf([](auto& entry) {
             return entry.type == TimelineRecordType::RenderingFrame;
         });
-        previousEntry = frameIndex != notFound ? &m_recordStack[frameIndex] : nullptr;
+        previousEntry = frameIndex != notFound ? &recordStack[frameIndex] : nullptr;
     }
 
     if (previousEntry && shouldNestUnder(type, previousEntry->type)) {

@@ -208,7 +208,7 @@ void InspectorCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vect
 
     HashSet<CSSStyleSheet*> removedStyleSheets(previouslyKnownActiveStyleSheets);
     Vector<CSSStyleSheet*> addedStyleSheets;
-    for (auto& activeStyleSheet : activeStyleSheets) {
+    for (auto& activeStyleSheet : borrow(activeStyleSheets)) {
         if (removedStyleSheets.contains(activeStyleSheet))
             removedStyleSheets.remove(activeStyleSheet);
         else
@@ -516,7 +516,7 @@ void InspectorCSSAgent::collectAllStyleSheets(Vector<InspectorStyleSheet*>& resu
 void InspectorCSSAgent::collectAllDocumentStyleSheets(Document& document, Vector<CSSStyleSheet*>& result)
 {
     auto cssStyleSheets = document.styleScope().activeStyleSheetsForInspector();
-    for (auto& cssStyleSheet : cssStyleSheets)
+    for (auto& cssStyleSheet : borrow(cssStyleSheets))
         collectStyleSheets(cssStyleSheet.ptr(), result);
 }
 
@@ -778,7 +778,7 @@ std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JS
         auto aliases = CSSProperty::aliasesForProperty(propertyID);
         if (!aliases.isEmpty()) {
             auto aliasesArray = JSON::ArrayOf<String>::create();
-            for (auto& alias : aliases)
+            for (auto& alias : borrow(aliases))
                 aliasesArray->addItem(alias.impl());
             property->setAliases(WTF::move(aliasesArray));
         }
@@ -857,7 +857,7 @@ Ref<JSON::ArrayOf<String>> InspectorCSSAgent::systemFontFamilyNames()
     auto fontFamilyNames = JSON::ArrayOf<String>::create();
 
     Vector<String> systemFontFamilies = protect(FontCache::forCurrentThread())->systemFontFamilies();
-    for (const auto& familyName : systemFontFamilies)
+    for (const auto& familyName : borrow(systemFontFamilies))
         fontFamilyNames->addItem(familyName.impl());
 
     return fontFamilyNames;

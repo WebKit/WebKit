@@ -45,6 +45,7 @@
 #include "Node.h"
 #include "XMLDocument.h"
 #include "XMLDocumentParser.h"
+#include <wtf/Borrow.h>
 #include <wtf/Deque.h>
 #include <wtf/HashTraits.h>
 #include <wtf/RefPtr.h>
@@ -294,6 +295,8 @@ DOMPatchSupport::diff(const Vector<std::unique_ptr<Digest>>& oldList, const Vect
 
 ExceptionOr<void> DOMPatchSupport::innerPatchChildren(ContainerNode& parentNode, const Vector<std::unique_ptr<Digest>>& oldList, const Vector<std::unique_ptr<Digest>>& newList)
 {
+    Borrow borrowedOldList { oldList };
+    Borrow borrowedNewList { newList };
     auto resultMaps = diff(oldList, newList);
     ResultMap& oldMap = resultMaps.first;
     ResultMap& newMap = resultMaps.second;
@@ -330,14 +333,14 @@ ExceptionOr<void> DOMPatchSupport::innerPatchChildren(ContainerNode& parentNode,
             size_t anchorCandidate = i ? oldMap[i - 1].second + 1 : 0;
             size_t anchorAfter = i == oldMap.size() - 1 ? anchorCandidate + 1 : oldMap[i + 1].second;
             if (anchorAfter - anchorCandidate == 1 && anchorCandidate < newList.size())
-                merges.set(newList[anchorCandidate].get(), oldList[i].get());
+                merges.set(borrowedNewList[anchorCandidate].get(), borrowedOldList[i].get());
             else {
-                auto result = removeChildAndMoveToNew(*oldList[i]);
+                auto result = removeChildAndMoveToNew(*borrowedOldList[i]);
                 if (result.hasException())
                     return result.releaseException();
             }
         } else {
-            auto result = removeChildAndMoveToNew(*oldList[i]);
+            auto result = removeChildAndMoveToNew(*borrowedOldList[i]);
             if (result.hasException())
                 return result.releaseException();
         }
@@ -363,9 +366,9 @@ ExceptionOr<void> DOMPatchSupport::innerPatchChildren(ContainerNode& parentNode,
     if (oldHead || oldBody) {
         for (size_t i = 0; i < newList.size(); ++i) {
             if (oldHead && newList[i]->node->hasTagName(headTag))
-                merges.set(newList[i].get(), oldHead);
+                merges.set(borrowedNewList[i].get(), oldHead);
             if (oldBody && newList[i]->node->hasTagName(bodyTag))
-                merges.set(newList[i].get(), oldBody);
+                merges.set(borrowedNewList[i].get(), oldBody);
         }
     }
 
@@ -380,7 +383,7 @@ ExceptionOr<void> DOMPatchSupport::innerPatchChildren(ContainerNode& parentNode,
     for (size_t i = 0; i < newMap.size(); ++i) {
         if (newMap[i].first || merges.contains(newList[i].get()))
             continue;
-        auto result = insertBeforeAndMarkAsUsed(parentNode, *newList[i], RefPtr { parentNode.traverseToChildAt(i) }.get());
+        auto result = insertBeforeAndMarkAsUsed(parentNode, *borrowedNewList[i], RefPtr { parentNode.traverseToChildAt(i) }.get());
         if (result.hasException())
             return result.releaseException();
     }
@@ -482,7 +485,7 @@ ExceptionOr<void> DOMPatchSupport::removeChildAndMoveToNew(Digest& oldDigest)
         return { };
     }
 
-    for (auto& child : oldDigest.children) {
+    for (auto& child : borrow(oldDigest.children)) {
         auto result = removeChildAndMoveToNew(*child);
         if (result.hasException())
             return result.releaseException();
@@ -497,7 +500,7 @@ void DOMPatchSupport::markNodeAsUsed(Digest& digest)
     while (!queue.isEmpty()) {
         auto& first = *queue.takeFirst();
         m_unusedNodesMap.remove(first.sha1);
-        for (auto& child : first.children)
+        for (auto& child : borrow(first.children))
             queue.append(child.get());
     }
 }

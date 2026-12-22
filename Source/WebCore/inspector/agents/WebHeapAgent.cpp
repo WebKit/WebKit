@@ -41,6 +41,7 @@
 #include <JavaScriptCore/HeapCellInlines.h>
 #include <JavaScriptCore/InspectorProtocolTypes.h>
 #include <JavaScriptCore/JSFunction.h>
+#include <wtf/Borrow.h>
 #include <wtf/Lock.h>
 #include <wtf/Ref.h>
 #include <wtf/RefPtr.h>
@@ -217,7 +218,7 @@ void WebHeapAgent::dispatchGarbageCollectedEvent(Inspector::Protocol::Heap::Garb
 
 void WebHeapAgent::dispatchGarbageCollectionEventsAfterDelay(Vector<GarbageCollectionData>&& collections)
 {
-    for (auto& collection : collections)
+    for (auto& collection : borrow(collections))
         InspectorHeapAgent::dispatchGarbageCollectedEvent(collection.type, collection.startTime, collection.endTime);
 }
 

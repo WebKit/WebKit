@@ -87,6 +87,7 @@
 #include <JavaScriptCore/JSCInlines.h>
 #include <WebCore/HTTPStatusCodes.h>
 #include <tuple>
+#include <wtf/Borrow.h>
 #include <wtf/JSONValues.h>
 #include <wtf/Lock.h>
 #include <wtf/RefPtr.h>
@@ -539,7 +540,7 @@ void InspectorNetworkAgent::willDestroyCachedResource(CachedResource& cachedReso
     if (!ResourceUtilities::cachedResourceContent(cachedResource, &content, &base64Encoded))
         return;
 
-    for (auto& id : requestIds)
+    for (auto& id : borrow(requestIds))
         m_resourcesData->setResourceContent(id, content.impl(), base64Encoded);
 }
 
@@ -703,7 +704,7 @@ bool InspectorNetworkAgent::shouldIntercept(const URL& url, Inspector::Protocol:
     if (urlString.isEmpty())
         return false;
 
-    for (auto& intercept : m_intercepts) {
+    for (auto& intercept : borrow(m_intercepts)) {
         if (intercept.matches(urlString, networkStageFromProtocol(networkStage)))
             return true;
     }
@@ -1288,7 +1289,7 @@ static std::optional<String> textContentForResourceData(const NetworkResourcesDa
 void InspectorNetworkAgent::searchOtherRequests(const JSC::Yarr::RegularExpression& regex, Ref<JSON::ArrayOf<Inspector::Protocol::Page::SearchResult>>& result, const HashSet<String>& alreadySearchedURLs)
 {
     Vector<NetworkResourcesData::ResourceData*> resources = m_resourcesData->resources();
-    for (auto* resourceData : resources) {
+    for (auto* resourceData : borrow(resources)) {
         if (!resourceData->url())
             continue;
         // Skip resources already reported by the page agent's cached-resource search to avoid duplicate results.

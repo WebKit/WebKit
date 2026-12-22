@@ -36,6 +36,7 @@
 #include "ScriptSourceCode.h"
 #include <JavaScriptCore/FrameTracers.h>
 #include <JavaScriptCore/JSPromise.h>
+#include <wtf/Borrow.h>
 #include <wtf/RunLoop.h>
 #include <wtf/text/MakeString.h>
 
@@ -224,7 +225,7 @@ void InspectorFrontendAPIDispatcher::evaluateOrQueueExpression(const String& exp
 void InspectorFrontendAPIDispatcher::invalidateQueuedExpressions()
 {
     auto queuedEvaluations = std::exchange(m_queuedEvaluations, { });
-    for (auto& pair : queuedEvaluations) {
+    for (auto& pair : borrow(queuedEvaluations)) {
         auto resultHandler = WTF::move(pair.second);
         if (resultHandler)
             resultHandler(makeUnexpected(EvaluationError::ContextDestroyed));
@@ -251,7 +252,7 @@ void InspectorFrontendAPIDispatcher::evaluateQueuedExpressions()
         return;
 
     auto queuedEvaluations = std::exchange(m_queuedEvaluations, { });
-    for (auto& pair : queuedEvaluations) {
+    for (auto& pair : borrow(queuedEvaluations)) {
         auto result = evaluateExpression(pair.first);
         if (auto resultHandler = WTF::move(pair.second))
             resultHandler(result);

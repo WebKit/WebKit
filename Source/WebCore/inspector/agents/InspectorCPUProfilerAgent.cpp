@@ -31,6 +31,7 @@
 #include "InstrumentingAgents.h"
 #include "ResourceUsageThread.h"
 #include <JavaScriptCore/InspectorEnvironment.h>
+#include <wtf/Borrow.h>
 #include <wtf/Stopwatch.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -121,7 +122,7 @@ void InspectorCPUProfilerAgent::collectSample(const ResourceUsageData& data)
 
     if (!data.cpuThreads.isEmpty()) {
         auto threads = JSON::ArrayOf<Inspector::Protocol::CPUProfiler::ThreadInfo>::create();
-        for (auto& threadInfo : data.cpuThreads)
+        for (auto& threadInfo : borrow(data.cpuThreads))
             threads->addItem(buildThreadInfo(threadInfo));
         event->setThreads(WTF::move(threads));
     }

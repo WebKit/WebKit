@@ -38,6 +38,7 @@
 #include <JavaScriptCore/AsyncStackTrace.h>
 #include <JavaScriptCore/ScriptCallStack.h>
 #include <JavaScriptCore/ScriptCallStackFactory.h>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -99,7 +100,7 @@ void WebDebuggerAgent::didAddEventListener(EventTarget& target, const AtomString
     if (position == notFound)
         return;
 
-    auto& registeredListener = eventListeners.at(position);
+    Ref registeredListener = eventListeners.at(position);
     if (m_registeredEventListeners.contains(registeredListener.ptr()))
         return;
 
@@ -174,8 +175,9 @@ void WebDebuggerAgent::didPostMessage(int postMessageIdentifier, JSC::JSGlobalOb
 static Ref<Inspector::ScriptCallStack> remoteCallStack(const Vector<RemoteMessageCallFrame>& callFrames, size_t maxFrameCount)
 {
     size_t frameCount = std::min({ callFrames.size(), maxFrameCount, Inspector::ScriptCallStack::maxCallStackSizeToCapture });
+    Borrow borrowedCallFrames { callFrames };
     return Inspector::ScriptCallStack::create(Vector<Inspector::ScriptCallFrame>(frameCount, [&](size_t i) {
-        auto& callFrame = callFrames[i];
+        auto& callFrame = borrowedCallFrames[i];
         return Inspector::ScriptCallFrame { callFrame.functionName.impl(), callFrame.sourceURL.impl(), JSC::noSourceID, { callFrame.lineNumber, callFrame.columnNumber } };
     }));
 }
@@ -223,7 +225,7 @@ void WebDebuggerAgent::didPostMessageFromRemoteFrame(int postMessageIdentifier, 
     // entries up to this agent's depth, plus the one after it so that truncation is reported.
     Vector<Ref<Inspector::ScriptCallStack>> callStacks;
     size_t frameCount = 0;
-    for (auto& callFrames : senderStackTrace) {
+    for (auto& callFrames : borrow(senderStackTrace)) {
         if (callFrames.isEmpty())
             continue;
         auto callStack = remoteCallStack(callFrames, asyncStackTraceDepth());

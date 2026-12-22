@@ -36,6 +36,7 @@
 #include "HTMLNames.h"
 #include "SpaceSplitString.h"
 #include "TypedElementDescendantIteratorInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
 
@@ -324,7 +325,7 @@ ExceptionOr<std::optional<Vector<Ref<Node>>>> InspectorAuditAccessibilityObject:
         Vector<Ref<Node>> selectedChildNodes;
 
         auto selectedChildren = axObject->selectedChildren();
-        for (auto& selectedChildObject : selectedChildren) {
+        for (auto& selectedChildObject : borrow(selectedChildren)) {
             if (RefPtr selectedChildNode = selectedChildObject->node())
                 selectedChildNodes.append(selectedChildNode.releaseNonNull());
         }

@@ -50,6 +50,7 @@
 #include "Settings.h"
 #include "TimelineRecordFactory.h"
 #include "WebDebuggerAgent.h"
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 
 #if PLATFORM(IOS_FAMILY)
@@ -246,7 +247,7 @@ void PageTimelineAgent::didLayout(const RenderElement& layoutRoot, const Vector<
     ASSERT(entry->type == TimelineRecordType::Layout);
 
     if (!layoutAreas.isEmpty())
-        TimelineRecordFactory::appendLayoutRoot(protect(entry->data).get(), layoutAreas[0]);
+        TimelineRecordFactory::appendLayoutRoot(protect(entry->data).get(), borrow(layoutAreas)[0]);
 
     if (nodeId)
         TimelineRecordFactory::appendNodeId(protect(entry->data).get(), nodeId);

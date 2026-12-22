@@ -77,6 +77,7 @@
 #include "StyleSheetList.h"
 #include <JavaScriptCore/ContentSearchUtilities.h>
 #include <JavaScriptCore/RegularExpression.h>
+#include <wtf/Borrow.h>
 #include <wtf/NotFound.h>
 #include <wtf/SetForScope.h>
 #include <wtf/text/MakeString.h>
@@ -272,7 +273,7 @@ void ParsedStyleSheet::clearText()
 
 static void flattenSourceData(RuleSourceDataList& dataList, RuleSourceDataList& target)
 {
-    for (auto& data : dataList) {
+    for (auto& data : borrow(dataList)) {
         switch (flatteningStrategyForStyleRuleType(data->type)) {
         case RuleFlatteningStrategy::CommitSelfThenChildren:
             target.append(data.copyRef());
@@ -450,7 +451,7 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
             unsigned bodyStart = rule->ruleBodyRange.start;
 
             Vector<unsigned> childStarts(ReserveCapacityTag { }, rule->childRules.size());
-            for (auto& child : rule->childRules)
+            for (auto& child : borrow(rule->childRules))
                 childStarts.append(child->ruleHeaderRange.start);
 
             // Assign each property to a gap:
@@ -460,8 +461,9 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
             unsigned gapCount = childStarts.size() + 1;
             Vector<Vector<CSSPropertySourceData>> propertyGaps;
             propertyGaps.resize(gapCount);
+            Borrow borrowedPropertyGaps { propertyGaps };
 
-            for (auto& property : rule->styleSourceData->propertyData) {
+            for (auto& property : borrow(rule->styleSourceData->propertyData)) {
                 unsigned absStart = bodyStart + property.range.start;
                 unsigned gapIndex = 0;
                 for (unsigned i = 0; i < childStarts.size(); ++i) {
@@ -470,7 +472,7 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
                     else
                         break;
                 }
-                propertyGaps[gapIndex].append(property);
+                borrowedPropertyGaps[gapIndex].append(property);
             }
 
             bool hasInterleavedProperties = false;
@@ -487,7 +489,7 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
             if (needsInferredEntries) {
                 auto parentSourceData = CSSStyleSourceData::create();
                 if (isStyleRule)
-                    parentSourceData->propertyData = WTF::move(propertyGaps[0]);
+                    parentSourceData->propertyData = WTF::move(borrowedPropertyGaps[0]);
 
                 RuleSourceDataList newChildRules;
 
@@ -498,21 +500,24 @@ void StyleSheetHandler::endRuleBody(unsigned offset)
                     inferredStyleRule->ruleHeaderRange = rule->ruleHeaderRange;
                     inferredStyleRule->ruleBodyRange = rule->ruleBodyRange;
                     inferredStyleRule->styleSourceData = CSSStyleSourceData::create();
-                    inferredStyleRule->styleSourceData->propertyData = WTF::move(propertyGaps[0]);
+                    inferredStyleRule->styleSourceData->propertyData = WTF::move(borrowedPropertyGaps[0]);
                     newChildRules.append(WTF::move(inferredStyleRule));
                 }
 
-                for (unsigned i = 0; i < rule->childRules.size(); ++i) {
-                    newChildRules.append(WTF::move(rule->childRules[i]));
+                {
+                    Borrow childRules { rule->childRules };
+                    for (unsigned i = 0; i < childRules->size(); ++i) {
+                        newChildRules.append(WTF::move(childRules[i]));
 
-                    if (!propertyGaps[i + 1].isEmpty()) {
-                        auto inferredStyleRule = CSSRuleSourceData::create(StyleRuleType::NestedDeclarations);
-                        inferredStyleRule->isImplicitlyNested = true;
-                        inferredStyleRule->ruleHeaderRange = rule->ruleHeaderRange;
-                        inferredStyleRule->ruleBodyRange = rule->ruleBodyRange;
-                        inferredStyleRule->styleSourceData = CSSStyleSourceData::create();
-                        inferredStyleRule->styleSourceData->propertyData = WTF::move(propertyGaps[i + 1]);
-                        newChildRules.append(WTF::move(inferredStyleRule));
+                        if (!propertyGaps[i + 1].isEmpty()) {
+                            auto inferredStyleRule = CSSRuleSourceData::create(StyleRuleType::NestedDeclarations);
+                            inferredStyleRule->isImplicitlyNested = true;
+                            inferredStyleRule->ruleHeaderRange = rule->ruleHeaderRange;
+                            inferredStyleRule->ruleBodyRange = rule->ruleBodyRange;
+                            inferredStyleRule->styleSourceData = CSSStyleSourceData::create();
+                            inferredStyleRule->styleSourceData->propertyData = WTF::move(borrowedPropertyGaps[i + 1]);
+                            newChildRules.append(WTF::move(inferredStyleRule));
+                        }
                     }
                 }
 
@@ -553,10 +558,11 @@ static inline void fixUnparsedProperties(std::span<const CharacterType> characte
     
     unsigned styleStart = ruleData->ruleBodyRange.start;
     
-    CSSPropertySourceData* nextData = &(propertyData.at(0));
+    Borrow borrowedPropertyData { propertyData };
+    auto* nextData = &(borrowedPropertyData->at(0));
     for (unsigned i = 0; i < size; ++i) {
         CSSPropertySourceData* currentData = nextData;
-        nextData = i < size - 1 ? &(propertyData.at(i + 1)) : nullptr;
+        nextData = i < size - 1 ? &(borrowedPropertyData->at(i + 1)) : nullptr;
         
         if (currentData->parsedOk)
             continue;
@@ -664,7 +670,8 @@ void StyleSheetHandler::observeComment(unsigned startOffset, unsigned endOffset)
     Vector<CSSPropertySourceData>& commentPropertyData = sourceData.first()->styleSourceData->propertyData;
     if (commentPropertyData.size() != 1)
         return;
-    CSSPropertySourceData& propertyData = commentPropertyData.at(0);
+    Borrow borrowedCommentPropertyData { commentPropertyData };
+    auto& propertyData = borrowedCommentPropertyData->at(0);
     bool parsedOk = propertyData.parsedOk || propertyData.name.startsWith("-moz-"_s) || propertyData.name.startsWith("-o-"_s) || propertyData.name.startsWith("-webkit-"_s) || propertyData.name.startsWith("-ms-"_s);
     if (!parsedOk || propertyData.range.length() != commentText.length())
         return;
@@ -919,7 +926,7 @@ Vector<InspectorStyleProperty> InspectorStyle::collectProperties(bool includeAll
         auto styleDeclarationOrException = text();
         ASSERT(!styleDeclarationOrException.hasException());
         String styleDeclaration = styleDeclarationOrException.hasException() ? emptyString() : styleDeclarationOrException.releaseReturnValue();
-        for (auto& sourceData : *sourcePropertyData) {
+        for (auto& sourceData : borrow(*sourcePropertyData)) {
             InspectorStyleProperty p(sourceData, true, sourceData.disabled);
             p.setRawTextFromStyleDeclaration(styleDeclaration);
             result.append(p);
@@ -967,7 +974,7 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::styleWithProperties()
     auto sourceData = extractSourceData();
     unsigned ruleBodyRangeStart = sourceData ? sourceData->ruleBodyRange.start : 0;
 
-    for (auto& styleProperty : properties) {
+    for (auto& styleProperty : borrow(properties)) {
         const CSSPropertySourceData& propertyEntry = styleProperty.sourceData;
         const String& name = propertyEntry.name;
 
@@ -1457,7 +1464,7 @@ static Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSSelector>> selectorsFromSo
 
     auto result = JSON::ArrayOf<Inspector::Protocol::CSS::CSSSelector>::create();
     unsigned selectorIndex = 0;
-    for (auto& range : sourceData->selectorRanges) {
+    for (auto& range : borrow(sourceData->selectorRanges)) {
         // If we don't have a selector, that means the SourceData for this CSSStyleSheet
         // no longer matches up with the actual rules in the CSSStyleSheet.
         ASSERT(selectorIndex < selectors.size());
@@ -1828,7 +1835,7 @@ unsigned InspectorStyleSheet::ruleIndexByStyle(StyleDeclarationOrCSSRule ruleOrD
 {
     ensureFlatRules();
     unsigned index = 0;
-    for (auto& rule : m_flatRules) {
+    for (auto& rule : borrow(m_flatRules)) {
         RefPtr cssStyleRule = dynamicDowncast<CSSStyleRule>(rule.get());
         RefPtr nestedDecl = dynamicDowncast<CSSNestedDeclarations>(rule.get());
 
@@ -1996,7 +2003,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>> InspectorStyleSheet::build
     Vector<RefPtr<CSSRule>> rules;
     collectFlatRules(WTF::move(refRuleList), &rules);
 
-    for (auto& rule : rules) {
+    for (auto& rule : borrow(rules)) {
         if (auto ruleObject = buildObjectForRule(rule.get()))
             result->addItem(ruleObject.releaseNonNull());
     }

@@ -40,6 +40,7 @@
 #include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/ScriptArguments.h>
 #include <WebCore/HTTPStatusCodes.h>
+#include <wtf/Borrow.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
@@ -67,7 +68,7 @@ WebConsoleAgent::WebConsoleAgent(WebAgentContext& context)
 void WebConsoleAgent::frameWindowDiscarded(LocalDOMWindow& window)
 {
     if (RefPtr document = window.document()) {
-        for (auto& message : m_consoleMessages) {
+        for (auto& message : borrow(m_consoleMessages)) {
             if (executionContext(message->globalObject()) == document.get())
                 message->clear();
         }
