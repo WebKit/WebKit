@@ -159,10 +159,6 @@ ALWAYS_INLINE CodePtr<tag> getCodePtrImpl(const JSC::Opcode opcode)
     return CodePtr<tag>::fromTaggedPtr(taggedOpcode);
 }
 
-#if ENABLE(ARM64E) && !ENABLE(COMPUTED_GOTO_OPCODES)
-#error ENABLE(ARM64E) requires ENABLE(COMPUTED_GOTO_OPCODES) for getCodePtr (and its variants).
-#endif
-
 template<PtrTag tag>
 ALWAYS_INLINE CodePtr<tag> getCodePtr(OpcodeID opcodeID)
 {
