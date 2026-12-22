@@ -29,6 +29,7 @@
 #if ENABLE(WEBGPU_SWIFT)
 #import "CxxBridging.h"
 #import "CxxBridgingPublic.h"
+#import "WGSL.h"
 #import "WebGPUSwift-Generated.h"
 #import <WebGPU/WebGPU.h>
 #endif
@@ -323,6 +324,7 @@ static void applyWebGPUSwiftEnabled(bool enabled)
     bool effective = enabled && swiftCompilerSupportsWebGPU();
     {
         Locker locker { s_webGPUSwiftLock };
+        WGSL::setSwiftEnabled(effective);
         s_webGPUSwiftEnabledOverride.store(effective ? 1 : 0, std::memory_order_release);
     }
     logWebGPUBackendIfChanged(effective);
@@ -345,6 +347,7 @@ static bool initializeDefaultWebGPUSwiftEnabled()
             requested = *defaultOverride;
 
         effective = requested && swiftCompilerSupportsWebGPU();
+        WGSL::setSwiftEnabled(effective);
         s_webGPUSwiftEnabledOverride.store(effective ? 1 : 0, std::memory_order_release);
         didInitialize = true;
     }
@@ -362,6 +365,7 @@ void setWebGPUSwiftEnabled(bool enabled)
     UNUSED_PARAM(enabled);
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
+        WGSL::setSwiftEnabled(true);
     });
 #else
     if (auto debugOverride = readUserDefaultBool(@"WebKitDebugWebGPUSwiftEnabled")) {
@@ -383,6 +387,7 @@ bool isWebGPUSwiftEnabled()
 #elif defined(ENABLE_LIBFUZZER) && ENABLE_LIBFUZZER && defined(ASAN_ENABLED) && ASAN_ENABLED
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
+        WGSL::setSwiftEnabled(true);
     });
     return true;
 #else

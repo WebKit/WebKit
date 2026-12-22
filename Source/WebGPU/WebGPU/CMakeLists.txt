@@ -207,6 +207,10 @@ if (SWIFT_REQUIRED)
             ${CMAKE_CURRENT_SOURCE_DIR}/TextureView.swift
             ${CMAKE_CURRENT_SOURCE_DIR}/XR.swift
         )
+        target_link_options(WebGPU PRIVATE
+            "LINKER:-unexported_symbol,_wgslSwift*"
+            "LINKER:-unexported_symbol,_$s*4wgsl*"
+        )
     endif ()
 
     webkit_target_add_swift_options(WebGPU

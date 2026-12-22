@@ -89,6 +89,7 @@ set(wgslc_HEADERS
     WGSL.h
     WGSLEnums.h
     WGSLShaderModule.h
+    WGSLSwiftBridge.h
     config.h
 
     AST/AST.h
@@ -170,6 +171,13 @@ set(wgslc_HEADERS
     Metal/MetalFunctionWriter.h
     )
 
+if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
+    set(WGSLCore_SWIFT_INTEROP_SOURCES
+        WGSLSwiftBridge.cpp
+    )
+    list(APPEND WGSLCore_UNIFIED_SOURCE_EXCLUDES "(^|/)WGSLSwiftBridge\\.cpp( |$)")
+endif ()
+
 # WGSLCore static library -- shared between wgslc and TestWGSL.
 WEBKIT_COMPUTE_SOURCES(WGSLCore)
 add_library(WGSLCore STATIC ${WGSLCore_SOURCES})
@@ -222,6 +230,7 @@ if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/UniformityAnalysis.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/VisibilityValidator.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/WGSLEnums.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/WGSLSwiftBridge.swift
         ${CMAKE_CURRENT_BINARY_DIR}/TypeOverloads.swift
     )
     target_link_libraries(WGSLCore PUBLIC ${FOUNDATION_FRAMEWORK})
@@ -232,7 +241,6 @@ if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
         "-Xcc -I${bmalloc_FRAMEWORK_HEADERS_DIR}"
         "-Xcc -I${CMAKE_BINARY_DIR}"
     )
-    set(WGSLCore_SWIFT_TYPECHECK_SOURCES "")
     set(WGSLCore_SWIFT_EMIT_CLANG_HEADER_MIN_ACCESS internal)
     WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(WGSLCore wgsl
         "${CMAKE_CURRENT_SOURCE_DIR}/Swift"
@@ -243,6 +251,9 @@ if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
     elseif (WEBKIT_SDK_IS_IOS_FAMILY AND NOT WEBKIT_SDK_IS_MACCATALYST)
         WEBKIT_ORDER_SWIFT_COMPILE_AFTER(WGSLCore SwiftPrewarmIOS)
     endif ()
+    WEBKIT_DEFINE_SUBTARGET(WGSLCore_SwiftInterop WGSLCore ${WGSLCore_SWIFT_INTEROP_SOURCES})
+    target_precompile_headers(WGSLCore_SwiftInterop REUSE_FROM WGSLCore)
+    target_link_libraries(WGSLCore INTERFACE $<TARGET_OBJECTS:WGSLCore_SwiftInterop>)
 endif ()
 
 # wgslc executable

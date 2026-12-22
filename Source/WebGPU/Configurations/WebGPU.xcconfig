@@ -96,8 +96,9 @@ WK_NO_STATIC_INITIALIZERS_Release_NO_ = $(WK_ERROR_WHEN_LINKING_WITH_STATIC_INIT
 WK_NO_STATIC_INITIALIZERS_Production__ = $(WK_ERROR_WHEN_LINKING_WITH_STATIC_INITIALIZERS);
 WK_NO_STATIC_INITIALIZERS_Production_NO_ = $(WK_ERROR_WHEN_LINKING_WITH_STATIC_INITIALIZERS);
 
-// Work around rdar://139232237 / rdar://165050676 by hiding all exported symbols from the "Cxx" module.
-UNEXPORT_SWIFT_CXX_LDFLAGS = -Wl,-unexported_symbol,_$s*3Cxx* -Wl,-unexported_symbol,_$s*defaultArg*;
+// Work around rdar://139232237 / rdar://165050676 by hiding all exported symbols from the "Cxx" module,
+// and hide internal WGSL Swift symbols linked statically from libwgsl.a.
+UNEXPORT_SWIFT_CXX_LDFLAGS = -Wl,-unexported_symbol,_$s*3Cxx* -Wl,-unexported_symbol,_$s*defaultArg* -Wl,-unexported_symbol,_wgslSwift* -Wl,-unexported_symbol,_$s*4wgsl*;
 
 ALLOW_SHARED_CACHE = $(ALLOW_SHARED_CACHE_$(WK_RELOCATABLE_FRAMEWORKS)_$(USE_STAGING_INSTALL_PATH)_$(WK_PLATFORM_NAME));
 ALLOW_SHARED_CACHE_YES_YES_macosx = NO;

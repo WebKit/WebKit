@@ -1117,6 +1117,7 @@ void purgeMetalPipelineCaches()
         evictedPSOs = caches.computePSOs.clear();
         evictedLibraries = caches.libraries.clear();
     }
+    WGSL::purgeCaches();
 }
 
 id<MTLLibrary> compileLibrary(id<MTLDevice> device, const LibraryCompileRequest& request, NSError **error)

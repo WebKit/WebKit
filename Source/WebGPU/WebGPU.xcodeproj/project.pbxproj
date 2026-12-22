@@ -302,6 +302,9 @@
 		6469478598FF93E1DB6A49B4 /* CAPIConversions.h in Headers */ = {isa = PBXBuildFile; fileRef = 1200F6945D158EA8B6CDD818 /* CAPIConversions.h */; };
 		291E077B5B26E574F2F1EBBB /* CAPIFutures.h in Headers */ = {isa = PBXBuildFile; fileRef = 2D17738E2B1EB88E735833C6 /* CAPIFutures.h */; };
 		1BAE0AF932075C6734283F13 /* WebGPUCppConversions.h in Headers */ = {isa = PBXBuildFile; fileRef = 83EC38181D0F6A5B9E6D5F46 /* WebGPUCppConversions.h */; };
+		F10000012026000000000001 /* WGSLSwiftBridge.h in Headers */ = {isa = PBXBuildFile; fileRef = F10000022026000000000001 /* WGSLSwiftBridge.h */; };
+		F10000012026000000000002 /* WGSLSwiftBridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000002 /* WGSLSwiftBridge.cpp */; };
+		F10000012026000000000003 /* WGSLSwiftBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000003 /* WGSLSwiftBridge.swift */; };
 		F10000012026000000000004 /* WGSLEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000004 /* WGSLEnums.swift */; };
 		F10000012026000000000005 /* Token.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000005 /* Token.swift */; };
 		F10000012026000000000006 /* Lexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000022026000000000006 /* Lexer.swift */; };
@@ -732,6 +735,9 @@
 		1200F6945D158EA8B6CDD818 /* CAPIConversions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CAPIConversions.h; sourceTree = "<group>"; };
 		2D17738E2B1EB88E735833C6 /* CAPIFutures.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CAPIFutures.h; sourceTree = "<group>"; };
 		83EC38181D0F6A5B9E6D5F46 /* WebGPUCppConversions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebGPUCppConversions.h; sourceTree = "<group>"; };
+		F10000022026000000000001 /* WGSLSwiftBridge.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WGSLSwiftBridge.h; sourceTree = "<group>"; };
+		F10000022026000000000002 /* WGSLSwiftBridge.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WGSLSwiftBridge.cpp; sourceTree = "<group>"; };
+		F10000022026000000000003 /* WGSLSwiftBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WGSLSwiftBridge.swift; sourceTree = "<group>"; };
 		F10000022026000000000004 /* WGSLEnums.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WGSLEnums.swift; sourceTree = "<group>"; };
 		F10000022026000000000005 /* Token.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Token.swift; sourceTree = "<group>"; };
 		F10000022026000000000006 /* Lexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lexer.swift; sourceTree = "<group>"; };
@@ -1057,6 +1063,8 @@
 				1CA5B4F32A6F28C400E5F297 /* wgslfuzz.cpp */,
 				97B4CFCA2CAAF3CD00C87163 /* WGSLShaderModule.cpp */,
 				9776BE7529957E12002D6D93 /* WGSLShaderModule.h */,
+				F10000022026000000000002 /* WGSLSwiftBridge.cpp */,
+				F10000022026000000000001 /* WGSLSwiftBridge.h */,
 			);
 			path = WGSL;
 			sourceTree = "<group>";
@@ -1259,6 +1267,7 @@
 				F10000022026000000000019 /* UniformityAnalysis.swift */,
 				F10000022026000000000014 /* VisibilityValidator.swift */,
 				F10000022026000000000004 /* WGSLEnums.swift */,
+				F10000022026000000000003 /* WGSLSwiftBridge.swift */,
 			);
 			path = Swift;
 			sourceTree = "<group>";
@@ -1434,6 +1443,7 @@
 				1CEBD7F82716B34400A5254D /* WGSL.h in Headers */,
 				97099AC72AC49AAB003B41F8 /* WGSLEnums.h in Headers */,
 				9776BE7629957E12002D6D93 /* WGSLShaderModule.h in Headers */,
+				F10000012026000000000001 /* WGSLSwiftBridge.h in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1839,6 +1849,8 @@
 				97099AC62AC49AAB003B41F8 /* WGSLEnums.cpp in Sources */,
 				F10000012026000000000004 /* WGSLEnums.swift in Sources */,
 				97B4CFCB2CAAF3CD00C87163 /* WGSLShaderModule.cpp in Sources */,
+				F10000012026000000000002 /* WGSLSwiftBridge.cpp in Sources */,
+				F10000012026000000000003 /* WGSLSwiftBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
