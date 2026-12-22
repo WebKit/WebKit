@@ -5614,6 +5614,12 @@ bool Document::isNavigationBlockedByThirdPartyIFrameRedirectBlocking(const Navig
     return !(targetSecurityOrigin->isSameOriginDomain(SecurityOrigin::create(destinationURL)) || RegistrableDomain(targetSecurityOrigin->data()).matches(destinationURL));
 }
 
+void Document::didRemoveAllPendingParserBlockingStylesheets()
+{
+    if (RefPtr parser = scriptableDocumentParser())
+        parser->resumeParsingAfterBodyStylesheetsSoon();
+}
+
 void Document::didRemoveAllPendingStylesheet()
 {
     if (RefPtr parser = scriptableDocumentParser())
@@ -6945,7 +6951,7 @@ void Document::flushAutofocusCandidates()
             continue;
         }
 
-        if (RefPtr parser = scriptableDocumentParser(); parser && parser->hasScriptsWaitingForStylesheets())
+        if (RefPtr parser = scriptableDocumentParser(); parser && parser->isWaitingForStylesheets())
             break;
         m_autofocusCandidates.removeFirst();
 
