@@ -41,10 +41,6 @@
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeRefCounted.h>
 
-#if USE(IOSURFACE)
-#include <WebCore/IOSurfacePool.h>
-#endif
-
 namespace WebKit {
 
 // Timeout for waiting on a resource to be published in the shared cache from another work queue.
