@@ -1,8 +1,6 @@
 
-Harness Error (FAIL), message = Unhandled rejection
-
 PASS exportKeyingMaterial returns the requested number of bytes
-FAIL exportKeyingMaterial can be called while connecting promise_test: Unhandled rejection with value: object "InvalidStateError: The object is in an invalid state."
+PASS exportKeyingMaterial can be called while connecting
 PASS The same inputs on one session produce identical keying material
 PASS Different labels produce different keying material
 PASS Different contexts produce different keying material

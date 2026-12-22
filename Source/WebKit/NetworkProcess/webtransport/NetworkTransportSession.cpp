@@ -48,6 +48,8 @@ NetworkTransportSession::~NetworkTransportSession()
         statsRequest(std::nullopt);
     for (auto&& streamRequest : std::exchange(m_streamRequestsBeforeInitialization, { }))
         streamRequest.completionHandler(std::nullopt);
+    for (auto&& request : std::exchange(m_exportKeyingMaterialRequestsBeforeInitialization, { }))
+        request.completionHandler(std::nullopt);
 }
 
 IPC::Connection* NetworkTransportSession::messageSenderConnection() const
@@ -212,6 +214,8 @@ void NetworkTransportSession::completeRequestsAfterInitialization(std::optional<
             statsRequest(std::nullopt);
         for (auto&& streamRequest : std::exchange(m_streamRequestsBeforeInitialization, { }))
             streamRequest.completionHandler(std::nullopt);
+        for (auto&& request : std::exchange(m_exportKeyingMaterialRequestsBeforeInitialization, { }))
+            request.completionHandler(std::nullopt);
         return;
     }
     m_initializationState = InitializationState::Succeeded;
@@ -219,6 +223,8 @@ void NetworkTransportSession::completeRequestsAfterInitialization(std::optional<
         getStats(WTF::move(statsRequest));
     for (auto&& streamRequest : std::exchange(m_streamRequestsBeforeInitialization, { }))
         createStream(streamRequest.streamType, WTF::move(streamRequest.completionHandler));
+    for (auto&& request : std::exchange(m_exportKeyingMaterialRequestsBeforeInitialization, { }))
+        exportKeyingMaterial(borrow(request.label)->span(), borrow(request.context)->span(), request.outputLength, WTF::move(request.completionHandler));
 }
 
 #if !HAVE(WEBTRANSPORT)
