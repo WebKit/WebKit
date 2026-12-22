@@ -41,6 +41,7 @@ struct RenderTreeDocumentState {
     float pixelSnappingScaleFactor { 1 };
     bool printing { false };
     bool paginated { false };
+    bool needsGridIntrinsicMinimumsToUseMinimumContributionQuirk { false };
     DocumentClasses documentClasses { };
 
     constexpr bool inQuirksMode() const { return compatibilityMode == DocumentCompatibilityMode::QuirksMode; }

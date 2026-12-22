@@ -31,6 +31,7 @@
 #include "ComposedTreeIterator.h"
 #include "ContainerNodeInlines.h"
 #include "Document.h"
+#include "DocumentQuirks.h"
 #include "Element.h"
 #include "FrameSelection.h"
 #include "HTMLSlotElement.h"
@@ -780,6 +781,7 @@ RenderTreeDocumentState RenderTreeUpdater::documentState(const Document& documen
         .pixelSnappingScaleFactor = document.pixelSnappingScaleFactor(),
         .printing = document.printing(),
         .paginated = document.paginated(),
+        .needsGridIntrinsicMinimumsToUseMinimumContributionQuirk = document.quirks().needsGridIntrinsicMinimumsToUseMinimumContributionQuirk(),
         .documentClasses = document.documentClasses(),
     };
 }

@@ -1324,6 +1324,16 @@
             ]
         },
         {
+            "bugs": ["https://webkit.org/b/337157", "rdar://195470494"],
+            "matches": ["*://*.southwest.com/*"],
+            "behaviors": [
+                {
+                    "id": "NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk",
+                    "comment": "Needs CSSWG discussion https://github.com/w3c/csswg-drafts/issues/14538."
+                }
+            ]
+        },
+        {
             "bugs": ["rdar://113314067"],
             "matches": ["*://*.soylent.*/*"],
             "behaviors": [{ "id": "ShouldDispatchPointerOutAndLeaveAfterHandlingSyntheticClick" }]

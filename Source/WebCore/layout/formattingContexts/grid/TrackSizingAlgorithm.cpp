@@ -28,6 +28,7 @@
 
 #include "GridLayoutUtils.h"
 #include "LayoutIntegrationUtils.h"
+#include "LayoutState.h"
 #include "NotImplemented.h"
 #include "PlacedGridItem.h"
 #include "StyleContentAlignmentData.h"
@@ -82,18 +83,20 @@ static PlacedGridItemSpanList spannedLinesList(const TrackSizingItemList& trackS
 }
 
 struct ResolveIntrinsicTrackSizesContext {
-    ResolveIntrinsicTrackSizesContext(const TrackSizingItemList& trackSizingItems, const GridItemSizingFunctions& gridItemSizingFunctions, const TrackSizingFunctionsList& trackSizingFunctionsList, const AxisConstraint& axisConstraint, LayoutUnit gapSize)
+    ResolveIntrinsicTrackSizesContext(const TrackSizingItemList& trackSizingItems, const GridItemSizingFunctions& gridItemSizingFunctions, const TrackSizingFunctionsList& trackSizingFunctionsList, const AxisConstraint& axisConstraint, LayoutUnit gapSize, NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk needsGridIntrinsicMinimumsToUseMinimumContributionQuirk)
         : trackSizingItems(trackSizingItems)
         , gridItemSizingFunctions(gridItemSizingFunctions)
         , trackSizingFunctionsList(trackSizingFunctionsList)
         , axisConstraint(axisConstraint)
-        , gapSize(gapSize) { }
+        , gapSize(gapSize)
+        , needsGridIntrinsicMinimumsToUseMinimumContributionQuirk(needsGridIntrinsicMinimumsToUseMinimumContributionQuirk) { }
 
     const TrackSizingItemList& trackSizingItems;
     const GridItemSizingFunctions& gridItemSizingFunctions;
     const TrackSizingFunctionsList& trackSizingFunctionsList;
     const AxisConstraint& axisConstraint;
     const LayoutUnit gapSize;
+    const NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk needsGridIntrinsicMinimumsToUseMinimumContributionQuirk;
 };
 
 NODELETE static bool isSizedUnderMinOrMaxContentConstraint(const AxisConstraint& axisConstraint)
@@ -554,7 +557,9 @@ static void resolveIntrinsicTrackSizesWithSpanningItems(const ResolveIntrinsicTr
     // container is being sized under a min-/max-content constraint, use the items' limited min-content
     // contributions instead.
     auto tracksWithIntrinsicMinimums = affectedTracks(unsizedTracks, AffectedTrackSizingFunction::IntrinsicMinimum, phase);
-    auto minimumSizeContributions = isSizedUnderMinOrMaxContentConstraint(resolveIntrinsicTrackSizesContext.axisConstraint)
+    auto useLimitedMinContentContributions = isSizedUnderMinOrMaxContentConstraint(resolveIntrinsicTrackSizesContext.axisConstraint)
+        && resolveIntrinsicTrackSizesContext.needsGridIntrinsicMinimumsToUseMinimumContributionQuirk == NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk::No;
+    auto minimumSizeContributions = useLimitedMinContentContributions
         ? limitedContentContributions(minContentContributions(trackSizingItems, spanningItems, gridItemSizingFunctions), fixedMaxTrackSizingFunctionSums, minimumContributionsList)
         : minimumContributionsList;
     ExtraSpaceDistributor::distributeExtraSpace(ExtraSpaceDistributionTarget::BaseSizes, AffectedTrackSizingFunction::IntrinsicMinimum, tracksWithIntrinsicMinimums, minimumSizeContributions, spanningItems, gridItemSpanList, unsizedTracks, gapSize, phase);
@@ -1034,7 +1039,7 @@ static std::optional<LayoutUnit> freeSpaceForStretchAutoTracks(const AxisConstra
 // https://drafts.csswg.org/css-grid-1/#algo-track-sizing
 TrackSizes TrackSizingAlgorithm::sizeTracks(const TrackSizingItemList& trackSizingItems, const TrackSizingFunctionsList& trackSizingFunctions,
     const AxisConstraint& axisConstraint, const GridItemSizingFunctions& gridItemSizingFunctions,
-    LayoutUnit gapSize, const BitVector& collapsedTracksList, const StyleContentAlignmentData& usedContentAlignment)
+    LayoutUnit gapSize, const BitVector& collapsedTracksList, const StyleContentAlignmentData& usedContentAlignment, NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk needsGridIntrinsicMinimumsToUseMinimumContributionQuirk)
 {
     auto freeSpaceScenario = axisConstraint.scenario();
     auto availableGridSpace = freeSpaceScenario == AxisConstraint::FreeSpaceScenario::Definite
@@ -1046,7 +1051,7 @@ TrackSizes TrackSizingAlgorithm::sizeTracks(const TrackSizingItemList& trackSizi
     auto unsizedTracks = initializeTrackSizes(trackSizingFunctions, availableGridSpace.value_or(0_lu));
 
     // 2. Resolve Intrinsic Track Sizes
-    resolveIntrinsicTrackSizes(ResolveIntrinsicTrackSizesContext(trackSizingItems, gridItemSizingFunctions, trackSizingFunctions, axisConstraint, gapSize), unsizedTracks);
+    resolveIntrinsicTrackSizes(ResolveIntrinsicTrackSizesContext(trackSizingItems, gridItemSizingFunctions, trackSizingFunctions, axisConstraint, gapSize, needsGridIntrinsicMinimumsToUseMinimumContributionQuirk), unsizedTracks);
 
     // 3. Maximize Tracks
     maximizeTracks(unsizedTracks, axisConstraint, collapsedTracksList, gapSize);

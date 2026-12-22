@@ -40,6 +40,7 @@ struct GridLayoutState {
     const BitVector collapsedColumnTracksList;
     const BitVector collapsedRowTracksList;
     const BaselineSharingGroups baselineSharingGroups;
+    const NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk needsGridIntrinsicMinimumsToUseMinimumContributionQuirk;
 };
 
 } // namespace WebCore::Layout

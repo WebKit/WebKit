@@ -49,6 +49,11 @@ class BoxGeometry;
 class InlineContentCache;
 class InlineLayoutState;
 
+enum class NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk : bool {
+    No,
+    Yes
+};
+
 class LayoutState : public CanMakeWeakPtr<LayoutState>, public CanMakeThreadSafeCheckedPtr<LayoutState> {
     WTF_MAKE_NONCOPYABLE(LayoutState);
     WTF_MAKE_TZONE_ALLOCATED(LayoutState);
@@ -68,6 +73,7 @@ public:
     Type type() const { return m_type; }
 
     void setCompatibilityMode(DocumentCompatibilityMode);
+    void setNeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk(NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk needsGridIntrinsicMinimumsToUseMinimumContributionQuirk) { m_needsGridIntrinsicMinimumsToUseMinimumContributionQuirk = needsGridIntrinsicMinimumsToUseMinimumContributionQuirk; }
 
     InlineContentCache& inlineContentCache(const ElementBox& formattingContextRoot);
 
@@ -83,6 +89,7 @@ public:
     const SecurityOrigin& securityOrigin() const LIFETIME_BOUND { return m_securityOrigin.get(); }
     bool isTextShapingAcrossInlineBoxesEnabled() const { return m_isTextShapingAcrossInlineBoxesEnabled; }
     bool shouldNotForceLineBreakAtLineSeparator() const { return m_shouldNotForceLineBreakAtLineSeparator; }
+    NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk needsGridIntrinsicMinimumsToUseMinimumContributionQuirk() const { return m_needsGridIntrinsicMinimumsToUseMinimumContributionQuirk; }
     bool isAlignmentBaselineOnInlineBoxesEnabled() const { return m_isAlignmentBaselineOnInlineBoxesEnabled; }
     void setPageSettings(const RenderTreePageSettings&);
 
@@ -106,6 +113,7 @@ private:
     bool m_isTextShapingAcrossInlineBoxesEnabled { false };
     bool m_isAlignmentBaselineOnInlineBoxesEnabled { false };
     const bool m_shouldNotForceLineBreakAtLineSeparator { false };
+    NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk m_needsGridIntrinsicMinimumsToUseMinimumContributionQuirk { NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk::No };
 
     const CheckedRef<const ElementBox> m_rootContainer;
     const Ref<SecurityOrigin> m_securityOrigin;

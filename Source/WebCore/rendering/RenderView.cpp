@@ -86,6 +86,11 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderView);
 
+static Layout::NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk needsGridIntrinsicMinimumsToUseMinimumContributionQuirk(const RenderTreeDocumentState& documentState)
+{
+    return documentState.needsGridIntrinsicMinimumsToUseMinimumContributionQuirk ? Layout::NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk::Yes : Layout::NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk::No;
+}
+
 RenderView::RenderView(Document& document, UniqueRef<Style::ComputedStyle>&& style, const RenderTreeDocumentState& documentState, const RenderTreePageSettings& pageSettings)
     : RenderBlockFlow(Type::View, document, WTF::move(style))
     , m_frameView(*document.view())
@@ -96,6 +101,7 @@ RenderView::RenderView(Document& document, UniqueRef<Style::ComputedStyle>&& sty
     , m_pageSettings(pageSettings)
 {
     m_layoutState->setCompatibilityMode(documentState.compatibilityMode);
+    m_layoutState->setNeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk(needsGridIntrinsicMinimumsToUseMinimumContributionQuirk(documentState));
     m_layoutState->setPageSettings(pageSettings);
 
     // FIXME: We should find a way to enforce this at compile time.
@@ -217,6 +223,8 @@ void RenderView::setDocumentState(const RenderTreeDocumentState& documentState)
         return;
     if (m_documentState.compatibilityMode != documentState.compatibilityMode)
         m_layoutState->setCompatibilityMode(documentState.compatibilityMode);
+    if (m_documentState.needsGridIntrinsicMinimumsToUseMinimumContributionQuirk != documentState.needsGridIntrinsicMinimumsToUseMinimumContributionQuirk)
+        m_layoutState->setNeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk(needsGridIntrinsicMinimumsToUseMinimumContributionQuirk(documentState));
     bool pixelSnappingScaleFactorChanged = m_documentState.pixelSnappingScaleFactor != documentState.pixelSnappingScaleFactor;
     m_documentState = documentState;
 

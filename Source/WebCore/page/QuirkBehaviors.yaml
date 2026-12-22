@@ -238,6 +238,9 @@ NeedsGoogleMapsMagnificationWheelDeltaScalingQuirk:
 NeedsGoogleTranslateScrollingQuirk:
   available: iOSFamily
 
+# southwest.com https://webkit.org/b/337157 rdar://195470494
+NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk:
+
 # This section is dedicated to UA override for iPad. iPads (but iPad Mini) are sending a desktop user agent
 # to websites. In some cases, the website breaks in some ways, not expecting a touch interface for the website.
 # Controls not active or too small, form factor, etc. In this case it is better to send the iPad Mini UA.

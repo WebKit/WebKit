@@ -1440,6 +1440,13 @@ TEST_F(QuirksTest, AllThingsSecuredDoesNotForceLineBreakAtLineSeparator)
     EXPECT_FALSE(resolveQuirksForTopURL("https://www.example.com/"_s).isBehaviorEnabled(WebCore::QuirkBehaviorID::ShouldNotForceLineBreakAtLineSeparatorQuirk));
 }
 
+TEST_F(QuirksTest, SouthwestNeedsGridIntrinsicMinimumsToUseMinimumContribution)
+{
+    EXPECT_TRUE(resolveQuirksForTopURL("https://www.southwest.com/air/booking/select-depart"_s).isBehaviorEnabled(WebCore::QuirkBehaviorID::NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk));
+    EXPECT_TRUE(resolveQuirksForTopURL("https://southwest.com/"_s).isBehaviorEnabled(WebCore::QuirkBehaviorID::NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk));
+    EXPECT_FALSE(resolveQuirksForTopURL("https://www.example.com/"_s).isBehaviorEnabled(WebCore::QuirkBehaviorID::NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk));
+}
+
 #if PLATFORM(IOS_FAMILY)
 TEST_F(QuirksTest, OnlyRedditScopesScrollAnchoringToADocumentSelector)
 {

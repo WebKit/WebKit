@@ -84,5 +84,8 @@ using UnplacedGridItems = Vector<UnplacedGridItem>;
 using UnsizedTracks = Vector<UnsizedTrack>;
 using UsedBlockSizes = Vector<LayoutUnit>;
 using UsedInlineSizes = Vector<LayoutUnit>;
+
+enum class NeedsGridIntrinsicMinimumsToUseMinimumContributionQuirk : bool;
+
 } // namespace Layout
 } // namespace WebCore
