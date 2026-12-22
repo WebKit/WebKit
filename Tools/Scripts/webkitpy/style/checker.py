@@ -47,6 +47,7 @@ from webkitpy.style.checkers.contributors import ContributorsChecker
 from webkitpy.style.checkers.changelog import ChangeLogChecker
 from webkitpy.style.checkers.cpp import CppChecker
 from webkitpy.style.checkers.cmake import CMakeChecker
+from webkitpy.style.checkers.commit_message import CommitMessageChecker
 from webkitpy.style.checkers.deprecated_js_test_includes import categories as DeprecatedJSTestIncludesCategories
 from webkitpy.style.checkers.deprecated_js_test_includes import DeprecatedJSTestIncludesChecker
 from webkitpy.style.checkers.eslint import ESLintChecker
@@ -709,6 +710,7 @@ def _all_categories():
     categories = categories.union(APITestExpectationsChecker.categories)
     categories = categories.union(APITestBlocklistChecker.categories)
     categories = categories.union(ChangeLogChecker.categories)
+    categories = categories.union(CommitMessageChecker.categories)
     categories = categories.union(PNGChecker.categories)
     categories = categories.union(FeatureDefinesChecker.categories)
     categories = categories.union(BaseXcconfigChecker.categories)
@@ -1381,6 +1383,20 @@ class StyleProcessor(ProcessorBase):
         checker.check(lines, line_numbers=line_numbers)
         if isinstance(checker, SwiftChecker) and checker.has_swift_format_errors:
             _log.info("These errors can be fixed using swift format --in-place \"%s\"" % file_path)
+
+    def process_commit_message(self, commit_id, message, changed_files):
+        """Check a commit message, given the files the commit changes.
+
+        Errors are reported against the pseudo-path "commit <short id>", with
+        line numbers counted from the first line of the message.
+        """
+        file_path = 'commit {}'.format(commit_id[:12])
+        _log.debug('Checking commit message: ' + file_path)
+        style_error_handler = DefaultStyleErrorHandler(
+            configuration=self._configuration,
+            file_path=file_path,
+            increment_error_count=self._increment_error_count)
+        CommitMessageChecker(style_error_handler).check(message, changed_files)
 
     def do_association_check(self, files, cwd, host=Host()):
         _log.debug("Running TestExpectations linter")

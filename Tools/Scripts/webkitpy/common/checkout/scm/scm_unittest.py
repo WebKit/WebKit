@@ -441,6 +441,25 @@ class GitTest(SCMTest):
         run_command(['git', 'config', '--add', 'svn-remote.svn.fetch', 'trunk:remote2'])
         self.assertEqual(self.tracking_scm.remote_branch_ref(), 'remote1')
 
+    def test_commits_for_style_check(self):
+        scm = self.tracking_scm
+        # Only working-directory changes: no commits to check.
+        self.assertEqual(scm.commits_for_style_check(find_branch=True), [])
+
+        write_into_file_at_path('test_file_commit1', 'contents')
+        run_command(['git', 'add', 'test_file_commit1'])
+        scm.commit_locally_with_message('first message')
+        write_into_file_at_path('test_file_commit2', 'contents')
+        run_command(['git', 'add', 'test_file_commit2'])
+        scm.commit_locally_with_message('second message')
+        first, second = run_command(['git', 'rev-list', '--reverse', 'HEAD~2..HEAD']).split()
+
+        self.assertEqual(scm.commits_for_style_check(find_branch=True), [first, second])
+        self.assertEqual(scm.commits_for_style_check(git_commit='HEAD'), [second])
+        self.assertEqual(scm.commits_for_style_check(git_commit='HEAD~2..HEAD'), [first, second])
+        self.assertEqual(scm.changed_files_for_commit(second), ['test_file_commit2'])
+        self.assertEqual(scm.commit_message_for_local_commit(first).message(), 'first message\n')
+
     def test_create_patch(self):
         write_into_file_at_path('test_file_commit1', 'contents')
         run_command(['git', 'add', 'test_file_commit1'])
