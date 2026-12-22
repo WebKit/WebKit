@@ -358,6 +358,161 @@ TEST(SiteIsolation, PreferencesUpdatesToAllProcesses)
     Util::run(&opened);
 }
 
+TEST(SiteIsolation, PageWithoutSiteIsolationNavigatesCrossSiteAfterProcessTurnsOnSiteIsolation)
+{
+    HTTPServer server({
+        { "/example"_s, { "example"_s } },
+        { "/webkit"_s, { "webkit"_s } },
+        { "/apple"_s, { { { "Content-Type"_s, "text/html"_s }, { "Content-Security-Policy"_s, "upgrade-insecure-requests"_s } }, "apple"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:adoptNS([_WKAutomationSessionConfiguration new]).get()]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    configuration.get().processPool = processPool.get();
+    setFeatureEnabled(configuration.get(), @"SiteIsolationEnabled", false);
+    auto [webView, navigationDelegate] = viewAndDelegate(configuration);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    pid_t pid = [webView _webProcessIdentifier];
+
+    RetainPtr<WKWebViewConfiguration> relatedConfiguration = adoptNS([configuration copy]);
+    relatedConfiguration.get().preferences = adoptNS([[configuration preferences] copy]).get();
+    ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    relatedConfiguration.get()._relatedWebView = webView.get();
+    ALLOW_DEPRECATED_DECLARATIONS_END
+    auto [relatedWebView, relatedNavigationDelegate] = viewAndDelegate(relatedConfiguration);
+    [relatedWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [relatedNavigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ([relatedWebView _webProcessIdentifier], pid);
+    enableSiteIsolation([relatedWebView configuration]);
+
+    __block bool terminated = false;
+    navigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        terminated = true;
+    };
+    __block bool finished = false;
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finished = true;
+    };
+    for (NSString *site in @[ @"webkit", @"apple" ]) {
+        finished = false;
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"https://%@.org/%@", site, site]]]];
+        while (!finished && !terminated)
+            Util::spinRunLoop();
+        ASSERT_FALSE(terminated);
+
+        // The prewarm information is sent as the main frame finishes loading, so a round trip makes sure it arrived.
+        EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:@"document.body.textContent"], site);
+        ASSERT_FALSE(terminated);
+        EXPECT_EQ([webView _webProcessIdentifier], pid);
+    }
+}
+
+TEST(SiteIsolation, PageWithSiteIsolationWorksAfterPageWithoutItLeavesProcess)
+{
+    HTTPServer server({
+        { "/example"_s, { "example"_s } },
+        { "/example2"_s, { { { "Content-Type"_s, "text/html"_s }, { "Content-Security-Policy"_s, "upgrade-insecure-requests"_s } }, "example2"_s } },
+        { "/webkit"_s, { "webkit"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:adoptNS([_WKAutomationSessionConfiguration new]).get()]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    configuration.get().processPool = processPool.get();
+    setFeatureEnabled(configuration.get(), @"SiteIsolationEnabled", false);
+    auto [webView, navigationDelegate] = viewAndDelegate(configuration);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    pid_t pid = [webView _webProcessIdentifier];
+
+    RetainPtr<WKWebViewConfiguration> relatedConfiguration = adoptNS([configuration copy]);
+    relatedConfiguration.get().preferences = adoptNS([[configuration preferences] copy]).get();
+    ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    relatedConfiguration.get()._relatedWebView = webView.get();
+    ALLOW_DEPRECATED_DECLARATIONS_END
+    auto [relatedWebView, relatedNavigationDelegate] = viewAndDelegate(relatedConfiguration);
+    [relatedWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example"]]];
+    [relatedNavigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ([relatedWebView _webProcessIdentifier], pid);
+    enableSiteIsolation([relatedWebView configuration]);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://webkit.org/webkit"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ([webView _webProcessIdentifier], pid);
+    [webView _close];
+
+    __block bool terminated = false;
+    relatedNavigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        terminated = true;
+    };
+    __block bool finished = false;
+    relatedNavigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finished = true;
+    };
+    [relatedWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.com/example2"]]];
+    EXPECT_TRUE(Util::runFor(&finished, 10_s));
+    EXPECT_FALSE(terminated);
+    EXPECT_WK_STREQ([relatedWebView stringByEvaluatingJavaScript:@"document.body.textContent"], "example2");
+    EXPECT_WK_STREQ([relatedWebView URL].absoluteString, "https://example.com/example2");
+    EXPECT_WK_STREQ([relatedWebView _committedURL].absoluteString, "https://example.com/example2");
+    EXPECT_EQ([relatedWebView _webProcessIdentifier], pid);
+}
+
+TEST(SiteIsolation, PageWithoutSiteIsolationNavigatesCrossSiteInProcessWithSiteIsolationAlreadyOn)
+{
+    HTTPServer server({
+        { "/example"_s, { "example"_s } },
+        { "/webkit"_s, { "webkit"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr processPool = adoptNS([WKProcessPool new]);
+    RetainPtr session = adoptNS([[_WKAutomationSession alloc] initWithConfiguration:adoptNS([_WKAutomationSessionConfiguration new]).get()]);
+    [processPool _setAutomationSession:session.get()];
+
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    configuration.get().processPool = processPool.get();
+    setFeatureEnabled(configuration.get(), @"SiteIsolationEnabled", false);
+    auto [webView, navigationDelegate] = viewAndDelegate(configuration);
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"about:blank"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    pid_t pid = [webView _webProcessIdentifier];
+
+    RetainPtr<WKWebViewConfiguration> relatedConfiguration = adoptNS([configuration copy]);
+    relatedConfiguration.get().preferences = adoptNS([[configuration preferences] copy]).get();
+    ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    relatedConfiguration.get()._relatedWebView = webView.get();
+    ALLOW_DEPRECATED_DECLARATIONS_END
+    auto [relatedWebView, relatedNavigationDelegate] = viewAndDelegate(relatedConfiguration);
+    [relatedWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"about:blank"]]];
+    [relatedNavigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ([relatedWebView _webProcessIdentifier], pid);
+    enableSiteIsolation([relatedWebView configuration]);
+
+    __block bool terminated = false;
+    navigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        terminated = true;
+    };
+    __block bool finished = false;
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finished = true;
+    };
+    for (NSString *url in @[ @"https://example.com/example", @"https://webkit.org/webkit" ]) {
+        finished = false;
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:url]]];
+        EXPECT_TRUE(Util::runFor(&finished, 10_s));
+        ASSERT_FALSE(terminated);
+        EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:@"document.body.textContent"], [url lastPathComponent]);
+        ASSERT_FALSE(terminated);
+        EXPECT_EQ([webView _webProcessIdentifier], pid);
+    }
+}
+
 TEST(SiteIsolation, ReuseUncommittedProcessForInitialNavigation)
 {
     HTTPServer server({
