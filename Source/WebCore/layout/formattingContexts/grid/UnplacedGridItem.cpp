@@ -26,8 +26,6 @@
 #include "config.h"
 #include "UnplacedGridItem.h"
 
-#include "LayoutElementBox.h"
-
 namespace WebCore::Layout {
 
 // Convert a 1-indexed explicit CSS grid line into a 0-indexed grid line.
@@ -124,11 +122,8 @@ size_t UnplacedGridItem::GridPosition::span() const
     return std::get<AutoPosition>(m_position).span;
 }
 
-UnplacedGridItem::UnplacedGridItem(const ElementBox& layoutBox, Style::GridPosition nonAutoFlowStart, Style::GridPosition nonAutoFlowEnd,
-    Style::GridPosition autoFlowStart, Style::GridPosition autoFlowEnd, size_t explicitNonAutoFlowTracksCount, size_t explicitAutoFlowTracksCount,
-    size_t leadingImplicitNonAutoFlowTracksCount, size_t leadingImplicitAutoFlowTracksCount)
-    : m_layoutBox(layoutBox)
-    , m_nonAutoFlowPosition(GridPosition::create(nonAutoFlowStart, nonAutoFlowEnd, explicitNonAutoFlowTracksCount, leadingImplicitNonAutoFlowTracksCount))
+UnplacedGridItem::UnplacedGridItem(Style::GridPosition nonAutoFlowStart, Style::GridPosition nonAutoFlowEnd, Style::GridPosition autoFlowStart, Style::GridPosition autoFlowEnd, size_t explicitNonAutoFlowTracksCount, size_t explicitAutoFlowTracksCount, size_t leadingImplicitNonAutoFlowTracksCount, size_t leadingImplicitAutoFlowTracksCount)
+    : m_nonAutoFlowPosition(GridPosition::create(nonAutoFlowStart, nonAutoFlowEnd, explicitNonAutoFlowTracksCount, leadingImplicitNonAutoFlowTracksCount))
     , m_autoFlowPosition(GridPosition::create(autoFlowStart, autoFlowEnd, explicitAutoFlowTracksCount, leadingImplicitAutoFlowTracksCount))
 {
 }

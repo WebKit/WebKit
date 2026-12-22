@@ -51,6 +51,7 @@
 #include "UsedStyle.h"
 #include "UsedTrackSizes.h"
 
+#include <wtf/Borrow.h>
 #include <wtf/Vector.h>
 
 namespace WebCore::Layout {
@@ -129,7 +130,6 @@ static GridAutoFlowRelativeItemPositions gridAutoFlowRelativeItemPositions(const
         auto gridItemRowEnd = gridItemStyle->gridItemRowEnd();
 
         return GridAutoFlowRelativeItemPosition {
-            gridItem,
             isColumnFlow ? gridItemRowStart : gridItemColumnStart,
             isColumnFlow ? gridItemRowEnd : gridItemColumnEnd,
             isColumnFlow ? gridItemColumnStart : gridItemRowStart,
@@ -148,12 +148,10 @@ static GridAutoFlowRelativeTrackCounts gridAutoFlowRelativeTrackCounts(size_t co
 static GridItemPlacementResult gridItemPlacementResultFromGridAutoFlowRelative(GridAutoFlowRelativePlacementResult&& placementResult, GridAutoFlowDirection direction)
 {
     bool isColumnFlow = direction == GridAutoFlowDirection::Column;
-    auto gridAreas = WTF::map(WTF::move(placementResult.gridAreas), [&](std::pair<UnplacedGridItem, GridAutoFlowRelativeAreaLines>&& flowRelativeGridArea) {
-        auto& [item, flowRelativeLines] = flowRelativeGridArea;
-        auto lines = isColumnFlow
+    auto gridAreas = WTF::map(WTF::move(placementResult.gridAreas), [&](GridAutoFlowRelativeAreaLines&& flowRelativeLines) {
+        return isColumnFlow
             ? GridAreaLines { flowRelativeLines.autoFlowStartLine, flowRelativeLines.autoFlowEndLine, flowRelativeLines.nonAutoFlowStartLine, flowRelativeLines.nonAutoFlowEndLine }
             : GridAreaLines { flowRelativeLines.nonAutoFlowStartLine, flowRelativeLines.nonAutoFlowEndLine, flowRelativeLines.autoFlowStartLine, flowRelativeLines.autoFlowEndLine };
-        return std::pair { WTF::move(item), lines };
     });
 
     auto& trackCounts = placementResult.trackCounts;
@@ -311,7 +309,7 @@ static BitVector collapsedTracksList(WTF::Range<size_t> autoFitTracksIndexes, si
 static BitVector collapsedColumnTracksList(const ExplicitGridTrackSizes& explicitGridTrackSizes, LeadingImplicitTracks leadingImplicitTracks, const GridAreas& gridAreas)
 {
     auto columnSpans = gridAreas.map([](auto& gridArea) {
-        return WTF::Range<size_t> { gridArea.second.columnStartLine, gridArea.second.columnEndLine };
+        return WTF::Range<size_t> { gridArea.columnStartLine, gridArea.columnEndLine };
     });
     return collapsedTracksList(explicitGridTrackSizes.columnAutoRepeatTracksIndexes, leadingImplicitTracks.columnsCount, columnSpans);
 }
@@ -319,7 +317,7 @@ static BitVector collapsedColumnTracksList(const ExplicitGridTrackSizes& explici
 static BitVector collapsedRowTracksList(const ExplicitGridTrackSizes& explicitGridTrackSizes, LeadingImplicitTracks leadingImplicitTracks, const GridAreas& gridAreas)
 {
     auto rowSpans = gridAreas.map([](auto& gridArea) {
-        return WTF::Range<size_t> { gridArea.second.rowStartLine, gridArea.second.rowEndLine };
+        return WTF::Range<size_t> { gridArea.rowStartLine, gridArea.rowEndLine };
     });
     return collapsedTracksList(explicitGridTrackSizes.rowAutoRepeatTracksIndexes, leadingImplicitTracks.rowsCount, rowSpans);
 }
@@ -361,10 +359,11 @@ static LayoutUnit usedGapValue(const Style::GapGutter& gap, const Style::Compute
     return { };
 }
 
-static GridItemRects computeGridItemRects(const PlacedGridItems& placedGridItems, const BorderBoxPositions& inlineAxisPositions,
+static GridItemRects computeGridItemRects(const LogicalGridItems& logicalGridItems, const PlacedGridItems& placedGridItems, const BorderBoxPositions& inlineAxisPositions,
     const BorderBoxPositions& blockAxisPositions, const UsedInlineSizes& usedInlineSizes, const UsedBlockSizes& usedBlockSizes,
     const Vector<UsedMargins>& usedInlineMargins, const Vector<UsedMargins>& usedBlockMargins)
 {
+    ASSERT(logicalGridItems.size() == placedGridItems.size());
     GridItemRects gridItemRects(ReserveCapacityTag { }, placedGridItems.size());
 
     for (size_t gridItemIndex = 0; gridItemIndex < placedGridItems.size(); ++gridItemIndex) {
@@ -382,7 +381,7 @@ static GridItemRects computeGridItemRects(const PlacedGridItems& placedGridItems
         };
 
         auto& placedGridItem = placedGridItems[gridItemIndex];
-        gridItemRects.append({ borderBoxRect, marginEdges, placedGridItem.gridAreaLines(), placedGridItem.layoutBox() });
+        gridItemRects.append({ borderBoxRect, marginEdges, placedGridItem.gridAreaLines(), logicalGridItems[gridItemIndex] });
     }
     return gridItemRects;
 }
@@ -468,7 +467,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     auto collapsedColumnTracks = gridStyle->gridTemplateColumns().autoRepeatType == AutoRepeatType::Fit ? collapsedColumnTracksList(gridDefinition.explicitGridTrackSizes, leadingImplicitTracks, gridAreas) : BitVector { };
     auto collapsedRowTracks = gridStyle->gridTemplateRows().autoRepeatType == AutoRepeatType::Fit ? collapsedRowTracksList(gridDefinition.explicitGridTrackSizes, leadingImplicitTracks, gridAreas) : BitVector { };
 
-    auto placedGridItems = constructPlacedGridItems(gridAreas);
+    auto placedGridItems = constructPlacedGridItems(logicalGridItems, gridAreas);
     auto columnTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.columnsCount, leadingImplicitTracks.columnsCount, gridDefinition.explicitGridTrackSizes.columnTrackSizes, gridDefinition.gridAutoColumns, collapsedColumnTracks, gridDefinition.zoom);
     auto rowTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.rowsCount, leadingImplicitTracks.rowsCount, gridDefinition.explicitGridTrackSizes.rowTrackSizes, gridDefinition.gridAutoRows, collapsedRowTracks, gridDefinition.zoom);
     auto baselineSharingGroups = BaselineAlignmentResolver::resolve(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList, layoutConstraints);
@@ -515,7 +514,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
     auto gridAreaSizes = computeGridAreaSizes(placedGridItems, usedTrackPositions);
     auto [ usedInlineSizes, usedBlockSizes ] = GridItemSizer { *this, gridItemMeasurements }.sizeGridItems(placedGridItems, gridAreaSizes, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList);
     auto [ inlineAxisPositions, blockAxisPositions, usedInlineMargins, usedBlockMargins ] = GridItemAligner { *this, layoutState }.alignGridItems(placedGridItems, usedInlineSizes, usedBlockSizes, gridAreaSizes, usedTrackPositions);
-    auto gridItemRects = computeGridItemRects(placedGridItems, inlineAxisPositions, blockAxisPositions, usedInlineSizes, usedBlockSizes, usedInlineMargins, usedBlockMargins);
+    auto gridItemRects = computeGridItemRects(logicalGridItems, placedGridItems, inlineAxisPositions, blockAxisPositions, usedInlineSizes, usedBlockSizes, usedInlineMargins, usedBlockMargins);
 
     // Grid layout positions each item within its containing block which is the grid area.
     // Here we translate it to the coordinate space of the grid.
@@ -541,14 +540,14 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
         layoutState.collapsedColumnTracksList, layoutState.collapsedRowTracksList, baselines };
 }
 
-PlacedGridItems GridFormattingContext::constructPlacedGridItems(const GridAreas& gridAreas) const
+PlacedGridItems GridFormattingContext::constructPlacedGridItems(const LogicalGridItems& logicalGridItems, const GridAreas& gridAreas) const
 {
+    ASSERT(logicalGridItems.size() == gridAreas.size());
     PlacedGridItems placedGridItems(ReserveCapacityTag { }, gridAreas.size());
-    CheckedRef formattingContextStyle = root().style();
-    for (auto& [ unplacedGridItem, gridAreaLines ] : gridAreas) {
-        CheckedRef gridItem = unplacedGridItem.m_layoutBox;
-        CheckedRef gridContainerStyle = this->gridContainerStyle();
-        placedGridItems.constructAndAppend(gridItem, gridAreaLines, gridContainerStyle);
+    CheckedRef gridContainerStyle = this->gridContainerStyle();
+    for (size_t gridItemIndex = 0; gridItemIndex < gridAreas.size(); ++gridItemIndex) {
+        CheckedRef gridItem = logicalGridItems[gridItemIndex];
+        placedGridItems.constructAndAppend(gridItem, borrow(gridAreas)[gridItemIndex], gridContainerStyle);
     }
     return placedGridItems;
 }
@@ -660,7 +659,7 @@ GridFormattingContext::IntrinsicWidths GridFormattingContext::computeIntrinsicWi
     auto collapsedColumnTracks = gridStyle->gridTemplateColumns().autoRepeatType == AutoRepeatType::Fit ? collapsedColumnTracksList(gridDefinition.explicitGridTrackSizes, leadingImplicitTracks, gridAreas) : BitVector { };
     auto collapsedRowTracks = gridStyle->gridTemplateRows().autoRepeatType == AutoRepeatType::Fit ? collapsedRowTracksList(gridDefinition.explicitGridTrackSizes, leadingImplicitTracks, gridAreas) : BitVector { };
 
-    auto placedGridItems = constructPlacedGridItems(gridAreas);
+    auto placedGridItems = constructPlacedGridItems(logicalGridItems, gridAreas);
     auto columnTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.columnsCount, leadingImplicitTracks.columnsCount, gridDefinition.explicitGridTrackSizes.columnTrackSizes, gridDefinition.gridAutoColumns, collapsedColumnTracks, gridDefinition.zoom);
     auto rowTrackSizingFunctionsList = trackSizingFunctions(gridItemPlacementResult.rowsCount, leadingImplicitTracks.rowsCount, gridDefinition.explicitGridTrackSizes.rowTrackSizes, gridDefinition.gridAutoRows, collapsedRowTracks, gridDefinition.zoom);
     auto baselineSharingGroups = BaselineAlignmentResolver::resolve(placedGridItems, columnTrackSizingFunctionsList, rowTrackSizingFunctionsList,

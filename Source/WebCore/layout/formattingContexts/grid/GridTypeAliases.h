@@ -66,7 +66,7 @@ struct GridItemMeasurement {
 using AxisBaselineSharingGroups = Vector<BaselineSharingGroup>;
 using BorderBoxPositions = Vector<LayoutUnit>;
 using FlexTracks = Vector<FlexTrack>;
-using GridAreas = Vector<std::pair<UnplacedGridItem, GridAreaLines>>;
+using GridAreas = Vector<GridAreaLines>;
 using GridItemIndexes = Vector<size_t>;
 using GridItemMeasurements = Vector<std::optional<GridItemMeasurement>>;
 using GridItemRects = Vector<GridItemRect>;

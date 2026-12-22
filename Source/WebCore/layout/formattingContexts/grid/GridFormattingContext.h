@@ -41,7 +41,6 @@ namespace WebCore::Layout {
 
 class ElementBox;
 class PlacedGridItem;
-class UnplacedGridItem;
 
 struct AutoRepeatConstraint;
 struct AxisConstraint;
@@ -123,7 +122,7 @@ public:
 
     IntrinsicWidths computeIntrinsicWidths(const AutoRepeatConstraint& inlineAxisAutoRepeatConstraint, const AutoRepeatConstraint& blockAxisAutoRepeatConstraint);
 
-    PlacedGridItems constructPlacedGridItems(const GridAreas&) const;
+    PlacedGridItems constructPlacedGridItems(const LogicalGridItems&, const GridAreas&) const;
 
     const ElementBox& root() const LIFETIME_BOUND { return m_gridBox; }
 

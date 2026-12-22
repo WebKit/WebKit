@@ -33,7 +33,6 @@ namespace WebCore::Layout {
 enum class PackingStrategy : bool;
 
 struct GridAutoFlowRelativeItemPosition {
-    CheckedRef<const ElementBox> gridItem;
     Style::GridPosition nonAutoFlowStart;
     Style::GridPosition nonAutoFlowEnd;
     Style::GridPosition autoFlowStart;
@@ -48,7 +47,7 @@ struct GridAutoFlowRelativeTrackCounts {
 };
 
 struct GridAutoFlowRelativePlacementResult {
-    Vector<std::pair<UnplacedGridItem, GridAutoFlowRelativeAreaLines>> gridAreas;
+    Vector<GridAutoFlowRelativeAreaLines> gridAreas;
     GridAutoFlowRelativeTrackCounts trackCounts;
 };
 
