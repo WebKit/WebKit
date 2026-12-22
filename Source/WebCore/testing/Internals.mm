@@ -71,8 +71,6 @@
 
 #if ENABLE(DATA_DETECTION)
 #import <pal/cocoa/DataDetectorsCoreSoftLink.h>
-
-SPECIALIZE_OBJC_TYPE_TRAITS(DDScannerResult, PAL::getDDScannerResultClassSingleton())
 #endif
 
 #import <pal/cocoa/VisionKitCoreSoftLink.h>

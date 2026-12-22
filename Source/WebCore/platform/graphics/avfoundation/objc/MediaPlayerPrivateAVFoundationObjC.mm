@@ -3434,7 +3434,7 @@ static RetainPtr<NSString> externalDeviceDisplayNameForPlayer(AVPlayer *player)
         if (![pickableRoute[PAL::AVController_RouteDescriptionKey_RouteCurrentlyPicked] boolValue])
             continue;
 
-        displayName = pickableRoute[PAL::AVController_RouteDescriptionKey_RouteName];
+        displayName = dynamic_objc_cast<NSString>(pickableRoute[PAL::AVController_RouteDescriptionKey_RouteName]);
 
         NSString *routeName = pickableRoute[PAL::AVController_RouteDescriptionKey_AVAudioRouteName];
         if (![routeName isEqualToString:@"Speaker"] && ![routeName isEqualToString:@"HDMIOutput"])

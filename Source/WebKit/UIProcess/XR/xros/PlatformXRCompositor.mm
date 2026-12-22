@@ -536,12 +536,11 @@ void CompositorCoordinator::startSession(WebPageProxy& page, WeakPtr<PlatformXRC
         configureBuiltInImmersiveSpaceLayer(configuration, usesWebGPU);
     }).get() completionHandler:makeBlockPtr([this, weakPage = WeakPtr { page }, pageIdentifier, securityOriginData, requestedFeatures](id cpLayer, id remoteDevice) mutable {
         ASSERT(RunLoop::isMain());
-        ASSERT(!cpLayer || [cpLayer isKindOfClass:getCP_OBJECT_cp_layer_rendererClassSingleton()]);
         RefPtr strongPage = weakPage;
         if (!strongPage)
             return;
 
-        m_cpLayer = cpLayer;
+        m_cpLayer = checked_objc_cast<CP_OBJECT_cp_layer_renderer>(cpLayer);
         m_remoteDevice = remoteDevice;
         if (m_cpLayer && !m_remoteDevice)
             RELEASE_LOG_ERROR(XR, "CompositorCoordinator: Immersive space started without a remote device; tracking will be unavailable");
@@ -581,12 +580,11 @@ void CompositorCoordinator::startSession(WebPageProxy& page, WeakPtr<PlatformXRC
 #if PLATFORM(IOS_FAMILY)
     page.uiClient().startXRSession(page, requestedFeatures, WTF::move(init), [this, weakPage = WeakPtr { page }, pageIdentifier, securityOriginData, requestedFeatures](RetainPtr<id> cpLayer, PlatformViewController *viewController) mutable {
         ASSERT(RunLoop::isMain());
-        ASSERT(!cpLayer || [cpLayer.get() isKindOfClass:getCP_OBJECT_cp_layer_rendererClassSingleton()]);
         RefPtr strongPage = weakPage;
         if (!strongPage)
             return;
 
-        m_cpLayer = cpLayer.get();
+        m_cpLayer = checked_objc_cast<CP_OBJECT_cp_layer_renderer>(WTF::move(cpLayer));
         didCompleteSessionSetup(*strongPage, pageIdentifier, securityOriginData, requestedFeatures, viewController);
     });
 #endif

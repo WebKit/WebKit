@@ -60,10 +60,8 @@ CoreIPCPKPaymentToken::CoreIPCPKPaymentToken(PKPaymentToken *token)
     if (RetainPtr paymentData = dynamic_objc_cast<NSData>([dictionary.get() objectForKey:@"paymentData"]))
         data.paymentData = WTF::move(paymentData);
 
-    if (id paymentMethod = [dictionary.get() objectForKey:@"paymentMethod"]) {
-        if ([paymentMethod isKindOfClass:PAL::getPKPaymentMethodClassSingleton()])
-            data.paymentMethod = paymentMethod;
-    }
+    if (RetainPtr paymentMethod = dynamic_objc_cast<PKPaymentMethod>([dictionary.get() objectForKey:@"paymentMethod"]))
+        data.paymentMethod = WTF::move(paymentMethod);
 
     if (RetainPtr redeemURL = dynamic_objc_cast<NSURL>([dictionary.get() objectForKey:@"redeemURL"]))
         data.redeemURL = WTF::move(redeemURL);

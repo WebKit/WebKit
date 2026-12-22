@@ -47,25 +47,17 @@ CoreIPCPKPayment::CoreIPCPKPayment(PKPayment *payment)
 
     CoreIPCPKPaymentData data;
 
-    if (id token = [dictionary.get() objectForKey:@"token"]) {
-        if ([token isKindOfClass:PAL::getPKPaymentTokenClassSingleton()])
-            data.token = token;
-    }
+    if (RetainPtr token = dynamic_objc_cast<PKPaymentToken>([dictionary.get() objectForKey:@"token"]))
+        data.token = WTF::move(token);
 
-    if (id shippingContact = [dictionary.get() objectForKey:@"shippingContact"]) {
-        if ([shippingContact isKindOfClass:PAL::getPKContactClassSingleton()])
-            data.shippingContact = shippingContact;
-    }
+    if (RetainPtr shippingContact = dynamic_objc_cast<PKContact>([dictionary.get() objectForKey:@"shippingContact"]))
+        data.shippingContact = WTF::move(shippingContact);
 
-    if (id billingContact = [dictionary.get() objectForKey:@"billingContact"]) {
-        if ([billingContact isKindOfClass:PAL::getPKContactClassSingleton()])
-            data.billingContact = billingContact;
-    }
+    if (RetainPtr billingContact = dynamic_objc_cast<PKContact>([dictionary.get() objectForKey:@"billingContact"]))
+        data.billingContact = WTF::move(billingContact);
 
-    if (id shippingMethod = [dictionary.get() objectForKey:@"shippingMethod"]) {
-        if ([shippingMethod isKindOfClass:PAL::getPKShippingMethodClassSingleton()])
-            data.shippingMethod = shippingMethod;
-    }
+    if (RetainPtr shippingMethod = dynamic_objc_cast<PKShippingMethod>([dictionary.get() objectForKey:@"shippingMethod"]))
+        data.shippingMethod = WTF::move(shippingMethod);
 
     if (RetainPtr credential = dynamic_objc_cast<NSData>([dictionary.get() objectForKey:@"credential"]))
         data.credential = WTF::move(credential);

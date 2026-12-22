@@ -11,6 +11,7 @@
 
 #import <pal/spi/cocoa/CompositorServicesSPI.h>
 #import <wtf/SoftLinking.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 SOFT_LINK_FRAMEWORK_FOR_HEADER(PAL, CompositorServices)
 
@@ -155,6 +156,8 @@ SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CompositorServices, cp_view_texture_map_get_v
 #define cp_view_texture_map_get_viewport PAL::softLink_CompositorServices_cp_view_texture_map_get_viewport
 SOFT_LINK_FUNCTION_FOR_HEADER(PAL, CompositorServices, cp_view_texture_map_get_slice_index, size_t, (cp_view_texture_map_t view_texture_map), (view_texture_map))
 #define cp_view_texture_map_get_slice_index PAL::softLink_CompositorServices_cp_view_texture_map_get_slice_index
+
+SPECIALIZE_OBJC_TYPE_TRAITS(CP_OBJECT_cp_layer_renderer, PAL::getCP_OBJECT_cp_layer_rendererClassSingleton())
 
 #endif // ENABLE(WEBXR)
 

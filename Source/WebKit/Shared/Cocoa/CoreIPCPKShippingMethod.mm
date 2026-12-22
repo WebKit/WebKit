@@ -77,10 +77,8 @@ CoreIPCPKShippingMethod::CoreIPCPKShippingMethod(PKShippingMethod *shippingMetho
     if (RetainPtr detail = dynamic_objc_cast<NSString>([dictionary.get() objectForKey:@"detail"]))
         data.detail = WTF::move(detail);
 
-    if (id dateComponentsRange = [dictionary.get() objectForKey:@"dateComponentsRange"]) {
-        if ([dateComponentsRange isKindOfClass:PAL::getPKDateComponentsRangeClassSingleton()])
-            data.dateComponentsRange = dateComponentsRange;
-    }
+    if (RetainPtr dateComponentsRange = dynamic_objc_cast<PKDateComponentsRange>([dictionary.get() objectForKey:@"dateComponentsRange"]))
+        data.dateComponentsRange = WTF::move(dateComponentsRange);
 
     m_data = WTF::move(data);
 }

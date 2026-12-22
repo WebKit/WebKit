@@ -64,18 +64,14 @@ CoreIPCPKPaymentMethod::CoreIPCPKPaymentMethod(PKPaymentMethod *paymentMethod)
     if (RetainPtr issuingRegionCode = dynamic_objc_cast<NSString>([dictionary objectForKey:@"issuingRegionCode"]))
         data.issuingRegionCode = WTF::move(issuingRegionCode);
 
-    if (id paymentPass = [dictionary.get() objectForKey:@"paymentPass"]) {
-        if ([paymentPass isKindOfClass:PAL::getPKSecureElementPassClassSingleton()])
-            data.paymentPass = paymentPass;
-    }
+    if (RetainPtr paymentPass = dynamic_objc_cast<PKSecureElementPass>([dictionary.get() objectForKey:@"paymentPass"]))
+        data.paymentPass = WTF::move(paymentPass);
 
     if (RetainPtr peerPaymentQuoteIdentifier = dynamic_objc_cast<NSString>([dictionary.get() objectForKey:@"peerPaymentQuoteIdentifier"]))
         data.peerPaymentQuoteIdentifier = WTF::move(peerPaymentQuoteIdentifier);
 
-    if (id billingAddress = [dictionary.get() objectForKey:@"billingAddress"]) {
-        if ([billingAddress isKindOfClass:PAL::getCNContactClassSingleton()])
-            data.billingAddress = billingAddress;
-    }
+    if (RetainPtr billingAddress = dynamic_objc_cast<CNContact>([dictionary.get() objectForKey:@"billingAddress"]))
+        data.billingAddress = WTF::move(billingAddress);
 
     if (RetainPtr installmentBindToken = dynamic_objc_cast<NSString>([dictionary.get() objectForKey:@"installmentBindToken"]))
         data.installmentBindToken = WTF::move(installmentBindToken);

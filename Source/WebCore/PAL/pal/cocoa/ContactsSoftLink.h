@@ -35,6 +35,7 @@
 
 #import <Contacts/Contacts.h>
 #import <wtf/SoftLinking.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 SOFT_LINK_FRAMEWORK_FOR_HEADER(PAL, Contacts)
 SOFT_LINK_CLASS_FOR_HEADER(PAL, CNContact)
@@ -65,6 +66,8 @@ SOFT_LINK_CONSTANT_FOR_HEADER(PAL, Contacts, CNContactEmailAddressesKey, NSStrin
 SOFT_LINK_CONSTANT_FOR_HEADER(PAL, Contacts, CNContactPostalAddressesKey, NSString *);
 SOFT_LINK_CONSTANT_FOR_HEADER(PAL, Contacts, CNContactDatesKey, NSString *);
 SOFT_LINK_CONSTANT_FOR_HEADER(PAL, Contacts, CNContactUrlAddressesKey, NSString *);
+
+SPECIALIZE_OBJC_TYPE_TRAITS(CNContact, PAL::getCNContactClassSingleton())
 
 #endif
 

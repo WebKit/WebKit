@@ -288,7 +288,7 @@ static RetainPtr<DDScannerResult> scannerResultForDataDetectorLink(const Element
         if (!result)
             result = dynamic_objc_cast<DDScannerResult>(candidate);
         else
-            result = [[PAL::getDDScannerResultClassSingleton() resultsFromCoreResults:(__bridge CFArrayRef)@[ candidate ]] firstObject];
+            result = dynamic_objc_cast<DDScannerResult>([[PAL::getDDScannerResultClassSingleton() resultsFromCoreResults:(__bridge CFArrayRef)@[ candidate ]] firstObject]);
         if (!result)
             return nil;
 
