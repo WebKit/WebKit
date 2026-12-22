@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+input { appearance: none; width: 150px; }
+</style>
+</head>
+<body>
+<p>The spin buttons should be drawn disabled, enabled, and disabled.</p>
+<input id="disable" type="number" value="1">
+<input id="enable" type="number" value="1" disabled>
+<fieldset id="fieldset"><input type="number" value="1"></fieldset>
+<script>
+document.body.offsetWidth;
+document.getElementById("disable").disabled = true;
+document.getElementById("enable").disabled = false;
+document.getElementById("fieldset").disabled = true;
+</script>
+</body>
+</html>
