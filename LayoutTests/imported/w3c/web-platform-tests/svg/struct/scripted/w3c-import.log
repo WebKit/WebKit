@@ -22,6 +22,9 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/element-switch.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/element-symbol.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/element.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/requiredExtensions-clear.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/requiredExtensions-empty-list.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/requiredExtensions-remove-attribute.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/svg-checkIntersection-001.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/svg-checkIntersection-002.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/svg-getIntersectionList-001.svg
@@ -31,6 +34,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/svg-getIntersectionList-005.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/svg-getIntersectionList-006.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/switch_reentrant_removal.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/systemLanguage-clear.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/systemLanguage-remove-attribute.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-composedpath-closed-shadow-tree.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-external-reload-in-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/struct/scripted/use-iframe-onload.html

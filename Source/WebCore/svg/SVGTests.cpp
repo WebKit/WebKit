@@ -22,6 +22,7 @@
 #include "config.h"
 #include "SVGTests.h"
 
+#include "ElementInlines.h"
 #include "HTMLNames.h"
 #include "NodeName.h"
 #include "SVGElement.h"
@@ -104,14 +105,25 @@ bool SVGTests::isValid() const
     if (!attributes)
         return true;
 
+    // A present attribute with an empty list evaluates to false. The list is empty while the attribute
+    // is present after script empties it (clear(), removeItem()): the attribute is then rewritten
+    // lazily, without being parsed again.
+    // https://w3c.github.io/svgwg/svg2-draft/struct.html#ConditionalProcessingSystemLanguageAttribute
     auto& systemLanguageList = attributes->systemLanguage().items();
-    if (!systemLanguageList.isEmpty()) {
-        // Match against the same value navigator.language / navigator.languages exposes.
-        if (!userLanguageMatchesAnyListedTag(defaultLanguage().get(), systemLanguageList))
+    if (systemLanguageList.isEmpty()) {
+        if (protect(m_contextElement.get())->hasAttributeWithoutSynchronization(SVGNames::systemLanguageAttr))
             return false;
+    } else if (!userLanguageMatchesAnyListedTag(defaultLanguage().get(), systemLanguageList)) {
+        // Match against the same value navigator.language / navigator.languages exposes.
+        return false;
     }
 
-    for (auto& extension : attributes->requiredExtensions().items()) {
+    // https://w3c.github.io/svgwg/svg2-draft/struct.html#RequiredExtensionsAttribute
+    auto& requiredExtensionsList = attributes->requiredExtensions().items();
+    if (requiredExtensionsList.isEmpty() && protect(m_contextElement.get())->hasAttributeWithoutSynchronization(SVGNames::requiredExtensionsAttr))
+        return false;
+
+    for (auto& extension : requiredExtensionsList) {
         if (!hasExtension(extension))
             return false;
     }

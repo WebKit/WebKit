@@ -231,7 +231,7 @@
     shouldBeEqualToString("text1.getAttribute('requiredExtensions')", "4 30 aString [object SVGTextElement] null");
 
     debug("");
-    debug("clear() requiredExtensions list so text on top shows up");
+    debug("clear() requiredExtensions list; the attribute is now empty, so the text stays hidden");
     shouldBeUndefined("text1.requiredExtensions.clear()");
 
 ]]>
