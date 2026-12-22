@@ -1333,12 +1333,12 @@ WebPageGroupProxy& WebProcess::webPageGroup(WebPageGroupData&& pageGroupData)
     }).iterator->value;
 }
 
-std::optional<WebCore::UserGestureTokenIdentifier> WebProcess::userGestureTokenIdentifier(std::optional<PageIdentifier> pageID, RefPtr<UserGestureToken> token)
+std::optional<WebCore::UserGestureTokenIdentifier> WebProcess::userGestureTokenIdentifier(std::optional<PageIdentifier> pageID, RefPtr<UserGestureToken> token, GestureScope scope)
 {
     if (!pageID)
         return std::nullopt;
 
-    if (!token || !token->processingUserGesture())
+    if (!token || !token->processingUserGesture() || scope != GestureScope::All)
         return std::nullopt;
 
     auto result = m_userGestureTokens.ensure(*token, [&] {

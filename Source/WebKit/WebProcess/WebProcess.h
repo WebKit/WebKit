@@ -117,6 +117,7 @@ class UserGestureToken;
 
 enum class AccessibilityMode : uint8_t;
 enum class EventMakesGamepadsVisible : bool;
+enum class GestureScope : bool;
 enum class PlatformMediaSessionRemoteControlCommandType : uint8_t;
 enum class RenderAsTextFlag : uint16_t;
 enum class RenderingPurpose : uint8_t;
@@ -285,7 +286,7 @@ public:
 
     WebPageGroupProxy& webPageGroup(WebPageGroupData&&);
 
-    std::optional<WebCore::UserGestureTokenIdentifier> userGestureTokenIdentifier(std::optional<WebCore::PageIdentifier>, RefPtr<WebCore::UserGestureToken>);
+    std::optional<WebCore::UserGestureTokenIdentifier> userGestureTokenIdentifier(std::optional<WebCore::PageIdentifier>, RefPtr<WebCore::UserGestureToken>, WebCore::GestureScope);
     void userGestureTokenDestroyed(WebCore::PageIdentifier, WebCore::UserGestureToken&);
     
     OptionSet<TextCheckerState> textCheckerState() const { return m_textCheckerState; }

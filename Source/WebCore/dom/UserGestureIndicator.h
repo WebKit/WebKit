@@ -86,14 +86,14 @@ public:
     NODELETE static const Seconds& maximumIntervalForUserGestureForwardingForFetch();
     NODELETE WEBCORE_EXPORT static void setMaximumIntervalForUserGestureForwardingForFetchForTesting(std::optional<Seconds>);
 
-    static Ref<UserGestureToken> create(IsProcessingUserGesture, UserGestureType, Document*, std::optional<WTF::UUID> authorizationToken, CanRequestDOMPaste, MonotonicTime, DOMPasteAccessPolicy, GestureScope, RemoveTransientActivation);
+    static Ref<UserGestureToken> create(IsProcessingUserGesture, UserGestureType, Document*, std::optional<WTF::UUID> authorizationToken, CanRequestDOMPaste, MonotonicTime, DOMPasteAccessPolicy, RemoveTransientActivation);
 
     static Ref<UserGestureToken> create(const UserGestureTokenData&, LocalFrame& receivingFrame);
 
     WEBCORE_EXPORT ~UserGestureToken();
 
     IsProcessingUserGesture isProcessingUserGesture() const { return m_data.isProcessingUserGesture; }
-    bool processingUserGesture() const { return m_data.scope == GestureScope::All && m_data.isProcessingUserGesture == IsProcessingUserGesture::Yes; }
+    bool processingUserGesture() const { return m_data.isProcessingUserGesture == IsProcessingUserGesture::Yes; }
     bool processingUserGestureForMedia() const { return m_data.isProcessingUserGesture == IsProcessingUserGesture::Yes || m_data.isProcessingUserGesture == IsProcessingUserGesture::Potentially; }
     UserGestureType gestureType() const { return m_data.userGestureType; }
 
@@ -117,10 +117,6 @@ public:
         }
     }
     void resetDOMPasteAccess() { m_data.domPasteAccessPolicy = DOMPasteAccessPolicy::NotRequestedYet; }
-
-    void setScope(GestureScope scope) { m_data.scope = scope; }
-    void resetScope() { m_data.scope = GestureScope::All; }
-    GestureScope scope() const { return m_data.scope; }
 
     // Expand the following methods if more propagation sources are added later.
     enum class ShouldPropagateToMicroTask : bool { No, Yes };
@@ -164,6 +160,7 @@ class UserGestureIndicator {
     WTF_MAKE_NONCOPYABLE(UserGestureIndicator);
 public:
     WEBCORE_EXPORT static RefPtr<UserGestureToken> currentUserGesture();
+    WEBCORE_EXPORT static GestureScope currentScope();
 
     WEBCORE_EXPORT static bool processingUserGesture(const Document* = nullptr);
     WEBCORE_EXPORT static bool processingUserGestureForMedia();
@@ -186,6 +183,8 @@ private:
     UserGestureIndicator(std::optional<IsProcessingUserGesture>, Document*, UserGestureType, ProcessInteractionStyle, std::optional<WTF::UUID> authorizationToken, CanRequestDOMPaste, MonotonicTime startTime, DOMPasteAccessPolicy, GestureScope, RemoveTransientActivation, ActivationNotification = ActivationNotification::Immediate);
 
     RefPtr<UserGestureToken> m_previousToken;
+    GestureScope m_previousScope { GestureScope::All };
+    UserGestureToken::ShouldPropagateToMicroTask m_previousShouldPropagateToMicroTask { UserGestureToken::ShouldPropagateToMicroTask::No };
 };
 
 }

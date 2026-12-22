@@ -89,6 +89,7 @@ ScriptElement::ScriptElement(Element& element, bool parserInserted, bool already
     , m_forceAsync(!parserInserted)
     , m_creationTime(MonotonicTime::now())
     , m_userGestureToken(UserGestureIndicator::currentUserGesture())
+    , m_userGestureScope(UserGestureIndicator::currentScope())
 {
     Ref vm = commonVM();
     m_taintedOrigin = computeNewSourceTaintednessFromStack(vm, vm->topCallFrame);
@@ -582,7 +583,7 @@ void ScriptElement::runRespectingUserGestureIndicator(NOESCAPE const Function<vo
         return;
     }
 
-    UserGestureIndicator indicator(m_userGestureToken);
+    UserGestureIndicator indicator(m_userGestureToken, m_userGestureScope);
     function();
 }
 
