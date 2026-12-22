@@ -5168,13 +5168,20 @@ class ReRunWebKitTests(RunWebKitTests):
     results_db_flavor = None
     prefix = 'second_run_'
 
+    def setLayoutTestCommand(self):
+        super().setLayoutTestCommand()
+        if layout_tests_exceeded_failure_limit(self, 'first_results') or self.getProperty('first_run_wk1_failures'):
+            return
+        for test in sorted(layout_test_failures_for_run(self, 'first_run', use_filtered=True)):
+            self.command += ['--stop-after-test', test]
+
     def evaluateCommand(self, cmd):
         rc = self.evaluateResult(cmd)
         # Both drivers' failures, WK1 ones tagged, so a test only flakes if it changed under the same driver.
         first_results_did_exceed_test_failure_limit = layout_tests_exceeded_failure_limit(self, 'first_results')
-        first_results_failing_tests = layout_test_failures_for_run(self, 'first_run')
+        first_results_failing_tests = layout_test_failures_for_run(self, 'first_run', use_filtered=True)
         second_results_did_exceed_test_failure_limit = layout_tests_exceeded_failure_limit(self, 'second_results')
-        second_results_failing_tests = layout_test_failures_for_run(self, 'second_run')
+        second_results_failing_tests = layout_test_failures_for_run(self, 'second_run', use_filtered=True)
         # FIXME: here it can be a good idea to also use the info from second_run_flakies and first_run_flakies
         tests_that_consistently_failed = first_results_failing_tests.intersection(second_results_failing_tests)
         flaky_failures = first_results_failing_tests.union(second_results_failing_tests) - first_results_failing_tests.intersection(second_results_failing_tests)
@@ -5297,7 +5304,7 @@ class ReRunWebKitTests(RunWebKitTests):
                 if self.getProperty('first_results_exceed_failure_limit', False) or second_results.did_exceed_test_failure_limit:
                     yield self._addToLog(self.results_db_log_name, 'A run exceeded the failure limit, so the two runs are not comparable\n')
                 else:
-                    unique_fails = set(first_run_failures) ^ set(second_results.failing_tests)
+                    unique_fails = set(self.getProperty('first_run_failures_filtered', first_run_failures)) ^ set(self.getProperty('second_run_failures_filtered', second_results.failing_tests))
                     results = self.merged_results(unique_fails, {'first-run': 'first_run_results', 'second-run': 'second_run_results'})
                     yield self.report_to_results_db(results, flaky_type='BetweenStepsDirtyTree')
 
