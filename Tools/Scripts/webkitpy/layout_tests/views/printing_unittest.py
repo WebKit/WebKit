@@ -152,6 +152,13 @@ class  Testprinter(unittest.TestCase):
         printer._print_one_line_summary(3, 2, 0)
         self.assertWritten(err, "\n2 tests ran as expected (1 didn't run).\n\n")
 
+    def test_print_reset_failure_summary(self):
+        for count, expected in ((0, ''), (1, "WebKitTestRunner failed to reset its state for 1 test; see each test's -reset-failure.txt.\n\n"),
+                                (2, "WebKitTestRunner failed to reset its state for 2 tests; see each test's -reset-failure.txt.\n\n")):
+            printer, err = self.get_printer()
+            printer._print_reset_failure_summary({'num_reset_failures': count})
+            self.assertWritten(err, expected)
+
     def test_test_status_line(self):
         printer, _ = self.get_printer()
         printer._meter.number_of_columns = lambda: 80

@@ -28,7 +28,7 @@ from webkitpy.layout_tests.controllers.single_test_runner import SingleTestRunne
 from webkitpy.layout_tests.models import test_expectations
 from webkitpy.layout_tests.models.test_input import Test, TestInput
 from webkitpy.layout_tests.run_webkit_tests import parse_args
-from webkitpy.port.driver import DriverOutput
+from webkitpy.port.driver import DriverOutput, ResetFailure
 from webkitpy.port.test import TestPort
 
 
@@ -89,6 +89,21 @@ class HeaderRecordingDriver:
     def run_test(self, driver_input, stop_when_done):
         self.self_comparison_headers.append(driver_input.self_comparison_header)
         return DriverOutput('PASS\n', None, None, None)
+
+    def start(self):
+        pass
+
+    def stop(self):
+        pass
+
+
+class ResetFailureDriver:
+    def __init__(self, host, reset_failure):
+        self.host = host
+        self.reset_failure = reset_failure
+
+    def run_test(self, driver_input, stop_when_done):
+        return DriverOutput('PASS\n', None, None, None, reset_failure=self.reset_failure)
 
     def start(self):
         pass
@@ -235,6 +250,13 @@ class SingleTestRunnerTest(unittest.TestCase):
         self.assertEqual(timeouts, ['6000', '30000'])
         self.assertEqual(test_expectations.PASS, result.type)
         self.assertFalse(self.actual_text_was_written)
+
+    def test_run_again_keeps_no_reset_failure_from_short_attempt(self):
+        reset_failure = ResetFailure(ResetFailure.AFTER_TEST, "Failed to load 'about:blank' again after termination", test_name='known/test.html')
+        timeouts, result = self._run_with_expected_failure_time_out({test_expectations.FAIL}, [DriverOutput(None, None, None, None, timeout=True, test_time=6, reset_failure=reset_failure), DriverOutput('FAIL\n', None, None, None, test_time=20)])
+        self.assertEqual(timeouts, ['6000', '30000'])
+        self.assertEqual(test_expectations.TEXT, result.type)
+        self.assertEqual([], result.reset_failures)
 
     def test_flaky_test_keeps_full_timeout(self):
         timeouts, _ = self._run_with_expected_failure_time_out({test_expectations.PASS, test_expectations.TIMEOUT}, [DriverOutput('PASS\n', None, None, None)])
@@ -404,3 +426,14 @@ class SingleTestRunnerTest(unittest.TestCase):
             'worse-match-ref.html': [[15, 15], [30, 30]]
         }
         self.assertEqual(actual_fuzzy, expected_fuzzy, 'fuzzy data did not match expected')
+
+    def test_result_carries_reset_failure_without_changing_its_result(self):
+        options, _ = parse_args([])
+        port = TestPort(MockHost(), options=options)
+        self._add_file(port, 'known/test-expected.txt', b'PASS\n')
+        reset_failure = ResetFailure(ResetFailure.AFTER_TEST, "Failed to load 'about:blank' again after termination", test_name='known/test.html')
+        driver = ResetFailureDriver(port.host, reset_failure)
+        test = Test('known/test.html', expected_text_path=port.host.filesystem.join(port.layout_tests_dir(), 'known/test-expected.txt'))
+        result = SingleTestRunner(port, port._options, 'layout-test-results', '', driver, TestInput(test, timeout='30000'), False).run()
+        self.assertEqual(test_expectations.PASS, result.type)
+        self.assertEqual([reset_failure], result.reset_failures)

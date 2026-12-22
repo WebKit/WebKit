@@ -61,10 +61,7 @@
 #include <WebKit/WKPagePrivateMac.h>
 #endif
 
-#if PLATFORM(WIN)
-#include <io.h>
-#define isatty _isatty
-#else
+#if !PLATFORM(WIN)
 #include <unistd.h>
 #endif
 
@@ -183,6 +180,11 @@ void TestInvocation::invoke()
 {
     auto& testController = TestController::singleton();
     testController.configureViewForTest(*this);
+    if (testController.didFailToReset()) {
+        dump({ });
+        dumpEndOfResults();
+        return;
+    }
 
     WKPageSetAddsVisitedLinks(testController.mainWebView()->page(), false);
 
@@ -205,6 +207,7 @@ void TestInvocation::invoke()
     m_startedTesting = true;
 
     bool shouldOpenExternalURLs = false;
+    bool didDumpResults = false;
 
     testController.runUntil(m_gotInitialResponse, TestController::noTimeout);
     if (m_error)
@@ -220,6 +223,7 @@ void TestInvocation::invoke()
         goto end;
 
     dumpResults();
+    didDumpResults = true;
 
 end:
 #if !PLATFORM(IOS_FAMILY)
@@ -233,54 +237,33 @@ end:
         TestController::singleton().reattachPageToWebProcess();
     }
 
-    if (TestController::singleton().resetStateToConsistentValues(m_options, TestController::ResetStage::AfterTest)) {
+    if (!TestController::singleton().resetStateToConsistentValues(m_options, TestController::ResetStage::AfterTest))
+        TestController::singleton().reportResetFailure(TestController::ResetStage::AfterTest);
+
+    if (didDumpResults)
+        dumpEndOfResults();
+
 #if PLATFORM(MAC)
+    if (!TestController::singleton().didFailToReset())
         TestController::singleton().terminateWebContentProcessesIfAXAuthenticationWasDenied();
 #endif
-        return;
-    }
-
-    // The process is unresponsive, so let's start a new one.
-    TestController::singleton().terminateWebContentProcess();
-    // Make sure that we have a process, as invoke() will need one to send bundle messages for the next test.
-    TestController::singleton().reattachPageToWebProcess();
 }
 
-void TestInvocation::dumpWebProcessUnresponsiveness(ASCIILiteral errorMessage)
-{
-    SAFE_FPRINTF(stderr, "%s", errorMessage);
-    char buffer[1024] = { };
-#if PLATFORM(COCOA)
-    pid_t pid = WKPageGetProcessIdentifier(TestController::singleton().mainWebView()->page());
-    SAFE_SPRINTF(std::span { buffer }, "#PROCESS UNRESPONSIVE - %s (pid %ld)\n", TestController::webProcessName(), static_cast<long>(pid));
-#else
-    SAFE_SPRINTF(std::span { buffer }, "#PROCESS UNRESPONSIVE - %s\n", TestController::webProcessName());
-#endif
-
-    dump(errorMessage, UTF8CStringView::unsafeFromUTF8(buffer), true);
-
-    if (!TestController::singleton().usingServerMode())
-        return;
-
-    if (isatty(fileno(stdin)) || isatty(fileno(stderr)))
-        fputs("Grab an image of the stack, then hit enter...\n", stderr);
-
-    if (!fgets(buffer, sizeof(buffer), stdin) || strcmp(buffer, "#SAMPLE FINISHED\n"))
-        SAFE_FPRINTF(stderr, "Failed receive expected sample response, got:\n\t\"%s\"\nContinuing...\n", UTF8CStringView::unsafeFromUTF8(buffer));
-}
-
-void TestInvocation::dump(UTF8CStringView textToStdout, UTF8CStringView textToStderr, bool seenError)
+void TestInvocation::dump(UTF8CStringView textToStdout)
 {
     printf("Content-Type: text/plain\n");
     if (!textToStdout.isNull())
         fputs(textToStdout.utf8(), stdout);
-    if (!textToStderr.isNull())
-        fputs(textToStderr.utf8(), stderr);
 
     fputs("#EOF\n", stdout);
+    fflush(stdout);
+    fflush(stderr);
+}
+
+void TestInvocation::dumpEndOfResults()
+{
+    fputs("#EOF\n", stdout);
     fputs("#EOF\n", stderr);
-    if (seenError)
-        fputs("#EOF\n", stdout);
     fflush(stdout);
     fflush(stderr);
 }
@@ -440,7 +423,6 @@ void TestInvocation::dumpResults()
         }
     }
 
-    fputs("#EOF\n", stdout);
     fflush(stdout);
     fflush(stderr);
 }
@@ -456,7 +438,6 @@ void TestInvocation::dumpAudio(WKDataRef audioData)
 
     fwrite(span.data(), 1, span.size(), stdout);
     printf("#EOF\n");
-    fprintf(stderr, "#EOF\n");
 }
 
 bool TestInvocation::compareActualHashToExpectedAndDumpResults(const std::string& actualHash)

@@ -35,6 +35,9 @@ Tests that had stderr output (3): flag all
 +http/tests/contentextensions/top-url.html	stderr	history
 +http/wpt/cache-storage/leaky-worker.html	stderr	history
 +platform/mac/media/audio-session-category-video-paused.html	stderr	history
+Tests with a failed WebKitTestRunner reset (1): flag all
+
++http/wpt/cache-storage/cache-put-stream.https.any.html	reset failure	history
 Flaky tests (failed the first run and passed on retry) (1): flag all
 
 test	results	image results	actual failure	expected failure	history	failures

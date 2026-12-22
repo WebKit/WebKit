@@ -58,6 +58,7 @@ class TestResultWriter(object):
     FILENAME_SUFFIX_DIFF = "-diff"
     FILENAME_SUFFIX_STDERR = "-stderr"
     FILENAME_SUFFIX_CRASH_LOG = "-crash-log"
+    FILENAME_SUFFIX_RESET_FAILURE = "-reset-failure"
     FILENAME_SUFFIX_SAMPLE = "-sample"
     FILENAME_SUFFIX_PRETTY_PATCH = "-pretty-diff.html"
     FILENAME_SUFFIX_IMAGE_DIFF = "-diff.png"
@@ -160,6 +161,14 @@ class TestResultWriter(object):
     def write_crash_log(self, crash_log):
         filename = self.output_filename(self.FILENAME_SUFFIX_CRASH_LOG + ".txt")
         self._write_text_file(filename, crash_log)
+
+    def write_reset_failure(self, reset_failures):
+        filename = self.output_filename(self.FILENAME_SUFFIX_RESET_FAILURE + ".txt")
+        blocks = []
+        for failure in reset_failures:
+            error = failure.error if failure.error.endswith('\n') else failure.error + '\n'
+            blocks.append('Stage: {}\nReason: {}\nWhile running: {}\nstderr:\n{}'.format(failure.stage, failure.reason, failure.test_name, error))
+        self._write_text_file(filename, '\n'.join(blocks))
 
     def copy_sample_file(self, sample_file):
         filename = self.output_filename(self.FILENAME_SUFFIX_SAMPLE + ".txt")

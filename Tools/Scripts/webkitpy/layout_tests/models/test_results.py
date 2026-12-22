@@ -59,6 +59,7 @@ class TestResult(object):
         self.test_number = None
         self.is_other_crash = False
         self.skipped_by_disabled_key = None
+        self.reset_failures = []
 
     @property
     def test_name(self):

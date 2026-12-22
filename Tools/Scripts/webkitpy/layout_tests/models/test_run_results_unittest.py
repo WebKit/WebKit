@@ -33,6 +33,7 @@ from webkitpy.layout_tests.models import test_expectations
 from webkitpy.layout_tests.models import test_failures
 from webkitpy.layout_tests.models import test_results
 from webkitpy.layout_tests.models import test_run_results
+from webkitpy.port.driver import ResetFailure
 from webkitpy.port.image_diff import ImageDiffResult
 from webkitpy.tool.mocktool import MockOptions
 
@@ -128,6 +129,12 @@ def summarized_crash_results(port, retry_result_type):
         retry_results = run_results(port)
         retry_results.add(get_result('passes/text.html', retry_result_type), retry_result_type == test_expectations.PASS)
     return test_run_results.summarize_results(port, {None: initial_results.expectations}, initial_results, retry_results, enabled_pixel_tests_in_retry=False)
+
+
+def result_with_reset_failure(test_name, result_type=test_expectations.PASS, ran=None):
+    result = get_result(test_name, result_type)
+    result.reset_failures = [ResetFailure(ResetFailure.AFTER_TEST, "Failed to load 'about:blank' again after termination", test_name=ran or test_name)]
+    return result
 
 
 class InterpretTestFailuresTest(unittest.TestCase):
@@ -240,3 +247,54 @@ class SummarizedResultsTest(unittest.TestCase):
         self.assertEqual(summary['tests']['passes']['text.html'], {'report': 'REGRESSION', 'expected': 'PASS', 'actual': 'CRASH'})
         self.assertEqual(summary['num_regressions'], 1)
         self.assertEqual(summary['num_flaky'], 0)
+
+
+class ResetFailureResultsTest(unittest.TestCase):
+    def setUp(self):
+        host = MockHost(initialize_scm_by_default=False, create_stub_repository_files=True)
+        self.port = host.port_factory.get(port_name='test', options=MockOptions(http=True, pixel_tests=False, world_leaks=False))
+
+    def test_add_files_reset_failure_under_the_result_that_carries_it(self):
+        results = run_results(self.port)
+        result = result_with_reset_failure('failures/expected/timeout.html', test_expectations.TIMEOUT, ran='failures/expected/timeout-expected.html')
+        results.add(result, True)
+        results.add(get_result('passes/text.html'), True)
+        self.assertEqual(results.reset_failures_by_name, {'failures/expected/timeout.html': result.reset_failures})
+
+    def test_merge_keeps_reset_failures_from_both_runs(self):
+        first_results = run_results(self.port)
+        second_results = run_results(self.port)
+        first_result = result_with_reset_failure('passes/text.html')
+        second_result = result_with_reset_failure('failures/expected/crash.html', test_expectations.CRASH)
+        first_results.add(first_result, True)
+        second_results.add(second_result, True)
+        merged = first_results.merge(second_results)
+        self.assertEqual(merged.reset_failures_by_name, {'passes/text.html': first_result.reset_failures, 'failures/expected/crash.html': second_result.reset_failures})
+
+    def test_combined_reset_failures_puts_initial_records_before_retry_records(self):
+        initial_results = run_results(self.port)
+        retry_results = run_results(self.port)
+        initial_result = result_with_reset_failure('passes/text.html')
+        retry_result = result_with_reset_failure('passes/text.html')
+        initial_results.add(initial_result, True)
+        retry_results.add(retry_result, True)
+        self.assertEqual(test_run_results.combined_reset_failures_by_name(initial_results, retry_results), {'passes/text.html': initial_result.reset_failures + retry_result.reset_failures})
+
+    def test_combined_reset_failures_without_retry_results(self):
+        initial_results = run_results(self.port)
+        result = result_with_reset_failure('passes/text.html')
+        initial_results.add(result, True)
+        self.assertEqual(test_run_results.combined_reset_failures_by_name(initial_results, None), {'passes/text.html': result.reset_failures})
+
+    def test_summary_lists_expected_pass_with_reset_failure_without_changing_its_result(self):
+        initial_results = run_results(self.port)
+        initial_results.add(result_with_reset_failure('passes/text.html'), True)
+        initial_results.add(get_result('failures/expected/timeout.html', test_expectations.TIMEOUT), True)
+        summary = test_run_results.summarize_results(self.port, {None: initial_results.expectations}, initial_results, None, enabled_pixel_tests_in_retry=False)
+        self.assertEqual(summary['tests']['passes']['text.html'], {'expected': 'PASS', 'actual': 'PASS', 'reset_failure': "after-test: Failed to load 'about:blank' again after termination"})
+        self.assertNotIn('reset_failure', summary['tests']['failures']['expected']['timeout.html'])
+        self.assertEqual(summary['num_reset_failures'], 1)
+
+    def test_summary_without_reset_failures_has_zero_count(self):
+        summary = summarized_results(self.port, expected=False, passing=False, flaky=False)
+        self.assertEqual(summary['num_reset_failures'], 0)

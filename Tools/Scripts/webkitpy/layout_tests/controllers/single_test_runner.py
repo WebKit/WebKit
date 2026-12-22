@@ -224,13 +224,15 @@ class SingleTestRunner(object):
         return result
 
     def _run(self):
+        self._reset_failures = []
         try:
-            return self._run_by_test_kind()
+            result = self._run_by_test_kind()
         except _SkippedByDisabledKey as skipped:
             result = TestResult(self._test_input)
             result.type = test_expectations.SKIP
             result.skipped_by_disabled_key = skipped.key
-            return result
+        result.reset_failures = self._reset_failures
+        return result
 
     def _run_by_test_kind(self):
         self_comparison_header = self._port.get_option('self_compare_with_header')
@@ -259,6 +261,8 @@ class SingleTestRunner(object):
 
     def _run_driver(self, driver_input):
         driver_output = self._driver.run_test(driver_input, self._stop_when_done)
+        if driver_output.reset_failure:
+            self._reset_failures.append(driver_output.reset_failure)
         if driver_output.error and any(topic in driver_output.error for topic in _driver_warning_topics):
             for line in driver_output.error.splitlines():
                 if line.startswith(_driver_warning_prefix) and any(topic in line for topic in _driver_warning_topics):

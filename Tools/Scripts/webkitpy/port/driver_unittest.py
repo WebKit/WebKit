@@ -29,9 +29,12 @@
 import unittest
 import optparse
 
+from webkitcorepy import string_utils
+
 from webkitpy.common.system.systemhost_mock import MockSystemHost
 
 from webkitpy.port import Port, Driver, DriverInput, DriverOutput
+from webkitpy.port.driver import DriverPostTestOutput, DriverProxy, ResetFailure
 from webkitpy.port.server_process_mock import MockServerProcess
 from webkitpy.thirdparty.mock import patch
 
@@ -42,6 +45,7 @@ from webkitpy.tool.mocktool import MockOptions
 
 import os
 import sys
+import time
 
 
 class DriverOutputTest(unittest.TestCase):
@@ -83,6 +87,91 @@ class DriverOutputTest(unittest.TestCase):
             driver_output = DriverOutput(pattern[0], None, None, None)
             driver_output.strip_metrics()
             self.assertEqual(driver_output.text, pattern[1])
+
+
+RESET_REASON = "Failed to load 'about:blank' again after termination"
+AFTER_TEST_MARKER = '#RESET FAILED - after-test - ' + RESET_REASON
+BEFORE_TEST_MARKER = '#RESET FAILED - before-test - ' + RESET_REASON
+
+
+class ResetFailureServerProcess(MockServerProcess):
+    def __init__(self, stop_out=None, stop_err=None, **kwargs):
+        super(ResetFailureServerProcess, self).__init__(**kwargs)
+        self.stop_out = string_utils.encode(stop_out) if stop_out else None
+        self.stop_err = string_utils.encode(stop_err) if stop_err else None
+
+    def read_either_stdout_or_stderr_line(self, deadline):
+        if self.lines:
+            return self.read_stdout_line(deadline), None
+        return None, self.read_stderr_line(deadline)
+
+    def process_name(self):
+        return 'WebKitTestRunner'
+
+    def system_pid(self):
+        return self.pid()
+
+    def set_child_processes(self, child_processes):
+        self.child_processes = child_processes
+
+    def stop(self, timeout_secs=0.0):
+        self.stopped = True
+        self.stop_timeout_secs = timeout_secs
+        return (self.stop_out, self.stop_err)
+
+
+class DrainingServerProcess(ResetFailureServerProcess):
+    def stop(self, timeout_secs=0.0):
+        self.stopped = True
+        return (None, b''.join(line + b'\n' for line in self.err_lines))
+
+
+class ExitingServerProcess(ResetFailureServerProcess):
+    def has_crashed(self):
+        self.poll()
+        return self.crashed or not (self.lines or self.err_lines)
+
+
+class TimedServerProcess(ResetFailureServerProcess):
+    """Delivers each (seconds, line) pair that many seconds after start() and times out a read whose deadline comes first."""
+
+    def __init__(self, timed_lines, timed_err_lines, **kwargs):
+        super(TimedServerProcess, self).__init__(lines=[line for _, line in timed_lines], err_lines=[line for _, line in timed_err_lines], **kwargs)
+        self.line_times = [seconds for seconds, _ in timed_lines]
+        self.err_line_times = [seconds for seconds, _ in timed_err_lines]
+        self.started_at = None
+        self.timeouts = 0
+
+    def start(self):
+        super(TimedServerProcess, self).start()
+        self.started_at = time.time()
+
+    def _arrival(self, times):
+        return self.started_at + times[0] if times else float('inf')
+
+    def _time_out(self):
+        self.timed_out = True
+        self.timeouts += 1
+        return None
+
+    def _timed_read(self, times, read, deadline):
+        if self._arrival(times) > deadline:
+            return self._time_out()
+        times.pop(0)
+        return read(deadline)
+
+    def read_stdout_line(self, deadline):
+        return self._timed_read(self.line_times, super(TimedServerProcess, self).read_stdout_line, deadline)
+
+    def read_stderr_line(self, deadline):
+        return self._timed_read(self.err_line_times, super(TimedServerProcess, self).read_stderr_line, deadline)
+
+    def read_either_stdout_or_stderr_line(self, deadline):
+        if min(self._arrival(self.line_times), self._arrival(self.err_line_times)) > deadline:
+            return self._time_out(), None
+        if self._arrival(self.line_times) <= self._arrival(self.err_line_times):
+            return self.read_stdout_line(deadline), None
+        return None, self.read_stderr_line(deadline)
 
 
 class DriverTest(unittest.TestCase):
@@ -261,6 +350,300 @@ class DriverTest(unittest.TestCase):
         self.assertTrue(output.skipped)
         self.assertEqual(output.skipped_key, '?')
 
+    def _make_driver_with_processes(self, *processes, **kwargs):
+        processes = list(processes)
+        port = TestWebKitPort(options=kwargs.get('options'))
+        port._test_runner_process_constructor = lambda *args, **kwargs: processes.pop(0)
+        return Driver(port, 0, pixel_tests=kwargs.get('pixel_tests', False))
+
+    @staticmethod
+    def _input(name, should_run_pixel_test=False, timeout=1000):
+        return DriverInput('fast/harness/%s.html' % name, timeout, None, should_run_pixel_test)
+
+    def _assert_reset_failure(self, output, stage, test_name):
+        self.assertEqual((output.reset_failure.stage, output.reset_failure.reason, output.reset_failure.test_name), (stage, RESET_REASON, test_name))
+        self.assertIn('#RESET FAILED - %s - ' % stage, output.reset_failure.error)
+        self.assertFalse(output.crash)
+
+    def test_run_test_without_reset_failure_keeps_the_process(self):
+        process = MockServerProcess(lines=['Content-Type: text/plain', 'first', '#EOF', '#EOF'], err_lines=['#EOF'])
+        driver = self._make_driver_with_processes(process)
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self.assertIsNone(output.reset_failure)
+        self.assertIs(driver._server_process, process)
+        self.assertFalse(process.stopped)
+
+    def test_run_test_credits_after_test_reset_failure_to_the_test_and_stops_the_process(self):
+        first_process = ResetFailureServerProcess(lines=['Content-Type: text/plain', 'first', '#EOF', '#EOF'], err_lines=[AFTER_TEST_MARKER, '#EOF'])
+        second_process = MockServerProcess(lines=['Content-Type: text/plain', 'second', '#EOF', '#EOF'], err_lines=['#EOF'])
+        driver = self._make_driver_with_processes(first_process, second_process)
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self._assert_reset_failure(output, ResetFailure.AFTER_TEST, 'fast/harness/first.html')
+        self.assertFalse(output.timeout)
+        self.assertEqual(output.text, 'first\n')
+        self.assertTrue(first_process.stopped)
+        self.assertIsNone(driver._server_process)
+
+        output = driver.run_test(self._input('second'), stop_when_done=False)
+        self.assertIsNone(output.reset_failure)
+        self.assertEqual(output.text, 'second\n')
+        self.assertIs(driver._server_process, second_process)
+
+    def test_run_test_keeps_image_with_after_test_reset_failure(self):
+        driver = self._make_driver_with_processes(ResetFailureServerProcess(
+            lines=['Content-Type: text/plain', 'first', '#EOF', 'ActualHash: actual', 'ExpectedHash: expected', 'Content-Type: image/png', 'Content-Length: 9', '12345678', '#EOF'],
+            err_lines=[AFTER_TEST_MARKER, '#EOF']), pixel_tests=True)
+        output = driver.run_test(self._input('first', should_run_pixel_test=True), stop_when_done=False)
+        self._assert_reset_failure(output, ResetFailure.AFTER_TEST, 'fast/harness/first.html')
+        self.assertEqual(output.text, 'first\n')
+        self.assertEqual(output.image, b'12345678\n')
+        self.assertEqual(output.image_hash, 'actual')
+
+    def test_run_test_lists_child_processes_before_stopping_after_reset_failure_with_leaks(self):
+        process = ResetFailureServerProcess(
+            lines=['Content-Type: text/plain', 'first', '#EOF', '#EOF', 'Content-Type: text/plain', 'WebProcess: 8675', '#EOF'],
+            err_lines=[AFTER_TEST_MARKER, '#EOF', '#EOF'])
+        driver = self._make_driver_with_processes(process, options=MockOptions(leaks=True))
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self._assert_reset_failure(output, ResetFailure.AFTER_TEST, 'fast/harness/first.html')
+        self.assertEqual(process.writes[1:], ['#LIST CHILD PROCESSES\n'])
+        self.assertEqual(dict(process.child_processes), {'WebProcess': ['8675']})
+        self.assertTrue(process.stopped)
+        self.assertIsNone(driver._server_process)
+
+    def test_run_test_reports_crash_when_process_exits_after_after_test_reset_failure(self):
+        driver = self._make_driver_with_processes(ExitingServerProcess(
+            lines=['Content-Type: text/plain', 'first', '#EOF'], err_lines=[AFTER_TEST_MARKER], stop_out='#EOF\n', stop_err='#EOF\n'))
+        driver._get_crash_log = lambda stdout, stderr, newer_than: (stderr, None)
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self.assertTrue(output.crash)
+        self.assertEqual(output.reset_failure.stage, ResetFailure.AFTER_TEST)
+
+    def test_run_test_reports_before_test_reset_failure_as_timeout_carrying_the_record(self):
+        process = ResetFailureServerProcess(lines=['Content-Type: text/plain', '#EOF', '#EOF'], err_lines=[BEFORE_TEST_MARKER, '#EOF'])
+        driver = self._make_driver_with_processes(process)
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self._assert_reset_failure(output, ResetFailure.BEFORE_TEST, 'fast/harness/first.html')
+        self.assertTrue(output.timeout)
+        self.assertTrue(process.stopped)
+        self.assertIsNone(driver._server_process)
+
+    def test_run_test_lets_the_process_exit_when_stopping_after_reset_failure(self):
+        for marker in (AFTER_TEST_MARKER, BEFORE_TEST_MARKER):
+            process = ResetFailureServerProcess(lines=['Content-Type: text/plain', '#EOF', '#EOF'], err_lines=[marker, '#EOF'])
+            driver = self._make_driver_with_processes(process)
+            driver._port.driver_stop_timeout = lambda: 7.0
+            driver.run_test(self._input('first'), stop_when_done=False)
+            self.assertEqual(process.stop_timeout_secs, 7.0)
+
+    def test_run_test_kills_the_process_after_reset_failure_with_a_crash(self):
+        process = ExitingServerProcess(
+            lines=['Content-Type: text/plain', 'first', '#EOF'], err_lines=['#CRASHED - WebProcess (pid 8675)'], stop_err=AFTER_TEST_MARKER + '\n')
+        driver = self._make_driver_with_processes(process)
+        driver._port.driver_stop_timeout = lambda: 7.0
+        driver._get_crash_log = lambda stdout, stderr, newer_than: (stderr, None)
+        driver.run_test(self._input('first'), stop_when_done=False)
+        self.assertEqual(process.stop_timeout_secs, 0.0)
+
+    def test_run_test_collects_world_leaks_before_stopping_after_before_test_reset_failure(self):
+        process = ResetFailureServerProcess(err_lines=[BEFORE_TEST_MARKER, '#EOF', '#EOF'])
+        driver = self._make_driver_with_processes(process, options=MockOptions(world_leaks=True))
+        process.lines = self._output_then_world_leaks(driver, None, 'fast/harness/zero.html', 'about:blank')
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self._assert_reset_failure(output, ResetFailure.BEFORE_TEST, 'fast/harness/first.html')
+        self.assertTrue(output.timeout)
+        self.assertIn('#CHECK FOR WORLD LEAKS\n', process.writes)
+        self.assertEqual(dict(driver.do_post_tests_work().world_leaks_dict), {'fast/harness/zero.html': ['about:blank']})
+
+    def test_run_test_records_no_world_leaks_when_answered_no_abandoned_documents_after_reset_failure(self):
+        process = TimedServerProcess(
+            timed_lines=[(0, 'Content-Type: text/plain'), (0, '#EOF'), (0, '#EOF'), (0, 'Content-Type: text/plain'), (0, 'no abandoned documents'), (0, '#EOF')],
+            timed_err_lines=[(0, BEFORE_TEST_MARKER), (0, '#EOF'), (0, '#EOF')])
+        driver = self._make_driver_with_processes(process, options=MockOptions(world_leaks=True))
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self._assert_reset_failure(output, ResetFailure.BEFORE_TEST, 'fast/harness/first.html')
+        self.assertIn('#CHECK FOR WORLD LEAKS\n', process.writes)
+        self.assertFalse(process.timed_out)
+        self.assertFalse(output.crash)
+        self.assertEqual(dict(driver.do_post_tests_work().world_leaks_dict), {})
+
+    def test_run_test_keeps_child_process_crash_when_output_also_has_reset_failure(self):
+        driver = self._make_driver_with_processes(ExitingServerProcess(
+            lines=['Content-Type: text/plain', 'first', '#EOF'], err_lines=['#CRASHED - WebProcess (pid 8675)'], stop_err=AFTER_TEST_MARKER + '\n'))
+        driver._get_crash_log = lambda stdout, stderr, newer_than: (stderr, None)
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self.assertTrue(output.crash)
+        self.assertEqual(output.crashed_process_name, 'WebProcess')
+        self.assertEqual(output.reset_failure.stage, ResetFailure.AFTER_TEST)
+
+    @staticmethod
+    def _output_then_world_leaks(driver, text, test_name, document_url):
+        lines = ['Content-Type: text/plain'] + ([text] if text else []) + ['#EOF', '#EOF']
+        lines += ['Content-Type: text/plain', 'TEST: file://%s/%s' % (driver._port.layout_tests_dir(), test_name), 'ABANDONED DOCUMENT: ' + document_url, '#EOF']
+        return [string_utils.encode(line) for line in lines]
+
+    def test_run_test_collects_world_leaks_before_stopping_after_reset_failure(self):
+        process = ResetFailureServerProcess(err_lines=[AFTER_TEST_MARKER, '#EOF', '#EOF'])
+        driver = self._make_driver_with_processes(process, options=MockOptions(world_leaks=True))
+        process.lines = self._output_then_world_leaks(driver, 'first', 'fast/harness/zero.html', 'about:blank')
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self._assert_reset_failure(output, ResetFailure.AFTER_TEST, 'fast/harness/first.html')
+        self.assertEqual(output.text, 'first\n')
+        self.assertIn('#CHECK FOR WORLD LEAKS\n', process.writes)
+        self.assertTrue(process.stopped)
+        self.assertIsNone(driver._server_process)
+
+        post_test_output = driver.do_post_tests_work()
+        self.assertEqual(dict(post_test_output.world_leaks_dict), {'fast/harness/zero.html': ['about:blank']})
+        self.assertIsNone(driver.do_post_tests_work())
+
+    def test_do_post_tests_work_merges_world_leaks_of_a_process_stopped_after_reset_failure(self):
+        first_process = ResetFailureServerProcess(err_lines=[AFTER_TEST_MARKER, '#EOF', '#EOF'])
+        second_process = MockServerProcess(err_lines=['#EOF', '#EOF'])
+        driver = self._make_driver_with_processes(first_process, second_process, options=MockOptions(world_leaks=True))
+        first_process.lines = self._output_then_world_leaks(driver, 'first', 'fast/harness/zero.html', 'about:blank')
+        second_process.lines = self._output_then_world_leaks(driver, 'second', 'fast/harness/second.html', 'about:srcdoc')
+        driver.run_test(self._input('first'), stop_when_done=False)
+        output = driver.run_test(self._input('second'), stop_when_done=False)
+        self.assertIsNone(output.reset_failure)
+        self.assertIs(driver._server_process, second_process)
+
+        post_test_output = driver.do_post_tests_work()
+        self.assertEqual(dict(post_test_output.world_leaks_dict), {'fast/harness/zero.html': ['about:blank'], 'fast/harness/second.html': ['about:srcdoc']})
+
+    def test_run_test_keeps_world_leaks_collected_when_stopping_a_batch(self):
+        process = MockServerProcess(err_lines=['#EOF', '#EOF'])
+        driver = self._make_driver_with_processes(process, options=MockOptions(world_leaks=True))
+        process.lines = self._output_then_world_leaks(driver, 'first', 'fast/harness/first.html', 'about:blank')
+        driver.run_test(self._input('first'), stop_when_done=True)
+        self.assertIn('#CHECK FOR WORLD LEAKS\n', process.writes)
+        self.assertIsNone(driver._server_process)
+
+        post_test_output = driver.do_post_tests_work()
+        self.assertEqual(dict(post_test_output.world_leaks_dict), {'fast/harness/first.html': ['about:blank']})
+
+    def test_run_test_does_not_check_world_leaks_after_reset_failure_without_world_leaks(self):
+        process = ResetFailureServerProcess(lines=['Content-Type: text/plain', 'first', '#EOF', '#EOF'], err_lines=[AFTER_TEST_MARKER, '#EOF'])
+        driver = self._make_driver_with_processes(process)
+        driver.run_test(self._input('first'), stop_when_done=False)
+        self.assertNotIn('#CHECK FOR WORLD LEAKS\n', process.writes)
+        self.assertEqual(len(process.writes), 1)
+        self.assertIsNone(driver.do_post_tests_work())
+
+    def test_run_test_keeps_control_command_eofs_out_of_stderr_after_reset_failure(self):
+        process = DrainingServerProcess(err_lines=[AFTER_TEST_MARKER, '#EOF', '#EOF', '#EOF'])
+        driver = self._make_driver_with_processes(process, options=MockOptions(leaks=True, world_leaks=True))
+        process.lines = self._output_then_world_leaks(driver, 'first', 'fast/harness/zero.html', 'about:blank')
+        process.lines[4:4] = [b'Content-Type: text/plain', b'WebProcess: 8675', b'#EOF']
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self._assert_reset_failure(output, ResetFailure.AFTER_TEST, 'fast/harness/first.html')
+        self.assertEqual(process.err_lines, [])
+        self.assertNotIn('#EOF', output.error)
+        self.assertNotIn('#EOF', output.reset_failure.error)
+        self.assertEqual(dict(driver.do_post_tests_work().world_leaks_dict), {'fast/harness/zero.html': ['about:blank']})
+
+    def test_run_test_keeps_control_command_eof_out_of_stderr_when_stopping_a_batch(self):
+        process = DrainingServerProcess(err_lines=['#EOF', '#EOF'])
+        driver = self._make_driver_with_processes(process, options=MockOptions(world_leaks=True))
+        process.lines = self._output_then_world_leaks(driver, 'first', 'fast/harness/first.html', 'about:blank')
+        output = driver.run_test(self._input('first'), stop_when_done=True)
+        self.assertEqual(output.error, '')
+
+    def test_driver_proxy_keeps_world_leaks_saved_by_a_driver_it_replaces_for_per_test_args(self):
+        first_process = ResetFailureServerProcess(err_lines=[AFTER_TEST_MARKER, '#EOF', '#EOF'])
+        second_process = MockServerProcess(err_lines=['#EOF'])
+        processes = [first_process, second_process]
+        port = TestWebKitPort(options=MockOptions(world_leaks=True))
+        port._test_runner_process_constructor = lambda *args, **kwargs: processes.pop(0)
+        proxy = DriverProxy(port, 0, Driver, pixel_tests=False, no_timeout=False)
+        first_process.lines = self._output_then_world_leaks(proxy._driver, 'first', 'fast/harness/zero.html', 'about:blank')
+        second_process.lines = [b'Content-Type: text/plain', b'second', b'#EOF', b'#EOF']
+        proxy.run_test(self._input('first'), stop_when_done=False)
+        second_input = self._input('second')
+        second_input.args = ['--per-test-arg']
+        proxy.run_test(second_input, stop_when_done=False)
+        self.assertIs(proxy._driver._server_process, second_process)
+
+        proxy._driver._server_process = None
+        self.assertEqual(dict(proxy.do_post_tests_work().world_leaks_dict), {'fast/harness/zero.html': ['about:blank']})
+        self.assertIsNone(proxy.do_post_tests_work())
+
+    def test_merge_post_test_output_adds_tests_missing_from_a_plain_dict(self):
+        first = DriverPostTestOutput({'fast/harness/zero.html': ['about:blank']})
+        merged = Driver._merge_post_test_output(first, DriverPostTestOutput({'fast/harness/zero.html': ['about:srcdoc'], 'fast/harness/second.html': ['about:blank']}))
+        self.assertEqual(merged.world_leaks_dict, {'fast/harness/zero.html': ['about:blank', 'about:srcdoc'], 'fast/harness/second.html': ['about:blank']})
+
+    def test_driver_proxy_hands_over_saved_world_leaks_once(self):
+        process = ResetFailureServerProcess(err_lines=[AFTER_TEST_MARKER, '#EOF', '#EOF'])
+        port = TestWebKitPort(options=MockOptions(world_leaks=True))
+        port._test_runner_process_constructor = lambda *args, **kwargs: process
+        proxy = DriverProxy(port, 0, Driver, pixel_tests=False, no_timeout=False)
+        process.lines = self._output_then_world_leaks(proxy._driver, 'first', 'fast/harness/zero.html', 'about:blank')
+        proxy.run_test(self._input('first'), stop_when_done=False)
+
+        self.assertEqual(dict(proxy.take_saved_post_test_output().world_leaks_dict), {'fast/harness/zero.html': ['about:blank']})
+        self.assertIsNone(proxy.take_saved_post_test_output())
+        failure = ResetFailure.from_line(string_utils.encode(AFTER_TEST_MARKER + ' - com.apple.WebKit.WebContent.Development (pid 8675)\n'))
+        self.assertEqual((failure.stage, failure.reason, failure.process_name, failure.pid), (ResetFailure.AFTER_TEST, RESET_REASON, 'com.apple.WebKit.WebContent.Development', 8675))
+
+    def test_reset_failure_from_line_tolerates_a_line_without_pid(self):
+        failure = ResetFailure.from_line(string_utils.encode(AFTER_TEST_MARKER + '\n'))
+        self.assertEqual((failure.stage, failure.reason, failure.process_name, failure.pid), (ResetFailure.AFTER_TEST, RESET_REASON, None, None))
+
+    def _run_reset_failure_with_pid(self, options, marker_suffix=' - WebProcess (pid 8675)'):
+        process = ResetFailureServerProcess(lines=['Content-Type: text/plain', 'first', '#EOF', '#EOF'], err_lines=[AFTER_TEST_MARKER + marker_suffix, '#EOF'])
+        driver = self._make_driver_with_processes(process, options=options)
+        samples = []
+        driver._port.sample_process = lambda name, pid, target_host=None: samples.append((name, pid, process.stopped))
+        output = driver.run_test(self._input('first'), stop_when_done=False)
+        self._assert_reset_failure(output, ResetFailure.AFTER_TEST, 'fast/harness/first.html')
+        self.assertTrue(process.stopped)
+        return samples
+
+    def test_run_test_samples_web_content_process_before_stopping_after_reset_failure(self):
+        self.assertEqual(self._run_reset_failure_with_pid(MockOptions(sample_on_timeout=True)), [('WebProcess', 8675, False)])
+
+    def test_run_test_does_not_sample_after_reset_failure_with_no_sample_on_timeout(self):
+        self.assertEqual(self._run_reset_failure_with_pid(MockOptions(sample_on_timeout=False)), [])
+
+    def test_run_test_does_not_sample_after_reset_failure_without_pid(self):
+        self.assertEqual(self._run_reset_failure_with_pid(MockOptions(sample_on_timeout=True), marker_suffix=''), [])
+
+    def _run_with_final_block_at(self, seconds):
+        process = TimedServerProcess(
+            [(0, 'Content-Type: text/plain'), (0, 'first'), (0, '#EOF'), (seconds, '#EOF')],
+            [(seconds, AFTER_TEST_MARKER), (seconds, '#EOF')])
+        driver = self._make_driver_with_processes(process)
+        return driver.run_test(self._input('first', timeout=10000), stop_when_done=False)
+
+    def test_run_test_credits_reset_failure_that_ends_the_output_after_the_test_deadline(self):
+        output = self._run_with_final_block_at(17)
+        self._assert_reset_failure(output, ResetFailure.AFTER_TEST, 'fast/harness/first.html')
+        self.assertFalse(output.timeout)
+        self.assertEqual(output.text, 'first\n')
+
+    def test_run_test_times_out_when_the_output_ends_after_the_reset_allowance(self):
+        output = self._run_with_final_block_at(22)
+        self.assertTrue(output.timeout)
+        self.assertIsNone(output.reset_failure)
+        self.assertEqual(output.text, 'first\n')
+
+    def test_run_test_times_out_once_when_the_first_block_times_out(self):
+        process = TimedServerProcess([(0, 'Content-Type: text/plain'), (30, 'first'), (30, '#EOF'), (30, '#EOF')], [(30, '#EOF')])
+        driver = self._make_driver_with_processes(process)
+        output = driver.run_test(self._input('first', timeout=10000), stop_when_done=False)
+        self.assertTrue(output.timeout)
+        self.assertEqual(process.timeouts, 1)
+
+    def test_run_test_does_not_time_out_after_the_first_block_crashes(self):
+        process = TimedServerProcess([(0, 'Content-Type: text/plain'), (0, 'first'), (30, '#EOF'), (30, '#EOF')], [(1, '#CRASHED - WebProcess (pid 8675)'), (30, '#EOF')])
+        driver = self._make_driver_with_processes(process)
+        driver._get_crash_log = lambda stdout, stderr, newer_than: (stderr, None)
+        output = driver.run_test(self._input('first', timeout=10000), stop_when_done=False)
+        self.assertTrue(output.crash)
+        self.assertFalse(output.timeout)
+        self.assertEqual(process.timeouts, 0)
+
     def test_no_timeout(self):
         port = TestWebKitPort(options=optparse.Values({'enable_all_experimental_features': True}))
         port._config.build_directory = lambda configuration: '/mock-build'
@@ -328,11 +711,11 @@ class DriverTest(unittest.TestCase):
             def write(self, bytes, ignore_crash=False):
                 pass
 
-        def assert_crash(driver, error_line, crashed, name, pid, unresponsive=False):
+        def assert_crash(driver, error_line, crashed, name, pid):
             self.assertEqual(driver._check_for_driver_crash_or_unresponsiveness(error_line), crashed)
             self.assertEqual(driver._crashed_process_name, name)
             self.assertEqual(driver._crashed_pid, pid)
-            self.assertEqual(driver._driver_timed_out, unresponsive)
+            self.assertFalse(driver._driver_timed_out)
             driver.stop()
 
         driver._server_process = FakeServerProcess(False)
@@ -360,7 +743,7 @@ class DriverTest(unittest.TestCase):
         driver._crashed_pid = None
         driver._server_process = FakeServerProcess(False)
         driver._driver_timed_out = False
-        assert_crash(driver, b'#PROCESS UNRESPONSIVE - WebProcess (pid 8675)\n', True, None, None, True)
+        assert_crash(driver, string_utils.encode(AFTER_TEST_MARKER + '\n'), False, None, None)
 
         driver._crashed_process_name = None
         driver._crashed_pid = None

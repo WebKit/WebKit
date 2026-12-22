@@ -372,6 +372,7 @@ class Worker(object):
         self._num_tests = 0
         self._batch_count = 0
         self._driver = None
+        self._killed_driver_post_test_results = []
         self._batch_size = self._port.get_option('batch_size') or 0
 
     def run_tests(self, shard):
@@ -421,15 +422,16 @@ class Worker(object):
         self._clean_up_after_test(test_input, result)
 
     def _do_post_tests_work(self, driver):
-        additional_results = []
-        if not driver:
-            return additional_results
-
-        post_test_output = driver.do_post_tests_work()
-        if post_test_output:
-            for test_name, doc_list in iteritems(post_test_output.world_leaks_dict):
-                additional_results.append(test_results.TestResult(test_name, [test_failures.FailureDocumentLeak(doc_list)]))
+        additional_results, self._killed_driver_post_test_results = self._killed_driver_post_test_results, []
+        if driver:
+            additional_results += self._post_test_results(driver.do_post_tests_work())
         return additional_results
+
+    @staticmethod
+    def _post_test_results(post_test_output):
+        if not post_test_output:
+            return []
+        return [test_results.TestResult(test_name, [test_failures.FailureDocumentLeak(doc_list)]) for test_name, doc_list in iteritems(post_test_output.world_leaks_dict)]
 
     def stop(self):
         _log.debug('cleaning up')
@@ -458,6 +460,7 @@ class Worker(object):
         self._driver = None
         if driver:
             _log.debug('killing driver')
+            self._killed_driver_post_test_results += self._post_test_results(driver.take_saved_post_test_output())
             driver.stop()
 
     def _run_test_with_or_without_timeout(self, test_input, timeout, stop_when_done):

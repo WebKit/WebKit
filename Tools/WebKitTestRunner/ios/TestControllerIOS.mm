@@ -517,7 +517,7 @@ bool TestController::platformResetStateToConsistentValues(const TestOptions& opt
         }
         
         if (hasPresentedViewController) {
-            TestInvocation::dumpWebProcessUnresponsiveness("TestController::platformResetStateToConsistentValues - Failed to remove presented view controller\n"_s);
+            m_resetFailureReason = "Failed to remove presented view controller"_s;
             return false;
         }
     }

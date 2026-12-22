@@ -28,7 +28,7 @@ import unittest
 from webkitpy.common.host_mock import MockHost
 from webkitpy.layout_tests.controllers import test_result_writer
 from webkitpy.layout_tests.models import test_failures
-from webkitpy.port.driver import DriverOutput
+from webkitpy.port.driver import DriverOutput, ResetFailure
 from webkitpy.port.test import TestPort
 from webkitpy.port.image_diff import ImageDiffResult
 
@@ -161,3 +161,38 @@ class TestResultWriterTest(unittest.TestCase):
         self.assertEqual(
             "template_test/pbkdf2.https.any.worker_1-1000-actual.txt", actual
         )
+
+    def _write_reset_failure(self, test_name, reset_failures):
+        host = MockHost()
+        port = TestPort(host)
+        writer = test_result_writer.TestResultWriter(host.filesystem, port, port.results_directory(), test_name)
+        writer.write_reset_failure(reset_failures)
+        return host.filesystem.read_text_file(host.filesystem.join(port.results_directory(), writer.output_filename('-reset-failure.txt')))
+
+    def test_write_reset_failure(self):
+        self.assertEqual(
+            self._write_reset_failure('fast/dom/test.html', [ResetFailure(
+                ResetFailure.AFTER_TEST, "Failed to load 'about:blank' again after termination", test_name='fast/dom/test.html',
+                error="#RESET FAILED - after-test - Failed to load 'about:blank' again after termination\n")]),
+            "Stage: after-test\n"
+            "Reason: Failed to load 'about:blank' again after termination\n"
+            "While running: fast/dom/test.html\n"
+            "stderr:\n"
+            "#RESET FAILED - after-test - Failed to load 'about:blank' again after termination\n")
+
+    def test_write_reset_failure_two_records_separated_by_one_blank_line(self):
+        self.assertEqual(
+            self._write_reset_failure('fast/dom/test.html', [
+                ResetFailure(ResetFailure.AFTER_TEST, 'first', test_name='fast/dom/test.html', error='first stderr'),
+                ResetFailure(ResetFailure.BEFORE_TEST, 'second', test_name='fast/dom/test-expected.html', error='second stderr\n')]),
+            "Stage: after-test\n"
+            "Reason: first\n"
+            "While running: fast/dom/test.html\n"
+            "stderr:\n"
+            "first stderr\n"
+            "\n"
+            "Stage: before-test\n"
+            "Reason: second\n"
+            "While running: fast/dom/test-expected.html\n"
+            "stderr:\n"
+            "second stderr\n")

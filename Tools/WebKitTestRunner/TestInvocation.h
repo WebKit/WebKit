@@ -71,7 +71,6 @@ public:
     void didReceiveMessageFromInjectedBundle(WKStringRef messageName, WKTypeRef messageBody);
     WKRetainPtr<WKTypeRef> didReceiveSynchronousMessageFromInjectedBundle(WKStringRef messageName, WKTypeRef messageBody, bool fromMainFrameProcess);
 
-    static void dumpWebProcessUnresponsiveness(ASCIILiteral errorMessage);
     void outputText(const String&);
     void outputResourceLoadCallback(const String&);
 
@@ -118,7 +117,8 @@ private:
     bool resolveForceImmediateCompletion(bool canCompleteSynchronously);
 
     void dumpResults();
-    static void dump(UTF8CStringView textToStdout, UTF8CStringView textToStderr = { }, bool seenError = false);
+    static void dump(UTF8CStringView textToStdout);
+    static void dumpEndOfResults();
     enum class SnapshotResultType { WebView, WebContents };
     void dumpPixelsAndCompareWithExpected(SnapshotResultType, WKArrayRef repaintRects, WKImageRef = nullptr);
     void dumpAudio(WKDataRef);

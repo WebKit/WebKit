@@ -62,6 +62,41 @@ class DriverInput(object):
         return "DriverInput(test_name='{}', timeout={}, image_hash={}, should_run_pixel_test={}, should_dump_jsconsolelog_in_stderr={}, additional_header={}, self_comparison_header={}, force_dump_pixels={}, is_reference={}'".format(self.test_name, self.timeout, self.image_hash, self.should_run_pixel_test, self.should_dump_jsconsolelog_in_stderr, self.additional_header, self.self_comparison_header, self.force_dump_pixels, self.is_reference)
 
 
+class ResetFailure(object):
+    AFTER_TEST = 'after-test'
+    BEFORE_TEST = 'before-test'
+    MARKER = b'#RESET FAILED - '
+
+    def __init__(self, stage, reason, test_name=None, error='', process_name=None, pid=None):
+        self.stage = stage
+        self.reason = reason
+        self.test_name = test_name
+        self.error = error
+        self.process_name = process_name
+        self.pid = pid
+
+    def __repr__(self):
+        return 'ResetFailure(stage={!r}, reason={!r}, test_name={!r})'.format(self.stage, self.reason, self.test_name)
+
+    @classmethod
+    def from_line(cls, line):
+        match = re.match(re.escape(cls.MARKER) + br'(\S+)(?: - (.*?))?(?: - (\S+) \(pid (\d+)\))?$', line.rstrip(b'\r\n'))
+        if not match:
+            return cls('unknown', '')
+        stage, reason, process_name, pid = match.groups()
+        return cls(string_utils.decode(stage, target_type=str),
+                   string_utils.decode(reason, target_type=str, errors='replace') if reason else '',
+                   process_name=string_utils.decode(process_name, target_type=str) if process_name else None,
+                   pid=int(pid) if pid else None)
+
+    @classmethod
+    def from_output(cls, output):
+        for line in string_utils.encode(output).splitlines():
+            if line.startswith(cls.MARKER):
+                return cls.from_line(line)
+        return None
+
+
 class DriverOutput(object):
     """Groups information about a output from driver for easy passing
     and post-processing of data."""
@@ -89,7 +124,7 @@ class DriverOutput(object):
 
     def __init__(self, text, image, image_hash, audio, crash=False,
                  test_time=0, measurements=None, timeout=False, error='', crashed_process_name='??',
-                 crashed_pid=None, crash_log=None, pid=None, skipped_key=None):
+                 crashed_pid=None, crash_log=None, pid=None, skipped_key=None, reset_failure=None):
         # FIXME: Args could be renamed to better clarify what they do.
         self.text = string_utils.decode(text, target_type=str) if text else None
         self.image = image  # May be empty-string if the test crashes.
@@ -106,6 +141,7 @@ class DriverOutput(object):
         self.error = error  # stderr output
         self.pid = pid
         self.skipped_key = skipped_key
+        self.reset_failure = reset_failure
 
     @property
     def skipped(self):
@@ -182,6 +218,7 @@ class Driver(object):
         self._crashed_pid = None
 
         self._driver_timed_out = False
+        self._saved_post_test_output = None
 
         # stderr reading is scoped on a per-test (not per-block) basis, so we store the accumulated
         # stderr output, as well as if we've seen #EOF on this driver instance.
@@ -244,25 +281,40 @@ class Driver(object):
 
         self._server_process.write(command)
         text, audio = self._read_first_block(deadline, driver_input.test_name)  # First block is either text or audio
-        image, actual_image_hash = self._read_optional_image_block(deadline, driver_input.test_name)  # The second (optional) block is image data.
+        image, actual_image_hash = None, None
+        if not (self.has_crashed() or self._server_process.timed_out):
+            # The final #EOFs follow the after-test reset, which can spend two shortTimeout() (timeout / 4) waits.
+            reset_allowance = 0 if self._no_timeout else int(driver_input.timeout) / 1000.0 / 2
+            image, actual_image_hash = self._read_optional_image_block(deadline + reset_allowance, driver_input.test_name)  # The second (optional) block is image data.
         text = string_utils.decode(text, target_type=str)
 
         crashed = self.has_crashed()
         timed_out = self._server_process.timed_out
         driver_timed_out = self._driver_timed_out
         pid = self._server_process.pid()
+        reset_failure = ResetFailure.from_output(self.error_from_test)
 
-        if stop_when_done or crashed or timed_out:
-            if stop_when_done and not (crashed or timed_out):
-                self.do_post_tests_work()
+        if stop_when_done or crashed or timed_out or reset_failure:
+            if reset_failure:
+                self._sample_process_after_reset_failure(reset_failure)
+            if not (crashed or timed_out):
+                self._save_post_test_output(self._collect_post_test_output())
             # We call stop() even if we crashed or timed out in order to get any remaining stdout/stderr output.
             # In the timeout case, we kill the hung process as well.
-            out, err = self._server_process.stop(self._port.driver_stop_timeout() if stop_when_done else 0.0)
+            out, err = self._server_process.stop(self._port.driver_stop_timeout() if stop_when_done or not (crashed or timed_out) else 0.0)
             if out:
                 text += string_utils.decode(out, target_type=str, errors='backslashreplace')
             if err:
                 self.error_from_test += string_utils.decode(err, target_type=str)
             self._server_process = None
+            reset_failure = reset_failure or ResetFailure.from_output(self.error_from_test)
+
+        if reset_failure:
+            _log.debug('WebKitTestRunner reset failed: %s - %s' % (reset_failure.stage, reset_failure.reason))
+            if reset_failure.stage == ResetFailure.BEFORE_TEST:
+                driver_timed_out = True
+            reset_failure.test_name = driver_input.test_name
+            reset_failure.error = self.error_from_test
 
         crash_log = None
         if self._crash_report_from_driver:
@@ -288,15 +340,17 @@ class Driver(object):
                             crash=crashed, test_time=time.time() - test_begin_time, measurements=self._measurements,
                             timeout=timed_out or driver_timed_out, error=self.error_from_test,
                             crashed_process_name=self._crashed_process_name,
-                            crashed_pid=self._crashed_pid, crash_log=crash_log, pid=pid, skipped_key=self._skipped_key)
+                            crashed_pid=self._crashed_pid, crash_log=crash_log, pid=pid, skipped_key=self._skipped_key,
+                            reset_failure=reset_failure)
 
     def do_post_tests_work(self):
-        if not self._server_process:
-            return None
+        return self._take_saved_post_test_output(self._collect_post_test_output() if self._server_process else None)
 
+    def _collect_post_test_output(self):
         if self._port.get_option('leaks'):
             _log.debug('Gathering child processes...')
             self._server_process.write('#LIST CHILD PROCESSES\n')
+            self.err_seen_eof = False
             deadline = time.time() + 20
             block = self._read_block(deadline, '', wait_for_stderr_eof=True)
             self._server_process.set_child_processes(self._parse_child_processes_output(block.decoded_content))
@@ -304,6 +358,7 @@ class Driver(object):
         if self._port.get_option('world_leaks'):
             _log.debug('Checking for world leaks...')
             self._server_process.write('#CHECK FOR WORLD LEAKS\n')
+            self.err_seen_eof = False
             deadline = time.time() + 20
             block = self._read_block(deadline, '', wait_for_stderr_eof=True)
 
@@ -312,6 +367,28 @@ class Driver(object):
             return self._parse_world_leaks_output(block.decoded_content)
 
         return None
+
+    def take_saved_post_test_output(self):
+        return self._take_saved_post_test_output(None)
+
+    def _save_post_test_output(self, post_test_output):
+        self._saved_post_test_output = self._merge_post_test_output(self._saved_post_test_output, post_test_output)
+
+    def _take_saved_post_test_output(self, post_test_output):
+        saved_post_test_output, self._saved_post_test_output = self._saved_post_test_output, None
+        return self._merge_post_test_output(saved_post_test_output, post_test_output)
+
+    @staticmethod
+    def _merge_post_test_output(first, second):
+        if not first or not second:
+            return first or second
+        for test_name, documents in second.world_leaks_dict.items():
+            first.world_leaks_dict.setdefault(test_name, []).extend(documents)
+        return first
+
+    def _sample_process_after_reset_failure(self, reset_failure):
+        if reset_failure.pid and self._port.get_option('sample_on_timeout'):
+            self._port.sample_process(reset_failure.process_name, reset_failure.pid, self._target_host)
 
     @staticmethod
     def _parse_child_processes_output(output):
@@ -664,18 +741,9 @@ class Driver(object):
             self._crashed_pid = int(match.group(1)) if match else None
             _log.debug('%s crash, pid = %s' % (self._crashed_process_name, str(self._crashed_pid)))
             return True
-        elif error_line.startswith(b"#PROCESS UNRESPONSIVE - "):
-            match = re.match(br'#PROCESS UNRESPONSIVE - (\S+)', error_line)
-            child_process_name = string_utils.decode(match.group(1), target_type=str) if match else 'WebProcess'
-            match = re.search(br'pid (\d+)', error_line)
-            child_process_pid = int(match.group(1)) if match else None
-            _log.debug('%s is unresponsive, pid = %s' % (child_process_name, str(child_process_pid)))
-            self._driver_timed_out = True
-            if child_process_pid:
-                self._port.sample_process(child_process_name, child_process_pid, self._target_host)
-            self.error_from_test += string_utils.decode(error_line, target_type=str)
-            self._server_process.write('#SAMPLE FINISHED\n', True)  # Must be able to ignore a broken pipe here, target process may already be closed.
-            return True
+        elif error_line.startswith(ResetFailure.MARKER):
+            # Keep the marker in error_from_test even if WebKitTestRunner exits right after printing it.
+            return False
         return self.has_crashed()
 
     def _command_from_driver_input(self, driver_input):
@@ -879,6 +947,7 @@ class DriverProxy(object):
         # FIXME: We shouldn't need to create a driver until we actually run a test.
         self._driver = self._make_driver(pixel_tests)
         self._driver_cmd_line = None
+        self._saved_post_test_output = None
 
     def _make_driver(self, pixel_tests):
         return self._driver_instance_constructor(self._port, self._worker_number, pixel_tests, self._no_timeout)
@@ -909,6 +978,7 @@ class DriverProxy(object):
         pixel_tests_needed = driver_input.should_run_pixel_test
         cmd_line_key = self._cmd_line_as_key(pixel_tests_needed, driver_input.args)
         if cmd_line_key != self._driver_cmd_line:
+            self._saved_post_test_output = self.take_saved_post_test_output()
             self._driver.stop()
             self._driver = self._make_driver(pixel_tests_needed)
             self._driver_cmd_line = cmd_line_key
@@ -916,7 +986,12 @@ class DriverProxy(object):
         return self._driver.run_test(driver_input, stop_when_done)
 
     def do_post_tests_work(self):
-        return self._driver.do_post_tests_work()
+        saved_post_test_output, self._saved_post_test_output = self._saved_post_test_output, None
+        return Driver._merge_post_test_output(saved_post_test_output, self._driver.do_post_tests_work())
+
+    def take_saved_post_test_output(self):
+        saved_post_test_output, self._saved_post_test_output = self._saved_post_test_output, None
+        return Driver._merge_post_test_output(saved_post_test_output, self._driver.take_saved_post_test_output())
 
     def has_crashed(self):
         return self._driver.has_crashed()

@@ -67,6 +67,7 @@ from webkitpy.layout_tests.models.test_input import TestInput
 from webkitpy.layout_tests.models.test_run_results import (
     INTERRUPTED_EXIT_STATUS,
     TestRunResults,
+    combined_reset_failures_by_name,
 )
 from webkitpy.results.upload import Upload
 
@@ -608,6 +609,7 @@ class Manager(object):
                 )
                 self._save_json_files(summarized_results_for_driver, initial_results, subdirectory)
                 self._write_skipped_by_disabled_keys(initial_results)
+                self._write_reset_failure_logs(initial_results, retry_results)
 
             self._runner.stop_servers()
 
@@ -963,6 +965,10 @@ class Manager(object):
             path,
             ''.join('{}\t{}\n'.format(test_name, key) for test_name, key in sorted(initial_results.skipped_by_disabled_keys().items())),
         )
+
+    def _write_reset_failure_logs(self, initial_results, retry_results):
+        for test_name, reset_failures in combined_reset_failures_by_name(initial_results, retry_results).items():
+            TestResultWriter(self._filesystem, self._port, self._results_directory, test_name).write_reset_failure(reset_failures)
 
     def _copy_results_html_file(self, filename, destination_path):
         base_dir = self._port.harness_resources_dir()

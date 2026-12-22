@@ -67,6 +67,7 @@ class TestRunResults(object):
         self.slow_tests = set()
         self.interrupted = False
         self.keyboard_interrupted = False
+        self.reset_failures_by_name = {}
 
     def add(self, test_result, expected):
         self.tests_by_expectation[test_result.type].add(test_result.test_name)
@@ -74,6 +75,8 @@ class TestRunResults(object):
             self.repeated_results_by_name[test_result.test_name] = set()
         self.repeated_results_by_name[test_result.test_name].add(test_result.type)
         self.results_by_name[test_result.test_name] = self.results_by_name.get(test_result.test_name, test_result)
+        if test_result.reset_failures:
+            self.reset_failures_by_name.setdefault(test_result.test_name, []).extend(test_result.reset_failures)
         if test_result.is_other_crash:
             return
         if test_result.type != test_expectations.SKIP:
@@ -183,6 +186,7 @@ class TestRunResults(object):
 
         self.interrupted |= test_run_results.interrupted
         self.keyboard_interrupted |= test_run_results.keyboard_interrupted
+        _extend_reset_failures_by_name(self.reset_failures_by_name, test_run_results.reset_failures_by_name)
         return self
 
 
@@ -234,6 +238,24 @@ def _interpret_test_failures(failures):
     return test_dict
 
 
+def _reset_failure_summary(reset_failures):
+    return '; '.join('{}: {}'.format(failure.stage, failure.reason) for failure in reset_failures)
+
+
+def _extend_reset_failures_by_name(reset_failures_by_name, other_reset_failures_by_name):
+    for test_name, reset_failures in other_reset_failures_by_name.items():
+        if reset_failures:
+            reset_failures_by_name.setdefault(test_name, []).extend(reset_failures)
+
+
+def combined_reset_failures_by_name(initial_results, retry_results):
+    reset_failures_by_name = {}
+    for results_for_run in (initial_results, retry_results):
+        if results_for_run:
+            _extend_reset_failures_by_name(reset_failures_by_name, results_for_run.reset_failures_by_name)
+    return reset_failures_by_name
+
+
 # These results must match ones in print_unexpected_results() in views/buildbot_results.py.
 def summarize_results(port_obj, expectations_by_type, initial_results, retry_results, enabled_pixel_tests_in_retry, include_passes=False, include_time_and_modifiers=False):
     """Returns a dictionary containing a summary of the test runs, with the following fields:
@@ -244,6 +266,7 @@ def summarize_results(port_obj, expectations_by_type, initial_results, retry_res
         'num_flaky': The number of flaky failures
         'num_missing': The number of tests with missing results
         'num_passes': The number of unexpected passes
+        'num_reset_failures': The number of tests with WebKitTestRunner reset failures
         'tests': a dict of tests -> {'expected': '...', 'actual': '...'}
         'date': the current date and time
     """
@@ -270,6 +293,7 @@ def summarize_results(port_obj, expectations_by_type, initial_results, retry_res
 
     tests = {}
     other_crashes_dict = {}
+    reset_failures_by_name = combined_reset_failures_by_name(initial_results, retry_results)
 
     for test_name, result in iteritems(initial_results.results_by_name):
         # Note that if a test crashed in the original run, we ignore
@@ -301,6 +325,7 @@ def summarize_results(port_obj, expectations_by_type, initial_results, retry_res
             other_crashes_dict[test_name] = {}
             continue
 
+        reset_failures = reset_failures_by_name.get(test_name)
         test_dict = {}
         if result.has_stderr:
             test_dict['has_stderr'] = True
@@ -314,7 +339,7 @@ def summarize_results(port_obj, expectations_by_type, initial_results, retry_res
         if result_type == test_expectations.PASS:
             num_passes += 1
             # FIXME: include passing tests that have stderr output.
-            if expected == 'PASS' and not include_passes:
+            if expected == 'PASS' and not include_passes and not reset_failures:
                 continue
         elif result_type == test_expectations.CRASH:
             if test_name in initial_results.unexpected_results_by_name:
@@ -365,6 +390,8 @@ def summarize_results(port_obj, expectations_by_type, initial_results, retry_res
             test_dict['modifiers'] = ' '.join(expectations.model().get_modifiers(test_name)).replace('BUGWK', 'webkit.org/b/')
 
         test_dict.update(_interpret_test_failures(result.failures))
+        if reset_failures:
+            test_dict['reset_failure'] = _reset_failure_summary(reset_failures)
 
         if retry_results:
             retry_result = retry_results.unexpected_results_by_name.get(test_name)
@@ -405,6 +432,7 @@ def summarize_results(port_obj, expectations_by_type, initial_results, retry_res
     results['has_pretty_patch'] = port_obj.pretty_patch.pretty_patch_available()
     results['pixel_tests_enabled'] = port_obj.get_option('pixel_tests')
     results['other_crashes'] = other_crashes_dict
+    results['num_reset_failures'] = len(reset_failures_by_name)
     results['date'] = datetime.datetime.now().strftime("%I:%M%p on %B %d, %Y")
     results['port_name'] = port_obj.name()
     results['test_configuration'] = dict(port_obj.test_configuration().items())

@@ -1507,7 +1507,7 @@ void TestController::ensureViewSupportsOptionsForTest(const TestInvocation& test
     createWebViewWithOptions(options);
 
     if (!resetStateToConsistentValues(options, ResetStage::BeforeTest))
-        TestInvocation::dumpWebProcessUnresponsiveness("<unknown> - TestController::run - Failed to reset state to consistent values\n"_s);
+        reportResetFailure(ResetStage::BeforeTest);
 }
 
 bool TestController::siteIsolationEnabled() const
@@ -1566,6 +1566,7 @@ bool TestController::resetStateToConsistentValues(const TestOptions& options, Re
 {
     SetForScope changeState(m_state, Resetting);
     m_beforeUnloadReturnValue = true;
+    m_resetTerminatedWebContentProcess = false;
 
     m_globalPrivacyControlEnabled = std::nullopt;
 
@@ -1760,8 +1761,11 @@ bool TestController::resetStateToConsistentValues(const TestOptions& options, Re
     if (!loadAboutBlank()) {
         WTFLogAlways("Failed to load 'about:blank', terminating process and trying again.");
         WKPageTerminate(m_mainWebView->page());
+        m_resetTerminatedWebContentProcess = true;
         if (!loadAboutBlank()) {
             WTFLogAlways("Failed to load 'about:blank' again after termination.");
+            m_resetFailureReason = "Failed to load 'about:blank' again after termination"_s;
+            m_resetFailureInWebContentProcess = true;
             return false;
         }
     }
@@ -1832,6 +1836,20 @@ bool TestController::resetStateToConsistentValues(const TestOptions& options, Re
     m_uiScriptCallbacks.clear();
 
     return m_doneResetting;
+}
+
+void TestController::reportResetFailure(ResetStage resetStage)
+{
+    m_failedResetStage = resetStage;
+    auto stage = resetStage == ResetStage::AfterTest ? "after-test"_s : "before-test"_s;
+    auto reason = m_resetFailureReason.isNull() ? "Unknown reason"_s : m_resetFailureReason;
+#if PLATFORM(COCOA)
+    if (pid_t pid = m_resetFailureInWebContentProcess ? WKPageGetProcessIdentifier(m_mainWebView->page()) : 0) {
+        SAFE_FPRINTF(stderr, "#RESET FAILED - %s - %s - %s (pid %ld)\n", stage, reason, webProcessName(), static_cast<long>(pid));
+        return;
+    }
+#endif
+    SAFE_FPRINTF(stderr, "#RESET FAILED - %s - %s\n", stage, reason);
 }
 
 #if !PLATFORM(COCOA)
@@ -2025,6 +2043,7 @@ void TestController::updateLiveDocumentsAfterTest()
     if (!m_checkForWorldLeaks)
         return;
 
+    m_abandonedDocumentInfoIsAfterGC = false;
     AsyncTask([]() {
         // After each test, we update the list of live documents so that we can detect when an abandoned document first showed up.
     WKPagePostMessageToInjectedBundle(TestController::singleton().mainWebView()->page(), toWK("GetLiveDocuments").get(), nullptr);
@@ -2036,7 +2055,7 @@ void TestController::checkForWorldLeaks()
     if (!m_checkForWorldLeaks || !TestController::singleton().mainWebView())
         return;
 
-    AsyncTask([]() {
+    m_abandonedDocumentInfoIsAfterGC = AsyncTask([] {
         // This runs at the end of a series of tests. It clears caches, runs a GC and then fetches the list of documents.
         WKPagePostMessageToInjectedBundle(TestController::singleton().mainWebView()->page(), toWK("CheckForWorldLeaks").get(), nullptr);
     }, 20_s).run();
@@ -2078,7 +2097,15 @@ void TestController::findAndDumpWorldLeaks()
     if (!m_checkForWorldLeaks)
         return;
 
-    checkForWorldLeaks();
+    // Only the WebContent process that ran the earlier tests can confirm their abandoned documents.
+    bool canCheckForWorldLeaks = !m_failedResetStage || (*m_failedResetStage == ResetStage::AfterTest && !m_resetTerminatedWebContentProcess);
+    if (!canCheckForWorldLeaks && !m_abandonedDocumentInfoIsAfterGC) {
+        dumpResponse("no abandoned documents\n"_s);
+        return;
+    }
+
+    if (canCheckForWorldLeaks)
+        checkForWorldLeaks();
 
     StringBuilder builder;
     
@@ -2295,6 +2322,8 @@ void TestController::configureWebsiteDataStoreForTest(const TestInvocation& test
 void TestController::configureViewForTest(const TestInvocation& test)
 {
     ensureViewSupportsOptionsForTest(test);
+    if (m_failedResetStage)
+        return;
     configureWebsiteDataStoreForTest(test);
     updateWebViewSizeForTest(test);
     updateWindowScaleForTest(mainWebView(), test);
@@ -3487,6 +3516,11 @@ bool TestController::runTest(const char* inputLine)
     platformWillRunTest(currentInvocation);
 
     currentInvocation->invoke();
+
+    // Keep `m_currentInvocation` so world leaks found before exiting are attributed to this test.
+    if (m_failedResetStage)
+        return true;
+
     m_currentInvocation = nullptr;
     m_mainResourceURL = nullptr;
 
@@ -3532,7 +3566,7 @@ void TestController::runTestingServerLoop()
         if (handleControlCommand(filenameBuffer))
             continue;
 
-        if (!runTest(filenameBuffer.data()))
+        if (m_failedResetStage || !runTest(filenameBuffer.data()))
             break;
     }
 }
@@ -3542,13 +3576,20 @@ void TestController::run()
     if (m_usingServerMode)
         runTestingServerLoop();
     else {
-        for (size_t i = 0; i < m_paths.size(); ++i) {
-            if (!runTest(m_paths[i].c_str()))
+        size_t i = 0;
+        for (; i < m_paths.size(); ++i) {
+            if (!runTest(m_paths[i].c_str()) || m_failedResetStage)
                 break;
         }
         if (m_checkForWorldLeaks)
             findAndDumpWorldLeaks();
+        if (m_failedResetStage) {
+            for (size_t j = *m_failedResetStage == ResetStage::AfterTest ? i + 1 : i; j < m_paths.size(); ++j)
+                SAFE_FPRINTF(stderr, "Not run after reset failure: %s\n", String::fromUTF8(m_paths[j].c_str()));
+        }
     }
+    if (m_failedResetStage)
+        exitProcess(1);
 }
 
 void TestController::runUntil(bool& done, WTF::Seconds timeout)

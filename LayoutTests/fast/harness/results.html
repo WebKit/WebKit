@@ -499,6 +499,11 @@ class TestResult
     {
         return this.info.has_stderr;
     }
+
+    hasResetFailure()
+    {
+        return !!this.info.reset_failure;
+    }
 };
 
 class TestResults
@@ -512,6 +517,7 @@ class TestResults
         this.missingResults = [];
         this.failingTests = [];
         this.testsWithStderr = [];
+        this.testsWithResetFailure = [];
         this.timeoutTests = [];
         this.unexpectedPassTests = [];
         this.flakyPassTests = [];
@@ -573,6 +579,9 @@ class TestResults
         let test = testResult.name;
         if (testResult.hasStdErr())
             this.testsWithStderr.push(testResult);
+
+        if (testResult.hasResetFailure())
+            this.testsWithResetFailure.push(testResult);
 
         this.hasHttpTests |= test.indexOf('http/') == 0;
 
@@ -693,6 +702,9 @@ class TestResultsController
         if (this.testResults.testsWithStderr.length)
             this.containerElement.appendChild(this.buildOneSection(this.testResults.testsWithStderr, 'stderr-table'));
 
+        if (this.testResults.testsWithResetFailure.length)
+            this.containerElement.appendChild(this.buildOneSection(this.testResults.testsWithResetFailure, 'reset-failure-table'));
+
         if (this.testResults.flakyPassTests.length)
             this.containerElement.appendChild(this.buildOneSection(this.testResults.flakyPassTests, 'flaky-tests-table'));
 
@@ -713,6 +725,7 @@ class TestResultsController
             'missing-table' : TestsWithMissingResultsSectionBuilder,
             'timeout-tests-table' : TimedOutTestsSectionBuilder,
             'stderr-table' : TestsWithStdErrSectionBuilder,
+            'reset-failure-table' : TestsWithResetFailureSectionBuilder,
             'flaky-tests-table' : FlakyPassTestsSectionBuilder,
             'passes-table' : UnexpectedPassTestsSectionBuilder,
         };
@@ -1544,6 +1557,23 @@ class TestsWithStdErrSectionBuilder extends SectionBuilder {
     fillTestResultCell(testResult, cell)
     {
         cell.innerHTML = this._resultsController.resultLink(Utils.testPrefix(testResult.name), '-stderr.txt', 'stderr');
+    }
+};
+
+class TestsWithResetFailureSectionBuilder extends SectionBuilder {
+    sectionTitle() { return 'Tests with a failed WebKitTestRunner reset'; }
+    hideWhenShowingUnexpectedResultsOnly() { return false; }
+
+    fillTestResultCell(testResult, cell)
+    {
+        cell.innerHTML = this._resultsController.resultLink(Utils.testPrefix(testResult.name), '-reset-failure.txt', 'reset failure');
+    }
+
+    createTableRow(testResult)
+    {
+        let tbody = super.createTableRow(testResult);
+        tbody.classList.remove('expected');
+        return tbody;
     }
 };
 

@@ -201,6 +201,7 @@ class Printer(object):
                 self._print_quiet('%s skipped by --disabled-keys=%s' % (pluralize(skipped_by_disabled_keys, 'test'), keys))
         if keys:
             self._print_quiet('')
+        self._print_reset_failure_summary(summarized_results)
         self._report_finished(run_results)
 
     def _report_finished(self, run_results):
@@ -358,6 +359,13 @@ class Printer(object):
 
         self._print_quiet(summary)
         self._print_quiet("")
+
+    def _print_reset_failure_summary(self, summarized_results):
+        num_reset_failures = summarized_results.get('num_reset_failures', 0)
+        if not num_reset_failures:
+            return
+        self._print_quiet("WebKitTestRunner failed to reset its state for %s; see each test's -reset-failure.txt." % pluralize(num_reset_failures, 'test'))
+        self._print_quiet('')
 
     def _test_status_line(self, test_name, suffix, truncate=True):
         format_string = '[%d/%d] %s%s'

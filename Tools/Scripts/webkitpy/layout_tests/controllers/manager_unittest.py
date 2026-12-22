@@ -42,6 +42,7 @@ from webkitpy.layout_tests.models import test_expectations, test_failures, test_
 from webkitpy.layout_tests.models.test import Test
 from webkitpy.layout_tests.models.test_expectations import *
 from webkitpy.layout_tests.models.test_run_results import TestRunResults
+from webkitpy.port.driver import ResetFailure
 from webkitpy.port.test import TestPort
 from webkitpy.thirdparty.mock import Mock
 from webkitpy.tool.mocktool import MockOptions
@@ -259,3 +260,26 @@ passes/text.html                       ['PASS']
         logs = self._upload_logs({f'{test}-stderr.txt': 'x' * 14610 for test in tests}, {f'{test}.html': [test_failures.FailureTimeout()] for test in tests})
         self.assertEqual(sorted(logs), [f'{test}.html' for test in tests])
         self.assertEqual({len(log) for log in logs.values()}, {8191})
+
+    def _reset_failure_run_results(self, manager, reason):
+        expectations = test_expectations.TestExpectations(manager._port, ['passes/text.html'])
+        expectations.parse_all_expectations()
+        run_results = TestRunResults(expectations, 1)
+        result = test_results.TestResult('passes/text.html')
+        result.reset_failures = [ResetFailure(ResetFailure.AFTER_TEST, reason, test_name='passes/text.html', error='stderr\n')]
+        run_results.add(result, expected=True)
+        return run_results
+
+    def _write_reset_failure_logs(self, initial_reason, retry_reason=None):
+        manager = self._get_manager()
+        manager._results_directory = '/test.checkout/layout-test-results'
+        retry_results = self._reset_failure_run_results(manager, retry_reason) if retry_reason else None
+        manager._write_reset_failure_logs(self._reset_failure_run_results(manager, initial_reason), retry_results)
+        return manager._filesystem.read_text_file(manager._filesystem.join(manager._results_directory, 'passes/text-reset-failure.txt'))
+
+    def test_write_reset_failure_logs(self):
+        self.assertEqual(self._write_reset_failure_logs('reason'), 'Stage: after-test\nReason: reason\nWhile running: passes/text.html\nstderr:\nstderr\n')
+
+    def test_write_reset_failure_logs_combines_initial_and_retry(self):
+        text = self._write_reset_failure_logs('first', 'second')
+        self.assertLess(text.index('Reason: first\n'), text.index('Reason: second\n'))

@@ -29,6 +29,7 @@
 import unittest
 
 from webkitpy.layout_tests.models.test_results import TestResult
+from webkitpy.port.driver import ResetFailure
 
 try:
     import cPickle as pickle
@@ -42,6 +43,7 @@ class TestResultsTest(unittest.TestCase):
         self.assertEqual(result.test_name, 'foo')
         self.assertEqual(result.failures, [])
         self.assertEqual(result.test_run_time, 0)
+        self.assertEqual(result.reset_failures, [])
 
     def test_pickle_roundtrip(self):
         result = TestResult('foo', failures=[], test_run_time=1.1)
@@ -53,3 +55,11 @@ class TestResultsTest(unittest.TestCase):
 
         # Also check that != is implemented.
         self.assertFalse(new_result != result)
+
+    def test_pickle_roundtrip_keeps_reset_failures(self):
+        result = TestResult('foo')
+        result.reset_failures = [ResetFailure(ResetFailure.AFTER_TEST, 'reason', test_name='foo', error='stderr')]
+        new_result = pickle.loads(pickle.dumps(result))
+        self.assertEqual(
+            [(failure.stage, failure.reason, failure.test_name, failure.error) for failure in new_result.reset_failures],
+            [(ResetFailure.AFTER_TEST, 'reason', 'foo', 'stderr')])

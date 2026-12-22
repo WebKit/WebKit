@@ -38,6 +38,7 @@ from webkitpy.layout_tests.controllers.layout_test_runner import (
     LayoutTestRunner,
     Sharder,
     TestRunInterruptedException,
+    Worker,
 )
 from webkitpy.layout_tests.models import test_expectations, test_failures
 from webkitpy.layout_tests.models.test import Test
@@ -45,6 +46,7 @@ from webkitpy.layout_tests.models.test_input import TestInput
 from webkitpy.layout_tests.models.test_results import TestResult
 from webkitpy.layout_tests.models.test_run_results import TestRunResults
 from webkitpy.layout_tests.servers.server_lock_unittest import FakeServerLocks, busy
+from webkitpy.port.driver import DriverPostTestOutput
 from webkitpy.port.test import TestPort
 
 TestExpectations = test_expectations.TestExpectations
@@ -272,6 +274,49 @@ class LayoutTestRunnerTests(unittest.TestCase):
         self.assertEqual(self.http_stopped, False)
         self.assertEqual(self.websocket_stopped, False)
         self.assertEqual(self.web_platform_test_server_stopped, False)
+
+
+class FakeDriverWithSavedWorldLeaks(object):
+    def __init__(self, world_leaks_dict):
+        self.saved_post_test_output = DriverPostTestOutput(world_leaks_dict)
+        self.stopped = False
+
+    def take_saved_post_test_output(self):
+        saved_post_test_output, self.saved_post_test_output = self.saved_post_test_output, None
+        return saved_post_test_output
+
+    def do_post_tests_work(self):
+        return self.take_saved_post_test_output()
+
+    def stop(self):
+        self.stopped = True
+
+
+class WorkerTests(unittest.TestCase):
+    def _worker(self):
+        port = MockHost().port_factory.get('test-mac-snowleopard')
+        return Worker(port, port.results_directory())
+
+    def test_post_tests_work_reports_world_leaks_saved_by_a_driver_killed_after_a_timeout(self):
+        worker = self._worker()
+        driver = FakeDriverWithSavedWorldLeaks({'fast/harness/zero.html': ['about:blank']})
+        worker._driver = driver
+        worker._clean_up_after_test(TestInput(Test('fast/harness/first.html'), 6000), TestResult('fast/harness/first.html', failures=[test_failures.FailureTimeout()]))
+        self.assertIsNone(worker._driver)
+        self.assertTrue(driver.stopped)
+
+        results = worker._do_post_tests_work(worker._driver)
+        self.assertEqual([(result.test_name, type(result.failures[0])) for result in results], [('fast/harness/zero.html', test_failures.FailureDocumentLeak)])
+        self.assertEqual(worker._do_post_tests_work(worker._driver), [])
+
+    def test_post_tests_work_reports_world_leaks_of_killed_and_current_drivers(self):
+        worker = self._worker()
+        worker._driver = FakeDriverWithSavedWorldLeaks({'fast/harness/zero.html': ['about:blank']})
+        worker._kill_driver()
+        worker._driver = FakeDriverWithSavedWorldLeaks({'fast/harness/second.html': ['about:srcdoc']})
+
+        results = worker._do_post_tests_work(worker._driver)
+        self.assertEqual(sorted(result.test_name for result in results), ['fast/harness/second.html', 'fast/harness/zero.html'])
 
 
 class LayoutTestRunnerServerLockTests(unittest.TestCase):

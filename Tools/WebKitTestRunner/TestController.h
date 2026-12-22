@@ -158,7 +158,6 @@ public:
     void runUntil(bool& done, WTF::Seconds timeout);
     void notifyDone();
 
-    bool usingServerMode() const { return m_usingServerMode; }
     void configureViewForTest(const TestInvocation&);
 
     bool beforeUnloadReturnValue() const { return m_beforeUnloadReturnValue; }
@@ -208,6 +207,8 @@ public:
 
     enum class ResetStage { BeforeTest, AfterTest };
     bool resetStateToConsistentValues(const TestOptions&, ResetStage);
+    void reportResetFailure(ResetStage);
+    bool didFailToReset() const { return !!m_failedResetStage; }
     void resetPreferencesToConsistentValues(const TestOptions&);
 
     void willDestroyWebView();
@@ -863,6 +864,10 @@ private:
     };
     State m_state { Initial };
     bool m_doneResetting { false };
+    ASCIILiteral m_resetFailureReason;
+    bool m_resetFailureInWebContentProcess { false };
+    std::optional<ResetStage> m_failedResetStage;
+    bool m_resetTerminatedWebContentProcess { false };
 
     bool m_useWaitToDumpWatchdogTimer { true };
     bool m_forceNoTimeout { false };
@@ -944,6 +949,7 @@ private:
         { }
     };
     HashMap<String, AbandonedDocumentInfo> m_abandonedDocumentInfo;
+    bool m_abandonedDocumentInfoIsAfterGC { false };
     CompletionHandler<void()> m_finishExitFullscreenHandler;
 
     class Callbacks {

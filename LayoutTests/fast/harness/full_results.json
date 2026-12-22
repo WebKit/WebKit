@@ -5,7 +5,8 @@ ADD_RESULTS({
                 "cache-storage": {
                     "cache-put-stream.https.any.html": {
                         "expected": "PASS FAIL",
-                        "actual": "PASS"
+                        "actual": "PASS",
+                        "reset_failure": "after-test: Failed to load 'about:blank' again after termination"
                     },
                     "cache-put-keys.https.any.worker.html": {
                         "report": "REGRESSION",
