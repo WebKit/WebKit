@@ -229,6 +229,8 @@ private:
     bool m_openDeferred { false };
     bool m_sourceopenPending { false };
     bool m_isAttached { false };
+    bool m_isBeingDestroyed { false };
+
     std::optional<ReadyState> m_readyStateBeforeDetached;
 #if ENABLE(MEDIA_SOURCE_IN_WORKERS)
     const RefPtr<MediaSourceHandle> m_handle;

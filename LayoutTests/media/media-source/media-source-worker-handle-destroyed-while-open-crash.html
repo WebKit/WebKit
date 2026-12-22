@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+// Worker MediaSources whose wrappers are already condemned get attached through their handles,
+// so they are destroyed while open. Test passes if it does not crash.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const workerSource = `
+    const keepAlive = [];
+    for (let i = 0; i < 24; i++)
+        keepAlive.push(new MediaSource());
+
+    let garbage = [];
+    function churn(weakRefs, remainingRounds, message) {
+        for (let i = 0; i < 20000; i++)
+            garbage.push({ i });
+        if (garbage.length > 200000)
+            garbage = [];
+        if (--remainingRounds && weakRefs.some(weak => weak.deref())) {
+            setTimeout(() => churn(weakRefs, remainingRounds, message), 0);
+            return;
+        }
+        postMessage(message);
+    }
+
+    function createSource() {
+        const source = new MediaSource();
+        return { handle: source.handle, weak: new WeakRef(source) };
+    }
+
+    onmessage = (event) => {
+        if (event.data.collect) {
+            const probe = new WeakRef(new MediaSource());
+            setTimeout(() => churn([probe], 500, { done: true }), 0);
+            return;
+        }
+        const sources = Array.from({ length: event.data.count }, createSource);
+        const handles = sources.map(source => source.handle);
+        postMessage({ handles }, handles);
+        setTimeout(() => churn(sources.map(source => source.weak), 500, { condemned: true }), 0);
+    };
+`;
+
+let handles;
+const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })));
+
+worker.onmessage = (event) => {
+    if (event.data.handles) {
+        handles = event.data.handles;
+        return;
+    }
+    if (event.data.done) {
+        worker.terminate();
+        document.body.textContent = "PASS if no crash.";
+        if (window.testRunner)
+            testRunner.notifyDone();
+        return;
+    }
+    for (const handle of handles) {
+        const video = document.createElement("video");
+        video.srcObject = handle;
+    }
+    handles = null;
+    setTimeout(() => worker.postMessage({ collect: true }), 100);
+};
+
+worker.postMessage({ count: 20 });
+</script>
+</body>
+</html>

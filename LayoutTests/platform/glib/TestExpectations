@@ -680,6 +680,7 @@ webkit.org/b/329406 imported/w3c/web-platform-tests/media-source/mediasource-see
 # MSE in worker requires a thread-safe MediaSource implementation, which the GStreamer ports lack.
 webkit.org/b/329641 imported/w3c/web-platform-tests/media-source/dedicated-worker/managed [ Failure ]
 webkit.org/b/329641 media/media-source/media-source-worker-webm-track-configuration-race.html [ Skip ]
+webkit.org/b/329641 media/media-source/media-source-worker-handle-destroyed-while-open-crash.html [ Skip ]
 
 # NOTIFICATION_EVENT tests
 http/tests/workers/service/shownotification-allowed-document.html [ Pass ]
