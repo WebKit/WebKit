@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<title>CSS Test: Inside image marker that loads after its list item is laid out</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-lists/#image-markers">
+<link rel="match" href="inside-image-marker-loaded-after-layout-ref.html">
+<meta name="assert" content="Checks that a max-content list item grows to fit its inside marker's image when the image loads after the list item is laid out.">
+<style>
+  .window { width: 100px; height: 100px; overflow: hidden; background: green; }
+  .list-item { width: max-content; list-style-position: inside; }
+  .content-after-marker { display: inline-block; width: 100px; height: 50px; background: red; }
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<!--
+  width: max-content sizes the list item to fit its 100px wide marker image, the marker's gap and the 100px wide red box on one line.
+  That puts the red box past the window's right edge, where overflow: hidden clips it.
+  If the list item keeps the max-content it measured before the marker image loaded, the red box no longer fits and wraps below the marker, into the window.
+-->
+<div class="window" hidden><li class="list-item"><div class="content-after-marker"></div></li></div>
+<script>
+  // Set the marker image to a data: URL holding a transparent 100x50 SVG. The random comment in the SVG text makes the URL new on every run, so the image is not cached and is still loading at the first layout below.
+  document.querySelector(".list-item").style.listStyleImage = `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='50'><!--${Math.random()}--></svg>")`;
+  // Unhide the window, so the next layout creates the list item's box and starts loading its marker image.
+  document.querySelector(".window").hidden = false;
+  document.body.offsetLeft; // Read offsetLeft to force a layout. The data: URL image finishes loading in a later task, so this layout measures the list item's max-content with a 0px wide marker.
+  // Wait for the load event, which fires only after the marker image has loaded.
+  addEventListener("load", () => {
+    document.body.offsetLeft; // Force a layout again, which has to measure the list item's max-content again, now with the 100px wide marker image, so the list item widens and the red box stays on the marker's line, outside the window.
+  });
+</script>
