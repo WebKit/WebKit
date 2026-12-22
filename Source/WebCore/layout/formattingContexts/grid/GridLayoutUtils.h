@@ -38,6 +38,7 @@ enum class BoxSizing : bool;
 enum class LogicalBoxAxis : uint8_t;
 
 namespace Style {
+class ComputedStyle;
 enum class BaselineAlignmentPreferenceKind : bool;
 struct GridTrackSize;
 struct PreferredSize;
@@ -127,7 +128,7 @@ bool sizeDependsOnContainingBlockSize(const SizeType& size)
     return size.isStretch() || size.isPercentOrCalculated();
 }
 
-std::optional<double> preferredAspectRatio(const ElementBox&);
+std::optional<double> preferredAspectRatio(const Style::ComputedStyle&);
 bool hasFitContentBlockSize(const PlacedGridItem&);
 bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox&, WritingMode containerWritingMode);
 

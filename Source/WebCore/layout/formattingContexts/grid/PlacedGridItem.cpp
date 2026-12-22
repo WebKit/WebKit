@@ -27,10 +27,10 @@
 #include "PlacedGridItem.h"
 
 #include "GridAreaLines.h"
+#include "GridLayoutUtils.h"
 #include "StyleAlignSelf.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleJustifySelf.h"
-#include "UnplacedGridItem.h"
 
 namespace WebCore::Layout {
 
@@ -49,7 +49,13 @@ PlacedGridItem::PlacedGridItem(const ElementBox& gridItem, const GridAreaLines& 
     , m_boxSizing(gridItemStyle.boxSizing())
     , m_usedZoom(gridItemStyle.usedZoomForLength())
     , m_gridAreaLines(gridAreaLines)
+    , m_isReplacedElement(gridItem.isReplacedBox())
+    , m_inlineAxisOverflow(gridItemStyle.overflowX())
+    , m_blockAxisOverflow(gridItemStyle.overflowY())
+    , m_boxSizingForAspectRatio(gridItemStyle.boxSizingForAspectRatio())
+    , m_preferredAspectRatio(GridLayoutUtils::preferredAspectRatio(gridItemStyle))
 {
+    ASSERT(gridItem.isGridItem());
 }
 
 } // namespace WebCore::Layout

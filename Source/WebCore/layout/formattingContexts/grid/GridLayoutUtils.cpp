@@ -229,11 +229,9 @@ bool hasAutoMarginsForAxis(const ComputedSizes& axisSizes)
 }
 
 // https://drafts.csswg.org/css-sizing-4/#aspect-ratio
-std::optional<double> preferredAspectRatio(const ElementBox& gridItem)
+std::optional<double> preferredAspectRatio(const Style::ComputedStyle& gridItemStyle)
 {
-    ASSERT(gridItem.isGridItem());
-
-    auto& computedAspectRatio = gridItem.style().aspectRatio();
+    auto& computedAspectRatio = gridItemStyle.aspectRatio();
 
     auto isDegenerateRatio = [&] {
         auto ratio = computedAspectRatio.tryRatio();
@@ -269,14 +267,14 @@ std::optional<double> preferredAspectRatio(const ElementBox& gridItem)
 // https://drafts.csswg.org/css-sizing-4/#aspect-ratio
 NODELETE static BorderBoxSize blockSizeFromAspectRatio(const PlacedGridItem& gridItem, double aspectRatio, LayoutUnit borderBoxInlineSize, LayoutUnit inlineBorderAndPadding, LayoutUnit blockBorderAndPadding)
 {
-    if (gridItem.layoutBox().style().boxSizingForAspectRatio() == BoxSizing::BorderBox)
+    if (gridItem.boxSizingForAspectRatio() == BoxSizing::BorderBox)
         return BorderBoxSize { ContentBoxSize { std::max(0_lu, LayoutUnit { borderBoxInlineSize / aspectRatio } - blockBorderAndPadding) }, blockBorderAndPadding };
     return BorderBoxSize { ContentBoxSize { LayoutUnit { std::max(0_lu, borderBoxInlineSize - inlineBorderAndPadding) / aspectRatio } }, blockBorderAndPadding };
 }
 
 NODELETE static BorderBoxSize inlineSizeFromAspectRatio(const PlacedGridItem& gridItem, double aspectRatio, LayoutUnit borderBoxBlockSize, LayoutUnit inlineBorderAndPadding, LayoutUnit blockBorderAndPadding)
 {
-    if (gridItem.layoutBox().style().boxSizingForAspectRatio() == BoxSizing::BorderBox)
+    if (gridItem.boxSizingForAspectRatio() == BoxSizing::BorderBox)
         return BorderBoxSize { ContentBoxSize { std::max(0_lu, LayoutUnit { borderBoxBlockSize * aspectRatio } - inlineBorderAndPadding) }, inlineBorderAndPadding };
     return BorderBoxSize { ContentBoxSize { LayoutUnit { std::max(0_lu, borderBoxBlockSize - blockBorderAndPadding) * aspectRatio } }, inlineBorderAndPadding };
 }
@@ -305,7 +303,7 @@ static bool isStretchedForAutomaticSize(const PlacedGridItem& placedGridItem, co
 
     auto alignmentPosition = axisAlignment.position();
     if (alignmentPosition == ItemPosition::Normal)
-        return !preferredAspectRatio(placedGridItem.layoutBox()) && !placedGridItem.isReplacedElement();
+        return !placedGridItem.preferredAspectRatio() && !placedGridItem.isReplacedElement();
 
     return alignmentPosition == ItemPosition::Stretch;
 }
@@ -320,7 +318,7 @@ bool hasFitContentBlockSize(const PlacedGridItem& placedGridItem)
     if (isStretchedForAutomaticSize(placedGridItem, blockAxisSizes, placedGridItem.blockAxisAlignment()))
         return false;
 
-    return !placedGridItem.isReplacedElement() && !preferredAspectRatio(placedGridItem.layoutBox());
+    return !placedGridItem.isReplacedElement() && !placedGridItem.preferredAspectRatio();
 }
 
 // Whether the grid item's size in the axis is automatic for the purposes of its preferred aspect ratio,
@@ -334,7 +332,7 @@ static bool hasAutomaticSizeAssumingDefiniteGridArea(const PlacedGridItem& gridI
 
 bool sizeDependsOnAspectRatio(const PlacedGridItem& gridItem)
 {
-    if (gridItem.isReplacedElement() || !preferredAspectRatio(gridItem.layoutBox()))
+    if (gridItem.isReplacedElement() || !gridItem.preferredAspectRatio())
         return false;
 
     // A preferred aspect ratio only ever has an effect if at least one of the box's sizes is automatic.
@@ -380,7 +378,7 @@ static LogicalBoxAxis ratioDeterminingAxis(const PlacedGridItem& gridItem, const
 // and the resulting size is definite if its input sizes are also definite."
 static bool isRatioDependentAxis(const PlacedGridItem& gridItem, LogicalBoxAxis axis, const GridAreaSize& gridAreaSize)
 {
-    if (!preferredAspectRatio(gridItem.layoutBox()))
+    if (!gridItem.preferredAspectRatio())
         return false;
 
     // "A preferred aspect ratio only ever has an effect if at least one of the box’s sizes is automatic."
@@ -404,7 +402,7 @@ bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox& grid
 
     // Grid items with an aspect ratio may transfer their block size into their inline size.
     // FIXME: This is only the case when inline size is indefinite, so we can tighten this constraint.
-    if (preferredAspectRatio(gridItem))
+    if (preferredAspectRatio(itemStyle))
         return true;
 
     // A wrapped column flex container (flex-flow: column wrap) lays out its flex lines along the cross (inline) axis,
@@ -637,7 +635,7 @@ static BorderBoxSize inlineContentSizeSuggestion(const PlacedGridItem& gridItem,
     };
     auto contentSizeSuggestion = minContentSize();
 
-    auto aspectRatio = preferredAspectRatio(layoutBox);
+    auto aspectRatio = gridItem.preferredAspectRatio();
     if (!aspectRatio)
         return contentSizeSuggestion;
 
@@ -694,7 +692,7 @@ static std::optional<BorderBoxSize> inlineTransferredSizeSuggestion(const Placed
 {
     // If the item has a preferred aspect ratio
     auto& layoutBox = gridItem.layoutBox();
-    auto aspectRatio = preferredAspectRatio(layoutBox);
+    auto aspectRatio = gridItem.preferredAspectRatio();
     if (!aspectRatio)
         return { };
 
@@ -729,7 +727,7 @@ static std::optional<BorderBoxSize> blockTransferredSizeSuggestion(const PlacedG
 {
     // If the item has a preferred aspect ratio
     auto& layoutBox = gridItem.layoutBox();
-    auto aspectRatio = preferredAspectRatio(layoutBox);
+    auto aspectRatio = gridItem.preferredAspectRatio();
     if (!aspectRatio)
         return { };
 
@@ -767,7 +765,7 @@ static BorderBoxSize blockContentSizeSuggestion(const PlacedGridItem& gridItem, 
     auto& integrationUtils = formattingContext.integrationUtils();
     auto contentSizeSuggestion = minContentSize(gridItem, LogicalBoxAxis::Block, gridAreaInlineSize, integrationUtils);
 
-    auto aspectRatio = preferredAspectRatio(layoutBox);
+    auto aspectRatio = gridItem.preferredAspectRatio();
     if (!aspectRatio)
         return contentSizeSuggestion;
 
@@ -787,7 +785,7 @@ static BorderBoxSize blockContentSizeSuggestion(const PlacedGridItem& gridItem, 
 // The scroll, auto, and hidden values are known as the scrollable values of overflow.
 NODELETE static bool hasScrollableInlineComputedOverflowValue(const PlacedGridItem& gridItem)
 {
-    auto computedOverflow = gridItem.layoutBox().style().overflowX();
+    auto computedOverflow = gridItem.inlineAxisOverflow();
     return computedOverflow == Overflow::Hidden || computedOverflow == Overflow::Scroll || computedOverflow == Overflow::Auto;
 }
 
@@ -795,7 +793,7 @@ NODELETE static bool hasScrollableInlineComputedOverflowValue(const PlacedGridIt
 // The scroll, auto, and hidden values are known as the scrollable values of overflow.
 NODELETE static bool hasScrollableBlockComputedOverflowValue(const PlacedGridItem& gridItem)
 {
-    auto computedOverflow = gridItem.layoutBox().style().overflowY();
+    auto computedOverflow = gridItem.blockAxisOverflow();
     return computedOverflow == Overflow::Hidden || computedOverflow == Overflow::Scroll || computedOverflow == Overflow::Auto;
 }
 
@@ -833,7 +831,7 @@ LayoutUnit inlinePreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit 
         // consistent with the size calculation rules for block-level elements, so its automatic
         // inline size fills the grid area. Its block size is then transferred through the ratio.
         auto hasAutoMargin = inlineAxisSizes.marginStart.isAuto() || inlineAxisSizes.marginEnd.isAuto();
-        if (!placedGridItem.isReplacedElement() && preferredAspectRatio(placedGridItem.layoutBox()) && !hasAutoMargin
+        if (!placedGridItem.isReplacedElement() && placedGridItem.preferredAspectRatio() && !hasAutoMargin
             && placedGridItem.inlineAxisAlignment().position() == ItemPosition::Normal) {
             // Only when the block size is automatic too. Otherwise the inline size is transferred
             // from the block size instead; see usedSizesForAspectRatioItem().
@@ -1057,7 +1055,7 @@ LayoutUnit blockPreferredSize(const PlacedGridItem& placedGridItem, LayoutUnit b
         // https://drafts.csswg.org/css-grid-1/#grid-item-sizing
         // Otherwise (self-alignment is not stretch, and does not behave as stretch), a non-replaced
         // grid item with an automatic size is sized to its fit-content size in the axis.
-        if (!placedGridItem.isReplacedElement() && !preferredAspectRatio(placedGridItem.layoutBox())) {
+        if (!placedGridItem.isReplacedElement() && !placedGridItem.preferredAspectRatio()) {
             auto usedMarginsForStretchFit = GridLayoutUtils::usedMarginsForStretchFit(placedGridItem, blockAxisSizes, gridAreaInlineSize);
             auto stretchFitBorderBoxHeight = stretchFitSize(borderAndPadding, gridAreaBlockSize, usedMarginsForStretchFit);
 
@@ -1265,7 +1263,7 @@ std::pair<LayoutUnit, LayoutUnit> usedSizesForAspectRatioItem(const PlacedGridIt
     LayoutUnit inlineBorderAndPadding, LayoutUnit blockBorderAndPadding, LayoutUnit gridAreaInlineSize, LayoutUnit gridAreaBlockSize, const GridFormattingContext& formattingContext)
 {
     ASSERT(sizeDependsOnAspectRatio(gridItem));
-    auto aspectRatio = gridItem.layoutBox().style().logicalAspectRatio();
+    auto aspectRatio = *gridItem.preferredAspectRatio();
 
     auto [inlinePreferred, blockPreferred] = preferredSizesForAspectRatio(gridItem, aspectRatio, ratioDeterminingAxis(gridItem, { gridAreaInlineSize, gridAreaBlockSize }), inlineBorderAndPadding, blockBorderAndPadding,
         gridAreaInlineSize, gridAreaBlockSize, formattingContext);
