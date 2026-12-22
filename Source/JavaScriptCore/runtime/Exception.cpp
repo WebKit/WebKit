@@ -67,7 +67,7 @@ void Exception::visitChildrenImpl(JSCell* cell, Visitor& visitor)
     Locker locker { thisObject->cellLock() };
     for (StackFrame& frame : thisObject->m_stack)
         frame.visitAggregate(visitor);
-    visitor.reportExtraMemoryVisited(thisObject->m_stack.sizeInBytes());
+    visitor.reportExtraMemoryVisited(thisObject->m_stack.capacity() * sizeof(StackFrame));
 }
 
 DEFINE_VISIT_CHILDREN(Exception);
@@ -88,7 +88,7 @@ void Exception::finishCreation(VM& vm, StackCaptureAction action)
     if (action == StackCaptureAction::CaptureStack)
         vm.interpreter.getStackTrace(this, stackTrace, 0, Options::exceptionStackTraceLimit());
     m_stack = WTF::move(stackTrace);
-    vm.heap.reportExtraMemoryAllocated(this, m_stack.sizeInBytes());
+    vm.heap.reportExtraMemoryAllocated(this, m_stack.capacity() * sizeof(StackFrame));
 }
 
 const Vector<StackFrame>& Exception::stackForReporting(VM& vm)
@@ -97,12 +97,13 @@ const Vector<StackFrame>& Exception::stackForReporting(VM& vm)
         if (auto* error = dynamicDowncast<ErrorInstance>(value())) {
             if (auto* stackTrace = error->stackTrace(); stackTrace && !stackTrace->isEmpty()) {
                 Vector<StackFrame> stack = *stackTrace;
+                size_t extraMemory = stack.capacity() * sizeof(StackFrame);
                 {
                     Locker locker { cellLock() };
                     m_stack = WTF::move(stack);
                 }
                 vm.writeBarrier(this);
-                vm.heap.reportExtraMemoryAllocated(this, m_stack.sizeInBytes());
+                vm.heap.reportExtraMemoryAllocated(this, extraMemory);
             }
         }
     }
