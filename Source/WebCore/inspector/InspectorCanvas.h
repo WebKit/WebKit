@@ -78,7 +78,7 @@ public:
     NODELETE GPUDevice* deviceContext() const;
 #endif
 
-    HashSet<HTMLCanvasElement*> canvasElements() const;
+    HashSet<Ref<HTMLCanvasElement>> canvasElements() const;
 
     Vector<IntSize> sizes() const;
     Vector<String> cssCanvasNames() const;

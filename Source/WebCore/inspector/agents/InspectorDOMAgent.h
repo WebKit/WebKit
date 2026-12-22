@@ -238,7 +238,7 @@ public:
     void focusNode();
 
     InspectorHistory* history() LIFETIME_BOUND { return m_history.get(); }
-    Vector<Document*> documents();
+    Vector<Ref<Document>> documents();
     Vector<size_t> flexibleBoxRendererCachedItemsAtStartOfLine(const RenderObject&) const;
     void reset();
 

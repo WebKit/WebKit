@@ -149,8 +149,8 @@ Inspector::Protocol::ErrorStringOr<void> InspectorCSSAgent::enable()
     agents->setEnabledCSSAgent(this);
 
     if (CheckedPtr domAgent = agents->persistentDOMAgent()) {
-        for (RefPtr document : domAgent->documents())
-            activeStyleSheetsUpdated(*document);
+        for (Ref document : domAgent->documents())
+            activeStyleSheetsUpdated(document);
     }
 
     return { };
@@ -170,9 +170,9 @@ void InspectorCSSAgent::documentDetached(Document& document)
     Vector<CSSStyleSheet*> emptyList;
     setActiveStyleSheetsForDocument(document, emptyList);
 
-    m_documentToKnownCSSStyleSheets.remove(&document);
+    m_documentToKnownCSSStyleSheets.remove(document);
     m_documentToInspectorStyleSheet.remove(document);
-    m_documentsWithForcedPseudoStates.remove(&document);
+    m_documentsWithForcedPseudoStates.remove(document);
 }
 
 void InspectorCSSAgent::fontDataChanged()
@@ -204,7 +204,7 @@ void InspectorCSSAgent::didMutateStyleSheet(CSSStyleSheet& styleSheet, StyleShee
 
 void InspectorCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vector<CSSStyleSheet*>& activeStyleSheets)
 {
-    HashSet<CSSStyleSheet*>& previouslyKnownActiveStyleSheets = m_documentToKnownCSSStyleSheets.add(&document, HashSet<CSSStyleSheet*>()).iterator->value;
+    HashSet<CSSStyleSheet*>& previouslyKnownActiveStyleSheets = m_documentToKnownCSSStyleSheets.add(document, HashSet<CSSStyleSheet*>()).iterator->value;
 
     HashSet<CSSStyleSheet*> removedStyleSheets(previouslyKnownActiveStyleSheets);
     Vector<CSSStyleSheet*> addedStyleSheets;
@@ -505,8 +505,8 @@ void InspectorCSSAgent::collectAllStyleSheets(Vector<InspectorStyleSheet*>& resu
 {
     Vector<CSSStyleSheet*> cssStyleSheets;
     if (CheckedPtr domAgent = Ref { m_instrumentingAgents.get() }->persistentDOMAgent()) {
-        for (RefPtr document : domAgent->documents())
-            collectAllDocumentStyleSheets(*document, cssStyleSheets);
+        for (Ref document : domAgent->documents())
+            collectAllDocumentStyleSheets(document, cssStyleSheets);
     }
 
     for (RefPtr cssStyleSheet : cssStyleSheets)
@@ -922,9 +922,10 @@ Inspector::Protocol::ErrorStringOr<void> InspectorCSSAgent::forcePseudoState(Ins
         }
     }
 
+    Ref document = element->document();
     if (!forcedPseudoClassesToSet.isEmpty()) {
         m_nodeIdToForcedPseudoState.set(nodeId, WTF::move(forcedPseudoClassesToSet));
-        m_documentsWithForcedPseudoStates.add(&element->document());
+        m_documentsWithForcedPseudoStates.add(document.get());
     } else {
         if (!m_nodeIdToForcedPseudoState.remove(nodeId))
             return { };
@@ -932,7 +933,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorCSSAgent::forcePseudoState(Ins
             m_documentsWithForcedPseudoStates.clear();
     }
 
-    protect(element->document().styleScope())->didChangeStyleSheetEnvironment();
+    protect(document->styleScope())->didChangeStyleSheetEnvironment();
 
     return { };
 }
@@ -1089,8 +1090,8 @@ Inspector::Protocol::ErrorStringOr<void> InspectorCSSAgent::setLayoutContextType
         if (!domAgent)
             return makeUnexpected("DOM domain must be enabled"_s);
 
-        for (CheckedPtr document : domAgent->documents())
-            pushChildrenNodesToFrontendIfLayoutFlagIsRelevant(*domAgent, *document);
+        for (Ref document : domAgent->documents())
+            pushChildrenNodesToFrontendIfLayoutFlagIsRelevant(*domAgent, document);
     }
     
     return { };
@@ -1339,7 +1340,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>> InspectorCSSAgent::buildAr
     if (computedStyle.animations().isInitial())
         return result;
 
-    HashSet<CSSKeyframesRule*> seenKeyframesRules;
+    HashSet<Ref<CSSKeyframesRule>> seenKeyframesRules;
     for (auto& animation : computedStyle.animations().usedValues()) {
         auto keyframesName = animation.name().tryKeyframesName();
         if (!keyframesName || keyframesName->name.isEmpty())
@@ -1360,7 +1361,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>> InspectorCSSAgent::buildAr
         wrappers.collectScopeWrappers(*styleScope);
 
         RefPtr keyframesRule = wrappers.getWrapperForKeyframesRuleInSheets(styleRule.get());
-        if (!keyframesRule || !seenKeyframesRules.add(keyframesRule.get()).isNewEntry)
+        if (!keyframesRule || !seenKeyframesRules.add(*keyframesRule).isNewEntry)
             continue;
 
         for (unsigned i = 0; i < keyframesRule->length(); ++i) {
@@ -1439,8 +1440,8 @@ void InspectorCSSAgent::styleSheetChanged(InspectorStyleSheet* styleSheet)
 
 void InspectorCSSAgent::resetPseudoStates()
 {
-    for (auto& document : m_documentsWithForcedPseudoStates)
-        document->styleScope().didChangeStyleSheetEnvironment();
+    for (Ref document : m_documentsWithForcedPseudoStates)
+        protect(document->styleScope())->didChangeStyleSheetEnvironment();
 
     m_nodeIdToForcedPseudoState.clear();
     m_documentsWithForcedPseudoStates.clear();

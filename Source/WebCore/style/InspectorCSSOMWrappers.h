@@ -61,9 +61,9 @@ private:
     void collectFromStyleSheets(const Vector<Ref<CSSStyleSheet>>&);
     void maybeCollectFromStyleSheets(const Vector<Ref<CSSStyleSheet>>&);
 
-    HashMap<const StyleRule*, Ref<CSSStyleRule>> m_styleRuleToCSSOMWrapperMap;
-    HashMap<const StyleRule*, Ref<CSSNestedDeclarations>> m_nestedDeclarationsRuleToCSSOMWrapperMap;
-    HashMap<const StyleRuleKeyframes*, Ref<CSSKeyframesRule>> m_keyframesRuleToCSSOMWrapperMap;
+    HashMap<Ref<const StyleRule>, Ref<CSSStyleRule>> m_styleRuleToCSSOMWrapperMap;
+    HashMap<Ref<const StyleRule>, Ref<CSSNestedDeclarations>> m_nestedDeclarationsRuleToCSSOMWrapperMap;
+    HashMap<Ref<const StyleRuleKeyframes>, Ref<CSSKeyframesRule>> m_keyframesRuleToCSSOMWrapperMap;
     HashSet<Ref<CSSStyleSheet>> m_styleSheetCSSOMWrapperSet;
 };
 

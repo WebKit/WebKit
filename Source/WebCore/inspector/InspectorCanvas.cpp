@@ -181,29 +181,29 @@ static bool canvasContextMatchesDevice(const CanvasRenderingContext& context, co
 }
 #endif
 
-HashSet<HTMLCanvasElement*> InspectorCanvas::canvasElements() const
+HashSet<Ref<HTMLCanvasElement>> InspectorCanvas::canvasElements() const
 {
     return WTF::switchOn(m_context,
         [](const WeakRef<CanvasRenderingContext>& weakContext) {
             Ref context = weakContext;
 
-            HashSet<HTMLCanvasElement*> canvasElements;
+            HashSet<Ref<HTMLCanvasElement>> canvasElements;
             if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase()))
-                canvasElements.add(canvasElement);
+                canvasElements.add(canvasElement.releaseNonNull());
             return canvasElements;
         }
 #if ENABLE(WEBGPU)
         , [](const WeakRef<GPUDevice, WeakPtrImplWithEventTargetData>& weakDevice) {
             Ref device = weakDevice;
 
-            HashSet<HTMLCanvasElement*> canvasElements;
+            HashSet<Ref<HTMLCanvasElement>> canvasElements;
             Locker locker { CanvasRenderingContext::instancesLock() };
             for (SUPPRESS_UNCOUNTED_ARG auto* context : CanvasRenderingContext::instances()) {
                 if (!context->isContextThread() || !canvasContextMatchesDevice(*context, device))
                     continue;
 
                 if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(context->canvasBase()))
-                    canvasElements.add(canvasElement);
+                    canvasElements.add(canvasElement.releaseNonNull());
             }
             return canvasElements;
         }

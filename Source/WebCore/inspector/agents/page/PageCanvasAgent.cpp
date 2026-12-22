@@ -123,13 +123,13 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::N
         return makeUnexpected(errorString);
 
     auto nodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-    for (RefPtr canvasElement : inspectorCanvas->canvasElements()) {
+    for (Ref canvasElement : inspectorCanvas->canvasElements()) {
         // FIXME: <https://webkit.org/b/213499> Web Inspector: allow DOM nodes to be instrumented at any point, regardless of whether the main document has also been instrumented
         auto documentNodeId = domAgent->boundNodeId(protect(canvasElement->document()).ptr());
         if (!documentNodeId)
             return makeUnexpected("Document must have been requested"_s);
 
-        auto currentNodeId = domAgent->pushNodeToFrontend(errorString, documentNodeId, canvasElement);
+        auto currentNodeId = domAgent->pushNodeToFrontend(errorString, documentNodeId, canvasElement.ptr());
         if (!currentNodeId)
             return makeUnexpected(errorString);
 
@@ -176,7 +176,7 @@ void PageCanvasAgent::frameNavigated(LocalFrame& frame)
     for (auto& inspectorCanvas : borrow(m_identifierToInspectorCanvas).values()) {
         if (!inspectorCanvas->canvasContext())
             continue;
-        for (RefPtr canvasElement : protect(inspectorCanvas)->canvasElements()) {
+        for (Ref canvasElement : protect(inspectorCanvas)->canvasElements()) {
             if (canvasElement->document().frame() == &frame) {
                 inspectorCanvases.append(inspectorCanvas.ptr());
                 break;

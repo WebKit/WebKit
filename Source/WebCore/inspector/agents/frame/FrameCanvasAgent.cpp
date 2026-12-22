@@ -87,11 +87,11 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::N
         return makeUnexpected(errorString);
 
     auto nodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-    for (RefPtr canvasElement : inspectorCanvas->canvasElements()) {
+    for (Ref canvasElement : inspectorCanvas->canvasElements()) {
         if (!domAgent->boundNodeId(protect(canvasElement->document()).ptr()))
             return makeUnexpected("Document must have been requested"_s);
 
-        auto currentNodeId = domAgent->pushNodePathToFrontend(canvasElement.get());
+        auto currentNodeId = domAgent->pushNodePathToFrontend(canvasElement.ptr());
         if (!currentNodeId)
             return makeUnexpected("Unable to push node to frontend"_s);
 

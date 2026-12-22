@@ -287,12 +287,12 @@ void InspectorDOMAgent::willDestroyFrontendAndBackend(Inspector::DisconnectReaso
     reset();
 }
 
-Vector<Document*> InspectorDOMAgent::documents()
+Vector<Ref<Document>> InspectorDOMAgent::documents()
 {
     if (!m_document)
         return { };
 
-    Vector<Document*> result;
+    Vector<Ref<Document>> result;
     for (RefPtr<Frame> frame = protect(m_document)->frame(); frame; frame = frame->tree().traverseNext()) {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
@@ -300,7 +300,7 @@ Vector<Document*> InspectorDOMAgent::documents()
         RefPtr document = localFrame->document();
         if (!document)
             continue;
-        result.append(document.get());
+        result.append(document.releaseNonNull());
     }
     return result;
 }
