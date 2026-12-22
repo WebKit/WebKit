@@ -4510,7 +4510,7 @@ bool FrameLoader::dispatchBeforeUnloadEvent(Chrome& chrome, FrameLoader* frameLo
         ForbidPromptsScope forbidPrompts(protect(m_frame->page()).get());
         ForbidSynchronousLoadsScope forbidSynchronousLoads(m_frame->page());
         ForbidCopyPasteScope forbidCopyPaste(m_frame->page());
-        window->dispatchEvent(beforeUnloadEvent, protect(window->document()).get());
+        window->dispatchEvent(beforeUnloadEvent);
     }
 
     if (!beforeUnloadEvent->defaultPrevented())
