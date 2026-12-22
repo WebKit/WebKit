@@ -3177,7 +3177,7 @@ parseMethod:
         case ESCAPED_KEYWORD:
         case IDENT:
             if (m_token.m_data.ident == Identifiers::asyncAtom().impl() && !m_token.m_data.escaped) [[unlikely]] {
-                if (!isGeneratorMethodParseMode(parseMode) && !isAsyncMethodParseMode(parseMode)) {
+                if (parseMode == SourceParseMode::MethodMode) {
                     next();
                     // We match SEMICOLON and CLOSEBRACE as special cases for a field called 'async' without initializer.
                     if (match(OPENPAREN) || match(COLON) || match(SEMICOLON) || match(EQUAL) || match(CLOSEBRACE) || m_lexer->hasLineTerminatorBeforeToken()) {
@@ -4697,7 +4697,7 @@ namedProperty:
         else
             next(TreeBuilder::DontBuildKeywords | LexerFlags::IgnoreReservedWords);
 
-        if (!isGeneratorMethodParseMode(parseMode) && !isAsyncMethodParseMode(parseMode) && match(COLON)) {
+        if (parseMode == SourceParseMode::MethodMode && match(COLON)) {
             next();
             TreeExpression node = parseAssignmentExpression(context);
             failIfFalse(node, "Cannot parse expression for property declaration");
