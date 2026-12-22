@@ -1,0 +1,9 @@
+Smart-list conversion should work even when the previous list item spans multiple visual lines due to wrapping.
+| <ul>
+|   class="Apple-disc-list"
+|   style="list-style-type: disc;"
+|   <li>
+|     "This is a very long sentence that will definitely wrap to the next line."
+|     <br>
+|   <li>
+|     "This is the second list item <#selection-caret>"

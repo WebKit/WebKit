@@ -148,7 +148,7 @@ bool InsertTextCommand::applySmartListsIfNeeded()
 
     // Get the start of the current line
 
-    auto lineStart = logicalStartOfLine(endingSelection().visibleBase());
+    auto lineStart = startOfParagraph(endingSelection().visibleBase());
     if (lineStart.isNull() || lineStart.isOrphan()) {
         ASSERT_NOT_REACHED();
         return false;
@@ -177,7 +177,7 @@ bool InsertTextCommand::applySmartListsIfNeeded()
         return false;
     }
 
-    auto lineEnd = logicalEndOfLine(endingSelection().visibleBase());
+    auto lineEnd = endOfParagraph(endingSelection().visibleBase());
     if (lineEnd.isNull() || lineEnd.isOrphan())
         return false;
 
@@ -193,11 +193,11 @@ bool InsertTextCommand::applySmartListsIfNeeded()
 
     auto smartListRangeForPreviousLine = [&] -> std::optional<SimpleRange> {
         auto positionBeforeStartOfCurrentLine = lineStart.previous();
-        auto previousLineStart = logicalStartOfLine(positionBeforeStartOfCurrentLine);
+        auto previousLineStart = startOfParagraph(positionBeforeStartOfCurrentLine);
         if (previousLineStart.isNull() || previousLineStart.isOrphan())
             return std::nullopt;
 
-        auto previousLineEnd = logicalEndOfLine(positionBeforeStartOfCurrentLine);
+        auto previousLineEnd = endOfParagraph(positionBeforeStartOfCurrentLine);
         if (previousLineEnd.isNull() || previousLineEnd.isOrphan())
             return std::nullopt;
 
