@@ -350,7 +350,6 @@ void TextAnimationController::updateUnderlyingTextVisibilityForTextAnimationID(c
 void TextAnimationController::saveSnapshotOfTextPlaceholderForAnimation(const WebCore::SimpleRange& placeholderRange)
 {
     constexpr OptionSet textIndicatorOptions {
-        WebCore::TextIndicatorOption::IncludeSnapshotOfAllVisibleContentWithoutSelection,
         WebCore::TextIndicatorOption::ExpandClipBeyondVisibleRect,
         WebCore::TextIndicatorOption::SkipReplacedContent,
         WebCore::TextIndicatorOption::RespectTextColor
@@ -378,7 +377,6 @@ RefPtr<WebCore::TextIndicator> TextAnimationController::createTextIndicatorForRa
 
     std::optional<WebCore::TextIndicatorData> textIndicatorData;
     constexpr OptionSet textIndicatorOptions {
-        WebCore::TextIndicatorOption::IncludeSnapshotOfAllVisibleContentWithoutSelection,
         WebCore::TextIndicatorOption::ExpandClipBeyondVisibleRect,
         WebCore::TextIndicatorOption::SkipReplacedContent,
         WebCore::TextIndicatorOption::RespectTextColor,

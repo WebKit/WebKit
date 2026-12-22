@@ -83,7 +83,6 @@ RefPtr<TextIndicator> textPreviewDataForRange(Document&, const SimpleRange& scop
     auto resolvedRange = resolveCharacterRange(scope, range);
 
     static constexpr OptionSet textIndicatorOptions {
-        TextIndicatorOption::IncludeSnapshotOfAllVisibleContentWithoutSelection,
         TextIndicatorOption::ExpandClipBeyondVisibleRect,
         TextIndicatorOption::SkipReplacedContent,
         TextIndicatorOption::RespectTextColor,
