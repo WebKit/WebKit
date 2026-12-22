@@ -69,6 +69,7 @@
 #include "RenderElementInlines.h"
 #include "RenderObjectInlines.h"
 #include "RenderProgress.h"
+#include "RenderSlider.h"
 #include "RenderText.h"
 #include "RenderView.h"
 #include "SearchFieldCancelButtonPart.h"
@@ -560,13 +561,10 @@ NODELETE static void updateProgressBarPartForRenderer(ProgressBarPart& progressB
     progressBarPart.setAnimationStartTime(renderProgress.animationStartTime().secondsSinceEpoch());
 }
 
-static void updateSliderTrackPartForRenderer(SliderTrackPart& sliderTrackPart, const RenderElement& renderer)
+static void updateSliderTrackPartForRenderer(SliderTrackPart& sliderTrackPart, const RenderSlider& slider)
 {
-    Ref input = downcast<HTMLInputElement>(*renderer.element());
-    ASSERT(input->isRangeControl());
-
     IntSize thumbSize;
-    if (CheckedPtr thumbRenderer = input->sliderThumbElement()->renderer()) {
+    if (CheckedPtr thumbRenderer = slider.thumbRenderer()) {
         const auto& thumbStyle = thumbRenderer->style();
         auto zoom = thumbStyle.usedZoomForLength();
 
@@ -579,33 +577,25 @@ static void updateSliderTrackPartForRenderer(SliderTrackPart& sliderTrackPart, c
     }
 
     IntRect trackBounds;
-    if (CheckedPtr trackRenderer = input->sliderTrackElement()->renderer()) {
+    if (CheckedPtr trackRenderer = slider.trackRenderer()) {
         trackBounds = trackRenderer->absoluteBoundingBoxRectIgnoringTransforms();
 
         // We can ignoring transforms because transform is handled by the graphics context.
-        auto sliderBounds = renderer.absoluteBoundingBoxRectIgnoringTransforms();
+        auto sliderBounds = slider.absoluteBoundingBoxRectIgnoringTransforms();
 
         // Make position relative to the transformed ancestor element.
         trackBounds.moveBy(-sliderBounds.location());
     }
 
-    double minimum = input->minimum();
-    double maximum = input->maximum();
-    double thumbPosition = 0;
-    if (maximum > minimum)
-        thumbPosition = (input->valueAsNumber() - minimum) / (maximum - minimum);
+    auto& values = slider.values();
+    double minimum = values.minimum;
+    double maximum = values.maximum;
+    double thumbPosition = slider.valueRatio();
 
     Vector<double> tickRatios;
     if (maximum > minimum) {
-        if (auto dataList = input->dataList()) {
-            for (Ref optionElement : dataList->suggestions()) {
-                auto optionValue = input->listOptionValueAsDouble(optionElement.get());
-                if (!optionValue)
-                    continue;
-                double tickRatio = (*optionValue - minimum) / (maximum - minimum);
-                tickRatios.append(tickRatio);
-            }
-        }
+        for (auto optionValue : values.dataListValues)
+            tickRatios.append((optionValue - minimum) / (maximum - minimum));
     }
 
     sliderTrackPart.setThumbSize(thumbSize);
@@ -734,7 +724,7 @@ void RenderTheme::updateControlPartForRenderer(ControlPart& part, const RenderEl
     }
 
     if (auto* sliderTrackPart = dynamicDowncast<SliderTrackPart>(part)) {
-        updateSliderTrackPartForRenderer(*sliderTrackPart, renderer);
+        updateSliderTrackPartForRenderer(*sliderTrackPart, downcast<RenderSlider>(renderer));
         return;
     }
 
@@ -1536,16 +1526,12 @@ String RenderTheme::attachmentStyleSheet() const
 
 void RenderTheme::paintSliderTicks(const RenderElement& renderer, const PaintInfo& paintInfo, const FloatRect& rect)
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.element());
-    if (!input || !input->isRangeControl())
+    CheckedPtr slider = dynamicDowncast<RenderSlider>(renderer);
+    if (!slider || !slider->values().hasDataList)
         return;
 
-    auto dataList = input->dataList();
-    if (!dataList)
-        return;
-
-    double min = input->minimum();
-    double max = input->maximum();
+    double min = slider->values().minimum;
+    double max = slider->values().maximum;
     CheckedRef style = renderer.style();
     auto appearance = style->usedAppearance();
     // We don't support ticks on alternate sliders like MediaVolumeSliders.
@@ -1554,7 +1540,7 @@ void RenderTheme::paintSliderTicks(const RenderElement& renderer, const PaintInf
     bool isHorizontal = appearance == StyleAppearance::SliderHorizontal;
 
     IntSize thumbSize;
-    if (CheckedPtr thumbRenderer = input->sliderThumbElement()->renderer()) {
+    if (CheckedPtr thumbRenderer = slider->thumbRenderer()) {
         auto& thumbStyle = thumbRenderer->style();
 
         int thumbWidth = 0;
@@ -1577,7 +1563,7 @@ void RenderTheme::paintSliderTicks(const RenderElement& renderer, const PaintInf
     int tickRegionWidth = 0;
     IntRect trackBounds;
     // We can ignoring transforms because transform is handled by the graphics context.
-    if (CheckedPtr trackRenderer = input->sliderTrackElement()->renderer())
+    if (CheckedPtr trackRenderer = slider->trackRenderer())
         trackBounds = trackRenderer->absoluteBoundingBoxRectIgnoringTransforms();
     IntRect sliderBounds = renderer.absoluteBoundingBoxRectIgnoringTransforms();
 
@@ -1601,17 +1587,15 @@ void RenderTheme::paintSliderTicks(const RenderElement& renderer, const PaintInf
     GraphicsContextStateSaver stateSaver(paintInfo.context());
     paintInfo.context().setFillColor(style->visitedDependentColorApplyingColorFilter());
     bool isInlineFlipped = (!isHorizontal && renderer.writingMode().isHorizontal()) || renderer.writingMode().isInlineFlipped();
-    for (Ref optionElement : dataList->suggestions()) {
-        if (auto optionValue = input->listOptionValueAsDouble(optionElement.get())) {
-            double tickFraction = (*optionValue - min) / (max - min);
-            double tickRatio = isInlineFlipped ? 1.0 - tickFraction : tickFraction;
-            double tickPosition = round(tickRegionSideMargin + tickRegionWidth * tickRatio);
-            if (isHorizontal)
-                tickRect.setX(tickPosition);
-            else
-                tickRect.setY(tickPosition);
-            paintInfo.context().fillRect(tickRect);
-        }
+    for (auto optionValue : slider->values().dataListValues) {
+        double tickFraction = (optionValue - min) / (max - min);
+        double tickRatio = isInlineFlipped ? 1.0 - tickFraction : tickFraction;
+        double tickPosition = round(tickRegionSideMargin + tickRegionWidth * tickRatio);
+        if (isHorizontal)
+            tickRect.setX(tickPosition);
+        else
+            tickRect.setY(tickPosition);
+        paintInfo.context().fillRect(tickRect);
     }
 }
 

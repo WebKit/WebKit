@@ -1761,16 +1761,13 @@ bool RenderThemeIOS::paintListButton(const RenderElement& box, const PaintInfo& 
 
 void RenderThemeIOS::paintSliderTicks(const RenderElement& box, const PaintInfo& paintInfo, const FloatRect& rect)
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(box.element());
-    if (!input || !input->isRangeControl())
+    CheckedPtr slider = dynamicDowncast<RenderSlider>(box);
+    if (!slider || !slider->values().hasDataList)
         return;
 
-    auto dataList = input->dataList();
-    if (!dataList)
-        return;
-
-    double min = input->minimum();
-    double max = input->maximum();
+    auto& values = slider->values();
+    double min = values.minimum;
+    double max = values.maximum;
     if (min >= max)
         return;
 
@@ -1795,23 +1792,21 @@ void RenderThemeIOS::paintSliderTicks(const RenderElement& box, const PaintInfo&
     auto& context = paintInfo.context();
     GraphicsContextStateSaver stateSaver(context);
 
-    auto value = input->valueAsNumber();
+    auto value = values.value;
     auto deviceScaleFactor = box.documentState().deviceScaleFactor;
     auto styleColorOptions = box.styleColorOptions(StyleColorOptionsPurpose::Rendering);
 
     bool isInlineFlipped = (!isHorizontal && box.writingMode().isHorizontal()) || box.writingMode().isInlineFlipped();
-    for (Ref optionElement : dataList->suggestions()) {
-        if (auto optionValue = input->listOptionValueAsDouble(optionElement)) {
-            auto tickFraction = (*optionValue - min) / (max - min);
-            auto tickRatio = isInlineFlipped ? 1.0 - tickFraction : tickFraction;
-            if (isHorizontal)
-                tickRect.setX(rect.x() + tickRatio * (rect.width() - tickRect.width()));
-            else
-                tickRect.setY(rect.y() + tickRatio * (rect.height() - tickRect.height()));
+    for (auto optionValue : values.dataListValues) {
+        auto tickFraction = (optionValue - min) / (max - min);
+        auto tickRatio = isInlineFlipped ? 1.0 - tickFraction : tickFraction;
+        if (isHorizontal)
+            tickRect.setX(rect.x() + tickRatio * (rect.width() - tickRect.width()));
+        else
+            tickRect.setY(rect.y() + tickRatio * (rect.height() - tickRect.height()));
 
-            FloatRoundedRect roundedTickRect(snapRectToDevicePixels(LayoutRect(tickRect), deviceScaleFactor), tickCornerRadii);
-            context.fillRoundedRect(roundedTickRect, (value >= *optionValue) ? controlTintColor(protect(box.style()), styleColorOptions) : systemColor(CSSValueID::AppleSystemOpaqueSeparator, styleColorOptions));
-        }
+        FloatRoundedRect roundedTickRect(snapRectToDevicePixels(LayoutRect(tickRect), deviceScaleFactor), tickCornerRadii);
+        context.fillRoundedRect(roundedTickRect, (value >= optionValue) ? controlTintColor(protect(box.style()), styleColorOptions) : systemColor(CSSValueID::AppleSystemOpaqueSeparator, styleColorOptions));
     }
 }
 

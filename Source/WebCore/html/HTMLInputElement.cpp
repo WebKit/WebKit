@@ -381,7 +381,7 @@ std::optional<Decimal> HTMLInputElement::findClosestTickMarkValue(const Decimal&
     return protect(m_inputType)->findClosestTickMarkValue(value);
 }
 
-std::optional<double> HTMLInputElement::listOptionValueAsDouble(const HTMLOptionElement& optionElement)
+std::optional<double> HTMLInputElement::listOptionValueAsDouble(const HTMLOptionElement& optionElement) const
 {
     auto optionValue = optionElement.value();
     if (!isValidValue(optionValue))

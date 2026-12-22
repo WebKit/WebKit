@@ -29,6 +29,7 @@
 #include "ElementInlines.h"
 #include "FrameSelection.h"
 #include "HTMLAreaElement.h"
+#include "HTMLDataListElement.h"
 #include "HTMLFormControlElement.h"
 #include "HTMLHRElement.h"
 #include "HTMLImageElement.h"
@@ -38,6 +39,7 @@
 #include "HTMLNames.h"
 #include "HTMLOptGroupElement.h"
 #include "HTMLOptionElement.h"
+#include "HTMLParserIdioms.h"
 #include "HTMLProgressElement.h"
 #include "HTMLSelectElement.h"
 #include "HTMLSelectedContentElement.h"
@@ -59,6 +61,7 @@
 #include "RenderObjectTypeSwitch.h"
 #include "RenderProgress.h"
 #include "RenderSearchField.h"
+#include "RenderSlider.h"
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
 #include "RenderTextControl.h"
@@ -67,8 +70,10 @@
 #include "RenderWidget.h"
 #include "SliderThumbElement.h"
 #include "SpinButtonElement.h"
+#include "StepRange.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "TextControlInnerElements.h"
+#include "TypedElementDescendantIteratorInlines.h"
 
 #if ENABLE(MATHML)
 #include "MathMLElement.h"
@@ -98,6 +103,7 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
         [&](RenderTableCol& tableCol) { updateTableCol(element, tableCol); },
         [&](RenderProgress& progress) { updateProgress(element, progress); },
         [&](RenderMeter& meter) { updateMeter(element, meter); },
+        [&](RenderSlider& slider) { updateSlider(element, slider); },
         [&](RenderImage& image) { updateImage(element, image); },
         [&](RenderTextControlSingleLine& textField) { updateTextField(element, textField); },
         [&](RenderTextControlInnerBlock& innerText) { updateTextControlInnerText(element, innerText); },
@@ -196,12 +202,25 @@ void RenderTreeUpdater::ElementState::linkShadowPartRenderer(const Element& elem
 {
     if (!element.isInUserAgentShadowTree())
         return;
+    CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
+    if (!box)
+        return;
+
+    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element.shadowHost())) {
+        if (CheckedPtr slider = dynamicDowncast<RenderSlider>(input->renderer())) {
+            if (&element == input->sliderThumbElement())
+                slider->setThumbRenderer(*box);
+            else if (&element == input->sliderTrackElement())
+                slider->setTrackRenderer(*box);
+            return;
+        }
+    }
+
     RefPtr textControlElement = dynamicDowncast<HTMLTextFormControlElement>(element.shadowHost());
     if (!textControlElement)
         return;
     CheckedPtr textControl = dynamicDowncast<RenderTextControl>(textControlElement->renderer());
-    CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
-    if (!textControl || !box)
+    if (!textControl)
         return;
 
     if (&element == textControlElement->innerTextElement()) {
@@ -406,6 +425,15 @@ bool RenderTreeUpdater::ElementState::menuListSelectStateIsCurrent(const RenderM
     return menuList.m_selectState == menuListSelectState(menuList.selectElement());
 }
 
+bool RenderTreeUpdater::ElementState::hasCurrentShadowPartRenderers(const RenderSlider& slider)
+{
+    Ref input = slider.element();
+    auto rendererOf = [](Element* part) {
+        return part ? part->renderBox() : nullptr;
+    };
+    return slider.thumbRenderer() == rendererOf(input->sliderThumbElement()) && slider.trackRenderer() == rendererOf(input->sliderTrackElement());
+}
+
 bool RenderTreeUpdater::ElementState::hasCurrentShadowPartRenderers(const RenderTextControl& textControl)
 {
     Ref element = textControl.textFormControlElement();
@@ -524,6 +552,34 @@ void RenderTreeUpdater::ElementState::updateTextControlInnerText(const Element& 
         return;
     innerText.setScreenCaptureProtection(inputElement->requiresLayerForScreenCaptureProtection(), inputElement->shouldHideFromScreenCapture());
     innerText.setIsInStrongPasswordField(inputElement->hasAutofillStrongPasswordButton());
+}
+
+void RenderTreeUpdater::ElementState::updateSlider(const Element& element, RenderSlider& slider)
+{
+    Ref input = downcast<HTMLInputElement>(element);
+    // After a type change the renderer is replaced in the same update.
+    if (!input->isRangeControl())
+        return;
+    StepRange stepRange(input->createStepRange(AnyStepHandling::Reject));
+    auto value = parseToDecimalForNumberType(input->value(), stepRange.defaultValue());
+
+    RefPtr dataList = input->dataList();
+    Vector<double> dataListValues;
+    if (dataList) {
+        for (Ref option : dataList->suggestions()) {
+            if (auto optionValue = input->listOptionValueAsDouble(option))
+                dataListValues.append(*optionValue);
+        }
+    }
+
+    slider.setValues({
+        .minimum = input->minimum(),
+        .maximum = input->maximum(),
+        .value = input->valueAsNumber(),
+        .thumbPosition = stepRange.proportionFromValue(stepRange.clampValue(value)).toDouble(),
+        .hasDataList = !!dataList,
+        .dataListValues = WTF::move(dataListValues),
+    });
 }
 
 void RenderTreeUpdater::ElementState::updateTextArea(const Element& element, RenderTextControlMultiLine& textArea)

@@ -33,29 +33,19 @@
 #include "RenderSliderContainer.h"
 
 #include "ContainerNodeInlines.h"
-#include "Decimal.h"
-#include "HTMLInputElement.h"
-#include "HTMLParserIdioms.h"
+#include "RenderAncestorIterator.h"
 #include "RenderBoxInlines.h"
 #include "RenderObjectInlines.h"
 #include "RenderSlider.h"
 #include "RenderTheme.h"
-#include "ShadowRoot.h"
+#include "RenderTreeUpdaterElementState.h"
 #include "SliderThumbElement.h"
-#include "StepRange.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderSliderContainer);
-
-inline static Decimal sliderPosition(HTMLInputElement& element)
-{
-    const StepRange stepRange(element.createStepRange(AnyStepHandling::Reject));
-    const Decimal oldValue = parseToDecimalForNumberType(element.value().get(), stepRange.defaultValue());
-    return stepRange.proportionFromValue(stepRange.clampValue(oldValue));
-}
 
 RenderSliderContainer::RenderSliderContainer(SliderContainerElement& element, UniqueRef<Style::ComputedStyle>&& style)
     : RenderFlexibleBox(Type::SliderContainer, element, WTF::move(style))
@@ -71,12 +61,10 @@ NODELETE bool RenderSliderContainer::hasVerticalAppearance(const Style::Computed
 
 RenderBox::LogicalExtentComputedValues RenderSliderContainer::computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const
 {
-    ASSERT(element()->shadowHost());
-    Ref input = downcast<HTMLInputElement>(*element()->shadowHost());
-    CheckedRef inputRenderer = *input->renderer();
-    bool isVertical = hasVerticalAppearance(inputRenderer->style());
+    CheckedPtr slider = ancestorsOfType<RenderSlider>(*this).first();
+    bool isVertical = slider && hasVerticalAppearance(slider->style());
 
-    if (inputRenderer->isRenderSlider() && !isVertical && input->hasDataList()) {
+    if (slider && !isVertical && theme().hasListButton(*slider)) {
         int offsetFromCenter = theme().sliderTickOffsetFromTrackCenter();
         LayoutUnit trackHeight;
         if (offsetFromCenter < 0)
@@ -98,12 +86,16 @@ RenderBox::LogicalExtentComputedValues RenderSliderContainer::computeLogicalHeig
 
 void RenderSliderContainer::layout()
 {
-    ASSERT(element()->shadowHost());
-    Ref input = downcast<HTMLInputElement>(*element()->shadowHost());
-    bool isVertical = hasVerticalAppearance(input->renderer()->style());
+    CheckedPtr slider = ancestorsOfType<RenderSlider>(*this).first();
+    if (!slider) {
+        RenderFlexibleBox::layout();
+        return;
+    }
+    ASSERT(RenderTreeUpdater::ElementState::hasCurrentShadowPartRenderers(*slider));
+    bool isVertical = hasVerticalAppearance(slider->style());
 
-    CheckedPtr thumb = input->sliderThumbElement() ? input->sliderThumbElement()->renderBox() : nullptr;
-    CheckedPtr track = input->sliderTrackElement() ? input->sliderTrackElement()->renderBox() : nullptr;
+    CheckedPtr thumb = slider->thumbRenderer();
+    CheckedPtr track = slider->trackRenderer();
     // Force a layout to reset the position of the thumb so the code below doesn't move the thumb to the wrong place.
     // FIXME: Make a custom Render class for the track and move the thumb positioning code there.
     if (track)
@@ -115,7 +107,7 @@ void RenderSliderContainer::layout()
     if (!thumb || !track)
         return;
 
-    double percentageOffset = sliderPosition(input).toDouble();
+    double percentageOffset = slider->values().thumbPosition;
     LayoutUnit availableExtent = isVertical ? track->contentBoxHeight() : track->contentBoxWidth();
     availableExtent -= isVertical ? thumb->borderBoxHeight() : thumb->borderBoxWidth();
     LayoutUnit offset { percentageOffset * availableExtent };

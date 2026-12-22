@@ -133,7 +133,7 @@ public:
     StepRange createStepRange(AnyStepHandling) const;
 
     std::optional<Decimal> findClosestTickMarkValue(const Decimal&);
-    std::optional<double> listOptionValueAsDouble(const HTMLOptionElement&);
+    std::optional<double> listOptionValueAsDouble(const HTMLOptionElement&) const;
 
     NODELETE bool isPresentingAttachedView() const;
 

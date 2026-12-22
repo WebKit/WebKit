@@ -47,6 +47,7 @@ class RenderMeter;
 class RenderProgress;
 class RenderTableCell;
 class RenderTableCol;
+class RenderSlider;
 class RenderTextControl;
 class RenderTextControlMultiLine;
 class RenderTextControlInnerBlock;
@@ -69,11 +70,13 @@ public:
     static bool listBoxSelectStateIsCurrent(const RenderListBox&);
     static bool menuListSelectStateIsCurrent(const RenderMenuList&);
     static bool hasCurrentShadowPartRenderers(const RenderTextControl&);
+    static bool hasCurrentShadowPartRenderers(const RenderSlider&);
 #endif
 
 private:
     static void updateTextField(const Element&, RenderTextControlSingleLine&);
     static void updateTextControlInnerText(const Element&, RenderTextControlInnerBlock&);
+    static void updateSlider(const Element&, RenderSlider&);
     static void updateTextArea(const Element&, RenderTextControlMultiLine&);
     static void updateListBox(const Element&, RenderListBox&);
     static void updateMenuList(const Element&, RenderMenuList&);

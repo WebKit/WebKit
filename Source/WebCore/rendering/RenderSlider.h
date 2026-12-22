@@ -39,7 +39,25 @@ public:
 
     bool canHaveGeneratedChildren() const override { return false; }
 
+    struct Values {
+        double minimum { 0 };
+        double maximum { 0 };
+        double value { 0 };
+        double thumbPosition { 0 };
+        bool hasDataList { false };
+        Vector<double> dataListValues;
+
+        bool operator==(const Values&) const = default;
+    };
+    const Values& values() const { return m_values; }
+    void setValues(Values&&);
+
     double valueRatio() const;
+
+    RenderBox* thumbRenderer() const;
+    RenderBox* trackRenderer() const;
+    void setThumbRenderer(RenderBox&);
+    void setTrackRenderer(RenderBox&);
 
 private:
     ASCIILiteral renderName() const override { return "RenderSlider"_s; }
@@ -48,6 +66,10 @@ private:
     std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthContributions() override;
 
     bool isFlexibleBoxImpl() const override { return true; }
+
+    Values m_values;
+    SingleThreadWeakPtr<RenderBox> m_thumbRenderer;
+    SingleThreadWeakPtr<RenderBox> m_trackRenderer;
 };
 
 } // namespace WebCore

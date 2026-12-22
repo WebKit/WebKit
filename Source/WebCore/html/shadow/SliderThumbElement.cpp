@@ -87,11 +87,8 @@ SliderThumbElement::SliderThumbElement(Document& document)
 
 void SliderThumbElement::setPositionFromValue()
 {
-    // Since the code to calculate position is in the RenderSliderThumb layout
-    // path, we don't actually update the value here. Instead, we poke at the
-    // renderer directly to trigger layout.
-    if (CheckedPtr renderer = this->renderer())
-        renderer->setNeedsLayout();
+    if (RefPtr input = hostInput())
+        input->invalidateRendererState();
 }
 
 bool SliderThumbElement::isDisabledFormControl() const
@@ -186,9 +183,8 @@ void SliderThumbElement::setPositionFromPoint(const LayoutPoint& absolutePoint)
         auto writingMode = renderer->writingMode();
         if (writingMode.isBlockFlipped() && !writingMode.isHorizontal())
             inputRenderer->repaint();
-
-        renderer->setNeedsLayout();
     }
+    input->invalidateRendererState();
 }
 
 void SliderThumbElement::startDragging()

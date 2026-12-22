@@ -36,6 +36,7 @@
 #include "RenderElementStyleInlines.h"
 #include "RenderElementInlines.h"
 #include "RenderLayer.h"
+#include "RenderObjectInlines.h"
 #include "RenderTheme.h"
 #include "RenderView.h"
 #include "ShadowRoot.h"
@@ -97,17 +98,46 @@ std::pair<LayoutUnit, LayoutUnit> RenderSlider::computeIntrinsicLogicalWidthCont
     return computeIntrinsicLogicalWidths();
 }
 
+void RenderSlider::setValues(Values&& values)
+{
+    if (m_values == values)
+        return;
+    bool dataListChanged = m_values.hasDataList != values.hasDataList || m_values.dataListValues != values.dataListValues;
+    m_values = WTF::move(values);
+
+    if (!parent())
+        return;
+    if (CheckedPtr thumbRenderer = this->thumbRenderer())
+        thumbRenderer->setNeedsLayout();
+    if (CheckedPtr trackRenderer = this->trackRenderer(); trackRenderer && dataListChanged)
+        trackRenderer->setNeedsLayout();
+}
+
 double RenderSlider::valueRatio() const
 {
-    Ref element = this->element();
-
-    auto min = element->minimum();
-    auto max = element->maximum();
-    auto value = element->valueAsNumber();
-
-    if (max <= min)
+    if (m_values.maximum <= m_values.minimum)
         return 0;
-    return (value - min) / (max - min);
+    return (m_values.value - m_values.minimum) / (m_values.maximum - m_values.minimum);
+}
+
+RenderBox* RenderSlider::thumbRenderer() const
+{
+    return m_thumbRenderer.get();
+}
+
+RenderBox* RenderSlider::trackRenderer() const
+{
+    return m_trackRenderer.get();
+}
+
+void RenderSlider::setThumbRenderer(RenderBox& renderer)
+{
+    m_thumbRenderer = renderer;
+}
+
+void RenderSlider::setTrackRenderer(RenderBox& renderer)
+{
+    m_trackRenderer = renderer;
 }
 
 } // namespace WebCore
