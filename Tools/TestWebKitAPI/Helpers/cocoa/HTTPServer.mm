@@ -335,7 +335,8 @@ const char* HTTPServer::scheme() const
         scheme = "http";
         break;
     case Protocol::Https:
-    case Protocol::HttpsWithLegacyTLS:
+    case Protocol::HttpsWithTLS10:
+    case Protocol::HttpsWith3DES:
     case Protocol::Http2Raw:
     case Protocol::Http2:
     case Protocol::Http3:

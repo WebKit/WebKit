@@ -53,7 +53,8 @@ public:
     enum class Protocol : uint8_t {
         Http,
         Https,
-        HttpsWithLegacyTLS,
+        HttpsWithTLS10,
+        HttpsWith3DES,
         Http2Raw,
         Http2,
         Http3,

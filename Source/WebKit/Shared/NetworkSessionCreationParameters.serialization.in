@@ -122,7 +122,6 @@ enum class WebKit::AllowsCellularAccess : bool;
     String resourceMonitorThrottlerDirectory;
     WebKit::SandboxExtensionHandle resourceMonitorThrottlerDirectoryExtensionHandle;
 #endif
-    bool isLegacyTLSAllowed;
 #if HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
     String webContentRestrictionsConfigurationFile;
     WebKit::SandboxExtensionHandle webContentRestrictionsConfigurationExtensionHandle;

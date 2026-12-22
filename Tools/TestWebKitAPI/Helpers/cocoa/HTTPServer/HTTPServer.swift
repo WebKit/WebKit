@@ -203,8 +203,11 @@ public struct HTTPServer: ~Copyable {
         /// The HTTPS protocol.
         case https
 
-        /// The HTTPS protocol, using a legacy version of TLS.
-        case httpsWithLegacyTLS
+        /// The HTTPS protocol, restricted to TLS 1.0.
+        case httpsWithTLS10
+
+        /// The HTTPS protocol, restricted to a 3DES cipher suite.
+        case httpsWith3DES
 
         /// The HTTP2 protocol without framing, using raw bytes instead.
         case http2Raw
@@ -366,7 +369,7 @@ public struct HTTPServer: ~Copyable {
 extension HTTPServer.`Protocol` {
     fileprivate var scheme: String {
         switch self {
-        case .https, .httpsWithLegacyTLS, .http2Raw, .http2, .http3: "https"
+        case .https, .httpsWithTLS10, .httpsWith3DES, .http2Raw, .http2, .http3: "https"
         case .http, .httpsProxy, .httpsProxyWithAuthentication, .http2Proxy: "http"
         }
     }
@@ -374,14 +377,14 @@ extension HTTPServer.`Protocol` {
     fileprivate var recordsRequests: Bool {
         switch self {
         case .http2, .http3, .http2Proxy: true
-        case .http, .https, .httpsWithLegacyTLS, .http2Raw, .httpsProxy, .httpsProxyWithAuthentication: false
+        case .http, .https, .httpsWithTLS10, .httpsWith3DES, .http2Raw, .httpsProxy, .httpsProxyWithAuthentication: false
         }
     }
 
     fileprivate var usesHTTPMessaging: Bool {
         switch self {
         case .http2, .http3, .http2Proxy: true
-        case .http, .https, .httpsWithLegacyTLS, .http2Raw, .httpsProxy, .httpsProxyWithAuthentication: false
+        case .http, .https, .httpsWithTLS10, .httpsWith3DES, .http2Raw, .httpsProxy, .httpsProxyWithAuthentication: false
         }
     }
 }
@@ -403,7 +406,8 @@ extension HTTPServerCore.`Protocol` {
             switch `protocol` {
             case .http: .http
             case .https: .https
-            case .httpsWithLegacyTLS: .httpsWithLegacyTLS
+            case .httpsWithTLS10: .httpsWithTLS10
+            case .httpsWith3DES: .httpsWith3DES
             case .http2Raw: .http2Raw
             case .http2: .http2
             case .http3: .http3

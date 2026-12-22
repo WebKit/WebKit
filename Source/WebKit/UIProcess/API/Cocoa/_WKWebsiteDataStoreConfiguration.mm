@@ -799,12 +799,11 @@ NODELETE static WebKit::UnifiedOriginStorageLevel toUnifiedOriginStorageLevel(_W
 
 - (BOOL)legacyTLSEnabled
 {
-    return _configuration->legacyTLSEnabled();
+    return NO;
 }
 
 - (void)setLegacyTLSEnabled:(BOOL)enable
 {
-    _configuration->setLegacyTLSEnabled(enable);
 }
 
 - (NSDictionary *)proxyConfiguration

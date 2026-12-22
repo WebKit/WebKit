@@ -120,16 +120,6 @@
 #endif
 
 // FIXME: Move this to PlatformHave.h.
-#if !PLATFORM(APPLETV) && !PLATFORM(MACCATALYST) && !PLATFORM(WATCHOS)
-#define HAVE_SSL 1
-#endif
-
-// FIXME: Move this to PlatformHave.h.
 #if PLATFORM(IOS_FAMILY)
 #define HAVE_UIWEBVIEW 1
-#endif
-
-// FIXME: Move this to PlatformHave.h.
-#if PLATFORM(MAC) || PLATFORM(IOS_FAMILY)
-#define HAVE_TLS_VERSION_DURING_CHALLENGE 1
 #endif

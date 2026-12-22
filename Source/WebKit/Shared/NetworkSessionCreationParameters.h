@@ -149,11 +149,6 @@ struct NetworkSessionCreationParameters {
     String resourceMonitorThrottlerDirectory;
     SandboxExtension::Handle resourceMonitorThrottlerDirectoryExtensionHandle;
 #endif
-#if ENABLE(TLS_1_2_DEFAULT_MINIMUM)
-    bool isLegacyTLSAllowed { false };
-#else
-    bool isLegacyTLSAllowed { true };
-#endif
 #if HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
     String webContentRestrictionsConfigurationFile;
     SandboxExtension::Handle webContentRestrictionsConfigurationExtensionHandle;

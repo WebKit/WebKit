@@ -1236,15 +1236,15 @@ void NavigationState::NavigationClient::shouldAllowLegacyTLS(WebPageProxy& page,
 {
     RefPtr navigationState = m_navigationState.get();
     if (!navigationState)
-        return completionHandler(page.websiteDataStore().configuration().legacyTLSEnabled());
+        return completionHandler(false);
 
     if (!navigationState->m_navigationDelegateMethods.webViewAuthenticationChallengeShouldAllowLegacyTLS
         && !navigationState->m_navigationDelegateMethods.webViewAuthenticationChallengeShouldAllowDeprecatedTLS)
-        return completionHandler(page.websiteDataStore().configuration().legacyTLSEnabled());
+        return completionHandler(false);
 
     auto navigationDelegate = navigationState->navigationDelegate();
     if (!navigationDelegate)
-        return completionHandler(page.websiteDataStore().configuration().legacyTLSEnabled());
+        return completionHandler(false);
 
     if (navigationState->m_navigationDelegateMethods.webViewAuthenticationChallengeShouldAllowDeprecatedTLS) {
         auto checker = CompletionHandlerCallChecker::create(navigationDelegate.get(), @selector(webView:authenticationChallenge:shouldAllowDeprecatedTLS:));

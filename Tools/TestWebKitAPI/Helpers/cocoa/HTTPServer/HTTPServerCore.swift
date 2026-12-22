@@ -39,7 +39,8 @@ final class HTTPServerCore {
     enum `Protocol`: Sendable {
         case http
         case https
-        case httpsWithLegacyTLS
+        case httpsWithTLS10
+        case httpsWith3DES
         case http2Raw
         case http2
         case http3
@@ -348,7 +349,7 @@ extension HTTPServerCore {
         case .http:
             return .tcp
 
-        case .https, .httpsWithLegacyTLS, .http2Raw:
+        case .https, .httpsWithTLS10, .httpsWith3DES, .http2Raw:
             return NWParameters(tls: tls())
 
         case .httpsProxy, .httpsProxyWithAuthentication:
@@ -443,11 +444,15 @@ extension HTTPServerCore {
         // swift-format-ignore: NeverForceUnwrap
         sec_protocol_options_set_local_identity(securityOptions, sec_identity_create(identity)!)
 
-        if `protocol` == .httpsWithLegacyTLS {
-            #if ENABLE_TLS_1_2_DEFAULT_MINIMUM
+        if `protocol` == .httpsWithTLS10 {
             sec_protocol_options_set_min_tls_protocol_version(securityOptions, .TLSv10)
-            #endif
             sec_protocol_options_set_max_tls_protocol_version(securityOptions, .TLSv10)
+        }
+
+        if `protocol` == .httpsWith3DES {
+            sec_protocol_options_set_max_tls_protocol_version(securityOptions, .TLSv12)
+            sec_protocol_options_append_tls_ciphersuite(securityOptions, .ECDHE_RSA_WITH_3DES_EDE_CBC_SHA)
+            sec_protocol_options_append_tls_ciphersuite(securityOptions, .RSA_WITH_3DES_EDE_CBC_SHA)
         }
 
         if let verifier {

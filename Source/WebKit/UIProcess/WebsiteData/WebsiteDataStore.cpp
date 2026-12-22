@@ -2588,7 +2588,6 @@ WebsiteDataStoreParameters WebsiteDataStore::parameters()
     networkSessionParameters.resourceMonitorThrottlerDirectory = WTF::move(resourceMonitorThrottlerDirectory);
     networkSessionParameters.resourceMonitorThrottlerDirectoryExtensionHandle = WTF::move(resourceMonitorThrottlerDirectoryExtensionHandle);
 #endif
-    networkSessionParameters.isLegacyTLSAllowed = m_configuration->legacyTLSEnabled();
 
 #if HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
     networkSessionParameters.webContentRestrictionsConfigurationFile = WTF::move(webContentRestrictionsConfigurationFile);

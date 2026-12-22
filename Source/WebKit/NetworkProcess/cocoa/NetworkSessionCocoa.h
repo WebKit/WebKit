@@ -186,7 +186,6 @@ public:
 
     void applyProxyConfigurationToNWParametersForWebTransport(nw_parameters_t);
     bool proxyConfigurationRequiresTCPProtocols() const;
-    bool isLegacyTLSAllowed() const { return m_isLegacyTLSAllowed; }
 
     static bool allowsLegacyCookieAccessFromFileURL(const WebCore::ResourceRequest&);
 
@@ -250,7 +249,6 @@ private:
     bool m_fastServerTrustEvaluationEnabled { false };
     String m_dataConnectionServiceType;
     bool m_preventsSystemHTTPProxyAuthentication { false };
-    bool m_isLegacyTLSAllowed { false };
 #if HAVE(AD_ATTRIBUTION_KIT_PRIVATE_BROWSING)
     Markable<WTF::UUID> m_donatedEphemeralImpressionSessionID;
 #endif

@@ -581,8 +581,10 @@ static NegotiatedLegacyTLS checkForLegacyTLS(NSURLSessionTaskTransactionMetrics 
 {
     auto tlsVersion = (tls_protocol_version_t)metrics.negotiatedTLSProtocolVersion.unsignedShortValue;
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    if (tlsVersion == tls_protocol_version_TLSv10 || tlsVersion == tls_protocol_version_TLSv11)
+    if (tlsVersion == tls_protocol_version_TLSv10 || tlsVersion == tls_protocol_version_TLSv11) {
+        ASSERT_NOT_REACHED();
         return NegotiatedLegacyTLS::Yes;
+    }
 ALLOW_DEPRECATED_DECLARATIONS_END
 
     switch (metrics.negotiatedTLSCipherSuite.unsignedShortValue) {
@@ -631,8 +633,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         sessionCocoa->setClientAuditToken(challenge);
 
         negotiatedLegacyTLS = checkForLegacyTLS(task._incompleteTaskMetrics.transactionMetrics.lastObject);
-        if (negotiatedLegacyTLS == NegotiatedLegacyTLS::Yes && task._preconnect)
+#if ENABLE(TLS_1_2_DEFAULT_MINIMUM)
+        ASSERT(negotiatedLegacyTLS == NegotiatedLegacyTLS::No);
+#endif
+        if (negotiatedLegacyTLS == NegotiatedLegacyTLS::Yes) {
+            if (task._preconnect)
+                return completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge, nil);
             return completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge, nil);
+        }
 
         // Handle server trust evaluation at platform-level if requested, for performance reasons and to use ATS defaults.
         if (sessionCocoa->fastServerTrustEvaluationEnabled() && negotiatedLegacyTLS == NegotiatedLegacyTLS::No) {
@@ -921,6 +929,7 @@ static NSDictionary<NSString *, id> *extractResolutionReport(NSError *error)
         }
 
         negotiatedLegacyTLS = checkForLegacyTLS(metrics.get());
+        ASSERT(negotiatedLegacyTLS == NegotiatedLegacyTLS::No);
 
         // Avoid MIME type sniffing if the response comes back as 304 Not Modified.
         RetainPtr httpResponse = dynamic_objc_cast<NSHTTPURLResponse>(response);
@@ -1159,7 +1168,6 @@ NetworkSessionCocoa::NetworkSessionCocoa(const NetworkSessionCreationParameters&
     , m_fastServerTrustEvaluationEnabled(parameters.fastServerTrustEvaluationEnabled)
     , m_dataConnectionServiceType(parameters.dataConnectionServiceType)
     , m_preventsSystemHTTPProxyAuthentication(parameters.preventsSystemHTTPProxyAuthentication)
-    , m_isLegacyTLSAllowed(parameters.isLegacyTLSAllowed)
 {
     ASSERT(hasProcessPrivilege(ProcessPrivilege::CanAccessRawCookies));
 
@@ -1261,13 +1269,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     cookieStorage.get()._overrideSessionCookieAcceptPolicy = YES;
 
-#if ENABLE(TLS_1_2_DEFAULT_MINIMUM)
-    if (m_isLegacyTLSAllowed) {
-ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-        configuration.get().TLSMinimumSupportedProtocolVersion = tls_protocol_version_TLSv10;
-ALLOW_DEPRECATED_DECLARATIONS_END
-    } else
-        configuration.get().TLSMinimumSupportedProtocolVersion = tls_protocol_version_TLSv12;
+#if !ENABLE(TLS_1_2_DEFAULT_MINIMUM)
+    configuration.get().TLSMinimumSupportedProtocolVersion = tls_protocol_version_TLSv12;
 #endif
 
     // Before the sessions exist, so that they get created with the proxies, rather than replaced.
@@ -1353,11 +1356,8 @@ SessionWrapper& SessionSet::initializeEphemeralStatelessSessionIfNeeded(Navigati
     configuration.get().allowsCellularAccess = existingConfiguration.get().allowsCellularAccess;
     configuration.get().connectionProxyDictionary = existingConfiguration.get().connectionProxyDictionary;
 
-#if ENABLE(TLS_1_2_DEFAULT_MINIMUM)
-    if (session.isLegacyTLSAllowed())
-        configuration.get().TLSMinimumSupportedProtocolVersion = existingConfiguration.get().TLSMinimumSupportedProtocolVersion;
-    else
-        configuration.get().TLSMinimumSupportedProtocolVersion = tls_protocol_version_TLSv12;
+#if !ENABLE(TLS_1_2_DEFAULT_MINIMUM)
+    configuration.get().TLSMinimumSupportedProtocolVersion = tls_protocol_version_TLSv12;
 #endif
 
     configuration.get()._shouldSkipPreferredClientCertificateLookup = YES;

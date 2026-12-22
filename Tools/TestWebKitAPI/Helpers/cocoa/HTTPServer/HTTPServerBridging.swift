@@ -130,7 +130,8 @@ extension HTTPServerCore.`Protocol` {
             switch `protocol` {
             case .HTTP: .http
             case .HTTPS: .https
-            case .httpsWithLegacyTLS: .httpsWithLegacyTLS
+            case .httpsWithTLS10: .httpsWithTLS10
+            case .httpsWith3DES: .httpsWith3DES
             case .http2Raw: .http2Raw
             case .HTTP2: .http2
             case .HTTP3: .http3

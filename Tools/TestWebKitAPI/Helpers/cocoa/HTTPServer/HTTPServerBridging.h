@@ -32,7 +32,8 @@
 typedef NS_ENUM(uint8_t, HTTPServerProtocolBridge) {
     HTTPServerProtocolBridgeHTTP = 0,
     HTTPServerProtocolBridgeHTTPS,
-    HTTPServerProtocolBridgeHTTPSWithLegacyTLS,
+    HTTPServerProtocolBridgeHTTPSWithTLS10,
+    HTTPServerProtocolBridgeHTTPSWith3DES,
     HTTPServerProtocolBridgeHTTP2Raw,
     HTTPServerProtocolBridgeHTTP2,
     HTTPServerProtocolBridgeHTTP3,
