@@ -95,7 +95,11 @@ class StatusBubble(View):
         bubble['url'] = 'https://{}/#/builders/{}/builds/{}'.format(config.BUILDBOT_SERVER_HOST, build.builder_id, build.number)
         builder_full_name = build.builder_name.replace('-', ' ')
 
-        if build.result is None:  # In-progress build
+        if is_parent_build and build.result in [None, Buildbot.RETRY]:
+            # A tester queue is only triggered once its builder queue finishes building, so the tester is still waiting.
+            bubble['state'] = 'started'
+            bubble['details_message'] = 'Waiting for {} build to finish. Recent messages:'.format(Buildbot.get_parent_queue(queue)) + self._steps_messages_from_multiple_builds(builds)
+        elif build.result is None:  # In-progress build
             if self._does_build_contains_any_failed_step(build):
                 bubble['state'] = 'provisional-fail'
             else:

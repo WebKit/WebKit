@@ -338,7 +338,6 @@ class GitHubEWS(GitHub):
             name = StatusBubble.BUILDER_ICON + ' ' + name
 
         builds, is_parent_build = StatusBubble().get_all_builds_for_queue(change, queue, Buildbot.get_parent_queue(queue))
-        # FIXME: Handle parent build case
         build = None
         if builds:
             build = builds[0]
@@ -363,7 +362,11 @@ class GitHubEWS(GitHub):
 
         url = 'https://{}/#/builders/{}/builds/{}'.format(config.BUILDBOT_SERVER_HOST, build.builder_id, build.number)
 
-        if build.result is None:
+        if is_parent_build and build.result in [None, Buildbot.RETRY]:
+            # A tester queue is only triggered once its builder queue finishes building, so the tester is still waiting.
+            icon = GitHubEWS.ICON_BUILD_WAITING
+            hover_over_text = 'Waiting for {} build to finish. Recent messages:'.format(Buildbot.get_parent_queue(queue)) + self._steps_messages(build)
+        elif build.result is None:
             if self._does_build_contains_any_failed_step(build):
                 icon = GitHubEWS.ICON_BUILD_ONGOING_WITH_FAILURES
             else:
