@@ -31,6 +31,12 @@
 #import "CommandBuffer.h"
 #import "HardwareCapabilities.h"
 #import "PresentationContext.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "CxxBridging.h"
+#import "CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 #import <cstring>
 #import <dlfcn.h>
 #import <wtf/BlockPtr.h>
@@ -255,15 +261,27 @@ void Instance::requestAdapter(const WebGPU::RequestAdapterOptions& options, Comp
 
     // FIXME: Deal with options.compatibleSurface.
 
-    auto sortedDevices = WebGPU::Metal::sortedDevices(devices, options.powerPreference);
-
     // There is no fallback adapter.
-    if (options.forceFallbackAdapter || !sortedDevices || !sortedDevices.count || !sortedDevices[0]) {
+    if (options.forceFallbackAdapter || !devices || !devices.count) {
         callback(nullptr);
         return;
     }
 
-    auto device = sortedDevices[0];
+    id<MTLDevice> device = nil;
+#if ENABLE(WEBGPU_SWIFT)
+    if (isWebGPUSwiftEnabled())
+        device = WebGPU::instanceSelectPreferredDevice(devices, options.powerPreference.has_value(), options.powerPreference.value_or(WebGPU::PowerPreference::LowPower));
+    else
+#endif
+    {
+        auto sortedDevices = WebGPU::Metal::sortedDevices(devices, options.powerPreference);
+        device = (sortedDevices && sortedDevices.count) ? sortedDevices[0] : nil;
+    }
+
+    if (!device) {
+        callback(nullptr);
+        return;
+    }
 
     // The device does not support WebGPU.
     auto deviceCapabilities = hardwareCapabilities(device);
@@ -273,7 +291,7 @@ void Instance::requestAdapter(const WebGPU::RequestAdapterOptions& options, Comp
     }
 
     // FIXME: this should be asynchronous
-    callback(Adapter::create(sortedDevices[0], *this, options.xrCompatible, WTF::move(*deviceCapabilities)));
+    callback(Adapter::create(device, *this, options.xrCompatible, WTF::move(*deviceCapabilities)));
 }
 
 void Instance::retainDevice(Device& device, id<MTLCommandBuffer> commandBuffer)
@@ -320,6 +338,12 @@ namespace WebGPU {
 
 RefPtr<Instance> createInstance(InstanceDescriptor&& descriptor)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (descriptor.useSwift)
+        Metal::setWebGPUSwiftEnabled(*descriptor.useSwift);
+    else
+        Metal::isWebGPUSwiftEnabled();
+#endif
     return Metal::Instance::create(WTF::move(descriptor));
 }
 
