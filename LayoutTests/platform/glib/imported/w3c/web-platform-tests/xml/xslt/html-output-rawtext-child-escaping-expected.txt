@@ -1,0 +1,11 @@
+
+FAIL transformToFragment escapes text under <p> inside <iframe> assert_equals: escaped script text inside <iframe><p> must not execute expected (undefined) undefined but got (boolean) true
+FAIL transformToDocument (indent=yes) escapes text under <p> inside <iframe> assert_equals: no <script> element should escape <iframe> expected null but got Element node <script id="injected">window.xssExecuted = true;</script>
+FAIL transformToDocument (indent=no) escapes text under <p> inside <iframe> assert_equals: no <script> element should escape <iframe> expected null but got Element node <script id="injected">window.xssExecuted = true;</script>
+FAIL transformToDocument escapes text under nested non-raw descendant of <iframe> assert_equals: escaped closing tag under <iframe><div><p> must not break out of <iframe> expected null but got Element node <span id="injected">bad</span>
+FAIL transformToDocument escapes text under nested non-raw descendant of <noframes> assert_equals: escaped closing tag under <noframes><div><p> must not break out of <noframes> expected null but got Element node <span id="injected">bad</span>
+FAIL transformToDocument escapes text under nested non-raw descendant of <noembed> assert_equals: escaped closing tag under <noembed><div><p> must not break out of <noembed> expected null but got Element node <span id="injected">bad</span>
+FAIL transformToDocument escapes text under nested non-raw descendant of <style> assert_equals: escaped closing tag under <style><div><p> must not break out of <style> expected null but got Element node <span id="injected">bad</span>
+FAIL transformToDocument escapes text under nested non-raw descendant of <xmp> assert_equals: escaped closing tag under <xmp><div><p> must not break out of <xmp> expected null but got Element node <span id="injected">bad</span>
+FAIL direct text children of raw-text elements remain unescaped before and after non-raw children assert_true: direct text sibling after non-raw child inside <iframe> stays unescaped expected true got false
+

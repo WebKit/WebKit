@@ -1,0 +1,11 @@
+
+PASS transformToFragment escapes text under <p> inside <iframe>
+PASS transformToDocument (indent=yes) escapes text under <p> inside <iframe>
+PASS transformToDocument (indent=no) escapes text under <p> inside <iframe>
+PASS transformToDocument escapes text under nested non-raw descendant of <iframe>
+PASS transformToDocument escapes text under nested non-raw descendant of <noframes>
+PASS transformToDocument escapes text under nested non-raw descendant of <noembed>
+PASS transformToDocument escapes text under nested non-raw descendant of <style>
+PASS transformToDocument escapes text under nested non-raw descendant of <xmp>
+FAIL direct text children of raw-text elements remain unescaped before and after non-raw children assert_true: direct text sibling after non-raw child inside <iframe> stays unescaped expected true got false
+

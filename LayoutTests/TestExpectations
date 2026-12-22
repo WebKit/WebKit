@@ -8568,6 +8568,12 @@ imported/w3c/web-platform-tests/xml/xslt/encoding-single-chunk.html [ ImageOnlyF
 imported/w3c/web-platform-tests/xml/xslt/xslt-attribute-double-free-crash.html [ Skip ]
 imported/w3c/web-platform-tests/xml/xslt/xslt-type-confusion-crash.html [ Skip ]
 
+# Crash inside libxslt on all ports (re-entrancy in xsl:number pattern cache).
+webkit.org/b/334627 imported/w3c/web-platform-tests/xml/xslt/xslt-number-pattern-cache-reentrancy-crash.html [ Skip ]
+
+# Crash inside libxslt (double free in xsltFreeTransformContext; segfault in xsltLoadStylesheetPI).
+webkit.org/b/334627 imported/w3c/web-platform-tests/xml/xslt/xslt-embedded-entity-crash.html [ Skip ]
+
 webkit.org/b/307602 imported/w3c/web-platform-tests/svg/text/reftests/rtl-text-path.html [ ImageOnlyFailure ]
 
 # VNE testing is flaky.

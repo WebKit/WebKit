@@ -1,0 +1,11 @@
+
+PASS transformToDocument as XML, svg script, appendChild
+PASS transformToDocument as XML, svg script, append importNode result
+PASS transformToDocument as XML, svg script, append adoptNode result
+PASS transformToDocument as XML, svg script, append cloneNode result
+PASS transformToDocument as XML, xhtml root, append importNode result
+PASS transformToDocument as XML, xhtml root, cloneNode then importNode
+PASS transformToDocument as XML, xhtml script, append importNode result
+PASS transformToDocument as XML, xhtml script, append adoptNode result
+PASS transformToDocument as XML, xhtml script, append cloneNode result
+
