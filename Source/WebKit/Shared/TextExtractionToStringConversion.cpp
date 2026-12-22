@@ -1283,6 +1283,7 @@ static std::pair<Vector<String>, String> recognizedClassesAndIdForItem(const Tex
 }
 
 static bool isUninformativeImage(const TextExtraction::Item&, const TextExtraction::Item& parent, const TextExtraction::Item* previousSibling, const TextExtractionAggregator&);
+static const TextExtraction::Item* firstChildToEmit(const TextExtraction::Item&, const TextExtractionAggregator&);
 
 static std::optional<std::pair<String, String>> recognizedDataAttributeForItem(const TextExtraction::Item& item, const TextExtractionAggregator& aggregator)
 {
@@ -1557,9 +1558,71 @@ static String quoteValue(const String& value, bool conditionalQuoting)
     return value;
 }
 
+static bool hasInteractiveRole(const TextExtraction::Item& item)
+{
+    static constexpr auto interactiveRoles = WTF::toArray({
+        "button"_s,
+        "link"_s,
+        "checkbox"_s,
+        "radio"_s,
+        "switch"_s,
+        "tab"_s,
+        "menuitem"_s,
+        "menuitemcheckbox"_s,
+        "menuitemradio"_s,
+        "option"_s,
+        "combobox"_s,
+        "slider"_s,
+        "spinbutton"_s,
+        "textbox"_s,
+        "searchbox"_s,
+    });
+
+    return std::ranges::any_of(interactiveRoles, [&](const auto& role) {
+        return equalLettersIgnoringASCIICase(item.accessibilityRole, role);
+    });
+}
+
+static bool roleIsImpliedByItemType(const TextExtraction::Item& item)
+{
+    auto& role = item.accessibilityRole;
+    return WTF::switchOn(item.data,
+        [&](TextExtraction::ContainerType type) {
+            switch (type) {
+            case TextExtraction::ContainerType::List:
+                return equalLettersIgnoringASCIICase(role, "list"_s);
+            case TextExtraction::ContainerType::ListItem:
+                return equalLettersIgnoringASCIICase(role, "listitem"_s);
+            case TextExtraction::ContainerType::Article:
+                return equalLettersIgnoringASCIICase(role, "article"_s);
+            case TextExtraction::ContainerType::Nav:
+                return equalLettersIgnoringASCIICase(role, "navigation"_s);
+            case TextExtraction::ContainerType::Button:
+                return equalLettersIgnoringASCIICase(role, "button"_s);
+            default:
+                return false;
+            }
+        },
+        [&](const TextExtraction::ImageItemData&) {
+            return equalLettersIgnoringASCIICase(role, "img"_s) || equalLettersIgnoringASCIICase(role, "image"_s);
+        },
+        [&](const TextExtraction::LinkItemData&) {
+            return equalLettersIgnoringASCIICase(role, "link"_s);
+        },
+        [&](const TextExtraction::FormData&) {
+            return equalLettersIgnoringASCIICase(role, "form"_s);
+        },
+        [&](const TextExtraction::TextFormControlData&) {
+            return equalLettersIgnoringASCIICase(role, "textbox"_s);
+        },
+        [](const auto&) {
+            return false;
+        });
+}
+
 static bool shouldEmitClickableToken(const TextExtraction::Item& item)
 {
-    return item.isVisuallyClickable && item.accessibilityRole != "button"_s && item.accessibilityRole != "link"_s;
+    return item.isVisuallyClickable && !hasInteractiveRole(item);
 }
 
 static bool shouldInlineSingleTextLabel(const TextExtraction::Item& item)
@@ -1618,13 +1681,26 @@ static TextExtractionParts partsForItem(const TextExtraction::Item& item, const 
         cachedParts.append(WTF::move(rect));
     }
 
-    if (!item.accessibilityRole.isEmpty()) {
+    if (!item.accessibilityRole.isEmpty() && !(streamlined && roleIsImpliedByItemType(item))) {
         auto role = makeString("role="_s, quoteValue(escapeString(item.accessibilityRole), streamlined));
         parts.append(role);
         cachedParts.append(WTF::move(role));
     }
 
-    if (!item.title.isEmpty()) {
+    StringView firstChildText;
+    if (streamlined) {
+        if (auto* firstChild = firstChildToEmit(item, aggregator)) {
+            if (auto* textData = std::get_if<TextExtraction::TextItemData>(&firstChild->data))
+                firstChildText = StringView { textData->content }.trim(isASCIIWhitespace);
+        }
+    }
+
+    auto isRedundantWithFirstChildText = [&](const String& value) {
+        return !firstChildText.isEmpty() && firstChildText.contains(value);
+    };
+
+    bool titleIsRedundant = streamlined && (equalIgnoringASCIICase(item.title, item.ariaAttributes.get("aria-label"_s)) || isRedundantWithFirstChildText(item.title));
+    if (!item.title.isEmpty() && !titleIsRedundant) {
         auto title = makeString("title="_s, quoteValue(redactedAndEscaped(aggregator, item.title), streamlined));
         parts.append(title);
         cachedParts.append(WTF::move(title));
@@ -1640,12 +1716,6 @@ static TextExtractionParts partsForItem(const TextExtraction::Item& item, const 
         }
     }
 
-    StringView firstChildText;
-    if (streamlined && !item.children.isEmpty()) {
-        if (auto* textData = std::get_if<TextExtraction::TextItemData>(&item.children[0].data))
-            firstChildText = textData->content;
-    }
-
     for (auto& key : sortedKeys(item.ariaAttributes)) {
         auto value = item.ariaAttributes.get(key);
         auto outputKey = streamlined && key.startsWith("aria-"_s) ? key.substring(5) : key;
@@ -1659,13 +1729,10 @@ static TextExtractionParts partsForItem(const TextExtraction::Item& item, const 
             continue;
         }
 
-        if (streamlined && outputKey == "label"_s) {
-            auto trimmed = firstChildText.trim(isASCIIWhitespace);
-            if (!trimmed.isEmpty() && trimmed.contains(value))
-                continue;
-        }
+        if (streamlined && outputKey == "label"_s && isRedundantWithFirstChildText(value))
+            continue;
 
-        auto token = makeString(outputKey, '=', quoteValue(redactedAndEscaped(aggregator, value), streamlined));
+        auto token = streamlined && value == "true"_s ? outputKey : makeString(outputKey, '=', quoteValue(redactedAndEscaped(aggregator, value), streamlined));
         parts.append(token);
         if (!streamlined || !isTransientAriaAttribute(outputKey))
             cachedParts.append(WTF::move(token));
@@ -2218,8 +2285,10 @@ static void addPartsForItem(const TextExtraction::Item& item, std::optional<Node
                 if (!imageData.completedSource.isEmpty() && aggregator.includeURLs())
                     appendBoth(makeString("src="_s, quoteValue(aggregator.stringForURL(imageData), streamlined)));
 
-                if (!imageData.altText.isEmpty())
-                    appendBoth(makeString("alt="_s, quoteValue(redactedAndEscaped(aggregator, imageData.altText), streamlined)));
+                auto& altText = imageData.altText;
+                bool altTextIsRedundant = streamlined && (equalIgnoringASCIICase(altText, item.ariaAttributes.get("aria-label"_s)) || equalIgnoringASCIICase(altText, item.title));
+                if (!altText.isEmpty() && !altTextIsRedundant)
+                    appendBoth(makeString("alt="_s, quoteValue(redactedAndEscaped(aggregator, altText), streamlined)));
 
                 if (shouldEmitClickableToken(item))
                     appendBoth("clickable"_s);
@@ -2295,7 +2364,8 @@ static bool isUninformativeImage(const TextExtraction::Item& item, const TextExt
     if (hasEmittedAriaAttribute || !item.clientAttributes.isEmpty())
         return false;
 
-    if (!item.classNames.isEmpty() || !item.idAttribute.isEmpty())
+    auto [classes, idValue] = recognizedClassesAndIdForItem(item);
+    if (!classes.isEmpty() || !idValue.isEmpty())
         return false;
 
     if (shouldEmitClickableToken(item))
@@ -2323,6 +2393,80 @@ static bool isUninformativeImage(const TextExtraction::Item& item, const TextExt
         || parentHasActionableRole;
 
     return parentIsActionable || !previousSibling || !previousSibling->hasData<TextExtraction::TextItemData>();
+}
+
+static bool imageRepeatsParentLabel(const TextExtraction::Item& item, const TextExtraction::Item& parent, const TextExtractionAggregator& aggregator)
+{
+    if (!aggregator.useTextTreeOutput())
+        return false;
+
+    auto* imageData = std::get_if<TextExtraction::ImageItemData>(&item.data);
+    if (!imageData || !item.children.isEmpty())
+        return false;
+
+    if (!imageData->completedSource.isEmpty() && aggregator.includeURLs())
+        return false;
+
+    if (!item.clientAttributes.isEmpty() || shouldEmitClickableToken(item))
+        return false;
+
+    if (!item.accessibilityRole.isEmpty() && !roleIsImpliedByItemType(item))
+        return false;
+
+    auto parentLabel = parent.ariaAttributes.get("aria-label"_s);
+    if (parentLabel.isEmpty())
+        parentLabel = parent.title;
+
+    if (parentLabel.isEmpty())
+        return false;
+
+    bool hasName = false;
+    auto isEmptyOrMatchesParentLabel = [&](const String& name) {
+        if (name.isEmpty())
+            return true;
+
+        hasName = true;
+        return equalIgnoringASCIICase(name, parentLabel);
+    };
+
+    if (!isEmptyOrMatchesParentLabel(imageData->altText) || !isEmptyOrMatchesParentLabel(item.title))
+        return false;
+
+    for (auto& [key, value] : item.ariaAttributes) {
+        if (value == "false"_s)
+            continue;
+
+        if (key != "aria-label"_s || !isEmptyOrMatchesParentLabel(value))
+            return false;
+    }
+
+    return hasName;
+}
+
+static bool shouldOmitChild(const TextExtraction::Item& child, const TextExtraction::Item& parent, const TextExtraction::Item* previousSibling, const TextExtractionAggregator& aggregator)
+{
+    return isUninformativeImage(child, parent, previousSibling, aggregator) || imageRepeatsParentLabel(child, parent, aggregator);
+}
+
+static Vector<size_t> indicesOfChildrenToEmit(const TextExtraction::Item& item, const TextExtractionAggregator& aggregator)
+{
+    Borrow borrowedChildren = item.children;
+    Vector<size_t> indices;
+    for (size_t i = 0; i < item.children.size(); ++i) {
+        if (!shouldOmitChild(borrowedChildren[i], item, i ? &borrowedChildren[i - 1] : nullptr, aggregator))
+            indices.append(i);
+    }
+    return indices;
+}
+
+static const TextExtraction::Item* firstChildToEmit(const TextExtraction::Item& item, const TextExtractionAggregator& aggregator)
+{
+    Borrow borrowedChildren = item.children;
+    for (size_t i = 0; i < item.children.size(); ++i) {
+        if (!shouldOmitChild(borrowedChildren[i], item, i ? &borrowedChildren[i - 1] : nullptr, aggregator))
+            return &item.children[i];
+    }
+    return nullptr;
 }
 
 static TextExtraction::Item mergeTextItems(std::span<const TextExtraction::Item> textItems)
@@ -2364,6 +2508,27 @@ static TextExtraction::Item mergeTextItems(std::span<const TextExtraction::Item>
     return mergedItem;
 }
 
+static bool emitsNoAttributes(const TextExtraction::Item& item)
+{
+    if (!item.title.isEmpty())
+        return false;
+
+    if (!item.accessibilityRole.isEmpty() && !roleIsImpliedByItemType(item))
+        return false;
+
+    bool hasEmittedAriaAttribute = std::ranges::any_of(item.ariaAttributes, [](auto& entry) {
+        return entry.key != "aria-disabled"_s && entry.value != "false"_s;
+    });
+    if (hasEmittedAriaAttribute || !item.clientAttributes.isEmpty())
+        return false;
+
+    auto [classes, idValue] = recognizedClassesAndIdForItem(item);
+    if (!classes.isEmpty() || !idValue.isEmpty())
+        return false;
+
+    return !shouldEmitClickableToken(item);
+}
+
 static bool isIdentityFreeContainer(const TextExtraction::Item& item, const std::optional<TextExtraction::ContainerType>& containerType, const TextExtractionAggregator& aggregator)
 {
     if (!aggregator.useTextTreeOutput() || !containerType || aggregator.includeTagName())
@@ -2387,19 +2552,24 @@ static bool isIdentityFreeContainer(const TextExtraction::Item& item, const std:
         return false;
     }
 
-    if (item.nodeIdentifier || !item.accessibilityRole.isEmpty() || !item.title.isEmpty())
+    if (item.nodeIdentifier)
         return false;
 
-    bool hasEmittedAriaAttribute = std::ranges::any_of(item.ariaAttributes, [](auto& entry) {
-        return entry.key != "aria-disabled"_s && entry.value != "false"_s;
-    });
-    if (hasEmittedAriaAttribute || !item.clientAttributes.isEmpty())
+    return emitsNoAttributes(item);
+}
+
+static bool isRedundantWrapperAroundLink(const TextExtraction::Item& item, const TextExtraction::Item& onlyChildToEmit, const TextExtractionAggregator& aggregator)
+{
+    if (!aggregator.useTextTreeOutput() || aggregator.includeTagName())
         return false;
 
-    if (!item.classNames.isEmpty() || !item.idAttribute.isEmpty())
+    if (item.dataAs<TextExtraction::ContainerType>() != TextExtraction::ContainerType::Generic)
         return false;
 
-    return !shouldEmitClickableToken(item);
+    if (!onlyChildToEmit.hasData<TextExtraction::LinkItemData>() || !onlyChildToEmit.nodeIdentifier)
+        return false;
+
+    return emitsNoAttributes(item);
 }
 
 static void addTextRepresentationRecursive(const TextExtraction::Item& item, std::optional<NodeIdentifier>&& enclosingNode, unsigned depth, TextExtractionAggregator& aggregator, HasAdjacentLinkAfter hasAdjacentLinkAfter = HasAdjacentLinkAfter::No)
@@ -2462,7 +2632,7 @@ static void addTextRepresentationRecursive(const TextExtraction::Item& item, std
     if (isIdentityFreeContainer(item, containerType, aggregator)) {
         for (size_t i = 0; i < item.children.size(); ++i) {
             auto& child = borrowedChildren[i];
-            if (isUninformativeImage(child, item, i ? &borrowedChildren[i - 1] : nullptr, aggregator))
+            if (shouldOmitChild(child, item, i ? &borrowedChildren[i - 1] : nullptr, aggregator))
                 continue;
 
             auto childHasLinkAfter = i + 1 < item.children.size()
@@ -2474,11 +2644,19 @@ static void addTextRepresentationRecursive(const TextExtraction::Item& item, std
         return;
     }
 
+    auto childIndicesToEmit = indicesOfChildrenToEmit(item, aggregator);
+    auto onlyChildIndexToEmit = childIndicesToEmit.size() == 1 ? std::optional { childIndicesToEmit.first() } : std::nullopt;
+
+    if (onlyChildIndexToEmit && isRedundantWrapperAroundLink(item, borrowedChildren[*onlyChildIndexToEmit], aggregator)) {
+        addTextRepresentationRecursive(borrowedChildren[*onlyChildIndexToEmit], std::optional { identifier }, depth, aggregator, hasAdjacentLinkAfter);
+        return;
+    }
+
     auto singleChildText = [&]() -> std::optional<String> {
-        if (item.children.size() != 1)
+        if (!onlyChildIndexToEmit)
             return std::nullopt;
 
-        auto text = borrowedChildren[0].dataAs<TextExtraction::TextItemData>();
+        auto text = borrowedChildren[*onlyChildIndexToEmit].dataAs<TextExtraction::TextItemData>();
         if (!text)
             return std::nullopt;
 
@@ -2512,27 +2690,28 @@ static void addTextRepresentationRecursive(const TextExtraction::Item& item, std
         return item.nodeName.convertToASCIILowercase();
     }();
 
-    if (item.children.size() == 1) {
-        if (auto text = borrowedChildren[0].dataAs<TextExtraction::TextItemData>()) {
+    if (onlyChildIndexToEmit) {
+        auto& onlyChild = borrowedChildren[*onlyChildIndexToEmit];
+        if (auto text = onlyChild.dataAs<TextExtraction::TextItemData>()) {
             aggregator.collectTextMapping(text->content.trim(isASCIIWhitespace), item.frameIdentifier, identifier, item.nodeIdentifier ? ExtractedNodeInfo::IsInteractive::Yes : ExtractedNodeInfo::IsInteractive::No);
 
             if (omitChildTextNode)
                 return;
 
             if (aggregator.useHTMLOutput()) {
-                auto hasLineThrough = borrowedChildren[0].hasLineThrough ? HasLineThroughStyle::Yes : HasLineThroughStyle::No;
-                addPartsForText(*text, partsForItem(borrowedChildren[0], aggregator, includeRectForParentItem), item.frameIdentifier, identifier, line, aggregator, hasLineThrough, makeString("</"_s, closingTagName, '>'));
+                auto hasLineThrough = onlyChild.hasLineThrough ? HasLineThroughStyle::Yes : HasLineThroughStyle::No;
+                addPartsForText(*text, partsForItem(onlyChild, aggregator, includeRectForParentItem), item.frameIdentifier, identifier, line, aggregator, hasLineThrough, makeString("</"_s, closingTagName, '>'));
                 return;
             }
 
             // In the case of a single text child, we append that text to the same line.
-            addPartsForItem(borrowedChildren[0], WTF::move(identifier), line, aggregator, includeRectForParentItem);
+            addPartsForItem(onlyChild, WTF::move(identifier), line, aggregator, includeRectForParentItem);
             return;
         }
 
         if (aggregator.useTextTreeOutput() && shouldInlineSingleTextLabel(item)) {
             // FIXME: This is not lifetime safe. Nothing prevents our tree of vectors from mutating while `descendant` is in use.
-            SUPPRESS_UNBORROWED_LOCAL const TextExtraction::Item* descendant = &borrowedChildren[0];
+            SUPPRESS_UNBORROWED_LOCAL const TextExtraction::Item* descendant = &onlyChild;
             while (!descendant->hasData<TextExtraction::TextItemData>()) {
                 if (descendant->children.size() != 1 || !isTransparentLabelContainer(*descendant))
                     break;
@@ -2588,14 +2767,11 @@ static void addTextRepresentationRecursive(const TextExtraction::Item& item, std
         }
     }
 
-    for (size_t i = 0; i < item.children.size(); ++i) {
+    for (auto i : childIndicesToEmit) {
         if (skippedTextChildRange && i >= skippedTextChildRange->first && i < skippedTextChildRange->second)
             continue;
 
         auto& child = borrowedChildren[i];
-        if (isUninformativeImage(child, item, i ? &borrowedChildren[i - 1] : nullptr, aggregator))
-            continue;
-
         bool childHasLinkAfter = i + 1 < item.children.size() && item.children[i + 1].hasData<TextExtraction::LinkItemData>();
         addTextRepresentationRecursive(child, std::optional { identifier }, depth + 1, aggregator, childHasLinkAfter ? HasAdjacentLinkAfter::Yes : HasAdjacentLinkAfter::No);
     }

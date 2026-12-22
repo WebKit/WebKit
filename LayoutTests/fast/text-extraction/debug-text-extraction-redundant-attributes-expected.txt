@@ -1,0 +1,42 @@
+root
+    label='Repeated names'
+        link uid=… label='Learn about WebKit' 'WebKit'
+        image uid=… label=Cookie
+        image uid=… title=Mask
+        button uid=… 'Save draft'
+        button uid=… title='Delete forever' 'Remove'
+    label='Implied roles'
+        'First item'
+        'Second item'
+        image uid=… alt=Shield
+        link uid=… 'Home'
+        role=list label='Custom list'
+            role=listitem 'Custom item'
+    label='Interactive roles'
+        role=tablist label=Browsers
+            uid=… role=tab 'Chrome'
+            uid=… role=tab 'Firefox'
+        uid=… clickable 'Learn more'
+    label='Text between icons'
+        uid=… clickable 'Search or enter address'
+        button uid=… 'Close'
+    label='Image named like parent'
+        link uid=… label='Download from the App Store'
+        link uid=… label='Example home'
+            image alt='Example logo'
+    label='Generated class names'
+        'Section with generated class name'
+    label='Wrappers around links'
+        role=menu label=Suggestions
+            link uid=… role=menuitem 'cute cat photo'
+            link uid=… role=menuitem 'cute cat photos real'
+        uid=…
+            link uid=… 'One'
+            'or'
+            link uid=… 'Two'
+    label='True attributes'
+        role=tablist label=Sections
+            role=tab selected 'Overview'
+            role=tab 'Details'
+        button uid=… expanded 'Menu'
+        uid=… role=checkbox checked=mixed 'Partially selected'

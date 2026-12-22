@@ -1,0 +1,108 @@
+<!-- webkit-test-runner [ useFlexibleViewport=true textExtractionEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<head>
+<style>
+body {
+    white-space: pre-wrap;
+}
+
+img, svg {
+    width: 20px;
+    height: 20px;
+}
+
+.pill {
+    display: inline-block;
+    padding: 8px;
+    cursor: pointer;
+    background: #ddd;
+    border-radius: 8px;
+}
+
+.search-bar {
+    display: flex;
+    gap: 8px;
+    width: 300px;
+    padding: 8px;
+    cursor: pointer;
+    background: #eee;
+    border-radius: 16px;
+}
+</style>
+<script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+
+<div aria-label="Repeated names">
+    <a href="https://example.com/about" title="Learn about WebKit" aria-label="Learn about WebKit">WebKit</a>
+    <img src="../images/resources/green-256x256.jpg" aria-label="Cookie" alt="Cookie">
+    <img src="../images/resources/green-256x256.jpg" title="Mask" alt="mask">
+    <button title="Save draft">Save draft</button>
+    <button title="Delete forever">Remove</button>
+</div>
+
+<div aria-label="Implied roles">
+    <ul role="list"><li>First item</li><li>Second item</li></ul>
+    <img src="../images/resources/green-256x256.jpg" role="img" alt="Shield">
+    <a role="link" href="https://example.com/home">Home</a>
+    <div role="list" aria-label="Custom list"><div role="listitem">Custom item</div></div>
+</div>
+
+<div aria-label="Interactive roles">
+    <div role="tablist" aria-label="Browsers"><div class="pill" role="tab">Chrome</div><div class="pill" role="tab">Firefox</div></div>
+    <div class="pill">Learn more</div>
+</div>
+
+<div aria-label="Text between icons">
+    <div class="search-bar"><svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"></circle></svg>Search or enter address<svg aria-hidden="true" viewBox="0 0 16 16"><rect width="16" height="16"></rect></svg></div>
+    <button aria-label="Close"><svg viewBox="0 0 16 16"><path d="M2 2 L14 14"></path></svg>Close</button>
+</div>
+
+<div aria-label="Image named like parent">
+    <a href="https://example.com/app" aria-label="Download from the App Store"><img src="../images/resources/green-256x256.jpg" alt="Download from the App Store"></a>
+    <a href="https://example.com/" aria-label="Example home"><img src="../images/resources/green-256x256.jpg" alt="Example logo"></a>
+</div>
+
+<div aria-label="Generated class names">
+    <section class="qz7Xv2Lk__p9Hw4R"><p>Section with generated class name</p></section>
+    <img class="qz7Xv2Lk__m3Tb8Q" src="../images/resources/green-256x256.jpg" alt="">
+</div>
+
+<div aria-label="Wrappers around links">
+    <div role="menu" aria-label="Suggestions">
+        <div onclick="void 0"><a role="menuitem" href="https://example.com/search1">cute cat photo</a></div>
+        <div onclick="void 0"><a role="menuitem" href="https://example.com/search2">cute cat photos real</a></div>
+    </div>
+    <div onclick="void 0"><a href="https://example.com/one">One</a> or <a href="https://example.com/two">Two</a></div>
+</div>
+
+<div aria-label="True attributes">
+    <div role="tablist" aria-label="Sections"><div role="tab" aria-selected="true">Overview</div><div role="tab" aria-selected="false">Details</div></div>
+    <button aria-expanded="true">Menu</button>
+    <div role="checkbox" aria-checked="mixed" tabindex="0">Partially selected</div>
+</div>
+
+<script>
+addEventListener("load", async () => {
+    if (!window.testRunner)
+        return;
+
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+
+    document.body.textContent = await UIHelper.requestDebugText({
+        normalize: true,
+        outputFormat: "textTree",
+        nodeIdentifierInclusion: "interactive",
+        eventListenerCategories: ["click"],
+        includeAccessibilityAttributes: true,
+    });
+
+    testRunner.notifyDone();
+});
+</script>
+</body>
+</html>

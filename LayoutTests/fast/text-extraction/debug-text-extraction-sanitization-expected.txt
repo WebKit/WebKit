@@ -19,10 +19,9 @@ root
 	'ZeroWidthNonJoiner'
 	'WordJoinerTest'
 	'BOMTest'
-	list
-		'First item'
-		'Second item'
-		'Third item'
+	'First item'
+	'Second item'
+	'Third item'
 	'Repeated text'
 	'Different text'
 
