@@ -41,6 +41,7 @@
 #include "FontSelectionValueInlines.h"
 #include "StylePrimitiveNumericTypes+Conversions.h"
 #include "StyleProperties.h"
+#include "StyleRule.h"
 #include <ranges>
 #include <wtf/Borrow.h>
 
@@ -221,9 +222,9 @@ void CSSFontFaceSet::add(CSSFontFace& face)
     if (face.status() == CSSFontFace::Status::Loading || face.status() == CSSFontFace::Status::TimedOut)
         incrementActiveCount();
 
-    if (face.cssConnection()) {
-        ASSERT(!m_constituentCSSConnections.contains(face.cssConnection()));
-        m_constituentCSSConnections.add(face.cssConnection(), &face);
+    if (RefPtr connection = face.cssConnection()) {
+        ASSERT(!m_constituentCSSConnections.contains(*connection));
+        m_constituentCSSConnections.add(connection.releaseNonNull(), face);
     }
 }
 
@@ -266,9 +267,9 @@ void CSSFontFaceSet::remove(const CSSFontFace& face)
     if (auto family = face.familyCSSValue())
         removeFromFacesLookupTable(face, *family);
 
-    if (face.cssConnection()) {
-        ASSERT(m_constituentCSSConnections.get(face.cssConnection()) == &face);
-        m_constituentCSSConnections.remove(face.cssConnection());
+    if (RefPtr connection = face.cssConnection()) {
+        ASSERT(m_constituentCSSConnections.get(*connection) == &face);
+        m_constituentCSSConnections.remove(*connection);
     }
 
     for (size_t i = 0; i < m_faces.size(); ++i) {
@@ -432,7 +433,7 @@ ExceptionOr<Vector<Ref<CSSFontFace>>> CSSFontFaceSet::matchingFacesExcludingPrei
             familyOrder.append(familyAtom);
     }
 
-    HashSet<CSSFontFace*> resultConstituents;
+    HashSet<Ref<CSSFontFace>> resultConstituents;
     auto request = computeFontSelectionRequest(*font);
     auto variantCaps = font->variantCaps == CSSValueID::SmallCaps ? FontVariantCaps::Small : FontVariantCaps::Normal;
     for (auto codePoint : codePointsFromString(string)) {
@@ -445,7 +446,7 @@ ExceptionOr<Vector<Ref<CSSFontFace>>> CSSFontFaceSet::matchingFacesExcludingPrei
                 if (constituentFace->isLocalFallback())
                     continue;
                 if (constituentFace->rangesMatchCodePoint(codePoint)) {
-                    resultConstituents.add(constituentFace.ptr());
+                    resultConstituents.add(constituentFace);
                     found = true;
                     break;
                 }
@@ -455,9 +456,7 @@ ExceptionOr<Vector<Ref<CSSFontFace>>> CSSFontFaceSet::matchingFacesExcludingPrei
         }
     }
 
-    return WTF::map(resultConstituents, [](auto* constituent) -> Ref<CSSFontFace> {
-        return *constituent;
-    });
+    return copyToVector(resultConstituents);
 }
 
 ExceptionOr<bool> CSSFontFaceSet::check(ScriptExecutionContext& context, const String& font, const String& text)

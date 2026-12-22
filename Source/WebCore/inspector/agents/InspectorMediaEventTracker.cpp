@@ -154,7 +154,7 @@ void InspectorMediaEventTracker::reset(RemoveEventListeners removeEventListeners
 
 void InspectorMediaEventTracker::eventDidResetAfterDispatch(const Event& event)
 {
-    m_dispatchedEvents.remove(&event);
+    m_dispatchedEvents.remove(event);
 }
 
 void InspectorMediaEventTracker::handleEvent(Event& event)
@@ -164,14 +164,14 @@ void InspectorMediaEventTracker::handleEvent(Event& event)
         return;
 
     RefPtr node = dynamicDowncast<Node>(event.target());
-    if (!node || m_dispatchedEvents.contains(&event))
+    if (!node || m_dispatchedEvents.contains(event))
         return;
 
     auto nodeId = m_client->pushNodePathForMediaEvent(*node);
     if (!nodeId)
         return;
 
-    m_dispatchedEvents.add(&event);
+    m_dispatchedEvents.add(event);
 
     RefPtr<JSON::Object> data = JSON::Object::create();
 

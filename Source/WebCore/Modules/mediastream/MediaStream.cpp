@@ -63,15 +63,10 @@ Ref<MediaStream> MediaStream::create(Document& document, MediaStream& stream)
 Ref<MediaStream> MediaStream::create(Document& document, Vector<Ref<MediaStreamTrack>>&& tracks, CheckDuplicate checkDuplicate)
 {
     if (checkDuplicate == CheckDuplicate::Yes) {
-        HashSet<MediaStreamTrack*> existingTracks;
-        Vector<size_t> tracksToRemove;
-        for (size_t counter = 0; counter < tracks.size(); ++counter) {
-            if (!existingTracks.add(tracks[counter].ptr()).isNewEntry)
-                tracksToRemove.append(counter);
-        }
-        Borrow borrowedTracksToRemove { tracksToRemove };
-        for (auto iterator = borrowedTracksToRemove->rbegin(); iterator != borrowedTracksToRemove->rend(); ++iterator)
-            tracks.removeAt(*iterator);
+        HashSet<Ref<MediaStreamTrack>> existingTracks;
+        tracks.removeAllMatching([&](auto& track) {
+            return !existingTracks.add(track).isNewEntry;
+        });
     }
 
     auto mediaStream = adoptRef(*new MediaStream(document, WTF::move(tracks)));

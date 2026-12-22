@@ -79,7 +79,7 @@ private:
     const CheckedRef<Client> m_client;
     RefPtr<EventListener> m_eventFiredCallback;
     WeakHashSet<Node, WeakPtrImplWithEventTargetData> m_instrumentedNodes;
-    HashSet<const Event*> m_dispatchedEvents;
+    WeakHashSet<Event> m_dispatchedEvents;
 
     Timer m_mediaMetricsTimer;
     struct MediaMetrics {

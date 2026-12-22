@@ -48,7 +48,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(InbandGenericTextTrack);
 void GenericTextTrackCueMap::add(InbandGenericCueIdentifier inbandCueIdentifier, TextTrackCueGeneric& publicCue)
 {
     m_dataToCueMap.add(inbandCueIdentifier, publicCue);
-    m_cueToDataMap.add(&publicCue, inbandCueIdentifier);
+    m_cueToDataMap.add(publicCue, inbandCueIdentifier);
 }
 
 TextTrackCueGeneric* GenericTextTrackCueMap::find(InbandGenericCueIdentifier inbandCueIdentifier)
@@ -64,7 +64,7 @@ void GenericTextTrackCueMap::remove(InbandGenericCueIdentifier inbandCueIdentifi
 
 void GenericTextTrackCueMap::remove(TextTrackCue& publicCue)
 {
-    if (auto cueIdentifier = m_cueToDataMap.takeOptional(&publicCue))
+    if (auto cueIdentifier = m_cueToDataMap.takeOptional(Ref { publicCue }))
         m_dataToCueMap.remove(*cueIdentifier);
 }
 

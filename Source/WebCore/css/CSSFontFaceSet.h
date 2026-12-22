@@ -131,7 +131,7 @@ private:
     HashMap<String, Vector<Ref<CSSFontFace>>, ASCIICaseInsensitiveHash> m_locallyInstalledFacesLookupTable;
     FontFamilyCache m_cache;
     FontFamilyCache m_smallCapsCache;
-    HashMap<StyleRuleFontFace*, CSSFontFace*> m_constituentCSSConnections;
+    HashMap<Ref<StyleRuleFontFace>, Ref<CSSFontFace>> m_constituentCSSConnections;
     size_t m_facesPartitionIndex { 0 }; // All entries in m_faces before this index are CSS-connected.
     Status m_status { Status::Loaded };
     WeakHashSet<FontModifiedObserver> m_fontModifiedObservers;

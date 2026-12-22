@@ -108,14 +108,15 @@
 #include <JavaScriptCore/ScriptCallStack.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/WeakHashSet.h>
 
 namespace WebCore {
 
 using namespace Inspector;
 
-NODELETE static HashSet<InstrumentingAgents*>& instrumentingAgentsSet()
+NODELETE static WeakHashSet<InstrumentingAgents>& instrumentingAgentsSet()
 {
-    static NeverDestroyed<HashSet<InstrumentingAgents*>> set;
+    static NeverDestroyed<WeakHashSet<InstrumentingAgents>> set;
     return set;
 }
 
@@ -1381,7 +1382,7 @@ void InspectorInstrumentation::defaultAppearanceDidChangeImpl(InstrumentingAgent
 
 void InspectorInstrumentation::willDestroyCachedResourceImpl(CachedResource& cachedResource)
 {
-    for (RefPtr instrumentingAgent : instrumentingAgentsSet()) {
+    for (Ref instrumentingAgent : instrumentingAgentsSet()) {
         if (CheckedPtr inspectorNetworkAgent = instrumentingAgent->enabledNetworkAgent())
             inspectorNetworkAgent->willDestroyCachedResource(cachedResource);
     }
@@ -2042,12 +2043,12 @@ void InspectorInstrumentation::didFireObserverCallbackImpl(InstrumentingAgents& 
 
 void InspectorInstrumentation::registerInstrumentingAgents(InstrumentingAgents& instrumentingAgents)
 {
-    instrumentingAgentsSet().add(&instrumentingAgents);
+    instrumentingAgentsSet().add(instrumentingAgents);
 }
 
 void InspectorInstrumentation::unregisterInstrumentingAgents(InstrumentingAgents& instrumentingAgents)
 {
-    instrumentingAgentsSet().remove(&instrumentingAgents);
+    instrumentingAgentsSet().remove(instrumentingAgents);
 }
 
 InstrumentingAgents& InspectorInstrumentation::instrumentingAgents(const RenderObject& renderer)

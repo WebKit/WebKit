@@ -88,21 +88,21 @@ public:
         : m_root(root)
     {
         if (m_root)
-            disabledSubtreeRoots().add(m_root.get());
+            disabledSubtreeRoots().add(*m_root);
     }
 
     ~SubframeLoadingDisabler()
     {
-        if (m_root)
-            disabledSubtreeRoots().remove(m_root.get());
+        if (RefPtr root = m_root)
+            disabledSubtreeRoots().remove(*root);
     }
 
     static bool canLoadFrame(HTMLFrameOwnerElement&);
 
 private:
-    static HashCountedSet<ContainerNode*>& disabledSubtreeRoots()
+    static HashCountedSet<Ref<ContainerNode>>& disabledSubtreeRoots()
     {
-        static NeverDestroyed<HashCountedSet<ContainerNode*>> nodes;
+        static NeverDestroyed<HashCountedSet<Ref<ContainerNode>>> nodes;
         return nodes;
     }
 

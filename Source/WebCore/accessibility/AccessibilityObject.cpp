@@ -4397,12 +4397,12 @@ void AccessibilityObject::scrollToGlobalPoint(IntPoint&& point) const
 {
     // Search up the parent chain and create a vector of all scrollable parent objects
     // and ending with this object itself.
-    Vector<const AccessibilityObject*> objects;
+    Vector<Ref<const AccessibilityObject>> objects;
 
-    objects.append(this);
+    objects.append(*this);
     for (AccessibilityObject* parentObject = this->parentObject(); parentObject; parentObject = parentObject->parentObject()) {
         if (parentObject->getScrollableAreaIfScrollable())
-            objects.append(parentObject);
+            objects.append(*parentObject);
     }
 
     objects.reverse();
@@ -4412,8 +4412,8 @@ void AccessibilityObject::scrollToGlobalPoint(IntPoint&& point) const
     int offsetX = 0, offsetY = 0;
     size_t levels = objects.size() - 1;
     for (size_t i = 0; i < levels; i++) {
-        RefPtr outer = objects[i];
-        RefPtr inner = objects[i + 1];
+        Ref outer = objects[i];
+        Ref inner = objects[i + 1];
 
         CheckedPtr scrollableArea = outer->getScrollableAreaIfScrollable();
 

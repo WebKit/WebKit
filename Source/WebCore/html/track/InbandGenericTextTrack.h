@@ -43,7 +43,7 @@ public:
     TextTrackCueGeneric* find(InbandGenericCueIdentifier);
 
 private:
-    using CueToDataMap = HashMap<TextTrackCue*, InbandGenericCueIdentifier>;
+    using CueToDataMap = HashMap<Ref<TextTrackCue>, InbandGenericCueIdentifier>;
     using CueDataToCueMap = HashMap<InbandGenericCueIdentifier, Ref<TextTrackCueGeneric>>;
 
     CueToDataMap m_cueToDataMap;
