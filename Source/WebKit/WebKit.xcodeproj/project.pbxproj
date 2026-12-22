@@ -2440,6 +2440,8 @@
 		BCF69FA91176D1CB00471A52 /* WKNavigationDataRef.h in Headers */ = {isa = PBXBuildFile; fileRef = BCF69FA71176D1CB00471A52 /* WKNavigationDataRef.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BCFD548C132D82680055D816 /* WKErrorCF.h in Headers */ = {isa = PBXBuildFile; fileRef = BCFD548A132D82680055D816 /* WKErrorCF.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		BD4AF0C6F98A4CA7B9B395CE /* WebKitAdditionsUIProcess.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5B5616796BC943DD9C7CA7A6 /* WebKitAdditionsUIProcess.mm */; };
+		17D505EEE9E6AF528C87BA3E /* WebKitAdditionsModelProcess.mm in Sources */ = {isa = PBXBuildFile; fileRef = 836A61DC4EB2F72A9FCAFA3B /* WebKitAdditionsModelProcess.mm */; };
+		C59FB92A9DECDE6E8BF3E553 /* WebKitAdditionsNetworkProcess.mm in Sources */ = {isa = PBXBuildFile; fileRef = A2FC9D6CC5E5B2327A0C9AD0 /* WebKitAdditionsNetworkProcess.mm */; };
 		BE65E75CCC420DBA7132DD24 /* GeneratedSerializersCommon.mm in Sources */ = {isa = PBXBuildFile; fileRef = 87233FB01A5FD3F415B003E6 /* GeneratedSerializersCommon.mm */; };
 		BE6818000000000000000001 /* WKContentWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6818000000000000000002 /* WKContentWorld.swift */; };
 		BFA6179F12F0B99D0033E0CA /* WKViewPrivate.h in Headers */ = {isa = PBXBuildFile; fileRef = BFA6179E12F0B99D0033E0CA /* WKViewPrivate.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -6811,6 +6813,8 @@
 		5ABF2BED2862353F000DCE74 /* GPUProcessPreferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GPUProcessPreferences.h; sourceTree = "<group>"; };
 		5B32F9B70B6A87C73A8BE7A3 /* GeneratedSerializersModelProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = GeneratedSerializersModelProcess.mm; sourceTree = "<group>"; };
 		5B5616796BC943DD9C7CA7A6 /* WebKitAdditionsUIProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebKitAdditionsUIProcess.mm; sourceTree = "<group>"; };
+		836A61DC4EB2F72A9FCAFA3B /* WebKitAdditionsModelProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebKitAdditionsModelProcess.mm; sourceTree = "<group>"; };
+		A2FC9D6CC5E5B2327A0C9AD0 /* WebKitAdditionsNetworkProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebKitAdditionsNetworkProcess.mm; sourceTree = "<group>"; };
 		5C00993B2417FB7E00D53C25 /* ResourceLoadStatisticsParameters.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ResourceLoadStatisticsParameters.h; sourceTree = "<group>"; };
 		5C03D5DD28F765F800D096AF /* SessionState.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = SessionState.serialization.in; sourceTree = "<group>"; };
 		5C042DF32F33B06800FA849A /* APIArray.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIArray.swift; sourceTree = "<group>"; };
@@ -12386,6 +12390,7 @@
 				54BBB6062B7ED58400BF1A8A /* ModelProcessModelPlayerProxy.h */,
 				54BBB6072B7ED58400BF1A8A /* ModelProcessModelPlayerProxy.messages.in */,
 				540D14C72B840E9A007FD5DE /* ModelProcessModelPlayerProxy.mm */,
+				836A61DC4EB2F72A9FCAFA3B /* WebKitAdditionsModelProcess.mm */,
 				54BD52C82B99787A00B9EF66 /* WKModelProcessModelLayer.h */,
 				54BD52C72B99787A00B9EF66 /* WKModelProcessModelLayer.mm */,
 				8BFE6BF62F3C2F1300E82291 /* WKUSDStageConverter.h */,
@@ -15603,6 +15608,7 @@
 				5E55104200000000000D0002 /* SecurityOverridesObserver.mm */,
 				FA745C47302EA40D007231F3 /* SecuritySoftLink.h */,
 				FA745C48302EA40D007231F3 /* SecuritySoftLink.mm */,
+				A2FC9D6CC5E5B2327A0C9AD0 /* WebKitAdditionsNetworkProcess.mm */,
 				41287D4C225C05C5009A3E26 /* WebSocketTaskCocoa.h */,
 				41287D4B225C05C4009A3E26 /* WebSocketTaskCocoa.mm */,
 				5C2C6FA827C96FF900CCDA9E /* WKURLSessionTaskDelegate.h */,
@@ -23025,6 +23031,8 @@
 				C18F3A152563334300797E66 /* WebInspectorPreferenceObserver.mm in Sources */,
 				1A6280F31919982A006AD9F9 /* WebKit.m in Sources */,
 				A181A79821ACC74B0059A316 /* WebKitAdditions.mm in Sources */,
+				17D505EEE9E6AF528C87BA3E /* WebKitAdditionsModelProcess.mm in Sources */,
+				C59FB92A9DECDE6E8BF3E553 /* WebKitAdditionsNetworkProcess.mm in Sources */,
 				BD4AF0C6F98A4CA7B9B395CE /* WebKitAdditionsUIProcess.mm in Sources */,
 				DD4BDE902CA38269001A3339 /* WebKitSwiftOverlay.swift in Sources */,
 				CDF1B91B267025550007EC10 /* WebKitSwiftSoftLink.mm in Sources */,

@@ -34,6 +34,7 @@ NetworkProcess/cocoa/NetworkStorageSessionCocoa.mm @nonARC
 NetworkProcess/cocoa/NetworkTaskCocoa.mm @nonARC
 NetworkProcess/cocoa/SecItemShim.mm @nonARC
 NetworkProcess/cocoa/SecurityOverridesObserver.mm @nonARC
+NetworkProcess/cocoa/WebKitAdditionsNetworkProcess.mm @nonARC @no-unify // #includes opaque network process sources.
 NetworkProcess/cocoa/WKURLSessionTaskDelegate.mm @nonARC
 
 NetworkProcess/webtransport/cocoa/NetworkTransportSessionCocoa.mm @nonARC
@@ -77,6 +78,7 @@ ModelProcess/EntryPoint/Cocoa/XPCService/ModelServiceEntryPoint.mm @nonARC
 ModelProcess/cocoa/ModelProcessCocoa.mm @nonARC
 ModelProcess/cocoa/WKModelProcessModelLayer.mm @nonARC
 ModelProcess/cocoa/ModelProcessModelPlayerProxy.mm @nonARC
+ModelProcess/cocoa/WebKitAdditionsModelProcess.mm @nonARC @no-unify // #includes opaque model process sources.
 ModelProcess/ios/ModelProcessIOS.mm @nonARC
 
 WebProcess/Model/WebModelPlayer.mm
