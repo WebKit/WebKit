@@ -1674,6 +1674,76 @@ struct WKWebExtensionContextTests {
             expectEqual(FileManager.default.fileExists(atPath: oldOriginDirectory), false)
         }
     }
+
+    @Test
+    func migrateFileSystemDataToNewOrigin() async throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "name": "Test Extension",
+            "description": "Test",
+            "version": "1.0",
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+        ]
+        let writeFileSystemBackgroundScript = """
+            const root = await navigator.storage.getDirectory()
+            const writable = await (await root.getFileHandle('icon.txt', { create: true })).createWritable()
+            await writable.write('icon-data')
+            await writable.close()
+            browser.test.sendMessage('Ready')
+            """
+
+        // Other test processes remove unknown extension data from the default data store, so use a store of its own.
+        try await withTemporaryWebsiteDataStore { dataStore, _ in
+            let configuration = WKWebExtensionController.Configuration._temporary()
+            configuration.defaultWebsiteDataStore = dataStore
+
+            let manager = parseWebExtension(
+                manifest: manifest,
+                resources: ["background.js": writeFileSystemBackgroundScript],
+                configuration: configuration
+            )
+            let context = try requireNonNil(manager.context)
+            context.uniqueIdentifier = "org.webkit.test.extension (5B1E3A60)"
+
+            manager.load()
+            try await manager.waitForTestMessage("Ready")
+
+            let oldOriginURL = context.baseURL
+
+            // Leave the unloaded context on the manager until the new one replaces it, because the manager unloads its
+            // context when it is destroyed, which asserts if the context is nil, such as when a check below throws.
+            try manager.controller.unload(context)
+
+            let readFileSystemBackgroundScript = """
+                let value
+                try {
+                    const root = await navigator.storage.getDirectory()
+                    value = await (await (await root.getFileHandle('icon.txt')).getFile()).text()
+                } catch (error) {
+                    value = String(error)
+                }
+
+                browser.test.assertEq(value, 'icon-data')
+                browser.test.sendMessage('Migrated')
+                """
+
+            let newExtension = try requireNonNil(
+                WKWebExtension(manifestDictionary: manifest, resources: ["background.js": readFileSystemBackgroundScript])
+            )
+            let newContext = WKWebExtensionContext(for: newExtension)
+            newContext.uniqueIdentifier = "org.webkit.test.extension (5B1E3A60)"
+            expectNotEqual(newContext.baseURL, oldOriginURL)
+
+            try manager.controller.load(newContext)
+
+            manager.context = newContext
+            try await manager.waitForTestMessage("Migrated")
+        }
+    }
 }
 
 #endif // ENABLE_WK_WEB_EXTENSIONS

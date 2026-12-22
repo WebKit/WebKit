@@ -1144,9 +1144,9 @@ struct WKWebsiteData {
     if (!dataTypes.count)
         return completionHandler();
 
-    NSSet *supportedTypes = [NSSet setWithObjects:WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeIndexedDBDatabases, nil];
+    NSSet *supportedTypes = [NSSet setWithObjects:WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeIndexedDBDatabases, WKWebsiteDataTypeFileSystem, nil];
     if (![dataTypes isSubsetOfSet:supportedTypes])
-        [NSException raise:NSInvalidArgumentException format:@"_renameOrigin can only be called with WKWebsiteDataTypeLocalStorage and WKWebsiteDataTypeIndexedDBDatabases right now."];
+        [NSException raise:NSInvalidArgumentException format:@"_renameOrigin can only be called with WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeIndexedDBDatabases and WKWebsiteDataTypeFileSystem right now."];
 
     auto oldOrigin = WebCore::SecurityOriginData::fromURLWithoutStrictOpaqueness(oldName);
     auto newOrigin = WebCore::SecurityOriginData::fromURLWithoutStrictOpaqueness(newName);

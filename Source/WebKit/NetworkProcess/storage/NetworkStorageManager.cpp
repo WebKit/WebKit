@@ -1588,7 +1588,7 @@ void NetworkStorageManager::moveData(OptionSet<WebsiteDataType> types, WebCore::
 
             // Move data from source origin to target origin.
             CheckedRef sourceOriginStorageManager = originStorageManager(sourceOrigin);
-            sourceOriginStorageManager->moveData(types, targetOriginStorageManager->resolvedPath(WebsiteDataType::LocalStorage), targetOriginStorageManager->resolvedPath(WebsiteDataType::IndexedDBDatabases));
+            sourceOriginStorageManager->moveData(types, targetOriginStorageManager->resolvedPath(WebsiteDataType::LocalStorage), targetOriginStorageManager->resolvedPath(WebsiteDataType::IndexedDBDatabases), targetOriginStorageManager->resolvedPath(WebsiteDataType::FileSystem));
 
             // The source origin does not exist after the rename, so nothing using it can be active.
             // Delete the data that was not moved, including ServiceWorkerRegistrations, which deleteDataOnDisk
