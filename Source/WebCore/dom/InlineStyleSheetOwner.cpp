@@ -149,7 +149,9 @@ void InlineStyleSheetOwner::createSheet(Element& element, const String& text)
         return;
 
     ASSERT(document->contentSecurityPolicy());
-    if (!protect(document->contentSecurityPolicy())->allowInlineStyle(document->url().string(), m_startTextPosition.m_line, text, CheckUnsafeHashes::No, element, element.nonce(), element.isInUserAgentShadowTree() || is<PluginDocument>(document))) {
+
+    bool overrideContentSecurityPolicy = element.isInUserAgentShadowTree() || is<PluginDocument>(document) || document->shouldBypassMainWorldContentSecurityPolicy();
+    if (!protect(document->contentSecurityPolicy())->allowInlineStyle(document->url().string(), m_startTextPosition.m_line, text, CheckUnsafeHashes::No, element, element.nonce(), overrideContentSecurityPolicy)) {
         element.notifyLoadedSheetAndAllCriticalSubresources(true);
         return;
     }
