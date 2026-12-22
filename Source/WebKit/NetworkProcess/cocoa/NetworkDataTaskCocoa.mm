@@ -410,6 +410,9 @@ NetworkDataTaskCocoa::~NetworkDataTaskCocoa()
         RELEASE_ASSERT(removedTask);
         ASSERT(!removedTask->get());
     }
+
+    if (RefPtr extension = std::exchange(m_sandboxExtension, nullptr))
+        extension->revoke();
 }
 
 void NetworkDataTaskCocoa::didSendData(uint64_t totalBytesSent, uint64_t totalBytesExpectedToSend)
