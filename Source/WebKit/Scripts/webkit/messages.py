@@ -3182,14 +3182,41 @@ def generate_message_argument_description_implementation(receivers, receiver_hea
     result.append('#include "config.h"')
     result.append('#include "MessageArgumentDescriptions.h"')
     result.append('')
-    result.append('#include "JSIPCBinding.h"')
     result.append('#include "MessageNames.h"')
     result.append('')
     result.append('#if ENABLE(IPC_TESTING_API) || !LOG_DISABLED')
     result.append('')
     result.append('namespace IPC {')
     result.append('')
+
+    result += generate_js_argument_descriptions(receivers, 'messageArgumentDescriptions', lambda message: message.parameters)
+
+    result.append('')
+
+    result += generate_js_argument_descriptions(receivers, 'messageReplyArgumentDescriptions', lambda message: message.reply_parameters)
+
+    result.append('')
+
+    result.append('} // namespace WebKit')
+    result.append('')
+    result.append('#endif // ENABLE(IPC_TESTING_API) || !LOG_DISABLED')
+    result.append('')
+    return '\n'.join(result)
+
+
+# Separate from the argument descriptions, which IPC logging needs without every process's message receivers.
+def generate_message_argument_js_value_implementation(receivers):
+    result = []
+    result.append(_license_header)
+    result.append('#include "config.h"')
+    result.append('')
+    result.append('#include "JSIPCBinding.h"')
+    result.append('#include "MessageArgumentDescriptions.h"')
+    result.append('#include "MessageNames.h"')
+    result.append('')
     result.append('#if ENABLE(IPC_TESTING_API)')
+    result.append('')
+    result.append('namespace IPC {')
     result.append('')
 
     generate_js_value_conversion_function(result, receivers, 'jsValueForArguments', 'jsValueForDecodedMessage', 'Arguments')
@@ -3210,19 +3237,8 @@ def generate_message_argument_description_implementation(receivers, receiver_hea
     result.append('}')
 
     result.append('')
+    result.append('} // namespace IPC')
+    result.append('')
     result.append('#endif // ENABLE(IPC_TESTING_API)')
-    result.append('')
-
-    result += generate_js_argument_descriptions(receivers, 'messageArgumentDescriptions', lambda message: message.parameters)
-
-    result.append('')
-
-    result += generate_js_argument_descriptions(receivers, 'messageReplyArgumentDescriptions', lambda message: message.reply_parameters)
-
-    result.append('')
-
-    result.append('} // namespace WebKit')
-    result.append('')
-    result.append('#endif // ENABLE(IPC_TESTING_API) || !LOG_DISABLED')
     result.append('')
     return '\n'.join(result)

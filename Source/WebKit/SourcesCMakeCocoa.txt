@@ -147,6 +147,7 @@ AutomationBackendDispatchers.cpp
 AutomationFrontendDispatchers.cpp
 AutomationProtocolObjects.cpp
 MessageArgumentDescriptions.cpp
+MessageArgumentJSValues.cpp
 SecurityFlags.cpp
 SharedPreferencesForWebProcess.cpp
 WebDriverBidiBackendDispatchers.cpp

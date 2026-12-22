@@ -162,6 +162,7 @@ def main(argv):
     for process in webkit.messages.PER_PROCESS_MESSAGE_TABLES:
         write_output(output_path('MessageNames%s.cpp' % process), webkit.messages.generate_process_message_table_implementation(receivers, process), args.write_if_changed)
     write_output(output_path('MessageArgumentDescriptions.cpp'), webkit.messages.generate_message_argument_description_implementation(receivers, receiver_header_files), args.write_if_changed)
+    write_output(output_path('MessageArgumentJSValues.cpp'), webkit.messages.generate_message_argument_js_value_implementation(receivers), args.write_if_changed)
 
     return 0
 

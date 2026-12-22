@@ -148,6 +148,10 @@ class GeneratedFileContentsTest(unittest.TestCase):
         implementation_contents = messages.generate_message_argument_description_implementation(self.receivers, receiver_header_files)
         self.assertGeneratedFileContentsEqual(implementation_contents, os.path.join(tests_directory, 'MessageArgumentDescriptions.cpp'))
 
+    def test_message_argument_js_value(self):
+        implementation_contents = messages.generate_message_argument_js_value_implementation(self.receivers)
+        self.assertGeneratedFileContentsEqual(implementation_contents, os.path.join(tests_directory, 'MessageArgumentJSValues.cpp'))
+
 
 def parse_sys_argv():
     global reset_results

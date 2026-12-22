@@ -159,6 +159,7 @@
 		427447D16422BAC7530BD16D /* SharedUnifiedSource5-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = D01EE7109EC7B543FEAC4818 /* SharedUnifiedSource5-nonARC.mm */; };
 		458C29B772ED6C69A017ACE0 /* GPUProcessUnifiedSource21.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AEB1EC523CFEE643C92B0F9A /* GPUProcessUnifiedSource21.cpp */; };
 		469911BC68C68622699D02DD /* GPUProcessUnifiedSource6.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 134D25298E7F5D6A7566F198 /* GPUProcessUnifiedSource6.cpp */; };
+		4E73C74F333396C64CEE1569 /* MessageArgumentJSValues.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 34147991E917BD617A3394BD /* MessageArgumentJSValues.cpp */; };
 		530E45BB8CA04B6AA5561F8B /* SharedUnifiedSource15-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8B7B3DA0C8409F0F2E0C9B9E /* SharedUnifiedSource15-nonARC.mm */; };
 		53FD993F11854D7D5BEC7376 /* SharedUnifiedSource2.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DC39AB047F28ACB9B0DB142D /* SharedUnifiedSource2.cpp */; };
 		6367FD7A95960CF49DFBE7A5 /* SharedUnifiedSource2-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = FCDF4A6A4A5EE63B46AA71A6 /* SharedUnifiedSource2-nonARC.mm */; };
@@ -3485,6 +3486,7 @@
 		190CDD6545C8A536FAEBEC6A /* GPUProcessUnifiedSource10.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource10.cpp; sourceTree = "<group>"; };
 		1DF9399E704E15A1BE3FA334 /* SharedUnifiedSource3.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource3.cpp; sourceTree = "<group>"; };
 		28D341F4F9553318E3D5D646 /* SharedUnifiedSource13-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource13-nonARC.mm"; sourceTree = "<group>"; };
+		34147991E917BD617A3394BD /* MessageArgumentJSValues.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MessageArgumentJSValues.cpp; sourceTree = "<group>"; };
 		36BCB8AD45B6B253DB6EA128 /* GPUProcessUnifiedSource23.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource23.cpp; sourceTree = "<group>"; };
 		36E992BFFD4F9710B9991E75 /* SharedUnifiedSource6-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource6-nonARC.mm"; sourceTree = "<group>"; };
 		3C44A2A3467D6C5176526485 /* FindMatchRectsCollector.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FindMatchRectsCollector.cpp; sourceTree = "<group>"; };
@@ -13982,6 +13984,7 @@
 				07E19EF823D401F00094FFB4 /* MediaPlayerPrivateRemoteMessageReceiver.cpp */,
 				07E19EF923D401F00094FFB4 /* MediaPlayerPrivateRemoteMessages.h */,
 				9B4790902531563200EC11AB /* MessageArgumentDescriptions.cpp */,
+				34147991E917BD617A3394BD /* MessageArgumentJSValues.cpp */,
 				0F5562E927EE28D200953585 /* MessageNames.cpp */,
 				0F5562E227EE28D100953585 /* MessageNames.h */,
 				51DD9F2616367DA2001578E9 /* NetworkConnectionToWebProcessMessageReceiver.cpp */,
@@ -22710,6 +22713,7 @@
 				AA1E0C5A2F00000000000002 /* Logging.swift in Sources */,
 				E326F4DC2CA6C44F00182187 /* LogStream.mm in Sources */,
 				9B4790912531563200EC11AB /* MessageArgumentDescriptions.cpp in Sources */,
+				4E73C74F333396C64CEE1569 /* MessageArgumentJSValues.cpp in Sources */,
 				AD00CE0C2E1A000000000004 /* MessageCheck.swift in Sources */,
 				3625771CD7ED2C7CCF7238E1 /* MockPhoneNumberPossessionManager.swift in Sources */,
 				EBA8D3B627A5E33F00CB7900 /* MockPushServiceConnection.mm in Sources */,

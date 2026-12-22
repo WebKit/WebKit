@@ -1104,6 +1104,7 @@ macro(GENERATE_MESSAGE_SOURCES _output_source _inputs)
     endforeach ()
     list(APPEND _outputs
         MessageArgumentDescriptions.cpp
+        MessageArgumentJSValues.cpp
         MessageNames.cpp
         MessageNames.h
         MessageNamesGPU.cpp
@@ -1114,6 +1115,7 @@ macro(GENERATE_MESSAGE_SOURCES _output_source _inputs)
 
     list(APPEND ${_output_source}
         ${WebKit_DERIVED_SOURCES_DIR}/MessageArgumentDescriptions.cpp
+        ${WebKit_DERIVED_SOURCES_DIR}/MessageArgumentJSValues.cpp
     )
     if (NOT WebKit_USE_PLATFORM_SUBTARGET)
         list(APPEND ${_output_source}
