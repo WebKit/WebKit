@@ -3,11 +3,6 @@
 ####################
 # Tests that crash #
 ####################
-http/tests/security/referrer-policy-header-invalid.html [ Crash ]
-http/tests/security/referrer-policy-header-no-referrer-when-downgrade.html [ Crash ]
-http/tests/security/referrer-policy-header-no-referrer.html [ Crash ]
-http/tests/security/referrer-policy-header-origin.html [ Crash ]
-http/tests/security/referrer-policy-header-strict-origin.html [ Crash ]
 webkit.org/b/331032 [ Debug ] imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.width.space.worker.html [ Pass Crash ]
 
 #######################

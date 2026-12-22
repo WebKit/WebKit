@@ -15,8 +15,8 @@ page_content = '''
             msg.data.isTestingMultipart = "{}";\r\n
             top.postMessage(msg.data, "*"); \r\n
         }};\r\n
-        window.open("{}security/resources/postReferrer.py?id={}", "innerPopup{}", "popup");\r\n
-        </script>\r\n'''.format(is_testing_multipart, destination_origin, id, id)
+        window.open("{}security/resources/postReferrer.py?id={}", "innerPopup{}-{}", "popup");\r\n
+        </script>\r\n'''.format(is_testing_multipart, destination_origin, id, id, is_testing_multipart)
 
 sys.stdout.write('Referrer-Policy: {}\r\n'.format(value))
 if is_testing_multipart is not None and is_testing_multipart == '1':
