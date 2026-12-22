@@ -2299,7 +2299,7 @@ GRefPtr<GstElement> createVideoConvertScaleElement(const String& name)
     // Enable multi-threading in the converter.
     g_object_set(videoConvert, "n-threads", 0U, nullptr);
 
-    GRefPtr bin = gst_bin_new(makeUTF8CString(name).legacyCStringPointer());
+    GRefPtr bin = gst_bin_new(name.isEmpty() ? nullptr : makeUTF8CString(name).legacyCStringPointer());
     gst_bin_add_many(GST_BIN_CAST(bin.get()), videoScale, videoConvert, nullptr);
     gst_element_link(videoScale, videoConvert);
 
