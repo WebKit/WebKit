@@ -29,8 +29,11 @@
 #include "GetVM.h"
 #include "Identifier.h"
 #include "JSCJSValue.h"
+#include "JSONCache.h"
+#include "PropertyOffset.h"
 #include "Strong.h"
 #include <array>
+#include <span>
 #include <wtf/Range.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
@@ -41,7 +44,6 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 namespace JSC {
 
 class JSArray;
-class JSONCache;
 
 enum ParserMode : uint8_t { StrictJSON, SloppyJSON, JSONP };
 enum class SafeStringCharacterSet : uint8_t { Strict, Sloppy };
@@ -320,7 +322,25 @@ private:
     class StackGuard;
     JSValue parseRecursivelyEntry(VM&) requires (reviverMode == JSONReviverMode::Disabled);
     JSValue evalRecursivelyEntry(VM&) requires (reviverMode == JSONReviverMode::Disabled);
-    template<ParserMode> JSValue parseRecursively(VM&, uint8_t* stackLimit) requires (reviverMode == JSONReviverMode::Disabled);
+    template<ParserMode> JSValue parseRecursively(VM&, uint8_t* stackLimit, uint8_t& rootObjectTemplateMisses) requires (reviverMode == JSONReviverMode::Disabled);
+
+    // In strict JSON, parseRecursively reads an object value in the frame that reads the object it is a value of
+    // to avoid recursion. It does this by having the object value wait in an EnclosingObject until the value ends.
+    struct EnclosingObject {
+        JSObject* object;
+        Structure* newStructure;
+        const CharType* objectBody;
+        // The name entry for the transition to newStructure.
+        const JSONCache::NameEntry* nameEntry;
+        PropertyOffset offset;
+        unsigned newStructureNameIndex;
+        unsigned elementStackBase;
+        bool isArray;
+        bool objectIsTemplate;
+        uint8_t ownObjectTemplateMisses;
+    };
+    static constexpr unsigned maxEnclosingObjects = 32;
+
     JSValue parse(VM&, ParserState, JSONRanges*);
 
     JSValue parsePrimitiveValue(VM&);
@@ -343,6 +363,8 @@ private:
     HashSet<JSObject*> m_visitedUnderscoreProto;
     MarkedArgumentBuffer m_objectStack;
     MarkedArgumentBuffer m_elementStack;
+    // The EnclosingObjects that the next frame of parseRecursively takes. Must be set by the frame before each call that can reach parseRecursively.
+    std::span<EnclosingObject> m_enclosingObjects;
     Vector<ParserState, 16, UnsafeVectorOverflow> m_stateStack;
     Vector<Identifier, 16, UnsafeVectorOverflow> m_identifierStack;
     Vector<JSONRanges::Entry, 8> m_rangesStack;
