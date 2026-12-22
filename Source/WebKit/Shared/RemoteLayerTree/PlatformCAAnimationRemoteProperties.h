@@ -61,4 +61,6 @@ struct PlatformCAAnimationRemoteProperties {
     Vector<PlatformCAAnimationRemoteProperties> animations;
 };
 
+WTF::TextStream& operator<<(WTF::TextStream&, const PlatformCAAnimationRemoteProperties&);
+
 } // namespace WebKit

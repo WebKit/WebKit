@@ -155,6 +155,7 @@ Shared/mac/WebEventFactory.mm @nonARC
 Shared/mac/WebGestureEvent.cpp
 Shared/RemoteLayerTree/DynamicContentScalingBifurcatedImageBuffer.mm @nonARC
 Shared/RemoteLayerTree/DynamicContentScalingImageBufferBackend.mm @nonARC
+Shared/RemoteLayerTree/PlatformCAAnimationRemoteProperties.cpp
 Shared/RemoteLayerTree/RemoteLayerBackingStoreProperties.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerTreeCommitBundle.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerTreeTransaction.mm @nonARC

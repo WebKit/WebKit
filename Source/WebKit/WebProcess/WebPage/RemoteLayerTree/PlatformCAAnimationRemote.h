@@ -30,10 +30,6 @@
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 
-namespace WTF {
-class TextStream;
-};
-
 OBJC_CLASS CALayer;
 
 namespace WebKit {
@@ -137,8 +133,6 @@ private:
 
     Properties m_properties;
 };
-
-WTF::TextStream& operator<<(WTF::TextStream&, const PlatformCAAnimationRemote::Properties&);
 
 } // namespace WebKit
 
