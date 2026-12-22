@@ -44,7 +44,13 @@
 #include <wtf/OptionSet.h>
 #include <wtf/SetForScope.h>
 #include <wtf/SortedArrayMap.h>
+#include <wtf/StackBounds.h>
+#include <wtf/StackPointer.h>
 #include <wtf/text/MakeString.h>
+
+#if OS(DARWIN)
+#include <pthread.h>
+#endif
 
 namespace WGSL {
 
@@ -241,7 +247,9 @@ private:
     [[nodiscard]] bool unify(const Type*, const Type*);
 
     [[nodiscard]] Result<void> binaryExpression(const SourceSpan&, AST::Expression*, AST::BinaryOperation, AST::Expression&, AST::Expression&);
+    [[nodiscard]] Result<void> binaryExpressionWithInferredLeft(const SourceSpan&, AST::Expression*, AST::BinaryOperation, AST::Expression&, AST::Expression&);
 
+    NODELETE bool isSafeToRecurse() const { return reinterpret_cast<uintptr_t>(currentStackPointer()) >= m_stackLimit; }
     NODELETE bool isModuleScope() const;
 
     [[nodiscard]] Result<AccessMode> accessMode(AST::Expression&);
@@ -281,6 +289,7 @@ private:
     bool m_inContinuingClause { false };
 
     TypeStore& m_types;
+    uintptr_t m_stackLimit { 0 };
     Vector<BreakTarget> m_breakTargetStack;
     HashMap<String, AST::IdentifierExpression*> m_arrayCountOverrides;
 
@@ -290,10 +299,23 @@ private:
     HashSet<String> m_moduleScopeNames;
 };
 
+static uintptr_t currentTypeCheckerStackLimit()
+{
+#if OS(DARWIN)
+    pthread_t self = pthread_self();
+    auto origin = reinterpret_cast<uintptr_t>(pthread_get_stackaddr_np(self));
+    size_t stackSize = pthread_get_stacksize_np(self);
+    if (stackSize > StackBounds::DefaultReservedZone && origin > stackSize)
+        return origin - stackSize + StackBounds::DefaultReservedZone;
+#endif
+    return 0;
+}
+
 TypeChecker::TypeChecker(ShaderModule& shaderModule)
     : ContextProvider(&sharedBuiltinBindings())
     , m_shaderModule(shaderModule)
     , m_types(shaderModule.types())
+    , m_stackLimit(currentTypeCheckerStackLimit())
 {
 }
 
@@ -1054,6 +1076,9 @@ Result<void> TypeChecker::visit(AST::WorkgroupSizeAttribute& attribute)
 // Statements
 Result<void> TypeChecker::visit(AST::Statement& statement)
 {
+    if (!isSafeToRecurse()) [[unlikely]]
+        TYPE_ERROR(statement.span(), "maximum recursion depth reached"_s);
+
     switch (statement.kind()) {
     case AST::NodeKind::AssignmentStatement:
         return visit(uncheckedDowncast<AST::AssignmentStatement>(statement));
@@ -1603,14 +1628,50 @@ Result<void> TypeChecker::visit(AST::IndexAccessExpression& access)
 
 Result<void> TypeChecker::visit(AST::BinaryExpression& binary)
 {
-    CHECK(binaryExpression(binary.span(), &binary, binary.operation(), binary.leftExpression(), binary.rightExpression()));
+    Vector<AST::BinaryExpression*, 16> chain;
+    AST::BinaryExpression* current = &binary;
+    while (true) {
+        chain.append(current);
+        if (auto* leftBinary = dynamicDowncast<AST::BinaryExpression>(current->leftExpression())) {
+            current = leftBinary;
+            continue;
+        }
+        break;
+    }
+
+    if (chain.size() == 1) {
+        CHECK(binaryExpression(binary.span(), &binary, binary.operation(), binary.leftExpression(), binary.rightExpression()));
+        return { };
+    }
+
+    CHECK(infer(current->leftExpression(), m_maxEvaluation));
+    for (size_t i = chain.size(); i--; ) {
+        auto& node = *chain[i];
+        if (i) {
+            auto discardResultScope = SetForScope(m_discardResult, DiscardResult::No);
+            CHECK(binaryExpressionWithInferredLeft(node.span(), &node, node.operation(), node.leftExpression(), node.rightExpression()));
+            ASSERT(m_inferredType);
+            ASSERT(m_currentEvaluation);
+            node.m_inferredType = m_inferredType;
+            node.m_evaluation = *m_currentEvaluation;
+            m_inferredType = nullptr;
+            m_currentEvaluation = std::nullopt;
+        } else
+            CHECK(binaryExpressionWithInferredLeft(node.span(), &node, node.operation(), node.leftExpression(), node.rightExpression()));
+    }
     return { };
 }
 
 Result<void> TypeChecker::binaryExpression(const SourceSpan& span, AST::Expression* expression, AST::BinaryOperation operation, AST::Expression& leftExpression, AST::Expression& rightExpression)
 {
+    CHECK(infer(leftExpression, m_maxEvaluation));
+    return binaryExpressionWithInferredLeft(span, expression, operation, leftExpression, rightExpression);
+}
+
+Result<void> TypeChecker::binaryExpressionWithInferredLeft(const SourceSpan& span, AST::Expression* expression, AST::BinaryOperation operation, AST::Expression& leftExpression, AST::Expression& rightExpression)
+{
+    auto* lhsType = leftExpression.inferredType();
     if (operation == AST::BinaryOperation::ShortCircuitAnd || operation == AST::BinaryOperation::ShortCircuitOr) {
-        UNWRAP(lhsType, infer(leftExpression, m_maxEvaluation));
         if (lhsType == m_types.boolType()) {
             if (auto lhsValue = leftExpression.constantValue()) {
                 bool lhsBool = std::get<bool>(*lhsValue);
@@ -1632,22 +1693,22 @@ Result<void> TypeChecker::binaryExpression(const SourceSpan& span, AST::Expressi
             }
         }
 
-        // The left operand has already been inferred above. Inferring it again in chooseOverload
-        // would make checking a chain of N short-circuiting operators take O(2^N) time.
         CHECK(infer(rightExpression, m_maxEvaluation));
         auto operationName = toASCIILiteral(operation);
         CHECK(chooseOverloadForInferredArguments("operator"_s, span, expression, operationName, m_shaderModule.lookupOverload(operationName), ReferenceWrapperVector<AST::Expression, 2> { leftExpression, rightExpression }, { }));
         return { };
     }
 
-    CHECK(chooseOverload("operator"_s, span, expression, toASCIILiteral(operation), ReferenceWrapperVector<AST::Expression, 2> { leftExpression, rightExpression }, { }));
+    CHECK(infer(rightExpression, m_maxEvaluation));
+    auto operationName = toASCIILiteral(operation);
+    CHECK(chooseOverloadForInferredArguments("operator"_s, span, expression, operationName, m_shaderModule.lookupOverload(operationName), ReferenceWrapperVector<AST::Expression, 2> { leftExpression, rightExpression }, { }));
 
-    ASCIILiteral operationName;
+    ASCIILiteral divisionOrModuloName;
     if (operation == AST::BinaryOperation::Divide)
-        operationName = "division"_s;
+        divisionOrModuloName = "division"_s;
     else if (operation == AST::BinaryOperation::Modulo)
-        operationName = "modulo"_s;
-    if (!operationName.isNull()) {
+        divisionOrModuloName = "modulo"_s;
+    if (!divisionOrModuloName.isNull()) {
         auto* rightType = rightExpression.inferredType();
         if (auto* vectorType = std::get_if<Types::Vector>(rightType))
             rightType = vectorType->element;
@@ -1659,7 +1720,7 @@ Result<void> TypeChecker::binaryExpression(const SourceSpan& span, AST::Expressi
             const auto& leftValue = leftExpression.constantValue();
             const auto& rightValue = rightExpression.constantValue();
             if (!leftValue && rightValue && containsZero(*rightValue, rightExpression.inferredType())) [[unlikely]]
-                TYPE_ERROR(span, "invalid "_s, operationName, " by zero"_s);
+                TYPE_ERROR(span, "invalid "_s, divisionOrModuloName, " by zero"_s);
         }
     }
 
@@ -2661,6 +2722,9 @@ Result<const Type*> TypeChecker::chooseOverloadForInferredArguments(ASCIILiteral
 
 Result<const Type*> TypeChecker::infer(AST::Expression& expression, Evaluation evaluation, DiscardResult discardResult)
 {
+    if (!isSafeToRecurse()) [[unlikely]]
+        TYPE_ERROR(expression.span(), "maximum recursion depth reached"_s);
+
     if (evaluation > m_maxEvaluation) [[unlikely]]
         TYPE_ERROR(expression.span(), "cannot use "_s, evaluationToString(evaluation), " value in "_s, evaluationToString(m_maxEvaluation), " expression"_s);
 
@@ -2691,6 +2755,9 @@ Result<const Type*> TypeChecker::infer(AST::Expression& expression, Evaluation e
 
 Result<Behaviors> TypeChecker::analyze(AST::Statement& statement)
 {
+    if (!isSafeToRecurse()) [[unlikely]]
+        TYPE_ERROR(statement.span(), "maximum recursion depth reached"_s);
+
     Behaviors behaviors;
     switch (statement.kind()) {
     case AST::NodeKind::AssignmentStatement:

@@ -28,7 +28,9 @@
 #include "Lexer.h"
 #include "Parser.h"
 #include "TestWGSLAPI.h"
+#include <pthread.h>
 #include <wtf/Assertions.h>
+#include <wtf/text/StringBuilder.h>
 
 namespace TestWGSLAPI {
 
@@ -1338,6 +1340,65 @@ TEST(WGSLTypeCheckingTests, PointerCompositeUniformity)
         "    if (p[0] == 0u) { workgroupBarrier(); }\n"
         "}\n"_s,
         "workgroupBarrier"_s);
+}
+
+TEST(WGSLTypeCheckingTests, DeepBinaryExpressionOnSmallStack)
+{
+    auto buildShader = [](unsigned additions, const String& lhsExpr) {
+        StringBuilder builder;
+        builder.append("const exact_marker = -7789104349278055467;\n@compute @workgroup_size(1)\nfn main() {\n    var source: array<vec4u, 1>;\n    let value = ("_s, lhsExpr);
+        for (unsigned i = 0; i < additions; ++i)
+            builder.append(" + vec4u(0u)"_s);
+        builder.append(");\n    _ = value;\n}\n"_s);
+        return builder.toString();
+    };
+
+    struct ThreadContext {
+        String oobShader;
+        String validShader;
+        String shortCircuitShader;
+        bool oobMatched { false };
+        bool validSucceeded { false };
+        bool shortCircuitSucceeded { false };
+    };
+
+    StringBuilder shortCircuitBuilder;
+    shortCircuitBuilder.append("@compute @workgroup_size(1)\nfn main() {\n    var b = true;\n    let v = (b"_s);
+    for (unsigned i = 0; i < 450; ++i)
+        shortCircuitBuilder.append(" && b"_s);
+    shortCircuitBuilder.append(");\n    _ = v;\n}\n"_s);
+
+    ThreadContext context {
+        buildShader(450, "source[exact_marker]"_s),
+        buildShader(450, "source[0]"_s),
+        shortCircuitBuilder.toString(),
+    };
+
+    pthread_attr_t attr;
+    ASSERT_EQ(pthread_attr_init(&attr), 0);
+    ASSERT_EQ(pthread_attr_setstacksize(&attr, 256 * 1024), 0);
+
+    pthread_t thread;
+    ASSERT_EQ(pthread_create(&thread, &attr, [](void* raw) -> void* {
+        auto& ctx = *static_cast<ThreadContext*>(raw);
+        auto oobResult = WGSL::staticCheck(ctx.oobShader, std::nullopt, { 8 });
+        if (auto* failed = std::get_if<WGSL::FailedCheck>(&oobResult))
+            ctx.oobMatched = !failed->errors.isEmpty() && (failed->errors[0].message().contains("out of bounds"_s) || failed->errors[0].message().contains("maximum"_s));
+
+        auto validResult = WGSL::staticCheck(ctx.validShader, std::nullopt, { 8 });
+        ctx.validSucceeded = std::holds_alternative<WGSL::SuccessfulCheck>(validResult);
+
+        auto scResult = WGSL::staticCheck(ctx.shortCircuitShader, std::nullopt, { 8 });
+        ctx.shortCircuitSucceeded = std::holds_alternative<WGSL::SuccessfulCheck>(scResult);
+        return nullptr;
+    }, &context), 0);
+
+    ASSERT_EQ(pthread_join(thread, nullptr), 0);
+    pthread_attr_destroy(&attr);
+
+    EXPECT_TRUE(context.oobMatched);
+    EXPECT_TRUE(context.validSucceeded);
+    EXPECT_TRUE(context.shortCircuitSucceeded);
 }
 
 }

@@ -38,7 +38,13 @@
 #include <wtf/HashMap.h>
 #include <wtf/OrderedHashSet.h>
 #include <wtf/SetForScope.h>
+#include <wtf/StackBounds.h>
+#include <wtf/StackPointer.h>
 #include <wtf/text/MakeString.h>
+
+#if OS(DARWIN)
+#include <pthread.h>
+#endif
 #include <wtf/text/StringBuilder.h>
 
 namespace WGSL {
@@ -210,8 +216,21 @@ private:
 
     Graph& m_graph;
     Graph::Node& m_currentNode;
+    uintptr_t m_stackLimit { 0 };
     unsigned m_expressionDepth { 0 };
 };
+
+static uintptr_t currentThreadStackLimit()
+{
+#if OS(DARWIN)
+    pthread_t self = pthread_self();
+    auto origin = reinterpret_cast<uintptr_t>(pthread_get_stackaddr_np(self));
+    size_t stackSize = pthread_get_stacksize_np(self);
+    if (stackSize > StackBounds::DefaultReservedZone && origin > stackSize)
+        return origin - stackSize + StackBounds::DefaultReservedZone;
+#endif
+    return 0;
+}
 
 Result<void> GraphBuilder::visit(Graph& graph, Graph::Node& node)
 {
@@ -223,6 +242,7 @@ Result<void> GraphBuilder::visit(Graph& graph, Graph::Node& node)
 GraphBuilder::GraphBuilder(Graph& graph, Graph::Node& node)
     : m_graph(graph)
     , m_currentNode(node)
+    , m_stackLimit(currentThreadStackLimit())
 {
 }
 
@@ -241,7 +261,7 @@ void GraphBuilder::visit(AST::VariableStatement& variable)
 void GraphBuilder::visit(AST::Expression& expression)
 {
     SetForScope expressionDepthScope(m_expressionDepth, m_expressionDepth + 1);
-    if (m_expressionDepth > s_maxExpressionDepth) [[unlikely]] {
+    if (m_expressionDepth > s_maxExpressionDepth || reinterpret_cast<uintptr_t>(currentStackPointer()) < m_stackLimit) [[unlikely]] {
         setError({ makeString("reached maximum expression depth of "_s, String::number(s_maxExpressionDepth)), expression.span() });
         return;
     }
