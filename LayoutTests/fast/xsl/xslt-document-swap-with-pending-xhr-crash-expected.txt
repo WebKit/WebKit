@@ -1,0 +1,6 @@
+CONSOLE MESSAGE: XSLT is deprecated and will be removed in a future version of WebKit.
+CONSOLE MESSAGE: XSLT is deprecated and will be removed in a future version of WebKit.
+CONSOLE MESSAGE: XSLT is deprecated and will be removed in a future version of WebKit.
+PASS if this test did not crash.
+
+

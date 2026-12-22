@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>A pending XSL transform must not crash while a subresource load is being cancelled</title>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+let remainingLoads = 3;
+let remainingPolls;
+
+function frame()
+{
+    return document.getElementById("frame");
+}
+
+function hasUntransformedDocument()
+{
+    const frameDocument = frame().contentDocument;
+    return !!frameDocument && !!frameDocument.getElementById("beforeTransform");
+}
+
+function frameLoaded()
+{
+    if (!hasUntransformedDocument())
+        return;
+
+    remainingPolls = 200;
+    waitForTransform();
+}
+
+function waitForTransform()
+{
+    if (hasUntransformedDocument()) {
+        if (remainingPolls--) {
+            setTimeout(waitForTransform, 10);
+            return;
+        }
+        document.body.textContent = "FAIL: XSL transform did not complete.";
+        testRunner?.notifyDone();
+        return;
+    }
+
+    if (--remainingLoads) {
+        frame().src = "resources/xslt-document-swap-with-pending-xhr-frame.html?" + remainingLoads;
+        return;
+    }
+
+    testRunner?.notifyDone();
+}
+</script>
+</head>
+<body>
+<p>PASS if this test did not crash.</p>
+<iframe id="frame" src="resources/xslt-document-swap-with-pending-xhr-frame.html" onload="frameLoaded()"></iframe>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<body onload="start()">
+<div id="beforeTransform">This frame has not been replaced by the XSL transform yet.</div>
+<script>
+function start()
+{
+    requestAnimationFrame(() => {
+        const request = new XMLHttpRequest();
+        request.responseType = "document";
+        request.open("GET", "data:application/xml,<r/>");
+        request.send();
+    });
+
+    const instruction = document.createProcessingInstruction("xml-stylesheet", "type='text/xsl' href='data:text/xml,%3C?xml version=%271.0%27?%3E%3Cxsl:stylesheet xmlns:xsl=%27http://www.w3.org/1999/XSL/Transform%27 version=%271.0%27%3E%3Cxsl:template match=%27/%27%3E%3C/xsl:template%3E%3C/xsl:stylesheet%3E'");
+    document.insertBefore(instruction, document.firstChild);
+}
+</script>
+</body>
+</html>

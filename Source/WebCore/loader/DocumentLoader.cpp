@@ -1553,13 +1553,19 @@ void DocumentLoader::setupForMultipartReplace()
 
 void DocumentLoader::checkLoadComplete()
 {
-    if (!m_frame || isLoading())
+    RefPtr frame = m_frame;
+    if (!frame || isLoading())
         return;
 
     if (this != frameLoader()->activeDocumentLoader())
         return;
 
-    protect(protect(*m_frame)->document()->window())->runPrintWhenLoadedSteps();
+    RefPtr document = frame->document();
+    if (!document)
+        return;
+
+    if (RefPtr window = document->window())
+        window->runPrintWhenLoadedSteps();
 }
 
 void DocumentLoader::applyPoliciesToSettings()
