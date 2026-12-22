@@ -3390,7 +3390,7 @@ void RenderBlockFlow::markAllDescendantsWithFloatsForLayout(RenderBox* floatToRe
             clearPlacedFloats();
         } else
             removeFloatingBox(*floatToRemove);
-    } else if (childrenInline())
+    } else if (childrenInline() && !hasBlocksInInlineLayout())
         return;
 
     // Iterate over our block children and mark them as needed.
@@ -3399,7 +3399,7 @@ void RenderBlockFlow::markAllDescendantsWithFloatsForLayout(RenderBox* floatToRe
         if (!block)
             continue;
 
-        if (!floatToRemove && block->isFloatingOrOutOfFlowPositioned())
+        if (!floatToRemove && (block->isFloatingOrOutOfFlowPositioned() || block->isInline()))
             continue;
         CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*block);
         if (!blockFlow) {
