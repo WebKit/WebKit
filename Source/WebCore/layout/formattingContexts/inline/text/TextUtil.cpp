@@ -133,7 +133,7 @@ InlineLayoutUnit TextUtil::width(const InlineTextBox& inlineTextBox, const FontC
             .directionalOverride = directionalOverride == DirectionalOverride::Yes,
             .spacing = { .xPos = contentLogicalLeft },
         } };
-        if (!style->collapseWhiteSpace() && !style->tabSize().isZero())
+        if (!style->collapseWhiteSpace())
             run.setTabSize(true, Style::toPlatform(style->tabSize(), style->usedZoomForLength()));
         // FIXME: consider moving this to TextRun ctor
         run.setTextSpacingState(spacingState);

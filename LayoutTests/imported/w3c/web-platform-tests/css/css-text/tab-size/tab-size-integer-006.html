@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Text Test: tab-size: 0 in the middle of text</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-text/#white-space-phase-2">
+<link rel="help" href="https://drafts.csswg.org/css-text/#tab-size-property">
+<link rel="match" href="tab-size-integer-006-ref.html">
+<meta name="assert" content="If the tab size is zero, preserved tabs are not rendered.">
+<style>
+span {
+    font-size: 20px;
+    white-space: pre;
+    tab-size: 0;
+    background: lightgreen;
+}
+</style>
+<p>Test passes if there are no gaps between the letters in each line below.</p>
+<div><span style="font-family: monospace">a&#9;b&#9;&#9;c</span>d</div>
+<div><span style="font-family: serif">a&#9;b&#9;&#9;c</span>d</div>
