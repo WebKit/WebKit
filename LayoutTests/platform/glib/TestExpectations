@@ -126,8 +126,6 @@ imported/w3c/web-platform-tests/css/css-will-change/will-change-abspos-cb-dynami
 imported/w3c/web-platform-tests/css/css-will-change/will-change-fixedpos-cb-003.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-writing-modes/sizing-orthog-vlr-in-htb-008.xht [ Pass ]
 imported/w3c/web-platform-tests/css/css-writing-modes/text-combine-upright-rtl-002.html [ Pass ]
-imported/w3c/web-platform-tests/html/rendering/replaced-elements/the-select-element/select-button-min-height-001.html [ Pass ]
-imported/w3c/web-platform-tests/html/rendering/widgets/input-checkbox-zero-size.html [ Pass ]
 imported/w3c/web-platform-tests/html/rendering/widgets/the-select-element/option-add-label-quirks.html [ Pass ]
 imported/w3c/web-platform-tests/svg/embedded/image-large-bitmap.svg [ Pass ]
 imported/w3c/web-platform-tests/svg/pservers/reftests/fill-fallback-currentcolor-1.svg [ Pass ]
@@ -835,9 +833,6 @@ imported/w3c/web-platform-tests/css/selectors/featureless-005.html [ Pass ]
 
 # Passing since 313390@main.
 imported/w3c/web-platform-tests/css/css-position/position-absolute-dynamic-auto-overflow.html [ Pass ]
-
-# Passing since 313706@main.
-imported/w3c/web-platform-tests/html/rendering/replaced-elements/the-select-element/select-adopted.html [ Pass ]
 
 # Passing since 313857@main.
 imported/w3c/web-platform-tests/css/css-text-decor/text-decoration-inset-025.html [ Pass ]

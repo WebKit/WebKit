@@ -10,8 +10,10 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/documentElement-replaced-renders-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/documentElement-replaced-renders-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/documentElement-replaced-renders.html
 /LayoutTests/imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/hidden-elements.html
+/LayoutTests/imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/input-type-hidden-important.html

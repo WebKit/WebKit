@@ -1,0 +1,14 @@
+
+FAIL <input hspace> changing type from text to image assert_equals: marginLeft expected "10px" but got "0px"
+FAIL <input hspace> changing type from image to text assert_equals: marginLeft expected "0px" but got "10px"
+FAIL <input hspace> changing type from hidden to image assert_equals: marginLeft expected "10px" but got "0px"
+FAIL <input hspace> changing type from image to hidden assert_equals: marginLeft expected "0px" but got "10px"
+FAIL <input vspace> changing type from text to image assert_equals: marginTop expected "10px" but got "0px"
+FAIL <input vspace> changing type from image to text assert_equals: marginTop expected "0px" but got "10px"
+FAIL <input vspace> changing type from hidden to image assert_equals: marginTop expected "10px" but got "0px"
+FAIL <input vspace> changing type from image to hidden assert_equals: marginTop expected "0px" but got "10px"
+FAIL <input border> changing type from text to image assert_equals: borderTopWidth expected "10px" but got "0px"
+FAIL <input border> changing type from image to text assert_equals: borderTopWidth expected "2px" but got "10px"
+FAIL <input border> changing type from hidden to image assert_equals: borderTopWidth expected "10px" but got "0px"
+FAIL <input border> changing type from image to hidden assert_equals: borderTopWidth expected "0px" but got "10px"
+

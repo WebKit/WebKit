@@ -11,6 +11,7 @@ PASS <input type="hidden"> - text-align
 PASS <input type="hidden"> - display
 FAIL <input type="hidden"> - overflow assert_equals: expected "clip" but got "visible"
 PASS <input type="hidden"> - overflow-clip-margin
+PASS <input type="hidden"> - align-content
 PASS <input type="hidden"> - box-sizing
 PASS <input type="text"> - letter-spacing
 PASS <input type="text"> - word-spacing
@@ -22,6 +23,7 @@ PASS <input type="text"> - text-align
 PASS <input type="text"> - display
 FAIL <input type="text"> - overflow assert_equals: expected "clip" but got "visible"
 PASS <input type="text"> - overflow-clip-margin
+PASS <input type="text"> - align-content
 PASS <input type="text"> - box-sizing
 PASS <input type="search"> - letter-spacing
 PASS <input type="search"> - word-spacing
@@ -33,6 +35,7 @@ PASS <input type="search"> - text-align
 PASS <input type="search"> - display
 FAIL <input type="search"> - overflow assert_equals: expected "clip" but got "visible"
 PASS <input type="search"> - overflow-clip-margin
+PASS <input type="search"> - align-content
 PASS <input type="search"> - box-sizing
 PASS <input type="tel"> - letter-spacing
 PASS <input type="tel"> - word-spacing
@@ -44,6 +47,7 @@ PASS <input type="tel"> - text-align
 PASS <input type="tel"> - display
 FAIL <input type="tel"> - overflow assert_equals: expected "clip" but got "visible"
 PASS <input type="tel"> - overflow-clip-margin
+PASS <input type="tel"> - align-content
 PASS <input type="tel"> - box-sizing
 PASS <input type="url"> - letter-spacing
 PASS <input type="url"> - word-spacing
@@ -55,6 +59,7 @@ PASS <input type="url"> - text-align
 PASS <input type="url"> - display
 FAIL <input type="url"> - overflow assert_equals: expected "clip" but got "visible"
 PASS <input type="url"> - overflow-clip-margin
+PASS <input type="url"> - align-content
 PASS <input type="url"> - box-sizing
 PASS <input type="email"> - letter-spacing
 PASS <input type="email"> - word-spacing
@@ -66,6 +71,7 @@ PASS <input type="email"> - text-align
 PASS <input type="email"> - display
 FAIL <input type="email"> - overflow assert_equals: expected "clip" but got "visible"
 PASS <input type="email"> - overflow-clip-margin
+PASS <input type="email"> - align-content
 PASS <input type="email"> - box-sizing
 PASS <input type="password"> - letter-spacing
 PASS <input type="password"> - word-spacing
@@ -77,6 +83,7 @@ PASS <input type="password"> - text-align
 PASS <input type="password"> - display
 FAIL <input type="password"> - overflow assert_equals: expected "clip" but got "visible"
 PASS <input type="password"> - overflow-clip-margin
+PASS <input type="password"> - align-content
 PASS <input type="password"> - box-sizing
 PASS <input type="date"> - letter-spacing
 PASS <input type="date"> - word-spacing
@@ -88,6 +95,7 @@ PASS <input type="date"> - text-align
 FAIL <input type="date"> - display assert_equals: expected "inline-block" but got "inline-flex"
 FAIL <input type="date"> - overflow assert_equals: expected "clip" but got "hidden"
 PASS <input type="date"> - overflow-clip-margin
+PASS <input type="date"> - align-content
 PASS <input type="date"> - box-sizing
 PASS <input type="month"> - letter-spacing
 PASS <input type="month"> - word-spacing
@@ -99,6 +107,7 @@ PASS <input type="month"> - text-align
 FAIL <input type="month"> - display assert_equals: expected "inline-block" but got "inline-flex"
 FAIL <input type="month"> - overflow assert_equals: expected "clip" but got "hidden"
 PASS <input type="month"> - overflow-clip-margin
+PASS <input type="month"> - align-content
 PASS <input type="month"> - box-sizing
 PASS <input type="week"> - letter-spacing
 PASS <input type="week"> - word-spacing
@@ -110,6 +119,7 @@ PASS <input type="week"> - text-align
 FAIL <input type="week"> - display assert_equals: expected "inline-block" but got "inline-flex"
 FAIL <input type="week"> - overflow assert_equals: expected "clip" but got "hidden"
 PASS <input type="week"> - overflow-clip-margin
+PASS <input type="week"> - align-content
 PASS <input type="week"> - box-sizing
 PASS <input type="time"> - letter-spacing
 PASS <input type="time"> - word-spacing
@@ -121,6 +131,7 @@ PASS <input type="time"> - text-align
 FAIL <input type="time"> - display assert_equals: expected "inline-block" but got "inline-flex"
 FAIL <input type="time"> - overflow assert_equals: expected "clip" but got "hidden"
 PASS <input type="time"> - overflow-clip-margin
+PASS <input type="time"> - align-content
 PASS <input type="time"> - box-sizing
 PASS <input type="datetime-local"> - letter-spacing
 PASS <input type="datetime-local"> - word-spacing
@@ -132,6 +143,7 @@ PASS <input type="datetime-local"> - text-align
 FAIL <input type="datetime-local"> - display assert_equals: expected "inline-block" but got "inline-flex"
 FAIL <input type="datetime-local"> - overflow assert_equals: expected "clip" but got "hidden"
 PASS <input type="datetime-local"> - overflow-clip-margin
+PASS <input type="datetime-local"> - align-content
 PASS <input type="datetime-local"> - box-sizing
 PASS <input type="number"> - letter-spacing
 PASS <input type="number"> - word-spacing
@@ -143,6 +155,7 @@ PASS <input type="number"> - text-align
 PASS <input type="number"> - display
 FAIL <input type="number"> - overflow assert_equals: expected "clip" but got "visible"
 PASS <input type="number"> - overflow-clip-margin
+PASS <input type="number"> - align-content
 PASS <input type="number"> - box-sizing
 PASS <input type="range"> - letter-spacing
 PASS <input type="range"> - word-spacing
@@ -154,6 +167,7 @@ PASS <input type="range"> - text-align
 PASS <input type="range"> - display
 PASS <input type="range"> - overflow
 PASS <input type="range"> - overflow-clip-margin
+PASS <input type="range"> - align-content
 PASS <input type="range"> - box-sizing
 PASS <input type="color"> - letter-spacing
 PASS <input type="color"> - word-spacing
@@ -165,6 +179,7 @@ PASS <input type="color"> - text-align
 PASS <input type="color"> - display
 FAIL <input type="color"> - overflow assert_equals: expected "clip" but got "visible"
 PASS <input type="color"> - overflow-clip-margin
+PASS <input type="color"> - align-content
 PASS <input type="color"> - box-sizing
 PASS <input type="checkbox"> - letter-spacing
 PASS <input type="checkbox"> - word-spacing
@@ -176,6 +191,7 @@ PASS <input type="checkbox"> - text-align
 PASS <input type="checkbox"> - display
 PASS <input type="checkbox"> - overflow
 PASS <input type="checkbox"> - overflow-clip-margin
+PASS <input type="checkbox"> - align-content
 PASS <input type="checkbox"> - box-sizing
 PASS <input type="radio"> - letter-spacing
 PASS <input type="radio"> - word-spacing
@@ -187,6 +203,7 @@ PASS <input type="radio"> - text-align
 PASS <input type="radio"> - display
 PASS <input type="radio"> - overflow
 PASS <input type="radio"> - overflow-clip-margin
+PASS <input type="radio"> - align-content
 PASS <input type="radio"> - box-sizing
 PASS <input type="file"> - letter-spacing
 PASS <input type="file"> - word-spacing
@@ -198,6 +215,7 @@ PASS <input type="file"> - text-align
 PASS <input type="file"> - display
 FAIL <input type="file"> - overflow assert_equals: expected "clip" but got "visible"
 PASS <input type="file"> - overflow-clip-margin
+PASS <input type="file"> - align-content
 PASS <input type="file"> - box-sizing
 PASS <input type="submit"> - letter-spacing
 PASS <input type="submit"> - word-spacing
@@ -209,6 +227,7 @@ PASS <input type="submit"> - text-align
 PASS <input type="submit"> - display
 PASS <input type="submit"> - overflow
 PASS <input type="submit"> - overflow-clip-margin
+PASS <input type="submit"> - align-content
 PASS <input type="submit"> - box-sizing
 PASS <input type="image"> - letter-spacing
 PASS <input type="image"> - word-spacing
@@ -218,8 +237,9 @@ PASS <input type="image"> - text-indent
 PASS <input type="image"> - text-shadow
 PASS <input type="image"> - text-align
 PASS <input type="image"> - display
-PASS <input type="image"> - overflow
-PASS <input type="image"> - overflow-clip-margin
+FAIL <input type="image"> - overflow assert_equals: expected "clip" but got "visible"
+FAIL <input type="image"> - overflow-clip-margin assert_equals: expected "content-box" but got "0px"
+PASS <input type="image"> - align-content
 PASS <input type="image"> - box-sizing
 PASS <input type="reset"> - letter-spacing
 PASS <input type="reset"> - word-spacing
@@ -231,6 +251,7 @@ PASS <input type="reset"> - text-align
 PASS <input type="reset"> - display
 PASS <input type="reset"> - overflow
 PASS <input type="reset"> - overflow-clip-margin
+PASS <input type="reset"> - align-content
 PASS <input type="reset"> - box-sizing
 PASS <input type="button"> - letter-spacing
 PASS <input type="button"> - word-spacing
@@ -242,6 +263,7 @@ PASS <input type="button"> - text-align
 PASS <input type="button"> - display
 PASS <input type="button"> - overflow
 PASS <input type="button"> - overflow-clip-margin
+PASS <input type="button"> - align-content
 PASS <input type="button"> - box-sizing
 PASS <select><optgroup><option> - letter-spacing
 PASS <select><optgroup><option> - word-spacing
@@ -251,7 +273,7 @@ PASS <select><optgroup><option> - text-indent
 PASS <select><optgroup><option> - text-shadow
 PASS <select><optgroup><option> - text-align
 PASS <select><optgroup><option> - display
-PASS <select><optgroup><option> - overflow-clip-margin
+PASS <select><optgroup><option> - align-content
 PASS <select><optgroup><option> - box-sizing
 PASS <optgroup><option> (in <select>) - letter-spacing
 PASS <optgroup><option> (in <select>) - word-spacing
@@ -262,6 +284,7 @@ PASS <optgroup><option> (in <select>) - text-shadow
 PASS <optgroup><option> (in <select>) - text-align
 PASS <optgroup><option> (in <select>) - overflow
 PASS <optgroup><option> (in <select>) - overflow-clip-margin
+PASS <optgroup><option> (in <select>) - align-content
 FAIL <optgroup><option> (in <select>) - box-sizing assert_equals: expected "content-box" but got "border-box"
 PASS <option> (in <select><optgroup>) - letter-spacing
 PASS <option> (in <select><optgroup>) - word-spacing
@@ -272,6 +295,7 @@ PASS <option> (in <select><optgroup>) - text-shadow
 PASS <option> (in <select><optgroup>) - text-align
 PASS <option> (in <select><optgroup>) - overflow
 PASS <option> (in <select><optgroup>) - overflow-clip-margin
+PASS <option> (in <select><optgroup>) - align-content
 FAIL <option> (in <select><optgroup>) - box-sizing assert_equals: expected "content-box" but got "border-box"
 PASS <select multiple=""> - letter-spacing
 PASS <select multiple=""> - word-spacing
@@ -281,7 +305,7 @@ PASS <select multiple=""> - text-indent
 PASS <select multiple=""> - text-shadow
 PASS <select multiple=""> - text-align
 PASS <select multiple=""> - display
-PASS <select multiple=""> - overflow-clip-margin
+PASS <select multiple=""> - align-content
 PASS <select multiple=""> - box-sizing
 PASS <optgroup> - letter-spacing
 PASS <optgroup> - word-spacing
@@ -292,6 +316,7 @@ PASS <optgroup> - text-shadow
 PASS <optgroup> - text-align
 PASS <optgroup> - overflow
 PASS <optgroup> - overflow-clip-margin
+PASS <optgroup> - align-content
 FAIL <optgroup> - box-sizing assert_equals: expected "content-box" but got "border-box"
 PASS <option> - letter-spacing
 PASS <option> - word-spacing
@@ -302,6 +327,7 @@ PASS <option> - text-shadow
 PASS <option> - text-align
 PASS <option> - overflow
 PASS <option> - overflow-clip-margin
+PASS <option> - align-content
 PASS <option> - box-sizing
 PASS <button> - letter-spacing
 PASS <button> - word-spacing
@@ -313,6 +339,7 @@ PASS <button> - text-align
 PASS <button> - display
 PASS <button> - overflow
 PASS <button> - overflow-clip-margin
+PASS <button> - align-content
 PASS <button> - box-sizing
 PASS <textarea> - letter-spacing
 PASS <textarea> - word-spacing
@@ -324,6 +351,7 @@ PASS <textarea> - text-align
 PASS <textarea> - display
 FAIL <textarea> - overflow assert_equals: expected "visible" but got "auto"
 PASS <textarea> - overflow-clip-margin
+PASS <textarea> - align-content
 PASS <textarea> - box-sizing
 PASS <table><tbody><tr><td> - letter-spacing
 PASS <table><tbody><tr><td> - word-spacing
@@ -335,6 +363,7 @@ PASS <table><tbody><tr><td> - text-align
 PASS <table><tbody><tr><td> - display
 PASS <table><tbody><tr><td> - overflow
 PASS <table><tbody><tr><td> - overflow-clip-margin
+PASS <table><tbody><tr><td> - align-content
 PASS <table><tbody><tr><td> - box-sizing
 PASS <tbody><tr><td> (in <table>) - letter-spacing
 PASS <tbody><tr><td> (in <table>) - word-spacing
@@ -346,6 +375,7 @@ PASS <tbody><tr><td> (in <table>) - text-align
 PASS <tbody><tr><td> (in <table>) - display
 PASS <tbody><tr><td> (in <table>) - overflow
 PASS <tbody><tr><td> (in <table>) - overflow-clip-margin
+PASS <tbody><tr><td> (in <table>) - align-content
 PASS <tbody><tr><td> (in <table>) - box-sizing
 PASS <tr><td> (in <table><tbody>) - letter-spacing
 PASS <tr><td> (in <table><tbody>) - word-spacing
@@ -357,6 +387,7 @@ PASS <tr><td> (in <table><tbody>) - text-align
 PASS <tr><td> (in <table><tbody>) - display
 PASS <tr><td> (in <table><tbody>) - overflow
 PASS <tr><td> (in <table><tbody>) - overflow-clip-margin
+PASS <tr><td> (in <table><tbody>) - align-content
 PASS <tr><td> (in <table><tbody>) - box-sizing
 PASS <td> (in <table><tbody><tr>) - letter-spacing
 PASS <td> (in <table><tbody><tr>) - word-spacing
@@ -368,6 +399,7 @@ PASS <td> (in <table><tbody><tr>) - text-align
 PASS <td> (in <table><tbody><tr>) - display
 PASS <td> (in <table><tbody><tr>) - overflow
 PASS <td> (in <table><tbody><tr>) - overflow-clip-margin
+PASS <td> (in <table><tbody><tr>) - align-content
 PASS <td> (in <table><tbody><tr>) - box-sizing
 PASS <marquee> - letter-spacing
 PASS <marquee> - word-spacing
@@ -378,5 +410,6 @@ PASS <marquee> - text-shadow
 PASS <marquee> - text-align
 PASS <marquee> - overflow
 PASS <marquee> - overflow-clip-margin
+PASS <marquee> - align-content
 PASS <marquee> - box-sizing
 
