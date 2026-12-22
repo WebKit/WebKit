@@ -60,7 +60,7 @@ protected:
 
     WorkQueue& queue() LIFETIME_BOUND { return m_creationInfo.queue; }
 
-    static RetainPtr<CFDictionaryRef> encoderSpecification(bool isLowLatencyEnabled);
+    static RetainPtr<CFMutableDictionaryRef> defaultEncoderSpecification();
     static std::optional<Vector<uint8_t>> toVector(CMSampleBufferRef);
 
 private:
@@ -74,6 +74,9 @@ private:
     void setEncoderBitrateBps(uint32_t);
     NODELETE CMVideoCodecType codecType() const;
     void notifyDescription(std::span<const uint8_t>, const PlatformVideoColorSpace&);
+
+    enum class AllowLowLatency : bool { No, Yes };
+    RetainPtr<CFDictionaryRef> encoderSpecification(AllowLowLatency);
 
     const CreationInfo m_creationInfo;
     const GPUVideoEncoderCallback m_callback;
