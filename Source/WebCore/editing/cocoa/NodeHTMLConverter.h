@@ -45,7 +45,9 @@ WEBCORE_EXPORT RetainPtr<NSAttributedString> attributedStringByReplacingRemoteFr
 WEBCORE_EXPORT bool containsRemoteFrameContentMarkers(NSAttributedString *);
 #endif
 
-WEBCORE_EXPORT AttributedString attributedString(const SimpleRange&, IgnoreUserSelectNone, MarkRemoteFrameContentPositions = MarkRemoteFrameContentPositions::No);
+enum class TextKit1ListMarkerFormat : bool { No, Yes };
+
+WEBCORE_EXPORT AttributedString attributedString(const SimpleRange&, IgnoreUserSelectNone, MarkRemoteFrameContentPositions = MarkRemoteFrameContentPositions::No, TextKit1ListMarkerFormat = TextKit1ListMarkerFormat::Yes);
 
 // Overrides the __NSPresentationIntentHTMLInterchange default, or stops overriding it if the value is null.
 WEBCORE_EXPORT void setPresentationIntentHTMLInterchangeEnabledForTesting(std::optional<bool>);

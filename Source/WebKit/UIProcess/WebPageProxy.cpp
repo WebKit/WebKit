@@ -9875,14 +9875,14 @@ void WebPageProxy::getContentsAsString(ContentAsStringIncludesChildFrames includ
 }
 
 #if PLATFORM(COCOA)
-void WebPageProxy::getContentsAsAttributedString(CompletionHandler<void(const WebCore::AttributedString&)>&& completionHandler)
+void WebPageProxy::getContentsAsAttributedString(bool useTextKit1ListMarkerFormat, CompletionHandler<void(const WebCore::AttributedString&)>&& completionHandler)
 {
     if (!hasRunningProcess()) {
         completionHandler({ });
         return;
     }
 
-    sendWithAsyncReply(Messages::WebPage::GetContentsAsAttributedString(), [completionHandler = WTF::move(completionHandler), activity = internals().foregroundProcessActivityGroup("getContentsAsAttributedString"_s)](const WebCore::AttributedString& string) mutable {
+    sendWithAsyncReply(Messages::WebPage::GetContentsAsAttributedString(useTextKit1ListMarkerFormat), [completionHandler = WTF::move(completionHandler), activity = internals().foregroundProcessActivityGroup("getContentsAsAttributedString"_s)](const WebCore::AttributedString& string) mutable {
         completionHandler(string);
     });
 }

@@ -31,8 +31,10 @@
 #import <WebKit/NSAttributedString.h>
 #import <WebKit/PreferenceObserver.h>
 #import <WebKit/WKWebViewPrivate.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Scope.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 TEST(NSAttributedStringWebKitAdditions, DefaultFontSize)
 {
@@ -243,4 +245,68 @@ TEST(NSAttributedStringWebKitAdditions, InstalledFont)
         done = true;
     }];
     TestWebKitAPI::Util::run(&done);
+}
+
+TEST(NSAttributedStringWebKitAdditions, ListMarkerFormat)
+{
+    RetainPtr html = @"<ul><li>Item</li></ul>";
+
+    // TextKit 1
+    {
+        __block bool done = false;
+        RetainPtr options = @{ NSTextKit1ListMarkerFormatDocumentOption : @YES };
+        [NSAttributedString loadFromHTMLWithString:html options:options completionHandler:^(NSAttributedString *attributedString, NSDictionary<NSAttributedStringDocumentAttributeKey, id> *attributes, NSError *error) {
+            RetainPtr string = retainPtr(attributedString.string);
+            EXPECT_TRUE([string containsString:@"\t"]);
+            EXPECT_TRUE([string containsString:@"Item"]);
+            done = true;
+        }];
+        TestWebKitAPI::Util::run(&done);
+    }
+
+    // TextKit 2
+    {
+        __block bool done = false;
+        RetainPtr options = @{ NSTextKit1ListMarkerFormatDocumentOption : @NO };
+        [NSAttributedString loadFromHTMLWithString:html options:options completionHandler:^(NSAttributedString *attributedString, NSDictionary<NSAttributedStringDocumentAttributeKey, id> *attributes, NSError *error) {
+            RetainPtr string = retainPtr(attributedString.string);
+            EXPECT_FALSE([string containsString:@"\t"]);
+            EXPECT_TRUE([string containsString:@"Item"]);
+
+            RetainPtr style = dynamic_objc_cast<NSParagraphStyle>([attributedString attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:nil]);
+            EXPECT_EQ([style firstLineHeadIndent], 36.0);
+            EXPECT_EQ([style headIndent], 36.0);
+
+            done = true;
+        }];
+        TestWebKitAPI::Util::run(&done);
+    }
+}
+
+TEST(NSAttributedStringWebKitAdditions, GetContentsAsAttributedStringWithListMarkerFormat)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
+    [webView synchronouslyLoadHTMLString:@"<ul><li>Item</li></ul>"];
+
+    // TextKit 1
+    {
+        __block bool done = false;
+        [webView _getContentsAsAttributedStringUsingTextKit1ListMarkerFormat:YES completionHandler:^(NSAttributedString *attributedString, NSDictionary *attributes, NSError *error) {
+            EXPECT_TRUE([attributedString.string containsString:@"\t"]);
+            done = true;
+        }];
+        TestWebKitAPI::Util::run(&done);
+    }
+
+    // TextKit 2
+    {
+        __block bool done = false;
+        [webView _getContentsAsAttributedStringUsingTextKit1ListMarkerFormat:NO completionHandler:^(NSAttributedString *attributedString, NSDictionary *attributes, NSError *error) {
+            EXPECT_FALSE([attributedString.string containsString:@"\t"]);
+            RetainPtr style = dynamic_objc_cast<NSParagraphStyle>([attributedString attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:nil]);
+            EXPECT_EQ([style headIndent], 36.0);
+            done = true;
+        }];
+        TestWebKitAPI::Util::run(&done);
+    }
 }

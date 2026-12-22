@@ -199,12 +199,13 @@ bool WebCore::presentationIntentHTMLInterchangeEnabled()
 
 class HTMLConverter {
 public:
-    explicit HTMLConverter(const SimpleRange&, IgnoreUserSelectNone, MarkRemoteFrameContentPositions);
+    explicit HTMLConverter(const SimpleRange&, IgnoreUserSelectNone, MarkRemoteFrameContentPositions, TextKit1ListMarkerFormat);
     ~HTMLConverter();
 
     AttributedString convert();
 
 private:
+    const TextKit1ListMarkerFormat m_listMarkerFormat;
     Position m_start;
     Position m_end;
     SingleThreadWeakPtr<DocumentLoader> m_dataSource;
@@ -295,8 +296,9 @@ private:
     void _adjustTrailingNewline();
 };
 
-HTMLConverter::HTMLConverter(const SimpleRange& range, IgnoreUserSelectNone treatment, MarkRemoteFrameContentPositions markRemoteFrameContentPositions)
-    : m_start(makeContainerOffsetPosition(range.start))
+HTMLConverter::HTMLConverter(const SimpleRange& range, IgnoreUserSelectNone treatment, MarkRemoteFrameContentPositions markRemoteFrameContentPositions, TextKit1ListMarkerFormat listMarkerFormat)
+    : m_listMarkerFormat(listMarkerFormat)
+    , m_start(makeContainerOffsetPosition(range.start))
     , m_end(makeContainerOffsetPosition(range.end))
     , m_markRemoteFrameContentPositions(markRemoteFrameContentPositions)
     , m_userSelectNoneStateCache(ComposedTree)
@@ -2336,6 +2338,15 @@ void HTMLConverter::_addMarkersToList(NSTextList *list, NSRange range, NSPresent
                         }
                         previousListItemIntent = WTF::move(listItemIntent);
                     }
+                    if (m_listMarkerFormat == TextKit1ListMarkerFormat::No) {
+                        RetainPtr newStyle = adoptNS([paragraphStyle mutableCopy]);
+                        listLocation = (listIndex + 1) * 36;
+                        [newStyle setFirstLineHeadIndent:listLocation];
+                        [newStyle setHeadIndent:listLocation];
+                        [_attrStr addAttribute:NSParagraphStyleAttributeName value:newStyle range:paragraphRange];
+                        idx = NSMaxRange(paragraphRange);
+                        continue;
+                    }
                     stringToInsert = [NSString stringWithFormat:@"\t%@\t", [list markerForItemNumber:itemNum++]];
                     insertLength = [stringToInsert length];
                     attrsToInsert = [PlatformNSTextList _standardMarkerAttributesForAttributes:[_attrStr attributesAtIndex:paragraphRange.location effectiveRange:NULL]];
@@ -2799,9 +2810,9 @@ bool containsRemoteFrameContentMarkers(NSAttributedString *string)
 
 #endif // ASSERT_ENABLED
 
-AttributedString attributedString(const SimpleRange& range, IgnoreUserSelectNone treatment, MarkRemoteFrameContentPositions markRemoteFrameContentPositions)
+AttributedString attributedString(const SimpleRange& range, IgnoreUserSelectNone treatment, MarkRemoteFrameContentPositions markRemoteFrameContentPositions, TextKit1ListMarkerFormat listMarkerFormat)
 {
-    return HTMLConverter { range, treatment, markRemoteFrameContentPositions }.convert();
+    return HTMLConverter { range, treatment, markRemoteFrameContentPositions, listMarkerFormat }.convert();
 }
 
 void setPresentationIntentHTMLInterchangeEnabledForTesting(std::optional<bool> enabled)

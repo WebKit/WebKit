@@ -353,6 +353,7 @@ static NSString * const NSModificationTimeDocumentAttribute = @"NSModificationTi
 static NSString * const NSNoIndexDocumentAttribute = @"NSNoIndexDocumentAttribute";
 static NSString * const NSSubjectDocumentAttribute = @"NSSubjectDocumentAttribute";
 static NSString * const NSTextEncodingNameDocumentOption = @"TextEncodingName";
+static NSString * const NSTextKit1ListMarkerFormatDocumentOption = @"TextKit1ListMarkerFormat";
 static NSString * const NSTextSizeMultiplierDocumentOption = @"TextSizeMultiplier";
 static NSString * const NSTimeoutDocumentOption = @"Timeout";
 static NSString * const NSWebPreferencesDocumentOption = @"WebPreferences";
