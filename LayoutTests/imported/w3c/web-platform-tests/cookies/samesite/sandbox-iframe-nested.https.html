@@ -19,8 +19,11 @@
       var e = await wait_for_message("COOKIES");
       // Not testing unspecified here as to not depend on the presence or
       // absence of upcoming change of behavior.
-      assert_cookie(SECURE_ORIGIN, e.data, "samesite_lax", value, false);
-      assert_cookie(SECURE_ORIGIN, e.data, "samesite_strict", value, false);
+      // A sandboxed document is same-site when its URL is, since the
+      // same-site check uses the URL's origin rather than the opaque one:
+      // https://httpwg.org/http-extensions/draft-ietf-httpbis-rfc6265bis.html#section-5.2.1
+      assert_cookie(SECURE_ORIGIN, e.data, "samesite_lax", value, true);
+      assert_cookie(SECURE_ORIGIN, e.data, "samesite_strict", value, true);
       assert_cookie(SECURE_ORIGIN, e.data, "samesite_none", value, true);
     }, "SameSite cookies with intervening sandboxed iframe and navigation");
   }
