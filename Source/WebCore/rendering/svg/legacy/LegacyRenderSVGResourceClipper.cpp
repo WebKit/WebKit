@@ -207,9 +207,13 @@ auto LegacyRenderSVGResourceClipper::applyClippingToContext(GraphicsContext& con
         return ClipperData::create();
     }).iterator->value;
 
-    if (clipperData->invalidate(computeInputs(context, renderer, objectBoundingBox, clippedContentBounds, usedZoom))) {
+    bool needsMaskImage = clipperData->invalidate(computeInputs(context, renderer, objectBoundingBox, clippedContentBounds, usedZoom));
+    auto scale = clipperData->inputs().scale;
+    auto maskImageRect = GraphicsContext::scaledImageBufferRect(clippedContentBounds, scale);
+
+    if (needsMaskImage) {
         // FIXME (149469): This image buffer should not be unconditionally unaccelerated. Making it match the context breaks nested clipping, though.
-        RefPtr maskImageBuffer = context.createScaledImageBuffer(clippedContentBounds, clipperData->inputs().scale, ColorSpace::SRGB(), RenderingMode::Unaccelerated);
+        RefPtr maskImageBuffer = context.createImageBufferForScaledRect(maskImageRect, scale, ColorSpace::SRGB(), RenderingMode::Unaccelerated);
         if (!maskImageBuffer)
             return { };
 
@@ -241,7 +245,7 @@ auto LegacyRenderSVGResourceClipper::applyClippingToContext(GraphicsContext& con
     if (!image)
         return { };
 
-    SVGRenderingContext::clipToNativeImage(context, clippedContentBounds, clipperData->inputs().scale, image, true);
+    SVGRenderingContext::clipToNativeImage(context, maskImageRect, scale, image, true);
     clipperData->setImage(WTF::move(image));
     return { ApplyResult::ResourceApplied };
 }

@@ -281,7 +281,7 @@ void SVGRenderingContext::renderSubtreeToContext(GraphicsContext& context, Rende
     contentTransformation = savedContentTransformation;
 }
 
-void SVGRenderingContext::clipToNativeImage(GraphicsContext& context, const FloatRect& targetRect, const FloatSize& scale, RefPtr<NativeImage>& image, bool safeToClear)
+void SVGRenderingContext::clipToNativeImage(GraphicsContext& context, const IntRect& scaledRect, const FloatSize& scale, RefPtr<NativeImage>& image, bool safeToClear)
 {
     if (!image)
         return;
@@ -289,12 +289,10 @@ void SVGRenderingContext::clipToNativeImage(GraphicsContext& context, const Floa
     AffineTransform absoluteTransform;
     absoluteTransform.scale(scale.width(), scale.height());
 
-    auto absoluteTargetRect = calculateImageBufferRect(targetRect, absoluteTransform);
-
     // The mask image has been created in the absolute coordinate space, as the image should not be scaled.
     // So the actual masking process has to be done in the absolute coordinate space as well.
     context.concatCTM(valueOrDefault(absoluteTransform.inverse()));
-    context.clipToNativeImage(*image, absoluteTargetRect);
+    context.clipToNativeImage(*image, scaledRect);
     context.concatCTM(absoluteTransform);
 
     // When nesting resources, with objectBoundingBox as content unit types, there's no use in caching the

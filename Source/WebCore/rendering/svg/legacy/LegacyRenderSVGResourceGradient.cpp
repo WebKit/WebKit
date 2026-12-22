@@ -262,7 +262,7 @@ void TextGradientClipper::postApplyResource(RenderElement& renderer, GraphicsCon
     GraphicsContextStateSaver stateSaver(*context);
 
     RefPtr maskImage = ImageBuffer::sinkIntoNativeImage(std::exchange(m_imageBuffer, nullptr));
-    SVGRenderingContext::clipToNativeImage(*context, targetRect, scale, maskImage, false);
+    SVGRenderingContext::clipToNativeImage(*context, GraphicsContext::scaledImageBufferRect(targetRect, scale), scale, maskImage, false);
 
     context->setFillGradient(WTF::move(gradient), userspaceTransform);
     context->fillRect(targetRect);

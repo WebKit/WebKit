@@ -209,7 +209,7 @@ static IntSize scaledImageBufferSize(const FloatSize& size, const FloatSize& sca
     return expandedIntSize(size * scale);
 }
 
-static IntRect scaledImageBufferRect(const FloatRect& rect, const FloatSize& scale)
+IntRect GraphicsContext::scaledImageBufferRect(const FloatRect& rect, const FloatSize& scale)
 {
     auto scaledRect = rect;
     scaledRect.scale(scale);
@@ -275,23 +275,22 @@ RefPtr<ImageBuffer> GraphicsContext::createScaledImageBuffer(const FloatSize& si
 
 RefPtr<ImageBuffer> GraphicsContext::createScaledImageBuffer(const FloatRect& rect, const FloatSize& scale, const ColorSpace& colorSpace, std::optional<RenderingMode> renderingMode, std::optional<RenderingMethod> renderingMethod) const
 {
-    auto expandedScaledRect = scaledImageBufferRect(rect, scale);
-    if (expandedScaledRect.isEmpty())
+    return createImageBufferForScaledRect(scaledImageBufferRect(rect, scale), scale, colorSpace, renderingMode, renderingMethod);
+}
+
+RefPtr<ImageBuffer> GraphicsContext::createImageBufferForScaledRect(const IntRect& scaledRect, const FloatSize& scale, const ColorSpace& colorSpace, std::optional<RenderingMode> renderingMode, std::optional<RenderingMethod> renderingMethod) const
+{
+    if (scaledRect.isEmpty())
         return nullptr;
 
-    auto clampingScale = clampingScaleForImageBufferSize(expandedScaledRect.size());
+    auto clampingScale = clampingScaleForImageBufferSize(scaledRect.size());
 
-    auto imageBuffer = createImageBuffer(expandedScaledRect.size() * clampingScale, 1, colorSpace, renderingMode, renderingMethod);
+    auto imageBuffer = createImageBuffer(scaledRect.size() * clampingScale, 1, colorSpace, renderingMode, renderingMethod);
     if (!imageBuffer)
         return nullptr;
 
     imageBuffer->context().scale(clampingScale);
-    
-    // 'rect' is mapped to a rectangle inside expandedScaledRect.
-    imageBuffer->context().translate(-expandedScaledRect.location());
-    
-    // The size of this rectangle is not necessarily equal to expandedScaledRect.size().
-    // So use 'scale' not 'expandedScaledRect.size() / rect.size()'.
+    imageBuffer->context().translate(-scaledRect.location());
     imageBuffer->context().scale(scale);
     return imageBuffer;
 }

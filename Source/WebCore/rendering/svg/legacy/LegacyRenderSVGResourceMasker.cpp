@@ -77,6 +77,7 @@ auto LegacyRenderSVGResourceMasker::applyResource(RenderElement& renderer, const
 
     // Determine scale factor for the mask. The size of intermediate ImageBuffers shouldn't be bigger than kMaxFilterSize.
     ImageBuffer::sizeNeedsClamping(decoratedBounds.size(), scale);
+    auto maskImageRect = GraphicsContext::scaledImageBufferRect(decoratedBounds, scale);
 
     if (!maskerData->maskImage() && !decoratedBounds.isEmpty()) {
         auto maskColorSpace = ColorSpace::SRGB();
@@ -89,7 +90,7 @@ auto LegacyRenderSVGResourceMasker::applyResource(RenderElement& renderer, const
             drawColorSpace = ColorSpace::LinearSRGB();
         }
         // FIXME (149470): This image buffer should not be unconditionally unaccelerated. Making it match the context breaks alpha masking, though.
-        RefPtr maskImageBuffer = context->createScaledImageBuffer(decoratedBounds, scale, maskColorSpace, RenderingMode::Unaccelerated);
+        RefPtr maskImageBuffer = context->createImageBufferForScaledRect(maskImageRect, scale, maskColorSpace, RenderingMode::Unaccelerated);
         if (!maskImageBuffer)
             return { };
 
@@ -101,7 +102,7 @@ auto LegacyRenderSVGResourceMasker::applyResource(RenderElement& renderer, const
     if (!maskImage)
         return { };
 
-    SVGRenderingContext::clipToNativeImage(*context, decoratedBounds, scale, maskImage, missingMaskerData);
+    SVGRenderingContext::clipToNativeImage(*context, maskImageRect, scale, maskImage, missingMaskerData);
     maskerData->setMaskImage(WTF::move(maskImage));
     return { ApplyResult::ResourceApplied };
 }

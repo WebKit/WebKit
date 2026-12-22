@@ -308,9 +308,8 @@ std::tuple<RefPtr<ImageBuffer>, FloatRect> SVGFEImageElement::imageBufferForEffe
         recursionScope.emplace(recursionTracking, *layerRenderer);
     }
 
-    auto imageRect = renderer->repaintRectInLocalCoordinates();
-
-    RefPtr imageBuffer = destinationContext.createScaledImageBuffer(imageRect, scale);
+    auto scaledImageRect = GraphicsContext::scaledImageBufferRect(renderer->repaintRectInLocalCoordinates(), scale);
+    RefPtr imageBuffer = destinationContext.createImageBufferForScaledRect(scaledImageRect, scale);
     if (!imageBuffer)
         return { };
 
@@ -320,6 +319,9 @@ std::tuple<RefPtr<ImageBuffer>, FloatRect> SVGFEImageElement::imageBufferForEffe
     else
         SVGRenderingContext::renderSubtreeToContext(context, *renderer, AffineTransform());
 
+    // The image buffer covers whole device pixels, so return the bounds of these pixels.
+    FloatRect imageRect = scaledImageRect;
+    imageRect.scale(1 / scale.width(), 1 / scale.height());
     return { WTF::move(imageBuffer), imageRect };
 }
 
