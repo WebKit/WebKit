@@ -143,7 +143,6 @@ std::optional<SimpleRange> TextEffectController::rangeForTextEffectID(const WTF:
 RefPtr<TextIndicator> TextEffectController::createTextIndicatorForRange(const SimpleRange& range, IncludeDocumentMarkers includeDocumentMarkers)
 {
     OptionSet textIndicatorOptions {
-        TextIndicatorOption::IncludeSnapshotOfAllVisibleContentWithoutSelection,
         TextIndicatorOption::ExpandClipBeyondVisibleRect,
         TextIndicatorOption::SkipReplacedContent,
         TextIndicatorOption::RespectTextColor,
