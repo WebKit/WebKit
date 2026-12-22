@@ -2160,10 +2160,44 @@ static std::optional<AXCoreObject::SetPosition> positionAmongListBoxOptions(cons
     return result;
 }
 
+static std::optional<AXCoreObject::SetPosition> positionAmongListItems(AXCoreObject& object)
+{
+    RefPtr list = object.isList() ? &object : object.parentObjectUnignored();
+    if (!list || list->role() != AccessibilityRole::List)
+        return std::nullopt;
+
+    // The content of a presentational list item is a child of the list, so only count the list items when there is any.
+    bool hasPresentationalListItem = false;
+    auto allChildren = list->children();
+    for (const auto& child : borrow(allChildren)) {
+        if (child->role() == AccessibilityRole::Presentational) {
+            hasPresentationalListItem = true;
+            break;
+        }
+    }
+    if (!hasPresentationalListItem)
+        return std::nullopt;
+
+    AXCoreObject::SetPosition result;
+    auto children = list->unignoredChildren();
+    for (const auto& child : borrow(children)) {
+        if (!child->isListItem())
+            continue;
+        ++result.size;
+        if (child.ptr() == &object)
+            result.position = result.size;
+    }
+    if (!result.size || (!object.isList() && !result.position))
+        return std::nullopt;
+    return result;
+}
+
 std::optional<AXCoreObject::SetPosition> AXCoreObject::implicitSetPosition() const
 {
     if (isListBoxOption())
         return positionAmongListBoxOptions(*this);
+    if (isListItem() || isList())
+        return positionAmongListItems(const_cast<AXCoreObject&>(*this));
     return std::nullopt;
 }
 
