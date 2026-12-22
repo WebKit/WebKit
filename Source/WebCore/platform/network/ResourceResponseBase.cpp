@@ -56,8 +56,7 @@ bool isScriptAllowedByNosniff(const ResourceResponse& response)
 {
     if (!response.isNosniff())
         return true;
-    auto mimeType = extractMIMEType(response.httpHeaderFields());
-    return mimeType && MIMETypeRegistry::isSupportedJavaScriptMIMEType(mimeType->essence());
+    return MIMETypeRegistry::isSupportedJavaScriptMIMEType(response.mimeTypeEssence());
 }
 
 ResourceResponseBase::ResourceResponseBase() = default;
@@ -309,6 +308,28 @@ void ResourceResponseBase::setMimeType(String&& mimeType)
     // FIXME: Should invalidate or update platform response if present.
 }
 
+const String& ResourceResponseBase::mimeTypeEssence() const
+{
+    lazyInit(CommonFieldsOnly);
+    if (!m_haveParsedContentTypeHeader)
+        parseContentTypeHeader();
+    return m_mimeTypeEssence;
+}
+
+std::optional<MIMEType> ResourceResponseBase::parseContentTypeHeader() const
+{
+    auto mimeType = extractMIMEType(m_httpHeaderFields);
+    m_mimeTypeEssence = mimeType ? mimeType->essence() : nullString();
+    m_haveParsedContentTypeHeader = true;
+    return mimeType;
+}
+
+void ResourceResponseBase::setTextEncodingNameFromContentTypeHeader()
+{
+    auto mimeType = parseContentTypeHeader();
+    m_textEncodingName = mimeType ? mimeType->charset() : nullString();
+}
+
 long long ResourceResponseBase::expectedContentLength() const 
 {
     lazyInit(CommonFieldsOnly);
@@ -553,6 +574,7 @@ void ResourceResponseBase::sanitizeHTTPHeaderFields(SanitizationType type)
     case SanitizationType::Redirection: {
         m_httpHeaderFields.commonHeaders().removeAllMatching([](auto& header) { return !isSafeRedirectionResponseHeader(header.key); });
         m_httpHeaderFields.uncommonHeaders().clear();
+        m_haveParsedContentTypeHeader = false;
         return;
     }
     case SanitizationType::CrossOriginSafe:
@@ -623,6 +645,10 @@ void ResourceResponseBase::updateHeaderParsedState(HTTPHeaderName name)
         m_haveParsedContentRangeHeader = false;
         break;
 
+    case HTTPHeaderName::ContentType:
+        m_haveParsedContentTypeHeader = false;
+        break;
+
     default:
         break;
     }
@@ -651,6 +677,7 @@ void ResourceResponseBase::setHTTPHeaderFields(HTTPHeaderMap&& headerFields)
     lazyInit(AllFields);
 
     m_httpHeaderFields = WTF::move(headerFields);
+    m_haveParsedContentTypeHeader = false;
 }
 
 void ResourceResponseBase::setHTTPHeaderField(HTTPHeaderName name, const String& value)

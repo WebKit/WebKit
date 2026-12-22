@@ -86,7 +86,7 @@ ResourceResponse::ResourceResponse(SoupMessage* soupMessage, const UTF8CString& 
     setMimeType(extractMIMETypeFromMediaType(contentType));
     if (m_mimeType.isEmpty() && m_httpStatusCode != SOUP_STATUS_NOT_MODIFIED)
         setMimeType(MIMETypeRegistry::mimeTypeForPath(m_url.path()));
-    setTextEncodingName(extractCharsetFromMediaType(contentType).toString());
+    setTextEncodingNameFromContentTypeHeader();
 
     setExpectedContentLength(soup_message_headers_get_content_length(responseHeaders));
 

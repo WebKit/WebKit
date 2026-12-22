@@ -180,8 +180,10 @@ void ResourceResponse::platformLazyInit(InitLevel initLevel)
             if (m_textEncodingName.isEmpty())
                 m_textEncodingName = extractCharsetFromMediaType(mimeType).toString();
             m_httpStatusCode = messageRef ? CFHTTPMessageGetResponseStatusCode(messageRef.get()) : 0;
-            if (messageRef)
+            if (messageRef) {
                 m_httpHeaderFields = initializeHTTPHeaders(messageRef.get());
+                setTextEncodingNameFromContentTypeHeader();
+            }
         }
         if (messageRef && initLevel == AllFields) {
             m_httpStatusText = extractHTTPStatusText(messageRef.get());

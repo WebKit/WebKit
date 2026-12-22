@@ -31,7 +31,6 @@
 #include "CommonAtomStrings.h"
 #include "HTTPHeaderNames.h"
 #include "HTTPParsers.h"
-#include "MIMEType.h"
 #include "MemoryCache.h"
 #include "SharedBuffer.h"
 #include "StyleSheetContents.h"
@@ -146,17 +145,9 @@ void CachedCSSStyleSheet::checkNotify(const NetworkLoadMetrics&, LoadWillContinu
         client->setCSSStyleSheet(m_resourceRequest.url().string(), response().url(), m_decoder->encoding().name(), *this);
 }
 
-std::optional<MIMEType> CachedCSSStyleSheet::responseMIMEType() const
-{
-    return extractMIMEType(response().httpHeaderFields());
-}
-
 bool CachedCSSStyleSheet::mimeTypeAllowedByNosniff() const
 {
-    if (parseContentTypeOptionsHeader(response().httpHeaderField(HTTPHeaderName::XContentTypeOptions)) != ContentTypeOptionsDisposition::Nosniff)
-        return true;
-    auto mimeType = responseMIMEType();
-    return mimeType && mimeType->essence() == "text/css"_s;
+    return parseContentTypeOptionsHeader(response().httpHeaderField(HTTPHeaderName::XContentTypeOptions)) != ContentTypeOptionsDisposition::Nosniff || response().mimeTypeEssence() == "text/css"_s;
 }
 
 ReferrerPolicy CachedCSSStyleSheet::referrerPolicy() const
@@ -194,8 +185,8 @@ std::optional<CachedCSSStyleSheet::Error> CachedCSSStyleSheet::canUseSheet(MIMET
     //
     // This code defaults to allowing the stylesheet for non-HTTP protocols so
     // folks can use standards mode for local HTML documents.
-    auto mimeType = responseMIMEType();
-    bool typeOK = !mimeType || mimeType->essence() == "text/css"_s || mimeType->essence() == "application/x-unknown-content-type"_s;
+    auto& essence = response().mimeTypeEssence();
+    bool typeOK = essence.isNull() || essence == "text/css"_s || essence == "application/x-unknown-content-type"_s;
     if (!typeOK)
         return Error::InvalidMIMEType;
 

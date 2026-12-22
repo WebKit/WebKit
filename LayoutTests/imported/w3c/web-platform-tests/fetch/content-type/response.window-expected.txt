@@ -21,43 +21,43 @@ PASS fetch(): combined response Content-Type: text/html text/plain
 PASS Request: combined response Content-Type: text/html text/plain
 PASS Response: combined response Content-Type: text/html text/plain
 PASS <iframe>: separate response Content-Type: text/plain;charset=gbk text/html
-FAIL <iframe>: combined response Content-Type: text/plain;charset=gbk text/html assert_equals: expected "UTF-8" but got "GBK"
+FAIL <iframe>: combined response Content-Type: text/plain;charset=gbk text/html assert_equals: expected "b" but got "pre"
 PASS fetch(): separate response Content-Type: text/plain;charset=gbk text/html
 PASS fetch(): combined response Content-Type: text/plain;charset=gbk text/html
 PASS Request: combined response Content-Type: text/plain;charset=gbk text/html
 PASS Response: combined response Content-Type: text/plain;charset=gbk text/html
 PASS <iframe>: separate response Content-Type: text/plain;charset=gbk text/html;charset=windows-1254
-FAIL <iframe>: combined response Content-Type: text/plain;charset=gbk text/html;charset=windows-1254 assert_equals: expected "WINDOWS-1254" but got "GBK"
+FAIL <iframe>: combined response Content-Type: text/plain;charset=gbk text/html;charset=windows-1254 assert_equals: expected "b" but got "pre"
 PASS fetch(): separate response Content-Type: text/plain;charset=gbk text/html;charset=windows-1254
 PASS fetch(): combined response Content-Type: text/plain;charset=gbk text/html;charset=windows-1254
 PASS Request: combined response Content-Type: text/plain;charset=gbk text/html;charset=windows-1254
 PASS Response: combined response Content-Type: text/plain;charset=gbk text/html;charset=windows-1254
-FAIL <iframe>: separate response Content-Type: text/plain;charset=gbk text/plain assert_equals: expected "GBK" but got "UTF-8"
+PASS <iframe>: separate response Content-Type: text/plain;charset=gbk text/plain
 PASS <iframe>: combined response Content-Type: text/plain;charset=gbk text/plain
 PASS fetch(): separate response Content-Type: text/plain;charset=gbk text/plain
 PASS fetch(): combined response Content-Type: text/plain;charset=gbk text/plain
 PASS Request: combined response Content-Type: text/plain;charset=gbk text/plain
 PASS Response: combined response Content-Type: text/plain;charset=gbk text/plain
 PASS <iframe>: separate response Content-Type: text/plain;charset=gbk text/plain;charset=windows-1252
-FAIL <iframe>: combined response Content-Type: text/plain;charset=gbk text/plain;charset=windows-1252 assert_equals: expected "WINDOWS-1252" but got "GBK"
+PASS <iframe>: combined response Content-Type: text/plain;charset=gbk text/plain;charset=windows-1252
 PASS fetch(): separate response Content-Type: text/plain;charset=gbk text/plain;charset=windows-1252
 PASS fetch(): combined response Content-Type: text/plain;charset=gbk text/plain;charset=windows-1252
 PASS Request: combined response Content-Type: text/plain;charset=gbk text/plain;charset=windows-1252
 PASS Response: combined response Content-Type: text/plain;charset=gbk text/plain;charset=windows-1252
-FAIL <iframe>: separate response Content-Type: text/html;charset=gbk text/html;x=",text/plain assert_equals: expected "GBK" but got "UTF-8"
+PASS <iframe>: separate response Content-Type: text/html;charset=gbk text/html;x=",text/plain
 PASS <iframe>: combined response Content-Type: text/html;charset=gbk text/html;x=",text/plain
 PASS fetch(): separate response Content-Type: text/html;charset=gbk text/html;x=",text/plain
 PASS fetch(): combined response Content-Type: text/html;charset=gbk text/html;x=",text/plain
 PASS Request: combined response Content-Type: text/html;charset=gbk text/html;x=",text/plain
 PASS Response: combined response Content-Type: text/html;charset=gbk text/html;x=",text/plain
-FAIL <iframe>: separate response Content-Type: text/plain;charset=gbk;x=foo text/plain assert_equals: expected "GBK" but got "UTF-8"
+PASS <iframe>: separate response Content-Type: text/plain;charset=gbk;x=foo text/plain
 PASS <iframe>: combined response Content-Type: text/plain;charset=gbk;x=foo text/plain
 PASS fetch(): separate response Content-Type: text/plain;charset=gbk;x=foo text/plain
 PASS fetch(): combined response Content-Type: text/plain;charset=gbk;x=foo text/plain
 PASS Request: combined response Content-Type: text/plain;charset=gbk;x=foo text/plain
 PASS Response: combined response Content-Type: text/plain;charset=gbk;x=foo text/plain
 PASS <iframe>: separate response Content-Type: text/html;charset=gbk text/plain text/html
-FAIL <iframe>: combined response Content-Type: text/html;charset=gbk text/plain text/html assert_equals: expected "UTF-8" but got "GBK"
+PASS <iframe>: combined response Content-Type: text/html;charset=gbk text/plain text/html
 PASS fetch(): separate response Content-Type: text/html;charset=gbk text/plain text/html
 PASS fetch(): combined response Content-Type: text/html;charset=gbk text/plain text/html
 PASS Request: combined response Content-Type: text/html;charset=gbk text/plain text/html

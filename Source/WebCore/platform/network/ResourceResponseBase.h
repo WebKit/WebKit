@@ -52,6 +52,7 @@ namespace DataURLDecoder {
 struct Result;
 }
 
+class MIMEType;
 class ResourceResponse;
 struct ResourceResponseData;
 
@@ -99,6 +100,8 @@ public:
 
     WEBCORE_EXPORT const String& mimeType() const LIFETIME_BOUND;
     WEBCORE_EXPORT void setMimeType(String&&);
+    // The essence of the MIME type extracted from the header list, or null. Unlike mimeType(), never sniffed.
+    const String& mimeTypeEssence() const LIFETIME_BOUND;
 
     WEBCORE_EXPORT long long expectedContentLength() const;
     WEBCORE_EXPORT void setExpectedContentLength(long long expectedContentLength);
@@ -261,6 +264,8 @@ protected:
 
     WEBCORE_EXPORT void lazyInit(InitLevel) const;
 
+    void setTextEncodingNameFromContentTypeHeader();
+
     // The ResourceResponse subclass should shadow these functions to lazily initialize platform specific fields
     void platformLazyInit(InitLevel) { }
     CertificateInfo platformCertificateInfo(std::span<const std::byte>) const { return CertificateInfo(); };
@@ -270,6 +275,7 @@ protected:
 
 private:
     void parseCacheControlDirectives() const;
+    std::optional<MIMEType> parseContentTypeHeader() const;
     NODELETE void updateHeaderParsedState(HTTPHeaderName);
     void sanitizeHTTPHeaderFieldsAccordingToTainting();
 
@@ -302,6 +308,7 @@ private:
     mutable Markable<WallTime> m_lastModified;
     mutable ParsedContentRange m_contentRange;
     mutable CacheControlDirectives m_cacheControlDirectives;
+    mutable String m_mimeTypeEssence;
 
     mutable bool m_haveParsedCacheControlHeader : 1 { false };
     mutable bool m_haveParsedAgeHeader : 1 { false };
@@ -309,6 +316,7 @@ private:
     mutable bool m_haveParsedExpiresHeader : 1 { false };
     mutable bool m_haveParsedLastModifiedHeader : 1 { false };
     mutable bool m_haveParsedContentRangeHeader : 1 { false };
+    mutable bool m_haveParsedContentTypeHeader : 1 { false };
     bool m_isRedirected : 1 { false };
     bool m_isRangeRequested : 1 { false };
     IncludesCredentials m_requestIncludesCredentials : 1 { IncludesCredentials::Yes };
