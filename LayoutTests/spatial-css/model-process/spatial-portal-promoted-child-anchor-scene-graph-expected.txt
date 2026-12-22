@@ -4,4 +4,5 @@ PASS An anchor name with a placement anchors a promoted child to that entity of 
 PASS Clearing position-anchor puts a promoted child back where layout places it
 PASS position-anchor alone doesn't anchor a promoted child, as it is also CSS anchor positioning
 PASS An anchored promoted child is hit where its anchor places it
+PASS A promoted child anchored to a rotated placement inherits its orientation
 

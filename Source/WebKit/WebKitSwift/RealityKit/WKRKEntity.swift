@@ -219,6 +219,10 @@ extension WKRKEntity {
         entity.visualBounds(relativeTo: nil).center
     }
 
+    var upAxisCorrectionRotation: simd_quatf {
+        simd_quatf(upAxisCorrection)
+    }
+
     var boundingBoxExtents: simd_float3 {
         boundingBox?.extents ?? SIMD3<Float>(0, 0, 0)
     }

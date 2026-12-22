@@ -149,15 +149,6 @@ promise_test(async t => {
     assert_equals(parentOfElement(await modelSceneGraph(portal), "#child")?.element, "#host", "the child's entity is under the host's");
 }, `a <model> anchored to an anchor-name it also declares resolves to the previous <model> with that name`);
 
-const multiplyQuaternions = ([x1, y1, z1, w1], [x2, y2, z2, w2]) => [
-    w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
-    w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
-    w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
-    w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
-];
-
-const isIdentityRotation = ([x, y, z, w]) => Math.abs(Math.abs(w) - 1) < epsilon;
-
 promise_test(async t => {
     const portal = createPortal(t);
 
@@ -182,6 +173,29 @@ promise_test(async t => {
     const childRotationInPortal = multiplyQuaternions(hostEntity.rotation, childEntity.rotation);
     assert_true(isIdentityRotation(childRotationInPortal), "the Y-up child is upright");
 }, `a Y-up <model> anchored to a Z-up <model> stays upright`);
+
+promise_test(async t => {
+    const portal = createPortal(t);
+
+    const host = appendModel(portal, "stopwatch-30s.usdz");
+    host.id = "host";
+    host.style.anchorName = "--host";
+
+    const child = appendModel(portal, "heart.usdz");
+    child.id = "child";
+    child.style.positionAnchor = "--host#Plane_012";
+    child.style.positionContext = "anchor";
+
+    await Promise.all([host.ready, child.ready]);
+    await settledAnchor(child, host, "the child resolves to the host");
+
+    const entities = await modelSceneGraph(portal);
+    const hostEntity = entities.find(entity => entity.element === "#host");
+    const childEntity = entities.find(entity => entity.element === "#child");
+    assert_equals(childEntity.parent?.name, "Plane_012", "the child's entity is under the placement");
+    assert_true(isIdentityRotation(multiplyQuaternions(hostEntity.rotation, childEntity.rotation)), "the child only cancels the host's up axis correction");
+    assert_false(isIdentityRotation(rotationInAncestor(childEntity, hostEntity.parent)), "the child is oriented like the placement");
+}, `a <model> anchored to a rotated placement inherits its orientation`);
 
 </script>
 </body>

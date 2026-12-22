@@ -62,6 +62,7 @@ NS_SWIFT_UI_ACTOR
 @property (nonatomic, readonly) simd_float3 boundingBoxCenter;
 @property (nonatomic, readonly) float boundingRadius;
 @property (nonatomic, readonly) simd_float3 interactionPivotPoint;
+@property (nonatomic, readonly) simd_quatf upAxisCorrectionRotation;
 @property (nonatomic) WKEntityTransform transform;
 @property (nonatomic, weak) WKRKEntity * _Nullable referenceEntity;
 @property (nonatomic) float opacity;

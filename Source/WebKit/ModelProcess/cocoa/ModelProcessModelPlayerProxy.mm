@@ -895,10 +895,7 @@ void ModelProcessModelPlayerProxy::updateAnchorParenting()
         [placementEntity setReferenceEntity:m_containerEntityWrapper.get()];
         tracked->anchorPlacementEntity = placementEntity;
 
-        // Captured once rather than recomputed, so an animated joint above the placement still carries the child.
-        RetainPtr placementInHostFrame = adoptNS([allocWKRKEntityInstance() initWithCoreEntity:desiredParent]);
-        [placementInHostFrame setReferenceEntity:anchor->entity.get()];
-        tracked->anchorCorrection = simd_inverse([placementInHostFrame transform].rotation);
+        tracked->anchorCorrection = simd_inverse([anchor->entity upAxisCorrectionRotation]);
 
         [trackedEntity setParentCoreEntity:desiredParent preservingWorldTransform:NO];
         [trackedEntity setReferenceEntity:placementEntity.get()];
@@ -2474,9 +2471,7 @@ void ModelProcessModelPlayerProxy::updatePortalChildAnchoring()
         if (child.isAttached && REEntityGetParent([child.groupEntity coreEntity]) == placementEntity)
             continue;
 
-        RetainPtr placementInAnchor = adoptNS([allocWKRKEntityInstance() initWithCoreEntity:placementEntity]);
-        [placementInAnchor setReferenceEntity:anchorEntity.get()];
-        child.correction = simd_inverse([placementInAnchor transform].rotation);
+        child.correction = simd_inverse([anchorEntity upAxisCorrectionRotation]);
 
         child.placementEntity = adoptNS([allocWKRKEntityInstance() initWithCoreEntity:placementEntity]);
         [child.groupEntity setParentCoreEntity:placementEntity preservingWorldTransform:NO];

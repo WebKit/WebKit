@@ -84,6 +84,25 @@ promise_test(async t => {
     await waitFor(() => document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === label, "the label is hit on its anchor");
     assert_not_equals(document.elementFromPoint(rect.left + 50, rect.top + 40), label, "the label isn't hit where layout puts it");
 }, "An anchored promoted child is hit where its anchor places it");
+
+promise_test(async t => {
+    const portal = createPortal(t);
+    const host = appendModel(portal, "stopwatch-30s.usdz");
+    host.id = "host";
+    host.style.anchorName = "--host";
+    portal.insertAdjacentHTML("beforeend", `<div id="label" class="label" style="position-anchor: --host#Plane_012; position-context: anchor"></div>`);
+
+    await host.ready;
+    await waitForHostedPromotedChildren(portal, 1);
+    const label = portal.querySelector("#label");
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(label) === host, "the label resolves to the host");
+    const entities = await waitForSceneGraph(portal, entities => parentOfElement(entities, "#label")?.name === "Plane_012", "the label's group is reparented under the placement");
+
+    const hostEntity = entities.find(entity => entity.element === "#host");
+    const labelEntity = entities.find(entity => entity.element === "#label");
+    assert_true(isIdentityRotation(multiplyQuaternions(hostEntity.rotation, labelEntity.rotation)), "the label's group only cancels the host's up axis correction");
+    assert_false(isIdentityRotation(rotationInAncestor(labelEntity, hostEntity.parent)), "the label's group is oriented like the placement");
+}, "A promoted child anchored to a rotated placement inherits its orientation");
 </script>
 </body>
 </html>
