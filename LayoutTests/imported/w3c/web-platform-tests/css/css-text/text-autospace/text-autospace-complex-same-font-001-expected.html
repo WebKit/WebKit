@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Text Reference: text-autospace in complex text when both characters use the same font</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<style>
+@font-face {
+    font-family: noto-cjk-subset;
+    src: url(/fonts/noto/cjk/NotoSansCJKjp-Regular-subset-halt.otf);
+}
+div {
+    font: 48px noto-cjk-subset;
+    text-autospace: no-autospace;
+}
+span {
+    margin-left: 0.125em;
+}
+</style>
+<div>水<span>abc</span><span>水</span><span>abce&#x0301;</span></div>

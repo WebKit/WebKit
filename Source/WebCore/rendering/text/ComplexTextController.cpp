@@ -596,7 +596,6 @@ void ComplexTextController::advance(unsigned offset, GlyphBuffer* glyphBuffer, G
                 ASSERT(m_textAutoSpaceSpacings.isEmpty() || m_textAutoSpaceSpacings.size() == m_adjustedBaseAdvances.size());
                 auto textAutoSpaceSpacing = m_textAutoSpaceSpacings.isEmpty() ? 0.0 : m_textAutoSpaceSpacings[glyphIndexIntoComplexTextController];
                 auto currentGlyphOrigin = glyphOrigin(glyphIndexIntoComplexTextController);
-                currentGlyphOrigin.move(textAutoSpaceSpacing, 0);
                 GlyphBufferAdvance paintAdvance = makeGlyphBufferAdvance(adjustedBaseAdvance);
                 if (!glyphIndexIntoCurrentRun) {
                     // The first layout advance of every run includes the "initial layout advance." However, here, we need
@@ -703,8 +702,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             //     combination again when it converts layout advances into paint advances, so no further
             //     adjustment is needed.
             //   - left expansion on the run's first glyph, for the same reason: it adjusts the run's initial advance.
-            //   - text-autospace, which is also added to this glyph's own origin, so the base and its marks
-            //     shift together and keep their relative positions.
+            //   - text-autospace, which is also part of the glyph's origin in the glyph buffer, so it moves the whole cluster.
             float advanceAdjustmentExcludedFromMarkCompensation = 0;
 
             if (isTabWithTabStops) {
@@ -796,7 +794,6 @@ void ComplexTextController::adjustGlyphsAndAdvances()
                     if (textAutoSpace.shouldApplySpacing(previousCharacterClass, characterClass)) {
                         textAutoSpaceSpacing = complexTextRun->textAutospaceSize();
                         advance.expand(textAutoSpaceSpacing, 0);
-                        // This is added to this glyph's own origin below too, so it moves the whole cluster.
                         advanceAdjustmentExcludedFromMarkCompensation += textAutoSpaceSpacing;
                     }
 
@@ -834,7 +831,7 @@ void ComplexTextController::adjustGlyphsAndAdvances()
             if (!origins.empty()) {
                 ASSERT(m_glyphOrigins.size() < m_adjustedBaseAdvances.size());
                 m_glyphOrigins.grow(m_adjustedBaseAdvances.size());
-                m_glyphOrigins[m_glyphOrigins.size() - 1] = origins[glyphIndex] + FloatSize(textAutoSpaceSpacing + originCompensation, 0);
+                m_glyphOrigins[m_glyphOrigins.size() - 1] = origins[glyphIndex] + FloatSize(originCompensation, 0);
                 ASSERT(m_glyphOrigins.size() == m_adjustedBaseAdvances.size());
             }
             m_adjustedGlyphs.append(glyph);
