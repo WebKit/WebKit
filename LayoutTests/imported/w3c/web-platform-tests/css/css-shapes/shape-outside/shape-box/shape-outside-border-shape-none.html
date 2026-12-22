@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Shape Test: border-shape with shape-outside: none</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="help" href="https://drafts.csswg.org/css-shapes-1/#shapes-from-box-values">
+<link rel="match" href="reference/shape-outside-border-shape-none-ref.html">
+<meta name="fuzzy" content="maxDifference=0-255; totalPixels=0-500">
+<meta name="assert" content="shape-outside: none ignores border-shape.">
+<style>
+  .container { width: 300px; line-height: 0; }
+  .row { display: inline-block; width: 170px; height: 8px; background-color: blue; margin-bottom: 2px; }
+  .shape {
+    float: left;
+    box-sizing: content-box;
+    width: 100px; height: 100px;
+    padding: 0px;
+    border: 10px solid lightgreen;
+    margin: 0;
+    background-color: orange;
+    border-shape: circle(55px at 50% 50%);
+    shape-outside: none;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="shape"></div>
+    <div style="height: 3px"></div>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+    <div class="row"></div><br>
+  </div>
+</body>
+</html>

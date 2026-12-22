@@ -579,6 +579,7 @@ void LineLayout::setOutsideMarkerPositions(const Layout::BlockFormattingState& p
             if (&Layout::containingBlock(protect(floatItem.layoutBox())) != &rootLayoutBox())
                 continue;
             // These placed floats are relative to rootLayoutBox() (see RenderBlockFlow::placedFloats()).
+            // FIXME: This should consult shape-outside (including border-shape) which can affect the float's wrapping area.
             if (floatItem.marginBoxBottom().value() <= lineBoxLogicalRect.y() || floatItem.marginBoxTop().value() >= lineBoxLogicalRect.maxY())
                 continue;
             auto floatWidth = floatItem.marginBoxSize().width();

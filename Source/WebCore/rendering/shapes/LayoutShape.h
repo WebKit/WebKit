@@ -76,12 +76,14 @@ public:
 
     static Ref<const LayoutShape> createShape(const Style::BasicShape&, const LayoutPoint& borderBoxOffset, const LayoutSize& logicalBoxSize, LayoutUnit borderBoxLogicalWidth, WritingMode, float logicalMargin, Style::ZoomFactor, float deviceScaleFactor);
     static Ref<const LayoutShape> createRasterShape(const Style::Image&, const RenderElement&, float threshold, const LayoutRect& logicalImageRect, const LayoutRect& logicalMarginRect, WritingMode, float logicalMargin, ConcreteObjectSize);
-    static Ref<const LayoutShape> createBoxShape(const LayoutRoundedRect&, Vector<FloatPoint>&& contour, WritingMode, float logicalMargin);
+    static Ref<const LayoutShape> createBoxShape(const LayoutRoundedRect&, Vector<Vector<FloatPoint>>&& contours, bool isBorderShape, WritingMode, float logicalMargin);
 
     virtual ~LayoutShape() = default;
 
     virtual LayoutRect shapeMarginLogicalBoundingBox() const = 0;
     virtual bool isEmpty() const = 0;
+    // border-shape can cause wrapping to extend beyond the margin box.
+    virtual bool isClippedToMarginBox() const { return true; }
     virtual LineSegment getExcludedInterval(LayoutUnit logicalTop, LayoutUnit logicalHeight) const = 0;
 
     bool lineOverlapsShapeMarginBounds(LayoutUnit lineTop, LayoutUnit lineHeight) const { return lineOverlapsBoundingBox(lineTop, lineHeight, shapeMarginLogicalBoundingBox()); }

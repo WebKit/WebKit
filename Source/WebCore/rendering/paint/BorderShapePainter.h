@@ -122,9 +122,10 @@ public:
     static float constrainedRadiiScale(const LayoutRect& borderRect, const LayoutRoundedRectRadii&, const RectCorners<float>& cornerCurvatures);
 
     // Polyline approximations of the border and padding edges, in layout coordinates, accurate to within
-    // `tolerance`. Returns an empty vecotr when every corner is round, since callers can use rounded rect functions in that case.
-    Vector<FloatPoint> outerShapeAsPolygon(float tolerance = defaultPathFlatteningTolerance) const;
-    Vector<FloatPoint> innerShapeAsPolygon(float tolerance = defaultPathFlatteningTolerance) const;
+    // `tolerance`. Returns no contours when every corner is round, since callers can use rounded rect functions in that case.
+    // A border-shape can have several subpaths, so there can be more than one contour.
+    Vector<Vector<FloatPoint>> outerShapeAsPolygons(float deviceScaleFactor, float tolerance = defaultPathFlatteningTolerance) const;
+    Vector<Vector<FloatPoint>> innerShapeAsPolygons(float deviceScaleFactor, float tolerance = defaultPathFlatteningTolerance) const;
 
     // Returns true if no corner regions of the outer border intersect the given rect,
     // meaning border painting can use simpler rectangular paths.

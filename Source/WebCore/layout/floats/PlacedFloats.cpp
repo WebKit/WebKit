@@ -196,14 +196,21 @@ void PlacedFloats::clear()
     m_lastConstraintsPosition = { };
 }
 
+AxisPosition<ParentFormattingContextRoot> PlacedFloats::Item::wrappingAreaBottom() const
+{
+    if (!m_shape || m_shape->isClippedToMarginBox())
+        return marginBoxBottom();
+    return std::max(marginBoxBottom(), borderBoxTop() + m_shape->shapeMarginLogicalBoundingBox().maxY());
+}
+
 size_t PlacedFloats::firstFloatToCheckFromLastConstraintsPosition(AxisPosition<ParentFormattingContextRoot> blockAxisPosition) const
 {
     // Floats that end above the last position end above a lower one too.
     auto firstFloatToCheck = m_lastConstraintsPosition && m_lastConstraintsPosition->blockAxisPosition <= blockAxisPosition ? m_lastConstraintsPosition->firstFloatToCheck : 0;
-    while (firstFloatToCheck < m_list.size() && m_list[firstFloatToCheck].marginBoxBottom() < blockAxisPosition)
+    while (firstFloatToCheck < m_list.size() && m_list[firstFloatToCheck].wrappingAreaBottom() < blockAxisPosition)
         ++firstFloatToCheck;
     ASSERT(std::ranges::none_of(m_list.span().first(firstFloatToCheck), [&](auto& floatItem) {
-        return floatItem.marginBoxBottom() >= blockAxisPosition;
+        return floatItem.wrappingAreaBottom() >= blockAxisPosition;
     }));
     m_lastConstraintsPosition = LastConstraintsPosition { blockAxisPosition, firstFloatToCheck };
     return firstFloatToCheck;

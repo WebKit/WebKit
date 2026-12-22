@@ -70,9 +70,9 @@ LayoutRoundedRect BoxShapeGeometry::roundedRect() const
     return edge == Edge::Inner ? borderShape.deprecatedInnerRoundedRect() : borderShape.deprecatedRoundedRect();
 }
 
-Vector<FloatPoint> BoxShapeGeometry::contour() const
+Vector<Vector<FloatPoint>> BoxShapeGeometry::contours(float deviceScaleFactor) const
 {
-    return edge == Edge::Inner ? borderShape.innerShapeAsPolygon() : borderShape.outerShapeAsPolygon();
+    return edge == Edge::Inner ? borderShape.innerShapeAsPolygons(deviceScaleFactor) : borderShape.outerShapeAsPolygons(deviceScaleFactor);
 }
 
 static BoxShapeGeometry computeHalfBorderBoxGeometry(const RenderBox& renderer)
@@ -117,6 +117,9 @@ BoxShapeGeometry computeGeometryForBoxShape(CSSBoxType box, const RenderBox& ren
     switch (box) {
     case CSSBoxType::MarginBox: {
         auto marginBox = renderer.marginBoxRect();
+        // A border-shape ignores border-radius, and its margin edge is the shape offset by the margins.
+        if (renderer.usedStyle().hasBorderShape())
+            return { Paint::BorderShapePainter::shapeForOffsetRect(renderer.usedStyle(), renderer.borderBoxRect(), marginBox, { }), BoxShapeGeometry::Edge::Outer };
         if (!renderer.usedStyle().hasBorderRadius())
             return { Paint::BorderShapePainter { marginBox, { } }, BoxShapeGeometry::Edge::Outer };
 
@@ -182,15 +185,19 @@ LineSegment BoxLayoutShape::getExcludedInterval(LayoutUnit logicalTop, LayoutUni
     float y2 = logicalTop + logicalHeight;
     const FloatRect& rect = marginBounds.rect();
 
-    if (!m_contour.isEmpty()) {
+    if (!m_contours.isEmpty()) {
+        // A border-shape can have several subpaths. Each is treated as a closed polygon, and the excluded interval is the
+        // span covering all of them.
         FloatShapeInterval excludedInterval;
-        for (size_t index = 0; index < m_contour.size(); ++index) {
-            auto vertex = m_contour[index];
-            // Corner shapes can result in some degenerate contours, e.g. notch with border-radius: 50%.
-            // The infinitely thin arm still needs to be taken into account.
-            if (!shapeMargin() && vertex.y() >= y1 && vertex.y() <= y2)
-                excludedInterval.unite({ vertex.x(), vertex.x() });
-            uniteEdgeExcludedInterval(excludedInterval, vertex, m_contour[(index + 1) % m_contour.size()], y1, y2, shapeMargin());
+        for (auto& contour : m_contours) {
+            for (size_t index = 0; index < contour.size(); ++index) {
+                auto vertex = contour[index];
+                // Corner shapes can result in some degenerate contours, e.g. notch with border-radius: 50%.
+                // The infinitely thin arm still needs to be taken into account.
+                if (!shapeMargin() && vertex.y() >= y1 && vertex.y() <= y2)
+                    excludedInterval.unite({ vertex.x(), vertex.x() });
+                uniteEdgeExcludedInterval(excludedInterval, vertex, contour[(index + 1) % contour.size()], y1, y2, shapeMargin());
+            }
         }
 
         if (excludedInterval.isUndefined())
