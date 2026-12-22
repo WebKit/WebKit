@@ -770,6 +770,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         void removeAndInvalidate(ValueType*);
         void remove(ValueType*);
         void removeWithoutShrinking(ValueType*);
+        unsigned& markBucketDeleted(ValueType*);
 
         void deleteWeakNullEntries();
 
@@ -1072,18 +1073,21 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename HashTranslator, typename T>
     ALWAYS_INLINE auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::add(T&& key, NOESCAPE const std::invocable<> auto& functor) LIFETIME_BOUND -> AddResult
     {
-        crashIfBorrowed();
         invalidateIterators(this);
 
-        if (!isAllocated()) [[unlikely]]
+        if (!isAllocated()) [[unlikely]] {
+            crashIfBorrowed();
             expand();
+        }
 
         internalCheckTableConsistency();
 
         auto location = fullLookupForWriting<HashTranslator>(key);
+        // Finding an existing entry doesn't invalidate a borrowed view.
         if (location.found)
             return AddResult(makeKnownGoodIterator(location), false);
 
+        crashIfBorrowed();
         ValueType* entry = location.entry();
         // Passing a prvalue keeps a translator that takes auto& from binding to entry.
         HashTranslator::translate(static_cast<ValueType*>(entry), std::forward<T>(key), functor);
@@ -1105,11 +1109,12 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename HashTranslator, typename T>
     inline auto HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::addPassingHashCode(T&& key, NOESCAPE const std::invocable<> auto& functor) LIFETIME_BOUND -> AddResult
     {
-        crashIfBorrowed();
         invalidateIterators(this);
 
-        if (!isAllocated()) [[unlikely]]
+        if (!isAllocated()) [[unlikely]] {
+            crashIfBorrowed();
             expand();
+        }
 
         internalCheckTableConsistency();
 
@@ -1117,6 +1122,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
         if (location.found)
             return AddResult(makeKnownGoodIterator(location), false);
 
+        crashIfBorrowed();
         ValueType* entry = location.entry();
         HashTranslator::translate(static_cast<ValueType*>(entry), std::forward<T>(key), functor, location.hash);
         writeStatusByte(location);
@@ -1226,7 +1232,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
     }
 
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
-    void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::removeWithoutShrinking(ValueType* pos)
+    ALWAYS_INLINE unsigned& HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::markBucketDeleted(ValueType* pos)
     {
         ValueType* table = allocatedTable();
         unsigned index = pos - table;
@@ -1235,8 +1241,23 @@ static_assert(std::is_trivial_v<StatusBytes>);
 
         keyCountForTable(table)--;
         statusBytes[index] = StatusByte { StatusByte::deleted };
-        setDeletedCount(deletedCount() + 1);
-        std::destroy_at(pos);
+        // Incrementing the whole word preserves the borrowed bit.
+        unsigned& deletedCountAndBorrowedBit = deletedCountAndBorrowedBitForTable(table);
+        ++deletedCountAndBorrowedBit;
+        return deletedCountAndBorrowedBit;
+    }
+
+    template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
+    void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::removeWithoutShrinking(ValueType* pos)
+    {
+        ASSERT(!isBorrowed());
+        unsigned& deletedCountAndBorrowedBit = markBucketDeleted(pos);
+        if constexpr (!std::is_trivially_destructible_v<ValueType>) {
+            // The destructor may re-enter the table, and a rehash would free the bucket it runs in.
+            deletedCountAndBorrowedBit |= borrowedBit;
+            std::destroy_at(pos);
+            deletedCountAndBorrowedBit &= ~borrowedBit;
+        }
     }
 
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
@@ -1261,30 +1282,31 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::remove(iterator it)
     {
-        crashIfBorrowed();
+        // Removing nothing doesn't invalidate a borrowed view.
         if (it == end())
             return;
 
+        crashIfBorrowed();
         removeAndInvalidate(const_cast<ValueType*>(it.m_iterator.m_position));
     }
 
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::removeWithoutEntryConsistencyCheck(iterator it)
     {
-        crashIfBorrowed();
         if (it == end())
             return;
 
+        crashIfBorrowed();
         removeAndInvalidateWithoutEntryConsistencyCheck(const_cast<ValueType*>(it.m_iterator.m_position));
     }
 
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::removeWithoutEntryConsistencyCheck(const_iterator it)
     {
-        crashIfBorrowed();
         if (it == end())
             return;
 
+        crashIfBorrowed();
         removeAndInvalidateWithoutEntryConsistencyCheck(const_cast<ValueType*>(it.m_position));
     }
 
@@ -1346,11 +1368,19 @@ static_assert(std::is_trivial_v<StatusBytes>);
         if (!isAllocated())
             return;
 
+        ASSERT(!isBorrowed());
+        ValueType* table = m_table;
         StatusBytes statusBytes = this->statusBytes();
+
+        // Destructors may re-enter the table, and a rehash would free it.
+        deletedCountAndBorrowedBitForTable(table) |= borrowedBit;
         for (unsigned i = tableSize(); i--;) {
-            if (statusBytes[i].isFull() && isWeakNullBucket(m_table[i]))
-                removeWithoutShrinking(m_table + i);
+            if (statusBytes[i].isFull() && isWeakNullBucket(table[i])) {
+                markBucketDeleted(table + i);
+                std::destroy_at(table + i);
+            }
         }
+        deletedCountAndBorrowedBitForTable(m_table) &= ~borrowedBit;
 
         internalCheckTableConsistencyExceptSize();
     }
@@ -1366,6 +1396,9 @@ static_assert(std::is_trivial_v<StatusBytes>);
         ValueType* table = m_table;
         StatusBytes statusBytes = this->statusBytes();
 
+        // The functor and destructors may re-enter the table, and a rehash would free it.
+        deletedCountAndBorrowedBitForTable(table) |= borrowedBit;
+
         for (unsigned i = tableSize(); i--;) {
             if (!statusBytes[i].isFull())
                 continue;
@@ -1376,9 +1409,12 @@ static_assert(std::is_trivial_v<StatusBytes>);
                     continue;
             }
 
-            removeWithoutShrinking(&bucket);
+            markBucketDeleted(&bucket);
+            std::destroy_at(&bucket);
             ++removedBucketCount;
         }
+
+        deletedCountAndBorrowedBitForTable(m_table) &= ~borrowedBit;
 
         if (shouldShrink())
             shrinkToBestSize();
