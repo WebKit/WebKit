@@ -101,6 +101,6 @@
 48
 49
 
-FAIL single: Home/End/PageUp/PageDown should move focus between options and scroll. assert_equals: End should scroll the last option into view. expected 112.5 but got 57
+FAIL single: Home/End/PageUp/PageDown should move focus between options and scroll. assert_equals: End should scroll the last option into view. expected 112.46875 but got 57
 PASS multiple: Home/End/PageUp/PageDown should move focus between options and scroll.
 

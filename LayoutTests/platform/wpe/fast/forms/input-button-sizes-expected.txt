@@ -3,51 +3,51 @@ layer at (0,0) size 800x600
 layer at (0,0) size 800x600
   RenderBlock {HTML} at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
-      RenderText {#text} at (38,3) size 5x18
+      RenderText {#text} at (38,3) size 5x19
         text run at (38,3) width 5: " "
-      RenderText {#text} at (88,3) size 5x18
+      RenderText {#text} at (88,3) size 5x19
         text run at (88,3) width 5: " "
-      RenderText {#text} at (142,3) size 5x18
+      RenderText {#text} at (142,3) size 5x19
         text run at (142,3) width 5: " "
-      RenderText {#text} at (199,3) size 5x18
+      RenderText {#text} at (199,3) size 5x19
         text run at (199,3) width 5: " "
-      RenderText {#text} at (263,3) size 5x18
+      RenderText {#text} at (263,3) size 5x19
         text run at (263,3) width 5: " "
-      RenderText {#text} at (330,3) size 5x18
+      RenderText {#text} at (330,3) size 5x19
         text run at (330,3) width 5: " "
-      RenderText {#text} at (403,3) size 5x18
+      RenderText {#text} at (403,3) size 5x19
         text run at (403,3) width 5: " "
-      RenderText {#text} at (477,3) size 5x18
+      RenderText {#text} at (477,3) size 5x19
         text run at (477,3) width 5: " "
-      RenderText {#text} at (560,3) size 5x18
+      RenderText {#text} at (560,3) size 5x19
         text run at (560,3) width 5: " "
-      RenderText {#text} at (645,3) size 5x18
+      RenderText {#text} at (645,3) size 5x19
         text run at (645,3) width 5: " "
       RenderText {#text} at (0,0) size 0x0
-      RenderText {#text} at (88,35) size 5x18
+      RenderText {#text} at (88,35) size 5x19
         text run at (88,35) width 5: " "
-      RenderText {#text} at (189,35) size 5x18
+      RenderText {#text} at (189,35) size 5x19
         text run at (189,35) width 5: " "
-      RenderText {#text} at (293,35) size 5x18
+      RenderText {#text} at (293,35) size 5x19
         text run at (293,35) width 5: " "
-      RenderText {#text} at (402,35) size 5x18
+      RenderText {#text} at (402,35) size 5x19
         text run at (402,35) width 5: " "
-      RenderText {#text} at (515,35) size 5x18
+      RenderText {#text} at (515,35) size 5x19
         text run at (515,35) width 5: " "
       RenderText {#text} at (0,0) size 0x0
-layer at (8,18) size 39x14 clip at (10,20) size 35x10
+layer at (8,17) size 39x14 clip at (10,19) size 35x10
   RenderButton {INPUT} at (0,9) size 39x15 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-    RenderText {#text} at (8,4) size 23x5
-      text run at (8,4) width 23: "Test Button"
+    RenderText {#text} at (8,3) size 23x7
+      text run at (8,3) width 23: "Test Button"
 layer at (51,17) size 45x15 clip at (53,19) size 41x11
   RenderButton {INPUT} at (42,8) size 47x16 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-    RenderText {#text} at (8,4) size 30x6
-      text run at (8,4) width 30: "Test Button"
-layer at (100,16) size 51x17 clip at (102,18) size 47x13
+    RenderText {#text} at (8,3) size 30x8
+      text run at (8,3) width 30: "Test Button"
+layer at (100,15) size 51x17 clip at (102,17) size 47x13
   RenderButton {INPUT} at (92,7) size 51x18 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 35x8
       text run at (8,4) width 35: "Test Button"
-layer at (155,15) size 52x18 clip at (157,17) size 48x14
+layer at (155,14) size 52x18 clip at (157,16) size 48x14
   RenderButton {INPUT} at (146,6) size 54x19 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 37x9
       text run at (8,4) width 37: "Test Button"
@@ -57,22 +57,22 @@ layer at (211,14) size 61x19 clip at (213,16) size 57x15
       text run at (8,4) width 45: "Test Button"
 layer at (276,13) size 63x20 clip at (278,15) size 59x16
   RenderButton {INPUT} at (267,4) size 64x21 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-    RenderText {#text} at (8,4) size 48x11
-      text run at (8,4) width 48: "Test Button"
+    RenderText {#text} at (8,3) size 48x13
+      text run at (8,3) width 48: "Test Button"
 layer at (343,12) size 68x21 clip at (345,14) size 64x17
   RenderButton {INPUT} at (334,3) size 70x22 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
-    RenderText {#text} at (8,4) size 53x12
-      text run at (8,4) width 53: "Test Button"
+    RenderText {#text} at (8,3) size 53x14
+      text run at (8,3) width 53: "Test Button"
 layer at (415,10) size 70x24 clip at (417,12) size 66x20
   RenderButton {INPUT} at (407,2) size 71x24 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 55x15
       text run at (8,4) width 55: "Test Button"
 layer at (489,9) size 79x25 clip at (491,11) size 75x21
-  RenderButton {INPUT} at (481,1) size 80x25 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+  RenderButton {INPUT} at (481,1) size 80x26 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 64x16
       text run at (8,4) width 64: "Test Button"
 layer at (572,9) size 81x25 clip at (574,11) size 77x21
-  RenderButton {INPUT} at (564,1) size 82x25 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+  RenderButton {INPUT} at (564,0) size 82x26 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 66x16
       text run at (8,4) width 66: "Test Button"
 layer at (657,8) size 87x26 clip at (659,10) size 83x22
@@ -80,26 +80,26 @@ layer at (657,8) size 87x26 clip at (659,10) size 83x22
     RenderText {#text} at (8,4) size 71x17
       text run at (8,4) width 71: "Test Button"
 layer at (8,39) size 89x27 clip at (10,41) size 85x23
-  RenderButton {INPUT} at (0,31) size 89x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+  RenderButton {INPUT} at (0,31) size 89x28 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 73x18
       text run at (8,4) width 73: "Test Button"
 layer at (101,38) size 97x29 clip at (103,40) size 93x25
-  RenderButton {INPUT} at (92,30) size 98x29 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+  RenderButton {INPUT} at (92,30) size 98x30 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 81x20
       text run at (8,4) width 81: "Test Button"
 layer at (202,37) size 99x30 clip at (204,39) size 95x26
-  RenderButton {INPUT} at (193,29) size 101x30 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+  RenderButton {INPUT} at (193,29) size 101x31 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 84x21
       text run at (8,4) width 84: "Test Button"
 layer at (305,36) size 105x31 clip at (307,38) size 101x27
-  RenderButton {INPUT} at (297,28) size 106x31 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+  RenderButton {INPUT} at (297,28) size 106x32 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 89x22
       text run at (8,4) width 89: "Test Button"
-layer at (414,35) size 110x32 clip at (416,37) size 106x28
-  RenderButton {INPUT} at (406,27) size 110x32 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+layer at (414,36) size 110x32 clip at (416,38) size 106x28
+  RenderButton {INPUT} at (406,27) size 110x33 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 94x23
       text run at (8,4) width 94: "Test Button"
 layer at (528,34) size 114x34 clip at (530,36) size 110x30
-  RenderButton {INPUT} at (519,26) size 116x34 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
+  RenderButton {INPUT} at (519,26) size 116x35 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 99x25
       text run at (8,4) width 99: "Test Button"

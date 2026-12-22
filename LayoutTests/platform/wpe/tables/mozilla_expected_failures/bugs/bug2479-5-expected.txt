@@ -1,6 +1,6 @@
-layer at (0,0) size 785x1327
+layer at (0,0) size 785x1326
   RenderView at (0,0) size 785x600
-layer at (8,8) size 769x1311
+layer at (8,8) size 769x1310
   RenderBlock {HTML} at (8,8) size 769x1311 [bgcolor=#008000] [border: (16px solid #00FF00)]
     RenderTable at (16,16) size 737x1279
       RenderTableSection (anonymous) at (0,0) size 737x1279
@@ -76,7 +76,7 @@ layer at (8,8) size 769x1311
                   text run at (1,46) width 64: "HTML"
               RenderText {#text} at (65,39) size 43x36
                 text run at (65,39) width 43: " - 2"
-            RenderBlock {P} at (21,203) size 563x38 [border: (1px dotted #FFFF00)]
+            RenderBlock {P} at (21,202) size 563x39 [border: (1px dotted #FFFF00)]
               RenderText {#text} at (1,1) size 383x18
                 text run at (1,1) width 383: "If you have any comments to make regarding this test, e-mail"
               RenderInline {A} at (1,19) size 182x18 [color=#0000EE]
@@ -84,7 +84,7 @@ layer at (8,8) size 769x1311
                   text run at (1,19) width 182: "py8ieh=eviltests@bath.ac.uk"
               RenderText {#text} at (183,19) size 4x18
                 text run at (183,19) width 4: "."
-            RenderBlock {DL} at (21,257) size 563x75 [border: (1px dotted #FFFF00)]
+            RenderBlock {DL} at (21,256) size 563x76 [border: (1px dotted #FFFF00)]
               RenderBlock {DT} at (1,1) size 561x18
                 RenderText {#text} at (0,0) size 80x18
                   text run at (0,0) width 80: "Prerequisites"
@@ -179,15 +179,15 @@ layer at (8,8) size 769x1311
             RenderBlock {P} at (21,1221) size 563x21 [border: (1px dotted #FFFF00)]
               RenderText {#text} at (1,1) size 170x18
                 text run at (1,1) width 170: "Last updated in June 1999."
-layer at (179,1067) size 559x28
+layer at (179,1066) size 559x28
   RenderBlock {DIV} at (1,1) size 559x28
     RenderText {#text} at (5,5) size 250x18
       text run at (5,5) width 250: "Document renders exactly as described."
-layer at (251,1100) size 167x18
+layer at (251,1099) size 167x18
   RenderBlock {DIV} at (3,3) size 167x18
-layer at (425,1096) size 61x27 clip at (427,1098) size 57x23
+layer at (425,1095) size 61x27 clip at (427,1097) size 57x23
   RenderButton {INPUT} at (247,48) size 61x27 [color=#000000CC] [bgcolor=#C0C0C0] [border: (2px outset #C0C0C0)]
     RenderText {#text} at (8,4) size 45x18
       text run at (8,4) width 45: "Submit"
-layer at (177,1156) size 563x2 clip at (0,0) size 0x0
+layer at (177,1155) size 563x2 clip at (0,0) size 0x0
   RenderBlock {HR} at (21,1131) size 563x3 [color=#808080] [border: (1px dotted #808080)]

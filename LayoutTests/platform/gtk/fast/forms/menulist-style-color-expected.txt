@@ -4,13 +4,13 @@ layer at (0,0) size 800x600
   RenderBlock {HTML} at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderMenuList {SELECT} at (0,0) size 79x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
-      RenderText {#text} at (79,6) size 4x18
+      RenderText {#text} at (79,6) size 4x19
         text run at (79,6) width 4: " "
       RenderMenuList {SELECT} at (83,0) size 58x30 [color=#FF0000] [bgcolor=#FFFFFF] [border: (1px solid #FF0000)]
-      RenderText {#text} at (141,6) size 4x18
+      RenderText {#text} at (141,6) size 4x19
         text run at (141,6) width 4: " "
       RenderMenuList {SELECT} at (145,0) size 146x30 [bgcolor=#008000] [border: (1px solid #000000)]
-      RenderText {#text} at (291,6) size 4x18
+      RenderText {#text} at (291,6) size 4x19
         text run at (291,6) width 4: " "
       RenderMenuList {SELECT} at (295,0) size 125x30 [color=#FF0000] [bgcolor=#008000] [border: (1px solid #FF0000)]
       RenderText {#text} at (0,0) size 0x0

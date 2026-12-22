@@ -11,14 +11,14 @@ layer at (0,0) size 800x148
           RenderText {#text} at (0,0) size 49x18
             text run at (0,0) width 49: "Buttons"
           RenderBR {BR} at (49,0) size 0x18
-          RenderText {#text} at (0,22) size 59x18
+          RenderText {#text} at (0,22) size 59x19
             text run at (0,22) width 59: "with text "
-          RenderText {#text} at (130,22) size 55x18
+          RenderText {#text} at (130,22) size 55x19
             text run at (130,22) width 55: " too little"
         RenderBlock {DIV} at (0,45) size 784x27
-          RenderText {#text} at (0,4) size 54x18
+          RenderText {#text} at (0,4) size 54x19
             text run at (0,4) width 54: "and text "
-          RenderText {#text} at (135,4) size 63x18
+          RenderText {#text} at (135,4) size 63x19
             text run at (135,4) width 63: " too much"
         RenderBlock (anonymous) at (0,72) size 784x18
           RenderText {#text} at (0,0) size 244x18

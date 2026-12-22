@@ -40,7 +40,7 @@ layer at (0,0) size 785x1619
           RenderBlock {P} at (16,145) size 584x19
             RenderText {#text} at (0,0) size 481x18
               text run at (0,0) width 481: "The CSS selector should match the div element, because it is empty"
-        RenderListItem {LI} at (40,243) size 616x196 [bgcolor=#AAAAAA]
+        RenderListItem {LI} at (40,243) size 616x197 [bgcolor=#AAAAAA]
           RenderBlock (generated) at (-17,59) size 17x19
             RenderText at (0,0) size 17x18
               text run at (0,0) width 17: "2. "
@@ -97,7 +97,7 @@ layer at (0,0) size 785x1619
           RenderBlock {P} at (16,190) size 584x18
             RenderText {#text} at (0,0) size 533x18
               text run at (0,0) width 533: "The CSS selector should not match the div element, because it is not empty"
-        RenderListItem {LI} at (40,1018) size 616x196 [bgcolor=#AAAAAA]
+        RenderListItem {LI} at (40,1018) size 616x197 [bgcolor=#AAAAAA]
           RenderBlock (generated) at (-17,59) size 17x19
             RenderText at (0,0) size 17x18
               text run at (0,0) width 17: "5. "

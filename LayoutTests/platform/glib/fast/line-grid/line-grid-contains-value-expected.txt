@@ -28,7 +28,7 @@ layer at (10,10) size 620x312
 layer at (0,0) size 800x600 layerType: foreground only
   RenderBlock {HTML} at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
-layer at (10,10) size 620x309
+layer at (10,10) size 620x308
   RenderBlock (positioned) {DIV} at (10,10) size 620x309
     RenderBlock {DIV} at (10,10) size 600x154
       RenderText {#text} at (0,15) size 594x138

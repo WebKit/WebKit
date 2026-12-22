@@ -13,7 +13,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,2) size 105x18
                 text run at (2,2) width 105: "   InspectionText"
       RenderBlock {FORM} at (0,28) size 784x27
-        RenderText {#text} at (111,4) size 4x18
+        RenderText {#text} at (111,4) size 4x19
           text run at (111,4) width 4: " "
         RenderText {#text} at (0,0) size 0x0
 layer at (8,36) size 111x27 clip at (10,38) size 107x23

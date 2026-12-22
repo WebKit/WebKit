@@ -4,55 +4,55 @@ layer at (0,0) size 800x600
   RenderBlock {HTML} at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
       RenderBlock {P} at (0,0) size 784x29
-        RenderText {#text} at (0,11) size 421x17
-          text run at (0,11) width 421: "The blue borders should coincide with light blue squares, like this: "
+        RenderText {#text} at (0,10) size 421x19
+          text run at (0,10) width 421: "The blue borders should coincide with light blue squares, like this: "
         RenderBlock {SPAN} at (421,0) size 25x25 [bgcolor=#ADD8E6] [border: (3px solid #0000FF80)]
-        RenderText {#text} at (446,11) size 196x17
-          text run at (446,11) width 8: ". "
-          text run at (454,11) width 188: "There should be none of this: "
+        RenderText {#text} at (446,10) size 196x19
+          text run at (446,10) width 8: ". "
+          text run at (454,10) width 188: "There should be none of this: "
         RenderBlock {SPAN} at (642,0) size 25x25 [bgcolor=#ADD8E6]
-        RenderText {#text} at (667,11) size 51x17
-          text run at (667,11) width 4: " "
-          text run at (671,11) width 47: "or this: "
+        RenderText {#text} at (667,10) size 51x19
+          text run at (667,10) width 4: " "
+          text run at (671,10) width 47: "or this: "
         RenderBlock {SPAN} at (718,0) size 25x25 [border: (3px solid #0000FF80)]
-        RenderText {#text} at (743,11) size 4x17
-          text run at (743,11) width 4: "."
+        RenderText {#text} at (743,10) size 4x19
+          text run at (743,10) width 4: "."
       RenderBlock (anonymous) at (0,44) size 784x452
-        RenderText {#text} at (116,59) size 4x17
-          text run at (116,59) width 4: " "
-        RenderText {#text} at (236,59) size 4x17
-          text run at (236,59) width 4: " "
-        RenderText {#text} at (356,59) size 4x17
-          text run at (356,59) width 4: " "
-        RenderText {#text} at (476,59) size 4x17
-          text run at (476,59) width 4: " "
-        RenderText {#text} at (596,59) size 4x17
-          text run at (596,59) width 4: " "
+        RenderText {#text} at (116,58) size 4x19
+          text run at (116,58) width 4: " "
+        RenderText {#text} at (236,58) size 4x19
+          text run at (236,58) width 4: " "
+        RenderText {#text} at (356,58) size 4x19
+          text run at (356,58) width 4: " "
+        RenderText {#text} at (476,58) size 4x19
+          text run at (476,58) width 4: " "
+        RenderText {#text} at (596,58) size 4x19
+          text run at (596,58) width 4: " "
         RenderText {#text} at (0,0) size 0x0
-        RenderText {#text} at (116,198) size 4x17
-          text run at (116,198) width 4: " "
-        RenderText {#text} at (216,198) size 4x17
-          text run at (216,198) width 4: " "
-        RenderText {#text} at (316,198) size 4x17
-          text run at (316,198) width 4: " "
-        RenderText {#text} at (416,198) size 4x17
-          text run at (416,198) width 4: " "
-        RenderText {#text} at (516,198) size 4x17
-          text run at (516,198) width 4: " "
-        RenderText {#text} at (616,198) size 4x17
-          text run at (616,198) width 4: " "
+        RenderText {#text} at (116,197) size 4x19
+          text run at (116,197) width 4: " "
+        RenderText {#text} at (216,197) size 4x19
+          text run at (216,197) width 4: " "
+        RenderText {#text} at (316,197) size 4x19
+          text run at (316,197) width 4: " "
+        RenderText {#text} at (416,197) size 4x19
+          text run at (416,197) width 4: " "
+        RenderText {#text} at (516,197) size 4x19
+          text run at (516,197) width 4: " "
+        RenderText {#text} at (616,197) size 4x19
+          text run at (616,197) width 4: " "
         RenderText {#text} at (0,0) size 0x0
-        RenderText {#text} at (96,317) size 4x18
+        RenderText {#text} at (96,317) size 4x19
           text run at (96,317) width 4: " "
-        RenderText {#text} at (196,317) size 4x18
+        RenderText {#text} at (196,317) size 4x19
           text run at (196,317) width 4: " "
-        RenderText {#text} at (296,317) size 4x18
+        RenderText {#text} at (296,317) size 4x19
           text run at (296,317) width 4: " "
-        RenderText {#text} at (396,317) size 4x18
+        RenderText {#text} at (396,317) size 4x19
           text run at (396,317) width 4: " "
-        RenderText {#text} at (496,317) size 4x18
+        RenderText {#text} at (496,317) size 4x19
           text run at (496,317) width 4: " "
-        RenderText {#text} at (596,317) size 4x18
+        RenderText {#text} at (596,317) size 4x19
           text run at (596,317) width 4: " "
         RenderText {#text} at (0,0) size 0x0
         RenderText {#text} at (0,0) size 0x0
@@ -323,7 +323,7 @@ layer at (611,276) size 75x48
       RenderBR {BR} at (0,0) size 25x0
       RenderImage {IMG} at (25,0) size 25x25 [bgcolor=#ADD8E6]
 layer at (18,388) size 76x116
-  RenderBlock {DIV} at (10,335) size 76x116 [color=#ADD8E6] [border: (3px solid #000000)]
+  RenderBlock {DIV} at (10,335) size 76x117 [color=#ADD8E6] [border: (3px solid #000000)]
     RenderBlock {DIV} at (8,8) size 10x100 [bgcolor=#C0C0C0]
     RenderMultiColumnSet at (18,8) size 50x100
 layer at (21,396) size 65x48
@@ -363,47 +363,47 @@ layer at (69,197) size 25x15
 layer at (181,157) size 25x25
   RenderBlock (positioned) {DIV} at (181,156) size 25x26 [border: (3px solid #0000FF80)]
 layer at (156,209) size 25x25
-  RenderBlock (positioned) {DIV} at (156,209) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (156,209) size 25x26 [border: (3px solid #0000FF80)]
 layer at (181,209) size 25x25
-  RenderBlock (positioned) {DIV} at (181,209) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (181,209) size 25x26 [border: (3px solid #0000FF80)]
 layer at (281,157) size 25x25
   RenderBlock (positioned) {DIV} at (281,156) size 25x26 [border: (3px solid #0000FF80)]
 layer at (256,209) size 25x25
-  RenderBlock (positioned) {DIV} at (256,209) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (256,209) size 25x26 [border: (3px solid #0000FF80)]
 layer at (281,209) size 25x25
-  RenderBlock (positioned) {DIV} at (281,209) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (281,209) size 25x26 [border: (3px solid #0000FF80)]
 layer at (381,157) size 25x25
   RenderBlock (positioned) {DIV} at (381,156) size 25x26 [border: (3px solid #0000FF80)]
 layer at (356,209) size 25x25
-  RenderBlock (positioned) {DIV} at (356,209) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (356,209) size 25x26 [border: (3px solid #0000FF80)]
 layer at (381,209) size 25x25
-  RenderBlock (positioned) {DIV} at (381,209) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (381,209) size 25x26 [border: (3px solid #0000FF80)]
 layer at (456,209) size 25x25
-  RenderBlock (positioned) {DIV} at (456,209) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (456,209) size 25x26 [border: (3px solid #0000FF80)]
 layer at (481,209) size 25x25
-  RenderBlock (positioned) {DIV} at (481,209) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (481,209) size 25x26 [border: (3px solid #0000FF80)]
 layer at (558,211) size 25x25
-  RenderBlock (positioned) {DIV} at (558,211) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (558,211) size 25x26 [border: (3px solid #0000FF80)]
 layer at (656,209) size 25x25
-  RenderBlock (positioned) {DIV} at (656,209) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (656,209) size 25x26 [border: (3px solid #0000FF80)]
 layer at (76,276) size 10x25
-  RenderBlock (positioned) {DIV} at (76,276) size 10x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (76,276) size 10x26 [border: (3px solid #0000FF80)]
 layer at (36,329) size 15x25
   RenderBlock (positioned) {DIV} at (36,328) size 15x26 [border: (3px solid #0000FF80)]
 layer at (126,276) size 25x25
-  RenderBlock (positioned) {DIV} at (126,276) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (126,276) size 25x26 [border: (3px solid #0000FF80)]
 layer at (151,329) size 25x25
   RenderBlock (positioned) {DIV} at (151,328) size 25x26 [border: (3px solid #0000FF80)]
 layer at (126,329) size 25x25
   RenderBlock (positioned) {DIV} at (126,328) size 25x26 [border: (3px solid #0000FF80)]
 layer at (226,276) size 25x25
-  RenderBlock (positioned) {DIV} at (226,276) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (226,276) size 25x26 [border: (3px solid #0000FF80)]
 layer at (251,329) size 25x25
   RenderBlock (positioned) {DIV} at (251,328) size 25x26 [border: (3px solid #0000FF80)]
 layer at (226,329) size 25x25
   RenderBlock (positioned) {DIV} at (226,328) size 25x26 [border: (3px solid #0000FF80)]
 layer at (326,276) size 25x25
-  RenderBlock (positioned) {DIV} at (326,276) size 25x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (326,276) size 25x26 [border: (3px solid #0000FF80)]
 layer at (351,329) size 25x25
   RenderBlock (positioned) {DIV} at (351,328) size 25x26 [border: (3px solid #0000FF80)]
 layer at (326,329) size 25x25
@@ -419,4 +419,4 @@ layer at (651,329) size 25x25
 layer at (26,396) size 10x25
   RenderBlock (positioned) {DIV} at (26,395) size 10x26 [border: (3px solid #0000FF80)]
 layer at (61,448) size 15x25
-  RenderBlock (positioned) {DIV} at (61,448) size 15x25 [border: (3px solid #0000FF80)]
+  RenderBlock (positioned) {DIV} at (61,448) size 15x26 [border: (3px solid #0000FF80)]

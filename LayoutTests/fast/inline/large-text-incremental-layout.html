@@ -57,16 +57,22 @@ function lastCharacterRect(element) {
     return range.getBoundingClientRect();
 }
 
+// At these positions, a float is only precise to 1/16 of a pixel.
+function haveSameLastCharacterTop() {
+    const offset = element => lastCharacterRect(element).top - element.getBoundingClientRect().top;
+    return Math.abs(offset(incremental) - offset(oneshot)) <= 1 / 16;
+}
+
 shouldBeTrue("incremental.offsetHeight / 12 > 4096");
 shouldBe("incremental.offsetHeight", "oneshot.offsetHeight");
-shouldBe("lastCharacterRect(incremental).top - incremental.getBoundingClientRect().top", "lastCharacterRect(oneshot).top - oneshot.getBoundingClientRect().top");
+shouldBeTrue("haveSameLastCharacterTop()");
 shouldBe("lastCharacterRect(incremental).left", "lastCharacterRect(oneshot).left");
 
 // Change content in the middle so the following layout is a partial rebuild merged with earlier content.
 incremental.childNodes[2].appendData(" inserted text ".repeat(100));
 oneshot.firstChild.insertData(lengthOfFirstThreeChunks, " inserted text ".repeat(100));
 shouldBe("incremental.offsetHeight", "oneshot.offsetHeight");
-shouldBe("lastCharacterRect(incremental).top - incremental.getBoundingClientRect().top", "lastCharacterRect(oneshot).top - oneshot.getBoundingClientRect().top");
+shouldBeTrue("haveSameLastCharacterTop()");
 
 incremental.style.display = "none";
 oneshot.style.display = "none";

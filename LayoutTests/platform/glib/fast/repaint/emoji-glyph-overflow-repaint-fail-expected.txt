@@ -1,5 +1,5 @@
 (repaint rects
-  (rect 8 10 20 16)
+  (rect 8 9 20 17)
   (rect 8 8 784 200)
 )
 

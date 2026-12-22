@@ -63,9 +63,9 @@ layer at (0,0) size 800x600
           RenderText {#text} at (0,0) size 201x18
             text run at (0,0) width 201: "2. 3. will not crash Safari either."
         RenderBlock (anonymous) at (40,144) size 744x27
-          RenderText {#text} at (171,4) size 4x18
+          RenderText {#text} at (171,4) size 4x19
             text run at (171,4) width 4: " "
-          RenderText {#text} at (349,4) size 4x18
+          RenderText {#text} at (349,4) size 4x19
             text run at (349,4) width 4: " "
           RenderText {#text} at (0,0) size 0x0
 layer at (48,225) size 171x27 clip at (50,227) size 167x23

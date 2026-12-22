@@ -9,7 +9,7 @@ layer at (0,0) size 800x600
             RenderBlock (generated) at (-17,6) size 7x19
               RenderText at (0,0) size 7x18
                 text run at (0,0) width 7: "\x{2022}"
-            RenderInline {A} at (0,7) size 201x17
+            RenderInline {A} at (0,6) size 201x19
               RenderText {#text} at (0,0) size 0x0
               RenderImage {IMG} at (0,0) size 201x21
             RenderText {#text} at (0,0) size 0x0

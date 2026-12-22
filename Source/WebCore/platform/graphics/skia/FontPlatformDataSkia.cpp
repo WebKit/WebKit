@@ -141,7 +141,7 @@ void FontPlatformData::platformDataInit()
     m_font.setSkewX(m_metadata.isSyntheticOblique ? -SK_Scalar1 / 4 : 0);
 
     bool useSubpixelPositioning = FontRenderOptions::singleton().useSubpixelPositioning();
-    // Rounding to whole pixels would make the glyphs of a tiny font empty.
+    // Rounding the widths to whole pixels would make the glyphs of a tiny font empty.
     bool isTiny = m_font.getSize() < tinyFontSize;
 
     m_font.setEdging(FontRenderOptions::singleton().antialias());

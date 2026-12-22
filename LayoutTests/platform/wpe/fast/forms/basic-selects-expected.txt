@@ -87,22 +87,22 @@ layer at (0,0) size 785x641
         RenderText {#text} at (1,399) size 164x18
           text run at (1,399) width 164: "select control with size=0:"
         RenderBR {BR} at (165,399) size 0x18
-        RenderMenuList {SELECT} at (1,416) size 231x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
+        RenderMenuList {SELECT} at (1,415) size 231x31 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderBR {BR} at (232,422) size 0x18
         RenderText {#text} at (1,445) size 164x18
           text run at (1,445) width 164: "select control with size=1:"
         RenderBR {BR} at (165,445) size 0x18
-        RenderMenuList {SELECT} at (1,462) size 231x30 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
+        RenderMenuList {SELECT} at (1,461) size 231x31 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderBR {BR} at (232,468) size 0x18
         RenderText {#text} at (1,491) size 161x18
           text run at (1,491) width 161: "Non-styled select control:"
         RenderBR {BR} at (162,491) size 0x18
-        RenderMenuList {SELECT} at (1,508) size 251x50 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
+        RenderMenuList {SELECT} at (1,507) size 251x51 [bgcolor=#FFFFFF] [border: (1px solid #000000)]
         RenderBR {BR} at (252,524) size 0x18
         RenderText {#text} at (1,557) size 286x18
           text run at (1,557) width 286: "Styled select control with large border-radius:"
         RenderBR {BR} at (286,557) size 1x18
-        RenderMenuList {SELECT} at (1,574) size 251x50 [bgcolor=#33CCFF] [border: (1px solid #000000)]
+        RenderMenuList {SELECT} at (1,573) size 251x51 [bgcolor=#33CCFF] [border: (1px solid #000000)]
         RenderBR {BR} at (252,590) size 0x18
 layer at (174,10) size 55x28
   RenderBlock {DIV} at (1,1) size 55x28

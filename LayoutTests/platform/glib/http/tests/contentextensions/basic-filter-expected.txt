@@ -10,17 +10,17 @@ layer at (0,0) size 800x600
         text run at (0,0) width 197: "The images below should load."
       RenderBR {BR} at (197,0) size 0x18
       RenderImage {IMG} at (0,18) size 100x100
-      RenderBR {BR} at (100,104) size 0x17
+      RenderBR {BR} at (100,103) size 0x19
       RenderImage {IMG} at (0,118) size 100x100
-      RenderBR {BR} at (100,204) size 0x17
+      RenderBR {BR} at (100,203) size 0x19
       RenderImage {IMG} at (0,218) size 100x100
-      RenderBR {BR} at (100,304) size 0x17
+      RenderBR {BR} at (100,303) size 0x19
       RenderText {#text} at (0,318) size 239x18
         text run at (0,318) width 239: "The images below should be blocked."
       RenderBR {BR} at (239,318) size 0x18
       RenderImage {IMG} at (0,336) size 0x0
-      RenderBR {BR} at (0,322) size 0x17
+      RenderBR {BR} at (0,321) size 0x19
       RenderImage {IMG} at (0,336) size 0x0
-      RenderBR {BR} at (0,322) size 0x17
+      RenderBR {BR} at (0,321) size 0x19
       RenderImage {IMG} at (0,336) size 0x0
-      RenderBR {BR} at (0,322) size 0x17
+      RenderBR {BR} at (0,321) size 0x19

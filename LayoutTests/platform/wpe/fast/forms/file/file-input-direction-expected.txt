@@ -29,8 +29,8 @@ layer at (0,0) size 800x585
               RenderFileUploadControl {INPUT} at (2,2) size 272x27 "no file selected"
           RenderTableRow {TR} at (0,57) size 1199x31
             RenderTableCell {TH} at (2,62) size 83x21 [r=2 c=0 rs=1 cs=1]
-              RenderText {#text} at (1,7) size 81x17
-                text run at (1,2) width 81: "direction:ltr"
+              RenderText {#text} at (1,6) size 81x19
+                text run at (1,1) width 81: "direction:ltr"
             RenderTableCell {TD} at (86,57) size 277x31 [border: (1px solid #000000)] [r=2 c=1 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 272x27 "no file selected"
             RenderTableCell {TD} at (364,57) size 277x31 [border: (1px solid #000000)] [r=2 c=2 rs=1 cs=1]
@@ -41,8 +41,8 @@ layer at (0,0) size 800x585
               RenderFileUploadControl {INPUT} at (2,2) size 272x27 "no file selected"
           RenderTableRow {TR} at (0,90) size 1199x31
             RenderTableCell {TH} at (2,95) size 83x21 [r=3 c=0 rs=1 cs=1]
-              RenderText {#text} at (1,7) size 81x17
-                text run at (1,2) width 81: "direction:rtl"
+              RenderText {#text} at (1,6) size 81x19
+                text run at (1,1) width 81: "direction:rtl"
             RenderTableCell {TD} at (86,90) size 277x31 [border: (1px solid #000000)] [r=3 c=1 rs=1 cs=1]
               RenderFileUploadControl {INPUT} at (2,2) size 272x27 "no file selected"
             RenderTableCell {TD} at (364,90) size 277x31 [border: (1px solid #000000)] [r=3 c=2 rs=1 cs=1]

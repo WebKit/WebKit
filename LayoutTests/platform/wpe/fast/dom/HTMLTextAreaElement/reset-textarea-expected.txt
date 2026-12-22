@@ -4,10 +4,10 @@ layer at (0,0) size 800x600
   RenderBlock {HTML} at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x576
       RenderBlock {FORM} at (0,0) size 784x51
-        RenderText {#text} at (181,28) size 4x17
-          text run at (181,28) width 4: " "
-        RenderText {#text} at (366,28) size 4x17
-          text run at (366,28) width 4: " "
+        RenderText {#text} at (181,27) size 4x19
+          text run at (181,27) width 4: " "
+        RenderText {#text} at (366,27) size 4x19
+          text run at (366,27) width 4: " "
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,66) size 784x73
         RenderText {#text} at (0,0) size 354x18

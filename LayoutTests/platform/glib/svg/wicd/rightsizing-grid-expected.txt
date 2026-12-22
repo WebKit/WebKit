@@ -267,7 +267,7 @@ layer at (0,0) size 785x1360
                       chunk 1 (middle anchor) text run 1 at (8.91,27.00) startOffset 0 endOffset 1 width 12.19: "T"
         RenderBlock {p} at (0,119) size 769x1044 [color=#FFFFFF]
           RenderBR {br} at (769,0) size 0x18
-          RenderText {#text} at (0,1025) size 8x18
+          RenderText {#text} at (0,1025) size 8x19
             text run at (0,1025) width 8: ".."
         RenderBlock {p} at (0,1178) size 769x55
           RenderText {#text} at (0,0) size 755x54

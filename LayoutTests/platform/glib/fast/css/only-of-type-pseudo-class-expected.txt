@@ -41,7 +41,7 @@ layer at (0,0) size 785x1496
             RenderText {#text} at (0,0) size 551x36
               text run at (0,0) width 551: "The CSS selector should match the marked div element, because it is the only"
               text run at (0,18) width 137: "element of this type"
-        RenderListItem {LI} at (40,261) size 616x229 [bgcolor=#AAAAAA]
+        RenderListItem {LI} at (40,261) size 616x230 [bgcolor=#AAAAAA]
           RenderBlock (generated) at (-17,59) size 17x19
             RenderText at (0,0) size 17x18
               text run at (0,0) width 17: "2. "
@@ -88,7 +88,7 @@ layer at (0,0) size 785x1496
             RenderText {#text} at (0,0) size 551x36
               text run at (0,0) width 551: "The CSS selector should match the marked div element, because it is the only"
               text run at (0,18) width 230: "element of this type in this scope"
-        RenderListItem {LI} at (40,844) size 616x229 [bgcolor=#AAAAAA]
+        RenderListItem {LI} at (40,844) size 616x230 [bgcolor=#AAAAAA]
           RenderBlock (generated) at (-17,59) size 17x19
             RenderText at (0,0) size 17x18
               text run at (0,0) width 17: "4. "

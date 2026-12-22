@@ -42,7 +42,7 @@ layer at (0,0) size 800x600
             RenderText {#text} at (0,27) size 202x27
               text run at (0,27) width 202: "Should see the string"
           RenderBlock {PRE} at (0,78) size 756x27
-            RenderText {#text} at (0,0) size 210x27
+            RenderText {#text} at (0,-1) size 210x29
               text run at (0,0) width 210: "Foo Bar baz Bar"
           RenderBlock (anonymous) at (0,129) size 756x27
             RenderText {#text} at (0,0) size 155x27

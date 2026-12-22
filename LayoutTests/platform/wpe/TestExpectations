@@ -941,7 +941,6 @@ http/tests/media/hls/hls-audio-description-track-kind.html [ Skip ]
 webkit.org/b/306384 fast/lists/overlapping-nested-list-markers.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-scroll-snap/input/keyboard-snap-interruption.html [ Failure ]
 
-imported/w3c/web-platform-tests/css/css-scroll-snap/scroll-target-snap-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-scroll-snap/snap-after-initial-layout/initial-snap-matches-scroll.html [ Failure ]
 
 # Crash due to unimplemented event type
@@ -1236,3 +1235,4 @@ webkit.org/b/330502 [ Release ] media/video-source-error.html [ Failure Pass ]
 webkit.org/b/329969 [ Release x86_64 ] ipc/back-forward-list-item-for-id-cross-page.html [ Failure Pass ]
 
 webkit.org/b/337063 http/tests/security/offscreen-canvas-placeholder-reset-does-not-leak-tainted-buffer.html [ Failure Pass ]
+webkit.org/b/306384 imported/w3c/web-platform-tests/css/filter-effects/root-element-with-opacity-filter-001.html [ ImageOnlyFailure ]

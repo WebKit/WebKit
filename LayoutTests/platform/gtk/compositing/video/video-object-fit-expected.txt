@@ -32,14 +32,12 @@
         )
         (GraphicsLayer
           (position 13.00 720.00)
-          (bounds 480.00 260.00)
-          (contentsOpaque 1)
+          (bounds 480.00 261.00)
           (drawsContent 1)
         )
         (GraphicsLayer
           (position 507.00 700.00)
-          (bounds 200.00 280.00)
-          (contentsOpaque 1)
+          (bounds 200.00 281.00)
           (drawsContent 1)
         )
       )

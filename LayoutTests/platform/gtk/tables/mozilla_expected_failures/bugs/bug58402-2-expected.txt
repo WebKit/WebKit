@@ -33,7 +33,7 @@ layer at (0,0) size 800x600
               RenderText {#text} at (2,58) size 37x18
                 text run at (2,2) width 37: "row 3"
       RenderBlock (anonymous) at (0,240) size 784x27
-        RenderText {#text} at (69,4) size 4x18
+        RenderText {#text} at (69,4) size 4x19
           text run at (69,4) width 4: " "
         RenderText {#text} at (0,0) size 0x0
 layer at (8,248) size 69x27 clip at (10,250) size 65x23

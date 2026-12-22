@@ -11,9 +11,9 @@ layer at (0,0) size 800x600
           RenderTableSection {TBODY} at (0,0) size 744x67
             RenderTableRow {TR} at (0,2) size 744x29
               RenderTableCell {TD} at (2,6) size 106x21 [r=0 c=0 rs=1 cs=1]
-                RenderInline {B} at (1,6) size 95x17
-                  RenderText {#text} at (1,6) size 95x17
-                    text run at (1,2) width 95: "Trigger URL:"
+                RenderInline {B} at (1,5) size 95x19
+                  RenderText {#text} at (1,5) size 95x19
+                    text run at (1,1) width 95: "Trigger URL:"
               RenderTableCell {TD} at (109,3) size 536x27 [r=0 c=1 rs=1 cs=1]
                 RenderTextControl {INPUT} at (1,2) size 533x25 [bgcolor=#FFFFFF] [border: (2px inset #808080)]
               RenderTableCell {TD} at (646,2) size 96x29 [r=0 c=2 rs=1 cs=1]

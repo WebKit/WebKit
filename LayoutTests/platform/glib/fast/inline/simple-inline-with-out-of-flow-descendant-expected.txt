@@ -9,7 +9,7 @@ layer at (8,8) size 202x202 clip at (9,9) size 200x200
       text run at (1,1) width 35: "inline"
     RenderText {#text} at (36,1) size 46x18
       text run at (36,1) width 46: "content"
-layer at (94,74) size 67x56
+layer at (94,73) size 67x56
   RenderBlock (positioned) {SPAN} at (50,50) size 67x56 [border: (1px solid #0000FF)]
     RenderText {#text} at (1,1) size 65x54
       text run at (1,1) width 52: "absolute"

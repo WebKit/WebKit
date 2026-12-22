@@ -1,8 +1,8 @@
 layer at (0,0) size 785x2273
   RenderView at (0,0) size 785x600
 layer at (0,0) size 785x2273
-  RenderBlock {HTML} at (0,0) size 785x2273
-    RenderBody {BODY} at (8,16) size 769x2209 [bgcolor=#FFFFFF]
+  RenderBlock {HTML} at (0,0) size 785x2274
+    RenderBody {BODY} at (8,16) size 769x2210 [bgcolor=#FFFFFF]
       RenderBlock {P} at (0,0) size 769x18
         RenderText {#text} at (0,0) size 165x18
           text run at (0,0) width 165: "This page is part of the "
@@ -22,7 +22,7 @@ layer at (0,0) size 785x2273
         RenderText {#text} at (617,0) size 4x18
           text run at (617,0) width 4: "."
       RenderBlock {DIV} at (0,34) size 769x0 [bgcolor=#009900]
-      RenderBlock {OL} at (0,34) size 769x2175
+      RenderBlock {OL} at (0,34) size 769x2176
         RenderListItem {LI} at (40,0) size 616x244 [bgcolor=#AAAAAA]
           RenderBlock (generated) at (-17,59) size 17x19
             RenderText at (0,0) size 17x18
@@ -45,7 +45,7 @@ layer at (0,0) size 785x2273
             RenderText {#text} at (0,0) size 572x36
               text run at (0,0) width 572: "The CSS selector should match the inner div element, because it is the only child"
               text run at (0,18) width 165: "of the outer div element"
-        RenderListItem {LI} at (40,291) size 616x259 [bgcolor=#AAAAAA]
+        RenderListItem {LI} at (40,291) size 616x260 [bgcolor=#AAAAAA]
           RenderBlock (generated) at (-17,59) size 17x19
             RenderText at (0,0) size 17x18
               text run at (0,0) width 17: "2. "
@@ -125,7 +125,7 @@ layer at (0,0) size 785x2273
               text run at (0,18) width 173: "of the outer div element. "
               text run at (173,18) width 348: "Regular text is not an element, so it should not be"
               text run at (0,36) width 307: "considered when determining the last child."
-        RenderListItem {LI} at (40,1261) size 616x259 [bgcolor=#AAAAAA]
+        RenderListItem {LI} at (40,1261) size 616x260 [bgcolor=#AAAAAA]
           RenderBlock (generated) at (-17,59) size 17x19
             RenderText at (0,0) size 17x18
               text run at (0,0) width 17: "5. "
@@ -178,7 +178,7 @@ layer at (0,0) size 785x2273
             RenderText {#text} at (0,0) size 567x36
               text run at (0,0) width 567: "The CSS selector should match the div element that is inserted by the Javascript"
               text run at (0,18) width 39: "code."
-        RenderListItem {LI} at (40,1904) size 616x271 [bgcolor=#AAAAAA]
+        RenderListItem {LI} at (40,1904) size 616x272 [bgcolor=#AAAAAA]
           RenderBlock (generated) at (-17,59) size 17x19
             RenderText at (0,0) size 17x18
               text run at (0,0) width 17: "7. "

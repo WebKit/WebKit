@@ -106,10 +106,15 @@ void FontBase::platformInit()
     SkFontMetrics metrics;
     font.getMetrics(&metrics);
 
+    SkString familyName;
+    font.getTypeface()->getFamilyName(&familyName);
+    bool isAhem = equalIgnoringASCIICase(familyName.c_str(), "Ahem"_s);
+
     float ascent = -metrics.fAscent;
     float descent = metrics.fDescent;
+    // Many tests rely on whole pixels when using Ahem, see also FontCoreText.cpp.
     // Rounding would make the ascent and descent of a tiny font zero.
-    if (font.getSize() >= FontPlatformData::tinyFontSize) {
+    if (isAhem && font.getSize() >= FontPlatformData::tinyFontSize) {
         ascent = SkScalarRoundToScalar(ascent);
         descent = SkScalarRoundToScalar(descent);
     }
@@ -145,9 +150,7 @@ void FontBase::platformInit()
     else
         m_emojiType = NoEmojiGlyphs { };
 
-    SkString familyName;
-    font.getTypeface()->getFamilyName(&familyName);
-    if (equalIgnoringASCIICase(familyName.c_str(), "Ahem"_s))
+    if (isAhem)
         m_allowsAntialiasing = false;
 }
 

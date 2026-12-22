@@ -11,7 +11,7 @@ layer at (0,0) size 800x600
           RenderBlock {SPAN} at (20,3) size 64x16
             RenderText {#text} at (0,0) size 64x15
               text run at (0,0) width 64: "Details1"
-          RenderText {#text} at (84,0) size 4x18
+          RenderText {#text} at (84,0) size 4x19
             text run at (84,0) width 4: " "
           RenderBlock {SPAN} at (88,3) size 64x16
             RenderText {#text} at (0,0) size 64x15

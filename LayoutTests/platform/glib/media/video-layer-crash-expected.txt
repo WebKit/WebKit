@@ -6,16 +6,16 @@ layer at (0,0) size 800x600
       RenderBlock {P} at (0,0) size 784x18
         RenderText {#text} at (0,0) size 359x18
           text run at (0,0) width 359: "Test dynamic removal of transformed and reflected video"
-      RenderBlock (anonymous) at (0,34) size 784x337
+      RenderBlock (anonymous) at (0,34) size 784x338
         RenderText {#text} at (0,0) size 4x18
           text run at (0,0) width 4: " "
         RenderBR {BR} at (4,0) size 0x18
-        RenderText {#text} at (0,160) size 4x17
-          text run at (0,160) width 4: " "
-        RenderBR {BR} at (210,160) size 0x17
-        RenderText {#text} at (0,319) size 4x18
+        RenderText {#text} at (0,159) size 4x19
+          text run at (0,159) width 4: " "
+        RenderBR {BR} at (210,159) size 0x19
+        RenderText {#text} at (0,319) size 4x19
           text run at (0,319) width 4: " "
-        RenderBR {BR} at (210,319) size 0x18
+        RenderBR {BR} at (210,319) size 0x19
 layer at (12,60) size 206x156
   RenderVideo {VIDEO} at (4,18) size 206x156 [border: (3px solid #FF0000)]
 layer at (12,220) size 206x156

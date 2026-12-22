@@ -195,7 +195,7 @@ layer at (0,0) size 785x701
         RenderInline {SPAN} at (314,0) size 8x18
           RenderText {#text} at (314,0) size 8x18
             text run at (314,0) width 8: "\x{A5}"
-      RenderBlock {DIV} at (0,270) size 769x18
+      RenderBlock {DIV} at (0,270) size 769x19
         RenderInline {SPAN} at (0,0) size 384x18
           RenderText {#text} at (0,0) size 366x18
             text run at (0,0) width 366: "Using font \"sans-serif\". expected: yen sign, actual: \x{A5}"
@@ -208,7 +208,7 @@ layer at (0,0) size 785x701
         RenderInline {SPAN} at (384,0) size 9x18
           RenderText {#text} at (384,0) size 9x18
             text run at (384,0) width 9: "\x{A5}"
-      RenderBlock {DIV} at (0,288) size 769x18
+      RenderBlock {DIV} at (0,288) size 769x19
         RenderInline {SPAN} at (0,0) size 332x18
           RenderText {#text} at (0,0) size 316x18
             text run at (0,0) width 316: "Using font \"cursive\". expected: yen sign, actual: \x{A5}"
@@ -221,7 +221,7 @@ layer at (0,0) size 785x701
         RenderInline {SPAN} at (332,0) size 8x18
           RenderText {#text} at (332,0) size 8x18
             text run at (332,0) width 8: "\x{A5}"
-      RenderBlock {DIV} at (0,306) size 769x18
+      RenderBlock {DIV} at (0,306) size 769x19
         RenderInline {SPAN} at (0,0) size 332x18
           RenderText {#text} at (0,0) size 316x18
             text run at (0,0) width 316: "Using font \"fantasy\". expected: yen sign, actual: \x{A5}"

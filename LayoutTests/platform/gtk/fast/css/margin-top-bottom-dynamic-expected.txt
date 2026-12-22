@@ -35,7 +35,7 @@ layer at (0,0) size 800x600
             text run at (1,1) width 84: "Lorem ipsum"
       RenderBlock (anonymous) at (0,270) size 784x45
         RenderBR {BR} at (0,0) size 0x18
-        RenderText {#text} at (133,22) size 4x18
+        RenderText {#text} at (133,22) size 4x19
           text run at (133,22) width 4: " "
         RenderText {#text} at (0,0) size 0x0
       RenderBlock {P} at (0,331) size 784x18
@@ -50,7 +50,7 @@ layer at (0,0) size 800x600
             text run at (1,1) width 84: "Lorem ipsum"
       RenderBlock (anonymous) at (0,437) size 784x45
         RenderBR {BR} at (0,0) size 0x18
-        RenderText {#text} at (133,22) size 4x18
+        RenderText {#text} at (133,22) size 4x19
           text run at (133,22) width 4: " "
         RenderText {#text} at (0,0) size 0x0
 layer at (8,296) size 133x27 clip at (10,298) size 129x23

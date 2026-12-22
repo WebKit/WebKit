@@ -7,7 +7,7 @@ layer at (0,0) size 785x1732
         RenderText {#text} at (0,0) size 528x30
           text run at (0,0) width 528: "CSS2 Table Backgrounds Test Suite"
       RenderBlock {H2} at (0,47) size 769x23
-        RenderText {#text} at (0,0) size 60x22
+        RenderText {#text} at (0,-1) size 60x24
           text run at (0,0) width 60: "Notes"
       RenderBlock {P} at (0,85) size 769x76
         RenderText {#text} at (0,0) size 728x30
@@ -30,20 +30,20 @@ layer at (0,0) size 785x1732
         RenderText {#text} at (0,0) size 392x15
           text run at (0,0) width 392: "The images used as backgrounds are the following:"
       RenderBlock {UL} at (0,259) size 769x734
-        RenderListItem {LI} at (40,0) size 729x34
-          RenderBlock (generated) at (-15,19) size 6x15
+        RenderListItem {LI} at (40,0) size 729x35
+          RenderBlock (generated) at (-15,19) size 6x16
             RenderText at (0,0) size 6x15
               text run at (0,0) width 6: "\x{2022}"
           RenderImage {IMG} at (0,0) size 80x30
           RenderText {#text} at (0,0) size 0x0
-        RenderListItem {LI} at (40,34) size 729x84
-          RenderBlock (generated) at (-15,69) size 6x15
+        RenderListItem {LI} at (40,34) size 729x85
+          RenderBlock (generated) at (-15,69) size 6x16
             RenderText at (0,0) size 6x15
               text run at (0,0) width 6: "\x{2022}"
           RenderImage {IMG} at (0,0) size 30x80
           RenderText {#text} at (0,0) size 0x0
-        RenderListItem {LI} at (40,118) size 729x615
-          RenderBlock (generated) at (-15,600) size 6x15
+        RenderListItem {LI} at (40,118) size 729x616
+          RenderBlock (generated) at (-15,600) size 6x16
             RenderText at (0,0) size 6x15
               text run at (0,0) width 6: "\x{2022}"
           RenderImage {IMG} at (0,0) size 779x611
@@ -82,9 +82,9 @@ layer at (0,0) size 785x1732
         RenderText {#text} at (56,45) size 8x15
           text run at (56,45) width 8: "."
       RenderBlock {H2} at (0,1208) size 769x23
-        RenderText {#text} at (0,0) size 204x22
+        RenderText {#text} at (0,-1) size 204x24
           text run at (0,0) width 204: "Table of Contents"
-      RenderBlock {OL} at (0,1246) size 769x456
+      RenderBlock {OL} at (0,1247) size 769x456
         RenderListItem {LI} at (40,0) size 729x105
           RenderBlock (generated) at (-24,0) size 24x15
             RenderText at (0,0) size 24x15
@@ -221,7 +221,7 @@ layer at (0,0) size 785x1732
                 RenderText {#text} at (0,0) size 136x15
                   text run at (0,0) width 136: "empty-cells: hide"
               RenderText {#text} at (0,0) size 0x0
-        RenderListItem {LI} at (40,255) size 729x200
+        RenderListItem {LI} at (40,255) size 729x201
           RenderBlock (generated) at (-24,0) size 24x15
             RenderText at (0,0) size 24x15
               text run at (0,0) width 24: "D. "
@@ -301,10 +301,10 @@ layer at (0,0) size 785x1732
                     RenderText {#text} at (0,0) size 136x15
                       text run at (0,0) width 136: "Fixed Backgrounds"
                   RenderText {#text} at (0,0) size 0x0
-          RenderBlock {DIV} at (0,150) size 729x35
+          RenderBlock {DIV} at (0,150) size 729x36
             RenderInline {A} at (0,20) size 88x15 [color=#FFFF00]
               RenderImage {IMG} at (0,0) size 88x31
             RenderText {#text} at (0,0) size 0x0
-          RenderBlock {ADDRESS} at (0,185) size 729x15
+          RenderBlock {ADDRESS} at (0,185) size 729x16
             RenderText {#text} at (0,0) size 704x15
               text run at (0,0) width 704: "CSS2 Table Backgrounds Test Suite designed and written by fantasai <fantasai@escape.com>"

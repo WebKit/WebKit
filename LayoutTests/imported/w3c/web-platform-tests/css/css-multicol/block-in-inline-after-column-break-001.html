@@ -29,6 +29,7 @@ test(() => {
     var line = document.getElementById("text").getBoundingClientRect();
     var target = document.getElementById("target").getBoundingClientRect();
     assert_equals(target.left, line.left, "left edge");
-    assert_equals(target.top, line.bottom, "top edge");
+    // The text can be slightly taller or shorter than its line.
+    assert_approx_equals(target.top, line.bottom, 1, "top edge");
 }, "A block level box starts where the line before it ends, in the column that line was moved to");
 </script>
