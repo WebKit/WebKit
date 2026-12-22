@@ -67,6 +67,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         WI.SourceCode.addEventListener(WI.SourceCode.Event.SourceMapAdded, this._handleSourceCodeSourceMapAdded, this);
 
         this._pauseSession = null;
+        this._pauseRequested = false;
 
         this._breakpointsEnabledSetting = new WI.Setting("breakpoints-enabled", true);
         this._asyncStackTraceDepthSetting = new WI.Setting("async-stack-trace-depth", 200);
@@ -271,7 +272,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         if (WI.engineeringSettingsAllowed())
             target.DebuggerAgent.setPauseForInternalScripts(WI.settings.engineeringPauseForInternalScripts.value);
 
-        if (this.paused)
+        if (this._shouldPauseNewTarget(target))
             targetData.pauseIfNeeded();
 
         // Initialize breakpoints.
@@ -736,6 +737,7 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         if (this.paused)
             return Promise.resolve();
 
+        this._pauseRequested = true;
         this.dispatchEventToListeners(WI.DebuggerManager.Event.WaitingToPause);
 
         let promises = [this.awaitEvent(WI.DebuggerManager.Event.Paused, this)];
@@ -750,6 +752,8 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
     {
         for (let targetData of this._targetDebuggerDataMap.values())
             targetData.activeSourceMapStep = null;
+
+        this._pauseRequested = false;
 
         if (!this.paused)
             return Promise.resolve();
@@ -1071,8 +1075,10 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         this.dispatchEventToListeners(WI.DebuggerManager.Event.ScriptsCleared, {target});
 
         // `paused` spans every target, so only resume if no other target is still paused.
-        if (wasPaused && !this.paused)
+        if (wasPaused && !this.paused) {
+            this._pauseRequested = false;
             this.dispatchEventToListeners(WI.DebuggerManager.Event.Resumed);
+        }
     }
 
     debuggerDidPause(target, callFramesPayload, reason, data, asyncStackTracePayload)
@@ -1298,6 +1304,15 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         // COMPATIBILITY (macOS 27.3, iOS 27.3): `Target.TargetInfo.processIdentifier` did not exist yet.
         // WebKitLegacy does not send it either. Without it, frame targets are not paused together with other targets.
         return !(pausedTarget instanceof WI.FrameTarget) && !(otherTarget instanceof WI.FrameTarget);
+    }
+
+    _shouldPauseNewTarget(target)
+    {
+        if (!WI.targetManager.isDebuggerThreadTarget(target))
+            return false;
+
+        // The Pause button asks every thread, so a target that appears while it is outstanding joins them.
+        return this._pauseRequested || this._hasPausedTargetPropagatingTo(target);
     }
 
     _hasPausedTargetPropagatingTo(target)
@@ -1877,8 +1892,10 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
         // A removed target sends no globalObjectCleared, so drop its breakpoint locations here.
         this._clearBreakpointLocationsForTarget(target);
 
-        if (!this.paused && wasPaused)
+        if (!this.paused && wasPaused) {
+            this._pauseRequested = false;
             this.dispatchEventToListeners(WI.DebuggerManager.Event.Resumed);
+        }
 
         if (activeCallFrameDidChange)
             this.dispatchEventToListeners(WI.DebuggerManager.Event.ActiveCallFrameDidChange);
@@ -1968,8 +1985,10 @@ WI.DebuggerManager = class DebuggerManager extends WI.Object
             }
         }
 
-        if (!this.paused)
+        if (!this.paused) {
+            this._pauseRequested = false;
             this.dispatchEventToListeners(WI.DebuggerManager.Event.Resumed);
+        }
 
         this.dispatchEventToListeners(WI.DebuggerManager.Event.CallFramesDidChange, {target});
 

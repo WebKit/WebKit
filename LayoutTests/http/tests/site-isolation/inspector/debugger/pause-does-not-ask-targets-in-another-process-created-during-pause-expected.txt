@@ -1,0 +1,32 @@
+Tests that a frame which appears in a new process while another frame is paused is not asked to pause.
+
+
+
+== Running test suite: SiteIsolation.Debugger.TargetCreatedDuringPause
+-- Running test case: SiteIsolation.Debugger.TargetCreatedDuringPause.Setup
+PASS: Should find the target of the frame that will pause.
+PASS: Should find the target of the other frame.
+PASS: The frame that will pause should run in another process than the main frame.
+PASS: The other frame should run in another process than the main frame.
+PASS: The two frames should run in different processes.
+
+-- Running test case: SiteIsolation.Debugger.TargetCreatedDuringPause.NewFrameInNewProcess
+PASS: The frame should be paused at its debugger statement.
+PASS: The other frame should not be asked to pause.
+PASS: The new frame should run a script while the other frame is paused.
+PASS: The new frame should never be asked to pause.
+PASS: The other frame should still be running.
+
+-- Running test case: SiteIsolation.Debugger.TargetCreatedDuringPause.NewWorkerInMainFrameProcess
+PASS: The frame should be paused at its debugger statement.
+PASS: Should find the target of the new worker.
+PASS: The worker should run in the main frame's process.
+PASS: The worker should not be asked to pause.
+PASS: The worker should still be running.
+PASS: The main frame should still be running.
+
+-- Running test case: SiteIsolation.Debugger.TargetCreatedDuringPause.PauseButton
+PASS: Should find the target of the frame that will navigate.
+PASS: A new frame target should appear.
+PASS: The new frame target should be asked to pause when it is initialized.
+

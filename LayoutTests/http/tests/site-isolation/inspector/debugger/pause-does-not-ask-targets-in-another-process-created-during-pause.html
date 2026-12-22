@@ -1,0 +1,202 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Debugger.TargetCreatedDuringPause");
+
+    const State = Object.freeze({Paused: "paused", Pausing: "pausing", Running: "running"});
+
+    let mainFrameTarget;
+    let pausedFrameTarget;
+    let otherFrameTarget;
+
+    function dataForTarget(target) {
+        return WI.debuggerManager.dataForTarget(target);
+    }
+
+    // A target that was asked to pause traps in the next script it runs, even the test's own evaluation, so read its state first.
+    function stateOf(target) {
+        let data = dataForTarget(target);
+        return data.paused ? State.Paused : data.pausing ? State.Pausing : State.Running;
+    }
+
+    function awaitPause(target) {
+        return new Promise((resolve) => {
+            let listener = WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.CallFramesDidChange, (event) => {
+                if (event.data.target !== target || !dataForTarget(target).paused)
+                    return;
+                WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.CallFramesDidChange, listener);
+                resolve();
+            });
+        });
+    }
+
+    // Polls `predicate` every 100ms until it returns a truthy value, and returns that value, or null once `timeout` has passed.
+    async function waitFor(predicate, timeout = 15000) {
+        let deadline = Date.now() + timeout;
+        do {
+            let result = await predicate();
+            if (result)
+                return result;
+            await Promise.delay(100);
+        } while (Date.now() < deadline);
+        return null;
+    }
+
+    async function resumeEverything() {
+        await WI.debuggerManager.resume();
+        await Promise.all(WI.targets.map((target) => dataForTarget(target).resumeIfNeeded()));
+        await waitFor(() => WI.targets.every((target) => stateOf(target) === State.Running), 5000);
+    }
+
+    // Pauses the frame at its debugger statement. The returned evaluation settles when the frame is resumed.
+    async function pausePausedFrame() {
+        let paused = awaitPause(pausedFrameTarget);
+        let evaluation = pausedFrameTarget.RuntimeAgent.evaluate.invoke({expression: "pauseHere()", objectGroup: "test", returnByValue: true});
+        await Promise.race([paused, Promise.delay(5000)]);
+        InspectorTest.expectEqual(stateOf(pausedFrameTarget), State.Paused, "The frame should be paused at its debugger statement.");
+        return {evaluation};
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.TargetCreatedDuringPause.Setup",
+        description: "Find the two cross-origin frames, each in a process of its own.",
+        timeout: 30000,
+        async test() {
+            mainFrameTarget = InspectorTest.mainFrameTarget;
+            pausedFrameTarget = await waitForFrameTargetForURLContaining("same-process-frame.html?paused");
+            otherFrameTarget = await waitForFrameTargetForURLContaining("same-process-frame.html?other");
+            InspectorTest.expectNotNull(pausedFrameTarget, "Should find the target of the frame that will pause.");
+            InspectorTest.expectNotNull(otherFrameTarget, "Should find the target of the other frame.");
+            InspectorTest.expectNotEqual(pausedFrameTarget.processIdentifier, mainFrameTarget.processIdentifier, "The frame that will pause should run in another process than the main frame.");
+            InspectorTest.expectNotEqual(otherFrameTarget.processIdentifier, mainFrameTarget.processIdentifier, "The other frame should run in another process than the main frame.");
+            InspectorTest.expectNotEqual(otherFrameTarget.processIdentifier, pausedFrameTarget.processIdentifier, "The two frames should run in different processes.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.TargetCreatedDuringPause.NewFrameInNewProcess",
+        description: "A frame that the running main frame inserts in a new process, while another frame is paused, should not be asked to pause.",
+        timeout: 60000,
+        async test() {
+            let {evaluation} = await pausePausedFrame();
+            InspectorTest.expectEqual(stateOf(otherFrameTarget), State.Running, "The other frame should not be asked to pause.");
+
+            let knownTargets = new Set(WI.targets);
+            let knownProcesses = new Set([mainFrameTarget, pausedFrameTarget, otherFrameTarget].map((target) => target.processIdentifier));
+            await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: `(() => {
+                let iframe = document.createElement("iframe");
+                iframe.src = "https://127.0.0.1:8443/site-isolation/inspector/debugger/resources/same-process-frame.html?inserted";
+                document.body.appendChild(iframe);
+            })()`, objectGroup: "test"});
+
+            async function evaluateTicks(target) {
+                let result = await target.RuntimeAgent.evaluate.invoke({expression: "window.ticks", returnByValue: true}).catch(() => null);
+                return result?.result.value;
+            }
+
+            // Read the state of the frames in a new process before evaluating in them, until one of them runs a script or is asked to pause.
+            let observedStates = new Set;
+            let newFrameRan = false;
+            await waitFor(async () => {
+                let candidateTargets = WI.targets.filter((target) => target instanceof WI.FrameTarget && !knownTargets.has(target) && !knownProcesses.has(target.processIdentifier));
+                candidateTargets.forEach((target) => observedStates.add(stateOf(target)));
+                if (observedStates.has(State.Paused) || observedStates.has(State.Pausing))
+                    return true;
+
+                let ticks = await Promise.all(candidateTargets.map(evaluateTicks));
+                newFrameRan = ticks.some((value) => typeof value === "number");
+                candidateTargets.forEach((target) => observedStates.add(stateOf(target)));
+                return newFrameRan;
+            });
+
+            let otherState = stateOf(otherFrameTarget);
+            await resumeEverything();
+            await evaluation;
+
+            InspectorTest.expectThat(newFrameRan, "The new frame should run a script while the other frame is paused.");
+            InspectorTest.expectEqual(Array.from(observedStates).join(), State.Running, "The new frame should never be asked to pause.");
+            InspectorTest.expectEqual(otherState, State.Running, "The other frame should still be running.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.TargetCreatedDuringPause.NewWorkerInMainFrameProcess",
+        description: "A worker that the running main frame creates, while a frame in another process is paused, should not be asked to pause.",
+        timeout: 60000,
+        async test() {
+            let {evaluation} = await pausePausedFrame();
+            try {
+                let workerAdded = new Promise((resolve) => {
+                    let listener = WI.targetManager.addEventListener(WI.TargetManager.Event.TargetAdded, (event) => {
+                        if (event.data.target.type !== WI.TargetType.Worker)
+                            return;
+                        WI.targetManager.removeEventListener(WI.TargetManager.Event.TargetAdded, listener);
+                        resolve(event.data.target);
+                    });
+                });
+                await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: `window.testWorker = new Worker("resources/resume-worker.js")`, objectGroup: "test"});
+                let workerTarget = await Promise.race([workerAdded, Promise.delay(10000)]);
+                InspectorTest.expectNotNull(workerTarget, "Should find the target of the new worker.");
+                if (!workerTarget)
+                    return;
+
+                InspectorTest.expectEqual(workerTarget.processIdentifier, mainFrameTarget.processIdentifier, "The worker should run in the main frame's process.");
+                InspectorTest.expectEqual(stateOf(workerTarget), State.Running, "The worker should not be asked to pause.");
+
+                await Promise.delay(300);
+                InspectorTest.expectEqual(stateOf(workerTarget), State.Running, "The worker should still be running.");
+                InspectorTest.expectEqual(stateOf(mainFrameTarget), State.Running, "The main frame should still be running.");
+            } finally {
+                await resumeEverything();
+                await evaluation;
+            }
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.TargetCreatedDuringPause.PauseButton",
+        description: "A frame that appears in a new process while the Pause button's request is outstanding should be asked to pause.",
+        timeout: 60000,
+        async test() {
+            // The frame navigates itself without running a script, so it can reach a new process after every process was asked to pause.
+            await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: `(() => {
+                let iframe = document.createElement("iframe");
+                iframe.src = "https://localhost:8443/site-isolation/inspector/debugger/resources/refresh-to-new-process-frame.html";
+                document.body.appendChild(iframe);
+            })()`, objectGroup: "test"});
+            let refreshingTarget = await waitForFrameTargetForURLContaining("refresh-to-new-process-frame.html");
+            InspectorTest.expectNotNull(refreshingTarget, "Should find the target of the frame that will navigate.");
+
+            // The target's state is read as initializeTarget() returns, because the request does not survive the target's document committing.
+            let known = new Set(WI.targets);
+            let statesAtInitialization = [];
+            let initializeTarget = WI.debuggerManager.initializeTarget;
+            WI.debuggerManager.initializeTarget = function(target) {
+                let result = initializeTarget.call(this, target);
+                if (target instanceof WI.FrameTarget && !known.has(target))
+                    statesAtInitialization.push(stateOf(target));
+                return result;
+            };
+
+            WI.debuggerManager.pause();
+            for (let i = 0; i < 100 && !statesAtInitialization.length; ++i)
+                await Promise.delay(100);
+            WI.debuggerManager.initializeTarget = initializeTarget;
+
+            await resumeEverything();
+            InspectorTest.expectThat(statesAtInitialization.length, "A new frame target should appear.");
+            InspectorTest.expectThat(statesAtInitialization.every((state) => state === State.Pausing), "The new frame target should be asked to pause when it is initialized.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Tests that a frame which appears in a new process while another frame is paused is not asked to pause.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/debugger/resources/same-process-frame.html?paused"></iframe>
+<iframe src="https://localhost:8443/site-isolation/inspector/debugger/resources/same-process-frame.html?other"></iframe>
+</body>
