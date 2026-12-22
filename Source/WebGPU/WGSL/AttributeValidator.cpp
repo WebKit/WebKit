@@ -106,8 +106,8 @@ private:
     AST::Function* m_currentFunction { nullptr };
     Vector<AST::Function*> m_functions;
     Vector<BufferPointerCallEdge> m_bufferPointerCallEdges;
-    HashMap<String, AST::Variable*> m_globalVarsByName;
-    HashMap<String, AST::Function*> m_functionsByName;
+    HashMap<RefPtr<StringImpl>, AST::Variable*> m_globalVarsByName;
+    HashMap<RefPtr<StringImpl>, AST::Function*> m_functionsByName;
     ShaderModule& m_shaderModule;
     bool m_hasSizeOrAlignmentAttributes { false };
 };
@@ -1175,7 +1175,7 @@ void AttributeValidator::set(const SourceSpan& span, bool& destination)
 template<typename... Arguments>
 void AttributeValidator::error(const SourceSpan& span, Arguments&&... arguments)
 {
-    setError({ makeString(std::forward<Arguments>(arguments)...), span });
+    setError({ makeString(std::forward<Arguments>(arguments)...).releaseImpl(), span });
 }
 
 std::optional<FailedCheck> validateAttributes(ShaderModule& shaderModule)

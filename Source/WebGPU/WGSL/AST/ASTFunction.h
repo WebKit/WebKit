@@ -68,7 +68,7 @@ public:
     std::optional<Interpolation> returnTypeInterpolation() const { return m_returnTypeInterpolation; }
     std::optional<unsigned> returnTypeLocation() const { return m_returnTypeLocation; }
 
-    const String& originalName() const { return m_originalName; }
+    StringImpl* originalName() const LIFETIME_BOUND { return m_originalName.get(); }
 
     bool containsLoop() const { return m_containsLoop; }
     void setContainsLoop() { m_containsLoop = true; }
@@ -86,7 +86,7 @@ private:
     { }
 
     Identifier m_name;
-    String m_originalName;
+    RefPtr<StringImpl> m_originalName;
     Parameter::List m_parameters;
     Attribute::List m_attributes;
     Attribute::List m_returnAttributes;

@@ -122,19 +122,19 @@ inline Check check(const String& pattern)
 
 inline Variant<WGSL::SuccessfulCheck, WGSL::FailedCheck> staticCheck(const String& wgsl)
 {
-    return WGSL::staticCheck(wgsl, std::nullopt, {
+    return WGSL::staticCheck(wgsl.impl(), std::nullopt, {
         .maxBuffersPlusVertexBuffersForVertexStage = 8,
         .maxBuffersForFragmentStage = 8,
         .maxBuffersForComputeStage = 8,
         .maximumCombinedWorkgroupVariablesSize = 16384,
-        .supportedFeatures = { "shader-f16"_s, "clip-distances"_s, "primitive-index"_s }
+        .supportedFeatures = { "shader-f16"_si, "clip-distances"_si, "primitive-index"_si }
     });
 }
 
 inline Variant<WGSL::PrepareResult, WGSL::Error> prepare(const WGSL::SuccessfulCheck& staticCheckResult)
 {
     auto& shaderModule = staticCheckResult.ast;
-    HashMap<String, WGSL::PipelineLayout*> pipelineLayouts;
+    HashMap<RefPtr<StringImpl>, WGSL::PipelineLayout*> pipelineLayouts;
     for (auto& entryPoint : shaderModule->callGraph().entrypoints())
         pipelineLayouts.add(entryPoint.originalName, nullptr);
     return WGSL::prepare(shaderModule, pipelineLayouts);
@@ -143,8 +143,11 @@ inline Variant<WGSL::PrepareResult, WGSL::Error> prepare(const WGSL::SuccessfulC
 inline Variant<String, WGSL::Error> generate(const WGSL::SuccessfulCheck& staticCheckResult, WGSL::PrepareResult& prepareResult, WGSL::DeviceState&& deviceState = { })
 {
     auto& shaderModule = staticCheckResult.ast;
-    HashMap<String, WGSL::ConstantValue> constantValues;
-    return WGSL::generate(shaderModule, prepareResult, constantValues, WTF::move(deviceState));
+    HashMap<RefPtr<StringImpl>, WGSL::ConstantValue> constantValues;
+    auto result = WGSL::generate(shaderModule, prepareResult, constantValues, WTF::move(deviceState));
+    if (auto* error = std::get_if<WGSL::Error>(&result))
+        return WTF::move(*error);
+    return String { WTF::move(std::get<RefPtr<StringImpl>>(result)) };
 }
 
 #ifdef __OBJC__

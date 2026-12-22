@@ -68,9 +68,9 @@ struct half {
     half(const A& val)
         : value(static_cast<f16>(val)) { }
 
-    // Constructor from a ConstantResult (std::expected<ConstantValue, String>).
+    // Constructor from a ConstantResult (std::expected<ConstantValue, RefPtr<StringImpl>>).
     template <typename C,
-        std::enable_if_t<std::is_same_v<std::decay_t<C>, std::expected<ConstantValue, String>>, bool> = true>
+        std::enable_if_t<std::is_same_v<std::decay_t<C>, std::expected<ConstantValue, RefPtr<StringImpl>>>, bool> = true>
     half(const C& val)
         : value(val.value().getHalf().value) { }
 
@@ -149,7 +149,7 @@ struct ConstantMatrix {
 };
 
 struct ConstantStruct {
-    HashMap<String, ConstantValue> fields;
+    HashMap<RefPtr<StringImpl>, ConstantValue> fields;
 };
 
 using BaseValue = Variant<float, half, double, int32_t, uint32_t, int64_t, bool, ConstantArray, ConstantVector, ConstantMatrix, ConstantStruct>;
@@ -383,8 +383,8 @@ public:
         m_string = valueString.toString();
     }
 
-    unsigned length() const { return m_string.length(); }
-    bool is8Bit() const { return m_string.is8Bit(); }
+    unsigned length() const { return WTF::length(m_string); }
+    bool is8Bit() const { return WTF::is8Bit(m_string); }
     template<typename CharacterType>
     void writeTo(std::span<CharacterType> destination) const
     {
@@ -393,7 +393,7 @@ public:
     }
 
 private:
-    String m_string;
+    RefPtr<StringImpl> m_string;
 };
 
 } // namespace WTF

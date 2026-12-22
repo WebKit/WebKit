@@ -70,7 +70,7 @@ private:
     bool mayHaveSideEffects(AST::Expression&);
 
     ShaderModule& m_shaderModule;
-    HashSet<String> m_userFunctions;
+    HashSet<RefPtr<StringImpl>> m_userFunctions;
     AST::Statement::List m_hoisted;
     unsigned m_hoistCount { 0 };
 };
@@ -83,7 +83,7 @@ class SideEffectFinder final : public AST::Visitor {
     using Base::visit;
 
 public:
-    SideEffectFinder(const HashSet<String>& userFunctions)
+    SideEffectFinder(const HashSet<RefPtr<StringImpl>>& userFunctions)
         : m_userFunctions(userFunctions)
     {
     }
@@ -99,7 +99,7 @@ public:
         if (!call.isConstructor()) {
             if (auto* target = dynamicDowncast<AST::IdentifierExpression>(call.target())) {
                 const auto& name = target->identifier().id();
-                if (m_userFunctions.contains(name) || name.startsWith("atomic"_s))
+                if (m_userFunctions.contains(name) || startsWith(name, "atomic"_s))
                     m_found = true;
             }
         }
@@ -107,7 +107,7 @@ public:
     }
 
 private:
-    const HashSet<String>& m_userFunctions;
+    const HashSet<RefPtr<StringImpl>>& m_userFunctions;
     bool m_found { false };
 };
 
@@ -180,11 +180,11 @@ void EvaluationOrderRewriter::hoistBufferViewCall(AST::CallExpression& call)
     for (unsigned i = 1; i < newArguments.size(); ++i) {
         if (mayHaveSideEffects(newArguments[i])) {
             AST::Expression& arg = newArguments[i];
-            auto name = makeString("__evalOrder"_s, m_hoistCount++);
+            RefPtr<StringImpl> name = makeString("__evalOrder"_s, m_hoistCount++).releaseImpl();
             auto& variable = m_shaderModule.astBuilder().construct<AST::Variable>(
                 SourceSpan::empty(),
                 AST::VariableFlavor::Let,
-                AST::Identifier::make(name),
+                AST::Identifier::make(name.get()),
                 nullptr,
                 nullptr,
                 &arg,
@@ -196,7 +196,7 @@ void EvaluationOrderRewriter::hoistBufferViewCall(AST::CallExpression& call)
             ));
             auto& identifier = m_shaderModule.astBuilder().construct<AST::IdentifierExpression>(
                 SourceSpan::empty(),
-                AST::Identifier::make(name)
+                AST::Identifier::make(name.get())
             );
             identifier.m_inferredType = arg.inferredType();
             newArguments[i] = identifier;
@@ -273,12 +273,12 @@ bool EvaluationOrderRewriter::mayHaveSideEffects(AST::Expression& expression)
 void EvaluationOrderRewriter::hoist(AST::IndexAccessExpression& access)
 {
     auto& index = access.index();
-    auto name = makeString("__evalOrder"_s, m_hoistCount++);
+    RefPtr<StringImpl> name = makeString("__evalOrder"_s, m_hoistCount++).releaseImpl();
 
     auto& variable = m_shaderModule.astBuilder().construct<AST::Variable>(
         SourceSpan::empty(),
         AST::VariableFlavor::Let,
-        AST::Identifier::make(name),
+        AST::Identifier::make(name.get()),
         nullptr,
         nullptr,
         &index,
@@ -291,7 +291,7 @@ void EvaluationOrderRewriter::hoist(AST::IndexAccessExpression& access)
 
     auto& identifier = m_shaderModule.astBuilder().construct<AST::IdentifierExpression>(
         SourceSpan::empty(),
-        AST::Identifier::make(name)
+        AST::Identifier::make(name.get())
     );
     identifier.m_inferredType = index.inferredType();
 

@@ -45,9 +45,9 @@ namespace WGSL {
 
 constexpr bool shouldLogGlobalSorting = false;
 
-inline String nameForDeclaration(AST::Declaration& declaration)
+inline RefPtr<StringImpl> nameForDeclaration(AST::Declaration& declaration)
 {
-    return is<AST::ConstAssert>(declaration) ? "const_assert"_s : declaration.name().id();
+    return is<AST::ConstAssert>(declaration) ? "const_assert"_si : RefPtr<StringImpl> { declaration.name().id() };
 }
 
 class Graph {
@@ -152,7 +152,7 @@ public:
         m_nodes[index] = Node(index, astNode);
         auto* node = &m_nodes[index];
         if (!isConstAssert)
-            m_nodeMap.add(astNode.name(), node);
+            m_nodeMap.add(astNode.name().id(), node);
         return node;
     }
     Node* getNode(const AST::Identifier& identifier)
@@ -180,7 +180,7 @@ public:
 
 private:
     FixedVector<Node> m_nodes;
-    HashMap<String, Node*> m_nodeMap;
+    HashMap<RefPtr<StringImpl>, Node*> m_nodeMap;
     EdgeSet m_edges;
 };
 
@@ -242,7 +242,7 @@ void GraphBuilder::visit(AST::Expression& expression)
 {
     SetForScope expressionDepthScope(m_expressionDepth, m_expressionDepth + 1);
     if (m_expressionDepth > s_maxExpressionDepth) [[unlikely]] {
-        setError({ makeString("reached maximum expression depth of "_s, String::number(s_maxExpressionDepth)), expression.span() });
+        setError({ makeString("reached maximum expression depth of "_s, String::number(s_maxExpressionDepth)).releaseImpl(), expression.span() });
         return;
     }
 
@@ -262,7 +262,7 @@ void GraphBuilder::visit(AST::ElaboratedTypeExpression& elaborated)
 
 void GraphBuilder::visit(AST::ArrayTypeExpression& array)
 {
-    auto arrayIdentifier = AST::Identifier::make("array"_s);
+    auto arrayIdentifier = AST::Identifier::make("array"_si);
     readVariable(arrayIdentifier);
     Base::visit(array);
 }
@@ -295,7 +295,7 @@ static std::optional<FailedCheck> reorder(AST::Declaration::List& list)
             // variables with the same name), while the type checker will also identify
             // redeclarations of different types (e.g. a variable and a struct with the
             // same name)
-            return FailedCheck { Vector<Error> { Error(makeString("redeclaration of '"_s, node.name(), '\''), node.span()) }, { } };
+            return FailedCheck { Vector<Error> { Error(makeString("redeclaration of '"_s, node.name(), '\'').releaseImpl(), node.span()) }, { } };
         }
         graphNodeList.append(graphNode);
     }
@@ -359,7 +359,7 @@ static std::optional<FailedCheck> reorder(AST::Declaration::List& list)
         node = &node->outgoingEdges().first().target();
         error.append(" -> "_s, node->astNode().name());
     } while (node != cycleNode);
-    return FailedCheck { Vector<Error> { Error(error.toString(), cycleNode->astNode().span()) }, { } };
+    return FailedCheck { Vector<Error> { Error(error.releaseStringImpl(), cycleNode->astNode().span()) }, { } };
 }
 
 std::optional<FailedCheck> reorderGlobals(ShaderModule& module)

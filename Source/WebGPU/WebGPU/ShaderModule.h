@@ -68,7 +68,7 @@ class ShaderModule final : public WebGPU::ShaderModule {
 public:
     struct PendingCheck;
     struct PendingValidationState;
-    static Ref<ShaderModule> create(WGSL::SuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, HashMap<String, Ref<PipelineLayout>>&& pipelineLayoutHints, HashMap<String, WGSL::Reflection::EntryPointInformation>&& entryPointInformation, id<MTLLibrary> library, Device& device)
+    static Ref<ShaderModule> create(WGSL::SuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, HashMap<String, Ref<PipelineLayout>>&& pipelineLayoutHints, HashMap<RefPtr<StringImpl>, WGSL::Reflection::EntryPointInformation>&& entryPointInformation, id<MTLLibrary> library, Device& device)
     {
         Ref shaderModule = adoptRef(*new ShaderModule(WTF::move(successfulCheck), WTF::move(source), WTF::move(configuration), WTF::move(pipelineLayoutHints), WTF::move(entryPointInformation), library, device));
         shaderModule->retainASTRecently();
@@ -93,7 +93,7 @@ public:
     NODELETE bool hasCompletedPendingCheck() const;
 
     static WGSL::PipelineLayout convertPipelineLayout(const PipelineLayout&);
-    static id<MTLLibrary> createLibrary(id<MTLDevice>, const String& msl, String&& label, NSError **, WGSL::DeviceState&&);
+    static id<MTLLibrary> createLibrary(id<MTLDevice>, StringImpl* msl, String&& label, NSError **, WGSL::DeviceState&&);
     static id<MTLLibrary> createLibrary(id<MTLDevice>, NSString *msl, NSString *label, NSError **, const WGSL::DeviceState&);
     static void createLibraryAsync(id<MTLDevice>, NSString *msl, NSString *label, const WGSL::DeviceState&, CompletionHandler<void(id<MTLLibrary>, NSError *)>&&);
 
@@ -156,7 +156,7 @@ public:
     uint32_t clipDistancesCount(const String&) const;
 
 private:
-    ShaderModule(WGSL::SuccessfulCheck&&, String&& source, WGSL::Configuration&&, HashMap<String, Ref<PipelineLayout>>&&, HashMap<String, WGSL::Reflection::EntryPointInformation>&&, id<MTLLibrary>, Device&);
+    ShaderModule(WGSL::SuccessfulCheck&&, String&& source, WGSL::Configuration&&, HashMap<String, Ref<PipelineLayout>>&&, HashMap<RefPtr<StringImpl>, WGSL::Reflection::EntryPointInformation>&&, id<MTLLibrary>, Device&);
     ShaderModule(String&& source, WGSL::Configuration&&, Ref<PendingCheck>&&, std::unique_ptr<PendingValidationState>&&, Device&);
     ShaderModule(Device&, CheckResult&&);
 
@@ -180,7 +180,7 @@ private:
     mutable bool m_astEvicted { false };
     mutable bool m_inASTCache { false };
     const HashMap<String, Ref<PipelineLayout>> m_pipelineLayoutHints;
-    const HashMap<String, WGSL::Reflection::EntryPointInformation> m_entryPointInformation;
+    const HashMap<RefPtr<StringImpl>, WGSL::Reflection::EntryPointInformation> m_entryPointInformation;
     const id<MTLLibrary> m_library { nil }; // This is only non-null if we could compile the module early.
     void populateFragmentInputs(const WGSL::Type&, ShaderModule::FragmentInputs&, const String&);
     FragmentInputs parseFragmentInputs(const WGSL::AST::Function&, const String& entryPointName);

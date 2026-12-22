@@ -55,7 +55,7 @@ static bool enablePsoLogging();
 
 std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, PipelineLayout* pipelineLayout, const String& entryPoint, NSString *label, std::span<const WebGPU::ConstantEntry> constants, BufferBindingSizesForPipeline& mininumBufferSizes, NSError **error, ApplySampleMask applySampleMask)
 {
-    HashMap<String, WGSL::ConstantValue> wgslConstantValues;
+    HashMap<RefPtr<StringImpl>, WGSL::ConstantValue> wgslConstantValues;
 
     if (!entryPoint.length() || !shaderModule.isValid())
         return std::nullopt;
@@ -77,15 +77,15 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
     if (pipelineLayout && pipelineLayout->describesBindGroupLayouts())
         wgslPipelineLayout = ShaderModule::convertPipelineLayout(*pipelineLayout);
 
-    auto prepareResult = WGSL::prepare(*ast, entryPoint, wgslPipelineLayout ? &*wgslPipelineLayout : nullptr);
+    auto prepareResult = WGSL::prepare(*ast, entryPoint.impl(), wgslPipelineLayout ? &*wgslPipelineLayout : nullptr);
     if (std::holds_alternative<WGSL::Error>(prepareResult)) {
         auto wgslError = std::get<WGSL::Error>(prepareResult);
-        *error = [NSError errorWithDomain:@"WebGPU" code:1 userInfo:@{ NSLocalizedDescriptionKey: wgslError.message().createNSString().get() }];
+        *error = [NSError errorWithDomain:@"WebGPU" code:1 userInfo:@{ NSLocalizedDescriptionKey: createNSString(wgslError.message()).get() }];
         return std::nullopt;
     }
 
     auto& result = std::get<WGSL::PrepareResult>(prepareResult);
-    auto iterator = result.entryPoints.find(entryPoint);
+    auto iterator = result.entryPoints.find(entryPoint.impl());
     if (iterator == result.entryPoints.end())
         return std::nullopt;
 
@@ -93,13 +93,13 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
 
     for (const auto& entry : constants) {
         auto& keyEntry = entry.key;
-        auto indexIterator = entryPointInformation.specializationConstants.find(keyEntry);
+        auto indexIterator = entryPointInformation.specializationConstants.find(keyEntry.impl());
         if (indexIterator == entryPointInformation.specializationConstants.end()) {
             // Per WebGPU spec: providing a value for an override declared in the
             // shader module but not statically used by this entry point is valid
             // and the value is ignored. Returning an invalid pipeline only when
             // the identifier does not refer to any override in the module.
-            if (ast->containsOverride(keyEntry))
+            if (ast->containsOverride(keyEntry.impl()))
                 continue;
             return { };
         }
@@ -108,28 +108,28 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
         switch (specializationConstant.type) {
         case WGSL::Reflection::SpecializationConstantType::Boolean: {
             bool value = entry.value;
-            wgslConstantValues.set(keyEntry, value);
+            wgslConstantValues.set(keyEntry.impl(), value);
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Float: {
             if (entry.value < std::numeric_limits<float>::lowest() || entry.value > std::numeric_limits<float>::max())
                 return std::nullopt;
             float value = entry.value;
-            wgslConstantValues.set(keyEntry, value);
+            wgslConstantValues.set(keyEntry.impl(), value);
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Int: {
             if (entry.value < std::numeric_limits<int32_t>::min() || entry.value > std::numeric_limits<int32_t>::max())
                 return std::nullopt;
             int value = entry.value;
-            wgslConstantValues.set(keyEntry, value);
+            wgslConstantValues.set(keyEntry.impl(), value);
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Unsigned: {
             if (entry.value < 0 || entry.value > std::numeric_limits<uint32_t>::max())
                 return std::nullopt;
             unsigned value = entry.value;
-            wgslConstantValues.set(keyEntry, value);
+            wgslConstantValues.set(keyEntry.impl(), value);
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Half: {
@@ -138,7 +138,7 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
             if (entry.value < halfLowest || entry.value > halfMax)
                 return std::nullopt;
             WGSL::half value = entry.value;
-            wgslConstantValues.set(keyEntry, value);
+            wgslConstantValues.set(keyEntry.impl(), value);
             break;
         }
         }
@@ -170,12 +170,12 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
         .applySampleMask = applySampleMask == ApplySampleMask::Yes
     });
     if (auto* generationError = std::get_if<WGSL::Error>(&generationResult)) {
-        *error = [NSError errorWithDomain:@"WebGPU" code:1 userInfo:@{ NSLocalizedDescriptionKey: generationError->message().createNSString().get() }];
+        *error = [NSError errorWithDomain:@"WebGPU" code:1 userInfo:@{ NSLocalizedDescriptionKey: createNSString(generationError->message()).get() }];
         return std::nullopt;
     }
-    auto& msl = std::get<String>(generationResult);
+    auto& msl = std::get<RefPtr<StringImpl>>(generationResult);
 
-    return { { nil, msl, label, WGSL::DeviceState {
+    return { { nil, msl.get(), label, WGSL::DeviceState {
         .appleGPUFamily = shaderModule.device().appleGPUFamily(),
         .shaderValidationEnabled = shaderModule.device().isShaderValidationEnabled(),
         .usesInvariant = entryPointInformation.usesInvariant
@@ -437,9 +437,9 @@ void cacheCompiledLibrary(id<MTLDevice> device, const LibraryCompileRequest& req
     }
 }
 
-id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary> library, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState)
+id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary> library, StringImpl* mangledName, uint32_t bindGroupCount, uint32_t validationState)
 {
-    if (!library || mangledName.isEmpty())
+    if (!library || isEmpty(mangledName))
         return nil;
 
     ComputePSOCacheMap evicted;
@@ -1031,7 +1031,7 @@ id<MTLFunction> createFunction(id<MTLLibrary> library, NSString *functionName, N
 
 id<MTLFunction> createFunction(id<MTLLibrary> library, const WGSL::Reflection::EntryPointInformation& entryPointInformation, NSString *label)
 {
-    return createFunction(library, entryPointInformation.mangledName.createNSString().get(), label);
+    return createFunction(library, createNSString(entryPointInformation.mangledName.get()).get(), label);
 }
 
 NSString* errorValidatingBindGroup(const BindGroup& bindGroup, const BufferBindingSizesForBindGroup* mininumBufferSizes, const Vector<uint32_t>* dynamicOffsets)

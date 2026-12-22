@@ -77,7 +77,7 @@ namespace TestWGSLAPI {
 
 inline std::expected<WGSL::ShaderModule, WGSL::FailedCheck> parse(const String& wgsl)
 {
-    WGSL::ShaderModule shaderModule(wgsl, { 8 });
+    WGSL::ShaderModule shaderModule(wgsl.impl(), { 8 });
     auto maybeError = WGSL::parse(shaderModule);
     if (maybeError.has_value())
         return makeUnexpected(*maybeError);
@@ -396,7 +396,7 @@ TEST(WGSLParserTests, GlobalConstant)
         EXPECT_TRUE(constant.maybeTypeName());
         EXPECT_TRUE(is<WGSL::AST::IdentifierExpression>(*constant.maybeTypeName()));
         auto& typeName = downcast<WGSL::AST::IdentifierExpression>(*constant.maybeTypeName());
-        EXPECT_EQ(typeName.identifier().id(), "i32"_s);
+        EXPECT_EQ(String { typeName.identifier().id() }, "i32"_s);
         EXPECT_TRUE(constant.maybeInitializer());
         EXPECT_TRUE(is<WGSL::AST::AbstractIntegerLiteral>(*constant.maybeInitializer()));
     }
@@ -533,7 +533,7 @@ TEST(WGSLParserTests, GlobalOverride)
         EXPECT_TRUE(override.maybeTypeName());
         EXPECT_TRUE(is<WGSL::AST::IdentifierExpression>(*override.maybeTypeName()));
         auto& typeName = downcast<WGSL::AST::IdentifierExpression>(*override.maybeTypeName());
-        EXPECT_EQ(typeName.identifier().id(), "i32"_s);
+        EXPECT_EQ(String { typeName.identifier().id() }, "i32"_s);
         EXPECT_EQ(override.maybeInitializer(), nullptr);
     }
 }
@@ -1047,7 +1047,7 @@ TEST(WGSLParserTests, VectorWithOutComponentType)
     auto& constructor = downcast<WGSL::AST::CallExpression>(stmt.rhs());
     EXPECT_TRUE(is<WGSL::AST::IdentifierExpression>(constructor.target()));
     auto& vec4 = downcast<WGSL::AST::IdentifierExpression>(constructor.target());
-    EXPECT_EQ(vec4.identifier().id(), "vec4"_s);
+    EXPECT_EQ(String { vec4.identifier().id() }, "vec4"_s);
 }
 
 TEST(WGSLParserTests, VectorWithComponentType)
@@ -1111,28 +1111,28 @@ TEST(WGSLParserTests, GlobalVarWithoutTypeOrInitializer)
 {
     auto shader = parse("var x;"_s);
     EXPECT_FALSE(shader.has_value());
-    EXPECT_EQ(shader.error().errors.first().message(), "var declaration requires a type or initializer"_s);
+    EXPECT_EQ(String { shader.error().errors.first().message() }, "var declaration requires a type or initializer"_s);
 }
 
 TEST(WGSLParserTests, GlobalConstWithoutTypeOrInitializer)
 {
     auto shader = parse("const x;"_s);
     EXPECT_FALSE(shader.has_value());
-    EXPECT_EQ(shader.error().errors.first().message(), "Expected a =, but got a ;"_s);
+    EXPECT_EQ(String { shader.error().errors.first().message() }, "Expected a =, but got a ;"_s);
 }
 
 TEST(WGSLParserTests, GlobalConstWithoutInitializer)
 {
     auto shader = parse("const x: i32;"_s);
     EXPECT_FALSE(shader.has_value());
-    EXPECT_EQ(shader.error().errors.first().message(), "Expected a =, but got a ;"_s);
+    EXPECT_EQ(String { shader.error().errors.first().message() }, "Expected a =, but got a ;"_s);
 }
 
 TEST(WGSLParserTests, GlobalOverrideWithoutTypeOrInitializer)
 {
     auto shader = parse("override x;"_s);
     EXPECT_FALSE(shader.has_value());
-    EXPECT_EQ(shader.error().errors.first().message(), "override declaration requires a type or initializer"_s);
+    EXPECT_EQ(String { shader.error().errors.first().message() }, "override declaration requires a type or initializer"_s);
 }
 
 TEST(WGSLParserTests, LocalVarWithoutTypeOrInitializer)
@@ -1142,7 +1142,7 @@ TEST(WGSLParserTests, LocalVarWithoutTypeOrInitializer)
         "   var x;\n"
         "}"_s);
     EXPECT_FALSE(shader.has_value());
-    EXPECT_EQ(shader.error().errors.first().message(), "var declaration requires a type or initializer"_s);
+    EXPECT_EQ(String { shader.error().errors.first().message() }, "var declaration requires a type or initializer"_s);
 }
 
 TEST(WGSLParserTests, LocalLetWithoutTypeOrInitializer)
@@ -1152,7 +1152,7 @@ TEST(WGSLParserTests, LocalLetWithoutTypeOrInitializer)
         "   let x;\n"
         "}"_s);
     EXPECT_FALSE(shader.has_value());
-    EXPECT_EQ(shader.error().errors.first().message(), "Expected a =, but got a ;"_s);
+    EXPECT_EQ(String { shader.error().errors.first().message() }, "Expected a =, but got a ;"_s);
 }
 
 TEST(WGSLParserTests, LocalLetWithoutInitializer)
@@ -1162,7 +1162,7 @@ TEST(WGSLParserTests, LocalLetWithoutInitializer)
         "   let x: i32;\n"
         "}"_s);
     EXPECT_FALSE(shader.has_value());
-    EXPECT_EQ(shader.error().errors.first().message(), "Expected a =, but got a ;"_s);
+    EXPECT_EQ(String { shader.error().errors.first().message() }, "Expected a =, but got a ;"_s);
 }
 
 TEST(WGSLParserTests, LocalConstWithoutTypeOrInitializer)
@@ -1172,7 +1172,7 @@ TEST(WGSLParserTests, LocalConstWithoutTypeOrInitializer)
         "   const x;\n"
         "}"_s);
     EXPECT_FALSE(shader.has_value());
-    EXPECT_EQ(shader.error().errors.first().message(), "Expected a =, but got a ;"_s);
+    EXPECT_EQ(String { shader.error().errors.first().message() }, "Expected a =, but got a ;"_s);
 }
 
 TEST(WGSLParserTests, LocalConstWithoutInitializer)
@@ -1182,7 +1182,7 @@ TEST(WGSLParserTests, LocalConstWithoutInitializer)
         "   const x: i32;\n"
         "}"_s);
     EXPECT_FALSE(shader.has_value());
-    EXPECT_EQ(shader.error().errors.first().message(), "Expected a =, but got a ;"_s);
+    EXPECT_EQ(String { shader.error().errors.first().message() }, "Expected a =, but got a ;"_s);
 }
 
 TEST(WGSLParserTests, SwitchDuplicateDefaultSelector)
@@ -1197,7 +1197,7 @@ TEST(WGSLParserTests, SwitchDuplicateDefaultSelector)
             "    }\n"
             "}"_s);
         EXPECT_FALSE(shader.has_value());
-        EXPECT_EQ(shader.error().errors.first().message(), "Case selector list contains more than one default selector"_s);
+        EXPECT_EQ(String { shader.error().errors.first().message() }, "Case selector list contains more than one default selector"_s);
     }
 
     {
@@ -1208,7 +1208,7 @@ TEST(WGSLParserTests, SwitchDuplicateDefaultSelector)
             "    }\n"
             "}"_s);
         EXPECT_FALSE(shader.has_value());
-        EXPECT_EQ(shader.error().errors.first().message(), "Case selector list contains more than one default selector"_s);
+        EXPECT_EQ(String { shader.error().errors.first().message() }, "Case selector list contains more than one default selector"_s);
     }
 
     {
@@ -1219,7 +1219,7 @@ TEST(WGSLParserTests, SwitchDuplicateDefaultSelector)
             "    }\n"
             "}"_s);
         EXPECT_FALSE(shader.has_value());
-        EXPECT_EQ(shader.error().errors.first().message(), "Case selector list contains more than one default selector"_s);
+        EXPECT_EQ(String { shader.error().errors.first().message() }, "Case selector list contains more than one default selector"_s);
     }
 
     {

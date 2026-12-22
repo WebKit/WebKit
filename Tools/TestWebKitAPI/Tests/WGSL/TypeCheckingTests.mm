@@ -34,24 +34,24 @@ namespace TestWGSLAPI {
 
 inline void expectTypeError(const String& wgsl, const String& errorMessage)
 {
-    auto result = WGSL::staticCheck(wgsl, std::nullopt, {
+    auto result = WGSL::staticCheck(wgsl.impl(), std::nullopt, {
         .maxBuffersPlusVertexBuffersForVertexStage = 8,
         .maxBuffersForFragmentStage = 8,
         .maxBuffersForComputeStage = 8,
         .maximumCombinedWorkgroupVariablesSize = 16384,
-        .supportedFeatures = { "shader-f16"_s, "clip-distances"_s, "primitive-index"_s }
+        .supportedFeatures = { "shader-f16"_si, "clip-distances"_si, "primitive-index"_si }
     });
     EXPECT_TRUE(std::holds_alternative<WGSL::FailedCheck>(result));
     if (!std::holds_alternative<WGSL::FailedCheck>(result))
         return;
     auto error = std::get<WGSL::FailedCheck>(result);
     EXPECT_EQ(error.errors.size(), 1u);
-    EXPECT_EQ(error.errors[0].message(), errorMessage);
+    EXPECT_EQ(String { error.errors[0].message() }, errorMessage);
 }
 
 inline void expectNoError(const String& wgsl)
 {
-    auto result = WGSL::staticCheck(wgsl, std::nullopt, { 8 });
+    auto result = WGSL::staticCheck(wgsl.impl(), std::nullopt, { 8 });
     EXPECT_TRUE(std::holds_alternative<WGSL::SuccessfulCheck>(result));
 }
 
@@ -862,7 +862,7 @@ inline void expectStaticCheckErrorContaining(const String& wgsl, const String& e
         return;
     auto error = std::get<WGSL::FailedCheck>(result);
     EXPECT_EQ(error.errors.size(), 1u);
-    EXPECT_TRUE(error.errors[0].message().contains(errorMessageSubstring));
+    EXPECT_TRUE(contains(error.errors[0].message(), errorMessageSubstring));
 }
 
 TEST(WGSLTypeCheckingTests, ResourceBinding)

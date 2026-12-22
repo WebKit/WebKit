@@ -105,7 +105,7 @@ struct TemplateTypes<TT> {
             toString(TokenType::type), \
             ", but got a "_s, \
             toString(name##Expected.error())); \
-        FAIL(WTF::move(error)); \
+        FAIL(error.releaseImpl()); \
     } \
     auto& name = *name##Expected;
 
@@ -117,7 +117,7 @@ struct TemplateTypes<TT> {
                 toString(TokenType::type), \
                 ", but got a "_s, \
                 toString(expectedToken.error())); \
-            FAIL(WTF::move(error)); \
+            FAIL(error.releaseImpl()); \
         } \
     } while (false)
 
@@ -128,7 +128,7 @@ struct TemplateTypes<TT> {
         builder.append("Expected one of ["_s); \
         TemplateTypes<__VA_ARGS__>::appendNameTo(builder); \
         builder.append("], but got a "_s, toString(name##Expected.error())); \
-        FAIL(builder.toString()); \
+        FAIL(builder.releaseStringImpl()); \
     } \
     auto& name = *name##Expected;
 
@@ -144,7 +144,7 @@ struct TemplateTypes<TT> {
     static constexpr unsigned maximumCompositeTypeNestingDepth = 15; \
     SetForScope compositeTypeDepthScope(m_compositeTypeDepth, m_compositeTypeDepth + 1); \
     if (m_compositeTypeDepth > maximumCompositeTypeNestingDepth) [[unlikely]] \
-        FAIL(makeString("composite type may not be nested more than "_s, String::number(maximumCompositeTypeNestingDepth), " levels"_s));
+        FAIL(makeString("composite type may not be nested more than "_s, String::number(maximumCompositeTypeNestingDepth), " levels"_s).releaseImpl());
 
 template<typename Lexer>
 void Parser<Lexer>::splitMinusMinus()
@@ -332,7 +332,7 @@ NODELETE static AST::UnaryOperation toUnaryOperation(const Token& token)
 template<typename CharacterType>
 std::optional<FailedCheck> parse(ShaderModule& shaderModule)
 {
-    Lexer lexer(shaderModule.source().span<CharacterType>());
+    Lexer lexer(WTF::span<CharacterType>(shaderModule.source()));
     Parser parser(shaderModule, lexer);
     auto result = parser.parseShader();
     Vector<Error> errors;
@@ -346,7 +346,7 @@ std::optional<FailedCheck> parse(ShaderModule& shaderModule)
 
 std::optional<FailedCheck> parse(ShaderModule& shaderModule)
 {
-    if (shaderModule.source().is8Bit())
+    if (is8Bit(shaderModule.source()))
         return parse<Latin1Character>(shaderModule);
     return parse<char16_t>(shaderModule);
 }
@@ -719,7 +719,7 @@ Result<std::optional<AST::Attribute::Ref>> Parser<Lexer>::parseAttribute()
     if (ident.ident == "builtin"_s) {
         CONSUME_TYPE(ParenLeft);
         PARSE(name, Identifier);
-        auto* builtin = parseBuiltin(name);
+        auto* builtin = parseBuiltin(name.id());
         if (!builtin || *builtin == Builtin::ThreadsPerThreadgroup)
             FAIL("Unknown builtin value. Expected 'clip_distances', 'vertex_index', 'instance_index', 'position', 'primitive_index', 'front_facing', 'frag_depth', 'sample_index', 'sample_mask', 'local_invocation_id', 'local_invocation_index', 'global_invocation_id', 'global_invocation_index', 'workgroup_id', 'workgroup_index' or 'num_workgroups'"_s);
         switch (*builtin) {
@@ -799,7 +799,7 @@ Result<std::optional<AST::Attribute::Ref>> Parser<Lexer>::parseAttribute()
     if (ident.ident == "interpolate"_s) {
         CONSUME_TYPE(ParenLeft);
         PARSE(interpolate, Identifier);
-        auto* interpolationType = parseInterpolationType(interpolate);
+        auto* interpolationType = parseInterpolationType(interpolate.id());
         if (!interpolationType)
             FAIL("Unknown interpolation type. Expected 'flat', 'linear' or 'perspective'"_s);
         std::optional<InterpolationSampling> sampleType;
@@ -808,7 +808,7 @@ Result<std::optional<AST::Attribute::Ref>> Parser<Lexer>::parseAttribute()
 
             if (current().type == TokenType::Identifier) {
                 PARSE(sampling, Identifier);
-                auto* interpolationSampling = parseInterpolationSampling(sampling);
+                auto* interpolationSampling = parseInterpolationSampling(sampling.id());
                 if (!interpolationSampling)
                     FAIL("Unknown interpolation sampling. Expected 'center', 'centroid', 'sample', 'first' or 'either"_s);
                 sampleType = *interpolationSampling;
@@ -872,7 +872,7 @@ Result<std::optional<AST::Diagnostic>> Parser<Lexer>::parseDiagnostic()
     START_PARSE();
     CONSUME_TYPE(ParenLeft);
     PARSE(severity, Identifier);
-    auto* severityControl = parseSeverityControl(severity);
+    auto* severityControl = parseSeverityControl(severity.id());
     if (!severityControl)
         FAIL("Unknown severity control. Expected 'error', 'info', 'off' or 'warning'"_s);
     CONSUME_TYPE(Comma);
@@ -885,7 +885,7 @@ Result<std::optional<AST::Diagnostic>> Parser<Lexer>::parseDiagnostic()
         consume();
         PARSE(suffix, Identifier);
         suffix = WTF::move(suffix);
-    } else if (auto* rule = parseTriggeringRule(name))
+    } else if (auto* rule = parseTriggeringRule(name.id()))
         triggeringRule = *rule;
 
     if (current().type == TokenType::Comma)
@@ -893,7 +893,7 @@ Result<std::optional<AST::Diagnostic>> Parser<Lexer>::parseDiagnostic()
     CONSUME_TYPE(ParenRight);
 
     if (!triggeringRule) {
-        m_warnings.append(Warning { makeString("unrecognized diagnostic rule "_s, name), name.span() });
+        m_warnings.append(Warning { makeString("unrecognized diagnostic rule "_s, name).releaseImpl(), name.span() });
         return { std::nullopt };
     }
 
@@ -910,18 +910,18 @@ Result<AST::Structure::Ref> Parser<Lexer>::parseStructure()
     CONSUME_TYPE(BraceLeft);
 
     AST::StructureMember::List members;
-    HashSet<String> seenMembers;
+    HashSet<RefPtr<StringImpl>> seenMembers;
     while (current().type != TokenType::BraceRight) {
         PARSE(member, StructureMember);
-        auto result = seenMembers.add(member.get().name());
+        auto result = seenMembers.add(member.get().name().id());
         if (!result.isNewEntry)
-            FAIL(makeString("duplicate member '"_s, member.get().name(), "' in struct '"_s, name, '\''));
+            FAIL(makeString("duplicate member '"_s, member.get().name(), "' in struct '"_s, name, '\'').releaseImpl());
         members.append(member);
 
         // https://www.w3.org/TR/WGSL/#limits
         static constexpr unsigned maximumNumberOfStructMembers = 1023;
         if (members.size() > maximumNumberOfStructMembers) [[unlikely]]
-            FAIL(makeString("struct cannot have more than "_s, String::number(maximumNumberOfStructMembers), " members"_s));
+            FAIL(makeString("struct cannot have more than "_s, String::number(maximumNumberOfStructMembers), " members"_s).releaseImpl());
 
         if (current().type == TokenType::Comma)
             consume();
@@ -930,7 +930,7 @@ Result<AST::Structure::Ref> Parser<Lexer>::parseStructure()
     }
 
     if (members.isEmpty())
-        FAIL("structures must have at least one member"_str);
+        FAIL("structures must have at least one member"_s);
 
     CONSUME_TYPE(BraceRight);
 
@@ -958,7 +958,7 @@ Result<AST::Expression::Ref> Parser<Lexer>::parseTypeName()
     if (current().type == TokenType::Identifier) {
         PARSE(name, Identifier);
         // FIXME: <rdar://150365759> remove the special case for array
-        if (name == "array"_s)
+        if (equal(name, "array"_s))
             return parseArrayType();
         return parseTypeNameAfterIdentifier(WTF::move(name), _startOfElementPosition);
     }
@@ -1105,7 +1105,7 @@ Result<AST::Variable::Ref> Parser<Lexer>::parseVariableWithAttributes(AST::Attri
                 return "var"_s;
             }
         }();
-        FAIL(makeString(flavor, " declaration requires a type or initializer"_s));
+        FAIL(makeString(flavor, " declaration requires a type or initializer"_s).releaseImpl());
     }
 
     RETURN_ARENA_NODE(Variable, varFlavor, WTF::move(name), WTF::move(maybeQualifier), WTF::move(maybeType), WTF::move(maybeInitializer), WTF::move(attributes));
@@ -1200,7 +1200,7 @@ Result<AST::Function::Ref> Parser<Lexer>::parseFunction(AST::Attribute::List&& a
         // https://www.w3.org/TR/WGSL/#limits
         static constexpr unsigned maximumNumberOfFunctionParameters = 255;
         if (parameters.size() > maximumNumberOfFunctionParameters) [[unlikely]]
-            FAIL(makeString("function cannot have more than "_s, String::number(maximumNumberOfFunctionParameters), " parameters"_s));
+            FAIL(makeString("function cannot have more than "_s, String::number(maximumNumberOfFunctionParameters), " parameters"_s).releaseImpl());
 
         if (current().type == TokenType::Comma)
             consume();
@@ -1597,7 +1597,7 @@ Result<AST::Statement::Ref> Parser<Lexer>::parseSwitchStatement(AST::Attribute::
         // https://www.w3.org/TR/WGSL/#limits
         static constexpr unsigned maximumNumberOfCaseSelectors = 1023;
         if (selectorCount > maximumNumberOfCaseSelectors) [[unlikely]]
-            FAIL(makeString("switch statement cannot have more than "_s, String::number(maximumNumberOfCaseSelectors), " case selector values"_s));
+            FAIL(makeString("switch statement cannot have more than "_s, String::number(maximumNumberOfCaseSelectors), " case selector values"_s).releaseImpl());
     }
     CONSUME_TYPE(BraceRight);
 
@@ -1929,7 +1929,7 @@ Result<AST::Expression::Ref> Parser<Lexer>::parsePrimaryExpression()
     case TokenType::Identifier: {
         PARSE(ident, Identifier);
         // FIXME: <rdar://150365759> remove the special case for array
-        if (ident == "array"_s) {
+        if (equal(ident, "array"_s)) {
             PARSE(arrayType, ArrayType);
             PARSE(arguments, ArgumentExpressionList);
             RETURN_ARENA_NODE(CallExpression, WTF::move(arrayType), WTF::move(arguments));

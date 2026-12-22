@@ -36,15 +36,15 @@ namespace TestWGSLAPI {
 
 inline std::expected<String, WGSL::FailedCheck> translate(const String& wgsl, const String& entryPointName, unsigned appleGPUFamily = 4, bool applySampleMask = false)
 {
-    auto result = WGSL::staticCheck(wgsl, std::nullopt, { 8 });
+    auto result = WGSL::staticCheck(wgsl.impl(), std::nullopt, { 8 });
     if (auto* maybeError = std::get_if<WGSL::FailedCheck>(&result))
         return makeUnexpected(*maybeError);
 
     auto& ast = std::get<WGSL::SuccessfulCheck>(result).ast;
-    auto prepareResult = WGSL::prepare(ast, entryPointName, { });
+    auto prepareResult = WGSL::prepare(ast, entryPointName.impl(), { });
     if (auto* maybeError = std::get_if<WGSL::Error>(&prepareResult))
         return makeUnexpected(WGSL::FailedCheck { { *maybeError }, { } });
-    HashMap<String, WGSL::ConstantValue> constantValues;
+    HashMap<RefPtr<StringImpl>, WGSL::ConstantValue> constantValues;
     auto generationResult = WGSL::generate(ast, std::get<WGSL::PrepareResult>(prepareResult), constantValues, WGSL::DeviceState {
         .appleGPUFamily = appleGPUFamily,
         .shaderValidationEnabled = false,
@@ -52,7 +52,7 @@ inline std::expected<String, WGSL::FailedCheck> translate(const String& wgsl, co
     });
     if (auto* maybeError = std::get_if<WGSL::Error>(&generationResult))
         return makeUnexpected(WGSL::FailedCheck { { *maybeError }, { } });
-    return { WTF::move(std::get<String>(generationResult)) };
+    return { String { WTF::move(std::get<RefPtr<StringImpl>>(generationResult)) } };
 }
 
 TEST(WGSLMetalGenerationTests, RedFrag)
@@ -184,22 +184,22 @@ TEST(WGSLMetalGenerationTests, RepeatedGenerationIsDeterministic)
 fn main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     var positions = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
     return vec4<f32>(positions[i], 0.0, 1.0);
-})"_s, std::nullopt, { 8 });
+})"_si.get(), std::nullopt, { 8 });
     ASSERT_TRUE(std::holds_alternative<WGSL::SuccessfulCheck>(result));
     auto& ast = std::get<WGSL::SuccessfulCheck>(result).ast;
 
     auto generate = [&]() -> String {
-        auto prepareResult = WGSL::prepare(ast, "main"_s, { });
+        auto prepareResult = WGSL::prepare(ast, "main"_si.get(), { });
         if (!std::holds_alternative<WGSL::PrepareResult>(prepareResult))
             return { };
-        HashMap<String, WGSL::ConstantValue> constantValues;
+        HashMap<RefPtr<StringImpl>, WGSL::ConstantValue> constantValues;
         auto generationResult = WGSL::generate(ast, std::get<WGSL::PrepareResult>(prepareResult), constantValues, WGSL::DeviceState {
             .appleGPUFamily = 4,
             .shaderValidationEnabled = false
         });
-        if (!std::holds_alternative<String>(generationResult))
+        if (!std::holds_alternative<RefPtr<StringImpl>>(generationResult))
             return { };
-        return std::get<String>(generationResult);
+        return std::get<RefPtr<StringImpl>>(generationResult).get();
     };
 
     auto first = generate();

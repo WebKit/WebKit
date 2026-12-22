@@ -217,7 +217,7 @@ static bool isSamplerBinding(const Type* type)
     return primitive && (primitive->kind == Types::Primitive::Sampler || primitive->kind == Types::Primitive::SamplerComparison);
 }
 
-static bool takesTextureAndSampler(const String& builtin)
+static bool takesTextureAndSampler(StringView builtin)
 {
     return builtin == "textureGather"_s
         || builtin == "textureGatherCompare"_s
@@ -569,7 +569,7 @@ void IOValidator::validateStructIO(ShaderStage stage, const Types::Struct& struc
 template<typename... Arguments>
 void IOValidator::error(const SourceSpan& span, Arguments&&... arguments)
 {
-    setError({ makeString(std::forward<Arguments>(arguments)...), span });
+    setError({ makeString(std::forward<Arguments>(arguments)...).releaseImpl(), span });
 }
 
 std::optional<FailedCheck> validateIO(ShaderModule& shaderModule)

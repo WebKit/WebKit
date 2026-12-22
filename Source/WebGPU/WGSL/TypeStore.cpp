@@ -264,7 +264,7 @@ TypeStore::TypeStore()
     m_atomicCompareExchangeResultU32 = shared.m_atomicCompareExchangeResultU32;
 }
 
-const Type* TypeStore::structType(AST::Structure& structure, HashMap<String, const Type*>&& fields)
+const Type* TypeStore::structType(AST::Structure& structure, HashMap<RefPtr<StringImpl>, const Type*>&& fields)
 {
     return allocateType<Struct>(structure, fields);
 }

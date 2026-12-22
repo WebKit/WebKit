@@ -92,7 +92,7 @@ static void expectPrepareError(const String& wgsl, const String& errorMessage)
     auto maybePrepareResult = prepare(successfulCheck);
     EXPECT_TRUE(std::holds_alternative<WGSL::Error>(maybePrepareResult));
     auto error = std::get<WGSL::Error>(maybePrepareResult);
-    EXPECT_EQ(error.message(), errorMessage);
+    EXPECT_EQ(String { error.message() }, errorMessage);
 }
 
 static void expectGenerateError(const String& wgsl, const String& errorMessage)
@@ -109,7 +109,7 @@ static void expectGenerateError(const String& wgsl, const String& errorMessage)
     EXPECT_TRUE(std::holds_alternative<WGSL::Error>(generationResult));
 
     auto error = std::get<WGSL::Error>(generationResult);
-    EXPECT_EQ(error.message(), errorMessage);
+    EXPECT_EQ(String { error.message() }, errorMessage);
 }
 
 static void expectNoGenerateError(const String& wgsl)
@@ -1107,12 +1107,12 @@ TEST_F(WGSLMetalCompilationTests, ConcurrentStaticCheck)
                     "    let b = modf(vec4h(1.5h));\n"
                     "    outBuf = clamp(a.fract + vec4f(b.whole), vec4f(0.0), vec4f(1.0));\n"
                     "}\n"_s);
-                auto ok = WGSL::staticCheck(validCode, std::nullopt, config);
+                auto ok = WGSL::staticCheck(validCode.impl(), std::nullopt, config);
                 if (!std::holds_alternative<WGSL::SuccessfulCheck>(ok))
                     ++failures;
 
                 String invalidCode = "@compute @workgroup_size(1) fn main() { let x: i32 = 1.5; }"_s;
-                auto bad = WGSL::staticCheck(invalidCode, std::nullopt, config);
+                auto bad = WGSL::staticCheck(invalidCode.impl(), std::nullopt, config);
                 if (!std::holds_alternative<WGSL::FailedCheck>(bad))
                     ++failures;
             }
@@ -1220,7 +1220,7 @@ TEST_F(WGSLMetalCompilationTests, BufferViewCalleeReadsAndSideEffects)
     auto maybeEp2Prepare = prepare(std::get<WGSL::SuccessfulCheck>(ep2CheckResult));
     ASSERT_TRUE(std::holds_alternative<WGSL::PrepareResult>(maybeEp2Prepare));
     auto& ep2Prepare = std::get<WGSL::PrepareResult>(maybeEp2Prepare);
-    auto ep2It = ep2Prepare.entryPoints.find("ep2"_s);
+    auto ep2It = ep2Prepare.entryPoints.find("ep2"_si);
     ASSERT_TRUE(ep2It != ep2Prepare.entryPoints.end());
     ASSERT_TRUE(ep2It->value.defaultLayout.has_value());
     ASSERT_EQ(ep2It->value.defaultLayout->bindGroupLayouts.size(), 1u);
@@ -1245,7 +1245,7 @@ TEST_F(WGSLMetalCompilationTests, BufferViewCalleeReadsAndSideEffects)
     auto maybePrepareResult = prepare(std::get<WGSL::SuccessfulCheck>(checkResult));
     ASSERT_TRUE(std::holds_alternative<WGSL::PrepareResult>(maybePrepareResult));
     auto& prepareResult = std::get<WGSL::PrepareResult>(maybePrepareResult);
-    auto entryIt = prepareResult.entryPoints.find("main"_s);
+    auto entryIt = prepareResult.entryPoints.find("main"_si);
     ASSERT_TRUE(entryIt != prepareResult.entryPoints.end());
     ASSERT_TRUE(entryIt->value.defaultLayout.has_value());
     ASSERT_EQ(entryIt->value.defaultLayout->bindGroupLayouts.size(), 1u);
@@ -1281,7 +1281,7 @@ TEST_F(WGSLMetalCompilationTests, BufferViewScopedMinBindingSize)
     auto maybePrepare = prepare(std::get<WGSL::SuccessfulCheck>(checkResult));
     ASSERT_TRUE(std::holds_alternative<WGSL::PrepareResult>(maybePrepare));
     auto& prepareResult = std::get<WGSL::PrepareResult>(maybePrepare);
-    auto entryIt = prepareResult.entryPoints.find("main"_s);
+    auto entryIt = prepareResult.entryPoints.find("main"_si);
     ASSERT_TRUE(entryIt != prepareResult.entryPoints.end());
     ASSERT_TRUE(entryIt->value.defaultLayout.has_value());
     ASSERT_EQ(entryIt->value.defaultLayout->bindGroupLayouts.size(), 1u);
@@ -1454,10 +1454,10 @@ TEST_F(WGSLMetalCompilationTests, ArrayLengthWithHeaderDoesNotEnableBufferView)
     auto& successfulCheck = std::get<WGSL::SuccessfulCheck>(checkResult);
     auto maybePrepare = prepare(successfulCheck);
     ASSERT_TRUE(std::holds_alternative<WGSL::PrepareResult>(maybePrepare));
-    HashMap<String, WGSL::ConstantValue> constantValues;
+    HashMap<RefPtr<StringImpl>, WGSL::ConstantValue> constantValues;
     auto maybeGenerated = WGSL::generate(successfulCheck.ast, std::get<WGSL::PrepareResult>(maybePrepare), constantValues, { });
-    ASSERT_TRUE(std::holds_alternative<String>(maybeGenerated));
-    const auto& metalSource = std::get<String>(maybeGenerated);
+    ASSERT_TRUE(std::holds_alternative<RefPtr<StringImpl>>(maybeGenerated));
+    String metalSource = std::get<RefPtr<StringImpl>>(maybeGenerated).get();
     EXPECT_TRUE(metalSource.contains("__wgslSubSatU32"_s));
     EXPECT_FALSE(metalSource.contains("__wgsl_may_alias"_s));
 }
@@ -1531,13 +1531,13 @@ TEST_F(WGSLMetalCompilationTests, LoopForwardProgressWithShaderValidation)
     RetainPtr<id<MTLLibrary>> library = std::get<id<MTLLibrary>>(metalCompilationResult);
     ASSERT_TRUE(library);
 
-    auto vsIt = prepareResult.entryPoints.find("vs"_s);
+    auto vsIt = prepareResult.entryPoints.find("vs"_si);
     ASSERT_TRUE(vsIt != prepareResult.entryPoints.end());
-    auto fsIt = prepareResult.entryPoints.find("fs"_s);
+    auto fsIt = prepareResult.entryPoints.find("fs"_si);
     ASSERT_TRUE(fsIt != prepareResult.entryPoints.end());
 
-    RetainPtr vertexFunction = adoptNS([library.get() newFunctionWithName:vsIt->value.mangledName.createNSString().get()]);
-    RetainPtr fragmentFunction = adoptNS([library.get() newFunctionWithName:fsIt->value.mangledName.createNSString().get()]);
+    RetainPtr vertexFunction = adoptNS([library.get() newFunctionWithName:createNSString(vsIt->value.mangledName.get()).get()]);
+    RetainPtr fragmentFunction = adoptNS([library.get() newFunctionWithName:createNSString(fsIt->value.mangledName.get()).get()]);
     ASSERT_TRUE(vertexFunction);
     ASSERT_TRUE(fragmentFunction);
 

@@ -48,7 +48,7 @@ struct PreparedLibrary {
     String label;
     WGSL::DeviceState deviceState;
     WGSL::Reflection::EntryPointInformation entryPointInformation; // FIXME(PERFORMANCE): This is big. Don't copy this around.
-    HashMap<String, WGSL::ConstantValue> wgslConstantValues;
+    HashMap<RefPtr<StringImpl>, WGSL::ConstantValue> wgslConstantValues;
 };
 
 enum class ApplySampleMask : bool { No, Yes };
@@ -85,7 +85,7 @@ struct CachedRenderPipelineState {
 
 id<MTLLibrary> lookupCachedLibrary(id<MTLDevice>, const LibraryCompileRequest&);
 void cacheCompiledLibrary(id<MTLDevice>, const LibraryCompileRequest&, id<MTLLibrary>);
-id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary>, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState);
+id<MTLComputePipelineState> lookupCachedComputePipelineState(id<MTLLibrary>, StringImpl* mangledName, uint32_t bindGroupCount, uint32_t validationState);
 void cacheComputePipelineState(id<MTLLibrary>, const String& mangledName, uint32_t bindGroupCount, uint32_t validationState, id<MTLComputePipelineState>);
 std::optional<CachedRenderPipelineState> lookupCachedRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&);
 void cacheRenderPipelineState(id<MTLLibrary> vertexLibrary, id<MTLLibrary> fragmentLibrary, const String& vertexMangledName, const String& fragmentMangledName, const RenderPSODescriptorSignature&, id<MTLFunction> vertexFunction, id<MTLFunction> fragmentFunction, id<MTLRenderPipelineState>);

@@ -74,14 +74,14 @@ void CallGraphBuilder::initializeMappings()
 
         const auto& name = function->name();
         {
-            auto result = m_callGraph.m_functionsByName.add(name, function);
+            auto result = m_callGraph.m_functionsByName.add(name.id(), function);
             ASSERT_UNUSED(result, result.isNewEntry);
         }
 
         if (!function->stage())
             continue;
 
-        m_callGraph.m_entrypoints.append({ *function, *function->stage(), function->name() });
+        m_callGraph.m_entrypoints.append({ *function, *function->stage(), function->name().id() });
         m_queue.append(function);
     }
 

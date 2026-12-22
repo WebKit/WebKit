@@ -947,14 +947,14 @@ NSString* Device::addPipelineLayouts(Vector<Vector<ResolvedBindGroupLayoutEntry>
     Borrow borrowedPipelineEntries { pipelineEntries };
     for (auto& bindGroupLayout : borrow(pipelineLayout.bindGroupLayouts)) {
         auto& entries = borrowedPipelineEntries[bindGroupLayout.group];
-        HashMap<String, uint64_t> entryMap;
+        HashMap<RefPtr<StringImpl>, uint64_t> entryMap;
         for (auto& entry : borrow(bindGroupLayout.entries)) {
             auto visibility = convertVisibility(entry.visibility);
             // The entries of a shader have the visibility of its stage.
             auto stage = static_cast<size_t>(shaderStage(visibility));
             ResolvedBindGroupLayoutEntry newEntry;
             // FIXME: https://bugs.webkit.org/show_bug.cgi?id=265204 - use a set instead
-            bool isArrayLength = entry.name.length() && entry.name.endsWith("_ArrayLength"_s);
+            bool isArrayLength = length(entry.name) && endsWith(entry.name, "_ArrayLength"_s);
             uint32_t webBinding = entry.webBinding;
             uint64_t bufferSizeForBinding = 0;
             std::optional<BindGroupLayout::BufferBindingType> bufferTypeOverride;
@@ -965,7 +965,7 @@ NSString* Device::addPipelineLayouts(Vector<Vector<ResolvedBindGroupLayoutEntry>
                     return @"Binding index overflow in auto-generated layouts";
                 webBinding = checked.value();
                 bufferTypeOverride = BindGroupLayout::BufferBindingType::ArrayLength;
-                auto shortName = entry.name.substring(2, entry.name.length() - (sizeof("_ArrayLength") + 1));
+                auto shortName = substring(entry.name, 2, length(entry.name) - (sizeof("_ArrayLength") + 1));
                 if (auto it = entryMap.find(shortName); it != entryMap.end())
                     bufferSizeForBinding = it->value;
             } else {
@@ -987,7 +987,7 @@ NSString* Device::addPipelineLayouts(Vector<Vector<ResolvedBindGroupLayoutEntry>
                     entryMap.set(entry.name, webBinding);
                     continue;
                 }
-                if (entry.name.length())
+                if (length(entry.name))
                     entryMap.set(entry.name, webBinding);
             }
 
@@ -1857,11 +1857,11 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
 
     auto vertexCompileRequest = libraryCompileRequest(*preparedVertexLibrary);
     std::optional<LibraryCompileRequest> fragmentCompileRequest;
-    String vertexMangledName = preparedVertexLibrary->entryPointInformation.mangledName;
+    String vertexMangledName = preparedVertexLibrary->entryPointInformation.mangledName.get();
     String fragmentMangledName;
     if (preparedFragmentLibrary) {
         fragmentCompileRequest = libraryCompileRequest(*preparedFragmentLibrary);
-        fragmentMangledName = preparedFragmentLibrary->entryPointInformation.mangledName;
+        fragmentMangledName = preparedFragmentLibrary->entryPointInformation.mangledName.get();
     } else if (needsSampleMask) {
         fragmentMangledName = "__wgslSampleMaskFragment"_s;
         fragmentCompileRequest = LibraryCompileRequest {

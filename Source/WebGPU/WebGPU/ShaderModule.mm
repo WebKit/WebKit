@@ -112,9 +112,9 @@ static NSError *libraryCompilationError(NSString *msl, NSError *compilationError
     return [NSError errorWithDomain:@"WebGPU" code:1 userInfo:@{ NSLocalizedDescriptionKey: adoptNS([[NSString alloc] initWithFormat:@"Failed to compile the shader source, generated metal:\n%@ - error %@", msl, [compilationError localizedDescription]]).get() }];
 }
 
-id<MTLLibrary> ShaderModule::createLibrary(id<MTLDevice> device, const String& msl, String&& label, NSError** error, WGSL::DeviceState&& deviceState)
+id<MTLLibrary> ShaderModule::createLibrary(id<MTLDevice> device, StringImpl* msl, String&& label, NSError** error, WGSL::DeviceState&& deviceState)
 {
-    return createLibrary(device, msl.createNSString().get(), label.createNSString().get(), error, deviceState);
+    return createLibrary(device, createNSString(msl).get(), label.createNSString().get(), error, deviceState);
 }
 
 id<MTLLibrary> ShaderModule::createLibrary(id<MTLDevice> device, NSString *msl, NSString *label, NSError** error, const WGSL::DeviceState& deviceState)
@@ -160,7 +160,7 @@ void ShaderModule::createLibraryAsync(id<MTLDevice> device, NSString *msl, NSStr
 static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, WGSL::SuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, std::span<const WebGPU::ShaderModuleCompilationHint> suppliedHints, String&& label)
 {
     HashMap<String, Ref<PipelineLayout>> hints;
-    HashMap<String, WGSL::PipelineLayout*> wgslHints;
+    HashMap<RefPtr<StringImpl>, WGSL::PipelineLayout*> wgslHints;
     Vector<WGSL::PipelineLayout> wgslPipelineLayouts;
     wgslPipelineLayouts.reserveCapacity(suppliedHints.size());
     for (const auto& hint : suppliedHints) {
@@ -175,7 +175,7 @@ static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, WGSL::Succe
         WGSL::PipelineLayout* convertedPipelineLayout = nullptr;
         if (protect(metal(hint.layout.get()))->describesBindGroupLayouts())
             convertedPipelineLayout = &borrowedWGSLPipelineLayouts[wgslPipelineLayoutIndex++];
-        wgslHints.add(hint.entryPoint, WTF::move(convertedPipelineLayout));
+        wgslHints.add(hint.entryPoint.impl(), WTF::move(convertedPipelineLayout));
     }
 
     auto& shaderModule = successfulCheck.ast;
@@ -183,16 +183,16 @@ static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, WGSL::Succe
     if (std::holds_alternative<WGSL::Error>(prepareResult))
         return nullptr;
     auto& result = std::get<WGSL::PrepareResult>(prepareResult);
-    HashMap<String, WGSL::ConstantValue> wgslConstantValues;
+    HashMap<RefPtr<StringImpl>, WGSL::ConstantValue> wgslConstantValues;
     auto generationResult = WGSL::generate(shaderModule, result, wgslConstantValues, WGSL::DeviceState {
         .appleGPUFamily = device.appleGPUFamily(),
         .shaderValidationEnabled = device.isShaderValidationEnabled()
     });
     if (std::holds_alternative<WGSL::Error>(generationResult))
         return nullptr;
-    auto& msl = std::get<String>(generationResult);
+    RefPtr msl = WTF::move(std::get<RefPtr<StringImpl>>(generationResult));
     NSError *error = nil;
-    auto library = ShaderModule::createLibrary(device.device(), msl, WTF::move(label), &error, WGSL::DeviceState {
+    auto library = ShaderModule::createLibrary(device.device(), msl.get(), WTF::move(label), &error, WGSL::DeviceState {
         .appleGPUFamily = device.appleGPUFamily(),
         .shaderValidationEnabled = device.isShaderValidationEnabled()
     });
@@ -357,7 +357,7 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
         @autoreleasepool {
             dispatch_async(wgslCompilationQueue(), makeBlockPtr([pendingCheck = WTF::move(pendingCheck), asyncCompileInstance = AsyncCompileInstance { *inst }, weakDevice = WTF::move(weakDevice), weakShaderModule = WTF::move(weakShaderModule)] mutable {
                 String localSource = WTF::move(pendingCheck->source);
-                auto checkResult = WGSL::staticCheck(localSource, std::nullopt, pendingCheck->configuration);
+                auto checkResult = WGSL::staticCheck(localSource.impl(), std::nullopt, pendingCheck->configuration);
                 localSource = String();
                 pendingCheck->result = WTF::move(checkResult);
                 pendingCheck->isDone.store(true, std::memory_order_release);
@@ -378,7 +378,7 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
         return shaderModule;
     }
 
-    auto checkResult = WGSL::staticCheck(descriptor.code, std::nullopt, configuration);
+    auto checkResult = WGSL::staticCheck(descriptor.code.impl(), std::nullopt, configuration);
 
     return handleShaderSuccessOrFailure(*this, checkResult, descriptor, WTF::move(configuration));
 }
@@ -829,7 +829,7 @@ ShaderModule::FragmentInputs ShaderModule::parseFragmentInputs(const WGSL::AST::
     return result;
 }
 
-ShaderModule::ShaderModule(WGSL::SuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, HashMap<String, Ref<PipelineLayout>>&& pipelineLayoutHints, HashMap<String, WGSL::Reflection::EntryPointInformation>&& entryPointInformation, id<MTLLibrary> library, Device& device)
+ShaderModule::ShaderModule(WGSL::SuccessfulCheck&& successfulCheck, String&& source, WGSL::Configuration&& configuration, HashMap<String, Ref<PipelineLayout>>&& pipelineLayoutHints, HashMap<RefPtr<StringImpl>, WGSL::Reflection::EntryPointInformation>&& entryPointInformation, id<MTLLibrary> library, Device& device)
     : m_checkResult(ValidCheck { WTF::move(successfulCheck.warnings) })
     , m_source(WTF::move(source))
     , m_configuration(WTF::move(configuration))
@@ -856,7 +856,7 @@ void ShaderModule::populateEntryPointMetadata()
 {
     bool allowVertexDefault = true, allowFragmentDefault = true, allowComputeDefault = true;
     for (auto& entryPoint : m_ast->callGraph().entrypoints()) {
-        String entryPointName = entryPoint.originalName;
+        String entryPointName = entryPoint.originalName.get();
         switch (entryPoint.stage) {
         case WGSL::ShaderStage::Vertex: {
             m_stageInTypesForEntryPoint.add(entryPointName, parseStageIn(entryPoint.function));
@@ -1495,7 +1495,7 @@ auto ShaderModule::ast() const -> ASTHandle
     }
 
     // The source passed this exact check when the module was created, so it passes again.
-    auto checkResult = WGSL::staticCheck(m_source, std::nullopt, *m_configuration);
+    auto checkResult = WGSL::staticCheck(m_source.impl(), std::nullopt, *m_configuration);
     auto* successfulCheck = std::get_if<WGSL::SuccessfulCheck>(&checkResult);
     if (!successfulCheck) {
         ASSERT_NOT_REACHED();
@@ -1534,7 +1534,7 @@ const PipelineLayout* ShaderModule::pipelineLayoutHint(const String& name) const
 
 const WGSL::Reflection::EntryPointInformation* ShaderModule::entryPointInformation(const String& name) const
 {
-    auto iterator = m_entryPointInformation.find(name);
+    auto iterator = m_entryPointInformation.find(name.impl());
     if (iterator != m_entryPointInformation.end())
         return &iterator->value;
 

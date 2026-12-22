@@ -82,7 +82,7 @@ static WGSL::Token checkNextTokenIs(TestLexer& lexer, WGSL::TokenType type, unsi
 static void checkNextTokenIsIdentifier(TestLexer& lexer, const String& ident, unsigned lineNumber)
 {
     WGSL::Token result = checkNextTokenIs(lexer, WGSL::TokenType::Identifier, lineNumber);
-    EXPECT_EQ(result.ident, ident);
+    EXPECT_EQ(String { result.ident.get() }, ident);
 }
 
 static void checkNextTokenIsIntegerLiteral(TestLexer& lexer, WGSL::TokenType type, int64_t integerValue, unsigned lineNumber)
@@ -610,8 +610,8 @@ TEST(WGSLLexerTests, IdentifierOwnsStorage)
         checkNextTokenIsIdentifier(lexer, "vertex"_s, 1);
         checkNextTokenIs(lexer, WGSL::TokenType::KeywordFn, 1);
         auto token = checkNextTokenIs(lexer, WGSL::TokenType::Identifier, 1);
-        ident8 = token.ident;
-        isolatedIdent8 = token.ident;
+        ident8 = token.ident.get();
+        isolatedIdent8 = token.ident.get();
         auto identAddr = reinterpret_cast<uintptr_t>(ident8.span8().data());
         auto isolatedAddr = reinterpret_cast<uintptr_t>(isolatedIdent8.span8().data());
         EXPECT_FALSE(identAddr >= sourceBegin && identAddr < sourceEnd);
@@ -633,8 +633,8 @@ TEST(WGSLLexerTests, IdentifierOwnsStorage)
         ASSERT_GT(tokens.size(), 3u);
         auto& token = tokens[3];
         EXPECT_EQ(token.type, WGSL::TokenType::Identifier);
-        ident16 = token.ident;
-        isolatedIdent16 = token.ident;
+        ident16 = token.ident.get();
+        isolatedIdent16 = token.ident.get();
         auto identAddr = reinterpret_cast<uintptr_t>(ident16.span16().data());
         auto isolatedAddr = reinterpret_cast<uintptr_t>(isolatedIdent16.span16().data());
         EXPECT_FALSE(identAddr >= sourceBegin && identAddr < sourceEnd);

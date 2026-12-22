@@ -123,8 +123,8 @@ public:
         m_string = valueString.toString();
     }
 
-    NODELETE unsigned length() const { return m_string.length(); }
-    NODELETE bool is8Bit() const { return m_string.is8Bit(); }
+    NODELETE unsigned length() const { return WTF::length(m_string); }
+    NODELETE bool is8Bit() const { return WTF::is8Bit(m_string); }
     template<typename CharacterType>
     void writeTo(std::span<CharacterType> destination) const
     {
@@ -133,7 +133,7 @@ public:
     }
 
 private:
-    String m_string;
+    RefPtr<StringImpl> m_string;
 };
 
 } // namespace WTF
@@ -208,7 +208,7 @@ private:
 
     ShaderModule& m_shaderModule;
     HashSet<AST::Function*> m_visitedFunctions;
-    HashMap<String, FunctionInfo> m_functions;
+    HashMap<RefPtr<StringImpl>, FunctionInfo> m_functions;
     FunctionInfo* m_function;
     Vector<MemoryLocation> m_globals;
     unsigned m_globalID { 0 };
@@ -257,7 +257,7 @@ void AliasAnalysis::visit(AST::Function& function)
 
     dataLogLnIf(shouldLogAliasAnalysis, "visiting function `"_s, function.name(), '`');
     auto parameterCount = function.parameters().size();
-    auto result = m_functions.add(function.name(), FunctionInfo(parameterCount));
+    auto result = m_functions.add(function.name().id(), FunctionInfo(parameterCount));
 
     m_function = &result.iterator->value;
 
@@ -405,13 +405,13 @@ const MemoryLocation* AliasAnalysis::getRootIdentifier(const AST::Expression& ex
     if (auto* call = dynamicDowncast<AST::CallExpression>(expression); call && call->isBufferViewCall() && !call->arguments().isEmpty())
         return getRootIdentifier(call->arguments()[0]);
     if (auto* identifierExpression = dynamicDowncast<AST::IdentifierExpression>(expression))
-        return readVariable(identifierExpression->identifier().id());
+        return readVariable(identifierExpression->identifier());
     return nullptr;
 }
 
 void AliasAnalysis::visit(AST::IdentifierExpression& expression)
 {
-    auto* rootIdentifier = readVariable(expression.identifier().id());
+    auto* rootIdentifier = readVariable(expression.identifier());
     if (!rootIdentifier)
         return;
 

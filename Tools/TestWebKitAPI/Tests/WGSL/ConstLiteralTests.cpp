@@ -32,7 +32,7 @@
 
 static std::expected<std::pair<WGSL::ShaderModule, WGSL::AST::Expression::Ref>, WGSL::Error> parseLCharPrimaryExpression(const String& input)
 {
-    WGSL::ShaderModule shaderModule(input, { });
+    WGSL::ShaderModule shaderModule(input.impl(), { });
     WGSL::Lexer lexer(input.span<Latin1Character>());
     WGSL::Parser parser(shaderModule, lexer);
 

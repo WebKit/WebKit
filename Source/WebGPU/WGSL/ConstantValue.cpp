@@ -72,7 +72,7 @@ size_t ConstantValue::extraMemoryFootprint() const
             return total;
         },
         [](const ConstantStruct& constantStruct) -> size_t {
-            size_t total = constantStruct.fields.capacity() * (sizeof(String) + sizeof(ConstantValue));
+            size_t total = constantStruct.fields.capacity() * (sizeof(RefPtr<StringImpl>) + sizeof(ConstantValue));
             for (const auto& entry : constantStruct.fields)
                 total += entry.value.extraMemoryFootprint();
             return total;
