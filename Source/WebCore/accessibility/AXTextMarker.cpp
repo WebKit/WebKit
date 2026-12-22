@@ -52,6 +52,14 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(AXTextMarkerRange);
 
 using namespace Accessibility;
 
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+// A <br> ends a line and a paragraph whatever its role, e.g. <br role="presentation">.
+static bool isLineBreakElement(const AXCoreObject& object)
+{
+    return object.isLineBreak() || object.hasElementName(ElementName::HTML_br);
+}
+#endif
+
 static std::optional<AXID> nodeID(AXObjectCache& cache, Node* node)
 {
     if (RefPtr object = cache.getOrCreate(node))
@@ -1057,7 +1065,7 @@ bool AXTextMarker::atLineBoundaryForDirection(AXDirection direction, const AXTex
     RefPtr nextObjectWithRuns = findObjectWithRuns(*isolatedObject(), direction);
     // If the next object is a line break, it will often have the same line index as the previous static text
     // (even though it is a newline). In this case, advance one object to check the next line index.
-    if (nextObjectWithRuns && nextObjectWithRuns->isLineBreak())
+    if (nextObjectWithRuns && isLineBreakElement(*nextObjectWithRuns))
         nextObjectWithRuns = findObjectWithRuns(*nextObjectWithRuns, direction);
 
     auto* nextRuns = nextObjectWithRuns ? nextObjectWithRuns->textRuns() : nullptr;
@@ -1474,7 +1482,7 @@ AXTextMarker AXTextMarker::findMarker(AXDirection direction, CoalesceObjectBreak
     }
 
     // If the BR isn't in an editable ancestor, we shouldn't be including it (in most cases of findMarker).
-    bool shouldSkipBR = ignoreBRs == IgnoreBRs::Yes && object && object->role() == AccessibilityRole::LineBreak && !object->editableAncestor();
+    bool shouldSkipBR = ignoreBRs == IgnoreBRs::Yes && object && isLineBreakElement(*object) && !object->editableAncestor();
     bool isWithinRunBounds = ((direction == AXDirection::Next && offset() < runs->totalLength()) || (direction == AXDirection::Previous && offset()));
     if (!shouldSkipBR && isWithinRunBounds) {
         if (runs->containsOnlyASCII || forceSingleOffsetMovement == ForceSingleOffsetMovement::Yes) {
@@ -1618,12 +1626,12 @@ AXTextMarker AXTextMarker::findLine(AXDirection direction, AXTextUnitBoundary bo
             // Stop before a line break ending the line being measured: one the caller didn't ask for,
             // or a collapsed trailing newline, which leaves the empty final line to be reported as a
             // zero-length line of its own.
-            if ((currentObject->role() == AccessibilityRole::LineBreak && includeTrailingLineBreak == IncludeTrailingLineBreak::No)
+            if ((isLineBreakElement(*currentObject) && includeTrailingLineBreak == IncludeTrailingLineBreak::No)
                 || offsetOfCollapsedTrailingNewline(*currentObject, nextRuns) == std::optional<unsigned> { 0 })
                 break;
 
             if (direction == AXDirection::Next && boundary == AXTextUnitBoundary::End
-                && currentObject->role() == AccessibilityRole::LineBreak && nextRuns
+                && isLineBreakElement(*currentObject) && nextRuns
                 && nextRuns->containingBlock != currentRuns->containingBlock) {
                 // A <br> terminates the line the content before it sits on, so it belongs to the line
                 // being measured even though its lineID (containing block + line index) differs:
@@ -1692,7 +1700,7 @@ AXTextMarker AXTextMarker::findParagraph(AXDirection direction, AXTextUnitBounda
         bool isContainingBlockBoundary = currentRuns && previousRuns && currentRuns->containingBlock != previousRuns->containingBlock;
         // Don't bother computing isEditBoundary if isContainingBlockBoundary since we only need one or the other below.
         bool isEditBoundary = !isContainingBlockBoundary && previousObject && currentObject && !!previousObject->editableAncestor() != !!currentObject->editableAncestor();
-        if (!currentObject || !currentRuns || currentObject->role() == AccessibilityRole::LineBreak || isContainingBlockBoundary || isEditBoundary)
+        if (!currentObject || !currentRuns || isLineBreakElement(*currentObject) || isContainingBlockBoundary || isEditBoundary)
             return { *previousObject, direction == AXDirection::Next ? previousRuns->totalLength() : 0, origin };
     }
     return { };
@@ -1808,7 +1816,7 @@ AXTextMarker AXTextMarker::findWordOrSentence(AXDirection direction, bool findWo
             }
 
             // We only stop at line breaks when finding words, as for sentences, the text break iterator needs to find the next sentence boundary, which isn't necessarily at a break.
-            bool shouldStopAtLineBreaks = findWord && currentObject->role() == AccessibilityRole::LineBreak && !currentObject->editableAncestor();
+            bool shouldStopAtLineBreaks = findWord && isLineBreakElement(*currentObject) && !currentObject->editableAncestor();
 
             // Also stop when we hit the border of an editable object.
             if (shouldStopAtLineBreaks || lastObjectIsEditable != !!currentObject->editableAncestor())
@@ -1839,7 +1847,7 @@ AXTextMarker AXTextMarker::previousParagraphStart() const
     // Like previousParagraphStartCharacterOffset, advance one if the object is a line break.
     RefPtr currentObject = isolatedObject();
     if (RefPtr adjacentObject = adjacentMarker.isolatedObject(); currentObject && adjacentObject) {
-        if (currentObject->role() != AccessibilityRole::LineBreak && adjacentObject->role() == AccessibilityRole::LineBreak)
+        if (!isLineBreakElement(*currentObject) && isLineBreakElement(*adjacentObject))
             adjacentMarker = adjacentMarker.findMarker(AXDirection::Previous, CoalesceObjectBreaks::No, IgnoreBRs::No);
     }
 
@@ -1853,7 +1861,7 @@ AXTextMarker AXTextMarker::nextParagraphEnd() const
     // Like nextParagraphEndCharacterOffset, advance one if the object is a line break.
     RefPtr currentObject = isolatedObject();
     if (RefPtr adjacentObject = adjacentMarker.isolatedObject(); currentObject && adjacentObject) {
-        if (currentObject->role() != AccessibilityRole::LineBreak && adjacentObject->role() == AccessibilityRole::LineBreak)
+        if (!isLineBreakElement(*currentObject) && isLineBreakElement(*adjacentObject))
             adjacentMarker = adjacentMarker.findMarker(AXDirection::Next, CoalesceObjectBreaks::No, IgnoreBRs::No);
     }
 

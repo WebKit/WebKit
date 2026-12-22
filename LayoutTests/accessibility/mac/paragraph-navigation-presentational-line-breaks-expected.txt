@@ -1,0 +1,10 @@
+This test ensures that a line break with role=presentation still ends a paragraph for text marker paragraph navigation.
+
+plain: Plain one | Plain two | Plain three
+presentational: First line | Second line | Third line
+chips: one This is a | test of paragraphs | that span multiple lines. | two This is a | test of paragraphs
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

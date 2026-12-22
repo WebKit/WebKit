@@ -1,0 +1,44 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="plain" contenteditable="true"><p>Plain one<br>Plain two</p><p>Plain three</p></div>
+<div id="presentational" contenteditable="true"><p>First line<br role="presentation">Second line</p><p>Third line</p></div>
+<div id="chips" contenteditable="true"><p><span>one This is a</span><span><span contenteditable="false"> <br role="presentation"></span></span><span>test of paragraphs</span><span><span contenteditable="false"> <br role="presentation"></span></span><span>that span multiple lines.</span></p> <p><span>two This is a</span><span><span contenteditable="false"> <br role="presentation"></span></span><span>test of paragraphs</span></p></div>
+
+<script>
+var output = "This test ensures that a line break with role=presentation still ends a paragraph for text marker paragraph navigation.\n\n";
+
+function paragraphsIn(id) {
+    var element = accessibilityController.accessibleElementById(id);
+    var range = element.textMarkerRangeForElement(element);
+    var end = element.endTextMarkerForTextMarkerRange(range);
+    var totalLength = element.textMarkerRangeLength(range);
+    var marker = element.startTextMarkerForTextMarkerRange(range);
+    var result = [];
+    for (var i = 0; i < 10; i++) {
+        var next = element.nextParagraphEndTextMarkerForTextMarker(marker);
+        var text = (element.stringForTextMarkerRange(element.textMarkerRangeForMarkers(marker, next)) + "").trim();
+        if (!text.length)
+            break;
+        result.push(text);
+        if (element.textMarkerRangeLength(element.textMarkerRangeForMarkers(element.startTextMarkerForTextMarkerRange(range), next)) >= totalLength)
+            break;
+        marker = next;
+    }
+    return result.join(" | ");
+}
+
+if (window.accessibilityController) {
+    for (const id of ["plain", "presentational", "chips"])
+        output += `${id}: ${paragraphsIn(id)}\n`;
+    debug(output);
+    document.querySelectorAll("[contenteditable=true]").forEach((element) => element.style.display = "none");
+}
+</script>
+</body>
+</html>
