@@ -198,16 +198,23 @@ if (APPLE AND SWIFT_REQUIRED AND ENABLE_WEBGPU_SWIFT)
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/AST.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/AliasAnalysis.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/AttributeValidator.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/BoundsCheck.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/CallGraph.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/ConstantFunctions.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/ConstantValue.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Constraints.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/EntryPointRewriter.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Evaluate.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/EvaluationOrderRewriter.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/GlobalSorting.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/GlobalVariableRewriter.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/IOValidator.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Lexer.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/MangleNames.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/MetalCodeGenerator.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Overload.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Parser.swift
+        ${CMAKE_CURRENT_SOURCE_DIR}/Swift/PointerRewriter.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/Token.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/TypeCheck.swift
         ${CMAKE_CURRENT_SOURCE_DIR}/Swift/TypeStore.swift

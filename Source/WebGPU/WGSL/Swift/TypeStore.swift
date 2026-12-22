@@ -579,6 +579,8 @@ final class WGSLThreadTables {
     var scratchTypeBindings = ExactStringMap<TypeCheckerScopedBinding>(minimumCapacity: 32)
     var scratchTypeUndoStack: [(ExactString, TypeCheckerScopedBinding?)] = []
     var scratchTypeConstArgs: [ConstantValue] = []
+    var scratchMangledMap: [ExactString: ExactString] = [:]
+    var scratchMangledUndoStack: [(ExactString, ExactString?)] = []
     var scratchUniformityNodes = ContiguousArray<UniformityNode>()
     var scratchUniformityStack = ContiguousArray<Int32>()
     var scratchUniformityGlobalIsNonUniform: [ExactString: Bool] = [:]
@@ -599,9 +601,9 @@ final class WGSLThreadTables {
 
     private init() {
         let ts = TypeStore(constructSharedBuiltins: true)
-        self.builtinTypes = ts
         let ovDict = OverloadedOperationsTable.build(types: ts)
         let ov = ExactStringMap(ovDict)
+        self.builtinTypes = ts
         self.overloads = ov
         let binOps: [ASTBinaryOperation] = [
             .add, .subtract, .multiply, .divide, .modulo,
@@ -632,7 +634,10 @@ final class WGSLThreadTables {
         self.scratchGlobalSortSmallShadowUndo.reserveCapacity(16)
     }
 
+    // One-time serialized warmup so concurrent GCD workers do not race inside
+    // libswiftCore's generic metadata / protocol conformance caches on startup.
     private static let metadataWarmup: Bool = {
+        _ = NameMangler.cachedNames.count
         let first = WGSLThreadTables()
         var vMap: [ExactString: ASTVariable] = [:]
         vMap.reserveCapacity(4)
@@ -671,6 +676,12 @@ final class WGSLThreadTables {
         if !scratchTypeConstArgs.isEmpty {
             scratchTypeConstArgs.removeAll(keepingCapacity: true)
         }
+        if !scratchMangledMap.isEmpty {
+            scratchMangledMap.removeAll(keepingCapacity: scratchMangledMap.capacity <= 512)
+        }
+        if !scratchMangledUndoStack.isEmpty {
+            scratchMangledUndoStack.removeAll(keepingCapacity: scratchMangledUndoStack.capacity <= 512)
+        }
         if !scratchUniformityNodes.isEmpty {
             scratchUniformityNodes.removeAll(keepingCapacity: scratchUniformityNodes.capacity <= 2048)
         }
@@ -678,7 +689,9 @@ final class WGSLThreadTables {
             scratchUniformityStack.removeAll(keepingCapacity: scratchUniformityStack.capacity <= 1024)
         }
         if !scratchUniformityGlobalIsNonUniform.isEmpty {
-            scratchUniformityGlobalIsNonUniform.removeAll(keepingCapacity: scratchUniformityGlobalIsNonUniform.capacity <= 512)
+            scratchUniformityGlobalIsNonUniform.removeAll(
+                keepingCapacity: scratchUniformityGlobalIsNonUniform.capacity <= 512
+            )
         }
         if !scratchUniformityLocalVarDecls.isEmpty {
             scratchUniformityLocalVarDecls.removeAll(keepingCapacity: scratchUniformityLocalVarDecls.capacity <= 512)
