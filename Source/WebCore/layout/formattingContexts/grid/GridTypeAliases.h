@@ -56,7 +56,7 @@ struct UnsizedTrack;
 using AxisBaselineSharingGroups = Vector<BaselineSharingGroup>;
 using BorderBoxPositions = Vector<LayoutUnit>;
 using FlexTracks = Vector<FlexTrack>;
-using GridAreas = Vector<std::pair<UnplacedGridItem, GridAreaLines>>;
+using GridAreas = Vector<GridAreaLines>;
 using GridItemIndexes = Vector<size_t>;
 using GridItemRects = Vector<GridItemRect>;
 // One auto-flow track of the implicit grid: the bit is set where a grid item covers the cell.

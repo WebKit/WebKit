@@ -31,9 +31,6 @@
 namespace WebCore {
 namespace Layout {
 
-class ElementBox;
-class GridLayout;
-
 // Grid item placement is written in terms of grid-auto-flow instead of columns and rows. From
 // https://drafts.csswg.org/css-grid-1/#grid-auto-flow-property:
 // "row: The auto-placement algorithm places items by filling each row in turn, adding new rows as necessary."
@@ -95,7 +92,7 @@ private:
     };
 
 public:
-    UnplacedGridItem(const ElementBox&, Style::GridPosition nonAutoFlowStart, Style::GridPosition nonAutoFlowEnd, Style::GridPosition autoFlowStart, Style::GridPosition autoFlowEnd, size_t explicitNonAutoFlowTracksCount, size_t explicitAutoFlowTracksCount, size_t leadingImplicitNonAutoFlowTracksCount, size_t leadingImplicitAutoFlowTracksCount);
+    UnplacedGridItem(Style::GridPosition nonAutoFlowStart, Style::GridPosition nonAutoFlowEnd, Style::GridPosition autoFlowStart, Style::GridPosition autoFlowEnd, size_t explicitNonAutoFlowTracksCount, size_t explicitAutoFlowTracksCount, size_t leadingImplicitNonAutoFlowTracksCount, size_t leadingImplicitAutoFlowTracksCount);
 
     NODELETE bool hasDefiniteAutoFlowPosition() const;
     NODELETE bool hasDefiniteNonAutoFlowPosition() const;
@@ -113,13 +110,9 @@ public:
     NODELETE static std::optional<std::pair<int, int>> resolveDefinitePosition(const Style::GridPosition& start, const Style::GridPosition& end, size_t explicitTrackCount);
 
 private:
-    CheckedRef<const ElementBox> m_layoutBox;
-
     // https://drafts.csswg.org/css-grid-1/#typedef-grid-row-start-grid-line
     GridPosition m_nonAutoFlowPosition;
     GridPosition m_autoFlowPosition;
-
-    friend class GridFormattingContext;
 };
 
 // https://drafts.csswg.org/css-grid-1/#auto-placement-algo

@@ -27,7 +27,7 @@
 #include "GridItemPlacer.h"
 
 #include "ImplicitGrid.h"
-#include "LayoutElementBox.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore::Layout {
 
@@ -40,7 +40,6 @@ static UnplacedGridItems constructUnplacedGridItems(const GridAutoFlowRelativeIt
 {
     return WTF::map(itemPositions, [&](auto& itemPosition) {
         return UnplacedGridItem {
-            protect(itemPosition.gridItem),
             itemPosition.nonAutoFlowStart,
             itemPosition.nonAutoFlowEnd,
             itemPosition.autoFlowStart,
@@ -66,31 +65,28 @@ GridAutoFlowRelativePlacementResult GridItemPlacer::placeItems(const GridAutoFlo
     // Grid areas are kept in order-modified document order. The steps below must run in spec order,
     // since each one depends on the cells occupied by the ones before it, so each step fills in the
     // lines of its own items.
-    auto gridAreas = WTF::map(WTF::move(unplacedGridItems), [](UnplacedGridItem&& item) {
-        return std::pair { WTF::move(item), GridAutoFlowRelativeAreaLines { } };
-    });
-    auto gridAreasFor = [&](auto predicate) {
-        return gridAreas | std::views::filter([predicate](auto& gridArea) {
-            return predicate(gridArea.first);
+    Vector<GridAutoFlowRelativeAreaLines> gridAreas(unplacedGridItems.size());
+    auto gridItemIndexesFor = [&](auto predicate) {
+        return std::views::iota(size_t { 0 }, unplacedGridItems.size()) | std::views::filter([&unplacedGridItems, predicate](size_t itemIndex) {
+            return predicate(borrow(unplacedGridItems)[itemIndex]);
         });
     };
 
     // 1. Position anything that's not auto-positioned.
-    for (auto& [item, lines] : gridAreasFor(isNonAutoPositioned))
-        lines = implicitGrid.insertUnplacedGridItem(item);
+    for (auto itemIndex : gridItemIndexesFor(isNonAutoPositioned))
+        gridAreas[itemIndex] = implicitGrid.insertUnplacedGridItem(borrow(unplacedGridItems)[itemIndex]);
 
     // 2. Process the items locked to a given auto-flow track.
-    for (auto& [item, lines] : gridAreasFor(isDefiniteAutoFlowPositioned))
-        lines = implicitGrid.insertDefiniteAutoFlowItem(item, m_packingStrategy);
+    for (auto itemIndex : gridItemIndexesFor(isDefiniteAutoFlowPositioned))
+        gridAreas[itemIndex] = implicitGrid.insertDefiniteAutoFlowItem(borrow(unplacedGridItems)[itemIndex], m_packingStrategy);
 
     // 4. Position the remaining grid items.
-    for (auto& [item, lines] : gridAreasFor(isAutoPositioned))
-        lines = implicitGrid.insertAutoPositionedItem(item, m_packingStrategy);
+    for (auto itemIndex : gridItemIndexesFor(isAutoPositioned))
+        gridAreas[itemIndex] = implicitGrid.insertAutoPositionedItem(borrow(unplacedGridItems)[itemIndex], m_packingStrategy);
 
     // Every item belongs to exactly one of the steps above, so none is left with its empty
     // placeholder lines.
-    ASSERT(std::ranges::all_of(gridAreas, [](auto& gridArea) {
-        auto& lines = gridArea.second;
+    ASSERT(std::ranges::all_of(gridAreas, [](auto& lines) {
         return lines.nonAutoFlowEndLine > lines.nonAutoFlowStartLine && lines.autoFlowEndLine > lines.autoFlowStartLine;
     }));
 
