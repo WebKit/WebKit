@@ -5232,6 +5232,11 @@ RenderLayer::HitLayer RenderLayer::hitTestLayer(RenderLayer* rootLayer, RenderLa
     if (m_svgData && !request.svgClipContent() && shouldSkipHitTestForSVG())
         return { };
 
+    // A canvas drawable element is hit tested only through its canvas.
+    // FIXME: Rect-based hit tests are not handled by hitTestCanvasDrawableElements() yet.
+    if (isCanvasDrawable() && !hitTestLocation.isRectBasedTest())
+        return { };
+
     bool skipLayerForFixedContainerSampling = [&] {
         if (!request.isForFixedContainerSampling())
             return false;
@@ -5530,9 +5535,65 @@ bool RenderLayer::hitTestContentForRenderer(const HitTestRequest& request, HitTe
     });
 }
 
+bool RenderLayer::hitTestCanvasDrawableElements(const HitTestRequest& request, HitTestResult& result, const LayoutRect& layerBounds, const HitTestLocation& hitTestLocation, HitTestFilter hitTestFilter) const
+{
+    if (hitTestFilter == HitTestFilter::Self)
+        return false;
+
+    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(renderer().element());
+    if (!canvasElement || !canvasElement->hasDrawableContent())
+        return false;
+
+    // FIXME: Map the quad of a rect-based hit test through the inverse canvas transform too.
+    if (hitTestLocation.isRectBasedTest())
+        return false;
+
+    for (Ref drawableElement : canvasElement->hitTestableDrawableElements()) {
+        CheckedPtr elementRenderer = dynamicDowncast<RenderBox>(drawableElement->renderer());
+        if (!elementRenderer || !elementRenderer->hasLayer())
+            continue;
+
+        CheckedPtr elementLayer = elementRenderer->layer();
+        auto rendererOrigin = layerBounds.location() + toLayoutSize(elementLayer->convertToLayerCoords(this, { }));
+        auto locationInElement = hitTestLocation;
+
+        // Hit testing a drawableElement here happens outside of the normal layer traversal. The
+        // layer's transform has to be undone explicitly. It is the canvas transform followed by
+        // the CSS transform of the element.
+        if (auto* transform = elementLayer->transform()) {
+            auto inverse = transform->inverse();
+            if (!inverse)
+                continue;
+
+            auto origin = FloatPoint { rendererOrigin };
+            auto pointInElement = inverse->mapPoint(FloatPoint { hitTestLocation.transformedPoint() - origin });
+            locationInElement = HitTestLocation { LayoutPoint { origin + toFloatSize(pointInElement) } };
+        }
+
+        // Hit test with a temporary HitTestResult, because we only want to commit to 'result' if we know we're frontmost.
+        HitTestResult elementResult(locationInElement);
+
+        // The origin of a box hit tester is the origin of the box itself.
+        if (Paint::hitTestAllActions(*DisplayIterator::rootBoxFor(*elementRenderer), request, elementResult, locationInElement, rendererOrigin)) {
+            result = elementResult;
+            return true;
+        }
+
+        // Collect the nodes in the order of hit testing.
+        if (request.resultIsElementList())
+            result.append(elementResult, request);
+    }
+
+    return false;
+}
+
 bool RenderLayer::hitTestContents(const HitTestRequest& request, HitTestResult& result, const LayoutRect& layerBounds, const HitTestLocation& hitTestLocation, HitTestFilter hitTestFilter) const
 {
     ASSERT(isSelfPaintingLayer() || hasSelfPaintingLayerDescendant());
+
+    if (hitTestCanvasDrawableElements(request, result, layerBounds, hitTestLocation, hitTestFilter))
+        return true;
+
     if (!hitTestContentForRenderer(request, result, hitTestLocation, layerBounds.location(), hitTestFilter)) {
         // It's wrong to set innerNode, but then claim that you didn't hit anything, unless it is
         // a rect-based test.

@@ -314,6 +314,17 @@ ExceptionOr<Ref<Element>> HTMLCanvasElement::canvasDrawableElement(const CanvasE
     );
 }
 
+FloatSize HTMLCanvasElement::paintOffset() const
+{
+    CheckedPtr canvasRenderer = dynamicDowncast<RenderHTMLCanvas>(renderer());
+    if (!canvasRenderer)
+        return { };
+
+    // It returns the offset of the painted canvas bitmap from the canvas's content
+    // box e.g. when it is letterboxed by object-fit or positioned by object-position.
+    return toFloatSize(FloatPoint { canvasRenderer->replacedContentPaintRect().location() - canvasRenderer->contentBoxLocation() });
+}
+
 FloatSize HTMLCanvasElement::paintScaleFactor() const
 {
     CheckedPtr canvasRenderer = dynamicDowncast<RenderHTMLCanvas>(renderer());
@@ -362,13 +373,16 @@ ExceptionOr<void> HTMLCanvasElement::updateElementCanvasTransform(Element& eleme
     return { };
 }
 
-ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(Element& element, const std::optional<TransformationMatrix>& canvasTransform)
+ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(Ref<Element>&& element, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder)
 {
     if (canvasTransform) {
         auto result = updateElementCanvasTransform(element, canvasTransform);
         if (result.hasException())
             return result.releaseException();
     }
+
+    if (!preserveHitTestOrder || !m_hitTestableDrawableElements.contains(element))
+        m_hitTestableDrawableElements.prependOrMoveToFirst(element);
 
     // FIXME: Update the element's canvasClip also.
     return { };
@@ -390,7 +404,18 @@ ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(const CanvasElementIm
     }
 
     // FIXME: Update the element's canvasClip also from options.clip if it is not null.
-    return updateElementGeometry(element.releaseReturnValue(), canvasTransform);
+    return updateElementGeometry(element.releaseReturnValue(), canvasTransform, options.preserveHitTestOrder);
+}
+
+ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(Ref<Element>&& element)
+{
+    // FIXME: Clear the element's canvasClip also.
+    auto result = updateElementCanvasTransform(element, std::nullopt);
+    if (result.hasException())
+        return result.releaseException();
+
+    m_hitTestableDrawableElements.remove(element);
+    return { };
 }
 
 ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(const CanvasElementImageSource& source)
@@ -398,9 +423,7 @@ ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(const CanvasElementIma
     auto element = canvasDrawableElement(source);
     if (element.hasException())
         return element.releaseException();
-
-    // FIXME: Clear the element's canvasClip also.
-    return updateElementCanvasTransform(element.releaseReturnValue(), std::nullopt);
+    return clearElementGeometry(element.releaseReturnValue());
 }
 
 ExceptionOr<Ref<DOMMatrix>> HTMLCanvasElement::getElementTransform(const Element& element)

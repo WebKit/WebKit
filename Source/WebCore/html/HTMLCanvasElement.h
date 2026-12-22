@@ -93,13 +93,17 @@ public:
     ExceptionOr<Ref<CanvasElementImage>> captureElementImage(Element&) const;
 
     ExceptionOr<Ref<Element>> canvasDrawableElement(const CanvasElementImageSource&) const;
+    FloatSize paintOffset() const;
     FloatSize paintScaleFactor() const;
     ExceptionOr<void> updateElementCanvasTransform(Element&, const std::optional<TransformationMatrix>& canvasTransform);
-    ExceptionOr<void> updateElementGeometry(Element&, const std::optional<TransformationMatrix>& canvasTransform);
+    ExceptionOr<void> updateElementGeometry(Ref<Element>&&, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder);
+    ExceptionOr<void> clearElementGeometry(Ref<Element>&&);
 
     ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const UpdateElementGeometryOptions&);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
     ExceptionOr<Ref<DOMMatrix>> getElementTransform(const Element&);
+
+    WeakListHashSet<Element, WeakPtrImplWithEventTargetData>& hitTestableDrawableElements() { return m_hitTestableDrawableElements; }
 
     NODELETE CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }
     ExceptionOr<std::optional<RenderingContext>> getContext(JSC::JSGlobalObject&, const String& contextId, JSC::JSValue options);
@@ -214,6 +218,7 @@ private:
 
     std::unique_ptr<CanvasRenderingContext> m_context;
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_changedDrawableElements;
+    WeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_hitTestableDrawableElements;
     PlatformDynamicRangeLimit m_dynamicRangeLimit { PlatformDynamicRangeLimit::initialValue() };
     mutable RefPtr<NativeImage> m_copiedImage; // For CSSCanvasValue.
 };

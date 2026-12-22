@@ -2633,18 +2633,21 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(Ref<HTMLCanv
     if (options && options->preserveElementGeometry)
         return { };
 
+    bool preserveHitTestOrder = false;
     auto paintScaleFactor = canvasElement->paintScaleFactor();
 
     // FIXME: Handle the CSS used zoom in the effective canvasTransform.
     auto canvasTransform = [&] {
-        auto canvasTransform = AffineTransform::makeScale(1 / paintScaleFactor);
+        // Map the bitmap pixels of the drawable element to CSS pixels.
+        auto canvasTransform = AffineTransform::makeTranslation(canvasElement->paintOffset());
+        canvasTransform.scale(1 / paintScaleFactor);
         canvasTransform.multiply(state().transform);
         canvasTransform.multiply(localCanvasTransform.releaseReturnValue());
         return canvasTransform;
     }();
 
     // FIXME: Pass the canvasClip also to updateElementGeometry().
-    return canvasElement->updateElementGeometry(element, canvasTransform);
+    return canvasElement->updateElementGeometry(WTF::move(element), canvasTransform, preserveHitTestOrder);
 }
 
 ExceptionOr<AffineTransform> CanvasRenderingContext2DBase::drawElementSnapshot(const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect)
