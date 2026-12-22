@@ -101,7 +101,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (181,0) size 92x20 [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,1) size 89x18
                 text run at (1,1) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,333) size 273x119 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,333) size 273x119 [border: none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 273x18
           RenderInline {A} at (15,0) size 237x18
             RenderText {#text} at (15,0) size 237x18
@@ -150,7 +150,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (181,0) size 92x20 [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,1) size 89x18
                 text run at (1,1) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,500) size 273x120 [border: none none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,500) size 273x120 [border: none none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 273x18
           RenderInline {A} at (14,0) size 240x18
             RenderText {#text} at (14,0) size 240x18
@@ -199,7 +199,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (181,0) size 92x20 [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,1) size 89x18
                 text run at (1,1) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,668) size 275x118 [border: none (1px solid #000000) none none]
+      RenderTable {TABLE} at (0,668) size 275x118 [border: none (1px outset #000000) none none]
         RenderBlock {CAPTION} at (0,0) size 275x18
           RenderInline {A} at (16,0) size 238x18
             RenderText {#text} at (16,0) size 238x18
@@ -297,7 +297,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (182,0) size 92x20 [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,1) size 89x18
                 text run at (1,1) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,1000) size 274x118 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,1000) size 274x118 [border: none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 274x18
           RenderInline {A} at (24,0) size 220x18
             RenderText {#text} at (24,0) size 220x18
@@ -542,7 +542,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (181,0) size 92x21 [border: (1px none #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,2) size 89x18
                 text run at (1,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,1839) size 273x121 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,1839) size 273x121 [border: none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 273x18
           RenderInline {A} at (9,0) size 249x18
             RenderText {#text} at (9,0) size 249x18
@@ -591,7 +591,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (181,0) size 92x21 [border: (1px none #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,2) size 89x18
                 text run at (1,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,2008) size 273x122 [border: none none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,2008) size 273x122 [border: none none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 273x18
           RenderInline {A} at (8,0) size 252x18
             RenderText {#text} at (8,0) size 252x18
@@ -640,7 +640,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (181,0) size 92x21 [border: (1px none #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,2) size 89x18
                 text run at (1,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,2178) size 275x120 [border: none (1px solid #000000) none none]
+      RenderTable {TABLE} at (0,2178) size 275x120 [border: none (1px outset #000000) none none]
         RenderBlock {CAPTION} at (0,0) size 275x18
           RenderInline {A} at (9,0) size 251x18
             RenderText {#text} at (9,0) size 251x18
@@ -738,7 +738,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (182,0) size 92x21 [border: (1px none #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,2) size 89x18
                 text run at (1,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,2514) size 274x120 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,2514) size 274x120 [border: none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 274x18
           RenderInline {A} at (18,0) size 232x18
             RenderText {#text} at (18,0) size 232x18
@@ -983,7 +983,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (181,0) size 92x21 [border: (1px none #000000) none none none] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,2) size 89x18
                 text run at (1,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,3363) size 273x123 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,3363) size 273x123 [border: none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 273x18
           RenderInline {A} at (16,0) size 235x18
             RenderText {#text} at (16,0) size 235x18
@@ -1032,7 +1032,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (181,0) size 92x21 [border: (1px none #000000) none none none] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,2) size 89x18
                 text run at (1,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,3534) size 273x124 [border: none none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,3534) size 273x124 [border: none none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 273x18
           RenderInline {A} at (15,0) size 238x18
             RenderText {#text} at (15,0) size 238x18
@@ -1081,7 +1081,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (181,0) size 92x21 [border: (1px none #000000) none none none] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,2) size 89x18
                 text run at (1,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,3706) size 275x122 [border: none (1px solid #000000) none none]
+      RenderTable {TABLE} at (0,3706) size 275x122 [border: none (1px outset #000000) none none]
         RenderBlock {CAPTION} at (0,0) size 275x18
           RenderInline {A} at (17,0) size 236x18
             RenderText {#text} at (17,0) size 236x18
@@ -1179,7 +1179,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (182,0) size 92x21 [border: (1px none #000000) none none none] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (1,2) size 89x18
                 text run at (1,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,4046) size 274x122 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,4046) size 274x122 [border: none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 274x18
           RenderInline {A} at (25,0) size 218x18
             RenderText {#text} at (25,0) size 218x18
@@ -1424,7 +1424,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (182,0) size 93x20 [border: none none none (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,1) size 89x18
                 text run at (2,1) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,4893) size 275x119 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,4893) size 275x119 [border: none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 275x18
           RenderInline {A} at (20,0) size 230x18
             RenderText {#text} at (20,0) size 230x18
@@ -1473,7 +1473,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (182,0) size 93x20 [border: none none none (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,1) size 89x18
                 text run at (2,1) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,5060) size 275x120 [border: none none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,5060) size 275x120 [border: none none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 275x18
           RenderInline {A} at (18,0) size 233x18
             RenderText {#text} at (18,0) size 233x18
@@ -1522,7 +1522,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (182,0) size 93x20 [border: none none none (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,1) size 89x18
                 text run at (2,1) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,5228) size 277x118 [border: none (1px solid #000000) none none]
+      RenderTable {TABLE} at (0,5228) size 277x118 [border: none (1px outset #000000) none none]
         RenderBlock {CAPTION} at (0,0) size 277x18
           RenderInline {A} at (20,0) size 231x18
             RenderText {#text} at (20,0) size 231x18
@@ -1620,7 +1620,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (183,0) size 93x20 [border: none none none (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,1) size 89x18
                 text run at (2,1) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,5560) size 276x118 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,5560) size 276x118 [border: none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 276x18
           RenderInline {A} at (29,0) size 213x18
             RenderText {#text} at (29,0) size 213x18
@@ -1865,7 +1865,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (182,0) size 93x21 [border: (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,2) size 89x18
                 text run at (2,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,6403) size 275x123 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,6403) size 275x123 [border: none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 275x18
           RenderInline {A} at (24,0) size 221x18
             RenderText {#text} at (24,0) size 221x18
@@ -1914,7 +1914,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (182,0) size 93x21 [border: (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,2) size 89x18
                 text run at (2,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,6574) size 275x124 [border: none none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,6574) size 275x124 [border: none none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 275x18
           RenderInline {A} at (23,0) size 224x18
             RenderText {#text} at (23,0) size 224x18
@@ -1963,7 +1963,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (182,0) size 93x21 [border: (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,2) size 89x18
                 text run at (2,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,6746) size 277x122 [border: none (1px solid #000000) none none]
+      RenderTable {TABLE} at (0,6746) size 277x122 [border: none (1px outset #000000) none none]
         RenderBlock {CAPTION} at (0,0) size 277x18
           RenderInline {A} at (25,0) size 222x18
             RenderText {#text} at (25,0) size 222x18
@@ -2061,7 +2061,7 @@ layer at (0,0) size 785x7608
             RenderTableCell {TD} at (183,0) size 93x21 [border: (1px solid #000000)] [r=0 c=2 rs=1 cs=1]
               RenderText {#text} at (2,2) size 89x18
                 text run at (2,2) width 89: "Row 5, Cell 3"
-      RenderTable {TABLE} at (0,7086) size 276x122 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,7086) size 276x122 [border: none (1px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 276x18
           RenderInline {A} at (33,0) size 204x18
             RenderText {#text} at (33,0) size 204x18

@@ -3,10 +3,10 @@ layer at (0,0) size 800x600
 layer at (0,0) size 800x600
   RenderBlock {HTML} at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
-      RenderTable {TABLE} at (0,0) size 426x116 [border: none (1px solid #000000) none]
-        RenderBlock {CAPTION} at (0,0) size 426x18
-          RenderText {#text} at (14,0) size 397x18
-            text run at (14,0) width 397: "Communicator 4.5 Installers for Mac and Windows Platforms"
+      RenderTable {TABLE} at (0,0) size 430x116 [border: none (5px outset #000000) none]
+        RenderBlock {CAPTION} at (0,0) size 430x18
+          RenderText {#text} at (16,0) size 397x18
+            text run at (16,0) width 397: "Communicator 4.5 Installers for Mac and Windows Platforms"
         RenderTableSection {TBODY} at (0,18) size 425x98
           RenderTableRow {TR} at (0,2) size 425x22
             RenderTableCell {TH} at (2,11) size 122x4 [border: (1px inset #000000)] [r=0 c=0 rs=1 cs=1]

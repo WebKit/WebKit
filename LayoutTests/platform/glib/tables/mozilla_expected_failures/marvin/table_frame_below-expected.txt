@@ -3,7 +3,7 @@ layer at (0,0) size 800x600
 layer at (0,0) size 800x600
   RenderBlock {HTML} at (0,0) size 800x600
     RenderBody {BODY} at (8,8) size 784x584
-      RenderTable {TABLE} at (0,0) size 422x117 [border: none (1px solid #000000) none]
+      RenderTable {TABLE} at (0,0) size 422x121 [border: none (5px outset #000000) none]
         RenderBlock {CAPTION} at (0,0) size 422x18
           RenderText {#text} at (17,0) size 388x18
             text run at (17,0) width 388: "Communicator 4.5 Installers for Mac and Windows Platforms"

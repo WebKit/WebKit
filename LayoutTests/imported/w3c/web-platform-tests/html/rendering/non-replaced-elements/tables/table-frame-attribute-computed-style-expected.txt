@@ -1,0 +1,28 @@
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+
+PASS frame="void" sets the table's border style
+PASS frame="above" sets the table's border style
+PASS frame="below" sets the table's border style
+PASS frame="hsides" sets the table's border style
+PASS frame="lhs" sets the table's border style
+PASS frame="rhs" sets the table's border style
+PASS frame="vsides" sets the table's border style
+PASS frame="box" sets the table's border style
+PASS frame="border" sets the table's border style
+PASS border="5" frame="box" gives a 5px outset border
+PASS frame="box" border="5" gives a 5px outset border
+PASS adding and changing the border attribute on a table with frame="box" changes the border width
+PASS frame="void" border="1" hides the table's border
+
