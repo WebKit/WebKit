@@ -353,6 +353,47 @@ function test()
     });
 
     suite.addTestCase({
+        name: "Timeline.StopWaiting.ConsoleProfileRestartWhileWorkerBlocked",
+        description: "Check that console.profile() right after console.profileEnd(), while the first capture waits for a blocked Worker to stop, ends the first capture, so that the recording has a discontinuity before the second capture.",
+        async test() {
+            let workerStartedPromises = domains.map((domain) => awaitTrackingEvent("capturingStarted", workerTarget, domain));
+            let activePromise = awaitCapturingState(CapturingState.Active);
+            await InspectorTest.evaluateInPage(`console.profile("first")`);
+            await activePromise;
+            await Promise.all(workerStartedPromises);
+
+            let recording = WI.timelineManager.activeRecording;
+            let discontinuityCount = () => recording.discontinuitiesInTimeRange(-Infinity, Infinity).length;
+            let initialDiscontinuityCount = discontinuityCount();
+
+            await blockWorker();
+            let capturingStates = [];
+            let listener = WI.timelineManager.addEventListener(WI.TimelineManager.Event.CapturingStateChanged, (event) => {
+                capturingStates.push(WI.timelineManager.capturingState);
+            });
+            let restartedPromise = awaitCapturingState(CapturingState.Active);
+            await InspectorTest.evaluateInPage(`console.profileEnd("first"); console.profile("second")`);
+            await restartedPromise;
+            WI.timelineManager.removeEventListener(WI.TimelineManager.Event.CapturingStateChanged, listener);
+            InspectorTest.expectShallowEqual(capturingStates, [CapturingState.Stopping, CapturingState.Starting, CapturingState.Active], "Capturing should restart while the blocked Worker has not reported that the first capture stopped.");
+            InspectorTest.expectEqual(discontinuityCount() - initialDiscontinuityCount, 1, "The recording should have a discontinuity between the two captures.");
+
+            let stoppedPromises = domains.map((domain) => awaitTrackingEvent("capturingStopped", workerTarget, domain));
+            let startedPromises = domains.map((domain) => awaitTrackingEvent("capturingStarted", workerTarget, domain));
+            await releaseWorker();
+            await Promise.all(stoppedPromises);
+            await Promise.all(startedPromises);
+            InspectorTest.expectEqual(WI.timelineManager.capturingState, CapturingState.Active, "The second capture should still be active after the Worker reports that the first capture stopped.");
+            InspectorTest.expectEqual(discontinuityCount() - initialDiscontinuityCount, 1, "The late stops of the first capture should not add a discontinuity.");
+
+            let inactivePromise = awaitCapturingState(CapturingState.Inactive);
+            await InspectorTest.evaluateInPage(`console.profileEnd("second")`);
+            await inactivePromise;
+            expectBreakpointsDisabled(false, "Breakpoints should no longer be disabled temporarily.");
+        },
+    });
+
+    suite.addTestCase({
         name: "Timeline.StopWaiting.ClearWhileWorkerBlocked",
         description: "Check that a Clear that waits for a blocked Worker resets the recording when the user stops waiting, and that the Worker's late reports do not repopulate it.",
         async test() {
@@ -440,6 +481,11 @@ function test()
             InspectorTest.pass("Recorded a Heap snapshot from the Worker in the new capture.");
 
             await stopCapturing();
+
+            // The last snapshot is parsed after the capture stopped, and must not reach the recording of the next case.
+            let heapAllocationsTimeline = recording.timelines.get(WI.TimelineRecord.Type.HeapAllocations);
+            while (workerHeapRecords(recording).length < 2)
+                await heapAllocationsTimeline.awaitEvent(WI.Timeline.Event.RecordAdded);
         },
     });
 
