@@ -41,6 +41,11 @@ bool pas_large_utility_free_heap_talks_to_large_sharing_pool = true;
 
 static const bool verbose = PAS_SHOULD_LOG(PAS_LOG_LARGE_HEAPS);
 
+typedef struct {
+    pas_large_free_heap_helpers_memory_source memory_source;
+    pas_memory_flavor memory_flavor;
+} memory_source_data;
+
 static pas_aligned_allocation_result large_utility_aligned_allocator(size_t size,
                                                                      pas_alignment alignment,
                                                                      void* arg)
@@ -50,9 +55,9 @@ static pas_aligned_allocation_result large_utility_aligned_allocator(size_t size
     pas_alignment aligned_alignment;
     pas_allocation_result allocation_result;
     pas_aligned_allocation_result result;
-    pas_large_free_heap_helpers_memory_source memory_source;
+    memory_source_data* data;
 
-    memory_source = arg;
+    data = arg;
 
     /* This logic is kinda like pas_large_heap_physical_page_sharing_cache, except that this
        assumes that we have to manage the physical memory synchronously (holding the heap lock). */
@@ -66,7 +71,7 @@ static pas_aligned_allocation_result large_utility_aligned_allocator(size_t size
     if (pas_large_utility_free_heap_talks_to_large_sharing_pool)
         pas_physical_page_sharing_pool_take_later(aligned_size);
 
-    allocation_result = memory_source(
+    allocation_result = data->memory_source(
         aligned_size, aligned_alignment,
         "pas_large_utility_free_heap/chunk",
         pas_delegate_allocation);
@@ -87,7 +92,7 @@ static pas_aligned_allocation_result large_utility_aligned_allocator(size_t size
         pas_large_sharing_pool_boot_free(
             pas_range_create(allocation_result.begin, allocation_result.begin + aligned_size),
             pas_physical_memory_is_locked_by_heap_lock,
-            pas_memory_flavor_plain,
+            data->memory_flavor,
             pas_committed);
     }
 
@@ -102,13 +107,12 @@ static pas_aligned_allocation_result large_utility_aligned_allocator(size_t size
     return result;
 }
 
-static void initialize_config(pas_large_free_heap_config* config,
-                              pas_large_free_heap_helpers_memory_source memory_source)
+static void initialize_config(pas_large_free_heap_config* config, memory_source_data* data)
 {
     config->type_size = 1;
     config->min_alignment = 1;
     config->aligned_allocator = large_utility_aligned_allocator;
-    config->aligned_allocator_arg = memory_source;
+    config->aligned_allocator_arg = data;
     config->deallocator = NULL;
     config->deallocator_arg = NULL;
 }
@@ -116,6 +120,7 @@ static void initialize_config(pas_large_free_heap_config* config,
 void* pas_large_free_heap_helpers_try_allocate_with_alignment(
     pas_fast_large_free_heap* heap,
     pas_large_free_heap_helpers_memory_source memory_source,
+    pas_memory_flavor memory_flavor,
     size_t* num_allocated_object_bytes_ptr,
     size_t* num_allocated_object_bytes_peak_ptr,
     size_t size,
@@ -123,9 +128,12 @@ void* pas_large_free_heap_helpers_try_allocate_with_alignment(
     const char* name)
 {
     pas_large_free_heap_config config;
+    memory_source_data data;
     pas_allocation_result result;
     pas_heap_lock_assert_held();
-    initialize_config(&config, memory_source);
+    data.memory_source = memory_source;
+    data.memory_flavor = memory_flavor;
+    initialize_config(&config, &data);
     alignment = pas_alignment_round_up(alignment, PAS_INTERNAL_MIN_ALIGN);
     result = pas_fast_large_free_heap_try_allocate(heap, size, alignment, &config);
     pas_did_allocate(
@@ -142,7 +150,7 @@ void* pas_large_free_heap_helpers_try_allocate_with_alignment(
                 pas_range_create(result.begin, result.begin + size),
                 NULL,
                 pas_physical_memory_is_locked_by_heap_lock,
-                pas_memory_flavor_plain);
+                memory_flavor);
             PAS_ASSERT(commit_result);
         }
         (*num_allocated_object_bytes_ptr) += size;
@@ -155,15 +163,19 @@ void* pas_large_free_heap_helpers_try_allocate_with_alignment(
 void pas_large_free_heap_helpers_deallocate(
     pas_fast_large_free_heap* heap,
     pas_large_free_heap_helpers_memory_source memory_source,
+    pas_memory_flavor memory_flavor,
     size_t* num_allocated_object_bytes_ptr,
     void* ptr,
     size_t size)
 {
     pas_large_free_heap_config config;
+    memory_source_data data;
     pas_heap_lock_assert_held();
     if (!size)
         return;
-    initialize_config(&config, memory_source);
+    data.memory_source = memory_source;
+    data.memory_flavor = memory_flavor;
+    initialize_config(&config, &data);
     pas_will_deallocate(ptr, size, pas_large_utility_free_heap_kind, pas_object_allocation);
     if (pas_large_utility_free_heap_talks_to_large_sharing_pool) {
         if (verbose) {
@@ -174,7 +186,7 @@ void pas_large_free_heap_helpers_deallocate(
         pas_large_sharing_pool_free(
             pas_range_create((uintptr_t)ptr, (uintptr_t)ptr + size),
             pas_physical_memory_is_locked_by_heap_lock,
-            pas_memory_flavor_plain);
+            memory_flavor);
     }
     pas_fast_large_free_heap_deallocate(heap,
                                         (uintptr_t)ptr, (uintptr_t)ptr + size,

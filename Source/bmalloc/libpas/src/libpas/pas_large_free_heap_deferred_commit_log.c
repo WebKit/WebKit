@@ -51,7 +51,7 @@ void pas_large_free_heap_deferred_commit_log_destruct(
     PAS_ASSERT(!log->total);
     PAS_ASSERT(!log->impl.size);
     
-    pas_bootstrap_free_heap_allocation_config_construct(&allocation_config, pas_lock_is_held);
+    pas_root_bootstrap_free_heap_allocation_config_construct(&allocation_config, pas_lock_is_held);
     pas_large_virtual_range_min_heap_destruct(&log->impl, &allocation_config);
 }
 
@@ -72,7 +72,7 @@ bool pas_large_free_heap_deferred_commit_log_add(
     
     log->total += pas_large_virtual_range_size(range);
     
-    pas_bootstrap_free_heap_allocation_config_construct(&allocation_config, pas_lock_is_held);
+    pas_root_bootstrap_free_heap_allocation_config_construct(&allocation_config, pas_lock_is_held);
     pas_large_virtual_range_min_heap_add(&log->impl, range, &allocation_config);
     
     return true;

@@ -363,7 +363,7 @@ get_current_participant(pas_page_sharing_pool* pool,
         }
     }
     
-    pas_bootstrap_free_heap_allocation_config_construct(&allocation_config, pas_lock_is_held);
+    pas_root_bootstrap_free_heap_allocation_config_construct(&allocation_config, pas_lock_is_held);
     
     for (;;) {
         pas_versioned_field first_delta;

@@ -76,8 +76,8 @@ void pas_deferred_decommit_log_destruct(pas_deferred_decommit_log* log,
     PAS_ASSERT(!log->impl.size);
     PAS_ASSERT(!log->common_lock_hold_count);
     
-    pas_bootstrap_free_heap_allocation_config_construct(&allocation_config,
-                                                        heap_lock_hold_mode);
+    pas_root_bootstrap_free_heap_allocation_config_construct(&allocation_config,
+                                                             heap_lock_hold_mode);
     pas_virtual_range_min_heap_destruct(&log->impl, &allocation_config);
 }
 
@@ -156,8 +156,8 @@ void pas_deferred_decommit_log_add_already_locked(pas_deferred_decommit_log* log
     
     log->total += pas_virtual_range_size(range);
     
-    pas_bootstrap_free_heap_allocation_config_construct(&allocation_config,
-                                                        heap_lock_hold_mode);
+    pas_root_bootstrap_free_heap_allocation_config_construct(&allocation_config,
+                                                             heap_lock_hold_mode);
     pas_virtual_range_min_heap_add(&log->impl, range, &allocation_config);
 }
 

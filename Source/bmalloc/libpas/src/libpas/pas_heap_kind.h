@@ -33,6 +33,7 @@ PAS_BEGIN_EXTERN_C;
 /* This is used for heap iteration and callbacks. It only includes heaps that are currently
    part of that. */
 enum pas_heap_kind {
+    pas_root_bootstrap_free_heap_kind,
     pas_bootstrap_free_heap_kind,
     pas_mte_bootstrap_free_heap_kind,
     pas_compact_bootstrap_free_heap_kind,
@@ -45,11 +46,13 @@ enum pas_heap_kind {
 
 typedef enum pas_heap_kind pas_heap_kind;
 
-#define PAS_NUM_HEAP_KINDS 8
+#define PAS_NUM_HEAP_KINDS 9
 
 static inline const char* pas_heap_kind_get_string(pas_heap_kind kind)
 {
     switch (kind) {
+    case pas_root_bootstrap_free_heap_kind:
+        return "root_bootstrap_free_heap";
     case pas_bootstrap_free_heap_kind:
         return "bootstrap_free_heap";
     case pas_mte_bootstrap_free_heap_kind:

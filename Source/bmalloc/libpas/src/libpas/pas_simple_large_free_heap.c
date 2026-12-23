@@ -57,7 +57,7 @@ static PAS_ALWAYS_INLINE pas_large_free* free_list_entry(pas_simple_large_free_h
     if (PAS_LIKELY(index < free_heap->free_list_capacity))
         return free_heap->free_list + index;
 
-    PAS_ASSERT(free_heap == &pas_bootstrap_free_heap);
+    PAS_ASSERT(free_heap == &pas_root_bootstrap_free_heap);
     PAS_ASSERT(index - free_heap->free_list_capacity < BOOTSTRAP_FREE_LIST_CAPACITY);
     return bootstrap_free_list + (index - free_heap->free_list_capacity);
 }
@@ -93,7 +93,7 @@ static void consider_expanding(pas_simple_large_free_heap* heap, size_t num_thin
     pas_large_free* new_free_list;
     size_t new_free_list_size_in_bytes;
     
-    PAS_ASSERT(heap != &pas_bootstrap_free_heap);
+    PAS_ASSERT(heap != &pas_root_bootstrap_free_heap);
     
     if (heap->free_list_size + num_things_to_add <= heap->free_list_capacity)
         return;
@@ -102,7 +102,7 @@ static void consider_expanding(pas_simple_large_free_heap* heap, size_t num_thin
     
     new_free_list_size_in_bytes = new_capacity * sizeof(pas_large_free);
     
-    new_free_list = pas_bootstrap_free_heap_allocate_simple(
+    new_free_list = pas_root_bootstrap_free_heap_allocate_simple(
         new_free_list_size_in_bytes,
         "pas_simple_large_free_heap/free_list",
         pas_object_allocation);
@@ -112,7 +112,7 @@ static void consider_expanding(pas_simple_large_free_heap* heap, size_t num_thin
     pas_zero_memory(new_free_list + heap->free_list_size,
                 sizeof(pas_large_free) * (new_capacity - heap->free_list_size));
     
-    pas_bootstrap_free_heap_deallocate(
+    pas_root_bootstrap_free_heap_deallocate(
         heap->free_list,
         heap->free_list_capacity * sizeof(pas_large_free),
         pas_object_allocation);
@@ -131,7 +131,7 @@ static void append(pas_simple_large_free_heap* heap, pas_large_free new_free)
     
     PAS_ASSERT(new_free.begin);
     PAS_ASSERT(new_free.end > new_free.begin);
-    if (heap != &pas_bootstrap_free_heap) {
+    if (heap != &pas_root_bootstrap_free_heap) {
         consider_expanding(heap, 1);
         PAS_ASSERT(heap->free_list_size < heap->free_list_capacity);
     } else
@@ -413,7 +413,7 @@ static void fix_free_list_if_necessary(pas_simple_large_free_heap* heap,
     pas_large_free* old_free_list;
     size_t old_capacity;
     
-    if (heap != &pas_bootstrap_free_heap)
+    if (heap != &pas_root_bootstrap_free_heap)
         return;
     
     PAS_ASSERT(config->type_size == 1);
@@ -438,7 +438,7 @@ static void fix_free_list_if_necessary(pas_simple_large_free_heap* heap,
     /* If the original free_list_size was 2 or more, then we will get at least two additional slots
        on top of the ones necessary to store the entire free list. If the original free_list_size was
        1, then we will grow it to 4, ensuring that we get 3 additional slots. So, even if the
-       try_allocate_without_fixing() call added two new things to the bootstrap free list, we will
+       try_allocate_without_fixing() call added two new things to the root bootstrap free list, we will
        still have room for them. */
     PAS_ASSERT(heap->free_list_size <= new_capacity);
     

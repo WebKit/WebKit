@@ -111,7 +111,13 @@ pas_page_malloc_try_allocate_without_deallocating_padding(
 
 PAS_API void pas_page_malloc_deallocate(void* base, size_t size);
 
+/* Zeroes the pages in place without changing how they are mapped: with madvise where possible, and otherwise by
+   remapping them exactly as memory of this flavor is mapped to begin with. */
 PAS_API void pas_page_malloc_zero_fill(void* base, size_t size, pas_memory_flavor flavor);
+
+/* For tests: picks how pas_page_malloc_zero_fill zeroes memory where MADV_ZERO exists. true tries MADV_ZERO first
+   (falling back to remapping if it fails); false always remaps. Does nothing where MADV_ZERO isn't available. */
+PAS_API void pas_page_malloc_set_madv_zero_supported_for_testing(bool supported);
 
 /* This even works if size < pas_page_malloc_alignment so long as the range [base, base+size) is
    entirely within a page according to pas_page_malloc_alignment. */

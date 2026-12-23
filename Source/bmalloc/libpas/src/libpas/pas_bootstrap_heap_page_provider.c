@@ -51,6 +51,7 @@ static PAS_ALWAYS_INLINE pas_allocation_result bootstrap_heap_page_provider_impl
         retval = pas_mte_bootstrap_free_heap_try_allocate_with_alignment(size, alignment, name, pas_delegate_allocation);
         break;
     case pas_memory_flavor_rwx:
+    case pas_memory_flavor_protected: /* Protected memory is for metadata, never for heap pages. */
         PAS_ASSERT_NOT_REACHED();
         retval = pas_allocation_result_create_failure();
         break;

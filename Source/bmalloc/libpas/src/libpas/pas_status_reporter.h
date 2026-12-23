@@ -64,7 +64,9 @@ PAS_API void pas_status_reporter_dump_heap_table(pas_stream* stream);
 PAS_API void pas_status_reporter_dump_immortal_heap(pas_stream* stream);
 PAS_API void pas_status_reporter_dump_compact_large_utility_free_heap(pas_stream* stream);
 PAS_API void pas_status_reporter_dump_large_utility_free_heap(pas_stream* stream);
+PAS_API void pas_status_reporter_dump_protected_large_utility_free_heap(pas_stream* stream);
 PAS_API void pas_status_reporter_dump_compact_bootstrap_free_heap(pas_stream* stream);
+PAS_API void pas_status_reporter_dump_root_bootstrap_free_heap(pas_stream* stream);
 PAS_API void pas_status_reporter_dump_bootstrap_free_heap(pas_stream* stream);
 PAS_API void pas_status_reporter_dump_mte_bootstrap_free_heap(pas_stream* stream);
 

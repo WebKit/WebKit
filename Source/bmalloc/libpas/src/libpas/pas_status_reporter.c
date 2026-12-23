@@ -406,6 +406,13 @@ void pas_status_reporter_dump_large_utility_free_heap(pas_stream* stream)
     pas_heap_summary_dump(summary, stream);
 }
 
+void pas_status_reporter_dump_protected_large_utility_free_heap(pas_stream* stream)
+{
+    pas_heap_summary summary;
+    summary = pas_protected_large_utility_free_heap_compute_summary();
+    pas_heap_summary_dump(summary, stream);
+}
+
 void pas_status_reporter_dump_compact_bootstrap_free_heap(pas_stream* stream)
 {
     pas_stream_printf(
@@ -415,6 +422,17 @@ void pas_status_reporter_dump_compact_bootstrap_free_heap(pas_stream* stream)
         pas_compact_bootstrap_free_heap_num_allocated_object_bytes_peak,
         pas_compact_bootstrap_free_heap.num_mapped_bytes,
         pas_compact_bootstrap_free_heap_get_num_free_bytes());
+}
+
+void pas_status_reporter_dump_root_bootstrap_free_heap(pas_stream* stream)
+{
+    pas_stream_printf(
+        stream,
+        "Alloc: %zu, Peak Alloc: %zu, Mapped: %zu, Free: %zu",
+        pas_root_bootstrap_free_heap_num_allocated_object_bytes,
+        pas_root_bootstrap_free_heap_num_allocated_object_bytes_peak,
+        pas_root_bootstrap_free_heap.num_mapped_bytes,
+        pas_root_bootstrap_free_heap_get_num_free_bytes());
 }
 
 void pas_status_reporter_dump_bootstrap_free_heap(pas_stream* stream)
@@ -701,6 +719,8 @@ void pas_status_reporter_dump_total_fragmentation(pas_stream* stream)
         &pas_utility_heap_instance.segregated_heap, total_fragmentation_size_directory_callback, &data);
     data.large_fragmentation += pas_heap_summary_fragmentation(
         pas_large_utility_free_heap_compute_summary());
+    data.large_fragmentation += pas_heap_summary_fragmentation(
+        pas_protected_large_utility_free_heap_compute_summary());
     pas_stream_printf(stream, "    Segregated Exclusive Fragmentation Histogram:\n");
     dump_histogram(stream, data.segregated_exclusive_fragmentation_size_histogram);
     pas_stream_printf(stream, "    Segregated Exclusive Fragmentation: %zu\n",
@@ -996,6 +1016,10 @@ void pas_status_reporter_dump_everything(pas_stream* stream)
     pas_status_reporter_dump_large_utility_free_heap(stream);
     pas_stream_printf(stream, "\n");
 
+    pas_stream_printf(stream, "    Protected Large Utility Free Heap: ");
+    pas_status_reporter_dump_protected_large_utility_free_heap(stream);
+    pas_stream_printf(stream, "\n");
+
     if (pas_status_reporter_instance.enabled >= 3) {
         pas_status_reporter_dump_total_fragmentation(stream);
         pas_status_reporter_dump_view_stats(stream);
@@ -1004,6 +1028,10 @@ void pas_status_reporter_dump_everything(pas_stream* stream)
 
     pas_stream_printf(stream, "    Compact Bootstrap Free Heap: ");
     pas_status_reporter_dump_compact_bootstrap_free_heap(stream);
+    pas_stream_printf(stream, "\n");
+
+    pas_stream_printf(stream, "    Root Bootstrap Free Heap: ");
+    pas_status_reporter_dump_root_bootstrap_free_heap(stream);
     pas_stream_printf(stream, "\n");
 
     pas_stream_printf(stream, "    Bootstrap Free Heap: ");
