@@ -1789,6 +1789,11 @@ inline void Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::ins
     asanBufferSizeWillChangeTo(m_size + 1);
 
     T* spot = mutableSpan().subspan(position).data();
+    // If the argument is an element at or after the insertion point, it is about to be shifted.
+    if constexpr (std::is_same_v<std::remove_cvref_t<U>, T>) {
+        if (ptr >= spot && ptr < end())
+            ++ptr;
+    }
     TypeOperations::moveOverlapping(spot, end(), spot + 1);
     new (NotNull, spot) T(std::forward<U>(*ptr));
     ++m_size;

@@ -28,6 +28,7 @@
 #include "Helpers/Counters.h"
 #include "MoveOnly.h"
 #include <ranges>
+#include <string>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
@@ -2793,6 +2794,43 @@ TEST(WTF_Vector, InsertFillAliasingElementBeforePosition)
     EXPECT_EQ("a"_s, v[2]);
     EXPECT_EQ("a"_s, v[3]);
     EXPECT_EQ("c"_s, v[4]);
+}
+
+TEST(WTF_Vector, InsertAliasingElementAfterPosition)
+{
+    Vector<String> v = { "a"_s, "b"_s, "c"_s };
+    v.reserveCapacity(10);
+    v.insert(0, v[2]);
+    EXPECT_EQ(4U, v.size());
+    EXPECT_EQ("c"_s, v[0]);
+    EXPECT_EQ("a"_s, v[1]);
+    EXPECT_EQ("b"_s, v[2]);
+    EXPECT_EQ("c"_s, v[3]);
+}
+
+TEST(WTF_Vector, InsertAliasingElementAfterPositionWithReallocation)
+{
+    Vector<String> v = { "a"_s, "b"_s, "c"_s };
+    v.shrinkToFit();
+    ASSERT_EQ(v.size(), v.capacity());
+    v.insert(0, v.last());
+    EXPECT_EQ(4U, v.size());
+    EXPECT_EQ("c"_s, v[0]);
+    EXPECT_EQ("a"_s, v[1]);
+    EXPECT_EQ("b"_s, v[2]);
+    EXPECT_EQ("c"_s, v[3]);
+}
+
+TEST(WTF_Vector, InsertAliasingElementAtPosition)
+{
+    Vector<std::string> v = { "a", "b", "c" };
+    v.reserveCapacity(10);
+    v.insert(1, v[1]);
+    EXPECT_EQ(4U, v.size());
+    EXPECT_EQ("a", v[0]);
+    EXPECT_EQ("b", v[1]);
+    EXPECT_EQ("b", v[2]);
+    EXPECT_EQ("c", v[3]);
 }
 
 TEST(WTF_Vector, AppendVectorCopyTrivial)
