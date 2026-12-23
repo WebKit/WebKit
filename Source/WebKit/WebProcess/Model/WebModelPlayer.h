@@ -111,6 +111,7 @@ private:
         HashMap<String, WebModel::TypedResourceId> textureIDs;
 
         bool didFinishLoading { false };
+        bool needsLoaderUpdate { true };
         bool pendingClientFinishLoadingNotification { false };
 
         bool autoplay { false };
